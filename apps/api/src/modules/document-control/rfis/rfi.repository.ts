@@ -15,6 +15,8 @@ import {
 } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import {
+  contractParty,
+  grtAttachments,
   locationNodes,
   organisations,
   participants,
@@ -22,6 +24,7 @@ import {
   rfiEntries,
   rfis,
 } from '../../../platform/database/schema/index.js';
+import { RFI_ANSWER_RECORD_TYPE } from './rfi.schema.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import {
   exactInstant,
@@ -45,7 +48,13 @@ const owner = alias(organisations, 'rfi_owner');
 const addressed = alias(organisations, 'rfi_addressed');
 const subcontractor = alias(organisations, 'rfi_subcontractor');
 
+/** Unanswered, and the company asked no longer holds it: removing it from the project did that. */
+export const toBeSentAgain = sql<boolean>`(${rfis.state} in ('open', 'clarification_requested')
+  and not exists (select 1 from record_party_grant g where g.record_type = 'rfi'
+    and g.record_id = ${rfis.id} and g.org_id = ${rfis.addressedOrgId}))`;
+
 const selection = {
+  toBeSentAgain,
   row: rfis,
   locationPath: locationNodes.path,
   ownerOrgName: owner.legalNameEn,
@@ -116,6 +125,7 @@ export class RfiRepository {
                   inArray(rfis.state, ['clarification_requested', 'answered']),
                   eq(rfis.ownerOrgId, waitingOn),
                 ),
+                and(toBeSentAgain, eq(rfis.ownerOrgId, waitingOn)),
               ),
           older,
         ),
@@ -147,8 +157,13 @@ export class RfiRepository {
 
   async entries(tx: TenantTransaction, rfiId: string): Promise<RfiEntry[]> {
     const rows = await tx
-      .select({ ...getTableColumns(rfiEntries), filesRecordId: rfiAnswers.id })
+      .select({
+        ...getTableColumns(rfiEntries),
+        filesRecordId: rfiAnswers.id,
+        organisationName: organisations.legalNameEn,
+      })
       .from(rfiEntries)
+      .innerJoin(organisations, eq(organisations.id, rfiEntries.orgId))
       .leftJoin(rfiAnswers, eq(rfiAnswers.id, rfiEntries.id))
       .where(eq(rfiEntries.rfiId, rfiId))
       .orderBy(asc(rfiEntries.createdAt), asc(rfiEntries.id));
@@ -158,6 +173,7 @@ export class RfiRepository {
       body: row.body,
       lang: row.lang as 'en' | 'ar',
       orgId: row.orgId,
+      organisationName: row.organisationName,
       costImpact: row.costImpact,
       timeImpact: row.timeImpact,
       createdAt: row.createdAt,
@@ -203,6 +219,57 @@ export class RfiRepository {
       onProject: rows.length > 0,
       signsIn: rows.some((row) => row.accessMode === 'user'),
     };
+  }
+
+  /** The subcontractors this company appointed, by the contract register. */
+  async appointedSubcontractors(
+    tx: TenantTransaction,
+    projectId: string,
+    employerOrgId: string,
+  ): Promise<ReadonlySet<string>> {
+    const employed = alias(contractParty, 'employed');
+    const employing = alias(contractParty, 'employing');
+    const appointee = alias(participants, 'appointee');
+    const employer = alias(participants, 'employer');
+    const rows = await tx
+      .selectDistinct({ organisationId: appointee.organisationId })
+      .from(employed)
+      .innerJoin(
+        employing,
+        and(eq(employing.contractId, employed.contractId), eq(employing.role, 'employer')),
+      )
+      .innerJoin(appointee, eq(appointee.id, employed.participantId))
+      .innerJoin(employer, eq(employer.id, employing.participantId))
+      .where(
+        and(
+          eq(employed.role, 'contractor'),
+          eq(appointee.projectId, projectId),
+          eq(appointee.status, 'active'),
+          inArray(appointee.partyType, ['nominated_subcontractor', 'domestic_subcontractor']),
+          sql`${appointee.deletedAt} is null`,
+          eq(employer.organisationId, employerOrgId),
+        ),
+      );
+    return new Set(rows.map((row) => row.organisationId));
+  }
+
+  /** The files of an answer that have not been taken off. */
+  async answerFiles(tx: TenantTransaction, holderId: string) {
+    return tx
+      .select({
+        id: grtAttachments.id,
+        filename: grtAttachments.originalFilename,
+        status: grtAttachments.status,
+      })
+      .from(grtAttachments)
+      .where(
+        and(
+          eq(grtAttachments.recordType, RFI_ANSWER_RECORD_TYPE),
+          eq(grtAttachments.recordId, holderId),
+          ne(grtAttachments.status, 'deleted'),
+        ),
+      )
+      .orderBy(grtAttachments.createdAt, grtAttachments.id);
   }
 
   async locationPath(

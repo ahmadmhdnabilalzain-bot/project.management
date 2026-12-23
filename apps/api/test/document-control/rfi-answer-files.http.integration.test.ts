@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import type { RfiDetail } from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { IDS } from '../grants/grants-fixture.js';
+import { backdate } from '../support/backdate.js';
 import { call, fixture, startStory, stopStory, type Person } from './submittal-story.fixture.js';
 
 beforeAll(startStory);
@@ -71,6 +72,15 @@ const listing = async (who: Person, recordId: string) =>
 
 const answer = { body: 'As marked on the drawing.', lang: 'en' };
 
+/** The verdict of the checks, which no worker gives in this test. */
+const judged = (holder: string, status: string) =>
+  backdate(
+    fixture.postgres.adminPool,
+    `update grt_attachments set status = $2, sha256 = repeat('a', 64) where record_id = $1
+       and status <> 'deleted'`,
+    [holder, status],
+  );
+
 describe('files on an answer', () => {
   it('are the answering company’s alone until the answer is sent', async () => {
     const id = await sent();
@@ -88,6 +98,7 @@ describe('files on an answer', () => {
     const id = await sent();
     const holder = await filesOf('resident', id);
     await attach('resident', holder);
+    await judged(holder, 'clean');
 
     const answered = await done('resident', id, 'answer', answer);
 
@@ -98,6 +109,47 @@ describe('files on an answer', () => {
       expect((await attach(who, holder)).statusCode, who).toBeGreaterThanOrEqual(403);
     }
     expect(await listing('stranger', holder)).toBe(404);
+  });
+
+  it.each([
+    ['pending_upload', 'RFI_FILES_BEING_CHECKED'],
+    ['quarantined', 'RFI_FILES_BEING_CHECKED'],
+    ['infected', 'RFI_FILE_REFUSED'],
+    ['scan_failed', 'RFI_FILE_REFUSED'],
+    ['rejected', 'RFI_FILE_REFUSED'],
+  ])('hold the answer back while one is %s', async (status, code) => {
+    const id = await sent();
+    const holder = await filesOf('resident', id);
+    await attach('resident', holder);
+    if (status !== 'pending_upload') await judged(holder, status);
+
+    const response = await command('resident', id, 'answer', answer);
+
+    expect(response.statusCode, response.body).toBe(422);
+    expect(response.json<{ code: string }>().code).toBe(code);
+    expect((await read('resident', id)).state).toBe('open');
+  });
+
+  it('can be taken off by their company before the answer, and by nobody else', async () => {
+    const id = await sent();
+    const holder = await filesOf('resident', id);
+    const file = (await attach('resident', holder)).json<{ attachment: { id: string } }>();
+    const remove = (who: Person) =>
+      call(who, 'DELETE', `/rfis/${id}/answer-files/${file.attachment.id}`);
+
+    for (const who of ['engineer', 'developer', 'stranger'] as const) {
+      expect((await remove(who)).statusCode, who).toBeGreaterThanOrEqual(403);
+    }
+    expect((await read('resident', id)).answerFilesRecordId).toBe(holder);
+    expect((await read('engineer', id)).answerFilesRecordId).toBeNull();
+    const removed = await remove('resident');
+    expect(removed.statusCode, removed.body).toBe(204);
+    expect((await remove('resident')).statusCode).toBe(404);
+
+    const answered = await done('resident', id, 'answer', answer);
+
+    expect(answered.answerFilesRecordId).toBeNull();
+    expect((await remove('resident')).statusCode).toBe(422);
   });
 
   it('stay with their own answer when another is given', async () => {

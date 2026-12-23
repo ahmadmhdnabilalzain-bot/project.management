@@ -5,6 +5,7 @@ import {
   createRfiRoute,
   type CreateRfiRequest,
   issueRfiRoute,
+  redirectRfiRoute,
   reopenRfiRoute,
   replyRfiRoute,
   requestRfiClarificationRoute,
@@ -37,6 +38,7 @@ const ROUTE_OF: Readonly<Record<RfiCommand['action'], string>> = {
   close: closeRfiRoute.path,
   void: voidRfiRoute.path,
   reopen: reopenRfiRoute.path,
+  redirect: redirectRfiRoute.path,
 };
 
 interface Keyed {
@@ -111,7 +113,7 @@ export class RfiCommands {
         }),
       },
       async (tx) => {
-        const { rfi, entries } = await write.work(tx);
+        const { rfi, entries, answerFilesRecordId } = await write.work(tx);
         const viewer = { access: write.access, now: this.clock.now() };
         return {
           status: write.status,
@@ -119,7 +121,7 @@ export class RfiCommands {
             etag: formatRowVersionEtag(rfi.rowVersion),
             'content-type': 'application/json',
           },
-          body: toRfiDetail(rfi, entries, viewer),
+          body: toRfiDetail(rfi, entries, viewer, answerFilesRecordId ?? null),
         };
       },
       async (tx) => {

@@ -30,6 +30,7 @@ export const RFI_ACTIONS = [
   'close',
   'void',
   'reopen',
+  'redirect',
 ] as const;
 export type RfiAction = (typeof RFI_ACTIONS)[number];
 
@@ -106,6 +107,10 @@ export const voidRfiRequestSchema = z.strictObject({
 });
 export type VoidRfiRequest = z.infer<typeof voidRfiRequestSchema>;
 
+/** The company to send an abandoned request to instead. */
+export const redirectRfiRequestSchema = z.strictObject({ addressedOrganisationId: z.uuid() });
+export type RedirectRfiRequest = z.infer<typeof redirectRfiRequestSchema>;
+
 export const rfiSchema = z.object({
   id: z.uuid(),
   /** Given when the request is sent. */
@@ -130,6 +135,8 @@ export const rfiSchema = z.object({
   dueDate: z.iso.date().nullable(),
   /** Open and past its due date. A request awaiting a clarification is never overdue. */
   overdue: z.boolean(),
+  /** The company asked left the project before it answered: send the request to another. */
+  toBeSentAgain: z.boolean(),
   /** The calendar days the clock stood still for clarifications. */
   pausedDays: z.number().int(),
   criticalPath: z.boolean(),
@@ -151,6 +158,11 @@ export type RfiResponse = z.infer<typeof rfiSchema>;
 
 export const rfiDetailSchema = rfiSchema.extend({
   /** What was asked back, replied and answered, oldest first. */
+  /**
+   * Where the files of the answer being prepared hang; null for everyone but the company asked,
+   * and until it has opened the place.
+   */
+  answerFilesRecordId: z.uuid().nullable(),
   entries: z.array(
     z.object({
       id: z.uuid(),
@@ -158,6 +170,8 @@ export const rfiDetailSchema = rfiSchema.extend({
       body: z.string(),
       lang,
       organisationId: z.uuid(),
+      /** The company that wrote it, which may no longer be the one asked. */
+      organisationName: z.string(),
       /** What an answer said about cost and time; null on every other entry. */
       costImpact: z.boolean().nullable(),
       timeImpact: z.boolean().nullable(),
@@ -297,6 +311,20 @@ export const openRfiAnswerFilesRoute = defineRoute({
   },
 });
 
+export const removeRfiAnswerFileRoute = defineRoute({
+  operationId: 'removeRfiAnswerFile',
+  method: 'delete',
+  path: `${ITEM}/answer-files/{attachmentId}`,
+  summary: 'Take a file off the answer being prepared, for good.',
+  tags,
+  responses: {
+    204: { description: 'Removed', schema: z.never() },
+    403: forbidden,
+    404: hidden,
+    422: problem('No answer is awaited'),
+  },
+});
+
 const command = (operationId: string, verb: string, summary: string) =>
   defineRoute({
     operationId,
@@ -323,6 +351,11 @@ export const replyRfiRoute = command('replyRfi', 'reply', 'Reply; the clock runs
 export const answerRfiRoute = command('answerRfi', 'answer', 'Record the answer.');
 export const closeRfiRoute = command('closeRfi', 'close', 'Accept the answer and close.');
 export const voidRfiRoute = command('voidRfi', 'void', 'Withdraw an unanswered request.');
+export const redirectRfiRoute = command(
+  'redirectRfi',
+  'redirect',
+  'Send it to another company, when the one asked has left the project.',
+);
 export const reopenRfiRoute = command(
   'reopenRfi',
   'reopen',

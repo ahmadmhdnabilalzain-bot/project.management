@@ -1,5 +1,5 @@
 import type { RfiDetail, RfiResponse } from '@pm/contracts';
-import { actionsFor, isOverdue } from './domain/rfi-rules.js';
+import { actionsFor, isOverdue, positionOf } from './domain/rfi-rules.js';
 import type { Rfi, RfiAccess, RfiEntry } from './rfi.model.js';
 
 export interface RfiViewer {
@@ -28,7 +28,8 @@ export function toRfiResponse(rfi: Rfi, { access, now }: RfiViewer): RfiResponse
     specSection: rfi.specSection,
     answerDays: rfi.answerDays,
     dueDate: rfi.dueOn,
-    overdue: isOverdue(rfi.state, rfi.dueOn, now),
+    overdue: !rfi.toBeSentAgain && isOverdue(rfi.state, rfi.dueOn, now),
+    toBeSentAgain: rfi.toBeSentAgain,
     pausedDays: rfi.pausedDays,
     criticalPath: rfi.criticalPath,
     blockedDescription: rfi.blockedDescription,
@@ -41,16 +42,13 @@ export function toRfiResponse(rfi: Rfi, { access, now }: RfiViewer): RfiResponse
     closedAt: rfi.closedAt?.toISOString() ?? null,
     voidReason: rfi.voidReason,
     rowVersion: rfi.rowVersion,
-    actions: actionsFor(
-      { state: rfi.state, clarificationAsked: rfi.clarificationAskedAt !== null },
-      {
-        mayEdit: access.mayEdit(rfi),
-        maySubmit: access.maySubmit(rfi),
-        mayClose: access.mayClose(rfi),
-        mayRespond: access.mayRespond(rfi),
-        mayReopen: access.mayReopen(rfi),
-      },
-    ),
+    actions: actionsFor(positionOf(rfi), {
+      mayEdit: access.mayEdit(rfi),
+      maySubmit: access.maySubmit(rfi),
+      mayClose: access.mayClose(rfi),
+      mayRespond: access.mayRespond(rfi),
+      mayReopen: access.mayReopen(rfi),
+    }),
     createdAt: rfi.createdAt.toISOString(),
     updatedAt: rfi.updatedAt.toISOString(),
   };
@@ -60,8 +58,10 @@ export const toRfiDetail = (
   rfi: Rfi,
   entries: readonly RfiEntry[],
   viewer: RfiViewer,
+  answerFilesRecordId: string | null = null,
 ): RfiDetail => ({
   ...toRfiResponse(rfi, viewer),
+  answerFilesRecordId,
   entries: entries.map(({ orgId, createdAt, ...entry }) => ({
     ...entry,
     organisationId: orgId,

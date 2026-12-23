@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import type { RfiDetail, RfiListResponse, RfiParties } from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { IDS } from '../grants/grants-fixture.js';
+import { appoint } from '../support/appoint.js';
 import { backdate } from '../support/backdate.js';
 import {
   call,
@@ -35,7 +36,10 @@ const BODIES: Partial<Record<Verb, object>> = {
   reopen: { body: 'The duct cannot be lowered there.', lang: 'en' },
 };
 
-beforeAll(startStory);
+beforeAll(async () => {
+  await startStory();
+  await appoint(fixture.postgres.adminPool, IDS.contractor, IDS.subcontractor);
+});
 afterAll(stopStory);
 
 async function create(body: object = {}): Promise<string> {
@@ -392,6 +396,26 @@ describe('an answer', () => {
     expect((await read('resident', id)).entries).toHaveLength(1);
   });
 
+  it('is not replayed to who has lost the right to give it', async () => {
+    const id = await sent();
+    const { rowVersion } = await read('resident', id);
+    const options = { key: randomUUID(), version: rowVersion };
+    await command('resident', id, 'answer', options);
+    const limitTo = (disciplines: string | string[]) =>
+      run(
+        `update project_member_roles set abac_conditions = $1
+          where project_member_id in (select m.id from project_members m
+            join users u on u.id = m.user_id where u.display_name = 'resident')`,
+        [JSON.stringify({ disciplines, locations: 'all' })],
+      );
+    await limitTo(['MEP']);
+
+    const again = await command('resident', id, 'answer', options).finally(() => limitTo('all'));
+
+    expect(again.statusCode, again.body).toBeGreaterThanOrEqual(403);
+    expect(again.body).not.toContain('Keep 2700');
+  });
+
   it('is replayed, not repeated, for one key', async () => {
     const id = await sent();
     const { rowVersion } = await read('resident', id);
@@ -522,6 +546,25 @@ describe('the companies a request can name', () => {
       expect((await parties(who)).status, who).toBe(403);
     }
   });
+
+  it('names a subcontractor only when the company asking appointed it', async () => {
+    const other = await run(
+      `select organisation_id from participants where project_id = $1
+        and organisation_id not in ($2, $3)`,
+      [IDS.projectA1, IDS.contractor, IDS.subcontractor],
+    );
+    const refused = (other.rows as { organisation_id: string }[]).map((row) => row.organisation_id);
+    expect(refused).toContain(IDS.client);
+    for (const organisationId of refused) {
+      const response = await call('engineer', 'POST', '/rfis', {
+        body: { ...question(), subcontractorOrganisationId: organisationId },
+      });
+      expect(response.statusCode, `${organisationId}: ${response.body}`).toBe(422);
+    }
+
+    const id = await create({ subcontractorOrganisationId: IDS.subcontractor });
+    expect((await read('engineer', id)).subcontractorOrganisationId).toBe(IDS.subcontractor);
+  });
 });
 
 describe('an unanswered request', () => {
@@ -532,6 +575,17 @@ describe('an unanswered request', () => {
 
     expect(voided).toMatchObject({ state: 'voided', voidReason: 'Raised twice.', actions: [] });
     expect(voided.reference).toMatch(/^RFI-/);
+  });
+
+  it('is not withdrawn with an amount in the reason', async () => {
+    const id = await sent();
+
+    const response = await command('manager', id, 'void', {
+      body: { reason: 'Priced at AED 4,000 elsewhere.' },
+    });
+
+    expect(response.statusCode, response.body).toBe(422);
+    expect((await read('manager', id)).state).toBe('open');
   });
 
   it('is overdue once its day has passed, and the log can show only those', async () => {

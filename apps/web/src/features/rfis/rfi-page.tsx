@@ -51,10 +51,6 @@ function Rfi({ projectId, rfi }: { readonly projectId: string; readonly rfi: Rfi
   const date = (iso: string) => format.date(new Date(iso));
   useDocumentTitle(rfi.subject);
   const holder = holderOf(rfi);
-  const companyOf = (organisationId: string) =>
-    organisationId === rfi.ownerOrganisationId
-      ? rfi.ownerOrganisationName
-      : rfi.addressedOrganisationName;
   // Each answer stands with the reason it was sent back, when it was.
   const isAboutAnswer = (kind: string) => kind === 'answer' || kind === 'rejection';
   const answers = rfi.entries.filter((entry) => isAboutAnswer(entry.kind));
@@ -113,13 +109,20 @@ function Rfi({ projectId, rfi }: { readonly projectId: string; readonly rfi: Rfi
         {holder !== null && rfi.state !== 'draft' && (
           <span className="font-medium">{t('rfi.with', { company: holder })}</span>
         )}
-        {rfi.state === 'open' && rfi.dueDate !== null && (
+        {rfi.state === 'open' && !rfi.toBeSentAgain && rfi.dueDate !== null && (
           <span className="flex flex-wrap items-center gap-x-2">
             {t('rfi.dueOn', { date: date(rfi.dueDate) })}
             <DueIn rfi={rfi} />
           </span>
         )}
-        {rfi.state === 'clarification_requested' && <span>{t('rfi.clockStopped')}</span>}
+        {rfi.toBeSentAgain && (
+          <span className="font-medium">
+            {t('rfi.gone', { company: rfi.addressedOrganisationName })}
+          </span>
+        )}
+        {rfi.state === 'clarification_requested' && !rfi.toBeSentAgain && (
+          <span>{t('rfi.clockStopped')}</span>
+        )}
         {rfi.pausedDays > 0 && (
           <span className="text-text-muted">{t('rfi.paused', { count: rfi.pausedDays })}</span>
         )}
@@ -161,18 +164,11 @@ function Rfi({ projectId, rfi }: { readonly projectId: string; readonly rfi: Rfi
               projectId={projectId}
               title={t('rfi.conversation')}
               entries={asked}
-              companyOf={companyOf}
               date={date}
             />
           )}
           {answers.length > 0 && (
-            <Entries
-              projectId={projectId}
-              title={t('rfi.answer')}
-              entries={answers}
-              companyOf={companyOf}
-              date={date}
-            />
+            <Entries projectId={projectId} title={t('rfi.answer')} entries={answers} date={date} />
           )}
           {effect !== null && (
             <Card className="flex flex-col gap-1">
@@ -218,14 +214,12 @@ function Rfi({ projectId, rfi }: { readonly projectId: string; readonly rfi: Rfi
 function Entries({
   title,
   entries,
-  companyOf,
   date,
   projectId,
 }: {
   readonly projectId: string;
   readonly title: string;
   readonly entries: RfiDetail['entries'];
-  readonly companyOf: (organisationId: string) => string;
   readonly date: (iso: string) => string;
 }) {
   const { t } = useTranslation('document-control');
@@ -239,7 +233,7 @@ function Entries({
           <li key={entry.id} className="flex flex-col gap-1 py-2 first:pt-0 last:pb-0">
             <p className="text-sm text-text-muted">
               {/* Each part has its own direction, and the line keeps the reader's order. */}
-              {t(`rfi.entry.${entry.kind}`)} · <bdi>{companyOf(entry.organisationId)}</bdi> ·{' '}
+              {t(`rfi.entry.${entry.kind}`)} · <bdi>{entry.organisationName}</bdi> ·{' '}
               <bdi>{date(entry.createdAt)}</bdi>
             </p>
             <p dir="auto" lang={entry.lang} className="whitespace-pre-wrap">

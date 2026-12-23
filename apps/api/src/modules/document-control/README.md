@@ -29,11 +29,14 @@ read what was sent under a `copy` grant, given at the sending and, to a company 
 record and whose turn an entry is. Files on an answer hang on a record of their own
 (`rfi_answer`), so only the answering company sees them until the answer is sent. The demo records are `rfis/demo-seed.ts`; nothing runs it yet.
 
-| Symptom | Cause and fix |
-| --- | --- |
+| Symptom                                                | Cause and fix                                                                                                                    |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
 | 422 "nobody on this project who may answer" on sending | The company asked has no signed-in member whose role holds `rfi:respond` for the request's trade and place. Seat one, then send. |
-| A client or consultant does not see a sent request | Its participant must be `active` with a login. Then look at the failed jobs of `document-control.share-rfis-on-activation`. |
-| 422 "not in a state for this" | The request moved on; read it again and offer its `actions`. |
+| A client or consultant does not see a sent request     | Its participant must be `active` with a login. Then look at the failed jobs of `document-control.share-rfis-on-activation`.      |
+| 422 `RFI_FILES_BEING_CHECKED` or `RFI_FILE_REFUSED` on an answer | A file of the answer is not `clean`. One stuck `quarantined` means the scan job is not running. The answering person can remove it. |
+| A company with files for an unsent answer cannot be removed (`GR015`) | As with any draft, it holds the only originator grant. Suspend it until the hand-over of records exists. |
+| The subcontractor list is empty | The contract register holds no contract on which the asking company is the employer of a subcontractor. |
+| 422 "not in a state for this"                          | The request moved on; read it again and offer its `actions`.                                                                     |
 
 ## Numbering
 

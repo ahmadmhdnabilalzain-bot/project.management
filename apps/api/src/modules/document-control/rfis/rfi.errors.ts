@@ -30,3 +30,27 @@ export const criticalPathIncomplete = () =>
     422,
     'A request on the critical path says what is blocked and from which day.',
   );
+
+export const addresseeGone = () =>
+  new DomainError(
+    PROBLEM_CODES.rfiAddresseeGone,
+    422,
+    'The company asked is no longer on the project. Send the request to another company.',
+  );
+
+export const filesBeingChecked = (filename: string) =>
+  new DomainError(
+    PROBLEM_CODES.rfiFilesBeingChecked,
+    422,
+    `"${filename}" is still being uploaded or checked. Wait, or remove it.`,
+  );
+
+export const fileRefused = (filename: string) =>
+  new DomainError(
+    PROBLEM_CODES.rfiFileRefused,
+    422,
+    `"${filename}" did not pass its check. Remove it first.`,
+  );
+
+export const fileNotFound = () =>
+  new DomainError(PROBLEM_CODES.notFound, 404, 'The answer has no such file.');

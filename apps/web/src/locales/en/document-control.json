@@ -602,6 +602,11 @@
     "answerFiles": "Files of your answer",
     "addAnswerFiles": "Add files to your answer",
     "answerFilesNote": "Only your company sees them until you send the answer. Then they go with it and cannot change.",
+    "gone": "{{company}} has left the project. Send the request to another company.",
+    "fileComing": "{{name}} is still being uploaded or checked. Wait, or remove it.",
+    "fileRefusedRemove": "{{name}} did not pass its check. Remove it to send the answer.",
+    "remove": "Remove",
+    "removeFile": "Remove {{name}}",
     "filesFixed": "Files are fixed once the request is sent.",
     "openFile": "Open",
     "addFile": "Add a file",
@@ -656,6 +661,7 @@
       "days": "From 1 to 7 days."
     },
     "action": {
+      "redirect": "Send again",
       "reopen": "Send back",
       "edit": "Edit",
       "issue": "Send",
@@ -666,6 +672,7 @@
       "void": "Withdraw"
     },
     "dialog": {
+      "redirect": "Send to another company",
       "reopen": "Send the answer back",
       "issue": "Send the request",
       "requestClarification": "Ask for a clarification",
@@ -675,6 +682,7 @@
       "void": "Withdraw the request"
     },
     "confirm": {
+      "redirect": "The company asked has left the project. The new company gets the whole time to answer.",
       "reopen": "A new round begins with a new due date. The answer stays on the record.",
       "issue": "It gets its number and its due date. It can no longer be changed.",
       "close": "You accept the answer. A closed request cannot be opened again.",
@@ -689,6 +697,7 @@
       "void": "Reason"
     },
     "send": {
+      "redirect": "Send",
       "reopen": "Send back",
       "issue": "Send",
       "requestClarification": "Ask back",

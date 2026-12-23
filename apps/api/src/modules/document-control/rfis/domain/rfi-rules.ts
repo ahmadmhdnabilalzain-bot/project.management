@@ -16,6 +16,8 @@ export interface RfiPosition {
   readonly state: RfiState;
   /** A clarification is asked once (BP-4.2.4). */
   readonly clarificationAsked: boolean;
+  /** The company asked has left the project. */
+  readonly toBeSentAgain: boolean;
 }
 
 export interface RfiRights {
@@ -40,12 +42,28 @@ export const RFI_RULES: Readonly<Record<RfiAction, Rule>> = {
   close: { right: 'mayClose', from: ['answered'] },
   void: { right: 'mayClose', from: ['open', 'clarification_requested'] },
   reopen: { right: 'mayReopen', from: ['answered'] },
+  redirect: { right: 'maySubmit', from: ['open', 'clarification_requested'] },
 };
+
+const NEED_THE_ASKED: ReadonlySet<RfiAction> = new Set(['requestClarification', 'reply', 'answer']);
 
 export function stateAllows(action: RfiAction, at: RfiPosition): boolean {
   if (action === 'requestClarification' && at.clarificationAsked) return false;
+  // With nobody on the other side there is nothing to say to it, and only then a new company.
+  if (action === 'redirect' && !at.toBeSentAgain) return false;
+  if (at.toBeSentAgain && NEED_THE_ASKED.has(action)) return false;
   return RFI_RULES[action].from.includes(at.state);
 }
+
+export const positionOf = (rfi: {
+  readonly state: RfiState;
+  readonly clarificationAskedAt: Date | null;
+  readonly toBeSentAgain: boolean;
+}): RfiPosition => ({
+  state: rfi.state,
+  clarificationAsked: rfi.clarificationAskedAt !== null,
+  toBeSentAgain: rfi.toBeSentAgain,
+});
 
 export function actionsFor(at: RfiPosition, rights: RfiRights): RfiAction[] {
   return (Object.keys(RFI_RULES) as RfiAction[]).filter(

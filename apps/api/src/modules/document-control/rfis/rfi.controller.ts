@@ -9,6 +9,10 @@ import {
   getRfiRoute,
   issueRfiRoute,
   listRfiPartiesRoute,
+  redirectRfiRoute,
+  redirectRfiRequestSchema,
+  removeRfiAnswerFileRoute,
+  type RedirectRfiRequest,
   openRfiAnswerFilesRoute,
   type RfiAnswerFiles,
   listRfisQuerySchema,
@@ -47,6 +51,7 @@ import { Route } from '../../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../../platform/http/zod-validation.pipe.js';
 import { IDEMPOTENCY_KEY_HEADER } from '../../../platform/idempotency/index.js';
 import { rfiAccess } from './rfi.access.js';
+import { RetiredObjects } from '../../attachments/retired-objects.js';
 import { RfiCommands } from './rfi.commands.js';
 import { toRfiDetail, toRfiResponse } from './rfi.mapper.js';
 import { rfiRouteResource } from './rfi.resource.js';
@@ -92,6 +97,7 @@ export class RfiController {
     @Inject(RfiCommands) private readonly commands: RfiCommands,
     @Inject(CursorSigner) private readonly cursors: CursorSigner,
     @Inject(RFI_CLOCK) private readonly clock: Clock,
+    @Inject(RetiredObjects) private readonly objects: RetiredObjects,
   ) {}
 
   @Route(createRfiRoute)
@@ -154,9 +160,9 @@ export class RfiController {
     @Param('rfiId', idPipe) id: string,
   ): Promise<RfiDetail> {
     const context = contextOf(request, projectId);
-    const { rfi, entries } = await this.rfis.get({ ...context, id });
+    const { rfi, entries, answerFilesRecordId } = await this.rfis.get({ ...context, id });
     reply.header('etag', formatRowVersionEtag(rfi.rowVersion));
-    return toRfiDetail(rfi, entries, this.viewerOf(context));
+    return toRfiDetail(rfi, entries, this.viewerOf(context), answerFilesRecordId ?? null);
   }
 
   @Route(updateRfiRoute)
@@ -271,6 +277,33 @@ export class RfiController {
   ): Promise<RfiAnswerFiles> {
     const { caller, access } = contextOf(request, projectId);
     return this.rfis.answerFiles({ caller, projectId, access, id });
+  }
+
+  @Route(redirectRfiRoute)
+  @RequirePermission('rfi:submit', rfiRouteResource('rfi:submit'))
+  redirect(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('rfiId', idPipe) id: string,
+    @Body(new ZodValidationPipe(redirectRfiRequestSchema)) input: RedirectRfiRequest,
+  ): Promise<RfiDetail> {
+    return this.command(request, reply, { projectId, id }, { action: 'redirect', input });
+  }
+
+  @Route(removeRfiAnswerFileRoute)
+  @RequirePermission('rfi:respond', rfiRouteResource('rfi:respond'))
+  async removeAnswerFile(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('rfiId', idPipe) id: string,
+    @Param('attachmentId', idPipe) attachmentId: string,
+  ): Promise<void> {
+    const { caller, access } = contextOf(request, projectId);
+    const target = { caller, projectId, access, id };
+    await this.objects.discard(await this.rfis.removeAnswerFile(target, attachmentId));
+    reply.status(204);
   }
 
   private viewerOf({ access }: ReturnType<typeof contextOf>) {

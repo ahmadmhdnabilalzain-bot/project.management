@@ -252,6 +252,7 @@ LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
 	v_party uuid := nullif(current_setting('app.party_org_id', true), '')::uuid;
 	v_move text := 'none';
+	v_asked_gone boolean := false;
 BEGIN
 	IF TG_OP = 'INSERT' THEN
 		IF NEW.state <> 'draft' OR NEW.owner_org_id IS DISTINCT FROM v_party THEN
@@ -271,21 +272,32 @@ BEGIN
 		IS DISTINCT FROM ROW(OLD.owner_org_id, OLD.created_by, OLD.created_at) THEN
 		RAISE EXCEPTION 'who made a request, and when, cannot change' USING ERRCODE = 'check_violation';
 	END IF;
+	-- Removing a company from the project takes its grants: then nobody holds what was asked of it.
+	IF OLD.state IN ('open', 'clarification_requested') THEN
+		v_asked_gone := NOT EXISTS (SELECT 1 FROM public.record_party_grant g
+			WHERE g.record_type = 'rfi' AND g.record_id = OLD.id AND g.org_id = OLD.addressed_org_id);
+	END IF;
+	IF OLD.state <> 'draft' AND NEW.addressed_org_id IS DISTINCT FROM OLD.addressed_org_id THEN
+		IF NOT (v_asked_gone AND v_party = OLD.owner_org_id AND NEW.state = 'open') THEN
+			RAISE EXCEPTION 'a request goes to another company only when the one asked has left' USING ERRCODE = 'check_violation';
+		END IF;
+		v_move := 'redirect';
+	END IF;
 	IF OLD.state = 'draft' THEN
 		IF v_party IS DISTINCT FROM OLD.owner_org_id OR NEW.state NOT IN ('draft', 'open') THEN
 			RAISE EXCEPTION 'only its owner changes or sends a draft' USING ERRCODE = 'check_violation';
 		END IF;
 	ELSIF ROW(NEW.ref, NEW.subject, NEW.question, NEW.lang, NEW.discipline_code, NEW.location_node_id,
-			NEW.addressed_org_id, NEW.subcontractor_org_id, NEW.place, NEW.drawing_ref, NEW.spec_section,
+			NEW.subcontractor_org_id, NEW.place, NEW.drawing_ref, NEW.spec_section,
 			NEW.answer_days, NEW.sent_at,
 			NEW.critical_path, NEW.blocked_description, NEW.blocked_from)
 		IS DISTINCT FROM ROW(OLD.ref, OLD.subject, OLD.question, OLD.lang, OLD.discipline_code,
-			OLD.location_node_id, OLD.addressed_org_id, OLD.subcontractor_org_id, OLD.place,
+			OLD.location_node_id, OLD.subcontractor_org_id, OLD.place,
 			OLD.drawing_ref, OLD.spec_section, OLD.answer_days,
 			OLD.sent_at, OLD.critical_path, OLD.blocked_description, OLD.blocked_from) THEN
 		RAISE EXCEPTION 'what was sent cannot change' USING ERRCODE = 'check_violation';
 	END IF;
-	IF NEW.state IS DISTINCT FROM OLD.state THEN
+	IF v_move <> 'redirect' AND NEW.state IS DISTINCT FROM OLD.state THEN
 		v_move := CASE
 			WHEN OLD.state = 'draft' THEN 'send'
 			WHEN OLD.state = 'open' AND NEW.state = 'clarification_requested'
@@ -293,7 +305,7 @@ BEGIN
 			WHEN OLD.state = 'open' AND NEW.state = 'answered'
 				AND v_party = OLD.addressed_org_id THEN 'answer'
 			WHEN OLD.state = 'clarification_requested' AND NEW.state = 'open'
-				AND v_party = OLD.owner_org_id THEN 'reply'
+				AND v_party = OLD.owner_org_id AND NOT v_asked_gone THEN 'reply'
 			WHEN OLD.state = 'answered' AND NEW.state = 'open'
 				AND v_party = OLD.owner_org_id THEN 'reopen'
 			WHEN OLD.state = 'answered' AND NEW.state = 'closed'
@@ -310,9 +322,12 @@ BEGIN
 		OR NEW.cost_impact IS NOT NULL OR NEW.time_impact IS NOT NULL OR NEW.answered_at IS NOT NULL) THEN
 		RAISE EXCEPTION 'a new round carries nothing of the answer before' USING ERRCODE = 'check_violation';
 	END IF;
-	IF (v_move NOT IN ('send', 'reply', 'reopen') AND NEW.due_on IS DISTINCT FROM OLD.due_on)
-		OR (v_move NOT IN ('reply', 'reopen') AND NEW.paused_days IS DISTINCT FROM OLD.paused_days)
-		OR (v_move NOT IN ('ask', 'reopen')
+	IF v_move = 'redirect' AND (NEW.clarification_asked_at IS NOT NULL OR NEW.paused_days <> 0) THEN
+		RAISE EXCEPTION 'a new company gets the whole time to answer' USING ERRCODE = 'check_violation';
+	END IF;
+	IF (v_move NOT IN ('send', 'reply', 'reopen', 'redirect') AND NEW.due_on IS DISTINCT FROM OLD.due_on)
+		OR (v_move NOT IN ('reply', 'reopen', 'redirect') AND NEW.paused_days IS DISTINCT FROM OLD.paused_days)
+		OR (v_move NOT IN ('ask', 'reopen', 'redirect')
 			AND NEW.clarification_asked_at IS DISTINCT FROM OLD.clarification_asked_at)
 		OR (v_move NOT IN ('answer', 'reopen') AND ROW(NEW.cost_impact, NEW.time_impact, NEW.answered_at)
 			IS DISTINCT FROM ROW(OLD.cost_impact, OLD.time_impact, OLD.answered_at))
@@ -343,6 +358,8 @@ BEGIN
 			THEN v_rfi.state = 'open' AND v_party = v_rfi.addressed_org_id
 		WHEN NEW.kind = 'reply'
 			THEN v_rfi.state = 'clarification_requested' AND v_party = v_rfi.owner_org_id
+				AND EXISTS (SELECT 1 FROM public.record_party_grant g WHERE g.record_type = 'rfi'
+					AND g.record_id = NEW.rfi_id AND g.org_id = v_rfi.addressed_org_id)
 		WHEN NEW.kind = 'rejection'
 			THEN v_rfi.state = 'answered' AND v_party = v_rfi.owner_org_id
 	END, false) THEN

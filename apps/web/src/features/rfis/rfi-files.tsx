@@ -18,10 +18,10 @@ import { isRefusal } from '../document-control/file-access';
 import { CommandError } from '../submittals/command-error';
 import { useRecordUpload, useRevisionFiles, useWatchChecks } from '../submittals/file-queries';
 import { FileView } from '../submittals/file-view';
-import { useAnswerFiles } from './queries';
+import { useAnswerFiles, useRemoveAnswerFile } from './queries';
+import { ANSWER_RECORD_TYPE, isStillComing } from './rfi-text';
 
 const RECORD_TYPE = 'rfi';
-const ANSWER_RECORD_TYPE = 'rfi_answer';
 
 /** The sketches and photographs of the question. Added while a draft, fixed once it is sent. */
 export function RfiFiles({
@@ -63,7 +63,9 @@ export function AnswerFiles({
   readonly rfi: RfiDetail;
 }) {
   const { t } = useTranslation('document-control');
-  const place = useAnswerFiles(projectId, rfi.id);
+  const opened = useAnswerFiles(projectId, rfi.id);
+  // Known to the server after a reload; otherwise opened on request.
+  const recordId = rfi.answerFilesRecordId ?? opened.data?.id;
   if (!rfi.actions.includes('answer')) return null;
   return (
     <Card className="flex flex-col items-start gap-3 print:hidden">
@@ -71,26 +73,27 @@ export function AnswerFiles({
         {t('rfi.answerFiles')}
       </Heading>
       <p className="text-sm text-text-muted">{t('rfi.answerFilesNote')}</p>
-      {place.data ? (
+      {recordId !== undefined ? (
         <div className="flex w-full flex-col gap-3">
           <FileList
             projectId={projectId}
-            record={{ recordType: ANSWER_RECORD_TYPE, recordId: place.data.id }}
+            record={{ recordType: ANSWER_RECORD_TYPE, recordId }}
             canAdd
+            removeFrom={rfi.id}
           />
         </div>
       ) : (
         <Button
           variant="secondary"
-          isLoading={place.isPending}
+          isLoading={opened.isPending}
           onClick={() => {
-            place.mutate();
+            opened.mutate();
           }}
         >
           {t('rfi.addAnswerFiles')}
         </Button>
       )}
-      {place.error && <CommandError error={place.error} />}
+      {opened.error && <CommandError error={opened.error} />}
     </Card>
   );
 }
@@ -121,10 +124,13 @@ function FileList({
   projectId,
   record,
   canAdd,
+  removeFrom,
 }: {
   readonly projectId: string;
   readonly record: FileRecord;
   readonly canAdd: boolean;
+  /** The request whose answer these files are being prepared for: they can still be taken off. */
+  readonly removeFrom?: string;
 }) {
   const { t } = useTranslation('document-control');
   const user = useSignedInUser();
@@ -170,9 +176,12 @@ function FileList({
                   {t('rfi.openFile')}
                 </Button>
               ) : (
-                <Badge tone={file.status === 'quarantined' ? 'info' : 'danger'}>
-                  {t(file.status === 'quarantined' ? 'rfi.checking' : 'rfi.refusedFile')}
+                <Badge tone={isStillComing(file) ? 'info' : 'danger'}>
+                  {t(isStillComing(file) ? 'rfi.checking' : 'rfi.refusedFile')}
                 </Badge>
+              )}
+              {removeFrom !== undefined && (
+                <Remove projectId={projectId} rfiId={removeFrom} file={file} />
               )}
             </li>
           ))}
@@ -180,6 +189,36 @@ function FileList({
       )}
       {shown && <FileView projectId={projectId} file={shown} />}
       {canAdd && <Upload projectId={projectId} record={record} />}
+    </>
+  );
+}
+
+function Remove({
+  projectId,
+  rfiId,
+  file,
+}: {
+  readonly projectId: string;
+  readonly rfiId: string;
+  readonly file: AttachmentResponse;
+}) {
+  const { t } = useTranslation('document-control');
+  const user = useSignedInUser();
+  const remove = useRemoveAnswerFile(user, projectId, rfiId);
+  return (
+    <>
+      <Button
+        variant="secondary"
+        size="sm"
+        aria-label={t('rfi.removeFile', { name: file.filename })}
+        isLoading={remove.isPending}
+        onClick={() => {
+          remove.mutate(file.id);
+        }}
+      >
+        {t('rfi.remove')}
+      </Button>
+      {remove.error && <CommandError error={remove.error} />}
     </>
   );
 }

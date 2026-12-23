@@ -4,6 +4,7 @@ import {
   issueRfiRoute,
   listAttachmentsRoute,
   openRfiAnswerFilesRoute,
+  redirectRfiRoute,
   reopenRfiRoute,
   listRfisRoute,
   type RouteContract,
@@ -12,6 +13,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TEST_PROJECT } from '../../test/fake-api';
+import { attachment } from '../../test/fake-submittals';
 import { fakeRfis, rfi, type FakeRfis, ANSWER_FILES } from '../../test/fake-rfis';
 import { renderApp } from '../../test/render-app';
 
@@ -177,6 +179,32 @@ describe('one request', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('holds_the_answer_back_while_a_file_is_checked_and_names_it', async () => {
+    const record = rfi({ actions: ['answer'], answerFilesRecordId: ANSWER_FILES });
+    await open(RECORD, {
+      records: [record],
+      files: [attachment({ filename: 'plan.pdf', status: 'quarantined' })],
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Answer' }));
+    const dialog = screen.getByRole('dialog', { name: 'Answer the request' });
+
+    expect(await within(dialog).findByText(/plan\.pdf is still being/)).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Send the answer' })).toBeDisabled();
+  });
+
+  it('offers_another_company_when_the_one_asked_has_left', async () => {
+    const record = rfi({ toBeSentAgain: true, actions: ['redirect'] });
+    const { sent } = await open(RECORD, { records: [record] });
+    expect(await screen.findByText(/has left the project/)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Send again' }));
+    const dialog = screen.getByRole('dialog', { name: 'Send to another company' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Send' }));
+
+    expect(sent(redirectRfiRoute)).toEqual([]);
+    expect(within(dialog).getByText('Required.')).toBeInTheDocument();
+  });
+
   it('asks_before_it_sends_a_draft', async () => {
     const draft = rfi({
       state: 'draft',
@@ -211,6 +239,7 @@ describe('one request', () => {
               body: 'Lower the ceiling.',
               lang: 'en',
               organisationId: '0190c7a1-0000-7000-8000-00000000000b',
+              organisationName: 'Gulf Design',
               createdAt: '2026-12-12T06:00:00.000Z',
               costImpact: false,
               timeImpact: true,

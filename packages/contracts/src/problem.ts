@@ -92,6 +92,12 @@ export const PROBLEM_CODES = {
   /** 422: a concurrent request changed the attachment first; re-read it and retry. */
   attachmentStateChanged: 'ATTACHMENT_STATE_CHANGED',
   attachmentRecordClosed: 'ATTACHMENT_RECORD_CLOSED',
+  /** 422: an answer waits for its files to finish uploading and being checked. */
+  rfiFilesBeingChecked: 'RFI_FILES_BEING_CHECKED',
+  /** 422: a file of the answer did not pass its check and has to be removed first. */
+  rfiFileRefused: 'RFI_FILE_REFUSED',
+  /** 422: the company asked is no longer on the project; send the request to another. */
+  rfiAddresseeGone: 'RFI_ADDRESSEE_GONE',
   /** 422: the grantee already holds another role on the record; revoke it before granting a different one (`record_party_grant`). */
   grantRoleConflict: 'GRANT_ROLE_CONFLICT',
   /** 422: a record always keeps at least one originator, so the last one cannot be revoked (`record_party_grant`). */

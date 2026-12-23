@@ -5,6 +5,7 @@ import {
   type ListRfisQuery,
   RFI_ANSWER_DAYS,
   type RfiParties,
+  type RedirectRfiRequest,
   type RfiAction,
   rfiChangedV1,
   type RfiEntryKind,
@@ -25,13 +26,19 @@ import type { Outbox } from '../../../platform/events/outbox.js';
 import type { RecordGrantService } from '../../../platform/grants/record-grant.service.js';
 import type { InstantPosition } from '../../../platform/http/cursor/instant-position.js';
 import type { NumberingService } from '../../../platform/numbering/numbering.service.js';
+import { retireUpload } from '../../attachments/retire-upload.js';
+import type { UncheckedObject } from '../../attachments/retired-objects.js';
 import { seriesOf } from '../document-control.numbering.js';
-import { dueAfter, resumed, RFI_RULES, stateAllows } from './domain/rfi-rules.js';
+import { dueAfter, positionOf, resumed, RFI_RULES, stateAllows } from './domain/rfi-rules.js';
 import { readerCompanies } from '../submittals/submittal-readers.js';
 import { rfiAccess } from './rfi.access.js';
 import { mayAnswerSomething } from './rfi.resource.js';
 import {
+  addresseeGone,
   badReference,
+  fileNotFound,
+  fileRefused,
+  filesBeingChecked,
   criticalPathIncomplete,
   nobodyToAnswer,
   notAllowed,
@@ -42,6 +49,9 @@ import type { Rfi, RfiAccess, RfiCaller, RfiEntry } from './rfi.model.js';
 import { peopleOfCompany } from './rfi.people.js';
 import type { RfiListRow, RfiRepository } from './rfi.repository.js';
 import { RFI_ANSWER_RECORD_TYPE, RFI_RECORD_TYPE } from './rfi.schema.js';
+
+/** A file in one of these states may still turn out clean by itself. */
+const FILE_STILL_COMING: ReadonlySet<string> = new Set(['pending_upload', 'quarantined']);
 
 /** Rows read per query while a page is filled; above the largest page. */
 const BATCH = 200;
@@ -54,7 +64,8 @@ export type RfiCommand =
       readonly input: RfiTextRequest;
     }
   | { readonly action: 'answer'; readonly input: AnswerRfiRequest }
-  | { readonly action: 'void'; readonly input: VoidRfiRequest };
+  | { readonly action: 'void'; readonly input: VoidRfiRequest }
+  | { readonly action: 'redirect'; readonly input: RedirectRfiRequest };
 
 export interface RfiTarget {
   readonly caller: RfiCaller;
@@ -66,12 +77,14 @@ export interface RfiTarget {
 export interface RfiWithEntries {
   readonly rfi: Rfi;
   readonly entries: readonly RfiEntry[];
+  /** The open place for answer files, when the caller's company has one. */
+  readonly answerFilesRecordId?: string | null;
 }
 
 export interface RfiDependencies {
   readonly database: Pick<Database, 'withScope'>;
   readonly repository: RfiRepository;
-  readonly grants: Pick<RecordGrantService, 'grant'>;
+  readonly grants: Pick<RecordGrantService, 'grant' | 'revoke'>;
   readonly numbering: Pick<NumberingService, 'allocateNumber'>;
   readonly audit: Pick<AuditWriter, 'record'>;
   readonly outbox: Pick<Outbox, 'emit'>;
@@ -102,6 +115,8 @@ const EVENT_OF = {
   close: 'closed',
   void: 'voided',
   reopen: 'reopened',
+  // To the new company it is a request like any other that arrives.
+  redirect: 'sent',
 } as const satisfies Record<Exclude<RfiAction, 'edit'>, string>;
 
 const AUDIT_OF = {
@@ -112,6 +127,7 @@ const AUDIT_OF = {
   close: 'rfi.close',
   void: 'rfi.void',
   reopen: 'rfi.reopen',
+  redirect: 'rfi.redirect',
 } as const;
 
 /** The audit log keeps what moved, never the words of the question. */
@@ -176,8 +192,21 @@ export class RfiService {
   async get({ caller, projectId, access, id }: RfiTarget): Promise<RfiWithEntries> {
     return this.inScope(caller, projectId, async (tx) => {
       const rfi = await this.visible(tx, projectId, access, id);
-      return { rfi, entries: await this.dependencies.repository.entries(tx, id) };
+      return this.withEntries(tx, caller, rfi);
     });
+  }
+
+  private async withEntries(
+    tx: TenantTransaction,
+    caller: RfiCaller,
+    rfi: Rfi,
+  ): Promise<RfiWithEntries> {
+    const { repository } = this.dependencies;
+    const entries = await repository.entries(tx, rfi.id);
+    // Only the company asked holds an unsent place, so for anyone else there is none to find.
+    const awaited = rfi.state === 'open' || rfi.state === 'clarification_requested';
+    const held = awaited ? await repository.openAnswerFiles(tx, rfi.id, caller.orgId) : undefined;
+    return { rfi, entries, answerFilesRecordId: held ?? null };
   }
 
   /** Who a request of this company can be addressed to, and asked for. */
@@ -201,7 +230,8 @@ export class RfiService {
           addressees.push(named(party));
         }
       }
-      const onRecord = others.filter((other) => other.accessMode === 'record_only');
+      const appointed = await repository.appointedSubcontractors(tx, projectId, caller.orgId);
+      const onRecord = others.filter((other) => appointed.has(other.organisationId));
       return { addressees, subcontractors: onRecord.map(named) };
     });
   }
@@ -291,7 +321,7 @@ export class RfiService {
     expectedRowVersion: number,
     command: RfiCommand,
   ): Promise<RfiWithEntries> {
-    const { repository, outbox, logger } = this.dependencies;
+    const { outbox, logger } = this.dependencies;
     const { caller, projectId, access, id } = target;
     const before = await this.locked(tx, target, command.action, expectedRowVersion);
     const step = await this.stepOf(tx, target, before, command);
@@ -322,7 +352,7 @@ export class RfiService {
       payload: { rfi_id: id, change: EVENT_OF[command.action], acting_org_id: caller.orgId },
     });
     logger.info({ projectId, rfiId: id, action: command.action }, 'RFI moved on');
-    return { rfi: after, entries: await repository.entries(tx, id) };
+    return this.withEntries(tx, caller, after);
   }
 
   private async stepOf(
@@ -377,6 +407,8 @@ export class RfiService {
         return { set: { state: 'closed', closedAt: now } };
       case 'void':
         return { set: { state: 'voided', voidReason: command.input.reason } };
+      case 'redirect':
+        return { set: await this.redirect(tx, target, rfi, command.input, now) };
       case 'reopen':
         // A new round: the whole time to answer again, and one clarification again.
         return {
@@ -428,6 +460,28 @@ export class RfiService {
     });
   }
 
+  /** Takes a file off the answer being prepared. Returns what is left to delete from storage. */
+  async removeAnswerFile(
+    target: RfiTarget,
+    attachmentId: string,
+  ): Promise<readonly UncheckedObject[]> {
+    const { repository, logger } = this.dependencies;
+    const { caller, projectId, id } = target;
+    return this.inScope(caller, projectId, async (tx) => {
+      await repository.lock(tx, id);
+      const rfi = await this.assertMay(tx, target, 'answer');
+      if (!stateAllows('answer', positionOf(rfi)) && rfi.state !== 'clarification_requested') {
+        throw wrongState();
+      }
+      const holder = await repository.openAnswerFiles(tx, id, caller.orgId);
+      const files = holder === undefined ? [] : await repository.answerFiles(tx, holder);
+      if (!files.some((file) => file.id === attachmentId)) throw fileNotFound();
+      const unchecked = await retireUpload(tx, attachmentId);
+      logger.info({ projectId, rfiId: id, attachmentId }, 'RFI answer file removed');
+      return unchecked;
+    });
+  }
+
   /** Gives the files of the answer to those who get the answer. Returns their place, if any. */
   private async shareAnswerFiles(
     tx: TenantTransaction,
@@ -437,6 +491,12 @@ export class RfiService {
     const { repository, grants } = this.dependencies;
     const holder = await repository.openAnswerFiles(tx, rfi.id, caller.orgId);
     if (holder === undefined) return undefined;
+    // A file that would not travel with the answer holds it back, and is named.
+    const files = await repository.answerFiles(tx, holder);
+    const unfinished = files.find((file) => FILE_STILL_COMING.has(file.status));
+    if (unfinished) throw filesBeingChecked(unfinished.filename);
+    const refused = files.find((file) => file.status !== 'clean');
+    if (refused) throw fileRefused(refused.filename);
     const give = (orgId: string, grantRole: 'addressee' | 'copy') =>
       grants.grant(
         tx,
@@ -457,20 +517,8 @@ export class RfiService {
     rfi: Rfi,
     now: Date,
   ): Promise<Changes> {
-    const { repository, numbering, grants, calendar } = this.dependencies;
-    const party = await repository.isWorkingParty(tx, projectId, rfi.addressedOrgId);
-    const people = party.signsIn
-      ? await peopleOfCompany(tx, {
-          tenantId: caller.tenantId,
-          projectId,
-          organisationId: rfi.addressedOrgId,
-        })
-      : [];
-    const mayAnswer = people.some(
-      (principal) =>
-        principal.suspended !== true && rfiAccess(principal, projectId).mayRespond(rfi),
-    );
-    if (!mayAnswer) throw nobodyToAnswer();
+    const { numbering, grants, calendar } = this.dependencies;
+    await this.assertSomeoneToAnswer(tx, caller, projectId, rfi);
     const { formatted } = await numbering.allocateNumber(tx, {
       projectId,
       series: seriesOf(RFI_RECORD_TYPE),
@@ -504,6 +552,63 @@ export class RfiService {
     };
   }
 
+  private async assertSomeoneToAnswer(
+    tx: TenantTransaction,
+    caller: RfiCaller,
+    projectId: string,
+    rfi: Rfi,
+  ): Promise<void> {
+    const party = await this.dependencies.repository.isWorkingParty(
+      tx,
+      projectId,
+      rfi.addressedOrgId,
+    );
+    const people = party.signsIn
+      ? await peopleOfCompany(tx, {
+          tenantId: caller.tenantId,
+          projectId,
+          organisationId: rfi.addressedOrgId,
+        })
+      : [];
+    const mayAnswer = people.some(
+      (principal) =>
+        principal.suspended !== true && rfiAccess(principal, projectId).mayRespond(rfi),
+    );
+    if (!mayAnswer) throw nobodyToAnswer();
+  }
+
+  /** A new company to ask: its own time to answer, and the access the one that left had. */
+  private async redirect(
+    tx: TenantTransaction,
+    { caller, projectId }: RfiTarget,
+    rfi: Rfi,
+    { addressedOrganisationId }: RedirectRfiRequest,
+    now: Date,
+  ): Promise<Changes> {
+    const { grants, calendar } = this.dependencies;
+    if (addressedOrganisationId === rfi.ownerOrgId) throw badReference('company asked');
+    await this.assertSomeoneToAnswer(tx, caller, projectId, {
+      ...rfi,
+      addressedOrgId: addressedOrganisationId,
+    });
+    const actor = { userId: caller.userId };
+    const record = {
+      recordType: RFI_RECORD_TYPE,
+      recordId: rfi.id,
+      orgId: addressedOrganisationId,
+    };
+    // It may have read the request until now; a company holds one role on a record.
+    await grants.revoke(tx, actor, record);
+    await grants.grant(tx, actor, { ...record, grantRole: 'addressee' });
+    return {
+      state: 'open',
+      addressedOrgId: addressedOrganisationId,
+      dueOn: dueAfter(await calendar(tx), now, rfi.answerDays),
+      clarificationAskedAt: null,
+      pausedDays: 0,
+    };
+  }
+
   /** The record under lock, when the caller may run the command on the version they saw. */
   private async locked(
     tx: TenantTransaction,
@@ -516,8 +621,10 @@ export class RfiService {
     if (rfi.rowVersion !== expectedRowVersion) {
       throw new StaleVersionError(expectedRowVersion, rfi.rowVersion);
     }
-    const position = { state: rfi.state, clarificationAsked: rfi.clarificationAskedAt !== null };
-    if (!stateAllows(action, position)) throw wrongState();
+    if (!stateAllows(action, positionOf(rfi))) {
+      // The one refusal a person can do something about.
+      throw rfi.toBeSentAgain && action === 'reply' ? addresseeGone() : wrongState();
+    }
     return rfi;
   }
 
@@ -573,8 +680,8 @@ export class RfiService {
       throw badReference('company asked');
     }
     if (subcontractorOrganisationId) {
-      const named = await repository.isWorkingParty(tx, projectId, subcontractorOrganisationId);
-      if (!named.onProject) throw badReference('subcontractor');
+      const appointed = await repository.appointedSubcontractors(tx, projectId, ownerOrgId);
+      if (!appointed.has(subcontractorOrganisationId)) throw badReference('subcontractor');
     }
     if (!locationNodeId) return null;
     const path = await repository.locationPath(tx, projectId, locationNodeId);

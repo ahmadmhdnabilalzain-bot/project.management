@@ -11,6 +11,7 @@ export interface Rfi extends RfiRow {
   readonly ownerOrgName: string;
   readonly addressedOrgName: string;
   readonly subcontractorOrgName: string | null;
+  readonly toBeSentAgain: boolean;
 }
 
 export interface RfiEntry {
@@ -19,6 +20,7 @@ export interface RfiEntry {
   readonly body: string;
   readonly lang: 'en' | 'ar';
   readonly orgId: string;
+  readonly organisationName: string;
   readonly costImpact: boolean | null;
   readonly timeImpact: boolean | null;
   readonly createdAt: Date;

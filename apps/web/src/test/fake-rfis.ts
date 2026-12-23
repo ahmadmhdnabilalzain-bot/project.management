@@ -4,6 +4,7 @@ import {
   listAttachmentsRoute,
   listRfiPartiesRoute,
   listRfisRoute,
+  type AttachmentResponse,
   openRfiAnswerFilesRoute,
   type RfiDetail,
   type RfiParties,
@@ -43,6 +44,7 @@ export function rfi(changes: Partial<RfiDetail> = {}): RfiDetail {
     answerDays: 7,
     dueDate: '2099-01-08',
     overdue: false,
+    toBeSentAgain: false,
     pausedDays: 0,
     criticalPath: false,
     blockedDescription: null,
@@ -55,6 +57,7 @@ export function rfi(changes: Partial<RfiDetail> = {}): RfiDetail {
     voidReason: null,
     rowVersion: 2,
     actions: [],
+    answerFilesRecordId: null,
     entries: [],
     createdAt: '2026-12-10T06:00:00.000Z',
     updatedAt: '2026-12-10T06:00:00.000Z',
@@ -66,6 +69,8 @@ export const ANSWER_FILES = '0190c7a1-0000-7000-8000-00000000f11e';
 
 export interface FakeRfis {
   records?: readonly RfiDetail[];
+  /** The files of whichever record is asked about. */
+  files?: readonly AttachmentResponse[];
   /** Makes every change fail; reading still works. */
   refuseChanges?: Error;
 }
@@ -94,7 +99,7 @@ export function fakeRfis(server: FakeRfis = {}) {
       case openRfiAnswerFilesRoute.operationId:
         return answer(200, { id: ANSWER_FILES });
       case listAttachmentsRoute.operationId:
-        return answer(200, { items: [], nextCursor: null });
+        return answer(200, { items: server.files ?? [], nextCursor: null });
       default:
         if (server.refuseChanges) return Promise.reject(server.refuseChanges);
         return answer(route.operationId === createRfiRoute.operationId ? 201 : 200, one ?? rfi());

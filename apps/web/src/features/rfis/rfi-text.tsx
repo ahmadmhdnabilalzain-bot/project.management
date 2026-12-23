@@ -1,4 +1,4 @@
-import type { RfiDetail, RfiResponse, RfiState } from '@pm/contracts';
+import type { AttachmentResponse, RfiDetail, RfiResponse, RfiState } from '@pm/contracts';
 import { useTranslation } from 'react-i18next';
 import { Badge, type BadgeTone } from '../../components/ui';
 import { DaysLeft } from '../submittals/review-due';
@@ -20,6 +20,7 @@ export function RfiStateBadge({ state }: { readonly state: RfiState }) {
 
 /** The company whose turn it is; nobody's once the request is closed or withdrawn. */
 export function holderOf(rfi: RfiResponse): string | null {
+  if (rfi.toBeSentAgain) return rfi.ownerOrganisationName;
   if (rfi.state === 'open') return rfi.addressedOrganisationName;
   if (rfi.state === 'closed' || rfi.state === 'voided') return null;
   return rfi.ownerOrganisationName;
@@ -36,3 +37,10 @@ export function DueIn({ rfi }: { readonly rfi: Pick<RfiDetail, 'state' | 'dueDat
 /** The language a person wrote in, for the reader's screen and the printed sheet. */
 export const languageOf = (text: string): 'en' | 'ar' =>
   /\p{Script=Arabic}/u.test(text) ? 'ar' : 'en';
+
+/** The attachment record type of the files of one answer. */
+export const ANSWER_RECORD_TYPE = 'rfi_answer';
+
+/** A file in one of these states may still turn out clean by itself. */
+export const isStillComing = (file: Pick<AttachmentResponse, 'status'>): boolean =>
+  file.status === 'pending_upload' || file.status === 'quarantined';

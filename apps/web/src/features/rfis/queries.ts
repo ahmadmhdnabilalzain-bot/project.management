@@ -8,6 +8,8 @@ import {
   listRfiPartiesRoute,
   openRfiAnswerFilesRoute,
   listRfisRoute,
+  redirectRfiRoute,
+  removeRfiAnswerFileRoute,
   reopenRfiRoute,
   replyRfiRoute,
   requestRfiClarificationRoute,
@@ -129,6 +131,7 @@ const COMMANDS = {
   close: closeRfiRoute,
   void: voidRfiRoute,
   reopen: reopenRfiRoute,
+  redirect: redirectRfiRoute,
 } as const;
 export type RfiCommand = Exclude<RfiAction, 'edit'>;
 
@@ -168,5 +171,19 @@ export function useAnswerFiles(projectId: string, rfiId: string) {
       if (!('id' in data)) throw unexpectedAnswer(openRfiAnswerFilesRoute.operationId, status);
       return data;
     },
+  });
+}
+
+/** Takes a file off the answer being prepared, then reads the files again. */
+export function useRemoveAnswerFile(scope: ProjectScope, projectId: string, rfiId: string) {
+  const client = useApiClient();
+  const refresh = useRefresh(scope, projectId);
+  return useMutation({
+    mutationFn: async (attachmentId: string) => {
+      await client.call(removeRfiAnswerFileRoute, {
+        params: { projectId, rfiId, attachmentId },
+      });
+    },
+    onSettled: refresh,
   });
 }

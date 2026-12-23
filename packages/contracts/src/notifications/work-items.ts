@@ -36,6 +36,7 @@ export const WORK_KINDS = [
   'rfiAnswer',
   'rfiReply',
   'rfiClose',
+  'rfiResend',
 ] as const;
 export type WorkKind = (typeof WORK_KINDS)[number];
 

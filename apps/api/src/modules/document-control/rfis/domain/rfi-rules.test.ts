@@ -14,6 +14,7 @@ const all = {
 const at = (state: Parameters<typeof stateAllows>[1]['state'], clarificationAsked = false) => ({
   state,
   clarificationAsked,
+  toBeSentAgain: false,
 });
 
 describe('the clock of a request', () => {
@@ -59,6 +60,13 @@ describe('the actions of a request', () => {
     ['voided', []],
   ] as const)('in %s are %j for one who holds every right', (state, actions) => {
     expect(actionsFor(at(state), all)).toEqual(actions);
+  });
+
+  it.each([
+    ['open', ['void', 'redirect']],
+    ['clarification_requested', ['void', 'redirect']],
+  ] as const)('in %s with the company asked gone are %j', (state, actions) => {
+    expect(actionsFor({ ...at(state), toBeSentAgain: true }, all)).toEqual(actions);
   });
 
   it('allow one clarification', () => {

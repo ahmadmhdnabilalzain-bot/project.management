@@ -36,7 +36,8 @@
       "resubmitRejected": "Rejected, send a new revision: {{title}}",
       "rfiAnswer": "Answer the question: {{title}}",
       "rfiReply": "Reply to the clarification: {{title}}",
-      "rfiClose": "Check the answer and close: {{title}}"
+      "rfiClose": "Check the answer and close: {{title}}",
+      "rfiResend": "The company asked has left: send it again: {{title}}"
     },
     "overdue": "Overdue · {{date}}",
     "dueToday": "Due today",

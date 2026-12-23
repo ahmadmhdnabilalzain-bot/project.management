@@ -12,6 +12,7 @@ import { endOfDubaiDay } from '../submittals/domain/review-due.js';
 import { placedWithin } from '../submittals/returned-work.js';
 import { rfiAccess } from './rfi.access.js';
 import type { RfiAccess, RfiAttributes } from './rfi.model.js';
+import { toBeSentAgain } from './rfi.repository.js';
 import { RFI_RECORD_TYPE } from './rfi.schema.js';
 
 /** A suspension takes the right to act, not the right to read (RULINGS §31). */
@@ -28,6 +29,12 @@ const KIND_OF = {
   readonly [WorkKind, (access: RfiAccess, rfi: RfiAttributes) => boolean]
 >;
 
+/** The company asked has left: whatever the state, the next move is to ask another. */
+const RESEND = [
+  'rfiResend',
+  (access: RfiAccess, rfi: RfiAttributes) => access.maySubmit(rfi),
+] as const satisfies readonly [WorkKind, unknown];
+
 export const rfiWork: WorkSource = {
   recordType: RFI_RECORD_TYPE,
 
@@ -39,6 +46,7 @@ export const rfiWork: WorkSource = {
       .select({
         id: rfis.id,
         state: rfis.state,
+        toBeSentAgain,
         createdAt: exactInstant(rfis.updatedAt),
         dueOn: day.as('waiting_due_on'),
         ownerOrgId: rfis.ownerOrgId,
@@ -58,6 +66,7 @@ export const rfiWork: WorkSource = {
               inArray(rfis.state, ['clarification_requested', 'answered']),
               eq(rfis.ownerOrgId, principal.orgId),
             ),
+            and(toBeSentAgain, eq(rfis.ownerOrgId, principal.orgId)),
           ),
           placedWithin(day, rfis.id, query),
         ),
@@ -65,7 +74,7 @@ export const rfiWork: WorkSource = {
       .orderBy(sql`${day} asc nulls last`, rfis.id)
       .limit(query.limit);
     return rows.map((row) => {
-      const [kind, may] = KIND_OF[row.state as keyof typeof KIND_OF];
+      const [kind, may] = row.toBeSentAgain ? RESEND : KIND_OF[row.state as keyof typeof KIND_OF];
       return {
         id: row.id,
         projectId,
