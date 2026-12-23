@@ -40,6 +40,13 @@ export class ParentRecordAccessPolicy extends AttachmentAccessPolicy {
     return ask({ tenantId, projectId, partyOrgId: principal.orgId }, file.id);
   }
 
+  async takesFiles(caller: AttachmentCaller, record: RecordReference): Promise<boolean> {
+    const ask = this.registry.get(record.recordType)?.takesFiles;
+    if (ask === undefined) return true;
+    const { tenantId, projectId, principal } = caller;
+    return ask({ tenantId, projectId, partyOrgId: principal.orgId }, record.recordId);
+  }
+
   canAttach(caller: AttachmentCaller, record: RecordReference): Promise<boolean> {
     return this.allows(caller, 'attachment:add', record, true);
   }
@@ -99,6 +106,7 @@ export class ParentRecordAccessPolicy extends AttachmentAccessPolicy {
         tenantId: caller.tenantId,
         projectId: caller.projectId,
         partyOrgId: caller.principal.orgId,
+        principal: caller.principal,
       },
       record.recordId,
     );

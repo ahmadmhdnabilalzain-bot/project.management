@@ -1,9 +1,13 @@
+import { type AppConfig, APP_CONFIG } from '../../config/index.js';
 import { Inject, Module, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { Database } from '../../platform/database/database.js';
 import { type Clock, systemClock } from '../../platform/events/clock.js';
 import { MoneyGuard, MoneyGuardModule } from '../../platform/money-guard/index.js';
+import { CloseoutController } from './closeout/closeout.controller.js';
+import { CloseoutRepository } from './closeout/closeout.repository.js';
+import { CloseoutService } from './closeout/closeout.service.js';
 import { MarkupController } from './markup/markup.controller.js';
 import { MarkupRepository } from './markup/markup.repository.js';
 import { MarkupService } from './markup/markup.service.js';
@@ -49,6 +53,10 @@ import { SubmittalSignatureService } from './submittals/submittal-signature.serv
 import { SubmittalSubmitService } from './submittals/submittal-submit.service.js';
 import { SubmittalDocumentRequests } from './submittals/submittal-document-requests.js';
 import { SubmittalCommands } from './submittals/submittal.commands.js';
+import { ContactAddresses } from './sends/contact-address.js';
+import { SubcontractorSendController } from './sends/send.controller.js';
+import { SendRepository } from './sends/send.repository.js';
+import { SubcontractorSends } from './sends/send.service.js';
 import { SubmittalController } from './submittals/submittal.controller.js';
 import { SubmittalRepository } from './submittals/submittal.repository.js';
 import { submittalRegistration } from './submittals/submittal.registration.js';
@@ -65,7 +73,14 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
  */
 @Module({
   imports: [AttachmentsModule, IdempotencyModule, MoneyGuardModule, SigningModule, WorkflowModule],
-  controllers: [DrawingController, MarkupController, SubmittalController, WorkPackageController],
+  controllers: [
+    CloseoutController,
+    DrawingController,
+    MarkupController,
+    SubcontractorSendController,
+    SubmittalController,
+    WorkPackageController,
+  ],
   providers: [
     { provide: DRAWING_APPROVAL, useValue: approvedSubmittalBehind },
     {
@@ -95,6 +110,19 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
         new WorkPackageChoices(database, cursors),
     },
     { provide: SubmittalRepository, useFactory: () => new SubmittalRepository() },
+    {
+      provide: CloseoutService,
+      inject: [Database, MoneyGuard, AuditWriter],
+      useFactory: (database: Database, moneyGuard: MoneyGuard, audit: AuditWriter) =>
+        new CloseoutService({
+          database,
+          repository: new CloseoutRepository(),
+          revisions: new MarkupRepository(),
+          reviews: new SubmittalReviewRepository(),
+          moneyGuard,
+          audit,
+        }),
+    },
     {
       provide: MarkupService,
       inject: [Database, IdempotencyService, MoneyGuard, AuditWriter, CLOCK],
@@ -308,6 +336,41 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
         outbox: Outbox,
         audit: AuditWriter,
       ) => new SubmittalDocumentRequests({ repository, idempotency, outbox, audit }),
+    },
+    {
+      provide: SubcontractorSends,
+      inject: [
+        Database,
+        SubmittalRepository,
+        IdempotencyService,
+        AuditWriter,
+        Outbox,
+        MoneyGuard,
+        APP_CONFIG,
+        CLOCK,
+      ],
+      useFactory: (
+        database: Database,
+        submittals: SubmittalRepository,
+        idempotency: IdempotencyService,
+        audit: AuditWriter,
+        outbox: Outbox,
+        moneyGuard: MoneyGuard,
+        config: AppConfig,
+        clock: Clock,
+      ) =>
+        new SubcontractorSends({
+          database,
+          repository: new SendRepository(),
+          submittals,
+          idempotency,
+          audit,
+          outbox,
+          moneyGuard,
+          addresses:
+            config.contactSealing === null ? null : new ContactAddresses(config.contactSealing),
+          now: () => clock.now(),
+        }),
     },
     {
       provide: SubmittalCommands,

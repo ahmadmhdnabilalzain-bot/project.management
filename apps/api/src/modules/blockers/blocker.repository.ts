@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, type SQL, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNotNull, inArray, type SQL, sql } from 'drizzle-orm';
 import { StaleVersionError } from '../../platform/concurrency/index.js';
 import { blockers, blockerUpdates, locationNodes } from '../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
@@ -11,8 +11,9 @@ import type { BlockerVisibility } from './blocker.visibility.js';
 export type { ProjectMember } from './blocker.project-reads.js';
 
 export type NewBlocker = typeof blockers.$inferInsert;
+export type BlockerUpdateRow = typeof blockerUpdates.$inferSelect;
 
-/** The columns a life cycle step may write: the ones `pm_app` holds UPDATE on. */
+/** The columns a life cycle step or an edit may write: the ones `pm_app` holds UPDATE on. */
 export type BlockerChange = Partial<
   Pick<
     NewBlocker,
@@ -31,6 +32,14 @@ export type BlockerChange = Partial<
     | 'proxyOrgId'
     | 'causeClass'
     | 'causeAuthorityKind'
+    | 'titleEn'
+    | 'titleAr'
+    | 'description'
+    | 'lang'
+    | 'impactLevel'
+    | 'crewIdleCount'
+    | 'estimatedDelayDays'
+    | 'locationId'
   >
 > &
   Pick<NewBlocker, 'updatedBy' | 'updatedAt'>;
@@ -54,7 +63,9 @@ export interface BlockerFilter {
   readonly status?: BlockerStatus | undefined;
   readonly blockingOrgId?: string | undefined;
   readonly blockedOrgId?: string | undefined;
+  /** The place and everything under it. */
   readonly locationId?: string | undefined;
+  readonly discipline?: string | undefined;
   readonly wbsNodeId?: string | undefined;
   readonly neededBefore?: string | undefined;
   readonly sourceKind?: BlockerSourceKind | undefined;
@@ -312,6 +323,94 @@ export class BlockerRepository extends BlockerProjectReads {
       .where(and(eq(blockers.projectId, projectId), eq(blockers.id, id)));
     if (rows[0] === undefined) throw new Error('A blocker disappeared inside its transaction.');
     return rows[0].createdBy;
+  }
+
+  /** For a rule about a blocker the caller was already found to reach. */
+  async statusOf(tx: TenantTransaction, projectId: string, id: string): Promise<string | null> {
+    const rows = await tx
+      .select({ status: blockers.status })
+      .from(blockers)
+      .where(and(eq(blockers.projectId, projectId), eq(blockers.id, id)));
+    return rows[0]?.status ?? null;
+  }
+
+  async wasAcknowledged(tx: TenantTransaction, projectId: string, id: string): Promise<boolean> {
+    const rows = await this.history(tx, projectId, id);
+    return rows.some((row) => row.kind === 'acknowledged');
+  }
+
+  /** The companies and activities named by the blockers the caller sees. */
+  async referenced(
+    tx: TenantTransaction,
+    projectId: string,
+    visibility: BlockerVisibility,
+  ): Promise<{ readonly companies: Set<string>; readonly activities: Set<string> }> {
+    const rows = await tx
+      .select({
+        owner: blockers.ownerOrgId,
+        blocked: blockers.blockedOrgId,
+        blocking: blockers.blockingOrgId,
+        proxy: blockers.proxyOrgId,
+        activity: blockers.wbsNodeId,
+      })
+      .from(blockers)
+      .where(visible(projectId, visibility));
+    return {
+      companies: new Set(
+        rows.flatMap((row) => [row.owner, row.blocked, row.blocking, row.proxy ?? row.owner]),
+      ),
+      activities: new Set(rows.flatMap((row) => row.activity ?? [])),
+    };
+  }
+
+  /** The discipline codes among the visible blockers, for the register's trade filter. */
+  async disciplines(
+    tx: TenantTransaction,
+    projectId: string,
+    visibility: BlockerVisibility,
+  ): Promise<readonly string[]> {
+    const rows = await tx
+      .selectDistinct({ discipline: blockers.discipline })
+      .from(blockers)
+      .where(and(visible(projectId, visibility), isNotNull(blockers.discipline)))
+      .orderBy(asc(blockers.discipline));
+    return rows.flatMap((row) => row.discipline ?? []);
+  }
+
+  /**
+   * The place and discipline of a blocker within the company's reach, for the policy to decide
+   * on. `null` for a blocker that company has nothing to do with.
+   */
+  async placeOfReachable(
+    tx: TenantTransaction,
+    projectId: string,
+    id: string,
+    { orgId, oversees }: { readonly orgId: string; readonly oversees: boolean },
+  ): Promise<{ locationPath: string | null; discipline: string | null } | null> {
+    const rows = await tx
+      .select({ locationId: blockers.locationId, discipline: blockers.discipline })
+      .from(blockers)
+      .where(
+        and(eq(blockers.projectId, projectId), eq(blockers.id, id), partyReach(orgId, oversees)),
+      );
+    const found = rows[0];
+    if (found === undefined) return null;
+    const locationPath =
+      found.locationId === null ? null : await this.placePath(tx, projectId, found.locationId);
+    return { locationPath, discipline: found.discipline };
+  }
+
+  /** The history of a blocker the caller has already been shown, oldest first. */
+  async history(
+    tx: TenantTransaction,
+    projectId: string,
+    blockerId: string,
+  ): Promise<readonly BlockerUpdateRow[]> {
+    return tx
+      .select()
+      .from(blockerUpdates)
+      .where(and(eq(blockerUpdates.projectId, projectId), eq(blockerUpdates.blockerId, blockerId)))
+      .orderBy(asc(blockerUpdates.at), asc(blockerUpdates.id));
   }
 
   async recordUpdate(

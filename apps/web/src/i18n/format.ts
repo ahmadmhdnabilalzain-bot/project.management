@@ -23,6 +23,10 @@ export interface Formatters {
   number(value: number, options?: Intl.NumberFormatOptions): string;
   date(value: Date | number): string;
   dateTime(value: Date | number): string;
+  /** Hours and minutes. */
+  time(value: Date | number): string;
+  /** Chosen parts of a date, such as the weekday or the month and year. */
+  dateParts(value: Date | number, parts: Intl.DateTimeFormatOptions): string;
 }
 
 export interface FormatterOptions {
@@ -58,5 +62,9 @@ export function createFormatters({
       whole(new Intl.DateTimeFormat(locale, { ...dateStyle, timeZone }).format(value)),
     dateTime: (value) =>
       whole(new Intl.DateTimeFormat(locale, { ...dateTimeStyle, timeZone }).format(value)),
+    time: (value) =>
+      whole(new Intl.DateTimeFormat(locale, { timeStyle: 'short', timeZone }).format(value)),
+    dateParts: (value, parts) =>
+      whole(new Intl.DateTimeFormat(locale, { ...parts, timeZone }).format(value)),
   };
 }

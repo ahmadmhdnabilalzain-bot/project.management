@@ -1,13 +1,16 @@
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
-import type { SiteSettingsResponse } from '@pm/contracts';
+import type { SiteCompanyListResponse, SiteSettingsResponse } from '@pm/contracts';
 import {
+  organisations,
   participants,
   projects,
   siteProjectSettings,
+  siteWeatherEntries,
 } from '../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 
 export type SiteSettings = SiteSettingsResponse;
+export type SiteCompany = SiteCompanyListResponse['items'][number];
 export type SiteSettingsValues = Omit<SiteSettings, 'projectId' | 'rowVersion' | 'timeZone'>;
 
 /** What a project has before anyone changes a setting: the same values as the column defaults. */
@@ -119,6 +122,48 @@ export class SiteSettingsRepository {
       throw new Error('Updating the site settings changed no row.');
     }
     return toSettings(row);
+  }
+
+  /**
+   * The companies with a login on the project, and no removed one beyond those a setting or an
+   * entry still refers to, which keeps its name there.
+   */
+  async companies(tx: TenantTransaction, projectId: string): Promise<SiteCompany[]> {
+    const rows = await tx
+      .select({
+        organisationId: participants.organisationId,
+        nameEn: organisations.legalNameEn,
+        nameAr: organisations.legalNameAr,
+        status: participants.status,
+        deletedAt: participants.deletedAt,
+      })
+      .from(participants)
+      .innerJoin(organisations, eq(organisations.id, participants.organisationId))
+      .where(and(eq(participants.projectId, projectId), eq(participants.accessMode, 'user')))
+      .orderBy(organisations.legalNameEn, organisations.id);
+    const settings = await this.find(tx, projectId);
+    const typed = await tx
+      .selectDistinct({ organisationId: siteWeatherEntries.ownerOrgId })
+      .from(siteWeatherEntries)
+      .where(eq(siteWeatherEntries.projectId, projectId));
+    const referenced = new Set([
+      ...settings.requiredReporterOrgIds,
+      ...typed.map((row) => row.organisationId),
+    ]);
+    const byId = new Map<string, SiteCompany>();
+    const listed = rows.filter(
+      (row) =>
+        (row.status !== 'removed' && row.deletedAt === null) || referenced.has(row.organisationId),
+    );
+    for (const { status, deletedAt, ...company } of listed) {
+      const isCurrent = status === 'active' && deletedAt === null;
+      const earlier = byId.get(company.organisationId);
+      byId.set(company.organisationId, {
+        ...company,
+        canReport: isCurrent || (earlier?.canReport ?? false),
+      });
+    }
+    return [...byId.values()];
   }
 
   /**

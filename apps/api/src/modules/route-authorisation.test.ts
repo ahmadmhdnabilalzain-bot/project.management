@@ -82,6 +82,8 @@ const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
     'contractRequest: any participant of the project reads headers, which hold no amount.',
   'ContractController.parties':
     'contractRequest: any participant of the project reads headers, which hold no amount.',
+  'ContractController.partyChoices':
+    'register.partyChoices: decisions.may(contract:create or contract:edit), else 403',
   'ContractController.create':
     'ContractCommands.create: contract:create, then the register: whose employer, which stage.',
   'ContractController.update':
@@ -283,10 +285,21 @@ describe('route authorisation', () => {
  * appears here, after checking that its family in `stage-gate.ts` is right, or needs no gate.
  */
 const STAGE_GATED_ROUTES: readonly string[] = [
-  // Blockers are site records: raising one and every step of its life cycle.
+  // Planned progress: a baseline, its import and its approval.
+  'BaselineController.acknowledge',
+  'BaselineController.approve',
+  'BaselineController.lock',
+  'BaselineController.sendBack',
+  'BaselineController.submit',
+  'BaselineImportController.commit',
+  'BaselineImportController.create',
+  'BaselineImportController.get',
+  'BaselineImportController.validate',
+  // Blockers are site records: raising one, editing it and every step of its life cycle.
   'BlockerController.acknowledge',
   'BlockerController.cancel',
   'BlockerController.confirm',
+  'BlockerController.edit',
   'BlockerController.escalate',
   'BlockerController.raise',
   'BlockerController.reassign',
@@ -308,6 +321,11 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   // by record type. `site-weather-entries.integration.test.ts` writes at `appointment`.
   'SiteController.putEntry',
   // Submittals are submissions: from award, or from design with early works (tender design 2.2).
+  // Contacts and sends belong to the submissions of a project.
+  'SubcontractorSendController.addContact',
+  'SubcontractorSendController.confirmContact',
+  'SubcontractorSendController.retireContact',
+  'SubcontractorSendController.send',
   'SubmittalController.create',
   'SubmittalController.recall',
   'SubmittalController.removeFile',

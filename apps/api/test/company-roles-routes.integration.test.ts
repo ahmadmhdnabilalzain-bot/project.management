@@ -1,9 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type {
-  CompanyMember,
-  CompanyMemberList,
-} from '../src/modules/tenancy/company-role.contract.js';
+import type { CompanyMember } from '../src/modules/tenancy/company-role.contract.js';
+import type { MemberList } from '../src/modules/tenancy/company.contract.js';
 import { UserService } from '../src/modules/tenancy/services/user.service.js';
 import type { Database } from '../src/platform/database/database.js';
 import {
@@ -184,7 +182,7 @@ const take = (
   );
 
 const list = async (browser: Browser, organisationId: string, query = '') =>
-  browser.request('GET', `${members(organisationId)}${query}`);
+  browser.request('GET', `/api/v1/companies/${organisationId}/members${query}`);
 
 const companyPermissions = async (browser: Browser) =>
   (await browser.request('GET', '/api/auth/session')).json<{
@@ -264,8 +262,9 @@ describe('the company roles of a guest', () => {
     await appoint(admin, status);
     const browser = await signedIn(admin);
 
+    // Refused for the caller's own company, with what is missing; nothing about any other.
     expect(await statuses(browser, admin.organisationId, officer.membershipId)).toEqual([
-      404, 404, 404,
+      403, 403, 403,
     ]);
     expect(await companyPermissions(await signedIn(officer))).toEqual([]);
     expect(await rolesOf(officer.membershipId)).toEqual(['hr_officer']);
@@ -340,7 +339,7 @@ describe('who finds nothing', () => {
     ];
     expect(underOwnPath).toEqual([404, 404]);
     expect(await rolesOf(theirs)).toEqual(['hr_officer', 'organisation_admin']);
-    const listed = (await list(browser, admin.organisationId)).json<CompanyMemberList>();
+    const listed = (await list(browser, admin.organisationId)).json<MemberList>();
     expect(listed.data.map((member) => member.userId)).toEqual([admin.userId]);
   });
 
@@ -544,11 +543,11 @@ describe('the write rules', () => {
     const other = await colleague(admin.organisationId);
     const browser = await signedIn(admin);
 
-    const first = (await list(browser, admin.organisationId, '?limit=1')).json<CompanyMemberList>();
+    const first = (await list(browser, admin.organisationId, '?limit=1')).json<MemberList>();
     const cursor = first.page.nextCursor ?? '';
     const second = (
       await list(browser, admin.organisationId, `?limit=1&cursor=${encodeURIComponent(cursor)}`)
-    ).json<CompanyMemberList>();
+    ).json<MemberList>();
 
     const seen = [...first.data, ...second.data].map((member) => member.userId);
     expect(seen.sort()).toEqual([admin.userId, other.userId].sort());

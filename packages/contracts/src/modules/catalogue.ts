@@ -79,6 +79,7 @@ export const PRODUCT_MODULES = {
       'markup',
       'noc',
       'rfi',
+      'subcontractor_contact',
       'submittal',
       'transmittal',
     ],
@@ -92,6 +93,7 @@ export const PRODUCT_MODULES = {
       'pin',
       'rfi',
       'site_memo',
+      'subcontractor_contact',
       'submittal',
       'submittal_revision',
       'transmittal',
@@ -116,11 +118,17 @@ export const PRODUCT_MODULES = {
   progress: {
     kind: 'switchable',
     requires: [],
-    resources: ['progress'],
-    recordTypes: ['progress_entry', 'progress_verification'],
+    resources: ['baseline', 'progress', 'schedule'],
+    recordTypes: [
+      'baseline_import',
+      'baseline_programme',
+      'progress_entry',
+      'progress_verification',
+      'progress_weight_set',
+    ],
   },
   'project-structure': {
-    ...core('Locations and work breakdown that records hang on.'),
+    ...core('Locations and work breakdown that records hang on.', ['wbs']),
     recordTypes: ['project'],
   },
   quality: {
@@ -171,11 +179,19 @@ export const PRODUCT_MODULES = {
       'person_document',
       'pro_case',
     ],
-    recordTypes: ['compliance_settings', 'document_requirement', 'document_type'],
+    recordTypes: [
+      'company_document',
+      'compliance_settings',
+      'document_requirement',
+      'document_type',
+      'person_document',
+      'person_record',
+    ],
   },
   tenancy: {
     ...core('Organisations, users and project membership: nothing works without them.'),
-    resources: ['project', 'role', 'user'],
+    resources: ['invitation', 'organisation', 'participant', 'project', 'role', 'user'],
+    recordTypes: ['organisation'],
   },
   tendering: {
     kind: 'switchable',

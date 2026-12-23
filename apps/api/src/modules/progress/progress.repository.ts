@@ -1,4 +1,4 @@
-import { and, eq, gt, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import {
   locationNodes,
   participants,
@@ -63,6 +63,26 @@ export class ProgressRepository {
       );
     if (rows.some((row) => row.status === 'active')) return 'write';
     return rows.some((row) => row.status === 'suspended') ? 'read' : 'none';
+  }
+
+  /**
+   * The companies that are the project's main contractor; the programme is theirs. A suspended one
+   * still is: it reads its records and writes nothing (RULINGS §15).
+   */
+  async mainContractors(tx: TenantTransaction, projectId: string): Promise<readonly string[]> {
+    const rows = await tx
+      .select({ organisationId: participants.organisationId })
+      .from(participants)
+      .where(
+        and(
+          eq(participants.projectId, projectId),
+          eq(participants.partyType, MAIN_CONTRACTOR),
+          eq(participants.accessMode, 'user'),
+          inArray(participants.status, ['active', 'suspended']),
+          isNull(participants.deletedAt),
+        ),
+      );
+    return rows.map((row) => row.organisationId);
   }
 
   /**

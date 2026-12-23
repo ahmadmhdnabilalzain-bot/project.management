@@ -2,4 +2,6 @@
 export const SUBMITTAL_PERMISSIONS = {
   view: 'submittal:view',
   create: 'submittal:create',
+  send: 'submittal:send_subcontractor',
+  manageContacts: 'subcontractor_contact:manage',
 } as const;

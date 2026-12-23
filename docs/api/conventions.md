@@ -297,6 +297,11 @@ Field errors: `path` is the dot-separated path in the request (`items.3.quantity
 | `CONTRACT_COLUMN_IMMUTABLE` | 422 | The identity, kind or creator of a contract cannot change | Contract register (P-CON-1) |
 | `CONTRACT_AED_AMOUNT_MISMATCH` | 422 | An AED contract has two different amounts | Contract register (P-CON-1) |
 | `CONTRACT_REFERENCE_TAKEN` | 422 | The reference is already used on this project | Contract register (P-CON-2) |
+| `DOCUMENT_STATE_INVALID` | 422 | The state of a staff or company document does not allow this | Staff documents (M11-2a) |
+| `DOCUMENT_ALREADY_SUPERSEDED` | 422 | The document is not the current one, or its renewal is already open | Staff documents (M11-2a) |
+| `DOCUMENT_DATES_INVALID` | 422 | Expiry before issue, or no expiry where the type has one | Staff documents (M11-2a) |
+| `DOCUMENT_NUMBER_REQUIRED` | 422 | The type of document needs its number before it is submitted | Staff documents (M11-2a) |
+| `PERSON_OFFBOARDED` | 422 | Nothing is added or changed for an offboarded person | Staff documents (M11-2a) |
 | `CONTRACT_PARTY_TAKEN` | 422 | The participant already holds this role on the contract | Contract register (P-CON-2) |
 | `CONTRACT_VALUE_NOT_SHOWN` | 403 | The caller sees the contract header and not its money; says nothing about whether a value exists | Contract register (P-CON-2) |
 | `APPOINTMENT_HAS_FOREIGN_CONTRACT_ROLES` | 422 | An appointment whose holder has a role on another employer's contract cannot be ended | Contract register (P-CON-2) |

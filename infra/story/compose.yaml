@@ -127,6 +127,8 @@ services:
       SESSION_VALKEY_URL: redis://127.0.0.1:6380
       SESSION_LOCAL_KEK: ${STORY_SESSION_ROOT:?}
       AUTH_IP_PEPPER: ${STORY_IP_PEPPER:?}
+      # Sending documents by email is off unless the person running the story sets these.
+      MAIL_ADDRESS_SEALING_KEY: ${MAIL_ADDRESS_SEALING_KEY:-}
       S3_ACCESS_KEY_ID: pm_api_dev
       S3_SECRET_ACCESS_KEY: ${STORY_S3_API_KEY:?}
       S3_UPLOAD_ACCESS_KEY_ID: pm_upload_dev
@@ -156,6 +158,13 @@ services:
       RENDERER_URL: http://127.0.0.1:3100
       RENDERER_USERNAME: story
       RENDERER_PASSWORD: ${STORY_RENDERER_KEY:?}
+      MAIL_ADDRESS_SEALING_KEY: ${MAIL_ADDRESS_SEALING_KEY:-}
+      MAIL_SMTP_HOST: ${MAIL_SMTP_HOST:-}
+      MAIL_SMTP_PORT: ${MAIL_SMTP_PORT:-}
+      MAIL_SMTP_SECURE: ${MAIL_SMTP_SECURE:-}
+      MAIL_SMTP_USERNAME: ${MAIL_SMTP_USERNAME:-}
+      MAIL_SMTP_PASSWORD: ${MAIL_SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-}
       AUDIT_VERIFY_DATABASE_URL: postgres://pm_auditor:${STORY_DB_AUDITOR_KEY:?}@127.0.0.1:5432/pm
       S3_ACCESS_KEY_ID: pm_sweep_dev
       S3_SECRET_ACCESS_KEY: ${STORY_S3_SWEEP_KEY:?}

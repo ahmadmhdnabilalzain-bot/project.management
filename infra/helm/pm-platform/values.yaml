@@ -274,6 +274,22 @@ smtp:
     usernameKey: SMTP_USERNAME
     passwordKey: SMTP_PASSWORD
 
+# Documents that people send by email from the platform, through the server of `smtp`.
+documentMail:
+  # -- Off by default: nothing is sent and no contact can be added.
+  enabled: false
+  # Seals the addresses of contacts at rest. To rotate: docs/runbooks/background-processes.md.
+  sealingKey:
+    # -- Id of the active key, kept with every address it sealed.
+    id: v1
+    secretRef:
+      # -- Secret holding 32 random bytes, base64. Goes to the API and the worker. REQUIRED with
+      # `enabled`.
+      name: ""
+      key: MAIL_ADDRESS_SEALING_KEY
+    # -- Key of the same Secret holding the earlier keys, `id:base64` by commas. Empty: none.
+    earlierKeysKey: ""
+
 # ----------------------------------------------------------------------------
 # Application settings
 # ----------------------------------------------------------------------------

@@ -53,6 +53,15 @@ export function meetingRef(
   return `MOM-${project}-${chairCode}-${code}${formatted.slice(cut)}`;
 }
 
+/**
+ * Who makes a meeting: the signed-in person by their id, or the system, whose rows still name the
+ * person who started the series.
+ */
+export type MadeBy = string | { readonly systemFor: string };
+
+const userOf = (by: MadeBy): string => (typeof by === 'string' ? by : by.systemFor);
+const grantActor = (by: MadeBy) => (typeof by === 'string' ? { userId: by } : ('system' as const));
+
 export interface GrantedRecord {
   readonly recordType: 'meeting_series' | 'meeting';
   readonly recordId: string;
@@ -73,21 +82,23 @@ export class MeetingGenerator {
   /** The originator first: until it exists the chair cannot read what it just wrote. */
   async grantRecord(
     tx: TenantTransaction,
-    userId: string,
+    by: MadeBy,
     { recordType, recordId, chairOrgId }: GrantedRecord,
     addressees: readonly string[],
   ): Promise<void> {
-    await this.grants.grant(
-      tx,
-      { userId },
-      { recordType, recordId, orgId: chairOrgId, grantRole: 'originator' },
-    );
+    await this.grants.grant(tx, grantActor(by), {
+      recordType,
+      recordId,
+      orgId: chairOrgId,
+      grantRole: 'originator',
+    });
     for (const orgId of addressees) {
-      await this.grants.grant(
-        tx,
-        { userId },
-        { recordType, recordId, orgId, grantRole: 'addressee' },
-      );
+      await this.grants.grant(tx, grantActor(by), {
+        recordType,
+        recordId,
+        orgId,
+        grantRole: 'addressee',
+      });
     }
   }
 
@@ -97,23 +108,18 @@ export class MeetingGenerator {
    */
   async address(
     tx: TenantTransaction,
-    userId: string,
+    by: MadeBy,
     meeting: { readonly id: string; readonly seriesId: string; readonly ownerOrgId: string },
     addressees: readonly string[],
   ): Promise<void> {
     const { id, seriesId, ownerOrgId: chairOrgId } = meeting;
     await this.grantRecord(
       tx,
-      userId,
+      by,
       { recordType: 'meeting_series', recordId: seriesId, chairOrgId },
       addressees,
     );
-    await this.grantRecord(
-      tx,
-      userId,
-      { recordType: 'meeting', recordId: id, chairOrgId },
-      addressees,
-    );
+    await this.grantRecord(tx, by, { recordType: 'meeting', recordId: id, chairOrgId }, addressees);
   }
 
   /**
@@ -138,7 +144,7 @@ export class MeetingGenerator {
 
   async create(
     tx: TenantTransaction,
-    userId: string,
+    by: MadeBy,
     series: SeriesRow,
     date: string,
     number: RecordNumber,
@@ -162,12 +168,12 @@ export class MeetingGenerator {
       needsMove: !calendar.isWorkingDay(civilDate(date)),
       venueText: series.venueText,
       onlineLink: series.onlineLink,
-      createdBy: userId,
-      updatedBy: userId,
+      createdBy: userOf(by),
+      updatedBy: userOf(by),
     });
     await this.address(
       tx,
-      userId,
+      by,
       { id, seriesId: series.id, ownerOrgId },
       grantedInvitees(invitees, participants, ownerOrgId),
     );
@@ -184,8 +190,9 @@ export class MeetingGenerator {
       })),
     );
     await this.audit.record(tx, {
-      actorType: 'user',
-      actorId: userId,
+      ...(typeof by === 'string'
+        ? { actorType: 'user' as const, actorId: by }
+        : { actorType: 'system' as const }),
       action: 'meeting.generated',
       recordType: 'meeting',
       recordId: id,

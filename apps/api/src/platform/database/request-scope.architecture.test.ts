@@ -44,6 +44,9 @@ const WITH_SCOPE_CALLERS = [
   'modules/authority-approvals/refresh-requirements.job.ts',
   // The register binds the tenant and project of the route and the organisation of the principal.
   'modules/blockers/blocker.controller.ts',
+  // Files of a blocker: tenant and project of the record scope, and the company the attachment
+  // layer took from the principal. Reads only, to ask whether the blocker can be seen.
+  'modules/blockers/blocker.attachments.ts',
   // A notification reader's blockers, in the scope the seat factory built for that reader.
   'modules/blockers/blocker.describe.ts',
   // The path of the location a raise names, for the permission check: tenant and project only.
@@ -62,6 +65,13 @@ const WITH_SCOPE_CALLERS = [
   'modules/roster/roster.headcount.ts',
   // The holder's own roster: the principal's organisation on the route's project.
   'modules/roster/roster.service.ts',
+  // A company's own papers: each binds the organisation of the company route the guard allowed.
+  'modules/staff-documents/company-document.service.ts',
+  'modules/staff-documents/person-document.service.ts',
+  'modules/staff-documents/person-record.service.ts',
+  // Provisioning of the demo company documents: binds the holder it derived from the participant
+  // rows, never anything from a request.
+  'modules/staff-documents/demo-seed.ts',
   // The stage gate: tenant and project of a resource `decide` has already allowed, reads only, no
   // party binding.
   'platform/authz/project-stage-reader.ts',
@@ -82,15 +92,31 @@ const WITH_SCOPE_CALLERS = [
   'modules/document-control/submittals/submittal-attachments.ts',
   // After a refused submit: asks again for queued copies, in the request's own scope.
   'modules/document-control/submittals/submittal-copy-requests.ts',
+  // Contacts and sends, private to one company: the scope the session built for the route's
+  // project, unchanged.
+  'modules/document-control/sends/send.service.ts',
+  // Erasure of retired contacts, one company at a time.
+  'modules/document-control/sends/contact-erasure.ts',
+  // The handover marker, in the scope of the company the send acts as.
+  'modules/document-control/sends/send.consumer.ts',
+  // Closing out review points: the scope of the route, as markup takes it.
+  'modules/document-control/closeout/closeout.service.ts',
   // Markup and comments: the scope of the route and the organisation of the principal.
   'modules/document-control/markup/markup.service.ts',
   // Drawings: tenant and project of the route and the organisation of the principal.
   'modules/document-control/register/drawing.service.ts',
   // Invitations: the organisation an invitation is for (checked to be a login organisation of the
   // tenant) or, when one is accepted, the one stored on the live invitation. It reaches that
-  // organisation's person data key. No route gives the first value yet: the one that does must
-  // authorise it.
+  // organisation's person data key. The company routes give the first value: the company named in
+  // the path, which the policy guard lets only that company's administrator or the host's reach.
   'modules/tenancy/services/user.service.ts',
+  // The structure import, an operator's command: the tenant of the installation and the project
+  // named by its code on the command line, no party binding. Nothing from a request.
+  'installation-setup/structure/import-structure.ts',
+  // Removing a member of a company: for each live seat of that person, the tenant and project of
+  // the seat and the company named in the path, which the policy guard lets only that company's
+  // administrator or the host's reach. Reads open work items only.
+  'modules/tenancy/services/open-review-steps.ts',
   // One person's feed: binds the principal's organisation and own user key (see below).
   'modules/platform/notifications/feed/notification-feed.ts',
   // My Work: the scope the seat factory built for the principal, one project at a time.
@@ -105,13 +131,20 @@ const WITH_SCOPE_CALLERS = [
   // Progress: tenant and project of the route, no party binding (its tables are project scoped).
   // Reads the caller's participation and the leaf's attributes for the route guard, which has
   // therefore checked that the organisation takes part before the read service runs.
+  'modules/progress/baseline/baseline.controller.ts',
+  'modules/progress/baseline/import.controller.ts',
+  'modules/progress/baseline/import.files.ts',
+  'modules/progress/plan.resource.ts',
   'modules/progress/progress-read.service.ts',
   'modules/progress/progress.scope-loader.ts',
+  'modules/progress/weight-set.controller.ts',
   // Site: tenant and project of the route. Weather and manual entries add the acting organisation
   // of the authenticated principal (see below); ingest is a system context with no party binding.
   // Meetings: tenant and project of the route with the principal's organisation; "my meetings"
   // binds the same for each project where that organisation has a live seat.
   'modules/signatures/services/step-challenge.commands.ts',
+  'modules/site/meetings/meeting-generation.ts',
+  'modules/site/meetings/meeting-screen.service.ts',
   'modules/site/meetings/meeting.service.ts',
   'modules/site/meetings/my-meetings.service.ts',
   'modules/site/site-settings.service.ts',
@@ -179,6 +212,9 @@ const PARTY_BINDING_FILES = [
   'modules/attendance-events/attendance-entry.service.ts',
   // Binds the organisation of the principal the factory built, never one from the request.
   'modules/blockers/blocker.controller.ts',
+  // Files of a blocker: the company the attachment layer took from the principal, never a
+  // request value.
+  'modules/blockers/blocker.attachments.ts',
   // Binds the organisation of the authenticated principal, nothing from the request: on reads
   // and edits directly, on create through the idempotency transaction.
   'modules/document-control/submittals/submittal-draft.service.ts',
@@ -213,9 +249,12 @@ const PARTY_BINDING_FILES = [
   'modules/attachments/attachment.waiting.ts',
   'modules/attachments/parent-record-access.policy.ts',
   // Puts the principal's organisation into the idempotency scope, never one from the request.
+  // The nightly job binds each company of the installation in turn, from the participants table.
+  'modules/site/meetings/meeting-generation.ts',
   'modules/site/meetings/meeting.commands.ts',
   // Meetings are readable by record grant: these bind the principal's organisation, never one
   // from the request.
+  'modules/site/meetings/meeting-screen.service.ts',
   'modules/site/meetings/meeting.service.ts',
   'modules/site/meetings/my-meetings.service.ts',
   // Reads the organisation and participant of the seat scope the session built, to name the
@@ -229,17 +268,29 @@ const PARTY_BINDING_FILES = [
   'modules/contracts/demo-seed.ts',
   // The demo roster: the holder of each demo company, derived from its participant rows.
   'modules/roster/demo-seed.ts',
+  // Binds the company of a company route, never a value of the request.
+  'modules/staff-documents/company-actor.ts',
+  // The demo company documents: the holder of each, derived from its participant rows.
+  'modules/staff-documents/demo-seed.ts',
   // Binds the organisation of the authenticated principal, never one from the request. The
   // controller hands the same scope to the idempotency service.
   'modules/roster/roster.service.ts',
   // Invitations: see the reason in the list of scoped transactions above.
   'modules/tenancy/services/user.service.ts',
+  // Removing a member: see the reason in the list of scoped transactions above.
+  'modules/tenancy/services/open-review-steps.ts',
   // The drawing resolvers bind the principal's organisation to read the drawing they decide on.
   'modules/document-control/register/drawing.resource.ts',
   // The demo drawings: the holder of each sheet, derived from the participant rows.
   'modules/document-control/register/demo-seed.ts',
   // The demo submittals: the company of each seeded person, from the provisioning caller.
   'modules/document-control/submittals/demo-seed.ts',
+  // A send acts as the company the signed event names, as the other document jobs do.
+  'modules/document-control/sends/send.consumer.ts',
+  // The count of a company's sends over its other projects, one scope each.
+  'modules/document-control/sends/send.service.ts',
+  // Erasure of retired contacts: each company of each project in turn, from the participant rows.
+  'modules/document-control/sends/contact-erasure.ts',
   // A job on rows protected by grants acts as the company its signed event names.
   'platform/events/consumers/outside-effect.ts',
   // Acts as the company of its signed event, to copy a file that company added.

@@ -3,7 +3,7 @@
 Design: [`docs/design/staff-and-company-documents.md`](../../../../../docs/design/staff-and-company-documents.md).
 Research behind the seed: [`uae-staff-and-company-documents.md`](../../../../../docs/product/research/uae-staff-and-company-documents.md).
 
-## What is here (slices M11-1a and M11-1b)
+## What is here (slices M11-1a, M11-1b and M11-2a)
 
 | File                                 | Holds                                                                      |
 | ------------------------------------ | -------------------------------------------------------------------------- |
@@ -14,7 +14,51 @@ Research behind the seed: [`uae-staff-and-company-documents.md`](../../../../../
 | `seed-catalogue.ts`                  | `seedStaffDocumentCatalogue(tx, tenantId)`, the first fill of a tenant     |
 | `staff-documents.schema.ts`          | `document_type`, `staff_role`, `document_requirement` (class TEN)          |
 
-No person records or documents yet.
+## Routes of a company's own papers (M11-2a)
+
+Under `/api/v1/organisations/{organisationId}`: `people`, `people/{personId}/documents` and
+`company-documents`, each with list, create, read and change, and for documents `submit`, `archive`
+and `renewals`. All are company routes for `hr_officer` and `timekeeper_hr`; any other company in
+the path is 404. Commands need `Idempotency-Key`, and `If-Match` where a version exists.
+
+A document route is opened by `worker:view`; the service then decides on the record
+(`document-access.ts`): competency certificates need `person_certificate:*`, everything else
+`person_document:*`, and a health document `person_document:view_health` as well. Every answer
+carries the number's mask only. The idempotency fingerprint covers the mask, not the number.
+
+There is no route yet to reveal a number, to attach a scan, to offboard or to delete a draft.
+
+## People and their documents
+
+`person.schema.ts` holds `person_record` and `person_document` (class PRV, no project line). No name
+is stored in either. A worker's record takes its holder and employer from `worker`; a user's record
+is made by the company the user belongs to. `person-document-number.ts` seals a document number
+under the person's data key and makes the mask; nothing else writes those two columns. The life
+cycle is that of company documents, a removed draft loses its number, and an offboarded person takes
+no document. The constraints are named `person_record_*` and `person_document_*`.
+
+No demo people documents yet.
+
+## Company documents
+
+`company-document.schema.ts` holds `company_document` (class PRV, no project line) and
+`demo-seed.ts` puts in the demo documents as the application role. `owner_org_id` holds the row and
+is the only company that reads it; `company_org_id` is whose document it is. They differ only for a
+record-only company, held by the main contractor.
+
+The database keeps the life cycle: draft, submitted, then superseded (when a renewal is submitted)
+or archived. A draft can be removed. A submitted row changes only in its issuer. A refusal names a
+constraint:
+
+| Constraint                         | Meaning                                                      |
+| ---------------------------------- | ------------------------------------------------------------ |
+| `company_document_holder_rule`     | This company does not hold that company's documents          |
+| `company_document_type`            | Not a company type, switched off, or a different date source |
+| `company_document_state`           | A move or a change the life cycle does not allow             |
+| `company_document_not_current`     | The document to renew is not submitted                       |
+| `company_document_one_renewal`     | A renewal of that document is already open                   |
+| `company_document_expiry_required` | The type has an expiry date and none was entered             |
+| `company_document_project`         | The company is not on the named project                      |
 
 ## Rules for the seed
 

@@ -84,6 +84,7 @@ are written again within a minute.
 | `workflow.timer-sweep` | 1 minute | 5 min | Fires due reminders, due dates, escalations and deemed outcomes |
 | `tenancy.audit-chain-verification` | 1 day | 1 to 12 hours, by the chain's length | Verifies the audit chain and anchors its head: [its own runbook](audit-chain-verification.md) |
 | `tenancy.idempotency-purge` | 1 hour | 5 min | Deletes expired idempotency keys and their stored responses |
+| `site.meeting-generation` | 1 day | 10 min | Makes the next meeting of a recurring series that has none ahead: [below](#meeting-series) |
 
 Each run logs one line, `job run finished`, with `job`, `outcome`, `durationMs` and the job's
 counts, and records `pm.jobs.run.duration`. Alert A-16 (ADR-0018 O8): a scheduled job with no
@@ -197,6 +198,16 @@ that login would give each of them that reach. A job belongs here only when what
 worker reaches no further than the job needs: the timer job alone is handed the `pm_timer` login,
 which writes nothing and reads only what "The workflow timers" lists, and the audit verification
 alone the `pm_auditor` login, which reads the audit log and writes nothing.
+
+### Meeting series
+
+A meeting that is closed or cancelled makes the next one at once. This job catches the series
+whose meetings nobody closed. It works as the company that runs the series, so a company that is
+suspended or removed is not visited.
+
+The log line counts `companies`, `series`, `generated` and `failed`. Each failure also logs
+`MEETING_GENERATION_FAILED` with the project, the series and the error class; the other series
+are not held up, and the next run tries again. A common cause is a project without a code.
 
 ## Documents made for a record (review sheets and stamped drawings)
 
@@ -414,3 +425,44 @@ is too small for the load or a query hangs. Look at `db.client.connection.count`
 `pm.db.pool.role`: all connections `used` while `db.client.operation.duration` records few
 completions means queries are stuck, so look for locks and long statements in PostgreSQL. Many
 completions mean load: raise the pool size. Only the API exports these metrics today.
+
+## Sending documents by email
+
+The worker hands to the mail server what a person sends to a subcontractor
+([design](../design/send-to-subcontractor.md)). It is off until these are set.
+
+| Variable | Process | Meaning |
+| --- | --- | --- |
+| `MAIL_ADDRESS_SEALING_KEY` | API and worker | 32 random bytes, base64, from the secret manager. Without it no contact can be added |
+| `MAIL_ADDRESS_SEALING_KEY_ID` | API and worker | Name of the key, `v1` by default |
+| `MAIL_ADDRESS_EARLIER_KEYS` | API and worker | `id:base64` pairs, by commas: keys that only read |
+| `MAIL_SMTP_HOST`, `MAIL_SMTP_PORT` | worker | The mail server. Without a host a send fails with "not set up" |
+| `MAIL_SMTP_SECURE` | worker | `true` for TLS from the start; otherwise the connection is upgraded or refused |
+| `MAIL_SMTP_USERNAME`, `MAIL_SMTP_PASSWORD` | worker | Both or neither |
+| `MAIL_FROM` | worker | The sender's address of the installation |
+
+- **Losing the key** makes every stored address unreadable: back it up with the other keys. Such a
+  contact is listed without its address; retire it and add it again.
+- The worker reads the files with its document storage identity, so it needs one.
+- A send gets eight tries, over about twenty minutes. After the last one it ends as not sent, "the
+  mail server could not be reached", and replaying its dead letter does nothing: the sender sends
+  anew. A dead letter of a send that is still waiting (another fault) is not sent either once the
+  same files have been sent to that contact again, or after 24 hours.
+- "Not sure it arrived": the server may or may not have taken the message. Look for the
+  `Message-ID` (`documents.send.<send id>`) in the mail server's log before anyone sends again.
+- Half-set mail settings: `/readyz` of the worker is down on `mail` and the log has
+  `MAIL_HALF_SET` with the variable. A worker that is not ready holds a rolling update.
+- The job `documents.erase-retired-contacts` runs every six hours.
+
+**Rotate the sealing key.**
+
+1. Make 32 new random bytes and give them a new id, for example `v2`.
+2. Set `MAIL_ADDRESS_EARLIER_KEYS` to the old `id:base64` (keep those already listed),
+   `MAIL_ADDRESS_SEALING_KEY_ID` to the new id and `MAIL_ADDRESS_SEALING_KEY` to the new key, on the
+   API and the worker together.
+3. Keep the old key in the list as long as a contact it sealed is in use. Nothing re-seals a
+   contact: retiring and adding it again moves it to the new key.
+
+**Kubernetes.** `documentMail.enabled: true`, `documentMail.sealingKey.secretRef`, and the server
+under `smtp`. Off by default. The API is given the sealing key and no mail server setting. The story
+compose file passes the same variables through from the shell, empty by default.

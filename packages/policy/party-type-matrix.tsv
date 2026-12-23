@@ -200,6 +200,8 @@ snag:edit	.	.	.	.	.	.	.	x	x	-	-	.	.	.	.	.	.	.	.	.	.	.
 snag:fix	.	.	.	.	.	.	.	x	x	-	-	.	.	.	.	.	.	.	.	.	.	.
 snag:verify	.	.	.	x	x	x	x	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 snag:view	x	x	-	x	x	x	x	x	x	-	-	.	.	-	x	x	.	.	.	.	-	.
+subcontractor_contact:manage	.	.	.	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
+subcontractor_contact:view	.	.	.	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 submittal:acknowledge	.	.	.	.	.	.	.	x	x	-	-	.	.	.	.	.	.	.	.	.	.	.
 submittal:approve	x	x	-	x	x	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.
 submittal:check	.	.	.	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
@@ -208,6 +210,7 @@ submittal:create	.	.	.	.	.	.	.	x	x	-	-	-	-	.	.	.	.	.	.	.	.	.
 submittal:edit	.	.	.	.	.	.	.	x	x	-	-	-	-	.	.	.	.	.	.	.	.	.
 submittal:reject	x	x	-	x	x	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.
 submittal:review	x	x	-	x	x	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.
+submittal:send_subcontractor	.	.	.	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 submittal:submit	.	.	.	.	.	.	.	x	x	-	-	-	-	.	.	.	.	.	.	.	.	.
 submittal:view	x	x	x	x	x	x	x	x	x	-	-	-	-	.	.	.	.	.	.	.	.	.
 taxinvoice:cancel	x	x	-	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.

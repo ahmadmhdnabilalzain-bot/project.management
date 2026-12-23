@@ -9,6 +9,10 @@ Design: `docs/design/live-progress-report.md`.
 | `progress-read.controller.ts`, `progress-read.service.ts`               | The overview and the node list         |
 | `progress.resource.ts`, `progress.scope-loader.ts`                      | What the policy decides on, per leaf   |
 | `*.repository.ts`                                                       | All SQL                                |
+| `weight-set.controller.ts`, `weight-set.service.ts`                     | Draft, edit and activate weight sets   |
+| `plan.resource.ts`, `plan-tree.ts`, `plan.commands.ts`                  | Whose the plan is, its tree, its lock  |
+| `baseline/`                                                             | CSV import: parsers, checks, writer    |
+| `baseline/baseline.*.ts`                                                | Submit, no-objection, lock, receipt    |
 | `baseline-lock.ts`                                                      | Locks a baseline with its calendar     |
 | `demo-seed.ts`                                                          | The demo progress of the nine packages |
 
