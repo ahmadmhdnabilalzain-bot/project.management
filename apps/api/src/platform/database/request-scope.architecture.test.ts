@@ -52,6 +52,8 @@ const WITH_SCOPE_CALLERS = [
   // The stage gate: tenant and project of a resource `decide` has already allowed, reads only, no
   // party binding.
   'platform/authz/project-stage-reader.ts',
+  // Removing a company: the participant scope the session built for the route's project, unchanged.
+  'modules/tenancy/participant-removal.controller.ts',
   // Tenant and project of an appointment already read under the tenant, no party binding: a
   // change of status may meet a stage guard, which writes the project's stage history.
   'modules/tenancy/services/participant.service.ts',

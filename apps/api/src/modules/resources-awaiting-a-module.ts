@@ -92,7 +92,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   operator_access
   org_chart
   organisation
-  participant
   payment
   payroll
   pdc
