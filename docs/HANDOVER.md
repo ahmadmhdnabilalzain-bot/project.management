@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2026-12-23, 16:32 UTC. The leader is `session_01MHFn2pmJyvNikjPxyrMQCK`, on a new account. The audit (L-068) is read in full; its fixes run beside the interrupted work: see Active work. Everything you need is in the repository: this page, `docs/LEDGER.md` (L-001 to L-092), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §33), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9.
+**Last updated:** 2026-12-23, 16:32 UTC. The leader is `session_01MHFn2pmJyvNikjPxyrMQCK`, on a new account. The audit (L-068) is read in full; its fixes run beside the interrupted work: see Active work. Everything you need is in the repository: this page, `docs/LEDGER.md` (L-001 to L-093), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §33), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9.
 
 This page lets a fresh Claude account resume with no other context. It follows
 SBAR (Situation, Background, Assessment, Recommendation), the handoff format
@@ -314,7 +314,7 @@ A branch that contains `28eb03df` takes main in two steps: `git merge -s ours c8
 
 The same for `cf49a615` (the head of #393) and `2ca4e7ba`, for `d2d59bd6` (the head of #400) and `02314959`, for `6504d01f` (the head of #444) and `46e17088`, for `5beb5a73` (the head of #452) and `ef9a3cb9`, for `f5b54dcb` (the head of #453) and `5acccfd6`, for `289a68df` (the head of #460) and `99e2cb01`, and for `bce87226` (the head of #463) and `ce5f9d09`. Easier: merge `claude/sleepy-shannon-e06a37`, which has joined all of them, and for `2b3907a4` (the head of #467) and `1cf4c26b`.
 
-This page and `docs/CHAT_HISTORY.md` are updated every 30 minutes (L-067, L-069). Two hourly scheduled tasks, at minute 13 and minute 43, remind the leader. They belong to the session of this leader: a new leader sets up its own.
+This page and `docs/CHAT_HISTORY.md` are updated every 30 minutes (L-067, L-069). Two hourly scheduled tasks, at minute 13 and minute 43, remind the leader. A third job checks all sub sessions every five minutes (L-093); it exists only while the session of the leader runs. All three belong to the session of this leader: a new leader sets up its own.
 
 **The reading of the audit (L-068) is finished** (23 December, 06:50). The fixes are not. Two passes read `main`, at 70164799 and at b38552ec. The leader compared about 214,000 lines with the text the agents were really shown; 324 lines in four files were missing, and the leader covered those. Not read: images, fonts, generated snapshots and the lock file, and the owner's blueprint. Of the generated mock-up pages only the visible text was read. The check skips lines of 25 characters or less.
 

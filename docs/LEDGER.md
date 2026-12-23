@@ -1106,3 +1106,17 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
   - Whoever builds it then keeps two things: named people see both sides, not everybody at the client, and one person never both submits and approves the same record. The consultant sees nothing more than before.
 - **Enforced in:** `docs/design/RULINGS.md` §13 (client copies); `docs/HANDOVER.md`. The design for companies of one group that L-091 names is not needed until such a client signs.
 - **Status:** active
+
+### L-093 — 2026-12-23 — The sub sessions are checked every five minutes
+
+- **Source:** chat, session `session_01MHFn2pmJyvNikjPxyrMQCK`.
+- **Verbatim:**
+
+  > check sub sessions every 5 minutes
+
+- **Interpretation:**
+  - Repeats L-004 and sharpens L-087: the check runs by the clock, not only when a session reports or the owner asks.
+  - At each check, a session that is idle gets its answer or its next task at once, and one that hangs is interrupted and restarted.
+  - The owner hears of it when something was stuck, was decided, or changes a plan.
+- **Enforced in:** a five-minute job in the session of the leader. It lives in that session only: a new leader sets up its own (`docs/HANDOVER.md`).
+- **Status:** active
