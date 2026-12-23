@@ -159,3 +159,9 @@ export {
   tenderParty,
   tenders,
 } from './tendering/tenders.js';
+
+export {
+  subcontractorContacts,
+  submittalSendFiles,
+  submittalSends,
+} from '../../../modules/document-control/sends/send.schema.js';
