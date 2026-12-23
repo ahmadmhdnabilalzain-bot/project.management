@@ -391,8 +391,6 @@ projects:
               sync: false # the same value as OIDC_CLIENT_SECRET on pm-demo-api
             - key: DEMO_WEB_ORIGIN
               sync: false
-            - key: DEMO_PASSWORD_DEVELOPER
-              generateValue: true
             - key: DEMO_PASSWORD_CONSULTANT
               generateValue: true
             - key: DEMO_PASSWORD_CONTRACTOR

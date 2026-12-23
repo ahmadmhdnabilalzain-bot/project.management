@@ -21,7 +21,6 @@
   "ssoSessionMaxLifespan": 28800,
   "roles": {
     "realm": [
-      { "name": "party-developer", "description": "Demo party type: developer (client or owner)" },
       {
         "name": "party-consultant",
         "description": "Demo party type: consultant (engineer or supervisor)"
@@ -53,19 +52,6 @@
     }
   ],
   "users": [
-    {
-      "id": "70000000-0000-4000-8000-000000000001",
-      "username": "demo.developer@example.com",
-      "enabled": true,
-      "emailVerified": true,
-      "firstName": "Demo",
-      "lastName": "Developer",
-      "email": "demo.developer@example.com",
-      "realmRoles": ["party-developer"],
-      "credentials": [
-        { "type": "password", "value": "${DEMO_PASSWORD_DEVELOPER}", "temporary": false }
-      ]
-    },
     {
       "id": "70000000-0000-4000-8000-000000000002",
       "username": "demo.consultant@example.com",

@@ -1,10 +1,10 @@
--- The synthetic project of the hosted demo: three companies, four people and one project in
+-- The synthetic project of the hosted demo: three companies, three people and one project in
 -- construction, with its work packages and locations. Run once on a freshly migrated database,
 -- by the database owner of the host, as docs/deployment/demo-render-neon.md describes:
 --
 --     psql -v issuer=https://<auth host>/realms/pm-demo -f infra/render/demo/seed.sql
 --
--- The four logins are those of infra/docker/keycloak/demo/pm-demo-realm.json.
+-- The three logins are those of infra/docker/keycloak/demo/pm-demo-realm.json.
 --
 -- It links logins to people with SQL, which no operator of a real installation may do
 -- (RULINGS §28). Synthetic data, a demo database, and nothing else.
@@ -45,8 +45,6 @@ CREATE TEMPORARY TABLE demo_person (
   subject text, display_name text, organisation_id uuid, role_key text
 ) ON COMMIT DROP;
 INSERT INTO demo_person VALUES
-  ('70000000-0000-4000-8000-000000000001', 'Huda Karim',
-   '30000000-0000-4000-8000-000000000003', 'developer_representative'),
   ('70000000-0000-4000-8000-000000000002', 'Mariam Saleh',
    '30000000-0000-4000-8000-000000000002', 'resident_engineer'),
   ('70000000-0000-4000-8000-000000000003', 'Sara Nasser',
