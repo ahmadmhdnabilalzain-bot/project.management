@@ -257,8 +257,11 @@ export interface ContractView extends Pick<
 > {
   readonly start: string;
   readonly end: string;
-  readonly daysApproved: number;
-  readonly newEnd: string;
+  /**
+   * Days asked for with approved variations. No extension of time is granted, so `end` stands as
+   * the one completion date.
+   */
+  readonly daysAsked: number;
   readonly retention: number;
   readonly retentionCapPct: number;
   readonly defectsMonths: number;
@@ -284,9 +287,6 @@ function termsOf(contract: Contract): Terms | undefined {
   };
 }
 
-const addDays = (day: string, days: number): string =>
-  new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
-
 /**
  * The developer's own contracts. The consultants and the rest of the client side follow the
  * works contracts and their own, without a sum; a contractor has its own.
@@ -297,7 +297,7 @@ export function contractViews(viewer: Viewer, data: MoneyData): readonly Contrac
     const isParty = contract.company === viewer.companyId;
     const follows = contract.kind === 'main_contract' && viewer.side !== 'contractor';
     if (!isDeveloper(viewer) && !isParty && !follows) return [];
-    const daysApproved = data.variations
+    const daysAsked = data.variations
       .filter((v) => v.contract === contract.id && v.status === 'approved')
       .reduce((total, v) => total + (v.days_assessed ?? 0), 0);
     const terms =
@@ -313,8 +313,7 @@ export function contractViews(viewer: Viewer, data: MoneyData): readonly Contrac
         kind: contract.kind,
         start: contract.start_date,
         end: contract.end_date,
-        daysApproved,
-        newEnd: addDays(contract.end_date, daysApproved),
+        daysAsked,
         retention: contract.retention_pct,
         retentionCapPct: contract.retention_cap_pct,
         defectsMonths: contract.defects_months,

@@ -7,7 +7,8 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { useFormatters } from '../../../i18n/use-formatters';
-import { asDate, useSeed } from '../seed';
+import { asDate, uaeToday, useSeed } from '../seed';
+import { onWorkingDays } from '../working-days';
 import { useViewer } from '../viewer';
 import {
   deliveriesFileSchema,
@@ -16,6 +17,14 @@ import {
   submittalsFileSchema,
 } from './model';
 import { statusOf, workingDay } from './rules';
+
+/** Samples and the stages of long-lead orders are dated by offices: nothing falls on a closed day. */
+const sampleDays = onWorkingDays(materialsFile, uaeToday(), 'office');
+const written = z.looseObject({ long_lead: z.unknown() }).parse(deliveriesFile);
+const supplyDays = {
+  ...written,
+  long_lead: onWorkingDays(written.long_lead, uaeToday(), 'office'),
+};
 
 const named = z.array(z.object({ id: z.string(), name: z.string() }));
 const names = new Map(
@@ -49,7 +58,7 @@ export function useWords() {
 }
 
 export function useMaterials() {
-  const file = useSeed(materialsFile, parseMaterials);
+  const file = useSeed(sampleDays, parseMaterials);
   const submittals = useSeed(documents, parseSubmittals);
   const materials = useMemo(
     () =>
@@ -62,7 +71,7 @@ export function useMaterials() {
       }),
     [file, submittals],
   );
-  const supplies = useSeed(deliveriesFile, parseDeliveries);
+  const supplies = useSeed(supplyDays, parseDeliveries);
   const deliveries = useMemo(
     () =>
       supplies.deliveries.map((d) => ({

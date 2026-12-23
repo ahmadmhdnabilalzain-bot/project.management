@@ -55,6 +55,9 @@ const materialSchema = z.object({
   submittal: z.string().nullable(),
   note: z.string().nullable(),
   note_ar: z.string().nullable(),
+  /** What the developer still has to choose on an item whose product is approved. */
+  open_choice: z.string().optional(),
+  open_choice_ar: z.string().optional(),
   properties: z.array(
     z.object({ label: z.string(), value: z.string(), value_ar: z.string().optional() }),
   ),
