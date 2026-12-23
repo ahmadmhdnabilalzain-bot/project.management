@@ -19,7 +19,7 @@ import {
   referenceInvalid,
   stateConflict,
 } from './blocker.errors.js';
-import { mayEdit, stateAllowsEdit } from './blocker.lifecycle.rules.js';
+import { holderHasActed, mayEdit, stateAllowsEdit } from './blocker.lifecycle.rules.js';
 import type { Blocker, BlockerViewer } from './blocker.model.js';
 import type { BlockerChange, BlockerRepository } from './blocker.repository.js';
 import { may } from './blocker.visibility.js';
@@ -59,8 +59,8 @@ export class BlockerEditing {
     if (!mayEdit(blocker, viewer, standing, path)) throw blockerForbidden();
     assertRowVersionMatches(expectedRowVersion, blocker.rowVersion);
     if (blocker.status !== 'open') throw notOpen('edit');
-    const wasAcknowledged = await repository.wasAcknowledged(tx, projectId, blockerId);
-    if (!stateAllowsEdit(blocker, wasAcknowledged)) throw stateConflict('edit');
+    const hasActed = holderHasActed(await repository.history(tx, projectId, blockerId));
+    if (!stateAllowsEdit(blocker, hasActed)) throw stateConflict('edit');
     moneyGuard.checkAll({
       titleEn: patch.titleEn ?? undefined,
       titleAr: patch.titleAr ?? undefined,

@@ -334,11 +334,6 @@ export class BlockerRepository extends BlockerProjectReads {
     return rows[0]?.status ?? null;
   }
 
-  async wasAcknowledged(tx: TenantTransaction, projectId: string, id: string): Promise<boolean> {
-    const rows = await this.history(tx, projectId, id);
-    return rows.some((row) => row.kind === 'acknowledged');
-  }
-
   /** The companies and activities named by the blockers the caller sees. */
   async referenced(
     tx: TenantTransaction,
