@@ -408,6 +408,56 @@ of release 1 needs roughly six to eight more weeks of building, then tests on a 
 - Asked again: the accounts for the demo when it goes online, and the brief for the owner's local
   session.
 
+**06:26, the owner:** "Is the audit fully done?"
+
+**The leader's answer:** no. The leader had said it was finished, and corrected that. The first pass
+read nearly all of the product code, but most tests, the documents and some server files were not
+read. A second pass started at once, with an exact list of files for every auditor and a log that
+the leader checks. **Promised:** the audit is called done only when the logs show every file read.
+
+**06:28, the owner:** "Cant you divide the work on sub sessions?"
+
+**The leader's answer:** it is divided, and the 20 places the owner allowed (L-029) are in use. More
+than 20 is possible for a few; the leader advised to stay at 20. **The owner has not answered
+this.**
+
+**06:31, the owner:** "Update repo handover every 30 minutes" (L-069). A second reminder now runs
+half an hour after the first.
+
+**06:26 to 06:35, the leader** (work in the same half hour)
+
+- #353 is on `main`: the meeting series, safer server settings and the repair of a test that failed
+  at random. It replaces #346 and #352, which are closed.
+- Four parts of the second pass are read and checked. They found weak tests, and no new fault in
+  the product. The parts still being read are listed in the handover.
+
+**06:35 to 06:42, the leader** (work in the same half hour)
+
+- The tests, the demo data, the server files and two of three document parts are read and checked.
+- The virus scanner of L-064 was given to a cloud session of its own.
+- The brief for the owner's local session still spoke of one server shared by all clients, against
+  L-059. It is corrected. **The owner is asked to paste it only after this correction is on
+  `main`.**
+
+**06:42 to 06:47, the leader** (work in the same half hour)
+
+- The leader told the owner that the demo data and all tests were read. That was wrong: the lists
+  had left out the data of the demo project, the browser tests and the texts of the web app. They
+  are being read now. Parts of 180 product files were never shown to an auditor of the first pass;
+  they are read again.
+- The corrections to the documents are under way in a pull request of their own.
+- The demo data is read and checked. Its records contradict each other in places. The leader decided
+  how to correct them, told the owner, and gave the repair to a worker, with checks that find such
+  faults by script. The handover meter of the demo will show a lower, honest number.
+- **To tell the owner:** when the corrected brief for the local session is on `main`.
+
+**06:47 to 06:52, the leader** (work in the same half hour)
+
+- The reading of the audit is finished, and the check of what was really shown proves it. The
+  promise of 06:26 is kept. The owner gets the result in the conversation.
+- The rule for late bids in the tender design is changed: a bid received on time may be entered until
+  the bids are opened, with the time of receipt, a reason and the original.
+
 ## Arabic wording that needs a native reader
 
 - "Superseded": the drafts say ملغاة and "ملغى بإصدار أحدث"; the proposal is مُستبدلة.

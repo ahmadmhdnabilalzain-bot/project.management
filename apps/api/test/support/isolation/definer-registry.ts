@@ -23,6 +23,15 @@ export const DEFINER_REGISTRY: readonly DefinerEntry[] = [
       "M10-2a: makes the attendance event and its grants from an inbox row of the transaction's project. Takes a device and a sequence number only, and returns an id.",
   },
   {
+    signature:
+      'pm_grants.record_manual_attendance(uuid, timestamp with time zone, text, text, uuid, uuid)',
+    owner: 'pm_grant_definer',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_app', 'pm_migrator'],
+    reason:
+      "M10-2a slice B: makes an attendance entry typed by hand and its originator grant, for the company of the transaction's scope and a worker that company holds on the day. Returns an id.",
+  },
+  {
     signature: 'public.register_identity_tenant(uuid)',
     owner: 'pm_migrator',
     callers: ['pm_app'],
