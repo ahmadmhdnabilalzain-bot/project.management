@@ -1,6 +1,6 @@
 /** A date, a tag or a number breaks badly: "30 Dec / 2026", "TC- / 01". */
 const TIGHT =
-  /^(\d{1,2} \p{L}+\.? \d{4}|\p{Lu}[\p{Lu}\d]*(?:[-./]\p{Lu}*\d*)+|[+−-]?\d[\d.,%]*(?: \p{L}+)?)$/u;
+  /^(\d{1,2} \p{L}+\.? \d{4}|(?=[\d./-]*\p{Lu})[\p{Lu}\d]+(?:[-./][\p{Lu}\d]+)+|[+−-]?\d[\d.,%]*(?: \p{L}+)?)$/u;
 
 export const isTight = (text: string): boolean => TIGHT.test(text.trim().replace(/\s+/g, ' '));
 
