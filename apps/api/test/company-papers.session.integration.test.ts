@@ -284,7 +284,7 @@ describe('the documents of a person', () => {
     const created = await hr.post(`people/${person.id}/documents`, await passport());
 
     const stored = await scalar(
-      `select convert_from(number_enc, 'LATIN1') as value from person_document where id = $1`,
+      `select encode(number_enc, 'escape') as value from person_document where id = $1`,
       [created.body.id],
     );
     expect(stored).not.toContain(NUMBER);
