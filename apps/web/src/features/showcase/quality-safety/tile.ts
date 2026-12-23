@@ -1,4 +1,7 @@
 import { seed, type TileDef } from '../define-tile';
+import { uaeToday } from '../seed';
+import { isDayOff } from '../working-days';
+import { permitsInForce, siteMinute, type TimedPermit } from './model';
 
 interface Quality {
   readonly provisional_quality_register: {
@@ -6,18 +9,28 @@ interface Quality {
       readonly status: string;
       readonly scheduled_day: number | null;
     }[];
+    readonly existing: readonly { readonly inspection: string }[];
   };
+}
+interface Operations {
+  readonly inspections: readonly {
+    readonly id: string;
+    readonly status: string;
+    readonly scheduled_day: number | null;
+  }[];
 }
 interface Safety {
   readonly provisional_safety: {
     readonly observations: readonly { readonly status: string }[];
     readonly incidents: readonly { readonly day: number }[];
+    readonly permits: readonly TimedPermit[];
   };
 }
 
 const QUALITY = import.meta.glob(
   '../../../../../../docs/design/demo-seed/22-provisional-quality.yaml',
 );
+const OPERATIONS = import.meta.glob('../../../../../../docs/design/demo-seed/04-operations.yaml');
 const SAFETY = import.meta.glob(
   '../../../../../../docs/design/demo-seed/28-provisional-safety.yaml',
 );
@@ -28,9 +41,17 @@ export const tiles: readonly TileDef[] = [
     page: 'inspections',
     sides: ['consultant'],
     load: async () => {
-      const data = await seed<Quality>(QUALITY);
+      const [data, operations] = await Promise.all([
+        seed<Quality>(QUALITY),
+        seed<Operations>(OPERATIONS),
+      ]);
       if (!data) return undefined;
-      const open = data.provisional_quality_register.inspections.filter(
+      // The list counts the records of the operations file that the register details, too.
+      const { inspections, existing } = data.provisional_quality_register;
+      const earlier = (operations?.inspections ?? []).filter((one) =>
+        existing.some((each) => each.inspection === one.id),
+      );
+      const open = [...earlier, ...inspections].filter(
         (one) => one.status === 'submitted' || one.status === 'scheduled',
       );
       const unbooked = open.filter((one) => one.status === 'submitted').length;
@@ -56,14 +77,16 @@ export const tiles: readonly TileDef[] = [
     load: async () => {
       const data = await seed<Safety>(SAFETY);
       if (!data) return undefined;
-      const { observations, incidents } = data.provisional_safety;
+      const { permits, incidents } = data.provisional_safety;
+      const today = uaeToday();
       const recent = incidents.filter((one) => one.day >= -30).length;
-      const open = observations.filter((one) => one.status !== 'closed').length;
       return {
-        title: { en: 'Incidents, last 30 days', ar: 'الحوادث خلال 30 يومًا' },
-        value: recent,
-        second: { value: open, label: { en: 'open observations', ar: 'ملاحظات مفتوحة' } },
-        line: { en: 'Observations are with the contractor', ar: 'الملاحظات على عاتق المقاول' },
+        title: { en: 'Permits in force now', ar: 'تصاريح سارية الآن' },
+        value: permitsInForce(permits, today, siteMinute()).length,
+        second: { value: recent, label: { en: 'incidents, 30 days', ar: 'حوادث خلال 30 يومًا' } },
+        line: isDayOff(today, true)
+          ? { en: 'The site is closed today', ar: 'الموقع مغلق اليوم' }
+          : { en: 'The contractor issues the permits', ar: 'المقاول هو من يصدر التصاريح' },
         tone: recent > 0 ? 'danger' : 'neutral',
       };
     },

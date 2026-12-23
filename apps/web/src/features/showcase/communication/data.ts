@@ -10,7 +10,8 @@ import decisions from 'demo-seed:19-provisional-decisions.yaml';
 import exchange from 'demo-seed:24-provisional-document-exchange.yaml';
 import calendar from 'demo-seed:27-provisional-calendar.yaml';
 import own from 'demo-seed:30-provisional-letters.yaml';
-import { useSeed } from '../seed';
+import { uaeToday, useSeed } from '../seed';
+import { onWorkingDays } from '../working-days';
 import { ownSchema } from './own-schema';
 import {
   calendarSchema,
@@ -24,6 +25,14 @@ import {
   recordsSchema,
   staffSchema,
 } from './schemas';
+
+/** Offices are shut at the weekend and the site on Sunday: nothing falls due or happens then. */
+const office = (file: unknown) => onWorkingDays(file, uaeToday(), 'office');
+const rfiDays = office(records);
+const siteDays = onWorkingDays(operations, uaeToday(), 'site');
+const decisionDays = office(decisions);
+const sentDays = office(exchange);
+const letterDays = office(own);
 
 const parseProject = (v: unknown) => projectSchema.parse(v).project;
 const parseParties = (v: unknown) => partiesSchema.parse(v);
@@ -40,12 +49,12 @@ const parseOwn = (v: unknown) => ownSchema.parse(v);
 
 export const useProject = () => useSeed(project, parseProject);
 export const useParties = () => useSeed(parties, parseParties);
-export const useRecords = () => useSeed(records, parseRecords);
-export const useOperations = () => useSeed(operations, parseOperations);
+export const useRecords = () => useSeed(rfiDays, parseRecords);
+export const useOperations = () => useSeed(siteDays, parseOperations);
 export const usePermits = () => useSeed(permits, parsePermits);
 export const useStaffDocuments = () => useSeed(staff, parseStaff);
 export const useHandover = () => useSeed(handover, parseHandover);
-export const useDecisions = () => useSeed(decisions, parseDecisions);
-export const useTransmittals = () => useSeed(exchange, parseExchange);
+export const useDecisions = () => useSeed(decisionDays, parseDecisions);
+export const useTransmittals = () => useSeed(sentDays, parseExchange);
 export const useCalendarData = () => useSeed(calendar, parseCalendar);
-export const useOwn = () => useSeed(own, parseOwn);
+export const useOwn = () => useSeed(letterDays, parseOwn);

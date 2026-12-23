@@ -3807,6 +3807,16 @@ def check_safety(doc: dict) -> list[Finding]:
             need(start < 0, path, "a closed permit is of an earlier day")
         elif status == "requested":
             need(start >= 0, path, "a requested permit is not in the past")
+    # A working day's permits: three to seven in force at any hour, the dark ones lit.
+    today = []
+    for i, permit in enumerate(safety["permits"]):
+        if permit["status"] == "active" and permit["start_day"] == 0:
+            hours, minutes = permit["start_time"].split(":")
+            start = int(hours) * 60 + int(minutes)
+            today.append((start, start + permit["valid_hours"] * 60))
+            need(17 * 60 > start >= 6 * 60 or "ct-light" in permit["controls"], f"{base}.permits[{i}].controls", "work in the dark is lit")
+    thin = [m for m in range(0, 24 * 60, 15) if not 3 <= sum(a <= m < b for a, b in today) <= 7]
+    need(not thin, f"{base}.permits", "three to seven permits are in force at every hour of a day")
     for i, talk in enumerate(safety["toolbox_talks"]):
         path = f"{base}.toolbox_talks[{i}]"
         need(talk["day"] <= 0 and talk["attendees"] > 0 and talk["presenter"] in personas, path, "is past, attended and presented")

@@ -62,6 +62,36 @@ describe('the site area', () => {
     expect(document.activeElement).toHaveTextContent(/Excavation and piling complete/);
   });
 
+  it('draws_the_building_and_opens_a_floor_with_the_keyboard', { timeout: 40_000 }, async () => {
+    const user = userEvent.setup();
+    await open('progress');
+    const floors = within(screen.getByRole('list', { name: 'Floors' }));
+    expect(floors.getAllByRole('button')).toHaveLength(14);
+    const chosen = floors.getByRole('button', { pressed: true });
+    chosen.focus();
+
+    await user.keyboard('{Home}');
+    expect(document.activeElement).toHaveTextContent(/^Roof/);
+    expect(screen.getByRole('heading', { name: 'Work on this floor: Roof' })).toBeVisible();
+
+    await user.keyboard('{ArrowDown}');
+    expect(document.activeElement).toHaveTextContent(/^Level 10/);
+    // The drawing shows the same stages as the list.
+    for (const button of floors.getAllByRole('button')) {
+      expect(button).toHaveTextContent(/Not started|Frame|Blockwork|Windows|Services|Finishes/);
+    }
+    expect(document.querySelectorAll('[data-level][data-stage]')).toHaveLength(14);
+  });
+
+  it('shows_the_picture_of_a_daily_report_with_its_floor_and_number', async () => {
+    await open('reports/dsr-021');
+    expect(
+      screen.getByRole('button', {
+        name: /Illustration: corridor ceiling with the services\. Level 7, .*DSR-LH-0370/,
+      }),
+    ).toBeVisible();
+  });
+
   it.each(PAGES)('opens_%s_in_arabic', async (path) => {
     await open(path, 'ar');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/[؀-ۿ]/);

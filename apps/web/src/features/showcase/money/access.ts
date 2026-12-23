@@ -198,6 +198,45 @@ export function developerMoney(viewer: Viewer, data: MoneyData) {
   };
 }
 
+/**
+ * What the building will cost the developer in the end, from the developer's file alone: what is
+ * committed, the variations approved and still open, and what the budget keeps for work not under
+ * a contract. No payment claim and no subcontract takes part.
+ */
+export function costForecast(viewer: Viewer, data: MoneyData) {
+  if (!isDeveloper(viewer)) return undefined;
+  const { budget } = developerMoney(viewer, data);
+  const total = (rows: typeof budget, of: (line: (typeof budget)[number]) => number) =>
+    rows.reduce((sum, line) => sum + of(line), 0);
+  const isContingency = (line: { heading: string }) => line.heading === 'Contingency';
+  const underContract = budget.filter((line) => line.contract);
+  const outside = budget.filter((line) => !line.contract && !isContingency(line));
+  const approved = data.contracts.reduce(
+    (sum, contract) => sum + (contract.sum?.approved_variations_aed ?? 0),
+    0,
+  );
+  const pending = variationViews(viewer, data)
+    .filter((v) => v.status === 'awaiting_owner' || v.status === 'under_assessment')
+    .reduce((sum, v) => sum + (v.money?.assessed ?? v.money?.quoted ?? 0), 0);
+  const contracts = total(underContract, (line) => line.committed);
+  const appointments = total(outside, (line) => line.committed);
+  const toSpend = total(outside, (line) => line.budget - line.committed);
+  const whole = total(budget, (line) => line.budget);
+  const final = contracts + appointments + approved + pending + toSpend;
+  return {
+    budget: whole,
+    contracts,
+    appointments,
+    approved,
+    pending,
+    toSpend,
+    final,
+    underBudget: whole - final,
+    contingencyLeft:
+      total(budget.filter(isContingency), (line) => line.budget) - approved - pending,
+  };
+}
+
 export const VAT_PCT = 5;
 
 export interface Terms {

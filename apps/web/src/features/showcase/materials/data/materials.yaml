@@ -795,7 +795,7 @@ materials:
     name_ar: 'لوح تكسية ألمنيوم مركب'
     category: 'facade_roof'
     picture: 'aluminium-panel'
-    maker: 'Silverline Facades'
+    maker: 'Vantage Facade Profiles'
     model: 'SF-ACP4'
     spec_section: '07 42 43'
     spec_title: 'Composite wall panels'
@@ -827,8 +827,8 @@ materials:
     name_ar: 'مقطع ألمنيوم مؤكسد للنوافذ'
     category: 'facade_roof'
     picture: 'aluminium-brushed'
-    maker: 'Silverline Facades'
-    model: 'SF-AN25'
+    maker: 'Vantage Facade Profiles'
+    model: 'VF-AN25'
     spec_section: '08 51 13'
     spec_title: 'Aluminium windows'
     used_in: 'Apartment windows'
@@ -836,7 +836,7 @@ materials:
     supplier_company: 'sup-sandridge-steel'
     responsible_company: 'gc-ironbark'
     reviewer_company: 'lead-alder-finch'
-    submittal: null
+    submittal: 'sub-117'
     note: null
     note_ar: null
     properties:
