@@ -59,7 +59,6 @@ updates:
       - "/apps/web"
       - "/infra/render/auth-edge"
       - "/infra/render/keycloak"
-      - "/infra/render/renderer"
     schedule:
       interval: weekly
       day: monday

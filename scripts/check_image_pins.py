@@ -14,7 +14,7 @@ a tag can move, and these images are deployed.
   * Valkey:   infra/docker/docker-compose.yml, apps/api/test/support/infrastructure.ts
   * Caddy:    apps/web/Dockerfile, infra/render/auth-edge/Dockerfile,
               .github/workflows/ci.yml (job images)
-  * Gotenberg: infra/renderer/compose.yaml, infra/render/renderer/Dockerfile
+  * Gotenberg: infra/renderer/compose.yaml, render.yaml
   * OpenBao:   infra/key-store/compose.yaml, the chart's values.yaml,
                apps/api/test/support/openbao.ts
 
@@ -67,7 +67,7 @@ IMAGES = {
     # One definition only: the dev stack extends it and the tests start what it says.
     "gotenberg": (
         "gotenberg/gotenberg",
-        ("infra/renderer/compose.yaml", "infra/render/renderer/Dockerfile"),
+        ("infra/renderer/compose.yaml", "render.yaml"),
     ),
 }
 # Where an unlisted pin would matter (anything that names an image to run or build).

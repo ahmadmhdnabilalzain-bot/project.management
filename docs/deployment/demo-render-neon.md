@@ -56,7 +56,7 @@ pm-demo-api --S3 API--> Cloudflare R2 bucket (attachments: presigned upload and 
 | `pm-demo-auth` | web service (Docker) | `0.5c-512mb` | `infra/render/auth-edge/Dockerfile`, `infra/edge/Caddyfile.auth` |
 | `pm-demo-keycloak` | private service (Docker) | `1c-2g` | `infra/render/keycloak/Dockerfile`, `infra/docker/keycloak/demo/pm-demo-realm.json` |
 | `pm-demo-worker` | background worker (Docker) | `0.5c-512mb` | `apps/api/Dockerfile` |
-| `pm-demo-renderer` | private service (Docker) | `0.5c-512mb` | `infra/render/renderer/Dockerfile` |
+| `pm-demo-renderer` | private service (published image) | `0.5c-512mb` | `gotenberg/gotenberg`, pinned in `render.yaml` |
 | `pm-demo-valkey` | Key Value | `256mb` | `render.yaml` |
 | `pm-demo-session-valkey` | Key Value (sessions) | `256mb` | `render.yaml` |
 | Neon project | PostgreSQL 18 | see [demo-cost.md](demo-cost.md) | `infra/neon/*.sql` |
@@ -891,7 +891,7 @@ Checked on 2026-12-23, without creating anything at any vendor:
 | Check | Result |
 | --- | --- |
 | The first demo story on the API, worker-with-relay and web images, each limited to 512 MB and 0.5 CPU, on PostgreSQL 18 | passed; most memory used: API 129 MB, worker with the relay 125 MB, web 24 MB, sign-in server 1.0 GB (development mode, 2 GB limit) |
-| The renderer image of `infra/render/renderer/Dockerfile` at 512 MB and 0.5 CPU | a 600-row table in two scripts rendered three times in 1.5 s, peak 234 MB |
+| The pinned Gotenberg image (with its spare fonts removed) at 512 MB and 0.5 CPU | a 600-row table in two scripts, rendered three times in 1.5 s each, peak 234 MB |
 | `infra/neon/*.sql`, the migrations and `infra/render/demo/seed.sql` on PostgreSQL 18 and 17, with an owner that is not a superuser | passed |
 | The demo realm with four logins and fixed ids, imported by the pinned Keycloak | passed |
 

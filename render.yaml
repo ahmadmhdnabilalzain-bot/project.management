@@ -265,20 +265,58 @@ services:
           envVarKey: GOTENBERG_API_BASIC_AUTH_PASSWORD
 
   # ------------------------------------------------------------------ PDF renderer
-  # PRIVATE. The hardened Gotenberg of ADR-0017; its flags are in the Dockerfile.
+  # PRIVATE. The hardened Gotenberg of ADR-0017.
   - type: pserv
     name: pm-demo-renderer
-    runtime: docker
+    # The pinned image of infra/renderer/compose.yaml as it is published: nothing of ours is built.
+    # The flags are those of that file (apps/api/test/renderer-config.test.ts keeps them the same).
+    # Render cannot mount a read-only file system or drop capabilities, and the image keeps its own
+    # fonts, so a font we failed to send would be replaced unnoticed: acceptable for a demo that
+    # renders our own HTML of synthetic data on a private service.
+    runtime: image
+    image:
+      url: gotenberg/gotenberg:9.14.0@sha256:8edd96f0388e01c5f6b1ea84fe53d5f98abcd68a444030260004551f84433cf9
     region: frankfurt
     plan: 0.5c-512mb
-    dockerfilePath: ./infra/render/renderer/Dockerfile
-    dockerContext: .
-    autoDeployTrigger: 'off'
     envVars:
       - key: GOTENBERG_API_BASIC_AUTH_USERNAME
         value: renderer
       - key: GOTENBERG_API_BASIC_AUTH_PASSWORD
         generateValue: true
+      - key: CHROMIUM_ALLOW_LIST
+        value: '^file:///tmp/'
+      - key: CHROMIUM_DENY_PRIVATE_IPS
+        value: 'true'
+      - key: CHROMIUM_DENY_PUBLIC_IPS
+        value: 'true'
+      - key: PDF_DENY_PRIVATE_IPS
+        value: 'true'
+      - key: PDF_DENY_PUBLIC_IPS
+        value: 'true'
+      - key: CHROMIUM_DISABLE_JAVASCRIPT
+        value: 'true'
+      - key: API_DISABLE_DOWNLOAD_FROM
+        value: 'true'
+      - key: WEBHOOK_DISABLE
+        value: 'true'
+      - key: LIBREOFFICE_DISABLE_ROUTES
+        value: 'true'
+      - key: API_ENABLE_BASIC_AUTH
+        value: 'true'
+      - key: API_TIMEOUT
+        value: 60s
+      - key: API_BODY_LIMIT
+        value: 100MB
+      - key: CHROMIUM_MAX_QUEUE_SIZE
+        value: '20'
+      - key: CHROMIUM_MAX_CONCURRENCY
+        value: '3'
+      - key: CHROMIUM_MAX_MEMORY
+        value: 800MB
+      - key: CHROMIUM_RESTART_AFTER
+        value: '100'
+      - key: CHROMIUM_AUTO_START
+        value: 'true'
 
   # -------------------------------------------------------------------- Auth edge
   # The only public door to Keycloak (Keycloak reverse-proxy guide: expose /realms/,

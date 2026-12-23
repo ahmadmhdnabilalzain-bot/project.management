@@ -74,26 +74,32 @@ describe('render instance configuration', () => {
     expect(Number(environment['CHROMIUM_MAX_QUEUE_SIZE'])).toBe(DEFAULT_RENDER_LIMITS.queued);
   });
 
-  // Render builds the demo's instance from a Dockerfile of its own.
+  // The demo host runs the image as published, so its flags are written out in the blueprint.
   it('gives_the_demo_host_the_same_image_and_flags', async () => {
-    const path = fileURLToPath(
-      new URL('../../../infra/render/renderer/Dockerfile', import.meta.url),
-    );
-    const dockerfile = await readFile(path, 'utf8');
+    const path = fileURLToPath(new URL('../../../render.yaml', import.meta.url));
+    const blueprint = parse(await readFile(path, 'utf8')) as {
+      services: {
+        name: string;
+        image?: { url: string };
+        envVars: { key: string; value?: string; generateValue?: boolean }[];
+      }[];
+    };
+    const demo = blueprint.services.find((service) => service.name === 'pm-demo-renderer');
     const { image, environment } = await readRendererService();
-    const flags = Object.fromEntries(
-      [...dockerfile.matchAll(/^(?:ENV)?\s+([A-Z_]+)="([^"]*)"/gm)].map(([, key, value]) => [
-        key,
-        value,
-      ]),
-    );
-    // The login is a runtime setting of the service, never part of an image.
-    const { GOTENBERG_API_BASIC_AUTH_USERNAME, GOTENBERG_API_BASIC_AUTH_PASSWORD, ...expected } =
+    // The login is the host's own: a name, and a password it generates.
+    const { GOTENBERG_API_BASIC_AUTH_USERNAME, GOTENBERG_API_BASIC_AUTH_PASSWORD, ...flags } =
       environment;
     expect(GOTENBERG_API_BASIC_AUTH_USERNAME).toBeDefined();
     expect(GOTENBERG_API_BASIC_AUTH_PASSWORD).toBeDefined();
-    expect(flags).toEqual(expected);
-    expect(dockerfile).toContain(`\nFROM ${image}\n`);
+    expect(demo?.image?.url).toBe(image);
+    expect(
+      Object.fromEntries(
+        (demo?.envVars ?? [])
+          .filter(({ key }) => !key.startsWith('GOTENBERG_API_BASIC_AUTH_'))
+          .map(({ key, value }) => [key, value]),
+      ),
+      // HOME is the image's own user's here; compose sets it because it runs any user.
+    ).toEqual(Object.fromEntries(Object.entries(flags).filter(([key]) => key !== 'HOME')));
   });
 
   it('is_the_service_the_dev_stack_runs', async () => {
