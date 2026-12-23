@@ -10,6 +10,7 @@ import {
   inArray,
   isNull,
   notInArray,
+  or,
   sql,
   type AnyColumn,
   type SQL,
@@ -78,6 +79,35 @@ export const returnedSubmittals: WorkSource = {
       )
       .orderBy(submittalRevisions.submittalId, desc(submittalRevisions.revisionNo))
       .as('sent');
+    const ownAndSentBack = and(
+      eq(submittals.projectId, projectId),
+      isNull(submittals.deletedAt),
+      sentBackTo(principal.orgId),
+      inArray(sent.state, ['returned', 'rejected']),
+    );
+    const access = submittalAccess(asActive(principal), projectId);
+    // The trades this person may resubmit for, asked of the policy, so that the rows read are
+    // theirs and another trade's never fill the window.
+    const found = await tx
+      .selectDistinct({
+        disciplineCode: sent.disciplineCode,
+        locationPath: locationNodes.path,
+      })
+      .from(submittals)
+      .innerJoin(sent, eq(sent.submittalId, submittals.id))
+      .leftJoin(locationNodes, eq(locationNodes.id, sent.locationNodeId))
+      .where(ownAndSentBack);
+    const trades = new Set(
+      found
+        .filter((pair) => access.maySubmit({ ...pair, ownerOrgId: principal.orgId }))
+        .map((pair) => pair.disciplineCode),
+    );
+    if (trades.size === 0) return [];
+    const codes = [...trades].filter((code) => code !== null);
+    const inTrade = or(
+      codes.length === 0 ? undefined : inArray(sent.disciplineCode, codes),
+      trades.has(null) ? isNull(sent.disciplineCode) : undefined,
+    );
     const rows = await tx
       .select({
         id: sent.id,
@@ -93,18 +123,9 @@ export const returnedSubmittals: WorkSource = {
       .from(submittals)
       .innerJoin(sent, eq(sent.submittalId, submittals.id))
       .leftJoin(locationNodes, eq(locationNodes.id, sent.locationNodeId))
-      .where(
-        and(
-          eq(submittals.projectId, projectId),
-          isNull(submittals.deletedAt),
-          sentBackTo(principal.orgId),
-          inArray(sent.state, ['returned', 'rejected']),
-          placedWithin(sent.resubmissionDueOn, sent.id, query),
-        ),
-      )
+      .where(and(ownAndSentBack, inTrade, placedWithin(sent.resubmissionDueOn, sent.id, query)))
       .orderBy(sql`${sent.resubmissionDueOn} asc nulls last`, sent.id)
       .limit(query.limit);
-    const access = submittalAccess(asActive(principal), projectId);
     return rows.map((row) => ({
       id: row.id,
       projectId,

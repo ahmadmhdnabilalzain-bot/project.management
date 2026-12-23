@@ -80,7 +80,7 @@ describe('what waits for me', () => {
 
     const rows = await group(/^No due date/);
     expect(rows[0]).toHaveTextContent('Revise and resubmit: Stone sample 1');
-    expect(rows[1]).toHaveTextContent('Rejected, send a new one: Stone sample 2');
+    expect(rows[1]).toHaveTextContent('Rejected, send a new revision: Stone sample 2');
   });
 
   it('keeps_a_title_in_its_own_direction_inside_the_sentence', async () => {

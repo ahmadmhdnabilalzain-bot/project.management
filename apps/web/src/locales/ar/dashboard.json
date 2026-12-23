@@ -33,7 +33,7 @@
       "consultantReview": "راجعوا: {{title}}",
       "step": "أنجزوا خطوتكم: {{title}}",
       "resubmitReturned": "عدّلوا وأعيدوا التقديم: {{title}}",
-      "resubmitRejected": "مرفوض، قدّموا من جديد: {{title}}"
+      "resubmitRejected": "مرفوض، قدّموا إصدارًا جديدًا: {{title}}"
     },
     "overdue": "متأخر · {{date}}",
     "dueToday": "تستحق اليوم",

@@ -33,7 +33,7 @@
       "consultantReview": "Review: {{title}}",
       "step": "Act on your step: {{title}}",
       "resubmitReturned": "Revise and resubmit: {{title}}",
-      "resubmitRejected": "Rejected, send a new one: {{title}}"
+      "resubmitRejected": "Rejected, send a new revision: {{title}}"
     },
     "overdue": "Overdue · {{date}}",
     "dueToday": "Due today",

@@ -256,6 +256,21 @@ async function redate(submittalId: string, day: string | null): Promise<void> {
   }
 }
 
+/** Gives a sent revision another trade, which no request may do once it is sent. */
+async function moveToTrade(submittalId: string, trade: string): Promise<void> {
+  const triggers = (state: 'disable' | 'enable') =>
+    run(`alter table submittal_revisions ${state} trigger user`);
+  await triggers('disable');
+  try {
+    await run('update submittal_revisions set discipline_code = $2 where submittal_id = $1', [
+      submittalId,
+      trade,
+    ]);
+  } finally {
+    await triggers('enable');
+  }
+}
+
 async function command(who: Person, id: string, name: 'withdraw' | 'recall'): Promise<void> {
   const { rowVersion } = await readSubmittal(who, id);
   const response = await call(who, 'POST', `${PROJECT}/submittals/${id}/${name}`, {
@@ -375,6 +390,29 @@ describe('a submittal sent back', () => {
       (await page('engineer', `?filter[dueAt.lte]=${at}`)).data.map((item) => item.record.id);
     expect(await until(`${dayIn(20)}T19:59:59Z`)).toEqual([late, later]);
     expect(await until(`${dayIn(20)}T19:59:58Z`)).toEqual([late]);
+  });
+
+  it('does not let another trade’s returns take the reader’s places', async () => {
+    await clearAll();
+    const theirs = await sentBack('revise_and_resubmit', dayIn(3));
+    const mine = await sentBack('revise_and_resubmit', dayIn(9));
+    await moveToTrade(theirs, 'MEP');
+    const trades = (disciplines: 'all' | readonly string[]) =>
+      run(
+        `update project_member_roles r set abac_conditions = $2 from project_members m
+          where r.project_member_id = m.id and m.user_id = $1`,
+        [users.get('engineer'), JSON.stringify({ disciplines, locations: 'all' })],
+      );
+
+    await trades(['ARC']);
+    try {
+      const first = await page('engineer', '?limit=1');
+
+      expect(first.data.map((item) => item.record.id)).toEqual([mine]);
+      expect(first.page.nextCursor).toBeNull();
+    } finally {
+      await trades('all');
+    }
   });
 
   it('is paged together with the steps, without missing or repeating one', async () => {
