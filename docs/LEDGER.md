@@ -856,3 +856,11 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
   - The letters are drafts. Nobody but the owner sends them.
 - **Enforced in:** `docs/HANDOVER.md` (Active work); the rule data that follows.
 - **Status:** active
+
+### L-072 — 2026-12-23 — The regulation files may be public
+
+- **Source:** chat, session `session_01MHFn2pmJyvNikjPxyrMQCK`, answer to the question whether the regulation files may go into the repository while it is public
+- **Verbatim:** "Yea they can go in public"
+- **Interpretation:** the eight files of L-071 go into this repository. This replaces the line of L-071 that kept them out. The rest of L-071 holds: good enough for testing, checked at the source before a client relies on it, and the letters are sent by nobody but the owner.
+- **Enforced in:** `docs/product/source/regulations/`.
+- **Status:** active

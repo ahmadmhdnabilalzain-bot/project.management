@@ -484,6 +484,17 @@ half an hour after the first.
 - The regulations of Dubai, Abu Dhabi, Ras Al Khaimah and the federal part are read. They correct
   several dates and limits in our research. The last four emirates are being read.
 
+**07:26 to 07:33, the owner and the leader** (two answers)
+
+- **Owner:** "Yea they can go in public": the regulation files are in `docs/product/source/regulations/`
+  (L-072).
+- **Owner:** "Why shall i paste that md file? Cant you do it? And what does it do?", about
+  `docs/research/local-session-brief.md`. The leader tested the official sites again: most answer the
+  cloud session now. So the leader does the research of parts A and B. The owner pastes nothing.
+- All seven emirates are read. A worker corrects our research and builds the rule data.
+- Approved: the notices of a review step (#355) and the signing route (#328). Both travel in #377.
+- Back to its worker: the corrections of the documents (#370), for the late entry of a bid.
+
 ## Arabic wording that needs a native reader
 
 - "Superseded": the drafts say ملغاة and "ملغى بإصدار أحدث"; the proposal is مُستبدلة.

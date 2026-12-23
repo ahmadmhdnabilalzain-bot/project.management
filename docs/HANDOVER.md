@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2026-12-23, 07:26 UTC. The leader is `session_01MHFn2pmJyvNikjPxyrMQCK`, on a new account. The audit (L-068) is read in full; its fixes run beside the interrupted work: see Active work. Everything you need is in the repository: this page, `docs/LEDGER.md` (L-001 to L-071), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §31), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9.
+**Last updated:** 2026-12-23, 07:33 UTC. The leader is `session_01MHFn2pmJyvNikjPxyrMQCK`, on a new account. The audit (L-068) is read in full; its fixes run beside the interrupted work: see Active work. Everything you need is in the repository: this page, `docs/LEDGER.md` (L-001 to L-072), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §31), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9.
 
 This page lets a fresh Claude account resume with no other context. It follows
 SBAR (Situation, Background, Assessment, Recommendation), the handoff format
@@ -215,7 +215,7 @@ Every session named `session_01VEt...` in this file or in a pull request is out 
 - **Review is the bottleneck.** Workers finish faster than reviews clear. Run reviews in parallel, one Sonnet agent per PR.
 - **Company isolation.** Clients are separated by having their own installations (L-059). The companies inside one installation are separated only by RLS, party scope and the fitness tests. Treat any RLS or definer finding as blocking.
 - **Many client copies (L-059).** Each fix must reach every client copy. Copies that drift from the master make upgrades slow and risky. RULINGS §13 sets the rules, and the release and upgrade procedure must exist before the first client copy is made.
-- **Government clients (L-030).** GOV-01 to GOV-25 in `docs/security/government-compliance.md` are unverified until the owner's local session reports (Recommendation 4). Government tenants keep AI features off until GOV-12 and GOV-21 are verified (RULINGS §8).
+- **Government clients (L-030).** GOV-01 to GOV-25 in `docs/security/government-compliance.md` are unverified until that research is in (Recommendation 4). Government tenants keep AI features off until GOV-12 and GOV-21 are verified (RULINGS §8).
 - **Rule packs.** The payroll, WPS, VAT and corporate-tax rule packs need professional review before go-live (ADR-0006).
 - **Counsel questions.** PDPL erasure against the 10-year audit log, and the staff-document count threshold.
 - **Government progress report (L-025).** It has no owner template.
@@ -223,7 +223,7 @@ Every session named `session_01VEt...` in this file or in a pull request is out 
 ### Open owner actions
 
 1. When the demo goes live: create Render, Neon and Cloudflare accounts with billing. An agent follows `docs/deployment/demo-render-neon.md`.
-2. Paste `docs/research/local-session-brief.md` into the owner's local Claude session. It covers the blocked government and hosting pages, attendance-system APIs, and the merged-branch cleanup.
+2. Nothing to paste any more. The official sites answer the cloud sessions since 23 December, so the leader does parts A and B of `docs/research/local-session-brief.md`. What stays for a session with admin rights is part C (old branches, scan settings), which is not urgent.
 
 3. Before the first client installation: the leader tells the owner from which server size on the virus scanner costs nothing extra (L-064).
 
@@ -255,7 +255,7 @@ No business question is open.
    - seed wave 2: what is left are the records in `docs/design/dashboards-and-reports.md` §11.8;
 
    Every module slice ships its demo seed and an end-to-end test of its demo story.
-4. **Owner's local session.** When its PR (`claude/local-gov-verification`) arrives, review it, fold the findings into `docs/security/government-compliance.md`, `docs/research/hosting-provider-matrix.md` and the attendance design, and pick the UAE production host.
+4. **Official pages and attendance systems.** When the pull request of `claude/gov-and-attendance-research` arrives (an agent of the leader, given out at 07:32), review it, fold the findings into `docs/security/government-compliance.md`, `docs/research/hosting-provider-matrix.md` and the attendance design, and pick the UAE production host.
 5. **Device attendance follow-ups** (non-blocking). The two isolation findings and the HTTP-level tests are done (#171, #178). Left, unless the code shows otherwise:
    - unsafe-number forms in the strict JSON parser;
    - test-vector cleanups;
@@ -292,7 +292,7 @@ No fault gives one company the data of another. The findings stay out of this re
 
 | Fix branch | Area | Where it runs |
 | --- | --- | --- |
-| #355 `claude/fix-review-notifications` | Notices of a review step | **MERGE** at `c44f456f`, migration `P-NTFSUB`. The worker adds two tests and removes a copied file; the leader reads only that, then numbers |
+| #355 `claude/fix-review-notifications` | Notices of a review step | **MERGE**, additions read by the leader at `477f6f09`; travels in the bundle of the leader as 0069 |
 | #350 `claude/fix-workflow-stuck-steps` | Workflow steps | FIX, given out at 07:23, migration `P-REASSIGN`. Ruling: a step is reassigned only by its own company or by the administrator of the host. Session `session_01MHFn2sSSjnQCmVQjM1ebaD` |
 | #368 `claude/fix-event-retention-and-recovery` | Events, jobs, metrics, retention | **MERGE** at `b8f07f54`, travels in the bundle of the leader as 0068. Later: a test that the relay process passes `purge` and `queueStats` |
 | #358 `claude/fix-draft-files` | Files of drafts, attachments | FIX, given out at 07:19, migration `P-FILES`; agent of the leader |
@@ -311,7 +311,7 @@ Not started yet, in this order: the workflow tables (integrity rules, after `cla
 
 ### Order of the migration numbers
 
-Main ends at **0066**. The bundle of the leader carries 0067 (`0067_p_cal`) and 0068 (`0068_p_retention`); the next free number is 0069. A numbered migration is named after its slice (`0058_m02_4a`), because its tests look it up by that name.
+Main ends at **0066**. The bundle of the leader carries 0067 (`0067_p_cal`) 0068 (`0068_p_retention`) and 0069 (`0069_p_ntfsub`); the next free number is 0070. A numbered migration is named after its slice (`0058_m02_4a`), because its tests look it up by that name.
 
 How a number is taken, by the worker or by the leader:
 
@@ -347,7 +347,7 @@ Status words:
 | `claude/p4-stored-review-sheet`, then `claude/p4-stamped-file` | The stored review sheet and the stamped file of a decision, the next piece of the first demo story | being built, session `session_01MHFn2pugWajUv7Gs4RRiRc` | It touches the area of #328, #349, #355, #350 and #358: read the overlaps in its status section. |
 | Submittals, later | none | to do | A due date for the review: 14 calendar days for materials and shop drawings, 7 for method statements (design 02). It reminds and escalates; it never accepts by itself. A returned record in "Waiting for us" of the contractor. An audit entry for each opening of a submittal file, as for drawings. Company names in Arabic. A CI job for the browser story. A route that lists locations, for the picker. Real files behind the demo submittals. |
 | #348 `claude/p4-party-hand-over` | Hand-over of records (`docs/design/party-hand-over.md`) | FIX, given out at 07:13, migration `P-HANDOVER`, session `session_01MHFn2sZYNvT2PJpsApao5b` | The receiver must be able to run the meetings and series; a company with an open review step cannot be removed; the host check needs a test through a real session. Until it is on main, a company that alone holds records can be suspended but not removed (`GR015`). Later: a route that suspends a company at once, the password again before a removal, a readable list of what was handed over. |
-| #328 `claude/p4-authority-rules` | M03-4a, route: challenge, step-up, signature and decision in one transaction | REVIEW, built at `67a035d9`. #349 is on main, which brings the canonical copy a signature needs. A signature is not yet required by the review chain: switch it on when the signing screen exists and the seed is adapted. Session `session_01MHFn2qhb1sJSdGC2upTnba` | The earlier build was lost; the text of the pull request is the plan. Then one independent security review. |
+| #328 `claude/p4-authority-rules` | M03-4a, route: challenge, step-up, signature and decision in one transaction | **MERGE** at `67a035d9` after an independent security review; travels in the bundle of the leader. Follow-ups: `claude/p4-signing-follow-ups`, session `session_01MHFn2qhb1sJSdGC2upTnba`, given out at 07:29 | First the submittal response says which step needs a signature. `signatureRequired` stays off until the review chain only moves forward and the signing screen exists. |
 | `claude/p4-install-catalogues`, then `-people`, `-projects`, `-demo-seed` | P-INSTALL: lists, companies and people, projects and roles, seed runner of a demo | being built, session `session_01MHFn2qNgUf643k1c9FGPfc`, given out at 07:23 | Four pull requests, in this order. The first one carries the follow-ups of the first administrator. |
 | Invitations, next | a fresh worker | to do | Step 3 (demo logins, and the mark that an installation is a demo), replacing a lost administrator with a notice to the others, a sign-in test against a real Keycloak with a remembered session, a clear message when the invitation page is reloaded. |
 | Tenders, next | a fresh worker | to do | S-2 to S-4, plan in the text of #271. |
@@ -358,7 +358,7 @@ Status words:
 | Contracts, screens | a fresh worker | to do | The seed test named above, then the plan of the contract screens. |
 | Meetings, second slice | Who runs a series after its chair, the nightly job, the minutes | to do, a fresh worker | Plan first, when a cloud place is free. |
 | #359, #360, #362 to #367 | Dependabot updates | to do | Look at them together. The Keycloak image is pinned in several places that must stay in step (`scripts/check_image_pins.py`). |
-| Regulation reference (L-071) | Rule data for the authority approvals, dates and limits, first AI checks | all seven emirates and the federal part are read; an agent of the leader now corrects our research (`claude/rules-research-corrections`) and builds the rule packs (`claude/rules-authority-packs`) | The results are on the machine of the leader, not here, until the owner says whether they may be public. Then a worker puts the facts into the rule data and corrects our research. |
+| Regulation reference (L-071) | Rule data for the authority approvals, dates and limits, first AI checks | all seven emirates and the federal part are read; an agent of the leader now corrects our research (`claude/rules-research-corrections`) and builds the rule packs (`claude/rules-authority-packs`) | The reference is in `docs/product/source/regulations/` (L-072). Then a worker puts the facts into the rule data and corrects our research. |
 | Demo host (L-070) | none | waits for the owner | The owner allows free projects. The sign-in server needs more memory than a free service has, private services have no free plan, and the recurring jobs need a worker: `docs/deployment/demo-render-neon.md`, "Monthly cost". Our migrations have only been run on PostgreSQL 18; check the version before choosing another database host. |
 | Merged this round | leader | #165, #197, #186, #162, #199, #185, #192, #195, #191, #202, #193, #194, #204, #203, #207, #200, #213, #154, #215, #198, #216, #217, #209, #212, #161, #205, #220, #222, #211, #219, #196, #229, #230, #223, #158, #231, #201, #232, #221, #234, #225, #236, #241, #238, #237, #242, #206, #239, #224, #247, #249, #251, #252, #233, #218, #255, #248, #214, #227, #260, #240, #257, #259, #265, #258, #256, #267, #269, #273, #226, #244, #270, #276, #274, #250, #278, #279, #261, #243, #235, #283, #287, #246, #272, #288, #254, #289, #290, #263, #284, #253, #271, #292, #291, #268, #286, #266, #281, #228, #298, #277, #262, #294, #300, #285, #302, #282, #293, #305, #307, #309 (replaces #295), #311, #312 (replaces #296, #301, #304, #275, #264), #314, #316, #318, #306, #280, #320 (replaces #310, #313, #303, #308), #321, #323, #327 (replaces #299 and #319), #324, #329, #336, #331, #335, #337 (replaces #326, #297, #322, #317, #334, #333, #330), #339 (replaces #315), #342 (replaces #338), #340, #343, #341 (through the leader's branch), #344, #353 (replaces #346 and #352), #361 (carries #347), #349 | Done. #122, #123, #208 and #210 are closed. |
 
