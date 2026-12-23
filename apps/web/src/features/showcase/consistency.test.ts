@@ -187,20 +187,22 @@ function peopleOnSite(): string[] {
 }
 
 function materialSubmittals(): string[] {
-  const rows = z
-    .object({ materials: z.array(z.object({ submittal_no: text.nullable() })) })
-    .parse(materials).materials;
-  const unknown = rows.filter((m) => m.submittal_no && !inRegister.has(m.submittal_no));
-  return unknown.length === 0
-    ? []
-    : [`materials: ${String(unknown.length)} submittal numbers are not in the register`];
+  const ids = new Set(
+    z
+      .object({ submittals: z.array(z.object({ id: text })) })
+      .parse(register)
+      .submittals.map((row) => row.id),
+  );
+  return z
+    .object({ materials: z.array(z.object({ id: text, submittal: text.nullish() })) })
+    .parse(materials)
+    .materials.filter((m) => m.submittal && !ids.has(m.submittal))
+    .map((m) => `materials: ${m.id} names a submittal that the register lacks`);
 }
 
 const KNOWN: readonly string[] = [
   // People and site areas: the daily reports still count the 40 workers of the older example.
   'people and site: 180 deployed, the last daily report has 40',
-  // Materials area: its own series of numbers, from SUB-LH-MAS-101, that the register lacks.
-  'materials: 49 submittal numbers are not in the register',
 ];
 
 describe('the areas tell one story', () => {

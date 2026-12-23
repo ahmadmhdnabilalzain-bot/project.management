@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { type Fact, Facts, LinkedRecords, RecordLink, ShowcaseHeader, StatusPill } from '../ui';
+import { type Fact, Facts, LinkedRecords, ShowcaseHeader, StatusPill } from '../ui';
 import { DeliveryRegister } from './deliveries-page';
 import type { Material } from './model';
 import { MaterialPill, Picture, SubmittalLink } from './parts';
@@ -22,7 +22,7 @@ export function SamplePage({
   readonly material: Material;
   readonly records: Records;
 }) {
-  const { t, viewer, materials, checks, deliveries, nameOf, nameIn, date, pick } = records;
+  const { t, viewer, checks, deliveries, nameOf, nameIn, date, pick } = records;
   const { record } = material;
   const own = checks.filter((check) => check.material === material.id);
   const came = deliveries.filter(
