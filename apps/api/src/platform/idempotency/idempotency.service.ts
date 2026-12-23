@@ -155,6 +155,31 @@ export class IdempotencyService {
     }
   }
 
+  /**
+   * The stored answer of this request, or `null` while there is none. For work that must not run
+   * inside a transaction (object storage, a scanner): look here first, do the work, then keep the
+   * answer with {@link execute}. `authorise` as there.
+   */
+  async replay(
+    request: IdempotentRequest,
+    authorise?: () => Promise<unknown>,
+  ): Promise<StoredResponse | null> {
+    await authorise?.();
+    const scope = { tenantId: request.tenantId, userId: request.userId, key: request.key };
+    const requestScope = requestScopeOf(request);
+    const find = (tx: TenantTransaction) => this.store.find(tx, scope);
+    const stored = await (requestScope === undefined
+      ? this.database.withTenant(request.tenantId, find)
+      : this.database.withScope(requestScope, find));
+    if (stored === null) return null;
+    if (stored.fingerprint !== storedFingerprint(request)) {
+      this.logger.info(this.logFields(request), 'Idempotency key reused with a different request');
+      throw new IdempotencyKeyReusedError();
+    }
+    this.logger.info(this.logFields(request), 'Idempotent request replayed');
+    return stored.response;
+  }
+
   /** Returns the stored response to replay, or `null` when this request owns the key and must run. */
   private async claim(
     tx: TenantTransaction,

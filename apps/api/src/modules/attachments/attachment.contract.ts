@@ -128,6 +128,7 @@ export const completeAttachmentRoute = defineRoute({
   summary:
     'Confirm the upload; the file is scanned and is served only once it is clean. Calling it again retries a failed scan',
   tags: ['attachments'],
+  idempotency: 'optional',
   responses: {
     200: { description: 'Upload confirmed (or already confirmed).', schema: attachmentSchema },
     404: problem('No such attachment.'),

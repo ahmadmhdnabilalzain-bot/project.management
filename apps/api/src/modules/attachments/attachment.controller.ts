@@ -23,6 +23,7 @@ import type { FastifyReply } from 'fastify';
 import {
   fingerprintRequest,
   IDEMPOTENCY_KEY_HEADER,
+  type IdempotentRequest,
   IdempotencyService,
   parseIdempotencyKey,
 } from '../../platform/idempotency/index.js';
@@ -54,6 +55,7 @@ import {
 } from './attachment.errors.js';
 import { toAttachmentResponse } from './attachment.mapper.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
+import { needsScan } from './attachment-status.js';
 import type { AttachmentCaller } from './attachment.model.js';
 import { AttachmentService } from './attachment.service.js';
 
@@ -208,14 +210,53 @@ export class AttachmentController {
     @Res({ passthrough: true }) reply: FastifyReply,
     @Param('projectId', projectPipe) projectId: string,
     @Param('attachmentId', idPipe) attachmentId: string,
+    @Headers(IDEMPOTENCY_KEY_HEADER) idempotencyHeader: string | undefined,
     @Body(new ZodValidationPipe(completeAttachmentRequestSchema)) body: CompleteAttachmentRequest,
   ): Promise<AttachmentResponse> {
     const caller = toCaller(request, projectId);
-    return toAttachmentResponse(
-      await answeringRetryAfter(reply, () =>
-        this.service.completeUpload(caller, attachmentId, body.sha256),
-      ),
+    const run = async (): Promise<AttachmentResponse> =>
+      toAttachmentResponse(
+        await answeringRetryAfter(reply, () =>
+          this.service.completeUpload(caller, attachmentId, body.sha256),
+        ),
+      );
+    const key = parseIdempotencyKey(idempotencyHeader, 'optional');
+    if (key === undefined) {
+      return run();
+    }
+    const keyed: IdempotentRequest = {
+      tenantId: caller.tenantId,
+      userId: caller.userId,
+      projectId,
+      scope: { tenantId: caller.tenantId, projectId, partyOrgId: caller.principal.orgId },
+      key,
+      fingerprint: fingerprintRequest({
+        method: 'POST',
+        routeTemplate: completeAttachmentRoute.path,
+        pathParams: { projectId, attachmentId },
+        body,
+      }),
+    };
+    // The upload is read and scanned outside any transaction, so the key is not claimed around it.
+    const stored = await this.idempotency.replay(keyed, () =>
+      this.service.getAttachment(caller, attachmentId),
     );
+    if (stored !== null) {
+      void reply.header('idempotent-replayed', 'true');
+      return stored.body as AttachmentResponse;
+    }
+    const response = await run();
+    // No verdict yet: nothing is kept, so the same request scans again.
+    if (!needsScan(response.status)) {
+      await this.idempotency.execute(keyed, () =>
+        Promise.resolve({
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+          body: response,
+        }),
+      );
+    }
+    return response;
   }
 
   @Route(getAttachmentRoute)

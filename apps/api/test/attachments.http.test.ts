@@ -4,6 +4,7 @@ import {
   AttachmentCompletionBusyError,
   AttachmentCompletionCapacityError,
 } from '../src/modules/attachments/attachment.errors.js';
+import { AttachmentAccessPolicy } from '../src/modules/attachments/attachment.ports.js';
 import { AttachmentService } from '../src/modules/attachments/attachment.service.js';
 import {
   base,
@@ -202,6 +203,57 @@ describe('attachments HTTP API: upload, confirm, scan, download', () => {
     expect(response.statusCode).toBe(422);
     expect(response.json<{ code: string }>().code).toBe('UPLOAD_CONTENT_MISMATCH');
     expect(after.json<{ status: string }>().status).toBe('rejected');
+  });
+});
+
+describe('attachments HTTP API: confirming once per Idempotency-Key', () => {
+  const uploaded = async () => {
+    const running = await start();
+    const { attachment } = await createSlot(running);
+    running.storage.simulateUpload(pendingKey(attachment.id), 2048, 'application/pdf');
+    const complete = (headers: Record<string, string> = {}, sha256 = UPLOADED_SHA256) =>
+      running.app.inject({
+        method: 'POST',
+        url: `${base()}/${attachment.id}/complete`,
+        headers: { ...engineer, 'idempotency-key': '"confirm-1"', ...headers },
+        payload: { sha256 },
+      });
+    return { running, complete };
+  };
+
+  it('repeats the first answer to a retry, even after the record stopped taking files', async () => {
+    const { running, complete } = await uploaded();
+
+    const first = await complete();
+    // As once the record is submitted: still readable, closed to new files.
+    vi.spyOn(running.app.get(AttachmentAccessPolicy), 'canAttach').mockResolvedValue(false);
+    const retry = await complete();
+
+    expect([first.statusCode, retry.statusCode]).toEqual([200, 200]);
+    expect(retry.json()).toEqual(first.json());
+    expect(retry.headers['idempotent-replayed']).toBe('true');
+  });
+
+  it('refuses the key for another request', async () => {
+    const { complete } = await uploaded();
+
+    await complete();
+    const other = await complete({}, 'a'.repeat(64));
+
+    expect(other.statusCode).toBe(422);
+    expect(other.json<{ code: string }>().code).toBe('IDEMPOTENCY_KEY_REUSED');
+  });
+
+  it('keeps no answer while the file has no verdict, so the retry scans again', async () => {
+    const { running, complete } = await uploaded();
+    running.scanner.next = 'fail';
+
+    const failed = await complete();
+    running.scanner.next = 'clean';
+    const retried = await complete();
+
+    expect(failed.json<{ status: string }>().status).toBe('scan_failed');
+    expect(retried.json<{ status: string }>().status).toBe('clean');
   });
 });
 
