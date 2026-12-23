@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2026-12-23, 13:07 UTC. The leader is `session_01MHFn2pmJyvNikjPxyrMQCK`, on a new account. The audit (L-068) is read in full; its fixes run beside the interrupted work: see Active work. Everything you need is in the repository: this page, `docs/LEDGER.md` (L-001 to L-088), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §33), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9.
+**Last updated:** 2026-12-23, 13:25 UTC. The leader is `session_01MHFn2pmJyvNikjPxyrMQCK`, on a new account. The audit (L-068) is read in full; its fixes run beside the interrupted work: see Active work. Everything you need is in the repository: this page, `docs/LEDGER.md` (L-001 to L-088), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §33), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9.
 
 This page lets a fresh Claude account resume with no other context. It follows
 SBAR (Situation, Background, Assessment, Recommendation), the handoff format
@@ -301,7 +301,7 @@ No business question is open.
 
 ## Active work
 
-**#453 is on main** since 13:02 as `5acccfd6`: the consultant's answer on the page of a submittal (#409). Before it #452 (`ef9a3cb9`, 0082), marks and notes and the new project page. The next bundle on `claude/sleepy-shannon-e06a37` takes, as each gets its approval: #450 (the renderer in the chart), #447 and #445 (dates), #397 (the story on a real server), #415 (the drawing tools), #442 with `claude/p4-demo-host-final`, then `claude/p4-daylight` and `claude/p4-showcase-all`, #438; after the showing #398, #402, #412. The queue of GitHub is the bottleneck: the leader stops the CI runs of branches that are not in the bundle, and they need a new run later.
+**#453 is on main** since 13:02 as `5acccfd6`: the consultant's answer on the page of a submittal (#409). Before it #452 (`ef9a3cb9`, 0082), marks and notes and the new project page. The next bundle on `claude/sleepy-shannon-e06a37` takes, as each gets its approval: #450 (the renderer in the chart), #447 and #445 (dates), #397 (the story on a real server), #415 (the drawing tools), #442 with `claude/p4-demo-host-final`, then `claude/p4-daylight` and `claude/p4-showcase-all`, #438; after the showing #398, #402, #412. The queue of GitHub is the bottleneck: the leader stops the CI runs of branches that are not in the bundle, and they need a new run later. **In CI now: #460** (#450, #447 and #445, migration 0083). In review: #415 (session of the people area), #459 dates on the stamp (session of the money area), #458 who reads a submittal (session of the bell), the look at `7bd61068` (an agent). `claude/p4-showcase-all` (#457) is good for a first rehearsal at `60489b80`. A tester walks the whole demo on `claude/p4-demo-acceptance`.
 
 A branch that contains `28eb03df` takes main in two steps: `git merge -s ours c828b772` (the same tree as `28eb03df`), then `git merge origin/main`. Without the first step git reports conflicts that do not exist.
 

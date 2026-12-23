@@ -223,13 +223,16 @@ describe('what waits for a person', () => {
   );
 });
 
-/** A submittal the consultant has answered with C or D. */
-/** The day `days` from today in the UAE. */
-const dayIn = (days: number) =>
-  new Date(Date.now() + 4 * 3_600_000 + days * 86_400_000).toISOString().slice(0, 10);
+/** The day `days` from today in the UAE, moved on from a weekend: no decision names a day off. */
+const dayIn = (days: number) => {
+  const day = new Date(Date.now() + 4 * 3_600_000 + days * 86_400_000);
+  while (day.getUTCDay() === 0 || day.getUTCDay() === 6) day.setUTCDate(day.getUTCDate() + 1);
+  return day.toISOString().slice(0, 10);
+};
 /** The last moment of that day in the UAE, as every due instant is written. */
 const endOfDayIn = (days: number) => `${dayIn(days)}T19:59:59.000000Z`;
 
+/** A submittal the consultant has answered with C or D. */
 async function sentBack(
   outcome: 'revise_and_resubmit' | 'rejected',
   resubmissionDueOn?: string,
@@ -374,12 +377,12 @@ describe('a submittal sent back', () => {
     const later = await sentBack('revise_and_resubmit', dayIn(20));
     const late = await sentBack('rejected');
     await redate(none, null);
-    await redate(late, dayIn(-2));
+    await redate(late, dayIn(-4));
 
     const all = await page('engineer');
 
     expect(all.data.map((item) => [item.record.id, item.dueAt, item.overdue])).toEqual([
-      [late, endOfDayIn(-2), true],
+      [late, endOfDayIn(-4), true],
       [later, endOfDayIn(20), false],
       [none, null, false],
     ]);
@@ -422,12 +425,12 @@ describe('a submittal sent back', () => {
       await sentBack('revise_and_resubmit', dayIn(7)),
       await sentBack('rejected', dayIn(7)),
     ];
-    const later = await sentBack('revise_and_resubmit', dayIn(9));
+    const later = await sentBack('revise_and_resubmit', dayIn(13));
     const none = await sentBack('revise_and_resubmit');
     await redate(none, null);
     const inCheck = [await sent(), await sent(), await sent()];
     await dueAt(inCheck[0] ?? '', endOfDayIn(7));
-    await dueAt(inCheck[1] ?? '', endOfDayIn(8));
+    await dueAt(inCheck[1] ?? '', endOfDayIn(10));
     const whole = (await page('checker', '?limit=100')).data.map((item) => item.record.id);
 
     const seen: string[] = [];
