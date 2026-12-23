@@ -1,4 +1,10 @@
-import { blockerRaisedV1, participantActivatedV1, workflowStepOpenedV1 } from '@pm/contracts';
+import {
+  blockerRaisedV1,
+  participantActivatedV1,
+  workflowClosedV1,
+  workflowReturnedV1,
+  workflowStepOpenedV1,
+} from '@pm/contracts';
 import { describe, expect, it, vi } from 'vitest';
 import { switchesWithOff } from '../../../test/support/module-switches.js';
 import { deferredDocumentJobs } from '../documents/jobs/deferred-document-jobs.js';
@@ -17,7 +23,12 @@ describe('registeredConsumers', () => {
       deferredDocumentJobs(),
     ).find(({ name }) => name === 'notifications.planner');
 
-    expect(planner?.subscribes).toEqual([workflowStepOpenedV1.type, blockerRaisedV1.type]);
+    expect(planner?.subscribes).toEqual([
+      workflowStepOpenedV1.type,
+      workflowReturnedV1.type,
+      workflowClosedV1.type,
+      blockerRaisedV1.type,
+    ]);
   });
 
   it('makes canonical copies, unless document control is off', () => {

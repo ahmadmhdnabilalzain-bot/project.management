@@ -3,7 +3,7 @@ import type { TenantTransaction } from '../../platform/database/tenant-transacti
 import type { ConsumedEvent } from '../../platform/events/consumers/handler.js';
 import type { EventLogger } from '../../platform/events/observability/ports.js';
 import { BlockerRepository } from './blocker.repository.js';
-import { seatReader } from './blocker.seats.js';
+import { seatReader } from '../platform/notifications/seat-reader.js';
 import { may } from './blocker.visibility.js';
 
 /**

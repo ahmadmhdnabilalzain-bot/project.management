@@ -24,7 +24,12 @@ import {
 } from 'drizzle-orm/pg-core';
 import { inList, tenantIdColumn } from '../../../../../platform/database/schema/common.js';
 import { projects } from '../../../../../platform/database/schema/projects.js';
-import { conClassPolicy, grtClassPolicy, tenantProjectScope } from './scope.js';
+import {
+  conClassPolicy,
+  grtClassPolicy,
+  submitterDefinerPolicy,
+  tenantProjectScope,
+} from './scope.js';
 import { grtDefinerPolicy, grtWritePolicies } from '../../../../../platform/grants/grt-table.js';
 import { workflowTemplateVersion } from './template.js';
 
@@ -169,6 +174,7 @@ export const workflowInstance = pgTable('workflow_instance', instanceColumns(), 
   unique('workflow_instance_scope_uq').on(table.tenantId, table.id),
   ...instanceChecks('workflow_instance', table),
   tenantProjectScope(table),
+  submitterDefinerPolicy(table),
 ]).enableRLS();
 
 export const grtWorkflowInstance = pgTable('grt_workflow_instance', instanceColumns(), (table) => [
@@ -190,6 +196,7 @@ export const grtWorkflowInstance = pgTable('grt_workflow_instance', instanceColu
   grtClassPolicy(table),
   // pm_grants.grant_step_reviewer_access reads the approval and who decided.
   grtDefinerPolicy(table),
+  submitterDefinerPolicy(table),
   ...grtWritePolicies(),
 ]).enableRLS();
 

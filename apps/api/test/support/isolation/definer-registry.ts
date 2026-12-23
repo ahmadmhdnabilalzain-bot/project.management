@@ -163,6 +163,14 @@ export const DEFINER_REGISTRY: readonly DefinerEntry[] = [
       "ADR-0015 D5: the notification planner reads who holds an open step, within the transaction's tenant and project; ids only.",
   },
   {
+    signature: 'public.workflow_instance_submitters(uuid)',
+    owner: 'pm_workflow_definer',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_app', 'pm_migrator'],
+    reason:
+      "ADR-0015 D5: the notification planner reads who sent a returned or closed record, within the transaction's tenant and project; ids only.",
+  },
+  {
     signature: 'public.notification_muted_recipients(uuid[], text, text)',
     owner: 'pm_notification_definer',
     // pm_migrator is a member of the owner, so that later migrations can change the function.

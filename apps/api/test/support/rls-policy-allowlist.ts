@@ -18,6 +18,18 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     reason:
       'L61-PEOPLE: a RESTRICTIVE policy that ANDs with tenant_isolation; a key is visible only to the organisation that holds the person. No OR. Mutation-tested in person-data-key-holder.integration.test.ts.',
   },
+  'public.workflow_instance.submitter_definer_read': {
+    roles: ['pm_workflow_definer'],
+    command: 'SELECT',
+    reason:
+      'ADR-0015 D5: workflow_instance_submitters reads who sent an instance as the NOLOGIN definer role pm_workflow_definer; SELECT only, tenant and project from the transaction, five id columns granted.',
+  },
+  'public.grt_workflow_instance.submitter_definer_read': {
+    roles: ['pm_workflow_definer'],
+    command: 'SELECT',
+    reason:
+      'ADR-0015 D5: workflow_instance_submitters reads who sent an instance as the NOLOGIN definer role pm_workflow_definer; SELECT only, tenant and project from the transaction, five id columns granted.',
+  },
   'public.record_party_grant.grant_definer_select': {
     roles: ['pm_grant_definer'],
     command: 'SELECT',

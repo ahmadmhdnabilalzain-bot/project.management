@@ -54,3 +54,18 @@ export async function insertNotification(
   const result = await tx.insert(notifications).values(row).onConflictDoNothing();
   return result.rowCount === 1;
 }
+
+/**
+ * Who sent a workflow instance, in any cycle, by the transaction's tenant and project only: the
+ * planner binds no organisation, so it cannot read the instance itself.
+ */
+export async function instanceSubmitters(
+  tx: TenantTransaction,
+  instanceId: string,
+): Promise<readonly { userId: string; organisationId: string }[]> {
+  const result = await tx.execute<{ userId: string; organisationId: string }>(
+    sql`select user_id as "userId", organisation_id as "organisationId"
+          from workflow_instance_submitters(${instanceId}::uuid)`,
+  );
+  return result.rows;
+}
