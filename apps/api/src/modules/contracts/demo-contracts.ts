@@ -6,7 +6,7 @@
 import type { ContractForm, ContractKind, ContractRole, PricingBasis } from './contract-values.js';
 
 export interface DemoContract {
-  /** The seed id. In capitals it is the contract's reference. */
+  /** The seed id. The place in this list gives the contract its number. */
   readonly id: string;
   readonly kind: ContractKind;
   readonly title: string;
@@ -19,6 +19,11 @@ export interface DemoContract {
   readonly employer: string;
   readonly contractor: string;
   readonly roles?: readonly (readonly [string, ContractRole])[];
+  /**
+   * The completion date, in days from the day the demo is made. Invented for the demo: the design
+   * gives none. 290 is the project's handover day in `01-project.yaml`.
+   */
+  readonly completionDay?: number;
 }
 
 export const DEMO_CONTRACTS: readonly DemoContract[] = [
@@ -31,6 +36,7 @@ export const DEMO_CONTRACTS: readonly DemoContract[] = [
     pricingBasis: 'measured',
     employer: 'dev-cedar-plateau',
     contractor: 'gc-ironbark',
+    completionDay: 290,
     roles: [
       ['pmc-northgate', 'pmc'],
       ['qs-brasswell', 'pqs'],
@@ -46,6 +52,7 @@ export const DEMO_CONTRACTS: readonly DemoContract[] = [
     pricingBasis: 'measured',
     employer: 'dev-cedar-plateau',
     contractor: 'mep-palmcool',
+    completionDay: 275,
     roles: [
       ['pmc-northgate', 'pmc'],
       ['qs-brasswell', 'pqs'],
