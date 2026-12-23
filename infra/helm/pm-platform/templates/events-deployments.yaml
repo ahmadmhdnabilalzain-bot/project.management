@@ -115,7 +115,7 @@ spec:
             # The worker's recurring jobs. Its storage identity may only list and delete.
             - name: ATTACHMENT_ORPHAN_SWEEP
               value: {{ $cfg.orphanSweep | quote }}
-            {{- if ne $cfg.orphanSweep "off" }}
+            {{- if or (ne $cfg.orphanSweep "off") $cfg.documentJobs }}
             {{- with $.Values.objectStorage.endpoint }}
             - name: S3_ENDPOINT
               value: {{ . | quote }}
@@ -126,6 +126,8 @@ spec:
               value: {{ $.Values.objectStorage.bucket | quote }}
             - name: S3_FORCE_PATH_STYLE
               value: {{ $.Values.objectStorage.forcePathStyle | quote }}
+            {{- end }}
+            {{- if ne $cfg.orphanSweep "off" }}
             - name: S3_ACCESS_KEY_ID
               valueFrom:
                 secretKeyRef:
@@ -136,6 +138,19 @@ spec:
                 secretKeyRef:
                   name: {{ $.Values.objectStorage.sweepCredentialsSecretRef.name }}
                   key: {{ $.Values.objectStorage.sweepCredentialsSecretRef.secretAccessKeyKey }}
+            {{- end }}
+            # The document jobs: a storage identity that reads stored files and writes copies.
+            {{- if $cfg.documentJobs }}
+            - name: S3_DOCUMENT_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $.Values.objectStorage.documentCredentialsSecretRef.name }}
+                  key: {{ $.Values.objectStorage.documentCredentialsSecretRef.accessKeyIdKey }}
+            - name: S3_DOCUMENT_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $.Values.objectStorage.documentCredentialsSecretRef.name }}
+                  key: {{ $.Values.objectStorage.documentCredentialsSecretRef.secretAccessKeyKey }}
             {{- end }}
             {{- end }}
           # The process only, as liveness: an outage at start-up must restart nothing.
@@ -169,7 +184,7 @@ spec:
       volumes:
         - name: tmp
           emptyDir:
-            sizeLimit: 64Mi
+            sizeLimit: {{ $cfg.tmpSizeLimit | default "64Mi" }}
       {{- with $cfg.topologySpreadConstraints }}
       topologySpreadConstraints:
         {{- include "pm.topologySpread" (dict "root" $ "component" $component "constraints" .) | nindent 8 }}

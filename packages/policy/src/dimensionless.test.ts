@@ -23,6 +23,7 @@ describe('the list of record types without dimensions', () => {
     expect(Object.keys(TYPES_WITHOUT_DIMENSIONS).sort()).toEqual([
       'attendance_headcount',
       'drawing_register',
+      'form_template',
       'meeting',
       'responsibility_row',
       'site_settings',

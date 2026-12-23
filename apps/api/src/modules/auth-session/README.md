@@ -121,6 +121,8 @@ must be listed in `COMPANY_ROUTES` (`api-routes.ts`); a fitness test holds the l
 - Rights come only from `organisation_member_roles`, judged by `decideCompany` against every party
   type of the company. A record of a project is never decided there.
 - No company chosen: 409 `COMPANY_NOT_CHOSEN`, so the web can ask.
+- `@CompanyRoute({ visibleTo })` names a reference list. The seats are then read too, only to
+  answer a refusal with 403 (the caller reads the list) or 404. Permission stays `decideCompany`'s.
 - `GET /auth/session` returns `companyPermissions` for showing screens. It authorises nothing.
 
 ### The host company
@@ -130,6 +132,13 @@ source is `organisations.tenant_owned` (at most one per tenant, one tenant per i
 with the membership or the seat on every request and never taken from the token or the client.
 Anything but `true` is a guest. It is not `participants.is_host`, which marks per project that a
 consultant hosts it. It is a flag, not a role: a company role still adds nothing on a project route.
+
+## Reference reads
+
+A route marked `@RequireReference` (reads only) names no project. Its principal carries the company
+roles of the acting company, and `request.referenceSeats` one principal for each live seat of that
+company, so a role counts with the party type of its own seat. This is safe because these lists hold
+no project or company data: the only question is whether the person holds the permission anywhere.
 
 ## Routes over the caller's own data
 

@@ -25,6 +25,11 @@ export interface ReferenceInput {
   readonly permission: ReferencePermission;
   /** The person holds a live membership of the organisation they act for. */
   readonly activeMember: boolean;
+  /**
+   * The person's project seats for that organisation, one principal each: a company can have a
+   * different party type on each project, and a role counts only for the seat that holds it.
+   */
+  readonly seats?: readonly Principal[] | undefined;
 }
 
 const decision = (effect: Decision['effect'], reason: ReasonCode): Decision => ({
@@ -35,19 +40,23 @@ const decision = (effect: Decision['effect'], reason: ReasonCode): Decision => (
 });
 
 /** Whether a person may read a shared reference list. An explicit deny on any assignment wins. */
-export function decideReference({ principal, permission, activeMember }: ReferenceInput): Decision {
+export function decideReference(input: ReferenceInput): Decision {
+  const { principal, permission, activeMember, seats = [] } = input;
+  const holders = [principal, ...seats];
   if (!Object.hasOwn(REFERENCE_PERMISSIONS, permission)) {
     return decision('deny', ReasonCode.UnknownPermission);
   }
-  if (principal.assignments.some((assignment) => assignment.deny?.includes(permission))) {
+  if (holders.some((one) => one.assignments.some(({ deny }) => deny?.includes(permission)))) {
     return decision('deny', ReasonCode.ExplicitDeny);
   }
   const held =
     REFERENCE_PERMISSIONS[permission] === 'member' ||
-    principal.assignments.some((assignment) => {
-      const role = roleOf(assignment);
-      return role !== undefined && grants(assignment, permission) && partyOk(role, principal);
-    });
+    holders.some((one) =>
+      one.assignments.some((assignment) => {
+        const role = roleOf(assignment);
+        return role !== undefined && grants(assignment, permission) && partyOk(role, one);
+      }),
+    );
   return activeMember && held
     ? decision('allow', ReasonCode.Allowed)
     : decision('deny', ReasonCode.NoGrant);

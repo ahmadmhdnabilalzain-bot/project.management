@@ -1,6 +1,6 @@
 import { Body, Controller, Headers, Inject, Param, Query, Req, Res } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { RequirePermission, RequireReference } from '../../platform/authz/index.js';
+import { CompanyRoute, RequirePermission, RequireReference } from '../../platform/authz/index.js';
 import { formatRowVersionEtag, parseIfMatch } from '../../platform/concurrency/index.js';
 import { Route } from '../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
@@ -52,6 +52,7 @@ export class ComplianceCatalogueController {
   }
 
   @Route(createDocumentTypeRoute)
+  @CompanyRoute({ visibleTo: 'document_type:view' })
   @RequirePermission('document_type:edit', readReference)
   async createType(
     @Req() request: FastifyRequest,
@@ -69,6 +70,7 @@ export class ComplianceCatalogueController {
   }
 
   @Route(patchDocumentTypeRoute)
+  @CompanyRoute({ visibleTo: 'document_type:view' })
   @RequirePermission('document_type:edit', readReference)
   async updateType(
     @Req() request: FastifyRequest,

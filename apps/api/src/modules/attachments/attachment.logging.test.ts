@@ -10,6 +10,7 @@ import {
   ScriptedScanner,
   StubPolicy,
   testConfig,
+  NO_CANONICAL_COPIES,
 } from '../../../test/support/attachments-fixtures.js';
 import { createLoggerOptions } from '../../platform/logging/logger-options.js';
 import { S3ObjectStorage } from '../../platform/storage/index.js';
@@ -55,6 +56,7 @@ describe('attachment logging', () => {
         runtime,
         config,
         repository,
+        NO_CANONICAL_COPIES,
         logger,
       ),
       logger,

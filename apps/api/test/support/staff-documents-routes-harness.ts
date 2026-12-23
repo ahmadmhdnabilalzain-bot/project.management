@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
-import type { Principal } from '@pm/policy';
+import { companyRolesFor, type CompanySeat, type Principal } from '@pm/policy';
 import { expect } from 'vitest';
 import { AppModule } from '../../src/app.module.js';
 import { configureHttpApp, createFastifyAdapter } from '../../src/bootstrap/configure-http-app.js';
@@ -44,6 +44,24 @@ export const session: { principal: Principal; failAudit: boolean } = {
   principal: admin(),
   failAudit: false,
 };
+function companySeatOf(principal: Principal): CompanySeat {
+  const hostTenant = principal.hostTenant === true;
+  const partyTypeId = principal.partyTypeId ?? principal.partyType;
+  return {
+    userId: principal.userId,
+    tenantId: principal.tenantId,
+    orgId: principal.orgId,
+    hostTenant,
+    partyTypes: [{ id: partyTypeId, class: principal.partyType }],
+    roles: companyRolesFor(
+      hostTenant,
+      principal.assignments
+        .filter((assignment) => assignment.scope.level === 'tenant')
+        .map((assignment) => assignment.roleId),
+    ),
+  };
+}
+
 export let postgres: MigratedPostgres;
 export let provisioning: Database;
 let app: NestFastifyApplication;
@@ -214,7 +232,10 @@ export async function startHarness(): Promise<void> {
     .getHttpAdapter()
     .getInstance()
     .addHook('onRequest', (request, _reply, done) => {
-      (request as PrincipalRequest).principal = session.principal;
+      const signedIn = request as PrincipalRequest;
+      signedIn.principal = session.principal;
+      // What the session source resolves on a company route: the chosen company and its roles.
+      signedIn.company = companySeatOf(session.principal);
       done();
     });
   await app.init();

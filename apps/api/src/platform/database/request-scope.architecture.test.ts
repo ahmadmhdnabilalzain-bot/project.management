@@ -39,6 +39,9 @@ const WITH_SCOPE_CALLERS = [
   'modules/contracts/contract-date.controller.ts',
   'modules/contracts/contract-money.controller.ts',
   'modules/contracts/contract.controller.ts',
+  // Provisioning of the demo contracts: binds the demo project and each contract's employer, both
+  // read from the participant rows, never anything from a request.
+  'modules/contracts/demo-seed.ts',
   // Provisioning of the demo roster: binds the demo project and the holder it derived from the
   // participant rows, never anything from a request.
   'modules/roster/demo-seed.ts',
@@ -99,6 +102,8 @@ const WITH_SCOPE_CALLERS = [
 const PARTY_BINDING_FILES = [
   'modules/auth-session/domain/participation.ts', // the factory
   'platform/database/scope-transaction.ts',
+  // Puts the principal's organisation into the idempotency scope, never one from the request.
+  'modules/forms/idempotent-create.ts',
   // Gives the idempotency service the principal's organisation, never one from the request.
   'modules/document-control/register/drawing.controller.ts',
   // Binds the organisation of the principal, never one from the request.
@@ -147,6 +152,8 @@ const PARTY_BINDING_FILES = [
   // policies decide which entries it reads and writes. Nothing comes from the request.
   'modules/site/weather/weather-entry.service.ts',
   'modules/site/weather/weather.service.ts',
+  // The demo contracts: the employer of each contract, derived from its participant rows.
+  'modules/contracts/demo-seed.ts',
   // The demo roster: the holder of each demo company, derived from its participant rows.
   'modules/roster/demo-seed.ts',
   // Binds the organisation of the authenticated principal, never one from the request. The

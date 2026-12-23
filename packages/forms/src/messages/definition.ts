@@ -122,6 +122,10 @@ export const DEFINITION_MESSAGES: Readonly<
     en: 'This form carries no amounts, so money units are not allowed.',
     ar: 'هذا النموذج لا يحمل مبالغ، لذا لا يُسمح بوحدات العملة.',
   },
+  FORM_CONTRACT_SCOPE_UNAVAILABLE: {
+    en: 'Contract forms cannot be published yet',
+    ar: 'لا يمكن نشر نماذج العقود بعد',
+  },
   FORM_MONEY_NAMED_FIELD: {
     en: 'This field looks like money, and this form carries no amounts.',
     ar: 'يبدو أن هذا الحقل مالي، وهذا النموذج لا يحمل مبالغ.',
