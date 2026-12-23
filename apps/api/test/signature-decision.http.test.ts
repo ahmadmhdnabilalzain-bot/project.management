@@ -674,9 +674,13 @@ describe('what changes between the challenge and the decision', () => {
       harness.candidates.delete('review');
     }
 
-    const response = await decide(open, challengeId);
+    // As a client that read the step again: only the assignment can refuse it now.
+    const { state } = await inScope(harness, actor.reviewer, (tx) =>
+      harness.engine.get(tx, open.instanceId),
+    );
+    const response = await decide(open, challengeId, {}, stepByKey(state, 'review').rowVersion);
 
-    expect([403, 409], response.body).toContain(response.statusCode);
+    expect(response.statusCode, response.body).toBe(403);
     await expectNothingSigned(open);
   });
 
