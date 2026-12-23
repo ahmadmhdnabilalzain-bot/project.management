@@ -160,7 +160,7 @@
     "documents": [
       "doc-mep-el-003-a"
     ],
-    "submittal": "sub-035"
+    "submittal": "sub-034"
   },
   {
     "file": "MEP-EL-004-A.pdf",
@@ -215,7 +215,7 @@
     "documents": [
       "doc-mep-el-103-b"
     ],
-    "submittal": "sub-038"
+    "submittal": "sub-037"
   },
   {
     "file": "MEP-EL-201-A.pdf",
@@ -237,7 +237,7 @@
     "documents": [
       "doc-elv-da-301-a"
     ],
-    "submittal": "sub-036"
+    "submittal": "sub-035"
   },
   {
     "file": "ELV-FA-301-B.pdf",
@@ -248,7 +248,7 @@
     "documents": [
       "doc-elv-fa-301-b"
     ],
-    "submittal": "sub-037"
+    "submittal": "sub-036"
   },
   {
     "file": "MEP-PL-001-B.pdf",
@@ -270,7 +270,7 @@
     "documents": [
       "doc-mep-pl-101-b"
     ],
-    "submittal": "sub-041"
+    "submittal": "sub-040"
   },
   {
     "file": "MEP-PL-002-A.pdf",
@@ -281,7 +281,7 @@
     "documents": [
       "doc-mep-pl-002-a"
     ],
-    "submittal": "sub-033"
+    "submittal": "sub-032"
   },
   {
     "file": "MEP-PL-003-A.pdf",
@@ -336,7 +336,7 @@
     "documents": [
       "doc-mep-ac-002-b"
     ],
-    "submittal": "sub-039"
+    "submittal": "sub-038"
   },
   {
     "file": "MEP-AC-601-A.pdf",
@@ -358,7 +358,7 @@
     "documents": [
       "doc-mep-ff-101-b"
     ],
-    "submittal": "sub-040"
+    "submittal": "sub-039"
   },
   {
     "file": "MEP-FF-001-A.pdf",
@@ -380,7 +380,7 @@
     "documents": [
       "doc-mep-ff-002-a"
     ],
-    "submittal": "sub-034"
+    "submittal": "sub-033"
   },
   {
     "file": "STR-FD-101-B.pdf",
@@ -391,7 +391,7 @@
     "documents": [
       "doc-str-fd-101-b"
     ],
-    "submittal": "sub-032"
+    "submittal": "sub-031"
   },
   {
     "file": "STR-CO-201-B.pdf",

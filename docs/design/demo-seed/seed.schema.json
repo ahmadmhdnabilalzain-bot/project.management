@@ -402,6 +402,9 @@
           "title_ar": {
             "$ref": "#/$defs/text"
           },
+          "system": {
+            "$ref": "#/$defs/id"
+          },
           "drawing_type": {
             "enum": ["concept", "schematic", "detailed_design", "ifc", "shop_drawing", "as_built"]
           },
