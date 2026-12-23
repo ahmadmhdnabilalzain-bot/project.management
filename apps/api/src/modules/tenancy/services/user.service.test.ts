@@ -91,43 +91,48 @@ describe('UserService.createUser', () => {
   });
 });
 
+const INVITEE = { organisationId: ID_1, address: 'person@example.test' };
+
 describe('UserService.inviteUser', () => {
   it('stores only the hash of the token it returns, bound to the user and tenant', async () => {
     const insert = vi.fn().mockResolvedValue(undefined);
     const { service, tokens } = setup(
-      { findUserById: () => Promise.resolve(userFixture()) },
+      { lockUserById: () => Promise.resolve(userFixture()) },
       {},
       { insert },
     );
 
-    const issued = await service.inviteUser(context, ID_2);
+    const issued = await service.inviteUser(context, ID_2, INVITEE);
 
     const stored = insert.mock.calls[0]?.[1] as Record<string, unknown>;
     expect(stored).toMatchObject({ tenantId: context.tenantId, userId: ID_2 });
     expect(stored['tokenHash']).toBe(tokens.parse(issued.token).tokenHash);
     expect(JSON.stringify(stored)).not.toContain(issued.token);
+    expect(JSON.stringify(stored)).not.toContain(INVITEE.address);
     expect(issued.token.startsWith(`${context.tenantId}.`)).toBe(true);
   });
 
   it('reports an unknown user (path id) as not found', async () => {
     const { service } = setup({
-      findUserById: () => Promise.resolve(undefined),
+      lockUserById: () => Promise.resolve(undefined),
     });
 
-    await expect(service.inviteUser(context, ID_2)).rejects.toBeInstanceOf(TenancyNotFoundError);
+    await expect(service.inviteUser(context, ID_2, INVITEE)).rejects.toBeInstanceOf(
+      TenancyNotFoundError,
+    );
   });
 
   it('refuses a user that already has an identity (409)', async () => {
     const insert = vi.fn();
     const { service } = setup(
       {
-        findUserById: () => Promise.resolve(userFixture({ identityId: IDENTITY })),
+        lockUserById: () => Promise.resolve(userFixture({ identityId: IDENTITY })),
       },
       {},
       { insert },
     );
 
-    await expect(service.inviteUser(context, ID_2)).rejects.toMatchObject({
+    await expect(service.inviteUser(context, ID_2, INVITEE)).rejects.toMatchObject({
       rule: 'DUPLICATE',
       status: HTTP_CONFLICT,
     });

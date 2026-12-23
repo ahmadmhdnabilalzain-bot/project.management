@@ -3,12 +3,14 @@ import {
   inviteParticipantSchema,
   PARTY_TYPE_CATALOGUE,
   PARTICIPANT_TRANSITIONS,
+  participantActivatedV1,
   type Participant,
   type ParticipantTransition,
 } from '@pm/contracts';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { Database } from '../../../platform/database/database.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import { Outbox } from '../../../platform/events/outbox.js';
 import { ProjectStages } from '../../../platform/project-stages/project-stages.js';
 import type { ActorContext } from '../domain/actor-context.js';
 import {
@@ -18,7 +20,11 @@ import {
   TenancyRuleError,
 } from '../domain/tenancy.errors.js';
 import { OrganisationRepository } from '../repositories/organisation.repository.js';
-import { isForeignKeyViolation, isUniqueViolation } from '../../../platform/database/pg-errors.js';
+import {
+  hasSqlState,
+  isForeignKeyViolation,
+  isUniqueViolation,
+} from '../../../platform/database/pg-errors.js';
 import { ParticipantRepository } from '../repositories/participant.repository.js';
 import { parseInput } from './parse-input.js';
 import { assertAppointmentCanEnd } from '../../contracts/index.js';
@@ -33,6 +39,21 @@ const REFERENCE_FKS = ['participants_project_fk', 'participants_organisation_fk'
  * An organisation's participation in a project (spec 01 §5.5). Stores the
  * party type and status only: party-scope row filtering (D-05) is a later ADR.
  */
+/** Raised by the database when a removal would leave a record with no originator (migration 0035). */
+const SOLE_ORIGINATOR = 'GR015';
+
+/** The one database refusal of a removal that a person can act on, said as a sentence. */
+function translateRemovalError(error: unknown): never {
+  if (hasSqlState(error, SOLE_ORIGINATOR)) {
+    throw new TenancyRuleError(
+      TENANCY_RULES.recordsToHandOver,
+      'This company cannot be removed, because it alone is responsible for some records of this project. Suspend it, or leave it suspended.',
+      { cause: error },
+    );
+  }
+  throw error;
+}
+
 @Injectable()
 export class ParticipantService {
   constructor(
@@ -40,6 +61,7 @@ export class ParticipantService {
     @Inject(ParticipantRepository) private readonly participants: ParticipantRepository,
     @Inject(OrganisationRepository) private readonly organisations: OrganisationRepository,
     @Inject(ProjectStages) private readonly stages: ProjectStages,
+    @Inject(Outbox) private readonly outbox: Outbox,
     @InjectPinoLogger(ParticipantService.name) private readonly logger: PinoLogger,
   ) {}
 
@@ -142,7 +164,7 @@ export class ParticipantService {
     const { from, to } = PARTICIPANT_TRANSITIONS[action];
     const { projectId } = await this.get(context, id);
     const scope = { tenantId: context.tenantId, projectId };
-    const updated = await this.database.withScope(scope, async (tx) => {
+    const work = this.database.withScope(scope, async (tx) => {
       const current = await this.participants.findById(tx, id);
       if (current === undefined) {
         throw new TenancyNotFoundError('Participant');
@@ -174,13 +196,34 @@ export class ParticipantService {
         return refuse();
       }
       await this.meetStageGuards(tx, context, row);
+      await this.announceActivation(tx, context, row);
       return row;
     });
+    const updated = await work.catch(translateRemovalError);
     this.logger.info(
       { tenantId: context.tenantId, participantId: id, action, status: updated.status },
       'Participant status changed',
     );
     return updated;
+  }
+
+  /** Told in the same transaction, so whoever owes the company something hears of it once it is in. */
+  private async announceActivation(
+    tx: TenantTransaction,
+    context: ActorContext,
+    participant: Participant,
+  ): Promise<void> {
+    if (participant.status !== 'active') return;
+    await this.outbox.emit(tx, participantActivatedV1, {
+      projectId: participant.projectId,
+      aggregateId: participant.id,
+      aggregateVersion: participant.version,
+      actor:
+        context.actorUserId === null
+          ? { type: 'system', id: null }
+          : { type: 'user', id: context.actorUserId },
+      payload: { participant_id: participant.id, organisation_id: participant.organisationId },
+    });
   }
 
   /** G1 (tender design 2.1): an active lead consultant means the design stage has started. */

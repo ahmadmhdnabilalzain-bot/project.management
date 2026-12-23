@@ -27,6 +27,7 @@ import {
   reviewedOrganisationScoped,
   unmatchedOrganisationScoped,
 } from './organisation-scoped-fitness.js';
+import { tndViolations } from './tnd-class-fitness.js';
 
 /**
  * Fitness rules for the table classes of ADR-0005 Amendments 2 and 4 and leader rulings R9 and
@@ -344,6 +345,9 @@ export async function findTableClassViolations(
         rule: 'class-restrictive-policy-missing',
         detail: `class ${tableClass} needs a RESTRICTIVE policy named ${restrictiveName} TO ${RUNTIME_ROLE}`,
       });
+    }
+    if (tableClass === 'TND') {
+      violations.push(...tndViolations(table, onTable));
     }
     if (tableClass === 'GRT') {
       violations.push(...grtViolations(table, onTable, declared.get(table), parts.get(table)));

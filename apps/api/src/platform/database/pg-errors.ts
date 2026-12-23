@@ -40,3 +40,8 @@ export function isCheckViolation(error: unknown, constraint: string): boolean {
   const fields = pgFields(error);
   return fields?.code === CHECK_VIOLATION && fields.constraint === constraint;
 }
+
+/** True when `error` is (or wraps) a refusal under this SQLSTATE, for the codes our own SQL raises. */
+export function hasSqlState(error: unknown, state: string): boolean {
+  return pgFields(error)?.code === state;
+}

@@ -23,6 +23,7 @@ import type { OrganisationRepository } from '../repositories/organisation.reposi
 import type { ProjectStages } from '../../../platform/project-stages/project-stages.js';
 import type { ParticipantRepository } from '../repositories/participant.repository.js';
 import { ParticipantService } from './participant.service.js';
+import type { Outbox } from '../../../platform/events/outbox.js';
 
 function setup(
   participants: Parameters<typeof createStub<ParticipantRepository>>[0],
@@ -36,6 +37,7 @@ function setup(
     createStub<ParticipantRepository>(participants),
     createStub<OrganisationRepository>(organisations),
     createStub<ProjectStages>(stages),
+    createStub<Outbox>({ emit: () => Promise.resolve('event') }),
     logger,
   );
 }
@@ -256,6 +258,23 @@ describe('ParticipantService lifecycle (spec 01 section 5.5)', () => {
 
     await expect(service.accept(context, ID_3)).rejects.toMatchObject({
       rule: 'ILLEGAL_TRANSITION',
+    });
+  });
+
+  it('says in a sentence why a sole originator cannot be removed (GR015)', async () => {
+    const refusal = new Error('Failed query', {
+      cause: Object.assign(new Error('hand its records over first'), { code: 'GR015' }),
+    });
+    const service = setup({
+      findById: () => Promise.resolve(participantFixture({ status: 'suspended' })),
+      transition: () => Promise.reject(refusal),
+    });
+
+    await expect(service.remove(context, ID_3)).rejects.toMatchObject({
+      rule: 'RECORDS_TO_HAND_OVER',
+      code: 'RECORDS_TO_HAND_OVER',
+      status: HTTP_CONFLICT,
+      message: expect.stringContaining('Suspend it, or leave it suspended') as unknown,
     });
   });
 

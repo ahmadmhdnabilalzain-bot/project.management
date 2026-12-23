@@ -9,6 +9,7 @@ Design: `docs/design/live-progress-report.md`.
 | `progress-read.controller.ts`, `progress-read.service.ts`               | The overview and the node list         |
 | `progress.resource.ts`, `progress.scope-loader.ts`                      | What the policy decides on, per leaf   |
 | `*.repository.ts`                                                       | All SQL                                |
+| `baseline-lock.ts`                                                      | Locks a baseline with its calendar     |
 | `demo-seed.ts`                                                          | The demo progress of the nine packages |
 
 ## Reads
@@ -16,6 +17,10 @@ Design: `docs/design/live-progress-report.md`.
 Both reads probe the ledger and the planned curves node by node, so their cost follows the number
 of nodes and not the length of the history. A statement that still runs out of time answers
 `503 SERVICE_UNAVAILABLE` and is logged.
+
+The working days of the linear plans are counted once per request, from the earliest start to the
+latest finish, and each leaf looks its own up (`plannedPpmByNode`). The calendar is the one stored
+with the locked baseline, never the tenant's calendar of today.
 
 ## Demo seed
 

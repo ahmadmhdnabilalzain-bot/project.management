@@ -25,6 +25,7 @@ const PASSWORD_VARIABLES = {
   pm_migrator: 'PM_MIGRATOR_PASSWORD',
   pm_app: 'PM_APP_PASSWORD',
   pm_relay: 'PM_RELAY_PASSWORD',
+  pm_timer: 'PM_TIMER_PASSWORD',
   pm_attachment_sweeper: 'PM_ATTACHMENT_SWEEPER_PASSWORD',
 } as const;
 type Role = keyof typeof PASSWORD_VARIABLES;
@@ -145,7 +146,7 @@ describe('Neon role script on a fresh database', () => {
     ]);
   });
 
-  it.each(['pm_app', 'pm_relay'] as const)(
+  it.each(['pm_app', 'pm_relay', 'pm_timer'] as const)(
     'bounds the statements of %s on the role',
     async (role) => {
       const [settings] = await queryAs(
@@ -217,16 +218,19 @@ describe('Neon role script on a fresh database', () => {
     }
   });
 
-  it('stops with a message when the relay password is missing or empty', async () => {
-    const { PM_RELAY_PASSWORD: _omitted, ...missing } = environment;
-    for (const env of [missing, { ...environment, PM_RELAY_PASSWORD: '' }]) {
-      const result = await container.exec(
-        ['psql', '-U', OWNER, '-d', 'app', '-f', SCRIPT_IN_CONTAINER],
-        { env },
-      );
-      expect(result.output).toContain('PM_RELAY_PASSWORD');
-      expect(result.output).not.toContain('OK:');
-      expect(result.exitCode).not.toBe(0);
-    }
-  });
+  it.each(['PM_RELAY_PASSWORD', 'PM_TIMER_PASSWORD'])(
+    'stops with a message when %s is missing or empty',
+    async (variable) => {
+      const { [variable]: _omitted, ...missing } = environment;
+      for (const env of [missing, { ...environment, [variable]: '' }]) {
+        const result = await container.exec(
+          ['psql', '-U', OWNER, '-d', 'app', '-f', SCRIPT_IN_CONTAINER],
+          { env },
+        );
+        expect(result.output).toContain(variable);
+        expect(result.output).not.toContain('OK:');
+        expect(result.exitCode).not.toBe(0);
+      }
+    },
+  );
 });

@@ -1,3 +1,4 @@
+import { Outbox } from '../src/platform/events/outbox.js';
 import { realProjectStages } from './support/project-stages.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { OrganisationRepository } from '../src/modules/tenancy/repositories/organisation.repository.js';
@@ -160,6 +161,7 @@ describe('tenancy services against the real database', () => {
       participantRepository,
       organisationRepository,
       realProjectStages(),
+      new Outbox(),
       logger,
     );
   const membersService = () =>
@@ -220,12 +222,11 @@ describe('tenancy services against the real database', () => {
       legalNameEn: 'Sub Works LLC',
       partyTypes: ['domestic_subcontractor'],
     });
-    const person = await createLinkedUser(
-      users,
-      contextA,
-      'Sami',
-      'c1c1c1c1-0000-4000-8000-0000000000bb',
-    );
+    const person = await createLinkedUser(users, contextA, {
+      displayName: 'Sami',
+      subject: 'c1c1c1c1-0000-4000-8000-0000000000bb',
+      organisationId: A.organisation,
+    });
 
     await expect(
       users.addMembership(contextA, { userId: person.id, organisationId: organisation.id }),
@@ -256,12 +257,11 @@ describe('tenancy services against the real database', () => {
       legalNameEn: 'Early Works LLC',
       partyTypes: ['enabling_contractor'],
     });
-    const person = await createLinkedUser(
-      users,
-      contextA,
-      'Omar',
-      'c1c1c1c1-0000-4000-8000-0000000000aa',
-    );
+    const person = await createLinkedUser(users, contextA, {
+      displayName: 'Omar',
+      subject: 'c1c1c1c1-0000-4000-8000-0000000000aa',
+      organisationId: A.organisation,
+    });
     await users.addMembership(contextA, {
       userId: person.id,
       organisationId: organisation.id,
@@ -281,7 +281,19 @@ describe('tenancy services against the real database', () => {
       membersService().addMember(contextA, { participantId: participant.id, userId: person.id }),
     ).rejects.toMatchObject({ rule: 'PARTICIPANT_NOT_ACTIVE' });
 
-    await participantsService().accept(contextA, participant.id);
+    const accepted = await participantsService().accept(contextA, participant.id);
+    const announced = await adminPool.query(
+      `select project_id, payload, aggregate_version from outbox_event
+       where event_type = 'participant.activated.v1' and aggregate_id = $1`,
+      [participant.id],
+    );
+    expect(announced.rows).toEqual([
+      {
+        project_id: A.project,
+        payload: { participant_id: participant.id, organisation_id: organisation.id },
+        aggregate_version: String(accepted.version),
+      },
+    ]);
     const member = await membersService().addMember(contextA, {
       participantId: participant.id,
       userId: person.id,
@@ -313,6 +325,13 @@ describe('tenancy services against the real database', () => {
     expect(await participantsService().remove(contextA, participant.id)).toMatchObject({
       status: 'removed',
     });
+    // Only becoming active is announced: not the suspension, not the removal.
+    const announcements = await adminPool.query(
+      `select 1 from outbox_event
+       where event_type = 'participant.activated.v1' and aggregate_id = $1`,
+      [participant.id],
+    );
+    expect(announcements.rows).toHaveLength(1);
 
     // A removed participant keeps its history and may be re-invited; two live duplicates still fail.
     const reinvite = {
@@ -335,12 +354,11 @@ describe('tenancy services against the real database', () => {
       legalNameEn: 'Two Hats LLC',
       partyTypes: ['main_contractor', 'domestic_subcontractor'],
     });
-    const person = await createLinkedUser(
-      users,
-      contextA,
-      'Hadi',
-      'c1c1c1c1-0000-4000-8000-0000000000bc',
-    );
+    const person = await createLinkedUser(users, contextA, {
+      displayName: 'Hadi',
+      subject: 'c1c1c1c1-0000-4000-8000-0000000000bc',
+      organisationId: A.organisation,
+    });
     await users.addMembership(contextA, { userId: person.id, organisationId: organisation.id });
     const participant = await participantsService().invite(contextA, {
       projectId: A.project,

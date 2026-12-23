@@ -8,6 +8,4 @@
 export const DOCUMENT_CONTROL_PERMISSIONS = {
   /** Open the document register. */
   viewRegister: 'drawing:view',
-  viewSubmittals: 'submittal:view',
-  createSubmittal: 'submittal:create',
 } as const;

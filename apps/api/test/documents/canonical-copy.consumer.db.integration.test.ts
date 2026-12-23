@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
 import { documentCanonicalCopyRequestedV1 } from '@pm/contracts';
 import { sql } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { canonicalCopyReadiness } from '../../src/platform/documents/jobs/canonical-copy-readiness.js';
 import {
   canonicalCopyConsumer,
   type CanonicalCopyDependencies,
@@ -182,6 +183,27 @@ describe('the canonical copy job', () => {
       expect(storage.read(job.copyKey)).toBeUndefined();
     },
   );
+
+  it('gives a reader no code of the transport when the storage read fails', async () => {
+    const job = await requested();
+    const read = vi.spyOn(storage, 'readBytes').mockRejectedValueOnce(new Error('store is down'));
+
+    await expect(deliver(job)).rejects.toThrow();
+    read.mockRestore();
+
+    const lastFailure = { attachmentId: job.attachmentId, failureCode: 'SERVICE_FAULT' };
+    expect(await stateOf(job.attachmentId)).toMatchObject({
+      status: 'queued',
+      failureCode: lastFailure.failureCode,
+    });
+    expect(
+      await fixture.asParty(IDS.contractor, (tx) => canonicalCopyReadiness(tx, [job.attachmentId])),
+    ).toEqual({
+      answer: 'working',
+      attachmentIds: [job.attachmentId],
+      lastFailures: [lastFailure],
+    });
+  });
 
   it('leaves the job to be retried when the processing was interrupted', async () => {
     const job = await requested();

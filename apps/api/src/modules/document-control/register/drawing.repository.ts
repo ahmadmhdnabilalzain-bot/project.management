@@ -1,5 +1,5 @@
 import type { DrawingType } from '@pm/contracts';
-import { and, asc, desc, eq, gt, ilike, inArray, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, ilike, inArray, isNotNull, or, sql, type SQL } from 'drizzle-orm';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { organisations } from '../../../platform/database/schema/organisations.js';
 import { participants } from '../../../platform/database/schema/participants.js';
@@ -7,6 +7,7 @@ import { recordPartyGrant } from '../../../platform/grants/record-party-grant.sc
 import { drawingRevisions, drawings } from './drawings.schema.js';
 import type { DrawingPosition } from './drawing-cursor.js';
 import type { Container } from './drawing-rules.js';
+import { submittalRevisions, submittals } from '../submittals/submittal.schema.js';
 
 /**
  * The register's queries. Every method runs in the caller's `withScope` transaction, so row
@@ -177,6 +178,27 @@ export async function insertRevision(tx: TenantTransaction, row: RevisionInsert)
   await tx.insert(drawingRevisions).values(row);
 }
 
+/** Whether the id names a shop drawing submittal revision that the company owns. */
+export async function isShopDrawingSubmittal(
+  tx: TenantTransaction,
+  owner: { readonly projectId: string; readonly orgId: string },
+  submittalRevisionId: string,
+): Promise<boolean> {
+  const rows = await tx
+    .select({ id: submittalRevisions.id })
+    .from(submittalRevisions)
+    .innerJoin(submittals, eq(submittals.id, submittalRevisions.submittalId))
+    .where(
+      and(
+        eq(submittalRevisions.projectId, owner.projectId),
+        eq(submittalRevisions.ownerOrgId, owner.orgId),
+        eq(submittalRevisions.id, submittalRevisionId),
+        eq(submittals.kind, 'shop_drawing'),
+      ),
+    );
+  return rows.length > 0;
+}
+
 export async function updateRevision(
   tx: TenantTransaction,
   id: string,
@@ -236,12 +258,13 @@ export async function activePartyTypes(
 }
 
 /**
- * The companies a record can be granted to: invited or active, with a login. A suspended company is
- * not one of them, so it never holds up a share or a publish.
+ * The companies a record can be granted to: with a login, and by default invited or active. A
+ * suspended company is not one of them, so it never holds up a share or a publish.
  */
 export async function companiesWithLogin(
   tx: TenantTransaction,
   projectId: string,
+  statuses: readonly ('invited' | 'active')[] = ['invited', 'active'],
 ): Promise<string[]> {
   const rows = await tx
     .selectDistinct({ orgId: participants.organisationId })
@@ -250,7 +273,7 @@ export async function companiesWithLogin(
       and(
         eq(participants.projectId, projectId),
         eq(participants.accessMode, 'user'),
-        sql`${participants.status} in ('invited', 'active')`,
+        inArray(participants.status, [...statuses]),
         sql`${participants.deletedAt} is null`,
       ),
     );
@@ -269,5 +292,42 @@ export async function holders(
     .where(
       and(eq(recordPartyGrant.recordType, recordType), eq(recordPartyGrant.recordId, recordId)),
     );
+  return rows.map((row) => row.orgId);
+}
+
+/**
+ * The company's drawings that are published, or out for review and so perhaps being published
+ * right now, after `after` in ID order. The caller locks each one to learn which it is.
+ */
+export async function drawingsToIssueOf(
+  tx: TenantTransaction,
+  ownerOrgId: string,
+  after: string | undefined,
+  limit: number,
+): Promise<string[]> {
+  const rows = await tx
+    .select({ id: drawings.id })
+    .from(drawings)
+    .where(
+      and(
+        eq(drawings.ownerOrgId, ownerOrgId),
+        or(
+          isNotNull(drawings.currentPublishedRevisionId),
+          // The originator holds every revision of its drawing, so row security hides none.
+          sql`exists (select 1 from drawing_revisions s
+            where s.tenant_id = ${drawings.tenantId} and s.drawing_id = ${drawings.id}
+              and s.container = 'shared')`,
+        ),
+        after === undefined ? undefined : gt(drawings.id, after),
+      ),
+    )
+    .orderBy(asc(drawings.id))
+    .limit(limit);
+  return rows.map((row) => row.id);
+}
+
+/** The companies that have a drawing on the project. */
+export async function drawingOriginators(tx: TenantTransaction): Promise<string[]> {
+  const rows = await tx.selectDistinct({ orgId: drawings.ownerOrgId }).from(drawings);
   return rows.map((row) => row.orgId);
 }

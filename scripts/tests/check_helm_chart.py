@@ -558,7 +558,9 @@ class WorkerStorage(unittest.TestCase):
         self.assertEqual(len(holders), 1, holders)
 
     def test_off_gives_the_worker_no_storage_at_all(self) -> None:
-        env, documents = self.worker("--set", "worker.orphanSweep=off")
+        env, documents = self.worker(
+            "--set", "worker.orphanSweep=off", "--set", "worker.documentJobs=false"
+        )
         self.assertEqual([name for name in env if name.startswith("S3_")], [])
         self.assertNotIn(443, self.egress_ports(documents))
 
@@ -575,6 +577,105 @@ class WorkerStorage(unittest.TestCase):
             "objectStorage.sweepCredentialsSecretRef.name=",
             "objectStorage.sweepCredentialsSecretRef=null",
         ):
+            with self.subTest(override):
+                self.assertNotEqual(render(extra_args=["--set", override], check=False).returncode, 0)
+
+
+class WorkerDocumentStorage(unittest.TestCase):
+    """The document jobs: a storage identity that reads stored files and writes copies."""
+
+    KEYS = ("S3_DOCUMENT_ACCESS_KEY_ID", "S3_DOCUMENT_SECRET_ACCESS_KEY")
+
+    def test_the_worker_holds_it_whatever_the_sweep_does(self) -> None:
+        for args in ((), ("--set", "worker.orphanSweep=off")):
+            with self.subTest(args):
+                env, documents = WorkerStorage.worker(self, *args)
+                for name in self.KEYS:
+                    self.assertEqual(env[name]["valueFrom"]["secretKeyRef"]["name"], "pm-s3-documents")
+                self.assertEqual(env["S3_BUCKET"]["value"], "pm-ci")
+                self.assertIn(443, WorkerStorage.egress_ports(self, documents))
+
+    def test_no_other_workload_gets_it(self) -> None:
+        holders = [
+            d["metadata"]["name"]
+            for d in objects(render().stdout)
+            if d["kind"] in ("Deployment", "Job", "CronJob") and "pm-s3-documents" in str(d)
+        ]
+        self.assertEqual(len(holders), 1, holders)
+
+    def test_a_copy_without_document_control_needs_none(self) -> None:
+        env, _ = WorkerStorage.worker(
+            self,
+            "--set", "worker.documentJobs=false",
+            "--set", "objectStorage.documentCredentialsSecretRef=null",
+        )
+        self.assertEqual([name for name in env if name in self.KEYS], [])
+
+    def test_a_missing_identity_is_rejected(self) -> None:
+        for override in (
+            "objectStorage.documentCredentialsSecretRef.name=",
+            "objectStorage.documentCredentialsSecretRef=null",
+        ):
+            with self.subTest(override):
+                self.assertNotEqual(render(extra_args=["--set", override], check=False).returncode, 0)
+
+    def test_the_worker_has_room_for_a_file_and_its_copy(self) -> None:
+        worker = next(
+            d
+            for d in objects(render().stdout)
+            if d["kind"] == "Deployment" and d["metadata"]["name"].endswith("-worker")
+        )
+        spec = worker["spec"]["template"]["spec"]
+        self.assertEqual(spec["volumes"][0]["emptyDir"]["sizeLimit"], "512Mi")
+        self.assertEqual(spec["containers"][0]["resources"]["limits"]["memory"], "1280Mi")
+
+
+class WorkerTimers(unittest.TestCase):
+    """The workflow timer job: its own database login, in the worker and nowhere else."""
+
+    def worker_env(self, *args: str) -> dict[str, dict]:
+        for label, spec in pod_specs(objects(render(extra_args=list(args)).stdout)):
+            if label.startswith("Deployment/") and label.endswith("-worker"):
+                return {e["name"]: e for e in spec["containers"][0]["env"]}
+        raise AssertionError("no worker deployment")
+
+    def test_on_by_default_with_the_timer_login(self) -> None:
+        env = self.worker_env()
+        self.assertEqual(env["WORKFLOW_TIMERS"]["value"], "on")
+        self.assertEqual(
+            env["WORKFLOW_TIMER_DATABASE_URL"]["valueFrom"]["secretKeyRef"],
+            {"name": "pm-db-timer", "key": "WORKFLOW_TIMER_DATABASE_URL"},
+        )
+
+    def test_the_restore_instant_reaches_the_worker_only_when_set(self) -> None:
+        name = "WORKFLOW_DEEMED_WITHHOLD_BEFORE"
+        self.assertNotIn(name, self.worker_env())
+        instant = "2027-03-01T08:30:00+04:00"
+        env = self.worker_env("--set-string", f"worker.deemedWithholdBefore={instant}")
+        self.assertEqual(env[name]["value"], instant)
+
+    def test_a_restore_instant_without_offset_is_rejected(self) -> None:
+        for value in ("2027-03-01T08:30:00", "2027-03-01", "now"):
+            with self.subTest(value):
+                override = ["--set-string", f"worker.deemedWithholdBefore={value}"]
+                self.assertNotEqual(render(extra_args=override, check=False).returncode, 0)
+
+    def test_no_other_workload_gets_the_timer_login(self) -> None:
+        for label, spec in pod_specs(objects(render().stdout)):
+            text = yaml.safe_dump(spec)
+            with self.subTest(workload=label):
+                holds = "pm-db-timer" in text or "WORKFLOW_TIMER_DATABASE_URL" in text
+                self.assertEqual(holds, label.endswith("-worker"))
+
+    def test_off_gives_the_worker_no_timer_login_and_needs_none(self) -> None:
+        env = self.worker_env(
+            "--set", "worker.workflowTimers=false", "--set", "database.timer.secretRef.name="
+        )
+        self.assertEqual(env["WORKFLOW_TIMERS"]["value"], "off")
+        self.assertNotIn("WORKFLOW_TIMER_DATABASE_URL", env)
+
+    def test_a_missing_login_is_rejected_while_the_timers_are_on(self) -> None:
+        for override in ("database.timer.secretRef.name=", "database.timer=null"):
             with self.subTest(override):
                 self.assertNotEqual(render(extra_args=["--set", override], check=False).returncode, 0)
 

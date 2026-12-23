@@ -726,3 +726,46 @@ These were sent in worker messages before the L-056 handover. They are recorded 
 - A route that hands out a file link carries `@TakesACopy()`.
 - A refused write answers 403 when the caller may read the record, on a company route as well. Visibility comes from the same decision as the read.
 - `@Public` stands alone: with any other route marker the start is refused.
+
+## 29. Rulings from the fifteenth review round
+
+### Plans and baselines
+
+- The plan of a locked baseline never moves. It is computed with the working calendar the baseline was locked with, stored and frozen with it. A calendar changed later serves the next baseline. The S-curve reads the same stored calendar.
+- A read never walks days per activity. Working days are counted once per request and looked up.
+
+### Attendance events
+
+- No rule picks a company by the order of its ID. Where a choice between companies is not clear from the data, nobody extra is chosen.
+- A removed company receives no new grant. A suspended one keeps receiving what it is responsible for.
+
+### Company roles
+
+- `hr_officer` and `timekeeper_hr` become company roles, appointed by the company's own administrator. A seat on a project never opens the papers of the whole company.
+- The company roles of a guest company count only while it has an appointment that is active or suspended. The host company is exempt. A new guest is appointed first and accepts, then its administrator gets the role.
+- Records of people store both the holder and the employer. The check for duplicate document numbers waits for its own key and counts submitted rows only.
+
+### Drawings and submittals
+
+- `ParticipantService.accept` announces `participant.activated.v1` through the outbox. A consumer of document control then gives the new company the published drawings, as each originating company, once per company however often the event comes.
+- Code B publishes a drawing only when resubmission actions exist and are closed. Until then code A alone publishes.
+- An approval belongs to one file, by its hash.
+
+### Timers
+
+- The worker holds the `pm_timer` login for the timers job alone. The login reads the IDs and times of due timers and writes nothing.
+- After a restore the timers stay off until the lost range is reconciled. No deemed decision fires for a time before the restore.
+
+## 30. Rulings from the sixteenth review round
+
+### Attendance events
+
+- An event with no holder and no acting company is stored without any grant, because attendance is evidence for pay. It is counted in the log and in `pm.attendance.events.ungranted`. No company reads it, and it blocks no removal. The database refuses a later grant on it.
+- A holder that is only invited counts as nobody, like an owner that is only invited. It has accepted nothing yet, and its invitation can still be withdrawn.
+- This is the only table whose rows may lack an originator. Another exception needs a review and an entry in `ORIGINATOR_EXCEPTIONS`.
+- A long list of shared records starts from the caller's own grants, never from the records of the project. Its time must not tell how many rows are hidden.
+- A company that alone is responsible for records is suspended, not removed, until the hand-over of records exists.
+
+### Timers
+
+- A timer that needs a switched-off module steps back 15 minutes, without counting a try. It is neither given up nor in the way of others.

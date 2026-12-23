@@ -2,9 +2,10 @@ import 'reflect-metadata';
 import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { RequestMethod, type Type } from '@nestjs/common';
-import { COMPANY_ROUTES } from '../api-routes.js';
+import { API_ROUTES, COMPANY_ROUTES } from '../api-routes.js';
 import { COMPANY_ROUTE_KEY } from '../platform/authz/company-route.decorator.js';
 import { toFrameworkPath } from '../platform/http/route.decorator.js';
+import { z } from 'zod';
 import { isStageGated } from '@pm/policy';
 import { describe, expect, it } from 'vitest';
 import { AUTHORISED_IN_SERVICE_KEY } from '../platform/authz/authorised-in-service.decorator.js';
@@ -36,6 +37,10 @@ const PUBLIC_ROUTES: Readonly<Record<string, string>> = {
     "Raises the caller's own session; requires an active one itself; rate limited.",
   'AuthController.callback':
     'The identity provider returns here; checked against the single-use login transaction.',
+  'InvitationController.preview':
+    'No principal yet: the invitation token is the proof; CSRF and rate limited.',
+  'InvitationController.start':
+    'No principal yet: the invitation token is the proof; CSRF and rate limited.',
   'AuthController.getSession': "Reports the caller's own session; checks the cookie itself.",
   'AuthController.logout': "Ends the caller's own session; checks cookie and CSRF itself.",
   'AuthController.listSessions': "The caller's own sessions only; checks the cookie itself.",
@@ -60,6 +65,13 @@ const PUBLIC_ROUTES: Readonly<Record<string, string>> = {
 const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
   'WorkflowDecisionController.decide':
     'StepDecisionService.authorise: the permission of the step and outcome, 404 when hidden.',
+  'TenderController.list':
+    'TenderService.list: tender_package:view; the database shows members only.',
+  'TenderController.get': 'TenderService.get: 404 unless on the tender, then tender_package:view.',
+  'TenderController.create':
+    'TenderService.assertMayCreate: tender_package:create and an active main contractor.',
+  'TenderController.change':
+    'TenderService.change: 404 unless on the tender, then tender_package:edit.',
   'ContractController.list':
     'contractRequest: any participant of the project reads headers, which hold no amount.',
   'ContractController.get':
@@ -89,6 +101,22 @@ const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
   'ContractMoneyController.setAuthority':
     'ContractMoneyService.assertShown: a contracting role and contract:view_value.',
 };
+
+/** Routes whose answer holds a link through which no file leaves, each with why. */
+const LINKS_THAT_HAND_OUT_NOTHING: Readonly<Record<string, string>> = {
+  'AttachmentController.create': 'An upload slot: the link only takes a file in.',
+};
+
+/** Whether the answer has a `url` field anywhere in it. */
+function holdsAUrl(schema: z.ZodType | undefined): boolean {
+  if (schema === undefined) return false;
+  const walk = (node: unknown): boolean => {
+    if (typeof node !== 'object' || node === null) return false;
+    const { properties } = node as { properties?: Record<string, unknown> };
+    return properties?.['url'] !== undefined || Object.values(node).some(walk);
+  };
+  return walk(z.toJSONSchema(schema, { unrepresentable: 'any' }));
+}
 
 interface Route {
   readonly name: string;
@@ -194,6 +222,51 @@ describe('route authorisation', () => {
     expect(unmarked).toEqual([]);
   });
 
+  // By what the answer holds, not by the path: a link can be handed out under any name.
+  it('has every route that answers with a file link say so too', () => {
+    const handlers = new Map(
+      controllers.flatMap((controller) => {
+        const prototype = controller.prototype as object;
+        return Object.getOwnPropertyNames(prototype)
+          .map((key) => ({ key, handler: Reflect.get(prototype, key) as object }))
+          .filter(
+            ({ key, handler }) =>
+              key !== 'constructor' && Reflect.getMetadata('path', handler) !== undefined,
+          )
+          .map(({ key, handler }) => [
+            `${RequestMethod[Number(Reflect.getMetadata('method', handler))] ?? ''} ${String(Reflect.getMetadata('path', handler))}`,
+            { name: `${controller.name}.${key}`, handler },
+          ]);
+      }),
+    );
+    const answersWithALink = API_ROUTES.filter((route) =>
+      Object.entries(route.responses).some(
+        ([status, { schema }]) => status.startsWith('2') && holdsAUrl(schema),
+      ),
+    ).map((route) => {
+      const found = handlers.get(`${route.method.toUpperCase()} ${toFrameworkPath(route.path)}`);
+      if (found === undefined) throw new Error(`No handler serves ${route.operationId}.`);
+      return found;
+    });
+
+    const unmarked = answersWithALink
+      .filter(({ name, handler }) => {
+        const requirement = Reflect.getMetadata(REQUIRE_PERMISSION_KEY, handler) as
+          { permission: string } | undefined;
+        return (
+          !(name in LINKS_THAT_HAND_OUT_NOTHING) &&
+          Reflect.getMetadata(TAKES_A_COPY_KEY, handler) !== true &&
+          !/:(download|export)$/.test(requirement?.permission ?? '')
+        );
+      })
+      .map(({ name }) => name);
+
+    expect(answersWithALink.length).toBeGreaterThan(
+      Object.keys(LINKS_THAT_HAND_OUT_NOTHING).length,
+    );
+    expect(unmarked).toEqual([]);
+  });
+
   it('lists exactly the public routes, each with its reason', () => {
     const publicRoutes = routes.filter((route) => route.isPublic).map((route) => route.name);
 
@@ -216,6 +289,7 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   // Drawings are design work: registering and every move, from the design stage.
   'DrawingController.create',
   'DrawingController.createRevision',
+  'DrawingController.issue',
   'DrawingController.publish',
   'DrawingController.share',
   'DrawingController.withdraw',
@@ -226,6 +300,12 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   // Its permission (`dsr:edit`) is gated, but it writes typed weather only, which the gate exempts
   // by record type. `site-weather-entries.integration.test.ts` writes at `appointment`.
   'SiteController.putEntry',
+  // Submittals are submissions: from award, or from design with early works (tender design 2.2).
+  'SubmittalController.create',
+  'SubmittalController.removeFile',
+  'SubmittalController.setFile',
+  'SubmittalController.submit',
+  'SubmittalController.update',
 ];
 
 describe('the stage gate over the routes', () => {

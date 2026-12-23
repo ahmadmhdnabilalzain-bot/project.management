@@ -73,7 +73,8 @@ describe('which rows the figures come from', () => {
       from next n, planned_curve_override p
       where p.baseline_id = (select id from baseline_programme where version_no = 1)`);
     await admin(`update baseline_programme set locked_at = now(),
-                 locked_by = '${PEOPLE.manager.userId}' where version_no = 3`);
+                 locked_by = '${PEOPLE.manager.userId}', weekend_days = '{6,7}', days_off = '{}'
+                 where version_no = 3`);
 
     await expect(overview()).resolves.toMatchObject({ baselineVersion: 3, plannedBp: 3043 });
   });
@@ -275,7 +276,23 @@ describe('the list envelope and its input', () => {
     );
   });
 
-  it.each(['nonsense', 'x'.repeat(401)])(
+  it('refuses a cursor issued for another parent, or changed by the client', async () => {
+    const first = (await harness.get('client', `nodes?limit=4&parentId=${ROOT}`)).json<Page>();
+    const cursor = String(first.page.nextCursor);
+    const next = await harness.get('client', `nodes?limit=4&parentId=${ROOT}&cursor=${cursor}`);
+    expect(next.statusCode, next.body).toBe(200);
+
+    for (const query of [`cursor=${cursor}`, `parentId=${ROOT}&cursor=${cursor}x`]) {
+      const response = await harness.get('client', `nodes?${query}`);
+
+      expect(response.json(), query).toMatchObject({
+        status: 400,
+        errors: [{ path: 'cursor', message: 'CURSOR_INVALID' }],
+      });
+    }
+  });
+
+  it.each(['nonsense', 'x'.repeat(2049)])(
     'refuses a cursor it did not issue: %#',
     async (cursor) => {
       const response = await harness.get('client', `nodes?cursor=${cursor}`);

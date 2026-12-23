@@ -49,19 +49,30 @@ describe('identity linking', () => {
     expect(methodsContaining('this.users.linkIdentity(')).toEqual(['acceptInvitation']);
   });
 
-  it('takes the linked identity from a verified principal, never from a parameter', () => {
+  it('takes the linked identity from a verified sign-in, never from a parameter', () => {
     expect(userServiceSource).toContain(
-      'async acceptInvitation(principal: VerifiedPrincipal, invitationToken: string)',
+      'async acceptInvitation(\n    signIn: VerifiedSignIn,\n    invitationToken: string | InvitationRef,',
     );
-    expect(userServiceSource).toContain(
-      'this.users.linkIdentity(tx, userId, principal.identityId)',
-    );
-    expect(userServiceSource).toContain('this.users.registerIdentity(tx, principal.identityId)');
+    expect(userServiceSource).toContain('this.users.linkIdentity(tx, userId, found.identityId)');
+    expect(userServiceSource).toContain('this.users.registerIdentity(tx, found.identityId)');
+  });
+
+  it('creates an identity only through the invitation function', () => {
+    expect(filesContaining('identity_for_invitation(')).toEqual([
+      join('modules', 'tenancy', 'repositories', 'user-invitation.repository.ts'),
+    ]);
   });
 
   it('builds a VerifiedPrincipal only in the auth layer', () => {
     expect(filesContaining('createVerifiedPrincipal(')).toEqual([
       join('platform', 'auth', 'verified-principal.ts'),
+    ]);
+  });
+
+  it('builds a VerifiedSignIn only in the auth layer, from a verified ID token', () => {
+    expect(filesContaining('createVerifiedSignIn(')).toEqual([
+      join('modules', 'auth-session', 'services', 'auth-flow.service.ts'),
+      join('platform', 'auth', 'verified-sign-in.ts'),
     ]);
   });
 

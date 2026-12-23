@@ -37,6 +37,8 @@ export const RECORD_GRANT_REASONS = {
   stepNotOpen: 'STEP_NOT_OPEN',
   /** The step names no organisation, or more than one. A chain definition or module bug. */
   stepOrganisationUnclear: 'STEP_ORGANISATION_UNCLEAR',
+  /** A record about a named person, asked for a developer or consultant that does not employ them. */
+  namedPersonRecord: 'NAMED_PERSON_RECORD',
 } as const;
 
 export type RecordGrantReason = (typeof RECORD_GRANT_REASONS)[keyof typeof RECORD_GRANT_REASONS];
@@ -59,6 +61,7 @@ export const SQLSTATE_REASONS: Readonly<Record<string, RecordGrantReason>> = {
   GR014: RECORD_GRANT_REASONS.callerNotLive,
   GR016: RECORD_GRANT_REASONS.stepNotOpen,
   GR017: RECORD_GRANT_REASONS.stepOrganisationUnclear,
+  GR018: RECORD_GRANT_REASONS.namedPersonRecord,
 };
 
 const HTTP_FORBIDDEN = 403;
@@ -117,6 +120,10 @@ const REASON_PROBLEMS: Readonly<
     code: PROBLEM_CODES.referenceInvalid,
     status: HTTP_UNPROCESSABLE,
   },
+  [RECORD_GRANT_REASONS.namedPersonRecord]: {
+    code: PROBLEM_CODES.referenceInvalid,
+    status: HTTP_UNPROCESSABLE,
+  },
   [RECORD_GRANT_REASONS.granteeRecordOnly]: {
     code: PROBLEM_CODES.recordOnlyParticipant,
     status: HTTP_UNPROCESSABLE,
@@ -153,6 +160,8 @@ const REASON_MESSAGES: Readonly<Record<RecordGrantReason, string>> = {
   [RECORD_GRANT_REASONS.lastOriginator]: 'A record must keep at least one originator.',
   [RECORD_GRANT_REASONS.stepNotOpen]: 'The approval step is no longer open.',
   [RECORD_GRANT_REASONS.stepOrganisationUnclear]: 'The record grant could not be processed.',
+  [RECORD_GRANT_REASONS.namedPersonRecord]:
+    'This record concerns a person of another company. It cannot be shared with the client side or a consultant.',
 };
 
 /** A grant or revoke the database refused, with a stable reason, problem code and status. */

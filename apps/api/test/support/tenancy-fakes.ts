@@ -37,9 +37,11 @@ export function createFakeDatabase() {
   return { database, tenants, transaction };
 }
 
-export function createFakeLogger(): { logger: PinoLogger; info: Mock } {
+export function createFakeLogger(): { logger: PinoLogger; info: Mock; warn: Mock } {
   const info = vi.fn();
-  return { logger: createStub<PinoLogger>({ info }), info };
+  const warn = vi.fn();
+  // `debug`: the person-key service a test builds on this logger may use it.
+  return { logger: createStub<PinoLogger>({ info, warn, debug: vi.fn() }), info, warn };
 }
 
 /** A Postgres unique violation as Drizzle surfaces it: an Error whose `cause` carries the pg fields. */

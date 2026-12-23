@@ -13,7 +13,10 @@ import { InMemoryAttendanceRepository } from './support/in-memory-attendance-rep
 import { createFastifyAdapter } from '../src/bootstrap/configure-http-app.js';
 import { testConfig } from './support/attachments-fixtures.js';
 
-/** The booted application with a record type declared, and no module to register it. */
+/**
+ * The booted application, with one more record type declared than any module registers:
+ * `submittal` is registered by document control, `rfi` (same module) by nobody yet.
+ */
 const closers: (() => Promise<void>)[] = [];
 afterEach(async () => {
   await Promise.all(closers.splice(0).map((close) => close()));
@@ -27,7 +30,7 @@ async function start(disabled: string, extra: Type<unknown>[] = []): Promise<Wor
     .overrideProvider(Database)
     .useValue(new InMemoryAttendanceRepository().database())
     .overrideProvider(WORKFLOW_RECORD_TYPES)
-    .useValue(['submittal'])
+    .useValue(['submittal', 'rfi'])
     .compile();
   const app = moduleRef.createNestApplication(createFastifyAdapter(config));
   closers.push(() => app.close());
@@ -49,7 +52,7 @@ class TestRecordModule implements OnModuleInit {
 
   onModuleInit(): void {
     this.registry.register({
-      recordType: 'submittal',
+      recordType: 'rfi',
       module: {} as never,
       resolver: {} as never,
     });
@@ -66,9 +69,7 @@ describe('the start of the application and the record modules', () => {
   });
 
   it('does not start when an enabled record type has no module', async () => {
-    await expect(start('')).rejects.toThrow(
-      'No module registered for the record types: submittal.',
-    );
+    await expect(start('')).rejects.toThrow('No module registered for the record types: rfi.');
   });
 
   it('gives a record module the registry and the engine', async () => {

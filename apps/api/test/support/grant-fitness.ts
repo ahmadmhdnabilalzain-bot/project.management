@@ -62,7 +62,66 @@ export const GRANT_DEFINER_PRIVILEGES: Readonly<Record<string, readonly string[]
     'SELECT(project_id)',
     'SELECT(status)',
     'SELECT(tenant_id)',
+    // For `pm_grants.record_attendance_event`: a developer or consultant is never an addressee.
+    'SELECT(party_type)',
+    'SELECT(party_class)',
   ],
+  // The rest are for `pm_grants.record_attendance_event` and the grant guard. No person column.
+  'public.attendance_event': [
+    'INSERT',
+    'SELECT(id)',
+    'SELECT(project_id)',
+    'SELECT(tenant_id)',
+    'SELECT(device_id)',
+    'SELECT(device_seq)',
+    'SELECT(holder_org_id)',
+    'SELECT(acting_org_id)',
+  ],
+  'public.attendance_ingest': [
+    'SELECT(tenant_id)',
+    'SELECT(project_id)',
+    'SELECT(device_id)',
+    'SELECT(device_seq)',
+    'SELECT(worker_ref)',
+    'SELECT(device_time)',
+    'SELECT(received_at)',
+    'SELECT(direction)',
+    'SELECT(verification_method)',
+    'SELECT(skew_seconds)',
+    'SELECT(skew_flagged)',
+    'SELECT(quarantined)',
+    'SELECT(list_state)',
+    'SELECT(employer_inactive)',
+  ],
+  'public.attendance_devices': [
+    'SELECT(tenant_id)',
+    'SELECT(project_id)',
+    'SELECT(id)',
+    'SELECT(owner_org_id)',
+    'SELECT(mode)',
+    // Whether a missing list state counts, and who stands in for a record-only owner.
+    'SELECT(credential_class)',
+    'SELECT(enrolled_by_org_id)',
+  ],
+  'public.worker': ['SELECT(tenant_id)', 'SELECT(id)', 'SELECT(owner_org_id)'],
+  'public.project_person': [
+    'SELECT(tenant_id)',
+    'SELECT(project_id)',
+    'SELECT(worker_id)',
+    'SELECT(owner_org_id)',
+    'SELECT(employer_org_id)',
+    'SELECT(from_date)',
+    'SELECT(to_date)',
+    'SELECT(status)',
+  ],
+  // `submittal_id`: a revision is a part of its submittal (`grt_declare_record_parent`).
+  'public.submittal_revisions': [
+    'SELECT(id)',
+    'SELECT(project_id)',
+    'SELECT(submittal_id)',
+    'SELECT(tenant_id)',
+  ],
+  'public.submittals': ['SELECT(id)', 'SELECT(project_id)', 'SELECT(tenant_id)'],
 };
 
 /**

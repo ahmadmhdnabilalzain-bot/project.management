@@ -1,0 +1,7 @@
+import type { AreaTableClasses } from '../../platform/database/table-class.js';
+
+/** Tender records are read by the participants on the tender only (design `tender.md` 4.2). */
+export const tableClasses: AreaTableClasses = {
+  tenders: 'TND',
+  tender_party: 'TND',
+};

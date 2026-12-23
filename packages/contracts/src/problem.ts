@@ -45,12 +45,16 @@ export const PROBLEM_CODES = {
    * record-only) has no users, so nobody can be seated for it and no record can be shared with it.
    */
   recordOnlyParticipant: 'RECORD_ONLY_PARTICIPANT',
+  /** A company cannot leave a project while it alone is responsible for some of its records. */
+  recordsToHandOver: 'RECORDS_TO_HAND_OVER',
   /** 422: the outcome may not be recorded without a comment that says why. */
   decisionCommentRequired: 'DECISION_COMMENT_REQUIRED',
   /** 422: a `clientId` was repeated with a different body (docs/api/conventions.md §4.5). */
   clientIdReused: 'CLIENT_ID_REUSED',
   /** 422: the record's state does not allow this transition (for example approving an active device). */
   deviceStateInvalid: 'DEVICE_STATE_INVALID',
+  /** 422: the record's state does not allow this change (for example editing a submitted record). */
+  recordStateInvalid: 'RECORD_STATE_INVALID',
   /** 403: the device was revoked and may only use the quarantine route. */
   deviceRevoked: 'DEVICE_REVOKED',
   /** A record-only blocking party has no main contractor to act for it (blocker register). */
@@ -95,6 +99,14 @@ export const PROBLEM_CODES = {
   attendanceIncomplete: 'ATTENDANCE_INCOMPLETE',
   /** 429: too many requests; `Retry-After` is set. */
   rateLimited: 'RATE_LIMITED',
+  /** 422: the form definition fails the publish checks; `errors[]` names each problem (design forms-builder §2.6). */
+  formDefinitionInvalid: 'FORM_DEFINITION_INVALID',
+  /** 422: another form definition of this tenant already has the key. */
+  formKeyTaken: 'FORM_KEY_TAKEN',
+  /** 422: only a published form version can be retired. */
+  formVersionNotPublished: 'FORM_VERSION_NOT_PUBLISHED',
+  /** 422: the form version is revoked, which is final. */
+  formVersionRevoked: 'FORM_VERSION_REVOKED',
   /** 409: the request clashes with the current state of the resource (duplicate, illegal transition). */
   conflict: 'CONFLICT',
   /** 422: the drawing already has a revision that is not yet published or withdrawn. */
@@ -103,6 +115,8 @@ export const PROBLEM_CODES = {
   revisionFileRequired: 'REVISION_FILE_REQUIRED',
   /** 422: the newest file of the revision has not passed the scan. */
   revisionFileNotReady: 'REVISION_FILE_NOT_READY',
+  /** 422: the canonical copy of a file was asked for too often; it has to be uploaded again. */
+  canonicalCopyRestartLimit: 'CANONICAL_COPY_RESTART_LIMIT',
   /** 422: the revision's container does not allow this action. */
   revisionStateInvalid: 'REVISION_STATE_INVALID',
   /** 409: optimistic concurrency, the caller's `If-Match` row version is no longer current (spec 01 R-5, conventions section 5). */

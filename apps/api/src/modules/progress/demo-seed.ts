@@ -9,6 +9,7 @@ import {
   wbsProgressConfig,
 } from '../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
+import { lockBaseline } from './baseline-lock.js';
 import type { ProgressRepository } from './progress.repository.js';
 
 /** The work packages of the demo tower: `docs/design/demo-seed/01-project.yaml`, checked by test. */
@@ -179,10 +180,7 @@ async function seedBaseline(
       })),
     ),
   );
-  await tx
-    .update(baselineProgramme)
-    .set({ lockedAt: new Date(), lockedBy: context.consultant.userId })
-    .where(eq(baselineProgramme.id, baselineId));
+  await lockBaseline(tx, { tenantId, baselineId, lockedBy: context.consultant.userId });
 }
 
 async function seedCertifiedClaim(

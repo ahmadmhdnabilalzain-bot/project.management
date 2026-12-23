@@ -10,7 +10,6 @@ import {
 } from '@pm/contracts';
 import { isStatementTimeout } from '../database/transaction-runner.js';
 import { DomainError } from '../errors/domain-error.js';
-import { RequestValidationError } from '../errors/request-validation.error.js';
 
 export interface ProblemContext {
   readonly requestId: string;
@@ -28,7 +27,8 @@ export interface MappedProblem {
 type TitledCode =
   | ProblemCode
   | ContractProblemCode
-  | (typeof DOCUMENT_CONTROL_PROBLEM_CODES)['resubmissionActionsOpen'];
+  | (typeof DOCUMENT_CONTROL_PROBLEM_CODES)['resubmissionActionsOpen']
+  | (typeof DOCUMENT_CONTROL_PROBLEM_CODES)['drawingReferenceMismatch'];
 
 const TITLES: Readonly<Record<TitledCode, string>> = {
   [CONTRACT_PROBLEM_CODES.contractRoleInvalid]: 'Contract Role Invalid',
@@ -66,9 +66,11 @@ const TITLES: Readonly<Record<TitledCode, string>> = {
   [PROBLEM_CODES.projectCodeMissing]: 'Project Code Missing',
   [PROBLEM_CODES.segregationOfDuties]: 'Segregation Of Duties',
   [PROBLEM_CODES.recordOnlyParticipant]: 'Record Only Participant',
+  [PROBLEM_CODES.recordsToHandOver]: 'Company Alone Responsible for Records',
   [PROBLEM_CODES.decisionCommentRequired]: 'Decision Comment Required',
   [PROBLEM_CODES.clientIdReused]: 'Client Id Reused',
   [PROBLEM_CODES.deviceStateInvalid]: 'Device State Invalid',
+  [PROBLEM_CODES.recordStateInvalid]: 'Record State Invalid',
   [PROBLEM_CODES.deviceRevoked]: 'Device Revoked',
   [PROBLEM_CODES.blockerProxyRequired]: 'Blocker Proxy Required',
   [PROBLEM_CODES.blockerHolderUnresolved]: 'Blocker Holder Unresolved',
@@ -84,6 +86,10 @@ const TITLES: Readonly<Record<TitledCode, string>> = {
   [PROBLEM_CODES.moneyInText]: 'Money In Text',
   [PROBLEM_CODES.meetingStateInvalid]: 'Meeting State Invalid',
   [PROBLEM_CODES.attendanceIncomplete]: 'Attendance Incomplete',
+  [PROBLEM_CODES.formDefinitionInvalid]: 'Form Definition Invalid',
+  [PROBLEM_CODES.formKeyTaken]: 'Form Key Taken',
+  [PROBLEM_CODES.formVersionNotPublished]: 'Form Version Not Published',
+  [PROBLEM_CODES.formVersionRevoked]: 'Form Version Revoked',
   [PROBLEM_CODES.uploadIncomplete]: 'Upload incomplete',
   [PROBLEM_CODES.uploadContentMismatch]: 'Upload content mismatch',
   [PROBLEM_CODES.attachmentStateChanged]: 'Attachment state changed',
@@ -94,7 +100,9 @@ const TITLES: Readonly<Record<TitledCode, string>> = {
   [PROBLEM_CODES.revisionInUse]: 'Revision In Use',
   [PROBLEM_CODES.revisionFileRequired]: 'Revision File Required',
   [DOCUMENT_CONTROL_PROBLEM_CODES.resubmissionActionsOpen]: 'Approval Required',
+  [DOCUMENT_CONTROL_PROBLEM_CODES.drawingReferenceMismatch]: 'Drawing Number Mismatch',
   [PROBLEM_CODES.revisionFileNotReady]: 'Revision File Not Ready',
+  [PROBLEM_CODES.canonicalCopyRestartLimit]: 'Canonical Copy Restart Limit',
   [PROBLEM_CODES.revisionStateInvalid]: 'Revision State Invalid',
   [PROBLEM_CODES.staleVersion]: 'Stale Version',
   [PROBLEM_CODES.idempotencyInProgress]: 'Idempotency Request In Progress',
@@ -272,11 +280,6 @@ function clientStatusOf(exception: unknown): number | undefined {
  * generic 500. Internals stay in the logs.
  */
 export function mapExceptionToProblem(exception: unknown, context: ProblemContext): MappedProblem {
-  if (exception instanceof RequestValidationError) {
-    return build(exception.code, exception.status, exception.message, context, {
-      errors: [...exception.fieldErrors],
-    });
-  }
   if (exception instanceof DomainError) {
     // A 5xx is our fault, not the caller's: its wording may name internals (a scope helper, a
     // storage invariant), so the client gets the fixed line, as for any other 5xx. The original
@@ -284,13 +287,11 @@ export function mapExceptionToProblem(exception: unknown, context: ProblemContex
     const detail = exception.status >= 500 ? GENERIC_SERVER_DETAIL : exception.message;
     // `clientParams` are values the throwing code chose for the client, so a 5xx never carries them.
     const params = exception.status >= 500 ? undefined : exception.clientParams;
-    return build(
-      exception.code,
-      exception.status,
-      detail,
-      context,
-      params === undefined ? {} : { params },
-    );
+    const errors = exception.status >= 500 ? undefined : exception.fieldErrors;
+    return build(exception.code, exception.status, detail, context, {
+      ...(params === undefined ? {} : { params }),
+      ...(errors === undefined ? {} : { errors: [...errors] }),
+    });
   }
   if (exception instanceof HttpException) {
     const status = exception.getStatus();

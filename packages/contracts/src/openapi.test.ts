@@ -20,6 +20,8 @@ describe('buildOpenApiDocument', () => {
     expect(Object.keys(document.paths).sort()).toEqual([
       '/auth/backchannel-logout',
       '/auth/callback',
+      '/auth/invitations/preview',
+      '/auth/invitations/start',
       '/auth/login',
       '/auth/logout',
       '/auth/organisation',

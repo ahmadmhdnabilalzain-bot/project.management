@@ -9,6 +9,7 @@ import { IdempotencyService } from '../../platform/idempotency/index.js';
 import { openProgressGate, PROGRESS_GATE, type ProgressGate } from './progress-gate.js';
 import { ProgressCommands } from './progress.commands.js';
 import { ProgressController } from './progress.controller.js';
+import { CursorSigner } from '../../platform/http/cursor/signed-cursor.js';
 import { ProgressRepository } from './progress.repository.js';
 import { setScopeLoaders } from './progress.resource.js';
 import { progressLeavesLoader, progressScopeLoader } from './progress.scope-loader.js';
@@ -30,9 +31,13 @@ const CLOCK = Symbol('PROGRESS_CLOCK');
     { provide: ProgressReadRepository, useFactory: () => new ProgressReadRepository() },
     {
       provide: ProgressReadService,
-      inject: [Database, ProgressReadRepository, CLOCK],
-      useFactory: (database: Database, repository: ProgressReadRepository, clock: Clock) =>
-        new ProgressReadService({ database, repository, clock }),
+      inject: [Database, ProgressReadRepository, CLOCK, CursorSigner],
+      useFactory: (
+        database: Database,
+        repository: ProgressReadRepository,
+        clock: Clock,
+        cursors: CursorSigner,
+      ) => new ProgressReadService({ database, repository, clock, cursors }),
     },
     {
       provide: ProgressCommands,

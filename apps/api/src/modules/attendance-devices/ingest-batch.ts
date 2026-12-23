@@ -28,6 +28,12 @@ import {
 /** `ingest` takes a device in good standing; `quarantine` takes only a revoked device's buffered events. */
 export type IngestRoute = 'ingest' | 'quarantine';
 
+export interface AppliedBatch {
+  readonly response: IngestResponse;
+  /** Events stored in this batch that no company may read. */
+  readonly withoutGrant: number;
+}
+
 interface RowContext {
   readonly deviceTime: Date;
   readonly receivedAt: Date;
@@ -63,7 +69,10 @@ function toRow(
   };
 }
 
-/** Turns one authenticated, parsed batch into inbox rows and one result per event. */
+/**
+ * Turns one authenticated, parsed batch into inbox rows, their attendance events and one result
+ * per event.
+ */
 export class IngestBatchApplier {
   constructor(
     private readonly repository: AttendanceDeviceRepository,
@@ -86,7 +95,7 @@ export class IngestBatchApplier {
     route: IngestRoute,
     body: unknown,
     receivedAt: Date,
-  ): Promise<IngestResponse> {
+  ): Promise<AppliedBatch> {
     const batch = this.parseBatch(record.deviceId, body);
     const device = await this.repository.lockDeviceForApply(tx, record.deviceId);
     if (device === null) {
@@ -98,6 +107,8 @@ export class IngestBatchApplier {
     let highestSeq = device.lastSeq;
     let reused = 0;
     let accepted = 0;
+    let withoutGrant = 0;
+    const refusedTimes: number[] = [];
     const inOrder = [...batch.events].sort((a, b) => a.deviceSeq - b.deviceSeq);
     for (const event of inOrder) {
       const hash = payloadHash(secret, canonicalizeJson(event));
@@ -124,6 +135,7 @@ export class IngestBatchApplier {
       }
       const deviceTime = parseDeviceTime(event.deviceTime);
       if (deviceTime === null) {
+        refusedTimes.push(event.deviceSeq);
         results.set(event.deviceSeq, {
           deviceSeq: event.deviceSeq,
           status: 'rejected',
@@ -144,6 +156,8 @@ export class IngestBatchApplier {
           quarantined: route === 'quarantine',
         }),
       );
+      const granted = await this.repository.recordEvent(tx, record.deviceId, event.deviceSeq);
+      withoutGrant += granted ? 0 : 1;
       accepted += 1;
       highestSeq = Math.max(highestSeq, event.deviceSeq);
       results.set(event.deviceSeq, {
@@ -162,12 +176,24 @@ export class IngestBatchApplier {
       await this.trail.employerInactive(tx, record, accepted);
     }
     this.logger.info(
-      { deviceId: record.deviceId, events: batch.events.length, reused, route },
+      {
+        deviceId: record.deviceId,
+        events: batch.events.length,
+        reused,
+        withoutGrant,
+        // A swipe refused for its time leaves no row: this is the trace of it (see the runbook).
+        refusedForTime: refusedTimes.length,
+        firstRefusedSeq: refusedTimes[0],
+        route,
+      },
       'attendance events ingested',
     );
     return {
-      receivedAt: receivedAt.toISOString(),
-      results: batch.events.flatMap((event) => results.get(event.deviceSeq) ?? []),
+      response: {
+        receivedAt: receivedAt.toISOString(),
+        results: batch.events.flatMap((event) => results.get(event.deviceSeq) ?? []),
+      },
+      withoutGrant,
     };
   }
 

@@ -55,6 +55,20 @@ describe('fireTimer', () => {
     return found;
   };
 
+  it('a restore holds back no reminder and no breach', async () => {
+    const { state } = await start(chain);
+    for (const [kind, effect] of [
+      ['reminder', 'reminder_due'],
+      ['breach', 'sla_breached'],
+    ] as const) {
+      const next = await fireTimer(state, chain, timerOf(state, kind).id, makeDeps(), {
+        accessLost: false,
+        withheldBefore: new Date('2100-01-01T00:00:00Z'),
+      });
+      expect(next.effects.map((found) => found.type)).toEqual([effect]);
+    }
+  });
+
   it('a reminder raises reminder_due and bumps the step version, not the instance', async () => {
     const { state } = await start(chain);
     const next = await fireTimer(state, chain, timerOf(state, 'reminder').id, makeDeps());
@@ -154,7 +168,9 @@ describe('deemed outcomes (ADR-0014 D5)', () => {
     expect(stepOf(next.state, 'ack').status).toBe('open');
     expect(next.state.decisions).toEqual([]);
     expect(timerOf(next.state).status).toBe('cancelled');
-    expect(next.effects).toEqual([{ type: 'deemed_withheld', stepId: stepOf(state, 'ack').id }]);
+    expect(next.effects).toEqual([
+      { type: 'deemed_withheld', stepId: stepOf(state, 'ack').id, reason: 'access_lost' },
+    ]);
   });
 
   const firedAfter = async (seconds: number) => {
@@ -185,6 +201,36 @@ describe('deemed outcomes (ADR-0014 D5)', () => {
       deemedWithheldAt: next.now,
     });
     expect(next.effects.map((effect) => effect.type)).toEqual(['deemed_withheld']);
+  });
+
+  const restoredAt = async (offsetMs: number) => {
+    const chain = definition(serial(deemedStep()), { deemedBasis: 'template' });
+    const { state } = await start(chain);
+    const timer = timerOf(state);
+    return fireTimer(
+      state,
+      chain,
+      timer.id,
+      { ...makeDeps(), now: new Date(timer.fireAt.getTime() + 3_600_000) },
+      { accessLost: false, withheldBefore: new Date(timer.fireAt.getTime() + offsetMs) },
+    );
+  };
+
+  it('grants nothing that fell due before the restore of the database', async () => {
+    const next = await restoredAt(1);
+    expect(next.state.decisions).toEqual([]);
+    expect(next.effects).toMatchObject([{ type: 'deemed_withheld', reason: 'restored' }]);
+  });
+
+  it('grants what falls due at that instant or after it', async () => {
+    for (const offset of [0, -1]) {
+      expect((await restoredAt(offset)).state.closeOutcome).toBe('deemed_accepted');
+    }
+  });
+
+  it('names lateness as the reason when nothing else holds the outcome back', async () => {
+    const next = await firedAfter(24 * 3600 + 1);
+    expect(next.effects).toMatchObject([{ reason: 'late' }]);
   });
 
   it('a contract basis needs the module to pass the clause; without it the timer does nothing', async () => {

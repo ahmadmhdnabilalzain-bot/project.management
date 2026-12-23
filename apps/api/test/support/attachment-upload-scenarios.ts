@@ -22,6 +22,7 @@ import {
   TENANT_B,
   testConfig,
   USER_2,
+  NO_CANONICAL_COPIES,
 } from './attachments-fixtures.js';
 
 /** A storage provider as the scenarios see it: the port, plus what a client and an operator do. */
@@ -58,6 +59,7 @@ function context(backend: UploadBackend) {
       new SystemAttachmentRuntime(),
       testConfig({ DEPLOYMENT_PROFILE: 'local' }),
       repository,
+      NO_CANONICAL_COPIES,
       logger,
     ),
     logger,
