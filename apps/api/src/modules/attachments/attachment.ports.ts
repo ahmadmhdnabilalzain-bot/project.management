@@ -14,6 +14,11 @@ export abstract class AttachmentAccessPolicy {
   abstract canAttach(caller: AttachmentCaller, record: RecordReference): Promise<boolean>;
   /** May the caller see this attachment? `false` is reported as 404, so ids cannot be probed (D-04). */
   abstract canView(caller: AttachmentCaller, attachment: RecordReference): Promise<boolean>;
+  /** False when the record's module keeps this one file from the caller; asked after `canView`. */
+  abstract mayReadFile(
+    caller: AttachmentCaller,
+    file: { readonly id: string; readonly recordType: string },
+  ): Promise<boolean>;
   /**
    * For a grant-protected record only: throws unless its module lets this company add a file now.
    * Run it in the transaction that writes the row; it locks the parent.

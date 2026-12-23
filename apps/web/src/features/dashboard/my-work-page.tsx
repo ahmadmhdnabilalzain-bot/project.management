@@ -3,11 +3,9 @@ import { PageHeader } from '../../components/ui';
 import { useDocumentTitle } from '../../shell/use-document-title';
 import { UpdatesPanel } from '../notifications/updates-panel';
 import { useSession } from '../auth/use-session';
+import { WorkPanel } from './work-panel';
 
-/**
- * Home: "My work" (spec 01, U-04). It holds the updates; the list of what waits for the person
- * joins them with the work-item routes (ADR-0015 D2).
- */
+/** Home: "My work" (spec 01, U-04): what waits for the person, and what happened. */
 export function MyWorkPage() {
   const { t } = useTranslation('dashboard');
   const { displayName } = useSession();
@@ -16,7 +14,11 @@ export function MyWorkPage() {
   return (
     <>
       <PageHeader title={t('myWork.title')} description={t('welcome', { name: displayName })} />
-      <UpdatesPanel />
+      {/* The work first, also on a phone and for a screen reader; the updates beside it when there is room. */}
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <WorkPanel />
+        <UpdatesPanel />
+      </div>
     </>
   );
 }

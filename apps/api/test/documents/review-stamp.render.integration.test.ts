@@ -1,0 +1,52 @@
+/** Every text of the review stamp at its longest still fits the strip under the sheet. */
+import { reviewStampV1 } from '@pm/doc-templates';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { rendererFor, requestFor } from '../support/document-samples.js';
+import { startRenderer, type RendererFixture } from '../support/renderer.js';
+
+const long = (word: string, length: number): string =>
+  `${word} `.repeat(40).slice(0, length).trim();
+
+let renderer: RendererFixture;
+
+beforeAll(async () => {
+  renderer = await startRenderer();
+}, 600_000);
+
+afterAll(async () => {
+  await renderer.stop();
+});
+
+describe('the review stamp at its longest', () => {
+  it.each([
+    { locale: 'en', word: 'ENGINEERING CONSULTANCY', width: 595, height: 842 },
+    { locale: 'en', word: 'Engineering Consultancy', width: 2384, height: 1684 },
+    { locale: 'ar', word: 'الاستشارات الهندسية', width: 595, height: 842 },
+  ] as const)(
+    'loses no text ($locale, $word, $width wide)',
+    async ({ locale, word, width, height }) => {
+      const bundle = reviewStampV1.compose({
+        locale,
+        theme: { organisation: 'Host' },
+        data: {
+          page: { widthPt: width, heightPt: height },
+          outcome: 'approved_with_comments',
+          organisation: long(word, 160),
+          reviewerName: long(word, 120),
+          reviewerPosition: long(word, 120),
+          reviewedOn: '2026-12-23',
+          reviewedAt: '14:05',
+          reference: 'W'.repeat(160),
+          revision: 'WWWWWWWWWWWW',
+          sourceSha256: 'f'.repeat(64),
+          chain: { complete: false, awaiting: long(word, 160) },
+        },
+      });
+
+      // The renderer refuses a file that lost any character of the page.
+      const { pageCount } = await rendererFor(renderer).render(requestFor(bundle));
+
+      expect(pageCount).toBe(1);
+    },
+  );
+});

@@ -27,7 +27,7 @@ export function UpdateRow({ update, canOpen, now, onRead }: UpdateRowProps) {
   };
 
   return (
-    <li className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 border-b border-divider py-3 last:border-b-0 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
+    <li className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 border-b border-divider py-3 last:border-b-0 @lg:grid-cols-[auto_minmax(0,1fr)_auto]">
       <span
         aria-hidden="true"
         className={`mt-2 size-2 rounded-full ${isUnread ? 'bg-accent' : ''}`}
@@ -94,7 +94,7 @@ export function UpdateRow({ update, canOpen, now, onRead }: UpdateRowProps) {
         <Button
           variant="quiet"
           size="sm"
-          className="col-start-2 -ms-3 justify-self-start sm:col-start-3 sm:row-start-1 sm:ms-0 sm:self-start"
+          className="col-start-2 -ms-3 justify-self-start @lg:col-start-3 @lg:row-start-1 @lg:ms-0 @lg:self-start"
           aria-describedby={detailsId}
           onClick={() => {
             // The button goes with the unread mark, so the focus goes to the row it was on.

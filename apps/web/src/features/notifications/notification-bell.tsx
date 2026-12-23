@@ -6,7 +6,7 @@ import { BellIcon } from '../../components/ui';
 import { useFormatters } from '../../i18n/use-formatters';
 import { useSignedInUser } from '../auth/session-context';
 import { UPDATES_ANCHOR } from './anchor';
-import { updateListKey, useUnreadCount } from './queries';
+import { updateListKey, useUnreadCount, workKey } from './queries';
 
 /**
  * The way to the updates from any screen, with how many are unread. A new one is said politely to
@@ -71,7 +71,9 @@ function useArrivals(count: number | undefined): { readonly count: number; reado
     if (before === count) return;
     const more = before === undefined ? 0 : count - before;
     setArrived(({ time }) => ({ count: Math.max(0, more), time: time + 1 }));
-    if (more > 0) void queries.invalidateQueries({ queryKey: updateListKey(user) });
+    if (more <= 0) return;
+    void queries.invalidateQueries({ queryKey: updateListKey(user) });
+    void queries.invalidateQueries({ queryKey: workKey(user) });
   }, [count, reader, queries, user]);
 
   return arrived;
