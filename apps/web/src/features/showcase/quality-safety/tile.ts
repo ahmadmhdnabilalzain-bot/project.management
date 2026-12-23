@@ -9,7 +9,15 @@ interface Quality {
       readonly status: string;
       readonly scheduled_day: number | null;
     }[];
+    readonly existing: readonly { readonly inspection: string }[];
   };
+}
+interface Operations {
+  readonly inspections: readonly {
+    readonly id: string;
+    readonly status: string;
+    readonly scheduled_day: number | null;
+  }[];
 }
 interface Safety {
   readonly provisional_safety: {
@@ -22,6 +30,7 @@ interface Safety {
 const QUALITY = import.meta.glob(
   '../../../../../../docs/design/demo-seed/22-provisional-quality.yaml',
 );
+const OPERATIONS = import.meta.glob('../../../../../../docs/design/demo-seed/04-operations.yaml');
 const SAFETY = import.meta.glob(
   '../../../../../../docs/design/demo-seed/28-provisional-safety.yaml',
 );
@@ -32,9 +41,17 @@ export const tiles: readonly TileDef[] = [
     page: 'inspections',
     sides: ['consultant'],
     load: async () => {
-      const data = await seed<Quality>(QUALITY);
+      const [data, operations] = await Promise.all([
+        seed<Quality>(QUALITY),
+        seed<Operations>(OPERATIONS),
+      ]);
       if (!data) return undefined;
-      const open = data.provisional_quality_register.inspections.filter(
+      // The list counts the records of the operations file that the register details, too.
+      const { inspections, existing } = data.provisional_quality_register;
+      const earlier = (operations?.inspections ?? []).filter((one) =>
+        existing.some((each) => each.inspection === one.id),
+      );
+      const open = [...earlier, ...inspections].filter(
         (one) => one.status === 'submitted' || one.status === 'scheduled',
       );
       const unbooked = open.filter((one) => one.status === 'submitted').length;

@@ -244,7 +244,8 @@
       "collapse": "Collapse",
       "utility_strike": "Damaged utility",
       "security": "Security"
-    }
+    },
+    "siteNumber": "Site number"
   },
   "sketch": {
     "found": "Drawn illustration of the fault: {{what}}",
