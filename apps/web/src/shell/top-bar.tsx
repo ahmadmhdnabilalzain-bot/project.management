@@ -8,6 +8,7 @@ import { MobileNav } from './mobile-nav';
 import { ProjectSwitcher } from './project-switcher';
 import { useProjects, useShownProject } from './projects';
 import { rememberProject } from '../api/last-project';
+import { useSignedInUser } from '../features/auth/session-context';
 import { useProjectId } from './use-project-id';
 import { UserMenu } from './user-menu';
 
@@ -22,9 +23,10 @@ export function TopBar() {
   const selectedId = useProjectId();
   const shown = useShownProject();
   const shownId = shown?.projectId;
+  const { identityId } = useSignedInUser();
   useEffect(() => {
-    if (shownId) rememberProject(shownId);
-  }, [shownId]);
+    if (shownId) rememberProject(identityId, shownId);
+  }, [identityId, shownId]);
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const navigate = useNavigate();
 
