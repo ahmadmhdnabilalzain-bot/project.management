@@ -105,9 +105,7 @@ export function NavList({ id, isCollapsed = false, onNavigate }: NavListProps) {
       ))}
       {groups.map((group) => {
         const members = entries.filter(({ entry }) => entry.group?.id === group.id);
-        const isCurrent = members.some(
-          ({ to }) => pathname === to || pathname.startsWith(`${to}/`),
-        );
+        const isCurrent = members.some(({ to }) => isWithin(to));
         const isOpen =
           isCollapsed ||
           (typeof open[group.id] === 'boolean' ? open[group.id] === true : isCurrent);
