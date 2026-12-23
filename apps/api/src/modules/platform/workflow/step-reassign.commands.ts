@@ -20,6 +20,9 @@ import {
 } from './step-decision.commands.js';
 import type { StepReassignService } from './step-reassign.service.js';
 
+/** As for a decision, without the request itself: a reassignment asks for no signature. */
+type StepReassignCommandRequest = Omit<StepDecisionCommandRequest, 'request'>;
+
 /**
  * The HTTP-facing command of a reassignment (docs/api/conventions.md sections 4 to 6), shaped like
  * that of a decision: key, body, claim or replay, then the version and the rules.
@@ -31,7 +34,7 @@ export class StepReassignCommands {
     private readonly logger: Pick<PinoLogger, 'info'>,
   ) {}
 
-  async reassign(request: StepDecisionCommandRequest): Promise<StepDecisionCommandResponse> {
+  async reassign(request: StepReassignCommandRequest): Promise<StepDecisionCommandResponse> {
     const { principal, scope, projectId, stepId, headers } = request;
     const key = parseIdempotencyKey(headers[IDEMPOTENCY_KEY_HEADER], 'required');
     if (key === undefined) {

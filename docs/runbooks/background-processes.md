@@ -229,8 +229,9 @@ failed` names the hook, record type, record, instance and step, with the cause's
 ## An approval nobody can decide
 
 A step whose people left is reassigned by its company's lead or administrator, or by the host's
-administrator (`POST /v1/projects/{projectId}/workflow/steps/{stepId}/reassign`). To look for
-approvals with no open step, run for the host's tenant, with the API's settings:
+administrator when the host also holds the record (`POST
+/v1/projects/{projectId}/workflow/steps/{stepId}/reassign`; a host without the record gets 404). To
+look for approvals with no open step, run for the host's tenant, with the API's settings:
 
 ```bash
 pnpm --filter @pm/api workflow:stuck <tenant-uuid>

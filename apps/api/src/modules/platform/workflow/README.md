@@ -162,9 +162,9 @@ With `distinctActors`, a step of a group that no person can be left for opens as
 
 ## What is not connected yet
 
-| Part               | Until then                                           | Who connects it                       |
-| ------------------ | ---------------------------------------------------- | ------------------------------------- |
-| Signature verifier | A decision that carries a signature id answers `503` | The signature slice (M03-3a)          |
+| Part               | Until then                                           | Who connects it              |
+| ------------------ | ---------------------------------------------------- | ---------------------------- |
+| Signature verifier | A decision that carries a signature id answers `503` | The signature slice (M03-3a) |
 
 The API names what is really missing in one warning at start-up.
 
