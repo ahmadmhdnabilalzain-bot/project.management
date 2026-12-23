@@ -102,13 +102,16 @@ are those of §3, without a step.
 | Method and path | Permission | Notes |
 | --- | --- | --- |
 | `GET /drawings/{id}/revisions/{revisionId}/notes` | `drawing:view` | Shared copies, and the private layers of the caller's company |
-| `PUT .../notes/me` | `markup:create` | The caller's private layer; `If-Match` after the first save |
-| `DELETE .../notes/{layerId}` | `markup:create` | A private layer of the company |
-| `POST .../notes/me/share` | `markup:create` | `If-Match` and `Idempotency-Key` |
+| `PUT .../notes/me` | `drawing_note:create` | The caller's private layer; `If-Match` after the first save |
+| `DELETE .../notes/{layerId}` | `drawing_note:create` | A private layer of the company |
+| `POST .../notes/me/share` | `drawing_note:create` | `If-Match` and `Idempotency-Key` |
 
 - **Private** means the company that wrote it. Row security allows no other.
-- **Who writes.** `markup:create` today: document controller, resident engineer, inspector and the
-  consultant's design manager. A writing route answers 404 to a person without it.
+- **Who writes.** `drawing_note:create`, a permission of its own because a mark in a review is an
+  official act and a note is not. Every role that opens drawings holds it, on every side, except
+  the read-only auditor. The role's discipline and location limits apply to the drawing.
+- **Refusals.** 404 to a person who may not see the drawing or whose company does not hold the
+  revision; 403 to one who sees it and may not write.
 - **Share** copies the layer into a row that every company holding the revision reads and that no
   role can change or remove, then clears the private layer.
 - **The published revision only.** A file in work can still be replaced, and a note shared on an
@@ -118,6 +121,13 @@ are those of §3, without a step.
 - **The file** is the one the register shows, pinned by its hash on each row. There is no canonical
   copy of a drawing, so the last page is not known and a mark is bounded by the schema only.
 - **Words** pass the money guard.
+- **Pages** are bounded at 2,000 by the schema.
+
+Next steps, not built:
+
+- **Notice on share**, to people of the author's own company and to the companies that hold the
+  drawing.
+- **Superseded revisions:** serve their marked file, together with the web part.
 
 ## 3. Annotation format
 

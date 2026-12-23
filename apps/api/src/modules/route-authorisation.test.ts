@@ -301,6 +301,10 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   'DrawingController.share',
   'DrawingController.withdraw',
   'DrawingController.withdrawToWip',
+  // A note is written on a drawing: the same stages as the drawing.
+  'DrawingNotesController.remove',
+  'DrawingNotesController.save',
+  'DrawingNotesController.share',
   // Progress is a site record: from construction, or from early works.
   'ProgressController.record',
   'ProgressController.verify',

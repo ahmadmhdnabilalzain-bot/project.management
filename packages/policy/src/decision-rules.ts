@@ -60,9 +60,14 @@ export function grants(assignment: RoleAssignment, permission: string): boolean 
   );
 }
 
+/** Resources without a `view` of their own, seen by whoever sees what they hang on. */
+const SEEN_THROUGH: ReadonlyMap<string, Permission> = new Map([['drawing_note', 'drawing:view']]);
+
 /** The permission that lets a principal see a record of the same resource, if the catalogue has one. */
 export function visibilityPermission(permission: Permission): Permission | undefined {
   const { resource } = split(permission);
+  const seenThrough = SEEN_THROUGH.get(resource);
+  if (seenThrough !== undefined) return seenThrough;
   return ['view', 'read']
     .map((action) => `${resource}:${action}`)
     .find((candidate): candidate is Permission => KNOWN.has(candidate));

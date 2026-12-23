@@ -160,11 +160,13 @@ export async function noteContext(
 
 export const noteResource: ResourceResolver = async (request) => {
   const at = target(request);
-  const id = idParamSchema.safeParse(at?.drawingId);
-  if (at === null || !id.success) return undefined;
+  const drawingId = idParamSchema.safeParse(at?.drawingId);
+  const revisionId = idParamSchema.safeParse(at?.revisionId);
+  if (at === null || !drawingId.success || !revisionId.success) return undefined;
   return inScope(at.principal, at.projectId, async (tx) => {
-    const found = await repository.findDrawing(tx, id.data);
-    if (found === undefined) return undefined;
+    // A company that does not hold the revision gets a 404, whatever its person may do.
+    const [found] = await repository.selectRevisionWithDrawing(tx, revisionId.data);
+    if (found?.drawing.id !== drawingId.data) return undefined;
     return noteContext(tx, at.principal, at.projectId, found.drawing);
   });
 };

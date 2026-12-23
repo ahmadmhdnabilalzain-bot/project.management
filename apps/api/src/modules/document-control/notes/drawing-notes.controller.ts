@@ -49,7 +49,7 @@ function requestOf(
 }
 
 /**
- * Reading asks for the drawing register; writing and sharing ask for `markup:create` on the
+ * Reading asks for the drawing register; writing and sharing ask for `drawing_note:create` on the
  * drawing's discipline and location. Which revision a company may see is row security.
  */
 @Controller()
@@ -71,14 +71,14 @@ export class DrawingNotesController {
         principal !== undefined &&
         decide({
           principal,
-          permission: 'markup:create',
+          permission: 'drawing_note:create',
           resource: await noteContext(tx, principal, projectId, drawing),
         }).effect === 'allow',
     );
   }
 
   @Route(putDrawingNoteRoute)
-  @RequirePermission('markup:create', noteResource)
+  @RequirePermission('drawing_note:create', noteResource)
   async save(
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
@@ -98,7 +98,7 @@ export class DrawingNotesController {
   }
 
   @Route(deleteDrawingNoteRoute)
-  @RequirePermission('markup:create', noteResource)
+  @RequirePermission('drawing_note:create', noteResource)
   async remove(
     @Req() request: FastifyRequest,
     @Param('projectId', idPipe) projectId: string,
@@ -115,7 +115,7 @@ export class DrawingNotesController {
   }
 
   @Route(shareDrawingNoteRoute)
-  @RequirePermission('markup:create', noteResource)
+  @RequirePermission('drawing_note:create', noteResource)
   async share(
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,

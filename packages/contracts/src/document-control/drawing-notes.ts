@@ -26,7 +26,7 @@ export const drawingNotesSchema = z.object({
   canvasFileId: z.uuid().nullable(),
   /**
    * The caller may save its own private layer now: the revision is the published one, its file is
-   * a PDF and the caller holds `markup:create` for the drawing. Offer no tools when false.
+   * a PDF and the caller holds `drawing_note:create` for the drawing. Offer no tools when false.
    */
   editable: z.boolean(),
   /** The caller's own private layer, or null. The same value is in `data` with `mine: true`. */

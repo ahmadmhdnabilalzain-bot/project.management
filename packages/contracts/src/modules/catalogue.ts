@@ -75,6 +75,7 @@ export const PRODUCT_MODULES = {
     resources: [
       'correspondence',
       'drawing',
+      'drawing_note',
       'drawing_pin',
       'markup',
       'noc',

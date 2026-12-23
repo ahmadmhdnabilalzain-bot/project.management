@@ -208,6 +208,11 @@ const shareNote = (who: SignedIn, notes: string, version: number, key = randomUU
 /** Another person of the author's company, signed in, with the given role. */
 async function colleagueOf(of: SignedIn, roleKey: string): Promise<SignedIn> {
   const person = await people.colleague(PROJECT, of.person, roleKey);
+  await run(
+    `update project_member_roles set abac_conditions = '{"disciplines": "all", "locations": "all"}'
+     where project_member_id in (select id from project_members where user_id = $1)`,
+    [person.userId],
+  );
   const browser = new Browser(app);
   await browser.signIn(person.subject);
   return { person, browser };
@@ -281,16 +286,54 @@ describe('a private note on a published drawing', () => {
     expect((await read(author, notes)).data).toEqual([]);
   });
 
-  it('is not written by a person who may only read the register', async () => {
+  it('is written and shared by a site engineer', async () => {
+    const author = await documentController();
+    const reader = await documentController();
+    const { notes } = await published(author, reader);
+    const engineer = await colleagueOf(author, 'site_engineer');
+
+    const draft = await saved(engineer, notes);
+    expect((await read(engineer, notes)).editable).toBe(true);
+    const shared = await shareNote(engineer, notes, 1);
+
+    expect(shared.statusCode, shared.body).toBe(201);
+    expect((await read(reader, notes)).data).toMatchObject([{ state: 'sealed', mine: false }]);
+    expect(draft.rowVersion).toBe(1);
+  });
+
+  it.each(['project_manager', 'planner', 'hse_officer', 'foreman'])(
+    'is written by the role %s',
+    async (role) => {
+      const author = await documentController();
+      const { notes } = await published(author);
+
+      await saved(await colleagueOf(author, role), notes);
+    },
+  );
+
+  it('answers 404 to a person or company that may not see the drawing', async () => {
     const author = await documentController();
     const { notes } = await published(author);
-    const manager = await colleagueOf(author, 'project_manager');
+    const storekeeper = await colleagueOf(author, 'storekeeper');
+    const stranger = await documentController();
 
-    const refused = await save(manager, notes);
+    for (const who of [storekeeper, stranger]) {
+      expect((await save(who, notes)).statusCode).toBe(404);
+      expect((await shareNote(who, notes, 1)).statusCode).toBe(404);
+      expect((await list(who, notes)).statusCode).toBe(404);
+    }
+  });
 
-    // Without `markup:view` the guard does not say that there is something to write to.
-    expect(refused.statusCode, refused.body).toBe(404);
-    expect((await read(manager, notes)).editable).toBe(false);
+  it('has no page beyond the 2,000th', async () => {
+    const author = await documentController();
+    const { notes } = await published(author);
+
+    const refused = await save(author, notes, undefined, {
+      schema: 1,
+      annotations: [{ page: 2001, kind: 'cloud', geometry: { rect: [1, 2, 3, 4] } }],
+    });
+
+    expect(refused.statusCode, refused.body).toBe(400);
   });
 });
 
@@ -420,6 +463,7 @@ describe('a company that lost its place', () => {
     ]);
     const whileSuspended = await save(reader, notes, 1);
     const sharing = await shareNote(reader, notes, 1);
+    expect((await read(reader, notes)).editable).toBe(false);
     await run(`update participants set status = 'removed' where id = $1`, [
       reader.person.participantId,
     ]);
