@@ -17,7 +17,14 @@ THEME = "mubinflow-demo"
 THEME_DIR = ROOT / "infra/render/demo/theme" / THEME / "login"
 REALM = ROOT / "infra/docker/keycloak/demo/pm-demo-realm.json"
 # Where the demo is allowed to be spoken of.
-DEMO_PLACES = ("infra/render/", "infra/docker/keycloak/demo/", "scripts/", "docs/")
+DEMO_PLACES = (
+    "infra/render/",
+    "infra/docker/keycloak/demo/",
+    # The overlay under which the browser test walks the demo's entry.
+    "infra/story/demo/",
+    "scripts/",
+    "docs/",
+)
 
 
 def tracked() -> list[str]:
@@ -39,8 +46,8 @@ def properties() -> dict[str, str]:
 
 def service(name: str) -> str:
     """The block of one service in the blueprint."""
-    blocks = re.split(r"\n +- type: (?=web|pserv|worker)", read("render.yaml"))
-    [found] = [block for block in blocks if re.match(rf"\w+\n +name: {name}\n", block)]
+    blocks = re.split(r"\n\s+- type: ", read("render.yaml"))
+    [found] = [block for block in blocks if re.search(rf"\n\s+name: {name}\n\s+runtime:", block)]
     return found
 
 
@@ -63,7 +70,7 @@ class ThemeStaysInTheDemoTest(unittest.TestCase):
             path
             for path in tracked()
             if "EDGE_GATE" in read(path)
-            and not path.startswith(("docs/", "scripts/", "infra/edge/gates/"))
+            and not path.startswith(("docs/", "scripts/", "infra/edge/gates/", "infra/story/demo/"))
         ]
         self.assertEqual(sorted(setters), ["apps/web/Dockerfile", "render.yaml"])
         self.assertIn("\nARG EDGE_GATE=none\n", read("apps/web/Dockerfile"))

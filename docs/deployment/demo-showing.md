@@ -69,7 +69,7 @@ sign** again; nothing you typed is lost.
 Before the meeting, on a laptop with Docker (Linux, or Docker Desktop with host networking):
 
 ```bash
-python3 scripts/story/run.py up --demo    # some minutes the first time
+python3 scripts/story/run.py demo-up    # some minutes the first time
 python3 scripts/demo/data.py              # about five minutes
 ```
 

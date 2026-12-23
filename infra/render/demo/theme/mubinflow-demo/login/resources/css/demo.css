@@ -43,14 +43,34 @@ main { width: 100%; max-width: 58rem; margin: 0 auto; padding: 2rem 1.5rem 3rem;
 h1 { text-align: center; font-size: 1.75rem; line-height: 2.25rem; font-weight: 600; text-wrap: balance; }
 .lead { text-align: center; color: var(--muted); margin: 0.5rem auto 2rem; max-width: 34rem; text-wrap: balance; }
 
-.people { list-style: none; display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(12.5rem, 1fr)); }
+.people { list-style: none; display: grid; gap: 0.75rem; }
 .people li, .people form { display: flex; }
 .people form { flex: 1; }
+h2 { font-size: 0.9375rem; font-weight: 600; margin-bottom: 0.75rem; }
+/* The two a visitor is likely to be: side by side, alike. */
+.sides { display: grid; gap: 1.5rem; grid-template-columns: 1fr 1fr; align-items: stretch; }
+.side-group { display: flex; flex-direction: column; padding: 1.25rem; border: 1px solid var(--line); border-radius: 1.25rem; background: var(--surface); box-shadow: var(--shadow); }
+.side-group h2 { font-size: 1.0625rem; color: var(--accent); }
+.side-group .people { flex: 1; align-content: start; }
 .person {
-  display: flex; flex-direction: column; align-items: center; gap: 0.875rem; width: 100%;
-  padding: 1.75rem 1rem 1.25rem; border: 1px solid var(--line); border-radius: 1rem;
-  background: var(--surface); box-shadow: var(--shadow); color: inherit; font: inherit; text-align: center;
+  display: grid; grid-template-columns: auto 1fr; column-gap: 1rem; row-gap: 0.75rem; align-items: center;
+  width: 100%; padding: 1.25rem; border: 1px solid var(--line); border-radius: 1rem;
+  background: var(--surface); color: inherit; font: inherit; text-align: start;
 }
+.person .does { grid-column: 1 / -1; }
+/* The group is the card; a person in it is a row of it, outlined when pointed at. */
+.side-group button.person { padding: 0.75rem; border-color: transparent; }
+.side-group button.person:hover { border-color: var(--accent); background: var(--soft); }
+.side-group .side, .others .side { display: none; }
+.others { margin-top: 2rem; }
+.others h2 { color: var(--muted); font-weight: 500; }
+.others .people { grid-template-columns: 1fr 1fr; }
+.others .person { padding: 0.875rem 1rem; column-gap: 0.75rem; row-gap: 0.25rem; background: transparent; }
+.others .avatar { width: 2.5rem; height: 2.5rem; font-size: 0.8125rem; grid-row: span 2; }
+.others .name { font-size: 0.9375rem; }
+.others .company { display: none; }
+.others .person .does { grid-column: 2; border: 0; padding: 0; font-weight: 400; color: var(--muted); font-size: 0.8125rem; }
+.note { margin-top: 0.75rem; font-size: 0.8125rem; color: var(--muted); text-align: center; }
 button.person { cursor: pointer; transition: border-color 160ms cubic-bezier(0.2, 0, 0, 1), transform 160ms cubic-bezier(0.2, 0, 0, 1); }
 button.person:hover { border-color: var(--accent); transform: translateY(-2px); }
 button.person:active { transform: translateY(0); }
@@ -68,7 +88,7 @@ button.person:active { transform: translateY(0); }
 .name { font-size: 1.0625rem; line-height: 1.625rem; font-weight: 600; }
 .company { font-size: 0.8125rem; line-height: 1.25rem; color: var(--muted); }
 .does {
-  margin-top: auto; align-self: stretch; padding-top: 0.875rem; border-top: 1px solid var(--line);
+  align-self: stretch; padding-top: 0.75rem; border-top: 1px solid var(--line);
   font-weight: 500;
 }
 
@@ -81,13 +101,12 @@ button.person:active { transform: translateY(0); }
 .message { max-width: 34rem; margin: 1rem auto; padding: 0.75rem 1rem; border-radius: 0.75rem; text-align: center; background: var(--soft); }
 .message.error { background: var(--critical-tint); color: var(--critical); }
 /* Pages of the base theme (expired, error): the same calm column. */
-main > form, main > div:not(.brand), main > p { max-width: 34rem; margin-inline: auto; text-align: center; }
+main > form, main > div:not(.brand):not(.sides), main > p { max-width: 34rem; margin-inline: auto; text-align: center; }
 
-/* A tablet held upright, and a phone: a row per person. */
-@media (max-width: 56rem) {
-  .choose main { max-width: 36rem; }
-  .people { grid-template-columns: 1fr; }
-  .people .person { display: grid; grid-template-columns: auto 1fr; column-gap: 1rem; row-gap: 0.75rem; padding: 1.25rem; text-align: start; align-items: center; }
-  .people .does { grid-column: 1 / -1; }
+.again .person { box-shadow: var(--shadow); }
+/* A phone: one column, the developer first as in the markup. */
+@media (max-width: 40rem) {
+  .sides, .others .people { grid-template-columns: 1fr; }
+  main { padding-inline: 1rem; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } button.person:hover { transform: none; } }

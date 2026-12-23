@@ -15,6 +15,8 @@ services:
     extends:
       file: ../docker/docker-compose.yml
       service: postgres
+    environment:
+      POSTGRES_PASSWORD: ${STORY_DB_ROOT_KEY:?}
 
   valkey:
     extends:
@@ -37,6 +39,8 @@ services:
     extends:
       file: ../docker/docker-compose.yml
       service: minio
+    environment:
+      MINIO_ROOT_PASSWORD: ${STORY_S3_ROOT_KEY:?}
 
   minio-setup:
     extends:
@@ -46,10 +50,12 @@ services:
       minio:
         condition: service_healthy
     environment:
+      MINIO_ROOT_PASSWORD: ${STORY_S3_ROOT_KEY:?}
       API_SECRET: ${STORY_S3_API_KEY:?}
       UPLOAD_SECRET: ${STORY_S3_UPLOAD_KEY:?}
       SWEEP_SECRET: ${STORY_S3_SWEEP_KEY:?}
       DOCUMENT_SECRET: ${STORY_S3_DOCUMENT_KEY:?}
+      ANCHOR_SECRET: ${STORY_S3_ANCHOR_KEY:?}
 
   keycloak:
     extends:
@@ -58,6 +64,7 @@ services:
     environment:
       KC_HOSTNAME: https://127.0.0.1:8443
       KC_PROXY_HEADERS: xforwarded
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${STORY_OIDC_ADMIN_KEY:?}
       # Read into the realm file as it is imported.
       STORY_USER_PASSWORD: ${STORY_USER_PASSWORD:?}
       STORY_OIDC_CLIENT_KEY: ${STORY_OIDC_CLIENT_KEY:?}
@@ -86,6 +93,7 @@ services:
     environment:
       <<: &common
         DEPLOYMENT_PROFILE: demo
+        HOST: 127.0.0.1
         CLIENT_NAME: story
         LOG_LEVEL: info
         S3_ENDPOINT: https://127.0.0.1:9443
@@ -96,8 +104,9 @@ services:
         CRYPTO_DEV_ROOT_KEY: ${STORY_DATA_ROOT:?}
         VALKEY_URL: redis://127.0.0.1:6379
         NODE_EXTRA_CA_CERTS: /tls/ca.pem
+        # As the demo blueprint: this recognises a test string only. Synthetic files here.
+        ATTACHMENT_SCANNER: local-signature
       PORT: "3000"
-      HOST: 127.0.0.1
       TRUST_PROXY_HOPS: "2"
       DATABASE_URL: postgres://pm_app:${STORY_DB_APP_KEY:?}@127.0.0.1:5432/pm
       PUBLIC_ORIGIN: https://127.0.0.1:10443
@@ -111,8 +120,6 @@ services:
       S3_SECRET_ACCESS_KEY: ${STORY_S3_API_KEY:?}
       S3_UPLOAD_ACCESS_KEY_ID: pm_upload_dev
       S3_UPLOAD_SECRET_ACCESS_KEY: ${STORY_S3_UPLOAD_KEY:?}
-      # As the demo blueprint: this recognises a test string only. Synthetic files here.
-      ATTACHMENT_SCANNER: local-signature
     volumes: &trust
       - ${STORY_TLS_DIR:?}/ca.pem:/tls/ca.pem:ro
 
@@ -151,6 +158,14 @@ services:
         VITE_DEPLOYMENT_PROFILE: demo
     image: pm-story-web
     network_mode: host
+    # The image listens on every address; on the host network this stack keeps it to loopback.
+    command:
+      - sh
+      - -c
+      - >-
+        sed 's/^:{\$$PORT:10000} {$$/&\n\tbind 127.0.0.1/' /etc/caddy/Caddyfile > /tmp/Caddyfile &&
+        grep -q 'bind 127.0.0.1' /tmp/Caddyfile &&
+        exec caddy run --config /tmp/Caddyfile --adapter caddyfile
     environment:
       PORT: "10000"
       API_UPSTREAM: http://127.0.0.1:3000

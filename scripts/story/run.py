@@ -4,9 +4,8 @@
     python3 scripts/story/run.py up      # build and start the product, seeded
     python3 scripts/story/run.py test    # up, run the browser story, report
     python3 scripts/story/run.py down    # stop it and delete its data
-
-`up --demo` starts it with the sign-ins and the project of the hosted demo instead
-(docs/deployment/demo-showing.md); scripts/demo/data.py then adds its drawings and submittals.
+    python3 scripts/story/run.py demo-up    # the same, set up as the hosted demo is
+    python3 scripts/story/run.py demo-test  # demo-up, then walk its one-click entry
 
 Every run of `up` starts from an empty database. Passwords and keys are made afresh each time,
 kept in .story/env (ignored by git) and never printed. Synthetic data only.
@@ -37,10 +36,20 @@ COMPOSE = ["docker", "compose", "--env-file", str(ENV_FILE), "-f", str(ROOT / "i
 if os.environ.get("STORY_COMPOSE_EXTRA"):
     COMPOSE += ["-f", os.environ["STORY_COMPOSE_EXTRA"]]
 
+DEMO_OVERLAY = ROOT / "infra/story/demo/compose.yaml"
+# The variables the demo's set-up adds: one password per card, and the key of the private link.
+DEMO_VALUES = (
+    "DEMO_PASSWORD_CONSULTANT",
+    "DEMO_PASSWORD_CONTRACTOR",
+    "DEMO_PASSWORD_MANAGER",
+    "DEMO_PASSWORD_CLIENT",
+    "DEMO_ACCESS_KEY",
+)
+
 WEB = "https://127.0.0.1:10443"
 READY = ("http://127.0.0.1:10000/api/ready", "http://127.0.0.1:3001/readyz", "http://127.0.0.1:3002/readyz")
 READY_SECONDS = 180
-SEED = ""
+PUBLIC_VALUES = {"STORY_COMMIT", "STORY_EVENTS_PUBLIC", "STORY_TLS_DIR"}
 
 # The role of each login, and the variable that carries its new password.
 DATABASE_ROLES = {
@@ -103,6 +112,10 @@ def make_environment() -> dict[str, str]:
         "STORY_S3_DOCUMENT_KEY",
         "STORY_OIDC_CLIENT_KEY",
         "STORY_IP_PEPPER",
+        "STORY_DB_ROOT_KEY",
+        "STORY_S3_ROOT_KEY",
+        "STORY_S3_ANCHOR_KEY",
+        "STORY_OIDC_ADMIN_KEY",
     ):
         values[name] = secrets.token_hex(24)
     # Keycloak's default password policy is satisfied by any length; the prefix keeps it readable.
@@ -112,6 +125,8 @@ def make_environment() -> dict[str, str]:
     values["STORY_COMMIT"] = commit
     values["STORY_EVENTS_PRIVATE"], values["STORY_EVENTS_PUBLIC"] = event_key_pair()
     values["STORY_TLS_DIR"] = str(TLS)
+    for name in DEMO_VALUES:
+        values[name] = secrets.token_urlsafe(24)
     return values
 
 
@@ -120,6 +135,14 @@ def write_environment(values: dict[str, str]) -> None:
     ENV_FILE.touch(mode=0o600)
     ENV_FILE.chmod(0o600)
     ENV_FILE.write_text("".join(f"{name}={value}\n" for name, value in values.items()))
+
+
+def redact(text: str) -> str:
+    """The text with every password and key of this run taken out."""
+    for name, value in read_environment().items():
+        if name not in PUBLIC_VALUES:
+            text = text.replace(value, "[redacted]")
+    return text
 
 
 def read_environment() -> dict[str, str]:
@@ -131,14 +154,20 @@ def compose(*args: str, stdin: str | None = None) -> None:
     subprocess.run([*COMPOSE, *args], cwd=ROOT, check=True, input=stdin, text=True)
 
 
+def output_of(*args: str) -> str:
+    return subprocess.run(
+        [*COMPOSE, *args], cwd=ROOT, check=False, capture_output=True, text=True
+    ).stdout
+
+
 def psql(sql: str) -> None:
     compose("exec", "-T", "postgres", "psql", "-U", "postgres", "-d", "pm", "-q", "-v",
             "ON_ERROR_STOP=1", stdin=sql)
 
 
-def wait_until_ready() -> None:
+def wait_until_ready(urls: tuple[str, ...]) -> None:
     deadline = time.monotonic() + READY_SECONDS
-    for url in READY:
+    for url in urls:
         while True:
             try:
                 with urllib.request.urlopen(url, timeout=5) as answer:  # noqa: S310 (fixed, local)
@@ -147,62 +176,77 @@ def wait_until_ready() -> None:
             except (urllib.error.URLError, ConnectionError, TimeoutError):
                 pass
             if time.monotonic() > deadline:
-                compose("logs", "--tail", "20", "api", "relay", "worker", "web", "tls")
+                print(redact(output_of("logs", "--no-color", "--tail", "20", "api", "relay",
+                                       "worker", "web", "tls")))
                 raise SystemExit(f"Not ready after {READY_SECONDS} s: {url}")
             time.sleep(2)
 
 
-def use_demo() -> None:
-    """The sign-ins and the project of the hosted demo (infra/story/demo.yaml)."""
-    global SEED  # noqa: PLW0603 (one command line, read once)
-    COMPOSE.extend(["-f", str(ROOT / "infra/story/demo.yaml")])
-    SEED = "\\set issuer https://127.0.0.1:8443/realms/pm-demo\n" + (
-        ROOT / "infra/render/demo/seed.sql"
-    ).read_text(encoding="utf-8")
-
-
-def up() -> None:
+def up(demo: bool = False) -> None:
     down()
+    if demo:
+        COMPOSE.extend(["-f", str(DEMO_OVERLAY)])
     write_environment(make_environment())
     make_certificates()
     started = time.monotonic()
-    compose("build", "api", "web")
+    compose("build", "api", "web", *(["auth-edge"] if demo else []))
     compose("up", "-d", "--wait", "postgres", "valkey", "session-valkey", "minio", "keycloak")
     compose("run", "--rm", "-T", "minio-setup")
     values = read_environment()
     # The role script of the development stack gives known passwords: replaced before use.
+    # First every login gets one nobody knows, then the ones the product uses get theirs.
+    psql("SELECT format('ALTER ROLE %I PASSWORD %L', rolname, gen_random_uuid()) FROM pg_roles\n"
+         "WHERE rolcanlogin AND rolname <> 'postgres' \\gexec\n")
     psql("".join(f"ALTER ROLE {role} PASSWORD '{values[name]}';\n" for role, name in DATABASE_ROLES.items()))
     compose("run", "--rm", "-T", "migrate")
-    psql(SEED or (ROOT / "infra/story/seed.sql").read_text(encoding="utf-8"))
-    compose("up", "-d", "api", "relay", "worker", "web", "tls")
-    wait_until_ready()
+    if demo:
+        seed = (ROOT / "infra/render/demo/seed.sql").read_text(encoding="utf-8")
+        psql("\\set issuer https://127.0.0.1:8443/realms/pm-demo\n" + seed)
+    else:
+        psql((ROOT / "infra/story/seed.sql").read_text(encoding="utf-8"))
+    compose("up", "-d", "api", "relay", "worker", "web", "tls", *(["auth-edge"] if demo else []))
+    # The demo's gate answers 404 to a request without the key, so its API is asked directly.
+    wait_until_ready(("http://127.0.0.1:3000/api/ready", *READY[1:]) if demo else READY)
     print(f"The story stack is up at {WEB} after {time.monotonic() - started:.0f} s.")
-    who = "dina.karlsson@ironbark, faris.delacroix@ironbark or anouk.farouk@alderfinch (.example.com)" if SEED else (
-        "story.controller, story.manager or story.engineer"
-    )
-    print(f"Sign in as {who}; the password is")
-    print(f"STORY_USER_PASSWORD in {ENV_FILE}.")
+    if demo:
+        print(f"Open {WEB}/?key=… with DEMO_ACCESS_KEY of {ENV_FILE}.")
+    else:
+        print("Sign in as story.controller, story.manager or story.engineer; the password is")
+        print(f"STORY_USER_PASSWORD in {ENV_FILE}.")
 
 
-def test() -> int:
-    up()
+def test(demo: bool = False) -> int:
+    up(demo)
     started = time.monotonic()
-    environment = {**os.environ, "STORY_USER_PASSWORD": read_environment()["STORY_USER_PASSWORD"]}
-    result = subprocess.run(
-        ["pnpm", "--filter", "@pm/web", "exec", "playwright", "test", "-c", "story/playwright.config.ts",
+    wanted = ("DEMO_ACCESS_KEY",) if demo else ("STORY_USER_PASSWORD",)
+    environment = {**os.environ, **{name: read_environment()[name] for name in wanted}}
+    config = "story/playwright.demo.config.ts" if demo else "story/playwright.config.ts"
+    playwright = subprocess.Popen(
+        ["pnpm", "--filter", "@pm/web", "exec", "playwright", "test", "-c", config,
          "--trace", "off"],
         cwd=ROOT,
         env=environment,
-        check=False,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
     )
+    for line in playwright.stdout or []:
+        print(redact(line), end="", flush=True)
+    returncode = playwright.wait()
     print(f"The story took {time.monotonic() - started:.0f} s.")
-    if result.returncode != 0:
-        STATE.mkdir(exist_ok=True)
-        log = subprocess.run([*COMPOSE, "logs", "--no-color", "api", "relay", "worker", "web"],
-                             cwd=ROOT, check=False, capture_output=True, text=True)
-        (STATE / "services.log").write_text(log.stdout)
-        print(f"The logs of the product are in {STATE / 'services.log'}.")
-    return result.returncode
+    if returncode != 0:
+        keep_the_evidence()
+    return returncode
+
+
+def keep_the_evidence() -> None:
+    """What a failed run leaves to be read, and in CI uploaded: nothing with a password in it."""
+    STATE.mkdir(exist_ok=True)
+    log = output_of("logs", "--no-color", "api", "relay", "worker", "web")
+    (STATE / "services.log").write_text(redact(log))
+    for page_text in (STATE / "results").rglob("*.md"):
+        page_text.write_text(redact(page_text.read_text(encoding="utf-8")), encoding="utf-8")
+    print(f"The logs of the product are in {STATE / 'services.log'}.")
 
 
 def down() -> None:
@@ -215,11 +259,13 @@ def down() -> None:
 
 
 def main(argv: list[str]) -> int:
-    commands = {"up": up, "test": test, "down": down}
-    if argv == ["up", "--demo"]:
-        use_demo()
-        up()
-        return 0
+    commands = {
+        "up": up,
+        "test": test,
+        "down": down,
+        "demo-up": lambda: up(demo=True),
+        "demo-test": lambda: test(demo=True),
+    }
     if len(argv) != 1 or argv[0] not in commands:
         print(__doc__, file=sys.stderr)
         return 2

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Put the demo's drawings, submittals and meetings in, through the product's own API, as its people.
 
-    python3 scripts/demo/data.py                 # against `scripts/story/run.py up --demo`
+    python3 scripts/demo/data.py                 # against `scripts/story/run.py demo-up`
     DEMO_WEB_URL=https://... python3 scripts/demo/data.py
     python3 scripts/demo/data.py --sign-in       # only try one real sign-in (demo.py on)
     python3 scripts/demo/data.py --plan          # only say what it would load
@@ -16,7 +16,7 @@ to the database directly. It can be stopped and started again: a record that is 
 alone, and one that was left half-way is taken on from there.
 
 Environment: DEMO_WEB_URL (default the laptop stack), DEMO_CA_FILE for a private certificate, and
-DEMO_PASSWORD_CONSULTANT, _CONTRACTOR, _MANAGER (on the laptop stack all three are read from
+DEMO_PASSWORD_CONSULTANT, _CONTRACTOR, _MANAGER (on the laptop stack they are read from
 .story/env); DEMO_ACCESS_KEY, the key of the private link, when the
 demo has one. Neither is ever printed. Standard library only.
 """
@@ -611,15 +611,17 @@ def settings(who_is_needed=tuple(PEOPLE)) -> tuple[str, dict[str, str], ssl.SSLC
     web = os.environ.get("DEMO_WEB_URL", LOCAL_WEB).rstrip("/")
     ca = os.environ.get("DEMO_CA_FILE")
     local = ROOT / ".story"
-    shared = None
+    kept: dict[str, str] = {}
     if web == LOCAL_WEB and (local / "env").exists():
+        # The laptop's demo stack (run.py demo-up) keeps its passwords and link key there.
         ca = ca or str(local / "tls" / "ca.pem")
         lines = (local / "env").read_text().splitlines()
-        shared = dict(line.split("=", 1) for line in lines if line).get("STORY_USER_PASSWORD")
+        kept = dict(line.split("=", 1) for line in lines if line)
+        os.environ.setdefault("DEMO_ACCESS_KEY", kept.get("DEMO_ACCESS_KEY", ""))
     passwords = {}
     for who in who_is_needed:
         name = f"DEMO_PASSWORD_{who.upper()}"
-        value = os.environ.get(name) or shared
+        value = os.environ.get(name) or kept.get(name)
         if not value:
             raise DataError(f"Set {name} in the environment.")
         passwords[who] = value

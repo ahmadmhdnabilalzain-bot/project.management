@@ -25,6 +25,19 @@
   <input type="hidden" name="password" value="${properties["demoPassword." + who]}">
 </#macro>
 
+<#macro choices group>
+  <ul class="people">
+    <#list properties["demoGroup." + group]?split(",") as who>
+      <li>
+        <form method="post" action="${url.loginAction}">
+          <@fields who />
+          <button type="submit" class="person" data-person="${who}"><@person who /></button>
+        </form>
+      </li>
+    </#list>
+  </ul>
+</#macro>
+
 <@layout.registrationLayout bodyClass=again?then("again", "choose") displayMessage=!messagesPerField.existsError("username", "password"); section>
   <#if section = "header">
     ${msg(again?then("demoConfirmTitle", "demoChooseTitle"))}
@@ -34,16 +47,19 @@
       <p class="message error" role="alert">${kcSanitize(messagesPerField.getFirstError("username", "password"))?no_esc}</p>
     </#if>
     <#if !again>
-      <ol class="people">
-        <#list people as who>
-          <li>
-            <form method="post" action="${url.loginAction}">
-              <@fields who />
-              <button type="submit" class="person" data-person="${who}"><@person who /></button>
-            </form>
-          </li>
+      <div class="sides">
+        <#list properties.demoMain?split(",") as group>
+          <section class="side-group">
+            <h2>${msg("demoGroupTitle." + group)}</h2>
+            <@choices group />
+          </section>
         </#list>
-      </ol>
+      </div>
+      <section class="others">
+        <h2>${msg("demoGroupTitle.contractor")}</h2>
+        <@choices "contractor" />
+        <p class="note">${msg("demoSubcontractors")}</p>
+      </section>
     <#elseif signedIn?has_content>
       <form method="post" action="${url.loginAction}" class="confirm">
         <@fields signedIn />

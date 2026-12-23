@@ -955,7 +955,7 @@ A release that changes the demo seed cannot be applied to `main` in place: drop 
 ### If the connection is bad
 
 Show the same product from a laptop with Docker, started before the meeting:
-`python3 scripts/story/run.py up --demo`, then `python3 scripts/demo/data.py` (Linux, or
+`python3 scripts/story/run.py demo-up`, then `python3 scripts/demo/data.py` (Linux, or
 Docker Desktop with host networking). Same people and data as above.
 
 ## Rollback
