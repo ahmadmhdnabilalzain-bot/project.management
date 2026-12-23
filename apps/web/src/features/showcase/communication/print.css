@@ -4,8 +4,9 @@
     visibility: hidden;
   }
 
-  .print-sheet,
-  .print-sheet * {
+  /* At least as specific as the rule above, or nothing shows. */
+  body:has(.print-sheet) .print-sheet,
+  body:has(.print-sheet) .print-sheet * {
     visibility: visible;
     color: #000;
   }
