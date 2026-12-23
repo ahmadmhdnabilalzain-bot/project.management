@@ -81,9 +81,11 @@ export const ownSchema = z.object({
       due_base: z.enum(['m', 't']),
       due_plus: z.number(),
       new_due_plus: z.number().nullable(),
+      featured: z.boolean().optional(),
       events: z.array(followEvent),
     }),
   ),
+  provisional_authority_missing: z.array(z.object({ name: text, name_ar: text })),
   provisional_subcontractor_sends: z.array(
     z.object({
       id: text,
@@ -94,6 +96,7 @@ export const ownSchema = z.object({
       contact_email: text,
       submittal: text,
       answer_code: text,
+      answered_day: day,
       day,
       time: text,
       work: text,

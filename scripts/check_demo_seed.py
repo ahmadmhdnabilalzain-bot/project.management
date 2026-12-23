@@ -2838,12 +2838,16 @@ def check_prov_attendance(doc: dict) -> list[Finding]:
     return out
 
 
+# A submittal whose answer may go to a subcontractor: not one still waiting for the developer.
+ANSWERED_SUBMITTAL = {"review_a", "review_b", "review_c", "review_d", "b_acknowledged", "closed_approved"}
+
+
 def check_prov_letters(doc: dict) -> list[Finding]:
     """Communication showcase: minutes, letters, commissioning, action follow-up and sends to subcontractors hold together."""
     out: list[Finding] = []
     companies, personas = _companies(doc), _personas(doc)
     meetings = {m["id"] for m in _items(doc, "meetings")}
-    submittals = {s["id"] for s in _items(doc, "submittals")}
+    submittals = {s["id"]: s for s in _items(doc, "submittals")}
     minutes = {m["meeting"]: m for m in doc.get("provisional_minutes", [])}
     for i, m in enumerate(doc.get("provisional_minutes", [])):
         if m["meeting"] not in meetings:
@@ -2877,6 +2881,12 @@ def check_prov_letters(doc: dict) -> list[Finding]:
             out.append(Finding("PROV-LETTERS", f"{path}.sent_by", "a main contractor sends through its own person"))
         if s["submittal"] not in submittals or s["day"] > 0:
             out.append(Finding("PROV-LETTERS", path, "a past send names a submittal of the project"))
+        else:
+            sub = submittals[s["submittal"]]
+            if sub["status"] not in ANSWERED_SUBMITTAL or s["answer_code"] != sub["review_code"]:
+                out.append(Finding("PROV-LETTERS", f"{path}.submittal", "a send passes on the answer of an answered submittal"))
+            elif not sub["submitted_day"] < s["answered_day"] <= s["day"]:
+                out.append(Finding("PROV-LETTERS", f"{path}.answered_day", "the answer comes after the submittal and before it is sent on"))
         if not s["contact_email"].endswith(".example.com"):
             out.append(Finding("PROV-LETTERS", f"{path}.contact_email", "an invented address under example.com"))
     return out

@@ -1053,7 +1053,10 @@ submittals:
     submitted_day: -45
     required_on_site_day: -20
     revision: 0
-    comment_actions: []
+    comment_actions:
+      - id: 'sca-1101'
+        text: 'The membrane offered is not the approved system and has no test report for immersed use. Submit the specified membrane.'
+        status: 'open'
     resubmission_blocked: false
     review_comment: 'Rejected: the membrane offered is a single 1.5 mm PVC sheet. The specification asks for two layers of torch-applied SBS, 4 mm each, tested against water pressure below ground, and no such test is given.'
   - id: 'sub-012'

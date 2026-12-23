@@ -3,6 +3,8 @@
  * the story is current on whatever day the demo runs.
  */
 
+import { workingDayFrom } from './working-days';
+
 export interface FollowEvent {
   readonly kind: 'said' | 'assigned' | 'not_done' | 'flagged' | 'new_date' | 'done' | 'accepted';
   readonly by: string;
@@ -25,7 +27,10 @@ export interface FollowUp {
   readonly check: 'tuesday' | 'today';
   readonly due_base: 'm' | 't';
   readonly due_plus: number;
+  /** Days from the day the new date was set. */
   readonly new_due_plus: number | null;
+  /** A whole course from the meeting to the acceptance, listed first. */
+  readonly featured?: boolean | undefined;
   readonly events: readonly FollowEvent[];
 }
 
@@ -60,6 +65,7 @@ export interface Step {
 
 export interface Action {
   readonly code: string;
+  readonly featured: boolean;
   readonly title: string;
   readonly titleAr: string;
   readonly meeting: string;
@@ -78,6 +84,9 @@ export interface Action {
 
 const TUESDAY = 2;
 
+/** Whether this person's company is on site on Saturday. */
+export type WorksSaturday = (personId: string) => boolean;
+
 /** The first Tuesday after the day `after`, as days from today. `weekday` of today: 0 is Sunday. */
 export function tuesdayAfter(after: number, weekday: number): number {
   const day = after + 1;
@@ -92,31 +101,60 @@ function outcomeOf(kind: Step['kind'] | undefined): ActionState | undefined {
   return kind === undefined || kind === 'said' || kind === 'assigned' ? undefined : kind;
 }
 
-export function followedAction(row: FollowUp, meetingDay: number, weekday: number): Action {
-  const checkDay = row.check === 'today' ? 0 : tuesdayAfter(meetingDay, weekday);
+/**
+ * The Tuesday a row is checked. A row counted from today that nobody has checked yet waits for
+ * the coming Tuesday, never one that has gone by.
+ */
+function checkTuesday(row: FollowUp, meetingDay: number, weekday: number): number {
+  const isStillToCome = row.due_base === 't' && row.events.every((e) => e.base !== 'c');
+  return tuesdayAfter(isStillToCome ? -1 : meetingDay, weekday);
+}
+
+export function followedAction(
+  row: FollowUp,
+  meetingDay: number,
+  weekday: number,
+  worksSaturday: WorksSaturday,
+): Action {
+  const workedDay = (day: number, person: string) =>
+    workingDayFrom(day, weekday, worksSaturday(person));
+  const checkDay =
+    row.check === 'today' ? workedDay(0, row.checker) : checkTuesday(row, meetingDay, weekday);
   const bases = { m: meetingDay, c: checkDay, t: 0 };
-  const steps: readonly Step[] = row.events
-    .map((event) => ({
+  let previous = meetingDay;
+  const course = row.events.map((event) => {
+    const planned = bases[event.base] + event.plus;
+    // What was said in the meeting happened then; later steps fall on a day worked, in order.
+    const day =
+      event.kind === 'said' || event.kind === 'assigned'
+        ? planned
+        : workedDay(Math.max(planned, previous), event.by);
+    previous = day;
+    return {
       kind: event.kind,
       by: event.by,
-      day: bases[event.base] + event.plus,
+      day,
       note: event.note,
       note_ar: event.note_ar,
       picture: event.picture,
-    }))
-    // Nothing has happened on a day that has not come.
-    .filter((step) => step.day <= 0);
+    };
+  });
+  // Nothing has happened on a day that has not come.
+  const steps: readonly Step[] = course.filter((step) => step.day <= 0);
   const outcome = outcomeOf(steps.at(-1)?.kind);
+  const newDate = steps.find((s) => s.kind === 'new_date');
+  const planned = workedDay(bases[row.due_base] + row.due_plus, row.owner);
   const dueDay =
-    outcome === 'new_date' && row.new_due_plus !== null
-      ? row.new_due_plus
+    newDate && row.new_due_plus !== null
+      ? workedDay(newDate.day + row.new_due_plus, row.owner)
       : // Work that is checked on a Tuesday is due by that day.
         row.check === 'tuesday'
-        ? Math.min(bases[row.due_base] + row.due_plus, checkDay)
-        : bases[row.due_base] + row.due_plus;
+        ? Math.min(planned, checkDay)
+        : planned;
   const waiting = checkDay === 0 ? 'check_today' : dueDay < 0 ? 'overdue' : 'open';
   return {
     code: row.code,
+    featured: row.featured ?? false,
     title: row.title,
     titleAr: row.title_ar,
     meeting: row.meeting,
@@ -135,18 +173,24 @@ export function followedAction(row: FollowUp, meetingDay: number, weekday: numbe
   };
 }
 
-export function plainAction(row: PlainAction): Action {
+export function plainAction(
+  row: PlainAction,
+  weekday: number,
+  worksSaturday: WorksSaturday,
+): Action {
   const closed = row.status === 'closed';
-  const isOverdue = !closed && row.due_day < 0;
+  const dueDay = workingDayFrom(row.due_day, weekday, worksSaturday(row.owner));
+  const isOverdue = !closed && dueDay < 0;
   return {
     code: row.code,
+    featured: false,
     title: row.title,
     titleAr: row.title_ar ?? row.title,
     meeting: row.origin_meeting,
     item: null,
     owner: row.owner,
     checker: null,
-    dueDay: row.due_day,
+    dueDay,
     checkDay: null,
     checked: null,
     state: closed ? 'accepted' : isOverdue ? 'overdue' : 'open',
@@ -162,11 +206,14 @@ export function allActions(
   followUps: readonly FollowUp[],
   plain: readonly PlainAction[],
   weekday: number,
+  worksSaturday: WorksSaturday,
 ): readonly Action[] {
   const held = new Map(meetings.map((m) => [m.id, dayOfMeeting(m)]));
   return [
-    ...plain.map(plainAction),
-    ...followUps.map((row) => followedAction(row, held.get(row.meeting) ?? 0, weekday)),
+    ...plain.map((row) => plainAction(row, weekday, worksSaturday)),
+    ...followUps.map((row) =>
+      followedAction(row, held.get(row.meeting) ?? 0, weekday, worksSaturday),
+    ),
   ].sort((a, b) => a.code.localeCompare(b.code, 'en', { numeric: true }));
 }
 

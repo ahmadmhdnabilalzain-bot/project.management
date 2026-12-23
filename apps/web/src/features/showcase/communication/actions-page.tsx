@@ -2,7 +2,7 @@
 import { Button } from '../../../components/ui/button';
 import { withNamespace } from '../../../i18n/lazy-namespace';
 import type { PageProps } from '../define-area';
-import { Facts, RecordLink, Register, ShowcaseHeader, Timeline } from '../ui';
+import { Facts, RecordLink, Register, ShowcaseHeader, StatusPill, Timeline } from '../ui';
 import { useUrlState } from '../ui/url-state';
 import { useViewer } from '../viewer';
 import { ActionPill, SitePicture, useActions, usePersonaId, useWords } from './common';
@@ -106,7 +106,10 @@ function ActionsRegister() {
       </div>
       <Register
         caption={t('actions')}
-        rows={actions.filter(inView[view])}
+        // The whole courses come first, to be found at once.
+        rows={actions
+          .filter(inView[view])
+          .toSorted((a, b) => Number(b.featured) - Number(a.featured))}
         getRowId={(a) => a.code}
         searchText={(a) => `${a.code} ${a.title} ${a.titleAr} ${person(a.owner)}`}
         columns={[
@@ -116,7 +119,16 @@ function ActionsRegister() {
             cell: (a) => <RecordLink to={`communication/actions/${a.code}`}>{a.code}</RecordLink>,
             sortBy: (a) => a.code,
           },
-          { key: 'title', header: t('action'), cell: (a) => pick(a.title, a.titleAr) },
+          {
+            key: 'title',
+            header: t('action'),
+            cell: (a) => (
+              <span className="flex flex-wrap items-center gap-2">
+                {pick(a.title, a.titleAr)}
+                {a.featured && <StatusPill tone="info">{t('fullCourse')}</StatusPill>}
+              </span>
+            ),
+          },
           {
             key: 'owner',
             header: t('owner'),
