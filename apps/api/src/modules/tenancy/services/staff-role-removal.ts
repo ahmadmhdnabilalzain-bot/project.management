@@ -1,0 +1,31 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { AuditWriter } from '../../../platform/audit/audit-writer.js';
+import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import type { ActorContext } from '../domain/actor-context.js';
+import { CompanyRoleRepository } from '../repositories/company-role.repository.js';
+
+/**
+ * A person who leaves takes no staff role with them (RULINGS 29): the roles go in the same
+ * transaction as the person, each with its audit entry.
+ */
+@Injectable()
+export class StaffRoleRemoval {
+  constructor(
+    @Inject(CompanyRoleRepository) private readonly repository: CompanyRoleRepository,
+    @Inject(AuditWriter) private readonly audit: AuditWriter,
+  ) {}
+
+  async removeAllOf(tx: TenantTransaction, context: ActorContext, userId: string): Promise<void> {
+    const removed = await this.repository.deleteStaffRolesOf(tx, userId, context.actorUserId);
+    for (const { membershipId, roleKey } of removed) {
+      await this.audit.record(tx, {
+        actorType: context.actorUserId === null ? 'system' : 'user',
+        actorId: context.actorUserId,
+        action: 'company_role.removed',
+        recordType: 'membership',
+        recordId: membershipId,
+        after: { userId, role: roleKey, reason: 'member_removed' },
+      });
+    }
+  }
+}

@@ -4,6 +4,7 @@ import type {
   CompanyMember,
   CompanyMemberList,
 } from '../src/modules/tenancy/company-role.contract.js';
+import { UserService } from '../src/modules/tenancy/services/user.service.js';
 import type { Database } from '../src/platform/database/database.js';
 import {
   Browser,
@@ -14,6 +15,7 @@ import {
   type StartedAuthApp,
 } from './support/auth-session-harness.js';
 import { type MigratedPostgres, startMigratedPostgres } from './support/migrated-postgres.js';
+import { delay } from './support/races.js';
 import { type Person, seatsOn } from './support/seats.js';
 
 /**
@@ -99,9 +101,34 @@ async function colleague(organisationId: string) {
   return { userId, subject, membershipId: rows[0]?.id ?? '' };
 }
 
+async function waitForLockWaiters(count: number): Promise<void> {
+  for (let attempt = 0; attempt < 200; attempt += 1) {
+    const { rows } = await run<{ waiting: number }>(
+      `select count(*)::int as waiting from pg_stat_activity where wait_event_type = 'Lock'`,
+    );
+    if ((rows[0]?.waiting ?? 0) >= count) return;
+    await delay(25);
+  }
+  throw new Error('The requests never waited for the member.');
+}
+
 const membershipOf = async (userId: string) =>
   (await run<{ id: string }>(`select id from memberships where user_id = $1`, [userId])).rows[0]
     ?.id ?? '';
+
+/** A second appointment of the same company, on another project. */
+async function appointAlso(who: Person, status: string) {
+  const project = randomUUID();
+  await run(`insert into projects (id, tenant_id, name) values ($1, $2, 'Second')`, [
+    project,
+    TENANT,
+  ]);
+  await run(
+    `insert into participants (tenant_id, project_id, organisation_id, party_type, status)
+     values ($1, $2, $3, 'main_contractor', $4)`,
+    [TENANT, project, who.organisationId, status],
+  );
+}
 
 const appoint = (who: Person, status: string) =>
   run(`update participants set status = $2 where organisation_id = $1`, [
@@ -244,14 +271,53 @@ describe('the company roles of a guest', () => {
     expect(await rolesOf(officer.membershipId)).toEqual(['hr_officer']);
   });
 
+  it('count while one appointment is active, whatever another one is', async () => {
+    const { admin, officer } = await officeWithAnOfficer();
+    await appointAlso(admin, 'suspended');
+    const browser = await signedIn(admin);
+
+    const added = await add(browser, admin.organisationId, officer.membershipId, 'timekeeper_hr');
+
+    expect(added.statusCode, added.body).toBe(201);
+  });
+
+  it('give nothing new while every appointment is suspended', async () => {
+    const { admin, officer } = await officeWithAnOfficer();
+    await appointAlso(admin, 'suspended');
+    await appoint(admin, 'suspended');
+    const browser = await signedIn(admin);
+
+    const added = await add(browser, admin.organisationId, officer.membershipId, 'timekeeper_hr');
+
+    expect(added.statusCode, added.body).toBe(403);
+    expect(await rolesOf(officer.membershipId)).toEqual(['hr_officer']);
+  });
+
+  it('can still be taken away while it is suspended, by the administrator alone', async () => {
+    const { admin, officer } = await officeWithAnOfficer();
+    await appoint(admin, 'suspended');
+    const theirs = await signedIn(officer);
+    const refused = await take(theirs, admin.organisationId, officer.membershipId, 'hr_officer', 1);
+    expect(refused.statusCode, refused.body).toBe(403);
+    const browser = await signedIn(admin);
+
+    const taken = await take(browser, admin.organisationId, officer.membershipId, 'hr_officer', 1);
+
+    expect(taken.statusCode, taken.body).toBe(200);
+    expect(await companyPermissions(theirs)).not.toContain('person_document:view');
+    expect(await audited(officer.membershipId)).toEqual([
+      { action: 'company_role.removed', actor_id: admin.userId },
+    ]);
+  });
+
   it('are read only while it is suspended', async () => {
     const { admin, officer } = await officeWithAnOfficer();
     await appoint(admin, 'suspended');
     const browser = await signedIn(admin);
 
-    expect(await statuses(browser, admin.organisationId, officer.membershipId)).toEqual([
-      200, 403, 403,
-    ]);
+    expect((await list(browser, admin.organisationId)).statusCode).toBe(200);
+    const added = await add(browser, admin.organisationId, officer.membershipId, 'timekeeper_hr');
+    expect(added.statusCode).toBe(403);
     // An officer with no seat of their own is suspended with the company.
     const held = await companyPermissions(await signedIn(officer));
     expect(held).toContain('person_document:view');
@@ -325,12 +391,17 @@ describe('what the route never does', () => {
 
   it('gives a role that would grant nothing in a company of that type', async () => {
     const admin = await administrator('developer');
-    const own = await membershipOf(admin.userId);
+    const other = await colleague(admin.organisationId);
 
-    const response = await add(await signedIn(admin), admin.organisationId, own, 'hr_officer');
+    const response = await add(
+      await signedIn(admin),
+      admin.organisationId,
+      other.membershipId,
+      'hr_officer',
+    );
 
     expect(response.statusCode, response.body).toBe(422);
-    expect(await rolesOf(own)).toEqual(['organisation_admin']);
+    expect(await rolesOf(other.membershipId)).toEqual([]);
   });
 
   it('gives a role to a member who is not active', async () => {
@@ -422,16 +493,50 @@ describe('the write rules', () => {
     expect(await audited(other.membershipId)).toHaveLength(1);
   });
 
-  it('lets an administrator take the job themselves, on the record', async () => {
+  it('lets nobody give themselves a role, and lets them give one up', async () => {
     const admin = await administrator();
     const own = await membershipOf(admin.userId);
+    const browser = await signedIn(admin);
 
-    const response = await add(await signedIn(admin), admin.organisationId, own, 'hr_officer');
+    const taken = await add(browser, admin.organisationId, own, 'hr_officer');
 
-    expect(response.statusCode, response.body).toBe(201);
-    expect(await audited(own)).toEqual([
-      { action: 'company_role.appointed', actor_id: admin.userId },
-    ]);
+    expect(taken.statusCode, taken.body).toBe(403);
+    expect(taken.json()).toMatchObject({
+      code: 'FORBIDDEN',
+      detail: 'Nobody gives themselves a role. Ask another administrator, or appoint a colleague.',
+    });
+    expect(await rolesOf(own)).toEqual(['organisation_admin']);
+    expect(await audited(own)).toEqual([]);
+
+    await grant(admin.userId, 'hr_officer');
+    const givenUp = await take(browser, admin.organisationId, own, 'hr_officer', 1);
+    expect(givenUp.statusCode, givenUp.body).toBe(200);
+  });
+
+  it('takes two changes of one member one after the other', async () => {
+    const admin = await administrator();
+    const other = await colleague(admin.organisationId);
+    const browser = await signedIn(admin);
+    const holder = await fixture.adminPool.connect();
+    await holder.query('begin');
+    await holder.query(`select 1 from memberships where id = $1 for update`, [other.membershipId]);
+
+    // Both are sent with the version they read, and held at the member until both wait there.
+    const both = Promise.all(
+      ['hr_officer', 'timekeeper_hr'].map((role) =>
+        add(browser, admin.organisationId, other.membershipId, role),
+      ),
+    );
+    try {
+      await waitForLockWaiters(2);
+    } finally {
+      await holder.query('commit');
+      holder.release();
+    }
+
+    expect((await both).map((response) => response.statusCode).sort()).toEqual([201, 409]);
+    expect(await rolesOf(other.membershipId)).toHaveLength(1);
+    expect(await audited(other.membershipId)).toHaveLength(1);
   });
 
   it('pages through the members of the company only', async () => {
@@ -449,4 +554,40 @@ describe('the write rules', () => {
     expect(seen.sort()).toEqual([admin.userId, other.userId].sort());
     expect(second.page.nextCursor).toBeNull();
   });
+});
+
+describe('a member who leaves', () => {
+  async function officer() {
+    const admin = await administrator();
+    const other = await colleague(admin.organisationId);
+    await grant(other.userId, 'hr_officer');
+    return { admin, other };
+  }
+
+  it('takes no staff role with them, on the record', async () => {
+    const { admin, other } = await officer();
+
+    await app.app
+      .get(UserService)
+      .removeUser({ tenantId: TENANT, actorUserId: admin.userId }, other.userId);
+
+    expect(await rolesOf(other.membershipId)).toEqual([]);
+    expect(await audited(other.membershipId)).toEqual([
+      { action: 'company_role.removed', actor_id: admin.userId },
+    ]);
+  });
+
+  it.each([`status = 'inactive'`, 'deleted_at = now()'])(
+    'is not ended by %s while holding a staff role',
+    async (change) => {
+      const { other } = await officer();
+      const end = () => run(`update memberships set ${change} where id = $1`, [other.membershipId]);
+
+      await expect(end()).rejects.toMatchObject({ constraint: 'memberships_staff_roles_first' });
+      await run(`delete from organisation_member_roles where membership_id = $1`, [
+        other.membershipId,
+      ]);
+      await expect(end()).resolves.toBeDefined();
+    },
+  );
 });

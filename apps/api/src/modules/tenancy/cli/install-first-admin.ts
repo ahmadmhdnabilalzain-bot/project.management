@@ -24,6 +24,8 @@ import {
 import { OrganisationRepository } from '../repositories/organisation.repository.js';
 import { UserInvitationRepository } from '../repositories/user-invitation.repository.js';
 import { UserRepository } from '../repositories/user.repository.js';
+import { CompanyRoleRepository } from '../repositories/company-role.repository.js';
+import { StaffRoleRemoval } from '../services/staff-role-removal.js';
 import { InvitationJournal } from '../services/invitation-journal.js';
 import { InvitationTokens } from '../services/invitation-tokens.js';
 import { UserService } from '../services/user.service.js';
@@ -63,6 +65,7 @@ async function main(): Promise<void> {
       new InvitationTokens(),
       createPersonDataKeys(config, keyPort, proof, logger),
       new InvitationJournal(app, new AuditWriter(), logger),
+      new StaffRoleRemoval(new CompanyRoleRepository(), new AuditWriter()),
       logger,
     );
     const invitation = await inviteFirstAdministrator(

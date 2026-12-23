@@ -959,7 +959,7 @@ Updates to `person_document`, `company_document`, `pro_case`, `position_holder` 
 
 ## 9. Permissions
 
-**Who holds the staff roles (RULINGS §29).** `hr_officer` and `timekeeper_hr` are held in the company. The company's administrator (`organisation_admin`) appoints and removes them for members of the company, through `/v1/organisations/{organisationId}/members/{membershipId}/company-roles`, and each change is in the audit log. A project seat may carry the same role for that project's own work, but it never opens the company's staff or company documents. A guest company's roles count only while it has an appointment that is active or suspended, and are read only while every appointment is suspended. The role is given only where it works: in a company whose party type may hold it (a contractor).
+**Who holds the staff roles (RULINGS §29).** `hr_officer` and `timekeeper_hr` are held in the company. The company's administrator (`organisation_admin`) appoints and removes them for members of the company, through `/v1/organisations/{organisationId}/members/{membershipId}/company-roles`, and each change is in the audit log. Nobody gives themselves a role; giving one up is allowed, and a suspended company may still take one away. A person who leaves the company takes no staff role with them. A project seat may carry the same role for that project's own work, but it never opens the company's staff or company documents. A guest company's roles count only while it has an appointment that is active or suspended, and are read only while every appointment is suspended. The role is given only where it works: in a company whose party type may hold it (a contractor).
 
 ### 9.1 Reused from spec 01 and spec 06
 

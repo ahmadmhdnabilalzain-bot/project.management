@@ -51,7 +51,9 @@ const problem = (description: string) => ({
 const tags = ['company-members'] as const;
 const common = {
   401: problem('Authentication is required.'),
-  403: problem('The company is suspended and may only read.'),
+  403: problem(
+    'The company is suspended and may only read or take a role away, or the member is the caller.',
+  ),
   404: problem('Not your company, no such member, or not yours to administer.'),
 };
 const change = {

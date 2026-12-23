@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { COMPANY_STAFF_ROLE_IDS } from '@pm/policy';
 import { and, asc, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
 import {
   memberships,
@@ -118,6 +119,38 @@ export class CompanyRoleRepository {
       )
       .returning({ id: organisationMemberRoles.id });
     return rows.length > 0;
+  }
+
+  /**
+   * Takes every staff role of one person. Their memberships are locked and their versions moved
+   * on first, so an appointment made at the same moment waits and then answers as stale.
+   */
+  async deleteStaffRolesOf(
+    tx: TenantTransaction,
+    userId: string,
+    actorId: string | null,
+  ): Promise<{ membershipId: string; roleKey: string }[]> {
+    const rows = await tx
+      .update(memberships)
+      .set({ version: sql`${memberships.version} + 1`, updatedAt: sql`now()`, updatedBy: actorId })
+      .where(eq(memberships.userId, userId))
+      .returning({ id: memberships.id });
+    if (rows.length === 0) return [];
+    return tx
+      .delete(organisationMemberRoles)
+      .where(
+        and(
+          inArray(
+            organisationMemberRoles.membershipId,
+            rows.map((row) => row.id),
+          ),
+          inArray(organisationMemberRoles.roleKey, [...COMPANY_STAFF_ROLE_IDS]),
+        ),
+      )
+      .returning({
+        membershipId: organisationMemberRoles.membershipId,
+        roleKey: organisationMemberRoles.roleKey,
+      });
   }
 
   async bumpVersion(tx: TenantTransaction, membershipId: string, actorId: string): Promise<void> {

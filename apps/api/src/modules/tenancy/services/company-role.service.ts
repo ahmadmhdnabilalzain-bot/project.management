@@ -15,7 +15,12 @@ import type {
   ListMembersQuery,
   StaffRole,
 } from '../company-role.contract.js';
-import { TENANCY_RULES, TenancyNotFoundError, TenancyRuleError } from '../domain/tenancy.errors.js';
+import {
+  ownRoleRefused,
+  TENANCY_RULES,
+  TenancyNotFoundError,
+  TenancyRuleError,
+} from '../domain/tenancy.errors.js';
 import { CompanyRoleRepository, type MemberRow } from '../repositories/company-role.repository.js';
 
 /** Who is acting, and for which company: always the session's, never the request's. */
@@ -73,6 +78,7 @@ export class CompanyRoleService {
     role: StaffRole,
   ): Promise<CompanyMember> {
     const member = await this.lockAt(tx, actor, membershipId, expectedRowVersion);
+    if (member.userId === actor.userId) throw ownRoleRefused();
     if (member.status !== 'active') {
       throw new TenancyRuleError(
         TENANCY_RULES.notInOrganisation,

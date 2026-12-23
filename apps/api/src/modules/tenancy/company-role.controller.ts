@@ -1,6 +1,7 @@
 import { Body, Controller, Headers, Inject, Param, Query, Req, Res } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import {
+  AllowedWhileSuspended,
   CompanyRoute,
   getRequestPrincipal,
   RequirePermission,
@@ -125,6 +126,7 @@ export class CompanyRoleController {
 
   @Route(removeRoleRoute)
   @CompanyRoute()
+  @AllowedWhileSuspended()
   @RequirePermission('role:assign', companyMembersResource)
   async remove(
     @Req() request: FastifyRequest,

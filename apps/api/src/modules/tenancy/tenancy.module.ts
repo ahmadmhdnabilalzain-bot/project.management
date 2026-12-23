@@ -4,6 +4,7 @@ import { IdempotencyModule } from '../../platform/idempotency/index.js';
 import { CompanyRoleController } from './company-role.controller.js';
 import { CompanyRoleRepository } from './repositories/company-role.repository.js';
 import { CompanyRoleService } from './services/company-role.service.js';
+import { StaffRoleRemoval } from './services/staff-role-removal.js';
 import { OrganisationRepository } from './repositories/organisation.repository.js';
 import { ParticipantRepository } from './repositories/participant.repository.js';
 import { ProjectMemberRepository } from './repositories/project-member.repository.js';
@@ -28,6 +29,7 @@ import { UserService } from './services/user.service.js';
   providers: [
     CompanyRoleRepository,
     CompanyRoleService,
+    StaffRoleRemoval,
     OrganisationRepository,
     UserRepository,
     UserInvitationRepository,
