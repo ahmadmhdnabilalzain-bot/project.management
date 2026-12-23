@@ -45,6 +45,12 @@ import { moduleSwitchEnvShape } from './module-switch-config.js';
 import { checkTelemetryEnv, telemetryEnvShape, toTelemetryConfig } from './telemetry-config.js';
 import { toDocumentStorage } from './worker-document-storage.js';
 import {
+  checkWorkerRenderer,
+  type RendererConnection,
+  toWorkerRenderer,
+  workerRendererEnvShape,
+} from './worker-renderer-config.js';
+import {
   checkWorkerStorage,
   toWorkerStorage,
   workerStorageEnvShape,
@@ -136,6 +142,7 @@ const workerShape = {
   DATABASE_URL: databaseUrl,
   EVENTS_VERIFY_PUBLIC_KEYS: verifyKeys,
   ...workerStorageEnvShape,
+  ...workerRendererEnvShape,
   /** The API's setting of the same name: what the document jobs may read into memory. */
   ATTACHMENT_MAX_SIZE_BYTES: integerVariable(1, 5_368_709_120).default(104_857_600),
   ...workflowTimerEnvShape,
@@ -221,6 +228,11 @@ const workerSchema = z.object(workerShape).superRefine((env, context) => {
     },
     context,
   );
+  checkWorkerRenderer(
+    env,
+    { strict: isStrict(env), production: effectiveProfile(env) === 'production' },
+    context,
+  );
   checkWorkflowTimers(env, isStrict(env), context);
   if (env.WORKFLOW_TIMERS === 'on' && env.WORKFLOW_TIMER_DATABASE_URL !== undefined) {
     checkLogin(env, 'WORKFLOW_TIMER_DATABASE_URL', env.WORKFLOW_TIMER_DATABASE_URL, context);
@@ -271,6 +283,8 @@ export interface WorkerConfig extends ProcessConfig {
   readonly storage: ObjectStorageConfig | null;
   /** For the document jobs; `null` when their module is off, or locally with none set. */
   readonly documentStorage: ObjectStorageConfig | null;
+  /** The render instance of the document jobs; `null` when none is set. */
+  readonly renderer: RendererConnection | null;
   /** The largest upload there can be. */
   readonly maxUploadBytes: number;
   readonly orphanSweep: SweepMode;
@@ -384,6 +398,7 @@ export function loadWorkerConfig(
       production: effectiveProfile(env) === 'production',
       enabled: base.moduleSwitches.isEnabled('document-control'),
     }),
+    renderer: toWorkerRenderer(env),
     orphanSweep: env.ATTACHMENT_ORPHAN_SWEEP,
     maxUploadBytes: env.ATTACHMENT_MAX_SIZE_BYTES,
     workflowTimers: toWorkflowTimers(env),

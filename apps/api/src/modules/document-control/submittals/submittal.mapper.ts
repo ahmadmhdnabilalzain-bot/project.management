@@ -6,7 +6,7 @@ import {
   type SubmittalResponse,
   type SubmittalState,
 } from '@pm/contracts';
-import { reviewStepsFor } from './domain/review-view.js';
+import { reviewSheetsFor, reviewStepsFor } from './domain/review-view.js';
 import { workMayProceed } from './domain/submittal-state.js';
 import type { Submittal, SubmittalAccess, SubmittalCaller } from './submittal.model.js';
 
@@ -87,6 +87,7 @@ export function toSubmittalDetail(submittal: Submittal, viewer: SubmittalViewer)
     ...toSubmittalResponse(submittal, viewer),
     reviewSteps: reviewOf(submittal, viewer),
     files: [...submittal.files],
+    reviewSheets: reviewSheetsFor(submittal.reviewSheets, viewer.caller.orgId),
     revisions: submittal.revisions.map((revision) => ({
       id: revision.id,
       revisionNo: revision.revisionNo,
@@ -107,6 +108,8 @@ export function toAuditSnapshot(submittal: Submittal) {
     locationPath: _path,
     // Read from the engine, which keeps its own trail; a comment is free text and stays there.
     reviewSteps: _review,
+    // Made later, by the worker, with an audit entry of its own.
+    reviewSheets: _sheets,
     ...stored
   } = submittal;
   return { ...stored, createdAt: createdAt.toISOString(), updatedAt: updatedAt.toISOString() };

@@ -11,6 +11,7 @@ import {
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { SubmittalKind } from './domain/submittal-requirements.js';
 import type { SubmittalState } from './domain/submittal-state.js';
+import type { ReviewSheetRecord } from './domain/review-view.js';
 import { SubmittalReviewRepository, waitingOnCompany } from './submittal-review.repository.js';
 import { SubmittalFileRepository } from './submittal-file.repository.js';
 import type { SubmittalPosition } from './submittal.cursor.js';
@@ -275,6 +276,11 @@ export class SubmittalRepository {
       tx,
       rows.map((row) => row.revision.id),
     );
+    // A register page lists no sheets, so it reads none.
+    const sheets =
+      only === undefined
+        ? new Map<string, ReviewSheetRecord[]>()
+        : await this.reviews.sheetsOf(tx, [...revisions.values()].flat());
     return rows.map(
       ({
         record,
@@ -287,6 +293,7 @@ export class SubmittalRepository {
         revisions: revisions.get(record.id) ?? [],
         files: files.get(revisionId) ?? [],
         reviewSteps: rounds.get(revisionId) ?? [],
+        reviewSheets: (revisions.get(record.id) ?? []).flatMap(({ id }) => sheets.get(id) ?? []),
         id: record.id,
         projectId: record.projectId,
         ref: record.ref,

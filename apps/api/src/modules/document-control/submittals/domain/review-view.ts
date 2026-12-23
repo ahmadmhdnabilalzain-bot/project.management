@@ -9,6 +9,7 @@ import {
   DEFAULT_SUBMITTAL_OUTCOME_CODES,
   SUBMITTAL_OUTCOMES,
   type SubmittalOutcome,
+  type SubmittalReviewSheet,
   type SubmittalReviewStep,
   type SubmittalState,
   type WorkflowStepStatus,
@@ -122,4 +123,37 @@ export function reviewStepsFor(
       choices: choicesOf(step, viewer, round),
     };
   });
+}
+
+/** A sheet as stored, with the step it reports. */
+export interface ReviewSheetRecord {
+  readonly revisionId: string;
+  readonly revisionNo: number;
+  readonly revisionState: SubmittalState;
+  readonly stepId: string;
+  readonly stepKey: string;
+  readonly organisationId: string;
+  readonly organisationName: string;
+  readonly jobStatus: 'queued' | 'running' | 'succeeded' | 'failed';
+  readonly file: { readonly attachmentId: string; readonly filename: string } | null;
+}
+
+const DOCUMENT_STATE = {
+  queued: 'preparing',
+  running: 'preparing',
+  succeeded: 'ready',
+  failed: 'failed',
+} as const;
+
+/** A sheet says what the step's result says, so the same companies are told of it. */
+export function reviewSheetsFor(
+  sheets: readonly ReviewSheetRecord[],
+  orgId: string,
+): SubmittalReviewSheet[] {
+  return sheets
+    .filter((sheet) => mayReadResult(sheet, orgId, sheet.revisionState))
+    .map(({ revisionState: _state, stepKey: _key, jobStatus, ...sheet }) => ({
+      ...sheet,
+      state: DOCUMENT_STATE[jobStatus],
+    }));
 }

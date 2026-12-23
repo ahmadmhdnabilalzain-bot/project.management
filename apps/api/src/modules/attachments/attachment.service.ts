@@ -379,6 +379,15 @@ export class AttachmentService {
       record: attachment,
       resourceId: id,
     });
+    if (!(await this.policy.mayReadFile(caller, attachment))) {
+      this.logDecision(
+        { caller, permission: 'attachment:view', record: attachment, resourceId: id },
+        'deny',
+        ReasonCode.NoGrant,
+        'hidden',
+      );
+      throw new AttachmentNotFoundError();
+    }
     assertOwnKey(attachment);
     return attachment;
   }

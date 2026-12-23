@@ -5,7 +5,13 @@ import {
   stepOutcomePermissions,
 } from '../../../platform/workflow/domain/definition.js';
 import { DEFAULT_SUBMITTAL_CHAIN, REVIEW_STEPS, type ReviewStepKey } from './review-chain.js';
-import { reviewStepsFor, type ReviewStepRecord, type ReviewViewer } from './review-view.js';
+import {
+  reviewSheetsFor,
+  reviewStepsFor,
+  type ReviewStepRecord,
+  type ReviewViewer,
+} from './review-view.js';
+import type { SubmittalState } from './submittal-state.js';
 
 const CONTRACTOR = '0c000000-0000-4000-8000-000000000001';
 const CONSULTANT = '0c000000-0000-4000-8000-000000000002';
@@ -154,5 +160,57 @@ describe('the default review chain', () => {
     );
 
     expect(seen[0]?.choices).toEqual([]);
+  });
+});
+
+describe('who is told of a review sheet', () => {
+  const sheet = {
+    revisionId: 'revision',
+    revisionNo: 1,
+    stepId: 'step',
+    stepKey: 'consultantReview',
+    organisationId: 'consultant',
+    organisationName: 'Consultant',
+    jobStatus: 'succeeded' as const,
+    file: { attachmentId: 'file', filename: 'sheet.pdf' },
+  };
+  const listed = (orgId: string, revisionState: SubmittalState) =>
+    reviewSheetsFor([{ ...sheet, revisionState }], orgId);
+
+  it('is the company that decided, at once', () => {
+    expect(listed('consultant', 'in_review')).toHaveLength(1);
+  });
+
+  it('is nobody else while the round is open', () => {
+    expect(listed('contractor', 'in_review')).toEqual([]);
+  });
+
+  it.each(['approved', 'approved_with_comments', 'returned', 'rejected'] as const)(
+    'is every holder once the round ended as %s',
+    (state) => {
+      expect(listed('contractor', state)).toEqual([
+        {
+          revisionId: 'revision',
+          revisionNo: 1,
+          stepId: 'step',
+          organisationId: 'consultant',
+          organisationName: 'Consultant',
+          state: 'ready',
+          file: sheet.file,
+        },
+      ]);
+    },
+  );
+
+  it.each([
+    ['queued', 'preparing'],
+    ['running', 'preparing'],
+    ['failed', 'failed'],
+  ] as const)('says a %s job is %s', (jobStatus, state) => {
+    const [told] = reviewSheetsFor(
+      [{ ...sheet, jobStatus, file: null, revisionState: 'approved' }],
+      'contractor',
+    );
+    expect(told?.state).toBe(state);
   });
 });

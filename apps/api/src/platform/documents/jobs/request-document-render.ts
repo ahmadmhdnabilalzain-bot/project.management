@@ -1,0 +1,98 @@
+import { randomUUID } from 'node:crypto';
+import { documentRenderRequestedV1 } from '@pm/contracts';
+import type { DocumentLocale, DocumentTemplate, DocumentTheme } from '@pm/doc-templates';
+import { and, eq, sql } from 'drizzle-orm';
+import { currentTenantId } from '../../database/schema/current-tenant.js';
+import type { TenantTransaction } from '../../database/tenant-transaction.js';
+import type { Outbox } from '../../events/outbox.js';
+import { grtDocumentRenderJobs, grtDocumentRenderSnapshots } from './document-render.schema.js';
+
+/** A document that follows from something that happened to a grant-protected record. */
+export interface DocumentRenderRequest {
+  readonly projectId: string;
+  readonly recordType: string;
+  readonly recordId: string;
+  readonly template: DocumentTemplate;
+  /** What it follows from. Asking twice for one cause gives one job. */
+  readonly causeId: string;
+  readonly causeStepId: string;
+  /** The company that acts, which the transaction is scoped to. */
+  readonly orgId: string;
+  readonly userId: string;
+  readonly locale: DocumentLocale;
+  /** The snapshot: parsed here by the template, so bad data fails the act, not the worker. */
+  readonly theme: DocumentTheme;
+  readonly data: unknown;
+}
+
+/**
+ * Asks for a document in the caller's transaction: the job, its snapshot and its event exist if
+ * and only if that transaction commits (docs/design/document-jobs.md §2.2).
+ */
+export async function requestDocumentRender(
+  tx: TenantTransaction,
+  outbox: Outbox,
+  request: DocumentRenderRequest,
+): Promise<{ readonly jobId: string; readonly created: boolean }> {
+  const { projectId, recordType, recordId, template, causeId, orgId, locale, theme, data } =
+    request;
+  template.compose({ data, theme, locale });
+  const jobId = randomUUID();
+  const inserted = await tx
+    .insert(grtDocumentRenderJobs)
+    .values({
+      id: jobId,
+      tenantId: sql`${currentTenantId}`,
+      projectId,
+      recordType,
+      recordId,
+      template: template.manifest.id,
+      templateVersion: template.manifest.version,
+      causeId,
+      causeStepId: request.causeStepId,
+      requestedOrgId: orgId,
+      requestedBy: request.userId,
+      locale,
+    })
+    .onConflictDoNothing({
+      target: [
+        grtDocumentRenderJobs.tenantId,
+        grtDocumentRenderJobs.template,
+        grtDocumentRenderJobs.recordId,
+        grtDocumentRenderJobs.causeId,
+      ],
+    })
+    .returning({ id: grtDocumentRenderJobs.id });
+  if (inserted.length === 0) {
+    const [existing] = await tx
+      .select({ id: grtDocumentRenderJobs.id })
+      .from(grtDocumentRenderJobs)
+      .where(
+        and(
+          eq(grtDocumentRenderJobs.template, template.manifest.id),
+          eq(grtDocumentRenderJobs.recordId, recordId),
+          eq(grtDocumentRenderJobs.causeId, causeId),
+        ),
+      );
+    if (existing === undefined) {
+      throw new Error(`The render job of cause ${causeId} is not visible.`);
+    }
+    return { jobId: existing.id, created: false };
+  }
+  await tx.insert(grtDocumentRenderSnapshots).values({
+    jobId,
+    tenantId: sql`${currentTenantId}`,
+    projectId,
+    recordType,
+    recordId,
+    content: { theme, data },
+  });
+  await outbox.emit(tx, documentRenderRequestedV1, {
+    aggregateId: jobId,
+    aggregateVersion: 1,
+    projectId,
+    actor: { type: 'organisation', id: orgId },
+    payload: { job_id: jobId, org_id: orgId },
+  });
+  return { jobId, created: true };
+}

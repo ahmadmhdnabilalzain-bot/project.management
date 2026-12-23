@@ -45,6 +45,8 @@ export const EVENT_SCOPE_CLASSES: Readonly<Record<string, EventScopeClass>> = {
   'weather.observed.v1': 'WSH',
   'form_version.published.v1': 'TEN',
   'document.canonical_copy_requested.v1': 'GRT',
+  'document.generated.v1': 'GRT',
+  'document.render_requested.v1': 'GRT',
   // A company's place on a project: ids only.
   'participant.activated.v1': 'WSH',
   'workflow.closed.v1': 'WSH',

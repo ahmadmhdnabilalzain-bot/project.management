@@ -27,6 +27,8 @@ import { SubmittalDraftService } from './submittals/submittal-draft.service.js';
 import { SubmittalFileRepository } from './submittals/submittal-file.repository.js';
 import { SubmittalFileService } from './submittals/submittal-file.service.js';
 import { SubmittalReviewRepository } from './submittals/submittal-review.repository.js';
+import { SubmittalReviewSheets } from './submittals/submittal-review-sheet.js';
+import { Outbox } from '../../platform/events/outbox.js';
 import { SubmittalReviewersRepository } from './submittals/submittal-reviewers.repository.js';
 import { SubmittalSubmitService } from './submittals/submittal-submit.service.js';
 import { SubmittalCommands } from './submittals/submittal.commands.js';
@@ -67,6 +69,7 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
         ),
     },
     { provide: CLOCK, useValue: systemClock },
+    Outbox,
     { provide: SubmittalRepository, useFactory: () => new SubmittalRepository() },
     {
       provide: SubmittalDraftService,
@@ -112,9 +115,20 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
     },
     {
       provide: SubmittalWorkflow,
-      inject: [RecordGrantService, SubmittalReviewersRepository],
-      useFactory: (grants: RecordGrantService, reviewers: SubmittalReviewersRepository) =>
-        new SubmittalWorkflow(grants, reviewers, new SubmittalReviewRepository()),
+      inject: [RecordGrantService, SubmittalReviewersRepository, Outbox],
+      useFactory: (
+        grants: RecordGrantService,
+        reviewers: SubmittalReviewersRepository,
+        outbox: Outbox,
+      ) => {
+        const reviews = new SubmittalReviewRepository();
+        return new SubmittalWorkflow(
+          grants,
+          reviewers,
+          reviews,
+          new SubmittalReviewSheets(outbox, reviews),
+        );
+      },
     },
     {
       provide: SubmittalSubmitService,

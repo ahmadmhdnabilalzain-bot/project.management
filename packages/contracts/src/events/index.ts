@@ -3,6 +3,8 @@ import { blockerRaisedV1 } from './blockers/blocker-raised.v1.js';
 import { blockerStatusChangedV1 } from './blockers/blocker-status-changed.v1.js';
 import type { EventContract } from './contract.js';
 import { documentCanonicalCopyRequestedV1 } from './documents/document-canonical-copy-requested.v1.js';
+import { documentGeneratedV1 } from './documents/document-generated.v1.js';
+import { documentRenderRequestedV1 } from './documents/document-render-requested.v1.js';
 import { participantActivatedV1 } from './tenancy/participant-activated.v1.js';
 import { contractCommercialChangedV1 } from './contract/contract-commercial-changed.v1.js';
 import { contractCreatedV1 } from './contract/contract-created.v1.js';
@@ -36,6 +38,8 @@ export {
 export { progressEntryRecordedV1 } from './progress/progress-entry-recorded.v1.js';
 export { progressNodeCertifiedV1 } from './progress/progress-node-certified.v1.js';
 export { documentCanonicalCopyRequestedV1 } from './documents/document-canonical-copy-requested.v1.js';
+export { documentGeneratedV1 } from './documents/document-generated.v1.js';
+export { documentRenderRequestedV1 } from './documents/document-render-requested.v1.js';
 export { participantActivatedV1 } from './tenancy/participant-activated.v1.js';
 export { blockerRaisedV1 } from './blockers/blocker-raised.v1.js';
 export { blockerStatusChangedV1 } from './blockers/blocker-status-changed.v1.js';
@@ -64,6 +68,8 @@ export const EVENT_CONTRACTS: readonly EventContract[] = [
   blockerRaisedV1,
   blockerStatusChangedV1,
   documentCanonicalCopyRequestedV1,
+  documentGeneratedV1,
+  documentRenderRequestedV1,
   participantActivatedV1,
   weatherObservedV1,
   formVersionPublishedV1,

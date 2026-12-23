@@ -27,6 +27,7 @@ import type { JobDefinition, TimerResources } from '../platform/jobs/define-job.
 import { JobScheduler } from '../platform/jobs/job-scheduler.js';
 import { planJobs } from '../platform/jobs/plan-jobs.js';
 import { REGISTERED_JOBS } from '../platform/jobs/registered-jobs.js';
+import { GotenbergRenderer } from '../platform/documents/renderer/index.js';
 import { S3ObjectStorage } from '../platform/storage/index.js';
 import { isSingleTenantProfile } from '../platform/installation/index.js';
 import { type HealthProbes, startHealthServer } from './health-server.js';
@@ -89,6 +90,14 @@ export async function startWorkerProcess(
   deferred?.bind(database);
   if (config.documentStorage !== null) {
     documents?.bind(new S3ObjectStorage(config.documentStorage), config.maxUploadBytes);
+  }
+  if (config.renderer !== null) {
+    documents?.bindRenderer(new GotenbergRenderer({ ...config.renderer, logger }));
+  } else if (documents !== undefined && config.moduleSwitches.isEnabled('document-control')) {
+    logger.warn(
+      { code: 'RENDERER_NOT_CONFIGURED' },
+      'No renderer is set: documents are not made and their jobs stay queued',
+    );
   }
   // BullMQ workers block on Valkey and require unlimited retries; probes use their own connection.
   const queues = connectValkey(config.valkeyUrl, { maxRetriesPerRequest: null }, logger);

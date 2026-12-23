@@ -219,10 +219,33 @@ export const setSubmittalFileRequestSchema = z.strictObject({
 });
 export type SetSubmittalFileRequest = z.infer<typeof setSubmittalFileRequestSchema>;
 
+/** Whether a generated document is there: still being made, ready to download, or given up. */
+export const SUBMITTAL_DOCUMENT_STATES = ['preparing', 'ready', 'failed'] as const;
+export type SubmittalDocumentState = (typeof SUBMITTAL_DOCUMENT_STATES)[number];
+
+/**
+ * The review sheet of one decision. It is listed only for who may read that step's result, and
+ * its file is downloaded like any other file of the record.
+ */
+export const submittalReviewSheetSchema = z.object({
+  revisionId: z.uuid(),
+  revisionNo: z.number().int(),
+  stepId: z.uuid(),
+  /** The company that decided. */
+  organisationId: z.uuid(),
+  organisationName: z.string(),
+  state: z.enum(SUBMITTAL_DOCUMENT_STATES),
+  /** Set when `state` is `ready`. */
+  file: z.object({ attachmentId: z.uuid(), filename: z.string() }).nullable(),
+});
+export type SubmittalReviewSheet = z.infer<typeof submittalReviewSheetSchema>;
+
 export const submittalDetailSchema = submittalSchema.extend({
   /** The files of the revision shown, each with what it is. */
   files: z.array(submittalFileSchema),
   revisions: z.array(submittalRevisionSchema),
+  /** The sheets of every revision the caller may read, newest revision first. */
+  reviewSheets: z.array(submittalReviewSheetSchema),
   /**
    * With the words of each decision. An outcome, its letter and its comment are null for a company
    * outside the one that decides until the round has ended; a contractor's internal check, always.

@@ -15,10 +15,11 @@ export const SUBMITTAL_KINDS = [
 ] as const;
 
 export const MAX_COMMENTS = 200;
-export const MAX_REVIEWED_DOCUMENTS = 20;
+export const MAX_REVIEWED_DOCUMENTS = 200;
 
 const comment = z.strictObject({
-  text: paragraph(1500),
+  /** As long as the comment of a decision (RULINGS §23). */
+  text: paragraph(4000),
   requiresAction: z.boolean(),
   /** What the comment points at: a drawing, a sheet, a specification clause. */
   reference: line(80).optional(),

@@ -68,6 +68,12 @@ interface AttachableRecordBase {
    */
   readonly generalDownload?: 'refused';
   /**
+   * Set when a file may be narrower than its record, such as a document that reports a result not
+   * every holder of the record is told yet. Asked for every file a caller reads or downloads by
+   * its id; `false` answers as for a file that does not exist.
+   */
+  readonly mayReadFile?: (scope: RecordScope, fileId: string) => Promise<boolean>;
+  /**
    * Loads the record's attributes (tenant, project, owner organisation, discipline, location, ...;
    * never field values) so the policy service can decide on it. Runs under the request's row-level
    * security. Resolve to `undefined` when the record does not exist or the database hides it.
