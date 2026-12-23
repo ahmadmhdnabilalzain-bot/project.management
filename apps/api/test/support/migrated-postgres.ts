@@ -10,6 +10,8 @@ import { applyAllMigrations } from './apply-migrations.js';
 const POOL_TIMEOUT_MS = 10_000;
 const CONNECT_TIMEOUT_MS = 5_000;
 const MIGRATION_POOL_MAX = 2;
+/** A lock test holds one connection, blocks a second and watches with a third. */
+const ADMIN_POOL_MAX = 4;
 
 /** A real Postgres with every migration applied from empty, as in a deployment. */
 export interface MigratedPostgres {
@@ -44,7 +46,7 @@ export async function startMigratedPostgres(): Promise<MigratedPostgres> {
   const adminPool = shutdown.watch(
     new pg.Pool({
       connectionString: container.getConnectionUri(),
-      max: MIGRATION_POOL_MAX,
+      max: ADMIN_POOL_MAX,
     }),
   );
   const databases: Database[] = [];

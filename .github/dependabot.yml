@@ -77,3 +77,43 @@ updates:
       prefix: build
     labels:
       - dependencies
+  # JavaScript: the whole pnpm workspace is one lockfile at the root. The cooldown holds
+  # back version updates only; security updates are not delayed by it.
+  - package-ecosystem: npm
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    ignore:
+      # TypeScript 7 is the native compiler. Held until typescript-eslint and the other
+      # tsc-based tools are confirmed to work with it: a change of its own, made by hand.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+    groups:
+      opentelemetry:
+        patterns:
+          - "@opentelemetry/*"
+      nestjs:
+        patterns:
+          - "@nestjs/*"
+      aws-sdk:
+        patterns:
+          - "@aws-sdk/*"
+    commit-message:
+      prefix: build
+    labels:
+      - dependencies
+  # Python checking tools: requirements-dev.in, compiled to the hash-pinned requirements-dev.txt.
+  - package-ecosystem: pip
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: build
+    labels:
+      - dependencies

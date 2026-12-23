@@ -81,6 +81,8 @@ spec:
               value: {{ $.Values.config.telemetryMode | quote }}
             - name: DATABASE_POOL_MAX
               value: {{ $cfg.poolMax | quote }}
+            {{- include "pm.databaseTransportEnv" $ | nindent 12 }}
+            {{- include "pm.valkeyTransportEnv" $ | nindent 12 }}
             - name: VALKEY_URL
               valueFrom:
                 secretKeyRef:

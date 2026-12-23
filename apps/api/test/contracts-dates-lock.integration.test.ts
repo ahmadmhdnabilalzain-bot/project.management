@@ -5,6 +5,7 @@
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { TenantTransaction } from '../src/platform/database/tenant-transaction.js';
+import { waitForLockWait } from './support/lock-wait.js';
 import { startContractApp } from './support/contract-app.js';
 import { PARTY, PROJECT, scopeOf, seedContract, TENANT } from './support/contract-fixtures.js';
 
@@ -56,8 +57,6 @@ async function remover() {
   };
 }
 
-const pause = () => new Promise((resolve) => setTimeout(resolve, 500));
-
 describe('a removal at the same moment as a new entry', () => {
   it('waits while the entry is not committed', async () => {
     const id = await newMain();
@@ -87,7 +86,7 @@ describe('a removal at the same moment as a new entry', () => {
         settled = true;
       });
       const refused = expect(entry).rejects.toMatchObject({ cause: { code: '23514' } });
-      await pause();
+      await waitForLockWait(world.postgres.adminPool, entry);
       expect(settled).toBe(false);
       await removal.client.query('commit');
       await refused;

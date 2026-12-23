@@ -364,7 +364,7 @@ This page and the detailed handover are the answer.
 fundamental issues, bugs, upgrades and fixes, and start applying them; continue the work of the
 handover; use as many sub-sessions as possible. In full in the ledger, L-068.
 
-**04:43 to 05:00, the leader** (the owner started the session and has not written since)
+**04:43 to 04:53, the leader** (the owner started the session and has not written since)
 
 - Three pieces of work lived only on the machine of the earlier leader and are lost: the route that
   signs a decision, the corrections to the submittal screens, and sending a returned submittal
@@ -372,6 +372,41 @@ handover; use as many sub-sessions as possible. In full in the ledger, L-068.
 - Main is green. Two more pull requests had reached it after the last handover: drawings for a
   company that joins (#342) and signed list cursors (#340).
 - Twenty workers run: six that build and thirteen that audit, plus a security review of #341.
+
+**04:53 to 05:00, the leader** (the owner has not written since)
+
+- The audit is finished. No fault gives one company the data of another. The findings go to the
+  owner in the chat and into the pull requests that fix them, not into this public repository.
+- Eleven fixes were given out: three to cloud sessions that run, one to a cloud session that waits
+  for a free place, seven to agents of the leader.
+- The command that sets up the first administrator of an installation passed its security review.
+- Two pieces were missing from every plan and are now in the build plan: a real virus scanner
+  (L-064), without which a production installation refuses to start, and the set-up of a new
+  installation up to its first project.
+
+**05:00 to 06:05, the leader** (the owner has not written since)
+
+- On `main`: the command that gives a new installation its first administrator (#344), and the fix of
+  the meeting series (#353), which passed its review.
+- The look of the submittal screens is accepted. Three small corrections went back: the word "Held
+  by", the imitated bold type and a gap in the files card.
+- Seven pull requests are finished and each has its own independent reviewer: #345, #347, #348,
+  #349, #350, #351 and #352.
+- Still being built: signing a decision (#328), notices of a review step, and the fixes for drafts,
+  attendance devices, numbering, guards and keys, and lists.
+
+**06:05, the owner:** "How far are we free having the app fully ready?"
+
+**The leader's answer:** a long way. The foundation is mostly built. About a quarter of the roughly 130
+pieces of release 1 is on `main`, as an estimate from the build plan. No demo story works from
+start to finish yet; the review of a drawing is the closest. At the pace since 7 December the rest
+of release 1 needs roughly six to eight more weeks of building, then tests on a real site. Releases
+2 to 5 have no estimate.
+
+- Advised: finish the first demo story, show it to one friendly client, then pilot release 1 on one
+  real project, and let the feedback decide what comes next. **The owner has not answered this.**
+- Asked again: the accounts for the demo when it goes online, and the brief for the owner's local
+  session.
 
 ## Arabic wording that needs a native reader
 

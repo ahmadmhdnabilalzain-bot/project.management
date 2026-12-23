@@ -99,7 +99,7 @@ export const callerA1: AttachmentCaller = callerFor(principalFor('site_engineer'
 
 export function testConfig(overrides: Record<string, string> = {}): AppConfig {
   return loadConfig({
-    DATABASE_URL: 'postgres://pm_app:pw-fixture@localhost:5432/pm',
+    DATABASE_URL: 'postgres://pm_app:pw-fixture@localhost:5432/pm?sslmode=verify-full',
     LOG_LEVEL: 'silent',
     NODE_ENV: 'test',
     ...TEST_INSTALLATION,
