@@ -17,11 +17,11 @@ A mark such as **[Preview page]** after a step tells you which kind you are on. 
 1. Open the demo link with its key, on your laptop, in Chrome. You see **Who would you like to be?** Nobody types a password.
 2. If the demo was paused, switch it on first (`demo.py on`, see `docs/deployment/demo-showing.md`).
 3. Choose your client's side: **Nadia Voss** (developer) or **Anouk Farouk** (consultant).
-4. At the top, choose **Larkspur Heights Tower**. The full menu appears after that.
-5. Open **Submittals**, **All**, search `toilet`, and check that **Level 5 toilet core, shop drawing** says **In review**. If it says **C · Returned**, somebody has used it: run `demo.py reset` or ask us to (see `docs/deployment/demo-showing.md`).
-6. Come back with the project name at the top, not with the browser's reload button.
+4. You should be on the tower's home, with the full menu. If the top says **No project selected**, choose **Larkspur Heights Tower** there.
+5. As Anouk Farouk (the developer does not see this register), open **Submittals**, **All**, search `toilet`, and check that **Level 5 toilet core, shop drawing** says **In review**. If it says **C · Returned**, somebody has used it: run `demo.py reset` or ask us to (see `docs/deployment/demo-showing.md`).
+6. Then switch to your client's side. Move around with the menu, not with the browser's reload button.
 
-To change person during the showing, press **Switch person** at the top, choose the card, and choose **Larkspur Heights Tower** at the top if it says **No project selected**.
+To change person during the showing, press **Switch person** at the top and choose the card. You land on that person's home of the tower.
 
 **Do not click Home in the menu.** It takes you out of the project: the menu shrinks to one line. If that happens, choose **Larkspur Heights Tower** at the top.
 
@@ -51,7 +51,7 @@ The numbers on the screens move with the day and with every answer you record. R
 
 ### 3. A drawing in review (2 min)
 
-- **Signed in as:** Consultant (Anouk Farouk): first press **Switch person**, then pick the tower
+- **Signed in as:** Consultant (Anouk Farouk): first press **Switch person**
 - **Menu:** Submittals
 - **Click:** "Level 5 toilet core, shop drawing" (use the search box if you do not see it). Press **+** and show the accessible toilet door, which swings inwards.
 - **Say:** "This drawing came from the contractor and it waits for the consultant. It is on the screen: no email, no printing to read it."
@@ -75,7 +75,7 @@ The numbers on the screens move with the day and with every answer you record. R
 
 ### 6. Government inspections (1 min) [Preview page]
 
-- **Signed in as:** Developer (Nadia Voss): first press **Switch person**, then pick the tower
+- **Signed in as:** Developer (Nadia Voss): first press **Switch person**
 - **Menu:** Authority approvals > Inspections
 - **Click:** Nothing. Show the month.
 - **Say:** "Government inspections are on a calendar: what passed, what failed, what is coming. This page is an example."
@@ -173,7 +173,7 @@ The numbers on the screens move with the day and with every answer you record. R
 
 ### 8. Workers and their documents (1 min) [Preview page, still being corrected]
 
-- **Signed in as:** Contractor (Dina Karlsson): first press **Switch person**, then pick the tower
+- **Signed in as:** Contractor (Dina Karlsson): first press **Switch person**
 - **Menu:** People > Workforce
 - **Click:** Nothing. Show the counts.
 - **Say:** "This is the contractor's view of the people on site and the state of their papers. Other parties see numbers, not names."
@@ -189,7 +189,7 @@ The numbers on the screens move with the day and with every answer you record. R
 
 ### 10. Money: what you do not see (0.5 min) [Preview page, still being corrected]
 
-- **Signed in as:** Consultant (Anouk Farouk): first press **Switch person**, then pick the tower
+- **Signed in as:** Consultant (Anouk Farouk): first press **Switch person**
 - **Menu:** Money > Payment claims
 - **Click:** Nothing. Numbers that begin with 999 are the mark of an invented number.
 - **Say:** "You see each payment claim, where it is and how late it is. You do not see the amount the contractor typed in his claim. Each party sees only its share."
@@ -197,7 +197,7 @@ The numbers on the screens move with the day and with every answer you record. R
 
 ### 11. Money: what the contractor sees (0.5 min) [Preview page, still being corrected]
 
-- **Signed in as:** Contractor (Dina Karlsson): first press **Switch person**, then pick the tower
+- **Signed in as:** Contractor (Dina Karlsson): first press **Switch person**
 - **Menu:** Money > Payment claims
 - **Click:** Nothing. Change window and show the same page.
 - **Say:** "The same page for the contractor. Here the amounts are, because they are his."
@@ -205,7 +205,7 @@ The numbers on the screens move with the day and with every answer you record. R
 
 ### 12. Arabic (1 min)
 
-- **Signed in as:** Consultant (Anouk Farouk): first press **Switch person**, then pick the tower
+- **Signed in as:** Consultant (Anouk Farouk): first press **Switch person**
 - **Menu:** any page of the project
 - **Click:** "العربية" at the top of the page, beside "English". To go back, "English".
 - **Say:** "And the same system in Arabic."
@@ -275,6 +275,10 @@ This is all real. Do it only if there is time. Keep the file `ARC-SD-501-B.pdf` 
 | 6 | Anouk Farouk | Open it, **A · Approved**, **Review and sign**, type your name as shown, **Sign and record** | "Approved and signed. Both answers stay on the record." |
 
 If it asks **Confirm it's you**, press **Continue as Anouk Farouk**.
+
+## If he wants to see a drawing
+
+**Drawings**, then **DWG-LH-0001**: the typical floor plan at full A1. Zoom with **+**, and show that the current revision is marked and can be downloaded. This is a real page.
 
 ## Ten questions he will ask
 
