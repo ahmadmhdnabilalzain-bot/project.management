@@ -138,14 +138,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   tbt
   tc
   tender
-  tender_addendum
-  tender_award
-  tender_bid
-  tender_clarification
-  tender_evaluation
-  tender_invitation
-  tender_package
-  tender_price
   timesheet
   toc
   tp

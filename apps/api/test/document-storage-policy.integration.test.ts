@@ -36,6 +36,15 @@ describe('the storage identity of the document jobs', () => {
     await expect(put(`${STORED}-copy`)).resolves.toBeDefined();
   });
 
+  it('reads nothing under pending/, where uploads not yet checked are', async () => {
+    const key = 'pending/tenant/project/file';
+    await minio.client.send(new PutObjectCommand({ Bucket: BUCKET, Key: key, Body: 'unscanned' }));
+
+    await expect(
+      asJobs().send(new GetObjectCommand({ Bucket: BUCKET, Key: key })),
+    ).rejects.toMatchObject(denied);
+  });
+
   it.each(OUTSIDE)('writes nothing at %s', async (key) => {
     await expect(put(key)).rejects.toMatchObject(denied);
   });

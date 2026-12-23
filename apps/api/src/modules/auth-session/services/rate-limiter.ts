@@ -24,6 +24,9 @@ export const AUTH_LIMITS = {
   sessions: { perIp: 300, perClient: 20 },
   revokeOne: { perIp: 200, perClient: 10 },
   revokeAll: { perIp: 100, perClient: 3 },
+  // A whole company may arrive from one office address on its first day.
+  invitationPreview: { perIp: 200, perClient: 10 },
+  invitationStart: { perIp: 200, perClient: 5 },
   // The web reads these on every page change.
   projects: { perIp: 3_000, perClient: 60 },
   organisation: { perIp: 300, perClient: 10 },

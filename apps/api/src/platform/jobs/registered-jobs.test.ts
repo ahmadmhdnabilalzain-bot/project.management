@@ -13,8 +13,6 @@ const SRC = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const NOT_SCHEDULED: Readonly<Record<string, string>> = {
   'platform/idempotency/idempotency-purge.ts':
     'needs the list of tenants, which the application login cannot read yet',
-  'modules/platform/workflow/timer-sweeper.ts':
-    'needs the pm_timer login, which may not log in until the timer tick has its own workload',
   'modules/attachments/sweeper/attachment-sweeper.ts':
     'logs in as pm_attachment_sweeper, which reads every tenant, so it is its own CronJob',
   'modules/attachments/cli/sweep-attachments.ts':
@@ -67,6 +65,12 @@ describe('recurring jobs', () => {
       [],
     );
     expect(REGISTERED_JOBS.filter((job) => !declared.includes(job))).toEqual([]);
+  });
+
+  it('gives the pm_timer login to the timer job alone', () => {
+    expect(REGISTERED_JOBS.filter((job) => job.usesTimerLogin).map((job) => job.name)).toEqual([
+      'workflow.timer-sweep',
+    ]);
   });
 
   it('declares jobs only in *.job.ts files, where the rule above looks', () => {

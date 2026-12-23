@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { documentCanonicalCopyRequestedV1 } from '@pm/contracts';
+import { documentCanonicalCopyRequestedV1, type CanonicalCopyFailureCode } from '@pm/contracts';
 import { and, eq } from 'drizzle-orm';
 import { storedKeyFor } from '../../../modules/attachments/attachment.storage.js';
 import { grtAttachments } from '../../database/schema/attachments.js';
@@ -25,6 +25,16 @@ const LEASE_MS = 180_000;
 /** Refusals that another try may not meet: the file is not the reason. */
 const RETRYABLE: ReadonlySet<OverlayErrorCode> = new Set(['INTERRUPTED', 'FAILED']);
 const PDF = 'application/pdf';
+
+/** What the job itself ends a file with, beside the compositor's refusals. */
+export const SOURCE_FAILURES = [
+  'SOURCE_GONE',
+  'SOURCE_TOO_LARGE',
+  'SOURCE_CHANGED',
+] as const satisfies readonly CanonicalCopyFailureCode[];
+
+const sourceFailure = (code: (typeof SOURCE_FAILURES)[number], cause?: unknown): EffectFailure =>
+  new EffectFailure(code, { retryable: false, cause });
 
 export interface CanonicalCopyDependencies {
   readonly compositor: Pick<OverlayCompositor, 'canonicalize'>;
@@ -60,7 +70,7 @@ async function readJob(tx: TenantTransaction, jobId: string) {
     .innerJoin(grtAttachments, eq(grtAttachments.id, grtDocumentJobs.attachmentId))
     .where(and(eq(grtDocumentJobs.id, jobId), eq(grtAttachments.status, 'clean')));
   if (found === undefined) {
-    throw new EffectFailure('SOURCE_GONE', { retryable: false });
+    throw sourceFailure('SOURCE_GONE');
   }
   return found;
 }
@@ -75,12 +85,12 @@ async function readSource(
     bytes = await deps.storage.readBytes(source.storageKey, deps.maxSourceBytes, signal);
   } catch (error) {
     if (error instanceof ObjectTooLargeError) {
-      throw new EffectFailure('SOURCE_TOO_LARGE', { retryable: false, cause: error });
+      throw sourceFailure('SOURCE_TOO_LARGE', error);
     }
     throw error;
   }
   if (sha256Of(bytes) !== source.sha256) {
-    throw new EffectFailure('SOURCE_CHANGED', { retryable: false });
+    throw sourceFailure('SOURCE_CHANGED');
   }
   return bytes;
 }

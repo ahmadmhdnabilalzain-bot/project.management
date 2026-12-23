@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { SYSTEM_CHECKLISTS } from '../src/modules/forms/seed/system-checklists.js';
+import { SystemFormSeeder } from '../src/modules/forms/seed/system-form-seeder.js';
 import type { Database } from '../src/platform/database/database.js';
 import {
   Browser,
@@ -104,5 +106,34 @@ describe('form templates through a real session', () => {
     ];
 
     expect(statuses).toEqual([404, 404]);
+  });
+});
+
+describe('the shipped checklists through a real session', () => {
+  it("open on a project for a contractor's project manager, in both languages", async () => {
+    const hostOrgId = randomUUID();
+    await run(
+      `insert into organisations (id, tenant_id, legal_name_en, party_types, tenant_owned)
+       values ($1, $2, 'Host', '{developer}', true)`,
+      [hostOrgId, TENANT],
+    );
+    await app.app.get(SystemFormSeeder).seed({ tenantId: TENANT, hostOrgId });
+    const { browser } = await signedIn();
+    const forms = `/api/v1/projects/${PROJECT}/forms`;
+
+    const listed = await browser.request('GET', forms);
+    expect(listed.statusCode, listed.body).toBe(200);
+    const { data } = listed.json<{ data: { key: string; versionId: string }[] }>();
+
+    expect(data.map((form) => form.key)).toEqual(
+      SYSTEM_CHECKLISTS.map(({ document }) => document.key).sort(),
+    );
+    for (const { key, versionId } of data) {
+      const opened = await browser.request('GET', `${forms}/${versionId}`);
+      expect(opened.statusCode, opened.body).toBe(200);
+      expect(opened.json<{ document: unknown }>().document).toEqual(
+        SYSTEM_CHECKLISTS.find(({ document }) => document.key === key)?.document,
+      );
+    }
   });
 });

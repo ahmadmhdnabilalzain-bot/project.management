@@ -16,6 +16,7 @@ import { NotificationsModule } from './platform/notifications/notifications.modu
 import { ProgressModule } from './progress/progress.module.js';
 import { ProjectStructureModule } from './project-structure/project-structure.module.js';
 import { ResponsibilityModule } from './platform/responsibility/responsibility.module.js';
+import { TenderingModule } from './tendering/tendering.module.js';
 import { QualityModule } from './quality/quality.module.js';
 import { WorkflowModule } from './platform/workflow/workflow.module.js';
 import { RosterModule } from './roster/roster.module.js';
@@ -64,6 +65,7 @@ export const REGISTRY: readonly RegisteredModule[] = [
   { id: 'site', module: SiteModule },
   { id: 'staff-documents', module: StaffDocumentsModule },
   { id: 'tenancy', module: TenancyModule },
+  { id: 'tendering', module: TenderingModule },
   { id: 'workflow', module: WorkflowModule },
 ];
 

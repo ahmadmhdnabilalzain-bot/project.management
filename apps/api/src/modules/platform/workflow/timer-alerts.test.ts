@@ -17,7 +17,7 @@ describe('timer alerts', () => {
     const about = { timerId: 't', tenantId: 'n', projectId: 'p' };
 
     alerts.blocked({ ...about, attempts: 8, errorCode: 'NO_ACCESS' });
-    alerts.deemedWithheld(about);
+    alerts.deemedWithheld({ ...about, reason: 'late' });
 
     expect(counters.blocked.add).toHaveBeenCalledExactlyOnceWith(1, {});
     expect(counters.parked.add).not.toHaveBeenCalled();

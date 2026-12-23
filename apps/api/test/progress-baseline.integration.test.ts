@@ -37,6 +37,10 @@ const INSERT_POINT = `insert into planned_curve_override
   values ('${TENANT}', '${PROJECT}', $1, '${packageNode('wp-facade')}', $2, $3)`;
 
 const LOCK = `update baseline_programme set locked_at = now(),
+  locked_by = '${PEOPLE.manager.userId}', weekend_days = '{6,7}', days_off = '{}' where id = $1`;
+
+/** A lock that stores no calendar. */
+const BARE_LOCK = `update baseline_programme set locked_at = now(),
   locked_by = '${PEOPLE.manager.userId}' where id = $1`;
 
 /** Resolves once the connection is waiting for a lock, or its statement has ended. */
@@ -83,6 +87,15 @@ async function twoSessions(
   }
 }
 
+/** One leaf's dates, for the baseline `$1`. */
+const INSERT_ITEM = `
+  insert into baseline_programme_item
+    (tenant_id, project_id, baseline_id, wbs_node_id, planned_start, planned_finish,
+     planned_working_days)
+  select tenant_id, project_id, id, '${packageNode('wp-facade')}', date '2026-03-02',
+         date '2026-03-13', 10
+  from baseline_programme where id = $1`;
+
 describe('two writers at once', () => {
   it('holds a point back until the lock commits, then refuses it', async () => {
     const baseline = await draftBaseline();
@@ -107,6 +120,34 @@ describe('two writers at once', () => {
       await writer.query('commit');
       await lock;
       await locker.query('commit');
+    });
+  });
+
+  it('holds a programme item back until the lock commits, then refuses it', async () => {
+    const baseline = await draftBaseline();
+    await twoSessions(async (locker, writer) => {
+      await locker.query(LOCK, [baseline]);
+      const insert = writer.query(INSERT_ITEM, [baseline]);
+      const refused = expect(insert).rejects.toMatchObject({
+        constraint: 'progress_baseline_locked',
+      });
+      await expect(blockedOrDone(writer, insert)).resolves.toBe('blocked');
+      await locker.query('commit');
+      await refused;
+    });
+  });
+
+  it('holds a lock without a calendar back until an item is committed, then refuses it', async () => {
+    const baseline = await draftBaseline();
+    await twoSessions(async (writer, locker) => {
+      await writer.query(INSERT_ITEM, [baseline]);
+      const lock = locker.query(BARE_LOCK, [baseline]);
+      const refused = expect(lock).rejects.toMatchObject({
+        constraint: 'progress_baseline_calendar_missing',
+      });
+      await expect(blockedOrDone(locker, lock)).resolves.toBe('blocked');
+      await writer.query('commit');
+      await refused;
     });
   });
 
@@ -170,11 +211,13 @@ describe('the locked baseline', () => {
      select tenant_id, project_id, baseline_id, wbs_node_id, date '2001-01-01', 0
      from planned_curve_override
      where baseline_id = (select id from baseline_programme where version_no = 1) limit 1`,
+    `update baseline_programme set weekend_days = '{5}', days_off = '{}' where version_no = 1`,
+    `update baseline_programme set days_off = '{2026-03-04}' where version_no = 1`,
   ])('is frozen: %s', async (statement) => {
     await expect(admin(statement)).rejects.toMatchObject(locked);
   });
 
-  it.each(['planned_curve_override', 'baseline_programme cascade'])(
+  it.each(['planned_curve_override', 'baseline_programme_item', 'baseline_programme cascade'])(
     'cannot be truncated: %s',
     async (table) => {
       await expect(admin(`truncate ${table}`)).rejects.toMatchObject({
@@ -246,6 +289,7 @@ describe('the runtime role', () => {
   it.each([
     'baseline_programme',
     'planned_curve_override',
+    'baseline_programme_item',
     'wbs_progress_config',
     'progress_weight_set',
     'progress_weight',
@@ -255,6 +299,20 @@ describe('the runtime role', () => {
     );
 
     // Row level security answers with the same SQLSTATE, so the message tells them apart.
+    await expect(write).rejects.toMatchObject({
+      cause: { message: `permission denied for table ${table}` },
+    });
+  });
+
+  it.each([
+    ['baseline_programme_item', 'update baseline_programme_item set planned_working_days = 1'],
+    ['baseline_programme_item', 'delete from baseline_programme_item'],
+    ['baseline_programme', `update baseline_programme set days_off = '{}'`],
+  ])('cannot change %s: %s', async (table, statement) => {
+    const write = harness.database.withScope({ tenantId: TENANT, projectId: PROJECT }, (tx) =>
+      tx.execute(sql.raw(statement)),
+    );
+
     await expect(write).rejects.toMatchObject({
       cause: { message: `permission denied for table ${table}` },
     });

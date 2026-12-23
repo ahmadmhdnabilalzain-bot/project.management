@@ -3,17 +3,31 @@ import {
   createMembershipSchema,
   createUserSchema,
   invitationTokenSchema,
+  inviteUserSchema,
   isRecordOnlyOrganisation,
   linkIdentitySchema,
   type Membership,
   type User,
 } from '@pm/contracts';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
-import type { VerifiedPrincipal } from '../../../platform/auth/verified-principal.js';
+import {
+  INVITATION_REFUSALS,
+  type InvitationAcceptance,
+  type InvitationPreview,
+  type InvitationRef,
+  type InvitationRefusalReason,
+} from '../../../platform/auth/invitation.js';
+import type { VerifiedSignIn } from '../../../platform/auth/verified-sign-in.js';
+import { wipe } from '../../../platform/crypto/person-key-material.js';
+import { PersonDataKeys } from '../../../platform/crypto/person-data-keys.js';
 import { Database } from '../../../platform/database/database.js';
+import { CRYPTO_ERROR_REASONS, CryptoError } from '../../../platform/crypto/crypto.errors.js';
+import type { DataKey } from '../../../platform/crypto/person-key-material.js';
+import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import { hashInvitationAddress } from '../domain/invitation-address.js';
 import type { ActorContext } from '../domain/actor-context.js';
 import {
-  invitationInvalid,
+  InvitationRefusedError,
   referenceInvalid,
   TENANCY_RULES,
   TenancyNotFoundError,
@@ -23,6 +37,7 @@ import { isForeignKeyViolation, isUniqueViolation } from '../../../platform/data
 import { OrganisationRepository } from '../repositories/organisation.repository.js';
 import { UserInvitationRepository } from '../repositories/user-invitation.repository.js';
 import { UserRepository } from '../repositories/user.repository.js';
+import { InvitationJournal, type KnownInvitation } from './invitation-journal.js';
 import { InvitationTokens } from './invitation-tokens.js';
 import { parseInput } from './parse-input.js';
 
@@ -33,6 +48,24 @@ const MEMBERSHIP_UNIQUE = 'memberships_user_organisation_unique';
 /** User or organisation deleted between the existence checks and the insert. */
 const MEMBERSHIP_REFERENCE_FKS = ['memberships_user_fk', 'memberships_organisation_fk'];
 
+/** The reason the database gave, or `no_answer` for one this code does not know. */
+function asRefusalReason(given: string): InvitationRefusalReason {
+  return INVITATION_REFUSALS.find((reason) => reason === given) ?? 'no_answer';
+}
+
+/** A key in one of these states can never hash an address again, so its invitations are dead. */
+const DEAD_KEY_REASONS: readonly string[] = [
+  CRYPTO_ERROR_REASONS.dataKeyDestroyed,
+  CRYPTO_ERROR_REASONS.dataKeyLost,
+];
+
+/** An invitation that can still be accepted. */
+interface LiveInvitation extends KnownInvitation {
+  readonly userId: string;
+  readonly organisationId: string;
+  readonly emailKeyId: string;
+}
+
 /** What `inviteUser` hands back: the token (shown once) and how long it stays valid. */
 export interface IssuedInvitation {
   readonly token: string;
@@ -41,13 +74,15 @@ export interface IssuedInvitation {
 
 /** Users (people who log in, never labourers: R-20) and their organisation memberships. */
 @Injectable()
-export class UserService {
+export class UserService implements InvitationAcceptance {
   constructor(
     @Inject(Database) private readonly database: Database,
     @Inject(UserRepository) private readonly users: UserRepository,
     @Inject(OrganisationRepository) private readonly organisations: OrganisationRepository,
     @Inject(UserInvitationRepository) private readonly invitations: UserInvitationRepository,
     @Inject(InvitationTokens) private readonly tokens: InvitationTokens,
+    @Inject(PersonDataKeys) private readonly keys: PersonDataKeys,
+    @Inject(InvitationJournal) private readonly journal: InvitationJournal,
     @InjectPinoLogger(UserService.name) private readonly logger: PinoLogger,
   ) {}
 
@@ -66,15 +101,23 @@ export class UserService {
   }
 
   /**
-   * Issues a single-use invitation for a user that has no login identity. The
-   * returned token is shown once (only its SHA-256 is stored) and is handed to
-   * the person the user stands for. The user id comes from the path: unknown or
-   * other-tenant is 404; an already linked user is a 409.
+   * Issues a single-use invitation for a user that has no login identity, ending any earlier one.
+   * The token is shown once (only its SHA-256 is stored), and of the address only a hash under the
+   * person's own data key is kept. The user id comes from the path: unknown or other-tenant is 404;
+   * an already linked user is a 409.
    */
-  async inviteUser(context: ActorContext, userId: string): Promise<IssuedInvitation> {
+  async inviteUser(
+    context: ActorContext,
+    userId: string,
+    input: unknown,
+  ): Promise<IssuedInvitation> {
+    const { organisationId, address } = parseInput(inviteUserSchema, input);
     const issued = this.tokens.issue(context.tenantId);
-    await this.database.withTenant(context.tenantId, async (tx) => {
-      const current = await this.users.findUserById(tx, userId);
+    const scope = { tenantId: context.tenantId, partyOrgId: organisationId };
+    await this.database.withScope(scope, async (tx) => {
+      // The user's row is locked before any invitation, here, on acceptance and on removal, so
+      // that they take turns and never deadlock.
+      const current = await this.users.lockUserById(tx, userId);
       if (current === undefined) {
         throw new TenancyNotFoundError('User');
       }
@@ -84,13 +127,29 @@ export class UserService {
           'The user already has a login identity.',
         );
       }
-      await this.invitations.insert(tx, {
-        tenantId: context.tenantId,
-        userId,
-        tokenHash: issued.tokenHash,
-        ttlSeconds: INVITATION_TTL_SECONDS,
-        createdBy: context.actorUserId,
-      });
+      await this.requireLoginOrganisation(tx, organisationId);
+      const dataKey = await this.keys.forSubject(tx, userId);
+      try {
+        await this.invitations.revokeLive(tx, userId);
+        const invitationId = await this.invitations.insert(tx, {
+          tenantId: context.tenantId,
+          userId,
+          tokenHash: issued.tokenHash,
+          ttlSeconds: INVITATION_TTL_SECONDS,
+          createdBy: context.actorUserId,
+          organisationId,
+          emailHash: hashInvitationAddress(dataKey, address),
+          emailKeyId: dataKey.keyId,
+        });
+        await this.journal.issued(tx, {
+          invitationId,
+          actorUserId: context.actorUserId,
+          userId,
+          organisationId,
+        });
+      } finally {
+        wipe(dataKey);
+      }
     });
     this.logger.info(
       { tenantId: context.tenantId, userId, actorUserId: context.actorUserId },
@@ -99,51 +158,195 @@ export class UserService {
     return { token: issued.token, expiresInSeconds: INVITATION_TTL_SECONDS };
   }
 
-  /**
-   * The only way an identity gets linked to a user: its holder redeems the
-   * invitation, proving the identity with a verified sign-in. The
-   * identity is `principal.identityId`, never a caller-supplied value. Redeeming
-   * marks the invitation used, sets `users.identity_id` and registers the
-   * identity in the global login index in ONE transaction, so a failure leaves
-   * nothing behind. An unknown, used, expired or other-tenant token is one
-   * uniform 422 (no hint which); a user that is already linked is a 409.
-   */
-  async acceptInvitation(principal: VerifiedPrincipal, invitationToken: string): Promise<User> {
-    const parsedToken = invitationTokenSchema.safeParse(invitationToken);
-    if (!parsedToken.success) {
-      throw invitationInvalid();
+  /** The tenant and the secret's hash of a token. Refuses one that is not shaped like a token. */
+  invitationRef(invitationToken: string): InvitationRef {
+    const parsed = invitationTokenSchema.safeParse(invitationToken);
+    if (!parsed.success) {
+      throw this.journal.refuseUnknown(null, 'malformed_token');
     }
-    const { tenantId, tokenHash } = this.tokens.parse(parsedToken.data);
+    return this.tokens.parse(parsed.data);
+  }
+
+  /** Who invites, so a person sees it before signing in. Changes nothing. */
+  async previewInvitation(invitationToken: string): Promise<InvitationPreview> {
+    const reference = this.invitationRef(invitationToken);
+    await this.liveInvitation(reference);
+    const preview = await this.database.withTenant(reference.tenantId, (tx) =>
+      this.invitations.describeLive(tx, reference.tokenHash),
+    );
+    if (preview === undefined) {
+      throw this.journal.refuseUnknown(reference.tenantId, 'no_live_invitation');
+    }
+    return preview;
+  }
+
+  /** A refusal the sign-in flow decides on, before anything is accepted. */
+  async refuseSignIn(
+    reference: InvitationRef,
+    reason: InvitationRefusalReason,
+  ): Promise<InvitationRefusedError> {
+    const found = await this.database.withTenant(reference.tenantId, (tx) =>
+      this.invitations.find(tx, reference.tokenHash),
+    );
+    return this.journal.refuse(
+      found === undefined
+        ? null
+        : { tenantId: reference.tenantId, invitationId: found.invitationId },
+      reason,
+    );
+  }
+
+  /**
+   * The only way an identity gets linked to a user: its holder signs in with the invited, verified
+   * address and redeems the invitation. In ONE transaction the identity is created if it is new,
+   * the invitation is used up, `users.identity_id` is set and the identity enters the global login
+   * index, so a failure leaves nothing behind. Every refusal is the same 422, whatever the reason;
+   * the reason is audited and counted, without the token or the address.
+   */
+  async acceptInvitation(
+    signIn: VerifiedSignIn,
+    invitationToken: string | InvitationRef,
+  ): Promise<User> {
+    const reference =
+      typeof invitationToken === 'string' ? this.invitationRef(invitationToken) : invitationToken;
+    const { tenantId, tokenHash } = reference;
+    const invitation = await this.liveInvitation(reference);
+    const { verifiedAddress } = signIn;
+    if (verifiedAddress === null) {
+      throw await this.journal.refuse(invitation, 'no_verified_address');
+    }
+    const scope = { tenantId, partyOrgId: invitation.organisationId };
+    let linked: User;
     try {
-      const linked = await this.database.withTenant(tenantId, async (tx) => {
-        const userId = await this.invitations.consume(tx, tokenHash);
-        if (userId === undefined) {
-          throw invitationInvalid();
+      linked = await this.database.withScope(scope, async (tx) => {
+        // The user's row first, as `inviteUser` and `removeUser` take it.
+        if ((await this.users.lockUserById(tx, invitation.userId)) === undefined) {
+          throw new InvitationRefusedError('user_unavailable');
         }
-        const row = await this.users.linkIdentity(tx, userId, principal.identityId);
+        const found = await this.redeem(tx, invitation, signIn, verifiedAddress, tokenHash);
+        const { userId } = found;
+        const row = await this.users.linkIdentity(tx, userId, found.identityId);
         if (row === undefined) {
-          throw new TenancyRuleError(
-            TENANCY_RULES.duplicate,
-            'The user already has a login identity.',
-          );
+          throw new InvitationRefusedError('user_unavailable');
         }
-        await this.users.registerIdentity(tx, principal.identityId);
+        await this.users.registerIdentity(tx, found.identityId);
+        await this.journal.accepted(tx, {
+          invitationId: invitation.invitationId,
+          userId,
+          identityId: found.identityId,
+        });
         return row;
       });
-      this.logger.info(
-        { tenantId, userId: linked.id, actorUserId: linked.id },
-        'Login identity linked by invitation',
-      );
-      return linked;
     } catch (error) {
+      // Refused under the lock: rolled back first, then recorded in a transaction of its own.
+      if (error instanceof InvitationRefusedError) {
+        throw await this.journal.refuse(invitation, error.refusalReason);
+      }
       if (isUniqueViolation(error, IDENTITY_UNIQUE)) {
-        throw new TenancyRuleError(
-          TENANCY_RULES.duplicate,
-          'A user with this login identity already exists.',
-          { cause: error },
-        );
+        throw await this.journal.refuse(invitation, 'identity_already_a_user', error);
       }
       throw error;
+    }
+    this.logger.info(
+      { tenantId, userId: linked.id, actorUserId: linked.id },
+      'Login identity linked by invitation',
+    );
+    return linked;
+  }
+
+  /** Uses the invitation up for the verified address, under the lock of the user's row. */
+  private async redeem(
+    tx: TenantTransaction,
+    invitation: LiveInvitation,
+    signIn: VerifiedSignIn,
+    verifiedAddress: string,
+    tokenHash: string,
+  ): Promise<{ readonly identityId: string; readonly userId: string }> {
+    const dataKey = await this.invitedKey(tx, invitation);
+    if (dataKey === undefined) {
+      throw new InvitationRefusedError('data_key_unavailable');
+    }
+    let emailHash: string;
+    try {
+      emailHash = hashInvitationAddress(dataKey, verifiedAddress);
+    } finally {
+      wipe(dataKey);
+    }
+    const found = await this.invitations.redeem(tx, {
+      issuer: signIn.issuer,
+      subject: signIn.subject,
+      tokenHash,
+      emailHash,
+    });
+    if ('refusal' in found) {
+      // Found live a moment ago: none now means another sign-in or a new invitation ended it.
+      throw new InvitationRefusedError(
+        found.refusal === 'no_live_invitation' ? 'used_meanwhile' : asRefusalReason(found.refusal),
+      );
+    }
+    return found;
+  }
+
+  /** The invitation a reference names, if it can still be accepted; otherwise the one refusal. */
+  private async liveInvitation({ tenantId, tokenHash }: InvitationRef): Promise<LiveInvitation> {
+    const found = await this.database.withTenant(tenantId, (tx) =>
+      this.invitations.find(tx, tokenHash),
+    );
+    if (found === undefined) {
+      throw this.journal.refuseUnknown(tenantId, 'no_live_invitation');
+    }
+    const known = { tenantId, invitationId: found.invitationId };
+    const { userId, organisationId, emailKeyId } = found;
+    if (found.dead !== null || organisationId === null || emailKeyId === null) {
+      throw await this.journal.refuse(known, found.dead ?? 'organisation_without_login');
+    }
+    const invitation = { ...known, userId, organisationId, emailKeyId };
+    const usable = await this.database.withScope(
+      { tenantId, partyOrgId: organisationId },
+      async (tx) => {
+        const dataKey = await this.invitedKey(tx, invitation);
+        if (dataKey !== undefined) wipe(dataKey);
+        return dataKey !== undefined;
+      },
+    );
+    if (!usable) {
+      throw await this.journal.refuse(known, 'data_key_unavailable');
+    }
+    return invitation;
+  }
+
+  /** The key the address was hashed with, or undefined once it is destroyed or lost. */
+  private async invitedKey(
+    tx: TenantTransaction,
+    { emailKeyId, userId }: LiveInvitation,
+  ): Promise<DataKey | undefined> {
+    try {
+      return await this.keys.byKeyId(tx, emailKeyId, userId);
+    } catch (error) {
+      if (error instanceof CryptoError && DEAD_KEY_REASONS.includes(error.reason)) {
+        return undefined;
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * The organisation exists and its people log in. FOR SHARE: it cannot become record-only before
+   * the caller's row, a membership or an invitation, commits.
+   */
+  private async requireLoginOrganisation(
+    tx: TenantTransaction,
+    organisationId: string,
+  ): Promise<void> {
+    const organisation = await this.organisations.findByIdLocked(tx, organisationId, 'share');
+    if (organisation === undefined) {
+      throw referenceInvalid('organisation');
+    }
+    if (isRecordOnlyOrganisation(organisation.partyTypes)) {
+      throw new TenancyRuleError(
+        TENANCY_RULES.recordOnlyParticipant,
+        'A record-only party has no users.',
+      );
     }
   }
 
@@ -158,6 +361,7 @@ export class UserService {
       if ((await this.users.softDelete(tx, userId)) === undefined) {
         throw new TenancyNotFoundError('User');
       }
+      await this.invitations.revokeLive(tx, userId);
       if (current.identityId !== null) {
         await this.users.unregisterIdentity(tx, current.identityId);
       }
@@ -196,21 +400,7 @@ export class UserService {
         if ((await this.users.findUserById(tx, fields.userId)) === undefined) {
           throw referenceInvalid('user');
         }
-        // FOR SHARE: the organisation cannot become record-only before this membership commits.
-        const organisation = await this.organisations.findByIdLocked(
-          tx,
-          fields.organisationId,
-          'share',
-        );
-        if (organisation === undefined) {
-          throw referenceInvalid('organisation');
-        }
-        if (isRecordOnlyOrganisation(organisation.partyTypes)) {
-          throw new TenancyRuleError(
-            TENANCY_RULES.recordOnlyParticipant,
-            'A record-only party has no users.',
-          );
-        }
+        await this.requireLoginOrganisation(tx, fields.organisationId);
         return this.users.insertMembership(tx, context.tenantId, context.actorUserId, fields);
       });
       this.logger.info(

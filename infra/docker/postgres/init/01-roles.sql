@@ -72,10 +72,16 @@ CREATE ROLE pm_roster_definer NOLOGIN
   NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
 GRANT pm_roster_definer TO pm_migrator;
 
+-- Owner of the functions that write and read tender membership (tender design 4.2): NOLOGIN, and it
+-- reaches tender_party only.
+CREATE ROLE pm_tender_party NOLOGIN
+  NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+GRANT pm_tender_party TO pm_migrator;
+
 SELECT format('ALTER DATABASE %I OWNER TO pm_migrator', current_database()) \gexec
-SELECT format('GRANT CONNECT ON DATABASE %I TO pm_app, pm_relay, pm_timer, pm_attachment_sweeper, pm_installation_definer, pm_notification_definer, pm_contract_definer, pm_roster_definer', current_database()) \gexec
+SELECT format('GRANT CONNECT ON DATABASE %I TO pm_app, pm_relay, pm_timer, pm_attachment_sweeper, pm_installation_definer, pm_notification_definer, pm_contract_definer, pm_roster_definer, pm_tender_party', current_database()) \gexec
 
 ALTER SCHEMA public OWNER TO pm_migrator;
 -- Defence in depth: only the schema owner may create objects, whatever the server default.
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
-GRANT USAGE ON SCHEMA public TO pm_app, pm_relay, pm_timer, pm_attachment_sweeper, pm_identity, pm_installation_definer, pm_notification_definer, pm_contract_definer, pm_roster_definer;
+GRANT USAGE ON SCHEMA public TO pm_app, pm_relay, pm_timer, pm_attachment_sweeper, pm_identity, pm_installation_definer, pm_notification_definer, pm_contract_definer, pm_roster_definer, pm_tender_party;

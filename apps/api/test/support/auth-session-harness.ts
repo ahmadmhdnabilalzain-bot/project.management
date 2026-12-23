@@ -6,6 +6,7 @@ import { Test } from '@nestjs/testing';
 import { PARAMS_PROVIDER_TOKEN } from 'nestjs-pino';
 import { AppModule } from '../../src/app.module.js';
 import { configureHttpApp, createFastifyAdapter } from '../../src/bootstrap/configure-http-app.js';
+import { INVITATION_ACCEPTANCE } from '../../src/modules/auth-session/auth-session.tokens.js';
 import { InMemorySessionStore } from '../../src/modules/auth-session/adapters/in-memory-session-store.js';
 import { KeycloakOidcClient } from '../../src/modules/auth-session/adapters/keycloak-oidc-client.js';
 import { OIDC_CLIENT } from '../../src/modules/auth-session/ports/oidc-client.port.js';
@@ -16,6 +17,7 @@ import { SessionProjectService } from '../../src/modules/auth-session/services/s
 import { FakeIdp } from '../../src/modules/auth-session/testing/fake-idp.js';
 import {
   FakeIdentities,
+  FakeInvitations,
   ISSUER,
   CLIENT_ID,
 } from '../../src/modules/auth-session/testing/flow-harness.js';
@@ -82,7 +84,9 @@ export async function startAuthApp(
         { fetch: idp.fetch },
       ),
     );
+  const invitations = new FakeInvitations(identities);
   if (database === undefined) {
+    builder.overrideProvider(INVITATION_ACCEPTANCE).useValue(invitations);
     builder.overrideProvider(SessionProjectService).useValue({
       find: () => Promise.resolve({ displayName: 'Person', locale: 'en', organisations: [] }),
     });
@@ -116,7 +120,7 @@ export async function startAuthApp(
   await configureHttpApp(app, config);
   await app.init();
   await app.getHttpAdapter().getInstance().ready();
-  return { app, store, idp, identities };
+  return { invitations, app, store, idp, identities };
 }
 
 export type StartedAuthApp = Awaited<ReturnType<typeof startAuthApp>>;

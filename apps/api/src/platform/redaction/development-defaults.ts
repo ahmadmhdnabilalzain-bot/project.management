@@ -7,6 +7,7 @@ export const DEV_DEFAULT_PASSWORDS: ReadonlySet<string> = new Set([
   'pm_app_dev',
   'pm_migrator_dev',
   'pm_relay_dev',
+  'pm_timer_dev',
   'pm_attachment_sweeper_dev',
   'postgres_dev',
 ]);

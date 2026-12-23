@@ -11,3 +11,4 @@ export * from './rollup.js';
 export * from './schedule.js';
 export * from './tree.js';
 export * from './weights.js';
+export * from './working-day-index.js';

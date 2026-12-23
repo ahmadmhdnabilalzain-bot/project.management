@@ -1,6 +1,9 @@
 import { z } from 'zod';
-import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
 import type { RouteContract } from '../route-contract.js';
+import { previewInvitationRoute, startInvitationRoute } from './invitation.js';
+import { problem, redirect, route } from './route-helpers.js';
+
+export * from './invitation.js';
 
 /**
  * Browser session endpoints (ADR-0011 D1, D12). The API serves them under its
@@ -20,6 +23,7 @@ export const LOGIN_FAILED_CODES = [
   'TOKEN_EXCHANGE_FAILED',
   'ID_TOKEN_INVALID',
   'IDENTITY_NOT_LINKED',
+  'INVITATION_INVALID',
   'STEP_UP_NOT_SATISFIED',
   'LOGIN_BUSY',
   'RATE_LIMITED',
@@ -113,15 +117,6 @@ export type SessionListResponse = z.infer<typeof sessionListResponseSchema>;
 
 export const revokeSessionsResponseSchema = z.object({ revoked: z.number().int().min(0) });
 export type RevokeSessionsResponse = z.infer<typeof revokeSessionsResponseSchema>;
-
-const problem = (description: string) => ({
-  description,
-  schema: problemDetailsSchema,
-  contentType: PROBLEM_CONTENT_TYPE,
-});
-const redirect = (description: string) => ({ description, schema: z.null() });
-
-const route = <const T extends RouteContract>(contract: T): T => contract;
 
 export const loginRoute = route({
   operationId: 'startLogin',
@@ -273,10 +268,10 @@ export const chooseOrganisationRoute = route({
   request: { body: chooseOrganisationBodySchema },
   responses: {
     200: { description: 'Chosen.', schema: chooseOrganisationBodySchema },
+    400: problem('The body is not valid.'),
     401: problem('Not signed in.'),
     403: problem('CSRF checks failed.'),
     404: problem('Not one of the caller companies.'),
-    422: problem('The body is not valid.'),
     429: problem('Too many requests.'),
     503: problem('The service is unavailable.'),
   },
@@ -298,6 +293,8 @@ export const backchannelLogoutRoute = route({
 });
 
 export const AUTH_ROUTES: readonly RouteContract[] = [
+  previewInvitationRoute,
+  startInvitationRoute,
   listProjectsRoute,
   getProjectRoute,
   chooseOrganisationRoute,

@@ -171,6 +171,14 @@ export const invitationTokenSchema = z
   .string()
   .regex(INVITATION_TOKEN_PATTERN, 'Invalid invitation token');
 
+const EMAIL_MAX_LENGTH = 254;
+
+/** Who is invited: the organisation they act for, and the address the sign-in must prove. */
+export const inviteUserSchema = z.strictObject({
+  organisationId: z.uuid(),
+  address: z.string().trim().max(EMAIL_MAX_LENGTH).pipe(z.email()),
+});
+
 export const userSchema = z.object({
   id: idSchema,
   tenantId: idSchema,

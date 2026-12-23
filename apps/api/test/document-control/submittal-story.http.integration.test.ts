@@ -1,0 +1,256 @@
+/**
+ * The demo story end to end: a signed-in engineer sends material for review, the contractor checks
+ * it, the consultant sends it back with a code and a comment. Real application, real sessions, the
+ * real decision route; only the identity provider and the uploaded bytes are stand-ins.
+ */
+import { randomUUID } from 'node:crypto';
+import type { SubmittalDetail } from '@pm/contracts';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { DEFAULT_SUBMITTAL_CHAIN } from '../../src/modules/document-control/submittals/domain/review-chain.js';
+import { TemplateRepository } from '../../src/modules/platform/workflow/index.js';
+import { IDS, startGrantsFixture, type GrantsFixture } from '../grants/grants-fixture.js';
+import {
+  Browser,
+  closeAuthApps,
+  ISSUER,
+  ORIGIN,
+  startAuthApp,
+  type StartedAuthApp,
+} from '../support/auth-session-harness.js';
+
+const PEOPLE = {
+  engineer: { org: IDS.contractor, role: 'site_engineer' },
+  checker: { org: IDS.contractor, role: 'contractor_document_controller' },
+  resident: { org: IDS.consultant, role: 'resident_engineer' },
+} as const;
+type Person = keyof typeof PEOPLE;
+
+const BASE = `/api/v1/projects/${IDS.projectA1}`;
+const COMMENT = 'Add the slip resistance test report and resubmit.';
+const FILE_BYTES = 2048;
+
+let fixture: GrantsFixture;
+let app: StartedAuthApp;
+const users = new Map<Person, string>();
+const browsers = new Map<Person, Browser>();
+
+const run = (text: string, values: unknown[]) => fixture.postgres.adminPool.query(text, values);
+
+/** A person of a company already on the project, with a sign-in and one role. */
+async function seat(name: Person): Promise<void> {
+  const { org, role } = PEOPLE[name];
+  const [identity, userId, memberId] = [randomUUID(), randomUUID(), randomUUID()];
+  users.set(name, userId);
+  await run(`insert into identity (identity_id, issuer, subject) values ($1, $2, $3)`, [
+    identity,
+    ISSUER,
+    name,
+  ]);
+  await run(
+    `insert into users (id, tenant_id, identity_id, display_name) values ($1, $2, $3, $4)`,
+    [userId, IDS.tenantA, identity, name],
+  );
+  await run(`insert into identity_tenant (identity_id, tenant_id) values ($1, $2)`, [
+    identity,
+    IDS.tenantA,
+  ]);
+  await run(
+    `insert into memberships (tenant_id, user_id, organisation_id, status)
+     values ($1, $2, $3, 'active')`,
+    [IDS.tenantA, userId, org],
+  );
+  await run(
+    `insert into project_members (id, tenant_id, project_id, user_id, participant_id)
+     select $1, tenant_id, project_id, $2, id from participants
+      where project_id = $3 and organisation_id = $4`,
+    [memberId, userId, IDS.projectA1, org],
+  );
+  await run(
+    // An engineer's rights reach the disciplines and places named on the seat; none means none.
+    `insert into project_member_roles (tenant_id, project_member_id, role_key, abac_conditions)
+     values ($1, $2, $3, '{"disciplines": "all", "locations": "all"}')`,
+    [IDS.tenantA, memberId, role],
+  );
+}
+
+beforeAll(async () => {
+  fixture = await startGrantsFixture({ poolMax: 4 });
+  // Submittals are construction work: the stage gate keeps them closed before the project is there.
+  await run(
+    `insert into project_stage_transitions
+       (tenant_id, project_id, from_stage, to_stage, reason_code, reason, evidence_kind,
+        evidence_id)
+     values ($1, $2, 'appointment', 'construction', 'opening', 'On site', 'contract',
+       gen_random_uuid())`,
+    [IDS.tenantA, IDS.projectA1],
+  );
+  await fixture.asParty(IDS.contractor, (tx) =>
+    new TemplateRepository().publish(tx, {
+      tenantId: IDS.tenantA,
+      templateKey: '02.submittal_review',
+      definition: DEFAULT_SUBMITTAL_CHAIN,
+      publishedBy: null,
+    }),
+  );
+  app = await startAuthApp({}, undefined, fixture.database);
+  for (const name of Object.keys(PEOPLE) as Person[]) {
+    await seat(name);
+    const browser = new Browser(app);
+    await browser.signIn(name);
+    browsers.set(name, browser);
+  }
+});
+
+afterAll(async () => {
+  await closeAuthApps();
+  await fixture.stop();
+});
+
+function call(
+  who: Person,
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+  path: string,
+  options: { body?: object; version?: number } = {},
+) {
+  const browser = browsers.get(who);
+  if (browser === undefined) throw new Error(`${who} is not signed in`);
+  const headers = {
+    'x-pm-csrf': '1',
+    origin: ORIGIN,
+    // A key is a quoted string (conventions section 4).
+    ...(method === 'POST' ? { 'idempotency-key': `"${randomUUID()}"` } : {}),
+    ...(options.version === undefined ? {} : { 'if-match': `"${String(options.version)}"` }),
+  };
+  return browser.request(
+    method,
+    `${BASE}${path}`,
+    method === 'GET' ? {} : headers,
+    undefined,
+    options.body,
+  );
+}
+
+async function read(who: Person, id: string): Promise<SubmittalDetail> {
+  const response = await call(who, 'GET', `/submittals/${id}`);
+  expect(response.statusCode, response.body).toBe(200);
+  return response.json<SubmittalDetail>();
+}
+
+/** What an upload and a clean scan leave behind, by the engineer. */
+async function uploaded(revisionId: string): Promise<string> {
+  const id = randomUUID();
+  await run(
+    `insert into grt_attachments (id, tenant_id, project_id, record_type, record_id,
+       uploaded_org_id, uploaded_by, original_filename, declared_content_type, size_bytes,
+       storage_key)
+     values ($1, $2, $3, 'submittal_revision', $4, $5, $6, 'a.pdf', 'application/pdf', $7, $8)`,
+    [
+      id,
+      IDS.tenantA,
+      IDS.projectA1,
+      revisionId,
+      IDS.contractor,
+      users.get('engineer'),
+      FILE_BYTES,
+      `test/protected-${id}`,
+    ],
+  );
+  await run(`update grt_attachments set status = 'quarantined', sha256 = $2 where id = $1`, [
+    id,
+    'a'.repeat(64),
+  ]);
+  await run(`update grt_attachments set status = 'clean' where id = $1`, [id]);
+  return id;
+}
+
+async function decide(who: Person, id: string, body: object) {
+  const open = (await read(who, id)).reviewSteps.find((step) => step.status === 'open');
+  if (open === undefined) throw new Error('No open step to decide.');
+  const response = await call(who, 'POST', `/workflow/steps/${open.stepId}/decisions`, {
+    body,
+    version: open.rowVersion,
+  });
+  expect(response.statusCode, response.body).toBe(200);
+}
+
+describe('a material submittal, from draft to sent back', () => {
+  it('goes through the contractor to the consultant and returns with code C', async () => {
+    const created = await call('engineer', 'POST', '/submittals', {
+      body: {
+        kind: 'mas',
+        titleEn: 'Lobby floor stone',
+        disciplineCode: 'ARC',
+        specSection: '09 30 00',
+        countryOfOrigin: 'AE',
+      },
+    });
+    expect(created.statusCode, created.body).toBe(201);
+    const { id, revisionId } = created.json<SubmittalDetail>();
+
+    for (const role of ['datasheet', 'compliance_statement']) {
+      const { rowVersion } = await read('engineer', id);
+      const named = await call(
+        'engineer',
+        'PUT',
+        `/submittals/${id}/files/${await uploaded(revisionId)}`,
+        { body: { role }, version: rowVersion },
+      );
+      expect(named.statusCode, named.body).toBe(200);
+    }
+    const sent = await call('engineer', 'POST', `/submittals/${id}/submit`, {
+      version: (await read('engineer', id)).rowVersion,
+    });
+    expect(sent.statusCode, sent.body).toBe(200);
+    expect((await call('resident', 'GET', `/submittals/${id}`)).statusCode).toBe(404);
+
+    await decide('checker', id, { outcome: 'approved' });
+    expect(
+      (await read('resident', id)).reviewSteps.at(-1)?.choices.map((c) => c.outcomeCode),
+    ).toEqual(['A', 'B', 'C', 'D']);
+    expect((await read('engineer', id)).state).toBe('in_review');
+
+    await decide('resident', id, { outcome: 'revise_and_resubmit', comment: COMMENT });
+
+    const back = await read('engineer', id);
+    expect(back).toMatchObject({ state: 'returned', outcomeCode: 'C', workMayProceed: false });
+    expect(back.reviewSteps.at(-1)).toMatchObject({
+      organisationId: IDS.consultant,
+      outcomeCode: 'C',
+      comment: COMMENT,
+    });
+  });
+});
+
+describe('a draft in a real session', () => {
+  it('is edited, gets and loses a file, and shows in its company register alone', async () => {
+    const created = await call('engineer', 'POST', '/submittals', {
+      body: { kind: 'mas', titleEn: 'Skirting' },
+    });
+    const { id, revisionId, rowVersion } = created.json<SubmittalDetail>();
+    const listed = async (who: Person) => {
+      const response = await call(who, 'GET', '/submittals');
+      expect(response.statusCode, response.body).toBe(200);
+      return response.json<{ data: { id: string }[] }>().data.map((row) => row.id);
+    };
+
+    const edited = await call('engineer', 'PATCH', `/submittals/${id}`, {
+      body: { titleEn: 'Stone skirting' },
+      version: rowVersion,
+    });
+    expect(edited.statusCode, edited.body).toBe(200);
+    const file = await uploaded(revisionId);
+    const named = await call('engineer', 'PUT', `/submittals/${id}/files/${file}`, {
+      body: { role: 'datasheet' },
+      version: edited.json<SubmittalDetail>().rowVersion,
+    });
+    expect(named.statusCode, named.body).toBe(200);
+    const removed = await call('engineer', 'DELETE', `/submittals/${id}/files/${file}`, {
+      version: named.json<SubmittalDetail>().rowVersion,
+    });
+    expect(removed.statusCode, removed.body).toBe(200);
+    expect(removed.json<SubmittalDetail>().files).toEqual([]);
+
+    expect(await listed('engineer')).toContain(id);
+    expect(await listed('resident')).not.toContain(id);
+  });
+});

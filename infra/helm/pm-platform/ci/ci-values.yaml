@@ -28,6 +28,10 @@ database:
     secretRef:
       name: pm-db-relay
       key: EVENTS_RELAY_DATABASE_URL
+  timer:
+    secretRef:
+      name: pm-db-timer
+      key: WORKFLOW_TIMER_DATABASE_URL
 
 events:
   signingKey:

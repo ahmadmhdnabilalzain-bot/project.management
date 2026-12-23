@@ -280,6 +280,7 @@ An instrument is created only through the typed factory with the attributes belo
 | `bullmq_job_count` | `pm.queue`, `pm.state` | consumers times 4 |
 | `workflow_timers_blocked_total` | none | 1 |
 | `workflow_timers_parked_total` | none | 1 |
+| `pm.workflow.timers.oldest_due_seconds` (added 2026-12-23): seconds the first due workflow timer has waited, read at each export and not by the job; a parked, backing-off or switched-off one is not waiting | none | 1 |
 | `events_consumer_outcomes_total` | `pm.consumer`, `pm.outcome` | consumers times 4 |
 | `events_consumer_failures_total` | `pm.consumer`, `pm.event.type`, `pm.reason` | bounded: each value comes from a closed set (consumer registry, event catalogue, the reason codes in ADR-0013 D9), and a consumer handles only the event types it subscribes to. Slice 4's budget test checks the count, and the limit is set to 5,000 for this instrument |
 | `pm.email.send.duration`, `pm.email.send.count` | `pm.email.outcome` | 4 |
@@ -287,6 +288,7 @@ An instrument is created only through the typed factory with the attributes belo
 | `pm.tenant.requests`, `pm.tenant.rate_limited` | `pm.tenant.bucket` | 16 |
 | `pm.rate_limit.rejections` | `pm.route.class` | 4 |
 | `pm.auth.failures` | none | 1 |
+| `pm.auth.invitation.refused` (added 2026-12-23 for invitation acceptance) | `pm.invitation.refusal` (the closed list of refusal reasons in the code) | 15 |
 | `pm.jobs.run.duration` (recurring jobs of the worker, ADR-0013 Amendment 3) | `pm.job`, `pm.job.outcome` | jobs times 4 |
 | `pm.auth.refresh` (added 2026-12-22 for ADR-0011 D5) | `pm.refresh.result` (`ok`, `invalid_grant`, `unavailable`) | 3 |
 | `pm.attachments.orphan_sweep.objects` | `pm.sweep.outcome` | 3 |

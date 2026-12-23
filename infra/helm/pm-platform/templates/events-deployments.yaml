@@ -109,6 +109,20 @@ spec:
                 secretKeyRef:
                   name: {{ $.Values.database.app.secretRef.name }}
                   key: {{ $.Values.database.app.secretRef.key }}
+            # The timer job's own login: it only lists due timers.
+            - name: WORKFLOW_TIMERS
+              value: {{ ternary "on" "off" $cfg.workflowTimers | quote }}
+            {{- if $cfg.workflowTimers }}
+            - name: WORKFLOW_TIMER_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $.Values.database.timer.secretRef.name }}
+                  key: {{ $.Values.database.timer.secretRef.key }}
+            {{- end }}
+            {{- with $cfg.deemedWithholdBefore }}
+            - name: WORKFLOW_DEEMED_WITHHOLD_BEFORE
+              value: {{ . | quote }}
+            {{- end }}
             # Public keys, so plain values: the active one and every one not yet retired.
             - name: EVENTS_VERIFY_PUBLIC_KEYS
               value: {{ $.Values.events.verifyPublicKeys | quote }}
