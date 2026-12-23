@@ -3,6 +3,7 @@ import {
   blockerStatusChangedV1,
   companyAdministratorInvitedV1,
   projectSeatRemovedByHostV1,
+  companyInvitationRenewedV1,
   participantActivatedV1,
   workflowClosedV1,
   workflowReturnedV1,
@@ -40,6 +41,7 @@ describe('registeredConsumers', () => {
       meetingChangedV1.type,
       companyAdministratorInvitedV1.type,
       projectSeatRemovedByHostV1.type,
+      companyInvitationRenewedV1.type,
     ]);
   });
 

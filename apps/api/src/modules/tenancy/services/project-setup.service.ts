@@ -7,6 +7,7 @@
  */
 import { Inject, Injectable } from '@nestjs/common';
 import { PROBLEM_CODES, projectSeatRemovedByHostV1 } from '@pm/contracts';
+import { isMoneyRole, ROLE_IDS, type RoleId } from '@pm/policy';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import { Database } from '../../../platform/database/database.js';
@@ -46,6 +47,8 @@ import { OpenReviewSteps } from './open-review-steps.js';
 import { ParticipantService } from './participant.service.js';
 import { ProjectMemberService } from './project-member.service.js';
 
+const isRole = (key: string): key is RoleId => (ROLE_IDS as readonly string[]).includes(key);
+
 const PROJECTS = cursorList('project-register', 'id');
 const PARTICIPATIONS = cursorList('project-register-participants', 'id');
 const SEATS = cursorList('project-register-seats', 'projectMemberId');
@@ -78,7 +81,10 @@ function requireOwnCompany(actor: PeopleActor, organisationId: string, what: str
 }
 
 /** What is done to a seat: made, ended, or a role given or taken. */
-type SeatAct = 'seat' | 'unseat' | 'role';
+type SeatAct = 'seat' | 'unseat' | 'give' | 'take';
+
+/** A key that is no seat role is refused later, by the assignment itself. */
+const opensMoney = (roleKey: string): boolean => isRole(roleKey) && isMoneyRole(roleKey);
 
 function requireHostAdmin(actor: PeopleActor): void {
   if (!actor.isHostAdmin) {
@@ -310,6 +316,7 @@ export class ProjectSetupService {
       actor,
       { organisationId: participant.organisationId, userId },
       'seat',
+      roles.map((role) => role.roleKey),
     );
     const member = await this.members.addMemberIn(tx, context, { participantId, userId });
     for (const role of roles) {
@@ -343,7 +350,7 @@ export class ProjectSetupService {
       projectId,
       projectMemberId,
     );
-    await this.requireMayAct(tx, actor, { organisationId, userId: seat.userId }, 'role');
+    await this.requireMayAct(tx, actor, { organisationId, userId: seat.userId }, 'give', [roleKey]);
     await this.members.assignRoleIn(
       tx,
       { tenantId: actor.tenantId, actorUserId: actor.userId },
@@ -364,6 +371,7 @@ export class ProjectSetupService {
     projectMemberId: string,
     roleKey: string,
   ): Promise<void> {
+    await this.requireNoOpenStep(actor, projectId, projectMemberId);
     await this.database.withTenant(actor.tenantId, async (tx) => {
       const { seat, organisationId } = await this.requireOwnSeat(
         tx,
@@ -371,7 +379,8 @@ export class ProjectSetupService {
         projectId,
         projectMemberId,
       );
-      await this.requireMayAct(tx, actor, { organisationId, userId: seat.userId }, 'role');
+      const subject = { organisationId, userId: seat.userId };
+      await this.requireMayAct(tx, actor, subject, 'take', [roleKey]);
       if (!(await this.setup.deleteRole(tx, projectMemberId, roleKey))) {
         throw new TenancyNotFoundError('Role');
       }
@@ -389,15 +398,7 @@ export class ProjectSetupService {
    * administrator may not while the person alone can act on an open review step.
    */
   async removeSeat(actor: PeopleActor, projectId: string, projectMemberId: string): Promise<void> {
-    if (!actor.isHostCompany) {
-      // Read first: the open steps are read in the company's own scope of the project.
-      const held = await this.database.withTenant(actor.tenantId, (tx) =>
-        this.requireOwnSeat(tx, actor, projectId, projectMemberId),
-      );
-      await this.openSteps.requireNoneOnSeats(actor.tenantId, actor.orgId, [
-        { projectId, participantId: held.seat.participantId, userId: held.seat.userId },
-      ]);
-    }
+    await this.requireNoOpenStep(actor, projectId, projectMemberId);
     await this.database.withTenant(actor.tenantId, async (tx) => {
       const { seat, organisationId } = await this.requireOwnSeat(
         tx,
@@ -429,18 +430,39 @@ export class ProjectSetupService {
     });
   }
 
+  /** For a company's own administrator: taking a role, or the seat, strands no review step. */
+  private async requireNoOpenStep(
+    actor: PeopleActor,
+    projectId: string,
+    projectMemberId: string,
+  ): Promise<void> {
+    if (actor.isHostCompany) return;
+    // Read first: the open steps are read in the company's own scope of the project.
+    const held = await this.database.withTenant(actor.tenantId, (tx) =>
+      this.requireOwnSeat(tx, actor, projectId, projectMemberId),
+    );
+    await this.openSteps.requireNoneOnSeats(actor.tenantId, actor.orgId, [
+      { projectId, participantId: held.seat.participantId, userId: held.seat.userId },
+    ]);
+  }
+
   /** Who seats whom, and nobody their own roles but for the one exception (RULINGS 32). */
   private async requireMayAct(
     tx: TenantTransaction,
     actor: PeopleActor,
     subject: { readonly organisationId: string; readonly userId: string },
     act: SeatAct,
+    roleKeys: readonly string[] = [],
   ): Promise<{ soleAdministrator: boolean }> {
     const { organisationId, userId } = subject;
     const isSelf = userId === actor.userId;
+    const gives = act === 'seat' || act === 'give';
+    const money = roleKeys.some(opensMoney);
     if (!actor.isHostCompany) {
       if (isSelf) throw ownRoleRefused();
-      if (await this.setup.isAdministratorOf(tx, organisationId, userId)) {
+      // Between administrators of one company only money roles pass: the host cannot give them.
+      const moneyOnly = act !== 'unseat' && money && roleKeys.every(opensMoney);
+      if (!moneyOnly && (await this.setup.isAdministratorOf(tx, organisationId, userId))) {
         throw refused("The host's administrator seats a company's administrators.");
       }
       return { soleAdministrator: false };
@@ -448,19 +470,22 @@ export class ProjectSetupService {
     requireHostAdmin(actor);
     if (isSelf) {
       // Or a small client is stuck: the only administrator may seat themselves in the host.
-      if (act === 'role' || organisationId !== actor.orgId) throw ownRoleRefused();
+      if (act !== 'seat' && act !== 'unseat') throw ownRoleRefused();
+      if (organisationId !== actor.orgId || (gives && money)) throw ownRoleRefused();
       await lockMembers(tx, organisationId);
       if (await this.setup.hasOtherHostAdministrator(tx, organisationId, userId)) {
         throw ownRoleRefused();
       }
       return { soleAdministrator: true };
     }
-    const isOthersOrdinaryPerson =
-      organisationId !== actor.orgId &&
-      !(await this.setup.isAdministratorOf(tx, organisationId, userId));
-    // Taking the whole seat away stays open to the host, whoever the person is.
-    if (isOthersOrdinaryPerson && act !== 'unseat') {
-      throw refused("A company's own administrator seats its people and gives them roles.");
+    if (organisationId !== actor.orgId) {
+      // Taking the whole seat away stays open to the host, whoever the person is.
+      if (act !== 'unseat' && !(await this.setup.isAdministratorOf(tx, organisationId, userId))) {
+        throw refused("A company's own administrator seats its people and gives them roles.");
+      }
+      if (gives && money) {
+        throw refused("Only the company's own administrator gives a role that opens money.");
+      }
     }
     return { soleAdministrator: false };
   }

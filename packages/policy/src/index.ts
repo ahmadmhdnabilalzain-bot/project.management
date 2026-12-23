@@ -1,4 +1,5 @@
 export { decide } from './decide.js';
+export { isMoneyRole } from './money-roles.js';
 export { heldPermissions } from './held-permissions.js';
 export {
   COMPANY_ONLY_ROLE_IDS,

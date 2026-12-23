@@ -2,7 +2,11 @@
  * What a company's administrators are told about their own company (P-INSTALL). The host decides
  * who may sign in; it does not do so unseen.
  */
-import { companyAdministratorInvitedV1, projectSeatRemovedByHostV1 } from '@pm/contracts';
+import {
+  companyAdministratorInvitedV1,
+  companyInvitationRenewedV1,
+  projectSeatRemovedByHostV1,
+} from '@pm/contracts';
 import { and, eq, isNotNull, isNull, ne } from 'drizzle-orm';
 import {
   memberships,
@@ -96,6 +100,35 @@ export const projectSeatRemovedByHostNotification = defineNotificationType({
     record: {
       type: 'organisation',
       id: projectSeatRemovedByHostV1.payload.parse(event.payload).organisation_id,
+    },
+    params: {},
+  }),
+});
+
+export const companyInvitationRenewedNotification = defineNotificationType({
+  typeKey: 'tenancy.invitation_renewed',
+  class: 'outcome',
+  urgency: 'normal',
+  eventName: companyInvitationRenewedV1.type,
+  params: {},
+  messages: {
+    en: { title: 'An invitation into your company was sent again' },
+    ar: { title: 'أُعيد إرسال دعوة للانضمام إلى شركتكم' },
+  },
+  reason: 'company_administrator',
+  recipients: async ({ tx, event }) => {
+    const { organisation_id: organisationId, user_id: invited } =
+      companyInvitationRenewedV1.payload.parse(event.payload);
+    const actor = event.envelope.actor.id;
+    const found = await administrators(tx, organisationId, {
+      not: actor === null ? [invited] : [invited, actor],
+    });
+    return found.map(({ userId }) => ({ userId, organisationId }));
+  },
+  content: (event) => ({
+    record: {
+      type: 'organisation',
+      id: companyInvitationRenewedV1.payload.parse(event.payload).organisation_id,
     },
     params: {},
   }),
