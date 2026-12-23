@@ -1,0 +1,210 @@
+import { and, asc, count, desc, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
+import { grtAttachments } from '../../../platform/database/schema/attachments.js';
+import { organisations } from '../../../platform/database/schema/organisations.js';
+import { participants } from '../../../platform/database/schema/participants.js';
+import { users } from '../../../platform/database/schema/users.js';
+import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import { submittalRevisions } from '../submittals/submittal.schema.js';
+import { subcontractorContacts, submittalSendFiles, submittalSends } from './send.schema.js';
+
+export type ContactRow = typeof subcontractorContacts.$inferSelect;
+export type SendRow = typeof submittalSends.$inferSelect;
+export type SendFileRow = typeof submittalSendFiles.$inferSelect;
+
+export interface ContactWithNames extends ContactRow {
+  readonly subcontractorName: string;
+  readonly addedByName: string;
+  readonly confirmedByName: string | null;
+}
+
+export interface SendWithNames extends SendRow {
+  readonly revisionNo: number;
+  readonly contactName: string;
+  readonly subcontractorName: string;
+  readonly sentByName: string;
+}
+
+export interface StoredFile {
+  readonly attachmentId: string;
+  readonly sha256: string;
+  readonly sizeBytes: number;
+  readonly filename: string;
+  readonly storageKey: string;
+}
+
+/** Row security keeps every statement to the company the transaction is bound to. */
+export class SendRepository {
+  async contacts(
+    tx: TenantTransaction,
+    projectId: string,
+    filter: { readonly organisationId?: string; readonly id?: string } = {},
+  ): Promise<ContactWithNames[]> {
+    const added = alias(users, 'added_by');
+    const confirmed = alias(users, 'confirmed_by_user');
+    const rows = await tx
+      .select({
+        contact: subcontractorContacts,
+        subcontractorName: organisations.legalNameEn,
+        addedByName: added.displayName,
+        confirmedByName: confirmed.displayName,
+      })
+      .from(subcontractorContacts)
+      .innerJoin(organisations, eq(organisations.id, subcontractorContacts.subcontractorOrgId))
+      .innerJoin(added, eq(added.id, subcontractorContacts.createdBy))
+      .leftJoin(confirmed, eq(confirmed.id, subcontractorContacts.confirmedBy))
+      .where(
+        and(
+          eq(subcontractorContacts.projectId, projectId),
+          filter.organisationId === undefined
+            ? undefined
+            : eq(subcontractorContacts.subcontractorOrgId, filter.organisationId),
+          filter.id === undefined ? undefined : eq(subcontractorContacts.id, filter.id),
+        ),
+      )
+      .orderBy(asc(organisations.legalNameEn), asc(subcontractorContacts.name));
+    return rows.map(({ contact, ...names }) => ({ ...contact, ...names }));
+  }
+
+  /** Holds the row, so that two changes of one contact follow each other. */
+  async lockContact(tx: TenantTransaction, projectId: string, id: string) {
+    const [row] = await tx
+      .select()
+      .from(subcontractorContacts)
+      .where(
+        and(eq(subcontractorContacts.projectId, projectId), eq(subcontractorContacts.id, id)),
+      )
+      .for('update');
+    return row ?? null;
+  }
+
+  /** `false`: the company already holds this address. */
+  async insertContact(
+    tx: TenantTransaction,
+    row: typeof subcontractorContacts.$inferInsert,
+  ): Promise<boolean> {
+    const inserted = await tx
+      .insert(subcontractorContacts)
+      .values(row)
+      .onConflictDoNothing()
+      .returning({ id: subcontractorContacts.id });
+    return inserted.length === 1;
+  }
+
+  async updateContact(
+    tx: TenantTransaction,
+    id: string,
+    changes: Partial<typeof subcontractorContacts.$inferInsert>,
+  ): Promise<void> {
+    await tx
+      .update(subcontractorContacts)
+      .set({ ...changes, rowVersion: sql`${subcontractorContacts.rowVersion} + 1` })
+      .where(eq(subcontractorContacts.id, id));
+  }
+
+  /** A company on the project that has no login: whom the main contractor acts for (L-061). */
+  async isRecordOnlyParty(tx: TenantTransaction, projectId: string, orgId: string) {
+    const rows = await tx
+      .select({ id: participants.id })
+      .from(participants)
+      .where(
+        and(
+          eq(participants.projectId, projectId),
+          eq(participants.organisationId, orgId),
+          eq(participants.accessMode, 'record_only'),
+          eq(participants.status, 'active'),
+          isNull(participants.deletedAt),
+        ),
+      );
+    return rows.length > 0;
+  }
+
+  /** The subcontractor a revision names, or null. */
+  async subcontractorOf(tx: TenantTransaction, revisionId: string): Promise<string | null> {
+    const [row] = await tx
+      .select({ org: submittalRevisions.subcontractorOrgId })
+      .from(submittalRevisions)
+      .where(eq(submittalRevisions.id, revisionId));
+    return row?.org ?? null;
+  }
+
+  /** The stored files behind these attachments of a revision that are ready to be read. */
+  async files(
+    tx: TenantTransaction,
+    attachmentIds: readonly string[],
+  ): Promise<readonly StoredFile[]> {
+    if (attachmentIds.length === 0) return [];
+    const rows = await tx
+      .select()
+      .from(grtAttachments)
+      .where(and(inArray(grtAttachments.id, [...attachmentIds]), eq(grtAttachments.status, 'clean')));
+    return rows.flatMap((row) =>
+      row.sha256 === null || row.sizeBytes === null
+        ? []
+        : [
+            {
+              attachmentId: row.id,
+              sha256: row.sha256,
+              sizeBytes: row.sizeBytes,
+              filename: row.originalFilename,
+              storageKey: row.storageKey,
+            },
+          ],
+    );
+  }
+
+  async sentSince(tx: TenantTransaction, orgId: string, since: Date): Promise<number> {
+    const [row] = await tx
+      .select({ sends: count() })
+      .from(submittalSends)
+      .where(and(eq(submittalSends.ownerOrgId, orgId), gt(submittalSends.createdAt, since)));
+    return row?.sends ?? 0;
+  }
+
+  async insertSend(
+    tx: TenantTransaction,
+    send: typeof submittalSends.$inferInsert,
+    files: readonly (typeof submittalSendFiles.$inferInsert)[],
+  ): Promise<void> {
+    await tx.insert(submittalSends).values(send);
+    await tx.insert(submittalSendFiles).values([...files]);
+  }
+
+  async sends(
+    tx: TenantTransaction,
+    filter: { readonly submittalId?: string; readonly id?: string },
+  ): Promise<SendWithNames[]> {
+    const rows = await tx
+      .select({
+        send: submittalSends,
+        revisionNo: submittalRevisions.revisionNo,
+        contactName: subcontractorContacts.name,
+        subcontractorName: organisations.legalNameEn,
+        sentByName: users.displayName,
+      })
+      .from(submittalSends)
+      .innerJoin(submittalRevisions, eq(submittalRevisions.id, submittalSends.revisionId))
+      .innerJoin(subcontractorContacts, eq(subcontractorContacts.id, submittalSends.contactId))
+      .innerJoin(organisations, eq(organisations.id, subcontractorContacts.subcontractorOrgId))
+      .innerJoin(users, eq(users.id, submittalSends.sentBy))
+      .where(
+        and(
+          filter.submittalId === undefined
+            ? undefined
+            : eq(submittalSends.submittalId, filter.submittalId),
+          filter.id === undefined ? undefined : eq(submittalSends.id, filter.id),
+        ),
+      )
+      .orderBy(desc(submittalSends.createdAt), desc(submittalSends.id));
+    return rows.map(({ send, ...names }) => ({ ...send, ...names }));
+  }
+
+  async filesOf(tx: TenantTransaction, sendIds: readonly string[]): Promise<SendFileRow[]> {
+    if (sendIds.length === 0) return [];
+    return tx
+      .select()
+      .from(submittalSendFiles)
+      .where(inArray(submittalSendFiles.sendId, [...sendIds]))
+      .orderBy(asc(submittalSendFiles.filename));
+  }
+}

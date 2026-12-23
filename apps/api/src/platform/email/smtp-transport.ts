@@ -1,0 +1,60 @@
+import nodemailer from 'nodemailer';
+import type { MailServerConfig } from '../../config/mail-config.js';
+import type { EmailOutcome, EmailTransport } from './email-transport.js';
+
+const CONNECT_TIMEOUT_MS = 10_000;
+const SOCKET_TIMEOUT_MS = 30_000;
+
+/** What a failed send means, by the reply classes of RFC 5321. */
+export function outcomeOf(error: unknown): Exclude<EmailOutcome, 'accepted'> {
+  const { responseCode, command } = (error ?? {}) as { responseCode?: number; command?: string };
+  if (responseCode === undefined || responseCode < 500) return 'unavailable';
+  // 530 and 535 are about our own login, not about the message: an operator can mend them.
+  if (responseCode === 530 || responseCode === 535) return 'unavailable';
+  return command === 'RCPT TO' ? 'address_refused' : 'refused';
+}
+
+export function smtpTransport(server: MailServerConfig): EmailTransport {
+  return {
+    send: async (message, signal) => {
+      signal.throwIfAborted();
+      const transport = nodemailer.createTransport({
+        host: server.host,
+        port: server.port,
+        secure: server.secure,
+        // A document never travels in clear.
+        requireTLS: !server.secure,
+        ...(server.auth === null ? {} : { auth: server.auth }),
+        connectionTimeout: CONNECT_TIMEOUT_MS,
+        socketTimeout: SOCKET_TIMEOUT_MS,
+        disableFileAccess: true,
+        disableUrlAccess: true,
+      });
+      const abort = () => {
+        transport.close();
+      };
+      signal.addEventListener('abort', abort, { once: true });
+      try {
+        await transport.sendMail({
+          from: server.from,
+          to: [{ name: '', address: message.to }],
+          subject: message.subject,
+          text: message.text,
+          messageId: message.messageId,
+          attachments: message.attachments.map((file) => ({
+            filename: file.filename,
+            contentType: file.contentType,
+            content: Buffer.from(file.content),
+          })),
+        });
+        return 'accepted';
+      } catch (error) {
+        // Never the error itself: a server's reply often repeats the address.
+        return outcomeOf(error);
+      } finally {
+        signal.removeEventListener('abort', abort);
+        transport.close();
+      }
+    },
+  };
+}
