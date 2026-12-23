@@ -103,6 +103,12 @@ export const outboxEvent = pgTable(
       to: 'pm_app',
       withCheck: sql`${table.tenantId} = ${currentTenantId}`,
     }),
+    // The schema owner, filling an installation's lists (P-INSTALL), for the bound tenant.
+    pgPolicy('operator_insert', {
+      for: 'insert',
+      to: 'pm_migrator',
+      withCheck: sql`${table.tenantId} = ${currentTenantId}`,
+    }),
     // Relay role: reads and leases every tenant's rows. Its reach is this table only (no other grant).
     pgPolicy('relay_select', { for: 'select', to: 'pm_relay', using: sql`true` }),
     pgPolicy('relay_update', {

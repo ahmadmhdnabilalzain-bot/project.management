@@ -187,7 +187,7 @@
     },
     "confirm": {
       "submit": "It is sent to the first reviewer. You cannot change it while it is in review.",
-      "recall": "It comes back to you to change. This works only while nobody has decided on it.",
+      "recall": "It comes back to you to change. This works only while no other company has been given the record.",
       "withdraw": "It is closed without a result. This cannot be undone.",
       "startRevision": "A new draft revision is made from this one. Files are not copied: upload them again."
     },
@@ -204,7 +204,11 @@
       "closed": "This step is no longer open for your decision. Look at the review above. What you wrote is kept here to copy.",
       "discard": "Discard my text",
       "yours": "What you wrote",
-      "recorded": "Decision recorded: {{decision}}"
+      "recorded": "Decision recorded: {{decision}}",
+      "sendAgainBy": "Send again by",
+      "sendAgainTooSoon": "Choose a date after today.",
+      "sendAgainTooFar": "Choose a date within 180 days.",
+      "sendAgainDayOff": "That is a day off. The next working day is {{date}}."
     },
     "outcome": {
       "approved": "Approved",
@@ -225,6 +229,7 @@
       "title": "Title"
     },
     "formError": {
+      "packageGone": "This work package can no longer be chosen. Choose another.",
       "titleNeeded": "Give a title in English or Arabic.",
       "invalid": "This value is not accepted."
     },
@@ -239,6 +244,11 @@
       "confirming": "Sent. Confirming…",
       "failed": "The file was not added",
       "failedBody": "Your choice is kept. Try again.",
+      "refusedBody": "The refused file is listed under Files. Remove it before you submit.",
+      "scanFailedHint": "It is checked again shortly. If this does not change, remove it and upload it again.",
+      "refusal": {
+        "encrypted": "It is protected with a password, so it could not be checked. Remove it and upload a copy without a password."
+      },
       "none": "No files yet.",
       "others": "Uploaded, not part of this submittal",
       "othersHint": "Whoever can open this revision can open these too.",
@@ -268,7 +278,12 @@
         "deleted": "Deleted"
       },
       "chooseFile": "Choose a file",
-      "noFileChosen": "No file chosen"
+      "noFileChosen": "No file chosen",
+      "copy": {
+        "pending": "Being prepared for review",
+        "ready": "Ready",
+        "refused": "Cannot be prepared for review"
+      }
     },
     "comments": "Comments from the review",
     "since": "since {{date}}",
@@ -290,12 +305,10 @@
       "theirs": "With {{name}} since {{date}}"
     },
     "workPackage": {
+      "loading": "Loading work packages…",
       "none": "No work package",
-      "whole": "The whole package",
-      "partOf": "Part of {{name}}",
       "current": "The one already chosen",
-      "loadFailed": "The work packages could not be loaded",
-      "refused": "Your role cannot list the work packages. A project manager or site engineer of your company can choose one on this draft."
+      "loadFailed": "The work packages could not be loaded"
     },
     "missing": {
       "file": "File: {{role}}",
@@ -323,6 +336,119 @@
     "refused": "The request was refused, so nothing changed.",
     "overtaken": "The record has changed since you opened this. Close it and look at the record again.",
     "unconfirmed": "We could not confirm it",
-    "unconfirmedBody": "The answer did not reach us, so it may or may not have been done. Check the record before you try again."
+    "unconfirmedBody": "The answer did not reach us, so it may or may not have been done. Check the record before you try again.",
+    "answer": {
+      "label": "Answer to revision {{number}}",
+      "moreOpen": "Another approval is still open.",
+      "show": "Show in the viewer",
+      "asSent": "As sent",
+      "preparing": "Being prepared",
+      "preparingBody": "The stamped file and the review sheet appear here by themselves, usually within a minute.",
+      "late": "This is taking longer than usual. The decision is recorded. You can ask for the documents again.",
+      "checkNow": "Check now",
+      "failed": "A document could not be made",
+      "failedBody": "The decision stands. Ask for it again; if it fails again, tell your system administrator.",
+      "saveFailed": "The file could not be saved. Try again.",
+      "ofRevision": "{{name}}, revision {{number}}",
+      "document": {
+        "stampedDrawing": "Stamped drawing",
+        "stampedDocument": "Stamped document",
+        "sheet": "Review sheet"
+      },
+      "open": {
+        "stampedDrawing": "Open stamped drawing",
+        "stampedDocument": "Open stamped document",
+        "sheet": "Open review sheet"
+      },
+      "save": {
+        "stampedDrawing": "Save stamped drawing",
+        "stampedDocument": "Save stamped document",
+        "sheet": "Save review sheet"
+      },
+      "askAgain": "Ask again",
+      "askedNothing": "Nothing needed asking again. The page is up to date.",
+      "askTooOften": "This was asked for too often. Tell your system administrator.",
+      "askGone": "This document is no longer available to you.",
+      "askFailed": "It could not be asked for. Try again.",
+      "earlier": {
+        "preparing": "Revision {{number}}: a document is being prepared.",
+        "failed": "Revision {{number}}: a document could not be made."
+      }
+    },
+    "sign": {
+      "review": "Review and sign",
+      "title": "Sign your decision",
+      "what": "What you are signing",
+      "back": "Back",
+      "confirm": "Sign and record",
+      "again": "Show it again",
+      "mark": "Your mark",
+      "typed": "Type your name",
+      "drawn": "Draw it",
+      "name": "Your name",
+      "pad": "Signature drawing area",
+      "clear": "Clear drawing",
+      "markNote": "Your signature is proved by the sealed record of what you signed, not by this mark.",
+      "markNeeded": "Type your name, or draw your mark.",
+      "unnamedFile": "A file without a name",
+      "kept": "Your decision is kept. Continue to review and sign.",
+      "notSigned": "Nothing was signed",
+      "refusal": {
+        "expired": "This took too long, or you signed in again meanwhile. Show it again, check it, and sign.",
+        "signInAgain": "To sign, we need to confirm it’s you. Press Sign and record again to sign in.",
+        "decided": "This step was already decided. Go back to see the answer.",
+        "changed": "The record changed while you were signing. Go back, read it again, then sign.",
+        "tooMany": "Too many signing attempts. Wait a minute, then try again.",
+        "unavailable": "Signing is not available on this installation right now. Ask your administrator. Your decision is kept.",
+        "copyNotReady": "A file is still being prepared for review. Wait a few minutes, then try again.",
+        "copyRefused": "A file cannot be prepared for review. Ask the sender to replace it with another copy."
+      }
+    },
+    "role": {
+      "resident_engineer": "Resident engineer",
+      "lead_consultant_design_manager": "Lead consultant design manager",
+      "consultant_hse_adviser": "Consultant HSE adviser",
+      "developer_representative": "Developer representative",
+      "project_director": "Project director",
+      "other": "Reviewer"
+    },
+    "signatures": {
+      "title": "Signatures",
+      "noName": "Name not available",
+      "errorTitle": "The signatures could not be loaded",
+      "verdict": {
+        "valid": "Valid",
+        "invalid": "Does not check out",
+        "indeterminate": "Could not be checked",
+        "superseded": "Replaced",
+        "revoked": "Withdrawn"
+      },
+      "checkedAgainst": "Checked against the platform’s records."
+    },
+    "submitWaits": {
+      "pending": "A file is still being prepared for review. Submit works once it is ready.",
+      "refused": "A file cannot be prepared for review. Replace it before you submit."
+    },
+    "review": {
+      "late": "Late",
+      "ownCheck": "With the contractor for its own check",
+      "noneLate": "No review is late",
+      "dueOn": "Review due {{date}}",
+      "today": "Due today",
+      "left_one": "{{count}} day left",
+      "left_other": "{{count}} days left",
+      "sendAgainBy": "Send again by {{date}}"
+    },
+    "onlyState": "Showing only: {{states}}",
+    "everyState": "Show every state",
+    "dates": {
+      "title": "Dates",
+      "sent": "Submitted",
+      "reviewDue": "Review due",
+      "answered": "Answered",
+      "sendAgain": "Send again by",
+      "after_one": "after {{count}} day",
+      "after_other": "after {{count}} days"
+    }
   }
 }

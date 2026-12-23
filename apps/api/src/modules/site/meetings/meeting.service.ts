@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { meetingChangedV1, type MEETING_CHANGES } from '@pm/contracts';
 import type {
   AddAgendaItemRequest,
   CancelMeetingRequest,
@@ -13,6 +14,7 @@ import { type CalendarService, civilDate } from '../../../platform/calendar/inde
 import { assertRowVersionMatches } from '../../../platform/concurrency/index.js';
 import type { Database } from '../../../platform/database/database.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import { Outbox } from '../../../platform/events/outbox.js';
 import { assertMayWrite, assertTakesPart } from '../site-access.js';
 import type { SiteSettingsRepository } from '../site-settings.repository.js';
 import type { SiteCaller } from '../site-settings.service.js';
@@ -42,6 +44,8 @@ interface Outcome {
   readonly values?: Partial<MeetingRow>;
   /** What changed beside the meeting row, for the audit trail. */
   readonly audit?: { readonly before?: object; readonly after: object };
+  /** Set when the invited people are told. */
+  readonly notice?: (typeof MEETING_CHANGES)[number];
 }
 
 /** One meeting: reading it and moving it through its states (design 03 sections 2.6 and 3.3). */
@@ -55,6 +59,7 @@ export class MeetingService {
     private readonly audit: Pick<AuditWriter, 'record'>,
     private readonly calendar: Pick<CalendarService, 'forTenant'>,
     private readonly now: () => Date = () => new Date(),
+    private readonly outbox: Pick<Outbox, 'emit'> = new Outbox(),
   ) {}
 
   async get(caller: SiteCaller, projectId: string, meetingId: string): Promise<MeetingDetail> {
@@ -119,6 +124,7 @@ export class MeetingService {
       return {
         action: 'meeting.agenda_issued',
         values: { status: 'agenda_issued' },
+        notice: 'agenda_issued',
       };
     });
   }
@@ -178,6 +184,7 @@ export class MeetingService {
       Promise.resolve({
         action: 'meeting.cancelled',
         values: { status: 'cancelled', cancelReason: reason },
+        notice: 'cancelled',
       }),
     );
   }
@@ -197,10 +204,15 @@ export class MeetingService {
       if (!calendar.isWorkingDay(civilDate(date)) && !acknowledgeNonWorkingDay) {
         throw invalid('body.acknowledgeNonWorkingDay', 'is needed: the day is not a working day');
       }
+      const scheduledAt = siteInstant(date, time);
       return {
         action: 'meeting.rescheduled',
+        // The same moment again only accepts a non-working date: nobody's diary changes.
+        ...(scheduledAt.getTime() === meeting.scheduledAt.getTime()
+          ? {}
+          : { notice: 'rescheduled' as const }),
         audit: { after: { reason } },
-        values: { occurrenceDate: date, scheduledAt: siteInstant(date, time), needsMove: false },
+        values: { occurrenceDate: date, scheduledAt, needsMove: false },
       };
     });
   }
@@ -250,7 +262,7 @@ export class MeetingService {
       throw new MeetingStateError(`The meeting is ${meeting.status}.`);
     }
     assertRowVersionMatches(expectedVersion, meeting.rowVersion);
-    const { action, values, audit } = await apply(tx, meeting);
+    const { action, values, audit, notice } = await apply(tx, meeting);
     // Every command moves the version, so a stale screen is caught.
     await this.meetings.updateMeeting(tx, meeting.id, { ...values, updatedBy: userId });
     if (values?.status === 'held' || values?.status === 'cancelled') {
@@ -265,7 +277,22 @@ export class MeetingService {
       before: { ...meeting, ...audit?.before },
       after: { ...meeting, ...values, ...audit?.after },
     });
-    return meetingDetail(this.meetings, tx, projectId, meeting.id);
+    const detail = await meetingDetail(this.meetings, tx, projectId, meeting.id);
+    if (notice !== undefined) {
+      await this.outbox.emit(tx, meetingChangedV1, {
+        aggregateId: meeting.id,
+        aggregateVersion: detail.meeting.rowVersion,
+        projectId,
+        actor: { type: 'user', id: userId },
+        payload: {
+          meeting_id: meeting.id,
+          change: notice,
+          scheduled_at: detail.meeting.scheduledAt.toISOString(),
+          acting_org_id: principal.orgId,
+        },
+      });
+    }
+    return detail;
   }
 
   private async read<T>(

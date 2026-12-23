@@ -4,7 +4,7 @@ import { reviewSheetLayout, runningFooter } from './layout.js';
 import { REVIEW_SHEET_MESSAGES } from './messages.js';
 import { reviewSheetSchema } from './schema.js';
 import { Closing, Comments, Documents, Facts, Masthead, Stamp } from './sections.js';
-import { BOTTOM_MARGIN_MM, reviewSheetCss } from './styles.js';
+import { BOTTOM_MARGIN_MM, longNumberCss, reviewSheetCss, SIGNED_CSS } from './styles.js';
 
 const direction = { en: 'ltr', ar: 'rtl' } as const;
 
@@ -38,7 +38,7 @@ export const reviewSheetV1 = defineTemplate({
           {/* Static CSS, one parsed colour, and footer text that `cssString` escapes. */}
           <style
             dangerouslySetInnerHTML={{
-              __html: `${reviewSheetCss(context.theme.accent, context.data.review.outcome)}\n${pageFurnitureCss(runningFooter(context))}`,
+              __html: `${reviewSheetCss(context.theme.accent, context.data.review.outcome)}\n${pageFurnitureCss(runningFooter(context))}${longNumberCss(context.data.submittal.number, context.locale)}${context.data.signature === undefined ? '' : SIGNED_CSS}`,
             }}
           />
         </head>
