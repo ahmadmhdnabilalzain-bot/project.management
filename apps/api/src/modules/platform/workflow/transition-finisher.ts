@@ -9,6 +9,7 @@ import { type HookLogger, runRecordHooks } from './record-hooks.js';
 import { boundSetting, summary } from './service-support.js';
 
 export interface FinishInput {
+  readonly resubmissionDueOn?: string | undefined;
   readonly module: WorkflowModulePort;
   /** The template version the transition ran on. */
   readonly definition: WorkflowDefinition;
@@ -46,6 +47,7 @@ export class TransitionFinisher {
     await this.effects.apply(tx, {
       key: input.key,
       after: state,
+      before: input.before,
       definition: input.definition,
       effects,
       actor: input.actor,
@@ -62,6 +64,7 @@ export class TransitionFinisher {
               kind: 'person',
               userId: input.actor.id,
               organisationId: await boundSetting(tx, 'app.party_org_id'),
+              resubmissionDueOn: input.resubmissionDueOn,
             }
           : { kind: 'system', scopedOrganisationId: await boundSetting(tx, 'app.party_org_id') },
       logger: this.logger,

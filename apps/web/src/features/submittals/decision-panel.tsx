@@ -6,11 +6,18 @@ import {
   type SubmittalOutcome,
   type SubmittalReviewStep,
 } from '@pm/contracts';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Card, Dialog, Heading, TextArea } from '../../components/ui';
+import { useAuthPlatform } from '../auth/platform';
 import { useSignedInUser } from '../auth/session-context';
 import { CommandError } from './command-error';
+import { DecisionRecorded } from './decision-recorded';
+import { EMPTY_MARK } from './signing/mark';
+import { readDraft, removeDraft, writeDraft, type DraftOwner } from './signing/signing-draft';
+import { asksResubmissionDate, RESUBMISSION_LIMIT_DAYS, uaeDateIn } from './resubmission';
+import { ResubmissionField } from './resubmission-field';
+import { SigningStep } from './signing/signing-step';
 import { useStepDecision } from './submittal-queries';
 
 /**
@@ -19,14 +26,20 @@ import { useStepDecision } from './submittal-queries';
  */
 export function DecisionArea({
   projectId,
-  steps,
+  submittal,
 }: {
   readonly projectId: string;
-  readonly steps: SubmittalDetail['reviewSteps'];
+  readonly submittal: SubmittalDetail;
 }) {
+  const steps = submittal.reviewSteps;
+  const owner = useDraftOwner();
+  const { storage } = useAuthPlatform();
   const [seen, setSeen] = useState<readonly SubmittalReviewStep[]>([]);
   const unseen = steps.filter(
-    (step) => step.choices.length > 0 && !seen.some((known) => known.stepId === step.stepId),
+    (step) =>
+      // A step a colleague decided while this person was signing in still shows their words.
+      (step.choices.length > 0 || readDraft(storage, owner, step.stepId) !== null) &&
+      !seen.some((known) => known.stepId === step.stepId),
   );
   if (unseen.length > 0) setSeen([...seen, ...unseen]);
 
@@ -38,6 +51,7 @@ export function DecisionArea({
           <DecisionPanel
             key={known.stepId}
             projectId={projectId}
+            submittal={submittal}
             step={now && now.choices.length > 0 ? now : known}
             isOpen={now !== undefined && now.choices.length > 0}
             recorded={{ outcome: now?.outcome ?? null, comment: now?.comment ?? null }}
@@ -48,20 +62,9 @@ export function DecisionArea({
   );
 }
 
-/** Said aloud, and given the focus that the button it replaces had. */
-function DecisionRecorded({ decision }: { readonly decision: string }) {
-  const { t } = useTranslation('document-control');
-  const said = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    said.current?.focus();
-  }, []);
-  return (
-    <Card className="border-t-4 border-t-positive-line">
-      <div ref={said} role="status" tabIndex={-1} className="font-medium">
-        {t('submittals.decision.recorded', { decision })}
-      </div>
-    </Card>
-  );
+function useDraftOwner(): DraftOwner {
+  const { identityId, organisationId } = useSignedInUser();
+  return { identityId, organisationId };
 }
 
 /**
@@ -70,11 +73,13 @@ function DecisionRecorded({ decision }: { readonly decision: string }) {
  */
 function DecisionPanel({
   projectId,
+  submittal,
   step,
   isOpen,
   recorded,
 }: {
   readonly projectId: string;
+  readonly submittal: SubmittalDetail;
   readonly step: SubmittalReviewStep;
   readonly isOpen: boolean;
   /** What the step now holds, if it is closed and the caller may read it. */
@@ -83,22 +88,40 @@ function DecisionPanel({
   const { t } = useTranslation('document-control');
   const user = useSignedInUser();
   const decision = useStepDecision(user, projectId);
-  const [outcome, setOutcome] = useState<SubmittalOutcome>();
+  const owner = useDraftOwner();
+  const { storage } = useAuthPlatform();
+  // What was entered before a sign-in, if this is the way back from one.
+  const [kept] = useState(() => readDraft(storage, owner, step.stepId));
+  const [outcome, setOutcome] = useState<SubmittalOutcome | undefined>(kept?.outcome);
   const [isAsking, setAsking] = useState(false);
-  const [comment, setComment] = useState('');
+  const [isFixing, setFixing] = useState(false);
+  const [comment, setComment] = useState(kept?.comment ?? '');
+  const [mark, setMark] = useState(kept?.mark ?? EMPTY_MARK);
+  // The server's proposal skips weekends and the project's holidays.
+  const [sendAgainBy, setSendAgainBy] = useState(
+    () => kept?.resubmissionDueOn ?? submittal.proposedResubmissionOn ?? uaeDateIn(7),
+  );
+  const [dateProblem, setDateProblem] = useState<'sendAgainTooSoon' | 'sendAgainTooFar'>();
   const [problem, setProblem] = useState<'needed' | 'invalid'>();
   // What was last sent, kept so that a lost answer can be told from a colleague's decision.
   const [sent, setSent] = useState<StepDecisionBody>();
   const [isAnswered, setAnswered] = useState(false);
   const name = useId();
+  const hintId = useId();
   const chosen = step.choices.find((choice) => choice.outcome === outcome);
   const isRequired = chosen?.commentRequired === true;
+  const isDated = asksResubmissionDate(step.stepKey, chosen?.outcome);
+  const terms = isDated ? { resubmissionDueOn: sendAgainBy } : {};
   // Blank is no comment; anything else is kept in the one form the server stores.
   const written = comment.trim() === '' ? undefined : decisionCommentSchema.safeParse(comment);
-  const ask = () => {
-    if (written === undefined && isRequired) setProblem('needed');
+  const isComplete = (): boolean => {
+    if (isDated && sendAgainBy < uaeDateIn(1)) setDateProblem('sendAgainTooSoon');
+    else if (isDated && sendAgainBy > uaeDateIn(RESUBMISSION_LIMIT_DAYS))
+      setDateProblem('sendAgainTooFar');
+    else if (written === undefined && isRequired) setProblem('needed');
     else if (written && !written.success) setProblem('invalid');
-    else setAsking(true);
+    else return true;
+    return false;
   };
   const label = (choice: SubmittalReviewStep['choices'][number]) =>
     `${choice.outcomeCode} · ${t(`submittals.outcome.${choice.outcome}`)}`;
@@ -110,7 +133,14 @@ function DecisionPanel({
   const isOnRecord =
     !isOpen && sent?.outcome === recorded.outcome && (sent.comment ?? null) === recorded.comment;
   const mine = step.choices.find((choice) => choice.outcome === sent?.outcome);
-  if (mine && (isAnswered || (isOnRecord && !decision.isPending))) {
+  const isRecorded = mine !== undefined && (isAnswered || (isOnRecord && !decision.isPending));
+  const isSigned = step.signatureRequired;
+  useEffect(() => {
+    if (!isSigned) return;
+    if (isRecorded || outcome === undefined) removeDraft(storage, step.stepId);
+    else writeDraft(storage, step.stepId, { ...owner, outcome, comment, mark, ...terms });
+  });
+  if (isRecorded) {
     return <DecisionRecorded decision={label(mine)} />;
   }
   // While a request is under way the step may close because of that very request.
@@ -131,6 +161,7 @@ function DecisionPanel({
           size="sm"
           className="self-start"
           onClick={() => {
+            removeDraft(storage, step.stepId);
             setComment('');
             setSent(undefined);
             setOutcome(undefined);
@@ -144,8 +175,13 @@ function DecisionPanel({
   }
 
   return (
-    <Card className="border-t-4 border-t-accent">
-      <fieldset className="flex flex-col gap-2">
+    <Card className="border-accent-line">
+      {kept && (
+        <p role="status" className="mb-3 text-sm font-medium">
+          {t('submittals.sign.kept')}
+        </p>
+      )}
+      <fieldset className="flex flex-col gap-2" disabled={isFixing}>
         <legend className="mb-3">
           <Heading level={2} className="text-lg">
             {t('submittals.decision.title')}
@@ -180,6 +216,7 @@ function DecisionPanel({
           required={isRequired}
           maxLength={DECISION_COMMENT_MAX_LENGTH}
           value={comment}
+          disabled={isFixing}
           error={problem ? t(`submittals.decision.problem.${problem}`) : undefined}
           onChange={(event) => {
             setComment(event.target.value);
@@ -187,9 +224,55 @@ function DecisionPanel({
           }}
         />
       )}
-      <Button className="mt-3 w-full" disabled={!chosen} onClick={ask}>
-        {t('submittals.decision.record')}
-      </Button>
+      {isDated && (
+        <ResubmissionField
+          value={sendAgainBy}
+          problem={dateProblem}
+          isDisabled={isFixing}
+          onChange={(value) => {
+            setSendAgainBy(value);
+            setDateProblem(undefined);
+          }}
+        />
+      )}
+      {isSigned && chosen ? (
+        <SigningStep
+          projectId={projectId}
+          submittal={submittal}
+          step={step}
+          outcome={chosen.outcome}
+          labelOf={(fixed) => {
+            const choice = step.choices.find((entry) => entry.outcome === fixed);
+            return choice ? label(choice) : t(`submittals.outcome.${fixed}`);
+          }}
+          onBusy={setFixing}
+          comment={written?.success ? written.data : undefined}
+          resubmissionDueOn={isDated ? sendAgainBy : undefined}
+          onCheck={isComplete}
+          mark={mark}
+          onMark={setMark}
+          onSent={setSent}
+          onRecorded={() => {
+            setAnswered(true);
+          }}
+        />
+      ) : (
+        <Button
+          className="mt-3 w-full"
+          disabled={!chosen}
+          aria-describedby={chosen ? undefined : hintId}
+          onClick={() => {
+            if (isComplete()) setAsking(true);
+          }}
+        >
+          {t(isSigned ? 'submittals.sign.review' : 'submittals.decision.record')}
+        </Button>
+      )}
+      {!chosen && (
+        <p id={hintId} className="mt-2 text-sm text-text-muted">
+          {t('submittals.decision.chooseFirst')}
+        </p>
+      )}
       <Dialog
         isOpen={isAsking}
         title={t('submittals.decision.record')}
@@ -207,6 +290,7 @@ function DecisionPanel({
                 const body = {
                   outcome: chosen.outcome,
                   ...(written?.success ? { comment: written.data } : {}),
+                  ...terms,
                 };
                 setSent(body);
                 decision.mutate(

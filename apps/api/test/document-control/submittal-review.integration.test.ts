@@ -5,6 +5,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { IDS } from '../grants/grants-fixture.js';
 import { fixture, users } from './submittal-submit.fixture.js';
+import { SUBMITTAL_CHAIN_WITHOUT_SIGNATURE } from '../../src/modules/document-control/submittals/domain/review-chain.js';
+import { TemplateRepository } from '../../src/modules/platform/workflow/index.js';
 import { toSubmittalDetail } from '../../src/modules/document-control/submittals/submittal.mapper.js';
 import {
   actors,
@@ -19,6 +21,15 @@ let review: Awaited<ReturnType<typeof startReview>>;
 
 beforeAll(async () => {
   review = await startReview();
+  // The tenant's own chain without a signature: signing has its own tests.
+  await fixture.asParty(IDS.contractor, (tx) =>
+    new TemplateRepository().publish(tx, {
+      tenantId: IDS.tenantA,
+      templateKey: '02.submittal_review',
+      definition: SUBMITTAL_CHAIN_WITHOUT_SIGNATURE,
+      publishedBy: users.engineer,
+    }),
+  );
 });
 
 afterAll(async () => {

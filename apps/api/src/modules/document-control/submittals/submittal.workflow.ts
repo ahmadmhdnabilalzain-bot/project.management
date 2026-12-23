@@ -1,17 +1,20 @@
 import { DEFAULT_SUBMITTAL_OUTCOME_CODES } from '@pm/contracts';
 import type { Permission } from '@pm/policy';
-import { and, desc, eq, inArray, isNull, ne } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import {
   locationNodes,
   submittalRevisions,
   submittals,
 } from '../../../platform/database/schema/index.js';
+import { dubaiDateOf } from '../../../platform/calendar/civil-date.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { RecordGrantService } from '../../../platform/grants/record-grant.service.js';
 import type {
   ActorContext,
   AssigneeResolver,
   ClosedEvent,
+  DecisionTerms,
+  DraftsSeenContext,
   RecordPolicyAttributes,
   RecordRef,
   ReturnedEvent,
@@ -24,12 +27,17 @@ import {
   type Candidate,
   type StepDefinition,
 } from '../../platform/workflow/index.js';
+import { sendsBack } from './domain/resubmission-due.js';
+import { keepTerms, proposedTerms } from './resubmission-terms.js';
+import { MarkupSealing } from '../markup/markup.sealing.js';
 import { isReviewStepKey, REVIEW_STEPS } from './domain/review-chain.js';
 import type { SubmittalState } from './domain/submittal-state.js';
 import { stateAfterEngine } from './domain/submittal-state.js';
 import { isSubmittalOutcome } from './domain/review-view.js';
 import type { SubmittalReviewRepository } from './submittal-review.repository.js';
+import type { ReviewSheetRequests } from './submittal-review-sheet.js';
 import { noReviewer, notFound, ownWork } from './submittal.errors.js';
+import { type SubmittalDays, submittalDays } from './submittal-days.js';
 import type { SubmittalReviewersRepository } from './submittal-reviewers.repository.js';
 import { SUBMITTAL_RECORD_TYPE, SUBMITTAL_REVISION_RECORD_TYPE } from './submittal.schema.js';
 
@@ -46,6 +54,9 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
       SubmittalReviewRepository,
       'stepOpened' | 'stepDecided' | 'companyOfStep'
     >,
+    private readonly sheets: ReviewSheetRequests,
+    private readonly markup: Pick<MarkupSealing, 'seal' | 'assertSeen'> = new MarkupSealing(),
+    private readonly days: SubmittalDays = submittalDays(),
   ) {}
 
   /** The first lock of every path: the submittal row. A company that cannot read it gets 404. */
@@ -128,6 +139,7 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
     // Every candidate of a step belongs to the one company the step is for.
     const [candidate] = context.step.candidates;
     if (candidate === undefined) throw new Error(`Step ${context.step.id} opened for nobody.`);
+    await this.keepReviewDue(tx, current.revisionId, context.step);
     await this.reviews.stepOpened(tx, {
       tenantId: current.tenantId,
       projectId: current.projectId,
@@ -137,6 +149,29 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
       stageIndex: context.step.stageIndex,
       organisationId: candidate.organisationId,
     });
+  }
+
+  /**
+   * The date the review is due, copied from the consultant's step as it opens: the one date the
+   * reminders run to. A reassignment opens the step again and leaves it as it is.
+   */
+  private async keepReviewDue(
+    tx: TenantTransaction,
+    revisionId: string,
+    step: StepHookContext['step'],
+  ): Promise<void> {
+    if (step.key !== 'consultantReview' || step.dueAt === null) return;
+    await tx
+      .update(submittalRevisions)
+      .set({ reviewDueOn: dubaiDateOf(step.dueAt) })
+      .where(
+        and(
+          eq(submittalRevisions.id, revisionId),
+          isNull(submittalRevisions.reviewDueOn),
+          // A step that opens in the submit itself: the submit writes the date with its own change.
+          ne(submittalRevisions.state, 'draft'),
+        ),
+      );
   }
 
   /**
@@ -150,6 +185,10 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
     const { fact, decidedWith } = REVIEW_STEPS[key];
     const company = await this.reviews.companyOfStep(tx, context.instanceId, fact);
     throw noReviewer(company ?? 'The company of the next step', decidedWith);
+  }
+
+  assertDraftsSeen(tx: TenantTransaction, { stepId, seen }: DraftsSeenContext): Promise<void> {
+    return this.markup.assertSeen(tx, stepId, seen);
   }
 
   /**
@@ -174,6 +213,22 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
     // Fails closed: a decision with no revision under it is not recorded.
     if (revision === undefined) throw notFound();
     if (revision.contributorIds.includes(context.cause.userId)) throw ownWork();
+    if (isSubmittalOutcome(outcome)) await this.markup.seal(tx, context.step.id, outcome);
+    // In the decision's transaction: the sheet is asked for if and only if the decision stands.
+    // Only the consultant's answer that sends the submittal back keeps a date (`recordTerms`).
+    const kept = context.step.key === 'consultantReview' && sendsBack(context.step.outcome);
+    await this.sheets.request(tx, context, kept ? context.cause.resubmissionDueOn : undefined);
+  }
+
+  proposeResubmissionDate(
+    tx: TenantTransaction,
+    decision: { readonly stepKey: string; readonly outcome: string },
+  ): Promise<string | undefined> {
+    return proposedTerms(tx, this.days, decision);
+  }
+
+  recordTerms(tx: TenantTransaction, terms: DecisionTerms): Promise<void> {
+    return keepTerms(tx, this.days, terms);
   }
 
   async onReturned(tx: TenantTransaction, event: ReturnedEvent): Promise<void> {
@@ -189,7 +244,9 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
   }
 
   async onClosed(tx: TenantTransaction, event: ClosedEvent): Promise<undefined> {
-    if (event.outcome === 'withdrawn' && (await this.backToAuthor(tx, event))) return;
+    // Its author's own withdrawal of a round under review is a recall; the module's is not.
+    const recall = event.outcome === 'withdrawn' && event.closedBy === 'user';
+    if (recall && (await this.backToAuthor(tx, event))) return;
     await this.settle(
       tx,
       event,
@@ -214,6 +271,7 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
       .set({
         state: 'draft',
         submittedAt: null,
+        reviewDueOn: null,
         workflowInstanceId: null,
         workflowCycle: null,
         updatedAt: new Date(),
@@ -229,7 +287,11 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
     return updated.length === 1;
   }
 
-  /** The revision on this instance and cycle takes the state the chain ended in. */
+  /**
+   * The revision on this instance and cycle takes the state the chain ended in. A withdrawal that
+   * closes the chain of a revision already sent back leaves it so: its read still shows the code,
+   * and `withdrawn_at` is what says the submittal is withdrawn.
+   */
   private async settle(
     tx: TenantTransaction,
     at: { readonly instanceId: string; readonly cycle: number },
@@ -237,7 +299,14 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
   ): Promise<void> {
     const updated = await tx
       .update(submittalRevisions)
-      .set({ state, updatedAt: new Date() })
+      .set({
+        state:
+          state === 'withdrawn'
+            ? sql`case when ${submittalRevisions.state} in ('returned', 'rejected')
+                  then ${submittalRevisions.state} else ${state} end`
+            : state,
+        updatedAt: new Date(),
+      })
       .where(
         and(
           eq(submittalRevisions.workflowInstanceId, at.instanceId),

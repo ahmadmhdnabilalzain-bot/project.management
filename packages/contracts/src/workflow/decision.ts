@@ -6,31 +6,16 @@ import {
   WORKFLOW_STEP_OUTCOMES,
   WORKFLOW_STEP_STATUSES,
 } from './vocabulary.js';
+import { visibleTextSchema } from '../visible-text.js';
 import { decisionSignatureSchema } from '../signatures/decision-signature.js';
 
 export const DECISION_COMMENT_MAX_LENGTH = 4000;
 
-/** What shows nothing on a screen or a printed sheet. */
-const INVISIBLE = /[\p{Default_Ignorable_Code_Point}\p{White_Space}\p{Cc}\p{Cf}\u2800]/gu;
-
 /**
- * What cannot be kept: half a surrogate pair, a direction override (it makes a sentence read
- * differently from what is stored) and control characters other than line break and tab. The
- * marks, joiners and isolates that Arabic needs stay.
+ * The reason a person writes with a decision, in the one form that is stored and hashed. The stored
+ * row can never be corrected, so something must show.
  */
-const REFUSED = /[\p{Surrogate}\u202D\u202E]|(?![\n\t])\p{Cc}/u;
-
-/**
- * The reason a person writes with a decision, in the one form that is stored and hashed: line
- * breaks as `\n`, NFC, trimmed. The stored row can never be corrected, so something must show.
- */
-export const decisionCommentSchema = z
-  .string()
-  .overwrite((value) => value.replace(/\r\n?/g, '\n').normalize('NFC').trim())
-  .min(1)
-  .max(DECISION_COMMENT_MAX_LENGTH)
-  .refine((value) => !REFUSED.test(value), 'A control or direction character is not allowed.')
-  .refine((value) => value.replace(INVISIBLE, '') !== '', 'The comment shows no text.');
+export const decisionCommentSchema = visibleTextSchema(DECISION_COMMENT_MAX_LENGTH);
 
 /** The outcomes that may not be recorded without a comment. */
 export const COMMENT_REQUIRED_OUTCOMES: readonly (typeof WORKFLOW_DECISION_OUTCOMES)[number][] = [
@@ -58,6 +43,19 @@ export const workflowDecisionSchema = z.object({
 export type WorkflowDecision = z.infer<typeof workflowDecisionSchema>;
 
 /**
+ * The unfinished markup of the deciding company as its dialog showed it. A decision seals those
+ * drafts, so it is refused (409 `REVIEW_DRAFTS_CHANGED`) when they are no longer the same, and
+ * nobody's marks are sealed unseen. The values come from the markup read routes.
+ */
+export const reviewDraftsSchema = z.strictObject({
+  marks: z.int().min(0),
+  comments: z.int().min(0),
+  /** SHA-256 over the ids and versions of the drafts. */
+  digest: z.string().regex(/^[0-9a-f]{64}$/),
+});
+export type ReviewDrafts = z.infer<typeof reviewDraftsSchema>;
+
+/**
  * A decision on one step. Strict: a field the engine cannot store yet (`formData`) is refused,
  * never silently dropped.
  */
@@ -65,6 +63,12 @@ export const stepDecisionRequestSchema = z.strictObject({
   outcome: z.enum(WORKFLOW_DECISION_OUTCOMES),
   comment: decisionCommentSchema.optional(),
   signature: decisionSignatureSchema.optional(),
+  /**
+   * The date, in the UAE, by which what is sent back has to come again. Only for a step of a
+   * record that keeps one; it must be after today.
+   */
+  resubmissionDueOn: z.iso.date().optional(),
+  reviewDrafts: reviewDraftsSchema.optional(),
 });
 export type StepDecisionBody = z.infer<typeof stepDecisionRequestSchema>;
 
@@ -98,7 +102,7 @@ export const decideWorkflowStepRoute = {
     401: problemResponse('No authenticated caller.'),
     403: problemResponse('The caller may see the step but not decide it.'),
     404: problemResponse('No such step, or not one the caller may see.'),
-    409: problemResponse('The step changed, or the same key is in progress.'),
+    409: problemResponse('The step or the review drafts changed, or the same key is in progress.'),
     422: problemResponse('A rule refuses the decision, or the key was reused.'),
     428: problemResponse('If-Match is missing.'),
     503: problemResponse('The workflow engine is not fully connected on this installation.'),

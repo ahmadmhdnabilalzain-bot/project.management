@@ -864,3 +864,207 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
 - **Interpretation:** the eight files of L-071 go into this repository. This replaces the line of L-071 that kept them out. The rest of L-071 holds: good enough for testing, checked at the source before a client relies on it, and the letters are sent by nobody but the owner.
 - **Enforced in:** `docs/product/source/regulations/`.
 - **Status:** active
+
+### L-073 — 2026-12-23 — The owner's target is tomorrow
+
+- **Source:** chat, session `session_01MHFn2pmJyvNikjPxyrMQCK`, answer to the leader's estimate of 6 to 8 more weeks for Release 1
+- **Verbatim:** "6-8 weeks? my plan is tomorrow"
+- **Interpretation:** the owner wants something finished on 24 December 2026. The leader told the owner that all of Release 1 is not possible by then, and works towards the first demo story, complete and ready to go online. What the owner needs it for has been asked. Nothing that costs money starts without a clear yes (L-070), and no review or check is dropped for speed (L-012).
+- **Enforced in:** the order of work in `docs/HANDOVER.md`.
+- **Status:** active
+
+### L-074 — 2026-12-23 — A project on Render now, Supabase later
+
+- **Source:** chat, session `session_01MHFn2pmJyvNikjPxyrMQCK`
+- **Verbatim:**
+
+  > create one for supabase. free one. and on render a new project.
+  >
+  > leave supabase later. is render enough?
+
+- **Interpretation:** the second message replaces the Supabase part of the first. An empty project for this app exists on Render since 23 December and costs nothing. The demo is planned with Render first. Services that cost money still need a clear yes with the amount (L-070).
+- **Enforced in:** `docs/HANDOVER.md` (Active work).
+- **Status:** active
+
+### L-075 — 2026-12-23 — Tomorrow is a demo for a client
+
+- **Source:** chat, session `session_01MHFn2pmJyvNikjPxyrMQCK`, answer to the question what the target of L-073 is for
+- **Verbatim:** "just for the sake of me showing a demo for a client"
+- **Interpretation:** for 24 December the app is shown, not used: the first demo story with example data that looks like a real project, in English and Arabic. Only synthetic data. What cannot be clicked yet is not shown as if it could.
+- **Enforced in:** the order of work in `docs/HANDOVER.md`.
+- **Status:** active
+
+### L-076 — 2026-12-23 — The interface must look really professional
+
+- **Source:** chat, session `session_01MHFn2pmJyvNikjPxyrMQCK`, about the demo for a client
+- **Verbatim:** "visuals have to be really professional though. i dont want a cheap interface"
+- **Interpretation:** every screen the client sees on the demo is looked at by the leader in both languages, on a laptop and on a projector size, before it is shown. A screen that looks unfinished is improved or left out of the demo. Correct function is not enough.
+- **Enforced in:** the review of the demo screens, `docs/HANDOVER.md`.
+- **Status:** active
+
+### L-077 — 2026-12-23 — Drawings, CAD, printing and notes: no other tool needed
+
+- **Source:** chat, session `session_01MHFn2pmJyvNikjPxyrMQCK`, six messages in a row
+- **Verbatim:**
+
+  > autocad drawing need to be detailed. same as revit
+  >
+  > ability to covert cad to pdf also
+  >
+  > ability to connect to printer on site
+  >
+  > ability to make something on the drawing
+  >
+  > for submittals also. ability to make and add notes
+  >
+  > literally anything that the engineers would need should be done on the app. they should require any extra tools
+
+- **Interpretation:** read as "they should not require any extra tools", in line with L-014 and L-016. Drawings from AutoCAD and Revit are shown in full detail, and the example drawings look like real ones. A CAD file becomes a PDF inside the app. Drawings are printed from the app on the printer of the site. Engineers mark a drawing and add notes, in a submittal and on the drawing. A converter or licence that costs money is asked first, with the amount.
+- **Enforced in:** `docs/design/markup-and-stamps.md`, `docs/HANDOVER.md` (Active work).
+- **Status:** active
+
+### L-078 — 2026-12-23 — The assistant knows the regulations, and its hints are accurate
+
+- **Source:** chat, session `session_01MHFn2pmJyvNikjPxyrMQCK`
+- **Verbatim:**
+
+  > and the AI assistant should be linked and accessing the knowledge and regulations so that he can also give hints. and they have to be accurate 100%
+
+- **Interpretation:** the assistant and the review hints read the regulation reference (L-071, L-072) beside the records of the project. No AI model is right every time, so the rule is built around that: a statement about a regulation is shown only with the entry it comes from, checked by our code and not by the model; what is not in the reference is answered with "not in the reference"; an entry that nobody has confirmed at its source says so; and a limit is compared by our code, never by the model. A hint never blocks and never decides (L-057).
+- **Enforced in:** `docs/design/ai-review-hints.md`, `docs/design/project-assistant.md`, ADR-0008.
+- **Status:** active
+
+### L-079 — 2026-12-23 — The demo stays for more client meetings, on Render alone if that is enough
+
+- **Verbatim:** three messages while the leader asked for the budget of the online demo:
+
+  > so we need neon and supabase?
+  >
+  > why delete after showing? i might keep meeting clients
+  >
+  > if render alone is enough then better
+
+- **Interpretation:** the online demo is kept, paused between meetings and set back to its start for each client. One provider is preferred: the database goes to Render too, if its database lets us create the separate roles that keep the companies apart; only otherwise does it go to Neon. Supabase is not part of it. Not yet a yes to an amount.
+- **Enforced in:** `docs/deployment/demo-cost.md`, `docs/deployment/demo-render-neon.md`.
+- **Status:** active
+
+### L-080 — 2026-12-23 — The demo has no user names and passwords
+
+- **Verbatim:** right after "if render alone is enough then better":
+
+  > cause there wont be user name and passwords for demo
+
+- **Interpretation:** nobody types a user name or a password in the online demo. The person who shows it opens a link and chooses whom to be, for example the contractor or the consultant, and changes sides with a click (L-031, `docs/design/demo-persona-entry.md`).
+- **Enforced in:** `docs/design/demo-persona-entry.md`, `docs/deployment/demo-render-neon.md`.
+- **Status:** active
+
+### L-081 — 2026-12-23 — The demo shows a full project, everything filled, and looks really good
+
+- **Verbatim:** the answer to "do you approve creating the demo on Render, keeping it for your client meetings, and spending up to $50 a month?":
+
+  > Yeah, but you gotta make sure that it's fully ready, not just, for the AI assistant, it's fine if it's off during the demo, uh, but other functions, like they really need to be shown really well, like a sample of like demo data fully there. Imagine like if it's a real project, I want to see literally everything, like labors, their permits, their IDs. Come up with fake stuff, it's okay, but eventually I need it to be all filled because I want to show him the capabilities, everything. So financial data, permits, governmental inspections, drawings, submittals. Some are rejected, some are not. Some samples, pictures of flooring, let's say, or plumbing or whatever. Drawings for electrical systems, different ones like substation. I don't know, not substation, like PCBs and transformer, or literally like every component in a building. Fill in the demo data that way so that it shows like a real app, and at the same time make sure the visuals are really nice. So for the logo, it's gonna be called it's Mubin Flow logo. And then dash projects.
+  > mubinflow.ae for reference logo
+
+- **Interpretation:**
+  - Yes to the online demo on Render, up to 50 USD a month, once it is fully ready.
+  - The assistant may be off in the demo.
+  - Every area is filled with invented data: people with documents and permits, money, authority permits and inspections, drawings of every building system, submittals in every state, materials with pictures.
+  - Areas that have no API yet get read-only screens in the demo build only, marked as a preview, so that nobody is told that they are finished.
+- **Enforced in:** the showcase brief in the text of #400, then `docs/design/demo-showcase.md`.
+- **Status:** active
+
+### L-082 — 2026-12-23 — The product is called "MubinFlow - Projects"
+
+- **Verbatim:** right after L-081:
+
+  > the name will be for this product is "Mubinflow - projects"
+
+- **Interpretation:** supersedes the product name in L-051 ("MubinFlow - Project Management"); the look of L-051 stays. The logo is the MubinFlow wordmark of <https://mubinflow.ae>, then a dash and "Projects". Arabic: "MubinFlow - المشاريع".
+- **Enforced in:** `apps/web/src/brand.ts`, `docs/design/brand-and-theme.md`.
+- **Status:** active
+
+### L-083 — 2026-12-23 — The full picture for everybody: specified against submitted for every system, deadlines, subcontractors by email, and tasks out of the weekly meeting
+
+- **Verbatim:** one dictated message:
+
+  > I don't know if you have made this in the programming of the code, but I told you that this goes from the stage of design stage to the tender stage to the actually starting the actual work. So when you, for example, like for a consultant, when he's reviewing submittals, automatically there should be a comparison between, for example, the specification for, let's say, fire alarm system between the what was specified and in the initial stages and vendor list and everything, and what was submitted by contractors for every single system. That's the point of the submittals. And the comments, reviews, the deadline that he will set for reviews, for resubmission, the date in which he stamped it. So everything, like I told you, I mean, you can do your research to understand if there are stuff missing you don't know in UAE, especially Dubai. But literally every single aspect of the project need to be done. So anyone who would browse, like a client, if he would browse into this app, he wouldn't need to even text or call or check with anyone. He has the full picture. The same applies for the consultant. Anyone who has an access from the consultant office on the system, he will never need to actually ask the contractor any question because everything will be on the system. The same applies for the contractor and the subcontractors. Now, subcontractors don't have an account. However, if the main contractor want to issue a document for a subcontractor, like because he will do the submission for him. So if a subcontractor is he want the project, for example, to do the decorative work inside, for example, the apartments, or he will do the let's say the soundproofing or anything that was won by a subcontractor, then those documents as well are uploaded, but through the main contractor. And if the consultant has already given comments, he can directly print them up and then share them with the subcontractor on his email directly there. So there should be an option of send as an email with the attachment. And also when it comes to the chatting is between whoever is having an account. So subcontractors don't have an account, but we need to show it also. The weekly meeting, how is it coming in the system? How is it automatically linking tasks to the people related? Like, let's say if during the weekly meeting the consultant told the main contractor, you will have to do something specific and I want to check it on Tuesday on the system, it will automatically show for him as a task. And if the consultant goes and checks it on Tuesday and he doesn't find it done, then he can also flag it on the system as well. And like everything, literally everything. I mean, I cannot speak for like half an hour just telling you what are the examples one by one, but it's literally everything.
+
+- **Interpretation:**
+  - **Specified against submitted.** The requirements of each building system and its vendor list are fixed as data in the design stage and frozen at tender. A submittal answers them one by one, and the platform compares by rule: complies, deviates, missing, maker not on the list. The consultant sees it beside the documents and decides. This is new: the design so far shows two documents side by side only.
+  - **Deadlines.** The review has a due date, the consultant sets the date for the resubmission, and the dates of the review and of the stamp are shown.
+  - **Subcontractors** have no login (L-061). The main contractor submits for them, prints the answer of the consultant, and sends it from the platform by email **with the attachment**. This is an exception to the rule of ADR-0015 that an email carries links only: it holds for this act of a person, to the recorded contact of that subcontractor, for documents of its own work, and it is logged.
+  - **Chat** is between people who have an account (L-055 says who may start one).
+  - **Weekly meeting.** An action of the minutes becomes a task of the person responsible, with the day of the check. Who asked for it checks it on that day and flags it when it is not done.
+  - **Completeness.** The leader looks for what is missing in how a project runs in the UAE, Dubai first, so that nobody has to call anybody.
+- **Enforced in:** in progress: the comparison (`claude/p4-showcase-systems`), the gap analysis and the design (`claude/p4-dubai-gaps`), the demo pages, then the build plan.
+- **Status:** active
+
+### L-084 — 2026-12-23 — The buyer is a developer or a consultant, never a contractor; the demo is ready for either
+
+- **Verbatim:** the answer to the leader's question whether tomorrow's client is a developer, a consultant or a contractor:
+
+  > No, the client could be anyone. Don't rely on this. You have to make it ready for anyone. Contractors will never be my clients. So either my client will be a developer, which is a client basically, or a consultant. So a contractor is never a client. Why would a contractor buy the system from me? I mean, he's the the weakest authority in a project. So it will be either the consultant or a client.
+
+- **Interpretation:**
+  - This confirms L-043 and L-045: the customer is a developer or a consultant. It replaces the target of L-019 (main contractors first).
+  - The demo opens from the developer's side and from the consultant's side equally well. Those two sides are finished first and shown first. The contractor's side stays in the demo, because it is where drawings, workers and claims come from.
+  - Each of the two sees only what the rules allow (L-055, L-061, L-062), so their own pages must be full without the contractor's internal data.
+- **Enforced in:** in progress: rule 11 of the showcase brief and `claude/p4-demo-entry`.
+- **Status:** active
+
+### L-085 — 2026-12-23 — The look of the app follows option B, "Daylight Gallery", worked out for the PC
+
+- **Source:** chat, session `session_01MHFn2pmJyvNikjPxyrMQCK`, with a design page of three directions for the phone (A "Orbit Glass", B "Daylight Gallery", C "The Machined Line").
+- **Verbatim:** "can the app have such visuals (option B)"
+- **Verbatim:** "i know its mobile view here only but you can have an idea about the direction and other stuff. and accordingly edit them to suit PC view"
+- **Interpretation:**
+  - Option B replaces the green theme of 21 December: ink on daylight, one yellow that means "now" or "waits for you", very large words and figures, metal-edged glass for the one thing that matters on a page, pictures hung like prints, hairlines in place of boxes. Dark and light are equals.
+  - It is worked out for a PC first. Registers and forms keep the look in a compact form, without glass and without movement, because an engineer works in them all day.
+  - Red, green and blue stay for statuses (rejected, approved, information), always with a word: an approval code must never depend on the brand colour.
+  - Latin text becomes Inter, which is free for commercial use. Alexandria stays the Arabic typeface (L-063): the design page shows another one, and the owner had chosen Alexandria over it.
+- **Enforced in:** in progress: `claude/p4-daylight`, `docs/design/brand-and-theme.md`.
+- **Status:** active
+
+### L-086 — 2026-12-23 — The client sees the price of a variation
+
+- **Source:** chat, session `session_01MHFn2pmJyvNikjPxyrMQCK`, the owner's answer to the leader's report that the developer will see the price of a variation it has to approve on its own contract, and that consultants see only that there is a price.
+- **Verbatim:** "yea for variation the client will see."
+- **Interpretation:**
+  - The client sees the price of a variation on a contract to which it is a party. This answers the question that L-062 left open.
+  - Consultants see that a variation has a price, not the amount.
+  - Unchanged: amounts of payment claims stay with the contractor that raised them (L-062), and nobody on the client's or consultant's side sees subcontractor money, prices of subcontract variations included (L-055).
+- **Enforced in:** `docs/design/RULINGS.md` §14; the money pages of the demo (#428); the variations module M13.
+- **Status:** active
+
+### L-087 — 2026-12-23 — No worker may stand still
+
+- **Source:** chat, session `session_01MHFn2pmJyvNikjPxyrMQCK`, while the parts of the demo were being built.
+- **Verbatim:** "make sure no sub session is stalling"
+- **Interpretation:** L-004 holds without exception. The leader checks what a worker really does (its log, its pushes, its changed files), not only its status, gives a finished worker its next task at once, and keeps an alarm that reports a branch without a commit for 35 minutes.
+- **Enforced in:** `docs/AGENT_PLAYBOOK.md`; the check of the leader every 5 minutes.
+- **Status:** active
+
+### L-088 — 2026-12-23 — The new look is approved
+
+- **Source:** chat, session `session_01MHFn2pmJyvNikjPxyrMQCK`, the owner's answer to the second set of pictures: the home of the developer and of the consultant, Arabic, and a drawing under review.
+- **Verbatim:** "yea much better"
+- **Interpretation:** The look of L-085 as worked out for the PC is the direction for the whole app. It is carried across every area without asking again.
+- **Enforced in:** `docs/design/daylight-gallery.md`; `claude/p4-daylight`.
+- **Status:** active
+
+### L-089 — 2026-12-23 — The trial on Render may start, once everything runs
+
+- **Source:** chat, session `session_01MHFn2pmJyvNikjPxyrMQCK`, the answer to "May I start the trial run on Render this evening?".
+- **Verbatim:**
+
+  > dont worry about my timing of meeting.
+  > you do a trial whenever you want
+  >
+  > just make sure its ready for the trial. so make sure things are running 100% prior trial cause it will be a direct deployment
+
+- **Interpretation:**
+  - The leader may deploy the demo to Render without asking again, inside the 50 USD a month of L-081.
+  - Condition: before the deployment the joined version runs completely on our own machines: the rehearsal of the set-up, the story from sending to the stamped answer, and every area for the developer, the consultant and the contractor. The first deployment is the real one, not an experiment.
+  - The time of the meeting on 24 December is not asked again. The demo is planned to be ready before the morning.
+- **Enforced in:** the gate in `docs/HANDOVER.md`, row #454; `docs/deployment/demo-render-neon.md`.
+- **Status:** active

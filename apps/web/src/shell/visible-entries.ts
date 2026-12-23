@@ -1,3 +1,4 @@
+import { useShowcaseEntries } from 'virtual:showcase';
 import { useIsModuleEnabled } from './module-switches';
 import { useNavRegistry, type NavEntry } from './nav-registry';
 import { useCan } from './permissions';
@@ -19,8 +20,10 @@ export function useVisibleEntries(): readonly VisibleEntry[] {
   const can = useCan();
   const isEnabled = useIsModuleEnabled();
   const projectId = useProjectId();
-  return registry
-    .entries()
+  // Empty outside the demo build.
+  const showcase = useShowcaseEntries();
+  return [...registry.entries(), ...showcase]
+    .sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
     .filter((entry) => isEnabled(entry.moduleId))
     .filter((entry) => entry.requiredPermission === undefined || can(entry.requiredPermission))
     .flatMap((entry): VisibleEntry[] => {

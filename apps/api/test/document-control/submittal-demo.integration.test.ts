@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
+import type { DemoSheet } from '../../src/modules/document-control/demo-sheets.js';
 import { makeCopyIn } from '../support/made-copies.js';
 import { readFileSync } from 'node:fs';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { seedWorkPackage } from '../support/work-package.js';
 import { parse } from 'yaml';
 import {
   DEMO_SUBMITTALS,
@@ -32,6 +34,7 @@ interface YamlSubmittal {
   status: string;
   review_code: string | null;
   subcontractor_company: string | null;
+  register_only?: boolean;
 }
 
 const yaml = parse(
@@ -58,15 +61,13 @@ const TARGETS: Record<string, string> = {
   closed_approved: 'A',
 };
 
-const WBS_NODE = randomUUID();
+let wbsNode: string;
 
 beforeAll(async () => {
   await startSubmitFixtureWithoutChain();
-  await fixture.postgres.adminPool.query(
-    `insert into wbs_nodes (id, tenant_id, project_id, node_type, code, name_en, path, depth,
-       sort_order, created_by, updated_by)
-     values ($1, $2, $3, 'project', 'DEMO', 'Demo', '/DEMO', 0, 0, $4, $4)`,
-    [WBS_NODE, IDS.tenantA, IDS.projectA1, actors.engineer.userId],
+  wbsNode = await seedWorkPackage(
+    (text, values) => fixture.postgres.adminPool.query(text, values),
+    { tenantId: IDS.tenantA, projectId: IDS.projectA1, userId: actors.engineer.userId },
   );
 });
 
@@ -74,19 +75,24 @@ afterAll(async () => {
   await fixture.stop();
 });
 
+/** The sheet the seed named for each file it attached, `null` where it named none. */
+const attached: (string | null)[] = [];
+
 /** Stands in for the upload and the scan. */
 async function attachFile(
   tx: TenantTransaction,
   person: DemoPerson,
   revisionId: string,
+  sheet: DemoSheet | undefined,
 ): Promise<string> {
+  attached.push(sheet?.file ?? null);
   const id = randomUUID();
   await tx.execute(sql`
     insert into grt_attachments (id, tenant_id, project_id, record_type, record_id,
       uploaded_org_id, uploaded_by, original_filename, declared_content_type, size_bytes,
       storage_key)
     values (${id}, ${IDS.tenantA}, ${IDS.projectA1}, 'submittal_revision', ${revisionId},
-      ${person.organisationId}, ${person.userId}, 'file.pdf', 'application/pdf', 2048,
+      ${person.organisationId}, ${person.userId}, ${sheet?.file ?? 'file.pdf'}, 'application/pdf', 2048,
       ${`test/protected-${id}`})`);
   await tx.execute(
     sql`update grt_attachments set status = 'quarantined', sha256 = ${'a'.repeat(64)}
@@ -131,7 +137,7 @@ function seed(): Promise<void> {
           subcontractorCompany === null ? [] : [[subcontractorCompany, IDS.subcontractor] as const],
         ),
       ),
-      wbsNodeId: WBS_NODE,
+      wbsNodeId: wbsNode,
       attachFile,
     },
   );
@@ -169,7 +175,7 @@ const STANDS: Record<string, [string, string | null, string | null]> = {
 describe('the demo submittals', () => {
   it('are the records of the seed file that the module can produce', () => {
     const expected = yaml.submittals
-      .filter(({ id }) => !NOT_YET.includes(id))
+      .filter(({ id, register_only }) => register_only !== true && !NOT_YET.includes(id))
       .map(({ id, kind, title, status, subcontractor_company }) => ({
         key: id,
         kind: kind === 'MAS' ? 'mas' : kind,
@@ -193,6 +199,16 @@ describe('the demo submittals', () => {
 
   it('stand where the seed file puts them, and a second run adds nothing', async () => {
     await seed();
+    // The three shop drawings have their sheet; a material submittal has two files and no sheet.
+    // The answered reviews are seeded first, so their sheets are attached first.
+    expect(attached.filter((file) => file !== null)).toEqual([
+      // The answered one first: the seed decides those before it sends the open ones.
+      'STR-SD-101-C.pdf',
+      'ARC-SD-502-A.pdf',
+      'ARC-SD-501-A.pdf',
+    ]);
+    const materials = DEMO_SUBMITTALS.filter(({ kind }) => kind === 'mas').length;
+    expect(attached.filter((file) => file === null)).toHaveLength(2 * materials);
     const first = await stored();
     await seed();
 
@@ -204,9 +220,31 @@ describe('the demo submittals', () => {
         (a, b) => String(a[0]).localeCompare(String(b[0])),
       ),
     );
-    const { rows } = await fixture.postgres.adminPool.query<{ versions: number }>(
-      `select count(*)::int as versions from workflow_template_version`,
+    // Two versions, the second run adding none: the past reviews under a chain that asked for no
+    // signature, published by a person, then the product's own.
+    const { rows } = await fixture.postgres.adminPool.query(
+      `select version, published_by is not null as by_a_person
+         from workflow_template_version order by version`,
     );
-    expect(rows[0]?.versions).toBe(1);
+    expect(rows).toEqual([
+      { version: 1, by_a_person: true },
+      { version: 2, by_a_person: false },
+    ]);
+    // It enters the whole example through the product, twice.
+  }, 120_000);
+
+  it('asks a signature of what is still open and invents none for what was answered', async () => {
+    const { rows } = await fixture.postgres.adminPool.query<{ version: number; state: string }>(
+      `select i.template_version as version, r.state
+         from submittal_revisions r
+         join workflow_instance_all i on i.id = r.workflow_instance_id`,
+    );
+    for (const row of rows) {
+      expect(row.version, row.state).toBe(row.state === 'in_review' ? 2 : 1);
+    }
+    const { rows: signed } = await fixture.postgres.adminPool.query(
+      `select count(*)::int as n from grt_signature_event`,
+    );
+    expect(signed).toEqual([{ n: 0 }]);
   });
 });

@@ -38,8 +38,9 @@ const ALLOWED_STATES: Readonly<Record<SubmittalCommand, readonly SubmittalState[
   edit: ['draft'],
   submit: ['draft'],
   recall: ['submitted', 'in_review'],
-  withdraw: ['draft', 'returned', 'rejected'],
-  startRevision: ['returned', 'rejected', 'approved', 'approved_with_comments'],
+  withdraw: ['draft', 'submitted', 'in_review', 'returned', 'rejected'],
+  // After a withdrawal only for a submittal that was sent; the service knows which.
+  startRevision: ['returned', 'rejected', 'approved', 'approved_with_comments', 'withdrawn'],
 };
 
 const IN_REVIEW: readonly SubmittalState[] = ['submitted', 'in_review'];

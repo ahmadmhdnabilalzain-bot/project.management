@@ -1,8 +1,9 @@
 # PROVISIONAL: the chat model belongs to docs/decisions/0020-in-app-chat.md (status Proposed), so field names may change.
-# U-42: one record-linked thread on a submittal and one project channel conversation. Who may start a conversation is
-# ADR-0020 Amendment 1 and docs/design/RULINGS.md section 8 (owner answer L-055 j): the client side may message anyone, only a
-# consultant may start a conversation with the client side from outside it, and anyone may reply in a conversation they are
-# in. Subcontractors and suppliers have no login (L-061), so they are never members. Messages carry no money.
+# U-42: conversations on records and project channels, over the last three weeks. Who may start a conversation is ADR-0020
+# Amendment 1 and docs/design/RULINGS.md section 8 (owner answer L-055 j): the client side may message anyone, only a consultant
+# may start a conversation with the client side from outside it, and anyone may reply in a conversation they are in.
+# Subcontractors and suppliers have no login (L-061), so they are never members. Messages carry no money. The demo shows a
+# company the conversations that one of its people is a member of. Attachments are names only: no file sits behind them.
 provisional_chat:
   reach_rule:
     decided_by_owner: 'L-055 j'
@@ -10,51 +11,763 @@ provisional_chat:
     may_start_with_client_side: 'consultants_and_client_side'
     others_may_start_with: 'anyone'
     replies: 'any_member'
+
   threads:
     - id: 'thr-001'
       kind: 'record_thread'
       scope: 'shared'
       record: 'submittals:sub-007'
       title: 'CCTV cameras and recorder: comments on the ceiling levels'
+      title_ar: 'كاميرات المراقبة وجهاز التسجيل: ملاحظات على مناسيب السقف'
+      members:
+        - 'u-anouk'
+        - 'u-priya'
+        - 'u-reema'
+        - 'u-tomas'
       messages:
         - id: 'msg-001'
           author: 'u-anouk'
           sent_day: -12
+          at: '10:14'
           body: 'Please confirm the camera mounting height against the ceiling level on ARC-RCP-210 revision D. The two comments are in the review.'
         - id: 'msg-002'
           author: 'u-priya'
           sent_day: -11
+          at: '08:52'
           body: 'Understood. We hold the order until the corridor ceilings on L7 to L9 are confirmed, then we resubmit with the heights marked.'
         - id: 'msg-003'
           author: 'u-reema'
           sent_day: -10
+          at: '16:05'
           body: 'I will pass the void clearance and power supply details to you by the end of this week, so the second comment can close.'
+        - id: 'msg-004'
+          author: 'u-reema'
+          sent_day: -6
+          at: '14:20'
+          body: 'Void clearance and power supply details attached for L7 to L9.'
+          attachments:
+            - 'L7-L9 ceiling void clearance.pdf'
+            - 'Camera power supply schedule.xlsx'
+        - id: 'msg-005'
+          author: 'u-anouk'
+          sent_day: -5
+          at: '09:31'
+          body: 'Received. The power supply schedule is acceptable. The mounting height is still open.'
+        - id: 'msg-006'
+          author: 'u-tomas'
+          sent_day: -1
+          at: '15:40'
+          body: 'As agreed in meeting 14, I will resubmit with the heights marked once the ceiling level is clarified.'
+          task: 'ACT-LH-103'
+    - id: 'thr-002'
+      kind: 'record_thread'
+      scope: 'shared'
+      record: 'rfis:rfi-001'
+      title: 'RFI-LH-029: ceiling height against the HVAC duct, corridor L7'
+      title_ar: 'طلب معلومات RFI-LH-029: ارتفاع السقف ومجرى التكييف في ممر الطابق 7'
+      members:
+        - 'u-dina'
+        - 'u-faris'
+        - 'u-anouk'
+        - 'u-ibrahim'
+      messages:
+        - id: 'msg-007'
+          author: 'u-dina'
+          sent_day: -18
+          at: '11:02'
+          body: 'The duct on L7 sits 120 mm below the ceiling level on ARC-RCP-210. Photos attached.'
+          attachments:
+            - 'L7 corridor duct - photo 1.jpg'
+            - 'L7 corridor duct - photo 2.jpg'
+        - id: 'msg-008'
+          author: 'u-anouk'
+          sent_day: -16
+          at: '17:25'
+          body: 'We are checking with the MEP consultant whether the duct can flatten over the lobby section.'
+        - id: 'msg-009'
+          author: 'u-faris'
+          sent_day: -3
+          at: '09:10'
+          body: 'The answer date on RFI-LH-029 is {due:RFI-LH-029}. The ceiling grid on L7 cannot be set out without it.'
+        - id: 'msg-010'
+          author: 'u-ibrahim'
+          sent_day: -3
+          at: '12:48'
+          body: 'I looked on site. A flattened duct solves 80 mm only; the ceiling would still have to drop at the lift lobby.'
+        - id: 'msg-011'
+          author: 'u-anouk'
+          sent_day: -1
+          at: '16:55'
+          body: 'As agreed at meeting 14, I will issue the resolved level.'
+          task: 'ACT-LH-209'
+        - id: 'msg-012'
+          author: 'u-faris'
+          sent_day: 0
+          at: '08:15'
+          body: 'The ceiling grid is waiting for this level. Can we have it today?'
+    - id: 'thr-003'
+      kind: 'record_thread'
+      scope: 'shared'
+      record: 'submittals:sub-016'
+      title: 'Level 5 toilet core shop drawing: review'
+      title_ar: 'مخطط تنفيذي لدورات مياه الطابق 5: المراجعة'
+      members:
+        - 'u-faris'
+        - 'u-dina'
+        - 'u-anouk'
+        - 'u-yusuf'
+      messages:
+        - id: 'msg-013'
+          author: 'u-yusuf'
+          sent_day: -3
+          at: '13:05'
+          body: 'Received for review. Sheet ARC-SD-501 revision A.'
+          attachments:
+            - 'ARC-SD-501 rev A.pdf'
+        - id: 'msg-014'
+          author: 'u-anouk'
+          sent_day: -1
+          at: '11:42'
+          body: 'Which tile size is the setting-out on this sheet based on? The sample at the site office is 600 by 600.'
+        - id: 'msg-015'
+          author: 'u-dina'
+          sent_day: -1
+          at: '14:18'
+          body: '600 by 600, as the sample. The supplier can hold one batch for all the core toilets.'
+        - id: 'msg-016'
+          author: 'u-anouk'
+          sent_day: 0
+          at: '09:05'
+          body: 'Good. Please send the batch certificate when you have it.'
+    - id: 'thr-004'
+      kind: 'record_thread'
+      scope: 'shared'
+      record: 'documents:doc-arc-rcp-210'
+      title: 'ARC-RCP-210 revision D: which levels changed'
+      title_ar: 'المخطط ARC-RCP-210 المراجعة D: المناسيب المعدلة'
+      members:
+        - 'u-yusuf'
+        - 'u-priya'
+        - 'u-tomas'
+      messages:
+        - id: 'msg-017'
+          author: 'u-yusuf'
+          sent_day: -14
+          at: '10:00'
+          body: 'Revision D of the reflected ceiling plan is published. Revision C is superseded, please withdraw the prints on site.'
+          attachments:
+            - 'ARC-RCP-210 rev D.pdf'
+        - id: 'msg-018'
+          author: 'u-tomas'
+          sent_day: -14
+          at: '15:37'
+          body: 'Which grid lines changed? We have set out L7 from revision C.'
+        - id: 'msg-019'
+          author: 'u-yusuf'
+          sent_day: -13
+          at: '09:20'
+          body: 'Grid C to E only, corridor side. The clouds mark them.'
+        - id: 'msg-020'
+          author: 'u-priya'
+          sent_day: -13
+          at: '11:44'
+          body: 'Noted. Revision C is withdrawn from the site office.'
+    - id: 'thr-005'
+      kind: 'record_thread'
+      scope: 'shared'
+      record: 'inspections:wir-204'
+      title: 'WIR-LH-204: MEP ceiling void, L7 to L9'
+      title_ar: 'طلب فحص WIR-LH-204: فراغ سقف الأعمال الكهروميكانيكية'
+      members:
+        - 'u-ibrahim'
+        - 'u-salma'
+        - 'u-dina'
+        - 'u-reema'
+      messages:
+        - id: 'msg-021'
+          author: 'u-dina'
+          sent_day: -4
+          at: '08:30'
+          body: 'Requested for this week. Fire stopping at the riser is still open on L8.'
+        - id: 'msg-022'
+          author: 'u-salma'
+          sent_day: -3
+          at: '10:12'
+          body: 'I will not inspect with the riser open. Please close it first and attach the photos to the request.'
+        - id: 'msg-023'
+          author: 'u-reema'
+          sent_day: -1
+          at: '12:00'
+          body: 'We will complete the services in the voids and book the inspection, as minuted.'
+          task: 'ACT-LH-102'
+        - id: 'msg-024'
+          author: 'u-dina'
+          sent_day: -1
+          at: '13:26'
+          body: 'Riser on L8 closed this morning.'
+          attachments:
+            - 'L8 riser fire stopping.jpg'
+        - id: 'msg-025'
+          author: 'u-ibrahim'
+          sent_day: -1
+          at: '16:40'
+          body: 'Booked. Salma attends; keep the access panels open on all three levels.'
+    - id: 'thr-006'
+      kind: 'record_thread'
+      scope: 'shared'
+      record: 'inspections:wir-203'
+      title: 'WIR-LH-203: L9 wet area waterproofing failed'
+      title_ar: 'طلب فحص WIR-LH-203: رسوب عزل المناطق الرطبة بالطابق 9'
+      members:
+        - 'u-salma'
+        - 'u-dina'
+        - 'u-faris'
+      messages:
+        - id: 'msg-026'
+          author: 'u-salma'
+          sent_day: -5
+          at: '14:50'
+          body: 'Failed. The membrane does not turn up at the door thresholds and two pipe collars are missing.'
+          attachments:
+            - 'L9 threshold.jpg'
+            - 'L9 pipe collar.jpg'
+        - id: 'msg-027'
+          author: 'u-dina'
+          sent_day: -4
+          at: '09:05'
+          body: 'Rework starts tomorrow. We will flood test again and request a new inspection.'
+        - id: 'msg-028'
+          author: 'u-salma'
+          sent_day: -4
+          at: '09:40'
+          body: 'Please do not tile before the flood test is witnessed.'
+        - id: 'msg-029'
+          author: 'u-faris'
+          sent_day: -1
+          at: '18:10'
+          body: 'Rework is done on four of six bathrooms. New request follows tomorrow.'
+    - id: 'thr-007'
+      kind: 'record_thread'
+      scope: 'shared'
+      record: 'blockers:blk-004'
+      title: 'Delay: ELV conduit and trunking not delivered'
+      title_ar: 'تأخير: لم يتم توريد مواسير ومجاري التيار الخفيف'
+      members:
+        - 'u-faris'
+        - 'u-moussa'
+        - 'u-reema'
+        - 'u-ibrahim'
+      messages:
+        - id: 'msg-030'
+          author: 'u-moussa'
+          sent_day: -5
+          at: '07:55'
+          body: 'The conduit was expected yesterday and has not arrived. The supplier gives no date yet.'
+        - id: 'msg-031'
+          author: 'u-reema'
+          sent_day: -5
+          at: '10:30'
+          body: 'Cable pulling on L7 needs it within ten days.'
+        - id: 'msg-032'
+          author: 'u-ibrahim'
+          sent_day: -4
+          at: '11:15'
+          body: 'Please record it as a blocker and tell us the new delivery date as soon as you have it.'
+        - id: 'msg-033'
+          author: 'u-moussa'
+          sent_day: -1
+          at: '16:20'
+          body: 'I will send the new delivery date. It is my action from meeting 14.'
+          task: 'ACT-LH-201'
+        - id: 'msg-034'
+          author: 'u-moussa'
+          sent_day: 0
+          at: '09:35'
+          body: 'Supplier confirms a part load in two days. The balance date is still open.'
+    - id: 'thr-008'
+      kind: 'record_thread'
+      scope: 'shared'
+      record: 'decisions:dec-001'
+      title: 'Decision needed: apartment door hardware finish'
+      title_ar: 'قرار مطلوب: تشطيب إكسسوارات أبواب الشقق'
+      members:
+        - 'u-anouk'
+        - 'u-nadia'
+        - 'u-sami'
+        - 'u-tariq'
+        - 'u-faris'
+      messages:
+        - id: 'msg-035'
+          author: 'u-anouk'
+          sent_day: -20
+          at: '12:00'
+          body: 'The door hardware is approved technically. The finish is for the client to choose: brushed stainless steel, matt black or satin brass. Samples of all three are at the site office.'
+          attachments:
+            - 'Door hardware finish options.pdf'
+        - id: 'msg-036'
+          author: 'u-nadia'
+          sent_day: -17
+          at: '15:22'
+          body: 'We will view all three on Thursday with the project director.'
+        - id: 'msg-037'
+          author: 'u-faris'
+          sent_day: -5
+          at: '08:45'
+          body: 'The order has a lead time of 35 working days and cannot be released without the finish.'
+        - id: 'msg-038'
+          author: 'u-tariq'
+          sent_day: -3
+          at: '10:05'
+          body: 'The choice is now overdue. I have put it first on the list for the director.'
+        - id: 'msg-039'
+          author: 'u-nadia'
+          sent_day: -1
+          at: '17:30'
+          body: 'Thank you. Please keep it on the list for early next week. I will answer it then.'
+    - id: 'thr-009'
+      kind: 'record_thread'
+      scope: 'shared'
+      record: 'submittals:sub-009'
+      title: 'Lobby stone cladding sample: client approval'
+      title_ar: 'عينة تكسية الحجر للبهو: موافقة المالك'
+      members:
+        - 'u-anouk'
+        - 'u-sami'
+        - 'u-nadia'
+        - 'u-faris'
+      messages:
+        - id: 'msg-040'
+          author: 'u-anouk'
+          sent_day: -10
+          at: '11:30'
+          body: 'We approved the sample with code A. It now needs the client, as the veining differs between the two quarry blocks.'
+          attachments:
+            - 'Stone sample - block 1.jpg'
+            - 'Stone sample - block 2.jpg'
+        - id: 'msg-041'
+          author: 'u-sami'
+          sent_day: -8
+          at: '09:12'
+          body: 'Can both blocks be mixed on the lobby wall without it looking patched?'
+        - id: 'msg-042'
+          author: 'u-anouk'
+          sent_day: -8
+          at: '13:40'
+          body: 'Yes if each wall comes from one block. We can write that into the approval.'
+        - id: 'msg-043'
+          author: 'u-faris'
+          sent_day: -7
+          at: '10:55'
+          body: 'The supplier can reserve one block for each wall.'
+        - id: 'msg-044'
+          author: 'u-sami'
+          sent_day: -4
+          at: '18:02'
+          body: 'Agreed in principle. Nadia will record the formal approval.'
+    - id: 'thr-010'
+      kind: 'record_thread'
+      scope: 'shared'
+      record: 'meetings:mtg-014'
+      title: 'Weekly meeting 14: what we agreed'
+      title_ar: 'الاجتماع الأسبوعي رقم 14: ما تم الاتفاق عليه'
+      members:
+        - 'u-ibrahim'
+        - 'u-faris'
+        - 'u-anouk'
+        - 'u-reema'
+        - 'u-nadia'
+        - 'u-tariq'
+      messages:
+        - id: 'msg-045'
+          author: 'u-ibrahim'
+          sent_day: -1
+          at: '13:00'
+          body: 'Minutes of meeting 14 are issued. Each action has an owner and a date.'
+          attachments:
+            - 'MOM-LH-WPM-014.pdf'
+        - id: 'msg-046'
+          author: 'u-faris'
+          sent_day: -1
+          at: '14:20'
+          body: 'We will bring the recovery plan for the enclosure this week.'
+          task: 'ACT-LH-107'
+        - id: 'msg-047'
+          author: 'u-tariq'
+          sent_day: -1
+          at: '15:00'
+          body: 'Please send it two days before the next meeting, so that the client can read it first.'
+        - id: 'msg-048'
+          author: 'u-faris'
+          sent_day: -1
+          at: '15:06'
+          body: 'Will do.'
+    - id: 'thr-011'
+      kind: 'record_thread'
+      scope: 'shared'
+      record: 'blockers:blk-001'
+      title: 'Delay: ceilings on L7 to L9 hold the CCTV cameras'
+      title_ar: 'تأخير: أسقف الطوابق 7 إلى 9 تعطل تركيب الكاميرات'
+      members:
+        - 'u-reema'
+        - 'u-faris'
+        - 'u-ibrahim'
+        - 'u-anouk'
+      messages:
+        - id: 'msg-049'
+          author: 'u-reema'
+          sent_day: -7
+          at: '09:25'
+          body: 'Camera installation cannot start on L7 to L9: the ceiling grid is not closed. Sentinel Vision are on standby through us.'
+        - id: 'msg-050'
+          author: 'u-faris'
+          sent_day: -7
+          at: '11:00'
+          body: 'The ceiling waits for the void inspection and for the level in RFI-LH-029.'
+        - id: 'msg-051'
+          author: 'u-ibrahim'
+          sent_day: -6
+          at: '08:50'
+          body: 'Then both must be dated. I will follow the inspection; Anouk, the level is with you.'
+        - id: 'msg-052'
+          author: 'u-anouk'
+          sent_day: -6
+          at: '12:15'
+          body: 'Understood.'
+    - id: 'thr-012'
+      kind: 'record_thread'
+      scope: 'shared'
+      record: 'rfis:rfi-005'
+      title: 'RFI-LH-037: facade bracket embed tolerance'
+      title_ar: 'طلب معلومات RFI-LH-037: التفاوت المسموح لتثبيت حوامل الواجهة'
+      members:
+        - 'u-dina'
+        - 'u-ines'
+      messages:
+        - id: 'msg-053'
+          author: 'u-dina'
+          sent_day: -3
+          at: '10:40'
+          body: 'Three embeds on L6 are 18 mm off line. Survey sheet attached.'
+          attachments:
+            - 'L6 embed survey.pdf'
+        - id: 'msg-054'
+          author: 'u-ines'
+          sent_day: -2
+          at: '14:05'
+          body: 'Do not drill new anchors yet. I am checking whether the slotted bracket takes up 20 mm.'
+        - id: 'msg-055'
+          author: 'u-ines'
+          sent_day: 0
+          at: '09:50'
+          body: 'The slot takes it on two of the three. The third needs a detail, which I will send with the answer.'
+    - id: 'thr-013'
+      kind: 'record_thread'
+      scope: 'shared'
+      record: 'payments:pay-002'
+      title: 'Payment claim for month 13: where it stands'
+      title_ar: 'مطالبة الدفع للشهر 13: حالتها الحالية'
+      members:
+        - 'u-nadia'
+        - 'u-mei'
+        - 'u-faris'
+      messages:
+        - id: 'msg-056'
+          author: 'u-nadia'
+          sent_day: -6
+          at: '11:20'
+          body: 'Has the month 13 claim been submitted with all of its supporting records?'
+        - id: 'msg-057'
+          author: 'u-faris'
+          sent_day: -6
+          at: '14:02'
+          body: 'Submitted. The delivery notes and the progress record are attached to the claim.'
+        - id: 'msg-058'
+          author: 'u-mei'
+          sent_day: -3
+          at: '09:30'
+          body: 'We are checking the progress figures against the site record. One level of blockwork is queried.'
+        - id: 'msg-059'
+          author: 'u-faris'
+          sent_day: -2
+          at: '12:10'
+          body: 'The inspection for that level passed with comments. I will attach it to the claim.'
+          attachments:
+            - 'WIR-LH-202 result.pdf'
+    - id: 'thr-014'
+      kind: 'record_thread'
+      scope: 'shared'
+      record: 'submittals:sub-010'
+      title: 'Roof plant plinth reinforcement: code C, what to correct'
+      title_ar: 'تسليح قواعد معدات السطح: الرمز C وما يجب تصحيحه'
+      members:
+        - 'u-ines'
+        - 'u-dina'
+        - 'u-faris'
+      messages:
+        - id: 'msg-060'
+          author: 'u-ines'
+          sent_day: -16
+          at: '15:00'
+          body: 'Returned with code C. The parapet starter bars are missing at grid 4 and the lap length is short at the plinth corners.'
+        - id: 'msg-061'
+          author: 'u-dina'
+          sent_day: -15
+          at: '08:35'
+          body: 'Understood. Can we keep the plinth layout and correct only the bars?'
+        - id: 'msg-062'
+          author: 'u-ines'
+          sent_day: -15
+          at: '11:10'
+          body: 'Yes. Layout is accepted. Cloud the changes in the next revision.'
+        - id: 'msg-063'
+          author: 'u-faris'
+          sent_day: -9
+          at: '17:20'
+          body: 'Revision is being drawn. We need it approved before the plinths are cast.'
+    - id: 'thr-015'
+      kind: 'record_thread'
+      scope: 'shared'
+      record: 'permits:prm-003'
+      title: 'Civil defence NOC: still pending'
+      title_ar: 'شهادة عدم ممانعة الدفاع المدني: لم تصدر بعد'
+      members:
+        - 'u-yusuf'
+        - 'u-nadia'
+        - 'u-mei'
+        - 'u-faris'
+      messages:
+        - id: 'msg-064'
+          author: 'u-yusuf'
+          sent_day: -11
+          at: '10:25'
+          body: 'The NOC is still pending. Two conditions have to be met first: the panel location on L1 and the riser fire stopping.'
+        - id: 'msg-065'
+          author: 'u-mei'
+          sent_day: -11
+          at: '16:00'
+          body: 'Please show both as open items until they are closed. The client asks about this every week.'
+        - id: 'msg-066'
+          author: 'u-faris'
+          sent_day: -6
+          at: '09:00'
+          body: 'The panel location is answered in RFI-LH-033. Riser stopping is in progress.'
+        - id: 'msg-067'
+          author: 'u-yusuf'
+          sent_day: -1
+          at: '11:35'
+          body: 'L8 riser is closed. L9 remains.'
   channels:
     - id: 'chn-001'
       kind: 'channel'
       name: 'Weekly progress coordination'
+      name_ar: 'تنسيق التقدم الأسبوعي'
       started_by: 'u-ibrahim'
       membership_rule:
         party_types:
           - 'main_contractor'
           - 'supervision_consultant'
+          - 'lead_consultant'
           - 'pmc'
           - 'developer'
       members:
         - 'u-faris'
         - 'u-ibrahim'
+        - 'u-anouk'
         - 'u-tariq'
         - 'u-nadia'
+        - 'u-reema'
       messages:
-        - id: 'msg-004'
+        - id: 'msg-068'
+          author: 'u-ibrahim'
+          sent_day: -20
+          at: '09:00'
+          body: 'This channel is for matters between weekly meetings. Decisions still go in the minutes.'
+        - id: 'msg-069'
+          author: 'u-faris'
+          sent_day: -13
+          at: '17:10'
+          body: 'Facade units for L6 are at the port. Delivery to site is planned in three loads.'
+        - id: 'msg-070'
+          author: 'u-tariq'
+          sent_day: -12
+          at: '08:30'
+          body: 'Please give the dates, and say what happens to the enclosure date if a load slips.'
+        - id: 'msg-071'
           author: 'u-faris'
           sent_day: -1
+          at: '10:15'
           body: 'The enclosure forecast is still 20 days late. The L6 to L10 facade units are the cause. The recovery plan is an action from meeting 14 and is due this week.'
-        - id: 'msg-005'
+        - id: 'msg-072'
           author: 'u-ibrahim'
           sent_day: -1
+          at: '11:02'
           body: 'Noted. Please send the lifting plan for the next three loads before the next delivery so the inspection can be booked.'
-        - id: 'msg-006'
+        - id: 'msg-073'
           author: 'u-nadia'
           sent_day: -1
-          body: 'Thank you. Please keep the door hardware choice on the list for early next week. I will answer it then.'
+          at: '16:45'
+          body: 'Thank you. The client reads the recovery plan before the next meeting.'
+    - id: 'chn-002'
+      kind: 'channel'
+      name: 'Client and lead consultant'
+      name_ar: 'المالك والاستشاري الرئيسي'
+      started_by: 'u-anouk'
+      membership_rule:
+        party_types:
+          - 'developer'
+          - 'pmc'
+          - 'lead_consultant'
+      members:
+        - 'u-sami'
+        - 'u-nadia'
+        - 'u-tariq'
+        - 'u-anouk'
+      messages:
+        - id: 'msg-074'
+          author: 'u-anouk'
+          sent_day: -19
+          at: '10:00'
+          body: 'Monthly design report attached. Two client choices are needed before the end of the month.'
+          attachments:
+            - 'Design report - month 13.pdf'
+        - id: 'msg-075'
+          author: 'u-sami'
+          sent_day: -18
+          at: '14:30'
+          body: 'Which of the two holds up the programme first?'
+        - id: 'msg-076'
+          author: 'u-anouk'
+          sent_day: -18
+          at: '15:05'
+          body: 'The door hardware finish. The sanitary ware can follow by two weeks.'
+        - id: 'msg-077'
+          author: 'u-tariq'
+          sent_day: -9
+          at: '09:40'
+          body: 'Sanitary ware is decided and recorded. Hardware is still open.'
+        - id: 'msg-078'
+          author: 'u-nadia'
+          sent_day: -2
+          at: '18:00'
+          body: 'I would like the enclosure delay explained in one page for the board.'
+        - id: 'msg-079'
+          author: 'u-anouk'
+          sent_day: -1
+          at: '12:20'
+          body: 'You will have it with the recovery plan of the contractor, with our view beside it.'
+    - id: 'chn-003'
+      kind: 'channel'
+      name: 'Site inspections'
+      name_ar: 'فحوصات الموقع'
+      started_by: 'u-salma'
+      membership_rule:
+        party_types:
+          - 'main_contractor'
+          - 'supervision_consultant'
+      members:
+        - 'u-salma'
+        - 'u-ibrahim'
+        - 'u-dina'
+        - 'u-tomas'
+        - 'u-reema'
+      messages:
+        - id: 'msg-080'
+          author: 'u-salma'
+          sent_day: -15
+          at: '07:30'
+          body: 'Please book inspections by 14:00 the day before.'
+        - id: 'msg-081'
+          author: 'u-dina'
+          sent_day: -7
+          at: '13:00'
+          body: 'Reinforcement steel delivery is ready for inspection at the north gate.'
+        - id: 'msg-082'
+          author: 'u-salma'
+          sent_day: -7
+          at: '15:45'
+          body: 'Inspected and passed. Certificates are with the request.'
+        - id: 'msg-083'
+          author: 'u-tomas'
+          sent_day: -2
+          at: '08:05'
+          body: 'Door frames: two frames arrived bent. We kept them apart.'
+        - id: 'msg-084'
+          author: 'u-salma'
+          sent_day: -2
+          at: '14:35'
+          body: 'Recorded as failed for those two. Replace them and ask again.'
+    - id: 'chn-004'
+      kind: 'channel'
+      name: 'Design team'
+      name_ar: 'فريق التصميم'
+      started_by: 'u-anouk'
+      membership_rule:
+        party_types:
+          - 'lead_consultant'
+          - 'design_subconsultant'
+          - 'mep_consultant'
+      members:
+        - 'u-anouk'
+        - 'u-yusuf'
+        - 'u-ines'
+        - 'u-corin'
+      messages:
+        - id: 'msg-085'
+          author: 'u-anouk'
+          sent_day: -17
+          at: '09:15'
+          body: 'Please return site queries within five working days, or say on day three why not.'
+        - id: 'msg-086'
+          author: 'u-corin'
+          sent_day: -8
+          at: '16:30'
+          body: 'Pipe insulation submittal is in review. The vapour barrier data is missing from the set.'
+        - id: 'msg-087'
+          author: 'u-ines'
+          sent_day: -3
+          at: '11:00'
+          body: 'Starter bars on the roof plinth: I will check the next revision the day it arrives.'
+        - id: 'msg-088'
+          author: 'u-yusuf'
+          sent_day: -1
+          at: '10:50'
+          body: 'The HVAC coordination sheet for L7 needs your answer before RFI-LH-029 can close.'
+          attachments:
+            - 'MEP-HV-220 markup.pdf'
+    - id: 'chn-005'
+      kind: 'channel'
+      name: 'Client team'
+      name_ar: 'فريق المالك'
+      started_by: 'u-sami'
+      membership_rule:
+        party_types:
+          - 'developer'
+          - 'pmc'
+          - 'cost_consultant'
+      members:
+        - 'u-sami'
+        - 'u-nadia'
+        - 'u-tariq'
+        - 'u-mei'
+        - 'u-hana'
+      messages:
+        - id: 'msg-089'
+          author: 'u-sami'
+          sent_day: -16
+          at: '08:50'
+          body: 'Before each weekly meeting I want the three things that need us, on one page.'
+        - id: 'msg-090'
+          author: 'u-tariq'
+          sent_day: -9
+          at: '17:25'
+          body: 'This week: hardware finish, stone block choice, month 13 claim check.'
+        - id: 'msg-091'
+          author: 'u-hana'
+          sent_day: -3
+          at: '12:40'
+          body: 'The claim check is with us until the queried level is confirmed.'
+        - id: 'msg-092'
+          author: 'u-mei'
+          sent_day: -1
+          at: '09:00'
+          body: 'Hardware finish is the only one overdue.'

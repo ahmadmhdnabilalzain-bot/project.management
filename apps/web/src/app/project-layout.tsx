@@ -1,15 +1,23 @@
 import { partyTypeSchema } from '@pm/contracts';
-import { Link, Outlet } from '@tanstack/react-router';
-import { useId } from 'react';
+import { Outlet } from '@tanstack/react-router';
+import { lazy, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../api/errors';
-import { Card, ChevronIcon, ErrorState, Heading, PageHeader } from '../components/ui';
+import { ErrorState, Skeleton } from '../components/ui';
 import { useSignedInUser } from '../features/auth/session-context';
 import { NotFoundPage } from '../routes/not-found-page';
 import { useDocumentTitle } from '../shell/use-document-title';
 import { useVisibleEntries } from '../shell/visible-entries';
 import { useCurrentProject } from './current-project';
 import { RoutePending } from './route-pending';
+
+// The figures of the project travel apart from the frame: they are the heavier half of the page.
+const ProjectOverview = lazy(async () => ({
+  default: (await import('../features/overview/overview.lazy')).Overview,
+}));
+const ProjectFacts = lazy(async () => ({
+  default: (await import('../features/overview/overview.lazy')).Facts,
+}));
 
 /** Every page of a project is shown only once the server has said the person has a seat on it. */
 export function ProjectLayout() {
@@ -42,8 +50,8 @@ export function ProjectLayout() {
 }
 
 /**
- * The front page of a project: what it is, who the caller is on it, and the sections they can
- * open. Only what the server says; nothing is counted or estimated here.
+ * The front page of a project: what it is, who the caller is on it, and what is going on. Only
+ * what the server says.
  */
 export function ProjectHomePage() {
   const { t } = useTranslation('shell');
@@ -59,74 +67,58 @@ export function ProjectHomePage() {
   // The contract says "string": a type this build does not know is left out, never printed raw.
   const partyType = partyTypeSchema.safeParse(project.partyType);
 
+  const seat = [
+    ...(project.code ? [{ label: t('project.code'), value: project.code }] : []),
+    ...(company ? [{ label: t('project.company'), value: company.name }] : []),
+    ...(partyType.success
+      ? [{ label: t('project.role'), value: t(`partyType.${partyType.data}`) }]
+      : []),
+  ];
+
+  const intro = (
+    <header className="flex flex-col gap-3">
+      {user.displayName && (
+        <p className="text-text-muted">{t('project.hello', { name: user.displayName })}</p>
+      )}
+      <h1 className="text-3xl 2xl:text-4xl">
+        <bdi>{project.name}</bdi>
+      </h1>
+      <Suspense fallback={<div className="min-h-6" />}>
+        <ProjectFacts project={project} />
+      </Suspense>
+      <dl className="flex flex-wrap gap-x-8 gap-y-2">
+        {seat.map(({ label, value }) => (
+          <div key={label}>
+            <dt className="text-xs text-text-muted">{label}</dt>
+            <dd className="font-medium">
+              <bdi>{value}</bdi>
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </header>
+  );
+
   return (
     <>
-      <PageHeader title={project.name} />
-      <Card className="mb-6">
-        <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
-          {project.code && (
-            <>
-              <dt className="text-text-muted">{t('project.code')}</dt>
-              <dd>
-                <bdi>{project.code}</bdi>
-              </dd>
-            </>
-          )}
-          {company && (
-            <>
-              <dt className="text-text-muted">{t('project.company')}</dt>
-              <dd>
-                <bdi>{company.name}</bdi>
-              </dd>
-            </>
-          )}
-          {partyType.success && (
-            <>
-              <dt className="text-text-muted">{t('project.role')}</dt>
-              <dd>{t(`partyType.${partyType.data}`)}</dd>
-            </>
-          )}
-        </dl>
-      </Card>
-      <ProjectSections />
+      <NoSection />
+      <Suspense
+        fallback={
+          <>
+            {intro}
+            <Skeleton />
+          </>
+        }
+      >
+        <ProjectOverview project={project} intro={intro} />
+      </Suspense>
     </>
   );
 }
 
-/** The same entries as the menu: one registry, one permission check. */
-function ProjectSections() {
+/** The menu lists the sections; the page only speaks up when there is none to list. */
+function NoSection() {
   const { t } = useTranslation('shell');
-  const sections = useVisibleEntries().flatMap(({ entry, to }) =>
-    entry.scope === 'project' ? [{ entry, to }] : [],
-  );
-  const headingId = useId();
-
-  return (
-    <section aria-labelledby={headingId}>
-      <Heading level={2} id={headingId} className="mb-3 text-lg">
-        {t('project.sections')}
-      </Heading>
-      {sections.length === 0 ? (
-        <p className="text-text-muted">{t('project.noSections')}</p>
-      ) : (
-        <ul className="flex flex-col gap-2">
-          {sections.map(({ entry, to }) => (
-            <li key={entry.id}>
-              <Link
-                to={to}
-                className="flex min-h-14 items-center gap-3 rounded-card border border-card-line bg-surface px-4 py-3 shadow-elev-1 transition-colors duration-(--dur-fast) ease-out hover:border-text hover:bg-surface-2"
-              >
-                <entry.icon className="size-5 shrink-0 text-text-muted" />
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="font-medium">{t(entry.labelKey)}</span>
-                  <span className="text-sm text-text-muted">{t(entry.descriptionKey)}</span>
-                </span>
-                <ChevronIcon className="size-5 shrink-0 text-text-muted rtl:-scale-x-100" />
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
+  const isEmpty = !useVisibleEntries().some(({ entry }) => entry.scope === 'project');
+  return isEmpty ? <p className="mb-4 text-text-muted">{t('project.noSections')}</p> : null;
 }

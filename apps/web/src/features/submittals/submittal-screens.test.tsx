@@ -6,7 +6,7 @@ import {
   updateSubmittalRoute,
   type RouteContract,
 } from '@pm/contracts';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../api/errors';
@@ -77,6 +77,12 @@ describe('submittal register', () => {
     expect(row).toHaveTextContent('Porcelain floor tile');
     expect(row).toHaveTextContent('In review');
     expect(row).toHaveTextContent('Gulf Design');
+    // Nothing is lost where a column hides: the title's cell says kind and holder too, and the
+    // date of the last change keeps its column for wide screens.
+    const titleCell = within(row).getAllByRole('cell')[1];
+    expect(titleCell).toHaveTextContent(/Material/);
+    expect(titleCell).toHaveTextContent('Gulf Design');
+    expect(within(table).getByRole('columnheader', { name: 'Updated' })).toBeInTheDocument();
     expect(sent(listSubmittalsRoute).at(-1)?.query?.['filter[waitingOn]']).toBeUndefined();
   });
 
@@ -104,6 +110,105 @@ describe('submittal register', () => {
       titleEn: 'Door ironmongery',
     });
     expect(sent(createSubmittalRoute)[0]?.idempotencyKey).toBeTruthy();
+  });
+});
+
+describe('the date a review is due', () => {
+  // The fake clock stands still at a moment that is already the next day in the UAE.
+  const inDays = (days: number) =>
+    new Date(Date.now() + (days * 24 + 4) * 3_600_000).toISOString().slice(0, 10);
+
+  it.each([
+    [3, '3 days left'],
+    [0, 'Due today'],
+    [-2, 'Late by 2 days'],
+  ])('says_how_long_is_left_when_it_is_%s_days_away', async (days, words) => {
+    await open(`${REGISTER}?view=all`, {
+      records: [submittal({ reviewDueOn: inDays(days) })],
+    });
+    const table = await screen.findByRole('table', { name: 'Submittal register' });
+    const row = await within(table).findByRole('row', { name: /MT-MAS-AR-014/ });
+    expect(row).toHaveTextContent(words);
+  });
+
+  it('says_it_on_the_record_too', async () => {
+    await open(RECORD, { records: [submittal({ reviewDueOn: inDays(5) })] });
+    expect(await screen.findByText('5 days left')).toBeInTheDocument();
+    expect(screen.getByText(/^Review due /)).toBeInTheDocument();
+  });
+
+  const OWN_CHECK = submittal({
+    reviewSteps: [reviewStep({ stepKey: 'contractorCheck', dueAt: '2026-01-01T06:00:00.000Z' })],
+  });
+
+  it('says_the_contractor_has_it_and_gives_no_date_while_it_checks_its_own', async () => {
+    await open(`${REGISTER}?view=all`, { records: [OWN_CHECK] });
+    const table = await screen.findByRole('table', { name: 'Submittal register' });
+    const row = await within(table).findByRole('row', { name: /MT-MAS-AR-014/ });
+    expect(row).toHaveTextContent('With the contractor for its own check');
+    expect(row).not.toHaveTextContent(/late/i);
+  });
+
+  it('says_so_on_the_record_and_never_calls_it_late', async () => {
+    await open(RECORD, { records: [OWN_CHECK] });
+    const card = await screen.findByRole('region', { name: 'Dates' });
+    expect(card).toHaveTextContent('With the contractor for its own check');
+    expect(screen.queryByText(/late by/i)).not.toBeInTheDocument();
+  });
+
+  it('lists_the_most_overdue_first_once_every_page_is_read', async () => {
+    const late = (ref: string, serial: string, reviewDueOn: string) =>
+      submittal({ id: `0190c7a1-0000-7000-8000-00000000${serial}`, ref, reviewDueOn });
+    await open(`${REGISTER}?view=late`, {
+      records: [late('LATE-NEW', '1001', '2025-12-20'), late('LATE-OLD', '1002', '2025-11-02')],
+      pageSize: 1,
+    });
+    const table = await screen.findByRole('table', { name: 'Submittal register' });
+    await within(table).findByRole('row', { name: /LATE-OLD/ });
+    const rows = within(table).getAllByRole('row').slice(1);
+    expect(rows.map((row) => /LATE-(?:OLD|NEW)/.exec(row.textContent)?.[0])).toEqual([
+      'LATE-OLD',
+      'LATE-NEW',
+    ]);
+  });
+
+  it('puts_the_dates_in_one_place_with_how_long_the_review_took', async () => {
+    const record = submittal({
+      state: 'returned',
+      outcome: 'revise_and_resubmit',
+      outcomeCode: 'C',
+      reviewSteps: [
+        reviewStep({ status: 'decided', decidedAt: '2026-12-15T21:00:00.000Z', choices: [] }),
+      ],
+    });
+    const revisions = record.revisions.map((revision) => ({
+      ...revision,
+      state: 'returned' as const,
+      outcome: 'revise_and_resubmit' as const,
+      outcomeCode: 'C',
+      submittedAt: '2026-12-12T06:00:00.000Z',
+      reviewDueOn: '2026-12-26',
+      resubmissionDueOn: '2026-12-22',
+    }));
+    await open(RECORD, { records: [{ ...record, revisions }] });
+    const card = await screen.findByRole('region', { name: 'Dates' });
+    // Nine in the evening of the 15th in UTC is already the 16th in the UAE.
+    for (const words of [
+      '12 Dec 2026',
+      '26 Dec 2026',
+      '16 Dec 2026',
+      'after 4 days',
+      '22 Dec 2026',
+    ]) {
+      expect(card).toHaveTextContent(words);
+    }
+  });
+
+  it('asks_the_server_for_the_late_ones', async () => {
+    const { sent } = await open(REGISTER);
+    await userEvent.click(await screen.findByRole('link', { name: 'Late' }));
+    expect(await screen.findByText('No review is late')).toBeInTheDocument();
+    expect(sent(listSubmittalsRoute).at(-1)?.query).toMatchObject({ 'filter[review]': 'late' });
   });
 });
 
@@ -237,11 +342,57 @@ describe('one submittal', () => {
     expect(sent(decideWorkflowStepRoute)[1]?.body).toEqual({
       outcome: 'revise_and_resubmit',
       comment: 'Grout colour is missing.',
+      resubmissionDueOn: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) as string,
     });
     // The same operation asked again keeps its key.
     expect(sent(decideWorkflowStepRoute)[1]?.idempotencyKey).toBe(
       sent(decideWorkflowStepRoute)[0]?.idempotencyKey,
     );
+  });
+
+  it('offers_the_date_the_server_proposes', async () => {
+    await open(RECORD, {
+      records: [{ ...DECIDABLE, proposedResubmissionOn: '2027-01-04' }],
+    });
+    await userEvent.click(await screen.findByRole('radio', { name: 'C · Revise and resubmit' }));
+    expect(screen.getByLabelText(/^Send again by/)).toHaveValue('2027-01-04');
+  });
+
+  it('refuses_a_date_more_than_180_days_ahead_before_it_is_sent', async () => {
+    const { sent } = await open(RECORD, { records: [DECIDABLE] });
+    await userEvent.click(await screen.findByRole('radio', { name: 'C · Revise and resubmit' }));
+    fireEvent.change(screen.getByLabelText(/^Send again by/), {
+      target: { value: '2062-01-05' },
+    });
+    await userEvent.type(screen.getByRole('textbox'), 'Grout colour is missing.');
+    await userEvent.click(screen.getByRole('button', { name: 'Record decision' }));
+    expect(screen.getByText('Choose a date within 180 days.')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(sent(decideWorkflowStepRoute)).toHaveLength(0);
+  });
+
+  it('names_the_next_working_day_when_the_chosen_date_is_a_day_off', async () => {
+    const dayOff = new ApiError({
+      code: 'VALIDATION_FAILED',
+      status: 422,
+      operation: 'decideWorkflowStep',
+      requestId: 'req-test',
+      message: 'Refused.',
+      problem: {
+        type: 'about:blank',
+        title: 'Validation failed',
+        status: 422,
+        code: 'VALIDATION_FAILED',
+        requestId: 'req-test',
+        errors: [{ path: 'resubmissionDueOn', message: 'DAY_OFF:2027-01-04' }],
+      },
+    });
+    await open(RECORD, { records: [DECIDABLE], refuseChanges: dayOff });
+    await decide('C · Revise and resubmit', 'Grout colour is missing.');
+    await confirm();
+    expect(
+      await screen.findByText('That is a day off. The next working day is 4 Jan 2027.'),
+    ).toBeInTheDocument();
   });
 
   it('shows_why_a_record_came_back_without_opening_anything', async () => {
