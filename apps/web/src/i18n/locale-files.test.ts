@@ -3,6 +3,7 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { discoverNamespaces, groupByLanguage, parseLocalePath } from './locale-files';
+import { arabic } from './arabic';
 import { NAMESPACES, resources } from './resources';
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -38,9 +39,10 @@ describe('locale file discovery', () => {
     });
   });
 
-  it('bundles_only_the_shell_namespaces_eagerly_in_both_languages', () => {
+  it('bundles_only_the_shell_namespaces_eagerly_and_arabic_apart', () => {
     expect(NAMESPACES).toEqual(['auth', 'common', 'errors', 'shell', 'ui']);
-    expect(Object.keys(resources.ar).sort()).toEqual([...NAMESPACES]);
+    expect(Object.keys(resources)).toEqual(['en']);
+    expect(Object.keys(arabic).sort()).toEqual([...NAMESPACES]);
   });
 
   it('lets_only_the_shell_own_common_json', () => {

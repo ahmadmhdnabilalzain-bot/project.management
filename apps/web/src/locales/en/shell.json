@@ -34,7 +34,8 @@
   "projects": {
     "none": "No project selected",
     "select": "Switch project",
-    "loading": "Loading projects…"
+    "loading": "Loading projects…",
+    "listMissing": "The list could not be loaded. Load the page again once you have a signal."
   },
   "theme": {
     "label": "Colour theme",
@@ -50,7 +51,8 @@
     "role": "Role on this project",
     "sections": "Sections",
     "noSections": "No section of this project is open to you yet.",
-    "hello": "Welcome, {{name}}"
+    "hello": "Welcome, {{name}}",
+    "partMissing": "This part could not be loaded. Load the page again once you have a signal."
   },
   "section": {
     "documentControl": "Drawings and their revisions.",
