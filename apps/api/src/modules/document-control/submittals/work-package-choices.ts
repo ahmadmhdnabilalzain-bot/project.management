@@ -77,12 +77,10 @@ export class WorkPackageChoices {
       },
     );
     const last = rows.length > limit ? rows[limit - 1] : undefined;
-    const data: SubmittalWorkPackage[] = rows
-      .slice(0, limit)
-      .map(({ path: _order, ...item }) => ({
-        ...item,
-        parents: [...(parents.get(item.id) ?? [])],
-      }));
+    const data: SubmittalWorkPackage[] = rows.slice(0, limit).map(({ path: _order, ...item }) => ({
+      ...item,
+      parents: [...(parents.get(item.id) ?? [])],
+    }));
     const nextCursor =
       last === undefined
         ? null
