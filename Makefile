@@ -78,6 +78,11 @@ secret-scan: ## Scan git history for secrets with gitleaks (skipped if not insta
 		echo "SKIP gitleaks: not installed (need $(GITLEAKS_VERSION); https://github.com/gitleaks/gitleaks/releases)"; \
 	fi
 
+.PHONY: story
+
+story: ## Walk the first demo story against the real product (docs/runbooks/story-stack.md)
+	python3 scripts/story/run.py test
+
 .PHONY: docker-build-api docker-build-web
 
 docker-build-api: ## Build the API container image (context: repo root; tag pm-api:local)
