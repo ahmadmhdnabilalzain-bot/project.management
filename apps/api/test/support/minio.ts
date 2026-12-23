@@ -37,6 +37,8 @@ export interface MinioFixture {
   readonly sweeper: Identity;
   /** The worker's document jobs: they read stored files and write under `stored/`. */
   readonly documents: Identity;
+  /** A bucket with object lock, and the audit verification's identity for it. */
+  readonly anchors: ObjectStorageConfig;
   /**
    * The same store with uploads signed by an administrator, standing in for a provider that
    * cannot restrict an identity: the content checks must hold there too.
@@ -65,7 +67,7 @@ async function mc(container: StartedTestContainer, ...args: string[]): Promise<v
 /** Creates one application user and gives it the shipped policy of that name. */
 async function addUser(
   container: StartedTestContainer,
-  name: 'api' | 'upload' | 'sweep' | 'document',
+  name: 'api' | 'upload' | 'sweep' | 'document' | 'anchor',
   who: Identity,
 ): Promise<void> {
   await mc(container, 'admin', 'user', 'add', 'it', who.accessKeyId, who.secretAccessKey);
@@ -80,6 +82,8 @@ export async function startMinio(bucket = 'pm-test-files'): Promise<MinioFixture
   const upload = identity('upload');
   const sweeper = identity('sweep');
   const documents = identity('jobs');
+  const anchoring = identity('anchor');
+  const anchorBucket = `${bucket}-anchors`;
   const container = await new GenericContainer(MINIO_IMAGE)
     .withEnvironment({
       MINIO_ROOT_USER: root.accessKeyId,
@@ -91,6 +95,7 @@ export async function startMinio(bucket = 'pm-test-files'): Promise<MinioFixture
       { content: shipped('upload-policy.json', bucket), target: '/tmp/upload-policy.json' },
       { content: shipped('sweep-policy.json', bucket), target: '/tmp/sweep-policy.json' },
       { content: shipped('document-policy.json', bucket), target: '/tmp/document-policy.json' },
+      { content: shipped('anchor-policy.json', anchorBucket), target: '/tmp/anchor-policy.json' },
     ])
     .withExposedPorts(PORT)
     .withWaitStrategy(Wait.forHttp('/minio/health/live', PORT))
@@ -106,6 +111,9 @@ export async function startMinio(bucket = 'pm-test-files'): Promise<MinioFixture
 
   const client = clientFor(root);
   await client.send(new CreateBucketCommand({ Bucket: bucket }));
+  await client.send(
+    new CreateBucketCommand({ Bucket: anchorBucket, ObjectLockEnabledForBucket: true }),
+  );
   await client.send(
     new PutBucketLifecycleConfigurationCommand({
       Bucket: bucket,
@@ -127,6 +135,7 @@ export async function startMinio(bucket = 'pm-test-files'): Promise<MinioFixture
   await addUser(container, 'upload', upload);
   await addUser(container, 'sweep', sweeper);
   await addUser(container, 'document', documents);
+  await addUser(container, 'anchor', anchoring);
 
   return {
     config: {
@@ -139,6 +148,14 @@ export async function startMinio(bucket = 'pm-test-files'): Promise<MinioFixture
     },
     sweeper,
     documents,
+    anchors: {
+      endpoint,
+      region: 'us-east-1',
+      bucket: anchorBucket,
+      forcePathStyle: true,
+      ...anchoring,
+      upload: anchoring,
+    },
     unrestricted: {
       endpoint,
       region: 'us-east-1',

@@ -200,13 +200,15 @@ services:
         value: info
       - key: DATABASE_POOL_MAX
         value: '5'
-      # Three logins, each with its own role, over Neon's POOLED host.
+      # Four logins, each with its own role, over Neon's POOLED host.
       - key: DATABASE_URL
         sync: false # pm_app
       - key: EVENTS_RELAY_DATABASE_URL
         sync: false # pm_relay
       - key: WORKFLOW_TIMER_DATABASE_URL
         sync: false # pm_timer
+      - key: AUDIT_VERIFY_DATABASE_URL
+        sync: false # pm_auditor; the demo anchors the audit log nowhere
       - key: VALKEY_URL
         fromService:
           type: keyvalue

@@ -32,6 +32,10 @@ database:
     secretRef:
       name: pm-db-timer
       key: WORKFLOW_TIMER_DATABASE_URL
+  auditor:
+    secretRef:
+      name: pm-db-auditor
+      key: AUDIT_VERIFY_DATABASE_URL
 
 events:
   signingKey:

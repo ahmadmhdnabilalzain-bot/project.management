@@ -8,6 +8,7 @@ export const LOGIN_ROLES = [
   'pm_migrator',
   'pm_relay',
   'pm_timer',
+  'pm_auditor',
   'pm_attachment_sweeper',
 ] as const;
 /** Created without a login: the definer owners. */

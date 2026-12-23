@@ -1,6 +1,6 @@
 # Hosting provider matrix (UAE residency)
 
-Research input to [ADR-0009](../decisions/0009-hosting-and-deployment.md) and [ADR-0012](../decisions/0012-deployment-targets-and-portability.md). Accessed **2026-12-07**.
+Research input to [ADR-0009](../decisions/0009-hosting-and-deployment.md) and [ADR-0012](../decisions/0012-deployment-targets-and-portability.md). Accessed **2026-12-07**; rows dated 2026-12-23 carry the results of the [verification 2026-12-23](local-verification-2026-12.md).
 
 ## How to read this page
 
@@ -17,11 +17,11 @@ Research input to [ADR-0009](../decisions/0009-hosting-and-deployment.md) and [A
 | AWS | Middle East (UAE) `me-central-1`, Dubai area, launched 2022 | 3 | <https://aws.amazon.com/about-aws/global-infrastructure/regions_az/> (2026-12-07) |
 | Microsoft Azure | UAE North (Dubai) and UAE Central (Abu Dhabi) | UAE North: 3. UAE Central: none listed (N/A) | <https://learn.microsoft.com/en-us/azure/reliability/regions-list> (2026-12-07) |
 | Oracle Cloud (OCI) | UAE East (Dubai) `me-dubai-1` and UAE Central (Abu Dhabi) `me-abudhabi-1` | The regions table shows 1 per region. It is the availability-domain column, so each region is a single AD. Fault domains inside the AD are UNVERIFIED here | <https://docs.oracle.com/en-us/iaas/Content/General/Concepts/regions.htm> (2026-12-07) |
-| Google Cloud | None found. The locations page (last updated 2026-03-27) lists products by region, but its region list is an embedded frame and its Middle East tab was not readable. The page's notes mention a Dammam region. Saudi and Qatar regions are outside the UAE | n/a | <https://cloud.google.com/about/locations> (2026-12-07). **UNVERIFIED**: confirm in the region picker (<https://cloud.withgoogle.com/region-picker/>) |
+| Google Cloud | No UAE region listed; no announced one seen. Middle East zones are in Doha, Dammam and Tel Aviv | n/a | <https://docs.cloud.google.com/compute/docs/regions-zones> (2026-12-23) |
 | Alibaba Cloud | UAE (Dubai), one region, released 2016. Region ID `me-east-1` | 2 (`me-east-1a`, `me-east-1b`) | <https://www.alibabacloud.com/en/global-locations> and <https://www.alibabacloud.com/help/en/doc-detail/40654.html> (2026-12-07) |
-| Core42 Sovereign Public Cloud | Runs on Azure UAE regions with Core42 sovereign controls. Live per press coverage | Inherits Azure | The Core42 URL tried returned 404. **UNVERIFIED**. Check <https://www.core42.ai> |
-| e& enterprise | "UAE Sovereign Launchpad" on AWS `me-central-1`, and "OneCloud" on Oracle Alloy (announced, not confirmed live) | Inherits AWS or OCI | The e& URL tried returned 404. **UNVERIFIED** |
-| du | Own UAE data centres and cloud services. Number of sites, locations and services: **UNVERIFIED** | **UNVERIFIED** | The du URL tried returned 404. Check <https://www.du.ae> |
+| Core42 Sovereign Public Cloud | Azure services in the UAE with Core42 sovereign controls; also a Sovereign Private Cloud | Public cloud inherits Azure | <https://www.core42.ai/products/sovereign-enabled-public-cloud> (2026-12-23), the vendor's own statement. Certifications and prices not stated |
+| e& enterprise | The page read names regional data centres and sovereign AI options. No cloud service catalogue found | **UNVERIFIED** | <https://www.eand.ae/en/enterprise-and-government/index.html> (2026-12-23) |
+| du | National Hypercloud on Huawei and on Oracle, each stated as hosted within the UAE | Not stated | <https://www.du.ae/tech/nationalhypercloud-huawei> and <https://www.du.ae/tech/nationalhypercloud-oracle> (2026-12-23), the vendor's own statement. Certifications not stated |
 | Moro Hub (DEWA group) | Data centres in Dubai. The site says it offers cloud and managed IT services and works with government clients. Sites, services and certification scope not stated | **UNVERIFIED** | <https://www.morohub.com/> (2026-12-07). The DESC "Certified Providers" page lists "Data Hub Integrated Solutions MORO LLC" (see section 4). Treat that as a name match to confirm, **UNVERIFIED** |
 | Khazna | Data-centre operator, not a cloud. The site says 30 live data centres and 6 projects, "across the UAE", 673 MW. Locations are not named on the page read. Colocation and managed cloud are not mentioned | n/a | <https://khaznadatacenters.com/> (2026-12-07). Relevant for a client who runs its own platform in a leased hall |
 
@@ -80,16 +80,16 @@ Sources: AWS price files `https://pricing.us-east-1.amazonaws.com/offers/v1.0/aw
 | AWS | Dubai Electronic Security Centre (DESC) Cloud Service Provider Security Standard, Tier 1 licence. The AWS page says the certification covers the Middle East (UAE) Region. Certificate validity date: **UNVERIFIED** (the figure came from a search summary of the AWS security blog) | <https://aws.amazon.com/compliance/desc_csp_security_standard/> |
 | Azure | DESC CSP Security Standard certificate applies to UAE Central (Abu Dhabi) and UAE North (Dubai). Scope: Azure core services, Dynamics 365 core, Office 365 | <https://learn.microsoft.com/en-us/azure/compliance/offerings/offering-uae-desc> |
 | OCI | Oracle states OCI is certified under the DESC CSP standard. Only blog pages were found: **UNVERIFIED** against a DESC listing or the OCI compliance console | <https://blogs.oracle.com/cloud-infrastructure/oracle-cloud-achieves-new-desc-csp-security-standard-certification> (blog, not final) |
-| Alibaba Cloud | The Trust Center lists a "DESC CSP (Dubai)" certification under regional attestations. Scope and validity not read. Dedicated page: <https://www.alibabacloud.com/trust-center/desc> | <https://www.alibabacloud.com/en/trust-center/compliance> |
-| Moro Hub | The site says it holds DESC certification. Scope not stated. **UNVERIFIED** | <https://www.morohub.com/> |
+| Alibaba Cloud | States it has the DESC CSP certification for its data centres in the Dubai Region. Validity dates not stated | <https://www.alibabacloud.com/en/trust-center/desc> (2026-12-23), the provider's own statement |
+| Moro Hub | States it offers a DESC-certified cloud with data kept in the UAE. Certificate scope and dates not stated. **UNVERIFIED** (its own statement) | <https://www.morohub.com/en/services/cloud-services/> (2026-12-23) |
 | Core42, e&, du, Khazna | Marketed as sovereign or government-ready. No official certificate page read: **UNVERIFIED** | None |
 
 Rules about hosting government or semi-government data:
 
-- **PDPL (Federal Decree-Law No. 45 of 2021).** In force from 2 January 2022. The official text page is <https://uaelegislation.gov.ae/en/legislations/1972/download>. Only a partial extract was read, so Articles 22 and 23 (cross-border transfer) are **UNVERIFIED** as to wording. Law-firm summaries say transfers outside the UAE need an adequate destination or a narrow exception. The status of executive regulations and any adequacy list is **UNVERIFIED**. Design response: keep all data in the UAE, which avoids relying on those articles.
+- **PDPL (Federal Decree-Law No. 45 of 2021).** In force from 2 January 2022. Art. 2(2) leaves out government data and government authorities; Art. 22 allows transfer abroad to countries with adequate protection as approved by the Data Office, and Art. 23 lists exceptions (Arabic text read 2026-12-23; counsel to confirm). No Executive Regulations or adequacy list was found. Design response: keep all data in the UAE, which avoids relying on those articles.
 - **DESC pages.** The DESC site has a CSP Security Standard and an Information Security Regulation (ISR) in its Downloads section, available through a request link, and a "Certified Providers" page (<https://www.desc.gov.ae/>, <https://www.desc.gov.ae/regulations/certified-providers/>, accessed 2026-12-07). The page read lists 25 organisations, mostly consultancies and security firms, with expiry dates from 2025 to 2026. It does not name AWS, Azure or Oracle. How that list relates to the provider-published certificates above is **UNVERIFIED**. The ISR text itself was not read.
-- **DESC CSP standard (Dubai).** Mandatory for cloud providers serving Dubai government and semi-government entities, per provider and search summaries. The DESC page itself was not read: **UNVERIFIED**. It means a customer in the Dubai public sector will ask us to host on a DESC-certified provider.
-- **Abu Dhabi, federal and other emirate rules** (for example any federal cloud security policy or an Abu Dhabi government cloud policy): **UNVERIFIED**. No official page was read. The leader's local-session research is the route to settle this.
+- **DESC CSP standard (Dubai).** Mandatory for cloud providers serving Dubai government and semi-government entities (<https://www.desc.gov.ae/regulations/certifications/>, read 2026-12-23). The certified-providers page names none of AWS, Microsoft or Alibaba and holds many expired dates: do not use it to rule a host in or out.
+- **Abu Dhabi, federal and other emirate rules.** No UAE-wide or Abu Dhabi-wide residency rule for government data was found in the texts read (2026-12-23). The National Cloud Security Policy text is still unread, so this is **UNVERIFIED** as an absence.
 
 ## 5. What this table could not settle
 
@@ -123,6 +123,8 @@ Used by [ADR-0012](../decisions/0012-deployment-targets-and-portability.md) for 
 | Prices and plan limits | Not collected. No price is used as fact | n/a |
 
 ## 7. For the owner's local session to verify
+
+Done on 2026-12-23 by a cloud session: see the [verification 2026-12-23](local-verification-2026-12.md) (Part A.2). Items it marks `blocked` or `not found` are still open.
 
 Automated fetches failed (404 or 403) or returned no useful content for these. Use a real browser:
 

@@ -43,7 +43,7 @@ browser --https--> pm-demo-auth       Caddy: allows only /realms/* (not /realms/
                    Neon: database keycloak
 
 pm-demo-worker        event relay and worker in one process (background worker, no address)
-                        |-> Neon (pooled, three logins), pm-demo-valkey, the R2 bucket
+                        |-> Neon (pooled, four logins), pm-demo-valkey, the R2 bucket
                         '-> pm-demo-renderer   PDF renderer (private service)
 
 pm-demo-api --S3 API--> Cloudflare R2 bucket (attachments: presigned upload and download)
@@ -207,6 +207,7 @@ Neon gives every compute endpoint two hosts (accessed 2026-12-07,
 | API at runtime | **pooled** | `pm_app` | `app` |
 | Worker: its jobs | **pooled** | `pm_app`, `pm_timer` | `app` |
 | Worker: the relay | **pooled** | `pm_relay` | `app` |
+| Worker: the audit verification | **pooled** | `pm_auditor` | `app` |
 | Keycloak | direct | `keycloak` | `keycloak` |
 | Running the role scripts | direct | project owner | `app`, `keycloak` |
 
@@ -221,13 +222,14 @@ migrations use the direct host because Neon says to (schema migrations and
 The role names are `pm_migrator`, `pm_app`, `pm_relay` and `pm_identity`, not `app_migrator` and
 `app_runtime`: the migrations grant to `pm_app` and `pm_relay`, and the API's production
 guard already refuses `pm_migrator` as a runtime role. The script also creates the
-`pm_timer` login for the workflow timers, and nine roles that cannot log in: `pm_workflow_definer` for the workflow engine
+`pm_timer` login for the workflow timers, the `pm_auditor` login for the audit verification,
+and nine roles that cannot log in: `pm_workflow_definer` for the workflow engine
 (ADR-0014), `pm_identity` for the sign-in lookup (ADR-0005), `pm_installation_definer`,
 which owns the functions that count tenants, `pm_grant_definer` for record grants (ADR-0005),
 `pm_notification_definer` for notifications (ADR-0015), `pm_contract_definer` for contract
 parties (ADR-0005), `pm_roster_definer` for the headcount, `pm_tender_party` for tender
 membership and `pm_provisioning_definer` for the first administrator. With the `pm_attachment_sweeper` login
-(ADR-0007), all fourteen must exist **before the first migration run**; the migrations do not
+(ADR-0007), all fifteen must exist **before the first migration run**; the migrations do not
 create them. Using the same names as local
 development and the integration tests keeps one role model (ADR-0005).
 
@@ -252,6 +254,7 @@ export PM_APP_PASSWORD="$(openssl rand -hex 24)"
 export PM_RELAY_PASSWORD="$(openssl rand -hex 24)"
 export PM_ATTACHMENT_SWEEPER_PASSWORD="$(openssl rand -hex 24)"
 export PM_TIMER_PASSWORD="$(openssl rand -hex 24)"
+export PM_AUDITOR_PASSWORD="$(openssl rand -hex 24)"
 export KEYCLOAK_DB_PASSWORD="$(openssl rand -hex 24)"
 
 # Direct (non-pooled) host and the PROJECT OWNER role, from the Neon Console "Connect" dialog.
@@ -263,17 +266,17 @@ export PGSSLMODE=require
 PGDATABASE=app psql -v ON_ERROR_STOP=1 -f infra/neon/01-app-roles.sql
 PGDATABASE=keycloak psql -v ON_ERROR_STOP=1 -f infra/neon/02-keycloak-role.sql
 
-unset PGPASSWORD PM_MIGRATOR_PASSWORD PM_APP_PASSWORD PM_RELAY_PASSWORD PM_ATTACHMENT_SWEEPER_PASSWORD PM_TIMER_PASSWORD KEYCLOAK_DB_PASSWORD
+unset PGPASSWORD PM_MIGRATOR_PASSWORD PM_APP_PASSWORD PM_RELAY_PASSWORD PM_ATTACHMENT_SWEEPER_PASSWORD PM_TIMER_PASSWORD PM_AUDITOR_PASSWORD KEYCLOAK_DB_PASSWORD
 ```
 
-Copy the six generated passwords into your password manager before the last line.
+Copy the seven generated passwords into your password manager before the last line.
 Each script ends with an `OK:` line. A missing or empty password stops it with a non-zero
 exit code.
 
 **Re-running a script sets the passwords it is given.** On an existing project, do not
 generate new ones with the commands above: export the stored `PM_MIGRATOR_PASSWORD`,
-`PM_APP_PASSWORD`, `PM_RELAY_PASSWORD`, `PM_ATTACHMENT_SWEEPER_PASSWORD` and
-`PM_TIMER_PASSWORD` (and `KEYCLOAK_DB_PASSWORD`) from your password
+`PM_APP_PASSWORD`, `PM_RELAY_PASSWORD`, `PM_ATTACHMENT_SWEEPER_PASSWORD`,
+`PM_TIMER_PASSWORD` and `PM_AUDITOR_PASSWORD` (and `KEYCLOAK_DB_PASSWORD`) from your password
 manager, or, to rotate
 on purpose, update `DATABASE_URL`, `DATABASE_MIGRATION_URL` and `KC_DB_PASSWORD` in Render
 at the same time and redeploy. A project set up before `pm_relay` was part of the script
@@ -291,7 +294,9 @@ migration `0064_p_firstadm`, which grants to `pm_provisioning_definer` (it canno
 needs no new password): reuse the
 stored passwords and generate only `PM_ATTACHMENT_SWEEPER_PASSWORD`. A project set up before the
 workflow timer job needs it run again to give `pm_timer` its login: generate only
-`PM_TIMER_PASSWORD`. These runs need all the stored passwords. Run
+`PM_TIMER_PASSWORD`. A project set up before the audit verification needs it run again before the
+migration that grants to `pm_auditor`: generate only `PM_AUDITOR_PASSWORD`. These runs need all the
+stored passwords. Run
 `02-keycloak-role.sql` again too, with the stored password: earlier versions left the
 `keycloak` database open to every role for `CONNECT`. What
 `01-app-roles.sql` sets up:
@@ -301,9 +306,11 @@ workflow timer job needs it run again to give `pm_timer` its login: generate onl
   migrations. It is not an owner, has no DDL rights and no `BYPASSRLS`.
 - `pm_relay`, the event relay (ADR-0013), can connect and use the schema. It gets
   privileges on the outbox tables only, from the migrations, and has no `BYPASSRLS`. No
-  process connects as it yet, so Render needs no variable for it; keep the password.
+  worker (with the relay in it) connects as it.
 - `pm_timer`, for the workflow timers (ADR-0014), may only read timers that are due. Only the
-  worker connects as it; the demo runs none yet, so keep the password.
+  worker connects as it.
+- `pm_auditor`, for the daily audit verification, may only read the audit log. Only the worker
+  connects as it.
 - `pm_workflow_definer` owns the engine's work-item functions, and
   `pm_notification_definer` the planner's mute lookup. Neither can log in.
 - `pm_installation_definer` owns the functions that tell the API whether the database holds
@@ -355,6 +362,7 @@ that work grants them, which is out of scope here.
 | `KC_DB_PASSWORD` | `<KEYCLOAK_DB_PASSWORD>` |
 | `EVENTS_RELAY_DATABASE_URL` | as `DATABASE_URL`, with `pm_relay` and `<PM_RELAY_PASSWORD>` |
 | `WORKFLOW_TIMER_DATABASE_URL` | as `DATABASE_URL`, with `pm_timer` and `<PM_TIMER_PASSWORD>` |
+| `AUDIT_VERIFY_DATABASE_URL` | as `DATABASE_URL`, with `pm_auditor` and `<PM_AUDITOR_PASSWORD>` |
 
 ### Pooled connections
 
@@ -481,7 +489,7 @@ Nothing below is stored in the repository.
 | `pm-demo-keycloak` | `DEMO_WEB_ORIGIN` | `WEB` (no trailing slash) |
 | `pm-demo-keycloak` | `DEMO_OIDC_CLIENT_SECRET` | The same value as `OIDC_CLIENT_SECRET` on `pm-demo-api` (`openssl rand -hex 32`) |
 
-| `pm-demo-worker` | `DATABASE_URL`, `EVENTS_RELAY_DATABASE_URL`, `WORKFLOW_TIMER_DATABASE_URL` | Step 1, pooled, roles `pm_app`, `pm_relay`, `pm_timer` |
+| `pm-demo-worker` | `DATABASE_URL`, `EVENTS_RELAY_DATABASE_URL`, `WORKFLOW_TIMER_DATABASE_URL`, `AUDIT_VERIFY_DATABASE_URL` | Step 1, pooled, roles `pm_app`, `pm_relay`, `pm_timer`, `pm_auditor` |
 | `pm-demo-worker` | `EVENTS_SIGNING_PRIVATE_KEY`, `EVENTS_VERIFY_PUBLIC_KEYS` | [Event signing keys](#event-signing-keys) |
 | `pm-demo-worker` | `S3_DOCUMENT_ACCESS_KEY_ID`, `S3_DOCUMENT_SECRET_ACCESS_KEY` | Step 2, the third token |
 | `pm-demo-worker` | `RENDERER_URL` | `http://` and the private address of `pm-demo-renderer` with `:3000`, from its Dashboard page |
@@ -706,6 +714,10 @@ To look like a running project it still needs, roughly in this order:
 **No virus scanner.** `ATTACHMENT_SCANNER=local-signature` recognises the antivirus test file
 only and calls every other file clean. Upload only files made for the demo. The scanner of pull
 request 369 needs a further private service of 2 GB.
+
+**No audit anchor.** The worker verifies the audit log but anchors it nowhere, so it logs
+`AUDIT_ANCHOR_NOT_CONFIGURED` at start and `/readyz` shows `auditAnchor: down`. Both are
+expected on the demo.
 
 **Not yet on the demo until merged:** the signing screen, the stored review sheet and the
 stamped file.
