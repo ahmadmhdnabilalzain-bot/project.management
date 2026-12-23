@@ -5,8 +5,11 @@ import projectSeed from 'demo-seed:01-project.yaml';
 import partiesSeed from 'demo-seed:02-parties.yaml';
 import operationsSeed from 'demo-seed:04-operations.yaml';
 import weatherSeed from 'demo-seed:26-provisional-site-weather.yaml';
+import { useMemo } from 'react';
 import { z } from 'zod';
-import { useSeed } from '../seed';
+import { DEFAULT_TIME_ZONE } from '../../../i18n/format';
+import { uaeToday, useSeed } from '../seed';
+import { reportsAt, weatherAt } from './model/calendar';
 
 const day = z.number().int();
 const text = z.string();
@@ -65,6 +68,7 @@ const delaySchema = z.object({
 const dailySchema = z.object({
   provisional_daily_reports: z.object({
     site_hours: z.object({ start: text, end: text }),
+    on_site: z.array(z.object({ company: text, deployed: z.number(), present: z.number() })),
     equipment: z.array(
       z.object({
         id: text,
@@ -87,12 +91,13 @@ const dailySchema = z.object({
         number: text,
         day,
         date: text,
-        status: z.enum(['submitted', 'returned', 'approved']),
+        // `drafting` is never in the file: today's report before the end of the working day.
+        status: z.enum(['drafting', 'submitted', 'returned', 'approved']),
         prepared_by: text,
         decided_by: text.nullable(),
         return_note: text.nullable(),
         return_note_ar: text.nullable(),
-        sketch: z.enum(['slab', 'facade', 'masonry', 'services', 'ceiling', 'sandstorm']),
+        sketch: z.enum(['facade', 'masonry', 'services', 'ceiling', 'wind']),
         safety_note: text,
         safety_note_ar: text,
         manpower: z.array(z.object({ company: text, trade: text, count: z.number() })),
@@ -134,6 +139,7 @@ const weatherSchema = z.object({
         humidity_pct: z.number(),
         wind_speed_kmh: z.number(),
         visibility_m: z.number(),
+        rain_mm: z.number(),
         events: z.array(weatherEvent),
       }),
     ),
@@ -146,6 +152,7 @@ const partiesSchema = z.object({
 });
 
 const operationsSchema = z.object({
+  deliveries: z.array(z.object({ id: text, received_day: day.nullable() })),
   blockers: z.array(
     z.object({
       id: text,
@@ -172,16 +179,34 @@ export type DailySeed = ReturnType<typeof parseDaily>;
 export type Report = DailySeed['reports'][number];
 export type Equipment = DailySeed['equipment'][number];
 export type WeatherSeed = ReturnType<typeof parseWeather>;
+export type DeliverySeed = ReturnType<typeof parseOperations>['deliveries'][number];
 export type Blocker = ReturnType<typeof parseOperations>['blockers'][number];
+
+const uaeTime = () =>
+  new Intl.DateTimeFormat('en-GB', { timeStyle: 'short', timeZone: DEFAULT_TIME_ZONE }).format(
+    new Date(),
+  );
 
 export function useSiteData() {
   const project = useSeed(projectSeed, parseProject);
   const programme = useSeed(programmeSeed, parseProgramme);
-  const daily = useSeed(dailySeed, parseDaily);
-  const weather = useSeed(weatherSeed, parseWeather);
+  const seed = useSeed(dailySeed, parseDaily);
+  const observed = useSeed(weatherSeed, parseWeather);
   const parties = useSeed(partiesSeed, parseParties);
   const operations = useSeed(operationsSeed, parseOperations);
-  return { project, programme, daily, weather, parties, blockers: operations.blockers };
+  return useMemo(() => {
+    const now = { today: uaeToday(), time: uaeTime() };
+    const started = new Map(programme.activities.map((a) => [a.id, a.actual_start_day]));
+    const reports = reportsAt(seed, now, started, operations.deliveries);
+    return {
+      project,
+      programme,
+      daily: { ...seed, reports },
+      weather: weatherAt(observed, now),
+      parties,
+      blockers: operations.blockers,
+    };
+  }, [project, programme, seed, observed, parties, operations]);
 }
 
 export type SiteData = ReturnType<typeof useSiteData>;

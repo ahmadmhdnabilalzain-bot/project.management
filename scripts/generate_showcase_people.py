@@ -320,8 +320,14 @@ def write_views(parts: dict, showcase: dict) -> None:
 
     # Company documents: everyone on the project may read a company's flags (which document, until
     # when), never its number or file; the number is in the view of the company that holds it.
-    company_documents = documents["company_documents"]
-    flags = [{"companyId": d["company"], "type": d["type"], "day": d["expiry_day"]} for d in company_documents]
+    # Where the showcase tells another story than 07: Ironbark's workmen's compensation ran out (as on
+    # the bonds page), and its renewal was asked for. The client should see the app catch it.
+    moved = {("gc-ironbark", "O-INS-WORKER"): {"expiry_day": -15, "renewal_asked_day": -18}}
+    company_documents = [{**d, **moved.get((d["company"], d["type"]), {})}
+                         for d in documents["company_documents"]]
+    flags = [{"companyId": d["company"], "type": d["type"], "day": d["expiry_day"],
+              **({"renewalAskedDay": d["renewal_asked_day"]} if "renewal_asked_day" in d else {})}
+             for d in company_documents]
     held_documents = {}
     for d in company_documents:
         held_documents.setdefault(holder[d["company"]], []).append(

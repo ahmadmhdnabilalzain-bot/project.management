@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { dayFrom, onWorkingDays, resolveSeed, uaeToday } from './seed';
+import { dayFrom, resolveSeed, uaeToday } from './seed';
+import { onWorkingDays } from './working-days';
 
 describe('dates of the example data', () => {
   it('takes_today_from_the_UAE_clock', () => {

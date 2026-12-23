@@ -3,7 +3,9 @@ import partiesSeed from 'demo-seed:02-parties.yaml';
 import systemsSeed from 'demo-seed:31-provisional-systems.yaml';
 import type { Offer, OfferedValue, Requirement, Specification } from '@pm/spec-compare';
 import { z } from 'zod';
-import { useSeed } from '../seed';
+import { useMemo } from 'react';
+import { uaeToday, useSeed } from '../seed';
+import { onWorkingDays } from './calendar';
 
 const day = z.number().int();
 const clauseFields = { clause: z.string(), en: z.string(), ar: z.string(), mandatory: z.boolean() };
@@ -76,6 +78,7 @@ const revisionSchema = z.object({
     .object({
       number: z.string(),
       status: z.enum(['with_developer', 'accepted', 'refused']),
+      raised_day: day,
       raised_date: z.string(),
       en: z.string(),
       ar: z.string(),
@@ -148,10 +151,8 @@ export function useSystemsData() {
   const parties = useSeed(partiesSeed, parseParties);
   const nameOf = (id: string): string =>
     [...parties.companies, ...parties.personas].find((p) => p.id === id)?.name ?? id;
-  return {
-    systems: file.provisional_systems,
-    nameOf,
-  };
+  const systems = useMemo(() => onWorkingDays(file.provisional_systems, uaeToday()), [file]);
+  return { systems, nameOf };
 }
 
 function toRequirement(row: SpecifiedSystem['requirements'][number]): Requirement {

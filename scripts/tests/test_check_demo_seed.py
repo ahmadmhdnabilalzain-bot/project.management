@@ -1250,14 +1250,17 @@ class DailyReportTests(unittest.TestCase):
     def broken(self, mutate, needle: str) -> None:
         self.assertTrue(has(run(mutate), "PROV-DAILY", needle), needle)
 
-    def test_thirty_reports_one_for_each_day(self) -> None:
-        self.broken(lambda d: d[DAILY]["reports"].pop(), "one report for each")
+    def test_a_report_for_today_and_each_of_thirty_days(self) -> None:
+        self.broken(lambda d: d[DAILY]["reports"].pop(), "one report for today")
 
     def test_no_report_shows_more_people_than_are_deployed(self) -> None:
         self.broken(lambda d: self.report(d, -9)["manpower"][0].update(count=99), "more people")
 
-    def test_the_latest_report_shows_everyone_deployed(self) -> None:
-        self.broken(lambda d: self.report(d, -1)["manpower"][0].update(count=0), "shows everyone")
+    def test_the_people_on_site_are_within_those_deployed(self) -> None:
+        self.broken(lambda d: d[DAILY]["on_site"][0].update(present=400), "deployed people present")
+
+    def test_todays_report_shows_those_present(self) -> None:
+        self.broken(lambda d: self.report(d, 0)["manpower"][0].update(count=0), "those present")
 
     def test_stood_down_plant_works_no_hours(self) -> None:
         self.broken(lambda d: self.report(d, -1)["equipment"][0].update(state="stood_down", hours=3), "no hours")
@@ -1639,7 +1642,7 @@ class AgreementTests(unittest.TestCase):
         self.assert_broken(approval("apr-007", submitted_day=-342), "EVENT-ORDER", "completion")
         self.assert_broken(ncr("ncr-301", -6), "EVENT-ORDER", "inspection that failed")
         self.assert_broken(ncr("ncr-304", -12), "EVENT-ORDER", "arrived")
-        self.assert_broken(lambda d: d["provisional_site_weather"]["manual_entries"][0].update(temperature_max_c=30.0), "EVENT-ORDER", "maximum")
+        self.assert_broken(lambda d: d["provisional_site_weather"]["manual_entries"][0].update(temperature_max_c=10.0), "EVENT-ORDER", "maximum")
         self.assert_broken(lambda d: by_id(d, "actions", "act-102").update(due_day=3), "EVENT-ORDER", "books an inspection")
         for ident, period in (("pay-001", "Month 17"), ("pay-003", "Month 4")):
             with self.subTest(ident):
@@ -2186,6 +2189,9 @@ class QualityRegisterTests(unittest.TestCase):
     def test_no_pour_of_the_frame_lies_after_topping_out(self) -> None:
         self.expect(lambda d: next(p for p in self.register(d)["pours"] if p["element"] == "L10 slab").update(cast_day=-30))
 
+    def test_no_slab_is_poured_after_topping_out(self) -> None:
+        self.expect(lambda d: next(p for p in self.register(d)["pours"] if p["element"] == "Roof plant plinths").update(element="Roof plant slab"))
+
     def test_a_booked_slot_has_its_hour(self) -> None:
         self.expect(lambda d: next(w for w in self.register(d)["inspections"] if w["status"] == "scheduled").update(booked_time=None))
 
@@ -2241,6 +2247,14 @@ def registered(doc: dict) -> dict:
     return next(sub for system in doc[SYSTEMS] for sub in system["submissions"] if sub["number"] in numbers)
 
 
+class NamedProductTests(unittest.TestCase):
+    def test_a_maker_is_on_a_vendor_list_of_the_systems(self) -> None:
+        self.assertTrue(has(run(lambda d: d["provisional_material_samples"]["samples"][0].update(manufacturer="Nobody Works")), "PROV-PRODUCTS", "Nobody Works"))
+
+    def test_a_section_belongs_to_the_index_of_the_systems(self) -> None:
+        self.assertTrue(has(run(lambda d: d["provisional_material_samples"]["samples"][0].update(spec_section="99 00 00")), "PROV-PRODUCTS", "99 00"))
+
+
 class SpecifiedSystemTests(unittest.TestCase):
     def assert_finding(self, fragment: str, mutate) -> None:
         self.assertTrue(has(run(mutate), "PROV-SYSTEMS", fragment), fragment)
@@ -2269,6 +2283,22 @@ class SpecifiedSystemTests(unittest.TestCase):
     def test_the_stages_come_before_the_work(self) -> None:
         self.assert_finding("before the tender", lambda d: d["provisional_stages"]["design"]["packages"][0].update(approved_day=0))
         self.assert_finding("tender period", lambda d: d["provisional_stages"]["tender"]["clarifications"][0].update(asked_day=0))
+
+    def test_the_plant_figures_follow_the_facts_of_the_tower(self) -> None:
+        data = {}
+        run(data.update)
+        systems = {s["id"]: s for s in data[SYSTEMS]}
+
+        def asked(system: str, unit: str) -> list:
+            return [r["value"] for r in systems[system]["requirements"] if r.get("unit") == unit]
+
+        self.assertEqual(asked("sys-transformers", "kVA"), [1000])
+        self.assertEqual(asked("sys-generator", "kVA"), [350])
+        self.assertIn(1600, asked("sys-mdb", "A"))
+        self.assertEqual(asked("sys-chillers", "units") + asked("sys-chillers", "kW"), [2, 240])
+        self.assertEqual(asked("sys-chilled-water", "°C"), [6, 12])
+        self.assertEqual(asked("sys-fire-pumps", "L/s") + asked("sys-fire-pumps", "kW"), [47, 75, 2.2])
+        self.assertIn(9.5, asked("sys-fire-pumps", "bar"))
 
 
 if __name__ == "__main__":

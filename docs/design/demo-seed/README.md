@@ -27,11 +27,11 @@ The synthetic "Larkspur Heights Tower" project that every demo sandbox is cloned
 | `22-provisional-quality.yaml` | **Provisional.** Twelve NCRs in every cost state and their cost rows (G-24), and the quality register of the showcase: inspections with checklists, the story of each NCR, concrete cube results and snags on a floor plan |
 | `24-provisional-document-exchange.yaml` | **Provisional.** Company and review stamps and the transmittals of the CCTV submittal and drawings (U-43, U-47) |
 | `25-provisional-pre-submission.yaml` | **Provisional.** The specification section index, one specification submittal, the check settings and a draft the checks block (U-48a, U-49a) |
-| `26-provisional-site-weather.yaml` | **Provisional.** Site reporting times and thirty days of invented weather, with two hot days and a sandstorm (slice M06-1a) |
+| `26-provisional-site-weather.yaml` | **Provisional.** Site reporting times and a winter month of invented weather, with one day of strong wind and one of rain (slice M06-1a) |
 | `27-provisional-calendar.yaml` | **Provisional.** The coordination meeting and the main contractor's open subcontract tender behind the combined calendar (U-44). Slot 26 is left for the site weather records |
 | `30-provisional-letters.yaml` | **Provisional.** Minutes of the past meetings, the course of their actions, letters and notices, commissioning tests by system and the answers passed on to subcontractors |
 | `28-provisional-safety.yaml` | **Provisional.** Permits to work, toolbox talks, observations, incidents, the lost-time record and the summer midday break (designs `04-hse-core.md`, `04-hse-incidents.md`) |
-| `29-provisional-daily-reports.yaml` | **Provisional.** Thirty daily site reports and the plant register with inspection certificates. Slot 28 is left for the quality and safety records |
+| `29-provisional-daily-reports.yaml` | **Provisional.** The daily site report of today and of the thirty working days before it, and the plant register with inspection certificates. Slot 28 is left for the quality and safety records |
 | `32-provisional-showcase-people.yaml` | **Provisional.** What the showcase screens show about 180 labourers and the staff: trades, camps, documents, 30 days of attendance, trainings, PRO requests. Written by `scripts/generate_showcase_people.py` |
 | `31-provisional-systems.yaml` | **Provisional.** What the design specified for 32 building systems, their vendor lists, what the contractor offered, the course of each review, and the design and tender stages. Makers are invented |
 | `seed.schema.json` | JSON Schema for the merged dataset. Its `party_type` enum must follow `docs/product/PARTIES.md` |

@@ -1,6 +1,7 @@
 /** The authority records as `data/*.yaml` holds them, with dates already counted from today. */
 import { z } from 'zod';
 import { dayFrom } from '../seed';
+import { isDayOff } from '../working-days';
 
 export const CATEGORIES = [
   'planning',
@@ -103,19 +104,13 @@ const inspection = z.object({
   certificate: z.string().nullable(),
 });
 
-/** Authorities do not visit on a Saturday, a Sunday or on 1 January. */
-function isDayOff(date: string): boolean {
-  const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
-  return weekday === 0 || weekday === 6 || date.endsWith('-01-01');
-}
-
 /**
  * The data counts days from today, so a visit can land on a day off: it moves to the next working
  * day, on whatever day the demo is shown.
  */
 function onWorkingDay<T extends { scheduled_day: number; scheduled_date: string }>(visit: T): T {
   let { scheduled_day, scheduled_date } = visit;
-  while (isDayOff(scheduled_date)) {
+  while (isDayOff(scheduled_date, false)) {
     scheduled_day += 1;
     scheduled_date = dayFrom(scheduled_date, 1);
   }
@@ -126,7 +121,7 @@ export type Inspection = z.infer<typeof inspection>;
 /** Nothing was sent or answered on a day off: it falls back to the working day before. */
 function pastWorkingDay<T extends { day: number | null; date: string | undefined }>(event: T): T {
   let { day, date } = event;
-  while (day !== null && date !== undefined && isDayOff(date)) {
+  while (day !== null && date !== undefined && isDayOff(date, false)) {
     day -= 1;
     date = dayFrom(date, -1);
   }

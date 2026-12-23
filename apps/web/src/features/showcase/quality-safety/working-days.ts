@@ -3,27 +3,26 @@
  * moved when it is read: the site works Monday to Saturday, the consultants Monday to Friday, and
  * nothing happens on 1 January.
  */
-import { dayFrom } from '../seed';
+import { isDayOff as isRest, workingDayFrom, workingDayUpTo } from '../working-days';
 import type { Ncr, Permit, Pour, SafetyRecords, ToolboxTalk } from './types';
 import type { Quality, Safety } from './records';
 
 export type WorkWeek = 'site' | 'office';
 
-export function isDayOff(date: string, week: WorkWeek): boolean {
-  const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
-  return weekday === 0 || (week === 'office' && weekday === 6) || date.endsWith('-01-01');
-}
+export const isDayOff = (date: string, week: WorkWeek): boolean => isRest(date, week === 'site');
 
-/** The nearest working day, looking back (`-1`) for what happened and on (`1`) for what is planned. */
+/**
+ * The nearest working day, looking back (`-1`) for what happened and on (`1`) for what is planned.
+ * Today's own events move on, as everywhere in the showcase.
+ */
 export function workingDay(day: number, today: string, week: WorkWeek, towards: -1 | 1): number {
-  let moved = day;
-  while (isDayOff(dayFrom(today, moved), week)) moved += towards;
-  return moved;
+  const move = day === 0 || towards === 1 ? workingDayFrom : workingDayUpTo;
+  return move(day, today, week === 'site');
 }
 
 /** A day that is past stays past, a day to come stays to come. */
 const shift = (day: number, today: string, week: WorkWeek = 'site'): number =>
-  workingDay(day, today, week, day > 0 ? 1 : -1);
+  workingDay(day, today, week, day >= 0 ? 1 : -1);
 
 type Inspections = readonly {
   readonly status: string;

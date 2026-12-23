@@ -2149,7 +2149,7 @@ submittals:
   - id: 'sub-106'
     number: 'SUB-LH-MEP-003'
     kind: 'MAS'
-    title: 'Cast resin transformers 1500 kVA'
+    title: 'Cast resin transformer 1000 kVA'
     status: 'closed_approved'
     review_code: 'A'
     contractor_company: 'mep-palmcool'
@@ -2257,7 +2257,7 @@ submittals:
     discipline: 'ELV'
     sheet: null
     answered_day: -10
-    review_comment: 'MIFARE Classic cards are not acceptable. Offer DESFire EV2 or later. The maker is not on the approved vendor list and no equal is allowed for this system. Battery backup 2 h offered, 4 h required.'
+    review_comment: 'Cards without AES encryption are not acceptable. Offer AES 128-bit or better. The maker is not on the approved vendor list and no equal is allowed for this system. Battery backup 2 h offered, 4 h required.'
   - id: 'sub-112'
     number: 'SUB-LH-MEP-006'
     kind: 'MAS'

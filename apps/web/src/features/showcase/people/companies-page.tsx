@@ -79,7 +79,16 @@ export function CompaniesPage() {
           {
             key: 'state',
             header: t('common.state'),
-            cell: (row) => <StatePill state={row.state} />,
+            cell: (row) => (
+              <span className="flex flex-col items-start gap-1">
+                <StatePill state={row.state} />
+                {row.renewalAskedDay !== undefined && (
+                  <span className="text-sm text-text-muted">
+                    {t('companies.renewalAsked', { date: day(row.renewalAskedDay, 'office') })}
+                  </span>
+                )}
+              </span>
+            ),
           },
           ...(ownCompanyDocuments.length > 0
             ? [

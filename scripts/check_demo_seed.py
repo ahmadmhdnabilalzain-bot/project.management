@@ -2909,15 +2909,20 @@ def check_prov_daily(doc: dict) -> list[Finding]:
     deliveries = {d["id"]: d for d in _items(doc, "deliveries")}
     blockers = {b["id"] for b in _items(doc, "blockers")}
     plant = {e["id"] for e in daily["equipment"]}
-    workers = _prov(doc, "provisional_organisation").get("workers", [])
-    crews = Counter((w["company"], w["trade"]) for w in workers)
+    on_site = {row["company"]: row for row in daily["on_site"]}
+    for company, row in on_site.items():
+        need(company in companies and row["present"] <= row["deployed"], f"{base}.on_site", f"{company}: a company has at most its deployed people present")
+    people = _prov(doc, "provisional_showcase_people").get("workers", [])
+    if people:
+        deployed = Counter(w["company"] for w in people)
+        need({c: r["deployed"] for c, r in on_site.items()} == dict(deployed), f"{base}.on_site", "differs from the people area")
     for i, e in enumerate(daily["equipment"]):
         path = f"{base}.equipment[{i}]"
         need(e["owner_company"] in companies, f"{path}.owner_company", "names no company")
         need(e["inspected_day"] <= 0 < e["certificate_expiry_day"] - e["inspected_day"], path, "is inspected in the past, before its certificate ends")
         need(e["certificate_expiry_day"] >= 0 or e["state"] == "stood_down", path, "plant with an expired certificate is stood down")
     reports = daily["reports"]
-    need([r["day"] for r in reports] == list(range(-30, 0)), f"{base}.reports", "there is one report for each of the thirty days before today")
+    need([r["day"] for r in reports] == list(range(-30, 1)), f"{base}.reports", "there is one report for today and each of the thirty working days before it")
     for i, report in enumerate(reports):
         path = f"{base}.reports[{i}]"
         need(report["prepared_by"] in personas, f"{path}.prepared_by", "names no persona")
@@ -2926,10 +2931,10 @@ def check_prov_daily(doc: dict) -> list[Finding]:
         need((report["return_note"] is None) == (report["status"] != "returned"), f"{path}.return_note", "a returned report says why")
         present = Counter()
         for row in report["manpower"]:
-            present[(row["company"], row["trade"])] += row["count"]
-        need(all(count <= crews.get(key, 0) for key, count in present.items()), f"{path}.manpower", "shows more people of a trade than are deployed")
-        if report["day"] == -1:
-            need(all(present[key] == count for key, count in crews.items()), f"{path}.manpower", "the latest report shows everyone deployed")
+            present[row["company"]] += row["count"]
+        need(all(count <= on_site.get(c, {}).get("deployed", 0) for c, count in present.items()), f"{path}.manpower", "shows more people of a company than are deployed")
+        if report["day"] == 0:
+            need(all(present[c] == row["present"] for c, row in on_site.items()), f"{path}.manpower", "today's report shows those present")
         for j, row in enumerate(report["equipment"]):
             need(row["equipment"] in plant, f"{path}.equipment[{j}]", "names no equipment")
             need(row["state"] == "worked" or row["hours"] == 0, f"{path}.equipment[{j}]", "stood-down plant works no hours")
@@ -3723,7 +3728,7 @@ def check_quality_register(doc: dict) -> list[Finding]:
     for i, pour in enumerate(register["pours"]):
         path = f"{base}.pours[{i}]"
         need(pour["cast_day"] < 0 and pour["required_mpa"] > 0, path, "a pour is cast in the past")
-        need(not FRAME_ELEMENT.match(pour["element"]) or pour["cast_day"] <= TOPPING_OUT_DAY, f"{path}.cast_day", "no pour of the frame lies after topping out")
+        need(not (FRAME_ELEMENT.match(pour["element"]) or "slab" in pour["element"].lower()) or pour["cast_day"] <= TOPPING_OUT_DAY, f"{path}.cast_day", "no pour of the frame lies after topping out")
         need(pour["lab_company"] in companies, f"{path}.lab_company", "is a company of the project")
         need(len(pour["results_7"]) == (3 if pour["cast_day"] <= -7 else 0), f"{path}.results_7", "three cubes, once 7 days have passed")
         need(len(pour["results_28"]) == (3 if pour["cast_day"] <= -28 else 0), f"{path}.results_28", "three cubes, once 28 days have passed")
@@ -3910,10 +3915,42 @@ def check_systems(doc: dict) -> list[Finding]:
     return out
 
 
+SPEC_SECTION = re.compile(r"^\d\d \d\d \d\d$")
+
+
+def check_named_products(doc: dict) -> list[Finding]:
+    """A maker or a specification section named anywhere is one the specified systems (file 31) know."""
+    systems = doc.get("provisional_systems", [])
+    if not systems:
+        return []
+    makers = {m for s in systems for m in s["vendor_list"]["makers"]}
+    makers |= {r["maker"] for s in systems for sub in s["submissions"] for r in sub["revisions"]}
+    # A subsection (09 30 13) belongs to the section of the index (09 30 00).
+    groups = {s["section"][:5] for s in systems}
+    out: list[Finding] = []
+
+    def walk(value: object, path: str) -> None:
+        if isinstance(value, dict):
+            for key, item in value.items():
+                at = f"{path}.{key}" if path else key
+                if key in ("maker", "manufacturer") and isinstance(item, str) and item not in makers:
+                    out.append(Finding("PROV-PRODUCTS", at, f"no vendor list of file 31 has the maker {item}"))
+                if key in ("spec_section", "section") and isinstance(item, str) and SPEC_SECTION.match(item) and item[:5] not in groups:
+                    out.append(Finding("PROV-PRODUCTS", at, f"file 31 has no section {item[:5]}"))
+                walk(item, at)
+        elif isinstance(value, list):
+            for index, item in enumerate(value):
+                walk(item, f"{path}[{index}]")
+
+    walk(doc, "")
+    return out
+
+
 PROVISIONAL_RULES = (check_inspectors, check_trade_chain, check_order_of_events, check_raised_deviations, check_record_numbers,
                      check_text_of_records, check_sequence, check_work_timing, check_story_records, check_minutes, check_calendar, check_prov_names, check_prov_org, check_prov_docs, check_prov_approvals, check_prov_tender,
                      check_prov_variations, check_prov_assistant, *WAVE1_RULES,
-                     check_responsibility, check_quality_register, check_safety, check_emergency, check_document_exchange, check_pre_submission, check_deliveries, check_systems)
+                     check_responsibility, check_quality_register, check_safety, check_emergency, check_document_exchange, check_pre_submission, check_deliveries, check_systems,
+                     check_named_products)
 
 
 def check_seed(doc: dict, schema: dict, deny_names: list[str]) -> list[Finding]:

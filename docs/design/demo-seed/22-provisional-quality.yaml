@@ -2332,8 +2332,8 @@ provisional_quality_register:
       requested_day: -8
       booked_time: '10:30'
       floor: 'Roof'
-      zone: 'Roof plant area'
-      zone_ar: 'منطقة معدات السطح'
+      zone: 'Roof plant plinths'
+      zone_ar: 'قواعد معدات السطح'
       drawing: 'documents:doc-str-501'
       checklist: 'chk-rebar'
       failed_items: []

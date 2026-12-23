@@ -91,7 +91,8 @@
   "companies": {
     "title": "Company papers",
     "about": "Licences, registrations and insurance of each company on the project, and until when they are valid. The number is shown only by the company that holds the paper.",
-    "notShared": "Kept by the company"
+    "notShared": "Kept by the company",
+    "renewalAsked": "Renewal asked for on {{date}}"
   },
   "person": {
     "nationality": "Nationality",

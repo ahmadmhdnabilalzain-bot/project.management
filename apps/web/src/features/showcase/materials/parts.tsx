@@ -72,7 +72,10 @@ export function MaterialName({ id, records }: { readonly id: string; readonly re
   if (material === undefined) return null;
   const name = <bdi>{records.nameIn(material)}</bdi>;
   return records.viewer && maySee(material, records.viewer) ? (
-    <RecordLink to={`materials/samples/${material.id}`}>{name}</RecordLink>
+    // A long name wraps in a card or a narrow column.
+    <span className="[&>a]:whitespace-normal">
+      <RecordLink to={`materials/samples/${material.id}`}>{name}</RecordLink>
+    </span>
   ) : (
     name
   );

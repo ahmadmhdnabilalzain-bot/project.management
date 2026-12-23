@@ -15,7 +15,7 @@ import {
   materialsFileSchema,
   submittalsFileSchema,
 } from './model';
-import { statusOf } from './rules';
+import { statusOf, workingDay } from './rules';
 
 const named = z.array(z.object({ id: z.string(), name: z.string() }));
 const names = new Map(
@@ -62,10 +62,20 @@ export function useMaterials() {
       }),
     [file, submittals],
   );
+  const supplies = useSeed(deliveriesFile, parseDeliveries);
+  const deliveries = useMemo(
+    () =>
+      supplies.deliveries.map((d) => ({
+        ...d,
+        due_date: workingDay(d.due_date, d.due_day < 0),
+      })),
+    [supplies],
+  );
   return {
     checks: file.checks,
     materials,
-    ...useSeed(deliveriesFile, parseDeliveries),
+    ...supplies,
+    deliveries,
     viewer: useViewer(),
     ...useWords(),
   };

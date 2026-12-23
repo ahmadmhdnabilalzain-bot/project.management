@@ -104,7 +104,7 @@ function permitsAgainstAuthority(): string[] {
     .filter((permit) => permit.id in titles)
     .flatMap((permit) => {
       const entry = authority.find((row) => row.reference === permit.number);
-      if (entry?.title !== titles[permit.id])
+      if (!entry || entry.title !== titles[permit.id])
         return [`permits: ${permit.number} is not that permit in the authority register`];
       return entry.valid_until_day !== null && entry.valid_until_day !== permit.expiry_day
         ? [`permits: ${permit.number} expires on two different days`]

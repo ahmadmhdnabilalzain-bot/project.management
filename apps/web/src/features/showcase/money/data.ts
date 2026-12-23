@@ -3,7 +3,8 @@ import contractsSeed from 'demo-seed:05-money-and-permits.yaml';
 import partiesSeed from 'demo-seed:02-parties.yaml';
 import { useMemo } from 'react';
 import { z } from 'zod';
-import { onWorkingDays, resolveSeed, uaeToday, useSeed } from '../seed';
+import { resolveSeed, uaeToday, useSeed } from '../seed';
+import { onWorkingDays } from '../working-days';
 import money from './money.yaml';
 
 const count = z.number().int();

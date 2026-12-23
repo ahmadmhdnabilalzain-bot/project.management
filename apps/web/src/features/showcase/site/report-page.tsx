@@ -8,6 +8,7 @@ import type { Site } from './page';
 import './print.css';
 import { peopleOn, REPORT_TONE, weatherWords } from './reports-page';
 import { Sketch } from './sketch';
+import { Materials } from './materials';
 
 const cell = 'border-b border-divider px-2 py-1 text-start align-top';
 const headCell = `${cell} border-divider-strong text-xs font-medium text-text-muted`;
@@ -69,7 +70,7 @@ function Manpower({ site, report }: { readonly site: Site; readonly report: Repo
 export function ReportPage({ site, report }: { readonly site: Site; readonly report: Report }) {
   const { t, data, date, nameOf, format, language, noteIn, nameIn } = site;
   const weather = weatherDays(data.weather).find((d) => d.day === report.day);
-  const reports = data.daily.reports;
+  const reports = data.daily.reports.filter((r) => r.status !== 'drafting');
   const index = reports.indexOf(report);
   const plant = new Map(data.daily.equipment.map((e) => [e.id, e]));
   const activities = new Map(site.activities.map((a) => [a.id, a]));
@@ -272,6 +273,7 @@ export function ReportPage({ site, report }: { readonly site: Site; readonly rep
         <Section title={t('report.safety')}>
           <p className="text-sm">{ar ? report.safety_note_ar : report.safety_note}</p>
         </Section>
+        <Materials site={site} report={report} />
         <figure className="flex break-inside-avoid flex-col gap-1">
           <Sketch kind={report.sketch} label={t('report.sketch')} />
           <figcaption className="text-xs text-text-muted">{t('report.sketch')}</figcaption>
