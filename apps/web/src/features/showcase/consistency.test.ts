@@ -15,6 +15,7 @@ import { z } from 'zod';
 import authorityApprovals from './authority/data/approvals.yaml';
 import authorityInspections from './authority/data/inspections.yaml';
 import materials from './materials/data/materials.yaml';
+import { statusOf } from './materials/rules';
 import workforce from './people/data/summary.json';
 
 const day = z.number().nullable();
@@ -206,6 +207,50 @@ function materialSubmittals(): string[] {
     .map((m) => `materials: ${m.id} names a submittal that the register lacks`);
 }
 
+/**
+ * A submittal that materials and systems both show names one maker, and one that still waits
+ * reads as approved in neither.
+ */
+function materialsAgainstSystems(): string[] {
+  const { submittals: rows } = z
+    .object({
+      submittals: z.array(
+        z.object({ id: text, number: text, status: text, review_code: text.nullable() }),
+      ),
+    })
+    .parse(register);
+  const offered = new Map(
+    z
+      .object({
+        provisional_systems: z.array(
+          z.object({
+            submissions: z.array(
+              z.object({ number: text, revisions: z.array(z.object({ maker: text })) }),
+            ),
+          }),
+        ),
+      })
+      .parse(systems)
+      .provisional_systems.flatMap((system) => system.submissions)
+      .map((submission) => [submission.number, submission.revisions.at(-1)?.maker]),
+  );
+  return z
+    .object({ materials: z.array(z.object({ id: text, maker: text, submittal: text.nullish() })) })
+    .parse(materials)
+    .materials.flatMap((material) => {
+      const row = rows.find((candidate) => candidate.id === material.submittal);
+      if (!row) return [];
+      const faults: string[] = [];
+      const maker = offered.get(row.number);
+      if (maker && maker !== material.maker)
+        faults.push(`materials: ${material.id} and systems name two makers for ${row.number}`);
+      const status = statusOf(row as Parameters<typeof statusOf>[0]);
+      if (row.status === 'developer_approval' && status !== 'in_review')
+        faults.push(`materials: ${row.number} waits for the developer and reads ${status}`);
+      return faults;
+    });
+}
+
 const KNOWN: readonly string[] = [];
 
 describe('the areas tell one story', () => {
@@ -217,6 +262,7 @@ describe('the areas tell one story', () => {
       ...progressAgainstProgramme(),
       ...peopleOnSite(),
       ...materialSubmittals(),
+      ...materialsAgainstSystems(),
     ]).toEqual(KNOWN);
   });
 });
