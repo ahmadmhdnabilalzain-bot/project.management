@@ -24,6 +24,7 @@ import { AuditWriter } from '../../src/platform/audit/audit-writer.js';
 import { MoneyGuard } from '../../src/platform/money-guard/index.js';
 import { Outbox } from '../../src/platform/events/outbox.js';
 import { NumberingService } from '../../src/platform/numbering/numbering.service.js';
+import { PartyShortCodes } from '../../src/platform/numbering/party-short-codes.js';
 import { type GrantsFixture, IDS, startGrantsFixture } from '../grants/grants-fixture.js';
 
 /** The people of the story: who prepares, who checks for the contractor, who reviews. */
@@ -162,6 +163,7 @@ async function start(publishChain: boolean): Promise<void> {
     workflow,
     engine,
     numbering: new NumberingService(silent),
+    shortCodes: new PartyShortCodes(),
     audit: new AuditWriter(),
     clock: { now: () => new Date() },
     logger: silent,

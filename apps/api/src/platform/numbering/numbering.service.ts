@@ -9,6 +9,8 @@ import {
   type PatternPart,
   scopeKeyOf,
   type TokenValues,
+  tokensWithoutValue,
+  type ValueToken,
 } from './number-pattern.js';
 import { readNumberingPlan } from './numbering-plan.js';
 import {
@@ -121,14 +123,18 @@ export class NumberingService {
   }
 }
 
-const valueMissing = (): NumberingError =>
-  new NumberingError(
+const valueMissing = (tokens: readonly ValueToken[] = []): NumberingError => {
+  const named = tokens.map((token) => `{${token}}`).join(' ');
+  return new NumberingError(
     NUMBERING_ERROR_REASONS.valueMissing,
-    'The number pattern of this project needs a code that was not supplied.',
+    named === ''
+      ? 'The number pattern of this project needs a code that was not supplied.'
+      : `The number pattern of this project prints ${named}, and this record has no code for it. A code in a number is 1 to 16 letters and digits.`,
   );
+};
 
 function format(parts: readonly PatternPart[], values: FormatValues): string {
   const formatted = formatPattern(parts, values);
-  if (formatted === undefined) throw valueMissing();
+  if (formatted === undefined) throw valueMissing(tokensWithoutValue(parts, values));
   return formatted;
 }

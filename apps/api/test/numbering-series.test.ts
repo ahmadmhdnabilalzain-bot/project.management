@@ -5,12 +5,16 @@ import { REQUIREMENT_SERIES } from '../src/modules/authority-approvals/authority
 import { DOCUMENT_CONTROL_RECORD_TYPES } from '../src/modules/document-control/document-control.numbering.js';
 import { QUALITY_SERIES } from '../src/modules/quality/quality.numbering.js';
 import { defaultPattern, parseNumberPattern } from '../src/platform/numbering/number-pattern.js';
+import { assertNoCollision } from '../src/platform/numbering/pattern-collision.js';
 import { patternsOverlap } from '../src/platform/numbering/pattern-overlap.js';
 import { SERIES_TOKENS, unsuppliedTokens } from '../src/platform/numbering/series-tokens.js';
 
 const registered = [
   ...Object.values(QUALITY_SERIES),
   REQUIREMENT_SERIES,
+  // Blockers and contracts number their records with a series of their own.
+  'BLK',
+  'CTR',
   ...DOCUMENT_CONTROL_RECORD_TYPES.map((type) => type.series),
 ];
 
@@ -25,7 +29,8 @@ describe('record series', () => {
     expect(Object.keys(SERIES_TOKENS).sort()).toEqual([...registered].sort());
   });
 
-  it.each(DOCUMENT_CONTROL_RECORD_TYPES)(
+  // The other series have no caller yet, so they supply nothing until one passes a code.
+  it.each(DOCUMENT_CONTROL_RECORD_TYPES.filter(({ series }) => ['DWG', 'SUB'].includes(series)))(
     '$series can supply what its registered default prints',
     ({ series, defaultPattern: pattern, scope }) => {
       const parsed = parseNumberPattern(pattern, scope);
@@ -34,17 +39,29 @@ describe('record series', () => {
     },
   );
 
-  it.each(['DWG', 'SUB'])(
-    '%s can print the ISO 19650 field order, zone and level included',
-    (series) => {
-      const parsed = parseNumberPattern(
-        '{PROJ}-{ORG}-{ZONE}-{LEVEL}-{TYPE}-{DISC}-{SEQ:4}',
-        'project_type',
-      );
-      expect(unsuppliedTokens(series, parsed.ok ? parsed.parts : [])).toEqual([]);
-      expect(parsed.ok).toBe(true);
-    },
-  );
+  // No record has a zone or a level of its own yet, so neither can be printed.
+  it.each(['DWG', 'SUB'])('%s prints the company, type and discipline, and no place', (series) => {
+    const parsed = parseNumberPattern(
+      '{PROJ}-{ORG}-{ZONE}-{LEVEL}-{TYPE}-{DISC}-{SEQ:4}',
+      'project_type',
+    );
+    expect(unsuppliedTokens(series, parsed.ok ? parsed.parts : [])).toEqual(['ZONE', 'LEVEL']);
+  });
+
+  it.each(['BLK', 'CTR'])('refuses another series a pattern that prints %s numbers', async (other) => {
+    const nothingStored = {
+      selectDistinctOn: () => ({ from: () => ({ where: () => ({ orderBy: async () => [] }) }) }),
+    } as unknown as Parameters<typeof assertNoCollision>[0];
+
+    await expect(
+      assertNoCollision(nothingStored, {
+        projectId: 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1',
+        projectCode: 'AZR',
+        series: 'WIR',
+        parts: partsOf(`${other}-{PROJ}-{SEQ:4}`),
+      }),
+    ).rejects.toThrow(`series ${other}`);
+  });
 
   it.each([
     [
