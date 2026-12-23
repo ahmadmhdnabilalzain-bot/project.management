@@ -1,5 +1,6 @@
 import type { FastifyReply } from 'fastify';
 import { describe, expect, it, vi } from 'vitest';
+import type { CursorSigner } from '../../../platform/http/cursor/signed-cursor.js';
 import type { PrincipalRequest } from '../../../platform/authz/request-principal.js';
 import { createStub } from '../../../../test/support/create-stub.js';
 import type { SubmittalCommands } from './submittal.commands.js';
@@ -11,7 +12,11 @@ const PROJECT = '11111111-1111-4111-8111-111111111111';
 
 async function list(nextCursor: string | null) {
   const drafts = createStub<SubmittalDraftService>({
-    list: () => Promise.resolve({ items: [], nextCursor }),
+    list: () =>
+      Promise.resolve({
+        items: [],
+        next: nextCursor === null ? null : { at: '2026-01-01T00:00:00.000000Z', id: PROJECT },
+      }),
   });
   const header = vi.fn();
   const request = createStub<PrincipalRequest>({
@@ -27,6 +32,7 @@ async function list(nextCursor: string | null) {
     drafts,
     createStub<SubmittalCommands>({}),
     createStub<SubmittalFileService>({}),
+    createStub<CursorSigner>({ encode: () => nextCursor ?? '' }),
   );
   await controller.list(request, createStub<FastifyReply>({ header }), PROJECT, {
     limit: 2,

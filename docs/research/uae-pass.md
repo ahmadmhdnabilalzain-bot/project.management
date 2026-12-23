@@ -118,7 +118,7 @@ Sources: the onboarding sections of <https://docs.uaepass.ae/llms-full.txt> (acc
 - `Idn` is a personal identifier. Under our data classification it is S3 (identity documents are S3 in `docs/development.md`). ADR-0005 requires application-level field encryption and logged access for such fields.
 - The `sub` claim is the subject identifier. Source: `[SUMMARY]` from the docs and third-party guides.
 
-**Our rule** (ADR-0011, PR #29; not on `main` yet)
+**Our rule** (ADR-0011, on `main`, status Proposed)
 
 - Keycloak links the broker identity at first login.
 - The app links a tenant user only through the Keycloak token `sub`, when the holder accepts a single-use invitation. ADR-0011 identifies a person by `iss` and `sub`, and refuses unlinked identities.
@@ -233,7 +233,7 @@ Everything in this section is our advice. It is not a fact from the sources abov
 
 - **`docs/security/government-compliance.md`** is on `main` (v0.1). Its GOV-17 row says UAE PASS is R4 only, that the four onboarding phases are verified, and that the trade-licence prerequisite, approval time and SaaS eligibility are unverified. This research agrees with all of that.
 - **GOV-17 also says** there is no early sign-in option and no onboarding lead-time plan. Section 5.5 recommends both.
-- **ADR-0011** (browser session model, PR #29) was read from the PR head. It is not on `main` and not yet accepted. Its identity-linking, logout and step-up rules are in sections 3.2, 3.3 and 5.2.
+- **ADR-0011** (browser session model, PR #29) was read from the PR head. It is on `main` now and still Proposed. Its identity-linking, logout and step-up rules are in sections 3.2, 3.3 and 5.2.
 - **`docs/security/threat-model.md`** was not read for this document. Its identity threats (T-11) are relevant to section 3.2 and should be checked against it.
 
 ### Gaps still open

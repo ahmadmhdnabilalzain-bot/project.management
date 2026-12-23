@@ -75,6 +75,7 @@ interface Signed {
 }
 
 interface Rig {
+  readonly notKept: { add: ReturnType<typeof vi.fn> };
   readonly ingest: AttendanceIngestService;
   readonly registry: AttendanceDeviceService;
   readonly repository: InMemoryAttendanceRepository;
@@ -137,6 +138,7 @@ async function rig(options: RigOptions = {}): Promise<Rig> {
     auditThrottle: new FixedWindowRateLimiter(clock, 10),
   };
   const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+  const notKept = { add: vi.fn() };
   const ingest = new AttendanceIngestService(
     database,
     repository,
@@ -146,6 +148,8 @@ async function rig(options: RigOptions = {}): Promise<Rig> {
     { skewLimitSeconds: 300, maxEventsPerBatch: 100 },
     guards,
     logger,
+    { add: vi.fn() },
+    notKept,
   );
   const deviceId = enrolled.device.id;
   const keyId = enrolled.credential?.keyId ?? '';
@@ -189,6 +193,7 @@ async function rig(options: RigOptions = {}): Promise<Rig> {
     clock,
     guards,
     logger,
+    notKept,
     deviceId,
     keyId,
     secret,
@@ -351,7 +356,9 @@ describe('no time-based rejection (clock skew is a flag, never an authentication
   });
 
   it('flags an event whose device clock is beyond the limit, keeping it and its own time', async () => {
-    const body = batch([event(1, { deviceTime: '2026-12-07T05:10:00Z' })]);
+    const body = batch([event(1, { deviceTime: '2026-12-07T05:10:00Z' })], {
+      sentAtDeviceTime: '2026-12-07T05:10:00Z',
+    });
 
     const response = await r.send(r.sign(body));
 
@@ -765,8 +772,9 @@ describe('hardening: a device clock can never fail the whole batch', () => {
 
     expect(response.results).toEqual([
       { deviceSeq: 1, status: 'accepted', flags: [] },
-      { deviceSeq: 2, status: 'accepted', flags: ['CLOCK_SKEW'] },
-      { deviceSeq: 3, status: 'accepted', flags: ['CLOCK_SKEW'] },
+      // Old, from a correct clock: not skew. Far after the send time: flagged.
+      { deviceSeq: 2, status: 'accepted', flags: [] },
+      { deviceSeq: 3, status: 'accepted', flags: ['TIME_AFTER_SEND'] },
       { deviceSeq: 4, status: 'rejected', code: 'DEVICE_TIME_UNREPRESENTABLE', flags: [] },
       { deviceSeq: 5, status: 'rejected', code: 'DEVICE_TIME_UNREPRESENTABLE', flags: [] },
       { deviceSeq: 6, status: 'rejected', code: 'DEVICE_TIME_UNREPRESENTABLE', flags: [] },
@@ -1162,5 +1170,96 @@ describe('hardening: the suppressed-audit report is scheduled', () => {
     await vi.advanceTimersByTimeAsync(90_000);
 
     expect(report).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('a device that changes state while its batch is being read', () => {
+  it.each([
+    ['revoked', DeviceRevokedError],
+    ['suspended', DeviceInactiveError],
+  ] as const)('stores nothing when the locked row says %s', async (status, error) => {
+    const r = await rig();
+    r.repository.lockedStatus = status;
+
+    await expect(r.send(r.sign(batch([event(1)])))).rejects.toThrow(error);
+
+    expect(r.repository.ingest.size).toBe(0);
+    expect(r.repository.recorded).toEqual([]);
+    expect(auditActions(r)).toEqual(['attendance_ingest.rejected']);
+  });
+});
+
+describe('the rejected scans that are kept', () => {
+  const reused = (deviceTime: string) =>
+    batch([event(1, { deviceTime, listState: 'stale', verificationMethod: 'qr' })]);
+
+  it('keeps how the worker was verified and the state of the device list', async () => {
+    const r = await rig();
+    await r.send(r.sign(batch([event(1)])));
+
+    await r.send(r.sign(reused('2026-12-07T04:00:00Z')));
+
+    expect([...r.repository.rejectedScans.values()]).toEqual([
+      expect.objectContaining({ verificationMethod: 'qr', listState: 'stale' }),
+    ]);
+  });
+
+  it('counts a scan beyond the bound, and never a retry of one that is kept', async () => {
+    const r = await rig();
+    await r.send(r.sign(batch([event(1)])));
+    await r.send(r.sign(reused('2026-12-07T04:00:00Z')));
+    const [kept] = [...r.repository.rejectedScans.values()];
+    if (kept === undefined) throw new Error('nothing was kept');
+    for (let n = 2; n <= 10_000; n += 1) {
+      r.repository.rejectedScans.set(`filler-${String(n)}`, { ...kept, deviceSeq: n });
+    }
+
+    await r.send(r.sign(reused('2026-12-07T04:00:00Z')));
+
+    expect(r.notKept.add).not.toHaveBeenCalled();
+    expect(r.logger.warn).not.toHaveBeenCalledWith(
+      expect.anything(),
+      expect.stringContaining('bound'),
+    );
+
+    await r.send(r.sign(reused('2026-12-07T04:00:01Z')));
+
+    expect(r.notKept.add).toHaveBeenCalledWith(1, {});
+    expect(r.logger.warn).toHaveBeenCalledWith(
+      { deviceId: r.deviceId, notKept: 1 },
+      expect.stringContaining('bound'),
+    );
+    expect(r.repository.rejectedScans.size).toBe(10_000);
+  });
+});
+
+describe('what is flagged', () => {
+  it('does not flag an old event sent by a correct clock', async () => {
+    const r = await rig();
+
+    const response = await r.send(
+      r.sign(batch([event(1, { deviceTime: '2026-12-06T23:00:00Z' })])),
+    );
+
+    expect(response.results[0]?.flags).toEqual([]);
+    expect(r.repository.ingest.get(`${r.deviceId}:1`)).toMatchObject({
+      skewSeconds: -21_600,
+      skewFlagged: false,
+      timeAfterSend: false,
+    });
+  });
+
+  it('flags an event later than the time the batch was sent', async () => {
+    const r = await rig();
+
+    const response = await r.send(
+      r.sign(batch([event(1, { deviceTime: '2026-12-07T05:00:00.001Z' })])),
+    );
+
+    expect(response.results[0]?.flags).toEqual(['TIME_AFTER_SEND']);
+    expect(r.repository.ingest.get(`${r.deviceId}:1`)).toMatchObject({
+      skewFlagged: false,
+      timeAfterSend: true,
+    });
   });
 });

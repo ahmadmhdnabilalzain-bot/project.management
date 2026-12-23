@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
 import type { PartyType, Principal, RoleId } from '@pm/policy';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { testConfig } from '../../../test/support/attachments-fixtures.js';
 import { InMemoryAttendanceRepository } from '../../../test/support/in-memory-attendance-repository.js';
 import { AppModule } from '../../app.module.js';
@@ -295,6 +295,8 @@ describe.each(['outsiderSecurity', 'outsiderManager'] as const)(
       { name: 'get', method: 'GET', action: '' },
       { name: 'approve', method: 'POST', action: '/approve', headers: IF_MATCH },
       { name: 'approve without If-Match', method: 'POST', action: '/approve' },
+      { name: 'resume', method: 'POST', action: '/resume', headers: IF_MATCH },
+      { name: 'resume without If-Match', method: 'POST', action: '/resume' },
       ...['suspend', 'revoke'].flatMap((action) => [
         {
           name: action,
@@ -343,7 +345,10 @@ describe.each(['outsiderSecurity', 'outsiderManager'] as const)(
 
 /** Today's approver roles carry no own-organisation condition, so only the attributes show this. */
 describe('the resource each route hands to the policy', () => {
-  async function resourceOf(route: 'get' | 'approve' | 'suspend' | 'revoke', id: string) {
+  async function resourceOf(
+    route: 'get' | 'approve' | 'resume' | 'suspend' | 'revoke',
+    id: string,
+  ) {
     const handler = Object.getOwnPropertyDescriptor(AttendanceDeviceController.prototype, route)
       ?.value as object;
     const requirement = Reflect.getMetadata(
@@ -356,7 +361,7 @@ describe('the resource each route hands to the policy', () => {
     } as unknown as PrincipalRequest);
   }
 
-  it.each(['get', 'approve', 'suspend', 'revoke'] as const)(
+  it.each(['get', 'approve', 'resume', 'suspend', 'revoke'] as const)(
     "%s assigns a subcontractor's device to its main contractor",
     async (route) => {
       const resource = await resourceOf(route, await enrol('mainHr', SUB));
@@ -369,6 +374,25 @@ describe('the resource each route hands to the policy', () => {
     const resource = await resourceOf('approve', await enrol('mainHr'));
 
     expect(resource).not.toHaveProperty('assignedOrgId');
+  });
+});
+
+describe('an id that is not a UUID', () => {
+  it.each([
+    ['GET', '/abc'],
+    ['POST', '/abc/approve'],
+  ] as const)('answers 404 without reading storage: %s %s', async (method, path) => {
+    const read = vi.spyOn(repository, 'findDevice');
+
+    const response = await app.inject({
+      method,
+      url: `${BASE}${path}`,
+      headers: { 'x-test-person': 'mainManager', 'if-match': '"1"' },
+    });
+
+    expect(response.statusCode).toBe(404);
+    expect(read).not.toHaveBeenCalled();
+    read.mockRestore();
   });
 });
 

@@ -14,6 +14,7 @@ import { HighWaterGate, type PauseReason } from './high-water.js';
 import type { EventPublisher } from './publisher.js';
 import { classifyPublishError, PublishTimeoutError } from './publish-errors.js';
 import { newRelayId } from './relay-id.js';
+import { type QueueStatsReader, recordQueueGauges } from './queue-stats.js';
 import type { ClaimedRow, RelayStore } from './relay-store.js';
 import { assertValkeyPolicy, type ValkeyInspector } from './valkey.js';
 
@@ -41,6 +42,10 @@ export interface RelayDependencies {
   readonly metrics?: EventMetrics;
   /** Unique per process instance. Defaults to host, pid and a random value. */
   readonly relayId?: string;
+  /** For the queue metrics; absent, none are recorded. */
+  readonly queueStats?: QueueStatsReader;
+  /** The retention purge (ADR-0013 D7). It runs at the start of every tick and reports itself. */
+  readonly purge?: { runIfDue(): Promise<void> };
 }
 
 export type TickOutcome =
@@ -57,6 +62,9 @@ export type TickOutcome =
       readonly transportFailed: boolean;
     };
 
+/** The queues are read for metrics at most this often: the tick runs far more often. */
+export const QUEUE_STATS_INTERVAL_MS = 5_000;
+
 /** Margin kept in hand before the lease runs out (ADR-0013 D2). */
 export const LEASE_MARGIN_MS = 5_000;
 
@@ -72,6 +80,7 @@ export class EventRelay {
   private policyViolation: string | undefined;
   private lastPolicyCheckAt: number | undefined;
   private refundStreak: { rowId: string; count: number } | undefined;
+  private lastQueueStatsAt: number | undefined;
 
   constructor(private readonly deps: RelayDependencies) {
     this.relayId = deps.relayId ?? newRelayId();
@@ -94,8 +103,22 @@ export class EventRelay {
     this.lastPolicyCheckAt = this.deps.clock.now().getTime();
   }
 
-  /** One claim, publish, mark cycle. Rejects on database or Valkey failure; the loop backs off. */
+  /**
+   * One claim, publish, mark cycle. Rejects on database or Valkey failure; the loop backs off.
+   * The backlog and the queue gauges are recorded however the cycle ends, so a paused or cut-off
+   * relay still shows the backlog growing.
+   */
   async tick(): Promise<TickOutcome> {
+    await this.purge();
+    try {
+      return await this.cycle();
+    } finally {
+      await this.recordBacklog();
+      await this.recordQueueStats();
+    }
+  }
+
+  private async cycle(): Promise<TickOutcome> {
     const memory = await this.checkValkey();
     if (this.policyViolation !== undefined) {
       this.metrics.gauge(EVENT_METRICS.relayPaused, 1, { reason: 'valkey_policy' });
@@ -106,9 +129,19 @@ export class EventRelay {
       return { kind: 'paused', reason: paused };
     }
     await this.quarantine();
-    const outcome = await this.claimAndPublish();
-    await this.recordBacklog();
-    return outcome;
+    return this.claimAndPublish();
+  }
+
+  /** A purge that fails never stops publishing. */
+  private async purge(): Promise<void> {
+    try {
+      await this.deps.purge?.runIfDue();
+    } catch (error) {
+      this.deps.logger.error(
+        { code: 'RETENTION_PURGE_FAILED', cause: errorName(error) },
+        'retention purge failed',
+      );
+    }
   }
 
   private async checkValkey(): Promise<{ usedMemoryBytes: number; maxmemoryBytes: number }> {
@@ -248,7 +281,7 @@ export class EventRelay {
    * is up to N times the setting. A long READONLY or OOM state (INFO works, publish
    * fails) can therefore quarantine a healthy row after about `maxRefundedFailures` plus
    * `maxClaims` failures (roughly 13 minutes at the 30 s backoff cap); an operator
-   * releases it with `releaseQuarantine` (no CLI yet).
+   * releases it with `processes/dead-letters.ts quarantine-release`.
    */
   private onPublishFailure(
     row: ClaimedRow,
@@ -316,14 +349,42 @@ export class EventRelay {
     }
   }
 
+  /** Never rejects: it runs after a cycle that may have failed, and must not hide why. */
   private async recordBacklog(): Promise<void> {
-    const backlog = await this.deps.store.backlog();
-    this.metrics.gauge(EVENT_METRICS.outboxUnpublishedTotal, backlog.unpublished);
-    this.metrics.gauge(EVENT_METRICS.outboxQuarantinedTotal, backlog.quarantined);
-    this.metrics.gauge(
-      EVENT_METRICS.relayOldestUnpublishedAgeSeconds,
-      backlog.oldestUnpublishedAgeSeconds,
-    );
+    try {
+      const backlog = await this.deps.store.backlog();
+      this.metrics.gauge(EVENT_METRICS.outboxUnpublishedTotal, backlog.unpublished);
+      this.metrics.gauge(EVENT_METRICS.outboxQuarantinedTotal, backlog.quarantined);
+      this.metrics.gauge(
+        EVENT_METRICS.relayOldestUnpublishedAgeSeconds,
+        backlog.oldestUnpublishedAgeSeconds,
+      );
+    } catch (error) {
+      this.deps.logger.warn(
+        { code: 'BACKLOG_READ_FAILED', cause: errorName(error) },
+        'outbox backlog could not be read',
+      );
+    }
+  }
+
+  private async recordQueueStats(): Promise<void> {
+    const { queueStats, clock, subscriptions } = this.deps;
+    const now = clock.now().getTime();
+    const tooSoon =
+      this.lastQueueStatsAt !== undefined && now - this.lastQueueStatsAt < QUEUE_STATS_INTERVAL_MS;
+    if (queueStats === undefined || tooSoon) {
+      return;
+    }
+    this.lastQueueStatsAt = now;
+    try {
+      const stats = await queueStats.queueStats(subscriptions.allConsumers());
+      recordQueueGauges(this.metrics, stats, now);
+    } catch (error) {
+      this.deps.logger.warn(
+        { code: 'QUEUE_STATS_FAILED', cause: errorName(error) },
+        'queue counts could not be read',
+      );
+    }
   }
 }
 

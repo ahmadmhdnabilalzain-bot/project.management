@@ -32,6 +32,9 @@ const WITH_SCOPE_CALLERS = [
   // Files are class WSH: tenant and project of the route (the orphan sweep takes them from the
   // storage key). No party binding: the parent record's permissions decide who reaches a file.
   'modules/attachments/attachment.repository.ts',
+  // The attachment sweeper's own login: tenant and project of a storage key, to ask a definer
+  // function for that file's status. No party binding, and the login reads no finished row.
+  'modules/attachments/sweeper/orphan-lookup.store.ts',
   'modules/authority-approvals/refresh-requirements.job.ts',
   // The register binds the tenant and project of the route and the organisation of the principal.
   'modules/blockers/blocker.controller.ts',
@@ -63,6 +66,8 @@ const WITH_SCOPE_CALLERS = [
   'platform/project-stages/project-stage.service.ts',
   // Submittals, class GRT: tenant and project of the route, and the principal's organisation.
   'modules/document-control/submittals/submittal-draft.service.ts',
+  // A notification reader's submittals, in the scope the seat factory built for that reader.
+  'modules/document-control/submittals/submittal.describe.ts',
   // Files on a revision: tenant and project of the record scope, and the principal's organisation.
   'modules/document-control/submittals/submittal-attachments.ts',
   // After a refused submit: asks again for queued copies, in the request's own scope.
@@ -91,6 +96,7 @@ const WITH_SCOPE_CALLERS = [
   // of the authenticated principal (see below); ingest is a system context with no party binding.
   // Meetings: tenant and project of the route with the principal's organisation; "my meetings"
   // binds the same for each project where that organisation has a live seat.
+  'modules/signatures/services/step-challenge.commands.ts',
   'modules/site/meetings/meeting.service.ts',
   'modules/site/meetings/my-meetings.service.ts',
   'modules/site/site-settings.service.ts',
@@ -117,6 +123,10 @@ const WITH_SCOPE_CALLERS = [
   // read from the drawings of the project the signed event names, and only while it is active.
   'modules/document-control/register/issue-on-activation.consumer.ts',
   'modules/document-control/submittals/demo-seed.ts',
+  // An operator restarting one stuck copy: the scope of the company that asked for it, read from
+  // the outbox. Once that is purged the operator, who holds both database logins, names project and
+  // company; the job's row policy still lets only the file's own company restart it. Audited.
+  'processes/copy-restart.ts',
 ];
 
 const PARTY_BINDING_FILES = [
@@ -132,6 +142,9 @@ const PARTY_BINDING_FILES = [
   'platform/idempotency/idempotency.service.ts',
   // Binds the organisation of the principal the factory built, never one from the request.
   'modules/attendance-devices/attendance-device.service.ts',
+  // Puts the principal's organisation into the idempotency scope of a resume, never one from the
+  // request.
+  'modules/attendance-devices/attendance-device.controller.ts',
   // The reader of attendance events: the principal's organisation.
   'modules/attendance-events/attendance-event.list.ts',
   // Entries typed by hand and their co-signing: the principal's organisation, never a request value.
@@ -202,6 +215,8 @@ const PARTY_BINDING_FILES = [
   // Acts as each originating company, whose ID it reads from the drawings, never from the event:
   // only an originator may pass its record on.
   'modules/document-control/register/issue-on-activation.consumer.ts',
+  // The operator's copy restart: see the reason in the list of scoped transactions above.
+  'processes/copy-restart.ts',
 ];
 
 /**

@@ -9,7 +9,7 @@ import {
   pgTable,
   text,
   timestamp,
-  unique,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { inList, tenantIdColumn } from '../../../../../platform/database/schema/common.js';
@@ -49,8 +49,11 @@ type WorkItemColumns = { readonly [K in keyof ReturnType<typeof workItemColumns>
 const workItemChecks = (prefix: string, table: WorkItemColumns) => [
   check(`${prefix}_status_valid`, inList(table.status, ['open', 'closed', 'cancelled'])),
   check(`${prefix}_closed_has_time`, sql`(${table.status} = 'open') = (${table.closedAt} is null)`),
-  // One item per candidate and step, so opening a step twice cannot double-assign.
-  unique(`${prefix}_step_user_uq`).on(table.tenantId, table.stepId, table.ownerUserId),
+  // One open item per candidate and step, so opening a step twice cannot double-assign. A
+  // reassigned step is handed out again, and the cancelled items stay.
+  uniqueIndex(`${prefix}_step_user_uq`)
+    .on(table.tenantId, table.stepId, table.ownerUserId)
+    .where(sql`${table.status} = 'open'`),
   index(`${prefix}_owner_idx`).on(
     table.tenantId,
     table.ownerOrgId,

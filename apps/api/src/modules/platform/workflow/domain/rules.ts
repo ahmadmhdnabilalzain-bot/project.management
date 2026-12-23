@@ -12,7 +12,7 @@ import {
   flattenSteps,
 } from './definition.js';
 import { WORKFLOW_RULES, WorkflowRuleError } from './errors.js';
-import type { CommercialInput, PlanEntry, WorkflowState } from './state.js';
+import type { Candidate, CommercialInput, PlanEntry, WorkflowState } from './state.js';
 
 /** Context for a condition at start or resubmit, before any step has decided. */
 export function startContext(
@@ -147,4 +147,26 @@ export function violatedRule(
     }
   }
   return null;
+}
+
+/** The candidates of a step whom no maker-checker rule bars right now: the people who get a work item. */
+export function eligibleOf(
+  state: WorkflowState,
+  entry: FlatStep,
+  candidates: readonly Candidate[],
+): readonly Candidate[] {
+  return candidates.filter((candidate) => violatedRule(state, entry, candidate.userId) === null);
+}
+
+export function eligibleCandidates(
+  state: WorkflowState,
+  definition: WorkflowDefinition,
+  stepId: string,
+): readonly Candidate[] {
+  const step = state.steps.find((candidate) => candidate.id === stepId);
+  const entry = flattenSteps(definition).find((candidate) => candidate.step.key === step?.key);
+  if (step === undefined || entry === undefined) {
+    throw new Error(`Step ${stepId} is not in the instance's current cycle and template.`);
+  }
+  return eligibleOf(state, entry, step.candidates);
 }

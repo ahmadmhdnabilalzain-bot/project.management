@@ -26,6 +26,7 @@ import {
   type CompletionRelease,
   type NewAttachment,
   type RecordPage,
+  type ListedAttachment,
   type RowAddress,
 } from '../../src/modules/attachments/attachment.repository.js';
 import {
@@ -205,7 +206,8 @@ export class InMemoryAttachmentRepository extends AttachmentRepository {
     address: RowAddress,
     { recordType, recordId }: { recordType: string; recordId: string },
     { limit, after }: RecordPage,
-  ): Promise<AttachmentRecord[]> {
+  ): Promise<ListedAttachment[]> {
+    const from = after && new Date(after.at);
     const files = [...this.rows.values()]
       .filter(
         (row) =>
@@ -215,12 +217,16 @@ export class InMemoryAttachmentRepository extends AttachmentRepository {
           row.recordId === recordId &&
           row.status !== 'rejected' &&
           row.status !== 'deleted' &&
-          (after === undefined ||
-            row.createdAt < after.at ||
-            (row.createdAt.getTime() === after.at.getTime() && row.id > after.id)),
+          (from === undefined ||
+            row.createdAt < from ||
+            (row.createdAt.getTime() === from.getTime() && row.id > (after?.id ?? ''))),
       )
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || a.id.localeCompare(b.id));
-    return Promise.resolve(files.slice(0, limit + 1));
+    return Promise.resolve(
+      files
+        .slice(0, limit + 1)
+        .map((file) => ({ ...file, cursorAt: file.createdAt.toISOString().replace('Z', '000Z') })),
+    );
   }
 
   transition(change: AttachmentTransition): Promise<AttachmentRecord | undefined> {

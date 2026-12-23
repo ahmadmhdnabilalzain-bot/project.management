@@ -293,6 +293,7 @@ An instrument is created only through the typed factory with the attributes belo
 | `pm.auth.refresh` (added 2026-12-22 for ADR-0011 D5) | `pm.refresh.result` (`ok`, `invalid_grant`, `unavailable`) | 3 |
 | `pm.attachments.orphan_sweep.objects` | `pm.sweep.outcome` | 3 |
 | `pm.attendance.events.ungranted` (added 2026-12-23: attendance events stored that no company may read) | none | 1 |
+| `pm.attendance.rejected_scans.not_kept` (added 2026-12-23: rejected attendance scans not kept because the device is at its bound) | none | 1 |
 | `events_valkey_memory_ratio`, `pm.valkey.evicted_keys` | none | 1 each |
 | `pm.db.errors` | `pm.db.error.class` | SQLSTATE classes in use, about 20 |
 | `pm.process.fatal` | none | 1 |
@@ -426,6 +427,20 @@ any increase should page.
   pino instrumentation named in O1, O2 and O9 is not used.
 - **Resource.** `pm.client` and `vcs.ref.head.revision` join the resource attributes of O3, with
   the values the log lines carry.
+
+### Amendment 4: library span names and the last flush (2026-12-23)
+
+- **Library span names.** Two instrumentations do not name a span `{METHOD} {template}`, so every
+  one of their spans left as `_OTHER unmatched`. Each now has a closed list, by instrumentation
+  scope. A database span is `pg.query:<operation>` with `db.operation.name`, for the operations of
+  the metric label (`DB_OPERATIONS`). A `@fastify/otel` span is `request`, `handler`,
+  `notFoundHandler` or a Fastify hook name; the function name after it is cut. Everything else is
+  still `_OTHER unmatched`.
+- **No table name.** `db.collection.name` is not set on spans. pg instrumentation reports no table,
+  so it could only be parsed out of the statement text, which this decision keeps out of telemetry.
+- **Stop.** Each provider is flushed and shut down on its own, within 5 seconds together. A failure
+  is counted, raises one process warning that names the signal and the error class only, and never
+  rejects, so a collector outage does not fail a stop.
 
 ## Threat model for this decision
 

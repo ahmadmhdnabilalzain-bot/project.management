@@ -45,6 +45,7 @@ function setup(jobs: FakeJob[], reads: [number, number][] = []) {
   };
   const queues: string[] = [];
   const source: FailedJobSource = {
+    failedCount: () => Promise.resolve(jobs.length),
     failedOldestFirst: (start, end) => {
       reads.push([start, end]);
       const ordered = [...jobs].sort((left, right) => left.finishedOn - right.finishedOn);
@@ -234,6 +235,7 @@ describe('DeadLetterQueue', () => {
       [],
     ];
     const source: FailedJobSource = {
+      failedCount: () => Promise.resolve(pages.flat().length),
       failedOldestFirst: (start, end) => {
         reads.push([start, end]);
         return Promise.resolve(pages[start / 100] ?? []);

@@ -65,6 +65,10 @@ const PUBLIC_ROUTES: Readonly<Record<string, string>> = {
 const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
   'WorkflowDecisionController.decide':
     'StepDecisionService.authorise: the permission of the step and outcome, 404 when hidden.',
+  'SignatureChallengeController.create':
+    'StepDecisionService.assertMaySign: the decision permission of the step, then signature:create.',
+  'WorkflowDecisionController.reassign':
+    "StepReassignService.assertMayReassign: approval_step:reassign on the step's company, 404 when hidden.",
   'TenderController.list':
     'TenderService.list: tender_package:view; the database shows members only.',
   'TenderController.get': 'TenderService.get: 404 unless on the tender, then tender_package:view.',
@@ -176,8 +180,8 @@ describe('company routes', () => {
 });
 
 describe('route authorisation', () => {
-  it('walks every controller file of the modules', () => {
-    const files = readdirSync(fileURLToPath(new URL('.', import.meta.url)), {
+  it('walks every controller file of the application', () => {
+    const files = readdirSync(fileURLToPath(new URL('..', import.meta.url)), {
       recursive: true,
       encoding: 'utf8',
     }).filter((file) => file.endsWith('.controller.ts'));
@@ -281,9 +285,12 @@ describe('route authorisation', () => {
 const STAGE_GATED_ROUTES: readonly string[] = [
   // Blockers are site records: raising one and every step of its life cycle.
   'BlockerController.acknowledge',
+  'BlockerController.cancel',
   'BlockerController.confirm',
   'BlockerController.escalate',
   'BlockerController.raise',
+  'BlockerController.reassign',
+  'BlockerController.redate',
   'BlockerController.reopen',
   'BlockerController.resolve',
   // Drawings are design work: registering and every move, from the design stage.
@@ -309,6 +316,8 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   'SubmittalController.submit',
   'SubmittalController.update',
   'SubmittalController.withdraw',
+  // A read under `submittal:create`: at a stage that accepts no submittal there is none to prepare.
+  'WorkPackageController.list',
 ];
 
 describe('the stage gate over the routes', () => {

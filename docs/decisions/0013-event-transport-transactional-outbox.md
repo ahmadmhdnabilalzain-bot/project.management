@@ -710,6 +710,16 @@ It reads the outbox and marks nothing, skips quarantined rows and events too old
 accept (D3), and stops at the relay's high-water mark. Usage is in
 `docs/runbooks/background-processes.md`.
 
+### Amendment 4: an unknown event version is retried (2026-12-23)
+
+D5 lists `UNKNOWN_EVENT_VERSION` as non-retryable. That is wrong during a rolling upgrade: the
+relay of the new release publishes an event type while a worker of the previous release still
+takes jobs from the same queue, and that worker failed the job for good at once. The code is now
+**retryable**, with the same attempts and backoff as any retryable failure (about 10 minutes in
+all), so a worker of the new release applies it. An event that no running worker knows still ends
+in the dead-letter queue, with this code, and `dlq replay` brings it back after the upgrade.
+`EVENT_CONTRACT_INVALID` and the envelope checks stay non-retryable.
+
 ## Sources
 
 Accessed on 2026-12-07.

@@ -12,6 +12,7 @@ export type NamedPersonProtection = 'unreadable' | 'owner-only' | 'grant-guarded
 export const NAMED_PERSON_TABLES: Readonly<Record<string, NamedPersonProtection>> = {
   'public.attendance_event': 'grant-guarded',
   'public.attendance_ingest': 'unreadable',
+  'public.attendance_ingest_rejected': 'unreadable',
   'public.person_data_key': 'owner-only',
   'public.project_person': 'owner-only',
   'public.worker': 'owner-only',

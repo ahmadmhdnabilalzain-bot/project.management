@@ -516,7 +516,7 @@ Applied from the leader's review of this map:
 3. **Identifiers:** subcontract `SCT-` (G-47), transmittal `TMT-` with `TRN` staying the tax registration number (G-51), facility asset `FAS-` (G-45).
 4. **Ownership:** `drawing_pin` is owned by 02 (glossary C-3), `cost_code` by 07 with `wbs_node.cost_code_id` as a foreign key (glossary C-2).
 5. **Permission catalogue (G-44): resolved** in PR #22.
-6. **Worker core and touchpoint ingest (G-26): R2**, consistent with ADR-0010 decision D6.
+6. **Worker core and touchpoint ingest (G-26): R2**, consistent with ADR-0010 decision D6. Superseded for site attendance: L-053 moved it to R1.
 
 Follow-ups:
 

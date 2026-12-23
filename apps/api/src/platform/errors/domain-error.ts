@@ -1,4 +1,13 @@
-import type { ProblemCode, ProblemFieldError, ProblemParams } from '@pm/contracts';
+import type {
+  ContractProblemCode,
+  DocumentControlProblemCode,
+  ProblemCode,
+  ProblemFieldError,
+  ProblemParams,
+} from '@pm/contracts';
+
+/** Every code a `DomainError` can carry. `map-exception.ts` must title each one. */
+export type DomainProblemCode = ProblemCode | ContractProblemCode | DocumentControlProblemCode;
 
 /**
  * Base class for expected, typed failures (Standards §4). The `message` is
@@ -6,7 +15,7 @@ import type { ProblemCode, ProblemFieldError, ProblemParams } from '@pm/contract
  * diagnostic detail in `cause`, which only reaches the logs.
  */
 export class DomainError extends Error {
-  readonly code: ProblemCode;
+  readonly code: DomainProblemCode;
   readonly status: number;
   /**
    * Rule-specific scalar values sent to the client as the problem's `params` (conventions section
@@ -17,7 +26,7 @@ export class DomainError extends Error {
   readonly fieldErrors: readonly ProblemFieldError[] | undefined;
 
   constructor(
-    code: ProblemCode,
+    code: DomainProblemCode,
     status: number,
     message: string,
     options?: {

@@ -9,7 +9,8 @@ export type ReportScrubFailure = (error: unknown) => void;
 
 const DEFAULT_INTERVAL_MS = 60_000;
 
-function errorClass(error: unknown): string {
+/** The class of an error and nothing of its message, which can echo a value or an address. */
+export function errorClass(error: unknown): string {
   const name = error instanceof Error ? error.constructor.name : typeof error;
   return /^[A-Za-z0-9_$]{1,64}$/.test(name) ? name : 'Error';
 }

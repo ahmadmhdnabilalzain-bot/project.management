@@ -96,6 +96,22 @@ export const DEFINITION_CASES: readonly LintCase[] = [
     }),
   },
   {
+    code: LINT_CODES.lineageTypeChanged,
+    name: 'a number whose unit changed since version 1',
+    path: ['sections', 0, 'fields', 2, 'key'],
+    build: () => ({
+      input: validJson(),
+      options: {
+        ...OPTIONS,
+        earlierVersions: [
+          earlier((d) => {
+            fieldOf(d, 'bar_dia_mm').unit = 'm';
+          }),
+        ],
+      },
+    }),
+  },
+  {
     code: LINT_CODES.lineageOptionRemoved,
     name: 'an option removed instead of retired',
     build: () => ({

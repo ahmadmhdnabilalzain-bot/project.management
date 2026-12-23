@@ -207,7 +207,7 @@ The leader never reviews a whole PR alone. For each PR it starts one background 
 >
 > - Read the PR with `gh api repos/ahmadmhdnabilalzain-bot/project.management/pulls/<N>`, then `git fetch origin <head.ref> <base.ref>` and `git diff origin/<base.ref>...FETCH_HEAD`.
 > - Run checks in your own worktree under the scratchpad: `git worktree add --detach <dir> <head.sha>`, then `pnpm install --frozen-lockfile`. Run each touched package's `lint`, `typecheck`, unit tests and `build` one package at a time, because turbo cannot spawn in cloud containers.
-> - There is no Docker, so read the Testcontainers tests and check that CI ran them.
+> - Docker runs only when started by hand, so read the Testcontainers tests and check that CI ran them.
 >
 > Judge against:
 >
