@@ -777,7 +777,10 @@ class VerifiedTransport(unittest.TestCase):
 
     def test_a_storage_endpoint_in_clear_text_needs_the_opt_out(self) -> None:
         plain = {"objectStorage": {"endpoint": "http://files.internal:9000"}}
-        self.assertNotEqual(render(plain, check=False).returncode, 0)
+        refused = render(plain, check=False)
+        self.assertNotEqual(refused.returncode, 0)
+        # helm names the path as `objectStorage.endpoint` or `/objectStorage/endpoint`.
+        self.assertRegex(refused.stderr, r"objectStorage[./]endpoint")
         plain["objectStorage"]["allowPlaintext"] = True
         self.assertEqual(render(plain, check=False).returncode, 0)
 
@@ -1248,9 +1251,14 @@ class NetworkEgress(unittest.TestCase):
 
     def test_plain_http_s3_endpoint_uses_port_80(self) -> None:
         (rule,) = external_rules(
-            self.policies({"objectStorage": {"endpoint": "http://minio.example.test"}})[
-                "api"
-            ]
+            self.policies(
+                {
+                    "objectStorage": {
+                        "endpoint": "http://minio.example.test",
+                        "allowPlaintext": True,
+                    }
+                }
+            )["api"]
         )
         self.assertIn(("TCP", 80), egress_ports(rule))
 
