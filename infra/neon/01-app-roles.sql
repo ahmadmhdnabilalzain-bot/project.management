@@ -16,6 +16,7 @@
 -- ADR-0005, ADR-0011 and ADR-0013. The names are the ones the migrations and the production
 -- configuration guard already know (`pm_migrator`, `pm_app`, `pm_relay`, `pm_timer`,
 -- `pm_attachment_sweeper`, `pm_workflow_definer`, `pm_grant_definer`, `pm_identity`, `pm_installation_definer`,
+-- `pm_provisioning_definer`,
 -- `pm_notification_definer`, `pm_contract_definer`, `pm_roster_definer`,
 -- `pm_tender_party`). All must exist BEFORE the first migration run:
 --
@@ -85,6 +86,8 @@ SELECT 'CREATE ROLE pm_timer LOGIN NOCREATEDB NOCREATEROLE NOBYPASSRLS' WHERE NO
 SELECT 'CREATE ROLE pm_identity NOLOGIN NOCREATEDB NOCREATEROLE' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'pm_identity') \gexec
 -- Owns the functions that count the installation's tenants (L-059). Can never log in.
 SELECT 'CREATE ROLE pm_installation_definer NOLOGIN NOCREATEDB NOCREATEROLE' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'pm_installation_definer') \gexec
+-- Owns the operator's first-administrator function. Can never log in.
+SELECT 'CREATE ROLE pm_provisioning_definer NOLOGIN NOCREATEDB NOCREATEROLE' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'pm_provisioning_definer') \gexec
 
 SELECT format(
   'ALTER ROLE pm_migrator WITH LOGIN PASSWORD %L',
@@ -127,13 +130,14 @@ REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 -- Keep the project owner able to connect (to re-run this script and to provision), then close the door to everyone else.
 SELECT format('GRANT CONNECT ON DATABASE %I TO %I', current_database(), current_user) \gexec
 SELECT format('REVOKE CONNECT ON DATABASE %I FROM PUBLIC', current_database()) \gexec
-SELECT format('GRANT CONNECT ON DATABASE %I TO pm_app, pm_relay, pm_timer, pm_workflow_definer, pm_attachment_sweeper, pm_grant_definer, pm_identity, pm_installation_definer, pm_notification_definer, pm_contract_definer, pm_roster_definer, pm_tender_party', current_database()) \gexec
-GRANT USAGE ON SCHEMA public TO pm_app, pm_relay, pm_timer, pm_workflow_definer, pm_attachment_sweeper, pm_grant_definer, pm_identity, pm_installation_definer, pm_notification_definer, pm_contract_definer, pm_roster_definer, pm_tender_party;
+SELECT format('GRANT CONNECT ON DATABASE %I TO pm_app, pm_relay, pm_timer, pm_workflow_definer, pm_attachment_sweeper, pm_grant_definer, pm_identity, pm_installation_definer, pm_provisioning_definer, pm_notification_definer, pm_contract_definer, pm_roster_definer, pm_tender_party', current_database()) \gexec
+GRANT USAGE ON SCHEMA public TO pm_app, pm_relay, pm_timer, pm_workflow_definer, pm_attachment_sweeper, pm_grant_definer, pm_identity, pm_installation_definer, pm_provisioning_definer, pm_notification_definer, pm_contract_definer, pm_roster_definer, pm_tender_party;
 -- The migrator hands the definer functions over (ALTER FUNCTION ... OWNER TO needs SET ROLE).
 -- A membership, not a login: nobody can sign in as any definer role.
 GRANT pm_workflow_definer TO pm_migrator WITH SET TRUE;
 GRANT pm_identity TO pm_migrator WITH SET TRUE;
 GRANT pm_installation_definer TO pm_migrator WITH SET TRUE;
+GRANT pm_provisioning_definer TO pm_migrator WITH SET TRUE;
 GRANT pm_notification_definer TO pm_migrator WITH SET TRUE;
 GRANT pm_contract_definer TO pm_migrator WITH SET TRUE;
 GRANT pm_roster_definer TO pm_migrator WITH SET TRUE;
@@ -159,7 +163,7 @@ DECLARE
 BEGIN
   SELECT string_agg(rolname, ', ') INTO offender
   FROM pg_roles
-  WHERE rolname IN ('pm_app', 'pm_migrator', 'pm_relay', 'pm_timer', 'pm_workflow_definer', 'pm_attachment_sweeper', 'pm_grant_definer', 'pm_identity', 'pm_installation_definer', 'pm_notification_definer', 'pm_contract_definer', 'pm_roster_definer', 'pm_tender_party')
+  WHERE rolname IN ('pm_app', 'pm_migrator', 'pm_relay', 'pm_timer', 'pm_workflow_definer', 'pm_attachment_sweeper', 'pm_grant_definer', 'pm_identity', 'pm_installation_definer', 'pm_provisioning_definer', 'pm_notification_definer', 'pm_contract_definer', 'pm_roster_definer', 'pm_tender_party')
     AND (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication);
   IF offender IS NOT NULL THEN
     RAISE EXCEPTION 'role(s) with privileged attributes: %', offender;
@@ -169,10 +173,10 @@ BEGIN
   FROM pg_auth_members m
   JOIN pg_roles r ON r.oid = m.member
   JOIN pg_roles g ON g.oid = m.roleid
-  WHERE r.rolname IN ('pm_app', 'pm_migrator', 'pm_relay', 'pm_timer', 'pm_workflow_definer', 'pm_attachment_sweeper', 'pm_grant_definer', 'pm_identity', 'pm_installation_definer', 'pm_notification_definer', 'pm_contract_definer', 'pm_roster_definer', 'pm_tender_party')
+  WHERE r.rolname IN ('pm_app', 'pm_migrator', 'pm_relay', 'pm_timer', 'pm_workflow_definer', 'pm_attachment_sweeper', 'pm_grant_definer', 'pm_identity', 'pm_installation_definer', 'pm_provisioning_definer', 'pm_notification_definer', 'pm_contract_definer', 'pm_roster_definer', 'pm_tender_party')
     -- pm_migrator hands the definer functions their owners.
     AND NOT (r.rolname = 'pm_migrator'
-      AND g.rolname = ANY (ARRAY['pm_workflow_definer', 'pm_grant_definer', 'pm_identity', 'pm_installation_definer', 'pm_notification_definer', 'pm_contract_definer', 'pm_roster_definer', 'pm_tender_party']));
+      AND g.rolname = ANY (ARRAY['pm_workflow_definer', 'pm_grant_definer', 'pm_identity', 'pm_installation_definer', 'pm_provisioning_definer', 'pm_notification_definer', 'pm_contract_definer', 'pm_roster_definer', 'pm_tender_party']));
   IF offender IS NOT NULL THEN
     RAISE EXCEPTION 'unexpected role membership: %', offender;
   END IF;
@@ -205,7 +209,7 @@ BEGIN
   -- A GRANT by a role without the right to grant only warns, so check the result.
   SELECT string_agg(rolname, ', ') INTO offender
   FROM pg_roles
-  WHERE rolname IN ('pm_app', 'pm_migrator', 'pm_relay', 'pm_timer', 'pm_workflow_definer', 'pm_attachment_sweeper', 'pm_grant_definer', 'pm_identity', 'pm_installation_definer', 'pm_notification_definer', 'pm_contract_definer', 'pm_roster_definer', 'pm_tender_party')
+  WHERE rolname IN ('pm_app', 'pm_migrator', 'pm_relay', 'pm_timer', 'pm_workflow_definer', 'pm_attachment_sweeper', 'pm_grant_definer', 'pm_identity', 'pm_installation_definer', 'pm_provisioning_definer', 'pm_notification_definer', 'pm_contract_definer', 'pm_roster_definer', 'pm_tender_party')
     AND NOT (has_database_privilege(oid, current_database(), 'CONNECT')
              AND has_schema_privilege(oid, 'public', 'USAGE'));
   IF offender IS NOT NULL THEN
