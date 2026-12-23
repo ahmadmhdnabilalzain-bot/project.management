@@ -139,7 +139,7 @@ describe('a hidden timer id gives an outsider no answer a random one would not',
 });
 
 describe('a hidden step id gives an outsider no answer a random one would not', () => {
-  it('takes a grt timer of another record under a step id that is already in use', async () => {
+  it('refuses a grt timer under a step id of another record exactly as under a random one', async () => {
     const hidden = await timerOf('grt');
     const own = await timerOf('grt');
     const step = only(
@@ -152,17 +152,22 @@ describe('a hidden step id gives an outsider no answer a random one would not', 
     );
     const scope = scopeFor(actor.author);
 
-    await expect(
+    const refusal = (stepId: string) =>
       run(
         scope,
         sql`insert into grt_workflow_timer
               (tenant_id, project_id, instance_id, record_type, record_id, step_id, kind, level,
                fire_at, party_org_id, participant_id)
             values (${IDS.tenantA}, ${IDS.projectA1}, ${own.snapshot.state.id}, 'submittal',
-                    ${own.recordId}, ${step.step_id}, ${step.kind}, ${step.level}, now(),
+                    ${own.recordId}, ${stepId}, ${step.kind}, ${step.level}, now(),
                     ${scope.partyOrgId}, ${scope.participantId})`,
-      ),
-    ).resolves.toBe(1);
+      ).then(
+        () => 'accepted',
+        (error: unknown) => (error as { cause: { constraint: string } }).cause.constraint,
+      );
+
+    expect(await refusal(step.step_id)).toBe('grt_workflow_timer_step_fk');
+    expect(await refusal(randomUUID())).toBe('grt_workflow_timer_step_fk');
   });
 
   it.each([

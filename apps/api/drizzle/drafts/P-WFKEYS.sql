@@ -3,7 +3,8 @@
 -- 1. A decision, a timer and a contract work item belong to the same instance, and to the same
 --    record or contract, as the step they name.
 -- 2. The two work-item functions act only on a step the calling company can read, and open an item
---    only for a user of an active participant of the project. Closing can name one person.
+--    only for a user of an active participant of the project (the timer: also a suspended one).
+--    Closing can name one person.
 --
 -- Locks. The runner applies a file in one transaction, so each lock below lasts until it commits.
 --   ADD CONSTRAINT ... UNIQUE: ACCESS EXCLUSIVE on the step table while its index is built.
@@ -184,7 +185,8 @@ BEGIN
       JOIN public.users u ON u.tenant_id = m.tenant_id AND u.id = m.user_id
      WHERE m.tenant_id = v_tenant AND m.project_id = v_project AND m.user_id = p_owner_user_id
        AND m.deleted_at IS NULL AND u.deleted_at IS NULL
-       AND p.organisation_id = p_owner_org_id AND p.status = 'active' AND p.access_mode = 'user'
+       AND p.organisation_id = p_owner_org_id AND (p.status = 'active' OR (v_system AND p.status = 'suspended'))
+       AND p.access_mode = 'user'
        AND p.deleted_at IS NULL
   ) THEN
     RAISE EXCEPTION 'workflow_work_item_open: the owner is not a user of an active participant' USING ERRCODE = 'insufficient_privilege';

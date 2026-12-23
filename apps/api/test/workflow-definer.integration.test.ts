@@ -8,6 +8,7 @@ import {
   createHarness,
   type Harness,
   IDS,
+  inScope,
   joinContract,
   leaveContract,
   publishTemplate,
@@ -45,21 +46,91 @@ const admin = async <T extends object = Record<string, unknown>>(
   params: unknown[] = [],
 ): Promise<T[]> => (await postgres.adminPool.query<T>(query, params)).rows;
 
+/** A step the functions can be asked about: it opened for nobody, so it holds no item yet. */
+interface Bare {
+  readonly stepId: string;
+  readonly instanceId: string;
+  readonly recordId: string;
+}
+
+async function bareStep(
+  recordClass: 'wsh' | 'con' = 'wsh',
+  projectId: string = IDS.projectA1,
+): Promise<Bare> {
+  const recordId = randomUUID();
+  harness.module.register(recordId, {
+    recordClass,
+    contractId: recordClass === 'con' ? IDS.contract : null,
+  });
+  harness.candidates.set('review', []);
+  const { state } = await inScope(
+    harness,
+    actor.author,
+    (tx) =>
+      harness.engine.submit(tx, {
+        actor: actor.author,
+        record: { type: 'submittal', id: recordId },
+        templateKey: TEMPLATE,
+        factsPublic: {},
+      }),
+    projectId,
+  );
+  harness.candidates.set('review', [actor.reviewer]);
+  const [step] = state.steps;
+  if (step === undefined) throw new Error('The instance has no step.');
+  return { stepId: step.id, instanceId: state.id, recordId };
+}
+
+/** A CON step made while its submitter is a party, and left as the test found the contract. */
+async function bareContractStep(): Promise<Bare> {
+  await joinContract(postgres, IDS.participantContractor);
+  try {
+    return await bareStep('con');
+  } finally {
+    await leaveContract(postgres, IDS.participantContractor);
+  }
+}
+
+/**
+ * A company with seated people cannot become record only, so its seats are set aside for that case
+ * and put back by the returned function.
+ */
+async function withoutSeats(change: string): Promise<() => Promise<unknown>> {
+  if (!change.includes('record_only')) return () => Promise.resolve();
+  const seats = await admin<{ user_id: string; project_id: string; participant_id: string }>(
+    `delete from project_members m using participants p
+      where p.id = m.participant_id and p.organisation_id = $1
+      returning m.user_id, m.project_id, m.participant_id`,
+    [IDS.orgConsultant],
+  );
+  return async () => {
+    for (const seat of seats) {
+      await admin(
+        `insert into project_members (tenant_id, project_id, user_id, participant_id)
+         values ($1, $2, $3, $4)`,
+        [IDS.tenantA, seat.project_id, seat.user_id, seat.participant_id],
+      );
+    }
+  };
+}
+
+/** Without `at` the ids name nothing: for a call that is refused before the step is looked at. */
 const openItem = (
   recordClass: string,
   contractId: string | null,
-  stepId: string = randomUUID(),
+  at: Bare = { stepId: randomUUID(), instanceId: randomUUID(), recordId: randomUUID() },
   owner: { org: string; user: string } = { org: IDS.orgConsultant, user: IDS.userReviewer },
 ) =>
-  sql`select ${sql.identifier(OPEN)}(${recordClass}, ${randomUUID()}::uuid, ${stepId}::uuid, 'review', 'submittal', ${randomUUID()}::uuid, ${contractId}::uuid, ${owner.org}::uuid, ${owner.user}::uuid, null)`;
+  sql`select ${sql.identifier(OPEN)}(${recordClass}, ${at.instanceId}::uuid, ${at.stepId}::uuid, 'review', 'submittal', ${at.recordId}::uuid, ${contractId}::uuid, ${owner.org}::uuid, ${owner.user}::uuid, null)`;
 
 describe('the work-item functions', () => {
   // The organisation still takes part through another appointment, so only the contract check refuses.
   it('refuse a CON item once the appointment on the contract has ended', async () => {
+    const at = await bareContractStep();
     await joinContract(postgres, IDS.participantConsultant);
     const open = () =>
       harness.database.withScope(scopeFor(actor.reviewer), (tx) =>
-        tx.execute(openItem('con', IDS.contract)),
+        tx.execute(openItem('con', IDS.contract, at)),
       );
     await expect(open()).resolves.toBeDefined();
     await admin(
@@ -91,9 +162,10 @@ describe('the work-item functions', () => {
   it('tell the tick NO_ACCESS for a contract its party is not on, to open or to close', async () => {
     await leaveContract(postgres, IDS.participantConsultant);
     await joinContract(postgres, IDS.participantConsultant);
-    const stepId = randomUUID();
+    const at = await bareContractStep();
+    const { stepId } = at;
     await harness.database.withScope(scopeFor(actor.reviewer), (tx) =>
-      tx.execute(openItem('con', IDS.contract, stepId)),
+      tx.execute(openItem('con', IDS.contract, at)),
     );
     await leaveContract(postgres, IDS.participantConsultant);
     const asTick = (statement: SQL) =>
@@ -103,7 +175,7 @@ describe('the work-item functions', () => {
       });
     try {
       for (const statement of [
-        openItem('con', IDS.contract),
+        openItem('con', IDS.contract, at),
         sql`select ${sql.identifier(CLOSE)}(${stepId}::uuid, 'closed')`,
       ]) {
         await expect(asTick(statement)).rejects.toHaveProperty('cause.code', 'WF001');
@@ -133,9 +205,10 @@ describe('the work-item functions', () => {
         });
       const noAccess = (verb: string): unknown =>
         expect.stringMatching(new RegExp(`no access to ${verb} the work item of step`));
-      const stepId = randomUUID();
+      const at = await bareContractStep();
+      const { stepId } = at;
       const close = sql`select ${sql.identifier(CLOSE)}(${stepId}::uuid, 'closed')`;
-      await run(openItem('con', IDS.contract, stepId));
+      await run(openItem('con', IDS.contract, at));
       await admin(
         `insert into participants (tenant_id, project_id, organisation_id, party_type, status)
          values ($1, $2, $3, 'supervision_consultant', 'active')`,
@@ -143,6 +216,7 @@ describe('the work-item functions', () => {
       );
       const set = (assignment: string) =>
         admin(`update participants set ${assignment} where id = $1`, [IDS.participantConsultant]);
+      const reseat = await withoutSeats(change);
       try {
         await set(change);
         await expect(run(openItem('con', IDS.contract))).rejects.toHaveProperty(
@@ -158,7 +232,9 @@ describe('the work-item functions', () => {
           );
           await expect(run(close, true)).rejects.toHaveProperty('cause.message', noAccess('close'));
         } else {
-          await expect(run(openItem('con', IDS.contract), true)).resolves.toBeDefined();
+          // Another step: this one holds the person's open item already.
+          const other = await bareContractStep();
+          await expect(run(openItem('con', IDS.contract, other), true)).resolves.toBeDefined();
           await expect(run(close, true)).resolves.toBeDefined();
         }
       } finally {
@@ -169,6 +245,7 @@ describe('the work-item functions', () => {
           `delete from participants where organisation_id = $1 and party_type = 'supervision_consultant'`,
           [IDS.orgConsultant],
         );
+        await reseat();
       }
     },
   );
@@ -186,6 +263,7 @@ describe('the work-item functions', () => {
       ]);
     const attempt = (statement: ReturnType<typeof openItem>) =>
       harness.database.withScope(scopeFor(actor.reviewer), (tx) => tx.execute(statement));
+    const reseat = await withoutSeats(change);
     await set(change);
     try {
       for (const statement of [
@@ -198,8 +276,10 @@ describe('the work-item functions', () => {
       await set(
         `status = 'active', deleted_at = null, access_mode = 'user', party_type = 'main_contractor'`,
       );
+      await reseat();
     }
-    await expect(attempt(openItem('wsh', null))).resolves.toBeDefined();
+    const at = await bareStep();
+    await expect(attempt(openItem('wsh', null, at))).resolves.toBeDefined();
   });
 
   it('are owned by the dedicated NOLOGIN role, pin their search_path, and run as the definer', async () => {
@@ -285,10 +365,11 @@ describe('the work-item functions', () => {
         tx.execute(openItem('con', IDS.contract)),
       ),
     ).rejects.toHaveProperty('cause.message', expect.stringMatching(/not a party to the contract/));
+    const at = await bareContractStep();
     await joinContract(postgres, IDS.participantContractor);
     try {
       await harness.database.withScope(scopeFor(actor.author), (tx) =>
-        tx.execute(openItem('con', IDS.contract)),
+        tx.execute(openItem('con', IDS.contract, at)),
       );
     } finally {
       await admin(`delete from con_work_item where contract_id = $1`, [IDS.contract]);
@@ -297,9 +378,10 @@ describe('the work-item functions', () => {
   });
 
   it('only ever write into the transaction tenant and project, whatever the caller passes', async () => {
-    const stepId = randomUUID();
+    const at = await bareStep('wsh', IDS.projectA2);
+    const { stepId } = at;
     await harness.database.withScope(scopeFor(actor.author, IDS.projectA2), (tx) =>
-      tx.execute(openItem('wsh', null, stepId)),
+      tx.execute(openItem('wsh', null, at)),
     );
     const rows = await admin<{ tenant_id: string; project_id: string }>(
       `select tenant_id, project_id from work_item where step_id = $1`,
@@ -336,10 +418,11 @@ describe('the work-item functions', () => {
       expect.stringMatching(/closes as closed or cancelled/),
     );
 
-    const stepId = randomUUID();
+    const at = await bareContractStep();
+    const { stepId } = at;
     await joinContract(postgres, IDS.participantContractor);
     await harness.database.withScope(scopeFor(actor.author), (tx) =>
-      tx.execute(openItem('con', IDS.contract, stepId)),
+      tx.execute(openItem('con', IDS.contract, at)),
     );
     await leaveContract(postgres, IDS.participantContractor);
     try {
