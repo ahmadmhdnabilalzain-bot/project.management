@@ -59,6 +59,8 @@ const WITH_SCOPE_CALLERS = [
   'platform/project-stages/project-stage.service.ts',
   // Submittals, class GRT: tenant and project of the route, and the principal's organisation.
   'modules/document-control/submittals/submittal-draft.service.ts',
+  // A notification reader's submittals, in the scope the seat factory built for that reader.
+  'modules/document-control/submittals/submittal.describe.ts',
   // Files on a revision: tenant and project of the record scope, and the principal's organisation.
   'modules/document-control/submittals/submittal-attachments.ts',
   // Drawings: tenant and project of the route and the organisation of the principal.

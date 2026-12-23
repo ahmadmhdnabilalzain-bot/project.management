@@ -34,7 +34,7 @@ async function readable(tx: TenantTransaction, projectId: string, ids: readonly 
   return tx
     .select({
       id: submittals.id,
-      ref: submittals.ref,
+      reference: submittals.ref,
       ownerOrgId: submittals.ownerOrgId,
       createdBy: submittals.createdBy,
       state: latest.state,
@@ -55,10 +55,10 @@ type Readable = Awaited<ReturnType<typeof readable>>[number];
 
 function presentation(row: Readable, projectId: string, locale: 'en' | 'ar'): RecordPresentation {
   const [first, second] = locale === 'ar' ? [row.titleAr, row.titleEn] : [row.titleEn, row.titleAr];
-  const title = first ?? second ?? row.ref ?? TYPE_LABELS[locale];
+  const title = first ?? second ?? row.reference ?? TYPE_LABELS[locale];
   return {
     typeLabel: TYPE_LABELS[locale],
-    reference: row.ref ?? title,
+    reference: row.reference ?? title,
     projectName: row.projectName,
     title,
     status: row.state,
