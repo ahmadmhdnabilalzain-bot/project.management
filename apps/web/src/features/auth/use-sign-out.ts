@@ -1,6 +1,8 @@
 import { logoutRoute } from '@pm/contracts';
 import { useMutation } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { useApiClient } from '../../api/api-client-context';
+import { forgetUnsent, sendUnsent } from '../../api/unsent-work';
 import { describeError, logger } from '../../observability/logger';
 import { removeAllDrafts } from '../submittals/signing/draft-storage';
 import { useAuthPlatform } from './platform';
@@ -12,10 +14,17 @@ import { useAuthPlatform } from './platform';
 export function useSignOut() {
   const client = useApiClient();
   const { assign, storage } = useAuthPlatform();
+  const { t } = useTranslation('auth');
   const mutation = useMutation({
     networkMode: 'always',
-    mutationFn: async () => (await client.call(logoutRoute)).data,
+    mutationFn: async () => {
+      // While the session is still there, and only then, what is begun can be sent.
+      if (!(await sendUnsent()) && !window.confirm(t('signOutUnsent'))) return undefined;
+      return (await client.call(logoutRoute)).data;
+    },
     onSuccess: (data) => {
+      if (!data) return;
+      forgetUnsent();
       // What was typed and not sent leaves with the person.
       removeAllDrafts(storage);
       const failed = 'idpLogout' in data && data.idpLogout === 'failed';

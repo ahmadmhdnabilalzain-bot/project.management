@@ -35,7 +35,7 @@ const items = () => [
 
 describe('what waits for me', () => {
   it('groups_the_items_overdue_first_by_the_day_in_dubai', async () => {
-    await renderApp({ work: fakeWork(items()) });
+    await renderApp({ path: '/my-work', work: fakeWork(items()) });
 
     expect(await group(/^Overdue/)).toHaveLength(1);
     expect(await group(/^Today/)).toHaveLength(1);
@@ -52,7 +52,7 @@ describe('what waits for me', () => {
   });
 
   it('says_in_a_verb_what_to_do_and_names_the_record', async () => {
-    await renderApp({ work: fakeWork(items()) });
+    await renderApp({ path: '/my-work', work: fakeWork(items()) });
 
     const late = await first(/^Overdue/);
     const link = within(late).getByRole('link', { name: 'Review: Stone sample 1' });
@@ -72,6 +72,7 @@ describe('what waits for me', () => {
 
   it('says_what_to_do_with_a_record_sent_back', async () => {
     await renderApp({
+      path: '/my-work',
       work: fakeWork([
         testWorkItem(1, { kind: 'resubmitReturned' }),
         testWorkItem(2, { kind: 'resubmitRejected' }),
@@ -85,6 +86,7 @@ describe('what waits for me', () => {
 
   it('keeps_a_title_in_its_own_direction_inside_the_sentence', async () => {
     await renderApp({
+      path: '/my-work',
       language: 'ar',
       work: fakeWork([testWorkItem(1, { record: { title: 'Door set (FD60) - 2' } })]),
     });
@@ -98,7 +100,7 @@ describe('what waits for me', () => {
     const work = fakeWork([testWorkItem(1)]);
     work.pageSize = 2;
     work.hiddenFirst = 4;
-    await renderApp({ work });
+    await renderApp({ path: '/my-work', work });
 
     expect(await group(/^No due date/)).toHaveLength(1);
     expect(
@@ -110,7 +112,7 @@ describe('what waits for me', () => {
     const user = userEvent.setup();
     const work = fakeWork(items());
     work.pageSize = 2;
-    await renderApp({ work });
+    await renderApp({ path: '/my-work', work });
     await group(/^Overdue/);
 
     await user.click(screen.getByRole('button', { name: 'Show more work' }));
@@ -124,6 +126,7 @@ describe('what waits for me', () => {
 
   it('offers_no_link_to_a_record_without_a_screen', async () => {
     await renderApp({
+      path: '/my-work',
       work: fakeWork([
         testWorkItem(1, {
           record: { deepLink: `/projects/${TEST_PROJECT.projectId}/rfis/1` },
@@ -137,13 +140,13 @@ describe('what waits for me', () => {
   });
 
   it('says_how_many_wait_and_how_many_are_overdue', async () => {
-    await renderApp({ work: fakeWork(items()) });
+    await renderApp({ path: '/my-work', work: fakeWork(items()) });
 
     expect(await screen.findByText('4 waiting, 1 overdue')).toBeInTheDocument();
   });
 
   it('says_that_nothing_waits', async () => {
-    await renderApp({ work: fakeWork([]) });
+    await renderApp({ path: '/my-work', work: fakeWork([]) });
 
     expect(
       await screen.findByRole('heading', { name: 'Nothing waits for you' }),
@@ -153,7 +156,7 @@ describe('what waits for me', () => {
   it('shows_that_it_is_loading', async () => {
     const work = fakeWork([]);
     work.isListSilent = true;
-    await renderApp({ work });
+    await renderApp({ path: '/my-work', work });
 
     expect(await screen.findByText('Loading your work…')).toHaveAttribute('role', 'status');
   });
@@ -166,7 +169,7 @@ describe('what waits for me', () => {
       'INTERNAL_ERROR',
       listWorkItemsRoute.operationId,
     );
-    await renderApp({ work, updates: fakeUpdates([testUpdate(1)]) });
+    await renderApp({ path: '/my-work', work, updates: fakeUpdates([testUpdate(1)]) });
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Your work could not be loaded');
     expect(await screen.findByRole('list', { name: 'Updates' })).toBeInTheDocument();
@@ -182,7 +185,7 @@ describe('what waits for me', () => {
     for (const route of [listWorkItemsRoute, countWorkItemsRoute]) {
       work.failures[route.operationId] = refusal(403, 'FORBIDDEN', route.operationId);
     }
-    await renderApp({ work });
+    await renderApp({ path: '/my-work', work });
 
     expect(
       await screen.findByRole('heading', { name: 'You cannot see a work list' }),
@@ -194,7 +197,7 @@ describe('what waits for me', () => {
     const user = userEvent.setup();
     const work = fakeWork(items());
     work.pageSize = 2;
-    await renderApp({ work });
+    await renderApp({ path: '/my-work', work });
     expect(await group(/^Overdue/)).toHaveLength(1);
     expect(screen.queryByRole('region', { name: /^Coming up/ })).not.toBeInTheDocument();
 
@@ -206,7 +209,7 @@ describe('what waits for me', () => {
   it('is_read_again_when_something_new_arrives', async () => {
     const work = fakeWork([]);
     const updates = fakeUpdates([]);
-    const app = await renderApp({ work, updates });
+    const app = await renderApp({ path: '/my-work', work, updates });
     await screen.findByRole('heading', { name: 'Nothing waits for you' });
 
     work.items = [testWorkItem(1)];
@@ -221,7 +224,7 @@ describe('what waits for me', () => {
   });
 
   it('asks_the_server_in_the_language_of_the_screen', async () => {
-    const app = await renderApp({ language: 'ar', work: fakeWork(items()) });
+    const app = await renderApp({ path: '/my-work', language: 'ar', work: fakeWork(items()) });
 
     expect(await screen.findByRole('region', { name: /^متأخرة/ })).toBeInTheDocument();
     expect(screen.getByText('4 بانتظاركم، 1 متأخرة')).toBeInTheDocument();
@@ -232,7 +235,11 @@ describe('what waits for me', () => {
   });
 
   it('has_no_serious_accessibility_violation', async () => {
-    await renderApp({ work: fakeWork(items()), updates: fakeUpdates([testUpdate(1)]) });
+    await renderApp({
+      path: '/my-work',
+      work: fakeWork(items()),
+      updates: fakeUpdates([testUpdate(1)]),
+    });
     await group(/^Overdue/);
     await screen.findByRole('list', { name: 'Updates' });
 
