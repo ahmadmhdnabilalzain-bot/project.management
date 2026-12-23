@@ -197,6 +197,29 @@ describe('the first administrator', () => {
     ]);
   });
 
+  it('changes no name once anybody at all has signed in, and does not suggest the flag', async () => {
+    const made = await invite({ companyName: 'Hots Developments' });
+    // A second person with a login, while the administrator has none yet.
+    await admin.query(
+      `insert into identity (identity_id, issuer, subject)
+       values ('2d000000-0000-4000-8000-000000000001', 'https://idp.example.test', 'other')`,
+    );
+    await admin.query(
+      `insert into users (tenant_id, display_name, identity_id)
+       values ($1, 'Somebody', '2d000000-0000-4000-8000-000000000001')`,
+      [made.tenantId],
+    );
+
+    const refused = invite({ correctNames: true });
+
+    await expect(refused).rejects.toMatchObject({ code: 'REQUEST_DIFFERS' });
+    await expect(refused).rejects.not.toThrow('--correct-names');
+    expect(await rows('select name from tenants')).toEqual([{ name: 'Hots Developments' }]);
+    expect(await rows('select legal_name_en from organisations')).toEqual([
+      { legal_name_en: 'Hots Developments' },
+    ]);
+  });
+
   it('keeps the old names when the corrected run is refused', async () => {
     await invite({ companyName: 'Hots Developments' });
 

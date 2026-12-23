@@ -150,6 +150,59 @@ describe('filling the lists of an installation', () => {
     expect(await counts()).toMatchObject(filled);
   });
 
+  it('leaves a code the company already uses for a row of its own, and warns', async () => {
+    const made = await firstAdministrator();
+    const code = SEED_CATALOGUE.documentTypes[0]?.code ?? '';
+    await admin.query(
+      `insert into trade (tenant_id, code, name_en, name_ar) values ($1, 'mason', 'Stone setter', 'x')`,
+      [made.tenantId],
+    );
+    await admin.query(
+      `insert into document_type (tenant_id, origin, catalogue_version, code, name_en, name_ar, subject_kind, domain,
+         status_category, sensitivity, health, has_number, number_required, has_expiry, expiry_source,
+         default_alert_offsets_days, alert_audience, emirate_profile, legal_basis)
+       values ($1, 'tenant', 1, $2, 'Ours', 'x', 'person', 'competency', 'competency', 'S2', false, false,
+         false, true, 'own', '{30}', '{hr_officer}', 'any', 'practice')`,
+      [made.tenantId, code],
+    );
+    const { logger, warn } = createFakeLogger();
+
+    const report = await fill(true, logger);
+
+    expect(report).toMatchObject({
+      trades: filled.trades - 1,
+      tradeConflicts: ['mason'],
+      staffDocuments: { conflicts: { documentTypes: [code] } },
+    });
+    expect(warn).toHaveBeenCalledWith(
+      expect.objectContaining({ trades: ['mason'], documentTypes: [code] }),
+      'Some shipped rows were left out: their code is already in use',
+    );
+    const { rows } = await admin.query("select name_en from trade where code = 'mason'");
+    expect(rows).toEqual([{ name_en: 'Stone setter' }]);
+  });
+
+  it('is completed by a second run when the first one stopped between its two writes', async () => {
+    await firstAdministrator();
+    const failing = {
+      withTenant: () => Promise.reject(new Error('The connection was lost.')),
+    } as unknown as typeof installation.owner;
+
+    await expect(
+      fillInstallationLists({
+        owner: failing,
+        app: installation.app,
+        execute: true,
+        logger: createFakeLogger().logger,
+      }),
+    ).rejects.toThrow('The connection was lost.');
+    expect(await counts()).toMatchObject({ checklists: filled.checklists, trades: 0, types: 0 });
+
+    await fill(true);
+
+    expect(await counts()).toMatchObject(filled);
+  });
+
   it('refuses an empty database', async () => {
     await expect(fill(true)).rejects.toMatchObject({ code: 'NO_INSTALLATION' });
   });
