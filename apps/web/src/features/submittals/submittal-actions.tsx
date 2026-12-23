@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Dialog, type ButtonVariant } from '../../components/ui';
 import { useSignedInUser } from '../auth/session-context';
-import { CommandError } from './command-error';
+import { CommandError, isOvertaken } from './command-error';
 import { DraftDialog } from './draft-dialog';
 import { useSubmittalCommand, type SubmittalCommand } from './submittal-queries';
 
@@ -26,11 +26,17 @@ export function SubmittalActions({
 }) {
   const { t } = useTranslation('document-control');
   const user = useSignedInUser();
-  const [asked, setAsked] = useState<SubmittalCommand>();
+  // The record as it was when the person was asked: trying again sends the same version under the
+  // same key, so a request whose answer was lost is replayed and never made twice.
+  const [asking, setAsking] = useState<{
+    readonly command: SubmittalCommand;
+    readonly submittal: SubmittalDetail;
+  }>();
+  const asked = asking?.command;
   const [isEditing, setEditing] = useState(false);
   const command = useSubmittalCommand(user, projectId);
   const close = () => {
-    setAsked(undefined);
+    setAsking(undefined);
     command.reset();
   };
 
@@ -42,7 +48,7 @@ export function SubmittalActions({
           variant={variant}
           onClick={() => {
             if (action === 'edit') setEditing(true);
-            else setAsked(action);
+            else setAsking({ command: action, submittal });
           }}
         >
           {t(`submittals.action.${action}`)}
@@ -54,19 +60,20 @@ export function SubmittalActions({
         description={asked ? t(`submittals.confirm.${asked}`) : ''}
         onClose={close}
         footer={
-          asked && (
+          asking && (
             <>
               <Button variant="secondary" onClick={close}>
                 {t('submittals.cancel')}
               </Button>
               <Button
-                variant={asked === 'withdraw' ? 'danger' : 'primary'}
+                variant={asking.command === 'withdraw' ? 'danger' : 'primary'}
+                disabled={isOvertaken(command.error)}
                 isLoading={command.isPending}
                 onClick={() => {
-                  command.mutate({ command: asked, submittal }, { onSuccess: close });
+                  command.mutate(asking, { onSuccess: close });
                 }}
               >
-                {t(`submittals.action.${asked}`)}
+                {t(`submittals.action.${asking.command}`)}
               </Button>
             </>
           )

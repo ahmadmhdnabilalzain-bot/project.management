@@ -1,11 +1,12 @@
 import {
   DECISION_COMMENT_MAX_LENGTH,
   decisionCommentSchema,
+  type StepDecisionBody,
   type SubmittalDetail,
   type SubmittalOutcome,
   type SubmittalReviewStep,
 } from '@pm/contracts';
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Card, Dialog, Heading, TextArea } from '../../components/ui';
 import { useSignedInUser } from '../auth/session-context';
@@ -39,11 +40,27 @@ export function DecisionArea({
             projectId={projectId}
             step={now && now.choices.length > 0 ? now : known}
             isOpen={now !== undefined && now.choices.length > 0}
-            recorded={now?.comment ?? null}
+            recorded={{ outcome: now?.outcome ?? null, comment: now?.comment ?? null }}
           />
         );
       })}
     </>
+  );
+}
+
+/** Said aloud, and given the focus that the button it replaces had. */
+function DecisionRecorded({ decision }: { readonly decision: string }) {
+  const { t } = useTranslation('document-control');
+  const said = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    said.current?.focus();
+  }, []);
+  return (
+    <Card className="border-t-4 border-t-positive-line">
+      <div ref={said} role="status" tabIndex={-1} className="font-medium">
+        {t('submittals.decision.recorded', { decision })}
+      </div>
+    </Card>
   );
 }
 
@@ -60,8 +77,8 @@ function DecisionPanel({
   readonly projectId: string;
   readonly step: SubmittalReviewStep;
   readonly isOpen: boolean;
-  /** The comment the step now holds, if it is closed and the caller may read it. */
-  readonly recorded: string | null;
+  /** What the step now holds, if it is closed and the caller may read it. */
+  readonly recorded: Pick<SubmittalReviewStep, 'outcome'> & { readonly comment: string | null };
 }) {
   const { t } = useTranslation('document-control');
   const user = useSignedInUser();
@@ -70,6 +87,9 @@ function DecisionPanel({
   const [isAsking, setAsking] = useState(false);
   const [comment, setComment] = useState('');
   const [problem, setProblem] = useState<'needed' | 'invalid'>();
+  // What was last sent, kept so that a lost answer can be told from a colleague's decision.
+  const [sent, setSent] = useState<StepDecisionBody>();
+  const [isAnswered, setAnswered] = useState(false);
   const name = useId();
   const chosen = step.choices.find((choice) => choice.outcome === outcome);
   const isRequired = chosen?.commentRequired === true;
@@ -87,9 +107,16 @@ function DecisionPanel({
     decision.reset();
   };
 
+  const isOnRecord =
+    !isOpen && sent?.outcome === recorded.outcome && (sent.comment ?? null) === recorded.comment;
+  const mine = step.choices.find((choice) => choice.outcome === sent?.outcome);
+  if (mine && (isAnswered || (isOnRecord && !decision.isPending))) {
+    return <DecisionRecorded decision={label(mine)} />;
+  }
   // While a request is under way the step may close because of that very request.
   if (!isOpen && !decision.isPending) {
-    if (written === undefined || (written.success && written.data === recorded)) return null;
+    const isKept = written !== undefined && !(written.success && written.data === recorded.comment);
+    if (!isKept && sent === undefined) return null;
     return (
       <Card className="flex flex-col gap-3 border-attention-line">
         <Heading level={2} className="text-lg">
@@ -98,13 +125,14 @@ function DecisionPanel({
         <p role="alert" className="font-medium text-attention">
           {t('submittals.decision.closed')}
         </p>
-        <TextArea label={t('submittals.decision.yours')} value={comment} readOnly />
+        {isKept && <TextArea label={t('submittals.decision.yours')} value={comment} readOnly />}
         <Button
           variant="secondary"
           size="sm"
           className="self-start"
           onClick={() => {
             setComment('');
+            setSent(undefined);
             setOutcome(undefined);
             close();
           }}
@@ -176,20 +204,17 @@ function DecisionPanel({
               isLoading={decision.isPending}
               onClick={() => {
                 if (!chosen) return;
+                const body = {
+                  outcome: chosen.outcome,
+                  ...(written?.success ? { comment: written.data } : {}),
+                };
+                setSent(body);
                 decision.mutate(
-                  {
-                    stepId: step.stepId,
-                    rowVersion: step.rowVersion,
-                    body: {
-                      outcome: chosen.outcome,
-                      ...(written?.success ? { comment: written.data } : {}),
-                    },
-                  },
+                  { stepId: step.stepId, rowVersion: step.rowVersion, body },
                   {
                     onSuccess: () => {
                       close();
-                      setComment('');
-                      setOutcome(undefined);
+                      setAnswered(true);
                     },
                   },
                 );

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Badge } from '../../components/ui';
 import { useFormatters } from '../../i18n/use-formatters';
 import { useSignedInUser } from '../auth/session-context';
+import { useNameList } from './submittal-text';
 import { waitingOf } from './timing';
 
 /** Whose turn it is, since when, and whether it is late: the first thing a reader asks. */
@@ -10,15 +11,17 @@ export function TurnLine({ submittal }: { readonly submittal: SubmittalResponse 
   const { t } = useTranslation('document-control');
   const format = useFormatters();
   const user = useSignedInUser();
+  const list = useNameList();
   const now = new Date();
   const ours = waitingOf(submittal, now, user.organisationId ?? 'none');
   const waiting = ours ?? waitingOf(submittal, now);
   if (!waiting) return null;
   const date = (iso: string) => format.date(new Date(iso));
-  const name = submittal.reviewSteps
-    .filter((step) => step.status === 'open')
-    .flatMap((step) => step.organisationName ?? [])
-    .join('، ');
+  const name = list(
+    submittal.reviewSteps
+      .filter((step) => step.status === 'open')
+      .flatMap((step) => step.organisationName ?? []),
+  );
 
   return (
     <div

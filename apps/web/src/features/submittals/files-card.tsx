@@ -11,6 +11,7 @@ import {
   type BadgeTone,
 } from '../../components/ui';
 import { useSignedInUser } from '../auth/session-context';
+import { CommandError } from './command-error';
 import { isRefusal } from '../document-control/file-access';
 import { useFileRole, useRevisionFiles } from './file-queries';
 import { FILE_ROLES_OF_KIND } from './file-roles';
@@ -137,9 +138,7 @@ export function FilesCard({
           )}
         </>
       )}
-      {change.error && (
-        <ErrorState title={t('submittals.commandFailed')} error={change.error} headingLevel={3} />
-      )}
+      {change.error && <CommandError error={change.error} />}
       {canChange && <UploadForm projectId={projectId} submittal={submittal} />}
     </Card>
   );

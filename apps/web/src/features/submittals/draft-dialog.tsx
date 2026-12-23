@@ -82,6 +82,17 @@ function DraftForm({
     submittal.rowVersion !== base.rowVersion &&
     !update.isPending &&
     !update.isSuccess;
+  // A save whose answer was lost looks like a colleague's change. If the record now says what the
+  // form says, there is nothing to ask: it is saved.
+  const serverHasIt =
+    isStale &&
+    update.isError &&
+    fieldsOf(kind).every((field) => values[field].trim() === valuesOf(submittal)[field]);
+  useEffect(() => {
+    if (!serverHasIt) return;
+    onClose();
+    onSaved?.(submittal);
+  }, [serverHasIt, onClose, onSaved, submittal]);
   useEffect(() => {
     onBlocked(isStale);
     return () => {
@@ -138,7 +149,7 @@ function DraftForm({
   return (
     <form id={id} noValidate onSubmit={save} className="flex flex-col gap-3">
       {failure && !isStale && <CommandError error={failure} />}
-      {isStale && (
+      {isStale && !serverHasIt && (
         <DraftConflict
           changes={changesMeanwhile(fieldsOf(kind), valuesOf(base), values, valuesOf(submittal))}
           canContinue={submittal.actions.includes('edit')}

@@ -1,6 +1,7 @@
 import type { SubmittalResponse, SubmittalState } from '@pm/contracts';
 import { useTranslation } from 'react-i18next';
 import { Badge, type BadgeTone } from '../../components/ui';
+import { useFormatters } from '../../i18n/use-formatters';
 
 const TONES: Record<SubmittalState, BadgeTone> = {
   draft: 'neutral',
@@ -42,9 +43,19 @@ export function useSubmittalTitle() {
     (isArabic ? (titleAr ?? titleEn) : (titleEn ?? titleAr)) ?? ref ?? '–';
 }
 
+/** Several names, joined as the reader's language joins a list. */
+export function useNameList() {
+  const { locale } = useFormatters();
+  return (names: readonly string[]) =>
+    new Intl.ListFormat(locale, { type: 'conjunction' }).format(names);
+}
+
 /** The company that has to act: the open step's while in review, else the one that holds it. */
-export function heldBy(submittal: SubmittalResponse): string {
-  const open = submittal.reviewSteps.filter((step) => step.status === 'open');
-  const names = open.flatMap((step) => step.organisationName ?? []);
-  return names.length > 0 ? names.join('، ') : submittal.ownerOrganisationName;
+export function useHolder() {
+  const list = useNameList();
+  return (submittal: SubmittalResponse): string => {
+    const open = submittal.reviewSteps.filter((step) => step.status === 'open');
+    const names = open.flatMap((step) => step.organisationName ?? []);
+    return names.length > 0 ? list(names) : submittal.ownerOrganisationName;
+  };
 }

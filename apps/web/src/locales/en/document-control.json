@@ -202,7 +202,8 @@
       },
       "closed": "This step is no longer open for your decision. Look at the review above. What you wrote is kept here to copy.",
       "discard": "Discard my text",
-      "yours": "What you wrote"
+      "yours": "What you wrote",
+      "recorded": "Decision recorded: {{decision}}"
     },
     "outcome": {
       "approved": "Approved",
@@ -316,6 +317,10 @@
       "show": "Show {{name}}"
     },
     "submittedBy": "Submitted by",
-    "preparedBy": "Prepared by"
+    "preparedBy": "Prepared by",
+    "refused": "The request was refused, so nothing changed.",
+    "overtaken": "The record has changed since you opened this. Close it and look at the record again.",
+    "unconfirmed": "We could not confirm it",
+    "unconfirmedBody": "The answer did not reach us, so it may or may not have been done. Check the record before you try again."
   }
 }

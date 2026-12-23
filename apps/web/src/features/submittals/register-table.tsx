@@ -12,7 +12,7 @@ import {
 } from '../../components/ui';
 import { useFormatters } from '../../i18n/use-formatters';
 import { RECORD_PATH } from './register-queue';
-import { heldBy, SubmittalStateBadge, useSubmittalTitle } from './submittal-text';
+import { SubmittalStateBadge, useHolder, useSubmittalTitle } from './submittal-text';
 import { waitingOf } from './timing';
 
 interface ResultsProps {
@@ -29,6 +29,7 @@ export function RegisterTable({ projectId, rows, isLoading, empty, footer }: Res
   const isPhone = useMediaQuery(PHONE_QUERY);
   const format = useFormatters();
   const title = useSubmittalTitle();
+  const heldBy = useHolder();
   const now = new Date();
   const due = (row: SubmittalResponse) => {
     const wait = waitingOf(row, now);

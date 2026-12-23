@@ -224,7 +224,7 @@ describe('one submittal', () => {
     const { sent } = await open(RECORD, server);
     await decide('C · Revise and resubmit', 'Grout colour is missing.');
     await confirm();
-    expect(await screen.findByText('That was not done')).toBeInTheDocument();
+    expect(await screen.findByText('We could not confirm it')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.getByRole('textbox')).toHaveValue('Grout colour is missing.');
 
