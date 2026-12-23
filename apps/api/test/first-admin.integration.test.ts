@@ -149,6 +149,64 @@ describe('the first administrator', () => {
     await expect(accept(second.token, 'subject-1')).resolves.toMatchObject({ id: first.userId });
   });
 
+  it('corrects a mistyped company and person name before anybody has signed in', async () => {
+    const first = await invite({ companyName: 'Hots Developments', displayName: 'Frist Admin' });
+
+    const second = await invite({ correctNames: true });
+
+    expect(second).toMatchObject({ userId: first.userId, organisationId: first.organisationId });
+    expect(await rows('select name from tenants')).toEqual([{ name: 'Host Developments' }]);
+    expect(await rows('select legal_name_en, version from organisations')).toEqual([
+      { legal_name_en: 'Host Developments', version: 2 },
+    ]);
+    expect(await rows('select display_name from users')).toEqual([{ display_name: 'First Admin' }]);
+    const corrections = await rows(
+      "select actor_type, record_id from audit_event where action = 'installation.names_corrected'",
+    );
+    expect(corrections).toEqual([{ actor_type: 'system', record_id: first.tenantId }]);
+    expect(JSON.stringify(await rows('select * from audit_event'))).not.toContain('Frist');
+  });
+
+  it('records no correction when the names already match', async () => {
+    await invite();
+
+    await invite({ correctNames: true });
+
+    expect(
+      await rows("select 1 from audit_event where action = 'installation.names_corrected'"),
+    ).toEqual([]);
+  });
+
+  it('makes the administrator as usual when there is nothing yet to correct', async () => {
+    await invite({ correctNames: true });
+
+    expect(await counts()).toEqual({ tenants: 1, organisations: 1, users: 1, roles: BOTH_ROLES });
+  });
+
+  it('changes no name once an administrator has a login', async () => {
+    const made = await invite();
+    await accept(made.token, 'subject-1');
+
+    await expect(invite({ companyName: 'Renamed', correctNames: true })).rejects.toMatchObject({
+      code: 'ADMIN_EXISTS',
+    });
+
+    expect(await rows('select name from tenants')).toEqual([{ name: 'Host Developments' }]);
+    expect(await rows('select legal_name_en from organisations')).toEqual([
+      { legal_name_en: 'Host Developments' },
+    ]);
+  });
+
+  it('keeps the old names when the corrected run is refused', async () => {
+    await invite({ companyName: 'Hots Developments' });
+
+    await expect(invite({ partyType: 'pmc', correctNames: true })).rejects.toMatchObject({
+      code: 'COMPANY_TYPE_DIFFERS',
+    });
+
+    expect(await rows('select name from tenants')).toEqual([{ name: 'Hots Developments' }]);
+  });
+
   it('can be sent to a corrected address on a second run', async () => {
     await invite({ address: 'typo@example.test' });
     const second = await invite();
@@ -170,19 +228,68 @@ describe('the first administrator', () => {
     expect(await rows('select id, revoked_at from user_invitations')).toEqual(invitations);
   });
 
-  it.each([
-    ['is active', 'select 1'],
-    ['was deactivated', "update memberships set status = 'inactive'"],
-  ])('is refused once an administrator who has a login %s', async (_state, change) => {
+  it('is refused once an administrator has a login', async () => {
     const made = await invite();
     await accept(made.token, 'subject-1');
-    await admin.query(change);
 
     await expect(
       invite({ displayName: 'Second', address: 'b@example.test' }),
     ).rejects.toMatchObject({ code: 'ADMIN_EXISTS' });
 
     expect(await counts()).toEqual({ tenants: 1, organisations: 1, users: 1, roles: BOTH_ROLES });
+  });
+
+  it.each([
+    ['was deactivated', "update memberships set status = 'inactive'"],
+    ['had their membership removed', 'update memberships set deleted_at = now()'],
+    ['was removed as a person', 'update users set deleted_at = now()'],
+  ])('says so when the only administrator %s, and adds nobody', async (_state, change) => {
+    const made = await invite();
+    await accept(made.token, 'subject-1');
+    await admin.query(change);
+
+    await expect(
+      invite({ displayName: 'Second', address: 'b@example.test' }),
+    ).rejects.toMatchObject({ code: 'ADMIN_REMOVED' });
+
+    expect(await counts()).toEqual({ tenants: 1, organisations: 1, users: 1, roles: BOTH_ROLES });
+  });
+
+  it('says so too when the removed administrator had never signed in', async () => {
+    await invite();
+    await admin.query("update memberships set status = 'inactive'");
+
+    await expect(invite()).rejects.toMatchObject({ code: 'ADMIN_REMOVED' });
+  });
+
+  it('refuses to take over a company recorded as another kind, and changes nothing', async () => {
+    await admin.query(
+      `with t as (insert into tenants (name) values ('Seeded') returning id)
+       insert into organisations (tenant_id, legal_name_en, party_types)
+       select id, 'Host Developments', '{main_contractor}' from t`,
+    );
+
+    await expect(invite()).rejects.toMatchObject({ code: 'COMPANY_TYPE_DIFFERS' });
+
+    expect(await rows('select tenant_owned from organisations')).toEqual([{ tenant_owned: false }]);
+    expect(await rows('select id from users')).toEqual([]);
+  });
+
+  it('refuses a second run with another company kind', async () => {
+    await invite();
+
+    await expect(invite({ partyType: 'pmc' })).rejects.toMatchObject({
+      code: 'COMPANY_TYPE_DIFFERS',
+    });
+  });
+
+  it('refuses a database that holds more than one tenant, and changes nothing', async () => {
+    await admin.query('update installation set multiple_tenants_allowed = true');
+    await admin.query("insert into tenants (name) values ('One'), ('Two')");
+
+    await expect(invite()).rejects.toMatchObject({ code: 'MANY_TENANTS' });
+
+    expect(await counts()).toEqual({ tenants: 2, organisations: 0, users: 0, roles: 0 });
   });
 
   it('is made once when two commands run together', async () => {

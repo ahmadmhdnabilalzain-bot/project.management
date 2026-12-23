@@ -31,10 +31,16 @@ export type SeedTradeCode = (typeof SEED_TRADES)[number]['code'];
 /**
  * First fill of a tenant's trades, on a provisioning connection (the runtime role only reads them).
  * Running it again adds what is missing and never changes a row the tenant has edited.
+ * Returns how many were added.
  */
-export async function seedTrades(transaction: TenantTransaction, tenantId: string): Promise<void> {
-  await transaction
+export async function seedTrades(
+  transaction: TenantTransaction,
+  tenantId: string,
+): Promise<number> {
+  const added = await transaction
     .insert(trades)
     .values(SEED_TRADES.map((trade) => ({ tenantId, ...trade })))
-    .onConflictDoNothing({ target: [trades.tenantId, trades.code] });
+    .onConflictDoNothing({ target: [trades.tenantId, trades.code] })
+    .returning({ id: trades.id });
+  return added.length;
 }
