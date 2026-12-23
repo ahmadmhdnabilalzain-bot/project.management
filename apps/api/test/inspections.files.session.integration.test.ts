@@ -323,11 +323,12 @@ describe('the files of a work inspection', () => {
       await changing.query(`update inspection_requests set status = 'cancelled' where id = $1`, [
         id,
       ]);
-      let answered = false;
-      const asked = slot(engineer, attemptId).finally(() => (answered = true));
+      const slotCall = { answered: false };
+      const asked = slot(engineer, attemptId).finally(() => (slotCall.answered = true));
       const waiting = async () =>
         (await run(`select 1 from pg_stat_activity where wait_event_type = 'Lock'`)).rowCount;
-      while (!answered && !(await waiting())) await new Promise((done) => setImmediate(done));
+      while (!slotCall.answered && !(await waiting()))
+        await new Promise((done) => setImmediate(done));
       await changing.query('commit');
       expect((await asked).json<{ code: string }>().code).toBe(CLOSED);
     } finally {
