@@ -1,0 +1,64 @@
+/** The records with their dates and names, ready for a screen. */
+import parties from 'demo-seed:02-parties.yaml';
+import project from 'demo-seed:01-project.yaml';
+import documents from 'demo-seed:03-documents-submittals-rfis.yaml';
+import operations from 'demo-seed:04-operations.yaml';
+import money from 'demo-seed:05-money-and-permits.yaml';
+import emergency from 'demo-seed:13-provisional-emergency.yaml';
+import quality from 'demo-seed:22-provisional-quality.yaml';
+import safety from 'demo-seed:28-provisional-safety.yaml';
+import { useMemo } from 'react';
+import { useSeed } from '../seed';
+import {
+  parseContracts,
+  parseDocuments,
+  parseEmergency,
+  parseNames,
+  parseOperations,
+  parseProject,
+  parseQuality,
+  parseSafety,
+} from './records';
+import type { Inspection } from './types';
+
+export function useQuality() {
+  const file = useSeed(quality, parseQuality);
+  const nine = useSeed(operations, parseOperations);
+  return useMemo(() => {
+    const existing = new Map(file.register.existing.map((each) => [each.inspection, each]));
+    const earlier = nine.flatMap((inspection): Inspection[] => {
+      const detail = existing.get(inspection.id);
+      const kind = inspection.id.startsWith('mir-') ? 'material' : 'work';
+      return detail ? [{ ...detail, ...inspection, kind }] : [];
+    });
+    const inspections = [...earlier, ...file.register.inspections].sort(
+      (a, b) => (b.scheduled_day ?? b.requested_day) - (a.scheduled_day ?? a.requested_day),
+    );
+    return { ...file.register, ncrs: file.ncrs, ncr_costs: file.ncr_costs, inspections };
+  }, [file, nine]);
+}
+
+export const useSafety = () => useSeed(safety, parseSafety);
+export const useEmergency = () => useSeed(emergency, parseEmergency);
+export const useContracts = () => useSeed(money, parseContracts);
+
+export function useNames() {
+  const who = useSeed(parties, parseNames);
+  const work = useSeed(project, parseProject);
+  const drawings = useSeed(documents, parseDocuments);
+  return useMemo(() => {
+    const companies = new Map(who.companies.map((c) => [c.id, c.name]));
+    const people = new Map(who.personas.map((p) => [p.id, p.name]));
+    const packages = new Map(work.work_packages.map((p) => [p.id, p.name]));
+    const sheets = new Map(drawings.documents.map((d) => [d.id, `${d.number} ${d.title}`]));
+    const submittals = new Map(drawings.submittals.map((s) => [s.id, `${s.number} ${s.title}`]));
+    return {
+      company: (id: string) => companies.get(id) ?? id,
+      person: (id: string) => people.get(id) ?? id,
+      workPackage: (id: string) => packages.get(id) ?? id,
+      /** `documents:<id>` as its number and title. */
+      drawing: (ref: string) => sheets.get(ref.replace('documents:', '')) ?? ref,
+      submittal: (id: string) => submittals.get(id) ?? id,
+    };
+  }, [who, work, drawings]);
+}
