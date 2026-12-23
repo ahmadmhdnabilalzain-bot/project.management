@@ -16,6 +16,7 @@ const WORKER = {
   ...BASE,
   DATABASE_URL: 'postgres://pm_app:app-pass@db:5432/pm?sslmode=verify-full',
   WORKFLOW_TIMER_DATABASE_URL: 'postgres://pm_timer:timer-pass@db:5432/pm?sslmode=verify-full',
+  AUDIT_VERIFY_DATABASE_URL: 'postgres://pm_auditor:audit-pass@db:5432/pm?sslmode=verify-full',
   EVENTS_VERIFY_PUBLIC_KEYS: 'k1:cHVibGlj',
   // These tests are about the sweep's identity; the document jobs have their own file.
   MODULES_DISABLED: 'quality,document-control',

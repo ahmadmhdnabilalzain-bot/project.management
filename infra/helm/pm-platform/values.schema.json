@@ -6,6 +6,50 @@
   "required": ["image", "config", "database", "objectStorage", "oidc", "valkey", "events", "session", "keyStore", "smtp"],
   "allOf": [
     {
+      "properties": {
+        "database": {
+          "required": ["auditor"],
+          "properties": {
+            "auditor": {
+              "properties": {
+                "secretRef": { "properties": { "name": { "$ref": "#/$defs/k8sName" } } }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": ["objectStorage"],
+        "properties": {
+          "objectStorage": {
+            "required": ["auditAnchorBucket"],
+            "properties": { "auditAnchorBucket": { "minLength": 1 } }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "objectStorage": {
+            "required": ["auditAnchorCredentialsSecretRef"],
+            "properties": {
+              "auditAnchorCredentialsSecretRef": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["name", "accessKeyIdKey", "secretAccessKeyKey"],
+                "properties": {
+                  "name": { "$ref": "#/$defs/k8sName" },
+                  "accessKeyIdKey": { "$ref": "#/$defs/secretKey" },
+                  "secretAccessKeyKey": { "$ref": "#/$defs/secretKey" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "if": {
         "required": ["objectStorage"],
         "properties": {
@@ -308,6 +352,7 @@
           }
         },
         "timer": {"type": "object", "additionalProperties": false, "required": ["secretRef"], "properties": {"secretRef": {"type": "object", "additionalProperties": false, "required": ["name", "key"], "properties": {"name": {"type": "string"}, "key": {"$ref": "#/$defs/secretKey"}}}}},
+        "auditor": {"type": "object", "additionalProperties": false, "required": ["secretRef"], "properties": {"secretRef": {"type": "object", "additionalProperties": false, "required": ["name", "key"], "properties": {"name": {"type": "string"}, "key": {"$ref": "#/$defs/secretKey"}}}}},
         "attachmentSweeper": {"type": "object", "additionalProperties": false, "required": ["secretRef"], "properties": {"secretRef": {"type": "object", "additionalProperties": false, "required": ["name", "key"], "properties": {"name": {"$ref": "#/$defs/k8sName"}, "key": {"$ref": "#/$defs/secretKey"}}}}},
         "port": { "$ref": "#/$defs/port" },
         "poolMax": { "type": "integer", "minimum": 1, "maximum": 100 }
@@ -351,7 +396,9 @@
           }
         },
         "sweepCredentialsSecretRef": { "type": "object" },
-        "documentCredentialsSecretRef": { "type": "object" }
+        "documentCredentialsSecretRef": { "type": "object" },
+        "auditAnchorBucket": { "type": "string" },
+        "auditAnchorCredentialsSecretRef": { "type": "object" }
       }
     },
     "oidc": {
