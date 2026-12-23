@@ -51,6 +51,10 @@ const ROLES = {
   t_contract_member: ['create role t_contract_member login in role pm_app, pm_contract_definer'],
   t_roster_member: ['create role t_roster_member login in role pm_app, pm_roster_definer'],
   t_tender_member: ['create role t_tender_member login in role pm_app, pm_tender_party'],
+  // It may add the tenant and grant company roles.
+  t_provisioning_member: [
+    'create role t_provisioning_member login in role pm_app, pm_provisioning_definer',
+  ],
   // Its policy reads every identity row, of every tenant's people.
   t_identity_member: ['create role t_identity_member login in role pm_app, pm_identity'],
   t_super_member: [

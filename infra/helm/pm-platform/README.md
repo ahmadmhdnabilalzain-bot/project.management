@@ -26,6 +26,7 @@ Create these before the first install. The migrations grant to them but do not c
 | `pm_timer` | worker, for the workflow timers | A login; read-only on the timer tables; member of no other role; no `BYPASSRLS` |
 | `pm_workflow_definer` | owner of the two work-item functions | `NOLOGIN`; `pm_migrator` is a member, so it can hand over ownership |
 | `pm_installation_definer` | owner of the functions that count tenants | `NOLOGIN`; `pm_migrator` is a member, so it can hand over ownership |
+| `pm_provisioning_definer` | owner of the first-administrator function | `NOLOGIN`; `pm_migrator` is a member, so it can hand over ownership |
 | `pm_grant_definer` | owner of the record-grant functions | `NOLOGIN`; `pm_migrator` is a member; owns the schema `pm_grants`, with `USAGE` on it for `pm_app` |
 | `pm_identity` | owner of the identity lookup function | `NOLOGIN`; `pm_migrator` is a member, so it can hand over ownership |
 | `pm_notification_definer` | owner of the function that tells the planner who muted a class | `NOLOGIN`; `pm_migrator` is a member, so it can hand over ownership |
