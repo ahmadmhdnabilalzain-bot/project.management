@@ -6,6 +6,7 @@ import { readMigrationFiles } from 'drizzle-orm/migrator';
 import pg from 'pg';
 import { readDrafts } from '../../src/platform/database/migrations/drafts.js';
 import { applyAllMigrations } from './apply-migrations.js';
+import { closablePool } from './close-pool.js';
 import { createPoolShutdownGuard } from './pool-shutdown.js';
 import { prepareTemplateDatabase } from './infrastructure.js';
 import { POSTGRES_IMAGE } from './postgres-image.js';
@@ -86,21 +87,23 @@ export async function startMigrationServer(): Promise<MigrationServer> {
         : `${role.user}:${role.password}`;
     return `postgres://${credentials}@${container.getHost()}:${String(container.getPort())}/${database}`;
   };
-  const admin = shutdown.watch(
-    new pg.Pool({ connectionString: container.getConnectionUri(), max: POOL_MAX }),
-  );
+  const closers: (() => Promise<void>)[] = [];
+  const openPool = (connectionString: string): pg.Pool => {
+    const pool = shutdown.watch(new pg.Pool({ connectionString, max: POOL_MAX }));
+    closers.push(closablePool(pool));
+    return pool;
+  };
+  const admin = openPool(container.getConnectionUri());
   const open = async (name: string, stopBefore: number | 'all') => {
     const superuser =
       name === container.getDatabase()
         ? admin
-        : shutdown.watch(new pg.Pool({ connectionString: urlFor(name), max: POOL_MAX }));
+        : openPool(urlFor(name));
     if (name !== container.getDatabase()) {
       await admin.query(`create database ${name} owner pm_migrator`);
     }
     await superuser.query('alter schema public owner to pm_migrator');
-    const owner = shutdown.watch(
-      new pg.Pool({ connectionString: urlFor(name, MIGRATOR), max: POOL_MAX }),
-    );
+    const owner = openPool(urlFor(name, MIGRATOR));
     if (stopBefore === 'all') {
       await applyAllMigrations(owner);
     } else {
@@ -118,7 +121,7 @@ export async function startMigrationServer(): Promise<MigrationServer> {
     fullDatabase: (name) => open(name, 'all'),
     stop: async () => {
       shutdown.beginShutdown();
-      await admin.end();
+      await Promise.all(closers.map((close) => close()));
       await container.stop();
     },
   };
