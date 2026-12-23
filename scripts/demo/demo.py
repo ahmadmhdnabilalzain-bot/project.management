@@ -40,7 +40,7 @@ import urllib.request
 from pathlib import Path
 
 # The only things these commands may touch.
-RENDER_PROJECT = "mubinflow-projects"
+RENDER_PROJECT = "mubinflow-project-management"
 RENDER_ENVIRONMENT = "demo"
 DATABASE = "pm-demo-db"
 

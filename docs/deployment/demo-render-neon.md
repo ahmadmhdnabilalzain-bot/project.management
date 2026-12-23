@@ -24,7 +24,7 @@ pm-demo-admin  (sleeps; database work runs on it as one-off jobs)
 Only `pm-demo-web`, `pm-demo-auth` and `pm-demo-files` have a public address. The database takes
 no connection from outside Render (`ipAllowList: []`). The sizes are in `render.yaml`.
 
-Everything is inside the Render project `mubinflow-projects`. **The same account may hold other
+Everything is inside the Render project `mubinflow-project-management`. **The same account may hold other
 apps: do nothing outside that project.** The commands refuse anything outside it.
 
 ## Make the demo
@@ -355,7 +355,7 @@ cause is fixed: it repeats nothing that is there.
 ## Switch everything off
 
 `demo.py off` stops the compute charges. The disks of the database and the file store are billed
-for as long as they exist. To leave **no cost at all**, delete, in `mubinflow-projects` only:
+for as long as they exist. To leave **no cost at all**, delete, in `mubinflow-project-management` only:
 `pm-demo-web`, `pm-demo-auth`, `pm-demo-api`, `pm-demo-worker`, `pm-demo-renderer`,
 `pm-demo-keycloak`, `pm-demo-files`, `pm-demo-admin`, `pm-demo-valkey`,
 `pm-demo-session-valkey` and the database `pm-demo-db`. Keep the project.

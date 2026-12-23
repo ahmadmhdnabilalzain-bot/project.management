@@ -8,7 +8,7 @@
 It makes the database, the services and their variables, runs the database work as one-off jobs
 inside Render, and deploys: queues, database admin, API, sign-in, file store, renderer, worker,
 web. It can be run again: what is there is used, never made twice. It touches only the project
-`mubinflow-projects`, and stops at the first thing that fails.
+`mubinflow-project-management`, and stops at the first thing that fails.
 
 The passwords and keys of the demo are made here and kept in a file outside the repository, mode
 600 (DEMO_STATE_FILE, else ~/.config/mubinflow-demo/state.json). They are never printed. Keep the
