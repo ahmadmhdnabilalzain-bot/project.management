@@ -23,7 +23,7 @@ import { useOperationKey } from './operation-key';
 import type { RegisterView } from './register-view';
 
 /** Under the project's key, so it is dropped with the project's own answers. */
-const submittalsKey = (scope: ProjectScope, projectId: string) =>
+export const submittalsKey = (scope: ProjectScope, projectId: string) =>
   [...projectQueryKeys.detail(scope, projectId), 'submittals'] as const;
 
 export function useSubmittalRegister(scope: ProjectScope, projectId: string, view: RegisterView) {

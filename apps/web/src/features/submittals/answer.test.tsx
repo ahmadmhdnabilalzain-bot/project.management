@@ -1,0 +1,268 @@
+import {
+  downloadAttachmentRoute,
+  getSubmittalRoute,
+  type SubmittalDetail,
+  type SubmittalStampedFile,
+} from '@pm/contracts';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { refusal, TEST_PROJECT } from '../../test/fake-api';
+import {
+  attachment,
+  fakeSubmittals,
+  reviewStep,
+  submittal,
+  type FakeSubmittals,
+} from '../../test/fake-submittals';
+import { renderApp } from '../../test/render-app';
+import { saveFile } from '../document-control/file-access';
+import type * as Access from '../document-control/file-access';
+
+// The viewer draws on a canvas with a worker; here it only says which sheet it was given.
+vi.mock('../document-control/sheet-viewer', () => ({
+  SheetViewer: ({ label }: { label: string }) => <p>viewer: {label}</p>,
+}));
+vi.mock('../document-control/file-access', async (load) => ({
+  ...(await load<typeof Access>()),
+  saveFile: vi.fn(),
+}));
+
+const id = (tail: string) => `0190c7a1-0000-7000-8000-0000000${tail}`;
+const RECORD = `/projects/${TEST_PROJECT.projectId}/document-control/submittals/${submittal().id}`;
+const UPLOAD = attachment({ id: id('0a001'), filename: 'layout.pdf' });
+const STAMPED = attachment({ id: id('0b001'), filename: 'layout (reviewed).pdf' });
+const SHEET = attachment({ id: id('0c001'), filename: 'MT-SHD-AR-021 review sheet.pdf' });
+
+const document = (file: typeof SHEET, changes: Partial<SubmittalStampedFile> = {}) => ({
+  revisionId: id('0f101'),
+  revisionNo: 0,
+  stepId: id('0e001'),
+  organisationId: id('0000b'),
+  organisationName: 'Gulf Design',
+  state: 'ready' as const,
+  file: { attachmentId: file.id, filename: file.filename },
+  ...changes,
+});
+const stamped = (changes: Partial<SubmittalStampedFile> = {}) => ({
+  ...document(STAMPED),
+  sourceAttachmentId: UPLOAD.id,
+  ...changes,
+});
+
+const decided = reviewStep({
+  status: 'decided',
+  outcome: 'revise_and_resubmit',
+  outcomeCode: 'C',
+  comment: 'Move the door to grid line 4.',
+  decidedAt: '2026-12-20T06:00:00.000Z',
+});
+
+const returned = (changes: Partial<SubmittalDetail> = {}) =>
+  submittal({
+    kind: 'shop_drawing',
+    state: 'returned',
+    outcome: 'revise_and_resubmit',
+    outcomeCode: 'C',
+    reviewSteps: [decided],
+    files: [{ attachmentId: UPLOAD.id, role: 'primary' }],
+    reviewSheets: [document(SHEET)],
+    stampedFiles: [stamped()],
+    ...changes,
+  });
+
+async function open(server: FakeSubmittals) {
+  const submittals = fakeSubmittals({ files: [UPLOAD, STAMPED, SHEET], ...server });
+  await renderApp({ path: RECORD, permissions: ['submittal:view'], apiClient: submittals.client });
+  await screen.findByRole('heading', { level: 2, name: 'Files' });
+  const downloads = () =>
+    submittals.call.mock.calls
+      .filter(([route]) => route.operationId === downloadAttachmentRoute.operationId)
+      .map(([, options]) => options?.params?.['attachmentId']);
+  const reads = () =>
+    submittals.call.mock.calls.filter(
+      ([route]) => route.operationId === getSubmittalRoute.operationId,
+    );
+  return { downloads, reads };
+}
+
+const answer = () => screen.getByRole('region', { name: 'Answer to revision 0' });
+const views = () => screen.getByRole('group', { name: 'Show in the viewer' });
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('the answer of a submittal', () => {
+  it('says_the_code_the_words_the_company_the_date_and_the_comment_once', async () => {
+    await open({ records: [returned()] });
+    const card = answer();
+    expect(within(card).getByRole('heading', { level: 2 })).toBeInTheDocument();
+    expect(card).toHaveTextContent('Revise and resubmit');
+    expect(within(card).getByText('C', { selector: 'bdi' })).toBeInTheDocument();
+    expect(card).toHaveTextContent('Gulf Design');
+    expect(card).toHaveTextContent('20 Dec 2026');
+    expect(screen.getAllByText('Move the door to grid line 4.')).toHaveLength(1);
+  });
+
+  it('is_not_the_contractors_own_check_while_the_review_goes_on', async () => {
+    const check = reviewStep({ ...decided, stepKey: 'contractorCheck', stageIndex: 0 });
+    await open({
+      records: [submittal({ reviewSteps: [check, reviewStep({ stepId: id('0e002') })] })],
+    });
+    expect(screen.queryByRole('region', { name: /^Answer to/ })).not.toBeInTheDocument();
+  });
+
+  it('opens_the_stamped_drawing_first_with_the_original_and_the_sheet_one_click_away', async () => {
+    await open({ records: [returned()] });
+    expect(await screen.findByText(`viewer: File ${STAMPED.filename}`)).toBeInTheDocument();
+    const stampedButton = within(views()).getByRole('button', { name: 'Stamped drawing' });
+    expect(stampedButton).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(within(views()).getByRole('button', { name: 'As sent' }));
+    expect(await screen.findByText(`viewer: File ${UPLOAD.filename}`)).toBeInTheDocument();
+    await userEvent.click(within(views()).getByRole('button', { name: 'Review sheet' }));
+    expect(await screen.findByText(`viewer: File ${SHEET.filename}`)).toBeInTheDocument();
+  });
+
+  it('saves_the_stamped_drawing_and_the_review_sheet_from_the_answer', async () => {
+    vi.mocked(saveFile).mockClear();
+    const { downloads } = await open({ records: [returned()] });
+    await userEvent.click(within(answer()).getByRole('button', { name: 'Save review sheet' }));
+    await waitFor(() => {
+      expect(saveFile).toHaveBeenCalledTimes(1);
+    });
+    expect(downloads()).toContain(SHEET.id);
+    await userEvent.click(within(answer()).getByRole('button', { name: 'Save stamped drawing' }));
+    await waitFor(() => {
+      expect(saveFile).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it('does_not_list_the_generated_files_as_uploads_outside_the_submittal', async () => {
+    await open({ records: [returned()] });
+    await screen.findByText(`viewer: File ${STAMPED.filename}`);
+    expect(
+      screen.queryByRole('heading', { name: 'Uploaded, not part of this submittal' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('waits_for_a_document_being_prepared_and_shows_it_by_itself', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-12-20T06:00:30.000Z'));
+    const preparing = { state: 'preparing' as const, file: null };
+    const records = [
+      returned({ reviewSheets: [document(SHEET, preparing)], stampedFiles: [stamped(preparing)] }),
+    ];
+    await open({ records });
+    expect(answer()).toHaveTextContent('Being prepared');
+    expect(answer()).toHaveTextContent('appear here by themselves');
+    records[0] = returned();
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+    expect(await screen.findByText(`viewer: File ${STAMPED.filename}`)).toBeInTheDocument();
+    expect(answer()).not.toHaveTextContent('Being prepared');
+  });
+
+  it('says_it_is_late_stops_asking_and_lets_the_reader_check', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-12-20T07:00:00.000Z'));
+    const preparing = { state: 'preparing' as const, file: null };
+    const { reads } = await open({
+      records: [
+        returned({
+          reviewSheets: [document(SHEET, preparing)],
+          stampedFiles: [stamped(preparing)],
+        }),
+      ],
+    });
+    expect(answer()).toHaveTextContent('taking longer than usual');
+    for (let minute = 0; minute < 12; minute += 1) {
+      await act(() => vi.advanceTimersByTimeAsync(60_000));
+    }
+    const asked = reads().length;
+    expect(asked).toBeGreaterThan(5);
+    expect(asked).toBeLessThan(80);
+    await act(() => vi.advanceTimersByTimeAsync(600_000));
+    expect(reads()).toHaveLength(asked);
+    fireEvent.click(within(answer()).getByRole('button', { name: 'Check now' }));
+    await waitFor(() => {
+      expect(reads().length).toBeGreaterThan(asked);
+    });
+  });
+
+  it('says_a_document_could_not_be_made_and_that_the_decision_stands', async () => {
+    const failed = { state: 'failed' as const, file: null };
+    await open({
+      records: [
+        returned({ reviewSheets: [document(SHEET, failed)], stampedFiles: [stamped(failed)] }),
+      ],
+    });
+    expect(answer()).toHaveTextContent('could not be made');
+    expect(answer()).toHaveTextContent('The decision stands');
+    expect(within(answer()).queryByRole('button')).not.toBeInTheDocument();
+    expect(await screen.findByText(`viewer: File ${UPLOAD.filename}`)).toBeInTheDocument();
+  });
+
+  it('says_nothing_of_documents_the_reader_is_not_told_of', async () => {
+    await open({ records: [returned({ reviewSheets: [], stampedFiles: [] })], files: [UPLOAD] });
+    expect(answer()).not.toHaveTextContent(/stamped|review sheet/i);
+    expect(screen.queryByRole('group', { name: 'Show in the viewer' })).not.toBeInTheDocument();
+  });
+
+  it('offers_no_document_to_a_role_that_opens_no_file_of_the_record', async () => {
+    const earlier = { revisionId: id('0f100'), revisionNo: 0 };
+    const refused = refusal(403, 'FORBIDDEN', 'listAttachments');
+    await open({
+      records: [
+        returned({
+          reviewSheets: [document(SHEET), document(SHEET, earlier)],
+          stampedFiles: [],
+          revisions: [
+            ...returned().revisions,
+            {
+              id: id('0f100'),
+              revisionNo: 0,
+              state: 'returned',
+              outcome: 'revise_and_resubmit',
+              outcomeCode: 'C',
+              submittedAt: '2026-12-01T06:00:00.000Z',
+            },
+          ],
+        }),
+      ],
+      failOnce: { listAttachments: Array.from({ length: 8 }, () => refused) },
+    });
+    expect(await screen.findAllByText('Files are not open to your role.')).not.toHaveLength(0);
+    expect(screen.queryByRole('button', { name: /review sheet/i })).not.toBeInTheDocument();
+  });
+
+  it('keeps_the_sheet_and_the_stamped_file_of_an_earlier_revision', async () => {
+    const earlier = { revisionId: id('0f100'), revisionNo: 0 };
+    await open({
+      records: [
+        submittal({
+          kind: 'shop_drawing',
+          revisionNo: 1,
+          reviewSheets: [document(SHEET, earlier)],
+          stampedFiles: [stamped(earlier)],
+          revisions: [
+            ...submittal().revisions.map((entry) => ({ ...entry, revisionNo: 1 })),
+            {
+              id: id('0f100'),
+              revisionNo: 0,
+              state: 'returned',
+              outcome: 'revise_and_resubmit',
+              outcomeCode: 'C',
+              submittedAt: '2026-12-01T06:00:00.000Z',
+            },
+          ],
+        }),
+      ],
+    });
+    expect(screen.queryByRole('region', { name: /^Answer to/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Open stamped drawing, revision 0' }));
+    expect(await screen.findByText(`viewer: File ${STAMPED.filename}`)).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Save review sheet, revision 0' }),
+    ).toBeInTheDocument();
+  });
+});

@@ -11,6 +11,7 @@ import {
   type BadgeTone,
 } from '../../components/ui';
 import { useSignedInUser } from '../auth/session-context';
+import { generatedIds } from './answer';
 import { CommandError } from './command-error';
 import { isRefusal } from '../document-control/file-access';
 import { useFileRole, useRevisionFiles } from './file-queries';
@@ -51,9 +52,10 @@ export function FilesCard({
   const canChange = submittal.actions.includes('edit');
   const byId = new Map((files.data ?? []).map((file) => [file.id, file]));
   const named = new Set(submittal.files.map((entry) => entry.attachmentId));
+  const made = generatedIds(submittal);
   // An upload that never finished and was never named is nothing to show.
   const others = (files.data ?? []).filter(
-    (file) => !named.has(file.id) && file.status !== 'pending_upload',
+    (file) => !named.has(file.id) && !made.has(file.id) && file.status !== 'pending_upload',
   );
 
   return (
