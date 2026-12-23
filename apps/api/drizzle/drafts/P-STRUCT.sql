@@ -18,6 +18,23 @@ DECLARE
   v_leaf boolean;
   v_measured boolean;
 BEGIN
+  -- The set-up command acts for no company; a request of a company's session does.
+  IF nullif(current_setting('app.party_org_id', true), '') IS NOT NULL THEN
+    RAISE EXCEPTION 'a company session does not set up work packages'
+      USING ERRCODE = 'insufficient_privilege', CONSTRAINT = 'work_package_company_scope';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.users u
+      JOIN public.memberships m ON m.tenant_id = u.tenant_id AND m.user_id = u.id
+      JOIN public.organisations o ON o.tenant_id = m.tenant_id AND o.id = m.organisation_id
+      JOIN public.organisation_member_roles r ON r.tenant_id = m.tenant_id AND r.membership_id = m.id
+     WHERE u.tenant_id = v_tenant AND u.id = p_actor AND u.deleted_at IS NULL
+       AND u.identity_id IS NOT NULL AND m.status = 'active' AND m.deleted_at IS NULL
+       AND o.tenant_owned AND r.role_key = 'tenant_admin')
+  THEN
+    RAISE EXCEPTION 'the actor is no administrator of the host'
+      USING ERRCODE = 'insufficient_privilege', CONSTRAINT = 'work_package_actor';
+  END IF;
   -- The lock a claim takes and holds to its commit: what is read below cannot change after it.
   PERFORM 1 FROM public.wbs_nodes n
     WHERE n.tenant_id = v_tenant AND n.project_id = v_project AND n.id = p_node

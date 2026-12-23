@@ -410,6 +410,39 @@ describe('import-structure', () => {
     });
   });
 
+  it('serves the set-up command alone, in the name of an administrator of the host', async () => {
+    const [ids] = await rows(
+      `select p.tenant_id as tenant, c.created_by as actor, c.responsible_org_id as contractor
+         from projects p join wbs_progress_config c on c.project_id = p.id
+        where p.id = $1 and c.responsible_org_id is not null limit 1`,
+      [projectId],
+    );
+    const tenantId = String(ids?.['tenant']);
+    const [someoneElse] = await rows(
+      `select user_id from memberships where organisation_id = $1 limit 1`,
+      [ids?.['contractor']],
+    );
+    const finishes = await node('/T1/FIN');
+    const call = (actor: unknown, partyOrgId?: string) =>
+      installation.app.withScope(
+        { tenantId, projectId, ...(partyOrgId === undefined ? {} : { partyOrgId }) },
+        (tx) =>
+          tx.execute(
+            sql`select installation_set_work_package_company(${finishes}, ${ids?.['contractor']}, ${actor})`,
+          ),
+      );
+
+    await expect(call(ids?.['actor'], String(ids?.['contractor']))).rejects.toMatchObject({
+      cause: { constraint: 'work_package_company_scope' },
+    });
+    for (const actor of [someoneElse?.['user_id'], randomUUID()]) {
+      await expect(call(actor)).rejects.toMatchObject({
+        cause: { constraint: 'work_package_actor' },
+      });
+    }
+    expect(await companies()).not.toContain('/T1/FIN Example Contracting');
+  });
+
   it('waits for a claim that is being made before it changes the company', async () => {
     const [ids] = await rows(
       `select p.tenant_id as tenant, c.created_by as actor
