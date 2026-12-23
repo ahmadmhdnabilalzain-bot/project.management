@@ -1,0 +1,20 @@
+{
+  "preview": "معاينة",
+  "previewHint": "بيانات توضيحية. لا يمكن تعديل شيء هنا بعد.",
+  "menu": "أقسام المعاينة",
+  "search": "بحث",
+  "all": "الكل",
+  "optionCount": "{{label}} ({{number}})",
+  "shown": "{{shown}} من {{total}}",
+  "noMatch": "لا توجد نتائج مطابقة لعوامل التصفية",
+  "clear": "إزالة عوامل التصفية",
+  "facts": "التفاصيل",
+  "timeline": "السجل",
+  "linked": "السجلات المرتبطة",
+  "pictures": "الصور",
+  "openPicture": "فتح الصورة: {{caption}}",
+  "previous": "السابق",
+  "next": "التالي",
+  "position": "{{position}} من {{total}}",
+  "source": "المصدر: {{source}}"
+}
