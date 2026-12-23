@@ -513,6 +513,15 @@ half an hour after the first.
 - Found: nothing in the app creates the work packages and locations of a real project yet. It is in
   the handover as the next piece (P-STRUCT).
 
+**08:04 to 08:17, the leader** (work, no message from the owner)
+
+- Approved: HR roles (#345), stuck reviews (#350), demo data (#373), work packages (#376), changing a
+  site blocker (#382). All travel in the bundle (#377), which now carries fourteen changes.
+- The checks of GitHub are the slowest part. The leader cancelled the runs of the pull requests that
+  the bundle replaces, and runs the tests on this machine before it pushes.
+- Back to a worker: the corrections of tests and settings (#372). Twelve of the repaired tests fail.
+- The official pages and attendance brands are read (#381). The owner has nothing to paste.
+
 ## Arabic wording that needs a native reader
 
 - "Superseded": the drafts say ملغاة and "ملغى بإصدار أحدث"; the proposal is مُستبدلة.
