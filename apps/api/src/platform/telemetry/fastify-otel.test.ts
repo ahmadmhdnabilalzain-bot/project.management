@@ -79,6 +79,20 @@ describe('@fastify/otel on the Nest Fastify adapter (ADR-0018 slice 2 spike)', (
     expect(routes).toContain('/api/things/:id');
   });
 
+  it('names its spans from the closed list, not all alike', async () => {
+    app = await start();
+    await app.inject({ method: 'GET', url: '/api/things/CANARY-id-42' });
+    await app.inject({ method: 'GET', url: '/api/nowhere/CANARY-id-42' });
+    const names = memory
+      .getFinishedSpans()
+      .filter((span) => span.instrumentationScope.name === '@fastify/otel')
+      .map((span) => span.name);
+    expect(names).toContain('request');
+    expect(names).toContain('handler');
+    expect(names).not.toContain('_OTHER unmatched');
+    expect(JSON.stringify(names)).not.toMatch(/canary| - /i);
+  });
+
   it('does not trace the probe paths', async () => {
     app = await start();
     await app.inject({ method: 'GET', url: '/api/healthz' });
