@@ -526,6 +526,29 @@ virusScanner:
   tolerations: []
   affinity: {}
 
+# The render instance (ADR-0017): it makes the review sheet and the stamp. Every installation with
+# document control runs it: without it the production worker does not start. 160 MiB at rest and
+# 644 MiB with three documents at the page limit at once; see docs/runbooks/renderer.md.
+renderer:
+  # -- The official image, unmodified, pinned by digest (the same as infra/renderer/compose.yaml).
+  image: gotenberg/gotenberg:9.14.0@sha256:8edd96f0388e01c5f6b1ea84fe53d5f98abcd68a444030260004551f84433cf9
+  # -- A Secret with the login the worker sends and the renderer asks for. REQUIRED.
+  credentialsSecretRef:
+    name: ""
+    usernameKey: RENDERER_USERNAME
+    passwordKey: RENDERER_PASSWORD
+  resources:
+    requests: {cpu: 100m, memory: 384Mi}
+    limits: {cpu: "1", memory: 1536Mi}
+  # -- The image's `gotenberg` user. Set {} on OpenShift, which assigns a user itself.
+  podSecurityContext: {runAsUser: 1001, runAsGroup: 1001}
+  # -- Room for the files of the renders in hand.
+  tmpSizeLimit: 1Gi
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
 attachmentSweeper:
   # -- Cron schedule of the abandoned-upload sweep (ADR-0007).
   schedule: "*/30 * * * *"

@@ -159,8 +159,10 @@ adds the download to the submittal routes, with the end-to-end test of the demo 
   acts as may write the job, so the route records the asking and emits an event, and the consumer
   `documents.render-again` puts the job back as that company. Five times at most, audited. If that
   company was suspended or removed, the job stays as it is.
-- **Not built.** The renderer in Helm (J5) and the sweeper for stuck jobs. Without the renderer's
-  settings the worker starts, and the jobs stay queued.
+- **The renderer (J5).** The Helm chart runs it
+  ([runbook](../runbooks/renderer.md)), and the production worker does not start without it while
+  document control is on. Elsewhere, without its settings, the jobs stay queued.
+- **Not built.** The sweeper for stuck jobs.
 
 ## 6. The stamped file as built
 

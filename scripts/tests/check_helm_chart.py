@@ -668,6 +668,71 @@ class VirusScanner(unittest.TestCase):
             self.assertEqual(settings[key], "yes", key)
 
 
+class Renderer(unittest.TestCase):
+    """The render instance (ADR-0017 D1): the chart runs what the tests start."""
+
+    def setUp(self) -> None:
+        self.objs = objects(render().stdout)
+        compose = (REPO / "infra/renderer/compose.yaml").read_text(encoding="utf-8")
+        self.compose = yaml.safe_load(compose)["services"]["renderer"]
+
+    def named(self, kind: str, suffix: str) -> dict:
+        return VirusScanner.named(self, kind, suffix)
+
+    def spec(self) -> dict:
+        return self.named("Deployment", "-renderer")["spec"]["template"]["spec"]
+
+    def test_it_runs_the_image_and_the_flags_of_the_compose_file(self) -> None:
+        (container,) = self.spec()["containers"]
+        self.assertEqual(container["image"], self.compose["image"])
+        flags = {e["name"]: e.get("value") for e in container["env"]}
+        self.assertEqual(set(flags), set(self.compose["environment"]))
+        for name, value in self.compose["environment"].items():
+            if "BASIC_AUTH_USERNAME" in name or "BASIC_AUTH_PASSWORD" in name:
+                self.assertIsNone(flags[name], name)
+            else:
+                self.assertEqual(flags[name], value, name)
+
+    def test_the_image_has_no_font_of_its_own_and_no_writable_root(self) -> None:
+        (container,) = self.spec()["containers"]
+        hidden = {
+            mount["mountPath"]
+            for mount in container["volumeMounts"]
+            if mount["name"] == "no-fonts" and mount["readOnly"]
+        }
+        wanted = {line.split(":")[0] for line in self.compose["tmpfs"] if "/fonts" in line}
+        self.assertEqual(hidden, wanted)
+        self.assertTrue(container["securityContext"]["readOnlyRootFilesystem"])
+
+    def test_only_the_worker_reaches_it_and_it_reaches_nothing(self) -> None:
+        policy = self.named("NetworkPolicy", "-renderer")["spec"]
+        (rule,) = policy["ingress"]
+        self.assertEqual(
+            [p["podSelector"]["matchLabels"]["app.kubernetes.io/component"] for p in rule["from"]],
+            ["worker"],
+        )
+        self.assertEqual(policy["egress"], [])
+        self.assertIn("Egress", policy["policyTypes"])
+
+    def test_the_worker_is_told_where_it_is_and_nothing_else_holds_its_login(self) -> None:
+        service = self.named("Service", "-renderer")["metadata"]["name"]
+        container = self.named("Deployment", "-worker")["spec"]["template"]["spec"]["containers"][0]
+        env = {e["name"]: e for e in container["env"]}
+        self.assertEqual(env["RENDERER_URL"]["value"], f"http://{service}:3000")
+        for name in ("RENDERER_USERNAME", "RENDERER_PASSWORD"):
+            self.assertEqual(env[name]["valueFrom"]["secretKeyRef"]["name"], "pm-renderer")
+        holders = sorted(
+            o["metadata"]["name"].rsplit("-", 1)[-1]
+            for o in self.objs
+            if o["kind"] in ("Deployment", "Job", "CronJob") and "pm-renderer" in str(o)
+        )
+        self.assertEqual(holders, ["renderer", "worker"])
+
+    def test_a_missing_login_is_rejected(self) -> None:
+        result = render(extra_args=["--set", "renderer.credentialsSecretRef.name="], check=False)
+        self.assertNotEqual(result.returncode, 0)
+
+
 class WorkerDocumentStorage(unittest.TestCase):
     """The document jobs: a storage identity that reads stored files and writes copies."""
 
@@ -947,7 +1012,7 @@ class VerifiedTransport(unittest.TestCase):
     def opt_outs(self, overrides: dict | None) -> dict[str, set[str]]:
         found = {}
         for label, spec in pod_specs(objects(render(overrides).stdout)):
-            (suffix,) = [s for s in (*self.OPT_OUTS, "-web", "-key-guard", "-virus-scanner") if label.endswith(s)]
+            (suffix,) = [s for s in (*self.OPT_OUTS, "-web", "-key-guard", "-virus-scanner", "-renderer") if label.endswith(s)]
             env = [e for c in spec["containers"] for e in c.get("env", [])]
             names = {e["name"] for e in env if e["name"].endswith("_ALLOW_PLAINTEXT")}
             self.assertTrue(
@@ -1016,20 +1081,20 @@ class Rendered(unittest.TestCase):
             # api, web, relay and worker have a Deployment and a budget; only api and web
             # have a Service and an autoscaler.
             # The key guard has a Deployment only: one replica, and a gap harms nothing.
-            # The virus scanner has a Deployment and a Service.
-            expected = {"Deployment": 6, "PodDisruptionBudget": 4, "Service": 3}.get(kind, 2)
+            # The virus scanner and the renderer have a Deployment and a Service.
+            expected = {"Deployment": 7, "PodDisruptionBudget": 4, "Service": 4}.get(kind, 2)
             self.assertEqual(len([k for k in kinds if k[0] == kind]), expected, kind)
         self.assertEqual(len([k for k in kinds if k[0] == "Job"]), 1)
         self.assertIn("Ingress", {k[0] for k in kinds})
         self.assertEqual(len([k for k in kinds if k[0] == "CronJob"]), 1)
-        # default deny, web, api, relay, worker, key guard, virus scanner, sweeper, and the
-        # republish, dead-letters and migration Jobs
-        self.assertEqual(len([k for k in kinds if k[0] == "NetworkPolicy"]), 11)
+        # default deny, web, api, relay, worker, key guard, virus scanner, renderer, sweeper, and
+        # the republish, dead-letters and migration Jobs
+        self.assertEqual(len([k for k in kinds if k[0] == "NetworkPolicy"]), 12)
 
     def test_restricted_v2_pod_specs(self) -> None:
         specs = pod_specs(self.objs)
-        # api, web, relay, worker, key guard, virus scanner, migration Job, sweeper CronJob
-        self.assertEqual(len(specs), 8)
+        # api, web, relay, worker, key guard, virus scanner, renderer, migration Job, sweeper
+        self.assertEqual(len(specs), 9)
         for label, spec in specs:
             with self.subTest(workload=label):
                 pod_sc = spec.get("securityContext", {})
@@ -1039,14 +1104,18 @@ class Rendered(unittest.TestCase):
                 )
                 # OpenShift assigns these from the namespace range; a fixed value is rejected
                 # by restricted-v2 (or pins a UID that may be outside the range).
-                # The one named exception (RULINGS section 15): the unmodified ClamAV image starts
-                # as root unless given its own user by number.
+                # Two named exceptions, both unmodified images: ClamAV starts as root unless given
+                # its own user by number (RULINGS section 15), and the renderer names its user, so
+                # the kubelet cannot tell it is not root without the number.
                 scanner = label == "Deployment/rel-pm-platform-virus-scanner"
+                renderer = label == "Deployment/rel-pm-platform-renderer"
                 fixed = ("runAsUser", "runAsGroup", "fsGroup")
                 if scanner:
                     self.assertEqual([pod_sc.get(key) for key in fixed], [100, 101, 101])
+                if renderer:
+                    self.assertEqual([pod_sc.get(key) for key in fixed], [1001, 1001, None])
                 for forbidden in (
-                    *(() if scanner else fixed),
+                    *(() if scanner or renderer else fixed),
                     "supplementalGroups",
                     "seLinuxOptions",
                 ):
@@ -1067,6 +1136,8 @@ class Rendered(unittest.TestCase):
                         "signatures": "emptyDir",
                         "updates-tmp": "emptyDir",
                     }
+                if renderer:
+                    allowed |= {"home": "emptyDir", "no-fonts": "emptyDir"}
                 for volume in spec.get("volumes", []):
                     self.assertEqual(
                         set(volume) - {"name"}, {allowed[volume["name"]]}, volume
@@ -1094,6 +1165,10 @@ class Rendered(unittest.TestCase):
                             self.assertIs(mount["readOnly"], True)
                         elif scanner and mount["name"] == "signatures":
                             self.assertIn(mount["mountPath"], ("/var/lib/clamav", "/signatures"))
+                        elif renderer and mount["name"] == "home":
+                            self.assertEqual(mount["mountPath"], "/home/gotenberg")
+                        elif renderer and mount["name"] == "no-fonts":
+                            self.assertIs(mount["readOnly"], True)
                         elif mount["name"] in KEY_STORE_VOLUMES + GUARD_SECRETS:
                             self.assertIs(mount["readOnly"], True)
                         else:
@@ -1125,6 +1200,10 @@ class Rendered(unittest.TestCase):
                 for probe in ("livenessProbe", "readinessProbe"):
                     self.assertIn("heartbeat", container[probe]["exec"]["command"][2])
                 self.assertGreater(obj["spec"]["minReadySeconds"], 0)
+                continue
+            if component == "renderer":  # One health route, and one replica.
+                for probe in ("startupProbe", "livenessProbe", "readinessProbe"):
+                    self.assertEqual(container[probe]["httpGet"]["path"], "/health")
                 continue
             live, ready = expected[component]
             self.assertEqual(container["livenessProbe"]["httpGet"]["path"], live)

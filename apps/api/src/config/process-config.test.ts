@@ -42,6 +42,9 @@ const WORKER_ENV = {
   S3_SECRET_ACCESS_KEY: 'sweeper-secret',
   S3_DOCUMENT_ACCESS_KEY_ID: 'documents',
   S3_DOCUMENT_SECRET_ACCESS_KEY: 'documents-secret',
+  RENDERER_URL: 'http://renderer:3000',
+  RENDERER_USERNAME: 'worker',
+  RENDERER_PASSWORD: 'renderer-password',
 };
 
 const problems = (load: () => unknown): string[] => {
@@ -219,6 +222,25 @@ describe('worker configuration', () => {
 
     expect(() => loadWorkerConfig(env, { withRelay: false })).toThrow(/EVENTS_VERIFY_PUBLIC_KEYS/);
     expect(() => loadWorkerConfig(env, { withRelay: false })).not.toThrow(/nokeyid/);
+  });
+});
+
+describe('the renderer of the document jobs in production', () => {
+  const without = {
+    ...WORKER_ENV,
+    RENDERER_URL: undefined,
+    RENDERER_USERNAME: undefined,
+    RENDERER_PASSWORD: undefined,
+  };
+
+  it('is required while document control is on', () => {
+    expect(() => loadWorkerConfig(without, { withRelay: false })).toThrow(/RENDERER_URL/);
+  });
+
+  it('is not required when document control is off', () => {
+    const off = { ...without, MODULES_DISABLED: 'quality,document-control' };
+
+    expect(loadWorkerConfig(off, { withRelay: false }).renderer).toBeNull();
   });
 });
 
