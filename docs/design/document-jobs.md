@@ -178,9 +178,16 @@ adds the download to the submittal routes, with the end-to-end test of the demo 
   size, so twice on A0. The page gets taller, so a print "to fit the paper" shrinks the sheet a
   little. Placing the stamp in the first empty place of the sheet instead is not built.
 
-  ![A stamped A1 sheet, and under it the same stamp in Arabic](pdf-overlay/review-stamp-strip.png)
-- **What it claims.** No signature, in words. The port `OrganisationStamps` gives the seal; the
-  signatory list and the signature of M03-5a join the same template.
+  Pictures on the demo sheet: `mockups/submittals/review-stamp-en.png` and `review-stamp-ar.png`.
+- **What it shows.** The reviewing company at the head, the four codes with the one decided
+  marked, what may proceed (or who is still to approve), the reviewer, the record and the hash of
+  the reviewed copy.
+- **What it claims.** A signature only when the decision carries one: the signer, the time and the
+  start of the hash of the sealed evidence are read from the signature row in the decision's
+  transaction, with the signer's position, and the review sheet records the same in its signature
+  place. Without one the stamp
+  says that it is not an electronic signature. The port `OrganisationStamps` gives the seal; the
+  signatory list of M03-5a joins the same template.
 - **One compositor run at a time** in a worker, whichever job asks.
 - **Not built.** `submittal_stamp_events` and the separate stamp step before the decision
   (design 02 §2.4.4a): the stamp is made after the decision, from the decision.

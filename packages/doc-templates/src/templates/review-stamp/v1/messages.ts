@@ -8,8 +8,12 @@ export interface ReviewStampMessages {
   /** After the time of day. */
   readonly timeZone: string;
   readonly fingerprint: string;
-  /** The stamp never claims what does not exist: no signature is made yet. */
+  readonly title: string;
+  /** Said when the decision carries no signature: the stamp never claims one. */
   readonly unsigned: string;
+  /** The signed statement, around the signer's name, the date and the time. */
+  readonly signed: { readonly by: string; readonly kept: string; readonly code: string };
+  readonly disclaimer: string;
   readonly labels: Record<ReviewCode, string>;
   readonly conditions: Record<ReviewCode, string>;
   /** Said instead of a condition while another approval is open, before the company's name. */
@@ -22,7 +26,14 @@ const en: ReviewStampMessages = {
   revision: 'Rev.',
   timeZone: 'GST',
   fingerprint: 'SHA-256 of the reviewed sheet',
+  title: 'Consultant’s review',
   unsigned: 'Review stamp. Not an electronic signature.',
+  signed: {
+    by: 'Signed electronically by',
+    kept: 'The signature is kept with the record.',
+    code: 'Signature ref.',
+  },
+  disclaimer: 'This review does not relieve the contractor of its duties under the contract.',
   labels: {
     approved: 'Approved',
     approved_with_comments: 'Approved with comments',
@@ -45,7 +56,14 @@ const ar: ReviewStampMessages = {
   revision: 'الإصدار',
   timeZone: 'بتوقيت الإمارات',
   fingerprint: 'بصمة SHA-256 للمخطط الذي تمت مراجعته',
+  title: 'مراجعة الاستشاري',
   unsigned: 'ختم مراجعة وليس توقيعاً إلكترونياً.',
+  signed: {
+    by: 'وُقّع إلكترونياً من',
+    kept: 'يُحفظ التوقيع مع السجل.',
+    code: 'مرجع التوقيع',
+  },
+  disclaimer: 'لا تعفي هذه المراجعة المقاول من مسؤولياته بموجب العقد.',
   labels: {
     approved: 'معتمد',
     approved_with_comments: 'معتمد مع ملاحظات',

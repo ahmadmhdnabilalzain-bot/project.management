@@ -39,7 +39,7 @@ import type { RegisterView } from './register-view';
 const COPY_POLL_MS = 4_000;
 
 /** Under the project's key, so it is dropped with the project's own answers. */
-const submittalsKey = (scope: ProjectScope, projectId: string) =>
+export const submittalsKey = (scope: ProjectScope, projectId: string) =>
   [...projectQueryKeys.detail(scope, projectId), 'submittals'] as const;
 
 export function useSubmittalRegister(scope: ProjectScope, projectId: string, view: RegisterView) {
