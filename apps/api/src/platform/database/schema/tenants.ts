@@ -5,6 +5,9 @@ import { currentTenantId } from './current-tenant.js';
 /** Owns the functions that count tenants (L-059). NOLOGIN; provisioned with the other roles. */
 const installationDefiner = pgRole('pm_installation_definer').existing();
 
+/** Owns the operator's first-administrator function. NOLOGIN. */
+const provisioningDefiner = pgRole('pm_provisioning_definer').existing();
+
 /**
  * A tenant is a subscribing company account (ADR-0005). Row-level security
  * lets the application role see only its own tenant row; tenants are created
@@ -26,6 +29,12 @@ export const tenants = pgTable(
       for: 'select',
       to: installationDefiner,
       using: sql`true`,
+    }),
+    // Only the tenant the function has bound: it adds the one tenant of the installation.
+    pgPolicy('provisioning_create', {
+      for: 'insert',
+      to: provisioningDefiner,
+      withCheck: sql`id = ${currentTenantId}`,
     }),
   ],
 ).enableRLS();
