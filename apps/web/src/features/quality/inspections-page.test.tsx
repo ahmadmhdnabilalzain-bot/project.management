@@ -142,3 +142,25 @@ describe('one inspection request', () => {
     });
   });
 });
+
+describe('a main consultant that does not inspect', () => {
+  it('reads_the_request_and_is_offered_nothing', async () => {
+    const record = inspection({
+      isInvolved: false,
+      decisions: [
+        {
+          attemptNo: 1,
+          outcome: 'approved',
+          comment: 'Good.',
+          at: '2027-01-05T05:30:00.000Z',
+          agreedFor: '2027-01-05T05:00:00.000Z',
+        },
+      ],
+    });
+    await renderApp({ path: `${LIST}/inspections/${record.id}`, apiClient: server(record).client });
+    expect(await screen.findByRole('heading', { name: 'Checklist' })).toBeInTheDocument();
+    expect(screen.getByText(/Agreed for/)).toBeInTheDocument();
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cancel request' })).not.toBeInTheDocument();
+  });
+});

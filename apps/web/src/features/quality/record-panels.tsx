@@ -17,14 +17,29 @@ interface Acting extends Panel {
 /** The inspector's words with the result, or the reason, of the current attempt. */
 export function ResultWords({ record }: Panel) {
   const { t } = useTranslation('quality');
-  const words = record.decisions.find((one) => one.attemptNo === record.attemptNo)?.comment;
-  if (!words) return null;
+  const decision = record.decisions.find((one) => one.attemptNo === record.attemptNo);
+  if (!decision) return null;
   return (
     <Card title={t('inspection.inspectorWords')}>
-      <p>
-        <bdi>{words}</bdi>
-      </p>
+      {decision.comment && (
+        <p>
+          <bdi>{decision.comment}</bdi>
+        </p>
+      )}
+      <Decided at={decision.at} agreedFor={decision.agreedFor} />
     </Card>
+  );
+}
+
+/** When it was decided, beside the time that was agreed: an inspector may come early. */
+function Decided({ at, agreedFor }: { readonly at: string; readonly agreedFor: string | null }) {
+  const { t } = useTranslation('quality');
+  const slotTime = useSlotTime();
+  return (
+    <p className="text-sm text-text-muted">
+      {t('inspection.decidedAt', { time: slotTime(at) })}
+      {agreedFor !== null && ` · ${t('inspection.agreedFor', { time: slotTime(agreedFor) })}`}
+    </p>
   );
 }
 
@@ -139,6 +154,7 @@ export function EarlierAttempts({ record }: Panel) {
                 <bdi>{attempt.comment}</bdi>
               </p>
             )}
+            <Decided at={attempt.at} agreedFor={attempt.agreedFor} />
           </li>
         ))}
       </ul>

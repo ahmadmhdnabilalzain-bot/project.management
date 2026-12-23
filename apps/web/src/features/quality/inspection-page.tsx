@@ -72,6 +72,8 @@ function Record({
   const [asking, setAsking] = useState<Asking>();
   const [reason, setReason] = useState('');
   const can = (action: InspectionDetail['actions'][number]) => record.actions.includes(action);
+  // The server leaves the requester's words out for whoever is told the status and result only.
+  const readsDetail = record.noItpReason !== null;
   // The server's actions say which side the caller is on.
   const isInspector = record.openStep !== null || can('draftActions') || can('accept');
   const ask = (next: Asking) => {
@@ -176,8 +178,8 @@ function Record({
         )}
       </dl>
 
-      {!record.isInvolved && <p className="text-text-muted">{t('inspection.statusOnly')}</p>}
-      {record.isInvolved && (
+      {!readsDetail && <p className="text-text-muted">{t('inspection.statusOnly')}</p>}
+      {readsDetail && (
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           <ChecklistCard
             key={`${record.attemptNo}-${record.rowVersion}`}

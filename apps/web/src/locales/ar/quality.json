@@ -113,6 +113,8 @@
       "submit": "إرسال الطلب",
       "propose": "اقتراح",
       "request": "طلب"
-    }
+    },
+    "decidedAt": "صدر القرار {{time}}",
+    "agreedFor": "الموعد المتفق عليه {{time}}"
   }
 }

@@ -13,11 +13,13 @@ approval engine on the step named in `openStep`.
 | `approved_with_comments` | Becomes `approved` when the inspector has accepted every action |
 | `cancelled` | By the contractor, before any result |
 
-Who sees what: the contractor and the inspecting consultant see the request,
-and each attempt's result or reason for return (`decisions`). An attempt that
-was not sent stays inside the contractor. The client side sees the status and
-result of a sent request, none of its free text, and nothing while it is a
-draft, the new attempt after a rejection included.
+Who sees what: the contractor sees all of its request. Nobody else sees a
+draft, the new attempt after a rejection included. A sent request is read in
+full by the inspecting consultant and, without acting on it, by the other main
+consultants (lead and supervision); the client side sees its status and result
+and none of its free text. `decisions` gives each attempt's outcome and reason,
+with the time of the decision beside the agreed time: an inspector may come
+early.
 
 The screens offer only what the server names: `actions` on the request and on
 each comment action, and the results an open step takes. `GET

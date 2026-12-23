@@ -113,6 +113,8 @@
       "submit": "Send request",
       "propose": "Propose",
       "request": "Ask"
-    }
+    },
+    "decidedAt": "Decided {{time}}",
+    "agreedFor": "Agreed for {{time}}"
   }
 }

@@ -171,24 +171,29 @@ export const listInspectionsQuerySchema = z.strictObject({
 export type ListInspectionsQuery = z.infer<typeof listInspectionsQuerySchema>;
 
 export const inspectionDetailSchema = inspectionSummarySchema.extend({
-  /** `null` unless the caller's company is involved: the requester's own words. */
+  /** `null` for a caller shown the status and result only: the requester's own words. */
   noItpReason: z.string().nullable(),
   notes: z.string().nullable(),
   lang,
   result: z.enum(['approved', 'approved_with_comments', 'rejected']).nullable(),
   /**
-   * What each attempt came to and why, oldest first. Empty unless the caller's company is
-   * involved.
+   * What each attempt came to and why, oldest first. Empty for a caller shown the status and
+   * result only.
    */
   decisions: z.array(
     z.object({
       attemptNo: z.number().int(),
       outcome: z.enum(['approved', 'approved_with_comments', 'rejected', 'returned']),
       comment: z.string().nullable(),
+      /** When the inspector decided, and the time that had been agreed, if one had. */
       at: instant,
+      agreedFor: instant.nullable(),
     }),
   ),
-  /** `false`: the caller sees the status and result only, so no booking and no checklist. */
+  /**
+   * Whether the caller's company raised or inspects the request, so it may act on it. Another
+   * main consultant reads the detail with `false`; the client gets none of the detail.
+   */
   isInvolved: z.boolean(),
   checklist: z.array(
     z.object({
