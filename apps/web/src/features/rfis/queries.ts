@@ -6,6 +6,7 @@ import {
   getRfiRoute,
   issueRfiRoute,
   listRfiPartiesRoute,
+  openRfiAnswerFilesRoute,
   listRfisRoute,
   reopenRfiRoute,
   replyRfiRoute,
@@ -153,5 +154,19 @@ export function useRfiCommand(scope: ProjectScope, projectId: string) {
       });
     },
     onSettled: refresh,
+  });
+}
+
+/** Opens, or finds again, the place for the files of the answer being prepared. */
+export function useAnswerFiles(projectId: string, rfiId: string) {
+  const client = useApiClient();
+  return useMutation({
+    mutationFn: async () => {
+      const { data, status } = await client.call(openRfiAnswerFilesRoute, {
+        params: { projectId, rfiId },
+      });
+      if (!('id' in data)) throw unexpectedAnswer(openRfiAnswerFilesRoute.operationId, status);
+      return data;
+    },
   });
 }

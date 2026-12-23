@@ -2,6 +2,8 @@ import {
   answerRfiRoute,
   createRfiRoute,
   issueRfiRoute,
+  listAttachmentsRoute,
+  openRfiAnswerFilesRoute,
   reopenRfiRoute,
   listRfisRoute,
   type RouteContract,
@@ -10,7 +12,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TEST_PROJECT } from '../../test/fake-api';
-import { fakeRfis, rfi, type FakeRfis } from '../../test/fake-rfis';
+import { fakeRfis, rfi, type FakeRfis, ANSWER_FILES } from '../../test/fake-rfis';
 import { renderApp } from '../../test/render-app';
 
 vi.mock('../document-control/sheet-viewer', () => ({ SheetViewer: () => null }));
@@ -151,6 +153,30 @@ describe('one request', () => {
     });
   });
 
+  it('opens_a_place_for_the_files_of_an_answer_only_when_asked', async () => {
+    const { sent } = await open(RECORD, { records: [rfi({ actions: ['answer'] })] });
+    const add = await screen.findByRole('button', { name: 'Add files to your answer' });
+    expect(sent(openRfiAnswerFilesRoute)).toEqual([]);
+
+    await userEvent.click(add);
+
+    await waitFor(() => {
+      expect(sent(listAttachmentsRoute).at(-1)).toMatchObject({
+        query: { recordType: 'rfi_answer', recordId: ANSWER_FILES },
+      });
+    });
+    expect(screen.getByText(/Only your company sees them/)).toBeInTheDocument();
+  });
+
+  it('offers_no_answer_files_to_who_cannot_answer', async () => {
+    await open(RECORD, { records: [rfi({ actions: [] })] });
+
+    expect(await screen.findByRole('heading', { name: 'Question' })).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Add files to your answer' }),
+    ).not.toBeInTheDocument();
+  });
+
   it('asks_before_it_sends_a_draft', async () => {
     const draft = rfi({
       state: 'draft',
@@ -188,6 +214,7 @@ describe('one request', () => {
               createdAt: '2026-12-12T06:00:00.000Z',
               costImpact: false,
               timeImpact: true,
+              filesRecordId: null,
             },
           ],
         }),

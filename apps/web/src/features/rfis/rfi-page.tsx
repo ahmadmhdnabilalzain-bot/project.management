@@ -20,7 +20,7 @@ import { useDrawingText } from '../document-control/drawing-text';
 import './print.css';
 import { useRfi } from './queries';
 import { RfiActions } from './rfi-actions';
-import { RfiFiles } from './rfi-files';
+import { AnswerFiles, EntryFiles, RfiFiles } from './rfi-files';
 import { DueIn, holderOf, RfiStateBadge } from './rfi-text';
 
 const REGISTER_PATH = '/projects/$projectId/document-control/rfis';
@@ -158,6 +158,7 @@ function Rfi({ projectId, rfi }: { readonly projectId: string; readonly rfi: Rfi
           </Card>
           {asked.length > 0 && (
             <Entries
+              projectId={projectId}
               title={t('rfi.conversation')}
               entries={asked}
               companyOf={companyOf}
@@ -165,7 +166,13 @@ function Rfi({ projectId, rfi }: { readonly projectId: string; readonly rfi: Rfi
             />
           )}
           {answers.length > 0 && (
-            <Entries title={t('rfi.answer')} entries={answers} companyOf={companyOf} date={date} />
+            <Entries
+              projectId={projectId}
+              title={t('rfi.answer')}
+              entries={answers}
+              companyOf={companyOf}
+              date={date}
+            />
           )}
           {effect !== null && (
             <Card className="flex flex-col gap-1">
@@ -186,6 +193,7 @@ function Rfi({ projectId, rfi }: { readonly projectId: string; readonly rfi: Rfi
         </div>
         <div className="flex min-w-0 flex-col gap-4 print:hidden">
           <RfiFiles projectId={projectId} rfi={rfi} />
+          <AnswerFiles projectId={projectId} rfi={rfi} />
           <Card>
             <Heading level={2} className="mb-3 text-lg">
               {t('rfi.details')}
@@ -212,7 +220,9 @@ function Entries({
   entries,
   companyOf,
   date,
+  projectId,
 }: {
+  readonly projectId: string;
   readonly title: string;
   readonly entries: RfiDetail['entries'];
   readonly companyOf: (organisationId: string) => string;
@@ -235,6 +245,9 @@ function Entries({
             <p dir="auto" lang={entry.lang} className="whitespace-pre-wrap">
               {entry.body}
             </p>
+            {entry.filesRecordId !== null && (
+              <EntryFiles projectId={projectId} recordId={entry.filesRecordId} />
+            )}
           </li>
         ))}
       </ul>

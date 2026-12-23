@@ -70,6 +70,7 @@ const ANSWERED = request({
       createdAt: '2026-12-18T06:00:00.000Z',
       costImpact: false,
       timeImpact: true,
+      filesRecordId: null,
     },
   ],
 });

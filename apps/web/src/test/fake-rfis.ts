@@ -4,6 +4,7 @@ import {
   listAttachmentsRoute,
   listRfiPartiesRoute,
   listRfisRoute,
+  openRfiAnswerFilesRoute,
   type RfiDetail,
   type RfiParties,
   type RouteContract,
@@ -61,6 +62,8 @@ export function rfi(changes: Partial<RfiDetail> = {}): RfiDetail {
   };
 }
 
+export const ANSWER_FILES = '0190c7a1-0000-7000-8000-00000000f11e';
+
 export interface FakeRfis {
   records?: readonly RfiDetail[];
   /** Makes every change fail; reading still works. */
@@ -88,6 +91,8 @@ export function fakeRfis(server: FakeRfis = {}) {
           : answer(200, one);
       case listRfiPartiesRoute.operationId:
         return answer(200, PARTIES);
+      case openRfiAnswerFilesRoute.operationId:
+        return answer(200, { id: ANSWER_FILES });
       case listAttachmentsRoute.operationId:
         return answer(200, { items: [], nextCursor: null });
       default:

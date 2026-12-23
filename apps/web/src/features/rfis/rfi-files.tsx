@@ -15,10 +15,13 @@ import {
 } from '../../components/ui';
 import { useSignedInUser } from '../auth/session-context';
 import { isRefusal } from '../document-control/file-access';
+import { CommandError } from '../submittals/command-error';
 import { useRecordUpload, useRevisionFiles, useWatchChecks } from '../submittals/file-queries';
 import { FileView } from '../submittals/file-view';
+import { useAnswerFiles } from './queries';
 
 const RECORD_TYPE = 'rfi';
+const ANSWER_RECORD_TYPE = 'rfi_answer';
 
 /** The sketches and photographs of the question. Added while a draft, fixed once it is sent. */
 export function RfiFiles({
@@ -29,19 +32,110 @@ export function RfiFiles({
   readonly rfi: RfiDetail;
 }) {
   const { t } = useTranslation('document-control');
-  const user = useSignedInUser();
-  const files = useRevisionFiles(user, projectId, rfi.id, RECORD_TYPE);
-  useWatchChecks(user, projectId, rfi.id, RECORD_TYPE);
-  const [shown, setShown] = useState<AttachmentResponse>();
   // The server lists `edit` only for a draft of the caller's own company.
   const canAdd = rfi.actions.includes('edit');
-  const list = (files.data ?? []).filter((file) => canAdd || file.status === 'clean');
-
   return (
     <Card className="flex flex-col gap-3 print:hidden">
       <Heading level={2} className="text-lg">
         {t('rfi.files')}
       </Heading>
+      <FileList
+        projectId={projectId}
+        record={{ recordType: RECORD_TYPE, recordId: rfi.id }}
+        canAdd={canAdd}
+      />
+      {!canAdd && rfi.state !== 'draft' && (
+        <p className="text-sm text-text-muted">{t('rfi.filesFixed')}</p>
+      )}
+    </Card>
+  );
+}
+
+/**
+ * The files of the answer being prepared. Their place is opened when the person asks for it; they
+ * are the answering company's alone until the answer is sent.
+ */
+export function AnswerFiles({
+  projectId,
+  rfi,
+}: {
+  readonly projectId: string;
+  readonly rfi: RfiDetail;
+}) {
+  const { t } = useTranslation('document-control');
+  const place = useAnswerFiles(projectId, rfi.id);
+  if (!rfi.actions.includes('answer')) return null;
+  return (
+    <Card className="flex flex-col items-start gap-3 print:hidden">
+      <Heading level={2} className="text-lg">
+        {t('rfi.answerFiles')}
+      </Heading>
+      <p className="text-sm text-text-muted">{t('rfi.answerFilesNote')}</p>
+      {place.data ? (
+        <div className="flex w-full flex-col gap-3">
+          <FileList
+            projectId={projectId}
+            record={{ recordType: ANSWER_RECORD_TYPE, recordId: place.data.id }}
+            canAdd
+          />
+        </div>
+      ) : (
+        <Button
+          variant="secondary"
+          isLoading={place.isPending}
+          onClick={() => {
+            place.mutate();
+          }}
+        >
+          {t('rfi.addAnswerFiles')}
+        </Button>
+      )}
+      {place.error && <CommandError error={place.error} />}
+    </Card>
+  );
+}
+
+/** The files that went with a sent answer. */
+export function EntryFiles({
+  projectId,
+  recordId,
+}: {
+  readonly projectId: string;
+  readonly recordId: string;
+}) {
+  return (
+    <FileList
+      projectId={projectId}
+      record={{ recordType: ANSWER_RECORD_TYPE, recordId }}
+      canAdd={false}
+    />
+  );
+}
+
+interface FileRecord {
+  readonly recordType: string;
+  readonly recordId: string;
+}
+
+function FileList({
+  projectId,
+  record,
+  canAdd,
+}: {
+  readonly projectId: string;
+  readonly record: FileRecord;
+  readonly canAdd: boolean;
+}) {
+  const { t } = useTranslation('document-control');
+  const user = useSignedInUser();
+  const { recordId, recordType } = record;
+  const files = useRevisionFiles(user, projectId, recordId, recordType);
+  useWatchChecks(user, projectId, recordId, recordType);
+  const [shown, setShown] = useState<AttachmentResponse>();
+  const list = (files.data ?? []).filter((file) => canAdd || file.status === 'clean');
+
+  return (
+    <>
       {files.error && !files.data ? (
         isRefusal(files.error) ? (
           <p className="text-text-muted">{t('submittals.files.notOpen')}</p>
@@ -85,22 +179,24 @@ export function RfiFiles({
         </ul>
       )}
       {shown && <FileView projectId={projectId} file={shown} />}
-      {canAdd ? (
-        <Upload projectId={projectId} rfiId={rfi.id} />
-      ) : (
-        rfi.state !== 'draft' && <p className="text-sm text-text-muted">{t('rfi.filesFixed')}</p>
-      )}
-    </Card>
+      {canAdd && <Upload projectId={projectId} record={record} />}
+    </>
   );
 }
 
-function Upload({ projectId, rfiId }: { readonly projectId: string; readonly rfiId: string }) {
+function Upload({
+  projectId,
+  record,
+}: {
+  readonly projectId: string;
+  readonly record: FileRecord;
+}) {
   const { t } = useTranslation('document-control');
   const user = useSignedInUser();
   const queries = useQueryClient();
   const upload = useRecordUpload(
     projectId,
-    { recordType: RECORD_TYPE, recordId: rfiId },
+    record,
     () => Promise.resolve(),
     // The list of files is kept under the key the submittal screens use for theirs.
     () =>
