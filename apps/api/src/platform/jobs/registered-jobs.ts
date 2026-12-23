@@ -1,5 +1,6 @@
 import { attachmentOrphanSweepJob } from '../../modules/attachments/attachment.orphan-sweep.job.js';
 import { workflowTimerSweepJob } from '../../modules/platform/workflow/timer-sweep.job.js';
+import { idempotencyPurgeJob } from '../idempotency/idempotency-purge.job.js';
 import type { JobDefinition } from './define-job.js';
 
 /**
@@ -9,4 +10,5 @@ import type { JobDefinition } from './define-job.js';
 export const REGISTERED_JOBS: readonly JobDefinition[] = [
   attachmentOrphanSweepJob,
   workflowTimerSweepJob,
+  idempotencyPurgeJob,
 ];

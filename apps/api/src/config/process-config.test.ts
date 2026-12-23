@@ -81,6 +81,17 @@ describe('relay configuration', () => {
     expect(config.healthPort).toBe(3001);
   });
 
+  it('keeps published events 14 days unless told otherwise, and never under 3', () => {
+    const load = (days: string) => () =>
+      loadRelayConfig({ ...RELAY_ENV, EVENTS_OUTBOX_RETENTION_DAYS: days });
+
+    expect(loadRelayConfig(RELAY_ENV).outboxRetentionDays).toBe(14);
+    expect(load('3')().outboxRetentionDays).toBe(3);
+    expect(load('90')().outboxRetentionDays).toBe(90);
+    expect(problems(load('2'))).toContain('EVENTS_OUTBOX_RETENTION_DAYS');
+    expect(problems(load('91'))).toContain('EVENTS_OUTBOX_RETENTION_DAYS');
+  });
+
   it('names every missing variable', () => {
     expect(problems(() => loadRelayConfig(BASE))).toEqual(
       expect.arrayContaining([

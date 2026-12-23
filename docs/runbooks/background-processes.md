@@ -81,6 +81,7 @@ are written again within a minute.
 | --- | --- | --- | --- |
 | `attachments.orphan-sweep` | 1 hour | 10 min | Removes upload objects older than 24 hours that nothing refers to |
 | `workflow.timer-sweep` | 1 minute | 5 min | Fires due reminders, due dates, escalations and deemed outcomes |
+| `tenancy.idempotency-purge` | 1 hour | 5 min | Deletes expired idempotency keys and their stored responses |
 
 Each run logs one line, `job run finished`, with `job`, `outcome`, `durationMs` and the job's
 counts, and records `pm.jobs.run.duration`. Alert A-16 (ADR-0018 O8): a scheduled job with no
@@ -198,9 +199,11 @@ The worker makes it (consumer `documents.canonical-copy`) while the `document-co
 - One file at a time per worker. Its child process may take 768 MiB, and `/tmp` holds the file and
   its copy.
 - A job's state and refusal code are in `grt_document_jobs`. A file that stays `queued` after its
-  deliveries ran out is in the dead-letter queue; fix the cause, then replay it. The record's module
-  can also ask again (`restartCanonicalCopy`), at most once in five minutes and ten times per
-  file; after that the file has to be uploaded again.
+  deliveries ran out is in the dead-letter queue; fix the cause, then replay it ("Failed events").
+  If it is no longer there (30 days, or discarded), ask again with
+  `copy-restart --attachment <id> --execute`: at most once in five minutes and ten times per file;
+  after that the file has to be uploaded again. When the outbox has purged the first request, add
+  `--project <id> --company <id>`.
 - Switching `document-control` off leaves queued jobs as they are.
 
 ## A record hook fails
@@ -274,9 +277,60 @@ To send, add `--execute --reason consumer-added`.
 
 The result is the last log line: `sent`, `alreadyQueued` (the queue still holds the job; finished
 jobs are kept for an hour) and `failedInQueue` (the job is dead-lettered and is **not** sent
-again; requeue it as in "Events troubleshooting" in `docs/development.md`). Exit code 0 is done,
+again; replay it, "Failed events"). Exit code 0 is done,
 2 is a command it did not understand, 1 is anything else. After `REPUBLISH_NO_ROOM` or any other
 failure part way, let the worker drain and run the same command again.
+
+## Failed events
+
+A delivery whose attempts ran out is **dead-lettered** (the failed set of `events.<consumer>`,
+kept 30 days), and an outbox row the relay cannot publish is **quarantined**. Neither comes back by
+itself. Find the cause first: the worker's `event dead-lettered` line and the relay's
+`OUTBOX_ROW_QUARANTINED` line name it. Watch `bullmq_job_count{pm.state="failed"}` and
+`events_outbox_quarantined_total`.
+
+The command is `processes/dead-letters.js`, with the relay's login, the application's login and
+Valkey, and no signing key. It reads by default and changes something only with `--execute`. It
+shows ids and codes, never a payload. Its log lines are the record of what was done.
+
+| Arguments | What it does |
+| --- | --- |
+| `list` | Dead letters per consumer, and the number of quarantined rows |
+| `list --consumer <name>` | The dead letters of one consumer, oldest first |
+| `replay --consumer <name> --all` (or `--event <id>`) | Moves them back to waiting. The inbox applies each once. `--limit N` (default 50) |
+| `discard --consumer <name> --event <id> --reason "<text>"` | Removes one for good. The reason is logged: no names, amounts or document contents |
+| `quarantine-list` | Quarantined rows, oldest first |
+| `quarantine-release --event <id>` | The relay claims the row again |
+| `copy-restart --attachment <id>` | Asks again for one canonical copy that stays queued |
+
+- A replay refuses `INVALID_ENVELOPE_SIGNATURE`, a security signal, unless `--force` is given.
+- `UNKNOWN_EVENT_VERSION` in the failed set: no running worker knows the event. Upgrade the
+  worker, then replay.
+- A replay after more than 33 days fails with `ENVELOPE_TOO_OLD`.
+
+On Kubernetes the command is a one-off Job:
+
+```sh
+helm template <release> infra/helm/pm-platform -n <namespace> -f <your values> \
+  --set-json 'deadLetters.args=["list"]' \
+  --show-only templates/dead-letters-job.yaml | kubectl create -n <namespace> -f -
+kubectl logs -n <namespace> -f job/<the name kubectl printed>
+```
+
+Where there is no Kubernetes, run it in a one-off shell of the API image with the same variables:
+`node dist/processes/dead-letters.js list`. Exit code 0 is done, 2 is a command it did not
+understand, 1 is anything else.
+
+## Retention
+
+The relay deletes, once an hour, outbox rows published more than `EVENTS_OUTBOX_RETENTION_DAYS`
+ago (default 14, 3 to 90; Helm `relay.outboxRetentionDays`) and inbox rows older than 35 days.
+Unpublished and quarantined rows are never deleted. `republish` reaches only what is still there.
+
+It logs `retention purge finished` with the counts, or `RETENTION_PURGE_FAILED`, and records
+`pm.jobs.run.duration` with `pm.job` `events.retention-purge`. A failure does not stop publishing;
+it is tried again after five minutes. `permission denied` in the cause means the migration that
+grants the delete has not run.
 
 ## Signing keys
 

@@ -725,6 +725,46 @@ class RepublishJob(unittest.TestCase):
         self.assertTrue(pod["containers"][0]["securityContext"]["readOnlyRootFilesystem"])
 
 
+class DeadLettersJob(unittest.TestCase):
+    """The command for failed events: never part of a release, and it holds no signing key."""
+
+    ASK = ("--set", "deadLetters.args={list}", "--show-only", "templates/dead-letters-job.yaml")
+
+    def job(self, *args: str) -> dict:
+        rendered = objects(render(extra_args=[*args, *self.ASK]).stdout)
+        return next(d for d in rendered if d["kind"] == "Job")
+
+    def test_passes_the_arguments_through_and_runs_once(self) -> None:
+        job = self.job()
+        self.assertEqual(job["spec"]["backoffLimit"], 0)
+        pod = job["spec"]["template"]["spec"]
+        self.assertFalse(pod["automountServiceAccountToken"])
+        container = pod["containers"][0]
+        self.assertEqual(container["command"], ["node", "dist/processes/dead-letters.js"])
+        self.assertEqual(container["args"], ["list"])
+        self.assertTrue(container["securityContext"]["readOnlyRootFilesystem"])
+
+    def test_holds_the_two_logins_and_no_signing_key(self) -> None:
+        env = {e["name"] for e in self.job()["spec"]["template"]["spec"]["containers"][0]["env"]}
+        self.assertIn("DATABASE_URL", env)
+        self.assertIn("EVENTS_RELAY_DATABASE_URL", env)
+        self.assertFalse({n for n in env if "SIGNING" in n or n == "DATABASE_MIGRATION_URL"})
+
+    def test_is_told_the_same_opt_outs_from_verified_tls(self) -> None:
+        outs = ("--set", "database.allowPlaintext=true", "--set", "valkey.allowPlaintext=true")
+        env = {e["name"] for e in self.job(*outs)["spec"]["template"]["spec"]["containers"][0]["env"]}
+        self.assertLessEqual({"DATABASE_ALLOW_PLAINTEXT", "VALKEY_ALLOW_PLAINTEXT"}, env)
+
+    def test_may_reach_the_database_and_valkey_only(self) -> None:
+        policy = next(
+            d
+            for d in objects(render().stdout)
+            if d["kind"] == "NetworkPolicy" and d["metadata"]["name"].endswith("-dead-letters")
+        )
+        ports = {p["port"] for rule in policy["spec"]["egress"] for p in rule["ports"]}
+        self.assertEqual(ports - {53, 5353}, {5432, 6379})
+
+
 class AttachmentSweeperJob(unittest.TestCase):
     def test_it_is_told_the_client_and_neither_the_release(self) -> None:
         for label, spec in pod_specs(objects(render().stdout)):
@@ -825,8 +865,9 @@ class Rendered(unittest.TestCase):
         self.assertEqual(len([k for k in kinds if k[0] == "Job"]), 1)
         self.assertIn("Ingress", {k[0] for k in kinds})
         self.assertEqual(len([k for k in kinds if k[0] == "CronJob"]), 1)
-        # default deny, web, api, relay, worker, key guard, sweeper, the republish and migration Jobs
-        self.assertEqual(len([k for k in kinds if k[0] == "NetworkPolicy"]), 9)
+        # default deny, web, api, relay, worker, key guard, sweeper, and the republish,
+        # dead-letters and migration Jobs
+        self.assertEqual(len([k for k in kinds if k[0] == "NetworkPolicy"]), 10)
 
     def test_restricted_v2_pod_specs(self) -> None:
         specs = pod_specs(self.objs)

@@ -104,8 +104,8 @@ spec:
         {{- include "pm.externalCidrs" . | nindent 8 }}
       ports:
         {{- include "pm.apiEgressPorts" . | nindent 8 }}
-{{- /* "republish" selects only the pods of the one-off Job in republish-job.yaml. */}}
-{{- range $component := list "relay" "worker" "republish" }}
+{{- /* "republish" and "dead-letters" select only the pods of those one-off Jobs. */}}
+{{- range $component := list "relay" "worker" "republish" "dead-letters" }}
 ---
 # No ingress: the only listener is the health port, which the kubelet reaches from the node.
 apiVersion: networking.k8s.io/v1

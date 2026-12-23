@@ -183,6 +183,47 @@ describe('runConsumerDelivery refusals before the database is touched', () => {
     expect(await failureOf(signed)).toBe('ENVELOPE_TOO_OLD');
   });
 
+  it('records the handling time, and the publish latency on the first attempt only', async () => {
+    const metrics = new InMemoryEventMetrics();
+    const occurredAt = new Date(NOW.getTime() - 3_000).toISOString();
+    const inserted = [{ eventId: 'x' }];
+    const insert = {
+      values: () => insert,
+      onConflictDoNothing: () => insert,
+      returning: () => Promise.resolve(inserted),
+    };
+    const measured: ConsumerRuntime = {
+      ...runtime,
+      metrics,
+      database: {
+        withTenant: (_tenantId, fn) => fn({ insert: () => insert } as never),
+        withScope: (_scope, fn) => fn({ insert: () => insert } as never),
+      },
+    };
+    await runConsumerDelivery(measured, consumer, await sign(fields({ occurredAt })), {
+      attempt: 1,
+    });
+    await runConsumerDelivery(measured, consumer, await sign(fields({ occurredAt })), {
+      attempt: 2,
+    });
+
+    expect(
+      metrics.observations(EVENT_METRICS.consumerDurationSeconds, { consumer: consumer.name }),
+    ).toEqual([0, 0]);
+    expect(metrics.observations(EVENT_METRICS.publishLatencySeconds)).toEqual([3]);
+  });
+
+  it('records the handling time of a delivery that fails', async () => {
+    const metrics = new InMemoryEventMetrics();
+    const signed = await sign(fields({ payload: { nope: 1 } }));
+
+    await expect(runConsumerDelivery({ ...runtime, metrics }, consumer, signed)).rejects.toThrow();
+
+    expect(
+      metrics.observations(EVENT_METRICS.consumerDurationSeconds, { consumer: consumer.name }),
+    ).toEqual([0]);
+  });
+
   it('refuses an event type with no registered contract', async () => {
     const signed = await sign(fields());
     await expect(
