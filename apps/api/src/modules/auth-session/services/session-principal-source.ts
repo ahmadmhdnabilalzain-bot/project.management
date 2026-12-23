@@ -28,6 +28,8 @@ import { readInTenant } from './tenant-read.js';
 import type { ActiveSession, SessionAccessService } from './session-access.service.js';
 
 const projectIdSchema = z.uuid();
+/** Sent by the web app with a request a timer made. */
+const BACKGROUND_HEADER = 'x-pm-background';
 
 const forbidden = (detail: string): DomainError =>
   new DomainError(PROBLEM_CODES.forbidden, 403, detail);
@@ -83,7 +85,9 @@ export class SessionPrincipalSource implements PrincipalSource {
     }
     const caller = { ipHash: ipHashOf(request.ip, this.deps.ipPepper), requestId: request.id };
     await this.requireCsrf(request, caller);
-    const session = await this.deps.access.requireActive(sessionId, caller);
+    // A client can only shorten its own session with this: nothing else changes.
+    const isBackground = request.headers[BACKGROUND_HEADER] === '1';
+    const session = await this.deps.access.requireActive(sessionId, caller, { isBackground });
     if (company) {
       // `reference` here: the route's refusals follow a reference list, so the seats are read too.
       await this.actForCompany(request, session, caller, reference);

@@ -146,7 +146,14 @@ export class SessionService {
     return found;
   }
 
-  async resolve(sessionId: string): Promise<ResolvedSession> {
+  /**
+   * `isBackground`: the request was made by a timer, not by the person, so it is checked like any
+   * other and does not extend the idle window (ADR-0011 D5).
+   */
+  async resolve(
+    sessionId: string,
+    { isBackground = false }: { readonly isBackground?: boolean } = {},
+  ): Promise<ResolvedSession> {
     const hash = hashOf(sessionId);
     const raw = await this.store.get(storeKeys.session(hash));
     if (raw === null) {
@@ -171,7 +178,8 @@ export class SessionService {
       await this.destroy(hash, record);
       return { kind: 'expired', limit: 'idle', record };
     }
-    return { kind: 'active', hash, record: await this.touch(hash, raw, record) };
+    const seen = isBackground ? record : await this.touch(hash, raw, record);
+    return { kind: 'active', hash, record: seen };
   }
 
   /** The stored record behind a session hash, without touching or expiry-checking it. */
