@@ -61,7 +61,8 @@ Still wrong:
 | --- | --- | --- | --- |
 | T1 | 24 December, the day of the showing: home of every party, programme, contracts | "Days to completion 290: 10 October 2027", a Sunday | Move the completion date to a working day where it is worked out, once for all pages |
 | T2 | Every later meeting | The demo dates itself from the day it is opened: always 290 days left, and completion moves from 10 October (24 December) to 20 October (3 January) and 6 November (20 January), each "on the baseline date". A client who saw it before will notice | For later meetings, let the demo's day 0 be set once, or say on the page that the dates follow the day |
-| T3 | 3 January (Sunday): consultant's inspection tile | "Inspections asked for" still counts 13 while nothing is today; the list it links to shows only the 10 work inspections (3 more are material inspections) | Say "work and material" in the tile |
+
+Commits `b94247f9` and `20e1b487` came after this pass and, by their messages, address the completion date (A, perhaps T1), contingency (B), the door hardware (E), the lift date (G), meeting actions (D) and the inspection count. **They were not walked.**
 
 Fixed on this branch:
 
