@@ -54,7 +54,7 @@ export function DeliveryRegister({
     {
       key: 'supplier',
       header: t('field.supplier'),
-      cell: (d) => <bdi>{nameOf(d.supplier_company)}</bdi>,
+      cell: (d) => <bdi className="block min-w-40">{nameOf(d.supplier_company)}</bdi>,
     },
     {
       key: 'due',

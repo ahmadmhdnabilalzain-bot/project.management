@@ -1515,7 +1515,7 @@ checks:
     checked_day: -1
     result: 'differs'
     note: 'The fitting in the ceiling has a different brand and a cooler light than the board sample.'
-    installed_picture: 'luminaire-linear'
+    installed_picture: 'pendant-lamp'
   - id: 'mck-002'
     material: 'smp-001'
     number: 'MCK-LH-0002'

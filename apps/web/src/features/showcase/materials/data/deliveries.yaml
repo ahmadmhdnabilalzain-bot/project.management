@@ -851,6 +851,57 @@ deliveries:
     remark: null
     storage_place: null
     unit_price_aed: 310
+  - id: 'mdl-051'
+    material: 'mat-014'
+    delivery_note_no: null
+    supplier_company: 'sup-coral-boards'
+    buyer_company: 'gc-ironbark'
+    due_day: -6
+    received_day: null
+    unit: 'm'
+    ordered_qty: 110
+    delivered_qty: null
+    refused_qty: 0
+    inspection: null
+    inspection_no: null
+    inspected_by: null
+    remark: null
+    storage_place: null
+    unit_price_aed: 620
+  - id: 'mdl-052'
+    material: 'mat-010'
+    delivery_note_no: null
+    supplier_company: 'sup-coral-boards'
+    buyer_company: 'gc-ironbark'
+    due_day: -3
+    received_day: null
+    unit: 'm2'
+    ordered_qty: 140
+    delivered_qty: null
+    refused_qty: 0
+    inspection: null
+    inspection_no: null
+    inspected_by: null
+    remark: null
+    storage_place: null
+    unit_price_aed: 95
+  - id: 'mdl-053'
+    material: 'mat-041'
+    delivery_note_no: null
+    supplier_company: 'sup-tidewater-electrical'
+    buyer_company: 'mep-palmcool'
+    due_day: -2
+    received_day: null
+    unit: 'nos'
+    ordered_qty: 180
+    delivered_qty: null
+    refused_qty: 0
+    inspection: null
+    inspection_no: null
+    inspected_by: null
+    remark: null
+    storage_place: null
+    unit_price_aed: 168
 stock:
   - id: 'stk-001'
     material: 'smp-001'
@@ -1002,7 +1053,7 @@ long_lead:
         day: 24
         done: false
     needed_day: 30
-    note: 'Shafts must be handed over by {date:10}.'
+    note: 'Shafts must be handed over before the cars arrive.'
   - id: 'll-02'
     name: 'Power transformer 1500 kVA'
     name_ar: 'محول قدرة 1500 ك.ف.أ'
@@ -1087,9 +1138,9 @@ long_lead:
         day: -20
         done: true
       - key: 'due_on_site'
-        day: -4
+        day: 4
         done: false
-    needed_day: -6
+    needed_day: -2
     note: 'Second shipment is held at the port. Six days behind the need date.'
   - id: 'll-06'
     name: 'Fresh air handling units'

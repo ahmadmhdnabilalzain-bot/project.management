@@ -66,7 +66,11 @@ export function SamplePage({
     <div className="flex flex-col gap-6">
       <ShowcaseHeader
         title={nameIn(material)}
-        subtitle={<MaterialPill status={material.status} t={t} />}
+        subtitle={
+          <p>
+            <MaterialPill status={material.status} t={t} />
+          </p>
+        }
         breadcrumbs={[
           { label: t('pages.samples'), to: showcaseHref(projectId, 'materials/samples') },
           { label: material.ref },
@@ -86,7 +90,8 @@ export function SamplePage({
       <Section title={t('sample.properties')}>
         <Facts
           facts={material.properties.map((p) => ({
-            label: p.label,
+            // The data names a property in English; the words file has both.
+            label: t(`property.${p.label}` as 'property.Size', { defaultValue: p.label }),
             value: <bdi>{p.value}</bdi>,
           }))}
         />
