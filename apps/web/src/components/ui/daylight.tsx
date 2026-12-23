@@ -9,11 +9,20 @@ import type { ReactNode } from 'react';
 import { cx } from './class-names';
 
 /** The one action of a main page: an ink slab with an arrow at its end. */
-export function Slab({ to, children }: { readonly to: string; readonly children: ReactNode }) {
+export function Slab({
+  to,
+  search,
+  children,
+}: {
+  readonly to: string;
+  readonly search?: Readonly<Record<string, string>>;
+  readonly children: ReactNode;
+}) {
   return (
     <Link
       to={to}
-      className="flex min-h-14 w-full max-w-md items-center justify-between gap-3 rounded-control bg-accent px-5 font-semibold text-on-accent shadow-elev-2 transition-opacity duration-(--dur-fast) hover:bg-accent-hover"
+      {...(search && { search })}
+      className="flex min-h-14 w-full max-w-md items-center justify-between gap-3 rounded-control border border-transparent bg-accent px-5 font-semibold text-on-accent shadow-elev-2 transition-opacity duration-(--dur-fast) hover:bg-accent-hover"
     >
       <span>{children}</span>
       <svg

@@ -77,6 +77,12 @@ describe('submittal register', () => {
     expect(row).toHaveTextContent('Porcelain floor tile');
     expect(row).toHaveTextContent('In review');
     expect(row).toHaveTextContent('Gulf Design');
+    // Nothing is lost where a column hides: the title's cell says kind and holder too, and the
+    // date of the last change keeps its column for wide screens.
+    const titleCell = within(row).getAllByRole('cell')[1];
+    expect(titleCell).toHaveTextContent(/Material/);
+    expect(titleCell).toHaveTextContent('Gulf Design');
+    expect(within(table).getByRole('columnheader', { name: 'Updated' })).toBeInTheDocument();
     expect(sent(listSubmittalsRoute).at(-1)?.query?.['filter[waitingOn]']).toBeUndefined();
   });
 

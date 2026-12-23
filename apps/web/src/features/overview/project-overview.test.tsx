@@ -422,6 +422,12 @@ describe('project overview', () => {
     ).toBeInTheDocument();
     const back = screen.getByRole('region', { name: 'Came back to you' });
     expect(within(back).getByRole('link', { name: 'Pump room layout' })).toBeInTheDocument();
+    // What came back is the only thing the head speaks of, and its button leads to it.
+    const head = screen.getByRole('heading', { name: '1 submittal came back to you' });
+    expect(head.parentElement).not.toHaveTextContent(/is late|Nothing is late/);
+    const href = screen.getByRole('link', { name: /See what waits/ }).getAttribute('href') ?? '';
+    const search = new URL(href, 'http://localhost').searchParams;
+    expect([search.get('view'), search.get('state')]).toEqual(['all', 'returned,rejected']);
   });
 
   it('says_how_many_days_are_left', async () => {

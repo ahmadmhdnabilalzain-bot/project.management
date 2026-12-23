@@ -110,13 +110,23 @@ export function RegisterTable({ projectId, rows, isLoading, empty, footer }: Res
       header: t('submittals.column.title'),
       // One line a title; the rest of it shows on hover, and on focus it wraps.
       cell: (row) => (
-        <bdi
-          tabIndex={0}
-          title={title(row)}
-          className="block max-w-72 min-w-24 truncate focus:whitespace-normal 2xl:max-w-md"
-        >
-          {title(row)}
-        </bdi>
+        <>
+          <bdi
+            tabIndex={0}
+            title={title(row)}
+            className="block max-w-72 min-w-24 truncate focus:whitespace-normal 2xl:max-w-md"
+          >
+            {title(row)}
+          </bdi>
+          {/* Where the columns for these give way, they stand here. */}
+          <span className="block text-xs leading-tight text-text-muted min-[1440px]:hidden">
+            {t(`submittals.kind.${row.kind}`)}
+            <span className="lg:hidden">
+              {' · '}
+              <bdi>{heldBy(row)}</bdi>
+            </span>
+          </span>
+        </>
       ),
     },
     {
@@ -142,6 +152,15 @@ export function RegisterTable({ projectId, rows, isLoading, empty, footer }: Res
       ),
     },
     { key: 'due', header: t('submittals.column.due'), cell: due },
+    {
+      key: 'updated',
+      header: t('submittals.column.updated'),
+      align: 'end',
+      className: 'max-2xl:hidden',
+      cell: (row) => (
+        <span className="whitespace-nowrap">{format.date(new Date(row.updatedAt))}</span>
+      ),
+    },
   ];
   return (
     <DataTable

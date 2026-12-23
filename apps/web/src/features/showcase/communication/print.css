@@ -8,6 +8,7 @@
   body:has(.print-sheet) .print-sheet,
   body:has(.print-sheet) .print-sheet * {
     visibility: visible;
+    color-scheme: light;
     color: black;
   }
 
