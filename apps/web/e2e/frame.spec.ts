@@ -139,6 +139,8 @@ for (const c of cases) {
         const box = await switcher.boundingBox();
         if (!box) throw new Error('The switcher is not drawn.');
         expect(drawn.right <= box.x || drawn.left >= box.x + box.width).toBe(true);
+        // Enough of the name to know the project by.
+        expect(box.width).toBeGreaterThan(150);
         const { scrollWidth, clientWidth } = await page.evaluate(() => document.documentElement);
         expect(scrollWidth).toBe(clientWidth);
       });

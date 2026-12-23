@@ -44,8 +44,9 @@ export function ProjectSwitcher({
         aria-label={t('projects.select')}
         onClick={toggle}
       >
-        <span className="truncate">
-          {name === undefined ? t('projects.none') : <bdi>{name}</bdi>}
+        {/* The direction of the name decides on which side a long one is cut. */}
+        <span dir="auto" className="truncate">
+          {name ?? t('projects.none')}
         </span>
         <ChevronDownIcon className="size-4 shrink-0" />
       </button>
