@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PartyShortCodes } from '../src/platform/numbering/index.js';
 import type { Database } from '../src/platform/database/database.js';
+import { waitForLockWait } from './support/lock-wait.js';
 import { PROJECT_A1, seedTenantsAndProjects, TENANT_A } from './support/authority-requirements.js';
 import { startMigratedPostgres, type MigratedPostgres } from './support/migrated-postgres.js';
 
@@ -93,8 +94,7 @@ describe('a company short code on a project', () => {
         PROJECT_A1,
         id('racerTwo'),
       ]);
-      // Long enough for the second insert to reach the lock, or to finish without one.
-      await new Promise((resolve) => setTimeout(resolve, 500));
+      await waitForLockWait(postgres.adminPool, second);
       await first.query('commit');
       expect([one.rows[0]?.short_code, (await second).rows[0]?.short_code]).toEqual(['QW', 'QW2']);
     } finally {

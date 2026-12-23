@@ -14,7 +14,7 @@ const storageEnvironment = {
 } as const;
 
 const validEnvironment = {
-  DATABASE_URL: 'postgres://pm_app:pw-fixture@localhost:5432/pm',
+  DATABASE_URL: 'postgres://pm_app:pw-fixture@localhost:5432/pm?sslmode=verify-full',
   DEPLOYMENT_PROFILE: 'local', // explicit: an unset profile fails closed to production
 } as const;
 
@@ -142,18 +142,21 @@ describe('production configuration guard', () => {
     ...storageEnvironment,
     ...authTestEnvironment,
   } as const;
-  const runtimeUrl = 'postgres://pm_app:S3cure-pw@db.internal:5432/pm';
+  const runtimeUrl = 'postgres://pm_app:S3cure-pw@db.internal:5432/pm?sslmode=verify-full';
 
   it('accepts the runtime role with a real password, including on localhost', () => {
     expect(() =>
-      loadConfig({ ...production, DATABASE_URL: 'postgres://pm_app:S3cure-pw@localhost:5432/pm' }),
+      loadConfig({
+        ...production,
+        DATABASE_URL: 'postgres://pm_app:S3cure-pw@localhost:5432/pm?sslmode=verify-full',
+      }),
     ).not.toThrow();
   });
 
   it('rejects the migration owner role', () => {
     const error = captureError({
       ...production,
-      DATABASE_URL: 'postgres://pm_migrator:S3cure-pw@db.internal:5432/pm',
+      DATABASE_URL: 'postgres://pm_migrator:S3cure-pw@db.internal:5432/pm?sslmode=verify-full',
     });
 
     expect(error.issues).toEqual([
@@ -169,7 +172,7 @@ describe('production configuration guard', () => {
     (password) => {
       const error = captureError({
         ...production,
-        DATABASE_URL: `postgres://pm_app:${password}@db.internal:5432/pm`,
+        DATABASE_URL: `postgres://pm_app:${password}@db.internal:5432/pm?sslmode=verify-full`,
       });
 
       expect(error.issues[0]?.problem).toContain('development default password');
@@ -177,9 +180,9 @@ describe('production configuration guard', () => {
   );
 
   it.each([
-    ['DATABASE_URL', 'postgres://pm_app:q79z@db.internal:5432/pm'],
-    ['VALKEY_URL', 'redis://:q79z@valkey:6379'],
-    ['SESSION_VALKEY_URL', 'redis://:q79z@session-valkey:6379'],
+    ['DATABASE_URL', 'postgres://pm_app:q79z@db.internal:5432/pm?sslmode=verify-full'],
+    ['VALKEY_URL', 'rediss://:q79z@valkey:6379'],
+    ['SESSION_VALKEY_URL', 'rediss://:q79z@session-valkey:6379'],
     ['S3_SECRET_ACCESS_KEY', 'q79z'],
     ['S3_UPLOAD_SECRET_ACCESS_KEY', 'q79z'],
     ['OIDC_CLIENT_SECRET', 'q79z'],
@@ -194,7 +197,8 @@ describe('production configuration guard', () => {
   it('never echoes the offending value in the error', () => {
     const error = captureError({
       ...production,
-      DATABASE_URL: 'postgres://pm_migrator:pm_migrator_dev@db.internal:5432/pm',
+      DATABASE_URL:
+        'postgres://pm_migrator:pm_migrator_dev@db.internal:5432/pm?sslmode=verify-full',
     });
 
     expect(error.message).not.toContain('pm_migrator_dev');
@@ -205,7 +209,8 @@ describe('production configuration guard', () => {
     const error = captureError({
       ...production,
       DATABASE_URL: runtimeUrl,
-      DATABASE_MIGRATION_URL: 'postgres://pm_migrator:S3cure-pw@db.internal:5432/pm',
+      DATABASE_MIGRATION_URL:
+        'postgres://pm_migrator:S3cure-pw@db.internal:5432/pm?sslmode=verify-full',
     });
 
     expect(error.issues).toEqual([
@@ -227,7 +232,8 @@ describe('production configuration guard', () => {
     expect(() =>
       loadConfig({
         ...validEnvironmentFor(),
-        DATABASE_MIGRATION_URL: 'postgres://pm_migrator:pm_migrator_dev@localhost:5432/pm',
+        DATABASE_MIGRATION_URL:
+          'postgres://pm_migrator:pm_migrator_dev@localhost:5432/pm?sslmode=verify-full',
       }),
     ).not.toThrow();
   });
@@ -237,7 +243,8 @@ describe('production configuration guard', () => {
       loadConfig({
         NODE_ENV: 'development',
         DEPLOYMENT_PROFILE: 'local',
-        DATABASE_URL: 'postgres://pm_migrator:pm_migrator_dev@localhost:5432/pm',
+        DATABASE_URL:
+          'postgres://pm_migrator:pm_migrator_dev@localhost:5432/pm?sslmode=verify-full',
       }),
     ).not.toThrow();
   });

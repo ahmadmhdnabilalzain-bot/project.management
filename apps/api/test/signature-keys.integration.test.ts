@@ -15,6 +15,7 @@ import { DevelopmentKeyPort } from '../src/platform/crypto/development-key-port.
 import type { KeyPort } from '../src/platform/crypto/key-port.js';
 import { createPool } from '../src/platform/database/create-pool.js';
 import { Database } from '../src/platform/database/database.js';
+import { waitForLockWait } from './support/lock-wait.js';
 import { type PostgresFixture, startPostgres } from './support/infrastructure.js';
 
 /** Seal keys (signatures design 5.2 and 5.3): one active per tenant, every public key kept. */
@@ -156,7 +157,7 @@ describe('rotation', () => {
       rotating = keys()
         .rotate(TENANT, ADMIN)
         .then(() => order.push('rotated'));
-      await new Promise((resolve) => setTimeout(resolve, 500));
+      await waitForLockWait(postgres.adminPool, rotating);
       order.push('sealed');
     });
     await rotating;
@@ -177,7 +178,7 @@ describe('rotation', () => {
       [TENANT],
     );
     const sealing = database.withTenant(TENANT, (tx) => keys().lockActive(tx));
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    await waitForLockWait(postgres.adminPool, sealing);
     await rotation.query('commit');
     rotation.release();
     expect((await sealing).kid).toBe('seal.next.2');

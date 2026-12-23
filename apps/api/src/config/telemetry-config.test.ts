@@ -14,11 +14,13 @@ const storage = {
   S3_UPLOAD_SECRET_ACCESS_KEY: 'upload-secret-value',
 } as const;
 
-const base = { DATABASE_URL: 'postgres://pm_app:pw-fixture@localhost:5432/pm' } as const;
+const base = {
+  DATABASE_URL: 'postgres://pm_app:pw-fixture@localhost:5432/pm?sslmode=verify-full',
+} as const;
 const local = { ...base, DEPLOYMENT_PROFILE: 'local' } as const;
 const demo = { ...base, ...storage, DEPLOYMENT_PROFILE: 'demo' } as const;
 const production = {
-  DATABASE_URL: 'postgres://pm_app:S3cure-pw@db.internal:5432/pm',
+  DATABASE_URL: 'postgres://pm_app:S3cure-pw@db.internal:5432/pm?sslmode=verify-full',
   NODE_ENV: 'production',
   DEPLOYMENT_PROFILE: 'production',
   ...TEST_INSTALLATION,

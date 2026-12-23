@@ -4,13 +4,32 @@
  */
 import { z } from 'zod';
 import { ConfigValidationError } from './load-config.js';
+import { checkDatabaseTransport, databaseTransportEnvShape } from './transport-security.js';
 
 type Environment = Readonly<Record<string, string | undefined>>;
 
-const shape = z.object({
-  DATABASE_MIGRATION_URL: z.url({ protocol: /^postgres(ql)?$/ }),
-  PUBLIC_ORIGIN: z.url({ protocol: /^https?$/ }),
-});
+const shape = z
+  .object({
+    DATABASE_MIGRATION_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+    PUBLIC_ORIGIN: z.url({ protocol: /^https?$/ }),
+    NODE_ENV: z.string().optional(),
+    DEPLOYMENT_PROFILE: z.string().optional(),
+    ...databaseTransportEnvShape,
+  })
+  .superRefine((env, context) => {
+    // The owner's login gets the API's rule, under the profile the API will find.
+    const profile = env.DEPLOYMENT_PROFILE?.trim();
+    const isTestRun = (profile ?? '') === '' && env.NODE_ENV === 'test';
+    if (profile === 'local' || profile === 'demo' || isTestRun) return;
+    checkDatabaseTransport(
+      {
+        variable: 'DATABASE_MIGRATION_URL',
+        url: env.DATABASE_MIGRATION_URL,
+        allowPlaintext: env.DATABASE_ALLOW_PLAINTEXT,
+      },
+      context,
+    );
+  });
 
 export interface ProvisioningConfig {
   readonly ownerDatabaseUrl: string;

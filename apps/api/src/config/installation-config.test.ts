@@ -11,7 +11,7 @@ const COMMIT = '0123456789abcdef0123456789abcdef01234567';
 const identity = { CLIENT_NAME: 'acme-build', APP_VERSION: 'v1.4.2', APP_COMMIT: COMMIT };
 const expected = { client: 'acme-build', version: 'v1.4.2', commit: COMMIT };
 
-const database = 'postgres://pm_app:pw-fixture@localhost:5432/pm';
+const database = 'postgres://pm_app:pw-fixture@localhost:5432/pm?sslmode=verify-full';
 /** Outside `local` the API also needs object storage and browser sessions. */
 const api = {
   ...authTestEnvironment,
@@ -24,10 +24,10 @@ const api = {
   S3_UPLOAD_ACCESS_KEY_ID: 'upload-key-id',
   S3_UPLOAD_SECRET_ACCESS_KEY: 'upload-secret-value',
 };
-const shared = { NODE_ENV: 'test', TELEMETRY_MODE: 'off', VALKEY_URL: 'redis://localhost:6379' };
+const shared = { NODE_ENV: 'test', TELEMETRY_MODE: 'off', VALKEY_URL: 'rediss://localhost:6379' };
 const relay = {
   ...shared,
-  EVENTS_RELAY_DATABASE_URL: 'postgres://pm_relay:pw@localhost:5432/pm',
+  EVENTS_RELAY_DATABASE_URL: 'postgres://pm_relay:pw@localhost:5432/pm?sslmode=verify-full',
   EVENTS_SIGNING_KEY_ID: 'k1',
   EVENTS_SIGNING_PRIVATE_KEY: 'a2V5',
 };
