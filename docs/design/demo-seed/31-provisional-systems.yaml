@@ -851,8 +851,8 @@ provisional_systems:
             reviewed_day: -10
             stamped_day: -10
             resubmission_due_day: 4
-            maker: 'Gatewell Security'
-            model: 'GW-200'
+            maker: 'Portwarden Controls'
+            model: 'PW-200'
             origin: 'China'
             values:
               - { clause: '2.1', standards: ['IEC 60839-11-1'], page: 2 }
