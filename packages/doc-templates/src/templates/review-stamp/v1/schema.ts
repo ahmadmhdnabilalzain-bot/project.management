@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { calendarDate, line, token } from '../../../core/fields.js';
+import { signedDecision } from '../../../core/signed.js';
 import { wholePng } from '../../../core/png.js';
 import { REVIEW_CODES } from '../../../core/review-codes.js';
 
@@ -31,6 +32,8 @@ export const reviewStampSchema = z.strictObject({
     z.strictObject({ complete: z.literal(true) }),
     z.strictObject({ complete: z.literal(false), awaiting: line(160) }),
   ]),
+  /** Present only when the decision was signed: the stamp then says who signed, and when. */
+  signature: signedDecision.optional(),
   /** The reviewing company's seal (M03-5a). Without one the stamp draws the words alone. */
   seal: wholePng.optional(),
 });

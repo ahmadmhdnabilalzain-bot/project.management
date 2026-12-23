@@ -1,10 +1,10 @@
-/** A review sheet with numbers as long as a project's pattern gives still loses no text. */
+/** A signed review sheet loses no text, whatever the length of its record number. */
 import { reviewSheetV1 } from '@pm/doc-templates';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { rendererFor, requestFor } from '../support/document-samples.js';
 import { startRenderer, type RendererFixture } from '../support/renderer.js';
 
-const NUMBER = 'REGISTER/OF/MATERIAL/'.repeat(8).slice(0, 160);
+const LONGEST = 'REGISTER/OF/MATERIAL/'.repeat(8).slice(0, 160);
 
 let renderer: RendererFixture;
 
@@ -16,22 +16,27 @@ afterAll(async () => {
   await renderer.stop();
 });
 
-describe('the review sheet with the longest record numbers', () => {
-  it.each(['en', 'ar'] as const)('loses no text (%s)', async (locale) => {
+describe('a signed review sheet on the pinned renderer', () => {
+  it.each([
+    { locale: 'en', number: 'SUB-DXB1-0042' },
+    { locale: 'ar', number: 'SUB-DXB1-0042' },
+    { locale: 'en', number: LONGEST },
+    { locale: 'ar', number: LONGEST },
+  ] as const)('loses no text ($locale, $number)', async ({ locale, number }) => {
     const bundle = reviewSheetV1.compose({
       locale,
       theme: { organisation: 'Host' },
       data: {
         project: { name: 'Marina tower', code: 'DXB1' },
         submittal: {
-          number: NUMBER,
+          number,
           title: 'Lobby floor stone',
           kind: 'mas',
           revision: '1',
           submittedOn: '2026-12-01',
         },
         submittedBy: 'Contracting company',
-        documents: [{ number: `${NUMBER}-200`, title: 'a.pdf', revision: '1' }],
+        documents: [{ number: `${number}-200`, title: 'a.pdf', revision: '1' }],
         review: {
           outcome: 'revise_and_resubmit',
           organisation: 'Engineering consultants',
@@ -42,6 +47,13 @@ describe('the review sheet with the longest record numbers', () => {
         },
         comments: [{ text: 'Resubmit with the test report.', requiresAction: true }],
         stamp: { name: 'Engineering consultants' },
+        signature: {
+          signerName: 'Sara Al Mansoori '.repeat(8).slice(0, 120).trim(),
+          signerPosition: 'Resident engineer '.repeat(7).slice(0, 120).trim(),
+          signedOn: '2026-12-23',
+          signedAt: '14:06',
+          reference: '9f2c4a7b1d8e',
+        },
       },
     });
 

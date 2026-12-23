@@ -10,6 +10,10 @@ import { useDocumentTitle } from '../../shell/use-document-title';
 import { useProjectId } from '../../shell/use-project-id';
 import { useSignedInUser } from '../auth/session-context';
 import { useDrawingText } from '../document-control/drawing-text';
+import { answerOf, documentsOf } from './answer';
+import { AnswerCard } from './answer-card';
+import { ReadyDocuments } from './answer-documents';
+import { AnswerStage } from './answer-stage';
 import { DecisionComments } from './decision-comments';
 import { DatesCard } from './dates-card';
 import { DecisionArea } from './decision-panel';
@@ -73,6 +77,7 @@ function Submittal({
       stage.current.scrollIntoView({ block: 'nearest' });
     }
   };
+  const answer = answerOf(submittal);
   const steps = reviewStrip(
     submittal,
     {
@@ -124,18 +129,34 @@ function Submittal({
         actions={<SubmittalActions projectId={projectId} submittal={submittal} />}
       />
       <div className="flex flex-col gap-4">
+        {answer && (
+          <AnswerCard projectId={projectId} submittal={submittal} answer={answer} onShow={show} />
+        )}
         <TurnLine submittal={submittal} />
-        <StepStrip steps={steps} />
+        {/* Once there is an answer the document comes next, and the trail follows it. */}
+        {!answer && <StepStrip steps={steps} />}
       </div>
       {/* The document beside what is said and decided about it; on a narrow screen, above it. */}
       <div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_21rem]">
         <div ref={stage} className="min-w-0 lg:sticky lg:top-10">
-          <DocumentStage projectId={projectId} submittal={submittal} chosenId={chosenId} />
+          <AnswerStage
+            projectId={projectId}
+            submittal={submittal}
+            chosenId={chosenId}
+            onShow={show}
+          >
+            {(fileId) => (
+              <DocumentStage projectId={projectId} submittal={submittal} chosenId={fileId} />
+            )}
+          </AnswerStage>
         </div>
         {/* Pinned with the drawing and scrolled by itself: the decision is first, and stays. */}
         <div className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-10 lg:-m-1 lg:max-h-[calc(100dvh-3.5rem)] lg:overflow-y-auto lg:p-1">
           <DecisionArea projectId={projectId} submittal={submittal} />
-          <DecisionComments steps={submittal.reviewSteps} />
+          {/* The words of the answer are at the top of the page. */}
+          <DecisionComments
+            steps={submittal.reviewSteps.filter((step) => step.stepId !== answer?.stepId)}
+          />
           <SignatureCard projectId={projectId} submittal={submittal} />
           <FilesCard
             key={submittal.revisionId}
@@ -176,12 +197,29 @@ function Submittal({
                       {t('submittals.sentOn', { date: date(revision.submittedAt) })}
                     </span>
                   )}
+                  {revision.id !== submittal.revisionId && (
+                    <div className="w-full">
+                      <ReadyDocuments
+                        projectId={projectId}
+                        revisionId={submittal.revisionId}
+                        kind={submittal.kind}
+                        documents={documentsOf(submittal, revision.id)}
+                        revisionNo={revision.revisionNo}
+                        onShow={show}
+                      />
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>
           </Card>
         </div>
       </div>
+      {answer && (
+        <div className="mt-4">
+          <StepStrip steps={steps} />
+        </div>
+      )}
     </>
   );
 }

@@ -337,6 +337,50 @@
     "overtaken": "The record has changed since you opened this. Close it and look at the record again.",
     "unconfirmed": "We could not confirm it",
     "unconfirmedBody": "The answer did not reach us, so it may or may not have been done. Check the record before you try again.",
+    "answer": {
+      "label": "Answer to revision {{number}}",
+      "moreOpen": "Another approval is still open.",
+      "show": "Show in the viewer",
+      "asSent": "As sent",
+      "preparing": "Being prepared",
+      "preparingBody": "The stamped file and the review sheet appear here by themselves, usually within a minute.",
+      "late": "This is taking longer than usual. The decision is recorded. You can ask for the documents again.",
+      "checkNow": "Check now",
+      "failed": "A document could not be made",
+      "failedBody": "The decision stands. Ask for it again; if it fails again, tell your system administrator.",
+      "saveFailed": "The file could not be saved. Try again.",
+      "ofRevision": "{{name}}, revision {{number}}",
+      "document": {
+        "stampedDrawing": "Stamped drawing",
+        "stampedDocument": "Stamped document",
+        "sheet": "Review sheet"
+      },
+      "open": {
+        "stampedDrawing": "Open stamped drawing",
+        "stampedDocument": "Open stamped document",
+        "sheet": "Open review sheet"
+      },
+      "save": {
+        "stampedDrawing": "Save stamped drawing",
+        "stampedDocument": "Save stamped document",
+        "sheet": "Save review sheet"
+      },
+      "askAgain": "Ask again",
+      "askedNothing": "Nothing needed asking again. The page is up to date.",
+      "askTooOften": "This was asked for too often. Tell your system administrator.",
+      "askGone": "This document is no longer available to you.",
+      "askFailed": "It could not be asked for. Try again.",
+      "earlier": {
+        "preparing": "Revision {{number}}: a document is being prepared.",
+        "failed": "Revision {{number}}: a document could not be made."
+      }
+    },
+    "onlyState": "Showing only: {{states}}",
+    "everyState": "Show every state",
+    "submitWaits": {
+      "pending": "A file is still being prepared for review. Submit works once it is ready.",
+      "refused": "A file cannot be prepared for review. Replace it before you submit."
+    },
     "sign": {
       "review": "Review and sign",
       "title": "Sign your decision",
