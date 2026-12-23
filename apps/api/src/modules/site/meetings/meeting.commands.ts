@@ -1,5 +1,6 @@
 import type {
   IssuedMinutesResponse,
+  MeetingActionDetailResponse,
   MeetingDetailResponse,
   MeetingMinutesResponse,
   MeetingSeriesResponse,
@@ -148,40 +149,72 @@ export class MeetingCommands {
     return { status, headers: { etag: formatRowVersionEtag(body.rowVersion) }, body };
   }
 
-  /** A command on the minutes; an answer too large to store is read again by the client. */
+  /** A command on the minutes. */
   async runOnMinutes(
     command: MeetingCommand,
     work: (tx: TenantTransaction) => Promise<MeetingMinutesResponse>,
     authorise: (tx: TenantTransaction) => Promise<unknown>,
   ): Promise<MeetingCommandResponse<MeetingMinutesResponse>> {
-    let fresh: MeetingMinutesResponse | undefined;
+    return this.runForPage(command, work, authorise, {
+      versionOf: (page) => page.draft?.rowVersion,
+      /** An answer too large to store: a repeat is told to read the page again. */
+      tooLarge: ({ meetingId }) => ({
+        meetingId,
+        draft: null,
+        issued: null,
+        carriedActions: [],
+        actions: [],
+      }),
+    });
+  }
+
+  /** A step of an action. */
+  async runOnAction(
+    command: MeetingCommand,
+    work: (tx: TenantTransaction) => Promise<MeetingActionDetailResponse>,
+    authorise: (tx: TenantTransaction) => Promise<unknown>,
+  ): Promise<MeetingCommandResponse<MeetingActionDetailResponse>> {
+    return this.runForPage(command, work, authorise, {
+      versionOf: (action) => action.rowVersion,
+      tooLarge: (action) => ({ ...action, history: [] }),
+    });
+  }
+
+  private async runForPage<Body>(
+    command: MeetingCommand,
+    work: (tx: TenantTransaction) => Promise<Body>,
+    authorise: (tx: TenantTransaction) => Promise<unknown>,
+    {
+      versionOf,
+      tooLarge,
+    }: { versionOf: (body: Body) => number | undefined; tooLarge: (body: Body) => Body },
+  ): Promise<MeetingCommandResponse<Body>> {
+    let fresh: Body | undefined;
     const result = await this.once(
       command,
       async (tx) => {
         fresh = await work(tx);
         const size = Buffer.byteLength(JSON.stringify(fresh), 'utf8');
+        const stored = size > DEFAULT_IDEMPOTENCY_OPTIONS.maxBodyBytes ? tooLarge(fresh) : fresh;
         return {
           status: command.status,
           headers: { 'content-type': 'application/json' },
-          body:
-            size > DEFAULT_IDEMPOTENCY_OPTIONS.maxBodyBytes
-              ? { meetingId: fresh.meetingId, draft: null, issued: null, actions: [] }
-              : fresh,
+          body: stored as object,
         };
       },
       authorise,
     );
     const { status } = result.response;
-    const body = fresh ?? (result.response.body as MeetingMinutesResponse);
-    const headers: Record<string, string> = body.draft
-      ? { etag: formatRowVersionEtag(body.draft.rowVersion) }
-      : {};
+    const body = fresh ?? (result.response.body as Body);
+    const version = versionOf(body);
+    const headers: Record<string, string> =
+      version === undefined ? {} : { etag: formatRowVersionEtag(version) };
     if (result.replayed) {
       return { status, headers: { ...headers, 'idempotent-replayed': 'true' }, body };
     }
     if (command.committed !== undefined) {
       const { projectId, pathParams } = command;
-      this.logger.info({ projectId, meetingId: pathParams['meetingId'] }, command.committed);
+      this.logger.info({ projectId, ...pathParams }, command.committed);
     }
     return { status, headers, body };
   }

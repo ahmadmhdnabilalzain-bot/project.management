@@ -3,26 +3,15 @@
  * who may resubmit see it in My Work until a new revision is sent or the record is withdrawn.
  */
 import type { Principal } from '@pm/policy';
-import {
-  and,
-  desc,
-  eq,
-  inArray,
-  isNull,
-  notInArray,
-  or,
-  sql,
-  type AnyColumn,
-  type SQL,
-} from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, notInArray, or, sql } from 'drizzle-orm';
 import {
   locationNodes,
   submittalRevisions,
   submittals,
 } from '../../../platform/database/schema/index.js';
 import { exactInstant } from '../../../platform/http/cursor/instant-position.js';
-import type { WorkQuery, WorkSource } from '../../platform/notifications/ports.js';
-import { endOfDubaiDay } from './domain/review-due.js';
+import { dueAtEndOfDay, placedWithin } from '../../platform/notifications/my-work/due-day.js';
+import type { WorkSource } from '../../platform/notifications/ports.js';
 import { submittalAccess } from './submittal.access.js';
 import { sentBackTo } from './submittal.repository.js';
 import { SUBMITTAL_RECORD_TYPE } from './submittal.schema.js';
@@ -34,29 +23,6 @@ import { SUBMITTAL_RECORD_TYPE } from './submittal.schema.js';
  */
 function asActive({ suspended: _suspended, ...principal }: Principal): Principal {
   return principal;
-}
-
-/** The end of the day in the UAE, written as every due instant of My Work is. */
-const dueInstant = (day: string): string => endOfDubaiDay(day).toISOString().replace('Z', '000Z');
-
-/**
- * The part of the order of My Work that a resubmission date decides, over the date itself: the end
- * of a day in the UAE sorts as the day does.
- */
-function placedWithin(
-  day: SQL.Aliased<string | null> | AnyColumn,
-  id: AnyColumn | SQL.Aliased<string>,
-  { after, dueBy }: Pick<WorkQuery, 'after' | 'dueBy'>,
-): SQL | undefined {
-  const instant = sql`((${day} + time '23:59:59') at time zone 'Asia/Dubai')`;
-  const due = dueBy === undefined ? undefined : sql`${instant} <= ${dueBy}::timestamptz`;
-  if (after === undefined) return due;
-  if (after.dueAt === null) return and(due, sql`${day} is null and ${id} > ${after.id}`);
-  const at = sql`${after.dueAt}::timestamptz`;
-  return and(
-    due,
-    sql`(${day} is null or ${instant} > ${at} or (${instant} = ${at} and ${id} > ${after.id}))`,
-  );
 }
 
 export const returnedSubmittals: WorkSource = {
@@ -128,7 +94,7 @@ export const returnedSubmittals: WorkSource = {
       recordType: SUBMITTAL_RECORD_TYPE,
       recordId: row.recordId,
       kind: row.state === 'rejected' ? 'resubmitRejected' : 'resubmitReturned',
-      dueAt: row.dueOn === null ? null : dueInstant(row.dueOn),
+      dueAt: row.dueOn === null ? null : dueAtEndOfDay(row.dueOn),
       createdAt: row.createdAt,
       actionable: access.maySubmit({ ...row, id: row.recordId }),
     }));

@@ -21,6 +21,9 @@ import {
   NotMinutesIssuerError,
   ProjectNotFoundError,
 } from '../site.errors.js';
+import { siteDate } from '../weather/weather-days.js';
+import { toAction } from '../actions/action.view.js';
+import type { ActionsRepository } from '../actions/actions.repository.js';
 import { assertProject } from '../meetings/meeting-reader.js';
 import type { MeetingRepository, MeetingRow, SeriesRow } from '../meetings/meeting.repository.js';
 import { mayIssueMinutes, mayWriteMinutes } from './minutes.access.js';
@@ -38,6 +41,8 @@ export interface MinutesDependencies {
   readonly numbering: Pick<NumberingService, 'allocateNumber'>;
   readonly shortCodes: Pick<PartyShortCodes, 'issue'>;
   readonly audit: Pick<AuditWriter, 'record'>;
+  readonly actions: Pick<ActionsRepository, 'carried'>;
+  readonly now: () => Date;
 }
 
 export interface MinutesTarget {
@@ -255,7 +260,15 @@ export class MinutesService {
     const mayGive =
       mayIssueMinutes(principal, projectId) &&
       (await this.runsSeriesOf(tx, projectId, row, principal.orgId));
-    return presentMinutes(this.deps.minutes, tx, row, { mayGive });
+    return presentMinutes(this.deps.minutes, tx, row, {
+      today: await this.today(tx, projectId),
+      mayGive,
+    });
+  }
+
+  private async today(tx: TenantTransaction, projectId: string): Promise<string> {
+    const { timeZone } = await this.deps.settings.find(tx, projectId);
+    return siteDate(this.deps.now(), timeZone);
   }
 
   private async assertNotIssued(tx: TenantTransaction, target: MinutesTarget): Promise<void> {
@@ -280,6 +293,16 @@ export class MinutesService {
       (await this.deps.meetings.originates(tx, meeting.seriesId, principal.orgId));
     const draft =
       writes && row === undefined ? await this.deps.minutes.draft(tx, meetingId) : undefined;
+    const today = await this.today(tx, projectId);
+    const carried = await this.deps.actions.carried(tx, principal.orgId, meeting);
+    const names = await this.deps.minutes.companyNames(
+      tx,
+      carried.flatMap((action) => [
+        action.assigneeOrgId,
+        action.checkOrgId,
+        ...(action.forOrgId ? [action.forOrgId] : []),
+      ]),
+    );
     const actions: MinutesCommand[] = [];
     if (writes && taking.active && row === undefined && isWritableIn(meeting.status)) {
       actions.push(draft === undefined ? 'startDraft' : 'editDraft');
@@ -291,6 +314,7 @@ export class MinutesService {
       meetingId,
       draft: draft === undefined ? null : { rowVersion: draft.rowVersion, items: draft.items },
       issued: row === undefined ? null : await this.present(tx, principal, projectId, row),
+      carriedActions: carried.map((action) => toAction(action, names, today)),
       actions,
     };
   }

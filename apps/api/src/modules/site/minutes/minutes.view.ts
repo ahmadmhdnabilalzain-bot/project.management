@@ -1,14 +1,15 @@
 import type { IssuedMinutesResponse, MinuteItemInput, NoCopyReason } from '@pm/contracts';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import { companyOf, toAction } from '../actions/action.view.js';
 import { companiesOf } from './domain/standing.js';
-import type { ActionRow, MinutesRepository, MinutesRow } from './minutes.repository.js';
+import type { MinutesRepository, MinutesRow } from './minutes.repository.js';
 
 /** One issued version as the scope of the transaction shows it, with the names it prints. */
 export async function presentMinutes(
   minutes: MinutesRepository,
   tx: TenantTransaction,
   row: MinutesRow,
-  { mayGive }: { readonly mayGive: boolean },
+  { today, mayGive }: { readonly today: string; readonly mayGive: boolean },
 ): Promise<IssuedMinutesResponse> {
   const items = await minutes.items(tx, row.id);
   const attendees = await minutes.attendees(tx, row.id);
@@ -31,24 +32,6 @@ export async function presentMinutes(
       ...(a.forOrgId ? [a.forOrgId] : []),
     ]),
   ]);
-  const company = (id: string) => names.get(id) ?? { nameEn: '', nameAr: null };
-  const action = (found: ActionRow) => ({
-    id: found.id,
-    ref: found.ref,
-    meetingId: found.meetingId,
-    textEn: found.textEn,
-    textAr: found.textAr,
-    organisationId: found.assigneeOrgId,
-    organisationName: company(found.assigneeOrgId),
-    forOrganisationName: found.forOrgId === null ? null : company(found.forOrgId),
-    personName: found.assigneeName,
-    dueOn: found.dueOn,
-    checkOrganisationId: found.checkOrgId,
-    checkOrganisationName: company(found.checkOrgId),
-    checkOn: found.checkOn,
-    hasCost: found.hasCost,
-    status: found.status as 'open',
-  });
   return {
     id: row.id,
     meetingId: row.meetingId,
@@ -61,13 +44,13 @@ export async function presentMinutes(
     issuedAt: row.issuedAt.toISOString(),
     attendees: attendees.map((attendee) => ({
       organisationId: attendee.organisationId,
-      organisationName: company(attendee.organisationId),
+      organisationName: companyOf(names, attendee.organisationId),
       personName: attendee.personName,
       attendance: attendee.attendance as IssuedMinutesResponse['attendees'][number]['attendance'],
     })),
     withoutCopy: noCopies.map((entry) => ({
       organisationId: entry.organisationId,
-      organisationName: company(entry.organisationId),
+      organisationName: companyOf(names, entry.organisationId),
       reason: entry.reason as NoCopyReason,
       mayGive: mayGive && standings.get(entry.organisationId)?.standing === 'active',
     })),
@@ -83,7 +66,7 @@ export async function presentMinutes(
         contractualFlag: item.contractualFlag,
         visibility: item.visibility as MinuteItemInput['visibility'],
         hasCost: item.hasCost,
-        action: found === undefined ? null : action(found),
+        action: found === undefined ? null : toAction(found, names, today),
       };
     }),
   };

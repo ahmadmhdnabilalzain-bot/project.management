@@ -13,6 +13,7 @@ import { contractDateAdjustedV1 } from './contract/contract-date-adjusted.v1.js'
 import { contractPartyChangedV1 } from './contract/contract-party-changed.v1.js';
 import { progressEntryRecordedV1 } from './progress/progress-entry-recorded.v1.js';
 import { progressNodeCertifiedV1 } from './progress/progress-node-certified.v1.js';
+import { meetingActionFlaggedV1 } from './site/meeting-action-flagged.v1.js';
 import { meetingChangedV1 } from './site/meeting-changed.v1.js';
 import { meetingSeriesEndedV1 } from './site/meeting-series-ended.v1.js';
 import { meetingSeriesInvitedV1 } from './site/meeting-series-invited.v1.js';
@@ -48,6 +49,7 @@ export { documentRenderRequestedV1 } from './documents/document-render-requested
 export { participantActivatedV1 } from './tenancy/participant-activated.v1.js';
 export { blockerRaisedV1 } from './blockers/blocker-raised.v1.js';
 export { blockerStatusChangedV1 } from './blockers/blocker-status-changed.v1.js';
+export { meetingActionFlaggedV1 } from './site/meeting-action-flagged.v1.js';
 export { MEETING_CHANGES, meetingChangedV1 } from './site/meeting-changed.v1.js';
 export { meetingSeriesEndedV1 } from './site/meeting-series-ended.v1.js';
 export { meetingSeriesInvitedV1 } from './site/meeting-series-invited.v1.js';
@@ -80,6 +82,7 @@ export const EVENT_CONTRACTS: readonly EventContract[] = [
   documentRenderAgainRequestedV1,
   documentRenderRequestedV1,
   participantActivatedV1,
+  meetingActionFlaggedV1,
   meetingChangedV1,
   meetingSeriesEndedV1,
   meetingSeriesInvitedV1,
