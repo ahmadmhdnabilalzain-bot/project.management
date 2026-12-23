@@ -12,5 +12,12 @@
     "number": "ARC-SD-501",
     "revision": "B",
     "title": "Level 5 toilet core, shop drawing"
+  },
+  {
+    "file": "ARC-GA-101-C.pdf",
+    "cad": "ARC-GA-101-C.dxf",
+    "number": "ARC-GA-101",
+    "revision": "C",
+    "title": "General arrangement, typical floor L2 to L9"
   }
 ]
