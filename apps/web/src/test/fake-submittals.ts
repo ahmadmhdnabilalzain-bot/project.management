@@ -141,7 +141,8 @@ export function fakeSubmittals(server: FakeSubmittals = {}) {
     if (failure) return Promise.reject(failure);
     switch (route.operationId) {
       case listSubmittalWorkPackagesRoute.operationId: {
-        if (server.arePackagesSlow) return new Promise(() => {});
+        // Never settles: there is nothing to resolve it with.
+        if (server.arePackagesSlow) return new Promise(() => undefined);
         const all = server.packages?.[options.params?.['projectId'] ?? ''] ?? [];
         const size = server.packagePageSize ?? 200;
         const from = Number(options.query?.['cursor'] ?? 0);
