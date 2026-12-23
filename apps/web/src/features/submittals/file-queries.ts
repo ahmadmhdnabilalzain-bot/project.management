@@ -12,8 +12,8 @@ import {
   type SubmittalDetail,
   type SubmittalFileRole,
 } from '@pm/contracts';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { focusManager, noop, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { unexpectedAnswer, unlessRefused } from '../../api/answers';
 import { useApiClient } from '../../api/api-client-context';
 import type { ApiClient } from '../../api/client';
@@ -33,23 +33,54 @@ const COMPLETE_TIMEOUT_MS = 120_000;
 const filesKey = (scope: ProjectScope, projectId: string) =>
   [...projectQueryKeys.detail(scope, projectId), 'submittals', 'files'] as const;
 
+/** The files of one revision. Each part of the page that shows them shares one answer. */
 export function useRevisionFiles(scope: ProjectScope, projectId: string, revisionId: string) {
+  const { queryKey, ask } = useFileList(scope, projectId, revisionId);
+  const query = useQuery<AttachmentResponse[]>({ queryKey, queryFn: ask(false) });
+  return { ...query, data: unlessRefused(query.data, query.error) };
+}
+
+/**
+ * Reads the list again while a file is being checked. Called once for a page, and marked as asked
+ * by a timer: a screen nobody attends must not keep its session alive.
+ */
+export function useWatchChecks(scope: ProjectScope, projectId: string, revisionId: string) {
+  const queries = useQueryClient();
+  const { queryKey, ask } = useFileList(scope, projectId, revisionId);
+  const { data } = useRevisionFiles(scope, projectId, revisionId);
+  const isChecking = data?.some((file) => file.status === 'quarantined') === true;
+  const askAgain = useEffectEvent(() => {
+    // A hidden tab asks nothing: coming back to it asks.
+    if (!focusManager.isFocused()) return;
+    // The failure, if any, lands in the query's state like any other.
+    void queries.query({ queryKey, queryFn: ask(true), staleTime: 0 }).catch(noop);
+  });
+  useEffect(() => {
+    if (!isChecking) return undefined;
+    const timer = setInterval(() => {
+      askAgain();
+    }, CHECK_POLL_MS);
+    return () => {
+      clearInterval(timer);
+    };
+  }, [isChecking, revisionId]);
+}
+
+function useFileList(scope: ProjectScope, projectId: string, revisionId: string) {
   const client = useApiClient();
-  const query = useQuery<AttachmentResponse[]>({
-    queryKey: [...filesKey(scope, projectId), revisionId],
-    refetchInterval: (current) =>
-      current.state.data?.some((file) => file.status === 'quarantined') ? CHECK_POLL_MS : false,
-    queryFn: async ({ signal }): Promise<AttachmentResponse[]> => {
+  const ask =
+    (isBackground: boolean) =>
+    async ({ signal }: { readonly signal: AbortSignal }): Promise<AttachmentResponse[]> => {
       const { data, status } = await client.call(listAttachmentsRoute, {
         signal,
         params: { projectId },
         query: { recordType: REVISION_RECORD_TYPE, recordId: revisionId, limit: '200' },
+        isBackground,
       });
       if (status !== 200) throw unexpectedAnswer(listAttachmentsRoute.operationId, status);
       return data.items;
-    },
-  });
-  return { ...query, data: unlessRefused(query.data, query.error) };
+    };
+  return { queryKey: [...filesKey(scope, projectId), revisionId], ask };
 }
 
 /** Says what a file of the draft is, on the submittal as it stands now. */

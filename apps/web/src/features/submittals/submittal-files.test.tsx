@@ -78,7 +78,7 @@ describe('files on a submittal', () => {
     await open({ records: [draft()], files: [SHEET, EXTRA] });
     expect((await screen.findAllByText('tile-data-sheet.pdf')).length).toBeGreaterThan(0);
     expect(screen.getByText('Data sheet', { selector: 'span' })).toBeInTheDocument();
-    expect(screen.getByText('Ready')).toBeInTheDocument();
+    expect(screen.getByText('Passed the safety check')).toBeInTheDocument();
     expect(
       screen.getByRole('heading', { name: 'Uploaded, not part of this submittal' }),
     ).toBeInTheDocument();
