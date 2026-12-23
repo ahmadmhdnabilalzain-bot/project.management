@@ -3,7 +3,7 @@
  * screen draws in "sheet units", in which the shorter side of the page is 1000, so that line
  * widths and letter heights follow the paper and not the zoom.
  */
-import { MARKUP_UNIT, type MarkupAnnotation } from '@pm/contracts';
+import { MARKUP_DRAWING, MARKUP_UNIT, type MarkupAnnotation } from '@pm/contracts';
 
 export type Point = readonly [number, number];
 export type Rect = readonly [number, number, number, number];
@@ -13,7 +13,7 @@ export interface SheetSize {
   readonly height: number;
 }
 
-const SHORT_SIDE = 1_000;
+const SHORT_SIDE = MARKUP_DRAWING.shortSide;
 
 /** The page in sheet units; `aspect` is its width over its height. */
 export function sheetSize(aspect: number): SheetSize {
@@ -28,7 +28,7 @@ const clamp = (value: number, min = 0, max = MARKUP_UNIT) => Math.min(max, Math.
 export function toRecord(
   client: { readonly x: number; readonly y: number },
   box: {
-    readonly left: number;
+    readonly left: number; // physical-direction-ok: a box on the screen, as the browser measures it
     readonly top: number;
     readonly width: number;
     readonly height: number;

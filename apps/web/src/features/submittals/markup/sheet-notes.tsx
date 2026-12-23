@@ -6,6 +6,13 @@ import { useMarkup } from './provider';
 import { COLOUR } from './shapes';
 
 const percent = (value: number) => `${String((value / MARKUP_UNIT) * 100)}%`;
+/** A point of the paper as a position. The paper never mirrors, so neither does this. */
+const onPaper = (x: number, y: number) => ({
+  left: percent(x), // physical-direction-ok: a place on the paper
+  top: percent(y),
+});
+/** The corner of a pin that points at its place. */
+const PIN_TIP = 'rounded-full rounded-bl-none'; // physical-direction-ok: the tip stays on the paper
 
 export function SheetNotes({
   fileId,
@@ -22,7 +29,7 @@ export function SheetNotes({
   const markup = useMarkup();
   const { t } = useTranslation('document-control');
   if (!markup) return null;
-  const { writing } = markup;
+  const { writing } = markup.note;
   const comments = markup.comments.filter(
     (comment) => comment.anchor?.fileId === fileId && comment.anchor.page === page,
   );
@@ -39,19 +46,21 @@ export function SheetNotes({
             aria-hidden="true"
             data-testid="comment-pin"
             title={comment.body}
-            className={`absolute flex size-7 -translate-y-full items-center justify-center rounded-full rounded-bl-none border-2 border-paper text-xs font-medium text-paper shadow-elev-2 ${
+            className={`absolute flex size-7 -translate-y-full items-center justify-center ${PIN_TIP} border-2 border-paper text-xs font-medium text-paper shadow-elev-2 ${
               isDrawing ? 'pointer-events-none' : ''
             }`}
             style={{
-              left: percent(comment.anchor.x),
-              top: percent(comment.anchor.y),
+              ...onPaper(comment.anchor.x, comment.anchor.y),
               backgroundColor: COLOUR[comment.colour],
             }}
             onClick={() => {
-              document
-                .getElementById(`comment-${comment.commentId}`)
-                ?.scrollIntoView({ block: 'nearest' });
-              document.getElementById(`comment-${comment.commentId}`)?.focus();
+              // In the full window the list is the one beside the sheet, not the page's.
+              const inWindow = document.querySelector('[data-expanded]');
+              const entry = inWindow
+                ? document.getElementById(`expanded-comment-${comment.commentId}`)
+                : document.getElementById(`comment-${comment.commentId}`);
+              entry?.scrollIntoView({ block: 'nearest' });
+              entry?.focus();
             }}
           >
             {comment.number}
@@ -72,8 +81,7 @@ export function SheetNotes({
             data-testid="comment-target"
             className="absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-paper"
             style={{
-              left: percent(writing.anchor.x),
-              top: percent(writing.anchor.y),
+              ...onPaper(writing.anchor.x, writing.anchor.y),
               backgroundColor: COLOUR[colour],
             }}
           />

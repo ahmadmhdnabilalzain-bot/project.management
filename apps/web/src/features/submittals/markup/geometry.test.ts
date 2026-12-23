@@ -14,7 +14,7 @@ import {
   type Point,
 } from './geometry';
 
-const box = { left: 100, top: 50, width: 800, height: 400 };
+const box = { left: 100, top: 50, width: 800, height: 400 }; // physical-direction-ok: a box on the screen, as the browser measures it
 const rect: MarkupAnnotation = {
   page: 1,
   kind: 'rectangle',
@@ -32,7 +32,7 @@ describe('a place on the screen', () => {
   });
 
   it('is the same at any zoom', () => {
-    const zoomed = { left: -1_500, top: -750, width: 3_200, height: 1_600 };
+    const zoomed = { left: -1_500, top: -750, width: 3_200, height: 1_600 }; // physical-direction-ok: a box on the screen, as the browser measures it
     expect(toRecord({ x: 100, y: 50 }, zoomed)).toEqual(toRecord({ x: 500, y: 250 }, box));
   });
 });

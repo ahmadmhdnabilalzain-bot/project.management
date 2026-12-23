@@ -31,6 +31,9 @@ export interface MarkupServer {
   isDecided: boolean;
   /** Set to make the next saves fail: 401 for a lost session, 409 for a conflict. */
   failWith: number | undefined;
+  /** How long a new comment takes to be answered, and whether it is then refused. */
+  commentDelayMs: number;
+  failComments: boolean;
 }
 
 export function sealedLayer(document: MarkupDocument, changes: Partial<MarkupLayer> = {}) {
@@ -63,6 +66,8 @@ export async function serveMarkup(
     sealed: [],
     isDecided: false,
     failWith: undefined,
+    commentDelayMs: 0,
+    failComments: false,
     ...initial,
   };
   const [underReview] = submittals(language);
@@ -161,6 +166,8 @@ export async function serveMarkup(
       }
       if (pathname.endsWith('/comments')) {
         if (method === 'POST') {
+          await new Promise((done) => setTimeout(done, server.commentDelayMs));
+          if (server.failComments) return fail(500);
           const body = createReviewCommentRequestSchema.parse(request.postDataJSON());
           const comment: ReviewComment = {
             commentId: id(`0d0${String(server.comments.length + 10)}`),

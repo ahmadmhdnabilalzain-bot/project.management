@@ -3,10 +3,9 @@
  * the tool in hand. The sheet, the list beside it and the decision all read from here.
  */
 import {
+  MARKUP_LIMITS,
   MARKUP_UNIT,
   type AttachmentResponse,
-  type CommentAnchor,
-  type MarkupAnnotation,
   type MarkupColour,
   type MarkupLayer,
   type ReviewComment,
@@ -18,8 +17,10 @@ import { useSignedInUser } from '../../auth/session-context';
 import { useRevisionFiles } from '../file-queries';
 import type { DraftSnapshot, DraftStore } from './draft-store';
 import { useCommentCommands, useComments, useLayers } from './queries';
+import { pointsLeft } from './stroke';
 import type { Tool } from './tools';
 import { useDraftStores } from './use-draft-stores';
+import { useWriting } from './use-writing';
 
 export interface FileMarks {
   readonly fileId: string;
@@ -41,24 +42,6 @@ export interface NumberedComment extends ReviewComment {
   readonly number: number;
   readonly colour: MarkupColour;
 }
-
-/** A note being typed on the sheet: a text of a mark, or a comment. */
-export type Writing =
-  | {
-      readonly kind: 'text';
-      readonly fileId: string;
-      readonly page: number;
-      readonly rect: readonly [number, number, number, number];
-      /** The mark being rewritten; absent for a new one. */
-      readonly index?: number;
-      readonly value: string;
-    }
-  | {
-      readonly kind: 'comment';
-      readonly anchor: CommentAnchor;
-      readonly comment?: ReviewComment;
-      readonly value: string;
-    };
 
 export interface Selected {
   readonly fileId: string;
@@ -85,10 +68,10 @@ export interface Markup {
   readonly setTool: (tool: Tool) => void;
   readonly selected: Selected | undefined;
   readonly select: (selected: Selected | undefined) => void;
-  readonly writing: Writing | undefined;
-  readonly write: (writing: Writing | undefined) => void;
-  /** Keeps what was written. False when it could not be taken. */
-  readonly finishWriting: () => boolean;
+  /** The note being typed, and what may be done with it. */
+  readonly note: ReturnType<typeof useWriting>;
+  /** Whether a file takes no new mark of this tool: it holds as many marks, or points, as one may. */
+  readonly isFull: (fileId: string, tool: Tool) => boolean;
   readonly commands: ReturnType<typeof useCommentCommands>;
   readonly hidden: ReadonlySet<string>;
   readonly toggle: (key: string) => void;
@@ -172,73 +155,14 @@ export function MarkupProvider(props: ProviderProps) {
 
   const [tool, setTool] = useState<Tool>('pan');
   const [selected, select] = useState<Selected>();
-  const [writing, setWriting] = useState<Writing>();
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   const [focus, setFocus] = useState<Focus>();
-  const noteKey = `pm.markup-note:${user.identityId}:${user.organisationId ?? ''}:${submittal.revisionId}`;
-
-  // A comment typed before a lost session is offered again.
-  const [isRestored, setRestored] = useState(false);
-  if (!isRestored) {
-    setRestored(true);
-    const kept = window.sessionStorage.getItem(noteKey);
-    if (kept !== null) {
-      try {
-        setWriting(JSON.parse(kept) as Writing);
-      } catch {
-        window.sessionStorage.removeItem(noteKey);
-      }
-    }
-  }
-
-  const write = (next: Writing | undefined) => {
-    setWriting(next);
-    if (next?.kind === 'comment' && next.value !== '') {
-      window.sessionStorage.setItem(noteKey, JSON.stringify(next));
-    } else window.sessionStorage.removeItem(noteKey);
-  };
-
-  const finishWriting = (): boolean => {
-    if (!writing) return true;
-    const value = writing.value.trim();
-    if (writing.kind === 'text') {
-      const store = files.get(writing.fileId)?.store;
-      if (!store) return false;
-      const marks = store.getSnapshot().annotations;
-      const rect = [...writing.rect] as [number, number, number, number];
-      const note: MarkupAnnotation = {
-        page: writing.page,
-        kind: 'text',
-        geometry: { rect },
-        text: writing.value,
-      };
-      if (value === '') {
-        if (writing.index !== undefined) {
-          store.change(marks.filter((_, i) => i !== writing.index));
-        }
-      } else {
-        const next =
-          writing.index === undefined
-            ? [...marks, note]
-            : marks.map((mark, i) => (i === writing.index ? note : mark));
-        if (!store.change(next)) return false;
-      }
-      write(undefined);
-      return true;
-    }
-    if (value === '') return false;
-    const done = {
-      onSuccess: () => {
-        write(undefined);
-      },
-    };
-    if (writing.comment) commands.change.mutate({ comment: writing.comment, body: value }, done);
-    else {
-      const lang = /\p{Script=Arabic}/u.test(value) ? 'ar' : 'en';
-      commands.add.mutate({ body: value, lang, anchor: writing.anchor }, done);
-    }
-    return true;
-  };
+  const note = useWriting({
+    owner: `${user.identityId}:${user.organisationId ?? ''}:${submittal.revisionId}`,
+    storeOf,
+    commands,
+  });
+  const { writing } = note;
 
   const ordered = [...(comments.data?.data ?? [])].sort(
     (a, b) => a.createdAt.localeCompare(b.createdAt) || a.commentId.localeCompare(b.commentId),
@@ -275,9 +199,12 @@ export function MarkupProvider(props: ProviderProps) {
     },
     selected,
     select,
-    writing,
-    write,
-    finishWriting,
+    note,
+    isFull: (fileId, next) => {
+      const marks = files.get(fileId)?.draft?.annotations ?? [];
+      if (next === 'pan' || next === 'select' || next === 'comment') return false;
+      return marks.length >= MARKUP_LIMITS.annotations || (next === 'pen' && pointsLeft(marks) < 2);
+    },
     commands,
     hidden,
     toggle: (key) => {

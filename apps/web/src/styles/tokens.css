@@ -47,12 +47,12 @@
    * One colour for each company that marks, readable on white (at least 4.5:1).
    */
   --color-paper: #ffffff;
-  --color-markup-1: #c02617;
-  --color-markup-2: #1d5ba3;
-  --color-markup-3: #0b6b57;
+  --color-markup-1: #1d4ed8;
+  --color-markup-2: #0e7490;
+  --color-markup-3: #15803d;
   --color-markup-4: #8a5300;
   --color-markup-5: #2b3a4f;
-  --color-markup-6: #a3462f;
+  --color-markup-6: #c02617;
 
   /* Surfaces and lines */
   --color-canvas: #f4f6f8;
@@ -208,12 +208,12 @@
    * One colour for each company that marks, readable on white (at least 4.5:1).
    */
   --color-paper: #ffffff;
-  --color-markup-1: #c02617;
-  --color-markup-2: #1d5ba3;
-  --color-markup-3: #0b6b57;
+  --color-markup-1: #1d4ed8;
+  --color-markup-2: #0e7490;
+  --color-markup-3: #15803d;
   --color-markup-4: #8a5300;
   --color-markup-5: #2b3a4f;
-  --color-markup-6: #a3462f;
+  --color-markup-6: #c02617;
   --color-canvas: #0e1217;
   --color-surface: #171c24;
   --color-surface-2: #1f2630;

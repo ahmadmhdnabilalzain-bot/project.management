@@ -69,7 +69,7 @@ export function useMarkupLayer(fileId: string, aspectOf: () => number): SheetLay
     // Without a pointer, a mark is placed in the middle of what is in view and moved by the arrows.
     const at = [Math.round(centre.x * MARKUP_UNIT), Math.round(centre.y * MARKUP_UNIT)] as const;
     if (markup.tool === 'comment' && markup.canComment) {
-      markup.write({
+      markup.note.open({
         kind: 'comment',
         anchor: { fileId, page: centre.page, x: at[0], y: at[1] },
         value: '',
@@ -79,7 +79,7 @@ export function useMarkupLayer(fileId: string, aspectOf: () => number): SheetLay
     if (!canDraw || !file.draft) return false;
     const marks = file.draft.annotations;
     if (markup.tool === 'text') {
-      markup.write({
+      markup.note.open({
         kind: 'text',
         fileId,
         page: centre.page,

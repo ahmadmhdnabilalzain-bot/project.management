@@ -164,6 +164,11 @@ export function MarkHeader({
         </p>
       )}
       <SaveState file={file} />
+      {markup.isFull(fileId, markup.tool) && canDraw && (
+        <p role="alert" className="w-full text-sm font-medium text-attention">
+          {t('markup.full')}
+        </p>
+      )}
       {leave && canDecide && (
         <Button
           size="sm"

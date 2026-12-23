@@ -102,7 +102,7 @@ export function ReviewNotes({ idPrefix = '' }: { readonly idPrefix?: string }) {
           </Heading>
           {layers.map(({ file, layer }) => (
             <div key={`${file.fileId}:${layer.key}`} className="flex flex-col gap-1">
-              <label className="flex min-h-11 cursor-pointer items-center gap-2">
+              <label className="flex min-h-11 cursor-pointer flex-wrap items-center gap-x-2">
                 <input
                   type="checkbox"
                   className="size-5 shrink-0 accent-accent"
@@ -116,10 +116,10 @@ export function ReviewNotes({ idPrefix = '' }: { readonly idPrefix?: string }) {
                   className="size-3 shrink-0 rounded-full"
                   style={{ backgroundColor: COLOUR[layer.colour] }}
                 />
-                <span className="font-medium">
+                <span className="font-medium whitespace-nowrap">
                   <bdi>{layer.name}</bdi>
                 </span>
-                <span className="text-sm text-text-muted">
+                <span className="text-sm whitespace-nowrap text-text-muted">
                   {t('markup.markCount', { count: layer.marks.length })}
                   {!layer.isSealed && ` · ${t('markup.notSent')}`}
                 </span>
@@ -268,7 +268,7 @@ function Comment({
               icon={<PencilIcon />}
               onClick={() => {
                 markup.reveal(anchor.fileId, anchor.page, [anchor.x, anchor.y]);
-                markup.write({ kind: 'comment', anchor, comment, value: comment.body });
+                markup.note.open({ kind: 'comment', anchor, comment, value: comment.body });
               }}
             />
           )}

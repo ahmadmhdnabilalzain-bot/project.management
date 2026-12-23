@@ -6,6 +6,7 @@ import type { MarkupColour, MarkupLayersResponse } from '@pm/contracts';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useReducer, useState } from 'react';
 import type { ApiClient } from '../../../api/client';
+import { holdUnsent, UNSENT_PREFIX } from '../../../api/unsent-work';
 import { DraftStore } from './draft-store';
 import { draftIo, ownDraft, type Revision } from './queries';
 
@@ -14,8 +15,18 @@ const registry = new WeakMap<object, Map<string, DraftStore>>();
 function storesOf(owner: object): Map<string, DraftStore> {
   let stores = registry.get(owner);
   if (!stores) {
-    stores = new Map();
-    registry.set(owner, stores);
+    const made = new Map<string, DraftStore>();
+    stores = made;
+    registry.set(owner, made);
+    holdUnsent({
+      send: () => Promise.all([...made.values()].map((store) => store.flush())),
+      drop: () => {
+        made.forEach((store) => {
+          store.dispose();
+        });
+        made.clear();
+      },
+    });
   }
   return stores;
 }
@@ -34,7 +45,7 @@ interface Drafted {
 
 export function useDraftStores({ client, revision, revisionId, person, files }: Drafted) {
   const stores = storesOf(useQueryClient());
-  const keyOf = (fileId: string) => `pm.markup:${person}:${revisionId}:${fileId}`;
+  const keyOf = (fileId: string) => `${UNSENT_PREFIX}:${person}:${revisionId}:${fileId}`;
   const [, changed] = useReducer((count: number) => count + 1, 0);
   const [colours, setColours] = useState<Readonly<Record<string, MarkupColour>>>({});
 

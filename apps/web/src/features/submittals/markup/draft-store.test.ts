@@ -174,3 +174,62 @@ describe('a draft', () => {
     draft.dispose();
   });
 });
+
+describe('a draft on a slow network', () => {
+  it('sends one request at a time, and never calls its own save a conflict', async () => {
+    let version = 1;
+    const write = vi.fn(
+      (document: { annotations: MarkupAnnotation[] }, rowVersion: number) =>
+        new Promise<Saved>((resolve, reject) => {
+          setTimeout(() => {
+            if (rowVersion !== version) {
+              reject(refused(409));
+              return;
+            }
+            version += 1;
+            resolve({ rowVersion: version, annotations: document.annotations });
+          }, 3_000);
+        }),
+    );
+    const draft = new DraftStore({
+      server: { rowVersion: 1, annotations: [] },
+      write,
+      read: vi.fn(),
+      storage: sessionStorage,
+      key: KEY,
+    });
+    made.push(draft);
+    const strokes = [mark(1), mark(2), mark(3)];
+    for (let count = 1; count <= strokes.length; count += 1) {
+      draft.change(strokes.slice(0, count));
+      await pause();
+    }
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(draft.getSnapshot()).toMatchObject({ state: 'saved', annotations: strokes });
+    expect(write.mock.calls.map(([, rowVersion]) => rowVersion)).toEqual([1, 2]);
+  });
+
+  it('calls a restored copy of an older version a conflict, and sends nothing', async () => {
+    sessionStorage.setItem(
+      KEY,
+      JSON.stringify({ rowVersion: 2, schema: 1, annotations: [mark(1)] }),
+    );
+    const { draft, write } = store({ rowVersion: 3, annotations: [mark(9)] });
+    expect(draft.getSnapshot()).toMatchObject({ state: 'conflict', annotations: [mark(1)] });
+    await pause();
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it('does nothing more once it is disposed', async () => {
+    const { draft, write } = store();
+    write.mockRejectedValue(new ApiError({ code: 'N', message: 'n', operation: 'p' }));
+    draft.change([mark(1)]);
+    await pause();
+    draft.dispose();
+    sessionStorage.clear();
+    await draft.flush();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(sessionStorage.getItem(KEY)).toBeNull();
+  });
+});

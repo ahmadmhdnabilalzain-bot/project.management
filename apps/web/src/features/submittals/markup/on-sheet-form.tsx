@@ -24,15 +24,11 @@ export function OnSheetForm({
     form.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [isOnThisPage]);
 
-  if (!markup?.writing || !isOnThisPage) return null;
-  const { writing, commands } = markup;
+  if (!markup?.note.writing || !isOnThisPage) return null;
+  const { commands } = markup;
+  const { writing, write, finish, discard: close, isSending } = markup.note;
   const isComment = writing.kind === 'comment';
   const error = commands.add.error ?? commands.change.error;
-  const close = () => {
-    markup.write(undefined);
-    commands.add.reset();
-    commands.change.reset();
-  };
   const percent = (value: number) => `${String((value / MARKUP_UNIT) * 100)}%`;
   // Near the right or bottom edge the form opens to the other side, so that it stays on the sheet.
   const shift = `translate(${at[0] > MARKUP_UNIT * 0.6 ? '-100%' : '0'}, ${
@@ -45,10 +41,10 @@ export function OnSheetForm({
       data-sheet-form=""
       dir={i18n.dir()}
       className="absolute z-20 flex w-72 flex-col gap-2 rounded-card border border-card-line bg-raised p-3 text-text shadow-elev-3 select-text"
-      style={{ left: percent(at[0]), top: percent(at[1]), transform: shift }}
+      style={{ left: percent(at[0]), top: percent(at[1]), transform: shift }} // physical-direction-ok: anchored to a place on the paper, which never mirrors
       onSubmit={(event) => {
         event.preventDefault();
-        markup.finishWriting();
+        finish();
       }}
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
@@ -56,7 +52,7 @@ export function OnSheetForm({
           close();
         } else if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
           event.preventDefault();
-          markup.finishWriting();
+          finish();
         }
       }}
     >
@@ -66,8 +62,10 @@ export function OnSheetForm({
         dir="auto"
         maxLength={isComment ? REVIEW_COMMENT_LIMITS.bodyLength : MARKUP_LIMITS.textLength}
         value={writing.value}
+        // What was sent cannot change while it is on its way.
+        readOnly={isComment && isSending}
         onChange={(event) => {
-          markup.write({ ...writing, value: event.target.value });
+          write({ ...writing, value: event.target.value });
         }}
       />
       {error && <CommandError error={error} />}
@@ -78,7 +76,7 @@ export function OnSheetForm({
         <Button
           type="submit"
           size="sm"
-          isLoading={commands.add.isPending || commands.change.isPending}
+          isLoading={isSending}
           disabled={
             writing.value.trim() === '' && !(writing.kind === 'text' && writing.index !== undefined)
           }

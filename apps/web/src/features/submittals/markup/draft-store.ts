@@ -79,6 +79,7 @@ export class DraftStore {
   private timer: ReturnType<typeof setTimeout> | undefined;
   private sending: Promise<void> | undefined;
   private failures = 0;
+  private isDisposed = false;
   private readonly listeners = new Set<() => void>();
   private readonly warn = (event: Event) => {
     event.preventDefault();
@@ -162,7 +163,9 @@ export class DraftStore {
   /** Sends what is not sent yet, now. */
   async flush(): Promise<void> {
     clearTimeout(this.timer);
-    if (this.sending) await this.sending;
+    // Each caller that waited looks again: another one may have started the next request.
+    while (this.sending) await this.sending;
+    if (this.isDisposed) return;
     if (this.isDirty() && this.state !== 'conflict' && this.state !== 'closed') await this.send();
   }
 
@@ -198,7 +201,9 @@ export class DraftStore {
     this.set('saved');
   }
 
+  /** Ends it for good: an answer still under way changes nothing and nothing more is sent. */
   dispose(): void {
+    this.isDisposed = true;
     clearTimeout(this.timer);
     this.listeners.clear();
     window.removeEventListener('beforeunload', this.warn);
@@ -226,6 +231,10 @@ export class DraftStore {
     this.set('saving');
     this.sending = this.options.write(toDocument(sent), this.rowVersion).then(
       (saved) => {
+        if (this.isDisposed) {
+          this.sending = undefined;
+          return;
+        }
         this.failures = 0;
         this.refusal = undefined;
         this.rowVersion = saved.rowVersion;
@@ -242,7 +251,7 @@ export class DraftStore {
       },
       (error: unknown) => {
         this.sending = undefined;
-        this.fail(error);
+        if (!this.isDisposed) this.fail(error);
       },
     );
     return this.sending;

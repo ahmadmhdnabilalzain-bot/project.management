@@ -150,7 +150,7 @@
     "markCount_other": "{{count}} marks",
     "commentCount_one": "{{count}} comment",
     "commentCount_other": "{{count}} comments",
-    "place": "page {{page}}, {{place}}",
+    "place": "page {{page}}, {{place}}",
     "places": {
       "topLeft": "top left",
       "top": "top",
@@ -192,7 +192,9 @@
       "and": " and ",
       "unsaved": "Your marks or a comment are not saved yet. Finish them before recording."
     },
-    "toDecision": "Go to your decision"
+    "toDecision": "Go to your decision",
+    "full": "This file holds as many marks as it can. Delete some to draw more.",
+    "moreTools": "More drawing tools"
   },
   "steps": {
     "label": "Review steps",

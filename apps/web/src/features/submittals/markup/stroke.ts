@@ -23,6 +23,13 @@ export interface Stroke {
   hasMoved: boolean;
 }
 
+/** How many more points the strokes of a layer may hold. */
+export const pointsLeft = (marks: readonly MarkupAnnotation[]): number =>
+  marks.reduce<number>(
+    (left, mark) => left - (mark.kind === 'pen' ? mark.geometry.points.length : 0),
+    MARKUP_LIMITS.layerPoints,
+  );
+
 /** A box of `size` sheet units with its corner at a point, kept on the page. */
 export function boxAt(at: Point, size: { width: number; height: number }, aspect: number) {
   const page = sheetSize(aspect);
@@ -41,13 +48,16 @@ export function markOf(
   stroke: Stroke,
   page: number,
   tolerance: number,
+  most: number = MARKUP_LIMITS.strokePoints,
 ): MarkupAnnotation | undefined {
   const { tool, start, current } = stroke;
   if (!stroke.hasMoved) return undefined;
   if (tool === 'pen') {
-    const points = simplify(stroke.points, tolerance, MARKUP_LIMITS.strokePoints).map(
-      ([x, y]): [number, number] => [x, y],
-    );
+    const points = simplify(
+      stroke.points,
+      tolerance,
+      Math.min(most, MARKUP_LIMITS.strokePoints),
+    ).map(([x, y]): [number, number] => [x, y]);
     return points.length < 2 ? undefined : { page, kind: 'pen', geometry: { points } };
   }
   if (tool === 'arrow') {

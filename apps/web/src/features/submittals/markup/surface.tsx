@@ -18,7 +18,7 @@ import {
 import { useMarkup } from './provider';
 import { LINE, MarkShape } from './shapes';
 import { SheetNotes } from './sheet-notes';
-import { boxAt, CLICK_PX, markOf, NOTE_SIZE, REACH_PX, type Stroke } from './stroke';
+import { boxAt, CLICK_PX, markOf, NOTE_SIZE, pointsLeft, REACH_PX, type Stroke } from './stroke';
 
 export function MarkSurface({
   fileId,
@@ -69,9 +69,14 @@ export function MarkSurface({
 
   const down = (event: ReactPointerEvent) => {
     if (event.button !== 0 || !isDrawing || active.current) return;
-    // A note being typed is finished by pressing elsewhere.
-    if (markup.writing && !markup.finishWriting()) return;
     event.preventDefault();
+    // A press away from a note being typed finishes it, and is used up by that.
+    if (markup.note.writing) {
+      markup.note.finish();
+      return;
+    }
+    // A full file takes no new mark; the reason is said above the tools.
+    if (markup.isFull(fileId, tool)) return;
     // Keys such as Delete and undo then reach the sheet.
     surface.current?.closest<HTMLElement>('[role="region"]')?.focus({ preventScroll: true });
     surface.current?.setPointerCapture(event.pointerId);
@@ -124,7 +129,7 @@ export function MarkSurface({
       return;
     }
     if (now.tool === 'comment') {
-      markup.write({
+      markup.note.open({
         kind: 'comment',
         anchor: { fileId, page: page.number, x: now.current[0], y: now.current[1] },
         value: '',
@@ -135,7 +140,7 @@ export function MarkSurface({
       const dragged = rectBetween(now.start, now.current);
       const click = boxAt(now.start, NOTE_SIZE, page.aspect);
       const isBox = now.hasMoved && dragged[2] >= click[2] / 3 && dragged[3] >= click[3] / 3;
-      markup.write({
+      markup.note.open({
         kind: 'text',
         fileId,
         page: page.number,
@@ -146,7 +151,7 @@ export function MarkSurface({
     }
     // Half a screen pixel of wobble is not part of the stroke.
     const tolerance = (perPixel() / size.width) * MARKUP_UNIT * 0.6;
-    const mark = markOf(now, page.number, tolerance);
+    const mark = markOf(now, page.number, tolerance, pointsLeft(marks));
     if (mark) file.store?.change([...marks, mark]);
   };
 
@@ -159,7 +164,7 @@ export function MarkSurface({
     const index = markAt(marks, page.number, toSheet(at(event), size), size, REACH_PX * perPixel());
     const mark = index === undefined ? undefined : marks[index];
     if (index === undefined || (mark?.kind !== 'text' && mark?.kind !== 'callout')) return;
-    markup.write({
+    markup.note.open({
       kind: 'text',
       fileId,
       page: page.number,
@@ -177,7 +182,7 @@ export function MarkSurface({
   );
   const selected = markup.selected?.fileId === fileId ? markup.selected.index : undefined;
   const chosen = selected === undefined ? undefined : shown[selected];
-  const writing = markup.writing;
+  const { writing } = markup.note;
 
   return (
     <>

@@ -1,0 +1,181 @@
+import type { MarkupAnnotation } from '@pm/contracts';
+import { expect, test, type Page } from '@playwright/test';
+import { serveMarkup } from './markup-data';
+import { turnedSheet } from './sheet-fixtures';
+
+// Nothing a person drew or typed may vanish quietly, or go out under another person.
+
+const sheet = turnedSheet();
+
+test.use({ viewport: { width: 1440, height: 900 } });
+
+const surface = (page: Page) => page.getByTestId('mark-surface');
+const saveState = (page: Page) => page.getByTestId('save-state');
+const tool = (page: Page, name: string) =>
+  page.getByRole('toolbar', { name: 'Drawing tools' }).getByRole('button', { name, exact: true });
+const form = (page: Page) => page.locator('[data-sheet-form]');
+
+async function ready(page: Page) {
+  await expect(surface(page)).toBeVisible({ timeout: 20_000 });
+  await surface(page).scrollIntoViewIfNeeded();
+}
+
+async function press(page: Page, x: number, y: number, to?: [number, number]) {
+  const box = await page.locator('canvas[role="img"]').boundingBox();
+  if (!box) throw new Error('No sheet.');
+  await page.mouse.move(box.x + box.width * x, box.y + box.height * y);
+  await page.mouse.down();
+  if (to) {
+    const [u, v] = to;
+    await page.mouse.move(box.x + box.width * u, box.y + box.height * v, { steps: 6 });
+  }
+  await page.mouse.up();
+}
+
+const unsentKeys = (page: Page) =>
+  page.evaluate(() => Object.keys(sessionStorage).filter((key) => key.startsWith('pm.markup')));
+
+test('a press elsewhere sends the comment being typed, and only that', async ({ page }) => {
+  const server = await serveMarkup(page, sheet, { initial: { commentDelayMs: 1_500 } });
+  await ready(page);
+  await tool(page, 'Comment').click();
+  await press(page, 0.2, 0.2);
+  await form(page).getByRole('textbox').fill('First remark');
+  await press(page, 0.7, 0.7);
+  await press(page, 0.6, 0.6);
+  await expect(form(page).getByRole('textbox')).toHaveValue('First remark');
+  await expect(form(page)).toHaveCount(0);
+  expect(server.comments.map((comment) => comment.body)).toEqual(['First remark']);
+
+  // A refused comment keeps its words.
+  server.failComments = true;
+  await press(page, 0.3, 0.3);
+  await form(page).getByRole('textbox').fill('Second remark');
+  await press(page, 0.8, 0.8);
+  await expect(form(page).getByRole('alert')).toBeVisible();
+  await expect(form(page).getByRole('textbox')).toHaveValue('Second remark');
+  await expect(form(page)).toHaveCount(1);
+});
+
+const box = (i: number): MarkupAnnotation => ({
+  page: 1,
+  kind: 'rectangle',
+  geometry: { rect: [1_000 + i, 1_000, 2_000, 2_000] },
+});
+
+test('a full file says so, and no stroke starts', async ({ page }) => {
+  const annotations = Array.from({ length: 500 }, (_, i) => box(i));
+  const server = await serveMarkup(page, sheet, {
+    initial: { draft: { schema: 1, annotations }, version: 1 },
+  });
+  await ready(page);
+  await tool(page, 'Rectangle').click();
+  await expect(page.getByText('This file holds as many marks as it can.')).toBeVisible();
+  await press(page, 0.4, 0.4, [0.6, 0.6]);
+  await expect(page.getByTestId('mark-preview')).toHaveCount(0);
+  await expect(saveState(page)).toHaveAttribute('data-state', 'saved');
+  expect(server.saves).toEqual([]);
+});
+
+test('strokes full of points stop the pen, not the other tools', async ({ page }) => {
+  const points = Array.from({ length: 2_000 }, (_, i): [number, number] => [1_000 + i, 1_000]);
+  const stroke: MarkupAnnotation = { page: 1, kind: 'pen', geometry: { points } };
+  const annotations = Array.from({ length: 10 }, () => stroke);
+  const server = await serveMarkup(page, sheet, {
+    initial: { draft: { schema: 1, annotations }, version: 1 },
+  });
+  await ready(page);
+  await tool(page, 'Pen').click();
+  await expect(page.getByText('This file holds as many marks as it can.')).toBeVisible();
+  const canvas = await page.locator('canvas[role="img"]').boundingBox();
+  if (!canvas) throw new Error('No sheet.');
+  await page.mouse.move(canvas.x + canvas.width * 0.4, canvas.y + canvas.height * 0.4);
+  await page.mouse.down();
+  await page.mouse.move(canvas.x + canvas.width * 0.6, canvas.y + canvas.height * 0.6, {
+    steps: 6,
+  });
+  await expect(page.getByTestId('mark-preview')).toHaveCount(0);
+  await page.mouse.up();
+  await tool(page, 'Rectangle').click();
+  await expect(page.getByText('This file holds as many marks as it can.')).toHaveCount(0);
+  await press(page, 0.4, 0.4, [0.6, 0.6]);
+  await expect.poll(() => server.draft?.annotations.length).toBe(11);
+});
+
+async function signOut(page: Page) {
+  await page.getByRole('button', { name: /Account menu/ }).click();
+  await page.getByRole('button', { name: 'Sign out' }).click();
+}
+
+test('signing out sends what is unsent and leaves nothing behind', async ({ page }) => {
+  const server = await serveMarkup(page, sheet, { initial: { failWith: 503 } });
+  await ready(page);
+  await tool(page, 'Rectangle').click();
+  await press(page, 0.1, 0.1, [0.3, 0.3]);
+  await expect(saveState(page)).toHaveAttribute('data-state', 'offline');
+  // The marks are kept under the person and the company they belong to.
+  expect((await unsentKeys(page))[0]).toMatch(
+    /^pm\.markup:0190c7a1-0000-7000-8000-000000000001:[0-9a-f-]{36}:/,
+  );
+
+  const asked: string[] = [];
+  page.once('dialog', (dialog) => {
+    asked.push(dialog.message());
+    void dialog.dismiss();
+  });
+  await signOut(page);
+  await expect.poll(() => asked.length).toBe(1);
+  await expect(page).toHaveURL(/submittals/);
+  expect(await unsentKeys(page)).toHaveLength(1);
+
+  server.failWith = undefined;
+  await page.keyboard.press('Escape');
+  await signOut(page);
+  await expect(page).toHaveURL(/signed-out/);
+  expect(server.draft?.annotations).toHaveLength(1);
+  expect(await unsentKeys(page)).toEqual([]);
+  expect(asked).toHaveLength(1);
+});
+
+test('signing out anyway removes what could not be sent', async ({ page }) => {
+  await serveMarkup(page, sheet, { initial: { failWith: 503 } });
+  await ready(page);
+  await tool(page, 'Rectangle').click();
+  await press(page, 0.1, 0.1, [0.3, 0.3]);
+  await expect(saveState(page)).toHaveAttribute('data-state', 'offline');
+  page.once('dialog', (dialog) => void dialog.accept());
+  await signOut(page);
+  await expect(page).toHaveURL(/signed-out/);
+  expect(await unsentKeys(page)).toEqual([]);
+});
+
+test('the decision waits for the marks: they are sent at once, and Record waits', async ({
+  page,
+}) => {
+  const server = await serveMarkup(page, sheet, { initial: { failWith: 503 } });
+  await ready(page);
+  await tool(page, 'Rectangle').click();
+  await press(page, 0.1, 0.1, [0.3, 0.3]);
+  await expect(saveState(page)).toHaveAttribute('data-state', 'offline');
+  await page.getByRole('radio').first().check();
+  server.failWith = undefined;
+  // Without the flush the next attempt would be seconds away.
+  const asked = Date.now();
+  await page.getByRole('button', { name: 'Record decision' }).click();
+  await expect.poll(() => server.saves.length, { timeout: 1_000 }).toBe(1);
+  expect(Date.now() - asked).toBeLessThan(1_500);
+  const record = page.getByRole('dialog').getByRole('button', { name: /Record/ });
+  await expect(record).toBeEnabled();
+});
+
+test('Record is off while a comment is still being typed', async ({ page }) => {
+  await serveMarkup(page, sheet);
+  await ready(page);
+  await tool(page, 'Comment').click();
+  await press(page, 0.2, 0.2);
+  await form(page).getByRole('textbox').fill('Not sent yet');
+  await page.getByRole('radio').first().check();
+  await page.getByRole('button', { name: 'Record decision' }).click();
+  const record = page.getByRole('dialog').getByRole('button', { name: /Record/ });
+  await expect(record).toBeDisabled();
+});
