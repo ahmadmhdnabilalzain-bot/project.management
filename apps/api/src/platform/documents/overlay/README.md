@@ -81,8 +81,13 @@ right to start the other.
 
 | Process | Environment | Reach                                                          | Limits                                                              |
 | ------- | ----------- | -------------------------------------------------------------- | ------------------------------------------------------------------- |
-| qpdf    | empty       | What the worker's user can reach: it is not sandboxed further. | Deadline; address space, output of 256 MiB, CPU seconds (`prlimit`) |
-| Node    | empty       | Node's permission model: its own code to read, nothing else.   | Deadline (parent and own thread); resident memory                   |
+| qpdf    | empty       | Confined: the folder of its file, to read and write.           | Deadline; address space, output of 256 MiB, CPU seconds (`prlimit`) |
+| Node    | empty       | Confined, and Node's permission model: its own code to read.   | Deadline (parent and own thread); resident memory                   |
+
+Both, and the DXF converter, are started through `apps/api/confine/confine.pl`: the system's
+libraries to read, only the files named above, no connection, no other program, and no look at
+another process. The kernel keeps these rules; where it cannot, nothing is started
+(`docs/runbooks/background-processes.md`, "Programs that read uploaded files").
 
 Defaults: 30 s and 768 MiB for each. qpdf works in a new folder under the temporary directory,
 removed afterwards; it needs that directory writable (the chart mounts `/tmp`). Folders that a killed
@@ -94,8 +99,6 @@ larger than 256 MiB is refused.
 - Bookmarks, links and attachments of the source are not carried over.
 - A digital signature in the source becomes a picture: it does not stay valid on the new file.
 - The result is not certified PDF/A: the source usually is not.
-- qpdf has no sandbox of its own: a flaw in it would run with the API user's file and network
-  access. Run the job in a worker without network access to close this.
 - Node's permission model is not the operating system's, and does not stop the process from
   signalling others run by the same user.
 - Layer buttons of a viewer do nothing on a canonical copy: a hidden layer cannot be shown there.

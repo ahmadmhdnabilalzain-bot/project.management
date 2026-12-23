@@ -194,6 +194,9 @@ Without the call, a session ended at the provider stays usable until the API nex
 - Use `route.enabled: true` (edge TLS, plain HTTP redirected) instead of `ingress`. They are alternatives.
 - Do not add a custom SCC or `anyuid`. The chart needs none.
 - Images must be pullable from the cluster: set `image.pullSecrets`, or mirror them to the internal registry.
+- The nodes need Landlock (`landlock` in `lsm=`; RHEL 9 has it from some minor releases only, so
+  check the node), and the pod's seccomp profile must allow it. Without it, files are not processed:
+  see "Programs that read uploaded files" in `docs/runbooks/background-processes.md`.
 - DNS inside OpenShift answers on 5353 behind port 53; both are allowed by default (`networkPolicy.dnsPorts`).
 
 ## Upgrade and rollback

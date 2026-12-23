@@ -6,6 +6,7 @@
 import { spawn } from 'node:child_process';
 import { open, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { confined } from '../../process/confine.js';
 import { OverlayError, type OverlayErrorCode } from './errors.js';
 import { withFolder } from './workspace.js';
 
@@ -17,6 +18,8 @@ export interface QpdfOptions {
   /** Absolute paths: the process gets no environment, so no search path either. */
   readonly qpdfPath?: string;
   readonly prlimitPath?: string;
+  /** How the program is confined. Only a test of this wrapper puts something else here. */
+  readonly launch?: typeof confined;
   readonly signal?: AbortSignal | undefined;
 }
 
@@ -106,6 +109,7 @@ async function qpdf(
     timeoutMs,
     qpdfPath = '/usr/bin/qpdf',
     prlimitPath = '/usr/bin/prlimit',
+    launch = confined,
     signal: caller,
   } = options;
   const deadline = AbortSignal.timeout(timeoutMs);
@@ -115,7 +119,9 @@ async function qpdf(
     `--fsize=${String(maxOutputBytes)}`,
     `--cpu=${String(Math.ceil(timeoutMs / 1000))}`,
   ];
-  const command = [...limits, '--', qpdfPath, ...args];
+  // Its own folder to read and write; nothing else, no connection, no other program.
+  const inside = launch(qpdfPath, args, { write: [folder] });
+  const command = [...limits, '--', inside.command, ...inside.args];
   const exit = await run(prlimitPath, command, folder, stop, stdout).catch((cause: unknown) => {
     throw new OverlayError('FAILED', { cause });
   });

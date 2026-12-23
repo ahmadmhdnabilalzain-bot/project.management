@@ -216,6 +216,25 @@ The worker makes them (consumer `documents.render`) while the `document-control`
   `documents.render-again`; `requests` counts, six at most). Audit action:
   `submittal.documents_asked_again`.
 
+## Programs that read uploaded files
+
+`qpdf`, the PDF compositor and the DXF converter are started confined: each gets its own files and
+no connection. **The server needs Linux 5.13 or later with Landlock enabled**: `landlock` in the
+kernel's `lsm=` list (`cat /sys/kernel/security/lsm`), and a container profile that allows the
+Landlock and seccomp system calls (Docker's default does). Check a server before an installation,
+in the API image:
+
+```sh
+perl confine/confine.pl -- /usr/bin/true && echo confined
+```
+
+Where it fails, nothing that reads an upload is run:
+
+- The worker logs `CONFINEMENT_UNAVAILABLE` at start, with the reason and the jobs it holds back:
+  canonical copies, DXF conversions, and renderings (review sheets and stamped drawings). They stay
+  queued and spend no attempt. Put the server right and restart the worker.
+- The API logs the same code at start, and refuses print copies.
+
 ## The PDF of a DXF drawing
 
 The worker makes it (consumer `documents.dxf-conversion`). It is **off** unless the installation
@@ -225,7 +244,7 @@ asks for it:
   libraries under `/opt/pm-cad`. The default image has neither.
 - Set `DRAWING_CONVERSION_ENABLED=true` on the API **and** the worker. The API then accepts
   `image/vnd.dxf` uploads; the worker converts them after they pass the virus scan.
-- One file at a time per worker. The converter has its own process with no network, two minutes
+- One file at a time per worker. The converter has its own confined process (above), two minutes
   and 2 GiB of address space, beside the memory of the compositor: give the worker more than for
   copies alone.
 - A job's state, failure code and the list of what could not be drawn are in

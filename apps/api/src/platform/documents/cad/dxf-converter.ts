@@ -1,13 +1,14 @@
 /**
  * One DXF file to one PDF (`apps/api/cad-converter`), in a process of its own for each file: no
- * environment to speak of, a limit on memory, output and time. The program itself takes away its
- * network before it reads a byte.
+ * environment to speak of, a limit on memory, output and time, and only its own files, without a
+ * connection or another program (`platform/process/confine`).
  */
 import { spawn } from 'node:child_process';
 import { readFile, stat, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
+import { confined, programFolder } from '../../process/confine.js';
 import { withFolder } from '../overlay/workspace.js';
 
 export const CAD_FAILURES = [
@@ -122,21 +123,37 @@ export function createDxfConverter({
       await writeFile(join(folder, 'in.dxf'), source);
       const deadline = AbortSignal.timeout(timeoutMs);
       const stop = signal === undefined ? deadline : AbortSignal.any([signal, deadline]);
+      const python = confined(
+        pythonPath,
+        [
+          // Nothing from the environment or the user's folder is loaded, and nothing is written.
+          '-E',
+          '-s',
+          '-B',
+          scriptPath,
+          'in.dxf',
+          'out.pdf',
+          'report.json',
+          fontDirectory,
+        ],
+        {
+          // The environment of `requirements.txt` and the interpreter it was made from.
+          read: [
+            dirname(dirname(pythonPath)),
+            programFolder(pythonPath),
+            dirname(scriptPath),
+            fontDirectory,
+          ],
+          write: [folder],
+        },
+      );
       const args = [
         `--as=${String(maxAddressBytes)}`,
         `--fsize=${String(maxOutputBytes)}`,
         `--cpu=${String(Math.ceil(timeoutMs / 1000))}`,
         '--',
-        pythonPath,
-        // Nothing from the environment or the user's folder is loaded, and nothing is written.
-        '-E',
-        '-s',
-        '-B',
-        scriptPath,
-        'in.dxf',
-        'out.pdf',
-        'report.json',
-        fontDirectory,
+        python.command,
+        ...python.args,
       ];
       const exit = await run(prlimitPath, args, folder, stop).catch((cause: unknown) => {
         throw new CadError('FAILED', { cause });
