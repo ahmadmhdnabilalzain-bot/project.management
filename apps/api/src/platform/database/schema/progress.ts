@@ -140,6 +140,7 @@ export const progressWeightSet = pgTable(
     activatedAt: timestamp('activated_at', { withTimezone: true }),
     createdBy: uuid('created_by').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    rowVersion: integer('row_version').notNull().default(1),
   },
   (table) => [
     unique('progress_weight_set_scope_uq').on(table.tenantId, table.projectId, table.id),

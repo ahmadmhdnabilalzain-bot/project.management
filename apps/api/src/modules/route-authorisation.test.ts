@@ -284,6 +284,15 @@ describe('route authorisation', () => {
  */
 const STAGE_GATED_ROUTES: readonly string[] = [
   // Blockers are site records: raising one and every step of its life cycle.
+  'BaselineController.acknowledge',
+  'BaselineController.approve',
+  'BaselineController.lock',
+  'BaselineController.sendBack',
+  'BaselineController.submit',
+  'BaselineImportController.commit',
+  'BaselineImportController.create',
+  'BaselineImportController.get',
+  'BaselineImportController.validate',
   'BlockerController.acknowledge',
   'BlockerController.cancel',
   'BlockerController.confirm',

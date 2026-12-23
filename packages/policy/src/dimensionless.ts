@@ -48,6 +48,18 @@ export const TYPES_WITHOUT_DIMENSIONS = {
     permissions: ['tender_package:view', 'tender_package:create', 'tender_package:edit'],
     reason: 'A tender is read by the participants on it, not by a discipline or place.',
   },
+  progress_plan: {
+    permissions: [
+      'wbs:view',
+      'wbs:edit',
+      'schedule:view',
+      'schedule:import',
+      'schedule:baseline',
+      'baseline:approve',
+      'baseline:acknowledge',
+    ],
+    reason: 'The weights and the baseline programme are of the whole project, across every trade.',
+  },
   attendance_headcount: {
     permissions: ['attendance_headcount:view'],
     reason: 'A count of companies and trades across the whole project names no person or area.',

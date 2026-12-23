@@ -3,6 +3,7 @@ import { ProgressError } from '@pm/progress';
 import { DomainError } from '../../platform/errors/domain-error.js';
 
 const FORBIDDEN = 403;
+const NOT_FOUND = 404;
 const UNPROCESSABLE = 422;
 
 /** Reasons the progress commands refuse a request, each with its one problem code. */
@@ -20,6 +21,30 @@ export const PROGRESS_REFUSALS = {
   claimReplaced: { code: PROBLEM_CODES.progressClaimSuperseded, status: UNPROCESSABLE },
   ownEntry: { code: PROBLEM_CODES.segregationOfDuties, status: UNPROCESSABLE },
   readOnlyParty: { code: PROBLEM_CODES.forbidden, status: FORBIDDEN },
+  notApprover: { code: PROBLEM_CODES.forbidden, status: FORBIDDEN },
+  weightIncomplete: { code: PROBLEM_CODES.progressWeightIncomplete, status: UNPROCESSABLE },
+  weightNotPositive: { code: PROBLEM_CODES.progressWeightNotPositive, status: UNPROCESSABLE },
+  weightSumInvalid: { code: PROBLEM_CODES.progressWeightSumInvalid, status: UNPROCESSABLE },
+  weightSetNotDraft: { code: PROBLEM_CODES.progressWeightSetNotDraft, status: UNPROCESSABLE },
+  wbsEmpty: { code: PROBLEM_CODES.progressWbsEmpty, status: UNPROCESSABLE },
+  noMainContractor: { code: PROBLEM_CODES.progressNoMainContractor, status: UNPROCESSABLE },
+  notFound: { code: PROBLEM_CODES.notFound, status: NOT_FOUND },
+  importInvalid: { code: PROBLEM_CODES.baselineImportInvalid, status: UNPROCESSABLE },
+  importFileUnusable: { code: PROBLEM_CODES.baselineImportFileUnusable, status: UNPROCESSABLE },
+  importCommitted: { code: PROBLEM_CODES.baselineImportCommitted, status: UNPROCESSABLE },
+  noDraftBaseline: { code: PROBLEM_CODES.baselineNoDraft, status: UNPROCESSABLE },
+  baselineLocked: { code: PROBLEM_CODES.baselineLocked, status: UNPROCESSABLE },
+  baselineNotSubmitted: { code: PROBLEM_CODES.baselineNotSubmitted, status: UNPROCESSABLE },
+  baselineAlreadySubmitted: { code: PROBLEM_CODES.baselineAlreadySubmitted, status: UNPROCESSABLE },
+  baselineNotApproved: { code: PROBLEM_CODES.baselineNotApproved, status: UNPROCESSABLE },
+  baselineChanged: { code: PROBLEM_CODES.baselineChanged, status: UNPROCESSABLE },
+  baselineNoActiveWeights: { code: PROBLEM_CODES.baselineNoActiveWeights, status: UNPROCESSABLE },
+  baselineReasonRequired: { code: PROBLEM_CODES.baselineReasonRequired, status: UNPROCESSABLE },
+  baselineNotLocked: { code: PROBLEM_CODES.baselineNotLocked, status: UNPROCESSABLE },
+  baselineAlreadyAcknowledged: {
+    code: PROBLEM_CODES.baselineAlreadyAcknowledged,
+    status: UNPROCESSABLE,
+  },
 } as const satisfies Record<string, { readonly code: ProblemCode; readonly status: number }>;
 
 export type ProgressRefusal = keyof typeof PROGRESS_REFUSALS;

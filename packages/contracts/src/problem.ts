@@ -191,6 +191,44 @@ export const PROBLEM_CODES = {
   progressVerificationCommentRequired: 'PROGRESS_VERIFICATION_COMMENT_REQUIRED',
   /** 422: a hold point is not released. `params` names it and the releasing party. */
   progressHoldPointBlocked: 'PROGRESS_HOLD_POINT_BLOCKED',
+  /** 422: a parent lacks weights for some of its children. */
+  progressWeightIncomplete: 'PROGRESS_WEIGHT_INCOMPLETE',
+  /** 422: a weight is outside 1 to 10,000. */
+  progressWeightNotPositive: 'PROGRESS_WEIGHT_NOT_POSITIVE',
+  /** 422: the weights of a sibling group do not sum to 10,000. */
+  progressWeightSumInvalid: 'PROGRESS_WEIGHT_SUM_INVALID',
+  /** 422: the weight set is active or superseded and no longer changes. */
+  progressWeightSetNotDraft: 'PROGRESS_WEIGHT_SET_NOT_DRAFT',
+  /** 422: the project has no work breakdown to weigh or to plan. */
+  progressWbsEmpty: 'PROGRESS_WBS_EMPTY',
+  /** 422: the programme and its weights are the main contractor's, and the project has none. */
+  progressNoMainContractor: 'PROGRESS_NO_MAIN_CONTRACTOR',
+  /** 422: the programme file has faults; the import report lists them. */
+  baselineImportInvalid: 'BASELINE_IMPORT_INVALID',
+  /** 422: the attached file is missing, not yet scanned, refused, too large or was replaced. */
+  baselineImportFileUnusable: 'BASELINE_IMPORT_FILE_UNUSABLE',
+  /** 422: the import is already committed. */
+  baselineImportCommitted: 'BASELINE_IMPORT_COMMITTED',
+  /** 422: a weekly curve goes into a draft baseline, and the project has none. */
+  baselineNoDraft: 'BASELINE_NO_DRAFT',
+  /** 422: a locked baseline is never edited. */
+  baselineLocked: 'BASELINE_LOCKED',
+  /** 422: the step needs a baseline that was submitted and is waiting. */
+  baselineNotSubmitted: 'BASELINE_NOT_SUBMITTED',
+  /** 422: the baseline is already submitted or has its no-objection. */
+  baselineAlreadySubmitted: 'BASELINE_ALREADY_SUBMITTED',
+  /** 422: this project locks a baseline only after the consultant's no-objection. */
+  baselineNotApproved: 'BASELINE_NOT_APPROVED',
+  /** 422: the programme or the weights in force changed since it was submitted. */
+  baselineChanged: 'BASELINE_CHANGED',
+  /** 422: no weight set is in force, so the plan cannot be weighed. */
+  baselineNoActiveWeights: 'BASELINE_NO_ACTIVE_WEIGHTS',
+  /** 422: a revised baseline is locked with a reason. */
+  baselineReasonRequired: 'BASELINE_REASON_REQUIRED',
+  /** 422: receipt is recorded of a locked baseline only. */
+  baselineNotLocked: 'BASELINE_NOT_LOCKED',
+  /** 422: the company has already recorded its receipt. */
+  baselineAlreadyAcknowledged: 'BASELINE_ALREADY_ACKNOWLEDGED',
   methodNotAllowed: 'METHOD_NOT_ALLOWED',
   payloadTooLarge: 'PAYLOAD_TOO_LARGE',
   uriTooLong: 'URI_TOO_LONG',
