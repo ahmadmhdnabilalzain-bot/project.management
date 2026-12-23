@@ -122,3 +122,8 @@
     }
   }
 }
+
+/* The notice of a demo takes its own strip: the page below it still ends at the screen. */
+:root:has([data-demo-banner]) {
+  --banner-block: 2rem;
+}

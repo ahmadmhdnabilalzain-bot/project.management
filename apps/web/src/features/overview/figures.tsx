@@ -20,7 +20,7 @@ export interface Figure {
 
 function Tile({ figure, children }: { readonly figure: Figure; readonly children: ReactNode }) {
   const className = cx(
-    'flex h-full flex-col rounded-card border px-4 py-2 shadow-elev-1 transition-colors duration-(--dur-fast) ease-out md:px-5',
+    'flex h-full flex-col rounded-card border px-4 py-1.5 shadow-elev-1 transition-colors duration-(--dur-fast) ease-out md:px-5',
     // What the person has to act on stands apart, in the tone of "your turn".
     figure.isPrimary
       ? 'border-accent-line bg-accent-soft hover:border-accent'

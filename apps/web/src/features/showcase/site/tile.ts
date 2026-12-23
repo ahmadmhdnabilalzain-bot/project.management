@@ -68,7 +68,7 @@ export const tiles: readonly TileDef[] = [
         title: { en: 'Blocked work', ar: 'أعمال متوقفة' },
         value: open.length,
         line: first
-          ? { en: `First needed: waiting on ${who}`, ar: `الأكثر إلحاحًا: بانتظار ${who}` }
+          ? { en: `Next: ${who}`, ar: `التالي: ${who}` }
           : { en: 'Nothing is blocked', ar: 'لا أعمال متوقفة' },
         tone: open.length > 0 ? 'danger' : 'neutral',
       };

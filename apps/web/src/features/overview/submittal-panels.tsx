@@ -13,7 +13,7 @@ export const REGISTER_PATH = '/projects/$projectId/document-control/submittals';
 /** The states in which the next move is the holder's again. */
 export const RETURNED: readonly SubmittalState[] = ['returned', 'rejected'];
 const ROW =
-  'flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-divider px-4 py-1.5 last:border-b-0 md:px-5';
+  'flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-divider px-4 py-1 last:border-b-0 md:px-5';
 const ROW_LINK =
   'inline-flex min-h-6 items-center font-medium text-text underline-offset-4 hover:text-accent-text hover:underline max-md:min-h-11 max-md:underline';
 /** A list on the overview is a glance; the register has all of them. */

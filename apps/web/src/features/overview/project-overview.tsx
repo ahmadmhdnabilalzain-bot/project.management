@@ -207,6 +207,18 @@ export function ProjectOverview({ project }: { readonly project: ProjectDetail }
     (seesProgress && progress.isPending);
 
   const tiles = chosenTiles(side, figures);
+  const latePanel = lateElsewhere.length > 0 && (
+    <SubmittalRows
+      key="late"
+      id={PARTS.late}
+      title={t(`lateTitle.${side}`)}
+      projectId={projectId}
+      items={lateElsewhere}
+      showHolder
+      allTo={{ view: 'all', state: IN_REVIEW }}
+      emptyText=""
+    />
+  );
   const main = [
     back.length > 0 && (
       <ReturnedRows key="returned" id={PARTS.returned} projectId={projectId} rows={back} />
@@ -223,18 +235,7 @@ export function ProjectOverview({ project }: { readonly project: ProjectDetail }
         emptyText={t('document-control:submittals.nothingWaitingTitle')}
       />
     ),
-    lateElsewhere.length > 0 && (
-      <SubmittalRows
-        key="late"
-        id={PARTS.late}
-        title={t(`lateTitle.${side}`)}
-        projectId={projectId}
-        items={lateElsewhere}
-        showHolder
-        allTo={{ view: 'all', state: IN_REVIEW }}
-        emptyText=""
-      />
-    ),
+    side !== 'contractor' && latePanel,
     progress.data && showsProgress && (
       <ProgressPanel key="progress" id={PARTS.progress} overview={progress.data} />
     ),
@@ -248,9 +249,12 @@ export function ProjectOverview({ project }: { readonly project: ProjectDetail }
         drawings={drawings.data.data}
       />
     ),
-    register.data?.isComplete && register.data.rows.length > 0 && (
-      <StatesPanel key="states" projectId={projectId} rows={register.data.rows} />
-    ),
+    side === 'contractor'
+      ? latePanel
+      : register.data?.isComplete &&
+        register.data.rows.length > 0 && (
+          <StatesPanel key="states" projectId={projectId} rows={register.data.rows} />
+        ),
   ].filter(Boolean);
 
   return (
