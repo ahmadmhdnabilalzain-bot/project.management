@@ -1,5 +1,5 @@
 import { days, seed, type TileDef } from '../define-tile';
-import { uaeToday } from '../seed';
+import { resolveSeed, uaeToday } from '../seed';
 import { worksSaturday } from '../working-days';
 import { allActions, type Action } from './model';
 
@@ -26,11 +26,17 @@ interface Rfis {
   readonly rfis: readonly { readonly status: string; readonly response_due_day: number }[];
 }
 
+/** The meetings on the days the pages show them: the weekly one is moved to its Tuesday. */
+async function operations(): Promise<Operations | undefined> {
+  const data = await seed<Operations>(OPERATIONS);
+  return data && (resolveSeed(data, uaeToday(), String) as Operations);
+}
+
 /** The same list, with the same states, as the actions page: the two must never disagree. */
 async function actions(): Promise<readonly Action[] | undefined> {
   const [own, data, parties] = await Promise.all([
     seed<FollowUps>(OWN),
-    seed<Operations>(OPERATIONS),
+    operations(),
     seed<Parties>(PARTIES),
   ]);
   if (!own || !data || !parties) return undefined;
@@ -55,7 +61,7 @@ export const tiles: readonly TileDef[] = [
     page: 'minutes',
     sides: ['client'],
     load: async () => {
-      const [data, all] = await Promise.all([seed<Operations>(OPERATIONS), actions()]);
+      const [data, all] = await Promise.all([operations(), actions()]);
       const held = (data?.meetings ?? []).flatMap((one) =>
         one.held_day !== null && one.held_day <= 0 ? [{ ...one, held_day: one.held_day }] : [],
       );
