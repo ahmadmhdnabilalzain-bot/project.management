@@ -27,7 +27,11 @@ import { currentTenantId } from '../../../platform/database/schema/current-tenan
 import { organisations } from '../../../platform/database/schema/organisations.js';
 import { tenants } from '../../../platform/database/schema/tenants.js';
 import { users } from '../../../platform/database/schema/users.js';
-import { grtChildPolicies, grtWritePolicies } from '../../../platform/grants/grt-table.js';
+import {
+  grtChildPolicies,
+  grtCopyReadsOnlyPolicies,
+  grtWritePolicies,
+} from '../../../platform/grants/grt-table.js';
 import { INTERNAL_STEP_KEYS } from '../submittals/domain/review-chain.js';
 import { ENDED_STATES } from '../submittals/domain/review-view.js';
 import {
@@ -182,6 +186,10 @@ function sealedPolicies(
       { ...table, parentId: table.submittalRevisionId },
       SUBMITTAL_REVISION_RECORD_TYPE,
     ),
+    ...grtCopyReadsOnlyPolicies(table, {
+      type: SUBMITTAL_REVISION_RECORD_TYPE,
+      id: table.submittalRevisionId,
+    }),
     pgPolicy('sealed_released', {
       as: 'restrictive',
       for: 'select',

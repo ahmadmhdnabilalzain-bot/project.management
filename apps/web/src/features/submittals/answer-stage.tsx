@@ -1,20 +1,21 @@
 import type { SubmittalDetail, SubmittalReviewSheet } from '@pm/contracts';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, PHONE_QUERY, useMediaQuery } from '../../components/ui';
+import { Button, PHONE_QUERY, Skeleton, useMediaQuery } from '../../components/ui';
 import { useSignedInUser } from '../auth/session-context';
 import { answerOf, documentsOf } from './answer';
 import { stampedKind } from './answer-documents';
 import { opensFiles, useRevisionFiles } from './file-queries';
 import { FileView } from './file-view';
+import { useReviewMarks } from './review-marks';
 
 type Ready = SubmittalReviewSheet & { readonly file: NonNullable<SubmittalReviewSheet['file']> };
 const isReady = <T extends SubmittalReviewSheet>(entry: T): entry is T & Ready =>
   entry.file !== null;
 
 /**
- * The viewer of the page once there is an answer: the stamped file first, the file as it was sent
- * and the review sheet one click away. Anything else is shown by the usual stage, `children`.
+ * The viewer of the page once there is an answer: the marked sheet first when the review marked
+ * it, else the stamped file; the others and the review sheet one click away. Anything else is shown by the usual stage, `children`.
  */
 export function AnswerStage({
   projectId,
@@ -38,7 +39,12 @@ export function AnswerStage({
   // A role that opens no file of the record keeps the statement of the usual stage.
   const mayOpen = opensFiles(useRevisionFiles(user, projectId, submittal.revisionId));
   const main = mayOpen ? answered.find((entry) => entry.stepId === answer?.stepId) : undefined;
-  const shownId = chosenId ?? main?.file.attachmentId;
+  // The marked sheet comes first: the stamped file does not carry the marks.
+  const review = useReviewMarks(main?.sourceAttachmentId);
+  const hasMarks = review.marks + review.comments > 0;
+  const first = hasMarks ? main?.sourceAttachmentId : main?.file.attachmentId;
+  const shownId = chosenId ?? first;
+  const isPhone = useMediaQuery(PHONE_QUERY);
 
   // The decision whose documents the switch offers: that of the file shown, else the answer.
   const of =
@@ -67,7 +73,11 @@ export function AnswerStage({
       },
       {
         id: stamp.sourceAttachmentId,
-        label: t('submittals.answer.asSent'),
+        label: t(
+          hasMarks && stamp.sourceAttachmentId === main?.sourceAttachmentId
+            ? 'submittals.answer.withMarks'
+            : 'submittals.answer.asSent',
+        ),
         isShown: shownId === stamp.sourceAttachmentId,
       },
     );
@@ -109,7 +119,9 @@ export function AnswerStage({
           )}
         </div>
       )}
-      {generated ? (
+      {chosenId === undefined && review.isPending ? (
+        <Skeleton />
+      ) : generated ? (
         <Generated
           key={generated.file.attachmentId}
           projectId={projectId}
@@ -119,7 +131,8 @@ export function AnswerStage({
       ) : elsewhere && shownId ? (
         <Earlier projectId={projectId} revisionId={elsewhere} fileId={shownId} />
       ) : (
-        children(shownId)
+        // As before the marks, a phone fetches a drawing only when it is asked for.
+        children(isPhone && chosenId === undefined && hasMarks ? undefined : shownId)
       )}
     </div>
   );
