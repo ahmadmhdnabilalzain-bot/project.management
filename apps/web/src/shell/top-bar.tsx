@@ -5,6 +5,7 @@ import { useLanguage } from '../i18n/use-language';
 import { MobileNav } from './mobile-nav';
 import { ProjectSwitcher } from './project-switcher';
 import { useProjects, useShownProject } from './projects';
+import { SwitchPerson } from './switch-person';
 import { useProjectId } from './use-project-id';
 import { UserMenu } from './user-menu';
 
@@ -46,7 +47,10 @@ export function TopBar() {
           error={error}
         />
       </div>
-      <UserMenu />
+      <div className="flex items-center gap-2">
+        <SwitchPerson />
+        <UserMenu />
+      </div>
     </header>
   );
 }

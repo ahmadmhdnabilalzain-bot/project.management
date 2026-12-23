@@ -33,10 +33,9 @@ async function choose(page: Page, who: Card) {
   await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible();
 }
 
-/** The account menu's "Sign out" leads straight back to the cards. */
-async function changeSides(page: Page, name: string) {
-  await page.getByRole('button', { name }).click();
-  await page.getByRole('button', { name: 'Sign out' }).click();
+/** One click, from whatever page, leads straight back to the cards. */
+async function changeSides(page: Page) {
+  await page.getByRole('button', { name: 'Switch person' }).click();
   await expect(cards(page)).toBeVisible();
 }
 
@@ -91,13 +90,13 @@ test('the link, a person, the other side, and a signature, with nothing typed to
       await pdf(browser, 'Compliance statement'),
     );
     await submit(page);
-    await changeSides(page, 'Dina Karlsson');
+    await changeSides(page);
   });
 
   await test.step('the contractor’s own check passes it', async () => {
     await choose(page, 'manager');
     await passTheCheck(page);
-    await changeSides(page, 'Faris Delacroix');
+    await changeSides(page);
   });
 
   await test.step('the consultant confirms who they are, and signs', async () => {
@@ -110,7 +109,10 @@ test('the link, a person, the other side, and a signature, with nothing typed to
       signer: 'Anouk Farouk',
       confirm,
     });
-    await changeSides(page, 'Anouk Farouk');
+    // The account menu's "Sign out" leads to the cards too, not to a second page.
+    await page.getByRole('button', { name: 'Anouk Farouk' }).click();
+    await page.getByRole('button', { name: 'Sign out' }).click();
+    await expect(cards(page)).toBeVisible();
   });
 
   await test.step('the client sees the result', async () => {
