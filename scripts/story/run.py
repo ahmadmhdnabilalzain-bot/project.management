@@ -104,6 +104,7 @@ def make_environment() -> dict[str, str]:
         "STORY_S3_ROOT_KEY",
         "STORY_S3_ANCHOR_KEY",
         "STORY_OIDC_ADMIN_KEY",
+        "STORY_RENDERER_KEY",
     ):
         values[name] = secrets.token_hex(24)
     # Keycloak's default password policy is satisfied by any length; the prefix keeps it readable.
@@ -174,7 +175,8 @@ def up() -> None:
     make_certificates()
     started = time.monotonic()
     compose("build", "api", "web")
-    compose("up", "-d", "--wait", "postgres", "valkey", "session-valkey", "minio", "keycloak")
+    compose("up", "-d", "--wait", "postgres", "valkey", "session-valkey", "minio", "keycloak",
+            "renderer")
     compose("run", "--rm", "-T", "minio-setup")
     values = read_environment()
     # The role script of the development stack gives known passwords: replaced before use.

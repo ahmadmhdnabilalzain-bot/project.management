@@ -227,6 +227,15 @@ test('a consultant reviews, signs and returns, and the contractor sends a new re
     await manager.context().close();
   });
 
+  await test.step('the consultant finds it on My work', async () => {
+    await expect(async () => {
+      await engineer.goto('/');
+      await expect(
+        engineer.getByRole('region', { name: 'Waiting for you' }).getByText(`Review: ${TITLE}`),
+      ).toBeVisible({ timeout: 3_000 });
+    }).toPass({ timeout: 60_000 });
+  });
+
   await test.step('the consultant is told, and reads the file', async () => {
     await openFromBell(engineer);
     await expect(
@@ -253,6 +262,23 @@ test('a consultant reviews, signs and returns, and the contractor sends a new re
       controller.getByRole('img', { name: /tile-data-sheet|tile-compliance/ }),
     ).toBeVisible({ timeout: 60_000 });
     await picture(controller, 'story-returned');
+  });
+
+  await test.step('the contractor opens the stamped file and finds the review sheet', async () => {
+    // Both are made by the worker after the decision, which takes up to a minute.
+    const stamped = controller.getByRole('button', { name: 'Open stamped document' });
+    await expect(async () => {
+      await controller.reload();
+      await expect(stamped).toBeVisible({ timeout: 10_000 });
+    }).toPass({ timeout: 120_000 });
+    await expect(controller.getByRole('button', { name: 'Open review sheet' })).toBeVisible({
+      timeout: 60_000,
+    });
+    await stamped.click();
+    await expect(controller.getByRole('img', { name: /\.pdf/ })).toBeVisible({ timeout: 60_000 });
+    // Drawn, not only asked for.
+    await expect(controller.locator('main .animate-pulse')).toHaveCount(0, { timeout: 60_000 });
+    await picture(controller, 'story-stamped');
   });
 
   await test.step('the contractor sends a new revision', async () => {

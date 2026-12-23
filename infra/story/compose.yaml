@@ -57,6 +57,17 @@ services:
       DOCUMENT_SECRET: ${STORY_S3_DOCUMENT_KEY:?}
       ANCHOR_SECRET: ${STORY_S3_ANCHOR_KEY:?}
 
+  # Makes the review sheets and the stamped files (ADR-0017). Port 3001 is the relay's here.
+  renderer:
+    extends:
+      file: ../renderer/compose.yaml
+      service: renderer
+    environment:
+      GOTENBERG_API_BASIC_AUTH_USERNAME: story
+      GOTENBERG_API_BASIC_AUTH_PASSWORD: ${STORY_RENDERER_KEY:?}
+    ports:
+      - "127.0.0.1:3100:3000"
+
   keycloak:
     extends:
       file: ../docker/docker-compose.yml
@@ -142,6 +153,9 @@ services:
       <<: *common
       DATABASE_URL: postgres://pm_app:${STORY_DB_APP_KEY:?}@127.0.0.1:5432/pm
       WORKFLOW_TIMER_DATABASE_URL: postgres://pm_timer:${STORY_DB_TIMER_KEY:?}@127.0.0.1:5432/pm
+      RENDERER_URL: http://127.0.0.1:3100
+      RENDERER_USERNAME: story
+      RENDERER_PASSWORD: ${STORY_RENDERER_KEY:?}
       AUDIT_VERIFY_DATABASE_URL: postgres://pm_auditor:${STORY_DB_AUDITOR_KEY:?}@127.0.0.1:5432/pm
       S3_ACCESS_KEY_ID: pm_sweep_dev
       S3_SECRET_ACCESS_KEY: ${STORY_S3_SWEEP_KEY:?}

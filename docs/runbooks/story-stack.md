@@ -31,11 +31,12 @@ sign-in less than five minutes old, and the story lets the consultant's grow old
 | Service | What it is |
 | --- | --- |
 | `postgres`, `valkey`, `session-valkey`, `minio`, `keycloak` | The development stack's services, from `infra/docker` |
+| `renderer` | The render instance of `infra/renderer`: review sheets and stamped files |
 | `api`, `relay`, `worker`, `migrate` | The API image |
 | `web` | The web image |
 | `tls` | Caddy, giving https to the web, the identity provider and the object store |
 
-The services share the host network, so the ports 10000, 10443, 3000 to 3002, 5432, 6379, 6380,
+The services share the host network, so the ports 10000, 10443, 3000 to 3002, 3100, 5432, 6379, 6380,
 8080, 8443, 9000 and 9443 must be free. Linux only: Docker Desktop needs host networking
 switched on.
 
