@@ -273,7 +273,7 @@ const count = async (sql: string, values: unknown[]): Promise<number> => {
 
 describe('a consultant signs a review through the real session', () => {
   it('asks for a fresh sign-in, then signs and decides, and the signature verifies', async () => {
-    const { id, revisionId } = await waitingForConsultant();
+    const { id } = await waitingForConsultant();
     const open = await openStep('resident', id);
     const { rowVersion } = await read('resident', id);
     const ask = () =>
