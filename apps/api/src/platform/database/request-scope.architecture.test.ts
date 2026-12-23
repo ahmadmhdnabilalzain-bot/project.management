@@ -238,6 +238,8 @@ const PARTY_BINDING_FILES = [
   'platform/events/consumers/outside-effect.ts',
   // Acts as the company of its signed event, to copy a file that company added.
   'platform/documents/jobs/canonical-copy.consumer.ts',
+  // Acts as the company of its signed event, to make the PDF of a drawing that company added.
+  'platform/documents/jobs/dxf-conversion.consumer.ts',
   // Acts as the company of its signed event, which asked for the document in its own act.
   'platform/documents/jobs/document-render.consumer.ts',
   // Acts as the company the job was made for, and can only put that job back in the queue, a few
@@ -281,6 +283,7 @@ describe('who may bind a request scope', () => {
     expect(filesMatching(/file_generator/)).toEqual([
       'platform/documents/jobs/canonical-copy.consumer.ts',
       'platform/documents/jobs/document-render.consumer.ts',
+      'platform/documents/jobs/dxf-conversion.consumer.ts',
       'platform/grants/grant-roles.ts',
     ]);
   });
