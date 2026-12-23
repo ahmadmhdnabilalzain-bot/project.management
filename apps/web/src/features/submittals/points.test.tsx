@@ -15,6 +15,9 @@ import { seriousViolations } from '../../test/axe';
 import { refusal, TEST_PROJECT } from '../../test/fake-api';
 import { fakeSubmittals, submittal, type FakeSubmittals } from '../../test/fake-submittals';
 import { renderApp } from '../../test/render-app';
+import { renderUi } from '../../test/render-ui';
+import { ApiError } from '../../api/errors';
+import { CommandError } from './command-error';
 
 vi.mock('../document-control/sheet-viewer', () => ({ SheetViewer: () => null }));
 
@@ -173,6 +176,25 @@ describe('the points of the last review', () => {
     });
 
     expect(await screen.findByText('The points could not be loaded')).toBeVisible();
+  });
+
+  it('says_how_many_points_stop_a_submit', async () => {
+    const refused = new ApiError({
+      message: 'refused',
+      status: 422,
+      code: 'RESUBMISSION_ACTIONS_OPEN',
+      operation: 'submitSubmittal',
+      problem: {
+        type: 'about:blank',
+        title: 'refused',
+        status: 422,
+        code: 'RESUBMISSION_ACTIONS_OPEN',
+        params: { openCount: 3 },
+      },
+    });
+    await renderUi(<CommandError error={refused} />);
+
+    expect(await screen.findByText('3 points to answer before this is sent')).toBeVisible();
   });
 
   it('reads_in_arabic', async () => {
