@@ -1,0 +1,215 @@
+/**
+ * What waits for a person, through the real application: the engine's work items, filtered by what
+ * that person may open now, in the order to work them.
+ */
+import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { IDS } from '../grants/grants-fixture.js';
+import {
+  browsers,
+  call,
+  decide,
+  type Person,
+  run,
+  sent,
+  startWorld,
+  stopWorld,
+  users,
+} from '../support/submittal-world.js';
+
+beforeAll(startWorld);
+afterAll(stopWorld);
+
+const BASE = '/api/v1/me/work-items';
+
+interface Item {
+  readonly id: string;
+  readonly projectId: string;
+  readonly stepKey: string;
+  readonly dueAt: string | null;
+  readonly overdue: boolean;
+  readonly record: {
+    readonly id: string;
+    readonly typeLabel: string;
+    readonly reference: string;
+    readonly deepLink: string;
+  };
+}
+interface Page {
+  readonly data: Item[];
+  readonly page: { readonly nextCursor: string | null };
+}
+interface Counts {
+  readonly open: { readonly count: number; readonly capped: boolean };
+  readonly overdue: { readonly count: number; readonly capped: boolean };
+}
+
+const read = async <T>(who: Person, url: string): Promise<T> => {
+  const response = await call(who, 'GET', url);
+  expect(response.statusCode, response.body).toBe(200);
+  return response.json<T>();
+};
+const page = (who: Person, query = '') => read<Page>(who, `${BASE}${query}`);
+const counts = (who: Person) => read<Counts>(who, `${BASE}/counts`);
+const itemFor = async (who: Person, submittalId: string) =>
+  (await page(who, '?limit=100')).data.find((item) => item.record.id === submittalId);
+
+/** The engine gives no review due date yet, so a test sets one. */
+const dueAt = (submittalId: string, at: string | null) =>
+  run('update work_item set due_at = $2 where record_id = $1', [submittalId, at]);
+
+/** Every test starts with nothing waiting. */
+const clearAll = () =>
+  run(`update work_item set status = 'cancelled', closed_at = now() where status = 'open'`);
+
+describe('what waits for a person', () => {
+  it('names the record and the step, and reaches only those who hold it', async () => {
+    await clearAll();
+    const id = await sent();
+
+    const item = await itemFor('checker', id);
+    expect(item).toMatchObject({
+      projectId: IDS.projectA1,
+      stepKey: 'contractorCheck',
+      dueAt: null,
+      overdue: false,
+      record: {
+        typeLabel: 'Submittal',
+        deepLink: `/projects/${IDS.projectA1}/document-control/submittals/${id}`,
+      },
+    });
+    expect((await counts('checker')).open).toEqual({ count: 1, capped: false });
+    for (const who of ['engineer', 'resident', 'mechanical', 'rival', 'developer'] as const) {
+      expect((await page(who)).data, who).toEqual([]);
+      expect((await counts(who)).open.count, who).toBe(0);
+    }
+  });
+
+  it('moves to the next reviewer with the decision', async () => {
+    await clearAll();
+    const id = await sent();
+
+    await decide('checker', id, { outcome: 'approved' });
+
+    expect(await itemFor('checker', id)).toBeUndefined();
+    expect(await itemFor('resident', id)).toBeDefined();
+  });
+
+  it('speaks the language the screen asks for', async () => {
+    await clearAll();
+    const id = await sent();
+
+    const found = (await page('checker', '?language=ar')).data.find((i) => i.record.id === id);
+
+    expect(found?.record.typeLabel).toBe('تقديم');
+  });
+
+  it('neither lists nor counts a record the reader can no longer open', async () => {
+    await clearAll();
+    const id = await sent();
+    await decide('checker', id, { outcome: 'approved' });
+    const trades = (disciplines: 'all' | readonly string[]) =>
+      run(
+        `update project_member_roles r set abac_conditions = $2 from project_members m
+          where r.project_member_id = m.id and m.user_id = $1`,
+        [users.get('resident'), JSON.stringify({ disciplines, locations: 'all' })],
+      );
+    expect((await counts('resident')).open.count).toBe(1);
+
+    await trades(['MEP']);
+    try {
+      expect((await page('resident')).data).toEqual([]);
+      expect((await counts('resident')).open).toEqual({ count: 0, capped: false });
+    } finally {
+      await trades('all');
+    }
+  });
+
+  it('refuses a person whose membership of the company has ended', async () => {
+    await clearAll();
+    await sent();
+    const membership = (status: string) =>
+      run('update memberships set status = $2 where user_id = $1', [users.get('checker'), status]);
+
+    await membership('inactive');
+    try {
+      const response = await call('checker', 'GET', BASE);
+      expect([401, 403]).toContain(response.statusCode);
+      expect(response.body).not.toContain('contractorCheck');
+    } finally {
+      await membership('active');
+      await browsers.get('checker')?.signIn('checker');
+    }
+  });
+
+  it('puts what is overdue first, then by due date, and what has none last', async () => {
+    await clearAll();
+    const [none, later, late] = [await sent(), await sent(), await sent()];
+    await dueAt(later, '2099-01-01T00:00:00Z');
+    await dueAt(late, '2000-01-01T00:00:00Z');
+
+    const all = await page('checker');
+
+    expect(all.data.map((item) => item.record.id)).toEqual([late, later, none]);
+    expect(all.data.map((item) => item.overdue)).toEqual([true, false, false]);
+    expect((await counts('checker')).overdue).toEqual({ count: 1, capped: false });
+    const only = await page('checker', '?filter[overdue]=true');
+    expect(only.data.map((item) => item.record.id)).toEqual([late]);
+    const before = await page('checker', '?filter[dueAt.lte]=2050-01-01T00:00:00Z');
+    expect(before.data.map((item) => item.record.id)).toEqual([late]);
+  });
+
+  it('pages by a signed cursor without missing or repeating one', async () => {
+    await clearAll();
+    const ids = [await sent(), await sent(), await sent()];
+    await dueAt(ids[1] ?? '', '2030-01-01T00:00:00.000001Z');
+    await dueAt(ids[0] ?? '', '2030-01-01T00:00:00.000002Z');
+
+    const seen: string[] = [];
+    let cursor: string | null = null;
+    do {
+      const next: Page = await page('checker', `?limit=1${cursor ? `&cursor=${cursor}` : ''}`);
+      seen.push(...next.data.map((item) => item.record.id));
+      cursor = next.page.nextCursor;
+    } while (cursor !== null && seen.length < 9);
+
+    expect(seen).toEqual([ids[1], ids[0], ids[2]]);
+  });
+
+  it('refuses a cursor that is forged, another person’s or for other filters', async () => {
+    await clearAll();
+    await sent();
+    await sent();
+    const cursor = (await page('checker', '?limit=1')).page.nextCursor ?? '';
+    expect(cursor).not.toBe('');
+
+    for (const [who, query] of [
+      ['checker', `?cursor=${cursor}x`],
+      ['checker', `?cursor=${cursor}&filter[overdue]=true`],
+      ['resident', `?cursor=${cursor}`],
+    ] as const) {
+      const response = await call(who, 'GET', `${BASE}${query}`);
+      expect(response.statusCode, query).toBe(400);
+      expect(response.body).toContain('CURSOR_INVALID');
+    }
+  });
+
+  it('narrows by project and by kind of record, and tells nothing of one that is hidden', async () => {
+    await clearAll();
+    const id = await sent();
+    const ids = async (query: string) =>
+      (await page('checker', query)).data.map((item) => item.record.id);
+
+    expect(await ids(`?filter[project]=${IDS.projectA1}`)).toEqual([id]);
+    expect(await ids(`?filter[project]=${randomUUID()}`)).toEqual([]);
+    expect(await ids('?filter[recordType]=submittal')).toEqual([id]);
+    expect(await ids('?filter[recordType]=rfi')).toEqual([]);
+  });
+
+  it.each(['?limit=101', '?userId=x', '?filter[overdue]=yes', '?filter[project]=nope'])(
+    'refuses %s',
+    async (query) => {
+      expect((await call('checker', 'GET', `${BASE}${query}`)).statusCode).toBe(400);
+    },
+  );
+});

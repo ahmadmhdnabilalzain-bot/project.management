@@ -23,6 +23,8 @@ const listInterval = pollEvery(60_000);
 const updatesKey = ({ identityId, organisationId }: ProjectScope) =>
   ['updates', identityId, organisationId] as const;
 export const updateListKey = (scope: ProjectScope) => [...updatesKey(scope), 'list'] as const;
+/** My Work's own answers: something new arriving usually means it changed too. */
+export const workKey = (scope: ProjectScope) => [...updatesKey(scope), 'work'] as const;
 
 export const isForbidden = (error: unknown): boolean =>
   error instanceof ApiError && error.status === 403;
