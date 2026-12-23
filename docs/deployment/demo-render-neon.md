@@ -32,7 +32,7 @@ browser --https--> pm-demo-web        Caddy: serves the SPA, proxies /api/* (pub
                    pm-demo-api        NestJS API (private service, no public address)
                        |  pooled URL (PgBouncer, transaction mode)      \
                        v                                                 v
-                   Neon: database app                         pm-demo-valkey (Key Value)
+                   Neon: database app                         pm-demo-valkey, pm-demo-session-valkey
 
 browser --https--> pm-demo-auth       Caddy: allows only /realms/* (not /realms/master/*),
                        |                /resources/*, /.well-known/*; 404 for the rest (public)
@@ -58,10 +58,10 @@ pm-demo-api --S3 API over https--> pm-demo-files
 | `pm-demo-auth` | web service (Docker) | `0.5c-512mb` | `infra/render/auth-edge/Dockerfile`, `infra/edge/Caddyfile.auth` |
 | `pm-demo-keycloak` | private service (Docker) | `1c-2g` | `infra/render/keycloak/Dockerfile`, `infra/docker/keycloak/demo/pm-demo-realm.json` |
 | `pm-demo-worker` | background worker (Docker) | `1c-2g` | `apps/api/Dockerfile` |
-| `pm-demo-files` | web service (published image), 5 GB disk | `0.5c-512mb` | `pgsty/minio`, pinned in `render.yaml` |
+| `pm-demo-files` | web service (published image), 1 GB disk | `0.5c-512mb` | `pgsty/minio`, pinned in `render.yaml` |
 | `pm-demo-renderer` | private service (published image) | `1c-2g` | `gotenberg/gotenberg`, pinned in `render.yaml` |
-| `pm-demo-valkey` | Key Value | `256mb` | `render.yaml` |
-| `pm-demo-session-valkey` | Key Value (sessions) | `256mb` | `render.yaml` |
+| `pm-demo-valkey` | private service (published image) | `0.5c-512mb` | `valkey/valkey`, pinned in `render.yaml` |
+| `pm-demo-session-valkey` | private service (published image), sessions | `0.5c-512mb` | the same image |
 | Neon project | PostgreSQL 18 | see [demo-cost.md](demo-cost.md) | `infra/neon/*.sql` |
 
 All Render resources are in `frankfurt`. A region cannot be changed after
@@ -429,6 +429,21 @@ scripts/demo/storage-setup.sh
 
 It ends with `bucket pm-demo-files ready` and is safe to run again.
 
+## Queue and session stores
+
+`pm-demo-valkey` and `pm-demo-session-valkey` are two private services. Choose a password for
+each (`openssl rand -hex 20`) and type it as that service's `VALKEY_PASSWORD`. After Render has
+created them, take each service's private address from its Dashboard page and set on
+`pm-demo-api`:
+
+| Variable | Value |
+| --- | --- |
+| `VALKEY_URL` | `redis://:<queue password>@<address of pm-demo-valkey>:6379` |
+| `SESSION_VALKEY_URL` | `redis://:<session password>@<address of pm-demo-session-valkey>:6379` |
+
+The worker copies `VALKEY_URL` from the API. The two addresses are different, as the API
+requires.
+
 ## Step 3: Render
 
 ### Validate the Blueprint first
@@ -500,9 +515,9 @@ service's **Environment** tab, never commit them): `KC_BOOTSTRAP_ADMIN_PASSWORD`
 `GOTENBERG_API_BASIC_AUTH_PASSWORD`. Render keeps them; copy the three demo passwords to your
 password manager. They are in no file of the repository.
 
-Wired by the Blueprint: `API_UPSTREAM` (private address of the API), `KEYCLOAK_UPSTREAM`
-(private address of Keycloak, for `pm-demo-auth`) and `VALKEY_URL` (connection string of
-`pm-demo-valkey`), and `SESSION_VALKEY_URL` (connection string of `pm-demo-session-valkey`, a separate instance).
+Wired by the Blueprint: `API_UPSTREAM` (private address of the API) and `KEYCLOAK_UPSTREAM`
+(private address of Keycloak, for `pm-demo-auth`). The two store addresses are typed, see
+[Queue and session stores](#queue-and-session-stores).
 
 Fixed in the Blueprint: `NODE_ENV=production`, `DEPLOYMENT_PROFILE=demo`,
 `VITE_DEPLOYMENT_PROFILE=demo`, `TRUST_PROXY_HOPS=1`, `PORT`, `KC_HTTP_PORT`, pool and
@@ -720,10 +735,11 @@ stamped file.
 
 ## Step 6: Keep the prepared state
 
-The reset between two showings puts the database back to a copy taken now.
+The reset puts the database back to a copy that holds the project and its people, and then
+enters the example records again, so that they are always dated the day of the reset.
 
-1. Do all of Steps 1 to 5 on the project's first branch, `main`, and enter the example data
-   through the product.
+1. Do Steps 1 to 5 up to the seed on the project's first branch, `main`. **Do not run
+   `data.py` yet.**
 2. In the Neon console, create a branch `showing` from `main`, with its own compute. Set
    **both** computes to 0.25 CU at least and **0.5 CU at most**, so that the bill has a ceiling
    ([demo-cost.md](demo-cost.md#why-these-choices)).
@@ -731,9 +747,10 @@ The reset between two showings puts the database back to a copy taken now.
    variables, and `DATABASE_MIGRATION_URL`) to the hosts of `showing`, and deploy both. The
    role passwords are the same on a branch. Keycloak stays on `main`, so a reset never touches
    the logins.
+4. Now run `data.py` (Step 5): the records go into `showing`.
 
-From then on, do not work on `main`: it is what every reset returns to. Files uploaded during a
-showing stay in the file store and are no longer listed after a reset.
+From then on nothing but a new release touches `main`. Files of earlier showings stay in the file
+store and are no longer listed; each reset adds about 2 MB to its 1 GB.
 
 **Connections.** The smallest compute allows 112 connections
 ([Neon](https://neon.com/docs/connect/connection-pooling.md), read 2026-12-23), and the two
@@ -849,29 +866,66 @@ In the Render logs of `pm-demo-api`, find one line with `"message":"API started"
 | Sign-in page cannot be reached from the app | `OIDC_ISSUER_URL` wrong on `pm-demo-api` | correct it and redeploy `pm-demo-api` |
 | No demo banner | `VITE_DEPLOYMENT_PROFILE` is not `demo` at build time | set it and redeploy `pm-demo-web` with a fresh build |
 
-## The day of the showing
+## Before and after a meeting
 
-Have these in the environment of one terminal, from your password manager:
+The presenter's page, with the sign-ins and the steps of the story, is
+[demo-showing.md](demo-showing.md). Have these in the environment of one terminal, from your
+password manager:
 
 ```bash
 read -rs RENDER_API_KEY; export RENDER_API_KEY     # Render: Account settings > API keys
 read -rs NEON_API_KEY; export NEON_API_KEY         # Neon: Account settings > API keys
 export NEON_PROJECT_ID=<the id on the Neon project's settings page>
+export DEMO_WEB_URL=https://pm-demo-web.onrender.com
+for who in CONSULTANT CONTRACTOR MANAGER MEP; do read -rs "DEMO_PASSWORD_$who"; export "DEMO_PASSWORD_$who"; done
 ```
+
+### The evening before
+
+1. `python3 scripts/demo/demo.py on`. It resumes every part, checks each, signs in once and
+   says how long it took.
+2. `python3 scripts/demo/demo.py reset`. A fresh story, dated today.
+3. Walk the ten steps of [demo-showing.md](demo-showing.md) once, sending
+   `ARC-SD-501-B.pdf`: it proves the worker and the file store too.
+4. `python3 scripts/demo/demo.py reset` again, then `off`.
+
+### On the day
 
 | When | Command or action | Check |
 | --- | --- | --- |
-| 30 minutes before | `python3 scripts/demo/demo.py on` | ends with three `ok` lines |
-| then | sign in as the three people, each in its own browser profile; open the lists in English and Arabic | no error, the amber demo banner shows |
-| then | send one small PDF as the document controller | "being prepared" goes away within a minute |
-| then | `python3 scripts/demo/demo.py reset` | the test submittal is gone |
-| the showing | the first story: the contractor sends a drawing, the consultant reviews and returns it, the contractor revises | |
+| 30 minutes before | `python3 scripts/demo/demo.py on` | three `ok` lines, a sign-in, the time taken |
+| then | sign in as the three people, each in its own browser profile | the lists open, the amber demo banner shows |
 | between two showings | `python3 scripts/demo/demo.py reset`, then sign out and in | the lists are as before |
-| afterwards | `python3 scripts/demo/demo.py off` | every part suspended, then `ok   the database sleeps` |
+
+### After a meeting
+
+`python3 scripts/demo/demo.py off`: every part is paused and it ends with
+`ok   the database sleeps`.
 
 A part that does not come up: `python3 scripts/demo/demo.py status`, then its log in Render. The
 commands were tried against a stand-in for Render and Neon, never against the real services:
-**run `status`, `off`, `on` and `reset` once the day before.**
+**run `status`, `off`, `on` and `reset` once before the first meeting.**
+
+## A new release, keeping the prepared state
+
+1. `python3 scripts/demo/demo.py on`.
+2. In Render, **Manual Deploy** the API first (it migrates `showing`), then the worker, web,
+   sign-in edge and Keycloak if they changed.
+3. Migrate `main` as well, or the next reset brings back an old database under a new product.
+   From a checkout of the released commit, with the **direct** host of `main`:
+
+   ```bash
+   docker build -f apps/api/Dockerfile -t pm-demo-migrate .
+   read -rs DATABASE_MIGRATION_URL; export DATABASE_MIGRATION_URL    # pm_migrator on main
+   docker run --rm -e DATABASE_MIGRATION_URL -e DEPLOYMENT_PROFILE=demo pm-demo-migrate node migrate.mjs
+   ```
+
+   If the release added a database login (`infra/neon/01-app-roles.sql` changed), run that
+   script against **both** branches first ([Roles](#roles)).
+4. `python3 scripts/demo/demo.py reset` and walk the story once.
+
+A release that changes the demo seed cannot be applied to `main` in place: drop and recreate its
+`app` database, then repeat Step 1's roles, the migration above and Step 5's seed.
 
 ### If the connection is bad
 
@@ -903,8 +957,7 @@ networking). It has its own people and data, not those above.
 
 ## Monthly cost
 
-See [demo-cost.md](demo-cost.md): about 13 USD for three days, about 124 USD for a whole month
-left on.
+See [demo-cost.md](demo-cost.md): under 1 USD a month paused, about 5 USD for a day on.
 
 ## Time each step takes
 
@@ -923,9 +976,8 @@ For a person who has the accounts. The waiting times of the vendors were not mea
 
 ## Keep it cheap between demos
 
-Run `python3 scripts/demo/demo.py off` when nobody is showing the demo: the running worker is
-what keeps the database awake and billed. It needs the Neon key and project id as well as the
-Render key. Before a demo, `demo.py on`.
+Run `python3 scripts/demo/demo.py off` after every meeting: the running worker is what keeps the
+database awake and billed. Keep the demo; delete it only when there will be no more meetings.
 
 ## Switch everything off
 

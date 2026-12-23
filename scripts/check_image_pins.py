@@ -11,7 +11,7 @@ a tag can move, and these images are deployed.
 
   * Node:     apps/api/Dockerfile, apps/web/Dockerfile; the version also equals .nvmrc
   * Keycloak: infra/docker/docker-compose.yml, infra/render/keycloak/Dockerfile
-  * Valkey:   infra/docker/docker-compose.yml, apps/api/test/support/infrastructure.ts
+  * Valkey:   infra/docker/docker-compose.yml, apps/api/test/support/infrastructure.ts, render.yaml
   * Caddy:    apps/web/Dockerfile, infra/render/auth-edge/Dockerfile,
               .github/workflows/ci.yml (job images)
   * Gotenberg: infra/renderer/compose.yaml, render.yaml
@@ -50,7 +50,7 @@ IMAGES = {
     ),
     "valkey": (
         "valkey/valkey",
-        ("infra/docker/docker-compose.yml", "apps/api/test/support/infrastructure.ts"),
+        ("infra/docker/docker-compose.yml", "apps/api/test/support/infrastructure.ts", "render.yaml"),
     ),
     "caddy": (
         "caddy",

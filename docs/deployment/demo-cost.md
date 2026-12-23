@@ -1,9 +1,15 @@
 # Demo host: what it costs
 
-**For the owner: about 17 USD for three days switched on. About 163 USD if somebody forgets
-and it runs a whole month.** Without tax. The database can add at most about 4 USD to the three
-days and 38 USD to the month if it runs at its ceiling all the time. After the showing, delete
-everything ([the list](demo-render-neon.md#switch-everything-off)) and nothing more is billed.
+**For the owner, keeping the demo for client meetings:**
+
+| The demo is | USD | |
+| --- | --- | --- |
+| Paused, a whole month | **under 1** | what it costs between meetings |
+| Switched on, each day (24 hours) | **about 5** | the evening before and the meeting, a few hours, about 1 |
+| Left on, a whole month | about 156 | if somebody forgets `demo.py off` |
+
+Without tax, with a database that is billed as it is used (on Neon's free plan: 0, about 4 and
+117). The database can add at most twice its part if it runs at its ceiling.
 
 Prices are from the vendors' own pages, read on **2026-12-23**. They change; read them again
 before paying. **Nothing has been created or changed at any vendor.**
@@ -13,30 +19,37 @@ before paying. **Nothing has been created or changed at any vendor.**
 Everything runs on Render except the database, which is on Neon, in accounts that are already
 connected. No new account is needed.
 
-| Part | Render plan | USD a month, always on | Three days | Suspended, a month |
+| Part | Render plan | USD a month, always on | One day on | Paused, a month |
 | --- | --- | --- | --- | --- |
-| Web edge | 0.5 CPU, 512 MB | 7.00 | 0.70 | 0 |
-| Sign-in edge | 0.5 CPU, 512 MB | 7.00 | 0.70 | 0 |
-| API | 0.5 CPU, 512 MB | 7.00 | 0.70 | 0 |
-| Worker with the event relay | 1 CPU, 2 GB | 25.00 | 2.50 | 0 |
-| Sign-in server (Keycloak) | 1 CPU, 2 GB | 25.00 | 2.50 | 0 |
-| PDF renderer | 1 CPU, 2 GB | 25.00 | 2.50 | 0 |
-| File store (MinIO) | 0.5 CPU, 512 MB | 7.00 | 0.70 | 0 |
-| File store's disk, 5 GB | 0.25 USD per GB | 1.25 | 0.13 | 1.25 |
-| Queue store and session store | Key Value, twice 256 MB | 20.00 | 2.00 | 20.00 (assumed) |
+| Web edge | 0.5 CPU, 512 MB | 7.00 | 0.23 | 0 |
+| Sign-in edge | 0.5 CPU, 512 MB | 7.00 | 0.23 | 0 |
+| API | 0.5 CPU, 512 MB | 7.00 | 0.23 | 0 |
+| Worker with the event relay | 1 CPU, 2 GB | 25.00 | 0.82 | 0 |
+| Sign-in server (Keycloak) | 1 CPU, 2 GB | 25.00 | 0.82 | 0 |
+| PDF renderer | 1 CPU, 2 GB | 25.00 | 0.82 | 0 |
+| File store (MinIO) | 0.5 CPU, 512 MB | 7.00 | 0.23 | 0 |
+| File store's disk, 1 GB | 0.25 USD per GB | 0.25 | 0.01 | 0.25 |
+| Queue store and session store (Valkey) | twice 0.5 CPU, 512 MB | 14.00 | 0.46 | 0 |
 | Render workspace | Hobby | 0 | 0 | 0 |
-| **Render total** | | **124.25** | **about 12.40** | **about 21** |
-| Database, Neon pay-as-you-go: two computes at 0.25 CU | 0.106 per CU-hour, 0.35 per GB | about 39 | about 4 | under 1 (storage) |
-| **Total with a pay-as-you-go database** | | **about 163** | **about 17** | **about 22** |
-| Total with a free-plan database | | 124.25 | about 12.40 | about 21 |
+| **Render total** | | **117.25** | **about 3.85** | **0.25** |
+| Database, two computes at 0.25 CU, and storage | 0.106 USD per CU-hour, 0.35 per GB-month | about 39 | about 1.30 | under 0.40 |
+| **Total** | | **about 156** | **about 5** | **under 1** |
 
-**What is billed while suspended.** Render bills services and datastores by the second
-([billing](https://render.com/docs/faq)), so a suspended service costs nothing for that
-time. A disk is billed for as long as it exists. Whether a suspended Key Value store is still
-billed is not confirmed, so it is counted. Deleting both removes the cost.
+**Paused** means `demo.py off`: every service suspended and both database computes asleep.
+Render bills compute by the second ([billing](https://render.com/docs/faq)); that a suspended
+service costs nothing follows from that, and we have not seen it on a bill: look at the first
+one. A disk is billed for as long as it exists.
 
-**Included and not billed here:** 500 build minutes and 5 GB of traffic a month. A first
-deploy builds five images; repeated deploys can use up the minutes (then 5 USD per 1,000).
+**Why the two stores are not Render Key Value.** That cost 20 USD a month, and whether a
+suspended one is still billed is not stated. As two private services of the image our tests use
+they are paused with everything else, and cost less while on. They keep nothing on disk: after a
+pause people sign in again, and nothing else is lost, because events wait in the database. Render
+allows one free Key Value store per workspace; we need two, and the workspace may hold other
+apps.
+
+**Included and not billed here:** 500 build minutes and 5 GB of traffic a month. A first deploy
+and each new release build five images; many releases in a month can use up the minutes (then
+5 USD per 1,000).
 
 ## Why these choices
 
@@ -63,7 +76,7 @@ create our roles.
 | | MinIO on a Render disk | Neon object storage | Cloudflare R2 |
 | --- | --- | --- | --- |
 | New account | no | no | yes |
-| Cost | 8.25 USD a month | free up to 5 GB | free up to 10 GB |
+| Cost | 7.25 USD a month on, 0.25 paused | free up to 5 GB | free up to 10 GB |
 | Tried with our product | yes, the story runs on it | no, it can only be tried on Neon | no |
 | Our separate storage identities with limited rights | yes, the policies in `infra/storage` | not confirmed: it has no bucket policies over S3 | two identities, not limited |
 | Signed links, ranges, CORS | yes | yes, by its [documentation](https://neon.com/docs/storage/s3-compatibility) | yes |
@@ -95,6 +108,6 @@ pull request 397. It costs nothing.
 ## Not confirmed
 
 - Anything at Render or Neon themselves: nothing was created.
-- Billing of a suspended Key Value store.
+- That a suspended service is billed nothing: check the first bill.
 - Which Neon plan the demo project will have, and whether the accounts already use their free
   allowances for other apps.

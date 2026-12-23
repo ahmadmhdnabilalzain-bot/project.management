@@ -106,10 +106,7 @@ projects:
             - key: DATABASE_MIGRATION_URL
               sync: false
             - key: VALKEY_URL
-              fromService:
-                type: keyvalue
-                name: pm-demo-valkey
-                property: connectionString
+              sync: false # redis://:<password>@<private address of pm-demo-valkey>:6379
             # Browser sessions (ADR-0011). All seven are required in the demo profile: the API refuses
             # to start without them, so sign-in is never silently off.
             - key: PUBLIC_ORIGIN
@@ -123,10 +120,7 @@ projects:
             # Sessions live in their own Valkey instance (noeviction), never the queue one: the API
             # refuses a SESSION_VALKEY_URL equal to VALKEY_URL outside the local profile (ADR-0011).
             - key: SESSION_VALKEY_URL
-              fromService:
-                type: keyvalue
-                name: pm-demo-session-valkey
-                property: connectionString
+              sync: false # redis://:<password>@<private address of pm-demo-session-valkey>:6379
             - key: SESSION_LOCAL_KEK
               sync: false # base64 of 32 random bytes, e.g. `openssl rand -base64 32`
             - key: AUTH_IP_PEPPER
@@ -218,9 +212,9 @@ projects:
               sync: false # pm_auditor; the demo anchors the audit log nowhere
             - key: VALKEY_URL
               fromService:
-                type: keyvalue
-                name: pm-demo-valkey
-                property: connectionString
+                type: pserv
+                name: pm-demo-api
+                envVarKey: VALKEY_URL
             # The Ed25519 pair that signs events. Runbook, "Event signing keys".
             - key: EVENTS_SIGNING_KEY_ID
               value: demo
@@ -417,7 +411,7 @@ projects:
           disk:
             name: pm-demo-files
             mountPath: /data
-            sizeGB: 5
+            sizeGB: 1
           envVars:
             - key: PORT
               value: '10000'
@@ -431,21 +425,32 @@ projects:
             - key: MINIO_API_CORS_ALLOW_ORIGIN
               sync: false
 
-        # ------------------------------------------------------------------- Key Value
-        # Valkey-compatible store for BullMQ queues and cache. Internal only (empty allow list).
-        # BullMQ requires `noeviction`.
-        - type: keyvalue
+        # ----------------------------------------------------------------- Queue and sessions
+        # Valkey as two private services of the image the tests use, so that they pause with the
+        # rest and cost nothing while the demo is paused (Render's Key Value has its own
+        # billing). Sessions have their own instance (ADR-0011); both are `noeviction`.
+        - type: pserv
           name: pm-demo-valkey
+          runtime: image
+          image:
+            url: valkey/valkey:9.2.2-alpine@sha256:ae04a5023e8dcdcf6aee74542ca38e1e55769bad888e7b2fb99c232b6a63b21a
           region: frankfurt
-          plan: 256mb
-          maxmemoryPolicy: noeviction
-          ipAllowList: []
+          plan: 0.5c-512mb
+          # No disk: a restart empties it. Sessions end, and events wait in the database.
+          dockerCommand: sh -c 'exec valkey-server --maxmemory 256mb --maxmemory-policy noeviction --requirepass "$VALKEY_PASSWORD"'
+          envVars:
+            - key: VALKEY_PASSWORD
+              sync: false # openssl rand -hex 20
 
-        # Browser sessions (ADR-0011): a separate instance, `noeviction`, so a full store rejects writes
-        # instead of silently dropping sessions. Internal only.
-        - type: keyvalue
+        - type: pserv
           name: pm-demo-session-valkey
+          runtime: image
+          image:
+            url: valkey/valkey:9.2.2-alpine@sha256:ae04a5023e8dcdcf6aee74542ca38e1e55769bad888e7b2fb99c232b6a63b21a
           region: frankfurt
-          plan: 256mb
-          maxmemoryPolicy: noeviction
-          ipAllowList: []
+          plan: 0.5c-512mb
+          # No disk: a restart empties it. Sessions end, and events wait in the database.
+          dockerCommand: sh -c 'exec valkey-server --maxmemory 256mb --maxmemory-policy noeviction --requirepass "$VALKEY_PASSWORD"'
+          envVars:
+            - key: VALKEY_PASSWORD
+              sync: false # openssl rand -hex 20
