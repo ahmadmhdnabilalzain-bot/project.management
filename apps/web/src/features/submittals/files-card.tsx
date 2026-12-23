@@ -5,6 +5,7 @@ import {
   Badge,
   Button,
   Card,
+  CheckIcon,
   ErrorState,
   Heading,
   Select,
@@ -269,6 +270,15 @@ function FileState({
     );
   }
   const reason = file.refusalReason;
+  // A file that passed is the ordinary case and says so quietly; the rest stand out.
+  if (!reason && file.status === 'clean') {
+    return (
+      <span className="flex items-center gap-1 text-xs text-text-muted">
+        <CheckIcon className="size-3.5 shrink-0" />
+        {t('submittals.files.status.clean')}
+      </span>
+    );
+  }
   return (
     <>
       <Badge tone={reason ? 'danger' : STATUS_TONE[file.status]}>

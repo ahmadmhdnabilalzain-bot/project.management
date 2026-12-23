@@ -1,13 +1,9 @@
-import type { ComponentType } from 'react';
 import type { RouteEntry } from '../app/route-entries';
+import type { NavEntry } from '../shell/nav-registry';
 
-/** All the app knows of the showcase: its routes and its part of the menu. */
-export interface ShowcaseMenuProps {
-  readonly isCollapsed: boolean;
-  readonly onNavigate?: (() => void) | undefined;
-}
-
+/** All the app knows of the showcase: its routes and its menu entries. */
 export interface ShowcaseShell {
   readonly showcaseRouteEntries: readonly RouteEntry[];
-  readonly ShowcaseMenu: ComponentType<ShowcaseMenuProps>;
+  /** The entries of the areas, for the party looking; none until the project is known. */
+  readonly useShowcaseEntries: () => readonly NavEntry[];
 }
