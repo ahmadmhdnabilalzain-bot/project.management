@@ -692,3 +692,10 @@ half an hour after the first.
 - `docs/design/site-web.md` §4, `docs/design/people-web.md` §5 and the review sheet.
 - The messages in `apps/web/src/locales/ar/`: sign-in, waiting times with their plurals, "Confirm
   it's you", errors, document control, contracts, submittals, forms, files and signatures.
+
+**12:07 to 12:15, the look of the app**
+
+- The owner sent a design page with three directions for a phone and asked: "can the app have such visuals (option B)". Then: "i know its mobile view here only but you can have an idea about the direction and other stuff. and accordingly edit them to suit PC view" (L-085).
+- Said to the owner: yes, for the whole app, worked out for the PC. Large words and figures, one yellow that means now or waits for you, a ring with the four stages. Registers stay compact. Red, green and blue stay for statuses. Alexandria stays for Arabic. First pictures about 17:30 UAE time, and the present look stays ready as the way back.
+- Said to the owner: the comparison for 32 systems is built; the money pages had mistakes a commercial manager would see, and they are being corrected.
+- Decided by the leader and told to the owner: the developer sees the price of a variation it has to approve on its own contract; consultants see only that there is one.
