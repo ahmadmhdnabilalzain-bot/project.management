@@ -93,6 +93,13 @@ describe('budgets (design §2.5.6): at the limit passes, one past fails with its
     expect(codeOf(() => run('(s + s) + s', env))).toBe('EXPR_BUDGET');
   });
 
+  it.each(["notes != ''", "coalesce(notes, '') != ''", "if(true, notes, '') != ''"])(
+    'the cap is on text an expression builds, not on an answer it passes on: %s',
+    (source) => {
+      expect(run(source, new Map([['notes', 'x'.repeat(1001)]]))).toBe(true);
+    },
+  );
+
   it('the pass ceiling is shared by every evaluation of a resolve pass', () => {
     const meter = createStepMeter(10);
     const expr = parse('1 + 1 + 1');

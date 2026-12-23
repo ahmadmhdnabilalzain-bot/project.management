@@ -1,3 +1,4 @@
+import { setTimeout as delay } from 'node:timers/promises';
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { StepSignatureVerifier } from '../src/modules/signatures/services/step-signature-verifier.js';
@@ -92,11 +93,12 @@ describe('a signature on a step decision', () => {
   });
 
   it('is refused once it is older than five minutes', async () => {
-    const check = await signedStep({ signedAt: new Date(Date.now() - 299_000) });
-    await expect(verify(check)).resolves.toBeUndefined();
+    // The database takes no signature older than five minutes, so it has to age here.
+    const signedAt = new Date(Date.now() - 298_000);
+    const step = await signedStep({ signedAt });
+    await expect(verify(step)).resolves.toBeUndefined();
 
-    await new Promise((done) => setTimeout(done, 1_500));
-
-    await expect(verify(check)).rejects.toMatchObject(refused);
+    await delay(signedAt.getTime() + 300_500 - Date.now());
+    await expect(verify(step)).rejects.toMatchObject(refused);
   });
 });

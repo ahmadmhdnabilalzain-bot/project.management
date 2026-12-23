@@ -47,7 +47,7 @@ export const DEMO_DRAWINGS: readonly DemoDrawing[] = [
     revisions: ['published'],
   },
   {
-    number: 'ARC-FC-401',
+    number: 'ARC-LH-401',
     ownerCompany: 'lead-alder-finch',
     titleEn: 'Facade unit types and fixings',
     disciplineCode: 'ARC',

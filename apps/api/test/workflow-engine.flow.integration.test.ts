@@ -234,19 +234,31 @@ describe('submit, decide and close', () => {
   });
 
   it('refuses a person who is not an assignee, and the submitter on a maker-checker step', async () => {
-    harness.candidates.set('review', [actor.reviewer]);
-    const { state } = await submit();
+    const key = 'wf.maker_checker';
+    const checked = step('review', { constraints: { actorNot: ['instance.submitter'] } });
+    await publishTemplate(harness, key, definition(serial(checked)));
+    harness.candidates.set('review', [actor.reviewer, actor.author]);
+    const { state } = await inScope(harness, actor.author, (tx) =>
+      harness.engine.submit(tx, {
+        actor: actor.author,
+        record: { type: 'submittal', id: randomUUID() },
+        templateKey: key,
+        factsPublic: {},
+      }),
+    );
     const first = stepAt(state, 0);
-    await expect(
-      inScope(harness, actor.client, (tx) =>
+    const decideAs = (who: (typeof actor)[keyof typeof actor]) =>
+      inScope(harness, who, (tx) =>
         harness.engine.decide(tx, {
-          actor: actor.client,
+          actor: who,
           instanceId: state.id,
           stepId: first.id,
           outcome: 'approved',
         }),
-      ),
-    ).rejects.toBeInstanceOf(WorkflowRuleError);
+      );
+
+    await expect(decideAs(actor.client)).rejects.toBeInstanceOf(WorkflowRuleError);
+    await expect(decideAs(actor.author)).rejects.toMatchObject({ code: 'SEGREGATION_OF_DUTIES' });
   });
 
   it('rolls the whole decision back when the module hook fails, leaving the step open', async () => {

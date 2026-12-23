@@ -7,6 +7,7 @@ import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { PersonDataKeys } from '../../platform/crypto/person-data-keys.js';
 import { Database } from '../../platform/database/database.js';
 import { RecordGrantService } from '../../platform/grants/record-grant.service.js';
+import { CursorSigner } from '../../platform/http/cursor/signed-cursor.js';
 import { ProjectStages } from '../../platform/project-stages/project-stages.js';
 import { OrganisationService } from './services/organisation.service.js';
 import { ParticipantService } from './services/participant.service.js';
@@ -23,8 +24,9 @@ import { TenancyModule } from './tenancy.module.js';
     { provide: PersonDataKeys, useValue: createStub<PersonDataKeys>({}) },
     { provide: AuditWriter, useValue: createStub<AuditWriter>({}) },
     { provide: RecordGrantService, useValue: createStub<RecordGrantService>({}) },
+    { provide: CursorSigner, useValue: createStub<CursorSigner>({}) },
   ],
-  exports: [Database, ProjectStages, PersonDataKeys, AuditWriter, RecordGrantService],
+  exports: [Database, ProjectStages, PersonDataKeys, AuditWriter, RecordGrantService, CursorSigner],
 })
 class FakeDatabaseModule {}
 

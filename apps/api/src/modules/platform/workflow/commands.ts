@@ -62,6 +62,18 @@ export interface DecideCommand {
   readonly comment?: string | undefined;
 }
 
+export interface ReassignCommand {
+  readonly actor: ActorContext;
+  readonly instanceId: string;
+  readonly stepId: string;
+  /** The step `row_version` the caller last saw (If-Match). */
+  readonly expectedStepRowVersion?: number | undefined;
+  /** Why the step is resolved again. Stored with the step; the audit chain carries its hash. */
+  readonly reason: string;
+  /** The actor is not of the step's company: answer alike whatever its staff. */
+  readonly neutral?: boolean | undefined;
+}
+
 export interface InstanceCommand {
   readonly actor: ActorContext;
   readonly instanceId: string;

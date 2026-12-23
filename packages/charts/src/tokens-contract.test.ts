@@ -16,9 +16,11 @@ const TOKENS_CSS = readFileSync(
   join(import.meta.dirname, '..', '..', '..', 'apps', 'web', 'src', 'styles', 'tokens.css'),
   'utf8',
 );
-const DARK_OPENER = ":root[data-theme='dark']";
-const lightCss = TOKENS_CSS.slice(0, TOKENS_CSS.indexOf(DARK_OPENER));
-const darkCss = TOKENS_CSS.slice(TOKENS_CSS.indexOf(DARK_OPENER));
+// The rule itself: the file's header comment names the same selector.
+const DARK_OPENER = "\n:root[data-theme='dark'] {";
+const darkStart = TOKENS_CSS.indexOf(DARK_OPENER);
+const lightCss = TOKENS_CSS.slice(0, darkStart);
+const darkCss = TOKENS_CSS.slice(darkStart);
 
 const series = [
   {
@@ -122,7 +124,7 @@ describe('design token contract', () => {
   });
 
   it.each(used)('%s exists in the light theme', (name) => {
-    expect(tokenDefined(lightCss, name) || tokenDefined(TOKENS_CSS, name)).toBe(true);
+    expect(tokenDefined(lightCss, name)).toBe(true);
   });
 
   it.each(used.filter((name) => name.startsWith('--color-')))(

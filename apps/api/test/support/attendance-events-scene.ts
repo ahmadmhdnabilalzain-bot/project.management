@@ -34,7 +34,7 @@ export const SPECIALIST = 'b0000000-0000-4000-8000-000000000003';
 export const CONSULTANT = 'b0000000-0000-4000-8000-000000000004';
 const APPROVER = 'b9000000-0000-4000-8000-000000000009';
 export const ENROLLER_CALLER: DeviceCaller = { tenantId: TENANT_A, userId: ACTOR, orgId: MAIN };
-const APPROVER_CALLER: DeviceCaller = { ...ENROLLER_CALLER, userId: APPROVER };
+export const APPROVER_CALLER: DeviceCaller = { ...ENROLLER_CALLER, userId: APPROVER };
 export const AS_CONSULTANT: DeviceCaller = { ...ENROLLER_CALLER, orgId: CONSULTANT };
 export const CONSULTANT_APPROVER: DeviceCaller = { ...APPROVER_CALLER, orgId: CONSULTANT };
 
@@ -183,12 +183,16 @@ type ScenarioDevice = Awaited<ReturnType<typeof activeDevice>>;
 export const revoke = (device: ScenarioDevice) =>
   devices.revoke(APPROVER_CALLER, PROJECT_A1, device.id, 2, 'decommissioned');
 
+/** The registry of the scene, for tests that move a device through its states. */
+export const registry = (): AttendanceDeviceService => devices;
+
 export function post(
   device: ScenarioDevice,
   events: unknown[],
   route: 'ingest' | 'quarantine' = 'ingest',
+  sentAtDeviceTime: string = new Date().toISOString(),
 ) {
-  const body = { batchId: id(), sentAtDeviceTime: new Date().toISOString(), events };
+  const body = { batchId: id(), sentAtDeviceTime, events };
   const timestamp = Math.floor(Date.now() / 1_000);
   const nonce = randomBytes(18).toString('base64url');
   const signature = computeSignature(

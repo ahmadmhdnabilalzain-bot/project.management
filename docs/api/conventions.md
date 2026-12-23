@@ -66,7 +66,7 @@ Rules:
 - **Additive changes stay in `/v1`:** a new endpoint, a new optional request field, a new response field, a new optional query parameter, a new problem code, and a new value of a response enum. Clients **MUST** ignore unknown response fields and **MUST** tolerate unknown values of a response enum (section 7.5).
 - **Breaking changes need `/v2`:** removing or renaming a field, endpoint or enum value, making an optional request field required, narrowing an accepted range, changing a status or a code for an existing condition, or changing a field's meaning or unit.
 - **Both versions run side by side.** A deprecated endpoint answers with `Deprecation` (RFC 9745) and, once a removal date is fixed, `Sunset` (RFC 8594), and links to its replacement with `Link: <...>; rel="successor-version"` (RFC 5829). The minimum notice before removal is 6 months (product default (configurable), spec 01 U-13). Mobile apps in the field make this window a real requirement.
-- **A changelog** entry accompanies every contract change (spec 01 U-13). The generated OpenAPI snapshot diff (section 9.3) is the evidence.
+- **A changelog** entry accompanies every contract change (spec 01 U-13). The generated OpenAPI snapshot diff (section 9.3, not built yet) is the evidence.
 - **The OpenAPI `info.version` is SemVer** of the contract: patch for documentation, minor for additive, major for a new `/vN`.
 
 ## 2. Pagination
@@ -93,6 +93,8 @@ The cursor is **opaque to clients and signed by the server**:
 
 - **Content.** `base64url(JSON)` of: format version `v`, the sort specification, the last row's sort-key values and `id`, a hash of the active filters, the tenant id, an expiry, and a key id. A server-side HMAC-SHA-256 over that payload follows it.
 - **Why signed.** A client cannot forge a position, change the sort or filters mid-traversal, or feed type-confused values into the keyset comparison. It also binds the cursor to the tenant and to the filter set, so a cursor from one list is refused on another.
+- **Instants in full.** A sort key that is a timestamp travels with the database's microseconds (`InstantPosition` in `platform/http/cursor`). A JavaScript `Date` keeps milliseconds only, so a cursor made from one skips every remaining row of the last row's millisecond.
+- **Length.** A cursor is some 400 characters, so a list's query schema accepts `LIST_CURSOR_MAX` (`@pm/contracts`), never a tighter figure of its own.
 - **Not encrypted.** It carries only values of the row the caller already received. For that reason a **sort or filter key may never be a field the caller's clearance masks** (spec 01 R-4): a masked field cannot be a sort key, because the order itself would leak it.
 - **Expiry.** 24 hours (product default (configurable)). An expired, tampered or foreign cursor is `400 VALIDATION_FAILED` with the field error `path: "cursor"`, code `CURSOR_INVALID`. The client restarts from the first page.
 - **Keys.** The signing key comes from the validated configuration module and is rotated with a key id; the previous key is accepted until the longest cursor lifetime has passed.
@@ -471,11 +473,13 @@ Anything derived from a contract-scoped (CON) record is itself CON, with its `co
   - **Detection:** a currency code, word or sign next to a number, in either order, with an optional magnitude (`50k`, `3 million`). The list of currencies is `GUARD_TABLE` in `@pm/contracts`, data with tests, not module code. Quantities and dimensions without a currency pass. A line break never joins a number and a currency.
   - **Length.** A guarded contract field declares `.max()` of at most 10,000 characters, and `moneyFreeText` refuses a schema without one. A longer text is refused and never scanned.
   - **Coverage.** Every text or JSON column that the application can write on a WSH, GRT or TND table is declared as guarded, or as not free text with a reason (`apps/api/test/support/money-text-columns.ts`). Columns older than the rule are on a list that only shrinks.
+  - **Contract wording.** A currency word may follow a nationality from a closed list (`500 US dollars`, `500 Saudi riyals`, `500 سعودي ريال`), and one bracketed run of letters may stand between the number and the currency when it holds a number word, in English or Arabic (`5,000 (five thousand) dirhams`, `AED (five thousand) 5,000`). Any other remark joins nothing (`Level 2 (near lift) AED cabinet`), and so does a bracket that holds figures, which the other rules read.
   - **Spelling.** Accented letters, curly and angle quotation marks, a run of dots and a plural `AEDs` do not hide an amount. A text that folds to more than twice the length limit is refused unread.
   - **The defibrillator and codes.** "AED" is also a defibrillator and part of codes. These shapes pass, and no others (`site-terms.ts`): a code numbered with a leading zero (`PTW-AED-0012`, `AED-01`), a distribution-board path (`DB/AED/1`; also `MDB`, `SMDB`, `EDB`, `LP`, `PP`, `MCC`), "in" or a table bar before a place (`in AED room`, `| AED station`, `in Dh zone`), and `cabinet in AED 1` with one digit. Each needs one line, and none passes when an amount is written just before: three digits or more, a grouped or decimal number, or a magnitude word (`15,000 in AED box`). `AEDs` counts defibrillators beside a number under 100 with no magnitude word (`2 AEDs`, but not `50k AEDs`).
   - **CON fields are exempt.** Modules call the guard. They never write their own check or their own code.
 - **The guard is an aid, not the wall.** Table classes and permissions keep prices from a caller. The guard does **not** catch:
-  - an amount in words ("five thousand dirhams");
+  - an amount in words ("five thousand dirhams"), also when the currency stands inside the bracket (`5,000 (five thousand dirhams)`);
+  - a nationality that is not on the list, or other words between the number and the currency (`500 Canadian dollars`, `500 net AED`);
   - a share of the contract ("3% of the contract sum");
   - a number with no currency, or a currency spelled another way (`Rs`, `ر.س`, `A E D`, look-alike letters of another alphabet);
   - a code whose letters are written in two unusual forms with a third kind glued on;
@@ -485,6 +489,7 @@ Anything derived from a contract-scoped (CON) record is itself CON, with its `co
   - a number and its currency on two lines.
 - **Known false refusals,** and the way out for the person writing:
   - `DH 12 rev C`, a drawing or door code written with a space: write it with a dash (`DH-12`);
+  - a number beside a bracket with a number word and `AED` as a defibrillator (`5 (five) AED cabinets`, `Door 5 (one leaf) AED`): write "defibrillator";
   - `2 AED units at gate 3`, where `AED` is a defibrillator: write "defibrillator" or `2 AEDs`;
   - any real currency code beside a number, such as `5 SAR` for five search and rescue teams: write the words out.
 
@@ -562,7 +567,7 @@ The API never proxies file bytes. ADR-0007 owns the pipeline; this is its HTTP s
    Large files use a multipart variant that returns one URL per part.
 2. **Transfer.** The client `PUT`s the bytes straight to object storage with exactly the signed headers. **The presigned URL is a bearer credential:** it is never logged, never put in a URL the app logs, expires within 15 minutes (product default (configurable)), and is bound by the signature to the size, content type and checksum declared in step 1. The bucket's CORS and the web app's `connect-src` allow the storage origin (infrastructure, ADR-0012).
 3. **Complete.** `POST /v1/projects/{projectId}/uploads/{uploadId}/complete` (idempotent). The server checks the object exists (`422 UPLOAD_INCOMPLETE` if not), that size and hash match (`422 UPLOAD_CONTENT_MISMATCH`) and sniffs the content type (never trusting the extension, ADR-0007), then creates the document version. Scanning, preview and extraction run as jobs; the response is `201` with the document in `processingStatus: "pending"`, or `202` with a job when the work is large (section 8.2).
-4. **Download.** `GET /v1/projects/{projectId}/documents/{documentId}/versions/{n}/content` is authorised by the policy service and answers **`303 See Other`** with `Location:` a presigned `GET` URL valid for 5 minutes (product default (configurable)) and `Cache-Control: no-store`. The `Authorization` header is not forwarded to a different origin by browsers, which is what is wanted.
+4. **Download.** `GET /v1/projects/{projectId}/documents/{documentId}/versions/{n}/content` is authorised by the policy service and answers **`303 See Other`** with `Location:` a presigned `GET` URL valid for 60 seconds or less (ADR-0007) and `Cache-Control: no-store`. The `Authorization` header is not forwarded to a different origin by browsers, which is what is wanted.
 5. **Error codes** for steps 3 and 4 are `UPLOAD_INCOMPLETE` and `UPLOAD_CONTENT_MISMATCH` (section 6.3). The attachments module uses exactly these.
 6. **Never** a public bucket URL, never a long-lived URL stored in a record, and never an anonymous drawing view (L-033).
 
@@ -596,6 +601,8 @@ A route contract is extended to carry everything this document defines:
 - **Contract tests** run the API against the OpenAPI document (response bodies validated against the declared schema for every declared status).
 
 ### 9.3 Publishing and CI
+
+Planned (2026-12-23): the committed `openapi.json` and the two CI checks below are a follow-up without a slice.
 
 - **Snapshot.** The generated document is committed as `docs/api/openapi.json` and CI regenerates it and fails on a diff, so a contract change is always visible in a PR.
 - **Breaking-change check.** CI compares the snapshot with `main` using an OpenAPI diff tool and fails on a change that section 1.3 calls breaking, unless the PR adds a `/vN`.
@@ -644,6 +651,8 @@ And, per this document, `Cache-Control` (section 10.2). `Content-Type` is always
 - Log lines contain identifiers, never payloads, tokens or personal data (Standards §5).
 
 ### 11.0 The `secretPath` route flag
+
+Not built yet (2026-12-23): no flag, test or lint rule exists. The slice that adds the calendar feed, the first such route, builds them first.
 
 A route whose URL path carries a secret (today the calendar feed, `GET /calendar-feeds/{token}.ics`, `docs/design/dashboards-and-reports.md` §11.5) is declared with the flag **`secretPath: true`** in its route options. For such a route the platform logs the **route template** (`/calendar-feeds/:token.ics`) and never the concrete path, in all of these places:
 
@@ -831,7 +840,7 @@ An unknown key (`{ "tenantId": "..." }`) is `400 VALIDATION_FAILED` with `errors
 
 A reviewer rejects a module PR that cannot tick every line:
 
-- [ ] Route defined once with `defineRoute`; the OpenAPI snapshot diff is in the PR.
+- [ ] Route defined once with `defineRoute`; the OpenAPI snapshot diff is in the PR (once section 9.3 is built).
 - [ ] Project-scoped records are under `/v1/projects/{projectId}/...`; no tenant in the URL.
 - [ ] `permission` declared; path ids resolve to `404` for missing and hidden; body ids to `422 REFERENCE_INVALID`.
 - [ ] Strict request schemas; unknown keys are `400`.

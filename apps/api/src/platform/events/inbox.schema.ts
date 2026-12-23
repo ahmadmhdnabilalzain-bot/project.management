@@ -43,5 +43,16 @@ export const inboxEvent = pgTable(
       using: sql`${table.tenantId} = ${currentTenantId}`,
       withCheck: sql`${table.tenantId} = ${currentTenantId}`,
     }),
+    // Retention (ADR-0013 D4, D7): the relay sees and deletes only rows past the replay window.
+    pgPolicy('relay_retention_select', {
+      for: 'select',
+      to: 'pm_relay',
+      using: sql`${table.processedAt} < now() - interval '35 days'`,
+    }),
+    pgPolicy('relay_retention_delete', {
+      for: 'delete',
+      to: 'pm_relay',
+      using: sql`${table.processedAt} < now() - interval '35 days'`,
+    }),
   ],
 ).enableRLS();

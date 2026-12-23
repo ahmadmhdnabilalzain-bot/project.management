@@ -312,13 +312,6 @@ provisional_organisation:
       person: 'Anders Lamont'
       persona: null
       reports_to: 'pos-mep-pm'
-    - id: 'pos-mep-dc'
-      company: 'mep-palmcool'
-      department: 'Document control'
-      title: 'Document controller'
-      person: 'Hedda Winslow'
-      persona: null
-      reports_to: 'pos-mep-pm'
     - id: 'pos-sentinel-vision-pm'
       company: 'nsc-sentinel-vision'
       department: 'Management'

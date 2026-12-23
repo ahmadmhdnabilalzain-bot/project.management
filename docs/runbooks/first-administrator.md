@@ -17,6 +17,10 @@ and signs in with the invited address, like anyone else (ADR-0011 D7).
 
 `PUBLIC_ORIGIN` is already part of the API's environment. The link starts with it.
 
+So are the key provider settings, and the command needs them: it encrypts the person's data. On
+the demo these are `CRYPTO_KEY_PROVIDER=development` and `CRYPTO_DEV_ROOT_KEY`, the same two
+values as the API's; with another root key the API cannot read what the command wrote.
+
 ## Run
 
 In the API image:

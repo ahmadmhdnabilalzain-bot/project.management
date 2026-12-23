@@ -65,7 +65,7 @@ export const navEntry: NavEntry = {
 };
 ```
 
-`app/navigation.ts` collects every `features/*/nav-entry.ts` with `import.meta.glob`. Keep that file free of page imports so pages stay in their lazy chunks. Permissions only decide what is shown; the server enforces them. Until the API serves the caller's permissions the default denies, so an entry that names a permission stays hidden. The project switcher reads projects through `useProjects()` (`shell/projects.ts`), which returns an empty list until the projects module exists.
+`app/navigation.ts` collects every `features/*/nav-entry.ts` with `import.meta.glob`. Keep that file free of page imports so pages stay in their lazy chunks. Permissions only decide what is shown; the server enforces them. The permissions of a project come from `GET /api/auth/projects/{projectId}`. Until they load the default denies, so an entry that names a permission stays hidden. The project switcher reads the signed-in person's projects through `useProjects()` (`shell/projects.ts`).
 
 ## UI kit
 

@@ -6,7 +6,8 @@
  * - a repeated member name is refused (`JSON.parse` would silently keep the last one, so two
  *   parsers could read two different messages from the same bytes);
  * - an integer outside the safe range is refused (`9007199254740993` would silently become
- *   `9007199254740992` and sign as a different number);
+ *   `9007199254740992` and sign as a different number), and so is a fraction or exponent form that
+ *   a double would round (`1.0000000000000001` would become `1`);
  * - nesting is capped.
  *
  * Every failure is a `StrictJsonError`; the caller answers the generic 401, because bytes that do
@@ -22,6 +23,31 @@ export class StrictJsonError extends Error {
 const MAX_DEPTH = 32;
 const NUMBER = /^-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?/;
 const SAFE = BigInt(Number.MAX_SAFE_INTEGER);
+
+const DECIMAL = /^(-?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/;
+
+/**
+ * One spelling for one decimal value: sign, digits without leading or trailing zeros, power of ten.
+ * Zeros are trimmed by index: a pattern anchored at the end is quadratic on a long run of them, and
+ * this runs on bytes whose signature is not yet checked.
+ */
+function decimalForm(text: string): string {
+  const [, sign = '', whole = '', fraction = '', exponent = '0'] = DECIMAL.exec(text) ?? [];
+  const digits = whole + fraction;
+  let start = 0;
+  let end = digits.length;
+  while (start < end && digits[start] === '0') {
+    start += 1;
+  }
+  while (end > start && digits[end - 1] === '0') {
+    end -= 1;
+  }
+  if (start === end) {
+    return '0';
+  }
+  const power = Number(exponent) - fraction.length + (digits.length - end);
+  return `${sign}${digits.slice(start, end)}e${String(power)}`;
+}
 
 class Reader {
   private position = 0;
@@ -206,6 +232,9 @@ class Reader {
     const value = Number(match[0]);
     if (!Number.isFinite(value)) {
       throw new StrictJsonError('number out of range');
+    }
+    if (!isInteger && decimalForm(match[0]) !== decimalForm(String(value))) {
+      throw new StrictJsonError('number a double cannot hold exactly');
     }
     return value;
   }

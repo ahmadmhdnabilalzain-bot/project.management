@@ -57,7 +57,7 @@ provisional_document_exchange:
       outcome_letter: 'B'
   transmittals:
     - id: 'tmt-001'
-      ref: 'TMT-FC-0001'
+      ref: 'TMT-LH-0001'
       origin: 'automatic'
       trigger: 'issue_for_construction'
       from_company: 'lead-alder-finch'
@@ -70,7 +70,7 @@ provisional_document_exchange:
       issued_day: -21
       issued_by: null
     - id: 'tmt-002'
-      ref: 'TMT-FC-0002'
+      ref: 'TMT-LH-0002'
       origin: 'automatic'
       trigger: 'forward'
       from_company: 'mep-palmcool'
@@ -83,7 +83,7 @@ provisional_document_exchange:
       issued_day: -13
       issued_by: null
     - id: 'tmt-003'
-      ref: 'TMT-FC-0003'
+      ref: 'TMT-LH-0003'
       origin: 'automatic'
       trigger: 'return'
       from_company: 'lead-alder-finch'
@@ -96,7 +96,7 @@ provisional_document_exchange:
       issued_day: -12
       issued_by: null
     - id: 'tmt-004'
-      ref: 'TMT-FC-0004'
+      ref: 'TMT-LH-0004'
       origin: 'from_list'
       trigger: null
       from_company: 'lead-alder-finch'

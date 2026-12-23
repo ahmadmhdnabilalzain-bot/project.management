@@ -11,20 +11,20 @@ provisional_site_weather:
   distance_to_site_m: 4200
   manual_entries:
     - day: -5
-      temperature_max_c: 46.0
+      temperature_max_c: 46.5
       humidity_max_pct: 58
       wind_max_kmh: 19
       events: []
       reason: 'Hot day noted on site; no station feed is connected.'
     - day: -4
-      temperature_max_c: 45.5
-      humidity_max_pct: 55
+      temperature_max_c: 46.0
+      humidity_max_pct: 58
       wind_max_kmh: 21
       events: []
       reason: 'Hot day noted on site; no station feed is connected.'
     - day: -3
       temperature_max_c: 40.0
-      humidity_max_pct: 40
+      humidity_max_pct: 52
       wind_max_kmh: 58
       events: ['sandstorm']
       reason: 'Sandstorm stopped crane work; recorded by the site engineer.'

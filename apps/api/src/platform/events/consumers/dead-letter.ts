@@ -21,6 +21,8 @@ export interface FailedJob {
 
 /** The part of a BullMQ queue the dead-letter queue uses. */
 export interface FailedJobSource {
+  /** How many jobs the failed set holds. */
+  failedCount(): Promise<number>;
   /** One page of the failed set, oldest failure first. `start` and `end` are inclusive positions. */
   failedOldestFirst(start: number, end: number): Promise<FailedJob[]>;
   close(): Promise<void>;
@@ -32,6 +34,7 @@ export function bullmqFailedJobSource(connection: Redis): FailedJobSourceFactory
   return (queueName) => {
     const queue = new Queue(queueName, { connection });
     return {
+      failedCount: () => queue.getFailedCount(),
       // `getFailed` reads newest first; the failed set is a sorted set, so ascending pages are stable.
       failedOldestFirst: (start, end) => queue.getJobs(['failed'], start, end, true),
       close: () => queue.close(),
@@ -61,6 +64,8 @@ export interface RequeueOptions extends DeadLetterOptions {
    * or altered envelope, or a retired key), so a requeue refuses them unless the operator says so.
    */
   readonly force?: boolean;
+  /** Moves nothing: the result names what a requeue would move. */
+  readonly dryRun?: boolean;
 }
 
 export interface RequeueResult {
@@ -118,6 +123,12 @@ export class DeadLetterQueue {
     return entries;
   }
 
+  /** How many events of one consumer are dead-lettered. */
+  async count(consumer: string): Promise<number> {
+    this.assertKnown(consumer);
+    return this.source(consumer).failedCount();
+  }
+
   /**
    * Moves failed jobs back to waiting with their attempts reset: one event when
    * `eventId` is given, otherwise the oldest `limit` ones, read a page at a time.
@@ -166,6 +177,9 @@ export class DeadLetterQueue {
       );
     }
     const requeued: string[] = [];
+    if (options.dryRun === true) {
+      return { requeued: chosen.map((job) => job.id ?? 'unknown'), skipped };
+    }
     for (const job of chosen) {
       // Read the reason first: a retry clears the job's failed reason.
       const code = reasonCodeOf(new Error(job.failedReason));
@@ -194,13 +208,22 @@ export class DeadLetterQueue {
    * Removes one failed event after a human decision. The reason is written to the log
    * with the action, so it must hold no business data (no names, amounts or document contents).
    */
-  async discard(consumer: string, eventId: string, reason: string): Promise<void> {
+  async discard(
+    consumer: string,
+    eventId: string,
+    reason: string,
+    { dryRun = false }: { readonly dryRun?: boolean } = {},
+  ): Promise<DeadLetterEntry> {
     if (reason.trim() === '') {
       throw new Error('A discard needs a reason.');
     }
     const [job] = await this.collect(consumer, (candidate) => candidate.id === eventId, 1);
     if (job === undefined) {
       throw new Error(`No failed event ${eventId} in the queue of consumer "${consumer}".`);
+    }
+    const entry = toEntry(job);
+    if (dryRun) {
+      return entry;
     }
     await job.remove();
     this.logger.warn(
@@ -214,6 +237,7 @@ export class DeadLetterQueue {
       },
       'dead-letter discard',
     );
+    return entry;
   }
 
   async close(): Promise<void> {
@@ -231,9 +255,7 @@ export class DeadLetterQueue {
     accept: (job: FailedJob) => boolean,
     max: number,
   ): Promise<FailedJob[]> {
-    if (this.registry.find(consumer) === undefined) {
-      throw new Error(`Unknown consumer "${consumer}".`);
-    }
+    this.assertKnown(consumer);
     const source = this.source(consumer);
     const found: FailedJob[] = [];
     for (let start = 0; found.length < max; start += PAGE_SIZE) {
@@ -246,6 +268,12 @@ export class DeadLetterQueue {
       }
     }
     return found;
+  }
+
+  private assertKnown(consumer: string): void {
+    if (this.registry.find(consumer) === undefined) {
+      throw new Error(`Unknown consumer "${consumer}".`);
+    }
   }
 
   private source(consumer: string): FailedJobSource {

@@ -77,6 +77,16 @@ const isoCode = (
 ): GuardRow =>
   row(id, `${code} currency code`, 'latin', code, caseInsensitive, positives, negatives);
 
+/**
+ * The nationality that may stand before a currency word: "500 US dollars", "500 Saudi riyals".
+ * A closed list, so that "500 American oak doors" stays a quantity.
+ */
+const LATIN_NATIONALITY =
+  '(?:(?:U\\.?S\\.?|U\\.?A\\.?E\\.?|American|Emirati|Saudi|Qatari|Kuwaiti|Omani|Bahraini|Indian|Egyptian|Jordanian)[ \\u0001])?';
+/** The same in Arabic, normalised (bare alefs): "500 سعودي ريال". */
+const ARABIC_NATIONALITY =
+  '(?:(?:امريكي|اماراتي|سعودي|قطري|كويتي|عماني|بحريني|هندي|مصري|اردني)[ \\u0001])?';
+
 export const GUARD_TABLE: readonly GuardRow[] = [
   // --- Latin currency codes -------------------------------------------------------------
   row(
@@ -102,6 +112,9 @@ export const GUARD_TABLE: readonly GuardRow[] = [
       'AED #500',
       '(AED) 500',
       '500/- AED',
+      'AED (five thousand) 5,000',
+      '5,000 (five thousand only) AED',
+      'AED (خمسة الاف) 5,000',
     ],
     ['amounts are in AED', 'AEDs are tracked elsewhere', 'PAED 5', 'AED-DOC-0012', 'AED-A5'],
   ),
@@ -139,20 +152,38 @@ export const GUARD_TABLE: readonly GuardRow[] = [
   ),
   row(
     'MG-015',
-    'dirham, dirhams, dirhem, also "UAE" or "Emirati" dirhams',
+    'dirham, dirhams, dirhem, also after a nationality ("UAE dirhams")',
     'latin',
-    '(?:(?:U\\.?A\\.?E\\.?|Emirati)[ \\u0001])?dirh[ae]ms?\\.?',
+    `${LATIN_NATIONALITY}dirh[ae]ms?\\.?`,
     true,
-    ['5000 dirhams', '3 million dirhams', 'one fee of 1 dirham 5', 'dirham 50', '450 Dirhems'],
+    [
+      '5000 dirhams',
+      '3 million dirhams',
+      'one fee of 1 dirham 5',
+      'dirham 50',
+      '450 Dirhems',
+      '5,000 (five thousand) dirhams',
+      '5,000 (five thousand) UAE dirhams',
+      '500 (twenty-five thousand, five hundred) dirhams',
+    ],
     ['the dirham is the unit', 'dirhamsx 5'],
   ),
   row(
     'MG-016',
     'dollar, dollars',
     'latin',
-    'dollars?',
+    `${LATIN_NATIONALITY}dollars?`,
     true,
-    ['50 dollars', 'dollar 5', '2 million dollars'],
+    [
+      '50 dollars',
+      'dollar 5',
+      '2 million dollars',
+      '500 US dollars',
+      '500 U.S. dollars',
+      '500 American dollars',
+      '2 million US dollars',
+      'US dollars 500',
+    ],
     ['dollar value only', 'dollarsx 5'],
   ),
   row(
@@ -177,27 +208,35 @@ export const GUARD_TABLE: readonly GuardRow[] = [
     'MG-019',
     'dinar, dinars',
     'latin',
-    'dinars?',
+    `${LATIN_NATIONALITY}dinars?`,
     true,
-    ['30 dinars', 'dinar 30'],
+    ['30 dinars', 'dinar 30', '500 Kuwaiti dinars', '500 Jordanian dinars', '500 Bahraini dinars'],
     ['dinar only', 'dinarx 5'],
   ),
   row(
     'MG-020',
     'riyal, rial and their plurals',
     'latin',
-    'ri(?:y)?als?',
+    `${LATIN_NATIONALITY}ri(?:y)?als?`,
     true,
-    ['300 riyals', 'rial 300', '300 rials', 'riyal 3'],
+    [
+      '300 riyals',
+      'rial 300',
+      '300 rials',
+      'riyal 3',
+      '500 Saudi riyals',
+      '500 Qatari riyals',
+      '500 Omani rials',
+    ],
     ['riyal only', 'rialtox 5', 'trials 5'],
   ),
   row(
     'MG-021',
     'rupee, rupees',
     'latin',
-    'rupees?',
+    `${LATIN_NATIONALITY}rupees?`,
     true,
-    ['4500 rupees', 'rupee 5'],
+    ['4500 rupees', 'rupee 5', '500 Indian rupees'],
     ['rupee only', 'rupeex 5'],
   ),
 
@@ -262,7 +301,7 @@ export const GUARD_TABLE: readonly GuardRow[] = [
     'MG-028',
     'dirham, dirhams (Arabic words)',
     'arabic',
-    'در(?:هم|اهم)(?:ا|ين|ان)?',
+    `${ARABIC_NATIONALITY}در(?:هم|اهم)(?:ا|ين|ان)?`,
     true,
     ['500 درهم', 'درهم 500', '٥٠٠ درهم', '5 دراهم', 'بالدرهم 5', '5 درهما', '٣ ملايين درهم 5'],
     ['الدرهم عملة', 'مدرهم 5', 'درهمي 5'],
@@ -271,7 +310,7 @@ export const GUARD_TABLE: readonly GuardRow[] = [
     'MG-029',
     'dollar (Arabic)',
     'arabic',
-    'دولار(?:ا|ات|ين)?',
+    `${ARABIC_NATIONALITY}دولار(?:ا|ات|ين)?`,
     true,
     ['50 دولار', 'دولار 50', '5 دولارات'],
     ['سعر الدولار', 'دولاري 5'],
@@ -281,18 +320,26 @@ export const GUARD_TABLE: readonly GuardRow[] = [
     'MG-031',
     'riyal (Arabic)',
     'arabic',
-    'ريال(?:ات|ين)?',
+    `${ARABIC_NATIONALITY}ريال(?:ا|ات|ين)?`,
     true,
-    ['300 ريال', 'ريال 300', '3 ريالات'],
+    [
+      '300 ريال',
+      'ريال 300',
+      '3 ريالات',
+      '500 ريالا',
+      '500 ريالاً',
+      '500 سعودي ريال',
+      '500 ريال سعودي',
+    ],
     ['ريال فقط'],
   ),
   row(
     'MG-032',
     'dinar (Arabic)',
     'arabic',
-    'دينار|دنانير',
+    `${ARABIC_NATIONALITY}(?:دينار(?:ا|ين)?|دنانير)`,
     true,
-    ['30 دينار', 'دينار 30', '5 دنانير'],
+    ['30 دينار', 'دينار 30', '5 دنانير', '500 دينارا', '500 ديناراً', '500 كويتي دينار'],
     ['دينار فقط'],
   ),
   row(
@@ -317,7 +364,7 @@ export const GUARD_TABLE: readonly GuardRow[] = [
     'MG-035',
     'rupee (Arabic)',
     'arabic',
-    'روبي(?:ه|ات)',
+    `${ARABIC_NATIONALITY}روبي(?:ه|ات)`,
     true,
     ['500 روبيه', 'روبيه 500', '5 روبيات'],
     ['روبيه فقط'],

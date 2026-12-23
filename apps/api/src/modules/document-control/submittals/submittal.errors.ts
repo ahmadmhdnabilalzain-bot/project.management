@@ -48,8 +48,7 @@ export class SubmittalError extends DomainError {
     message: string,
   ) {
     const { code, status } = PROBLEMS[reason];
-    // A module code is a `code` of the problem body like a shared one (ruling R3).
-    super(code as ProblemCode, status, message);
+    super(code, status, message);
   }
 }
 

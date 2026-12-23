@@ -17,6 +17,8 @@ const auditLogin = z.url({ protocol: /^postgres(ql)?$/ });
 /** The same rules the worker holds this login to. */
 function auditLoginSchema(config: RelayConfig, allowPlaintext: string | undefined) {
   return auditLogin.superRefine((url, context) => {
+    // Also runs when the field failed its own check, and `new URL` puts the value in what it throws.
+    if (!URL.canParse(url)) return;
     if (config.isProduction || config.deploymentProfile !== 'local') {
       checkProductionConnection('DATABASE_URL', new URL(url), context);
     }

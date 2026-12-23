@@ -4,3 +4,5 @@
 export const PRE_AUTH_REQUESTS_PER_ADDRESS_PER_MINUTE = 1_200;
 /** Failed signatures per source address and device. */
 export const FAILED_SIGNATURES_PER_MINUTE = 10;
+/** Rejected scans kept for one device, over its whole life: far more than a restarted counter needs. */
+export const MAX_REJECTED_SCANS_PER_DEVICE = 10_000;

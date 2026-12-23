@@ -77,6 +77,15 @@ export class WorkflowRegistry implements ModuleRegistry, AssigneeResolver {
     return this.registrationOf(context.recordType).resolver.resolve(tx, step, context);
   }
 
+  async organisationOf(
+    tx: TenantTransaction,
+    step: StepDefinition,
+    context: AssigneeContext,
+  ): Promise<string | null> {
+    const { resolver } = this.registrationOf(context.recordType);
+    return (await resolver.organisationOf?.(tx, step, context)) ?? null;
+  }
+
   private registrationOf(recordType: string): WorkflowRegistration {
     if (!this.isEnabled(recordType)) {
       throw new ModuleDisabledError();

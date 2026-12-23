@@ -2,6 +2,7 @@ import { Body, Controller, HttpCode, Inject, Param, Req, Res } from '@nestjs/com
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { CompanyRoute, RequirePermission } from '../../platform/authz/index.js';
 import { Route } from '../../platform/http/route.decorator.js';
+import { IdempotencyService } from '../../platform/idempotency/index.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
 import { versionResource } from './form-template.resource.js';
 import {
@@ -13,16 +14,59 @@ import {
   type VersionReasonRequest,
   versionReasonRequestSchema,
 } from './form-version.contract.js';
-import { FormVersionService } from './form-version.service.js';
+import { FormVersionService, type StatusAction } from './form-version.service.js';
+import { commandRequest } from './idempotent-create.js';
 import { actorOf } from './request-actor.js';
 
 const idPipe = new ZodValidationPipe(versionIdParamSchema);
 const reasonPipe = new ZodValidationPipe(versionReasonRequestSchema);
 
+interface Services {
+  readonly versions: FormVersionService;
+  readonly idempotency: IdempotencyService;
+}
+
+/** At most once per `Idempotency-Key`; a repeat is answered with the version as it now is. */
+async function changeStatus(
+  { versions, idempotency }: Services,
+  request: FastifyRequest,
+  reply: FastifyReply,
+  action: StatusAction,
+  versionId: string,
+  body: VersionReasonRequest,
+): Promise<FormVersionResponse> {
+  const actor = actorOf(request);
+  const route = action === 'retire' ? retireVersionRoute : revokeVersionRoute;
+  const result = await idempotency.execute(
+    commandRequest(request, {
+      actor,
+      routeTemplate: route.path,
+      pathParams: { versionId },
+      body,
+    }),
+    async (tx) => {
+      await versions.changeStatusIn(tx, actor, versionId, action, body.reason);
+      // The id only: a whole version, document included, does not fit the store.
+      return {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+        body: { id: versionId },
+      };
+    },
+  );
+  const version = await versions.get(actor, versionId);
+  if (result.replayed) void reply.header('idempotent-replayed', 'true');
+  else versions.logStatusChange(versionId, version.status);
+  return version;
+}
+
 /** HTTP transport for published form versions. */
 @Controller()
 export class FormVersionController {
-  constructor(@Inject(FormVersionService) private readonly versions: FormVersionService) {}
+  constructor(
+    @Inject(FormVersionService) readonly versions: FormVersionService,
+    @Inject(IdempotencyService) readonly idempotency: IdempotencyService,
+  ) {}
 
   @Route(getVersionRoute)
   @CompanyRoute()
@@ -43,10 +87,11 @@ export class FormVersionController {
   @RequirePermission('form_template:retire', versionResource)
   retire(
     @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
     @Param('versionId', idPipe) versionId: string,
     @Body(reasonPipe) body: VersionReasonRequest,
   ): Promise<FormVersionResponse> {
-    return this.versions.changeStatus(actorOf(request), versionId, 'retire', body.reason);
+    return changeStatus(this, request, reply, 'retire', versionId, body);
   }
 
   @Route(revokeVersionRoute)
@@ -55,9 +100,10 @@ export class FormVersionController {
   @RequirePermission('form_template:retire', versionResource)
   revoke(
     @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
     @Param('versionId', idPipe) versionId: string,
     @Body(reasonPipe) body: VersionReasonRequest,
   ): Promise<FormVersionResponse> {
-    return this.versions.changeStatus(actorOf(request), versionId, 'revoke', body.reason);
+    return changeStatus(this, request, reply, 'revoke', versionId, body);
   }
 }

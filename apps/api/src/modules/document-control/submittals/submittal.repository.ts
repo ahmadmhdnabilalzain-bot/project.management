@@ -9,12 +9,16 @@ import {
   wbsNodes,
 } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import {
+  exactInstant,
+  type InstantPosition,
+} from '../../../platform/http/cursor/instant-position.js';
 import type { SubmittalKind } from './domain/submittal-requirements.js';
 import type { SubmittalState } from './domain/submittal-state.js';
 import { SubmittalReviewRepository, waitingOnCompany } from './submittal-review.repository.js';
 import { SubmittalFileRepository } from './submittal-file.repository.js';
-import type { SubmittalPosition } from './submittal.cursor.js';
 import type { Submittal, SubmittalRevisionRecord } from './submittal.model.js';
+import { literally, namableWorkPackages } from './work-package-rule.js';
 
 /** Who can be named as doing the work of a submittal (party catalogue classes). */
 const WORKING_CLASSES: readonly PartyClass[] = ['contractor', 'subcontractor', 'supplier'];
@@ -41,7 +45,7 @@ export interface NewSubmittal {
   readonly userId: string;
   readonly kind: SubmittalKind;
   readonly revision: RevisionFields;
-  /** Set by the application, to the millisecond, so the keyset cursor is exact. */
+  /** Set by the application, from its clock. */
   readonly createdAt: Date;
 }
 
@@ -57,15 +61,15 @@ export interface RegisterCriteria {
 }
 
 export interface RegisterFilter extends RegisterCriteria {
-  readonly after?: SubmittalPosition;
+  readonly after?: InstantPosition;
   readonly limit: number;
 }
 
-/** The text as `ILIKE` should see it: its own `%`, `_` and `\` are not wildcards. */
-const literally = (text: string) => `%${text.replaceAll(/[\\%_]/g, '\\$&')}%`;
+/** A submittal as the register reads it, with the position its cursor would carry. */
+export type RegisterRow = Submittal & { readonly cursorAt: string };
 
 export interface RegisterPage {
-  readonly items: readonly Submittal[];
+  readonly items: readonly RegisterRow[];
   /** Whether the register holds more rows after these. */
   readonly more: boolean;
 }
@@ -98,9 +102,7 @@ export class SubmittalRepository {
     const rows = await tx
       .select({ id: wbsNodes.id })
       .from(wbsNodes)
-      .where(
-        and(eq(wbsNodes.projectId, projectId), eq(wbsNodes.id, id), isNull(wbsNodes.deletedAt)),
-      );
+      .where(and(namableWorkPackages(projectId), eq(wbsNodes.id, id)));
     return rows.length > 0;
   }
 
@@ -181,7 +183,7 @@ export class SubmittalRepository {
         ...(after === undefined
           ? []
           : [
-              sql`(${submittals.createdAt}, ${submittals.id}) < (${after.createdAt.toISOString()}::timestamptz, ${after.id}::uuid)`,
+              sql`(${submittals.createdAt}, ${submittals.id}) < (${after.at}::timestamptz, ${after.id}::uuid)`,
             ]),
       ],
       { criteria, limit: limit + 1 },
@@ -202,7 +204,7 @@ export class SubmittalRepository {
       limit = 1,
       only,
     }: { criteria?: RegisterCriteria; limit?: number; only?: string } = {},
-  ): Promise<Submittal[]> {
+  ): Promise<RegisterRow[]> {
     const latest = tx
       .selectDistinctOn([submittalRevisions.submittalId])
       .from(submittalRevisions)
@@ -220,6 +222,7 @@ export class SubmittalRepository {
     const rows = await tx
       .select({
         record: submittals,
+        cursorAt: exactInstant(submittals.createdAt),
         revision: {
           id: latest.id,
           revisionNo: latest.revisionNo,
@@ -278,6 +281,7 @@ export class SubmittalRepository {
     return rows.map(
       ({
         record,
+        cursorAt,
         revision: { id: revisionId, state: stored, ...revision },
         locationPath,
         ownerOrgName,
@@ -298,6 +302,7 @@ export class SubmittalRepository {
         handlerUserId: record.handlerUserId,
         createdBy: record.createdBy,
         createdAt: record.createdAt,
+        cursorAt,
       }),
     );
   }

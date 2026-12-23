@@ -6,6 +6,7 @@ import {
   findNamedPersonViolations,
   NAMED_PERSON_TABLES,
   RUNNING_ROLES,
+  runningLogins,
 } from './support/isolation/named-person-rules.js';
 
 /** Named workers never reach a client or a consultant (L-061), whatever permission they hold. */
@@ -65,6 +66,19 @@ describe('a named worker', () => {
 describe('the named-person fitness rule', () => {
   it('passes on the migrated schema', async () => {
     expect(await findNamedPersonViolations(postgres.adminPool)).toEqual([]);
+  });
+
+  it('knows every login of the database', async () => {
+    expect(await runningLogins(postgres.adminPool)).toEqual([...RUNNING_ROLES].sort());
+  });
+
+  it('checks a login nobody has listed', async () => {
+    const found = await violationsAfter([
+      'create role pm_newcomer login',
+      'grant select (worker_ref) on attendance_ingest to pm_newcomer',
+    ]);
+
+    expect(found).toEqual([expect.objectContaining({ rule: 'readable' })]);
   });
 
   it.each(RUNNING_ROLES)('reports a mistaken read grant to %s', async (role) => {

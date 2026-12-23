@@ -123,3 +123,37 @@ describe('a person with more seats than the limit', () => {
     );
   });
 });
+
+describe('the record named by a suspended read', () => {
+  async function recorded(params: Record<string, string>) {
+    const record = vi.fn(() => Promise.resolve());
+    const source = new SessionPrincipalSource({
+      chain: { record },
+      ipPepper: 'pepper-pepper-pepper',
+    } as unknown as ConstructorParameters<typeof SessionPrincipalSource>[0]);
+    await source.recordSuspendedRead(
+      {
+        principal: { tenantId, userId },
+        params,
+        url: '/api/v1/x?y=1',
+        ip: '203.0.113.1',
+        id: 'r',
+      } as unknown as PrincipalRequest,
+      'drawing:view',
+    );
+    return record;
+  }
+
+  it('is none where the only id is the project, which says where the caller is', async () => {
+    const record = await recorded({ projectId });
+
+    expect(record.mock.calls[0]).not.toHaveProperty('1.record');
+  });
+
+  it('is the last record id of the route, not the project', async () => {
+    const drawingId = randomUUID();
+    const record = await recorded({ projectId, drawingId });
+
+    expect(record.mock.calls[0]).toHaveProperty('1.record', { type: 'drawing', id: drawingId });
+  });
+});
