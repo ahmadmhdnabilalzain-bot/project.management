@@ -17,6 +17,19 @@ tables yet. Slices DC-1 onward add them inside this directory.
 Problem codes and permission strings are in `packages/contracts/src/document-control/`. The web
 route, navigation entry and locales are in `apps/web/src/features/document-control/`.
 
+## Requests for information
+
+In `rfis/`. A company asks another, which may ask back once and then answers; the company that asked
+closes, or withdraws while unanswered. The states and who may move between them are in
+`rfis/domain/rfi-rules.ts` and again in the trigger `rfi_keeps_its_course`. A notice and a My Work
+item follow each move (`rfi.notifications.ts`, `rfi.work.ts`). The demo records are
+`rfis/demo-seed.ts`; nothing runs it yet.
+
+| Symptom | Cause and fix |
+| --- | --- |
+| 422 "nobody on this project who may answer" on sending | The company asked has no signed-in member whose role holds `rfi:respond` for the request's trade and place. Seat one, then send. |
+| 422 "not in a state for this" | The request moved on; read it again and offer its `actions`. |
+
 ## Numbering
 
 A record gets its number inside the transaction that issues it, from a transaction scoped to the

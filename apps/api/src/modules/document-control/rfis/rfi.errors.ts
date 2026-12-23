@@ -5,17 +5,17 @@ export const notFound = () =>
   new DomainError(PROBLEM_CODES.notFound, 404, 'The request for information does not exist.');
 
 export const notAllowed = () =>
-  new DomainError(
-    PROBLEM_CODES.forbidden,
-    403,
-    'You are not allowed to do this on this request.',
-  );
+  new DomainError(PROBLEM_CODES.forbidden, 403, 'You are not allowed to do this on this request.');
 
 export const wrongState = () =>
   new DomainError(PROBLEM_CODES.recordStateInvalid, 422, 'The request is not in a state for this.');
 
 export const badReference = (what: string) =>
-  new DomainError(PROBLEM_CODES.referenceInvalid, 422, `The ${what} does not exist in this project.`);
+  new DomainError(
+    PROBLEM_CODES.referenceInvalid,
+    422,
+    `The ${what} does not exist in this project.`,
+  );
 
 export const nobodyToAnswer = () =>
   new DomainError(

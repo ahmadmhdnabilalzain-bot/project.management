@@ -347,7 +347,8 @@ export class RfiService {
         })
       : [];
     const mayAnswer = people.some(
-      (principal) => principal.suspended !== true && rfiAccess(principal, projectId).mayRespond(rfi),
+      (principal) =>
+        principal.suspended !== true && rfiAccess(principal, projectId).mayRespond(rfi),
     );
     if (!mayAnswer) throw nobodyToAnswer();
     const { formatted } = await numbering.allocateNumber(tx, {

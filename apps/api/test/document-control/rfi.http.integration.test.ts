@@ -320,9 +320,7 @@ describe('an answer', () => {
     ]);
 
     expect(both.map((response) => response.statusCode).sort()).toEqual([200, 409]);
-    expect((await read('resident', id)).entries.length).toBe(
-      both[0].statusCode === 200 ? 1 : 0,
-    );
+    expect((await read('resident', id)).entries.length).toBe(both[0].statusCode === 200 ? 1 : 0);
   });
 
   it('is replayed, not repeated, for one key', async () => {

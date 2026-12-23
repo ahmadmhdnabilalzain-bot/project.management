@@ -89,9 +89,7 @@ export class RfiCommands {
       readonly body: unknown;
       readonly status: number;
       readonly access: RfiTarget['access'];
-      readonly work: (
-        tx: Parameters<RfiService['runIn']>[0],
-      ) => Promise<RfiWithEntries>;
+      readonly work: (tx: Parameters<RfiService['runIn']>[0]) => Promise<RfiWithEntries>;
       readonly stillAllowed?: (tx: Parameters<RfiService['runIn']>[0]) => Promise<unknown>;
     },
   ): Promise<RfiAnswer> {

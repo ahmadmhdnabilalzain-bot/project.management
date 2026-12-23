@@ -155,7 +155,11 @@ export class RfiController {
     @Body(new ZodValidationPipe(updateRfiRequestSchema)) body: UpdateRfiRequest,
   ): Promise<RfiDetail> {
     const context = contextOf(request, projectId);
-    const { rfi, entries } = await this.rfis.update({ ...context, id }, parseIfMatch(ifMatch), body);
+    const { rfi, entries } = await this.rfis.update(
+      { ...context, id },
+      parseIfMatch(ifMatch),
+      body,
+    );
     reply.header('etag', formatRowVersionEtag(rfi.rowVersion));
     return toRfiDetail(rfi, entries, { access: context.access, now: this.clock.now() });
   }

@@ -7,7 +7,10 @@ import {
   daysBetween,
   dubaiDateOf,
 } from '../../../../platform/calendar/civil-date.js';
-import { type WorkingCalendar, workingDayFrom } from '../../../../platform/calendar/working-calendar.js';
+import {
+  type WorkingCalendar,
+  workingDayFrom,
+} from '../../../../platform/calendar/working-calendar.js';
 
 export interface RfiPosition {
   readonly state: RfiState;

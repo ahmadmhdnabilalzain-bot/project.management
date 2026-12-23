@@ -154,12 +154,7 @@ export const rfiListSchema = z.object({
 export type RfiListResponse = z.infer<typeof rfiListSchema>;
 
 export const listRfisQuerySchema = z.strictObject({
-  limit: z.coerce
-    .number()
-    .int()
-    .min(1)
-    .max(MAX_RFI_LIST_LIMIT)
-    .default(DEFAULT_RFI_LIST_LIMIT),
+  limit: z.coerce.number().int().min(1).max(MAX_RFI_LIST_LIMIT).default(DEFAULT_RFI_LIST_LIMIT),
   cursor: z.string().min(1).max(LIST_CURSOR_MAX).optional(),
   'filter[state]': z
     .string()
