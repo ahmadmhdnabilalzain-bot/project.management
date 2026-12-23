@@ -291,7 +291,7 @@ No fault gives one company the data of another. The findings stay out of this re
 
 | Fix branch | Area | Where it runs |
 | --- | --- | --- |
-| #355 `claude/fix-review-notifications` | Notices of a review step | built, migration `P-NTFSUB`; in review |
+| #355 `claude/fix-review-notifications` | Notices of a review step | **MERGE** at `c44f456f`, migration `P-NTFSUB`. The worker adds two tests and removes a copied file; the leader reads only that, then numbers |
 | #350 `claude/fix-workflow-stuck-steps` | Workflow steps | built, migration `P-REASSIGN`; in review |
 | #368 `claude/fix-event-retention-and-recovery` | Events, jobs, metrics, retention | built; REVIEW, waits for a reviewer. Session `session_01MHFn2pZEweZZjQSvTxUjDV` |
 | #358 `claude/fix-draft-files` | Files of drafts, attachments | built, migration `P-FILES`; in review |
