@@ -97,6 +97,7 @@ export function defineTemplate<Schema extends z.ZodType>(
       return {
         template: { id: manifest.id, version: manifest.version },
         locale,
+        ...(manifest.overlay && { overlay: true as const }),
         title: definition.title(context),
         archivalProfile: manifest.archivalProfile,
         indexHtml: toDocument(definition.body(context)),
