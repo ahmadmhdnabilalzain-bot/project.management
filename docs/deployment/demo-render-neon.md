@@ -477,6 +477,9 @@ Nothing below is stored in the repository.
 | `pm-demo-api` | `OIDC_CLIENT_SECRET` | The `pm-web` client secret in the Keycloak realm |
 | `pm-demo-api` | `SESSION_LOCAL_KEK` | `openssl rand -base64 32`, kept in your password manager |
 | `pm-demo-api` | `CRYPTO_DEV_ROOT_KEY` | [Personal data root key](#personal-data-root-key) |
+| `pm-demo-web`, `pm-demo-auth` | `DEMO_ACCESS_KEY` | The same value on both: `python3 -c 'import secrets; print(secrets.token_urlsafe(32))'` ([The private link](#the-private-link)) |
+| `pm-demo-web` | `DEMO_AUTH_ORIGIN` | `AUTH` (no trailing slash) |
+| `pm-demo-auth` | `DEMO_WEB_ORIGIN` | `WEB` (no trailing slash) |
 | `pm-demo-keycloak` | `KC_HOSTNAME` | `AUTH`, the full URL the browser uses |
 | `pm-demo-keycloak` | `KC_DB_URL` | Step 1, JDBC, direct |
 | `pm-demo-keycloak` | `KC_DB_PASSWORD` | Step 1 |
@@ -496,9 +499,9 @@ back-channel logout to the API over the private network.
 Created by Render (`generateValue: true`; read them in the Dashboard under the
 service's **Environment** tab, never commit them): `KC_BOOTSTRAP_ADMIN_PASSWORD`,
 `DEMO_PASSWORD_CONSULTANT`, `DEMO_PASSWORD_CONTRACTOR`,
-`DEMO_PASSWORD_MANAGER`, the API's `AUTH_IP_PEPPER` and the renderer's
-`GOTENBERG_API_BASIC_AUTH_PASSWORD`. Render keeps them; copy the three demo passwords to your
-password manager. They are in no file of the repository.
+`DEMO_PASSWORD_MANAGER`, `DEMO_PASSWORD_CLIENT`, the API's `AUTH_IP_PEPPER` and the renderer's
+`GOTENBERG_API_BASIC_AUTH_PASSWORD`. Render keeps them, and nobody needs to copy
+the demo passwords anywhere: the sign-in page reads them. They are in no file of the repository.
 
 Wired by the Blueprint: `API_UPSTREAM` (private address of the API), `KEYCLOAK_UPSTREAM`
 (private address of Keycloak, for `pm-demo-auth`) and `VALKEY_URL` (connection string of
@@ -601,13 +604,32 @@ starts:
    starts it again; if it stays failed, deploy it once more. A healthy start logs
    `worker started` and `relay started`.
 
+## The private link
+
+Nobody types a user name or a password in the demo: its sign-in page shows one card per person
+(ledger L-080). That page therefore holds the demo's passwords, so **the whole demo is behind a
+private link**. Without the key in it, the web app, the API and the sign-in page answer `404`.
+
+- The link is `WEB/?key=<DEMO_ACCESS_KEY>`. Opening it once remembers the key on both hosts for
+  seven days and takes it out of the address bar.
+- **To change the key** (it leaked, or a showing is over): `python3 scripts/demo/demo.py key`.
+  It sets a new one on both edges, deploys them and prints the new link. The old link and every
+  remembered key stop working once both are live.
+- Whoever holds the link can be any of the demo's people. Send it to nobody you would not let
+  click through the demo, and keep it out of chat histories that others read.
+- Only the API's own calls to the sign-in server pass without the key (token, logout, signing
+  keys, discovery). None of them gives out a password.
+- The demo's passwords are generated per deployment, exist only in the demo realm and belong to
+  invented people, none of them an administrator. Checks keep the theme and the passwords out of
+  every production image, chart and realm (`scripts/tests/test_demo_entry_guards.py`).
+
 ## Step 4: Keycloak first start and realm import
 
 - The image (`infra/render/keycloak/Dockerfile`) is the official Keycloak
   `26.8.4` image, pinned by digest, built with the PostgreSQL vendor and health
   endpoints, started with `start --optimized --import-realm`.
 - On the first start Keycloak imports `pm-demo-realm.json` (realm `pm-demo`, confidential
-  client `pm-web` (the API signs in with it), three party roles, three demo users). `${NAME}` placeholders in
+  client `pm-web` (the API signs in with it), three party roles, four demo users). `${NAME}` placeholders in
   the file are replaced from the container environment: the client's redirect URI
   (`WEB/api/auth/callback`) comes from `DEMO_WEB_ORIGIN`, its secret from
   `DEMO_OIDC_CLIENT_SECRET` and each user's password from its `DEMO_PASSWORD_*` variable
@@ -620,11 +642,15 @@ starts:
 - Demo users (addresses use `example.com`, so no mail is ever sent). Their ids are fixed, so
   that the seed of Step 5 can link them:
 
-| Username | Person in the demo | Company | Password variable |
+| Card | Person | Company | Password variable |
 | --- | --- | --- | --- |
-| `demo.contractor@example.com` | Sara Nasser, document controller | Gulf Build Contracting | `DEMO_PASSWORD_CONTRACTOR` |
-| `demo.manager@example.com` | Omar Haddad, project manager (checks before sending) | Gulf Build Contracting | `DEMO_PASSWORD_MANAGER` |
-| `demo.consultant@example.com` | Mariam Saleh, resident engineer | Gulf Design Consultants | `DEMO_PASSWORD_CONSULTANT` |
+| Sends the drawing | Dina Karlsson, document controller | Ironbark Contracting LLC | `DEMO_PASSWORD_CONTRACTOR` |
+| Checks it before it leaves | Faris Delacroix, project manager | Ironbark Contracting LLC | `DEMO_PASSWORD_MANAGER` |
+| Reviews and signs it | Anouk Farouk, resident engineer | Alder and Finch Architects | `DEMO_PASSWORD_CONSULTANT` |
+| Follows the result | Nadia Voss, developer representative | Cedar Plateau Developments LLC | `DEMO_PASSWORD_CLIENT` |
+
+The cards are the login theme of `infra/render/demo/theme`, which the realm names and only this
+image holds. Its texts are in English and Arabic.
 
 Subcontractors have no login (ledger L-061): a subcontractor company is a record only. A realm
 imported when the demo still had `demo.subcontractor@example.com` keeps that user: delete it in
@@ -691,8 +717,8 @@ installation never does this (RULINGS section 28); it uses the
 
 ### What the demo holds, and what is missing
 
-It holds one project in construction ("Marina Tower"), a developer, a lead consultant and a
-main contractor (all invented), one person in each role above, three work packages and three
+It holds one project in construction ("Larkspur Heights Tower"), a developer, a lead consultant and a
+main contractor (all invented), one person in each role above, five work packages and three
 floors. **It holds no submittals and no drawings**: until the example data below exists, the two
 lists open empty.
 
@@ -743,15 +769,23 @@ with at most 5 per pool.
 
 ## Step 7: Smoke test
 
-Replace `WEB` and `AUTH` with the real addresses.
+Replace `WEB` and `AUTH` with the real addresses. Without the key of the
+[private link](#the-private-link) every address but the health check and the API's own calls
+answers `404`, so set the cookie for the calls below:
+
+```bash
+read -rs DEMO_ACCESS_KEY; export DEMO_ACCESS_KEY
+export KEYED="pm_demo_key=$DEMO_ACCESS_KEY"   # add `-b "$KEYED"` to each call to WEB/api
+curl -s -o /dev/null -w '%{http_code}\n' WEB/api/ready   # 404: closed without it
+```
 
 ```bash
 # 1. Edge is up (served by Caddy, does not touch the API)
 curl -fsS WEB/healthz                         # ok
 
 # 2. API through the public origin: liveness, then readiness (database reachable)
-curl -fsS WEB/api/health                      # {"status":"ok"}
-curl -fsS WEB/api/ready                       # {"status":"ready","checks":{"database":"up"}}
+curl -fsS -b "$KEYED" WEB/api/health          # {"status":"ok"}
+curl -fsS -b "$KEYED" WEB/api/ready           # {"status":"ready","checks":{"database":"up"}}
 
 # 3. The API is NOT public: this host does not exist
 #    (private services have no onrender.com address)
@@ -762,7 +796,7 @@ curl -fsS AUTH/realms/pm-demo/.well-known/openid-configuration | head -c 200
 curl -fsS AUTH/realms/pm-demo/.well-known/openid-configuration | grep -o '"issuer":"[^"]*"'
 
 # 5. Response headers on the app shell: CSP, no-cache, nosniff
-curl -fsSI WEB/ | grep -iE 'content-security-policy|cache-control|x-content-type-options'
+curl -fsSI -b "$KEYED" WEB/ | grep -iE 'content-security-policy|cache-control|x-content-type-options'
 
 # 6. Keycloak's admin surface is NOT public: each of these must print 404
 for path in /admin/ /admin/master/console/ /realms/master /realms/master/.well-known/openid-configuration /metrics /health /health/ready /; do
@@ -813,13 +847,13 @@ done
 
 Then check the worker: the logs of `pm-demo-worker` show `worker started` and `relay started`,
 and no line with `"level":"error"`. The real check is the story: sign in as
-`demo.contractor@example.com`, make a submittal with a small PDF and wait until the file leaves
+the contractor (the "Sends the drawing" card), make a submittal with a small PDF and wait until the file leaves
 "being prepared" (under a minute). If it stays, the relay or the worker is not working.
 
 Then sign in with a browser:
 
-1. Open `WEB`. You are redirected to Keycloak (`AUTH/realms/pm-demo/...`).
-2. Sign in as `demo.contractor@example.com` with the generated password.
+1. Open the private link. You are redirected to the cards on Keycloak (`AUTH/realms/pm-demo/...`).
+2. Choose a card. Without the private link there is no page at all.
 3. You land in the app. This needs Step 5: without it the sign-in is refused. The amber banner "Demo: synthetic data only" is visible
    on every page and cannot be dismissed. Switch to Arabic: the banner and layout turn
    right-to-left.
@@ -856,13 +890,14 @@ Have these in the environment of one terminal, from your password manager:
 ```bash
 read -rs RENDER_API_KEY; export RENDER_API_KEY     # Render: Account settings > API keys
 read -rs NEON_API_KEY; export NEON_API_KEY         # Neon: Account settings > API keys
+read -rs DEMO_ACCESS_KEY; export DEMO_ACCESS_KEY   # the key of the private link
 export NEON_PROJECT_ID=<the id on the Neon project's settings page>
 ```
 
 | When | Command or action | Check |
 | --- | --- | --- |
 | 30 minutes before | `python3 scripts/demo/demo.py on` | ends with three `ok` lines |
-| then | sign in as the three people, each in its own browser profile; open the lists in English and Arabic | no error, the amber demo banner shows |
+| then | open the private link; enter as each of the four people in turn and open the lists in English and Arabic | no error, the amber demo banner shows |
 | then | send one small PDF as the document controller | "being prepared" goes away within a minute |
 | then | `python3 scripts/demo/demo.py reset` | the test submittal is gone |
 | the showing | the first story: the contractor sends a drawing, the consultant reviews and returns it, the contractor revises | |
@@ -878,6 +913,8 @@ commands were tried against a stand-in for Render and Neon, never against the re
 Show the same product from a laptop with Docker, started before the meeting:
 `python3 scripts/story/run.py up` (pull request 397; Linux, or Docker Desktop with host
 networking). It has its own people and data, not those above.
+`python3 scripts/story/run.py demo-up` sets the same stack up as the hosted demo is, with the
+cards and the private link.
 
 ## Rollback
 
