@@ -6,6 +6,8 @@ import { NotFoundPage } from '../../../routes/not-found-page';
 import { useProjectId } from '../../../shell/use-project-id';
 import { ShowcaseHeader } from '../ui';
 import { showcaseHref } from '../ui/record-link';
+import { PRODUCT_NAME } from '../../../brand';
+import { useLanguage } from '../../../i18n/use-language';
 import { useSystemsData, type SpecifiedSystem } from './data';
 import { standingOf } from './model';
 import { useWords } from './words';
@@ -20,6 +22,7 @@ const cell = 'border border-divider-strong px-2 py-1 align-top text-start';
 
 function Sheet({ system }: { readonly system: SpecifiedSystem }) {
   const words = useWords();
+  const language = useLanguage();
   const { t, pick, number } = words;
   const { nameOf } = useSystemsData();
   const projectId = useProjectId() ?? '';
@@ -69,7 +72,7 @@ function Sheet({ system }: { readonly system: SpecifiedSystem }) {
         className="spec-sheet rounded-card border border-card-line bg-surface p-6 text-text shadow-elev-1"
       >
         <header className="mb-4 flex flex-wrap items-baseline justify-between gap-2 border-b border-divider-strong pb-2">
-          <p className="text-lg font-semibold">MubinFlow - Projects</p>
+          <p className="text-lg font-semibold">{PRODUCT_NAME[language]}</p>
           <p className="text-sm">Larkspur Heights Tower</p>
         </header>
         <dl className="mb-4 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">

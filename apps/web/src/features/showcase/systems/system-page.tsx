@@ -1,9 +1,7 @@
 /** One system: what was specified beside what is offered, the maker, and the course of the review. */
 import { Card } from '../../../components/ui/card';
 import { NotFoundPage } from '../../../routes/not-found-page';
-import { useProjectId } from '../../../shell/use-project-id';
 import { LinkedRecords, ShowcaseHeader, StatusPill } from '../ui';
-import { showcaseHref } from '../ui/record-link';
 import { useUrlState } from '../ui/url-state';
 import { About, Deviation, VendorCard } from './cards';
 import { Compared, Requirements } from './clauses';
@@ -21,7 +19,6 @@ export function SystemPage({ systemId }: { readonly systemId: string }) {
 function SystemView({ system }: { readonly system: SpecifiedSystem }) {
   const words = useWords();
   const { t, pick } = words;
-  const projectId = useProjectId() ?? '';
   const [url] = useUrlState();
   const standing = standingOf(system);
   const rounds = roundsOf(system);
@@ -33,10 +30,7 @@ function SystemView({ system }: { readonly system: SpecifiedSystem }) {
     <div className="flex flex-col gap-4">
       <ShowcaseHeader
         title={pick(system.title, system.title_ar)}
-        breadcrumbs={[
-          { label: t('systems'), to: showcaseHref(projectId, 'systems/systems') },
-          { label: system.section },
-        ]}
+        breadcrumbs={[{ label: t('systems'), to: 'systems/systems' }, { label: system.section }]}
         subtitle={
           <div className="flex flex-wrap items-center gap-2">
             <StatusPill tone={STATE_TONE[standing.state]}>
