@@ -8,7 +8,6 @@ import {
   CheckIcon,
   ErrorState,
   Heading,
-  Select,
   Skeleton,
   type BadgeTone,
 } from '../../components/ui';
@@ -16,9 +15,10 @@ import { copyFailureTextKey } from '../../api/copy-failure-text';
 import { useSignedInUser } from '../auth/session-context';
 import { generatedIds } from './answer';
 import { CommandError } from './command-error';
+import { ConversionPanel } from '../document-control/conversion-panel';
 import { isRefusal } from '../document-control/file-access';
-import { useFileRole, useRevisionFiles } from './file-queries';
-import { FILE_ROLES_OF_KIND } from './file-roles';
+import { useConfirmDrawing, useFileRole, useRevisionFiles } from './file-queries';
+import { AddAs } from './add-as';
 import { UploadForm } from './upload-form';
 
 const STATUS_TONE: Readonly<Record<AttachmentResponse['status'], BadgeTone>> = {
@@ -78,6 +78,7 @@ export function FilesCard({
   const user = useSignedInUser();
   const files = useRevisionFiles(user, projectId, submittal.revisionId);
   const change = useFileRole(user, projectId, submittal);
+  const confirm = useConfirmDrawing(user, projectId, submittal);
   const settled = useSettledCopies(submittal.files);
   // The server lists `edit` only for a draft of the caller's own company.
   const canChange = submittal.actions.includes('edit');
@@ -114,32 +115,44 @@ export function FilesCard({
             <p className="text-text-muted">{t('submittals.files.none')}</p>
           ) : (
             <ul className="flex flex-col divide-y divide-divider">
-              {submittal.files.map(({ attachmentId, role, copyState, copyFailureCode }) => (
-                <FileRow
-                  key={attachmentId}
-                  role={role}
-                  copy={{ state: copyState, failureCode: copyFailureCode }}
-                  file={byId.get(attachmentId)}
-                  isShown={shownId === attachmentId}
-                  canChange={canChange}
-                  onShow={() => {
-                    onShow(attachmentId);
-                  }}
-                >
-                  {canChange && (
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      disabled={change.isPending}
-                      onClick={() => {
-                        change.mutate({ attachmentId });
-                      }}
-                    >
-                      {t('submittals.files.remove')}
-                    </Button>
-                  )}
-                </FileRow>
-              ))}
+              {submittal.files.map(
+                ({ attachmentId, role, copyState, copyFailureCode, drawing }) => (
+                  <FileRow
+                    key={attachmentId}
+                    role={role}
+                    copy={{ state: copyState, failureCode: copyFailureCode }}
+                    file={byId.get(attachmentId)}
+                    isShown={shownId === attachmentId}
+                    canChange={canChange}
+                    onShow={() => {
+                      onShow(attachmentId);
+                    }}
+                    below={
+                      drawing && (
+                        <ConversionPanel
+                          conversion={{ ...drawing, fileId: attachmentId }}
+                          confirm={confirm}
+                          unconfirmed={t('submittals.files.compare')}
+                          onCheckAgain={() => void files.refetch()}
+                        />
+                      )
+                    }
+                  >
+                    {canChange && (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        disabled={change.isPending}
+                        onClick={() => {
+                          change.mutate({ attachmentId });
+                        }}
+                      >
+                        {t('submittals.files.remove')}
+                      </Button>
+                    )}
+                  </FileRow>
+                ),
+              )}
             </ul>
           )}
           {others.length > 0 && (
@@ -210,8 +223,11 @@ function FileRow({
   isShown,
   canChange,
   onShow,
+  below,
   children,
 }: {
+  /** What stands under the row, across its width. */
+  readonly below?: React.ReactNode;
   readonly role?: SubmittalFileRole;
   /** Only for a file of the submittal. */
   readonly copy?: Copy;
@@ -241,6 +257,7 @@ function FileRow({
         )}
         {children}
       </div>
+      {below && <div className="w-full">{below}</div>}
     </li>
   );
 }
@@ -292,33 +309,5 @@ function FileState({
         <span className="text-sm text-text-muted">{t('submittals.files.scanFailedHint')}</span>
       )}
     </>
-  );
-}
-
-/** For an uploaded file that is not part of the submittal: say what it is, and it becomes part. */
-function AddAs({
-  submittal,
-  isBusy,
-  onAdd,
-}: {
-  readonly submittal: SubmittalDetail;
-  readonly isBusy: boolean;
-  readonly onAdd: (role: SubmittalFileRole) => void;
-}) {
-  const { t } = useTranslation('document-control');
-  const roles = FILE_ROLES_OF_KIND[submittal.kind];
-  return (
-    <Select
-      label={t('submittals.files.addAs')}
-      isLabelHidden
-      placeholder={t('submittals.files.addAs')}
-      options={roles.map((value) => ({ value, label: t(`submittals.files.roles.${value}`) }))}
-      value=""
-      disabled={isBusy}
-      onChange={(event) => {
-        const role = roles.find((value) => value === event.target.value);
-        if (role) onAdd(role);
-      }}
-    />
   );
 }

@@ -223,6 +223,7 @@ function AddForm({
                   state={
                     states[job.id]?.state === 'done' && !isDone(job) ? undefined : states[job.id]
                   }
+                  isConverting={job.files.every((file) => /\.dxf$/i.test(file.name))}
                   onRetry={() => {
                     send([job]);
                   }}

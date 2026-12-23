@@ -390,7 +390,10 @@
         "pending": "Being prepared for review",
         "ready": "Ready",
         "refused": "Cannot be prepared for review"
-      }
+      },
+      "compare": "Open the PDF and compare it with your drawing. It cannot be sent before that.",
+      "dwg": "This is a DWG file, which cannot be read. Save it as DXF or PDF in AutoCAD.",
+      "useNumber": "Use as drawing number"
     },
     "comments": "Comments from the review",
     "since": "since {{date}}",
@@ -617,8 +620,8 @@
       "open": "Open {{number}}"
     },
     "chooseFiles": "Choose files",
-    "hint": "PDF, one file for each drawing. Several drawings at once.",
-    "hintDxf": "PDF or DXF. Files with the same name belong to one drawing. A DXF is converted to PDF.",
+    "hint": "PDF, one file for each drawing. Choose several, or drop them here.",
+    "hintDxf": "PDF or DXF, chosen or dropped here. Files with the same name belong to one drawing. A DXF is converted to PDF.",
     "wrongType": "is not a PDF or DXF drawing.",
     "dxfOff": "cannot be converted on this installation. Upload the PDF.",
     "drawingTitle": "Title",
@@ -634,7 +637,9 @@
     "drawings_one": "{{count}} drawing",
     "drawings_other": "{{count}} drawings",
     "send_one": "Upload {{count}} drawing",
-    "send_other": "Upload {{count}} drawings"
+    "send_other": "Upload {{count}} drawings",
+    "dwg": "is a DWG file, which cannot be read. Save it as DXF or PDF in AutoCAD.",
+    "doneDxf": "Uploaded. The PDF is being made. Open the drawing to compare the two before you send it."
   },
   "revise": {
     "next": "New revision",

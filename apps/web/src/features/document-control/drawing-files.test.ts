@@ -19,7 +19,7 @@ describe('the files chosen for new drawings', () => {
 
     expect(groups).toEqual([]);
     expect(refused.map((r) => [r.file.name, r.why])).toEqual([
-      ['plan.dwg', 'type'],
+      ['plan.dwg', 'dwg'],
       ['plan.dxf', 'dxf-off'],
     ]);
   });

@@ -1,4 +1,5 @@
 import {
+  confirmSubmittalDrawingRoute,
   downloadAttachmentRoute,
   getSubmittalRoute,
   listAttachmentsRoute,
@@ -147,6 +148,26 @@ export function useUploadFile(scope: ProjectScope, projectId: string, submittal:
     },
   });
   return { ...upload, progress };
+}
+
+/** Says that the PDF made of a drawing file was compared with it, on the version that was read. */
+export function useConfirmDrawing(
+  scope: ProjectScope,
+  projectId: string,
+  submittal: SubmittalDetail,
+) {
+  const client = useApiClient();
+  const refresh = useRefresh(scope, projectId);
+  return useMutation({
+    mutationFn: async (attachmentId: string): Promise<void> => {
+      await client.call(confirmSubmittalDrawingRoute, {
+        params: { projectId, submittalId: submittal.id, attachmentId },
+        ifMatch: submittal.rowVersion,
+      });
+    },
+    // Also after a refusal: what is on screen is read again.
+    onSettled: refresh,
+  });
 }
 
 /** Gives an uploaded file a role, or takes its role off. The upload itself stays either way. */

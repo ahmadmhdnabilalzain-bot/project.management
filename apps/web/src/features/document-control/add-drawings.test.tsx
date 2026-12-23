@@ -7,7 +7,7 @@ import {
   listDrawingsRoute,
   type RouteContract,
 } from '@pm/contracts';
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { ApiClient, CallOptions } from '../../api/client';
@@ -275,10 +275,10 @@ describe('adding drawings', () => {
   it('names a file it does not take, and a DXF where none are converted', async () => {
     await open(fakeServer({ dxf: false }));
 
-    await userEvent.upload(await pick(), [dxf, new File(['x'], 'B.dwg')], { applyAccept: false });
+    await userEvent.upload(await pick(), [dxf, new File(['x'], 'B.png')], { applyAccept: false });
 
     expect(screen.getByRole('alert')).toHaveTextContent('A-101.dxf cannot be converted');
-    expect(screen.getByRole('alert')).toHaveTextContent('B.dwg is not a PDF or DXF drawing');
+    expect(screen.getByRole('alert')).toHaveTextContent('B.png is not a PDF or DXF drawing');
   });
 
   it('asks for what is missing before anything is sent', async () => {
@@ -300,5 +300,39 @@ describe('adding drawings', () => {
 
     expect(await screen.findByRole('heading', { name: /not found/i })).toBeInTheDocument();
     expect(server.count(getDrawingOptionsRoute)).toBe(0);
+  });
+});
+
+describe('a drawing file dropped on the page', () => {
+  const zone = async () => {
+    const around = (await pick()).parentElement;
+    if (!around) throw new Error('The picker stands alone.');
+    return around;
+  };
+  const drop = (on: HTMLElement, files: File[]) => {
+    fireEvent.dragOver(on, { dataTransfer: { files, types: ['Files'] } });
+    fireEvent.drop(on, { dataTransfer: { files, types: ['Files'] } });
+  };
+
+  it('is taken as a chosen one, and after a DXF alone the page says its PDF is being made', async () => {
+    await open(fakeServer());
+
+    drop(await zone(), [dxf]);
+    expect(screen.getByText('1 drawing')).toBeInTheDocument();
+    await fill();
+    await userEvent.click(screen.getByRole('button', { name: 'Upload 1 drawing' }));
+
+    expect(await screen.findByText(/The PDF is being made/)).toBeInTheDocument();
+  });
+
+  it('is refused as DWG with what to save it as', async () => {
+    await open(fakeServer());
+
+    drop(await zone(), [new File(['AC10'], 'A-101.dwg')]);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'A-101.dwg is a DWG file, which cannot be read. Save it as DXF or PDF in AutoCAD.',
+    );
+    expect(screen.queryByText('1 drawing')).not.toBeInTheDocument();
   });
 });

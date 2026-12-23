@@ -3,13 +3,17 @@ import {
   getDrawingConversionRoute,
   type DrawingConversionState,
 } from '@pm/contracts';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { focusManager, noop, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useEffectEvent } from 'react';
 import { unexpectedAnswer, unlessRefused } from '../../api/answers';
 import { useApiClient } from '../../api/api-client-context';
 import { useOperationKey } from '../../api/use-operation-key';
 import { projectQueryKeys, type ProjectScope } from '../../api/query-keys';
 
 export type Conversion = NonNullable<DrawingConversionState['conversion']>;
+
+/** How often a PDF being made is asked about. */
+const POLL_MS = 4_000;
 
 /** Whether this revision's PDF was made from a drawing file, and how that went. */
 export function useConversion(
@@ -25,17 +29,35 @@ export function useConversion(
   const drawingKey = [...projectQueryKeys.detail(scope, projectId), 'drawings', drawingId];
   const queryKey = [...drawingKey, 'conversion', revisionId];
   const params = { projectId, drawingId, revisionId: revisionId ?? '' };
-  const query = useQuery({
-    queryKey,
-    enabled: revisionId !== undefined,
-    queryFn: async ({ signal }): Promise<DrawingConversionState> => {
-      const { data, status } = await client.call(getDrawingConversionRoute, { signal, params });
+  const ask =
+    (isBackground: boolean) =>
+    async ({ signal }: { readonly signal: AbortSignal }): Promise<DrawingConversionState> => {
+      const { data, status } = await client.call(getDrawingConversionRoute, {
+        signal,
+        params,
+        isBackground,
+      });
       if (!('conversion' in data)) {
         throw unexpectedAnswer(getDrawingConversionRoute.operationId, status);
       }
       return data;
-    },
+    };
+  const query = useQuery({ queryKey, enabled: revisionId !== undefined, queryFn: ask(false) });
+  const isPreparing = query.data?.conversion?.status === 'preparing';
+  const askAgain = useEffectEvent(() => {
+    // Marked as asked by a timer: a screen nobody attends must not keep its session alive.
+    if (!focusManager.isFocused()) return;
+    void queryClient.query({ queryKey, queryFn: ask(true), staleTime: 0 }).catch(noop);
   });
+  useEffect(() => {
+    if (!isPreparing) return undefined;
+    const timer = setInterval(() => {
+      askAgain();
+    }, POLL_MS);
+    return () => {
+      clearInterval(timer);
+    };
+  }, [isPreparing, revisionId]);
   const confirm = useMutation({
     /** The file whose PDF was compared. */
     mutationFn: async (fileId: string): Promise<DrawingConversionState> => {

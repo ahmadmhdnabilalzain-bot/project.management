@@ -299,7 +299,7 @@ describe('a shop drawing uploaded as DXF', () => {
     // What a signature covers is the PDF that was read, not the CAD file.
     const step = (await read('engineer', made.id)).reviewSteps.at(-1);
     const signed = await fixture.asParty(IDS.contractor, (tx) =>
-      signableSubmittal.storedFiles(tx, { recordId: made.id, stepId: step?.stepId ?? '' }),
+      signableSubmittal.storedFiles?.(tx, { recordId: made.id, stepId: step?.stepId ?? '' }),
     );
     const stored = await run('select sha256 from grt_attachments where id = $1', [pdf]);
     expect(signed?.blobSha256[made.dxf]).toBe((stored.rows[0] as { sha256: string }).sha256);
