@@ -108,6 +108,17 @@ We keep the IFC as a file; a 3D viewer stays in R3 (design 02 §1.2).
 The DXF converter is `apps/api/cad-converter`. The kernel filter refuses it sockets and new programs
 before it reads the file. A paragraph that holds Arabic is drawn on one line and not wrapped.
 
+## 4a. A DXF on a submittal
+
+- A submittal revision takes a DXF as its drawing. The original is kept and the same job makes its PDF.
+- That PDF stands where the canonical copy of an uploaded PDF stands: it is read, marked, stamped and
+  signed. No second copy is made of a file the server drew itself.
+- The submit is refused while the PDF is being made, when it could not be made, and until the company
+  that uploaded the drawing has compared the two.
+- Other companies read the PDF of the drawing under review, not the CAD file. A DXF added as a
+  supporting file is sent as it is.
+- DWG is not converted. The upload screen says to save it as DXF or PDF.
+
 ## 5. Printing
 
 ### 5.1 What a browser can and cannot do
