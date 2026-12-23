@@ -1,0 +1,204 @@
+{
+  "systems": "Systems",
+  "systemsIntro": "For every system: what the design specified, who may make it, what was submitted, and where the review stands.",
+  "col": {
+    "system": "System",
+    "submitted": "Submitted",
+    "result": "Against the specification",
+    "state": "State",
+    "actor": "Who acts",
+    "site": "Needed on site",
+    "clause": "Clause and requirement",
+    "asked": "Specified at design",
+    "offered": "Offered",
+    "earlier": "Since the earlier round",
+    "offeredResult": "Offered, against the specification",
+    "actorAndDate": "Who acts, by when"
+  },
+  "filter": {
+    "state": "State",
+    "actor": "Who acts",
+    "discipline": "Discipline"
+  },
+  "discipline": {
+    "fire": "Fire and life safety",
+    "electrical": "Electrical",
+    "elv": "Extra low voltage",
+    "mechanical": "Mechanical",
+    "plumbing": "Plumbing",
+    "architecture": "Architecture",
+    "facade": "Facade",
+    "vertical": "Vertical transport"
+  },
+  "state": {
+    "not_submitted": "Not submitted",
+    "in_review": "In review",
+    "incomplete": "Returned incomplete",
+    "revise": "Revise and resubmit (C)",
+    "rejected": "Rejected (D)",
+    "with_developer": "With the developer",
+    "approved_comments": "Approved with comments (B)",
+    "approved": "Approved (A)"
+  },
+  "actor": {
+    "consultant": "Consultant",
+    "contractor": "Contractor",
+    "developer": "Developer",
+    "none": "Nobody"
+  },
+  "you": "{{who}} (you)",
+  "clauses": "{{number}} clauses",
+  "makers": "{{number}} accepted makers",
+  "noSubmission": "Nothing submitted yet",
+  "verdict": {
+    "complies": "Complies",
+    "better": "Better than asked",
+    "deviates": "Deviates",
+    "missing": "Missing",
+    "judge": "To be judged"
+  },
+  "count": {
+    "deviates": "{{number}} deviate",
+    "missing": "{{number}} missing",
+    "judge": "{{number}} to judge",
+    "allMet": "All met"
+  },
+  "maker": {
+    "title": "Maker against the vendor list",
+    "listed": "On the list",
+    "equal_proposed": "Equal proposed",
+    "not_listed": "Not on the list",
+    "not_stated": "Not stated",
+    "offered": "Offered maker",
+    "model": "Model",
+    "origin": "Country of origin",
+    "accepted": "Accepted makers",
+    "orEqual": "An equal may be proposed. The consultant judges it and the developer decides.",
+    "noEqual": "No equal is allowed for this system.",
+    "isOffered": "offered"
+  },
+  "deviation": {
+    "title": "Deviation {{number}}",
+    "with_developer": "Waiting for the developer's decision",
+    "accepted": "Accepted by the developer",
+    "refused": "Refused by the developer",
+    "raised": "Raised on {{date}}"
+  },
+  "rule": {
+    "at_least": "At least {{value}}",
+    "at_most": "At most {{value}}",
+    "equal": "Exactly {{value}}",
+    "between": "Between {{min}} and {{max}}",
+    "yes": "Required",
+    "no": "Not allowed",
+    "allOf": "To {{list}}",
+    "anyOf": "To {{list}}",
+    "and": " and ",
+    "or": " or ",
+    "judged": "Judged by the reviewer"
+  },
+  "offer": {
+    "yes": "Yes",
+    "no": "No",
+    "nothing": "Not in the submission",
+    "page": "Data sheet p. {{page}}"
+  },
+  "optional": "Optional",
+  "comment": "Reviewer's comment",
+  "change": {
+    "resolved": "Resolved",
+    "new_problem": "New problem",
+    "still_open": "Still open",
+    "changed": "Changed",
+    "unchanged": "No change",
+    "answered": "Answered, to be judged"
+  },
+  "was": "Was: {{value}}",
+  "comparison": "Specified and offered",
+  "round": "Submission shown",
+  "roundName": "{{number}} rev {{revision}} of {{date}}",
+  "show": "Show clauses",
+  "showOption": {
+    "all": "All",
+    "attention": "Need attention",
+    "deviates": "Deviate",
+    "missing": "Missing",
+    "judge": "To be judged",
+    "met": "Met"
+  },
+  "figure": {
+    "deviates": "Deviate",
+    "missing": "Missing",
+    "judge": "To be judged",
+    "met": "Met",
+    "of": "of {{total}} clauses"
+  },
+  "course": {
+    "title": "Course of the review",
+    "revision": "Submittal and revision",
+    "submitted": "Submitted",
+    "due": "Review due",
+    "reviewed": "Reviewed",
+    "took": "Days taken",
+    "stamped": "Stamped",
+    "code": "Code",
+    "resubmit": "Resubmission due",
+    "lateBy": "{{number}} days late",
+    "inTime": "In time",
+    "open": "Open",
+    "resubmitted": "Resubmitted {{number}} days late"
+  },
+  "late": "{{number}} days late",
+  "dueIn": "in {{number}} days",
+  "dueToday": "today",
+  "turn": {
+    "not_submitted": "The contractor has not submitted this system yet.",
+    "in_review": "Waiting for the consultant's review.",
+    "incomplete": "The contractor has to complete the package and send it again.",
+    "revise": "The contractor has to revise and resubmit.",
+    "rejected": "The contractor has to propose something else.",
+    "with_developer": "The consultant has answered. Waiting for the developer's decision.",
+    "approved_comments": "Approved. The contractor still has the comments to close.",
+    "approved": "Approved. Nothing is waiting."
+  },
+  "about": {
+    "section": "Specification section {{section}}",
+    "contractor": "Contractor",
+    "subcontractor": "Subcontractor (submits through the contractor)",
+    "reviewer": "Reviewer",
+    "engineer": "Design engineer",
+    "site": "Needed on site",
+    "neededBy": "Submission needed by",
+    "drawings": "Drawings",
+    "related": "Related submittals",
+    "none": "None",
+    "fixedAt": "Requirement fixed at",
+    "designStage": "Design stage, fixed at tender"
+  },
+  "sheet": {
+    "open": "Comparison sheet",
+    "title": "Comparison sheet: {{system}}",
+    "print": "Print",
+    "back": "Back to the system",
+    "note": "Example data. This sheet is not a signed or approved record.",
+    "summary": "{{deviates}} deviate, {{missing}} missing, {{judge}} to be judged, {{met}} met"
+  },
+  "panel": {
+    "title": "Specified and submitted",
+    "open": "Open the comparison"
+  },
+  "figures": {
+    "waitingYou": "Waiting for you",
+    "withConsultant": "With the consultant",
+    "withContractor": "With the contractor",
+    "withDeveloper": "With the developer",
+    "approved": "Approved",
+    "notSubmitted": "Not submitted yet",
+    "ofSystems": "of {{total}} systems",
+    "late": "{{number}} late",
+    "none": "none late"
+  },
+  "commentOn": "Comment on revision {{revision}}",
+  "anotherProduct": "Another product than {{number}}: no comparison with it.",
+  "anotherProductShort": "Another product"
+}

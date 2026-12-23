@@ -10,7 +10,7 @@ import {
   type RouteContract,
   type SubmittalDetail,
 } from '@pm/contracts';
-import { configure, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { ApiClient, CallOptions } from '../../api/client';
@@ -182,9 +182,6 @@ function server({ refused, ...answers }: Answers = {}) {
   return { client: { call } as unknown as ApiClient, call };
 }
 
-// The page is a lazy chunk and asks several routes: on a loaded machine that takes over a second.
-configure({ asyncUtilTimeout: 5000 });
-
 const figure = (name: RegExp) => screen.findByRole('link', { name });
 
 describe('project overview', () => {
@@ -213,7 +210,12 @@ describe('project overview', () => {
 
   it('opens_the_register_filtered_by_the_state_that_was_counted', async () => {
     const api = server();
-    const { router } = await renderApp({ path, permissions: ALL, apiClient: api.client });
+    const { router } = await renderApp({
+      path,
+      permissions: ALL,
+      projects: seat('developer'),
+      apiClient: api.client,
+    });
 
     const states = await screen.findByRole('region', { name: 'Submittals by state' });
     const link = within(states).getByRole('link', { name: /Approved\s*1/ });
@@ -233,6 +235,18 @@ describe('project overview', () => {
     );
     await userEvent.click(screen.getByRole('link', { name: /Show every state/ }));
     expect(await screen.findByRole('link', { name: 'MT-SHD-AR-021' })).toBeInTheDocument();
+  });
+
+  it('gives_the_contractor_the_late_ones_beside_the_drawings_in_place_of_the_states', async () => {
+    await renderApp({
+      path,
+      permissions: ALL,
+      projects: seat('main_contractor'),
+      apiClient: server().client,
+    });
+
+    expect(await screen.findByRole('region', { name: 'Late with other companies' })).toBeVisible();
+    expect(screen.queryByRole('region', { name: 'Submittals by state' })).toBeNull();
   });
 
   it('shows_the_newest_drawings_and_certified_progress', async () => {
@@ -347,10 +361,12 @@ describe('project overview', () => {
     });
 
     await figure(/Days to contract completion/);
+    // The figures the project is judged by stand first and large, the index after them.
     expect(await tiles()).toEqual([
-      'Waiting for your decision',
-      'Days to contract completion',
+      'Certified progress',
       'Late with others',
+      'Days to contract completion',
+      'Waiting for your decision',
       'Submittals in review',
     ]);
     expect(screen.getByRole('region', { name: 'Waiting for your decision' })).toBeInTheDocument();
@@ -371,7 +387,12 @@ describe('project overview', () => {
     });
 
     await figure(/Certified progress|Drawings/);
-    expect((await tiles())[0]).toBe('Waiting for your review');
+    expect(await tiles()).toContain('Waiting for your review');
+    expect(screen.getByRole('link', { name: 'See what waits' })).toHaveAttribute(
+      'href',
+      `${path}/document-control/submittals`,
+    );
+    expect(screen.getByRole('img', { name: 'Stage: Construction' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Waiting for your review' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Days to contract completion/ })).toBeNull();
   });
@@ -392,9 +413,18 @@ describe('project overview', () => {
     });
 
     await figure(/Came back to you\s*1/);
-    expect((await tiles())[0]).toBe('Came back to you');
+    expect(await tiles()).toContain('Came back to you');
+    expect(
+      screen.getByRole('heading', { name: '1 submittal came back to you' }),
+    ).toBeInTheDocument();
     const back = screen.getByRole('region', { name: 'Came back to you' });
     expect(within(back).getByRole('link', { name: 'Pump room layout' })).toBeInTheDocument();
+    // What came back is the only thing the head speaks of, and its button leads to it.
+    const head = screen.getByRole('heading', { name: '1 submittal came back to you' });
+    expect(head.parentElement).not.toHaveTextContent(/is late|Nothing is late/);
+    const href = screen.getByRole('link', { name: /See what waits/ }).getAttribute('href') ?? '';
+    const search = new URL(href, 'http://localhost').searchParams;
+    expect([search.get('view'), search.get('state')]).toEqual(['all', 'returned,rejected']);
   });
 
   it('says_how_many_days_are_left', async () => {

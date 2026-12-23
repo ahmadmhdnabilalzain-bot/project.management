@@ -34,6 +34,8 @@ apps/web/playwright-report
 
 # Not needed to build or run any image
 docs
+# The web image's demo build reads the example data from here.
+!docs/design/demo-seed
 scripts
 infra/docker/docker-compose.yml
 infra/docker/postgres

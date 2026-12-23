@@ -1,0 +1,339 @@
+# Demo showcase: the project from design to handover. Invented. Every *_day is a whole number of
+# days from today. What every party may read: the bids, the prices and the estimate are in
+# the files beside this one, each loaded only for those who may see it (view.ts). Companies are ids of demo-seed/02.
+stages:
+  - { id: 'design', start_day: -1060, end_day: -840, state: 'done' }
+  - { id: 'tender', start_day: -835, end_day: -745, state: 'done' }
+  - { id: 'construction', start_day: -380, end_day: 290, state: 'current' }
+  - { id: 'handover', start_day: 290, end_day: 320, state: 'ahead' }
+
+design:
+  # by: who prepared it. approved_by: the developer, when the step needed the developer's approval.
+  - {
+      id: 'd-brief',
+      kind: 'brief',
+      day: -1060,
+      by: 'dev-cedar-plateau',
+      approved: true,
+      title: 'Project brief',
+      title_ar: 'موجز المشروع',
+      fixed: 'Residential tower, ground plus 10 floors over a podium car park and one basement, 80 apartments, eight on each floor from 1 to 10.',
+      fixed_ar: 'برج سكني من أرضي وعشرة طوابق فوق موقف سيارات وقبو، 80 شقة، ثمانٍ في كل طابق من الأول إلى العاشر.',
+    }
+  - {
+      id: 'd-pmc',
+      kind: 'appointment',
+      day: -1048,
+      by: 'pmc-northgate',
+      approved: true,
+      title: 'Appointment of the project manager',
+      title_ar: 'تعيين مدير المشروع',
+      fixed: 'Programme, cost and reporting run on behalf of the developer.',
+      fixed_ar: 'إدارة البرنامج والتكلفة والتقارير نيابة عن المطوّر.',
+    }
+  - {
+      id: 'd-lead',
+      kind: 'appointment',
+      day: -1030,
+      by: 'lead-alder-finch',
+      approved: true,
+      title: 'Appointment of the lead consultant',
+      title_ar: 'تعيين الاستشاري الرئيسي',
+      fixed: 'Architecture, coordination of the design, authority submissions and the tender.',
+      fixed_ar: 'العمارة وتنسيق التصميم وطلبات الجهات والمناقصة.',
+    }
+  - {
+      id: 'd-mepc',
+      kind: 'appointment',
+      day: -1018,
+      by: 'mepc-cobalt-grove',
+      approved: true,
+      title: 'Appointment of the MEP consultant',
+      title_ar: 'تعيين استشاري الأعمال الكهروميكانيكية',
+      fixed: 'Design and supervision of mechanical, electrical and plumbing works.',
+      fixed_ar: 'تصميم الأعمال الميكانيكية والكهربائية والصحية والإشراف عليها.',
+    }
+  - {
+      id: 'd-struct',
+      kind: 'appointment',
+      day: -1015,
+      by: 'struct-ridgeline',
+      approved: true,
+      title: 'Appointment of the structural engineer',
+      title_ar: 'تعيين المهندس الإنشائي',
+      fixed: 'Design of the frame, the foundations and the shoring.',
+      fixed_ar: 'تصميم الهيكل والأساسات وسند الحفر.',
+    }
+  - {
+      id: 'd-qs',
+      kind: 'appointment',
+      day: -1005,
+      by: 'qs-brasswell',
+      approved: true,
+      title: 'Appointment of the cost consultant',
+      title_ar: 'تعيين استشاري التكلفة',
+      fixed: 'Estimate, bill of quantities and valuation of the works.',
+      fixed_ar: 'التقديرات وجدول الكميات وتقييم الأعمال.',
+    }
+  - {
+      id: 'd-soil',
+      kind: 'soil',
+      day: -992,
+      by: 'lab-terra-check',
+      approved: false,
+      title: 'Soil investigation report',
+      title_ar: 'تقرير فحص التربة',
+      fixed: 'Bored piles with a raft; groundwater 3.2 m below ground, so dewatering is needed.',
+      fixed_ar: 'خوازيق مصبوبة مع لبشة؛ المياه الجوفية على عمق 3.2 م، لذا يلزم نزحها.',
+    }
+  - {
+      id: 'd-concept',
+      kind: 'design',
+      day: -936,
+      by: 'lead-alder-finch',
+      approved: true,
+      title: 'Concept design approved',
+      title_ar: 'اعتماد التصميم المبدئي',
+      fixed: 'Massing, apartment mix and the car park arrangement.',
+      fixed_ar: 'الكتلة المعمارية وتوزيع الشقق وترتيب المواقف.',
+      approval: 'apv-005',
+    }
+  - {
+      id: 'd-schematic',
+      kind: 'design',
+      day: -892,
+      by: 'lead-alder-finch',
+      approved: true,
+      title: 'Schematic design approved',
+      title_ar: 'اعتماد التصميم التخطيطي',
+      fixed: 'Structural system with post-tensioned slabs, facade type and the MEP strategy.',
+      fixed_ar: 'النظام الإنشائي ببلاطات لاحقة الشد ونوع الواجهة ومنهج الأعمال الكهروميكانيكية.',
+      approval: 'apv-010',
+    }
+  - {
+      id: 'd-detailed',
+      kind: 'design',
+      day: -848,
+      by: 'lead-alder-finch',
+      approved: true,
+      title: 'Detailed design approved',
+      title_ar: 'اعتماد التصميم التفصيلي',
+      fixed: 'The drawings and specification that went to tender.',
+      fixed_ar: 'المخططات والمواصفات التي طُرحت في المناقصة.',
+      approval: 'apv-008',
+    }
+
+# What anyone on the project learns of the tender: who was appointed and when, never for how much.
+award:
+  title: 'Main works tender: civil, architectural and structure package'
+  title_ar: 'مناقصة الأعمال الرئيسية: الأعمال المدنية والمعمارية والإنشائية'
+  run_by_company: 'lead-alder-finch'
+  winner: 'Ironbark Contracting LLC'
+  winner_company: 'gc-ironbark'
+  issued_day: -835
+  deadline_day: -790
+  opened_day: -789
+  approved_day: -750
+  award_day: -745
+  addenda:
+    - {
+        id: 'add-001',
+        day: -822,
+        title: 'Addendum 1: revised basement waterproofing detail',
+        title_ar: 'الملحق الأول: تعديل تفصيل عزل القبو',
+      }
+    - {
+        id: 'add-002',
+        day: -805,
+        title: 'Addendum 2: bill of quantities corrections',
+        title_ar: 'الملحق الثاني: تصحيحات جدول الكميات',
+      }
+
+documents:
+  - {
+      name: 'Tender drawings, architecture and structure',
+      name_ar: 'مخططات المناقصة المعمارية والإنشائية',
+    }
+  - { name: 'Specification', name_ar: 'المواصفات' }
+  - { name: 'Bill of quantities', name_ar: 'جدول الكميات' }
+  - { name: 'Conditions of contract', name_ar: 'شروط العقد' }
+  - { name: 'Programme requirements and key dates', name_ar: 'متطلبات البرنامج والتواريخ الرئيسية' }
+  - { name: 'Soil investigation report', name_ar: 'تقرير فحص التربة' }
+clarifications:
+  - {
+      id: 'tq-01',
+      day: -828,
+      question: 'Is dewatering included in the piling rates?',
+      question_ar: 'هل نزح المياه مشمول في أسعار الخوازيق؟',
+      answer: 'Yes. Price it in the substructure section.',
+      answer_ar: 'نعم، يُسعَّر ضمن قسم الأساسات.',
+    }
+  - {
+      id: 'tq-02',
+      day: -826,
+      question: 'May the podium slab be cast in two pours?',
+      question_ar: 'هل يمكن صبّ بلاطة القاعدة على دفعتين؟',
+      answer: 'Yes, with the joint shown on a shop drawing for approval.',
+      answer_ar: 'نعم، مع إظهار الفاصل في مخطط ورشة للاعتماد.',
+    }
+  - {
+      id: 'tq-03',
+      day: -820,
+      question: 'Which facade sample is binding?',
+      question_ar: 'أي عينة واجهة هي الملزمة؟',
+      answer: 'The specification section 08 44 00; a mock-up is required.',
+      answer_ar: 'قسم المواصفات 08 44 00، مع نموذج تجريبي.',
+    }
+  - {
+      id: 'tq-04',
+      day: -812,
+      question: 'Who obtains the building permit?',
+      question_ar: 'من يستخرج رخصة البناء؟',
+      answer: 'The main contractor; the fee is paid by the developer.',
+      answer_ar: 'المقاول الرئيسي، ويدفع المطوّر الرسم.',
+    }
+
+# What was frozen as the contract set at the award: what every later submission is measured against.
+contract_set:
+  - {
+      name: 'General arrangement, typical floor',
+      name_ar: 'المسقط العام للطابق المتكرر',
+      ref: 'ARC-GA-101',
+      revision: 'A',
+    }
+  - {
+      name: 'Facade unit types and fixings',
+      name_ar: 'وحدات الواجهة وتثبيتها',
+      ref: 'ARC-LH-401',
+      revision: 'A',
+    }
+  - {
+      name: 'Podium slab reinforcement',
+      name_ar: 'تسليح بلاطة القاعدة',
+      ref: 'STR-SL-301',
+      revision: 'A',
+    }
+  - { name: 'Roof level framing', name_ar: 'هيكل منسوب السطح', ref: 'STR-RF-501', revision: 'A' }
+  - {
+      name: 'Specification, Acoustic ceilings',
+      name_ar: 'مواصفات الأسقف الصوتية',
+      ref: '09 51 00',
+      revision: '0',
+    }
+  - {
+      name: 'Specification, Windows and glazed bays',
+      name_ar: 'مواصفات النوافذ والواجهات الزجاجية',
+      ref: '08 44 00',
+      revision: '0',
+    }
+  - {
+      name: 'Bill of quantities with addendum 2',
+      name_ar: 'جدول الكميات مع الملحق الثاني',
+      ref: 'BOQ',
+      revision: '2',
+    }
+  - {
+      name: 'Addendum 1, basement waterproofing',
+      name_ar: 'الملحق الأول، عزل القبو',
+      ref: 'ADD-01',
+      revision: '0',
+    }
+
+# From the award to today: a year and a half, and why the site did not start at once.
+construction:
+  - {
+      id: 'c-award',
+      office: true,
+      day: -745,
+      title: 'Letter of award to Ironbark Contracting LLC',
+      title_ar: 'خطاب الترسية إلى Ironbark Contracting LLC',
+    }
+  - {
+      id: 'c-contract',
+      office: true,
+      day: -715,
+      title: 'Main contract signed',
+      title_ar: 'توقيع العقد الرئيسي',
+    }
+  - {
+      id: 'c-registration',
+      office: true,
+      day: -578,
+      title: 'Contractor registered on the project',
+      title_ar: 'تسجيل المقاول على المشروع',
+      approval: 'apv-017',
+    }
+  - {
+      id: 'c-insurance',
+      office: true,
+      day: -562,
+      title: 'Insurance policy for the permit in place',
+      title_ar: 'وثيقة تأمين الرخصة',
+      approval: 'apv-019',
+    }
+  - {
+      id: 'c-permit',
+      office: true,
+      day: -541,
+      title: 'Building permit obtained',
+      title_ar: 'صدرت رخصة البناء',
+      approval: 'apv-020',
+    }
+  - {
+      id: 'c-diversion',
+      day: -520,
+      title: 'Diversion of a water main across the plot begins',
+      title_ar: 'بدء تحويل خط مياه رئيسي يعبر قطعة الأرض',
+      note: 'The site could not be handed over with the main under it.',
+      note_ar: 'لم يكن تسليم الموقع ممكناً والخط تحته.',
+    }
+  - {
+      id: 'c-possession',
+      day: -420,
+      title: 'Water main diverted; the site handed over',
+      title_ar: 'تحويل خط المياه وتسليم الموقع',
+    }
+  - {
+      id: 'c-mep',
+      office: true,
+      day: -410,
+      title: 'Appointment of the MEP contractor, Palmcool Building Services LLC',
+      title_ar: 'تعيين مقاول الأعمال الكهروميكانيكية Palmcool Building Services LLC',
+      note: 'Appointed by the developer directly.',
+      note_ar: 'عيّنه المطوّر مباشرة.',
+    }
+  - {
+      id: 'c-supervision',
+      office: true,
+      day: -405,
+      title: 'Appointment of the supervision consultant',
+      title_ar: 'تعيين استشاري الإشراف',
+    }
+  - {
+      id: 'c-notice',
+      office: true,
+      day: -400,
+      title: 'Notice to commence',
+      title_ar: 'أمر المباشرة',
+    }
+  - {
+      id: 'c-mobilisation',
+      day: -395,
+      title: 'Mobilisation: hoarding, offices and temporary services',
+      title_ar: 'التجهيز: السياج والمكاتب والخدمات المؤقتة',
+    }
+  - { id: 'works', day: -380, title: 'Works started on site', title_ar: 'بدء الأعمال في الموقع' }
+  - {
+      id: 'c-piling',
+      day: -296,
+      title: 'Excavation and piling complete',
+      title_ar: 'إتمام الحفر والخوازيق',
+      approval: 'apv-032',
+    }
+  - { id: 'c-podium', day: -185, title: 'Podium slab complete', title_ar: 'إتمام بلاطة القاعدة' }
+  - {
+      id: 'c-frame',
+      day: -36,
+      title: 'Concrete frame topped out',
+      title_ar: 'إتمام الهيكل الخرساني',
+    }

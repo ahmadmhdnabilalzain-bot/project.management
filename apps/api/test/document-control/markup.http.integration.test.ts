@@ -549,7 +549,8 @@ describe('markup of a review, in real sessions', () => {
         await run(
           `insert into record_party_grant (tenant_id, project_id, record_type, record_id, org_id,
            grant_role, granted_by_org_id)
-         values ($1, $2, 'submittal_revision', $3, $4, 'reviewer', $5)`,
+         values ($1, $2, 'submittal_revision', $3, $4, 'reviewer', $5)
+         on conflict do nothing`,
           [IDS.tenantA, IDS.projectA1, s.revisionId, org, IDS.contractor],
         );
       }

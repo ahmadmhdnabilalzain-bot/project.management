@@ -2,6 +2,7 @@ import {
   askForSubmittalDocumentsAgainRoute,
   downloadAttachmentRoute,
   getSubmittalRoute,
+  type MarkupAnnotation,
   type SubmittalDetail,
   type SubmittalStampedFile,
 } from '@pm/contracts';
@@ -13,6 +14,7 @@ import {
   attachment,
   fakeSubmittals,
   reviewStep,
+  sealedLayer,
   submittal,
   type FakeSubmittals,
 } from '../../test/fake-submittals';
@@ -439,5 +441,27 @@ describe('the answer of a submittal', () => {
     expect(
       screen.getByRole('button', { name: 'Save review sheet, revision 0' }),
     ).toBeInTheDocument();
+  });
+});
+
+describe('the marks of the review', () => {
+  it('are_shown_first_and_named_as_missing_from_the_stamped_file', async () => {
+    const mark: MarkupAnnotation = {
+      page: 1,
+      kind: 'rectangle',
+      geometry: { rect: [1, 1, 1_000, 1_000] },
+    };
+    await open({
+      records: [returned()],
+      sealed: [sealedLayer(UPLOAD.id, [mark, mark])],
+    });
+    expect(await screen.findByText(`viewer: File ${UPLOAD.filename}`)).toBeInTheDocument();
+    const marked = within(views()).getByRole('button', { name: 'With the marks of the review' });
+    expect(marked).toHaveAttribute('aria-pressed', 'true');
+    expect(answer()).toHaveTextContent('Not in the stamped file: 2 marks.');
+    await userEvent.click(within(views()).getByRole('button', { name: 'Stamped drawing' }));
+    expect(await screen.findByText(`viewer: File ${STAMPED.filename}`)).toBeInTheDocument();
+    await userEvent.click(within(answer()).getByRole('button', { name: 'See them on the sheet' }));
+    expect(await screen.findByText(`viewer: File ${UPLOAD.filename}`)).toBeInTheDocument();
   });
 });

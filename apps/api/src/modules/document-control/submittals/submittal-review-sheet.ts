@@ -6,11 +6,15 @@
  * site worker, and never the contractor's internal check.
  */
 import { DEFAULT_SUBMITTAL_OUTCOME_CODES, type SubmittalOutcome } from '@pm/contracts';
-import { type ReviewSheetData, reviewSheetV1, MAX_REVIEWED_DOCUMENTS } from '@pm/doc-templates';
+import {
+  type ReviewSheetData,
+  reviewerRoleName,
+  reviewSheetV1,
+  MAX_REVIEWED_DOCUMENTS,
+} from '@pm/doc-templates';
 import { and, asc, eq, ne, sql } from 'drizzle-orm';
 import {
   grtAttachments,
-  memberships,
   organisations,
   projects,
   submittalFiles,
@@ -21,6 +25,7 @@ import {
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { requestDocumentRender } from '../../../platform/documents/jobs/request-document-render.js';
 import type { Outbox } from '../../../platform/events/outbox.js';
+import { ParticipationRepository } from '../../auth-session/repositories/participation.repository.js';
 import { flattenSteps, TemplateRepository } from '../../platform/workflow/index.js';
 import type { StepHookContext } from '../../platform/workflow/ports.js';
 import {
@@ -41,12 +46,11 @@ import { SUBMITTAL_REVISION_RECORD_TYPE } from './submittal.schema.js';
 
 /** Projects hold no document language yet (design §2.2). */
 const LOCALE = 'en';
-const REVIEWER_POSITION = 'Consultant reviewer';
 const APPROVER_UNNAMED = 'the next approver';
 
 export interface ReviewSheetRequests {
   /** Asks for the sheet of the step just decided, if that step has one. */
-  request(tx: TenantTransaction, context: StepHookContext): Promise<void>;
+  request(tx: TenantTransaction, context: StepHookContext, resubmitBy?: string): Promise<void>;
 }
 
 /** The decision a sheet reports: a person's, on a step whose result leaves their company. */
@@ -104,42 +108,37 @@ async function hostName(tx: TenantTransaction): Promise<string | undefined> {
   return sheetLine(row?.name, 160);
 }
 
-async function reviewer(tx: TenantTransaction, userId: string, organisationId: string) {
+async function personName(tx: TenantTransaction, userId: string) {
   const [row] = await tx
-    .select({ name: users.displayName, position: memberships.jobTitle })
+    .select({ name: users.displayName })
     .from(users)
-    .leftJoin(
-      memberships,
-      and(eq(memberships.userId, users.id), eq(memberships.organisationId, organisationId)),
-    )
     .where(eq(users.id, userId));
-  return {
-    reviewerName: sheetLine(row?.name, 120) ?? REVIEWER_POSITION,
-    reviewerPosition: sheetLine(row?.position, 120) ?? REVIEWER_POSITION,
-  };
+  return sheetLine(row?.name, 120);
 }
 
 /** What a document may say about the signature of a decision: only what its stored row holds. */
-async function signatureOf(
-  tx: TenantTransaction,
-  signatureEventId: string | null,
-  signerPosition: string,
-) {
+async function signatureOf(tx: TenantTransaction, signatureEventId: string | null) {
   if (signatureEventId === null) return undefined;
   const found = await findDecisionSignature(tx, signatureEventId);
   if (found === undefined) return undefined;
-  const [signer] = await tx
-    .select({ name: users.displayName })
-    .from(users)
-    .where(eq(users.id, found.signerUserId));
-  const signerName = sheetLine(signer?.name, 120);
+  const signerName = await personName(tx, found.signerUserId);
   if (signerName === undefined) return undefined;
   return {
     signerName,
-    signerPosition,
+    // The role sealed into the signature, which the card of the signature shows too.
+    signerPosition: reviewerRoleName([found.roleKey], LOCALE),
     signedOn: dubaiDate(found.signedAt),
     signedAt: dubaiTime(found.signedAt),
     reference: found.evidenceSha256.slice(0, 12),
+  };
+}
+
+/** When the turn of this step began and was due. The consultant's date is the one the record keeps. */
+function datesOfTurn({ step }: StepHookContext, reviewDueOn: string | null) {
+  const due = step.key === 'consultantReview' ? reviewDueOn : step.dueAt && dubaiDate(step.dueAt);
+  return {
+    ...(step.openedAt === null ? {} : { receivedOn: dubaiDate(step.openedAt) }),
+    ...(due === null ? {} : { dueOn: due }),
   };
 }
 
@@ -179,9 +178,17 @@ export class SubmittalReviewSheets implements ReviewSheetRequests {
     private readonly reviews: Pick<SubmittalReviewRepository, 'companyOfStep'>,
     private readonly stamps: OrganisationStamps = NO_ORGANISATION_STAMPS,
     private readonly templates: Pick<TemplateRepository, 'load'> = new TemplateRepository(),
+    private readonly people: Pick<
+      ParticipationRepository,
+      'findSeat'
+    > = new ParticipationRepository(),
   ) {}
 
-  async request(tx: TenantTransaction, context: StepHookContext): Promise<void> {
+  async request(
+    tx: TenantTransaction,
+    context: StepHookContext,
+    resubmitBy?: string,
+  ): Promise<void> {
     const decision = reportedDecision(context);
     if (decision === undefined) return;
     const found = await revisionUnderReview(tx, context);
@@ -201,9 +208,22 @@ export class SubmittalReviewSheets implements ReviewSheetRequests {
     const comment = sheetParagraph(decision.comment, 4000);
     const subcontractor = await organisationName(tx, revision.subcontractorOrgId);
     const specSection = sheetLine(revision.specSection, 80);
-    const who = await reviewer(tx, decision.actorId, decision.actorOrganisationId);
-    // The engine takes only the decider's own signature, so the position is theirs.
-    const signed = await signatureOf(tx, decision.signatureEventId, who.reviewerPosition);
+    const signed = await signatureOf(tx, decision.signatureEventId);
+    // The role on this project: the sealed one of a signature, else the seat's.
+    const seat = await this.people.findSeat(
+      tx,
+      revision.tenantId,
+      decision.actorId,
+      revision.projectId,
+    );
+    const position =
+      signed?.signerPosition ??
+      reviewerRoleName(seat?.roles.map((role) => role.roleKey) ?? [], LOCALE);
+    const who = {
+      reviewerName: (await personName(tx, decision.actorId)) ?? position,
+      reviewerPosition: position,
+    };
+    const again = resubmitBy === undefined ? {} : { resubmitBy };
     const signature = signed === undefined ? {} : { signature: signed };
     const data: ReviewSheetData = {
       project: { name: sheetLine(found.projectName, 160) ?? projectCode, code: projectCode },
@@ -223,6 +243,8 @@ export class SubmittalReviewSheets implements ReviewSheetRequests {
         organisation: deciding,
         ...who,
         reviewedOn: dubaiDate(decision.decidedAt),
+        ...datesOfTurn(context, revision.reviewDueOn),
+        ...again,
         chain,
       },
       comments:
@@ -258,6 +280,7 @@ export class SubmittalReviewSheets implements ReviewSheetRequests {
           reviewedAt: dubaiTime(decision.decidedAt),
           reference: ref,
           revision: revisionLabel,
+          ...again,
           chain,
           ...signature,
         },
