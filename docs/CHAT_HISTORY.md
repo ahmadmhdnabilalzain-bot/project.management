@@ -433,6 +433,16 @@ half an hour after the first.
 - Four parts of the second pass are read and checked. They found weak tests, and no new fault in
   the product. The parts still being read are listed in the handover.
 
+**06:33, the owner** tried `/fast`: it needs usage credits. The leader advised against it.
+
+**06:35 to 06:42, the leader**
+
+- The tests, the demo data, the server files and two of three document parts are read and checked.
+- The virus scanner of L-064 was given to a cloud session of its own.
+- The brief for the owner's local session still spoke of one server shared by all clients, against
+  L-059. It is corrected. **The owner is asked to paste it only after this correction is on
+  `main`.**
+
 ## Arabic wording that needs a native reader
 
 - "Superseded": the drafts say ملغاة and "ملغى بإصدار أحدث"; the proposal is مُستبدلة.

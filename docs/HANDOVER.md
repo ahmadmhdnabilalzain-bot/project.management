@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2026-12-23, 06:35 UTC. The leader is `session_01MHFn2pmJyvNikjPxyrMQCK`, on a new account. The first pass of the audit (L-068) is done and a second pass reads what it left out; the fixes run beside the interrupted work: see Active work. Everything you need is in the repository: this page, `docs/LEDGER.md` (L-001 to L-069), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §30), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9.
+**Last updated:** 2026-12-23, 06:42 UTC. The leader is `session_01MHFn2pmJyvNikjPxyrMQCK`, on a new account. The first pass of the audit (L-068) is done and a second pass reads what it left out; the fixes run beside the interrupted work: see Active work. Everything you need is in the repository: this page, `docs/LEDGER.md` (L-001 to L-069), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §30), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9.
 
 This page lets a fresh Claude account resume with no other context. It follows
 SBAR (Situation, Background, Assessment, Recommendation), the handoff format
@@ -294,25 +294,28 @@ This page and `docs/CHAT_HISTORY.md` are updated every 30 minutes (L-067, L-069)
 | Integration tests of the API, two parts | 440 | read, log checked |
 | Unit tests of the API | 368 | read, log checked |
 | Tests of the web and the packages, demo data | 249 | read, log checked |
-| Scripts, infrastructure, workflows, partly read migrations | 123 | being read |
-| Product files that were only skimmed | 107 | being read |
-| Documents, three parts | 151 | being read |
+| Scripts, infrastructure, workflows, partly read migrations | 123 | read, log checked |
+| Product files that were only skimmed | 107 | read, log checked |
+| Documents, parts two and three | 93 | read, log checked. One file was logged but not fully shown; the leader read the missing lines |
+| Documents, part one | 58 | report to come |
 
-The audit is done when all six rows say "read, log checked". The findings stay out of this repository until they are fixed (L-008), and the lists live on the machine of the leader: if that session is gone, repeat the rows that have no fix pull request. The corrections to the tests go together into one pull request once the second pass ends.
+The audit is done when every row says "read, log checked". The findings stay out of this repository until they are fixed (L-008), and the lists live on the machine of the leader: if that session is gone, repeat the rows that have no fix pull request. The corrections to tests, settings and the demo set-up are being built on `claude/fix-tests-and-config` (agent of the leader). The corrections to the documents follow in one pull request of their own.
 
 | Fix branch | Area | Where it runs |
 | --- | --- | --- |
 | #355 `claude/fix-review-notifications` | Notices of a review step | built, migration `P-NTFSUB`; in review |
 | #350 `claude/fix-workflow-stuck-steps` | Workflow steps | built, migration `P-REASSIGN`; in review |
 | `claude/fix-event-retention-and-recovery` | Events, jobs, metrics, retention | cloud, `session_01MHFn2pZEweZZjQSvTxUjDV`; being built since 06:01 |
-| `claude/fix-draft-files` | Files of drafts, attachments | agent of the leader |
+| #358 `claude/fix-draft-files` | Files of drafts, attachments | built, migration `P-FILES`; in review |
+| `claude/fix-tests-and-config` | Tests, settings, demo set-up | agent of the leader |
+| `claude/p4-virus-scanner` | P-SCAN, the virus scanner | cloud, `session_01MHFn2rYmiM7zCUCndfmxBQ`, given out at 06:38; check that it started |
 | #356 `claude/fix-attendance-devices` | Attendance devices | built, migration `P-ATTDEV`; in review |
 | #357 `claude/fix-numbering-and-calendar` | Number patterns, holidays | built, migration `P-CAL`; in review |
 | #351 `claude/fix-web-audit` | Web | FIX: an unattended browser must not sign itself in again; agent of the leader |
 | #354 `claude/fix-guards-and-keys` | Money guard, person keys, logs | built, migration `P-CANARYFK`; in review |
 | `claude/fix-http-and-paging` | Lists, errors, route checks | agent of the leader |
 
-Not started yet, in this order: the workflow tables (integrity rules, after `claude/fix-workflow-stuck-steps`), **P-SCAN** and **P-INSTALL** of the build plan, notices of meetings, clearing and handing on a blocker, scheduled verification of the audit chain.
+Not started yet, in this order: the workflow tables (integrity rules, after `claude/fix-workflow-stuck-steps`), **P-INSTALL** of the build plan, notices of meetings, clearing and handing on a blocker, scheduled verification of the audit chain.
 
 ### Order of the migration numbers
 
@@ -344,7 +347,7 @@ Status words:
 
 | PR / branch | Slice | Status | What is left |
 | --- | --- | --- | --- |
-| #347 `claude/p4-attendance-by-hand` | M10-2a slice B: hand entries, co-signing, review queue | corrected at `8a851ef7`, the leader reads the corrected items; migration `M10-2b`, session `session_01MHFn2tf449TScSx6xhrqhH` | Also moves the attendance list to the shared cursor signer (§28) and checks what `grant_live_reader` shows a consultant about the time of a swipe. |
+| #347 `claude/p4-attendance-by-hand` | M10-2a slice B: hand entries, co-signing, review queue | MERGE at `8a851ef7`, on green, then its number; migration `M10-2b`, session `session_01MHFn2tf449TScSx6xhrqhH` | Also moves the attendance list to the shared cursor signer (§28) and checks what `grant_live_reader` shows a consultant about the time of a swipe. |
 | Drawings for a company that joins, next | none | to do | A notice to the recipient, and the screen, which needs `actions` and a read of the companies that lack a revision. |
 | #325 `claude/pc-owner-decisions` | M02-12b, submittal screens | FIX (list sent 06:18), merges after #351 and #349, session `session_01MHFn2qqs6Eykhpq9iknZXM` | The accepted look and the corrections of the code review were lost and are made again: 1. Blocking: after a refused save, a second save undoes a colleague's change. 2. When a colleague decides first, the typed reason vanishes without a word. 3. No test that work packages stay within their project. 4. "Try again" after a failed upload can add the file twice. 5. A new file link on every change. The drawing sits beside the decision, and the list says what waits and what is late. A bucket that is already set up needs the CORS rule of `infra/storage/cors.template.json` applied again. |
 | #349 `claude/p4-submittals-after-answer` | M02-4b, submittals after the answer | REVIEW, session `session_01MHFn2qJuksBajxorkUkvid` | New revision of a returned submittal, recall, withdrawal, the drawing number and the canonical copy checked at submit, an expected refusal logged as information. |
