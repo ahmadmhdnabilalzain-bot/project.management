@@ -1,9 +1,13 @@
 import {
   getProgressOverviewRoute,
+  getProjectContractDatesRoute,
+  listMeetingsRoute,
   listDrawingsRoute,
   listSubmittalsRoute,
   MAX_SUBMITTAL_LIST_LIMIT,
+  type ContractDatesView,
   type DrawingPage,
+  type MeetingListResponse,
   type ProgressOverview,
   type SubmittalListResponse,
   type SubmittalResponse,
@@ -100,4 +104,50 @@ export function useProgressOverview(scope: ProjectScope, projectId: string, enab
     },
   });
   return { ...query, data: unlessRefused(query.data, query.error) };
+}
+
+/** The completion date of the project's main contract, adjusted as it stands today. */
+export function useCompletionDate(scope: ProjectScope, projectId: string, enabled: boolean) {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: [...projectQueryKeys.detail(scope, projectId), 'contract-dates'],
+    enabled,
+    queryFn: async ({ signal }) => {
+      const answer: RouteResult<typeof getProjectContractDatesRoute> = await client.call(
+        getProjectContractDatesRoute,
+        { signal, params: { projectId } },
+      );
+      if (answer.status !== 200) {
+        throw unexpectedAnswer(getProjectContractDatesRoute.operationId, answer.status);
+      }
+      const dates: ContractDatesView = answer.data;
+      return dates.currentCompletionDate;
+    },
+  });
+}
+
+/** How far back the last meeting is looked for: one page then holds them all. */
+const MEETING_DAYS = 45;
+
+/** The date of the latest meeting held, of those the caller's company is on; the list is oldest first. */
+export function useLastMeeting(scope: ProjectScope, projectId: string, enabled: boolean) {
+  const client = useApiClient();
+  return useQuery({
+    queryKey: [...projectQueryKeys.detail(scope, projectId), 'meetings', 'last'],
+    enabled,
+    queryFn: async ({ signal }) => {
+      const from = new Date(Date.now() - MEETING_DAYS * 86_400_000).toISOString().slice(0, 10);
+      const answer: RouteResult<typeof listMeetingsRoute> = await client.call(listMeetingsRoute, {
+        signal,
+        params: { projectId },
+        query: { status: 'held', from, limit: '200' },
+      });
+      if (answer.status !== 200) {
+        throw unexpectedAnswer(listMeetingsRoute.operationId, answer.status);
+      }
+      const list: MeetingListResponse = answer.data;
+      // A page short of the end does not hold the latest one.
+      return list.nextCursor === null ? (list.items.at(-1)?.date ?? null) : null;
+    },
+  });
 }

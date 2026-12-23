@@ -1,6 +1,6 @@
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
-import { PRODUCT_DESCRIPTOR, PRODUCT_NAME } from '../brand';
-import { Wordmark } from '../components/ui';
+import { PRODUCT_NAME } from '../brand';
+import { Lockup } from '../components/ui';
 import { useLanguage } from '../i18n/use-language';
 import { MobileNav } from './mobile-nav';
 import { ProjectSwitcher } from './project-switcher';
@@ -30,12 +30,9 @@ export function TopBar() {
         <Link
           to="/"
           aria-label={PRODUCT_NAME[language]}
-          className="flex min-h-11 items-center gap-3 rounded-control max-md:hidden"
+          className="flex min-h-11 items-center rounded-control max-md:hidden print:flex"
         >
-          <Wordmark />
-          <span className="border-s border-divider-strong ps-3 text-sm text-text-muted">
-            {PRODUCT_DESCRIPTOR[language]}
-          </span>
+          <Lockup className="text-[1.375rem]" />
         </Link>
         <ProjectSwitcher
           projects={projects}

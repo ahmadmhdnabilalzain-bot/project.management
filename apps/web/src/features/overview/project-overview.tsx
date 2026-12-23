@@ -9,9 +9,22 @@ import { useSignedInUser } from '../auth/session-context';
 import { SUBMITTAL_PERMISSIONS } from '../submittals/permissions';
 import { DRAWINGS_PATH, DrawingsPanel } from './drawings-panel';
 import { Figures, type Figure } from './figures';
-import { useLatestDrawings, useProgressOverview, useWholeRegister } from './overview-queries';
+import {
+  useCompletionDate,
+  useLatestDrawings,
+  useProgressOverview,
+  useWholeRegister,
+} from './overview-queries';
 import { hasProgress, ProgressPanel, usePercent } from './progress-panel';
-import { REGISTER_PATH, StatesPanel, SubmittalRows, timed } from './submittal-panels';
+import { sideOf } from './side';
+import {
+  REGISTER_PATH,
+  RETURNED,
+  ReturnedRows,
+  StatesPanel,
+  SubmittalRows,
+  timed,
+} from './submittal-panels';
 
 /** The last panel of a column takes what is left, so both columns end on one line. */
 const COLUMN = 'flex min-w-0 flex-col gap-4 *:last:grow';
@@ -21,7 +34,18 @@ const PARTS = {
   late: 'overview-late',
   drawings: 'overview-drawings',
   progress: 'overview-progress',
+  returned: 'overview-returned',
 };
+/** The tiles of each side, in the order of the questions it asks. */
+const TILES = {
+  developer: ['waiting', 'handover', 'late', 'review'],
+  consultant: ['waiting', 'late', 'review', 'drawings', 'progress'],
+  contractor: ['returned', 'waiting', 'late', 'progress', 'drawings'],
+};
+const DAY_MS = 86_400_000;
+/** Today as the site's calendar has it. */
+const today = (now: Date) =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(now);
 
 /** The server saying "not yours": the part is left out, with no word about what it holds. */
 const isHidden = (error: unknown) =>
@@ -54,6 +78,12 @@ export function ProjectOverview({ project }: { readonly project: ProjectDetail }
   });
   const drawings = useLatestDrawings(user, projectId, seesDrawings);
   const progress = useProgressOverview(user, projectId, seesProgress);
+  const side = sideOf(project.partyType);
+  const completion = useCompletionDate(
+    user,
+    projectId,
+    side === 'developer' && can('contract:view'),
+  );
 
   const now = new Date();
   const mine = timed(waiting.data?.rows ?? [], now, user.organisationId);
@@ -63,17 +93,24 @@ export function ProjectOverview({ project }: { readonly project: ProjectDetail }
   const lateElsewhere = timed(register.data?.rows ?? [], now).filter(
     ({ row, wait }) => wait.lateDays > 0 && !own.has(row.id),
   );
+  const back =
+    side === 'contractor'
+      ? (register.data?.rows ?? []).filter(
+          (row) => RETURNED.includes(row.state) && row.ownerOrganisationId === user.organisationId,
+        )
+      : [];
+  const showsProgress = progress.data !== undefined && hasProgress(progress.data);
   const link = (path: string) => path.replace('$projectId', encodeURIComponent(projectId));
 
   const figures: Figure[] = [];
   if (waiting.data?.isComplete) {
     figures.push({
       id: 'waiting',
-      label: t('figure.waiting'),
+      label: t(`figure.waiting.${side}`),
       value: format.number(mine.length),
       note: mineLate > 0 ? t('figure.lateAmong', { count: mineLate }) : t('figure.noneLate'),
       isAlert: mineLate > 0,
-      isPrimary: true,
+      isPrimary: side !== 'contractor' || back.length === 0,
       to: { path: link(REGISTER_PATH) },
     });
   }
@@ -98,6 +135,36 @@ export function ProjectOverview({ project }: { readonly project: ProjectDetail }
         to: { anchor: PARTS.late },
       });
     }
+  }
+  if (register.data?.isComplete && back.length > 0) {
+    figures.push({
+      id: 'returned',
+      label: t('figure.returned'),
+      value: format.number(back.length),
+      note: t('figure.returnedNote'),
+      isPrimary: true,
+      to: { anchor: PARTS.returned },
+    });
+  }
+  if (completion.data && showsProgress) {
+    const left = Math.round((Date.parse(completion.data) - Date.parse(today(now))) / DAY_MS);
+    const { certifiedBp = null, plannedBp = null } = progress.data ?? {};
+    const behind = certifiedBp === null || plannedBp === null ? null : plannedBp - certifiedBp;
+    figures.push({
+      id: 'handover',
+      label: t(left < 0 ? 'figure.pastCompletion' : 'figure.toCompletion'),
+      value: format.number(Math.abs(left)),
+      ...(behind === null
+        ? {}
+        : {
+            note:
+              behind > 0
+                ? t('figure.behind', { value: format.number(behind / 100) })
+                : t('figure.onPlan'),
+          }),
+      isAlert: left < 0,
+      to: { anchor: PARTS.progress },
+    });
   }
   if (drawings.data?.page.nextCursor === null) {
     const [latest] = drawings.data.data;
@@ -131,12 +198,16 @@ export function ProjectOverview({ project }: { readonly project: ProjectDetail }
     (seesDrawings && drawings.isPending) ||
     (seesProgress && progress.isPending);
 
+  const tiles = TILES[side].flatMap((id) => figures.filter((figure) => figure.id === id));
   const main = [
+    back.length > 0 && (
+      <ReturnedRows key="returned" id={PARTS.returned} projectId={projectId} rows={back} />
+    ),
     waiting.data && (
       <SubmittalRows
         key="waiting"
         id={PARTS.waiting}
-        title={t('waitingTitle')}
+        title={t(`waitingTitle.${side}`)}
         projectId={projectId}
         items={mine}
         showHolder={false}
@@ -148,7 +219,7 @@ export function ProjectOverview({ project }: { readonly project: ProjectDetail }
       <SubmittalRows
         key="late"
         id={PARTS.late}
-        title={t('lateTitle')}
+        title={t(`lateTitle.${side}`)}
         projectId={projectId}
         items={lateElsewhere}
         showHolder
@@ -156,11 +227,11 @@ export function ProjectOverview({ project }: { readonly project: ProjectDetail }
         emptyText=""
       />
     ),
-    progress.data && hasProgress(progress.data) && (
+    progress.data && showsProgress && (
       <ProgressPanel key="progress" id={PARTS.progress} overview={progress.data} />
     ),
   ].filter(Boolean);
-  const side = [
+  const aside = [
     drawings.data && (
       <DrawingsPanel
         key="drawings"
@@ -176,7 +247,7 @@ export function ProjectOverview({ project }: { readonly project: ProjectDetail }
 
   return (
     <div className="flex flex-col gap-4">
-      <Figures label={t('figures')} figures={figures} />
+      <Figures label={t('figures')} figures={tiles} />
       {failed.map((query) => (
         <ErrorState
           key={query.errorUpdatedAt}
@@ -191,10 +262,10 @@ export function ProjectOverview({ project }: { readonly project: ProjectDetail }
           <Skeleton />
         </div>
       )}
-      {(main.length > 0 || side.length > 0) && (
+      {(main.length > 0 || aside.length > 0) && (
         <div className="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           {main.length > 0 && <div className={COLUMN}>{main}</div>}
-          {side.length > 0 && <div className={COLUMN}>{side}</div>}
+          {aside.length > 0 && <div className={COLUMN}>{aside}</div>}
         </div>
       )}
     </div>

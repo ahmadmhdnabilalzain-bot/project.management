@@ -3,6 +3,7 @@ import {
   getProjectContractDatesRoute,
   getStageRoute,
   listDrawingsRoute,
+  listMeetingsRoute,
   listSubmittalsRoute,
   type DrawingPage,
   type ProgressOverview,
@@ -27,6 +28,7 @@ const ALL = [
   'progress:view',
   'project_stage:view',
   'contract:view',
+  'meeting:view',
 ];
 
 const mine = submittal({
@@ -78,6 +80,31 @@ const drawings = (nextCursor: string | null): DrawingPage => ({
   page: { limit: 200, nextCursor },
 });
 
+const meeting = (date: string, tail: string) => ({
+  id: id(tail),
+  seriesId: id('0b000'),
+  ref: `MT-MOM-${tail}`,
+  sequenceNo: 1,
+  date,
+  scheduledAt: `${date}T06:00:00.000Z`,
+  status: 'held' as const,
+  needsMove: false,
+  cancelReason: null,
+  venueText: null,
+  onlineLink: null,
+  chairOrganisationId: TEST_ORGANISATION_ID,
+  rowVersion: 1,
+});
+
+/** The person's seat on the project: it decides which page they are given. */
+const seat = (partyType: string) => [{ ...TEST_PROJECT, partyType }];
+const tiles = async () => {
+  const list = await screen.findByRole('list', { name: 'Project figures' });
+  return within(list)
+    .getAllByRole('link')
+    .map((link) => link.querySelector('span')?.textContent ?? '');
+};
+
 const figures = (certifiedBp: number | null) => ({
   certifiedBp,
   claimedBp: 4200,
@@ -111,7 +138,13 @@ function server({ refused, ...answers }: Answers = {}) {
       const waiting = options.query?.['filter[waitingOn]'] === 'me';
       const states = options.query?.['filter[state]']?.split(',');
       const data = all
-        .filter((one) => !waiting || one === mine)
+        .filter(
+          (one) =>
+            !waiting ||
+            one.reviewSteps.some(
+              (step) => step.status === 'open' && step.organisationId === TEST_ORGANISATION_ID,
+            ),
+        )
         .filter((one) => states === undefined || states.includes(one.state));
       return ok({ data, page: { limit: 200, nextCursor: null } });
     }
@@ -127,6 +160,12 @@ function server({ refused, ...answers }: Answers = {}) {
         earlyWorks: false,
         mayOpen: false,
         mayMarkEarlyWorks: false,
+      });
+    }
+    if (operationId === listMeetingsRoute.operationId) {
+      return ok({
+        items: [meeting('2026-12-09', '0b001'), meeting('2026-12-16', '0b002')],
+        nextCursor: null,
       });
     }
     if (operationId === getProjectContractDatesRoute.operationId) {
@@ -294,5 +333,81 @@ describe('project overview', () => {
     expect(screen.getByRole('region', { name: 'أحدث المخططات' })).toHaveTextContent(
       'دورات مياه الطابق الخامس',
     );
+  });
+
+  it('gives_the_developer_its_decisions_the_handover_and_who_is_late', async () => {
+    await renderApp({
+      path,
+      permissions: ALL,
+      projects: seat('developer'),
+      apiClient: server().client,
+    });
+
+    await figure(/Days to contract completion/);
+    expect(await tiles()).toEqual([
+      'Waiting for your decision',
+      'Days to contract completion',
+      'Late with others',
+      'Submittals in review',
+    ]);
+    expect(screen.getByRole('region', { name: 'Waiting for your decision' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Delays: who has to act' })).toHaveTextContent(
+      'Gulf Design',
+    );
+    expect(await screen.findByText(/Last meeting: 16 Dec 2026/)).toBeInTheDocument();
+    // No amount of money anywhere on the page (L-062).
+    expect(screen.getByRole('main')).not.toHaveTextContent(/AED|درهم/);
+  });
+
+  it('gives_the_consultant_what_waits_for_its_review', async () => {
+    await renderApp({
+      path,
+      permissions: ALL,
+      projects: seat('lead_consultant'),
+      apiClient: server().client,
+    });
+
+    await figure(/Certified progress|Drawings/);
+    expect((await tiles())[0]).toBe('Waiting for your review');
+    expect(screen.getByRole('region', { name: 'Waiting for your review' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Days to contract completion/ })).toBeNull();
+  });
+
+  it('gives_the_contractor_what_came_back_first', async () => {
+    const returned = submittal({
+      id: id('0f004'),
+      ref: 'MT-SHD-ME-012',
+      state: 'returned',
+      titleEn: 'Pump room layout',
+      ownerOrganisationId: TEST_ORGANISATION_ID,
+      reviewSteps: [],
+    });
+    await renderApp({
+      path,
+      permissions: ALL,
+      apiClient: server({ submittals: [mine, theirs, returned] }).client,
+    });
+
+    await figure(/Came back to you\s*1/);
+    expect((await tiles())[0]).toBe('Came back to you');
+    const back = screen.getByRole('region', { name: 'Came back to you' });
+    expect(within(back).getByRole('link', { name: 'Pump room layout' })).toBeInTheDocument();
+  });
+
+  it('says_how_many_days_are_left', async () => {
+    const soon = submittal({
+      id: id('0f005'),
+      titleEn: 'Lift shaft detail',
+      reviewSteps: [
+        reviewStep({
+          organisationId: TEST_ORGANISATION_ID,
+          dueAt: new Date(Date.now() + 3.5 * 86_400_000).toISOString(),
+        }),
+      ],
+    });
+    const call = server({ submittals: [soon] });
+    await renderApp({ path, permissions: ALL, apiClient: call.client });
+
+    expect(await screen.findByText(/4 days left/)).toBeInTheDocument();
   });
 });

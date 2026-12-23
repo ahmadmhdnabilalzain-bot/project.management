@@ -1,7 +1,11 @@
 {
   "figures": "Project figures",
   "figure": {
-    "waiting": "Waiting for your company",
+    "waiting": {
+      "developer": "Waiting for your decision",
+      "consultant": "Waiting for your review",
+      "contractor": "Waiting for your company"
+    },
     "lateAmong_one": "{{count}} is late",
     "lateAmong_other": "{{count}} are late",
     "noneLate": "Nothing late",
@@ -14,10 +18,24 @@
     "drawings": "Drawings",
     "updated": "Last change {{date}}",
     "progress": "Certified progress",
-    "planned": "Planned {{value}}"
+    "planned": "Planned {{value}}",
+    "returned": "Came back to you",
+    "returnedNote": "To revise and send again",
+    "toCompletion": "Days to contract completion",
+    "pastCompletion": "Days past contract completion",
+    "behind": "{{value}} points behind plan",
+    "onPlan": "On or ahead of plan"
   },
-  "waitingTitle": "Waiting for your company",
-  "lateTitle": "Late with other companies",
+  "waitingTitle": {
+    "developer": "Waiting for your decision",
+    "consultant": "Waiting for your review",
+    "contractor": "Waiting for your company"
+  },
+  "lateTitle": {
+    "developer": "Delays: who has to act",
+    "consultant": "Late with other companies",
+    "contractor": "Late with other companies"
+  },
   "statesTitle": "Submittals by state",
   "drawingsTitle": "Latest drawings",
   "progressTitle": "Progress",
@@ -49,7 +67,8 @@
   "facts": {
     "label": "About the project",
     "stage": "Stage: {{stage}}",
-    "completion": "Contract completion: {{date}}"
+    "completion": "Contract completion: {{date}}",
+    "meeting": "Last meeting: {{date}}"
   },
   "stage": {
     "appointment": "Appointment",
@@ -58,5 +77,8 @@
     "award": "Award",
     "construction": "Construction",
     "handover": "Handover"
-  }
+  },
+  "returnedTitle": "Came back to you",
+  "daysLeft_one": "{{count}} day left",
+  "daysLeft_other": "{{count}} days left"
 }

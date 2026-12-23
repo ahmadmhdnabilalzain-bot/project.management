@@ -17,7 +17,7 @@ export function SideNav() {
     <nav
       aria-label={t('nav.label')}
       className={cx(
-        'border-e border-divider bg-surface max-md:hidden md:shrink-0',
+        'border-e border-divider bg-surface max-md:hidden md:shrink-0 print:hidden',
         isCollapsed ? 'md:w-16' : 'md:w-56',
       )}
     >

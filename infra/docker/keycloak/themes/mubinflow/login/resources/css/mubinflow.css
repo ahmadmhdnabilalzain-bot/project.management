@@ -110,25 +110,42 @@ html.login-pf,
   padding: 0;
 }
 
+/*
+ * The product lockup: the wordmark, a dash and "Projects" on one baseline, as in the app. The
+ * realm's own name stays in the page for screen readers and is not drawn: it says the same.
+ */
 #kc-header-wrapper {
-  padding: 0 0 1.25rem;
-  /* The stock theme paints this white, for its picture background. */
-  color: var(--mf-muted) !important;
-  font-size: 0.8125rem;
-  font-weight: 400;
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  gap: 0.3em;
+  padding: 0 0 1.5rem;
+  color: transparent !important;
+  font-size: 0 !important;
+  line-height: 1;
   letter-spacing: normal;
-  line-height: 1.25rem;
-  text-align: center;
   text-transform: none;
-  white-space: normal;
 }
 
+/* The capitals of the wordmark (700 of its 795 units) match those of the type (0.698 em). */
 #kc-header-wrapper::before {
   content: '';
-  display: block;
-  height: 2rem;
-  margin-bottom: 0.75rem;
+  width: 5.724em;
+  height: 0.793em;
+  font-size: 1.75rem;
   background: var(--mf-wordmark) center / contain no-repeat;
+}
+
+#kc-header-wrapper::after {
+  content: '– Projects';
+  color: var(--mf-text);
+  font-size: 1.75rem;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+[dir='rtl'] #kc-header-wrapper::after {
+  content: '– المشاريع';
 }
 
 .pf-v5-c-login__main {
