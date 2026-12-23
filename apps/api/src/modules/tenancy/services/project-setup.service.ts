@@ -40,8 +40,8 @@ import type {
   Seat,
   SeatCompany,
   SeatList,
-} from '../project-setup.contract.js';
-import type { ListQuery } from '../company.contract.js';
+} from '@pm/contracts';
+import type { ListQuery } from '@pm/contracts';
 import { cursorList, lockMembers, type PeopleActor, readPage, refused } from './company-access.js';
 import { OpenReviewSteps } from './open-review-steps.js';
 import { ParticipantService } from './participant.service.js';

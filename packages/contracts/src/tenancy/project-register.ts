@@ -1,21 +1,20 @@
 /** Setting a project up (P-INSTALL). Company routes of the host: see `project-setup.resource.ts`. */
+import { z } from 'zod';
+import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
+import { defineRoute } from '../route-contract.js';
 import {
   abacConditionsSchema,
-  defineRoute,
   inviteParticipantSchema,
   PARTICIPANT_STATUSES,
-  PARTY_TYPES,
-  PROBLEM_CONTENT_TYPE,
-  problemDetailsSchema,
   roleKeySchema,
-} from '@pm/contracts';
-import { z } from 'zod';
-import { HOST_PARTY_TYPES } from '../../platform/database/schema/tenancy-enums.js';
+} from './index.js';
+import { PARTY_TYPES } from './party-catalogue.js';
+import { HOST_PARTY_TYPES } from './register-values.js';
 
 const NAME_MAX_LENGTH = 200;
 const MAX_ROLES_AT_SEATING = 10;
 
-export const projectIdParamSchema = z.uuid();
+export const registerProjectIdSchema = z.uuid();
 export const participantIdParamSchema = z.uuid();
 export const projectMemberIdParamSchema = z.uuid();
 export const roleKeyParamSchema = roleKeySchema;
@@ -213,7 +212,7 @@ export const seatPersonRoute = defineRoute({
   },
 });
 
-export const assignRoleRoute = defineRoute({
+export const assignProjectRoleRoute = defineRoute({
   operationId: 'assignProjectRole',
   method: 'post',
   path: ROLES,
@@ -240,7 +239,7 @@ export const removeSeatRoute = defineRoute({
   },
 });
 
-export const removeRoleRoute = defineRoute({
+export const removeProjectRoleRoute = defineRoute({
   operationId: 'removeProjectRole',
   method: 'delete',
   path: `${ROLES}/{roleKey}`,
@@ -260,7 +259,7 @@ export const PROJECT_SETUP_ROUTES = [
   activateParticipantRoute,
   listSeatsRoute,
   seatPersonRoute,
-  assignRoleRoute,
-  removeRoleRoute,
+  assignProjectRoleRoute,
+  removeProjectRoleRoute,
   removeSeatRoute,
 ] as const;

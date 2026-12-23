@@ -12,7 +12,7 @@ import type { Database } from '../../../platform/database/database.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { DomainError } from '../../../platform/errors/domain-error.js';
 import type { CursorList, CursorSigner } from '../../../platform/http/cursor/signed-cursor.js';
-import type { ListQuery } from '../company.contract.js';
+import type { ListQuery } from '@pm/contracts';
 import { TenancyNotFoundError } from '../domain/tenancy.errors.js';
 import type {
   CompanyPeopleRepository,

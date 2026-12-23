@@ -15,7 +15,7 @@ import { Database } from '../../../platform/database/database.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { DomainError } from '../../../platform/errors/domain-error.js';
 import { CursorSigner } from '../../../platform/http/cursor/signed-cursor.js';
-import type { InvitationList, InviteMember, ListQuery } from '../company.contract.js';
+import type { InvitationList, InviteMember, ListQuery } from '@pm/contracts';
 import { TENANCY_RULES, TenancyNotFoundError, TenancyRuleError } from '../domain/tenancy.errors.js';
 import {
   CompanyPeopleRepository,

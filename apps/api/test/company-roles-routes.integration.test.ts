@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { CompanyMember } from '../src/modules/tenancy/company-role.contract.js';
-import type { MemberList } from '../src/modules/tenancy/company.contract.js';
+import type { MemberList } from '@pm/contracts';
 import { UserService } from '../src/modules/tenancy/services/user.service.js';
 import type { Database } from '../src/platform/database/database.js';
 import {

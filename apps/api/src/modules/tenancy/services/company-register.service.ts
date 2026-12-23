@@ -6,7 +6,7 @@ import { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import { Database } from '../../../platform/database/database.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { CursorSigner } from '../../../platform/http/cursor/signed-cursor.js';
-import type { Company, CompanyList, CreateCompany, ListQuery } from '../company.contract.js';
+import type { Company, CompanyList, CreateCompany, ListQuery } from '@pm/contracts';
 import {
   CompanyPeopleRepository,
   type CompanyRow,

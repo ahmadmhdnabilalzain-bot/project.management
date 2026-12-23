@@ -36,7 +36,7 @@ import {
   renewInvitationSchema,
   type RenewInvitation,
   withdrawInvitationRoute,
-} from './company.contract.js';
+} from '@pm/contracts';
 import { actorOf } from './actor.js';
 import { type Command, createdOnce } from './company-command.js';
 import { companyRegisterResource, namedCompanyResource } from './company.resource.js';
