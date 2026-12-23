@@ -41,13 +41,17 @@ export function FilePicker({
       </label>
       <p className="text-sm text-text-muted">{t(acceptsDxf ? 'add.hintDxf' : 'add.hint')}</p>
       {refused.length > 0 && (
-        <ul role="alert" className="text-sm text-critical">
-          {refused.map(({ file, why }) => (
-            <li key={file.name}>
-              <bdi dir="ltr">{file.name}</bdi> {t(why === 'type' ? 'add.wrongType' : 'add.dxfOff')}
-            </li>
-          ))}
-        </ul>
+        // The alert is around the list: on the list itself it would stop being one.
+        <div role="alert" className="text-sm text-critical">
+          <ul>
+            {refused.map(({ file, why }) => (
+              <li key={file.name}>
+                <bdi dir="ltr">{file.name}</bdi>{' '}
+                {t(why === 'type' ? 'add.wrongType' : 'add.dxfOff')}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </div>
   );
