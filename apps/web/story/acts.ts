@@ -98,7 +98,7 @@ export async function signTheAnswer(
   if (signedInAt !== undefined) {
     // Nothing on a screen says when a sign-in goes stale, so the story waits it out.
     await page.waitForTimeout(Math.max(0, signedInAt + SIGN_IN_STALE_MS - Date.now()));
-    await openFromRegister(page);
+    await page.reload();
   }
   await page.getByRole('radio', { name: code }).check();
   if (reason) await page.getByRole('textbox', { name: /^Reason/ }).fill(reason);

@@ -219,6 +219,10 @@ python3 scripts/demo/demo.py save
 The sign-ins stay. A changed realm file needs the `keycloak` database recreated; an existing
 realm is never overwritten.
 
+One account serves every visitor, so the realm file switches off every change a person could make
+to their own account. A realm imported without that keeps the old setting: recreate its
+`keycloak` database.
+
 ## If the connection is bad
 
 The same product on a laptop with Docker: `python3 scripts/story/run.py demo-up`, then

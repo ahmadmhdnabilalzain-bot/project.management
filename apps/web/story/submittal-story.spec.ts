@@ -1,6 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import {
-  openFromRegister,
   openFromRegisterAll,
   passTheCheck,
   pdf,
@@ -72,6 +71,27 @@ const ENGINEER = {
   confirm: (page: Page) => givePassword(page, 'story.engineer'),
 };
 
+/**
+ * The record a notice is about, reached as a person reaches it: the bell, then the newest update
+ * on My work. The notice is written by the worker, so it can take a moment.
+ */
+async function openFromBell(page: Page) {
+  const notice = page
+    .getByRole('region', { name: 'Updates' })
+    .getByRole('listitem')
+    .filter({ hasText: TITLE })
+    .filter({ has: page.getByText('Unread') })
+    .first();
+  await expect(async () => {
+    await page.goto('/');
+    await page.getByRole('link', { name: /^Updates, .*unread/ }).click({ timeout: 3_000 });
+    await expect(notice).toBeVisible({ timeout: 3_000 });
+  }).toPass({ timeout: 60_000 });
+  await expect(page.getByRole('heading', { level: 1, name: 'My work' })).toBeVisible();
+  await notice.getByRole('link').click();
+  await expect(page.getByRole('heading', { level: 1, name: TITLE })).toBeVisible();
+}
+
 const signatures = (page: Page) => page.getByRole('region', { name: 'Signatures' });
 
 test('a consultant reviews, signs and returns, and the contractor sends a new revision', async ({
@@ -111,11 +131,8 @@ test('a consultant reviews, signs and returns, and the contractor sends a new re
     await manager.context().close();
   });
 
-  // GAP: the reviewer finds the submittal through a notice. The product writes the notice, but the
-  // web has no screen that shows one, so the story goes by the register. The same holds for the
-  // contractor learning of the return.
-  await test.step('the consultant reads the file', async () => {
-    await openFromRegister(engineer);
+  await test.step('the consultant is told, and reads the file', async () => {
+    await openFromBell(engineer);
     await expect(
       engineer.getByRole('img', { name: /tile-data-sheet|tile-compliance/ }),
     ).toBeVisible({ timeout: 60_000 });
@@ -131,8 +148,8 @@ test('a consultant reviews, signs and returns, and the contractor sends a new re
     await picture(engineer, 'story-signed');
   });
 
-  await test.step('the contractor sees the answer and opens what was returned', async () => {
-    await openFromRegisterAll(controller);
+  await test.step('the contractor is told of the answer and opens what was returned', async () => {
+    await openFromBell(controller);
     await expect(controller.getByText(REASON).first()).toBeVisible();
     await expect(signatures(controller)).toContainText('Mariam Saleh');
     await expect(signatures(controller)).toContainText('Gulf Design Consultants');
@@ -169,9 +186,9 @@ test('a consultant reviews, signs and returns, and the contractor sends a new re
     const manager = await signIn(browser, 'story.manager');
     await passTheCheck(manager);
     await manager.context().close();
-    await openFromRegister(engineer);
+    await openFromBell(engineer);
     await signTheAnswer(engineer, /^A · Approved$/, ENGINEER);
-    await openFromRegisterAll(controller);
+    await openFromBell(controller);
     await expect(controller.getByText('A · Approved').first()).toBeVisible();
     // Both answers stay on the record, each still holding.
     await expect(signatures(controller).getByText('Valid')).toHaveCount(2);

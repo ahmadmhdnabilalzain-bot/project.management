@@ -30,6 +30,22 @@
       { "name": "party-client", "description": "Demo party type: client" }
     ]
   },
+  "requiredActions": [
+    { "alias": "CONFIGURE_RECOVERY_AUTHN_CODES", "providerId": "CONFIGURE_RECOVERY_AUTHN_CODES", "name": "CONFIGURE_RECOVERY_AUTHN_CODES", "enabled": false, "defaultAction": false },
+    { "alias": "CONFIGURE_TOTP", "providerId": "CONFIGURE_TOTP", "name": "CONFIGURE_TOTP", "enabled": false, "defaultAction": false },
+    { "alias": "TERMS_AND_CONDITIONS", "providerId": "TERMS_AND_CONDITIONS", "name": "TERMS_AND_CONDITIONS", "enabled": false, "defaultAction": false },
+    { "alias": "UPDATE_EMAIL", "providerId": "UPDATE_EMAIL", "name": "UPDATE_EMAIL", "enabled": false, "defaultAction": false },
+    { "alias": "UPDATE_PASSWORD", "providerId": "UPDATE_PASSWORD", "name": "UPDATE_PASSWORD", "enabled": false, "defaultAction": false },
+    { "alias": "UPDATE_PROFILE", "providerId": "UPDATE_PROFILE", "name": "UPDATE_PROFILE", "enabled": false, "defaultAction": false },
+    { "alias": "VERIFY_EMAIL", "providerId": "VERIFY_EMAIL", "name": "VERIFY_EMAIL", "enabled": false, "defaultAction": false },
+    { "alias": "VERIFY_PROFILE", "providerId": "VERIFY_PROFILE", "name": "VERIFY_PROFILE", "enabled": false, "defaultAction": false },
+    { "alias": "delete_account", "providerId": "delete_account", "name": "delete_account", "enabled": false, "defaultAction": false },
+    { "alias": "delete_credential", "providerId": "delete_credential", "name": "delete_credential", "enabled": false, "defaultAction": false },
+    { "alias": "idp_link", "providerId": "idp_link", "name": "idp_link", "enabled": false, "defaultAction": false },
+    { "alias": "update_user_locale", "providerId": "update_user_locale", "name": "update_user_locale", "enabled": false, "defaultAction": false },
+    { "alias": "webauthn-register", "providerId": "webauthn-register", "name": "webauthn-register", "enabled": false, "defaultAction": false },
+    { "alias": "webauthn-register-passwordless", "providerId": "webauthn-register-passwordless", "name": "webauthn-register-passwordless", "enabled": false, "defaultAction": false }
+  ],
   "clients": [
     {
       "clientId": "pm-web",

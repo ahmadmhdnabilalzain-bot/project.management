@@ -344,7 +344,7 @@ class Person:
                 text = error.read()
                 if attempt < TRIES and error.code in (429, 502, 503, 504):
                     wait = error.headers.get("Retry-After", "")
-                    time.sleep(min(int(wait), 120) if wait.isdigit() else 5 * attempt)
+                    time.sleep(max(5 * attempt, min(int(wait), 120) if wait.isdigit() else 0))
                     continue
                 if error.code == 401 and not signed_in_again and self.signed_in_at:
                     signed_in_again = True
