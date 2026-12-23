@@ -15,6 +15,7 @@ import { DecisionArea } from './decision-panel';
 import { DocumentStage } from './document-stage';
 import { FilesCard } from './files-card';
 import { reviewStrip } from './review-steps';
+import { SignatureCard } from './signing/signature-card';
 import { StepStrip } from './step-strip';
 import { SubmittalActions } from './submittal-actions';
 import { useSubmittal, useWatchCopies } from './submittal-queries';
@@ -124,8 +125,9 @@ function Submittal({
           <DocumentStage projectId={projectId} submittal={submittal} chosenId={chosenId} />
         </div>
         <div className="flex min-w-0 flex-col gap-4">
-          <DecisionArea projectId={projectId} steps={submittal.reviewSteps} />
+          <DecisionArea projectId={projectId} submittal={submittal} />
           <DecisionComments steps={submittal.reviewSteps} />
+          <SignatureCard projectId={projectId} submittal={submittal} />
           <FilesCard
             key={submittal.revisionId}
             projectId={projectId}

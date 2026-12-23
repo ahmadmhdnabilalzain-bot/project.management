@@ -199,9 +199,10 @@ describe('the demo submittals', () => {
   it('stand where the seed file puts them, and a second run adds nothing', async () => {
     await seed();
     // The three shop drawings have their sheet; a material submittal has two files and no sheet.
+    // The answered reviews are seeded first, so their sheets are attached first.
     expect(attached.filter((file) => file !== null)).toEqual([
-      'ARC-SD-502-A.pdf',
       'STR-SD-101-C.pdf',
+      'ARC-SD-502-A.pdf',
       'ARC-SD-501-A.pdf',
     ]);
     const materials = DEMO_SUBMITTALS.filter(({ kind }) => kind === 'mas').length;
@@ -217,9 +218,30 @@ describe('the demo submittals', () => {
         (a, b) => String(a[0]).localeCompare(String(b[0])),
       ),
     );
-    const { rows } = await fixture.postgres.adminPool.query<{ versions: number }>(
-      `select count(*)::int as versions from workflow_template_version`,
+    // Two versions, the second run adding none: the past reviews under a chain that asked for no
+    // signature, published by a person, then the product's own.
+    const { rows } = await fixture.postgres.adminPool.query(
+      `select version, published_by is not null as by_a_person
+         from workflow_template_version order by version`,
     );
-    expect(rows[0]?.versions).toBe(1);
+    expect(rows).toEqual([
+      { version: 1, by_a_person: true },
+      { version: 2, by_a_person: false },
+    ]);
+  });
+
+  it('asks a signature of what is still open and invents none for what was answered', async () => {
+    const { rows } = await fixture.postgres.adminPool.query<{ version: number; state: string }>(
+      `select i.template_version as version, r.state
+         from submittal_revisions r
+         join workflow_instance_all i on i.id = r.workflow_instance_id`,
+    );
+    for (const row of rows) {
+      expect(row.version, row.state).toBe(row.state === 'in_review' ? 2 : 1);
+    }
+    const { rows: signed } = await fixture.postgres.adminPool.query(
+      `select count(*)::int as n from grt_signature_event`,
+    );
+    expect(signed).toEqual([{ n: 0 }]);
   });
 });

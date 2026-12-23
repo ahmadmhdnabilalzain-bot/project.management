@@ -10,6 +10,7 @@ import { SubmittalController } from './submittal.controller.js';
 import type { SubmittalDocumentRequests } from './submittal-document-requests.js';
 import type { SubmittalDraftService } from './submittal-draft.service.js';
 import type { SubmittalFileService } from './submittal-file.service.js';
+import type { SubmittalSignatureService } from './submittal-signature.service.js';
 
 const PROJECT = '11111111-1111-4111-8111-111111111111';
 
@@ -37,6 +38,7 @@ async function list(nextCursor: string | null) {
     createStub<SubmittalFileService>({}),
     createStub<CursorSigner>({ encode: () => nextCursor ?? '' }),
     createStub<SubmittalDocumentRequests>({}),
+    createStub<SubmittalSignatureService>({}),
   );
   await controller.list(request, createStub<FastifyReply>({ header }), PROJECT, {
     limit: 2,
@@ -79,6 +81,7 @@ describe('a cursor of the submittal register', () => {
     createStub<SubmittalFileService>({}),
     signer,
     createStub<SubmittalDocumentRequests>({}),
+    createStub<SubmittalSignatureService>({}),
   );
   const read = (projectId: string, query: Partial<ListSubmittalsQuery>) =>
     controller.list(request, createStub<FastifyReply>({ header: vi.fn() }), projectId, {

@@ -37,6 +37,8 @@ const step = (change: Partial<ReviewStepRecord> = {}): ReviewStepRecord => ({
   candidateUserIds: [REVIEWER],
   submitterIds: [],
   submitterId: '0c000000-0000-4000-8000-00000000000b',
+  signatureRequired: false,
+  signatureMinAcr: undefined,
   outcomePermissions: new Map([
     ['approved', PERMISSION],
     ['rejected', PERMISSION],
