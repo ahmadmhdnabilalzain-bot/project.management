@@ -9,6 +9,7 @@ const SRC = fileURLToPath(new URL('../../', import.meta.url));
 const ALLOWED = [
   'modules/platform/workflow/timer-sweeper.ts',
   'platform/documents/jobs/canonical-copy.consumer.ts',
+  'platform/documents/jobs/document-render.consumer.ts',
 ];
 const HELPER = 'platform/grants/system-writer.ts';
 

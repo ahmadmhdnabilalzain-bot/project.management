@@ -210,7 +210,12 @@ describe('project overview', () => {
 
   it('opens_the_register_filtered_by_the_state_that_was_counted', async () => {
     const api = server();
-    const { router } = await renderApp({ path, permissions: ALL, apiClient: api.client });
+    const { router } = await renderApp({
+      path,
+      permissions: ALL,
+      projects: seat('developer'),
+      apiClient: api.client,
+    });
 
     const states = await screen.findByRole('region', { name: 'Submittals by state' });
     const link = within(states).getByRole('link', { name: /Approved\s*1/ });
@@ -230,6 +235,18 @@ describe('project overview', () => {
     );
     await userEvent.click(screen.getByRole('link', { name: /Show every state/ }));
     expect(await screen.findByRole('link', { name: 'MT-SHD-AR-021' })).toBeInTheDocument();
+  });
+
+  it('gives_the_contractor_the_late_ones_beside_the_drawings_in_place_of_the_states', async () => {
+    await renderApp({
+      path,
+      permissions: ALL,
+      projects: seat('main_contractor'),
+      apiClient: server().client,
+    });
+
+    expect(await screen.findByRole('region', { name: 'Late with other companies' })).toBeVisible();
+    expect(screen.queryByRole('region', { name: 'Submittals by state' })).toBeNull();
   });
 
   it('shows_the_newest_drawings_and_certified_progress', async () => {

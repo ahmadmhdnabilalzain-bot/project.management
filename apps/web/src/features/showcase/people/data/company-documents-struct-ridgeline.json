@@ -1,0 +1,23 @@
+[
+  {
+    "id": "cd-012",
+    "companyId": "struct-ridgeline",
+    "type": "O-TRADE",
+    "number": "999-TRADE-012",
+    "day": 196
+  },
+  {
+    "id": "cd-013",
+    "companyId": "struct-ridgeline",
+    "type": "O-VAT",
+    "number": "999-VAT-013",
+    "day": 3
+  },
+  {
+    "id": "cd-014",
+    "companyId": "struct-ridgeline",
+    "type": "O-INS-PI",
+    "number": "999-INS-PI-014",
+    "day": 278
+  }
+]

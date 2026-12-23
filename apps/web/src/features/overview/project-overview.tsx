@@ -17,6 +17,7 @@ import {
 } from './overview-queries';
 import { hasProgress, ProgressPanel, usePercent } from './progress-panel';
 import { sideOf } from './side';
+import { chosenTiles, useShowcaseFigures } from './tiles';
 import {
   REGISTER_PATH,
   RETURNED,
@@ -35,12 +36,6 @@ const PARTS = {
   drawings: 'overview-drawings',
   progress: 'overview-progress',
   returned: 'overview-returned',
-};
-/** The tiles of each side, in the order of the questions it asks. */
-const TILES = {
-  developer: ['waiting', 'handover', 'late', 'review'],
-  consultant: ['waiting', 'late', 'review', 'drawings', 'progress'],
-  contractor: ['returned', 'waiting', 'late', 'progress', 'drawings'],
 };
 const DAY_MS = 86_400_000;
 /** Today as the site's calendar has it. */
@@ -99,6 +94,8 @@ export function ProjectOverview({ project }: { readonly project: ProjectDetail }
           (row) => RETURNED.includes(row.state) && row.ownerOrganisationId === user.organisationId,
         )
       : [];
+  const showcase = useShowcaseFigures(project);
+  const due = mine.filter(({ wait }) => wait.lateDays > 0 || (wait.due && wait.leftDays <= 7));
   const showsProgress = progress.data !== undefined && hasProgress(progress.data);
   const link = (path: string) => path.replace('$projectId', encodeURIComponent(projectId));
 
@@ -146,6 +143,17 @@ export function ProjectOverview({ project }: { readonly project: ProjectDetail }
       to: { anchor: PARTS.returned },
     });
   }
+  if (side === 'contractor' && waiting.data?.isComplete && due.length > 0) {
+    figures.push({
+      id: 'due',
+      label: t('figure.due'),
+      value: format.number(due.length),
+      note: mineLate > 0 ? t('figure.lateAmong', { count: mineLate }) : t('figure.noneLate'),
+      isAlert: mineLate > 0,
+      to: { path: link(REGISTER_PATH) },
+    });
+  }
+  figures.push(...showcase);
   if (completion.data && showsProgress) {
     const left = Math.round((Date.parse(completion.data) - Date.parse(today(now))) / DAY_MS);
     const { certifiedBp = null, plannedBp = null } = progress.data ?? {};
@@ -198,7 +206,19 @@ export function ProjectOverview({ project }: { readonly project: ProjectDetail }
     (seesDrawings && drawings.isPending) ||
     (seesProgress && progress.isPending);
 
-  const tiles = TILES[side].flatMap((id) => figures.filter((figure) => figure.id === id));
+  const tiles = chosenTiles(side, figures);
+  const latePanel = lateElsewhere.length > 0 && (
+    <SubmittalRows
+      key="late"
+      id={PARTS.late}
+      title={t(`lateTitle.${side}`)}
+      projectId={projectId}
+      items={lateElsewhere}
+      showHolder
+      allTo={{ view: 'all', state: IN_REVIEW }}
+      emptyText=""
+    />
+  );
   const main = [
     back.length > 0 && (
       <ReturnedRows key="returned" id={PARTS.returned} projectId={projectId} rows={back} />
@@ -215,18 +235,7 @@ export function ProjectOverview({ project }: { readonly project: ProjectDetail }
         emptyText={t('document-control:submittals.nothingWaitingTitle')}
       />
     ),
-    lateElsewhere.length > 0 && (
-      <SubmittalRows
-        key="late"
-        id={PARTS.late}
-        title={t(`lateTitle.${side}`)}
-        projectId={projectId}
-        items={lateElsewhere}
-        showHolder
-        allTo={{ view: 'all', state: IN_REVIEW }}
-        emptyText=""
-      />
-    ),
+    side !== 'contractor' && latePanel,
     progress.data && showsProgress && (
       <ProgressPanel key="progress" id={PARTS.progress} overview={progress.data} />
     ),
@@ -240,13 +249,16 @@ export function ProjectOverview({ project }: { readonly project: ProjectDetail }
         drawings={drawings.data.data}
       />
     ),
-    register.data?.isComplete && register.data.rows.length > 0 && (
-      <StatesPanel key="states" projectId={projectId} rows={register.data.rows} />
-    ),
+    side === 'contractor'
+      ? latePanel
+      : register.data?.isComplete &&
+        register.data.rows.length > 0 && (
+          <StatesPanel key="states" projectId={projectId} rows={register.data.rows} />
+        ),
   ].filter(Boolean);
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-3">
       <Figures label={t('figures')} figures={tiles} />
       {failed.map((query) => (
         <ErrorState
@@ -263,7 +275,7 @@ export function ProjectOverview({ project }: { readonly project: ProjectDetail }
         </div>
       )}
       {(main.length > 0 || aside.length > 0) && (
-        <div className="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <div className="grid gap-3 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           {main.length > 0 && <div className={COLUMN}>{main}</div>}
           {aside.length > 0 && <div className={COLUMN}>{aside}</div>}
         </div>

@@ -1,17 +1,32 @@
 import { Module } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { Database } from '../../../platform/database/database.js';
+import { systemClock } from '../../../platform/events/clock.js';
 import { NotificationFeed } from './feed/notification-feed.js';
 import { NotificationController } from './http/notification.controller.js';
+import { MyWorkController } from './my-work/my-work.controller.js';
+import { MyWork } from './my-work/my-work.service.js';
 import { NOTIFICATION_SOURCES, type NotificationSources } from './registration.js';
 
 /**
- * In-app notifications (ADR-0015): the read API. What it can show is listed in
+ * In-app notifications and My Work (ADR-0015): the read API. What it can show is listed in
  * `modules/notification-sources.ts`, which the planner uses too.
  */
 @Module({
-  controllers: [NotificationController],
+  controllers: [NotificationController, MyWorkController],
   providers: [
+    {
+      provide: MyWork,
+      inject: [Database, PinoLogger, NOTIFICATION_SOURCES],
+      useFactory: (
+        database: Database,
+        logger: PinoLogger,
+        { switches, describers }: NotificationSources,
+      ): MyWork => {
+        logger.setContext(MyWork.name);
+        return new MyWork({ database, switches, describers, logger, clock: systemClock });
+      },
+    },
     {
       provide: NotificationFeed,
       inject: [Database, PinoLogger, NOTIFICATION_SOURCES],

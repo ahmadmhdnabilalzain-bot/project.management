@@ -634,6 +634,40 @@ half an hour after the first.
 - The plan for CAD files is in: DXF and, if it holds up, DWG are converted with free tools; Revit files
   are exported by the engineer; the paid licence for DWG would be 7,500 USD in the first year.
 
+**10:48 to 10:55, the owner and the leader** (L-080 to L-082)
+
+- The owner said yes to Render, up to 50 USD a month, once the demo is fully ready, with the assistant
+  off and every area filled: people with their IDs and permits, money, authority permits and inspections,
+  drawings of every system, submittals in every state, materials with pictures. No passwords in the demo.
+  The product is called "MubinFlow - Projects".
+- Said to the owner: drawings, submittals, review and signature really work; most other areas are
+  pages to look at, marked "Preview"; if time is short, fewer areas but finished; the aim is to be done
+  at midnight UAE time.
+- Asked, not answered yet: at what time the meeting is, and whether the client is a developer, a
+  consultant or a contractor.
+
+**10:55 to 11:15, the owner and the leader** (L-083, L-084)
+
+- The owner described how the product must work: design, tender, then the work; for every system an
+  automatic comparison of what was specified, the vendor list and what was submitted; the dates the
+  consultant sets for the review and the resubmission, and the date of the stamp; documents of
+  subcontractors through the main contractor, printed and sent by email with the attachment; chat
+  between people with an account; the weekly meeting that turns into tasks, checked on the agreed day
+  and flagged when not done. Nobody should have to call anybody.
+- Said to the owner, openly: the automatic comparison and the vendor list were missing, and are now
+  the centre of the demo; deadlines were planned, not built, and are being built for real; sending by
+  email is not built and appears only as a record of the past; tasks of a meeting and the chat are
+  designed, and shown with example data. If time is short, the comparison, the drawing review and the
+  weekly meeting come first.
+- The owner: the client can be anyone, either a developer or a consultant, never a contractor. The demo
+  opens equally well from both sides. Said to the owner: these two see numbers of workers, not names
+  or IDs, and whether a claim is late, not its amount; the IDs are shown from the contractor's side.
+- Decided by the leader on the gap analysis (#430): U-101 to U-106 join R1; an email to a subcontractor
+  may carry the files; review periods are calendar days, rolled to the next working day; an action may
+  go live during the meeting; accepting a maker that is not on the list raises a deviation; a second
+  person confirms the email address of a subcontractor.
+- Asked again, not answered yet: at what time the meeting is.
+
 ## Arabic wording that needs a native reader
 
 - "Superseded": the drafts say ملغاة and "ملغى بإصدار أحدث"; the proposal is مُستبدلة.

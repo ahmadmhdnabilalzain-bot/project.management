@@ -3,6 +3,7 @@ import { partyTypeSchema } from '@pm/contracts';
 import type { NavEntry } from '../../shell/nav-registry';
 import { AREAS, pagesFor } from './areas';
 import type { Area } from './define-area';
+import { MENU_ICONS } from './menu-icons';
 import { sideOf } from './party';
 
 export function navEntriesFor(partyType: string, areas: readonly Area[] = AREAS): NavEntry[] {
@@ -15,7 +16,7 @@ export function navEntriesFor(partyType: string, areas: readonly Area[] = AREAS)
       moduleId: area.moduleId,
       group: { id: `showcase.${area.id}`, order: area.order, label: area.title },
       label: page.title,
-      icon: area.icon,
+      icon: page.icon ? MENU_ICONS[page.icon] : area.icon,
       scope: 'project',
       to: `/projects/$projectId/preview/${area.id}/${page.slug}`,
       order: index,

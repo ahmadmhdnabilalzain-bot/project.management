@@ -1,0 +1,98 @@
+/** Which of each company's papers are in date. Numbers only for the company that holds them. */
+import { Skeleton } from '../../../components/ui/skeleton';
+import { Figures, Register, ShowcaseHeader } from '../ui';
+import { documentState } from './model';
+import { StatePill } from './parts';
+import { useDayText, usePeople } from './use-people';
+import { useWords } from './words';
+
+const STATES = ['expired', 'expiring', 'valid'] as const;
+
+export function CompaniesPage() {
+  const { t, number, companyName } = useWords();
+  const day = useDayText();
+  const people = usePeople();
+  if (!people) return <Skeleton />;
+  const { facts, companyFlags, ownCompanyDocuments } = people;
+  const numbers = new Map(ownCompanyDocuments.map((d) => [`${d.companyId}/${d.type}`, d.number]));
+  const rows = [...companyFlags]
+    .sort((a, b) => a.day - b.day)
+    .map((flag) => ({
+      ...flag,
+      id: `${flag.companyId}/${flag.type}`,
+      name: companyName(facts, flag.companyId),
+      document: t(`docType.${flag.type}`),
+      state: documentState(flag.day),
+      number: numbers.get(`${flag.companyId}/${flag.type}`),
+    }));
+  const companies = [...new Set(rows.map((row) => row.companyId))];
+  const types = [...new Set(rows.map((row) => row.type))];
+
+  return (
+    <div className="flex flex-col gap-4">
+      <ShowcaseHeader title={t('companies.title')} description={t('companies.about')} />
+      <Figures
+        tiles={STATES.map((state) => ({
+          label: t(`state.${state}`),
+          value: number(rows.filter((row) => row.state === state).length),
+        }))}
+      />
+      <Register
+        caption={t('companies.title')}
+        rows={rows}
+        getRowId={(row) => row.id}
+        searchText={(row) => `${row.name} ${row.document}`}
+        filters={[
+          {
+            key: 'state',
+            label: t('common.state'),
+            options: STATES.map((value) => ({ value, label: t(`state.${value}`) })),
+            valueOf: (row) => row.state,
+          },
+          {
+            key: 'company',
+            label: t('common.company'),
+            options: companies.map((value) => ({ value, label: companyName(facts, value) })),
+            valueOf: (row) => row.companyId,
+          },
+          {
+            key: 'type',
+            label: t('common.document'),
+            options: types.map((value) => ({ value, label: t(`docType.${value}`) })),
+            valueOf: (row) => row.type,
+          },
+        ]}
+        columns={[
+          {
+            key: 'company',
+            header: t('common.company'),
+            cell: (row) => row.name,
+            sortBy: (row) => row.name,
+          },
+          { key: 'document', header: t('common.document'), cell: (row) => row.document },
+          {
+            key: 'until',
+            header: t('common.validUntil'),
+            cell: (row) => day(row.day),
+            sortBy: (row) => row.day,
+          },
+          {
+            key: 'state',
+            header: t('common.state'),
+            cell: (row) => <StatePill state={row.state} />,
+          },
+          ...(ownCompanyDocuments.length > 0
+            ? [
+                {
+                  key: 'number',
+                  header: t('common.number'),
+                  cell: (row: (typeof rows)[number]) =>
+                    row.number ? <span dir="ltr">{row.number}</span> : t('companies.notShared'),
+                },
+              ]
+            : []),
+        ]}
+      />
+    </div>
+  );
+}

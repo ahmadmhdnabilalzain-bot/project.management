@@ -1,0 +1,386 @@
+# Demo showcase: the project from design to handover. Invented. Every *_day is a whole number of
+# days from today. The bids and prices are those of demo-seed/09; this file adds what stood round
+# them. Companies are ids of demo-seed/02.
+stages:
+  - { id: 'design', start_day: -1060, end_day: -840, state: 'done' }
+  - { id: 'tender', start_day: -835, end_day: -745, state: 'done' }
+  - { id: 'construction', start_day: -380, end_day: 290, state: 'current' }
+  - { id: 'handover', start_day: 290, end_day: 320, state: 'ahead' }
+
+design:
+  # by: who prepared it. approved_by: the developer, when the step needed the developer's approval.
+  - {
+      id: 'd-brief',
+      kind: 'brief',
+      day: -1060,
+      by: 'dev-cedar-plateau',
+      approved: true,
+      title: 'Project brief',
+      title_ar: 'موجز المشروع',
+      fixed: 'Residential tower, ground plus 10 floors over a podium car park and one basement, 80 apartments, eight on each floor from 1 to 10.',
+      fixed_ar: 'برج سكني من أرضي وعشرة طوابق فوق موقف سيارات وقبو، 80 شقة، ثمانٍ في كل طابق من الأول إلى العاشر.',
+    }
+  - {
+      id: 'd-pmc',
+      kind: 'appointment',
+      day: -1048,
+      by: 'pmc-northgate',
+      approved: true,
+      title: 'Appointment of the project manager',
+      title_ar: 'تعيين مدير المشروع',
+      fixed: 'Programme, cost and reporting run on behalf of the developer.',
+      fixed_ar: 'إدارة البرنامج والتكلفة والتقارير نيابة عن المطوّر.',
+    }
+  - {
+      id: 'd-lead',
+      kind: 'appointment',
+      day: -1030,
+      by: 'lead-alder-finch',
+      approved: true,
+      title: 'Appointment of the lead consultant',
+      title_ar: 'تعيين الاستشاري الرئيسي',
+      fixed: 'Architecture, coordination of the design, authority submissions and the tender.',
+      fixed_ar: 'العمارة وتنسيق التصميم وطلبات الجهات والمناقصة.',
+    }
+  - {
+      id: 'd-mepc',
+      kind: 'appointment',
+      day: -1018,
+      by: 'mepc-cobalt-grove',
+      approved: true,
+      title: 'Appointment of the MEP consultant',
+      title_ar: 'تعيين استشاري الأعمال الكهروميكانيكية',
+      fixed: 'Design and supervision of mechanical, electrical and plumbing works.',
+      fixed_ar: 'تصميم الأعمال الميكانيكية والكهربائية والصحية والإشراف عليها.',
+    }
+  - {
+      id: 'd-soil',
+      kind: 'soil',
+      day: -992,
+      by: 'lab-terra-check',
+      approved: false,
+      title: 'Soil investigation report',
+      title_ar: 'تقرير فحص التربة',
+      fixed: 'Bored piles with a raft; groundwater 3.2 m below ground, so dewatering is needed.',
+      fixed_ar: 'خوازيق مصبوبة مع لبشة؛ المياه الجوفية على عمق 3.2 م، لذا يلزم نزحها.',
+    }
+  - {
+      id: 'd-concept',
+      kind: 'design',
+      day: -936,
+      by: 'lead-alder-finch',
+      approved: true,
+      title: 'Concept design approved',
+      title_ar: 'اعتماد التصميم المبدئي',
+      fixed: 'Massing, apartment mix and the car park arrangement.',
+      fixed_ar: 'الكتلة المعمارية وتوزيع الشقق وترتيب المواقف.',
+      approval: 'apv-005',
+    }
+  - {
+      id: 'd-schematic',
+      kind: 'design',
+      day: -892,
+      by: 'lead-alder-finch',
+      approved: true,
+      title: 'Schematic design approved',
+      title_ar: 'اعتماد التصميم التخطيطي',
+      fixed: 'Structural system with post-tensioned slabs, facade type and the MEP strategy.',
+      fixed_ar: 'النظام الإنشائي ببلاطات لاحقة الشد ونوع الواجهة ومنهج الأعمال الكهروميكانيكية.',
+      approval: 'apv-007',
+    }
+  - {
+      id: 'd-detailed',
+      kind: 'design',
+      day: -848,
+      by: 'lead-alder-finch',
+      approved: true,
+      title: 'Detailed design approved',
+      title_ar: 'اعتماد التصميم التفصيلي',
+      fixed: 'The drawings and specification that went to tender.',
+      fixed_ar: 'المخططات والمواصفات التي طُرحت في المناقصة.',
+      approval: 'apv-008',
+    }
+
+specifications:
+  - {
+      section: '03 30 00',
+      title: 'Cast-in-place concrete',
+      title_ar: 'الخرسانة المصبوبة في الموقع',
+      systems: 'Raft, columns, post-tensioned slabs',
+      systems_ar: 'اللبشة والأعمدة والبلاطات لاحقة الشد',
+      by: 'struct-ridgeline',
+      makers: ['Quarry Line Readymix', 'Northpier Concrete'],
+    }
+  - {
+      section: '07 10 00',
+      title: 'Waterproofing',
+      title_ar: 'العزل المائي',
+      systems: 'Basement membrane, wet areas, roof',
+      systems_ar: 'غشاء القبو والمناطق الرطبة والسطح',
+      by: 'lead-alder-finch',
+      makers: ['Sealcrest Membranes', 'Harbour Coatings'],
+    }
+  - {
+      section: '08 44 00',
+      title: 'Curtain walls',
+      title_ar: 'الواجهات الزجاجية',
+      systems: 'Glazed bays, brackets and anchors',
+      systems_ar: 'الأجزاء الزجاجية مع الدعامات والمثبتات',
+      by: 'lead-alder-finch',
+      makers: ['Lumen Facade Works', 'Corvane Glass'],
+    }
+  - {
+      section: '09 30 13',
+      title: 'Ceramic tiling',
+      title_ar: 'بلاط السيراميك',
+      systems: 'Apartment floors and wet area walls',
+      systems_ar: 'أرضيات الشقق وجدران المناطق الرطبة',
+      by: 'lead-alder-finch',
+      makers: ['Dunmore Ceramics', 'Aster Tileworks'],
+    }
+  - {
+      section: '09 51 00',
+      title: 'Acoustic ceilings',
+      title_ar: 'الأسقف الصوتية',
+      systems: 'Lobby and corridor suspended ceilings',
+      systems_ar: 'الأسقف المعلّقة في الردهة والممرات',
+      by: 'lead-alder-finch',
+      makers: ['Stillwave Acoustics'],
+    }
+  - {
+      section: '14 21 00',
+      title: 'Passenger lifts',
+      title_ar: 'مصاعد الركاب',
+      systems: 'Two passenger lifts, one for firefighting',
+      systems_ar: 'مصعدان للركاب أحدهما للإطفاء',
+      by: 'mepc-cobalt-grove',
+      makers: ['Skyhollow', 'Brightshaft Lifts'],
+    }
+  - {
+      section: '21 13 00',
+      title: 'Fire sprinklers',
+      title_ar: 'رشاشات الإطفاء',
+      systems: 'Sprinklers, risers and fire pumps',
+      systems_ar: 'الرشاشات والرايزرات ومضخات الحريق',
+      by: 'mepc-cobalt-grove',
+      makers: ['Redvale Fire', 'Quillstream'],
+    }
+  - {
+      section: '23 31 00',
+      title: 'Air distribution',
+      title_ar: 'توزيع الهواء',
+      systems: 'Ducts, dampers and smoke control',
+      systems_ar: 'مجاري الهواء والمخمدات والتحكم بالدخان',
+      by: 'mepc-cobalt-grove',
+      makers: ['Northwind Ducting', 'Cirrus Air'],
+    }
+  - {
+      section: '26 51 00',
+      title: 'Interior lighting',
+      title_ar: 'الإنارة الداخلية',
+      systems: 'Apartment, corridor and emergency lighting',
+      systems_ar: 'إنارة الشقق والممرات والطوارئ',
+      by: 'mepc-cobalt-grove',
+      makers: ['Lantern Works', 'Halden Light'],
+    }
+  - {
+      section: '28 31 00',
+      title: 'Fire detection and alarm',
+      title_ar: 'كشف الحريق والإنذار',
+      systems: 'Addressable alarm panel and detectors',
+      systems_ar: 'لوحة إنذار معنونة وكواشف',
+      by: 'mepc-cobalt-grove',
+      makers: ['Redvale Fire', 'Signal Peak'],
+    }
+
+estimate:
+  day: -842
+  by: 'qs-brasswell'
+  lines:
+    - { item: 'Substructure and piling', item_ar: 'الأساسات والخوازيق', amount_aed: 11800000 }
+    - { item: 'Superstructure', item_ar: 'الهيكل العلوي', amount_aed: 30200000 }
+    - { item: 'Facade and glazing', item_ar: 'الواجهات والزجاج', amount_aed: 14900000 }
+    - { item: 'Finishes', item_ar: 'التشطيبات', amount_aed: 21300000 }
+    - {
+        item: 'External works and preliminaries',
+        item_ar: 'الأعمال الخارجية والمصاريف العامة',
+        amount_aed: 8300000,
+      }
+
+tender:
+  documents:
+    - {
+        name: 'Tender drawings, architecture and structure',
+        name_ar: 'مخططات المناقصة المعمارية والإنشائية',
+      }
+    - { name: 'Specification', name_ar: 'المواصفات' }
+    - { name: 'Bill of quantities', name_ar: 'جدول الكميات' }
+    - { name: 'Conditions of contract', name_ar: 'شروط العقد' }
+    - {
+        name: 'Programme requirements and key dates',
+        name_ar: 'متطلبات البرنامج والتواريخ الرئيسية',
+      }
+    - { name: 'Soil investigation report', name_ar: 'تقرير فحص التربة' }
+  invited:
+    - { name: 'Ironbark Contracting LLC', answer: 'bid' }
+    - { name: 'Dunemark Construction LLC', answer: 'bid' }
+    - { name: 'Wrenmoor Builders LLC', answer: 'bid' }
+    - { name: 'Sable Ridge Contracting', answer: 'declined' }
+    - { name: 'Kestrel Yard Builders', answer: 'no_answer' }
+  clarifications:
+    - {
+        id: 'tq-01',
+        day: -828,
+        question: 'Is dewatering included in the piling rates?',
+        question_ar: 'هل نزح المياه مشمول في أسعار الخوازيق؟',
+        answer: 'Yes. Price it in the substructure section.',
+        answer_ar: 'نعم، يُسعَّر ضمن قسم الأساسات.',
+      }
+    - {
+        id: 'tq-02',
+        day: -826,
+        question: 'May the podium slab be cast in two pours?',
+        question_ar: 'هل يمكن صبّ بلاطة القاعدة على دفعتين؟',
+        answer: 'Yes, with the joint shown on a shop drawing for approval.',
+        answer_ar: 'نعم، مع إظهار الفاصل في مخطط ورشة للاعتماد.',
+      }
+    - {
+        id: 'tq-03',
+        day: -820,
+        question: 'Which facade sample is binding?',
+        question_ar: 'أي عينة واجهة هي الملزمة؟',
+        answer: 'The specification section 08 44 00; a mock-up is required.',
+        answer_ar: 'قسم المواصفات 08 44 00، مع نموذج تجريبي.',
+      }
+    - {
+        id: 'tq-04',
+        day: -812,
+        question: 'Who obtains the building permit?',
+        question_ar: 'من يستخرج رخصة البناء؟',
+        answer: 'The main contractor; the fee is paid by the developer.',
+        answer_ar: 'المقاول الرئيسي، ويدفع المطوّر الرسم.',
+      }
+  opening:
+    day: -789
+    present: ['Developer representative', 'Lead consultant', 'Cost consultant']
+    present_ar: ['ممثل المطوّر', 'الاستشاري الرئيسي', 'استشاري التكلفة']
+  criteria:
+    - {
+        name: 'Method and site plan',
+        name_ar: 'منهجية التنفيذ وخطة الموقع',
+        weight: 30,
+        scores: { bid-ironbark: 27, bid-dunemark: 25, bid-wrenmoor: 18 },
+      }
+    - {
+        name: 'Programme',
+        name_ar: 'البرنامج الزمني',
+        weight: 25,
+        scores: { bid-ironbark: 23, bid-dunemark: 20, bid-wrenmoor: 15 },
+      }
+    - {
+        name: 'Team and key staff',
+        name_ar: 'الفريق والموظفون الرئيسيون',
+        weight: 20,
+        scores: { bid-ironbark: 17, bid-dunemark: 17, bid-wrenmoor: 13 },
+      }
+    - {
+        name: 'Safety and quality',
+        name_ar: 'السلامة والجودة',
+        weight: 15,
+        scores: { bid-ironbark: 13, bid-dunemark: 12, bid-wrenmoor: 9 },
+      }
+    - {
+        name: 'Similar buildings',
+        name_ar: 'مشاريع مماثلة',
+        weight: 10,
+        scores: { bid-ironbark: 8, bid-dunemark: 8, bid-wrenmoor: 6 },
+      }
+  bill:
+    - {
+        item: 'Substructure and piling',
+        item_ar: 'الأساسات والخوازيق',
+        prices: { bid-ironbark: 11400000, bid-dunemark: 12100000, bid-wrenmoor: 11000000 },
+      }
+    - {
+        item: 'Superstructure',
+        item_ar: 'الهيكل العلوي',
+        prices: { bid-ironbark: 29600000, bid-dunemark: 31200000, bid-wrenmoor: 29100000 },
+      }
+    - {
+        item: 'Facade and glazing',
+        item_ar: 'الواجهات والزجاج',
+        prices: { bid-ironbark: 14500000, bid-dunemark: 15300000, bid-wrenmoor: 13900000 },
+      }
+    - {
+        item: 'Finishes',
+        item_ar: 'التشطيبات',
+        prices: { bid-ironbark: 20600000, bid-dunemark: 21800000, bid-wrenmoor: 20200000 },
+      }
+    - {
+        item: 'External works and preliminaries',
+        item_ar: 'الأعمال الخارجية والمصاريف العامة',
+        prices: { bid-ironbark: 7900000, bid-dunemark: 8300000, bid-wrenmoor: 7700000 },
+      }
+
+# What was frozen as the contract set at the award: what every later submission is measured against.
+contract_set:
+  - {
+      name: 'General arrangement, typical floor',
+      name_ar: 'المسقط العام للطابق المتكرر',
+      ref: 'ARC-GA-101',
+      revision: 'A',
+    }
+  - {
+      name: 'Facade unit types and fixings',
+      name_ar: 'وحدات الواجهة وتثبيتها',
+      ref: 'ARC-LH-401',
+      revision: 'A',
+    }
+  - {
+      name: 'Podium slab reinforcement',
+      name_ar: 'تسليح بلاطة القاعدة',
+      ref: 'STR-SL-301',
+      revision: 'A',
+    }
+  - { name: 'Roof level framing', name_ar: 'هيكل منسوب السطح', ref: 'STR-RF-501', revision: 'A' }
+  - {
+      name: 'Specification, Acoustic ceilings',
+      name_ar: 'مواصفات الأسقف الصوتية',
+      ref: '09 51 00',
+      revision: '0',
+    }
+  - {
+      name: 'Specification, Curtain walls',
+      name_ar: 'مواصفات الواجهات الزجاجية',
+      ref: '08 44 00',
+      revision: '0',
+    }
+  - {
+      name: 'Bill of quantities with addendum 2',
+      name_ar: 'جدول الكميات مع الملحق الثاني',
+      ref: 'BOQ',
+      revision: '2',
+    }
+  - {
+      name: 'Addendum 1, basement waterproofing',
+      name_ar: 'الملحق الأول، عزل القبو',
+      ref: 'ADD-01',
+      revision: '0',
+    }
+
+construction:
+  - {
+      day: -541,
+      title: 'Building permit obtained',
+      title_ar: 'صدرت رخصة البناء',
+      approval: 'apv-020',
+    }
+  - { day: -380, title: 'Works started on site', title_ar: 'بدء الأعمال في الموقع' }
+  - {
+      day: -296,
+      title: 'Excavation and piling complete',
+      title_ar: 'إتمام الحفر والخوازيق',
+      approval: 'apv-032',
+    }
+  - { day: -185, title: 'Podium slab complete', title_ar: 'إتمام بلاطة القاعدة' }
+  - { day: -36, title: 'Concrete frame topped out', title_ar: 'إتمام الهيكل الخرساني' }

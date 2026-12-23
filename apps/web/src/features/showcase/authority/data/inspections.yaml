@@ -1,0 +1,846 @@
+# Demo showcase: governmental inspections. Invented data, written by scripts/generate_showcase_authority.mjs:
+# change the script, not this file. Every *_day is a whole number of days from today.
+inspections:
+  - id: 'ins-001'
+    approval: 'apv-033'
+    discipline: 'structure'
+    title: 'Shoring, second excavation level'
+    title_ar: 'سند الحفر، المنسوب الثاني'
+    authority: 'auth-building-control'
+    scheduled_day: -330
+    inspected_day: -330
+    result: 'passed'
+    reinspection_of: null
+    attendees:
+      - role: 'contractor_engineer'
+        company: 'gc-ironbark'
+      - role: 'supervision_inspector'
+        company: 'sup-keystone'
+      - role: 'authority_officer'
+        company: null
+    checklist:
+      - en: 'Pile alignment and depth'
+        ar: 'استقامة الخوازيق وعمقها'
+        result: 'ok'
+      - en: 'Anchor load test results filed'
+        ar: 'نتائج اختبار الشدادات مودعة'
+        result: 'ok'
+    remarks: []
+    sketches:
+      - 'shoring'
+    follow_up: null
+    certificate: '999-INS-1001'
+  - id: 'ins-002'
+    approval: 'apv-032'
+    discipline: 'structure'
+    title: 'Piling inspection and completion'
+    title_ar: 'فحص الخوازيق وإتمامها'
+    authority: 'auth-building-control'
+    scheduled_day: -293
+    inspected_day: -293
+    result: 'passed'
+    reinspection_of: null
+    attendees:
+      - role: 'contractor_engineer'
+        company: 'gc-ironbark'
+      - role: 'supervision_inspector'
+        company: 'sup-keystone'
+      - role: 'authority_officer'
+        company: null
+    checklist:
+      - en: 'Pile integrity tests'
+        ar: 'اختبارات سلامة الخوازيق'
+        result: 'ok'
+      - en: 'Cut-off levels'
+        ar: 'مناسيب القطع'
+        result: 'ok'
+    remarks: []
+    sketches: []
+    follow_up: null
+    certificate: '999-INS-1002'
+  - id: 'ins-003'
+    approval: null
+    discipline: 'structure'
+    title: 'Raft foundation before casting'
+    title_ar: 'اللبشة قبل الصب'
+    authority: 'auth-building-control'
+    scheduled_day: -289
+    inspected_day: -289
+    result: 'passed'
+    reinspection_of: null
+    attendees:
+      - role: 'contractor_engineer'
+        company: 'gc-ironbark'
+      - role: 'supervision_inspector'
+        company: 'sup-keystone'
+      - role: 'authority_officer'
+        company: null
+    checklist:
+      - en: 'Bar size and spacing match the approved drawing'
+        ar: 'قطر القضبان وتباعدها مطابقان للمخطط المعتمد'
+        result: 'ok'
+      - en: 'Concrete cover held by spacers'
+        ar: 'الغطاء الخرساني مثبَّت بالمباعدات'
+        result: 'ok'
+      - en: 'Lap lengths and starter bars'
+        ar: 'أطوال التراكب وأشاير الربط'
+        result: 'ok'
+      - en: 'Sleeves and openings set out'
+        ar: 'الأكمام والفتحات في مواقعها'
+        result: 'ok'
+      - en: 'Waterproofing membrane protected'
+        ar: 'غشاء العزل محمي'
+        result: 'ok'
+    remarks: []
+    sketches:
+      - 'rebar'
+    follow_up: null
+    certificate: '999-INS-1003'
+  - id: 'ins-004'
+    approval: null
+    discipline: 'structure'
+    title: 'Basement columns and walls before casting'
+    title_ar: 'أعمدة وجدران القبو قبل الصب'
+    authority: 'auth-building-control'
+    scheduled_day: -262
+    inspected_day: -262
+    result: 'passed'
+    reinspection_of: null
+    attendees:
+      - role: 'contractor_engineer'
+        company: 'gc-ironbark'
+      - role: 'supervision_inspector'
+        company: 'sup-keystone'
+      - role: 'authority_officer'
+        company: null
+    checklist:
+      - en: 'Verticality of shutters'
+        ar: 'رأسية القوالب'
+        result: 'ok'
+      - en: 'Stirrup spacing at column ends'
+        ar: 'تباعد الكانات عند أطراف الأعمدة'
+        result: 'ok'
+      - en: 'Kicker clean'
+        ar: 'قاعدة العمود نظيفة'
+        result: 'ok'
+    remarks: []
+    sketches: []
+    follow_up: null
+    certificate: '999-INS-1004'
+  - id: 'ins-005'
+    approval: null
+    discipline: 'structure'
+    title: 'Podium slab before casting'
+    title_ar: 'بلاطة القاعدة قبل الصب'
+    authority: 'auth-building-control'
+    scheduled_day: -189
+    inspected_day: -189
+    result: 'passed'
+    reinspection_of: null
+    attendees:
+      - role: 'contractor_engineer'
+        company: 'gc-ironbark'
+      - role: 'supervision_inspector'
+        company: 'sup-keystone'
+      - role: 'authority_officer'
+        company: null
+    checklist:
+      - en: 'Bar size and spacing match the approved drawing'
+        ar: 'قطر القضبان وتباعدها مطابقان للمخطط المعتمد'
+        result: 'ok'
+      - en: 'Concrete cover held by spacers'
+        ar: 'الغطاء الخرساني مثبَّت بالمباعدات'
+        result: 'ok'
+      - en: 'Lap lengths and starter bars'
+        ar: 'أطوال التراكب وأشاير الربط'
+        result: 'ok'
+      - en: 'Sleeves and openings set out'
+        ar: 'الأكمام والفتحات في مواقعها'
+        result: 'ok'
+      - en: 'Tendon profile heights'
+        ar: 'مناسيب مسار الكابلات'
+        result: 'ok'
+    remarks: []
+    sketches:
+      - 'rebar'
+    follow_up: null
+    certificate: '999-INS-1006'
+  - id: 'ins-006'
+    approval: null
+    discipline: 'structure'
+    title: 'Level 1 slab before casting'
+    title_ar: 'بلاطة الطابق الأول قبل الصب'
+    authority: 'auth-building-control'
+    scheduled_day: -158
+    inspected_day: -158
+    result: 'passed'
+    reinspection_of: null
+    attendees:
+      - role: 'contractor_engineer'
+        company: 'gc-ironbark'
+      - role: 'supervision_inspector'
+        company: 'sup-keystone'
+      - role: 'authority_officer'
+        company: null
+    checklist:
+      - en: 'Bar size and spacing match the approved drawing'
+        ar: 'قطر القضبان وتباعدها مطابقان للمخطط المعتمد'
+        result: 'ok'
+      - en: 'Concrete cover held by spacers'
+        ar: 'الغطاء الخرساني مثبَّت بالمباعدات'
+        result: 'ok'
+      - en: 'Lap lengths and starter bars'
+        ar: 'أطوال التراكب وأشاير الربط'
+        result: 'ok'
+      - en: 'Sleeves and openings set out'
+        ar: 'الأكمام والفتحات في مواقعها'
+        result: 'ok'
+    remarks: []
+    sketches: []
+    follow_up: null
+    certificate: '999-INS-1008'
+  - id: 'ins-007'
+    approval: null
+    discipline: 'structure'
+    title: 'Level 3 slab before casting'
+    title_ar: 'بلاطة الطابق الثالث قبل الصب'
+    authority: 'auth-building-control'
+    scheduled_day: -122
+    inspected_day: -122
+    result: 'failed'
+    reinspection_of: null
+    attendees:
+      - role: 'contractor_engineer'
+        company: 'gc-ironbark'
+      - role: 'supervision_inspector'
+        company: 'sup-keystone'
+      - role: 'authority_officer'
+        company: null
+    checklist:
+      - en: 'Bar size and spacing match the approved drawing'
+        ar: 'قطر القضبان وتباعدها مطابقان للمخطط المعتمد'
+        result: 'fail'
+      - en: 'Concrete cover held by spacers'
+        ar: 'الغطاء الخرساني مثبَّت بالمباعدات'
+        result: 'fail'
+      - en: 'Lap lengths and starter bars'
+        ar: 'أطوال التراكب وأشاير الربط'
+        result: 'ok'
+      - en: 'Sleeves and openings set out'
+        ar: 'الأكمام والفتحات في مواقعها'
+        result: 'ok'
+    remarks:
+      - en: 'Top bars at grid C are at 250 mm spacing; the drawing shows 200 mm.'
+        ar: 'القضبان العلوية عند المحور C بتباعد 250 مم والمخطط يبيّن 200 مم.'
+        owner: 'gc-ironbark'
+        due_day: -120
+        status: 'closed'
+      - en: 'Spacers missing along the east edge.'
+        ar: 'المباعدات مفقودة على الحافة الشرقية.'
+        owner: 'gc-ironbark'
+        due_day: -120
+        status: 'closed'
+    sketches:
+      - 'rebar'
+      - 'cover'
+    follow_up:
+      kind: 'ncr'
+      en: 'NCR raised; pour held until re-inspection.'
+      ar: 'صدر تقرير عدم مطابقة وأُوقف الصب حتى إعادة الفحص.'
+    certificate: null
+  - id: 'ins-008'
+    approval: null
+    discipline: 'structure'
+    title: 'Level 3 slab, re-inspection'
+    title_ar: 'بلاطة الطابق الثالث، إعادة الفحص'
+    authority: 'auth-building-control'
+    scheduled_day: -117
+    inspected_day: -117
+    result: 'passed'
+    reinspection_of: 'ins-007'
+    attendees:
+      - role: 'contractor_engineer'
+        company: 'gc-ironbark'
+      - role: 'supervision_inspector'
+        company: 'sup-keystone'
+      - role: 'authority_officer'
+        company: null
+    checklist:
+      - en: 'Bar size and spacing match the approved drawing'
+        ar: 'قطر القضبان وتباعدها مطابقان للمخطط المعتمد'
+        result: 'ok'
+      - en: 'Concrete cover held by spacers'
+        ar: 'الغطاء الخرساني مثبَّت بالمباعدات'
+        result: 'ok'
+      - en: 'Lap lengths and starter bars'
+        ar: 'أطوال التراكب وأشاير الربط'
+        result: 'ok'
+      - en: 'Sleeves and openings set out'
+        ar: 'الأكمام والفتحات في مواقعها'
+        result: 'ok'
+    remarks: []
+    sketches: []
+    follow_up: null
+    certificate: '999-INS-1009'
+  - id: 'ins-009'
+    approval: null
+    discipline: 'structure'
+    title: 'Level 6 slab before casting'
+    title_ar: 'بلاطة الطابق السادس قبل الصب'
+    authority: 'auth-building-control'
+    scheduled_day: -90
+    inspected_day: -90
+    result: 'passed'
+    reinspection_of: null
+    attendees:
+      - role: 'contractor_engineer'
+        company: 'gc-ironbark'
+      - role: 'supervision_inspector'
+        company: 'sup-keystone'
+      - role: 'authority_officer'
+        company: null
+    checklist:
+      - en: 'Bar size and spacing match the approved drawing'
+        ar: 'قطر القضبان وتباعدها مطابقان للمخطط المعتمد'
+        result: 'ok'
+      - en: 'Concrete cover held by spacers'
+        ar: 'الغطاء الخرساني مثبَّت بالمباعدات'
+        result: 'ok'
+      - en: 'Lap lengths and starter bars'
+        ar: 'أطوال التراكب وأشاير الربط'
+        result: 'ok'
+      - en: 'Sleeves and openings set out'
+        ar: 'الأكمام والفتحات في مواقعها'
+        result: 'ok'
+    remarks: []
+    sketches: []
+    follow_up: null
+    certificate: '999-INS-1010'
+  - id: 'ins-010'
+    approval: null
+    discipline: 'structure'
+    title: 'Level 8 slab before casting'
+    title_ar: 'بلاطة الطابق الثامن قبل الصب'
+    authority: 'auth-building-control'
+    scheduled_day: -64
+    inspected_day: -64
+    result: 'passed'
+    reinspection_of: null
+    attendees:
+      - role: 'contractor_engineer'
+        company: 'gc-ironbark'
+      - role: 'supervision_inspector'
+        company: 'sup-keystone'
+      - role: 'authority_officer'
+        company: null
+    checklist:
+      - en: 'Bar size and spacing match the approved drawing'
+        ar: 'قطر القضبان وتباعدها مطابقان للمخطط المعتمد'
+        result: 'ok'
+      - en: 'Concrete cover held by spacers'
+        ar: 'الغطاء الخرساني مثبَّت بالمباعدات'
+        result: 'ok'
+      - en: 'Lap lengths and starter bars'
+        ar: 'أطوال التراكب وأشاير الربط'
+        result: 'ok'
+      - en: 'Sleeves and openings set out'
+        ar: 'الأكمام والفتحات في مواقعها'
+        result: 'ok'
+    remarks: []
+    sketches: []
+    follow_up: null
+    certificate: '999-INS-1011'
+  - id: 'ins-011'
+    approval: null
+    discipline: 'drainage'
+    title: 'Underground drainage, water test'
+    title_ar: 'الصرف المدفون، اختبار الماء'
+    authority: 'auth-drainage'
+    scheduled_day: -205
+    inspected_day: -205
+    result: 'passed'
+    reinspection_of: null
+    attendees:
+      - role: 'contractor_engineer'
+        company: 'mep-palmcool'
+      - role: 'resident_engineer'
+        company: 'sup-keystone'
+      - role: 'authority_officer'
+        company: null
+    checklist:
+      - en: 'Falls to the manholes'
+        ar: 'الميول نحو المناهل'
+        result: 'ok'
+      - en: 'Water test held for 30 minutes'
+        ar: 'اختبار الماء لمدة 30 دقيقة'
+        result: 'ok'
+    remarks: []
+    sketches:
+      - 'drain'
+    follow_up: null
+    certificate: '999-INS-1005'
+  - id: 'ins-012'
+    approval: 'apv-035'
+    discipline: 'civil_defence'
+    title: 'Fire alarm and smoke control, first fix'
+    title_ar: 'إنذار الحريق والتحكم بالدخان، التمديدات الأولى'
+    authority: 'auth-civil-defence'
+    scheduled_day: -4
+    inspected_day: -4
+    result: 'failed'
+    reinspection_of: null
+    attendees:
+      - role: 'contractor_engineer'
+        company: 'mep-palmcool'
+      - role: 'resident_engineer'
+        company: 'sup-keystone'
+      - role: 'authority_officer'
+        company: null
+    checklist:
+      - en: 'Alarm panel position as approved'
+        ar: 'موقع لوحة الإنذار كما اعتُمد'
+        result: 'fail'
+      - en: 'Damper access panels'
+        ar: 'فتحات الوصول إلى المخمدات'
+        result: 'fail'
+      - en: 'Fire stopping at risers'
+        ar: 'إيقاف الحريق عند المناور'
+        result: 'fail'
+      - en: 'Cable containment fire rated'
+        ar: 'حوامل الكابلات مقاومة للحريق'
+        result: 'ok'
+    remarks:
+      - en: 'Move the panel to the approved location or submit the change.'
+        ar: 'انقل اللوحة إلى الموقع المعتمد أو قدّم طلب التعديل.'
+        owner: 'mep-palmcool'
+        due_day: 6
+        status: 'open'
+      - en: 'Fit access panels at the L7 dampers.'
+        ar: 'ركّب فتحات الوصول لمخمدات الطابق السابع.'
+        owner: 'mep-palmcool'
+        due_day: 8
+        status: 'open'
+      - en: 'Seal the two riser penetrations on L8.'
+        ar: 'أغلق فتحتي المناور في الطابق الثامن.'
+        owner: 'gc-ironbark'
+        due_day: 10
+        status: 'open'
+    sketches:
+      - 'damper'
+      - 'firestop'
+    follow_up:
+      kind: 'action'
+      en: 'Three comments open; re-inspection booked.'
+      ar: 'ثلاث ملاحظات مفتوحة، وإعادة الفحص محجوزة.'
+    certificate: null
+  - id: 'ins-013'
+    approval: 'apv-035'
+    discipline: 'civil_defence'
+    title: 'Fire alarm and smoke control, re-inspection'
+    title_ar: 'إنذار الحريق والتحكم بالدخان، إعادة الفحص'
+    authority: 'auth-civil-defence'
+    scheduled_day: 11
+    inspected_day: null
+    result: 'planned'
+    reinspection_of: 'ins-012'
+    attendees:
+      - role: 'contractor_engineer'
+        company: 'mep-palmcool'
+      - role: 'resident_engineer'
+        company: 'sup-keystone'
+      - role: 'authority_officer'
+        company: null
+    checklist:
+      - en: 'Alarm panel position as approved'
+        ar: 'موقع لوحة الإنذار كما اعتُمد'
+        result: 'pending'
+      - en: 'Damper access panels'
+        ar: 'فتحات الوصول إلى المخمدات'
+        result: 'pending'
+      - en: 'Fire stopping at risers'
+        ar: 'إيقاف الحريق عند المناور'
+        result: 'pending'
+    remarks: []
+    sketches: []
+    follow_up: null
+    certificate: null
+  - id: 'ins-014'
+    approval: null
+    discipline: 'structure'
+    title: 'Roof parapet and plant plinths before casting'
+    title_ar: 'دروة السطح وقواعد المعدات قبل الصب'
+    authority: 'auth-building-control'
+    scheduled_day: 9
+    inspected_day: null
+    result: 'planned'
+    reinspection_of: null
+    attendees:
+      - role: 'contractor_engineer'
+        company: 'gc-ironbark'
+      - role: 'supervision_inspector'
+        company: 'sup-keystone'
+      - role: 'authority_officer'
+        company: null
+    checklist:
+      - en: 'Bar size and spacing match the approved drawing'
+        ar: 'قطر القضبان وتباعدها مطابقان للمخطط المعتمد'
+        result: 'pending'
+      - en: 'Concrete cover held by spacers'
+        ar: 'الغطاء الخرساني مثبَّت بالمباعدات'
+        result: 'pending'
+      - en: 'Lap lengths and starter bars'
+        ar: 'أطوال التراكب وأشاير الربط'
+        result: 'pending'
+      - en: 'Sleeves and openings set out'
+        ar: 'الأكمام والفتحات في مواقعها'
+        result: 'pending'
+    remarks: []
+    sketches: []
+    follow_up: null
+    certificate: null
+  - id: 'ins-015'
+    approval: 'apv-025'
+    discipline: 'crane'
+    title: 'Tower crane load test witness'
+    title_ar: 'حضور اختبار حمولة الرافعة البرجية'
+    authority: 'auth-building-control'
+    scheduled_day: 13
+    inspected_day: null
+    result: 'planned'
+    reinspection_of: null
+    attendees:
+      - role: 'contractor_engineer'
+        company: 'gc-ironbark'
+      - role: 'supervision_inspector'
+        company: 'sup-keystone'
+      - role: 'authority_officer'
+        company: null
+    checklist:
+      - en: 'Proof load at maximum radius'
+        ar: 'حمولة الاختبار عند أقصى مدى'
+        result: 'pending'
+      - en: 'Limit switches'
+        ar: 'مفاتيح الحد'
+        result: 'pending'
+    remarks: []
+    sketches: []
+    follow_up: null
+    certificate: null
+  - id: 'ins-016'
+    approval: 'apv-041'
+    discipline: 'civil_defence'
+    title: 'Fire fighting risers, pressure test'
+    title_ar: 'رايزرات مكافحة الحريق، اختبار الضغط'
+    authority: 'auth-civil-defence'
+    scheduled_day: 34
+    inspected_day: null
+    result: 'planned'
+    reinspection_of: null
+    attendees:
+      - role: 'contractor_engineer'
+        company: 'mep-palmcool'
+      - role: 'resident_engineer'
+        company: 'sup-keystone'
+      - role: 'authority_officer'
+        company: null
+    checklist:
+      - en: 'Pressure held for two hours'
+        ar: 'ثبات الضغط لمدة ساعتين'
+        result: 'pending'
+      - en: 'Landing valves accessible'
+        ar: 'سهولة الوصول إلى صمامات الأدوار'
+        result: 'pending'
+    remarks: []
+    sketches: []
+    follow_up: null
+    certificate: null
+  - id: 'ins-017'
+    approval: 'apv-036'
+    discipline: 'power_water'
+    title: 'Substation room before connection'
+    title_ar: 'غرفة المحطة الفرعية قبل التوصيل'
+    authority: 'auth-power-water'
+    scheduled_day: 96
+    inspected_day: null
+    result: 'planned'
+    reinspection_of: null
+    attendees:
+      - role: 'contractor_engineer'
+        company: 'mep-palmcool'
+      - role: 'resident_engineer'
+        company: 'sup-keystone'
+      - role: 'authority_officer'
+        company: null
+    checklist:
+      - en: 'Room size and access from the road'
+        ar: 'مساحة الغرفة ومدخلها من الطريق'
+        result: 'pending'
+      - en: 'Earthing values'
+        ar: 'قيم التأريض'
+        result: 'pending'
+    remarks: []
+    sketches: []
+    follow_up: null
+    certificate: null
+  - id: 'ins-018'
+    approval: 'apv-036'
+    discipline: 'power_water'
+    title: 'Water meter room and tanks'
+    title_ar: 'غرفة عدادات المياه والخزانات'
+    authority: 'auth-power-water'
+    scheduled_day: 128
+    inspected_day: null
+    result: 'planned'
+    reinspection_of: null
+    attendees:
+      - role: 'contractor_engineer'
+        company: 'mep-palmcool'
+      - role: 'resident_engineer'
+        company: 'sup-keystone'
+      - role: 'authority_officer'
+        company: null
+    checklist:
+      - en: 'Tank cleaning and disinfection certificate'
+        ar: 'شهادة تنظيف الخزانات وتعقيمها'
+        result: 'pending'
+    remarks: []
+    sketches: []
+    follow_up: null
+    certificate: null
+  - id: 'ins-019'
+    approval: 'apv-037'
+    discipline: 'drainage'
+    title: 'Drainage connection to the public sewer'
+    title_ar: 'ربط الصرف بالشبكة العامة'
+    authority: 'auth-drainage'
+    scheduled_day: 152
+    inspected_day: null
+    result: 'planned'
+    reinspection_of: null
+    attendees:
+      - role: 'contractor_engineer'
+        company: 'mep-palmcool'
+      - role: 'resident_engineer'
+        company: 'sup-keystone'
+      - role: 'authority_officer'
+        company: null
+    checklist:
+      - en: 'Last manhole and connection level'
+        ar: 'المنهل الأخير ومنسوب الربط'
+        result: 'pending'
+    remarks: []
+    sketches: []
+    follow_up: null
+    certificate: null
+  - id: 'ins-020'
+    approval: 'apv-038'
+    discipline: 'lift'
+    title: 'Passenger lifts, conformity test'
+    title_ar: 'المصعدان، اختبار المطابقة'
+    authority: 'auth-conformity'
+    scheduled_day: 208
+    inspected_day: null
+    result: 'planned'
+    reinspection_of: null
+    attendees:
+      - role: 'contractor_engineer'
+        company: 'gc-ironbark'
+      - role: 'supervision_inspector'
+        company: 'sup-keystone'
+      - role: 'authority_officer'
+        company: null
+    checklist:
+      - en: 'Overspeed governor and buffers'
+        ar: 'منظّم السرعة الزائدة والمصدّات'
+        result: 'pending'
+      - en: 'Fireman operation'
+        ar: 'تشغيل رجال الإطفاء'
+        result: 'pending'
+    remarks: []
+    sketches: []
+    follow_up: null
+    certificate: null
+  - id: 'ins-021'
+    approval: 'apv-041'
+    discipline: 'civil_defence'
+    title: 'Civil defence final inspection'
+    title_ar: 'الفحص النهائي للدفاع المدني'
+    authority: 'auth-civil-defence'
+    scheduled_day: 256
+    inspected_day: null
+    result: 'planned'
+    reinspection_of: null
+    attendees:
+      - role: 'contractor_engineer'
+        company: 'gc-ironbark'
+      - role: 'supervision_inspector'
+        company: 'sup-keystone'
+      - role: 'authority_officer'
+        company: null
+    checklist:
+      - en: 'Alarm cause and effect'
+        ar: 'سيناريو الإنذار والاستجابة'
+        result: 'pending'
+      - en: 'Exit signs and emergency lighting'
+        ar: 'لوحات المخارج وإنارة الطوارئ'
+        result: 'pending'
+    remarks: []
+    sketches: []
+    follow_up: null
+    certificate: null
+  - id: 'ins-022'
+    approval: 'apv-045'
+    discipline: 'building'
+    title: 'Final building inspection for completion'
+    title_ar: 'الفحص النهائي للمبنى للإنجاز'
+    authority: 'auth-building-control'
+    scheduled_day: 276
+    inspected_day: null
+    result: 'planned'
+    reinspection_of: null
+    attendees:
+      - role: 'contractor_engineer'
+        company: 'gc-ironbark'
+      - role: 'supervision_inspector'
+        company: 'sup-keystone'
+      - role: 'authority_officer'
+        company: null
+    checklist:
+      - en: 'Built as the approved drawings'
+        ar: 'التنفيذ وفق المخططات المعتمدة'
+        result: 'pending'
+      - en: 'Site cleared and hoarding removed'
+        ar: 'إخلاء الموقع وإزالة السياج'
+        result: 'pending'
+    remarks: []
+    sketches: []
+    follow_up: null
+    certificate: null
+  - id: 'ins-023'
+    approval: null
+    discipline: 'drainage'
+    title: 'Car park drainage, water test'
+    title_ar: 'صرف موقف السيارات، اختبار الماء'
+    authority: 'auth-drainage'
+    scheduled_day: -12
+    inspected_day: -12
+    result: 'failed'
+    reinspection_of: null
+    attendees:
+      - role: 'contractor_engineer'
+        company: 'mep-palmcool'
+      - role: 'resident_engineer'
+        company: 'sup-keystone'
+      - role: 'authority_officer'
+        company: null
+    checklist:
+      - en: 'Falls to the gullies'
+        ar: 'الميول نحو المصارف'
+        result: 'ok'
+      - en: 'Water test held for 30 minutes'
+        ar: 'اختبار الماء لمدة 30 دقيقة'
+        result: 'fail'
+    remarks:
+      - en: 'The joint at the last gully leaks under test.'
+        ar: 'الوصلة عند المصرف الأخير تسرّب أثناء الاختبار.'
+        owner: 'mep-palmcool'
+        due_day: -7
+        status: 'closed'
+    sketches: []
+    follow_up:
+      kind: 'action'
+      en: 'Joint remade and tested again.'
+      ar: 'أعيد تنفيذ الوصلة واختبارها.'
+    certificate: null
+  - id: 'ins-024'
+    approval: null
+    discipline: 'drainage'
+    title: 'Car park drainage, second water test'
+    title_ar: 'صرف موقف السيارات، اختبار الماء الثاني'
+    authority: 'auth-drainage'
+    scheduled_day: -6
+    inspected_day: -6
+    result: 'passed'
+    reinspection_of: 'ins-023'
+    attendees:
+      - role: 'contractor_engineer'
+        company: 'mep-palmcool'
+      - role: 'resident_engineer'
+        company: 'sup-keystone'
+      - role: 'authority_officer'
+        company: null
+    checklist:
+      - en: 'Falls to the gullies'
+        ar: 'الميول نحو المصارف'
+        result: 'ok'
+      - en: 'Water test held for 30 minutes'
+        ar: 'اختبار الماء لمدة 30 دقيقة'
+        result: 'ok'
+    remarks: []
+    sketches: []
+    follow_up: null
+    certificate: '999-INS-1024'
+  - id: 'ins-025'
+    approval: null
+    discipline: 'lift'
+    title: 'Lift shafts before the guide rails'
+    title_ar: 'آبار المصاعد قبل تركيب السكك'
+    authority: 'auth-conformity'
+    scheduled_day: -18
+    inspected_day: -18
+    result: 'failed'
+    reinspection_of: null
+    attendees:
+      - role: 'contractor_engineer'
+        company: 'gc-ironbark'
+      - role: 'supervision_inspector'
+        company: 'sup-keystone'
+      - role: 'authority_officer'
+        company: null
+    checklist:
+      - en: 'Shaft plumb within tolerance'
+        ar: 'رأسية البئر ضمن السماح'
+        result: 'ok'
+      - en: 'Pit dry and waterproofed'
+        ar: 'حفرة البئر جافة ومعزولة'
+        result: 'fail'
+      - en: 'Landing openings protected'
+        ar: 'فتحات الأدوار محمية'
+        result: 'ok'
+    remarks:
+      - en: 'Water stands in the pit of the second lift.'
+        ar: 'توجد مياه في حفرة المصعد الثاني.'
+        owner: 'gc-ironbark'
+        due_day: 3
+        status: 'open'
+    sketches: []
+    follow_up:
+      kind: 'action'
+      en: 'Pit to be drained and sealed before the visit is repeated.'
+      ar: 'تُنزح الحفرة وتُعزل قبل إعادة الزيارة.'
+    certificate: null
+  - id: 'ins-026'
+    approval: null
+    discipline: 'lift'
+    title: 'Lift shafts, second visit'
+    title_ar: 'آبار المصاعد، الزيارة الثانية'
+    authority: 'auth-conformity'
+    scheduled_day: 8
+    inspected_day: null
+    result: 'planned'
+    reinspection_of: 'ins-025'
+    attendees:
+      - role: 'contractor_engineer'
+        company: 'gc-ironbark'
+      - role: 'supervision_inspector'
+        company: 'sup-keystone'
+      - role: 'authority_officer'
+        company: null
+    checklist:
+      - en: 'Pit dry and waterproofed'
+        ar: 'حفرة البئر جافة ومعزولة'
+        result: 'pending'
+    remarks: []
+    sketches: []
+    follow_up: null
+    certificate: null
