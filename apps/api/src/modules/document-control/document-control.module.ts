@@ -32,7 +32,7 @@ import { SubmittalSubmitService } from './submittals/submittal-submit.service.js
 import { SubmittalCommands } from './submittals/submittal.commands.js';
 import { SubmittalController } from './submittals/submittal.controller.js';
 import { SubmittalRepository } from './submittals/submittal.repository.js';
-import { SUBMITTAL_RECORD_TYPE } from './submittals/submittal.schema.js';
+import { submittalRegistration } from './submittals/submittal.registration.js';
 import { SubmittalWorkflow } from './submittals/submittal.workflow.js';
 
 const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
@@ -172,11 +172,7 @@ export class DocumentControlModule implements OnModuleInit, OnModuleDestroy {
     setDrawingResourceDatabase(this.database);
     this.attachable.register(drawingRevisionAttachments(this.database));
     this.attachable.register(submittalRevisionFiles(this.database));
-    this.workflows.register({
-      recordType: SUBMITTAL_RECORD_TYPE,
-      module: this.submittalWorkflow,
-      resolver: this.submittalWorkflow,
-    });
+    this.workflows.register(submittalRegistration(this.submittalWorkflow));
   }
 
   onModuleDestroy(): void {

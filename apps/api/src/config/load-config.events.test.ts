@@ -129,4 +129,26 @@ describe('event transport configuration (ADR-0013)', () => {
     }
     expect(loadConfig(production).events.relayDatabaseUrl).toBeUndefined();
   });
+
+  it('refuses the login of the worker timer job in the API outside local', () => {
+    const production = {
+      ...base,
+      NODE_ENV: 'production',
+      DEPLOYMENT_PROFILE: 'production',
+      ...TEST_INSTALLATION,
+      ...authTestEnvironment,
+      TELEMETRY_MODE: 'off',
+      S3_REGION: 'auto',
+      S3_BUCKET: 'pm-files',
+      S3_ACCESS_KEY_ID: 'test-key-id',
+      S3_SECRET_ACCESS_KEY: 'test-secret-value',
+      S3_UPLOAD_ACCESS_KEY_ID: 'upload-key-id',
+      S3_UPLOAD_SECRET_ACCESS_KEY: 'upload-secret-value',
+    } as const;
+    const url = 'postgres://pm_timer:generated@db:5432/pm';
+
+    expect(problems({ ...production, WORKFLOW_TIMER_DATABASE_URL: url })).toEqual([
+      expect.stringContaining('WORKFLOW_TIMER_DATABASE_URL: must be unset'),
+    ]);
+  });
 });

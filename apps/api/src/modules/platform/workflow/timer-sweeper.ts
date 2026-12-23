@@ -164,10 +164,17 @@ export class TimerSweeper {
     private readonly alerts: TimerAlerts,
   ) {}
 
-  async sweep(limit: number): Promise<readonly (SweepResult | FailedSweep)[]> {
+  /** An aborted `signal` ends the pass between two timers; the rest stay due. */
+  async sweep(
+    limit: number,
+    signal?: AbortSignal,
+  ): Promise<readonly (SweepResult | FailedSweep)[]> {
     const due = await this.finder.findDue(limit);
     const results: (SweepResult | FailedSweep)[] = [];
     for (const timer of due) {
+      if (signal?.aborted === true) {
+        break;
+      }
       results.push(await this.fire(timer));
     }
     return results;

@@ -9,6 +9,28 @@
       "if": {
         "required": ["worker"],
         "properties": {
+          "worker": { "required": ["workflowTimers"], "properties": { "workflowTimers": { "const": false } } }
+        }
+      },
+      "else": {
+        "properties": {
+          "database": {
+            "required": ["timer"],
+            "properties": {
+              "timer": {
+                "properties": {
+                  "secretRef": { "properties": { "name": { "$ref": "#/$defs/k8sName" } } }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": ["worker"],
+        "properties": {
           "worker": { "required": ["documentJobs"], "properties": { "documentJobs": { "const": false } } }
         }
       },
@@ -121,13 +143,14 @@
     "workerProcess": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["replicaCount", "healthPort", "poolMax", "resources", "orphanSweep"],
+      "required": ["replicaCount", "healthPort", "poolMax", "resources", "orphanSweep", "workflowTimers"],
       "properties": {
         "replicaCount": { "type": "integer", "minimum": 1 },
         "healthPort": { "$ref": "#/$defs/port" },
         "poolMax": { "type": "integer", "minimum": 1, "maximum": 100 },
         "orphanSweep": { "type": "string", "enum": ["delete", "dry-run", "off"] },
         "documentJobs": { "type": "boolean" },
+        "workflowTimers": { "type": "boolean" },
         "tmpSizeLimit": { "type": "string", "pattern": "^[0-9]+(Mi|Gi)$" },
         "resources": { "$ref": "#/$defs/resources" },
         "topologySpreadConstraints": { "type": "array", "items": { "type": "object" } },
@@ -265,6 +288,7 @@
             }
           }
         },
+        "timer": {"type": "object", "additionalProperties": false, "required": ["secretRef"], "properties": {"secretRef": {"type": "object", "additionalProperties": false, "required": ["name", "key"], "properties": {"name": {"type": "string"}, "key": {"$ref": "#/$defs/secretKey"}}}}},
         "attachmentSweeper": {"type": "object", "additionalProperties": false, "required": ["secretRef"], "properties": {"secretRef": {"type": "object", "additionalProperties": false, "required": ["name", "key"], "properties": {"name": {"$ref": "#/$defs/k8sName"}, "key": {"$ref": "#/$defs/secretKey"}}}}},
         "port": { "$ref": "#/$defs/port" },
         "poolMax": { "type": "integer", "minimum": 1, "maximum": 100 }

@@ -6,10 +6,10 @@
 --
 --   export PGHOST=... PGUSER=... PGPASSWORD=... PGDATABASE=app PGSSLMODE=require
 --   export PM_MIGRATOR_PASSWORD=... PM_APP_PASSWORD=... PM_RELAY_PASSWORD=...
---   export PM_ATTACHMENT_SWEEPER_PASSWORD=...
+--   export PM_ATTACHMENT_SWEEPER_PASSWORD=... PM_TIMER_PASSWORD=...
 --   psql -v ON_ERROR_STOP=1 -f infra/neon/01-app-roles.sql
 --
---   (libpq reads the connection from the PG* variables and this script reads the four
+--   (libpq reads the connection from the PG* variables and this script reads the five
 --   passwords from the environment, so no secret is ever a command-line argument.)
 --
 -- Eleven roles, the same model as local dev (the scripts in infra/docker/postgres/init/),
@@ -29,6 +29,8 @@
 --   pm_attachment_sweeper  the abandoned-upload sweeper (ADR-0007): reads pending uploads of every
 --                tenant through role-targeted policies; column-level grants on `attachments` only.
 --                NOBYPASSRLS. The migration that grants to it needs it to exist first.
+--   pm_timer     the workflow timer job of the worker (ADR-0014 D4): reads the timers that are due,
+--                in every tenant, and nothing else. NOBYPASSRLS.
 --   pm_identity  NOLOGIN owner of the identity lookup function (ADR-0005 Amendment 1,
 --                ADR-0011 D7). Owns no table, no BYPASSRLS. `pm_migrator` joins it so the
 --                auth-session migration can hand the function over. Nobody logs in as it.
@@ -49,18 +51,20 @@
 \getenv runtime_password PM_APP_PASSWORD
 \getenv relay_password PM_RELAY_PASSWORD
 \getenv sweeper_password PM_ATTACHMENT_SWEEPER_PASSWORD
-SELECT (:{?migrator_password} AND :{?runtime_password} AND :{?relay_password} AND :{?sweeper_password}) AS have_passwords \gset
+\getenv timer_password PM_TIMER_PASSWORD
+SELECT (:{?migrator_password} AND :{?runtime_password} AND :{?relay_password} AND :{?sweeper_password} AND :{?timer_password}) AS have_passwords \gset
 \if :have_passwords
 \else
   \set ON_ERROR_STOP on
-  DO $$ BEGIN RAISE EXCEPTION 'Set PM_MIGRATOR_PASSWORD, PM_APP_PASSWORD, PM_RELAY_PASSWORD and PM_ATTACHMENT_SWEEPER_PASSWORD in the environment.'; END $$;
+  DO $$ BEGIN RAISE EXCEPTION 'Set PM_MIGRATOR_PASSWORD, PM_APP_PASSWORD, PM_RELAY_PASSWORD, PM_ATTACHMENT_SWEEPER_PASSWORD and PM_TIMER_PASSWORD in the environment.'; END $$;
 \endif
 SELECT (length(:'migrator_password') > 0 AND length(:'runtime_password') > 0
-  AND length(:'relay_password') > 0 AND length(:'sweeper_password') > 0) AS non_empty \gset
+  AND length(:'relay_password') > 0 AND length(:'sweeper_password') > 0
+  AND length(:'timer_password') > 0) AS non_empty \gset
 \if :non_empty
 \else
   \set ON_ERROR_STOP on
-  DO $$ BEGIN RAISE EXCEPTION 'PM_MIGRATOR_PASSWORD, PM_APP_PASSWORD, PM_RELAY_PASSWORD and PM_ATTACHMENT_SWEEPER_PASSWORD must not be empty.'; END $$;
+  DO $$ BEGIN RAISE EXCEPTION 'PM_MIGRATOR_PASSWORD, PM_APP_PASSWORD, PM_RELAY_PASSWORD, PM_ATTACHMENT_SWEEPER_PASSWORD and PM_TIMER_PASSWORD must not be empty.'; END $$;
 \endif
 
 -- Create when missing, then always (re)apply attributes and password: re-running rotates them.
@@ -71,14 +75,13 @@ SELECT 'CREATE ROLE pm_attachment_sweeper LOGIN NOCREATEDB NOCREATEROLE NOBYPASS
 
 -- Workflow engine roles (ADR-0014, migration 0011 onwards). pm_workflow_definer owns the two
 -- work-item SECURITY DEFINER functions and can never log in. pm_timer is the read-only role of the
--- timer tick; it is created without a login here, and enabling it needs its own password variable
--- (follow-up with the tick runner), so a demo migration succeeds without it.
+-- worker's timer job.
 SELECT 'CREATE ROLE pm_workflow_definer NOLOGIN NOCREATEDB NOCREATEROLE' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'pm_workflow_definer') \gexec
 SELECT 'CREATE ROLE pm_notification_definer NOLOGIN NOCREATEDB NOCREATEROLE' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'pm_notification_definer') \gexec
 SELECT 'CREATE ROLE pm_contract_definer NOLOGIN NOCREATEDB NOCREATEROLE' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'pm_contract_definer') \gexec
 SELECT 'CREATE ROLE pm_roster_definer NOLOGIN NOCREATEDB NOCREATEROLE' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'pm_roster_definer') \gexec
 SELECT 'CREATE ROLE pm_tender_party NOLOGIN NOCREATEDB NOCREATEROLE' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'pm_tender_party') \gexec
-SELECT 'CREATE ROLE pm_timer NOLOGIN NOCREATEDB NOCREATEROLE' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'pm_timer') \gexec
+SELECT 'CREATE ROLE pm_timer LOGIN NOCREATEDB NOCREATEROLE NOBYPASSRLS' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'pm_timer') \gexec
 SELECT 'CREATE ROLE pm_identity NOLOGIN NOCREATEDB NOCREATEROLE' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'pm_identity') \gexec
 -- Owns the functions that count the installation's tenants (L-059). Can never log in.
 SELECT 'CREATE ROLE pm_installation_definer NOLOGIN NOCREATEDB NOCREATEROLE' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'pm_installation_definer') \gexec
@@ -93,6 +96,7 @@ SELECT format(
   'ALTER ROLE pm_relay WITH LOGIN PASSWORD %L',
   :'relay_password') \gexec
 SELECT format('ALTER ROLE pm_attachment_sweeper WITH LOGIN PASSWORD %L', :'sweeper_password') \gexec
+SELECT format('ALTER ROLE pm_timer WITH LOGIN PASSWORD %L', :'timer_password') \gexec
 
 -- Record grants (ADR-0005 Amendment 2, the P-GRT migration). pm_grant_definer owns the grant functions and
 -- their schema pm_grants, owns no table and can never log in. Same model as 02-grants.sql.
@@ -109,6 +113,8 @@ ALTER ROLE pm_relay SET statement_timeout = '10s';
 ALTER ROLE pm_relay SET idle_in_transaction_session_timeout = '30s';
 ALTER ROLE pm_attachment_sweeper SET statement_timeout = '30s';
 ALTER ROLE pm_attachment_sweeper SET idle_in_transaction_session_timeout = '30s';
+ALTER ROLE pm_timer SET statement_timeout = '10s';
+ALTER ROLE pm_timer SET idle_in_transaction_session_timeout = '30s';
 
 -- Changing an owner requires being able to SET ROLE to the new owner (PostgreSQL 16+).
 GRANT pm_migrator TO CURRENT_USER WITH SET TRUE;
@@ -208,4 +214,4 @@ BEGIN
 END
 $check$;
 
-\echo 'OK: pm_migrator owns the database; no role has BYPASSRLS; pm_timer and the definer roles cannot log in.'
+\echo 'OK: pm_migrator owns the database; no role has BYPASSRLS; the definer roles cannot log in.'
