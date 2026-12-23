@@ -1115,6 +1115,7 @@ Events about a CON row carry ids and status only and are consumed only by `contr
 | E-04 | `document.ready.v1` | Documents | Marks a revision file or stamped rendition ready, so a share, publish or submit can proceed. Fetches sheet size from `document_version` for pins |
 | E-02 | `workflow.sla_breached.v1` | Engine | RFI to `overdue` (publishes E-13). Correspondence to `unacknowledged`. Submittal step marked overdue in `submittal_review_steps` |
 | E-01 | `workflow.closed.v1` | Engine | Not consumed for state. The in-transaction handler does that. Used only for reconciliation checks in the nightly consistency job |
+| none | `participant.activated.v1` | Tenancy | `document-control.issue-on-activation` gives the company the current published drawings, as each active originating company, and records each as the system (RULINGS §29). Nothing is replayed for activations that happen while document control is off |
 | E-72 | `workflow.returned.v1` | Engine | Reconciliation only, as above |
 | E-07 | `participant.status_changed.v1` | Tenancy | A suspended or removed participant: open steps go to reassignment (the engine does it), grants of a removed organisation are revoked by the tenancy function, open drafts of that organisation are flagged |
 | E-08 | `project.status_changed.v1` | Projects | On closed: archive Published revisions with `project_closed` (AC-14), make records read-only |

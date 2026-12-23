@@ -69,7 +69,7 @@ export class RecordGrantService {
 
   async grant(
     transaction: TenantTransaction,
-    actor: GrantActor,
+    actor: GrantActor | 'system',
     input: GrantRecordAccessInput,
   ): Promise<GrantResult> {
     const parsed = parse(grantInputSchema, input);
@@ -78,8 +78,9 @@ export class RecordGrantService {
       sql`select pm_grants.grant_record_access(${parsed.recordType}::text, ${parsed.recordId}::uuid, ${parsed.orgId}::uuid, ${parsed.grantRole}::text) as changed`,
     );
     await this.audit.record(transaction, {
-      actorType: 'user',
-      actorId: actor.userId,
+      ...(actor === 'system'
+        ? { actorType: 'system' as const }
+        : { actorType: 'user' as const, actorId: actor.userId }),
       action: GRANT_AUDIT_ACTIONS.grant,
       recordType: parsed.recordType,
       recordId: parsed.recordId,

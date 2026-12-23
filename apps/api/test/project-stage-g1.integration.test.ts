@@ -1,3 +1,4 @@
+import { Outbox } from '../src/platform/events/outbox.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { OrganisationRepository } from '../src/modules/tenancy/repositories/organisation.repository.js';
 import { ParticipantRepository } from '../src/modules/tenancy/repositories/participant.repository.js';
@@ -36,6 +37,7 @@ const participantsService = (stages = realProjectStages()) =>
     new ParticipantRepository(),
     organisationRepository,
     stages,
+    new Outbox(),
     logger,
   );
 

@@ -345,6 +345,19 @@ This page and the detailed handover are the answer.
   question. The owner was told and asked to answer it. Later the attendance reviewer stopped at one
   as well; another reviewer that only reads files took over.
 
+**02:13 to 02:43, the leader** (the owner sleeps and has not written)
+
+- Attendance is on the main version, after a third independent review. Told the owner: a company
+  that was invited again counts only once it accepts.
+- Giving a new company the drawings automatically went back once: it could block a contractor at the
+  same moment. It is corrected and published.
+- The review screens are finished and joined with the main version. The code review found that a
+  second save could undo a colleague's change. That is being corrected.
+- Promised: the review of a drawing gets a due date of 14 calendar days as a reminder only. Nothing
+  is approved because a deadline passed.
+- **Still waiting for the owner:** the permission question of the agent that builds the signing of a
+  decision. The owner was asked several times. The second waiting question is gone.
+
 ## Arabic wording that needs a native reader
 
 - "Superseded": the drafts say ملغاة and "ملغى بإصدار أحدث"; the proposal is مُستبدلة.

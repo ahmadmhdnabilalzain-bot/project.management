@@ -44,6 +44,7 @@ import {
   revisionStateInvalid,
   saveNotPermitted,
 } from './drawing.errors.js';
+import { grantCopies } from './grant-copies.js';
 import * as repository from './drawing.repository.js';
 import type { DrawingFilter, DrawingRecord, RevisionRow } from './drawing.repository.js';
 import { toRevisionView } from './drawing.views.js';
@@ -381,21 +382,8 @@ export class DrawingService {
       if (recipientOrgIds.some((id) => id === caller.orgId || !active.includes(id))) {
         throw recipientNotActive();
       }
-      const held = await repository.holders(tx, DRAWING_REVISION_RECORD_TYPE, revision.id);
-      const added = [...new Set(recipientOrgIds)].filter((id) => !held.includes(id));
-      for (const orgId of added) {
-        await this.grant(tx, caller, revision.id, orgId, 'copy');
-      }
-      if (added.length > 0) {
-        await this.record(
-          tx,
-          caller,
-          'drawing_revision.issued',
-          DRAWING_REVISION_RECORD_TYPE,
-          revision.id,
-          { drawingId, orgIds: added.join(',') },
-        );
-      }
+      const writers = { grants: this.grants, audit: this.audit };
+      await grantCopies(tx, writers, caller, revision, recipientOrgIds);
       return toRevisionView(revision, caller.orgId);
     });
   }

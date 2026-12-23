@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2026-12-23, 02:13 UTC. The leader is `session_01VEtrwmD8H1mTM4H1yxdRJH`. It audited the whole repository, and **batch A**, the ten fix sessions that followed (L-058), is complete and merged. The next round is running: see Active work. Everything you need is in the repository: this page, `docs/LEDGER.md` (L-001 to L-067), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §30), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9.
+**Last updated:** 2026-12-23, 02:43 UTC. The leader is `session_01VEtrwmD8H1mTM4H1yxdRJH`. It audited the whole repository, and **batch A**, the ten fix sessions that followed (L-058), is complete and merged. The next round is running: see Active work. Everything you need is in the repository: this page, `docs/LEDGER.md` (L-001 to L-067), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §30), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9.
 
 This page lets a fresh Claude account resume with no other context. It follows
 SBAR (Situation, Background, Assessment, Recommendation), the handoff format
@@ -51,7 +51,7 @@ owner is in `docs/CHAT_HISTORY.md`, and older history is in git and the ledger.
 - Phases 2 and 3 (architecture, platform core) are mostly on main.
 - Phases 4 and 5 (the R1 module build) started with wave 0 and wave 1 of `docs/product/r1-build-plan.md`.
 
-### On main (as of the merge of #337)
+### On main (as of the merge of #339)
 
 - **Specs, upgrades and the sign-off.**
   - Specs 01 to 07 and the v2 party model (`docs/product/PARTIES.md`).
@@ -135,6 +135,7 @@ owner is in `docs/CHAT_HISTORY.md`, and older history is in git and the ledger.
 - **Code: a drawing file opened by a suspended company leaves an audit record** (#329), and a test asks the same of every route that answers with a file link.
 - **Demo seed of the contracts** (#331): fifteen contracts with parties and values. No route or script calls it yet. The future seed runner must refuse any installation that is not marked a demo. To follow: a test that checks the seeded parties, forms and bases against the design.
 - **Code: seven slices in one pull request** (#337): planned progress (0057), submittals with revisions and review (0058), accepting an invitation by signing in (0059), subcontract tender S-1 (0060), words for copy failures and asking again (0061), the timers of the approval engine as a job of the worker (0062), and three site checklists in the seed. The role script runs again on every installation before this migration: `pm_timer` gets a login, `pm_tender_party` is new.
+- **Code: attendance events** (#339, migration 0063): every swipe becomes an event that the company of the worker reads by name and the company that runs the gate reads without a name. An event that belongs to no company on the project is kept and read by nobody (RULINGS §30).
 - **Design: people screens** (#259): My Work, staff documents and attendance, `docs/design/people-web.md`.
 - **Design: site screens** (#221, #239): daily report, inspections, NCR, site registers and the offline conflict screen, with mock-ups.
 - **Code: a published drawing is given to a company that came later** (#335), API only: no screen and no notice to the recipient yet.
@@ -191,7 +192,7 @@ owner is in `docs/CHAT_HISTORY.md`, and older history is in git and the ledger.
 - `platform/documents/overlay` tests need the program `qpdf`. Without it they fail locally and run only in CI.
 - The governance check keeps ADR numbers contiguous.
 - Cloud containers have no Docker, so Testcontainers tests run only in CI. `turbo` cannot spawn, so run package checks one package at a time.
-- Migrations are numbered in merge order, and the journal `when` must strictly increase (RULINGS §7). Main ends at **0062**. A PR keeps its migration in `apps/api/drizzle/drafts/` and gets its number at the merge with `scripts/renumber_migrations`.
+- Migrations are numbered in merge order, and the journal `when` must strictly increase (RULINGS §7). Main ends at **0063**. A PR keeps its migration in `apps/api/drizzle/drafts/` and gets its number at the merge with `scripts/renumber_migrations`.
 
 ### Sessions from the old account (assume unreachable)
 
@@ -231,7 +232,7 @@ No business question is open.
 | --- | --- |
 | Drawing register, API and screens | on main |
 | Submittals: send for review, then the review | approved, in #337 |
-| Submittal screens (M02-12b) | the design is accepted; one review of the code is left |
+| Submittal screens (M02-12b) | the design is accepted; the findings of the code review are being corrected |
 | Canonical copy, then the stamped file | the copy is on main and runs; placing the stamp on it at a decision is not started |
 | Signing a decision | the service is on main; the route is being built |
 | Stored review sheet, timers job | timers: in #337; review sheet: not started |
@@ -286,7 +287,7 @@ The sessions below are cloud sessions. Most may push only to the branch they sta
 
 ### Order of the migration numbers
 
-Main ends at **0062**; #339 holds 0063. Then slice B of attendance, or any other that is approved first. A numbered migration is named after its slice (`0058_m02_4a`), because its tests look it up by that name.
+Main ends at **0063**. The next number is 0064. A numbered migration is named after its slice (`0058_m02_4a`), because its tests look it up by that name.
 
 How a number is taken, by the worker or by the leader:
 
@@ -314,11 +315,11 @@ Status words:
 
 | PR / branch | Slice | Status | What is left |
 | --- | --- | --- | --- |
-| #339 `claude/nifty-galileo-ulmd49` (leader) | M10-2a slice A, attendance events, migration 0063 (replaces #315) | MERGE on green | Approved by the third independent review; its two small points are corrected (a holder that is only invited counts as nobody, and a restore keeps the company that enrolled a gate). After the merge close #315 with a comment. Ticket from the review: `grant_live_reader` shows a consultant the grants of the project, which now carry the time of a swipe; look at it with `docs/design/named-people-privacy.md` section 4. Slice B (hand entries, co-signing, hand-over) is on a local commit of `session_01VEtrwjZjhiELqqYA4A8yPV`, b2b8d4f1, not pushed; its remarks are in the text of #315. The list cursor moves to the shared signer of M04-3a part 2 (§28). |
-| #338 | A company that becomes active is given the published drawings, automatically (§29) | FIX at 983870de | An agent of the leader corrects it since 02:12. 1. Blocking: a batch locks the audit chain and then the next drawing, so a contractor's own action on that drawing can fail with a deadlock: one drawing per transaction. 2. The delivery transaction is idle during the run and meets the 30-second limit at about 2,000 drawings. 3. Four guards without a test: the registration of the consumer, the switched-off module, only an active participant announces, the row lock. 4. Merge main, one conflict in `WITH_SCOPE_CALLERS`. The rule of who gets which drawing is confirmed. Then a notice to the recipient, and the screen, which needs `actions` and a read of the companies that lack a revision. |
-| #325 `claude/pc-owner-decisions` | M02-12b, submittal screens | second design round, looked at and accepted | Built on 9ea1e16cc by an agent of the leader, only on the leader's machine. The leader accepts the look: the drawing beside the decision, a register that opens on what waits, the answer first on a returned record, Arabic on a phone. Left: its last checks, one review of the code with the new route `GET /v1/projects/{projectId}/submittal-work-packages`, the merge with main. The story passes in a real browser against the real API (`pnpm --filter @pm/api test:browser`, needs Docker and Chromium, no CI job yet). A bucket that is already set up needs the CORS rule of `infra/storage/cors.template.json` applied again. |
+| Attendance, slice B | hand entries, co-signing, hand-over | to do | On a local commit of `session_01VEtrwjZjhiELqqYA4A8yPV`, b2b8d4f1, not pushed; its remarks are in the text of the closed #315. The list cursor moves to the shared signer of M04-3a part 2 (§28). Ticket: `grant_live_reader` shows a consultant the grants of the project, which now carry the time of a swipe; look at it with `docs/design/named-people-privacy.md` section 4. |
+| `claude/nifty-galileo-ulmd49` (leader), replaces #338 | A company that becomes active is given the published drawings, automatically (§29) | MERGE on green | The four findings of the review are corrected and read by the leader: one drawing per transaction, no transaction held open during the run, tests for the guards. No migration. After the merge close #338 with a comment. Then a notice to the recipient, and the screen, which needs `actions` and a read of the companies that lack a revision. |
+| #325 `claude/pc-owner-decisions` | M02-12b, submittal screens | FIX, an agent of the leader since 02:31 | The look is accepted. Joined onto main as the local branch `screens-joined` (f39ef69dc, not on GitHub); its 2,659 tests pass. Being corrected: 1. Blocking: after a refused save, a second save undoes a colleague's change. 2. When a colleague decides first, the typed reason vanishes without a word. 3. No test that work packages stay within their project. 4. "Try again" after a failed upload can add the file twice. 5. A new file link on every change. Then the leader reads those points and merges on green. The story in a real browser runs with `pnpm --filter @pm/api test:browser` (Docker and Chromium, no CI job yet). A bucket that is already set up needs the CORS rule of `infra/storage/cors.template.json` applied again. |
 | M02-4b, submittals after the answer | An agent of the leader, since 01:44, on 1ea2e3059 | being built | New revision of a returned submittal, recall, withdrawal, the drawing number and the canonical copy checked at submit, an expected refusal logged as information. Draft migration M02-4b if it needs one. |
-| Submittals, later | none | to do | A route that lists locations, for the picker. Real files behind the demo submittals. |
+| Submittals, later | none | to do | A due date for the review: 14 calendar days for materials and shop drawings, 7 for method statements (design 02). It reminds and escalates; it never accepts by itself. A returned record in "Waiting for us" of the contractor. An audit entry for each opening of a submittal file, as for drawings. Company names in Arabic. A CI job for the browser story. A route that lists locations, for the picker. Real files behind the demo submittals. |
 | Hand-over of records (`docs/design/party-hand-over.md`) | none | to do, soon | A company that alone holds records cannot be removed (`GR015`). Every company whose workers swipe will be in that position once attendance is on main. Until then: suspend it. |
 | #328 `claude/p4-authority-rules` | M03-4a, route: challenge, step-up, signature and decision in one transaction | built, not committed | Since 01:54 its agent waits for a permission that only the owner can give. The work lies uncommitted on the leader's machine, on dcf948cb8, in the worktree `agent-a460bda75f8a13bb7`: a missing type import in `submittal-signing.http.integration.test.ts`, then the type check, lint and the last tests are left. Then one independent security review. |
 | Invitations, next | `session_01VEtrwn466G23Fyoq83k1cS` or a fresh worker | to do | Step 2 (first administrator command), step 3 (demo logins), the rule for guest companies (§29), a sign-in test against a real Keycloak with a remembered session, a clear message when the invitation page is reloaded. |
@@ -330,7 +331,7 @@ Status words:
 | Meetings, second slice | Who runs a series after its chair, the nightly job, the minutes | paused, session `session_01VEtrwkW8CNZb6ShXjFguDm` | Plan first, when a cloud place is free. |
 | Demo host | none | waits for the owner | The recurring jobs need a paid Render worker: ask the owner when the demo needs it. |
 | Idle sessions | none | no cloud place | `session_01VEtrwmHELibYzHxitvAMdF`, `session_01VEtrwo1qBYCnfUauqx8BGL`, `session_01VEtrwjVCMzr2NeFBti2MSt` (key store follow-ups). Not needed, tell them to stop if they start: `session_01VEtrwnXP9pJPt6oRE3sGp4`, `session_01VEtrwnZpFmHhVQ7CAHtEqg`. |
-| Merged this round | leader | #165, #197, #186, #162, #199, #185, #192, #195, #191, #202, #193, #194, #204, #203, #207, #200, #213, #154, #215, #198, #216, #217, #209, #212, #161, #205, #220, #222, #211, #219, #196, #229, #230, #223, #158, #231, #201, #232, #221, #234, #225, #236, #241, #238, #237, #242, #206, #239, #224, #247, #249, #251, #252, #233, #218, #255, #248, #214, #227, #260, #240, #257, #259, #265, #258, #256, #267, #269, #273, #226, #244, #270, #276, #274, #250, #278, #279, #261, #243, #235, #283, #287, #246, #272, #288, #254, #289, #290, #263, #284, #253, #271, #292, #291, #268, #286, #266, #281, #228, #298, #277, #262, #294, #300, #285, #302, #282, #293, #305, #307, #309 (replaces #295), #311, #312 (replaces #296, #301, #304, #275, #264), #314, #316, #318, #306, #280, #320 (replaces #310, #313, #303, #308), #321, #323, #327 (replaces #299 and #319), #324, #329, #336, #331, #335, #337 (replaces #326, #297, #322, #317, #334, #333, #330) | Done. #122, #123, #208 and #210 are closed. |
+| Merged this round | leader | #165, #197, #186, #162, #199, #185, #192, #195, #191, #202, #193, #194, #204, #203, #207, #200, #213, #154, #215, #198, #216, #217, #209, #212, #161, #205, #220, #222, #211, #219, #196, #229, #230, #223, #158, #231, #201, #232, #221, #234, #225, #236, #241, #238, #237, #242, #206, #239, #224, #247, #249, #251, #252, #233, #218, #255, #248, #214, #227, #260, #240, #257, #259, #265, #258, #256, #267, #269, #273, #226, #244, #270, #276, #274, #250, #278, #279, #261, #243, #235, #283, #287, #246, #272, #288, #254, #289, #290, #263, #284, #253, #271, #292, #291, #268, #286, #266, #281, #228, #298, #277, #262, #294, #300, #285, #302, #282, #293, #305, #307, #309 (replaces #295), #311, #312 (replaces #296, #301, #304, #275, #264), #314, #316, #318, #306, #280, #320 (replaces #310, #313, #303, #308), #321, #323, #327 (replaces #299 and #319), #324, #329, #336, #331, #335, #337 (replaces #326, #297, #322, #317, #334, #333, #330), #339 (replaces #315) | Done. #122, #123, #208 and #210 are closed. |
 
 ### Fix lists that did not reach their worker
 

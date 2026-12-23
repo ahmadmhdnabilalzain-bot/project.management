@@ -1,4 +1,5 @@
 import type { ModuleSwitches } from '@pm/contracts';
+import { drawingRegisterConsumers } from '../../modules/document-control/register/register-consumers.js';
 import { notificationConsumers } from '../../modules/notification-sources.js';
 import type { DeferredDocumentJobs } from '../documents/jobs/deferred-document-jobs.js';
 import { documentConsumers } from '../documents/jobs/document-consumers.js';
@@ -20,5 +21,6 @@ export function registeredConsumers(
   return [
     ...notificationConsumers(logger, switches, database),
     ...documentConsumers(switches, documents),
+    ...drawingRegisterConsumers(logger, switches, database),
   ];
 }

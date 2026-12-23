@@ -1,5 +1,5 @@
 import type { DrawingType } from '@pm/contracts';
-import { and, asc, desc, eq, gt, ilike, inArray, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, ilike, inArray, isNotNull, or, sql, type SQL } from 'drizzle-orm';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { organisations } from '../../../platform/database/schema/organisations.js';
 import { participants } from '../../../platform/database/schema/participants.js';
@@ -292,5 +292,42 @@ export async function holders(
     .where(
       and(eq(recordPartyGrant.recordType, recordType), eq(recordPartyGrant.recordId, recordId)),
     );
+  return rows.map((row) => row.orgId);
+}
+
+/**
+ * The company's drawings that are published, or out for review and so perhaps being published
+ * right now, after `after` in ID order. The caller locks each one to learn which it is.
+ */
+export async function drawingsToIssueOf(
+  tx: TenantTransaction,
+  ownerOrgId: string,
+  after: string | undefined,
+  limit: number,
+): Promise<string[]> {
+  const rows = await tx
+    .select({ id: drawings.id })
+    .from(drawings)
+    .where(
+      and(
+        eq(drawings.ownerOrgId, ownerOrgId),
+        or(
+          isNotNull(drawings.currentPublishedRevisionId),
+          // The originator holds every revision of its drawing, so row security hides none.
+          sql`exists (select 1 from drawing_revisions s
+            where s.tenant_id = ${drawings.tenantId} and s.drawing_id = ${drawings.id}
+              and s.container = 'shared')`,
+        ),
+        after === undefined ? undefined : gt(drawings.id, after),
+      ),
+    )
+    .orderBy(asc(drawings.id))
+    .limit(limit);
+  return rows.map((row) => row.id);
+}
+
+/** The companies that have a drawing on the project. */
+export async function drawingOriginators(tx: TenantTransaction): Promise<string[]> {
+  const rows = await tx.selectDistinct({ orgId: drawings.ownerOrgId }).from(drawings);
   return rows.map((row) => row.orgId);
 }

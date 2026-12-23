@@ -1,4 +1,4 @@
-import { blockerRaisedV1, workflowStepOpenedV1 } from '@pm/contracts';
+import { blockerRaisedV1, participantActivatedV1, workflowStepOpenedV1 } from '@pm/contracts';
 import { describe, expect, it, vi } from 'vitest';
 import { switchesWithOff } from '../../../test/support/module-switches.js';
 import { deferredDocumentJobs } from '../documents/jobs/deferred-document-jobs.js';
@@ -31,6 +31,19 @@ describe('registeredConsumers', () => {
 
     expect(names()).toContain('documents.canonical-copy');
     expect(names('quality', 'document-control')).not.toContain('documents.canonical-copy');
+  });
+
+  it('issues drawings to a company that joins, unless document control is off', () => {
+    const issuer = (...off: Parameters<typeof switchesWithOff>) =>
+      registeredConsumers(
+        logger,
+        switchesWithOff(...off),
+        deferredDatabase(),
+        deferredDocumentJobs(),
+      ).find(({ name }) => name === 'document-control.issue-on-activation');
+
+    expect(issuer()?.subscribes).toEqual([participantActivatedV1.type]);
+    expect(issuer('quality', 'document-control')).toBeUndefined();
   });
 
   it('fits the smallest pool a deployment uses', () => {
