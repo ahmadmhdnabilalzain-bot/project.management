@@ -100,3 +100,21 @@ describe('what a party may see', () => {
     expect(screen.queryByRole('link', { name: 'Costs' })).toBeNull();
   });
 });
+
+describe('a register on a narrow screen', () => {
+  it('shows_each_row_with_its_labels_instead_of_a_table', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(max-width: 1199px)',
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    await renderApp({ path: `${base}/items` });
+
+    const list = await screen.findByRole('list', { name: 'Items' });
+    expect(within(list).getByRole('link', { name: 'Door hardware schedule' })).toBeInTheDocument();
+    expect(within(list).getAllByText('AED')).toHaveLength(2);
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(await seriousViolations()).toEqual([]);
+    vi.unstubAllGlobals();
+  });
+});

@@ -110,28 +110,34 @@ export interface VariationView extends Pick<
   readonly raised: string;
   readonly decided: string | undefined;
   /**
-   * The raising contractor reads its prices. The developer reads the quoted price of one it has to
-   * decide on its own contract, as that is its own cost. Everyone else learns only that there is one.
+   * The two parties to the contract read its prices: the raising contractor, and the developer
+   * (ledger L-086). Everyone else, the consultants and the project manager included, learns only
+   * that there is one.
    */
-  readonly money?: { quoted: number; assessed?: number | null; approved?: number | null };
+  readonly money?: { quoted: number; assessed: number | null; approved: number | null };
 }
 
-function priceFor(viewer: Viewer, variation: Variation): VariationView['money'] {
+/** `ownContracts` are the works contracts the developer let: never a subcontract. */
+function priceFor(
+  viewer: Viewer,
+  variation: Variation,
+  ownContracts: ReadonlySet<string>,
+): VariationView['money'] {
   const { price } = variation;
-  if (!price) return undefined;
-  if (isOwn(viewer, variation.contractor)) {
-    return { quoted: price.quoted_aed, assessed: price.assessed_aed, approved: price.approved_aed };
-  }
-  return isDeveloper(viewer) && variation.status === 'awaiting_owner'
-    ? { quoted: price.quoted_aed }
+  const isParty =
+    isOwn(viewer, variation.contractor) ||
+    (isDeveloper(viewer) && ownContracts.has(variation.contract));
+  return price && isParty
+    ? { quoted: price.quoted_aed, assessed: price.assessed_aed, approved: price.approved_aed }
     : undefined;
 }
 
 export function variationViews(viewer: Viewer, data: MoneyData): readonly VariationView[] {
+  const works = new Set(data.contracts.filter((c) => c.kind === 'main_contract').map((c) => c.id));
   return data.variations
     .filter((variation) => seesClaim(viewer, variation.contractor))
     .map((v) => {
-      const money = priceFor(viewer, v);
+      const money = priceFor(viewer, v, works);
       return {
         id: v.id,
         number: v.number,
