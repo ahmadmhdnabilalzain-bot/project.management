@@ -110,7 +110,7 @@ export function createDxfConverter({
   scriptPath = SCRIPT,
   prlimitPath = '/usr/bin/prlimit',
   timeoutMs = 120_000,
-  maxAddressBytes = 2 * 1024 * 1024 * 1024,
+  maxAddressBytes = 1024 * 1024 * 1024,
   maxOutputBytes = 256 * 1024 * 1024,
 }: DxfConverterOptions) {
   return async function convert(

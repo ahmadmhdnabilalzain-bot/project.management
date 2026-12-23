@@ -41,7 +41,8 @@ describe('a DXF drawing made into a PDF', () => {
     const done = await run(python, ['-m', 'unittest', 'discover', '-s', 'tests'], { cwd: program });
 
     expect(done.stderr).toContain('OK');
-  });
+    // Among them are drawings that must be refused only once they have grown large.
+  }, 300_000);
 
   it('draws the paper layout at its size and names what is missing or replaced', async () => {
     const made = await convert()(await drawing('full'));
@@ -53,7 +54,7 @@ describe('a DXF drawing made into a PDF', () => {
     expect(Math.round(page?.getWidth() ?? 0)).toBe(1191);
     expect(Math.round(page?.getHeight() ?? 0)).toBe(842);
     expect(made.problems).toEqual([
-      { kind: 'missing-reference', name: '..\\refs\\site-plan.dwg', count: 1 },
+      { kind: 'missing-reference', name: 'site-plan.dwg', count: 1 },
       { kind: 'replaced-font', name: 'romans.shx', count: 1 },
       // The default text style of AutoCAD.
       { kind: 'replaced-font', name: 'txt', count: 1 },

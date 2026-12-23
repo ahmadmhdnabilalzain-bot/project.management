@@ -10,6 +10,7 @@ Exit status: 0 done, 2 the file cannot be read, 3 nothing to draw, 4 too large, 
 """
 import json
 import logging
+import math
 import os
 import sys
 from collections import Counter
@@ -22,20 +23,29 @@ import matplotlib.pyplot as plt  # noqa: E402
 from matplotlib.patches import PathPatch  # noqa: E402
 from matplotlib.path import Path as Path_  # noqa: E402
 from matplotlib.backends.backend_pdf import PdfPages  # noqa: E402
+from matplotlib.collections import LineCollection  # noqa: E402
 
 import ezdxf  # noqa: E402
+from ezdxf.addons import acadctb  # noqa: E402
 from ezdxf.addons.drawing import Frontend, RenderContext  # noqa: E402
-from ezdxf.addons.drawing.config import BackgroundPolicy, Configuration  # noqa: E402
+from ezdxf.addons.drawing.config import BackgroundPolicy, Configuration, ImagePolicy  # noqa: E402
 from ezdxf.addons.drawing.matplotlib import MatplotlibBackend  # noqa: E402
 from ezdxf.addons.drawing.pipeline import RenderPipeline2d  # noqa: E402
 from ezdxf.fonts import fonts  # noqa: E402
 from ezdxf.npshapes import to_matplotlib_path  # noqa: E402
+from ezdxf.render import hatching, linetypes  # noqa: E402
 
 import shaping  # noqa: E402
 from sandbox import lock_down  # noqa: E402
 
 UNREADABLE, NOTHING, TOO_LARGE = 2, 3, 4
 MAX_ENTITIES = 400_000
+# What may be drawn, however small the file that asks for it: entities, counting every copy of a
+# block, and strokes, counting every dash and hatch line. They keep a run under 1 GiB.
+MAX_DRAWN = 300_000
+MAX_STROKES = 1_000_000
+# Strokes of one style that are written to the PDF as one object.
+BATCH = 5_000
 MAX_PAGES = 100
 MAX_PAPER_MM = 5_000
 MM_PER_INCH = 25.4
@@ -51,6 +61,56 @@ class Refused(Exception):
     def __init__(self, status: int) -> None:
         super().__init__(status)
         self.status = status
+
+
+class Budget:
+    """Ends the conversion once a drawing asks for more than the worker can hold."""
+
+    def __init__(self) -> None:
+        self.drawn = 0
+        self.strokes = 0
+
+    def entity(self) -> None:
+        self.drawn += 1
+        if self.drawn > MAX_DRAWN:
+            raise Refused(TOO_LARGE)
+
+    def stroke(self, count: float = 1) -> None:
+        self.strokes += count
+        if self.strokes > MAX_STROKES:
+            raise Refused(TOO_LARGE)
+
+
+budget = Budget()
+
+
+def bound_patterns() -> None:
+    """Dashes and hatch lines are made by the library, before anything is drawn: they are counted
+    where they are made."""
+    segments = linetypes.LineTypeRenderer.line_segment
+
+    def line_segment(self, *args, **kwargs):
+        for segment in segments(self, *args, **kwargs):
+            budget.stroke()
+            yield segment
+
+    hatch_paths = hatching.hatch_paths
+
+    def bounded_hatch_paths(baseline, paths, *args, **kwargs):
+        # The library finds every crossing before it gives the first line, so this is estimated.
+        points = [point for path in paths for point in path.control_vertices()]
+        if points:
+            across = math.hypot(
+                max(p.x for p in points) - min(p.x for p in points),
+                max(p.y for p in points) - min(p.y for p in points),
+            )
+            lines = across / abs(baseline.normal_distance)
+            period = sum(abs(part) for part in baseline.line_pattern)
+            budget.stroke(lines * max(1.0, across / period if period else 1.0))
+        return hatch_paths(baseline, paths, *args, **kwargs)
+
+    linetypes.LineTypeRenderer.line_segment = line_segment
+    hatching.hatch_paths = bounded_hatch_paths
 
 
 class Problems:
@@ -76,6 +136,10 @@ class ReportingFrontend(Frontend):
         # From here on: what the library says of its own settings is not about the drawing.
         self.problems = problems
 
+    def draw_entity(self, entity, properties) -> None:
+        budget.entity()
+        super().draw_entity(entity, properties)
+
     def skip_entity(self, entity, msg: str) -> None:
         # Switched off or frozen is how the draughter wants it.
         if msg != "invisible":
@@ -88,11 +152,81 @@ class ReportingFrontend(Frontend):
 
 class Backend(MatplotlibBackend):
     """Fills letters by their winding, as their fonts mean: joined letters overlap, and finding
-    holes between outlines would punch those joins out."""
+    holes between outlines would punch those joins out.
+
+    Strokes that follow one another in one style are written as one object, which keeps their
+    order and takes a tenth of the memory of one object each."""
 
     drawing_text = False
 
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        self.style: tuple | None = None
+        self.lines: list = []
+        self.paths: list = []
+
+    def flush(self) -> None:
+        if self.lines:
+            colour, width = self.style
+            self.ax.add_collection(
+                LineCollection(
+                    self.lines, linewidths=width, color=colour, zorder=self._get_z(), capstyle="projecting"
+                )
+            )
+        if self.paths:
+            colour, width = self.style
+            self.ax.add_patch(
+                PathPatch(
+                    Path_.make_compound_path(*self.paths),
+                    linewidth=width,
+                    fill=False,
+                    color=colour,
+                    zorder=self._get_z(),
+                )
+            )
+        self.lines, self.paths = [], []
+
+    def _gather(self, properties, other: list) -> None:
+        """Ends the batch when the next stroke does not belong to it."""
+        style = (properties.color, self.get_lineweight(properties))
+        if style != self.style or other or len(self.lines) + len(self.paths) >= BATCH:
+            self.flush()
+            self.style = style
+
+    def draw_line(self, start, end, properties):
+        budget.stroke()
+        if start.isclose(end):
+            self.draw_point(start, properties)
+            return
+        self._gather(properties, self.paths)
+        self.lines.append(((start.x, start.y), (end.x, end.y)))
+
+    def draw_path(self, path, properties):
+        budget.stroke(len(path))
+        outline = to_matplotlib_path([path])
+        if len(outline.vertices):
+            self._gather(properties, self.lines)
+            self.paths.append(outline)
+
+    def draw_point(self, pos, properties):
+        self.flush()
+        super().draw_point(pos, properties)
+
+    def draw_solid_lines(self, lines, properties):
+        lines = list(lines)
+        budget.stroke(len(lines))
+        self.flush()
+        super().draw_solid_lines(lines, properties)
+
+    def draw_filled_polygon(self, points, properties):
+        budget.stroke(len(points))
+        self.flush()
+        super().draw_filled_polygon(points, properties)
+
     def draw_filled_paths(self, paths, properties):
+        paths = list(paths)
+        budget.stroke(sum(len(path) for path in paths))
+        self.flush()
         if not self.drawing_text:
             super().draw_filled_paths(paths, properties)
             return
@@ -106,6 +240,10 @@ class Backend(MatplotlibBackend):
                     zorder=self._get_z(),
                 )
             )
+
+    def finalize(self):
+        self.flush()
+        super().finalize()
 
 
 def mark_text() -> None:
@@ -129,17 +267,24 @@ def use_fonts(directory: Path) -> None:
     fonts.font_manager.fallback_font_name = lambda: FALLBACK_FONT
     shaping.install(shaping.Shaper(directory / ARABIC_FONT))
     mark_text()
+    bound_patterns()
+
+
+def file_name(path: str) -> str:
+    """The last part of a path as the drawing holds it. A path from Windows uses backslashes, and
+    the folders before the name say things about the machine it was drawn on."""
+    return path.replace("\\", "/").rsplit("/", 1)[-1]
 
 
 def look_for_missing(doc, problems: Problems) -> None:
     for block in doc.blocks:
         record = block.block
         if record is not None and record.dxf.get("flags", 0) & (4 | 8):
-            problems.add("missing-reference", Path(record.dxf.get("xref_path", block.name)).name)
+            problems.add("missing-reference", file_name(record.dxf.get("xref_path", block.name)))
     for definition in doc.objects.query("IMAGEDEF"):
-        problems.add("missing-image", Path(definition.dxf.get("filename", "")).name)
+        problems.add("missing-image", file_name(definition.dxf.get("filename", "")))
     for definition in doc.objects.query("PDFDEFINITION DWFDEFINITION DGNDEFINITION"):
-        problems.add("missing-underlay", Path(definition.dxf.get("filename", "")).name)
+        problems.add("missing-underlay", file_name(definition.dxf.get("filename", "")))
     # Only the styles that some text is written in.
     used = {
         entity.dxf.get("style", "Standard").lower()
@@ -151,10 +296,10 @@ def look_for_missing(doc, problems: Problems) -> None:
             continue
         name = style.dxf.get("font", "")
         if name and not fonts.font_manager.has_font(name):
-            problems.add("replaced-font", Path(name).name)
+            problems.add("replaced-font", file_name(name))
         big = style.dxf.get("bigfont", "")
         if big:
-            problems.add("replaced-font", Path(big).name)
+            problems.add("replaced-font", file_name(big))
     for entity in doc.entitydb.values():
         kind = entity.dxftype()
         if kind in NOT_DRAWN:
@@ -186,9 +331,10 @@ def paper_of(layout) -> tuple[tuple[float, float, float, float], float]:
 def draw_page(doc, layout, problems: Problems):
     figure = plt.figure()
     axes = figure.add_axes((0, 0, 1, 1))
-    config = Configuration(background_policy=BackgroundPolicy.WHITE)
+    # A picture is its outline: a drawing gives a path, and nothing is read from it.
+    config = Configuration(background_policy=BackgroundPolicy.WHITE, image_policy=ImagePolicy.RECT)
     frontend = ReportingFrontend(
-        RenderContext(doc), Backend(axes, adjust_figure=False), config=config, problems=problems
+        RenderContext(doc, ctb=acadctb.new_ctb()), Backend(axes, adjust_figure=False), config=config, problems=problems
     )
     frontend.draw_layout(layout, finalize=True)
     return figure, axes
@@ -217,7 +363,7 @@ def pages_of(doc, problems: Problems):
         axes.set_ylim(y0, y1)
         style = layout.dxf.get("current_style_sheet", "")
         if style:
-            problems.add("plot-style", style)
+            problems.add("plot-style", file_name(style))
         yield figure, {"name": layout.name, "widthMm": round(width), "heightMm": round(height), "scale": "as-drawn"}
     if paper:
         return
@@ -274,6 +420,8 @@ def main(argv: list[str]) -> int:
         return refusal.status
     except MemoryError:
         return TOO_LARGE
+    except RecursionError:  # a block that holds itself
+        return UNREADABLE
     report.write_text(json.dumps(result), encoding="utf-8")
     return 0
 
