@@ -49,7 +49,8 @@ Copy `features/showcase/_example/`; it is a whole area.
 1. `area.ts`: `export const area = defineArea({ id, order, moduleId, icon,
    title: { en, ar }, pages: [{ slug, title, isFor?, load }], links? })`. `id`
    is the folder's name. A page left out by `isFor` is absent from the menu and
-   answers "not found". Keep this file small: it is in the first chunk.
+   answers "not found". Keep this file small: it is in the first chunk. Give the
+   area an icon of its own, drawn like the menu's others (`money/money-icon.tsx`).
 2. A page: a named export that takes `{ recordId }`. Read the YAML with
    `useSeed(data, parse)`, where `parse` is a zod schema's parse declared outside
    the component.
