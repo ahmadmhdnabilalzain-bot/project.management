@@ -23,12 +23,20 @@ interface Service {
   readonly envVars: readonly EnvVar[];
 }
 
-const blueprint = parse(readFileSync(new URL('../../../render.yaml', import.meta.url), 'utf8')) as {
+interface Environment {
   readonly services: readonly Service[];
+}
+
+const blueprint = parse(readFileSync(new URL('../../../render.yaml', import.meta.url), 'utf8')) as {
+  readonly projects: readonly { readonly environments: readonly Environment[] }[];
 };
+/** Everything of the demo stands in one environment of one Render project. */
+const services = blueprint.projects.flatMap((project) =>
+  project.environments.flatMap((environment) => environment.services),
+);
 
 function apiService(): Service {
-  const service = blueprint.services.find((candidate) => candidate.name === 'pm-demo-api');
+  const service = services.find((candidate) => candidate.name === 'pm-demo-api');
   if (service === undefined) {
     throw new Error('render.yaml has no service pm-demo-api');
   }
@@ -44,7 +52,7 @@ const DOCUMENTED_VALUES: Readonly<Record<string, string>> = {
   VALKEY_URL: 'redis://pm-demo-valkey:6379',
   S3_ENDPOINT: 'https://account.r2.example.test',
   S3_REGION: 'auto',
-  S3_BUCKET: 'pm-demo-attachments',
+  S3_BUCKET: 'pm-demo-files',
   S3_ACCESS_KEY_ID: 'example-key-id',
   S3_SECRET_ACCESS_KEY: 'example-value',
   S3_UPLOAD_ACCESS_KEY_ID: 'example-upload-key-id',
@@ -110,7 +118,7 @@ describe('render.yaml configuration of the demo API', () => {
     const config = loadConfig(documentedEnvironment());
 
     expect(config.deploymentProfile).toBe('demo');
-    expect(config.objectStorage?.bucket).toBe('pm-demo-attachments');
+    expect(config.objectStorage?.bucket).toBe('pm-demo-files');
     expect(config.attendance.sealingKey).toMatchObject({ id: 'v1' });
   });
 
