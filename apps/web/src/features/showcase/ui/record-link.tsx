@@ -15,8 +15,8 @@ export function RecordLink({
 }) {
   const projectId = useProjectId() ?? '';
   return (
-    <Link to={showcaseHref(projectId, to)} className="text-accent-text underline">
-      {children}
+    <Link to={showcaseHref(projectId, to)} className="whitespace-nowrap text-accent-text underline">
+      <bdi>{children}</bdi>
     </Link>
   );
 }

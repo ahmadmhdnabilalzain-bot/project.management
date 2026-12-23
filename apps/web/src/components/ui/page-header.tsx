@@ -32,7 +32,7 @@ export function PageHeader({
 }: PageHeaderProps) {
   const { t } = useTranslation('ui');
   return (
-    <header className="mb-6 flex flex-col gap-2">
+    <header className="mb-4 flex flex-col gap-2">
       {breadcrumbs && breadcrumbs.length > 0 && (
         <nav aria-label={t('breadcrumb')}>
           <ol className="flex flex-wrap items-center gap-1 text-sm text-text-muted">
@@ -44,7 +44,9 @@ export function PageHeader({
                     {item.label}
                   </Link>
                 ) : (
-                  <span aria-current="page">{item.label}</span>
+                  <span aria-current="page" dir="auto">
+                    {item.label}
+                  </span>
                 )}
               </li>
             ))}
@@ -55,11 +57,15 @@ export function PageHeader({
         <div className="flex min-w-0 flex-col gap-2">
           {mark ? (
             <div className="flex flex-wrap items-center gap-3">
-              <h1 className="text-2xl">{title}</h1>
+              <h1 className="text-2xl">
+                <bdi>{title}</bdi>
+              </h1>
               {mark}
             </div>
           ) : (
-            <h1 className="text-2xl">{title}</h1>
+            <h1 className="text-2xl">
+              <bdi>{title}</bdi>
+            </h1>
           )}
           {subtitle}
         </div>

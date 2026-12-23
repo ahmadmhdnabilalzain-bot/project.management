@@ -34,6 +34,18 @@ export function showcase(isDemo: boolean): Plugin {
   return {
     name: 'pm-showcase',
     enforce: 'pre',
+    // Many lazy areas share parts with the first screen. Left alone, each shared part becomes a
+    // file of its own, and forty small files compress far worse than one.
+    config: () =>
+      isDemo
+        ? {
+            build: {
+              rolldownOptions: {
+                output: { codeSplitting: { groups: [{ name: 'first', tags: ['$initial'] }] } },
+              },
+            },
+          }
+        : {},
     resolveId(id) {
       if (id === VIRTUAL) return isDemo ? SHOWCASE : STAND_IN;
       return id.startsWith(SEED) ? resolve(SEED_DIR, id.slice(SEED.length)) : undefined;

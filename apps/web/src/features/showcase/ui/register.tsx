@@ -111,8 +111,9 @@ export function Register<Row>({
         caption={caption}
         isCaptionHidden
         hasStickyFirstColumn
-        columns={columns.map(({ sortBy, ...column }) => ({
+        columns={columns.map(({ sortBy, cell, ...column }) => ({
           ...column,
+          cell: (row: Row) => <bdi>{cell(row)}</bdi>,
           isSortable: sortBy !== undefined,
         }))}
         rows={shown}
