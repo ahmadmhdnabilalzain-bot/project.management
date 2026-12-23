@@ -550,6 +550,139 @@ half an hour after the first.
 - The next bundle is #393. Two new workers: documents of people and companies (M11-2a), and the
   rest of the planned progress (M04-3a).
 
+**09:00 to 09:14, the leader** (status messages to the owner, no answer needed)
+
+- The owner was told: what #377 brought, that the first demo story is not clickable yet and which
+  pieces it still needs.
+- Four reviews came back, none with a way for one company to see the data of another: submittals
+  after an answer approved (#383); workflow rules (#391), meeting notices (#392) and the signing
+  follow-ups (#388) sent back for small corrections.
+- Two gaps found. The server writes notices but the web shows none: a new worker builds the bell and
+  My Work. The Helm chart has no program that draws PDFs, so a real server would make no review
+  sheet and no stamped drawing: next task of the worker on the stamped file.
+- Outdated test runs at GitHub were cancelled so that #393 goes first.
+
+**09:21 to 09:33, the owner and the leader** (the target and the demo host)
+
+- Owner: "where did you reach so far?" Answered with the state of the audit, the first demo story and
+  the running work.
+- Owner: "6-8 weeks? my plan is tomorrow" (L-073). The leader corrected the estimate: work happened on
+  about four of the sixteen days, so the rest of Release 1 needs about two weeks of non-stop work.
+  Tomorrow is the first demo story, not the whole release. Asked what tomorrow is for; the
+  answer: "just for the sake of me showing a demo for a client" (L-075).
+- Owner: "you created a project on supabase?" No: checked in the account and in the log of the session.
+- Owner: a free project on Supabase and a new one on Render, then "leave supabase later. is render
+  enough?" (L-074). The Render project exists and is empty. The Supabase request was declined in the
+  account and nothing was created.
+- Promised: the exact monthly cost before anything is bought.
+
+**09:33 to 09:40, the owner and the leader** (what the demo must show)
+
+- Owner: "just for the sake of me showing a demo for a client" (L-075) and "visuals have to be
+  really professional though. i dont want a cheap interface" (L-076).
+- The leader opened the screens of `main` and looked. Clean: the register and the review page.
+  Not good enough: the project page and the home page are nearly empty, and the example drawing is
+  five boxes with room names.
+- Owner, six messages: detailed AutoCAD and Revit drawings, CAD to PDF, printing on site, marks and
+  notes on a drawing and on a submittal, and no extra tool for engineers (L-077). Then: the AI
+  assistant uses the regulations, and its hints must be "accurate 100%" (L-078).
+- Given out: demo visuals, example drawings, markup API, markup tools, CAD and printing, regulation
+  knowledge base.
+- Correction owed to the owner: the first story passed on the machine of the worker. Its automated
+  run on GitHub still fails at the first sign-in, because the test looks for the wrong menu entry.
+- Promised: no model is right every time, so a rule is shown only with its source, and what is not
+  in the reference is said to be missing. A paid licence, for DWG for example, is asked first.
+
+**09:42 to 10:15, the leader** (a table of what will and will not be ready for the showing, no answer needed)
+
+- The owner was told: the look, one detailed drawing and the first story come first; marks and notes
+  are aimed for without a promise; CAD to PDF, printing and the assistant are not for tomorrow. Paid
+  converter options come with their prices first.
+- The leader looked at the new pictures: the twelve example drawings hold up when enlarged, the
+  marking tools work on them, and the page with the answer of the consultant is clean.
+- #400 now holds six approved branches with four migrations. The joined code was tested: the settings
+  of the audit login and of the scanner had never met before.
+- Two workers of the first story had not read their correction lists, because they slept while they
+  waited for the checks of GitHub. Both were interrupted and got the lists again at 10:11.
+- Still owed to the owner: the exact price of the online demo, the converter options, and word when
+  the story works from start to finish.
+
+**10:15 to 10:32, the leader** (three reports and one question, not answered yet)
+
+- Asked the owner: may the leader create the demo at Render and Neon once it is ready, spend up to
+  25 USD in total, and delete it after the showing? The figure was about 17 USD for three days and
+  about 163 USD if it were forgotten for a month. Nothing is created before a clear yes.
+- The owner was told: the first story passed from start to finish on the test server of GitHub, but
+  the stamp is not on the returned drawing yet, the signing screen has corrections open, and the
+  lists of the demo would still open empty.
+- Reviews: staff and company documents passed their security review. The bell, the marking tools and
+  the regulation library went back with lists. The example drawings and the picker of work packages
+  passed and joined #400.
+- #400 failed one check: a test of the audit anchors used a setting that the virus scanner had
+  removed. Corrected, and the whole check ran on the machine of the leader.
+- Promised: the demo goes online as soon as the pieces are in, early enough to rehearse.
+
+**10:32 to 10:48, the owner and the leader** (L-079)
+
+- The owner asked whether both Neon and Supabase are needed. Answer: no, one database, and Supabase
+  is not part of the plan.
+- The owner asked why the demo should be deleted, since more clients may follow, and prefers Render
+  alone if that is enough. Answer: it stays, paused between meetings. The leader checks whether the
+  database of Render allows our separate roles.
+- Decided by the leader: marks of a review reach the submitter only when the review has ended, and
+  the next reviewer when their turn comes; the person who decides is shown exactly what goes out.
+- The plan for CAD files is in: DXF and, if it holds up, DWG are converted with free tools; Revit files
+  are exported by the engineer; the paid licence for DWG would be 7,500 USD in the first year.
+
+**10:48 to 10:55, the owner and the leader** (L-080 to L-082)
+
+- The owner said yes to Render, up to 50 USD a month, once the demo is fully ready, with the assistant
+  off and every area filled: people with their IDs and permits, money, authority permits and inspections,
+  drawings of every system, submittals in every state, materials with pictures. No passwords in the demo.
+  The product is called "MubinFlow - Projects".
+- Said to the owner: drawings, submittals, review and signature really work; most other areas are
+  pages to look at, marked "Preview"; if time is short, fewer areas but finished; the aim is to be done
+  at midnight UAE time.
+- Asked, not answered yet: at what time the meeting is, and whether the client is a developer, a
+  consultant or a contractor.
+
+**10:55 to 11:15, the owner and the leader** (L-083, L-084)
+
+- The owner described how the product must work: design, tender, then the work; for every system an
+  automatic comparison of what was specified, the vendor list and what was submitted; the dates the
+  consultant sets for the review and the resubmission, and the date of the stamp; documents of
+  subcontractors through the main contractor, printed and sent by email with the attachment; chat
+  between people with an account; the weekly meeting that turns into tasks, checked on the agreed day
+  and flagged when not done. Nobody should have to call anybody.
+- Said to the owner, openly: the automatic comparison and the vendor list were missing, and are now
+  the centre of the demo; deadlines were planned, not built, and are being built for real; sending by
+  email is not built and appears only as a record of the past; tasks of a meeting and the chat are
+  designed, and shown with example data. If time is short, the comparison, the drawing review and the
+  weekly meeting come first.
+- The owner: the client can be anyone, either a developer or a consultant, never a contractor. The demo
+  opens equally well from both sides. Said to the owner: these two see numbers of workers, not names
+  or IDs, and whether a claim is late, not its amount; the IDs are shown from the contractor's side.
+- Decided by the leader on the gap analysis (#430): U-101 to U-106 join R1; an email to a subcontractor
+  may carry the files; review periods are calendar days, rolled to the next working day; an action may
+  go live during the meeting; accepting a maker that is not on the list raises a deviation; a second
+  person confirms the email address of a subcontractor.
+- Asked again, not answered yet: at what time the meeting is.
+
+**11:25 to 11:50, the owner and the leader** (work in the same half hour)
+
+- The leader corrected itself: the review of the consultant already had a real 14-day deadline with a
+  reminder. What was missing is the resubmission date and the 7 days for method statements; both are
+  being built.
+- The owner: "its ok we will do them all dont worry". So everything described gets built: the parts of
+  the demo first, the rest right after.
+- Decided by the leader: one page of facts of the example tower (`docs/design/demo-tower-facts.md`),
+  because the areas contradicted each other. Weather of the demo is winter.
+- Said to the owner: the cost for Render alone is about 1.75 USD a month paused, 4.60 a day switched on
+  and 138 for a whole month, before tax; 50 USD cover about ten days a month. A forgotten demo switches
+  itself off. The bill is checked the day after the first pause.
+- Said to the owner: the comparison of specified against submitted is built for 32 systems; marks on a
+  drawing during a review are planned for the showing, notes outside a review are not promised for it.
+
 ## Arabic wording that needs a native reader
 
 - "Superseded": the drafts say ملغاة and "ملغى بإصدار أحدث"; the proposal is مُستبدلة.
@@ -559,3 +692,70 @@ half an hour after the first.
 - `docs/design/site-web.md` §4, `docs/design/people-web.md` §5 and the review sheet.
 - The messages in `apps/web/src/locales/ar/`: sign-in, waiting times with their plurals, "Confirm
   it's you", errors, document control, contracts, submittals, forms, files and signatures.
+
+**12:07 to 12:15** (the look of the app)
+
+- The owner sent a design page with three directions for a phone and asked: "can the app have such visuals (option B)". Then: "i know its mobile view here only but you can have an idea about the direction and other stuff. and accordingly edit them to suit PC view" (L-085).
+- Said to the owner: yes, for the whole app, worked out for the PC. Large words and figures, one yellow that means now or waits for you, a ring with the four stages. Registers stay compact. Red, green and blue stay for statuses. Alexandria stays for Arabic. First pictures about 17:30 UAE time, and the present look stays ready as the way back.
+- Said to the owner: the comparison for 32 systems is built; the money pages had mistakes a commercial manager would see, and they are being corrected.
+- Decided by the leader and told to the owner: the developer sees the price of a variation it has to approve on its own contract; consultants see only that there is one.
+- The owner answered on variations: "yea for variation the client will see." (L-086). The rule and the scope text are changed.
+
+**12:28 to 12:31** (the workers, and the first pictures)
+
+- The owner said: "make sure no sub session is stalling" (L-087).
+- Said to the owner: 19 workers are on a job, checked by their logs and files. Three sessions were finished and got new work. An alarm reports a branch that is quiet for 35 minutes.
+- Said to the owner: in the real product a developer's list of submittals was empty; it is being changed, because the client must have the full picture.
+- The owner got five pictures of the new look, with the faults the leader had already sent back: the light with a hard edge, figures out of line, red for plain counts, a menu without icons. New ones were promised for about 17:15 UAE time.
+- Open questions to the owner: is this the direction, and what would they change; at what time is the meeting tomorrow.
+
+**12:31 to 12:47** (joining the parts)
+
+- Said to the owner: the consultant's answer page has joined and is being checked; the online demo is built and in review before anything is created, because it uses the owner's account and money; the electrical and mechanical drawings are being redrawn after an engineer found mistakes.
+- Promised, UAE time: new pictures about 17:15; safety, site, workers and meetings between 17:30 and 17:50; the set-up of the online demo and the presenter script about 18:00; money and tender about 18:30.
+- Both questions of 12:31 are open.
+
+**12:47 to 13:07** (the look, the online demo, the deadlines)
+
+- Merged: #453, the consultant's answer on the page of a submittal.
+- The owner got the second set of pictures, with the demo tower and a real drawing, and said: "yea much better" (L-088). The look goes across the whole app.
+- Found in the review of the online demo: it cannot touch other services of the owner, but it had no automatic switch-off, although the owner had been told so. The leader schedules the switch-off; a set-up that stopped halfway can be switched off too after the fix. The price is about 4.20 USD a day switched on.
+- Open: at what time is the meeting tomorrow.
+
+**13:07 to 13:16** (how far the app is from the bar)
+
+- Owner: "how far still till the app is at the bar i set". Answer: the demo tonight; the real product roughly a quarter built (about 40 of 180 planned pieces by a rough count), two to three weeks of non-stop building as an estimate, then a trial on a real project; do not promise the client a start before the end of January. In the demo only drawings, submittals, reviews and My Work are the real system, the other areas are pages with example data.
+- Seven areas are joined and the link check passes for the developer, the consultant and the contractor. Still open at the owner: the time of the meeting.
+
+**13:16 to 13:38** (the leader walks the demo)
+
+- Merged: #460, the dates of a review and of a resubmission.
+- The first demo story now passes on a real server from the sign-in to the stamped answer, with nothing skipped (#397). Promised word on this: goes to the owner with this update.
+- The leader looked at 45 pages in the new look, and an independent tester walked all of them for three parties. The pages look like a real product; the data contradicted itself in places (marble delivered before the client approved it, two numbers for the authority requirements). Given out for correction.
+- New for the showing: a drawn tower that shows floor by floor what stands today, and answers to "will the date hold" and "what will it cost in the end".
+- Asked: whether a first technical run on Render may start before everything is complete, about 4.20 USD a day. Until a yes, nothing that costs money is made. Still open: the time of the meeting.
+- Owner, at 13:41: "dont worry about my timing of meeting. you do a trial whenever you want", and "just make sure its ready for the trial. so make sure things are running 100% prior trial cause it will be a direct deployment" (L-089). Both open questions are answered. The deployment waits for the gate in the handover, row #454.
+
+**13:40 to 14:00, the owner and the leader** (answers on how far the app is)
+
+- Owner: "so in total 40 of the 180 features are built only?" Leader: about 40 of 179 planned pieces by a rough count, but these are building blocks. Working for real: sign-in, drawings, submittals, signed and stamped review, deadlines, My Work, notifications. System built, real screens to come: meetings, contracts, blockers, progress, attendance, workers, staff documents, weather, stages, form templates. Example pages for now: quality, safety, permits, materials, tender, claims, variations, decisions, handover, chat. Estimate given: two to three weeks of building, then a trial on a real project.
+- Owner: "any sub session stalling or waiting on you?" Leader: two had just finished and got new work; nobody waits.
+- Owner: "what are the easy stuff to add from those 179". Leader: first what is written and waits for a review or a merge (staff and company documents, contracts, meetings, planned progress, set-up of companies and projects, printing and DXF to PDF); then RFIs, blocker screens, site settings and weather screens, the organisation chart, the status of payment claims, the consultant's comments before a resubmission. About 20 pieces. **Promise:** these come right after the showing, before the hard ones. A review and the RFIs started at once.
+- Owner, 14:08, in the session of the worker on the answers: the client's cost consultant does not see the prices of variations or the cost forecast, "Keep it developer only" (L-090).
+- Owner, about 14:25: four links (CMiC, Odoo, Zoho FSM, Fieldwire), "do these guys offer something we dont?" Leader, from their public pages: yes: an offline phone app, a 3D model viewer, tasks pinned on drawings, readers that list the submittals of a specification and take drawing numbers from the title block, full accounting. Advice: pins, the phone app and both readers come earlier, right after the showing; accounting by connection only.
+- Owner, about 14:33: nobody should need another tool, and some clients own the main contractor (L-091). The advice on accounting is withdrawn. Asked: does a client that owns its contractor see the contractor's money?
+
+**14:15 to 14:45** (the leader, beside the answers above)
+
+- The marks on submittals and the readers of submittals passed their reviews and are in the bundle. The scan of the images found a fault published today in the sign-in image; it is repaired and the image was started and scanned here.
+- An interrupted walk: the worker on the host was looking at an old version for twenty minutes; it now joins the newest one first.
+- Still open at the owner: does a client that owns its contractor see the contractor's money (L-091)?
+
+**14:45 to 15:00** (the leader)
+
+- The first walk over every link of the demo found that nearly all links into the drawings and submittals led to an empty list (127 of 133). Three causes, repaired; the walk is repeated on the newest version.
+- The checks of the bundle failed twice: a test that looked for a page title too early, and the walk of the story, which opened My Work at its old address. Both were faults of the tests. The log of the second one showed a real one: a person who clicks quickly reached the limit of 60 project reads a minute. It is 180 now.
+- Owner, 14:59: "yea when client own the contractor we will program that specially for that client" (L-092). Nothing is built for it in the master.
+- To ask the owner after the showing: about 20 real AutoCAD drawings, to try the free converter on. They never go into the repository.
+- Owner, about 15:01: "so have you made a list of gaps from those competitors?" Leader: not as a list until then, only a summary in the chat. It is written now: `docs/product/competitor-gaps.md`, 20 gaps with a decision on each. New finds: writing the programme in the app, measuring on drawings (both needed for L-091), patterns in daily reports, reading bills.
+- Owner, 15:05: "any sub session waiting on you?" Leader: yes, seven had finished and waited for a decision or the next task; all were answered at 15:08.

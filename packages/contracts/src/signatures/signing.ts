@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
-import { defineRoute, type ResponseContract } from '../route-contract.js';
+import { defineRoute } from '../route-contract.js';
 import { decisionCommentSchema } from '../workflow/decision.js';
 import { WORKFLOW_DECISION_OUTCOMES } from '../workflow/vocabulary.js';
 import { sha256Schema } from './decision-signature.js';
@@ -15,6 +15,7 @@ import { sha256Schema } from './decision-signature.js';
 export const DECISION_INTENT_CODES = [
   'approve_record',
   'reject_record',
+  'return_record',
   'certify',
   'countersign',
   'authorise_permit',
@@ -29,6 +30,7 @@ export const signatureChallengeRequestSchema = z.strictObject({
   intentCode: z.enum(DECISION_INTENT_CODES),
   outcome: z.enum(WORKFLOW_DECISION_OUTCOMES),
   comment: decisionCommentSchema.optional(),
+  resubmissionDueOn: z.iso.date().optional(),
 });
 export type SignatureChallengeRequest = z.infer<typeof signatureChallengeRequestSchema>;
 
@@ -45,13 +47,32 @@ export const signatureChallengeResponseSchema = z.object({
   }),
   outcome: z.enum(WORKFLOW_DECISION_OUTCOMES),
   comment: z.string().nullable(),
-  files: z.array(z.object({ documentVersionId: z.uuid(), role: z.string(), sha256: sha256Schema })),
-  signer: z.object({ nameEn: z.string(), nameAr: z.string().nullable() }),
+  /** The date fixed for sending the record again, which is part of what is signed. */
+  resubmissionDueOn: z.iso.date().nullable(),
+  /** The revision signed, for a record that has revisions. */
+  revisionNo: z.int().nullable(),
+  /** The record's title as signed, for a record that has one. */
+  title: z.object({ en: z.string().nullable(), ar: z.string().nullable() }).nullable(),
+  files: z.array(
+    z.object({
+      documentVersionId: z.uuid(),
+      role: z.string(),
+      sha256: sha256Schema,
+      /** The name the file was uploaded under. */
+      fileName: z.string().nullable(),
+    }),
+  ),
+  signer: z.object({
+    nameEn: z.string(),
+    nameAr: z.string().nullable(),
+    /** The role the signature is made in. */
+    roleKey: z.string(),
+  }),
   expiresAt: z.iso.datetime(),
 });
 export type SignatureChallengeResponse = z.infer<typeof signatureChallengeResponseSchema>;
 
-const problemResponse = (description: string): ResponseContract => ({
+const problemResponse = (description: string) => ({
   description,
   schema: problemDetailsSchema,
   contentType: PROBLEM_CONTENT_TYPE,
@@ -72,7 +93,9 @@ export const createSignatureChallengeRoute = defineRoute({
     409: problemResponse('The record changed since the caller read it.'),
     422: problemResponse('A rule refuses the signature.'),
     428: problemResponse('If-Match is missing.'),
-    429: problemResponse('More than ten signing requests by this person in a minute.'),
+    429: problemResponse(
+      'More than ten signing requests by this person in a minute; see Retry-After.',
+    ),
     503: problemResponse('Signing is not fully connected on this installation.'),
   },
 });

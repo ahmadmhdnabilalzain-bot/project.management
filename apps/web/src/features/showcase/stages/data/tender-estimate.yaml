@@ -1,0 +1,13 @@
+# Demo showcase: the developer's estimate, loaded for the client side alone. Invented. Agrees with demo-seed/09 (a test holds it to it).
+day: -842
+by: 'qs-brasswell'
+lines:
+  - { item: 'Substructure and piling', item_ar: 'الأساسات والخوازيق', amount_aed: 11800000 }
+  - { item: 'Superstructure', item_ar: 'الهيكل العلوي', amount_aed: 30200000 }
+  - { item: 'Facade and glazing', item_ar: 'الواجهات والزجاج', amount_aed: 14900000 }
+  - { item: 'Finishes', item_ar: 'التشطيبات', amount_aed: 21300000 }
+  - {
+      item: 'External works and preliminaries',
+      item_ar: 'الأعمال الخارجية والمصاريف العامة',
+      amount_aed: 8300000,
+    }
