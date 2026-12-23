@@ -221,6 +221,8 @@ describe('closing out a review before a new revision, in real sessions', () => {
     expect((await judge('resident', s.id, 2, s.mark, { verdict: 'reopen' })).statusCode).toBe(400);
     const reopen = { verdict: 'reopen', note: 'The joint is still missing.' };
     expect((await judge('resident', s.id, 2, s.mark, reopen)).statusCode).toBe(200);
+    const shown = await call('resident', 'GET', `${at(s.id, 2)}/comments`);
+    const { stepDrafts: before } = shown.json<ReviewCommentsResponse>();
     expect((await judge('successor', s.id, 2, s.comment, { verdict: 'close' })).statusCode).toBe(
       200,
     );
@@ -228,6 +230,11 @@ describe('closing out a review before a new revision, in real sessions', () => {
     expect((await judge('successor', s.id, 2, s.mark, reopen)).statusCode).toBe(428);
     expect((await judge('successor', s.id, 2, s.mark, reopen, 1)).statusCode).toBe(200);
 
+    const draftsSeenBy = async (org: string) =>
+      (await asCompany(org, (tx) => tx.execute(sql`select * from submittal_point_verdict_drafts`)))
+        .rows.length;
+    expect(await draftsSeenBy(IDS.consultant)).toBe(2);
+    expect(await draftsSeenBy(IDS.contractor)).toBe(0);
     const theirs = await points('engineer', s.id, 2);
     expect(theirs.data.map((p) => [p.verdicts, p.draftVerdict, p.state])).toEqual([
       [[], null, 'answered'],
@@ -247,6 +254,17 @@ describe('closing out a review before a new revision, in real sessions', () => {
       },
     );
     expect(unseen.statusCode, unseen.body).toBe(409);
+    // A decision made on a screen that did not show a colleague's verdict is refused.
+    const stale = await call(
+      'resident',
+      'POST',
+      `${BASE}/workflow/steps/${blind?.stepId ?? ''}/decisions`,
+      {
+        body: { ...sendBack, reviewDrafts: before },
+        version: blind?.rowVersion ?? 0,
+      },
+    );
+    expect(stale.statusCode, stale.body).toBe(409);
     await decided('resident', s.id, 2, sendBack);
 
     const told = await points('engineer', s.id, 2);
@@ -330,33 +348,43 @@ describe('closing out a review before a new revision, in real sessions', () => {
     await refused(insert({ comment: other.comment }), /earlier revision/);
     await refused(insert({ comment: s.comment, file: randomUUID() }), /file of its own/);
 
-    // A verdict is sealed by a decision only, and drafted only on a step that is open.
-    const step = (
-      await run<{ workflow_step_id: string }>(
-        `select workflow_step_id from submittal_review_steps
-          where organisation_id = $1 and code_letter is not null limit 1`,
-        [IDS.consultant],
+    // A verdict is sealed by its decision only, and drafted only on a step that is still open. The
+    // consultant holds the reviewed revision, so only the triggers stand in the way.
+    const decidedStep = (
+      await run<{ workflow_step_id: string; submittal_revision_id: string }>(
+        `select workflow_step_id, submittal_revision_id from submittal_review_steps
+          where organisation_id = $1 and submittal_revision_id =
+            (select submittal_revision_id from review_comments where id = $2)`,
+        [IDS.consultant, s.comment],
       )
-    ).rows[0]?.workflow_step_id;
+    ).rows[0];
     const verdict = (table: string, orgColumn: string) => sql`insert into ${sql.raw(table)}
         (tenant_id, project_id, submittal_revision_id, comment_id, workflow_step_id,
          ${sql.raw(orgColumn)}, author_user_id, verdict)
-      values (${IDS.tenantA}, ${IDS.projectA1}, ${revisionId}, ${s.comment}, ${step},
-        ${IDS.consultant}, ${userOf('resident')}, 'close')`;
+      values (${IDS.tenantA}, ${IDS.projectA1}, ${decidedStep?.submittal_revision_id},
+        ${s.comment}, ${decidedStep?.workflow_step_id}, ${IDS.consultant}, ${userOf('resident')},
+        'close')`;
     await refused(
       verdict('submittal_point_verdicts', 'author_org_id'),
-      /sealed only|row-level/,
+      /sealed only/,
       IDS.consultant,
     );
     await refused(
       verdict('submittal_point_verdict_drafts', 'owner_org_id'),
-      /has been decided|row-level/,
+      /has been decided/,
       IDS.consultant,
     );
 
-    // Another company reads none of the unsealed verdicts.
-    await expect(
-      asCompany(org, (tx) => tx.execute(sql`select * from submittal_point_verdict_drafts`)),
-    ).resolves.toMatchObject({ rows: [] });
+    // A company that was given the draft still cannot answer it: it is not the submitter.
+    await run(
+      `insert into record_party_grant (tenant_id, project_id, record_type, record_id, org_id,
+         grant_role, granted_by_org_id) values ($1, $2, 'submittal_revision', $3, $4, 'reviewer', $5)`,
+      [IDS.tenantA, IDS.projectA1, revisionId, IDS.consultant, IDS.contractor],
+    );
+    await refused(
+      insert({ comment: s.comment, author: IDS.consultant }),
+      /only the submitting/,
+      IDS.consultant,
+    );
   });
 });
