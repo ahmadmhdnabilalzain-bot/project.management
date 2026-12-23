@@ -227,6 +227,35 @@ describe('a company that joins later', () => {
     expect(await roleOf(unsent, orgId)).toBeUndefined();
   });
 
+  it('is not given what another company that joined is missing', async () => {
+    const id = await sent();
+    const missing = randomUUID();
+    await addCompany(missing, 'pmc');
+    const joined = randomUUID();
+    const participantId = await addCompany(joined, 'cost_consultant');
+
+    await activated(joined, participantId);
+
+    expect(await roleOf(id, joined)).toBe('copy');
+    expect(await roleOf(id, missing)).toBeUndefined();
+  });
+
+  it('is given nothing of a company that is not active any more', async () => {
+    const id = await sent();
+    const orgId = randomUUID();
+    const participantId = await addCompany(orgId, 'pmc');
+    const suspend = (status: string) =>
+      run(`update participants set status = $2 where organisation_id = $1`, [
+        IDS.contractor,
+        status,
+      ]);
+    await suspend('suspended');
+
+    await activated(orgId, participantId).finally(() => suspend('active'));
+
+    expect(await roleOf(id, orgId)).toBeUndefined();
+  });
+
   it('gets the files of an answer with it', async () => {
     const id = await sent();
     const put = await call('resident', 'PUT', `${BASE}/rfis/${id}/answer-files`);

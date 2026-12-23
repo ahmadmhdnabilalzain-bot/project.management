@@ -272,12 +272,18 @@ BEGIN
 		IS DISTINCT FROM ROW(OLD.owner_org_id, OLD.created_by, OLD.created_at) THEN
 		RAISE EXCEPTION 'who made a request, and when, cannot change' USING ERRCODE = 'check_violation';
 	END IF;
-	-- Removing a company from the project takes its grants: then nobody holds what was asked of it.
+	-- Removing a company from the project takes its grants: then nobody holds what was asked of it,
+	-- also when the company is back, or back as a reader.
 	IF OLD.state IN ('open', 'clarification_requested') THEN
 		v_asked_gone := NOT EXISTS (SELECT 1 FROM public.record_party_grant g
-			WHERE g.record_type = 'rfi' AND g.record_id = OLD.id AND g.org_id = OLD.addressed_org_id);
+			WHERE g.record_type = 'rfi' AND g.record_id = OLD.id AND g.org_id = OLD.addressed_org_id
+				AND g.grant_role = 'addressee');
 	END IF;
-	IF OLD.state <> 'draft' AND NEW.addressed_org_id IS DISTINCT FROM OLD.addressed_org_id THEN
+	-- It may go to the same company again, so sending it anew is a redirect whoever is named.
+	IF OLD.state <> 'draft' AND (NEW.addressed_org_id IS DISTINCT FROM OLD.addressed_org_id
+		OR (v_asked_gone AND NEW.state = 'open'
+			AND ROW(NEW.state, NEW.due_on, NEW.clarification_asked_at, NEW.paused_days)
+				IS DISTINCT FROM ROW(OLD.state, OLD.due_on, OLD.clarification_asked_at, OLD.paused_days))) THEN
 		IF NOT (v_asked_gone AND v_party = OLD.owner_org_id AND NEW.state = 'open') THEN
 			RAISE EXCEPTION 'a request goes to another company only when the one asked has left' USING ERRCODE = 'check_violation';
 		END IF;
@@ -359,7 +365,8 @@ BEGIN
 		WHEN NEW.kind = 'reply'
 			THEN v_rfi.state = 'clarification_requested' AND v_party = v_rfi.owner_org_id
 				AND EXISTS (SELECT 1 FROM public.record_party_grant g WHERE g.record_type = 'rfi'
-					AND g.record_id = NEW.rfi_id AND g.org_id = v_rfi.addressed_org_id)
+					AND g.record_id = NEW.rfi_id AND g.org_id = v_rfi.addressed_org_id
+					AND g.grant_role = 'addressee')
 		WHEN NEW.kind = 'rejection'
 			THEN v_rfi.state = 'answered' AND v_party = v_rfi.owner_org_id
 	END, false) THEN

@@ -185,7 +185,6 @@ function CommandDialog({
         {command === 'redirect' && (
           <NewCompany
             projectId={projectId}
-            gone={rfi.addressedOrganisationId}
             value={company}
             isMissing={isTried && company === ''}
             onChange={setCompany}
@@ -202,16 +201,14 @@ function CommandDialog({
   );
 }
 
-/** The companies that can be asked instead of the one that left. */
+/** The companies that can be asked, the one that left among them once it is back. */
 function NewCompany({
   projectId,
-  gone,
   value,
   isMissing,
   onChange,
 }: {
   readonly projectId: string;
-  readonly gone: string;
   readonly value: string;
   readonly isMissing: boolean;
   readonly onChange: (value: string) => void;
@@ -226,9 +223,10 @@ function NewCompany({
         label={t('rfi.field.addressed')}
         required
         placeholder={t('rfi.field.choose')}
-        options={(parties.data?.addressees ?? [])
-          .filter((party) => party.organisationId !== gone)
-          .map((party) => ({ value: party.organisationId, label: party.name }))}
+        options={(parties.data?.addressees ?? []).map((party) => ({
+          value: party.organisationId,
+          label: party.name,
+        }))}
         value={value}
         error={isMissing ? t('rfi.formError.required') : undefined}
         onChange={(event) => {

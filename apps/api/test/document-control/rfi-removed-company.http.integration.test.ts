@@ -62,12 +62,15 @@ async function done(who: Person, id: string, verb: string, body?: object): Promi
   return response.json<RfiDetail>();
 }
 
-/** A request the designer has asked back about, and then left the project. */
-async function abandoned(): Promise<string> {
-  await run(
+const returns = () =>
+  run(
     `update participants set status = 'active' where organisation_id = $1 and status <> 'active'`,
     [DESIGNER],
   );
+
+/** A request the designer has asked back about, and then left the project. */
+async function abandoned(): Promise<string> {
+  await returns();
   const response = await call('engineer', 'POST', `${BASE}/rfis`, {
     body: {
       subject: 'Facade bracket',
@@ -133,17 +136,41 @@ describe('a request whose company asked has left', () => {
     const id = await abandoned();
 
     for (const addressedOrganisationId of [DESIGNER, IDS.contractor, IDS.client]) {
+      // The one that left is refused too, while it is away.
       const response = await command('engineer', id, 'redirect', { addressedOrganisationId });
       expect(response.statusCode, addressedOrganisationId).toBe(422);
     }
     expect((await read('engineer', id)).toBeSentAgain).toBe(true);
   });
 
-  it('keeps its company while the company asked is there, in the database too', async () => {
-    await run(
-      `update participants set status = 'active' where organisation_id = $1 and status <> 'active'`,
-      [DESIGNER],
+  it('stays to be sent again when that company comes back, and can go to it again', async () => {
+    const id = await abandoned();
+    await returns();
+
+    expect(await read('engineer', id)).toMatchObject({ toBeSentAgain: true });
+    const moved = await done('engineer', id, 'redirect', { addressedOrganisationId: DESIGNER });
+
+    expect(moved).toMatchObject({ state: 'open', toBeSentAgain: false, pausedDays: 0 });
+    const answered = await done('designer', id, 'answer', { body: 'Type B.', lang: 'en' });
+    expect(answered.state).toBe('answered');
+  });
+
+  it('does the same when it comes back as a reader too', async () => {
+    const id = await abandoned();
+    await returns();
+    // What the activation consumer gives a main consultant that joins.
+    await fixture.asParty(IDS.contractor, (tx) =>
+      tx.execute(`select pm_grants.grant_record_access('rfi', '${id}', '${DESIGNER}', 'copy')`),
     );
+
+    expect(await read('engineer', id)).toMatchObject({ toBeSentAgain: true });
+    await done('engineer', id, 'redirect', { addressedOrganisationId: DESIGNER });
+
+    expect((await read('designer', id)).actions).toContain('answer');
+  });
+
+  it('keeps its company while the company asked is there, in the database too', async () => {
+    await returns();
     const response = await call('engineer', 'POST', `${BASE}/rfis`, {
       body: {
         subject: 'Still here',

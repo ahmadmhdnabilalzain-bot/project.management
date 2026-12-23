@@ -108,6 +108,7 @@ export const PARTY_TYPE_RULES: Readonly<Record<string, PartyTypeRule>> = {
     'drawing:manage_register',
     'transmittal:void',
     'rfi:close',
+    'rfi:reopen',
     ...NOC_WRITES,
     STAGE_ADMIN,
   ),

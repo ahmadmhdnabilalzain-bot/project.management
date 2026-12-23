@@ -48,10 +48,14 @@ const owner = alias(organisations, 'rfi_owner');
 const addressed = alias(organisations, 'rfi_addressed');
 const subcontractor = alias(organisations, 'rfi_subcontractor');
 
-/** Unanswered, and the company asked no longer holds it: removing it from the project did that. */
+/**
+ * Unanswered, and the company asked no longer holds it as the company asked: removing it from the
+ * project took that. It may be back, even as a reader, and still has to be asked again.
+ */
 export const toBeSentAgain = sql<boolean>`(${rfis.state} in ('open', 'clarification_requested')
   and not exists (select 1 from record_party_grant g where g.record_type = 'rfi'
-    and g.record_id = ${rfis.id} and g.org_id = ${rfis.addressedOrgId}))`;
+    and g.record_id = ${rfis.id} and g.org_id = ${rfis.addressedOrgId}
+    and g.grant_role = 'addressee'))`;
 
 const selection = {
   toBeSentAgain,

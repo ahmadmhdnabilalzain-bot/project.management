@@ -195,10 +195,10 @@ describe('one request', () => {
   it('offers_another_company_when_the_one_asked_has_left', async () => {
     const record = rfi({ toBeSentAgain: true, actions: ['redirect'] });
     const { sent } = await open(RECORD, { records: [record] });
-    expect(await screen.findByText(/has left the project/)).toBeInTheDocument();
+    expect(await screen.findByText(/left the project/)).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Send again' }));
-    const dialog = screen.getByRole('dialog', { name: 'Send to another company' });
+    const dialog = screen.getByRole('dialog', { name: 'Send the request again' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Send' }));
 
     expect(sent(redirectRfiRoute)).toEqual([]);

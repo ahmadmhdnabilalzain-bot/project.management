@@ -547,6 +547,32 @@ describe('the companies a request can name', () => {
     }
   });
 
+  it('does not name a subcontractor another company appointed', async () => {
+    const theirs = randomUUID();
+    await run(
+      `insert into organisations (id, tenant_id, legal_name_en, party_types)
+       values ($1, $2, 'Another company’s joinery', '{domestic_subcontractor}')`,
+      [theirs, IDS.tenantA],
+    );
+    await run(
+      `insert into participants (tenant_id, project_id, organisation_id, party_type, status,
+         access_mode)
+       values ($1, $2, $3, 'domestic_subcontractor', 'active', 'record_only')`,
+      [IDS.tenantA, IDS.projectA1, theirs],
+    );
+    await appoint(fixture.postgres.adminPool, IDS.consultant, theirs);
+
+    const parties = await call('engineer', 'GET', '/rfi-parties');
+    const named = await call('engineer', 'POST', '/rfis', {
+      body: { ...question(), subcontractorOrganisationId: theirs },
+    });
+
+    expect(parties.json<RfiParties>().subcontractors.map((p) => p.organisationId)).toEqual([
+      IDS.subcontractor,
+    ]);
+    expect(named.statusCode, named.body).toBe(422);
+  });
+
   it('names a subcontractor only when the company asking appointed it', async () => {
     const other = await run(
       `select organisation_id from participants where project_id = $1

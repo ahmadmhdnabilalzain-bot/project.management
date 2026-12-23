@@ -97,6 +97,8 @@ type Changes = Partial<typeof rfis.$inferInsert>;
 
 interface Step {
   readonly set: Changes;
+  /** Done once the row has moved: the database reads the access as it was before the move. */
+  readonly after?: () => Promise<void>;
   readonly entry?: {
     readonly kind: RfiEntryKind;
     readonly input: RfiTextRequest;
@@ -342,6 +344,7 @@ export class RfiService {
       });
     }
     await this.write(tx, caller, id, step.set);
+    await step.after?.();
     const after = await this.visible(tx, projectId, access, id);
     await this.record(tx, caller, AUDIT_OF[command.action], before, after);
     await outbox.emit(tx, rfiChangedV1, {
@@ -408,7 +411,7 @@ export class RfiService {
       case 'void':
         return { set: { state: 'voided', voidReason: command.input.reason } };
       case 'redirect':
-        return { set: await this.redirect(tx, target, rfi, command.input, now) };
+        return this.redirect(tx, target, rfi, command.input, now);
       case 'reopen':
         // A new round: the whole time to answer again, and one clarification again.
         return {
@@ -584,7 +587,7 @@ export class RfiService {
     rfi: Rfi,
     { addressedOrganisationId }: RedirectRfiRequest,
     now: Date,
-  ): Promise<Changes> {
+  ): Promise<Step> {
     const { grants, calendar } = this.dependencies;
     if (addressedOrganisationId === rfi.ownerOrgId) throw badReference('company asked');
     await this.assertSomeoneToAnswer(tx, caller, projectId, {
@@ -597,15 +600,19 @@ export class RfiService {
       recordId: rfi.id,
       orgId: addressedOrganisationId,
     };
-    // It may have read the request until now; a company holds one role on a record.
-    await grants.revoke(tx, actor, record);
-    await grants.grant(tx, actor, { ...record, grantRole: 'addressee' });
     return {
-      state: 'open',
-      addressedOrgId: addressedOrganisationId,
-      dueOn: dueAfter(await calendar(tx), now, rfi.answerDays),
-      clarificationAskedAt: null,
-      pausedDays: 0,
+      set: {
+        state: 'open',
+        addressedOrgId: addressedOrganisationId,
+        dueOn: dueAfter(await calendar(tx), now, rfi.answerDays),
+        clarificationAskedAt: null,
+        pausedDays: 0,
+      },
+      // It may have read the request until now; a company holds one role on a record.
+      after: async () => {
+        await grants.revoke(tx, actor, record);
+        await grants.grant(tx, actor, { ...record, grantRole: 'addressee' });
+      },
     };
   }
 

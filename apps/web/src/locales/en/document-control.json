@@ -602,7 +602,7 @@
     "answerFiles": "Files of your answer",
     "addAnswerFiles": "Add files to your answer",
     "answerFilesNote": "Only your company sees them until you send the answer. Then they go with it and cannot change.",
-    "gone": "{{company}} has left the project. Send the request to another company.",
+    "gone": "{{company}} left the project and no longer holds this request. Send it again.",
     "fileComing": "{{name}} is still being uploaded or checked. Wait, or remove it.",
     "fileRefusedRemove": "{{name}} did not pass its check. Remove it to send the answer.",
     "remove": "Remove",
@@ -672,7 +672,7 @@
       "void": "Withdraw"
     },
     "dialog": {
-      "redirect": "Send to another company",
+      "redirect": "Send the request again",
       "reopen": "Send the answer back",
       "issue": "Send the request",
       "requestClarification": "Ask for a clarification",
@@ -682,7 +682,7 @@
       "void": "Withdraw the request"
     },
     "confirm": {
-      "redirect": "The company asked has left the project. The new company gets the whole time to answer.",
+      "redirect": "The company asked left the project. Whoever you send it to gets the whole time to answer.",
       "reopen": "A new round begins with a new due date. The answer stays on the record.",
       "issue": "It gets its number and its due date. It can no longer be changed.",
       "close": "You accept the answer. A closed request cannot be opened again.",
