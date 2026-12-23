@@ -364,6 +364,8 @@ stateDiagram-v2
 | Amend | `dsr:edit` (A1, A2, author or contractor PM) | Status `locked` only (`DSR_NOT_LOCKED` otherwise). A reason is required | Writes `dsr_amendments`, increments `amendment_count`, notifies the consultant RE and the compiler. Attachments added after lock are links on the amendment, never on the locked rows |
 | Export | `dsr:export` (A1, A2, A4) | A subcontractor export contains only its own section | Asynchronous. The document generation service produces a bilingual PDF or an Excel file and returns a document id |
 
+**Slice M06-6a, first half (the daily report API).** It builds the report header, the sections, work lines, the weather summary, files as evidence, sending for the consultant's look and the lock. Manpower is what the headcount port publishes, by company and trade, stored at submit; it names nobody. The second half builds equipment, hindrances, visitors, notes, blocker links, amendments, the gap alerts and the export.
+
 #### 3.2.1 Weather capture
 
 The port `WeatherProvider.fetchObservations(sitePoint, since)` returns normalised observations (spec §10). R1 ships the `manual` adapter, which fetches nothing, and the adapter interface. The provider choice (NCM through WIS2, or a commercial API) is open (Q-1). An ingestion job runs hourly per active project with an open or recent report. It inserts observations idempotently and publishes `weather.observed` (E-19) for each new row, so spec 04 gets heat-stress data.
