@@ -1,0 +1,83 @@
+/** DXF to PDF with the real program. `PM_CAD_PYTHON` has `cad-converter/requirements.txt`. */
+import { execFile } from 'node:child_process';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+import { PDFDocument } from '@cantoo/pdf-lib';
+import { FONT_DIRECTORY } from '@pm/doc-templates';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createDxfConverter } from '../../src/platform/documents/cad/dxf-converter.js';
+
+const run = promisify(execFile);
+const python = process.env['PM_CAD_PYTHON'] ?? '';
+const program = fileURLToPath(new URL('../../cad-converter/', import.meta.url));
+const fontDirectory = fileURLToPath(FONT_DIRECTORY);
+let folder: string;
+
+const drawing = async (kind: 'full' | 'plain' | 'empty') => {
+  const file = join(folder, `${kind}.dxf`);
+  await run(python, [join(program, 'tests/make_sample.py'), kind, file]);
+  return readFile(file);
+};
+
+beforeAll(async () => {
+  if (python === '') {
+    throw new Error('Set PM_CAD_PYTHON; see apps/api/cad-converter/README.md.');
+  }
+  folder = await mkdtemp(join(tmpdir(), 'pm-cad-test-'));
+});
+
+afterAll(async () => {
+  await rm(folder, { recursive: true, force: true });
+});
+
+describe('a DXF drawing made into a PDF', () => {
+  const convert = () => createDxfConverter({ pythonPath: python, fontDirectory });
+
+  it('passes the program’s own tests, which include that it has no network', async () => {
+    const done = await run(python, ['-m', 'unittest', 'discover', '-s', 'tests'], { cwd: program });
+
+    expect(done.stderr).toContain('OK');
+  });
+
+  it('draws the paper layout at its size and names what is missing or replaced', async () => {
+    const made = await convert()(await drawing('full'));
+
+    expect(made.pages).toEqual([
+      { name: 'Layout1', widthMm: 420, heightMm: 297, scale: 'as-drawn' },
+    ]);
+    const [page] = (await PDFDocument.load(made.pdf)).getPages();
+    expect(Math.round(page?.getWidth() ?? 0)).toBe(1191);
+    expect(Math.round(page?.getHeight() ?? 0)).toBe(842);
+    expect(made.problems).toEqual([
+      { kind: 'missing-reference', name: '..\\refs\\site-plan.dwg', count: 1 },
+      { kind: 'replaced-font', name: 'romans.shx', count: 1 },
+      // The default text style of AutoCAD.
+      { kind: 'replaced-font', name: 'txt', count: 1 },
+    ]);
+  });
+
+  it('fits a drawing without a layout to a sheet and says it has no scale', async () => {
+    const made = await convert()(await drawing('plain'));
+
+    expect(made.pages).toEqual([{ name: 'Model', widthMm: 841, heightMm: 594, scale: 'fitted' }]);
+    expect(made.problems.map((problem) => problem.kind)).toEqual(['no-layout']);
+  });
+
+  it.each([
+    ['a file that is no drawing', () => Promise.resolve(Buffer.from('%PDF-1.7 not a drawing'))],
+    ['a drawing with nothing in it', () => drawing('empty')],
+  ])('refuses %s', async (what, source) => {
+    const code = what.startsWith('a file') ? 'SOURCE_UNREADABLE' : 'NOTHING_TO_DRAW';
+
+    await expect(convert()(await source())).rejects.toMatchObject({ code });
+  });
+
+  it('stops at its time limit', async () => {
+    const quick = createDxfConverter({ pythonPath: python, fontDirectory, timeoutMs: 50 });
+
+    await expect(quick(await drawing('plain'))).rejects.toMatchObject({ code: 'TIME_LIMIT' });
+  });
+});
