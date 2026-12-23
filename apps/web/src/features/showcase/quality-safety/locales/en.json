@@ -140,7 +140,8 @@
     "pours": "Cubes by pour",
     "required": "Required",
     "series28": "28-day mean",
-    "cube": "Cube"
+    "cube": "Cube",
+    "acceptance": "A pour is accepted when every 28-day cube reaches the required strength; a cube below it raises a non-conformity, and the structural consultant decides after cores or non-destructive tests."
   },
   "snags": {
     "title": "Snags",
@@ -171,17 +172,18 @@
     "today": "Permits of today",
     "midday": "Summer midday break",
     "middayRule": "No work in the sun from {{from}} to {{to}}, {{start}} to {{end}}.",
-    "middayLast": "Last season: {{days}} days checked, {{alerts}} alerts raised, {{exemptions}} exemption.",
+    "middayLast": "Last season: {{days}} days checked, {{alerts}} alerts raised.",
     "middayExemption": "Exemption: {{reason}}",
-    "recentIncidents": "Incidents and near misses"
+    "recentIncidents": "Incidents and near misses",
+    "middayOff": "Out of season now; it applies again from {{start}}.",
+    "middayExemptions_one": "{{count}} exemption.",
+    "middayExemptions_other": "{{count}} exemptions."
   },
   "permit": {
     "title": "Permits to work",
     "today": "In force or asked for today",
     "all": "All permits",
     "left": "{{hours}} h {{minutes}} min left",
-    "startsIn": "Starts in {{hours}} h {{minutes}} min",
-    "ended": "Validity ended, waiting to be closed",
     "stopped": "Work stopped",
     "notIssued": "Not issued yet",
     "hours_one": "{{count}} hour",
@@ -197,7 +199,10 @@
     "history": {
       "asked": "Work to start",
       "ends": "Validity ends"
-    }
+    },
+    "endedAt": "Ended {{time}}",
+    "from": "from {{time}}",
+    "safetyOfficer": "Safety officer of {{company}}"
   },
   "talk": {
     "title": "Toolbox talks"

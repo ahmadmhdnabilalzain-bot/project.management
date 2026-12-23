@@ -3446,6 +3446,11 @@ def check_record_numbers(doc: dict) -> list[Finding]:
 
 DONE_STATES = {"inspected", "closed"}
 
+# Who is on site of each company (the people area holds the count), and the frame: topped out on this day.
+PRESENT_ON_SITE = {"gc-ironbark": 59, "mep-palmcool": 26}
+TOPPING_OUT_DAY = -36
+FRAME_ELEMENT = re.compile(r"^L\d+ (slab|columns)$")
+
 
 def _all_inspections(doc: dict) -> dict[str, dict]:
     """The inspections of 04-operations.yaml and of the quality register, by id."""
@@ -3500,6 +3505,7 @@ def check_quality_register(doc: dict) -> list[Finding]:
         need((w["outcome"] in ("fail", "pass_with_comments")) == bool(w["failed_items"]), path, "failed or commented items go with a fail or comments")
         need(not w["failed_items"] or w["comment"] is not None, path, "failed or commented items have a comment")
         need((w["kind"] == "material") == (w["material"] is not None), path, "a material inspection names its material")
+        need((w["booked_time"] is None) == (w["scheduled_day"] is None), path, "a slot, and nothing else, has a booked hour")
         need(w["number"].startswith("MIR-" if w["kind"] == "material" else "WIR-"), path, "the number follows the kind")
         need(w["requested_by"] in personas and w["inspector"] in personas, path, "is requested and inspected by personas")
 
@@ -3511,6 +3517,7 @@ def check_quality_register(doc: dict) -> list[Finding]:
     for i, pour in enumerate(register["pours"]):
         path = f"{base}.pours[{i}]"
         need(pour["cast_day"] < 0 and pour["required_mpa"] > 0, path, "a pour is cast in the past")
+        need(not FRAME_ELEMENT.match(pour["element"]) or pour["cast_day"] <= TOPPING_OUT_DAY, f"{path}.cast_day", "no pour of the frame lies after topping out")
         need(pour["lab_company"] in companies, f"{path}.lab_company", "is a company of the project")
         need(len(pour["results_7"]) == (3 if pour["cast_day"] <= -7 else 0), f"{path}.results_7", "three cubes, once 7 days have passed")
         need(len(pour["results_28"]) == (3 if pour["cast_day"] <= -28 else 0), f"{path}.results_28", "three cubes, once 28 days have passed")
@@ -3551,6 +3558,7 @@ def check_safety(doc: dict) -> list[Finding]:
         need(bool(permit["hazards"]) and bool(permit["controls"]), path, "has hazards and controls")
         need(permit["company"] in companies and permit["requested_by"] in personas, path, "names a company and a requester")
         need((status in ("active", "suspended", "closed")) == (permit["issued_by"] is not None), path, "only an issued permit has an issuer")
+        need(permit["issued_by"] in (None, "contractor_safety_officer"), f"{path}.issued_by", "the contractor's safety officer issues permits")
         need((status in ("rejected", "suspended")) == (permit["note"] is not None), path, "a refusal and a suspension, and nothing else, give a reason")
         need(re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", permit["start_time"]) is not None, f"{path}.start_time", "is a time of day")
         need(permit["valid_hours"] > 0 and all(member["count"] > 0 for member in permit["team"]), path, "has hours and a team")
@@ -3568,6 +3576,11 @@ def check_safety(doc: dict) -> list[Finding]:
     for i, talk in enumerate(safety["toolbox_talks"]):
         path = f"{base}.toolbox_talks[{i}]"
         need(talk["day"] <= 0 and talk["attendees"] > 0 and talk["presenter"] in personas, path, "is past, attended and presented")
+    attended: dict[tuple[str, int], int] = {}
+    for i, talk in enumerate(safety["toolbox_talks"]):
+        key = (talk["company"], talk["day"])
+        attended[key] = attended.get(key, 0) + talk["attendees"]
+        need(attended[key] <= PRESENT_ON_SITE.get(talk["company"], 0), f"{base}.toolbox_talks[{i}].attendees", "the talks of a day stay within the people of the company on site")
     for i, item in enumerate(safety["observations"]):
         path = f"{base}.observations[{i}]"
         need(item["raised_day"] <= 0 and item["due_day"] >= item["raised_day"], path, "is raised in the past and due no earlier")

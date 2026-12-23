@@ -4870,6 +4870,10 @@
                   null
                 ]
               },
+              "booked_time": {
+                "type": ["string", "null"],
+                "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+              },
               "requested_day": {
                 "type": "integer"
               },
@@ -5022,6 +5026,7 @@
               "status",
               "outcome",
               "requested_day",
+              "booked_time",
               "scheduled_day",
               "requested_by",
               "inspector",
@@ -5076,6 +5081,10 @@
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 300
+              },
+              "booked_time": {
+                "type": ["string", "null"],
+                "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
               },
               "requested_day": {
                 "type": "integer"
@@ -5200,6 +5209,7 @@
               "company",
               "work_package",
               "requested_day",
+              "booked_time",
               "floor",
               "zone",
               "zone_ar",

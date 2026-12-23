@@ -80,6 +80,10 @@ export function permitsToday(permits: readonly Permit[]): Permit[] {
 export const teamSize = (permit: Permit): number =>
   permit.team.reduce((sum, member) => sum + member.count, 0);
 
+/** Whether a `MM-DD` window of one year holds the date `YYYY-MM-DD`. */
+export const inSeason = (date: string, start: string, end: string): boolean =>
+  date.slice(5) >= start && date.slice(5) <= end;
+
 /** Days since the last lost-time injury. */
 export const daysWithoutLostTime = (lastLostTimeDay: number): number => -lastLostTimeDay;
 

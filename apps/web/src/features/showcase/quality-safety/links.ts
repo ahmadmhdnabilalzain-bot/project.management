@@ -51,5 +51,26 @@ export function links(): readonly RecordLink[] {
     return [{ from, to }];
   });
 
-  return [...fromInspections, ...fromPours];
+  // An inspection whose remark names a report opens it too: one delivery, one story.
+  const fromRemarks = register.existing.flatMap((detail): RecordLink[] => {
+    const ncr = ncrs.find((each) => detail.comment?.includes(each.ref));
+    const inspection = inspections.find((each) => each.id === detail.inspection);
+    const to = ncr ? ncrRecord(ncr.id) : null;
+    if (!inspection || !to) return [];
+    const slug = inspection.id.startsWith('mir-') ? 'material-inspections' : 'inspections';
+    return [
+      {
+        from: {
+          ref: `quality-safety/${slug}/${inspection.id}`,
+          title: {
+            en: `${inspection.number} ${inspection.title}`,
+            ar: `${inspection.number} ${arabicTitle(inspection.id)}`,
+          },
+        },
+        to,
+      },
+    ];
+  });
+
+  return [...fromInspections, ...fromPours, ...fromRemarks];
 }

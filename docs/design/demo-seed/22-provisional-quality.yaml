@@ -13,7 +13,7 @@
 provisional_quality:
   ncrs:
     - id: 'ncr-301'
-      ref: 'NCR-LH-0001'
+      ref: 'NCR-LH-0013'
       source_kind: 'wir'
       source: 'inspections:wir-203'
       category: 'workmanship'
@@ -40,7 +40,7 @@ provisional_quality:
       disposition: 'rework'
       closed_day: null
     - id: 'ncr-302'
-      ref: 'NCR-LH-0002'
+      ref: 'NCR-LH-0003'
       source_kind: 'audit'
       source: null
       category: 'workmanship'
@@ -67,7 +67,7 @@ provisional_quality:
       disposition: 'rework'
       closed_day: -22
     - id: 'ncr-303'
-      ref: 'NCR-LH-0003'
+      ref: 'NCR-LH-0005'
       source_kind: 'audit'
       source: null
       category: 'workmanship'
@@ -94,12 +94,12 @@ provisional_quality:
       disposition: 'rework'
       closed_day: -18
     - id: 'ncr-304'
-      ref: 'NCR-LH-0004'
+      ref: 'NCR-LH-0014'
       source_kind: 'audit'
       source: null
       category: 'material'
       severity: 'minor'
-      description: 'About one length in ten of the DN100 chilled water pipe delivery arrived without end caps and has dirt inside.'
+      description: 'About one length in ten of the DN100 chilled water pipe delivery arrived without end caps and has dirt inside. Seen in the site store before the material inspection MIR-LH-301, which is booked to check all 420 m; the pipes stay quarantined until then.'
       location: 'Site store, L1'
       responsible_company: 'sup-copperleaf-pipes'
       contract: null
@@ -121,7 +121,7 @@ provisional_quality:
       disposition: null
       closed_day: null
     - id: 'ncr-305'
-      ref: 'NCR-LH-0005'
+      ref: 'NCR-LH-0002'
       source_kind: 'wir'
       source: 'inspections:wir-166'
       category: 'workmanship'
@@ -202,7 +202,7 @@ provisional_quality:
       disposition: null
       closed_day: null
     - id: 'ncr-308'
-      ref: 'NCR-LH-0008'
+      ref: 'NCR-LH-0011'
       source_kind: 'wir'
       source: 'inspections:wir-189'
       category: 'coordination'
@@ -229,7 +229,7 @@ provisional_quality:
       disposition: null
       closed_day: null
     - id: 'ncr-309'
-      ref: 'NCR-LH-0009'
+      ref: 'NCR-LH-0008'
       source_kind: 'wir'
       source: 'inspections:wir-181'
       category: 'workmanship'
@@ -283,12 +283,12 @@ provisional_quality:
       disposition: 'reject'
       closed_day: null
     - id: 'ncr-311'
-      ref: 'NCR-LH-0011'
+      ref: 'NCR-LH-0009'
       source_kind: 'audit'
       source: null
       category: 'housekeeping'
       severity: 'minor'
-      description: 'Cement bags stored directly on the ground beside the hoist, some already hardened.'
+      description: 'Cement bags stored directly on the ground beside the hoist, some already hardened. The hardened bags are rejected and removed from site; the rest are restacked on pallets.'
       location: 'Ground floor hoist area'
       responsible_company: 'gc-ironbark'
       contract: 'con-main'
@@ -307,7 +307,7 @@ provisional_quality:
       no_contract_reason: null
       cost_decided_by: 'u-mei'
       closed_by: null
-      disposition: 'use_as_is'
+      disposition: 'reject'
       closed_day: null
     - id: 'ncr-312'
       ref: 'NCR-LH-0012'
@@ -336,6 +336,60 @@ provisional_quality:
       closed_by: null
       disposition: 'rework'
       closed_day: null
+    - id: 'ncr-313'
+      ref: 'NCR-LH-0004'
+      source_kind: 'audit'
+      source: null
+      category: 'material'
+      severity: 'major'
+      description: 'CUB-LH-005: 28-day cube results of the L8 columns are below the required 50 MPa. Cores were taken and assessed by the structural consultant, who accepted the columns as built.'
+      location: 'L8 columns'
+      responsible_company: 'gc-ironbark'
+      contract: 'con-main'
+      issuer_company: 'sup-keystone'
+      raised_by: 'u-salma'
+      status: 'closed'
+      reinspection: 'passed'
+      raised_day: -38
+      due_day: -24
+      causes_delay: false
+      delay_days_estimate: null
+      affected_work_package: null
+      cost_state: 'decided'
+      has_cost: false
+      no_contract_basis: null
+      no_contract_reason: null
+      cost_decided_by: 'u-mei'
+      closed_by: 'u-ibrahim'
+      disposition: 'use_as_is'
+      closed_day: -18
+    - id: 'ncr-314'
+      ref: 'NCR-LH-0001'
+      source_kind: 'audit'
+      source: null
+      category: 'workmanship'
+      severity: 'major'
+      description: 'L3 slab before casting: top bars at grid C at 250 mm spacing where the drawing shows 200 mm, and spacers missing along the east edge. The pour was held.'
+      location: 'L3 slab'
+      responsible_company: 'gc-ironbark'
+      contract: 'con-main'
+      issuer_company: 'sup-keystone'
+      raised_by: 'u-salma'
+      status: 'closed'
+      reinspection: 'passed'
+      raised_day: -122
+      due_day: -119
+      causes_delay: false
+      delay_days_estimate: null
+      affected_work_package: null
+      cost_state: 'decided'
+      has_cost: false
+      no_contract_basis: null
+      no_contract_reason: null
+      cost_decided_by: 'u-mei'
+      closed_by: 'u-ibrahim'
+      disposition: 'rework'
+      closed_day: -117
   ncr_costs:
     - id: 'ncrc-302'
       ncr: 'ncr-302'
@@ -369,7 +423,21 @@ provisional_quality:
       ncr: 'ncr-311'
       contract: 'con-main'
       backcharge_decision: 'none_required'
+      no_backcharge_basis: 'rejected'
+      estimated_cost_aed: null
+      visible_to: 'contract_parties_only'
+    - id: 'ncrc-313'
+      ncr: 'ncr-313'
+      contract: 'con-main'
+      backcharge_decision: 'none_required'
       no_backcharge_basis: 'accepted_as_is'
+      estimated_cost_aed: null
+      visible_to: 'contract_parties_only'
+    - id: 'ncrc-314'
+      ncr: 'ncr-314'
+      contract: 'con-main'
+      backcharge_decision: 'none_required'
+      no_backcharge_basis: 'rework_at_own_cost'
       estimated_cost_aed: null
       visible_to: 'contract_parties_only'
 # The quality register behind the showcase screens: inspections beside those of 04-operations.yaml (details of those are under
@@ -542,6 +610,7 @@ provisional_quality_register:
       outcome: 'pass'
       requested_day: -94
       scheduled_day: -92
+      booked_time: '08:00'
       requested_by: 'u-dina'
       inspector: 'u-salma'
       company: 'gc-ironbark'
@@ -549,7 +618,7 @@ provisional_quality_register:
       floor: 'L6'
       zone: 'Tower core walls'
       zone_ar: 'جدران قلب البرج'
-      drawing: 'documents:doc-str-301'
+      drawing: 'documents:doc-str-cw-401-a'
       checklist: 'chk-rebar'
       failed_items: []
       comment: null
@@ -572,6 +641,7 @@ provisional_quality_register:
       outcome: 'pass'
       requested_day: -90
       scheduled_day: -88
+      booked_time: '09:00'
       requested_by: 'u-dina'
       inspector: 'u-salma'
       company: 'gc-ironbark'
@@ -579,7 +649,7 @@ provisional_quality_register:
       floor: 'L6'
       zone: 'Slab, full floor'
       zone_ar: 'البلاطة كاملة'
-      drawing: 'documents:doc-str-501'
+      drawing: 'documents:doc-str-sl-302-a'
       checklist: 'chk-concrete'
       failed_items: []
       comment: null
@@ -602,6 +672,7 @@ provisional_quality_register:
       outcome: 'pass_with_comments'
       requested_day: -82
       scheduled_day: -80
+      booked_time: '10:30'
       requested_by: 'u-dina'
       inspector: 'u-salma'
       company: 'gc-ironbark'
@@ -609,7 +680,7 @@ provisional_quality_register:
       floor: 'L7'
       zone: 'Slab, zone A'
       zone_ar: 'البلاطة، المنطقة أ'
-      drawing: 'documents:doc-str-301'
+      drawing: 'documents:doc-str-sl-302-a'
       checklist: 'chk-rebar'
       failed_items:
         - 1
@@ -633,6 +704,7 @@ provisional_quality_register:
       outcome: 'pass'
       requested_day: -78
       scheduled_day: -76
+      booked_time: '13:30'
       requested_by: 'u-dina'
       inspector: 'u-salma'
       company: 'gc-ironbark'
@@ -640,7 +712,7 @@ provisional_quality_register:
       floor: 'L7'
       zone: 'Slab, full floor'
       zone_ar: 'البلاطة كاملة'
-      drawing: 'documents:doc-str-501'
+      drawing: 'documents:doc-str-sl-302-a'
       checklist: 'chk-concrete'
       failed_items: []
       comment: null
@@ -663,6 +735,7 @@ provisional_quality_register:
       outcome: 'pass'
       requested_day: -72
       scheduled_day: -70
+      booked_time: '15:00'
       requested_by: 'u-dina'
       inspector: 'u-salma'
       company: 'gc-ironbark'
@@ -670,7 +743,7 @@ provisional_quality_register:
       floor: 'L8'
       zone: 'Columns and core'
       zone_ar: 'الأعمدة والقلب'
-      drawing: 'documents:doc-str-301'
+      drawing: 'documents:doc-str-co-201-b'
       checklist: 'chk-rebar'
       failed_items: []
       comment: null
@@ -693,6 +766,7 @@ provisional_quality_register:
       outcome: 'fail'
       requested_day: -68
       scheduled_day: -66
+      booked_time: '08:00'
       requested_by: 'u-dina'
       inspector: 'u-salma'
       company: 'gc-ironbark'
@@ -700,7 +774,7 @@ provisional_quality_register:
       floor: 'L8'
       zone: 'Columns'
       zone_ar: 'الأعمدة'
-      drawing: 'documents:doc-str-501'
+      drawing: 'documents:doc-str-co-201-b'
       checklist: 'chk-concrete'
       failed_items:
         - 3
@@ -724,6 +798,7 @@ provisional_quality_register:
       outcome: 'fail'
       requested_day: -60
       scheduled_day: -58
+      booked_time: '09:00'
       requested_by: 'u-dina'
       inspector: 'u-salma'
       company: 'gc-ironbark'
@@ -731,7 +806,7 @@ provisional_quality_register:
       floor: 'L9'
       zone: 'Slab, full floor'
       zone_ar: 'البلاطة كاملة'
-      drawing: 'documents:doc-str-301'
+      drawing: 'documents:doc-str-sl-302-a'
       checklist: 'chk-rebar'
       failed_items:
         - 2
@@ -756,6 +831,7 @@ provisional_quality_register:
       outcome: 'pass'
       requested_day: -57
       scheduled_day: -55
+      booked_time: '10:30'
       requested_by: 'u-dina'
       inspector: 'u-salma'
       company: 'gc-ironbark'
@@ -763,7 +839,7 @@ provisional_quality_register:
       floor: 'L9'
       zone: 'Slab, full floor'
       zone_ar: 'البلاطة كاملة'
-      drawing: 'documents:doc-str-301'
+      drawing: 'documents:doc-str-sl-302-a'
       checklist: 'chk-rebar'
       failed_items: []
       comment: null
@@ -786,6 +862,7 @@ provisional_quality_register:
       outcome: 'pass'
       requested_day: -54
       scheduled_day: -52
+      booked_time: '13:30'
       requested_by: 'u-dina'
       inspector: 'u-salma'
       company: 'gc-ironbark'
@@ -793,7 +870,7 @@ provisional_quality_register:
       floor: 'L9'
       zone: 'Slab, full floor'
       zone_ar: 'البلاطة كاملة'
-      drawing: 'documents:doc-str-501'
+      drawing: 'documents:doc-str-sl-302-a'
       checklist: 'chk-concrete'
       failed_items: []
       comment: null
@@ -816,6 +893,7 @@ provisional_quality_register:
       outcome: 'pass'
       requested_day: -50
       scheduled_day: -48
+      booked_time: '15:00'
       requested_by: 'u-dina'
       inspector: 'u-salma'
       company: 'gc-ironbark'
@@ -846,14 +924,15 @@ provisional_quality_register:
       outcome: 'pass'
       requested_day: -47
       scheduled_day: -45
+      booked_time: '08:00'
       requested_by: 'u-tomas'
-      inspector: 'u-salma'
+      inspector: 'u-corin'
       company: 'dom-bluewren-plumbing'
       work_package: 'wp-mep-first-fix'
       floor: 'L3'
       zone: 'Riser and toilets'
       zone_ar: 'المنور ودورات المياه'
-      drawing: 'documents:doc-arc-sd-501'
+      drawing: 'documents:doc-mep-pl-003-a'
       checklist: 'chk-plumbing'
       failed_items: []
       comment: null
@@ -876,6 +955,7 @@ provisional_quality_register:
       outcome: 'pass'
       requested_day: -42
       scheduled_day: -40
+      booked_time: '09:00'
       requested_by: 'u-dina'
       inspector: 'u-salma'
       company: 'gc-ironbark'
@@ -883,7 +963,7 @@ provisional_quality_register:
       floor: 'L10'
       zone: 'Slab, full floor'
       zone_ar: 'البلاطة كاملة'
-      drawing: 'documents:doc-str-501'
+      drawing: 'documents:doc-str-sl-302-a'
       checklist: 'chk-concrete'
       failed_items: []
       comment: null
@@ -906,6 +986,7 @@ provisional_quality_register:
       outcome: 'pass'
       requested_day: -40
       scheduled_day: -38
+      booked_time: '10:30'
       requested_by: 'u-dina'
       inspector: 'u-salma'
       company: 'dom-glasswing-facade'
@@ -936,14 +1017,15 @@ provisional_quality_register:
       outcome: 'pass'
       requested_day: -38
       scheduled_day: -36
+      booked_time: '13:30'
       requested_by: 'u-tomas'
-      inspector: 'u-salma'
+      inspector: 'u-corin'
       company: 'mep-palmcool'
       work_package: 'wp-mep-first-fix'
       floor: 'L5'
       zone: 'Apartments, east wing'
       zone_ar: 'شقق الجناح الشرقي'
-      drawing: 'documents:doc-elv-cctv-301'
+      drawing: 'documents:doc-mep-el-101-a'
       checklist: 'chk-electrical'
       failed_items: []
       comment: null
@@ -966,6 +1048,7 @@ provisional_quality_register:
       outcome: 'pass_with_comments'
       requested_day: -36
       scheduled_day: -34
+      booked_time: '15:00'
       requested_by: 'u-dina'
       inspector: 'u-salma'
       company: 'gc-ironbark'
@@ -997,14 +1080,15 @@ provisional_quality_register:
       outcome: 'fail'
       requested_day: -34
       scheduled_day: -32
+      booked_time: '08:00'
       requested_by: 'u-tomas'
-      inspector: 'u-salma'
+      inspector: 'u-corin'
       company: 'dom-bluewren-plumbing'
       work_package: 'wp-mep-first-fix'
       floor: 'L4'
       zone: 'Riser and toilets'
       zone_ar: 'المنور ودورات المياه'
-      drawing: 'documents:doc-arc-sd-501'
+      drawing: 'documents:doc-mep-pl-001-b'
       checklist: 'chk-plumbing'
       failed_items:
         - 1
@@ -1029,6 +1113,7 @@ provisional_quality_register:
       outcome: 'pass'
       requested_day: -32
       scheduled_day: -30
+      booked_time: '09:00'
       requested_by: 'u-dina'
       inspector: 'u-salma'
       company: 'dom-tidemark-wp'
@@ -1036,7 +1121,7 @@ provisional_quality_register:
       floor: 'L5'
       zone: 'Wet areas'
       zone_ar: 'المناطق الرطبة'
-      drawing: 'documents:doc-arc-sd-501'
+      drawing: null
       checklist: 'chk-waterproofing'
       failed_items: []
       comment: null
@@ -1059,14 +1144,15 @@ provisional_quality_register:
       outcome: 'pass'
       requested_day: -30
       scheduled_day: -28
+      booked_time: '10:30'
       requested_by: 'u-tomas'
-      inspector: 'u-salma'
+      inspector: 'u-corin'
       company: 'dom-quillon-hvac'
       work_package: 'wp-mep-first-fix'
       floor: 'L5'
       zone: 'Corridor'
       zone_ar: 'الممر'
-      drawing: 'documents:doc-mep-hvac-220'
+      drawing: 'documents:doc-mep-ac-101-a'
       checklist: 'chk-duct'
       failed_items: []
       comment: null
@@ -1089,14 +1175,15 @@ provisional_quality_register:
       outcome: 'pass'
       requested_day: -29
       scheduled_day: -27
+      booked_time: '13:30'
       requested_by: 'u-tomas'
-      inspector: 'u-salma'
+      inspector: 'u-corin'
       company: 'dom-bluewren-plumbing'
       work_package: 'wp-mep-first-fix'
       floor: 'L4'
       zone: 'Riser and toilets'
       zone_ar: 'المنور ودورات المياه'
-      drawing: 'documents:doc-arc-sd-501'
+      drawing: 'documents:doc-mep-pl-001-b'
       checklist: 'chk-plumbing'
       failed_items: []
       comment: null
@@ -1119,6 +1206,7 @@ provisional_quality_register:
       outcome: 'fail'
       requested_day: -26
       scheduled_day: -24
+      booked_time: '15:00'
       requested_by: 'u-dina'
       inspector: 'u-salma'
       company: 'dom-glasswing-facade'
@@ -1150,6 +1238,7 @@ provisional_quality_register:
       outcome: 'fail'
       requested_day: -24
       scheduled_day: -22
+      booked_time: '08:00'
       requested_by: 'u-dina'
       inspector: 'u-salma'
       company: 'dom-tidemark-wp'
@@ -1157,7 +1246,7 @@ provisional_quality_register:
       floor: 'P1'
       zone: 'Podium planters'
       zone_ar: 'أحواض زراعة البوديوم'
-      drawing: 'documents:doc-arc-sd-501'
+      drawing: null
       checklist: 'chk-waterproofing'
       failed_items:
         - 1
@@ -1182,14 +1271,15 @@ provisional_quality_register:
       outcome: 'pass_with_comments'
       requested_day: -22
       scheduled_day: -20
+      booked_time: '09:00'
       requested_by: 'u-tomas'
-      inspector: 'u-salma'
+      inspector: 'u-corin'
       company: 'mep-palmcool'
       work_package: 'wp-mep-first-fix'
       floor: 'L7'
       zone: 'Corridor'
       zone_ar: 'الممر'
-      drawing: 'documents:doc-elv-cctv-301'
+      drawing: 'documents:doc-mep-el-101-a'
       checklist: 'chk-electrical'
       failed_items:
         - 3
@@ -1213,6 +1303,7 @@ provisional_quality_register:
       outcome: 'pass'
       requested_day: -20
       scheduled_day: -18
+      booked_time: '10:30'
       requested_by: 'u-dina'
       inspector: 'u-salma'
       company: 'gc-ironbark'
@@ -1243,6 +1334,7 @@ provisional_quality_register:
       outcome: 'pass_with_comments'
       requested_day: -18
       scheduled_day: -16
+      booked_time: '13:30'
       requested_by: 'u-dina'
       inspector: 'u-salma'
       company: 'dom-meadowlark-ceilings'
@@ -1250,7 +1342,7 @@ provisional_quality_register:
       floor: 'L4'
       zone: 'Corridor'
       zone_ar: 'الممر'
-      drawing: 'documents:doc-arc-rcp-210'
+      drawing: null
       checklist: 'chk-ceiling'
       failed_items:
         - 1
@@ -1274,6 +1366,7 @@ provisional_quality_register:
       outcome: 'pass_with_comments'
       requested_day: -17
       scheduled_day: -15
+      booked_time: '15:00'
       requested_by: 'u-dina'
       inspector: 'u-salma'
       company: 'gc-ironbark'
@@ -1281,7 +1374,7 @@ provisional_quality_register:
       floor: 'L3'
       zone: 'Mock-up apartment'
       zone_ar: 'الشقة النموذجية'
-      drawing: 'documents:doc-arc-sd-501'
+      drawing: 'documents:doc-arc-fl-220-a'
       checklist: 'chk-tiling'
       failed_items:
         - 2
@@ -1305,14 +1398,15 @@ provisional_quality_register:
       outcome: 'pass'
       requested_day: -16
       scheduled_day: -14
+      booked_time: '08:00'
       requested_by: 'u-tomas'
-      inspector: 'u-salma'
+      inspector: 'u-corin'
       company: 'mep-palmcool'
       work_package: 'wp-mep-first-fix'
       floor: 'B1'
       zone: 'Main switch room'
       zone_ar: 'غرفة التوزيع الرئيسية'
-      drawing: 'documents:doc-elv-cctv-301'
+      drawing: 'documents:doc-mep-el-002-b'
       checklist: 'chk-electrical'
       failed_items: []
       comment: null
@@ -1335,14 +1429,15 @@ provisional_quality_register:
       outcome: 'pass'
       requested_day: -14
       scheduled_day: -12
+      booked_time: '09:00'
       requested_by: 'u-tomas'
-      inspector: 'u-salma'
+      inspector: 'u-corin'
       company: 'dom-bluewren-plumbing'
       work_package: 'wp-mep-first-fix'
       floor: 'L6'
       zone: 'Riser and toilets'
       zone_ar: 'المنور ودورات المياه'
-      drawing: 'documents:doc-arc-sd-501'
+      drawing: 'documents:doc-mep-pl-001-b'
       checklist: 'chk-plumbing'
       failed_items: []
       comment: null
@@ -1359,12 +1454,13 @@ provisional_quality_register:
       number: 'WIR-LH-188'
       kind: 'work'
       trade: 'facade'
-      title: 'L4 curtain wall panels, south'
-      title_ar: 'ألواح الحائط الستائري الجنوبية في الطابق الرابع'
+      title: 'L4 glazed bays, south'
+      title_ar: 'الفتحات الزجاجية بالطابق الرابع، الجهة الجنوبية'
       status: 'closed'
       outcome: 'pass'
       requested_day: -13
       scheduled_day: -11
+      booked_time: '10:30'
       requested_by: 'u-dina'
       inspector: 'u-salma'
       company: 'dom-glasswing-facade'
@@ -1395,14 +1491,15 @@ provisional_quality_register:
       outcome: 'fail'
       requested_day: -11
       scheduled_day: -9
+      booked_time: '13:30'
       requested_by: 'u-tomas'
-      inspector: 'u-salma'
+      inspector: 'u-corin'
       company: 'dom-quillon-hvac'
       work_package: 'wp-mep-first-fix'
       floor: 'L7'
       zone: 'Corridor'
       zone_ar: 'الممر'
-      drawing: 'documents:doc-mep-hvac-220'
+      drawing: 'documents:doc-mep-ac-101-a'
       checklist: 'chk-duct'
       failed_items:
         - 3
@@ -1424,8 +1521,9 @@ provisional_quality_register:
       title_ar: 'طابوق ردهة الطابق العاشر'
       status: 'inspected'
       outcome: 'pass'
-      requested_day: -5
+      requested_day: -4
       scheduled_day: -3
+      booked_time: '15:00'
       requested_by: 'u-dina'
       inspector: 'u-salma'
       company: 'gc-ironbark'
@@ -1433,7 +1531,7 @@ provisional_quality_register:
       floor: 'L10'
       zone: 'Core and lobby'
       zone_ar: 'القلب والردهة'
-      drawing: 'documents:doc-arc-ga-101'
+      drawing: null
       checklist: 'chk-blockwork'
       failed_items: []
       comment: null
@@ -1456,14 +1554,15 @@ provisional_quality_register:
       outcome: 'pass'
       requested_day: -3
       scheduled_day: -1
+      booked_time: '08:00'
       requested_by: 'u-tomas'
-      inspector: 'u-salma'
+      inspector: 'u-corin'
       company: 'dom-bluewren-plumbing'
       work_package: 'wp-mep-first-fix'
       floor: 'L7'
       zone: 'Riser and toilets'
       zone_ar: 'المنور ودورات المياه'
-      drawing: 'documents:doc-arc-sd-501'
+      drawing: 'documents:doc-mep-pl-001-b'
       checklist: 'chk-plumbing'
       failed_items: []
       comment: null
@@ -1486,14 +1585,15 @@ provisional_quality_register:
       outcome: null
       requested_day: -2
       scheduled_day: 0
+      booked_time: '09:00'
       requested_by: 'u-tomas'
-      inspector: 'u-salma'
+      inspector: 'u-corin'
       company: 'mep-palmcool'
       work_package: 'wp-mep-first-fix'
       floor: 'L8'
       zone: 'Apartments, west wing'
       zone_ar: 'شقق الجناح الغربي'
-      drawing: 'documents:doc-elv-cctv-301'
+      drawing: 'documents:doc-mep-el-101-a'
       checklist: 'chk-electrical'
       failed_items: []
       comment: null
@@ -1516,6 +1616,7 @@ provisional_quality_register:
       outcome: null
       requested_day: -2
       scheduled_day: 0
+      booked_time: '10:30'
       requested_by: 'u-dina'
       inspector: 'u-salma'
       company: 'dom-tidemark-wp'
@@ -1523,7 +1624,7 @@ provisional_quality_register:
       floor: 'Roof'
       zone: 'Roof plant area'
       zone_ar: 'منطقة معدات السطح'
-      drawing: 'documents:doc-arc-sd-501'
+      drawing: 'documents:doc-mep-pl-201-a'
       checklist: 'chk-waterproofing'
       failed_items: []
       comment: null
@@ -1544,8 +1645,9 @@ provisional_quality_register:
       title_ar: 'أقواس واجهة الطابق السابع الشمالية'
       status: 'scheduled'
       outcome: null
-      requested_day: -1
+      requested_day: -2
       scheduled_day: 1
+      booked_time: '13:30'
       requested_by: 'u-dina'
       inspector: 'u-salma'
       company: 'dom-glasswing-facade'
@@ -1576,6 +1678,7 @@ provisional_quality_register:
       outcome: null
       requested_day: -1
       scheduled_day: 3
+      booked_time: '15:00'
       requested_by: 'u-dina'
       inspector: 'u-salma'
       company: 'gc-ironbark'
@@ -1583,7 +1686,7 @@ provisional_quality_register:
       floor: 'L3'
       zone: 'Mock-up apartment'
       zone_ar: 'الشقة النموذجية'
-      drawing: 'documents:doc-arc-sd-501'
+      drawing: 'documents:doc-arc-fl-220-a'
       checklist: 'chk-tiling'
       failed_items: []
       comment: null
@@ -1606,14 +1709,15 @@ provisional_quality_register:
       outcome: null
       requested_day: -1
       scheduled_day: 4
+      booked_time: '08:00'
       requested_by: 'u-tomas'
-      inspector: 'u-salma'
+      inspector: 'u-corin'
       company: 'dom-quillon-hvac'
       work_package: 'wp-mep-first-fix'
       floor: 'L8'
       zone: 'Corridor'
       zone_ar: 'الممر'
-      drawing: 'documents:doc-mep-hvac-220'
+      drawing: 'documents:doc-mep-ac-101-a'
       checklist: 'chk-duct'
       failed_items: []
       comment: null
@@ -1636,6 +1740,7 @@ provisional_quality_register:
       outcome: null
       requested_day: -1
       scheduled_day: null
+      booked_time: null
       requested_by: 'u-dina'
       inspector: 'u-salma'
       company: 'gc-ironbark'
@@ -1643,7 +1748,7 @@ provisional_quality_register:
       floor: 'L10'
       zone: 'Apartments'
       zone_ar: 'الشقق'
-      drawing: 'documents:doc-arc-ga-101'
+      drawing: null
       checklist: 'chk-blockwork'
       failed_items: []
       comment: null
@@ -1666,14 +1771,15 @@ provisional_quality_register:
       outcome: null
       requested_day: -1
       scheduled_day: null
+      booked_time: null
       requested_by: 'u-tomas'
-      inspector: 'u-salma'
+      inspector: 'u-corin'
       company: 'dom-bluewren-plumbing'
       work_package: 'wp-mep-first-fix'
       floor: 'L8'
       zone: 'Riser and toilets'
       zone_ar: 'المنور ودورات المياه'
-      drawing: 'documents:doc-arc-sd-501'
+      drawing: 'documents:doc-mep-pl-001-b'
       checklist: 'chk-plumbing'
       failed_items: []
       comment: null
@@ -1696,6 +1802,7 @@ provisional_quality_register:
       outcome: 'pass'
       requested_day: -96
       scheduled_day: -95
+      booked_time: '13:30'
       requested_by: 'u-dina'
       inspector: 'u-salma'
       company: 'gc-ironbark'
@@ -1715,17 +1822,18 @@ provisional_quality_register:
       delivery_note_no: 'DN-SS-0611'
       quantity: 40
       unit: 'drum'
-      submittal: null
+      submittal: 'submittals:sub-017'
     - id: 'mir-281'
       number: 'MIR-LH-281'
       kind: 'material'
       trade: 'material'
-      title: 'Concrete blocks, 200 mm delivery'
-      title_ar: 'توريد طابوق خرساني 200 مم'
+      title: 'Reinforcement couplers delivery'
+      title_ar: 'توريد وصلات حديد التسليح'
       status: 'closed'
       outcome: 'pass'
       requested_day: -64
       scheduled_day: -63
+      booked_time: '15:00'
       requested_by: 'u-dina'
       inspector: 'u-salma'
       company: 'gc-ironbark'
@@ -1738,14 +1846,14 @@ provisional_quality_register:
       failed_items: []
       comment: null
       comment_ar: null
-      material: 'Concrete blocks, 200 mm'
-      material_ar: 'طابوق خرساني 200 مم'
+      material: 'Reinforcement couplers'
+      material_ar: 'وصلات حديد التسليح'
       supplier_company: 'sup-sandridge-steel'
       delivery: null
       delivery_note_no: 'DN-SS-0644'
       quantity: 8400
       unit: 'nos'
-      submittal: null
+      submittal: 'submittals:sub-012'
     - id: 'mir-282'
       number: 'MIR-LH-282'
       kind: 'material'
@@ -1756,6 +1864,7 @@ provisional_quality_register:
       outcome: 'pass'
       requested_day: -62
       scheduled_day: -61
+      booked_time: '08:00'
       requested_by: 'u-dina'
       inspector: 'u-salma'
       company: 'gc-ironbark'
@@ -1780,12 +1889,13 @@ provisional_quality_register:
       number: 'MIR-LH-283'
       kind: 'material'
       trade: 'material'
-      title: 'Waterproofing membrane rolls delivery'
-      title_ar: 'توريد لفائف غشاء العزل'
+      title: 'Precast lintels delivery'
+      title_ar: 'توريد أعتاب خرسانية مسبقة الصب'
       status: 'closed'
       outcome: 'pass'
       requested_day: -48
       scheduled_day: -47
+      booked_time: '09:00'
       requested_by: 'u-dina'
       inspector: 'u-salma'
       company: 'gc-ironbark'
@@ -1798,8 +1908,8 @@ provisional_quality_register:
       failed_items: []
       comment: null
       comment_ar: null
-      material: 'Waterproofing membrane rolls'
-      material_ar: 'لفائف غشاء العزل'
+      material: 'Precast concrete lintels'
+      material_ar: 'أعتاب خرسانية مسبقة الصب'
       supplier_company: 'sup-coral-boards'
       delivery: null
       delivery_note_no: 'DN-CB-1180'
@@ -1810,14 +1920,15 @@ provisional_quality_register:
       number: 'MIR-LH-284'
       kind: 'material'
       trade: 'material'
-      title: 'PPR water pipes and fittings delivery'
-      title_ar: 'توريد أنابيب وقطع PPR للتغذية'
+      title: 'uPVC drainage pipes and fittings delivery'
+      title_ar: 'توريد أنابيب صرف بلاستيكية ولوازمها'
       status: 'closed'
       outcome: 'pass'
       requested_day: -45
       scheduled_day: -44
+      booked_time: '10:30'
       requested_by: 'u-tomas'
-      inspector: 'u-salma'
+      inspector: 'u-corin'
       company: 'mep-palmcool'
       work_package: 'wp-mep-first-fix'
       floor: 'L1'
@@ -1828,14 +1939,14 @@ provisional_quality_register:
       failed_items: []
       comment: null
       comment_ar: null
-      material: 'PPR water pipes and fittings'
-      material_ar: 'أنابيب وقطع PPR للتغذية'
+      material: 'uPVC drainage pipes and fittings'
+      material_ar: 'أنابيب صرف بلاستيكية ولوازمها'
       supplier_company: 'sup-copperleaf-pipes'
       delivery: null
       delivery_note_no: 'DN-CP-1932'
       quantity: 1600
       unit: 'm'
-      submittal: null
+      submittal: 'submittals:sub-114'
     - id: 'mir-285'
       number: 'MIR-LH-285'
       kind: 'material'
@@ -1846,8 +1957,9 @@ provisional_quality_register:
       outcome: 'pass'
       requested_day: -42
       scheduled_day: -41
+      booked_time: '13:30'
       requested_by: 'u-tomas'
-      inspector: 'u-salma'
+      inspector: 'u-corin'
       company: 'mep-palmcool'
       work_package: 'wp-mep-first-fix'
       floor: 'L1'
@@ -1876,8 +1988,9 @@ provisional_quality_register:
       outcome: 'fail'
       requested_day: -34
       scheduled_day: -33
+      booked_time: '15:00'
       requested_by: 'u-tomas'
-      inspector: 'u-salma'
+      inspector: 'u-corin'
       company: 'mep-palmcool'
       work_package: 'wp-mep-first-fix'
       floor: 'L1'
@@ -1901,12 +2014,13 @@ provisional_quality_register:
       number: 'MIR-LH-287'
       kind: 'material'
       trade: 'material'
-      title: 'Curtain wall brackets, batch 1 delivery'
-      title_ar: 'توريد كتائف الحائط الستائري، الدفعة 1'
+      title: 'Glazed bay brackets, batch 1 delivery'
+      title_ar: 'توريد كتائف الفتحات الزجاجية، الدفعة 1'
       status: 'closed'
       outcome: 'pass'
       requested_day: -32
       scheduled_day: -31
+      booked_time: '08:00'
       requested_by: 'u-dina'
       inspector: 'u-salma'
       company: 'gc-ironbark'
@@ -1919,14 +2033,14 @@ provisional_quality_register:
       failed_items: []
       comment: null
       comment_ar: null
-      material: 'Curtain wall brackets, batch 1'
-      material_ar: 'كتائف الحائط الستائري، الدفعة 1'
+      material: 'Glazed bay brackets, batch 1'
+      material_ar: 'كتائف الفتحات الزجاجية، الدفعة 1'
       supplier_company: 'sup-sandridge-steel'
       delivery: null
       delivery_note_no: 'DN-SS-0790'
       quantity: 640
       unit: 'nos'
-      submittal: 'submittals:sub-008'
+      submittal: 'submittals:sub-117'
     - id: 'mir-288'
       number: 'MIR-LH-288'
       kind: 'material'
@@ -1937,6 +2051,7 @@ provisional_quality_register:
       outcome: 'pass_with_comments'
       requested_day: -26
       scheduled_day: -25
+      booked_time: '09:00'
       requested_by: 'u-dina'
       inspector: 'u-salma'
       company: 'gc-ironbark'
@@ -1957,17 +2072,18 @@ provisional_quality_register:
       delivery_note_no: 'DN-SS-0802'
       quantity: 96
       unit: 'nos'
-      submittal: null
+      submittal: 'submittals:sub-117'
     - id: 'mir-289'
       number: 'MIR-LH-289'
       kind: 'material'
       trade: 'material'
-      title: 'Acoustic plasterboard delivery'
-      title_ar: 'توريد ألواح جبس صوتية'
+      title: 'Cement and masonry sand delivery'
+      title_ar: 'توريد إسمنت ورمل بناء'
       status: 'closed'
       outcome: 'pass'
       requested_day: -24
       scheduled_day: -23
+      booked_time: '10:30'
       requested_by: 'u-dina'
       inspector: 'u-salma'
       company: 'gc-ironbark'
@@ -1980,8 +2096,8 @@ provisional_quality_register:
       failed_items: []
       comment: null
       comment_ar: null
-      material: 'Acoustic plasterboard'
-      material_ar: 'ألواح جبس صوتية'
+      material: 'Cement and masonry sand'
+      material_ar: 'إسمنت ورمل بناء'
       supplier_company: 'sup-coral-boards'
       delivery: null
       delivery_note_no: 'DN-CB-1302'
@@ -1998,6 +2114,7 @@ provisional_quality_register:
       outcome: 'pass'
       requested_day: -20
       scheduled_day: -19
+      booked_time: '13:30'
       requested_by: 'u-dina'
       inspector: 'u-salma'
       company: 'gc-ironbark'
@@ -2022,12 +2139,13 @@ provisional_quality_register:
       number: 'MIR-LH-291'
       kind: 'material'
       trade: 'material'
-      title: 'Bathroom wall tiles delivery'
-      title_ar: 'توريد بلاط جدران الحمامات'
+      title: 'Porcelain floor tiles delivery'
+      title_ar: 'توريد بلاط أرضيات بورسلان 600 × 600'
       status: 'inspected'
       outcome: 'fail'
       requested_day: -14
       scheduled_day: -13
+      booked_time: '15:00'
       requested_by: 'u-dina'
       inspector: 'u-salma'
       company: 'gc-ironbark'
@@ -2041,26 +2159,27 @@ provisional_quality_register:
         - 1
       comment: 'Shade differs from the approved sample.'
       comment_ar: 'درجة اللون تختلف عن العينة المعتمدة.'
-      material: 'Bathroom wall tiles'
-      material_ar: 'بلاط جدران الحمامات'
+      material: 'Porcelain floor tiles 600 x 600'
+      material_ar: 'بلاط أرضيات بورسلان 600 × 600'
       supplier_company: 'sup-coral-boards'
       delivery: null
       delivery_note_no: 'DN-CB-1340'
       quantity: 1100
       unit: 'm2'
-      submittal: null
+      submittal: 'submittals:sub-019'
     - id: 'mir-292'
       number: 'MIR-LH-292'
       kind: 'material'
       trade: 'material'
-      title: 'Pipe insulation delivery'
-      title_ar: 'توريد عزل الأنابيب'
+      title: 'Pipe supports and hangers delivery'
+      title_ar: 'توريد حوامل وعلاقات الأنابيب'
       status: 'closed'
       outcome: 'pass'
       requested_day: -13
       scheduled_day: -12
+      booked_time: '08:00'
       requested_by: 'u-tomas'
-      inspector: 'u-salma'
+      inspector: 'u-corin'
       company: 'mep-palmcool'
       work_package: 'wp-mep-first-fix'
       floor: 'L1'
@@ -2071,26 +2190,27 @@ provisional_quality_register:
       failed_items: []
       comment: null
       comment_ar: null
-      material: 'Pipe insulation'
-      material_ar: 'عزل الأنابيب'
+      material: 'Pipe supports and hangers'
+      material_ar: 'حوامل وعلاقات الأنابيب'
       supplier_company: 'sup-copperleaf-pipes'
       delivery: null
       delivery_note_no: 'DN-CP-2140'
       quantity: 800
       unit: 'm'
-      submittal: 'submittals:sub-005'
+      submittal: null
     - id: 'mir-304'
       number: 'MIR-LH-304'
       kind: 'material'
       trade: 'material'
-      title: 'Fire-rated cable trays delivery'
-      title_ar: 'توريد صواني كابلات مقاومة للحريق'
+      title: 'Sprinkler pipes and fittings delivery'
+      title_ar: 'توريد أنابيب الرشاشات ولوازمها'
       status: 'inspected'
       outcome: 'pass'
       requested_day: -7
       scheduled_day: -6
+      booked_time: '09:00'
       requested_by: 'u-tomas'
-      inspector: 'u-salma'
+      inspector: 'u-corin'
       company: 'mep-palmcool'
       work_package: 'wp-mep-first-fix'
       floor: 'L1'
@@ -2101,26 +2221,27 @@ provisional_quality_register:
       failed_items: []
       comment: null
       comment_ar: null
-      material: 'Fire-rated cable trays'
-      material_ar: 'صواني كابلات مقاومة للحريق'
+      material: 'Sprinkler pipes and fittings'
+      material_ar: 'أنابيب الرشاشات ولوازمها'
       supplier_company: 'sup-tidewater-electrical'
       delivery: null
       delivery_note_no: 'DN-TE-3467'
       quantity: 480
       unit: 'm'
-      submittal: 'submittals:sub-002'
+      submittal: 'submittals:sub-102'
     - id: 'mir-305'
       number: 'MIR-LH-305'
       kind: 'material'
       trade: 'material'
-      title: 'Distribution boards, L2 to L5 delivery'
-      title_ar: 'توريد لوحات التوزيع للطوابق 2 إلى 5'
+      title: 'Main distribution board sections delivery'
+      title_ar: 'توريد أقسام لوحة التوزيع الرئيسية'
       status: 'inspected'
       outcome: 'pass_with_comments'
       requested_day: -5
       scheduled_day: -4
+      booked_time: '10:30'
       requested_by: 'u-tomas'
-      inspector: 'u-salma'
+      inspector: 'u-corin'
       company: 'mep-palmcool'
       work_package: 'wp-mep-first-fix'
       floor: 'L1'
@@ -2132,26 +2253,27 @@ provisional_quality_register:
         - 2
       comment: 'Factory test certificate to follow for two boards.'
       comment_ar: 'شهادة الفحص المصنعي للوحتين لم ترد بعد.'
-      material: 'Distribution boards, L2 to L5'
-      material_ar: 'لوحات التوزيع للطوابق 2 إلى 5'
+      material: 'Main distribution board sections'
+      material_ar: 'أقسام لوحة التوزيع الرئيسية'
       supplier_company: 'sup-tidewater-electrical'
       delivery: null
       delivery_note_no: 'DN-TE-3490'
       quantity: 16
       unit: 'nos'
-      submittal: null
+      submittal: 'submittals:sub-105'
     - id: 'mir-306'
       number: 'MIR-LH-306'
       kind: 'material'
       trade: 'material'
-      title: 'Chilled water valves delivery'
-      title_ar: 'توريد محابس المياه المبردة'
+      title: 'Soil pipe fire collars delivery'
+      title_ar: 'توريد أطواق حريق لأنابيب الصرف'
       status: 'scheduled'
       outcome: null
       requested_day: -1
       scheduled_day: 0
+      booked_time: '13:30'
       requested_by: 'u-tomas'
-      inspector: 'u-salma'
+      inspector: 'u-corin'
       company: 'mep-palmcool'
       work_package: 'wp-mep-first-fix'
       floor: 'L1'
@@ -2162,24 +2284,25 @@ provisional_quality_register:
       failed_items: []
       comment: null
       comment_ar: null
-      material: 'Chilled water valves'
-      material_ar: 'محابس المياه المبردة'
+      material: 'Soil pipe fire collars'
+      material_ar: 'أطواق حريق لأنابيب الصرف'
       supplier_company: 'sup-copperleaf-pipes'
       delivery: null
       delivery_note_no: 'DN-CP-2233'
       quantity: 64
       unit: 'nos'
-      submittal: null
+      submittal: 'submittals:sub-114'
     - id: 'mir-307'
       number: 'MIR-LH-307'
       kind: 'material'
       trade: 'material'
-      title: 'Acoustic ceiling tiles delivery'
-      title_ar: 'توريد بلاطات أسقف صوتية'
+      title: 'Porcelain floor tiles, second batch delivery'
+      title_ar: 'توريد بلاط بورسلان، الدفعة الثانية'
       status: 'scheduled'
       outcome: null
       requested_day: -1
       scheduled_day: 5
+      booked_time: '15:00'
       requested_by: 'u-dina'
       inspector: 'u-salma'
       company: 'gc-ironbark'
@@ -2192,14 +2315,14 @@ provisional_quality_register:
       failed_items: []
       comment: null
       comment_ar: null
-      material: 'Acoustic ceiling tiles'
-      material_ar: 'بلاطات أسقف صوتية'
+      material: 'Porcelain floor tiles, second batch'
+      material_ar: 'بلاط بورسلان، الدفعة الثانية'
       supplier_company: 'sup-coral-boards'
-      delivery: 'deliveries:dl-001'
+      delivery: null
       delivery_note_no: null
       quantity: 1200
       unit: 'm2'
-      submittal: 'submittals:sub-015'
+      submittal: 'submittals:sub-019'
   existing:
     - inspection: 'wir-201'
       trade: 'rebar'
@@ -2207,6 +2330,7 @@ provisional_quality_register:
       company: 'gc-ironbark'
       work_package: 'wp-superstructure'
       requested_day: -8
+      booked_time: '10:30'
       floor: 'Roof'
       zone: 'Roof plant slab'
       zone_ar: 'بلاطة معدات السطح'
@@ -2229,6 +2353,7 @@ provisional_quality_register:
       company: 'gc-ironbark'
       work_package: 'wp-blockwork'
       requested_day: -8
+      booked_time: '13:30'
       floor: 'L8'
       zone: 'Apartments, east wing'
       zone_ar: 'شقق الجناح الشرقي'
@@ -2252,10 +2377,11 @@ provisional_quality_register:
       company: 'dom-tidemark-wp'
       work_package: 'wp-blockwork'
       requested_day: -7
+      booked_time: '15:00'
       floor: 'L9'
       zone: 'Wet areas'
       zone_ar: 'المناطق الرطبة'
-      drawing: 'documents:doc-arc-sd-501'
+      drawing: null
       checklist: 'chk-waterproofing'
       failed_items:
         - 1
@@ -2275,7 +2401,8 @@ provisional_quality_register:
       title_ar: 'فراغ السقف للأعمال الكهروميكانيكية، الطوابق 7 إلى 9'
       company: 'mep-palmcool'
       work_package: 'wp-mep-first-fix'
-      requested_day: -3
+      requested_day: -4
+      booked_time: '08:00'
       floor: 'L7'
       zone: 'Corridor ceiling voids, L7 to L9'
       zone_ar: 'فراغات سقف الممرات من 7 إلى 9'
@@ -2297,11 +2424,12 @@ provisional_quality_register:
       title_ar: 'التمديدات الأولى للكهرباء في الطابق العاشر'
       company: 'mep-palmcool'
       work_package: 'wp-mep-first-fix'
-      requested_day: -2
+      requested_day: -4
+      booked_time: '09:00'
       floor: 'L10'
       zone: 'Apartments'
       zone_ar: 'الشقق'
-      drawing: 'documents:doc-arc-ga-101'
+      drawing: 'documents:doc-mep-el-101-a'
       checklist: 'chk-electrical'
       failed_items: []
       comment: null
@@ -2319,7 +2447,8 @@ provisional_quality_register:
       title_ar: 'تسليح الدروة وبيت المصعد'
       company: 'gc-ironbark'
       work_package: 'wp-superstructure'
-      requested_day: -1
+      requested_day: -4
+      booked_time: null
       floor: 'Roof'
       zone: 'Parapet and lift overrun'
       zone_ar: 'الدروة وبيت المصعد'
@@ -2342,14 +2471,15 @@ provisional_quality_register:
       company: 'mep-palmcool'
       work_package: 'wp-mep-first-fix'
       requested_day: -8
+      booked_time: '13:30'
       floor: 'L1'
       zone: 'Site store'
       zone_ar: 'مخزن الموقع'
       drawing: null
       checklist: 'chk-material'
       failed_items: []
-      comment: null
-      comment_ar: null
+      comment: 'NCR-LH-0014 is open on missing end caps: every length is checked at this inspection.'
+      comment_ar: 'تقرير عدم المطابقة NCR-LH-0014 مفتوح بشأن الأغطية المفقودة: يفحص كل طول في هذا الفحص.'
       material: 'Chilled water pipe DN100'
       material_ar: 'أنابيب المياه المبردة قطر 100 مم'
       supplier_company: 'sup-copperleaf-pipes'
@@ -2363,7 +2493,8 @@ provisional_quality_register:
       title_ar: 'توريد إطارات أبواب الشقق'
       company: 'gc-ironbark'
       work_package: 'wp-finishes'
-      requested_day: -3
+      requested_day: -8
+      booked_time: '15:00'
       floor: 'L1'
       zone: 'Site store'
       zone_ar: 'مخزن الموقع'
@@ -2388,6 +2519,7 @@ provisional_quality_register:
       company: 'gc-ironbark'
       work_package: 'wp-superstructure'
       requested_day: -8
+      booked_time: '08:00'
       floor: 'L1'
       zone: 'Site store'
       zone_ar: 'مخزن الموقع'
@@ -2417,7 +2549,7 @@ provisional_quality_register:
       prevention: 'Corner detail added to the toolbox talk for the crew.'
       prevention_ar: 'إضافة تفصيل الزاوية إلى اجتماع السلامة والجودة للفريق.'
       sketch: 'membrane'
-      drawing: 'documents:doc-arc-sd-501'
+      drawing: null
     - ncr: 'ncr-302'
       title: 'Ceiling hangers spaced too wide, L4'
       title_ar: 'مسافات تعليق السقف واسعة في الطابق الرابع'
@@ -2430,7 +2562,7 @@ provisional_quality_register:
       prevention: 'Only the current revision is issued to the crew.'
       prevention_ar: 'تسليم المراجعة الحالية فقط للفريق.'
       sketch: 'ceiling'
-      drawing: 'documents:doc-arc-rcp-210'
+      drawing: null
     - ncr: 'ncr-303'
       title: 'Wrong washer on facade anchors, L5'
       title_ar: 'وردة خاطئة في مثبتات واجهة الطابق الخامس'
@@ -2447,7 +2579,7 @@ provisional_quality_register:
     - ncr: 'ncr-304'
       title: 'Pipes delivered without end caps'
       title_ar: 'أنابيب مستلمة دون أغطية طرفية'
-      description_ar: 'وصل نحو طول من كل عشرة من أنابيب المياه المبردة قطر 100 مم دون أغطية وبداخله أتربة.'
+      description_ar: 'وصل نحو طول واحد من كل عشرة من أنابيب المياه المبردة قطر 100 مم دون أغطية وبداخله أوساخ. لوحظ ذلك في المخزن قبل فحص المواد MIR-LH-301 المحجوز لفحص كامل الكمية 420 م، وتبقى الأنابيب محجورة حتى ذلك الحين.'
       location_ar: 'مخزن الموقع، الطابق الأول'
       cause: 'The supplier loaded pipes after storage in the open yard.'
       cause_ar: 'حمل المورد الأنابيب بعد تخزينها في ساحة مكشوفة.'
@@ -2469,7 +2601,7 @@ provisional_quality_register:
       prevention: 'Smaller aggregate mix at congested columns and a vibration check.'
       prevention_ar: 'خلطة بركام أصغر للأعمدة المزدحمة وفحص للدمك.'
       sketch: 'honeycomb'
-      drawing: 'documents:doc-str-301'
+      drawing: 'documents:doc-str-co-201-b'
     - ncr: 'ncr-306'
       title: 'Leak in the L4 water supply'
       title_ar: 'تسرب في تغذية الطابق الرابع'
@@ -2482,7 +2614,7 @@ provisional_quality_register:
       prevention: 'Welding times posted at the pipe bench.'
       prevention_ar: 'تعليق أزمنة اللحام عند منضدة الأنابيب.'
       sketch: 'pipe'
-      drawing: 'documents:doc-arc-sd-501'
+      drawing: 'documents:doc-mep-pl-001-b'
     - ncr: 'ncr-307'
       title: 'Fire stop missing at the L6 slab edge'
       title_ar: 'حاجز حريق مفقود عند حافة بلاطة الطابق السادس'
@@ -2508,7 +2640,7 @@ provisional_quality_register:
       prevention: 'Route changes go through the coordination drawing first.'
       prevention_ar: 'أي تغيير في المسار يمر أولا بمخطط التنسيق.'
       sketch: 'duct'
-      drawing: 'documents:doc-mep-hvac-220'
+      drawing: 'documents:doc-mep-ac-101-a'
     - ncr: 'ncr-309'
       title: 'Planter membrane corner open'
       title_ar: 'زاوية غشاء الحوض مفتوحة'
@@ -2521,7 +2653,7 @@ provisional_quality_register:
       prevention: 'Moisture reading before restart.'
       prevention_ar: 'قراءة الرطوبة قبل الاستئناف.'
       sketch: 'membrane'
-      drawing: 'documents:doc-arc-sd-501'
+      drawing: null
     - ncr: 'ncr-310'
       title: 'Tile shade differs from the sample'
       title_ar: 'لون البلاط يختلف عن العينة'
@@ -2534,7 +2666,7 @@ provisional_quality_register:
       prevention: 'Batch number checked against the sample before dispatch.'
       prevention_ar: 'مطابقة رقم الدفعة مع العينة قبل الإرسال.'
       sketch: 'tiles'
-      drawing: 'documents:doc-arc-sd-501'
+      drawing: null
     - ncr: 'ncr-311'
       title: 'Cement stored on the ground'
       title_ar: 'إسمنت مخزن على الأرض'
@@ -2542,8 +2674,8 @@ provisional_quality_register:
       location_ar: 'منطقة الرافعة، الطابق الأرضي'
       cause: 'No pallets at the drop point.'
       cause_ar: 'لا توجد طبليات عند نقطة التنزيل.'
-      correction: 'Hardened bags removed, the rest moved onto pallets.'
-      correction_ar: 'إزالة الأكياس المتصلبة ونقل الباقي على طبليات.'
+      correction: 'Hardened bags rejected and removed from site. Sound bags restacked on pallets under cover.'
+      correction_ar: 'رفضت الأكياس المتصلبة وأخرجت من الموقع، وأعيد رص السليمة على منصات تحت غطاء.'
       prevention: 'Pallets kept at the hoist.'
       prevention_ar: 'إبقاء طبليات عند الرافعة.'
       sketch: 'store'
@@ -2561,6 +2693,32 @@ provisional_quality_register:
       prevention_ar: 'تعليق جدول الأعتاب لكل طابق.'
       sketch: 'blockwork'
       drawing: 'documents:doc-arc-ga-101'
+    - ncr: 'ncr-313'
+      title: 'Cube strength below grade, L8 columns'
+      title_ar: 'مقاومة المكعبات أقل من الرتبة، أعمدة الطابق الثامن'
+      description_ar: 'نتائج مكعبات 28 يوما لأعمدة الطابق الثامن أقل من 50 ميغاباسكال المطلوبة. أخذت عينات لبية وقيمها الاستشاري الإنشائي وقبل الأعمدة على حالها.'
+      location_ar: 'أعمدة الطابق الثامن'
+      cause: 'The last truck of the pour waited in the yard before discharge.'
+      cause_ar: 'انتظرت آخر شاحنة في الموقع قبل تفريغ الخرسانة.'
+      correction: 'Three cores and a rebound hammer survey of the columns. The structural consultant, Ridgeline, found the strength in place adequate for the design and accepted the columns as built.'
+      correction_ar: 'ثلاث عينات لبية وفحص بمطرقة الارتداد للأعمدة. وجد الاستشاري الإنشائي أن المقاومة في الموقع كافية للتصميم وقبل الأعمدة على حالها.'
+      prevention: 'A truck that has waited beyond the time on its delivery note is sent back.'
+      prevention_ar: 'ترد الشاحنة التي تجاوزت المدة المحددة في إذن التسليم.'
+      sketch: 'cover'
+      drawing: 'documents:doc-str-co-201-b'
+    - ncr: 'ncr-314'
+      title: 'Bar spacing and missing spacers, L3 slab'
+      title_ar: 'تباعد الحديد وغياب المباعدات، بلاطة الطابق الثالث'
+      description_ar: 'الحديد العلوي عند المحور C بتباعد 250 مم بدلا من 200 مم، والمباعدات مفقودة على الحافة الشرقية. أوقف الصب.'
+      location_ar: 'بلاطة الطابق الثالث'
+      cause: 'Bars were set out from the drawing of another zone.'
+      cause_ar: 'وزع الحديد حسب مخطط منطقة أخرى.'
+      correction: 'Bars added at grid C and spacers placed; the slab was inspected again before the pour.'
+      correction_ar: 'أضيف الحديد عند المحور C ووضعت المباعدات، وأعيد فحص البلاطة قبل الصب.'
+      prevention: 'The foreman signs the setting-out against the drawing of the zone.'
+      prevention_ar: 'يعتمد المشرف التوزيع على مخطط المنطقة نفسها.'
+      sketch: 'rebar'
+      drawing: 'documents:doc-str-sl-302-a'
   rooms:
     - id: 'room-a1'
       name: 'Apartment 01'
@@ -2727,7 +2885,7 @@ provisional_quality_register:
         - 48.0
         - 49.3
         - 47.9
-      ncr: 'ncr-305'
+      ncr: 'ncr-313'
     - id: 'cub-006'
       ref: 'CUB-LH-006'
       element: 'L8 slab'
@@ -2826,24 +2984,21 @@ provisional_quality_register:
     - id: 'cub-011'
       ref: 'CUB-LH-011'
       element: 'Roof plant slab'
-      element_ar: 'بلاطة معدات السطح'
+      element_ar: 'بلاطة سطح المعدات'
       floor: 'Roof'
       grade: 'C40'
       required_mpa: 40
-      cast_day: -22
+      cast_day: -5
       volume_m3: 96
       lab_company: 'lab-terra-check'
-      results_7:
-        - 36.5
-        - 36.9
-        - 35.4
+      results_7: []
       results_28: []
       ncr: null
     - id: 'cub-012'
       ref: 'CUB-LH-012'
-      element: 'Lift overrun walls'
-      element_ar: 'جدران بيت المصعد'
-      floor: 'Roof'
+      element: 'Transformer and pump plinths'
+      element_ar: 'قواعد المحول والمضخات'
+      floor: 'B1'
       grade: 'C50'
       required_mpa: 50
       cast_day: -12
@@ -2857,12 +3012,12 @@ provisional_quality_register:
       ncr: null
     - id: 'cub-013'
       ref: 'CUB-LH-013'
-      element: 'Parapet, first bay'
-      element_ar: 'الدروة، القسم الأول'
-      floor: 'Roof'
+      element: 'Podium ramp topping'
+      element_ar: 'طبقة منحدر المنصة'
+      floor: 'P1'
       grade: 'C40'
       required_mpa: 40
-      cast_day: -4
+      cast_day: -6
       volume_m3: 12
       lab_company: 'lab-terra-check'
       results_7: []
