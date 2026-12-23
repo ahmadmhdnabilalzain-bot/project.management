@@ -10,10 +10,15 @@ const UNSEEN_IN_NUMBER =
   /[\p{Cc}\p{Cf}\p{Cn}\p{Co}\p{Cs}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u2800]|(?! )\p{Zs}/u;
 
 /**
- * What no title may hold: control characters and line breaks, zero-width characters and direction
- * overrides. The zero-width non-joiner and the direction marks stay: Arabic text needs them.
+ * What no title may hold: control characters, line and paragraph separators, and every format or
+ * other default-ignorable character (zero-width ones, direction embeddings, overrides and isolates
+ * among them). Four stay, because Arabic text needs them: the zero-width non-joiner (U+200C), the
+ * direction marks (U+200E, U+200F) and the Arabic letter mark (U+061C).
  */
-const UNSEEN_IN_TITLE = /[\p{Cc}\p{Zl}\p{Zp}\u200B\u2060\uFEFF\u202A-\u202E\u2066-\u2069]|\u200D/u;
+const UNSEEN_IN_TITLE =
+  /(?![\u200C\u200E\u200F\u061C])[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}]/u;
+/** What shows nothing by itself: the four above and spaces. */
+const SHOWS_NOTHING = /^[\s\u200C\u200E\u200F\u061C]*$/u;
 
 /** A document number typed by a person: NFC, trimmed, single spaces and nothing unseen in it. */
 export const typedNumber = (maxLength: number) =>
@@ -35,6 +40,6 @@ export const typedTitle = (maxLength: number) =>
     .trim()
     .min(1)
     .max(maxLength)
-    .refine((value) => !UNSEEN_IN_TITLE.test(value), {
-      error: 'A title is one line, without control or hidden characters.',
+    .refine((value) => !UNSEEN_IN_TITLE.test(value) && !SHOWS_NOTHING.test(value), {
+      error: 'A title is one line of visible text, without control or hidden characters.',
     });
