@@ -957,3 +957,28 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
 - **Interpretation:** nobody types a user name or a password in the online demo. The person who shows it opens a link and chooses whom to be, for example the contractor or the consultant, and changes sides with a click (L-031, `docs/design/demo-persona-entry.md`).
 - **Enforced in:** `docs/design/demo-persona-entry.md`, `docs/deployment/demo-render-neon.md`.
 - **Status:** active
+
+### L-081 — 2026-12-23 — The demo shows a full project, everything filled, and looks really good
+
+- **Verbatim:** the answer to "do you approve creating the demo on Render, keeping it for your client meetings, and spending up to $50 a month?":
+
+  > Yeah, but you gotta make sure that it's fully ready, not just, for the AI assistant, it's fine if it's off during the demo, uh, but other functions, like they really need to be shown really well, like a sample of like demo data fully there. Imagine like if it's a real project, I want to see literally everything, like labors, their permits, their IDs. Come up with fake stuff, it's okay, but eventually I need it to be all filled because I want to show him the capabilities, everything. So financial data, permits, governmental inspections, drawings, submittals. Some are rejected, some are not. Some samples, pictures of flooring, let's say, or plumbing or whatever. Drawings for electrical systems, different ones like substation. I don't know, not substation, like PCBs and transformer, or literally like every component in a building. Fill in the demo data that way so that it shows like a real app, and at the same time make sure the visuals are really nice. So for the logo, it's gonna be called it's Mubin Flow logo. And then dash projects.
+  > mubinflow.ae for reference logo
+
+- **Interpretation:**
+  - Yes to the online demo on Render, up to 50 USD a month, once it is fully ready.
+  - The assistant may be off in the demo.
+  - Every area is filled with invented data: people with documents and permits, money, authority permits and inspections, drawings of every building system, submittals in every state, materials with pictures.
+  - Areas that have no API yet get read-only screens in the demo build only, marked as a preview, so that nobody is told that they are finished.
+- **Enforced in:** the showcase brief in the text of #400, then `docs/design/demo-showcase.md`.
+- **Status:** active
+
+### L-082 — 2026-12-23 — The product is called "MubinFlow - Projects"
+
+- **Verbatim:** right after L-081:
+
+  > the name will be for this product is "Mubinflow - projects"
+
+- **Interpretation:** supersedes the product name in L-051 ("MubinFlow - Project Management"); the look of L-051 stays. The logo is the MubinFlow wordmark of <https://mubinflow.ae>, then a dash and "Projects". Arabic: "MubinFlow - المشاريع".
+- **Enforced in:** `apps/web/src/brand.ts`, `docs/design/brand-and-theme.md`.
+- **Status:** active
