@@ -933,3 +933,27 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
 - **Interpretation:** the assistant and the review hints read the regulation reference (L-071, L-072) beside the records of the project. No AI model is right every time, so the rule is built around that: a statement about a regulation is shown only with the entry it comes from, checked by our code and not by the model; what is not in the reference is answered with "not in the reference"; an entry that nobody has confirmed at its source says so; and a limit is compared by our code, never by the model. A hint never blocks and never decides (L-057).
 - **Enforced in:** `docs/design/ai-review-hints.md`, `docs/design/project-assistant.md`, ADR-0008.
 - **Status:** active
+
+### L-079 — 2026-12-23 — The demo stays for more client meetings, on Render alone if that is enough
+
+- **Verbatim:** three messages while the leader asked for the budget of the online demo:
+
+  > so we need neon and supabase?
+  >
+  > why delete after showing? i might keep meeting clients
+  >
+  > if render alone is enough then better
+
+- **Interpretation:** the online demo is kept, paused between meetings and set back to its start for each client. One provider is preferred: the database goes to Render too, if its database lets us create the separate roles that keep the companies apart; only otherwise does it go to Neon. Supabase is not part of it. Not yet a yes to an amount.
+- **Enforced in:** `docs/deployment/demo-cost.md`, `docs/deployment/demo-render-neon.md`.
+- **Status:** active
+
+### L-080 — 2026-12-23 — The demo has no user names and passwords
+
+- **Verbatim:** right after "if render alone is enough then better":
+
+  > cause there wont be user name and passwords for demo
+
+- **Interpretation:** nobody types a user name or a password in the online demo. The person who shows it opens a link and chooses whom to be, for example the contractor or the consultant, and changes sides with a click (L-031, `docs/design/demo-persona-entry.md`).
+- **Enforced in:** `docs/design/demo-persona-entry.md`, `docs/deployment/demo-render-neon.md`.
+- **Status:** active

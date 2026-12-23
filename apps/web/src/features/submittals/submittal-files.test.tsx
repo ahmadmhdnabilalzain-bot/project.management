@@ -12,6 +12,7 @@ import { refusal, TEST_PROJECT } from '../../test/fake-api';
 import {
   attachment,
   fakeSubmittals,
+  namedFile,
   submittal,
   type FakeSubmittals,
 } from '../../test/fake-submittals';
@@ -41,7 +42,7 @@ const draft = (changes = {}) =>
     state: 'draft',
     reviewSteps: [],
     actions: ['edit', 'submit'],
-    files: [{ attachmentId: SHEET.id, role: 'datasheet' }],
+    files: [namedFile(SHEET.id, 'datasheet')],
     ...changes,
   });
 
@@ -87,7 +88,7 @@ describe('files on a submittal', () => {
     await open({ records: [draft()], files: [SHEET, EXTRA] });
     expect((await screen.findAllByText('tile-data-sheet.pdf')).length).toBeGreaterThan(0);
     expect(screen.getByText('Data sheet', { selector: 'span' })).toBeInTheDocument();
-    expect(screen.getByText('Passed the safety check')).toBeInTheDocument();
+    expect(screen.getByText('Ready')).toBeInTheDocument();
     expect(
       screen.getByRole('heading', { name: 'Uploaded, not part of this submittal' }),
     ).toBeInTheDocument();

@@ -1,3 +1,4 @@
+import { namedWorkPackageSchema } from './submittal-work-packages.js';
 import { z } from 'zod';
 import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
 import { defineRoute, LIST_CURSOR_MAX } from '../route-contract.js';
@@ -208,11 +209,20 @@ export const submittalRevisionSchema = z.object({
 });
 export type SubmittalRevision = z.infer<typeof submittalRevisionSchema>;
 
-/** One submittal with the revisions the caller's company may see, newest first. */
+export const SUBMITTAL_COPY_STATES = ['not_needed', 'pending', 'ready', 'refused'] as const;
+export type SubmittalCopyState = (typeof SUBMITTAL_COPY_STATES)[number];
+
 /** What one file of a revision is. The file itself is an attachment of the revision. */
 export const submittalFileSchema = z.object({
   attachmentId: z.uuid(),
   role: z.enum(SUBMITTAL_FILE_ROLES),
+  /**
+   * The copy a reviewer reads, stamps and signs: a PDF has one made after it passes its check,
+   * and it cannot be sent before. Anything else needs none.
+   */
+  copyState: z.enum(SUBMITTAL_COPY_STATES),
+  /** Why no copy can be made. Only the company that uploaded the file reads it. */
+  copyFailureCode: z.string().nullable(),
 });
 export type SubmittalFile = z.infer<typeof submittalFileSchema>;
 
@@ -244,7 +254,10 @@ export const submittalReviewSheetSchema = z.object({
 });
 export type SubmittalReviewSheet = z.infer<typeof submittalReviewSheetSchema>;
 
+/** One submittal with the revisions the caller's company may see, newest first. */
 export const submittalDetailSchema = submittalSchema.extend({
+  /** The work package of the revision shown, so that whoever reads the record sees its name. */
+  workPackage: namedWorkPackageSchema.nullable(),
   /** The files of the revision shown, each with what it is. */
   files: z.array(submittalFileSchema),
   revisions: z.array(submittalRevisionSchema),

@@ -95,6 +95,19 @@ function outcomeOf({ attachmentId, origin, contentType, status, job }: FileAndJo
   };
 }
 
+/** How far the copy of one upload is, from the upload's row and its job. */
+export function copyStateOf(file: FileAndJob): {
+  readonly state: 'not_needed' | 'pending' | 'ready' | 'refused';
+  readonly failureCode: CanonicalCopyFailureCode | null;
+} {
+  const outcome = outcomeOf(file);
+  if (outcome.kind === 'refused') {
+    return { state: 'refused', failureCode: outcome.refusal.failureCode };
+  }
+  const state = ({ none: 'not_needed', working: 'pending', made: 'ready' } as const)[outcome.kind];
+  return { state, failureCode: null };
+}
+
 /**
  * Whether the canonical copies of some uploads are there, asked in the caller's transaction, which
  * is scoped to the company that owns the files. Ids that are not uploaded PDFs need no copy. An id

@@ -790,15 +790,20 @@ class AuditVerification(unittest.TestCase):
                 holds = "pm-s3-anchors" in yaml.safe_dump(spec)
                 self.assertEqual(holds, label.endswith("-worker"))
 
-    def test_the_bucket_alone_still_reaches_the_store(self) -> None:
-        env = WorkerTimers.worker_env(
-            self,
-            *self.ANCHORS,
-            "--set", "worker.orphanSweep=off",
-            "--set", "worker.documentJobs=false",
-        )
+    def test_the_anchors_do_not_depend_on_the_sweep(self) -> None:
+        env = WorkerTimers.worker_env(self, *self.ANCHORS, "--set", "worker.orphanSweep=off")
+        self.assertEqual([name for name in self.KEYS if name in env], list(self.KEYS))
+        self.assertEqual(env["AUDIT_ANCHOR_S3_BUCKET"]["value"], "pm-anchors")
         self.assertIn("S3_REGION", env)
-        self.assertNotIn("S3_BUCKET", env)
+        # The virus rescan needs the file bucket whatever the sweep does.
+        self.assertNotIn(env["S3_BUCKET"]["value"], ("", "pm-anchors"))
+
+    def test_the_file_bucket_cannot_hold_the_anchors(self) -> None:
+        files = WorkerTimers.worker_env(self)["S3_BUCKET"]["value"]
+        same = [*self.ANCHORS, "--set", f"objectStorage.auditAnchorBucket={files}"]
+        result = render(extra_args=same, check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("must not be the file bucket", result.stderr)
 
     def test_a_missing_login_or_identity_is_rejected(self) -> None:
         for override in (

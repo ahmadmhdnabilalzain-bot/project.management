@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { seedWorkPackage } from '../support/work-package.js';
 import { sql } from 'drizzle-orm';
 import { DEFAULT_SUBMITTAL_CHAIN } from '../../src/modules/document-control/submittals/domain/review-chain.js';
 import { ParticipationRepository } from '../../src/modules/auth-session/index.js';
@@ -199,15 +200,9 @@ async function move(id: string, status: FileStatus): Promise<void> {
 }
 
 /** A trade for a shop drawing to name. */
-async function trade(): Promise<string> {
-  const id = randomUUID();
-  await fixture.postgres.adminPool.query(
-    `insert into wbs_nodes (id, tenant_id, project_id, node_type, code, name_en, path, depth,
-       sort_order, created_by, updated_by)
-     values ($1, $2, $3, 'project', $4, 'Ceilings', '/' || $4, 0, 0, $5, $5)`,
-    [id, IDS.tenantA, IDS.projectA1, id.slice(0, 8).toUpperCase(), users.engineer],
-  );
-  return id;
+function trade(): Promise<string> {
+  const owner = { tenantId: IDS.tenantA, projectId: IDS.projectA1, userId: users.engineer };
+  return seedWorkPackage((text, values) => fixture.postgres.adminPool.query(text, values), owner);
 }
 
 /** A draft of the contractor, complete unless `bare`, with its required files named. */

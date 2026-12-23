@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
+import type { DemoSheet } from '../../src/modules/document-control/demo-sheets.js';
 import { makeCopyIn } from '../support/made-copies.js';
 import { readFileSync } from 'node:fs';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { seedWorkPackage } from '../support/work-package.js';
 import { parse } from 'yaml';
 import {
   DEMO_SUBMITTALS,
@@ -58,15 +60,13 @@ const TARGETS: Record<string, string> = {
   closed_approved: 'A',
 };
 
-const WBS_NODE = randomUUID();
+let wbsNode: string;
 
 beforeAll(async () => {
   await startSubmitFixtureWithoutChain();
-  await fixture.postgres.adminPool.query(
-    `insert into wbs_nodes (id, tenant_id, project_id, node_type, code, name_en, path, depth,
-       sort_order, created_by, updated_by)
-     values ($1, $2, $3, 'project', 'DEMO', 'Demo', '/DEMO', 0, 0, $4, $4)`,
-    [WBS_NODE, IDS.tenantA, IDS.projectA1, actors.engineer.userId],
+  wbsNode = await seedWorkPackage(
+    (text, values) => fixture.postgres.adminPool.query(text, values),
+    { tenantId: IDS.tenantA, projectId: IDS.projectA1, userId: actors.engineer.userId },
   );
 });
 
@@ -74,19 +74,24 @@ afterAll(async () => {
   await fixture.stop();
 });
 
+/** The sheet the seed named for each file it attached, `null` where it named none. */
+const attached: (string | null)[] = [];
+
 /** Stands in for the upload and the scan. */
 async function attachFile(
   tx: TenantTransaction,
   person: DemoPerson,
   revisionId: string,
+  sheet: DemoSheet | undefined,
 ): Promise<string> {
+  attached.push(sheet?.file ?? null);
   const id = randomUUID();
   await tx.execute(sql`
     insert into grt_attachments (id, tenant_id, project_id, record_type, record_id,
       uploaded_org_id, uploaded_by, original_filename, declared_content_type, size_bytes,
       storage_key)
     values (${id}, ${IDS.tenantA}, ${IDS.projectA1}, 'submittal_revision', ${revisionId},
-      ${person.organisationId}, ${person.userId}, 'file.pdf', 'application/pdf', 2048,
+      ${person.organisationId}, ${person.userId}, ${sheet?.file ?? 'file.pdf'}, 'application/pdf', 2048,
       ${`test/protected-${id}`})`);
   await tx.execute(
     sql`update grt_attachments set status = 'quarantined', sha256 = ${'a'.repeat(64)}
@@ -131,7 +136,7 @@ function seed(): Promise<void> {
           subcontractorCompany === null ? [] : [[subcontractorCompany, IDS.subcontractor] as const],
         ),
       ),
-      wbsNodeId: WBS_NODE,
+      wbsNodeId: wbsNode,
       attachFile,
     },
   );
@@ -193,6 +198,14 @@ describe('the demo submittals', () => {
 
   it('stand where the seed file puts them, and a second run adds nothing', async () => {
     await seed();
+    // The three shop drawings have their sheet; a material submittal has two files and no sheet.
+    expect(attached.filter((file) => file !== null)).toEqual([
+      'ARC-SD-502-A.pdf',
+      'STR-SD-101-C.pdf',
+      'ARC-SD-501-A.pdf',
+    ]);
+    const materials = DEMO_SUBMITTALS.filter(({ kind }) => kind === 'mas').length;
+    expect(attached.filter((file) => file === null)).toHaveLength(2 * materials);
     const first = await stored();
     await seed();
 
