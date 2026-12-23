@@ -10,7 +10,7 @@ const SAMPLES = [
 
 export const area = defineArea({
   id: 'systems',
-  order: 10,
+  order: 15,
   moduleId: 'document-control',
   icon: ClipboardCheckIcon,
   title: { en: 'Specified and submitted', ar: 'المواصفات والمقدَّم' },
