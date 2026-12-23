@@ -1,11 +1,12 @@
 {
   "realm": "pm-dev",
-  "displayName": "Project Management (local development)",
+  "displayName": "MubinFlow - Projects (local development)",
   "enabled": true,
   "registrationAllowed": false,
   "resetPasswordAllowed": false,
   "loginWithEmailAllowed": true,
   "bruteForceProtected": true,
+  "loginTheme": "mubinflow",
   "internationalizationEnabled": true,
   "supportedLocales": ["en", "ar"],
   "defaultLocale": "en",
@@ -16,7 +17,7 @@
   "clients": [
     {
       "clientId": "pm-web",
-      "name": "Project Management web app (local development)",
+      "name": "MubinFlow - Projects web app (local development)",
       "enabled": true,
       "protocol": "openid-connect",
       "publicClient": false,
