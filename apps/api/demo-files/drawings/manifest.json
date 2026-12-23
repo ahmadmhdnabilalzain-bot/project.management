@@ -376,5 +376,50 @@
     "title": "Staircase, plan and section",
     "documents": [],
     "submittal": null
+  },
+  {
+    "file": "ARC-EL-201-A.pdf",
+    "cad": "ARC-EL-201-A.dxf",
+    "number": "ARC-EL-201",
+    "revision": "A",
+    "title": "South elevation",
+    "documents": [],
+    "submittal": null
+  },
+  {
+    "file": "ARC-SE-202-A.pdf",
+    "cad": "ARC-SE-202-A.dxf",
+    "number": "ARC-SE-202",
+    "revision": "A",
+    "title": "Building section",
+    "documents": [],
+    "submittal": null
+  },
+  {
+    "file": "ARC-FL-220-A.pdf",
+    "cad": "ARC-FL-220-A.dxf",
+    "number": "ARC-FL-220",
+    "revision": "A",
+    "title": "Floor finish and tile setting out, typical floor",
+    "documents": [],
+    "submittal": null
+  },
+  {
+    "file": "ARC-SC-601-A.pdf",
+    "cad": "ARC-SC-601-A.dxf",
+    "number": "ARC-SC-601",
+    "revision": "A",
+    "title": "Door and window schedule",
+    "documents": [],
+    "submittal": null
+  },
+  {
+    "file": "ARC-LS-420-A.pdf",
+    "cad": "ARC-LS-420-A.dxf",
+    "number": "ARC-LS-420",
+    "revision": "A",
+    "title": "Lift shaft, plan and section",
+    "documents": [],
+    "submittal": null
   }
 ]
