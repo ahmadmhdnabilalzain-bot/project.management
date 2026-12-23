@@ -22,6 +22,7 @@ import {
   decided,
   fixture,
   guardsTheCommand,
+  openStep,
   read,
   refusesOthers,
   run,
@@ -150,10 +151,12 @@ describe('a recall', () => {
     async () => {
       const id = await sentForReview();
       const { rowVersion } = await read('engineer', id);
+      // Read before the race: after a recall that won, there is no open step to find.
+      const step = await openStep('checker', id);
 
       const [recall, decision] = await Promise.all([
         command('engineer', id, 'recall', { version: rowVersion }),
-        decide('checker', id, { outcome: 'approved' }),
+        decide('checker', id, { outcome: 'approved' }, step),
       ]);
 
       const after = await read('engineer', id);

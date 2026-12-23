@@ -40,6 +40,14 @@ const RUNTIME_ROLE_QUERY = `
     ) as holds_other_roles,
     exists (
       select 1 from logins l, pg_roles r
+      where r.rolname = 'pm_auditor' and pg_has_role(l.name, r.oid, 'MEMBER')
+    ) as is_auditor,
+    exists (
+      select 1 from logins l, pg_roles r
+      where r.rolname not in (l.name, 'pm_auditor') and pg_has_role(l.name, r.oid, 'MEMBER')
+    ) as holds_roles_besides_auditor,
+    exists (
+      select 1 from logins l, pg_roles r
       where r.rolname = 'pm_installation_definer' and pg_has_role(l.name, r.oid, 'MEMBER')
     ) as is_installation_definer,
     exists (
@@ -93,6 +101,8 @@ interface RuntimeRoleRow {
   is_workflow_definer: boolean;
   is_workflow_timer: boolean;
   holds_other_roles: boolean;
+  is_auditor: boolean;
+  holds_roles_besides_auditor: boolean;
   is_installation_definer: boolean;
   is_grant_definer: boolean;
   is_notification_role: boolean;
@@ -107,7 +117,7 @@ interface RuntimeRoleRow {
 }
 
 /** Which process is connecting. Each has exactly one kind of login. */
-export type RuntimeLogin = 'app' | 'relay' | 'timer' | 'sweeper';
+export type RuntimeLogin = 'app' | 'relay' | 'timer' | 'sweeper' | 'audit';
 
 type Rule = readonly [(row: RuntimeRoleRow) => boolean, string];
 
@@ -170,6 +180,14 @@ const LOGINS: Readonly<
     rules: [
       [(row) => !row.is_workflow_timer, 'is not the workflow timer role'],
       [(row) => row.holds_other_roles, 'also holds another role besides pm_timer'],
+    ],
+  },
+  audit: {
+    variable: 'AUDIT_VERIFY_DATABASE_URL',
+    advice: 'Connect as the audit verification role (pm_auditor).',
+    rules: [
+      [(row) => !row.is_auditor, 'is not the audit verification role'],
+      [(row) => row.holds_roles_besides_auditor, 'also holds another role besides pm_auditor'],
     ],
   },
   sweeper: {

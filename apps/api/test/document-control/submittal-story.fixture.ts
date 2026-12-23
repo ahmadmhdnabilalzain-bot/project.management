@@ -239,9 +239,19 @@ export async function sentForReview(sender: Person = 'engineer'): Promise<string
   return id;
 }
 
-export async function decide(who: Person, id: string, body: object) {
+export async function openStep(who: Person, id: string) {
   const open = (await read(who, id)).reviewSteps.find((step) => step.status === 'open');
   if (open === undefined) throw new Error('No open step to decide.');
+  return open;
+}
+
+export async function decide(
+  who: Person,
+  id: string,
+  body: object,
+  step?: Awaited<ReturnType<typeof openStep>>,
+) {
+  const open = step ?? (await openStep(who, id));
   return call(who, 'POST', `/workflow/steps/${open.stepId}/decisions`, {
     body,
     version: open.rowVersion,

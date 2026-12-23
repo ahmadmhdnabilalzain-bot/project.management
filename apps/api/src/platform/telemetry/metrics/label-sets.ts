@@ -3,6 +3,7 @@ import { INVITATION_REFUSALS } from '../../auth/invitation.js';
 import { isRouteTemplate } from '../span-name.js';
 import { isRegisteredConsumerName } from '../../events/consumers/consumer-names.js';
 import { isDeclaredJobName } from '../../jobs/job-names.js';
+import { CHAIN_CHECK_OUTCOMES } from '../../audit/chain-check.js';
 
 /**
  * Closed value sets and patterns for metric attribute values (ADR-0018 O8). Every attribute value
@@ -45,7 +46,7 @@ export type JobOutcome = (typeof JOB_OUTCOMES)[number];
 export const REFRESH_RESULTS = ['ok', 'invalid_grant', 'unavailable'] as const;
 export const QUEUE_STATES = ['wait', 'active', 'delayed', 'failed'] as const;
 /** Which pool of the process: `--with-relay` runs two of them. */
-export const DB_POOL_ROLES = ['app', 'relay', 'timer', 'worker'] as const;
+export const DB_POOL_ROLES = ['app', 'audit', 'relay', 'timer', 'worker'] as const;
 export type DbPoolRole = (typeof DB_POOL_ROLES)[number];
 export const DB_CONNECTION_STATES = ['idle', 'used'] as const;
 export const HTTP_METHODS = [
@@ -97,6 +98,7 @@ export const CLOSED_VALUES = {
   'pm.state': QUEUE_STATES,
   'pm.sweep.outcome': SWEEP_OUTCOMES,
   'pm.job.outcome': JOB_OUTCOMES,
+  'pm.audit.outcome': CHAIN_CHECK_OUTCOMES,
   'pm.refresh.result': REFRESH_RESULTS,
   'pm.invitation.refusal': INVITATION_REFUSALS,
   'db.system.name': ['postgresql'],
