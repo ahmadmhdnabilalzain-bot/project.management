@@ -35,6 +35,9 @@ export interface ServerOptions {
   readonly updates?: readonly Update[];
   /** `status`: the list answers with it. `silent`: it never answers. */
   readonly updatesFailure?: 403 | 500 | 'silent';
+  /** What waits for the person, in the server's order. */
+  readonly work?: readonly ReturnType<typeof workItem>[];
+  readonly workFailure?: 403 | 500 | 'silent';
   /** The signed-in person's name, for pictures. */
   readonly displayName?: string;
 }
@@ -77,6 +80,25 @@ export function update(
       deepLink: `/projects/${PROJECT.projectId}/document-control/submittals/${id}`,
       ...record,
     },
+  };
+}
+
+/** One synthetic thing to do. */
+export function workItem(
+  seq: number,
+  dueAt: string | null,
+  changes: Readonly<Record<string, unknown>> = {},
+  record: Readonly<Record<string, unknown>> = {},
+) {
+  return {
+    id: `0190c7a1-0000-7000-8000-${String(seq).padStart(12, '0')}`,
+    projectId: PROJECT.projectId,
+    stepKey: 'consultantReview',
+    dueAt,
+    overdue: dueAt !== null && Date.parse(dueAt) < Date.now(),
+    since: new Date().toISOString(),
+    record: update(seq, '', record).record,
+    ...changes,
   };
 }
 
@@ -148,6 +170,34 @@ export async function fakeServer(page: Page, options: ServerOptions = {}) {
         if (entry.id === one || path.endsWith('/read-all')) entry.readAt = new Date().toISOString();
       }
       return route.fulfill({ status: 204 });
+    }
+    if (path.startsWith('/v1/me/work-items')) {
+      const failure = options.workFailure;
+      if (typeof failure === 'number') {
+        return route.fulfill({
+          status: failure,
+          contentType: 'application/problem+json',
+          json: {
+            type: 'about:blank',
+            title: 'Refused',
+            status: failure,
+            code: failure === 403 ? 'FORBIDDEN' : 'INTERNAL_ERROR',
+            requestId: 'req-e2e',
+          },
+        });
+      }
+      const work = options.work ?? [];
+      if (path.endsWith('/counts')) {
+        const overdue = work.filter((item) => item.overdue).length;
+        return route.fulfill({
+          json: {
+            open: { count: work.length, capped: false },
+            overdue: { count: overdue, capped: false },
+          },
+        });
+      }
+      if (failure === 'silent') return undefined;
+      return route.fulfill({ json: { data: work, page: { limit: 50, nextCursor: null } } });
     }
     if (path === '/modules') return route.fulfill({ json: { disabled: options.disabled ?? [] } });
     if (path === '/auth/session') {
