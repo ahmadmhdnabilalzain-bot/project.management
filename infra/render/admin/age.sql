@@ -51,8 +51,7 @@ CREATE TEMPORARY TABLE demo_waiting ON COMMIT DROP AS
            coalesce(r.review_due_on,
              (SELECT (min(p.due_at) AT TIME ZONE 'Asia/Dubai')::date FROM grt_workflow_step p
                WHERE p.instance_id = r.workflow_instance_id AND p.decided_at IS NULL)) AS due_on,
-           (ARRAY[23, 9, 6, 3, 19, 11, 5, 2, 17, 8, 4, 1, 16, 7, 3, 2, 12, 1])
-             [(row_number() OVER (ORDER BY md5(s.ref)) - 1) % 18 + 1] AS days
+           s.ref
       FROM submittal_revisions r
       JOIN submittals s ON s.id = r.submittal_id
      WHERE r.state = 'in_review' AND r.revision_no = 1
@@ -60,6 +59,12 @@ CREATE TEMPORARY TABLE demo_waiting ON COMMIT DROP AS
        AND NOT EXISTS (SELECT FROM grt_workflow_decision d
                         WHERE d.instance_id = r.workflow_instance_id
                           AND d.signature_event_id IS NOT NULL)
+  ), numbered AS (
+    -- The long waits go to records that have a due date to be late against.
+    SELECT waiting.*,
+           (ARRAY[23, 9, 6, 3, 19, 11, 5, 2, 17, 8, 4, 1, 16, 7, 3, 2, 12, 1])
+             [(row_number() OVER (ORDER BY due_on IS NULL, md5(ref)) - 1) % 18 + 1] AS days
+      FROM waiting
   )
   SELECT w.revision, w.submittal, w.instance,
          make_interval(days => moved.days) AS age,
