@@ -1266,14 +1266,14 @@ Jurisdictions: `emirate:dubai` (Dubai Municipality, DM) and `free_zone:dubai:dda
 | `master_developer_noc` | DXB-02 | Master developer NOC and gate level confirmation | document | PD / SS | `developer` (consultant UNVERIFIED) | conditional on `inMasterCommunity` | VERIFIED (DDA) | + |
 | `consultant_appointment_letter` | DXB-03 | Appointment letter signed by owner and consultant (the contractor co-signs for permits) | document | PD / PA | `developer` | required | VERIFIED (DDA) | + |
 | `geodetic_data_report` | DXB-04 | Land demarcation and geodetic data report, valid 6 months | document | DS / - | `lead_consultant` (UNVERIFIED) | informational | VERIFIED (name and validity). Not stated as a gate | + |
-| `soil_investigation_report` | DXB-05, 06 | Soil investigation report (section 2.7) | soil_investigation | DS / PA | `lead_consultant` witnesses. Commissioning UNVERIFIED | required | VERIFIED (Administrative Resolution 37 of 2021 Art. 57, DDA Circular 645). PARTIAL (DM through Dubai BPS) | S2 |
+| `soil_investigation_report` | DXB-05, 06 | Soil investigation report (section 2.7) | soil_investigation | DS / PA | `lead_consultant` witnesses. Commissioning UNVERIFIED | required | VERIFIED (Administrative Resolution 37 of 2021 Art. 57, DDA Circular 645). PARTIAL (DM through Dubai BPS) | S2 (R2-09) |
 | `preliminary_design_approval` | DXB-07 | Preliminary (concept) design approval, validity 12 months | document | DS / PA | `lead_consultant` | required (DDA) | VERIFIED (DDA), PARTIAL (DM service 3397) | + |
 | `final_design_approval` | DXB-08 | Final design approval (architecture, structure, mechanical), validity 12 months | document | DS / PA | `lead_consultant` | required (DDA) | VERIFIED (DDA), PARTIAL (DM through Dubai BPS) | + |
 | `civil_defence_design_approval` | DXB-09 | Civil Defence final design approval (fire and life safety) | document | DS / PA | `lead_consultant` (UNVERIFIED) | required | VERIFIED as a DDA input, PARTIAL (DCD pages 503) | + |
 | `dewa_building_noc` | DXB-10 | DEWA building NOC (electricity and water). Validity pages conflict, so no `validityMonths` | document | DS / PA | `lead_consultant` or `main_contractor` (enrolled) | required | VERIFIED as a DDA input, PARTIAL (DEWA page, 403) | + |
 | `telecom_noc` | DXB-11 | Telecom NOC (du or e&) | document | DS / PA | `lead_consultant` (UNVERIFIED) | required | VERIFIED (DDA) | + |
 | `sewerage_confirmation` | DXB-12 | Sewerage and drainage confirmation | document | DS / PA | `lead_consultant` (UNVERIFIED) | required | VERIFIED (DDA) | + |
-| `roads_approvals` | DXB-13 | Roads: vehicle access, traffic impact study, gate level | document | DS / PA | `lead_consultant` (UNVERIFIED) | conditional: a traffic impact study before the permit at 150 or more peak-hour trips | VERIFIED (DDA) | + |
+| `roads_approvals` | DXB-13 | Roads: vehicle access, traffic impact study, gate level | document | DS / PA | `lead_consultant` (UNVERIFIED) | conditional: a traffic impact study before the permit at 150 or more peak-hour trips | VERIFIED (DDA) | + (R2-26) |
 | `conditional_design_nocs` | DXB-14 | Civil aviation, district cooling, DM Environment (pools, grey water, industrial use). The 90 m aviation threshold is UNVERIFIED and is not used | document | DS / PA | `lead_consultant` (UNVERIFIED) | conditional | VERIFIED for the list (DDA) | + |
 | `contractor_licence_insurance` | DXB-15 | Contractor licence, classification, registry and insurance policy | document | BC / SS | `main_contractor` | required | PARTIAL (replacement rule VERIFIED, registry under Law 7 of 2025 PARTIAL) | + |
 | `building_permit` | DXB-16 | Building permit with demarcation certificate. `submitGuard: PA`. DM validity 6 months, renewable 3 times; DDA 4 years (official source named) | permit | BC / SS | `lead_consultant` or `main_contractor` (Dubai: "consultants and contractors") | required | VERIFIED (DM service 3398) | S2 |
@@ -1292,13 +1292,13 @@ Jurisdictions: `emirate:dubai` (Dubai Municipality, DM) and `free_zone:dubai:dda
 | recurring certificates | DXB-29 | Cranes, rigging, hoists, scaffolds, pressure vessels (Appendix B.2) | record | CN / - | `main_contractor` | informational | VERIFIED (Safety Guide 2-15) | + |
 | clock `accident_written_report` | DXB-30 | Accident notification, written report within 72 hours | clock | CN / - | `main_contractor` | informational | VERIFIED (Safety Guide 2-4-5) | spec 04 |
 | `civil_defence_installation_inspection` | DXB-31 | Civil Defence installation inspections and product conformity | inspection | TC / CR | `main_contractor` or the fire-fighting subcontractor | required | PARTIAL | + |
-| `lift_certificate` | DXB-32 | Lift and elevator inspection and certification | not seeded | TC / - | - | not seeded | 12-month examination has an official source named; handover gating not found | + |
+| `lift_certificate` | DXB-32 | Lift and elevator inspection and certification | not seeded | TC / - | - | not seeded | 12-month examination has an official source named; handover gating not found | + (R2-07) |
 | DDA completion inputs: `structural_completion_approval`, `final_demarcation_approval`, `third_party_building_survey_report` (not villas), `consultant_compliance_certificate` (`lead_consultant`), `owner_noc_for_completion` (`developer`), `traffic_impact_study_completion`, `sira_cctv_design_approval` (not villas), `sewerage_connection_approval` | DXB-37 | DDA building completion prerequisites | document | CP / CR | `main_contractor` unless stated | required | VERIFIED (DDA) | + |
 | `civil_defence_completion_certificate` | DXB-34 | Civil Defence completion certificate. Gate CR in DDA, HO in DM | document | CP / CR (DDA), HO (DM) | `main_contractor` | required | VERIFIED (DDA completion list), PARTIAL (DM, DCD pages) | + |
 | `building_completion_certificate` | DXB-33 | Pre-completion inspection and building completion certificate. `submitGuard: CR` | permit | CP / HO | `main_contractor` (the consultant reports completion, the owner can apply when both refuse) | required | VERIFIED (DM services 4191, 4133, Local Order 3 of 1999 Art. 25, DDA) | S2 |
 | `final_survey_certificate` | DXB-35 | Final survey certificate | document | CP / HO | `main_contractor` | required | PARTIAL (industry source) | + |
 | `utility_connection_electricity`, `utility_connection_water`, `utility_connection_sewerage`, `utility_connection_telecom` | DXB-36 | Permanent connections, each a document with the connection reference | document | CP / HO | `main_contractor` | required | PARTIAL (DEWA), VERIFIED (DDA sewerage approval) | S2 |
-| `green_building_certificate` | DXB-38 | Al Safat green building | not seeded | CP / CR | - | required (mainland DM) | Official source named (Circular 10-1-1): no completion certificate without Al Safat Silver | + |
+| `green_building_certificate` | DXB-38 | Al Safat green building | not seeded | CP / CR | - | required (mainland DM) | Official source named (Circular 10-1-1): no completion certificate without Al Safat Silver | + (R2-08) |
 | `commencement_notice` | DXB-22 | A standalone commencement notice | not seeded | - | - | not seeded | UNVERIFIED. The permit is the start authority | + |
 
 ### A.2 Abu Dhabi (`emirate:abu_dhabi`, authorities `auh.dmt`, `auh.adcda`, `auh.taqa`)
@@ -1313,10 +1313,10 @@ All rows except one are candidates: most Abu Dhabi pages did not load (research 
 | `estidama_construction_rating` | AUH-03 | Construction rating before the completion certificate | document | CP / CR | `lead_consultant` | required | PARTIAL | + |
 | `civil_defence_plan_approval` | AUH-04 | Abu Dhabi Civil Defence approval of plans, accredited fire and life safety consultancy | document | DS / PA | `lead_consultant` (UNVERIFIED) | required | PARTIAL | + |
 | `utility_telecom_approvals` | AUH-05 | TAQA Distribution and e& approvals. Binaa phase 1 covers new private villas only | document | DS / PA | `lead_consultant` (UNVERIFIED) | conditional | PARTIAL (agreement VERIFIED) | + |
-| `building_permit` | AUH-06 | Building permit. The engineering office applies; 30 days to decide, silence is refusal; lapses if not drawn in 12 months, void if not started in 6 months. `submitGuard: PA` | permit | BC / SS | `lead_consultant` or `main_contractor` (UNVERIFIED) | required | Official source named (Administrative Decision 182 of 2017) | S2 |
-| `oshad_sf_registration` | AUH-07 | Contractor and consultant registration under ADOSH-SF v4.0 (formerly OSHAD-SF), and a safety plan per project | record | BC / - | `main_contractor` | informational | VERIFIED for scope. Per project UNVERIFIED | + |
+| `building_permit` | AUH-06 | Building permit. The engineering office applies; 30 days to decide, silence is refusal; lapses if not drawn in 12 months, void if not started in 6 months. `submitGuard: PA` | permit | BC / SS | `lead_consultant` or `main_contractor` (UNVERIFIED) | required | Official source named (Administrative Decision 182 of 2017) | S2 (R2-10) |
+| `oshad_sf_registration` | AUH-07 | Contractor and consultant registration under ADOSH-SF v4.0 (formerly OSHAD-SF), and a safety plan per project | record | BC / - | `main_contractor` | informational | VERIFIED for scope. Per project UNVERIFIED | + (R2-11) |
 | `phase_notification_and_report` | AUH-08 | Phase notification and joint certified phase report (Circular 9 of 2026). Not built in R1 | record | CN / - | `main_contractor` with the consultant | informational | PARTIAL (news report, text not read) | + |
-| inspection type `technical_site_inspection` | AUH-09 | Technical site inspection requests, shoring to final, per Administrative Decision 182 of 2017 Art. 33 | inspection | CN / - | `main_contractor` (UNVERIFIED) | informational | PARTIAL | + |
+| inspection type `technical_site_inspection` | AUH-09 | Technical site inspection requests, shoring to final, per Administrative Decision 182 of 2017 Art. 33 | inspection | CN / - | `main_contractor` (UNVERIFIED) | informational | PARTIAL | + (R2-12) |
 | `completion_certificate` | AUH-10 | Completion certificate. Document list UNVERIFIED. `submitGuard: CR` | permit | CP / HO | UNVERIFIED | required | PARTIAL | S2 |
 | `final_boundary_survey_certificate` | AUH-11 | Final boundary survey certificate, contractor only | document | CP / HO | `main_contractor` | required | PARTIAL (industry source) | + |
 | `initial_occupancy_certificate` | AUH-12 | Initial occupancy certificate, issued to the contractor after the completion certificate. Valid up to 10 years | document | CP / HO | `main_contractor` | required | VERIFIED (Administrative Decision 1 of 2024) | + |
@@ -1334,7 +1334,7 @@ All rows except one are candidates: most Abu Dhabi pages did not load (research 
 | `sewerage_planning_survey_approval` | SHJ-05 | Sewerage department approval, planning and survey charts | document | DS / PA | `lead_consultant` | required | VERIFIED | + |
 | `sewa_plans` | SHJ-06 | SEWA plans (electricity, water, gas), "for projects with property lands only". The 15 m rule is UNVERIFIED and not used | document | DS / PA | `lead_consultant` | conditional | VERIFIED for the list | + |
 | `communication_plans` | SHJ-07 | Telecom operator plans | document | DS / PA | `lead_consultant` | required | VERIFIED | + |
-| `civil_defence_plans` | SHJ-08 | Civil Defence drawing approval. The municipality list names commercial and industrial; Sharjah Civil Defence states it for buildings generally | document | DS / PA | `lead_consultant` | required (confirm once for residential) | VERIFIED for the line, UNVERIFIED for a residential G+10 | + |
+| `civil_defence_plans` | SHJ-08 | Civil Defence drawing approval. The municipality list names commercial and industrial; Sharjah Civil Defence states it for buildings generally | document | DS / PA | `lead_consultant` | required (confirm once for residential) | VERIFIED for the line, UNVERIFIED for a residential G+10 | + (R2-17) |
 | `civil_aviation_permit` | SHJ-09 | Civil Aviation permit for 15 floors and above. A G+10 has 11 floors | document | DS / PA | `lead_consultant` | conditional on `storeysAboveGround` of at least 15 | VERIFIED | + |
 | `building_permit` | SHJ-10 | Building permit. Applicant UNVERIFIED. `submitGuard: PA` | permit | BC / SS | UNVERIFIED | required | PARTIAL | S2 |
 | `concrete_inspection_forms`, `roof_cube_results` | SHJ-11 | Original concrete element inspection forms and the last roof cube test results | document | CN / CR | `main_contractor` | required | PARTIAL (Mleiha municipality page) | + |
@@ -1347,16 +1347,16 @@ Official pages returned errors or little (research section 5). Every row below i
 
 | Key | Research | Item | Stage / gate | Status | Label |
 | --- | --- | --- | --- | --- | --- |
-| `ajm.building_permit_approvals` | AJM-01 | Building permit and service-entity approvals (EtihadWE, Etisalat, sewerage, Civil Defence except residential and agricultural) | BC / SS | required | PARTIAL |
-| `ajm.soil_foundation_test` | AJM-02 | Soil report, a permit document | DS / PA | required | Official source named |
+| `ajm.building_permit_approvals` | AJM-01 | Building permit and service-entity approvals (EtihadWE, Etisalat, sewerage, Civil Defence except residential and agricultural) | BC / SS | required | PARTIAL (R2-27) |
+| `ajm.soil_foundation_test` | AJM-02 | Soil report, a permit document | DS / PA | required | Official source named (R2-15) |
 | `ajm.completion_certificate` | AJM-03 | Completion certificate with inspection reports, roof insulation warranty, Civil Defence letter, security compliance certificate, sewerage form | CP / HO | required | PARTIAL |
-| `rak.soil_testing` | RAK-01 | Soil testing for all buildings, by a Municipality-registered ISO/IEC 17025 laboratory | DS / PA | required | Official source named |
-| `rak.building_permit_noc` | RAK-02 | New building permit with utility NOCs (RAK Gas, Etihad Water and Electricity, Public Services, e& or du) | BC / SS | required | PARTIAL |
+| `rak.soil_testing` | RAK-01 | Soil testing for all buildings, by a Municipality-registered ISO/IEC 17025 laboratory | DS / PA | required | Official source named (R2-13) |
+| `rak.building_permit_noc` | RAK-02 | New building permit with utility NOCs (RAK Gas, Etihad Water and Electricity, Public Services, e& or du) | BC / SS | required | PARTIAL (R2-14) |
 | `rak.completion_certificate` | RAK-03 | Completion certificate (service ZS06): approved preliminary handover from the project parties, Barjeel green materials report, Civil Defence certificate for industrial, commercial, educational, investment and multi-storey buildings | CP / HO | required | VERIFIED (RAK service card) |
-| `uaq.permit_fire_safety_noc` | UAQ-01 | Building permit with Civil Defence fire-safety NOC for commercial buildings and residential G+3 and above | BC / SS | conditional | UNVERIFIED, do not seed as fact |
-| `uaq.completion_certificate` | UAQ-02 | Completion certificate with as-builts, utility connection certificate, fire systems certificate | CP / HO | required | UNVERIFIED, do not seed as fact |
-| `fuj.permit_noc` | FUJ-01 | Building permit with Etihad Water and Electricity, Civil Defence and telecom NOCs | BC / SS | required | UNVERIFIED, do not seed as fact |
-| `fuj.completion_certificate` | FUJ-02 | Completion certificate with as-builts, Etihad Water and Electricity letter, fire-safety certificate | CP / HO | required | UNVERIFIED, do not seed as fact |
+| `uaq.permit_fire_safety_noc` | UAQ-01 | Building permit with Civil Defence fire-safety NOC for commercial buildings and residential G+3 and above | BC / SS | conditional | UNVERIFIED, do not seed as fact (R2-16) |
+| `uaq.completion_certificate` | UAQ-02 | Completion certificate with as-builts, utility connection certificate, fire systems certificate | CP / HO | required | UNVERIFIED, do not seed as fact (R2-16) |
+| `fuj.permit_noc` | FUJ-01 | Building permit with Etihad Water and Electricity, Civil Defence and telecom NOCs | BC / SS | required | UNVERIFIED, do not seed as fact (R2-16) |
+| `fuj.completion_certificate` | FUJ-02 | Completion certificate with as-builts, Etihad Water and Electricity letter, fire-safety certificate | CP / HO | required | UNVERIFIED, do not seed as fact (R2-16) |
 
 **Second pass (`docs/research/rule-pack-sources.md` section 10).** The uaefreezonefinder guides behind the four Umm Al Quwain and Fujairah rows cannot be traced to an official source. Sharjah has a city municipality and eight others, and Falaj Al Mualla and Dibba Al Fujairah have their own, so one municipality key per emirate is not enough. Abu Dhabi's silence on a permit is refusal and Ras Al Khaimah's is approval; a requirement entry needs a field for that.
 
@@ -1400,6 +1400,6 @@ All VERIFIED (DM Safety Guide for Construction Works, 2-15). Issuer is an accred
 | --- | --- | --- |
 | `emirate:dubai` | `accreditationBodies: ["EIAC"]`, laboratory approval, licensed geotechnical engineer, consultant witness | VERIFIED (Administrative Resolution 37 of 2021 Art. 57) |
 | `free_zone:dubai:dda` | As Dubai, plus the soil report folded into final design, shoring, piling and excavation applications from 1 January 2026 | VERIFIED (DDA Circular 645) |
-| `emirate:abu_dhabi` | Approved body and laboratory; ENAS (ISO/IEC 17025) unconfirmed | PARTIAL |
-| `emirate:ras_al_khaimah` | ISO/IEC 17025 laboratory registered by the Municipality, all buildings | PARTIAL |
-| `emirate:sharjah` | Sharjah City: licensed soil laboratory, boreholes at least 8 m deep on a grid of at most 30 m, one to 30 m | Official source named (2026 building guide, art. 12.9) |
+| `emirate:abu_dhabi` | Approved body and laboratory; ENAS (ISO/IEC 17025) unconfirmed | PARTIAL (R2-09) |
+| `emirate:ras_al_khaimah` | ISO/IEC 17025 laboratory registered by the Municipality, all buildings | PARTIAL (R2-13) |
+| `emirate:sharjah` | Sharjah City: licensed soil laboratory, boreholes at least 8 m deep on a grid of at most 30 m, one to 30 m | Official source named (2026 building guide, art. 12.9) (R2-28) |
