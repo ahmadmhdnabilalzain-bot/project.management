@@ -16,6 +16,7 @@ import {
   projectSeatRemovedByHostNotification,
   describeCompanies,
 } from './tenancy/tenancy.notifications.js';
+import { returnedSubmittals } from './document-control/submittals/returned-work.js';
 import { describeSubmittals } from './document-control/submittals/submittal.describe.js';
 import { describeMeetings, describeMeetingSeries } from './site/meetings/meeting.describe.js';
 import { meetingNotifications } from './site/meetings/meeting.notifications.js';
@@ -49,6 +50,7 @@ export function notificationSources(
   const onEngine = engineRecordTypes.filter((type) => switches.isRecordTypeEnabled(type));
   return {
     switches,
+    workSources: [returnedSubmittals],
     types: createNotificationTypeRegistry([
       workflowStepAssigned,
       workflowRecordReturned,

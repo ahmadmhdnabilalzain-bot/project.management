@@ -1,4 +1,7 @@
+import type { WorkKind } from '@pm/contracts';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import type { SeatPrincipal } from '../../auth-session/index.js';
+import type { WorkItemPosition } from '../workflow/index.js';
 import type { ConsumedEvent } from '../../../platform/events/consumers/handler.js';
 import type { NotificationLocale } from './domain/notification-class.js';
 
@@ -74,3 +77,39 @@ export type DescribeRecords = (
  * no port is visible to nobody: no notification is planned or shown for it.
  */
 export type RecordDescribers = ReadonlyMap<string, DescribeRecords>;
+
+/** Something that may wait for a person, before its record is asked whether they may see it. */
+export interface WorkCandidate extends WorkItemPosition {
+  readonly projectId: string;
+  readonly recordType: string;
+  readonly recordId: string;
+  readonly kind: WorkKind;
+  /** When it began to wait, UTC with microseconds. */
+  readonly createdAt: string;
+  /**
+   * False when the person's role does not let them do it: it is not shown, but it keeps its place
+   * in the order, so that a page never loses the items behind it.
+   */
+  readonly actionable: boolean;
+}
+
+export interface WorkQuery {
+  readonly after?: WorkItemPosition | undefined;
+  /** Only items due at or before this instant. */
+  readonly dueBy?: string | undefined;
+  readonly limit: number;
+}
+
+/**
+ * Work that waits for a person on one project and is no open step of the approval engine, such as
+ * a record sent back to their company. The module that owns the record type supplies it. It answers
+ * in the order of My Work: due date first and none last, then id. It runs in the seat's own scope.
+ */
+export interface WorkSource {
+  readonly recordType: string;
+  waiting(
+    tx: TenantTransaction,
+    seat: SeatPrincipal,
+    query: WorkQuery,
+  ): Promise<readonly WorkCandidate[]>;
+}

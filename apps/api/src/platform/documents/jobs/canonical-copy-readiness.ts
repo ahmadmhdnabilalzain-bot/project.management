@@ -14,6 +14,8 @@ export interface MadeCopy {
   readonly sha256: string;
   readonly hiddenLayers: number;
   readonly omittedMarks: number;
+  /** Null when the copy was made before pages were counted. */
+  readonly pageCount: number | null;
 }
 
 export interface RefusedCopy {
@@ -91,6 +93,7 @@ function outcomeOf({ attachmentId, origin, contentType, status, job }: FileAndJo
       sha256: job.resultSha256,
       hiddenLayers: job.hiddenLayers ?? 0,
       omittedMarks: job.omittedMarks ?? 0,
+      pageCount: job.pageCount,
     },
   };
 }
