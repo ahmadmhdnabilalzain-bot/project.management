@@ -27,6 +27,7 @@ import {
 import { SignableRecords } from '../signatures/services/signable-records.js';
 import { SignatureHistory } from '../signatures/services/signature-history.js';
 import { SigningModule } from '../signatures/signing.module.js';
+import { rfiFiles } from './rfis/rfi.attachments.js';
 import { RFI_CLOCK, RfiController } from './rfis/rfi.controller.js';
 import { RfiCommands } from './rfis/rfi.commands.js';
 import { RfiRepository } from './rfis/rfi.repository.js';
@@ -404,6 +405,7 @@ export class DocumentControlModule implements OnModuleInit, OnModuleDestroy {
     setDrawingResourceDatabase(this.database);
     this.attachable.register(drawingRevisionAttachments(this.database));
     this.attachable.register(submittalRevisionFiles(this.database));
+    this.attachable.register(rfiFiles(this.database));
     this.workflows.register(submittalRegistration(this.submittalWorkflow));
     this.signable.register(signableSubmittalWith(submittalDays(this.clock)));
   }

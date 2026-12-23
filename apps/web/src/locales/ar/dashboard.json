@@ -33,7 +33,10 @@
       "consultantReview": "راجعوا: {{title}}",
       "step": "أنجزوا خطوتكم: {{title}}",
       "resubmitReturned": "عدّلوا وأعيدوا التقديم: {{title}}",
-      "resubmitRejected": "مرفوض، قدّموا إصدارًا جديدًا: {{title}}"
+      "resubmitRejected": "مرفوض، قدّموا إصدارًا جديدًا: {{title}}",
+      "rfiAnswer": "أجيبوا عن السؤال: {{title}}",
+      "rfiReply": "ردّوا على طلب التوضيح: {{title}}",
+      "rfiClose": "راجعوا الرد وأغلقوا الطلب: {{title}}"
     },
     "overdue": "متأخر · {{date}}",
     "dueToday": "تستحق اليوم",

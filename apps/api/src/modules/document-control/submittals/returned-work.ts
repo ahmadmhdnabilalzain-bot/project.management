@@ -43,8 +43,8 @@ const dueInstant = (day: string): string => endOfDubaiDay(day).toISOString().rep
  * The part of the order of My Work that a resubmission date decides, over the date itself: the end
  * of a day in the UAE sorts as the day does.
  */
-function placedWithin(
-  day: SQL.Aliased<string | null> | AnyColumn,
+export function placedWithin(
+  day: SQL<string | null> | SQL.Aliased<string | null> | AnyColumn,
   id: AnyColumn | SQL.Aliased<string>,
   { after, dueBy }: Pick<WorkQuery, 'after' | 'dueBy'>,
 ): SQL | undefined {

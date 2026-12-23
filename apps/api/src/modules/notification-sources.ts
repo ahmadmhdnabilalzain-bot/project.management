@@ -11,6 +11,9 @@ import {
   blockerChangeNotifications,
   blockerRaisedNotification,
 } from './blockers/blocker.notifications.js';
+import { describeRfis } from './document-control/rfis/rfi.describe.js';
+import { rfiNotifications } from './document-control/rfis/rfi.notifications.js';
+import { rfiWork } from './document-control/rfis/rfi.work.js';
 import { returnedSubmittals } from './document-control/submittals/returned-work.js';
 import { describeSubmittals } from './document-control/submittals/submittal.describe.js';
 import { describeMeetings, describeMeetingSeries } from './site/meetings/meeting.describe.js';
@@ -45,7 +48,7 @@ export function notificationSources(
   const onEngine = engineRecordTypes.filter((type) => switches.isRecordTypeEnabled(type));
   return {
     switches,
-    workSources: [returnedSubmittals],
+    workSources: [returnedSubmittals, rfiWork],
     types: createNotificationTypeRegistry([
       workflowStepAssigned,
       workflowRecordReturned,
@@ -54,14 +57,16 @@ export function notificationSources(
       blockerRaisedNotification(logger),
       ...blockerChangeNotifications(logger),
       ...meetingNotifications(database, logger),
+      ...rfiNotifications(database),
     ]),
     describers: createRecordDescribers(
-      [...new Set(['blocker', 'meeting', 'meeting_series', ...onEngine])],
+      [...new Set(['blocker', 'meeting', 'meeting_series', 'rfi', ...onEngine])],
       [
         ['blocker', describeBlockers(database, logger)],
         ['submittal', describeSubmittals(database, logger)],
         ['meeting', describeMeetings(database, logger)],
         ['meeting_series', describeMeetingSeries(database, logger)],
+        ['rfi', describeRfis(database, logger)],
       ],
     ),
   };

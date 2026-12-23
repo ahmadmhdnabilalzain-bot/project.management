@@ -47,6 +47,8 @@ export const EVENT_SCOPE_CLASSES: Readonly<Record<string, EventScopeClass>> = {
   'meeting.changed.v1': 'GRT',
   'meeting_series.ended.v1': 'GRT',
   'meeting_series.invited.v1': 'GRT',
+  // Requests for information are reached by record grants.
+  'rfi.changed.v1': 'GRT',
   'form_version.published.v1': 'TEN',
   'document.canonical_copy_requested.v1': 'GRT',
   'document.generated.v1': 'GRT',

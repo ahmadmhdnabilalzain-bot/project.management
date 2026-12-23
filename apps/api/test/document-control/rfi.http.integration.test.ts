@@ -237,12 +237,12 @@ describe('a clarification', () => {
       [id],
     );
     const waiting = await read('engineer', id);
+    const managers = await read('manager', id);
     const replied = await done('engineer', id, 'reply');
 
     expect(asked.state).toBe('clarification_requested');
     expect(waiting).toMatchObject({ overdue: false, actions: ['reply'] });
-    // The reply is the engineer's to give; the manager may still withdraw the request.
-    expect((await read('manager', id)).actions).toEqual(['void']);
+    expect(managers.actions).toEqual(['reply', 'void']);
     expect(replied).toMatchObject({ state: 'open', pausedDays: 3 });
     // The day that was set above, plus the three days of the pause, on a working day.
     expect(daysFromToday(replied.dueDate)).toBeGreaterThanOrEqual(1);
