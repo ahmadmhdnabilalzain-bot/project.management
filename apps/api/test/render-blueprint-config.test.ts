@@ -142,7 +142,7 @@ describe('render.yaml configuration of the demo API', () => {
   });
 
   it('removes the migration URL before the API process starts', () => {
-    expect(apiService().dockerCommand).toContain('unset DATABASE_MIGRATION_URL');
+    expect(apiService().dockerCommand).toMatch(/^env -u DATABASE_MIGRATION_URL node /);
   });
 
   it.each(MANDATORY)('refuses to start without %s', (name) => {

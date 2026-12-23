@@ -1,4 +1,4 @@
-import { Link, useNavigate, useSearch } from '@tanstack/react-router';
+import { Link, Navigate, useNavigate, useSearch } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Button, buttonStyles, EmptyState, ErrorState, PageHeader } from '../../components/ui';
 import { useCan } from '../../shell/permissions';
@@ -14,6 +14,16 @@ import { readView, type RegisterView } from './register-view';
 
 /** The blockers of the project. It opens on the open ones. */
 export function RegisterPage() {
+  const can = useCan();
+  const projectId = useProjectId() ?? '';
+  // A role may raise a blocker and read no register, a foreman for one: the form is their page.
+  if (!can(BLOCKER_PERMISSIONS.view)) {
+    return <Navigate to={NEW_PATH} params={{ projectId }} replace />;
+  }
+  return <Register />;
+}
+
+function Register() {
   const { t } = useTranslation('blockers');
   useDocumentTitle(t('title'));
   const projectId = useProjectId() ?? '';

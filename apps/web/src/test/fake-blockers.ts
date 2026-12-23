@@ -1,5 +1,7 @@
 import {
   acknowledgeBlockerRoute,
+  blockerChoicesRoute,
+  draftKeyRoute,
   cancelBlockerRoute,
   completeAttachmentRoute,
   confirmBlockerRoute,
@@ -34,7 +36,12 @@ export const ACTIVITY_ID = id('0c201');
 
 export function directory(changes: Partial<BlockerDirectory> = {}): BlockerDirectory {
   return {
-    me: { oversees: true, canRaise: true },
+    me: {
+      organisationId: TEST_ORGANISATION_ID,
+      placeRequired: false,
+      oversees: true,
+      canRaise: true,
+    },
     companies: [
       {
         organisationId: TEST_ORGANISATION_ID,
@@ -158,6 +165,8 @@ export interface FakeBlockers {
   onRefusal?: () => void;
 }
 
+const getDraftKeyRoute = draftKeyRoute.operationId;
+
 const STEPS = [
   acknowledgeBlockerRoute,
   resolveBlockerRoute,
@@ -184,7 +193,13 @@ export function fakeBlockers(server: FakeBlockers = {}) {
     if (operationId === listBlockersRoute.operationId) {
       return ok({ items: records(), nextCursor: null });
     }
-    if (operationId === getBlockerDirectoryRoute.operationId) {
+    if (operationId === getDraftKeyRoute) {
+      return ok({ owner: `writer:${TEST_ORGANISATION_ID}`, key: btoa('k'.repeat(32)) });
+    }
+    if (
+      operationId === getBlockerDirectoryRoute.operationId ||
+      operationId === blockerChoicesRoute.operationId
+    ) {
       return ok(server.directory ?? directory());
     }
     if (operationId === getBlockerRoute.operationId) {

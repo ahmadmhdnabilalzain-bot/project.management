@@ -20,6 +20,7 @@ describe('buildOpenApiDocument', () => {
     expect(Object.keys(document.paths).sort()).toEqual([
       '/auth/backchannel-logout',
       '/auth/callback',
+      '/auth/draft-key',
       '/auth/invitations/preview',
       '/auth/invitations/start',
       '/auth/login',
@@ -40,6 +41,7 @@ describe('buildOpenApiDocument', () => {
       '/v1/projects/{projectId}/attachments/{attachmentId}',
       '/v1/projects/{projectId}/attachments/{attachmentId}/complete',
       '/v1/projects/{projectId}/attachments/{attachmentId}/download',
+      '/v1/projects/{projectId}/blocker-choices',
       '/v1/projects/{projectId}/blocker-directory',
       '/v1/projects/{projectId}/blockers',
       '/v1/projects/{projectId}/blockers/{blockerId}',

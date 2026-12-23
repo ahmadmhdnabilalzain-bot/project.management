@@ -10,7 +10,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { unexpectedAnswer, unlessRefused } from '../../api/answers';
 import { useApiClient } from '../../api/api-client-context';
 import type { ProjectScope } from '../../api/query-keys';
-import { contentTypeOf, sendFile, sha256Of } from '../submittals/upload-transfer';
+import { contentTypeOf, sendFile, sha256Of } from '../../api/upload-transfer';
 import { blockersKey } from './queries';
 
 const RECORD_TYPE = 'blocker';

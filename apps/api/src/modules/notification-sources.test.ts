@@ -16,17 +16,17 @@ describe('the real notification sources', () => {
 
   it('stop start-up when an engine record type has no describer', () => {
     expect(() =>
-      notificationSources(switchesWithOff(), database, logger, ['submittal', 'rfi']),
-    ).toThrow('Record types with no describer: rfi');
+      notificationSources(switchesWithOff(), database, logger, ['submittal', 'ncr']),
+    ).toThrow('Record types with no describer: ncr');
   });
 
   it('ask no describer of a type whose module is switched off', () => {
     const switches = {
       ...switchesWithOff(),
-      isRecordTypeEnabled: (type: string) => type !== 'rfi',
+      isRecordTypeEnabled: (type: string) => type !== 'ncr',
     };
 
-    expect(() => notificationSources(switches, database, logger, ['rfi'])).not.toThrow();
+    expect(() => notificationSources(switches, database, logger, ['ncr'])).not.toThrow();
   });
 
   it('plan an answer to the submitter when a record is returned or closed', () => {

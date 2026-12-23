@@ -237,7 +237,8 @@ export async function fakeServer(page: Page, options: ServerOptions = {}) {
     if (path === `/auth/projects/${PROJECT.projectId}`) {
       return route.fulfill({
         json: {
-          ...PROJECT,
+          // As the list says it, so that a test can be another party on the project.
+          ...(options.projects?.find((one) => one.projectId === PROJECT.projectId) ?? PROJECT),
           organisationId: state.organisationId ?? COMPANY.organisationId,
           permissions: options.permissions ?? ALL_PERMISSIONS,
         },

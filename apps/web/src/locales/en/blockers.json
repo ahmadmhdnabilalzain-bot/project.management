@@ -257,5 +257,31 @@
   "promise": {
     "passed": "Date passed",
     "afterNeeded": "Later than needed"
+  },
+  "offline": {
+    "description": "It is kept on this device as you write, and sent when there is a signal.",
+    "unavailable": "A blocker cannot be started yet: the page needs a signal once to get ready.",
+    "saved": "Kept on this device.",
+    "full": "No room for another draft on this device. Send or delete one first.",
+    "notKept": "This device did not keep the draft. Do not close the page before it is sent.",
+    "photos": "Photos",
+    "photo": "Photo {{number}}",
+    "removePhoto": "Remove photo {{number}}",
+    "photoCount": "No more than 8 photos on one blocker.",
+    "photoSize": "This photo is too large. The limit is 10 MB.",
+    "bytes": "No room for more photos on this device. Send what waits first.",
+    "clear": "Start again",
+    "waiting": {
+      "title": "Waiting to be sent",
+      "none": "Nothing is waiting.",
+      "queued": "Waiting for a signal",
+      "refused": "Refused by the server",
+      "unreadable": "This draft can no longer be read.",
+      "untitled": "No title",
+      "edit": "Correct it",
+      "delete": "Delete",
+      "confirmDelete": "Delete this draft? It has not been sent.",
+      "photosClosed": "The blocker was raised. Its photos can no longer be added."
+    }
   }
 }

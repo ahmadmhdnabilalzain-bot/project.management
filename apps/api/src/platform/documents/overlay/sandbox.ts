@@ -1,13 +1,16 @@
 /**
  * Runs the compositor in a process of its own for every file. An uploaded PDF is untrusted: the
  * process gets no environment (so no password or key), no file, network or program, a deadline
- * and a memory limit.
+ * and a memory limit. Node's permissions say so inside the process, and the kernel says so from
+ * outside it (`platform/process/confine`).
  */
-import { fork } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { confined, programFolder } from '../../process/confine.js';
 import type { ComposeJob } from './compose.js';
 import { OverlayError } from './errors.js';
-import { permissionFlags } from './permissions.js';
+import { permissionFlags, readablePaths } from './permissions.js';
+import type { PrintCopy, PrintJob } from './print-copy.js';
 import type { Size } from './placement.js';
 import type { Canonical } from './flatten.js';
 import type { OverlayRequest, OverlayResponse, OverlayValue, OverlayWork } from './protocol.js';
@@ -35,6 +38,11 @@ export interface OverlayCompositor {
   compose(job: ComposeJob, signal?: AbortSignal): Promise<Uint8Array>;
 }
 
+/** Makes one person's controlled print copy (print-copy.ts). */
+export interface PrintCompositor {
+  printCopy(job: PrintJob, signal?: AbortSignal): Promise<PrintCopy>;
+}
+
 export interface CompositorOptions {
   readonly limits?: OverlayLimits;
   /** The built entry by default. */
@@ -59,7 +67,7 @@ export function createOverlayCompositor({
   limits = DEFAULT_OVERLAY_LIMITS,
   entry = new URL('./compose-child.js', import.meta.url),
   qpdfPath,
-}: CompositorOptions = {}): OverlayCompositor {
+}: CompositorOptions = {}): OverlayCompositor & PrintCompositor {
   const { maxOutputBytes = 256 * 1024 * 1024 } = limits;
   let swept: Promise<void> | undefined;
 
@@ -80,9 +88,22 @@ export function createOverlayCompositor({
     caller?.throwIfAborted();
     const deadline = AbortSignal.timeout(limits.timeoutMs);
     const stop = caller === undefined ? deadline : AbortSignal.any([caller, deadline]);
-    const child = fork(fileURLToPath(entry), {
+    const script = fileURLToPath(entry);
+    const { command, args } = confined(
+      process.execPath,
+      [...permissionFlags(entry, readable), script],
+      {
+        read: [
+          programFolder(process.execPath),
+          ...readablePaths(entry),
+          ...readable,
+          // Its own memory use, which the watchdog reads.
+          '/proc/self',
+        ],
+      },
+    );
+    const child = spawn(command, args, {
       env: {},
-      execArgv: permissionFlags(entry, readable),
       serialization: 'advanced',
       stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
     });
@@ -141,5 +162,6 @@ export function createOverlayCompositor({
     },
     pageFrames: (source, signal) => run({ kind: 'frames', source }, signal) as Promise<Size[]>,
     compose: (job, signal) => run({ kind: 'compose', job }, signal) as Promise<Uint8Array>,
+    printCopy: (job, signal) => run({ kind: 'print', job }, signal) as Promise<PrintCopy>,
   };
 }

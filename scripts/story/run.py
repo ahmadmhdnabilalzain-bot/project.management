@@ -205,7 +205,8 @@ def up(demo: bool = False) -> None:
         seed = (ROOT / "infra/render/demo/seed.sql").read_text(encoding="utf-8")
         psql("\\set issuer https://127.0.0.1:8443/realms/pm-demo\n" + seed)
     else:
-        psql((ROOT / "infra/story/seed.sql").read_text(encoding="utf-8"))
+        for seed_file in ("seed.sql", "contracts-seed.sql"):
+            psql((ROOT / "infra/story" / seed_file).read_text(encoding="utf-8"))
     compose("up", "-d", "api", "relay", "worker", "web", "tls", *(["auth-edge"] if demo else []))
     # The demo's gate answers 404 to a request without the key, so its API is asked directly.
     wait_until_ready(("http://127.0.0.1:3000/api/ready", *READY[1:]) if demo else READY)

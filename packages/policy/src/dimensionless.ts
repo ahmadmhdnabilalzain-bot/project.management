@@ -18,6 +18,10 @@ export const TYPES_WITHOUT_DIMENSIONS = {
     permissions: ['dsr:view'],
     reason: "A station's reading is for the whole site: it belongs to no trade and no area.",
   },
+  project_position: {
+    permissions: ['org_chart:view', 'position:create', 'position:edit', 'position:remove'],
+    reason: 'A seat on the organisation chart belongs to a company: no trade and no area.',
+  },
   meeting: {
     permissions: ['meeting:view', 'meeting:create', 'meeting:edit'],
     reason: 'A meeting is shared by the organisations granted on it, not by a discipline or place.',
@@ -32,9 +36,14 @@ export const TYPES_WITHOUT_DIMENSIONS = {
     reason: 'One set of reporting times applies to the whole project.',
   },
   drawing_register: {
-    permissions: ['drawing:view'],
+    permissions: ['drawing:view', 'drawing_pin:view'],
     reason:
       'The register names every drawing to everyone on the project; a revision needs a grant.',
+  },
+  drawing_options: {
+    permissions: ['drawing:create'],
+    reason:
+      'The choices of the add-drawing form name no drawing; the trade and area chosen are judged when it is created.',
   },
   form_template: {
     permissions: ['form_template:view'],

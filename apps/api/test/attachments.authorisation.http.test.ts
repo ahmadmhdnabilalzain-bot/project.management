@@ -28,7 +28,7 @@ const PROJECT = 'c1c1c1c1-c1c1-4c1c-8c1c-c1c1c1c1c1c1';
 const BASE = `/api/v1/projects/${PROJECT}/attachments`;
 const HASH = 'a'.repeat(64);
 const BODY = {
-  recordType: 'rfi',
+  recordType: 'site_query',
   recordId: RECORD_ID,
   filename: 'Site plan.pdf',
   contentType: 'application/pdf',
@@ -66,7 +66,7 @@ async function start(
   const registry = new AttachableRecordRegistry();
   if (parent !== 'unknown-type') {
     registry.register({
-      recordType: 'rfi',
+      recordType: 'site_query',
       recordClass: 'WSH',
       parentViewPermission: 'rfi:view',
       parentWritePermission: parent === 'missing' ? 'rfi:edit' : (parent.write ?? 'rfi:edit'),
@@ -132,7 +132,7 @@ describe('attachments HTTP API: the parent record decides', () => {
         id: '00000000-0000-4000-8000-0000000000aa',
         tenantId: TENANT_A,
         projectId: PROJECT,
-        recordType: 'rfi',
+        recordType: 'site_query',
         recordId: RECORD_ID,
         uploadedBy: USER_1,
         originalFilename: 'a.pdf',
@@ -171,7 +171,7 @@ describe('attachments HTTP API: the parent record decides', () => {
         id,
         tenantId: TENANT_A,
         projectId: PROJECT,
-        recordType: 'rfi',
+        recordType: 'site_query',
         recordId: RECORD_ID,
         uploadedBy: USER_1,
         originalFilename: 'a.pdf',

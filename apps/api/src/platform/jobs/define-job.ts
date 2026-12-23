@@ -48,6 +48,8 @@ export interface ScanResources {
   /** Reads files with the identity that may, and removes a refused one with the sweep's. */
   readonly storage: Pick<ObjectStorage, 'delete'>;
   readonly maxAttempts: number;
+  /** A drawing file that turns clean here is converted to PDF. */
+  readonly drawingConversion: boolean;
 }
 
 /** What the worker process offers to a job. */
@@ -95,7 +97,7 @@ export interface JobSpec {
   readonly module: ProductModuleId;
   readonly everyMs: number;
   readonly timeLimitMs: number;
-  /** The timer job alone. */
+  /** The jobs that list what is due across companies: workflow timers and claim reminders. */
   readonly usesTimerLogin?: true;
   /** The audit verification alone. */
   readonly usesAuditLogin?: true;

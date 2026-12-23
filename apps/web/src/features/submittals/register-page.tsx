@@ -6,6 +6,8 @@ import { Button, EmptyState, ErrorState, PageHeader, Skeleton } from '../../comp
 import { useCan } from '../../shell/permissions';
 import { useDocumentTitle } from '../../shell/use-document-title';
 import { useProjectId } from '../../shell/use-project-id';
+import { cx } from '../../components/ui/class-names';
+import { STICKY_TOOLS } from '../../components/ui/sticky-tools';
 import { useSignedInUser } from '../auth/session-context';
 import { SearchField } from '../document-control/search-field';
 import { DraftDialog } from './draft-dialog';
@@ -101,7 +103,7 @@ export function RegisterPage() {
           )
         }
       />
-      <div className="mb-4 flex flex-wrap items-center gap-3">
+      <div className={cx('mb-4 flex flex-wrap items-center gap-3', STICKY_TOOLS)}>
         <ViewTabs view={view} />
         <SearchField
           label={t('submittals.searchLabel')}

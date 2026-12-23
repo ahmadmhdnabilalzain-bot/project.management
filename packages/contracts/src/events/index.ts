@@ -3,6 +3,9 @@ import { blockerRaisedV1 } from './blockers/blocker-raised.v1.js';
 import { blockerStatusChangedV1 } from './blockers/blocker-status-changed.v1.js';
 import type { EventContract } from './contract.js';
 import { documentCanonicalCopyRequestedV1 } from './documents/document-canonical-copy-requested.v1.js';
+import { rfiChangedV1 } from './document-control/rfi-changed.v1.js';
+import { drawingRevisionSharedV1 } from './drawing/drawing-revision-shared.v1.js';
+import { documentDrawingConversionRequestedV1 } from './documents/document-drawing-conversion-requested.v1.js';
 import { documentGeneratedV1 } from './documents/document-generated.v1.js';
 import { documentRenderAgainRequestedV1 } from './documents/document-render-again-requested.v1.js';
 import { documentRenderRequestedV1 } from './documents/document-render-requested.v1.js';
@@ -11,6 +14,8 @@ import { participantActivatedV1 } from './tenancy/participant-activated.v1.js';
 import { companyAdministratorInvitedV1 } from './tenancy/company-administrator-invited.v1.js';
 import { projectSeatRemovedByHostV1 } from './tenancy/project-seat-removed-by-host.v1.js';
 import { companyInvitationRenewedV1 } from './tenancy/company-invitation-renewed.v1.js';
+import { paymentClaimReminderDueV1 } from './payment-claims/payment-claim-reminder-due.v1.js';
+import { paymentClaimSteppedV1 } from './payment-claims/payment-claim-stepped.v1.js';
 import { contractCommercialChangedV1 } from './contract/contract-commercial-changed.v1.js';
 import { contractCreatedV1 } from './contract/contract-created.v1.js';
 import { contractDateAdjustedV1 } from './contract/contract-date-adjusted.v1.js';
@@ -50,6 +55,9 @@ export { progressEntryRecordedV1 } from './progress/progress-entry-recorded.v1.j
 export { progressWeightSetActivatedV1 } from './progress/progress-weight-set-activated.v1.js';
 export { progressNodeCertifiedV1 } from './progress/progress-node-certified.v1.js';
 export { documentCanonicalCopyRequestedV1 } from './documents/document-canonical-copy-requested.v1.js';
+export { RFI_CHANGES, rfiChangedV1 } from './document-control/rfi-changed.v1.js';
+export { drawingRevisionSharedV1 } from './drawing/drawing-revision-shared.v1.js';
+export { documentDrawingConversionRequestedV1 } from './documents/document-drawing-conversion-requested.v1.js';
 export { documentGeneratedV1 } from './documents/document-generated.v1.js';
 export { documentRenderAgainRequestedV1 } from './documents/document-render-again-requested.v1.js';
 export { documentRenderRequestedV1 } from './documents/document-render-requested.v1.js';
@@ -58,6 +66,8 @@ export { participantActivatedV1 } from './tenancy/participant-activated.v1.js';
 export { companyAdministratorInvitedV1 } from './tenancy/company-administrator-invited.v1.js';
 export { projectSeatRemovedByHostV1 } from './tenancy/project-seat-removed-by-host.v1.js';
 export { companyInvitationRenewedV1 } from './tenancy/company-invitation-renewed.v1.js';
+export { paymentClaimReminderDueV1 } from './payment-claims/payment-claim-reminder-due.v1.js';
+export { paymentClaimSteppedV1 } from './payment-claims/payment-claim-stepped.v1.js';
 export { blockerRaisedV1 } from './blockers/blocker-raised.v1.js';
 export { blockerStatusChangedV1 } from './blockers/blocker-status-changed.v1.js';
 export { MEETING_CHANGES, meetingChangedV1 } from './site/meeting-changed.v1.js';
@@ -90,11 +100,16 @@ export const EVENT_CONTRACTS: readonly EventContract[] = [
   blockerRaisedV1,
   blockerStatusChangedV1,
   documentCanonicalCopyRequestedV1,
+  drawingRevisionSharedV1,
+  documentDrawingConversionRequestedV1,
   documentGeneratedV1,
+  rfiChangedV1,
   documentRenderAgainRequestedV1,
   documentRenderRequestedV1,
   documentSendRequestedV1,
   participantActivatedV1,
+  paymentClaimReminderDueV1,
+  paymentClaimSteppedV1,
   meetingChangedV1,
   meetingSeriesEndedV1,
   meetingSeriesInvitedV1,

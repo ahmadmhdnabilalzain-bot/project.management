@@ -10,6 +10,7 @@ export const navEntry: NavEntry = {
   to: '/projects/$projectId/blockers',
   scope: 'project',
   descriptionKey: 'section.blockers',
-  requiredPermission: BLOCKER_PERMISSIONS.view,
+  // Either one: whoever may raise reaches the form, and only a reader the register.
+  requiredPermission: [BLOCKER_PERMISSIONS.view, BLOCKER_PERMISSIONS.create],
   order: NAV_ORDER.module,
 };

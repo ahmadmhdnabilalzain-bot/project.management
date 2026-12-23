@@ -3,7 +3,11 @@ export { assertAppointmentCanEnd, type EndingAppointment } from './contract-appo
 export type { ContractCaller } from './contract-caller.js';
 export { ContractDates, type AcceptedExtension } from './contract-dates.service.js';
 export { ContractError, toContractError } from './contract-errors.js';
-export { seedDemoContracts, type DemoContractsContext } from './demo-seed.js';
+export {
+  demoContractReference,
+  seedDemoContracts,
+  type DemoContractsContext,
+} from './demo-seed.js';
 export { ContractRecords } from './contract-records.js';
 export { ContractRegisterService } from './contract-register.service.js';
 export {

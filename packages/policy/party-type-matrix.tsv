@@ -186,7 +186,7 @@ responsibility:view	x	x	-	x	x	x	x	x	x	-	-	-	-	-	x	x	-	-	-	-	-	-
 rfi:close	.	.	.	x	x	-	x	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
 rfi:create	.	.	.	.	.	.	.	x	x	-	-	.	.	.	.	.	.	.	.	.	.	.
 rfi:edit	.	.	.	.	.	.	.	x	x	-	-	.	.	.	.	.	.	.	.	.	.	.
-rfi:reopen	.	.	.	.	.	.	.	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.
+rfi:reopen	.	.	.	x	x	-	x	x	x	-	-	.	.	.	.	.	.	.	.	.	.	.
 rfi:respond	x	x	-	x	x	x	x	.	.	.	.	.	.	.	.	.	.	.	.	.	.	.
 rfi:submit	.	.	.	.	.	.	.	x	x	-	-	.	.	.	.	.	.	.	.	.	.	.
 rfi:view	x	x	x	x	x	x	x	x	x	-	-	.	.	.	.	.	.	.	.	.	.	.

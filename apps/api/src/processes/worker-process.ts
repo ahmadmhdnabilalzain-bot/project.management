@@ -1,8 +1,12 @@
+import { fileURLToPath } from 'node:url';
+import { FONT_DIRECTORY } from '@pm/doc-templates';
 import { observePool } from '../platform/telemetry/metrics/db-pool-metrics.js';
 import { watchAnchorStore } from '../platform/audit/anchor-readiness.js';
 import { S3AuditAnchorStore } from '../platform/audit/s3-audit-anchor-store.js';
 import type { WorkerConfig } from '../config/process-config.js';
 import { scannerFor } from '../modules/attachments/scan/create-virus-scanner.js';
+import { consumersThisServerCanRun } from '../platform/documents/jobs/held-without-confinement.js';
+import { createDxfConverter } from '../platform/documents/cad/dxf-converter.js';
 import type { DeferredDocumentJobs } from '../platform/documents/jobs/deferred-document-jobs.js';
 import { observeOldestDueTimer } from '../modules/platform/workflow/timer-backlog-gauge.js';
 import { DueTimerFinder } from '../modules/platform/workflow/timer-sweeper.js';
@@ -83,6 +87,7 @@ function scanResources(config: WorkerConfig): ScanResources | undefined {
     scanner: scannerFor(config.scan, reader, config.maxUploadBytes),
     storage: remover,
     maxAttempts: config.scan.maxAttempts,
+    drawingConversion: config.drawingConverterPython !== null,
   };
 }
 
@@ -96,6 +101,7 @@ export async function startWorkerProcess(
     database: deferred,
     documents,
     mail,
+    confinement,
   }: {
     /** The relay of `--with-relay`, whose health this process's routes report too. */
     readonly companion?: HealthProbes;
@@ -108,6 +114,8 @@ export async function startWorkerProcess(
     readonly documents?: DeferredDocumentJobs;
     /** Receives the mail server and the sealing key, when this process has both. */
     readonly mail?: DeferredMail;
+    /** Tests only say what this server can confine. */
+    readonly confinement?: () => Promise<string | null>;
   } = {},
 ): Promise<RunningWorker> {
   assertNoWorkForDisabledModules(consumers, config.moduleSwitches);
@@ -123,6 +131,14 @@ export async function startWorkerProcess(
   deferred?.bind(database);
   if (config.documentStorage !== null) {
     documents?.bind(new S3ObjectStorage(config.documentStorage), config.maxUploadBytes);
+  }
+  if (config.drawingConverterPython !== null) {
+    documents?.bindConverter(
+      createDxfConverter({
+        pythonPath: config.drawingConverterPython,
+        fontDirectory: fileURLToPath(FONT_DIRECTORY),
+      }),
+    );
   }
   if (config.renderer !== null) {
     documents?.bindRenderer(new GotenbergRenderer({ ...config.renderer, logger }));
@@ -149,7 +165,8 @@ export async function startWorkerProcess(
   const queues = connectValkey(config.valkeyUrl, { maxRetriesPerRequest: null }, logger);
   const probe = connectValkey(config.valkeyUrl, { maxRetriesPerRequest: 1 }, logger);
   const inspector = new BullmqEventTransport(probe, logger);
-  const workers = new ConsumerWorkers(createConsumerRegistry(consumers), {
+  const runnable = await consumersThisServerCanRun(consumers, logger, confinement);
+  const workers = new ConsumerWorkers(createConsumerRegistry(runnable.consumers), {
     runtime: { database, keys, clock: systemClock, logger, metrics: createOtelEventMetrics() },
     workerFactory: bullmqWorkerFactory(queues),
     inspector,
@@ -275,6 +292,7 @@ export async function startWorkerProcess(
     details: { ...installationDetails, auditAnchor: anchorStatus },
     checks: {
       ...companion.checks,
+      ...(runnable.check && { confinement: runnable.check }),
       database: () => database.assertRestrictedRuntimeRole(),
       ...(assertTimerLogin && { timerDatabase: assertTimerLogin }),
       ...(assertAuditLogin && { auditDatabase: assertAuditLogin }),

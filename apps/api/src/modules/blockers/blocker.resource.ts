@@ -36,6 +36,7 @@ const projectResource =
     return at === null ? undefined : anywhere(at.principal, at.projectId, permission);
   };
 
+export const choicesResource = projectResource('blocker:create');
 export const readResource = projectResource('blocker:view');
 export const editResource = projectResource('blocker:edit');
 export const closeResource = projectResource('blocker:close');

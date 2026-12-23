@@ -1,0 +1,141 @@
+import { decide, type Permission, type Principal, type ResourceContext } from '@pm/policy';
+import { inspectionVisibilityWithin, type InspectionVisibility } from '../inspection-visibility.js';
+
+/** What the policy and the visibility rule read of one request. */
+export interface InspectionAttributes {
+  readonly ownerOrgId: string;
+  readonly counterpartOrgId: string | null;
+  readonly disciplineCode: string;
+  readonly locationPath: string | null;
+  readonly status?: string;
+  /** Who created it: `wir:inspect` is maker-checker (R-54) and fails closed without makers. */
+  readonly createdBy?: string;
+}
+
+type Judged = Pick<
+  InspectionAttributes,
+  'ownerOrgId' | 'disciplineCode' | 'locationPath' | 'createdBy'
+>;
+
+export function inspectionResource(
+  principal: Principal,
+  projectId: string,
+  record: Judged,
+): ResourceContext {
+  return {
+    tenantId: principal.tenantId,
+    projectId,
+    ownerOrgId: record.ownerOrgId,
+    // Which companies reach a request is settled by the visibility rule; the policy narrows by
+    // trade and location.
+    assignedOrgId: principal.orgId,
+    discipline: record.disciplineCode,
+    makerUserIds: record.createdBy === undefined ? [] : [record.createdBy],
+    ...(record.locationPath === null ? {} : { locationPath: record.locationPath }),
+  };
+}
+
+export const may = (
+  principal: Principal,
+  projectId: string,
+  permission: Permission,
+  record: Judged,
+): boolean =>
+  decide({ principal, permission, resource: inspectionResource(principal, projectId, record) })
+    .effect === 'allow';
+
+/** The consultants that read every sent request of the project (RULINGS §32). */
+const MAIN_CONSULTANTS: ReadonlySet<string> = new Set([
+  'lead_consultant',
+  'supervision_consultant',
+]);
+
+const callerOf = (principal: Principal) => ({
+  organisationId: principal.orgId,
+  clientSide: principal.partyType === 'developer',
+  mainConsultant: MAIN_CONSULTANTS.has(principal.partyTypeId ?? ''),
+});
+
+export function visibilityOf(
+  principal: Principal,
+  projectId: string,
+  record: InspectionAttributes,
+): InspectionVisibility {
+  const canView = may(principal, projectId, 'wir:view', record);
+  return inspectionVisibilityWithin({ canView, inScope: canView }, callerOf(principal), {
+    ownerOrgId: record.ownerOrgId,
+    counterpartOrgId: record.counterpartOrgId,
+    packageOrgId: null,
+    unsent: record.counterpartOrgId === null,
+    redraft: record.counterpartOrgId !== null && record.status === 'draft',
+  });
+}
+
+/** For a route that names no record: may the caller do this anywhere in the project. */
+export function anywhereResource(
+  principal: Principal,
+  projectId: string,
+  permission: Permission,
+): ResourceContext {
+  const base = {
+    tenantId: principal.tenantId,
+    projectId,
+    ownerOrgId: principal.orgId,
+    assignedOrgId: principal.orgId,
+    // No record yet, so nobody has made it.
+    makerUserIds: [],
+  };
+  const paths = [undefined, ...principal.assignments.flatMap((a) => a.locationPrefixes ?? [])];
+  const disciplines = [undefined, ...principal.assignments.flatMap((a) => a.disciplines ?? [])];
+  const readings: ResourceContext[] = paths.flatMap((locationPath) =>
+    disciplines.map((discipline) => ({
+      ...base,
+      ...(locationPath === undefined ? {} : { locationPath }),
+      ...(discipline === undefined ? {} : { discipline }),
+    })),
+  );
+  const allowed = readings.find(
+    (resource) => decide({ principal, permission, resource }).effect === 'allow',
+  );
+  return allowed ?? base;
+}
+
+/** A code no role can hold: it stands for "a trade the caller has no limit to". */
+const ANOTHER_DISCIPLINE = 'another discipline';
+
+/** The places at which requests of each trade are inside the caller's scope. */
+export interface InspectionReach {
+  readonly organisationId: string;
+  readonly clientSide: boolean;
+  readonly mainConsultant: boolean;
+  /** Per trade the caller's roles name, the places they reach. */
+  readonly own: ReadonlyMap<string, readonly string[]>;
+  /** The places they reach for every other trade. */
+  readonly other: readonly string[];
+}
+
+/** The single-record check (`wir:view`), applied to every place and trade a row can have. */
+export function reachOf(
+  principal: Principal,
+  projectId: string,
+  places: readonly { readonly id: string; readonly path: string }[],
+): InspectionReach {
+  const at = (disciplineCode: string): readonly string[] =>
+    places
+      .filter(({ path }) =>
+        may(principal, projectId, 'wir:view', {
+          ownerOrgId: principal.orgId,
+          disciplineCode,
+          locationPath: path,
+        }),
+      )
+      .map((place) => place.id);
+  const codes = new Set(
+    principal.assignments.flatMap((a) => (a.disciplines === 'all' ? [] : (a.disciplines ?? []))),
+  );
+  return {
+    ...callerOf(principal),
+    own: new Map([...codes].map((code) => [code, at(code)])),
+    other: at(ANOTHER_DISCIPLINE),
+  };
+}

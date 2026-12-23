@@ -2,10 +2,10 @@ import type { ModuleSwitches } from '@pm/contracts';
 import { AuditWriter } from '../../audit/audit-writer.js';
 import { Outbox } from '../../events/outbox.js';
 import type { ConsumerDefinition } from '../../events/consumers/define-consumer.js';
-import { oneAtATime } from '../overlay/one-at-a-time.js';
-import { createOverlayCompositor, DEFAULT_OVERLAY_LIMITS } from '../overlay/sandbox.js';
+import { DEFAULT_OVERLAY_LIMITS, type OverlayCompositor } from '../overlay/sandbox.js';
 import { canonicalCopyConsumer } from './canonical-copy.consumer.js';
 import type { DeferredDocumentJobs } from './deferred-document-jobs.js';
+import { dxfConversionConsumer } from './dxf-conversion.consumer.js';
 import { documentRenderConsumer } from './document-render.consumer.js';
 import { renderAgainConsumer } from './render-again.js';
 
@@ -16,12 +16,11 @@ import { renderAgainConsumer } from './render-again.js';
 export function documentConsumers(
   switches: ModuleSwitches,
   jobs: DeferredDocumentJobs,
+  compositor: OverlayCompositor,
 ): readonly ConsumerDefinition[] {
   if (!switches.isEnabled('document-control')) {
     return [];
   }
-  // One for both: each run may take 768 MiB, and the worker has room for one.
-  const compositor = oneAtATime(createOverlayCompositor());
   return [
     renderAgainConsumer(new Outbox()),
     documentRenderConsumer({
@@ -30,6 +29,13 @@ export function documentConsumers(
       compositor,
       maxSourceBytes: DEFAULT_OVERLAY_LIMITS.maxOutputBytes ?? 0,
       audit: new AuditWriter(),
+    }),
+    dxfConversionConsumer({
+      convert: jobs.convert,
+      storage: jobs.storage,
+      get maxSourceBytes() {
+        return jobs.maxSourceBytes;
+      },
     }),
     canonicalCopyConsumer({
       compositor,

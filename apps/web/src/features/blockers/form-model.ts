@@ -72,11 +72,13 @@ function shared(values: Values): Errors {
   return errors;
 }
 
-export function checkNew(values: Values, today: string): Errors {
+export function checkNew(values: Values, today: string, placeRequired: boolean): Errors {
   const errors = shared(values);
   if (values.blockedOrgId === '') errors.blockedOrgId = 'required';
   if (values.reasonCategory === '') errors.reasonCategory = 'required';
-  if (values.locationId === '' && values.wbsNodeId === '') errors.locationId = 'placeNeeded';
+  if (values.locationId === '' && (placeRequired || values.wbsNodeId === '')) {
+    errors.locationId = 'placeNeeded';
+  }
   if (values.blockingOrgId === '' && values.wbsNodeId === '') errors.blockingOrgId = 'holderNeeded';
   if (values.neededBy === '' || values.neededBy < today) errors.neededBy = 'dateNeeded';
   return errors;

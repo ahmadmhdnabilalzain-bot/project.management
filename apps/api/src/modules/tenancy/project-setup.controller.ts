@@ -1,5 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { Body, Controller, Inject, Param, Query, Req, Res } from '@nestjs/common';
+import {
+  type ListLocationsQuery,
+  listLocationsQuerySchema,
+  listRegisterLocationsRoute,
+  type LocationPage,
+} from '@pm/contracts';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import {
   AllowedWhileSuspended,
@@ -10,6 +16,7 @@ import { nextLink } from '../../platform/http/next-link.js';
 import { Route } from '../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
 import { IdempotencyService } from '../../platform/idempotency/index.js';
+import { LocationList } from '../project-structure/location-list.js';
 import { actorOf } from './actor.js';
 import { createdOnce } from './company-command.js';
 import { listCompaniesQuerySchema, type ListQuery } from './company.contract.js';
@@ -58,6 +65,7 @@ export class ProjectSetupController {
   constructor(
     @Inject(ProjectSetupService) private readonly service: ProjectSetupService,
     @Inject(IdempotencyService) private readonly idempotency: IdempotencyService,
+    @Inject(LocationList) private readonly locationList: LocationList,
   ) {}
 
   @Route(listRegisteredProjectsRoute)
@@ -158,6 +166,22 @@ export class ProjectSetupController {
       },
       (tx) => this.service.activateIn(tx, actor, projectId, participantId),
     );
+  }
+
+  @Route(listRegisterLocationsRoute)
+  @CompanyRoute()
+  @RequirePermission('role:assign', projectRegisterResource)
+  async locations(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', projectPipe) projectId: string,
+    @Query(new ZodValidationPipe(listLocationsQuerySchema)) query: ListLocationsQuery,
+  ): Promise<LocationPage> {
+    await this.service.requireSeesProject(actorOf(request), projectId);
+    const list = await this.locationList.list(actorOf(request).tenantId, projectId, query);
+    const path = listRegisterLocationsRoute.path.replace('{projectId}', projectId);
+    this.link(reply, path, list.page);
+    return list;
   }
 
   @Route(listSeatsRoute)

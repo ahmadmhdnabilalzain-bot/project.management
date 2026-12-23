@@ -83,6 +83,9 @@ const commaSeparatedList = z
   )
   .pipe(z.array(z.string()).min(1));
 
+/** A DXF drawing, accepted only where the installation converts drawings. */
+const DXF_MEDIA_TYPE = 'image/vnd.dxf';
+
 /** Content types accepted for attachments unless `ATTACHMENT_ALLOWED_CONTENT_TYPES` overrides them. */
 const DEFAULT_ATTACHMENT_CONTENT_TYPES = [
   'application/pdf',
@@ -154,6 +157,8 @@ const baseEnvSchema = z.object({
   S3_FORCE_PATH_STYLE: z.enum(['true', 'false']).default('false'),
   S3_ACCEPT_UNRESTRICTED_UPLOAD_IDENTITY: z.enum(['true', 'false']).default('false'),
   ATTACHMENT_MAX_SIZE_BYTES: integerVariable(1, CLAMAV_MAX_SCAN_BYTES).default(104_857_600),
+  /** A DXF drawing may be uploaded and is converted to PDF. Needs the converter in the worker. */
+  DRAWING_CONVERSION_ENABLED: z.enum(['true', 'false']).default('false'),
   ATTACHMENT_ALLOWED_CONTENT_TYPES: commaSeparatedList.default(() => [
     ...DEFAULT_ATTACHMENT_CONTENT_TYPES.split(','),
   ]),
@@ -662,6 +667,8 @@ export interface AttachmentConfig {
   readonly maxSizeBytes: number;
   /** Lower-case media types, without parameters. Anything else is refused. */
   readonly allowedContentTypes: readonly string[];
+  /** `DRAWING_CONVERSION_ENABLED`: DXF uploads are accepted and converted. */
+  readonly drawingConversion: boolean;
   /** Upload links. Read links are capped at 60 seconds: see `attachment-link-lifetime.ts`. */
   readonly urlTtlSeconds: number;
   readonly maxConcurrentCompletions: number;
@@ -790,7 +797,11 @@ function toObjectStorage(env: Env): ObjectStorageConfig | null {
 function toAttachments(env: Env): AttachmentConfig {
   return {
     maxSizeBytes: env.ATTACHMENT_MAX_SIZE_BYTES,
-    allowedContentTypes: env.ATTACHMENT_ALLOWED_CONTENT_TYPES,
+    allowedContentTypes:
+      env.DRAWING_CONVERSION_ENABLED === 'true'
+        ? [...env.ATTACHMENT_ALLOWED_CONTENT_TYPES, DXF_MEDIA_TYPE]
+        : env.ATTACHMENT_ALLOWED_CONTENT_TYPES,
+    drawingConversion: env.DRAWING_CONVERSION_ENABLED === 'true',
     urlTtlSeconds: env.ATTACHMENT_URL_TTL_SECONDS,
     maxConcurrentCompletions: env.ATTACHMENT_MAX_CONCURRENT_COMPLETIONS,
     scan: toScanConfig(env, effectiveProfile(env)),

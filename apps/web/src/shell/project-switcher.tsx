@@ -1,9 +1,11 @@
 import { Suspense, useId, type ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronDownIcon, Skeleton, useDismissible } from '../components/ui';
+import { cx } from '../components/ui/class-names';
 import { lazyPart } from './lazy-part';
 import type { ProjectSwitcherPanel as Panel } from './project-switcher-panel';
 import type { Project } from './projects';
+import { useCut } from './use-cut';
 
 // The panel is only needed once the switcher is opened, so it stays out of the initial bundle.
 const ProjectSwitcherPanel = lazyPart<ComponentProps<typeof Panel>>(
@@ -25,6 +27,7 @@ export interface ProjectSwitcherProps {
   readonly selectedId: string | undefined;
   /** Name of the shown project when the list does not hold it. */
   readonly selectedName?: string | undefined;
+  readonly selectedCode?: string | undefined;
   readonly onSelect: (projectId: string) => void;
   readonly isLoading?: boolean;
   readonly error?: unknown;
@@ -35,6 +38,7 @@ export function ProjectSwitcher({
   projects,
   selectedId,
   selectedName,
+  selectedCode,
   onSelect,
   isLoading = false,
   error,
@@ -42,7 +46,11 @@ export function ProjectSwitcher({
   const { t } = useTranslation('shell');
   const { isOpen, toggle, close, containerRef, triggerRef } = useDismissible();
   const panelId = useId();
-  const name = projects.find((project) => project.id === selectedId)?.name ?? selectedName;
+  const selected = projects.find((project) => project.id === selectedId);
+  const name = selected?.name ?? selectedName;
+  const code = selected?.code ?? selectedCode;
+  const [nameRef, isCut] = useCut(name);
+  const showsCode = isCut && code !== undefined;
 
   return (
     <div ref={containerRef} className="relative min-w-0">
@@ -55,9 +63,18 @@ export function ProjectSwitcher({
         aria-label={t('projects.select')}
         onClick={toggle}
       >
-        {/* The direction of the name decides on which side a long one is cut. */}
-        <span dir="auto" className="truncate">
-          {name ?? t('projects.none')}
+        {/* A name with no room is shown as the project's code. The name keeps its place under
+            it, so that the control does not change size and the two cannot alternate. */}
+        <span className="relative min-w-0" title={name}>
+          {/* The direction of the name decides on which side a long one is cut. */}
+          <span ref={nameRef} dir="auto" className={cx('block truncate', showsCode && 'invisible')}>
+            {name ?? t('projects.none')}
+          </span>
+          {showsCode && (
+            <bdi className="absolute inset-0 overflow-hidden whitespace-nowrap text-start">
+              {code}
+            </bdi>
+          )}
         </span>
         <ChevronDownIcon className="size-4 shrink-0" />
       </button>

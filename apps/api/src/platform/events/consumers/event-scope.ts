@@ -49,12 +49,16 @@ export const EVENT_SCOPE_CLASSES: Readonly<Record<string, EventScopeClass>> = {
   'meeting.changed.v1': 'GRT',
   'meeting_series.ended.v1': 'GRT',
   'meeting_series.invited.v1': 'GRT',
+  // Requests for information are reached by record grants.
+  'rfi.changed.v1': 'GRT',
   'form_version.published.v1': 'TEN',
   'document.canonical_copy_requested.v1': 'GRT',
   // The register of companies and who may sign in: tenant-wide, no project.
   'company.administrator_invited.v1': 'TEN',
   'project_member.removed_by_host.v1': 'TEN',
   'company.invitation_renewed.v1': 'TEN',
+  'drawing.revision_shared.v1': 'GRT',
+  'document.drawing_conversion_requested.v1': 'GRT',
   'document.generated.v1': 'GRT',
   'document.render_again_requested.v1': 'GRT',
   'document.render_requested.v1': 'GRT',
@@ -62,6 +66,9 @@ export const EVENT_SCOPE_CLASSES: Readonly<Record<string, EventScopeClass>> = {
   'document_send.requested.v1': 'PRV',
   // A company's place on a project: ids only.
   'participant.activated.v1': 'WSH',
+  // Payment claims are reached by record grants. Neither carries an amount.
+  'payment_claim.reminder_due.v1': 'GRT',
+  'payment_claim.stepped.v1': 'GRT',
   'workflow.closed.v1': 'WSH',
   // Workflow events are emitted for WSH and GRT instances only. The engine emits nothing for a CON
   // instance in slice 1 (R9), so no workflow event type is CON until slice 2 adds `.con` types.

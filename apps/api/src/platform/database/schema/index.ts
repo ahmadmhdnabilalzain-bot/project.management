@@ -94,6 +94,7 @@ export { prvSignatureDetail } from '../../../modules/signatures/signature-detail
 export { recordPartyGrant } from '../../grants/record-party-grant.schema.js';
 export { blockers, blockerUpdates } from './blockers.js';
 export { grtDocumentJobs } from '../../documents/jobs/document-job.schema.js';
+export { grtConversionJobs } from '../../documents/jobs/conversion-job.schema.js';
 export {
   grtDocumentRenderJobs,
   grtDocumentRenderSnapshots,
@@ -139,6 +140,7 @@ export {
   submittalRevisions,
   submittals,
 } from '../../../modules/document-control/submittals/submittal.schema.js';
+export { rfiAnswers, rfiEntries, rfis } from '../../../modules/document-control/rfis/rfi.schema.js';
 export {
   markupAnnotations,
   markupDrafts,
@@ -155,6 +157,19 @@ export {
   drawingRevisions,
   drawings,
 } from '../../../modules/document-control/register/drawings.schema.js';
+export {
+  drawingPinPlacements,
+  drawingPins,
+  drawingRevisionSheets,
+} from '../../../modules/document-control/pins/pins.schema.js';
+export {
+  CONTACT_VISIBILITIES,
+  HOLDER_KINDS,
+  positionHolder,
+  positionRequirement,
+  projectPosition,
+  REQUIREMENT_BASES,
+} from '../../../modules/platform/org-chart/org-chart.schema.js';
 export {
   RESPONSIBILITY_KINDS,
   RESPONSIBILITY_STATUSES,
@@ -173,3 +188,16 @@ export {
   submittalSendFiles,
   submittalSends,
 } from '../../../modules/document-control/sends/send.schema.js';
+export {
+  inspectionAttempts,
+  inspectionChecklistItems,
+  inspectionRequests,
+  inspectionSlots,
+  wirCommentActions,
+} from './inspections.js';
+export {
+  paymentClaim,
+  paymentClaimAmount,
+  paymentClaimNotice,
+  paymentClaimStep,
+} from '../../../modules/payment-claims/persistence/schema.js';

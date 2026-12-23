@@ -1,0 +1,416 @@
+/** The controlled print of a drawing for signed-in people: real session, tables and row security. */
+import { createHash, randomUUID } from 'node:crypto';
+import { PDFDocument, rgb } from '@cantoo/pdf-lib';
+import { documentCanonicalCopyRequestedV1 } from '@pm/contracts';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { RecordFileLinks } from '../../src/modules/attachments/record-file-links.js';
+import { storedKeyFor } from '../../src/modules/attachments/attachment.storage.js';
+import { DrawingService } from '../../src/modules/document-control/register/drawing.service.js';
+import { PRINT_COMPOSITOR } from '../../src/modules/document-control/register/print-compositor.js';
+import { AuditWriter } from '../../src/platform/audit/audit-writer.js';
+import type { Database } from '../../src/platform/database/database.js';
+import { createOverlayCompositor } from '../../src/platform/documents/overlay/sandbox.js';
+import { canonicalCopyConsumer } from '../../src/platform/documents/jobs/canonical-copy.consumer.js';
+import { systemClock } from '../../src/platform/events/clock.js';
+import { runConsumerDelivery } from '../../src/platform/events/consumers/run-consumer.js';
+import { signEnvelope } from '../../src/platform/events/envelope.js';
+import { InMemoryEventKeys } from '../../src/platform/events/testing/in-memory-key-port.js';
+import { RecordGrantService } from '../../src/platform/grants/record-grant.service.js';
+import { NumberingService } from '../../src/platform/numbering/numbering.service.js';
+import { InMemoryObjectStorage, ObjectStorage } from '../../src/platform/storage/index.js';
+import {
+  Browser,
+  closeAuthApps,
+  ORIGIN,
+  startAuthApp,
+  type StartedAuthApp,
+} from '../support/auth-session-harness.js';
+import { createCapturingLogger } from '../support/capturing-logger.js';
+import { storeDrawingFile } from '../support/drawing-files.js';
+import { type MigratedPostgres, startMigratedPostgres } from '../support/migrated-postgres.js';
+import { buildCompositor } from '../support/overlay-build.js';
+import { seenText } from '../support/overlay-fixtures.js';
+import { type Person, seatsOn } from '../support/seats.js';
+
+let fixture: MigratedPostgres;
+let app: StartedAuthApp;
+let database: Database;
+let people: ReturnType<typeof seatsOn>;
+const storage = new InMemoryObjectStorage();
+
+const TENANT = randomUUID();
+const PROJECT = randomUUID();
+const base = `/api/v1/projects/${PROJECT}/drawings`;
+const run = (text: string, values: unknown[]) => fixture.adminPool.query(text, values);
+
+interface SignedIn {
+  readonly person: Person;
+  readonly browser: Browser;
+}
+
+/** A new company on the project, its person holding `role` beside the seat, signed in. */
+async function signedIn(role = 'contractor_document_controller'): Promise<SignedIn> {
+  const person = await people.seat(PROJECT);
+  await run(
+    `delete from project_member_roles where project_member_id in
+    (select id from project_members where participant_id = $1)`,
+    [person.participantId],
+  );
+  await run(
+    `insert into project_member_roles (tenant_id, project_member_id, role_key)
+     select tenant_id, id, $2 from project_members where participant_id = $1`,
+    [person.participantId, role],
+  );
+  const browser = new Browser(app);
+  await browser.signIn(person.subject);
+  return { person, browser };
+}
+
+const post = (who: SignedIn, url: string, payload: object, headers: Record<string, string> = {}) =>
+  who.browser.request(
+    'POST',
+    url,
+    { 'x-pm-csrf': '1', origin: ORIGIN, 'idempotency-key': `"${randomUUID()}"`, ...headers },
+    undefined,
+    payload,
+  );
+
+const print = (who: SignedIn, at: string) => who.browser.request('GET', `${at}/print`);
+
+async function sheet(): Promise<Uint8Array> {
+  const document = await PDFDocument.create();
+  const page = document.addPage([842, 595]);
+  const frame = { x: 57, y: 100, width: 720, height: 460 };
+  page.drawRectangle({ ...frame, borderColor: rgb(0, 0, 0), borderWidth: 1 });
+  return document.save();
+}
+
+/** What the worker leaves behind for a revision's file: the job and the copy beside it. */
+async function makeCopy(author: SignedIn, revisionId: string, uploadId: string): Promise<void> {
+  const bytes = await sheet();
+  const id = randomUUID();
+  const sha = createHash('sha256').update(bytes).digest('hex');
+  const owner = { tenantId: TENANT, projectId: PROJECT, protectedFor: revisionId };
+  const key = storedKeyFor(owner, id);
+  await storage.put({ key, contentType: 'application/pdf', body: bytes });
+  const client = await fixture.adminPool.connect();
+  try {
+    await client.query('begin');
+    await client.query(`select set_config('app.system_writer', 'file_generator', true)`);
+    const { organisationId, userId } = author.person;
+    await client.query(
+      `insert into grt_document_jobs (id, tenant_id, project_id, record_type, record_id,
+         attachment_id, requested_org_id, source_sha256)
+       select $1, tenant_id, project_id, record_type, record_id, id, uploaded_org_id, sha256
+       from grt_attachments where id = $2`,
+      [id, uploadId],
+    );
+    await client.query(
+      `insert into grt_attachments (id, tenant_id, project_id, record_type, record_id, uploaded_by,
+         uploaded_org_id, origin, status, original_filename, declared_content_type, size_bytes,
+         sha256, storage_key)
+       values ($1, $2, $3, 'drawing_revision', $4, $5, $6, 'generated', 'clean', 'sheet.pdf',
+         'application/pdf', $7, $8, $9)`,
+      [id, TENANT, PROJECT, revisionId, userId, organisationId, bytes.length, sha, key],
+    );
+    await client.query(
+      `update grt_document_jobs set status = 'succeeded', result_attachment_id = $1,
+         result_sha256 = $2, hidden_layers = 0, omitted_marks = 0 where id = $1`,
+      [id, sha],
+    );
+    await client.query('commit');
+  } finally {
+    client.release();
+  }
+}
+
+interface Issued {
+  readonly drawingId: string;
+  readonly revisionId: string;
+  readonly uploadId: string;
+  readonly at: string;
+}
+
+/** A shop drawing with a scanned file, shared with `reviewer` and, unless told not, published. */
+async function issued(
+  author: SignedIn,
+  reviewer: SignedIn,
+  options: { publish?: boolean; copy?: boolean; drawingId?: string; sha256?: string } = {},
+): Promise<Issued> {
+  let { drawingId } = options;
+  if (drawingId === undefined) {
+    const body = { titleEn: 'Plan', disciplineCode: 'ARC', drawingType: 'shop_drawing' };
+    const drawing = await post(author, base, body);
+    expect(drawing.statusCode, drawing.body).toBe(201);
+    drawingId = drawing.json<{ id: string }>().id;
+  }
+  const created = await post(author, `${base}/${drawingId}/revisions`, { reasonForIssue: 'Issue' });
+  expect(created.statusCode, created.body).toBe(201);
+  const revisionId = created.json<{ id: string }>().id;
+  const at = `${base}/${drawingId}/revisions/${revisionId}`;
+  const uploadId = await storeDrawingFile(fixture.adminPool, {
+    tenantId: TENANT,
+    projectId: PROJECT,
+    userId: author.person.userId,
+    orgId: author.person.organisationId,
+    revisionId,
+    ...(options.sha256 === undefined ? {} : { sha256: options.sha256 }),
+  });
+  const shared = await post(
+    author,
+    `${at}/share`,
+    { recipientOrgIds: [reviewer.person.organisationId] },
+    { 'if-match': '"1"' },
+  );
+  expect(shared.statusCode, shared.body).toBe(200);
+  if (options.publish !== false) await publish(author, drawingId, revisionId);
+  if (options.copy !== false) await makeCopy(author, revisionId, uploadId);
+  return { drawingId, revisionId, uploadId, at };
+}
+
+/** Publishing a shop drawing waits for the submittals module, so the service is told it approved. */
+async function publish(author: SignedIn, drawingId: string, revisionId: string) {
+  const audit = new AuditWriter();
+  const service = new DrawingService(
+    database,
+    new NumberingService(createCapturingLogger().logger),
+    new RecordGrantService(audit),
+    audit,
+    new RecordFileLinks(storage, 60),
+    { isApproved: () => Promise.resolve(true) },
+  );
+  const { userId, organisationId: orgId } = author.person;
+  const caller = { tenantId: TENANT, projectId: PROJECT, userId, orgId };
+  await service.move(caller, drawingId, revisionId, 'publish', 2, {});
+}
+
+/** Runs the worker's copy job as the relay would deliver it; only the compositor stands in. */
+async function makeCopyAsTheWorker(attachmentId: string) {
+  const keys = new InMemoryEventKeys();
+  keys.rotateTo('k1');
+  const { rows } = await run(
+    `select id, requested_org_id from grt_document_jobs where attachment_id = $1`,
+    [attachmentId],
+  );
+  const job = rows[0] as { id: string; requested_org_id: string };
+  const canonical = await sheet();
+  const consumer = canonicalCopyConsumer({
+    compositor: {
+      canonicalize: () =>
+        Promise.resolve({ canonical, hiddenLayers: 0, omittedMarks: 0, pageCount: 1 }),
+    },
+    storage,
+    maxSourceBytes: 1024,
+  });
+  const payload = { job_id: job.id, attachment_id: attachmentId, org_id: job.requested_org_id };
+  const envelope = await signEnvelope(
+    {
+      eventId: randomUUID(),
+      eventType: documentCanonicalCopyRequestedV1.type,
+      consumer: consumer.name,
+      tenantId: TENANT,
+      projectId: PROJECT,
+      aggregateType: 'document_job',
+      aggregateId: job.id,
+      aggregateVersion: 1,
+      occurredAt: new Date().toISOString(),
+      correlationId: 'req-copy',
+      causationId: null,
+      traceparent: null,
+      tracestate: null,
+      actor: { type: 'organisation', id: job.requested_org_id },
+      rulePackVersion: null,
+      payload,
+    },
+    keys,
+  );
+  const log = createCapturingLogger().logger;
+  return runConsumerDelivery(
+    { database, keys, clock: systemClock, logger: log },
+    consumer,
+    envelope,
+  );
+}
+
+const printed = async (revisionId: string) =>
+  (
+    await run(
+      `select actor_id, after_hash from audit_event
+       where tenant_id = $1 and action = 'drawing.printed' and record_id = $2`,
+      [TENANT, revisionId],
+    )
+  ).rows as { actor_id: string; after_hash: string | null }[];
+
+const words = async (bytes: Buffer) =>
+  (await seenText(new Uint8Array(bytes))).map((seen) => seen.text).join(' ');
+
+beforeAll(async () => {
+  fixture = await startMigratedPostgres();
+  await run(`insert into tenants (id, name) values ($1, 'Host')`, [TENANT]);
+  await run(`insert into projects (id, tenant_id, name, code) values ($1, $2, 'Tower', 'TWR1')`, [
+    PROJECT,
+    TENANT,
+  ]);
+  people = seatsOn(run, TENANT);
+  await run(
+    `insert into project_stage_transitions
+       (tenant_id, project_id, from_stage, to_stage, reason_code, reason, evidence_kind,
+        evidence_id)
+     values ($1, $2, 'appointment', 'design', 'opening', 'Design under way', 'contract',
+       gen_random_uuid())`,
+    [TENANT, PROJECT],
+  );
+  database = fixture.createAppDatabase(4);
+  const compositor = createOverlayCompositor({ entry: await buildCompositor('print-routes') });
+  app = await startAuthApp({}, undefined, database, [], (builder) => {
+    builder.overrideProvider(ObjectStorage).useValue(storage);
+    builder.overrideProvider(PRINT_COMPOSITOR).useValue(compositor);
+  });
+}, 300_000);
+
+afterAll(async () => {
+  await closeAuthApps();
+  await fixture.stop();
+});
+
+describe('printing a published drawing', () => {
+  it('gives a marked PDF and records who took it', async () => {
+    const author = await signedIn();
+    const reviewer = await signedIn();
+    const { at, revisionId } = await issued(author, reviewer);
+
+    const answer = await print(reviewer, at);
+
+    expect(answer.statusCode, answer.body).toBe(200);
+    expect(answer.headers['content-type']).toBe('application/pdf');
+    expect(answer.headers['cache-control']).toBe('no-store');
+    expect(answer.headers['x-pm-print-strip-pages']).toBe('0');
+    expect(answer.headers['x-pm-print-sheet-mm']).toBe('297x210');
+    const text = await words(answer.rawPayload);
+    expect(text).toContain('UNCONTROLLED WHEN PRINTED');
+    expect(text).toContain('Rev P01');
+    expect(text).toContain('Current when printed');
+    const rows = await printed(revisionId);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.actor_id).toBe(reviewer.person.userId);
+    expect(rows[0]?.after_hash).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it('marks a revision that was superseded', async () => {
+    const author = await signedIn();
+    const reviewer = await signedIn();
+    const first = await issued(author, reviewer);
+    await issued(author, reviewer, { drawingId: first.drawingId });
+
+    const answer = await print(reviewer, first.at);
+
+    expect(answer.statusCode, answer.body).toBe(200);
+    expect(await words(answer.rawPayload)).toContain('SUPERSEDED BY P02');
+  });
+
+  it('refuses a company that was not given the revision, and records nothing', async () => {
+    const author = await signedIn();
+    const reviewer = await signedIn();
+    const { at, revisionId } = await issued(author, reviewer);
+    const later = await signedIn();
+
+    const answer = await print(later, at);
+
+    expect(answer.statusCode, answer.body).toBe(404);
+    expect(await printed(revisionId)).toEqual([]);
+  });
+
+  it('refuses a person who has lost the seat that let them', async () => {
+    const author = await signedIn();
+    const reviewer = await signedIn();
+    const { at, revisionId } = await issued(author, reviewer);
+    expect((await print(reviewer, at)).statusCode).toBe(200);
+    await run(
+      `delete from project_member_roles where project_member_id in
+      (select id from project_members where participant_id = $1)`,
+      [reviewer.person.participantId],
+    );
+
+    const answer = await print(reviewer, at);
+
+    expect([403, 404]).toContain(answer.statusCode);
+    expect(await printed(revisionId)).toHaveLength(1);
+  });
+
+  it('refuses a role that may look and not take a copy', async () => {
+    const author = await signedIn();
+    const foreman = await signedIn('foreman');
+    const { at, revisionId } = await issued(author, foreman);
+
+    const answer = await print(foreman, at);
+
+    expect(answer.statusCode, answer.body).toBe(403);
+    expect(await printed(revisionId)).toEqual([]);
+  });
+
+  it('records the copy a suspended company takes in the chain of sign-ins too', async () => {
+    const author = await signedIn();
+    const reviewer = await signedIn();
+    const { at, revisionId } = await issued(author, reviewer);
+    await run(`update participants set status = 'suspended' where id = $1`, [
+      reviewer.person.participantId,
+    ]);
+
+    const answer = await print(reviewer, at);
+
+    expect(answer.statusCode, answer.body).toBe(200);
+    const { rows } = await run(
+      `select 1 from audit_event where tenant_id = $1 and action = 'auth.suspended.read'
+       and record_id = $2`,
+      [TENANT, revisionId],
+    );
+    expect(rows).toHaveLength(1);
+  });
+
+  it('refuses a revision that is not issued', async () => {
+    const author = await signedIn();
+    const reviewer = await signedIn();
+    const { at } = await issued(author, reviewer, { publish: false });
+
+    const answer = await print(author, at);
+
+    expect(answer.statusCode, answer.body).toBe(422);
+    expect(answer.json()).toMatchObject({ code: 'REVISION_STATE_INVALID' });
+  });
+
+  it('prints a drawing from before copies once the worker has made the one asked for', async () => {
+    const author = await signedIn();
+    const reviewer = await signedIn();
+    const source = new TextEncoder().encode('%PDF upload');
+    const sha256 = createHash('sha256').update(source).digest('hex');
+    const { at, uploadId } = await issued(author, reviewer, { copy: false, sha256 });
+    // The bytes the worker reads.
+    const { rows } = await run(`select storage_key from grt_attachments where id = $1`, [uploadId]);
+    const { storage_key: key } = rows[0] as { storage_key: string };
+    await storage.put({ key, contentType: 'application/pdf', body: source });
+    expect((await print(author, at)).statusCode).toBe(409);
+
+    await makeCopyAsTheWorker(uploadId);
+    const answer = await print(reviewer, at);
+
+    expect(answer.statusCode, answer.body).toBe(200);
+  });
+
+  it('asks for the missing print copy when the issuing company prints, and only then', async () => {
+    const author = await signedIn();
+    const reviewer = await signedIn();
+    const { at, uploadId } = await issued(author, reviewer, { copy: false });
+    const jobs = async () =>
+      (await run(`select 1 from grt_document_jobs where attachment_id = $1`, [uploadId])).rowCount;
+
+    const theirs = await print(reviewer, at);
+    expect(theirs.statusCode, theirs.body).toBe(422);
+    expect(theirs.json()).toMatchObject({ code: 'DRAWING_PRINT_UNAVAILABLE' });
+    expect(await jobs()).toBe(0);
+
+    const own = await print(author, at);
+    expect(own.statusCode, own.body).toBe(409);
+    expect(own.json()).toMatchObject({ code: 'DRAWING_PRINT_NOT_READY' });
+    expect(await jobs()).toBe(1);
+  });
+});

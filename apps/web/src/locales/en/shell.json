@@ -27,7 +27,9 @@
     "contracts": "Contracts",
     "blockers": "Blockers",
     "siteWeather": "Site weather",
-    "siteSettings": "Site settings"
+    "siteSettings": "Site settings",
+    "rfis": "Requests for information",
+    "orgChart": "Organisation"
   },
   "projects": {
     "none": "No project selected",
@@ -60,7 +62,9 @@
     "contracts": "Who is engaged, under which contract, and until when.",
     "blockers": "Who holds up whom on site, and until when.",
     "siteWeather": "The weather of each day, and the days that reached your limits.",
-    "siteSettings": "Reporting times and who reports."
+    "siteSettings": "Reporting times and who reports.",
+    "rfis": "Questions on the drawings and specifications, and their answers.",
+    "orgChart": "Companies, seats and who holds them."
   },
   "partyType": {
     "developer": "Developer",

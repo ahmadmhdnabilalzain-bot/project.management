@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { Outbox } from '../../platform/events/outbox.js';
 import { IdempotencyModule } from '../../platform/idempotency/index.js';
+import { ProjectStructureModule } from '../project-structure/project-structure.module.js';
 import { CompanyController } from './company.controller.js';
 import { ProjectSetupController } from './project-setup.controller.js';
 import { ProjectSetupRepository } from './repositories/project-setup.repository.js';
@@ -34,7 +35,7 @@ import { UserService } from './services/user.service.js';
  * explicit `ActorContext`. `Database` comes from the global `DatabaseModule`.
  */
 @Module({
-  imports: [IdempotencyModule],
+  imports: [IdempotencyModule, ProjectStructureModule],
   controllers: [CompanyController, CompanyRoleController, ProjectSetupController],
   providers: [
     CompanyPeopleRepository,

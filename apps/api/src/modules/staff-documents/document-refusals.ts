@@ -39,6 +39,10 @@ const REFUSALS: Readonly<Record<string, (cause: unknown) => DomainError>> = {
   person_document_state: stateInvalid,
   person_document_not_current: superseded,
   person_document_one_renewal: superseded,
+  person_document_one_current: rule(
+    PROBLEM_CODES.documentAlreadyCurrent,
+    'This person already has a current document of this type. Renew that one.',
+  ),
   person_document_expiry_required: dates,
   person_document_dates_ordered: dates,
   person_document_number_required: rule(

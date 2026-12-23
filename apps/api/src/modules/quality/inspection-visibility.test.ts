@@ -43,6 +43,29 @@ describe('inspection visibility (the party matrix)', () => {
     expect(inspectionVisibility(caller(CONTRACTOR, true), request)).toBe('full');
   });
 
+  it('keeps_an_unsent_request_with_the_company_that_writes_it', () => {
+    const unsent: InspectionInvolvement = { ...request, unsent: true };
+    expect(inspectionVisibility(caller(CONTRACTOR), unsent)).toBe('full');
+    for (const who of [caller(CONSULTANT), caller(SUBCONTRACTOR), caller(DEVELOPER, true)]) {
+      expect(inspectionVisibility(who, unsent)).toBe('hidden');
+    }
+    expect(inspectionVisibility({ ...caller(OTHER_SUB), mainConsultant: true }, unsent)).toBe(
+      'hidden',
+    );
+  });
+
+  it('keeps_a_redraft_from_the_consultants_and_leaves_the_client_the_status', () => {
+    const redraft: InspectionInvolvement = { ...request, redraft: true };
+    expect(inspectionVisibility(caller(CONTRACTOR), redraft)).toBe('full');
+    expect(inspectionVisibility(caller(DEVELOPER, true), redraft)).toBe('status_and_result');
+    expect(inspectionVisibility(caller(CONSULTANT), redraft)).toBe('hidden');
+  });
+
+  it('lets_another_main_consultant_read_a_sent_request', () => {
+    const reader = { ...caller(OTHER_SUB), mainConsultant: true };
+    expect(inspectionVisibility(reader, request)).toBe('read_only');
+  });
+
   it('handles_a_request_with_no_counterpart_and_no_package', () => {
     const bare: InspectionInvolvement = {
       ownerOrgId: CONTRACTOR,

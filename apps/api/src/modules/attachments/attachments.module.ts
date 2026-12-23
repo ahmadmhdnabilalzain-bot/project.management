@@ -6,7 +6,7 @@ import { IdempotencyModule } from '../../platform/idempotency/idempotency.module
 import { ObjectStorage } from '../../platform/storage/index.js';
 import { StorageModule } from '../../platform/storage/storage.module.js';
 import { AttachableRecordRegistry } from './attachable-record-registry.js';
-import { CanonicalCopyOnClean } from './attachment.canonical-copy.js';
+import { CanonicalCopyOnClean, DRAWING_CONVERSION_ENABLED } from './attachment.canonical-copy.js';
 import { AttachmentController } from './attachment.controller.js';
 import { AttachmentAccessPolicy, AttachmentRuntime } from './attachment.ports.js';
 import { AttachmentRepository, DrizzleAttachmentRepository } from './attachment.repository.js';
@@ -14,7 +14,10 @@ import { SystemAttachmentRuntime } from './attachment.runtime.js';
 import { AttachmentScanService } from './attachment-scan.service.js';
 import { AttachmentService } from './attachment.service.js';
 import { AttachmentTransitions } from './attachment-transitions.js';
-import { CANONICAL_COPY_RECORD_TYPES } from './canonical-copy-record-types.js';
+import {
+  CANONICAL_COPY_RECORD_TYPES,
+  DRAWING_CONVERSION_RECORD_TYPES,
+} from './canonical-copy-record-types.js';
 import { ParentRecordAccessPolicy } from './parent-record-access.policy.js';
 import { createVirusScanner } from './scan/create-virus-scanner.js';
 import { VirusScanner } from './scan/virus-scanner.js';
@@ -49,6 +52,11 @@ import { RetiredObjects } from './retired-objects.js';
         return new RetiredObjects(storage, logger);
       },
     },
+    {
+      provide: DRAWING_CONVERSION_ENABLED,
+      inject: [APP_CONFIG],
+      useFactory: (config: AppConfig) => config.attachments.drawingConversion,
+    },
     CanonicalCopyOnClean,
     Outbox,
     { provide: AttachmentRepository, useClass: DrizzleAttachmentRepository },
@@ -72,6 +80,14 @@ export class AttachmentsModule implements OnModuleInit, OnApplicationBootstrap {
   /** After every module has registered its types: the worker must know which want a copy. */
   onApplicationBootstrap(): void {
     for (const recordType of this.attachable.types()) {
+      if (
+        this.attachable.get(recordType)?.drawingConversion === true &&
+        !DRAWING_CONVERSION_RECORD_TYPES.includes(recordType)
+      ) {
+        throw new Error(
+          `Record type "${recordType}" converts drawings: add it to DRAWING_CONVERSION_RECORD_TYPES.`,
+        );
+      }
       if (
         this.attachable.get(recordType)?.canonicalCopy === true &&
         !CANONICAL_COPY_RECORD_TYPES.includes(recordType)

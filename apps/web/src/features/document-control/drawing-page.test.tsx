@@ -30,9 +30,13 @@ async function open(
     path?: string;
     permissions?: string[];
     fileFailure?: Error;
+    printFailure?: Error;
+    printHeaders?: Record<string, string>;
   } = {},
 ) {
   const drawings = fakeDrawings({
+    ...(options.printFailure ? { printFailure: options.printFailure } : {}),
+    ...(options.printHeaders ? { printHeaders: options.printHeaders } : {}),
     ...(options.detail ? { detail: options.detail } : {}),
     ...(options.fileFailure ? { fileFailure: options.fileFailure } : {}),
   });
@@ -283,5 +287,58 @@ describe('one drawing', () => {
   it('shows_not_found_for_a_drawing_the_server_does_not_give', async () => {
     await open();
     expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
+  });
+});
+
+describe('printing a drawing', () => {
+  const stubObjectUrls = () => {
+    URL.createObjectURL = vi.fn(() => 'blob:print-copy');
+    URL.revokeObjectURL = vi.fn();
+  };
+
+  it('fetches_the_print_copy_and_says_which_paper_to_choose', async () => {
+    stubObjectUrls();
+    await open({ detail: detail() });
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Print C02' }));
+
+    expect(await screen.findByText(/A1 landscape/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open the print copy' })).toHaveAttribute(
+      'href',
+      'blob:print-copy',
+    );
+    expect(document.querySelector('iframe')?.getAttribute('src')).toBe('blob:print-copy');
+  });
+
+  it('warns_that_a_copy_with_a_strip_prints_smaller', async () => {
+    stubObjectUrls();
+    await open({
+      detail: detail(),
+      printHeaders: { 'x-pm-print-strip-pages': '1', 'x-pm-print-sheet-mm': '500x300' },
+    });
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Print C02' }));
+
+    expect(await screen.findByText(/500 × 300 mm/)).toBeInTheDocument();
+    expect(screen.getByText(/prints slightly smaller/)).toBeInTheDocument();
+  });
+
+  it('says_why_when_no_copy_can_be_made_yet', async () => {
+    await open({
+      detail: detail(),
+      printFailure: refusal(409, 'DRAWING_PRINT_NOT_READY', 'printDrawingRevision'),
+    });
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Print C02' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('being prepared');
+  });
+
+  it('is_not_offered_to_a_person_who_may_not_take_a_copy', async () => {
+    await open({ detail: detail(), permissions: ['drawing:view'] });
+
+    await screen.findByRole('heading', { level: 1 });
+
+    expect(screen.queryByRole('button', { name: /^Print/ })).not.toBeInTheDocument();
   });
 });
