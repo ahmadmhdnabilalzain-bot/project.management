@@ -42,6 +42,9 @@ const TILES: Readonly<Record<Side, readonly string[]>> = {
   contractor: [
     'returned',
     'due',
+    'site.progress',
+    'money.claims',
+    'communication.rfis',
     'site.blocked',
     'people.expiring',
     'materials.deliveries',
@@ -62,8 +65,10 @@ export const EXHIBITS: Readonly<Record<Side, readonly string[]>> = {
 };
 export const chosenTiles = (side: Side, figures: readonly Figure[]): readonly Figure[] => {
   const large = EXHIBITS[side].flatMap((id) => figures.filter((figure) => figure.id === id));
+  // The product's own progress figure stands for the showcase's where there is one.
+  const hasProgress = figures.some((figure) => figure.id === 'progress');
   const rows = TILES[side]
-    .filter((id) => !EXHIBITS[side].includes(id))
+    .filter((id) => !EXHIBITS[side].includes(id) && !(hasProgress && id === 'site.progress'))
     .flatMap((id) => figures.filter((figure) => figure.id === id));
   return [...large, ...rows.slice(0, MOST_TILES)];
 };

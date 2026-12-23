@@ -24,6 +24,7 @@ interface Parties {
 }
 
 const SUMMARY = import.meta.glob('../people/data/summary.json');
+const PROJECT = import.meta.glob('../../../../../../docs/design/demo-seed/01-project.yaml');
 const DAILY = import.meta.glob(
   '../../../../../../docs/design/demo-seed/29-provisional-daily-reports.yaml',
 );
@@ -63,6 +64,37 @@ export const tiles: readonly TileDef[] = [
                 ar: `${state.ar} · البوابة اليوم: ${String(gate)}`,
               },
         tone: 'neutral',
+      };
+    },
+  },
+  {
+    id: 'progress',
+    page: 'programme',
+    sides: ['contractor'],
+    load: async () => {
+      const data = await seed<{
+        readonly work_packages: readonly {
+          readonly weight: number;
+          readonly planned_pct: number;
+          readonly actual_pct: number;
+        }[];
+      }>(PROJECT);
+      if (!data) return undefined;
+      const packages = data.work_packages;
+      const weighted = (of: (p: (typeof packages)[number]) => number) =>
+        packages.reduce((total, p) => total + p.weight * of(p), 0) /
+        packages.reduce((total, p) => total + p.weight, 0);
+      const actual = Math.round(weighted((p) => p.actual_pct));
+      const planned = Math.round(weighted((p) => p.planned_pct));
+      return {
+        title: { en: 'Progress, percent', ar: 'نسبة الإنجاز' },
+        value: actual,
+        second: { value: planned, label: { en: 'planned', ar: 'المخطط' } },
+        line: {
+          en: `Behind the plan by ${String(planned - actual)} points`,
+          ar: `متأخر عن الخطة بمقدار ${String(planned - actual)} نقاط`,
+        },
+        tone: actual < planned ? 'danger' : 'neutral',
       };
     },
   },

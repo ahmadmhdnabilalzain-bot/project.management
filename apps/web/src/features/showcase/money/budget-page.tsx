@@ -2,9 +2,9 @@ import { createChartFormatters } from '@pm/charts';
 import { useTranslation } from 'react-i18next';
 import { Skeleton } from '../../../components/ui/skeleton';
 import { ChartSuspense, LazyLineChart } from '../../../components/widgets/lazy-charts';
-import { Figures, RecordLink, Register, ShowcaseHeader, StatusPill } from '../ui';
+import { Facts, Figures, RecordLink, Register, ShowcaseHeader, StatusPill } from '../ui';
 import { useViewer } from '../viewer';
-import { claimViews, developerMoney, variationViews } from './access';
+import { claimViews, costForecast, developerMoney, variationViews } from './access';
 import { companyName, useMoney } from './data';
 import { moneyPage, useMoneyFormat } from './strings';
 
@@ -15,6 +15,7 @@ function Budget() {
   const data = useMoney(viewer);
   if (!viewer || !data) return <Skeleton />;
   const { budget, plan } = developerMoney(viewer, data);
+  const forecast = costForecast(viewer, data);
   type Line = (typeof budget)[number];
   const total = (of: (line: Line) => number) => budget.reduce((sum, line) => sum + of(line), 0);
   const variations = variationViews(viewer, data).filter((v) => v.status === 'awaiting_owner');
@@ -47,6 +48,30 @@ function Budget() {
           },
         ]}
       />
+      {forecast && (
+        <section className="flex flex-col gap-2">
+          <h2 className="text-lg font-medium">{t('forecast.title')}</h2>
+          <Facts
+            facts={(
+              [
+                'final',
+                'underBudget',
+                'contingencyLeft',
+                'budget',
+                'contracts',
+                'appointments',
+                'approved',
+                'pending',
+                'toSpend',
+              ] as const
+            ).map((key) => ({
+              label: t(`forecast.${key}`),
+              value: format.number(forecast[key]),
+            }))}
+          />
+          <p className="text-sm text-text-muted">{t('forecast.hint')}</p>
+        </section>
+      )}
       <section className="flex flex-col gap-2">
         <h2 className="text-lg font-medium">{t('waitingForYou')}</h2>
         <ul className="flex flex-col divide-y divide-divider rounded-card border border-card-line bg-surface">

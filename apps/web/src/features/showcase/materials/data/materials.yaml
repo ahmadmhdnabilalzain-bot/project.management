@@ -836,7 +836,7 @@ materials:
     supplier_company: 'sup-sandridge-steel'
     responsible_company: 'gc-ironbark'
     reviewer_company: 'lead-alder-finch'
-    submittal: null
+    submittal: 'sub-117'
     note: null
     note_ar: null
     properties:

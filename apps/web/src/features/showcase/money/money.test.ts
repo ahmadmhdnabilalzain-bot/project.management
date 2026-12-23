@@ -5,6 +5,7 @@ import { viewerFor } from '../viewer';
 import {
   claimViews,
   contractViews,
+  costForecast,
   developerMoney,
   fineViews,
   ownMoney,
@@ -218,6 +219,32 @@ describe('the_developers_money', () => {
     expect(claimed.filter((amount) => numbers.has(amount))).toEqual([]);
   });
 
+  it('forecasts_the_final_cost_from_its_own_file_alone', () => {
+    const forecast = costForecast(developer, data);
+
+    expect(forecast).toEqual({
+      budget: 143_450_000,
+      contracts: 125_450_000,
+      appointments: 6_130_000,
+      approved: 1_976_000,
+      pending: 2_646_000,
+      toSpend: 4_470_000,
+      final: 140_672_000,
+      underBudget: 2_778_000,
+      contingencyLeft: -472_000,
+    });
+    // The same commitments as the budget's own total.
+    expect((forecast?.contracts ?? 0) + (forecast?.appointments ?? 0)).toBe(committed);
+  });
+
+  it('counts_the_17_days_the_variations_page_counts', () => {
+    const days = contractViews(developer, data)
+      .filter((c) => c.kind === 'main_contract')
+      .reduce((total, c) => total + c.daysApproved, 0);
+
+    expect(days).toBe(17);
+  });
+
   it('states_the_terms_of_the_main_contract_with_the_days_and_sums_approved', () => {
     const main = contractViews(developer, data).find((c) => c.id === 'con-main');
     expect(main?.terms).toEqual({
@@ -268,6 +295,7 @@ describe.each(['pmc', 'cost_consultant', 'lead_consultant', 'supervision_consult
     it('is_not_shown: no budget, no terms, no price, no fine amount', async () => {
       const loaded = await loadMoney(viewer, '2026-12-23');
       expect(developerMoney(viewer, loaded)).toEqual({ budget: [], plan: [] });
+      expect(costForecast(viewer, data)).toBeUndefined();
       for (const given of [loaded, data]) {
         const contracts = contractViews(viewer, given);
         expect(contracts.length).toBeGreaterThan(0);
