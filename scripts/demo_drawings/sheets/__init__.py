@@ -4,7 +4,7 @@
 ids in docs/design/demo-seed/03; a sheet with neither is one a presenter uploads by hand.
 """
 
-from sheets import cctv, ceiling, facade, floor_plan, hvac, roof, slab, toilet_core
+from sheets import electrical, cctv, ceiling, facade, floor_plan, hvac, roof, slab, toilet_core
 
 
 def _seed(title, documents=(), submittal=None):
@@ -27,4 +27,9 @@ SHEETS = (
     ("STR-RF-501-A", roof.build, "A", _seed("Roof level framing", ["doc-str-501"])),
     ("ARC-SD-502-A", ceiling.build_shop, "A", _seed("Ceiling grid layout, L5 and L6", submittal="sub-003")),
     ("STR-SD-101-C", roof.build_shop, "C", _seed("Roof plant plinth and parapet reinforcement", submittal="sub-010")),
+    ("MEP-EL-001-B", electrical.sld, "B", _seed("Electrical single line diagram")),
+    ("MEP-EL-002-B", electrical.substation, "B", _seed("Substation and LV room, layout and section")),
+    ("MEP-EL-003-A", electrical.mdb, "A", _seed("Main distribution board, elevation and schedule")),
+    ("MEP-EL-004-A", electrical.floor_board, "A", _seed("Floor distribution board schedule, L2 to L10")),
+    ("MEP-EL-005-A", electrical.generator, "A", _seed("Standby generator and transfer switch")),
 )

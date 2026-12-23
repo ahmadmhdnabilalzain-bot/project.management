@@ -124,5 +124,50 @@
     "title": "Roof plant plinth and parapet reinforcement",
     "documents": [],
     "submittal": "sub-010"
+  },
+  {
+    "file": "MEP-EL-001-B.pdf",
+    "cad": "MEP-EL-001-B.dxf",
+    "number": "MEP-EL-001",
+    "revision": "B",
+    "title": "Electrical single line diagram",
+    "documents": [],
+    "submittal": null
+  },
+  {
+    "file": "MEP-EL-002-B.pdf",
+    "cad": "MEP-EL-002-B.dxf",
+    "number": "MEP-EL-002",
+    "revision": "B",
+    "title": "Substation and LV room, layout and section",
+    "documents": [],
+    "submittal": null
+  },
+  {
+    "file": "MEP-EL-003-A.pdf",
+    "cad": "MEP-EL-003-A.dxf",
+    "number": "MEP-EL-003",
+    "revision": "A",
+    "title": "Main distribution board, elevation and schedule",
+    "documents": [],
+    "submittal": null
+  },
+  {
+    "file": "MEP-EL-004-A.pdf",
+    "cad": "MEP-EL-004-A.dxf",
+    "number": "MEP-EL-004",
+    "revision": "A",
+    "title": "Floor distribution board schedule, L2 to L10",
+    "documents": [],
+    "submittal": null
+  },
+  {
+    "file": "MEP-EL-005-A.pdf",
+    "cad": "MEP-EL-005-A.dxf",
+    "number": "MEP-EL-005",
+    "revision": "A",
+    "title": "Standby generator and transfer switch",
+    "documents": [],
+    "submittal": null
   }
 ]
