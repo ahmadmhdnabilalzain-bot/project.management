@@ -64,6 +64,10 @@ IMAGES = {
             "apps/api/test/support/openbao.ts",
         ),
     ),
+    "clamav": (
+        "clamav/clamav",
+        ("infra/docker/docker-compose.yml", "infra/helm/pm-platform/values.yaml"),
+    ),
     # One definition only: the dev stack extends it and the tests start what it says.
     "gotenberg": ("gotenberg/gotenberg", ("infra/renderer/compose.yaml",)),
 }

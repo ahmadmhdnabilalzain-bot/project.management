@@ -4,6 +4,7 @@ import {
   foreignKey,
   index,
   pgPolicy,
+  pgRole,
   pgTable,
   primaryKey,
   text,
@@ -107,6 +108,12 @@ export const recordPartyGrant = pgTable(
         for: 'select',
         to: APP_ROLE,
         using: sql`case when ${table.recordType} = 'attendance_event' then ${table.orgId} = ${currentPartyOrgId} else true end`,
+      }),
+      // The work-item functions ask whether the calling company reads a step (workflow integrity).
+      pgPolicy('workflow_definer_select', {
+        for: 'select',
+        to: pgRole('pm_workflow_definer').existing(),
+        using: scope,
       }),
       pgPolicy('grant_definer_select', {
         for: 'select',

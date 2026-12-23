@@ -41,7 +41,7 @@ describe('the client folder at startup', () => {
 
   it("switches off the modules of the client's list", () => {
     const config = loadConfig({ ...environment, CLIENT_DIR: clientDir(modules('attendance')) });
-    expect(config.moduleSwitches.disabled).toEqual(['attendance']);
+    expect(config.moduleSwitches.disabled).toEqual(['attendance', 'regulations']);
   });
 
   it('refuses a list in both the folder and MODULES_DISABLED, rather than pick one', () => {
@@ -67,13 +67,16 @@ describe('the client folder at startup', () => {
 
   it('gives the relay and the worker the same list as the API', () => {
     const CLIENT_DIR = clientDir(modules('attendance'));
-    expect(processModuleSwitches({ CLIENT_DIR }, '').disabled).toEqual(['attendance']);
+    expect(processModuleSwitches({ CLIENT_DIR }, '').disabled).toEqual([
+      'attendance',
+      'regulations',
+    ]);
     expect(() => processModuleSwitches({ CLIENT_DIR }, 'quality')).toThrow(ConfigValidationError);
   });
 
   it('accepts the module list of the example folder', () => {
     const CLIENT_DIR = fromRepository('packages/client-config/example');
-    expect(processModuleSwitches({ CLIENT_DIR }, '').disabled).toEqual(['quality']);
+    expect(processModuleSwitches({ CLIENT_DIR }, '').disabled).toEqual(['quality', 'regulations']);
   });
 
   it('checks colours and logo too, so a mistake does not show only in the web build', () => {

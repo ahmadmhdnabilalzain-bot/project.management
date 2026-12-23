@@ -8,10 +8,11 @@ import {
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { TEST_PROJECT } from '../../test/fake-api';
+import { refusal, TEST_PROJECT } from '../../test/fake-api';
 import {
   attachment,
   fakeSubmittals,
+  namedFile,
   submittal,
   type FakeSubmittals,
 } from '../../test/fake-submittals';
@@ -41,7 +42,7 @@ const draft = (changes = {}) =>
     state: 'draft',
     reviewSteps: [],
     actions: ['edit', 'submit'],
-    files: [{ attachmentId: SHEET.id, role: 'datasheet' }],
+    files: [namedFile(SHEET.id, 'datasheet')],
     ...changes,
   });
 
@@ -69,6 +70,15 @@ async function choose(role: string) {
   await userEvent.click(screen.getByRole('button', { name: 'Upload' }));
 }
 
+/** The list row of a file. */
+async function rowOf(filename: string): Promise<HTMLElement> {
+  // The upload form names the chosen file too, outside any row.
+  const names = await screen.findAllByText(filename, { selector: 'bdi' });
+  const row = names.map((name) => name.closest('li')).find(Boolean);
+  if (!row) throw new Error(`${filename} is in no row.`);
+  return row;
+}
+
 beforeEach(() => {
   vi.mocked(sendFile).mockReset().mockResolvedValue();
 });
@@ -78,7 +88,7 @@ describe('files on a submittal', () => {
     await open({ records: [draft()], files: [SHEET, EXTRA] });
     expect((await screen.findAllByText('tile-data-sheet.pdf')).length).toBeGreaterThan(0);
     expect(screen.getByText('Data sheet', { selector: 'span' })).toBeInTheDocument();
-    expect(screen.getByText('Passed the safety check')).toBeInTheDocument();
+    expect(screen.getByText('Ready')).toBeInTheDocument();
     expect(
       screen.getByRole('heading', { name: 'Uploaded, not part of this submittal' }),
     ).toBeInTheDocument();
@@ -138,6 +148,56 @@ describe('files on a submittal', () => {
       ifMatch: 4,
     });
   });
+
+  it('says_why_a_password_protected_file_was_refused_and_lets_it_be_removed', async () => {
+    const locked = attachment({
+      id: '0190c7a1-0000-7000-8000-00000000a009',
+      filename: 'compliance.pdf',
+      status: 'scan_failed',
+      refusalReason: 'encrypted',
+    });
+    const server: FakeSubmittals = {
+      records: [draft()],
+      files: [SHEET],
+      failOnce: {
+        [completeAttachmentRoute.operationId]: [
+          refusal(422, 'ATTACHMENT_ENCRYPTED', completeAttachmentRoute.operationId),
+        ],
+      },
+    };
+    const { sent } = await open(server);
+    // The server keeps the refused row, and the list is read again after the upload.
+    server.files = [SHEET, locked];
+
+    await choose('compliance_statement');
+
+    expect(await screen.findByText('The file was not added')).toBeInTheDocument();
+    expect(screen.getByText(/refused file is listed under Files/)).toBeInTheDocument();
+    expect(sent(setSubmittalFileRoute)).toHaveLength(0);
+    const row = await rowOf('compliance.pdf');
+    expect(within(row).getByText('Refused')).toBeInTheDocument();
+    expect(within(row).getByText(/protected with a password/)).toBeInTheDocument();
+    await userEvent.click(within(row).getByRole('button', { name: 'Remove' }));
+    await waitFor(() => {
+      expect(sent(removeSubmittalFileRoute)).toHaveLength(1);
+    });
+    expect(sent(removeSubmittalFileRoute)[0]).toMatchObject({
+      params: { attachmentId: locked.id },
+      ifMatch: 4,
+    });
+  });
+
+  it.each(['pending_upload', 'quarantined', 'clean', 'infected', 'scan_failed'] as const)(
+    'gives_a_file_that_is_%s_and_not_part_of_the_draft_a_way_out',
+    async (status) => {
+      const { sent } = await open({ records: [draft()], files: [SHEET, { ...EXTRA, status }] });
+      const row = await rowOf('old-photo.jpg');
+      await userEvent.click(within(row).getByRole('button', { name: 'Remove' }));
+      await waitFor(() => {
+        expect(sent(removeSubmittalFileRoute)).toHaveLength(1);
+      });
+    },
+  );
 
   it('changes_nothing_once_it_is_no_longer_a_draft', async () => {
     await open({ records: [submittal({ files: draft().files })], files: [SHEET] });

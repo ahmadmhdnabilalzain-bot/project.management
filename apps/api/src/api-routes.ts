@@ -38,6 +38,7 @@ import {
   verifyProgressEntryRoute,
   createSubmittalRoute,
   getSubmittalRoute,
+  getSubmittalRevisionRoute,
   listSubmittalsRoute,
   listSubmittalWorkPackagesRoute,
   updateSubmittalRoute,
@@ -77,6 +78,10 @@ import {
   cancelBlockerRoute,
   reassignBlockerRoute,
 } from './modules/blockers/blocker.contract.js';
+import {
+  getRegulationRoute,
+  searchRegulationsRoute,
+} from './modules/regulations/regulations.contract.js';
 import {
   createDefinitionRoute,
   getDefinitionRoute,
@@ -242,6 +247,8 @@ export const API_ROUTES: readonly RouteContract[] = [
   openMeetingRoute,
   recordAttendanceRoute,
   rescheduleMeetingRoute,
+  searchRegulationsRoute,
+  getRegulationRoute,
   listBlockersRoute,
   getBlockerRoute,
   raiseBlockerRoute,
@@ -300,6 +307,7 @@ export const API_ROUTES: readonly RouteContract[] = [
   createSubmittalRoute,
   listSubmittalsRoute,
   getSubmittalRoute,
+  getSubmittalRevisionRoute,
   listSubmittalWorkPackagesRoute,
   updateSubmittalRoute,
   setSubmittalFileRoute,

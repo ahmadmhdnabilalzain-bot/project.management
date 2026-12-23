@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { ConfigValidationError } from './load-config.js';
 import { loadWorkerConfig } from './process-config.js';
+import { TEST_SCANNER } from '../../test/support/scanner-environment.js';
 
 const WORKER = {
   NODE_ENV: 'production',
   DEPLOYMENT_PROFILE: 'production',
+  // These tests are about the document jobs; the virus scan has its own below.
+  ...TEST_SCANNER,
   TELEMETRY_MODE: 'off',
   CLIENT_NAME: 'test-client',
   APP_VERSION: 'v1.2.3',
@@ -22,6 +25,8 @@ const DOCUMENT = {
   S3_DOCUMENT_SECRET_ACCESS_KEY: 'documents-secret-value',
 };
 const SWEEP = { S3_ACCESS_KEY_ID: 'sweeper', S3_SECRET_ACCESS_KEY: 'sweeper-secret-value' };
+/** No scanner, as only a demo may run: then nothing but the document jobs reads files. */
+const UNSCANNED = { ...WORKER, DEPLOYMENT_PROFILE: 'demo', ATTACHMENT_SCANNER: 'none' };
 
 const load = (env: Record<string, string | undefined>) =>
   loadWorkerConfig(env, { withRelay: false });
@@ -39,8 +44,21 @@ const refused = (env: Record<string, string | undefined>): string[] => {
 };
 
 describe('the storage identity of the document jobs', () => {
+  it('refuses an upload limit above what the virus scanner takes', () => {
+    const env = {
+      ...WORKER,
+      ...BUCKET,
+      ...DOCUMENT,
+      ...SWEEP,
+      ATTACHMENT_MAX_SIZE_BYTES: '2000000000',
+      CLAMAV_MAX_SCAN_BYTES: '1000000000',
+    };
+
+    expect(refused(env)).toEqual(['ATTACHMENT_MAX_SIZE_BYTES']);
+  });
+
   it('is its own, and needs none of the orphan sweep', () => {
-    const config = load({ ...WORKER, ...BUCKET, ...DOCUMENT });
+    const config = load({ ...UNSCANNED, ...BUCKET, ...DOCUMENT });
 
     expect(config.documentStorage).toMatchObject({
       bucket: 'files',
@@ -63,15 +81,24 @@ describe('the storage identity of the document jobs', () => {
   });
 
   it('is required outside local use', () => {
-    expect(refused({ ...WORKER, ...BUCKET })).toEqual([
+    expect(refused({ ...UNSCANNED, ...BUCKET })).toEqual([
       'S3_DOCUMENT_ACCESS_KEY_ID',
       'S3_DOCUMENT_SECRET_ACCESS_KEY',
     ]);
-    expect(refused({ ...WORKER, ...DOCUMENT })).toEqual(['S3_BUCKET', 'S3_REGION']);
+    expect(refused({ ...UNSCANNED, ...DOCUMENT })).toEqual(['S3_BUCKET', 'S3_REGION']);
   });
 
-  it('is not asked for while the module is off', () => {
-    const config = load({ ...WORKER, MODULES_DISABLED: 'quality,document-control' });
+  it('is asked for while the module is off, because the virus scan reads with it', () => {
+    const off = { ...WORKER, ...BUCKET, ...SWEEP, MODULES_DISABLED: 'quality,document-control' };
+
+    expect(refused(off)).toContain('S3_DOCUMENT_ACCESS_KEY_ID');
+  });
+
+  it('is not asked for while the module is off and there is no scanner', () => {
+    const config = load({
+      ...UNSCANNED,
+      MODULES_DISABLED: 'quality,document-control',
+    });
 
     expect(config.documentStorage).toBeNull();
   });
@@ -103,7 +130,7 @@ describe('the storage identity of the document jobs', () => {
 
   it('refuses a development secret outside local use', () => {
     const env = {
-      ...WORKER,
+      ...UNSCANNED,
       ...BUCKET,
       ...DOCUMENT,
       S3_DOCUMENT_SECRET_ACCESS_KEY: 'minio_document_dev_password',

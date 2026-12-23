@@ -34,7 +34,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   client_decision
   closeout
   cobie
-  code_basis
   commitment
   competency_requirement
   contract_event

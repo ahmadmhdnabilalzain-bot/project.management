@@ -50,6 +50,7 @@ export function readingClientFolder<T>(environment: Environment, read: (dir: str
 export function moduleSwitchesFor(
   environmentValue: string,
   clientList: readonly string[],
+  enabledValue = '',
 ): ModuleSwitches {
   if (clientList.length > 0 && parseModuleList(environmentValue).length > 0) {
     throw new ConfigValidationError([
@@ -61,8 +62,12 @@ export function moduleSwitchesFor(
   }
   const source =
     clientList.length > 0
-      ? { name: CLIENT_MODULE_LIST, disabledModules: () => clientList }
-      : environmentModuleSource(environmentValue);
+      ? {
+          name: CLIENT_MODULE_LIST,
+          disabledModules: () => clientList,
+          enabledModules: () => parseModuleList(enabledValue),
+        }
+      : environmentModuleSource(environmentValue, enabledValue);
   const problems = findSwitchProblems(source.disabledModules());
   if (problems.length > 0) {
     throw new ConfigValidationError(
@@ -76,9 +81,10 @@ export function moduleSwitchesFor(
 export function processModuleSwitches(
   environment: Environment,
   environmentValue: string,
+  enabledValue = '',
 ): ModuleSwitches {
   const { disabledModules } = readingClientFolder(environment, loadClientSettings);
-  return moduleSwitchesFor(environmentValue, disabledModules);
+  return moduleSwitchesFor(environmentValue, disabledModules, enabledValue);
 }
 
 /**
