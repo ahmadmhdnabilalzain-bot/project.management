@@ -14,7 +14,11 @@ import {
   seedWorld,
 } from './support/workflow-harness.js';
 import { startWorkflowPostgres, type WorkflowPostgres } from './support/workflow-postgres.js';
-import { instanceWithTimer, publishSlaTemplate, TIMER_TABLES } from './support/workflow-timers.js';
+import {
+  instanceWithTimer,
+  publishSlaTemplate,
+  type TIMER_TABLES,
+} from './support/workflow-timers.js';
 
 let postgres: WorkflowPostgres;
 let harness: Harness;
