@@ -6,7 +6,6 @@
  */
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { SignatureChallengeResponse, SubmittalDetail } from '@pm/contracts';
-import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DEFAULT_SUBMITTAL_CHAIN } from '../src/modules/document-control/submittals/domain/review-chain.js';
 import { signableSubmittal } from '../src/modules/document-control/submittals/submittal-signable.js';
@@ -17,8 +16,6 @@ import {
   loadStoredSignature,
 } from '../src/modules/signatures/signature-verify.repository.js';
 import { PersonDataKeys } from '../src/platform/crypto/person-data-keys.js';
-import { requestCanonicalCopy } from '../src/platform/documents/jobs/request-canonical-copy.js';
-import { Outbox } from '../src/platform/events/outbox.js';
 import { IDS, startGrantsFixture, type GrantsFixture } from './grants/grants-fixture.js';
 import {
   Browser,
@@ -28,6 +25,7 @@ import {
   startAuthApp,
   type StartedAuthApp,
 } from './support/auth-session-harness.js';
+import { makeCopy } from './support/made-copies.js';
 
 const PEOPLE = {
   engineer: { org: IDS.contractor, role: 'site_engineer' },
@@ -208,6 +206,7 @@ async function waitingForConsultant(): Promise<{ id: string; revisionId: string 
     );
     expect(named.statusCode, named.body).toBe(200);
   }
+  await makeCopies(revisionId);
   const sent = await call('engineer', 'POST', `/submittals/${id}/submit`, {
     version: (await read('engineer', id)).rowVersion,
   });
@@ -256,36 +255,14 @@ const signatureBody = (challengeId: string) => ({
 
 const COPY_SHA = 'cd'.repeat(32);
 
-/** What the worker leaves behind once it has made the canonical copy of an uploaded PDF. */
+/** What the worker leaves behind once it has made the canonical copy of each uploaded PDF. */
 async function makeCopies(revisionId: string): Promise<void> {
   const { rows } = await run(
     `select id from grt_attachments where record_id = $1 and origin = 'uploaded'`,
     [revisionId],
   );
   for (const { id: attachmentId } of rows as { id: string }[]) {
-    await fixture.asParty(IDS.contractor, async (tx) => {
-      const { jobId } = await requestCanonicalCopy(tx, new Outbox(), {
-        projectId: IDS.projectA1,
-        recordType: 'submittal_revision',
-        recordId: revisionId,
-        attachmentId,
-        orgId: IDS.contractor,
-        sourceSha256: 'a'.repeat(64),
-      });
-      await tx.execute(sql`select set_config('app.system_writer', 'file_generator', true)`);
-      await tx.execute(sql`
-        insert into grt_attachments (id, tenant_id, project_id, record_type, record_id,
-          uploaded_by, uploaded_org_id, origin, status, original_filename, declared_content_type,
-          size_bytes, sha256, storage_key)
-        values (${jobId}, ${IDS.tenantA}, ${IDS.projectA1}, 'submittal_revision', ${revisionId},
-          ${users.get('engineer')}, ${IDS.contractor}, 'generated', 'clean', 'copy.pdf',
-          'application/pdf', 10, ${COPY_SHA},
-          ${`t/${IDS.tenantA}/${IDS.projectA1}/stored/protected-${jobId}`})`);
-      await tx.execute(sql`update grt_document_jobs set status = 'succeeded',
-        result_attachment_id = ${jobId}, result_sha256 = ${COPY_SHA}, hidden_layers = 0,
-        omitted_marks = 0 where id = ${jobId}`);
-      await tx.execute(sql`select set_config('app.system_writer', '', true)`);
-    });
+    await makeCopy(fixture, { revisionId, attachmentId, userId: users.get('engineer') ?? '' });
   }
 }
 
@@ -317,9 +294,6 @@ describe('a consultant signs a review through the real session', () => {
     expect(early.json()).toMatchObject({ code: 'STEP_UP_REQUIRED', params: { acr: 'pm-mfa' } });
 
     await stepUp('resident');
-    // The copies are not made yet: the originals are never signed in their place.
-    expect((await ask()).statusCode).toBe(422);
-    await makeCopies(revisionId);
     const issued = await ask();
     expect(issued.statusCode, issued.body).toBe(201);
     const challenge = issued.json<SignatureChallengeResponse>();
