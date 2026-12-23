@@ -17,7 +17,7 @@ import { Database } from '../../platform/database/database.js';
 import { registerSensitiveEnvironment } from '../../platform/redaction/registered-values.js';
 import { InstallationNotReady } from '../installation-lists.js';
 import { importStructure, StructureRefused } from '../structure/import-structure.js';
-import { MAX_FILE_BYTES } from '../structure/structure-file.js';
+import { MAX_FILE_BYTES } from '../../modules/project-structure/import/structure-file.js';
 
 const EXIT_REFUSED = 1;
 const EXIT_ERROR = 2;

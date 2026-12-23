@@ -1,6 +1,12 @@
 /** The structure file of one project: its columns, and what a row may say on its own. */
-import { isNodeTypeOf, MAX_TREE_DEPTH, NODE_CODE_PATTERN, type TreeKind } from '@pm/contracts';
-import { CsvFault, readCsv } from './csv.js';
+import {
+  isNodeTypeOf,
+  MAX_TREE_DEPTH,
+  NODE_CODE_PATTERN,
+  type StructureFaultCode,
+  type TreeKind,
+} from '@pm/contracts';
+import { CsvFault, readCsv, type CsvRecord } from './csv.js';
 
 export const STRUCTURE_COLUMNS = [
   'code',
@@ -20,8 +26,23 @@ const MAX_NAME_LENGTH = 200;
 
 export interface Fault {
   readonly line: number;
+  /** The column to look at; null where the whole row or file is meant. */
+  readonly column: Column | null;
+  readonly code: StructureFaultCode;
+  /** What the words for the code are filled with: a column name, a node, a row. */
+  readonly params?: Readonly<Record<string, string>>;
+  /** English, for the command; the screens word the code themselves. */
   readonly message: string;
 }
+
+type Found = Omit<Fault, 'line'>;
+
+export const fault = (
+  code: StructureFaultCode,
+  column: Column | null,
+  message: string,
+  params?: Readonly<Record<string, string>>,
+): Found => ({ code, column, message, ...(params === undefined ? {} : { params }) });
 
 export interface StructureRow {
   readonly line: number;
@@ -48,23 +69,27 @@ const kindOf = (nodeType: string): TreeKind | null => {
   return isNodeTypeOf('location', nodeType) ? 'location' : null;
 };
 
-function headerFaults(header: readonly string[]): string[] {
+function headerFaults(header: readonly string[]): Found[] {
   const known: readonly string[] = STRUCTURE_COLUMNS;
   const unknown = header.filter((name) => !known.includes(name));
   const missing = REQUIRED.filter((name) => !header.includes(name));
   const repeated = header.filter((name, at) => header.indexOf(name) !== at);
+  const of = (code: StructureFaultCode, names: string[], words: string) =>
+    names.length === 0
+      ? []
+      : [fault(code, null, `${words}: ${names.join(', ')}.`, { columns: names.join(', ') })];
   return [
-    ...(unknown.length > 0 ? [`Unknown column: ${unknown.join(', ')}.`] : []),
-    ...(missing.length > 0 ? [`Missing column: ${missing.join(', ')}.`] : []),
-    ...(repeated.length > 0 ? [`Column given twice: ${repeated.join(', ')}.`] : []),
+    ...of('UNKNOWN_COLUMN', unknown, 'Unknown column'),
+    ...of('MISSING_COLUMN', missing, 'Missing column'),
+    ...of('REPEATED_COLUMN', repeated, 'Column given twice'),
   ];
 }
 
 function readRow(
   line: number,
   cell: (column: Column) => string,
-): { row: StructureRow } | { faults: string[] } {
-  const faults: string[] = [];
+): { row: StructureRow } | { faults: Found[] } {
+  const faults: Found[] = [];
   const code = cell('code').toUpperCase();
   const parentKey = cell('parent_code').toUpperCase();
   const nodeType = cell('node_type').toLowerCase();
@@ -74,22 +99,51 @@ function readRow(
   const responsibleOrg = cell('responsible_org');
 
   if (!NODE_CODE_PATTERN.test(code)) {
-    faults.push('code: 1 to 32 letters, digits, "." or "-", starting with a letter or digit.');
+    faults.push(
+      fault(
+        'BAD_CODE',
+        'code',
+        'code: 1 to 32 letters, digits, "." or "-", starting with a letter or digit.',
+      ),
+    );
   }
   const parents = parentKey === '' ? [] : parentKey.split('/');
   if (!parents.every((part) => NODE_CODE_PATTERN.test(part))) {
-    faults.push('parent_code: the codes from the top of the tree, joined by "/".');
+    faults.push(
+      fault(
+        'BAD_PARENT',
+        'parent_code',
+        'parent_code: the codes from the top of the tree, joined by "/".',
+      ),
+    );
   }
-  if (parents.length + 1 >= MAX_TREE_DEPTH) faults.push('The tree is too deep here.');
+  if (parents.length + 1 >= MAX_TREE_DEPTH) {
+    faults.push(fault('TOO_DEEP', 'parent_code', 'The tree is too deep here.'));
+  }
   if (kind === null) {
-    faults.push('node_type: package, activity, plot, zone, building, floor or unit.');
+    faults.push(
+      fault(
+        'BAD_NODE_TYPE',
+        'node_type',
+        'node_type: package, activity, plot, zone, building, floor or unit.',
+      ),
+    );
   }
-  if (nameEn === '') faults.push('name_en is required.');
+  if (nameEn === '') faults.push(fault('NAME_REQUIRED', 'name_en', 'name_en is required.'));
   if (nameEn.length > MAX_NAME_LENGTH || nameAr.length > MAX_NAME_LENGTH) {
-    faults.push(`A name is at most ${String(MAX_NAME_LENGTH)} characters.`);
+    const column = nameEn.length > MAX_NAME_LENGTH ? 'name_en' : 'name_ar';
+    faults.push(
+      fault('NAME_TOO_LONG', column, `A name is at most ${String(MAX_NAME_LENGTH)} characters.`),
+    );
   }
   if (kind === 'location' && responsibleOrg !== '') {
-    faults.push('responsible_org is given for work packages and activities only.');
+    faults.push(
+      fault(
+        'COMPANY_ON_LOCATION',
+        'responsible_org',
+        'responsible_org is given for work packages and activities only.',
+      ),
+    );
   }
   if (faults.length > 0 || kind === null) return { faults };
   return {
@@ -109,24 +163,30 @@ function readRow(
 
 /** Reads the whole file and lists every fault by line; nothing is written from a faulty file. */
 export function readStructureFile(text: string): StructureFile {
+  return readStructureRecords(() => readCsv(text));
+}
+
+/** The same for records read any way: `read` may refuse with a `CsvFault`. */
+export function readStructureRecords(read: () => readonly CsvRecord[]): StructureFile {
+  const refused = (line: number, found: readonly Found[]): StructureFile => ({
+    rows: [],
+    faults: found.map((one) => ({ line, ...one })),
+  });
   let records;
   try {
-    records = readCsv(text);
+    records = read();
   } catch (error) {
     if (!(error instanceof CsvFault)) throw error;
-    return { rows: [], faults: [{ line: error.line, message: error.message }] };
+    return refused(error.line, [fault('UNREADABLE', null, error.message)]);
   }
   const [first, ...data] = records;
-  if (first === undefined)
-    return { rows: [], faults: [{ line: 1, message: 'The file is empty.' }] };
+  if (first === undefined) return refused(1, [fault('EMPTY_FILE', null, 'The file is empty.')]);
   const header = first.fields.map((name) => name.trim().toLowerCase());
   const wrong = headerFaults(header);
-  if (wrong.length > 0) {
-    return { rows: [], faults: wrong.map((message) => ({ line: first.line, message })) };
-  }
+  if (wrong.length > 0) return refused(first.line, wrong);
   if (data.length > MAX_ROWS) {
     const message = `More than ${String(MAX_ROWS)} rows.`;
-    return { rows: [], faults: [{ line: first.line, message }] };
+    return refused(first.line, [fault('TOO_MANY_ROWS', null, message)]);
   }
 
   const rows: StructureRow[] = [];
@@ -134,18 +194,20 @@ export function readStructureFile(text: string): StructureFile {
   const seen = new Map<string, number>();
   for (const { line, fields } of data) {
     if (fields.length !== header.length) {
-      faults.push({ line, message: `${String(header.length)} values are expected.` });
+      const message = `${String(header.length)} values are expected.`;
+      faults.push({ line, ...fault('VALUE_COUNT', null, message) });
       continue;
     }
     const read = readRow(line, (column) => (fields[header.indexOf(column)] ?? '').trim());
     if ('faults' in read) {
-      faults.push(...read.faults.map((message) => ({ line, message })));
+      faults.push(...read.faults.map((one) => ({ line, ...one })));
       continue;
     }
     const identity = `${read.row.kind}:${read.row.key}`;
     const earlier = seen.get(identity);
     if (earlier !== undefined) {
-      faults.push({ line, message: `The same node as on line ${String(earlier)}.` });
+      const message = `The same node as on line ${String(earlier)}.`;
+      faults.push({ line, ...fault('DUPLICATE_ROW', 'code', message, { row: String(earlier) }) });
       continue;
     }
     seen.set(identity, line);
