@@ -351,7 +351,7 @@ describe('the demo payment claims', () => {
     await seedClaims();
 
     const claims = await world.rows<{ claim_no: number; stage: string; late: boolean }>(
-      `select claim_no, stage, (due_on < current_date and stage <> 'paid') as late
+      `select claim_no, stage, (due_on < (now() at time zone 'Asia/Dubai')::date and stage <> 'paid') as late
          from payment_claim order by contract_id, claim_no`,
     );
     expect(claims).toHaveLength(DEMO_CLAIMS.length);

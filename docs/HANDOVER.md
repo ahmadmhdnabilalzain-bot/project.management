@@ -215,6 +215,8 @@ How a number is taken, by the worker or by the leader:
 
 When a worker is refused a machine, the leader may merge the approved branch into its own branch, number it there and open its own pull request, as with #309, #312 and #320. Several approved branches can go together: merge them one after the other, commit after each renumber, have the conflicts reviewed, and tell every worker not to number.
 
+**Trap:** a test that takes today from the UTC clock (`toISOString()`, `current_date`) fails between 20:00 and 24:00 UTC, when it is already tomorrow in the UAE. Use `dubaiDateOf` from `platform/calendar/civil-date.ts`. Three such tests turned `main` red on the evening of 23 December; #514 corrects them.
+
 **Trap:** a test that injects a principal with roles proves nothing about a real session. Every new route needs one test through `SessionPrincipalSource`.
 
 **Trap:** `workflow-engine.backfill.integration.test.ts` skips drafts. A new NOT NULL column on a table that already has rows fails only once the migration is numbered. Fill the rows in the migration.
