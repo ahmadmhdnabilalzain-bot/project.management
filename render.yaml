@@ -1,14 +1,14 @@
-# Render Blueprint for the DEMO environment (ledger L-031: Render for compute,
-# Neon for PostgreSQL). Synthetic data only. Not a client production design.
+# Render Blueprint for the DEMO environment: everything on Render, one database instance
+# (ledger L-079). Synthetic data only. Not a client production design.
 #
 # Runbook, with every value to set and every check: docs/deployment/demo-render-neon.md
 #
 # Topology (one public origin for the browser):
 #
-#   browser --https--> pm-demo-web (Caddy: SPA + /api/* proxy) --private--> pm-demo-api --> Neon (pooled)
+#   browser --https--> pm-demo-web (Caddy: SPA + /api/* proxy) --private--> pm-demo-api --> pm-demo-db (app)
 #   browser --https--> pm-demo-auth (Caddy: public OIDC paths only)            \--> pm-demo-valkey
-#                          --private--> pm-demo-keycloak (private) --> Neon (direct)
-#   pm-demo-worker (event relay and worker in one process) --> Neon, pm-demo-valkey, the bucket
+#                          --private--> pm-demo-keycloak (private) --> pm-demo-db (keycloak)
+#   pm-demo-worker (event relay and worker in one process) --> pm-demo-db, pm-demo-valkey, the bucket
 #                          --private--> pm-demo-renderer (PDF)
 #
 # What it costs: docs/deployment/demo-cost.md.
@@ -33,6 +33,20 @@ projects:
   - name: mubinflow-project-management
     environments:
       - name: demo
+        # ------------------------------------------------------------------- Database
+        # One instance holds the product's database `app`, Keycloak's database `keycloak` and the
+        # prepared copies of both (runbook, Step 1). Private network only: set-up, save and reset
+        # are run by the operator, who adds their own address under Access Control for that.
+        # 100 connections; the demo uses at most 40, about 55 while a deploy overlaps.
+        databases:
+          - name: pm-demo-db
+            databaseName: pm_demo
+            user: pm_demo_owner
+            region: frankfurt
+            plan: 0.5c-1g
+            postgresMajorVersion: '18'
+            diskSizeGB: 5
+            ipAllowList: []
         services:
         # ---------------------------------------------------------------- Public edge
         # Serves the built web app and proxies /api/* to the private API: one origin, which the
@@ -108,7 +122,7 @@ projects:
               value: info
             - key: DATABASE_POOL_MAX
               value: '5'
-            # Runtime role `pm_app` over Neon's POOLED (-pooler) host.
+            # Runtime role `pm_app`: postgresql://pm_app:<password>@<internal host>/app
             - key: DATABASE_URL
               sync: false
             # Schema-owner role `pm_migrator` over the DIRECT host. Used by the pre-deploy command only.
@@ -210,7 +224,7 @@ projects:
               value: info
             - key: DATABASE_POOL_MAX
               value: '5'
-            # Four logins, each with its own role, over Neon's POOLED host.
+            # Four logins, each with its own role, in `app` on the internal host.
             - key: DATABASE_URL
               sync: false # pm_app
             - key: EVENTS_RELAY_DATABASE_URL
@@ -383,11 +397,10 @@ projects:
             # scheme, host and path in every URL Keycloak builds (Keycloak hostname guide).
             - key: KC_HOSTNAME
               sync: false
-            # JDBC URL of the DIRECT Neon host, database `keycloak`:
-            # jdbc:postgresql://<direct host>/keycloak?sslmode=require
+            # jdbc:postgresql://<internal host>/keycloak
             - key: KC_DB_URL
               sync: false
-            # The database's smallest compute allows 112 connections; the default pool is 100.
+            # The instance allows 100 connections in all; Keycloak's default pool alone is 100.
             - key: KC_DB_POOL_MAX_SIZE
               value: '20'
             - key: KC_DB_USERNAME

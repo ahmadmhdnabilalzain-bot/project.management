@@ -115,6 +115,14 @@ class ValidateBlueprintTest(unittest.TestCase):
         store = next(s for s in validator.all_services(real) if s["name"] == "pm-demo-files")
         self.assertEqual(store["image"]["url"], compose["services"]["minio"]["image"])
 
+    def test_the_demo_database_is_one_private_instance(self):
+        real = validator.yaml.safe_load(REAL_BLUEPRINT.read_text(encoding="utf-8"))
+        [database] = real["projects"][0]["environments"][0]["databases"]
+        self.assertEqual(database["name"], "pm-demo-db")
+        self.assertEqual(database["ipAllowList"], [])
+        self.assertEqual(database["postgresMajorVersion"], "18")
+        self.assertNotIn(database["databaseName"], ("app", "keycloak"))  # copied, so not the home
+
     def test_the_real_render_yaml_is_valid(self):
         import yaml
 
