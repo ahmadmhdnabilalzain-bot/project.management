@@ -397,3 +397,61 @@ describe('the record port of submittals', () => {
     expect(await taken()).toBe('free');
   });
 });
+
+/**
+ * Both routes ask how the person signed in while a transaction is open. A refusal is written to the
+ * security log only (`auth.stepup.requested` is not a tenant chain event), so it needs no second
+ * connection. Were it ever to need one, stale sessions could hold the whole pool: with one
+ * connection, the request would then wait for the pool to give up.
+ */
+describe('an old sign-in with one database connection', () => {
+  it('is asked to sign in again by both signing routes, without waiting for a connection', async () => {
+    const { id } = await waitingForConsultant();
+    const open = await openStep('resident', id);
+    const { rowVersion } = await read('resident', id);
+    const single = await startAuthApp(
+      {
+        CRYPTO_KEY_PROVIDER: 'development',
+        CRYPTO_DEV_ROOT_KEY: randomBytes(32).toString('base64'),
+      },
+      undefined,
+      fixture.postgres.createAppDatabase(1),
+    );
+    const browser = new Browser(single);
+    await browser.signIn('resident', '/', Math.floor(Date.now() / 1000) - 3_600);
+    const post = (path: string, version: number, payload: object) =>
+      browser.request(
+        'POST',
+        `${BASE}${path}`,
+        {
+          'x-pm-csrf': '1',
+          origin: ORIGIN,
+          'idempotency-key': `"${randomUUID()}"`,
+          'if-match': `"${String(version)}"`,
+        },
+        undefined,
+        payload,
+      );
+
+    const started = Date.now();
+
+    const asked = await post('/signatures/challenges', rowVersion, {
+      recordType: 'submittal',
+      recordId: id,
+      stepId: open.stepId,
+      intentCode: 'approve_record',
+      outcome: 'approved',
+    });
+    const decided = await post(`/workflow/steps/${open.stepId}/decisions`, open.rowVersion, {
+      outcome: 'approved',
+      signature: signatureBody(randomUUID()),
+    });
+
+    expect(asked.statusCode, asked.body).toBe(401);
+    expect(asked.json()).toMatchObject({ code: 'STEP_UP_REQUIRED' });
+    expect(decided.statusCode, decided.body).toBe(401);
+    expect(decided.json()).toMatchObject({ code: 'STEP_UP_REQUIRED' });
+    // Far below the pool's ten second wait for a connection.
+    expect(Date.now() - started).toBeLessThan(5_000);
+  }, 60_000);
+});
