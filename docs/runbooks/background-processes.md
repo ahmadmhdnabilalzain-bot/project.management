@@ -80,14 +80,15 @@ are written again within a minute.
 | Job | Every | Time limit | What it does |
 | --- | --- | --- | --- |
 | `attachments.orphan-sweep` | 1 hour | 10 min | Removes upload objects older than 24 hours that nothing refers to |
+| `attachments.rescan` | 2 minutes | 15 min | Scans again the uploads an outage left waiting. Fails while [the virus scanner](virus-scanner.md) is down or has old signatures |
 | `workflow.timer-sweep` | 1 minute | 5 min | Fires due reminders, due dates, escalations and deemed outcomes |
 | `tenancy.audit-chain-verification` | 1 day | 1 to 12 hours, by the chain's length | Verifies the audit chain and anchors its head: [its own runbook](audit-chain-verification.md) |
 | `tenancy.idempotency-purge` | 1 hour | 5 min | Deletes expired idempotency keys and their stored responses |
 
 Each run logs one line, `job run finished`, with `job`, `outcome`, `durationMs` and the job's
 counts, and records `pm.jobs.run.duration`. Alert A-16 (ADR-0018 O8): a scheduled job with no
-`succeeded` run for three times its period, so 3 hours for the orphan sweep and 3 minutes for
-the workflow timers. The rule files do not
+`succeeded` run for three times its period, so 3 hours for the orphan sweep, 6 minutes for the
+rescan and 3 minutes for the workflow timers. The rule files do not
 exist yet (ADR-0018 slice 8); until then, set this rule up in the client's alerting. A job that is
 switched off records nothing and must be left out.
 
@@ -196,6 +197,24 @@ that login would give each of them that reach. A job belongs here only when what
 worker reaches no further than the job needs: the timer job alone is handed the `pm_timer` login,
 which writes nothing and reads only what "The workflow timers" lists, and the audit verification
 alone the `pm_auditor` login, which reads the audit log and writes nothing.
+
+## Documents made for a record (review sheets and stamped drawings)
+
+The worker makes them (consumer `documents.render`) while the `document-control` module is on.
+
+- It needs the render instance: `RENDERER_URL`, `RENDERER_USERNAME` and `RENDERER_PASSWORD`, all
+  three or none. The production worker does not start without them while the module is on;
+  elsewhere it starts, logs `RENDERER_NOT_CONFIGURED`, and jobs stay `queued`. The Helm chart runs
+  one ([renderer](renderer.md)). Locally: `make dev-up`, then `http://localhost:3001` with the
+  development login of `infra/renderer/compose.yaml`.
+- It files the PDF with the document jobs' storage identity (below). A stamped drawing also needs
+  `qpdf` and the memory of the compositor, as a canonical copy does; the two run one at a time.
+- A job's state is in `grt_document_render_jobs`: `failure_code`, and for a content error
+  `failure_detail` (the field and code point, never the text). A job that stays `queued` after its
+  dead letter resumes when the dead letter is replayed. A `failed` job, or one still `queued` after
+  five minutes, is put back when somebody who may read the document asks again (consumer
+  `documents.render-again`; `requests` counts, six at most). Audit action:
+  `submittal.documents_asked_again`.
 
 ## The canonical copy of an uploaded PDF
 

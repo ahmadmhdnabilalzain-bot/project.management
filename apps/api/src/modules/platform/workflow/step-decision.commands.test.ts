@@ -99,7 +99,12 @@ beforeEach(() => {
   const idempotency = new IdempotencyService(database, { info: vi.fn(), warn: vi.fn() }, store);
   calls.length = 0;
   commands = new StepDecisionCommands({
-    decisions: { assertMayDecide, assertMaySign, decide },
+    decisions: {
+      assertMayDecide,
+      assertMaySign,
+      assertDraftsSeen: () => Promise.resolve(),
+      decide,
+    },
     engine,
     signing,
     idempotency,

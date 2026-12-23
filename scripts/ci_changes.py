@@ -39,7 +39,7 @@ from collections.abc import Callable
 DEPS_FILES = ("package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml")
 # helm-check renders the chart with the tools pinned in ci.yml and runs scripts/tests/check_helm*.py
 # through the Makefile, so each of these can change its result.
-HELM_PREFIXES = ("infra/helm/", "infra/key-store/", ".github/workflows/", ".github/actions/", "scripts/tests/check_helm")
+HELM_PREFIXES = ("infra/helm/", "infra/key-store/", "infra/clamav/", ".github/workflows/", ".github/actions/", "scripts/tests/check_helm")
 HELM_FILES = ("Makefile", "scripts/ci/fetch_tool.py")
 ALL_TRUE = {"code": True, "deps": True, "helm": True}
 

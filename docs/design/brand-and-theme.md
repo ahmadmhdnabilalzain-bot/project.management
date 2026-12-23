@@ -1,6 +1,6 @@
 # Brand and theme
 
-The product will be called **MubinFlow - Project Management**, and its interface follows the visual system of the owner's MubinFlow repository. This page is the reference for that system as it is built into `apps/web`: what the tokens are, where they live, the rules for using them, and the brand rules for the name and the logo.
+The product will be called **MubinFlow - Projects**, and its interface follows the visual system of the owner's MubinFlow repository. This page is the reference for that system as it is built into `apps/web`: what the tokens are, where they live, the rules for using them, and the brand rules for the name and the logo.
 
 - **Source of the look:** the MubinFlow repository, commit `9f098ff`. Only its visual system and brand were taken. None of its features were.
 - **Where it lives here:** `apps/web/src/styles/tokens.css` is the single place colours are written. `apps/web/src/brand.ts` is the single place the product name is written.
@@ -198,6 +198,7 @@ The wordmark is "Mubin" in Montserrat Bold and "Flow" in Montserrat Light, writt
 - **Minimum size:** the wordmark is never narrower than 96 px. Below that, use the monogram.
 - **Never:** change the weights, the case or the spacing, recolour it outside the variants above, add effects, stretch it, or place it on a busy background.
 - **In the Arabic interface:** the Latin wordmark stays as it is. Only the descriptor beside it is translated. There is no Arabic wordmark.
+- **The lockup:** `Lockup` (`src/components/ui/wordmark.tsx`) is the only way the two are set together: the wordmark, an en dash and the descriptor on one baseline, the capitals of both at one height. It stands in the top bar (also when a page is printed), on the screens before sign-in and, drawn by the sign-in theme, on the pages of the identity provider.
 - **Open items from MubinFlow:** the Montserrat licence text is to be confirmed before registration, and no trademark clearance has been done for the UAE register.
 
 ### Product naming
@@ -205,8 +206,8 @@ The wordmark is "Mubin" in Montserrat Bold and "Flow" in Montserrat Light, writt
 | What | English | Arabic |
 | --- | --- | --- |
 | Family name | MubinFlow | MubinFlow |
-| Descriptor | Project Management | إدارة المشاريع |
-| Full name | MubinFlow - Project Management | MubinFlow - إدارة المشاريع |
+| Descriptor | Projects | المشاريع |
+| Full name | MubinFlow - Projects | MubinFlow - المشاريع |
 | Browser tab | `<page> · MubinFlow` | `<page> · MubinFlow` |
 
 - **One place:** the name is written in `src/brand.ts` and nowhere else in the web app's source. `documentTitle(language, page?)` builds the tab title: the page first, then a short suffix, or the full name when there is no page. `src/brand.test.ts` scans the source and fails on a stray copy.

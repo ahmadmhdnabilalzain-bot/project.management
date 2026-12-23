@@ -1,5 +1,6 @@
-import { defineRoute, PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '@pm/contracts';
 import { z } from 'zod';
+import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
+import { defineRoute } from '../route-contract.js';
 
 export const DEFAULT_PAGE_LIMIT = 50;
 export const MAX_PAGE_LIMIT = 100;
@@ -9,6 +10,8 @@ export const notificationIdSchema = z.uuid();
 export const listNotificationsQuerySchema = z.strictObject({
   limit: z.coerce.number().int().min(1).max(MAX_PAGE_LIMIT).default(DEFAULT_PAGE_LIMIT),
   cursor: z.string().min(1).max(200).optional(),
+  /** The language the screen is shown in. Without it, the one stored for the person. */
+  language: z.enum(['en', 'ar']).optional(),
 });
 export type ListNotificationsQuery = z.infer<typeof listNotificationsQuerySchema>;
 
@@ -37,6 +40,9 @@ export const notificationSchema = z.object({
     status: z.string(),
     dueDate: z.iso.date().nullable(),
     deepLink: z.string(),
+    when: z.string().optional(),
+    place: z.string().optional(),
+    note: z.string().optional(),
   }),
   reasons: z.array(z.string()),
   createdAt: z.iso.datetime(),

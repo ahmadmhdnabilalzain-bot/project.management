@@ -18,7 +18,14 @@ import {
 import { inList, tenantIdColumn } from '../../../../../platform/database/schema/common.js';
 import { currentParticipantId } from '../../../../../platform/database/schema/current-scope.js';
 import { projects } from '../../../../../platform/database/schema/projects.js';
-import { conWorkflowInstance, grtWorkflowInstance, workflowInstance } from './instance-tables.js';
+import {
+  conWorkflowInstance,
+  conWorkflowStep,
+  grtWorkflowInstance,
+  grtWorkflowStep,
+  workflowInstance,
+  workflowStep,
+} from './instance-tables.js';
 import { TIMER_ERROR_CODES } from '../timer-error-codes.js';
 import {
   conClassPolicy,
@@ -104,6 +111,11 @@ export const workflowTimer = pgTable('workflow_timer', timerColumns(), (table) =
     columns: [table.tenantId, table.projectId, table.instanceId],
     foreignColumns: [workflowInstance.tenantId, workflowInstance.projectId, workflowInstance.id],
   }).onDelete('restrict'),
+  foreignKey({
+    name: 'workflow_timer_step_fk',
+    columns: [table.tenantId, table.stepId, table.instanceId],
+    foreignColumns: [workflowStep.tenantId, workflowStep.id, workflowStep.instanceId],
+  }).onDelete('restrict'),
   ...timerConstraints('workflow_timer', table),
 ]).enableRLS();
 
@@ -131,6 +143,17 @@ export const grtWorkflowTimer = pgTable(
         grtWorkflowInstance.recordId,
       ],
     }).onDelete('restrict'),
+    foreignKey({
+      name: 'grt_workflow_timer_step_fk',
+      columns: [table.tenantId, table.stepId, table.instanceId, table.recordType, table.recordId],
+      foreignColumns: [
+        grtWorkflowStep.tenantId,
+        grtWorkflowStep.id,
+        grtWorkflowStep.instanceId,
+        grtWorkflowStep.recordType,
+        grtWorkflowStep.recordId,
+      ],
+    }).onDelete('restrict'),
     ...timerConstraints('grt_workflow_timer', table, [table.recordType, table.recordId]),
     grtClassPolicy(table),
   ],
@@ -148,6 +171,16 @@ export const conWorkflowTimer = pgTable(
         conWorkflowInstance.projectId,
         conWorkflowInstance.id,
         conWorkflowInstance.contractId,
+      ],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'con_workflow_timer_step_fk',
+      columns: [table.tenantId, table.stepId, table.instanceId, table.contractId],
+      foreignColumns: [
+        conWorkflowStep.tenantId,
+        conWorkflowStep.id,
+        conWorkflowStep.instanceId,
+        conWorkflowStep.contractId,
       ],
     }).onDelete('restrict'),
     ...timerConstraints('con_workflow_timer', table, [table.contractId]),

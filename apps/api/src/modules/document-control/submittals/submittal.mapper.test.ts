@@ -1,6 +1,6 @@
 import { submittalDetailSchema } from '@pm/contracts';
 import { describe, expect, it } from 'vitest';
-import { toSubmittalDetail } from './submittal.mapper.js';
+import { toAuditSnapshot, toRevisionDetail, toSubmittalDetail } from './submittal.mapper.js';
 import type { Submittal } from './submittal.model.js';
 
 const OWNER = '11111111-1111-4111-8111-111111111111';
@@ -13,6 +13,8 @@ const submittal = (change: Partial<Submittal> = {}): Submittal => ({
   projectId: ID,
   ref: null,
   kind: 'mas',
+  reviewDueOn: null,
+  resubmissionDueOn: null,
   state: 'draft',
   revisionId: ID,
   revisionNo: 1,
@@ -28,12 +30,23 @@ const submittal = (change: Partial<Submittal> = {}): Submittal => ({
   subcontractorOrgId: null,
   ownerOrgId: OWNER,
   ownerOrgName: 'Builder LLC',
-  revisions: [{ id: ID, revisionNo: 1, state: 'draft', submittedAt: null }],
+  revisions: [
+    {
+      id: ID,
+      revisionNo: 1,
+      state: 'draft',
+      submittedAt: null,
+      reviewDueOn: null,
+      resubmissionDueOn: null,
+    },
+  ],
   files: [],
+  workPackage: null,
   sharedOutside: false,
   handlerUserId: ID,
   createdBy: ID,
   contributorIds: [],
+  reviewSheets: [],
   reviewSteps: [],
   rowVersion: 1,
   createdAt: AT,
@@ -96,5 +109,44 @@ describe('toSubmittalDetail', () => {
     expect(of('rejected')).toEqual([false, 'D']);
     expect(of('approved')).toEqual([true, 'A']);
     expect(of('approved_with_comments')).toEqual([true, 'B']);
+  });
+});
+
+describe('the files of a submittal in a response', () => {
+  const file = {
+    attachmentId: ID,
+    role: 'datasheet' as const,
+    copyState: 'refused' as const,
+    copyFailureCode: 'SOURCE_ENCRYPTED',
+    uploadedOrgId: OWNER,
+  };
+  it.each([
+    ['the record', toSubmittalDetail],
+    ['one of its revisions', toRevisionDetail],
+  ])(
+    'by %s gives the reason of a refusal to the company that uploaded the file alone',
+    (_, map) => {
+      const shown = (orgId: string) =>
+        map(submittal({ files: [file] }), viewer(orgId, false)).files;
+
+      expect(shown(OWNER)).toEqual([
+        {
+          attachmentId: ID,
+          role: 'datasheet',
+          copyState: 'refused',
+          copyFailureCode: 'SOURCE_ENCRYPTED',
+        },
+      ]);
+      expect(shown(READER)).toEqual([
+        { attachmentId: ID, role: 'datasheet', copyState: 'refused', copyFailureCode: null },
+      ]);
+    },
+  );
+
+  it('keeps neither the copy state nor the package name in the audit chain', () => {
+    const kept = toAuditSnapshot(submittal({ files: [file] }));
+
+    expect(kept.files).toEqual([{ attachmentId: ID, role: 'datasheet' }]);
+    expect(kept).not.toHaveProperty('workPackage');
   });
 });

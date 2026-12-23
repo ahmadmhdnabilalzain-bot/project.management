@@ -43,8 +43,23 @@ import {
   readingClientFolder,
 } from './client-folder-config.js';
 import { moduleSwitchEnvShape } from './module-switch-config.js';
+import {
+  CLAMAV_MAX_SCAN_BYTES,
+  checkScannerEnv,
+  effectiveScanner,
+  type ScanConfig,
+  scannerEnvShape,
+  toScanConfig,
+} from './scanner-config.js';
 import { checkTelemetryEnv, telemetryEnvShape, toTelemetryConfig } from './telemetry-config.js';
 import { toDocumentStorage } from './worker-document-storage.js';
+import {
+  assertRendererSet,
+  checkWorkerRenderer,
+  type RendererConnection,
+  toWorkerRenderer,
+  workerRendererEnvShape,
+} from './worker-renderer-config.js';
 import {
   checkWorkerStorage,
   toWorkerStorage,
@@ -149,8 +164,11 @@ const workerShape = {
   DATABASE_URL: databaseUrl,
   EVENTS_VERIFY_PUBLIC_KEYS: verifyKeys,
   ...workerStorageEnvShape,
+  ...workerRendererEnvShape,
   /** The API's setting of the same name: what the document jobs may read into memory. */
-  ATTACHMENT_MAX_SIZE_BYTES: integerVariable(1, 5_368_709_120).default(104_857_600),
+  ATTACHMENT_MAX_SIZE_BYTES: integerVariable(1, CLAMAV_MAX_SCAN_BYTES).default(104_857_600),
+  /** The API's scanner settings: the worker scans again what waits. */
+  ...scannerEnvShape,
   ...workflowTimerEnvShape,
   ...auditEnvShape,
 };
@@ -232,9 +250,18 @@ const workerSchema = z.object(workerShape).superRefine((env, context) => {
     {
       strict: isStrict(env),
       production: effectiveProfile(env) === 'production',
-      documentsOff: env.MODULES_DISABLED.includes('document-control'),
+      // The virus scan reads files with the same identity as the document jobs.
+      documentsOff:
+        env.MODULES_DISABLED.includes('document-control') &&
+        effectiveScanner(env, effectiveProfile(env)) !== 'clamav',
+      scans: effectiveScanner(env, effectiveProfile(env)) === 'clamav',
       anchorsOn: anchorsConfigured(env),
     },
+    context,
+  );
+  checkWorkerRenderer(
+    env,
+    { strict: isStrict(env), production: effectiveProfile(env) === 'production' },
     context,
   );
   checkAudit(
@@ -245,6 +272,7 @@ const workerSchema = z.object(workerShape).superRefine((env, context) => {
   if (env.AUDIT_VERIFY_DATABASE_URL !== undefined) {
     checkLogin(env, 'AUDIT_VERIFY_DATABASE_URL', env.AUDIT_VERIFY_DATABASE_URL, context);
   }
+  checkScannerEnv(env, effectiveProfile(env), context);
   checkWorkflowTimers(env, isStrict(env), context);
   if (env.WORKFLOW_TIMERS === 'on' && env.WORKFLOW_TIMER_DATABASE_URL !== undefined) {
     checkLogin(env, 'WORKFLOW_TIMER_DATABASE_URL', env.WORKFLOW_TIMER_DATABASE_URL, context);
@@ -296,8 +324,11 @@ export interface WorkerConfig extends ProcessConfig {
   readonly storage: ObjectStorageConfig | null;
   /** For the document jobs; `null` when their module is off, or locally with none set. */
   readonly documentStorage: ObjectStorageConfig | null;
+  /** The render instance of the document jobs; `null` when none is set. */
+  readonly renderer: RendererConnection | null;
   /** The largest upload there can be. */
   readonly maxUploadBytes: number;
+  readonly scan: ScanConfig;
   readonly orphanSweep: SweepMode;
   readonly workflowTimers: WorkflowTimerConfig;
   /** The `pm_auditor` login; `null` only in the `local` profile, which then verifies nothing. */
@@ -430,8 +461,16 @@ export function loadWorkerConfig(
     documentStorage: toDocumentStorage(env, {
       strict: isStrict(env),
       production: effectiveProfile(env) === 'production',
-      enabled: base.moduleSwitches.isEnabled('document-control'),
+      // The virus scan reads files with this identity too.
+      enabled:
+        base.moduleSwitches.isEnabled('document-control') ||
+        effectiveScanner(env, effectiveProfile(env)) === 'clamav',
     }),
+    renderer: assertRendererSet(toWorkerRenderer(env), {
+      production: effectiveProfile(env) === 'production',
+      documentsOn: base.moduleSwitches.isEnabled('document-control'),
+    }),
+    scan: toScanConfig(env, effectiveProfile(env)),
     orphanSweep: env.ATTACHMENT_ORPHAN_SWEEP,
     maxUploadBytes: env.ATTACHMENT_MAX_SIZE_BYTES,
     workflowTimers: toWorkflowTimers(env),
@@ -484,8 +523,11 @@ const sweeperSchema = z
     const names = [env.S3_BUCKET, env.S3_ACCESS_KEY_ID, env.S3_SECRET_ACCESS_KEY, env.S3_ENDPOINT];
     if (env.ATTACHMENT_ORPHAN_SWEEP === 'delete' || names.some((value) => value !== undefined)) {
       const production = effectiveProfile(env) === 'production';
-      const sweepOnly = { strict: isStrict(env), production, documentsOff: true, anchorsOn: false };
-      checkWorkerStorage(env, sweepOnly, context);
+      checkWorkerStorage(
+        env,
+        { strict: isStrict(env), production, documentsOff: true, anchorsOn: false, scans: false },
+        context,
+      );
     }
   });
 

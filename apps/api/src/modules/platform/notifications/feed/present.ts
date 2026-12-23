@@ -35,7 +35,7 @@ export interface PresentDependencies {
 
 /** The viewer's answers for one record type. A type with no port, or one that fails, has none. */
 async function describeRecords(
-  { describers, logger }: PresentDependencies,
+  { describers, logger }: Omit<PresentDependencies, 'types'>,
   viewer: NotificationViewer,
   recordType: string,
   refs: readonly NotificationRecordRef[],
@@ -61,11 +61,17 @@ async function describeRecords(
   }
 }
 
-/** `<type>:<id>` for every row the viewer may see, asking each module once. */
-async function visibleRecords(
-  deps: PresentDependencies,
+/** The record a stored row is about. */
+export type RecordRow = Pick<StoredNotification, 'recordType' | 'recordId' | 'projectId'>;
+
+/**
+ * `<type>:<id>` for every row the viewer may see, asking each module once. The one visibility
+ * check of the feed and of My Work.
+ */
+export async function visibleRecords(
+  deps: Omit<PresentDependencies, 'types'>,
   viewer: NotificationViewer,
-  rows: readonly StoredNotification[],
+  rows: readonly RecordRow[],
 ): Promise<ReadonlyMap<string, RecordPresentation>> {
   const found = new Map<string, RecordPresentation>();
   for (const recordType of new Set(rows.map((row) => row.recordType))) {
@@ -94,9 +100,21 @@ async function visibleRecords(
 }
 
 /** By name, so that a field a port adds to its answer, such as an amount, never leaves (L-062). */
-function presentationOf(answer: RecordPresentation): RecordPresentation {
+export function presentationOf(answer: RecordPresentation): RecordPresentation {
   const { typeLabel, reference, projectName, title, status, dueDate, deepLink } = answer;
-  return { typeLabel, reference, projectName, title, status, dueDate, deepLink };
+  const { when, place, note } = answer;
+  return {
+    typeLabel,
+    reference,
+    projectName,
+    title,
+    status,
+    dueDate,
+    deepLink,
+    ...(when === undefined ? {} : { when }),
+    ...(place === undefined ? {} : { place }),
+    ...(note === undefined ? {} : { note }),
+  };
 }
 
 function titleOf(type: NotificationType, locale: 'en' | 'ar', params: unknown): string {

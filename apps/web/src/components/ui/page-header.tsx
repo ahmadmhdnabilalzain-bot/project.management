@@ -29,7 +29,7 @@ export function PageHeader({
 }: PageHeaderProps) {
   const { t } = useTranslation('ui');
   return (
-    <header className="mb-6 flex flex-col gap-2">
+    <header className="mb-4 flex flex-col gap-2">
       {breadcrumbs && breadcrumbs.length > 0 && (
         <nav aria-label={t('breadcrumb')}>
           <ol className="flex flex-wrap items-center gap-1 text-sm text-text-muted">
