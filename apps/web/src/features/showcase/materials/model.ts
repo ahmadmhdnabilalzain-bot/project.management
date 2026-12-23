@@ -1,7 +1,9 @@
 /**
- * The records of the materials area as `data/*.yaml` holds them. Every `*_day` is a whole number
- * of days from today.
+ * The records of the materials area as `data/*.yaml` holds them. The loader adds a `*_date` beside
+ * every `*_day`, counted from today in the UAE.
  */
+import { z } from 'zod';
+
 export const CATEGORIES = [
   'floors',
   'walls_ceilings',
@@ -10,7 +12,6 @@ export const CATEGORIES = [
   'services',
   'fire',
 ] as const;
-export type Category = (typeof CATEGORIES)[number];
 
 export const MATERIAL_STATUSES = [
   'approved',
@@ -19,104 +20,121 @@ export const MATERIAL_STATUSES = [
   'rejected',
   'superseded',
 ] as const;
-export type MaterialStatus = (typeof MATERIAL_STATUSES)[number];
 
-export interface Certificate {
-  readonly title: string;
-  readonly number: string;
-  readonly issued_day: number;
-  readonly lab_company: string;
-  readonly result: 'passed';
-}
+export const INSPECTIONS = [
+  'accepted',
+  'accepted_with_remarks',
+  'refused_partial',
+  'refused',
+  'pending',
+] as const;
 
-export interface Material {
-  readonly id: string;
-  readonly ref: string;
-  readonly name: string;
-  readonly name_ar: string;
-  readonly category: Category;
-  readonly picture: string;
-  readonly maker: string;
-  readonly model: string;
-  readonly spec_section: string;
-  readonly spec_title: string;
-  readonly used_in: string;
-  readonly supplier_company: string;
-  readonly responsible_company: string;
-  readonly reviewer_company: string;
-  readonly status: MaterialStatus;
-  readonly replaced_by: string | null;
-  readonly submittal_no: string;
-  readonly round: number;
-  readonly submitted_day: number;
-  readonly decided_day: number | null;
-  readonly decided_by: string | null;
-  readonly decision_note: string | null;
-  readonly published: boolean;
-  readonly properties: readonly { readonly label: string; readonly value: string }[];
-  readonly certificates: readonly Certificate[];
-}
+export const STAGES = ['ordered', 'factory_test', 'shipped', 'due_on_site'] as const;
 
-/** A check on site of what is installed against what was approved. */
-export interface MaterialCheck {
-  readonly id: string;
-  readonly material: string;
-  readonly number: string;
-  readonly location: string;
-  readonly checked_by: string;
-  readonly checked_day: number;
-  readonly result: 'matches' | 'differs';
-  readonly note: string;
-  readonly installed_picture: string;
-}
+const materialSchema = z.object({
+  id: z.string(),
+  ref: z.string(),
+  name: z.string(),
+  name_ar: z.string(),
+  category: z.enum(CATEGORIES),
+  picture: z.string(),
+  maker: z.string(),
+  model: z.string(),
+  spec_section: z.string(),
+  spec_title: z.string(),
+  used_in: z.string(),
+  supplier_company: z.string(),
+  responsible_company: z.string(),
+  reviewer_company: z.string(),
+  status: z.enum(MATERIAL_STATUSES),
+  replaced_by: z.string().nullable(),
+  submittal_no: z.string(),
+  round: z.number(),
+  submitted_date: z.string(),
+  decided_date: z.string().optional(),
+  decided_by: z.string().nullable(),
+  decision_note: z.string().nullable(),
+  properties: z.array(z.object({ label: z.string(), value: z.string() })),
+  certificates: z.array(
+    z.object({
+      title: z.string(),
+      number: z.string(),
+      issued_date: z.string(),
+      lab_company: z.string(),
+    }),
+  ),
+});
 
-export type Inspection =
-  'accepted' | 'accepted_with_remarks' | 'refused_partial' | 'refused' | 'pending';
+const checkSchema = z.object({
+  id: z.string(),
+  material: z.string(),
+  location: z.string(),
+  checked_by: z.string(),
+  checked_date: z.string(),
+  result: z.enum(['matches', 'differs']),
+  note: z.string(),
+  installed_picture: z.string(),
+});
 
-export interface Delivery {
-  readonly id: string;
-  readonly material: string;
-  readonly delivery_note_no: string | null;
-  readonly supplier_company: string;
-  readonly buyer_company: string;
-  readonly due_day: number;
-  readonly received_day: number | null;
-  readonly unit: string;
-  readonly ordered_qty: number;
-  readonly delivered_qty: number | null;
-  readonly refused_qty: number;
-  readonly inspection: Inspection | null;
-  readonly inspection_no: string | null;
-  readonly inspected_by: string | null;
-  readonly remark: string | null;
-  readonly storage_place: string | null;
-  readonly unit_price_aed: number;
-}
+const deliverySchema = z.object({
+  id: z.string(),
+  material: z.string(),
+  delivery_note_no: z.string().nullable(),
+  supplier_company: z.string(),
+  buyer_company: z.string(),
+  due_day: z.number(),
+  due_date: z.string(),
+  unit: z.string(),
+  ordered_qty: z.number(),
+  delivered_qty: z.number().nullable(),
+  refused_qty: z.number(),
+  inspection: z.enum(INSPECTIONS).nullable(),
+  inspection_no: z.string().nullable(),
+  remark: z.string().nullable(),
+  storage_place: z.string().nullable(),
+  unit_price_aed: z.number(),
+});
 
-export interface StockLine {
-  readonly id: string;
-  readonly material: string;
-  readonly holder_company: string;
-  readonly unit: string;
-  readonly on_hand: number;
-  readonly minimum: number;
-  readonly used_per_week: number;
-  readonly storage_place: string;
-}
+const stockSchema = z.object({
+  id: z.string(),
+  material: z.string(),
+  holder_company: z.string(),
+  unit: z.string(),
+  on_hand: z.number(),
+  minimum: z.number(),
+  used_per_week: z.number(),
+  storage_place: z.string(),
+});
 
-export interface LongLead {
-  readonly id: string;
-  readonly name: string;
-  readonly name_ar: string;
-  readonly picture: string;
-  readonly quantity: string;
-  readonly supplier_company: string;
-  readonly responsible_company: string;
-  readonly stages: readonly {
-    readonly key: 'ordered' | 'factory_test' | 'shipped' | 'due_on_site';
-    readonly day: number;
-    readonly done: boolean;
-  }[];
-  readonly needed_day: number;
-  readonly note: string;
-}
+const longLeadSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  name_ar: z.string(),
+  picture: z.string(),
+  quantity: z.string(),
+  supplier_company: z.string(),
+  responsible_company: z.string(),
+  stages: z.array(
+    z.object({ key: z.enum(STAGES), day: z.number(), date: z.string(), done: z.boolean() }),
+  ),
+  needed_day: z.number(),
+  needed_date: z.string(),
+  note: z.string(),
+});
+
+export const materialsFileSchema = z.object({
+  materials: z.array(materialSchema),
+  checks: z.array(checkSchema),
+});
+
+export const deliveriesFileSchema = z.object({
+  deliveries: z.array(deliverySchema),
+  stock: z.array(stockSchema),
+  long_lead: z.array(longLeadSchema),
+});
+
+export type Material = z.infer<typeof materialSchema>;
+export type Delivery = z.infer<typeof deliverySchema>;
+export type StockLine = z.infer<typeof stockSchema>;
+export type LongLead = z.infer<typeof longLeadSchema>;
+export type MaterialStatus = Material['status'];

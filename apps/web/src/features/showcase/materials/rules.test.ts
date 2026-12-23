@@ -1,21 +1,27 @@
 import { describe, expect, it } from 'vitest';
-import type { Delivery, LongLead, Material, StockLine } from './model';
-import { daysOfCover, delayDays, priceFor, seesRecordsOf, visibleMaterials } from './rules';
+import type { MaterialStatus } from './model';
+import {
+  daysOfCover,
+  delayDays,
+  deliveryState,
+  priceFor,
+  seesRecordsOf,
+  visibleMaterials,
+} from './rules';
 
-const material = (status: Material['status']) => ({ id: status, status }) as Material;
 const all = (
   ['approved', 'approved_with_comments', 'superseded', 'rejected', 'in_review'] as const
-).map(material);
+).map((status: MaterialStatus) => ({ status }) as Parameters<typeof visibleMaterials>[0][number]);
 
 const client = { companyId: 'dev-cedar-plateau', side: 'client' } as const;
 const consultant = { companyId: 'lead-alder-finch', side: 'consultant' } as const;
 const buyer = { companyId: 'gc-ironbark', side: 'contractor' } as const;
 const otherContractor = { companyId: 'mep-palmcool', side: 'contractor' } as const;
-const delivery = { buyer_company: 'gc-ironbark', unit_price_aed: 68 } as Delivery;
+const delivery = { buyer_company: 'gc-ironbark', unit_price_aed: 68 };
 
 describe('who sees which material', () => {
   it('shows the client side only what was approved, the replaced ones included', () => {
-    expect(visibleMaterials(all, client).map((m) => m.id)).toEqual([
+    expect(visibleMaterials(all, client).map((m) => m.status)).toEqual([
       'approved',
       'approved_with_comments',
       'superseded',
@@ -43,6 +49,7 @@ describe('deliveries and stock', () => {
     expect(seesRecordsOf('gc-ironbark', otherContractor)).toBe(false);
     expect(seesRecordsOf('gc-ironbark', client)).toBe(true);
     expect(seesRecordsOf('gc-ironbark', consultant)).toBe(true);
+    expect(seesRecordsOf('gc-ironbark', { side: 'other', companyId: undefined })).toBe(false);
   });
 
   it.each([
@@ -50,19 +57,22 @@ describe('deliveries and stock', () => {
     [{ on_hand: 0, used_per_week: 50 }, 0],
     [{ on_hand: 500, used_per_week: 0 }, undefined],
   ])('covers the days the stock lasts: %o', (line, expected) => {
-    expect(daysOfCover(line as StockLine)).toBe(expected);
+    expect(daysOfCover(line)).toBe(expected);
+  });
+
+  it('calls a delivery late only when it has not come and its day has passed', () => {
+    expect(deliveryState({ inspection: null, due_day: -1 })).toBe('late');
+    expect(deliveryState({ inspection: null, due_day: 0 })).toBe('expected');
+    expect(deliveryState({ inspection: 'refused', due_day: -9 })).toBe('refused');
   });
 });
 
 describe('a long-lead item', () => {
-  const item = (due: number, needed: number) =>
-    ({
-      needed_day: needed,
-      stages: [{ key: 'due_on_site', day: due, done: false }],
-    }) as unknown as LongLead;
+  const item = (day: number) =>
+    ({ needed_day: 31, stages: [{ key: 'due_on_site', day }] }) as const;
 
   it('is late by the days it arrives after it is needed, and never early by a negative count', () => {
-    expect(delayDays(item(38, 31))).toBe(7);
-    expect(delayDays(item(20, 31))).toBe(0);
+    expect(delayDays(item(38))).toBe(7);
+    expect(delayDays(item(20))).toBe(0);
   });
 });

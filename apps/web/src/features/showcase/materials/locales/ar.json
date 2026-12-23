@@ -1,13 +1,17 @@
 {
-  "title": "المواد",
-  "preview": "معاينة",
-  "views": {
-    "label": "أقسام المواد",
+  "pages": {
     "samples": "العينات",
-    "register": "السجل",
+    "register": "سجل المواد",
     "deliveries": "التوريدات",
-    "stock": "المخزون",
+    "stock": "مخزون الموقع",
     "longlead": "بنود طويلة التوريد"
+  },
+  "figures": {
+    "expected": "متوقعة خلال 14 يومًا",
+    "late": "متأخرة",
+    "waiting": "بانتظار الفحص",
+    "refused": "فيها رفض",
+    "lines": "بنود المخزون"
   },
   "category": {
     "floors": "الأرضيات",
@@ -90,7 +94,6 @@
     "delay": "التأخير"
   },
   "sample": {
-    "back": "كل العينات",
     "properties": "الخصائص",
     "certificates": "شهادات الاختبار",
     "noCertificates": "لا توجد شهادة مرفقة.",

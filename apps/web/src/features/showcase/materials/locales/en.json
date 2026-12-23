@@ -1,13 +1,17 @@
 {
-  "title": "Materials",
-  "preview": "Preview",
-  "views": {
-    "label": "Materials views",
+  "pages": {
     "samples": "Samples",
-    "register": "Register",
+    "register": "Material register",
     "deliveries": "Deliveries",
-    "stock": "Stock",
-    "longlead": "Long lead"
+    "stock": "Stock on site",
+    "longlead": "Long-lead items"
+  },
+  "figures": {
+    "expected": "Expected within 14 days",
+    "late": "Late",
+    "waiting": "Waiting for inspection",
+    "refused": "With a refusal",
+    "lines": "Stock lines"
   },
   "category": {
     "floors": "Floors",
@@ -86,7 +90,6 @@
     "delay": "Delay"
   },
   "sample": {
-    "back": "All samples",
     "properties": "Properties",
     "certificates": "Test certificates",
     "noCertificates": "No certificate is attached.",
