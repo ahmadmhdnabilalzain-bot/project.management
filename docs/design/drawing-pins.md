@@ -24,6 +24,7 @@ address answers 404.
 | --- | --- | --- |
 | `drawing_pins` | WSH | `drawing_id`, `subject_type`, `subject_id`, `owner_org_id` (who placed it), `created_by`, `removed_at`, `row_version`. One live pin for a record on a drawing. No position, no text |
 | `drawing_pin_placements` | GRT, by the revision | `pin_id`, `revision_id`, `page_no`, `x`, `y`, `status` (`placed`, `carried`, `needs_review`), `placed_by`, `placed_at`. One per pin and revision |
+| `drawing_revision_sheets` | GRT, by the revision | `revision_id`, `file_sha256`, `page_no`, `width`, `height` in points. Insert only |
 
 `x` and `y` are fractions of the page as displayed, origin top left, as for review marks
 (`markup-and-stamps.md` §3). The drawing file is never written. "Resolved" (design 02) is not

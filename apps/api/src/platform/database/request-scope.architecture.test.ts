@@ -233,6 +233,7 @@ const PARTY_BINDING_FILES = [
   // The drawing resolvers bind the principal's organisation to read the drawing they decide on.
   'modules/document-control/register/drawing.resource.ts',
   // The demo drawings: the holder of each sheet, derived from the participant rows.
+  'modules/document-control/pins/measure-sheets.consumer.ts',
   'modules/document-control/pins/pins.controller.ts',
   'modules/document-control/register/demo-seed.ts',
   // The demo submittals: the company of each seeded person, from the provisioning caller.
