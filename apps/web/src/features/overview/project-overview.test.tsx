@@ -397,6 +397,22 @@ describe('project overview', () => {
     expect(screen.queryByRole('link', { name: /Days to contract completion/ })).toBeNull();
   });
 
+  it('never_cuts_the_name_of_a_figure_and_keeps_the_numbers_of_a_row_in_line', async () => {
+    await renderApp({
+      path,
+      permissions: ALL,
+      projects: seat('lead_consultant'),
+      apiClient: server().client,
+    });
+
+    const tile = await figure(/Waiting for your review/);
+    const name = within(tile).getByText('Waiting for your review');
+    expect(name).not.toHaveClass('truncate');
+    // A name on two lines moves every number of its row down with it.
+    expect(tile).toHaveClass('grid-rows-subgrid', 'row-span-3');
+    expect(tile.closest('li')).toHaveClass('grid-rows-subgrid', 'row-span-3');
+  });
+
   it('gives_the_contractor_what_came_back_first', async () => {
     const returned = submittal({
       id: id('0f004'),
