@@ -2,7 +2,7 @@ import { useRouterState } from '@tanstack/react-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, ErrorState } from '../../components/ui';
-import { removeAllDrafts } from '../submittals/signing/signing-draft';
+import { removeAllDrafts } from '../submittals/signing/draft-storage';
 import { describeError, logger } from '../../observability/logger';
 import { useIsStatusPage } from '../../shell/use-is-status-page';
 import { AuthScreen } from './auth-screen';

@@ -4,6 +4,7 @@ export * from './openapi-document.js';
 export * from './openapi.js';
 export * from './problem.js';
 export * from './routes.js';
+export * from './all-routes.js';
 export * from './typed-text.js';
 
 // One line per module folder, in alphabetical order. A module adds `src/<module>/index.ts` and
