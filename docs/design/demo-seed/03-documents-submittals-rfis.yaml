@@ -94,7 +94,7 @@ documents:
   - id: 'doc-spec-084400'
     kind: 'specification'
     number: '08 44 00'
-    title: 'Section 08 44 00, Curtain walling'
+    title: 'Section 08 44 00, Windows and glazed bays'
     discipline: 'architecture'
     revision: '1'
     status: 'published'
@@ -1003,8 +1003,8 @@ submittals:
   - id: 'sub-008'
     number: 'SUB-LH-SD-006'
     kind: 'shop_drawing'
-    title: 'Curtain wall brackets'
-    title_ar: 'دعامات الحائط الستائري'
+    title: 'Glazed bay brackets'
+    title_ar: 'دعامات الواجهة الزجاجية'
     status: 'b_acknowledged'
     review_code: 'B'
     contractor_company: 'gc-ironbark'
@@ -1693,7 +1693,7 @@ submittals:
   - id: 'sub-041'
     number: 'SUB-LH-SD-ARC-003'
     kind: 'shop_drawing'
-    title: 'Curtain wall unit assembly details'
+    title: 'Glazed bay unit assembly details'
     status: 'contractor_check'
     review_code: null
     contractor_company: 'gc-ironbark'
@@ -1705,7 +1705,7 @@ submittals:
     comment_actions: []
     resubmission_blocked: false
     register_only: true
-    title_ar: 'تفاصيل تجميع وحدات الحائط الستائري'
+    title_ar: 'تفاصيل تجميع وحدات الواجهة الزجاجية'
     discipline: 'ARC'
     sheet: null
   - id: 'sub-042'
@@ -1905,7 +1905,7 @@ submittals:
   - id: 'sub-051'
     number: 'SUB-LH-MS-006'
     kind: 'MS'
-    title: 'Curtain wall installation'
+    title: 'Glazed bay installation'
     status: 'review_c'
     review_code: 'C'
     contractor_company: 'gc-ironbark'
@@ -1917,7 +1917,7 @@ submittals:
     comment_actions: []
     resubmission_blocked: false
     register_only: true
-    title_ar: 'طريقة تركيب الحائط الستائري'
+    title_ar: 'طريقة تركيب الواجهة الزجاجية'
     discipline: 'ARC'
     sheet: null
     answered_day: -7
@@ -2364,7 +2364,7 @@ submittals:
   - id: 'sub-117'
     number: 'SUB-LH-ARC-001'
     kind: 'MAS'
-    title: 'Curtain wall system and glass'
+    title: 'Window and glazed bay system'
     status: 'closed_approved'
     review_code: 'A'
     contractor_company: 'gc-ironbark'
@@ -2376,7 +2376,7 @@ submittals:
     comment_actions: []
     resubmission_blocked: false
     register_only: true
-    title_ar: 'الحوائط الستارية والزجاج'
+    title_ar: 'النوافذ والواجهات الزجاجية'
     discipline: 'ARC'
     sheet: null
     answered_day: -163
@@ -2500,8 +2500,8 @@ rfis:
     place_ar: 'حواف البلاطات، الطوابق 3 إلى 10'
     drawing: 'doc-fac-401'
     subject_ar: 'تفاوت تثبيت قواعد كتائف الواجهة'
-    question: 'What setting out tolerance applies to the cast-in channels for the curtain wall brackets? Some are 14 mm off line.'
-    question_ar: 'ما هو التفاوت المسموح لمواقع القنوات المدفونة لكتائف الحائط الستائري؟ بعضها منحرف 14 مم.'
+    question: 'What setting out tolerance applies to the cast-in channels for the glazed bay brackets? Some are 14 mm off line.'
+    question_ar: 'ما هو التفاوت المسموح لمواقع القنوات المدفونة لكتائف الواجهة الزجاجية؟ بعضها منحرف 14 مم.'
     answer: null
     answer_ar: null
   - id: 'rfi-006'
@@ -2737,7 +2737,7 @@ rfis:
     answer_ar: 'يعتمد مقاس المخطط 400 × 200 مم، ويصحح الجدول في الإصدار التالي.'
   - id: 'rfi-017'
     number: 'RFI-LH-022'
-    subject: 'Curtain wall to blockwork junction'
+    subject: 'Glazed bay to blockwork junction'
     status: 'closed'
     raised_by: 'u-dina'
     addressed_company: 'lead-alder-finch'
@@ -2751,9 +2751,9 @@ rfis:
     place: 'North elevation, L3'
     place_ar: 'الواجهة الشمالية، الطابق 3'
     drawing: 'doc-fac-401'
-    subject_ar: 'وصلة الحائط الستائري مع جدار الطابوق'
-    question: 'No closure detail is shown where the curtain wall meets the blockwork return.'
-    question_ar: 'لا توجد تفصيلة إغلاق عند التقاء الحائط الستائري بعودة جدار الطابوق.'
+    subject_ar: 'وصلة الواجهة الزجاجية مع جدار الطابوق'
+    question: 'No closure detail is shown where the glazed bay meets the blockwork return.'
+    question_ar: 'لا توجد تفصيلة إغلاق عند التقاء الواجهة الزجاجية بعودة جدار الطابوق.'
     answer: 'Use the aluminium closer with mineral wool and a fire rated seal as sketched.'
     answer_ar: 'تستعمل قطعة ألمنيوم مع صوف صخري ومادة سد مقاومة للحريق حسب الرسم.'
   - id: 'rfi-018'

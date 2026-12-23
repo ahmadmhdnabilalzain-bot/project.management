@@ -4,7 +4,7 @@ import { defineArea } from '../define-area';
 /** The systems, and the records other areas hold about them: `[system, record, what it is]`. */
 const RECORDS = [
   ['mdb', 'materials/samples/mat-050', 'Main distribution boards', 'لوحات التوزيع الرئيسية'],
-  ['facade', 'materials/samples/mat-029', 'Curtain walling', 'الحوائط الستارية'],
+  ['facade', 'materials/samples/mat-029', 'Windows and glazed bays', 'النوافذ والواجهات الزجاجية'],
   ['ahu', 'materials/samples/mat-045', 'Air handling units', 'وحدات مناولة الهواء'],
   ['lighting', 'materials/samples/smp-003', 'LED downlight', 'كشاف LED غائر'],
   ['sanitary', 'materials/samples/smp-002', 'WC and basin set', 'طقم المرحاض والمغسلة'],

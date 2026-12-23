@@ -1,5 +1,5 @@
 /** The money pages in the real app: each renders for a party that may open it. */
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { physicalDirectionClasses, seriousViolations } from '../../../test/axe';
 import { TEST_PROJECT } from '../../../test/fake-api';
@@ -30,6 +30,9 @@ describe('the money pages for the contractor', () => {
     await renderApp({ path: `${base}/${path}` });
 
     expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(document.title).toContain(heading);
+    });
     expect(await seriousViolations()).toEqual([]);
     expect(physicalDirectionClasses(document.body)).toEqual([]);
   });
@@ -68,6 +71,9 @@ describe('the money pages for the developer', () => {
     await renderApp({ path: `${base}/${path}`, projects: [developer] });
 
     expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(document.title).toContain(heading);
+    });
     expect(await seriousViolations()).toEqual([]);
   });
 

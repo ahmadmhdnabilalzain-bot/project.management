@@ -122,7 +122,7 @@ specifications:
     }
   - {
       section: '08 44 00',
-      title: 'Curtain walls',
+      title: 'Windows and glazed bays',
       title_ar: 'الواجهات الزجاجية',
       systems: 'Glazed bays, brackets and anchors',
       systems_ar: 'الأجزاء الزجاجية مع الدعامات والمثبتات',
@@ -350,7 +350,7 @@ contract_set:
       revision: '0',
     }
   - {
-      name: 'Specification, Curtain walls',
+      name: 'Specification, Windows and glazed bays',
       name_ar: 'مواصفات الواجهات الزجاجية',
       ref: '08 44 00',
       revision: '0',
