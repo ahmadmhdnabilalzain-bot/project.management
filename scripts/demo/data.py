@@ -3,6 +3,7 @@
 
     python3 scripts/demo/data.py                 # against `scripts/story/run.py up --demo`
     DEMO_WEB_URL=https://... python3 scripts/demo/data.py
+    python3 scripts/demo/data.py --sign-in       # only try one real sign-in (demo.py on)
 
 Run it on a freshly seeded demo (infra/render/demo/seed.sql). It signs in as the demo people, so
 numbers, grants, the review chain, signatures and audit entries are those of real use; nothing is
@@ -402,7 +403,7 @@ def decide(person: Person, submittal: str, outcome: str, comment: str | None, si
                 step["rowVersion"])  # fmt: skip
 
 
-def settings() -> tuple[str, dict[str, str], ssl.SSLContext]:
+def settings(who_is_needed=tuple(PEOPLE)) -> tuple[str, dict[str, str], ssl.SSLContext]:
     web = os.environ.get("DEMO_WEB_URL", LOCAL_WEB).rstrip("/")
     ca = os.environ.get("DEMO_CA_FILE")
     local = ROOT / ".story"
@@ -412,7 +413,7 @@ def settings() -> tuple[str, dict[str, str], ssl.SSLContext]:
         lines = (local / "env").read_text().splitlines()
         shared = dict(line.split("=", 1) for line in lines if line).get("STORY_USER_PASSWORD")
     passwords = {}
-    for who in PEOPLE:
+    for who in who_is_needed:
         name = f"DEMO_PASSWORD_{who.upper()}"
         value = os.environ.get(name) or shared
         if not value:
@@ -421,8 +422,17 @@ def settings() -> tuple[str, dict[str, str], ssl.SSLContext]:
     return web, passwords, ssl.create_default_context(cafile=ca)
 
 
-def main() -> int:
+def try_sign_in() -> None:
+    web, passwords, context = settings(("consultant",))
+    Person(web, PEOPLE["consultant"], passwords["consultant"], context).sign_in()
+    print(f"ok   a sign-in, and {PROJECT_NAME} is there")
+
+
+def main(argv: list[str]) -> int:
     try:
+        if argv == ["--sign-in"]:
+            try_sign_in()
+            return 0
         web, passwords, context = settings()
         people = {who: Person(web, login, passwords[who], context) for who, login in PEOPLE.items()}
         for person in people.values():
@@ -431,7 +441,7 @@ def main() -> int:
             add_drawing(people, row)
         for row in SUBMITTALS:
             add_submittal(people, row)
-    except DataError as error:
+    except (DataError, urllib.error.URLError) as error:
         print(f"demo data: {error}", file=sys.stderr)
         return 1
     print("Done.")
@@ -439,4 +449,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

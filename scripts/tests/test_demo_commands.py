@@ -39,12 +39,11 @@ class Vendor(BaseHTTPRequestHandler):
     def do_GET(self) -> None:  # noqa: N802
         url = urlsplit(self.path)
         name = parse_qs(url.query).get("name", [""])[0]
-        ours = [f"srv-{n}" for n in demo.SERVICES], [f"red-{n}" for n in demo.KEY_VALUE]
+        ours = [f"srv-{n}" for n in demo.SERVICES]
         if url.path == "/render/projects":
             self.answer([{"project": {"id": "prj-1", "name": demo.RENDER_PROJECT}}])
         elif url.path == "/render/environments":
-            self.answer([{"environment": {"id": "evm-1", "name": "demo", "serviceIds": ours[0],
-                                          "redisIds": ours[1]}}])  # fmt: skip
+            self.answer([{"environment": {"id": "evm-1", "name": "demo", "serviceIds": ours}}])  # fmt: skip
         elif url.path == "/neon/projects/p1":
             self.answer({"project": {"name": self.neon_name}})
         elif url.path == "/neon/projects/p1/endpoints":
@@ -52,9 +51,6 @@ class Vendor(BaseHTTPRequestHandler):
         elif url.path == "/render/services":
             state = "suspended" if name in self.suspended else "not_suspended"
             self.answer([{"service": {"id": f"srv-{name}", "name": name, "suspended": state}}])
-        elif url.path == "/render/key-value":
-            state = "suspended" if name in self.suspended else "available"
-            self.answer([{"keyValue": {"id": f"red-{name}", "name": name, "status": state}}])
         elif url.path == "/neon/projects/p1/branches":
             self.answer({"branches": [
                 {"id": "br-main", "name": "main"},
@@ -100,6 +96,9 @@ class DemoCommandTest(unittest.TestCase):
             "DEMO_FILES_URL": base,
             "NO_PROXY": "127.0.0.1",
         }
+        absent = mock.patch.object(demo, "DATA_PROGRAM", ROOT / "no-such-program.py")
+        absent.start()
+        self.addCleanup(absent.stop)
         patch = mock.patch.dict(os.environ, environment)
         patch.start()
         self.addCleanup(patch.stop)
@@ -116,10 +115,10 @@ class DemoCommandTest(unittest.TestCase):
     def test_off_suspends_every_part_then_lets_the_databases_sleep(self) -> None:
         code, output = self.run_command("off")
         self.assertEqual(code, 0, output)
-        parts = len(demo.SERVICES) + len(demo.KEY_VALUE)
+        parts = len(demo.SERVICES)
         self.assertEqual(len(self.posted()), parts + 1)
         self.assertTrue(all(path.endswith("/suspend") for path in self.posted()))
-        self.assertIn("/key-value/", self.posted()[parts - 1])
+        self.assertIn("pm-demo-valkey", self.posted()[parts - 1])  # started first, stopped last
         self.assertEqual(self.posted()[-1], "/neon/projects/p1/endpoints/ep-main/suspend")
         self.assertIn("2 computes idle", output)
 
@@ -137,8 +136,7 @@ class DemoCommandTest(unittest.TestCase):
         def do_get(handler: Vendor) -> None:
             if urlsplit(handler.path).path == "/render/environments":
                 environment = {"id": "evm-1", "name": "demo",
-                               "serviceIds": [f"srv-{n}" for n in demo.SERVICES if n != "another-app"],
-                               "redisIds": [f"red-{n}" for n in demo.KEY_VALUE]}  # fmt: skip
+                               "serviceIds": [f"srv-{n}" for n in demo.SERVICES if n != "another-app"]}  # fmt: skip
                 handler.answer([{"environment": environment}])
             else:
                 answer_as_usual(handler)
@@ -158,7 +156,7 @@ class DemoCommandTest(unittest.TestCase):
         self.assertEqual(code, 0, output)
         self.assertEqual(
             self.posted(),
-            ["/render/key-value/red-pm-demo-valkey/resume", "/render/services/srv-pm-demo-worker/resume"],
+            ["/render/services/srv-pm-demo-valkey/resume", "/render/services/srv-pm-demo-worker/resume"],
         )
         self.assertIn("ok   sign-in", output)
 
@@ -169,6 +167,24 @@ class DemoCommandTest(unittest.TestCase):
             Vendor.calls,
             [("POST", "/neon/projects/p1/branches/br-show/restore", {"source_branch_id": "br-main"})],
         )
+
+    def test_reset_enters_the_records_again_after_restoring(self) -> None:
+        ran: list[list[str]] = []
+        with mock.patch.object(demo, "DATA_PROGRAM", Path(__file__)):
+            with mock.patch.object(demo, "data_program", lambda *args: ran.append(list(args))):
+                with mock.patch.dict(os.environ, {"DEMO_PASSWORD_CONSULTANT": "test-value"}):
+                    code, output = self.run_command("reset")
+        self.assertEqual(code, 0, output)
+        self.assertEqual(ran, [[]])
+        self.assertEqual(len(Vendor.calls), 1)
+
+    def test_reset_throws_nothing_away_without_the_passwords(self) -> None:
+        with mock.patch.object(demo, "DATA_PROGRAM", Path(__file__)):
+            os.environ.pop("DEMO_PASSWORD_CONSULTANT", None)
+            code, output = self.run_command("reset")
+        self.assertEqual(code, 1)
+        self.assertIn("DEMO_PASSWORD", output)
+        self.assertEqual(Vendor.calls, [])
 
     def test_reset_leaves_a_branch_of_another_origin_alone(self) -> None:
         Vendor.parent_of_showing = "br-other"

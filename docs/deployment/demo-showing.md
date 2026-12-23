@@ -3,6 +3,13 @@
 One page for the person who presents. Setting it up is in
 [demo-render-neon.md](demo-render-neon.md); every name and company is invented.
 
+## Before and after
+
+The evening before and after the meeting, someone with the keys follows
+[before and after a meeting](demo-render-neon.md#before-and-after-a-meeting): `demo.py on`,
+`demo.py reset` for a fresh story dated that day, and `demo.py off` afterwards. Between meetings
+the demo is paused and costs under 1 USD a month.
+
 ## Who signs in
 
 Open each in its own browser profile (or private window of a different browser), before the
@@ -53,7 +60,7 @@ sign** again; nothing you typed is lost.
 | A page does not load | Reload. Then `python3 scripts/demo/demo.py check` |
 | You are sent to sign in again | A session ends after 30 minutes without a click: sign in, the record is where you left it |
 | Sign-in does not load | The sign-in server takes some minutes after being switched on |
-| You clicked the wrong answer | Carry on, or `python3 scripts/demo/demo.py reset` and sign in again (about a minute) |
+| You clicked the wrong answer | Carry on, or `python3 scripts/demo/demo.py reset` and sign in again (some minutes) |
 | The internet is bad | Use the laptop, below |
 
 ## The laptop, if the connection is bad
