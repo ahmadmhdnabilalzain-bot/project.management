@@ -1,4 +1,5 @@
 import {
+  askForSubmittalDocumentsAgainRoute,
   completeAttachmentRoute,
   createSignatureChallengeRoute,
   createAttachmentRoute,
@@ -166,6 +167,8 @@ export interface FakeSubmittals {
   packagePageSize?: number;
   /** The list of work packages never arrives. */
   arePackagesSlow?: boolean;
+  /** How many documents "ask again" says it asked for; 1 unless said otherwise. */
+  asked?: number;
 }
 
 type NamedFile = SubmittalDetail['files'][number];
@@ -217,6 +220,8 @@ export function fakeSubmittals(server: FakeSubmittals = {}) {
         const found = record();
         return found ? ok(found) : Promise.reject(refusal(404, 'NOT_FOUND', route.operationId));
       }
+      case askForSubmittalDocumentsAgainRoute.operationId:
+        return Promise.resolve({ status: 202, data: { asked: server.asked ?? 1 } });
       case createSignatureChallengeRoute.operationId:
         return Promise.resolve({ status: 201, data: server.signing ?? challenge() });
       case listSubmittalSignaturesRoute.operationId:

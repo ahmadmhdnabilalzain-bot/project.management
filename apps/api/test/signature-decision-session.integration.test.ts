@@ -399,6 +399,29 @@ describe('a consultant signs a review through the real session', () => {
     });
     expect(verdict.verdict, JSON.stringify(verdict)).toBe('valid');
 
+    // The sheet and the stamp are made from the signature row, and say no more than it holds.
+    const { rows: asked } = await run(
+      `select j.template, s.content, e.evidence_sha256
+         from grt_document_render_jobs j
+         join grt_document_render_snapshots s on s.job_id = j.id
+         join grt_signature_event e on e.id = $1
+        where j.requested_by = e.signer_user_id`,
+      [signatureId],
+    );
+    const snapshots = asked as {
+      template: string;
+      evidence_sha256: string;
+      content: { data: { signature?: { signerName: string; reference: string } } };
+    }[];
+    expect(snapshots.map((row) => row.template)).toContain('review-sheet');
+    for (const { content, evidence_sha256: evidence } of snapshots) {
+      expect(content.data.signature).toMatchObject({
+        signerName: 'resident',
+        signerPosition: expect.any(String) as string,
+        reference: evidence.slice(0, 12),
+      });
+    }
+
     // What each company reads afterwards: who, in what role, for whom, when, and whether it holds.
     for (const who of ['resident', 'checker'] as const) {
       const history = await call(who, 'GET', `/submittals/${id}/signatures`);
