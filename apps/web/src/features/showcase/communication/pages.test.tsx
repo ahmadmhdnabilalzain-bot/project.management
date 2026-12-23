@@ -79,12 +79,22 @@ describe('the records', () => {
     expect(document.body.textContent).not.toContain('example.com');
   });
 
-  it('lists_what_is_checked_today_first', async () => {
-    await renderApp({ path: `${base}/actions` });
+  // Both tests hold the clock: what is checked today depends on whether today is a working day.
+  it.each([
+    ['lists_what_is_checked_today_first', '2026-12-24', ['ACT-LH-202', 'ACT-LH-210']],
+    ['lists_what_is_late_first_on_a_day_off', '2026-12-27', ['ACT-LH-203', 'ACT-LH-204']],
+  ])('%s', async (_name, today, first) => {
+    vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
+    vi.setSystemTime(new Date(`${today}T09:00:00+04:00`));
+    try {
+      await renderApp({ path: `${base}/actions` });
 
-    await screen.findByRole('heading', { level: 1 });
-    const links = screen.getAllByRole('link', { name: /^ACT-LH-/ });
-    expect(links.slice(0, 2).map((link) => link.textContent)).toEqual(['ACT-LH-202', 'ACT-LH-210']);
+      await screen.findByRole('heading', { level: 1 });
+      const links = screen.getAllByRole('link', { name: /^ACT-LH-/ });
+      expect(links.slice(0, 2).map((link) => link.textContent)).toEqual(first);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('names_the_consultant_and_the_reason_on_the_printed_answer', async () => {

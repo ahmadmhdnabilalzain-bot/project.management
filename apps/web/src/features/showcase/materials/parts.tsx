@@ -42,16 +42,24 @@ const STATUS_TONE: Record<MaterialStatus, BadgeTone> = {
   to_be_submitted: 'neutral',
 };
 
-/** The number of a submittal, opening the register at that record. */
-export function SubmittalLink({ record }: { readonly record: Submittal }) {
+/** The number of a submittal, opening the register at that record when the viewer finds it there. */
+export function SubmittalLink({
+  record,
+  isOpen,
+}: {
+  readonly record: Submittal;
+  readonly isOpen: boolean;
+}) {
   const projectId = useProjectId() ?? '';
+  const number = <bdi dir="ltr">{record.number}</bdi>;
+  if (!isOpen) return <span className="whitespace-nowrap">{number}</span>;
   return (
     <Link
       to={`/projects/${encodeURIComponent(projectId)}/document-control/submittals`}
       search={() => ({ q: record.title })}
       className="whitespace-nowrap text-accent-text underline"
     >
-      <bdi dir="ltr">{record.number}</bdi>
+      {number}
     </Link>
   );
 }
