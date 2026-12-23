@@ -69,11 +69,11 @@ afterEach(() => {
 
 describe('the points of the last review', () => {
   it('says_how_many_are_left_and_names_a_mark_by_its_tool', async () => {
-    const { container } = await open({ points: points() });
+    await open({ points: points() });
 
     expect(await screen.findByText('2 points to answer before this is sent')).toBeVisible();
     expect((await item(2)).getByText('Revision cloud')).toBeVisible();
-    expect(await seriousViolations(container)).toEqual([]);
+    expect(await seriousViolations()).toEqual([]);
   });
 
   it('sends_an_answer_and_asks_for_words', async () => {
@@ -176,9 +176,9 @@ describe('the points of the last review', () => {
   });
 
   it('reads_in_arabic', async () => {
-    const { container } = await open({ points: points() }, 'ar');
+    await open({ points: points() }, 'ar');
 
     expect(await screen.findByText('ملاحظتان يجب الرد عليهما قبل الإرسال')).toBeVisible();
-    expect(await seriousViolations(container)).toEqual([]);
+    expect(await seriousViolations()).toEqual([]);
   });
 });

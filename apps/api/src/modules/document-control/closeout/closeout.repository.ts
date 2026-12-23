@@ -65,7 +65,8 @@ interface PointColumns {
 }
 /** The database holds exactly one of the two. */
 const pointIdOf = ({ commentId, annotationId }: PointColumns): string =>
-  (commentId ?? annotationId) as string;
+  // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- a CHECK constraint.
+  (commentId ?? annotationId)!;
 
 export const pointColumns = (kind: PointKind, pointId: string): PointColumns =>
   kind === 'comment'
@@ -82,7 +83,7 @@ const firstPlace = (geometry: unknown): readonly [number, number] => {
 };
 
 const reviewStep = (): SQL =>
-  notInArray(submittalReviewSteps.stepKey, [...INTERNAL_STEP_KEYS]) as SQL;
+  notInArray(submittalReviewSteps.stepKey, [...INTERNAL_STEP_KEYS]);
 
 /** Reads and writes of the close-out. Every call runs inside `withScope`. */
 export class CloseoutRepository {
