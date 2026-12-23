@@ -99,7 +99,7 @@ projects:
             preDeployCommand: node migrate.mjs
             # The migration URL (schema-owner credentials) exists only for the pre-deploy step:
             # drop it before the API process starts so the running app cannot read it.
-            dockerCommand: sh -c 'unset DATABASE_MIGRATION_URL; exec node --import ./dist/platform/telemetry/register.js dist/main.js'
+            dockerCommand: env -u DATABASE_MIGRATION_URL node --import ./dist/platform/telemetry/register.js dist/main.js
             autoDeployTrigger: 'off'
             envVars:
               - key: NODE_ENV
@@ -479,7 +479,7 @@ projects:
             region: frankfurt
             plan: 0.5c-512mb
             # No disk: a restart empties it. Sessions end, and events wait in the database.
-            dockerCommand: sh -c 'exec valkey-server --maxmemory 256mb --maxmemory-policy noeviction --requirepass "$VALKEY_PASSWORD"'
+            dockerCommand: /bin/sh -c exec valkey-server --maxmemory 256mb --maxmemory-policy noeviction --requirepass $VALKEY_PASSWORD
             envVars:
               - key: VALKEY_PASSWORD
                 sync: false # openssl rand -hex 20
@@ -492,7 +492,7 @@ projects:
             region: frankfurt
             plan: 0.5c-512mb
             # No disk: a restart empties it. Sessions end, and events wait in the database.
-            dockerCommand: sh -c 'exec valkey-server --maxmemory 256mb --maxmemory-policy noeviction --requirepass "$VALKEY_PASSWORD"'
+            dockerCommand: /bin/sh -c exec valkey-server --maxmemory 256mb --maxmemory-policy noeviction --requirepass $VALKEY_PASSWORD
             envVars:
               - key: VALKEY_PASSWORD
                 sync: false # openssl rand -hex 20
