@@ -1,0 +1,349 @@
+import { and, asc, desc, eq, inArray, isNotNull, ne, notInArray, or, sql } from 'drizzle-orm';
+import {
+  inspectionAttempts,
+  inspectionChecklistItems,
+  inspectionRequests,
+  inspectionSlots,
+  locationNodes,
+  wbsNodes,
+  wirCommentActions,
+} from '../../../platform/database/schema/index.js';
+import {
+  exactInstant,
+  type InstantPosition,
+} from '../../../platform/http/cursor/instant-position.js';
+import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import { visibleInspections } from '../inspection-visibility.js';
+import type { InspectionReach } from './inspection.access.js';
+
+export type RequestRow = typeof inspectionRequests.$inferSelect;
+export type AttemptRow = typeof inspectionAttempts.$inferSelect;
+export type ItemRow = typeof inspectionChecklistItems.$inferSelect;
+export type SlotRow = typeof inspectionSlots.$inferSelect;
+export type ActionRow = typeof wirCommentActions.$inferSelect;
+
+/** A request with the path of its place, which the policy reads. */
+export type StoredRequest = RequestRow & { readonly locationPath: string | null };
+
+const AGREED = ['accepted', 'confirmed'];
+
+/** The status a caller is shown: for the client, a redraft still has the one of its last send. */
+function shownStatus(reach: InspectionReach) {
+  const { status, counterpartOrgId, id, currentAttemptNo } = inspectionRequests;
+  if (!reach.clientSide) return sql`${status}`;
+  return sql`case when ${status} = 'draft' and ${counterpartOrgId} is not null then (
+    select case when a.returned_at is not null then 'returned' else a.result end
+      from inspection_attempts a
+     where a.request_id = ${id} and a.attempt_no = ${currentAttemptNo} - 1)
+  else ${status} end`;
+}
+
+/** `visibilityOf`, as a condition: the companies first, then the trade and the place. */
+function withinReach(reach: InspectionReach) {
+  const { ownerOrgId, counterpartOrgId, disciplineCode, locationNodeId, status } =
+    inspectionRequests;
+  const filter = visibleInspections(reach);
+  const sent = and(
+    isNotNull(counterpartOrgId),
+    // The client goes on reading a redraft as it was last sent.
+    reach.clientSide ? undefined : ne(status, 'draft'),
+    filter.seesEveryRowStatus ? undefined : eq(counterpartOrgId, filter.involvedOrgId),
+  );
+  const company = or(eq(ownerOrgId, filter.involvedOrgId), sent);
+  const at = (places: readonly string[]) =>
+    places.length === 0 ? sql`false` : inArray(locationNodeId, [...places]);
+  const codes = [...reach.own.keys()];
+  const scope = or(
+    ...[...reach.own].map(([code, places]) => and(eq(disciplineCode, code), at(places))),
+    codes.length === 0 ? at(reach.other) : and(notInArray(disciplineCode, codes), at(reach.other)),
+  );
+  return and(company, scope);
+}
+
+/** Every read and write of the inspection tables. Each call runs inside `withScope`. */
+export class InspectionRepository {
+  async find(
+    tx: TenantTransaction,
+    id: string,
+    options: { readonly lock?: boolean } = {},
+  ): Promise<StoredRequest | null> {
+    if (options.lock) {
+      await tx
+        .select({ id: inspectionRequests.id })
+        .from(inspectionRequests)
+        .where(eq(inspectionRequests.id, id))
+        .for('update');
+    }
+    const [row] = await this.requests(tx).where(eq(inspectionRequests.id, id));
+    return row ? { ...row.request, locationPath: row.locationPath } : null;
+  }
+
+  async list(
+    tx: TenantTransaction,
+    projectId: string,
+    reach: InspectionReach,
+    filter: { readonly status?: string | undefined; readonly after?: InstantPosition | undefined },
+    limit: number,
+  ): Promise<(StoredRequest & { readonly position: InstantPosition })[]> {
+    const { status, after } = filter;
+    const rows = await this.requests(tx)
+      .where(
+        and(
+          eq(inspectionRequests.projectId, projectId),
+          withinReach(reach),
+          status === undefined ? undefined : eq(shownStatus(reach), status),
+          after === undefined
+            ? undefined
+            : sql`(${inspectionRequests.createdAt}, ${inspectionRequests.id}) < (${after.at}::timestamptz, ${after.id}::uuid)`,
+        ),
+      )
+      .orderBy(desc(inspectionRequests.createdAt), desc(inspectionRequests.id))
+      .limit(limit);
+    return rows.map((row) => ({
+      ...row.request,
+      locationPath: row.locationPath,
+      position: { at: row.at, id: row.request.id },
+    }));
+  }
+
+  private requests(tx: TenantTransaction) {
+    return tx
+      .select({
+        request: inspectionRequests,
+        locationPath: locationNodes.path,
+        at: exactInstant(inspectionRequests.createdAt),
+      })
+      .from(inspectionRequests)
+      .leftJoin(locationNodes, eq(locationNodes.id, inspectionRequests.locationNodeId))
+      .$dynamic();
+  }
+
+  /** The place's path, or null when the project has no such live place. */
+  async locationPath(tx: TenantTransaction, projectId: string, id: string) {
+    const [row] = await tx
+      .select({ path: locationNodes.path })
+      .from(locationNodes)
+      .where(
+        and(
+          eq(locationNodes.projectId, projectId),
+          eq(locationNodes.id, id),
+          sql`${locationNodes.deletedAt} is null`,
+        ),
+      );
+    return row?.path ?? null;
+  }
+
+  /** Every place of the project, a removed one included: old requests still point at it. */
+  places(tx: TenantTransaction, projectId: string) {
+    return tx
+      .select({ id: locationNodes.id, path: locationNodes.path })
+      .from(locationNodes)
+      .where(eq(locationNodes.projectId, projectId));
+  }
+
+  async isWbsNode(tx: TenantTransaction, projectId: string, id: string): Promise<boolean> {
+    const rows = await tx
+      .select({ id: wbsNodes.id })
+      .from(wbsNodes)
+      .where(
+        and(
+          eq(wbsNodes.projectId, projectId),
+          eq(wbsNodes.id, id),
+          sql`${wbsNodes.deletedAt} is null`,
+        ),
+      );
+    return rows.length > 0;
+  }
+
+  async insert(tx: TenantTransaction, row: typeof inspectionRequests.$inferInsert): Promise<void> {
+    await tx.insert(inspectionRequests).values(row);
+  }
+
+  async update(
+    tx: TenantTransaction,
+    id: string,
+    changes: Partial<typeof inspectionRequests.$inferInsert> & {
+      readonly updatedBy: string;
+      readonly updatedAt: Date;
+    },
+  ): Promise<void> {
+    await tx.update(inspectionRequests).set(changes).where(eq(inspectionRequests.id, id));
+  }
+
+  async attempt(tx: TenantTransaction, request: RequestRow): Promise<AttemptRow> {
+    const [row] = await tx
+      .select()
+      .from(inspectionAttempts)
+      .where(
+        and(
+          eq(inspectionAttempts.requestId, request.id),
+          eq(inspectionAttempts.attemptNo, request.currentAttemptNo),
+        ),
+      );
+    if (!row) throw new Error(`Request ${request.id} has no attempt ${request.currentAttemptNo}.`);
+    return row;
+  }
+
+  attempts(tx: TenantTransaction, requestId: string): Promise<AttemptRow[]> {
+    return tx
+      .select()
+      .from(inspectionAttempts)
+      .where(eq(inspectionAttempts.requestId, requestId))
+      .orderBy(asc(inspectionAttempts.attemptNo));
+  }
+
+  async insertAttempt(
+    tx: TenantTransaction,
+    attempt: typeof inspectionAttempts.$inferInsert,
+    items: readonly (typeof inspectionChecklistItems.$inferInsert)[],
+  ): Promise<void> {
+    await tx.insert(inspectionAttempts).values(attempt);
+    if (items.length > 0) await tx.insert(inspectionChecklistItems).values([...items]);
+  }
+
+  async updateAttempt(
+    tx: TenantTransaction,
+    id: string,
+    changes: Partial<typeof inspectionAttempts.$inferInsert>,
+  ): Promise<void> {
+    await tx.update(inspectionAttempts).set(changes).where(eq(inspectionAttempts.id, id));
+  }
+
+  items(tx: TenantTransaction, attemptId: string): Promise<ItemRow[]> {
+    return tx
+      .select()
+      .from(inspectionChecklistItems)
+      .where(eq(inspectionChecklistItems.attemptId, attemptId))
+      .orderBy(asc(inspectionChecklistItems.position));
+  }
+
+  async updateItem(
+    tx: TenantTransaction,
+    id: string,
+    changes: Partial<typeof inspectionChecklistItems.$inferInsert>,
+  ): Promise<void> {
+    await tx
+      .update(inspectionChecklistItems)
+      .set(changes)
+      .where(eq(inspectionChecklistItems.id, id));
+  }
+
+  slots(tx: TenantTransaction, attemptId: string): Promise<SlotRow[]> {
+    return tx
+      .select()
+      .from(inspectionSlots)
+      .where(eq(inspectionSlots.attemptId, attemptId))
+      .orderBy(asc(inspectionSlots.seq));
+  }
+
+  async insertSlot(tx: TenantTransaction, row: typeof inspectionSlots.$inferInsert) {
+    await tx.insert(inspectionSlots).values(row);
+  }
+
+  /** The agreed start of the attempt each of these requests is shown at. */
+  async scheduledTimes(
+    tx: TenantTransaction,
+    requests: readonly Pick<RequestRow, 'id' | 'currentAttemptNo'>[],
+  ): Promise<ReadonlyMap<string, Date>> {
+    if (requests.length === 0) return new Map();
+    const rows = await tx
+      .select({ requestId: inspectionAttempts.requestId, startsAt: inspectionSlots.startsAt })
+      .from(inspectionAttempts)
+      .innerJoin(inspectionSlots, eq(inspectionSlots.attemptId, inspectionAttempts.id))
+      .where(
+        and(
+          or(
+            ...requests.map((request) =>
+              and(
+                eq(inspectionAttempts.requestId, request.id),
+                eq(inspectionAttempts.attemptNo, request.currentAttemptNo),
+              ),
+            ),
+          ),
+          inArray(inspectionSlots.kind, AGREED),
+        ),
+      );
+    return new Map(rows.map((row) => [row.requestId, row.startsAt]));
+  }
+
+  /** The agreed start of each of these attempts. */
+  async agreedTimes(
+    tx: TenantTransaction,
+    attemptIds: readonly string[],
+  ): Promise<ReadonlyMap<string, Date>> {
+    if (attemptIds.length === 0) return new Map();
+    const rows = await tx
+      .select({ attemptId: inspectionSlots.attemptId, startsAt: inspectionSlots.startsAt })
+      .from(inspectionSlots)
+      .where(
+        and(
+          inArray(inspectionSlots.attemptId, [...attemptIds]),
+          inArray(inspectionSlots.kind, AGREED),
+        ),
+      );
+    return new Map(rows.map((row) => [row.attemptId, row.startsAt]));
+  }
+
+  actions(tx: TenantTransaction, attemptId: string): Promise<ActionRow[]> {
+    return tx
+      .select()
+      .from(wirCommentActions)
+      .where(eq(wirCommentActions.attemptId, attemptId))
+      .orderBy(asc(wirCommentActions.dueOn), asc(wirCommentActions.id));
+  }
+
+  /** R-51: an issued action not yet accepted, of any inspection of this activity and place. */
+  async hasOpenActions(
+    tx: TenantTransaction,
+    element: {
+      readonly projectId: string;
+      readonly wbsNodeId: string;
+      readonly locationNodeId: string;
+    },
+  ): Promise<boolean> {
+    const rows = await tx
+      .select({ id: wirCommentActions.id })
+      .from(wirCommentActions)
+      .innerJoin(inspectionAttempts, eq(inspectionAttempts.id, wirCommentActions.attemptId))
+      .innerJoin(inspectionRequests, eq(inspectionRequests.id, inspectionAttempts.requestId))
+      .where(
+        and(
+          eq(inspectionRequests.projectId, element.projectId),
+          eq(inspectionRequests.wbsNodeId, element.wbsNodeId),
+          eq(inspectionRequests.locationNodeId, element.locationNodeId),
+          sql`${wirCommentActions.issuedAt} is not null`,
+          inArray(wirCommentActions.status, ['open', 'done']),
+        ),
+      )
+      .limit(1);
+    return rows.length > 0;
+  }
+
+  async replaceDraftActions(
+    tx: TenantTransaction,
+    attemptId: string,
+    rows: readonly (typeof wirCommentActions.$inferInsert)[],
+  ): Promise<void> {
+    await tx
+      .delete(wirCommentActions)
+      .where(
+        and(eq(wirCommentActions.attemptId, attemptId), sql`${wirCommentActions.issuedAt} is null`),
+      );
+    if (rows.length > 0) await tx.insert(wirCommentActions).values([...rows]);
+  }
+
+  async issueActions(tx: TenantTransaction, attemptId: string, at: Date): Promise<void> {
+    await tx
+      .update(wirCommentActions)
+      .set({ issuedAt: at })
+      .where(eq(wirCommentActions.attemptId, attemptId));
+  }
+
+  async updateAction(
+    tx: TenantTransaction,
+    id: string,
+    changes: Partial<typeof wirCommentActions.$inferInsert>,
+  ): Promise<void> {
+    await tx.update(wirCommentActions).set(changes).where(eq(wirCommentActions.id, id));
+  }
+}

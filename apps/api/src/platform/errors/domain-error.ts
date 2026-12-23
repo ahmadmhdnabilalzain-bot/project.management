@@ -4,10 +4,12 @@ import type {
   ProblemCode,
   ProblemFieldError,
   ProblemParams,
+  QualityProblemCode,
 } from '@pm/contracts';
 
 /** Every code a `DomainError` can carry. `map-exception.ts` must title each one. */
-export type DomainProblemCode = ProblemCode | ContractProblemCode | DocumentControlProblemCode;
+export type DomainProblemCode =
+  ProblemCode | ContractProblemCode | DocumentControlProblemCode | QualityProblemCode;
 
 /**
  * Base class for expected, typed failures (Standards §4). The `message` is

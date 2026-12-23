@@ -173,3 +173,10 @@ export {
   submittalSendFiles,
   submittalSends,
 } from '../../../modules/document-control/sends/send.schema.js';
+export {
+  inspectionAttempts,
+  inspectionChecklistItems,
+  inspectionRequests,
+  inspectionSlots,
+  wirCommentActions,
+} from './inspections.js';

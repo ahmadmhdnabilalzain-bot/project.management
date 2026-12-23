@@ -19,6 +19,7 @@ import {
 } from './tenancy/tenancy.notifications.js';
 import { returnedSubmittals } from './document-control/submittals/returned-work.js';
 import { describeSubmittals } from './document-control/submittals/submittal.describe.js';
+import { describeInspections } from './quality/inspections/inspection.describe.js';
 import { describeMeetings, describeMeetingSeries } from './site/meetings/meeting.describe.js';
 import { meetingNotifications } from './site/meetings/meeting.notifications.js';
 import { createNotificationTypeRegistry } from './platform/notifications/domain/notification-type.js';
@@ -70,6 +71,7 @@ export function notificationSources(
         ['blocker', describeBlockers(database, logger)],
         ['organisation', describeCompanies(database)],
         ['submittal', describeSubmittals(database, logger)],
+        ['wir', describeInspections(database, logger)],
         ['meeting', describeMeetings(database, logger)],
         ['meeting_series', describeMeetingSeries(database, logger)],
       ],

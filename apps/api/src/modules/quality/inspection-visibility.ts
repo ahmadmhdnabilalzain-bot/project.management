@@ -5,11 +5,13 @@
  * `visibleInspections` is the one predicate every list, detail, search and export path uses, and
  * a caller outside it gets `404 NOT_FOUND`, never `403`.
  *
- * - **Involved organisations** see the whole record, bookings included: the requester
- *   (`owner_org_id`), the inspecting organisation (`counterpart_org_id`) and the subcontractor of
- *   the request's package. Their users, managers included, are users of those organisations.
+ * - **The requester** (`owner_org_id`) sees the whole record. Nobody else sees a draft, a new
+ *   attempt that is a draft again included, or a request that was never sent (RULINGS §32).
+ * - **The inspecting organisation** (`counterpart_org_id`) and the subcontractor of the
+ *   request's package see the whole record of a sent request.
+ * - **The other main consultants** read a sent request, bookings included, and change nothing.
  * - **The client side** (project director, developer representative) sees the status and the
- *   result of every WIR and MIR, because site status stays visible up the chain (ADR-0005
+ *   result of a sent request, because site status stays visible up the chain (ADR-0005
  *   Amendment 4a), but not the booking detail (proposed and counter-proposed slots).
  * - **Everyone else** sees nothing, a manager of an uninvolved organisation included.
  *
@@ -27,6 +29,8 @@ export interface InspectionCaller {
   readonly organisationId: string;
   /** True for the client side: the project director and the developer representative. */
   readonly clientSide: boolean;
+  /** The lead or supervision consultant, whether or not it inspects (RULINGS §32). */
+  readonly mainConsultant?: boolean;
 }
 
 /** The organisations a request involves. `packageOrgId` is null when the request has no subcontractor package. */
@@ -34,14 +38,18 @@ export interface InspectionInvolvement {
   readonly ownerOrgId: string;
   readonly counterpartOrgId: string | null;
   readonly packageOrgId: string | null;
+  /** A draft, or never sent: it stays with the companies involved (RULINGS §32). */
+  readonly unsent?: boolean;
+  /** Sent before and a draft again: the client keeps reading what was last sent. */
+  readonly redraft?: boolean;
 }
 
-export type InspectionVisibility = 'full' | 'status_and_result' | 'hidden';
+export type InspectionVisibility = 'full' | 'read_only' | 'status_and_result' | 'hidden';
 
 /**
- * The filter a repository turns into SQL: a row is visible when one of its three organisation
- * columns equals `involvedOrgId`, or, when `seesEveryRowStatus`, always (with the status and
- * result only for a row the caller is not involved in).
+ * The filter a repository turns into SQL. A row is visible when the caller's organisation raised
+ * it (`involvedOrgId`); once it is sent, also when that organisation inspects it, or, with
+ * `seesEveryRowStatus`, always.
  */
 export interface InspectionFilter {
   readonly involvedOrgId: string;
@@ -53,18 +61,22 @@ export interface InspectionFilter {
  * and with `withScope`; on its own it grants nothing.
  */
 export function visibleInspections(caller: InspectionCaller): InspectionFilter {
-  return { involvedOrgId: caller.organisationId, seesEveryRowStatus: caller.clientSide };
+  return {
+    involvedOrgId: caller.organisationId,
+    seesEveryRowStatus: caller.clientSide || caller.mainConsultant === true,
+  };
 }
 
-/** What the caller may see of one request: the full record, only its status and result, or nothing. */
+/** What the caller may see of one request: all of it, its status and result, or nothing. */
 export function inspectionVisibility(
   caller: InspectionCaller,
   row: InspectionInvolvement,
 ): InspectionVisibility {
-  const involved = [row.ownerOrgId, row.counterpartOrgId, row.packageOrgId].includes(
-    caller.organisationId,
-  );
-  if (involved) return 'full';
+  if (row.ownerOrgId === caller.organisationId) return 'full';
+  if (row.unsent === true) return 'hidden';
+  if (row.redraft === true) return caller.clientSide ? 'status_and_result' : 'hidden';
+  if ([row.counterpartOrgId, row.packageOrgId].includes(caller.organisationId)) return 'full';
+  if (caller.mainConsultant === true) return 'read_only';
   return caller.clientSide ? 'status_and_result' : 'hidden';
 }
 

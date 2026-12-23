@@ -145,6 +145,10 @@ const WITH_SCOPE_CALLERS = [
   // of the authenticated principal (see below); ingest is a system context with no party binding.
   // Meetings: tenant and project of the route with the principal's organisation; "my meetings"
   // binds the same for each project where that organisation has a live seat.
+  // A notification reader's inspections, in the scope the seat factory built for that reader.
+  'modules/quality/inspections/inspection.describe.ts',
+  // Work inspections: the scope of the request, as the guard built it from the seat.
+  'modules/quality/inspections/inspection.controller.ts',
   'modules/signatures/services/step-challenge.commands.ts',
   'modules/site/meetings/meeting-generation.ts',
   'modules/site/meetings/meeting-screen.service.ts',
