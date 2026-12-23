@@ -677,6 +677,11 @@ half an hour after the first.
   the demo first, the rest right after.
 - Decided by the leader: one page of facts of the example tower (`docs/design/demo-tower-facts.md`),
   because the areas contradicted each other. Weather of the demo is winter.
+- Said to the owner: the cost for Render alone is about 1.75 USD a month paused, 4.60 a day switched on
+  and 138 for a whole month, before tax; 50 USD cover about ten days a month. A forgotten demo switches
+  itself off. The bill is checked the day after the first pause.
+- Said to the owner: the comparison of specified against submitted is built for 32 systems; marks on a
+  drawing during a review are planned for the showing, notes outside a review are not promised for it.
 
 ## Arabic wording that needs a native reader
 
