@@ -6,6 +6,8 @@
  */
 import { randomBytes, randomUUID } from 'node:crypto';
 import type {
+  MarkupLayersResponse,
+  ReviewCommentsResponse,
   SignatureChallengeResponse,
   SubmittalDetail,
   SubmittalSignatureList,
@@ -285,6 +287,11 @@ const signatureBody = (challengeId: string) => ({
   },
 });
 
+const CLOUD = {
+  schema: 1,
+  annotations: [{ page: 1, kind: 'cloud', geometry: { rect: [1000, 2000, 5000, 4000] } }],
+};
+
 const COPY_SHA = 'cd'.repeat(32);
 
 /** What the worker leaves behind once it has made the canonical copy of each uploaded PDF. */
@@ -544,6 +551,52 @@ describe('a consultant signs a review through the real session', () => {
         (added.rows[0] as { id: string }).id,
       ]);
     }
+  });
+
+  it('seals the marks of the company with a signed decision that names them', async () => {
+    const { id } = await waitingForConsultant();
+    const open = await openStep('resident', id);
+    const [file] = (await read('resident', id)).files;
+    const revision = `/submittals/${id}/revisions/1`;
+    const layers = `${revision}/files/${file?.attachmentId ?? ''}/layers`;
+    const saved = await call('resident', 'PUT', `${layers}/me`, { body: CLOUD });
+    expect(saved.statusCode, saved.body).toBe(200);
+    const shown = await call('resident', 'GET', `${revision}/comments`);
+    const { stepDrafts } = shown.json<ReviewCommentsResponse>();
+    expect(stepDrafts).toMatchObject({ marks: 1, comments: 0 });
+
+    await stepUp('resident');
+    const issued = await call('resident', 'POST', '/signatures/challenges', {
+      body: {
+        recordType: 'submittal',
+        recordId: id,
+        stepId: open.stepId,
+        intentCode: 'return_record',
+        outcome: 'revise_and_resubmit',
+        comment: COMMENT,
+      },
+      version: (await read('resident', id)).rowVersion,
+    });
+    expect(issued.statusCode, issued.body).toBe(201);
+    const { challengeId } = issued.json<SignatureChallengeResponse>();
+    const signed = (reviewDrafts?: object) =>
+      call('resident', 'POST', `/workflow/steps/${open.stepId}/decisions`, {
+        body: {
+          outcome: 'revise_and_resubmit',
+          comment: COMMENT,
+          signature: signatureBody(challengeId),
+          ...(reviewDrafts ? { reviewDrafts } : {}),
+        },
+        version: open.rowVersion,
+      });
+
+    const unseen = await signed();
+    expect(unseen.statusCode, unseen.body).toBe(409);
+    expect(unseen.json()).toMatchObject({ code: 'REVIEW_DRAFTS_CHANGED' });
+    const decided = await signed(stepDrafts ?? undefined);
+    expect(decided.statusCode, decided.body).toBe(200);
+    const after = await call('resident', 'GET', layers);
+    expect(after.json<MarkupLayersResponse>().data).toMatchObject([{ state: 'sealed' }]);
   });
 
   it('does_not_call_a_signature_valid_once_the_audit_trail_no_longer_holds_it', async () => {

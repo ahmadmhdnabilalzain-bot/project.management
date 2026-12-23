@@ -3,6 +3,7 @@ import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-quer
 import { useApiClient } from '../../api/api-client-context';
 import { ApiError } from '../../api/errors';
 import { dropPersonalCache } from '../../api/personal-cache';
+import { forgetOthers } from '../../api/unsent-work';
 import { sessionQueryKey } from '../../api/query-keys';
 
 export type SignedInUser = Extract<SessionResponse, { authenticated: true }>['user'];
@@ -68,6 +69,7 @@ export function useSessionQuery() {
         if (isSomeoneElse(queryClient.getQueryData<SessionState>(sessionQueryKey), next)) {
           dropPersonalCache(queryClient);
         }
+        forgetOthers(data.user.identityId);
         return next;
       } catch (error) {
         if (error instanceof ApiError && error.status === 401) {

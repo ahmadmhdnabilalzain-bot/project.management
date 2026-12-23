@@ -55,7 +55,7 @@ a submittal `discipline`, `answered_day`, `review_comment` and `superseded_revis
 - Files `06` to `13`, `15` to `22`, `24`, `25` and `27` to `32` are **provisional**: their models are not designed yet, so field names may change. Every top-level key there starts with `provisional_`. When a design lands, rename the fields in the files, the schema and the checker together.
 - Document, approval and officer numbers start with `999-`. Never use a realistic identifier: the checker refuses the Emirates ID layout and long digit runs.
 - Quote every free-text string. The files use a small YAML subset that `scripts/check_demo_seed.py` reads without PyYAML.
-- After any change run `python3 scripts/check_demo_seed.py` and `python3 -m unittest discover -s scripts/tests -p 'test_check_demo_seed.py'`.
+- After any change run `python3 scripts/check_demo_seed.py` and `python3 scripts/run_script_tests.py`.
 
 ## What a passing check does not prove
 

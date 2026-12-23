@@ -1068,3 +1068,11 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
   - The time of the meeting on 24 December is not asked again. The demo is planned to be ready before the morning.
 - **Enforced in:** the gate in `docs/HANDOVER.md`, row #454; `docs/deployment/demo-render-neon.md`.
 - **Status:** active
+
+### L-090 — 2026-12-23 — The cost forecast and the prices of variations are the developer's alone
+
+- **Source:** a worker session, `session_01MHFn2qNgUf643k1c9FGPfc`, 14:08 UTC. The owner chose one of two answers to "May the client's cost consultant see the variation prices and cost forecast?"
+- **Verbatim:** "Keep it developer only"
+- **Interpretation:** The client's own cost consultant sees neither the price of a variation nor the forecast of the final cost. L-086 stands: the client sees the price on its own contracts, consultants only that there is one.
+- **Enforced in:** #466; `docs/design/RULINGS.md` §14; the variations module M13.
+- **Status:** active

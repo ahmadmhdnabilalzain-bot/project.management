@@ -10,7 +10,7 @@ import {
   type RouteContract,
   type SubmittalDetail,
 } from '@pm/contracts';
-import { configure, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { ApiClient, CallOptions } from '../../api/client';
@@ -181,9 +181,6 @@ function server({ refused, ...answers }: Answers = {}) {
   });
   return { client: { call } as unknown as ApiClient, call };
 }
-
-// The page is a lazy chunk and asks several routes: on a loaded machine that takes over a second.
-configure({ asyncUtilTimeout: 5000 });
 
 const figure = (name: RegExp) => screen.findByRole('link', { name });
 
