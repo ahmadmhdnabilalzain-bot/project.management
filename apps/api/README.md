@@ -24,7 +24,7 @@ pnpm --filter @pm/api test:integration  # real Postgres via Testcontainers (need
 ```text
 src/
   main.ts                 entry point: validate config, build the app, listen
-  app.module.ts           root module; one Nest module per bounded context is added here
+  app.module.ts           root module; platform modules; feature modules go in modules/registry.ts
   bootstrap/              HTTP adapter and shared HTTP setup (request id, Swagger UI)
   config/                 the only place that reads process.env; Zod-validated
   platform/               cross-cutting infrastructure
@@ -42,7 +42,7 @@ test/                     HTTP-level tests and Testcontainers integration tests
 ## Adding a module
 
 1. Add the route contract(s) to `packages/contracts` (`defineRoute`) and list them in `ALL_ROUTES`. The OpenAPI document and the route registration both come from it.
-2. Create `src/modules/<feature>/` with `<feature>.controller.ts` (`@Route(contract)`), `<feature>.service.ts` and `<feature>.repository.ts`, and a `<feature>.module.ts`. Import the module in `app.module.ts`.
+2. Create `src/modules/<feature>/` with `<feature>.controller.ts` (`@Route(contract)`), `<feature>.service.ts` and `<feature>.repository.ts`, and a `<feature>.module.ts`. Add the module to `src/modules/registry.ts`, never to `app.module.ts`.
 3. Repositories reach tenant-owned tables only through `Database.withTenant(...)`.
 4. Throw `DomainError` subclasses with a code from `PROBLEM_CODES`; the global filter turns them into problem+json.
 5. Validate input with `ZodValidationPipe` and a schema from `@pm/contracts`.
