@@ -31,6 +31,15 @@ export interface TileDef {
   readonly load: (reader: TileReader) => Promise<TileContent | undefined>;
 }
 
+/** A number of days in words; Arabic counts one, two, few and many each in its own way. */
+export function days(count: number): Text {
+  const ar = count === 1 ? 'يوم واحد' : count === 2 ? 'يومين' : count <= 10 ? 'أيام' : 'يومًا';
+  return {
+    en: `${String(count)} ${count === 1 ? 'day' : 'days'}`,
+    ar: count <= 2 ? ar : `${String(count)} ${ar}`,
+  };
+}
+
 /**
  * The first file a glob found, as data; `undefined` when the area's data is not in this copy.
  * The data is the invented demo's own, so its shape is stated, not checked again.

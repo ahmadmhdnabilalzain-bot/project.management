@@ -107,7 +107,7 @@ export function ProgressPanel({
             <th scope="col" className="px-4 pt-3 pb-1 text-start font-normal md:px-5">
               {t('chart.package')}
             </th>
-            {!isTable && <td className="w-2/5 max-sm:hidden" />}
+            {!isTable && <td className="w-1/3 max-sm:hidden" />}
             {series.map(({ id: name }) => (
               <th
                 key={name}

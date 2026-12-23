@@ -1,4 +1,4 @@
-import { seed, type TileDef } from '../define-tile';
+import { days, seed, type TileDef } from '../define-tile';
 
 const DOCS = import.meta.glob(
   '../../../../../../docs/design/demo-seed/03-documents-submittals-rfis.yaml',
@@ -49,8 +49,8 @@ export const tiles: readonly TileDef[] = [
         value: openActions(data).length,
         second: { value: late, label: { en: 'overdue', ar: 'متأخرة' } },
         line: {
-          en: `Last weekly meeting: ${String(-last.held_day)} days ago`,
-          ar: `آخر اجتماع أسبوعي: قبل ${String(-last.held_day)} يوم`,
+          en: `Last weekly meeting: ${days(-last.held_day).en} ago`,
+          ar: `آخر اجتماع أسبوعي: قبل ${days(-last.held_day).ar}`,
         },
         tone: late > 0 ? 'danger' : 'neutral',
       };

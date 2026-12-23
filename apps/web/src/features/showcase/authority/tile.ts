@@ -1,4 +1,4 @@
-import { seed, type TileDef } from '../define-tile';
+import { days, seed, type TileDef } from '../define-tile';
 
 interface Inspection {
   readonly id: string;
@@ -38,8 +38,8 @@ export const tiles: readonly TileDef[] = [
         },
         line: next
           ? {
-              en: `Next in ${String(next.scheduled_day)} days: ${next.title}`,
-              ar: `التالي خلال ${String(next.scheduled_day)} يوم: ${next.title_ar}`,
+              en: `Next in ${days(next.scheduled_day).en}: ${next.title}`,
+              ar: `التالي خلال ${days(next.scheduled_day).ar}: ${next.title_ar}`,
             }
           : { en: 'None booked', ar: 'لا يوجد موعد محجوز' },
         tone: failed.length > 0 ? 'danger' : 'neutral',
