@@ -462,7 +462,11 @@ describe('a work inspection, from draft to result', () => {
           await as(developer)
         ).request('GET', `${BASE}/inspection-requests?limit=100&status=${status}`)
       ).json<{ items: { id: string; status: string }[] }>().items;
-    expect((await withStatus('rejected')).map((item) => item.id)).toContain(id);
+    expect((await withStatus('rejected')).find((item) => item.id === id)).toMatchObject({
+      status: 'rejected',
+      attemptNo: 1,
+      scheduledFor: SLOT.startsAt,
+    });
     expect((await withStatus('draft')).map((item) => item.id)).not.toContain(id);
 
     await ok(act(engineer, id, '/cancel', { reason: 'Not needed.' }));
