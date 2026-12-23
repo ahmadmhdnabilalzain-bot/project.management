@@ -842,3 +842,36 @@ These were sent in worker messages before the L-056 handover. They are recorded 
 
 - When our facts are coarser than a rule, the answer is a question to the host, never "not needed". An entry that has a question is not settled before it is answered.
 - A period whose source says only "days" is recorded as such and counted in calendar days.
+
+## 33. Rulings from the nineteenth review round
+
+### Marks and notes of a review (#406)
+
+- Sealed marks and comments are read by the rule that governs the outcome and the comment of a step (§26). They are read by the company of the step, by a later reviewer of the same round once its own step is open or done, and by everybody else when the round has ended. A withdrawn round counts as ended only when a step had sent it back. The contractor's internal check never leaves the contractor. Review sheets, stamped files and signatures follow the same rule.
+- A decision seals every draft of its company on the step, and never unseen. The request carries the number of marks, the number of comments and a digest of the drafts. When one is missing or different the answer is 409 and nothing is sealed. A signed decision is checked before the signature is made.
+- Any current writer of the same step and company may delete a colleague's draft, with an audit entry.
+- The marked copy is one per round, made when the round has ended, from released layers only and without the contractor's internal check.
+- A page beyond the last one is refused when the marks are saved.
+
+### Notes on a drawing outside a review (L-077)
+
+- A note is not an official act. It has a permission of its own, `drawing_note:create`, for every role that works with drawings, on all sides, and not for a role that only reads.
+- A note is private to its author's company. Sharing makes a copy that nobody can change, for everybody who holds the drawing. A note stays on its revision.
+
+### Dates of a submittal (L-083)
+
+- The days of the consultant begin when the submittal reaches it, not when it is sent. The contractor's own check does not use them up.
+- A due date on a day off moves to the next working day of the project's calendar. The date for a resubmission lies within 180 days, is signed with the decision and does not change afterwards.
+- A submittal never gets an answer because time has passed. A date reminds and escalates, nothing else.
+
+### Documents and email (L-083)
+
+- A document leaves by email only when a person sends it to the recorded contact of a subcontractor, and never with a priced file. The sending is logged.
+
+### Containers
+
+- The renderer runs as uid and gid 1001 by number, a second exception beside the virus scanner, because its image names its user. An installation on OpenShift sets both `podSecurityContext` values to `null`: an empty map does not work, because Helm merges maps.
+
+### The demo
+
+- What a party must not see is not in a file that its pages load, not only absent from the screen.
