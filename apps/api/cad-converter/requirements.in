@@ -1,0 +1,8 @@
+# The DXF converter (docs/design/cad-and-print.md §3.1). Regenerate with:
+#   pip-compile --generate-hashes --output-file requirements.txt requirements.in
+ezdxf==1.4.5
+matplotlib==3.11.2
+uharfbuzz==0.57.0
+# Python 3.11 of the API image still has to install these.
+numpy<2.5
+contourpy<1.4

@@ -27,7 +27,7 @@ function open(queryClient = new QueryClient()) {
   const view = renderHook(
     ({ editable, person }: { editable: boolean; person: string }) =>
       useDraftStores({
-        client: { call } as ApiClient,
+        client: { call, file: vi.fn() } as ApiClient,
         revision,
         revisionId: 'r',
         person,

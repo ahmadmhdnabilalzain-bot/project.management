@@ -88,12 +88,19 @@ interface AttachableRecordBase {
 /** A grant-protected type must say whether a record takes files: there is no default "yes". */
 export type AttachableRecordType = AttachableRecordBase &
   (
-    | { readonly recordClass: 'WSH'; readonly admitFile?: never; readonly canonicalCopy?: never }
+    | {
+        readonly recordClass: 'WSH';
+        readonly admitFile?: never;
+        readonly canonicalCopy?: never;
+        readonly drawingConversion?: never;
+      }
     | {
         readonly recordClass: 'GRT';
         readonly admitFile: AdmitFile;
         /** Each uploaded PDF of this record gets a canonical copy once it is clean. */
         readonly canonicalCopy?: boolean;
+        /** A DXF file of this record type is made into a PDF. */
+        readonly drawingConversion?: boolean;
       }
   );
 

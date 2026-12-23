@@ -9,13 +9,17 @@ import {
   Query,
   Req,
   Res,
+  StreamableFile,
 } from '@nestjs/common';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import {
+  confirmDrawingConversionRoute,
+  getDrawingConversionRoute,
   getDrawingRevisionFileRoute,
   getDrawingRoute,
   listDrawingsQuerySchema,
   listDrawingsRoute,
+  printDrawingRevisionRoute,
   type ListDrawingsQuery,
   drawingFileQuerySchema,
   type DrawingFileQuery,
@@ -60,6 +64,7 @@ import {
   withdrawRevisionRoute,
   withdrawToWipRoute,
 } from './drawing.contract.js';
+import { DrawingPrintService } from './drawing-print.service.js';
 import { type DrawingCaller, DrawingService, type MoveBody } from './drawing.service.js';
 import { drawingResource, newDrawingResource, registerResource } from './drawing.resource.js';
 
@@ -94,6 +99,7 @@ export class DrawingController {
   constructor(
     @Inject(DrawingService) private readonly service: DrawingService,
     @Inject(IdempotencyService) private readonly idempotency: IdempotencyService,
+    @Inject(DrawingPrintService) private readonly printing: DrawingPrintService,
     @InjectPinoLogger('DrawingController') private readonly logger: PinoLogger,
   ) {}
 
@@ -156,19 +162,82 @@ export class DrawingController {
     @Query(new ZodValidationPipe(drawingFileQuerySchema)) query: DrawingFileQuery,
   ) {
     const caller = callerOf(request, projectId);
-    const maySave = (resource: ResourceContext): boolean => {
-      const principal = getRequestPrincipal(request);
-      const allowed =
-        principal !== undefined &&
-        decide({ principal, permission: 'drawing:download', resource }).effect === 'allow';
-      if (!allowed) this.logger.warn({ drawingId, revisionId }, 'Saving a drawing file refused');
-      return allowed;
-    };
+    const maySave = this.mayTakeACopy(request, { drawingId, revisionId });
     const { disposition } = query;
     const link = await this.service.file(caller, drawingId, revisionId, disposition, maySave);
     // The link holds the storage key and a signature: only who asked is logged, never the link.
     this.logger.info({ drawingId, revisionId, disposition }, 'Drawing file link issued');
     return link;
+  }
+
+  @Route(printDrawingRevisionRoute)
+  @TakesACopy()
+  @RequirePermission('drawing:view', registerResource)
+  async print(
+    @Req() request: PrincipalRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', projectPipe) projectId: string,
+    @Param('drawingId', idPipe) drawingId: string,
+    @Param('revisionId', idPipe) revisionId: string,
+  ) {
+    const mayPrint = this.mayTakeACopy(request, { drawingId, revisionId });
+    const caller = callerOf(request, projectId);
+    const copy = await this.printing.print(caller, drawingId, revisionId, mayPrint);
+    this.logger.info({ drawingId, revisionId, stripPages: copy.stripPages }, 'Drawing printed');
+    void reply.header('cache-control', 'no-store');
+    void reply.header('x-pm-print-strip-pages', String(copy.stripPages));
+    void reply.header('x-pm-print-sheet-mm', copy.sheetMm);
+    return new StreamableFile(copy.pdf, {
+      type: 'application/pdf',
+      disposition: `inline; filename="${copy.filename}"`,
+      length: copy.pdf.length,
+    });
+  }
+
+  private mayTakeACopy(request: PrincipalRequest, ids: Record<string, string>) {
+    return (resource: ResourceContext): boolean => {
+      const principal = getRequestPrincipal(request);
+      const allowed =
+        principal !== undefined &&
+        decide({ principal, permission: 'drawing:download', resource }).effect === 'allow';
+      if (!allowed) this.logger.warn(ids, 'A copy of a drawing file refused');
+      return allowed;
+    };
+  }
+
+  @Route(getDrawingConversionRoute)
+  @RequirePermission('drawing:view', registerResource)
+  async conversion(
+    @Req() request: PrincipalRequest,
+    @Param('projectId', projectPipe) projectId: string,
+    @Param('drawingId', idPipe) drawingId: string,
+    @Param('revisionId', idPipe) revisionId: string,
+  ) {
+    return this.service.conversion(callerOf(request, projectId), drawingId, revisionId);
+  }
+
+  @Route(confirmDrawingConversionRoute)
+  @RequirePermission('drawing:create', drawingResource)
+  @HttpCode(200)
+  async confirmConversion(
+    @Req() request: PrincipalRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', projectPipe) projectId: string,
+    @Param('drawingId', idPipe) drawingId: string,
+    @Param('revisionId', idPipe) revisionId: string,
+    @Headers(IDEMPOTENCY_KEY_HEADER) key: string | undefined,
+    @Body(new ZodValidationPipe(emptyRequestSchema)) body: unknown,
+  ) {
+    const caller = callerOf(request, projectId);
+    return this.once(
+      { route: confirmDrawingConversionRoute, status: 200 },
+      caller,
+      reply,
+      key,
+      { projectId, drawingId, revisionId },
+      body,
+      (tx) => this.service.confirmConversion(caller, drawingId, revisionId, tx),
+    );
   }
 
   @Route(createRevisionRoute)

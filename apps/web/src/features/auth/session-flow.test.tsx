@@ -172,7 +172,10 @@ describe('sign-out', () => {
 });
 
 describe('the public pages', () => {
-  const never: ApiClient = { call: vi.fn(() => new Promise<never>(() => undefined)) };
+  const never: ApiClient = {
+    call: vi.fn(() => new Promise<never>(() => undefined)),
+    file: () => new Promise<never>(() => undefined),
+  };
 
   it('signed_out_never_signs_in_by_itself', async () => {
     const { assign, api } = await renderApp({ path: '/signed-out', apiClient: never, user: null });
