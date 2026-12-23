@@ -2,8 +2,8 @@
 
 This page is what the owner decides on. Prices are from the vendors' own pages, read
 on **2026-12-23**, without tax. They change; read them again before paying. The
-memory figures that pick the server sizes are still being measured (see
-[What is not confirmed](#what-is-not-confirmed)).
+server sizes were measured on a local copy of the set-up, not at a vendor (see
+[What was measured](#what-was-measured)).
 
 **Nothing has been created or changed at any vendor.**
 
@@ -13,8 +13,8 @@ memory figures that pick the server sizes are still being measured (see
   background worker and private services, and Render has no free plan for either
   ([free plans](https://render.com/docs/free)). The sign-in server does not fit a free
   instance (512 MB).
-- **Cheapest on Render: about 73 USD a month.** Render bills by the second, so a demo
-  that is switched on for three days costs about a tenth of that.
+- **Cheapest on Render: about 80 USD a month.** Render bills by the second, so a demo
+  that is switched on for three days costs about a tenth of that, **about 8 USD**.
 - **Cheaper still: one rented server** running everything, about 17 EUR a month. It is
   not what L-031 chose (Render and Neon), and it needs a new account.
 
@@ -30,10 +30,13 @@ memory figures that pick the server sizes are still being measured (see
 | Queue store | Render Key Value 256 MB | 10 |
 | Session store | Render Key Value 256 MB | 10 |
 | Database | Neon Free or Supabase Free (see below) | 0 |
+| PDF renderer (review sheet and stamp) | Render 0.5 CPU, 512 MB, private | 7 |
 | File storage | Cloudflare R2 free tier: 10 GB, no egress fee | 0 |
 | Render workspace | Hobby | 0 |
-| **Total** | | **73** |
-| PDF renderer, when the review sheet and the stamp are merged | 512 MB, or 2 GB | plus 7 or 25 |
+| **Total** | | **80** |
+
+The review sheet and the stamped file are not merged yet. Until they are, the renderer can
+stay suspended: 73.
 
 **The free database has a catch.** The relay asks the database for new events all the
 time, so a free database never sleeps while the worker runs. Neon Free gives 100
@@ -76,23 +79,41 @@ server ourselves, and the set-up for it is not written yet.
 
 ## The database
 
-Our migrations have only run on PostgreSQL 18. We use no extensions.
+Our tests run on PostgreSQL 18, and we use no extensions. The role script, all migrations and
+the demo seed also pass on 17, and on both with an owner that is not a superuser.
 
 | Host | PostgreSQL 18 | Free | Notes |
 | --- | --- | --- | --- |
 | Neon | Yes, the default ([version support](https://neon.com/docs/postgresql/postgres-version-policy)) | 100 compute hours, 1 GB | No Middle East region; Frankfurt is next to Render's |
-| Supabase | Not found. New projects get 17 (secondary sources) | 500 MB, paused after a week idle, two active projects | Would need our migrations checked on 17 |
+| Supabase | Not found. New projects get 17 (secondary sources) | 500 MB, paused after a week idle, two active projects | Our migrations pass on 17 (tried locally, not on Supabase) |
 | Render Postgres | Yes, the default ([versions](https://render.com/docs/postgresql-upgrading)) | Expires after 30 days; paid from 6 USD | Not confirmed that its user may create our roles |
 
 **Recommendation: Neon.** It has the version we test on, it is what L-031 chose, and the
 role scripts are written for it.
 
+## What was measured
+
+The first demo story passed with the API, the worker (relay inside) and the web edge each held
+to 512 MB and half a CPU.
+
+| Part | Most memory used | Plan it gets |
+| --- | --- | --- |
+| API | 129 MB | 512 MB |
+| Worker with the relay | 125 MB | 512 MB |
+| Web edge | 24 MB | 512 MB |
+| PDF renderer, a 600-row document | 234 MB | 512 MB |
+| Sign-in server (development mode here) | 1.0 GB | 2 GB |
+
+The story uses small PDF files. The blueprint limits an upload to 25 MB, because the worker
+holds a whole file in memory; a large drawing may still need the 2 GB worker of set-up B.
+
 ## What is not confirmed
 
-- That the 512 MB plans hold the API, the relay and the worker under the story (being
-  measured), and the size the PDF renderer needs.
+- Anything at Render, Neon, Supabase or Cloudflare themselves: nothing was created.
 - How Render bills a suspended Key Value store.
 - That one of the two stores can use Render's free plan (25 MB, not persistent, one per
   workspace). It would save 10 USD.
 - Whether the owner's Render workspace already uses its free allowances for other apps.
+- Whether Render can reach Supabase's direct address (it is IPv6 only unless paid), and
+  whether the sign-in server can have a second database there.
 - Domain price, taxes and card fees.
