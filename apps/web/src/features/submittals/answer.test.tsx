@@ -144,6 +144,58 @@ describe('the answer of a submittal', () => {
     expect(screen.queryByRole('region', { name: /^Answer to/ })).not.toBeInTheDocument();
   });
 
+  it('is_not_shown_once_the_submittal_was_recalled', async () => {
+    // Recalled before the consultant decided: it is a draft again, with the check it had.
+    const check = reviewStep({ ...decided, stepKey: 'contractorCheck', stageIndex: 0 });
+    await open({ records: [submittal({ state: 'draft', reviewSteps: [check] })] });
+    expect(screen.queryByRole('region', { name: /^Answer to/ })).not.toBeInTheDocument();
+  });
+
+  it('is_the_decision_of_the_highest_stage_of_an_ended_round', async () => {
+    const check = reviewStep({
+      ...decided,
+      stepId: id('0e000'),
+      stepKey: 'contractorCheck',
+      stageIndex: 0,
+      organisationName: 'Northern Builders',
+      outcome: 'approved',
+      outcomeCode: 'A',
+      comment: null,
+    });
+    await open({
+      records: [returned({ reviewSteps: [check, { ...decided, stageIndex: 1 }] })],
+    });
+    expect(within(answer()).getByRole('heading', { level: 2 })).toHaveTextContent(/resubmit/i);
+    expect(answer()).not.toHaveTextContent('Northern Builders');
+  });
+
+  it('never_shows_the_stamped_file_to_a_role_whose_file_list_is_refused', async () => {
+    // The server refuses every time, however often the page asks.
+    const refused = refusal(403, 'FORBIDDEN', 'listAttachments');
+    const submittals = fakeSubmittals({
+      files: [UPLOAD, STAMPED, SHEET],
+      records: [returned()],
+      failOnce: { listAttachments: Array.from({ length: 5000 }, () => refused) },
+    });
+    await renderApp({
+      path: RECORD,
+      permissions: ['submittal:view'],
+      apiClient: submittals.client,
+    });
+    const lists = () =>
+      submittals.call.mock.calls.filter(([route]) => route.operationId === 'listAttachments')
+        .length;
+
+    expect(await screen.findAllByText('Files are not open to your role.')).not.toHaveLength(0);
+    const asked = lists();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 500)));
+
+    // It does not keep asking, and never draws what was refused.
+    expect(lists()).toBe(asked);
+    expect(screen.queryByText(`viewer: File ${STAMPED.filename}`)).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Show in the viewer' })).not.toBeInTheDocument();
+  });
+
   it('stays_after_a_withdrawal_of_a_round_that_had_sent_it_back', async () => {
     await open({ records: [returned({ state: 'withdrawn', outcome: null, outcomeCode: null })] });
     expect(answer()).toBeInTheDocument();

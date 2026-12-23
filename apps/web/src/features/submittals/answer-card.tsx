@@ -8,8 +8,7 @@ import { useSignedInUser } from '../auth/session-context';
 import { documentsOf, stepsToAsk, type Answer, type DecisionDocuments } from './answer';
 import { ReadyDocuments } from './answer-documents';
 import { useAskDocumentsAgain, useWatchDocuments } from './document-queries';
-import { useRevisionFiles } from './file-queries';
-import { isRefusal } from '../document-control/file-access';
+import { opensFiles, useRevisionFiles } from './file-queries';
 
 /** For this many quick looks after asking again, a failed document counts as being prepared. */
 const PICK_UP_ASKS = 5;
@@ -38,7 +37,7 @@ export function AnswerCard({
   const user = useSignedInUser();
   const labelId = useId();
   // A role that opens no file of the record is told nothing about its documents.
-  const files = useRevisionFiles(user, projectId, submittal.revisionId);
+  const mayOpen = opensFiles(useRevisionFiles(user, projectId, submittal.revisionId));
   const documents = documentsOf(submittal, submittal.revisionId);
 
   return (
@@ -77,7 +76,7 @@ export function AnswerCard({
           )}
         </div>
       </div>
-      {!isRefusal(files.error) && documents.sheets.length + documents.stamped.length > 0 && (
+      {mayOpen && documents.sheets.length + documents.stamped.length > 0 && (
         <div className="flex flex-col justify-center gap-3 border-divider max-lg:border-t max-lg:pt-4 lg:min-w-80 lg:border-s lg:ps-6">
           <Unready projectId={projectId} submittalId={submittal.id} documents={documents} />
           <ReadyDocuments

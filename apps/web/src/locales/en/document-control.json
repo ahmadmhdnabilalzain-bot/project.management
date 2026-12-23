@@ -371,6 +371,8 @@
         "failed": "Revision {{number}}: a document could not be made."
       }
     },
+    "onlyState": "Showing only: {{states}}",
+    "everyState": "Show every state",
     "submitWaits": {
       "pending": "A file is still being prepared for review. Submit works once it is ready.",
       "refused": "A file cannot be prepared for review. Replace it before you submit."
