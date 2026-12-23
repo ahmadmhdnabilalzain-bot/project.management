@@ -10,7 +10,13 @@ import { defineRoute, LIST_CURSOR_MAX, type ResponseContract } from '../route-co
  */
 const note = moneyFreeText(z.string().trim().min(1).max(500));
 
-export const returnBaselineSchema = z.strictObject({ comment: note });
+/** An answer names the content it is about: the hash the reader was shown. */
+const seen = z.string().regex(/^[0-9a-f]{64}$/);
+
+export const approveBaselineSchema = z.strictObject({ programmeSha256: seen });
+export type ApproveBaseline = z.infer<typeof approveBaselineSchema>;
+
+export const returnBaselineSchema = z.strictObject({ programmeSha256: seen, comment: note });
 export type ReturnBaseline = z.infer<typeof returnBaselineSchema>;
 
 /** The first lock of a project has nothing to say, so it may come without a body. */
@@ -38,6 +44,8 @@ export const baselineSchema = z.object({
   status: z.enum(['draft', 'submitted', 'no_objection', 'returned', 'locked']),
   lockedAt: z.iso.datetime().nullable(),
   reason: z.string().nullable(),
+  /** The hash of what was last sent; null for a draft never sent. An answer gives it back. */
+  programmeSha256: z.string().nullable(),
   /**
    * False on a baseline locked before calendars were stored with them: its curves still read, and
    * nothing can be computed from working days for it.

@@ -47,8 +47,25 @@ const programmeFile = (finish = '2026-03-13') =>
 
 const WEEKLY = 'scopeCode,weekEnding,plannedPct\n,2026-03-06,50\n,2026-03-13,100';
 
-const step = (who: CastKey, id: string, verb: string, body?: object) =>
+const post = (who: CastKey, id: string, verb: string, body?: object) =>
   world.call(who, 'POST', `baselines/${id}/${verb}`, body === undefined ? {} : { body });
+
+/** The hash of what was sent, as the answering screen reads it. */
+const sentHash = async (id: string): Promise<string> => {
+  const response = await world.call('planner', 'GET', `baselines/${id}`);
+  return response.json<Baseline>().programmeSha256 ?? '0'.repeat(64);
+};
+
+/** An answer names what was seen: unless a test gives its own, what is there now. */
+const step = async (who: CastKey, id: string, verb: string, body?: object) =>
+  post(
+    who,
+    id,
+    verb,
+    verb === 'approve' || verb === 'return'
+      ? { programmeSha256: await sentHash(id), ...body }
+      : body,
+  );
 
 async function done(who: CastKey, id: string, verb: string, body?: object): Promise<Baseline> {
   const response = await step(who, id, verb, body);
@@ -104,6 +121,8 @@ describe('from draft to locked', () => {
   it('is sent, read by the consultant, and sent back with a reason', async () => {
     const sent = await done('planner', first.id, 'submit');
     expect(sent).toMatchObject({ status: 'submitted', approvalMode: 'approve' });
+    expect(sent.programmeSha256).toMatch(/^[0-9a-f]{64}$/);
+    await refused('planner', first.id, 'lock', 'BASELINE_NOT_APPROVED');
     await refused('planner', first.id, 'submit', 'BASELINE_ALREADY_SUBMITTED');
 
     const items = await world.call('consultantLead', 'GET', `baselines/${first.id}/items?limit=2`);
@@ -125,6 +144,7 @@ describe('from draft to locked', () => {
     const back = await done('consultantLead', first.id, 'return', { comment: 'Raft too short' });
     expect(back.status).toBe('returned');
     expect(back.decisions.at(-1)).toMatchObject({ comment: 'Raft too short' });
+    await refused('planner', first.id, 'lock', 'BASELINE_NOT_APPROVED');
     await refused('consultantLead', first.id, 'approve', 'BASELINE_NOT_SUBMITTED');
   });
 
@@ -405,5 +425,62 @@ describe('who may', () => {
         (await world.call('otherPlanner', 'GET', path)).statusCode,
       );
     }
+  });
+});
+
+describe('an answer', () => {
+  it('takes no answer from a consultant that is not the approving party', async () => {
+    const made = await draft();
+    await done('planner', made.id, 'submit');
+
+    for (const verb of ['approve', 'return']) {
+      const body = verb === 'return' ? { comment: 'Not mine to say' } : {};
+      const response = await step('secondConsultant', made.id, verb, body);
+      expect(response.statusCode, response.body).toBe(403);
+    }
+    expect((await read('planner', made.id)).json<Baseline>().status).toBe('submitted');
+  });
+
+  it('takes an answer only for what was sent last', async () => {
+    const made = await draft();
+    await done('planner', made.id, 'submit');
+    const seen = await sentHash(made.id);
+    const other = await world.call('planner', 'POST', 'progress/weight-sets', {
+      body: { basis: 'equal' },
+    });
+    await imports.activate(other.json<WeightSet>().id);
+    await done('planner', made.id, 'submit');
+
+    for (const [verb, body] of [
+      ['approve', {}],
+      ['return', { comment: 'Old weights' }],
+    ] as const) {
+      await refused('consultantLead', made.id, verb, 'BASELINE_CHANGED', {
+        ...body,
+        programmeSha256: seen,
+      });
+      expect((await post('consultantLead', made.id, verb, body)).statusCode).toBe(400);
+    }
+    expect((await done('consultantLead', made.id, 'approve')).status).toBe('no_objection');
+  });
+
+  it('knows the last step after more than a hundred', async () => {
+    const made = await draft();
+    await done('planner', made.id, 'submit');
+    await world.run(
+      `insert into baseline_decision
+         (tenant_id, project_id, baseline_id, decision, decided_by, decided_by_org_id,
+          programme_sha256, decided_at)
+       select tenant_id, project_id, baseline_id, decision, decided_by, decided_by_org_id,
+              programme_sha256, decided_at - n * interval '1 millisecond'
+         from baseline_decision, generate_series(1, 100) n where baseline_id = $1`,
+      [made.id],
+    );
+
+    const back = await done('consultantLead', made.id, 'return', { comment: 'Once more' });
+
+    expect(back.status).toBe('returned');
+    expect(back.decisions).toHaveLength(100);
+    expect(back.decisions.at(-1)).toMatchObject({ comment: 'Once more' });
   });
 });

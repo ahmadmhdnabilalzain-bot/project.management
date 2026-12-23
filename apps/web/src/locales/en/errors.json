@@ -144,7 +144,7 @@
     "BASELINE_NOT_SUBMITTED": "This baseline is not waiting for an answer.",
     "BASELINE_ALREADY_SUBMITTED": "This baseline has already been sent to the consultant.",
     "BASELINE_NOT_APPROVED": "The consultant has not given no-objection to this baseline yet.",
-    "BASELINE_CHANGED": "The programme or the weights changed after it was sent. Send it again.",
+    "BASELINE_CHANGED": "The programme or the weights changed after you read it. Reload and check again; the contractor may need to send it again.",
     "BASELINE_NO_ACTIVE_WEIGHTS": "Activate the weights before sending or locking the baseline.",
     "BASELINE_REASON_REQUIRED": "Say why the programme is being revised.",
     "BASELINE_NOT_LOCKED": "The baseline is not locked yet.",

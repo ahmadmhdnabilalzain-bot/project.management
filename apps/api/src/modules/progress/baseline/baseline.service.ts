@@ -153,7 +153,12 @@ export class BaselineService {
     caller: ProgressCaller,
     projectId: string,
     id: string,
-    answer: { readonly decision: 'no_objection' | 'returned'; readonly comment?: string },
+    answer: {
+      readonly decision: 'no_objection' | 'returned';
+      /** What the reader was shown. */
+      readonly programmeSha256: string;
+      readonly comment?: string;
+    },
   ): Promise<Baseline> {
     await this.assertMayWrite(tx, caller, projectId);
     await lockPlan(tx, projectId);
@@ -180,7 +185,8 @@ export class BaselineService {
       );
     }
     const hash = await this.hashOf(tx, id, baseline.weightSetId);
-    if (hash !== state.programmeSha256) throw changed(id);
+    // Sent again since it was read, or different from what was sent.
+    if (hash !== state.programmeSha256 || hash !== answer.programmeSha256) throw changed(id);
     await this.decide(tx, caller, projectId, id, answer.decision, hash, answer.comment);
     return this.view(tx, await this.require(tx, projectId, id));
   }
@@ -396,6 +402,7 @@ export class BaselineService {
           : ((state?.decision as Baseline['status'] | undefined) ?? 'draft'),
       lockedAt: row.lockedAt?.toISOString() ?? null,
       reason: row.reason,
+      programmeSha256: state?.programmeSha256 ?? null,
       calendarStored: row.hasCalendar,
       approvalMode,
       decisions: decisions.map((item) => ({

@@ -29,6 +29,8 @@ const CAST = {
   otherPlanner: ['enabling_contractor', 'planner'],
   consultantLead: ['lead_consultant', 'lead_consultant_design_manager'],
   resident: ['supervision_consultant', 'resident_engineer'],
+  // A consultant company with the approving role that is not the approving party of the project.
+  secondConsultant: ['supervision_consultant', 'lead_consultant_design_manager'],
   developer: ['developer', 'developer_representative'],
 } as const;
 export type CastKey = keyof typeof CAST;

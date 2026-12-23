@@ -139,13 +139,15 @@ export class BaselineRepository {
     return row === undefined ? DEFAULT_SETTINGS : (row as BaselineSettings);
   }
 
+  /** The newest ones, oldest first: the last is always the state of the baseline. */
   async decisions(tx: TenantTransaction, baselineId: string): Promise<DecisionRow[]> {
-    return tx
+    const newest = await tx
       .select()
       .from(baselineDecision)
       .where(eq(baselineDecision.baselineId, baselineId))
-      .orderBy(asc(baselineDecision.decidedAt))
+      .orderBy(desc(baselineDecision.decidedAt))
       .limit(MAX_DECISIONS);
+    return newest.reverse();
   }
 
   async addDecision(

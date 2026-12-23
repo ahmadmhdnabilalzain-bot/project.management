@@ -1,7 +1,9 @@
 import { Body, Controller, Inject, Param, Query, Req, Res } from '@nestjs/common';
 import {
   acknowledgeBaselineRoute,
+  type ApproveBaseline,
   approveBaselineRoute,
+  approveBaselineSchema,
   type Baseline,
   type BaselineItemPage,
   type BaselineListQuery,
@@ -132,13 +134,17 @@ export class BaselineController {
     @Res({ passthrough: true }) reply: FastifyReply,
     @Param('projectId', idPipe) projectId: string,
     @Param('baselineId', idPipe) id: string,
+    @Body(new ZodValidationPipe(approveBaselineSchema)) body: ApproveBaseline,
   ): Promise<unknown> {
     return this.run(request, reply, projectId, {
       route: approveBaselineRoute,
       baselineId: id,
-      body: null,
+      body,
       work: (tx, caller) =>
-        this.service.answer(tx, caller, projectId, id, { decision: 'no_objection' }),
+        this.service.answer(tx, caller, projectId, id, {
+          decision: 'no_objection',
+          programmeSha256: body.programmeSha256,
+        }),
     });
   }
 
@@ -158,6 +164,7 @@ export class BaselineController {
       work: (tx, caller) =>
         this.service.answer(tx, caller, projectId, id, {
           decision: 'returned',
+          programmeSha256: body.programmeSha256,
           comment: body.comment,
         }),
     });
