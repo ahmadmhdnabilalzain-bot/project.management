@@ -13,7 +13,7 @@ import {
   type BadgeTone,
 } from '../ui';
 import { useViewer } from '../viewer';
-import { variationViews, type VariationView } from './access';
+import { contractViews, variationViews, type VariationView } from './access';
 import { companyName, useMoney } from './data';
 import { moneyPage, useMoneyFormat } from './strings';
 
@@ -102,6 +102,9 @@ function Variations({ recordId }: PageProps) {
   const record = variations.find((variation) => variation.id === recordId);
   if (record) return <VariationDetail variation={record} />;
 
+  const extended = contractViews(viewer, data).filter(
+    (c) => c.kind === 'main_contract' && c.daysApproved > 0,
+  );
   const showsMoney = variations.some((v) => v.money);
   const approved = variations.filter((v) => v.status === 'approved');
   const waiting = variations.filter((v) => v.status === 'awaiting_owner');
@@ -142,6 +145,23 @@ function Variations({ recordId }: PageProps) {
             : []),
         ]}
       />
+      {extended.length > 0 && (
+        <p>
+          {extended.map((c) => (
+            <span key={c.id} className="block">
+              {t('extension', {
+                company: companyName(c.company),
+                days: format.number(c.daysApproved),
+                from: format.date(c.end),
+                to: format.date(c.newEnd),
+              })}
+            </span>
+          ))}
+          <span className="block text-sm text-text-muted">
+            {t('extensionHint')} <RecordLink to="site/programme">{t('seeOutlook')}</RecordLink>
+          </span>
+        </p>
+      )}
       <Register
         caption={t('variations')}
         rows={variations}

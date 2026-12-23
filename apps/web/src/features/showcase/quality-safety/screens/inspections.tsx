@@ -1,6 +1,8 @@
 import { DataTable } from '../../../../components/ui/data-table';
 import type { PageProps } from '../../define-area';
 import { Facts, LinkedRecords, Register, RecordLink, ShowcaseHeader, Timeline } from '../../ui';
+import { picturesOf } from '../../site-record-pictures';
+import { SitePictures } from '../../site-pictures';
 import { useNames, useQuality } from '../data';
 import { libraryPicture } from '../library-pictures';
 import { DrawingLink, SubmittalLink } from '../record-links';
@@ -140,6 +142,10 @@ export function InspectionsScreen({ kind, recordId }: PageProps & { readonly kin
             <p className="max-w-prose">{text(record, 'comment')}</p>
           </Section>
         )}
+        <SitePictures
+          record={record.number}
+          date={date(record.scheduled_day ?? record.requested_day)}
+        />
         {picture && (
           <Section title={word('sketch.picture')}>
             <figure className="m-0 flex max-w-sm flex-col gap-1.5">
@@ -153,7 +159,7 @@ export function InspectionsScreen({ kind, recordId }: PageProps & { readonly kin
             </figure>
           </Section>
         )}
-        {isDone && !picture && (
+        {isDone && !picture && picturesOf(record.number).length === 0 && (
           <Section title={word('sketch.title')}>
             <div className="max-w-sm">
               <Sketch

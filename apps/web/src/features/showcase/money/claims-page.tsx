@@ -21,9 +21,31 @@ import { moneyPage, useMoneyFormat } from './strings';
 const tone = (claim: ClaimView): BadgeTone =>
   claim.stage === 'paid' ? 'success' : claim.daysLate > 0 ? 'danger' : 'info';
 
+/** The month the claim is for, and how it stands against its due day, in words. */
+function useClaimText() {
+  const { t } = useTranslation('showcase-money');
+  const format = useMoneyFormat();
+  return {
+    monthOf: (claim: ClaimView) =>
+      t('monthOf', {
+        month: new Intl.DateTimeFormat(format.locale, {
+          month: 'long',
+          year: 'numeric',
+          timeZone: 'UTC',
+        }).format(new Date(`${claim.submitted}T00:00:00Z`)),
+        number: format.number(claim.month),
+      }),
+    lateness: (claim: ClaimView) =>
+      claim.daysEarly > 0
+        ? t('paidEarly', { count: claim.daysEarly })
+        : format.number(claim.daysLate),
+  };
+}
+
 function ClaimDetail({ claim }: { readonly claim: ClaimView }) {
   const { t } = useTranslation('showcase-money');
   const format = useMoneyFormat();
+  const { monthOf, lateness } = useClaimText();
   const { money } = claim;
   const steps = [
     { id: 'submitted', day: claim.submitted, title: t('timeline.submitted') },
@@ -48,10 +70,10 @@ function ClaimDetail({ claim }: { readonly claim: ClaimView }) {
       <Facts
         facts={[
           { label: t('contractor'), value: companyName(claim.contractor) },
-          { label: t('month'), value: format.number(claim.month) },
+          { label: t('month'), value: monthOf(claim) },
           { label: t('holder'), value: t(`holders.${claim.holder}`) },
           { label: t('due'), value: format.date(claim.due) },
-          { label: t('daysLate'), value: format.number(claim.daysLate) },
+          { label: t('daysLate'), value: lateness(claim) },
           ...(money
             ? [
                 { label: t('previous'), value: format.number(money.previous) },
@@ -76,6 +98,7 @@ function ClaimDetail({ claim }: { readonly claim: ClaimView }) {
 function Claims({ recordId }: PageProps) {
   const { t } = useTranslation('showcase-money');
   const format = useMoneyFormat();
+  const { monthOf, lateness } = useClaimText();
   const viewer = useViewer();
   const data = useMoney(viewer);
   if (!viewer || !data) return <Skeleton />;
@@ -127,9 +150,23 @@ function Claims({ recordId }: PageProps) {
               },
         ]}
       />
+      {claims.length > 0 && (
+        <p className="text-sm text-text-muted">
+          {t('earlierClaims', {
+            month: format.number(Math.min(...claims.map((claim) => claim.month))),
+          })}
+        </p>
+      )}
       <Register
         caption={t('claims')}
-        rows={claims}
+        // What is still unpaid comes first, the latest first; paid claims follow, newest first.
+        rows={claims.toSorted(
+          (a, b) =>
+            Number(a.stage === 'paid') - Number(b.stage === 'paid') ||
+            (a.stage === 'paid'
+              ? b.submitted.localeCompare(a.submitted)
+              : b.daysLate - a.daysLate || a.due.localeCompare(b.due)),
+        )}
         getRowId={(claim) => claim.id}
         searchText={(claim) => `${claim.number} ${companyName(claim.contractor)}`}
         filters={[
@@ -183,9 +220,8 @@ function Claims({ recordId }: PageProps) {
           {
             key: 'month',
             header: t('month'),
-            align: 'end',
-            cell: (claim) => format.number(claim.month),
-            sortBy: (claim) => claim.month,
+            cell: (claim) => monthOf(claim),
+            sortBy: (claim) => claim.submitted,
           },
           {
             key: 'stage',
@@ -210,7 +246,7 @@ function Claims({ recordId }: PageProps) {
             key: 'late',
             header: t('daysLate'),
             align: 'end',
-            cell: (claim) => format.number(claim.daysLate),
+            cell: (claim) => lateness(claim),
             sortBy: (claim) => claim.daysLate,
           },
           ...(showsMoney ? [amount('gross'), amount('net')] : []),

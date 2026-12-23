@@ -1,7 +1,7 @@
 import { partyTypeSchema } from '@pm/contracts';
 import { describe, expect, it } from 'vitest';
 import seed from 'demo-seed:09-provisional-tender-and-variations.yaml';
-import { dayFrom, resolveSeed } from '../seed';
+import { dayFrom, resolveSeed, uaeToday } from '../seed';
 import { viewerFor, type Viewer } from '../viewer';
 import estimateFile from './data/tender-estimate.yaml';
 import evaluationFile from './data/tender-evaluation.yaml';
@@ -223,7 +223,10 @@ describe('the facts of the tower', () => {
       const shown = stagesSchema.parse(read(raw, today));
       const sealed = evaluationSchema.parse(read(evaluationFile, today));
       const office = [
-        ...shown.stages.flatMap((each) => [each.start_date, each.end_date]),
+        // A stage's limit still to come is the contract's date, one on every page.
+        ...shown.stages
+          .flatMap((each) => [each.start_date, each.end_date])
+          .filter((date) => date <= uaeToday()),
         ...shown.design.map((each) => each.date),
         ...shown.clarifications.map((each) => each.date),
         ...shown.award.addenda.map((each) => each.date),

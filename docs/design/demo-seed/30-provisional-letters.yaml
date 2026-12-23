@@ -1242,11 +1242,3 @@ provisional_subcontractor_sends:
     work: 'Chilled water pipework'
     work_ar: 'أنابيب المياه المبردة'
     attachments: ['stamped_drawing', 'review_sheet']
-# The authority requirements of the handover meter that are not met yet (18-provisional-handover.yaml counts them).
-provisional_authority_missing:
-  - name: 'Civil defence completion certificate'
-    name_ar: 'شهادة إنجاز الدفاع المدني'
-  - name: 'Lift conformity certificate, both passenger lifts'
-    name_ar: 'شهادة مطابقة المصعدين'
-  - name: 'Building completion certificate'
-    name_ar: 'شهادة إنجاز البناء'

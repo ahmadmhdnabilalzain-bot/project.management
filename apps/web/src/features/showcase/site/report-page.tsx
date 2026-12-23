@@ -2,6 +2,7 @@
 import type { ReactNode } from 'react';
 import { Button } from '../../../components/ui/button';
 import { RecordLink, ShowcaseHeader, StatusPill } from '../ui';
+import { SitePictures } from '../site-pictures';
 import type { Report } from './data';
 import { weatherDays } from './model/weather';
 import type { Site } from './page';
@@ -274,6 +275,7 @@ export function ReportPage({ site, report }: { readonly site: Site; readonly rep
           <p className="text-sm">{ar ? report.safety_note_ar : report.safety_note}</p>
         </Section>
         <Materials site={site} report={report} />
+        <SitePictures record={report.number} date={date(report.day)} />
         <figure className="flex break-inside-avoid flex-col gap-1">
           <Sketch kind={report.sketch} label={t('report.sketch')} />
           <figcaption className="text-xs text-text-muted">{t('report.sketch')}</figcaption>

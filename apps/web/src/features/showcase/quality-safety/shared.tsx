@@ -1,11 +1,10 @@
 /** What every screen of the area uses: its words, its dates and its status pills. */
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { DEFAULT_TIME_ZONE } from '../../../i18n/format';
 import { useFormatters } from '../../../i18n/use-formatters';
 import { asDate, dayFrom, uaeToday } from '../seed';
 import { StatusPill, type BadgeTone, type RegisterFilter } from '../ui';
-import { minutesOfDay } from './model';
+import { siteMinute } from './model';
 import { localised } from './text';
 
 export const NAMESPACE = 'showcase-quality-safety';
@@ -131,22 +130,12 @@ export function Section({
   );
 }
 
-const minuteNow = (): number =>
-  minutesOfDay(
-    new Intl.DateTimeFormat('en-GB', {
-      timeZone: DEFAULT_TIME_ZONE,
-      hour: '2-digit',
-      minute: '2-digit',
-      hourCycle: 'h23',
-    }).format(new Date()),
-  );
-
 /** The minute of today on site, moving while the page is open. */
 export function useSiteMinute(): number {
-  const [minute, setMinute] = useState(minuteNow);
+  const [minute, setMinute] = useState(() => siteMinute());
   useEffect(() => {
     const timer = window.setInterval(() => {
-      setMinute(minuteNow());
+      setMinute(siteMinute());
     }, 30_000);
     return () => {
       window.clearInterval(timer);

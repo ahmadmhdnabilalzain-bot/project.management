@@ -6,6 +6,7 @@ import { ChartSuspense, LazySCurveChart } from '../../../components/widgets/lazy
 import { useChartSetup } from './chart-setup';
 import { RecordLink, ShowcaseHeader, StatusPill } from '../ui';
 import { curve, lookAhead, pointsBetween, progressOf } from './model/programme';
+import { Building } from './building';
 import { Enclosure } from './enclosure';
 import { Matrix } from './matrix';
 import { sitePage, useSite, type Site } from './page';
@@ -236,6 +237,7 @@ export const ProgressPage = sitePage(() => {
         title={site.t('progress.title')}
         description={site.t('progress.description')}
       />
+      <Building site={site} />
       <Curve site={site} />
       <Enclosure site={site} />
       <Packages site={site} />
