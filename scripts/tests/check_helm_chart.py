@@ -1367,8 +1367,49 @@ class Rendered(unittest.TestCase):
                 self.assertIn("SMTP_PASSWORD", names)
             else:
                 self.assertEqual(
-                    {n for n in names if n.startswith("SMTP_")}, set(), label
+                    {n for n in names if n.startswith(("SMTP_", "MAIL_"))}, set(), label
                 )
+
+    def test_documents_by_email_give_the_api_the_sealing_key_only(self) -> None:
+        on = {
+            "documentMail": {
+                "enabled": True,
+                "sealingKey": {
+                    "secretRef": {"name": "pm-mail"},
+                    "earlierKeysKey": "EARLIER",
+                },
+            },
+            "smtp": {"port": 2525},
+        }
+        rendered = objects(render(on).stdout)
+        names = {
+            label.rsplit("-", 1)[-1]: {
+                e["name"]
+                for c in spec["containers"]
+                for e in c.get("env", [])
+                if e["name"].startswith("MAIL_")
+            }
+            for label, spec in pod_specs(rendered)
+        }
+        sealing = {
+            "MAIL_ADDRESS_SEALING_KEY",
+            "MAIL_ADDRESS_SEALING_KEY_ID",
+            "MAIL_ADDRESS_EARLIER_KEYS",
+        }
+        self.assertEqual(names["api"], sealing)
+        self.assertLessEqual(sealing | {"MAIL_SMTP_HOST", "MAIL_FROM"}, names["worker"])
+        self.assertEqual(names["relay"], set())
+        ports = {
+            obj["metadata"]["name"].rsplit("-", 1)[-1]: {
+                port["port"]
+                for rule in obj["spec"].get("egress", [])
+                for port in rule.get("ports", [])
+            }
+            for obj in rendered
+            if obj["kind"] == "NetworkPolicy"
+        }
+        self.assertIn(2525, ports["worker"])
+        self.assertNotIn(2525, ports["relay"])
 
     def test_image_digest_wins_over_tag(self) -> None:
         api = next(

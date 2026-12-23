@@ -120,7 +120,10 @@ const JOIN_LATER: ReadonlySet<Person> = new Set([
   'supervisor',
 ]);
 
-export async function startWorld(): Promise<void> {
+/** No parameter of its own: it is handed to `beforeAll` as it is. */
+export const startWorld = (): Promise<void> => startWorldWith({});
+
+export async function startWorldWith(env: Record<string, string>): Promise<void> {
   keys.rotateTo('k1');
   fixture = await startGrantsFixture({ poolMax: 6 });
   await addSecondContractor();
@@ -142,7 +145,7 @@ export async function startWorld(): Promise<void> {
       publishedBy: randomUUID(),
     }),
   );
-  app = await startAuthApp({}, undefined, fixture.database);
+  app = await startAuthApp(env, undefined, fixture.database);
   for (const name of Object.keys(PEOPLE) as Person[]) {
     if (!JOIN_LATER.has(name)) await join(name);
   }
@@ -153,6 +156,26 @@ export async function join(name: Person): Promise<void> {
   const browser = new Browser(app);
   await browser.signIn(name);
   browsers.set(name, browser);
+}
+
+/** A fresh sign-in, followed through the fake identity provider as the browser would. */
+export async function stepUp(who: Person): Promise<void> {
+  const browser = browsers.get(who);
+  if (browser === undefined) throw new Error(`${who} is not signed in`);
+  const start = await browser.request('GET', '/api/auth/step-up?acr=pm-mfa&return_to=/sign');
+  expect(start.statusCode, start.body).toBe(302);
+  const target = new URL(String(start.headers.location));
+  const code = app.idp.issueCode({
+    sub: who,
+    nonce: target.searchParams.get('nonce') ?? '',
+    challenge: target.searchParams.get('code_challenge') ?? '',
+    acr: 'pm-mfa',
+  });
+  const back = await browser.request(
+    'GET',
+    `/api/auth/callback?code=${code}&state=${target.searchParams.get('state') ?? ''}`,
+  );
+  expect(back.statusCode, back.body).toBe(302);
 }
 
 export async function stopWorld(): Promise<void> {
@@ -283,7 +306,7 @@ export async function sent(): Promise<string> {
   return id;
 }
 
-async function completeAndSend(id: string, revisionId: string): Promise<void> {
+export async function completeAndSend(id: string, revisionId: string): Promise<void> {
   for (const role of ['datasheet', 'compliance_statement']) {
     const { rowVersion } = await read('engineer', id);
     const named = await call(

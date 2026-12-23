@@ -68,6 +68,7 @@ spec:
             - name: DATABASE_POOL_MAX
               value: {{ .Values.database.poolMax | quote }}
             {{- include "pm.scannerEnv" . | nindent 12 }}
+            {{- include "pm.contactSealingEnv" . | nindent 12 }}
             {{- include "pm.databaseTransportEnv" . | nindent 12 }}
             {{- include "pm.valkeyTransportEnv" . | nindent 12 }}
             {{- include "pm.sessionValkeyTransportEnv" . | nindent 12 }}

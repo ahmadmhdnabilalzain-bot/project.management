@@ -58,6 +58,8 @@ export const EVENT_SCOPE_CLASSES: Readonly<Record<string, EventScopeClass>> = {
   'document.generated.v1': 'GRT',
   'document.render_again_requested.v1': 'GRT',
   'document.render_requested.v1': 'GRT',
+  // Private to the company that sends: the job acts as it.
+  'document_send.requested.v1': 'PRV',
   // A company's place on a project: ids only.
   'participant.activated.v1': 'WSH',
   'workflow.closed.v1': 'WSH',

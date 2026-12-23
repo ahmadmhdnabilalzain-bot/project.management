@@ -1,3 +1,4 @@
+import { type AppConfig, APP_CONFIG } from '../../config/index.js';
 import { Inject, Module, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
@@ -49,6 +50,10 @@ import { SubmittalSignatureService } from './submittals/submittal-signature.serv
 import { SubmittalSubmitService } from './submittals/submittal-submit.service.js';
 import { SubmittalDocumentRequests } from './submittals/submittal-document-requests.js';
 import { SubmittalCommands } from './submittals/submittal.commands.js';
+import { ContactAddresses } from './sends/contact-address.js';
+import { SubcontractorSendController } from './sends/send.controller.js';
+import { SendRepository } from './sends/send.repository.js';
+import { SubcontractorSends } from './sends/send.service.js';
 import { SubmittalController } from './submittals/submittal.controller.js';
 import { SubmittalRepository } from './submittals/submittal.repository.js';
 import { submittalRegistration } from './submittals/submittal.registration.js';
@@ -65,7 +70,13 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
  */
 @Module({
   imports: [AttachmentsModule, IdempotencyModule, MoneyGuardModule, SigningModule, WorkflowModule],
-  controllers: [DrawingController, MarkupController, SubmittalController, WorkPackageController],
+  controllers: [
+    DrawingController,
+    MarkupController,
+    SubcontractorSendController,
+    SubmittalController,
+    WorkPackageController,
+  ],
   providers: [
     { provide: DRAWING_APPROVAL, useValue: approvedSubmittalBehind },
     {
@@ -308,6 +319,41 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
         outbox: Outbox,
         audit: AuditWriter,
       ) => new SubmittalDocumentRequests({ repository, idempotency, outbox, audit }),
+    },
+    {
+      provide: SubcontractorSends,
+      inject: [
+        Database,
+        SubmittalRepository,
+        IdempotencyService,
+        AuditWriter,
+        Outbox,
+        MoneyGuard,
+        APP_CONFIG,
+        CLOCK,
+      ],
+      useFactory: (
+        database: Database,
+        submittals: SubmittalRepository,
+        idempotency: IdempotencyService,
+        audit: AuditWriter,
+        outbox: Outbox,
+        moneyGuard: MoneyGuard,
+        config: AppConfig,
+        clock: Clock,
+      ) =>
+        new SubcontractorSends({
+          database,
+          repository: new SendRepository(),
+          submittals,
+          idempotency,
+          audit,
+          outbox,
+          moneyGuard,
+          addresses:
+            config.contactSealing === null ? null : new ContactAddresses(config.contactSealing),
+          now: () => clock.now(),
+        }),
     },
     {
       provide: SubmittalCommands,

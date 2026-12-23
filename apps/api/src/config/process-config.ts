@@ -51,6 +51,16 @@ import {
   scannerEnvShape,
   toScanConfig,
 } from './scanner-config.js';
+import {
+  type ContactSealingConfig,
+  contactSealingEnvShape,
+  type MailServerConfig,
+  mailServerEnvShape,
+  mailServerProblem,
+  type MailProblem,
+  toContactSealing,
+  toMailServer,
+} from './mail-config.js';
 import { checkTelemetryEnv, telemetryEnvShape, toTelemetryConfig } from './telemetry-config.js';
 import { toDocumentStorage } from './worker-document-storage.js';
 import {
@@ -171,6 +181,8 @@ const workerShape = {
   ...scannerEnvShape,
   ...workflowTimerEnvShape,
   ...auditEnvShape,
+  ...contactSealingEnvShape,
+  ...mailServerEnvShape,
 };
 
 type CommonEnv = z.infer<z.ZodObject<typeof commonShape>>;
@@ -331,6 +343,12 @@ export interface WorkerConfig extends ProcessConfig {
   readonly scan: ScanConfig;
   readonly orphanSweep: SweepMode;
   readonly workflowTimers: WorkflowTimerConfig;
+  /** Opens the addresses of contacts; `null` when no key is set. */
+  readonly contactSealing: ContactSealingConfig | null;
+  /** The mail server of the sends; `null`: sending is off. */
+  readonly mail: MailServerConfig | null;
+  /** Half-set mail settings, for the readiness of the worker; `null`: none. */
+  readonly mailProblem: MailProblem | null;
   /** The `pm_auditor` login; `null` only in the `local` profile, which then verifies nothing. */
   readonly auditDatabaseUrl: string | null;
   /** `null` while no anchor bucket is set. */
@@ -452,6 +470,7 @@ export function loadWorkerConfig(
 ): WorkerConfig {
   checkRelayBoundary(environment, withRelay);
   const env = parse(workerSchema, environment);
+  const mailProblem = mailServerProblem(env);
   const base = toProcess(environment, env, env.DATABASE_URL, env.EVENTS_WORKER_HEALTH_PORT);
   return {
     ...base,
@@ -474,6 +493,9 @@ export function loadWorkerConfig(
     orphanSweep: env.ATTACHMENT_ORPHAN_SWEEP,
     maxUploadBytes: env.ATTACHMENT_MAX_SIZE_BYTES,
     workflowTimers: toWorkflowTimers(env),
+    contactSealing: toContactSealing(env),
+    mail: mailProblem === null ? toMailServer(env) : null,
+    mailProblem,
     auditDatabaseUrl: env.AUDIT_VERIFY_DATABASE_URL ?? null,
     anchorStorage: toAnchorStorage(env),
     // One demo process holds every login: the relay's loader must not see the worker's.
