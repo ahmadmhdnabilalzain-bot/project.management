@@ -864,3 +864,11 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
 - **Interpretation:** the eight files of L-071 go into this repository. This replaces the line of L-071 that kept them out. The rest of L-071 holds: good enough for testing, checked at the source before a client relies on it, and the letters are sent by nobody but the owner.
 - **Enforced in:** `docs/product/source/regulations/`.
 - **Status:** active
+
+### L-073 — 2026-12-23 — The owner's target is tomorrow
+
+- **Source:** chat, session `session_01MHFn2pmJyvNikjPxyrMQCK`, answer to the leader's estimate of 6 to 8 more weeks for Release 1
+- **Verbatim:** "6-8 weeks? my plan is tomorrow"
+- **Interpretation:** the owner wants something finished on 24 December 2026. The leader told the owner that all of Release 1 is not possible by then, and works towards the first demo story, complete and ready to go online. What the owner needs it for has been asked. Nothing that costs money starts without a clear yes (L-070), and no review or check is dropped for speed (L-012).
+- **Enforced in:** the order of work in `docs/HANDOVER.md`.
+- **Status:** active
