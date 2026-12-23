@@ -1,3 +1,4 @@
+import { PageTitle } from '../components/ui/page-title';
 import { partyTypeSchema } from '@pm/contracts';
 import { Outlet } from '@tanstack/react-router';
 import { lazy, Suspense } from 'react';
@@ -80,9 +81,7 @@ export function ProjectHomePage() {
       {user.displayName && (
         <p className="text-text-muted">{t('project.hello', { name: user.displayName })}</p>
       )}
-      <h1 className="text-3xl 2xl:text-4xl">
-        <bdi>{project.name}</bdi>
-      </h1>
+      <PageTitle>{project.name}</PageTitle>
       <Suspense fallback={<div className="min-h-6" />}>
         <ProjectFacts project={project} />
       </Suspense>

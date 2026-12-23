@@ -1,7 +1,9 @@
+import { useRouterState } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { PageHeader, type BreadcrumbItem } from '../../../components/ui/page-header';
 import { useDocumentTitle } from '../../../shell/use-document-title';
 import { useProjectId } from '../../../shell/use-project-id';
+import { AREAS } from '../areas';
 import { PreviewMark } from './preview-mark';
 import { showcaseHref } from './record-link';
 
@@ -19,9 +21,14 @@ export function ShowcaseHeader({
 }) {
   useDocumentTitle(header.title);
   const projectId = useProjectId() ?? '';
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const isMain = AREAS.some((area) =>
+    pathname.endsWith(`/preview/${area.id}/${area.pages[0]?.slug ?? ''}`),
+  );
   return (
     <PageHeader
       {...header}
+      isMain={isMain}
       mark={<PreviewMark />}
       // Boxed, so that a status pill keeps its own width.
       {...(subtitle ? { subtitle: <div>{subtitle}</div> } : {})}

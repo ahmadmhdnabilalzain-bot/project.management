@@ -116,7 +116,7 @@ export function NavList({ id, isCollapsed = false, onNavigate }: NavListProps) {
             {!isCollapsed && (
               <button
                 type="button"
-                className="relative flex min-h-10 w-full items-center gap-3 rounded-control px-3 text-start text-text-muted transition-colors duration-(--dur-fast) hover:text-ink data-current:font-medium data-current:text-ink data-current:before:absolute data-current:before:start-0 data-current:before:inset-y-2.5 data-current:before:w-0.5 data-current:before:bg-ink"
+                className="relative flex min-h-10 w-full items-center gap-2 rounded-control px-2 text-start text-text-muted transition-colors duration-(--dur-fast) hover:text-ink data-current:font-medium data-current:text-ink data-current:before:absolute data-current:before:start-0 data-current:before:inset-y-2.5 data-current:before:w-0.5 data-current:before:bg-ink"
                 aria-expanded={isOpen}
                 aria-controls={membersId}
                 data-current={isCurrent || undefined}
