@@ -62,7 +62,9 @@ class ThemeStaysInTheDemoTest(unittest.TestCase):
 
     def test_only_the_demo_image_of_keycloak_takes_the_theme(self) -> None:
         dockerfiles = [path for path in tracked() if path.endswith("Dockerfile")]
-        takers = [path for path in dockerfiles if "infra/render/demo" in read(path)]
+        # The folder as a whole or its theme; another file of it, such as the seed, holds neither.
+        takes = re.compile(r"infra/render/demo(/theme|/?\s)")
+        takers = [path for path in dockerfiles if takes.search(read(path))]
         self.assertEqual(takers, ["infra/render/keycloak/Dockerfile"])
 
     def test_only_the_demo_blueprint_closes_the_web_app_behind_a_key(self) -> None:

@@ -559,7 +559,7 @@ class RepositoryRuleTests(unittest.TestCase):
                     with self.subTest(target=name):
                         self.assertIsNotNone(stage, f"{dockerfile}: name the stage that installs packages")
                         self.assertIn(f'no-cache-filter = ["{stage}"]', body)
-        self.assertEqual(sorted(upgraded), ["api", "auth-edge", "keycloak", "web"])
+        self.assertEqual(sorted(upgraded), ["api", "auth-edge", "demo-admin", "keycloak", "web"])
 
     def test_every_dockerfile_is_built_and_scanned(self):
         bake = (ROOT / "scripts" / "ci" / "docker-bake.hcl").read_text(encoding="utf-8")
