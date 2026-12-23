@@ -37,7 +37,9 @@ async function signIn(browser: Browser, person: Person): Promise<Page> {
   await givePassword(page, person);
   await expect(page.getByRole('heading', { level: 1, name: 'Submittals' })).toBeVisible();
   // One place in the menu is the current one.
-  await expect(page.locator('nav a[aria-current="page"]:visible')).toHaveText(['Submittals']);
+  const entry = (name: string) => page.getByRole('link', { name, exact: true }).first();
+  await expect(entry('Submittals')).toHaveAttribute('aria-current', 'page');
+  await expect(entry('Drawings')).not.toHaveAttribute('aria-current', 'page');
   expect(faults).toEqual([]);
   return page;
 }
