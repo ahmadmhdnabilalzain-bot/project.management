@@ -17,6 +17,8 @@ server sizes were measured on a local copy of the set-up, not at a vendor (see
   that is switched on for three days costs about a tenth of that, **about 8 USD**.
 - **Cheaper still: one rented server** running everything, about 17 EUR a month. It is
   not what L-031 chose (Render and Neon), and it needs a new account.
+- **Recommendation for the first showing: set-up A**, created shortly before it and switched
+  off after it. It is written and tried locally, and it follows L-031.
 
 ## Set-up A: cheapest on Render
 
@@ -45,6 +47,8 @@ of running without a stop. Suspend the worker when nobody is showing the demo, o
 about 20 USD a month.
 
 ## Set-up B: comfortable on Render
+
+The blueprint is set-up A. For B, change the plans and give the relay a service of its own.
 
 | Part | Plan | USD per month |
 | --- | --- | --- |
@@ -111,6 +115,8 @@ holds a whole file in memory; a large drawing may still need the 2 GB worker of 
 
 - Anything at Render, Neon, Supabase or Cloudflare themselves: nothing was created.
 - How Render bills a suspended Key Value store.
+- Whether the database sleeps while the API and the sign-in server stay on. If it does not,
+  suspend them too between showings.
 - That one of the two stores can use Render's free plan (25 MB, not persistent, one per
   workspace). It would save 10 USD.
 - Whether the owner's Render workspace already uses its free allowances for other apps.
