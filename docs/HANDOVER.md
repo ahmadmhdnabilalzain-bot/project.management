@@ -252,7 +252,7 @@ No business question is open.
 | --- | --- |
 | Drawing register, API and screens | on main |
 | Submittals: send for review, then the review | on main |
-| Submittal screens (M02-12b) | on main (#325); the picker of work packages is being built |
+| Submittal screens (M02-12b) | on main (#325), with the picker of work packages (#394) |
 | Canonical copy, then the stamped file | the copy is on main and runs; the stamp on it is #387 |
 | Signing a decision | the service and the route are on main; the screen is #386, in the next bundle |
 | Stored review sheet, timers job | timers: on main; review sheet: #375 |
