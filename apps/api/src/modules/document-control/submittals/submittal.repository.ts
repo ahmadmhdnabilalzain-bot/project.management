@@ -15,6 +15,7 @@ import { SubmittalReviewRepository, waitingOnCompany } from './submittal-review.
 import { SubmittalFileRepository } from './submittal-file.repository.js';
 import type { SubmittalPosition } from './submittal.cursor.js';
 import type { Submittal, SubmittalRevisionRecord } from './submittal.model.js';
+import { literally, namableWorkPackages } from './work-package-rule.js';
 
 /** Who can be named as doing the work of a submittal (party catalogue classes). */
 const WORKING_CLASSES: readonly PartyClass[] = ['contractor', 'subcontractor', 'supplier'];
@@ -61,9 +62,6 @@ export interface RegisterFilter extends RegisterCriteria {
   readonly limit: number;
 }
 
-/** The text as `ILIKE` should see it: its own `%`, `_` and `\` are not wildcards. */
-const literally = (text: string) => `%${text.replaceAll(/[\\%_]/g, '\\$&')}%`;
-
 export interface RegisterPage {
   readonly items: readonly Submittal[];
   /** Whether the register holds more rows after these. */
@@ -98,9 +96,7 @@ export class SubmittalRepository {
     const rows = await tx
       .select({ id: wbsNodes.id })
       .from(wbsNodes)
-      .where(
-        and(eq(wbsNodes.projectId, projectId), eq(wbsNodes.id, id), isNull(wbsNodes.deletedAt)),
-      );
+      .where(and(namableWorkPackages(projectId), eq(wbsNodes.id, id)));
     return rows.length > 0;
   }
 
