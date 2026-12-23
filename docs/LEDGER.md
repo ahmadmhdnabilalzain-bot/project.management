@@ -939,11 +939,21 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
 - **Verbatim:** three messages while the leader asked for the budget of the online demo:
 
   > so we need neon and supabase?
-
+  >
   > why delete after showing? i might keep meeting clients
-
+  >
   > if render alone is enough then better
 
 - **Interpretation:** the online demo is kept, paused between meetings and set back to its start for each client. One provider is preferred: the database goes to Render too, if its database lets us create the separate roles that keep the companies apart; only otherwise does it go to Neon. Supabase is not part of it. Not yet a yes to an amount.
 - **Enforced in:** `docs/deployment/demo-cost.md`, `docs/deployment/demo-render-neon.md`.
+- **Status:** active
+
+### L-080 — 2026-12-23 — The demo has no user names and passwords
+
+- **Verbatim:** right after "if render alone is enough then better":
+
+  > cause there wont be user name and passwords for demo
+
+- **Interpretation:** nobody types a user name or a password in the online demo. The person who shows it opens a link and chooses whom to be, for example the contractor or the consultant, and changes sides with a click (L-031, `docs/design/demo-persona-entry.md`).
+- **Enforced in:** `docs/design/demo-persona-entry.md`, `docs/deployment/demo-render-neon.md`.
 - **Status:** active
