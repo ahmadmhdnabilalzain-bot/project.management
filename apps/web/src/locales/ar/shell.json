@@ -2,6 +2,7 @@
   "skipToContent": "تخطَّ إلى المحتوى الرئيسي",
   "language": {
     "switchTo": "تغيير اللغة إلى {{language}}",
+    "name": "العربية",
     "targetName": "English"
   },
   "userMenu": {
@@ -9,8 +10,7 @@
     "signOut": "تسجيل الخروج",
     "company": "الشركة",
     "companyFailed": "تعذّر تغيير الشركة. حاولوا مرة أخرى.",
-    "theme": "المظهر",
-    "language": "اللغة"
+    "theme": "المظهر"
   },
   "nav": {
     "label": "التنقل الرئيسي",

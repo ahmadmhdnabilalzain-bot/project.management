@@ -79,7 +79,7 @@ export function DataTable<Row>({
       role="region"
       aria-labelledby={captionId}
       tabIndex={0}
-      className="overflow-x-auto rounded-card border border-card-line bg-surface text-text shadow-elev-1"
+      className="overflow-x-auto border-b border-divider-strong text-text"
     >
       <table className="w-full border-collapse text-sm" aria-busy={isLoading ? true : undefined}>
         <caption
@@ -88,7 +88,7 @@ export function DataTable<Row>({
         >
           {caption}
         </caption>
-        <thead className="bg-surface-2">
+        <thead className="border-b border-ink">
           <tr>
             {columns.map((column, index) => {
               const direction = sort?.key === column.key ? sort.direction : undefined;
@@ -98,9 +98,9 @@ export function DataTable<Row>({
                   scope="col"
                   aria-sort={column.isSortable ? (direction ?? 'none') : undefined}
                   className={cx(
-                    'px-3 py-2 font-medium text-text-muted',
+                    'px-3 py-2 text-xs font-medium text-text-faint',
                     alignClass(column),
-                    stickyClass(index, 'bg-surface-2'),
+                    stickyClass(index, 'bg-canvas'),
                   )}
                 >
                   {column.isSortable && onSortChange ? (
@@ -141,14 +141,14 @@ export function DataTable<Row>({
             ))}
           {!isLoading &&
             rows.map((row) => (
-              <tr key={getRowId(row)} className="border-t border-divider">
+              <tr key={getRowId(row)} className="border-t border-divider hover:bg-surface">
                 {columns.map((column, index) => (
                   <td
                     key={column.key}
                     className={cx(
-                      'px-3 py-2',
+                      'px-3 py-2.5',
                       alignClass(column),
-                      stickyClass(index, 'bg-surface'),
+                      stickyClass(index, 'bg-canvas'),
                     )}
                   >
                     {column.cell(row)}

@@ -4,7 +4,8 @@ import { readBlocks, readThemes, readTokensCss, THEMES, type ThemeName } from '.
 
 /**
  * The colour tokens (src/styles/tokens.css) held to the MubinFlow system they were ported from
- * (docs/design/brand-and-theme.md): an ink-and-paper base, ONE accent family, four status colours
+ * (docs/design/brand-and-theme.md): an ink-and-paper base where the action is ink, ONE yellow that
+ * means "now", four status colours
  * that each keep to their own hue, a chart palette that stays apart for colour-blind readers, and
  * WCAG 2.2 AA contrast (4.5:1 text, 3:1 UI parts and the focus ring) for every pair, in both themes.
  */
@@ -85,8 +86,8 @@ const UI = 3;
 
 // --- the token groups ------------------------------------------------------------------------
 
-/** The one accent family: a deep green with a little blue in it (hue 150 to 180). */
-const ACCENT = [
+/** The action is ink: these carry no colour of their own. */
+const INK_ACTION = [
   'accent',
   'accent-hover',
   'accent-press',
@@ -94,10 +95,7 @@ const ACCENT = [
   'accent-soft',
   'accent-tint',
   'accent-line',
-  'focus',
-  'chart-1',
 ];
-const RAMP = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900].map((n) => `viridian-${String(n)}`);
 /** Greys stay grey: almost no hue. */
 const GREYS = [
   'grey-100',
@@ -116,6 +114,7 @@ const GREYS = [
   'surface-2',
   'raised',
   'ink',
+  'shade',
 ];
 describe('tokens.css: contrast (WCAG 2.2 AA)', () => {
   it('every text and surface pair passes in both themes', () => {
@@ -133,29 +132,43 @@ describe('tokens.css: the system', () => {
     expect(of('light', 'canvas')).toBe('#f4f6f8');
     expect(of('light', 'ink')).toBe('#10151c');
     expect(of('dark', 'ink')).toBe('#f4f6f8');
-    expect(of('dark', 'canvas')).toBe('#0e1217');
+    expect(of('dark', 'canvas')).toBe('#10151c');
   });
 
-  it('has one accent family, a deep blue-green, in both themes', () => {
+  it('the action is ink in both themes, never a colour', () => {
     const off = THEMES.flatMap((theme) =>
-      [...ACCENT, ...RAMP]
-        .filter((name) => {
-          const { h } = hsl(of(theme, name));
-          return h < 150 || h > 180;
-        })
-        .map((name) => `${theme}: ${name} ${of(theme, name)}`),
+      INK_ACTION.filter((name) => spread(of(theme, name)) > 28).map(
+        (name) => `${theme}: ${name} ${of(theme, name)}`,
+      ),
     );
     expect(off).toEqual([]);
   });
 
-  it('the accent fill is deep in light and light in dark', () => {
-    expect(hsl(of('light', 'accent')).l).toBeLessThan(0.3);
-    expect(hsl(of('dark', 'accent')).l).toBeGreaterThan(0.5);
+  it('the action fill is dark on light and light on dark', () => {
+    expect(hsl(of('light', 'accent')).l).toBeLessThan(0.2);
+    expect(hsl(of('dark', 'accent')).l).toBeGreaterThan(0.8);
   });
 
-  it('the viridian ramp runs light to dark without a break', () => {
-    const lightness = RAMP.map((name) => hsl(of('light', name)).l);
-    expect(lightness.every((l, i) => i === 0 || l < (lightness[i - 1] ?? 1))).toBe(true);
+  it('has one yellow for what is now, the same in both themes', () => {
+    expect(of('light', 'now')).toBe('#f7c948');
+    expect(of('dark', 'now')).toBe('#f7c948');
+  });
+
+  it('the yellow as words and as the focus ring reads on every surface', () => {
+    const surfaces = ['canvas', 'surface', 'surface-2', 'raised', 'now-soft'];
+    const off = THEMES.flatMap((theme) =>
+      surfaces.flatMap((bg) =>
+        contrast(of(theme, 'now-text'), of(theme, bg)) < 4.5 ? [`${theme}: now-text on ${bg}`] : [],
+      ),
+    );
+    expect(off).toEqual([]);
+    expect(THEMES.map((theme) => contrast(of(theme, 'text'), of(theme, 'now-soft')) >= 4.5)).toEqual(
+      [true, true],
+    );
+  });
+
+  it('ink on the yellow reads', () => {
+    expect(contrast(of('light', 'ink'), of('light', 'now'))).toBeGreaterThanOrEqual(4.5);
   });
 
   it('greys carry almost no hue', () => {
@@ -197,8 +210,7 @@ describe('tokens.css: the system', () => {
       Object.keys(block).filter((name) => name.startsWith('--color-'));
     // The ramp is the same in both themes: it is the palette the themes pick their steps from.
     const missing = colours(blocks.light).filter(
-      (name) =>
-        name !== '--color-*' && !name.startsWith('--color-viridian-') && !(name in blocks.dark),
+      (name) => name !== '--color-*' && !(name in blocks.dark),
     );
     expect(missing).toEqual([]);
   });
