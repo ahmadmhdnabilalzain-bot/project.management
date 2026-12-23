@@ -8,6 +8,8 @@
 
 This is a technical design, not a spec. It decides how the L-046 scope is built. It changes no spec, ADR or catalogue. Everything it needs from them is listed in section 14 (spec changes) and section 16 (requests and questions). No permission string, event or error code is used as if it already existed: new ones are marked **(requested)** or **(new)**.
 
+**Record-only subcontractors (L-061, RULINGS §14).** Subcontractors and suppliers have no user. Wherever this document has a subcontractor or supplier, or one of their roles or personas, sign in, act, read or be notified, the main contractor does it instead and names that organisation on the record. Nothing is sent to it. This paragraph prevails over the text below.
+
 ## 0. Decisions in one page
 
 | # | Decision | Why |
@@ -1160,7 +1162,7 @@ pro_cases:
     subject: 'p-labourer-07'
     requested_action: 'renew_labour_card'
     status: 'in_progress'
-    assigned_to: 'u-pro-meadowlark'
+    assigned_to: 'u-pro-ironbark'     # the main contractor's PRO: the subcontractor has no user
     target_day: 12
     items: ['p-labourer-07/P-WORKPERMIT']
 positions:
@@ -1172,7 +1174,7 @@ positions:
 **Volume and spread.** About 45 synthetic people across the main contractor, the MEP and ceiling subcontractors, the CCTV subcontractor, the supervision consultant and the lead consultant, with the research's baseline documents plus the role certificates of section 3 of the research (an HSE manager with `C-OHS-DM` and `C-NEBOSH`, a crane operator, a rigger, a scaffolder, an electrician). Across all seeded person documents: about 3 expired, about 7 expiring within 30 days, about 6 expiring between 31 and 90 days, the rest valid, so the watchtower, the status and the chart each have something to show. The story the demo tells:
 
 - One person is `blocked` (an expired labour card) and one is `conditional` (a crane operator certificate inside its window), so the main contractor's compliance widget has both.
-- One **PRO case is in progress**: a labourer's labour card renewal at the ceiling subcontractor, assigned to a seeded PRO user, with the renewal not yet uploaded. The demo visitor who signs in as the main contractor's HR officer sees the "Share with PRO" button on the next expiring document, and can press it.
+- One **PRO case is in progress**: a labourer's labour card renewal at the ceiling subcontractor, assigned to the main contractor's seeded PRO user, with the renewal not yet uploaded. The demo visitor who signs in as the main contractor's HR officer sees the "Share with PRO" button on the next expiring document, and can press it.
 - Company documents: each company has a trade licence, one has the Dubai project insurance, and one subcontractor's insurance is expiring.
 - The chart seeds the seats of every company in the persona list, with one deliberate **gap** (the CCTV subcontractor has no HSE officer) and one named contact for a record-only authority.
 

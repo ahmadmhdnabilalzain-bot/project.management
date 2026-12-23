@@ -409,7 +409,7 @@ Strings are `resource:action`. **None of them is in spec 01 §3.3 today** (desig
 
 | Permission | Holders (proposed) | ABAC | Notes |
 | --- | --- | --- | --- |
-| `ai_hint:view` | Every R1 login role that holds `submittal:create`, `submittal:submit` or `submittal:review`: contractor and subcontractor document controllers and engineers, consultant resident engineer, document controller and discipline engineers, and the main contractor's reviewing roles | A1, A2 (the owning organisation). For reviewer hints also A6 (an open step on the revision) | Kiosk users and record-only parties never. Anonymous visitors never |
+| `ai_hint:view` | Every R1 login role that holds `submittal:create`, `submittal:submit` or `submittal:review`: contractor document controllers and engineers, consultant resident engineer, document controller and discipline engineers, and the main contractor's reviewing roles | A1, A2 (the owning organisation). For reviewer hints also A6 (an open step on the revision) | Kiosk users and record-only parties, subcontractors among them (L-061), never. Anonymous visitors never |
 | `ai_hint:request` | The same roles | A1, A2, A6 for `review` mode | Starting a run |
 | `ai_hint:adopt` | Roles that hold `submittal:review` | A6 | Creates a draft review comment. Also needs the review permission of design 02 |
 | `ai_hint:feedback` | The same roles as view | A1, A2 | |

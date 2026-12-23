@@ -7,6 +7,9 @@
 - **Sibling design:** `docs/design/02-document-control.md` (branch `claude/p4-design-document-control`, not merged when this was written). It decides where stamps are applied in the review chain and expects the objects defined in section 9.
 - **Not covered:** UI layouts, the UAE PASS integration itself (`docs/research/uae-pass.md`, PR #50), where each stamp sits in a review chain (document control owns that), and legal advice. Section 13 lists the counsel questions.
 
+**Record-only subcontractors (L-061, RULINGS §14).** Subcontractors and suppliers have no user. Wherever this document has a subcontractor or supplier, or one of their roles or personas, sign in, act, read or be notified, the main contractor does it instead and names that organisation on the record. Nothing is sent to it. This paragraph prevails over the text below.
+A subcontractor holds no platform stamp: its stamp is part of the uploaded file.
+
 ## 1. Summary and what a signature is here
 
 A **basic signature** is a platform-held evidence record that a named, authenticated person confirmed a stated intent about one exact version of one record and its attachments, at a server-recorded time, after a fresh re-authentication. The platform seals the record with a key from the key-management port and anchors it in the audit chain.
@@ -506,7 +509,7 @@ The audit report "stamp applications for this record" lists each application wit
 
 ### 9.6 Scope
 
-Where in the review chain stamps are applied is decided by `docs/design/02-document-control.md`. This design supplies the object, the lifecycle, the application and the verification. R1 login parties (developer, PMC, PQS, consultants, design sub-consultants, enabling and main contractors, nominated and domestic subcontractors) can hold stamps. A record-only party's stamped document is an uploaded attachment (L-042 to L-044), never a platform stamp.
+Where in the review chain stamps are applied is decided by `docs/design/02-document-control.md`. This design supplies the object, the lifecycle, the application and the verification. R1 login parties (developer, PMC, PQS, consultants, design sub-consultants, enabling and main contractors) can hold stamps. Subcontractors cannot (L-061). A record-only party's stamped document is an uploaded attachment (L-042 to L-044), never a platform stamp.
 
 ### 9.7 Forwarding stamp (leader ruling on question Q-12 of PR #69)
 
@@ -569,7 +572,7 @@ Evidence tables are **append-only**: the application role has `INSERT` and `SELE
 - **No cross-class ids.** A signature id of a CON subject never appears in a WSH table, in a foreign key, an index, an event, a log line or an audit payload outside CON. The engine decision for a CON subject must therefore keep its `signatureEventId` in a CON row (requested of ADR-0014, section 11.3). This design never needs a `con_` id in a base table.
 - **The chain runs per table.** `prev_evidence_sha256` links rows inside one table. A record has one subject class, so all of its signatures are in one table and its chain is not split. The unique chain index exists on every form.
 - **Readers.** Verify, history, summary and the evidence bundle read through `security_invoker` views, `signature_event_all` and the matching views for the other tables, each a `UNION ALL` of the base table and its `grt_` and `con_` siblings. A `security_invoker` view applies the caller's row-level security to every branch, so a caller without the parent grant sees no `grt_` row and a caller who is not a contract party sees no `con_` row. The views expose the common columns only. The writer never uses a view.
-- **Policies** on a `con_` table are the tenant predicate, the WSH predicate and the `contract_party` membership predicate, as separate restrictive policies. None has an `OR`.
+- **Policies** on a `con_` table are two: the permissive `tenant_project_scope TO pm_app` (tenant and project predicates) and the restrictive `con_contract_party` (`contract_party` membership), the only name the fitness test accepts (`docs/design/contracts-minimal.md` D-2). Neither has an `OR`.
 - **RLS fitness test.** Fails the build if any signature or stamp table (a) has a nullable `contract_id`, (b) has a `contract_id` column but no CON restrictive policy, (c) is a base or `grt_` table with a `contract_id` column, or (d) is a `grt_` table without the parent grant policy.
 - **GRT subjects.** Rows for a GRT subject are in the `grt_` tables and never in a WSH table (R9-GRT). The document-control design's registry feature (its item D-2, child-of-record policy) is a dependency of slice S3.
 

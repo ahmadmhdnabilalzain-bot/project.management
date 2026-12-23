@@ -1170,7 +1170,22 @@ visit then redirects to Keycloak. Sign in with the **dev-only** realm
 user below, which exists only in the local `pm-dev` realm
 (`infra/docker/keycloak/import/pm-dev-realm.json`, imported on first Keycloak start).
 A local API needs `OIDC_CLIENT_ID=pm-web` and, as `OIDC_CLIENT_SECRET`, the
-development-only value of that client's `secret` field in the same file:
+development-only value of that client's `secret` field in the same file.
+
+Sign-in is one switch: set any one of its variables and the API refuses to start
+until all are set. Local examples:
+
+| Variable             | Local value                                                             |
+| -------------------- | ----------------------------------------------------------------------- |
+| `PUBLIC_ORIGIN`      | `http://127.0.0.1:5173`                                                 |
+| `OIDC_ISSUER_URL`    | `http://localhost:8080/realms/pm-dev`                                   |
+| `OIDC_CLIENT_ID`     | `pm-web`                                                                |
+| `OIDC_CLIENT_SECRET` | the realm file's value, see above                                       |
+| `SESSION_VALKEY_URL` | `redis://127.0.0.1:6379` (the local `valkey` service)                   |
+| `AUTH_IP_PEPPER`     | any text of at least 16 characters                                      |
+| `SESSION_LOCAL_KEK`  | base64 of exactly 32 random bytes, for example `openssl rand -base64 32` |
+
+Plain `http` addresses are accepted only with `DEPLOYMENT_PROFILE=local`.
 
 | Realm    | Client                  | Username   | Password            |
 | -------- | ----------------------- | ---------- | ------------------- |
