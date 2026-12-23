@@ -1,7 +1,27 @@
-import { ID, type ParsedEntry, type ParsedFile } from './parse.js';
+import { type Block, ID, type ParsedEntry, type ParsedFile } from './parse.js';
 
 const ANY_ID = new RegExp(`(?<![\\w-])${ID}(?![\\w-])`, 'g');
 const REPLACEMENT_SECTION = /entries replaced|corrections to earlier/i;
+/** "Source of every entry FED-FIRE-201 to 255: the mirror above". */
+const MIRRORED = /FED-FIRE-(\d+) to (\d+)\)?[^\n]*\bthe mirror above/;
+const MIRROR_LINK = /\(mirror\)[^\n]*?(https:\/\/github\.com\/[^\s)]+)/;
+
+/** The ranges of entries the reference says were read in its mirror of the fire code. */
+function mirrored(notes: readonly Block[]): (id: string) => string | undefined {
+  const text = notes.map((note) => note.statement);
+  const link = text.map((part) => MIRROR_LINK.exec(part)?.[1]).find(Boolean);
+  const ranges = text.flatMap((part) =>
+    part.split('\n').flatMap((line) => {
+      const match = MIRRORED.exec(line);
+      return match ? [{ from: Number(match[1]), to: Number(match[2]) }] : [];
+    }),
+  );
+  return (id) => {
+    const number = id.startsWith('FED-FIRE-') ? Number(id.slice(9)) : Number.NaN;
+    return ranges.some((r) => number >= r.from && number <= r.to) ? link : undefined;
+  };
+}
+
 const AS_ENTRY = new RegExp(`Source[^\\n]{0,20}\\bas (${ID})`);
 
 /**
@@ -30,11 +50,14 @@ export function link(files: readonly ParsedFile[]): ParsedFile {
     }
   }
 
+  const mirrorOf = mirrored(notes);
   const linked = entries.map((entry): ParsedEntry => {
     const other = byId.get(AS_ENTRY.exec(entry.statement)?.[1] ?? '');
     const borrowed = entry.sourceFrom !== 'entry' && other && other.sources.length > 0;
+    const mirror = entry.sourceFrom === 'none' ? mirrorOf(entry.id) : undefined;
     return {
       ...entry,
+      ...(mirror ? { sources: [mirror], sourceFrom: 'section' as const } : {}),
       ...(borrowed ? { sources: other.sources, sourceFrom: 'referenced' as const } : {}),
       updates: [...entry.updates, ...(corrections.get(entry.id) ?? [])],
       namedBy: [...(namedBy.get(entry.id) ?? [])].sort(),

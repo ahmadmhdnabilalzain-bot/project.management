@@ -43,7 +43,11 @@ export interface ParsedFile {
 export const ID = '(?:FED|AUH|AD|DXB|SHJ|AJM|UAQ|RAK|FUJ)(?:-[A-Z0-9]+)*-\\d+';
 const DEFINITION = new RegExp(`^(#{1,6} |- \\*\\*|\\*\\*)(${ID})(?![\\w-])`);
 const HEADING = /^(#{1,6}) +(.*)$/;
-const SOURCE_LINE = /^(\*\*)?(Source\b|All entries below|Read from)/;
+const SOURCE_LINE =
+  /^(\*\*)?(Sources?\b|Common (source|base)|Base document|All entries below|Read from)/;
+/** "URL stem used below: E = <url>": the file then writes links as "E + name.pdf". */
+const URL_STEM = /URL stem used below: E = (https?:\/\/\S+)/;
+const FROM_STEM = /\bE \+ ([^\s;]+?\.pdf)/g;
 const UPDATE_PREFIX = '**Updated in ';
 /** A line that is nothing but a bold caption closes an entry written as a paragraph or a bullet. */
 const group = (match: RegExpExecArray | RegExpMatchArray, at: number): string => match[at] ?? '';
@@ -135,11 +139,11 @@ function blocksOf(lines: readonly string[]): { open: Open[]; headings: Heading[]
     if (line.trim() === '') return;
     const section = stack.at(-1);
     if (section && line.startsWith(UPDATE_PREFIX)) section.updates.push(line);
+    if (section && !section.hasEntry && (open?.id ?? null) === null) section.preamble.push(line);
     if (open) {
       open.last = index;
       return;
     }
-    if (section && !section.hasEntry) section.preamble.push(line);
     open = { id: null, style: 'bold', first: index, last: index, headings: [...stack] };
     blocks.push(open);
   });
@@ -159,6 +163,15 @@ function readOnOf(lines: readonly string[], file: string): string {
   }
   throw new Error(`${file} does not say when it was read`);
 }
+
+/** The source lines of an introduction, each with a link written on the line after it. */
+const sourceLines = (preamble: readonly string[]): string =>
+  preamble
+    .filter((line, at) => {
+      const before = preamble[at - 1];
+      return SOURCE_LINE.test(line) || (line.startsWith('http') && SOURCE_LINE.test(before ?? ''));
+    })
+    .join('\n');
 
 /** Links as written; a closing bracket belongs to the link only when the link opened it. */
 export function linksIn(text: string): string[] {
@@ -205,6 +218,9 @@ export function parseReference(
   const lines = markdown.split('\n');
   const readOn = readOnOf(lines, file);
   const { open } = blocksOf(lines);
+  const stem = URL_STEM.exec(markdown)?.[1];
+  const linksOf = (text: string): string[] =>
+    linksIn(stem ? text.replace(FROM_STEM, (_, name: string) => `${stem}${name}`) : text);
   const block = ({ first, last, headings }: Open): Block => ({
     file,
     lines: [first + 1, last + 1],
@@ -215,12 +231,10 @@ export function parseReference(
   const entries = open.flatMap((found): ParsedEntry[] => {
     if (found.id === null) return [];
     const base = block(found);
-    const own = linksIn(base.statement);
+    const own = linksOf(base.statement);
     const inherited = [...found.headings]
       .reverse()
-      .flatMap((heading) =>
-        linksIn(heading.preamble.filter((l) => SOURCE_LINE.test(l)).join('\n')),
-      );
+      .flatMap((heading) => linksOf(sourceLines(heading.preamble)));
     return [
       {
         ...base,

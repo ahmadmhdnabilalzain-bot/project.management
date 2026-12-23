@@ -105,9 +105,28 @@ describe('the knowledge base', () => {
     expect(entry('RAK-ARC-002')).toMatchObject({ sourceFrom: 'section' });
     expect(entry('DXB-WEB-001').sources[0]).toContain('No.%20(87)%20of');
     for (const e of entries) {
-      for (const url of e.sources) expect(readSource(e.file)).toContain(url);
+      for (const url of e.sources) {
+        // A link written as "E + name.pdf" has its stem given once in the file.
+        const written = url.replace('https://ec.rak.ae/wp-content/uploads/2026/08/', '');
+        expect(readSource(e.file), e.id).toContain(written);
+      }
       expect(e.sources.length === 0).toBe(e.sourceFrom === 'none');
     }
+  });
+
+  it('reads_the_source_a_section_states_for_all_its_entries', () => {
+    expect(entry('SHJ-BLD-011').sources).toEqual([
+      'https://portal.shjmun.gov.ae/SiteAssets/Education/PDF/Building_Conditions_and_Specifications_Regulations_2026.pdf',
+    ]);
+    for (const id of ['FED-FIRE-101', 'FED-FIRE-201']) {
+      expect(entry(id).sources[0], id).toContain('github.com/HusseinRagab/');
+    }
+    expect(entry('RAK-GEN-002').sources[0]).toMatch(/^https:\/\/ec\.rak\.ae\/wp-co.+\.pdf$/);
+  });
+
+  it('says_so_when_the_reference_names_no_link', () => {
+    const without = entries.filter((e) => e.sourceFrom === 'none');
+    expect(without.length).toBeLessThanOrEqual(184);
   });
 
   it('keeps_the_date_the_reference_was_read', () => {

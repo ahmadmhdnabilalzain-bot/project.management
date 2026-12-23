@@ -17,7 +17,7 @@ function (`moduleSwitchesFor`).
 
 | Core | Switchable |
 | --- | --- |
-| attachments, auth-session, contracts, health, module-switches, notifications, openapi, project-structure, responsibility, roster, signatures, tenancy, workflow | attendance, authority-approvals, blockers, document-control, forms, progress, quality, site, staff-documents, tendering |
+| attachments, auth-session, contracts, health, module-switches, notifications, openapi, project-structure, regulations, responsibility, roster, signatures, tenancy, workflow | attendance, authority-approvals, blockers, document-control, forms, progress, quality, site, staff-documents, tendering |
 
 Start-up stops, naming `MODULES_DISABLED` and the reason, for an empty or repeated entry, an
 unknown id, a core module, or a module switched off while a module that requires it stays on. Each process logs the set it applied.
