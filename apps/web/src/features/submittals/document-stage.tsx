@@ -14,6 +14,11 @@ import { isRefusal } from '../document-control/file-access';
 import { useRevisionFiles, useWatchChecks } from './file-queries';
 import { FileView } from './file-view';
 
+/** The PDF made of this file, when it is a drawing file under review. */
+const pdfOf = (submittal: SubmittalDetail, fileId: string): string | undefined =>
+  submittal.files.find((file) => file.attachmentId === fileId)?.drawing?.pdfAttachmentId ??
+  undefined;
+
 /** What a reviewer reads first: the drawing, else the first ready document of the submittal. */
 function firstToShow(
   submittal: SubmittalDetail,
@@ -22,7 +27,11 @@ function firstToShow(
   const named = [...submittal.files]
     .sort((a, b) => Number(b.role === 'primary') - Number(a.role === 'primary'))
     .flatMap(({ attachmentId }) => ready.find((file) => file.id === attachmentId) ?? []);
-  return named.find((file) => file.contentType === 'application/pdf') ?? named[0];
+  return (
+    named.find(
+      (file) => file.contentType === 'application/pdf' || pdfOf(submittal, file.id) !== undefined,
+    ) ?? named[0]
+  );
 }
 
 /** The document being reviewed, beside everything that is said and decided about it. */
@@ -62,7 +71,16 @@ export function DocumentStage({
       </Button>
     );
   }
-  if (shown) return <FileView key={shown.id} projectId={projectId} file={shown} />;
+  if (shown) {
+    return (
+      <FileView
+        key={shown.id}
+        projectId={projectId}
+        file={shown}
+        pdfId={pdfOf(submittal, shown.id)}
+      />
+    );
+  }
   return (
     <Card className="flex min-h-64 flex-col items-center justify-center gap-3 text-center">
       {files.error && !files.data ? (

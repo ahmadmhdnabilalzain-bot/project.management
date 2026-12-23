@@ -2,6 +2,7 @@ import type { CanonicalCopyFailureCode } from '@pm/contracts';
 import { eq, inArray } from 'drizzle-orm';
 import { grtAttachments } from '../../database/schema/attachments.js';
 import type { TenantTransaction } from '../../database/tenant-transaction.js';
+import { grtConversionJobs } from './conversion-job.schema.js';
 import { publicCopyFailure } from './copy-failure.js';
 import { grtDocumentJobs } from './document-job.schema.js';
 
@@ -59,12 +60,64 @@ const readFiles = (tx: TenantTransaction, attachmentIds: readonly string[]) =>
       contentType: grtAttachments.declaredContentType,
       status: grtAttachments.status,
       job: grtDocumentJobs,
+      conversion: grtConversionJobs,
     })
     .from(grtAttachments)
     .leftJoin(grtDocumentJobs, eq(grtDocumentJobs.attachmentId, grtAttachments.id))
+    .leftJoin(grtConversionJobs, eq(grtConversionJobs.attachmentId, grtAttachments.id))
     .where(inArray(grtAttachments.id, [...attachmentIds]));
 
-function outcomeOf({ attachmentId, origin, contentType, status, job }: FileAndJob): Outcome {
+/**
+ * The PDF the converter made of a drawing file stands where the copy of an uploaded PDF stands: the
+ * server drew it itself. A drawing file nobody asked a PDF of has none.
+ */
+function drawingOutcome(
+  attachmentId: string,
+  status: string,
+  conversion: NonNullable<FileAndJob['conversion']>,
+): Outcome {
+  const refusedUpload = REFUSED_BY_UPLOAD[status];
+  const failed =
+    conversion.status === 'failed'
+      ? (DRAWING_REFUSALS[conversion.failureCode ?? ''] ?? 'FAILED')
+      : undefined;
+  const failureCode = refusedUpload ?? failed;
+  if (failureCode !== undefined) {
+    return { kind: 'refused', refusal: { attachmentId, failureCode } };
+  }
+  const { resultAttachmentId, resultSha256, report } = conversion;
+  if (status !== 'clean' || resultAttachmentId === null || resultSha256 === null) {
+    return { kind: 'working', attachmentId };
+  }
+  return {
+    kind: 'made',
+    copy: {
+      attachmentId,
+      copyAttachmentId: resultAttachmentId,
+      sha256: resultSha256,
+      hiddenLayers: 0,
+      omittedMarks: 0,
+      pageCount: report?.pages.length ?? null,
+    },
+  };
+}
+
+/** The converter's reasons in the words a submit answers with. */
+const DRAWING_REFUSALS: Partial<Record<string, CanonicalCopyFailureCode>> = {
+  SOURCE_UNREADABLE: 'SOURCE_UNREADABLE',
+  NOTHING_TO_DRAW: 'SOURCE_UNSUPPORTED_PAGE',
+  TOO_LARGE: 'SOURCE_TOO_LARGE',
+  TIME_LIMIT: 'TIME_LIMIT',
+  SOURCE_GONE: 'SOURCE_GONE',
+  SOURCE_TOO_LARGE: 'SOURCE_TOO_LARGE',
+  SOURCE_CHANGED: 'SOURCE_CHANGED',
+};
+
+function outcomeOf(file: FileAndJob): Outcome {
+  const { attachmentId, origin, contentType, status, job, conversion } = file;
+  if (origin === 'uploaded' && status !== 'deleted' && conversion !== null) {
+    return drawingOutcome(attachmentId, status, conversion);
+  }
   if (origin !== 'uploaded' || contentType !== 'application/pdf' || status === 'deleted') {
     return { kind: 'none' };
   }

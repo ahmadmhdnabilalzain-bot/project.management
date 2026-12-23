@@ -364,3 +364,15 @@ describe('object storage (generic S3) configuration', () => {
     expect(error.issues.map((issue) => issue.variable)).toEqual(['S3_FORCE_PATH_STYLE']);
   });
 });
+
+describe('drawing conversion', () => {
+  it('accepts no DXF upload until it is switched on', () => {
+    const off = loadConfig(validEnvironment).attachments;
+    const on = loadConfig({ ...validEnvironment, DRAWING_CONVERSION_ENABLED: 'true' }).attachments;
+
+    expect(off.allowedContentTypes).not.toContain('image/vnd.dxf');
+    expect(off.drawingConversion).toBe(false);
+    expect(on.allowedContentTypes).toContain('image/vnd.dxf');
+    expect(on.drawingConversion).toBe(true);
+  });
+});

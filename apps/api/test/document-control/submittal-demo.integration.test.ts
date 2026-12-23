@@ -120,9 +120,12 @@ function seed(): Promise<void> {
       database: fixture.database,
       repository,
       drafts,
-      files: new SubmittalFileService(drafts, new SubmittalFileRepository(), {
-        discard: () => Promise.resolve(),
-      }),
+      files: new SubmittalFileService(
+        drafts,
+        new SubmittalFileRepository(),
+        { discard: () => Promise.resolve() },
+        new AuditWriter(),
+      ),
       submit: service,
       engine,
     },

@@ -50,5 +50,9 @@ export async function sha256Of(file: Blob): Promise<string> {
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
-/** A browser leaves the type empty for some files; the server then refuses what it does not take. */
-export const contentTypeOf = (file: File): string => file.type || 'application/octet-stream';
+/**
+ * A browser leaves the type empty for some files; the server then refuses what it does not take.
+ * No two browsers agree on a type for a DXF, so its name decides.
+ */
+export const contentTypeOf = (file: File): string =>
+  /\.dxf$/i.test(file.name) ? 'image/vnd.dxf' : file.type || 'application/octet-stream';

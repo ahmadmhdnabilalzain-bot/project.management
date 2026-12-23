@@ -19,6 +19,7 @@ import type {
 } from '../../platform/workflow/index.js';
 import { seriesOf } from '../document-control.numbering.js';
 import { REVIEW_CONSTRAINTS, REVIEW_STEPS, SUBMITTAL_TEMPLATE_KEY } from './domain/review-chain.js';
+import { conversionNotConfirmed } from '../register/drawing.errors.js';
 import { missingFields } from './domain/submittal-requirements.js';
 import { checkCommand, stateAfterEngine } from './domain/submittal-state.js';
 import {
@@ -257,7 +258,12 @@ export class SubmittalSubmitService {
     if (missing.length > 0) throw submittalIncomplete(missing);
     if (named.filter((file) => file.role === 'primary').length > 1) throw oneDrawingFile();
     await assertNamesItsSheets(tx, draft);
-    await assertCopiesMade(tx, [...ready]);
+    // A file that is sent as it is waits for no PDF.
+    await assertCopiesMade(
+      tx,
+      named.filter((file) => file.copyState !== 'not_needed').map((file) => file.attachmentId),
+    );
+    if (named.some((file) => file.drawing?.confirmedAt === null)) throw conversionNotConfirmed();
   }
 
   /** The company of each step, kept with the instance. No step is ever left without a person. */

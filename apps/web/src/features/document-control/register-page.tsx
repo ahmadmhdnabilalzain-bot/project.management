@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import {
   Badge,
   Button,
+  buttonStyles,
   DataTable,
   EmptyState,
   ErrorState,
@@ -15,6 +16,7 @@ import {
   type DataTableColumn,
 } from '../../components/ui';
 import { useFormatters } from '../../i18n/use-formatters';
+import { useCan } from '../../shell/permissions';
 import { useDocumentTitle } from '../../shell/use-document-title';
 import { useProjectId } from '../../shell/use-project-id';
 import { useSignedInUser } from '../auth/session-context';
@@ -31,6 +33,7 @@ export function RegisterPage() {
   useDocumentTitle(t('register.title'));
   const projectId = useProjectId() ?? '';
   const user = useSignedInUser();
+  const can = useCan();
   const filters = readFilters(useSearch({ strict: false }));
   const navigate = useNavigate();
   const register = useDrawingRegister(user, projectId, filters);
@@ -43,7 +46,22 @@ export function RegisterPage() {
 
   return (
     <>
-      <PageHeader title={t('register.title')} />
+      <PageHeader
+        title={t('register.title')}
+        {...(can('drawing:create')
+          ? {
+              actions: (
+                <Link
+                  to="/projects/$projectId/document-control/add"
+                  params={{ projectId }}
+                  className={buttonStyles('primary')}
+                >
+                  {t('add.title')}
+                </Link>
+              ),
+            }
+          : {})}
+      />
       <RegisterFilterBar filters={filters} onChange={apply} />
       {register.error && (
         <ErrorState

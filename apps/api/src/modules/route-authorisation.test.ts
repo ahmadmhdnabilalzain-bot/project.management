@@ -294,9 +294,12 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   'BlockerController.reopen',
   'BlockerController.resolve',
   // Drawings are design work: registering and every move, from the design stage.
+  'DrawingController.confirmConversion',
   'DrawingController.create',
   'DrawingController.createRevision',
   'DrawingController.issue',
+  // What the add form offers: read with the right to add, so refused when adding is.
+  'DrawingController.options',
   'DrawingController.publish',
   'DrawingController.share',
   'DrawingController.withdraw',

@@ -94,11 +94,28 @@ export function toSubmittalResponse(
  * The files as one company reads them, by the record and by one of its revisions: who uploaded a
  * file never leaves, and why its copy was refused goes only to the company that did.
  */
-function filesFor(submittal: Submittal, { caller }: SubmittalViewer) {
-  return submittal.files.map(({ uploadedOrgId, copyFailureCode, ...file }) => ({
-    ...file,
-    copyFailureCode: uploadedOrgId === caller.orgId ? copyFailureCode : null,
-  }));
+function filesFor(submittal: Submittal, { caller, access }: SubmittalViewer) {
+  return submittal.files.map(({ uploadedOrgId, copyFailureCode, drawing, ...file }) => {
+    const isOwn = uploadedOrgId === caller.orgId;
+    return {
+      ...file,
+      copyFailureCode: isOwn ? copyFailureCode : null,
+      ...(drawing === undefined
+        ? {}
+        : {
+            drawing: {
+              ...drawing,
+              failureCode: isOwn ? drawing.failureCode : null,
+              mayConfirm:
+                isOwn &&
+                submittal.state === 'draft' &&
+                access.mayEdit(submittal) &&
+                drawing.status === 'ready' &&
+                drawing.confirmedAt === null,
+            },
+          }),
+    };
+  });
 }
 
 export function toSubmittalDetail(submittal: Submittal, viewer: SubmittalViewer): SubmittalDetail {

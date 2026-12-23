@@ -233,6 +233,23 @@ export const submittalFileSchema = z.object({
   copyState: z.enum(SUBMITTAL_COPY_STATES),
   /** Why no copy can be made. Only the company that uploaded the file reads it. */
   copyFailureCode: z.string().nullable(),
+  /** Only for the drawing under review when it was uploaded as a drawing file (DXF). */
+  drawing: z
+    .object({
+      status: z.enum(['preparing', 'ready', 'failed']),
+      /** Why no PDF could be made. Only the company that uploaded the file reads it. */
+      failureCode: z.string().nullable(),
+      /** What could not be drawn as it was. */
+      problems: z.array(z.object({ kind: z.string(), name: z.string(), count: z.int() })),
+      /** A page was fitted to its paper, so it is not to scale. */
+      fitted: z.boolean(),
+      /** When the company compared the PDF with its drawing; needed before it is sent. */
+      confirmedAt: z.string().nullable(),
+      /** The PDF, to read and to draw on. */
+      pdfAttachmentId: z.uuid().nullable(),
+      mayConfirm: z.boolean(),
+    })
+    .optional(),
 });
 export type SubmittalFile = z.infer<typeof submittalFileSchema>;
 
@@ -454,6 +471,19 @@ export const setSubmittalFileRoute = defineRoute({
   tags,
   responses: {
     200: { description: 'The draft with the file named', schema: submittalDetailSchema },
+    ...fileFailures,
+  },
+});
+
+export const confirmSubmittalDrawingRoute = defineRoute({
+  operationId: 'confirmSubmittalDrawing',
+  method: 'put',
+  path: `${FILE}/comparison`,
+  summary:
+    'Say that the PDF made of a drawing file was compared with it. Needs `If-Match` of the submittal.',
+  tags,
+  responses: {
+    200: { description: 'The draft with the comparison noted', schema: submittalDetailSchema },
     ...fileFailures,
   },
 });

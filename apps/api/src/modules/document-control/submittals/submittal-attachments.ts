@@ -4,7 +4,14 @@ import type {
   RecordScope,
 } from '../../attachments/attachable-record-registry.js';
 import type { Database } from '../../../platform/database/database.js';
-import { grtDocumentRenderJobs, locationNodes } from '../../../platform/database/schema/index.js';
+import {
+  grtAttachments,
+  grtDocumentRenderJobs,
+  locationNodes,
+  submittalFiles,
+} from '../../../platform/database/schema/index.js';
+import { grtConversionJobs } from '../../../platform/documents/jobs/conversion-job.schema.js';
+import { DXF_CONTENT_TYPE } from '../../../platform/documents/jobs/request-drawing-conversion.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { hasEnded, mayReadResult } from './domain/review-view.js';
 import type { SubmittalState } from './domain/submittal-state.js';
@@ -64,6 +71,24 @@ async function locationPathOf(tx: TenantTransaction, nodeId: string | null) {
   return node?.path ?? null;
 }
 
+async function isAnothersCadDrawing(tx: TenantTransaction, fileId: string, orgId: string) {
+  const rows = await tx
+    .select({ id: grtAttachments.id })
+    .from(grtAttachments)
+    .innerJoin(submittalFiles, eq(submittalFiles.attachmentId, grtAttachments.id))
+    // Only where a PDF is made of it: without one, the CAD file is all there is to review.
+    .innerJoin(grtConversionJobs, eq(grtConversionJobs.attachmentId, grtAttachments.id))
+    .where(
+      and(
+        eq(grtAttachments.id, fileId),
+        eq(grtAttachments.declaredContentType, DXF_CONTENT_TYPE),
+        eq(submittalFiles.role, 'primary'),
+        ne(grtAttachments.uploadedOrgId, orgId),
+      ),
+    );
+  return rows.length > 0;
+}
+
 /**
  * Files on a submittal revision (spec 02 R-24). The record type is the revision, so each round
  * keeps its own files and a company reads only those of a revision it was granted. Only the owning
@@ -77,6 +102,7 @@ export function submittalRevisionFiles(database: Database): AttachableRecordType
     parentWritePermission: 'submittal:edit',
     // What is reviewed, stamped and signed is the copy, not the upload (RULINGS §19).
     canonicalCopy: true,
+    drawingConversion: true,
     resolve: async ({ tenantId, projectId, partyOrgId }: RecordScope, revisionId) => {
       if (partyOrgId === undefined) return undefined;
       return database.withScope({ tenantId, projectId, partyOrgId }, async (tx) => {
@@ -101,6 +127,8 @@ export function submittalRevisionFiles(database: Database): AttachableRecordType
     mayReadFile: async ({ tenantId, projectId, partyOrgId }: RecordScope, fileId) => {
       if (partyOrgId === undefined) return false;
       return database.withScope({ tenantId, projectId, partyOrgId }, async (tx) => {
+        // The drawing under review is read by others as its PDF, not as the CAD file.
+        if (await isAnothersCadDrawing(tx, fileId, partyOrgId)) return false;
         const [sheet] = await tx
           .select({
             stepKey: submittalReviewSteps.stepKey,

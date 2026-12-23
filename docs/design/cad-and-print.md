@@ -69,14 +69,23 @@ not supported, hatches and line weights approximate at small scales.
 | **QCAD Professional** (`dwg2pdf`) | Proprietary. Shipping it needs one resold licence for each installation; a server licence covers our own web service only (**Read**) | Price not confirmed | Possible, poor fit |
 | **Autodesk Platform Services** | Cloud only. The drawing leaves the server; no UAE region found (**Search**) | Free monthly allowance, then about USD 3 to 9 for a small pack of jobs (**Search**) | Only with the client's written yes; never on a closed server |
 
-The leader chooses. Whatever is chosen plugs into the same port as DXF: input file, output PDF, and a
-list of what could not be drawn.
+**Decided (leader, 23 December):** LibreDWG (`dwg2dxf`) as a separate program behind the same port as
+DXF, in an image of its own, **off by default**. Before it is built, its licence and its list of
+unsupported objects are read at the source, what we must hand to a client with it is written down, and
+it is measured on public test files. An object that was not read reaches the uploader by name: a
+drawing that silently lacks a wall is worse than no conversion. No paid licence is bought.
+
+The port is the same for both: input file, output PDF, and a list of what could not be drawn.
 
 ### 3.3 RVT
 
 No free or open program reads Revit files. The two routes are Autodesk's cloud and the Alliance's
 BimRv extension (USD 6,250 on the Sustaining membership, **Read**). The fidelity of BimRv's sheets is
-**not confirmed**. For R1 the engineer exports from Revit (PDF for the sheets, DWG or IFC if needed).
+**not confirmed**.
+
+**Decided:** no RVT conversion. The engineer uploads the PDF, the RVT, IFC or DWG is kept beside it as
+the source file, and the upload screen says in one sentence how to export the PDF from Revit
+(File, Export, PDF).
 
 ### 3.4 IFC
 
@@ -92,6 +101,23 @@ We keep the IFC as a file; a 3D viewer stays in R3 (design 02 §1.2).
 - The original is kept and never altered. The PDF is a generated file beside it.
 - The result lists every missing reference, image and replaced font, and every kind of object not
   drawn. The uploader sees the list before the revision can go out.
+- A converted PDF is **marked as converted**. The person who uploaded the drawing confirms that they
+  compared the PDF with it before the revision can go out for review, and the consultant sees the mark.
+- No client drawing goes into the repository, not even as a test file: the tests write their own.
+
+The DXF converter is `apps/api/cad-converter`. The kernel filter refuses it sockets and new programs
+before it reads the file. A paragraph that holds Arabic is drawn on one line and not wrapped.
+
+## 4a. A DXF on a submittal
+
+- A submittal revision takes a DXF as its drawing. The original is kept and the same job makes its PDF.
+- That PDF stands where the canonical copy of an uploaded PDF stands: it is read, marked, stamped and
+  signed. No second copy is made of a file the server drew itself.
+- The submit is refused while the PDF is being made, when it could not be made, and until the company
+  that uploaded the drawing has compared the two.
+- Other companies read the PDF of the drawing under review, not the CAD file. A DXF added as a
+  supporting file is sent as it is.
+- DWG is not converted. The upload screen says to save it as DXF or PDF.
 
 ## 5. Printing
 
@@ -138,7 +164,7 @@ printing.
 
 | Point | Who |
 | --- | --- |
-| DWG converter (§3.2) | Leader; a paid licence is the owner's yes |
+| LibreDWG on real files (§3.2); a paid licence would be the owner's yes | Leader |
 | 20 real client drawings to test DWG and DXF fidelity | Owner |
 | Ask the Alliance whether our web product needs Sustaining | Leader or owner |
 | Controlled print of a superseded revision needs its file, which the register does not open today | Built with the print: the print is the marked copy that R-19 asks for |

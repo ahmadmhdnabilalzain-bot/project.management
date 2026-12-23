@@ -2,9 +2,11 @@ import type { SubmittalFile, SubmittalFileRole } from '@pm/contracts';
 import { and, eq, inArray, ne, sql } from 'drizzle-orm';
 import type { UncheckedObject } from '../../attachments/retired-objects.js';
 import { copyStateOf } from '../../../platform/documents/jobs/canonical-copy-readiness.js';
+import { grtConversionJobs } from '../../../platform/documents/jobs/conversion-job.schema.js';
 import { grtDocumentJobs } from '../../../platform/documents/jobs/document-job.schema.js';
 import { grtAttachments, submittalFiles } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import { isReviewedAsPdf } from './domain/review-files.js';
 import type { SubmittalFileRecord } from './submittal.model.js';
 import { SUBMITTAL_REVISION_RECORD_TYPE } from './submittal.schema.js';
 
@@ -65,10 +67,17 @@ export class SubmittalFileRepository {
       .from(grtAttachments)
       .where(eq(grtAttachments.id, attachmentId))
       .for('update');
-    const copies = await tx
-      .select({ id: grtDocumentJobs.resultAttachmentId })
-      .from(grtDocumentJobs)
-      .where(eq(grtDocumentJobs.attachmentId, attachmentId));
+    const copies = [
+      ...(await tx
+        .select({ id: grtDocumentJobs.resultAttachmentId })
+        .from(grtDocumentJobs)
+        .where(eq(grtDocumentJobs.attachmentId, attachmentId))),
+      // And the PDF made of a drawing file.
+      ...(await tx
+        .select({ id: grtConversionJobs.resultAttachmentId })
+        .from(grtConversionJobs)
+        .where(eq(grtConversionJobs.attachmentId, attachmentId))),
+    ];
     const ids = [attachmentId, ...copies.flatMap(({ id }) => (id === null ? [] : [id]))];
     await tx
       .update(grtAttachments)
@@ -120,10 +129,12 @@ export class SubmittalFileRepository {
         contentType: grtAttachments.declaredContentType,
         status: grtAttachments.status,
         job: grtDocumentJobs,
+        conversion: grtConversionJobs,
       })
       .from(submittalFiles)
       .innerJoin(grtAttachments, eq(grtAttachments.id, submittalFiles.attachmentId))
       .leftJoin(grtDocumentJobs, eq(grtDocumentJobs.attachmentId, submittalFiles.attachmentId))
+      .leftJoin(grtConversionJobs, eq(grtConversionJobs.attachmentId, submittalFiles.attachmentId))
       .where(
         and(
           inArray(submittalFiles.submittalRevisionId, [...revisionIds]),
@@ -135,16 +146,35 @@ export class SubmittalFileRepository {
       [...Map.groupBy(rows, (row) => row.revisionId)].map(([id, own]) => [
         id,
         own.map((row): SubmittalFileRecord => {
-          const copy = copyStateOf(row);
+          const { conversion } = row;
+          const reviewed = isReviewedAsPdf(row);
+          const copy = reviewed
+            ? copyStateOf(row)
+            : { state: 'not_needed' as const, failureCode: null };
           return {
+            ...(reviewed && conversion !== null ? { drawing: drawingOf(conversion) } : {}),
             attachmentId: row.attachmentId,
             role: row.role as SubmittalFileRole,
             uploadedOrgId: row.uploadedOrgId,
             copyState: copy.state,
-            copyFailureCode: copy.failureCode,
+            // A drawing file says why in its own words.
+            copyFailureCode: conversion === null ? copy.failureCode : null,
           };
         }),
       ]),
     );
   }
+}
+
+function drawingOf(job: typeof grtConversionJobs.$inferSelect) {
+  const status =
+    job.status === 'succeeded' ? 'ready' : job.status === 'failed' ? 'failed' : 'preparing';
+  return {
+    status,
+    failureCode: status === 'failed' ? job.failureCode : null,
+    problems: job.report?.problems ?? [],
+    fitted: job.report?.pages.some((page) => page.scale === 'fitted') ?? false,
+    confirmedAt: job.confirmedAt?.toISOString() ?? null,
+    pdfAttachmentId: job.resultAttachmentId,
+  } as const;
 }

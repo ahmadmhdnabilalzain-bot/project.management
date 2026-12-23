@@ -48,6 +48,8 @@ export interface ScanResources {
   /** Reads files with the identity that may, and removes a refused one with the sweep's. */
   readonly storage: Pick<ObjectStorage, 'delete'>;
   readonly maxAttempts: number;
+  /** A drawing file that turns clean here is converted to PDF. */
+  readonly drawingConversion: boolean;
 }
 
 /** What the worker process offers to a job. */

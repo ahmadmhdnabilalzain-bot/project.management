@@ -58,6 +58,14 @@
     "void": "This drawing is void. Do not build from it.",
     "openCurrent": "Open {{code}}",
     "download": "Download {{code}}",
+    "print": "Print {{code}}",
+    "printFailed": "The drawing could not be printed",
+    "printPaper": "In the print window choose paper {{paper}} and scale 100% (actual size). Check the 100 mm line with a tape.",
+    "printStrip": "This sheet had no empty edge, so a strip was added below the drawing. On paper of the sheet's size it prints slightly smaller.",
+    "printOpen": "Open the print copy",
+    "landscape": "landscape",
+    "portrait": "portrait",
+    "millimetres": "mm",
     "downloadMarked": "Download watermarked copy",
     "downloadFailed": "The file could not be downloaded",
     "revisions": "Revisions",
@@ -381,8 +389,12 @@
       "copy": {
         "pending": "Being prepared for review",
         "ready": "Ready",
-        "refused": "Cannot be prepared for review"
-      }
+        "refused": "Cannot be prepared for review",
+        "compare": "To be compared"
+      },
+      "compare": "Open the PDF and compare it with your drawing. It cannot be sent before that.",
+      "dwg": "This is a DWG file, which cannot be read. Save it as DXF or PDF in AutoCAD.",
+      "useNumber": "Use as drawing number"
     },
     "comments": "Comments from the review",
     "since": "since {{date}}",
@@ -552,5 +564,110 @@
       "after_one": "after {{count}} day",
       "after_other": "after {{count}} days"
     }
+  },
+  "conversion": {
+    "title": "Converted from DXF",
+    "preparing": "The PDF of this drawing is being made.",
+    "checkAgain": "Check again",
+    "uploadPdf": "Plot the drawing to PDF and upload that file instead.",
+    "failed": {
+      "SOURCE_UNREADABLE": "The file could not be read as a DXF drawing.",
+      "NOTHING_TO_DRAW": "The drawing holds nothing to draw.",
+      "TOO_LARGE": "The drawing is too large to convert.",
+      "TIME_LIMIT": "The drawing took too long to convert.",
+      "OTHER": "The drawing could not be converted."
+    },
+    "unconfirmed": "Not yet compared with the drawing by the company that uploaded it. It cannot be shared before that.",
+    "confirmed": "Compared with the drawing and confirmed on {{date}}.",
+    "fitted": "The drawing has no paper layout, so this PDF has no scale.",
+    "problem": {
+      "missing-reference": "External drawing not in the file",
+      "missing-image": "Picture not in the file",
+      "missing-underlay": "Underlay not in the file",
+      "replaced-font": "Font replaced, so text widths differ",
+      "not-drawn": "Kind of object not drawn",
+      "proxy-object": "Object of another program",
+      "no-paper-size": "Layout without a paper size",
+      "plot-style": "Plot style table not in the file",
+      "damaged-entity": "Damaged objects left out",
+      "other": "Note from the converter"
+    },
+    "confirm": "I compared the PDF with the drawing",
+    "confirmFailed": "The confirmation was not saved",
+    "noSheet": "There is no PDF to show yet."
+  },
+  "add": {
+    "title": "Add drawings",
+    "discipline": "Discipline",
+    "type": "Kind of drawing",
+    "location": "Floor or area",
+    "wholeProject": "The whole project",
+    "reason": "Reason for issue",
+    "firstIssue": "First issue",
+    "choose": "Choose",
+    "needed": "Fill this in",
+    "remove": "Remove",
+    "removeNamed": "Remove {{name}}",
+    "read": {
+      "from": "Read from the title block ({{files}}). Check it before you use it.",
+      "title": "Title:",
+      "useTitle": "Use as title",
+      "number": "Number",
+      "revision": "Revision",
+      "scale": "Scale",
+      "sheet": "Sheet",
+      "ownNumber": "The register gives its own number and revision.",
+      "exists": "This number is already in the register. Add a revision to that drawing, not a second drawing.",
+      "open": "Open {{number}}"
+    },
+    "chooseFiles": "Choose files",
+    "hint": "PDF, one file for each drawing. Choose several, or drop them here.",
+    "hintDxf": "PDF or DXF, chosen or dropped here. Files with the same name belong to one drawing. A DXF is converted to PDF.",
+    "wrongType": "is not a PDF or DXF drawing.",
+    "dxfOff": "cannot be converted on this installation. Upload the PDF.",
+    "drawingTitle": "Title",
+    "registering": "Registering",
+    "sending": "sending {{percent}} %",
+    "checking": "checking for viruses",
+    "done": "Uploaded. Open it to check it and send it.",
+    "open": "Open the drawing",
+    "failed": "This drawing was not uploaded. Trying again goes on where it stopped.",
+    "encrypted": "is password protected and was refused. Upload it without a password.",
+    "infected": "was refused by the virus check.",
+    "optionsFailed": "The form could not be loaded",
+    "drawings_one": "{{count}} drawing",
+    "drawings_other": "{{count}} drawings",
+    "send_one": "Upload {{count}} drawing",
+    "send_other": "Upload {{count}} drawings",
+    "dwg": "is a DWG file, which cannot be read. Save it as DXF or PDF in AutoCAD.",
+    "doneDxf": "Uploaded. The PDF is being made. Open the drawing to compare the two before you send it."
+  },
+  "revise": {
+    "next": "New revision",
+    "files": "Add or replace the file",
+    "replaces": "The new revision will replace {{code}} once it is published.",
+    "recipientsLater": "You choose who gets it when you send it for review.",
+    "upload": "Upload",
+    "cancel": "Cancel",
+    "show": "Show the revision",
+    "fileNeeded": "Choose the file of this revision."
+  },
+  "share": {
+    "open": "Send for review",
+    "title": "Send {{code}} for review",
+    "description": "Only the companies you choose see this revision until it is published.",
+    "companies": "Companies",
+    "send": "Send",
+    "nobody": "No other company on the project has a login yet.",
+    "chooseOne": "Choose at least one company.",
+    "failed": "The revision was not sent"
+  },
+  "publish": {
+    "open": "Publish {{code}}",
+    "title": "Publish {{code}}?",
+    "replaces": "Everyone on the project will see it, and {{code}} will be marked as superseded.",
+    "first": "Everyone on the project will see it.",
+    "confirm": "Publish",
+    "failed": "The revision was not published"
   }
 }

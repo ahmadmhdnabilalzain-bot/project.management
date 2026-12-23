@@ -21,8 +21,10 @@ export interface SubmittalRevisionRecord {
 }
 
 /** A named file, with how far its copy for review is. */
-export interface SubmittalFileRecord extends SubmittalFile {
+export interface SubmittalFileRecord extends Omit<SubmittalFile, 'drawing'> {
   readonly uploadedOrgId: string;
+  /** `mayConfirm` depends on who reads. */
+  readonly drawing?: Omit<NonNullable<SubmittalFile['drawing']>, 'mayConfirm'>;
 }
 
 /** A submittal with the latest revision the caller may read. */

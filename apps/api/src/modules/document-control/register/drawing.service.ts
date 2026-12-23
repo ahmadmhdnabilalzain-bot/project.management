@@ -2,14 +2,22 @@ import { PARTY_TYPE_CLASSES, type ResourceContext } from '@pm/policy';
 import { randomUUID } from 'node:crypto';
 import type {
   Drawing,
+  DrawingConversionState,
   DrawingDetail,
+  DrawingOptions,
   DrawingFile,
   DrawingPage,
   DrawingRevision,
   DrawingType,
 } from '@pm/contracts';
+import { DRAWING_TYPES } from '@pm/contracts';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
-import { assertRowVersionMatches } from '../../../platform/concurrency/index.js';
+import {
+  confirmDrawingConversion,
+  DXF_CONTENT_TYPE,
+  readDrawingConversion,
+} from '../../../platform/documents/jobs/request-drawing-conversion.js';
+import { assertRowVersionMatches, StaleVersionError } from '../../../platform/concurrency/index.js';
 import { findLocationPaths } from '../../../platform/database/location-paths.js';
 import type { Database } from '../../../platform/database/database.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
@@ -33,6 +41,9 @@ import {
 import type { CreateDrawingRequest, CreateRevisionRequest } from './drawing.contract.js';
 import {
   approvalRequired,
+  conversionNotConfirmed,
+  conversionNotReady,
+  notTheOriginator,
   designByConsultantOnly,
   locationUnknown,
   notFound,
@@ -93,6 +104,22 @@ export class DrawingService {
     private readonly approval: DrawingApproval,
     private readonly shortCodes: Pick<PartyShortCodes, 'issue'> = new PartyShortCodes(),
   ) {}
+
+  /** What the form that adds or sends a drawing offers this caller. */
+  async options(caller: DrawingCaller, acceptsDxf: boolean): Promise<DrawingOptions> {
+    return this.inProject(caller, undefined, async (tx) => {
+      const designs = await this.isConsultant(tx, caller);
+      const others = (await repository.companiesWithLogin(tx, caller.projectId)).filter(
+        (orgId) => orgId !== caller.orgId,
+      );
+      return {
+        drawingTypes: DRAWING_TYPES.filter((type) => designs || needsApproval(type)),
+        locations: await repository.listLocations(tx, caller.projectId),
+        recipients: await repository.companyNames(tx, others),
+        acceptsDxf,
+      };
+    });
+  }
 
   async create(
     caller: DrawingCaller,
@@ -194,7 +221,7 @@ export class DrawingService {
       const revisions = await repository.listRevisions(tx, drawingId);
       const revision = revisions.find((row) => row.id === revisionId);
       if (revision === undefined || revision.container === 'archived') throw notFound();
-      const file = await this.currentFile(tx, revision);
+      const file = await this.shownFile(tx, await this.currentFile(tx, revision));
       const saved = disposition === 'attachment' || !isViewable(file.contentType);
       if (saved) {
         const context = await revisionContext(tx, caller, revision.id);
@@ -220,6 +247,108 @@ export class DrawingService {
       }
       return link;
     });
+  }
+
+  /** Whether this revision's PDF was converted from a drawing file, and how that went. */
+  async conversion(
+    caller: DrawingCaller,
+    drawingId: string,
+    revisionId: string,
+  ): Promise<DrawingConversionState> {
+    return this.inProject(caller, undefined, async (tx) => {
+      const revision = await this.visibleRevision(tx, drawingId, revisionId);
+      return this.conversionOf(tx, caller, revision);
+    });
+  }
+
+  /** The originating company says it compared the converted PDF with its drawing. */
+  async confirmConversion(
+    caller: DrawingCaller,
+    drawingId: string,
+    revisionId: string,
+    fileId: string,
+    existing?: TenantTransaction,
+  ): Promise<DrawingConversionState> {
+    return this.inProject(caller, existing, async (tx) => {
+      await repository.lockRevision(tx, revisionId);
+      const revision = await this.visibleRevision(tx, drawingId, revisionId);
+      if (revision.ownerOrgId !== caller.orgId) throw notTheOriginator();
+      if (revision.container !== 'wip') throw revisionStateInvalid();
+      const file = await this.drawingFile(tx, revision);
+      // Another file since the page was read: what was compared is not what would be confirmed.
+      if (file !== undefined && file.id !== fileId) {
+        throw new StaleVersionError(revision.version, revision.version);
+      }
+      const job =
+        file?.contentType === DXF_CONTENT_TYPE
+          ? await readDrawingConversion(tx, file.id)
+          : undefined;
+      if (job?.status !== 'succeeded') throw conversionNotReady();
+      if (job.confirmedAt === null) {
+        await confirmDrawingConversion(tx, job.jobId, caller.userId);
+        await this.record(
+          tx,
+          caller,
+          'drawing.conversion_confirmed',
+          DRAWING_REVISION_RECORD_TYPE,
+          revision.id,
+          { drawingId, fileId: job.resultAttachmentId ?? file?.id ?? '' },
+        );
+      }
+      return this.conversionOf(tx, caller, revision);
+    });
+  }
+
+  private async visibleRevision(tx: TenantTransaction, drawingId: string, revisionId: string) {
+    const revisions = await repository.listRevisions(tx, drawingId);
+    const revision = revisions.find((row) => row.id === revisionId);
+    if (revision === undefined || revision.container === 'archived') throw notFound();
+    return revision;
+  }
+
+  /** The newest file while work is in progress, the pinned one once it has left. */
+  private async drawingFile(tx: TenantTransaction, revision: RevisionRow) {
+    const files = await findRecordFiles(tx, DRAWING_REVISION_RECORD_TYPE, revision.id);
+    if (revision.container !== 'wip') {
+      return files.find((file) => file.id === revision.attachmentId);
+    }
+    const newest = revisionFile(files);
+    return newest.state === 'ready' ? files.find((file) => file.id === newest.id) : undefined;
+  }
+
+  private async conversionOf(
+    tx: TenantTransaction,
+    caller: DrawingCaller,
+    revision: RevisionRow,
+  ): Promise<DrawingConversionState> {
+    const file = await this.drawingFile(tx, revision);
+    if (file?.contentType !== DXF_CONTENT_TYPE) return { conversion: null };
+    const job = await readDrawingConversion(tx, file.id);
+    const status =
+      job?.status === 'succeeded' ? 'ready' : job?.status === 'failed' ? 'failed' : 'preparing';
+    return {
+      conversion: {
+        status,
+        fileId: file.id,
+        failureCode: status === 'failed' ? (job?.failureCode ?? null) : null,
+        problems: job?.report?.problems ?? [],
+        fitted: job?.report?.pages.some((page) => page.scale === 'fitted') ?? false,
+        confirmedAt: job?.confirmedAt?.toISOString() ?? null,
+        mayConfirm:
+          status === 'ready' &&
+          job?.confirmedAt === null &&
+          revision.container === 'wip' &&
+          revision.ownerOrgId === caller.orgId,
+      },
+    };
+  }
+
+  /** A drawing file is shown as the PDF made from it, once there is one. */
+  private async shownFile(tx: TenantTransaction, file: RecordFile): Promise<RecordFile> {
+    if (file.contentType !== DXF_CONTENT_TYPE) return file;
+    const job = await readDrawingConversion(tx, file.id);
+    if (job?.status !== 'succeeded' || job.resultAttachmentId === null) return file;
+    return { ...file, id: job.resultAttachmentId, contentType: 'application/pdf' };
   }
 
   private async currentFile(tx: TenantTransaction, revision: RevisionRow): Promise<RecordFile> {
@@ -484,11 +613,13 @@ export class DrawingService {
     if (!approved) throw approvalRequired();
   }
 
-  private async requireConsultant(tx: TenantTransaction, caller: DrawingCaller): Promise<void> {
+  private async isConsultant(tx: TenantTransaction, caller: DrawingCaller): Promise<boolean> {
     const types = await repository.activePartyTypes(tx, caller.projectId, caller.orgId);
-    if (!types.some((type) => PARTY_TYPE_CLASSES[type] === 'consultant')) {
-      throw designByConsultantOnly();
-    }
+    return types.some((type) => PARTY_TYPE_CLASSES[type] === 'consultant');
+  }
+
+  private async requireConsultant(tx: TenantTransaction, caller: DrawingCaller): Promise<void> {
+    if (!(await this.isConsultant(tx, caller))) throw designByConsultantOnly();
   }
 
   /** The file the revision goes out with, or the reason it cannot. */
@@ -496,7 +627,16 @@ export class DrawingService {
     const file = revisionFile(await findRecordFiles(tx, DRAWING_REVISION_RECORD_TYPE, revisionId));
     if (file.state === 'missing') throw revisionFileRequired();
     if (file.state === 'not-ready') throw revisionFileNotReady();
+    await this.requireConfirmed(tx, revisionId, file.id);
     return file;
+  }
+
+  /** A converted drawing goes out only after its company compared the PDF with it. */
+  private async requireConfirmed(tx: TenantTransaction, revisionId: string, fileId: string) {
+    const files = await findRecordFiles(tx, DRAWING_REVISION_RECORD_TYPE, revisionId);
+    if (files.find((file) => file.id === fileId)?.contentType !== DXF_CONTENT_TYPE) return;
+    const job = await readDrawingConversion(tx, fileId);
+    if (!job?.confirmedAt) throw conversionNotConfirmed();
   }
 
   /** The file pinned at the share may since have been removed. */

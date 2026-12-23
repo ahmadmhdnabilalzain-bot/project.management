@@ -22,7 +22,7 @@
     "dist/**",
     "build/**",
     "coverage/**",
-    ".venv/**",
+    "**/.venv/**",
     "venv/**"
   ]
 }
