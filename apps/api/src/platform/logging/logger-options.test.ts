@@ -110,6 +110,11 @@ describe('credential fields at any depth', () => {
     'clientSecret',
     'secretAccessKey',
     'sessionToken',
+    'idToken',
+    'id_token',
+    'apiKey',
+    'x-vault-token',
+    'set-cookie',
   ])('blanks %s at the top, nested, in headers and in interpolation', (key) => {
     const { logger, lastLine } = createCapturingLogger();
 
