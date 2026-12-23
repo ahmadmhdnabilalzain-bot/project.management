@@ -801,3 +801,11 @@ These were sent in worker messages before the L-056 handover. They are recorded 
 ### Generated files
 
 - Each attempt of a job that writes a file uses its own storage key. The sweep removes the files that were never recorded.
+- A job that records a file made from an upload holds the upload's row until it commits, so that a removal comes before the copy or after it.
+
+### Bids of subcontractors
+
+- This replaces the sentence of §18 on a correction until the deadline. The runner of the main contractor types each bid received (L-061). A bid or withdrawal received before the deadline may be entered until the first opening. Entered after the deadline, it needs a reason, is audited and is listed in the opening record.
+- What counts is the latest time received before the deadline, not the order of entry. No envelope version is updated in place.
+- A bid received at or after the deadline is recorded and sealed, never opened and not evaluated.
+- The function that writes these has an owner role of its own, limited to the tenant, the tender and the kind `subcontract`. After the first opening nothing is entered.
