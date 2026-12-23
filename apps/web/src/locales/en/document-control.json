@@ -552,5 +552,48 @@
       "after_one": "after {{count}} day",
       "after_other": "after {{count}} days"
     }
+  },
+  "points": {
+    "title": "Points of the last review",
+    "failed": "The points could not be loaded",
+    "unanswered_one": "{{count}} point to answer before this is sent",
+    "unanswered_other": "{{count}} points to answer before this is sent",
+    "answerRest_one": "Answer the {{count}} point left",
+    "answerRest_other": "Give one answer to the {{count}} points left",
+    "named": "Point {{number}}",
+    "sheet": "sheet {{page}}",
+    "state": {
+      "open": "Open",
+      "answered": "Answered",
+      "closed": "Closed"
+    },
+    "response": "What was done",
+    "responses": {
+      "done": "Done",
+      "not_done": "Not done"
+    },
+    "what": "What was changed, and where",
+    "why": "Why it was not done",
+    "wordsNeeded": "Write a few words.",
+    "file": "File that shows it (optional)",
+    "noFile": "No file",
+    "page": "Page",
+    "answer": "Answer",
+    "change": "Change the answer",
+    "remove": "Remove the answer",
+    "save": "Save answer",
+    "cancel": "Cancel",
+    "close": "Close",
+    "reopen": "Reopen",
+    "whyReopen": "Why it is reopened",
+    "takeBack": "Take back",
+    "draft": {
+      "close": "Closed, sent with your decision",
+      "reopen": "Reopened, sent with your decision"
+    },
+    "verdict": {
+      "close": "Closed by {{name}}",
+      "reopen": "Reopened by {{name}}"
+    }
   }
 }

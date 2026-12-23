@@ -2,7 +2,12 @@
  * Closing out review comments and marks before a new revision (U-46), with real sessions: who
  * answers, who judges, what stops a submission, and what nobody can change afterwards.
  */
-import type { PointsResponse, ReviewCommentsResponse, SubmittalDetail } from '@pm/contracts';
+import {
+  pointsSchema,
+  type PointsResponse,
+  type ReviewCommentsResponse,
+  type SubmittalDetail,
+} from '@pm/contracts';
 import { sql, type SQL } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -34,7 +39,8 @@ const at = (id: string, no: number) => `${BASE}/submittals/${id}/revisions/${Str
 const points = async (who: Person, id: string, no: number) => {
   const response = await call(who, 'GET', `${at(id, no)}/points`);
   expect(response.statusCode, response.body).toBe(200);
-  return response.json<PointsResponse>();
+  // The answer is what the contract says, which is what the screens read.
+  return pointsSchema.strict().parse(response.json());
 };
 const put = (who: Person, url: string, body: object, version?: number) =>
   call(who, 'PUT', url, { body, ...(version === undefined ? {} : { version }) });
