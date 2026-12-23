@@ -54,6 +54,10 @@ import {
   listDrawingsRoute,
   getProgressOverviewRoute,
   listProgressNodesRoute,
+  listNotificationsRoute,
+  markAllReadRoute,
+  markReadRoute,
+  unreadCountRoute,
 } from '@pm/contracts';
 import {
   approveDeviceRoute,
@@ -107,12 +111,6 @@ import {
   withdrawRevisionRoute,
   withdrawToWipRoute,
 } from './modules/document-control/register/drawing.contract.js';
-import {
-  listNotificationsRoute,
-  markAllReadRoute,
-  markReadRoute,
-  unreadCountRoute,
-} from './modules/platform/notifications/http/notification.contract.js';
 import {
   createDocumentTypeRoute,
   createRequirementRoute,

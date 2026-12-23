@@ -18,6 +18,11 @@ register theirs in `modules/notification-sources.ts`.
 | `seat-reader.ts`                     | What a person may do on a project, for a `describe` port.                    |
 | `feed/notification-feed.ts`          | List, unread count, mark one and mark all as read.                           |
 
+The route contracts are in `packages/contracts/src/notifications/`, so that the web app
+(`apps/web/src/features/notifications/`) uses the same ones. The list takes `?language=en|ar` for
+the language the screen is in; without it the person's stored language is used. A `deepLink` must
+be the address of the web screen; the web shows no link for one it has no screen for.
+
 ## Rules a type must keep
 
 - Params are at most 1 KB, and each has a kind from a closed list (`domain/notification-params.ts`):
