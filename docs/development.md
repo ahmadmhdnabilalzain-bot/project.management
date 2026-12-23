@@ -1172,8 +1172,10 @@ user below, which exists only in the local `pm-dev` realm
 A local API needs `OIDC_CLIENT_ID=pm-web` and, as `OIDC_CLIENT_SECRET`, the
 development-only value of that client's `secret` field in the same file.
 
-Sign-in is one switch: set any one of its variables and the API refuses to start
-until all are set. Local examples:
+Sign-in is switched on by setting any of `PUBLIC_ORIGIN`, `SESSION_VALKEY_URL`,
+`SESSION_LOCAL_KEK` or `AUTH_IP_PEPPER`. Then all seven variables below must be
+set, or the API refuses to start. The `OIDC_*` variables alone leave it off. It
+is mandatory outside the `local` profile and in production. Local examples:
 
 | Variable             | Local value                                                              |
 | -------------------- | ------------------------------------------------------------------------ |

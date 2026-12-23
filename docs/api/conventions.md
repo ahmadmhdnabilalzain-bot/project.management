@@ -597,7 +597,7 @@ A route contract is extended to carry everything this document defines:
 
 ### 9.3 Publishing and CI
 
-Not built yet (2026-12-23): there is no committed `openapi.json` and CI runs neither check below, so a breaking change can merge unnoticed. This is a follow-up without a slice.
+Planned (2026-12-23): the committed `openapi.json` and the two CI checks below are a follow-up without a slice.
 
 - **Snapshot.** The generated document is committed as `docs/api/openapi.json` and CI regenerates it and fails on a diff, so a contract change is always visible in a PR.
 - **Breaking-change check.** CI compares the snapshot with `main` using an OpenAPI diff tool and fails on a change that section 1.3 calls breaking, unless the PR adds a `/vN`.

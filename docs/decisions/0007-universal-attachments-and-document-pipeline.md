@@ -100,9 +100,9 @@ This supersedes in part the upload-key rule of Amendment 1, decision 5 (`tenant/
 
 What Amendment 1 decided stands. This is what is not built yet.
 
-- **Encryption with the tenant's data key (decision 1):** not built. P-INSTALL decides it: each client has its own installation, so the storage provider's encryption may be enough. Until then, encryption at rest is the operator's job at the storage provider.
-- **Locked copies (decision 3):** not built, so published and signed documents are ordinary objects. Built with the publishing slice.
-- **Audit-chain anchors (decision 3):** not built. Built with the scheduled verification of the audit chain.
-- **The check at start (decision 6):** not built, so production starts on a bucket with no object lock. Built with P-INSTALL.
+- **Encryption with the tenant's data key (decision 1):** planned. P-INSTALL decides it: each client has its own installation, so the storage provider's encryption may be enough.
+- **Locked copies (decision 3):** planned, with the publishing slice.
+- **Audit-chain anchors (decision 3):** planned, with the scheduled verification of the audit chain.
+- **The check at start (decision 6):** planned, with P-INSTALL.
 - **Link lifetime (decision 5):** a file shown on screen gets 60 seconds at most. Saving and uploading use `ATTACHMENT_URL_TTL_SECONDS`, which allows 10 to 300 and defaults to 300.
 - **"Every issuance is audited" (decision 5):** only for some record types so far.
