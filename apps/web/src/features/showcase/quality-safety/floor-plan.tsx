@@ -41,7 +41,7 @@ export function FloorPlan({
       tabIndex={0}
       className="overflow-x-auto rounded-card border border-card-line bg-surface p-3"
     >
-      <svg dir="ltr" viewBox="0 0 1000 550" className="w-full min-w-[640px]">
+      <svg style={{ direction: 'ltr' }} viewBox="0 0 1000 550" className="w-full min-w-[640px]">
         {rooms.map((room) => (
           <g key={room.id}>
             <rect
@@ -62,7 +62,14 @@ export function FloorPlan({
             </text>
           </g>
         ))}
-        <rect x="14" y="14" width="972" height="522" className="fill-none stroke-text" strokeWidth="5" />
+        <rect
+          x="14"
+          y="14"
+          width="972"
+          height="522"
+          className="fill-none stroke-text"
+          strokeWidth="5"
+        />
         {snags.map((snag) => (
           <g
             key={snag.id}

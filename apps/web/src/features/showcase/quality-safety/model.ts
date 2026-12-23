@@ -113,7 +113,8 @@ export function tallySnags(snags: readonly Snag[], by: 'floor' | 'trade'): SnagT
       key,
       total: tally.total + 1,
       unfixed: tally.unfixed + (isSnagUnfixed(snag.status) ? 1 : 0),
-      checking: tally.checking + (snag.status === 'rectified' || snag.status === 'verified' ? 1 : 0),
+      checking:
+        tally.checking + (snag.status === 'rectified' || snag.status === 'verified' ? 1 : 0),
       accepted: tally.accepted + (snag.status === 'accepted' ? 1 : 0),
     });
   }

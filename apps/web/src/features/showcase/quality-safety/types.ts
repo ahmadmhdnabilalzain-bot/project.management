@@ -90,6 +90,7 @@ export interface NcrCost {
   readonly ncr: string;
   readonly contract: string;
   readonly backcharge_decision: 'none_required' | 'estimated';
+  readonly no_backcharge_basis?: string | null;
   readonly estimated_cost_aed: number | null;
 }
 
@@ -195,7 +196,11 @@ export interface Permit {
   readonly hazards: readonly string[];
   readonly controls: readonly string[];
   /** Roles and counts only: no worker is ever named on a permit. */
-  readonly team: readonly { readonly role: string; readonly trade: string; readonly count: number }[];
+  readonly team: readonly {
+    readonly role: string;
+    readonly trade: string;
+    readonly count: number;
+  }[];
   readonly note: string | null;
   readonly note_ar: string | null;
 }

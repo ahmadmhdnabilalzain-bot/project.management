@@ -1,0 +1,383 @@
+{
+  "field": {
+    "number": "Number",
+    "title": "Title",
+    "company": "Company",
+    "location": "Location",
+    "floor": "Floor",
+    "trade": "Trade",
+    "status": "Status",
+    "result": "Result",
+    "date": "Date",
+    "slot": "Inspection date",
+    "requested": "Requested",
+    "requestedBy": "Requested by",
+    "inspector": "Inspector",
+    "drawing": "Drawing",
+    "workPackage": "Work package",
+    "material": "Material",
+    "supplier": "Supplier",
+    "deliveryNote": "Delivery note",
+    "quantity": "Quantity",
+    "delivery": "Delivery",
+    "submittal": "Submittal",
+    "severity": "Severity",
+    "category": "Category",
+    "responsible": "Responsible",
+    "issuedBy": "Issued by",
+    "raisedBy": "Raised by",
+    "raised": "Raised",
+    "due": "Due",
+    "closed": "Closed",
+    "delay": "Programme delay",
+    "disposition": "Disposition",
+    "element": "Element",
+    "grade": "Grade",
+    "cast": "Cast",
+    "volume": "Volume",
+    "lab": "Laboratory",
+    "mean7": "7-day mean",
+    "mean28": "28-day mean",
+    "lowest28": "Lowest cube at 28 days",
+    "required": "Required strength",
+    "priority": "Priority",
+    "room": "Room",
+    "logged": "Logged",
+    "loggedBy": "Logged by",
+    "type": "Type",
+    "valid": "Valid from",
+    "validity": "Validity",
+    "timeLeft": "Time left",
+    "people": "People",
+    "topic": "Topic",
+    "presenter": "Presenter",
+    "attendance": "Attendance",
+    "language": "Language",
+    "risk": "Risk",
+    "assignee": "Assigned to",
+    "class": "Class",
+    "potential": "Potential severity",
+    "time": "Time"
+  },
+  "quality": {
+    "title": "Quality overview",
+    "description": "Inspections, non-conformities, concrete results and snags of the project.",
+    "openNcrs": "Open non-conformities",
+    "overdueNcrs": "{{number}} past their due date",
+    "waiting": "Inspections waiting",
+    "passRate": "Inspections passed",
+    "passNote": "of {{number}} completed",
+    "unfixed": "Snags to fix",
+    "unfixedNote": "{{number}} waiting to be checked",
+    "attention": "Open non-conformities by due date",
+    "coming": "Inspections coming up",
+    "failed": "Failed in the last 30 days",
+    "snagsByTrade": "Snags by trade",
+    "snagsByFloor": "Snags by floor",
+    "total": "Total",
+    "toFix": "To fix",
+    "checking": "Being checked",
+    "accepted": "Accepted",
+    "none": "Nothing here now."
+  },
+  "inspection": {
+    "workTitle": "Work inspections",
+    "materialTitle": "Material inspections",
+    "notBooked": "Not booked yet",
+    "checklist": "Checklist: {{name}}",
+    "item": "Item",
+    "ok": "Conforms",
+    "notOk": "Does not conform",
+    "commented": "Comment",
+    "unchecked": "Not checked yet",
+    "remarks": "Inspector’s remarks",
+    "history": {
+      "requested": "Inspection requested",
+      "booked": "Inspection booked",
+      "done": "Inspected"
+    },
+    "filterTrade": "Trade"
+  },
+  "ncr": {
+    "title": "Non-conformities",
+    "open": "Open",
+    "overdue": "Past due",
+    "cause": "Cause",
+    "correction": "Correction",
+    "prevention": "Prevention",
+    "before": "As found",
+    "after": "After correction",
+    "awaitingProof": "Proof of the correction is still awaited.",
+    "cost": "Cost between the two companies of the contract",
+    "costNone": "No back-charge: {{basis}}",
+    "costEstimate": "Estimated back-charge: {{amount}}",
+    "costPrivate": "Only these two companies see this.",
+    "delayDays_one": "{{count}} day",
+    "delayDays_other": "{{count}} days",
+    "noDelay": "None",
+    "history": {
+      "raised": "Raised",
+      "due": "Correction due",
+      "closed": "Closed"
+    }
+  },
+  "cubes": {
+    "title": "Concrete cube results",
+    "description": "Compressive strength in N/mm² (MPa), three cubes for each age.",
+    "chart": "{{grade}}: 28-day strength of each pour against the required strength",
+    "chartAxis": "Cast date",
+    "met": "Meets",
+    "below": "Below required",
+    "awaiting": "28-day result awaited",
+    "showTable": "Show data table",
+    "hideTable": "Hide data table",
+    "legend": "Legend",
+    "noValue": "No value",
+    "loading": "Loading chart",
+    "specimens": "Cube results",
+    "at7": "At 7 days",
+    "at28": "At 28 days",
+    "pours": "Cubes by pour",
+    "required": "Required",
+    "series28": "28-day mean",
+    "cube": "Cube"
+  },
+  "snags": {
+    "title": "Snags",
+    "planFloor": "Floor on the plan",
+    "planLabel": "Typical floor plan with the snags of floor {{floor}}",
+    "pin": "{{ref}}: {{title}}, {{status}}",
+    "toFix": "To fix",
+    "checking": "Fixed, being checked",
+    "accepted": "Accepted",
+    "onFloor_one": "{{count}} snag on this floor",
+    "onFloor_other": "{{count}} snags on this floor",
+    "where": "Where it is",
+    "due": "Fix by",
+    "select": "Choose a pin to read the snag.",
+    "open": "Open this snag"
+  },
+  "safety": {
+    "title": "Safety overview",
+    "description": "Permits to work, talks, observations and incidents on the site.",
+    "daysWithout": "Days without a lost-time injury",
+    "hoursNote": "{{hours}} hours worked since",
+    "permitsToday": "Permits in force today",
+    "suspendedNote": "{{number}} suspended",
+    "openObservations": "Open observations",
+    "highNote": "{{number}} of high risk",
+    "talksWeek": "Toolbox talk attendances, last 7 days",
+    "talksNote": "{{number}} talks",
+    "today": "Permits of today",
+    "midday": "Summer midday break",
+    "middayRule": "No work in the sun from {{from}} to {{to}}, {{start}} to {{end}}.",
+    "middayLast": "Last season: {{days}} days checked, {{alerts}} alerts raised, {{exemptions}} exemption.",
+    "middayExemption": "Exemption: {{reason}}",
+    "recentIncidents": "Incidents and near misses"
+  },
+  "permit": {
+    "title": "Permits to work",
+    "today": "In force or asked for today",
+    "all": "All permits",
+    "left": "{{hours}} h {{minutes}} min left",
+    "startsIn": "Starts in {{hours}} h {{minutes}} min",
+    "ended": "Validity ended, waiting to be closed",
+    "stopped": "Work stopped",
+    "notIssued": "Not issued yet",
+    "hours_one": "{{count}} hour",
+    "hours_other": "{{count}} hours",
+    "hazards": "Hazards",
+    "controls": "Controls",
+    "team": "People on the permit",
+    "role": "Role",
+    "count": "Number",
+    "counts": "Roles and numbers only. Names stay with the company that employs them.",
+    "refusal": "Why it was refused",
+    "suspension": "Why it is suspended",
+    "history": {
+      "asked": "Work to start",
+      "ends": "Validity ends"
+    }
+  },
+  "talk": {
+    "title": "Toolbox talks"
+  },
+  "observation": {
+    "title": "Safety observations",
+    "action": "Action",
+    "asSeen": "As seen",
+    "asClosed": "After the action"
+  },
+  "incident": {
+    "title": "Incidents and near misses",
+    "description": "Written without the name of any person.",
+    "summary": "What happened",
+    "actions": "Actions",
+    "done": "Done {{date}}",
+    "dueOn": "Due {{date}}"
+  },
+  "emergency": {
+    "title": "Emergency contacts",
+    "description": "Whom to call, in order. The site numbers are made up and cannot ring anyone.",
+    "gate": "Ambulance and civil defence are met at: {{note}}",
+    "order": "Order",
+    "who": "Call",
+    "phone": "Phone",
+    "instruction": "What to do",
+    "kind": {
+      "fire": "Fire",
+      "injury": "Injury",
+      "collapse": "Collapse",
+      "utility_strike": "Damaged utility",
+      "security": "Security"
+    }
+  },
+  "sketch": {
+    "found": "Drawn illustration of the fault: {{what}}",
+    "done": "Drawn illustration of the work put right: {{what}}",
+    "caption": "Illustration, not a photograph",
+    "title": "Illustrations"
+  },
+  "inspectionStatus": {
+    "submitted": "Requested",
+    "scheduled": "Booked",
+    "inspected": "Inspected",
+    "closed": "Closed"
+  },
+  "outcome": {
+    "pass": "Passed",
+    "pass_with_comments": "Passed with comments",
+    "fail": "Failed",
+    "awaited": "Awaited"
+  },
+  "ncrStatus": {
+    "draft": "Draft",
+    "issued": "Issued",
+    "acknowledged": "Acknowledged",
+    "responded": "Response sent",
+    "rectified": "Rectified",
+    "accepted": "Accepted",
+    "closed": "Closed",
+    "void": "Void"
+  },
+  "severity": {
+    "minor": "Minor",
+    "major": "Major",
+    "critical": "Critical"
+  },
+  "category": {
+    "workmanship": "Workmanship",
+    "material": "Material",
+    "design_compliance": "Design compliance",
+    "coordination": "Coordination",
+    "housekeeping": "Storage and housekeeping"
+  },
+  "disposition": {
+    "rework": "Rework",
+    "use_as_is": "Use as it is",
+    "repair": "Repair",
+    "reject": "Reject",
+    "open": "Not decided"
+  },
+  "basis": {
+    "rework_at_own_cost": "reworked at its own cost",
+    "accepted_as_is": "accepted as it is",
+    "rejected": "rejected"
+  },
+  "trade": {
+    "rebar": "Reinforcement",
+    "concrete": "Concrete",
+    "blockwork": "Blockwork",
+    "plaster": "Plaster",
+    "waterproofing": "Waterproofing",
+    "plumbing": "Plumbing",
+    "electrical": "Electrical",
+    "duct": "Ductwork",
+    "tiling": "Tiling",
+    "facade": "Facade",
+    "ceiling": "Ceilings",
+    "joinery": "Doors and joinery",
+    "material": "Materials"
+  },
+  "priority": {
+    "1": "1, within 3 days",
+    "2": "2, within 7 days",
+    "3": "3, within 14 days"
+  },
+  "snagStatus": {
+    "open": "Open",
+    "assigned": "Assigned",
+    "rectified": "Rectified",
+    "verified": "Verified by contractor",
+    "accepted": "Accepted"
+  },
+  "permitType": {
+    "hot_works": "Hot work",
+    "confined_space": "Confined space",
+    "work_at_height": "Work at height",
+    "deep_excavation": "Excavation",
+    "lifting": "Lifting",
+    "live_electrical": "Electrical isolation"
+  },
+  "permitStatus": {
+    "requested": "Requested",
+    "active": "Active",
+    "suspended": "Suspended",
+    "rejected": "Refused",
+    "closed": "Closed"
+  },
+  "role": {
+    "team": "Crew",
+    "fire_watch": "Fire watch",
+    "standby": "Standby person",
+    "entrant": "Entrants",
+    "crane_operator": "Crane operator",
+    "rigger": "Riggers",
+    "signaller": "Signaller"
+  },
+  "craft": {
+    "welder": "Welder",
+    "general": "General",
+    "facade": "Facade installer",
+    "plumber": "Plumber",
+    "plant": "Plant operator",
+    "rigger": "Rigger",
+    "civil": "Civil",
+    "electrician": "Electrician"
+  },
+  "observationType": {
+    "unsafe_act": "Unsafe act",
+    "unsafe_condition": "Unsafe condition",
+    "good_practice": "Good practice"
+  },
+  "risk": {
+    "low": "Low",
+    "medium": "Medium",
+    "high": "High",
+    "none": "Not rated"
+  },
+  "observationStatus": {
+    "open": "Open",
+    "assigned": "Assigned",
+    "closed": "Closed"
+  },
+  "incidentClass": {
+    "near_miss": "Near miss",
+    "first_aid": "First aid",
+    "medical_treatment": "Medical treatment"
+  },
+  "incidentStatus": {
+    "actions_open": "Actions open",
+    "closed": "Closed"
+  },
+  "actionType": {
+    "immediate": "Immediate",
+    "corrective": "Corrective",
+    "preventive": "Preventive"
+  },
+  "talkLanguage": {
+    "en": "English",
+    "ar": "Arabic"
+  },
+  "missing": "This record is not here."
+}
