@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedWorkPackage } from '../support/work-package.js';
 import { DrawingService } from '../../src/modules/document-control/register/drawing.service.js';
 import { AuditWriter } from '../../src/platform/audit/audit-writer.js';
+import { dubaiDateOf } from '../../src/platform/calendar/civil-date.js';
 import { NumberingService } from '../../src/platform/numbering/numbering.service.js';
 import { IDS } from '../grants/grants-fixture.js';
 import { askForCopy } from '../support/made-copies.js';
@@ -88,8 +89,8 @@ describe('a submittal that was sent back', () => {
     await decided('checker', id, { outcome: 'approved' });
 
     const [, review] = (await read('resident', id)).reviewSteps;
-    const days = (Date.parse(review?.dueAt ?? '') - Date.parse(review?.openedAt ?? '')) / DAY_MS;
-    expect(Math.round(days)).toBe(14);
+    // Until the end of the day in the UAE, moved off a weekend, whatever the hour it was opened.
+    expect(dubaiDateOf(new Date(review?.dueAt ?? ''))).toBe(workingDay(14));
   });
 });
 
