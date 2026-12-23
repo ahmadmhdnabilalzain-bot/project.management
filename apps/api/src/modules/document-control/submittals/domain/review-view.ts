@@ -1,3 +1,4 @@
+import { mayBeAskedAgain } from '../../../../platform/documents/jobs/render-again.js';
 /**
  * What each company sees of a review round, with no database. Who may read a submittal is row
  * security's question; this one is what that reader is told about each step (design 02 §3.3):
@@ -9,6 +10,7 @@ import {
   DEFAULT_SUBMITTAL_OUTCOME_CODES,
   SUBMITTAL_OUTCOMES,
   type SubmittalOutcome,
+  type SubmittalReviewSheet,
   type SubmittalReviewStep,
   type SubmittalState,
   type WorkflowStepStatus,
@@ -76,7 +78,10 @@ export function mayReadResult(
 }
 
 /** A withdrawn round had ended only if a step had sent it back: it may be withdrawn mid-review. */
-export function hasEnded(state: SubmittalState, steps: readonly ReviewStepRecord[]): boolean {
+export function hasEnded(
+  state: SubmittalState,
+  steps: readonly Pick<ReviewStepRecord, 'outcome'>[],
+): boolean {
   if (state !== 'withdrawn') return ENDED.has(state);
   return steps.some(({ outcome }) => outcome === 'revise_and_resubmit' || outcome === 'rejected');
 }
@@ -131,6 +136,67 @@ export function reviewStepsFor(
       signatureRequired: step.signatureRequired,
       rowVersion: step.rowVersion,
       choices: choicesOf(step, viewer, round),
+    };
+  });
+}
+
+/** A sheet as stored, with the step it reports. */
+export interface ReviewSheetRecord {
+  readonly revisionId: string;
+  readonly revisionNo: number;
+  readonly revisionState: SubmittalState;
+  readonly stepId: string;
+  readonly stepKey: string;
+  /** What the step decided, which says whether a withdrawn round had ended. */
+  readonly outcome: string | null;
+  readonly organisationId: string;
+  readonly organisationName: string;
+  readonly jobStatus: 'queued' | 'running' | 'succeeded' | 'failed';
+  readonly jobId: string;
+  /** The company the job acts as. */
+  readonly requestedOrgId: string;
+  readonly requests: number;
+  readonly requestedAt: Date;
+  readonly file: { readonly attachmentId: string; readonly filename: string } | null;
+}
+
+const DOCUMENT_STATE = {
+  queued: 'preparing',
+  running: 'preparing',
+  succeeded: 'ready',
+  failed: 'failed',
+} as const;
+
+/** A sheet says what the step's result says, so the same companies are told of it. */
+export function visibleSheets(
+  sheets: readonly ReviewSheetRecord[],
+  orgId: string,
+): readonly ReviewSheetRecord[] {
+  const ofRound = (revisionId: string) => sheets.filter((sheet) => sheet.revisionId === revisionId);
+  return sheets.filter((sheet) =>
+    mayReadResult(sheet, orgId, hasEnded(sheet.revisionState, ofRound(sheet.revisionId))),
+  );
+}
+
+export function reviewSheetsFor(
+  sheets: readonly ReviewSheetRecord[],
+  orgId: string,
+  now: Date = new Date(),
+): SubmittalReviewSheet[] {
+  return visibleSheets(sheets, orgId).map((sheet) => {
+    const state = DOCUMENT_STATE[sheet.jobStatus];
+    const isLate =
+      state === 'preparing' &&
+      mayBeAskedAgain({ status: sheet.jobStatus, requestedAt: sheet.requestedAt }, now);
+    return {
+      revisionId: sheet.revisionId,
+      revisionNo: sheet.revisionNo,
+      stepId: sheet.stepId,
+      organisationId: sheet.organisationId,
+      organisationName: sheet.organisationName,
+      file: sheet.file,
+      state,
+      ...(isLate ? { isLate: true as const } : {}),
     };
   });
 }

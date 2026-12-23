@@ -53,7 +53,7 @@ documentJobs.request(tx, {
   subject: { recordType: 'submittal', recordId },
   cause: reviewActionId, // unique with template and subject: asking twice gives one job
   locale,
-  data, // parsed by the template's schema here, so bad data fails the review, not the worker
+  data, // parsed by the template in the worker, so bad data fails the document, not the review
 });
 ```
 
@@ -137,3 +137,27 @@ adds the download to the submittal routes, with the end-to-end test of the demo 
    the parent, the uploading company and `origin` (`uploaded` or `generated`), matches the grant on
    the parent's record id (with a mutation test) and is never updated. A generated file is inserted
    only in the finishing transaction and is not virus-scanned.
+
+## 5. The stored review sheet as built (J2, J4)
+
+- **Who asks.** `SubmittalWorkflow.onStepDecided`, in the decision's own transaction, so a plain
+  and a signed decision ask alike. Only a step whose outcome leaves the deciding company asks (the
+  contractor's internal check does not), and only for a person's decision.
+- **Tables.** `grt_document_render_jobs` and `grt_document_render_snapshots`, both GRT on the
+  revision. The job is GRT, not PRV (unlike §2.3): the submitter has to read whether the sheet is
+  there, as with the job of a canonical copy. One job for a template, record and decision.
+- **Who is told.** A sheet is shown only to who may read the result of its step (RULINGS §26):
+  the deciding company at once, the others when the round has ended. The submittal detail applies
+  it to the state and the file, and the attachment download applies it to the file.
+- **Failure.** Nothing that is wrong only for the sheet stops a decision: the template reads the
+  data in the worker, and what it refuses ends the job as failed with its reason. A content error
+  keeps its field and code points on the job, never the text.
+- **Record numbers.** Up to 160 characters, never cut. A number over 40 wraps, in the footer too.
+- **Ask again.** A document that failed, or is still being prepared five minutes after it was asked
+  for (`isLate`), may be asked for again by whoever may read it:
+  `POST .../submittals/{submittalId}/steps/{stepId}/documents/ask-again`. Only the company the job
+  acts as may write the job, so the route records the asking and emits an event, and the consumer
+  `documents.render-again` puts the job back as that company. Five times at most, audited. If that
+  company was suspended or removed, the job stays as it is.
+- **Not built.** The renderer in Helm (J5) and the sweeper for stuck jobs. Without the renderer's
+  settings the worker starts, and the jobs stay queued.

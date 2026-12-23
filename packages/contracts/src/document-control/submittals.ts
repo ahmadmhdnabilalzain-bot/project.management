@@ -233,6 +233,29 @@ export const setSubmittalFileRequestSchema = z.strictObject({
 });
 export type SetSubmittalFileRequest = z.infer<typeof setSubmittalFileRequestSchema>;
 
+/** Whether a generated document is there: still being made, ready to download, or given up. */
+export const SUBMITTAL_DOCUMENT_STATES = ['preparing', 'ready', 'failed'] as const;
+export type SubmittalDocumentState = (typeof SUBMITTAL_DOCUMENT_STATES)[number];
+
+/**
+ * The review sheet of one decision. It is listed only for who may read that step's result, and
+ * its file is downloaded like any other file of the record.
+ */
+export const submittalReviewSheetSchema = z.object({
+  revisionId: z.uuid(),
+  revisionNo: z.number().int(),
+  stepId: z.uuid(),
+  /** The company that decided. */
+  organisationId: z.uuid(),
+  organisationName: z.string(),
+  state: z.enum(SUBMITTAL_DOCUMENT_STATES),
+  /** Still being prepared after longer than it should take: it may be asked for again. */
+  isLate: z.literal(true).optional(),
+  /** Set when `state` is `ready`. */
+  file: z.object({ attachmentId: z.uuid(), filename: z.string() }).nullable(),
+});
+export type SubmittalReviewSheet = z.infer<typeof submittalReviewSheetSchema>;
+
 /** One submittal with the revisions the caller's company may see, newest first. */
 export const submittalDetailSchema = submittalSchema.extend({
   /** The work package of the revision shown, so that whoever reads the record sees its name. */
@@ -240,6 +263,8 @@ export const submittalDetailSchema = submittalSchema.extend({
   /** The files of the revision shown, each with what it is. */
   files: z.array(submittalFileSchema),
   revisions: z.array(submittalRevisionSchema),
+  /** The sheets of every revision the caller may read, newest revision first. */
+  reviewSheets: z.array(submittalReviewSheetSchema),
   /**
    * With the words of each decision. An outcome, its letter and its comment are null for a company
    * outside the one that decides until the round has ended; a contractor's internal check, always.
@@ -486,3 +511,27 @@ export const startSubmittalRevisionRoute = command(
   'Start the next revision.',
   { status: 201, description: 'A new draft revision.' },
 );
+
+export const submittalDocumentsAskedSchema = z.object({
+  /** How many documents of the step were failed or late, and are asked for again. */
+  asked: z.number().int(),
+});
+export type SubmittalDocumentsAsked = z.infer<typeof submittalDocumentsAskedSchema>;
+
+export const askForSubmittalDocumentsAgainRoute = defineRoute({
+  operationId: 'askForSubmittalDocumentsAgain',
+  method: 'post',
+  path: `${ITEM}/steps/{stepId}/documents/ask-again`,
+  summary:
+    'Ask again for the documents of a decision that failed or are late, for whoever may read the ' +
+    'result. Needs `Idempotency-Key`.',
+  tags,
+  responses: {
+    202: { description: 'Asked for again', schema: submittalDocumentsAskedSchema },
+    400: problem('The request or a header is not valid'),
+    403: forbidden,
+    404: hidden,
+    409: problem('The same key is in progress'),
+    422: problem('The documents were asked for too often'),
+  },
+});
