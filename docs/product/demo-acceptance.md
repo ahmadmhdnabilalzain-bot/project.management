@@ -1,5 +1,14 @@
 # Demo acceptance
 
+## Gate on `fd81e247`: ready for the showing at fd81e247
+
+Written 16:49 UTC, on the stand-in (web image from this head; api from `9a702e7e`, which this head does not change). Not the Render deployment.
+
+- **The bar, passed:** 768, 834, 900, 1023 and 1024 in English and Arabic: no overlap, no sideways scroll; the wordmark alone below 1024, the full name from 1024. At 1440 it is unchanged (Arabic: same pixels as before).
+- **Back, passed:** after "Sign out" and after "Switch person", as each of the four people: Back once, Back twice and Reload all show the cards, never an account or "Sign-in failed"; entering again from there works.
+- **No console error, no failed request.**
+- **Cosmetic, not blocking:** on a narrow screen in Arabic the English project name is cut at its start ("…ur Heights Tower", at 768 "…wer"; English 768 "Lar…"). Phones (390) were not tested.
+
 ## Gate on `a5d2954c` (final head), written 16:43 UTC
 
 Own stand-in: `up`, `data`, `age`, sign-in by card. Worst first. The head has since moved to `9a702e7e`: I rebuilt its api and web on the same data and tested its change.
