@@ -429,6 +429,9 @@
           "title": {
             "$ref": "#/$defs/text"
           },
+          "title_ar": {
+            "$ref": "#/$defs/text"
+          },
           "status": {
             "enum": [
               "draft",
