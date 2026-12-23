@@ -199,5 +199,19 @@
   "inContract": "في العقد",
   "done": "المنجز",
   "progress": "نسبة الإنجاز",
-  "awaitingYou": "بانتظار قراركم"
+  "awaitingYou": "بانتظار قراركم",
+  "approval": "موافقة المطور",
+  "approvals": {
+    "given": "وافق",
+    "refused": "رفض",
+    "pending": "لم تصدر بعد"
+  },
+  "causes": {
+    "weather": "الأحوال الجوية",
+    "owner_request": "طلب المطور",
+    "design_change": "تغيير في التصميم",
+    "site_condition": "ظروف الموقع",
+    "authority_comment": "ملاحظة الجهة المختصة",
+    "programme_recovery": "استعادة البرنامج الزمني"
+  }
 }
