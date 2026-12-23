@@ -231,6 +231,27 @@ export const submittalDetailSchema = submittalSchema.extend({
 });
 export type SubmittalDetail = z.infer<typeof submittalDetailSchema>;
 
+/**
+ * One revision as it was sent and answered, for whoever was given it. Its `state` is its own, so a
+ * later withdrawal of the submittal does not rewrite it. Its files are downloaded through the
+ * attachment routes.
+ */
+export const submittalRevisionDetailSchema = submittalRevisionSchema.extend({
+  submittalId: z.uuid(),
+  titleEn: z.string().nullable(),
+  titleAr: z.string().nullable(),
+  specSection: z.string().nullable(),
+  countryOfOrigin: z.string().nullable(),
+  drawingRef: z.string().nullable(),
+  disciplineCode: z.string().nullable(),
+  wbsNodeId: z.uuid().nullable(),
+  locationNodeId: z.uuid().nullable(),
+  subcontractorOrganisationId: z.uuid().nullable(),
+  files: z.array(submittalFileSchema),
+  reviewSteps: z.array(submittalReviewStepSchema.extend({ comment: z.string().nullable() })),
+});
+export type SubmittalRevisionDetail = z.infer<typeof submittalRevisionDetailSchema>;
+
 export const submittalListSchema = z.object({
   data: z.array(submittalSchema),
   page: z.object({ limit: z.number().int(), nextCursor: z.string().nullable() }),
@@ -336,6 +357,19 @@ export const removeSubmittalFileRoute = defineRoute({
   responses: {
     200: { description: 'The draft without the file’s role', schema: submittalDetailSchema },
     ...fileFailures,
+  },
+});
+
+export const getSubmittalRevisionRoute = defineRoute({
+  operationId: 'getSubmittalRevision',
+  method: 'get',
+  path: `${ITEM}/revisions/{revisionId}`,
+  summary: 'One revision with its files, its decisions and their comments.',
+  tags,
+  responses: {
+    200: { description: 'The revision', schema: submittalRevisionDetailSchema },
+    403: forbidden,
+    404: hidden,
   },
 });
 

@@ -7,7 +7,7 @@ import { DomainError } from '../../../platform/errors/domain-error.js';
 import { drawingRevisions, drawings } from '../register/drawings.schema.js';
 import type { Submittal } from './submittal.model.js';
 
-/** A copy of a file is still being made. A retry may pass, so the job is asked for again. */
+/** A copy of a file is not made yet. A retry may pass, because the copy is asked for. */
 export class CopyNotReadyError extends DomainError {
   constructor(readonly attachmentIds: readonly string[]) {
     super(

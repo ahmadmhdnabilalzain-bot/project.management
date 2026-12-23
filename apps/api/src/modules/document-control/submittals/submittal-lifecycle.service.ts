@@ -85,6 +85,12 @@ export class SubmittalLifecycleService {
   recallIn(tx: TenantTransaction, request: LifecycleRequest): Promise<Submittal> {
     return this.run(tx, 'recall', request, async (before) => {
       const verdict = checkCommand('recall', positionOf(before));
+      if (before.sharedOutside && (verdict.ok || verdict.refusal === 'decision_recorded')) {
+        throw new WorkflowRuleError(
+          WORKFLOW_RULES.recallNotAllowed,
+          'Another company has this now, so it cannot be recalled. To change it, withdraw it and send a new revision.',
+        );
+      }
       if (!verdict.ok && verdict.refusal === 'decision_recorded') {
         throw new WorkflowRuleError(
           WORKFLOW_RULES.recallNotAllowed,
@@ -105,7 +111,7 @@ export class SubmittalLifecycleService {
   withdrawIn(tx: TenantTransaction, request: LifecycleRequest): Promise<Submittal> {
     return this.run(tx, 'withdraw', request, async (before) => {
       if (!checkCommand('withdraw', positionOf(before)).ok) {
-        throw wrongState('Only a draft or a submittal that was sent back can be withdrawn.');
+        throw wrongState('An approved or withdrawn submittal cannot be withdrawn.');
       }
       await this.closeChain(tx, request);
       await withdrawRevisions(tx, before, {
@@ -118,8 +124,8 @@ export class SubmittalLifecycleService {
   /** The draft of the next revision, after the last one was sent back. */
   startRevisionIn(tx: TenantTransaction, request: LifecycleRequest): Promise<Submittal> {
     return this.run(tx, 'startRevision', request, async (before) => {
-      if (!mayBeRevised(before.state)) {
-        throw wrongState('Only a submittal that was sent back can be revised.');
+      if (!mayBeRevised(positionOf(before))) {
+        throw wrongState('Only a submittal that was sent back or withdrawn can be revised.');
       }
       const { caller } = request;
       const id = randomUUID();
@@ -174,8 +180,9 @@ export class SubmittalLifecycleService {
   }
 
   /**
-   * Closes a chain that waits for a resubmission. Its author withdraws it as their own act; a
-   * colleague with the right to close does it through the module, and the audit entry names them.
+   * Closes the chain. One that waits for a resubmission its author withdraws as their own act. A
+   * review under way, or a colleague with the right to close, goes through the module, and the
+   * audit entry names the person. (The author's own withdrawal of a review would be a recall.)
    */
   private async closeChain(tx: TenantTransaction, request: LifecycleRequest): Promise<void> {
     const { engine, instances } = this.dependencies;
@@ -183,6 +190,7 @@ export class SubmittalLifecycleService {
     if (latest === null || latest.status === 'closed') return;
     const { state } = await engine.get(tx, latest.id);
     const isAuthor =
+      latest.status === 'awaiting_resubmission' &&
       state.submitterId === request.actor.userId &&
       state.submitterOrganisationId === request.actor.organisationId;
     if (isAuthor) {

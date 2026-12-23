@@ -1,5 +1,17 @@
 import type { PartyClass } from '@pm/contracts';
-import { and, desc, eq, ilike, inArray, isNull, ne, or, sql } from 'drizzle-orm';
+import {
+  and,
+  type AnyColumn,
+  desc,
+  eq,
+  ilike,
+  inArray,
+  isNull,
+  ne,
+  or,
+  type SQL,
+  sql,
+} from 'drizzle-orm';
 import {
   locationNodes,
   organisations,
@@ -8,11 +20,13 @@ import {
   submittals,
   wbsNodes,
 } from '../../../platform/database/schema/index.js';
+import { recordPartyGrant } from '../../../platform/grants/record-party-grant.schema.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { SubmittalKind } from './domain/submittal-requirements.js';
 import type { SubmittalState } from './domain/submittal-state.js';
 import { SubmittalReviewRepository, waitingOnCompany } from './submittal-review.repository.js';
 import { SubmittalFileRepository } from './submittal-file.repository.js';
+import { SUBMITTAL_REVISION_RECORD_TYPE } from './submittal.schema.js';
 import type { SubmittalPosition } from './submittal.cursor.js';
 import type { Submittal, SubmittalRevisionRecord } from './submittal.model.js';
 
@@ -63,6 +77,26 @@ export interface RegisterFilter extends RegisterCriteria {
 
 /** The text as `ILIKE` should see it: its own `%`, `_` and `\` are not wildcards. */
 const literally = (text: string) => `%${text.replaceAll(/[\\%_]/g, '\\$&')}%`;
+
+/** The revision's state, unless the submittal was withdrawn after that revision was made. */
+const stateSeen = (state: AnyColumn | SQL, madeAt: AnyColumn | SQL) => sql<string>`
+  case when ${submittals.withdrawnAt} >= ${madeAt} then 'withdrawn' else ${state} end`;
+
+/**
+ * A company waits for a submittal while one of its steps is open, and, on its own submittal, while
+ * the last revision it sent is sent back: until a new one is sent or the record is withdrawn.
+ */
+const waitingFor = (revisionId: AnyColumn | SQL, organisationId: string): SQL => sql`(
+  ${waitingOnCompany(revisionId as never, organisationId)}
+  or (${submittals.ownerOrgId} = ${organisationId} and exists (
+    select 1 from (
+      select r.state, r.created_at from submittal_revisions r
+       where r.submittal_id = ${submittals.id} and r.state not in ('draft', 'discarded')
+       order by r.revision_no desc limit 1
+    ) sent
+    where sent.state in ('returned', 'rejected')
+      and (${submittals.withdrawnAt} is null or ${submittals.withdrawnAt} < sent.created_at)
+  )))`;
 
 export interface RegisterPage {
   readonly items: readonly Submittal[];
@@ -167,6 +201,21 @@ export class SubmittalRepository {
     return submittal ?? null;
   }
 
+  /** The submittal as of one revision this company was given, with the state that one reached. */
+  async findRevision(
+    tx: TenantTransaction,
+    projectId: string,
+    id: string,
+    revisionId: string,
+  ): Promise<Submittal | null> {
+    const [submittal] = await this.read(
+      tx,
+      [eq(submittals.projectId, projectId), eq(submittals.id, id)],
+      { only: id, revisionId },
+    );
+    return submittal ?? null;
+  }
+
   /** One page of the register, newest first. */
   async page(
     tx: TenantTransaction,
@@ -201,7 +250,13 @@ export class SubmittalRepository {
       criteria = {},
       limit = 1,
       only,
-    }: { criteria?: RegisterCriteria; limit?: number; only?: string } = {},
+      revisionId,
+    }: {
+      criteria?: RegisterCriteria;
+      limit?: number;
+      only?: string;
+      revisionId?: string;
+    } = {},
   ): Promise<Submittal[]> {
     const latest = tx
       .selectDistinctOn([submittalRevisions.submittalId])
@@ -211,19 +266,23 @@ export class SubmittalRepository {
           ne(submittalRevisions.state, 'discarded'),
           // For one record, only its own revisions are sorted through.
           only === undefined ? undefined : eq(submittalRevisions.submittalId, only),
+          revisionId === undefined ? undefined : eq(submittalRevisions.id, revisionId),
         ),
       )
       .orderBy(submittalRevisions.submittalId, desc(submittalRevisions.revisionNo))
       .as('latest');
     const { kinds, states, disciplineCodes, search, waitingOn } = criteria;
     const pattern = search === undefined ? undefined : literally(search);
+    // One revision asked for by its id keeps the state it reached.
+    const state =
+      revisionId === undefined ? stateSeen(latest.state, latest.createdAt) : sql`${latest.state}`;
     const rows = await tx
       .select({
         record: submittals,
         revision: {
           id: latest.id,
           revisionNo: latest.revisionNo,
-          state: latest.state,
+          state: state.mapWith(String),
           titleEn: latest.titleEn,
           titleAr: latest.titleAr,
           specSection: latest.specSection,
@@ -248,9 +307,9 @@ export class SubmittalRepository {
         and(
           isNull(submittals.deletedAt),
           kinds && inArray(submittals.kind, [...kinds]),
-          states && inArray(latest.state, [...states]),
+          states && inArray(state, [...states]),
           disciplineCodes && inArray(latest.disciplineCode, [...disciplineCodes]),
-          waitingOn === undefined ? undefined : waitingOnCompany(latest.id, waitingOn),
+          waitingOn === undefined ? undefined : waitingFor(latest.id, waitingOn),
           pattern === undefined
             ? undefined
             : or(
@@ -271,6 +330,10 @@ export class SubmittalRepository {
       tx,
       rows.map((row) => row.revision.id),
     );
+    const shared = await this.sharedOutside(
+      tx,
+      rows.map((row) => row.revision.id),
+    );
     const files = await this.files.filesOf(
       tx,
       rows.map((row) => row.revision.id),
@@ -286,6 +349,7 @@ export class SubmittalRepository {
         ownerOrgName,
         revisions: revisions.get(record.id) ?? [],
         files: files.get(revisionId) ?? [],
+        sharedOutside: shared.has(revisionId),
         reviewSteps: rounds.get(revisionId) ?? [],
         id: record.id,
         projectId: record.projectId,
@@ -330,6 +394,27 @@ export class SubmittalRepository {
         })),
       ]),
     );
+  }
+
+  /**
+   * The revisions that a company other than their own holds a grant on. Read from the grants, not
+   * from the chain, so that a chain of any shape counts.
+   */
+  private async sharedOutside(tx: TenantTransaction, revisionIds: readonly string[]) {
+    if (revisionIds.length === 0) return new Set<string>();
+    const rows = await tx
+      .selectDistinct({ id: submittalRevisions.id })
+      .from(submittalRevisions)
+      .innerJoin(
+        recordPartyGrant,
+        and(
+          eq(recordPartyGrant.recordType, SUBMITTAL_REVISION_RECORD_TYPE),
+          eq(recordPartyGrant.recordId, submittalRevisions.id),
+          ne(recordPartyGrant.orgId, submittalRevisions.ownerOrgId),
+        ),
+      )
+      .where(inArray(submittalRevisions.id, [...revisionIds]));
+    return new Set(rows.map((row) => row.id));
   }
 
   /** True when the organisation is an active party of a class that can do work on the project. */

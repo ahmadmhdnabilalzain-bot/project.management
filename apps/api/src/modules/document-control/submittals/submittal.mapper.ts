@@ -4,6 +4,7 @@ import {
   type SubmittalDetail,
   type SubmittalOutcome,
   type SubmittalResponse,
+  type SubmittalRevisionDetail,
   type SubmittalState,
 } from '@pm/contracts';
 import { reviewStepsFor } from './domain/review-view.js';
@@ -102,6 +103,35 @@ export function toSubmittalDetail(submittal: Submittal, viewer: SubmittalViewer)
   };
 }
 
+/** One revision as it was sent and answered. `submittal` is the record as of that revision. */
+export function toRevisionDetail(
+  submittal: Submittal,
+  viewer: SubmittalViewer,
+): SubmittalRevisionDetail {
+  return {
+    id: submittal.revisionId,
+    submittalId: submittal.id,
+    revisionNo: submittal.revisionNo,
+    state: submittal.state,
+    ...outcomeOf(submittal.state),
+    submittedAt:
+      submittal.revisions
+        .find((revision) => revision.id === submittal.revisionId)
+        ?.submittedAt?.toISOString() ?? null,
+    titleEn: submittal.titleEn,
+    titleAr: submittal.titleAr,
+    specSection: submittal.specSection,
+    countryOfOrigin: submittal.countryOfOrigin,
+    drawingRef: submittal.drawingRef,
+    disciplineCode: submittal.disciplineCode,
+    wbsNodeId: submittal.wbsNodeId,
+    locationNodeId: submittal.locationNodeId,
+    subcontractorOrganisationId: submittal.subcontractorOrgId,
+    files: [...submittal.files],
+    reviewSteps: reviewOf(submittal, viewer),
+  };
+}
+
 /** What the audit chain keeps: stored values only, plain so it can be hashed canonically. */
 export function toAuditSnapshot(submittal: Submittal) {
   const {
@@ -110,6 +140,8 @@ export function toAuditSnapshot(submittal: Submittal) {
     revisions: _revisions,
     ownerOrgName: _name,
     locationPath: _path,
+    // Derived from the grants, which have their own entries.
+    sharedOutside: _shared,
     // Read from the engine, which keeps its own trail; a comment is free text and stays there.
     reviewSteps: _review,
     ...stored

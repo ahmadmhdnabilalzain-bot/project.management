@@ -189,7 +189,9 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
   }
 
   async onClosed(tx: TenantTransaction, event: ClosedEvent): Promise<undefined> {
-    if (event.outcome === 'withdrawn' && (await this.backToAuthor(tx, event))) return;
+    // Its author's own withdrawal of a round under review is a recall; the module's is not.
+    const recall = event.outcome === 'withdrawn' && event.closedBy === 'user';
+    if (recall && (await this.backToAuthor(tx, event))) return;
     await this.settle(
       tx,
       event,
