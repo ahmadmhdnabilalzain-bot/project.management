@@ -95,3 +95,14 @@ Storage is S3-compatible with object lock. Encryption keys come through the key-
 This supersedes in part the upload-key rule of Amendment 1, decision 5 (`tenant/<tenant_id>/uploads/<uuid>`). Upload keys are `pending/<tenant_id>/<uuid>`, because bucket lifecycle rules match only literal prefixes and so cannot name "the uploads of any tenant". Stored keys stay inside the tenant prefix (`t/<tenant_id>/stored/<uuid>`). The server alone builds both keys, and refuses to sign, read or copy a key that does not name the tenant of its row. Uploads are signed by an identity that may only write under `pending/`, where the provider supports such a policy. From slice 2, where an attachment belongs to a project, both keys name it as well (`pending/<tenant_id>/<project_id>/<uuid>` and `t/<tenant_id>/<project_id>/stored/<uuid>`), so the orphan sweep can read the row that owns a key inside that project's scope.
 
 **Two sweepers, one owner each.** The row sweeper owns rows: it closes abandoned pending uploads, including those whose object the lifecycle rule has already removed, and never deletes an object. The orphan sweep owns objects: it removes those that closed or missing rows leave behind. Before removing the object of a still-pending row, it takes that row's completion lease and closes the row, so it never races a completion. Rows run first, then objects. Both are scheduled by the worker process as two jobs with a lock, each with a metric for its last successful run.
+
+### Status of Amendment 1, 2026-12-23
+
+What Amendment 1 decided stands. This is what is not built yet.
+
+- **Encryption with the tenant's data key (decision 1):** not built. P-INSTALL decides it: each client has its own installation, so the storage provider's encryption may be enough. Until then, encryption at rest is the operator's job at the storage provider.
+- **Locked copies (decision 3):** not built, so published and signed documents are ordinary objects. Built with the publishing slice.
+- **Audit-chain anchors (decision 3):** not built. Built with the scheduled verification of the audit chain.
+- **The check at start (decision 6):** not built, so production starts on a bucket with no object lock. Built with P-INSTALL.
+- **Link lifetime (decision 5):** a file shown on screen gets 60 seconds at most. Saving and uploading use `ATTACHMENT_URL_TTL_SECONDS`, which allows 10 to 300 and defaults to 300.
+- **"Every issuance is audited" (decision 5):** only for some record types so far.

@@ -7,6 +7,13 @@
 
 This is a technical design, not a spec. It decides how the project stage model and the tender stage are built. It changes no spec, ADR or catalogue. Every change it needs is listed in section 13 as a request.
 
+**Subcontract tenders have no bidder logins (L-061, RULINGS sections 14 and 18; amended 2026-12-23).** Subcontractors and suppliers have no user. This section prevails over the text below. It applies to tenders of kind `subcontract` only. The bidders of `main_contract` and `mep_contract` tenders are possible main contractors, and keep the limited tender login.
+
+- Nobody invited has a user, an invitation login, a notification or a calendar feed. Nothing is sent to them by the platform, and the database never sets a `pm_bidder` principal for a `subcontract` tender.
+- The invitation names a record-only organisation. The main contractor's runner sends the package, and takes questions and answers, outside the app.
+- The runner enters each bid received, also after the deadline and until the opening if it arrived on time (section 4.5). Until the opening a bid is shown only as received, also to the person who typed it. A correction is a new version.
+- An award creates no user and no administrator. The winner is appointed as a `record_only` participant.
+
 The owner's words (L-049): "tender is basically the second stage in any project. First is the client assigning a consultant, then the project goes into design stage. After design stage, it goes into tender stage. After tender stage, it goes into contractors and everything. The tender drawings, which are from the consultant, will be uploaded from that time. Usually at tender, the consultant starts giving the drawings and everything to many contractors, they start quoting, then they do comparison, and then they finally award the project to a main contractor, and then the rest follows."
 
 ## 0. Decisions in one page
@@ -16,14 +23,14 @@ The owner's words (L-049): "tender is basically the second stage in any project.
 | D1 | The project has one **stage**: `appointment`, `design`, `tender`, `award`, `construction`, `handover`. It is a column on `projects` with an append-only transition log. A stage allows or blocks whole families of records through a generated **stage gate matrix** that the policy service reads (condition A10). A missing matrix entry refuses startup | The owner's order of events. "No site records before award" must be enforced in one place, not remembered by each module |
 | D2 | The tender module `tendering` owns **tenders**, one engine for three kinds: `main_contract`, `mep_contract` (owner tenders MEP directly, L-045) and `subcontract` (a main contractor tenders, contract-scoped) | One engine (R8). The spec 05 R2 RFQ engine becomes a later consumer (section 13) |
 | D3 | Drawings, specifications and the BOQ are **not stored again**. The package refers to document-control revisions that carry the suitability code `IFT` (issued for tender). Issuing freezes a `baseline_sets` row of kind `tender` through the document-control port. No second register | PR #69 section 2.13.1 already models the tender baseline set |
-| D4 | Bidders are **not participants**. A bidder is an invited guest organisation with a **tender-scoped principal**. Its requests run as a separate database role, `pm_bidder`, which has no grant on any project table. It can read only the tender tables (class `TND`, new) | A bidder must never read project-visible (WSH) rows such as the drawing register or contract headers. A missing grant is stronger than a policy that filters |
+| D4 | Bidders are **not participants**. A bidder of a `main_contract` or `mep_contract` tender is an invited guest organisation with a **tender-scoped principal** (an invited subcontractor has no principal, L-061). Its requests run as a separate database role, `pm_bidder`, which has no grant on any project table. It can read only the tender tables (class `TND`, new) | A bidder must never read project-visible (WSH) rows such as the drawing register or contract headers. A missing grant is stronger than a policy that filters |
 | D5 | A tender is reached by a **tender membership**, `tender_party`, like `contract_party`. Host-side roles: `employer`, `runner`, `pmc`, `pqs`, `evaluator`. Bid prices are class CON with **scope = tender**, readable only by the commercial roles (`employer`, `runner`, `pmc`, `pqs`). A subcontract tender has only the main contractor's participants, so the consultant and the client never see its prices (L-039) | L-039 and L-049 |
 | D6 | **Sealed bids by encryption, not only by policy.** Bid content is encrypted in the application with a per-bid data key wrapped under a per-tender key from the key-management port. Only the opening procedure can unwrap it, only after the deadline and after a quorum of two distinct people confirm. Before opening **no row of bid content exists**: the bid is one ciphertext. Opening decrypts it and writes the rows. Host roles have no column grant on the ciphertext | Nobody, including the host's administrators, can read a bid early through the application or through SQL as `pm_app`. Residual risk: section 4.6 |
 | D7 | Clarifications are two tables. A **question** is visible to the asker and the runner. A **published Q&A** is visible to every bidder and carries no link to the asker | Federal Law 11/2023 Art. 20(3) and Abu Dhabi Standards 10.15 A2 (section 3) |
 | D8 | Addenda are numbered issues of the package. Each is acknowledged by each bidder. A bid cannot be submitted against an old issue | Federal Art. 19(3) and 21, Abu Dhabi 10.15 A3 |
 | D9 | Evaluation is staged: technical, then commercial. `envelope_mode` is `single` or `two_envelope`. With `two_envelope`, the commercial envelope of a bidder that fails the technical stage is **never opened** | Abu Dhabi 10.17 and 10.18. A client profile can make `two_envelope` the default |
 | D10 | Award is the ADR-0014 template `tendering.award`. Executing it, in the approver's own transaction, appoints the winner as a participant, creates the contract header (WSH, no amounts), the contract parties, the contract value and the awarded BOQ lines (CON), binds the frozen tender baseline sets to the contract, closes the other bidders and advances the stage | One transaction, no system actor, no half-awarded state |
-| D11 | Late bids are refused. Bid validity, bid bond percentage and bond validity are per-tender settings with no built-in constant | Abu Dhabi 10.15 A6. The research found no single private-sector value (section 3) |
+| D11 | Late bids are refused. In a `subcontract` tender a bid received on time but typed late is not a late bid (section 4.5). Bid validity, bid bond percentage and bond validity are per-tender settings with no built-in constant | Abu Dhabi 10.15 A6. The research found no single private-sector value (section 3) |
 
 ## 1. Scope
 
@@ -31,7 +38,8 @@ The owner's words (L-049): "tender is basically the second stage in any project.
 
 - The stage model and its gate (section 2).
 - Tenders of the three kinds, the package, invitations, a pre-bid meeting record, clarifications, addenda with acknowledgement, bid submission, sealed bids and the opening record, bid bond metadata, technical and commercial comparison with normalisation, the recommendation, the owner's approval, award and the outcome notices (sections 4 to 9).
-- A bidder portal limited to one tender (`/v1/me/tender-invitations` and the tender routes).
+- A bidder portal limited to one tender (`/v1/me/tender-invitations` and the tender routes), for `main_contract` and `mep_contract` tenders.
+- For `subcontract` tenders, the runner's entry of the bids received (sections 4.5 and 7.1).
 
 ### 1.2 Deferred or owned elsewhere
 
@@ -43,7 +51,7 @@ The owner's words (L-049): "tender is basically the second stage in any project.
 | Nominated subcontractor tenders run by the client | Owner question m | Not R1. Until the owner answers, nominated subcontract prices stay hidden from the client (HANDOVER question m) |
 | Bid bond register with expiry alerts | Spec 05 BP-14.1.1a | R2. R1 stores the bond metadata of each bid |
 | Public read-out of prices at opening | Government clients | Not R1. Open question Q-T3 |
-| Electronic bid submission by email or paper | none | Out of scope. A bidder submits through the platform |
+| Electronic bid submission by email or paper | none | Out of scope for `main_contract` and `mep_contract` tenders: a bidder submits through the platform. For `subcontract` tenders the runner enters what arrived |
 
 ### 1.3 Non-goals
 
@@ -161,7 +169,7 @@ Every claim is **VERIFIED official** (the text was read), **INDUSTRY source** or
 
 - `opening_mode` is `committee_only` (Abu Dhabi and private practice) or `public_readout` (Dubai government style). R1 builds `committee_only`. `public_readout` is Q-T3, because it reads prices to bidders and the leader's ruling says bidders never see each other's bids.
 - A client profile sets the grievance window, the reasons-on-request period, the bond cap and the retention period. R1 stores them as tender settings and enforces none of them by law.
-- Late bids are refused. A later release can add a reasoned committee decision.
+- Late bids are refused. A later release can add a reasoned committee decision. For `subcontract` tenders, section 4.5 says how a bid received late is recorded.
 
 ## 4. Data model
 
@@ -184,6 +192,8 @@ Every claim is **VERIFIED official** (the text was read), **INDUSTRY source** or
 | Invited bidder | **`pm_bidder`** (new) | `app.tenant_id`, `app.project_id`, `app.tender_id`, `app.party_org_id` (the bidder organisation), `app.principal_kind = 'bidder'` | Only the tables below, only its own tender and organisation |
 | Awarded winner | `pm_app` | As a participant from the award transaction on | Normal participant access, plus its own bid |
 
+A `subcontract` tender has no invited-bidder identity: the resolver refuses its kind, so every bidder request on it answers `404 NOT_FOUND`.
+
 The resolver sets `app.tender_id` for a bidder only after it finds an **active** `tender_invitations` row for the caller's organisation and the tender in the path. A request header or body value is never trusted, the same trust model as `app.project_id`.
 
 **Why a separate role.** A WSH table is "visible within the project". A bidder inside the project would read the drawing register, the contract headers and every other project-visible row. A policy that filters bidders out has to be added to every table, and one missed table is a leak. The role `pm_bidder` has `GRANT SELECT` only on the tender tables in section 4.3 and nothing else. A fitness test runs as `pm_bidder` against **every table in the registry** and asserts zero rows or a permission error, so a new project table cannot reach a bidder by accident.
@@ -197,7 +207,7 @@ The resolver sets `app.tender_id` for a bidder only after it finds an **active**
 - **The resolver** (`resolveBidderPrincipal`) is also a registered `SECURITY DEFINER` function. It reads the tenant from the transaction setting, takes the tender id from the path, and checks for an active `tender_invitations` row for the caller's organisation. Only if it finds one does the request open its transaction with `SET LOCAL ROLE pm_bidder` and set `app.project_id`, `app.tender_id`, `app.party_org_id` and `app.principal_kind` with `set_config(name, value, true)`. `SET LOCAL ROLE` and `set_config(..., true)` end with the transaction, so a transaction-pooled connection (the Neon pooler, HANDOVER) never carries the role to another request. A request that fails the check never leaves `pm_app` and gets `404 NOT_FOUND`.
 - **Outcome mode (F2).** The resolver has a second mode, used only by `GET .../outcome` and by the tender list. When the caller's organisation has a **closed** invitation and a `tender_outcome_notices` row for it, the resolver sets `app.principal_kind = 'bidder_outcome'` (not `'bidder'`) and the same `SET LOCAL ROLE pm_bidder`. Every `pm_bidder` policy requires `principal_kind = 'bidder'` **and** an active invitation, **except** the policy on `tender_outcome_notices`, which accepts either kind and the caller's own organisation. An outcome principal therefore reads that one table and nothing else, and the policy service's `bidder` ceiling for it is `tender_invitation:view` only. A closed invitation in any other mode returns `404 NOT_FOUND`.
 - **How `tenders_for_user()` lists closed tenders.** It returns one row per invitation of the user's organisation: `invitationId`, `tenderId`, `projectId`, `title` and a `state` of `active` or `closed`. For a closed one it also returns the outcome label (`awarded` or `not_successful`) and nothing else (no bid, no names, no amounts). The tender picker shows closed tenders in a separate "Outcomes" list that links only to the outcome notice. The demo covers it (section 11).
-- **Onboarding** (the tenant onboarding design): a new invitation kind `tender_guest`, and a new organisation `access_mode = 'tender_guest'`, are set when the runner invites an organisation that has no standing in the tenant. They mean "may sign in and see only its own tender invitations". At award the winner's organisation moves from `tender_guest` to a participant appointment (section 4.9). For the losers, `tender_guest` stays and the invitation closes, so they keep only their outcome notice.
+- **Onboarding** (the tenant onboarding design; not for `subcontract` tenders, whose invited companies are `record_only`): a new invitation kind `tender_guest`, and a new organisation `access_mode = 'tender_guest'`, are set when the runner invites an organisation that has no standing in the tenant. They mean "may sign in and see only its own tender invitations". At award the winner's organisation moves from `tender_guest` to a participant appointment (section 4.9). For the losers, `tender_guest` stays and the invitation closes, so they keep only their outcome notice.
 - **Own rows only.** A bidder reads only its **own** `organisations` row and the `users` rows of its own organisation. It reads no other organisation or user row of the tenant (a `pm_bidder` policy on both, `org_id = app.party_org_id`), so the host's directory is never exposed.
 - **Policy ceiling.** The policy service evaluates the principal kind `bidder` against the party class **`bidder`**, whose ceiling is exactly: `tender_package:view`, `tender_invitation:view` and `edit`, `tender_clarification:view` and `create`, `tender_addendum:view` and `edit`, `tender_bid:create`, `edit`, `submit` and `withdraw` (section 13.3). Every other resource is refused for this principal with `403 FORBIDDEN`, as a second wall behind the missing grants.
 
@@ -320,9 +330,9 @@ Constraints: `UNIQUE (tenant_id, project_id, ref) WHERE ref IS NOT NULL`, `UNIQU
 - A tender that spans disciplines holds several baseline sets and one `tender_issues` row.
 - **A main contractor's subcontract tender** uses the same tables with `kind = 'subcontract'`. The package items are drawings and documents from the same register that the main contractor already reads as a participant. The main contractor needs read access (A3 and A4 apply). The PMC or consultant cannot see the subcontract tender, because it has no `tender_party` row (D5).
 
-**`tender_invitations`** (TND): `bidder_org_id` (an `organisations` row of the host tenant, a guest), `status` (`invited`, `acknowledged`, `declined`, `lapsed`, `withdrawn_by_runner`), `access_state` (`active`, `closed`), `invited_by`, `invited_at`, `responded_at`, `decline_reason`, `bid_contact_user_id` (the person who will become the first administrator if the bidder wins). Unique `(tenant_id, tender_id, bidder_org_id)`.
+**`tender_invitations`** (TND): `bidder_org_id` (an `organisations` row of the host tenant, a guest), `status` (`invited`, `acknowledged`, `declined`, `lapsed`, `withdrawn_by_runner`), `access_state` (`active`, `closed`), `invited_by`, `invited_at`, `responded_at`, `decline_reason`, `bid_contact_user_id` (the person who will become the first administrator if the bidder wins; always NULL for a `subcontract` tender, with a CHECK or trigger that enforces it). Unique `(tenant_id, tender_id, bidder_org_id)`.
 
-- The runner invites organisations. A bidder organisation that has no users yet gets the invitation flow of spec 01 §5.5 (the organisation and users are rows in the host tenant, L-043).
+- The runner invites organisations. For `main_contract` and `mep_contract`, a bidder organisation that has no users yet gets the invitation flow of spec 01 §5.5 (the organisation and users are rows in the host tenant, L-043). For `subcontract`, the runner names a `record_only` organisation: no user, no invitation flow, nothing sent. Its invitation stays `active` until the runner records that the company declined.
 - A user of the bidder organisation sees only invitations addressed to its organisation (`pm_bidder` policy).
 - **One organisation can bid once per tender.** A joint venture bids as one organisation of type `jv` (ADR-0005 Amendment 3).
 - A guest organisation **never sees which other organisations were invited.** The runner sees them all.
@@ -332,6 +342,21 @@ Constraints: `UNIQUE (tenant_id, project_id, ref) WHERE ref IS NOT NULL`, `UNIQU
 **`tender_criteria`** (TND): `kind` (`technical`, `commercial`), `label_en`, `label_ar`, `max_score`, `weight_pct`, `is_pass_fail`, `sort`. They are fixed at issue and change only by addendum (Federal Art. 22: only the announced criteria).
 
 ### 4.5 Bids
+
+**Subcontract tenders (L-061).** The runner types each bid received, so the steps below that a bidder takes are taken by the runner, with these differences:
+
+- There is no draft and no read-back. One entry is one complete version, validated and sealed in the same request, and `TenderSeal.readOwn` is never used. The runner sees line errors before the version is sealed, and afterwards only that the bid was received. A correction is a new version.
+- **Receipt.** With every entry the runner states when the company's bid or withdrawal was received (`receivedAt`), the channel (`email`, `hand`, `courier`, `other`), who received it, and attaches the original (`422 BID_ORIGINAL_MISSING`). `receivedAt` may not be later than the database clock (`422 RECEIPT_TIME_IN_FUTURE`).
+- **Received on time, entered after the deadline.** It is accepted until the opening. The runner gives a reason (`422 LATE_ENTRY_REASON_REQUIRED`). The entry is marked entered late, written to the audit chain (`bid.entered_late`) and listed in the opening record.
+- **Received after the deadline.** It is recorded as late (`bid.received_late`), with a reason, and is not refused. Only the receipt and the sealed original are kept. No content is typed, no envelope is written, the original is never opened, and it stays out of the evaluation and of the `min_bidders` count. It does not replace or withdraw a version received on time. The opening record lists it as late.
+- **After the opening** nothing can be entered or changed (`422 TENDER_ALREADY_OPENED`). "The opening" is the first one: in `two_envelope` mode, the technical opening.
+- **The bid that counts** is the on-time version with the latest `receivedAt`. Between equal times, the later entry counts.
+- **What the seal can and cannot do.** The runner who types a bid knows its content, and so knows every bid entered. The seal does not protect against the runner. It protects against other readers, and against a change to an entered version: a change is a new version, and every version is kept. The runner could still enter a new version before the opening with a false receipt time. The controls are the attached original, the reason, the audit chain and the list in the opening record.
+- The write goes through a definer of its own, `seal_received_bid`, owned by `pm_seal` and callable by `pm_app`. It takes the invitation and the receipt facts, and takes the `tenders` row lock. It then checks in SQL that the tender is `subcontract` and `issued` or `closed` (so not yet opened and not cancelled), that the caller holds `runner` on it, that the invitation is active, and that `receivedAt` is not in the future. It decides from the database clock and `bid_deadline` whether the receipt is late or the entry is late, never from a flag the caller sends. It inserts one `bid_receipts` row. For a bid received on time it also seals the envelopes, with the same serial number rule as `seal_bid_envelope` (serial numbers follow the order of entry). It joins the registered definer functions of this section, with the same policies and mutation tests. `seal_bid_envelope` itself stays closed to `pm_app`.
+- The audit event `bid.submitted` names who typed each version, in the same transaction. There is no receipt to give a bidder.
+- **`bid_receipts`** (TND, insert only): `invitation_id`, `bid_id` (NULL for a receipt after the deadline), `action` (`bid`, `withdrawal`), `received_at`, `channel`, `received_by`, `original_file_id`, `entered_by`, `entered_at` (database clock), `entered_late`, `received_late`, `reason`. `pm_seal` inserts, `pm_app` reads, nobody updates or deletes. It holds no bid content.
+- `write_opened_rows` checks under the lock that the envelopes it is given are exactly the submitted ones. If an entry was made while the opening was decrypting, it fails and the retry includes that entry.
+- Sealed files are uploaded by the runner and nobody can download them before the opening.
 
 **Bid composition.** A bid has two envelopes, `technical` and `commercial`. In `single` mode both are opened at the same opening. A bid holds:
 
@@ -367,7 +392,7 @@ Constraints: `UNIQUE (tenant_id, project_id, ref) WHERE ref IS NOT NULL`, `UNIQU
 | `state` | `draft`, `submitted`, `withdrawn`, `opened` |
 | `opened_at` | |
 
-**Grants and policies for `pm_seal` (F1).** `pm_seal` is a **definer-owner role, not a login role and not a role any request switches to.** There is **no second `SET LOCAL ROLE`**: a bidder request runs as `pm_bidder`, a host request as `pm_app`, and each calls one of the **two seal definers owned by `pm_seal`** (`seal_bid_envelope` and `write_opened_rows`, two of the six registered `SECURITY DEFINER` functions of this design, listed below). The function runs with `pm_seal`'s privileges for its own statements only. Both seal definers read the tenant and the tender from the transaction settings (`app.tenant_id`, `app.tender_id`), take no tenant argument, pin `search_path`, and have `EXECUTE` revoked from `PUBLIC` (ADR-0016 condition h is the pattern; ruling R10: **no new FORCE exception**, so every table below keeps `FORCE ROW LEVEL SECURITY` and `pm_seal` is subject to a policy on each).
+**Grants and policies for `pm_seal` (F1).** `pm_seal` is a **definer-owner role, not a login role and not a role any request switches to.** There is **no second `SET LOCAL ROLE`**: a bidder request runs as `pm_bidder`, a host request as `pm_app`, and each calls one of the **seal definers owned by `pm_seal`** (`seal_bid_envelope`, `write_opened_rows` and, for `subcontract` tenders, `seal_received_bid`, all registered `SECURITY DEFINER` functions of this design, listed below). The function runs with `pm_seal`'s privileges for its own statements only. Both seal definers read the tenant and the tender from the transaction settings (`app.tenant_id`, `app.tender_id`), take no tenant argument, pin `search_path`, and have `EXECUTE` revoked from `PUBLIC` (ADR-0016 condition h is the pattern; ruling R10: **no new FORCE exception**, so every table below keeps `FORCE ROW LEVEL SECURITY` and `pm_seal` is subject to a policy on each).
 
 | Table | `pm_app` | `pm_bidder` | `pm_seal` (policy `TO pm_seal`: tenant and tender predicates only) |
 | --- | --- | --- | --- |
@@ -380,7 +405,7 @@ Constraints: `UNIQUE (tenant_id, project_id, ref) WHERE ref IS NOT NULL`, `UNIQU
 | `bid_envelopes` (state columns) | `SELECT` (metadata columns) | none | `UPDATE (state, opened_at)`, so `write_opened_rows` can move envelopes to `opened`. Same `TO pm_seal` policy as above |
 | `tender_opening_confirmations` | `SELECT`, and the module's writes | none | **`SELECT` only**, so `write_opened_rows` can count the quorum and check the different-roles rule. Policy `TO pm_seal`: tenant and tender predicates only |
 | `tender_party` | members read only | none | **`SELECT` only**, for the different-roles check of the quorum. Policy `TO pm_seal`: tenant and tender predicates only |
-| `tender_invitations` | `SELECT`, and the module's writes | own row | **`SELECT` only**, so `seal_bid_envelope` can find the active, acknowledged invitation. Policy `TO pm_seal`: tenant and tender predicates, plus `bidder_org_id = app.party_org_id` |
+| `tender_invitations` | `SELECT`, and the module's writes | own row | **`SELECT` only**, so `seal_bid_envelope` can find the active, acknowledged invitation. Policy `TO pm_seal`: tenant and tender predicates, plus `bidder_org_id = app.party_org_id`. For a `subcontract` tender the runner is the caller, so a second policy has the tenant and tender predicates only (the same for every `pm_seal` write on `bids` and `bid_envelopes` that names the bidder) |
 | `tender_addendum_acks` | `SELECT`, and the module's writes | own rows | **`SELECT` only**, so `seal_bid_envelope` can refuse a submit while an acknowledgement is pending. Policy `TO pm_seal`: tenant and tender predicates, plus `bidder_org_id = app.party_org_id` |
 | `tender_evaluations` | `SELECT`, and the module's writes | none | **`SELECT` only**, so `write_opened_rows` can see that the technical evaluation was approved. The per-bid technical result is `bids.disposition = 'qualified'` (readable above). Policy `TO pm_seal`: tenant and tender predicates only |
 | `tender_collusion_signals` (new, class TND) | `SELECT` | none | `INSERT` only: the identical-file-hash flags written at opening (section 4.6). Policy `TO pm_seal`: tenant and tender predicates only |
@@ -410,7 +435,7 @@ The two definers:
 
 Every table in these two lists has a `TO pm_seal` policy with the tenant and tender predicates only (the invitation and acknowledgement tables add the `app.party_org_id` equality).
 
-`is_tender_member`, `tender_set_party`, `seal_bid_envelope`, `write_opened_rows`, `resolveBidderPrincipal` and `tenders_for_user` are **entries in the fitness registry's list of definer functions** (pinned `search_path`, `EXECUTE` revoked from `PUBLIC`, no tenant argument, owner role named). **Mutation tests:** drop the deadline check from `seal_bid_envelope` and AC-6 fails; drop the status check from `write_opened_rows` and IS-4 fails; grant `EXECUTE` of either to the wrong role and the registry lint fails; remove `TO pm_seal` from a policy and the registry lint fails; make a definer accept a tenant argument and the lint fails; remove the `FOR UPDATE` lock from `seal_bid_envelope` and a concurrent double-submit test fails (two bids receive the same `serial_no`); **swap `clock_timestamp()` for `now()` (or `statement_timestamp()`) in `seal_bid_envelope` and a lock-delayed submit test fails** (the test holds the tender lock from another transaction past the deadline, starts a submit before it, and expects `BID_DEADLINE_PASSED`); **drop the `tenders` transition trigger and a `pm_app` update of `tenders.status` to `opened` succeeds, a `pm_app` insert of a tender with `status = 'opened'` succeeds (the insert path), and a `pm_app` move of an `opened` tender back to `issued` succeeds (the move out of an opened status), so each test that expects a refusal fails; drop the child-insert trigger and IS-4 fails**; **remove the `app.workflow_closing_instance` check and a `pm_app` update of `bids.disposition` to `awarded` outside the award hook succeeds, so the test fails**; remove the shared lock from the closing tick and a tick-versus-submit race test fails (the tender closes with a bid inserted after the deadline); remove a `TO <owner>` policy from any of the six definers' tables, **remove any `TO pm_seal` policy, or add a table read to a definer body that has no policy for its owner, and the registry lint fails** (the lint parses each definer body for table names and compares them with the read and write sets declared above).
+`is_tender_member`, `tender_set_party`, `seal_bid_envelope`, `seal_received_bid`, `write_opened_rows`, `resolveBidderPrincipal` and `tenders_for_user` are **entries in the fitness registry's list of definer functions** (pinned `search_path`, `EXECUTE` revoked from `PUBLIC`, no tenant argument, owner role named). **Mutation tests:** drop the deadline check from `seal_bid_envelope` and AC-6 fails; drop the status check from `write_opened_rows` and IS-4 fails; grant `EXECUTE` of either to the wrong role and the registry lint fails; remove `TO pm_seal` from a policy and the registry lint fails; make a definer accept a tenant argument and the lint fails; remove the `FOR UPDATE` lock from `seal_bid_envelope` and a concurrent double-submit test fails (two bids receive the same `serial_no`); **swap `clock_timestamp()` for `now()` (or `statement_timestamp()`) in `seal_bid_envelope` and a lock-delayed submit test fails** (the test holds the tender lock from another transaction past the deadline, starts a submit before it, and expects `BID_DEADLINE_PASSED`); **drop the `tenders` transition trigger and a `pm_app` update of `tenders.status` to `opened` succeeds, a `pm_app` insert of a tender with `status = 'opened'` succeeds (the insert path), and a `pm_app` move of an `opened` tender back to `issued` succeeds (the move out of an opened status), so each test that expects a refusal fails; drop the child-insert trigger and IS-4 fails**; **remove the `app.workflow_closing_instance` check and a `pm_app` update of `bids.disposition` to `awarded` outside the award hook succeeds, so the test fails**; remove the shared lock from the closing tick and a tick-versus-submit race test fails (the tender closes with a bid inserted after the deadline); remove a `TO <owner>` policy from any of the six definers' tables, **remove any `TO pm_seal` policy, or add a table read to a definer body that has no policy for its owner, and the registry lint fails** (the lint parses each definer body for table names and compares them with the read and write sets declared above).
 
 **Files in a bid.** A bidder attaches files through the ADR-0007 pipeline with `sealed = true`:
 
@@ -427,7 +452,7 @@ Every table in these two lists has a `TO pm_seal` policy with the tenant and ten
 
 **Bid security.** The bidder gives the bond's type (`bond`, `cheque`, `cash`), issuing bank, reference, amount and valid-until in the commercial envelope. At opening they become a `bid_securities` row (CON(tender)). The runner records the check as part of the opening record (valid, expired, missing). R1 does not hold the bond document as a register entry (spec 05 R2).
 
-**Withdrawal and replacement.** Before the deadline a bidder can withdraw and replace its bid. Each replacement is a new envelope version for the same bid. The latest `submitted` one is the bid. Earlier ciphertexts are kept (not deleted) until the retention period.
+**Withdrawal and replacement.** Before the deadline a bidder can withdraw and replace its bid (for a `subcontract` tender, the runner records either one when the company asks, under the receipt rules above). Each replacement is a new envelope version for the same bid. The latest `submitted` one is the bid. Earlier ciphertexts are kept (not deleted) until the retention period.
 
 ### 4.6 Sealing, the opening and the opening record
 
@@ -458,6 +483,7 @@ The unwrap callers are therefore **only** `TenderSeal.open` (host, at opening) a
 
 - `serial_no`, `received_at`, `envelope_kind`, `documents_complete` (every required document present), `bond_status` (`valid`, `expired`, `missing`, `not_required`), `unpriced_item_count`, `reservation_count` (qualifications flagged `reservation`), `disposition` (`accepted`, `disqualified_incomplete`) with `reason`.
 - Commercial: `total_minor` in figures (the words are produced by the document job), `currency`.
+- For a `subcontract` tender the record also lists every bid or withdrawal that was **entered late** (serial number, time received, channel, who received it, time entered, who entered it, reason) and every one **received late** (company, time received, reason, no content). `received_at` of an entry is the time the runner stated.
 - The record is signed off by the quorum, rendered as a document by an ADR-0017 job (template `tender_opening_record`, `commercialScope: tender`, request RQ-9), and stored under the tender. **The bidder's company name is on the record**, because the runner and the employer need it. It is never visible to other bidders.
 
 **Residual risk, stated plainly.** The design stops every application path and every `pm_app` SQL path. Someone with **both** database superuser rights (able to run as the owner of the seal definers or to disable the triggers) and the right to call `unwrap` on the key provider could still decrypt early. That is a platform operator with production access, not a host administrator. Controls: the key provider restricts use of the tender key to the application's identity; every `unwrap` is in the provider's audit trail and in ours; where the provider supports a date condition on key use (for example a `aws:CurrentTime` condition in an AWS KMS key policy, UNVERIFIED for key policies, check at adapter time) the adapter sets it to the deadline; the threat model gets a new item (request RQ-10). A host that runs its own database (owner question g) gets the same guarantee against its staff only as far as the key provider is outside their control.
@@ -466,7 +492,7 @@ The unwrap callers are therefore **only** `TenderSeal.open` (host, at opening) a
 
 ### 4.7 Clarifications and addenda
 
-**Questions.** `tender_questions` (TND): `bidder_org_id`, `body`, `lang`, `status` (`asked`, `answered`, `withdrawn`, `rejected_out_of_scope`), `item_ref` (an optional `tender_issue_item_id`), `published_qa_id` NULL, `asked_at`. Visible to the asker (`pm_bidder`) and to host `tender_party` members. **Asking is allowed until `clarification_deadline`** (`422 CLARIFICATION_WINDOW_CLOSED`).
+**Questions.** `tender_questions` (TND): `bidder_org_id`, `body`, `lang`, `status` (`asked`, `answered`, `withdrawn`, `rejected_out_of_scope`), `item_ref` (an optional `tender_issue_item_id`), `published_qa_id` NULL, `asked_at`. Visible to the asker (`pm_bidder`) and to host `tender_party` members. A `subcontract` tender has no rows here: the runner takes questions outside the app and records an answer straight as a published Q&A. **Asking is allowed until `clarification_deadline`** (`422 CLARIFICATION_WINDOW_CLOSED`).
 
 **Published Q&A.** `tender_published_qas` (TND): `ref` (`QA-...`), `question_text` (the runner's **edited** wording with any identifying details removed), `answer_text`, `item_ref`, `published_at`, `published_by`, `answer_kind` (`clarification`, `addendum_required`), `addendum_id` NULL. **There is no column that names or links to the asker.** The only link is `tender_questions.published_qa_id`, readable by the asker and the host. Every bidder reads every published Q&A.
 
@@ -482,7 +508,9 @@ The unwrap callers are therefore **only** `TenderSeal.open` (host, at opening) a
 4. Marks every submitted bid with `issue_no_basis < current_issue_no` as `stale_basis`.
 5. Publishes `tender.addendum_issued` and plans notifications to all bidders (section 8.3).
 
-**Acknowledgement.** `tender_addendum_acks` (TND): `addendum_id`, `bidder_org_id`, `status` (`pending`, `acknowledged`), `acknowledged_by`, `acknowledged_at`. **A bid cannot be submitted** while any addendum is `pending` for the bidder (`422 ADDENDUM_NOT_ACKNOWLEDGED`, with the addendum refs). A **stale** submitted bid is flagged and the bidder gets a warning. It must either re-submit or **re-confirm** (acknowledge, state that the bid stands, no new content) before the deadline. An unconfirmed stale bid at the deadline is opened with the flag `stale_basis`, and the evaluator must clear or disqualify it. The system warns the runner when an addendum is issued within `addendum_min_days` of the deadline (a tenant setting, no built-in value) and offers to extend, as Federal Art. 19(3) requires "when needed".
+For a `subcontract` tender, step 3 writes no rows and nothing is sent. The runner sends the addendum outside the app. A bid entered against an older issue is flagged `stale_basis` until the runner enters a new version, or the evaluator clears or disqualifies it.
+
+**Acknowledgement** (not for `subcontract` tenders). `tender_addendum_acks` (TND): `addendum_id`, `bidder_org_id`, `status` (`pending`, `acknowledged`), `acknowledged_by`, `acknowledged_at`. **A bid cannot be submitted** while any addendum is `pending` for the bidder (`422 ADDENDUM_NOT_ACKNOWLEDGED`, with the addendum refs). A **stale** submitted bid is flagged and the bidder gets a warning. It must either re-submit or **re-confirm** (acknowledge, state that the bid stands, no new content) before the deadline. An unconfirmed stale bid at the deadline is opened with the flag `stale_basis`, and the evaluator must clear or disqualify it. The system warns the runner when an addendum is issued within `addendum_min_days` of the deadline (a tenant setting, no built-in value) and offers to extend, as Federal Art. 19(3) requires "when needed".
 
 ### 4.8 Comparison
 
@@ -504,7 +532,7 @@ The unwrap callers are therefore **only** `TenderSeal.open` (host, at opening) a
 - `weighted`: `technical_score_pct × weight_technical + price_score_pct × weight_commercial`, with `price_score_pct = lowest_normalised / this_normalised × 100`. The method and weights are in the tender documents (Federal Art. 22(4)-(5)). **The module does not apply a method the tender did not announce.**
 - Output is a ranking and the reasons, written to `tender_recommendation_commercial`. A human chooses the recommended bidder, which need not be rank 1 but then needs a reason (Dubai Art. 35 allows the next lowest "if more compliant" with a reasoned decision).
 
-**Bid clarification requests** (`bid_clarification_requests`, TND): evaluator question to one bidder, `body`, `answer_body`, `status`. The bidder can answer text and files, but **cannot change prices or quantities** through it. An answer that changes a price is refused by the evaluator as a new submission (`422 BID_CHANGE_AFTER_OPENING`). Government rules on negotiation (Dubai Arts. 35 and 36) are UNVERIFIED for private clients.
+**Bid clarification requests** (`bid_clarification_requests`, TND): evaluator question to one bidder, `body`, `answer_body`, `status`. The bidder can answer text and files (for a `subcontract` tender the runner records the answer it received), but **cannot change prices or quantities** through it. An answer that changes a price is refused by the evaluator as a new submission (`422 BID_CHANGE_AFTER_OPENING`). Government rules on negotiation (Dubai Arts. 35 and 36) are UNVERIFIED for private clients.
 
 **Evaluation report.** A document job (`tender_evaluation_report`, `commercialScope: tender`) renders the technical and commercial comparison for the employer. The file is CON(tender): only the commercial roles can read it. A version without prices is not produced in R1.
 
@@ -516,21 +544,21 @@ The unwrap callers are therefore **only** `TenderSeal.open` (host, at opening) a
 
 **Award execution.** The engine's `onClosed` handler, with outcome `approved`, runs `TenderAward.execute(tx, ...)` **inside the approving participant's transaction**. This matters: Amendment 4's contract trigger requires `app.participant_id` of a `developer`-class participant to create a `main` contract (`contract_stamp_creator`). A subcontract award runs in the contractor-side approver's transaction. Steps, all in one transaction:
 
-1. **Appoint the winner as a participant.** `Participants.appoint(tx, {orgId, partyType, appointedByParticipantId, contractedByParticipantId})` (spec 01 §5.5, a tenancy port). Type: `main_contractor` for `main_contract` and `mep_contract` (with an attribute `discipline_scope` for MEP), `domestic_subcontractor` for `subcontract`. The first administrator is the bid's `bid_contact_user_id`.
+1. **Appoint the winner as a participant.** `Participants.appoint(tx, {orgId, partyType, appointedByParticipantId, contractedByParticipantId})` (spec 01 §5.5, a tenancy port). Type: `main_contractor` for `main_contract` and `mep_contract` (with an attribute `discipline_scope` for MEP), `domestic_subcontractor` for `subcontract`. For the owner's two kinds the first administrator is the bid's `bid_contact_user_id`. A `subcontract` award appoints a `record_only` participant: no user and no administrator (L-061).
 2. **Create the contract header** (class WSH, **no amounts**): `kind` `main` for the owner's two kinds and `subcontract` for the third, with `contract_form`, `reference`, `title` from the tender and `parent_contract_id` for a subcontract. The header's `created_by_participant_id` is the approver (stamped by the trigger). See RQ-4 for the owner's MEP contract.
 3. **Create the contract parties.** Through the definer function `add_contract_party(...)`: `employer` and `contractor` (the two contracting participants), and the `engineer`, `pmc` and `pqs` rows copied from the tender's `tender_party` roles. A subcontract gets only employer (the main contractor) and contractor (the subcontractor).
 4. **Write the contract value** (CON(contract)): `tender_award_sum` (`contract_id`, `currency`, `awarded_total_minor`, `source_tender_id`, `source_bid_id`) and the winner's priced lines as `tender_award_boq_lines` (`contract_id`, `item_no`, `description`, `uom`, `quantity`, `rate_minor`, `amount_minor`). Spec 05's `boq` module reads them through its port in R2 (spec 05 P-09). The tender-scope rows stay where they are.
 5. **Bind the baseline.** `BaselineSets.bindToContract(tx, {contractId, setIds, role: 'contract_documents'})`: the frozen tender baseline sets become the contract baseline (PR #69 section 2.13.1). The priced BOQ is **not** a baseline file for non-parties: the set carries the quantities-only file, and the priced version is CON (PR #69 Q-14). Disputes later cite the **frozen sets and their hashes**.
 6. **Close the other bids and invitations.** Every other bid gets `disposition = 'unsuccessful'` (written in the approver's transaction, section 4.5) and its invitation's `access_state` becomes `closed`. The winner's invitation becomes `closed` too, because the winner now acts as a participant.
-7. **Create the outcome notices** (`tender_outcome_notices`, TND, one per bidder: `outcome` `awarded` or `not_successful`, `notice_text`, `created_at`).
+7. **Create the outcome notices** (none for a `subcontract` tender; `tender_outcome_notices`, TND, one per bidder: `outcome` `awarded` or `not_successful`, `notice_text`, `created_at`).
 8. **Advance the stage.** For a `main_contract` tender: `ProjectStages.advance(tx, 'award', {evidence})`. A `mep_contract` or `subcontract` award does not move the stage.
 9. **Publish** `tender.awarded` and `contract.created` (ids only).
 
-**What the winner gets.** It is a participant with the contract parties row. It can read the contract value and its own priced BOQ as a contract party. The winner reads no other bid.
+**What the winner gets.** It is a participant with the contract parties row. It can read the contract value and its own priced BOQ as a contract party. The winner reads no other bid. A subcontract winner has no login, so the main contractor holds its records.
 
-**What unsuccessful bidders keep.** They read their own outcome notice and nothing else from the tender. **Records are retained** by the host under the tender's retention setting: all bid ciphertext and rows, the opening record, the comparison, the recommendation, the engine instance and the audit trail. Nothing is deleted at award.
+**What unsuccessful bidders keep** (`main_contract` and `mep_contract`). They read their own outcome notice and nothing else from the tender. **Records are retained** by the host under the tender's retention setting: all bid ciphertext and rows, the opening record, the comparison, the recommendation, the engine instance and the audit trail. Nothing is deleted at award.
 
-**Notifying unsuccessful bidders** is an ADR-0015 notification class `tender.outcome` planned by the planner from the `tender.awarded` event. Plan-time authorisation uses `canView(recipient, tender_outcome_notice)`, which is a **narrow** rule (the notice is addressed to the recipient's organisation and exists). This works after access ends. A planner whose rule were "recipient can view the tender" would suppress the notice, because access closed in the same transaction. This is request RQ-8.
+**Notifying unsuccessful bidders** (never for `subcontract`) is an ADR-0015 notification class `tender.outcome` planned by the planner from the `tender.awarded` event. Plan-time authorisation uses `canView(recipient, tender_outcome_notice)`, which is a **narrow** rule (the notice is addressed to the recipient's organisation and exists). This works after access ends. A planner whose rule were "recipient can view the tender" would suppress the notice, because access closed in the same transaction. This is request RQ-8.
 
 **Cancel and re-tender.** The runner can cancel before award with a reason. The employer approves a cancellation when the tender is past `closed`. After cancellation no envelope can be opened (Federal Law 11/2023 Art. 21(1), which allows cancellation **before the submission deadline**). Cancelling a tender **after** it has closed is **our own rule for private clients**: it needs the employer's approval and a reason. Whether a government client may cancel after the deadline is UNVERIFIED (the Executive Regulations were not read). A re-tender is a **new** tender that refers to the old one (`supersedes_tender_id`, a nullable column on `tenders`). Bidders get a fresh invitation.
 
@@ -549,7 +577,7 @@ The unwrap callers are therefore **only** `TenderSeal.open` (host, at opening) a
 ### 4.11 Concurrency and idempotency
 
 - **One row lock per tender, taken first by every writer of tender state.** Issue, addendum issue, **cancel, evaluation start, recommendation and the engine decision**, bid save-draft, submit, replace, withdraw and reconfirm (every `seal_bid_envelope` action), the tick close, opening confirmation, `write_opened_rows` and award all take `SELECT ... FOR UPDATE` on the `tenders` row **first**, before any child row. Both templates, `tender_award` and `tender_technical_qualification`, register **`lockRecord` returning the `tenders` row lock** (ADR-0014 D8: lock (1) on every path), so the order is always **tender, then instance, then step**. Two requests on one tender therefore serialise.
-- **Submit against the deadline: one clock, the database's.** The expensive work happens **before** any lock: the application encrypts the envelope and parses and validates the BOQ (at upload and again in memory when the bidder presses submit). Then `seal_bid_envelope` takes the `tenders` row lock, reads `clock_timestamp()` and checks it is before `bid_deadline` **in that same transaction**, and inserts. The closing tick takes the **same** lock, so **whichever transaction holds the lock first wins**: a submit that gets the lock after the deadline gets `422 BID_DEADLINE_PASSED`, and a tick that gets it first closes the tender. There is no "in flight" state, no request-start timestamp and no grace period. `received_at` is `clock_timestamp()` read under the lock (not `now()` or `statement_timestamp()`, which are fixed at the start of the transaction or statement and would let a lock-delayed submit through). The UI warns the bidder as the deadline approaches and states that the server clock decides.
+- **Submit against the deadline: one clock, the database's** (bidder tenders; a `subcontract` entry follows the receipt rules of section 4.5). The expensive work happens **before** any lock: the application encrypts the envelope and parses and validates the BOQ (at upload and again in memory when the bidder presses submit). Then `seal_bid_envelope` takes the `tenders` row lock, reads `clock_timestamp()` and checks it is before `bid_deadline` **in that same transaction**, and inserts. The closing tick takes the **same** lock, so **whichever transaction holds the lock first wins**: a submit that gets the lock after the deadline gets `422 BID_DEADLINE_PASSED`, and a tick that gets it first closes the tender. There is no "in flight" state, no request-start timestamp and no grace period. `received_at` is `clock_timestamp()` read under the lock (not `now()` or `statement_timestamp()`, which are fixed at the start of the transaction or statement and would let a lock-delayed submit through). The UI warns the bidder as the deadline approaches and states that the server clock decides.
 - **Submit against an addendum.** An addendum takes the lock, so a submit either commits before it (and is flagged `stale_basis`) or after it (and is refused `ADDENDUM_NOT_ACKNOWLEDGED`). It never commits against a half-issued package.
 - **Serial numbers** are assigned under the same lock, so two bids never get one `serial_no`.
 - **Opening.** `POST .../openings` for an envelope kind that is already `opened` returns `422 OPENING_ALREADY_DONE`. A second confirmation by the same user is idempotent (the unique key is `(opening_id, user_id)`). The confirmation that reaches the quorum runs `TenderSeal.open` and `write_opened_rows` in **their own transaction** under the lock. A concurrent confirmation waits, finds the opening done, and returns the same record. **If `TenderSeal.open` fails** (a key-provider outage, a failed unwrap), the transaction rolls back, **no opened row is written**, the opening stays `awaiting_quorum` with its confirmations kept, `pm.tender.opening_attempts_total{result="failed"}` counts it, and the next confirmation or `POST .../openings/{openingId}/retry` runs it again. Nothing is half-opened.
@@ -594,16 +622,16 @@ stateDiagram-v2
 
 ### 5.2 Bid
 
-The **`status`** column is seal-only: `draft` to `submitted` (before the deadline) to `opened` (at opening), and `draft` or `submitted` to `withdrawn` before the deadline. After the deadline a bid cannot be withdrawn by the bidder (forfeiture rules belong to the bond, spec 05). The **`disposition`** column, written by `pm_app` and only on an `opened` bid, runs `qualified` or `disqualified`, then `ranked`, then `awarded` or `unsuccessful`. The two columns never share a writer.
+The **`status`** column is seal-only: `draft` to `submitted` (before the deadline; a `subcontract` entry, until the opening) to `opened` (at opening), and `draft` or `submitted` to `withdrawn` before the deadline. After the deadline a bid cannot be withdrawn by the bidder (forfeiture rules belong to the bond, spec 05). The **`disposition`** column, written by `pm_app` and only on an `opened` bid, runs `qualified` or `disqualified`, then `ranked`, then `awarded` or `unsuccessful`. The two columns never share a writer.
 
 | Transition | Guard |
 | --- | --- |
-| draft to submitted | Invitation active and `acknowledged` (`BIDDER_NOT_ELIGIBLE`); `clock_timestamp() < bid_deadline`, read after the tender lock is held (`BID_DEADLINE_PASSED`); no pending addendum ack (`ADDENDUM_NOT_ACKNOWLEDGED`); BOQ complete and quantities unchanged (`BID_INCOMPLETE`, `BID_QUANTITIES_ALTERED`); required bond details present when `bid_security_required` (`BID_SECURITY_MISSING`) |
-| submitted to withdrawn or replaced | Before the deadline |
+| draft to submitted | Invitation active and `acknowledged` (`BIDDER_NOT_ELIGIBLE`; a `subcontract` entry goes straight to `submitted`, needs only an active invitation and skips the addendum check); `clock_timestamp() < bid_deadline`, read after the tender lock is held (`BID_DEADLINE_PASSED`; for a `subcontract` entry the guard is instead that the tender is not yet opened and `receivedAt` is not after the deadline, section 4.5); no pending addendum ack (`ADDENDUM_NOT_ACKNOWLEDGED`); BOQ complete and quantities unchanged (`BID_INCOMPLETE`, `BID_QUANTITIES_ALTERED`); required bond details present when `bid_security_required` (`BID_SECURITY_MISSING`) |
+| submitted to withdrawn or replaced | Before the deadline. For a `subcontract` entry: received on time, recorded before the opening |
 
 ### 5.3 Invitation, question and addendum acknowledgement
 
-- **Invitation:** `invited` to `acknowledged` or `declined` or `lapsed` (at the deadline with no response). `access_state` is `active` until award or cancel, then `closed`.
+- **Invitation:** `invited` to `acknowledged` or `declined` or `lapsed` (at the deadline with no response; for a `subcontract` tender the runner records `declined`, and `lapsed` means no bid was received on time. The tick does not mark it at the deadline: the first opening does). `access_state` is `active` until award or cancel, then `closed`.
 - **Question:** `asked` to `answered` (published) or `rejected_out_of_scope` (with a reason shown to the asker only) or `withdrawn`.
 - **Addendum acknowledgement:** `pending` to `acknowledged`.
 
@@ -649,9 +677,12 @@ Conventions: `docs/api/conventions.md`. Project routes sit under `/v1/projects/{
 | `POST /tenders/{tenderId}/bids/{bidId}/normalisations` | `tender_price:edit` | CON(tender) |
 | `POST /tenders/{tenderId}/bids/{bidId}/clarification-requests` | `tender_evaluation:create` | |
 | `POST /tenders/{tenderId}/recommendation` | `tender_award:recommend` | Starts the `tender_award` instance. Decisions use the engine route `POST /v1/projects/{projectId}/workflow/steps/{stepId}/decisions` |
+| `POST /tenders/{tenderId}/invitations/{invitationId}/bid`, `.../bid/files`, `.../bid/withdraw` | `tender_bid:create`, `withdraw` | `subcontract` tenders only, runner only. Enters or withdraws a bid received, with `receivedAt`, channel, `receivedBy`, the original and, after the deadline, a reason (section 4.5); a repeat of the first is a new version. The catalogue gives these actions to the bidder alone today (section 13.3) |
 | `GET /stage`, `POST /stage/reopen` | `project_stage:view`, `reopen` | Section 2.1. `advance` is a port, not a route |
 
 ### 7.2 Bidder side (`pm_bidder`)
+
+These routes serve `main_contract` and `mep_contract` tenders. A `subcontract` tender answers `404 NOT_FOUND` on all of them.
 
 | Route | Permission (class `bidder`) | Notes |
 | --- | --- | --- |
@@ -682,7 +713,11 @@ All `422` unless stated. `409` is used only for `STALE_VERSION`, `STEP_NOT_OPEN`
 | `TENDER_NOT_OPEN_FOR_BIDS` | 422 | Tender is not open for bids | Status is not `issued` |
 | `TENDER_CANCELLED` | 422 | Tender was cancelled | No opening or bid action after cancellation |
 | `BIDDER_NOT_ELIGIBLE` | 422 | Bidder cannot bid on this tender | Invitation not active or not acknowledged |
-| `BID_DEADLINE_PASSED` | 422 | Bid deadline has passed | Judged by `clock_timestamp()` read after the tender lock is held, in the same transaction as the write. A request that arrived before the deadline but got the lock after it is refused |
+| `BID_DEADLINE_PASSED` | 422 | Bid deadline has passed | Judged by `clock_timestamp()` read after the tender lock is held, in the same transaction as the write. A request that arrived before the deadline but got the lock after it is refused. Not used for `subcontract` entries |
+| `RECEIPT_TIME_IN_FUTURE` | 422 | Time of receipt is in the future | A `subcontract` entry with `receivedAt` after the database clock |
+| `LATE_ENTRY_REASON_REQUIRED` | 422 | A reason is needed | A `subcontract` entry or receipt made after the deadline without a reason |
+| `BID_ORIGINAL_MISSING` | 422 | The original is not attached | A `subcontract` entry without the company's original |
+| `TENDER_ALREADY_OPENED` | 422 | Bids have been opened | A `subcontract` entry or withdrawal after the first opening |
 | `BID_SEALED` | 422 | Bid is sealed | A host read of bid content before its opening |
 | `BID_INCOMPLETE` | 422 | Bid is incomplete | Missing priced lines. The body lists line numbers (to the author only) |
 | `BID_QUANTITIES_ALTERED` | 422 | Bid changed a quantity or unit | Quantities differ from the issued BOQ |
@@ -741,6 +776,7 @@ All `422` unless stated. `409` is used only for `STALE_VERSION`, `STEP_NOT_OPEN`
 
 Classes, all produced by the planner from the events above: `tender.invitation` (to the invited organisation's `bid_contact_user_id` and its tender users), `tender.addendum` (**mandatory** for bidders: cannot be muted), `tender.qa_published`, `tender.deadline_reminder` (to bidders with no submitted bid, at 7 days, 2 days and 1 day before; the offsets are tenant defaults, not constants), `tender.closed`, `tender.opening_due`, `tender.outcome`, `tender.approval_requested` (the engine's work item).
 
+- A `subcontract` tender sends nothing to the companies invited: no `tender.invitation`, `tender.addendum`, `tender.qa_published`, `tender.deadline_reminder` or `tender.outcome`, and no calendar entry or feed (L-061). The main contractor's own `tender_party` members still get theirs.
 - A notification to a **bidder** is authorised at plan time by `canView(recipient, tenderRecord)` for the bidder's own organisation (request RQ-8). Rows hold ids, never content (ADR-0015).
 - A notification about a **CON(tender)** record goes only to `tender_party` commercial members, through `recipientsFrom: tender_party` (a sibling of `recipientsFrom: contract_party`).
 - **Unsuccessful bidders** are told by `tender.outcome`, whose plan-time rule is the narrow notice rule of section 4.9. Notices carry no price. Federal Law 11/2023 Art. 29 gives an unsuccessful supplier the right to ask for the reasons (the 10 business days of Cabinet Resolution 122/2024 Art. 33 is UNVERIFIED by the author, section 3), so the notice names a contact. The design stores no rejection scores.
@@ -768,6 +804,8 @@ with the host company's auditor.
 
 ## 9. Money visibility
 
+The two bidder columns apply to `main_contract` and `mep_contract` tenders. An invited subcontractor reads nothing.
+
 | Data | Client (employer) | PMC, PQS | Lead consultant (runner) | Other consultants, evaluators | Main contractor | Bidder (own) | Other bidders |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Package, addenda, published Q&A | Yes | Yes | Yes | Yes (consultants through grants, evaluators through `tender_party`) | No before award (it is a bidder, not yet) | Yes | Yes |
@@ -791,14 +829,15 @@ The project-visible tile `tender_project_summaries` (WSH) shows, for owner-run t
 
 | # | Test |
 | --- | --- |
+| IS-0 | On a `subcontract` tender no invited company can get a principal: the resolver refuses, `tenders_for_user()` lists nothing, and no notification or feed entry is planned |
 | IS-1 | As `pm_bidder`, `SELECT` from every table in the registry that is not a bidder-readable tender table fails or returns zero rows. The test iterates the registry, so a new table is covered on the day it lands |
 | IS-2 | Two bidders on one tender. Bidder A cannot read B's `bids`, `bid_envelopes`, `tender_questions`, `tender_invitations`, acknowledgements or clarification requests. Bidder B's published Q&A of A's question carries nothing that names A |
 | IS-3 | Before opening, as `pm_app` with every role, `SELECT ciphertext` and `SELECT wrapped_dek` fail on `bid_envelopes`. `bid_boq_lines`, `bid_qualifications`, `bid_securities` have no rows. As the **host administrator** and as the **tenant administrator**, the same |
 | IS-4 | An `INSERT` into `bid_boq_lines` before opening fails on the trigger, and `write_opened_rows` called before the deadline, without a quorum, or for a second time fails inside SQL |
 | IS-5 | An evaluator reads zero rows from every CON(tender) table and from `bid_comparison` |
 | IS-6 | In a **subcontract** tender, the client, PMC, lead consultant and supervisor read zero rows from every tender table and the engine instance, and the project summary has no row |
-| IS-7 | After award, an unsuccessful bidder reads only its outcome notice. A request for any other tender route returns `404 NOT_FOUND` (R4) |
-| IS-8 | The winner as a participant reads the contract value and its own lines, and no other bid |
+| IS-7 | After the award of a `main_contract` or `mep_contract` tender, an unsuccessful bidder reads only its outcome notice. A request for any other tender route returns `404 NOT_FOUND` (R4) |
+| IS-8 | For those two kinds, the winner as a participant reads the contract value and its own lines, and no other bid |
 | IS-9 | A `contract_party` of the awarded contract that is not on the tender's commercial `tender_party` set cannot read the tender-scope bid rows |
 
 ### 10.2 Behaviour tests and acceptance criteria
@@ -810,7 +849,7 @@ The project-visible tile `tender_project_summaries` (WSH) shows, for owner-run t
 | AC-3 | Issuing a tender moves a `design` project to `tender`. Awarding a `main_contract` tender moves it to `award`. A `construction` project with a new `mep_contract` tender stays in `construction` |
 | AC-4 | A drawing revision without `IFT` is refused `ITEM_NOT_ISSUED_FOR_TENDER`. Issuing freezes a `baseline_sets` row of kind `tender`. No second register table exists |
 | AC-5 | A bidder user of an invited organisation sees only that tender's issues, items, Q&A and own rows. A user of a non-invited organisation gets `404 NOT_FOUND` |
-| AC-6 | A bid whose transaction gets the tender lock at or after `bid_deadline` (by `clock_timestamp()`) is refused `BID_DEADLINE_PASSED`, even if the request arrived earlier or the client clock is earlier. Withdraw, replace and save-draft follow the same rule |
+| AC-6 | A bid whose transaction gets the tender lock at or after `bid_deadline` (by `clock_timestamp()`) is refused `BID_DEADLINE_PASSED`, even if the request arrived earlier or the client clock is earlier. Withdraw, replace and save-draft follow the same rule. This is the rule for bidder tenders; `subcontract` entries follow AC-25 to AC-27 |
 | AC-7 | A bid with a missing priced line is refused `BID_INCOMPLETE` and lists the line numbers. A bid that changes a quantity is refused `BID_QUANTITIES_ALTERED` |
 | AC-8 | An addendum issued after a bid was submitted marks the bid `stale_basis`. Submitting a new bid before acknowledging is refused `ADDENDUM_NOT_ACKNOWLEDGED`. Re-confirming clears the flag |
 | AC-9 | An addendum cannot move the deadline earlier (`DEADLINE_MOVE_EARLIER`). A later deadline is accepted and every bidder gets a mandatory notification |
@@ -825,10 +864,13 @@ The project-visible tile `tender_project_summaries` (WSH) shows, for owner-run t
 | AC-18 | Every unsuccessful bidder gets one outcome notification (the planner dedupes on redelivery) and reads its notice after access has closed |
 | AC-19 | The fitness test finds no money column in a WSH, TEN or TND table and no nullable `tender_id` or `contract_id` on a CON table |
 | AC-20 | No outbox event, notification row, work item title or audit field of a CON(tender) record contains an amount or a bidder name |
-| AC-21 | A subcontract tender run by the main contractor: invite, bid, open, evaluate and award work with only contractor-side participants, and a consultant request returns `404 NOT_FOUND` |
+| AC-21 | A subcontract tender run by the main contractor: the runner invites by name, enters each bid, and open, evaluate and award work with only contractor-side participants. No user, invitation, notification or feed entry is created for an invited company, and the award creates no user. Before the deadline the person who typed a bid reads back only that it was received. A correction is a new version. A consultant request returns `404 NOT_FOUND` |
 | AC-22 | The tick job closes a tender at the deadline. A tender restarted tick is idempotent |
 | AC-23 | Race: a cancel and an opening confirmation that would open the same tender run concurrently. One wins under the tender lock. If the cancel wins, `write_opened_rows` fails `TENDER_CANCELLED` and nothing opens. If the open wins, the cancel is refused |
 | AC-24 | Race: an approver's engine decision and a runner's new recommendation run concurrently. They serialise on the tender lock (tender, then instance). A decision against a recommendation that was superseded is refused, and the award never executes against a stale instance |
+| AC-25 | `subcontract`: a bid received before the deadline and entered after it, before the opening, is accepted. Without a reason it fails `LATE_ENTRY_REASON_REQUIRED`, without the original `BID_ORIGINAL_MISSING`. It is marked entered late, `bid.entered_late` is in the audit chain, the opening record lists it, and it is evaluated |
+| AC-26 | `subcontract`: a bid received after the deadline is recorded as late and not refused. No envelope is written, it is not opened, ranked or counted in `min_bidders`, and it does not replace an on-time version. The opening record lists it |
+| AC-27 | `subcontract`: `receivedAt` in the future fails `RECEIPT_TIME_IN_FUTURE`. After the first opening every entry, correction, withdrawal and late receipt fails `TENDER_ALREADY_OPENED`. An entry made while an opening is decrypting makes `write_opened_rows` fail, and the retry includes it |
 
 ### 10.3 Mutation checks for the independent reviewer
 
@@ -893,11 +935,11 @@ After the award, the demo visitor who entered as Bluefin (`not_successful`) sees
 | T-1 | Tender header, `tender_party`, `TND` class, `pm_bidder` role, `tender_project_summaries`, IS-1 | ADR-0005 Amendment 5 (RQ-1) |
 | T-2 | Package: items from document control, baseline freeze, quantities-only BOQ import, criteria, invitations | PR #69 slice DC-1 (baseline sets) |
 | T-3 | Clarifications, published Q&A, addenda, acknowledgements, the notification classes | ADR-0015 |
-| T-4 | Bids: drafts, sealed envelopes, files with `sealed = true`, submit, withdraw, template job | ADR-0007, ADR-0012 port, ADR-0017 |
-| T-5 | Sealing and opening: quorum, `TenderSeal.open`, the opening record | T-4 |
+| T-4 | Bids: drafts, sealed envelopes, files with `sealed = true`, submit, withdraw, template job; the runner's entry of subcontract bids (`seal_received_bid`, `bid_receipts`), tests AC-21 and AC-25 to AC-27 on entry. Mutation: drop the future-time check or the tender-status check from `seal_received_bid` and AC-27 fails | ADR-0007, ADR-0012 port, ADR-0017 |
+| T-5 | Sealing and opening: quorum, `TenderSeal.open`, the opening record with the late entries (AC-25 to AC-27) | T-4 |
 | T-6 | Evaluation: scores, technical report, comparison view, normalisation, ranking | T-5 |
 | T-7 | Award: engine templates, execution transaction, outcome notices, tests AC-16 to AC-18 | ADR-0014, spec 05 ports |
-| T-8 | Subcontract kind and its isolation tests (IS-6, AC-21), demo seed | T-7 |
+| T-8 | Subcontract kind and its isolation tests (IS-0, IS-6, AC-21), no bidder logins (L-061), demo seed | T-7 |
 
 Each slice is one PR within the size limit of the standards, with its own migration and restore note.
 
@@ -921,7 +963,7 @@ Each slice is one PR within the size limit of the standards, with its own migrat
 | RQ-2 | **Policy service.** Condition A10 "stage allows", generated `allowedStages` data, a principal kind `bidder` with its own ceiling (a party class `bidder`, which is a tender guest and not a participant), and a startup failure for a resource without a stage entry |
 | RQ-3 | **ADR-0014 D9.** The `commercial` block takes `scope: {kind: tender or contract, id}` so an award can be planned before a contract exists. The instance grants follow the scope's membership |
 | RQ-4 | **Spec 05.** Confirm that a project can have **more than one** `main` contract (the owner's direct MEP contractor, L-045), with a `scope_label`. Add `commencement_date` (guard G4). Name the CON table for the contract sum, or accept `tender_award_sum` and `tender_award_boq_lines` as its R1 rows |
-| RQ-5 | **Tenancy.** A port `Participants.appoint` callable from an award transaction in the approver's session, and a guest bidder organisation with its first administrator as `bid_contact_user_id` |
+| RQ-5 | **Tenancy.** A port `Participants.appoint` callable from an award transaction in the approver's session, and a guest bidder organisation with its first administrator as `bid_contact_user_id` (a `subcontract` award appoints a `record_only` participant instead) |
 | RQ-6 | **Spec 02.** Seed the suitability code `IFT` ("issued for tender"). Add the port `BaselineSets.freeze` and `bindToContract` and the link table `contract_baseline_sets` (WSH). Confirm that a tender drawing issue needs no `copy` grant, because the bidder reads files through the tender item |
 | RQ-7 | **ADR-0007.** A record-owner authoriser for attachments (`canView(principal, ownerRecord)`), the `sealed` upload mode (scan, then encrypt with a supplied data key, no preview, index or AI), and re-wrapping the data key at opening |
 | RQ-8 | **ADR-0015.** A recipient kind `bidder` and a plan-time rule that works when access has closed (the notice rule). `recipientsFrom: tender_party` |
@@ -948,6 +990,8 @@ No permission below is used until the catalogue has it.
 | `tender_price` | `view`, `edit` | R1 | High-sensitivity (S1). Commercial roles only |
 | `tender_award` | `view`, `recommend`, `approve`, `reject` | R1 | |
 | `project_stage` | `view`, `reopen` | R1 | |
+
+For `subcontract` tenders the runner (main contractor staff) also needs to enter and withdraw the bids received: a catalogue request on `tender_bid:create` and `withdraw`.
 
 Role bundles: `tender_runner` (consultant), `tender_evaluator` (technical only, **no** `tender_price`), `tender_employer` (owner, PMC, PQS), `tender_bidder` (class `bidder`).
 

@@ -1,7 +1,7 @@
 # Approval and workflow engine (ADR-0014), slice 1
 
-The engine core, the service layer and the persistence. There are **no HTTP routes** yet: slice 2
-adds them with the first consumer (document control, `docs/design/02-document-control.md`).
+The engine core, the service layer and the persistence. The one HTTP route records a step decision
+(see "The decision route"). Submittals (document control) are the first module that runs on it.
 
 ## Layout
 
@@ -148,14 +148,13 @@ A decision also passes the project stage gate (`platform/authz/stage-check.ts`, 
 
 | Part               | Until then                                           | Who connects it                       |
 | ------------------ | ---------------------------------------------------- | ------------------------------------- |
-| A record module    | A decision answers `503`, naming the record type     | The first module that submits records |
 | Signature verifier | A decision that carries a signature id answers `503` | The signature slice (M03-3a)          |
 
 The API names what is really missing in one warning at start-up.
 
 ## Connecting a record module
 
-No module runs on the engine yet, so a decision answers `503 SERVICE_UNAVAILABLE` and the log names the record type. To connect one:
+A record type that no module registers answers `503 SERVICE_UNAVAILABLE`, and the log names it. To connect one:
 
 1. add its record type to `WORKFLOW_ENGINE_RECORD_TYPES` (`@pm/contracts`);
 2. import `WorkflowModule`, inject `WorkflowRegistry` and call `register({ recordType, module, resolver })` in `onModuleInit`. `module` is the `WorkflowModulePort` (the record lock, the policy attributes and the hooks); `resolver` says who may act on a step.

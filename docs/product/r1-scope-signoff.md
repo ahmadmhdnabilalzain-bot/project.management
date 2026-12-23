@@ -115,5 +115,8 @@ Moving any of these changes the demo, so say so before a prospect sees it.
 
 ## 7. Items that wait on the owner
 
+**Since sign-off:** questions j and k are answered by L-055. Nothing in this section waits on the
+owner. The text is kept as signed.
+
 - **Question j** (who may message whom) decides the chat rules in U-42.
 - **Question k** (where the AI model runs, in plain words: may a client's drawings be processed outside the UAE if that client switches it on?) must be answered yes before the assistant or hints run on a client's real records. The demo runs on synthetic data.

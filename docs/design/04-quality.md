@@ -890,7 +890,7 @@ Dependencies on other slices (from the handover recommendation): tenancy core, a
 | S7 Snag evidence and reports | R-44 rule, annotation overlay (in `documents` if absent), verify and accept, waive, burn-down read model, report inputs, search indexing (no CON content in the WSH index), P-06 provider, register jobs with `commercialScope: none` | `quality_snag_evidence` (and documents annotation table) | AC-29, annotation survives a re-render without touching the original (hash unchanged), burn-down correctness from history, search never returns a hidden record or a cost, an NCR register export contains no CON row |
 | W1 to W3 Web | Inspector queue and WIR screens; NCR screens; snag screens (floor plan, form, worklists) | none | Component tests, axe, keyboard pass, RTL and locale parity, one end-to-end journey per slice (request, inspect, raise NCR, snag round trip) |
 
-Test discipline for every slice: injected clock and ids, deterministic data, no sleeps (Std §6). Coverage at or above 80% on the domain and application layers. Integration tests run only in CI (no Docker in the worker container).
+Test discipline for every slice: injected clock and ids, deterministic data, no sleeps (Std §6). Coverage at or above 80% on the domain and application layers. Integration tests run in CI (in a cloud container, Docker runs only when started by hand).
 
 ## 9. Open questions, catalogue requests and event requests
 
