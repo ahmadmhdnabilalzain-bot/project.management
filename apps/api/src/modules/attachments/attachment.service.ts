@@ -407,7 +407,9 @@ export class AttachmentService {
       record: attachment,
       resourceId: id,
     });
-    if (this.isKeptFrom(caller, attachment)) {
+    const kept =
+      this.isKeptFrom(caller, attachment) || !(await this.policy.mayReadFile(caller, attachment));
+    if (kept) {
       this.logHidden(caller, id);
       throw new AttachmentNotFoundError();
     }

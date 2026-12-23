@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildOpenApiDocument } from './openapi.js';
-import { ALL_ROUTES } from './routes.js';
+import { ALL_ROUTES } from './all-routes.js';
 
 const info = { title: 'Test API', version: '1.2.3' } as const;
 

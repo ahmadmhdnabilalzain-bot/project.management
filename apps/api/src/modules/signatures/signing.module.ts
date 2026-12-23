@@ -13,6 +13,7 @@ import { ChallengeService } from './services/challenge.service.js';
 import { CommitService } from './services/commit.service.js';
 import { DecisionSigning } from './services/decision-signing.js';
 import { SignableRecords } from './services/signable-records.js';
+import { SignatureHistory } from './services/signature-history.js';
 import { SignatureKeys } from './signature-keys.js';
 import { ParticipantSigners } from './signer-directory.js';
 import { SIGNER_DIRECTORY, SIGNING_STEP_UP } from './signature.tokens.js';
@@ -93,12 +94,25 @@ const LOG_CONTEXT = 'Signatures';
       },
     },
     {
+      provide: SignatureHistory,
+      inject: [SignableRecords, PersonDataKeys, PinoLogger],
+      useFactory: (records: SignableRecords, personKeys: PersonDataKeys, logger: PinoLogger) => {
+        logger.setContext(LOG_CONTEXT);
+        return new SignatureHistory({
+          records,
+          personKeys,
+          people: new ParticipationRepository(),
+          logger,
+        });
+      },
+    },
+    {
       provide: DecisionSigning,
       inject: [CommitService, SIGNING_STEP_UP, SignatureKeys],
       useFactory: (commits: CommitService, stepUp: StepUpCheck, sealKeys: SignatureKeys) =>
         new DecisionSigning({ commits, stepUp, sealKeys }),
     },
   ],
-  exports: [SignableRecords, SIGNER_DIRECTORY, ChallengeService, DecisionSigning],
+  exports: [SignableRecords, SIGNER_DIRECTORY, ChallengeService, DecisionSigning, SignatureHistory],
 })
 export class SigningModule {}

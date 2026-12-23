@@ -11,17 +11,11 @@ import { vi } from 'vitest';
 import type { ApiClient, CallOptions } from '../api/client';
 import { ApiError } from '../api/errors';
 import type { SignedInUser } from '../features/auth/session';
+import { OTHER_ORGANISATION_ID, TEST_ORGANISATION_ID, TEST_PROJECT } from './fake-ids';
+import { answerUpdates, fakeUpdates, type FakeUpdates } from './fake-updates';
+import { answerWork, fakeWork, type FakeWork } from './fake-work';
 
-/** Synthetic people and places only. */
-export const TEST_ORGANISATION_ID = '0190c7a1-0000-7000-8000-00000000000a';
-export const OTHER_ORGANISATION_ID = '0190c7a1-0000-7000-8000-00000000000b';
-export const TEST_PROJECT: SessionProject = {
-  code: 'MT1',
-  projectId: '0190c7a1-0000-7000-8000-0000000000f1',
-  name: 'Marina Tower',
-  partyType: 'main_contractor',
-  suspended: false,
-};
+export { OTHER_ORGANISATION_ID, TEST_ORGANISATION_ID, TEST_PROJECT };
 
 export function testUser(changes: Partial<SignedInUser> = {}): SignedInUser {
   return {
@@ -70,6 +64,10 @@ export interface FakeServer {
   idpLogout?: 'ended' | 'failed';
   /** What the server grants on any listed project. */
   permissions?: readonly string[];
+  /** The notification feed. Without it, the person has no updates. */
+  updates?: FakeUpdates;
+  /** What waits for the person. Without it, nothing does. */
+  work?: FakeWork;
 }
 
 const ok = <T>(data: T) => Promise.resolve({ status: 200, data });
@@ -85,6 +83,8 @@ export function createFakeApi(server: FakeServer, rest: ApiClient) {
     /** Set during a test to make the project route refuse or fail from now on. */
     projectFailure: undefined as Error | undefined,
   };
+  const updates = server.updates ?? fakeUpdates();
+  const work = server.work ?? fakeWork();
   const companyOf = (project: FakeProject) => project.organisationId ?? TEST_ORGANISATION_ID;
   const call = vi.fn((route: RouteContract, options: CallOptions = {}): Promise<unknown> => {
     const { operationId } = route;
@@ -132,7 +132,11 @@ export function createFakeApi(server: FakeServer, rest: ApiClient) {
           : Promise.reject(refusal(404, 'NOT_FOUND', operationId));
       }
       default:
-        return rest.call(route, options);
+        return (
+          answerUpdates(updates, route, options) ??
+          answerWork(work, route, options) ??
+          rest.call(route, options)
+        );
     }
   });
   const file: ApiClient['file'] = (route, options) => rest.file(route, options);

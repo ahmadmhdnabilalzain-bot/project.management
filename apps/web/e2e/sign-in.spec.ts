@@ -56,5 +56,5 @@ test('switches to Arabic and keeps it after a reload', async ({ page }) => {
   await switchToArabic(page);
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-  await expect(page.getByRole('heading', { level: 1, name: 'أعمالي' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'مهامي' })).toBeVisible();
 });

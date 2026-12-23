@@ -75,6 +75,7 @@
     "FORM_VERSION_REVOKED": "This version is revoked, and a revoked version cannot change again.",
     "RATE_LIMITED": "Too many requests. Wait a moment and try again.",
     "CONFLICT": "This conflicts with a change made meanwhile. Reload and try again.",
+    "REVIEW_DRAFTS_CHANGED": "Marks or comments of your company changed since you opened this. Check them again, then decide.",
     "STALE_VERSION": "Someone else changed this. Reload to see the latest.",
     "IDEMPOTENCY_IN_PROGRESS": "This request is still being processed. Wait a moment.",
     "IDEMPOTENCY_KEY_REUSED": "This request was already sent with different content.",

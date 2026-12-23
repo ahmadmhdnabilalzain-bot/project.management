@@ -3,6 +3,10 @@ import { PinoLogger } from 'nestjs-pino';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { Database } from '../../platform/database/database.js';
 import { type Clock, systemClock } from '../../platform/events/clock.js';
+import { MoneyGuard, MoneyGuardModule } from '../../platform/money-guard/index.js';
+import { MarkupController } from './markup/markup.controller.js';
+import { MarkupRepository } from './markup/markup.repository.js';
+import { MarkupService } from './markup/markup.service.js';
 import { Outbox } from '../../platform/events/outbox.js';
 import { RecordGrantService } from '../../platform/grants/record-grant.service.js';
 import { IdempotencyModule } from '../../platform/idempotency/idempotency.module.js';
@@ -20,6 +24,7 @@ import {
   WorkflowRegistry,
 } from '../platform/workflow/index.js';
 import { SignableRecords } from '../signatures/services/signable-records.js';
+import { SignatureHistory } from '../signatures/services/signature-history.js';
 import { SigningModule } from '../signatures/signing.module.js';
 import { APP_CONFIG, type AppConfig } from '../../config/index.js';
 import {
@@ -47,8 +52,11 @@ import { SubmittalFileService } from './submittals/submittal-file.service.js';
 import { copyRequests } from './submittals/submittal-copy-requests.js';
 import { SubmittalLifecycleService } from './submittals/submittal-lifecycle.service.js';
 import { SubmittalReviewRepository } from './submittals/submittal-review.repository.js';
+import { SubmittalReviewSheets } from './submittals/submittal-review-sheet.js';
 import { SubmittalReviewersRepository } from './submittals/submittal-reviewers.repository.js';
+import { SubmittalSignatureService } from './submittals/submittal-signature.service.js';
 import { SubmittalSubmitService } from './submittals/submittal-submit.service.js';
+import { SubmittalDocumentRequests } from './submittals/submittal-document-requests.js';
 import { SubmittalCommands } from './submittals/submittal.commands.js';
 import { SubmittalController } from './submittals/submittal.controller.js';
 import { SubmittalRepository } from './submittals/submittal.repository.js';
@@ -65,8 +73,8 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
  * So far: the drawing register, and submittals with their review, recall and later revisions.
  */
 @Module({
-  imports: [AttachmentsModule, IdempotencyModule, SigningModule, WorkflowModule],
-  controllers: [DrawingController, SubmittalController, WorkPackageController],
+  imports: [AttachmentsModule, IdempotencyModule, MoneyGuardModule, SigningModule, WorkflowModule],
+  controllers: [DrawingController, MarkupController, SubmittalController, WorkPackageController],
   providers: [
     { provide: DRAWING_APPROVAL, useValue: approvedSubmittalBehind },
     {
@@ -129,6 +137,26 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
     },
     { provide: SubmittalRepository, useFactory: () => new SubmittalRepository() },
     {
+      provide: MarkupService,
+      inject: [Database, IdempotencyService, MoneyGuard, AuditWriter, CLOCK],
+      useFactory: (
+        database: Database,
+        idempotency: IdempotencyService,
+        moneyGuard: MoneyGuard,
+        audit: AuditWriter,
+        clock: Clock,
+      ) =>
+        new MarkupService({
+          database,
+          repository: new MarkupRepository(),
+          reviews: new SubmittalReviewRepository(),
+          idempotency,
+          moneyGuard,
+          audit,
+          clock,
+        }),
+    },
+    {
       provide: SubmittalDraftService,
       inject: [
         Database,
@@ -172,9 +200,20 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
     },
     {
       provide: SubmittalWorkflow,
-      inject: [RecordGrantService, SubmittalReviewersRepository],
-      useFactory: (grants: RecordGrantService, reviewers: SubmittalReviewersRepository) =>
-        new SubmittalWorkflow(grants, reviewers, new SubmittalReviewRepository()),
+      inject: [RecordGrantService, SubmittalReviewersRepository, Outbox],
+      useFactory: (
+        grants: RecordGrantService,
+        reviewers: SubmittalReviewersRepository,
+        outbox: Outbox,
+      ) => {
+        const reviews = new SubmittalReviewRepository();
+        return new SubmittalWorkflow(
+          grants,
+          reviewers,
+          reviews,
+          new SubmittalReviewSheets(outbox, reviews),
+        );
+      },
     },
     {
       provide: SubmittalSubmitService,
@@ -248,6 +287,21 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
           logger,
         }),
     },
+    {
+      provide: SubmittalSignatureService,
+      inject: [Database, SubmittalRepository, SignatureHistory],
+      useFactory: (
+        database: Database,
+        repository: SubmittalRepository,
+        history: SignatureHistory,
+      ) =>
+        new SubmittalSignatureService(
+          database,
+          repository,
+          new SubmittalReviewRepository(),
+          history,
+        ),
+    },
     { provide: InstanceRepository, useFactory: () => new InstanceRepository() },
     Outbox,
     {
@@ -282,6 +336,16 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
           clock,
           logger,
         }),
+    },
+    {
+      provide: SubmittalDocumentRequests,
+      inject: [SubmittalRepository, IdempotencyService, Outbox, AuditWriter],
+      useFactory: (
+        repository: SubmittalRepository,
+        idempotency: IdempotencyService,
+        outbox: Outbox,
+        audit: AuditWriter,
+      ) => new SubmittalDocumentRequests({ repository, idempotency, outbox, audit }),
     },
     {
       provide: SubmittalCommands,

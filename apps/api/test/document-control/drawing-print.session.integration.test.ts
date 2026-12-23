@@ -196,7 +196,8 @@ async function makeCopyAsTheWorker(attachmentId: string) {
   const canonical = await sheet();
   const consumer = canonicalCopyConsumer({
     compositor: {
-      canonicalize: () => Promise.resolve({ canonical, hiddenLayers: 0, omittedMarks: 0 }),
+      canonicalize: () =>
+        Promise.resolve({ canonical, hiddenLayers: 0, omittedMarks: 0, pageCount: 1 }),
     },
     storage,
     maxSourceBytes: 1024,

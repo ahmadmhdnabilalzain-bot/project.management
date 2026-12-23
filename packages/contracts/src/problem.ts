@@ -132,6 +132,8 @@ export const PROBLEM_CODES = {
   revisionStateInvalid: 'REVISION_STATE_INVALID',
   /** 409: optimistic concurrency, the caller's `If-Match` row version is no longer current (spec 01 R-5, conventions section 5). */
   staleVersion: 'STALE_VERSION',
+  /** 409: the unfinished markup a decision would seal is not what the decider was shown. */
+  reviewDraftsChanged: 'REVIEW_DRAFTS_CHANGED',
   /** 409: another request holds the same idempotency key and did not finish within the lock timeout (conventions section 4.4). */
   idempotencyInProgress: 'IDEMPOTENCY_IN_PROGRESS',
   /** 422: an idempotency key was reused with a different request (conventions section 4.4). */
