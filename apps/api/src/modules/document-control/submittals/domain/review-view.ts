@@ -53,7 +53,8 @@ export interface ReviewRound {
   readonly contributorIds: readonly string[];
 }
 
-const ENDED: ReadonlySet<SubmittalState> = new Set([
+/** A round in one of these states has ended: its results are told to every holder of the revision. */
+export const ENDED_STATES: ReadonlySet<SubmittalState> = new Set([
   'approved',
   'approved_with_comments',
   'returned',
@@ -71,7 +72,7 @@ export function mayReadResult(
   state: SubmittalState,
 ): boolean {
   if (step.organisationId === orgId) return true;
-  return ENDED.has(state) && !INTERNAL_STEP_KEYS.has(step.stepKey);
+  return ENDED_STATES.has(state) && !INTERNAL_STEP_KEYS.has(step.stepKey);
 }
 
 function choicesOf(

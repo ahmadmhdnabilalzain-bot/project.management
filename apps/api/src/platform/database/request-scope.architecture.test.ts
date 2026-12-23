@@ -74,6 +74,8 @@ const WITH_SCOPE_CALLERS = [
   'modules/document-control/submittals/submittal-attachments.ts',
   // After a refused submit: asks again for queued copies, in the request's own scope.
   'modules/document-control/submittals/submittal-copy-requests.ts',
+  // Markup and comments: the scope of the route and the organisation of the principal.
+  'modules/document-control/markup/markup.service.ts',
   // Drawings: tenant and project of the route and the organisation of the principal.
   'modules/document-control/register/drawing.service.ts',
   // Invitations: the organisation an invitation is for (checked to be a login organisation of the

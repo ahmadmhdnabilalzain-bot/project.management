@@ -24,6 +24,7 @@ import {
   type Candidate,
   type StepDefinition,
 } from '../../platform/workflow/index.js';
+import { MarkupSealing } from '../markup/markup.sealing.js';
 import { isReviewStepKey, REVIEW_STEPS } from './domain/review-chain.js';
 import type { SubmittalState } from './domain/submittal-state.js';
 import { stateAfterEngine } from './domain/submittal-state.js';
@@ -46,6 +47,7 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
       SubmittalReviewRepository,
       'stepOpened' | 'stepDecided' | 'companyOfStep'
     >,
+    private readonly markup: Pick<MarkupSealing, 'seal'> = new MarkupSealing(),
   ) {}
 
   /** The first lock of every path: the submittal row. A company that cannot read it gets 404. */
@@ -174,6 +176,7 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
     // Fails closed: a decision with no revision under it is not recorded.
     if (revision === undefined) throw notFound();
     if (revision.contributorIds.includes(context.cause.userId)) throw ownWork();
+    if (isSubmittalOutcome(outcome)) await this.markup.seal(tx, context.step.id, outcome);
   }
 
   async onReturned(tx: TenantTransaction, event: ReturnedEvent): Promise<void> {

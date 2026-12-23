@@ -131,6 +131,13 @@ export {
   submittals,
 } from '../../../modules/document-control/submittals/submittal.schema.js';
 export {
+  markupAnnotations,
+  markupDrafts,
+  markupLayers,
+  reviewCommentDrafts,
+  reviewComments,
+} from '../../../modules/document-control/markup/markup.schema.js';
+export {
   drawingRevisions,
   drawings,
 } from '../../../modules/document-control/register/drawings.schema.js';
