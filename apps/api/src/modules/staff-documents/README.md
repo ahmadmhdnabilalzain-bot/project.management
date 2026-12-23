@@ -14,7 +14,16 @@ Research behind the seed: [`uae-staff-and-company-documents.md`](../../../../../
 | `seed-catalogue.ts`                  | `seedStaffDocumentCatalogue(tx, tenantId)`, the first fill of a tenant     |
 | `staff-documents.schema.ts`          | `document_type`, `staff_role`, `document_requirement` (class TEN)          |
 
-No person records or documents yet.
+## People and their documents
+
+`person.schema.ts` holds `person_record` and `person_document` (class PRV, no project line). No name
+is stored in either. A worker's record takes its holder and employer from `worker`; a user's record
+is made by the company the user belongs to. `person-document-number.ts` seals a document number
+under the person's data key and makes the mask; nothing else writes those two columns. The life
+cycle is that of company documents, a removed draft loses its number, and an offboarded person takes
+no document. The constraints are named `person_record_*` and `person_document_*`.
+
+No demo people documents yet.
 
 ## Company documents
 

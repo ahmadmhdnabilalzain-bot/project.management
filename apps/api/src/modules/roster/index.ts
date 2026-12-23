@@ -2,3 +2,4 @@ export { seedDemoRoster, type DemoRosterContext } from './demo-seed.js';
 export { DEMO_WORKERS } from './demo-workers.js';
 export { SEED_TRADES, seedTrades, type SeedTradeCode } from './trades.js';
 export { type DeployedHeadcount, readDeployedHeadcount } from './roster.headcount.js';
+export { workers } from './roster.schema.js';

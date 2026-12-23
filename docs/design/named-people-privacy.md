@@ -14,7 +14,7 @@ with.
 | ---------------------------------------------- | ------ | --------------------- | --------------------------------- | ----------------------------------- |
 | `attendance_ingest`                            | yes    | WSH                   | worker reference, time, direction | No process reads the person columns |
 | `person_data_key`                              | yes    | TEN                   | opaque subject id, wrapped key    | Holder only. See §6                 |
-| `person_record`, `person_document`             | no     | PRV                   | identity and documents            | Holder only                         |
+| `person_record`, `person_document`             | yes    | PRV                   | identity and documents            | Holder only                         |
 | `worker`, `project_person`                     | yes    | PRV                   | name, roster                      | Holder only                         |
 | `attendance_event`                             | yes    | GRT                   | presence                          | Grant guard, §3                     |
 | `attendance_day`, `_review`                    | no     | GRT                   | presence                          | Grant guard, §3                     |
@@ -163,6 +163,7 @@ still to come (the third slice of M10-2a).
 
 The roster (M11-4a) created `worker` and `project_person` with the policies of §2; the other
 tables of §1 marked "no" do not exist yet. M11-4b added the deployed counts and their route (section 4).
+M11-2a created `person_record` and `person_document` with the policies of §2.
 
 The attendance table with named workers gives no running process
 `SELECT` on a person column; it can insert, and it can compare the stored payload hash.

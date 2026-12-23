@@ -34,3 +34,9 @@ export type DocumentState = (typeof DOCUMENT_STATES)[number];
 
 /** Who owns the expiry date of a company document: the row itself, or the company's licence. */
 export const COMPANY_EXPIRY_SOURCES = ['own', 'organisation_licence'] as const;
+
+export const PERSON_SUBJECT_KINDS = ['user', 'worker'] as const;
+export const PERSON_EMIRATE_PROFILES = ['dubai', 'abu_dhabi', 'other'] as const;
+/** S3: it is nationality in effect. Only the requirement evaluator reads it. */
+export const RESIDENCY_REGIMES = ['expatriate', 'uae_national', 'gcc_national'] as const;
+export const PERSON_STATUSES = ['active', 'offboarded'] as const;

@@ -21,6 +21,8 @@ export const PROJECT_SCOPED_CLASSES: ReadonlySet<string> = new Set([
  */
 export const ORGANISATION_SCOPED_TABLES: Readonly<Record<string, string>> = {
   'public.company_document': 'A company’s papers are the same on every project.',
+  'public.person_document': 'The documents travel with the person across projects.',
+  'public.person_record': 'A person belongs to an organisation and works on several projects.',
   'public.worker': 'A person belongs to an organisation and works on several projects.',
 };
 
