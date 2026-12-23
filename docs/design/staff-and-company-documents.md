@@ -911,6 +911,8 @@ All routes follow `docs/api/conventions.md` and the leader rulings. JSON is came
 | `GET .../people/{personId}/compliance` | `worker:view` | The person's own completeness: required types, which are met, which are missing or expiring. This is the employer's view. It never leaves the organisation |
 | Scan upload | `person_document:create` | Through the ADR-0007 presigned upload flow, with `recordType = person_document`. The attachments module asks this module's `canAttach` and `canView` (it never decides alone) |
 
+As built (M11-2a): list, create, read, change, `submit`, `renewals` and `POST .../{documentId}/archive` for both kinds of document, and list, create, read and change for people. Not built yet: `reveal`, `share-with-pro`, `DELETE`, `offboard`, `check-notes`, `compliance` and the scan upload, and the list filters `projectId`, `hasExpiring` and `validity`.
+
 Company documents mirror this shape: `GET`, `POST /v1/organisations/{organisationId}/company-documents`, `GET`, `PATCH .../{documentId}`, `submit`, `renewals`, `share-with-pro`, `DELETE`, with `company_document:*` permissions. A company document has no `reveal` (its file is S1) and its `GET` returns the reference number unmasked to holders of `company_document:view`.
 
 ### 8.4 Status for other parties (project level)

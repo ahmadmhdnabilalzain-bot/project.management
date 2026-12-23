@@ -14,6 +14,20 @@ Research behind the seed: [`uae-staff-and-company-documents.md`](../../../../../
 | `seed-catalogue.ts`                  | `seedStaffDocumentCatalogue(tx, tenantId)`, the first fill of a tenant     |
 | `staff-documents.schema.ts`          | `document_type`, `staff_role`, `document_requirement` (class TEN)          |
 
+## Routes of a company's own papers (M11-2a)
+
+Under `/api/v1/organisations/{organisationId}`: `people`, `people/{personId}/documents` and
+`company-documents`, each with list, create, read and change, and for documents `submit`, `archive`
+and `renewals`. All are company routes for `hr_officer` and `timekeeper_hr`; any other company in
+the path is 404. Commands need `Idempotency-Key`, and `If-Match` where a version exists.
+
+A document route is opened by `worker:view`; the service then decides on the record
+(`document-access.ts`): competency certificates need `person_certificate:*`, everything else
+`person_document:*`, and a health document `person_document:view_health` as well. Every answer
+carries the number's mask only. The idempotency fingerprint covers the mask, not the number.
+
+There is no route yet to reveal a number, to attach a scan, to offboard or to delete a draft.
+
 ## People and their documents
 
 `person.schema.ts` holds `person_record` and `person_document` (class PRV, no project line). No name

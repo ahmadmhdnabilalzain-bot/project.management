@@ -171,7 +171,14 @@ export const PRODUCT_MODULES = {
       'person_document',
       'pro_case',
     ],
-    recordTypes: ['compliance_settings', 'document_requirement', 'document_type'],
+    recordTypes: [
+      'company_document',
+      'compliance_settings',
+      'document_requirement',
+      'document_type',
+      'person_document',
+      'person_record',
+    ],
   },
   tenancy: {
     ...core('Organisations, users and project membership: nothing works without them.'),
