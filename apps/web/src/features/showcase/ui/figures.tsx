@@ -5,10 +5,14 @@ import { KpiTile, type KpiTileProps } from '../../../components/widgets/kpi-tile
 export function Figures({ tiles }: { readonly tiles: readonly KpiTileProps[] }) {
   return (
     <Card>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {tiles.map((tile) => (
-          <KpiTile key={tile.label} {...tile} />
-        ))}
+      {/* Columns by the room the frame has, not the window's: beside the menu a window of
+          1100 px holds two amounts in a row, not four. */}
+      <div className="@container">
+        <div className="grid gap-4 @md:grid-cols-2 @5xl:grid-cols-4">
+          {tiles.map((tile) => (
+            <KpiTile key={tile.label} {...tile} />
+          ))}
+        </div>
       </div>
     </Card>
   );
