@@ -2807,15 +2807,20 @@ def check_prov_daily(doc: dict) -> list[Finding]:
     deliveries = {d["id"]: d for d in _items(doc, "deliveries")}
     blockers = {b["id"] for b in _items(doc, "blockers")}
     plant = {e["id"] for e in daily["equipment"]}
-    workers = _prov(doc, "provisional_organisation").get("workers", [])
-    crews = Counter((w["company"], w["trade"]) for w in workers)
+    on_site = {row["company"]: row for row in daily["on_site"]}
+    for company, row in on_site.items():
+        need(company in companies and row["present"] <= row["deployed"], f"{base}.on_site", f"{company}: a company has at most its deployed people present")
+    people = _prov(doc, "provisional_showcase_people").get("workers", [])
+    if people:
+        deployed = Counter(w["company"] for w in people)
+        need({c: r["deployed"] for c, r in on_site.items()} == dict(deployed), f"{base}.on_site", "differs from the people area")
     for i, e in enumerate(daily["equipment"]):
         path = f"{base}.equipment[{i}]"
         need(e["owner_company"] in companies, f"{path}.owner_company", "names no company")
         need(e["inspected_day"] <= 0 < e["certificate_expiry_day"] - e["inspected_day"], path, "is inspected in the past, before its certificate ends")
         need(e["certificate_expiry_day"] >= 0 or e["state"] == "stood_down", path, "plant with an expired certificate is stood down")
     reports = daily["reports"]
-    need([r["day"] for r in reports] == list(range(-30, 0)), f"{base}.reports", "there is one report for each of the thirty days before today")
+    need([r["day"] for r in reports] == list(range(-30, 1)), f"{base}.reports", "there is one report for today and each of the thirty working days before it")
     for i, report in enumerate(reports):
         path = f"{base}.reports[{i}]"
         need(report["prepared_by"] in personas, f"{path}.prepared_by", "names no persona")
@@ -2824,10 +2829,10 @@ def check_prov_daily(doc: dict) -> list[Finding]:
         need((report["return_note"] is None) == (report["status"] != "returned"), f"{path}.return_note", "a returned report says why")
         present = Counter()
         for row in report["manpower"]:
-            present[(row["company"], row["trade"])] += row["count"]
-        need(all(count <= crews.get(key, 0) for key, count in present.items()), f"{path}.manpower", "shows more people of a trade than are deployed")
-        if report["day"] == -1:
-            need(all(present[key] == count for key, count in crews.items()), f"{path}.manpower", "the latest report shows everyone deployed")
+            present[row["company"]] += row["count"]
+        need(all(count <= on_site.get(c, {}).get("deployed", 0) for c, count in present.items()), f"{path}.manpower", "shows more people of a company than are deployed")
+        if report["day"] == 0:
+            need(all(present[c] == row["present"] for c, row in on_site.items()), f"{path}.manpower", "today's report shows those present")
         for j, row in enumerate(report["equipment"]):
             need(row["equipment"] in plant, f"{path}.equipment[{j}]", "names no equipment")
             need(row["state"] == "worked" or row["hours"] == 0, f"{path}.equipment[{j}]", "stood-down plant works no hours")

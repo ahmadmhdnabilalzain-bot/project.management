@@ -27,9 +27,9 @@ The synthetic "Larkspur Heights Tower" project that every demo sandbox is cloned
 | `22-provisional-quality.yaml` | **Provisional.** Four NCRs in every cost state and their cost rows (G-24) |
 | `24-provisional-document-exchange.yaml` | **Provisional.** Company and review stamps and the transmittals of the CCTV submittal and drawings (U-43, U-47) |
 | `25-provisional-pre-submission.yaml` | **Provisional.** The specification section index, one specification submittal, the check settings and a draft the checks block (U-48a, U-49a) |
-| `26-provisional-site-weather.yaml` | **Provisional.** Site reporting times and thirty days of invented weather, with two hot days and a sandstorm (slice M06-1a) |
+| `26-provisional-site-weather.yaml` | **Provisional.** Site reporting times and a winter month of invented weather, with one day of strong wind and one of rain (slice M06-1a) |
 | `27-provisional-calendar.yaml` | **Provisional.** The coordination meeting and the main contractor's open subcontract tender behind the combined calendar (U-44). Slot 26 is left for the site weather records |
-| `29-provisional-daily-reports.yaml` | **Provisional.** Thirty daily site reports and the plant register with inspection certificates. Slot 28 is left for the quality and safety records |
+| `29-provisional-daily-reports.yaml` | **Provisional.** The daily site report of today and of the thirty working days before it, and the plant register with inspection certificates. Slot 28 is left for the quality and safety records |
 | `seed.schema.json` | JSON Schema for the merged dataset. Its `party_type` enum must follow `docs/product/PARTIES.md` |
 | `deny-list.txt` | Real UAE firms and authorities that must never appear |
 

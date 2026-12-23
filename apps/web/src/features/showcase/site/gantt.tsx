@@ -27,9 +27,13 @@ export function Gantt({
   readonly showMilestones: boolean;
 }) {
   const { t, nameIn, format, data, language } = site;
-  // Finished work packages start closed, so that the chart opens on the work of today.
+  // Milestones start on one row, and packages all but finished start closed.
   const [closed, setClosed] = useState<ReadonlySet<string>>(
-    () => new Set(data.project.work_packages.filter((p) => p.actual_pct >= 100).map((p) => p.id)),
+    () =>
+      new Set([
+        'milestones',
+        ...data.project.work_packages.filter((p) => p.actual_pct >= 90).map((p) => p.id),
+      ]),
   );
   const [current, setCurrent] = useState<string>('milestones');
   const scroller = useRef<HTMLDivElement>(null);
@@ -102,7 +106,7 @@ export function Gantt({
     event.preventDefault();
     setCurrent(key);
     const row = event.currentTarget.querySelector<HTMLElement>(`[data-row="${key}"]`);
-    row?.querySelector<HTMLElement>('a, button')?.focus();
+    row?.querySelector<HTMLElement>('a, button, [tabindex]')?.focus();
   };
 
   if (activities.length === 0) return <p className="text-text-muted">{t('programme.none')}</p>;

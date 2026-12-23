@@ -29,3 +29,9 @@ export function weatherDays(seed: WeatherSeed): WeatherDay[] {
     };
   });
 }
+
+/** The events of a day, with a strong wind named from its speed. */
+export const conditions = (day: WeatherDay) => [
+  ...day.events,
+  ...(day.wind >= 40 ? (['windy'] as const) : []),
+];

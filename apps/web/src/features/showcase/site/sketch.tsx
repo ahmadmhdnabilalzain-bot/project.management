@@ -5,20 +5,6 @@ const range = (count: number) => Array.from({ length: count }, (_, i) => i);
 
 function Drawing({ kind }: { readonly kind: Report['sketch'] }) {
   switch (kind) {
-    case 'slab':
-      // Columns, a deck on props and the rebar mat on it.
-      return (
-        <>
-          {range(5).map((i) => (
-            <path key={i} d={`M${60 + i * 130} 180V70M${90 + i * 130} 180l20-60 20 60`} />
-          ))}
-          <path d="M40 70H600M40 86H600M40 180H600" />
-          {range(36).map((i) => (
-            <path key={i} d={`M${48 + i * 15} 70v-12`} />
-          ))}
-          <path d="M40 60H600M520 58V14h-120M400 14v22M388 36h24" />
-        </>
-      );
     case 'facade':
       return (
         <>
@@ -76,7 +62,7 @@ function Drawing({ kind }: { readonly kind: Report['sketch'] }) {
           <path d="M300 182l24-70M348 182l-24-70M312 148h24M308 164h32" />
         </>
       );
-    case 'sandstorm':
+    case 'wind':
       return (
         <>
           <path d="M40 182H600M470 182V34H180M470 34h60M470 34l-70-20-220 20M230 34v56h24" />
