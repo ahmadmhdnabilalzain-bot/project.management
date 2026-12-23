@@ -1,5 +1,20 @@
 # Demo acceptance
 
+## On a phone (390 px), `853e0159`: usable; a few things not to open
+
+Written 17:08 UTC, looked only, nothing changed. Consultant and main contractor, English and Arabic, on the stand-in with the demo's records (`seed-records.js` run, `data`, `age`).
+
+**Works:** the cards; the menu; home; both registers as stacked rows; a drawing and "Show the sheet" (fits the width, with zoom); a submittal with its drawing, marking tools and the four codes; an answered submittal with its stamped document and review sheet; "My work"; the preview lists (non-conformities, material register, requests for information, daily reports) and the sample page with its picture; the account menu. Arabic runs right to left throughout. No console error, no failed request.
+
+**Presenter, on a phone avoid:**
+
+1. **The bell.** It opens "My work" but not at the updates, which are far down the page: it looks as if nothing happened.
+2. **Daily reports in English:** "Submitted, waiting for review" runs off the right edge and the page slides sideways (414 px wide on a 390 screen).
+3. **Long registers:** pages are 4,000 to 7,500 px of scrolling. Use the search, do not scroll to find a record.
+4. The project switcher shows only "Lar…" ("No …" on "My work").
+
+Signing on a phone was not tried (look only). Smaller drawings text is unreadable until zoomed, as expected for an A1 sheet.
+
 ## Gate on `853e0159`: ready for the showing at 853e0159
 
 Written 16:55 UTC, on a fresh stand-in from this head (`up` only; the demo's records were not loaded again, as this change is to the bar alone). Not the Render deployment.
