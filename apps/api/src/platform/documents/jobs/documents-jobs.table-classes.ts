@@ -2,4 +2,5 @@ import type { AreaTableClasses } from '../../database/table-class.js';
 
 export const tableClasses: AreaTableClasses = {
   grt_document_jobs: 'GRT',
+  grt_conversion_jobs: 'GRT',
 };

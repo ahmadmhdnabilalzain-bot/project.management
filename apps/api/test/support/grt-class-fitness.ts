@@ -228,6 +228,7 @@ export const GRT_SATELLITE_TABLES: ReadonlySet<string> = new Set([
   'public.grt_attachments',
   // The job that makes a file's canonical copy: matched on the parent record like the file.
   'public.grt_document_jobs',
+  'public.grt_conversion_jobs',
   'public.agenda_items',
   'public.meeting_attendees',
   'public.meeting_series_invitees',
