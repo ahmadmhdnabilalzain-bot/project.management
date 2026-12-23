@@ -22,11 +22,14 @@ server took it.
 | The contact is confirmed and not retired. There is no free-text recipient | `422 CONTACT_UNCONFIRMED` |
 | Each file is the stamped file or the review sheet of this revision, and is ready | `422 FILE_NOT_SENDABLE` |
 | Together at most 15 MB (a setting) | `422 ATTACHMENTS_TOO_LARGE` |
-| At most 60 sends an hour for a company | `429 RATE_LIMITED` |
+| At most 60 sends an hour for a company, over all its projects | `429 RATE_LIMITED` |
 | The line: at most 500 characters, no money | `422 MONEY_IN_TEXT` |
 
-**Priced files (RULINGS):** only the two files the product makes from the decision can be sent, so
-no upload, and so no priced file, can leave. Submitted files come later, with a price mark.
+**Priced files.** Only the two files the product makes from a decision can be sent, so no other
+upload leaves. That does not make them free of prices: the stamped file is the contractor's own
+upload with the decision stamped on it, so whatever it holds goes with it. Neither a record nor a
+file carries a price mark today, so nothing can be refused on that ground; the sender opens the file
+before sending. When a price mark exists, a marked file is refused here.
 
 **Too large: refused, not linked.** A link that expires needs external links (design 02, 2.8), which
 do not exist. The refusal says which files and how large, so that the sender ticks fewer.
@@ -37,11 +40,16 @@ do not exist. The refusal says which files and how large, so that the sender tic
 address (sealed, and a keyed hash), who added it and who confirmed it.
 
 The address is sealed with a key of the installation (`MAIL_ADDRESS_SEALING_KEY`, held by the API
-and the worker), not with the person data keys, which the worker does not have. Retiring a contact
-deletes the address.
+and the worker), not with the person data keys, which the worker does not have. The first key
+writes; earlier keys still read, so it can be rotated. A contact that no key opens is listed without
+its address and is retired and added again.
+
+Retiring a contact deletes the address at once, and thirty days later its name and the hash. The
+sends keep the company, the files and the time.
 
 - One person adds a contact. **A second person types the address again to confirm it**, after
-  signing in again (step-up). Until then nothing can be sent to it.
+  signing in again (step-up). Until then nothing can be sent to it, and only the person who added
+  it is shown the address: the second person types it without seeing it.
 - A contact is never edited. A wrong or changed address: retire it, add a new one, confirm again.
 
 This answers "address from its contact or typed": a typed address becomes a recorded and confirmed
@@ -52,13 +60,17 @@ contact first. An address typed into the send itself would break the ruling.
 - One transaction: `submittal_sends` (contact, revision, line, sender), `submittal_send_files`
   (each file with its SHA-256), the audit event, the outbox event `document_send.requested.v1`
   (ids only). Neither log nor event holds an address.
-- The worker sends it as an outside effect. Before it sends it checks again: the sender is active,
-  the contact is still confirmed, each file has the recorded hash. Otherwise `suppressed`.
+- The worker sends it as an outside effect. Before it sends it runs **the route's own rules again**
+  for the seat the sender holds then: the right to send, the company, the answer, the contact, and
+  each file with the recorded hash. Otherwise `suppressed`. A send that has waited more than 24
+  hours is `suppressed` too: the sender starts a new one.
 - States: `waiting`, `sent` ("handed to the mail server", never "received"), `failed`,
-  `suppressed`, each of the last two with a reason in words. A temporary refusal is retried by the
-  event platform; a permanent one fails at once.
-- **At least once.** A worker that dies after the server took the message sends it again, with the
-  same `Message-ID`. A finished send is never sent twice.
+  `suppressed` and `unknown`, each of the last three with a reason in words. A temporary refusal,
+  where the server certainly did not take the message, is retried by the event platform; a permanent
+  one fails at once.
+- **Never twice by itself.** The worker records that it is about to hand the message over. A
+  connection that breaks after that, a time-out or a worker that dies ends as `unknown`, "not sure
+  it arrived": nothing is sent again unless the sender asks.
 - The body is a fixed English and Arabic text, the record's number and title, the file names and
   the line. It names the sender and asks to write to them: the platform keeps no address of its
   users, so it sets no `Reply-To`. It holds no link.
@@ -72,10 +84,12 @@ every other company get nothing from the database: not the address, not that any
 
 ## 6. The mail port
 
-`platform/email`: `EmailTransport.send(message)`, answering *accepted*, *permanent refusal* or
-*temporary refusal*. One adapter, SMTP, set by the worker's configuration (`MAIL_SMTP_HOST` and its
-companions). **Off by default:** without it a send fails with "email is not set up on this
-installation". Production wants TLS. Tests use a fake; no real address and no provider account.
+`platform/email`: `EmailTransport.send(message, signal)`, answering *accepted*, *address refused*,
+*refused*, *unavailable* (certainly not taken) or *unknown*. One adapter, SMTP, set by the worker's
+configuration (`MAIL_SMTP_HOST` and its companions). **Off by default:** without it a send fails with
+"email is not set up on this installation". A half-set server stops nothing: the worker's readiness
+is down on `mail` and its log names the variable. Production wants TLS. Tests use a fake; no real
+address and no provider account.
 
 ## 7. Left for later
 

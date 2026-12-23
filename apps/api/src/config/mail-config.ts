@@ -87,11 +87,24 @@ export function toContactSealing(
       };
 }
 
-/** A server that is half set is a mistake to report at start, not at the first send. */
+export interface MailProblem {
+  readonly variable: string;
+  readonly problem: string;
+}
+
+/**
+ * A half-set mail server. It stops no process: the worker is not ready and names the variable, and
+ * a send says that sending is not set up.
+ */
 export function mailServerProblem(
   env: z.output<z.ZodObject<typeof mailServerEnvShape & typeof contactSealingEnvShape>>,
-): { readonly variable: string; readonly problem: string } | null {
-  if (env.MAIL_SMTP_HOST === undefined) return null;
+): MailProblem | null {
+  const set = [env.MAIL_FROM, env.MAIL_SMTP_USERNAME, env.MAIL_SMTP_PASSWORD];
+  if (env.MAIL_SMTP_HOST === undefined) {
+    return set.every((value) => value === undefined)
+      ? null
+      : { variable: 'MAIL_SMTP_HOST', problem: 'is needed with the other mail settings' };
+  }
   if (env.MAIL_FROM === undefined) {
     return { variable: 'MAIL_FROM', problem: 'is needed with MAIL_SMTP_HOST' };
   }

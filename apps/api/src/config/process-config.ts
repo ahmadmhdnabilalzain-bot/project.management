@@ -57,6 +57,7 @@ import {
   type MailServerConfig,
   mailServerEnvShape,
   mailServerProblem,
+  type MailProblem,
   toContactSealing,
   toMailServer,
 } from './mail-config.js';
@@ -346,6 +347,8 @@ export interface WorkerConfig extends ProcessConfig {
   readonly contactSealing: ContactSealingConfig | null;
   /** The mail server of the sends; `null`: sending is off. */
   readonly mail: MailServerConfig | null;
+  /** Half-set mail settings, for the readiness of the worker; `null`: none. */
+  readonly mailProblem: MailProblem | null;
   /** The `pm_auditor` login; `null` only in the `local` profile, which then verifies nothing. */
   readonly auditDatabaseUrl: string | null;
   /** `null` while no anchor bucket is set. */
@@ -468,7 +471,6 @@ export function loadWorkerConfig(
   checkRelayBoundary(environment, withRelay);
   const env = parse(workerSchema, environment);
   const mailProblem = mailServerProblem(env);
-  if (mailProblem !== null) throw new ConfigValidationError([mailProblem]);
   const base = toProcess(environment, env, env.DATABASE_URL, env.EVENTS_WORKER_HEALTH_PORT);
   return {
     ...base,
@@ -492,7 +494,8 @@ export function loadWorkerConfig(
     maxUploadBytes: env.ATTACHMENT_MAX_SIZE_BYTES,
     workflowTimers: toWorkflowTimers(env),
     contactSealing: toContactSealing(env),
-    mail: toMailServer(env),
+    mail: mailProblem === null ? toMailServer(env) : null,
+    mailProblem,
     auditDatabaseUrl: env.AUDIT_VERIFY_DATABASE_URL ?? null,
     anchorStorage: toAnchorStorage(env),
     // One demo process holds every login: the relay's loader must not see the worker's.

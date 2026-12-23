@@ -21,8 +21,8 @@ const transporter = (over: { verify?: () => Promise<true>; sendMail?: () => Prom
   return {
     calls,
     open: () => ({
-      verify: over.verify ?? (async () => true as const),
-      sendMail: over.sendMail ?? (async () => ({}) as never),
+      verify: over.verify ?? (() => Promise.resolve(true as const)),
+      sendMail: over.sendMail ?? (() => Promise.resolve({} as never)),
       close: () => {
         calls.push('close');
       },

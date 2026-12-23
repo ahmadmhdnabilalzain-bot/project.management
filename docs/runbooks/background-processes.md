@@ -424,14 +424,33 @@ The worker hands to the mail server what a person sends to a subcontractor
 | --- | --- | --- |
 | `MAIL_ADDRESS_SEALING_KEY` | API and worker | 32 random bytes, base64, from the secret manager. Without it no contact can be added |
 | `MAIL_ADDRESS_SEALING_KEY_ID` | API and worker | Name of the key, `v1` by default |
+| `MAIL_ADDRESS_EARLIER_KEYS` | API and worker | `id:base64` pairs, by commas: keys that only read |
 | `MAIL_SMTP_HOST`, `MAIL_SMTP_PORT` | worker | The mail server. Without a host a send fails with "not set up" |
 | `MAIL_SMTP_SECURE` | worker | `true` for TLS from the start; otherwise the connection is upgraded or refused |
 | `MAIL_SMTP_USERNAME`, `MAIL_SMTP_PASSWORD` | worker | Both or neither |
 | `MAIL_FROM` | worker | The sender's address of the installation |
 
-- **Losing the key** makes every stored address unreadable: back it up with the other keys. Contacts
-  are then retired and added again. Changing the key is not built.
+- **Losing the key** makes every stored address unreadable: back it up with the other keys. Such a
+  contact is listed without its address; retire it and add it again.
 - The worker reads the files with its document storage identity, so it needs one.
 - A send that stays waiting with "mail server unavailable" is in the dead-letter queue of the
-  consumer `documents.send` after its last retry: replay it once the server answers.
-- The Helm chart and the compose files do not set these variables yet.
+  consumer `documents.send` after its last retry. Replayed more than 24 hours after it was asked
+  for, it ends as too old and the sender starts again.
+- "Not sure it arrived": the server may or may not have taken the message. Look for the
+  `Message-ID` (`documents.send.<send id>`) in the mail server's log before anyone sends again.
+- Half-set mail settings: `/readyz` of the worker is down on `mail` and the log has
+  `MAIL_HALF_SET` with the variable. A worker that is not ready holds a rolling update.
+- The job `documents.erase-retired-contacts` runs every six hours.
+
+**Rotate the sealing key.**
+
+1. Make 32 new random bytes and give them a new id, for example `v2`.
+2. Set `MAIL_ADDRESS_EARLIER_KEYS` to the old `id:base64` (keep those already listed),
+   `MAIL_ADDRESS_SEALING_KEY_ID` to the new id and `MAIL_ADDRESS_SEALING_KEY` to the new key, on the
+   API and the worker together.
+3. Keep the old key in the list as long as a contact it sealed is in use. Nothing re-seals a
+   contact: retiring and adding it again moves it to the new key.
+
+**Kubernetes.** `documentMail.enabled: true`, `documentMail.sealingKey.secretRef`, and the server
+under `smtp`. Off by default. The API is given the sealing key and no mail server setting. The story
+compose file passes the same variables through from the shell, empty by default.

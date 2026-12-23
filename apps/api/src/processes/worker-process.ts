@@ -138,6 +138,13 @@ export async function startWorkerProcess(
       addresses: new ContactAddresses(config.contactSealing),
     });
   }
+  const { mailProblem } = config;
+  if (mailProblem !== null) {
+    logger.error(
+      { code: 'MAIL_HALF_SET', variable: mailProblem.variable },
+      `Mail is half set: ${mailProblem.variable} ${mailProblem.problem}`,
+    );
+  }
   // BullMQ workers block on Valkey and require unlimited retries; probes use their own connection.
   const queues = connectValkey(config.valkeyUrl, { maxRetriesPerRequest: null }, logger);
   const probe = connectValkey(config.valkeyUrl, { maxRetriesPerRequest: 1 }, logger);
@@ -271,6 +278,9 @@ export async function startWorkerProcess(
       database: () => database.assertRestrictedRuntimeRole(),
       ...(assertTimerLogin && { timerDatabase: assertTimerLogin }),
       ...(assertAuditLogin && { auditDatabase: assertAuditLogin }),
+      ...(mailProblem !== null && {
+        mail: () => Promise.reject(new Error(`${mailProblem.variable} ${mailProblem.problem}`)),
+      }),
       valkey: async () => {
         assertValkeyPolicy(await inspector.memoryReport());
       },

@@ -66,7 +66,7 @@ beforeAll(async () => {
 });
 afterAll(stopWorld);
 
-const code = (response: { json: <T>() => T }) => response.json<{ code: string }>().code;
+const code = (response: { json: () => unknown }) => (response.json() as { code: string }).code;
 
 async function addContact(email: string, who: Person = 'checker') {
   return call(who, 'POST', CONTACTS, {
@@ -205,20 +205,21 @@ async function work(
   mail.bind({
     addresses: new ContactAddresses(sealing),
     transport: {
-      send: async (message) => {
+      send: (message) => {
         offered += 1;
         if (serverAnswer === 'accepted') outbox.push(message);
-        return serverAnswer;
+        return Promise.resolve(serverAnswer);
       },
     },
   });
   const consumer = submittalSendConsumer({
     mail,
     storage: {
-      readBytes: async (key) => {
+      readBytes: (key) => {
         const bytes = stored.get(key);
-        if (bytes === undefined) throw new Error(`Nothing stored at ${key}`);
-        return Buffer.from(bytes);
+        return bytes === undefined
+          ? Promise.reject(new Error(`Nothing stored at ${key}`))
+          : Promise.resolve(Buffer.from(bytes));
       },
     },
     audit: new AuditWriter(),
