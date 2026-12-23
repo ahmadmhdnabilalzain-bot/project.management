@@ -90,6 +90,12 @@ describe('the calendar command, as the application login', () => {
 
   it('records an announcement, sets the weekend and removes the holiday', async () => {
     await command(...addEid, '--announced', '--execute');
+    // Entered again without the flag: an announced date stays announced, and nothing changes.
+    await command(...addEid, '--execute');
+    await command('list');
+    expect(print).toHaveBeenLastCalledWith(
+      expect.objectContaining({ holidays: [expect.objectContaining({ announced: true })] }),
+    );
     await command('set-weekend', '--days', '4,5', '--execute');
     await command('remove-holiday', '--date', '2027-03-10', '--execute');
 
