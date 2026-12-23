@@ -40,7 +40,9 @@ export function AnswerForm({
   const files = useRevisionFiles(user, projectId, submittal.revisionId);
   const name = useId();
   const words = useTyped(at, initial?.body ?? '');
-  const [response, setResponse] = useState<PointResponse>(initial?.response ?? 'done');
+  // The choice is kept with the words, or a reason would come back as something done.
+  const chosen = useTyped(`${at}:response`, initial?.response ?? 'done');
+  const response: PointResponse = chosen.value === 'not_done' ? 'not_done' : 'done';
   const [fileId, setFileId] = useState(initial?.fileId ?? '');
   const [page, setPage] = useState(String(initial?.page ?? ''));
   const [isMissing, setMissing] = useState(false);
@@ -64,7 +66,10 @@ export function AnswerForm({
             fileId: fileId === '' ? null : fileId,
             page: fileId !== '' && Number.isInteger(pageNo) && pageNo > 0 ? pageNo : null,
           },
-          words.forget,
+          () => {
+            words.forget();
+            chosen.forget();
+          },
         );
       }}
     >
@@ -77,7 +82,7 @@ export function AnswerForm({
               name={name}
               checked={response === value}
               onChange={() => {
-                setResponse(value);
+                chosen.write(value);
               }}
             />
             {t(`points.responses.${value}`)}
@@ -123,6 +128,7 @@ export function AnswerForm({
           variant="ghost"
           onClick={() => {
             words.forget();
+            chosen.forget();
             onCancel();
           }}
         >

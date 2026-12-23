@@ -294,6 +294,107 @@ describe('closing out a review before a new revision, in real sessions', () => {
     expect(closed.data.map((p) => p.state)).toEqual(['closed', 'closed']);
   });
 
+  it('asks again when the answers never reached a reviewer, and shows them then', async () => {
+    const s = await returned();
+    await revised(s.id);
+    await put('engineer', `${at(s.id, 2)}/point-answers`, {
+      ...done,
+      pointIds: [s.comment, s.mark],
+    });
+    await upload(s.id);
+    expect((await submit(s.id)).statusCode).toBe(200);
+    // The contractor's own check sends it back: the consultant has seen nothing of revision 2.
+    await decided('checker', s.id, 2, sendBack);
+    const revisionId = await revised(s.id);
+
+    const third = await points('engineer', s.id, 3);
+    expect(third).toMatchObject({ unanswered: 2 });
+    expect(third.data.map((p) => [p.state, p.needsAnswer])).toEqual([
+      ['open', true],
+      ['open', true],
+    ]);
+    // The earlier words are still there to start from.
+    expect(third.data.map((p) => p.answers.map((a) => a.revisionNo))).toEqual([[2], [2]]);
+    await upload(s.id, revisionId);
+    expect((await submit(s.id)).json()).toMatchObject({ params: { openCount: 2 } });
+
+    await put('engineer', `${at(s.id, 3)}/point-answers`, {
+      ...done,
+      pointIds: [s.comment, s.mark],
+    });
+    expect((await submit(s.id)).statusCode).toBe(200);
+    await decided('checker', s.id, 3, approve);
+
+    // Only what was sent on, and by the company: a person's name stays inside their own.
+    const seen = await points('resident', s.id, 3);
+    expect(seen.data.map((p) => p.state)).toEqual(['answered', 'answered']);
+    const answers = seen.data.flatMap((p) => p.answers);
+    expect(answers.map((a) => [a.revisionNo, a.authorName])).toEqual([
+      [3, null],
+      [3, null],
+    ]);
+    const own = (await points('engineer', s.id, 3)).data.flatMap((p) => p.answers);
+    expect(new Set(own.map((a) => a.authorName))).toEqual(new Set(['engineer']));
+    expect(new Set(answers.map((a) => a.organisationName))).toEqual(
+      new Set(own.map((a) => a.organisationName)),
+    );
+
+    await decided('resident', s.id, 3, approve);
+    for (const who of ['developer', 'engineer'] as const) {
+      const closed = await points(who, s.id, 3);
+      expect(closed.data.map((p) => p.state)).toEqual(['closed', 'closed']);
+    }
+  });
+
+  it('asks again after a withdrawal that came before any reviewer', async () => {
+    // An earlier test took the manager's seat.
+    await run(`update project_members set deleted_at = null where user_id = $1`, [
+      userOf('manager'),
+    ]);
+    const s = await returned();
+    await revised(s.id);
+    await put('engineer', `${at(s.id, 2)}/point-answers`, {
+      ...done,
+      pointIds: [s.comment, s.mark],
+    });
+    await upload(s.id);
+    expect((await submit(s.id)).statusCode).toBe(200);
+    const withdrawn = await call('manager', 'POST', `${BASE}/submittals/${s.id}/withdraw`, {
+      version: (await read('manager', s.id)).rowVersion,
+    });
+    expect(withdrawn.statusCode, withdrawn.body).toBe(200);
+    await revised(s.id);
+
+    expect(await points('engineer', s.id, 3)).toMatchObject({ unanswered: 2 });
+  });
+
+  it.each([
+    ['approved', 422],
+    ['approved_with_comments', 422],
+    ['revise_and_resubmit', 200],
+    ['rejected', 200],
+  ])('a decision of %s with a reopened point answers %i', async (outcome, status) => {
+    const s = await returned();
+    await revised(s.id);
+    await put('engineer', `${at(s.id, 2)}/point-answers`, {
+      ...done,
+      pointIds: [s.comment, s.mark],
+    });
+    await upload(s.id);
+    expect((await submit(s.id)).statusCode).toBe(200);
+    await decided('checker', s.id, 2, approve);
+    const reopen = { verdict: 'reopen', note: 'Still missing.' };
+    expect((await judge('resident', s.id, 2, s.mark, reopen)).statusCode).toBe(200);
+
+    const answer = await decision('resident', s.id, 2, {
+      outcome,
+      ...(outcome === 'approved' ? {} : { comment: 'See the points.' }),
+    });
+
+    expect(answer.statusCode, answer.body).toBe(status);
+    if (status === 422) expect(answer.body).toContain('A point is reopened');
+  });
+
   it("makes no point of the contractor's own check", async () => {
     const id = await sent();
     const comment = await call('checker', 'POST', `${at(id, 1)}/comments`, {

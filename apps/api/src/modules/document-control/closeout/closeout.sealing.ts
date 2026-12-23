@@ -6,7 +6,7 @@ import {
   submittalPointVerdicts,
 } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
-import { actionRequiredByDefault } from '../markup/domain/stamp-rules.js';
+import { APPROVED } from './closeout.points.js';
 import { reopenedWithApproval } from './closeout.errors.js';
 
 /** The ids and versions of the step's unsealed verdicts, for the digest of what a decision seals. */
@@ -37,7 +37,7 @@ export async function sealVerdicts(
     .for('update');
   if (drafts.length === 0) return;
   // An approval sends nothing back, so it cannot leave a point open.
-  if (!actionRequiredByDefault(outcome) && drafts.some((draft) => draft.verdict === 'reopen')) {
+  if (APPROVED.has(outcome) && drafts.some((draft) => draft.verdict === 'reopen')) {
     throw reopenedWithApproval();
   }
   await tx.insert(submittalPointVerdicts).values(

@@ -50,9 +50,20 @@ describe('the state of a point', () => {
     expect(pointState(judged, 2)).toBe('open');
   });
 
-  it('is closed by the approval of a revision that answers it', () => {
+  it('is closed by any later approval, answered or not', () => {
     expect(pointState(history({ answeredOn: [2], approvedOn: [2] }), 2)).toBe('closed');
-    expect(pointState(history({ approvedOn: [2] }), 2)).toBe('open');
+    expect(pointState(history({ approvedOn: [2] }), 2)).toBe('closed');
+    expect(
+      pointState(history({ answeredOn: [3], verdicts: [reopen(2)], approvedOn: [3] }), 3),
+    ).toBe('closed');
+    // An approval not yet reached says nothing.
+    expect(pointState(history({ approvedOn: [3] }), 2)).toBe('open');
+  });
+
+  it('stays open where the last verdict, given on the approved revision, reopens it', () => {
+    const judged = history({ answeredOn: [2], verdicts: [reopen(2)], approvedOn: [2] });
+
+    expect(pointState(judged, 2)).toBe('open');
   });
 });
 

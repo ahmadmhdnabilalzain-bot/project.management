@@ -127,6 +127,13 @@ function PointItem({
 }) {
   const { t } = useTranslation('document-control');
   const here = point.answers.find((answer) => answer.revisionNo === submittal.revisionNo);
+  // A point asked again starts from what was said before. The file was the earlier revision's.
+  const earlier = point.needsAnswer
+    ? point.answers.findLast((answer) => answer.revisionNo < submittal.revisionNo)
+    : undefined;
+  const initial =
+    here ??
+    (earlier && { response: earlier.response, body: earlier.body, fileId: null, page: null });
   const at = `answer:${submittal.revisionId}:${point.pointId}`;
   const words = useTyped(at, '');
   const [isWriting, setWriting] = useState(words.isKept);
@@ -175,7 +182,7 @@ function PointItem({
             projectId={projectId}
             submittal={submittal}
             at={at}
-            {...(here && { initial: here })}
+            {...(initial && { initial })}
             isSaving={points.answer.isPending}
             onSave={(answer, done) => {
               points.answer.mutate(
@@ -245,7 +252,13 @@ function AnswerLine({
           {' · '}
           {t('submittals.revisionNo', { number: answer.revisionNo })}
           {' · '}
-          <bdi>{answer.authorName}</bdi>
+          <bdi>{answer.organisationName}</bdi>
+          {answer.authorName !== null && (
+            <>
+              {' · '}
+              <bdi>{answer.authorName}</bdi>
+            </>
+          )}
           {answer.page !== null &&
             answer.revisionNo === submittal.revisionNo &&
             ` · ${t('points.sheet', { page: answer.page })}`}

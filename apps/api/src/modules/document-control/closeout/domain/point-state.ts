@@ -11,7 +11,11 @@ export interface VerdictAt {
 export interface PointHistory {
   /** The revision the comment or mark was made on. */
   readonly madeOn: number;
-  /** The revisions that hold an answer to it. */
+  /**
+   * The revisions that hold an answer a reviewer has or will have: those a reviewing step received,
+   * and the revision being asked about. An answer on a revision that went back before that is lost
+   * to the reviewer, so it is asked again.
+   */
   readonly answeredOn: readonly number[];
   readonly verdicts: readonly VerdictAt[];
   /** The revisions of the submittal that were approved. */
@@ -19,16 +23,21 @@ export interface PointHistory {
 }
 
 export function pointState(history: PointHistory, asOf: number): PointState {
+  const approved = Math.max(
+    0,
+    ...history.approvedOn.filter((no) => no > history.madeOn && no <= asOf),
+  );
   const answered = Math.max(0, ...history.answeredOn.filter((no) => no <= asOf));
   const [last] = history.verdicts
     .filter((verdict) => verdict.revisionNo <= asOf)
     .toSorted((a, b) => b.revisionNo - a.revisionNo || b.stageIndex - a.stageIndex);
+  // An approval ends the matter, unless it was itself given over a reopening.
+  if (approved > 0 && !(last?.verdict === 'reopen' && last.revisionNo >= approved)) return 'closed';
   // A verdict speaks of the answers up to its revision; a later answer is not judged by it.
   if (last !== undefined && last.revisionNo >= answered) {
     return last.verdict === 'close' ? 'closed' : 'open';
   }
-  if (answered === 0) return 'open';
-  return history.approvedOn.some((no) => no >= answered && no <= asOf) ? 'closed' : 'answered';
+  return answered === 0 ? 'open' : 'answered';
 }
 
 /** Whether revision `revisionNo` cannot be sent before it answers this point. */

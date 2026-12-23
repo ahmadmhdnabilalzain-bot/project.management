@@ -42,6 +42,8 @@ export interface StoredAnswer {
   readonly fileId: string | null;
   readonly page: number | null;
   readonly authorName: string;
+  readonly authorOrgId: string;
+  readonly organisationName: string;
   readonly rowVersion: number;
 }
 
@@ -82,8 +84,7 @@ const firstPlace = (geometry: unknown): readonly [number, number] => {
   return shape.rect ? [shape.rect[0], shape.rect[1]] : (shape.points?.[0] ?? shape.from ?? [0, 0]);
 };
 
-const reviewStep = (): SQL =>
-  notInArray(submittalReviewSteps.stepKey, [...INTERNAL_STEP_KEYS]);
+const reviewStep = (): SQL => notInArray(submittalReviewSteps.stepKey, [...INTERNAL_STEP_KEYS]);
 
 /** Reads and writes of the close-out. Every call runs inside `withScope`. */
 export class CloseoutRepository {
@@ -104,6 +105,27 @@ export class CloseoutRepository {
         ),
       )
       .orderBy(asc(submittalRevisions.revisionNo));
+  }
+
+  /** Which of these revisions a reviewing step received: the steps of a check of one's own are not. */
+  async received(
+    tx: TenantTransaction,
+    revisions: readonly RevisionMark[],
+  ): Promise<ReadonlySet<string>> {
+    if (revisions.length === 0) return new Set();
+    const rows = await tx
+      .selectDistinct({ id: submittalReviewSteps.submittalRevisionId })
+      .from(submittalReviewSteps)
+      .where(
+        and(
+          inArray(
+            submittalReviewSteps.submittalRevisionId,
+            revisions.map((revision) => revision.id),
+          ),
+          reviewStep(),
+        ),
+      );
+    return new Set(rows.map((row) => row.id));
   }
 
   /** The sealed comments that ask for action and the sealed marks of rounds that sent it back. */
@@ -188,9 +210,14 @@ export class CloseoutRepository {
   ): Promise<StoredAnswer[]> {
     if (revisions.length === 0) return [];
     const rows = await tx
-      .select({ row: submittalPointAnswers, authorName: users.displayName })
+      .select({
+        row: submittalPointAnswers,
+        authorName: users.displayName,
+        organisationName: organisations.legalNameEn,
+      })
       .from(submittalPointAnswers)
       .innerJoin(users, eq(users.id, submittalPointAnswers.authorUserId))
+      .innerJoin(organisations, eq(organisations.id, submittalPointAnswers.authorOrgId))
       .where(
         inArray(
           submittalPointAnswers.submittalRevisionId,
@@ -199,7 +226,7 @@ export class CloseoutRepository {
       );
     const numbers = new Map(revisions.map((revision) => [revision.id, revision.revisionNo]));
     return rows
-      .map(({ row, authorName }) => ({
+      .map(({ row, authorName, organisationName }) => ({
         id: row.id,
         pointId: pointIdOf(row),
         revisionNo: numbers.get(row.submittalRevisionId) ?? 0,
@@ -208,6 +235,8 @@ export class CloseoutRepository {
         fileId: row.attachmentId,
         page: row.pageNo,
         authorName,
+        authorOrgId: row.authorOrgId,
+        organisationName,
         rowVersion: row.rowVersion,
       }))
       .toSorted((a, b) => a.revisionNo - b.revisionNo);

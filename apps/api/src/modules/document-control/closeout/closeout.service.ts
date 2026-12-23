@@ -213,6 +213,7 @@ export class CloseoutService {
         return toPoint(point, {
           revisionNo,
           isDraft,
+          orgId: request.caller.orgId,
           draftVerdict:
             draft === undefined
               ? null

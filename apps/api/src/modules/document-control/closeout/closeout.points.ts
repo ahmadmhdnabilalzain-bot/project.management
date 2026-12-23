@@ -16,7 +16,8 @@ export interface LoadedPoint {
   readonly verdicts: readonly StoredVerdict[];
 }
 
-const APPROVED = new Set(['approved', 'approved_with_comments']);
+/** The codes that accept a submittal: the revision states they leave, and the outcomes that do. */
+export const APPROVED = new Set(['approved', 'approved_with_comments']);
 
 export async function loadPoints(
   tx: TenantTransaction,
@@ -30,6 +31,12 @@ export async function loadPoints(
   const answers = Map.groupBy(await repository.answers(tx, revisions), (row) => row.pointId);
   const verdicts = Map.groupBy(await repository.verdicts(tx, revisions), (row) => row.pointId);
   const approvedOn = revisions.filter((r) => APPROVED.has(r.state)).map((r) => r.revisionNo);
+  const received = await repository.received(tx, revisions);
+  const counted = new Set(
+    revisions
+      .filter((r) => r.revisionNo === revisionNo || received.has(r.id))
+      .map((r) => r.revisionNo),
+  );
   return sources.map((source) => {
     const own = answers.get(source.pointId) ?? [];
     const judged = verdicts.get(source.pointId) ?? [];
@@ -39,7 +46,7 @@ export async function loadPoints(
       verdicts: judged,
       history: {
         madeOn: source.revisionNo,
-        answeredOn: own.map((answer) => answer.revisionNo),
+        answeredOn: own.map((answer) => answer.revisionNo).filter((no) => counted.has(no)),
         verdicts: judged,
         approvedOn,
       },
@@ -57,6 +64,8 @@ export function toPoint(
     readonly revisionNo: number;
     /** The answers of this revision may still change. */
     readonly isDraft: boolean;
+    /** The caller's company: people are named to their own company only. */
+    readonly orgId: string;
     readonly draftVerdict: Point['draftVerdict'];
   },
 ): Point {
@@ -64,8 +73,9 @@ export function toPoint(
     ...source,
     state: pointState(history, view.revisionNo),
     needsAnswer: view.isDraft && needsAnswer(history, view.revisionNo),
-    answers: answers.map(({ id: _id, pointId: _point, rowVersion, ...answer }) => ({
+    answers: answers.map(({ id: _id, pointId: _point, rowVersion, authorOrgId, ...answer }) => ({
       ...answer,
+      authorName: authorOrgId === view.orgId ? answer.authorName : null,
       rowVersion: view.isDraft && answer.revisionNo === view.revisionNo ? rowVersion : null,
     })),
     verdicts: verdicts.map(({ pointId: _point, stageIndex: _stage, ...verdict }) => verdict),

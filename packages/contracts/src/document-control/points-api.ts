@@ -34,7 +34,9 @@ export const pointAnswerSchema = z.object({
   /** A file of that revision, and the page of it. */
   fileId: z.uuid().nullable(),
   page: z.number().int().nullable(),
-  authorName: z.string(),
+  organisationName: z.string(),
+  /** The person, told to their own company only; null to every other. */
+  authorName: z.string().nullable(),
   /** `If-Match` to change or remove it; null once that revision has been sent. */
   rowVersion: z.number().int().nullable(),
 });

@@ -120,6 +120,71 @@ describe('the points of the last review', () => {
     expect((await item(1)).getByRole('textbox')).toHaveValue('Half a sentence');
   });
 
+  it('keeps_the_choice_with_the_words_over_a_reload', async () => {
+    const first = await open({ points: points() });
+    const one = await item(1);
+    await userEvent.click(one.getByRole('button', { name: 'Answer' }));
+    await userEvent.click(one.getByRole('radio', { name: 'Not done' }));
+    await userEvent.type(one.getByRole('textbox'), 'No room');
+    first.unmount();
+
+    await open({ points: points() });
+
+    expect((await item(1)).getByRole('radio', { name: 'Not done' })).toBeChecked();
+  });
+
+  it('names_the_company_and_the_person_only_when_told', async () => {
+    const answer = {
+      revisionNo: 2,
+      response: 'done' as const,
+      body: 'Moved.',
+      fileId: null,
+      page: null,
+      organisationName: 'Gulf Builders',
+      rowVersion: null,
+    };
+    await open({
+      points: points({
+        canAnswer: false,
+        data: [
+          point(1, { answers: [{ ...answer, authorName: null }] }),
+          point(2, { answers: [{ ...answer, authorName: 'Sara Nasser' }] }),
+        ],
+      }),
+    });
+
+    expect((await item(1)).getByText('Gulf Builders')).toBeVisible();
+    expect((await item(1)).queryByText('Sara Nasser')).not.toBeInTheDocument();
+    expect((await item(2)).getByText('Sara Nasser')).toBeVisible();
+  });
+
+  it('starts_a_point_asked_again_from_the_earlier_words', async () => {
+    const earlier = {
+      revisionNo: 2,
+      response: 'not_done' as const,
+      body: 'No room for it.',
+      fileId: '0190c7a1-0000-7000-8000-00000000f001',
+      page: 3,
+      organisationName: 'Gulf Builders',
+      authorName: 'Sara Nasser',
+      rowVersion: null,
+    };
+    const third = submittal({ state: 'draft', revisionNo: 3, reviewSteps: [] });
+    const { sent } = await open({
+      records: [third],
+      points: points({ unanswered: 1, data: [point(1, { answers: [earlier] })] }),
+    });
+    const one = await item(1);
+    await userEvent.click(one.getByRole('button', { name: 'Answer' }));
+
+    expect(one.getByRole('textbox')).toHaveValue('No room for it.');
+    await userEvent.click(one.getByRole('button', { name: 'Save answer' }));
+    // The file belonged to the earlier revision.
+    expect(sent(putPointAnswerRoute)[0]).toMatchObject({
+      body: { response: 'not_done', body: 'No room for it.', fileId: null, page: null },
+    });
+  });
+
   it('removes_an_answer_with_the_version_it_read', async () => {
     const answered = point(1, {
       state: 'answered',
@@ -131,6 +196,7 @@ describe('the points of the last review', () => {
           body: 'Moved.',
           fileId: null,
           page: null,
+          organisationName: 'Gulf Builders',
           authorName: 'Sara Nasser',
           rowVersion: 3,
         },
