@@ -12,6 +12,9 @@
     "503": "The service is not available right now. Try again shortly."
   },
   "code": {
+    "FILES_UNCLASSIFIED": "Some files are not classified yet. Classify them and try again.",
+    "CLASSIFICATION_LOCKED": "The classification can no longer be changed at this stage.",
+    "REVIEW_STAMP_REQUIRED": "This decision needs your company stamp, and there is none.",
     "BAD_REQUEST": "The request could not be read.",
     "VALIDATION_FAILED": "Some values are not accepted. Check them and try again.",
     "IDEMPOTENCY_KEY_REQUIRED": "This request could not be sent safely. Reload the page and try again.",

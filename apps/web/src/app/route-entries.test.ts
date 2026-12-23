@@ -92,6 +92,8 @@ describe('route entries', () => {
       'document-control-drawing',
       'quality',
       'status',
+      'submittal',
+      'submittals',
     ]);
   });
 

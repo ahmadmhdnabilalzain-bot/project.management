@@ -1,4 +1,8 @@
-import { CONTRACT_PROBLEM_CODES, PROBLEM_CODES } from '@pm/contracts';
+import {
+  CONTRACT_PROBLEM_CODES,
+  DOCUMENT_CONTROL_PROBLEM_CODES,
+  PROBLEM_CODES,
+} from '@pm/contracts';
 import { describe, expect, it } from 'vitest';
 import ar from '../locales/ar/errors.json';
 import en from '../locales/en/errors.json';
@@ -9,7 +13,9 @@ const failure = (code: string, status: number) =>
   new ApiError({ code, status, message: 'x', operation: 'x' });
 
 describe('the words for a failure', () => {
-  const codes = [PROBLEM_CODES, CONTRACT_PROBLEM_CODES].flatMap((set) => Object.values(set));
+  const codes = [PROBLEM_CODES, CONTRACT_PROBLEM_CODES, DOCUMENT_CONTROL_PROBLEM_CODES].flatMap(
+    (set) => Object.values(set),
+  );
 
   it.each(codes)('has words for %s in both languages', (code) => {
     expect(problemTextKey(failure(code, 422))).toBe(`code.${code}`);
