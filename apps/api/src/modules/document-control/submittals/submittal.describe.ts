@@ -43,6 +43,7 @@ async function readable(tx: TenantTransaction, projectId: string, ids: readonly 
       titleEn: latest.titleEn,
       titleAr: latest.titleAr,
       reviewDueOn: latest.reviewDueOn,
+      resubmissionDueOn: latest.resubmissionDueOn,
       disciplineCode: latest.disciplineCode,
       locationPath: locationNodes.path,
       projectName: projects.name,
@@ -56,6 +57,15 @@ async function readable(tx: TenantTransaction, projectId: string, ids: readonly 
 
 type Readable = Awaited<ReturnType<typeof readable>>[number];
 
+/**
+ * While it is in review, the day in the UAE by which the review is due; once sent back, the day by
+ * which it has to come again. A day, as the contract has it.
+ */
+function dueOf(row: Readable): string | null {
+  if (row.state === 'in_review') return row.reviewDueOn;
+  return row.state === 'returned' || row.state === 'rejected' ? row.resubmissionDueOn : null;
+}
+
 function presentation(row: Readable, projectId: string, locale: 'en' | 'ar'): RecordPresentation {
   const [first, second] = locale === 'ar' ? [row.titleAr, row.titleEn] : [row.titleEn, row.titleAr];
   const title = first ?? second ?? row.reference ?? TYPE_LABELS[locale];
@@ -65,8 +75,7 @@ function presentation(row: Readable, projectId: string, locale: 'en' | 'ar'): Re
     projectName: row.projectName,
     title,
     status: row.state,
-    // While it is in review, the day in the UAE by which it is due. A day, as the contract has it.
-    dueDate: row.state === 'in_review' ? row.reviewDueOn : null,
+    dueDate: dueOf(row),
     deepLink: `/projects/${projectId}/document-control/submittals/${row.id}`,
   };
 }

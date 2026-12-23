@@ -103,6 +103,7 @@ export class StepChallengeCommands {
           expectedVersion,
           outcome: body.outcome,
           commentSha256: comment?.sha256 ?? null,
+          resubmissionDueOn: body.resubmissionDueOn,
         },
       );
       const { name, roleKey } = await this.dependencies.signers.describe(tx, {
@@ -123,6 +124,7 @@ export class StepChallengeCommands {
         },
         outcome: body.outcome,
         comment: comment?.text ?? null,
+        resubmissionDueOn: body.resubmissionDueOn ?? null,
         revisionNo: challenge.shown?.revisionNo ?? null,
         title: challenge.shown?.title ?? null,
         files: challenge.attachments.map((file) => ({

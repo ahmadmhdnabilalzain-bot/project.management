@@ -119,9 +119,28 @@ describe('what a reader is shown of a submittal', () => {
     const response = await call('checker', 'GET', '/api/v1/me/notifications?limit=50');
 
     const feedAsTheWebReadsIt = notificationListSchema.parse(response.json());
-    expect(
-      feedAsTheWebReadsIt.data.find((n) => n.record.id === id)?.record.dueDate,
-    ).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(feedAsTheWebReadsIt.data.find((n) => n.record.id === id)?.record.dueDate).toMatch(
+      /^\d{4}-\d{2}-\d{2}$/,
+    );
+  });
+
+  it('names the day to send a returned one again', async () => {
+    const id = await sent();
+    const day = new Date(Date.now() + 4 * 3_600_000 + 9 * 86_400_000).toISOString().slice(0, 10);
+    await decide('checker', id, { outcome: 'approved' });
+    await decide('resident', id, {
+      outcome: 'revise_and_resubmit',
+      comment: COMMENT,
+      resubmissionDueOn: day,
+    });
+    await deliver();
+
+    const response = await call('engineer', 'GET', '/api/v1/me/notifications?limit=50');
+
+    const returned = notificationListSchema
+      .parse(response.json())
+      .data.find((n) => n.record.id === id && n.typeKey === 'workflow.record_returned');
+    expect(returned?.record.dueDate).toBe(day);
   });
 
   it('links to the screen that opens it', async () => {

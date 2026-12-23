@@ -3,14 +3,26 @@
  * who may resubmit see it in My Work until a new revision is sent or the record is withdrawn.
  */
 import type { Principal } from '@pm/policy';
-import { and, desc, eq, gt, inArray, isNull, notInArray } from 'drizzle-orm';
+import {
+  and,
+  desc,
+  eq,
+  inArray,
+  isNull,
+  notInArray,
+  sql,
+  type AnyColumn,
+  type SQL,
+} from 'drizzle-orm';
 import {
   locationNodes,
   submittalRevisions,
   submittals,
 } from '../../../platform/database/schema/index.js';
+import type { CivilDate } from '../../../platform/calendar/civil-date.js';
 import { exactInstant } from '../../../platform/http/cursor/instant-position.js';
-import type { WorkSource } from '../../platform/notifications/ports.js';
+import type { WorkQuery, WorkSource } from '../../platform/notifications/ports.js';
+import { endOfDubaiDay } from './domain/review-due.js';
 import { submittalAccess } from './submittal.access.js';
 import { sentBackTo } from './submittal.repository.js';
 import { SUBMITTAL_RECORD_TYPE } from './submittal.schema.js';
@@ -24,13 +36,36 @@ function asActive({ suspended: _suspended, ...principal }: Principal): Principal
   return principal;
 }
 
+/** The end of the day in the UAE, written as every due instant of My Work is. */
+const dueInstant = (day: string): string =>
+  endOfDubaiDay(day as CivilDate)
+    .toISOString()
+    .replace('Z', '000Z');
+
+/**
+ * The part of the order of My Work that a resubmission date decides, over the date itself: the end
+ * of a day in the UAE sorts as the day does.
+ */
+function placedWithin(
+  day: SQL.Aliased<string | null> | AnyColumn,
+  id: AnyColumn | SQL.Aliased<string>,
+  { after, dueBy }: Pick<WorkQuery, 'after' | 'dueBy'>,
+): SQL | undefined {
+  const instant = sql`((${day} + time '23:59:59') at time zone 'Asia/Dubai')`;
+  const due = dueBy === undefined ? undefined : sql`${instant} <= ${dueBy}::timestamptz`;
+  if (after === undefined) return due;
+  if (after.dueAt === null) return and(due, sql`${day} is null and ${id} > ${after.id}`);
+  const at = sql`${after.dueAt}::timestamptz`;
+  return and(
+    due,
+    sql`(${day} is null or ${instant} > ${at} or (${instant} = ${at} and ${id} > ${after.id}))`,
+  );
+}
+
 export const returnedSubmittals: WorkSource = {
   recordType: SUBMITTAL_RECORD_TYPE,
 
-  async waiting(tx, { principal, scope }, { after, dueBy, limit }) {
-    // There is no date for the resubmission yet, so none of these is due by any instant, and they
-    // all follow every item that has a date.
-    if (dueBy !== undefined) return [];
+  async waiting(tx, { principal, scope }, query) {
     const projectId = scope.projectId ?? '';
     const sent = tx
       .selectDistinctOn([submittalRevisions.submittalId])
@@ -49,6 +84,7 @@ export const returnedSubmittals: WorkSource = {
         recordId: submittals.id,
         state: sent.state,
         createdAt: exactInstant(sent.updatedAt),
+        dueOn: sent.resubmissionDueOn,
         ownerOrgId: submittals.ownerOrgId,
         createdBy: submittals.createdBy,
         disciplineCode: sent.disciplineCode,
@@ -63,11 +99,11 @@ export const returnedSubmittals: WorkSource = {
           isNull(submittals.deletedAt),
           sentBackTo(principal.orgId),
           inArray(sent.state, ['returned', 'rejected']),
-          after?.dueAt === null ? gt(sent.id, after.id) : undefined,
+          placedWithin(sent.resubmissionDueOn, sent.id, query),
         ),
       )
-      .orderBy(sent.id)
-      .limit(limit);
+      .orderBy(sql`${sent.resubmissionDueOn} asc nulls last`, sent.id)
+      .limit(query.limit);
     const access = submittalAccess(asActive(principal), projectId);
     return rows.map((row) => ({
       id: row.id,
@@ -75,7 +111,7 @@ export const returnedSubmittals: WorkSource = {
       recordType: SUBMITTAL_RECORD_TYPE,
       recordId: row.recordId,
       kind: row.state === 'rejected' ? 'resubmitRejected' : 'resubmitReturned',
-      dueAt: null,
+      dueAt: row.dueOn === null ? null : dueInstant(row.dueOn),
       createdAt: row.createdAt,
       actionable: access.maySubmit({ ...row, id: row.recordId }),
     }));

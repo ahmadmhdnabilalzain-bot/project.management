@@ -212,7 +212,9 @@
       "closed": "لم تعد هذه الخطوة مفتوحة لقراركم. راجعوا مسار المراجعة أعلاه. احتُفظ بما كتبتموه هنا لنسخه.",
       "discard": "حذف النص",
       "yours": "ما كتبتموه",
-      "recorded": "سُجّل القرار: {{decision}}"
+      "recorded": "سُجّل القرار: {{decision}}",
+      "sendAgainBy": "تُعاد بحلول",
+      "sendAgainTooSoon": "اختاروا تاريخًا بعد اليوم."
     },
     "outcome": {
       "approved": "معتمد",
@@ -417,7 +419,8 @@
       "left_two": "بقي يومان",
       "left_few": "بقي {{count}} أيام",
       "left_many": "بقي {{count}} يومًا",
-      "left_other": "بقي {{count}} يوم"
+      "left_other": "بقي {{count}} يوم",
+      "sendAgainBy": "تُعاد بحلول {{date}}"
     }
   }
 }

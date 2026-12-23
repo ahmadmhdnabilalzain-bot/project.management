@@ -472,3 +472,58 @@ describe('the date a review is due', () => {
     expect(await late()).not.toContain(id);
   });
 });
+
+describe('the date to send a returned submittal again', () => {
+  const COMMENT = 'Add the test report and send it again.';
+  const dubaiToday = () => new Date(Date.now() + 4 * 3_600_000).toISOString().slice(0, 10);
+  const later = (days: number) =>
+    new Date(Date.parse(`${dubaiToday()}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
+  const returned = async (terms: object) => {
+    const id = await sentForReview();
+    await decided('checker', id, { outcome: 'approved' });
+    const response = await decide('resident', id, {
+      outcome: 'revise_and_resubmit',
+      comment: COMMENT,
+      ...terms,
+    });
+    return { id, response };
+  };
+
+  it('is the date the consultant names, read by the contractor', async () => {
+    const { id, response } = await returned({ resubmissionDueOn: later(10) });
+    expect(response.statusCode, response.body).toBe(200);
+    expect((await read('engineer', id)).resubmissionDueOn).toBe(later(10));
+  });
+
+  it('is seven days on when none is named', async () => {
+    const { id } = await returned({});
+    expect((await read('engineer', id)).resubmissionDueOn).toBe(later(7));
+  });
+
+  it('must be after today, and nothing is decided otherwise', async () => {
+    const { id, response } = await returned({ resubmissionDueOn: dubaiToday() });
+    expect(response.statusCode, response.body).toBe(400);
+    expect((await read('engineer', id)).state).toBe('in_review');
+  });
+
+  it('is not the contractor’s own check to give', async () => {
+    const id = await sentForReview();
+    const response = await decide('checker', id, {
+      outcome: 'revise_and_resubmit',
+      comment: COMMENT,
+      resubmissionDueOn: later(5),
+    });
+    expect(response.statusCode, response.body).toBe(400);
+  });
+
+  it('does not change once given', async () => {
+    const { id } = await returned({});
+    await expect(
+      run(
+        `update submittal_revisions set resubmission_due_on = resubmission_due_on + 1
+          where submittal_id = $1`,
+        [id],
+      ),
+    ).rejects.toThrow(/resubmission due date/);
+  });
+});

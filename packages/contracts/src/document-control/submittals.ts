@@ -195,6 +195,7 @@ export const submittalSchema = z.object({
   /** Set only for the company that holds the submittal. */
   handlerUserId: z.uuid().nullable(),
   reviewDueOn: z.iso.date().nullable(),
+  resubmissionDueOn: z.iso.date().nullable(),
   reviewSteps: z.array(submittalReviewStepSchema),
   actions: z.array(z.enum(SUBMITTAL_ACTIONS)),
   rowVersion: z.number().int(),
@@ -213,6 +214,8 @@ export const submittalRevisionSchema = z.object({
   submittedAt: z.iso.datetime().nullable(),
   /** The last day of the review, a date in the UAE. Fixed when the revision was sent. */
   reviewDueOn: z.iso.date().nullable(),
+  /** The date, in the UAE, by which a sent-back revision has to come again. */
+  resubmissionDueOn: z.iso.date().nullable(),
 });
 export type SubmittalRevision = z.infer<typeof submittalRevisionSchema>;
 

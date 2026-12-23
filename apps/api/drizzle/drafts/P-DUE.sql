@@ -19,3 +19,19 @@ END
 $$;--> statement-breakpoint
 CREATE TRIGGER "submittal_review_due_is_kept" BEFORE UPDATE OF "review_due_on", "state"
   ON "submittal_revisions" FOR EACH ROW EXECUTE FUNCTION "submittal_review_due_is_kept"();
+--> statement-breakpoint
+-- The date by which a sent-back revision has to come again, fixed by the decision that sent it
+-- back and part of what that decision's signature covers: once given it does not change.
+ALTER TABLE "submittal_revisions" ADD COLUMN "resubmission_due_on" date;--> statement-breakpoint
+CREATE FUNCTION "submittal_resubmission_due_is_kept"() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF OLD."resubmission_due_on" IS NOT NULL
+     AND NEW."resubmission_due_on" IS DISTINCT FROM OLD."resubmission_due_on" THEN
+    RAISE EXCEPTION 'the resubmission due date of a decided revision does not change'
+      USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NEW;
+END
+$$;--> statement-breakpoint
+CREATE TRIGGER "submittal_resubmission_due_is_kept" BEFORE UPDATE OF "resubmission_due_on"
+  ON "submittal_revisions" FOR EACH ROW EXECUTE FUNCTION "submittal_resubmission_due_is_kept"();

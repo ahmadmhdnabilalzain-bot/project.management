@@ -12,6 +12,7 @@ import type {
   ActorContext,
   AssigneeResolver,
   ClosedEvent,
+  DecisionTerms,
   RecordPolicyAttributes,
   RecordRef,
   ReturnedEvent,
@@ -24,6 +25,7 @@ import {
   type Candidate,
   type StepDefinition,
 } from '../../platform/workflow/index.js';
+import { resubmissionDue } from './domain/resubmission-due.js';
 import { isReviewStepKey, REVIEW_STEPS } from './domain/review-chain.js';
 import type { SubmittalState } from './domain/submittal-state.js';
 import { stateAfterEngine } from './domain/submittal-state.js';
@@ -174,6 +176,23 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
     // Fails closed: a decision with no revision under it is not recorded.
     if (revision === undefined) throw notFound();
     if (revision.contributorIds.includes(context.cause.userId)) throw ownWork();
+  }
+
+  /** The date a sent-back submittal has to come again, on the revision that was answered. */
+  async recordTerms(tx: TenantTransaction, terms: DecisionTerms): Promise<void> {
+    const due = resubmissionDue(terms, terms.resubmissionDueOn, new Date());
+    if (due === null) return;
+    const updated = await tx
+      .update(submittalRevisions)
+      .set({ resubmissionDueOn: due })
+      .where(
+        and(
+          eq(submittalRevisions.workflowInstanceId, terms.instanceId),
+          eq(submittalRevisions.workflowCycle, terms.cycle),
+        ),
+      )
+      .returning({ id: submittalRevisions.id });
+    if (updated.length !== 1) throw new Error(`No revision runs on instance ${terms.instanceId}.`);
   }
 
   async onReturned(tx: TenantTransaction, event: ReturnedEvent): Promise<void> {

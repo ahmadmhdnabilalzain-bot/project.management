@@ -224,11 +224,36 @@ describe('what waits for a person', () => {
 });
 
 /** A submittal the consultant has answered with C or D. */
-async function sentBack(outcome: 'revise_and_resubmit' | 'rejected'): Promise<string> {
+/** The day `days` from today in the UAE. */
+const dayIn = (days: number) =>
+  new Date(Date.now() + 4 * 3_600_000 + days * 86_400_000).toISOString().slice(0, 10);
+/** The last moment of that day in the UAE, as every due instant is written. */
+const endOfDayIn = (days: number) => `${dayIn(days)}T19:59:59.000000Z`;
+
+async function sentBack(
+  outcome: 'revise_and_resubmit' | 'rejected',
+  resubmissionDueOn?: string,
+): Promise<string> {
   const id = await sent();
   await decide('checker', id, { outcome: 'approved' });
-  await decide('resident', id, { outcome, comment: COMMENT });
+  const date = resubmissionDueOn === undefined ? {} : { resubmissionDueOn };
+  await decide('resident', id, { outcome, comment: COMMENT, ...date });
   return id;
+}
+
+/** A date no decision could give now: passed, or none, as on a row from before there was one. */
+async function redate(submittalId: string, day: string | null): Promise<void> {
+  const trigger = (state: 'disable' | 'enable') =>
+    run(`alter table submittal_revisions ${state} trigger submittal_resubmission_due_is_kept`);
+  await trigger('disable');
+  try {
+    await run('update submittal_revisions set resubmission_due_on = $2 where submittal_id = $1', [
+      submittalId,
+      day,
+    ]);
+  } finally {
+    await trigger('enable');
+  }
 }
 
 async function command(who: Person, id: string, name: 'withdraw' | 'recall'): Promise<void> {
@@ -255,7 +280,7 @@ describe('a submittal sent back', () => {
     }
     expect(await itemFor('engineer', id)).toMatchObject({
       projectId: IDS.projectA1,
-      dueAt: null,
+      dueAt: endOfDayIn(7),
       overdue: false,
       record: {
         typeLabel: 'Submittal',
@@ -328,11 +353,44 @@ describe('a submittal sent back', () => {
     }
   });
 
+  it('takes its place by the date to send it again, and is overdue once that passes', async () => {
+    await clearAll();
+    const none = await sentBack('revise_and_resubmit');
+    const later = await sentBack('revise_and_resubmit', dayIn(20));
+    const late = await sentBack('rejected');
+    await redate(none, null);
+    await redate(late, dayIn(-2));
+
+    const all = await page('engineer');
+
+    expect(all.data.map((item) => [item.record.id, item.dueAt, item.overdue])).toEqual([
+      [late, endOfDayIn(-2), true],
+      [later, endOfDayIn(20), false],
+      [none, null, false],
+    ]);
+    expect((await counts('engineer')).overdue).toEqual({ count: 1, capped: false });
+    const only = await page('engineer', '?filter[overdue]=true');
+    expect(only.data.map((item) => item.record.id)).toEqual([late]);
+    const until = async (at: string) =>
+      (await page('engineer', `?filter[dueAt.lte]=${at}`)).data.map((item) => item.record.id);
+    expect(await until(`${dayIn(20)}T19:59:59Z`)).toEqual([late, later]);
+    expect(await until(`${dayIn(20)}T19:59:58Z`)).toEqual([late]);
+  });
+
   it('is paged together with the steps, without missing or repeating one', async () => {
     await clearAll();
-    const back = [await sentBack('revise_and_resubmit'), await sentBack('rejected')];
-    const inCheck = [await sent(), await sent()];
-    await dueAt(inCheck[0] ?? '', '2030-01-01T00:00:00Z');
+    // Two that share a day with each other and with a step, one later, one with no date at all.
+    const sameDay = [
+      await sentBack('revise_and_resubmit', dayIn(7)),
+      await sentBack('rejected', dayIn(7)),
+    ];
+    const later = await sentBack('revise_and_resubmit', dayIn(9));
+    const none = await sentBack('revise_and_resubmit');
+    await redate(none, null);
+    const inCheck = [await sent(), await sent(), await sent()];
+    await dueAt(inCheck[0] ?? '', endOfDayIn(7));
+    await dueAt(inCheck[1] ?? '', endOfDayIn(8));
+    const whole = (await page('checker', '?limit=100')).data.map((item) => item.record.id);
 
     const seen: string[] = [];
     let cursor: string | null = null;
@@ -340,15 +398,12 @@ describe('a submittal sent back', () => {
       const next: Page = await page('checker', `?limit=1${cursor ? `&cursor=${cursor}` : ''}`);
       seen.push(...next.data.map((item) => item.record.id));
       cursor = next.page.nextCursor;
-    } while (cursor !== null && seen.length < 9);
+    } while (cursor !== null && seen.length < 20);
 
-    expect(seen[0]).toBe(inCheck[0]);
-    expect([...seen].sort()).toEqual([...back, ...inCheck].sort());
-    const only = await page(
-      'checker',
-      '?filter[recordType]=submittal&filter[dueAt.lte]=2050-01-01T00:00:00Z',
-    );
-    expect(only.data.map((item) => item.record.id)).toEqual([inCheck[0]]);
+    expect(seen).toEqual(whole);
+    expect([...seen.slice(0, 3)].sort()).toEqual([...sameDay, inCheck[0]].sort());
+    expect(seen.slice(3, 5)).toEqual([inCheck[1], later]);
+    expect(seen.slice(5).sort()).toEqual([none, inCheck[2]].sort());
   });
 
   it('is still shown to a suspended company, which can read it and change nothing', async () => {
@@ -377,13 +432,6 @@ describe('a submittal sent back', () => {
 });
 
 describe('the date a review is due', () => {
-  /** The last moment of the day, `days` from today in the UAE. */
-  const endOfDayIn = (days: number) => {
-    const today = new Date(Date.now() + 4 * 3_600_000).toISOString().slice(0, 10);
-    const day = new Date(Date.parse(`${today}T00:00:00Z`) + days * 86_400_000);
-    return `${day.toISOString().slice(0, 10)}T19:59:59.000000Z`;
-  };
-
   it('dates the consultant’s step by the day fixed when it was sent', async () => {
     await clearAll();
     const id = await sent();
