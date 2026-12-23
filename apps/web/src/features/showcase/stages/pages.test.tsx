@@ -49,6 +49,21 @@ describe('the stages pages', () => {
     expect(screen.getByRole('table', { name: 'Contract set, fixed at the award' })).toBeVisible();
   });
 
+  it('leads_from_each_specified_system_to_its_comparison', async () => {
+    await renderApp({ path: `${base}/design`, projects: as('developer') });
+
+    const link = await screen.findByRole('link', { name: /28 31 00/ });
+    expect(link.getAttribute('href')).toContain('/preview/systems/systems/sys-fire-alarm');
+  });
+
+  it('leads_from_the_contract_set_to_what_was_submitted', async () => {
+    await renderApp({ path: `${base}/tender`, projects: as('developer') });
+
+    expect(
+      await screen.findByRole('link', { name: 'See what was submitted against this' }),
+    ).toBeInTheDocument();
+  });
+
   it('reads_in_arabic', async () => {
     await renderApp({ path: `${base}/tender`, language: 'ar', projects: as('developer') });
 

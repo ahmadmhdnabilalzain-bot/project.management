@@ -3,8 +3,8 @@ import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { DataTable, type DataTableColumn } from '../../../components/ui/data-table';
 import { useProjectId } from '../../../shell/use-project-id';
-import { Facts, ShowcaseHeader, StatusPill } from '../ui';
-import { Section, useStages } from './use-stages';
+import { Facts, RecordLink, ShowcaseHeader, StatusPill } from '../ui';
+import { canOpen, Section, useStages } from './use-stages';
 import type { StagesView } from './view';
 
 type Evaluation = NonNullable<StagesView['tender']['evaluation']>;
@@ -19,7 +19,11 @@ export function TenderPage() {
   const { award, evaluation } = tender;
   return (
     <div className="flex flex-col gap-5">
-      <ShowcaseHeader title={t('tender')} description={t(`access.${view.access}`)} />
+      <ShowcaseHeader
+        title={t('tender')}
+        description={t(`access.${view.access}`)}
+        subtitle={<p className="font-medium">{say(tender.title, tender.titleAr)}</p>}
+      />
       <Facts
         facts={[
           { label: t('awardedTo'), value: award.winner },
@@ -55,7 +59,7 @@ export function TenderPage() {
         <ul className="flex flex-col gap-1">
           {tender.addenda.map((each) => (
             <li key={each.id}>
-              <bdi>{each.title}</bdi>
+              <bdi>{say(each.title, each.title_ar)}</bdi>
               <span className="text-text-muted"> · {day(each.date)}</span>
             </li>
           ))}
@@ -104,6 +108,11 @@ export function TenderPage() {
               },
             ]}
           />
+          {canOpen('systems/systems') && (
+            <p>
+              <RecordLink to="systems/systems">{t('seeSubmitted')}</RecordLink>
+            </p>
+          )}
         </Section>
       )}
     </div>
@@ -114,7 +123,11 @@ export function TenderPage() {
 function Comparison({ evaluation }: { readonly evaluation: Evaluation }) {
   const { t } = useTranslation('showcase-stages');
   const { day, say, money, format } = useStages();
-  const { bidders, criteria, bill, recommendation, weights, invited, opening } = evaluation;
+  const { bidders, criteria, bill, recommendation, invited, opening } = evaluation;
+  const weights = {
+    technical: evaluation.technical_weight,
+    commercial: evaluation.commercial_weight,
+  };
   interface Line {
     readonly id: string;
     readonly name: string;
@@ -129,7 +142,6 @@ function Comparison({ evaluation }: { readonly evaluation: Evaluation }) {
       cell: (line) => line.values[index] ?? '—',
     })),
   ];
-  const optional = (value: number | null) => (value === null ? '—' : format.number(value));
   const technical: Line[] = [
     ...criteria.map((each) => ({
       id: each.name,
@@ -157,14 +169,14 @@ function Comparison({ evaluation }: { readonly evaluation: Evaluation }) {
     {
       id: 'commercial',
       name: t('commercialScore'),
-      values: bidders.map((bid) => optional(bid.commercial_score)),
+      values: bidders.map((bid) => format.number(bid.commercial_score)),
     },
     {
       id: 'total',
       name: t('totalScore', weights),
-      values: bidders.map((bid) => optional(bid.total_score)),
+      values: bidders.map((bid) => format.number(bid.total_score)),
     },
-    { id: 'rank', name: t('rank'), values: bidders.map((bid) => optional(bid.rank)) },
+    { id: 'rank', name: t('rank'), values: bidders.map((bid) => format.number(bid.rank)) },
   ];
   const table = (title: string, rows: readonly Line[]) => (
     <Section title={title}>
@@ -182,31 +194,24 @@ function Comparison({ evaluation }: { readonly evaluation: Evaluation }) {
     <>
       <Section title={t('recommendation')}>
         <p>
-          <bdi>{recommendation.note}</bdi>
+          <bdi>{say(recommendation.note, recommendation.note_ar)}</bdi>
         </p>
         <p className="text-sm text-text-muted">{day(recommendation.date)}</p>
         <ul className="flex flex-col gap-2">
           {bidders.map((bid) => (
             <li key={bid.id} className="flex flex-wrap items-center gap-2">
               <span className="font-medium">{bid.name}</span>
-              <StatusPill
-                tone={
-                  bid.status === 'awarded'
-                    ? 'success'
-                    : bid.status === 'evaluated'
-                      ? 'neutral'
-                      : 'danger'
-                }
-              >
+              <StatusPill tone={bid.status === 'awarded' ? 'success' : 'neutral'}>
                 {t(`bidStatus.${bid.status}`)}
               </StatusPill>
-              <bdi className="text-sm text-text-muted">{bid.note}</bdi>
+              <bdi className="text-sm text-text-muted">{say(bid.note, bid.note_ar)}</bdi>
             </li>
           ))}
         </ul>
       </Section>
       {table(t('technical'), technical)}
       {table(t('commercial'), commercial)}
+      <p className="text-sm text-text-muted">{t('commercialFormula')}</p>
       <Section title={t('invited')}>
         <ul className="flex flex-col gap-1">
           {invited.map((each) => (
