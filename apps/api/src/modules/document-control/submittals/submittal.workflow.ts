@@ -27,7 +27,7 @@ import {
   type Candidate,
   type StepDefinition,
 } from '../../platform/workflow/index.js';
-import { resubmissionDue } from './domain/resubmission-due.js';
+import { proposedResubmission, resubmissionDue, sendsBack } from './domain/resubmission-due.js';
 import { MarkupSealing } from '../markup/markup.sealing.js';
 import { isReviewStepKey, REVIEW_STEPS } from './domain/review-chain.js';
 import type { SubmittalState } from './domain/submittal-state.js';
@@ -214,7 +214,20 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
     if (revision.contributorIds.includes(context.cause.userId)) throw ownWork();
     if (isSubmittalOutcome(outcome)) await this.markup.seal(tx, context.step.id, outcome);
     // In the decision's transaction: the sheet is asked for if and only if the decision stands.
-    await this.sheets.request(tx, context);
+    await this.sheets.request(tx, context, await this.resubmissionDateOf(tx, context));
+  }
+
+  /** The date `recordTerms` is about to keep, for the documents of the same decision. */
+  private async resubmissionDateOf(
+    tx: TenantTransaction,
+    { step, cause }: StepHookContext,
+  ): Promise<string | undefined> {
+    if (cause.kind !== 'person' || step.key !== 'consultantReview' || !sendsBack(step.outcome)) {
+      return undefined;
+    }
+    return (
+      cause.resubmissionDueOn ?? proposedResubmission(await this.days.calendar(tx), this.days.now())
+    );
   }
 
   /** The date a sent-back submittal has to come again, on the revision that was answered. */

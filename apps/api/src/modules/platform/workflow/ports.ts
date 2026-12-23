@@ -58,7 +58,13 @@ export interface GroupProgress {
  * among `step.candidates`.
  */
 export type HookCause =
-  | { readonly kind: 'person'; readonly userId: string; readonly organisationId: string }
+  | {
+      readonly kind: 'person';
+      readonly userId: string;
+      readonly organisationId: string;
+      /** The date the decision names for sending the record again, if it names one. */
+      readonly resubmissionDueOn?: string | undefined;
+    }
   | { readonly kind: 'system'; readonly scopedOrganisationId: string };
 
 /**

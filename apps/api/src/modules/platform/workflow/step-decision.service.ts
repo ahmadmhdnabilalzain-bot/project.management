@@ -132,6 +132,7 @@ export class StepDecisionService {
         expectedStepRowVersion: request.expectedStepRowVersion,
         signatureEventId: request.signatureEventId,
         comment: request.comment,
+        resubmissionDueOn: request.resubmissionDueOn,
       });
       const step = currentStep(decided.state, request.stepId);
       await this.recordTerms(tx, decided.state, step, request);

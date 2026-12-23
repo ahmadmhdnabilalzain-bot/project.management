@@ -53,6 +53,8 @@ export interface StampTexts {
   readonly statement: string;
   readonly disclaimer: string;
   readonly sealed: boolean;
+  /** Whether the date to send it again is printed. */
+  readonly dated: boolean;
 }
 
 /**
@@ -67,6 +69,7 @@ export function stampStripHeight(
   const by = COLUMNS_PT[1] - (texts.sealed ? SEAL_PT : 0);
   const head = 12 * linesOf(texts.organisation, WIDTH_PT - 130, 9);
   const who =
+    (texts.dated ? 24 : 0) +
     11 * linesOf(texts.condition, COLUMNS_PT[1] - 14, 7.5) +
     10 +
     12 * linesOf(texts.reviewer, by - 14, 7.5) +
@@ -124,6 +127,9 @@ justify-content:center;gap:${pt(4)}}
 .who{display:flex;gap:${pt(6)};align-items:center}
 .who>div{flex:1;min-width:0}
 .condition{font-weight:700;font-size:${pt(7.5)};line-height:1.35}
+.again{align-self:flex-start;border:${pt(1)} solid ${ink};border-radius:${pt(2)};color:${ink};
+padding:${pt(1.5)} ${pt(6)};font-size:${pt(7.5)}}
+.again strong{display:block;font-size:${pt(10)};line-height:1.3}
 .name{font-weight:700;font-size:${pt(8.5)}}
 .about{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center}
 .seal{width:${pt(40)};height:${pt(40)};object-fit:contain}
