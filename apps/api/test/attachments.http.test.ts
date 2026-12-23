@@ -234,6 +234,19 @@ describe('attachments HTTP API: confirming once per Idempotency-Key', () => {
     expect(retry.headers['idempotent-replayed']).toBe('true');
   });
 
+  it('refuses a replay once the caller can no longer see the file', async () => {
+    const { running, complete } = await uploaded();
+
+    const first = await complete();
+    vi.spyOn(running.app.get(AttachmentAccessPolicy), 'canView').mockResolvedValue(false);
+    const retry = await complete();
+
+    expect([first.statusCode, retry.statusCode]).toEqual([200, 404]);
+    expect(retry.json<{ code: string }>().code).toBe('NOT_FOUND');
+    expect(retry.headers['idempotent-replayed']).toBeUndefined();
+    expect(retry.body).not.toContain(first.json<{ filename: string }>().filename);
+  });
+
   it('refuses the key for another request', async () => {
     const { complete } = await uploaded();
 

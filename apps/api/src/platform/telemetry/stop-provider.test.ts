@@ -40,4 +40,18 @@ describe('stopping one provider', () => {
       count: 1,
     });
   });
+
+  it('does not count again what the exporter has already counted', async () => {
+    const emit = vi.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
+    const failures = counter();
+    const forceFlush = () => {
+      failures.countFailure();
+      return down();
+    };
+
+    await stopProvider('trace', { forceFlush, shutdown: ok }, failures);
+
+    expect(failures.failuresOf()).toBe(1);
+    expect(emit).toHaveBeenCalledOnce();
+  });
 });
