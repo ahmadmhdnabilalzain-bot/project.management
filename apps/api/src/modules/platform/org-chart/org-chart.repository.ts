@@ -30,7 +30,7 @@ export type SeatRow = typeof projectPosition.$inferSelect;
 export type HolderRow = typeof positionHolder.$inferSelect;
 export type RoleRow = Pick<
   typeof staffRoles.$inferSelect,
-  'id' | 'code' | 'nameEn' | 'nameAr' | 'sortOrder' | 'tier'
+  'id' | 'code' | 'nameEn' | 'nameAr' | 'sortOrder' | 'tier' | 'partyTypes'
 >;
 
 /** The only reads and writes of the chart's tables. Nothing here joins a worker or a document. */
@@ -68,6 +68,7 @@ export class OrgChartRepository {
         nameAr: staffRoles.nameAr,
         sortOrder: staffRoles.sortOrder,
         tier: staffRoles.tier,
+        partyTypes: staffRoles.partyTypes,
       })
       .from(staffRoles)
       .orderBy(asc(staffRoles.sortOrder), asc(staffRoles.code));

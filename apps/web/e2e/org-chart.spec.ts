@@ -15,6 +15,7 @@ const seat = (n: number, roleNameEn: string, roleNameAr: string, holder?: string
   titleAr: null,
   slotLabel: null,
   rowVersion: 1,
+  contactAllowed: true,
   holders: holder
     ? [
         {
@@ -45,6 +46,7 @@ const company = (
   partyType,
   recordOnly: false,
   mayEdit: false,
+  roleIds: [],
   seats,
   gaps: [],
   members: [],
@@ -73,6 +75,7 @@ const CHART: OrgChart = {
       ],
       {
         mayEdit: true,
+        roleIds: [id(300)],
         gaps: [
           {
             roleCode: 'hse_officer',

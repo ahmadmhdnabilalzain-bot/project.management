@@ -35,6 +35,8 @@ export const orgChartSeatSchema = z.object({
   titleAr: nullableText,
   slotLabel: nullableText,
   rowVersion: z.number().int().min(1),
+  /** `false`: only a person who signs in may hold it (a foreman, L-061). */
+  contactAllowed: z.boolean(),
   holders: z.array(orgChartHolderSchema),
 });
 export type OrgChartSeat = z.infer<typeof orgChartSeatSchema>;
@@ -44,9 +46,11 @@ export const orgChartCompanySchema = z.object({
   nameEn: z.string(),
   nameAr: nullableText,
   partyType: z.string(),
-  /** A company with no login: its main contractor or the host records its people. */
+  /** A company with no login: the main contractor records its people. */
   recordOnly: z.boolean(),
   mayEdit: z.boolean(),
+  /** The roles a seat of this company may have; empty where the caller may change none. */
+  roleIds: z.array(id),
   seats: z.array(orgChartSeatSchema),
   /** Expected seats that nobody holds. A gap is information and blocks nothing. */
   gaps: z.array(

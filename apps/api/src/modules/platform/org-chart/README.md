@@ -14,8 +14,8 @@ Rules that are easy to miss:
 
 - A seat is for staff. The database refuses a trade or labour role, so no worker's name reaches a
   chart the client and the consultant read.
-- A company changes its own seats. The host changes any; the main contractor also those of a
-  subcontractor without a login.
+- A company changes its own seats and nobody else’s, the host included; the main contractor also
+  those of a company without a login. A foreman is seated only as a person who signs in.
 
 Not built yet: the gap notification (`compliance.chart_gap`), the history of past holders on
 screen, the export to PDF, and the event `compliance.org_chart.changed.v1`.

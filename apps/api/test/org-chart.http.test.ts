@@ -79,7 +79,9 @@ beforeAll(async () => {
     await f.db.adminExec(
       `insert into staff_role (id, tenant_id, code, name_en, name_ar, department_code, tier,
          party_types, sort_order, origin, catalogue_version)
-       values ($1, $2, $3, $3, $3, 'management', $4, '{main_contractor}', 1, 'system', 1)`,
+       values ($1, $2, $3, $3, $3, 'management', $4,
+         '{main_contractor,lead_consultant,supervision_consultant,domestic_subcontractor}', 1,
+         'system', 1)`,
       [id, TENANT_A, code, tier],
     );
   }
@@ -149,12 +151,20 @@ describe('the organisation chart', () => {
     expect((await seatFor(consultant)).statusCode).toBe(403);
     expect((await seatFor(main)).statusCode).toBe(201);
 
+    // A consultant's project role changes the consultant's own seats and nobody else's.
     as(consultant, role('resident_engineer'));
-    expect((await seatFor(consultant)).statusCode).toBe(403);
+    expect((await seatFor(main)).statusCode).toBe(403);
     const seen = await chart();
-    expect(seen.companies.every((one) => !one.mayEdit)).toBe(true);
-    expect(seen.roles).toEqual([]);
-    expect(seen.companies.every((one) => one.members.length === 0)).toBe(true);
+    const ownId = await participantOf(consultant);
+    expect(seen.companies.filter((one) => one.mayEdit).map((one) => one.participantId)).toEqual([
+      ownId,
+    ]);
+
+    as(main, role('site_engineer'));
+    expect((await seatFor(main)).statusCode).toBe(403);
+    const readOnly = await chart();
+    expect(readOnly.companies.every((one) => !one.mayEdit && one.members.length === 0)).toBe(true);
+    expect(readOnly.roles).toEqual([]);
   });
 
   it('refuses a seat for a worker trade, in the service and in the database', async () => {
@@ -173,6 +183,13 @@ describe('the organisation chart', () => {
     ).rejects.toThrow(/staff role/);
     as(main);
     expect((await chart()).roles.map((one) => one.code)).not.toContain('labourer');
+  });
+
+  it('refuses a role that is not of the company’s type', async () => {
+    as(client, role('developer_representative'));
+    const refused = await seatFor(client, 'site_engineer');
+    expect(refused.statusCode).toBe(422);
+    expect(refused.json()).toMatchObject({ code: 'REFERENCE_INVALID' });
   });
 
   it('shows the gap of an expected seat until somebody holds it', async () => {

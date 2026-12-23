@@ -30,6 +30,7 @@ const company = (
   partyType,
   recordOnly: partyType === 'domestic_subcontractor',
   mayEdit,
+  roleIds: mayEdit ? [id(300)] : [],
   seats: [],
   gaps: [],
   members: mayEdit ? [{ userId: id(900), name: 'Dina Invented' }] : [],
@@ -44,6 +45,7 @@ const manager = {
   titleAr: null,
   slotLabel: null,
   rowVersion: 1,
+  contactAllowed: true,
   holders: [
     {
       id: id(200),
@@ -177,5 +179,32 @@ describe('the organisation page', () => {
     expect(sent(api, updateHolderRoute)).toMatchObject([
       { params: { positionId: id(100), holderId: id(200) }, ifMatch: 3 },
     ]);
+  });
+});
+
+describe('a seat of a foreman', () => {
+  it('offers_only_people_who_sign_in', async () => {
+    const user = userEvent.setup();
+    const foreman = {
+      ...vacant,
+      id: id(102),
+      roleCode: 'foreman',
+      roleNameEn: 'Foreman',
+      contactAllowed: false,
+    };
+    const data = chart(true);
+    const [first, ...others] = data.companies;
+    if (!first) throw new Error('No company.');
+    const client = {
+      call: () =>
+        Promise.resolve({
+          status: 200,
+          data: { ...data, companies: [{ ...first, seats: [foreman] }, ...others] },
+        }),
+    };
+    await renderApp({ path, permissions: ['org_chart:view'], apiClient: client as never });
+    await user.click(await screen.findByRole('button', { name: /Put a person.*Foreman/ }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).queryByRole('option', { name: /contact/i })).not.toBeInTheDocument();
   });
 });

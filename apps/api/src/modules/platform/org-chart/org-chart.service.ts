@@ -24,6 +24,7 @@ import {
 import {
   type ChartCompany,
   type HolderRow,
+  type RoleRow,
   type OrgChartRepository,
   SEAT_TIERS,
 } from './org-chart.repository.js';
@@ -52,7 +53,12 @@ interface Standing {
 const today = (now: Date): string =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(now);
 
-const SUBCONTRACTORS = ['nominated_subcontractor', 'domestic_subcontractor'];
+/** A foreman is usually a worker of the roster: only one who signs in is named (L-061). */
+const SIGNS_IN_ONLY: ReadonlySet<string> = new Set(['foreman']);
+
+/** Whether a company of this type may have a seat of this role. */
+const fits = (role: RoleRow, company: ChartCompany): boolean =>
+  SEAT_TIERS.some((tier) => tier === role.tier) && role.partyTypes.includes(company.partyType);
 
 /**
  * The organisation chart. Every method runs in the caller's scoped transaction. The route checks
@@ -70,7 +76,6 @@ export class OrgChartService {
     if (own.length === 0) throw chartNotFound();
     const active = own.filter((one) => one.status === 'active');
     const writes = active.length > 0 && viewer.principal.suspended !== true;
-    const isHost = active.some((one) => one.isHost);
     const isMainContractor = active.some((one) => one.partyType === 'main_contractor');
     return {
       companies,
@@ -78,11 +83,9 @@ export class OrgChartService {
         writes &&
         company.status === 'active' &&
         (company.organisationId === viewer.principal.orgId ||
-          isHost ||
-          // A subcontractor has no login: its main contractor records its people (RULINGS §14).
-          (isMainContractor &&
-            company.accessMode === 'record_only' &&
-            SUBCONTRACTORS.includes(company.partyType))),
+          // Nobody changes another company's seats, the host included. A company without a login
+          // has its people recorded by the main contractor (RULINGS §14).
+          (isMainContractor && company.accessMode === 'record_only')),
     };
   }
 
@@ -126,6 +129,7 @@ export class OrgChartService {
         titleAr: seat.titleAr,
         slotLabel: seat.slotLabel,
         rowVersion: seat.rowVersion,
+        contactAllowed: !SIGNS_IN_ONLY.has(named(seat.staffRoleId).roleCode),
         holders: holders
           .filter(({ holder }) => holder.positionId === seat.id)
           .map(({ holder, userName }) => holderView(holder, userName, { edits, sameCompany })),
@@ -150,6 +154,7 @@ export class OrgChartService {
         partyType: company.partyType,
         recordOnly: company.accessMode === 'record_only',
         mayEdit: edits,
+        roleIds: edits ? roles.filter((one) => fits(one, company)).map((one) => one.id) : [],
         seats: shown,
         gaps,
         members: members
@@ -204,7 +209,7 @@ export class OrgChartService {
   ): Promise<OrgChartWriteResult> {
     const company = await this.assertMayEditCompany(tx, viewer, input.participantId);
     const role = (await this.deps.repository.roles(tx)).find((one) => one.id === input.staffRoleId);
-    if (role === undefined || !SEAT_TIERS.some((tier) => tier === role.tier)) {
+    if (role === undefined || !fits(role, company)) {
       throw chartReferenceInvalid('staffRoleId');
     }
     const { slotLabel, titleEn, titleAr } = input;
@@ -271,7 +276,11 @@ export class OrgChartService {
     positionId: string,
     input: CreateHolder,
   ): Promise<OrgChartWriteResult> {
-    const { company } = await this.editableSeat(tx, viewer, positionId);
+    const { company, seat } = await this.editableSeat(tx, viewer, positionId);
+    const role = (await this.deps.repository.roles(tx)).find((one) => one.id === seat.staffRoleId);
+    if (input.kind === 'contact' && role !== undefined && SIGNS_IN_ONLY.has(role.code)) {
+      throw chartReferenceInvalid('kind');
+    }
     if (input.kind === 'user') {
       const members = await this.deps.repository.members(tx, viewer.projectId, [
         company.participantId,

@@ -56,7 +56,7 @@ export function CompanyCard({ company, isArabic, onAsk }: Props) {
         </div>
       )}
 
-      {company.mayEdit && (
+      {company.roleIds.length > 0 && (
         <Button
           variant="secondary"
           className="mt-auto self-start"
@@ -110,7 +110,12 @@ function SeatRow({ seat, company, isArabic, onAsk }: Props & { readonly seat: Or
                 size="sm"
                 variant="secondary"
                 onClick={() => {
-                  onAsk({ kind: 'seatPerson', company, positionId: seat.id });
+                  onAsk({
+                    kind: 'seatPerson',
+                    company,
+                    positionId: seat.id,
+                    contactAllowed: seat.contactAllowed,
+                  });
                 }}
               >
                 {t('seatPerson')}

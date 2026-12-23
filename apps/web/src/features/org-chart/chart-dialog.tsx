@@ -7,7 +7,12 @@ import type { ChartChange } from './org-chart-queries';
 /** What the open dialog is for. */
 export type Asked =
   | { readonly kind: 'addSeat'; readonly company: OrgChartCompany }
-  | { readonly kind: 'seatPerson'; readonly company: OrgChartCompany; readonly positionId: string }
+  | {
+      readonly kind: 'seatPerson';
+      readonly company: OrgChartCompany;
+      readonly positionId: string;
+      readonly contactAllowed: boolean;
+    }
   | {
       readonly kind: 'endHolding';
       readonly positionId: string;
@@ -110,10 +115,9 @@ export function ChartDialog({ asked, roles, isArabic, isSaving, onClose, onSave 
                 setRoleId(event.target.value);
               }}
               placeholder={t('chooseRole')}
-              options={roles.map((role) => ({
-                value: role.id,
-                label: isArabic ? role.nameAr : role.nameEn,
-              }))}
+              options={roles
+                .filter((role) => asked.company.roleIds.includes(role.id))
+                .map((role) => ({ value: role.id, label: isArabic ? role.nameAr : role.nameEn }))}
             />
             <TextField
               label={t('slotLabel')}
@@ -137,7 +141,7 @@ export function ChartDialog({ asked, roles, isArabic, isSaving, onClose, onSave 
               placeholder={t('choosePerson')}
               options={[
                 ...asked.company.members.map((one) => ({ value: one.userId, label: one.name })),
-                { value: NAMED, label: t('namedContact') },
+                ...(asked.contactAllowed ? [{ value: NAMED, label: t('namedContact') }] : []),
               ]}
             />
             {who === NAMED && (
