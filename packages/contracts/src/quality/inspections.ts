@@ -128,6 +128,8 @@ export const listInspectionsQuerySchema = z.strictObject({
 export type ListInspectionsQuery = z.infer<typeof listInspectionsQuerySchema>;
 
 export const inspectionDetailSchema = inspectionSummarySchema.extend({
+  /** The attempt shown: its files are those of the record type `wir` with this id. */
+  attemptId: z.uuid(),
   /** `null` for a caller shown the status and result only: the requester's own words. */
   noItpReason: z.string().nullable(),
   notes: z.string().nullable(),
@@ -139,6 +141,7 @@ export const inspectionDetailSchema = inspectionSummarySchema.extend({
    */
   decisions: z.array(
     z.object({
+      attemptId: z.uuid(),
       attemptNo: z.number().int(),
       outcome: z.enum(['approved', 'approved_with_comments', 'rejected', 'returned']),
       comment: z.string().nullable(),

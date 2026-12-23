@@ -25,9 +25,24 @@ While a returned or rejected request is redrafted, the client goes on reading
 what was last sent and the consultants read nothing. The place and the work
 package are fixed once a request has been sent.
 
+## Photos and files
+
+Each attempt has its own set, record type `wir` with the attempt's id
+(`attemptId` in the answers), behind record grants (`inspection.files.ts`).
+
+| Who | Adds | Reads |
+| --- | --- | --- |
+| Contractor | While the attempt is a draft | Its own at any time; the consultant's after the result or return |
+| Inspecting consultant | From the send until the result or return | From the send |
+| Other main consultants | Never | From the send; the inspector's after the result or return |
+| Client, others | Never | Nothing |
+
+Before the result, the names of the inspector's files show in the list; their
+content does not open.
+
 Not built yet (second half): hold points and the plan-point link, the demo seed,
 events `wir.result_recorded` and `hold_point.released`, timers and the notice
-period, the drawing-revision and geotagged-photo checks, attachments, and the
+period, the drawing-revision and geotagged-photo checks, and the
 subcontractor of a package as an involved company.
 
 The checklist is a built-in list of four items (`checklist.port.ts`) until the

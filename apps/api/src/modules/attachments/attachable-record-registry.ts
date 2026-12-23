@@ -60,8 +60,9 @@ interface AttachableRecordBase {
    * The write or decision permission on the parent record that a caller must also hold to attach a
    * file, for example `rfi:edit` (spec 01 section 3.3.1: `attachment:add` applies only to records on
    * which the role has another action that writes or decides; `requiresParentWriteAction`).
+   * A list means any one of them, for a record two sides work on.
    */
-  readonly parentWritePermission: Permission;
+  readonly parentWritePermission: Permission | readonly Permission[];
   /**
    * Set when a file of this record must not leave through the attachment download: the record's own
    * module decides which copy may be fetched, and serves it. The attachment routes then show a

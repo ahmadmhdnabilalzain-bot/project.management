@@ -45,15 +45,12 @@ export const may = (
     .effect === 'allow';
 
 /** The consultants that read every sent request of the project (RULINGS §32). */
-const MAIN_CONSULTANTS: ReadonlySet<string> = new Set([
-  'lead_consultant',
-  'supervision_consultant',
-]);
+export const MAIN_CONSULTANTS = ['lead_consultant', 'supervision_consultant'] as const;
 
 const callerOf = (principal: Principal) => ({
   organisationId: principal.orgId,
   clientSide: principal.partyType === 'developer',
-  mainConsultant: MAIN_CONSULTANTS.has(principal.partyTypeId ?? ''),
+  mainConsultant: MAIN_CONSULTANTS.some((type) => type === principal.partyTypeId),
 });
 
 export function visibilityOf(

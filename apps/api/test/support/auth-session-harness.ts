@@ -25,6 +25,7 @@ import { AuditWriter } from '../../src/platform/audit/audit-writer.js';
 import { Database } from '../../src/platform/database/database.js';
 import { createLoggerOptions } from '../../src/platform/logging/logger-options.js';
 import { testConfig } from './attachments-fixtures.js';
+import { ObjectStorage } from '../../src/platform/storage/index.js';
 
 export { ISSUER };
 export const ORIGIN = 'https://app.example.test';
@@ -60,6 +61,8 @@ export async function startAuthApp(
   database?: Database,
   /** Routes of the test's own, behind the same guards as the product's. */
   extraModules: readonly Type[] = [],
+  /** A stand-in for object storage, where a test confirms uploads. */
+  storage?: ObjectStorage,
 ) {
   const config = testConfig({ ...AUTH_ENV, ...env });
   const store = new InMemorySessionStore();
@@ -84,6 +87,7 @@ export async function startAuthApp(
         { fetch: idp.fetch },
       ),
     );
+  if (storage !== undefined) builder.overrideProvider(ObjectStorage).useValue(storage);
   const invitations = new FakeInvitations(identities);
   if (database === undefined) {
     builder.overrideProvider(INVITATION_ACCEPTANCE).useValue(invitations);

@@ -26,6 +26,7 @@ import {
   openCommentActions,
   slotInvalid,
 } from './inspection.errors.js';
+import type { InspectionFiles } from './inspection.files.js';
 import type { Caller, InspectionReads } from './inspection.read.js';
 import type { InspectionRepository, SlotRow, StoredRequest } from './inspection.repository.js';
 import type { InspectionReviewers } from './inspection.reviewers.js';
@@ -36,6 +37,7 @@ export interface BookingDependencies {
   readonly repository: InspectionRepository;
   readonly reads: InspectionReads;
   readonly reviewers: InspectionReviewers;
+  readonly files: Pick<InspectionFiles, 'share'>;
   readonly engine: Pick<WorkflowEngineService, 'submit' | 'resubmit' | 'systemWithdraw' | 'get'>;
   readonly moneyGuard: Pick<MoneyGuard, 'checkAll'>;
   readonly audit: Pick<AuditWriter, 'record'>;
@@ -92,6 +94,11 @@ export class InspectionBookingService {
       workflowInstanceId: instanceId,
       updatedBy: principal.userId,
       updatedAt: at,
+    });
+    await this.deps.files.share(tx, principal, {
+      attemptId: attempt.id,
+      projectId,
+      inspectorOrgId: counterpartOrgId,
     });
     await this.addSlot(tx, change.caller, request, attempt.id, {
       kind: 'requested',

@@ -110,8 +110,12 @@ const WITH_SCOPE_CALLERS = [
   // binds the same for each project where that organisation has a live seat.
   // A notification reader's inspections, in the scope the seat factory built for that reader.
   'modules/quality/inspections/inspection.describe.ts',
-  // Work inspections: the scope of the request, as the guard built it from the seat.
+  // Work inspections: the scope of the request, as the guard built it from the seat, with the
+  // principal's organisation for the file sets.
   'modules/quality/inspections/inspection.controller.ts',
+  // Files of an attempt (class GRT): the scope the attachment policy passes, with the principal's
+  // organisation.
+  'modules/quality/inspections/inspection.files.ts',
   'modules/signatures/services/step-challenge.commands.ts',
   'modules/site/meetings/meeting.service.ts',
   'modules/site/meetings/my-meetings.service.ts',
@@ -157,6 +161,10 @@ const WITH_SCOPE_CALLERS = [
 
 const PARTY_BINDING_FILES = [
   'modules/auth-session/domain/participation.ts', // the factory
+  // Binds the organisation of the authenticated principal, never one from the request.
+  'modules/quality/inspections/inspection.controller.ts',
+  // Passes on the company the attachment service took from the principal.
+  'modules/quality/inspections/inspection.files.ts',
   'platform/database/scope-transaction.ts',
   // Puts the principal's organisation into the idempotency scope, never one from the request.
   'modules/forms/idempotent-create.ts',
