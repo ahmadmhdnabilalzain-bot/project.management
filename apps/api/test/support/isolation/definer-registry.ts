@@ -101,17 +101,25 @@ export const DEFINER_REGISTRY: readonly DefinerEntry[] = [
       'L-059: trigger on tenants that refuses a second one. It counts every tenant through the policy installation_count (USING true, this role only, column id only) and locks the setting row.',
   },
   {
+    signature: 'public.install_first_admin(text, text, text)',
+    owner: 'pm_provisioning_definer',
+    // Never a running process: the operator's command connects as the schema owner.
+    callers: ['pm_migrator'],
+    reason:
+      'docs/runbooks/first-administrator.md: makes the one tenant of the installation, its host company and first administrator, without a login. Takes no tenant; refuses once an administrator has one.',
+  },
+  {
     signature: 'public.installation_tenant_state()',
     owner: 'pm_installation_definer',
     // pm_migrator is a member of the owner, so that later migrations can change the function.
-    callers: ['pm_app', 'pm_migrator', 'pm_relay'],
+    callers: ['pm_app', 'pm_migrator', 'pm_provisioning_definer', 'pm_relay'],
     reason: 'L-059 startup guard: says none, one or many, never an id or a name.',
   },
   {
     signature: 'public.installation_tenant_id()',
     owner: 'pm_installation_definer',
     // pm_migrator is a member of the owner, so that later migrations can change the function.
-    callers: ['pm_app', 'pm_migrator'],
+    callers: ['pm_app', 'pm_migrator', 'pm_provisioning_definer'],
     reason:
       "ADR-0019 D5.2: the API proves its keys against the installation's canary before any tenant is bound. Returns the id of the only tenant, or NULL.",
   },
