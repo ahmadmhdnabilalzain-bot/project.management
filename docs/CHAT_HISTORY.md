@@ -501,6 +501,18 @@ half an hour after the first.
 - The bundle (#377) waits for its checks. Names in traces and Arabic titles (#374) are green and wait
   for a reviewer.
 
+**07:45 to 08:04, the leader** (work, no message from the owner)
+
+- On main: names in traces, a clean stop and Arabic titles (#374).
+- Approved: money guard and keys (#354), files of drafts (#358), attendance devices (#356), documents
+  (#370), lists (#371), the list of work packages (#376). All but the last travel in the bundle (#377),
+  since one test of the bundle was red and it had to go through the checks again anyway.
+- Back to its worker: the demo data (#373). Three inspections were given to a person who may not
+  record them.
+- New work: changing a site blocker, and a daily check of the audit log.
+- Found: nothing in the app creates the work packages and locations of a real project yet. It is in
+  the handover as the next piece (P-STRUCT).
+
 ## Arabic wording that needs a native reader
 
 - "Superseded": the drafts say ملغاة and "ملغى بإصدار أحدث"; the proposal is مُستبدلة.

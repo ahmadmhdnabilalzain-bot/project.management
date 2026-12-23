@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2026-12-23, 07:52 UTC. The leader is `session_01MHFn2pmJyvNikjPxyrMQCK`, on a new account. The audit (L-068) is read in full; its fixes run beside the interrupted work: see Active work. Everything you need is in the repository: this page, `docs/LEDGER.md` (L-001 to L-072), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §31), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9.
+**Last updated:** 2026-12-23, 08:04 UTC. The leader is `session_01MHFn2pmJyvNikjPxyrMQCK`, on a new account. The audit (L-068) is read in full; its fixes run beside the interrupted work: see Active work. Everything you need is in the repository: this page, `docs/LEDGER.md` (L-001 to L-072), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §31), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9.
 
 This page lets a fresh Claude account resume with no other context. It follows
 SBAR (Situation, Background, Assessment, Recommendation), the handoff format
@@ -297,15 +297,15 @@ No fault gives one company the data of another. The findings stay out of this re
 | #355 `claude/fix-review-notifications` | Notices of a review step | **MERGE**, additions read by the leader at `477f6f09`; travels in the bundle of the leader as 0069 |
 | #350 `claude/fix-workflow-stuck-steps` | Workflow steps | FIX, given out at 07:23, migration `P-REASSIGN`. Ruling: a step is reassigned only by its own company or by the administrator of the host. Session `session_01MHFn2sSSjnQCmVQjM1ebaD` |
 | #368 `claude/fix-event-retention-and-recovery` | Events, jobs, metrics, retention | **MERGE** at `b8f07f54`, travels in the bundle of the leader as 0068. Later: a test that the relay process passes `purge` and `queueStats` |
-| #358 `claude/fix-draft-files` | Files of drafts, attachments | **MERGE on green** at `b042c2aa`, corrections read by the leader, migration `P-FILES` |
+| #358 `claude/fix-draft-files` | Files of drafts, attachments | **MERGE**, travels in the bundle of the leader (#377) as 0071 |
 | #372 `claude/fix-tests-and-config` | Tests, settings, demo set-up | in independent review at `6476d480` |
-| #370 `claude/fix-docs-audit` | Documents | **MERGE on green** at `be40af6c`. The leader then adds its ruling to RULINGS (a bid received on time may be entered until the first opening; what counts is the latest time received before the deadline). Open before slice T-5: `TenderSeal.open` has no way to read `ciphertext` and `wrapped_dek` |
-| #373 `claude/fix-demo-data` | Data of the demo project, with checks by script | in independent review at `78b62b01` |
+| #370 `claude/fix-docs-audit` | Documents | **MERGE**, travels in the bundle of the leader (#377). Its ruling is in RULINGS §31. Open before slice T-5: `TenderSeal.open` has no way to read `ciphertext` and `wrapped_dek` |
+| #373 `claude/fix-demo-data` | Data of the demo project, with checks by script | FIX, given out at 07:58 (inspections given to a person without the right to inspect, missing checks), agent of the leader |
 | #369 `claude/p4-virus-scanner` | P-SCAN, the virus scanner | cloud, `session_01MHFn2rYmiM7zCUCndfmxBQ`, being built |
-| #356 `claude/fix-attendance-devices` | Attendance devices | **MERGE** at `2adde982`, migration `P-ATTDEV`. One test stays red until ADR-0018 O8 has the row of `pm.attendance.rejected_scans.not_kept`; the leader adds it in the bundle |
+| #356 `claude/fix-attendance-devices` | Attendance devices | **MERGE**, travels in the bundle of the leader (#377) as 0072 |
 | #357 `claude/fix-numbering-and-calendar` | Number patterns, holidays | **MERGE** at `0d113696`, travels in the bundle of the leader as 0067, with its two follow-ups done |
-| #354 `claude/fix-guards-and-keys` | Money guard, person keys, logs | **MERGE on green** at `5472556a`, corrections read by the leader, migration `P-CANARYFK` |
-| #371 `claude/fix-http-and-paging` | Lists, errors, route checks | **MERGE on green** at `cc48ce62`. Follow-ups (tests, settings, Arabic signs) on `claude/fix-http-follow-ups`, agent of the leader, given out at 07:54 |
+| #354 `claude/fix-guards-and-keys` | Money guard, person keys, logs | **MERGE**, travels in the bundle of the leader (#377) as 0070 |
+| #371 `claude/fix-http-and-paging` | Lists, errors, route checks | **MERGE**, travels in the bundle of the leader (#377). Follow-ups (tests, settings, Arabic signs) on `claude/fix-http-follow-ups`, agent of the leader, given out at 07:54 |
 | `claude/fix-blocker-changes` | Re-date, cancel and reassign a site blocker | agent of the leader, given out at 07:50, draft `P-BLKCHG` |
 | `claude/fix-audit-verification` | Daily verification of the audit chain, with anchors | agent of the leader, given out at 07:50 |
 
@@ -313,7 +313,7 @@ Not started yet, in this order: the workflow tables (integrity rules, after `cla
 
 ### Order of the migration numbers
 
-Main ends at **0066**. The bundle of the leader carries 0067 (`0067_p_cal`) 0068 (`0068_p_retention`) and 0069 (`0069_p_ntfsub`); the next free number is 0070. A numbered migration is named after its slice (`0058_m02_4a`), because its tests look it up by that name.
+Main ends at **0066**. The bundle of the leader carries 0067 to 0072 (`p_cal`, `p_retention`, `p_ntfsub`, `p_canaryfk`, `p_files`, `p_attdev`); the next free number is 0073. A numbered migration is named after its slice (`0058_m02_4a`), because its tests look it up by that name.
 
 How a number is taken, by the worker or by the leader:
 
@@ -343,7 +343,7 @@ Status words:
 | --- | --- | --- | --- |
 | Drawings for a company that joins, next | none | to do | A notice to the recipient, and the screen, which needs `actions` and a read of the companies that lack a revision. |
 | #325 `claude/pc-owner-decisions` | M02-12b, submittal screens | Corrections in, green at `d1d7e910`; corrections given out at 07:36 (#349 and #351 are on main), session `session_01MHFn2qqs6Eykhpq9iknZXM` | After both are on main the leader writes to the session: merge main, mark the polling of the file list with `X-PM-Background`, words for `SUBMITTAL_COPY_NOT_READY` and `SUBMITTAL_COPY_REFUSED`, the picker on the new route below. The leader then reads those changes. The screens have only run against a fake server. A bucket that is already set up needs the CORS rule of `infra/storage/cors.template.json` applied again. |
-| #376 `claude/p4-work-package-choices` | A list of work packages for the submittal form | in independent review | A document controller of the contractor may create a submittal but cannot read the work packages. The route follows the rule of the submittal itself and works without the Progress module. |
+| #376 `claude/p4-work-package-choices` | A list of work packages for the submittal form | **MERGE** at `0c77b9bf`; four small points given out at 07:58, the leader reads only those | A document controller of the contractor may create a submittal but cannot read the work packages. The route follows the rule of the submittal itself and works without the Progress module. |
 | `claude/p4-submittals-after-answer-2` | Submittals after the answer, second part | being built, session `session_01MHFn2qJuksBajxorkUkvid`, given out at 07:20 | Recall only while no other company was given the record; every company sees a withdrawal; files and comment of an earlier revision stay readable; a returned submittal shows in "Waiting for us"; missing tests. |
 | `claude/p4-signing-screen`, then `claude/p4-story-real-server` | The signing screen, then the first demo story walked by a browser on a real server | being built, session `session_01MHFn2tEuV8x2kN3Z46h9Jw`, given out at 07:25 | Builds on #351, #325 and #328 before they are on main. It also makes the signature required and adapts the seed. |
 | `claude/p4-stored-review-sheet`, then `claude/p4-stamped-file` | The stored review sheet and the stamped file of a decision, the next piece of the first demo story | being built, session `session_01MHFn2pugWajUv7Gs4RRiRc` | It touches the area of #328, #349, #355, #350 and #358: read the overlaps in its status section. |
@@ -357,6 +357,7 @@ Status words:
 | #345 `claude/p4-company-hr-roles` | M11-2a step 0: HR officer and timekeeper as company roles (§29) | FIX, given out at 07:22 (nobody gives themselves a role), migration `P-HRROLES`, session `session_01MHFn2tkoqHjr113cLhBwZi` | Unblocks every staff-document route. |
 | #332 `claude/pa-db-roles` | M11-2a, documents of people and companies | plan | Answers in §29. Steps 1 to 5 follow the company roles; the table of an earlier worker was never pushed. An independent security review on steps 2 and 4. |
 | Site checklists, next | a fresh worker | to do | Whatever sets up an installation calls the seeder, after the host organisation has its mark. A safety professional and a native Arabic reader confirm the content before a real site uses it. |
+| Project structure (P-STRUCT) | none | to do | Nothing creates the work packages and the locations of a real project: only the demo data fills `wbs_nodes` and `location_nodes`. A real client cannot send a shop drawing without them. First a command or route that imports both from a file, with checks, after `claude/p4-install-projects`; then a screen. |
 | Contracts, screens | a fresh worker | to do | The seed test named above, then the plan of the contract screens. |
 | Meetings, second slice | Who runs a series after its chair, the nightly job, the minutes | to do, a fresh worker | Plan first, when a cloud place is free. |
 | #359, #360, #362 to #367 | Dependabot updates | to do | Look at them together. The Keycloak image is pinned in several places that must stay in step (`scripts/check_image_pins.py`). |
