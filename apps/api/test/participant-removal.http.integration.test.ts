@@ -21,19 +21,17 @@ import {
 } from './support/attendance-events-scene.js';
 import { storedEvents } from './support/attendance-events-read.js';
 import {
-  Browser,
   closeAuthApps,
-  ORIGIN,
   startAuthApp,
   type StartedAuthApp,
 } from './support/auth-session-harness.js';
+import { remove, removalUrl, run, seated, useScene } from './support/participant-removal.js';
 import { addParty, insertHeader } from './support/contract-fixtures.js';
 import {
   PROJECT_A1,
   TENANT_A,
   type ProjectStructureFixture,
 } from './support/project-structure-fixture.js';
-import { seatsOn } from './support/seats.js';
 
 let fixture: ProjectStructureFixture;
 let app: StartedAuthApp;
@@ -41,64 +39,13 @@ let app: StartedAuthApp;
 beforeAll(async () => {
   fixture = await startAttendanceScene();
   app = await startAuthApp({}, undefined, fixture.database);
+  useScene({ fixture, app });
 });
 
 afterAll(async () => {
   await closeAuthApps();
   await fixture.postgres.stop();
 });
-
-const run = (text: string, values: unknown[] = []) => fixture.adminExec(text, values);
-
-/** A signed-in person whose company takes part as `partyType` with one role. */
-async function seated(partyType: string, role: string, isHost = false) {
-  const people = seatsOn(run, TENANT_A);
-  const person = await people.seat(PROJECT_A1);
-  // The host mark is set when a participation is made, so the seat is made again.
-  const participantId = randomUUID();
-  await run(
-    `delete from project_member_roles`.concat(
-      ` where project_member_id in (select id from project_members where participant_id = $1)`,
-    ),
-    [person.participantId],
-  );
-  await run(`delete from project_members where participant_id = $1`, [person.participantId]);
-  await run(`delete from participants where id = $1`, [person.participantId]);
-  await run(`update organisations set party_types = $2 where id = $1`, [
-    person.organisationId,
-    [partyType],
-  ]);
-  await run(
-    `insert into participants (id, tenant_id, project_id, organisation_id, party_type, status, is_host)
-     values ($1, $2, $3, $4, $5, 'active', $6)`,
-    [participantId, TENANT_A, PROJECT_A1, person.organisationId, partyType, isHost],
-  );
-  const memberId = randomUUID();
-  await run(
-    `insert into project_members (id, tenant_id, project_id, user_id, participant_id)
-     values ($1, $2, $3, $4, $5)`,
-    [memberId, TENANT_A, PROJECT_A1, person.userId, participantId],
-  );
-  await run(
-    `insert into project_member_roles (tenant_id, project_member_id, role_key) values ($1, $2, $3)`,
-    [TENANT_A, memberId, role],
-  );
-  const browser = new Browser(app);
-  await browser.signIn(person.subject);
-  return { ...person, participantId, browser };
-}
-
-const removalUrl = (participantId: string) =>
-  `/api/v1/projects/${PROJECT_A1}/participants/${participantId}/removal`;
-
-const remove = (browser: Browser, participantId: string, payload: object, key = randomUUID()) =>
-  browser.request(
-    'POST',
-    removalUrl(participantId),
-    { 'x-pm-csrf': '1', origin: ORIGIN, 'idempotency-key': `"${key}"` },
-    undefined,
-    payload,
-  );
 
 const worker = () => randomUUID();
 
@@ -310,6 +257,35 @@ describe('who may remove', () => {
     }
     const events = await storedEvents(fixture, leaving.gate.id);
     expect(events[0]?.grants).toEqual([`${leaving.organisationId}:originator`]);
+  });
+
+  // These appointments need no hand-over, so the database is never asked who hosts.
+  it.each([
+    ['an invited company', "status = 'invited'"],
+    ['a record-only company', "party_type = 'domestic_subcontractor', access_mode = 'record_only'"],
+    ['a company with another live appointment', null],
+  ])('refuses a non-host that holds the permission to remove %s', async (_name, change) => {
+    const target = await seated('main_contractor', 'project_manager');
+    if (change === null) {
+      await run(
+        `insert into participants (tenant_id, project_id, organisation_id, party_type, status)
+         values ($1, $2, $3, 'enabling_contractor', 'active')`,
+        [TENANT_A, PROJECT_A1, target.organisationId],
+      );
+    } else {
+      await run(`update participants set ${change} where id = $1`, [target.participantId]);
+    }
+    // Another developer's representative holds `participant:hand_over` and does not host.
+    const other = await seated('developer', 'developer_representative');
+
+    const tried = await remove(other.browser, target.participantId, { reason: 'No.' });
+
+    expect(tried.statusCode, tried.body).toBe(403);
+    const still = await fixture.postgres.adminPool.query(
+      `select 1 from participants where id = $1 and status <> 'removed'`,
+      [target.participantId],
+    );
+    expect(still.rowCount).toBe(1);
   });
 
   it('cannot remove the host, and answers 404 for an appointment of nowhere', async () => {
