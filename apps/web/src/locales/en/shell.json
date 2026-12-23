@@ -21,7 +21,8 @@
     "documentControl": "Drawings",
     "quality": "Quality",
     "open": "Menu",
-    "submittals": "Submittals"
+    "submittals": "Submittals",
+    "setUp": "Set-up"
   },
   "projects": {
     "none": "No project selected",

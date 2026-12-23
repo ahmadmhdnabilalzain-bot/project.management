@@ -1,0 +1,120 @@
+import type {
+  Company,
+  Member,
+  OpenInvitation,
+  RouteContract,
+  SessionResponse,
+} from '@pm/contracts';
+import { vi } from 'vitest';
+import type { ApiClient, CallOptions } from '../api/client';
+import { TEST_ORGANISATION_ID, testUser } from './fake-api';
+
+export const GUEST_ID = '0190c7a1-0000-7000-8000-0000000000c2';
+
+export type SessionUser = Extract<SessionResponse, { authenticated: true }>['user'];
+
+/** The permissions the host's administrator holds in the company (policy catalogue). */
+export const HOST_ADMINISTRATOR: SessionUser = testUser({
+  companyPermissions: [
+    'organisation:view',
+    'organisation:create',
+    'user:view',
+    'user:invite',
+    'user:suspend',
+    'invitation:view',
+    'invitation:revoke',
+  ],
+});
+
+export const company = (changes: Partial<Company> = {}): Company => ({
+  id: TEST_ORGANISATION_ID,
+  legalNameEn: 'Host Developments',
+  legalNameAr: 'تطوير المضيف',
+  tradeLicenceNo: null,
+  licenceExpiry: null,
+  emirate: null,
+  trn: null,
+  partyTypes: ['developer'],
+  isHost: true,
+  canSignIn: true,
+  ...changes,
+});
+
+export const GUEST = company({
+  id: GUEST_ID,
+  legalNameEn: 'Gulf Build',
+  legalNameAr: null,
+  partyTypes: ['main_contractor'],
+  isHost: false,
+});
+
+export const member = (changes: Partial<Member> = {}): Member => ({
+  membershipId: '0190c7a1-0000-7000-8000-0000000000b1',
+  userId: '0190c7a1-0000-7000-8000-0000000000b2',
+  displayName: 'Amal Haddad',
+  jobTitle: null,
+  status: 'active',
+  rowVersion: 1,
+  companyRoles: ['organisation_admin'],
+  signedIn: true,
+  ...changes,
+});
+
+export const invitation = (changes: Partial<OpenInvitation> = {}): OpenInvitation => ({
+  invitationId: '0190c7a1-0000-7000-8000-0000000000d1',
+  membershipId: '0190c7a1-0000-7000-8000-0000000000d2',
+  userId: '0190c7a1-0000-7000-8000-0000000000d3',
+  displayName: 'Sara Nasser',
+  companyRoles: [],
+  createdAt: '2026-12-20T08:00:00.000Z',
+  expiresAt: '2026-12-27T08:00:00.000Z',
+  expired: false,
+  ...changes,
+});
+
+export interface FakeSetup {
+  readonly companies?: readonly Company[];
+  readonly members?: readonly Member[];
+  readonly invitations?: readonly OpenInvitation[];
+  /** What a change fails with. */
+  readonly refusal?: Error;
+}
+
+const page = <T>(data: readonly T[]) => ({ data, page: { limit: 100, nextCursor: null } });
+
+export function fakeSetup(server: FakeSetup = {}) {
+  const call = vi.fn((route: RouteContract, options: CallOptions = {}): Promise<unknown> => {
+    const ok = (data: unknown) => Promise.resolve({ status: 200, data });
+    switch (route.operationId) {
+      case 'listCompanies':
+        return ok(page(server.companies ?? [company(), GUEST]));
+      case 'listMembersOfCompany':
+        return ok(page(server.members ?? []));
+      case 'listCompanyInvitations':
+        return ok(page(server.invitations ?? []));
+    }
+    if (server.refusal) return Promise.reject(server.refusal);
+    switch (route.operationId) {
+      case 'createCompany':
+        return ok(company({ ...(options.body as object), isHost: false }));
+      case 'inviteCompanyMember':
+      case 'renewCompanyInvitation':
+        return ok({
+          invitationId: invitation().invitationId,
+          membershipId: invitation().membershipId,
+          expiresAt: invitation().expiresAt,
+          link: 'https://example.test/invitation#one-time',
+        });
+      case 'withdrawCompanyInvitation':
+      case 'removeCompanyMember':
+        return ok({});
+      default:
+        return Promise.reject(new Error(`No fake for ${route.operationId}.`));
+    }
+  });
+  const sent = (operationId: string) =>
+    call.mock.calls
+      .filter(([route]) => route.operationId === operationId)
+      .map(([, options]) => options ?? {});
+  return { client: { call } as unknown as ApiClient, sent };
+}

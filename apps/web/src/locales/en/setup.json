@@ -1,0 +1,91 @@
+{
+  "companies": {
+    "title": "Companies",
+    "add": "Add a company",
+    "caption": "Companies on record",
+    "name": "Company",
+    "types": "Type",
+    "access": "Access",
+    "canSignIn": "Has a login",
+    "recordOnly": "On record only",
+    "host": "Host",
+    "empty": "No companies yet",
+    "more": "Show more"
+  },
+  "company": {
+    "back": "Companies",
+    "people": "People",
+    "peopleCaption": "People of this company",
+    "person": "Person",
+    "role": "Role in the company",
+    "state": "State",
+    "signedIn": "Signs in",
+    "notSignedIn": "Not signed in yet",
+    "noPeople": "Nobody yet",
+    "invitations": "Open invitations",
+    "invitationsCaption": "Invitations nobody has accepted",
+    "noInvitations": "No open invitations",
+    "expires": "Valid until",
+    "expired": "Expired",
+    "recordOnlyNote": "This company is on record only. It has no login, so nobody in it is invited.",
+    "ownAdminsNote": "This company has its own administrators. They invite further people.",
+    "notFound": "There is no such company, or you cannot see it."
+  },
+  "roles": {
+    "tenant_admin": "Administrator of the installation",
+    "read_only_auditor": "Auditor, read only",
+    "organisation_admin": "Company administrator",
+    "hr_officer": "HR officer",
+    "timekeeper_hr": "Timekeeper",
+    "none": "Member"
+  },
+  "actions": {
+    "invite": "Invite a person",
+    "inviteAdministrator": "Invite an administrator",
+    "renew": "Send again",
+    "withdraw": "Withdraw",
+    "remove": "Remove",
+    "cancel": "Cancel",
+    "done": "Done",
+    "save": "Save",
+    "send": "Make the link",
+    "copy": "Copy the link",
+    "copied": "Copied"
+  },
+  "companyForm": {
+    "title": "Add a company",
+    "nameEn": "Name in English",
+    "nameAr": "Name in Arabic",
+    "types": "What the company is",
+    "typesMissing": "Choose at least one.",
+    "nameMissing": "Enter the name."
+  },
+  "invite": {
+    "title": "Invite a person",
+    "adminTitle": "Invite an administrator",
+    "name": "Name",
+    "email": "Email address",
+    "asAdmin": "Make this person an administrator of the company",
+    "otherCompany": "For another company you invite its administrator. They invite their own people.",
+    "missing": "Enter the name and the address."
+  },
+  "renew": {
+    "title": "Send {{name}} a new link",
+    "body": "The earlier link stops working. The address is not kept, so enter it again."
+  },
+  "link": {
+    "title": "The invitation link",
+    "body": "Pass it to the person yourself, by a private channel. It is shown this once; if it is lost, send again.",
+    "label": "Link",
+    "missing": "The link was already shown for this request. Use “Send again” for a new one."
+  },
+  "withdraw": {
+    "title": "Withdraw the invitation of {{name}}?",
+    "body": "The link stops working. A person who never signed in also leaves the company."
+  },
+  "remove": {
+    "title": "Remove {{name}}?",
+    "body": "They lose access to this company at once, with every seat on every project through it. What they recorded stays."
+  },
+  "failed": "The change was not made"
+}
