@@ -7,3 +7,4 @@ export * from './requirement-entry.js';
 export * from './validate-pack.js';
 export * from './clock-entry.js';
 export * from './packs/index.js';
+export * from './drawing-checks.js';

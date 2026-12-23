@@ -37,6 +37,11 @@ export const REFERENCE_LINKS: Readonly<
     url: 'https://www.etihadwe.ae/en/Services/Documents/ServiceGuide--%20(1',
     checked: true,
   },
+  'AJM-WEB-004': { url: null, checked: true },
+  'AJM-WEB-005': { url: null, checked: true },
+  'AJM-WEB-007': { url: null, checked: true },
+  'AJM-WEB-011': { url: null, checked: true },
+  'AJM-WEB-012': { url: null, checked: true },
   'AJM-WEB-014': { url: null, checked: true },
   'AUH-BLD-002': {
     url: 'https://www.dmt.gov.ae/-/media/Project/DMT/DMT/E-Library/executive-regulations-of-the-building-works-law.pdf',
@@ -131,6 +136,7 @@ export const REFERENCE_LINKS: Readonly<
     url: 'https://dmtlegislationhub.dmt.gov.ae/legal-portal/api/documents/e44f5838-d210-4a8c-97c9-fa1c25e4dc6b',
     checked: true,
   },
+  'AUH-S2-005': { url: null, checked: true },
   'AUH-S2-006': { url: null, checked: true },
   'AUH-SCT-001': {
     url: 'https://admobility.gov.ae/-/media/project/dot/itc/files/e-library/tis--english.pdf',
@@ -144,15 +150,95 @@ export const REFERENCE_LINKS: Readonly<
     url: 'https://www.addc.ae/en-US/distribution/Pages/ConnectionCharges.aspx',
     checked: true,
   },
+  'AUH-VIL-001': {
+    url: 'https://dmtlegislationhub.dmt.gov.ae/legal-portal/api/documents/f4b18e84-1a35-4f37-ad97-ea05a8df00b6',
+    checked: true,
+  },
+  'AUH-VIL-002': {
+    url: 'https://www.abudhabi.gov.ae/-/media/sites/adgov/gazettes/2025/ar/10-th-edition-arabic-2025.ashx',
+    checked: true,
+  },
   'DXB-B3-004': { url: null, checked: true },
   'DXB-B3-012': { url: null, checked: true },
   'DXB-B3-013': { url: null, checked: true },
   'DXB-B3-014': { url: null, checked: true },
+  'DXB-DBC-010': {
+    url: 'https://dmpmedia.dm.gov.ae/uploads/2021/12/Dubai%20Building%20Code_English_2021%20Edition_compressed.pdf',
+    checked: true,
+  },
+  'DXB-DBC-011': {
+    url: 'https://dmpmedia.dm.gov.ae/uploads/2021/12/Dubai%20Building%20Code_English_2021%20Edition_compressed.pdf',
+    checked: true,
+  },
+  'DXB-DBC-012': {
+    url: 'https://dmpmedia.dm.gov.ae/uploads/2021/12/Dubai%20Building%20Code_English_2021%20Edition_compressed.pdf',
+    checked: true,
+  },
+  'DXB-DBC-014': {
+    url: 'https://dmpmedia.dm.gov.ae/uploads/2021/12/Dubai%20Building%20Code_English_2021%20Edition_compressed.pdf',
+    checked: true,
+  },
+  'DXB-DBC-021': {
+    url: 'https://dmpmedia.dm.gov.ae/uploads/2021/12/Dubai%20Building%20Code_English_2021%20Edition_compressed.pdf',
+    checked: true,
+  },
+  'DXB-DBC-022': {
+    url: 'https://dmpmedia.dm.gov.ae/uploads/2021/12/Dubai%20Building%20Code_English_2021%20Edition_compressed.pdf',
+    checked: true,
+  },
+  'DXB-DBC-023': {
+    url: 'https://dmpmedia.dm.gov.ae/uploads/2021/12/Dubai%20Building%20Code_English_2021%20Edition_compressed.pdf',
+    checked: true,
+  },
+  'DXB-DBC-024': {
+    url: 'https://dmpmedia.dm.gov.ae/uploads/2021/12/Dubai%20Building%20Code_English_2021%20Edition_compressed.pdf',
+    checked: true,
+  },
+  'DXB-DBC-027': {
+    url: 'https://dmpmedia.dm.gov.ae/uploads/2021/12/Dubai%20Building%20Code_English_2021%20Edition_compressed.pdf',
+    checked: true,
+  },
+  'DXB-DBC-028': {
+    url: 'https://dmpmedia.dm.gov.ae/uploads/2021/12/Dubai%20Building%20Code_English_2021%20Edition_compressed.pdf',
+    checked: true,
+  },
+  'DXB-DBC-030': {
+    url: 'https://dmpmedia.dm.gov.ae/uploads/2021/12/Dubai%20Building%20Code_English_2021%20Edition_compressed.pdf',
+    checked: true,
+  },
+  'DXB-DBC-031': {
+    url: 'https://dmpmedia.dm.gov.ae/uploads/2021/12/Dubai%20Building%20Code_English_2021%20Edition_compressed.pdf',
+    checked: true,
+  },
+  'DXB-DBC-052': {
+    url: 'https://dmpmedia.dm.gov.ae/uploads/2021/12/Dubai%20Building%20Code_English_2021%20Edition_compressed.pdf',
+    checked: true,
+  },
+  'DXB-DBC-062': {
+    url: 'https://dmpmedia.dm.gov.ae/uploads/2021/12/Dubai%20Building%20Code_English_2021%20Edition_compressed.pdf',
+    checked: true,
+  },
+  'DXB-DBC-082': {
+    url: 'https://dmpmedia.dm.gov.ae/uploads/2021/12/Dubai%20Building%20Code_English_2021%20Edition_compressed.pdf',
+    checked: true,
+  },
+  'DXB-DBC-092': {
+    url: 'https://dmpmedia.dm.gov.ae/uploads/2021/12/Dubai%20Building%20Code_English_2021%20Edition_compressed.pdf',
+    checked: true,
+  },
+  'DXB-DBC-096': {
+    url: 'https://dmpmedia.dm.gov.ae/uploads/2021/12/Dubai%20Building%20Code_English_2021%20Edition_compressed.pdf',
+    checked: true,
+  },
   'DXB-DBC-104': {
     url: 'https://dmpmedia.dm.gov.ae/uploads/2021/12/Dubai%20Building%20Code_English_2021%20Edition_compressed.pdf',
     checked: true,
   },
   'DXB-DBC-112': {
+    url: 'https://dmpmedia.dm.gov.ae/uploads/2021/12/Dubai%20Building%20Code_English_2021%20Edition_compressed.pdf',
+    checked: true,
+  },
+  'DXB-DBC-117': {
     url: 'https://dmpmedia.dm.gov.ae/uploads/2021/12/Dubai%20Building%20Code_English_2021%20Edition_compressed.pdf',
     checked: true,
   },
@@ -200,6 +286,7 @@ export const REFERENCE_LINKS: Readonly<
   'DXB-DM-006': { url: 'https://www.dm.gov.ae/documents/circular-3-3-2/', checked: true },
   'DXB-DM-011': { url: 'https://www.dm.gov.ae/documents/circular-9-1-3/', checked: true },
   'DXB-DM-014': { url: 'https://www.dm.gov.ae/documents/circular-11-8-1/', checked: true },
+  'DXB-DM-033': { url: 'https://www.dm.gov.ae/documents/circular-7-2-1/', checked: true },
   'DXB-DM-037': {
     url: 'https://dmpmedia.dm.gov.ae/uploads/2026/11/Dubai-Building-Systems-and-MMC-Guide-2026.pdf',
     checked: true,
@@ -280,6 +367,10 @@ export const REFERENCE_LINKS: Readonly<
     url: 'https://dmpmedia.dm.gov.ae/uploads/2026/07/Safety-Guide-for-Construction-Works.pdf',
     checked: true,
   },
+  'DXB-SAF-010': {
+    url: 'https://dmpmedia.dm.gov.ae/uploads/2026/07/Safety-Guide-for-Construction-Works.pdf',
+    checked: true,
+  },
   'DXB-SIRA-005': {
     url: 'https://www.ohmydesk.com/blog-dubai-downtown/dubai-cctv-installation-rules',
     checked: false,
@@ -293,6 +384,7 @@ export const REFERENCE_LINKS: Readonly<
     url: 'https://dlp.dubai.gov.ae/Legislation%20Reference/2024/Admininstrative%20Resolution%20No.%20(816',
     checked: true,
   },
+  'FED-ACC-003': { url: null, checked: true },
   'FED-AVI-001': {
     url: 'https://uaelegislation.gov.ae/en/legislations/1130/download',
     checked: true,
@@ -330,6 +422,12 @@ export const REFERENCE_LINKS: Readonly<
     url: 'https://uaelegislation.gov.ae/en/legislations/1486/download',
     checked: true,
   },
+  'FED-FIRE-027': { url: null, checked: true },
+  'FED-FIRE-033': { url: null, checked: true },
+  'FED-FIRE-040': { url: null, checked: true },
+  'FED-FIRE-051': { url: null, checked: true },
+  'FED-FIRE-052': { url: null, checked: true },
+  'FED-FIRE-105': { url: null, checked: true },
   'FED-G3-ROAD-001': {
     url: 'https://www.moei.gov.ae/assets/785452d/service-guide-english-v6-13102023.aspx',
     checked: true,
@@ -419,9 +517,12 @@ export const REFERENCE_LINKS: Readonly<
     url: 'https://www.scribd.com/document/392267551/Fujairah-Municipality-New-Rules-for-Document-Submission',
     checked: false,
   },
+  'RAK-ARC-002': { url: null, checked: true },
   'RAK-ARC-011': { url: null, checked: true },
   'RAK-ARC-015': { url: null, checked: true },
   'RAK-ARC-019': { url: null, checked: true },
+  'RAK-ARC-023': { url: null, checked: true },
+  'RAK-ARC-025': { url: null, checked: true },
   'RAK-ARC-026': { url: null, checked: true },
   'RAK-ARC-032': { url: null, checked: true },
   'RAK-ENV-002': { url: 'https://epda.rak.ae/wp-content/uploads/1.pdf', checked: true },
@@ -463,6 +564,12 @@ export const REFERENCE_LINKS: Readonly<
     url: 'https://www.rak.ae/wps/portal/rak/legislative-committee/legislation-search',
     checked: true,
   },
+  'SHJ-BLD-002': { url: null, checked: true },
+  'SHJ-BLD-003': { url: null, checked: true },
+  'SHJ-BLD-006': { url: null, checked: true },
+  'SHJ-BLD-011': { url: null, checked: true },
+  'SHJ-BLD-012': { url: null, checked: true },
+  'SHJ-BLD-028': { url: null, checked: true },
   'SHJ-FZ-001': {
     url: 'https://hfza.ae/wp-content/uploads/2020/09/HFZA_EEHS_Investors_Information_Kit.pdf',
     checked: true,
