@@ -42,8 +42,9 @@ const file = (
   createdAt: '2026-12-01T06:00:00.000Z',
 });
 
-/** The draft's uploads: one ready and named, one still being checked, one refused. */
+/** The sheet under review, then a draft's uploads: ready, still being checked, refused. */
 export const FILES: readonly AttachmentResponse[] = [
+  { ...file('0a010', 'MT-SHD-AR-021 level 5 layout.pdf', 'clean'), recordId: id('0f302') },
   file('0a001', 'MT-ST-L05-110 reinforcement layout.pdf', 'clean'),
   file('0a002', 'compliance-statement.pdf', 'quarantined'),
   file('0a003', 'supplier-leaflet.pdf', 'infected'),
@@ -152,5 +153,68 @@ export function submittals(language: 'en' | 'ar'): readonly SubmittalDetail[] {
       },
     ],
   };
-  return [tile, draft];
+  // The signed-in company is the consultant here: its step is the open one.
+  const reviewer = id('0000a');
+  const contractorId = id('0000b');
+  const sheet: SubmittalDetail = {
+    ...tile,
+    id: id('0f003'),
+    ref: 'MT-SHD-AR-021',
+    kind: 'shop_drawing',
+    titleEn: 'Level 5 toilet block layout',
+    titleAr: 'مخطط دورات المياه في الطابق الخامس',
+    specSection: '10 21 13',
+    countryOfOrigin: null,
+    drawingRef: 'MT-AR-L05-202',
+    revisionId: id('0f302'),
+    ownerOrganisationId: contractorId,
+    reviewSteps: [
+      step('0e011', 0, contractor, {
+        status: 'decided',
+        organisationId: contractorId,
+        outcome: 'approved',
+        outcomeCode: 'A',
+        comment:
+          language === 'ar'
+            ? 'تم التحقق من المقاسات على الموقع.'
+            : 'Dimensions checked against the site survey.',
+        openedAt: '2026-12-02T06:00:00.000Z',
+        decidedAt: '2026-12-04T06:00:00.000Z',
+      }),
+      step('0e012', 1, company, {
+        status: 'open',
+        organisationId: reviewer,
+        openedAt: '2026-12-04T06:00:00.000Z',
+        dueAt: '2026-12-16T06:00:00.000Z',
+        rowVersion: 2,
+        choices: tile.reviewSteps[1]?.choices ?? [],
+      }),
+    ],
+    files: [{ attachmentId: id('0a010'), role: 'primary' }],
+    revisions: [
+      {
+        id: id('0f302'),
+        revisionNo: 1,
+        state: 'in_review',
+        outcome: null,
+        outcomeCode: null,
+        submittedAt: '2026-12-02T06:00:00.000Z',
+      },
+    ],
+  };
+  const waiting: SubmittalDetail = {
+    ...tile,
+    ownerOrganisationId: contractorId,
+    reviewSteps: tile.reviewSteps.map((entry) =>
+      entry.status === 'open'
+        ? {
+            ...entry,
+            organisationId: reviewer,
+            openedAt: '2026-12-13T06:00:00.000Z',
+            dueAt: '2026-12-28T06:00:00.000Z',
+          }
+        : { ...entry, organisationId: contractorId },
+    ),
+  };
+  return [sheet, waiting, draft];
 }

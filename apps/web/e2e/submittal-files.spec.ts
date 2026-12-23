@@ -17,8 +17,8 @@ test.afterAll(async () => {
   await storage.close();
 });
 
-const [, draft] = submittals('en');
-const [ready] = FILES;
+const [, , draft] = submittals('en');
+const [, ready] = FILES;
 const api = `/api/v1/projects/${PROJECT.projectId}`;
 
 /** What the page asked the API to do to the draft's files. */
@@ -58,7 +58,8 @@ async function serve(page: Page): Promise<string[]> {
           json: { attachment: { ...ready, status: 'pending_upload' }, upload },
         });
       }
-      return route.fulfill({ json: { items: FILES, nextCursor: null } });
+      const items = FILES.filter((entry) => entry.recordId === draft?.revisionId);
+      return route.fulfill({ json: { items, nextCursor: null } });
     },
   );
   await page.goto(`/projects/${PROJECT.projectId}/document-control/submittals/${draft?.id ?? ''}`);
@@ -81,7 +82,7 @@ test('a file goes to storage, is confirmed, then named', async ({ page }) => {
 
 test('a ready PDF opens in the drawing viewer', async ({ page }) => {
   await serve(page);
-  await page.getByRole('button', { name: 'Open' }).click();
+  await page.getByRole('button', { name: 'Open', exact: true }).click();
   await expect(page.getByRole('img', { name: `File ${ready?.filename ?? ''}` })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Zoom in' })).toBeVisible();
 });

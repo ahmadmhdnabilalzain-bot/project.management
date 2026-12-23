@@ -4,6 +4,7 @@ import {
   decideWorkflowStepRoute,
   downloadAttachmentRoute,
   listProgressNodesRoute,
+  listSubmittalsRoute,
   removeSubmittalFileRoute,
   setSubmittalFileRoute,
   updateSubmittalRoute,
@@ -12,6 +13,7 @@ import {
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { seriousViolations } from '../../test/axe';
 import { OTHER_PROJECT, refusal, TEST_ORGANISATION_ID, TEST_PROJECT } from '../../test/fake-api';
 import {
   attachment,
@@ -121,6 +123,7 @@ describe('a save refused because someone else changed the draft', () => {
       name: 'Continue with the newer version',
     });
     expect(carryOn).toBeDisabled();
+    expect(await seriousViolations()).toEqual([]);
     await userEvent.click(within(dialog).getByRole('radio', { name: 'Keep theirs: Theirs' }));
     await userEvent.click(carryOn);
     expect(within(dialog).getByLabelText('Title in English')).toHaveValue('Theirs');
@@ -185,6 +188,7 @@ describe('a colleague decides first', () => {
     expect(screen.getByRole('textbox')).toHaveValue('Grout colour is missing.');
     expect(screen.queryByRole('dialog', { name: 'Record decision' })).not.toBeInTheDocument();
     expect(sent(decideWorkflowStepRoute)).toHaveLength(1);
+    expect(await seriousViolations()).toEqual([]);
     await userEvent.click(screen.getByRole('button', { name: 'Discard my text' }));
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
   });
@@ -330,5 +334,21 @@ describe('the queue of what waits for us', () => {
     expect(rows[0]).toHaveTextContent(/Waiting since/);
     expect(rows[0]).toHaveTextContent(/Late by \d+ days?/);
     expect(rows[1]).not.toHaveTextContent(/Late by/);
+  });
+
+  it('reads_every_page_before_it_says_which_is_oldest', async () => {
+    const { sent } = await open(
+      {
+        pageSize: 1,
+        records: [
+          ours('01', '2026-12-20T06:00:00.000Z', '2099-01-01T06:00:00.000Z', 'Newer one'),
+          ours('02', '2026-12-01T06:00:00.000Z', '2099-01-01T06:00:00.000Z', 'Older one'),
+        ],
+      },
+      REGISTER,
+    );
+    const queue = await screen.findByRole('list', { name: 'Submittal register' });
+    expect(within(queue).getAllByRole('link')[0]).toHaveTextContent('Older one');
+    expect(sent(listSubmittalsRoute)).toHaveLength(2);
   });
 });

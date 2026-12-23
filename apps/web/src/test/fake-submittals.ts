@@ -108,6 +108,8 @@ export interface FakeSubmittals {
   records?: readonly SubmittalDetail[];
   /** Makes every change fail; reading still works. */
   refuseChanges?: Error;
+  /** Splits the register into pages of this many, with a cursor between them. */
+  pageSize?: number;
   /** Errors answered once each, in order, by the named operation; after them it works. */
   failOnce?: Record<string, Error[]>;
   /** The WBS of each project, by project id: top nodes under `''`, children under their parent. */
@@ -156,14 +158,16 @@ export function fakeSubmittals(server: FakeSubmittals = {}) {
             expiresAt: '2026-12-22T12:00:00.000Z',
           },
         });
-      case listSubmittalsRoute.operationId:
-        return ok({
-          data:
-            options.query?.['filter[waitingOn]'] === 'me'
-              ? records.filter((entry) => entry.reviewSteps.some((step) => step.choices.length > 0))
-              : records,
-          page: { limit: 50, nextCursor: null },
-        });
+      case listSubmittalsRoute.operationId: {
+        const all =
+          options.query?.['filter[waitingOn]'] === 'me'
+            ? records.filter((entry) => entry.reviewSteps.some((step) => step.choices.length > 0))
+            : records;
+        const from = Number(options.query?.['cursor'] ?? 0);
+        const to = from + (server.pageSize ?? all.length);
+        const nextCursor = to < all.length ? String(to) : null;
+        return ok({ data: all.slice(from, to), page: { limit: 50, nextCursor } });
+      }
       case getSubmittalRoute.operationId: {
         const found = record();
         return found ? ok(found) : Promise.reject(refusal(404, 'NOT_FOUND', route.operationId));

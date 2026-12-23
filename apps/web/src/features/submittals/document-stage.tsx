@@ -1,6 +1,14 @@
 import type { AttachmentResponse, SubmittalDetail } from '@pm/contracts';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Card, ErrorState, Skeleton } from '../../components/ui';
+import {
+  Button,
+  Card,
+  ErrorState,
+  PHONE_QUERY,
+  Skeleton,
+  useMediaQuery,
+} from '../../components/ui';
 import { useSignedInUser } from '../auth/session-context';
 import { isRefusal } from '../document-control/file-access';
 import { useRevisionFiles } from './file-queries';
@@ -32,8 +40,27 @@ export function DocumentStage({
   const user = useSignedInUser();
   const files = useRevisionFiles(user, projectId, submittal.revisionId);
   const ready = (files.data ?? []).filter((file) => file.status === 'clean');
-  const shown = ready.find((file) => file.id === chosenId) ?? firstToShow(submittal, ready);
+  const chosen = ready.find((file) => file.id === chosenId);
+  const shown = chosen ?? firstToShow(submittal, ready);
+  // As on the drawing page: a dense sheet is slow on a phone, so there it is drawn when asked
+  // for, and its link is not fetched before. Once shown it stays.
+  const isPhone = useMediaQuery(PHONE_QUERY);
+  const [isAsked, setAsked] = useState(!isPhone);
+  if (!isAsked && (!isPhone || chosen)) setAsked(true);
 
+  if (shown && !isAsked) {
+    return (
+      <Button
+        variant="secondary"
+        className="w-full"
+        onClick={() => {
+          setAsked(true);
+        }}
+      >
+        {t('submittals.stage.show', { name: shown.filename })}
+      </Button>
+    );
+  }
   if (shown) return <FileView key={shown.id} projectId={projectId} file={shown} />;
   return (
     <Card className="flex min-h-64 flex-col items-center justify-center gap-3 text-center">
