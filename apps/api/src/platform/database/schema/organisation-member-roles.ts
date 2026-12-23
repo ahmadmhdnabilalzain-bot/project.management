@@ -16,7 +16,8 @@ import { users } from './users.js';
 
 /**
  * A role a person holds in a company, outside any project (RULINGS 15). The list is closed. That
- * a host-only role sits in the host company is enforced by a trigger of the migration.
+ * a host-only role sits in the host company is enforced by a trigger of the migration. Whether a
+ * guest's roles count is read on every request (`findCompanyGrant`), not stored here.
  */
 export const organisationMemberRoles = pgTable(
   'organisation_member_roles',

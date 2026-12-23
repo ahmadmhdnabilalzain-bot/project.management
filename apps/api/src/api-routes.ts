@@ -142,6 +142,11 @@ import {
   getTenderRoute,
   listTendersRoute,
 } from './modules/tendering/tendering.contract.js';
+import {
+  appointRoleRoute,
+  listMembersRoute,
+  removeRoleRoute,
+} from './modules/tenancy/company-role.contract.js';
 import { listEventsRoute } from './modules/attendance-events/attendance-event.contract.js';
 import { headcountRoute } from './modules/attendance-headcount/headcount.contract.js';
 import {
@@ -172,6 +177,9 @@ export const COMPANY_ROUTES: readonly RouteContract[] = [
   getVersionRoute,
   retireVersionRoute,
   revokeVersionRoute,
+  listMembersRoute,
+  appointRoleRoute,
+  removeRoleRoute,
 ];
 
 /**
@@ -180,6 +188,9 @@ export const COMPANY_ROUTES: readonly RouteContract[] = [
  */
 export const API_ROUTES: readonly RouteContract[] = [
   ...ALL_ROUTES,
+  listMembersRoute,
+  appointRoleRoute,
+  removeRoleRoute,
   createDrawingRoute,
   listDrawingsRoute,
   getDrawingRevisionFileRoute,
