@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 
 from cad import Canvas, Sheet
 from frame import Info, frame
@@ -40,8 +41,12 @@ def start() -> Sheet:
 
 
 def finish(sheet: Sheet, head: Head, revision: str) -> tuple[Sheet, Info]:
-    """Frames the sheet. Revision A is the first issue; later letters follow it."""
-    history = [("A", head.date, "First issue")]
+    """Frames the sheet. `head.date` is the date of `revision`; an A before it is three weeks older."""
+    first = head.date
+    if revision > "A":
+        day = datetime.strptime(head.date, "%d %b %Y") - timedelta(days=21)
+        first = day.strftime("%d %b %Y").upper()
+    history = [("A", first, "First issue")]
     if revision > "A":
         history += [(revision, head.date, "Coordination comments closed")]
     notes = tuple(line for i, note in enumerate(head.notes, 1) for line in _wrap(f"{i}. {note}"))

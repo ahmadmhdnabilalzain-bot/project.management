@@ -395,6 +395,18 @@
           },
           "superseded_by": {
             "$ref": "#/$defs/id"
+          },
+          "register_only": {
+            "const": true
+          },
+          "title_ar": {
+            "$ref": "#/$defs/text"
+          },
+          "drawing_type": {
+            "enum": ["concept", "schematic", "detailed_design", "ifc", "shop_drawing", "as_built"]
+          },
+          "sheet": {
+            "type": ["string", "null"]
           }
         },
         "required": [
@@ -490,6 +502,50 @@
           },
           "resubmission_blocked": {
             "type": "boolean"
+          },
+          "register_only": {
+            "const": true
+          },
+          "title_ar": {
+            "$ref": "#/$defs/text"
+          },
+          "discipline": {
+            "enum": ["ARC", "STR", "MEP", "ELV"]
+          },
+          "sheet": {
+            "type": ["string", "null"]
+          },
+          "answered_day": {
+            "$ref": "#/$defs/day"
+          },
+          "review_comment": {
+            "$ref": "#/$defs/text"
+          },
+          "superseded_revisions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "revision": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "review_code": {
+                  "enum": ["C", "D"]
+                },
+                "submitted_day": {
+                  "$ref": "#/$defs/day"
+                },
+                "answered_day": {
+                  "$ref": "#/$defs/day"
+                },
+                "comment": {
+                  "$ref": "#/$defs/text"
+                }
+              },
+              "required": ["revision", "review_code", "submitted_day", "answered_day", "comment"],
+              "additionalProperties": false
+            }
           }
         },
         "required": [
