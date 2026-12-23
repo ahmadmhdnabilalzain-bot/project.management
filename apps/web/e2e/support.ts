@@ -30,6 +30,8 @@ export interface ServerOptions {
   readonly organisationId?: string | null;
   readonly disabled?: readonly string[];
   readonly permissions?: readonly string[];
+  /** What the roles held in the company itself permit. */
+  readonly companyPermissions?: readonly string[];
   readonly projects?: readonly (typeof PROJECT)[];
   /** The notification feed, newest first. */
   readonly updates?: readonly Update[];
@@ -213,7 +215,7 @@ export async function fakeServer(page: Page, options: ServerOptions = {}) {
                 locale: 'en',
                 organisations: companies,
                 organisationId: state.organisationId,
-                companyPermissions: [],
+                companyPermissions: options.companyPermissions ?? [],
               },
               idleExpiresAt: '2026-12-22T09:00:00.000Z',
               absoluteExpiresAt: '2026-12-22T20:00:00.000Z',

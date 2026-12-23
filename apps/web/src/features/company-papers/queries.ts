@@ -8,6 +8,7 @@ import {
   personRecordRoutes,
   type CompanyDocumentList,
   type CompanyDocumentResponse,
+  type DocumentTypeResponse,
   type ExpiryWatch,
   type HeldCompanies,
   type PersonDocumentList,
@@ -15,6 +16,7 @@ import {
   type PersonRecordList,
   type PersonRecordResponse,
   type RouteContract,
+  type StaffRoleResponse,
 } from '@pm/contracts';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { unexpectedAnswer, unlessRefused } from '../../api/answers';
@@ -46,24 +48,6 @@ function useAsk() {
     if (status !== expected) throw unexpectedAnswer(route.operationId, status);
     return data as Answer;
   };
-}
-
-interface DocumentType {
-  readonly id: string;
-  readonly code: string;
-  readonly nameEn: string;
-  readonly nameAr: string;
-  readonly subjectKind: string;
-  readonly active: boolean;
-  readonly hasNumber: boolean;
-  readonly numberRequired: boolean;
-  readonly hasExpiry: boolean;
-}
-
-interface StaffRole {
-  readonly id: string;
-  readonly nameEn: string;
-  readonly nameAr: string;
 }
 
 interface Page<Item> {
@@ -174,7 +158,7 @@ export function useDocumentTypes() {
     queryKey: [...key, 'types'],
     queryFn: async ({ signal }) =>
       (
-        await ask<{ data: DocumentType[] }>(listDocumentTypesRoute, 200, {
+        await ask<{ data: DocumentTypeResponse[] }>(listDocumentTypesRoute, 200, {
           signal,
           query: { limit: ALL },
         })
@@ -189,7 +173,7 @@ export function useStaffRoles() {
     queryKey: [...key, 'roles'],
     queryFn: async ({ signal }) =>
       (
-        await ask<{ data: StaffRole[] }>(listStaffRolesRoute, 200, {
+        await ask<{ data: StaffRoleResponse[] }>(listStaffRolesRoute, 200, {
           signal,
           query: { limit: ALL },
         })
