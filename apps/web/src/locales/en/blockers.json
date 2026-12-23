@@ -280,7 +280,8 @@
       "untitled": "No title",
       "edit": "Correct it",
       "delete": "Delete",
-      "confirmDelete": "Delete this draft? It has not been sent."
+      "confirmDelete": "Delete this draft? It has not been sent.",
+      "photosClosed": "The blocker was raised. Its photos can no longer be added."
     }
   }
 }

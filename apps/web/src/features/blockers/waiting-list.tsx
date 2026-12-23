@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { Button, Card, EmptyState, Heading } from '../../components/ui';
 import type { Draft } from './offline/outbox';
-import type { BlockerDraft } from './offline/session';
+import { PHOTOS_CLOSED, type BlockerDraft } from './offline/session';
 
 /** What this device still holds for the project: waiting for a signal, or refused. */
 export function WaitingList({
@@ -35,23 +35,27 @@ export function WaitingList({
               </p>
               {draft.problemCode && (
                 <p className="text-sm text-critical">
-                  {errors(`code.${draft.problemCode as 'NOT_FOUND'}`, {
-                    defaultValue: draft.problemCode,
-                  })}
+                  {draft.problemCode === PHOTOS_CLOSED
+                    ? t('offline.waiting.photosClosed')
+                    : errors(`code.${draft.problemCode as 'NOT_FOUND'}`, {
+                        defaultValue: draft.problemCode,
+                      })}
                 </p>
               )}
               <div className="mt-2 flex flex-wrap gap-2">
-                {draft.state === 'refused' && draft.content && (
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => {
-                      onEdit(draft);
-                    }}
-                  >
-                    {t('offline.waiting.edit')}
-                  </Button>
-                )}
+                {draft.state === 'refused' &&
+                  draft.content &&
+                  draft.problemCode !== PHOTOS_CLOSED && (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => {
+                        onEdit(draft);
+                      }}
+                    >
+                      {t('offline.waiting.edit')}
+                    </Button>
+                  )}
                 <Button
                   size="sm"
                   variant="secondary"

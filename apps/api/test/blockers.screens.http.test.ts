@@ -201,6 +201,22 @@ describe('the directory', () => {
     expect(found.activities).toEqual([]);
   });
 
+  it('refuses a record-only holder to a company the list does not offer it to', async () => {
+    const authority = await f.company('authority', { accessMode: 'record_only' });
+    asRole(sub);
+
+    const response = await app.inject({
+      method: 'POST',
+      url: `${BASE}/blockers`,
+      payload: {
+        clientId: randomUUID(),
+        ...f.raiseInput(sub, authority, { neededBy: '2099-01-01' }),
+      },
+    });
+
+    expect(response.json()).toMatchObject({ code: 'REFERENCE_INVALID' });
+  });
+
   it('leaves out the places a location-limited user may not see', async () => {
     asRole(main, role('project_manager', { locationPrefixes: [f.towerAPath] }));
 
@@ -431,6 +447,34 @@ describe('editing an open blocker', () => {
 
     expect(outside.statusCode).toBe(403);
     expect((await detailOf(id)).locationId).toBe(f.towerA);
+  });
+
+  it.each([
+    ['set a date', 'redate', { expectedClearDate: '2099-03-01' }],
+    ['cleared it and was told it had not', 'resolve', {}],
+  ])('stays closed once the holding company has %s', async (_act, name, payload) => {
+    const id = await raise();
+    asRole(sub);
+    expect((await step(id, name, 1, payload)).statusCode).toBe(200);
+    asRole(main);
+    let version = 2;
+    if (name === 'resolve') {
+      expect((await step(id, 'reopen', version, { note: 'Still blocked' })).statusCode).toBe(200);
+      version += 1;
+    }
+
+    const late = await patch(id, version, { description: 'Something else now' });
+
+    expect(late.statusCode).toBe(409);
+    expect((await detailOf(id)).actions).not.toContain('edit');
+    await expect(
+      f.db.database.withScope(
+        { tenantId: TENANT_A, projectId: PROJECT_A1, partyOrgId: main.orgId },
+        (tx) => tx.execute(dsql`update blockers set description = 'x' where id = ${id}`),
+      ),
+    ).rejects.toMatchObject({
+      cause: { message: expect.stringContaining('can no longer be edited') as string },
+    });
   });
 
   it('closes once the holding company has acknowledged', async () => {

@@ -322,6 +322,32 @@ describe('the photo of a foreman who raised the blocker', () => {
     expect((await open(contractor, file)).statusCode).toBe(200);
   });
 
+  it('is not theirs again when what the holder cleared is reopened', async () => {
+    const foreman = await foremanOf(blocked);
+    const own = await ownBlocker(foreman);
+    const step = async (person: Person, name: string, version: number, body: object) =>
+      (await signedIn(person)).request(
+        'POST',
+        `/api/v1/projects/${PROJECT}/blockers/${own}/${name}`,
+        {
+          'x-pm-csrf': '1',
+          origin: ORIGIN,
+          'if-match': `"${String(version)}"`,
+          'idempotency-key': `"${randomUUID()}"`,
+        },
+        undefined,
+        body,
+      );
+
+    const cleared = await step(contractor, 'resolve', 1, {});
+    expect(cleared.statusCode, cleared.body).toBe(200);
+    const reopened = await step(blocked, 'reopen', 2, { note: 'Still wet' });
+    expect(reopened.statusCode, reopened.body).toBe(200);
+
+    expect((await list(foreman, own)).statusCode).toBe(404);
+    expect((await photo(foreman, own)).statusCode).toBe(422);
+  });
+
   it('needs the right to raise and the company the blocker was raised by', async () => {
     const foreman = await foremanOf(blocked);
     const own = await ownBlocker(foreman);

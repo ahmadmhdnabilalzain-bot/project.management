@@ -4,7 +4,7 @@ import type { ApiClient, CallOptions } from '../../../api/client';
 import { ApiError } from '../../../api/errors';
 import { forgetUnsent } from '../../../api/unsent-work';
 import { emptyValues } from '../form-model';
-import { draftBackend, openOutbox, sendDrafts, type BlockerDraft } from './session';
+import { draftBackend, openOutbox, PHOTOS_CLOSED, sendDrafts, type BlockerDraft } from './session';
 
 const ORG = 'a0000000-0000-4000-8000-000000000001';
 const PLACE = 'b0000000-0000-4000-8000-000000000001';
@@ -112,5 +112,22 @@ describe('a draft and the person it is sent as', () => {
 
     expect(raises()).toHaveLength(1);
     expect((await outbox.list()).map((draft) => draft.state)).toEqual(['waiting', 'waiting']);
+  });
+
+  it('says the blocker was raised when only its photos are no longer taken', async () => {
+    const { client } = server();
+    const call = client.call.bind(client);
+    client.call = (route, options) =>
+      route.operationId === 'listAttachments'
+        ? Promise.reject(
+            new ApiError({ code: 'NOT_FOUND', message: 'x', operation: 'list', status: 404 }),
+          )
+        : call(route, options);
+    const outbox = await keep(client, 'd1');
+    await outbox.addPhoto('d1', 'p1', 'ph1', { type: 'image/jpeg', bytes: new ArrayBuffer(3) });
+
+    await sendDrafts(client);
+
+    expect(await outbox.list()).toMatchObject([{ state: 'refused', problemCode: PHOTOS_CLOSED }]);
   });
 });

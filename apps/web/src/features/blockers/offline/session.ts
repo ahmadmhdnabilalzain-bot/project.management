@@ -2,7 +2,12 @@
  * The one outbox of the signed-in person in this tab: its key, held in memory only, and how a
  * blocker draft reaches the server (docs/design/offline-drafts.md).
  */
-import { draftKeyRoute, raiseBlockerRoute, type RaiseBlockerRequest } from '@pm/contracts';
+import {
+  draftKeyRoute,
+  PROBLEM_CODES,
+  raiseBlockerRoute,
+  type RaiseBlockerRequest,
+} from '@pm/contracts';
 import type { ApiClient } from '../../../api/client';
 import { ApiError } from '../../../api/errors';
 import { holdUnsent } from '../../../api/unsent-work';
@@ -82,6 +87,25 @@ async function confirmWriter(client: ApiClient, owner: string): Promise<void> {
   if (answer.status !== 200 || answer.data.owner !== owner) throw new WriterChangedError();
 }
 
+/** The blocker was raised, and the record takes no more photos from its raiser. */
+export const PHOTOS_CLOSED = 'PHOTOS_CLOSED';
+const CLOSED: readonly string[] = [
+  PROBLEM_CODES.notFound,
+  PROBLEM_CODES.referenceInvalid,
+  PROBLEM_CODES.attachmentRecordClosed,
+];
+
+function afterRaise(error: unknown): never {
+  if (!(error instanceof ApiError) || !CLOSED.includes(error.code)) throw error;
+  const { operation, status } = error;
+  throw new ApiError({
+    code: PHOTOS_CLOSED,
+    message: 'The raised blocker takes no more photos.',
+    operation,
+    ...(status === undefined ? {} : { status }),
+  });
+}
+
 /**
  * Sends every finished draft. The draft's id is the blocker's `clientId`, so it is made once.
  * Answers which blocker each draft that reached the server became.
@@ -103,7 +127,7 @@ export async function sendDrafts(client: ApiClient): Promise<ReadonlyMap<string,
         throw refusal(raiseBlockerRoute.operationId, answer);
       }
       const at = { projectId, blockerId: answer.data.blockerId, actingAs };
-      await uploadPhotos(client, at, photos, photoSent);
+      await uploadPhotos(client, at, photos, photoSent).catch(afterRaise);
       made.set(clientId, answer.data.blockerId);
     } catch (error) {
       writer.hasChanged ||= isWriterChanged(error);

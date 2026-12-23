@@ -39,6 +39,7 @@ seconds while something waits.
 | --- | --- |
 | `200`, `201` | Its photos are attached to the blocker, one by one, then it is removed. A photo is named after its own id, so a repeat finds it and adds no second copy |
 | No answer, `429`, `5xx`, `401` | Waits |
+| Raised, and the blocker takes no more photos from its raiser | Kept as refused, saying that the blocker was raised. It can only be removed |
 | `409 ACTING_AS_CHANGED`, or another writer signed in | Waits for its writer; the send stops |
 | Any other `4xx` | Kept as **refused**, with the reason. The person corrects it and sends again, or deletes it |
 
@@ -54,4 +55,4 @@ seconds while something waits.
 - Photos: the record type `blocker` becomes attachable (table class `WSH`), readable by who sees the
   blocker. Whoever raised a blocker lists, adds and reads its photos with `blocker:create` and the
   attachment permissions alone (a foreman has no permission on the register), while it is open and
-  unacknowledged and they still act for the company that raised it.
+  the holding company has not acted on it (acknowledged, redated or resolved it) and they still act for the company that raised it.

@@ -5,6 +5,7 @@ import type { TenantTransaction } from '../../platform/database/tenant-transacti
 import { exactInstant, type InstantPosition } from '../../platform/http/cursor/instant-position.js';
 import type { Blocker, BlockerSourceKind, BlockerStatus } from './blocker.model.js';
 import { matching, openSource, partyReach, visible } from './blocker.queries.js';
+import { holderHasActed } from './blocker.lifecycle.rules.js';
 import { BlockerProjectReads } from './blocker.project-reads.js';
 import type { BlockerVisibility } from './blocker.visibility.js';
 
@@ -357,11 +358,6 @@ export class BlockerRepository extends BlockerProjectReads {
     return rows[0]?.status ?? null;
   }
 
-  async wasAcknowledged(tx: TenantTransaction, projectId: string, id: string): Promise<boolean> {
-    const rows = await this.history(tx, projectId, id);
-    return rows.some((row) => row.kind === 'acknowledged');
-  }
-
   /** The companies and activities named by the blockers the caller sees. */
   async referenced(
     tx: TenantTransaction,
@@ -452,20 +448,10 @@ export class BlockerRepository extends BlockerProjectReads {
       .where(and(eq(blockers.projectId, projectId), eq(blockers.id, id)));
     const found = rows[0];
     if (found === undefined) return null;
-    // An acknowledgement cleared by a reassignment still counts: the history keeps it.
-    const acknowledged = await tx
-      .select({ id: blockerUpdates.id })
-      .from(blockerUpdates)
-      .where(
-        and(
-          eq(blockerUpdates.projectId, projectId),
-          eq(blockerUpdates.blockerId, id),
-          eq(blockerUpdates.kind, 'acknowledged'),
-        ),
-      )
-      .limit(1);
+    // The history, not the row: a reassignment or a reopening clears what the holder did from it.
+    const acted = holderHasActed(await this.history(tx, projectId, id));
     const { status, ...who } = found;
-    return { ...who, untouched: status === 'open' && acknowledged.length === 0 };
+    return { ...who, untouched: status === 'open' && !acted };
   }
 
   async recordUpdate(
