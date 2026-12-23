@@ -15,6 +15,8 @@ const MAY_DECLARE: Readonly<Record<string, string>> = {
     'Reading the drawing register: every drawing of the project is listed to everyone on it.',
   'modules/forms/form-template.resource.ts':
     'a form template is a company library document: it belongs to no trade and no area',
+  'modules/platform/org-chart/org-chart.resource.ts':
+    'a seat on the organisation chart belongs to a company: no trade and no area',
   'modules/platform/responsibility/responsibility.resource.ts':
     'The matrix covers every trade and area of the project.',
   'modules/progress/plan.resource.ts':

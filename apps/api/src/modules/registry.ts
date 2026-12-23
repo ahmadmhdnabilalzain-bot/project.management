@@ -15,6 +15,7 @@ import { OpenApiModule } from './openapi/openapi.module.js';
 import { NotificationsModule } from './platform/notifications/notifications.module.js';
 import { ProgressModule } from './progress/progress.module.js';
 import { ProjectStructureModule } from './project-structure/project-structure.module.js';
+import { OrgChartModule } from './platform/org-chart/org-chart.module.js';
 import { ResponsibilityModule } from './platform/responsibility/responsibility.module.js';
 import { TenderingModule } from './tendering/tendering.module.js';
 import { PaymentClaimsModule } from './payment-claims/payment-claims.module.js';
@@ -60,6 +61,7 @@ export const REGISTRY: readonly RegisteredModule[] = [
   { id: 'module-switches', module: ModuleSwitchesModule },
   { id: 'notifications', module: NotificationsModule },
   { id: 'openapi', module: OpenApiModule },
+  { id: 'org-chart', module: OrgChartModule },
   { id: 'payment-claims', module: PaymentClaimsModule },
   { id: 'progress', module: ProgressModule },
   { id: 'project-structure', module: ProjectStructureModule },

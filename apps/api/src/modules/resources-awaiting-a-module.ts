@@ -87,7 +87,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   my_work
   notification_pref
   operator_access
-  org_chart
   payment
   payroll
   pdc
@@ -101,7 +100,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   plant_timesheet
   po
   portal_link
-  position
   pour
   progress_report
   project_stage

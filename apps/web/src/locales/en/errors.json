@@ -60,6 +60,8 @@
     "BLOCKER_NOT_OPEN": "This blocker is no longer open. Refresh and check it again.",
     "BLOCKER_SOURCE_ALREADY_ASSIGNED": "That company already has an open blocker for the same record.",
     "RESPONSIBILITY_SCOPE_TAKEN": "A company is already on record for this work and place. Change that entry instead.",
+    "POSITION_HOLDER_CONFLICT": "Somebody already holds this seat. End that holding first.",
+    "POSITION_HELD": "Somebody holds this seat. End the holding before removing it.",
     "RESPONSIBILITY_ROW_RETIRED": "This entry has been retired and can no longer be changed.",
     "UNAUTHORIZED": "You need to sign in.",
     "FORBIDDEN": "You do not have permission to do this.",

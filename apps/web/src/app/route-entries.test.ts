@@ -101,6 +101,7 @@ describe('route entries', () => {
       'meeting',
       'meeting-series',
       'meetings',
+      'org-chart',
       'quality',
       'rfi',
       'rfis',

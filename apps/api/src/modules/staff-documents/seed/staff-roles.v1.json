@@ -1,5 +1,5 @@
 {
-  "catalogueVersion": 1,
+  "catalogueVersion": 2,
   "rows": [
     {
       "code": "project_director",
@@ -8,6 +8,8 @@
       "departmentCode": "management",
       "tier": "management",
       "partyTypes": [
+        "design_subconsultant",
+        "developer",
         "main_contractor",
         "enabling_contractor",
         "lead_consultant",
@@ -25,6 +27,8 @@
       "departmentCode": "management",
       "tier": "management",
       "partyTypes": [
+        "hotel_operator",
+        "developer",
         "main_contractor",
         "enabling_contractor",
         "nominated_subcontractor",
@@ -41,6 +45,8 @@
       "departmentCode": "engineering",
       "tier": "engineer",
       "partyTypes": [
+        "commissioning_agent",
+        "design_subconsultant",
         "main_contractor",
         "enabling_contractor",
         "nominated_subcontractor",
@@ -59,6 +65,7 @@
       "departmentCode": "engineering",
       "tier": "engineer",
       "partyTypes": [
+        "design_subconsultant",
         "main_contractor",
         "enabling_contractor",
         "nominated_subcontractor",
@@ -101,7 +108,7 @@
       "nameAr": "مدير ضبط وتوكيد الجودة",
       "departmentCode": "quality",
       "tier": "management",
-      "partyTypes": ["main_contractor", "enabling_contractor"],
+      "partyTypes": ["testing_lab", "tpi_agency", "main_contractor", "enabling_contractor"],
       "position": "qa_qc",
       "sortOrder": 70
     },
@@ -137,6 +144,7 @@
       "departmentCode": "engineering",
       "tier": "engineer",
       "partyTypes": [
+        "design_subconsultant",
         "main_contractor",
         "enabling_contractor",
         "lead_consultant",
@@ -163,6 +171,7 @@
       "departmentCode": "commercial",
       "tier": "engineer",
       "partyTypes": [
+        "design_subconsultant",
         "main_contractor",
         "enabling_contractor",
         "nominated_subcontractor",
@@ -182,6 +191,7 @@
       "departmentCode": "administration",
       "tier": "supervisor",
       "partyTypes": [
+        "design_subconsultant",
         "main_contractor",
         "enabling_contractor",
         "nominated_subcontractor",

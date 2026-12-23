@@ -88,6 +88,8 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [PROBLEM_CODES.blockerSourceAlreadyAssigned]: 'Blocker Source Already Assigned',
   [PROBLEM_CODES.responsibilityScopeTaken]: 'Responsibility Scope Taken',
   [PROBLEM_CODES.responsibilityRowRetired]: 'Responsibility Row Retired',
+  [PROBLEM_CODES.positionHolderConflict]: 'Position Holder Conflict',
+  [PROBLEM_CODES.positionHeld]: 'Position Held',
   [PROBLEM_CODES.rateLimited]: 'Too Many Requests',
   [PROBLEM_CODES.unauthorized]: 'Unauthorized',
   [PROBLEM_CODES.forbidden]: 'Forbidden',

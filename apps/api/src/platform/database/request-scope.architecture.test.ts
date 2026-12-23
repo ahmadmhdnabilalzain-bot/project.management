@@ -121,6 +121,11 @@ const WITH_SCOPE_CALLERS = [
   'modules/platform/notifications/feed/notification-feed.ts',
   // My Work: the scope the seat factory built for the principal, one project at a time.
   'modules/platform/notifications/my-work/my-work.service.ts',
+  // Demo provisioning of the chart: the demo tenant and project of the provisioning caller, no
+  // party binding.
+  'modules/platform/org-chart/demo-seed.ts',
+  // The chart: tenant and project of the route and the organisation of the principal.
+  'modules/platform/org-chart/org-chart.controller.ts',
   // Demo provisioning binds the demo project and the main contractor, nothing from a request.
   'modules/platform/responsibility/demo-seed.ts',
   // The matrix: tenant and project of the route and the organisation of the principal.
@@ -255,6 +260,8 @@ const PARTY_BINDING_FILES = [
   'modules/document-control/submittals/work-package-choices.ts',
   // Passes on the company the attachment service took from the principal.
   'modules/document-control/submittals/submittal-attachments.ts',
+  // The chart binds the organisation of the principal, never one from the request.
+  'modules/platform/org-chart/org-chart.controller.ts',
   // The matrix binds the tenant and project of the route and the organisation of the principal.
   'modules/platform/responsibility/responsibility.controller.ts',
   // Binds the demo main contractor the provisioning caller names.

@@ -82,6 +82,10 @@ export const PROBLEM_CODES = {
   responsibilityScopeTaken: 'RESPONSIBILITY_SCOPE_TAKEN',
   /** 422: a retired matrix row cannot be changed or retired again. */
   responsibilityRowRetired: 'RESPONSIBILITY_ROW_RETIRED',
+  /** 422: the seat already has a primary holder (organisation chart). */
+  positionHolderConflict: 'POSITION_HOLDER_CONFLICT',
+  /** 422: a seat somebody holds cannot be removed (organisation chart). */
+  positionHeld: 'POSITION_HELD',
   /** 401: no or invalid credentials. */
   unauthorized: 'UNAUTHORIZED',
   /**

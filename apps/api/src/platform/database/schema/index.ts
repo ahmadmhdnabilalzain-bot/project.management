@@ -163,6 +163,14 @@ export {
   drawingRevisionSheets,
 } from '../../../modules/document-control/pins/pins.schema.js';
 export {
+  CONTACT_VISIBILITIES,
+  HOLDER_KINDS,
+  positionHolder,
+  positionRequirement,
+  projectPosition,
+  REQUIREMENT_BASES,
+} from '../../../modules/platform/org-chart/org-chart.schema.js';
+export {
   RESPONSIBILITY_KINDS,
   RESPONSIBILITY_STATUSES,
   responsibilityRows,
