@@ -6,7 +6,7 @@ import parties from 'demo-seed:02-parties.yaml';
 import { z } from 'zod';
 import { useFormatters } from '../../../i18n/use-formatters';
 import { AREAS } from '../areas';
-import { asDate, resolveSeed, uaeToday, useSeed } from '../seed';
+import { asDate, DATA_DATE, resolveSeed, useSeed } from '../seed';
 import { RecordLink } from '../ui';
 import { useViewer } from '../viewer';
 import raw from './data/stages.yaml';
@@ -52,7 +52,7 @@ function useGuarded<T>(
   return useMemo(
     () =>
       isWanted && file !== undefined
-        ? parse(resolveSeed(file, uaeToday(), (day) => formatters.date(asDate(day))))
+        ? parse(resolveSeed(file, DATA_DATE, (day) => formatters.date(asDate(day))))
         : undefined,
     [isWanted, file, parse, formatters],
   );
@@ -62,7 +62,7 @@ export function useStages() {
   const { i18n } = useTranslation();
   const format = useFormatters();
   const viewer = useViewer();
-  const data = useSeed(raw, parseStages);
+  const data = useSeed(raw, parseStages, DATA_DATE);
   const may = viewer ? filesFor(viewer, data.award) : undefined;
   const price = useGuarded(may?.price ?? false, loadPrice, parsePrice);
   const evaluation = useGuarded(may?.evaluation ?? false, loadEvaluation, parseEvaluation);

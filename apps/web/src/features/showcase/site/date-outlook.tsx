@@ -12,7 +12,7 @@ import type { Site } from './page';
 const RECOVERY_ACTION = 'ACT-LH-107';
 
 export function DateOutlook({ site }: { readonly site: Site }) {
-  const { t, data, date, format, nameOf, nameIn, today, language } = site;
+  const { t, data, date, planDate, format, nameOf, nameIn, today, language } = site;
   const viewer = useViewer();
   const money = useMoney(viewer);
   const operations = useOperations();
@@ -36,8 +36,8 @@ export function DateOutlook({ site }: { readonly site: Site }) {
       </h2>
       <p className="font-medium">
         {t(outlook.slip > 0 ? 'outlook.slips' : 'outlook.holds', {
-          date: date(outlook.forecast),
-          baseline: date(outlook.baseline),
+          date: planDate(outlook.forecast),
+          baseline: planDate(outlook.baseline),
           days: days(outlook.slip),
         })}
       </p>
@@ -48,7 +48,7 @@ export function DateOutlook({ site }: { readonly site: Site }) {
         <p>
           {t('outlook.milestone', {
             days: days(outlook.lateMilestone.days),
-            date: date(outlook.lateMilestone.forecast),
+            date: planDate(outlook.lateMilestone.forecast),
           })}{' '}
           {t('outlook.absorbed', { days: days(outlook.floatOfLate) })}
         </p>
