@@ -94,6 +94,7 @@ describe('prepareSeries', () => {
   });
 
   it('never puts a data value in an error message', () => {
+    expect.assertions(2);
     try {
       prepareSeries([series([{ x: '2026-03-06', y: Number.NaN }])], 'time');
     } catch (error) {

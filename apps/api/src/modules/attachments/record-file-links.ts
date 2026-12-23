@@ -7,6 +7,7 @@ import {
   inlineContentDisposition,
   isViewable,
 } from './attachment-filename.js';
+import { readLinkSeconds } from './attachment-link-lifetime.js';
 import { isDownloadable } from './attachment-status.js';
 import { assertOwnKey } from './attachment.storage.js';
 import { callStorage } from './storage-call.js';
@@ -20,9 +21,6 @@ export interface RecordFileLink {
 }
 
 export type LinkDisposition = 'inline' | 'attachment';
-
-/** A link a screen opens is used at once, so it lives no longer than this. */
-const INLINE_TTL_SECONDS = 60;
 
 /**
  * Links to the files of grant-protected records, for the module that decides which copy may be
@@ -56,7 +54,7 @@ export class RecordFileLinks {
     const { url, expiresAt } = await callStorage(() =>
       this.storage.presignGet({
         key: row.storageKey,
-        expiresInSeconds: shown ? Math.min(INLINE_TTL_SECONDS, this.ttlSeconds) : this.ttlSeconds,
+        expiresInSeconds: readLinkSeconds(this.ttlSeconds),
         contentDisposition: shown
           ? inlineContentDisposition(row.originalFilename)
           : attachmentContentDisposition(row.originalFilename),

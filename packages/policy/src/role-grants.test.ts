@@ -29,7 +29,9 @@ describe('generated catalogue and role grants', () => {
 
   it('expands the baseline into every project role but not the platform administrator', () => {
     ROLE_IDS.filter((id) => id !== 'platform_administrator').forEach((id) => {
-      BASELINE_PERMISSIONS.forEach((p) => {
+      // Row "Read-only auditor" of 3.4.3: it reads, and neither adds a file nor signs.
+      const without = id === 'read_only_auditor' ? ['attachment:add', 'signature:create'] : [];
+      BASELINE_PERMISSIONS.filter((p) => !without.includes(p)).forEach((p) => {
         expect(ROLE_GRANTS[id].permissions, `${id}: ${p}`).toContain(p);
       });
     });
@@ -43,6 +45,12 @@ describe('generated catalogue and role grants', () => {
 
   it('keeps the Subcontractor foreman identical to the Foreman', () => {
     expect(ROLE_GRANTS.subcontractor_foreman.permissions).toEqual(ROLE_GRANTS.foreman.permissions);
+  });
+
+  it('gives the read-only auditor neither permission to add a file nor to sign', () => {
+    expect(ROLE_GRANTS.read_only_auditor.permissions).toContain('audit_log:view');
+    expect(ROLE_GRANTS.read_only_auditor.permissions).not.toContain('attachment:add');
+    expect(ROLE_GRANTS.read_only_auditor.permissions).not.toContain('signature:create');
   });
 
   it('gives no role a labourer or worker principal type', () => {

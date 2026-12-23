@@ -10,7 +10,7 @@ Every backing service is **external** and provided by the client, except the key
 | --- | --- |
 | PostgreSQL | Version 16 or newer, row-level security, database roles created before the install, including `pm_attachment_sweeper` and the `NOLOGIN` role `pm_identity`: see [Database roles](#database-roles) |
 | Object storage | S3 API with object lock on the bucket |
-| Identity provider | OIDC. A confidential client for the API (the backend-for-frontend). The web image's public client is baked into the image |
+| Identity provider | OIDC. A confidential client for the API (the backend-for-frontend). |
 | Valkey | Redis-compatible, `noeviction` with a non-zero `maxmemory` (the relay refuses to start without both), with a password |
 | SMTP | A relay that accepts authenticated submission |
 
@@ -81,15 +81,16 @@ Create these in the release namespace before installing. The chart only referenc
 | `smtp.authSecretRef` | `SMTP_USERNAME`, `SMTP_PASSWORD` | Key guard |
 | `attendance.sealingKey.secretRef` (optional) | `ATTENDANCE_DEVICE_SECRET_SEALING_KEY` | API |
 
-### TLS to PostgreSQL and Valkey
+### TLS to PostgreSQL, Valkey and object storage
 
-In the production profile every process refuses to start on a database or Valkey URL without verified TLS, and on `NODE_TLS_REJECT_UNAUTHORIZED=0`. The message names the setting, never the URL.
+In the production profile every process refuses to start on a database, Valkey or object storage URL without verified TLS, and on `NODE_TLS_REJECT_UNAUTHORIZED=0`. The message names the setting, never the URL.
 
 | URL | Must have | Only for a server inside the same private cluster |
 | --- | --- | --- |
 | every database URL, the migration Job's included | `sslmode=verify-full`, once (`require` and the other modes are refused) | `database.allowPlaintext: true` (`DATABASE_ALLOW_PLAINTEXT`) |
 | `VALKEY_URL` | starts with `rediss://`, no `tls` parameter | `valkey.allowPlaintext: true` (`VALKEY_ALLOW_PLAINTEXT`) |
 | `SESSION_VALKEY_URL` | the same | `session.valkeyAllowPlaintext: true` (`SESSION_VALKEY_ALLOW_PLAINTEXT`) |
+| `objectStorage.endpoint` (`S3_ENDPOINT`, API and worker; empty means AWS S3) | starts with `https://` | `objectStorage.allowPlaintext: true` (`S3_ALLOW_PLAINTEXT`) |
 
 An opt-out accepts any URL for that server, so the platform's network must protect the traffic. The certificate must match the host name and chain to a certificate authority that Node.js already trusts. **The chart cannot mount a private one yet**, which also covers providers that sign with their own authority.
 

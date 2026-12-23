@@ -549,7 +549,7 @@ describe('a suspended party taking a copy of something', () => {
   it('gets nothing when the record cannot be written', async () => {
     recordSuspendedRead.mockRejectedValueOnce(new Error('audit down'));
 
-    expect((await get('/documents/rfi-1/download', true)).statusCode).toBeGreaterThanOrEqual(500);
+    expect((await get('/documents/rfi-1/download', true)).statusCode).toBe(500);
   });
 });
 
