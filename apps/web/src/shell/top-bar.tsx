@@ -16,12 +16,10 @@ import { UserMenu } from './user-menu';
  * Without a signal it may not arrive; then the header has no bell until a reload, and the page,
  * with whatever is being written on it, stays.
  */
-const NotificationBell = lazy(() =>
-  import('../features/notifications/notification-bell').then(
-    (module) => ({ default: module.NotificationBell }),
-    () => ({ default: () => null }),
-  ),
-);
+const NotificationBell = lazy(async () => {
+  const module = await import('../features/notifications/notification-bell').catch(() => undefined);
+  return { default: module?.NotificationBell ?? (() => null) };
+});
 
 export function TopBar() {
   const language = useLanguage();
