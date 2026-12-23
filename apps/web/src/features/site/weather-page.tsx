@@ -178,11 +178,36 @@ function Days({
       ? t('weather.range', { min: format.number(min), max: format.number(max) })
       : value('celsius', max ?? min);
   };
+  const source = (row: DayRow) =>
+    row.source === undefined ? (
+      <span className="text-text-muted">{t('weather.none')}</span>
+    ) : row.source === 'station' ? (
+      t('weather.station')
+    ) : (
+      <bdi>{t('weather.typed', { company: company(row.source.typedBy) })}</bdi>
+    );
+  const conditions = (row: DayRow) =>
+    row.source === undefined
+      ? '—'
+      : marked(
+          row,
+          'dust',
+          row.events.map((event) => t(`event.${event}`)).join('، ') || t('weather.fair'),
+        );
+  // On a tablet the conditions and the source stand under their day: a month stays a line a day.
   const columns: readonly DataTableColumn<DayRow>[] = [
     {
       key: 'date',
       header: t('weather.column.date'),
-      cell: (row) => <span className="whitespace-nowrap">{format.date(new Date(row.date))}</span>,
+      cell: (row) => (
+        <>
+          <span className="whitespace-nowrap">{format.date(new Date(row.date))}</span>
+          <span className="block text-xs text-text-muted lg:hidden">
+            {source(row)}
+            {row.events.length > 0 && <span className="block">{conditions(row)}</span>}
+          </span>
+        </>
+      ),
     },
     {
       key: 'temperature',
@@ -208,26 +233,14 @@ function Days({
     {
       key: 'conditions',
       header: t('weather.column.conditions'),
-      cell: (row) =>
-        row.source === undefined
-          ? '—'
-          : marked(
-              row,
-              'dust',
-              row.events.map((event) => t(`event.${event}`)).join('، ') || t('weather.fair'),
-            ),
+      className: 'max-lg:hidden',
+      cell: conditions,
     },
     {
       key: 'source',
       header: t('weather.column.source'),
-      cell: (row) =>
-        row.source === undefined ? (
-          <span className="text-text-muted">{t('weather.none')}</span>
-        ) : row.source === 'station' ? (
-          t('weather.station')
-        ) : (
-          <bdi>{t('weather.typed', { company: company(row.source.typedBy) })}</bdi>
-        ),
+      className: 'max-lg:hidden',
+      cell: source,
     },
   ];
   return (

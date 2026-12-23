@@ -91,7 +91,11 @@ describe('the weather screen', () => {
     const typed = await row('2 Jul 2026');
     expect(typed).toHaveTextContent('Typed by Gulf Build');
     expect(typed).toHaveTextContent('31 to 46 °C');
-    expect(within(typed).getAllByText('Limit reached')).toHaveLength(2);
+    // Cells by their column: date, temperature, humidity, wind, rain, conditions, source.
+    const marks = [...typed.querySelectorAll('td')]
+      .slice(1)
+      .map((cell) => cell.textContent.includes('Limit reached'));
+    expect(marks).toEqual([true, false, false, false, true, false]);
     const station = await row('1 Jul 2026');
     expect(station).toHaveTextContent('Station reading');
     expect(within(station).queryByText('Limit reached')).not.toBeInTheDocument();
