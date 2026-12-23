@@ -16,6 +16,7 @@ import { signEnvelope } from '../../src/platform/events/envelope.js';
 import { InMemoryEventKeys } from '../../src/platform/events/testing/in-memory-key-port.js';
 import { InMemoryObjectStorage } from '../../src/platform/storage/index.js';
 import { TemplateRepository } from '../../src/modules/platform/workflow/index.js';
+import { SERIES_TOKENS } from '../../src/platform/numbering/series-tokens.js';
 import { IDS, startGrantsFixture, type GrantsFixture } from '../grants/grants-fixture.js';
 import {
   Browser,
@@ -397,5 +398,83 @@ describe('a draft in a real session', () => {
 
     expect(await listed('engineer')).toContain(id);
     expect(await listed('resident')).not.toContain(id);
+  });
+});
+
+/**
+ * The contract between `SERIES_TOKENS` and the callers: a pattern that prints every listed code is
+ * accepted, so creating a record through its route must work.
+ */
+describe('a pattern that prints every code its series lists', () => {
+  async function store(series: string): Promise<void> {
+    const codes = (SERIES_TOKENS[series] ?? []).map((token) => `-{${token}}`).join('');
+    const { rowVersion } = (await call('checker', 'GET', `/numbering-schemes/${series}`)).json<{
+      rowVersion: number;
+    }>();
+    const stored = await call('checker', 'PUT', `/numbering-schemes/${series}`, {
+      body: { pattern: `${series}-{PROJ}${codes}-{SEQ:4}`, reason: 'numbering procedure' },
+      version: rowVersion,
+    });
+    expect(stored.statusCode, stored.body).toBe(200);
+  }
+
+  const shortCode = async (): Promise<string> => {
+    const found = await run(
+      `select short_code from participants where project_id = $1 and organisation_id = $2`,
+      [IDS.projectA1, IDS.contractor],
+    );
+    return (found.rows[0] as { short_code: string }).short_code;
+  };
+
+  const drawing = (disciplineCode: string) =>
+    call('checker', 'POST', '/drawings', {
+      body: { titleEn: 'Plan', disciplineCode, drawingType: 'shop_drawing' },
+    });
+
+  it('covers every series that lists a code', () => {
+    const listing = Object.entries(SERIES_TOKENS).filter(([, codes]) => codes.length > 0);
+    expect(listing.map(([series]) => series).sort()).toEqual(['DWG', 'SUB']);
+  });
+
+  it('numbers a drawing with them, and refuses a discipline that cannot be printed', async () => {
+    await store('DWG');
+
+    const created = await drawing('ARC');
+    expect(created.statusCode, created.body).toBe(201);
+    expect(created.json<{ ref: string }>().ref).toContain(`-${await shortCode()}-`);
+    expect(created.json<{ ref: string }>().ref).toContain('-ARC-SD-');
+
+    const refused = await drawing('AR-C');
+    expect(refused.statusCode, refused.body).toBe(422);
+    expect(refused.json()).toMatchObject({ code: 'NUMBERING_VALUE_MISSING' });
+    expect(refused.body).toContain('{DISC}');
+  });
+
+  it('numbers a submittal with them', async () => {
+    await store('SUB');
+    const created = await call('engineer', 'POST', '/submittals', {
+      body: {
+        kind: 'mas',
+        titleEn: 'Ceiling tile',
+        disciplineCode: 'ARC',
+        specSection: '09 50 00',
+        countryOfOrigin: 'AE',
+      },
+    });
+    const { id, revisionId } = created.json<SubmittalDetail>();
+    for (const role of ['datasheet', 'compliance_statement']) {
+      const { rowVersion } = await read('engineer', id);
+      await call('engineer', 'PUT', `/submittals/${id}/files/${await uploaded(revisionId)}`, {
+        body: { role },
+        version: rowVersion,
+      });
+    }
+
+    const sent = await call('engineer', 'POST', `/submittals/${id}/submit`, {
+      version: (await read('engineer', id)).rowVersion,
+    });
+
+    expect(sent.statusCode, sent.body).toBe(200);
+    expect((await read('engineer', id)).ref).toContain(`-${await shortCode()}-ARC-MAS-`);
   });
 });

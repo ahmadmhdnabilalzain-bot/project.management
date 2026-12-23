@@ -30,7 +30,7 @@ export function checkUploadProvider(
   production: boolean,
   context: z.core.$RefinementCtx,
 ): void {
-  if (!production || env.S3_ENDPOINT === undefined) {
+  if (!production || env.S3_ENDPOINT === undefined || !URL.canParse(env.S3_ENDPOINT)) {
     return;
   }
   const { hostname } = new URL(env.S3_ENDPOINT);

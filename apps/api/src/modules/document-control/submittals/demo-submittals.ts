@@ -76,7 +76,7 @@ export const DEMO_SUBMITTALS: readonly DemoSubmittal[] = [
   submittal(
     'sub-010',
     'shop_drawing',
-    'Transfer beam reinforcement, podium',
+    'Roof plant plinth and parapet reinforcement',
     'STR',
     null,
     'C',

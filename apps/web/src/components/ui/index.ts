@@ -36,12 +36,14 @@ export {
   PersonIcon,
   PulseIcon,
   SheetIcon,
+  SubmittalIcon,
   type IconComponent,
   type IconProps,
 } from './icons';
 export { PageHeader, type BreadcrumbItem, type PageHeaderProps } from './page-header';
 export { Select, type SelectOption, type SelectProps } from './select';
 export { Skeleton } from './skeleton';
+export { TextArea, type TextAreaProps } from './text-area';
 export { TextField, type TextFieldProps } from './text-field';
 export { useDismissible, type Dismissible } from './use-dismissible';
 export { Wordmark } from './wordmark';

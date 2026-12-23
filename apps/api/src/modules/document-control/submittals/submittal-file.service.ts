@@ -1,4 +1,5 @@
 import type { SubmittalFileRole } from '@pm/contracts';
+import type { RetiredObjects, UncheckedObject } from '../../attachments/retired-objects.js';
 import { FILE_ROLES_OF_KIND } from './domain/submittal-requirements.js';
 import type { DraftTarget, SubmittalDraftService } from './submittal-draft.service.js';
 import {
@@ -14,11 +15,12 @@ export interface FileTarget extends DraftTarget {
   readonly attachmentId: string;
 }
 
-/** What each uploaded file of a draft is. The upload itself is the attachment module's. */
+/** What each uploaded file of a draft is. Uploading is the attachment module's. */
 export class SubmittalFileService {
   constructor(
     private readonly drafts: Pick<SubmittalDraftService, 'changeDraft'>,
     private readonly files: SubmittalFileRepository,
+    private readonly objects: Pick<RetiredObjects, 'discard'>,
   ) {}
 
   async setFile(
@@ -50,17 +52,33 @@ export class SubmittalFileService {
     });
   }
 
-  /** Takes the role off a file of the draft. The upload itself stays. */
+  /**
+   * Takes a file off the draft for good, whether or not it has a role: the role goes and the
+   * upload is retired with its copy. An upload kept without a role would hold up the submit, and
+   * one kept at all could be read by the reviewer through the attachment routes.
+   */
   async removeFile(
     caller: SubmittalCaller,
     projectId: string,
     access: SubmittalAccess,
     target: FileTarget,
   ): Promise<Submittal> {
-    return this.drafts.changeDraft(caller, projectId, access, target, async (tx, draft) => {
-      if (!(await this.files.removeFile(tx, draft.revisionId, target.attachmentId))) {
-        throw notFound();
-      }
-    });
+    let unchecked: readonly UncheckedObject[] = [];
+    const submittal = await this.drafts.changeDraft(
+      caller,
+      projectId,
+      access,
+      target,
+      async (tx, draft) => {
+        const revision = { id: draft.revisionId, ownerOrgId: draft.ownerOrgId };
+        if (!(await this.files.isFileOf(tx, revision, target.attachmentId))) {
+          throw notFound();
+        }
+        await this.files.removeFile(tx, draft.revisionId, target.attachmentId);
+        unchecked = await this.files.retireUpload(tx, target.attachmentId);
+      },
+    );
+    await this.objects.discard(unchecked);
+    return submittal;
   }
 }

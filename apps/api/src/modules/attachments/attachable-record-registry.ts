@@ -64,7 +64,8 @@ interface AttachableRecordBase {
   readonly parentWritePermission: Permission;
   /**
    * Set when a file of this record must not leave through the attachment download: the record's own
-   * module decides which copy may be fetched, and serves it.
+   * module decides which copy may be fetched, and serves it. The attachment routes then show a
+   * file only to the company that uploaded it.
    */
   readonly generalDownload?: 'refused';
   /**

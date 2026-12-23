@@ -115,5 +115,214 @@
     "tryAgain": "Try again",
     "more": "More",
     "pageShort": "{{page}} / {{pages}}"
+  },
+  "steps": {
+    "label": "Review steps",
+    "summary": "Review steps: now at {{name}}",
+    "done": "Done",
+    "current": "You are here",
+    "waiting": "Waiting",
+    "code": "Code",
+    "due": "Due {{date}}",
+    "overdue": "Overdue",
+    "closed": "Closed",
+    "unassigned": "No company yet"
+  },
+  "submittals": {
+    "title": "Submittals",
+    "views": "Show",
+    "waiting": "Waiting for us",
+    "all": "All",
+    "new": "New submittal",
+    "tableCaption": "Submittal register",
+    "emptyTitle": "No submittals yet",
+    "emptyBody": "Materials and shop drawings appear here once your company holds them.",
+    "nothingWaitingTitle": "Nothing is waiting for your company",
+    "showAll": "Show all submittals",
+    "errorTitle": "The submittals could not be loaded",
+    "searchLabel": "Search reference or title",
+    "count_one": "{{count}} submittal",
+    "count_other": "{{count}} submittals",
+    "showing": "Showing {{count}}",
+    "loadMore": "Load more",
+    "noRef": "Not numbered yet",
+    "column": {
+      "ref": "Reference",
+      "title": "Title",
+      "kind": "Kind",
+      "state": "Status",
+      "heldBy": "Held by",
+      "updated": "Updated",
+      "due": "Due"
+    },
+    "kind": {
+      "mas": "Material",
+      "shop_drawing": "Shop drawing"
+    },
+    "state": {
+      "draft": "Draft",
+      "submitted": "Submitted",
+      "in_review": "In review",
+      "returned": "Returned",
+      "rejected": "Rejected",
+      "approved": "Approved",
+      "approved_with_comments": "Approved with comments",
+      "withdrawn": "Withdrawn"
+    },
+    "commandFailed": "That was not done",
+    "cancel": "Cancel",
+    "save": "Save",
+    "details": "Details",
+    "revisions": "Revisions",
+    "revisionNo": "Revision {{number}}",
+    "sentOn": "Sent {{date}}",
+    "noDiscipline": "Not set",
+    "countryHint": "Two letters, such as AE",
+    "action": {
+      "submit": "Submit",
+      "edit": "Edit",
+      "recall": "Recall",
+      "withdraw": "Withdraw",
+      "startRevision": "Start new revision"
+    },
+    "confirm": {
+      "submit": "It is sent to the first reviewer. You cannot change it while it is in review.",
+      "recall": "It comes back to you to change. This works only while nobody has decided on it.",
+      "withdraw": "It is closed without a result. This cannot be undone.",
+      "startRevision": "A new draft revision is made from this one. Files are not copied: upload them again."
+    },
+    "decision": {
+      "title": "Your decision",
+      "record": "Record decision",
+      "confirm": "You are recording “{{decision}}”. This cannot be undone.",
+      "reason": "Reason",
+      "reasonOptional": "Comment (optional)",
+      "problem": {
+        "needed": "Write the reason for this decision.",
+        "invalid": "This text cannot be kept. Remove hidden or control characters."
+      },
+      "closed": "This step is no longer open for your decision. Look at the review above. What you wrote is kept here to copy.",
+      "discard": "Discard my text",
+      "yours": "What you wrote",
+      "recorded": "Decision recorded: {{decision}}"
+    },
+    "outcome": {
+      "approved": "Approved",
+      "approved_with_comments": "Approved with comments",
+      "revise_and_resubmit": "Revise and resubmit",
+      "rejected": "Rejected"
+    },
+    "field": {
+      "kind": "Kind",
+      "titleEn": "Title in English",
+      "titleAr": "Title in Arabic",
+      "disciplineCode": "Discipline",
+      "specSection": "Specification section",
+      "countryOfOrigin": "Country of origin",
+      "drawingRef": "Drawing reference",
+      "files": "Files",
+      "wbsNodeId": "Work package",
+      "title": "Title"
+    },
+    "formError": {
+      "titleNeeded": "Give a title in English or Arabic.",
+      "invalid": "This value is not accepted."
+    },
+    "files": {
+      "role": "What the file is",
+      "chooseRole": "Choose what this file is",
+      "roleNeeded": "Choose what the file is.",
+      "fileNeeded": "Choose a file.",
+      "upload": "Upload",
+      "progress": "Upload progress",
+      "sending": "Sending: {{percent}}%",
+      "confirming": "Sent. Confirming…",
+      "failed": "The file was not added",
+      "failedBody": "Your choice is kept. Try again.",
+      "none": "No files yet.",
+      "others": "Uploaded, not part of this submittal",
+      "othersHint": "Whoever can open this revision can open these too.",
+      "addAs": "Add as…",
+      "open": "Open",
+      "save": "Save",
+      "remove": "Remove",
+      "unavailable": "This file is not available.",
+      "notOpen": "Files are not open to your role.",
+      "loadFailed": "The files could not be loaded",
+      "viewerLabel": "File {{name}}",
+      "roles": {
+        "primary": "Drawing",
+        "datasheet": "Data sheet",
+        "compliance_statement": "Compliance statement",
+        "test_report": "Test report",
+        "sample_photo": "Sample photo",
+        "supporting": "Supporting document"
+      },
+      "status": {
+        "pending_upload": "Upload not finished",
+        "quarantined": "Being checked",
+        "clean": "Passed the safety check",
+        "infected": "Refused: it did not pass the safety check",
+        "scan_failed": "Could not be checked yet",
+        "rejected": "Refused",
+        "deleted": "Deleted"
+      },
+      "chooseFile": "Choose a file",
+      "noFileChosen": "No file chosen"
+    },
+    "comments": "Comments from the review",
+    "since": "since {{date}}",
+    "waitingSince": "Waiting since {{date}}",
+    "dueOn": "Due {{date}}",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "daysUnit_one": "day waiting",
+    "daysUnit_other": "days waiting",
+    "lateBy_one": "Late by {{count}} day",
+    "lateBy_other": "Late by {{count}} days",
+    "summary": {
+      "waiting": "Waiting for us",
+      "late": "Late",
+      "oldest": "Longest wait"
+    },
+    "turn": {
+      "ours": "Your turn: with your company since {{date}}",
+      "theirs": "With {{name}} since {{date}}"
+    },
+    "workPackage": {
+      "none": "No work package",
+      "whole": "The whole package",
+      "partOf": "Part of {{name}}",
+      "current": "The one already chosen",
+      "loadFailed": "The work packages could not be loaded",
+      "refused": "Your role cannot list the work packages. A project manager or site engineer of your company can choose one on this draft."
+    },
+    "missing": {
+      "file": "File: {{role}}",
+      "unnamed": "A file that has no role yet",
+      "unnamedFile": "{{name}}: has no role yet"
+    },
+    "conflict": {
+      "title": "Someone else changed this while you were editing",
+      "intro": "Nothing of yours has been saved. Look at the newer version, then save again.",
+      "closed": "This is no longer a draft you can change. What you typed is still in the form, to copy.",
+      "keepTheirs": "Keep theirs: {{value}}",
+      "useMine": "Use mine: {{value}}",
+      "continue": "Continue with the newer version",
+      "discard": "Discard my changes",
+      "empty": "(empty)",
+      "otherPackage": "Another work package"
+    },
+    "stage": {
+      "none": "No file yet.",
+      "notReady": "No file is ready to show. A file appears here once it has passed its check.",
+      "show": "Show {{name}}"
+    },
+    "submittedBy": "Submitted by",
+    "preparedBy": "Prepared by",
+    "refused": "The request was refused, so nothing changed.",
+    "overtaken": "The record has changed since you opened this. Close it and look at the record again.",
+    "unconfirmed": "We could not confirm it",
+    "unconfirmedBody": "The answer did not reach us, so it may or may not have been done. Check the record before you try again."
   }
 }

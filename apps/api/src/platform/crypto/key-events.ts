@@ -13,6 +13,7 @@ export const KEY_AUDIT_ACTIONS = {
   canaryPlanted: 'keys.canary_planted',
   keyMarkedLost: 'keys.person_data_key_lost',
   keyUnmarkedLost: 'keys.person_data_key_lost_cleared',
+  lostKeyReplaced: 'keys.person_data_key_replaced',
   sessionKeyRotated: 'keys.session_key_rotated',
 } as const;
 

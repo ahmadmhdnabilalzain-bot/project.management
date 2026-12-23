@@ -1,3 +1,4 @@
+import type { Permission } from '@pm/policy';
 import { findIntentText, type SealKeyPort } from '@pm/signature-core';
 import type { PinoLogger } from 'nestjs-pino';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
@@ -6,10 +7,11 @@ import type { ColumnEncryption } from '../../../platform/crypto/column-encryptio
 import type { PersonDataKeys } from '../../../platform/crypto/person-data-keys.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { checkCommit, type CommitRefusal, FRESHNESS_SECONDS } from '../domain/commit-checks.js';
-import type { Authentication, SignableRecord, SignerDirectory } from '../ports.js';
+import type { Authentication, DecisionToSign, SignableRecord, SignerDirectory } from '../ports.js';
 import {
   type ChallengeRow,
   databaseNow,
+  hasSignedStep,
   insertSignature,
   latestSignatureOf,
   lockChallenge,
@@ -25,8 +27,12 @@ import type { SignableRecords } from './signable-records.js';
 /** What the database refuses when another signature of the record got there first. */
 const CHAIN_CONFLICTS = new Set(['signature_time_not_later', 'grt_signature_event_chain_uq']);
 
-export interface CommitRequest {
+export interface CommitRequest extends DecisionToSign {
   readonly challengeId: string;
+  /** The step being decided, which the challenge must be for; null outside a step. */
+  readonly stepId: string | null;
+  /** The permission the signer acts with, which picks the role the statement names. */
+  readonly permission: Permission;
   readonly localeShown: 'en' | 'ar';
   readonly mark: { readonly kind: 'drawn' | 'typed' | 'none'; readonly sha256: string | null };
   /** The level the act needs; `authentication` must reach it. */
@@ -36,6 +42,9 @@ export interface CommitRequest {
 
 export interface CommittedSignature {
   readonly id: string;
+  readonly recordType: string;
+  readonly recordId: string;
+  readonly challengeId: string;
   readonly evidenceSha256: string;
   readonly signedAt: Date;
 }
@@ -55,7 +64,8 @@ export interface CommitDependencies {
 
 /**
  * Turns a challenge into a signature (design 4.4 and 10). Run it in the signer's scope: everything
- * it writes, with the audit event, commits or rolls back together.
+ * it writes commits or rolls back together. The audit event is a second call, `recordAudit`, so that
+ * the tenant's audit lock is taken after every other lock of the transaction (RULINGS §25).
  */
 export class CommitService {
   constructor(private readonly dependencies: CommitDependencies) {}
@@ -85,6 +95,8 @@ export class CommitService {
           signerDescription: await this.dependencies.signers.describe(tx, {
             ...scope.signer,
             projectId: scope.projectId,
+            identity: authentication.identity,
+            permission: request.permission,
           }),
           record,
           intent,
@@ -103,7 +115,28 @@ export class CommitService {
       dataKey.keyMaterial.fill(0);
     }
     await this.write(tx, rows);
-    return this.recorded(tx, scope, record, rows, signedAt);
+    const { id, evidenceSha256 } = rows.event;
+    const { recordType, recordId } = record;
+    return { id, evidenceSha256, signedAt, recordType, recordId, challengeId: challenge.id };
+  }
+
+  /** The `signature.created` audit event of a signature this transaction wrote. Call it last. */
+  async recordAudit(
+    tx: TenantTransaction,
+    userId: string,
+    signature: CommittedSignature,
+  ): Promise<void> {
+    const { id, evidenceSha256, challengeId, recordType, recordId } = signature;
+    await this.dependencies.audit.record(tx, {
+      actorType: 'user',
+      actorId: userId,
+      action: 'signature.created',
+      recordType,
+      recordId,
+      // The anchor the verifier asks for (design 5.4, step 8).
+      after: { signatureId: id, evidenceSha256, challengeId },
+    });
+    this.dependencies.logger.info({ signatureId: id, recordType, recordId }, 'Signature committed');
   }
 
   private async check(
@@ -113,10 +146,17 @@ export class CommitService {
     authentication: Authentication,
   ): Promise<{ challenge: ChallengeRow; record: SignableRecord; now: Date }> {
     const challenge = await lockChallenge(tx, request.challengeId);
-    if (challenge?.projectId !== scope.projectId) throw refused('NOT_FOUND', request.minimumAcr);
+    const stepId = (challenge?.context as { stepId: string | null } | undefined)?.stepId;
+    // Before the record is loaded and locked: a challenge for another step would lock another
+    // record after the engine's lock of this one.
+    if (challenge?.projectId !== scope.projectId || stepId !== request.stepId) {
+      throw refused('NOT_FOUND', request.minimumAcr);
+    }
     const found = await this.dependencies.records.find(challenge.recordType)?.load(tx, {
       recordId: challenge.recordId,
-      stepId: (challenge.context as { stepId: string | null }).stepId,
+      stepId,
+      outcome: request.outcome,
+      commentSha256: request.commentSha256,
       forUpdate: true,
     });
     const record = found?.projectId === scope.projectId ? found : undefined;
@@ -137,6 +177,9 @@ export class CommitService {
     }
     if (!(await signInIsAudited(tx, authentication.eventId, scope.signer.userId))) {
       throw refused('STEP_UP_REQUIRED', request.minimumAcr);
+    }
+    if (await hasSignedStep(tx, record, scope.signer.userId, record.context)) {
+      throw new SignatureRefusedError('referenceInvalid', 'You have signed this step already.');
     }
     return { challenge, record, now };
   }
@@ -170,30 +213,6 @@ export class CommitService {
         { cause: error },
       );
     }
-  }
-
-  private async recorded(
-    tx: TenantTransaction,
-    scope: SigningScope,
-    record: SignableRecord,
-    rows: SignatureRows,
-    signedAt: Date,
-  ): Promise<CommittedSignature> {
-    const { id, evidenceSha256, challengeId } = rows.event;
-    await this.dependencies.audit.record(tx, {
-      actorType: 'user',
-      actorId: scope.signer.userId,
-      action: 'signature.created',
-      recordType: record.recordType,
-      recordId: record.recordId,
-      // The anchor the verifier asks for (design 5.4, step 8).
-      after: { signatureId: id, evidenceSha256, challengeId },
-    });
-    this.dependencies.logger.info(
-      { signatureId: id, recordType: record.recordType, recordId: record.recordId },
-      'Signature committed',
-    );
-    return { id, evidenceSha256, signedAt };
   }
 }
 

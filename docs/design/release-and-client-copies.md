@@ -37,7 +37,7 @@ No gate is open.
    1. check `minUpgradeFrom` and current health;
    2. show the maintenance page; stop the API, worker and Keycloak;
    3. back up: dumps of the application **and Keycloak** databases plus a recorded recovery point; object versioning already on;
-   4. migrate (master, then client);
+   4. run the database role script (`infra/neon/01-app-roles.sql`, as an administrator), because a release may add a role the migrations need; then migrate (master, then client);
    5. start and smoke test behind the maintenance page: health, version, sign-in, one read per enabled module, tenant isolation;
    6. remove the maintenance page; record client, version, time and result.
 4. **Way back.** Redeploying old images is allowed only if **every release since the running one** has `codeRollbackSafe` (expand, then contract) and the client migrations in the range are safe too. Otherwise restore both databases into **new** instances and point the old release at them (ADR-0019 D2). The maintenance page is still up until the smoke test passes, so nothing is lost; after it, fix forward. Down migrations are not written.

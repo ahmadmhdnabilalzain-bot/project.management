@@ -13,6 +13,7 @@ export function toDeviceResponse(device: AttendanceDevice): AttendanceDeviceResp
     mode: device.mode,
     credentialClass: device.credentialClass,
     lastSeq: device.lastSeq,
+    rejectedScans: device.rejectedScans,
     isSimulated: device.isSimulated,
     name: device.name,
     ownerOrganisationId: device.ownerOrgId,

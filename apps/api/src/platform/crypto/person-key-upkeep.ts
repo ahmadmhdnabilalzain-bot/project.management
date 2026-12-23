@@ -183,6 +183,22 @@ export class PersonKeyUpkeep extends PersonDataKeys {
   }
 
   /**
+   * Starts a new key version for the person whose current key is the named one and is marked lost
+   * (RULINGS §22). Returns the new key id, or null when this call made none: the holder has no such
+   * key (unknown, destroyed, not marked, or no longer current), or another run replaced it first.
+   * It retires that key and no other, so two runs make one version. The caller writes the audit
+   * event in the same transaction.
+   */
+  async replaceLost(tx: TenantTransaction, keyId: string): Promise<string | null> {
+    const tenantId = await boundScope(tx);
+    const stored = await this.store.findByKeyId(tx, keyId);
+    if (!stored?.wrapped || stored.lostAt === null || !stored.isCurrent) return null;
+    const subject = parseSubjectId(stored.subjectId);
+    const { keyId: newKeyId, made } = await this.replaceCurrent(tx, tenantId, subject, stored);
+    return made ? newKeyId : null;
+  }
+
+  /**
    * Removes the lost mark of a key that opens again. Refuses one that does not. Returns false when
    * the holder has no such marked key.
    */

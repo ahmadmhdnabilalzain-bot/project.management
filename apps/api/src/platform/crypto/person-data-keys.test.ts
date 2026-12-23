@@ -451,3 +451,36 @@ describe('PersonDataKeys', () => {
     expect(info).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('a person whose current key is lost', () => {
+  async function lostCurrent() {
+    const context = setup();
+    const lost = await context.keys.forSubject(context.tx, PERSON_A);
+    const row = context.store.rows[0];
+    if (row?.wrapped === null || row === undefined) throw new Error('no stored key');
+    await context.store.markLost(context.tx, lost.keyId, 'damaged', row.wrapped.bytes);
+    return { ...context, lost };
+  }
+
+  it('gets no new key from a use of the person’s data', async () => {
+    const { keys, tx } = await lostCurrent();
+
+    expect(await reasonOf(keys.forSubject(tx, PERSON_A))).toBe(CRYPTO_ERROR_REASONS.dataKeyLost);
+  });
+
+  it('gets a new key version from a rotation, and the lost row stays lost', async () => {
+    const { keys, store, tx, lost } = await lostCurrent();
+
+    const next = await keys.rotate(tx, PERSON_A);
+
+    expect(next.keyId).not.toBe(lost.keyId);
+    expect((await keys.forSubject(tx, PERSON_A)).keyId).toBe(next.keyId);
+    expect(store.rows.map((row) => [row.keyId, row.isCurrent, row.lostAt !== null])).toEqual([
+      [lost.keyId, false, true],
+      [next.keyId, true, false],
+    ]);
+    expect(await reasonOf(keys.byKeyId(tx, lost.keyId, PERSON_A))).toBe(
+      CRYPTO_ERROR_REASONS.dataKeyLost,
+    );
+  });
+});

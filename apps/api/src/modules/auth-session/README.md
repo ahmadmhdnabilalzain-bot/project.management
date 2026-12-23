@@ -101,8 +101,8 @@ The new session keeps the old one's start and end.
 
 ## Not in this slice
 
-The credential-change events endpoint, stream
-binding, and the web app swap. The device-revoke endpoints check only the age of
+The credential-change events endpoint and stream
+binding. The device-revoke endpoints check only the age of
 the last sign-in, not the ACR level.
 
 ## The principal of a business route

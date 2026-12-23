@@ -1,5 +1,5 @@
 import { createModuleSwitches } from '@pm/contracts';
-import { workflowClosedV1, type EventEnvelope } from '@pm/contracts';
+import type { EventEnvelope } from '@pm/contracts';
 import { describe, expect, it } from 'vitest';
 import { workflowClosedEnvelope } from '../../../../test/support/event-envelope.js';
 import { signEnvelope, type EnvelopeFields } from '../envelope.js';
@@ -183,6 +183,47 @@ describe('runConsumerDelivery refusals before the database is touched', () => {
     expect(await failureOf(signed)).toBe('ENVELOPE_TOO_OLD');
   });
 
+  it('records the handling time, and the publish latency on the first attempt only', async () => {
+    const metrics = new InMemoryEventMetrics();
+    const occurredAt = new Date(NOW.getTime() - 3_000).toISOString();
+    const inserted = [{ eventId: 'x' }];
+    const insert = {
+      values: () => insert,
+      onConflictDoNothing: () => insert,
+      returning: () => Promise.resolve(inserted),
+    };
+    const measured: ConsumerRuntime = {
+      ...runtime,
+      metrics,
+      database: {
+        withTenant: (_tenantId, fn) => fn({ insert: () => insert } as never),
+        withScope: (_scope, fn) => fn({ insert: () => insert } as never),
+      },
+    };
+    await runConsumerDelivery(measured, consumer, await sign(fields({ occurredAt })), {
+      attempt: 1,
+    });
+    await runConsumerDelivery(measured, consumer, await sign(fields({ occurredAt })), {
+      attempt: 2,
+    });
+
+    expect(
+      metrics.observations(EVENT_METRICS.consumerDurationSeconds, { consumer: consumer.name }),
+    ).toEqual([0, 0]);
+    expect(metrics.observations(EVENT_METRICS.publishLatencySeconds)).toEqual([3]);
+  });
+
+  it('records the handling time of a delivery that fails', async () => {
+    const metrics = new InMemoryEventMetrics();
+    const signed = await sign(fields({ payload: { nope: 1 } }));
+
+    await expect(runConsumerDelivery({ ...runtime, metrics }, consumer, signed)).rejects.toThrow();
+
+    expect(
+      metrics.observations(EVENT_METRICS.consumerDurationSeconds, { consumer: consumer.name }),
+    ).toEqual([0]);
+  });
+
   it('refuses an event type with no registered contract', async () => {
     const signed = await sign(fields());
     await expect(
@@ -215,13 +256,15 @@ describe('runConsumerDelivery refusals before the database is touched', () => {
 
   it('keeps the failed contract out of Valkey: the thrown error is only the code', async () => {
     const signed = await sign(fields({ payload: { ...fields().payload, note: CANARY } }));
-    try {
-      await runConsumerDelivery(runtime, consumer, signed);
-    } catch (error) {
-      expect(String((error as Error).stack)).not.toContain(CANARY);
-      expect((error as Error).cause).toBeUndefined();
-      expect((error as Error).message).toBe('EVENT_CONTRACT_INVALID');
-    }
-    expect(workflowClosedV1.type).toBe('workflow.closed.v1');
+    const error = await runConsumerDelivery(runtime, consumer, signed).then(
+      () => {
+        throw new Error('the delivery was accepted');
+      },
+      (refusal: unknown) => refusal as Error,
+    );
+
+    expect(error.message).toBe('EVENT_CONTRACT_INVALID');
+    expect(String(error.stack)).not.toContain(CANARY);
+    expect(error.cause).toBeUndefined();
   });
 });

@@ -169,6 +169,28 @@ describe('verified TLS in the production profile', () => {
     },
   );
 
+  it.each(Object.entries({ api: API, worker: WORKER }))(
+    'refuses the %s an object storage endpoint in clear text',
+    (process, env) => {
+      const load = loaders[process as keyof typeof loaders];
+      const storage = {
+        ...env,
+        S3_REGION: 'auto',
+        S3_BUCKET: 'pm-files',
+        S3_ACCESS_KEY_ID: 'sweep-key-id',
+        S3_SECRET_ACCESS_KEY: 'sweep-secret-value',
+      };
+      const plain = { ...storage, S3_ENDPOINT: 'http://files.internal:9000' };
+
+      expect(refusals(() => load(plain))).toEqual(['S3_ENDPOINT']);
+      expect(refusals(() => load({ ...plain, S3_ALLOW_PLAINTEXT: 'true' }))).toEqual([]);
+      expect(refusals(() => load({ ...storage, S3_ENDPOINT: 'https://files.internal' }))).toEqual(
+        [],
+      );
+      expect(refusals(() => load({ ...plain, DEPLOYMENT_PROFILE: 'demo' }))).toEqual([]);
+    },
+  );
+
   it('does not ask a demo for TLS', () => {
     const env = {
       ...API,

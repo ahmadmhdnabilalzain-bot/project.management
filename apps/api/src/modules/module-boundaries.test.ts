@@ -141,15 +141,23 @@ describe('module boundaries', () => {
     const coreRecordTypes = Object.values(PRODUCT_MODULES).flatMap((module) =>
       module.kind === 'core' ? [...module.recordTypes] : [],
     );
-    const missing = sourcesUnder(MODULES_DIR).flatMap((file) => {
+    // A writer gives the type as a literal, or through an exported `..._RECORD_TYPE` constant.
+    const written = sourcesUnder(MODULES_DIR).flatMap((file) => {
       const id = productModuleIdOfPath(relative(MODULES_DIR, file));
       const module = describedAs(id);
       if (module?.kind !== 'switchable') return [];
-      return [...readFileSync(file, 'utf8').matchAll(/recordType:\s*'([a-z_]+)'/g)]
-        .map((match) => match[1] ?? '')
-        .filter((type) => !module.recordTypes.includes(type) && !coreRecordTypes.includes(type))
-        .map((type) => `${id}: ${type}`);
+      const source = readFileSync(file, 'utf8');
+      return [
+        ...source.matchAll(/recordType:\s*'([a-z_]+)'/g),
+        ...source.matchAll(/export const \w*RECORD_TYPE\s*=\s*'([a-z_]+)'/g),
+      ].map((match) => ({ id, module, type: match[1] ?? '' }));
     });
+    const missing = written
+      .filter(({ module, type }) => !module.recordTypes.includes(type))
+      .filter(({ type }) => !coreRecordTypes.includes(type))
+      .map(({ id, type }) => `${id}: ${type}`);
+
+    expect(written.map(({ type }) => type)).toContain('drawing_revision');
     expect(missing).toEqual([]);
   });
 

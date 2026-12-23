@@ -147,7 +147,11 @@ describe('a session on a project route', () => {
     expect(routes.length).toBeGreaterThan(5);
 
     for (const { method, path } of routes) {
-      const url = path.replace(':projectId', PROJECT).replace(/:[A-Za-z]+/g, randomUUID());
+      // The caller's own company: another one is a 404 before suspension is asked.
+      const url = path
+        .replace(':projectId', PROJECT)
+        .replace(':organisationId', person.organisationId)
+        .replace(/:[A-Za-z]+/g, randomUUID());
       const response = await browser.request(method, url, { 'x-pm-csrf': '1', origin: ORIGIN });
       expect(response.statusCode, `${method} ${path}: ${response.body}`).toBe(403);
       expect(response.json()).toMatchObject({ code: 'FORBIDDEN' });

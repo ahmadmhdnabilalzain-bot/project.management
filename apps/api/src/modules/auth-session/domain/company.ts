@@ -20,5 +20,6 @@ export function companySeatFor(
       class: partyClassOf(id),
     })),
     roles: companyRolesFor(grant.tenantOwned, grant.roleKeys),
+    ...(grant.suspended ? { suspended: true } : {}),
   };
 }

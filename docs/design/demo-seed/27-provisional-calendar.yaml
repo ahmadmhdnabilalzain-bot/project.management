@@ -8,7 +8,7 @@
 provisional_calendar:
   meetings:
     - id: 'mtg-016'
-      number: 'MOM-FC-COR-001'
+      number: 'MOM-LH-COR-001'
       title: 'CCTV coordination with the ceilings subcontractor'
       status: 'scheduled'
       held_day: null

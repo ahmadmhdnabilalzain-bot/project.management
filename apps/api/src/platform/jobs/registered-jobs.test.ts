@@ -2,6 +2,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { PRODUCT_MODULES } from '@pm/contracts';
 import { describe, expect, it } from 'vitest';
 import { productModuleIdOfPath } from '../../modules/registry.check.js';
 import type { JobDefinition } from './define-job.js';
@@ -11,8 +12,8 @@ const SRC = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
 /** Periodic work the scheduler does not run, each with the reason. */
 const NOT_SCHEDULED: Readonly<Record<string, string>> = {
-  'platform/idempotency/idempotency-purge.ts':
-    'needs the list of tenants, which the application login cannot read yet',
+  'platform/events/retention/retention-purge.ts':
+    'runs in the relay, which alone may delete transport rows (ADR-0013 D7)',
   'modules/attachments/sweeper/attachment-sweeper.ts':
     'logs in as pm_attachment_sweeper, which reads every tenant, so it is its own CronJob',
   'modules/attachments/cli/sweep-attachments.ts':
@@ -83,12 +84,17 @@ describe('recurring jobs', () => {
     expect(elsewhere).toEqual([]);
   });
 
-  it('keeps each job in the module it names', async () => {
+  it('keeps each job in the module it names, and a platform job in a core module', async () => {
     for (const file of jobFiles) {
       for (const job of await jobsOf(file)) {
-        expect(productModuleIdOfPath(relative(join(SRC, 'modules'), join(SRC, file)))).toBe(
-          job.module,
-        );
+        if (file.startsWith('platform/')) {
+          // Platform work must not stop with a module that can be switched off.
+          expect(PRODUCT_MODULES[job.module].kind, file).toBe('core');
+        } else {
+          expect(productModuleIdOfPath(relative(join(SRC, 'modules'), join(SRC, file)))).toBe(
+            job.module,
+          );
+        }
       }
     }
   });

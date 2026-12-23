@@ -39,6 +39,18 @@ export const tenantProjectScope = (table: ScopedColumns) =>
   });
 
 /**
+ * `workflow_instance_submitters` reads who sent an instance, for the notification planner. The
+ * definer binds no organisation, so it needs a policy of its own; CON instances emit no event.
+ */
+export const submitterDefinerPolicy = (table: ScopedColumns) =>
+  pgPolicy('submitter_definer_read', {
+    as: 'permissive',
+    for: 'select',
+    to: pmWorkflowDefiner,
+    using: sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`,
+  });
+
+/**
  * GRT: the caller's organisation holds a grant on the record the row belongs to.
  * `record_party_grant` is itself project-scoped, so the sub-select is bounded by RLS too.
  */

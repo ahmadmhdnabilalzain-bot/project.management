@@ -43,10 +43,16 @@ export interface CallOptions {
   readonly signal?: AbortSignal;
   /** Values of the `{name}` segments of the route path. */
   readonly params?: Readonly<Record<string, string>>;
+  /** For an answer that takes longer than the client's usual limit, such as checking a large file. */
+  readonly timeoutMs?: number;
   /** Query string values. A value left `undefined` or empty is not sent. */
   readonly query?: Readonly<Record<string, string | undefined>>;
   /** Sent as JSON. */
   readonly body?: unknown;
+  /** The row version that was read, sent as `If-Match` (conventions section 5). */
+  readonly ifMatch?: number;
+  /** One per operation the person asks for, and the same one on its retries (section 4). */
+  readonly idempotencyKey?: string;
   /** Asked by a timer, not by the person: it must not keep their session alive. */
   readonly isBackground?: boolean;
 }
@@ -89,9 +95,10 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       const requestId = newRequestId();
       const startedAt = performance.now();
       try {
-        const timeout = timeoutSignal(timeoutMs);
+        const limitMs = callOptions.timeoutMs ?? timeoutMs;
+        const timeout = timeoutSignal(limitMs);
         const unreachable = (cause: unknown) =>
-          transportError(route.operationId, requestId, timeout, cause);
+          transportError(route.operationId, requestId, timeout, limitMs, cause);
         const response = await send(route, path, requestId, timeout, callOptions).catch(
           (cause: unknown) => {
             throw unreachable(cause);
@@ -123,13 +130,16 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     path: string,
     requestId: string,
     timeout: AbortSignal,
-    { signal, body, isBackground }: CallOptions,
+    { signal, body, ifMatch, idempotencyKey, isBackground }: CallOptions,
   ): Promise<Response> {
     const method = route.method.toUpperCase();
     const headers = new Headers({ Accept: 'application/json', 'X-Request-Id': requestId });
     if (method !== 'GET') headers.set(CSRF_HEADER, '1');
     if (isBackground) headers.set(BACKGROUND_HEADER, '1');
     if (body !== undefined) headers.set('Content-Type', 'application/json');
+    // Both are quoted: an entity tag, and a structured field string.
+    if (ifMatch !== undefined) headers.set('If-Match', `"${String(ifMatch)}"`);
+    if (idempotencyKey !== undefined) headers.set('Idempotency-Key', `"${idempotencyKey}"`);
     return fetchFn(`${options.baseUrl}${path}`, {
       method,
       headers,
@@ -144,13 +154,14 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     operation: string,
     requestId: string,
     timeout: AbortSignal,
+    limitMs: number,
     cause: unknown,
   ): ApiError {
     const timedOut = timeout.aborted;
     return new ApiError({
       code: timedOut ? API_CLIENT_ERROR.timeout : API_CLIENT_ERROR.network,
       message: timedOut
-        ? `${operation} timed out after ${String(timeoutMs)} ms.`
+        ? `${operation} timed out after ${String(limitMs)} ms.`
         : `${operation} could not reach the API.`,
       operation,
       requestId,

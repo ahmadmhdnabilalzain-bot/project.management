@@ -1,3 +1,4 @@
+import { parseStatement } from '@pm/signature-core';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { auditEvents } from '../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
@@ -93,4 +94,28 @@ export async function insertSignature(tx: TenantTransaction, rows: SignatureRows
     .update(grtSignatureChallenge)
     .set({ consumedAt: sql`clock_timestamp()`, consumedByEventId: rows.event.id })
     .where(eq(grtSignatureChallenge.id, rows.event.challengeId));
+}
+
+/** Whether this person signed this step in this cycle already. A record outside a step has none. */
+export async function hasSignedStep(
+  tx: TenantTransaction,
+  record: { readonly recordType: string; readonly recordId: string },
+  userId: string,
+  at: { readonly stepId: string | null; readonly cycle: number | null },
+): Promise<boolean> {
+  if (at.stepId === null) return false;
+  const rows = await tx
+    .select({ statement: grtSignatureEvent.statement })
+    .from(grtSignatureEvent)
+    .where(
+      and(
+        eq(grtSignatureEvent.recordType, record.recordType),
+        eq(grtSignatureEvent.recordId, record.recordId),
+        eq(grtSignatureEvent.signerUserId, userId),
+      ),
+    );
+  return rows.some(({ statement }) => {
+    const { context } = parseStatement(JSON.parse(statement.toString('utf8')));
+    return context.stepId === at.stepId && context.cycle === at.cycle;
+  });
 }

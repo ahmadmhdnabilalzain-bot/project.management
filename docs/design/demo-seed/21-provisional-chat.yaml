@@ -1,25 +1,15 @@
 # PROVISIONAL: the chat model belongs to docs/decisions/0020-in-app-chat.md (status Proposed), so field names may change.
-# U-42: one record-linked thread on a submittal and one project channel conversation. Owner question j (who may message whom)
-# is still open, so ADR-0020 D4 would show nothing: the reach rule is off by default and fails closed. For the demo only, this
-# file sets the profile "linked", the leader proposal in docs/HANDOVER.md question j (people whose companies share a contract or
-# a supervision link, plus project group channels). `demo_only: true` marks it. The production profile stays "off" until the
-# owner answers. The link catalogue below must equal the five links of ADR-0020 D4 rule 5. A subcontractor reaches the client
-# or the consultant only if its main contractor allows it, and both flags default to false (D4 rule 6). Messages carry no money.
+# U-42: one record-linked thread on a submittal and one project channel conversation. Who may start a conversation is
+# ADR-0020 Amendment 1 and docs/design/RULINGS.md section 8 (owner answer L-055 j): the client side may message anyone, only a
+# consultant may start a conversation with the client side from outside it, and anyone may reply in a conversation they are
+# in. Subcontractors and suppliers have no login (L-061), so they are never members. Messages carry no money.
 provisional_chat:
   reach_rule:
-    profile: 'linked'
-    demo_only: true
-    owner_question: 'j'
-    set_by: 'u-sami'
-    set_day: -30
-    links:
-      - 'same_org'
-      - 'contract'
-      - 'appointment'
-      - 'supervision'
-      - 'client_channel'
-    sub_may_message_client: false
-    sub_may_message_consultant: false
+    decided_by_owner: 'L-055 j'
+    client_side_may_start_with: 'anyone'
+    may_start_with_client_side: 'consultants_and_client_side'
+    others_may_start_with: 'anyone'
+    replies: 'any_member'
   threads:
     - id: 'thr-001'
       kind: 'record_thread'
@@ -43,6 +33,7 @@ provisional_chat:
     - id: 'chn-001'
       kind: 'channel'
       name: 'Weekly progress coordination'
+      started_by: 'u-ibrahim'
       membership_rule:
         party_types:
           - 'main_contractor'
@@ -57,13 +48,13 @@ provisional_chat:
       messages:
         - id: 'msg-004'
           author: 'u-faris'
-          sent_day: -3
-          body: 'The enclosure forecast is still 20 days late. The L6 to L10 facade units are the cause. The recovery plan is in the minutes of meeting 14.'
+          sent_day: -1
+          body: 'The enclosure forecast is still 20 days late. The L6 to L10 facade units are the cause. The recovery plan is an action from meeting 14 and is due this week.'
         - id: 'msg-005'
           author: 'u-ibrahim'
-          sent_day: -3
-          body: 'Noted. Please send the lifting plan for the next three loads before Thursday so the inspection can be booked.'
+          sent_day: -1
+          body: 'Noted. Please send the lifting plan for the next three loads before the next delivery so the inspection can be booked.'
         - id: 'msg-006'
           author: 'u-nadia'
-          sent_day: -2
-          body: 'Thank you. Please keep the door hardware choice on the list for Sunday. I will answer it then.'
+          sent_day: -1
+          body: 'Thank you. Please keep the door hardware choice on the list for early next week. I will answer it then.'

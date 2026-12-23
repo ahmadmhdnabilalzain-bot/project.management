@@ -16,6 +16,8 @@ const ALLOWED = new Set([
   // These copy the stored value out to the response and never write one.
   'submittals/submittal.mapper.ts',
   'submittals/submittal.repository.ts',
+  // Copies the stored value into what a signer is shown and signs, and never writes one.
+  'submittals/submittal-signable.ts',
   // Declares the column; it writes nothing.
   'register/drawings.schema.ts',
   // Stores the number NumberingService allocated, and copies it into the response.

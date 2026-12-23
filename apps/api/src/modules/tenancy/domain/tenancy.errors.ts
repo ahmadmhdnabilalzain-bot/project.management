@@ -19,10 +19,12 @@ export const TENANCY_RULES = {
   recordOnlyParticipant: 'RECORD_ONLY_PARTICIPANT',
   roleConditionsIncomplete: 'ROLE_CONDITIONS_INCOMPLETE',
   companyRole: 'COMPANY_ROLE',
+  ownRole: 'OWN_ROLE',
   recordsToHandOver: 'RECORDS_TO_HAND_OVER',
 } as const;
 export type TenancyRule = (typeof TENANCY_RULES)[keyof typeof TENANCY_RULES];
 
+const HTTP_FORBIDDEN = 403;
 const HTTP_NOT_FOUND = 404;
 export const HTTP_CONFLICT = 409;
 const HTTP_UNPROCESSABLE = 422;
@@ -58,6 +60,7 @@ const RULE_PROBLEMS = {
     code: PROBLEM_CODES.validationFailed,
     status: HTTP_UNPROCESSABLE,
   },
+  [TENANCY_RULES.ownRole]: { code: PROBLEM_CODES.forbidden, status: HTTP_FORBIDDEN },
   [TENANCY_RULES.roleConditionsIncomplete]: {
     code: PROBLEM_CODES.validationFailed,
     status: HTTP_UNPROCESSABLE,
@@ -67,6 +70,14 @@ const RULE_PROBLEMS = {
     status: HTTP_UNPROCESSABLE,
   },
 } as const satisfies Record<TenancyRule, { code: ProblemCode; status: number }>;
+
+/** Nobody gives themselves a role (threat model T-03, control 2). Giving one up is allowed. */
+export function ownRoleRefused(): TenancyRuleError {
+  return new TenancyRuleError(
+    TENANCY_RULES.ownRole,
+    'Nobody gives themselves a role. Ask another administrator, or appoint a colleague.',
+  );
+}
 
 /**
  * The object does not exist for this tenant. Rows of other tenants are

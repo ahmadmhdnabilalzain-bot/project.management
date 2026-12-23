@@ -65,6 +65,7 @@ describe('StepUpService', () => {
       issuerClass: 'platform',
       sidHash: 'a'.repeat(64),
       eventId: 'event-signed-in',
+      identity: { issuer: 'https://idp.example.test', subject: 'sub-1' },
     });
     expect(requireActive).toHaveBeenCalledWith('sid-1', expect.anything());
   });

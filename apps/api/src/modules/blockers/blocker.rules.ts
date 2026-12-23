@@ -3,7 +3,7 @@ import { BLOCKER_CAUSE_BY_PARTY_TYPE, PARTY_TYPES } from '@pm/contracts';
 import { isUniqueViolation } from '../../platform/database/pg-errors.js';
 import { referenceInvalid } from './blocker.errors.js';
 import type { RaiseBlocker } from './blocker.model.js';
-import type { ProjectMember } from './blocker.repository.js';
+import type { ProjectMember, SourceKey } from './blocker.repository.js';
 
 /** Today's calendar date in the Emirates, `YYYY-MM-DD`: `neededBy` is a Dubai date. */
 export function dubaiDate(instant: Date): string {
@@ -64,6 +64,11 @@ export function raiseFingerprint(input: RaiseBlocker): string {
     ...(input.tradeId === undefined ? [] : [`trade:${input.tradeId}`]),
   ].map((value) => value ?? null);
   return createHash('sha256').update(JSON.stringify(content)).digest('hex');
+}
+
+/** The advisory lock of a source key. The order of the key's fields is part of the name. */
+export function sourceLock(projectId: string, key: SourceKey): string {
+  return `blocker.source:${projectId}:${Object.values(key).join(':')}`;
 }
 
 /** The columns that come straight from the request. */

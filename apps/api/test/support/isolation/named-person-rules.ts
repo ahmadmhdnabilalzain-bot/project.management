@@ -1,4 +1,6 @@
 import type pg from 'pg';
+import { loadContext } from './catalogue.js';
+import { OWNER_ROLE } from './isolation-fitness.js';
 
 /**
  * Tables that name workers (L-061, `docs/design/named-people-privacy.md`):
@@ -12,6 +14,7 @@ export type NamedPersonProtection = 'unreadable' | 'owner-only' | 'grant-guarded
 export const NAMED_PERSON_TABLES: Readonly<Record<string, NamedPersonProtection>> = {
   'public.attendance_event': 'grant-guarded',
   'public.attendance_ingest': 'unreadable',
+  'public.attendance_ingest_rejected': 'unreadable',
   'public.person_data_key': 'owner-only',
   'public.project_person': 'owner-only',
   'public.worker': 'owner-only',
@@ -39,8 +42,11 @@ const PERSON_COLUMN = [
 const HOLDER_PREDICATE =
   "(owner_org_id = (NULLIF(current_setting('app.party_org_id'::text, true), ''::text))::uuid)";
 
-/** The roles running processes log in as. */
-export const RUNNING_ROLES = ['pm_app', 'pm_relay', 'pm_timer'] as const;
+/**
+ * The roles running processes log in as. The rule reads the logins from the database, so this
+ * list only names the roles the privacy test grants to by mistake; that test compares the two.
+ */
+export const RUNNING_ROLES = ['pm_app', 'pm_attachment_sweeper', 'pm_relay', 'pm_timer'] as const;
 
 export interface NamedPersonViolation {
   readonly table: string;
@@ -127,6 +133,15 @@ function violationsOf(
   return [];
 }
 
+/** Every login of the cluster but the schema owner's, found as the isolation fitness test does. */
+export async function runningLogins(db: pg.Pool | pg.PoolClient): Promise<readonly string[]> {
+  const context = await loadContext(db as pg.Pool, {
+    ownerRole: OWNER_ROLE,
+    runtimeRoles: RUNNING_ROLES,
+  });
+  return context.runtimeRoles;
+}
+
 export async function findNamedPersonViolations(
   db: pg.Pool | pg.PoolClient,
   registry: Readonly<Record<string, NamedPersonProtection>> = NAMED_PERSON_TABLES,
@@ -134,7 +149,7 @@ export async function findNamedPersonViolations(
 ): Promise<NamedPersonViolation[]> {
   const { rows } = await db.query<PersonColumnRow>(PERSON_COLUMNS, [
     PERSON_COLUMN,
-    RUNNING_ROLES,
+    await runningLogins(db),
     HOLDER_PREDICATE,
   ]);
   const columns = new Set(rows.map((row) => `${row.table}.${row.column}`));
