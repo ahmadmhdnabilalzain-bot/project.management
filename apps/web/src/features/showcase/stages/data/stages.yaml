@@ -243,13 +243,21 @@ contract_set:
 construction:
   - {
       id: 'c-award',
+      office: true,
       day: -745,
       title: 'Letter of award to Ironbark Contracting LLC',
       title_ar: 'خطاب الترسية إلى Ironbark Contracting LLC',
     }
-  - { id: 'c-contract', day: -715, title: 'Main contract signed', title_ar: 'توقيع العقد الرئيسي' }
+  - {
+      id: 'c-contract',
+      office: true,
+      day: -715,
+      title: 'Main contract signed',
+      title_ar: 'توقيع العقد الرئيسي',
+    }
   - {
       id: 'c-registration',
+      office: true,
       day: -578,
       title: 'Contractor registered on the project',
       title_ar: 'تسجيل المقاول على المشروع',
@@ -257,6 +265,7 @@ construction:
     }
   - {
       id: 'c-insurance',
+      office: true,
       day: -562,
       title: 'Insurance policy for the permit in place',
       title_ar: 'وثيقة تأمين الرخصة',
@@ -264,6 +273,7 @@ construction:
     }
   - {
       id: 'c-permit',
+      office: true,
       day: -541,
       title: 'Building permit obtained',
       title_ar: 'صدرت رخصة البناء',
@@ -285,6 +295,7 @@ construction:
     }
   - {
       id: 'c-mep',
+      office: true,
       day: -410,
       title: 'Appointment of the MEP contractor, Palmcool Building Services LLC',
       title_ar: 'تعيين مقاول الأعمال الكهروميكانيكية Palmcool Building Services LLC',
@@ -293,11 +304,18 @@ construction:
     }
   - {
       id: 'c-supervision',
+      office: true,
       day: -405,
       title: 'Appointment of the supervision consultant',
       title_ar: 'تعيين استشاري الإشراف',
     }
-  - { id: 'c-notice', day: -400, title: 'Notice to commence', title_ar: 'أمر المباشرة' }
+  - {
+      id: 'c-notice',
+      office: true,
+      day: -400,
+      title: 'Notice to commence',
+      title_ar: 'أمر المباشرة',
+    }
   - {
       id: 'c-mobilisation',
       day: -395,

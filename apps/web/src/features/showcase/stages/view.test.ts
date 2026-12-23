@@ -243,6 +243,7 @@ describe('the facts of the tower', () => {
         expect(date.endsWith('01-01'), date).toBe(false);
       }
       // A letter, a permit and an appointment are office days, on whatever weekday it is shown.
+      expect(shown.construction.filter((one) => one.office)).toHaveLength(8);
       for (const each of shown.construction.filter((one) => one.office)) {
         expect(weekday(each.date), each.id).not.toBe(6);
       }
