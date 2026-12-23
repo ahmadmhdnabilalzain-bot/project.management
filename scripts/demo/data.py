@@ -170,21 +170,23 @@ def plan(seed: dict, manifest: list[dict]) -> tuple[list[dict], list[dict], list
     drawings = []
     for number, revisions in by_number.items():
         revisions.sort(key=lambda d: d["revision"])
-        sheets = [sheet_of[(number, d["revision"])] for d in revisions
-                  if (number, d["revision"]) in sheet_of]  # fmt: skip
+        sheets = [d.get("sheet") or sheet_of.get((number, d["revision"])) for d in revisions]
+        sheets = [sheet for sheet in sheets if sheet]
         if not sheets:
             skipped.append(f"{number}: no sheet in the manifest")
             continue
         newest = revisions[-1]
         # The contractor's side shares its drawings; only an approval publishes a shop drawing.
         mine = not newest["owner_company"].startswith(("gc-", "mep-", "nsc-", "dom-", "sup-tide"))
-        publish = mine and newest["status"] in ("published", "archived")
+        kind = newest.get("drawing_type")
+        # A shop drawing is published only after its approval, whoever owns it.
+        publish = mine and kind != "shop_drawing" and newest["status"] in ("published", "archived")
         drawings.append({
             "number": number, "sheets": sheets, "title": newest["title"],
             "title_ar": newest.get("title_ar") or ARABIC.get(newest["title"]),
             "who": "consultant" if mine else "contractor",
             "discipline": number.split("-", 1)[0], "publish": publish,
-            "type": "shop_drawing" if not mine else "ifc" if publish else "detailed_design",
+            "type": kind or ("shop_drawing" if not mine else "ifc" if publish else "detailed_design"),
         })  # fmt: skip
 
     submittals = []
@@ -197,11 +199,11 @@ def plan(seed: dict, manifest: list[dict]) -> tuple[list[dict], list[dict], list
         if entry["status"] not in ENDS:
             skipped.append(f"{entry['number']}: unknown status {entry['status']}")
             continue
-        sheet = next(
+        sheet = entry.get("sheet") or next(
             (m["file"].removesuffix(".pdf") for m in manifest if m["submittal"] == entry["id"]), None
         )
         subcontractor = entry.get("subcontractor_company")
-        discipline = entry.get("discipline_code") or discipline_of(
+        discipline = entry.get("discipline") or discipline_of(
             entry["title"], sheet, entry.get("contractor_company")
         )
         ends = ENDS[entry["status"]]
@@ -210,7 +212,7 @@ def plan(seed: dict, manifest: list[dict]) -> tuple[list[dict], list[dict], list
             "title_ar": entry.get("title_ar") or ARABIC.get(entry["title"]),
             "discipline": discipline, "sheet": sheet,
             "subcontractor": organisation(subcontractor) if subcontractor in COMPANIES else None,
-            "comment": entry.get("comment") or COMMENTS.get(ends),
+            "comment": entry.get("review_comment") or entry.get("comment") or COMMENTS.get(ends),
         })  # fmt: skip
     return drawings, submittals, skipped
 
