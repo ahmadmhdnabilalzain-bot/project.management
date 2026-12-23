@@ -147,13 +147,45 @@ describe('a recall', () => {
     expect(again).toMatchObject({ state: 'in_review', revisionNo: 2 });
   });
 
+  /** A submittal at the contractor's check, with what each of the two has read of it. */
+  async function readByBoth() {
+    const id = await sentForReview();
+    const { rowVersion } = await read('engineer', id);
+    // Read before anything happens: after a recall, there is no open step to find.
+    return { id, rowVersion, step: await openStep('checker', id) };
+  }
+
+  /** Whoever comes second read something that has changed since, and is told exactly that. */
+  const expectStale = (response: { statusCode: number; body: string; json: () => unknown }) => {
+    expect(response.statusCode, response.body).toBe(409);
+    expect(response.json()).toMatchObject({ code: 'STALE_VERSION' });
+  };
+
+  it('before the decision: the decision is refused as stale', async () => {
+    const { id, rowVersion, step } = await readByBoth();
+
+    const recall = await command('engineer', id, 'recall', { version: rowVersion });
+    expect(recall.statusCode, recall.body).toBe(200);
+    expectStale(await decide('checker', id, { outcome: 'approved' }, step));
+
+    expect((await read('engineer', id)).state).toBe('draft');
+  });
+
+  it('after the decision: the recall is refused as stale', async () => {
+    const { id, rowVersion, step } = await readByBoth();
+
+    const decision = await decide('checker', id, { outcome: 'approved' }, step);
+    expect(decision.statusCode, decision.body).toBe(200);
+    // The approval opens the consultant's step, whose due date is written to the revision.
+    expectStale(await command('engineer', id, 'recall', { version: rowVersion }));
+
+    expect((await read('engineer', id)).state).toBe('in_review');
+  });
+
   it.each(Array.from({ length: 4 }, (_, round) => round))(
     'and a decision at the same moment cannot both win (round %i)',
     async () => {
-      const id = await sentForReview();
-      const { rowVersion } = await read('engineer', id);
-      // Read before the race: after a recall that won, there is no open step to find.
-      const step = await openStep('checker', id);
+      const { id, rowVersion, step } = await readByBoth();
 
       const [recall, decision] = await Promise.all([
         command('engineer', id, 'recall', { version: rowVersion }),
@@ -162,12 +194,11 @@ describe('a recall', () => {
 
       const after = await read('engineer', id);
       if (recall.statusCode === 200) {
-        expect(decision.statusCode, decision.body).toBeGreaterThanOrEqual(400);
-        expect(decision.statusCode).toBeLessThan(500);
+        expectStale(decision);
         expect(after.state).toBe('draft');
       } else {
-        expect(recall.statusCode, recall.body).toBe(422);
         expect(decision.statusCode, decision.body).toBe(200);
+        expectStale(recall);
         expect(after.state).toBe('in_review');
       }
     },

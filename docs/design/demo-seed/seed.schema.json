@@ -44,12 +44,651 @@
     "provisional_document_exchange",
     "provisional_pre_submission",
     "provisional_calendar",
+    "provisional_systems",
+    "provisional_stages",
     "site_stock",
     "site_stock_ledger",
-    "provisional_site_weather"
+    "provisional_site_weather",
+    "provisional_quality_register",
+    "provisional_safety",
+    "provisional_daily_reports"
   ],
   "additionalProperties": false,
   "properties": {
+    "provisional_minutes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "meeting", "place", "place_ar", "items"]
+      },
+      "minItems": 1
+    },
+    "provisional_letters": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "ref",
+          "kind",
+          "from_company",
+          "to_company",
+          "cc_companies",
+          "sent_day",
+          "reply_due_day",
+          "replied_day",
+          "subject",
+          "subject_ar",
+          "body",
+          "body_ar",
+          "related"
+        ]
+      },
+      "minItems": 1
+    },
+    "provisional_commissioning": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "system", "name", "name_ar", "company", "closeout_item", "tests"]
+      },
+      "minItems": 1
+    },
+    "provisional_action_follow_up": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "meeting",
+          "item",
+          "group",
+          "owner",
+          "checker",
+          "title",
+          "title_ar",
+          "check",
+          "due_base",
+          "due_plus",
+          "new_due_plus",
+          "events"
+        ]
+      },
+      "minItems": 1
+    },
+    "provisional_subcontractor_sends": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "from_company",
+          "sent_by",
+          "subcontractor_company",
+          "contact_name",
+          "contact_email",
+          "submittal",
+          "answer_code",
+          "answered_day",
+          "day",
+          "time",
+          "work",
+          "work_ar",
+          "attachments"
+        ]
+      },
+      "minItems": 1
+    },
+
+    "provisional_systems": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "section": {
+            "$ref": "#/$defs/text"
+          },
+          "title": {
+            "$ref": "#/$defs/text"
+          },
+          "title_ar": {
+            "$ref": "#/$defs/text"
+          },
+          "discipline": {
+            "enum": [
+              "fire",
+              "electrical",
+              "elv",
+              "mechanical",
+              "plumbing",
+              "architecture",
+              "facade",
+              "vertical"
+            ]
+          },
+          "engineer": {
+            "$ref": "#/$defs/id"
+          },
+          "contractor_company": {
+            "$ref": "#/$defs/id"
+          },
+          "subcontractor_company": {
+            "$ref": "#/$defs/id_or_null"
+          },
+          "reviewer_company": {
+            "$ref": "#/$defs/id"
+          },
+          "needed_by_day": {
+            "$ref": "#/$defs/day_or_null"
+          },
+          "vendor_list": {
+            "type": "object",
+            "properties": {
+              "makers": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/text"
+                }
+              },
+              "or_equal": {
+                "type": "boolean"
+              }
+            },
+            "required": ["makers", "or_equal"],
+            "additionalProperties": false
+          },
+          "links": {
+            "type": "object",
+            "properties": {
+              "drawings": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/text"
+                }
+              },
+              "documents": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/text"
+                }
+              },
+              "samples": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/text"
+                }
+              },
+              "deliveries": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/text"
+                }
+              },
+              "inspections": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/text"
+                }
+              },
+              "rfis": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/text"
+                }
+              },
+              "submittals": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/text"
+                }
+              }
+            },
+            "required": [
+              "drawings",
+              "documents",
+              "samples",
+              "deliveries",
+              "inspections",
+              "rfis",
+              "submittals"
+            ],
+            "additionalProperties": false
+          },
+          "requirements": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "clause": {
+                  "type": "string"
+                },
+                "en": {
+                  "$ref": "#/$defs/text"
+                },
+                "ar": {
+                  "$ref": "#/$defs/text"
+                },
+                "mandatory": {
+                  "type": "boolean"
+                },
+                "kind": {
+                  "enum": [
+                    "at_least",
+                    "at_most",
+                    "equal",
+                    "between",
+                    "one_of",
+                    "yes_no",
+                    "standard",
+                    "judged"
+                  ]
+                },
+                "value": {
+                  "type": "number"
+                },
+                "unit": {
+                  "$ref": "#/$defs/text"
+                },
+                "min": {
+                  "type": "number"
+                },
+                "max": {
+                  "type": "number"
+                },
+                "options": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/text"
+                  }
+                },
+                "expected": {
+                  "type": "boolean"
+                },
+                "standards": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/text"
+                  }
+                },
+                "match": {
+                  "enum": ["all", "any"]
+                }
+              },
+              "required": ["clause", "en", "ar", "mandatory", "kind"],
+              "additionalProperties": false
+            }
+          },
+          "submissions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "register_id": {
+                  "$ref": "#/$defs/id"
+                },
+                "number": {
+                  "$ref": "#/$defs/text"
+                },
+                "kind": {
+                  "enum": ["MAS"]
+                },
+                "title": {
+                  "$ref": "#/$defs/text"
+                },
+                "title_ar": {
+                  "$ref": "#/$defs/text"
+                },
+                "required_on_site_day": {
+                  "$ref": "#/$defs/day"
+                },
+                "subcontractor_company": {
+                  "$ref": "#/$defs/id_or_null"
+                },
+                "revisions": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "revision": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "status": {
+                        "enum": [
+                          "submitted",
+                          "returned_incomplete",
+                          "in_review",
+                          "review_a",
+                          "review_b",
+                          "developer_approval",
+                          "review_c",
+                          "review_d",
+                          "closed_approved"
+                        ]
+                      },
+                      "review_code": {
+                        "enum": ["A", "B", "C", "D", null]
+                      },
+                      "submitted_day": {
+                        "$ref": "#/$defs/day"
+                      },
+                      "review_due_day": {
+                        "$ref": "#/$defs/day"
+                      },
+                      "reviewed_day": {
+                        "$ref": "#/$defs/day_or_null"
+                      },
+                      "stamped_day": {
+                        "$ref": "#/$defs/day_or_null"
+                      },
+                      "resubmission_due_day": {
+                        "$ref": "#/$defs/day_or_null"
+                      },
+                      "maker": {
+                        "$ref": "#/$defs/text"
+                      },
+                      "model": {
+                        "$ref": "#/$defs/text"
+                      },
+                      "origin": {
+                        "$ref": "#/$defs/text"
+                      },
+                      "values": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "clause": {
+                              "type": "string"
+                            },
+                            "number": {
+                              "type": "number"
+                            },
+                            "unit": {
+                              "$ref": "#/$defs/text"
+                            },
+                            "text": {
+                              "$ref": "#/$defs/text"
+                            },
+                            "answer": {
+                              "type": "boolean"
+                            },
+                            "standards": {
+                              "type": "array",
+                              "items": {
+                                "$ref": "#/$defs/text"
+                              }
+                            },
+                            "page": {
+                              "type": "integer",
+                              "minimum": 1
+                            }
+                          },
+                          "required": ["clause", "page"],
+                          "additionalProperties": false
+                        }
+                      },
+                      "comments": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "clause": {
+                              "type": "string"
+                            },
+                            "en": {
+                              "$ref": "#/$defs/text"
+                            },
+                            "ar": {
+                              "$ref": "#/$defs/text"
+                            }
+                          },
+                          "required": ["clause", "en", "ar"],
+                          "additionalProperties": false
+                        }
+                      },
+                      "deviation": {
+                        "type": ["object", "null"],
+                        "properties": {
+                          "number": {
+                            "$ref": "#/$defs/text"
+                          },
+                          "status": {
+                            "enum": ["with_developer", "accepted", "refused"]
+                          },
+                          "raised_day": {
+                            "$ref": "#/$defs/day"
+                          },
+                          "en": {
+                            "$ref": "#/$defs/text"
+                          },
+                          "ar": {
+                            "$ref": "#/$defs/text"
+                          }
+                        },
+                        "required": ["number", "status", "raised_day", "en", "ar"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "revision",
+                      "status",
+                      "review_code",
+                      "submitted_day",
+                      "review_due_day",
+                      "reviewed_day",
+                      "stamped_day",
+                      "resubmission_due_day",
+                      "maker",
+                      "model",
+                      "origin",
+                      "values",
+                      "comments",
+                      "deviation"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "register_id",
+                "number",
+                "kind",
+                "title",
+                "title_ar",
+                "required_on_site_day",
+                "subcontractor_company",
+                "revisions"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "section",
+          "title",
+          "title_ar",
+          "discipline",
+          "engineer",
+          "contractor_company",
+          "subcontractor_company",
+          "reviewer_company",
+          "needed_by_day",
+          "vendor_list",
+          "links",
+          "requirements",
+          "submissions"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "provisional_stages": {
+      "type": "object",
+      "properties": {
+        "design": {
+          "type": "object",
+          "properties": {
+            "brief": {
+              "type": "object",
+              "properties": {
+                "day": {
+                  "$ref": "#/$defs/day"
+                },
+                "en": {
+                  "$ref": "#/$defs/text"
+                },
+                "ar": {
+                  "$ref": "#/$defs/text"
+                }
+              },
+              "required": ["day", "en", "ar"],
+              "additionalProperties": false
+            },
+            "appointments": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "company": {
+                    "$ref": "#/$defs/id"
+                  },
+                  "day": {
+                    "$ref": "#/$defs/day"
+                  },
+                  "role": {
+                    "$ref": "#/$defs/text"
+                  },
+                  "role_ar": {
+                    "$ref": "#/$defs/text"
+                  }
+                },
+                "required": ["company", "day", "role", "role_ar"],
+                "additionalProperties": false
+              }
+            },
+            "packages": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "$ref": "#/$defs/id"
+                  },
+                  "title": {
+                    "$ref": "#/$defs/text"
+                  },
+                  "title_ar": {
+                    "$ref": "#/$defs/text"
+                  },
+                  "started_day": {
+                    "$ref": "#/$defs/day"
+                  },
+                  "submitted_day": {
+                    "$ref": "#/$defs/day"
+                  },
+                  "approved_day": {
+                    "$ref": "#/$defs/day"
+                  },
+                  "outcome": {
+                    "enum": ["approved", "approved_with_comments"]
+                  }
+                },
+                "required": [
+                  "id",
+                  "title",
+                  "title_ar",
+                  "started_day",
+                  "submitted_day",
+                  "approved_day",
+                  "outcome"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": ["brief", "appointments", "packages"],
+          "additionalProperties": false
+        },
+        "tender": {
+          "type": "object",
+          "properties": {
+            "clarifications": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "number": {
+                    "$ref": "#/$defs/text"
+                  },
+                  "asked_day": {
+                    "$ref": "#/$defs/day"
+                  },
+                  "answered_day": {
+                    "$ref": "#/$defs/day"
+                  },
+                  "question": {
+                    "$ref": "#/$defs/text"
+                  },
+                  "question_ar": {
+                    "$ref": "#/$defs/text"
+                  },
+                  "answer": {
+                    "$ref": "#/$defs/text"
+                  },
+                  "answer_ar": {
+                    "$ref": "#/$defs/text"
+                  }
+                },
+                "required": [
+                  "number",
+                  "asked_day",
+                  "answered_day",
+                  "question",
+                  "question_ar",
+                  "answer",
+                  "answer_ar"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "contract_set": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "reference": {
+                    "$ref": "#/$defs/text"
+                  },
+                  "title": {
+                    "$ref": "#/$defs/text"
+                  },
+                  "title_ar": {
+                    "$ref": "#/$defs/text"
+                  }
+                },
+                "required": ["reference", "title", "title_ar"],
+                "additionalProperties": false
+              }
+            },
+            "frozen_note": {
+              "$ref": "#/$defs/text"
+            },
+            "frozen_note_ar": {
+              "$ref": "#/$defs/text"
+            }
+          },
+          "required": ["clarifications", "contract_set", "frozen_note", "frozen_note_ar"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["design", "tender"],
+      "additionalProperties": false
+    },
     "schema_version": {
       "const": 1
     },
@@ -395,6 +1034,21 @@
           },
           "superseded_by": {
             "$ref": "#/$defs/id"
+          },
+          "register_only": {
+            "const": true
+          },
+          "title_ar": {
+            "$ref": "#/$defs/text"
+          },
+          "system": {
+            "$ref": "#/$defs/id"
+          },
+          "drawing_type": {
+            "enum": ["concept", "schematic", "detailed_design", "ifc", "shop_drawing", "as_built"]
+          },
+          "sheet": {
+            "type": ["string", "null"]
           }
         },
         "required": [
@@ -427,6 +1081,9 @@
             "enum": ["MAS", "shop_drawing", "MS", "RAMS"]
           },
           "title": {
+            "$ref": "#/$defs/text"
+          },
+          "title_ar": {
             "$ref": "#/$defs/text"
           },
           "status": {
@@ -490,6 +1147,47 @@
           },
           "resubmission_blocked": {
             "type": "boolean"
+          },
+          "register_only": {
+            "const": true
+          },
+          "discipline": {
+            "enum": ["ARC", "STR", "MEP", "ELV"]
+          },
+          "sheet": {
+            "type": ["string", "null"]
+          },
+          "answered_day": {
+            "$ref": "#/$defs/day"
+          },
+          "review_comment": {
+            "$ref": "#/$defs/text"
+          },
+          "superseded_revisions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "revision": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "review_code": {
+                  "enum": ["C", "D"]
+                },
+                "submitted_day": {
+                  "$ref": "#/$defs/day"
+                },
+                "answered_day": {
+                  "$ref": "#/$defs/day"
+                },
+                "comment": {
+                  "$ref": "#/$defs/text"
+                }
+              },
+              "required": ["revision", "review_code", "submitted_day", "answered_day", "comment"],
+              "additionalProperties": false
+            }
           }
         },
         "required": [
@@ -517,6 +1215,45 @@
       "items": {
         "type": "object",
         "properties": {
+          "discipline": {
+            "enum": [
+              "architecture",
+              "structure",
+              "mechanical",
+              "electrical",
+              "plumbing",
+              "fire",
+              "elv",
+              "facade",
+              "civil"
+            ]
+          },
+          "place": {
+            "$ref": "#/$defs/text"
+          },
+          "place_ar": {
+            "$ref": "#/$defs/text"
+          },
+          "drawing": {
+            "type": ["string", "null"]
+          },
+          "subject_ar": {
+            "$ref": "#/$defs/text"
+          },
+          "question": {
+            "$ref": "#/$defs/text"
+          },
+          "question_ar": {
+            "$ref": "#/$defs/text"
+          },
+          "answer": {
+            "type": ["string", "null"],
+            "maxLength": 300
+          },
+          "answer_ar": {
+            "type": ["string", "null"],
+            "maxLength": 300
+          },
           "id": {
             "$ref": "#/$defs/id"
           },
@@ -584,7 +1321,12 @@
       "items": {
         "type": "object",
         "properties": {
-          "inspection": { "type": "string" },
+          "title_ar": {
+            "$ref": "#/$defs/text"
+          },
+          "inspection": {
+            "type": "string"
+          },
           "id": {
             "$ref": "#/$defs/id"
           },
@@ -1244,7 +1986,9 @@
           "items": {
             "type": "object",
             "properties": {
-              "activity": { "type": "string" },
+              "activity": {
+                "type": "string"
+              },
               "id": {
                 "$ref": "#/$defs/id"
               },
@@ -2127,6 +2871,72 @@
               "id": {
                 "$ref": "#/$defs/id"
               },
+              "name_ar": {
+                "$ref": "#/$defs/text"
+              },
+              "floor": {
+                "enum": [
+                  "B1",
+                  "GF",
+                  "P1",
+                  "L1",
+                  "L2",
+                  "L3",
+                  "L4",
+                  "L5",
+                  "L6",
+                  "L7",
+                  "L8",
+                  "L9",
+                  "L10",
+                  "RF",
+                  "ALL"
+                ]
+              },
+              "trade": {
+                "enum": [
+                  "enabling",
+                  "piling",
+                  "concrete",
+                  "waterproofing",
+                  "facade",
+                  "masonry",
+                  "plaster",
+                  "plumbing",
+                  "hvac",
+                  "electrical",
+                  "fire",
+                  "lifts",
+                  "ceilings",
+                  "elv",
+                  "tiling",
+                  "joinery",
+                  "painting",
+                  "external",
+                  "commissioning"
+                ]
+              },
+              "predecessors": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["activity", "type", "lag_days"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "activity": {
+                      "$ref": "#/$defs/id"
+                    },
+                    "type": {
+                      "enum": ["FS", "SS", "FF"]
+                    },
+                    "lag_days": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 400
+                    }
+                  }
+                }
+              },
               "wbs_code": {
                 "type": "string",
                 "pattern": "^[A-Z]{3}\\.\\d{2}$"
@@ -2168,6 +2978,10 @@
             },
             "required": [
               "id",
+              "name_ar",
+              "floor",
+              "trade",
+              "predecessors",
               "wbs_code",
               "work_package",
               "name",
@@ -2544,6 +3358,9 @@
               "provider_company": {
                 "$ref": "#/$defs/id"
               },
+              "title_ar": {
+                "type": "string"
+              },
               "activity": {
                 "$ref": "#/$defs/id"
               },
@@ -2697,6 +3514,12 @@
               "late_effect_text": {
                 "$ref": "#/$defs/text"
               },
+              "title_ar": {
+                "type": "string"
+              },
+              "late_effect_text_ar": {
+                "type": "string"
+              },
               "overdue_since_day": {
                 "$ref": "#/$defs/day_or_null"
               },
@@ -2712,6 +3535,12 @@
                       "type": "integer",
                       "minimum": 1,
                       "maximum": 10
+                    },
+                    "label_ar": {
+                      "type": "string"
+                    },
+                    "swatch": {
+                      "type": "string"
                     },
                     "label": {
                       "$ref": "#/$defs/text"
@@ -3350,6 +4179,16 @@
               "title": {
                 "$ref": "#/$defs/text"
               },
+              "title_ar": {
+                "$ref": "#/$defs/text"
+              },
+              "members": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/id"
+                },
+                "minItems": 1
+              },
               "messages": {
                 "type": "array",
                 "items": {
@@ -3366,15 +4205,37 @@
                     },
                     "body": {
                       "$ref": "#/$defs/text"
+                    },
+                    "at": {
+                      "$ref": "#/$defs/text"
+                    },
+                    "attachments": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/text"
+                      },
+                      "minItems": 1
+                    },
+                    "task": {
+                      "$ref": "#/$defs/text"
                     }
                   },
-                  "required": ["id", "author", "sent_day", "body"],
+                  "required": ["id", "author", "sent_day", "at", "body"],
                   "additionalProperties": false
                 },
                 "minItems": 1
               }
             },
-            "required": ["id", "kind", "scope", "record", "title", "messages"],
+            "required": [
+              "id",
+              "kind",
+              "scope",
+              "record",
+              "title",
+              "title_ar",
+              "members",
+              "messages"
+            ],
             "additionalProperties": false
           },
           "minItems": 1
@@ -3391,6 +4252,9 @@
                 "enum": ["channel"]
               },
               "name": {
+                "$ref": "#/$defs/text"
+              },
+              "name_ar": {
                 "$ref": "#/$defs/text"
               },
               "started_by": {
@@ -3433,9 +4297,22 @@
                     },
                     "body": {
                       "$ref": "#/$defs/text"
+                    },
+                    "at": {
+                      "$ref": "#/$defs/text"
+                    },
+                    "attachments": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/text"
+                      },
+                      "minItems": 1
+                    },
+                    "task": {
+                      "$ref": "#/$defs/text"
                     }
                   },
-                  "required": ["id", "author", "sent_day", "body"],
+                  "required": ["id", "author", "sent_day", "at", "body"],
                   "additionalProperties": false
                 },
                 "minItems": 1
@@ -3445,6 +4322,7 @@
               "id",
               "kind",
               "name",
+              "name_ar",
               "started_by",
               "membership_rule",
               "members",
@@ -3457,6 +4335,323 @@
       },
       "required": ["reach_rule", "threads", "channels"],
       "additionalProperties": false
+    },
+    "provisional_daily_reports": {
+      "type": "object",
+      "required": ["site_hours", "on_site", "equipment", "reports"],
+      "additionalProperties": false,
+      "properties": {
+        "on_site": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["company", "deployed", "present"],
+            "additionalProperties": false,
+            "properties": {
+              "company": {
+                "$ref": "#/$defs/id"
+              },
+              "deployed": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 500
+              },
+              "present": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 500
+              }
+            }
+          }
+        },
+        "site_hours": {
+          "type": "object",
+          "required": ["start", "end"],
+          "additionalProperties": false,
+          "properties": {
+            "start": {
+              "type": "string",
+              "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+            },
+            "end": {
+              "type": "string",
+              "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+            }
+          }
+        },
+        "equipment": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "kind",
+              "name",
+              "name_ar",
+              "tag",
+              "owner_company",
+              "certificate_number",
+              "inspected_day",
+              "certificate_expiry_day",
+              "state"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "kind": {
+                "enum": [
+                  "tower_crane",
+                  "passenger_hoist",
+                  "mobile_crane",
+                  "concrete_pump",
+                  "generator",
+                  "mewp",
+                  "forklift",
+                  "dewatering_pump"
+                ]
+              },
+              "name": {
+                "$ref": "#/$defs/text"
+              },
+              "name_ar": {
+                "$ref": "#/$defs/text"
+              },
+              "tag": {
+                "$ref": "#/$defs/text"
+              },
+              "owner_company": {
+                "$ref": "#/$defs/id"
+              },
+              "certificate_number": {
+                "type": "string",
+                "pattern": "^999-EQC-\\d{4}$"
+              },
+              "inspected_day": {
+                "$ref": "#/$defs/day"
+              },
+              "certificate_expiry_day": {
+                "$ref": "#/$defs/day"
+              },
+              "state": {
+                "enum": ["in_service", "stood_down"]
+              }
+            }
+          }
+        },
+        "reports": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "number",
+              "day",
+              "status",
+              "prepared_by",
+              "decided_by",
+              "return_note",
+              "return_note_ar",
+              "sketch",
+              "safety_note",
+              "safety_note_ar",
+              "manpower",
+              "equipment",
+              "work",
+              "deliveries",
+              "visitors",
+              "delays"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "number": {
+                "type": "string",
+                "pattern": "^DSR-LH-\\d{4}$"
+              },
+              "day": {
+                "$ref": "#/$defs/day"
+              },
+              "status": {
+                "enum": ["submitted", "returned", "approved"]
+              },
+              "prepared_by": {
+                "$ref": "#/$defs/id"
+              },
+              "decided_by": {
+                "type": ["string", "null"]
+              },
+              "return_note": {
+                "type": ["string", "null"]
+              },
+              "return_note_ar": {
+                "type": ["string", "null"]
+              },
+              "sketch": {
+                "enum": ["facade", "masonry", "services", "ceiling", "wind"]
+              },
+              "safety_note": {
+                "$ref": "#/$defs/text"
+              },
+              "safety_note_ar": {
+                "$ref": "#/$defs/text"
+              },
+              "manpower": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["company", "trade", "count"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "company": {
+                      "$ref": "#/$defs/id"
+                    },
+                    "trade": {
+                      "$ref": "#/$defs/text"
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 500
+                    }
+                  }
+                }
+              },
+              "equipment": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["equipment", "state", "hours"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "equipment": {
+                      "$ref": "#/$defs/id"
+                    },
+                    "state": {
+                      "enum": ["worked", "stood_down"]
+                    },
+                    "hours": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 24
+                    }
+                  }
+                }
+              },
+              "work": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["activity", "floor", "note", "note_ar"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "activity": {
+                      "$ref": "#/$defs/id"
+                    },
+                    "floor": {
+                      "enum": [
+                        "B1",
+                        "GF",
+                        "P1",
+                        "L1",
+                        "L2",
+                        "L3",
+                        "L4",
+                        "L5",
+                        "L6",
+                        "L7",
+                        "L8",
+                        "L9",
+                        "L10",
+                        "RF",
+                        "ALL"
+                      ]
+                    },
+                    "note": {
+                      "$ref": "#/$defs/text"
+                    },
+                    "note_ar": {
+                      "$ref": "#/$defs/text"
+                    }
+                  }
+                }
+              },
+              "deliveries": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["delivery", "note", "note_ar"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "delivery": {
+                      "type": ["string", "null"]
+                    },
+                    "note": {
+                      "$ref": "#/$defs/text"
+                    },
+                    "note_ar": {
+                      "$ref": "#/$defs/text"
+                    }
+                  }
+                }
+              },
+              "visitors": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["company", "role", "role_ar", "purpose", "purpose_ar"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "company": {
+                      "$ref": "#/$defs/id"
+                    },
+                    "role": {
+                      "$ref": "#/$defs/text"
+                    },
+                    "role_ar": {
+                      "$ref": "#/$defs/text"
+                    },
+                    "purpose": {
+                      "$ref": "#/$defs/text"
+                    },
+                    "purpose_ar": {
+                      "$ref": "#/$defs/text"
+                    }
+                  }
+                }
+              },
+              "delays": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["cause", "hours", "blocker", "note", "note_ar"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "cause": {
+                      "enum": ["weather", "material", "inspection", "design", "access"]
+                    },
+                    "hours": {
+                      "type": ["number", "null"]
+                    },
+                    "blocker": {
+                      "type": ["string", "null"]
+                    },
+                    "note": {
+                      "$ref": "#/$defs/text"
+                    },
+                    "note_ar": {
+                      "$ref": "#/$defs/text"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     },
     "provisional_site_weather": {
       "type": "object",
@@ -3474,12 +4669,25 @@
           "required": ["submit_due_time", "overdue_alert_time"],
           "additionalProperties": false,
           "properties": {
-            "submit_due_time": { "type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$" },
-            "overdue_alert_time": { "type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$" }
+            "submit_due_time": {
+              "type": "string",
+              "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+            },
+            "overdue_alert_time": {
+              "type": "string",
+              "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+            }
           }
         },
-        "station_id": { "type": "string", "pattern": "^[A-Za-z0-9_.-]{1,64}$" },
-        "distance_to_site_m": { "type": "integer", "minimum": 0, "maximum": 500000 },
+        "station_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]{1,64}$"
+        },
+        "distance_to_site_m": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 500000
+        },
         "manual_entries": {
           "type": "array",
           "minItems": 1,
@@ -3495,16 +4703,36 @@
             ],
             "additionalProperties": false,
             "properties": {
-              "day": { "$ref": "#/$defs/day" },
-              "temperature_max_c": { "type": "number", "minimum": -20, "maximum": 65 },
-              "humidity_max_pct": { "type": "number", "minimum": 0, "maximum": 100 },
-              "wind_max_kmh": { "type": "number", "minimum": 0, "maximum": 300 },
+              "day": {
+                "$ref": "#/$defs/day"
+              },
+              "temperature_max_c": {
+                "type": "number",
+                "minimum": -20,
+                "maximum": 65
+              },
+              "humidity_max_pct": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "wind_max_kmh": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 300
+              },
               "events": {
                 "type": "array",
                 "uniqueItems": true,
-                "items": { "enum": ["rain", "sandstorm", "fog", "thunderstorm"] }
+                "items": {
+                  "enum": ["rain", "sandstorm", "fog", "thunderstorm"]
+                }
               },
-              "reason": { "type": "string", "minLength": 1, "maxLength": 500 }
+              "reason": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              }
             }
           }
         },
@@ -3525,17 +4753,44 @@
             ],
             "additionalProperties": false,
             "properties": {
-              "day": { "$ref": "#/$defs/day" },
-              "site_time": { "type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$" },
-              "temperature_c": { "type": "number", "minimum": -20, "maximum": 65 },
-              "humidity_pct": { "type": "number", "minimum": 0, "maximum": 100 },
-              "wind_speed_kmh": { "type": "number", "minimum": 0, "maximum": 300 },
-              "visibility_m": { "type": "integer", "minimum": 0, "maximum": 100000 },
-              "rain_mm": { "type": "number", "minimum": 0, "maximum": 500 },
+              "day": {
+                "$ref": "#/$defs/day"
+              },
+              "site_time": {
+                "type": "string",
+                "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+              },
+              "temperature_c": {
+                "type": "number",
+                "minimum": -20,
+                "maximum": 65
+              },
+              "humidity_pct": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "wind_speed_kmh": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 300
+              },
+              "visibility_m": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000
+              },
+              "rain_mm": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 500
+              },
               "events": {
                 "type": "array",
                 "uniqueItems": true,
-                "items": { "enum": ["rain", "sandstorm", "fog", "thunderstorm"] }
+                "items": {
+                  "enum": ["rain", "sandstorm", "fog", "thunderstorm"]
+                }
               }
             }
           }
@@ -3761,6 +5016,31 @@
         }
       },
       "required": ["rows"],
+      "additionalProperties": false
+    },
+    "provisional_showcase_people": {
+      "type": "object",
+      "properties": {
+        "camps": {
+          "type": "array"
+        },
+        "trades": {
+          "type": "array"
+        },
+        "workers": {
+          "type": "array"
+        },
+        "staff": {
+          "type": "array"
+        },
+        "trainings": {
+          "type": "array"
+        },
+        "pro_requests": {
+          "type": "array"
+        }
+      },
+      "required": ["camps", "trades", "workers", "staff", "trainings", "pro_requests"],
       "additionalProperties": false
     },
     "provisional_emergency": {
@@ -4031,6 +5311,25 @@
           "items": {
             "type": "object",
             "properties": {
+              "receipts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "company": {
+                      "$ref": "#/$defs/id"
+                    },
+                    "received_by": {
+                      "$ref": "#/$defs/id_or_null"
+                    },
+                    "received_day": {
+                      "$ref": "#/$defs/day_or_null"
+                    }
+                  },
+                  "required": ["company", "received_by", "received_day"],
+                  "additionalProperties": false
+                }
+              },
               "id": {
                 "$ref": "#/$defs/id"
               },
@@ -4700,12 +5999,1314 @@
         "additionalProperties": false
       },
       "minItems": 1
+    },
+    "provisional_quality_register": {
+      "type": "object",
+      "properties": {
+        "checklists": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "name_ar": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "text": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    },
+                    "text_ar": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    }
+                  },
+                  "required": ["text", "text_ar"],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": ["id", "name", "name_ar", "items"],
+            "additionalProperties": false
+          }
+        },
+        "inspections": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "number": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "kind": {
+                "enum": ["work", "material"]
+              },
+              "trade": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "title_ar": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "status": {
+                "enum": ["submitted", "scheduled", "inspected", "closed"]
+              },
+              "outcome": {
+                "enum": ["pass", "pass_with_comments", "fail", null]
+              },
+              "booked_time": {
+                "type": ["string", "null"],
+                "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+              },
+              "requested_day": {
+                "type": "integer"
+              },
+              "scheduled_day": {
+                "type": ["integer", "null"]
+              },
+              "requested_by": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "inspector": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "company": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "work_package": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "floor": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "zone": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "zone_ar": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "drawing": {
+                "type": ["string", "null"],
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "checklist": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "failed_items": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                }
+              },
+              "comment": {
+                "type": ["string", "null"],
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "comment_ar": {
+                "type": ["string", "null"],
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "material": {
+                "type": ["string", "null"],
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "material_ar": {
+                "type": ["string", "null"],
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "supplier_company": {
+                "type": ["string", "null"],
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "delivery": {
+                "type": ["string", "null"],
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "delivery_note_no": {
+                "type": ["string", "null"],
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "quantity": {
+                "type": ["integer", "null"]
+              },
+              "unit": {
+                "type": ["string", "null"],
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "submittal": {
+                "type": ["string", "null"],
+                "minLength": 1,
+                "maxLength": 300
+              }
+            },
+            "required": [
+              "id",
+              "number",
+              "kind",
+              "trade",
+              "title",
+              "title_ar",
+              "status",
+              "outcome",
+              "requested_day",
+              "booked_time",
+              "scheduled_day",
+              "requested_by",
+              "inspector",
+              "company",
+              "work_package",
+              "floor",
+              "zone",
+              "zone_ar",
+              "drawing",
+              "checklist",
+              "failed_items",
+              "comment",
+              "comment_ar",
+              "material",
+              "material_ar",
+              "supplier_company",
+              "delivery",
+              "delivery_note_no",
+              "quantity",
+              "unit",
+              "submittal"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "existing": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "inspection": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "trade": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "title_ar": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "company": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "work_package": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "booked_time": {
+                "type": ["string", "null"],
+                "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+              },
+              "requested_day": {
+                "type": "integer"
+              },
+              "floor": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "zone": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "zone_ar": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "drawing": {
+                "type": ["string", "null"],
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "checklist": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "failed_items": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                }
+              },
+              "comment": {
+                "type": ["string", "null"],
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "comment_ar": {
+                "type": ["string", "null"],
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "material": {
+                "type": ["string", "null"],
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "material_ar": {
+                "type": ["string", "null"],
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "supplier_company": {
+                "type": ["string", "null"],
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "delivery": {
+                "type": ["string", "null"],
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "delivery_note_no": {
+                "type": ["string", "null"],
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "quantity": {
+                "type": ["integer", "null"]
+              },
+              "unit": {
+                "type": ["string", "null"],
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "submittal": {
+                "type": ["string", "null"],
+                "minLength": 1,
+                "maxLength": 300
+              }
+            },
+            "required": [
+              "inspection",
+              "trade",
+              "title_ar",
+              "company",
+              "work_package",
+              "requested_day",
+              "booked_time",
+              "floor",
+              "zone",
+              "zone_ar",
+              "drawing",
+              "checklist",
+              "failed_items",
+              "comment",
+              "comment_ar",
+              "material",
+              "material_ar",
+              "supplier_company",
+              "delivery",
+              "delivery_note_no",
+              "quantity",
+              "unit",
+              "submittal"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "ncr_details": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "ncr": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "title_ar": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "description_ar": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "location_ar": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "cause": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "cause_ar": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "correction": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "correction_ar": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "prevention": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "prevention_ar": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "sketch": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "drawing": {
+                "type": ["string", "null"],
+                "minLength": 1,
+                "maxLength": 300
+              }
+            },
+            "required": [
+              "ncr",
+              "title",
+              "title_ar",
+              "description_ar",
+              "location_ar",
+              "cause",
+              "cause_ar",
+              "correction",
+              "correction_ar",
+              "prevention",
+              "prevention_ar",
+              "sketch",
+              "drawing"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "rooms": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "name_ar": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "x": {
+                "type": "integer"
+              },
+              "y": {
+                "type": "integer"
+              },
+              "w": {
+                "type": "integer"
+              },
+              "h": {
+                "type": "integer"
+              }
+            },
+            "required": ["id", "name", "name_ar", "x", "y", "w", "h"],
+            "additionalProperties": false
+          }
+        },
+        "pours": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "ref": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "element": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "element_ar": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "floor": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "grade": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "required_mpa": {
+                "type": "integer"
+              },
+              "cast_day": {
+                "type": "integer"
+              },
+              "volume_m3": {
+                "type": "integer"
+              },
+              "lab_company": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "results_7": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              },
+              "results_28": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              },
+              "ncr": {
+                "type": ["string", "null"],
+                "minLength": 1,
+                "maxLength": 300
+              }
+            },
+            "required": [
+              "id",
+              "ref",
+              "element",
+              "element_ar",
+              "floor",
+              "grade",
+              "required_mpa",
+              "cast_day",
+              "volume_m3",
+              "lab_company",
+              "results_7",
+              "results_28",
+              "ncr"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "snags": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "ref": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "title_ar": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "trade": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "company": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "floor": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "room": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "x": {
+                "type": "integer"
+              },
+              "y": {
+                "type": "integer"
+              },
+              "priority": {
+                "type": "integer"
+              },
+              "status": {
+                "enum": ["open", "assigned", "rectified", "verified", "accepted"]
+              },
+              "logged_day": {
+                "type": "integer"
+              },
+              "due_day": {
+                "type": "integer"
+              },
+              "logged_by": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              }
+            },
+            "required": [
+              "id",
+              "ref",
+              "title",
+              "title_ar",
+              "trade",
+              "company",
+              "floor",
+              "room",
+              "x",
+              "y",
+              "priority",
+              "status",
+              "logged_day",
+              "due_day",
+              "logged_by"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "checklists",
+        "inspections",
+        "existing",
+        "ncr_details",
+        "rooms",
+        "pours",
+        "snags"
+      ],
+      "additionalProperties": false
+    },
+    "provisional_safety": {
+      "type": "object",
+      "properties": {
+        "records": {
+          "type": "object",
+          "properties": {
+            "last_lost_time_day": {
+              "type": "integer"
+            },
+            "hours_since_lost_time": {
+              "type": "integer"
+            },
+            "hours_this_month": {
+              "type": "integer"
+            },
+            "midday": {
+              "type": "object",
+              "properties": {
+                "window_start": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 300
+                },
+                "window_end": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 300
+                },
+                "ban_start": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 300
+                },
+                "ban_end": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 300
+                },
+                "season_year_offset": {
+                  "type": "integer"
+                },
+                "days_checked": {
+                  "type": "integer"
+                },
+                "alerts": {
+                  "type": "integer"
+                },
+                "exemptions": {
+                  "type": "integer"
+                },
+                "exemption_reason": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 500
+                },
+                "exemption_reason_ar": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 500
+                }
+              },
+              "required": [
+                "window_start",
+                "window_end",
+                "ban_start",
+                "ban_end",
+                "season_year_offset",
+                "days_checked",
+                "alerts",
+                "exemptions",
+                "exemption_reason",
+                "exemption_reason_ar"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": ["last_lost_time_day", "hours_since_lost_time", "hours_this_month", "midday"],
+          "additionalProperties": false
+        },
+        "hazards": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "name_ar": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              }
+            },
+            "required": ["id", "name", "name_ar"],
+            "additionalProperties": false
+          }
+        },
+        "controls": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "name_ar": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              }
+            },
+            "required": ["id", "name", "name_ar"],
+            "additionalProperties": false
+          }
+        },
+        "permits": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "ref": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "type": {
+                "enum": [
+                  "hot_works",
+                  "confined_space",
+                  "work_at_height",
+                  "deep_excavation",
+                  "lifting",
+                  "live_electrical"
+                ]
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "title_ar": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "floor": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "zone": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "zone_ar": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "company": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "requested_by": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "issued_by": {
+                "type": ["string", "null"],
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "status": {
+                "enum": ["requested", "active", "suspended", "rejected", "closed"]
+              },
+              "start_day": {
+                "type": "integer"
+              },
+              "start_time": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "valid_hours": {
+                "type": "integer"
+              },
+              "hazards": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 300
+                }
+              },
+              "controls": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 300
+                }
+              },
+              "team": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "role": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 300
+                    },
+                    "trade": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 300
+                    },
+                    "count": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": ["role", "trade", "count"],
+                  "additionalProperties": false
+                }
+              },
+              "note": {
+                "type": ["string", "null"],
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "note_ar": {
+                "type": ["string", "null"],
+                "minLength": 1,
+                "maxLength": 500
+              }
+            },
+            "required": [
+              "id",
+              "ref",
+              "type",
+              "title",
+              "title_ar",
+              "floor",
+              "zone",
+              "zone_ar",
+              "company",
+              "requested_by",
+              "issued_by",
+              "status",
+              "start_day",
+              "start_time",
+              "valid_hours",
+              "hazards",
+              "controls",
+              "team",
+              "note",
+              "note_ar"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "toolbox_talks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "ref": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "topic": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "topic_ar": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "day": {
+                "type": "integer"
+              },
+              "floor": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "zone": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "zone_ar": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "presenter": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "company": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "language": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "attendees": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "id",
+              "ref",
+              "topic",
+              "topic_ar",
+              "day",
+              "floor",
+              "zone",
+              "zone_ar",
+              "presenter",
+              "company",
+              "language",
+              "attendees"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "observations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "ref": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "type": {
+                "enum": ["unsafe_act", "unsafe_condition", "good_practice"]
+              },
+              "risk": {
+                "enum": ["low", "medium", "high", null]
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "title_ar": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "floor": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "zone": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "zone_ar": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "raised_by": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "assignee": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "raised_day": {
+                "type": "integer"
+              },
+              "due_day": {
+                "type": "integer"
+              },
+              "status": {
+                "enum": ["open", "assigned", "closed"]
+              },
+              "action": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "action_ar": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "sketch": {
+                "type": ["string", "null"],
+                "minLength": 1,
+                "maxLength": 300
+              }
+            },
+            "required": [
+              "id",
+              "ref",
+              "type",
+              "risk",
+              "title",
+              "title_ar",
+              "floor",
+              "zone",
+              "zone_ar",
+              "raised_by",
+              "assignee",
+              "raised_day",
+              "due_day",
+              "status",
+              "action",
+              "action_ar",
+              "sketch"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "incidents": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "ref": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "class": {
+                "enum": ["near_miss", "first_aid", "medical_treatment"]
+              },
+              "potential_severity": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "title_ar": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "day": {
+                "type": "integer"
+              },
+              "time": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "floor": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "zone": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "zone_ar": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "company": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "summary": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "summary_ar": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "status": {
+                "enum": ["actions_open", "closed"]
+              },
+              "actions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 300
+                    },
+                    "text": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    },
+                    "text_ar": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    },
+                    "owner": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 300
+                    },
+                    "due_day": {
+                      "type": "integer"
+                    },
+                    "done_day": {
+                      "type": ["integer", "null"]
+                    }
+                  },
+                  "required": ["type", "text", "text_ar", "owner", "due_day", "done_day"],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "id",
+              "ref",
+              "class",
+              "potential_severity",
+              "title",
+              "title_ar",
+              "day",
+              "time",
+              "floor",
+              "zone",
+              "zone_ar",
+              "company",
+              "summary",
+              "summary_ar",
+              "status",
+              "actions"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "records",
+        "hazards",
+        "controls",
+        "permits",
+        "toolbox_talks",
+        "observations",
+        "incidents"
+      ],
+      "additionalProperties": false
     }
   },
   "$defs": {
     "meeting": {
       "type": "object",
       "properties": {
+        "title_ar": {
+          "$ref": "#/$defs/text"
+        },
         "id": {
           "$ref": "#/$defs/id"
         },

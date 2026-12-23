@@ -24,7 +24,8 @@ export function Card({
     <Container
       aria-labelledby={title ? titleId : undefined}
       className={cx(
-        'rounded-card border border-card-line bg-surface px-4 py-4 text-text shadow-elev-1 md:px-6',
+        // A section of the ground, under a hairline: not a box.
+        'border-t border-card-line pt-4 pb-2 text-text',
         className,
       )}
     >

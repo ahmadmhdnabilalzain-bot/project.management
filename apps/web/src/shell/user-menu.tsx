@@ -6,7 +6,6 @@ import { useChooseOrganisation } from '../features/auth/use-choose-organisation'
 import { useSession } from '../features/auth/use-session';
 import { ThemeSwitch } from '../theme/theme-switch';
 import { Avatar } from './avatar';
-import { LanguageSwitch } from './language-switch';
 import { useShownProject } from './projects';
 import { SelectedMark } from './selected-mark';
 
@@ -94,10 +93,6 @@ export function UserMenu() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs text-text-muted">{t('userMenu.theme')}</span>
               <ThemeSwitch />
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs text-text-muted">{t('userMenu.language')}</span>
-              <LanguageSwitch />
             </div>
           </div>
           <button
