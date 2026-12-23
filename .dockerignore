@@ -36,6 +36,8 @@ scripts
 infra/docker/docker-compose.yml
 infra/docker/postgres
 infra/neon
+!infra/neon/01-app-roles.sql
+!infra/neon/02-keycloak-role.sql
 *.md
 !packages/**/README.md
 # Keeps the client folder in the context when it holds only its guide (the master).

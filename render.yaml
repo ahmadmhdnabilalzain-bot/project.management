@@ -28,9 +28,10 @@
 # Validated against Render's published JSON Schema (https://render.com/schema/render.yaml.json);
 # the exact command is in the runbook.
 
-# The project `mubinflow-project-management` and its environment `demo` already exist.
+# The project `mubinflow-projects` already exists. scripts/demo/render_up.py makes what this file
+# describes through Render's API; no Blueprint has to be created in the Dashboard.
 projects:
-  - name: mubinflow-project-management
+  - name: mubinflow-projects
     environments:
       - name: demo
         # ------------------------------------------------------------------- Database
@@ -305,7 +306,7 @@ projects:
             image:
               url: gotenberg/gotenberg:9.14.0@sha256:8edd96f0388e01c5f6b1ea84fe53d5f98abcd68a444030260004551f84433cf9
             region: frankfurt
-            plan: 1c-2g
+            plan: 0.5c-512mb
             envVars:
               - key: GOTENBERG_API_BASIC_AUTH_USERNAME
                 value: renderer
@@ -455,6 +456,21 @@ projects:
               # https://<web host>: the only origin whose pages may read or write files.
               - key: MINIO_API_CORS_ALLOW_ORIGIN
                 sync: false
+
+          # ---------------------------------------------------------------- Database jobs
+          # psql and the demo's database scripts, for the one-off jobs of scripts/demo/demo.py. It only
+          # sleeps. The owner's address is set on it for the moment a job is made, and not otherwise.
+          - type: worker
+            name: pm-demo-admin
+            runtime: docker
+            region: frankfurt
+            plan: 0.5c-512mb
+            dockerfilePath: ./infra/render/admin/Dockerfile
+            dockerContext: .
+            autoDeployTrigger: 'off'
+            envVars:
+              - key: DEPLOYMENT_PROFILE
+                value: demo
 
           # ----------------------------------------------------------------- Queue and sessions
           # Valkey as two private services of the image the tests use, so that they pause with the

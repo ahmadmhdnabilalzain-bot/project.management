@@ -140,13 +140,13 @@ written to the audit log.
 ## Other apps in the same accounts
 
 The Render workspace and the Neon account may hold other apps. Do nothing outside the Render
-project `mubinflow-project-management`, environment `demo`, and the Neon project `pm-demo`.
+project `mubinflow-projects`, environment `demo`, and the Neon project `pm-demo`.
 `scripts/demo/demo.py` names them and refuses anything else; in the consoles, read the project's
 name before every change and every deletion.
 
 ## Prerequisites
 
-Nothing new is opened: the Render workspace, its empty project `mubinflow-project-management`
+Nothing new is opened: the Render workspace, its empty project `mubinflow-projects`
 with the environment `demo`, and the owner's Neon account exist. A person has to approve the
 spending first.
 
@@ -468,7 +468,7 @@ Expected: `OK: render.yaml is valid (9 resources: ...)`.
 
 In the Render Dashboard: **New** > **Blueprint**, pick the repository and branch
 `main`, and keep the file path `render.yaml`. The file names the project
-`mubinflow-project-management` and its environment `demo`; check that the preview puts the
+`mubinflow-projects` and its environment `demo`; check that the preview puts the
 services there and offers no second project of the same name (not tried). Render lists the nine resources and
 prompts for every `sync: false` value (they are asked only now, at creation). **From this
 click on, Render charges.** To spread the cost over less time, have every value ready first.
@@ -1010,7 +1010,7 @@ database awake and billed. Keep the demo; delete it only when there will be no m
 leave **no cost at all**, delete everything. Only inside our two projects:
 
 - [ ] Render: the Blueprint. Deleting a Blueprint alone leaves its services running.
-- [ ] Render, project `mubinflow-project-management`, environment `demo`: `pm-demo-web`
+- [ ] Render, project `mubinflow-projects`, environment `demo`: `pm-demo-web`
 - [ ] `pm-demo-auth`
 - [ ] `pm-demo-api`
 - [ ] `pm-demo-worker`
