@@ -24,7 +24,16 @@ concurrency:
 
 jobs:
   story:
-    name: demo-story
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The first demo story, then the hosted demo's one-click entry (L-080).
+          - name: demo-story
+            command: test
+          - name: demo-entry
+            command: demo-test
     runs-on: ubuntu-latest
     # Image builds, then the story, which waits five minutes on purpose for a sign-in to grow old.
     timeout-minutes: 35
@@ -44,12 +53,12 @@ jobs:
       - name: Install Playwright Chromium and system dependencies
         run: pnpm --filter @pm/web exec playwright install --with-deps chromium
       - name: Start the product and walk the story
-        run: python3 scripts/story/run.py test
+        run: python3 scripts/story/run.py ${{ matrix.command }}
       - name: Upload screenshots and the logs of the product
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: demo-story-report
+          name: ${{ matrix.name }}-report
           # Never .story/env, which holds the passwords of the run.
           path: |
             .story/results/

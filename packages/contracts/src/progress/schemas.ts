@@ -85,7 +85,13 @@ export const progressFiguresSchema = z.object({
 });
 export type ProgressFigures = z.infer<typeof progressFiguresSchema>;
 
-const nodeName = { wbsNodeId: z.uuid(), code: z.string(), name: z.string() };
+const nodeName = {
+  wbsNodeId: z.uuid(),
+  code: z.string(),
+  /** The name as written, and the Arabic one where the node has it. Never translated by machine. */
+  name: z.string(),
+  nameAr: z.string().nullable(),
+};
 
 export const progressOverviewSchema = z.object({
   asOf: z.iso.date(),

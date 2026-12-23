@@ -1,0 +1,39 @@
+# The hosted demo is behind a private link: without its key everything answers 404.
+# Copied into the web image only when it is built with EDGE_GATE=demo (apps/web/Dockerfile).
+#
+#   DEMO_ACCESS_KEY   the key in the link; change it with `python3 scripts/demo/demo.py key`
+#   DEMO_AUTH_ORIGIN  https://<sign-in host>, which has a gate of its own (Caddyfile.auth)
+
+# No key set: closed, not open.
+@nokey expression `{env.DEMO_ACCESS_KEY} == ""`
+handle @nokey {
+	respond "Not found" 404
+}
+
+# The link itself: remember the key, then let the sign-in host remember it too. Both redirects
+# take the key out of the address bar.
+@enter query key={$DEMO_ACCESS_KEY}
+handle @enter {
+	header Set-Cookie "pm_demo_key={$DEMO_ACCESS_KEY}; Path=/; Max-Age=604800; HttpOnly; Secure; SameSite=Lax"
+	header Cache-Control "no-store"
+	header Referrer-Policy "no-referrer"
+	redir {$DEMO_AUTH_ORIGIN}/.well-known/pm-demo-enter?key={$DEMO_ACCESS_KEY} 303
+}
+
+@locked expression `{http.request.cookie.pm_demo_key} != {env.DEMO_ACCESS_KEY}`
+handle @locked {
+	respond "Not found" 404
+}
+
+# Signing out leads back to the cards, not to a page with a button.
+handle /signed-out* {
+	header Cache-Control "no-store"
+	redir * /api/auth/login?return_to=%2F&fresh=1 303
+}
+
+# Whoever has just chosen a person arrives at `/`, which belongs to no project and so has little
+# to show. The demo has one project (infra/render/demo/seed.sql): its start page is the start.
+handle / {
+	header Cache-Control "no-store"
+	redir * /projects/20000000-0000-4000-8000-000000000001 302
+}

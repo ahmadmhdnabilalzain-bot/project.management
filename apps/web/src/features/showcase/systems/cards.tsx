@@ -137,6 +137,7 @@ export function About({
                     ) : (
                       <Link
                         to={`/projects/${encodeURIComponent(projectId)}/document-control/submittals`}
+                        search={{ view: 'all' }}
                         className="text-accent-text underline"
                       >
                         <bdi dir="ltr">{number}</bdi>

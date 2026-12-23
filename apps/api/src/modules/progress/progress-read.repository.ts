@@ -121,6 +121,7 @@ export class ProgressReadRepository {
         code: wbsNodes.code,
         sortOrder: wbsNodes.sortOrder,
         name: wbsNodes.nameEn,
+        nameAr: wbsNodes.nameAr,
       })
       .from(wbsNodes)
       .where(and(eq(wbsNodes.projectId, projectId), isNull(wbsNodes.deletedAt)));

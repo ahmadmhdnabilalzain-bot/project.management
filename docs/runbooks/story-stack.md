@@ -40,6 +40,13 @@ The services share the host network, so the ports 10000, 10443, 3000 to 3002, 31
 8080, 8443, 9000 and 9443 must be free. Linux only: Docker Desktop needs host networking
 switched on.
 
+## As the hosted demo is set up
+
+`python3 scripts/story/run.py demo-test` lays `infra/story/demo/compose.yaml` over the stack and
+walks the demo's one-click entry (`apps/web/story/demo-entry.spec.ts`): the private link, the
+cards of the demo realm, changing sides, and confirming before a signature, with no user name or
+password typed. `demo-up` leaves it running. Port 8090 must be free as well.
+
 ## When it fails
 
 | Sign | Where to look |

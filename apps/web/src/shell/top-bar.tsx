@@ -8,6 +8,7 @@ import { MobileNav } from './mobile-nav';
 import { ProjectSwitcher } from './project-switcher';
 import { useProjects, useShownProject } from './projects';
 import { rememberProject } from '../api/last-project';
+import { SwitchPerson } from './switch-person';
 import { useProjectId } from './use-project-id';
 import { UserMenu } from './user-menu';
 
@@ -56,6 +57,7 @@ export function TopBar() {
         />
       </div>
       <div className="flex shrink-0 items-center gap-1 md:gap-3">
+        <SwitchPerson />
         <LanguageSwitch />
         {/* The space is kept, so that nothing moves when the bell arrives. */}
         <Suspense fallback={<span aria-hidden="true" className="size-11 md:size-9" />}>
