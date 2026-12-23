@@ -58,10 +58,8 @@ async function renderAt(path: string, entries: readonly NavEntry[], can = () => 
   const status = createRoute({ getParentRoute: () => rootRoute, path: '/status' });
   const group = createRoute({ getParentRoute: () => rootRoute, path: '/projects/$projectId' });
   const rfis = createRoute({ getParentRoute: () => group, path: 'rfis' });
-  const drafts = createRoute({ getParentRoute: () => group, path: 'rfis/drafts' });
-  const one = createRoute({ getParentRoute: () => group, path: 'rfis/items/$itemId' });
   const router = createRouter({
-    routeTree: rootRoute.addChildren([home, status, group.addChildren([rfis, drafts, one])]),
+    routeTree: rootRoute.addChildren([home, status, group.addChildren([rfis])]),
     history: createMemoryHistory({ initialEntries: [path] }),
   });
   await router.load();
@@ -99,30 +97,5 @@ describe('side navigation, project entries', () => {
       () => false,
     );
     expect(screen.queryAllByRole('link')).toEqual([]);
-  });
-});
-
-// One module's address can sit inside another's: only the closest one is the current page.
-describe('side navigation, entries whose addresses nest', () => {
-  const draftsEntry: NavEntry = {
-    ...projectEntry,
-    id: 'drafts',
-    to: '/projects/$projectId/rfis/drafts',
-    order: 101,
-  };
-  const current = (): string[] =>
-    screen
-      .getAllByRole('link')
-      .filter((link) => link.getAttribute('aria-current') === 'page')
-      .map((link) => link.getAttribute('href') ?? '');
-
-  it('marks_only_the_inner_entry_on_its_own_page', async () => {
-    await renderAt('/projects/p-1/rfis/drafts', [projectEntry, draftsEntry]);
-    expect(current()).toEqual(['/projects/p-1/rfis/drafts']);
-  });
-
-  it('keeps_the_outer_entry_on_a_page_of_its_own', async () => {
-    await renderAt('/projects/p-1/rfis/items/7', [projectEntry, draftsEntry]);
-    expect(current()).toEqual(['/projects/p-1/rfis']);
   });
 });

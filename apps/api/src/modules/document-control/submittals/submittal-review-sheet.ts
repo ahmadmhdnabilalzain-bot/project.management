@@ -1,0 +1,279 @@
+/**
+ * The documents of a decision (docs/design/document-jobs.md §5): the review sheet and the
+ * stamped drawing. Asked for in the decision's
+ * own transaction, scoped to the company that decides, with a snapshot of what that company reads.
+ * Everything on it is something whoever reads the step's result may read: no amounts, no name of a
+ * site worker, and never the contractor's internal check.
+ */
+import { DEFAULT_SUBMITTAL_OUTCOME_CODES, type SubmittalOutcome } from '@pm/contracts';
+import { type ReviewSheetData, reviewSheetV1, MAX_REVIEWED_DOCUMENTS } from '@pm/doc-templates';
+import { and, asc, eq, ne, sql } from 'drizzle-orm';
+import {
+  grtAttachments,
+  memberships,
+  organisations,
+  projects,
+  submittalFiles,
+  submittalRevisions,
+  submittals,
+  users,
+} from '../../../platform/database/schema/index.js';
+import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import { requestDocumentRender } from '../../../platform/documents/jobs/request-document-render.js';
+import type { Outbox } from '../../../platform/events/outbox.js';
+import { flattenSteps, TemplateRepository } from '../../platform/workflow/index.js';
+import type { StepHookContext } from '../../platform/workflow/ports.js';
+import {
+  approvalStillOpen,
+  INTERNAL_STEP_KEYS,
+  isReviewStepKey,
+  REVIEW_STEPS,
+} from './domain/review-chain.js';
+import { dubaiDate, dubaiTime, sheetLine, sheetParagraph } from './domain/review-sheet-text.js';
+import { isSubmittalOutcome } from './domain/review-view.js';
+import type { SubmittalKind } from './domain/submittal-requirements.js';
+import { actionRequiredByDefault } from '../markup/domain/stamp-rules.js';
+import { NO_ORGANISATION_STAMPS, type OrganisationStamps } from './organisation-stamps.js';
+import type { SubmittalReviewRepository } from './submittal-review.repository.js';
+import { requestStampedFiles } from './submittal-review-stamp.js';
+import { SUBMITTAL_REVISION_RECORD_TYPE } from './submittal.schema.js';
+
+/** Projects hold no document language yet (design §2.2). */
+const LOCALE = 'en';
+const REVIEWER_POSITION = 'Consultant reviewer';
+const APPROVER_UNNAMED = 'the next approver';
+
+export interface ReviewSheetRequests {
+  /** Asks for the sheet of the step just decided, if that step has one. */
+  request(tx: TenantTransaction, context: StepHookContext): Promise<void>;
+}
+
+/** The decision a sheet reports: a person's, on a step whose result leaves their company. */
+function reportedDecision(context: StepHookContext) {
+  const { step, cause } = context;
+  if (cause.kind !== 'person' || INTERNAL_STEP_KEYS.has(step.key)) return undefined;
+  const decision = context.decisions.find((candidate) => candidate.stepId === step.id);
+  if (decision === undefined || !isSubmittalOutcome(decision.outcome)) return undefined;
+  const { actorId, actorOrganisationId, outcome } = decision;
+  if (actorId === null || actorOrganisationId === null) return undefined;
+  return { ...decision, outcome, actorId, actorOrganisationId };
+}
+
+async function revisionUnderReview(tx: TenantTransaction, context: StepHookContext) {
+  const [found] = await tx
+    .select({
+      revision: submittalRevisions,
+      number: submittals.ref,
+      kind: submittals.kind,
+      projectName: projects.name,
+      projectCode: projects.code,
+    })
+    .from(submittalRevisions)
+    .innerJoin(submittals, eq(submittals.id, submittalRevisions.submittalId))
+    .innerJoin(projects, eq(projects.id, submittalRevisions.projectId))
+    .where(
+      and(
+        eq(submittalRevisions.workflowInstanceId, context.instanceId),
+        eq(submittalRevisions.workflowCycle, context.cycle),
+      ),
+    );
+  if (found === undefined) {
+    throw new Error(`No revision of a submittal runs on instance ${context.instanceId}.`);
+  }
+  return found;
+}
+
+async function organisationName(tx: TenantTransaction, id: string | null) {
+  if (id === null) return undefined;
+  const [row] = await tx
+    .select({ name: organisations.legalNameEn })
+    .from(organisations)
+    .where(eq(organisations.id, id));
+  return sheetLine(row?.name, 160);
+}
+
+/** The host company of the installation: the letterhead is theirs (design §2.2). */
+async function hostName(tx: TenantTransaction): Promise<string | undefined> {
+  const [row] = await tx
+    .select({ name: organisations.legalNameEn })
+    .from(organisations)
+    .where(eq(organisations.tenantOwned, true))
+    .orderBy(asc(organisations.createdAt), asc(organisations.id))
+    .limit(1);
+  return sheetLine(row?.name, 160);
+}
+
+async function reviewer(tx: TenantTransaction, userId: string, organisationId: string) {
+  const [row] = await tx
+    .select({ name: users.displayName, position: memberships.jobTitle })
+    .from(users)
+    .leftJoin(
+      memberships,
+      and(eq(memberships.userId, users.id), eq(memberships.organisationId, organisationId)),
+    )
+    .where(eq(users.id, userId));
+  return {
+    reviewerName: sheetLine(row?.name, 120) ?? REVIEWER_POSITION,
+    reviewerPosition: sheetLine(row?.position, 120) ?? REVIEWER_POSITION,
+  };
+}
+
+/** The files of the revision that were given a role, in the order they were added. */
+async function reviewedFiles(tx: TenantTransaction, revisionId: string) {
+  return tx
+    .select({ name: grtAttachments.originalFilename })
+    .from(submittalFiles)
+    .innerJoin(grtAttachments, eq(grtAttachments.id, submittalFiles.attachmentId))
+    .where(
+      and(eq(submittalFiles.submittalRevisionId, revisionId), ne(grtAttachments.status, 'deleted')),
+    )
+    .orderBy(asc(submittalFiles.createdAt), asc(submittalFiles.id));
+}
+
+function documentsOf(
+  files: readonly { readonly name: string }[],
+  ref: string,
+  revision: string,
+): ReviewSheetData['documents'] {
+  const listed = files.map((file, index) => ({
+    number: `${ref}-${String(index + 1)}`,
+    title: sheetLine(file.name, 240) ?? ref,
+    revision,
+  }));
+  if (listed.length <= MAX_REVIEWED_DOCUMENTS) return listed;
+  const kept = MAX_REVIEWED_DOCUMENTS - 1;
+  return [
+    ...listed.slice(0, kept),
+    { number: ref, title: `and ${String(listed.length - kept)} further files`, revision },
+  ];
+}
+
+export class SubmittalReviewSheets implements ReviewSheetRequests {
+  constructor(
+    private readonly outbox: Outbox,
+    private readonly reviews: Pick<SubmittalReviewRepository, 'companyOfStep'>,
+    private readonly stamps: OrganisationStamps = NO_ORGANISATION_STAMPS,
+    private readonly templates: Pick<TemplateRepository, 'load'> = new TemplateRepository(),
+  ) {}
+
+  async request(tx: TenantTransaction, context: StepHookContext): Promise<void> {
+    const decision = reportedDecision(context);
+    if (decision === undefined) return;
+    const found = await revisionUnderReview(tx, context);
+    const { revision } = found;
+    const host = await hostName(tx);
+    const deciding = await organisationName(tx, decision.actorOrganisationId);
+    const submittedBy = await organisationName(tx, revision.ownerOrgId);
+    const { number: ref, projectCode } = found;
+    if (ref === null || projectCode === null || revision.submittedAt === null) {
+      throw new Error(`Revision ${revision.id} was decided without having been sent.`);
+    }
+    if (deciding === undefined || submittedBy === undefined) {
+      throw new Error(`A company of revision ${revision.id} has no name.`);
+    }
+    const revisionLabel = String(revision.revisionNo);
+    const chain = await this.chainAfter(tx, context, decision.outcome);
+    const comment = sheetParagraph(decision.comment, 4000);
+    const subcontractor = await organisationName(tx, revision.subcontractorOrgId);
+    const specSection = sheetLine(revision.specSection, 80);
+    const who = await reviewer(tx, decision.actorId, decision.actorOrganisationId);
+    const data: ReviewSheetData = {
+      project: { name: sheetLine(found.projectName, 160) ?? projectCode, code: projectCode },
+      submittal: {
+        number: ref,
+        title: sheetLine(revision.titleEn, 240) ?? sheetLine(revision.titleAr, 240) ?? ref,
+        kind: found.kind as SubmittalKind,
+        revision: revisionLabel,
+        submittedOn: dubaiDate(revision.submittedAt),
+        ...(specSection === undefined ? {} : { specSection }),
+      },
+      submittedBy,
+      ...(subcontractor === undefined ? {} : { subcontractor }),
+      documents: documentsOf(await reviewedFiles(tx, revision.id), ref, revisionLabel),
+      review: {
+        outcome: decision.outcome,
+        organisation: deciding,
+        ...who,
+        reviewedOn: dubaiDate(decision.decidedAt),
+        chain,
+      },
+      comments:
+        comment === undefined
+          ? []
+          : [{ text: comment, requiresAction: actionRequiredByDefault(decision.outcome) }],
+      // The company's own stamp image and seal are M03-5a; until then the sheet draws the words.
+      stamp: { name: deciding },
+    };
+    const act = {
+      projectId: revision.projectId,
+      recordType: SUBMITTAL_REVISION_RECORD_TYPE,
+      recordId: revision.id,
+      causeId: decision.id,
+      causeStepId: context.step.id,
+      orgId: decision.actorOrganisationId,
+      userId: decision.actorId,
+      locale: LOCALE,
+      theme: { organisation: host ?? deciding },
+    } as const;
+    await requestDocumentRender(tx, this.outbox, { ...act, template: reviewSheetV1, data });
+    await requestStampedFiles(
+      tx,
+      { outbox: this.outbox, stamps: this.stamps },
+      {
+        ...act,
+        stamp: {
+          outcome: decision.outcome,
+          organisation: deciding,
+          ...who,
+          reviewedOn: dubaiDate(decision.decidedAt),
+          reviewedAt: dubaiTime(decision.decidedAt),
+          reference: ref,
+          revision: revisionLabel,
+          chain,
+        },
+      },
+    );
+  }
+
+  /**
+   * Whether an approval is still open after this step, and whose it is (RULINGS §17). Only a code
+   * that approves can leave one: a return or a rejection ends the round.
+   */
+  private async chainAfter(
+    tx: TenantTransaction,
+    context: StepHookContext,
+    outcome: SubmittalOutcome,
+  ): Promise<ReviewSheetData['review']['chain']> {
+    const code = DEFAULT_SUBMITTAL_OUTCOME_CODES[outcome];
+    if (code !== 'A' && code !== 'B') return { complete: true };
+    const next = await this.nextStep(tx, context);
+    if (next === undefined) return { complete: true };
+    const company = isReviewStepKey(next)
+      ? await this.reviews.companyOfStep(tx, context.instanceId, REVIEW_STEPS[next].fact)
+      : null;
+    return { complete: false, awaiting: sheetLine(company, 160) ?? APPROVER_UNNAMED };
+  }
+
+  /** A step of this stage or a later one that nobody has decided, by its key. */
+  private async nextStep(
+    tx: TenantTransaction,
+    context: StepHookContext,
+  ): Promise<string | undefined> {
+    const { rows } = await tx.execute<{ template_key: string; template_version: number }>(sql`
+      select template_key, template_version from workflow_instance_all
+       where id = ${context.instanceId}`);
+    const [instance] = rows;
+    if (instance === undefined) throw new Error(`No instance ${context.instanceId}.`);
+    const { definition } = await this.templates.load(
+      tx,
+      instance.template_key,
+      instance.template_version,
+    );
+    const decided = new Set(context.decisions.map((decision) => decision.stepKey));
+    return approvalStillOpen(
+      flattenSteps(definition).map(({ step, stageIndex }) => ({ key: step.key, stageIndex })),
+      context.step.stageIndex,
+      decided,
+    );
+  }
+}

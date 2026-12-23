@@ -88,6 +88,8 @@ const WITH_SCOPE_CALLERS = [
   'modules/tenancy/services/user.service.ts',
   // One person's feed: binds the principal's organisation and own user key (see below).
   'modules/platform/notifications/feed/notification-feed.ts',
+  // My Work: the scope the seat factory built for the principal, one project at a time.
+  'modules/platform/notifications/my-work/my-work.service.ts',
   // Demo provisioning binds the demo project and the main contractor, nothing from a request.
   'modules/platform/responsibility/demo-seed.ts',
   // The matrix: tenant and project of the route and the organisation of the principal.
@@ -232,6 +234,11 @@ const PARTY_BINDING_FILES = [
   'platform/events/consumers/outside-effect.ts',
   // Acts as the company of its signed event, to copy a file that company added.
   'platform/documents/jobs/canonical-copy.consumer.ts',
+  // Acts as the company of its signed event, which asked for the document in its own act.
+  'platform/documents/jobs/document-render.consumer.ts',
+  // Acts as the company the job was made for, and can only put that job back in the queue, a few
+  // times at most. Whoever asks has shown that they may read the document.
+  'platform/documents/jobs/render-again.ts',
   // Acts as each originating company, whose ID it reads from the drawings, never from the event:
   // only an originator may pass its record on.
   'modules/document-control/register/issue-on-activation.consumer.ts',
@@ -269,6 +276,7 @@ describe('who may bind a request scope', () => {
   it('only reviewed files name the writer of generated files', () => {
     expect(filesMatching(/file_generator/)).toEqual([
       'platform/documents/jobs/canonical-copy.consumer.ts',
+      'platform/documents/jobs/document-render.consumer.ts',
       'platform/grants/grant-roles.ts',
     ]);
   });

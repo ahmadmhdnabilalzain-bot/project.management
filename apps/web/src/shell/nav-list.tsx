@@ -1,4 +1,4 @@
-import { Link, useRouterState } from '@tanstack/react-router';
+import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { cx } from '../components/ui/class-names';
 import { NAV_ORDER } from './nav-registry';
@@ -22,12 +22,6 @@ export function NavList({ id, isCollapsed = false, onNavigate }: NavListProps) {
   const { t } = useTranslation('shell');
   const entries = useVisibleEntries();
   const firstSystem = entries.findIndex(({ entry }) => entry.order >= NAV_ORDER.system);
-  const path = useRouterState({ select: (state) => state.location.pathname });
-  // One module's address can sit inside another's. On the inner module's pages the outer one is
-  // not the current page, so it matches its own address only.
-  const isWithin = (address: string) => path === address || path.startsWith(`${address}/`);
-  const holdsTheCurrentEntry = (outer: string) =>
-    entries.some(({ to }) => to.startsWith(`${outer}/`) && isWithin(to));
 
   return (
     <ul id={id} className="flex flex-1 flex-col gap-1">
@@ -42,7 +36,7 @@ export function NavList({ id, isCollapsed = false, onNavigate }: NavListProps) {
             <Link
               to={to}
               className={linkClass}
-              activeOptions={{ exact: (entry.isExact ?? false) || holdsTheCurrentEntry(to) }}
+              activeOptions={{ exact: entry.isExact ?? false }}
               title={isCollapsed ? label : undefined}
               onClick={onNavigate}
             >

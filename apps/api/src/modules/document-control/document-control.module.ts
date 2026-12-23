@@ -38,9 +38,11 @@ import { SubmittalFileService } from './submittals/submittal-file.service.js';
 import { copyRequests } from './submittals/submittal-copy-requests.js';
 import { SubmittalLifecycleService } from './submittals/submittal-lifecycle.service.js';
 import { SubmittalReviewRepository } from './submittals/submittal-review.repository.js';
+import { SubmittalReviewSheets } from './submittals/submittal-review-sheet.js';
 import { SubmittalReviewersRepository } from './submittals/submittal-reviewers.repository.js';
 import { SubmittalSignatureService } from './submittals/submittal-signature.service.js';
 import { SubmittalSubmitService } from './submittals/submittal-submit.service.js';
+import { SubmittalDocumentRequests } from './submittals/submittal-document-requests.js';
 import { SubmittalCommands } from './submittals/submittal.commands.js';
 import { SubmittalController } from './submittals/submittal.controller.js';
 import { SubmittalRepository } from './submittals/submittal.repository.js';
@@ -132,9 +134,20 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
     },
     {
       provide: SubmittalWorkflow,
-      inject: [RecordGrantService, SubmittalReviewersRepository],
-      useFactory: (grants: RecordGrantService, reviewers: SubmittalReviewersRepository) =>
-        new SubmittalWorkflow(grants, reviewers, new SubmittalReviewRepository()),
+      inject: [RecordGrantService, SubmittalReviewersRepository, Outbox],
+      useFactory: (
+        grants: RecordGrantService,
+        reviewers: SubmittalReviewersRepository,
+        outbox: Outbox,
+      ) => {
+        const reviews = new SubmittalReviewRepository();
+        return new SubmittalWorkflow(
+          grants,
+          reviewers,
+          reviews,
+          new SubmittalReviewSheets(outbox, reviews),
+        );
+      },
     },
     {
       provide: SubmittalSubmitService,
@@ -257,6 +270,16 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
           clock,
           logger,
         }),
+    },
+    {
+      provide: SubmittalDocumentRequests,
+      inject: [SubmittalRepository, IdempotencyService, Outbox, AuditWriter],
+      useFactory: (
+        repository: SubmittalRepository,
+        idempotency: IdempotencyService,
+        outbox: Outbox,
+        audit: AuditWriter,
+      ) => new SubmittalDocumentRequests({ repository, idempotency, outbox, audit }),
     },
     {
       provide: SubmittalCommands,

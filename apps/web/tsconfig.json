@@ -15,7 +15,6 @@
   "include": [
     "src",
     "e2e",
-    "story",
     "vite-plugins",
     "vite.config.ts",
     "vitest.config.ts",

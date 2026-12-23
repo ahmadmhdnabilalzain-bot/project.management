@@ -112,3 +112,15 @@ export const REVIEW_CONSTRAINTS = Object.keys(REVIEW_STEPS).map((stepKey) => ({
   stepKey,
   actorNot: ['instance.submitter'],
 }));
+
+/**
+ * The key of an approval still to come once a step at `stageIndex` is decided: another step of
+ * that stage or of a later one that nobody has decided in this cycle.
+ */
+export function approvalStillOpen(
+  steps: readonly { readonly key: string; readonly stageIndex: number }[],
+  stageIndex: number,
+  decided: ReadonlySet<string>,
+): string | undefined {
+  return steps.find((step) => step.stageIndex >= stageIndex && !decided.has(step.key))?.key;
+}
