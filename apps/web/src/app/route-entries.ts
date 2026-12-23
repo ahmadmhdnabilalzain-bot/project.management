@@ -1,5 +1,6 @@
 import type { ProductModuleId } from '@pm/contracts';
 import { createRoute, type AnyRoute, type LazyRoute } from '@tanstack/react-router';
+import { showcaseRouteEntries } from 'virtual:showcase';
 import { ProjectHomePage, ProjectLayout } from './project-layout';
 
 /**
@@ -39,9 +40,9 @@ export function discoverRouteEntries(): readonly RouteEntry[] {
     { eager: true, import: 'routeEntry' },
   );
   // A feature with several screens exports a list.
-  return Object.values(modules)
-    .flat()
-    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  return [...Object.values(modules).flat(), ...showcaseRouteEntries].sort((a, b) =>
+    a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
+  );
 }
 
 function assertValid(entries: readonly RouteEntry[]): void {

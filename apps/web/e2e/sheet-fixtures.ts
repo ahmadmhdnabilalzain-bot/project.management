@@ -289,3 +289,35 @@ const HUGE = '/Width 11000 /Height 14043';
 export const oversizedSoftMaskSheet = () => softMasked(SMALL, HUGE);
 /** A picture over the limit whose mask declares a width that is not a number. */
 export const oversizedBesideBadMaskSheet = () => softMasked(HUGE, '/Width /None /Height 64');
+
+/** A detail of a drawing: a grid of rooms, so that a mark has something to point at. */
+const rooms = (width: number, height: number) => {
+  const lines: string[] = ['1 w', `40 40 ${String(width - 80)} ${String(height - 80)} re S`];
+  for (let x = 120; x < width - 120; x += 180) {
+    for (let y = 120; y < height - 120; y += 140)
+      lines.push(`${String(x)} ${String(y)} 150 110 re S`);
+  }
+  return lines.join('\n');
+};
+
+/**
+ * An A1 sheet lying down, then a page turned a quarter turn with a crop box inside its media box,
+ * as sheets scanned or plotted sideways often are.
+ */
+export const turnedSheet = () =>
+  assemble([
+    object('<< /Type /Catalog /Pages 2 0 R >>'),
+    object('<< /Type /Pages /Kids [3 0 R 5 0 R] /Count 2 >>'),
+    object(
+      '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 2384 1684] /Contents 4 0 R /Resources << >> >>',
+    ),
+    stream('', Buffer.from(rooms(2384, 1684))),
+    object(
+      '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 900 1300] /CropBox [50 50 850 1250] ' +
+        '/Rotate 90 /Contents 6 0 R /Resources << >> >>',
+    ),
+    stream('', Buffer.from(rooms(900, 1300))),
+  ]);
+
+/** One A1 sheet lying down: the shape of an ordinary drawing. */
+export const planSheet = () => single([2384, 1684], rooms(2384, 1684));

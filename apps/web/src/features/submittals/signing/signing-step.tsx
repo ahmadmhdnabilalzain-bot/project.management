@@ -11,11 +11,12 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, PHONE_QUERY, useMediaQuery } from '../../../components/ui';
 import { useSignedInUser } from '../../auth/session-context';
+import { useMarkup } from '../markup/provider';
 import { useSigningChallenge, useStepDecision } from '../submittal-queries';
 import { clientFacts } from './client-facts';
 import { hasMark, markToSend, type MarkDraft } from './mark';
 import { SigningDialog } from './signing-dialog';
-import { refusalOf, SigningError } from './signing-error';
+import { isDraftsChanged, refusalOf, SigningError } from './signing-error';
 
 const INTENTS = {
   approved: 'approve_record',
@@ -56,16 +57,25 @@ export function SigningStep(props: SigningStepProps) {
   const isPhone = useMediaQuery(PHONE_QUERY);
   const challenge = useSigningChallenge(projectId);
   const decision = useStepDecision(user, projectId);
+  // A decision seals what the server has: the marks go there first, before any new sign-in.
+  const markup = useMarkup();
+  const [isWaiting, setWaiting] = useState(false);
   const [shown, setShown] = useState<SignatureChallengeResponse>();
   // One body for one request to sign, so that asking again after a lost answer sends the same.
   const [prepared, setPrepared] = useState<{ readonly of: string; body: StepDecisionBody }>();
   const [isMarkMissing, setMarkMissing] = useState(false);
 
-  const ask = () => {
+  const ask = async () => {
     if (!props.onCheck()) return;
+    setWaiting(false);
+    props.onBusy(true);
+    if (markup && !(await markup.prepare())) {
+      setWaiting(true);
+      props.onBusy(false);
+      return;
+    }
     decision.reset();
     setPrepared(undefined);
-    props.onBusy(true);
     challenge.mutate(
       {
         rowVersion: submittal.rowVersion,
@@ -103,13 +113,15 @@ export function SigningStep(props: SigningStepProps) {
       setMarkMissing(true);
       return;
     }
-    const of = JSON.stringify([given.challengeId, mark]);
+    const drafts = markup?.stepDrafts;
+    const of = JSON.stringify([given.challengeId, mark, drafts?.digest]);
     let body = prepared?.of === of ? prepared.body : undefined;
     if (body === undefined) {
       body = {
         outcome: decided,
         ...(given.comment === null ? {} : { comment: given.comment }),
         ...(given.resubmissionDueOn === null ? {} : { resubmissionDueOn: given.resubmissionDueOn }),
+        ...(drafts ? { reviewDrafts: drafts } : {}),
         signature: {
           challengeId: given.challengeId,
           localeShown: i18n.resolvedLanguage === 'ar' ? 'ar' : 'en',
@@ -122,7 +134,13 @@ export function SigningStep(props: SigningStepProps) {
     props.onSent(body);
     decision.mutate(
       { stepId: step.stepId, rowVersion: step.rowVersion, body },
-      { onSuccess: props.onRecorded },
+      {
+        onSuccess: props.onRecorded,
+        // The drafts changed since they were shown: show them again before anything is signed.
+        onError: (error) => {
+          if (isDraftsChanged(error)) void markup?.prepare();
+        },
+      },
     );
   };
 
@@ -131,9 +149,18 @@ export function SigningStep(props: SigningStepProps) {
 
   return (
     <>
-      <Button className="mt-3 w-full" isLoading={challenge.isPending} onClick={ask}>
+      <Button
+        className="mt-3 w-full"
+        isLoading={challenge.isPending || markup?.isPreparing === true}
+        onClick={() => void ask()}
+      >
         {t('submittals.sign.review')}
       </Button>
+      {isWaiting && (
+        <p role="alert" className="mt-3 font-medium text-attention">
+          {t('markup.goingOut.unsaved')}
+        </p>
+      )}
       {challenge.error && (
         <div className="mt-3">
           <SigningError error={challenge.error} />
@@ -152,6 +179,7 @@ export function SigningStep(props: SigningStepProps) {
           isSending={decision.isPending}
           error={decision.error}
           onClose={close}
+          isHeld={markup?.isUnsaved === true || markup?.isPreparing === true}
           onSign={
             isSpent
               ? undefined
@@ -159,7 +187,7 @@ export function SigningStep(props: SigningStepProps) {
                   void sign(shown, fixed);
                 }
           }
-          onAskAgain={ask}
+          onAskAgain={() => void ask()}
         />
       )}
     </>
