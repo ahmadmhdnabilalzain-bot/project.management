@@ -4,11 +4,13 @@ import type {
   Drawing,
   DrawingConversionState,
   DrawingDetail,
+  DrawingOptions,
   DrawingFile,
   DrawingPage,
   DrawingRevision,
   DrawingType,
 } from '@pm/contracts';
+import { DRAWING_TYPES } from '@pm/contracts';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import {
   confirmDrawingConversion,
@@ -102,6 +104,22 @@ export class DrawingService {
     private readonly approval: DrawingApproval,
     private readonly shortCodes: Pick<PartyShortCodes, 'issue'> = new PartyShortCodes(),
   ) {}
+
+  /** What the form that adds or sends a drawing offers this caller. */
+  async options(caller: DrawingCaller, acceptsDxf: boolean): Promise<DrawingOptions> {
+    return this.inProject(caller, undefined, async (tx) => {
+      const designs = await this.isConsultant(tx, caller);
+      const others = (await repository.companiesWithLogin(tx, caller.projectId)).filter(
+        (orgId) => orgId !== caller.orgId,
+      );
+      return {
+        drawingTypes: DRAWING_TYPES.filter((type) => designs || needsApproval(type)),
+        locations: await repository.listLocations(tx, caller.projectId),
+        recipients: await repository.companyNames(tx, others),
+        acceptsDxf,
+      };
+    });
+  }
 
   async create(
     caller: DrawingCaller,
@@ -589,11 +607,13 @@ export class DrawingService {
     if (!approved) throw approvalRequired();
   }
 
-  private async requireConsultant(tx: TenantTransaction, caller: DrawingCaller): Promise<void> {
+  private async isConsultant(tx: TenantTransaction, caller: DrawingCaller): Promise<boolean> {
     const types = await repository.activePartyTypes(tx, caller.projectId, caller.orgId);
-    if (!types.some((type) => PARTY_TYPE_CLASSES[type] === 'consultant')) {
-      throw designByConsultantOnly();
-    }
+    return types.some((type) => PARTY_TYPE_CLASSES[type] === 'consultant');
+  }
+
+  private async requireConsultant(tx: TenantTransaction, caller: DrawingCaller): Promise<void> {
+    if (!(await this.isConsultant(tx, caller))) throw designByConsultantOnly();
   }
 
   /** The file the revision goes out with, or the reason it cannot. */

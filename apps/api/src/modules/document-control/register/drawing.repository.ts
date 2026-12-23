@@ -1,7 +1,21 @@
 import type { DrawingType } from '@pm/contracts';
-import { and, asc, desc, eq, gt, ilike, inArray, isNotNull, or, sql, type SQL } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  ilike,
+  inArray,
+  isNotNull,
+  isNull,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { organisations } from '../../../platform/database/schema/organisations.js';
+import { locationNodes } from '../../../platform/database/schema/project-structure.js';
 import { participants } from '../../../platform/database/schema/participants.js';
 import { recordPartyGrant } from '../../../platform/grants/record-party-grant.schema.js';
 import { drawingRevisions, drawings } from './drawings.schema.js';
@@ -261,6 +275,9 @@ export async function activePartyTypes(
   return rows.map((row) => row.partyType);
 }
 
+/** A building has tens of places, not thousands: the list is not paged. */
+const MAX_LOCATIONS = 1000;
+
 /**
  * The companies a record can be granted to: with a login, and by default invited or active. A
  * suspended company is not one of them, so it never holds up a share or a publish.
@@ -334,4 +351,30 @@ export async function drawingsToIssueOf(
 export async function drawingOriginators(tx: TenantTransaction): Promise<string[]> {
   const rows = await tx.selectDistinct({ orgId: drawings.ownerOrgId }).from(drawings);
   return rows.map((row) => row.orgId);
+}
+
+/** The live places of the project, in tree order. */
+export async function listLocations(tx: TenantTransaction, projectId: string) {
+  return tx
+    .select({
+      id: locationNodes.id,
+      code: locationNodes.code,
+      nameEn: locationNodes.nameEn,
+      nameAr: locationNodes.nameAr,
+      path: locationNodes.path,
+    })
+    .from(locationNodes)
+    .where(and(eq(locationNodes.projectId, projectId), isNull(locationNodes.deletedAt)))
+    .orderBy(asc(locationNodes.path))
+    .limit(MAX_LOCATIONS);
+}
+
+/** The companies of {@link companiesWithLogin} by name. */
+export async function companyNames(tx: TenantTransaction, orgIds: readonly string[]) {
+  if (orgIds.length === 0) return [];
+  return tx
+    .select({ organisationId: organisations.id, name: organisations.legalNameEn })
+    .from(organisations)
+    .where(inArray(organisations.id, [...orgIds]))
+    .orderBy(asc(organisations.legalNameEn));
 }

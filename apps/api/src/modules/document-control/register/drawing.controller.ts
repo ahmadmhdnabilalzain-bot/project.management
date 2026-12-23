@@ -15,6 +15,7 @@ import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import {
   confirmDrawingConversionRoute,
   getDrawingConversionRoute,
+  getDrawingOptionsRoute,
   getDrawingRevisionFileRoute,
   getDrawingRoute,
   listDrawingsQuerySchema,
@@ -44,6 +45,7 @@ import {
   parseIdempotencyKey,
 } from '../../../platform/idempotency/index.js';
 import type { RevisionAction } from './drawing-rules.js';
+import { APP_CONFIG, type AppConfig } from '../../../config/index.js';
 import {
   createDrawingRequestSchema,
   type CreateDrawingRequest,
@@ -66,7 +68,12 @@ import {
 } from './drawing.contract.js';
 import { DrawingPrintService } from './drawing-print.service.js';
 import { type DrawingCaller, DrawingService, type MoveBody } from './drawing.service.js';
-import { drawingResource, newDrawingResource, registerResource } from './drawing.resource.js';
+import {
+  drawingOptionsResource,
+  drawingResource,
+  newDrawingResource,
+  registerResource,
+} from './drawing.resource.js';
 
 const MOVE_ROUTES: Record<RevisionAction, RouteContract> = {
   share: shareRevisionRoute,
@@ -100,8 +107,19 @@ export class DrawingController {
     @Inject(DrawingService) private readonly service: DrawingService,
     @Inject(IdempotencyService) private readonly idempotency: IdempotencyService,
     @Inject(DrawingPrintService) private readonly printing: DrawingPrintService,
+    @Inject(APP_CONFIG) private readonly config: Pick<AppConfig, 'attachments'>,
     @InjectPinoLogger('DrawingController') private readonly logger: PinoLogger,
   ) {}
+
+  @Route(getDrawingOptionsRoute)
+  @RequirePermission('drawing:create', drawingOptionsResource)
+  async options(
+    @Req() request: PrincipalRequest,
+    @Param('projectId', projectPipe) projectId: string,
+  ) {
+    const { drawingConversion } = this.config.attachments;
+    return this.service.options(callerOf(request, projectId), drawingConversion);
+  }
 
   @Route(createDrawingRoute)
   @RequirePermission('drawing:create', newDrawingResource)
