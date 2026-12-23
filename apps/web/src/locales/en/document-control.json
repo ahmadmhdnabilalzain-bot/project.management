@@ -519,5 +519,33 @@
     "drawings_other": "{{count}} drawings",
     "send_one": "Upload {{count}} drawing",
     "send_other": "Upload {{count}} drawings"
+  },
+  "revise": {
+    "next": "New revision",
+    "files": "Add or replace the file",
+    "replaces": "The new revision will replace {{code}} once it is published.",
+    "recipientsLater": "You choose who gets it when you send it for review.",
+    "upload": "Upload",
+    "cancel": "Cancel",
+    "show": "Show the revision",
+    "fileNeeded": "Choose the file of this revision."
+  },
+  "share": {
+    "open": "Send for review",
+    "title": "Send {{code}} for review",
+    "description": "Only the companies you choose see this revision until it is published.",
+    "companies": "Companies",
+    "send": "Send",
+    "nobody": "No other company on the project has a login yet.",
+    "chooseOne": "Choose at least one company.",
+    "failed": "The revision was not sent"
+  },
+  "publish": {
+    "open": "Publish {{code}}",
+    "title": "Publish {{code}}?",
+    "replaces": "Everyone on the project will see it, and {{code}} will be marked as superseded.",
+    "first": "Everyone on the project will see it.",
+    "confirm": "Publish",
+    "failed": "The revision was not published"
   }
 }

@@ -24,6 +24,9 @@ export interface NewDrawingFields {
   readonly reasonForIssue: string;
 }
 
+/** For a drawing that exists, only the revision is new. */
+export type UploadFields = NewDrawingFields | Pick<NewDrawingFields, 'reasonForIssue'>;
+
 /** One drawing to make, or one revision to give files to. */
 export interface UploadJob {
   readonly id: string;
@@ -37,7 +40,12 @@ export interface UploadJob {
 
 export type JobState =
   | { readonly state: 'running'; readonly file?: string; readonly step?: UploadStep }
-  | { readonly state: 'done'; readonly drawingId: string; readonly refused?: AttachmentResponse }
+  | {
+      readonly state: 'done';
+      readonly drawingId: string;
+      readonly revisionId: string;
+      readonly refused?: AttachmentResponse;
+    }
   | { readonly state: 'failed'; readonly error: Error };
 
 /** How far a job got, so that trying again makes nothing twice. */
@@ -62,8 +70,11 @@ export function useUploadDrawings(scope: ProjectScope, projectId: string) {
     setStates((current) => ({ ...current, [id]: state }));
   };
 
-  async function register(job: UploadJob, fields: NewDrawingFields, at: Progress) {
+  async function register(job: UploadJob, fields: UploadFields, at: Progress) {
     if (at.drawingId === undefined) {
+      if (!('drawingType' in fields)) {
+        throw new Error('A drawing is registered with its discipline and type.');
+      }
       const { data, status } = await client.call(createDrawingRoute, {
         params: { projectId },
         body: {
@@ -97,7 +108,7 @@ export function useUploadDrawings(scope: ProjectScope, projectId: string) {
     }
   }
 
-  async function run(job: UploadJob, fields: NewDrawingFields): Promise<void> {
+  async function run(job: UploadJob, fields: UploadFields): Promise<void> {
     const at = progress.current.get(job.id) ?? {
       drawingKey: crypto.randomUUID(),
       revisionKey: crypto.randomUUID(),
@@ -125,14 +136,19 @@ export function useUploadDrawings(scope: ProjectScope, projectId: string) {
         const stored = await send(job.id, at, at.revisionId, file);
         if (isRefused(stored)) refused = stored;
       }
-      say(job.id, { state: 'done', drawingId, ...(refused ? { refused } : {}) });
+      say(job.id, {
+        state: 'done',
+        drawingId,
+        revisionId: at.revisionId,
+        ...(refused ? { refused } : {}),
+      });
     } catch (error) {
       say(job.id, { state: 'failed', error: error instanceof Error ? error : new Error('failed') });
     }
   }
 
   /** One after another: a failed one does not stop the rest. */
-  async function upload(jobs: readonly UploadJob[], fields: NewDrawingFields): Promise<void> {
+  async function upload(jobs: readonly UploadJob[], fields: UploadFields): Promise<void> {
     setRunning(true);
     try {
       for (const job of jobs) await run(job, fields);

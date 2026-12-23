@@ -13,6 +13,7 @@ import { useDrawing, useDrawingFile } from './drawing-queries';
 import { Details, Revisions } from './drawing-side';
 import { PrintAction } from './print-action';
 import { ConversionPanel } from './conversion-panel';
+import { DrawingActions } from './drawing-actions';
 import { useConversion } from './use-conversion';
 import { useDrawingText } from './drawing-text';
 import { revisionState, revisionTone } from './revision-state';
@@ -136,6 +137,12 @@ function Drawing({
           canOpenCurrent={canOpenCurrent}
         />
       )}
+      <DrawingActions
+        key={revision?.id ?? 'none'}
+        projectId={projectId}
+        drawing={drawing}
+        revision={revision}
+      />
       {conversion && (
         <ConversionPanel
           conversion={conversion}
