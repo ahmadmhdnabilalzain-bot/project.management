@@ -141,7 +141,10 @@ describe('the work package on the record', () => {
     ['ar', 'حزمة العمل', 'ST-2 · الهيكل'],
   ] as const)('is_named_in_%s', async (language, term, name) => {
     await open({ records: [submittal({ workPackage })] }, language === 'ar' ? 'ar' : undefined);
-    expect((await screen.findByText(term)).nextElementSibling).toHaveTextContent(name);
+    const row = (await screen.findByText(term)).nextElementSibling;
+    expect(row).toHaveTextContent(name);
+    // Read in the reader's direction, although it starts with a Latin code.
+    expect(row?.querySelector('bdi')).toHaveAttribute('dir', language === 'ar' ? 'rtl' : 'ltr');
   });
 });
 
