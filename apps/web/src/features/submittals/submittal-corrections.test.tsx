@@ -302,6 +302,8 @@ describe('the link to a file', () => {
     await screen.findByRole('region', { name: /tile-data-sheet\.pdf/ });
     expect(sent(downloadAttachmentRoute)).toHaveLength(1);
     server.records = [draft({ rowVersion: 5 })];
+    // Removing a file retires its upload, so the list no longer holds it.
+    server.files = [SHEET];
     const [, removeSecond] = await screen.findAllByRole('button', { name: 'Remove' });
     if (!removeSecond) throw new Error('Two files were expected.');
     await userEvent.click(removeSecond);

@@ -97,6 +97,8 @@ export const stageSchema = z.union([
 export type StageDefinition = z.infer<typeof stageSchema>;
 
 export const definitionSchema = z.strictObject({
+  /** For a chain the product publishes: it replaces a published one only with a higher number. */
+  revision: z.int().positive().optional(),
   calendarRef: z.string().max(64).optional(),
   /** Where deemed acceptance comes from: the template itself, or the contract (the module then passes a clause reference). */
   deemedBasis: z.enum(['template', 'contract']).optional(),

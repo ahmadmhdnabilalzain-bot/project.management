@@ -643,16 +643,23 @@ Status: `pending_upload` to `quarantined` to `clean`, `infected` or `scan_failed
 (a pending upload can also be `rejected`). The legal transitions live in `attachment-status.ts`;
 the database also CHECKs the value set. Only `clean` is ever served.
 
-**Scanning.** The scanner is a port (`VirusScanner`). It answers clean or infected, or throws
-`ScanFailedError` when it cannot decide (error, too large): the file then stays `scan_failed`,
-unserved, and is retried up to `ATTACHMENT_SCAN_MAX_ATTEMPTS`. When the scanner or the storage is
-unavailable the file waits as `quarantined` and no attempt is counted. An infected row is marked
-first, then its object is deleted; if that fails, the orphan sweep removes it. Removing a draft file that never passed its scan (`quarantined`, `scan_failed` or `infected`) deletes its object at once, because the sweeps keep the object of a removed file. The scan runs inline when the upload is confirmed, because
-the event-consumer runtime that would run it as a job is not on main yet. **No real engine adapter
-exists.** `ATTACHMENT_SCANNER` selects what is bound:
+**Scanning.** The scanner is a port (`VirusScanner`). It answers clean, infected or encrypted, or
+throws `ScanFailedError` when it cannot decide (error, too large, a limit): the file then stays
+`scan_failed`, unserved, and is retried up to `ATTACHMENT_SCAN_MAX_ATTEMPTS`. When the scanner or
+the storage is unavailable the file waits as `quarantined` and no attempt is counted. An infected
+row is marked first, then its object is deleted; if that fails, the orphan sweep removes it. Removing a
+draft file that never passed its scan (`quarantined`, `scan_failed` or `infected`) deletes its object
+at once, because the sweeps keep the object of a removed file. A password-protected file is refused: `complete`
+answers `422 ATTACHMENT_ENCRYPTED` and the row keeps `refusalReason: encrypted`. The scan runs
+inline when the upload is confirmed; the worker's job `attachments.rescan` scans again what an
+outage left `quarantined` or a cut-off scan left `scan_failed`, and retries a failed removal. `ATTACHMENT_SCANNER` selects what is bound:
 
-- `local-signature` recognises only the EICAR test string and calls everything else clean. It is **not an antivirus**, and it takes files up to 104857600 bytes. It is the default only in the `local` profile; the `demo` profile must opt in explicitly, and `production` refuses it at startup. A startup warning is logged whenever it is active.
-- `none` binds a scanner that fails every scan, so no upload is ever served. It is the default in `demo` and `production`.
+- `clamav` streams the file to ClamAV (`CLAMAV_HOST`). Production accepts nothing else. Locally: `docker compose -f infra/docker/docker-compose.yml --profile scanner up -d clamav`, then `ATTACHMENT_SCANNER=clamav CLAMAV_HOST=127.0.0.1`. See [the runbook](runbooks/virus-scanner.md).
+- `local-signature` recognises only the EICAR test string and calls everything else clean. It is **not an antivirus**, and it takes files up to 104857600 bytes. It is the default only in the `local` profile; the `demo` profile must opt in explicitly. A startup warning is logged whenever it is active.
+- `none` binds a scanner that fails every scan, so no upload is ever served. It is the default in `demo`.
+
+A record type that asks for canonical copies (`canonicalCopy`) is also listed in
+`canonical-copy-record-types.ts`, which the worker reads; the API refuses to start otherwise.
 
 **Sweeper.** A presigned slot that is never confirmed leaves a `pending_upload` row and possibly an
 object. `pnpm --filter @pm/api sweep:attachments` (built: `node dist/modules/attachments/cli/sweep-attachments.js`)
@@ -686,17 +693,22 @@ expired requests a new slot with a new key. No attachment route is a `PATCH`, `P
 
 **Configuration.** The `S3_*` and `DEPLOYMENT_PROFILE` variables are in the table above. The attachment-specific ones:
 
-| Variable                                | Required     | Default                                            | Description                                                                                                                      |
-| --------------------------------------- | ------------ | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `ATTACHMENT_MAX_SIZE_BYTES`             | no           | `104857600`                                        | Largest file, 1 to 5368709120 bytes.                                                                                             |
-| `ATTACHMENT_ALLOWED_CONTENT_TYPES`      | no           | PDF, JPEG, PNG, WebP, HEIC, text, CSV, Word, Excel | Comma-separated allow-list. SVG and HTML are deliberately absent.                                                                |
-| `ATTACHMENT_URL_TTL_SECONDS`            | no           | `300`                                              | Lifetime of presigned URLs, 10 to 300 (threat model T-18).                                                                       |
-| `ATTACHMENT_MAX_CONCURRENT_COMPLETIONS` | no           | `4`                                                | Files over 8 MiB hashed at once in one process, 1 to 64.                                                                         |
-| `ATTACHMENT_SCANNER`                    | no           | `local-signature` in `local`, else `none`          | `local-signature` or `none`. Production refuses `local-signature`.                                                               |
-| `ATTACHMENT_SCAN_MAX_ATTEMPTS`          | no           | `3`                                                | Scan runs per file before it stays `scan_failed`, 1 to 10.                                                                       |
-| `ATTACHMENT_PENDING_MAX_AGE_SECONDS`    | no           | `86400`                                            | Age after which an unconfirmed upload is swept, 600 to 2592000.                                                                  |
-| `ATTACHMENT_SWEEPER_DATABASE_URL`       | sweeper only | none                                               | Postgres URL for the role `pm_attachment_sweeper`. Never `pm_app` or `pm_migrator`; refused in production with the dev password. |
-| `ATTACHMENT_SWEEPER_BATCH_SIZE`         | no           | `100`                                              | Uploads handled per run, 1 to 1000.                                                                                              |
+| Variable                                | Required      | Default                                            | Description                                                                                                                      |
+| --------------------------------------- | ------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `ATTACHMENT_MAX_SIZE_BYTES`             | no            | `104857600`                                        | Largest file, 1 to 2097152000 bytes, the largest the scanner takes. The same in the API and the worker.                          |
+| `ATTACHMENT_ALLOWED_CONTENT_TYPES`      | no            | PDF, JPEG, PNG, WebP, HEIC, text, CSV, Word, Excel | Comma-separated allow-list. SVG and HTML are deliberately absent.                                                                |
+| `ATTACHMENT_URL_TTL_SECONDS`            | no            | `300`                                              | Lifetime of presigned URLs, 10 to 300 (threat model T-18).                                                                       |
+| `ATTACHMENT_MAX_CONCURRENT_COMPLETIONS` | no            | `4`                                                | Files over 8 MiB hashed at once in one process, 1 to 64.                                                                         |
+| `ATTACHMENT_SCANNER`                    | no            | `local-signature` in `local`, else `none`          | `clamav`, `local-signature` or `none`, in the API and the worker. Production accepts only `clamav`.                              |
+| `CLAMAV_HOST`, `CLAMAV_PORT`            | with `clamav` | none, `3310`                                       | Where clamd listens.                                                                                                             |
+| `CLAMAV_CONNECT_TIMEOUT_MS`             | no            | `5000`                                             | 100 to 60000.                                                                                                                    |
+| `CLAMAV_IDLE_TIMEOUT_MS`                | no            | `60000`                                            | Longest clamd may take nothing in, 1000 to 600000.                                                                               |
+| `CLAMAV_SCAN_TIMEOUT_MS`                | no            | `600000`                                           | One whole scan, 10000 to 1800000. A small file gets less.                                                                        |
+| `CLAMAV_MAX_SCAN_BYTES`                 | no            | `2097152000`                                       | What clamd is configured to take; lower it only with clamd.                                                                      |
+| `ATTACHMENT_SCAN_MAX_ATTEMPTS`          | no            | `3`                                                | Scan runs per file before it stays `scan_failed`, 1 to 10.                                                                       |
+| `ATTACHMENT_PENDING_MAX_AGE_SECONDS`    | no            | `86400`                                            | Age after which an unconfirmed upload is swept, 600 to 2592000.                                                                  |
+| `ATTACHMENT_SWEEPER_DATABASE_URL`       | sweeper only  | none                                               | Postgres URL for the role `pm_attachment_sweeper`. Never `pm_app` or `pm_migrator`; refused in production with the dev password. |
+| `ATTACHMENT_SWEEPER_BATCH_SIZE`         | no            | `100`                                              | Uploads handled per run, 1 to 1000.                                                                                              |
 
 **Orphan sweep.** `sweepOrphanedUploads` (`attachment.orphan-sweep.ts`) removes pending objects
 whose upload was never confirmed and objects no row refers to, once older than 24 hours (never
@@ -725,8 +737,8 @@ and leave the upload pair unset. The document jobs use
 
 - **Key layout.** ADR-0007 describes content-addressed storage. Slice 1 uses `pending/<tenant>/<project>/<uuid>` and `t/<tenant>/<project>/stored/<uuid>` instead (pending keys start with a fixed prefix because bucket policies and lifecycle rules match literal prefixes): a random key carries no content hash, so it is no existence oracle and allows no dedup, inside or across tenants (D-16). `complete` checks the client's SHA-256 against the stored copy and does not persist it; a persisted hash would live in the database, never in the key.
 - **Error mapping.** An attachment id in the URL that is missing or hidden is `404 NOT_FOUND` (D-04). A `recordId` in the request body that the caller cannot attach to is `422 REFERENCE_INVALID`. Each `complete` rule has its own stable 422 code: `UPLOAD_INCOMPLETE`, `UPLOAD_CONTENT_MISMATCH`, `ATTACHMENT_STATE_CHANGED`.
-- **Not built yet.** (1) The sibling tables for GRT, CON and PRV records and the `security_invoker` UNION ALL views (slice 2b): the scope platform now binds `app.party_org_id` and `app.participant_id`, but the grant tables, `contract_party` and the PRV staff tables do not exist in code yet (ADR-0005 Amendments 2 and 4). A filename on a CON record is CON. (2) The per-tenant data key through the key-management port (D-07). (3) The SHA-256 recompute and the `locked/<version_id>` stage for S3 object lock. (4) EXIF stripping (T-19). (5) A real malware engine adapter and running the scan as an outbox-driven job. (6) Previews, text extraction and OCR. (7) An audit event on each infected detection (today it is a warning log with the signature). (8) Persisting the SHA-256.
-- **Deployment.** `render.yaml` sets `ATTACHMENT_SCANNER=local-signature` for the demo (its profile is `demo`) and runs no row sweeper yet; `infra/neon/01-app-roles.sql` creates the `pm_attachment_sweeper` role (it must exist before the migration that grants to it). The Helm chart has the `attachmentSweeper` CronJob, its Secret and its NetworkPolicy. Production needs a real scanner adapter before attachments can be served.
+- **Not built yet.** (1) The sibling tables for GRT, CON and PRV records and the `security_invoker` UNION ALL views (slice 2b): the scope platform now binds `app.party_org_id` and `app.participant_id`, but the grant tables, `contract_party` and the PRV staff tables do not exist in code yet (ADR-0005 Amendments 2 and 4). A filename on a CON record is CON. (2) The per-tenant data key through the key-management port (D-07). (3) The SHA-256 recompute and the `locked/<version_id>` stage for S3 object lock. (4) EXIF stripping (T-19). (5) Running the first scan as a job too: a file of 1 GB takes over a minute inside `complete`. (6) Previews, text extraction and OCR. (7) An audit event on each infected detection (today it is a warning log with the signature). (8) Persisting the SHA-256.
+- **Deployment.** `render.yaml` sets `ATTACHMENT_SCANNER=local-signature` for the demo (its profile is `demo`) and runs no row sweeper yet; `infra/neon/01-app-roles.sql` creates the `pm_attachment_sweeper` role (it must exist before the migration that grants to it). The Helm chart has the `attachmentSweeper` CronJob, its Secret and its NetworkPolicy. Production runs ClamAV (`infra/helm`).
 
 **Tests.** Unit tests (service rules, scan service, scanners, state machine, registry, the parent-record
 policy against the real policy service, the sweeper, filename handling, the HTTP surface, presigned URL

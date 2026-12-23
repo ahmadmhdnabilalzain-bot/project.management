@@ -38,6 +38,7 @@ const file = (
   filename,
   contentType: 'application/pdf',
   sizeBytes: 48_000,
+  refusalReason: null,
   status,
   createdAt: '2026-12-01T06:00:00.000Z',
 });

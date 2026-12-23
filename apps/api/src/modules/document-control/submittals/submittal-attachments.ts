@@ -1,4 +1,4 @@
-import { and, eq, isNull, ne } from 'drizzle-orm';
+import { and, eq, isNull, ne, sql } from 'drizzle-orm';
 import type {
   AttachableRecordType,
   RecordScope,
@@ -6,7 +6,7 @@ import type {
 import type { Database } from '../../../platform/database/database.js';
 import { grtDocumentRenderJobs, locationNodes } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
-import { mayReadResult } from './domain/review-view.js';
+import { hasEnded, mayReadResult } from './domain/review-view.js';
 import type { SubmittalState } from './domain/submittal-state.js';
 import {
   SUBMITTAL_REVISION_RECORD_TYPE,
@@ -105,6 +105,9 @@ export function submittalRevisionFiles(database: Database): AttachableRecordType
             stepKey: submittalReviewSteps.stepKey,
             organisationId: submittalReviewSteps.organisationId,
             state: submittalRevisions.state,
+            outcome: sql<string | null>`(
+              select s.outcome from workflow_step_all s
+               where s.id = ${submittalReviewSteps.workflowStepId})`,
           })
           .from(grtDocumentRenderJobs)
           .leftJoin(
@@ -114,9 +117,10 @@ export function submittalRevisionFiles(database: Database): AttachableRecordType
           .leftJoin(submittalRevisions, eq(submittalRevisions.id, grtDocumentRenderJobs.recordId))
           .where(eq(grtDocumentRenderJobs.resultAttachmentId, fileId));
         if (sheet === undefined) return true;
-        const { stepKey, organisationId, state } = sheet;
+        const { stepKey, organisationId, state, outcome } = sheet;
         if (stepKey === null || organisationId === null || state === null) return false;
-        return mayReadResult({ stepKey, organisationId }, partyOrgId, state as SubmittalState);
+        const ended = hasEnded(state as SubmittalState, [{ outcome }]);
+        return mayReadResult({ stepKey, organisationId }, partyOrgId, ended);
       });
     },
     admitFile: async (tx, { projectId, recordId }) => {
