@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2026-12-23, 06:52 UTC. The leader is `session_01MHFn2pmJyvNikjPxyrMQCK`, on a new account. The audit (L-068) is read in full; its fixes run beside the interrupted work: see Active work. Everything you need is in the repository: this page, `docs/LEDGER.md` (L-001 to L-069), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §30), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9.
+**Last updated:** 2026-12-23, 07:02 UTC. The leader is `session_01MHFn2pmJyvNikjPxyrMQCK`, on a new account. The audit (L-068) is read in full; its fixes run beside the interrupted work: see Active work. Everything you need is in the repository: this page, `docs/LEDGER.md` (L-001 to L-069), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §30), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9.
 
 This page lets a fresh Claude account resume with no other context. It follows
 SBAR (Situation, Background, Assessment, Recommendation), the handoff format
@@ -304,7 +304,7 @@ No fault gives one company the data of another. The findings stay out of this re
 | #357 `claude/fix-numbering-and-calendar` | Number patterns, holidays | built, migration `P-CAL`; in review |
 | #351 `claude/fix-web-audit` | Web | FIX: an unattended browser must not sign itself in again; agent of the leader |
 | #354 `claude/fix-guards-and-keys` | Money guard, person keys, logs | FIX, migration `P-CANARYFK`: the money guard refused ordinary site wording in brackets, and six smaller points; agent of the leader |
-| `claude/fix-http-and-paging` | Lists, errors, route checks | agent of the leader |
+| #371 `claude/fix-http-and-paging` | Lists, errors, route checks | agent of the leader |
 
 Not started yet, in this order: the workflow tables (integrity rules, after `claude/fix-workflow-stuck-steps`), **P-INSTALL** of the build plan, notices of meetings, clearing and handing on a blocker, scheduled verification of the audit chain.
 
@@ -339,7 +339,8 @@ Status words:
 | PR / branch | Slice | Status | What is left |
 | --- | --- | --- | --- |
 | Drawings for a company that joins, next | none | to do | A notice to the recipient, and the screen, which needs `actions` and a read of the companies that lack a revision. |
-| #325 `claude/pc-owner-decisions` | M02-12b, submittal screens | FIX (list sent 06:18), merges after #351 and #349, session `session_01MHFn2qqs6Eykhpq9iknZXM` | The accepted look and the corrections of the code review were lost and are made again: 1. Blocking: after a refused save, a second save undoes a colleague's change. 2. When a colleague decides first, the typed reason vanishes without a word. 3. No test that work packages stay within their project. 4. "Try again" after a failed upload can add the file twice. 5. A new file link on every change. The drawing sits beside the decision, and the list says what waits and what is late. A bucket that is already set up needs the CORS rule of `infra/storage/cors.template.json` applied again. |
+| #325 `claude/pc-owner-decisions` | M02-12b, submittal screens | Corrections in, green at `d1d7e910`; waits for #351 and #349, session `session_01MHFn2qqs6Eykhpq9iknZXM` | After both are on main the leader writes to the session: merge main, mark the polling of the file list with `X-PM-Background`, words for `SUBMITTAL_COPY_NOT_READY` and `SUBMITTAL_COPY_REFUSED`, the picker on the new route below. The leader then reads those changes. The screens have only run against a fake server. A bucket that is already set up needs the CORS rule of `infra/storage/cors.template.json` applied again. |
+| `claude/p4-work-package-choices` | A list of work packages for the submittal form | being built by the same session, given out at 07:01 | A document controller of the contractor may create a submittal but cannot read the work packages. The route follows the rule of the submittal itself and works without the Progress module. |
 | #349 `claude/p4-submittals-after-answer` | M02-4b, submittals after the answer | REVIEW, session `session_01MHFn2qJuksBajxorkUkvid` | New revision of a returned submittal, recall, withdrawal, the drawing number and the canonical copy checked at submit, an expected refusal logged as information. |
 | Submittals, later | none | to do | A due date for the review: 14 calendar days for materials and shop drawings, 7 for method statements (design 02). It reminds and escalates; it never accepts by itself. A returned record in "Waiting for us" of the contractor. An audit entry for each opening of a submittal file, as for drawings. Company names in Arabic. A CI job for the browser story. A route that lists locations, for the picker. Real files behind the demo submittals. |
 | #348 `claude/p4-party-hand-over` | Hand-over of records (`docs/design/party-hand-over.md`) | REVIEW, migration `P-HANDOVER`, session `session_01MHFn2sZYNvT2PJpsApao5b` | Until it is on main, a company that alone holds records can be suspended but not removed (`GR015`). |
