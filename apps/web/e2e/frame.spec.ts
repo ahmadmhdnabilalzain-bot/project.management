@@ -115,6 +115,35 @@ for (const c of cases) {
       expect(await seriousViolations(page)).toEqual([]);
     });
 
+    for (const width of [768, 834, 1024]) {
+      test(`the product name and a long project name do not touch at ${String(width)}px`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width, height: 1100 });
+        const name = 'Lagoon Heights, residential tower with podium and two basements';
+        await signIn(page, { signedIn: true, projects: [{ ...PROJECT, name }] });
+        if (c.language === 'ar') await switchToArabic(page);
+        await page.goto(`/projects/${PROJECT.projectId}`);
+
+        const bar = page.getByRole('banner');
+        const product = bar.getByRole('link', { name: 'MubinFlow' });
+        const switcher = page.getByRole('button', { name: c.switchProject });
+        await expect(switcher).toContainText('Lagoon Heights');
+        // What is drawn counts, not the box of the link: a name can run out of its box.
+        const drawn = await product.evaluate((link) => {
+          const range = document.createRange();
+          range.selectNodeContents(link);
+          const { left, right } = range.getBoundingClientRect();
+          return { left, right };
+        });
+        const box = await switcher.boundingBox();
+        if (!box) throw new Error('The switcher is not drawn.');
+        expect(drawn.right <= box.x || drawn.left >= box.x + box.width).toBe(true);
+        const { scrollWidth, clientWidth } = await page.evaluate(() => document.documentElement);
+        expect(scrollWidth).toBe(clientWidth);
+      });
+    }
+
     for (const width of [390, 1280]) {
       test(`the open project switcher stays inside the viewport at ${String(width)}px`, async ({
         page,

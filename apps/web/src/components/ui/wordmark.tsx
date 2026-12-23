@@ -32,16 +32,26 @@ export function Wordmark({ className = 'h-5' }: { readonly className?: string })
  * The product lockup: the wordmark, a dash and the descriptor in the product's type, on one
  * baseline. The type size is the only size to set (a `text-*` class): the wordmark is scaled so
  * that its capitals (700 of the file's 795 units) match those of the type (0.698 em).
+ * `isShortOnTablets` leaves the wordmark alone below `lg`, for a bar that needs the room.
  */
-export function Lockup({ className = 'text-2xl' }: { readonly className?: string }) {
+export function Lockup({
+  className = 'text-2xl',
+  isShortOnTablets = false,
+}: {
+  readonly className?: string;
+  readonly isShortOnTablets?: boolean;
+}) {
   const language = useLanguage();
+  const short = isShortOnTablets && 'max-lg:hidden print:inline';
   return (
     <span className={cx('flex items-baseline gap-[0.3em] leading-none', className)}>
       <Wordmark className="h-[0.793em]" />
-      <span aria-hidden="true" className="text-text-muted">
+      <span aria-hidden="true" className={cx('text-text-muted', short)}>
         –
       </span>
-      <span className="whitespace-nowrap text-ink">{PRODUCT_DESCRIPTOR[language]}</span>
+      <span className={cx('whitespace-nowrap text-ink', short)}>
+        {PRODUCT_DESCRIPTOR[language]}
+      </span>
     </span>
   );
 }

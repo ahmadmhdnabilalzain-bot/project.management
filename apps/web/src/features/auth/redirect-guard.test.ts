@@ -1,5 +1,10 @@
-import { describe, expect, it } from 'vitest';
-import { clearSignInMark, markSentToSignIn, wasJustSentToSignIn } from './redirect-guard';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  cameByHand,
+  clearSignInMark,
+  markSentToSignIn,
+  wasJustSentToSignIn,
+} from './redirect-guard';
 
 describe('the sign-in loop guard', () => {
   it('sees a sign-in started a moment ago, not one started long before or cleared since', () => {
@@ -13,5 +18,17 @@ describe('the sign-in loop guard', () => {
 
     clearSignInMark(storage);
     expect(wasJustSentToSignIn(storage, 50_001)).toBe(false);
+  });
+
+  it.each([
+    ['back_forward', true],
+    ['reload', true],
+    ['navigate', false],
+    [undefined, false],
+  ])('takes a page reached by %s for the act of a person: %s', (type, byHand) => {
+    const performance = {
+      getEntriesByType: vi.fn().mockReturnValue(type === undefined ? [] : [{ type }]),
+    } as unknown as Performance;
+    expect(cameByHand(performance)).toBe(byHand);
   });
 });

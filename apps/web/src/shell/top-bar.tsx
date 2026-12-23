@@ -43,9 +43,9 @@ export function TopBar() {
         <Link
           to="/"
           aria-label={PRODUCT_NAME[language]}
-          className="flex min-h-11 items-center rounded-control max-md:hidden print:flex"
+          className="flex min-h-11 shrink-0 items-center rounded-control max-md:hidden print:flex"
         >
-          <Lockup className="text-[1.375rem]" />
+          <Lockup className="text-[1.375rem]" isShortOnTablets />
         </Link>
         <ProjectSwitcher
           projects={projects}
