@@ -31,16 +31,18 @@ const host: Principal = {
   assignments: [],
 };
 const caller = { principal: host, projectId: IDS.projectA1 };
-const admin = (text: string, values: unknown[] = []) =>
-  fixture.postgres.adminPool.query(text, values);
+const admin = <Row extends Record<string, unknown> = Record<string, unknown>>(
+  text: string,
+  values: unknown[] = [],
+) => fixture.postgres.adminPool.query<Row>(text, values);
 
-const participantOf = async (org: string): Promise<string> =>
-  (
-    await admin(`select id from participants where organisation_id = $1 and project_id = $2`, [
-      org,
-      IDS.projectA1,
-    ])
-  ).rows[0].id;
+const participantOf = async (org: string): Promise<string> => {
+  const { rows } = await admin<{ id: string }>(
+    `select id from participants where organisation_id = $1 and project_id = $2`,
+    [org, IDS.projectA1],
+  );
+  return rows[0]?.id ?? '';
+};
 
 const asHost = <T>(work: Parameters<typeof fixture.asParty<T>>[1]) =>
   fixture.asParty(IDS.client, work);
@@ -132,19 +134,26 @@ describe('a company with an open review step', () => {
   });
 
   it('is not removed: a consultant that is reviewing', async () => {
-    await fixture.asParty(IDS.contractor, async (tx) => {
-      const { rows } = await tx.execute<{ id: string; instance_id: string; row_version: string }>(
-        `select id, instance_id, row_version from grt_workflow_step where status = 'open'` as never,
-      );
-      const step = rows[0];
-      await engine.decide(tx, {
+    const { rows } = await admin<{ id: string; instance_id: string; row_version: string }>(
+      `select id, instance_id, row_version from grt_workflow_step where status = 'open'`,
+    );
+    const [step] = rows;
+    const { participantId, organisationId } = actors.checker;
+    const scope = {
+      tenantId: IDS.tenantA,
+      projectId: IDS.projectA1,
+      partyOrgId: organisationId,
+      participantId,
+    };
+    await fixture.database.withScope(scope, (tx) =>
+      engine.decide(tx, {
         actor: actors.checker,
         instanceId: step?.instance_id ?? '',
         stepId: step?.id ?? '',
         outcome: 'approved',
         expectedStepRowVersion: Number(step?.row_version),
-      });
-    });
+      }),
+    );
 
     await refusesWhileOpen(IDS.consultant);
   });

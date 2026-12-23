@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { AttendanceEventList } from '../src/modules/attendance-events/attendance-event.contract.js';
 import { listAttendanceEvents } from '../src/modules/attendance-events/attendance-event.list.js';
+import { systemClock } from '../src/platform/events/clock.js';
+import { CursorSigner } from '../src/platform/http/cursor/signed-cursor.js';
 import {
   AS_CONSULTANT,
   CONSULTANT,
@@ -35,9 +37,11 @@ afterAll(async () => {
   await fixture.postgres.stop();
 });
 
+const cursors = new CursorSigner(Buffer.alloc(32, 7), systemClock);
+
 describe('the event list', () => {
   const list = (orgId: string, query: { limit?: number; cursor?: string; day?: string } = {}) =>
-    listAttendanceEvents(fixture.database, { tenantId: TENANT_A, orgId }, PROJECT_A1, {
+    listAttendanceEvents(fixture.database, cursors, { tenantId: TENANT_A, orgId }, PROJECT_A1, {
       limit: 100,
       ...query,
     });
