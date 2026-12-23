@@ -1,6 +1,7 @@
 import { BadRequestException, HttpException, NotFoundException } from '@nestjs/common';
 import {
   CONTRACT_PROBLEM_CODES,
+  DOCUMENT_CONTROL_PROBLEM_CODES,
   PROBLEM_CODES,
   problemDetailsSchema,
   type ProblemCode,
@@ -18,6 +19,19 @@ import { mapExceptionToProblem } from './map-exception.js';
 const context = { requestId: 'req-1', instance: '/projects/42' } as const;
 
 describe('mapExceptionToProblem', () => {
+  it.each(
+    [PROBLEM_CODES, DOCUMENT_CONTROL_PROBLEM_CODES, CONTRACT_PROBLEM_CODES].flatMap((codes) =>
+      Object.values(codes),
+    ),
+  )('sends %s as a whole problem body, title included', (code) => {
+    const error = new DomainError(code, 422, 'A safe message.');
+
+    const { problem } = mapExceptionToProblem(error, context);
+
+    // As the client reads it: an absent title drops out of the JSON.
+    expect(problemDetailsSchema.parse(JSON.parse(JSON.stringify(problem)))).toMatchObject({ code });
+  });
+
   it('maps a DomainError to its own code, status and safe message', () => {
     const error = new DomainError(PROBLEM_CODES.notFound, 404, 'Project not found.');
 

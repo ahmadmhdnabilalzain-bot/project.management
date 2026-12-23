@@ -1,4 +1,4 @@
-import { DOCUMENT_CONTROL_PROBLEM_CODES, PROBLEM_CODES, type ProblemCode } from '@pm/contracts';
+import { DOCUMENT_CONTROL_PROBLEM_CODES, PROBLEM_CODES } from '@pm/contracts';
 import { DomainError } from '../../../platform/errors/domain-error.js';
 
 /** 404 for a missing row and for one the caller may not see or act on: the two look the same. */
@@ -43,7 +43,7 @@ export const revisionStateInvalid = (): DomainError =>
 export const approvalRequired = (): DomainError =>
   new DomainError(
     // A module code is a `code` of the problem body like a shared one (ruling R3).
-    DOCUMENT_CONTROL_PROBLEM_CODES.resubmissionActionsOpen as ProblemCode,
+    DOCUMENT_CONTROL_PROBLEM_CODES.resubmissionActionsOpen,
     422,
     'This drawing needs an approved submittal with no open actions before it is published.',
   );
@@ -51,7 +51,7 @@ export const approvalRequired = (): DomainError =>
 /** The submittal behind the sheet is approved, but it names another drawing. */
 export const drawingReferenceMismatch = (named: string, sheet: string): DomainError =>
   new DomainError(
-    DOCUMENT_CONTROL_PROBLEM_CODES.drawingReferenceMismatch as ProblemCode,
+    DOCUMENT_CONTROL_PROBLEM_CODES.drawingReferenceMismatch,
     422,
     `The approved submittal is for drawing "${named}", and this sheet is ${sheet}. Send this sheet in a shop drawing submittal that names ${sheet}.`,
   );

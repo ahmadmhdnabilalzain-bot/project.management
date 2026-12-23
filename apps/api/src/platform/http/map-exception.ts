@@ -1,7 +1,6 @@
 import { HttpException } from '@nestjs/common';
 import {
   CONTRACT_PROBLEM_CODES,
-  type ContractProblemCode,
   DOCUMENT_CONTROL_PROBLEM_CODES,
   PROBLEM_CODES,
   type ProblemCode,
@@ -9,7 +8,7 @@ import {
   problemTypeUri,
 } from '@pm/contracts';
 import { isStatementTimeout } from '../database/transaction-runner.js';
-import { DomainError } from '../errors/domain-error.js';
+import { DomainError, type DomainProblemCode } from '../errors/domain-error.js';
 
 export interface ProblemContext {
   readonly requestId: string;
@@ -23,14 +22,7 @@ export interface MappedProblem {
   readonly logLevel: 'error' | 'warn';
 }
 
-/** A module code gets its title with the slice that first raises it. */
-type TitledCode =
-  | ProblemCode
-  | ContractProblemCode
-  | (typeof DOCUMENT_CONTROL_PROBLEM_CODES)['resubmissionActionsOpen']
-  | (typeof DOCUMENT_CONTROL_PROBLEM_CODES)['drawingReferenceMismatch'];
-
-const TITLES: Readonly<Record<TitledCode, string>> = {
+const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [CONTRACT_PROBLEM_CODES.contractRoleInvalid]: 'Contract Role Invalid',
   [CONTRACT_PROBLEM_CODES.contractRoleFixed]: 'Contract Role Fixed',
   [CONTRACT_PROBLEM_CODES.contractRoleConflict]: 'Contract Role Conflict',
@@ -101,6 +93,12 @@ const TITLES: Readonly<Record<TitledCode, string>> = {
   [PROBLEM_CODES.revisionFileRequired]: 'Revision File Required',
   [DOCUMENT_CONTROL_PROBLEM_CODES.resubmissionActionsOpen]: 'Approval Required',
   [DOCUMENT_CONTROL_PROBLEM_CODES.drawingReferenceMismatch]: 'Drawing Number Mismatch',
+  [DOCUMENT_CONTROL_PROBLEM_CODES.filesUnclassified]: 'Files Not Classified',
+  [DOCUMENT_CONTROL_PROBLEM_CODES.classificationLocked]: 'Classification Locked',
+  [DOCUMENT_CONTROL_PROBLEM_CODES.reviewStampRequired]: 'Review Stamp Required',
+  [DOCUMENT_CONTROL_PROBLEM_CODES.submittalFilesNotReady]: 'Submittal Files Not Ready',
+  [DOCUMENT_CONTROL_PROBLEM_CODES.revisionInReview]: 'Revision In Review',
+  [DOCUMENT_CONTROL_PROBLEM_CODES.submittalNoReviewer]: 'No Reviewer Available',
   [PROBLEM_CODES.revisionFileNotReady]: 'Revision File Not Ready',
   [PROBLEM_CODES.canonicalCopyRestartLimit]: 'Canonical Copy Restart Limit',
   [PROBLEM_CODES.revisionStateInvalid]: 'Revision State Invalid',
@@ -188,7 +186,7 @@ function codeForStatus(status: number): ProblemCode {
 }
 
 function build(
-  code: ProblemCode,
+  code: DomainProblemCode,
   status: number,
   detail: string,
   context: ProblemContext,
