@@ -23,15 +23,19 @@ const siteDate = notOn(true);
 /** Forwards, so that bids are never opened on the day they close. */
 const openingDate = notOn(false, 1);
 
-const step = z.object({
-  id: s,
-  date: siteDate,
-  title: s,
-  title_ar: s,
-  note: s.optional(),
-  note_ar: s.optional(),
-  approval: s.optional(),
-});
+const step = z
+  .object({
+    id: s,
+    date: siteDate,
+    /** A day of the developer's or the consultant's week, not the site's. */
+    office: z.boolean().optional(),
+    title: s,
+    title_ar: s,
+    note: s.optional(),
+    note_ar: s.optional(),
+    approval: s.optional(),
+  })
+  .transform((event) => (event.office ? { ...event, date: officeDate.parse(event.date) } : event));
 
 /** `data/stages.yaml`: what every party may read. */
 export const stagesSchema = z.object({

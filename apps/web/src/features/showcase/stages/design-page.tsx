@@ -91,7 +91,11 @@ export function DesignPage() {
             {
               key: 'makers',
               header: t('vendors'),
-              cell: (each) => <bdi>{each.vendor_list.makers.join(' · ')}</bdi>,
+              cell: (each) => (
+                <span className="inline-block min-w-48">
+                  <bdi>{each.vendor_list.makers.join(' · ')}</bdi>
+                </span>
+              ),
             },
             { key: 'by', header: t('reviewedBy'), cell: (each) => company(each.reviewer_company) },
           ]}

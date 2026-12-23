@@ -242,6 +242,13 @@ describe('the facts of the tower', () => {
         expect([0, 6], date).not.toContain(weekday(date));
         expect(date.endsWith('01-01'), date).toBe(false);
       }
+      // A letter, a permit and an appointment are office days, on whatever weekday it is shown.
+      for (const each of shown.construction.filter((one) => one.office)) {
+        expect(weekday(each.date), each.id).not.toBe(6);
+      }
+      expect(shown.construction.find((each) => each.id === 'c-award')?.date).toBe(
+        shown.award.award_date,
+      );
       // The site works on Saturdays.
       for (const { date } of shown.construction) {
         expect(weekday(date), date).not.toBe(0);
