@@ -4,6 +4,7 @@
 | --- | --- |
 | [`VISION.md`](VISION.md) | Who the product serves, its principles and release strategy (R1–R5) |
 | [`UPGRADES.md`](UPGRADES.md) | Additions beyond the owner's blueprint (U-NN) |
+| [`competitor-gaps.md`](competitor-gaps.md) | What CMiC, Odoo, Zoho FSM and Fieldwire offer and we do not, with the decision on each |
 | [`source/uae-construction-pm-module-blueprint.md`](source/uae-construction-pm-module-blueprint.md) | The owner's blueprint, verbatim (L-014). Never edit it; add to the specs instead |
 | [`TRACEABILITY.md`](TRACEABILITY.md) | Every blueprint item (BP ID) mapped to its module spec and release |
 | [`modules/`](modules/) | Module specifications built from [`modules/TEMPLATE.md`](modules/TEMPLATE.md) |
