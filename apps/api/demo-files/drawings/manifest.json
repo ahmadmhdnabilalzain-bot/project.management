@@ -331,5 +331,50 @@
     "title": "Fire pump room",
     "documents": [],
     "submittal": null
+  },
+  {
+    "file": "STR-FD-101-B.pdf",
+    "cad": "STR-FD-101-B.dxf",
+    "number": "STR-FD-101",
+    "revision": "B",
+    "title": "Foundation and pile plan",
+    "documents": [],
+    "submittal": null
+  },
+  {
+    "file": "STR-CO-201-B.pdf",
+    "cad": "STR-CO-201-B.dxf",
+    "number": "STR-CO-201",
+    "revision": "B",
+    "title": "Column schedule",
+    "documents": [],
+    "submittal": null
+  },
+  {
+    "file": "STR-SL-302-A.pdf",
+    "cad": "STR-SL-302-A.dxf",
+    "number": "STR-SL-302",
+    "revision": "A",
+    "title": "Typical floor slab reinforcement",
+    "documents": [],
+    "submittal": null
+  },
+  {
+    "file": "STR-CW-401-A.pdf",
+    "cad": "STR-CW-401-A.dxf",
+    "number": "STR-CW-401",
+    "revision": "A",
+    "title": "Core wall, plan and details",
+    "documents": [],
+    "submittal": null
+  },
+  {
+    "file": "STR-ST-402-A.pdf",
+    "cad": "STR-ST-402-A.dxf",
+    "number": "STR-ST-402",
+    "revision": "A",
+    "title": "Staircase, plan and section",
+    "documents": [],
+    "submittal": null
   }
 ]
