@@ -13,6 +13,9 @@ const RUNTIME_AND_NOLOGIN_ROLES = [...LOGIN_ROLES, ...NO_LOGIN_ROLES].filter(
   (role) => role !== 'pm_migrator',
 );
 
+/** It owns the operator's first-administrator function, so it may add the one tenant and no more. */
+const PROVISIONER = 'pm_provisioning_definer';
+
 let postgres: PostgresFixture;
 const { addTenant, addTwoTenants, tenantCount, reset, rolledBack } = installationDriver(
   () => postgres.adminPool,
@@ -154,7 +157,7 @@ describe('the database, by any other way in', () => {
 
 describe('who can create, rename or remove a tenant', () => {
   // The logins of running processes, and the roles that cannot log in at all.
-  it.each(RUNTIME_AND_NOLOGIN_ROLES)(
+  it.each(RUNTIME_AND_NOLOGIN_ROLES.filter((role) => role !== PROVISIONER))(
     'not %s, so the guard cannot be used to stop an installation',
     async (role) => {
       for (const statement of [
@@ -288,5 +291,46 @@ describe('the operator message', () => {
     for (const { id } of rows) {
       expect(refusal).not.toContain(id);
     }
+  });
+});
+
+// No login and no process can become it: only the operator's function runs as this role.
+describe('what the provisioning role can do to a tenant', () => {
+  const insert = 'insert into tenants (id, name) values ($1, $2)';
+  const id = '1d000000-0000-4000-8000-000000000001';
+
+  it.each([
+    "update tenants set name = 'intruder'",
+    'update tenants set id = gen_random_uuid()',
+    'delete from tenants',
+  ])('never: %s', async (statement) => {
+    await rolledBack(async (client) => {
+      await client.query(`set local role ${PROVISIONER}`);
+
+      await expect(client.query(statement)).rejects.toMatchObject({
+        code: '42501',
+        message: expect.stringContaining('permission denied') as unknown,
+      });
+    });
+  });
+
+  it('adds no tenant it has not bound', async () => {
+    await rolledBack(async (client) => {
+      await client.query(`set local role ${PROVISIONER}`);
+
+      await expect(client.query(insert, [id, 'unbound'])).rejects.toMatchObject({ code: '42501' });
+    });
+  });
+
+  it('adds no second tenant', async () => {
+    await addTenant('A');
+    await rolledBack(async (client) => {
+      await client.query(`set local role ${PROVISIONER}`);
+      await client.query("select set_config('app.tenant_id', $1, true)", [id]);
+
+      await expect(client.query(insert, [id, 'second'])).rejects.toMatchObject({
+        constraint: REFUSED,
+      });
+    });
   });
 });

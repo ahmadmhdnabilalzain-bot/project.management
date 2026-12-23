@@ -68,6 +68,8 @@ What each module needs, and what is still missing on `main`. `Main` means merged
 | P-PTY | Party catalogue v2: `party_class`, the new party types, appointments as spec 01 and `docs/product/PARTIES.md` define them, enums in `tenancy-enums.ts`, fitness | main | M | `platform/tenancy`, migration |
 | P-MG | `MoneyGuard.check`, `MONEY_IN_TEXT`, the 40-string guard table, a Zod refinement helper | `packages/contracts` | S | `platform/money-guard` |
 | P-CAL | Calendar service over the weekend and holiday rules, tenant setting | PL-1 | S | `platform/calendar` |
+| P-SCAN | The free virus scanner of L-064 beside the API, its signature updates, the size limit check, and a job that scans waiting files again. Production does not start without it (RULINGS, "Uploads and the virus scanner"). Before the first client installation | none | M | `modules/attachments/scan`, `infra/helm` |
+| P-INSTALL | Set-up of an installation after its first administrator: companies, people, project roles and invitations through routes; the trades, the staff document list and the site checklists by one repeatable command; the seed runner, which refuses any installation that is not marked a demo | first administrator (migration 0064) | L | `platform/installation`, `modules/tenancy` |
 | P-KEY | Key port `sign` and `publicKey`, per-person data keys, column encryption helper | ADR-0012 | S | `platform/crypto` |
 
 ### 1.2 Slices added for L-061 and L-062
