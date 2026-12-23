@@ -9,10 +9,8 @@
   "openApproval": "See the authority approval",
   "steps": "Steps and decisions",
   "approvedByDeveloper": "approved by the developer",
-  "specifications": "Specification sections and vendor list",
+  "specifications": "Specified systems and approved makers",
   "section": "Section",
-  "systems": "Systems",
-  "designedBy": "Written by",
   "vendors": "Approved makers",
   "estimate": "Estimate for the developer",
   "estimateCount": "{{number}} parts of the works.",
@@ -70,13 +68,13 @@
   },
   "bidStatus": {
     "awarded": "Awarded",
-    "evaluated": "Evaluated",
-    "rejected_non_compliant": "Not compliant"
+    "evaluated": "Evaluated"
   },
   "answer": {
     "bid": "Submitted a bid",
     "declined": "Declined",
-    "no_answer": "No answer"
+    "no_answer": "No answer",
+    "not_qualified": "Did not prequalify: its classification does not allow a building of this height. No bid was priced."
   },
   "decisions": "What was fixed, and who decided",
   "fixedWhat": "Fixed",
@@ -105,5 +103,16 @@
     "consultant": "Consultant",
     "authority": "Authority",
     "contractor": "Contractor"
-  }
+  },
+  "today": "Today",
+  "reviewedBy": "Reviewed by",
+  "standing": {
+    "complies": "Complies",
+    "deviates": "Deviates",
+    "waiting": "Waiting",
+    "not_submitted": "Not submitted"
+  },
+  "sinceAward": "From the award to today",
+  "seeSubmitted": "See what was submitted against this",
+  "commercialFormula": "Commercial score = lowest compliant price ÷ bid price × 100."
 }

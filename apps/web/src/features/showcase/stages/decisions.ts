@@ -39,7 +39,7 @@ export function decisionsOf(view: StagesView): readonly Decision[] {
   return [
     line('brief', 'design', 'developer', step('d-brief'), 'stages/design'),
     line('design', 'design', 'developer', step('d-detailed'), 'authority/register/apv-008'),
-    line('specification', 'design', 'consultant', step('d-detailed'), 'stages/design'),
+    line('specification', 'design', 'consultant', step('d-detailed'), 'systems/systems'),
     ...(view.estimate
       ? [line('estimate', 'design', 'consultant', view.estimate.date, 'stages/design')]
       : []),
@@ -59,7 +59,12 @@ export function decisionsOf(view: StagesView): readonly Decision[] {
       ? [line('contractSet', 'tender', 'developer', award.date, 'stages/tender')]
       : []),
     line('permit', 'construction', 'authority', built('apv-020'), 'authority/register/apv-020'),
-    line('works', 'construction', 'contractor', view.construction[1]?.date),
+    line(
+      'works',
+      'construction',
+      'contractor',
+      view.construction.find((each) => each.id === 'works')?.date,
+    ),
     line('completion', 'handover', 'authority', undefined, 'authority/register/apv-045'),
   ];
 }

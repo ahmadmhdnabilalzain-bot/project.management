@@ -5,13 +5,13 @@ import { cx } from '../../../components/ui/class-names';
 import { DataTable } from '../../../components/ui/data-table';
 import { RecordLink, ShowcaseHeader, StatusPill } from '../ui';
 import { decisionsOf } from './decisions';
-import { canOpen, Section, useStages } from './use-stages';
+import { ApprovalLink, canOpen, Section, Steps, useStages } from './use-stages';
 
 const TONES = { done: 'success', current: 'info', ahead: 'neutral' } as const;
 
 export function OverviewPage() {
   const { t } = useTranslation('showcase-stages');
-  const { view, day, format } = useStages();
+  const { view, day, format, say } = useStages();
   if (!view) return null;
   const { tender } = view;
   return (
@@ -71,6 +71,27 @@ export function OverviewPage() {
               cell: (each) => (each.date ? day(each.date) : t('notYet')),
             },
           ]}
+        />
+      </Section>
+      <Section title={t('sinceAward')}>
+        <Steps
+          steps={view.construction.map((each) => ({
+            id: each.id,
+            when: day(each.date),
+            title: say(each.title, each.title_ar),
+            ...(each.note || each.approval
+              ? {
+                  note: (
+                    <span className="flex flex-col">
+                      {each.note && <span>{say(each.note, each.note_ar ?? each.note)}</span>}
+                      {each.approval && (
+                        <ApprovalLink id={each.approval}>{t('openApproval')}</ApprovalLink>
+                      )}
+                    </span>
+                  ),
+                }
+              : {}),
+          }))}
         />
       </Section>
     </div>
