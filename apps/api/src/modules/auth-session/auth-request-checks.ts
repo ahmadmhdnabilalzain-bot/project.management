@@ -18,6 +18,11 @@ export class AuthRequestChecks {
     @Inject(AuthAuditService) private readonly audit: AuthAuditService,
   ) {}
 
+  /** For keys derived from a key the process already holds (RULINGS section 28). */
+  installationKey(): string {
+    return this.config.ipPepper;
+  }
+
   callerOf(request: FastifyRequest): CallerContext {
     return { ipHash: ipHashOf(request.ip, this.config.ipPepper), requestId: request.id };
   }
