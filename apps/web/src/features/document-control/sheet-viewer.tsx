@@ -104,6 +104,8 @@ export function SheetViewer({ url, label, renewUrl, refusal }: SheetViewerProps)
     zoomTo(0);
   };
   const onKeyDown = (event: KeyboardEvent) => {
+    // With a modifier the key is the browser's: page zoom, the next tab.
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
     const actions: Partial<Record<string, () => void>> = {
       '+': () => {
         zoomBy(1);
@@ -112,12 +114,15 @@ export function SheetViewer({ url, label, renewUrl, refusal }: SheetViewerProps)
         zoomBy(-1);
       },
       '0': fit,
-      PageDown: () => {
-        turn(1);
-      },
-      PageUp: () => {
-        turn(-1);
-      },
+      // With one page there is nothing to turn, and these scroll the zoomed sheet.
+      ...(pages > 1 && {
+        PageDown: () => {
+          turn(1);
+        },
+        PageUp: () => {
+          turn(-1);
+        },
+      }),
     };
     const action = actions[event.key];
     if (!action) return;

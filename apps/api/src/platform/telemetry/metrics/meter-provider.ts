@@ -43,6 +43,8 @@ export interface Metrics {
   readonly countDropped: (signal: Signal, count: number) => void;
   /** Adds one to `pm.telemetry.export_failures` for the given signal. */
   readonly countFailure: (signal: Signal) => void;
+  /** Failures counted so far in this process, also when no export can carry the metric. */
+  readonly failuresOf: (signal: Signal) => number;
 }
 
 /**
@@ -63,7 +65,10 @@ export function createMetrics(
       dropped.counter?.add(count, { 'pm.telemetry.signal': signal });
     }
   };
+  const failed = new Map<Signal, number>();
+  const failuresOf = (signal: Signal): number => failed.get(signal) ?? 0;
   const countFailure = (signal: Signal): void => {
+    failed.set(signal, failuresOf(signal) + 1);
     failures.counter?.add(1, { 'pm.telemetry.signal': signal });
   };
   const reader = new PeriodicExportingMetricReader({
@@ -95,5 +100,5 @@ export function createMetrics(
     provider.getMeter('pm.telemetry'),
     'pm.telemetry.export_failures',
   );
-  return { provider, countDropped, countFailure };
+  return { provider, countDropped, countFailure, failuresOf };
 }
