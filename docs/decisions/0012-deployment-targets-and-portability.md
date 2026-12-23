@@ -185,3 +185,11 @@ Outstanding before the first client installation:
 
 - the rotation commands do not yet write an audit event, which ADR-0019 D5.3 requires;
 - the escrow-wrapped data key set of ADR-0019 D5.2, with its canary row, is not built. (Status, 2026-12-23: built since. It has not been run on a real server cluster.)
+
+## Amendment 2 (2026-12-23): a failed lock check stops the job, not the start
+
+The "Write-once storage (WORM)" row says that a production deployment refuses to start when the lock
+check fails. For the anchors of the audit chain it does not: a configured bucket without object lock
+is never written to and the daily verification job fails, while the processes start (leader ruling,
+ADR-0019 Amendment 3). A production installation must configure the anchor bucket; readiness reports
+`auditAnchor: down` until it has a locked one.

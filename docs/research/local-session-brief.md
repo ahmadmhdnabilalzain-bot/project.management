@@ -21,6 +21,8 @@ You are a worker for the leading cloud session of the repository `ahmadmhdnabila
 
 ### Part A: verify official pages that cloud sessions cannot reach
 
+**Parts A and B are done** (2026-12-23, a cloud session): [local-verification-2026-12.md](local-verification-2026-12.md). Part C is still open.
+
 Work through both checklists:
 
 1. `docs/security/government-compliance.md` §6 "For the owner's local session to verify": items 1 to 15, rows GOV-01 to GOV-24.
