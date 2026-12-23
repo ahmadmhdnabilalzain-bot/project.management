@@ -88,6 +88,8 @@ export function WeatherPage() {
       )}
       {can(SITE_PERMISSIONS.record) && weather.data && (
         <EntryForm
+          // Another month starts again, or a cached one would keep a date of the month left behind.
+          key={month}
           projectId={projectId}
           organisationId={user.organisationId}
           entries={weather.data.entries}

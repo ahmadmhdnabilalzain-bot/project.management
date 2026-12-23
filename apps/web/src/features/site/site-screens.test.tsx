@@ -9,7 +9,7 @@ import {
   weatherObservationSchema,
   type RouteContract,
 } from '@pm/contracts';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { refusal, TEST_PROJECT } from '../../test/fake-api';
@@ -100,6 +100,26 @@ describe('the weather screen', () => {
     expect(station).toHaveTextContent('Station reading');
     expect(within(station).queryByText('Limit reached')).not.toBeInTheDocument();
     expect(await row('31 Jul 2026')).toHaveTextContent('No record');
+  });
+
+  it('moves_the_typed_day_with_the_month_also_back_to_one_already_read', async () => {
+    await open(WEATHER);
+    const day = () => screen.getByLabelText<HTMLInputElement>(/^Day/);
+    const show = (month: string) => {
+      fireEvent.change(screen.getByLabelText(/^Month/), { target: { value: month } });
+    };
+    await row('2 Jul 2026');
+    expect(day().value).toBe('2026-07-31');
+    show('2026-06');
+    await waitFor(() => {
+      expect(day().value).toBe('2026-06-30');
+    });
+
+    show('2026-07');
+
+    await waitFor(() => {
+      expect(day().value).toBe('2026-07-31');
+    });
   });
 
   it('marks_nothing_until_the_reader_sets_a_limit', async () => {

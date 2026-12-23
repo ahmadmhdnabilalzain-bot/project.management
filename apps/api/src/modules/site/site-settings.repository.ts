@@ -5,6 +5,7 @@ import {
   participants,
   projects,
   siteProjectSettings,
+  siteWeatherEntries,
 } from '../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 
@@ -123,7 +124,10 @@ export class SiteSettingsRepository {
     return toSettings(row);
   }
 
-  /** Every company with a login that takes or took part, so an old entry still has a name. */
+  /**
+   * The companies with a login on the project, and no removed one beyond those a setting or an
+   * entry still refers to, which keeps its name there.
+   */
   async companies(tx: TenantTransaction, projectId: string): Promise<SiteCompany[]> {
     const rows = await tx
       .select({
@@ -137,8 +141,21 @@ export class SiteSettingsRepository {
       .innerJoin(organisations, eq(organisations.id, participants.organisationId))
       .where(and(eq(participants.projectId, projectId), eq(participants.accessMode, 'user')))
       .orderBy(organisations.legalNameEn, organisations.id);
+    const settings = await this.find(tx, projectId);
+    const typed = await tx
+      .selectDistinct({ organisationId: siteWeatherEntries.ownerOrgId })
+      .from(siteWeatherEntries)
+      .where(eq(siteWeatherEntries.projectId, projectId));
+    const referenced = new Set([
+      ...settings.requiredReporterOrgIds,
+      ...typed.map((row) => row.organisationId),
+    ]);
     const byId = new Map<string, SiteCompany>();
-    for (const { status, deletedAt, ...company } of rows) {
+    const listed = rows.filter(
+      (row) =>
+        (row.status !== 'removed' && row.deletedAt === null) || referenced.has(row.organisationId),
+    );
+    for (const { status, deletedAt, ...company } of listed) {
       const isCurrent = status === 'active' && deletedAt === null;
       const earlier = byId.get(company.organisationId);
       byId.set(company.organisationId, {
