@@ -1,9 +1,11 @@
 import type { SubmittalFile, SubmittalFileRole } from '@pm/contracts';
 import { and, eq, inArray, ne, sql } from 'drizzle-orm';
 import type { UncheckedObject } from '../../attachments/retired-objects.js';
+import { copyStateOf } from '../../../platform/documents/jobs/canonical-copy-readiness.js';
 import { grtDocumentJobs } from '../../../platform/documents/jobs/document-job.schema.js';
 import { grtAttachments, submittalFiles } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import type { SubmittalFileRecord } from './submittal.model.js';
 import { SUBMITTAL_REVISION_RECORD_TYPE } from './submittal.schema.js';
 
 /** A stored file in one of these states was never proven clean. */
@@ -19,7 +21,7 @@ export class SubmittalFileRepository {
       readonly projectId: string;
       readonly revisionId: string;
       readonly userId: string;
-    } & SubmittalFile,
+    } & Pick<SubmittalFile, 'attachmentId' | 'role'>,
   ): Promise<void> {
     await tx
       .insert(submittalFiles)
@@ -106,15 +108,22 @@ export class SubmittalFileRepository {
 
   /** The named files of each revision, deleted uploads left out. */
   async filesOf(tx: TenantTransaction, revisionIds: readonly string[]) {
-    if (revisionIds.length === 0) return new Map<string, SubmittalFile[]>();
+    if (revisionIds.length === 0) return new Map<string, SubmittalFileRecord[]>();
+    // A copy job is read by whoever holds the record, as the file itself is.
     const rows = await tx
       .select({
         revisionId: submittalFiles.submittalRevisionId,
         attachmentId: submittalFiles.attachmentId,
         role: submittalFiles.role,
+        uploadedOrgId: grtAttachments.uploadedOrgId,
+        origin: grtAttachments.origin,
+        contentType: grtAttachments.declaredContentType,
+        status: grtAttachments.status,
+        job: grtDocumentJobs,
       })
       .from(submittalFiles)
       .innerJoin(grtAttachments, eq(grtAttachments.id, submittalFiles.attachmentId))
+      .leftJoin(grtDocumentJobs, eq(grtDocumentJobs.attachmentId, submittalFiles.attachmentId))
       .where(
         and(
           inArray(submittalFiles.submittalRevisionId, [...revisionIds]),
@@ -125,7 +134,16 @@ export class SubmittalFileRepository {
     return new Map(
       [...Map.groupBy(rows, (row) => row.revisionId)].map(([id, own]) => [
         id,
-        own.map(({ attachmentId, role }) => ({ attachmentId, role: role as SubmittalFileRole })),
+        own.map((row): SubmittalFileRecord => {
+          const copy = copyStateOf(row);
+          return {
+            attachmentId: row.attachmentId,
+            role: row.role as SubmittalFileRole,
+            uploadedOrgId: row.uploadedOrgId,
+            copyState: copy.state,
+            copyFailureCode: copy.failureCode,
+          };
+        }),
       ]),
     );
   }

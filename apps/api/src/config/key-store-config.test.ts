@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { TEST_INSTALLATION } from '../../test/support/installation-identity.js';
 import { authTestEnvironment } from './auth-test-environment.js';
 import { ConfigValidationError, loadConfig } from './load-config.js';
+import { TEST_SCANNER } from '../../test/support/scanner-environment.js';
 
 const TOKEN_FILES = {
   SESSION_KEY_STORE_TOKEN_FILE: '/run/secrets/session-key-token',
@@ -13,6 +14,7 @@ const production = {
   ...TOKEN_FILES,
   NODE_ENV: 'production',
   DEPLOYMENT_PROFILE: 'production',
+  ...TEST_SCANNER,
   ...TEST_INSTALLATION,
   TELEMETRY_MODE: 'off',
   DATABASE_URL: 'postgres://pm_app:a-real-password@db.internal:5432/pm?sslmode=verify-full',

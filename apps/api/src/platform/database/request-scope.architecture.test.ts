@@ -35,6 +35,9 @@ const WITH_SCOPE_CALLERS = [
   // The attachment sweeper's own login: tenant and project of a storage key, to ask a definer
   // function for that file's status. No party binding, and the login reads no finished row.
   'modules/attachments/sweeper/orphan-lookup.store.ts',
+  // The rescan job: each project of the installation's one tenant in turn, and each of its
+  // companies for that company's own waiting files. It reads ids only.
+  'modules/attachments/attachment.waiting.ts',
   'modules/authority-approvals/refresh-requirements.job.ts',
   // The register binds the tenant and project of the route and the organisation of the principal.
   'modules/blockers/blocker.controller.ts',
@@ -133,6 +136,11 @@ const WITH_SCOPE_CALLERS = [
   // the outbox. Once that is purged the operator, who holds both database logins, names project and
   // company; the job's row policy still lets only the file's own company restart it. Audited.
   'processes/copy-restart.ts',
+  // Who is told of a meeting: the scope of the company that acted, named by the signed event, to
+  // read the invited. It holds the record; nothing is written.
+  'modules/site/meetings/meeting.recipients.ts',
+  // A notification reader's meetings, in the scope the seat factory built for that reader.
+  'modules/site/meetings/meeting.describe.ts',
 ];
 
 const PARTY_BINDING_FILES = [
@@ -188,6 +196,7 @@ const PARTY_BINDING_FILES = [
   'modules/attachments/attachment.controller.ts',
   'modules/attachments/attachment.repository.ts',
   'modules/attachments/attachment.service.ts',
+  'modules/attachments/attachment.waiting.ts',
   'modules/attachments/parent-record-access.policy.ts',
   // Puts the principal's organisation into the idempotency scope, never one from the request.
   'modules/site/meetings/meeting.commands.ts',
@@ -227,6 +236,8 @@ const PARTY_BINDING_FILES = [
   'modules/document-control/register/issue-on-activation.consumer.ts',
   // The operator's copy restart: see the reason in the list of scoped transactions above.
   'processes/copy-restart.ts',
+  // The acting company of the signed event: see the list of scoped transactions above.
+  'modules/site/meetings/meeting.recipients.ts',
 ];
 
 /**
