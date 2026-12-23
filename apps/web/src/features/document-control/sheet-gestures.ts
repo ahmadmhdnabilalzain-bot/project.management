@@ -41,6 +41,15 @@ export function useSheetGestures(frameRef: RefObject<HTMLElement | null>, gestur
     let hasStylus = false;
     let isSpaceHeld = false;
 
+    /** Drags the sheet; where it can go no further, a finger takes the page along. */
+    const drag = (dx: number, dy: number, isTouch: boolean) => {
+      const top = frame.scrollTop;
+      frame.scrollLeft -= dx;
+      frame.scrollTop -= dy;
+      const left = dy - (top - frame.scrollTop);
+      if (isTouch && Math.abs(left) >= 1) window.scrollBy(0, -left);
+    };
+
     const middle = () => {
       const [a, b] = [...touches.values()] as [Pointer, Pointer];
       return {
@@ -92,14 +101,13 @@ export function useSheetGestures(frameRef: RefObject<HTMLElement | null>, gestur
       }
       if (pinch && touches.size === 2) {
         const { x, y, distance } = middle();
-        frame.scrollLeft -= x - pinch.x;
-        frame.scrollTop -= y - pinch.y;
+        drag(x - pinch.x, y - pinch.y, true);
         pinch.x = x;
         pinch.y = y;
         current.current.zoomAt((pinch.scale * distance) / pinch.distance, { x, y });
       } else if (dragging?.id === event.pointerId) {
-        frame.scrollLeft -= event.clientX - dragging.x;
-        frame.scrollTop -= event.clientY - dragging.y;
+        const { clientX, clientY, pointerType } = event;
+        drag(clientX - dragging.x, clientY - dragging.y, pointerType === 'touch');
         dragging.x = event.clientX;
         dragging.y = event.clientY;
       }

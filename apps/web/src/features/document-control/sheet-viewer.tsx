@@ -4,6 +4,7 @@ import { useCan } from '../../shell/permissions';
 import { DOWNLOAD_PERMISSION } from './file-access';
 import { Button, ErrorState, Skeleton } from '../../components/ui';
 import { useSheetGestures } from './sheet-gestures';
+import { useOnlyHere } from './use-only-here';
 import type { SheetLayer } from './sheet-layer';
 import type { DrawnPage } from './sheet-renderer';
 import { Statement } from './sheet-statement';
@@ -46,6 +47,8 @@ export function SheetViewer(props: SheetViewerProps) {
   const { sheet, failure, problem, report, reopen } = useSheet(url, renewUrl);
   const [asked, setPage] = useState(1);
   const [isExpanded, setExpanded] = useState(false);
+  const whole = useRef<HTMLDivElement>(null);
+  useOnlyHere(whole, isExpanded);
   const [box, setBox] = useState<{ page: number; aspect: number }>();
   const [focused, setFocused] = useState(layer?.focus?.nonce);
   // Nothing is announced until the reader changes the page or the zoom.
@@ -197,6 +200,7 @@ export function SheetViewer(props: SheetViewerProps) {
 
   return (
     <div
+      ref={whole}
       data-expanded={isExpanded || undefined}
       className={
         isExpanded
@@ -227,6 +231,7 @@ export function SheetViewer(props: SheetViewerProps) {
         isLargest={scale >= largest}
         onTurn={turn}
         onZoom={zoomBy}
+        zoom={scale}
         onFit={fit}
         expand={
           layer && {

@@ -1,6 +1,6 @@
 import type { MarkupAnnotation } from '@pm/contracts';
 import { expect, test, type Page } from '@playwright/test';
-import { serveMarkup } from './markup-data';
+import { pickTool, serveMarkup } from './markup-data';
 import { turnedSheet } from './sheet-fixtures';
 
 // Nothing a person drew or typed may vanish quietly, or go out under another person.
@@ -11,8 +11,6 @@ test.use({ viewport: { width: 1440, height: 900 } });
 
 const surface = (page: Page) => page.getByTestId('mark-surface');
 const saveState = (page: Page) => page.getByTestId('save-state');
-const tool = (page: Page, name: string) =>
-  page.getByRole('toolbar', { name: 'Drawing tools' }).getByRole('button', { name, exact: true });
 const form = (page: Page) => page.locator('[data-sheet-form]');
 
 async function ready(page: Page) {
@@ -38,7 +36,7 @@ const unsentKeys = (page: Page) =>
 test('a press elsewhere sends the comment being typed, and only that', async ({ page }) => {
   const server = await serveMarkup(page, sheet, { initial: { commentDelayMs: 1_500 } });
   await ready(page);
-  await tool(page, 'Comment').click();
+  await pickTool(page, 'Comment');
   await press(page, 0.2, 0.2);
   await form(page).getByRole('textbox').fill('First remark');
   await press(page, 0.7, 0.7);
@@ -69,7 +67,7 @@ test('a full file says so, and no stroke starts', async ({ page }) => {
     initial: { draft: { schema: 1, annotations }, version: 1 },
   });
   await ready(page);
-  await tool(page, 'Rectangle').click();
+  await pickTool(page, 'Rectangle');
   await expect(page.getByText('This file holds as many marks as it can.')).toBeVisible();
   await press(page, 0.4, 0.4, [0.6, 0.6]);
   await expect(page.getByTestId('mark-preview')).toHaveCount(0);
@@ -85,7 +83,7 @@ test('strokes full of points stop the pen, not the other tools', async ({ page }
     initial: { draft: { schema: 1, annotations }, version: 1 },
   });
   await ready(page);
-  await tool(page, 'Pen').click();
+  await pickTool(page, 'Pen');
   await expect(page.getByText('This file holds as many marks as it can.')).toBeVisible();
   const canvas = await page.locator('canvas[role="img"]').boundingBox();
   if (!canvas) throw new Error('No sheet.');
@@ -96,7 +94,7 @@ test('strokes full of points stop the pen, not the other tools', async ({ page }
   });
   await expect(page.getByTestId('mark-preview')).toHaveCount(0);
   await page.mouse.up();
-  await tool(page, 'Rectangle').click();
+  await pickTool(page, 'Rectangle');
   await expect(page.getByText('This file holds as many marks as it can.')).toHaveCount(0);
   await press(page, 0.4, 0.4, [0.6, 0.6]);
   await expect.poll(() => server.draft?.annotations.length).toBe(11);
@@ -110,7 +108,7 @@ async function signOut(page: Page) {
 test('signing out sends what is unsent and leaves nothing behind', async ({ page }) => {
   const server = await serveMarkup(page, sheet, { initial: { failWith: 503 } });
   await ready(page);
-  await tool(page, 'Rectangle').click();
+  await pickTool(page, 'Rectangle');
   await press(page, 0.1, 0.1, [0.3, 0.3]);
   await expect(saveState(page)).toHaveAttribute('data-state', 'offline');
   // The marks are kept under the person and the company they belong to.
@@ -140,7 +138,7 @@ test('signing out sends what is unsent and leaves nothing behind', async ({ page
 test('signing out anyway removes what could not be sent', async ({ page }) => {
   await serveMarkup(page, sheet, { initial: { failWith: 503 } });
   await ready(page);
-  await tool(page, 'Rectangle').click();
+  await pickTool(page, 'Rectangle');
   await press(page, 0.1, 0.1, [0.3, 0.3]);
   await expect(saveState(page)).toHaveAttribute('data-state', 'offline');
   page.once('dialog', (dialog) => void dialog.accept());
@@ -154,7 +152,7 @@ test('the decision waits for the marks: they are sent at once, and Record waits'
 }) => {
   const server = await serveMarkup(page, sheet, { initial: { failWith: 503 } });
   await ready(page);
-  await tool(page, 'Rectangle').click();
+  await pickTool(page, 'Rectangle');
   await press(page, 0.1, 0.1, [0.3, 0.3]);
   await expect(saveState(page)).toHaveAttribute('data-state', 'offline');
   await page.getByRole('radio').first().check();
@@ -171,7 +169,7 @@ test('the decision waits for the marks: they are sent at once, and Record waits'
 test('Record is off while a comment is still being typed', async ({ page }) => {
   await serveMarkup(page, sheet);
   await ready(page);
-  await tool(page, 'Comment').click();
+  await pickTool(page, 'Comment');
   await press(page, 0.2, 0.2);
   await form(page).getByRole('textbox').fill('Not sent yet');
   await page.getByRole('radio').first().check();

@@ -1,59 +1,68 @@
 /** The tools, undo and redo, and where the drawing stands with the server. */
-import { Fragment } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, IconButton, Toolbar } from '../../../components/ui';
+import { Button, IconButton, MoreIcon, Toolbar, useDismissible } from '../../../components/ui';
 import { problemTextKey } from '../../../api/problem-text';
 import { RedoIcon, TOOL_ICONS, TrashIcon, UndoIcon } from './icons';
 import { markActions } from './mark-actions';
 import { useSubmittalTitle } from '../submittal-text';
-import { useMarkup, type FileMarks } from './provider';
+import { fitTools, useBarWidth } from './fit-tools';
+import { useMarkup, type FileMarks, type Markup } from './provider';
 import { COLOUR } from './shapes';
-import { TOOLS } from './tools';
+import { TOOLS, type Tool } from './tools';
 
 const Divider = () => <span aria-hidden="true" className="mx-1 h-6 w-px bg-divider-strong" />;
 
 export function MarkToolbar({ fileId }: { readonly fileId: string }) {
   const markup = useMarkup();
   const { t } = useTranslation('document-control');
+  const { mark, width } = useBarWidth();
   const file = markup?.files.get(fileId);
   if (!markup || !file || file.hasFailed) return null;
   const canDraw = markup.canDraw(fileId);
-  const tools = TOOLS.filter(
-    ({ tool }) => tool === 'pan' || (tool === 'comment' ? markup.canComment : canDraw),
+  const offered = TOOLS.map((entry) => entry.tool).filter(
+    (tool) => tool === 'pan' || (tool === 'comment' ? markup.canComment : canDraw),
   );
   // A reader has nothing to choose between.
-  if (tools.length < 2) return null;
+  if (offered.length < 2) return null;
   const selected = markup.selected?.fileId === fileId ? markup.selected.index : undefined;
+  const { inBar, underMore, hasHistory } = fitTools(offered, canDraw, width);
+
+  const history = [
+    {
+      key: 'redo',
+      title: `${t('markup.redo')} (Ctrl+Shift+Z)`,
+      icon: <RedoIcon />,
+      isOff: !file.draft?.canRedo,
+      mirrors: true,
+      run: () => {
+        markup.select(undefined);
+        file.store?.redo();
+      },
+    },
+    {
+      key: 'delete',
+      title: `${t('markup.delete')} (Delete)`,
+      icon: <TrashIcon />,
+      isOff: selected === undefined,
+      mirrors: false,
+      run: () => {
+        if (selected !== undefined) markActions(markup, fileId).remove(selected);
+      },
+    },
+  ] as const;
 
   return (
-    <Toolbar label={t('markup.tools')} className="flex flex-wrap items-center gap-x-1">
-      {/* Each group wraps as a whole, so no button is left alone on a row. */}
-      <div className="flex flex-wrap items-center gap-0.5">
-        {tools.map(({ tool, key }) => {
-          const name = t(`markup.tool.${tool}`);
-          const isOn = markup.tool === tool;
-          return (
-            <Fragment key={tool}>
-              {tool === 'pen' && <Divider />}
-              <IconButton
-                label={name}
-                title={`${name} (${key.toUpperCase()})`}
-                aria-pressed={isOn}
-                aria-keyshortcuts={key}
-                icon={TOOL_ICONS[tool]}
-                className={
-                  isOn ? 'border-accent bg-accent-soft text-accent-text' : 'border-transparent'
-                }
-                onClick={() => {
-                  markup.setTool(tool);
-                }}
-              />
-            </Fragment>
-          );
-        })}
-      </div>
+    <Toolbar label={t('markup.tools')} className="flex items-center gap-0.5">
+      <span ref={mark} hidden />
+      {inBar.map((tool) => (
+        <Fragment key={tool}>
+          {tool === 'pen' && <Divider />}
+          <ToolButton markup={markup} tool={tool} />
+        </Fragment>
+      ))}
       {canDraw && (
-        <div className="flex items-center gap-0.5">
+        <>
           <Divider />
           <IconButton
             label={t('markup.undo')}
@@ -66,30 +75,107 @@ export function MarkToolbar({ fileId }: { readonly fileId: string }) {
               file.store?.undo();
             }}
           />
-          <IconButton
-            label={t('markup.redo')}
-            title={`${t('markup.redo')} (Ctrl+Shift+Z)`}
-            icon={<RedoIcon />}
-            className="border-transparent rtl:-scale-x-100"
-            aria-disabled={!file.draft?.canRedo}
-            onClick={() => {
-              markup.select(undefined);
-              file.store?.redo();
-            }}
-          />
-          <IconButton
-            label={t('markup.delete')}
-            title={`${t('markup.delete')} (Delete)`}
-            icon={<TrashIcon />}
-            className="border-transparent"
-            aria-disabled={selected === undefined}
-            onClick={() => {
-              if (selected !== undefined) markActions(markup, fileId).remove(selected);
-            }}
-          />
-        </div>
+          {hasHistory &&
+            history.map((action) => (
+              <IconButton
+                key={action.key}
+                label={t(`markup.${action.key}`)}
+                title={action.title}
+                icon={action.icon}
+                className={`border-transparent ${action.mirrors ? 'rtl:-scale-x-100' : ''}`}
+                aria-disabled={action.isOff}
+                onClick={action.run}
+              />
+            ))}
+        </>
+      )}
+      {underMore.length > 0 && (
+        <MoreTools markup={markup} tools={underMore} actions={hasHistory ? [] : history} />
       )}
     </Toolbar>
+  );
+}
+
+const ON = 'border-accent bg-accent-soft text-accent-text';
+
+function ToolButton({
+  markup,
+  tool,
+  onChosen,
+}: {
+  readonly markup: Markup;
+  readonly tool: Tool;
+  readonly onChosen?: () => void;
+}) {
+  const { t } = useTranslation('document-control');
+  const name = t(`markup.tool.${tool}`);
+  const key = TOOLS.find((entry) => entry.tool === tool)?.key ?? '';
+  const isOn = markup.tool === tool;
+  return (
+    <IconButton
+      label={name}
+      title={`${name} (${key.toUpperCase()})`}
+      aria-pressed={isOn}
+      aria-keyshortcuts={key}
+      icon={TOOL_ICONS[tool]}
+      className={isOn ? ON : 'border-transparent'}
+      onClick={() => {
+        markup.setTool(tool);
+        onChosen?.();
+      }}
+    />
+  );
+}
+
+/** What has no room in the bar. The button shows the tool in hand when it is one of these. */
+function MoreTools({
+  markup,
+  tools,
+  actions,
+}: {
+  readonly markup: Markup;
+  readonly tools: readonly Tool[];
+  readonly actions: readonly {
+    readonly key: 'redo' | 'delete';
+    readonly title: string;
+    readonly icon: ReactNode;
+    readonly isOff: boolean;
+    readonly run: () => void;
+  }[];
+}) {
+  const { t } = useTranslation('document-control');
+  const { isOpen, toggle, close, containerRef, triggerRef } = useDismissible();
+  const held = tools.includes(markup.tool) ? markup.tool : undefined;
+  return (
+    <div ref={containerRef} className="relative">
+      <IconButton
+        ref={triggerRef}
+        label={t('markup.moreTools')}
+        title={t('markup.moreTools')}
+        aria-expanded={isOpen}
+        icon={held ? TOOL_ICONS[held] : <MoreIcon />}
+        className={held ? ON : 'border-transparent'}
+        onClick={toggle}
+      />
+      {isOpen && (
+        <div className="absolute start-0 z-20 mt-1 flex w-max gap-0.5 rounded-card border border-card-line bg-raised p-1 shadow-elev-3">
+          {tools.map((tool) => (
+            <ToolButton key={tool} markup={markup} tool={tool} onChosen={close} />
+          ))}
+          {actions.map((action) => (
+            <IconButton
+              key={action.key}
+              label={t(`markup.${action.key}`)}
+              title={action.title}
+              icon={action.icon}
+              className="border-transparent"
+              aria-disabled={action.isOff}
+              onClick={action.run}
+            />
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 

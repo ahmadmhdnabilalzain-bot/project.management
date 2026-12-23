@@ -318,3 +318,6 @@ export const turnedSheet = () =>
     ),
     stream('', Buffer.from(rooms(900, 1300))),
   ]);
+
+/** One A1 sheet lying down: the shape of an ordinary drawing. */
+export const planSheet = () => single([2384, 1684], rooms(2384, 1684));

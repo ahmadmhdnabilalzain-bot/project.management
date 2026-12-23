@@ -205,3 +205,13 @@ export async function serveMarkup(
   await page.goto(`/projects/${PROJECT.projectId}/document-control/submittals/${underReview.id}`);
   return server;
 }
+
+/** Picks a tool, from under "more" where the bar has no room for it. */
+export async function pickTool(page: Page, name: string): Promise<void> {
+  const bar = page.getByRole('toolbar', { name: 'Drawing tools' });
+  const button = bar.getByRole('button', { name, exact: true });
+  if ((await button.count()) === 0) {
+    await bar.getByRole('button', { name: 'More drawing tools' }).click();
+  }
+  await button.click();
+}

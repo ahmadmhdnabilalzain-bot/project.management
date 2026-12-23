@@ -34,6 +34,8 @@ export function useWriting({ owner, storeOf, commands }: Typed) {
     latest.current = writing;
   });
   const opened = useRef(0);
+  // Known at once, where the mutation's own state follows a moment later.
+  const sent = useRef<number>(undefined);
   const isSending = commands.add.isPending || commands.change.isPending;
 
   const write = (next: Writing | undefined) => {
@@ -83,13 +85,17 @@ export function useWriting({ owner, storeOf, commands }: Typed) {
       discard();
       return true;
     }
-    if (isSending) return false;
+    if (isSending || sent.current !== undefined) return false;
     const { id } = writing;
     const done = {
       onSuccess: () => {
         if (latest.current?.id === id) write(undefined);
       },
+      onSettled: () => {
+        sent.current = undefined;
+      },
     };
+    sent.current = id;
     if (writing.comment) commands.change.mutate({ comment: writing.comment, body: value }, done);
     else {
       const lang = /\p{Script=Arabic}/u.test(value) ? 'ar' : 'en';

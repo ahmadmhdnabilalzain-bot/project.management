@@ -1,7 +1,7 @@
 import type { MarkupAnnotation } from '@pm/contracts';
 import { expect, test, type Page } from '@playwright/test';
-import { sealedLayer, serveMarkup, type MarkupServer } from './markup-data';
-import { turnedSheet } from './sheet-fixtures';
+import { sealedLayer, pickTool, serveMarkup, type MarkupServer } from './markup-data';
+import { planSheet, turnedSheet } from './sheet-fixtures';
 import { seriousViolations } from './support';
 
 // Marking a sheet with real pointer events, and the numbers that are sent.
@@ -12,8 +12,6 @@ test.use({ viewport: { width: 1440, height: 900 } });
 
 const surface = (page: Page) => page.getByTestId('mark-surface');
 const saveState = (page: Page) => page.getByTestId('save-state');
-const tool = (page: Page, name: string) =>
-  page.getByRole('toolbar', { name: 'Drawing tools' }).getByRole('button', { name, exact: true });
 
 async function ready(page: Page) {
   await expect(surface(page)).toBeVisible();
@@ -58,7 +56,7 @@ test('each tool sends the numbers of the contract, at any zoom', async ({ page }
   const server = await serveMarkup(page, sheet);
   await ready(page);
 
-  await tool(page, 'Rectangle').click();
+  await pickTool(page, 'Rectangle');
   await drag(page, [0.1, 0.1], [0.3, 0.25]);
   let marks = await saved(server, page, 1);
   expect(marks[0]).toMatchObject({ page: 1, kind: 'rectangle' });
@@ -66,13 +64,13 @@ test('each tool sends the numbers of the contract, at any zoom', async ({ page }
   // The first save has no version to match; later ones name the one they change.
   expect(server.saves[0]?.ifMatch).toBeUndefined();
 
-  await tool(page, 'Revision cloud').click();
+  await pickTool(page, 'Revision cloud');
   await drag(page, [0.6, 0.5], [0.4, 0.35]);
-  await tool(page, 'Highlighter').click();
+  await pickTool(page, 'Highlighter');
   await drag(page, [0.5, 0.1], [0.7, 0.14]);
-  await tool(page, 'Arrow').click();
+  await pickTool(page, 'Arrow');
   await drag(page, [0.2, 0.6], [0.35, 0.45]);
-  await tool(page, 'Pen').click();
+  await pickTool(page, 'Pen');
   await drag(page, [0.62, 0.3], [0.8, 0.3]);
   marks = await saved(server, page, 5);
   expect(server.saves.at(-1)?.ifMatch).toBeDefined();
@@ -90,7 +88,7 @@ test('each tool sends the numbers of the contract, at any zoom', async ({ page }
   // A straight stroke is two points, however many times the pointer moved.
   expect(pen.geometry.points.length).toBeLessThanOrEqual(3);
 
-  await tool(page, 'Text').click();
+  await pickTool(page, 'Text');
   const at = await place(page, 0.15, 0.7);
   await page.mouse.click(at.x, at.y);
   await page.getByLabel('Note on the sheet').fill('Move the floor drain 150 mm');
@@ -110,7 +108,7 @@ test('each tool sends the numbers of the contract, at any zoom', async ({ page }
   const after = await place(page, 0.5, 0.5);
   expect(Math.abs(after.x - held.x)).toBeLessThan(3);
   expect(Math.abs(after.y - held.y)).toBeLessThan(3);
-  await tool(page, 'Rectangle').click();
+  await pickTool(page, 'Rectangle');
   await drag(page, [0.48, 0.48], [0.52, 0.52]);
   marks = await saved(server, page, 7);
   near(rectOf(marks[6]), [480_000, 480_000, 40_000, 40_000]);
@@ -129,7 +127,7 @@ test('a turned and cropped page is measured as it is displayed', async ({ page }
     })
     .toBe(1.5);
   await surface(page).scrollIntoViewIfNeeded();
-  await tool(page, 'Revision cloud').click();
+  await pickTool(page, 'Revision cloud');
   await drag(page, [0.25, 0.25], [0.5, 0.5]);
   const marks = await saved(server, page, 1);
   expect(marks[0]).toMatchObject({ page: 2, kind: 'cloud' });
@@ -139,11 +137,11 @@ test('a turned and cropped page is measured as it is displayed', async ({ page }
 test('select, move, delete, undo and redo, by pointer and by keyboard', async ({ page }) => {
   const server = await serveMarkup(page, sheet);
   await ready(page);
-  await tool(page, 'Rectangle').click();
+  await pickTool(page, 'Rectangle');
   await drag(page, [0.2, 0.2], [0.4, 0.4]);
   await saved(server, page, 1);
 
-  await tool(page, 'Select').click();
+  await pickTool(page, 'Select');
   await drag(page, [0.2, 0.3], [0.3, 0.35]);
   await expect(page.getByTestId('mark-selection')).toBeAttached();
   await expect.poll(() => rectOf(server.draft?.annotations[0])[0]).toBeGreaterThan(290_000);
@@ -171,7 +169,7 @@ test('select, move, delete, undo and redo, by pointer and by keyboard', async ({
 test('numbered comments point at a place and go out with the decision', async ({ page }) => {
   const server = await serveMarkup(page, sheet);
   await ready(page);
-  await tool(page, 'Comment').click();
+  await pickTool(page, 'Comment');
   for (const [x, y, text] of [
     [0.3, 0.3, 'Door swing clashes with the basin'],
     [0.7, 0.6, 'Confirm the waterproofing upstand'],
@@ -191,7 +189,7 @@ test('numbered comments point at a place and go out with the decision', async ({
     'Confirm the waterproofing upstand',
   );
 
-  await tool(page, 'Rectangle').click();
+  await pickTool(page, 'Rectangle');
   await drag(page, [0.1, 0.1], [0.2, 0.2]);
   await saved(server, page, 1);
   await page.getByRole('radio', { name: /^A / }).check();
@@ -205,7 +203,7 @@ test('numbered comments point at a place and go out with the decision', async ({
 test('a lost session and a conflict keep the marks on the screen', async ({ page }) => {
   const server = await serveMarkup(page, sheet);
   await ready(page);
-  await tool(page, 'Rectangle').click();
+  await pickTool(page, 'Rectangle');
   server.failWith = 409;
   await drag(page, [0.1, 0.1], [0.2, 0.2]);
   await expect(saveState(page)).toHaveAttribute('data-state', 'conflict');
@@ -258,7 +256,7 @@ test('a finger draws until a stylus is used, then only moves the sheet', async (
 }) => {
   const server = await serveMarkup(page, sheet);
   await ready(page);
-  await tool(page, 'Pen').click();
+  await pickTool(page, 'Pen');
   const cdp = await context.newCDPSession(page);
   const touch = async (type: string, points: { x: number; y: number; id: number }[]) => {
     await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points } as never);
@@ -333,4 +331,90 @@ test('filling the window covers the rest of the page', async ({ page }) => {
   await page.getByRole('button', { name: 'Go to your decision' }).click();
   await expect(page.locator('[data-expanded]')).toHaveCount(0);
   await expect(page.getByRole('radio', { name: /^A / })).toBeFocused();
+});
+
+test('in the full window the keyboard stays with the sheet', async ({ page }) => {
+  await serveMarkup(page, sheet);
+  await ready(page);
+  await page.getByRole('button', { name: 'Fill the window' }).click();
+  const outside: string[] = [];
+  for (let presses = 0; presses < 25; presses += 1) {
+    await page.keyboard.press('Tab');
+    const at = await page.evaluate(() => {
+      const element = document.activeElement;
+      return !element || element === document.body || element.closest('[data-expanded]')
+        ? ''
+        : element.outerHTML.slice(0, 80);
+    });
+    if (at) outside.push(at);
+  }
+  expect(outside).toEqual([]);
+  await page.getByRole('button', { name: 'Leave full window' }).click();
+  await expect(page.locator('[inert]')).toHaveCount(0);
+});
+
+for (const width of [1440, 820]) {
+  test(`the tools and the zoom are one row at ${String(width)} wide`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await serveMarkup(page, planSheet());
+    await ready(page);
+    const rows = () =>
+      page.evaluate(() => {
+        const bars = [...document.querySelectorAll('[role="toolbar"]')];
+        const tops = bars.flatMap((bar) =>
+          [...bar.querySelectorAll('button')].map((button) => {
+            const box = button.getBoundingClientRect();
+            return Math.round((box.top + box.height / 2) / 8);
+          }),
+        );
+        return new Set(tops).size;
+      });
+    await expect.poll(rows).toBe(1);
+    // Every tool is still there.
+    for (const name of ['Select', 'Rectangle', 'Highlighter', 'Text', 'Comment']) {
+      await pickTool(page, name);
+      await expect.poll(rows).toBe(1);
+    }
+    await page.getByRole('button', { name: 'Zoom in' }).click();
+    await expect(page.getByRole('button', { name: '150% Fit width' })).toHaveText('150%');
+  });
+}
+
+test.describe('on a tablet', () => {
+  test.use({ viewport: { width: 820, height: 700 }, hasTouch: true });
+
+  test('two fingers move the page while drawing, one finger with the hand', async ({
+    page,
+    context,
+  }) => {
+    const server = await serveMarkup(page, sheet);
+    await ready(page);
+    const cdp = await context.newCDPSession(page);
+    const touch = async (type: string, points: { x: number; y: number; id: number }[]) => {
+      await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points } as never);
+    };
+    const scrolled = () => page.evaluate(() => window.scrollY);
+    const swipe = async (fingers: number) => {
+      const a = await place(page, 0.3, 0.5);
+      const at = (dy: number) =>
+        Array.from({ length: fingers }, (_, i) => ({ x: a.x + i * 80, y: a.y - dy, id: i + 1 }));
+      await touch('touchStart', at(0).slice(0, 1));
+      if (fingers > 1) await touch('touchStart', at(0));
+      for (const dy of [40, 80, 120]) await touch('touchMove', at(dy));
+      await touch('touchEnd', []);
+    };
+
+    await pickTool(page, 'Rectangle');
+    let before = await scrolled();
+    await swipe(2);
+    await expect.poll(scrolled).toBeGreaterThan(before + 50);
+    await expect(saveState(page)).toHaveAttribute('data-state', 'saved');
+    expect(server.saves).toEqual([]);
+
+    await pickTool(page, 'Move the sheet');
+    await surface(page).scrollIntoViewIfNeeded();
+    before = await scrolled();
+    await swipe(1);
+    await expect.poll(scrolled).toBeGreaterThan(before + 50);
+  });
 });

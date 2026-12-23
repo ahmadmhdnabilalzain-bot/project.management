@@ -23,6 +23,8 @@ interface SheetToolbarProps {
   readonly onTurn: (step: number) => void;
   readonly onZoom: (step: number) => void;
   readonly onFit: () => void;
+  /** As a multiple of "fit the width". */
+  readonly zoom: number;
   /** The tools of what lies on the sheet, at the start of the same bar. */
   readonly tools?: ReactNode;
   /** Where the sheet can fill the window, so as to draw on it. */
@@ -32,14 +34,16 @@ interface SheetToolbarProps {
 /** Pages and zoom. On a phone they are one row, and fitting the width is under a menu button. */
 export function SheetToolbar(props: SheetToolbarProps) {
   const { page, pages, isSmallest, isLargest, onTurn, onZoom, onFit, expand, tools } = props;
+  const percent = `${String(Math.round(props.zoom * 100))}%`;
+  const isFitted = percent === '100%';
   const hasTools = tools !== undefined;
   const { t } = useTranslation('document-control');
   const isPhone = useMediaQuery(PHONE_QUERY);
   const bar = (
     <Toolbar
       label={t('viewer.controls')}
-      className={`flex items-center gap-1 md:gap-2 ${
-        hasTools ? 'grow' : 'border-b border-divider p-2'
+      className={`flex items-center gap-1 ${
+        hasTools ? 'grow' : 'border-b border-divider p-2 md:gap-2'
       }`}
       data-testid="sheet-toolbar"
     >
@@ -54,7 +58,7 @@ export function SheetToolbar(props: SheetToolbarProps) {
             }}
           />
           <span className="text-sm whitespace-nowrap">
-            {isPhone ? (
+            {isPhone || hasTools ? (
               <>
                 <span aria-hidden="true">{t('viewer.pageShort', { page, pages })}</span>
                 <span className="sr-only">{t('viewer.page', { page, pages })}</span>
@@ -88,8 +92,15 @@ export function SheetToolbar(props: SheetToolbarProps) {
             <MinusIcon />
           </Button>
           {!isPhone && (
-            <Button variant="ghost" size="sm" onClick={onFit}>
-              {t('viewer.fit')}
+            // Once the sheet is not fitted the button says how close it is, and fits it again.
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={isFitted ? undefined : `${percent} ${t('viewer.fit')}`}
+              title={isFitted ? undefined : t('viewer.fit')}
+              onClick={onFit}
+            >
+              {isFitted ? t('viewer.fit') : percent}
             </Button>
           )}
           <Button
@@ -119,7 +130,7 @@ export function SheetToolbar(props: SheetToolbarProps) {
   );
   if (!hasTools) return bar;
   return (
-    <div className="flex flex-wrap items-center gap-x-5 gap-y-1 border-b border-divider px-2 py-1">
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-divider px-2 py-1">
       {tools}
       {bar}
     </div>
