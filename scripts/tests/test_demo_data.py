@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
 import unittest
 from pathlib import Path
 
@@ -53,13 +54,18 @@ class DemoDataTest(unittest.TestCase):
                 if row["sheet"]:
                     self.assertTrue((data.SHEETS / f"{row['sheet']}.pdf").is_file())
 
+    def test_the_record_seed_of_the_api_names_the_same_companies(self) -> None:
+        ids = (ROOT / "apps/api/src/demo-host/demo-ids.ts").read_text(encoding="utf-8")
+        listed = ids.split("const COMPANIES = [", 1)[1].split("]", 1)[0]
+        self.assertEqual(tuple(re.findall(r"'([a-z-]+)'", listed)), data.COMPANIES)
+
     def test_a_second_record_of_the_same_title_is_not_taken_for_the_first(self) -> None:
         records = [
-            {"titleEn": "A", "createdAt": "2"},
-            {"titleEn": "A", "createdAt": "1"},
+            {"titleEn": "A", "ref": "DR-0002"},
+            {"titleEn": "A", "ref": "DR-0001"},
         ]
-        self.assertEqual(data.nth(records, "A", 0)["createdAt"], "1")
-        self.assertEqual(data.nth(records, "A", 1)["createdAt"], "2")
+        self.assertEqual(data.nth(records, "A", 0)["ref"], "DR-0001")
+        self.assertEqual(data.nth(records, "A", 1)["ref"], "DR-0002")
         self.assertIsNone(data.nth(records, "A", 2))
 
     def test_meetings_invite_companies_of_the_project(self) -> None:

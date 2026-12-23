@@ -390,7 +390,7 @@ def when_copied(action, what: str):
 
 def nth(records: list[dict], title: str, index: int) -> dict | None:
     """The index-th record of this title, oldest first: two records may share a title."""
-    same = sorted((r for r in records if r["titleEn"] == title), key=lambda r: r["createdAt"])
+    same = sorted((r for r in records if r["titleEn"] == title), key=lambda r: str(r.get("ref") or r.get("createdAt") or ""))
     return same[index] if index < len(same) else None
 
 
@@ -533,15 +533,15 @@ def decide(person: Person, submittal: str, outcome: str, comment: str | None, si
 
 
 # (code, type, title, Arabic, days from today of the first one, time, minutes, rule, place,
-# companies invited)
+# companies invited). The product starts no series in the past.
 MEETINGS = (
-    ("PRG", "weekly_progress", "Weekly progress meeting", "اجتماع سير العمل الأسبوعي", -20,
+    ("PRG", "weekly_progress", "Weekly progress meeting", "اجتماع سير العمل الأسبوعي", 1,
      "10:00", 90, "FREQ=WEEKLY", "Site meeting room 1",
      ("gc-ironbark", "lead-alder-finch", "dev-cedar-plateau", "mep-palmcool")),
     ("TEC", "technical_coordination", "Design and services coordination",
-     "تنسيق التصميم والخدمات", -12, "14:00", 60, "FREQ=WEEKLY;INTERVAL=2", "Consultant site office",
+     "تنسيق التصميم والخدمات", 2, "14:00", 60, "FREQ=WEEKLY;INTERVAL=2", "Consultant site office",
      ("gc-ironbark", "lead-alder-finch", "mep-palmcool", "mepc-cobalt-grove")),
-    ("HSE", "hse", "Health and safety committee", "لجنة الصحة والسلامة", -9, "08:00", 45,
+    ("HSE", "hse", "Health and safety committee", "لجنة الصحة والسلامة", 6, "08:00", 45,
      "FREQ=MONTHLY", "Site meeting room 2", ("gc-ironbark", "lead-alder-finch", "mep-palmcool")),
     ("CLT", "client_developer", "Client progress review", "مراجعة سير العمل مع المالك", 3, "11:00",
      60, "FREQ=MONTHLY", "Developer head office",
@@ -549,18 +549,19 @@ MEETINGS = (
 )  # fmt: skip
 
 
-def add_meeting(people: dict[str, Person], row: tuple, held: set[str]) -> bool:
+def add_meeting(people: dict[str, Person], row: tuple) -> None:
     code, kind, title, title_ar, first, at, minutes, rule, venue, invited = row
-    if title in held:
-        return False
     person = people["consultant"]
     day = datetime.date.today() + datetime.timedelta(days=first)
-    person.call("POST", person.api("/meeting-series"), {
+    status, answer = person.request("POST", person.api("/meeting-series"), {
         "code": code, "type": kind, "titleEn": title, "titleAr": title_ar, "recurrenceRrule": rule,
         "firstDate": day.isoformat(), "time": at, "durationMin": minutes, "venueText": venue,
         "invitees": [{"organisationId": organisation(ref)} for ref in invited],
     })  # fmt: skip
-    return True
+    # A company's series code is its own on a project: that answer means an earlier run made it.
+    taken = status == 409 and "already uses this code" in str((answer or {}).get("detail"))
+    if status >= 300 and not taken:
+        raise DataError(f"series {code}: {status} {json.dumps(answer)[:500]}")
 
 
 def load(people: dict[str, Person], drawings: list[dict], submittals: list[dict]) -> list[str]:
@@ -598,11 +599,8 @@ def load(people: dict[str, Person], drawings: list[dict], submittals: list[dict]
         step(f"submittal  {row['ends']:8} {row['title']}",
              lambda: add_submittal(people, row, found))  # fmt: skip
 
-    consultant = people["consultant"]
-    held = {m.get("titleEn") or (m.get("series") or {}).get("titleEn")
-            for m in consultant.pages("/meetings")}  # fmt: skip
     for row in MEETINGS:
-        step(f"meetings   {row[2]}", lambda: add_meeting(people, row, held))
+        step(f"meetings   {row[2]}", lambda: add_meeting(people, row))
     return failed
 
 

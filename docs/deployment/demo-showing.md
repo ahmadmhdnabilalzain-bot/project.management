@@ -12,38 +12,39 @@ the demo is paused and costs under 1 USD a month.
 
 ## Who signs in
 
-Open each in its own browser profile (or private window of a different browser), before the
-client arrives. Passwords are in your password manager.
+Open the private link and choose the person's card. Open each person in its own browser profile
+(or private window of a different browser), before the client arrives.
 
 | Sign in as | Person | Plays |
 | --- | --- | --- |
-| `demo.consultant@example.com` | Mariam Saleh | the consultant who reviews and signs |
-| `demo.contractor@example.com` | Sara Nasser | the contractor's document controller |
-| `demo.manager@example.com` | Omar Haddad | the contractor's checker |
+| `anouk.farouk@alderfinch.example.com` | Anouk Farouk | the consultant who reviews and signs |
+| `dina.karlsson@ironbark.example.com` | Dina Karlsson | the contractor's document controller |
+| `faris.delacroix@ironbark.example.com` | Faris Delacroix | the contractor's checker |
+| `nadia.voss@cedarplateau.example.com` | Nadia Voss | the developer: drawings, contracts and meetings |
 
 On the first page, pick **Larkspur Heights Tower** at the top; the menu appears then. Arabic is
 in the menu under the person's name.
 
 ## Before the story
 
-Show the lists: **Drawings** (eight, open `DWG-LH-0001` for a full A1 sheet) and
+Show the lists: **Drawings** (open `DWG-LH-0001` for a full A1 sheet), **Contracts** and
 **Submittals** (in every state, from draft to approved and returned).
 
 ## The story, ten steps
 
 The record is **Level 5 toilet core, shop drawing**.
 
-1. **Mariam:** Submittals, open the record. The drawing is on screen.
-2. **Mariam:** choose **C · Revise and resubmit** and type why.
-3. **Mariam:** **Review and sign**, type `Mariam Saleh`, **Sign and record**.
-4. **Sara:** open the record (tab **All**). Read the comment and the signature.
-5. **Sara:** **Start new revision**, confirm.
-6. **Sara:** file is **Drawing**: choose `ARC-SD-501-B.pdf`, **Upload**, wait for
+1. **Anouk:** Submittals, open the record. The drawing is on screen.
+2. **Anouk:** choose **C · Revise and resubmit** and type why.
+3. **Anouk:** **Review and sign**, type `Anouk Farouk`, **Sign and record**.
+4. **Dina:** open the record (tab **All**). Read the comment and the signature.
+5. **Dina:** **Start new revision**, confirm.
+6. **Dina:** file is **Drawing**: choose `ARC-SD-501-B.pdf`, **Upload**, wait for
    "Passed the safety check".
-7. **Sara:** **Submit**, confirm.
-8. **Omar:** open the record, **A · Approved**, **Record decision**, confirm.
-9. **Mariam:** open the record, **A · Approved**, **Review and sign**, **Sign and record**.
-10. **Sara:** reload. Approved, with both signatures marked **Valid**.
+7. **Dina:** **Submit**, confirm.
+8. **Faris:** open the record, **A · Approved**, **Record decision**, confirm.
+9. **Anouk:** open the record, **A · Approved**, **Review and sign**, **Sign and record**.
+10. **Dina:** reload. Approved, with both signatures marked **Valid**.
 
 Have `ARC-SD-501-B.pdf` on the desktop. It is in the repository at
 `apps/api/demo-files/drawings/`.
@@ -69,7 +70,7 @@ Before the meeting, on a laptop with Docker (Linux, or Docker Desktop with host 
 
 ```bash
 python3 scripts/story/run.py up --demo    # some minutes the first time
-python3 scripts/demo/data.py              # about two minutes
+python3 scripts/demo/data.py              # one to two minutes
 ```
 
 It is at `https://127.0.0.1:10443` with the same people and the same data. The password of all

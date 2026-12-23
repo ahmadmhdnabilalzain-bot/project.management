@@ -511,7 +511,7 @@ back-channel logout to the API over the private network.
 Created by Render (`generateValue: true`; read them in the Dashboard under the
 service's **Environment** tab, never commit them): `KC_BOOTSTRAP_ADMIN_PASSWORD`,
 `DEMO_PASSWORD_CONSULTANT`, `DEMO_PASSWORD_CONTRACTOR`,
-`DEMO_PASSWORD_MANAGER`, `DEMO_PASSWORD_MEP`, the API's `AUTH_IP_PEPPER` and the renderer's
+`DEMO_PASSWORD_MANAGER`, `DEMO_PASSWORD_CLIENT`, the API's `AUTH_IP_PEPPER` and the renderer's
 `GOTENBERG_API_BASIC_AUTH_PASSWORD`. Render keeps them; copy the four demo passwords to your
 password manager. They are in no file of the repository.
 
@@ -637,10 +637,10 @@ starts:
 
 | Username | Person in the demo | Company | Password variable |
 | --- | --- | --- | --- |
-| `demo.consultant@example.com` | Mariam Saleh, resident engineer and document controller | Alder and Finch Architects | `DEMO_PASSWORD_CONSULTANT` |
-| `demo.contractor@example.com` | Sara Nasser, document controller | Ironbark Contracting | `DEMO_PASSWORD_CONTRACTOR` |
-| `demo.manager@example.com` | Omar Haddad, project manager (checks before sending) | Ironbark Contracting | `DEMO_PASSWORD_MANAGER` |
-| `demo.mep@example.com` | Lina Rahman, only to enter the MEP firm's drawing | Palmcool Building Services | `DEMO_PASSWORD_MEP` |
+| `anouk.farouk@alderfinch.example.com` | Anouk Farouk, resident engineer and document controller | Alder and Finch Architects | `DEMO_PASSWORD_CONSULTANT` |
+| `dina.karlsson@ironbark.example.com` | Dina Karlsson, document controller | Ironbark Contracting | `DEMO_PASSWORD_CONTRACTOR` |
+| `faris.delacroix@ironbark.example.com` | Faris Delacroix, project manager (checks before sending) | Ironbark Contracting | `DEMO_PASSWORD_MANAGER` |
+| `nadia.voss@cedarplateau.example.com` | Nadia Voss, the developer's representative | Cedar Plateau Developments | `DEMO_PASSWORD_CLIENT` |
 
 Subcontractors have no login (ledger L-061): a subcontractor company is a record only. A realm
 imported when the demo still had `demo.subcontractor@example.com` keeps that user: delete it in
@@ -705,24 +705,46 @@ and redeploy the API.
 installation never does this (RULINGS section 28); it uses the
 [first-administrator command](../runbooks/first-administrator.md) and invitations.
 
-### Drawings and submittals
+### Contracts and the calendar
+
+In the shell of `pm-demo-api` (Render Dashboard), once the seed above has run:
+
+```bash
+node dist/demo-host/seed-records.js
+```
+
+It writes the working calendar, the demo contracts and the responsibility matrix through the
+product's own modules, and refuses any database that does not hold the demo tenant. A second run
+adds nothing. The site roster is not written: its trades are a list that nothing fills yet.
+
+### Drawings, submittals and meetings
 
 Then, **once the branch of [Step 6](#step-6-keep-the-prepared-state) exists**, put the example
-records in through the product, as the demo people, from the same machine. It takes a minute or two and can be run again: what is there is left alone.
+records in through the product, as the demo people, from your own machine:
 
 ```bash
 export DEMO_WEB_URL=https://pm-demo-web.onrender.com
 read -rs DEMO_PASSWORD_CONSULTANT; export DEMO_PASSWORD_CONSULTANT
 read -rs DEMO_PASSWORD_CONTRACTOR; export DEMO_PASSWORD_CONTRACTOR
 read -rs DEMO_PASSWORD_MANAGER; export DEMO_PASSWORD_MANAGER
-read -rs DEMO_PASSWORD_MEP; export DEMO_PASSWORD_MEP
+read -rs DEMO_ACCESS_KEY; export DEMO_ACCESS_KEY   # the key of the private link
 python3 scripts/demo/data.py
 ```
 
-The demo then holds "Larkspur Heights Tower" with nine companies, work packages and floors,
-eight drawings (five published) and thirteen submittals: draft, with the contractor's checker,
-with the consultant, approved, approved with comments, returned and rejected. The answered ones
-carry real signatures. All names are invented.
+What it loads is what `docs/design/demo-seed/03-documents-submittals-rfis.yaml` holds, with the
+sheets of `apps/api/demo-files/drawings/manifest.json`; `python3 scripts/demo/data.py --plan`
+lists it without loading, and names what the product cannot take (specifications, method
+statements, a record without a sheet). It shows each record with the time spent and the time
+left, and can be stopped and run again.
+
+**How long.** Measured on the laptop stack: 8 drawings, 15 submittals and 4 meeting series in
+about 70 seconds, so some 4 seconds for a submittal, most of it waiting for the review copy. Over
+the internet allow two to three times that. For much larger files of records two limits decide:
+the worker makes one review copy at a time, and a person may sign ten times a minute, after which
+the program waits as the server asks.
+
+The answered submittals carry real signatures. Meetings start in the coming days, because the
+product starts no series in the past. All names are invented.
 
 **Still missing:** progress and money figures, site records, blockers, the client folder with a
 name and logo, and a late submittal (the product dates a record when it is made).
@@ -832,13 +854,13 @@ done
 
 Then check the worker: the logs of `pm-demo-worker` show `worker started` and `relay started`,
 and no line with `"level":"error"`. The real check is the story: sign in as
-`demo.contractor@example.com`, make a submittal with a small PDF and wait until the file leaves
+`dina.karlsson@ironbark.example.com`, make a submittal with a small PDF and wait until the file leaves
 "being prepared" (under a minute). If it stays, the relay or the worker is not working.
 
 Then sign in with a browser:
 
 1. Open `WEB`. You are redirected to Keycloak (`AUTH/realms/pm-demo/...`).
-2. Sign in as `demo.contractor@example.com` with the generated password.
+2. Sign in as `dina.karlsson@ironbark.example.com` with the generated password.
 3. You land in the app. This needs Step 5: without it the sign-in is refused. The amber banner "Demo: synthetic data only" is visible
    on every page and cannot be dismissed. Switch to Arabic: the banner and layout turn
    right-to-left.
@@ -879,7 +901,7 @@ read -rs RENDER_API_KEY; export RENDER_API_KEY     # Render: Account settings > 
 read -rs NEON_API_KEY; export NEON_API_KEY         # Neon: Account settings > API keys
 export NEON_PROJECT_ID=<the id on the Neon project's settings page>
 export DEMO_WEB_URL=https://pm-demo-web.onrender.com
-for who in CONSULTANT CONTRACTOR MANAGER MEP; do read -rs "DEMO_PASSWORD_$who"; export "DEMO_PASSWORD_$who"; done
+for who in CONSULTANT CONTRACTOR MANAGER; do read -rs "DEMO_PASSWORD_$who"; export "DEMO_PASSWORD_$who"; done
 ```
 
 ### The evening before
