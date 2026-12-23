@@ -1,6 +1,6 @@
 # Sending a consultant's answer to a subcontractor
 
-**Status:** proposed, 23 December 2026. **Basis:** L-083, L-061, RULINGS ("Documents and email"),
+**Status:** slice 1 built, 23 December 2026. **Basis:** L-083, L-061, RULINGS ("Documents and email"),
 ADR-0015 (D6, D7), [document jobs](document-jobs.md). This is the first narrow slice of the send of
 the accepted design *specified against submitted*, section 4 (U-104), not yet on `main`. It names
 what it leaves for later. Where it says nothing, that section holds.
@@ -34,7 +34,11 @@ do not exist. The refusal says which files and how large, so that the sender tic
 ## 3. Contacts
 
 `subcontractor_contacts`, private to the main contractor: the record-only company, a name, the
-address (encrypted, and a keyed hash), who added it and who confirmed it.
+address (sealed, and a keyed hash), who added it and who confirmed it.
+
+The address is sealed with a key of the installation (`MAIL_ADDRESS_SEALING_KEY`, held by the API
+and the worker), not with the person data keys, which the worker does not have. Retiring a contact
+deletes the address.
 
 - One person adds a contact. **A second person types the address again to confirm it**, after
   signing in again (step-up). Until then nothing can be sent to it.
@@ -55,8 +59,11 @@ contact first. An address typed into the send itself would break the ruling.
   event platform; a permanent one fails at once.
 - **At least once.** A worker that dies after the server took the message sends it again, with the
   same `Message-ID`. A finished send is never sent twice.
-- `Reply-To` is the sender's work address. The body is a fixed English and Arabic text, the record's
-  number, the file names and the line. It holds no link that signs anybody in.
+- The body is a fixed English and Arabic text, the record's number and title, the file names and
+  the line. It names the sender and asks to write to them: the platform keeps no address of its
+  users, so it sets no `Reply-To`. It holds no link.
+- While the server cannot be reached the send stays `waiting`, with that reason. After the event
+  platform's last retry an operator replays the dead letter.
 
 ## 5. Who sees it
 
@@ -74,9 +81,9 @@ installation". Production wants TLS. Tests use a fake; no real address and no pr
 
 Submitted files and a price mark; a secure link; the print pack; transmittal numbers (M02-8a, which
 takes these rows over); a suppression list and a bounce mailbox; notification mail; the amendment of
-ADR-0015 (text in the accepted design, 4.5), which the leader adds to the ADR.
+ADR-0015 (text in the accepted design, 4.5), which the leader adds to the ADR; a demo seed.
 
 ## 8. Slices
 
-1. API and worker: this page, with a demo seed and the isolation tests.
+1. API and worker: this page.
 2. Web: the button on the answer, the preview, the list of what was sent, and the contacts.

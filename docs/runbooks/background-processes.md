@@ -414,3 +414,25 @@ is too small for the load or a query hangs. Look at `db.client.connection.count`
 `pm.db.pool.role`: all connections `used` while `db.client.operation.duration` records few
 completions means queries are stuck, so look for locks and long statements in PostgreSQL. Many
 completions mean load: raise the pool size. Only the API exports these metrics today.
+
+## Sending documents by email
+
+The worker hands to the mail server what a person sends to a subcontractor
+([design](../design/send-to-subcontractor.md)). It is off until these are set.
+
+| Variable | Process | Meaning |
+| --- | --- | --- |
+| `MAIL_ADDRESS_SEALING_KEY` | API and worker | 32 random bytes, base64, from the secret manager. Without it no contact can be added |
+| `MAIL_ADDRESS_SEALING_KEY_ID` | API and worker | Name of the key, `v1` by default |
+| `MAIL_SMTP_HOST`, `MAIL_SMTP_PORT` | worker | The mail server. Without a host a send fails with "not set up" |
+| `MAIL_SMTP_SECURE` | worker | `true` for TLS from the start; otherwise the connection is upgraded or refused |
+| `MAIL_SMTP_USERNAME`, `MAIL_SMTP_PASSWORD` | worker | Both or neither |
+| `MAIL_FROM` | worker | The sender's address of the installation |
+
+- **Losing the key** makes every stored address unreadable: back it up with the other keys. Contacts
+  are then retired and added again. Changing the key is not built.
+- The worker reads the files with its document storage identity, so it needs one.
+- A send that stays waiting with "mail server unavailable" is in the dead-letter queue of the
+  consumer `documents.send` after its last retry: replay it once the server answers.
+- The Helm chart and the compose files do not set these variables yet.
+
