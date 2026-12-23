@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { DemoSheet } from '../../src/modules/document-control/demo-sheets.js';
 import { makeCopyIn } from '../support/made-copies.js';
 import { readFileSync } from 'node:fs';
 import { sql } from 'drizzle-orm';
@@ -73,19 +74,24 @@ afterAll(async () => {
   await fixture.stop();
 });
 
+/** The sheet the seed named for each file it attached, `null` where it named none. */
+const attached: (string | null)[] = [];
+
 /** Stands in for the upload and the scan. */
 async function attachFile(
   tx: TenantTransaction,
   person: DemoPerson,
   revisionId: string,
+  sheet: DemoSheet | undefined,
 ): Promise<string> {
+  attached.push(sheet?.file ?? null);
   const id = randomUUID();
   await tx.execute(sql`
     insert into grt_attachments (id, tenant_id, project_id, record_type, record_id,
       uploaded_org_id, uploaded_by, original_filename, declared_content_type, size_bytes,
       storage_key)
     values (${id}, ${IDS.tenantA}, ${IDS.projectA1}, 'submittal_revision', ${revisionId},
-      ${person.organisationId}, ${person.userId}, 'file.pdf', 'application/pdf', 2048,
+      ${person.organisationId}, ${person.userId}, ${sheet?.file ?? 'file.pdf'}, 'application/pdf', 2048,
       ${`test/protected-${id}`})`);
   await tx.execute(
     sql`update grt_attachments set status = 'quarantined', sha256 = ${'a'.repeat(64)}
@@ -192,6 +198,14 @@ describe('the demo submittals', () => {
 
   it('stand where the seed file puts them, and a second run adds nothing', async () => {
     await seed();
+    // The three shop drawings have their sheet; a material submittal has two files and no sheet.
+    expect(attached.filter((file) => file !== null)).toEqual([
+      'ARC-SD-502-A.pdf',
+      'STR-SD-101-C.pdf',
+      'ARC-SD-501-A.pdf',
+    ]);
+    const materials = DEMO_SUBMITTALS.filter(({ kind }) => kind === 'mas').length;
+    expect(attached.filter((file) => file === null)).toHaveLength(2 * materials);
     const first = await stored();
     await seed();
 
