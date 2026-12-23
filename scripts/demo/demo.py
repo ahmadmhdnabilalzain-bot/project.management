@@ -351,6 +351,8 @@ def data_program(*arguments: str) -> None:
 def data() -> None:
     if not (DATA_PROGRAM.is_file() and passwords_set()):
         raise DemoError("No data program, or no DEMO_PASSWORD_* and no state file here.")
+    # Right after a deploy the sign-in server still starts: wait until every part answers.
+    check()
     data_program()
 
 

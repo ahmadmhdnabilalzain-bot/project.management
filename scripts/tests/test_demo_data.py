@@ -43,6 +43,9 @@ class DemoDataTest(unittest.TestCase):
             len(submittals) + sum(line.startswith("SUB-") for line in skipped),
             len(seed["submittals"]),
         )
+        answered = [row["ends"] for row in submittals if row["ends"] in data.ANSWERS]
+        self.assertEqual(len(answered), data.ANSWERED)
+        self.assertEqual(set(answered), set(data.ANSWERS))  # every answer is there
         for row in drawings:
             for sheet in row["sheets"]:
                 self.assertTrue((data.SHEETS / f"{sheet}.pdf").is_file(), sheet)

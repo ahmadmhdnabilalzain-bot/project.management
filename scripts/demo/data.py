@@ -81,6 +81,10 @@ def package(number: int) -> str:
 PACKAGES = {"STR": package(3), "FAC": package(4), "MEP": package(6), "CEI": package(7),
             "ELV": package(8), "FIN": package(9)}  # fmt: skip
 
+# Every record is dated the day it is entered (a signature and the audit chain cover that date), so
+# a long list of answers all given today would not be believed: this many are kept.
+ANSWERED = 20
+
 # Where a submittal of the seed file ends here: draft, check (with the contractor's checker),
 # returned (by the checker), review (with the consultant), or the consultant's answer, signed.
 ENDS = {
@@ -215,7 +219,24 @@ def plan(seed: dict, manifest: list[dict]) -> tuple[list[dict], list[dict], list
             "subcontractor": organisation(subcontractor) if subcontractor in COMPANIES else None,
             "comment": entry.get("review_comment") or entry.get("comment") or COMMENTS.get(ends),
         })  # fmt: skip
+    answered = [row for row in submittals if row["ends"] in ANSWERS]
+    keep = {row["number"] for row in spread(answered, ANSWERED)}
+    for row in answered:
+        if row["number"] not in keep:
+            skipped.append(f"{row['number']}: answered; the list keeps {ANSWERED}, dated today")
+    submittals = [row for row in submittals if row["ends"] not in ANSWERS or row["number"] in keep]
     return drawings, submittals, skipped
+
+
+def spread(rows: list[dict], count: int) -> list[dict]:
+    """`count` of them, taken in turn from each answer, so that every code is there."""
+    queues = [[row for row in rows if row["ends"] == code] for code in ANSWERS]
+    chosen: list[dict] = []
+    while len(chosen) < count and any(queues):
+        for queue in queues:
+            if queue and len(chosen) < count:
+                chosen.append(queue.pop(0))
+    return chosen
 
 
 def read_plan() -> tuple[list[dict], list[dict], list[str]]:
