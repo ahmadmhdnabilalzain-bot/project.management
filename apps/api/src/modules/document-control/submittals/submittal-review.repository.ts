@@ -1,6 +1,11 @@
-import { type SQL, sql } from 'drizzle-orm';
-import type { AnyPgColumn } from 'drizzle-orm/pg-core';
+import { and, type AnyColumn, eq, inArray, type SQL, sql } from 'drizzle-orm';
 import type { WorkflowStepStatus } from '@pm/contracts';
+import {
+  grtAttachments,
+  grtDocumentJobs,
+  grtDocumentRenderJobs,
+  organisations,
+} from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import {
   flattenSteps,
@@ -8,8 +13,10 @@ import {
   TemplateRepository,
   type StepDefinition,
 } from '../../platform/workflow/index.js';
-import type { ReviewStepRecord } from './domain/review-view.js';
-import { submittalReviewSteps } from './submittal.schema.js';
+import type { ReviewSheetRecord, ReviewStepRecord } from './domain/review-view.js';
+import type { SubmittalState } from './domain/submittal-state.js';
+import { INTERNAL_STEP_KEYS } from './domain/review-chain.js';
+import { SUBMITTAL_REVISION_RECORD_TYPE, submittalReviewSteps } from './submittal.schema.js';
 
 export interface OpenedReviewStep {
   readonly tenantId: string;
@@ -46,7 +53,7 @@ interface RoundRow extends Record<string, unknown> {
 const dateOf = (value: string | null): Date | null => (value === null ? null : new Date(value));
 
 /** A company waits for a revision when one of its steps of it is open. */
-export const waitingOnCompany = (revisionId: AnyPgColumn | SQL, organisationId: string): SQL => sql`
+export const waitingOnCompany = (revisionId: AnyColumn | SQL, organisationId: string): SQL => sql`
   exists (
     select 1 from submittal_review_steps r
       join workflow_step_all s on s.id = r.workflow_step_id
@@ -96,25 +103,100 @@ export class SubmittalReviewRepository {
     if (updated.length !== 1) throw new Error(`No review step of a submittal for step ${stepId}.`);
   }
 
+  /** The documents made for decisions on these revisions, with the step each reports, by revision. */
+  async sheetsOf(
+    tx: TenantTransaction,
+    revisions: readonly {
+      readonly id: string;
+      readonly revisionNo: number;
+      readonly state: SubmittalState;
+    }[],
+  ): Promise<Map<string, ReviewSheetRecord[]>> {
+    if (revisions.length === 0) return new Map();
+    const rows = await tx
+      .select({
+        revisionId: grtDocumentRenderJobs.recordId,
+        stepId: grtDocumentRenderJobs.causeStepId,
+        template: grtDocumentRenderJobs.template,
+        /** The uploaded file whose canonical copy the document is drawn on. */
+        sourceAttachmentId: grtDocumentJobs.attachmentId,
+        jobStatus: grtDocumentRenderJobs.status,
+        jobId: grtDocumentRenderJobs.id,
+        requestedOrgId: grtDocumentRenderJobs.requestedOrgId,
+        asksByOrg: grtDocumentRenderJobs.asksByOrg,
+        requestedAt: grtDocumentRenderJobs.requestedAt,
+        attachmentId: grtDocumentRenderJobs.resultAttachmentId,
+        filename: grtAttachments.originalFilename,
+        stepKey: submittalReviewSteps.stepKey,
+        stageIndex: submittalReviewSteps.stageIndex,
+        organisationId: submittalReviewSteps.organisationId,
+        organisationName: organisations.legalNameEn,
+      })
+      .from(grtDocumentRenderJobs)
+      .innerJoin(
+        submittalReviewSteps,
+        eq(submittalReviewSteps.workflowStepId, grtDocumentRenderJobs.causeStepId),
+      )
+      .innerJoin(organisations, eq(organisations.id, submittalReviewSteps.organisationId))
+      .leftJoin(grtAttachments, eq(grtAttachments.id, grtDocumentRenderJobs.resultAttachmentId))
+      .leftJoin(
+        grtDocumentJobs,
+        eq(grtDocumentJobs.resultAttachmentId, grtDocumentRenderJobs.sourceAttachmentId),
+      )
+      .where(
+        and(
+          eq(grtDocumentRenderJobs.recordType, SUBMITTAL_REVISION_RECORD_TYPE),
+          inArray(
+            grtDocumentRenderJobs.recordId,
+            revisions.map((revision) => revision.id),
+          ),
+        ),
+      )
+      .orderBy(grtDocumentRenderJobs.createdAt, grtDocumentRenderJobs.id);
+    const byId = new Map(revisions.map((revision) => [revision.id, revision]));
+    const rounds = await this.roundsOf(tx, [...new Set(rows.map((row) => row.revisionId))]);
+    const sheets = rows.map(({ attachmentId, filename, ...row }) => {
+      const revision = byId.get(row.revisionId);
+      if (revision === undefined) throw new Error(`Sheet of an unread revision ${row.revisionId}.`);
+      return {
+        ...row,
+        revisionNo: revision.revisionNo,
+        revisionState: revision.state,
+        round: rounds.get(row.revisionId) ?? [],
+        file: attachmentId === null || filename === null ? null : { attachmentId, filename },
+      };
+    });
+    return Map.groupBy(sheets, (sheet) => sheet.revisionId);
+  }
+
   /** The opened steps of each revision's current round, in the order of the chain. */
   async roundsOf(tx: TenantTransaction, revisionIds: readonly string[]) {
     const rounds = new Map<string, ReviewStepRecord[]>();
     if (revisionIds.length === 0) return rounds;
+    // The review row of a step inside the originator's company is read by the originator alone
+    // (row policy). Others still see that the step was there, from the engine's row; its company is
+    // the originator, and it has no code letter.
+    const internal = sql.join(
+      [...INTERNAL_STEP_KEYS].map((key) => sql`${key}`),
+      sql`, `,
+    );
     const { rows } = await tx.execute<RoundRow>(sql`
-      select r.submittal_revision_id as revision_id, s.id as step_id, s.instance_id,
-             r.step_key, r.stage_index, s.status, r.organisation_id,
+      select v.id as revision_id, s.id as step_id, s.instance_id,
+             s.step_key, s.stage_index, s.status, o.id as organisation_id,
              o.legal_name_en as organisation_name, s.outcome, r.code_letter, s.opened_at,
              s.due_at, s.decided_at, s.row_version, s.candidates, i.submitter_ids, i.submitter_id,
              i.template_key, i.template_version
-        from submittal_review_steps r
-        join submittal_revisions v on v.id = r.submittal_revision_id
-        join workflow_step_all s on s.id = r.workflow_step_id
+        from submittal_revisions v
          -- A recalled revision is sent again on a new instance, whose cycles start over.
-         and s.instance_id = v.workflow_instance_id and s.cycle = v.workflow_cycle
+        join workflow_step_all s
+          on s.instance_id = v.workflow_instance_id and s.cycle = v.workflow_cycle
+        left join submittal_review_steps r
+          on r.workflow_step_id = s.id and r.submittal_revision_id = v.id
         join workflow_instance_all i on i.id = s.instance_id
-        join organisations o on o.id = r.organisation_id
-       where r.submittal_revision_id in ${revisionIds}
-       order by r.stage_index, r.step_key`);
+        join organisations o on o.id = coalesce(r.organisation_id, v.owner_org_id)
+       where v.id in ${revisionIds}
+         and (r.id is not null or (s.step_key in (${internal}) and s.opened_at is not null))
+       order by s.stage_index, s.step_key`);
     const stepsOf = this.stepReader(tx);
     for (const row of rows) {
       const step = await stepsOf(row);
@@ -138,6 +220,8 @@ export class SubmittalReviewRepository {
         submitterIds: row.submitter_ids,
         submitterId: row.submitter_id,
         outcomePermissions: stepOutcomePermissions(step),
+        signatureRequired: step.signatureRequired,
+        signatureMinAcr: step.signatureMinAcr,
         comment: null,
       });
     }

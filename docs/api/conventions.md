@@ -324,6 +324,7 @@ Field errors: `path` is the dot-separated path in the request (`items.3.quantity
 | `CLIENT_ID_REUSED` | 422 | A `clientId` was repeated with a different body (section 4.5) | Proposed |
 | `JOB_ALREADY_FINISHED` | 422 | Cancel was requested for a job in a terminal state | Proposed |
 | `UPLOAD_CONTENT_MISMATCH` | 422 | Stored object size, hash or sniffed type differs from what was declared | Proposed (ADR-0007 module) |
+| `ATTACHMENT_ENCRYPTED` | 422 | The uploaded file is protected with a password, so it cannot be scanned and was refused (RULINGS §15) | Proposed (attachments module) |
 | `PRECONDITION_REQUIRED` | 428 | `If-Match` missing on a versioned write | Proposed |
 | `RATE_LIMITED` | 429 | Too many requests. `Retry-After` is set | ADR-0011 |
 | `INTERNAL_ERROR` | 500 | Unexpected failure. Generic detail, quote `requestId` | Main |

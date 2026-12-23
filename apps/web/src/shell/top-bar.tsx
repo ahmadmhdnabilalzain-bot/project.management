@@ -1,18 +1,30 @@
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
-import { PRODUCT_DESCRIPTOR, PRODUCT_NAME } from '../brand';
-import { Wordmark } from '../components/ui';
+import { lazy, Suspense, useEffect } from 'react';
+import { PRODUCT_NAME } from '../brand';
+import { Lockup } from '../components/ui';
 import { useLanguage } from '../i18n/use-language';
+import { LanguageSwitch } from './language-switch';
 import { MobileNav } from './mobile-nav';
 import { ProjectSwitcher } from './project-switcher';
 import { useProjects, useShownProject } from './projects';
+import { rememberProject } from '../api/last-project';
 import { useProjectId } from './use-project-id';
 import { UserMenu } from './user-menu';
+
+/** Its own chunk: the frame must not wait for it, and the initial bundle has no room to spare. */
+const NotificationBell = lazy(async () => ({
+  default: (await import('../features/notifications/notification-bell')).NotificationBell,
+}));
 
 export function TopBar() {
   const language = useLanguage();
   const { projects, isLoading, error } = useProjects();
   const selectedId = useProjectId();
   const shown = useShownProject();
+  const shownId = shown?.projectId;
+  useEffect(() => {
+    if (shownId) rememberProject(shownId);
+  }, [shownId]);
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const navigate = useNavigate();
 
@@ -30,12 +42,9 @@ export function TopBar() {
         <Link
           to="/"
           aria-label={PRODUCT_NAME[language]}
-          className="flex min-h-11 items-center gap-3 rounded-control max-md:hidden"
+          className="flex min-h-11 items-center rounded-control max-md:hidden print:flex"
         >
-          <Wordmark />
-          <span className="border-s border-divider-strong ps-3 text-sm text-text-muted">
-            {PRODUCT_DESCRIPTOR[language]}
-          </span>
+          <Lockup className="text-[1.375rem]" />
         </Link>
         <ProjectSwitcher
           projects={projects}
@@ -46,7 +55,14 @@ export function TopBar() {
           error={error}
         />
       </div>
-      <UserMenu />
+      <div className="flex shrink-0 items-center gap-1 md:gap-3">
+        <LanguageSwitch />
+        {/* The space is kept, so that nothing moves when the bell arrives. */}
+        <Suspense fallback={<span aria-hidden="true" className="size-11 md:size-9" />}>
+          <NotificationBell />
+        </Suspense>
+        <UserMenu />
+      </div>
     </header>
   );
 }

@@ -22,6 +22,7 @@ const step = (
   dueAt: null,
   decidedAt: null,
   rowVersion: 1,
+  signatureRequired: false,
   choices: [],
   ...changes,
 });
@@ -38,6 +39,7 @@ const file = (
   filename,
   contentType: 'application/pdf',
   sizeBytes: 48_000,
+  refusalReason: null,
   status,
   createdAt: '2026-12-01T06:00:00.000Z',
 });
@@ -70,11 +72,20 @@ export function submittals(language: 'en' | 'ar'): readonly SubmittalDetail[] {
     drawingRef: null,
     disciplineCode: 'AR',
     wbsNodeId: null,
+    workPackage: {
+      code: 'AR-05',
+      nameEn: 'Level 5 finishes',
+      nameAr: 'تشطيبات الطابق الخامس',
+      parents: [{ code: 'AR', nameEn: 'Architecture', nameAr: 'الأعمال المعمارية' }],
+    },
     locationNodeId: null,
     subcontractorOrganisationId: null,
     ownerOrganisationId: id('0000a'),
     ownerOrganisationName: contractor,
     handlerUserId: null,
+    reviewDueOn: null,
+    resubmissionDueOn: null,
+    proposedResubmissionOn: null,
     reviewSteps: [
       step('0e001', 0, contractor, {
         status: 'decided',
@@ -103,6 +114,8 @@ export function submittals(language: 'en' | 'ar'): readonly SubmittalDetail[] {
     createdAt: '2026-12-01T06:00:00.000Z',
     updatedAt: '2026-12-13T06:00:00.000Z',
     files: [],
+    reviewSheets: [],
+    stampedFiles: [],
     revisions: [
       {
         id: id('0f102'),
@@ -111,6 +124,8 @@ export function submittals(language: 'en' | 'ar'): readonly SubmittalDetail[] {
         outcome: null,
         outcomeCode: null,
         submittedAt: '2026-12-12T06:00:00.000Z',
+        reviewDueOn: null,
+        resubmissionDueOn: null,
       },
       {
         id: id('0f101'),
@@ -119,6 +134,8 @@ export function submittals(language: 'en' | 'ar'): readonly SubmittalDetail[] {
         outcome: 'revise_and_resubmit',
         outcomeCode: 'C',
         submittedAt: '2026-12-02T06:00:00.000Z',
+        reviewDueOn: null,
+        resubmissionDueOn: null,
       },
     ],
   };
@@ -139,9 +156,16 @@ export function submittals(language: 'en' | 'ar'): readonly SubmittalDetail[] {
     reviewSteps: [],
     actions: ['edit', 'submit', 'withdraw'],
     files: [
-      { attachmentId: id('0a001'), role: 'primary' },
-      { attachmentId: id('0a002'), role: 'compliance_statement' },
+      { attachmentId: id('0a001'), role: 'primary', copyState: 'pending', copyFailureCode: null },
+      {
+        attachmentId: id('0a002'),
+        role: 'compliance_statement',
+        copyState: 'pending',
+        copyFailureCode: null,
+      },
     ],
+    reviewSheets: [],
+    stampedFiles: [],
     revisions: [
       {
         id: id('0f201'),
@@ -150,6 +174,8 @@ export function submittals(language: 'en' | 'ar'): readonly SubmittalDetail[] {
         outcome: null,
         outcomeCode: null,
         submittedAt: null,
+        reviewDueOn: null,
+        resubmissionDueOn: null,
       },
     ],
   };
@@ -190,7 +216,11 @@ export function submittals(language: 'en' | 'ar'): readonly SubmittalDetail[] {
         choices: tile.reviewSteps[1]?.choices ?? [],
       }),
     ],
-    files: [{ attachmentId: id('0a010'), role: 'primary' }],
+    files: [
+      { attachmentId: id('0a010'), role: 'primary', copyState: 'ready', copyFailureCode: null },
+    ],
+    reviewSheets: [],
+    stampedFiles: [],
     revisions: [
       {
         id: id('0f302'),
@@ -199,6 +229,8 @@ export function submittals(language: 'en' | 'ar'): readonly SubmittalDetail[] {
         outcome: null,
         outcomeCode: null,
         submittedAt: '2026-12-02T06:00:00.000Z',
+        reviewDueOn: null,
+        resubmissionDueOn: null,
       },
     ],
   };

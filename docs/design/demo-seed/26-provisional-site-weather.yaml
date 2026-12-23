@@ -1,7 +1,7 @@
-# Site reporting settings and a week of weather (slice M06-1a). The readings are invented and are
+# Site reporting settings and a winter month of weather (slice M06-1a; it serves the daily site reports of file 29). The readings are invented and are
 # loaded under the source "demo_synthetic", which a production installation refuses. Times are on
-# site (the project's time zone); days are offsets from the clone day. Two days of heat and one
-# sandstorm give the story something to show. `manual_entries` is what the site engineer types for
+# site (the project's time zone). `day` counts the site's working days back from today, as in file 29. A winter month
+# with one day of strong wind and one of rain gives the story something to show. `manual_entries` is what the site engineer types for
 # the same days while no station feed is connected: each shows as manual weather with its reason.
 provisional_site_weather:
   settings:
@@ -10,133 +10,511 @@ provisional_site_weather:
   station_id: 'DEMO-01'
   distance_to_site_m: 4200
   manual_entries:
-    - day: -5
-      temperature_max_c: 46.5
-      humidity_max_pct: 58
-      wind_max_kmh: 19
-      events: []
-      reason: 'Hot day noted on site; no station feed is connected.'
-    - day: -4
-      temperature_max_c: 46.0
-      humidity_max_pct: 58
-      wind_max_kmh: 21
-      events: []
-      reason: 'Hot day noted on site; no station feed is connected.'
+    - day: -8
+      temperature_max_c: 19.6
+      humidity_max_pct: 88
+      wind_max_kmh: 11
+      events: ['rain']
+      reason: 'Rain on site; recorded by the site engineer.'
     - day: -3
-      temperature_max_c: 40.0
-      humidity_max_pct: 52
-      wind_max_kmh: 58
-      events: ['sandstorm']
-      reason: 'Sandstorm stopped crane work; recorded by the site engineer.'
+      temperature_max_c: 22.4
+      humidity_max_pct: 58
+      wind_max_kmh: 55
+      events: []
+      reason: 'Strong wind stopped the crane; recorded by the site engineer.'
   observations:
-    - day: -7
+    - day: -30
       site_time: '07:00'
-      temperature_c: 29.5
-      humidity_pct: 63
-      wind_speed_kmh: 14
+      temperature_c: 19.7
+      humidity_pct: 67
+      wind_speed_kmh: 24
       visibility_m: 10000
       rain_mm: 0
       events: []
-    - day: -7
+    - day: -30
       site_time: '13:00'
-      temperature_c: 38.5
-      humidity_pct: 48
-      wind_speed_kmh: 14
+      temperature_c: 25.1
+      humidity_pct: 55
+      wind_speed_kmh: 24
       visibility_m: 10000
       rain_mm: 0
       events: []
-    - day: -6
+    - day: -29
       site_time: '07:00'
-      temperature_c: 32.0
-      humidity_pct: 59
-      wind_speed_kmh: 17
+      temperature_c: 18.8
+      humidity_pct: 65
+      wind_speed_kmh: 11
       visibility_m: 10000
       rain_mm: 0
       events: []
-    - day: -6
+    - day: -29
       site_time: '13:00'
-      temperature_c: 41.0
-      humidity_pct: 44
-      wind_speed_kmh: 17
-      visibility_m: 10000
-      rain_mm: 0
-      events: []
-    - day: -5
-      site_time: '07:00'
-      temperature_c: 37.2
+      temperature_c: 24.1
       humidity_pct: 53
-      wind_speed_kmh: 12
-      visibility_m: 9000
+      wind_speed_kmh: 11
+      visibility_m: 10000
       rain_mm: 0
       events: []
-    - day: -5
-      site_time: '13:00'
-      temperature_c: 46.2
-      humidity_pct: 38
-      wind_speed_kmh: 12
-      visibility_m: 9000
-      rain_mm: 0
-      events: []
-    - day: -4
+    - day: -28
       site_time: '07:00'
-      temperature_c: 36.6
+      temperature_c: 20.4
+      humidity_pct: 63
+      wind_speed_kmh: 11
+      visibility_m: 10000
+      rain_mm: 0
+      events: []
+    - day: -28
+      site_time: '13:00'
+      temperature_c: 25.0
+      humidity_pct: 51
+      wind_speed_kmh: 11
+      visibility_m: 10000
+      rain_mm: 0
+      events: []
+    - day: -27
+      site_time: '07:00'
+      temperature_c: 20.2
+      humidity_pct: 68
+      wind_speed_kmh: 21
+      visibility_m: 10000
+      rain_mm: 0
+      events: []
+    - day: -27
+      site_time: '13:00'
+      temperature_c: 25.1
       humidity_pct: 56
-      wind_speed_kmh: 15
-      visibility_m: 9000
+      wind_speed_kmh: 21
+      visibility_m: 10000
       rain_mm: 0
       events: []
-    - day: -4
-      site_time: '13:00'
-      temperature_c: 45.6
-      humidity_pct: 41
-      wind_speed_kmh: 15
-      visibility_m: 9000
+    - day: -26
+      site_time: '07:00'
+      temperature_c: 19.9
+      humidity_pct: 75
+      wind_speed_kmh: 23
+      visibility_m: 10000
       rain_mm: 0
       events: []
-    - day: -3
-      site_time: '07:00'
-      temperature_c: 30.0
-      humidity_pct: 50
-      wind_speed_kmh: 58
-      visibility_m: 2000
-      rain_mm: 0
-      events: ['sandstorm']
-    - day: -3
+    - day: -26
       site_time: '13:00'
-      temperature_c: 39.0
-      humidity_pct: 35
-      wind_speed_kmh: 58
-      visibility_m: 400
+      temperature_c: 24.8
+      humidity_pct: 63
+      wind_speed_kmh: 23
+      visibility_m: 10000
       rain_mm: 0
-      events: ['sandstorm']
-    - day: -2
+      events: []
+    - day: -25
       site_time: '07:00'
-      temperature_c: 31.1
+      temperature_c: 18.2
+      humidity_pct: 73
+      wind_speed_kmh: 23
+      visibility_m: 10000
+      rain_mm: 0
+      events: []
+    - day: -25
+      site_time: '13:00'
+      temperature_c: 23.2
       humidity_pct: 61
-      wind_speed_kmh: 21
-      visibility_m: 8000
+      wind_speed_kmh: 23
+      visibility_m: 10000
       rain_mm: 0
       events: []
-    - day: -2
-      site_time: '13:00'
-      temperature_c: 40.1
-      humidity_pct: 46
-      wind_speed_kmh: 21
-      visibility_m: 8000
-      rain_mm: 0
-      events: []
-    - day: -1
+    - day: -24
       site_time: '07:00'
-      temperature_c: 33.3
-      humidity_pct: 58
+      temperature_c: 18.6
+      humidity_pct: 63
+      wind_speed_kmh: 13
+      visibility_m: 10000
+      rain_mm: 0
+      events: []
+    - day: -24
+      site_time: '13:00'
+      temperature_c: 23.1
+      humidity_pct: 51
+      wind_speed_kmh: 13
+      visibility_m: 10000
+      rain_mm: 0
+      events: []
+    - day: -23
+      site_time: '07:00'
+      temperature_c: 22.1
+      humidity_pct: 71
+      wind_speed_kmh: 10
+      visibility_m: 10000
+      rain_mm: 0
+      events: []
+    - day: -23
+      site_time: '13:00'
+      temperature_c: 26.1
+      humidity_pct: 59
+      wind_speed_kmh: 10
+      visibility_m: 10000
+      rain_mm: 0
+      events: []
+    - day: -22
+      site_time: '07:00'
+      temperature_c: 20.9
+      humidity_pct: 62
+      wind_speed_kmh: 13
+      visibility_m: 10000
+      rain_mm: 0
+      events: []
+    - day: -22
+      site_time: '13:00'
+      temperature_c: 25.3
+      humidity_pct: 50
+      wind_speed_kmh: 13
+      visibility_m: 10000
+      rain_mm: 0
+      events: []
+    - day: -21
+      site_time: '07:00'
+      temperature_c: 18.8
+      humidity_pct: 71
+      wind_speed_kmh: 15
+      visibility_m: 10000
+      rain_mm: 0
+      events: []
+    - day: -21
+      site_time: '13:00'
+      temperature_c: 22.9
+      humidity_pct: 59
+      wind_speed_kmh: 15
+      visibility_m: 10000
+      rain_mm: 0
+      events: []
+    - day: -20
+      site_time: '07:00'
+      temperature_c: 19.0
+      humidity_pct: 66
+      wind_speed_kmh: 24
+      visibility_m: 10000
+      rain_mm: 0
+      events: []
+    - day: -20
+      site_time: '13:00'
+      temperature_c: 23.8
+      humidity_pct: 54
+      wind_speed_kmh: 24
+      visibility_m: 10000
+      rain_mm: 0
+      events: []
+    - day: -19
+      site_time: '07:00'
+      temperature_c: 17.4
+      humidity_pct: 68
+      wind_speed_kmh: 14
+      visibility_m: 10000
+      rain_mm: 0
+      events: []
+    - day: -19
+      site_time: '13:00'
+      temperature_c: 22.5
+      humidity_pct: 56
+      wind_speed_kmh: 14
+      visibility_m: 10000
+      rain_mm: 0
+      events: []
+    - day: -18
+      site_time: '07:00'
+      temperature_c: 18.6
+      humidity_pct: 74
       wind_speed_kmh: 16
       visibility_m: 10000
       rain_mm: 0
       events: []
+    - day: -18
+      site_time: '13:00'
+      temperature_c: 23.6
+      humidity_pct: 62
+      wind_speed_kmh: 16
+      visibility_m: 10000
+      rain_mm: 0
+      events: []
+    - day: -17
+      site_time: '07:00'
+      temperature_c: 18.0
+      humidity_pct: 62
+      wind_speed_kmh: 12
+      visibility_m: 10000
+      rain_mm: 0
+      events: []
+    - day: -17
+      site_time: '13:00'
+      temperature_c: 23.1
+      humidity_pct: 50
+      wind_speed_kmh: 12
+      visibility_m: 10000
+      rain_mm: 0
+      events: []
+    - day: -16
+      site_time: '07:00'
+      temperature_c: 20.1
+      humidity_pct: 62
+      wind_speed_kmh: 20
+      visibility_m: 10000
+      rain_mm: 0
+      events: []
+    - day: -16
+      site_time: '13:00'
+      temperature_c: 24.3
+      humidity_pct: 50
+      wind_speed_kmh: 20
+      visibility_m: 10000
+      rain_mm: 0
+      events: []
+    - day: -15
+      site_time: '07:00'
+      temperature_c: 22.1
+      humidity_pct: 67
+      wind_speed_kmh: 15
+      visibility_m: 10000
+      rain_mm: 0
+      events: []
+    - day: -15
+      site_time: '13:00'
+      temperature_c: 26.1
+      humidity_pct: 55
+      wind_speed_kmh: 15
+      visibility_m: 10000
+      rain_mm: 0
+      events: []
+    - day: -14
+      site_time: '07:00'
+      temperature_c: 20.1
+      humidity_pct: 71
+      wind_speed_kmh: 22
+      visibility_m: 10000
+      rain_mm: 0
+      events: []
+    - day: -14
+      site_time: '13:00'
+      temperature_c: 24.9
+      humidity_pct: 59
+      wind_speed_kmh: 22
+      visibility_m: 10000
+      rain_mm: 0
+      events: []
+    - day: -13
+      site_time: '07:00'
+      temperature_c: 17.6
+      humidity_pct: 65
+      wind_speed_kmh: 24
+      visibility_m: 10000
+      rain_mm: 0
+      events: []
+    - day: -13
+      site_time: '13:00'
+      temperature_c: 23.0
+      humidity_pct: 53
+      wind_speed_kmh: 24
+      visibility_m: 10000
+      rain_mm: 0
+      events: []
+    - day: -12
+      site_time: '07:00'
+      temperature_c: 20.7
+      humidity_pct: 69
+      wind_speed_kmh: 24
+      visibility_m: 10000
+      rain_mm: 0
+      events: []
+    - day: -12
+      site_time: '13:00'
+      temperature_c: 25.3
+      humidity_pct: 57
+      wind_speed_kmh: 24
+      visibility_m: 10000
+      rain_mm: 0
+      events: []
+    - day: -11
+      site_time: '07:00'
+      temperature_c: 19.3
+      humidity_pct: 71
+      wind_speed_kmh: 16
+      visibility_m: 10000
+      rain_mm: 0
+      events: []
+    - day: -11
+      site_time: '13:00'
+      temperature_c: 24.3
+      humidity_pct: 59
+      wind_speed_kmh: 16
+      visibility_m: 10000
+      rain_mm: 0
+      events: []
+    - day: -10
+      site_time: '07:00'
+      temperature_c: 17.7
+      humidity_pct: 62
+      wind_speed_kmh: 23
+      visibility_m: 10000
+      rain_mm: 0
+      events: []
+    - day: -10
+      site_time: '13:00'
+      temperature_c: 22.6
+      humidity_pct: 50
+      wind_speed_kmh: 23
+      visibility_m: 10000
+      rain_mm: 0
+      events: []
+    - day: -9
+      site_time: '07:00'
+      temperature_c: 21.6
+      humidity_pct: 72
+      wind_speed_kmh: 20
+      visibility_m: 10000
+      rain_mm: 0
+      events: []
+    - day: -9
+      site_time: '13:00'
+      temperature_c: 26.8
+      humidity_pct: 60
+      wind_speed_kmh: 20
+      visibility_m: 10000
+      rain_mm: 0
+      events: []
+    - day: -8
+      site_time: '07:00'
+      temperature_c: 14.5
+      humidity_pct: 88
+      wind_speed_kmh: 11
+      visibility_m: 7000
+      rain_mm: 6
+      events: ['rain']
+    - day: -8
+      site_time: '13:00'
+      temperature_c: 19.6
+      humidity_pct: 76
+      wind_speed_kmh: 11
+      visibility_m: 7000
+      rain_mm: 0
+      events: ['rain']
+    - day: -7
+      site_time: '07:00'
+      temperature_c: 19.4
+      humidity_pct: 65
+      wind_speed_kmh: 20
+      visibility_m: 10000
+      rain_mm: 0
+      events: []
+    - day: -7
+      site_time: '13:00'
+      temperature_c: 24.0
+      humidity_pct: 53
+      wind_speed_kmh: 20
+      visibility_m: 10000
+      rain_mm: 0
+      events: []
+    - day: -6
+      site_time: '07:00'
+      temperature_c: 21.6
+      humidity_pct: 68
+      wind_speed_kmh: 22
+      visibility_m: 10000
+      rain_mm: 0
+      events: []
+    - day: -6
+      site_time: '13:00'
+      temperature_c: 26.6
+      humidity_pct: 56
+      wind_speed_kmh: 22
+      visibility_m: 10000
+      rain_mm: 0
+      events: []
+    - day: -5
+      site_time: '07:00'
+      temperature_c: 21.8
+      humidity_pct: 70
+      wind_speed_kmh: 21
+      visibility_m: 10000
+      rain_mm: 0
+      events: []
+    - day: -5
+      site_time: '13:00'
+      temperature_c: 26.6
+      humidity_pct: 58
+      wind_speed_kmh: 21
+      visibility_m: 10000
+      rain_mm: 0
+      events: []
+    - day: -4
+      site_time: '07:00'
+      temperature_c: 18.4
+      humidity_pct: 67
+      wind_speed_kmh: 17
+      visibility_m: 10000
+      rain_mm: 0
+      events: []
+    - day: -4
+      site_time: '13:00'
+      temperature_c: 23.7
+      humidity_pct: 55
+      wind_speed_kmh: 17
+      visibility_m: 10000
+      rain_mm: 0
+      events: []
+    - day: -3
+      site_time: '07:00'
+      temperature_c: 17.3
+      humidity_pct: 58
+      wind_speed_kmh: 55
+      visibility_m: 6000
+      rain_mm: 0
+      events: []
+    - day: -3
+      site_time: '13:00'
+      temperature_c: 22.4
+      humidity_pct: 46
+      wind_speed_kmh: 55
+      visibility_m: 6000
+      rain_mm: 0
+      events: []
+    - day: -2
+      site_time: '07:00'
+      temperature_c: 19.1
+      humidity_pct: 67
+      wind_speed_kmh: 10
+      visibility_m: 10000
+      rain_mm: 0
+      events: []
+    - day: -2
+      site_time: '13:00'
+      temperature_c: 23.7
+      humidity_pct: 55
+      wind_speed_kmh: 10
+      visibility_m: 10000
+      rain_mm: 0
+      events: []
+    - day: -1
+      site_time: '07:00'
+      temperature_c: 22.0
+      humidity_pct: 69
+      wind_speed_kmh: 15
+      visibility_m: 10000
+      rain_mm: 0
+      events: []
     - day: -1
       site_time: '13:00'
-      temperature_c: 42.3
-      humidity_pct: 43
+      temperature_c: 26.1
+      humidity_pct: 57
+      wind_speed_kmh: 15
+      visibility_m: 10000
+      rain_mm: 0
+      events: []
+    - day: 0
+      site_time: '07:00'
+      temperature_c: 21.3
+      humidity_pct: 72
+      wind_speed_kmh: 16
+      visibility_m: 10000
+      rain_mm: 0
+      events: []
+    - day: 0
+      site_time: '13:00'
+      temperature_c: 26.4
+      humidity_pct: 60
       wind_speed_kmh: 16
       visibility_m: 10000
       rain_mm: 0

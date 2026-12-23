@@ -13,6 +13,10 @@ export interface ActionPosition {
   readonly hasDecision: boolean;
   /** Who sent the round under review; null when nothing is under review. */
   readonly submitterId: string | null;
+  /** Whether another company was given the revision. */
+  readonly sharedOutside: boolean;
+  /** Whether the submittal was ever sent, and so has its number. */
+  readonly wasSent: boolean;
 }
 
 export interface ActionViewer {
@@ -25,20 +29,23 @@ export interface ActionViewer {
 }
 
 /**
- * A new revision follows a return. After an approval it waits for the review actions (M02-5a),
+ * A new revision follows a return, or the withdrawal of a submittal that was sent. After an approval it waits for the review actions (M02-5a),
  * without which a draft opened by mistake could be neither sent nor thrown away.
  */
-export const mayBeRevised = (state: SubmittalState): boolean =>
-  state === 'returned' || state === 'rejected';
+export const mayBeRevised = ({ state, wasSent }: Pick<ActionPosition, 'state' | 'wasSent'>) =>
+  state === 'returned' || state === 'rejected' || (state === 'withdrawn' && wasSent);
 
 export function actionsFor(position: ActionPosition, viewer: ActionViewer): SubmittalAction[] {
   const allowed = (command: SubmittalAction) => checkCommand(command, position).ok;
   const offers: readonly (readonly [SubmittalAction, boolean])[] = [
     ['edit', viewer.mayEdit],
     ['submit', viewer.maySubmit],
-    ['recall', viewer.maySubmit && position.submitterId === viewer.userId],
+    [
+      'recall',
+      viewer.maySubmit && !position.sharedOutside && position.submitterId === viewer.userId,
+    ],
     ['withdraw', viewer.mayClose],
-    ['startRevision', viewer.mayCreate && mayBeRevised(position.state)],
+    ['startRevision', viewer.mayCreate && mayBeRevised(position)],
   ];
   return offers.flatMap(([command, may]) => (may && allowed(command) ? [command] : []));
 }

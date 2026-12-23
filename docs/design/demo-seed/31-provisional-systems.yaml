@@ -1,0 +1,1820 @@
+# PROVISIONAL: the models of specified systems, vendor lists, offers and stages are not designed yet, so field names may change.
+# What the design stage specified for each system, who may make it, what the contractor offered and how each submission
+# went (the showcase pages compare them with @pm/spec-compare). Every maker is invented. A standard is cited by number only.
+# Submittals that are also in 03-documents-submittals-rfis.yaml carry the same number, state, days and companies.
+provisional_systems:
+  - id: 'sys-fire-alarm'
+    section: '28 31 00'
+    title: 'Fire alarm and voice evacuation panels'
+    title_ar: 'نظام إنذار الحريق'
+    discipline: 'fire'
+    engineer: 'u-corin'
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: 'dom-emberline-fire'
+    reviewer_company: 'mepc-cobalt-grove'
+    needed_by_day: null
+    vendor_list: { makers: ['Aurelia Detection', 'Northpeak Safety Systems', 'Hallmere Signal Works'], or_equal: false }
+    links: { drawings: ['ELV-FA-301'], documents: [], samples: [], deliveries: [], inspections: [], rfis: ['rfi-006'], submittals: [] }
+    requirements:
+      - { clause: '2.1', en: 'Control panel tested as control and indicating equipment', ar: 'لوحة التحكم مختبرة كمعدات تحكم وبيان', mandatory: true, kind: 'standard', standards: ['EN 54-2', 'EN 54-4'], match: 'all' }
+      - { clause: '2.2', en: 'Smoke detectors certified as point smoke detectors', ar: 'كواشف الدخان معتمدة ككواشف دخان نقطية', mandatory: true, kind: 'standard', standards: ['EN 54-7'], match: 'all' }
+      - { clause: '2.3', en: 'Heat detectors certified as point heat detectors', ar: 'كواشف الحرارة معتمدة ككواشف حرارة نقطية', mandatory: true, kind: 'standard', standards: ['EN 54-5'], match: 'all' }
+      - { clause: '2.4', en: 'System designed to the fire detection code of practice', ar: 'تصميم النظام وفق كود الممارسة لكشف الحريق', mandatory: true, kind: 'standard', standards: ['BS 5839-1'], match: 'all' }
+      - { clause: '2.5', en: 'Type of system', ar: 'نوع النظام', mandatory: true, kind: 'one_of', options: ['Addressable analogue'] }
+      - { clause: '2.6', en: 'Loops available on the main panel', ar: 'عدد الحلقات المتاحة في اللوحة الرئيسية', mandatory: true, kind: 'at_least', value: 4, unit: 'loops' }
+      - { clause: '2.7', en: 'Devices on one loop', ar: 'عدد الأجهزة على الحلقة الواحدة', mandatory: true, kind: 'at_most', value: 200, unit: 'devices' }
+      - { clause: '2.8', en: 'Battery standby in quiescent state', ar: 'سعة البطارية في وضع الاستعداد', mandatory: true, kind: 'at_least', value: 24, unit: 'h' }
+      - { clause: '2.9', en: 'Alarm duration after standby', ar: 'مدة الإنذار بعد فترة الاستعداد', mandatory: true, kind: 'at_least', value: 30, unit: 'min' }
+      - { clause: '2.10', en: 'Sounder level at the bed head of apartments', ar: 'مستوى الصوت عند رأس السرير في الشقق', mandatory: true, kind: 'at_least', value: 75, unit: 'dB' }
+      - { clause: '2.11', en: 'Short circuit isolator on every floor', ar: 'عازل دائرة قصيرة في كل طابق', mandatory: true, kind: 'yes_no', expected: true }
+      - { clause: '2.12', en: 'Loop cable fire resistance', ar: 'مقاومة كابل الحلقة للحريق', mandatory: true, kind: 'at_least', value: 120, unit: 'min' }
+      - { clause: '2.13', en: 'Ingress protection of detectors in the car park', ar: 'درجة الحماية لكواشف مواقف السيارات', mandatory: true, kind: 'at_least', value: 54, unit: 'IP' }
+      - { clause: '2.14', en: 'Interface to lifts, smoke control and access control', ar: 'الربط مع المصاعد والتحكم بالدخان والتحكم بالدخول', mandatory: true, kind: 'yes_no', expected: true }
+      - { clause: '2.15', en: 'Listing by the civil defence for the offered devices', ar: 'إدراج الأجهزة المعروضة لدى الدفاع المدني', mandatory: true, kind: 'yes_no', expected: true }
+      - { clause: '2.16', en: 'Operating temperature of field devices', ar: 'درجة حرارة تشغيل الأجهزة الميدانية', mandatory: true, kind: 'at_least', value: 50, unit: '°C' }
+      - { clause: '2.17', en: 'Graphic annunciator in the control room', ar: 'شاشة بيان رسومية في غرفة التحكم', mandatory: false, kind: 'yes_no', expected: true }
+      - { clause: '2.18', en: 'Cause and effect matrix agreed with the fire strategy', ar: 'مصفوفة السبب والنتيجة متوافقة مع استراتيجية الحريق', mandatory: true, kind: 'judged' }
+      - { clause: '2.19', en: 'Voice alarm control and indicating equipment certified', ar: 'معدات التحكم بالإنذار الصوتي معتمدة', mandatory: true, kind: 'standard', standards: ['EN 54-16'], match: 'all' }
+      - { clause: '2.20', en: 'Voice alarm loudspeakers certified', ar: 'مكبرات صوت الإنذار معتمدة', mandatory: true, kind: 'standard', standards: ['EN 54-24'], match: 'all' }
+    submissions:
+      - register_id: 'sub-101'
+        number: 'SUB-LH-MEP-005'
+        kind: 'MAS'
+        title: 'Fire alarm and detection system'
+        title_ar: 'نظام إنذار وكشف الحريق'
+        required_on_site_day: 45
+        subcontractor_company: 'dom-emberline-fire'
+        revisions:
+          - revision: 0
+            status: 'review_c'
+            review_code: 'C'
+            submitted_day: -62
+            review_due_day: -48
+            reviewed_day: -49
+            stamped_day: -49
+            resubmission_due_day: -35
+            maker: 'Aurelia Detection'
+            model: 'AD-9000'
+            origin: 'Germany'
+            values:
+              - { clause: '2.1', standards: ['EN 54-2', 'EN 54-4'], page: 2 }
+              - { clause: '2.2', text: 'Manufacturer declaration only', page: 2 }
+              - { clause: '2.3', standards: ['EN 54-5'], page: 2 }
+              - { clause: '2.4', standards: ['BS 5839-1'], page: 3 }
+              - { clause: '2.5', text: 'Addressable analogue', page: 3 }
+              - { clause: '2.6', number: 4, unit: 'loops', page: 3 }
+              - { clause: '2.7', number: 159, unit: 'devices', page: 4 }
+              - { clause: '2.8', number: 12, unit: 'h', page: 4 }
+              - { clause: '2.9', number: 30, unit: 'min', page: 4 }
+              - { clause: '2.10', number: 78, unit: 'dB', page: 5 }
+              - { clause: '2.11', answer: true, page: 5 }
+              - { clause: '2.12', number: 120, unit: 'min', page: 5 }
+              - { clause: '2.14', answer: true, page: 6 }
+              - { clause: '2.16', number: 55, unit: '°C', page: 7 }
+              - { clause: '2.17', answer: true, page: 7 }
+              - { clause: '2.19', standards: ['EN 54-16'], page: 8 }
+              - { clause: '2.20', standards: ['EN 54-24'], page: 8 }
+            deviation: null
+            comments:
+              - { clause: '2.2', en: 'Point smoke detector certificate to EN 54-7 is not attached. A declaration by the maker is not accepted.', ar: 'لم يتم إرفاق شهادة كاشف الدخان وفق EN 54-7، ولا يقبل إقرار المصنع بديلاً.' }
+              - { clause: '2.8', en: 'Battery calculation gives 12 h. The specification asks for 24 h quiescent and 30 min alarm.', ar: 'حساب البطارية يعطي 12 ساعة، والمطلوب 24 ساعة استعداد و30 دقيقة إنذار.' }
+              - { clause: '2.15', en: 'Submit the civil defence listing for every device offered.', ar: 'يرجى تقديم إدراج الدفاع المدني لكل جهاز معروض.' }
+              - { clause: '2.18', en: 'Cause and effect matrix is missing.', ar: 'مصفوفة السبب والنتيجة غير مرفقة.' }
+          - revision: 1
+            status: 'in_review'
+            review_code: null
+            submitted_day: -9
+            review_due_day: 5
+            reviewed_day: null
+            stamped_day: null
+            resubmission_due_day: null
+            maker: 'Aurelia Detection'
+            model: 'AD-9000 rev. 2'
+            origin: 'Germany'
+            values:
+              - { clause: '2.1', standards: ['EN 54-2', 'EN 54-4'], page: 2 }
+              - { clause: '2.2', standards: ['EN 54-7'], page: 2 }
+              - { clause: '2.3', standards: ['EN 54-5'], page: 2 }
+              - { clause: '2.4', standards: ['BS 5839-1'], page: 3 }
+              - { clause: '2.5', text: 'Addressable analogue', page: 3 }
+              - { clause: '2.6', number: 4, unit: 'loops', page: 3 }
+              - { clause: '2.7', number: 159, unit: 'devices', page: 4 }
+              - { clause: '2.8', number: 24, unit: 'h', page: 4 }
+              - { clause: '2.9', number: 30, unit: 'min', page: 4 }
+              - { clause: '2.10', number: 78, unit: 'dB', page: 5 }
+              - { clause: '2.11', answer: true, page: 5 }
+              - { clause: '2.12', number: 120, unit: 'min', page: 5 }
+              - { clause: '2.13', number: 65, unit: 'IP', page: 6 }
+              - { clause: '2.14', answer: true, page: 6 }
+              - { clause: '2.15', answer: true, page: 6 }
+              - { clause: '2.16', number: 55, unit: '°C', page: 7 }
+              - { clause: '2.17', answer: true, page: 7 }
+              - { clause: '2.18', text: 'Draft matrix attached, sheet FA-CE-01', page: 7 }
+              - { clause: '2.19', standards: ['EN 54-16'], page: 8 }
+              - { clause: '2.20', standards: ['EN 54-24'], page: 8 }
+            deviation: null
+            comments: []
+  - id: 'sys-sprinklers'
+    section: '21 13 13'
+    title: 'Sprinklers and wet riser'
+    title_ar: 'المرشات وصاعد المياه الرطب'
+    discipline: 'fire'
+    engineer: 'u-corin'
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: 'dom-emberline-fire'
+    reviewer_company: 'mepc-cobalt-grove'
+    needed_by_day: null
+    vendor_list: { makers: ['Northpeak Safety Systems', 'Cindervale Fire Valves', 'Ostrand Sprinkler'], or_equal: true }
+    links: { drawings: ['MEP-FF-101', 'MEP-FF-001'], documents: [], samples: [], deliveries: [], inspections: [], rfis: [], submittals: [] }
+    requirements:
+      - { clause: '2.1', en: 'Design standard of the sprinkler system', ar: 'معيار تصميم نظام المرشات', mandatory: true, kind: 'standard', standards: ['EN 12845', 'NFPA 13'], match: 'any' }
+      - { clause: '2.2', en: 'Sprinkler heads tested to the head standard', ar: 'رؤوس المرشات مختبرة وفق معيار الرؤوس', mandatory: true, kind: 'standard', standards: ['EN 12259-1'], match: 'all' }
+      - { clause: '2.3', en: 'Residential heads: quick response', ar: 'رؤوس سكنية سريعة الاستجابة', mandatory: true, kind: 'yes_no', expected: true }
+      - { clause: '2.4', en: 'Operating temperature of standard heads', ar: 'درجة حرارة تشغيل الرؤوس القياسية', mandatory: true, kind: 'equal', value: 68, unit: '°C' }
+      - { clause: '2.5', en: 'K factor of pendent heads', ar: 'معامل التدفق K للرؤوس المتدلية', mandatory: true, kind: 'at_least', value: 80, unit: 'K' }
+      - { clause: '2.6', en: 'Working pressure rating of valves', ar: 'ضغط التشغيل المقنن للصمامات', mandatory: true, kind: 'at_least', value: 16, unit: 'bar' }
+      - { clause: '2.7', en: 'Pipe material above ground', ar: 'مادة الأنابيب فوق الأرض', mandatory: true, kind: 'one_of', options: ['Galvanised steel to EN 10255', 'Black steel painted'] }
+      - { clause: '2.8', en: 'Landing valve at every floor of the wet riser', ar: 'صمام طابقي في كل طابق على الصاعد الرطب', mandatory: true, kind: 'yes_no', expected: true }
+      - { clause: '2.9', en: 'Zone control valve with flow switch per floor', ar: 'صمام تحكم منطقة مع مفتاح تدفق لكل طابق', mandatory: true, kind: 'yes_no', expected: true }
+      - { clause: '2.10', en: 'Residual pressure at the highest landing valve', ar: 'الضغط المتبقي عند أعلى صمام طابقي', mandatory: true, kind: 'at_least', value: 4.5, unit: 'bar' }
+    submissions:
+      - register_id: 'sub-102'
+        number: 'SUB-LH-MEP-002'
+        kind: 'MAS'
+        title: 'Sprinkler heads, valves and riser pipework'
+        title_ar: 'رؤوس المرشات والصمامات وأنابيب الصاعد'
+        required_on_site_day: -30
+        subcontractor_company: 'dom-emberline-fire'
+        revisions:
+          - revision: 0
+            status: 'closed_approved'
+            review_code: 'A'
+            submitted_day: -104
+            review_due_day: -90
+            reviewed_day: -93
+            stamped_day: -93
+            resubmission_due_day: null
+            maker: 'Northpeak Safety Systems'
+            model: 'NP-QR80'
+            origin: 'Spain'
+            values:
+              - { clause: '2.1', standards: ['EN 12845'], page: 2 }
+              - { clause: '2.2', standards: ['EN 12259-1'], page: 2 }
+              - { clause: '2.3', answer: true, page: 2 }
+              - { clause: '2.4', number: 68, unit: '°C', page: 3 }
+              - { clause: '2.5', number: 80, unit: 'K', page: 3 }
+              - { clause: '2.6', number: 16, unit: 'bar', page: 3 }
+              - { clause: '2.7', text: 'Galvanised steel to EN 10255', page: 4 }
+              - { clause: '2.8', answer: true, page: 4 }
+              - { clause: '2.9', answer: true, page: 4 }
+              - { clause: '2.10', number: 5.2, unit: 'bar', page: 5 }
+            deviation: null
+            comments: []
+  - id: 'sys-fire-pumps'
+    section: '21 30 00'
+    title: 'Fire pumps'
+    title_ar: 'مضخات الحريق'
+    discipline: 'fire'
+    engineer: 'u-corin'
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: 'dom-emberline-fire'
+    reviewer_company: 'mepc-cobalt-grove'
+    needed_by_day: null
+    vendor_list: { makers: ['Ostrand Sprinkler', 'Brineholt Pumps', 'Kestermoor Hydraulics'], or_equal: false }
+    links: { drawings: ['MEP-FF-002'], documents: [], samples: [], deliveries: [], inspections: [], rfis: [], submittals: [] }
+    requirements:
+      - { clause: '2.1', en: 'Pump set to the fire pump installation standard', ar: 'مجموعة المضخات وفق معيار تركيب مضخات الحريق', mandatory: true, kind: 'standard', standards: ['NFPA 20'], match: 'all' }
+      - { clause: '2.2', en: 'Duty flow', ar: 'التدفق التصميمي', mandatory: true, kind: 'at_least', value: 47, unit: 'L/s' }
+      - { clause: '2.3', en: 'Duty head', ar: 'الضغط التصميمي', mandatory: true, kind: 'at_least', value: 9.5, unit: 'bar' }
+      - { clause: '2.4', en: 'Electric duty pump, diesel standby pump and jockey pump', ar: 'مضخة كهربائية أساسية ومضخة ديزل احتياطية ومضخة تعويض', mandatory: true, kind: 'yes_no', expected: true }
+      - { clause: '2.5', en: 'Diesel fuel tank autonomy', ar: 'استقلالية خزان وقود الديزل', mandatory: true, kind: 'at_least', value: 6, unit: 'h' }
+      - { clause: '2.6', en: 'Controller of the duty pump listed by the civil defence', ar: 'لوحة تحكم المضخة مدرجة لدى الدفاع المدني', mandatory: true, kind: 'yes_no', expected: true }
+      - { clause: '2.7', en: 'Churn pressure', ar: 'ضغط الإغلاق', mandatory: true, kind: 'at_most', value: 12, unit: 'bar' }
+      - { clause: '2.8', en: 'Test line with flow meter back to tank', ar: 'خط اختبار بعداد تدفق يعود إلى الخزان', mandatory: true, kind: 'yes_no', expected: true }
+      - { clause: '2.9', en: 'Motor efficiency class', ar: 'فئة كفاءة المحرك', mandatory: true, kind: 'one_of', options: ['IE3', 'IE4'] }
+      - { clause: '2.10', en: 'Remote status signals to the building management system', ar: 'إشارات الحالة عن بعد إلى نظام إدارة المبنى', mandatory: false, kind: 'yes_no', expected: true }
+      - { clause: '2.11', en: 'Listing of the pumps and controllers for fire service', ar: 'إدراج المضخات ولوحات التحكم لخدمة الحريق', mandatory: true, kind: 'one_of', options: ['UL listed', 'FM approved'] }
+      - { clause: '2.12', en: 'Motor of the electric duty pump', ar: 'محرك المضخة الكهربائية الأساسية', mandatory: true, kind: 'at_least', value: 75, unit: 'kW' }
+      - { clause: '2.13', en: 'Motor of the jockey pump', ar: 'محرك مضخة التعويض', mandatory: true, kind: 'equal', value: 2.2, unit: 'kW' }
+    submissions:
+      - register_id: 'sub-103'
+        number: 'SUB-LH-MEP-007'
+        kind: 'MAS'
+        title: 'Fire pump set'
+        title_ar: 'مجموعة مضخات الحريق'
+        required_on_site_day: 30
+        subcontractor_company: 'dom-emberline-fire'
+        revisions:
+          - revision: 0
+            status: 'review_c'
+            review_code: 'C'
+            submitted_day: -44
+            review_due_day: -30
+            reviewed_day: -29
+            stamped_day: -29
+            resubmission_due_day: -15
+            maker: 'Brineholt Pumps'
+            model: 'BH-FP 100-250'
+            origin: 'Italy'
+            values:
+              - { clause: '2.1', standards: ['NFPA 20'], page: 2 }
+              - { clause: '2.2', number: 47, unit: 'L/s', page: 2 }
+              - { clause: '2.3', number: 8.1, unit: 'bar', page: 2 }
+              - { clause: '2.4', answer: true, page: 3 }
+              - { clause: '2.5', number: 4, unit: 'h', page: 3 }
+              - { clause: '2.6', answer: true, page: 3 }
+              - { clause: '2.7', number: 11.4, unit: 'bar', page: 4 }
+              - { clause: '2.9', text: 'IE3', page: 4 }
+              - { clause: '2.10', answer: true, page: 5 }
+              - { clause: '2.11', text: 'UL listed', page: 5 }
+              - { clause: '2.12', number: 75, unit: 'kW', page: 5 }
+              - { clause: '2.13', number: 2.2, unit: 'kW', page: 6 }
+            deviation: null
+            comments:
+              - { clause: '2.3', en: 'Duty head of 8.1 bar is below the 9.5 bar calculated for the highest landing valve. Select a larger impeller or pump.', ar: 'ضغط المضخة 8.1 بار أقل من 9.5 بار المحسوب لأعلى صمام طابقي. يرجى اختيار دافعة أو مضخة أكبر.' }
+              - { clause: '2.5', en: 'Fuel tank gives 4 h. Provide 6 h.', ar: 'خزان الوقود يكفي 4 ساعات، المطلوب 6 ساعات.' }
+              - { clause: '2.8', en: 'Show the test line and flow meter.', ar: 'يرجى بيان خط الاختبار وعداد التدفق.' }
+  - id: 'sys-smoke-control'
+    section: '23 35 00'
+    title: 'Smoke control and stair pressurisation'
+    title_ar: 'التحكم بالدخان وتضغيط الدرج'
+    discipline: 'fire'
+    engineer: 'u-corin'
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: 'dom-quillon-hvac'
+    reviewer_company: 'mepc-cobalt-grove'
+    needed_by_day: null
+    vendor_list: { makers: ['Tarnwell Air Movement', 'Kestermoor Hydraulics', 'Ravelstone Fans'], or_equal: false }
+    links: { drawings: ['MEP-FF-101', 'MEP-AC-601'], documents: [], samples: [], deliveries: [], inspections: [], rfis: [], submittals: [] }
+    requirements:
+      - { clause: '2.1', en: 'Smoke extract fans tested for high temperature', ar: 'مراوح سحب الدخان مختبرة لدرجات الحرارة العالية', mandatory: true, kind: 'standard', standards: ['EN 12101-3'], match: 'all' }
+      - { clause: '2.2', en: 'Fan temperature and time rating', ar: 'تصنيف المروحة للحرارة والزمن', mandatory: true, kind: 'at_least', value: 120, unit: 'min' }
+      - { clause: '2.3', en: 'Fan rating temperature', ar: 'درجة حرارة تصنيف المروحة', mandatory: true, kind: 'at_least', value: 300, unit: '°C' }
+      - { clause: '2.4', en: 'Pressure difference in the protected stair', ar: 'فرق الضغط في الدرج المحمي', mandatory: true, kind: 'between', min: 45, max: 60, unit: 'Pa' }
+      - { clause: '2.5', en: 'Door opening force at the protected door', ar: 'قوة فتح الباب المحمي', mandatory: true, kind: 'at_most', value: 100, unit: 'N' }
+      - { clause: '2.6', en: 'Smoke dampers leakage and integrity class', ar: 'تصنيف مخمدات الدخان للتسرب والتماسك', mandatory: true, kind: 'standard', standards: ['EN 12101-8'], match: 'all' }
+      - { clause: '2.7', en: 'Standby fan with automatic changeover', ar: 'مروحة احتياطية مع تحويل تلقائي', mandatory: true, kind: 'yes_no', expected: true }
+      - { clause: '2.8', en: 'Control from the fire alarm and a fireman switch', ar: 'التحكم من إنذار الحريق ومفتاح رجال الإطفاء', mandatory: true, kind: 'yes_no', expected: true }
+      - { clause: '2.9', en: 'Fire resistant supply cables to the fans', ar: 'كابلات تغذية مقاومة للحريق للمراوح', mandatory: true, kind: 'yes_no', expected: true }
+    submissions:
+      - register_id: 'sub-104'
+        number: 'SUB-LH-MEP-010'
+        kind: 'MAS'
+        title: 'Smoke extract and pressurisation fans'
+        title_ar: 'مراوح سحب الدخان والتضغيط'
+        required_on_site_day: 28
+        subcontractor_company: 'dom-quillon-hvac'
+        revisions:
+          - revision: 0
+            status: 'review_b'
+            review_code: 'B'
+            submitted_day: -27
+            review_due_day: -13
+            reviewed_day: -12
+            stamped_day: -12
+            resubmission_due_day: null
+            maker: 'Ravelstone Fans'
+            model: 'RF-JV 800'
+            origin: 'United Kingdom'
+            values:
+              - { clause: '2.1', standards: ['EN 12101-3'], page: 2 }
+              - { clause: '2.2', number: 120, unit: 'min', page: 2 }
+              - { clause: '2.3', number: 300, unit: '°C', page: 2 }
+              - { clause: '2.4', number: 50, unit: 'Pa', page: 3 }
+              - { clause: '2.5', number: 90, unit: 'N', page: 3 }
+              - { clause: '2.6', standards: ['EN 12101-8'], page: 3 }
+              - { clause: '2.7', answer: true, page: 4 }
+              - { clause: '2.8', answer: true, page: 4 }
+            deviation: null
+            comments:
+              - { clause: '2.9', en: 'Confirm the cable type and its fire rating from the panel to each fan.', ar: 'يرجى تأكيد نوع الكابل وتصنيفه للحريق من اللوحة إلى كل مروحة.' }
+  - id: 'sys-mdb'
+    section: '26 24 13'
+    title: 'Main distribution boards'
+    title_ar: 'لوحات التوزيع الرئيسية'
+    discipline: 'electrical'
+    engineer: 'u-corin'
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: 'dom-amberfield-boards'
+    reviewer_company: 'mepc-cobalt-grove'
+    needed_by_day: null
+    vendor_list: { makers: ['Voltmere Switchgear', 'Ardenfield Electric', 'Pellcroft Panels'], or_equal: false }
+    links: { drawings: ['MEP-EL-001', 'MEP-EL-003'], documents: [], samples: [], deliveries: [], inspections: [], rfis: [], submittals: [] }
+    requirements:
+      - { clause: '2.1', en: 'Assembly design verified to the switchgear standard', ar: 'اللوحة محققة التصميم وفق معيار اللوحات', mandatory: true, kind: 'standard', standards: ['IEC 61439-2'], match: 'all' }
+      - { clause: '2.2', en: 'Form of internal separation', ar: 'شكل الفصل الداخلي', mandatory: true, kind: 'one_of', options: ['Form 4b', 'Form 4a'] }
+      - { clause: '2.3', en: 'Rated busbar current', ar: 'التيار المقنن لقضبان التوزيع', mandatory: true, kind: 'at_least', value: 1600, unit: 'A' }
+      - { clause: '2.4', en: 'Short circuit withstand for one second', ar: 'تحمل تيار القصر لمدة ثانية', mandatory: true, kind: 'at_least', value: 50, unit: 'kA' }
+      - { clause: '2.5', en: 'Ingress protection of the enclosure', ar: 'درجة حماية الهيكل', mandatory: true, kind: 'at_least', value: 42, unit: 'IP' }
+      - { clause: '2.6', en: 'Incomer type', ar: 'نوع القاطع الرئيسي', mandatory: true, kind: 'one_of', options: ['Air circuit breaker, withdrawable'] }
+      - { clause: '2.7', en: 'Power meter on every incomer and outgoing feeder', ar: 'عداد طاقة على كل داخل وخارج', mandatory: true, kind: 'yes_no', expected: true }
+      - { clause: '2.8', en: 'Surge protection at the incomer', ar: 'حماية من الصواعق والجهد الزائد عند المدخل', mandatory: true, kind: 'yes_no', expected: true }
+      - { clause: '2.9', en: 'Power factor held at or above', ar: 'معامل القدرة لا يقل عن', mandatory: true, kind: 'at_least', value: 0.95, unit: 'pf' }
+      - { clause: '2.10', en: 'Spare ways left in the board', ar: 'المخارج الاحتياطية في اللوحة', mandatory: true, kind: 'at_least', value: 20, unit: '%' }
+      - { clause: '2.11', en: 'Utility approval of the single line diagram', ar: 'اعتماد مزود الكهرباء للمخطط الأحادي', mandatory: true, kind: 'yes_no', expected: true }
+      - { clause: '2.12', en: 'Heat rise and access for maintenance', ar: 'ارتفاع الحرارة وإمكانية الصيانة', mandatory: true, kind: 'judged' }
+    submissions:
+      - register_id: 'sub-105'
+        number: 'SUB-LH-MEP-001'
+        kind: 'MAS'
+        title: 'Main distribution boards'
+        title_ar: 'لوحات التوزيع الرئيسية'
+        required_on_site_day: 18
+        subcontractor_company: 'dom-amberfield-boards'
+        revisions:
+          - revision: 0
+            status: 'review_c'
+            review_code: 'C'
+            submitted_day: -118
+            review_due_day: -104
+            reviewed_day: -101
+            stamped_day: -101
+            resubmission_due_day: -87
+            maker: 'Voltmere Switchgear'
+            model: 'VS-Form 3'
+            origin: 'Turkey'
+            values:
+              - { clause: '2.1', standards: ['IEC 61439-2'], page: 2 }
+              - { clause: '2.2', text: 'Form 3b', page: 2 }
+              - { clause: '2.3', number: 1600, unit: 'A', page: 2 }
+              - { clause: '2.4', number: 36, unit: 'kA', page: 3 }
+              - { clause: '2.5', number: 54, unit: 'IP', page: 3 }
+              - { clause: '2.6', text: 'Air circuit breaker, withdrawable', page: 3 }
+              - { clause: '2.7', answer: true, page: 4 }
+              - { clause: '2.8', answer: true, page: 4 }
+              - { clause: '2.9', number: 0.97, unit: 'pf', page: 4 }
+              - { clause: '2.10', number: 25, unit: '%', page: 5 }
+              - { clause: '2.11', answer: false, page: 5 }
+              - { clause: '2.12', text: 'Front access, temperature rise report attached', page: 5 }
+            deviation: null
+            comments:
+              - { clause: '2.2', en: 'Form 3b offered. The specification asks for Form 4.', ar: 'المعروض Form 3b والمطلوب Form 4.' }
+              - { clause: '2.4', en: 'Short circuit rating 36 kA is below the 50 kA fault level study.', ar: 'تحمل القصر 36 كيلوأمبير أقل من 50 المطلوبة حسب دراسة الأعطال.' }
+              - { clause: '2.11', en: 'Obtain the utility approval of the single line diagram before fabrication.', ar: 'يرجى الحصول على اعتماد مزود الكهرباء للمخطط الأحادي قبل التصنيع.' }
+          - revision: 1
+            status: 'review_b'
+            review_code: 'B'
+            submitted_day: -80
+            review_due_day: -66
+            reviewed_day: -68
+            stamped_day: -68
+            resubmission_due_day: null
+            maker: 'Voltmere Switchgear'
+            model: 'VS-Form 4b'
+            origin: 'Turkey'
+            values:
+              - { clause: '2.1', standards: ['IEC 61439-2'], page: 2 }
+              - { clause: '2.2', text: 'Form 4b', page: 2 }
+              - { clause: '2.3', number: 1600, unit: 'A', page: 2 }
+              - { clause: '2.4', number: 50, unit: 'kA', page: 3 }
+              - { clause: '2.5', number: 54, unit: 'IP', page: 3 }
+              - { clause: '2.6', text: 'Air circuit breaker, withdrawable', page: 3 }
+              - { clause: '2.7', answer: true, page: 4 }
+              - { clause: '2.8', answer: true, page: 4 }
+              - { clause: '2.9', number: 0.97, unit: 'pf', page: 4 }
+              - { clause: '2.10', number: 25, unit: '%', page: 5 }
+              - { clause: '2.11', answer: true, page: 5 }
+              - { clause: '2.12', text: 'Front access, temperature rise report attached', page: 5 }
+            deviation: null
+            comments:
+              - { clause: '2.12', en: 'Confirm clearance behind the boards on site before delivery.', ar: 'يرجى تأكيد المسافة خلف اللوحات في الموقع قبل التوريد.' }
+  - id: 'sys-transformers'
+    section: '26 12 00'
+    title: 'Transformers'
+    title_ar: 'المحولات'
+    discipline: 'electrical'
+    engineer: 'u-corin'
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: null
+    reviewer_company: 'mepc-cobalt-grove'
+    needed_by_day: null
+    vendor_list: { makers: ['Ardenfield Electric', 'Corvane Transformers', 'Mistral Coil Works'], or_equal: false }
+    links: { drawings: ['MEP-EL-001', 'MEP-EL-002'], documents: [], samples: [], deliveries: [], inspections: [], rfis: [], submittals: [] }
+    requirements:
+      - { clause: '2.1', en: 'Dry type cast resin transformer to the standard', ar: 'محول جاف بعزل الراتنج وفق المعيار', mandatory: true, kind: 'standard', standards: ['IEC 60076-11'], match: 'all' }
+      - { clause: '2.2', en: 'Rated power of the transformer', ar: 'القدرة المقننة للمحول', mandatory: true, kind: 'at_least', value: 1000, unit: 'kVA' }
+      - { clause: '2.3', en: 'Primary voltage', ar: 'جهد الابتدائي', mandatory: true, kind: 'equal', value: 11, unit: 'kV' }
+      - { clause: '2.4', en: 'Secondary voltage at no load', ar: 'جهد الثانوي دون حمل', mandatory: true, kind: 'equal', value: 415, unit: 'V' }
+      - { clause: '2.5', en: 'Vector group', ar: 'مجموعة التوصيل', mandatory: true, kind: 'one_of', options: ['Dyn11'] }
+      - { clause: '2.6', en: 'Impedance voltage', ar: 'معاوقة القصر', mandatory: true, kind: 'between', min: 5, max: 7, unit: '%' }
+      - { clause: '2.7', en: 'Fire behaviour class', ar: 'تصنيف السلوك عند الحريق', mandatory: true, kind: 'one_of', options: ['F1'] }
+      - { clause: '2.8', en: 'Winding temperature rise', ar: 'ارتفاع حرارة الملفات', mandatory: true, kind: 'at_most', value: 100, unit: 'K' }
+      - { clause: '2.9', en: 'Sound power level', ar: 'مستوى القدرة الصوتية', mandatory: true, kind: 'at_most', value: 65, unit: 'dB' }
+      - { clause: '2.10', en: 'Temperature relay with alarm and trip contacts', ar: 'مرحل حرارة بملامسات إنذار وفصل', mandatory: true, kind: 'yes_no', expected: true }
+      - { clause: '2.11', en: 'Factory routine test report with each unit', ar: 'تقرير الاختبار المصنعي مع كل وحدة', mandatory: true, kind: 'yes_no', expected: true }
+    submissions:
+      - register_id: 'sub-106'
+        number: 'SUB-LH-MEP-003'
+        kind: 'MAS'
+        title: 'Cast resin transformer 1000 kVA'
+        title_ar: 'محول جاف 1000 ك.ف.أ'
+        required_on_site_day: 12
+        subcontractor_company: null
+        revisions:
+          - revision: 0
+            status: 'closed_approved'
+            review_code: 'A'
+            submitted_day: -97
+            review_due_day: -83
+            reviewed_day: -86
+            stamped_day: -86
+            resubmission_due_day: null
+            maker: 'Corvane Transformers'
+            model: 'CR-1000'
+            origin: 'Austria'
+            values:
+              - { clause: '2.1', standards: ['IEC 60076-11'], page: 2 }
+              - { clause: '2.2', number: 1000, unit: 'kVA', page: 2 }
+              - { clause: '2.3', number: 11, unit: 'kV', page: 2 }
+              - { clause: '2.4', number: 415, unit: 'V', page: 3 }
+              - { clause: '2.5', text: 'Dyn11', page: 3 }
+              - { clause: '2.6', number: 6, unit: '%', page: 3 }
+              - { clause: '2.7', text: 'F1', page: 4 }
+              - { clause: '2.8', number: 100, unit: 'K', page: 4 }
+              - { clause: '2.9', number: 62, unit: 'dB', page: 4 }
+              - { clause: '2.10', answer: true, page: 5 }
+              - { clause: '2.11', answer: true, page: 5 }
+            deviation: null
+            comments: []
+  - id: 'sys-generator'
+    section: '26 32 13'
+    title: 'Standby generator'
+    title_ar: 'المولد الاحتياطي'
+    discipline: 'electrical'
+    engineer: 'u-corin'
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: null
+    reviewer_company: 'mepc-cobalt-grove'
+    needed_by_day: null
+    vendor_list: { makers: ['Haldane Power', 'Orrin Gensets', 'Coldbrook Gensets'], or_equal: true }
+    links: { drawings: ['MEP-EL-001', 'MEP-EL-005'], documents: [], samples: [], deliveries: [], inspections: [], rfis: [], submittals: [] }
+    requirements:
+      - { clause: '2.1', en: 'Generating set to the reciprocating engine standard', ar: 'مجموعة التوليد وفق معيار المحركات الترددية', mandatory: true, kind: 'standard', standards: ['ISO 8528-5'], match: 'all' }
+      - { clause: '2.2', en: 'Standby rating', ar: 'القدرة الاحتياطية', mandatory: true, kind: 'at_least', value: 350, unit: 'kVA' }
+      - { clause: '2.3', en: 'Time to take load after mains failure', ar: 'زمن أخذ الحمل بعد انقطاع التيار', mandatory: true, kind: 'at_most', value: 15, unit: 's' }
+      - { clause: '2.4', en: 'Fuel tank autonomy at full load', ar: 'استقلالية خزان الوقود عند الحمل الكامل', mandatory: true, kind: 'at_least', value: 8, unit: 'h' }
+      - { clause: '2.5', en: 'Voltage dip on the largest motor start', ar: 'هبوط الجهد عند إقلاع أكبر محرك', mandatory: true, kind: 'at_most', value: 15, unit: '%' }
+      - { clause: '2.6', en: 'Acoustic enclosure: level at one metre', ar: 'غلاف صوتي: المستوى على بعد متر', mandatory: true, kind: 'at_most', value: 85, unit: 'dB' }
+      - { clause: '2.7', en: 'Automatic transfer switch with bypass', ar: 'مفتاح تحويل تلقائي مع تجاوز', mandatory: true, kind: 'yes_no', expected: true }
+      - { clause: '2.8', en: 'Exhaust discharged above roof level', ar: 'تصريف العادم فوق مستوى السطح', mandatory: true, kind: 'yes_no', expected: true }
+      - { clause: '2.9', en: 'Load bank test on site', ar: 'اختبار حمل صناعي في الموقع', mandatory: true, kind: 'yes_no', expected: true }
+    submissions:
+      - register_id: 'sub-107'
+        number: 'SUB-LH-MEP-012'
+        kind: 'MAS'
+        title: 'Standby diesel generator'
+        title_ar: 'مولد ديزل احتياطي'
+        required_on_site_day: 65
+        subcontractor_company: null
+        revisions:
+          - revision: 0
+            status: 'in_review'
+            review_code: null
+            submitted_day: -21
+            review_due_day: -7
+            reviewed_day: null
+            stamped_day: null
+            resubmission_due_day: null
+            maker: 'Orrin Gensets'
+            model: 'OG-350S'
+            origin: 'United Kingdom'
+            values:
+              - { clause: '2.1', standards: ['ISO 8528-5'], page: 2 }
+              - { clause: '2.2', number: 350, unit: 'kVA', page: 2 }
+              - { clause: '2.3', number: 10, unit: 's', page: 2 }
+              - { clause: '2.4', number: 8, unit: 'h', page: 3 }
+              - { clause: '2.5', number: 16, unit: '%', page: 3 }
+              - { clause: '2.6', number: 82, unit: 'dB', page: 3 }
+              - { clause: '2.7', answer: true, page: 4 }
+              - { clause: '2.8', answer: true, page: 4 }
+            deviation: null
+            comments: []
+  - id: 'sys-cables'
+    section: '26 05 19'
+    title: 'Cables and containment'
+    title_ar: 'الكابلات وحوامل الكابلات'
+    discipline: 'electrical'
+    engineer: 'u-corin'
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: 'dom-amberfield-boards'
+    reviewer_company: 'mepc-cobalt-grove'
+    needed_by_day: null
+    vendor_list: { makers: ['Brackenwire Cables', 'Selmore Containment', 'Pellcroft Panels'], or_equal: true }
+    links: { drawings: ['MEP-EL-103'], documents: [], samples: [], deliveries: [], inspections: [], rfis: [], submittals: [] }
+    requirements:
+      - { clause: '2.1', en: 'Low voltage power cables to the standard', ar: 'كابلات القدرة منخفضة الجهد وفق المعيار', mandatory: true, kind: 'standard', standards: ['IEC 60502-1'], match: 'all' }
+      - { clause: '2.2', en: 'Fire resistant circuits of life safety services', ar: 'دوائر خدمات السلامة مقاومة للحريق', mandatory: true, kind: 'standard', standards: ['BS 6387', 'IEC 60331'], match: 'all' }
+      - { clause: '2.3', en: 'Sheath of cables inside the building', ar: 'غلاف الكابلات داخل المبنى', mandatory: true, kind: 'one_of', options: ['Low smoke zero halogen'] }
+      - { clause: '2.4', en: 'Conductor material', ar: 'مادة الموصل', mandatory: true, kind: 'one_of', options: ['Copper'] }
+      - { clause: '2.5', en: 'Tray steel thickness, width above 300 mm', ar: 'سمك فولاذ الحامل لعرض أكبر من 300 مم', mandatory: true, kind: 'at_least', value: 1.5, unit: 'mm' }
+      - { clause: '2.6', en: 'Zinc coating of trays', ar: 'طلاء الزنك للحوامل', mandatory: true, kind: 'one_of', options: ['Hot dip galvanised'] }
+      - { clause: '2.7', en: 'Fire rating of supports for life safety trays', ar: 'تصنيف دعامات حوامل السلامة للحريق', mandatory: true, kind: 'at_least', value: 90, unit: 'min' }
+      - { clause: '2.8', en: 'Deflection at rated load', ar: 'الترخيم عند الحمل المقنن', mandatory: true, kind: 'at_most', value: 5, unit: 'mm' }
+      - { clause: '2.9', en: 'Spare space in every tray', ar: 'المساحة الاحتياطية في كل حامل', mandatory: true, kind: 'at_least', value: 25, unit: '%' }
+      - { clause: '2.10', en: 'Separate containment for extra low voltage', ar: 'حوامل منفصلة للتيار الخفيف', mandatory: false, kind: 'yes_no', expected: true }
+    submissions:
+      - register_id: 'sub-002'
+        number: 'SUB-LH-MAS-020'
+        kind: 'MAS'
+        title: 'Fire-rated cable trays'
+        title_ar: 'حوامل كابلات مقاومة للحريق'
+        required_on_site_day: 35
+        subcontractor_company: 'dom-amberfield-boards'
+        revisions:
+          - revision: 0
+            status: 'submitted'
+            review_code: null
+            submitted_day: -1
+            review_due_day: 13
+            reviewed_day: null
+            stamped_day: null
+            resubmission_due_day: null
+            maker: 'Selmore Containment'
+            model: 'SC-FR90'
+            origin: 'Oman'
+            values:
+              - { clause: '2.2', standards: ['BS 6387', 'IEC 60331'], page: 2 }
+              - { clause: '2.5', number: 1.5, unit: 'mm', page: 3 }
+              - { clause: '2.6', text: 'Hot dip galvanised', page: 3 }
+              - { clause: '2.7', number: 90, unit: 'min', page: 4 }
+              - { clause: '2.8', number: 4, unit: 'mm', page: 4 }
+              - { clause: '2.9', number: 30, unit: '%', page: 4 }
+              - { clause: '2.10', answer: true, page: 5 }
+            deviation: null
+            comments: []
+  - id: 'sys-lighting'
+    section: '26 51 00'
+    title: 'Interior lighting'
+    title_ar: 'الإنارة الداخلية'
+    discipline: 'electrical'
+    engineer: 'u-corin'
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: null
+    reviewer_company: 'mepc-cobalt-grove'
+    needed_by_day: null
+    vendor_list: { makers: ['Lumiere Vale', 'Halcyon Luminaires', 'Orrin Lighting'], or_equal: true }
+    links: { drawings: ['MEP-EL-101', 'ARC-RCP-210'], documents: [], samples: ['smp-003'], deliveries: [], inspections: [], rfis: [], submittals: [] }
+    requirements:
+      - { clause: '2.1', en: 'Luminaires to the general and safety standard', ar: 'وحدات الإنارة وفق معيار السلامة', mandatory: true, kind: 'standard', standards: ['IEC 60598-1'], match: 'all' }
+      - { clause: '2.2', en: 'Correlated colour temperature of corridor downlights', ar: 'درجة لون إنارة الممرات', mandatory: true, kind: 'equal', value: 3000, unit: 'K' }
+      - { clause: '2.3', en: 'Colour rendering index', ar: 'معامل تجسيد اللون', mandatory: true, kind: 'at_least', value: 80, unit: 'CRI' }
+      - { clause: '2.4', en: 'Luminaire efficacy', ar: 'كفاءة وحدة الإنارة', mandatory: true, kind: 'at_least', value: 100, unit: 'lm/W' }
+      - { clause: '2.5', en: 'Rated life to 70 percent light output', ar: 'العمر التشغيلي حتى 70 بالمئة من الضوء', mandatory: true, kind: 'at_least', value: 50000, unit: 'h' }
+      - { clause: '2.6', en: 'Glare rating in lobbies', ar: 'معدل الإبهار في البهو', mandatory: true, kind: 'at_most', value: 19, unit: 'UGR' }
+      - { clause: '2.7', en: 'Driver flicker free and replaceable', ar: 'محرك خال من الوميض وقابل للاستبدال', mandatory: true, kind: 'yes_no', expected: true }
+      - { clause: '2.8', en: 'Emergency packs: duration', ar: 'مدة حزم الطوارئ', mandatory: true, kind: 'at_least', value: 3, unit: 'h' }
+      - { clause: '2.9', en: 'Cut-out diameter of corridor downlights', ar: 'قطر فتحة إنارة الممرات', mandatory: true, kind: 'equal', value: 90, unit: 'mm' }
+    submissions:
+      - register_id: 'sub-108'
+        number: 'SUB-LH-MEP-009'
+        kind: 'MAS'
+        title: 'Apartment and corridor luminaires'
+        title_ar: 'وحدات إنارة الشقق والممرات'
+        required_on_site_day: 50
+        subcontractor_company: null
+        revisions:
+          - revision: 0
+            status: 'review_b'
+            review_code: 'B'
+            submitted_day: -30
+            review_due_day: -16
+            reviewed_day: -17
+            stamped_day: -17
+            resubmission_due_day: null
+            maker: 'Halcyon Luminaires'
+            model: 'HL-D90'
+            origin: 'China'
+            values:
+              - { clause: '2.1', standards: ['IEC 60598-1'], page: 2 }
+              - { clause: '2.2', number: 3000, unit: 'K', page: 2 }
+              - { clause: '2.3', number: 90, unit: 'CRI', page: 2 }
+              - { clause: '2.4', number: 110, unit: 'lm/W', page: 3 }
+              - { clause: '2.5', number: 50000, unit: 'h', page: 3 }
+              - { clause: '2.6', number: 22, unit: 'UGR', page: 3 }
+              - { clause: '2.7', answer: true, page: 4 }
+              - { clause: '2.8', number: 3, unit: 'h', page: 4 }
+              - { clause: '2.9', number: 90, unit: 'mm', page: 4 }
+            deviation: null
+            comments:
+              - { clause: '2.6', en: 'Glare rating 22 in the lift lobbies. Use the deep recessed optic there.', ar: 'معدل الإبهار 22 في بهو المصاعد. يرجى استخدام العاكس العميق هناك.' }
+  - id: 'sys-lighting-control'
+    section: '26 09 23'
+    title: 'Lighting control'
+    title_ar: 'التحكم بالإنارة'
+    discipline: 'electrical'
+    engineer: 'u-corin'
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: null
+    reviewer_company: 'mepc-cobalt-grove'
+    needed_by_day: 40
+    vendor_list: { makers: ['Halcyon Luminaires', 'Tessellate Controls', 'Ardenfield Electric'], or_equal: true }
+    links: { drawings: ['MEP-EL-101'], documents: [], samples: [], deliveries: [], inspections: [], rfis: [], submittals: [] }
+    requirements:
+      - { clause: '2.1', en: 'Open protocol for lighting control', ar: 'بروتوكول مفتوح للتحكم بالإنارة', mandatory: true, kind: 'standard', standards: ['IEC 62386'], match: 'all' }
+      - { clause: '2.2', en: 'Presence detection in corridors and car park', ar: 'كشف الحركة في الممرات والمواقف', mandatory: true, kind: 'yes_no', expected: true }
+      - { clause: '2.3', en: 'Daylight dimming in the lobby', ar: 'تعتيم حسب ضوء النهار في البهو', mandatory: true, kind: 'yes_no', expected: true }
+      - { clause: '2.4', en: 'Time delay before dimming, adjustable up to', ar: 'زمن التأخير قبل التعتيم قابل للضبط حتى', mandatory: true, kind: 'at_least', value: 30, unit: 'min' }
+      - { clause: '2.5', en: 'Standby level of corridor lighting', ar: 'مستوى إنارة الممرات في الاستعداد', mandatory: true, kind: 'at_most', value: 20, unit: '%' }
+      - { clause: '2.6', en: 'Fail to full brightness on loss of control', ar: 'الإضاءة الكاملة عند فقد التحكم', mandatory: true, kind: 'yes_no', expected: true }
+      - { clause: '2.7', en: 'Connection to the building management system', ar: 'الربط مع نظام إدارة المبنى', mandatory: true, kind: 'one_of', options: ['BACnet/IP'] }
+      - { clause: '2.8', en: 'Scene panel at the reception', ar: 'لوحة مشاهد في الاستقبال', mandatory: false, kind: 'yes_no', expected: true }
+    submissions: []
+  - id: 'sys-lightning'
+    section: '26 41 13'
+    title: 'Lightning protection and earthing'
+    title_ar: 'الحماية من الصواعق والتأريض'
+    discipline: 'electrical'
+    engineer: 'u-corin'
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: 'dom-amberfield-boards'
+    reviewer_company: 'mepc-cobalt-grove'
+    needed_by_day: null
+    vendor_list: { makers: ['Stormvane Earthing', 'Brackenwire Cables', 'Ardenfield Electric'], or_equal: true }
+    links: { drawings: ['MEP-EL-201'], documents: [], samples: [], deliveries: [], inspections: [], rfis: [], submittals: [] }
+    requirements:
+      - { clause: '2.1', en: 'Design to the lightning protection standard', ar: 'التصميم وفق معيار الحماية من الصواعق', mandatory: true, kind: 'standard', standards: ['IEC 62305-3'], match: 'all' }
+      - { clause: '2.2', en: 'Protection level', ar: 'مستوى الحماية', mandatory: true, kind: 'one_of', options: ['Level III', 'Level II', 'Level I'] }
+      - { clause: '2.3', en: 'Air termination mesh size', ar: 'أبعاد شبكة الالتقاط', mandatory: true, kind: 'at_most', value: 15, unit: 'm' }
+      - { clause: '2.4', en: 'Spacing of down conductors', ar: 'تباعد الموصلات النازلة', mandatory: true, kind: 'at_most', value: 15, unit: 'm' }
+      - { clause: '2.5', en: 'Cross section of copper down conductors', ar: 'مساحة مقطع الموصل النحاسي', mandatory: true, kind: 'at_least', value: 50, unit: 'mm2' }
+      - { clause: '2.6', en: 'Earth resistance of the system', ar: 'مقاومة نظام التأريض', mandatory: true, kind: 'at_most', value: 1, unit: 'Ω' }
+      - { clause: '2.7', en: 'Test link on every down conductor', ar: 'وصلة فحص على كل موصل نازل', mandatory: true, kind: 'yes_no', expected: true }
+      - { clause: '2.8', en: 'Exothermic welds below ground', ar: 'لحام حراري تحت الأرض', mandatory: true, kind: 'yes_no', expected: true }
+    submissions:
+      - register_id: 'sub-109'
+        number: 'SUB-LH-MEP-013'
+        kind: 'MAS'
+        title: 'Lightning protection and earthing materials'
+        title_ar: 'مواد الحماية من الصواعق والتأريض'
+        required_on_site_day: 20
+        subcontractor_company: 'dom-amberfield-boards'
+        revisions:
+          - revision: 0
+            status: 'in_review'
+            review_code: null
+            submitted_day: -18
+            review_due_day: -4
+            reviewed_day: null
+            stamped_day: null
+            resubmission_due_day: null
+            maker: 'Stormvane Earthing'
+            model: 'SE-III'
+            origin: 'India'
+            values:
+              - { clause: '2.1', standards: ['IEC 62305-3'], page: 2 }
+              - { clause: '2.2', text: 'Level III', page: 2 }
+              - { clause: '2.3', number: 10, unit: 'm', page: 2 }
+              - { clause: '2.4', number: 14, unit: 'm', page: 3 }
+              - { clause: '2.5', number: 70, unit: 'mm2', page: 3 }
+              - { clause: '2.6', number: 1, unit: 'Ω', page: 3 }
+              - { clause: '2.7', answer: true, page: 4 }
+              - { clause: '2.8', answer: true, page: 4 }
+            deviation: null
+            comments: []
+  - id: 'sys-data'
+    section: '27 10 00'
+    title: 'Structured cabling and data network'
+    title_ar: 'الكابلات المهيكلة وشبكة البيانات'
+    discipline: 'elv'
+    engineer: 'u-anouk'
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: 'nsc-sentinel-vision'
+    reviewer_company: 'lead-alder-finch'
+    needed_by_day: null
+    vendor_list: { makers: ['Tessellate Controls', 'Netherby Networks', 'Brackenwire Cables'], or_equal: true }
+    links: { drawings: ['ELV-DA-301'], documents: [], samples: [], deliveries: [], inspections: [], rfis: [], submittals: [] }
+    requirements:
+      - { clause: '2.1', en: 'Cabling system to the structured cabling standard', ar: 'نظام الكابلات وفق المعيار المهيكل', mandatory: true, kind: 'standard', standards: ['ISO/IEC 11801-1'], match: 'all' }
+      - { clause: '2.2', en: 'Horizontal cable category', ar: 'فئة الكابل الأفقي', mandatory: true, kind: 'one_of', options: ['Category 6A'] }
+      - { clause: '2.3', en: 'Backbone fibre type', ar: 'نوع ألياف العمود الفقري', mandatory: true, kind: 'one_of', options: ['Single mode OS2'] }
+      - { clause: '2.4', en: 'Length of a horizontal permanent link', ar: 'طول الوصلة الأفقية', mandatory: true, kind: 'at_most', value: 90, unit: 'm' }
+      - { clause: '2.5', en: 'Spare capacity in patch panels', ar: 'السعة الاحتياطية في لوحات التوصيل', mandatory: true, kind: 'at_least', value: 20, unit: '%' }
+      - { clause: '2.6', en: 'Separate comms room with cooling on L1', ar: 'غرفة شبكات مبردة منفصلة في الطابق الأول', mandatory: true, kind: 'yes_no', expected: true }
+      - { clause: '2.7', en: 'Component warranty', ar: 'ضمان المكونات', mandatory: true, kind: 'at_least', value: 25, unit: 'years' }
+      - { clause: '2.8', en: 'Test of every link with a certified tester', ar: 'اختبار كل وصلة بجهاز معتمد', mandatory: true, kind: 'yes_no', expected: true }
+    submissions:
+      - register_id: 'sub-110'
+        number: 'SUB-LH-MEP-014'
+        kind: 'MAS'
+        title: 'Structured cabling system'
+        title_ar: 'نظام الكابلات المهيكلة'
+        required_on_site_day: 55
+        subcontractor_company: 'nsc-sentinel-vision'
+        revisions:
+          - revision: 0
+            status: 'in_review'
+            review_code: null
+            submitted_day: -16
+            review_due_day: -2
+            reviewed_day: null
+            stamped_day: null
+            resubmission_due_day: null
+            maker: 'Netherby Networks'
+            model: 'NN-6A'
+            origin: 'Czechia'
+            values:
+              - { clause: '2.1', standards: ['ISO/IEC 11801-1'], page: 2 }
+              - { clause: '2.2', text: 'Category 6', page: 2 }
+              - { clause: '2.3', text: 'Single mode OS2', page: 2 }
+              - { clause: '2.4', number: 82, unit: 'm', page: 3 }
+              - { clause: '2.5', number: 25, unit: '%', page: 3 }
+              - { clause: '2.6', answer: true, page: 3 }
+              - { clause: '2.7', number: 20, unit: 'years', page: 4 }
+              - { clause: '2.8', answer: true, page: 4 }
+            deviation: null
+            comments: []
+  - id: 'sys-cctv'
+    section: '28 23 00'
+    title: 'CCTV cameras and recording'
+    title_ar: 'كاميرات المراقبة والتسجيل'
+    discipline: 'elv'
+    engineer: 'u-anouk'
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: 'nsc-sentinel-vision'
+    reviewer_company: 'lead-alder-finch'
+    needed_by_day: null
+    vendor_list: { makers: ['Vigil Optics', 'Netherby Networks', 'Quillmark Imaging'], or_equal: false }
+    links: { drawings: ['ELV-CC-301', 'ARC-RCP-210'], documents: ['doc-ms-cctv'], samples: [], deliveries: [], inspections: [], rfis: ['rfi-002'], submittals: [] }
+    requirements:
+      - { clause: '2.1', en: 'Video surveillance system to the standard', ar: 'نظام المراقبة المرئية وفق المعيار', mandatory: true, kind: 'standard', standards: ['IEC 62676-4'], match: 'all' }
+      - { clause: '2.2', en: 'Camera resolution', ar: 'دقة الكاميرا', mandatory: true, kind: 'at_least', value: 4, unit: 'MP' }
+      - { clause: '2.3', en: 'Open camera interface', ar: 'واجهة كاميرا مفتوحة', mandatory: true, kind: 'standard', standards: ['ONVIF Profile S'], match: 'all' }
+      - { clause: '2.4', en: 'Recording retention', ar: 'مدة حفظ التسجيل', mandatory: true, kind: 'at_least', value: 31, unit: 'days' }
+      - { clause: '2.5', en: 'Frame rate of recording', ar: 'معدل إطارات التسجيل', mandatory: true, kind: 'at_least', value: 15, unit: 'fps' }
+      - { clause: '2.6', en: 'Low light sensitivity in colour', ar: 'الحساسية في الإضاءة المنخفضة بالألوان', mandatory: true, kind: 'at_most', value: 0.05, unit: 'lux' }
+      - { clause: '2.7', en: 'Ingress protection of external cameras', ar: 'درجة حماية الكاميرات الخارجية', mandatory: true, kind: 'at_least', value: 66, unit: 'IP' }
+      - { clause: '2.8', en: 'Vandal resistance of lobby and lift cameras', ar: 'مقاومة التخريب لكاميرات البهو والمصاعد', mandatory: true, kind: 'at_least', value: 10, unit: 'IK' }
+      - { clause: '2.9', en: 'Spare storage on the recorder', ar: 'سعة تخزين احتياطية في المسجل', mandatory: true, kind: 'at_least', value: 20, unit: '%' }
+      - { clause: '2.10', en: 'Battery backup of recorder and switches', ar: 'تغذية احتياطية للمسجل والمبدلات', mandatory: true, kind: 'at_least', value: 30, unit: 'min' }
+      - { clause: '2.11', en: 'Camera mounting height matches the reflected ceiling plan', ar: 'ارتفاع تثبيت الكاميرا يطابق مخطط الأسقف', mandatory: true, kind: 'judged' }
+      - { clause: '2.12', en: 'Ceiling void clearance and power supply shown for corridors', ar: 'بيان خلوص فراغ السقف وتغذية الممرات', mandatory: true, kind: 'judged' }
+    submissions:
+      - register_id: 'sub-007'
+        number: 'SUB-LH-MAS-016'
+        kind: 'MAS'
+        title: 'CCTV cameras and network video recorder'
+        title_ar: 'كاميرات المراقبة ومسجل الفيديو الشبكي'
+        required_on_site_day: 25
+        subcontractor_company: 'nsc-sentinel-vision'
+        revisions:
+          - revision: 0
+            status: 'review_c'
+            review_code: 'C'
+            submitted_day: -40
+            review_due_day: -26
+            reviewed_day: -27
+            stamped_day: -27
+            resubmission_due_day: -16
+            maker: 'Vigil Optics'
+            model: 'VO-D2'
+            origin: 'South Korea'
+            values:
+              - { clause: '2.1', standards: ['IEC 62676-4'], page: 2 }
+              - { clause: '2.2', number: 2, unit: 'MP', page: 2 }
+              - { clause: '2.3', standards: ['ONVIF Profile S'], page: 2 }
+              - { clause: '2.4', number: 14, unit: 'days', page: 3 }
+              - { clause: '2.5', number: 25, unit: 'fps', page: 3 }
+              - { clause: '2.6', number: 0.01, unit: 'lux', page: 3 }
+              - { clause: '2.7', number: 67, unit: 'IP', page: 4 }
+              - { clause: '2.8', number: 8, unit: 'IK', page: 4 }
+              - { clause: '2.9', number: 30, unit: '%', page: 4 }
+              - { clause: '2.11', text: 'Mounting at 2.60 m shown on ELV-CC-301', page: 5 }
+              - { clause: '2.12', text: 'Power over Ethernet from the L1 comms room', page: 5 }
+            deviation: null
+            comments:
+              - { clause: '2.2', en: '2 MP cameras offered. The specification asks for 4 MP.', ar: 'المعروض كاميرات 2 ميجابكسل والمطلوب 4.' }
+              - { clause: '2.4', en: 'Storage calculation gives 14 days of the 31 required.', ar: 'حساب التخزين يعطي 14 يوماً من 31 مطلوبة.' }
+              - { clause: '2.8', en: 'Lobby and lift cameras must be IK10.', ar: 'يجب أن تكون كاميرات البهو والمصاعد بمقاومة IK10.' }
+          - revision: 1
+            status: 'review_b'
+            review_code: 'B'
+            submitted_day: -13
+            review_due_day: 1
+            reviewed_day: -6
+            stamped_day: -6
+            resubmission_due_day: null
+            maker: 'Vigil Optics'
+            model: 'VO-D4'
+            origin: 'South Korea'
+            values:
+              - { clause: '2.1', standards: ['IEC 62676-4'], page: 2 }
+              - { clause: '2.2', number: 4, unit: 'MP', page: 2 }
+              - { clause: '2.3', standards: ['ONVIF Profile S'], page: 2 }
+              - { clause: '2.4', number: 31, unit: 'days', page: 3 }
+              - { clause: '2.5', number: 25, unit: 'fps', page: 3 }
+              - { clause: '2.6', number: 0.01, unit: 'lux', page: 3 }
+              - { clause: '2.7', number: 67, unit: 'IP', page: 4 }
+              - { clause: '2.8', number: 10, unit: 'IK', page: 4 }
+              - { clause: '2.9', number: 30, unit: '%', page: 4 }
+              - { clause: '2.10', number: 30, unit: 'min', page: 5 }
+              - { clause: '2.11', text: 'Mounting at 2.60 m shown on ELV-CC-301', page: 5 }
+              - { clause: '2.12', text: 'Power over Ethernet from the L1 comms room', page: 5 }
+            deviation: null
+            comments:
+              - { clause: '2.11', en: 'Confirm camera mounting height against ceiling level on ARC-RCP-210 revision D', ar: 'يرجى تأكيد ارتفاع تثبيت الكاميرا مع منسوب السقف في المخطط ARC-RCP-210 المراجعة D' }
+              - { clause: '2.12', en: 'Provide ceiling void clearance and power supply details for the L7 to L9 corridors', ar: 'يرجى تقديم خلوص فراغ السقف وتفاصيل التغذية لممرات الطوابق 7 إلى 9' }
+  - id: 'sys-access'
+    section: '28 13 00'
+    title: 'Access control'
+    title_ar: 'التحكم بالدخول'
+    discipline: 'elv'
+    engineer: 'u-anouk'
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: 'nsc-sentinel-vision'
+    reviewer_company: 'lead-alder-finch'
+    needed_by_day: null
+    vendor_list: { makers: ['Quillmark Imaging', 'Netherby Networks', 'Latchford Access'], or_equal: false }
+    links: { drawings: ['ELV-DA-301'], documents: [], samples: [], deliveries: [], inspections: [], rfis: [], submittals: [] }
+    requirements:
+      - { clause: '2.1', en: 'Electronic access control to the standard', ar: 'نظام التحكم بالدخول الإلكتروني وفق المعيار', mandatory: true, kind: 'standard', standards: ['IEC 60839-11-1'], match: 'all' }
+      - { clause: '2.2', en: 'Credential technology', ar: 'تقنية البطاقة', mandatory: true, kind: 'one_of', options: ['AES 128-bit smart card', 'AES 256-bit smart card'] }
+      - { clause: '2.3', en: 'Doors held by one controller', ar: 'الأبواب على المتحكم الواحد', mandatory: true, kind: 'at_most', value: 4, unit: 'doors' }
+      - { clause: '2.4', en: 'Events kept in the controller when offline', ar: 'الأحداث المحفوظة في المتحكم دون اتصال', mandatory: true, kind: 'at_least', value: 10000, unit: 'events' }
+      - { clause: '2.5', en: 'Release of escape doors on fire alarm', ar: 'تحرير أبواب الهروب عند إنذار الحريق', mandatory: true, kind: 'yes_no', expected: true }
+      - { clause: '2.6', en: 'Battery backup of locks and controllers', ar: 'تغذية احتياطية للأقفال والمتحكمات', mandatory: true, kind: 'at_least', value: 4, unit: 'h' }
+      - { clause: '2.7', en: 'Video intercom to every apartment', ar: 'اتصال داخلي مرئي لكل شقة', mandatory: true, kind: 'yes_no', expected: true }
+      - { clause: '2.8', en: 'Mobile phone credential', ar: 'بطاقة على الهاتف المحمول', mandatory: false, kind: 'yes_no', expected: true }
+    submissions:
+      - register_id: 'sub-111'
+        number: 'SUB-LH-MEP-011'
+        kind: 'MAS'
+        title: 'Access control and intercom'
+        title_ar: 'التحكم بالدخول والاتصال الداخلي'
+        required_on_site_day: 48
+        subcontractor_company: 'nsc-sentinel-vision'
+        revisions:
+          - revision: 0
+            status: 'review_c'
+            review_code: 'C'
+            submitted_day: -25
+            review_due_day: -11
+            reviewed_day: -10
+            stamped_day: -10
+            resubmission_due_day: 4
+            maker: 'Portwarden Controls'
+            model: 'PW-200'
+            origin: 'China'
+            values:
+              - { clause: '2.1', standards: ['IEC 60839-11-1'], page: 2 }
+              - { clause: '2.2', text: 'Smart card without AES', page: 2 }
+              - { clause: '2.3', number: 2, unit: 'doors', page: 2 }
+              - { clause: '2.4', number: 50000, unit: 'events', page: 3 }
+              - { clause: '2.5', answer: true, page: 3 }
+              - { clause: '2.6', number: 2, unit: 'h', page: 3 }
+              - { clause: '2.7', answer: true, page: 4 }
+            deviation: null
+            comments:
+              - { clause: '2.2', en: 'Cards without AES encryption are not acceptable. Offer AES 128-bit or better.', ar: 'البطاقات دون تشفير AES غير مقبولة، يرجى تقديم AES 128 بت أو أعلى.' }
+              - { clause: '2.1', en: 'The maker is not on the approved vendor list and no equal is allowed for this system.', ar: 'المصنع غير مدرج في قائمة الموردين المعتمدين ولا يسمح بالبديل المكافئ لهذا النظام.' }
+              - { clause: '2.6', en: 'Battery backup 2 h offered, 4 h required.', ar: 'المعروض ساعتان والمطلوب 4 ساعات.' }
+  - id: 'sys-pa'
+    section: '27 51 16'
+    title: 'Public address'
+    title_ar: 'نظام النداء العام'
+    discipline: 'elv'
+    engineer: 'u-corin'
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: 'dom-emberline-fire'
+    reviewer_company: 'mepc-cobalt-grove'
+    needed_by_day: 60
+    vendor_list: { makers: ['Hallmere Signal Works', 'Aurelia Detection', 'Carillon Audio'], or_equal: false }
+    links: { drawings: ['ELV-FA-301'], documents: [], samples: [], deliveries: [], inspections: [], rfis: [], submittals: [] }
+    requirements:
+      - { clause: '2.1', en: 'Voice alarm equipment to the standard', ar: 'معدات الإنذار الصوتي وفق المعيار', mandatory: true, kind: 'standard', standards: ['EN 54-16', 'EN 54-24'], match: 'all' }
+      - { clause: '2.2', en: 'Speech intelligibility index', ar: 'مؤشر وضوح الكلام', mandatory: true, kind: 'at_least', value: 0.5, unit: 'STI' }
+      - { clause: '2.3', en: 'Zones that can be paged separately', ar: 'مناطق النداء المنفصلة', mandatory: true, kind: 'at_least', value: 14, unit: 'zones' }
+      - { clause: '2.4', en: 'Standby amplifier with automatic changeover', ar: 'مضخم احتياطي مع تحويل تلقائي', mandatory: true, kind: 'yes_no', expected: true }
+      - { clause: '2.5', en: 'Priority of evacuation messages over all other audio', ar: 'أولوية رسائل الإخلاء على أي صوت آخر', mandatory: true, kind: 'yes_no', expected: true }
+      - { clause: '2.6', en: 'Recorded messages in Arabic and English', ar: 'رسائل مسجلة بالعربية والإنجليزية', mandatory: true, kind: 'yes_no', expected: true }
+      - { clause: '2.7', en: 'Battery standby', ar: 'سعة البطارية', mandatory: true, kind: 'at_least', value: 24, unit: 'h' }
+    submissions: []
+  - id: 'sys-chillers'
+    section: '23 64 16'
+    title: 'Air-cooled chillers'
+    title_ar: 'مبردات المياه بتبريد الهواء'
+    discipline: 'mechanical'
+    engineer: 'u-corin'
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: null
+    reviewer_company: 'mepc-cobalt-grove'
+    needed_by_day: 7
+    vendor_list: { makers: ['Polarmoor Cooling', 'Rimefield Chillers', 'Tarnwell Air Movement'], or_equal: true }
+    links: { drawings: ['MEP-AC-001'], documents: [], samples: [], deliveries: [], inspections: [], rfis: [], submittals: [] }
+    requirements:
+      - { clause: '2.1', en: 'Performance rated to the standard', ar: 'الأداء مقنن وفق المعيار', mandatory: true, kind: 'standard', standards: ['EN 14511'], match: 'all' }
+      - { clause: '2.2', en: 'Electrical safety to the standard', ar: 'السلامة الكهربائية وفق المعيار', mandatory: true, kind: 'standard', standards: ['EN 60335-2-40'], match: 'all' }
+      - { clause: '2.3', en: 'Number of chillers', ar: 'عدد المبردات', mandatory: true, kind: 'equal', value: 2, unit: 'units' }
+      - { clause: '2.4', en: 'Cooling capacity of each chiller', ar: 'سعة التبريد لكل مبرد', mandatory: true, kind: 'at_least', value: 240, unit: 'kW' }
+      - { clause: '2.5', en: 'Chilled water leaving temperature', ar: 'درجة حرارة المياه المبردة الخارجة', mandatory: true, kind: 'equal', value: 6, unit: '°C' }
+      - { clause: '2.6', en: 'Chilled water entering temperature', ar: 'درجة حرارة المياه الراجعة', mandatory: true, kind: 'equal', value: 12, unit: '°C' }
+      - { clause: '2.7', en: 'Rating at the outdoor design temperature', ar: 'التقنين عند درجة الحرارة الخارجية التصميمية', mandatory: true, kind: 'at_least', value: 46, unit: '°C' }
+      - { clause: '2.8', en: 'Refrigerant', ar: 'وسيط التبريد', mandatory: true, kind: 'one_of', options: ['R454B'] }
+      - { clause: '2.9', en: 'Energy efficiency ratio at full load', ar: 'نسبة كفاءة الطاقة عند الحمل الكامل', mandatory: true, kind: 'at_least', value: 2.8, unit: 'EER' }
+      - { clause: '2.10', en: 'Open protocol connection to the building management system', ar: 'الربط بنظام إدارة المبنى ببروتوكول مفتوح', mandatory: true, kind: 'yes_no', expected: true }
+      - { clause: '2.11', en: 'Anti-vibration mounts on the roof plinths', ar: 'قواعد مانعة للاهتزاز على منصات السطح', mandatory: true, kind: 'yes_no', expected: true }
+    submissions: []
+  - id: 'sys-chilled-water'
+    section: '23 21 13'
+    title: 'Chilled water pipework and valves'
+    title_ar: 'أنابيب وصمامات المياه المبردة'
+    discipline: 'mechanical'
+    engineer: 'u-corin'
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: null
+    reviewer_company: 'mepc-cobalt-grove'
+    needed_by_day: null
+    vendor_list: { makers: ['Rillstone Pipe', 'Kestermoor Hydraulics', 'Deverel Valves'], or_equal: true }
+    links: { drawings: ['MEP-AC-001'], documents: [], samples: [], deliveries: [], inspections: ['mir-301'], rfis: [], submittals: [] }
+    requirements:
+      - { clause: '2.1', en: 'Carbon steel pipe to the standard', ar: 'أنابيب فولاذ كربوني وفق المعيار', mandatory: true, kind: 'standard', standards: ['ASTM A53', 'EN 10255'], match: 'any' }
+      - { clause: '2.2', en: 'Wall thickness class', ar: 'فئة سمك الجدار', mandatory: true, kind: 'one_of', options: ['Schedule 40', 'Heavy series'] }
+      - { clause: '2.3', en: 'Pressure rating of valves', ar: 'ضغط الصمامات المقنن', mandatory: true, kind: 'at_least', value: 16, unit: 'bar' }
+      - { clause: '2.4', en: 'Pressure independent balancing control valves', ar: 'صمامات موازنة وتحكم مستقلة عن الضغط', mandatory: true, kind: 'yes_no', expected: true }
+      - { clause: '2.5', en: 'Design flow temperature', ar: 'درجة حرارة الإمداد التصميمية', mandatory: true, kind: 'equal', value: 6, unit: '°C' }
+      - { clause: '2.6', en: 'Mill certificates with every delivery', ar: 'شهادات المصنع مع كل توريد', mandatory: true, kind: 'yes_no', expected: true }
+      - { clause: '2.7', en: 'Hydrostatic test pressure', ar: 'ضغط الاختبار الهيدروستاتيكي', mandatory: true, kind: 'at_least', value: 15, unit: 'bar' }
+      - { clause: '2.8', en: 'Joints above 65 mm diameter', ar: 'وصلات الأنابيب للأقطار فوق 65 مم', mandatory: true, kind: 'one_of', options: ['Grooved couplings', 'Welded'] }
+      - { clause: '2.9', en: 'Design return temperature', ar: 'درجة حرارة الرجوع التصميمية', mandatory: true, kind: 'equal', value: 12, unit: '°C' }
+    submissions:
+      - register_id: 'sub-014'
+        number: 'SUB-LH-MAS-007'
+        kind: 'MAS'
+        title: 'Chilled water pipe DN100'
+        title_ar: 'أنابيب المياه المبردة DN100'
+        required_on_site_day: -10
+        subcontractor_company: null
+        revisions:
+          - revision: 0
+            status: 'closed_approved'
+            review_code: 'A'
+            submitted_day: -17
+            review_due_day: -3
+            reviewed_day: -11
+            stamped_day: -11
+            resubmission_due_day: null
+            maker: 'Rillstone Pipe'
+            model: 'RP-40'
+            origin: 'Saudi Arabia'
+            values:
+              - { clause: '2.1', standards: ['ASTM A53'], page: 2 }
+              - { clause: '2.2', text: 'Schedule 40', page: 2 }
+              - { clause: '2.3', number: 16, unit: 'bar', page: 2 }
+              - { clause: '2.4', answer: true, page: 3 }
+              - { clause: '2.5', number: 6, unit: '°C', page: 3 }
+              - { clause: '2.6', answer: true, page: 3 }
+              - { clause: '2.7', number: 15, unit: 'bar', page: 4 }
+              - { clause: '2.8', text: 'Grooved couplings', page: 4 }
+              - { clause: '2.9', number: 12, unit: '°C', page: 4 }
+            deviation: null
+            comments: []
+  - id: 'sys-insulation'
+    section: '23 07 00'
+    title: 'Thermal insulation of pipes and ducts'
+    title_ar: 'العزل الحراري للأنابيب ومجاري الهواء'
+    discipline: 'mechanical'
+    engineer: 'u-corin'
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: 'dom-quillon-hvac'
+    reviewer_company: 'mepc-cobalt-grove'
+    needed_by_day: null
+    vendor_list: { makers: ['Frostline Insulation', 'Deverel Valves', 'Wexmoor Foams'], or_equal: true }
+    links: { drawings: ['MEP-AC-001', 'MEP-HV-220'], documents: [], samples: [], deliveries: [], inspections: [], rfis: [], submittals: [] }
+    requirements:
+      - { clause: '2.1', en: 'Reaction to fire of the insulation', ar: 'تصنيف تفاعل العزل مع الحريق', mandatory: true, kind: 'standard', standards: ['EN 13501-1'], match: 'all' }
+      - { clause: '2.2', en: 'Fire class achieved', ar: 'فئة الحريق المحققة', mandatory: true, kind: 'one_of', options: ['B-s1,d0', 'A2-s1,d0'] }
+      - { clause: '2.3', en: 'Thermal conductivity at 20 °C', ar: 'الموصلية الحرارية عند 20 مئوية', mandatory: true, kind: 'at_most', value: 0.036, unit: 'W/mK' }
+      - { clause: '2.4', en: 'Wall thickness on chilled water pipes up to DN100', ar: 'السمك على أنابيب المياه المبردة حتى DN100', mandatory: true, kind: 'at_least', value: 32, unit: 'mm' }
+      - { clause: '2.5', en: 'Water vapour diffusion resistance factor', ar: 'معامل مقاومة انتشار بخار الماء', mandatory: true, kind: 'at_least', value: 7000, unit: 'µ' }
+      - { clause: '2.6', en: 'Aluminium cladding on exposed pipes', ar: 'تغليف ألمنيوم للأنابيب المكشوفة', mandatory: true, kind: 'yes_no', expected: true }
+      - { clause: '2.7', en: 'Cladding thickness outdoors', ar: 'سمك التغليف في الخارج', mandatory: true, kind: 'at_least', value: 0.6, unit: 'mm' }
+      - { clause: '2.8', en: 'Pre-formed supports with no thermal bridge', ar: 'دعامات مسبقة التشكيل دون جسر حراري', mandatory: true, kind: 'yes_no', expected: true }
+    submissions:
+      - register_id: 'sub-005'
+        number: 'SUB-LH-MAS-017'
+        kind: 'MAS'
+        title: 'Chilled water pipe insulation'
+        title_ar: 'عزل أنابيب المياه المبردة'
+        required_on_site_day: 30
+        subcontractor_company: 'dom-quillon-hvac'
+        revisions:
+          - revision: 0
+            status: 'in_review'
+            review_code: null
+            submitted_day: -8
+            review_due_day: 6
+            reviewed_day: null
+            stamped_day: null
+            resubmission_due_day: null
+            maker: 'Wexmoor Foams'
+            model: 'WF-Cell'
+            origin: 'Jordan'
+            values:
+              - { clause: '2.1', standards: ['EN 13501-1'], page: 2 }
+              - { clause: '2.2', text: 'B-s1,d0', page: 2 }
+              - { clause: '2.3', number: 0.034, unit: 'W/mK', page: 2 }
+              - { clause: '2.4', number: 25, unit: 'mm', page: 3 }
+              - { clause: '2.5', number: 10000, unit: 'µ', page: 3 }
+              - { clause: '2.6', answer: true, page: 3 }
+              - { clause: '2.7', number: 0.5, unit: 'mm', page: 4 }
+              - { clause: '2.8', answer: true, page: 4 }
+            deviation: null
+            comments: []
+  - id: 'sys-ahu'
+    section: '23 73 00'
+    title: 'Air handling and fan coil units'
+    title_ar: 'وحدات مناولة الهواء ووحدات المروحة والملف'
+    discipline: 'mechanical'
+    engineer: 'u-corin'
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: 'dom-quillon-hvac'
+    reviewer_company: 'mepc-cobalt-grove'
+    needed_by_day: null
+    vendor_list: { makers: ['Tarnwell Air Movement', 'Brindlecombe Air', 'Ravelstone Fans'], or_equal: true }
+    links: { drawings: ['MEP-AC-001', 'MEP-AC-002', 'MEP-HV-220'], documents: [], samples: [], deliveries: [], inspections: [], rfis: [], submittals: [] }
+    requirements:
+      - { clause: '2.1', en: 'Performance of air handling units to the standard', ar: 'أداء وحدات المناولة وفق المعيار', mandatory: true, kind: 'standard', standards: ['EN 1886', 'EN 13053'], match: 'all' }
+      - { clause: '2.2', en: 'Casing air leakage class', ar: 'فئة تسرب هيكل الوحدة', mandatory: true, kind: 'one_of', options: ['L1', 'L2'] }
+      - { clause: '2.3', en: 'Thermal transmittance class of casing', ar: 'فئة الانتقال الحراري للهيكل', mandatory: true, kind: 'one_of', options: ['T1', 'T2'] }
+      - { clause: '2.4', en: 'Fresh air filter class', ar: 'فئة مرشح الهواء النقي', mandatory: true, kind: 'one_of', options: ['ePM1 50%', 'ePM1 60%'] }
+      - { clause: '2.5', en: 'Motor efficiency class', ar: 'فئة كفاءة المحرك', mandatory: true, kind: 'one_of', options: ['IE3', 'IE4'] }
+      - { clause: '2.6', en: 'Heat recovery effectiveness', ar: 'فعالية استرداد الحرارة', mandatory: true, kind: 'at_least', value: 70, unit: '%' }
+      - { clause: '2.7', en: 'Fan coil noise at medium speed', ar: 'ضوضاء وحدة المروحة والملف بالسرعة المتوسطة', mandatory: true, kind: 'at_most', value: 38, unit: 'dB' }
+      - { clause: '2.8', en: 'Drain pan of stainless steel', ar: 'حوض تصريف من الفولاذ المقاوم للصدأ', mandatory: true, kind: 'yes_no', expected: true }
+      - { clause: '2.9', en: 'EC motors in fan coil units', ar: 'محركات EC في وحدات المروحة والملف', mandatory: true, kind: 'yes_no', expected: true }
+    submissions:
+      - register_id: 'sub-112'
+        number: 'SUB-LH-MEP-006'
+        kind: 'MAS'
+        title: 'Fresh air units and fan coil units'
+        title_ar: 'وحدات الهواء النقي ووحدات المروحة والملف'
+        required_on_site_day: 24
+        subcontractor_company: 'dom-quillon-hvac'
+        revisions:
+          - revision: 0
+            status: 'review_b'
+            review_code: 'B'
+            submitted_day: -50
+            review_due_day: -36
+            reviewed_day: -36
+            stamped_day: -36
+            resubmission_due_day: null
+            maker: 'Brindlecombe Air'
+            model: 'BC-FAHU'
+            origin: 'United Arab Emirates'
+            values:
+              - { clause: '2.1', standards: ['EN 1886', 'EN 13053'], page: 2 }
+              - { clause: '2.2', text: 'L1', page: 2 }
+              - { clause: '2.3', text: 'T1', page: 2 }
+              - { clause: '2.4', text: 'ePM1 50%', page: 3 }
+              - { clause: '2.5', text: 'IE3', page: 3 }
+              - { clause: '2.6', number: 74, unit: '%', page: 3 }
+              - { clause: '2.7', number: 41, unit: 'dB', page: 4 }
+              - { clause: '2.8', answer: true, page: 4 }
+              - { clause: '2.9', answer: true, page: 4 }
+            deviation: null
+            comments:
+              - { clause: '2.7', en: 'Fan coil noise 41 dB in bedrooms. Select the next size at lower speed or add a lined plenum.', ar: 'ضوضاء الوحدة 41 ديسيبل في غرف النوم. يرجى اختيار المقاس التالي بسرعة أقل أو إضافة صندوق مبطن.' }
+  - id: 'sys-ductwork'
+    section: '23 31 00'
+    title: 'Ductwork and air terminals'
+    title_ar: 'مجاري الهواء ومخارج الهواء'
+    discipline: 'mechanical'
+    engineer: 'u-corin'
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: 'dom-quillon-hvac'
+    reviewer_company: 'mepc-cobalt-grove'
+    needed_by_day: 16
+    vendor_list: { makers: ['Brindlecombe Air', 'Sheetfold Ducting', 'Ravelstone Fans'], or_equal: true }
+    links: { drawings: ['MEP-AC-101', 'MEP-AC-601'], documents: [], samples: [], deliveries: [], inspections: [], rfis: ['rfi-001', 'rfi-003'], submittals: [] }
+    requirements:
+      - { clause: '2.1', en: 'Duct construction standard', ar: 'معيار تصنيع المجاري', mandatory: true, kind: 'standard', standards: ['DW/144', 'SMACNA'], match: 'any' }
+      - { clause: '2.2', en: 'Pressure class of risers', ar: 'فئة الضغط للصواعد', mandatory: true, kind: 'one_of', options: ['Class B', 'Class C'] }
+      - { clause: '2.3', en: 'Galvanised sheet thickness, long side up to 600 mm', ar: 'سمك الصاج المجلفن للضلع حتى 600 مم', mandatory: true, kind: 'at_least', value: 0.7, unit: 'mm' }
+      - { clause: '2.4', en: 'Fire dampers at every fire compartment wall', ar: 'مخمدات حريق عند كل جدار مقاوم للحريق', mandatory: true, kind: 'yes_no', expected: true }
+      - { clause: '2.5', en: 'Fire damper resistance', ar: 'مقاومة مخمد الحريق', mandatory: true, kind: 'at_least', value: 120, unit: 'min' }
+      - { clause: '2.6', en: 'Leakage test of risers', ar: 'اختبار تسرب الصواعد', mandatory: true, kind: 'yes_no', expected: true }
+      - { clause: '2.7', en: 'Access doors at dampers and bends', ar: 'أبواب وصول عند المخمدات والانحناءات', mandatory: true, kind: 'yes_no', expected: true }
+    submissions: []
+  - id: 'sys-bms'
+    section: '25 10 00'
+    title: 'Building management system'
+    title_ar: 'نظام إدارة المبنى'
+    discipline: 'mechanical'
+    engineer: 'u-corin'
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: null
+    reviewer_company: 'mepc-cobalt-grove'
+    needed_by_day: 70
+    vendor_list: { makers: ['Tessellate Controls', 'Ardenfield Electric', 'Netherby Networks'], or_equal: false }
+    links: { drawings: ['MEP-AC-601'], documents: [], samples: [], deliveries: [], inspections: [], rfis: [], submittals: [] }
+    requirements:
+      - { clause: '2.1', en: 'Controllers speaking the open protocol', ar: 'متحكمات بالبروتوكول المفتوح', mandatory: true, kind: 'standard', standards: ['ISO 16484-5'], match: 'all' }
+      - { clause: '2.2', en: 'Spare points on every controller', ar: 'نقاط احتياطية على كل متحكم', mandatory: true, kind: 'at_least', value: 20, unit: '%' }
+      - { clause: '2.3', en: 'Trend history kept', ar: 'مدة حفظ السجلات', mandatory: true, kind: 'at_least', value: 12, unit: 'months' }
+      - { clause: '2.4', en: 'Energy meters read by the system', ar: 'قراءة عدادات الطاقة بالنظام', mandatory: true, kind: 'yes_no', expected: true }
+      - { clause: '2.5', en: 'Graphics in English and Arabic', ar: 'رسومات الشاشة بالعربية والإنجليزية', mandatory: true, kind: 'yes_no', expected: true }
+      - { clause: '2.6', en: 'Battery backup of the head end', ar: 'تغذية احتياطية للمحطة الرئيسية', mandatory: true, kind: 'at_least', value: 30, unit: 'min' }
+      - { clause: '2.7', en: 'Integration list and point schedule', ar: 'قائمة الربط وجدول النقاط', mandatory: true, kind: 'judged' }
+    submissions: []
+  - id: 'sys-water-pumps'
+    section: '22 11 23'
+    title: 'Water supply tanks and booster pumps'
+    title_ar: 'خزانات ومضخات تغذية المياه'
+    discipline: 'plumbing'
+    engineer: 'u-corin'
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: 'dom-bluewren-plumbing'
+    reviewer_company: 'mepc-cobalt-grove'
+    needed_by_day: null
+    vendor_list: { makers: ['Brineholt Pumps', 'Kestermoor Hydraulics', 'Rillstone Pipe'], or_equal: true }
+    links: { drawings: ['MEP-PL-001', 'MEP-PL-002'], documents: [], samples: [], deliveries: [], inspections: [], rfis: [], submittals: [] }
+    requirements:
+      - { clause: '2.1', en: 'Material in contact with drinking water approved', ar: 'المواد الملامسة لمياه الشرب معتمدة', mandatory: true, kind: 'yes_no', expected: true }
+      - { clause: '2.2', en: 'Domestic water storage', ar: 'سعة تخزين المياه المنزلية', mandatory: true, kind: 'at_least', value: 48, unit: 'h' }
+      - { clause: '2.3', en: 'Booster set: pumps with one standby', ar: 'مجموعة التعزيز مع مضخة احتياطية', mandatory: true, kind: 'yes_no', expected: true }
+      - { clause: '2.4', en: 'Variable speed drive on every pump', ar: 'محول تردد لكل مضخة', mandatory: true, kind: 'yes_no', expected: true }
+      - { clause: '2.5', en: 'Pressure at the farthest fixture', ar: 'الضغط عند أبعد تجهيز', mandatory: true, kind: 'between', min: 1.5, max: 4, unit: 'bar' }
+      - { clause: '2.6', en: 'Motor efficiency class', ar: 'فئة كفاءة المحرك', mandatory: true, kind: 'one_of', options: ['IE3', 'IE4'] }
+      - { clause: '2.7', en: 'Water meter for each apartment', ar: 'عداد مياه لكل شقة', mandatory: true, kind: 'yes_no', expected: true }
+      - { clause: '2.8', en: 'Tank material', ar: 'مادة الخزان', mandatory: true, kind: 'one_of', options: ['GRP, food grade'] }
+    submissions:
+      - register_id: 'sub-113'
+        number: 'SUB-LH-MEP-008'
+        kind: 'MAS'
+        title: 'Booster pumps and water tanks'
+        title_ar: 'مضخات التعزيز وخزانات المياه'
+        required_on_site_day: 33
+        subcontractor_company: 'dom-bluewren-plumbing'
+        revisions:
+          - revision: 0
+            status: 'developer_approval'
+            review_code: 'A'
+            submitted_day: -34
+            review_due_day: -20
+            reviewed_day: -22
+            stamped_day: -22
+            resubmission_due_day: null
+            maker: 'Corrin Pumpworks'
+            model: 'CP-V46'
+            origin: 'Denmark'
+            values:
+              - { clause: '2.1', answer: true, page: 2 }
+              - { clause: '2.2', number: 48, unit: 'h', page: 2 }
+              - { clause: '2.3', answer: true, page: 2 }
+              - { clause: '2.4', answer: true, page: 3 }
+              - { clause: '2.5', number: 2.2, unit: 'bar', page: 3 }
+              - { clause: '2.6', text: 'IE3', page: 3 }
+              - { clause: '2.7', answer: true, page: 4 }
+              - { clause: '2.8', text: 'GRP, food grade', page: 4 }
+            deviation: { number: 'DEV-LH-003', status: 'with_developer', raised_day: -21, en: 'The pumps offered are by a maker that is not on the vendor list. The consultant accepts them as equal; the developer decides.', ar: 'المضخات المعروضة من مصنع غير مدرج في قائمة الموردين. يقبلها الاستشاري كبديل مكافئ والقرار للمطور.' }
+            comments: []
+  - id: 'sys-drainage'
+    section: '22 13 00'
+    title: 'Drainage and vent pipework'
+    title_ar: 'أنابيب الصرف والتهوية'
+    discipline: 'plumbing'
+    engineer: 'u-corin'
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: 'dom-bluewren-plumbing'
+    reviewer_company: 'mepc-cobalt-grove'
+    needed_by_day: null
+    vendor_list: { makers: ['Rillstone Pipe', 'Halvard Drainage', 'Deverel Valves'], or_equal: true }
+    links: { drawings: ['MEP-PL-003', 'MEP-PL-201'], documents: [], samples: [], deliveries: [], inspections: [], rfis: [], submittals: [] }
+    requirements:
+      - { clause: '2.1', en: 'uPVC soil and waste pipe to the standard', ar: 'أنابيب uPVC للصرف وفق المعيار', mandatory: true, kind: 'standard', standards: ['EN 1329-1'], match: 'all' }
+      - { clause: '2.2', en: 'Low noise pipe in apartment shafts', ar: 'أنابيب منخفضة الضوضاء في مناور الشقق', mandatory: true, kind: 'yes_no', expected: true }
+      - { clause: '2.3', en: 'Fire collars where pipes cross compartments', ar: 'أطواق حريق عند عبور الحواجز', mandatory: true, kind: 'standard', standards: ['EN 1366-3'], match: 'all' }
+      - { clause: '2.4', en: 'Fire collar rating', ar: 'تصنيف طوق الحريق', mandatory: true, kind: 'at_least', value: 120, unit: 'min' }
+      - { clause: '2.5', en: 'Grease interceptor for the retail unit', ar: 'مصيدة شحوم لوحدة التجزئة', mandatory: true, kind: 'yes_no', expected: true }
+      - { clause: '2.6', en: 'Fall of horizontal branches', ar: 'ميل الفروع الأفقية', mandatory: true, kind: 'at_least', value: 1, unit: '%' }
+      - { clause: '2.7', en: 'Water test of every stack', ar: 'اختبار الماء لكل عمود', mandatory: true, kind: 'yes_no', expected: true }
+    submissions:
+      - register_id: 'sub-114'
+        number: 'SUB-LH-MEP-004'
+        kind: 'MAS'
+        title: 'Soil, waste and vent pipes and fire collars'
+        title_ar: 'أنابيب الصرف والتهوية وأطواق الحريق'
+        required_on_site_day: -4
+        subcontractor_company: 'dom-bluewren-plumbing'
+        revisions:
+          - revision: 0
+            status: 'closed_approved'
+            review_code: 'A'
+            submitted_day: -66
+            review_due_day: -52
+            reviewed_day: -55
+            stamped_day: -55
+            resubmission_due_day: null
+            maker: 'Halvard Drainage'
+            model: 'HD-Silent'
+            origin: 'Sweden'
+            values:
+              - { clause: '2.1', standards: ['EN 1329-1'], page: 2 }
+              - { clause: '2.2', answer: true, page: 2 }
+              - { clause: '2.3', standards: ['EN 1366-3'], page: 2 }
+              - { clause: '2.4', number: 120, unit: 'min', page: 3 }
+              - { clause: '2.5', answer: true, page: 3 }
+              - { clause: '2.6', number: 2, unit: '%', page: 3 }
+              - { clause: '2.7', answer: true, page: 4 }
+            deviation: null
+            comments: []
+  - id: 'sys-sanitary'
+    section: '22 40 00'
+    title: 'Sanitary ware and fittings'
+    title_ar: 'الأدوات الصحية وملحقاتها'
+    discipline: 'architecture'
+    engineer: 'u-anouk'
+    contractor_company: 'gc-ironbark'
+    subcontractor_company: null
+    reviewer_company: 'lead-alder-finch'
+    needed_by_day: null
+    vendor_list: { makers: ['Porcelle Sanitary', 'Marlowe Bath', 'Aquelline Fittings'], or_equal: true }
+    links: { drawings: ['ARC-SD-501', 'MEP-PL-101'], documents: [], samples: ['smp-002', 'smp-004'], deliveries: [], inspections: [], rfis: [], submittals: [] }
+    requirements:
+      - { clause: '2.1', en: 'Vitreous china sanitary ware to the standard', ar: 'أدوات صحية من الخزف وفق المعيار', mandatory: true, kind: 'standard', standards: ['EN 997'], match: 'all' }
+      - { clause: '2.2', en: 'Dual flush: full flush volume', ar: 'الشطف المزدوج: حجم الشطف الكامل', mandatory: true, kind: 'at_most', value: 6, unit: 'L' }
+      - { clause: '2.3', en: 'Basin mixer flow rate', ar: 'معدل تدفق خلاط المغسلة', mandatory: true, kind: 'at_most', value: 6, unit: 'L/min' }
+      - { clause: '2.4', en: 'Shower flow rate', ar: 'معدل تدفق الدش', mandatory: true, kind: 'at_most', value: 9, unit: 'L/min' }
+      - { clause: '2.5', en: 'Wall-hung WC with concealed cistern', ar: 'مرحاض معلق بخزان مخفي', mandatory: true, kind: 'yes_no', expected: true }
+      - { clause: '2.6', en: 'Frame load rating', ar: 'حمل هيكل التعليق', mandatory: true, kind: 'at_least', value: 400, unit: 'kg' }
+      - { clause: '2.7', en: 'Colour of ware', ar: 'لون الأدوات', mandatory: true, kind: 'one_of', options: ['White'] }
+      - { clause: '2.8', en: 'Warranty on ceramic body', ar: 'ضمان جسم الخزف', mandatory: true, kind: 'at_least', value: 10, unit: 'years' }
+      - { clause: '2.9', en: 'Accessible set in the accessible toilet', ar: 'طقم ذوي الإعاقة في المرحاض المخصص', mandatory: true, kind: 'yes_no', expected: true }
+    submissions:
+      - register_id: 'sub-115'
+        number: 'SUB-LH-ARC-003'
+        kind: 'MAS'
+        title: 'Wall-hung WC, basins and mixers'
+        title_ar: 'المراحيض المعلقة والمغاسل والخلاطات'
+        required_on_site_day: 58
+        subcontractor_company: null
+        revisions:
+          - revision: 0
+            status: 'review_b'
+            review_code: 'B'
+            submitted_day: -23
+            review_due_day: -9
+            reviewed_day: -9
+            stamped_day: -9
+            resubmission_due_day: null
+            maker: 'Porcelle Sanitary'
+            model: 'PS-Wall'
+            origin: 'Spain'
+            values:
+              - { clause: '2.1', standards: ['EN 997'], page: 2 }
+              - { clause: '2.2', number: 4.5, unit: 'L', page: 2 }
+              - { clause: '2.3', number: 5, unit: 'L/min', page: 2 }
+              - { clause: '2.4', number: 8, unit: 'L/min', page: 3 }
+              - { clause: '2.5', answer: true, page: 3 }
+              - { clause: '2.6', number: 400, unit: 'kg', page: 3 }
+              - { clause: '2.7', text: 'White', page: 4 }
+              - { clause: '2.8', number: 10, unit: 'years', page: 4 }
+            deviation: null
+            comments:
+              - { clause: '2.9', en: 'The accessible toilet set with grab rails is not in the package.', ar: 'طقم ذوي الإعاقة مع مقابض التثبيت غير مدرج في المستند.' }
+  - id: 'sys-lifts'
+    section: '14 21 00'
+    title: 'Passenger and service lifts'
+    title_ar: 'مصاعد الركاب والخدمة'
+    discipline: 'vertical'
+    engineer: 'u-anouk'
+    contractor_company: 'gc-ironbark'
+    subcontractor_company: 'nsc-skyhollow-lifts'
+    reviewer_company: 'lead-alder-finch'
+    needed_by_day: null
+    vendor_list: { makers: ['Skylane Elevator', 'Altimeter Lifts', 'Hoistmere Lifts'], or_equal: false }
+    links: { drawings: ['ARC-LS-420'], documents: [], samples: [], deliveries: [], inspections: [], rfis: [], submittals: [] }
+    requirements:
+      - { clause: '2.1', en: 'Lifts to the safety standard', ar: 'المصاعد وفق معيار السلامة', mandatory: true, kind: 'standard', standards: ['EN 81-20', 'EN 81-50'], match: 'all' }
+      - { clause: '2.2', en: 'Firefighter lift to the standard', ar: 'مصعد رجال الإطفاء وفق المعيار', mandatory: true, kind: 'standard', standards: ['EN 81-72'], match: 'all' }
+      - { clause: '2.3', en: 'Rated load of passenger lifts', ar: 'الحمولة المقننة لمصاعد الركاب', mandatory: true, kind: 'at_least', value: 1000, unit: 'kg' }
+      - { clause: '2.4', en: 'Rated speed', ar: 'السرعة المقننة', mandatory: true, kind: 'at_least', value: 1.6, unit: 'm/s' }
+      - { clause: '2.5', en: 'Drive type', ar: 'نوع المحرك', mandatory: true, kind: 'one_of', options: ['Gearless permanent magnet'] }
+      - { clause: '2.6', en: 'Regenerative drive', ar: 'محرك مولد للطاقة', mandatory: true, kind: 'yes_no', expected: true }
+      - { clause: '2.7', en: 'Door clear width', ar: 'عرض فتحة الباب', mandatory: true, kind: 'at_least', value: 900, unit: 'mm' }
+      - { clause: '2.8', en: 'Emergency power operation from the generator', ar: 'التشغيل على المولد في الطوارئ', mandatory: true, kind: 'yes_no', expected: true }
+      - { clause: '2.9', en: 'Waiting time at peak', ar: 'زمن الانتظار وقت الذروة', mandatory: true, kind: 'at_most', value: 45, unit: 's' }
+      - { clause: '2.10', en: 'Cabin finishes to the interior design', ar: 'تشطيبات الكابينة حسب التصميم الداخلي', mandatory: true, kind: 'judged' }
+    submissions:
+      - register_id: 'sub-116'
+        number: 'SUB-LH-ARC-002'
+        kind: 'MAS'
+        title: 'Passenger and firefighter lifts'
+        title_ar: 'مصاعد الركاب ومصعد الإطفاء'
+        required_on_site_day: 38
+        subcontractor_company: 'nsc-skyhollow-lifts'
+        revisions:
+          - revision: 0
+            status: 'review_c'
+            review_code: 'C'
+            submitted_day: -150
+            review_due_day: -136
+            reviewed_day: -133
+            stamped_day: -133
+            resubmission_due_day: -119
+            maker: 'Altimeter Lifts'
+            model: 'AL-1000'
+            origin: 'Finland'
+            values:
+              - { clause: '2.1', standards: ['EN 81-20', 'EN 81-50'], page: 2 }
+              - { clause: '2.3', number: 1000, unit: 'kg', page: 2 }
+              - { clause: '2.4', number: 1.75, unit: 'm/s', page: 3 }
+              - { clause: '2.5', text: 'Gearless permanent magnet', page: 3 }
+              - { clause: '2.6', answer: true, page: 3 }
+              - { clause: '2.7', number: 900, unit: 'mm', page: 4 }
+              - { clause: '2.8', answer: true, page: 4 }
+              - { clause: '2.9', number: 52, unit: 's', page: 4 }
+              - { clause: '2.10', text: 'Finish board attached, sheet CF-02', page: 5 }
+            deviation: null
+            comments:
+              - { clause: '2.2', en: 'Show compliance of the firefighter lift with EN 81-72.', ar: 'يرجى إثبات مطابقة مصعد الإطفاء للمعيار EN 81-72.' }
+              - { clause: '2.9', en: 'Traffic analysis gives 52 s waiting time. 45 s is the limit.', ar: 'تحليل الحركة يعطي 52 ثانية انتظار والحد 45 ثانية.' }
+          - revision: 1
+            status: 'review_a'
+            review_code: 'A'
+            submitted_day: -110
+            review_due_day: -96
+            reviewed_day: -99
+            stamped_day: -99
+            resubmission_due_day: null
+            maker: 'Altimeter Lifts'
+            model: 'AL-1050'
+            origin: 'Finland'
+            values:
+              - { clause: '2.1', standards: ['EN 81-20', 'EN 81-50'], page: 2 }
+              - { clause: '2.2', standards: ['EN 81-72'], page: 2 }
+              - { clause: '2.3', number: 1000, unit: 'kg', page: 2 }
+              - { clause: '2.4', number: 1.75, unit: 'm/s', page: 3 }
+              - { clause: '2.5', text: 'Gearless permanent magnet', page: 3 }
+              - { clause: '2.6', answer: true, page: 3 }
+              - { clause: '2.7', number: 900, unit: 'mm', page: 4 }
+              - { clause: '2.8', answer: true, page: 4 }
+              - { clause: '2.9', number: 38, unit: 's', page: 4 }
+              - { clause: '2.10', text: 'Finish board attached, sheet CF-02', page: 5 }
+            deviation: null
+            comments: []
+  - id: 'sys-facade'
+    section: '08 44 00'
+    title: 'Windows and glazed bays'
+    title_ar: 'النوافذ والواجهات الزجاجية'
+    discipline: 'facade'
+    engineer: 'u-anouk'
+    contractor_company: 'gc-ironbark'
+    subcontractor_company: 'dom-glasswing-facade'
+    reviewer_company: 'lead-alder-finch'
+    needed_by_day: null
+    vendor_list: { makers: ['Lumenpane Glass', 'Vantage Facade Profiles', 'Alcombe Systems'], or_equal: true }
+    links: { drawings: ['ARC-LH-401', 'ARC-EL-201'], documents: [], samples: [], deliveries: [], inspections: [], rfis: ['rfi-005'], submittals: ['SUB-LH-SD-006'] }
+    requirements:
+      - { clause: '2.1', en: 'Window and glazed bay system tested to the standard', ar: 'الواجهة الزجاجية مختبر كنظام وفق المعيار', mandatory: true, kind: 'standard', standards: ['EN 13830'], match: 'all' }
+      - { clause: '2.2', en: 'Thermal transmittance of the vision unit', ar: 'الانتقال الحراري لوحدة الرؤية', mandatory: true, kind: 'at_most', value: 1.9, unit: 'W/m2K' }
+      - { clause: '2.3', en: 'Solar heat gain coefficient of the glass', ar: 'معامل اكتساب الحرارة الشمسية', mandatory: true, kind: 'at_most', value: 0.25, unit: 'SHGC' }
+      - { clause: '2.4', en: 'Visible light transmission', ar: 'نفاذية الضوء المرئي', mandatory: true, kind: 'at_least', value: 40, unit: '%' }
+      - { clause: '2.5', en: 'Glass make-up', ar: 'تركيب الزجاج', mandatory: true, kind: 'one_of', options: ['Double glazed, laminated inner pane'] }
+      - { clause: '2.6', en: 'Design wind pressure', ar: 'ضغط الرياح التصميمي', mandatory: true, kind: 'at_least', value: 2000, unit: 'Pa' }
+      - { clause: '2.7', en: 'Water tightness class', ar: 'فئة مقاومة تسرب الماء', mandatory: true, kind: 'one_of', options: ['RE 1200', 'RE 900'] }
+      - { clause: '2.8', en: 'Aluminium finish thickness', ar: 'سمك طلاء الألمنيوم', mandatory: true, kind: 'at_least', value: 60, unit: 'µm' }
+      - { clause: '2.9', en: 'Fire stop at every slab edge', ar: 'سدادة حريق عند كل حافة بلاطة', mandatory: true, kind: 'yes_no', expected: true }
+      - { clause: '2.10', en: 'Fire stop rating', ar: 'تصنيف سدادة الحريق', mandatory: true, kind: 'at_least', value: 120, unit: 'min' }
+      - { clause: '2.11', en: 'Mock-up test before mass production', ar: 'اختبار نموذج قبل الإنتاج', mandatory: true, kind: 'yes_no', expected: true }
+    submissions:
+      - register_id: 'sub-117'
+        number: 'SUB-LH-ARC-001'
+        kind: 'MAS'
+        title: 'Window and glazed bay system'
+        title_ar: 'نظام النوافذ والواجهات الزجاجية'
+        required_on_site_day: -12
+        subcontractor_company: 'dom-glasswing-facade'
+        revisions:
+          - revision: 0
+            status: 'closed_approved'
+            review_code: 'A'
+            submitted_day: -176
+            review_due_day: -162
+            reviewed_day: -163
+            stamped_day: -163
+            resubmission_due_day: null
+            maker: 'Vantage Facade Profiles'
+            model: 'VF-65'
+            origin: 'United Arab Emirates'
+            values:
+              - { clause: '2.1', standards: ['EN 13830'], page: 2 }
+              - { clause: '2.2', number: 1.7, unit: 'W/m2K', page: 2 }
+              - { clause: '2.3', number: 0.23, unit: 'SHGC', page: 2 }
+              - { clause: '2.4', number: 45, unit: '%', page: 3 }
+              - { clause: '2.5', text: 'Double glazed, laminated inner pane', page: 3 }
+              - { clause: '2.6', number: 2400, unit: 'Pa', page: 3 }
+              - { clause: '2.7', text: 'RE 1200', page: 4 }
+              - { clause: '2.8', number: 70, unit: 'µm', page: 4 }
+              - { clause: '2.9', answer: true, page: 4 }
+              - { clause: '2.10', number: 120, unit: 'min', page: 5 }
+              - { clause: '2.11', answer: true, page: 5 }
+            deviation: null
+            comments: []
+  - id: 'sys-waterproofing'
+    section: '07 10 00'
+    title: 'Waterproofing'
+    title_ar: 'العزل المائي'
+    discipline: 'architecture'
+    engineer: 'u-anouk'
+    contractor_company: 'gc-ironbark'
+    subcontractor_company: 'dom-tidemark-wp'
+    reviewer_company: 'lead-alder-finch'
+    needed_by_day: null
+    vendor_list: { makers: ['Sealbarrier', 'Tidewall Membranes', 'Hydrocrest'], or_equal: false }
+    links: { drawings: ['ARC-GA-101'], documents: [], samples: [], deliveries: [], inspections: ['wir-203'], rfis: [], submittals: [] }
+    requirements:
+      - { clause: '2.1', en: 'Membrane to the flexible sheet standard', ar: 'الغشاء وفق معيار الألواح المرنة', mandatory: true, kind: 'standard', standards: ['EN 13707'], match: 'all' }
+      - { clause: '2.2', en: 'Membrane type for the roof', ar: 'نوع غشاء السطح', mandatory: true, kind: 'one_of', options: ['SBS modified bitumen', 'TPO single ply'] }
+      - { clause: '2.3', en: 'Thickness of the cap sheet', ar: 'سمك الطبقة العليا', mandatory: true, kind: 'at_least', value: 4, unit: 'mm' }
+      - { clause: '2.4', en: 'Tensile elongation', ar: 'الاستطالة عند الشد', mandatory: true, kind: 'at_least', value: 40, unit: '%' }
+      - { clause: '2.5', en: 'Root resistance on the landscaped podium', ar: 'مقاومة الجذور على المنصة المزروعة', mandatory: true, kind: 'standard', standards: ['EN 13948'], match: 'all' }
+      - { clause: '2.6', en: 'Flood test duration', ar: 'مدة اختبار الغمر', mandatory: true, kind: 'at_least', value: 48, unit: 'h' }
+      - { clause: '2.7', en: 'Guarantee of the applied system', ar: 'ضمان النظام المنفذ', mandatory: true, kind: 'at_least', value: 10, unit: 'years' }
+      - { clause: '2.8', en: 'Applicator approved by the maker', ar: 'المنفذ معتمد من المصنع', mandatory: true, kind: 'yes_no', expected: true }
+    submissions:
+      - register_id: 'sub-011'
+        number: 'SUB-LH-MAS-003'
+        kind: 'MAS'
+        title: 'Alternative waterproofing membrane'
+        title_ar: 'غشاء عزل مائي بديل'
+        required_on_site_day: -20
+        subcontractor_company: null
+        revisions:
+          - revision: 0
+            status: 'review_d'
+            review_code: 'D'
+            submitted_day: -45
+            review_due_day: -31
+            reviewed_day: -33
+            stamped_day: -33
+            resubmission_due_day: null
+            maker: 'Polyfold Coatings'
+            model: 'PF-Liquid'
+            origin: 'India'
+            values:
+              - { clause: '2.1', standards: ['ETAG 005'], page: 2 }
+              - { clause: '2.2', text: 'Liquid applied polyurethane', page: 2 }
+              - { clause: '2.3', number: 1.5, unit: 'mm', page: 2 }
+              - { clause: '2.4', number: 45, unit: '%', page: 3 }
+              - { clause: '2.6', number: 72, unit: 'h', page: 3 }
+              - { clause: '2.7', number: 5, unit: 'years', page: 4 }
+              - { clause: '2.8', answer: true, page: 4 }
+            deviation: null
+            comments:
+              - { clause: '2.1', en: 'Rejected. The maker is not on the vendor list and no equal is allowed for waterproofing.', ar: 'مرفوض. المصنع غير مدرج في قائمة الموردين ولا يسمح بالبديل المكافئ للعزل المائي.' }
+              - { clause: '2.2', en: 'A liquid system, assessed to ETAG 005, is offered for a sheet membrane specification. It cannot comply with EN 13707.', ar: 'المعروض نظام سائل مقيَّم وفق ETAG 005 بينما المواصفة لغشاء ألواح، ولا يمكنه استيفاء EN 13707.' }
+              - { clause: '2.7', en: 'Guarantee of 5 years offered, 10 required.', ar: 'الضمان المعروض 5 سنوات والمطلوب 10.' }
+      - register_id: 'sub-118'
+        number: 'SUB-LH-ARC-004'
+        kind: 'MAS'
+        title: 'Roof and podium waterproofing membrane'
+        title_ar: 'غشاء عزل السطح والمنصة'
+        required_on_site_day: 14
+        subcontractor_company: 'dom-tidemark-wp'
+        revisions:
+          - revision: 0
+            status: 'in_review'
+            review_code: null
+            submitted_day: -12
+            review_due_day: 2
+            reviewed_day: null
+            stamped_day: null
+            resubmission_due_day: null
+            maker: 'Tidewall Membranes'
+            model: 'TM-SBS4'
+            origin: 'Italy'
+            values:
+              - { clause: '2.1', standards: ['EN 13707'], page: 2 }
+              - { clause: '2.2', text: 'SBS modified bitumen', page: 2 }
+              - { clause: '2.3', number: 4, unit: 'mm', page: 2 }
+              - { clause: '2.4', number: 45, unit: '%', page: 3 }
+              - { clause: '2.5', standards: ['EN 13948'], page: 3 }
+              - { clause: '2.6', number: 72, unit: 'h', page: 3 }
+              - { clause: '2.7', number: 10, unit: 'years', page: 4 }
+            deviation: null
+            comments: []
+  - id: 'sys-doors'
+    section: '08 11 00'
+    title: 'Doors and frames'
+    title_ar: 'الأبواب والإطارات'
+    discipline: 'architecture'
+    engineer: 'u-anouk'
+    contractor_company: 'gc-ironbark'
+    subcontractor_company: null
+    reviewer_company: 'lead-alder-finch'
+    needed_by_day: null
+    vendor_list: { makers: ['Oakridge Doorsets', 'Fernmark Joinery', 'Steelhurst Frames'], or_equal: true }
+    links: { drawings: ['ARC-SC-601'], documents: [], samples: [], deliveries: [], inspections: ['mir-302'], rfis: [], submittals: [] }
+    requirements:
+      - { clause: '2.1', en: 'Fire doorsets tested to the standard', ar: 'أطقم أبواب الحريق مختبرة وفق المعيار', mandatory: true, kind: 'standard', standards: ['BS 476-22', 'EN 1634-1'], match: 'any' }
+      - { clause: '2.2', en: 'Fire resistance of apartment entrance doors', ar: 'مقاومة أبواب مداخل الشقق للحريق', mandatory: true, kind: 'at_least', value: 60, unit: 'min' }
+      - { clause: '2.3', en: 'Smoke seals on corridor doors', ar: 'أشرطة منع الدخان على أبواب الممرات', mandatory: true, kind: 'yes_no', expected: true }
+      - { clause: '2.4', en: 'Frame steel thickness', ar: 'سمك فولاذ الإطار', mandatory: true, kind: 'at_least', value: 1.5, unit: 'mm' }
+      - { clause: '2.5', en: 'Sound reduction of entrance doors', ar: 'العزل الصوتي لأبواب المداخل', mandatory: true, kind: 'at_least', value: 35, unit: 'dB' }
+      - { clause: '2.6', en: 'Clear opening of accessible doors', ar: 'العرض الصافي لأبواب ذوي الإعاقة', mandatory: true, kind: 'at_least', value: 900, unit: 'mm' }
+      - { clause: '2.7', en: 'Certificate label on every door leaf', ar: 'ملصق الشهادة على كل باب', mandatory: true, kind: 'yes_no', expected: true }
+    submissions:
+      - register_id: 'sub-013'
+        number: 'SUB-LH-MAS-006'
+        kind: 'MAS'
+        title: 'Apartment door frames, steel'
+        title_ar: 'إطارات أبواب الشقق الفولاذية'
+        required_on_site_day: -3
+        subcontractor_company: null
+        revisions:
+          - revision: 0
+            status: 'closed_approved'
+            review_code: 'A'
+            submitted_day: -18
+            review_due_day: -4
+            reviewed_day: -9
+            stamped_day: -9
+            resubmission_due_day: null
+            maker: 'Steelhurst Frames'
+            model: 'SF-60'
+            origin: 'United Arab Emirates'
+            values:
+              - { clause: '2.1', standards: ['EN 1634-1'], page: 2 }
+              - { clause: '2.2', number: 60, unit: 'min', page: 2 }
+              - { clause: '2.3', answer: true, page: 2 }
+              - { clause: '2.4', number: 1.5, unit: 'mm', page: 3 }
+              - { clause: '2.5', number: 37, unit: 'dB', page: 3 }
+              - { clause: '2.6', number: 900, unit: 'mm', page: 3 }
+              - { clause: '2.7', answer: true, page: 4 }
+            deviation: null
+            comments: []
+  - id: 'sys-ironmongery'
+    section: '08 71 00'
+    title: 'Door hardware and ironmongery'
+    title_ar: 'ملحقات الأبواب'
+    discipline: 'architecture'
+    engineer: 'u-anouk'
+    contractor_company: 'gc-ironbark'
+    subcontractor_company: null
+    reviewer_company: 'lead-alder-finch'
+    needed_by_day: null
+    vendor_list: { makers: ['Latchford Access', 'Brassmere Hardware', 'Fernmark Joinery'], or_equal: true }
+    links: { drawings: ['ARC-SC-601'], documents: [], samples: [], deliveries: [], inspections: [], rfis: [], submittals: [] }
+    requirements:
+      - { clause: '2.1', en: 'Lever handles to the standard', ar: 'مقابض الرافعة وفق المعيار', mandatory: true, kind: 'standard', standards: ['EN 1906'], match: 'all' }
+      - { clause: '2.2', en: 'Door closers to the standard', ar: 'أذرع الإغلاق وفق المعيار', mandatory: true, kind: 'standard', standards: ['EN 1154'], match: 'all' }
+      - { clause: '2.3', en: 'Handle grade of use', ar: 'درجة استخدام المقبض', mandatory: true, kind: 'at_least', value: 3, unit: 'grade' }
+      - { clause: '2.4', en: 'Corrosion resistance grade', ar: 'درجة مقاومة التآكل', mandatory: true, kind: 'at_least', value: 4, unit: 'grade' }
+      - { clause: '2.5', en: 'Material of visible parts', ar: 'مادة الأجزاء الظاهرة', mandatory: true, kind: 'one_of', options: ['Stainless steel 316', 'Stainless steel 304'] }
+      - { clause: '2.6', en: 'Three hinges on fire doors', ar: 'ثلاث مفصلات لأبواب الحريق', mandatory: true, kind: 'yes_no', expected: true }
+      - { clause: '2.7', en: 'Master key system with two levels', ar: 'نظام مفتاح رئيسي بمستويين', mandatory: true, kind: 'yes_no', expected: true }
+    submissions:
+      - register_id: 'sub-006'
+        number: 'SUB-LH-MAS-008'
+        kind: 'MAS'
+        title: 'Apartment door hardware'
+        title_ar: 'ملحقات أبواب الشقق'
+        required_on_site_day: 90
+        subcontractor_company: null
+        revisions:
+          - revision: 0
+            status: 'review_c'
+            review_code: 'C'
+            submitted_day: -48
+            review_due_day: -34
+            reviewed_day: -35
+            stamped_day: -35
+            resubmission_due_day: -21
+            maker: 'Brassmere Hardware'
+            model: 'BM-200'
+            origin: 'Italy'
+            values:
+              - { clause: '2.1', standards: ['EN 1906'], page: 2 }
+              - { clause: '2.2', standards: ['EN 1154'], page: 2 }
+              - { clause: '2.3', number: 4, unit: 'grade', page: 2 }
+              - { clause: '2.4', number: 4, unit: 'grade', page: 3 }
+              - { clause: '2.5', text: 'Zinc alloy', page: 3 }
+              - { clause: '2.6', answer: true, page: 3 }
+            deviation: null
+            comments:
+              - { clause: '2.5', en: 'Zinc alloy handles are not acceptable in a humid climate.', ar: 'مقابض سبيكة الزنك غير مقبولة في المناخ الرطب.' }
+              - { clause: '2.7', en: 'Submit the key suite schedule.', ar: 'يرجى تقديم جدول المفاتيح.' }
+          - revision: 1
+            status: 'review_a'
+            review_code: 'A'
+            submitted_day: -16
+            review_due_day: -2
+            reviewed_day: -5
+            stamped_day: -5
+            resubmission_due_day: null
+            maker: 'Brassmere Hardware'
+            model: 'BM-316'
+            origin: 'Italy'
+            values:
+              - { clause: '2.1', standards: ['EN 1906'], page: 2 }
+              - { clause: '2.2', standards: ['EN 1154'], page: 2 }
+              - { clause: '2.3', number: 4, unit: 'grade', page: 2 }
+              - { clause: '2.4', number: 4, unit: 'grade', page: 3 }
+              - { clause: '2.5', text: 'Stainless steel 316', page: 3 }
+              - { clause: '2.6', answer: true, page: 3 }
+              - { clause: '2.7', answer: true, page: 4 }
+            deviation: null
+            comments: []
+  - id: 'sys-finishes'
+    section: '09 30 00'
+    title: 'Floor and wall finishes'
+    title_ar: 'تشطيبات الأرضيات والجدران'
+    discipline: 'architecture'
+    engineer: 'u-anouk'
+    contractor_company: 'gc-ironbark'
+    subcontractor_company: null
+    reviewer_company: 'lead-alder-finch'
+    needed_by_day: null
+    vendor_list: { makers: ['Terralume Stone', 'Quarrybank Tiles', 'Marlowe Bath'], or_equal: true }
+    links: { drawings: ['ARC-FL-220'], documents: [], samples: ['smp-001', 'smp-005'], deliveries: [], inspections: [], rfis: [], submittals: [] }
+    requirements:
+      - { clause: '2.1', en: 'Porcelain tiles to the ceramic tile standard', ar: 'بلاط البورسلان وفق معيار البلاط', mandatory: true, kind: 'standard', standards: ['ISO 13006'], match: 'all' }
+      - { clause: '2.2', en: 'Water absorption', ar: 'امتصاص الماء', mandatory: true, kind: 'at_most', value: 0.5, unit: '%' }
+      - { clause: '2.3', en: 'Slip resistance of wet areas', ar: 'مقاومة الانزلاق للمناطق الرطبة', mandatory: true, kind: 'at_least', value: 36, unit: 'PTV' }
+      - { clause: '2.4', en: 'Abrasion resistance class of floor tiles', ar: 'فئة مقاومة التآكل لبلاط الأرضيات', mandatory: true, kind: 'at_least', value: 4, unit: 'PEI' }
+      - { clause: '2.5', en: 'Lobby stone thickness', ar: 'سمك حجر البهو', mandatory: true, kind: 'at_least', value: 20, unit: 'mm' }
+      - { clause: '2.6', en: 'Flexural strength of natural stone', ar: 'مقاومة الانحناء للحجر الطبيعي', mandatory: true, kind: 'at_least', value: 8, unit: 'MPa' }
+      - { clause: '2.7', en: 'Flexible adhesive class', ar: 'فئة اللاصق المرن', mandatory: true, kind: 'one_of', options: ['C2TE S1', 'C2TE S2'] }
+      - { clause: '2.8', en: 'Sample panel approved on site', ar: 'عينة مركبة معتمدة في الموقع', mandatory: true, kind: 'yes_no', expected: true }
+      - { clause: '2.9', en: 'Colour and veining range', ar: 'تدرج اللون والعروق', mandatory: true, kind: 'judged' }
+    submissions:
+      - register_id: 'sub-009'
+        number: 'SUB-LH-MAS-005'
+        kind: 'MAS'
+        title: 'Lobby stone cladding sample'
+        title_ar: 'عينة تكسية حجر البهو'
+        required_on_site_day: 75
+        subcontractor_company: null
+        revisions:
+          - revision: 0
+            status: 'developer_approval'
+            review_code: 'A'
+            submitted_day: -19
+            review_due_day: -5
+            reviewed_day: -8
+            stamped_day: -8
+            resubmission_due_day: null
+            maker: 'Terralume Stone'
+            model: 'TL-Ivory'
+            origin: 'Oman'
+            values:
+              - { clause: '2.2', number: 0.2, unit: '%', page: 2 }
+              - { clause: '2.3', number: 42, unit: 'PTV', page: 2 }
+              - { clause: '2.5', number: 20, unit: 'mm', page: 3 }
+              - { clause: '2.6', number: 11, unit: 'MPa', page: 3 }
+              - { clause: '2.7', text: 'C2TE S1', page: 4 }
+              - { clause: '2.8', answer: true, page: 4 }
+              - { clause: '2.9', text: 'Three-piece range sample delivered', page: 4 }
+            deviation: null
+            comments: []
+  - id: 'sys-acoustic'
+    section: '09 81 00'
+    title: 'Acoustic insulation and partitions'
+    title_ar: 'العزل الصوتي والقواطع'
+    discipline: 'architecture'
+    engineer: 'u-anouk'
+    contractor_company: 'gc-ironbark'
+    subcontractor_company: 'dom-meadowlark-ceilings'
+    reviewer_company: 'lead-alder-finch'
+    needed_by_day: null
+    vendor_list: { makers: ['Hushfield Boards', 'Quietmoor Mineral Wool', 'Lathwell Partitions'], or_equal: true }
+    links: { drawings: ['ARC-GA-101'], documents: [], samples: [], deliveries: [], inspections: [], rfis: [], submittals: [] }
+    requirements:
+      - { clause: '2.1', en: 'Sound insulation between apartments', ar: 'العزل الصوتي بين الشقق', mandatory: true, kind: 'at_least', value: 52, unit: 'dB' }
+      - { clause: '2.2', en: 'Fire resistance of party walls', ar: 'مقاومة جدران الفصل للحريق', mandatory: true, kind: 'at_least', value: 120, unit: 'min' }
+      - { clause: '2.3', en: 'Acoustic board density', ar: 'كثافة اللوح الصوتي', mandatory: true, kind: 'at_least', value: 800, unit: 'kg/m3' }
+      - { clause: '2.4', en: 'Mineral wool thickness in the cavity', ar: 'سمك الصوف المعدني في التجويف', mandatory: true, kind: 'at_least', value: 50, unit: 'mm' }
+      - { clause: '2.5', en: 'Test report for the offered build-up', ar: 'تقرير اختبار للتركيبة المعروضة', mandatory: true, kind: 'standard', standards: ['ISO 10140-2'], match: 'all' }
+      - { clause: '2.6', en: 'Reaction to fire of boards', ar: 'تفاعل الألواح مع الحريق', mandatory: true, kind: 'standard', standards: ['EN 13501-1'], match: 'all' }
+      - { clause: '2.7', en: 'Deflection head at the slab', ar: 'رأس متحرك عند البلاطة', mandatory: true, kind: 'yes_no', expected: true }
+    submissions:
+      - register_id: 'sub-004'
+        number: 'SUB-LH-MAS-019'
+        kind: 'MAS'
+        title: 'Acoustic plasterboard'
+        title_ar: 'ألواح جبسية صوتية'
+        required_on_site_day: 55
+        subcontractor_company: 'dom-meadowlark-ceilings'
+        revisions:
+          - revision: 0
+            status: 'returned_incomplete'
+            review_code: null
+            submitted_day: -6
+            review_due_day: 8
+            reviewed_day: -5
+            stamped_day: null
+            resubmission_due_day: null
+            maker: 'Hushfield Boards'
+            model: 'HB-Sound'
+            origin: 'Saudi Arabia'
+            values:
+              - { clause: '2.1', number: 54, unit: 'dB', page: 2 }
+              - { clause: '2.2', number: 120, unit: 'min', page: 2 }
+              - { clause: '2.3', number: 850, unit: 'kg/m3', page: 2 }
+              - { clause: '2.4', number: 50, unit: 'mm', page: 3 }
+              - { clause: '2.7', answer: true, page: 4 }
+            deviation: null
+            comments:
+              - { clause: '2.5', en: 'Datasheet and fire test certificate missing from the package', ar: 'ورقة البيانات وشهادة اختبار الحريق غير مرفقتين' }
+  - id: 'sys-ceilings'
+    section: '09 51 00'
+    title: 'Acoustic ceilings'
+    title_ar: 'الأسقف الصوتية'
+    discipline: 'architecture'
+    engineer: 'u-anouk'
+    contractor_company: 'gc-ironbark'
+    subcontractor_company: 'dom-meadowlark-ceilings'
+    reviewer_company: 'lead-alder-finch'
+    needed_by_day: null
+    vendor_list: { makers: ['Hushfield Boards', 'Canopy Ceiling Works', 'Lathwell Partitions'], or_equal: true }
+    links: { drawings: ['ARC-RCP-210'], documents: [], samples: [], deliveries: ['dl-001'], inspections: ['wir-204'], rfis: [], submittals: ['SUB-LH-SD-009'] }
+    requirements:
+      - { clause: '2.1', en: 'Suspended ceiling to the standard', ar: 'السقف المعلق وفق المعيار', mandatory: true, kind: 'standard', standards: ['EN 13964'], match: 'all' }
+      - { clause: '2.2', en: 'Sound absorption coefficient', ar: 'معامل امتصاص الصوت', mandatory: true, kind: 'at_least', value: 0.7, unit: 'αw' }
+      - { clause: '2.3', en: 'Ceiling attenuation class', ar: 'فئة توهين السقف', mandatory: true, kind: 'at_least', value: 35, unit: 'dB' }
+      - { clause: '2.4', en: 'Humidity resistance', ar: 'مقاومة الرطوبة', mandatory: true, kind: 'at_least', value: 90, unit: '%RH' }
+      - { clause: '2.5', en: 'Reaction to fire', ar: 'تفاعل مع الحريق', mandatory: true, kind: 'standard', standards: ['EN 13501-1'], match: 'all' }
+      - { clause: '2.6', en: 'Tile module', ar: 'مقاس البلاطة', mandatory: true, kind: 'one_of', options: ['600 x 600 mm'] }
+      - { clause: '2.7', en: 'Access panels at dampers and valves', ar: 'فتحات وصول عند المخمدات والصمامات', mandatory: true, kind: 'yes_no', expected: true }
+      - { clause: '2.8', en: 'Grid hanger spacing', ar: 'تباعد معلقات الشبكة', mandatory: true, kind: 'at_most', value: 1200, unit: 'mm' }
+    submissions:
+      - register_id: 'sub-015'
+        number: 'SUB-LH-MAS-018'
+        kind: 'MAS'
+        title: 'Acoustic ceiling tiles'
+        title_ar: 'بلاط الأسقف الصوتية'
+        required_on_site_day: -1
+        subcontractor_company: 'dom-meadowlark-ceilings'
+        revisions:
+          - revision: 0
+            status: 'in_review'
+            review_code: null
+            submitted_day: -7
+            review_due_day: 7
+            reviewed_day: null
+            stamped_day: null
+            resubmission_due_day: null
+            maker: 'Canopy Ceiling Works'
+            model: 'CC-Acoustic 75'
+            origin: 'Germany'
+            values:
+              - { clause: '2.1', standards: ['EN 13964'], page: 2 }
+              - { clause: '2.2', number: 0.75, unit: 'αw', page: 2 }
+              - { clause: '2.3', number: 36, unit: 'dB', page: 2 }
+              - { clause: '2.4', number: 95, unit: '%RH', page: 3 }
+              - { clause: '2.5', standards: ['EN 13501-1'], page: 3 }
+              - { clause: '2.6', text: '600 x 600 mm', page: 3 }
+              - { clause: '2.8', number: 1200, unit: 'mm', page: 4 }
+            deviation: null
+            comments: []
+  - id: 'sys-joinery'
+    section: '06 40 00'
+    title: 'Joinery and decoration'
+    title_ar: 'أعمال النجارة والديكور'
+    discipline: 'architecture'
+    engineer: 'u-anouk'
+    contractor_company: 'gc-ironbark'
+    subcontractor_company: null
+    reviewer_company: 'lead-alder-finch'
+    needed_by_day: 45
+    vendor_list: { makers: ['Fernmark Joinery', 'Walnutgate Interiors', 'Oakridge Doorsets'], or_equal: true }
+    links: { drawings: ['ARC-GA-101'], documents: [], samples: [], deliveries: [], inspections: [], rfis: [], submittals: [] }
+    requirements:
+      - { clause: '2.1', en: 'Moisture resistant board for kitchen carcasses', ar: 'ألواح مقاومة للرطوبة لهياكل المطابخ', mandatory: true, kind: 'standard', standards: ['EN 312'], match: 'all' }
+      - { clause: '2.2', en: 'Board type', ar: 'نوع اللوح', mandatory: true, kind: 'one_of', options: ['P5 moisture resistant', 'Marine plywood'] }
+      - { clause: '2.3', en: 'Worktop thickness', ar: 'سمك سطح العمل', mandatory: true, kind: 'at_least', value: 20, unit: 'mm' }
+      - { clause: '2.4', en: 'Hinge cycle test', ar: 'اختبار دورات المفصلة', mandatory: true, kind: 'at_least', value: 80000, unit: 'cycles' }
+      - { clause: '2.5', en: 'Formaldehyde emission class', ar: 'فئة انبعاث الفورمالديهايد', mandatory: true, kind: 'one_of', options: ['E1', 'E0'] }
+      - { clause: '2.6', en: 'Mock-up kitchen on site before production', ar: 'مطبخ نموذجي في الموقع قبل الإنتاج', mandatory: true, kind: 'yes_no', expected: true }
+      - { clause: '2.7', en: 'Finish matches the interior design board', ar: 'التشطيب يطابق لوحة التصميم الداخلي', mandatory: true, kind: 'judged' }
+    submissions: []
+provisional_stages:
+  design:
+    brief: { day: -1240, en: 'Residential tower of ground plus 10 floors over a podium car park and one basement, about 140 apartments, with one retail unit on the ground floor.', ar: 'برج سكني من طابق أرضي وعشرة طوابق فوق منصة مواقف وطابق سرداب، نحو 140 شقة مع وحدة تجزئة واحدة في الأرضي.' }
+    appointments:
+      - { company: 'lead-alder-finch', day: -1210, role: 'Lead consultant: architecture and coordination', role_ar: 'الاستشاري الرئيسي: العمارة والتنسيق' }
+      - { company: 'struct-ridgeline', day: -1180, role: 'Structural design', role_ar: 'التصميم الإنشائي' }
+      - { company: 'mepc-cobalt-grove', day: -1175, role: 'Mechanical, electrical and plumbing design', role_ar: 'تصميم الميكانيكا والكهرباء والصحي' }
+      - { company: 'pmc-northgate', day: -1190, role: 'Project management for the developer', role_ar: 'إدارة المشروع نيابة عن المطور' }
+      - { company: 'qs-brasswell', day: -1150, role: 'Cost consultancy', role_ar: 'استشارات التكلفة' }
+    packages:
+      - { id: 'dp-concept', title: 'Concept design', title_ar: 'التصميم المبدئي', started_day: -1190, submitted_day: -1100, approved_day: -1085, outcome: 'approved' }
+      - { id: 'dp-schematic', title: 'Schematic design', title_ar: 'التصميم التخطيطي', started_day: -1085, submitted_day: -1010, approved_day: -995, outcome: 'approved_with_comments' }
+      - { id: 'dp-detail', title: 'Detailed design', title_ar: 'التصميم التفصيلي', started_day: -995, submitted_day: -900, approved_day: -880, outcome: 'approved_with_comments' }
+      - { id: 'dp-authority', title: 'Authority submission drawings', title_ar: 'مخططات التقديم للجهات', started_day: -900, submitted_day: -870, approved_day: -845, outcome: 'approved' }
+      - { id: 'dp-tender', title: 'Tender drawings, specifications and bill of quantities', title_ar: 'مخططات ومواصفات وجداول كميات المناقصة', started_day: -880, submitted_day: -842, approved_day: -838, outcome: 'approved' }
+  tender:
+    clarifications:
+      - { number: 'TQ-01', asked_day: -826, answered_day: -820, question: 'Which waterproofing detail applies at the lift pit?', question_ar: 'أي تفصيلة عزل مائي تطبق في حفرة المصعد؟', answer: 'Addendum 1 replaces the detail.', answer_ar: 'الملحق 1 يستبدل التفصيلة.' }
+      - { number: 'TQ-02', asked_day: -818, answered_day: -812, question: 'Are the transformers in the main works package or supplied by the utility?', question_ar: 'هل المحولات ضمن حزمة الأعمال الرئيسية أم يوردها مزود الخدمة؟', answer: 'They are not in this package.', answer_ar: 'ليست ضمن هذه الحزمة.' }
+      - { number: 'TQ-03', asked_day: -816, answered_day: -810, question: 'Confirm the fire rating of apartment entrance doors.', question_ar: 'يرجى تأكيد تصنيف الحريق لأبواب مداخل الشقق.', answer: '60 minutes, as in section 08 11 00.', answer_ar: '60 دقيقة كما في القسم 08 11 00.' }
+      - { number: 'TQ-04', asked_day: -812, answered_day: -810, question: 'Is the bill of quantities for blockwork to be re-measured?', question_ar: 'هل يعاد قياس كميات أعمال الطابوق؟', answer: 'Yes, corrected quantities are in addendum 2.', answer_ar: 'نعم، الكميات المصححة في الملحق 2.' }
+    contract_set:
+      - { reference: 'ARC-GA-101', title: 'Architectural drawings', title_ar: 'المخططات المعمارية' }
+      - { reference: 'STR-SL-301', title: 'Structural drawings', title_ar: 'المخططات الإنشائية' }
+      - { reference: '09 51 00', title: 'Specification sections', title_ar: 'أقسام المواصفات' }
+      - { reference: 'BOQ', title: 'Bill of quantities with addendum 2', title_ar: 'جداول الكميات مع الملحق 2' }
+      - { reference: 'VENDORS', title: 'Approved vendor list for every system', title_ar: 'قائمة الموردين المعتمدين لكل نظام' }
+    frozen_note: 'The contract set was frozen at the award: what follows in construction is compared with it.'
+    frozen_note_ar: 'جمدت وثائق العقد عند الترسية: وكل ما يقدم أثناء التنفيذ يقارن بها.'
