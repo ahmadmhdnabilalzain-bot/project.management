@@ -562,6 +562,20 @@ half an hour after the first.
   sheet and no stamped drawing: next task of the worker on the stamped file.
 - Outdated test runs at GitHub were cancelled so that #393 goes first.
 
+**09:21 to 09:33, the owner and the leader** (the target and the demo host)
+
+- Owner: "where did you reach so far?" Answered with the state of the audit, the first demo story and
+  the running work.
+- Owner: "6-8 weeks? my plan is tomorrow" (L-073). The leader corrected the estimate: work happened on
+  about four of the sixteen days, so the rest of Release 1 needs about two weeks of non-stop work.
+  Tomorrow is the first demo story, not the whole release. Asked what tomorrow is for; the
+  answer: "just for the sake of me showing a demo for a client" (L-075).
+- Owner: "you created a project on supabase?" No: checked in the account and in the log of the session.
+- Owner: a free project on Supabase and a new one on Render, then "leave supabase later. is render
+  enough?" (L-074). The Render project exists and is empty. The Supabase request was declined in the
+  account and nothing was created.
+- Promised: the exact monthly cost before anything is bought.
+
 ## Arabic wording that needs a native reader
 
 - "Superseded": the drafts say ملغاة and "ملغى بإصدار أحدث"; the proposal is مُستبدلة.

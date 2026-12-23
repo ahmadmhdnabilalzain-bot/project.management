@@ -872,3 +872,24 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
 - **Interpretation:** the owner wants something finished on 24 December 2026. The leader told the owner that all of Release 1 is not possible by then, and works towards the first demo story, complete and ready to go online. What the owner needs it for has been asked. Nothing that costs money starts without a clear yes (L-070), and no review or check is dropped for speed (L-012).
 - **Enforced in:** the order of work in `docs/HANDOVER.md`.
 - **Status:** active
+
+### L-074 — 2026-12-23 — A project on Render now, Supabase later
+
+- **Source:** chat, session `session_01MHFn2pmJyvNikjPxyrMQCK`
+- **Verbatim:**
+
+  > create one for supabase. free one. and on render a new project.
+  >
+  > leave supabase later. is render enough?
+
+- **Interpretation:** the second message replaces the Supabase part of the first. An empty project for this app exists on Render since 23 December and costs nothing. The demo is planned with Render first. Services that cost money still need a clear yes with the amount (L-070).
+- **Enforced in:** `docs/HANDOVER.md` (Active work).
+- **Status:** active
+
+### L-075 — 2026-12-23 — Tomorrow is a demo for a client
+
+- **Source:** chat, session `session_01MHFn2pmJyvNikjPxyrMQCK`, answer to the question what the target of L-073 is for
+- **Verbatim:** "just for the sake of me showing a demo for a client"
+- **Interpretation:** for 24 December the app is shown, not used: the first demo story with example data that looks like a real project, in English and Arabic. Only synthetic data. What cannot be clicked yet is not shown as if it could.
+- **Enforced in:** the order of work in `docs/HANDOVER.md`.
+- **Status:** active
