@@ -126,8 +126,8 @@ ignored.
 - **UNVERIFIED:** Render's public documentation pages read for this change do not
   say that the load balancer appends the client address to `X-Forwarded-For` (they do
   not mention the header at all). If it does not, the API would read the load
-  balancer's address as the client. The check in [Smoke test](#step-6-smoke-test)
-  (step 6) settles it on the first deploy; if the logs show Render's edge address,
+  balancer's address as the client. The check in [Smoke test](#step-7-smoke-test)
+  (step 7) settles it on the first deploy; if the logs show Render's edge address,
   set `TRUST_PROXY_HOPS=2` in `render.yaml` and redeploy `pm-demo-api`.
 
 ### Logs and personal data
@@ -850,7 +850,7 @@ export NEON_PROJECT_ID=<the id on the Neon project's settings page>
 | then | sign in as the three people, each in its own browser profile; open the lists in English and Arabic | no error, the amber demo banner shows |
 | then | send one small PDF as the document controller | "being prepared" goes away within a minute |
 | then | `python3 scripts/demo/demo.py reset` | the test submittal is gone |
-| the showing | walk the story of [demo-stories.md](../design/demo-stories.md) | |
+| the showing | the first story: the contractor sends a drawing, the consultant reviews and returns it, the contractor revises | |
 | between two showings | `python3 scripts/demo/demo.py reset`, then sign out and in | the lists are as before |
 | afterwards | `python3 scripts/demo/demo.py off` | `status` shows every part `off` |
 
