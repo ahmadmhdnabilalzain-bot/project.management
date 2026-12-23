@@ -136,6 +136,20 @@ class DemoCommandTest(unittest.TestCase):
             with self.subTest(place=place):
                 self.assertEqual(named, {demo.RENDER_PROJECT})
 
+    def test_the_demo_switches_off_no_module_that_a_preview_area_needs(self) -> None:
+        """A switched-off module takes its whole area away, menu and pages, without a word."""
+        root = Path(__file__).resolve().parents[2]
+        needed = {
+            module
+            for area in (root / "apps/web/src/features/showcase").glob("[!_]*/area.ts")
+            for module in re.findall(r"moduleId: '([\w-]+)'", area.read_text(encoding="utf-8"))
+        }
+        blueprint = (root / "render.yaml").read_text(encoding="utf-8")
+        values = re.findall(r"- key: MODULES_DISABLED\n\s+value: (.+)", blueprint)
+        disabled = {name.strip(" '\"") for value in values for name in value.split(",")}
+        self.assertIn("quality", needed)
+        self.assertEqual(needed & disabled, set())
+
     def test_a_service_outside_the_demo_project_is_never_touched(self) -> None:
         with mock.patch.object(demo, "SERVICES", (*demo.SERVICES, "another-app")):
             with mock.patch.object(Vendor, "do_GET", self.project_without_another_app()):

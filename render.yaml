@@ -184,9 +184,6 @@ projects:
               # device enrolment answers 503. Keep a copy: see the runbook, "Attendance sealing key".
               - key: ATTENDANCE_DEVICE_SECRET_SEALING_KEY
                 sync: false
-              # The inspection list is empty until the quality module has its first slice.
-              - key: MODULES_DISABLED
-                value: quality
               # Demo only: the local signature scanner recognises just the EICAR test string and calls
               # everything else clean, so the demo can serve uploads (synthetic data only). It is NOT an
               # antivirus, and the production profile refuses it at startup.
@@ -253,8 +250,6 @@ projects:
                   type: pserv
                   name: pm-demo-api
                   envVarKey: CRYPTO_DEV_ROOT_KEY
-              - key: MODULES_DISABLED
-                value: quality
               # The bucket's lifecycle rule removes abandoned uploads instead.
               - key: ATTACHMENT_ORPHAN_SWEEP
                 value: 'off'
