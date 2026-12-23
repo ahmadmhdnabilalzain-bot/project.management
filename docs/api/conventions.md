@@ -66,7 +66,7 @@ Rules:
 - **Additive changes stay in `/v1`:** a new endpoint, a new optional request field, a new response field, a new optional query parameter, a new problem code, and a new value of a response enum. Clients **MUST** ignore unknown response fields and **MUST** tolerate unknown values of a response enum (section 7.5).
 - **Breaking changes need `/v2`:** removing or renaming a field, endpoint or enum value, making an optional request field required, narrowing an accepted range, changing a status or a code for an existing condition, or changing a field's meaning or unit.
 - **Both versions run side by side.** A deprecated endpoint answers with `Deprecation` (RFC 9745) and, once a removal date is fixed, `Sunset` (RFC 8594), and links to its replacement with `Link: <...>; rel="successor-version"` (RFC 5829). The minimum notice before removal is 6 months (product default (configurable), spec 01 U-13). Mobile apps in the field make this window a real requirement.
-- **A changelog** entry accompanies every contract change (spec 01 U-13). The generated OpenAPI snapshot diff (section 9.3) is the evidence.
+- **A changelog** entry accompanies every contract change (spec 01 U-13). The generated OpenAPI snapshot diff (section 9.3, not built yet) is the evidence.
 - **The OpenAPI `info.version` is SemVer** of the contract: patch for documentation, minor for additive, major for a new `/vN`.
 
 ## 2. Pagination
@@ -602,6 +602,8 @@ A route contract is extended to carry everything this document defines:
 
 ### 9.3 Publishing and CI
 
+Planned (2026-12-23): the committed `openapi.json` and the two CI checks below are a follow-up without a slice.
+
 - **Snapshot.** The generated document is committed as `docs/api/openapi.json` and CI regenerates it and fails on a diff, so a contract change is always visible in a PR.
 - **Breaking-change check.** CI compares the snapshot with `main` using an OpenAPI diff tool and fails on a change that section 1.3 calls breaking, unless the PR adds a `/vN`.
 - **Descriptions** are written once in the contract and are English. Problem titles are localised (section 7.6), not the OpenAPI text.
@@ -649,6 +651,8 @@ And, per this document, `Cache-Control` (section 10.2). `Content-Type` is always
 - Log lines contain identifiers, never payloads, tokens or personal data (Standards §5).
 
 ### 11.0 The `secretPath` route flag
+
+Not built yet (2026-12-23): no flag, test or lint rule exists. The slice that adds the calendar feed, the first such route, builds them first.
 
 A route whose URL path carries a secret (today the calendar feed, `GET /calendar-feeds/{token}.ics`, `docs/design/dashboards-and-reports.md` §11.5) is declared with the flag **`secretPath: true`** in its route options. For such a route the platform logs the **route template** (`/calendar-feeds/:token.ics`) and never the concrete path, in all of these places:
 
@@ -836,7 +840,7 @@ An unknown key (`{ "tenantId": "..." }`) is `400 VALIDATION_FAILED` with `errors
 
 A reviewer rejects a module PR that cannot tick every line:
 
-- [ ] Route defined once with `defineRoute`; the OpenAPI snapshot diff is in the PR.
+- [ ] Route defined once with `defineRoute`; the OpenAPI snapshot diff is in the PR (once section 9.3 is built).
 - [ ] Project-scoped records are under `/v1/projects/{projectId}/...`; no tenant in the URL.
 - [ ] `permission` declared; path ids resolve to `404` for missing and hidden; body ids to `422 REFERENCE_INVALID`.
 - [ ] Strict request schemas; unknown keys are `400`.

@@ -384,7 +384,7 @@ no consultant role holds `contract:view_value`.
 - **UV-1.** That a column-level UPDATE grant suffices for `SELECT ... FOR UPDATE` is the PostgreSQL behaviour as remembered, not run here. AC-CON-14 proves it.
 - **UV-2.** That `pm_migrator`-owned definers see no row under FORCE RLS follows from migration 0008 (`tenant_project_scope TO pm_app`) and PostgreSQL's FORCE semantics. AC-CON-10 proves it.
 - **UV-3.** PR #134 was read at commit `2ee587e` through `git fetch`. If its migration or harness changed, section 7 changes with it.
-- **UV-4.** `MoneyGuard` and the party-catalogue migration were not found on `main`: a grep of `apps/api/src` finds no `MoneyGuard`, and `PARTY_TYPES` in `tenancy-enums.ts` still lists the five old types.
+- **UV-4.** `MoneyGuard` and the party-catalogue migration were not found on `main`: a grep of `apps/api/src` finds no `MoneyGuard`, and `PARTY_TYPES` in `tenancy-enums.ts` still lists the five old types. Both have been on `main` since.
 - **UV-5.** The deparsed text PostgreSQL gives for the policy body is not compared exactly, only searched for the three required tokens, because the deparsed `EXISTS` text depends on aliases. The behavioural matrix is the real proof.
 - **UV-6.** How the audit view filters CON entries (variations section on audit) is not changed here. The audit table has no `contract_id` column.
 

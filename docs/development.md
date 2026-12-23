@@ -369,7 +369,7 @@ The smoke test fails when:
 
 - the Neon role scripts (`infra/neon/*.sql`) fail when run, or re-run, by a database owner that is not a superuser;
 - `node migrate.mjs` in the API image cannot apply every migration;
-- the relay's login (`pm_relay`) cannot log in or read the outbox after the migrations (no relay process ships yet, so none is started);
+- the relay's login (`pm_relay`) cannot log in or read the outbox after the migrations (the shipped relay must also publish an outbox event);
 - the API image does not refuse to serve with the migrator's login, or with a login that merely inherits it;
 - the API or web image does not become healthy as an arbitrary non-root uid (group 0) with a read-only root filesystem and no capabilities;
 - `/api/health` or `/api/ready` through the web edge is not healthy, the app shell or its asset is not served, or a missing `/assets/` file is not a 404;
@@ -1171,7 +1171,24 @@ visit then redirects to Keycloak. Sign in with the **dev-only** realm
 user below, which exists only in the local `pm-dev` realm
 (`infra/docker/keycloak/import/pm-dev-realm.json`, imported on first Keycloak start).
 A local API needs `OIDC_CLIENT_ID=pm-web` and, as `OIDC_CLIENT_SECRET`, the
-development-only value of that client's `secret` field in the same file:
+development-only value of that client's `secret` field in the same file.
+
+Sign-in is switched on by setting any of `PUBLIC_ORIGIN`, `SESSION_VALKEY_URL`,
+`SESSION_LOCAL_KEK` or `AUTH_IP_PEPPER`. Then all seven variables below must be
+set, or the API refuses to start. The `OIDC_*` variables alone leave it off. It
+is mandatory outside the `local` profile and in production. Local examples:
+
+| Variable             | Local value                                                              |
+| -------------------- | ------------------------------------------------------------------------ |
+| `PUBLIC_ORIGIN`      | `http://127.0.0.1:5173`                                                  |
+| `OIDC_ISSUER_URL`    | `http://localhost:8080/realms/pm-dev`                                    |
+| `OIDC_CLIENT_ID`     | `pm-web`                                                                 |
+| `OIDC_CLIENT_SECRET` | the realm file's value, see above                                        |
+| `SESSION_VALKEY_URL` | `redis://127.0.0.1:6379` (the local `valkey` service)                    |
+| `AUTH_IP_PEPPER`     | any text of at least 16 characters                                       |
+| `SESSION_LOCAL_KEK`  | base64 of exactly 32 random bytes, for example `openssl rand -base64 32` |
+
+Plain `http` addresses are accepted only with `DEPLOYMENT_PROFILE=local`.
 
 | Realm    | Client                  | Username   | Password            |
 | -------- | ----------------------- | ---------- | ------------------- |

@@ -87,6 +87,8 @@ One `documents` sub-feature, **document generation**, produces every PDF, XLSX a
 
 Fonts are pinned by SHA-256 in the repo, their licence files live next to them in `third_party/fonts/`, and a CI check fails if a font file lacks its licence file. Chromium subsets the fonts it embeds in the PDF.
 
+Status, 2026-12-23: the fonts and their licence files are in `packages/doc-templates/fonts/`, not in `third_party/fonts/`.
+
 - **Missing glyphs are detected, not discovered by a customer.** Before rendering, a check compares every code point in the data against the bundled fonts' coverage. A gap logs `DOCGEN_GLYPH_MISSING` at `warn` with the job and field name, never the text, and the template's font stack falls back to the second bundled font.
 
 ### D3. Archival, integrity and signatures
