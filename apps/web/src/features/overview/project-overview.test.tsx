@@ -356,11 +356,10 @@ describe('project overview', () => {
 
   it('names_a_package_in_arabic_where_it_has_an_arabic_name_and_as_written_elsewhere', async () => {
     const overview = progress(3500);
-    const [concrete] = overview.packages;
-    const packages = [
-      { ...concrete!, nameAr: 'الهيكل الخرساني' },
-      { ...concrete!, wbsNodeId: id('0c002'), name: 'Blockwork' },
-    ];
+    const packages = overview.packages.flatMap((concrete) => [
+      { ...concrete, nameAr: 'الهيكل الخرساني' },
+      { ...concrete, wbsNodeId: id('0c002'), name: 'Blockwork' },
+    ]);
     await renderApp({
       path,
       language: 'ar',
