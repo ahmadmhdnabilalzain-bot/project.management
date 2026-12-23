@@ -219,11 +219,28 @@ describe('acceptInvitation', () => {
 
   it('gives the same answer for a malformed, unknown, used and expired token', async () => {
     const unknown = `${TENANT_A}.${'A'.repeat(SECRET_LENGTH)}`;
-
-    const errors = await Promise.all(
-      ['garbage', unknown].map((token) => failureOf(accept(A.user, newIdentity(), token))),
+    const redeemer = await service().createUser(contextA, { displayName: 'Used' });
+    const used = (await inviteUser(contextA, redeemer.id)).token;
+    await accept(redeemer.id, newIdentity(), used);
+    const sleeper = await service().createUser(contextA, { displayName: 'Expired' });
+    const expired = (await inviteUser(contextA, sleeper.id)).token;
+    await adminPool.query(
+      `update user_invitations
+          set created_at = now() - interval '2 days', expires_at = now() - interval '1 day'
+        where user_id = $1`,
+      [sleeper.id],
     );
 
+    const errors = await Promise.all(
+      [
+        [A.user, 'garbage'],
+        [A.user, unknown],
+        [redeemer.id, used],
+        [sleeper.id, expired],
+      ].map(([userId = '', token = '']) => failureOf(accept(userId, newIdentity(), token))),
+    );
+
+    expect(errors).toHaveLength(4);
     errors.forEach((error) => {
       expect(error).toMatchObject({
         rule: 'INVITATION_INVALID',

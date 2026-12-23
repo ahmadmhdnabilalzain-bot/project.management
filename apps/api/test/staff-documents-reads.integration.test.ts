@@ -42,7 +42,8 @@ describe('who reads the reference lists', () => {
     expect((await call('GET', '/document-types')).status).toBe(200);
     expect((await call('GET', '/requirements')).status).toBe(403);
     expect((await call('GET', '/staff-roles')).status).toBe(403);
-    expect((await call('GET', '/settings')).status).not.toBe(200);
+    // Not a reference list but a record of the company: a refused read is a 404.
+    expect((await call('GET', '/settings')).status).toBe(404);
   });
 
   it.each(['project_manager', 'hse_manager', 'hr_officer'] as const)(
@@ -55,7 +56,7 @@ describe('who reads the reference lists', () => {
     },
   );
 
-  it('refuses a person whose membership is not active', async () => {
+  it('refuses a person with no membership', async () => {
     session.principal = { ...guest([]), userId: TENANT };
 
     expect((await call('GET', '/document-types')).status).toBe(403);

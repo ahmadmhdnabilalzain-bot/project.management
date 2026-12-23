@@ -282,7 +282,7 @@ describe.each([
 
   it('shows_the_empty_my_work_inbox_on_home', async () => {
     await renderApp({ language });
-    const title = language === 'en' ? 'Nothing needs your action' : 'لا شيء يتطلب إجراءً منك';
+    const title = language === 'en' ? 'Nothing needs your action' : 'لا شيء يتطلب إجراءً منكم';
     expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument();
   });
 
