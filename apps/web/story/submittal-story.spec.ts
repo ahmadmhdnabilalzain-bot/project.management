@@ -19,8 +19,16 @@ async function givePassword(page: Page, person: Person) {
   await expect(page.locator('#password')).toBeVisible();
   const name = page.locator('#username');
   if ((await name.count()) > 0 && (await name.isEditable())) await name.fill(person);
-  await page.locator('#password').fill(PASSWORD);
-  await page.locator('#kc-login').click();
+  const field = page.locator('#password');
+  try {
+    await field.fill(PASSWORD);
+    await page.locator('#kc-login').click();
+    await expect(field).toBeHidden();
+  } catch {
+    // The report of a failure prints what a call was given and what a field holds.
+    await field.fill('').catch(() => undefined);
+    throw new Error(`The identity provider did not sign ${person} in.`);
+  }
 }
 
 /** A browser of their own for each person, signed in at the register. */
@@ -37,9 +45,15 @@ async function signIn(browser: Browser, person: Person): Promise<Page> {
   await givePassword(page, person);
   await expect(page.getByRole('heading', { level: 1, name: 'Submittals' })).toBeVisible();
   // One place in the menu is the current one.
-  const entry = (name: string) => page.getByRole('link', { name, exact: true }).first();
-  await expect(entry('Submittals')).toHaveAttribute('aria-current', 'page');
-  await expect(entry('Drawings')).not.toHaveAttribute('aria-current', 'page');
+  const menu = page.getByRole('navigation', { name: 'Main navigation' });
+  await expect(menu.getByRole('link', { name: 'Submittals' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await expect(menu.getByRole('link', { name: 'Drawings' })).not.toHaveAttribute(
+    'aria-current',
+    'page',
+  );
   expect(faults).toEqual([]);
   return page;
 }
@@ -127,8 +141,13 @@ async function signTheAnswer(
   if (reason) await page.getByRole('textbox', { name: /^Reason/ }).fill(reason);
   await page.getByRole('button', { name: 'Review and sign' }).click();
 
-  if (signedInAt !== undefined) {
-    const again = page.getByRole('dialog', { name: 'Confirm it’s you' });
+  // The product asks for a new sign-in whenever the last one is too old to sign with: always the
+  // first time here, and later only if the story took long enough.
+  const again = page.getByRole('dialog', { name: 'Confirm it’s you' });
+  const toSign = page.getByRole('dialog', { name: 'Sign your decision' });
+  await expect(again.or(toSign)).toBeVisible();
+  if (signedInAt !== undefined) await expect(again).toBeVisible();
+  if (await again.isVisible()) {
     await expect(again).toContainText('What you entered for it is kept.');
     await again.getByRole('button', { name: 'Continue to sign-in' }).click();
     await givePassword(page, 'story.engineer');
@@ -190,6 +209,9 @@ test('a consultant reviews, signs and returns, and the contractor sends a new re
     await manager.context().close();
   });
 
+  // GAP: the reviewer finds the submittal through a notice. The product writes the notice, but the
+  // web has no screen that shows one, so the story goes by the register. The same holds for the
+  // contractor learning of the return.
   await test.step('the consultant reads the file', async () => {
     await openFromRegister(engineer);
     await expect(
