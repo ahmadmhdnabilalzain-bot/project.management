@@ -17,7 +17,7 @@ EXITS = ((15000, 5900), (24500, 5900), (19750, 8000))
 
 def lighting(revision: str):
     sheet = start()
-    v = plan(sheet, "LIGHTING LAYOUT - TYPICAL FLOOR, L2 TO L10")
+    v = plan(sheet, "LIGHTING LAYOUT - TYPICAL FLOOR, L1 TO L10")
     for number, m, side, depth in apartments():
         # the same points as the reflected ceiling plan
         rooms = (((1900, 3900), (1900, depth - 1700)), ((5400, depth - 2200),), ((6000, 1300),), ((1500, 1400),))
@@ -62,7 +62,7 @@ def lighting(revision: str):
         ("Stairs", "150", "Sensor, 20 % standby"),
     ], row_h=7, size=2.1, title="DESIGN LEVELS")
     legend(c, 450, 195, ((key("LAMP", "E-LITE"), "Luminaire L1 or L2"), (key("LAMP-EM", "E-LITE"), "Emergency EM"), (key("EXIT", "E-LITE"), "Exit sign EX"), (key("SWITCH", "E-CONT"), "Switch"), (key("BOARD", "E-CONT"), "Apartment distribution board"), ("E-ELV-CABL", "Switched circuit, 3 x 1.5 mm2")))
-    head = Head("MEP-EL-101", ("LIGHTING LAYOUT", "TYPICAL FLOOR, L2 TO L10"), MEP_DESIGN, "MEP", "1:75", "06 MAY 2026", (
+    head = Head("MEP-EL-101", ("LIGHTING LAYOUT", "TYPICAL FLOOR, L1 TO L10"), MEP_DESIGN, "MEP", "1:75", "06 MAY 2026", (
         "Switches at 1200 mm above FFL, on the latch side of doors.",
         "Lighting circuits 1.5 mm2 copper, 10 A protection.",
         "Emergency luminaires on the central battery circuit.",
@@ -111,7 +111,7 @@ def small_power(revision: str):
         ("Distribution board, top", "1800"),
     ], row_h=7, size=2.1)
     legend(c, 450, 195, ((key("SOCKET", "E-CONT"), "Twin switched socket 13 A"), (key("BOARD", "E-CONT"), "Apartment distribution board"), (lambda cv, at: cv.rect(at[0] - 3, at[1] - 3, at[0] + 3, at[1] + 3, "E-CONT"), "Fixed appliance connection"), ("X-ARCH", "Architectural background")))
-    head = Head("MEP-EL-102", ("SMALL POWER LAYOUT", "TYPICAL FLOOR, L2 TO L10"), MEP_DESIGN, "MEP", "1:75", "06 MAY 2026", (
+    head = Head("MEP-EL-102", ("SMALL POWER LAYOUT", "TYPICAL FLOOR, L1 TO L10"), MEP_DESIGN, "MEP", "1:75", "06 MAY 2026", (
         "No socket within 3000 mm of a bath or shower.",
         "Sockets in kitchens at least 300 mm from the sink.",
         "All sockets to BS 1363 with shutters.",
@@ -167,7 +167,7 @@ def containment(revision: str):
         ("Riser, ELV", "Ladder 300", "Backbone cables"),
     ], row_h=7, size=2.1, title="CONTAINMENT SCHEDULE")
     legend(c, 550, 195, (("E-CONT", "Power tray and busbar"), ("E-ELV-CABL", "ELV tray and conduit"), (key("BOARD", "E-CONT"), "Distribution board")))
-    head = Head("MEP-EL-103", ("CABLE CONTAINMENT", "TYPICAL FLOOR"), MEP_SITE, "MEP", "1:75 / 1:10", "20 MAY 2026", (
+    head = Head("MEP-EL-103", ("CABLE CONTAINMENT", "TYPICAL FLOOR"), MEP_SITE, "MEP", "1:75 / 1:10", "03 DEC 2026", (
         "Power and ELV trays separated by at least 200 mm.",
         "Supports at 1200 mm centres; earth continuity at joints.",
         "Fire stop every penetration of a rated wall or slab.",

@@ -17,7 +17,7 @@ FIRE = "EMBERLINE FIRE PROTECTION LLC"
 PLUMBING = "BLUEWREN PLUMBING AND DRAINAGE LLC"
 # Floors and their finished levels in metres, as on ARC-GA-101.
 LEVELS = (("B1", -3.6), ("GF", 0.0)) + tuple((f"L{i}", i * 3.6) for i in range(1, 11)) + (("RF", 39.6),)
-TYPICAL = tuple(f"L{i}" for i in range(2, 11))  # residential floors, eight apartments each
+TYPICAL = tuple(f"L{i}" for i in range(1, 11))  # residential floors, eight apartments each
 
 
 @dataclass(frozen=True)

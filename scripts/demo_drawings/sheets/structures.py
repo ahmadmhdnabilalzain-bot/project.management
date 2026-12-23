@@ -65,7 +65,7 @@ def foundations(revision: str):
         ("Concrete", "C40/50, sulphate resisting"),
     ], row_h=7, size=2.1)
     legend(c, 360, 195, (("S-CONC", "Pile cap, raft and pile"), ("S-CONC-HIDN", "Tie beam"), (lambda cv, at: cv.circle(at, 2.5, "S-CONC"), "Bored pile 600")))
-    head = Head("STR-FD-101", ("FOUNDATION AND", "PILE PLAN"), STRUCTURE, "STRUCTURE", "1:75", "10 NOV 2025", (
+    head = Head("STR-FD-101", ("FOUNDATION AND", "PILE PLAN"), STRUCTURE, "STRUCTURE", "1:75", "15 JAN 2026", (
         "Read with the site investigation report.",
         "Pile positions within 75 mm, verticality 1 in 75.",
         "Cover to caps and raft 75 mm.",
@@ -124,7 +124,7 @@ def column_schedule(revision: str):
 
 def typical_slab(revision: str):
     sheet = start()
-    v = plan(sheet, "TYPICAL FLOOR SLAB REINFORCEMENT, L2 TO L10", grey=False)
+    v = plan(sheet, "TYPICAL FLOOR SLAB REINFORCEMENT, L1 TO L10", grey=False)
     v.rect(-150, -300, b.WIDTH + 150, b.DEPTH + 300, "S-CONC")
     for x, y in COLUMNS:
         column(v, (x, y), 300, 600)
@@ -164,7 +164,7 @@ def typical_slab(revision: str):
         kg = _mass(dia, number, length)
         total += kg
         rows.append((mark, f"T{dia}", str(number), str(length), f"{kg:,.0f}", where))
-    rows.append(("", "", "", "TOTAL", f"{total:,.0f}", f"{total / 1000:.1f} t a floor, {9 * total / 1000:.0f} t for nine floors"))
+    rows.append(("", "", "", "TOTAL", f"{total:,.0f}", f"{total / 1000:.1f} t a floor, {10 * total / 1000:.0f} t for ten floors"))
     c.table((30, 190), (16, 16, 20, 24, 36, 120), rows, row_h=7, size=2.1, title="BAR BENDING SCHEDULE - TYPICAL SLAB")
     c.table((300, 190), (50, 70), [
         ("SLAB DATA", ""),

@@ -200,7 +200,7 @@ documents:
     revision: 'A'
     status: 'shared'
     owner_company: 'mep-palmcool'
-    issued_day: -259
+    issued_day: -152
     register_only: true
     title_ar: 'اللوحة الرئيسية، الواجهة وجدول الأحمال'
     drawing_type: 'shop_drawing'
@@ -209,7 +209,7 @@ documents:
   - id: 'doc-mep-el-004-a'
     kind: 'drawing'
     number: 'MEP-EL-004'
-    title: 'Floor distribution board schedule, L2 to L10'
+    title: 'Floor distribution board schedule, L1 to L10'
     discipline: 'mep'
     revision: 'A'
     status: 'published'
@@ -270,7 +270,7 @@ documents:
     revision: 'B'
     status: 'shared'
     owner_company: 'mep-palmcool'
-    issued_day: -217
+    issued_day: -20
     register_only: true
     title_ar: 'مسارات حوامل الكابلات، الطابق المتكرر'
     drawing_type: 'shop_drawing'
@@ -298,7 +298,7 @@ documents:
     revision: 'A'
     status: 'shared'
     owner_company: 'nsc-sentinel-vision'
-    issued_day: -203
+    issued_day: -122
     register_only: true
     title_ar: 'البيانات والاتصال الداخلي والتحكم بالدخول'
     drawing_type: 'shop_drawing'
@@ -312,7 +312,7 @@ documents:
     revision: 'B'
     status: 'shared'
     owner_company: 'dom-emberline-fire'
-    issued_day: -203
+    issued_day: -22
     register_only: true
     title_ar: 'إنذار الحريق، المخطط الرأسي والتوزيع'
     drawing_type: 'shop_drawing'
@@ -340,7 +340,7 @@ documents:
     revision: 'B'
     status: 'shared'
     owner_company: 'dom-bluewren-plumbing'
-    issued_day: -224
+    issued_day: -6
     register_only: true
     title_ar: 'الحمام النموذجي، مسقط ومنظور'
     drawing_type: 'shop_drawing'
@@ -354,7 +354,7 @@ documents:
     revision: 'A'
     status: 'shared'
     owner_company: 'dom-bluewren-plumbing'
-    issued_day: -280
+    issued_day: -252
     register_only: true
     title_ar: 'غرفة المضخات والخزان الأرضي'
     drawing_type: 'shop_drawing'
@@ -424,7 +424,7 @@ documents:
     revision: 'B'
     status: 'shared'
     owner_company: 'mep-palmcool'
-    issued_day: -224
+    issued_day: -19
     register_only: true
     title_ar: 'توزيع معدات السطح'
     drawing_type: 'shop_drawing'
@@ -452,7 +452,7 @@ documents:
     revision: 'B'
     status: 'shared'
     owner_company: 'dom-emberline-fire'
-    issued_day: -217
+    issued_day: -15
     register_only: true
     title_ar: 'توزيع رشاشات الحريق، الطابق المتكرر'
     drawing_type: 'shop_drawing'
@@ -480,7 +480,7 @@ documents:
     revision: 'A'
     status: 'shared'
     owner_company: 'dom-emberline-fire'
-    issued_day: -245
+    issued_day: -202
     register_only: true
     title_ar: 'غرفة مضخات الحريق'
     drawing_type: 'shop_drawing'
@@ -494,7 +494,7 @@ documents:
     revision: 'B'
     status: 'published'
     owner_company: 'struct-ridgeline'
-    issued_day: -408
+    issued_day: -342
     register_only: true
     title_ar: 'مسقط الأساسات والخوازيق'
     drawing_type: 'ifc'
@@ -767,7 +767,7 @@ documents:
     revision: 'A'
     status: 'archived'
     owner_company: 'mep-palmcool'
-    issued_day: -238
+    issued_day: -41
     superseded_by: 'doc-mep-el-103-b'
     register_only: true
     title_ar: 'مسارات حوامل الكابلات، الطابق المتكرر'
@@ -781,7 +781,7 @@ documents:
     revision: 'A'
     status: 'archived'
     owner_company: 'dom-emberline-fire'
-    issued_day: -224
+    issued_day: -43
     superseded_by: 'doc-elv-fa-301-b'
     register_only: true
     title_ar: 'إنذار الحريق، المخطط الرأسي والتوزيع'
@@ -809,7 +809,7 @@ documents:
     revision: 'A'
     status: 'archived'
     owner_company: 'dom-bluewren-plumbing'
-    issued_day: -245
+    issued_day: -27
     superseded_by: 'doc-mep-pl-101-b'
     register_only: true
     title_ar: 'الحمام النموذجي، مسقط ومنظور'
@@ -837,7 +837,7 @@ documents:
     revision: 'A'
     status: 'archived'
     owner_company: 'mep-palmcool'
-    issued_day: -245
+    issued_day: -40
     superseded_by: 'doc-mep-ac-002-b'
     register_only: true
     title_ar: 'توزيع معدات السطح'
@@ -851,7 +851,7 @@ documents:
     revision: 'A'
     status: 'archived'
     owner_company: 'dom-emberline-fire'
-    issued_day: -238
+    issued_day: -36
     superseded_by: 'doc-mep-ff-101-b'
     register_only: true
     title_ar: 'توزيع رشاشات الحريق، الطابق المتكرر'
@@ -865,7 +865,7 @@ documents:
     revision: 'A'
     status: 'archived'
     owner_company: 'struct-ridgeline'
-    issued_day: -429
+    issued_day: -363
     superseded_by: 'doc-str-fd-101-b'
     register_only: true
     title_ar: 'مسقط الأساسات والخوازيق'
@@ -1055,6 +1055,7 @@ submittals:
     revision: 0
     comment_actions: []
     resubmission_blocked: false
+    review_comment: 'Rejected: the membrane offered is a single 1.5 mm PVC sheet. The specification asks for two layers of torch-applied SBS, 4 mm each, tested against water pressure below ground, and no such test is given.'
   - id: 'sub-012'
     number: 'SUB-LH-MAS-001'
     kind: 'MAS'
@@ -1111,6 +1112,10 @@ submittals:
     revision: 0
     comment_actions: []
     resubmission_blocked: false
+  # The planted mistake: revision A of ARC-SD-501 shows an 800 mm hinged door D3 where the door
+  # schedule ARC-SC-601, issued in June, already has a 1000 mm sliding door. The consultant's
+  # comment says so: "D3 is contrary to the door schedule ARC-SC-601 and to the Dubai Building
+  # Code table B.7".
   # The first demo story: the consultant reviews this shop drawing and finds the door of the
   # accessible toilet (apps/api/demo-files/drawings).
   - id: 'sub-016'
@@ -1129,7 +1134,7 @@ submittals:
     resubmission_blocked: false
   # The rest of the submittals, loaded by the showcase loader and not by the module seeds.
   - id: 'sub-017'
-    number: 'SUB-LH-MAS-002'
+    number: 'SUB-LH-MAS-STR-001'
     kind: 'MAS'
     title: 'Ready-mix concrete C40/50 mix design'
     status: 'closed_approved'
@@ -1149,7 +1154,7 @@ submittals:
     answered_day: -311
     review_comment: 'Approved. Trial mix cube results at 28 days are above target.'
   - id: 'sub-018'
-    number: 'SUB-LH-MAS-004'
+    number: 'SUB-LH-MAS-ARC-003'
     kind: 'MAS'
     title: 'Concrete blocks, 200 and 100 mm'
     status: 'closed_approved'
@@ -1169,7 +1174,7 @@ submittals:
     answered_day: -31
     review_comment: 'Approved.'
   - id: 'sub-019'
-    number: 'SUB-LH-MAS-009'
+    number: 'SUB-LH-MAS-ARC-005'
     kind: 'MAS'
     title: 'Porcelain floor tiles 600 x 600'
     status: 'closed_approved'
@@ -1189,7 +1194,7 @@ submittals:
     answered_day: -7
     review_comment: 'Approved against sample SP-04.'
   - id: 'sub-020'
-    number: 'SUB-LH-MAS-010'
+    number: 'SUB-LH-MAS-MEP-002'
     kind: 'MAS'
     title: 'PPR water pipes and fittings'
     status: 'review_a'
@@ -1209,7 +1214,7 @@ submittals:
     answered_day: -5
     review_comment: 'Approved.'
   - id: 'sub-021'
-    number: 'SUB-LH-MAS-011'
+    number: 'SUB-LH-MAS-ARC-006'
     kind: 'MAS'
     title: 'Gypsum board partition system'
     status: 'review_b'
@@ -1232,7 +1237,7 @@ submittals:
     answered_day: -8
     review_comment: 'Approved with comments.'
   - id: 'sub-022'
-    number: 'SUB-LH-MAS-012'
+    number: 'SUB-LH-MAS-MEP-003'
     kind: 'MAS'
     title: 'Low smoke zero halogen cables'
     status: 'review_d'
@@ -1252,7 +1257,7 @@ submittals:
     answered_day: -7
     review_comment: 'Rejected: the cable offered is PVC sheathed (BS 6004). The specification requires LSZH sheathing to BS 7211 in all escape routes.'
   - id: 'sub-023'
-    number: 'SUB-LH-MAS-013'
+    number: 'SUB-LH-MAS-ARC-007'
     kind: 'MAS'
     title: 'Engineered oak flooring'
     status: 'review_c'
@@ -1272,7 +1277,7 @@ submittals:
     answered_day: -6
     review_comment: 'Revise: the veneer is 2 mm, the specification asks for 3 mm, and no moisture content certificate is given.'
   - id: 'sub-024'
-    number: 'SUB-LH-MAS-014'
+    number: 'SUB-LH-MAS-MEP-004'
     kind: 'MAS'
     title: 'Isolating valves and strainers'
     status: 'returned_incomplete'
@@ -1292,7 +1297,7 @@ submittals:
     answered_day: -5
     review_comment: 'Returned: the pressure rating certificate and the manufacturer details are missing.'
   - id: 'sub-025'
-    number: 'SUB-LH-MAS-021'
+    number: 'SUB-LH-MAS-MEP-005'
     kind: 'MAS'
     title: 'Floor distribution boards, form 2'
     status: 'submitted'
@@ -1310,7 +1315,7 @@ submittals:
     discipline: 'MEP'
     sheet: null
   - id: 'sub-026'
-    number: 'SUB-LH-MAS-022'
+    number: 'SUB-LH-MAS-ARC-008'
     kind: 'MAS'
     title: 'Intumescent paint for steelwork'
     status: 'draft'
@@ -1328,7 +1333,7 @@ submittals:
     discipline: 'ARC'
     sheet: null
   - id: 'sub-027'
-    number: 'SUB-LH-MAS-023'
+    number: 'SUB-LH-MAS-ARC-002'
     kind: 'MAS'
     title: 'External ceramic rainscreen panels'
     status: 'in_review'
@@ -1348,11 +1353,11 @@ submittals:
     superseded_revisions:
       - revision: 0
         review_code: 'C'
-        submitted_day: -50
-        answered_day: -40
+        submitted_day: -44
+        answered_day: -34
         comment: 'Revise: the fire classification report is for a different panel thickness.'
   - id: 'sub-028'
-    number: 'SUB-LH-MAS-024'
+    number: 'SUB-LH-MAS-ARC-001'
     kind: 'MAS'
     title: 'Bathroom waterproofing system'
     status: 'closed_approved'
@@ -1374,11 +1379,11 @@ submittals:
     superseded_revisions:
       - revision: 0
         review_code: 'C'
-        submitted_day: -59
-        answered_day: -49
-        comment: 'Revise: the reviewer asked for further information on the first issue.'
+        submitted_day: -53
+        answered_day: -43
+        comment: 'Revise: the membrane data sheet gives no crack bridging value and the upstand height at the shower is not stated.'
   - id: 'sub-029'
-    number: 'SUB-LH-MAS-025'
+    number: 'SUB-LH-MAS-MEP-001'
     kind: 'MAS'
     title: 'Duct insulation, mineral wool'
     status: 'b_acknowledged'
@@ -1400,11 +1405,11 @@ submittals:
     superseded_revisions:
       - revision: 0
         review_code: 'C'
-        submitted_day: -52
-        answered_day: -42
-        comment: 'Revise: the reviewer asked for further information on the first issue.'
+        submitted_day: -46
+        answered_day: -36
+        comment: 'Revise: 25 mm thickness is offered where the specification asks for 40 mm on supply ducts outside the ceiling void.'
   - id: 'sub-030'
-    number: 'SUB-LH-MAS-026'
+    number: 'SUB-LH-MAS-ARC-004'
     kind: 'MAS'
     title: 'Fire stopping sealants and collars'
     status: 'in_review'
@@ -1424,11 +1429,11 @@ submittals:
     superseded_revisions:
       - revision: 0
         review_code: 'C'
-        submitted_day: -45
-        answered_day: -35
+        submitted_day: -39
+        answered_day: -29
         comment: 'Revise: submit tested details for each service penetration type.'
   - id: 'sub-031'
-    number: 'SUB-LH-SD-013'
+    number: 'SUB-LH-SD-STR-001'
     kind: 'shop_drawing'
     title: 'Foundation and pile plan'
     status: 'closed_approved'
@@ -1436,8 +1441,8 @@ submittals:
     contractor_company: 'gc-ironbark'
     subcontractor_company: null
     reviewer_company: 'struct-ridgeline'
-    submitted_day: -370
-    required_on_site_day: -340
+    submitted_day: -340
+    required_on_site_day: -310
     revision: 1
     comment_actions: []
     resubmission_blocked: false
@@ -1445,16 +1450,16 @@ submittals:
     title_ar: 'مسقط الأساسات والخوازيق'
     discipline: 'STR'
     sheet: 'STR-FD-101-B'
-    answered_day: -361
+    answered_day: -331
     review_comment: 'Approved.'
     superseded_revisions:
       - revision: 0
         review_code: 'C'
-        submitted_day: -394
-        answered_day: -384
-        comment: 'Revise: the reviewer asked for further information on the first issue.'
+        submitted_day: -358
+        answered_day: -348
+        comment: 'Revise: the piles under grid C3 are not dimensioned and the cut-off level differs from the column schedule.'
   - id: 'sub-032'
-    number: 'SUB-LH-SD-001'
+    number: 'SUB-LH-SD-MEP-001'
     kind: 'shop_drawing'
     title: 'Water pump room and ground tank'
     status: 'closed_approved'
@@ -1474,7 +1479,7 @@ submittals:
     answered_day: -241
     review_comment: 'Approved.'
   - id: 'sub-033'
-    number: 'SUB-LH-SD-002'
+    number: 'SUB-LH-SD-MEP-002'
     kind: 'shop_drawing'
     title: 'Fire pump room'
     status: 'closed_approved'
@@ -1494,7 +1499,7 @@ submittals:
     answered_day: -191
     review_comment: 'Approved.'
   - id: 'sub-034'
-    number: 'SUB-LH-SD-003'
+    number: 'SUB-LH-SD-MEP-003'
     kind: 'shop_drawing'
     title: 'Main distribution board, elevation and schedule'
     status: 'closed_approved'
@@ -1514,7 +1519,7 @@ submittals:
     answered_day: -141
     review_comment: 'Approved. Confirm the busbar rating with the utility before manufacture.'
   - id: 'sub-035'
-    number: 'SUB-LH-SD-005'
+    number: 'SUB-LH-SD-MEP-004'
     kind: 'shop_drawing'
     title: 'Data, intercom and access control'
     status: 'review_b'
@@ -1537,7 +1542,7 @@ submittals:
     answered_day: -111
     review_comment: 'Approved with comments.'
   - id: 'sub-036'
-    number: 'SUB-LH-SD-014'
+    number: 'SUB-LH-SD-MEP-006'
     kind: 'shop_drawing'
     title: 'Fire alarm riser and layout'
     status: 'in_review'
@@ -1557,11 +1562,11 @@ submittals:
     superseded_revisions:
       - revision: 0
         review_code: 'C'
-        submitted_day: -44
-        answered_day: -34
+        submitted_day: -38
+        answered_day: -28
         comment: 'Revise: the sounder level in the bedrooms is not shown.'
   - id: 'sub-037'
-    number: 'SUB-LH-SD-015'
+    number: 'SUB-LH-SD-MEP-007'
     kind: 'shop_drawing'
     title: 'Cable containment, typical floor'
     status: 'review_c'
@@ -1583,11 +1588,11 @@ submittals:
     superseded_revisions:
       - revision: 0
         review_code: 'C'
-        submitted_day: -42
-        answered_day: -32
-        comment: 'Revise: the reviewer asked for further information on the first issue.'
+        submitted_day: -36
+        answered_day: -26
+        comment: 'Revise: the data and power trays share one route in the corridor without the 200 mm separation.'
   - id: 'sub-038'
-    number: 'SUB-LH-SD-016'
+    number: 'SUB-LH-SD-MEP-008'
     kind: 'shop_drawing'
     title: 'Roof plant layout'
     status: 'in_review'
@@ -1607,11 +1612,11 @@ submittals:
     superseded_revisions:
       - revision: 0
         review_code: 'C'
-        submitted_day: -41
-        answered_day: -31
+        submitted_day: -35
+        answered_day: -25
         comment: 'Revise: show the structural plinths and the access space of each chiller.'
   - id: 'sub-039'
-    number: 'SUB-LH-SD-017'
+    number: 'SUB-LH-SD-MEP-009'
     kind: 'shop_drawing'
     title: 'Sprinkler layout, typical floor'
     status: 'review_b'
@@ -1639,11 +1644,11 @@ submittals:
     superseded_revisions:
       - revision: 0
         review_code: 'C'
-        submitted_day: -37
-        answered_day: -27
-        comment: 'Revise: the reviewer asked for further information on the first issue.'
+        submitted_day: -31
+        answered_day: -21
+        comment: 'Revise: two bedrooms in each flat have one head over 21 m2; add heads or move them.'
   - id: 'sub-040'
-    number: 'SUB-LH-SD-018'
+    number: 'SUB-LH-SD-MEP-010'
     kind: 'shop_drawing'
     title: 'Typical bathroom, plan and isometric'
     status: 'in_review'
@@ -1663,11 +1668,11 @@ submittals:
     superseded_revisions:
       - revision: 0
         review_code: 'C'
-        submitted_day: -28
-        answered_day: -18
+        submitted_day: -22
+        answered_day: -12
         comment: 'Revise: the floor trap is missing at the shower.'
   - id: 'sub-041'
-    number: 'SUB-LH-SD-011'
+    number: 'SUB-LH-SD-ARC-003'
     kind: 'shop_drawing'
     title: 'Curtain wall unit assembly details'
     status: 'contractor_check'
@@ -1685,7 +1690,7 @@ submittals:
     discipline: 'ARC'
     sheet: null
   - id: 'sub-042'
-    number: 'SUB-LH-SD-019'
+    number: 'SUB-LH-SD-ARC-005'
     kind: 'shop_drawing'
     title: 'Apartment kitchen joinery'
     status: 'draft'
@@ -1703,7 +1708,7 @@ submittals:
     discipline: 'ARC'
     sheet: null
   - id: 'sub-043'
-    number: 'SUB-LH-SD-012'
+    number: 'SUB-LH-SD-ARC-004'
     kind: 'shop_drawing'
     title: 'Lift car and landing door details'
     status: 'submitted'
@@ -1721,7 +1726,7 @@ submittals:
     discipline: 'ARC'
     sheet: null
   - id: 'sub-044'
-    number: 'SUB-LH-SD-020'
+    number: 'SUB-LH-SD-ARC-001'
     kind: 'shop_drawing'
     title: 'Stair handrails and balustrades'
     status: 'review_d'
@@ -1743,11 +1748,11 @@ submittals:
     superseded_revisions:
       - revision: 0
         review_code: 'C'
-        submitted_day: -48
-        answered_day: -38
-        comment: 'Revise: the reviewer asked for further information on the first issue.'
+        submitted_day: -42
+        answered_day: -32
+        comment: 'Revise: the handrail does not continue across the landing and no fixing detail into the core wall is given.'
   - id: 'sub-045'
-    number: 'SUB-LH-SD-021'
+    number: 'SUB-LH-SD-MEP-005'
     kind: 'shop_drawing'
     title: 'Podium drainage and manholes'
     status: 'closed_approved'
@@ -1769,11 +1774,11 @@ submittals:
     superseded_revisions:
       - revision: 0
         review_code: 'C'
-        submitted_day: -114
-        answered_day: -104
-        comment: 'Revise: the reviewer asked for further information on the first issue.'
+        submitted_day: -108
+        answered_day: -98
+        comment: 'Revise: the invert level of MH2 is higher than the pipe that enters it.'
   - id: 'sub-046'
-    number: 'SUB-LH-SD-022'
+    number: 'SUB-LH-SD-ARC-002'
     kind: 'shop_drawing'
     title: 'Roof waterproofing details'
     status: 'returned_incomplete'
@@ -1795,9 +1800,9 @@ submittals:
     superseded_revisions:
       - revision: 0
         review_code: 'C'
-        submitted_day: -29
-        answered_day: -19
-        comment: 'Revise: the reviewer asked for further information on the first issue.'
+        submitted_day: -23
+        answered_day: -13
+        comment: 'Revise: the membrane stops at the parapet coping; take it over the upstand and show the metal flashing.'
   - id: 'sub-047'
     number: 'SUB-LH-MS-002'
     kind: 'MS'

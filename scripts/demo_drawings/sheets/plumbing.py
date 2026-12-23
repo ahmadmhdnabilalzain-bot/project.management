@@ -5,13 +5,19 @@ from __future__ import annotations
 import math
 
 import building as b
+import loads
 from kit import MEP_DESIGN, PLUMBING, LEVELS, TYPICAL, Head, box, check_valve, finish, floor_lines, key, legend, plan, pump, start, tank, valve
 
-PEOPLE = 72 * 2.5  # residents: apartments times persons each
+PEOPLE = loads.APARTMENTS * 2.5  # residents: apartments times persons each
 LITRES = 200  # per person per day
 DAILY_M3 = PEOPLE * LITRES / 1000
 FLOORS = LEVELS
 CW, HW, SOIL, WASTE, VENT = "M-PIPE-CHWS", "M-PIPE-CHWR", "E-CONT", "M-PIPE-CDRN", "A-HIDDEN"
+
+
+def water_riser_dn(index: int) -> int:
+    """The cold water riser just above the `index`th floor from the bottom, fed from the roof."""
+    return 32 if index < 3 else 40 if index < 6 else 50 if index < 8 else 65
 
 
 def water_riser(revision: str):
@@ -40,23 +46,25 @@ def water_riser(revision: str):
     box(c, 450, ys["RF"] + 34, 30, 12, "PRESSURE", "VESSEL 300 L", size=1.7)
     c.line((450, ys["RF"] + 28), (450, ys["RF"] + 19), CW)
     riser_x = 470
-    c.line((riser_x, ys["RF"] + 19), (riser_x, ys["L2"] + 20), CW)
+    c.line((riser_x, ys["RF"] + 19), (riser_x, ys["L1"] + 20), CW)
     for index, name in enumerate(TYPICAL):
         y = ys[name] + 20
-        size = "DN50" if index > 5 else "DN40" if index > 2 else "DN32"
         c.line((riser_x, y), (riser_x + 140, y), CW)
         valve(c, (riser_x + 12, y))
         box(c, riser_x + 34, y, 22, 8, "METERS", "8 No.", size=1.5)
-        c.text((riser_x + 2, y + 4), size, 1.8)
+        # equal floors, equal branches; the riser above a floor carries that floor and all below
+        c.text((riser_x + 17, y + 4), "DN40", 1.8)
+        c.text((riser_x - 3, y + 16), f"DN{water_riser_dn(index)}", 1.8, "MR")
         for k in range(8):
             x = riser_x + 56 + k * 11
-            c.line((x, y), (x, y - 7), CW)
-            c.circle((x + 4, y - 9), 2.6, "M-EQPM")
-            c.line((x, y - 7), (x + 1.4, y - 7.8), CW)
-            c.line((x + 4, y - 11.6), (x + 4, y - 14), HW)
-        c.text((riser_x + 146, y), "to apartments 01-08", 1.7)
+            c.line((x, y), (x, y - 6), CW)
+            c.rect(x - 2, y - 12, x + 5, y - 6, "M-EQPM")
+            c.text((x + 1.5, y - 9), "WH", 1.3, "MC")
+            c.line((x + 1.5, y - 12), (x + 1.5, y - 16), HW)
+        c.text((riser_x + 146, y), "cold to apartments 01-08", 1.7)
+        c.text((riser_x + 146, y - 12), "hot from each heater", 1.7)
         if index < 2:
-            box(c, riser_x - 16, y - 7, 12, 8, "PRV", size=1.6, layer="M-EQPM")
+            box(c, riser_x + 19.5, y, 6, 6, "PRV", size=1.1, layer="M-EQPM")
     c.table((30, 92), (80, 60), [
         ("DESIGN DATA", ""),
         ("Residents", f"{PEOPLE:.0f}"),
@@ -69,7 +77,7 @@ def water_riser(revision: str):
         ("Cold water, mains and risers", "PP-R PN20"),
         ("Hot water, in apartments", "PP-R PN20, insulated 19 mm"),
         ("Water heater", "80 L electric, one per apartment"),
-        ("Pressure reducing valves", "L2 and L3, set at 4 bar"),
+        ("Pressure reducing valves", "L1 and L2, set at 4 bar"),
     ], row_h=6.5, size=2.1)
     legend(c, 380, 90, ((CW, "Cold water"), (HW, "Hot water"), (lambda cv, at: valve(cv, at), "Isolating valve"), (lambda cv, at: check_valve(cv, at), "Non-return valve"), (lambda cv, at: pump(cv, at, r=3), "Pump")), step=9)
     head = Head("MEP-PL-001", ("COLD AND HOT WATER", "RISER DIAGRAM"), MEP_DESIGN, "MEP", "NTS", "11 MAR 2026", (
@@ -170,7 +178,7 @@ def bathroom(revision: str):
         ("WC cistern supply", "1000"),
     ], row_h=7, size=2.2)
     legend(c, 390, 130, ((CW, "Cold water"), (HW, "Hot water"), (SOIL, "Soil"), (WASTE, "Waste"), (VENT, "Vent")))
-    head = Head("MEP-PL-101", ("TYPICAL BATHROOM", "PLAN AND ISOMETRIC"), PLUMBING, "MEP", "1:20", "13 MAY 2026", (
+    head = Head("MEP-PL-101", ("TYPICAL BATHROOM", "PLAN AND ISOMETRIC"), PLUMBING, "MEP", "1:20", "17 DEC 2026", (
         "Waterproofing and flood test before tiling.",
         "Falls: soil 1:40, waste 1:40, to the stack.",
         "Isolating valve on cold and hot at the bathroom entry.",
@@ -233,7 +241,7 @@ def pump_room(revision: str):
         ("Alarms to the BMS", "Low level, high level, pump fault, flood"),
     ], row_h=7, size=2.1)
     legend(c, 30, 160, ((CW, "Water pipe"), (WASTE, "Drain to sump"), ("M-EQPM", "Tank and pump"), ("A-HIDDEN", "Access hatch or sump"), ("A-WALL", "Wall")))
-    head = Head("MEP-PL-002", ("WATER PUMP ROOM", "AND GROUND TANK"), PLUMBING, "MEP", "1:50", "18 MAR 2026", (
+    head = Head("MEP-PL-002", ("WATER PUMP ROOM", "AND GROUND TANK"), PLUMBING, "MEP", "1:50", "15 APR 2026", (
         "Tank walls independent of the building structure where they hold drinking water.",
         "Two cells so that one can be cleaned in service.",
         "Pumps on inertia bases with flexible connections.",
@@ -250,8 +258,8 @@ def drainage_riser(revision: str):
     for stack in range(8):
         x = 110 + stack * 68
         c.line((x, ys["GF"] - 12), (x, ys["RF"] + 14), SOIL, 70)
-        c.line((x + 18, ys["L2"]), (x + 18, ys["RF"] + 14), WASTE, 50)
-        c.line((x + 9, ys["L2"] + 4), (x + 9, ys["RF"] + 8), VENT)
+        c.line((x + 18, ys["L1"]), (x + 18, ys["RF"] + 14), WASTE, 50)
+        c.line((x + 9, ys["L1"] + 4), (x + 9, ys["RF"] + 8), VENT)
         c.line((x, ys["RF"] + 8), (x + 9, ys["RF"] + 8), VENT)
         for cap in (x, x + 18):
             c.pline([(cap - 3, ys["RF"] + 14), (cap, ys["RF"] + 18), (cap + 3, ys["RF"] + 14)], "M-EQPM")
