@@ -102,6 +102,7 @@ async function runJob(orphanSweep: SweepMode, from: Database = database): Promis
     database: from,
     storage: new S3ObjectStorage({ ...minio.config, ...identity, upload: identity }),
     orphanSweep,
+    timers: { unavailable: 'not part of this job' },
     logger: recordingLogger(),
   });
   if (!('run' in plan)) {

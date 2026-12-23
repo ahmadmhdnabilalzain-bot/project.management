@@ -3,6 +3,7 @@ import { diffDays, type IsoDate, toEpochDay } from './dates.js';
 import { inputInvalid } from './errors.js';
 import { assertIntInRange, mulDivRound } from './int.js';
 import { PPM_FULL } from './leaf-methods.js';
+import { indexWorkingDays, type WorkingDayCount } from './working-day-index.js';
 
 export interface CurvePoint {
   readonly date: IsoDate;
@@ -57,6 +58,16 @@ export function linearPlannedPpm(
   plannedFinish: IsoDate,
   asOf: IsoDate,
 ): number {
+  const count: WorkingDayCount = (from, to) => countWorkingDays(calendar, from, to);
+  return linearPpm(count, plannedStart, plannedFinish, asOf);
+}
+
+function linearPpm(
+  count: WorkingDayCount,
+  plannedStart: IsoDate,
+  plannedFinish: IsoDate,
+  asOf: IsoDate,
+): number {
   // The comparisons below are string comparisons, which only order well-formed dates.
   toEpochDay(plannedStart);
   toEpochDay(plannedFinish);
@@ -66,13 +77,42 @@ export function linearPlannedPpm(
   }
   if (asOf < plannedStart) return 0;
   if (asOf >= plannedFinish) return PPM_FULL;
-  const total = countWorkingDays(calendar, plannedStart, plannedFinish);
+  const total = count(plannedStart, plannedFinish);
   if (total === 0) return 0;
-  return mulDivRound(countWorkingDays(calendar, plannedStart, asOf), PPM_FULL, total);
+  return mulDivRound(count(plannedStart, asOf), PPM_FULL, total);
 }
 
 export function plannedPpmAt(plan: LeafPlan, calendar: WorkCalendar, asOf: IsoDate): number {
   return plan.kind === 'override'
     ? overrideCurvePpm(plan.points, asOf)
     : linearPlannedPpm(calendar, plan.plannedStart, plan.plannedFinish, asOf);
+}
+
+/**
+ * `plannedPpmAt` for many nodes at once. The working days are counted once, from the earliest
+ * start to the latest finish, and each linear plan looks its two counts up: the cost is the
+ * length of that range plus the number of nodes, not their product.
+ */
+export function plannedPpmByNode(
+  plans: ReadonlyMap<string, LeafPlan>,
+  calendar: WorkCalendar,
+  asOf: IsoDate,
+): Map<string, number> {
+  let first: IsoDate | undefined;
+  let last: IsoDate | undefined;
+  for (const plan of plans.values()) {
+    if (plan.kind !== 'linear') continue;
+    if (first === undefined || plan.plannedStart < first) first = plan.plannedStart;
+    if (last === undefined || plan.plannedFinish > last) last = plan.plannedFinish;
+  }
+  const count =
+    first === undefined || last === undefined ? undefined : indexWorkingDays(calendar, first, last);
+  return new Map(
+    [...plans].map(([id, plan]) => {
+      if (plan.kind === 'override') return [id, overrideCurvePpm(plan.points, asOf)];
+      // Unreachable: a linear plan always gives the index its range.
+      if (count === undefined) throw inputInvalid('plans', 'have no indexed range');
+      return [id, linearPpm(count, plan.plannedStart, plan.plannedFinish, asOf)];
+    }),
+  );
 }

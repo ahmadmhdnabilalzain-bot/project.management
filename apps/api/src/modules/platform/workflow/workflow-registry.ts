@@ -44,6 +44,11 @@ export class WorkflowRegistry implements ModuleRegistry, AssigneeResolver {
     this.registrations.set(recordType, registration);
   }
 
+  /** The declared record types whose module is switched off: the engine refuses them. */
+  switchedOffRecordTypes(): readonly string[] {
+    return this.declared.filter((recordType) => !this.isEnabled(recordType));
+  }
+
   get isEmpty(): boolean {
     return this.registrations.size === 0;
   }

@@ -17,6 +17,7 @@ const VALKEY_PORT = 6379;
 export const DEV_PASSWORDS = {
   pm_migrator: 'pm_migrator_dev',
   pm_app: 'pm_app_dev',
+  pm_timer: 'pm_timer_dev',
   pm_relay: 'pm_relay_dev',
   pm_attachment_sweeper: 'pm_attachment_sweeper_dev',
 } as const;

@@ -190,6 +190,7 @@ export function build(
     outbox,
     audit,
     clock: { now: () => T0 },
+    timerTime: () => Promise.resolve(T0),
     newId: (() => {
       let n = 100;
       return () => `00000000-0000-4000-8000-${String((n += 1)).padStart(12, '0')}`;

@@ -20,6 +20,8 @@ const LEASE_EXPIRED = 'LEASE_EXPIRED';
 const JOB_NOT_FOUND = 'JOB_NOT_FOUND';
 const JOB_NOT_CLAIMABLE = 'JOB_NOT_CLAIMABLE';
 const EFFECT_TIMEOUT = 'EFFECT_TIMEOUT';
+/** The codes the runner itself writes on a job, beside those the effect throws. */
+export const RUNNER_JOB_CODES = [LEASE_EXPIRED, EFFECT_TIMEOUT] as const;
 
 type EffectOutcome = 'applied' | 'duplicate' | 'tenant_gone';
 

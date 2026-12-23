@@ -714,7 +714,8 @@ export DEPLOYMENT_PROFILE=local S3_ENDPOINT=http://localhost:9000 \
 ```
 
 For the worker, use `S3_ACCESS_KEY_ID=pm_sweep_dev S3_SECRET_ACCESS_KEY=minio_sweep_dev_password`
-and leave the upload pair unset.
+and leave the upload pair unset. The document jobs use
+`S3_DOCUMENT_ACCESS_KEY_ID=pm_document_dev S3_DOCUMENT_SECRET_ACCESS_KEY=minio_document_dev_password`.
 
 **Implementation notes** (decisions and deferrals):
 
@@ -1070,11 +1071,15 @@ process reads only its own settings:
 | `EVENTS_SIGNING_KEY_ID`, `EVENTS_SIGNING_PRIVATE_KEY`   | relay   | required       | Ed25519 key id and base64 PKCS#8 DER private key. A worker that holds the key refuses to start.     |
 | `DATABASE_URL`                                          | worker  | required       | Login `pm_app`.                                                                                     |
 | `EVENTS_VERIFY_PUBLIC_KEYS`                             | worker  | required       | `keyId:base64` SPKI DER public keys, comma separated: the active key and every one not yet retired. |
+| `WORKFLOW_TIMERS`                                       | worker  | `on`           | `off` fires no reminder, due date or escalation; use it after a database restore (runbook).         |
+| `WORKFLOW_TIMER_DATABASE_URL`                           | worker  | required       | Login `pm_timer`, only while the timers are on. In `local`, unset leaves the job unscheduled.       |
+| `WORKFLOW_DEEMED_WITHHOLD_BEFORE`                       | worker  | unset          | ISO 8601 with offset. Deemed outcomes that fell due before it are withheld; set after a restore.    |
 | `EVENTS_RELAY_HEALTH_PORT`, `EVENTS_WORKER_HEALTH_PORT` | each    | `3001`, `3002` | `GET /healthz` and `GET /readyz`. No other route.                                                   |
 | `SHUTDOWN_TIMEOUT_MS`                                   | both    | `25000`        | Upper bound of a graceful stop on `SIGTERM`.                                                        |
 | `ATTACHMENT_ORPHAN_SWEEP`                               | worker  | `dry-run`      | `delete`, `dry-run` or `off`.                                                                       |
 | `S3_REGION`, `S3_BUCKET`                                | worker  | required       | The store, as for the API; also `S3_ENDPOINT`, `S3_FORCE_PATH_STYLE`. Not needed in `local`.        |
 | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`              | worker  | required       | The sweep identity (`infra/storage/sweep-policy.json`). The upload pair is refused.                 |
+| `S3_DOCUMENT_ACCESS_KEY_ID`, `..._SECRET_ACCESS_KEY`    | worker  | required       | The document jobs' identity (`infra/storage/document-policy.json`), while that module is on.        |
 
 Make a key pair for one installation (keep the private half in the platform's secret store):
 
@@ -1260,6 +1265,7 @@ The look follows MubinFlow. Full reference: `docs/design/brand-and-theme.md`.
 | `role "pm_app" does not exist` while migrating                                 | The database was created without the bootstrap script. Run `docker compose -f infra/docker/docker-compose.yml down -v`, then `make dev-up`, or run `01-roles.sql` as the superuser.       |
 | `role "pm_notification_definer" does not exist` while migrating                | An older local database. Wipe it as above, or run that role's statements from `01-roles.sql` as the superuser.                                                                            |
 | `role "pm_roster_definer" does not exist` while migrating                      | An older local database. Wipe it as above, or run that role's statements from `01-roles.sql` as the superuser.                                                                            |
+| `role "pm_tender_party" does not exist` while migrating                        | An older local database. Wipe it as above, or run that role's statements from `01-roles.sql` as the superuser.                                                                            |
 | `/api/ready` returns 503                                                       | The API cannot reach Postgres. Run `docker compose -f infra/docker/docker-compose.yml ps`, check `DATABASE_URL`, and look for `Readiness check failed` in the logs: it carries the cause. |
 | Integration tests fail to start (`Could not find a working container runtime`) | Docker is not running or not reachable. Start Docker, or set `DOCKER_HOST`. Unit tests do not need Docker.                                                                                |
 | Image pull fails with `429 Too Many Requests`                                  | Docker Hub anonymous pull rate limit. Run `docker login`, or retry later.                                                                                                                 |

@@ -31,6 +31,7 @@ import {
   TENANT_A,
   TENANT_B,
   testConfig,
+  NO_CANONICAL_COPIES,
 } from './support/attachments-fixtures.js';
 import { type MinioFixture, startMinio } from './support/minio.js';
 
@@ -67,6 +68,7 @@ beforeAll(async () => {
     runtime,
     config,
     db.repository,
+    NO_CANONICAL_COPIES,
     logger,
   );
   service = new AttachmentService(

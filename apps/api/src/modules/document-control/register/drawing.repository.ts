@@ -7,6 +7,7 @@ import { recordPartyGrant } from '../../../platform/grants/record-party-grant.sc
 import { drawingRevisions, drawings } from './drawings.schema.js';
 import type { DrawingPosition } from './drawing-cursor.js';
 import type { Container } from './drawing-rules.js';
+import { submittalRevisions, submittals } from '../submittals/submittal.schema.js';
 
 /**
  * The register's queries. Every method runs in the caller's `withScope` transaction, so row
@@ -177,6 +178,27 @@ export async function insertRevision(tx: TenantTransaction, row: RevisionInsert)
   await tx.insert(drawingRevisions).values(row);
 }
 
+/** Whether the id names a shop drawing submittal revision that the company owns. */
+export async function isShopDrawingSubmittal(
+  tx: TenantTransaction,
+  owner: { readonly projectId: string; readonly orgId: string },
+  submittalRevisionId: string,
+): Promise<boolean> {
+  const rows = await tx
+    .select({ id: submittalRevisions.id })
+    .from(submittalRevisions)
+    .innerJoin(submittals, eq(submittals.id, submittalRevisions.submittalId))
+    .where(
+      and(
+        eq(submittalRevisions.projectId, owner.projectId),
+        eq(submittalRevisions.ownerOrgId, owner.orgId),
+        eq(submittalRevisions.id, submittalRevisionId),
+        eq(submittals.kind, 'shop_drawing'),
+      ),
+    );
+  return rows.length > 0;
+}
+
 export async function updateRevision(
   tx: TenantTransaction,
   id: string,
@@ -236,12 +258,13 @@ export async function activePartyTypes(
 }
 
 /**
- * The companies a record can be granted to: invited or active, with a login. A suspended company is
- * not one of them, so it never holds up a share or a publish.
+ * The companies a record can be granted to: with a login, and by default invited or active. A
+ * suspended company is not one of them, so it never holds up a share or a publish.
  */
 export async function companiesWithLogin(
   tx: TenantTransaction,
   projectId: string,
+  statuses: readonly ('invited' | 'active')[] = ['invited', 'active'],
 ): Promise<string[]> {
   const rows = await tx
     .selectDistinct({ orgId: participants.organisationId })
@@ -250,7 +273,7 @@ export async function companiesWithLogin(
       and(
         eq(participants.projectId, projectId),
         eq(participants.accessMode, 'user'),
-        sql`${participants.status} in ('invited', 'active')`,
+        inArray(participants.status, [...statuses]),
         sql`${participants.deletedAt} is null`,
       ),
     );

@@ -16,6 +16,15 @@ export const DOCUMENT_CONTROL_PROBLEM_CODES = {
    * or as-built drawing published without the approval behind it (design 02 §3.2).
    */
   resubmissionActionsOpen: 'RESUBMISSION_ACTIONS_OPEN',
+  /** The approved submittal behind a sheet names another drawing number. */
+  drawingReferenceMismatch: 'DRAWING_REFERENCE_MISMATCH',
+  /** A file of the revision is still uploading or being scanned. `params`: `submittalId`, `revisionNo`. */
+  submittalFilesNotReady: 'SUBMITTAL_FILES_NOT_READY',
+  /** The revision before this one is still in review. `params`: `submittalId`, `revisionNo`. */
+  revisionInReview: 'REVISION_IN_REVIEW',
+  /** A submit of a draft that lacks required fields or files. `errors[]` names each one. */
+  /** A step of the review would have nobody to take it. The detail names the company and the right. */
+  submittalNoReviewer: 'SUBMITTAL_NO_REVIEWER',
 } as const;
 
 export type DocumentControlProblemCode =
@@ -27,4 +36,8 @@ export const DOCUMENT_CONTROL_PROBLEM_STATUS: Readonly<Record<DocumentControlPro
   CLASSIFICATION_LOCKED: 422,
   REVIEW_STAMP_REQUIRED: 422,
   RESUBMISSION_ACTIONS_OPEN: 422,
+  DRAWING_REFERENCE_MISMATCH: 422,
+  SUBMITTAL_FILES_NOT_READY: 422,
+  REVISION_IN_REVIEW: 422,
+  SUBMITTAL_NO_REVIEWER: 422,
 };

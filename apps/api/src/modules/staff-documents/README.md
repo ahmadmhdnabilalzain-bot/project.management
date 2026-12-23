@@ -68,7 +68,8 @@ Rules that are easy to miss:
   roles in ascending id. The re-evaluation slice takes the same locks shared.
 - `compliance_settings.row_version` moves only when an administrator's field changes, so a matrix
   write never makes their `If-Match` stale.
-- The settings write names no owning organisation, so an `organisation_admin` can never reach it.
+- The settings belong to the installation: only the host's `tenant_admin` is given an owner on the
+  write, so no `organisation_admin` can reach it.
 - Nothing consumes `compliance.requirement_changed.v1` yet: the re-evaluation consumer (design
   section 4.6) comes with the person records.
 
@@ -76,7 +77,13 @@ Rules that are easy to miss:
 
 `document_type:view` and `document_requirement:view` lists use `@RequireReference`, not a resource:
 they belong to no project, so `decideReference` (`@pm/policy`) answers. Type names: every active
-member. Matrix and staff roles: whoever holds the permission through any role.
+member. Matrix and staff roles: whoever holds the permission through any role, a company role or a
+role on any of the person's project seats for the acting company.
+
+Type and requirement writes and the settings are company routes (`@CompanyRoute`): they act for the
+chosen company, where project roles count for nothing. A refused type or requirement write answers
+403 to whoever may read that list and 404 to everyone else (`@CompanyRoute({ visibleTo })`,
+AC-SD-32); the settings keep the company decision's own answer.
 
 A later catalogue version that states a law wins over the tenant's row (`seed-law-rows.ts`).
 A newer version that states a held law row stricter or from another source updates it too, never to

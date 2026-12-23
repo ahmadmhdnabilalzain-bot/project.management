@@ -12,6 +12,8 @@ export interface IdentityClaims {
   readonly amr: readonly string[];
   /** Seconds since the epoch; 0 (stale) when the provider omits `auth_time`. */
   readonly authTimeSeconds: number;
+  /** The `email` claim, only when the provider also says it has verified it. */
+  readonly verifiedEmail: string | null;
 }
 
 /** `invalid_grant` is the provider's final answer; `unavailable` is anything that may pass. */
@@ -78,8 +80,15 @@ export interface OidcClient {
     readonly nonce: string;
     readonly codeChallenge: string;
     readonly redirectUri: string;
+    /** Ask for the person's address: only when an invitation is being accepted. */
+    readonly askAddress?: boolean | undefined;
     /** Step-up: authenticate again, at this level, whatever the provider still remembers. */
     readonly reauthenticate?: { readonly acr: string } | undefined;
+    /**
+     * Show the sign-in form even to a browser the provider remembers, so that a person accepting an
+     * invitation on a shared computer is not signed in as whoever was there before.
+     */
+    readonly forceLogin?: boolean | undefined;
   }): string;
   /** One attempt, explicit timeout, no retry: authorization codes are single use. */
   exchangeCode(input: {

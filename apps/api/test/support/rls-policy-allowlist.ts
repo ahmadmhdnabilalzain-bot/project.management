@@ -90,6 +90,12 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     reason:
       'ADR-0011 D7 and ADR-0005 Amendment 1: an identity is global (one person, many tenants), so the table has no tenant column. Only the NOLOGIN definer role pm_identity, which owns the function identity_for_subject, is granted any access; pm_app has none.',
   },
+  'public.identity.identity_create': {
+    roles: ['pm_identity'],
+    command: 'INSERT',
+    reason:
+      'ADR-0011 D7: an identity is global, so there is no tenant predicate. Only the NOLOGIN definer role pm_identity may insert, and only identity_for_invitation, which checks a live invitation first, does.',
+  },
   'public.grt_workflow_instance.grt_record_grant': {
     roles: ['pm_app'],
     command: 'ALL',
@@ -149,6 +155,12 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     command: 'ALL',
     reason:
       'Leader ruling R10: the NOLOGIN owner of the two work-item SECURITY DEFINER functions reaches only the transaction tenant and project; it cannot connect and holds no other privilege. Mutation-tested in workflow-work-item.integration.test.ts.',
+  },
+  'public.tender_party.definer_scope': {
+    roles: ['pm_tender_party'],
+    command: 'ALL',
+    reason:
+      'RULINGS §3, tender design 4.2: the NOLOGIN owner of the tender membership functions reaches only the transaction tenant and project. Mutation-tested in tendering.integration.test.ts.',
   },
   'public.contract.definer_scope': {
     roles: ['pm_contract_definer'],

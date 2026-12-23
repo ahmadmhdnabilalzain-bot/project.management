@@ -116,6 +116,12 @@ export {
   staffRoles,
 } from '../../../modules/staff-documents/staff-documents.schema.js';
 export {
+  submittalFiles,
+  submittalReviewSteps,
+  submittalRevisions,
+  submittals,
+} from '../../../modules/document-control/submittals/submittal.schema.js';
+export {
   drawingRevisions,
   drawings,
 } from '../../../modules/document-control/register/drawings.schema.js';
@@ -124,3 +130,10 @@ export {
   RESPONSIBILITY_STATUSES,
   responsibilityRows,
 } from './responsibility.js';
+export {
+  TENDER_KINDS,
+  TENDER_PARTY_ROLES,
+  TENDER_STATUSES,
+  tenderParty,
+  tenders,
+} from './tendering/tenders.js';

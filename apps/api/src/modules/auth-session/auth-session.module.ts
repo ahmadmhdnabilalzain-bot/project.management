@@ -10,7 +10,11 @@ import { AccountController } from './account.controller.js';
 import { BackchannelLogoutController } from './backchannel-logout.controller.js';
 import { AuthController } from './auth.controller.js';
 import { AuthRequestChecks } from './auth-request-checks.js';
-import { AUTH_CONFIG } from './auth-session.tokens.js';
+import { AUTH_CONFIG, INVITATION_ACCEPTANCE } from './auth-session.tokens.js';
+import { InvitationController } from './invitation.controller.js';
+import type { InvitationAcceptance } from '../../platform/auth/invitation.js';
+import { TenancyModule } from '../tenancy/tenancy.module.js';
+import { UserService } from '../tenancy/services/user.service.js';
 import { KeycloakOidcClient } from './adapters/keycloak-oidc-client.js';
 import { KEY_STORE, type KeyStore } from '../../platform/crypto/key-store/key-store.js';
 import { createSessionKeyProvider } from './adapters/session-key-provider.factory.js';
@@ -59,8 +63,15 @@ export class AuthSessionModule implements OnApplicationShutdown {
       // `PolicyGuard` lives in `AuthzModule` and asks this module who is calling.
       global: true,
       exports: [PRINCIPAL_SOURCE, STEP_UP_CHECK],
-      controllers: [AuthController, AccountController, BackchannelLogoutController],
+      imports: [TenancyModule],
+      controllers: [
+        AuthController,
+        AccountController,
+        BackchannelLogoutController,
+        InvitationController,
+      ],
       providers: [
+        { provide: INVITATION_ACCEPTANCE, useExisting: UserService },
         { provide: AUTH_CONFIG, useValue: auth },
         {
           provide: SESSION_STORE,
@@ -329,6 +340,7 @@ export class AuthSessionModule implements OnApplicationShutdown {
             Database,
             AuthAuditService,
             PinoLogger,
+            INVITATION_ACCEPTANCE,
           ],
           useFactory: (
             store: SessionStore,
@@ -339,6 +351,7 @@ export class AuthSessionModule implements OnApplicationShutdown {
             database: Database,
             audit: AuthAuditService,
             logger: PinoLogger,
+            invitations: InvitationAcceptance,
           ) => {
             logger.setContext('AuthFlow');
             return new AuthFlowService({
@@ -351,6 +364,7 @@ export class AuthSessionModule implements OnApplicationShutdown {
               audit,
               config: auth,
               log: logger,
+              invitations,
             });
           },
         },

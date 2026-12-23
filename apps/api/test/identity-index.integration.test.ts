@@ -1,10 +1,11 @@
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createVerifiedPrincipal } from '../src/platform/auth/verified-principal.js';
+import { createVerifiedSignIn } from '../src/platform/auth/verified-sign-in.js';
 import type { Database } from '../src/platform/database/database.js';
 import { findRlsViolations, RLS_ALLOWLIST, REVIEWED_RLS_OPTIONS } from './support/rls-fitness.js';
 import {
   A,
+  B,
   failureMessage,
   IDENTITIES,
   startTenancyDatabase,
@@ -15,8 +16,8 @@ import {
 import { createFakeLogger } from './support/tenancy-fakes.js';
 import { createLinkedUser, createUserService } from './support/user-linking.js';
 
-const NEW_IDENTITY = 'e1e1e1e1-0000-4000-8000-000000000001';
-const SHARED_IDENTITY = 'e2e2e2e2-0000-4000-8000-000000000002';
+const NEW_SUBJECT = 'e1e1e1e1-0000-4000-8000-000000000001';
+const SHARED_SUBJECT = 'e2e2e2e2-0000-4000-8000-000000000002';
 const UNKNOWN_IDENTITY = 'e3e3e3e3-0000-4000-8000-000000000003';
 const FUNCTIONS = [
   'register_identity_tenant(uuid)',
@@ -36,6 +37,10 @@ beforeAll(async () => {
 afterAll(async () => {
   await fixture.stop();
 });
+
+/** Set by the tests that create them, for the ones that follow. */
+let newIdentityId: string;
+let sharedIdentityId: string;
 
 const users = () => createUserService(database, createFakeLogger().logger);
 const contextA = { tenantId: TENANT_A, actorUserId: A.user };
@@ -143,16 +148,30 @@ describe('registration uses the transaction tenant', () => {
   });
 
   it('accepting an invitation registers the identity under that tenant only', async () => {
-    await createLinkedUser(users(), contextA, 'Nour', NEW_IDENTITY);
+    const nour = await createLinkedUser(users(), contextA, {
+      displayName: 'Nour',
+      subject: NEW_SUBJECT,
+      organisationId: A.organisation,
+    });
+    newIdentityId = nour.identityId ?? '';
 
-    expect(await tenantsOf(NEW_IDENTITY)).toEqual([TENANT_A]);
+    expect(await tenantsOf(newIdentityId)).toEqual([TENANT_A]);
   });
 
   it('the same login in two tenants is indexed under both', async () => {
-    await createLinkedUser(users(), contextA, 'Rami', SHARED_IDENTITY);
-    await createLinkedUser(users(), contextB, 'Rami', SHARED_IDENTITY);
+    const rami = { displayName: 'Rami', subject: SHARED_SUBJECT };
+    const inA = await createLinkedUser(users(), contextA, {
+      ...rami,
+      organisationId: A.organisation,
+    });
+    const inB = await createLinkedUser(users(), contextB, {
+      ...rami,
+      organisationId: B.organisation,
+    });
+    sharedIdentityId = inA.identityId ?? '';
 
-    expect(await tenantsOf(SHARED_IDENTITY)).toEqual([TENANT_A, TENANT_B].sort());
+    expect(inB.identityId).toBe(sharedIdentityId);
+    expect(await tenantsOf(sharedIdentityId)).toEqual([TENANT_A, TENANT_B].sort());
   });
 });
 
@@ -171,24 +190,28 @@ describe('tenants_for_identity', () => {
 });
 
 describe('invitation acceptance and user removal keep the index in step', () => {
-  const LINKED = 'e4e4e4e4-0000-4000-8000-000000000004';
+  const LINKED_SUBJECT = 'e4e4e4e4-0000-4000-8000-000000000004';
+  const signIn = (subject: string, address: string) =>
+    createVerifiedSignIn({
+      issuer: 'https://idp.example.test/realms/pm',
+      subject,
+      verifiedAddress: address,
+    });
 
   it('links on acceptance, refuses a second invitation for a linked user, and unregisters on removal', async () => {
     const user = await users().createUser(contextB, { displayName: 'Dana' });
-    expect(await tenantsOf(LINKED)).toEqual([]);
+    const invitee = { organisationId: B.organisation, address: 'dana@example.test' };
 
-    const { token } = await users().inviteUser(contextB, user.id);
-    await users().acceptInvitation(
-      createVerifiedPrincipal({ identityId: LINKED, keycloakSubject: LINKED }),
-      token,
-    );
-    expect(await tenantsOf(LINKED)).toEqual([TENANT_B]);
-    await expect(users().inviteUser(contextB, user.id)).rejects.toMatchObject({
+    const { token } = await users().inviteUser(contextB, user.id, invitee);
+    const linked = await users().acceptInvitation(signIn(LINKED_SUBJECT, invitee.address), token);
+    const linkedId = linked.identityId ?? '';
+    expect(await tenantsOf(linkedId)).toEqual([TENANT_B]);
+    await expect(users().inviteUser(contextB, user.id, invitee)).rejects.toMatchObject({
       rule: 'DUPLICATE',
     });
 
     await users().removeUser(contextB, user.id);
-    expect(await tenantsOf(LINKED)).toEqual([]);
+    expect(await tenantsOf(linkedId)).toEqual([]);
     const row = await adminPool.query<{ identity_id: string | null; deleted_at: Date | null }>(
       'select identity_id, deleted_at from users where id = $1',
       [user.id],
@@ -203,26 +226,24 @@ describe('invitation acceptance and user removal keep the index in step', () => 
         id: string;
       }>(`select id from users where tenant_id = $1 and identity_id = $2`, [
         TENANT_A,
-        SHARED_IDENTITY,
+        sharedIdentityId,
       ])
       .then((result) => result.rows);
 
     await users().removeUser(contextA, inA?.id ?? '');
 
-    expect(await tenantsOf(SHARED_IDENTITY)).toEqual([TENANT_B]);
+    expect(await tenantsOf(sharedIdentityId)).toEqual([TENANT_B]);
   });
 
   it('a failed link rolls the index and the invitation back with it (same transaction)', async () => {
     const user = await users().createUser(contextA, { displayName: 'Faris' });
-    const { token } = await users().inviteUser(contextA, user.id);
+    const invitee = { organisationId: A.organisation, address: 'faris@example.test' };
+    const { token } = await users().inviteUser(contextA, user.id, invitee);
     // Another live user of tenant A already holds this identity, so the link is refused.
     await expect(
-      users().acceptInvitation(
-        createVerifiedPrincipal({ identityId: NEW_IDENTITY, keycloakSubject: NEW_IDENTITY }),
-        token,
-      ),
+      users().acceptInvitation(signIn(NEW_SUBJECT, invitee.address), token),
     ).rejects.toMatchObject({
-      rule: 'DUPLICATE',
+      rule: 'INVITATION_INVALID',
     });
     const invitation = await adminPool.query<{ used_at: Date | null }>(
       'select used_at from user_invitations where user_id = $1',
@@ -230,7 +251,7 @@ describe('invitation acceptance and user removal keep the index in step', () => 
     );
     expect(invitation.rows[0]?.used_at).toBeNull();
 
-    expect(await tenantsOf(NEW_IDENTITY)).toEqual([TENANT_A]);
+    expect(await tenantsOf(newIdentityId)).toEqual([TENANT_A]);
     const row = await adminPool.query<{ identity_id: string | null }>(
       'select identity_id from users where id = $1',
       [user.id],
