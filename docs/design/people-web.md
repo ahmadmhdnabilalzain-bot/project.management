@@ -36,6 +36,18 @@ Three tabs: **People**, **Renewals**, **Required documents**.
 - **Muster list.** Made for a phone in an emergency. The first line answers how many to find, how many are accounted for and how many in all. Then the people to look for (unconfirmed), then those present by card only, with a line asking to check they are really there, then each company with its count and *Call supervisor*. *Export PDF* before the signal is lost. *Found* is a mark on one phone and is not recorded (R1); the screen says so, because several people search at once.
 - **A blocked person who got in.** The gate can accept someone it should not: an old list, a manual entry, or a status that changed after they entered. If a blocked person has a counted entry and no exit, a red line stands above the list with the name, what blocks them and since when. Only the main contractor, which holds the named status, sees it. A client or consultant sees their counts and nothing about it.
 
+### 2.4 As built: the company's own papers
+
+`/company/people`, `/company/people/{personId}`, `/company/papers` and `/company/expiry`, in
+`apps/web/src/features/company-papers`. They belong to the chosen company, not to a project: the
+menu and each page ask the session's company permissions, and a project role opens none of them.
+A client or consultant company sees only papers it holds itself, so another company's workers
+never reach it.
+
+Not built yet, each for want of its server side: scanned copies and check notes, revealing a
+number, *Share with PRO*, *Blocked / Conditional / Cleared* and what a role requires, the
+month view of renewals, and *Staff compliance* counts for the client and the consultant.
+
 ## 3. What the client side and the consultant see
 
 | Screen | Their version | What is missing there |
