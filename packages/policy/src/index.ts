@@ -1,4 +1,6 @@
 export { decide } from './decide.js';
+export { isMoneyRole } from './money-roles.js';
+export { roleConditions } from './role-conditions-of.js';
 export { heldPermissions } from './held-permissions.js';
 export {
   COMPANY_ONLY_ROLE_IDS,
@@ -60,6 +62,7 @@ export {
 } from './party-narrowing.js';
 export { requiresParentWriteAction } from './parent-rule.js';
 export { validateAssignment } from './validate.js';
+export { roleFitsParty } from './role-fits.js';
 export type { AbacCode, PermissionCondition, RoleDefinition, RoleParty } from './types.js';
 export {
   isExemptFromStageGate,

@@ -11,6 +11,12 @@ import {
   blockerChangeNotifications,
   blockerRaisedNotification,
 } from './blockers/blocker.notifications.js';
+import {
+  companyAdministratorInvitedNotification,
+  projectSeatRemovedByHostNotification,
+  companyInvitationRenewedNotification,
+  describeCompanies,
+} from './tenancy/tenancy.notifications.js';
 import { returnedSubmittals } from './document-control/submittals/returned-work.js';
 import { describeSubmittals } from './document-control/submittals/submittal.describe.js';
 import { describeMeetings, describeMeetingSeries } from './site/meetings/meeting.describe.js';
@@ -54,11 +60,15 @@ export function notificationSources(
       blockerRaisedNotification(logger),
       ...blockerChangeNotifications(logger),
       ...meetingNotifications(database, logger),
+      companyAdministratorInvitedNotification,
+      projectSeatRemovedByHostNotification,
+      companyInvitationRenewedNotification,
     ]),
     describers: createRecordDescribers(
-      [...new Set(['blocker', 'meeting', 'meeting_series', ...onEngine])],
+      [...new Set(['blocker', 'meeting', 'meeting_series', 'organisation', ...onEngine])],
       [
         ['blocker', describeBlockers(database, logger)],
+        ['organisation', describeCompanies(database)],
         ['submittal', describeSubmittals(database, logger)],
         ['meeting', describeMeetings(database, logger)],
         ['meeting_series', describeMeetingSeries(database, logger)],

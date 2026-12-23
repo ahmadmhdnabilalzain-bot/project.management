@@ -91,6 +91,16 @@ export function BellIcon({ className = small }: IconProps) {
   );
 }
 
+export function BuildingIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M5 21V4h9v17" />
+      <path d="M14 9h5v12" />
+      <path d="M3 21h18M8 8h3M8 12h3M8 16h3" />
+    </Svg>
+  );
+}
+
 export function PersonIcon({ className = small }: IconProps) {
   return (
     <Svg className={className}>

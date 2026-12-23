@@ -154,7 +154,14 @@
     "CONTRACT_VALUE_NOT_SHOWN": "The value of this contract is not shown to you or your company.",
     "APPOINTMENT_HAS_FOREIGN_CONTRACT_ROLES": "This company still has a role on another employer's contract. Suspend it instead to close its access at once.",
     "SUBMITTAL_COPY_NOT_READY": "A file is still being prepared for review. Try again in a few minutes.",
-    "SUBMITTAL_COPY_REFUSED": "A file cannot be prepared for review. Replace it with another copy."
+    "SUBMITTAL_COPY_REFUSED": "A file cannot be prepared for review. Replace it with another copy.",
+    "LAST_ADMINISTRATOR": "This is the last administrator of the company who can sign in. Another one has to sign in first.",
+    "OPEN_STEP_HELD_ALONE": "This person is the only one who can act on an open review step. Have it given to somebody else first.",
+    "OWN_ROLE": "Nobody changes their own role. Ask another administrator.",
+    "NOT_ACCEPTED": "The company's administrator has not signed in yet.",
+    "COMPANY_DECIDES_ITSELF": "This company's own administrators do this.",
+    "SEATS_HELD": "This person has seats on projects. End the seats first, then send again.",
+    "PROJECT_CODE_TAKEN": "Another project already has this code."
   },
   "copy": {
     "SOURCE_UNREADABLE": "The file is not a PDF that can be read. Export it again and upload it.",
