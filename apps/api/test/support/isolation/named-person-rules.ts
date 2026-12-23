@@ -3,11 +3,14 @@ import type pg from 'pg';
 /**
  * Tables that name workers (L-061, `docs/design/named-people-privacy.md`):
  * - `unreadable`: no running process may SELECT a person column;
- * - `owner-only`: rows are visible to the organisation that holds them, by row security.
+ * - `owner-only`: rows are visible to the organisation that holds them, by row security;
+ * - `grant-guarded`: a GRT table no running role writes, whose grants a trigger refuses to a
+ *   developer or consultant that does not hold the worker.
  */
-export type NamedPersonProtection = 'unreadable' | 'owner-only';
+export type NamedPersonProtection = 'unreadable' | 'owner-only' | 'grant-guarded';
 
 export const NAMED_PERSON_TABLES: Readonly<Record<string, NamedPersonProtection>> = {
+  'public.attendance_event': 'grant-guarded',
   'public.attendance_ingest': 'unreadable',
   'public.person_data_key': 'owner-only',
   'public.project_person': 'owner-only',
@@ -41,7 +44,8 @@ export const RUNNING_ROLES = ['pm_app', 'pm_relay', 'pm_timer'] as const;
 
 export interface NamedPersonViolation {
   readonly table: string;
-  readonly rule: 'unregistered' | 'readable' | 'no-owner-policy' | 'stale-registration';
+  readonly rule:
+    'unregistered' | 'readable' | 'no-owner-policy' | 'no-grant-guard' | 'stale-registration';
   readonly detail: string;
 }
 
@@ -50,6 +54,7 @@ interface PersonColumnRow {
   column: string;
   readers: string[];
   owner_policy: boolean;
+  grant_guard: boolean;
 }
 
 /** The holder policy counts only if it binds every running role that can read the column. */
@@ -66,7 +71,21 @@ const PERSON_COLUMNS = `
           select 1 from unnest(reading.readers) r
           where not (0 = any(p.polroles) or r::regrole = any(p.polroles))
         )
-    ) as owner_policy
+    ) as owner_policy,
+    exists (
+      select 1 from pg_policy p
+      where p.polrelid = c.oid and p.polname = 'grt_record_grant' and not p.polpermissive
+    )
+    and not exists (
+      select 1 from unnest($2::text[]) r
+      where has_table_privilege(r, c.oid, 'INSERT, UPDATE, DELETE')
+    )
+    and exists (
+      select 1 from pg_trigger t
+      where t.tgrelid = 'public.record_party_grant'::regclass
+        and t.tgname = 'record_party_grant_named_person_guard' and t.tgenabled <> 'D'
+        and position(quote_literal(c.relname) in pg_get_triggerdef(t.oid)) > 0
+    ) as grant_guard
   from pg_class c
   join pg_namespace n on n.oid = c.relnamespace
   join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
@@ -90,7 +109,7 @@ const violation = (
 
 /** What one person column breaks, given how its table says it is protected. */
 function violationsOf(
-  { table, column, readers, owner_policy: ownerPolicy }: PersonColumnRow,
+  { table, column, readers, owner_policy: ownerPolicy, grant_guard: grantGuard }: PersonColumnRow,
   protection: NamedPersonProtection | undefined,
 ): NamedPersonViolation[] {
   if (protection === undefined) {
@@ -101,6 +120,9 @@ function violationsOf(
   }
   if (protection === 'owner-only' && !ownerPolicy) {
     return [violation(table, 'no-owner-policy', `${column} needs prv_owner_org`)];
+  }
+  if (protection === 'grant-guarded' && !grantGuard) {
+    return [violation(table, 'no-grant-guard', `${column} needs the grant guard`)];
   }
   return [];
 }

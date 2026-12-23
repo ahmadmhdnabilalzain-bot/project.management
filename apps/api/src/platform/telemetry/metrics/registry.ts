@@ -241,6 +241,12 @@ export const METRIC_REGISTRY = {
     description: 'Orphaned upload objects, by what the sweep did with them',
     attributes: ['pm.sweep.outcome'],
   },
+  'pm.attendance.events.ungranted': {
+    kind: 'counter',
+    unit: '{event}',
+    description: 'Attendance events stored with no grant, so that no company may read them',
+    attributes: NO_ATTRIBUTES,
+  },
   'pm.jobs.run.duration': {
     kind: 'histogram',
     unit: 's',

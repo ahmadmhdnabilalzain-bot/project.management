@@ -79,6 +79,7 @@ export function findWiringProblems(input: WiringInput): string[] {
 /** Directories under `modules/` that are not named after their product module. */
 const DIRECTORY_IDS: Readonly<Record<string, string>> = {
   'attendance-devices': 'attendance',
+  'attendance-events': 'attendance',
   'attendance-headcount': 'attendance',
 };
 

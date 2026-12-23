@@ -21,7 +21,8 @@ const GRT_TRIGGER = 'grt_originator_required';
 /** Every table carrying the declaration trigger, with its record type; `$1` filters the schemas (null for all). */
 export const GRT_DECLARATIONS_SQL = `select n.nspname || '.' || c.relname as qualified_name,
         split_part(encode(t.tgargs, 'escape'), chr(92) || '000', 1) as record_type,
-        t.tgdeferrable as deferrable, t.tginitdeferred as initially_deferred
+        t.tgdeferrable as deferrable, t.tginitdeferred as initially_deferred,
+        substring(pg_get_triggerdef(t.oid) from ' WHEN \\((.*)\\) EXECUTE ') as condition
    from pg_trigger t
    join pg_class c on c.oid = t.tgrelid
    join pg_namespace n on n.oid = c.relnamespace
@@ -33,7 +34,24 @@ export interface GrtDeclarationRow {
   record_type: string;
   deferrable: boolean;
   initially_deferred: boolean;
+  /** The trigger's WHEN, or null when every new row needs an originator. */
+  condition: string | null;
 }
+
+/**
+ * The tables whose new rows may lack an originator, with the exact condition under which one is
+ * still required. Adding or widening one is a reviewed decision: a row without an originator has
+ * no grant, so nobody reads it. No running role may insert into such a table.
+ */
+export const ORIGINATOR_EXCEPTIONS: Readonly<
+  Record<string, { readonly condition: string; readonly reason: string }>
+> = {
+  'public.attendance_event': {
+    condition: '((new.holder_org_id IS NOT NULL) OR (new.acting_org_id IS NOT NULL))',
+    reason:
+      'Attendance is evidence for pay, so an event of nobody at a gate that nobody acts for is stored and read by no one (M10-2a).',
+  },
+};
 
 /**
  * The fragments a real GRT predicate renders with. Each one is a condition a trivial predicate
@@ -303,6 +321,17 @@ export function grtViolations(
       table,
       rule: 'grt-table-not-declared',
       detail: `the ${GRT_TRIGGER} trigger must be DEFERRABLE INITIALLY DEFERRED: the originator grant is written after the insert`,
+    });
+  }
+  if (
+    declaration !== undefined &&
+    declaration.condition !== null &&
+    declaration.condition !== ORIGINATOR_EXCEPTIONS[table]?.condition
+  ) {
+    found.push({
+      table,
+      rule: 'grt-table-not-declared',
+      detail: `the ${GRT_TRIGGER} trigger has a condition that is not a reviewed exception: ${declaration.condition}`,
     });
   }
   if (!onTable.some(isGrtDefinerPolicy)) {
