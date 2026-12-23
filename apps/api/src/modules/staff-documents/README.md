@@ -31,7 +31,9 @@ There is no route yet to reveal a number, to attach a scan, to offboard or to de
 ## People and their documents
 
 `person.schema.ts` holds `person_record` and `person_document` (class PRV, no project line). No name
-is stored in either. A worker's record takes its holder and employer from `worker`; a user's record
+is stored in either. The database makes a record with every new worker, on every path; job, emirate
+profile and regime stay null until the holder enters them with `PATCH`. A person has one current
+document of a type, except certificates and training records. A worker's record takes its holder and employer from `worker`; a user's record
 is made by the company the user belongs to. `person-document-number.ts` seals a document number
 under the person's data key and makes the mask; nothing else writes those two columns. The life
 cycle is that of company documents, a removed draft loses its number, and an offboarded person takes

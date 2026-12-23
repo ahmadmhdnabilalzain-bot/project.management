@@ -78,18 +78,13 @@ export class PersonRecordService {
       employerOrgId: employerOrganisationId ?? actor.orgId,
     };
     const workerId = await createWorker(tx, { ...holding, fullName, createdBy: actor.userId });
+    // The database made the record with the worker; this fills in what only the holder knows.
     const [row] = await tx
-      .insert(personRecords)
-      .values({
-        ...holding,
-        ...fields,
-        subjectKind: 'worker',
-        workerId,
-        createdBy: actor.userId,
-        updatedBy: actor.userId,
-      })
+      .update(personRecords)
+      .set(fields)
+      .where(eq(personRecords.workerId, workerId))
       .returning();
-    if (row === undefined) throw new Error('An insert returned no person record row.');
+    if (row === undefined) throw new Error('A new worker has no person record.');
     await this.record(tx, actor, 'person_record.created', row);
     // The stored answer of the key holds it, so the S3 regime stays out: a read returns it.
     const { residencyRegime: _regime, ...created } = await this.response(tx, actor, row);
@@ -191,7 +186,7 @@ export class PersonRecordService {
       action,
       recordType: 'person_record',
       recordId: row.id,
-      after: { rowVersion: row.rowVersion, staffRoleId: row.staffRoleId },
+      after: { rowVersion: row.rowVersion },
     });
     this.logger.info({ personId: row.id, action }, 'Person record written');
   }

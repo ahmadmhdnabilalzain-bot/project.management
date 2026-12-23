@@ -27,6 +27,8 @@ export const PROBLEM_CODES = {
   documentStateInvalid: 'DOCUMENT_STATE_INVALID',
   /** 422: the document is not the current one, or its renewal is already open. */
   documentAlreadySuperseded: 'DOCUMENT_ALREADY_SUPERSEDED',
+  /** 422: the person has a current document of this type, and only one is normal. */
+  documentAlreadyCurrent: 'DOCUMENT_ALREADY_CURRENT',
   /** 422: the dates do not fit: expiry before issue, or none where the type has one. */
   documentDatesInvalid: 'DOCUMENT_DATES_INVALID',
   /** 422: the type of document needs its number before it is submitted. */

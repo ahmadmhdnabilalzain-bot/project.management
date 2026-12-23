@@ -136,6 +136,7 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [PROBLEM_CODES.documentTypeLocked]: 'Document Type Locked',
   [PROBLEM_CODES.documentStateInvalid]: 'Document State Invalid',
   [PROBLEM_CODES.documentAlreadySuperseded]: 'Document Already Superseded',
+  [PROBLEM_CODES.documentAlreadyCurrent]: 'Document Already Current',
   [PROBLEM_CODES.documentDatesInvalid]: 'Document Dates Invalid',
   [PROBLEM_CODES.documentNumberRequired]: 'Document Number Required',
   [PROBLEM_CODES.personOffboarded]: 'Person Offboarded',

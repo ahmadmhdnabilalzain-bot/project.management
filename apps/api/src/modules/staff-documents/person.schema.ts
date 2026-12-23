@@ -78,10 +78,13 @@ export const personRecords = pgTable(
     subjectKind: text('subject_kind').notNull(),
     userId: uuid('user_id'),
     workerId: uuid('worker_id'),
-    /** The person's job; it drives the required documents. */
-    staffRoleId: uuid('staff_role_id').notNull(),
-    emirateProfile: text('emirate_profile').notNull(),
-    residencyRegime: text('residency_regime').notNull(),
+    /**
+     * The person's job; it drives the required documents. Null, like the two below, on a record the
+     * database made with a worker and nobody has completed: such a person is not assessed.
+     */
+    staffRoleId: uuid('staff_role_id'),
+    emirateProfile: text('emirate_profile'),
+    residencyRegime: text('residency_regime'),
     status: text('status').notNull().default('active'),
     offboardedAt: timestamp('offboarded_at', { withTimezone: true }),
     /** The last day of service: the retention clock starts here. */
