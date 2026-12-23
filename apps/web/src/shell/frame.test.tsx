@@ -282,7 +282,7 @@ describe.each([
 
   it('shows_the_empty_my_work_inbox_on_home', async () => {
     await renderApp({ language });
-    const title = language === 'en' ? 'Nothing needs your action' : 'لا شيء يتطلب إجراءً منكم';
+    const title = language === 'en' ? 'No updates yet' : 'لا توجد مستجدات بعد';
     expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument();
   });
 
@@ -292,7 +292,8 @@ describe.each([
     await userEvent.click(
       screen.getByRole('button', { name: language === 'en' ? 'Switch project' : 'تبديل المشروع' }),
     );
-    await screen.findByRole('heading', { level: 3 });
+    const none = language === 'en' ? 'No projects yet' : 'لا توجد مشاريع بعد';
+    await screen.findByRole('heading', { level: 3, name: none });
     expect(await seriousViolations()).toEqual([]);
   });
 

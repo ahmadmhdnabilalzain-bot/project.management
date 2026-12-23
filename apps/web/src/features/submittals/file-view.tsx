@@ -19,7 +19,7 @@ export function FileView({
   file,
 }: {
   readonly projectId: string;
-  readonly file: AttachmentResponse;
+  readonly file: Pick<AttachmentResponse, 'id' | 'filename' | 'contentType'>;
 }) {
   const { t } = useTranslation('document-control');
   const user = useSignedInUser();

@@ -1,5 +1,7 @@
 import {
   addDubaiDays,
+  dubaiDateOf,
+  workingDayFrom,
   type CalendarService,
   type WorkingCalendar,
 } from '../../../platform/calendar/index.js';
@@ -19,6 +21,10 @@ export interface BusinessCalendarSource {
  */
 export function tenantBusinessCalendar(calendar: WorkingCalendar): BusinessCalendar {
   return {
+    endOfWorkingDayFrom(moment) {
+      // The UAE keeps no daylight saving, so the offset is fixed.
+      return new Date(`${workingDayFrom(calendar, dubaiDateOf(moment))}T23:59:59+04:00`);
+    },
     addBusinessTime(start, { unit, amount }) {
       switch (unit) {
         case 'working_days':

@@ -1,11 +1,14 @@
 import {
+  askForSubmittalDocumentsAgainRoute,
   completeAttachmentRoute,
+  createSignatureChallengeRoute,
   createAttachmentRoute,
   createSubmittalRoute,
   decideWorkflowStepRoute,
   downloadAttachmentRoute,
   getSubmittalRoute,
   listAttachmentsRoute,
+  listSubmittalSignaturesRoute,
   listSubmittalsRoute,
   listSubmittalWorkPackagesRoute,
   removeSubmittalFileRoute,
@@ -14,6 +17,8 @@ import {
   updateSubmittalRoute,
   type AttachmentResponse,
   type RouteContract,
+  type SignatureChallengeResponse,
+  type SubmittalSignature,
   type SubmittalDetail,
   type SubmittalWorkPackage,
 } from '@pm/contracts';
@@ -29,7 +34,7 @@ type DetailStep = SubmittalDetail['reviewSteps'][number];
 export function reviewStep(changes: Partial<DetailStep> = {}): DetailStep {
   return {
     stepId: id('0e001'),
-    stepKey: 'consultant',
+    stepKey: 'consultantReview',
     stageIndex: 1,
     status: 'open',
     organisationId: id('0000b'),
@@ -41,6 +46,7 @@ export function reviewStep(changes: Partial<DetailStep> = {}): DetailStep {
     dueAt: '2026-12-30T06:00:00.000Z',
     decidedAt: null,
     rowVersion: 3,
+    signatureRequired: false,
     choices: [],
     ...changes,
   };
@@ -70,12 +76,17 @@ export function submittal(changes: Partial<SubmittalDetail> = {}): SubmittalDeta
     ownerOrganisationId: id('0000a'),
     ownerOrganisationName: 'Gulf Build',
     handlerUserId: null,
+    reviewDueOn: null,
+    resubmissionDueOn: null,
+    proposedResubmissionOn: null,
     reviewSteps: [reviewStep()],
     actions: [],
     rowVersion: 4,
     createdAt: '2026-12-10T06:00:00.000Z',
     updatedAt: '2026-12-12T06:00:00.000Z',
     files: [],
+    reviewSheets: [],
+    stampedFiles: [],
     revisions: [
       {
         id: id('0f101'),
@@ -84,6 +95,8 @@ export function submittal(changes: Partial<SubmittalDetail> = {}): SubmittalDeta
         outcome: null,
         outcomeCode: null,
         submittedAt: '2026-12-12T06:00:00.000Z',
+        reviewDueOn: null,
+        resubmissionDueOn: null,
       },
     ],
     ...changes,
@@ -106,7 +119,42 @@ export function attachment(changes: Partial<AttachmentResponse> = {}): Attachmen
   };
 }
 
+/** What the server answers to a request to sign; every word differs from what a screen holds. */
+export function challenge(
+  changes: Partial<SignatureChallengeResponse> = {},
+): SignatureChallengeResponse {
+  return {
+    challengeId: id('0c001'),
+    ref: 'MT-MAS-AR-014',
+    revisionNo: 1,
+    title: { en: 'Porcelain floor tile', ar: null },
+    subjectSha256: 'a'.repeat(64),
+    intent: {
+      code: 'approve_record',
+      version: 1,
+      textEn: 'I approve this record on behalf of my organisation.',
+      textAr: 'أوافق على هذا السجل نيابةً عن جهتي.',
+    },
+    outcome: 'approved',
+    comment: null,
+    resubmissionDueOn: null,
+    files: [
+      {
+        documentVersionId: id('0a001'),
+        role: 'datasheet',
+        sha256: 'b'.repeat(64),
+        fileName: 'tile-data-sheet.pdf',
+      },
+    ],
+    signer: { nameEn: 'Layla Haddad', nameAr: null, roleKey: 'resident_engineer' },
+    expiresAt: '2026-12-22T12:05:00.000Z',
+    ...changes,
+  };
+}
+
 export interface FakeSubmittals {
+  signing?: SignatureChallengeResponse;
+  signatures?: readonly SubmittalSignature[];
   files?: readonly AttachmentResponse[];
   records?: readonly SubmittalDetail[];
   /** Makes every change fail; reading still works. */
@@ -121,6 +169,8 @@ export interface FakeSubmittals {
   packagePageSize?: number;
   /** The list of work packages never arrives. */
   arePackagesSlow?: boolean;
+  /** How many documents "ask again" says it asked for; 1 unless said otherwise. */
+  asked?: number;
 }
 
 type NamedFile = SubmittalDetail['files'][number];
@@ -142,6 +192,7 @@ export function fakeSubmittals(server: FakeSubmittals = {}) {
     if (failure) return Promise.reject(failure);
     switch (route.operationId) {
       case listSubmittalWorkPackagesRoute.operationId: {
+        // Never settles: there is nothing to resolve it with.
         if (server.arePackagesSlow) return new Promise(() => undefined);
         const all = server.packages?.[options.params?.['projectId'] ?? ''] ?? [];
         const size = server.packagePageSize ?? 200;
@@ -161,7 +212,9 @@ export function fakeSubmittals(server: FakeSubmittals = {}) {
         const all =
           options.query?.['filter[waitingOn]'] === 'me'
             ? records.filter((entry) => entry.reviewSteps.some((step) => step.choices.length > 0))
-            : records;
+            : options.query?.['filter[review]'] === 'late'
+              ? records.filter((entry) => (entry.reviewDueOn ?? '9999') < '2026-01-01')
+              : records;
         const from = Number(options.query?.['cursor'] ?? 0);
         const to = from + (server.pageSize ?? all.length);
         const nextCursor = to < all.length ? String(to) : null;
@@ -171,6 +224,12 @@ export function fakeSubmittals(server: FakeSubmittals = {}) {
         const found = record();
         return found ? ok(found) : Promise.reject(refusal(404, 'NOT_FOUND', route.operationId));
       }
+      case askForSubmittalDocumentsAgainRoute.operationId:
+        return Promise.resolve({ status: 202, data: { asked: server.asked ?? 1 } });
+      case createSignatureChallengeRoute.operationId:
+        return Promise.resolve({ status: 201, data: server.signing ?? challenge() });
+      case listSubmittalSignaturesRoute.operationId:
+        return ok({ data: server.signatures ?? [] });
       case listAttachmentsRoute.operationId:
         return ok({ items: server.files ?? [], nextCursor: null });
       case createAttachmentRoute.operationId:

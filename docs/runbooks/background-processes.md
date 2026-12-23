@@ -198,6 +198,24 @@ worker reaches no further than the job needs: the timer job alone is handed the 
 which writes nothing and reads only what "The workflow timers" lists, and the audit verification
 alone the `pm_auditor` login, which reads the audit log and writes nothing.
 
+## Documents made for a record (review sheets and stamped drawings)
+
+The worker makes them (consumer `documents.render`) while the `document-control` module is on.
+
+- It needs the render instance: `RENDERER_URL`, `RENDERER_USERNAME` and `RENDERER_PASSWORD`, all
+  three or none. The production worker does not start without them while the module is on;
+  elsewhere it starts, logs `RENDERER_NOT_CONFIGURED`, and jobs stay `queued`. The Helm chart runs
+  one ([renderer](renderer.md)). Locally: `make dev-up`, then `http://localhost:3001` with the
+  development login of `infra/renderer/compose.yaml`.
+- It files the PDF with the document jobs' storage identity (below). A stamped drawing also needs
+  `qpdf` and the memory of the compositor, as a canonical copy does; the two run one at a time.
+- A job's state is in `grt_document_render_jobs`: `failure_code`, and for a content error
+  `failure_detail` (the field and code point, never the text). A job that stays `queued` after its
+  dead letter resumes when the dead letter is replayed. A `failed` job, or one still `queued` after
+  five minutes, is put back when somebody who may read the document asks again (consumer
+  `documents.render-again`; `requests` counts, six at most). Audit action:
+  `submittal.documents_asked_again`.
+
 ## The canonical copy of an uploaded PDF
 
 The worker makes it (consumer `documents.canonical-copy`) while the `document-control` module is on.
