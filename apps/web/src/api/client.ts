@@ -124,7 +124,10 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
           durationMs: Math.round(performance.now() - startedAt),
           ...(apiError ? { code: apiError.code, status: apiError.status } : describeError(error)),
         });
-        if (apiError && needsStepUp) await options.onStepUpRequired?.(apiError, { keepsInput: callOptions.keepsInput === true });
+        if (apiError && needsStepUp)
+          await options.onStepUpRequired?.(apiError, {
+            keepsInput: callOptions.keepsInput === true,
+          });
         throw error;
       }
     },

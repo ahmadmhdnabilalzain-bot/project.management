@@ -35,7 +35,8 @@ export function readDraft(
   if (stored === null) return null;
   const parsed = draftSchema.safeParse(parseJson(stored));
   const draft = parsed.success ? parsed.data : null;
-  if (draft?.identityId === owner.identityId && draft.organisationId === owner.organisationId) return draft;
+  if (draft?.identityId === owner.identityId && draft.organisationId === owner.organisationId)
+    return draft;
   removeDraft(storage, stepId);
   return null;
 }
