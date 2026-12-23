@@ -617,6 +617,24 @@ ORG, DOCS, APPR, TENDER, VAR, ASSIST = (
 )
 
 
+class LetterTests(unittest.TestCase):
+    def test_a_letter_goes_between_different_companies(self) -> None:
+        found = run(lambda d: d["provisional_letters"][0].update(to_company=d["provisional_letters"][0]["from_company"]))
+        self.assertTrue(has(found, "PROV-LETTERS", "different companies"))
+
+    def test_an_action_comes_from_a_line_of_the_minutes(self) -> None:
+        found = run(lambda d: d["provisional_action_follow_up"][0].update(item=99))
+        self.assertTrue(has(found, "PROV-LETTERS", "line of the minutes"))
+
+    def test_an_action_number_is_used_once(self) -> None:
+        found = run(lambda d: d["provisional_action_follow_up"][0].update(code="ACT-LH-101"))
+        self.assertTrue(has(found, "PROV-LETTERS", "used once"))
+
+    def test_a_send_goes_to_an_invented_address(self) -> None:
+        found = run(lambda d: d["provisional_subcontractor_sends"][0].update(contact_email="a@real.test"))
+        self.assertTrue(has(found, "PROV-LETTERS", "example.com"))
+
+
 class ReferenceProjectTests(unittest.TestCase):
     """The G+10 reference project has the full party set (L-045)."""
 

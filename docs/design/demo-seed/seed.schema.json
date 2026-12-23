@@ -2551,6 +2551,7 @@
               "provider_company": {
                 "$ref": "#/$defs/id"
               },
+              "title_ar": { "type": "string" },
               "activity": {
                 "$ref": "#/$defs/id"
               },
@@ -2704,6 +2705,8 @@
               "late_effect_text": {
                 "$ref": "#/$defs/text"
               },
+              "title_ar": { "type": "string" },
+              "late_effect_text_ar": { "type": "string" },
               "overdue_since_day": {
                 "$ref": "#/$defs/day_or_null"
               },
@@ -2720,6 +2723,8 @@
                       "minimum": 1,
                       "maximum": 10
                     },
+                    "label_ar": { "type": "string" },
+                    "swatch": { "type": "string" },
                     "label": {
                       "$ref": "#/$defs/text"
                     },
