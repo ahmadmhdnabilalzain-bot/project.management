@@ -602,11 +602,11 @@ describe('a removed company', () => {
 });
 
 describe('the submittals that exist when this is installed', () => {
-  const DRAFT = new URL('../../drizzle/drafts/P-READERS.sql', import.meta.url);
+  const MIGRATION = new URL('../../drizzle/0084_p_readers.sql', import.meta.url);
 
   /** The part of the draft that writes rows; the rest of it makes objects, and runs once. */
   async function migrate(): Promise<void> {
-    const [, data = ''] = readFileSync(DRAFT, 'utf8').split('-- Data. ');
+    const [, data = ''] = readFileSync(MIGRATION, 'utf8').split('-- Data. ');
     const statements = `-- ${data}`.split('--> statement-breakpoint');
     const client = await fixture.postgres.adminPool.connect();
     try {

@@ -343,7 +343,7 @@ Every fix of the audit is given out. What stays small and open: the rescan of st
 
 ### Order of the migration numbers
 
-Main ends at **0083**. The next free number is 0084, for `P-READERS` (#458). A numbered migration is named after its slice (`0058_m02_4a`), because its tests look it up by that name.
+Main ends at **0083**. The bundle in work carries 0084 (`P-READERS`, #458); the next free number is 0085. A numbered migration is named after its slice (`0058_m02_4a`), because its tests look it up by that name.
 
 How a number is taken, by the worker or by the leader:
 
