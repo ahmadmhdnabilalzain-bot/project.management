@@ -57,7 +57,7 @@ class DemoProgressTest(unittest.TestCase):
         self.assertEqual([row["id"] for row in rows], ["blk-001", "blk-002", "blk-003", "blk-004"])
         for row in rows:
             with self.subTest(row=row["id"]):
-                self.assertIn(row["package"], progress.PACKAGES)
+                self.assertIn(f"'50000000-0000-4000-8000-{row['floor']:012d}'", SEED)
                 progress.data.organisation(row["blocked"])
                 progress.data.organisation(row["blocking"])
                 self.assertGreaterEqual(row["wait"], 0)

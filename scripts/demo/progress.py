@@ -65,11 +65,13 @@ OPEN_CLAIMS = {"wp-facade": 2.0, "wp-mep-first-fix": 2.0}
 # demo is opened. The last one is the handover, which seed-records.js records as completion date.
 CURVE = sorted({-380, 0, 290, *range(-380, 290, 7)})
 
+# Why each blocker holds, and the floor of seed.sql where it bites. A blocker may point at a programme
+# activity or a location; the demo has no activities, so it names the floor.
 REASONS = {
-    "blk-001": "preceding_work",
-    "blk-002": "inspection_pending",
-    "blk-003": "approval_pending",
-    "blk-004": "material",
+    "blk-001": ("preceding_work", 11),
+    "blk-002": ("inspection_pending", 11),
+    "blk-003": ("approval_pending", 12),
+    "blk-004": ("material", 13),
 }
 AGENDA = ("Progress against the programme", "سير العمل مقارنة بالبرنامج الزمني")
 
@@ -134,15 +136,6 @@ def claims(rows: list[dict]) -> list[dict]:
     return events
 
 
-def package_of(blocker: dict) -> str:
-    """The package that is held up: the one named, else the one the blocked company works on."""
-    collection, name = blocker["blocked_ref"].split(":", 1)
-    if collection == "work_packages":
-        return name
-    company = blocker["blocked_company"]
-    return next(key for key, (_, owner, _) in PACKAGES.items() if owner == company)
-
-
 def blockers() -> list[dict]:
     rows = []
     for entry in read("04-operations.yaml")["blockers"]:
@@ -153,7 +146,7 @@ def blockers() -> list[dict]:
             "wait": entry["needed_by_day"] - entry["raised_day"],
             "title": entry["title"], "impact": entry["severity"], "note": entry["impact"],
             "blocked": entry["blocked_company"], "blocking": entry["blocking_company"],
-            "package": package_of(entry),
+            "floor": REASONS[entry["id"]][1],
         })  # fmt: skip
     return rows
 
@@ -255,8 +248,8 @@ def raise_blocker(people: dict, row: dict, date: datetime.date) -> None:
         "clientId": str(uuid.uuid5(uuid.NAMESPACE_URL, f"demo-blocker:{row['id']}")),
         "blockedOrgId": data.organisation(row["blocked"]),
         "blockingOrgId": data.organisation(row["blocking"]),
-        "reasonCategory": REASONS[row["id"]], "titleEn": row["title"], "description": row["note"],
-        "lang": "en", "wbsNodeId": data.package(PACKAGES[row["package"]][0]),
+        "reasonCategory": REASONS[row["id"]][0], "titleEn": row["title"], "description": row["note"],
+        "lang": "en", "locationId": f"50000000-0000-4000-8000-{row['floor']:012d}",
         "neededBy": (date + datetime.timedelta(days=row["wait"])).isoformat(),
         "impactLevel": row["impact"], "source": {"kind": "manual"},
     })  # fmt: skip
