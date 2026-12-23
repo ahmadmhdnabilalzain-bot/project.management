@@ -7,6 +7,7 @@ import type {
   Participation,
   Project,
   RouteContract,
+  StructurePreview,
   SessionResponse,
 } from '@pm/contracts';
 import { vi } from 'vitest';
@@ -28,6 +29,7 @@ export const HOST_ADMINISTRATOR: SessionUser = testUser({
     'invitation:view',
     'invitation:revoke',
     'project:create',
+    'project:edit',
     'participant:view',
     'participant:invite',
     'participant:edit',
@@ -101,6 +103,16 @@ export const participation = (changes: Partial<Participation> = {}): Participati
   ...changes,
 });
 
+export const CLEAN_PREVIEW: StructurePreview = {
+  added: 4,
+  renamed: 1,
+  companiesSet: 2,
+  leavesWithoutCompany: 0,
+  notInFile: 3,
+  faults: [],
+  faultCount: 0,
+};
+
 export const seat = (changes: Partial<ListedSeat> = {}): ListedSeat => ({
   projectMemberId: '0190c7a1-0000-7000-8000-0000000000f7',
   userId: member().userId,
@@ -114,6 +126,7 @@ export const seat = (changes: Partial<ListedSeat> = {}): ListedSeat => ({
 
 export interface FakeSetup {
   readonly seats?: readonly ListedSeat[];
+  readonly preview?: StructurePreview;
   readonly assignable?: AssignableRoles['data'];
   readonly participations?: readonly Participation[];
   readonly companies?: readonly Company[];
@@ -139,6 +152,8 @@ export function fakeSetup(server: FakeSetup = {}) {
         return ok(page([PROJECT_RECORD]));
       case 'listProjectSeats':
         return ok(page(server.seats ?? []));
+      case 'previewStructureImport':
+        return ok(server.preview ?? CLEAN_PREVIEW);
       case 'listRegisterLocations':
         return ok(
           page([
@@ -169,6 +184,8 @@ export function fakeSetup(server: FakeSetup = {}) {
           expiresAt: invitation().expiresAt,
           link: 'https://example.test/invitation#one-time',
         });
+      case 'importStructure':
+        return ok({ ...CLEAN_PREVIEW, faults: undefined, faultCount: undefined });
       case 'createProject':
         return ok(PROJECT_RECORD);
       case 'appointCompany':

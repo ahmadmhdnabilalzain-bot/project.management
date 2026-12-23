@@ -21,6 +21,10 @@ screen offers only what the signed-in person was told they may do.
 | `/set-up/projects/:id` | Companies on the project and their part; appoint, activate |
 | `/set-up/projects/:id/companies/:participantId` | The company's people on the project and their roles |
 
+`/set-up/projects/:id/structure` imports work packages and places from a CSV or Excel file: a
+template, a preview that names each problem by row and column, then the import. It adds and
+renames, never removes, and is for the host's administrator alone.
+
 ## Rules of the screens
 
 - An invitation link is shown once, in the dialog that made it, with a button to copy it. It is kept

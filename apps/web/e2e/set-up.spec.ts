@@ -40,6 +40,7 @@ const PERMISSIONS = [
   'invitation:view',
   'invitation:revoke',
   'project:create',
+  'project:edit',
   'participant:view',
   'participant:invite',
   'participant:edit',
@@ -75,6 +76,19 @@ const SEAT = {
   mayUnseat: true,
 };
 
+const PREVIEW = {
+  added: 0,
+  renamed: 0,
+  companiesSet: 0,
+  leavesWithoutCompany: 0,
+  notInFile: 0,
+  faultCount: 2,
+  faults: [
+    { row: 7, column: 'responsible_org', code: 'UNKNOWN_COMPANY', params: {} },
+    { row: 12, column: 'parent_code', code: 'UNKNOWN_PARENT', params: { node: 'STR/COLS' } },
+  ],
+};
+
 async function open(page: Page) {
   await signIn(page, { companyPermissions: PERMISSIONS });
   await page.route(
@@ -91,6 +105,7 @@ async function open(page: Page) {
     (route) => {
       const path = new URL(route.request().url()).pathname;
       if (path.endsWith('/members')) return route.fulfill({ json: page1([SEAT]) });
+      if (path.endsWith('/preview')) return route.fulfill({ json: PREVIEW });
       return route.fulfill({
         json: page1(path.endsWith('/participants') ? [PARTICIPATION] : [PROJECT_RECORD]),
       });
@@ -142,4 +157,25 @@ for (const width of [834, 1440]) {
 async function shot(page: Page, name: string): Promise<void> {
   const folder = process.env['SHOT_DIR'];
   if (folder) await page.screenshot({ path: `${folder}/${name}.png` });
+}
+
+for (const width of [390, 834, 1440]) {
+  for (const language of ['en', 'ar'] as const) {
+    test(`the structure import at ${String(width)} in ${language}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 1000 });
+      await open(page);
+      await page.goto(`/set-up/projects/${PROJECT_RECORD.id}/structure`);
+      if (language === 'ar') await switchToArabic(page);
+      await page.getByLabel(/File \(CSV|الملف/).setInputFiles({
+        name: 'tree.csv',
+        mimeType: 'text/csv',
+        buffer: Buffer.from('code,parent_code,name_en,node_type'),
+      });
+      await page.getByRole('button', { name: /Check the file|فحص الملف/ }).click();
+      await expect(page.getByText('STR/COLS', { exact: false })).toBeVisible();
+      expect(await seriousViolations(page)).toEqual([]);
+      expect(await outsideTheViewport(page)).toEqual([]);
+      await shot(page, `structure-${String(width)}-${language}`);
+    });
+  }
 }

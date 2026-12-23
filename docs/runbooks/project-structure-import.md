@@ -3,6 +3,10 @@
 A contractor sends a shop drawing and records progress against a **work package**, and both can name
 a **location**. An operator adds the two trees of a project from one CSV file.
 
+The host's administrator can do the same on screen (Set-up, the project, "Import work packages and
+places"): CSV or Excel, up to 700 KB, with a preview before anything is written. The command below
+is for an operator, and for larger files.
+
 ## Before
 
 - The project exists, and every company the file names is appointed to it

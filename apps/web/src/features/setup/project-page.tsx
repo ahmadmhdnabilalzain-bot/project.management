@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import {
   Badge,
   Button,
+  buttonStyles,
   DataTable,
   EmptyState,
   ErrorState,
@@ -123,16 +124,26 @@ function Participants({ projectId }: { readonly projectId: string }) {
 
   return (
     <div className="flex flex-col gap-4">
-      {can('participant:invite') && (
-        <div>
-          <Button
-            disabled={companies.data === undefined}
-            onClick={() => {
-              setAppointing(true);
-            }}
-          >
-            {t('project.appoint')}
-          </Button>
+      {(can('participant:invite') || can('project:edit')) && (
+        <div className="flex flex-wrap items-center gap-3">
+          {can('project:edit') && (
+            <Link
+              to={`/set-up/projects/${projectId}/structure`}
+              className={buttonStyles('secondary')}
+            >
+              {t('structure.open')}
+            </Link>
+          )}
+          {can('participant:invite') && (
+            <Button
+              disabled={companies.data === undefined}
+              onClick={() => {
+                setAppointing(true);
+              }}
+            >
+              {t('project.appoint')}
+            </Button>
+          )}
         </div>
       )}
       {activate.error !== null && (
