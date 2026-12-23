@@ -15,6 +15,7 @@ import { mayBeRevised } from './domain/submittal-actions.js';
 import { checkCommand, type SubmittalCommand } from './domain/submittal-state.js';
 import { latestInstance } from './submittal-instance.js';
 import { positionOf } from './submittal-position.js';
+import { insertRevision, withdrawRevisions } from './submittal-revision.repository.js';
 import {
   notAllowed,
   notFound,
@@ -39,7 +40,7 @@ export interface LifecycleRequest {
 }
 
 export interface LifecycleDependencies {
-  readonly repository: Pick<SubmittalRepository, 'find' | 'insertRevision' | 'withdrawRevisions'>;
+  readonly repository: Pick<SubmittalRepository, 'find'>;
   readonly workflow: Pick<SubmittalWorkflow, 'lockRecord'>;
   readonly engine: Pick<WorkflowEngineService, 'get' | 'recall' | 'withdraw' | 'systemWithdraw'>;
   readonly instances: Pick<InstanceRepository, 'listByRecord'>;
@@ -107,7 +108,7 @@ export class SubmittalLifecycleService {
         throw wrongState('Only a draft or a submittal that was sent back can be withdrawn.');
       }
       await this.closeChain(tx, request);
-      await this.dependencies.repository.withdrawRevisions(tx, before, {
+      await withdrawRevisions(tx, before, {
         userId: request.caller.userId,
         at: this.dependencies.clock.now(),
       });
@@ -122,7 +123,7 @@ export class SubmittalLifecycleService {
       }
       const { caller } = request;
       const id = randomUUID();
-      await this.dependencies.repository.insertRevision(tx, before, {
+      await insertRevision(tx, before, {
         id,
         tenantId: caller.tenantId,
         userId: caller.userId,

@@ -36,7 +36,10 @@ export interface DemoSubmittalsContext {
   readonly organisationIds: ReadonlyMap<string, string>;
   /** A shop drawing names a place in the work breakdown. */
   readonly wbsNodeId: string;
-  /** Puts a scanned file on the revision, as the preparer's upload would. Returns its id. */
+  /**
+   * Puts a scanned file on the revision, as the preparer's upload would, with its canonical copy
+   * made: without it the submit is refused. Returns the file's id.
+   */
   readonly attachFile: (
     tx: TenantTransaction,
     person: DemoPerson,
