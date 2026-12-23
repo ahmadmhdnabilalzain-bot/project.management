@@ -31,6 +31,9 @@ export interface FormatterOptions {
   readonly timeZone?: string;
 }
 
+/** A date never breaks inside a sentence; a date and its time may part at the comma. */
+const whole = (text: string) => text.replace(/(?<![,،])[ \u202f]/g, '\u00a0');
+
 /** Locale-aware formatting. All formatting goes through here, never `toLocaleString` ad hoc. */
 export function createFormatters({
   language,
@@ -51,8 +54,9 @@ export function createFormatters({
   return {
     locale,
     number: (value, options) => new Intl.NumberFormat(locale, options).format(value),
-    date: (value) => new Intl.DateTimeFormat(locale, { ...dateStyle, timeZone }).format(value),
+    date: (value) =>
+      whole(new Intl.DateTimeFormat(locale, { ...dateStyle, timeZone }).format(value)),
     dateTime: (value) =>
-      new Intl.DateTimeFormat(locale, { ...dateTimeStyle, timeZone }).format(value),
+      whole(new Intl.DateTimeFormat(locale, { ...dateTimeStyle, timeZone }).format(value)),
   };
 }

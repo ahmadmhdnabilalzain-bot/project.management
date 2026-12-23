@@ -12,7 +12,7 @@ export const MAIN_CONTENT_ID = 'main-content';
 export function AppShell({ children }: { readonly children: ReactNode }) {
   const { t } = useTranslation('shell');
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className="flex min-h-[calc(100dvh-var(--banner-block,0px))] flex-col">
       <a
         href={`#${MAIN_CONTENT_ID}`}
         className="sr-only focus:not-sr-only focus:absolute focus:start-2 focus:top-2 focus:z-20 focus:rounded-control focus:bg-raised focus:px-4 focus:py-2 focus:text-text focus:shadow-elev-2"

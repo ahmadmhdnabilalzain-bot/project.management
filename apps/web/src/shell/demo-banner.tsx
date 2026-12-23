@@ -12,8 +12,9 @@ export function DemoBanner() {
   if (profile !== 'demo') return null;
   return (
     <aside
+      data-demo-banner
       aria-label={t('demoBanner.label')}
-      className="sticky top-0 z-30 border-b border-attention-line bg-attention-tint px-4 py-1 text-center text-sm font-medium text-attention"
+      className="sticky top-0 z-30 flex min-h-8 items-center justify-center border-b border-attention-line bg-attention-tint px-4 py-1 text-center text-sm font-medium text-attention"
     >
       {t('demoBanner.text')}
     </aside>

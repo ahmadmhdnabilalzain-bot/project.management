@@ -138,6 +138,9 @@ const WITH_SCOPE_CALLERS = [
   // Issues published drawings to a company that became active: one scope per originating company,
   // read from the drawings of the project the signed event names, and only while it is active.
   'modules/document-control/register/issue-on-activation.consumer.ts',
+  // Shares submittals with a company that became active: one scope per active company of the
+  // project the signed event names, each only passing on what that company originated.
+  'modules/document-control/submittals/readers-on-activation.consumer.ts',
   // The demo submittals: the demo project and the company of each seeded person, both from the
   // provisioning caller, nothing from a request.
   'modules/document-control/submittals/demo-seed.ts',
@@ -248,6 +251,9 @@ const PARTY_BINDING_FILES = [
   // Acts as each originating company, whose ID it reads from the drawings, never from the event:
   // only an originator may pass its record on.
   'modules/document-control/register/issue-on-activation.consumer.ts',
+  // Acts as each active company of the project, read from the participants: only the originator
+  // of a submittal may pass it on.
+  'modules/document-control/submittals/readers-on-activation.consumer.ts',
   // The operator's copy restart: see the reason in the list of scoped transactions above.
   'processes/copy-restart.ts',
   // The acting company of the signed event: see the list of scoped transactions above.

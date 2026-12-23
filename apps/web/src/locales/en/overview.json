@@ -23,8 +23,8 @@
     "returnedNote": "To revise and send again",
     "toCompletion": "Days to contract completion",
     "pastCompletion": "Days past contract completion",
-    "behind": "{{value}} points behind plan",
-    "onPlan": "On or ahead of plan"
+    "due": "Due this week",
+    "plannedBehind": "Planned {{planned}}, {{value}} points behind"
   },
   "waitingTitle": {
     "developer": "Waiting for your decision",
@@ -80,5 +80,14 @@
   },
   "returnedTitle": "Came back to you",
   "daysLeft_one": "{{count}} day left",
-  "daysLeft_other": "{{count}} days left"
+  "daysLeft_other": "{{count}} days left",
+  "hero": {
+    "where": "Where the project is",
+    "see": "See what waits",
+    "waits_one": "{{count}} submittal waits for you",
+    "waits_other": "{{count}} submittals wait for you",
+    "returned_one": "{{count}} submittal came back to you",
+    "returned_other": "{{count}} submittals came back to you",
+    "none": "Nothing waits for you"
+  }
 }

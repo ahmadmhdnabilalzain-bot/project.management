@@ -15,6 +15,7 @@ import {
 } from '../../platform/workflow/index.js';
 import type { ReviewSheetRecord, ReviewStepRecord } from './domain/review-view.js';
 import type { SubmittalState } from './domain/submittal-state.js';
+import { INTERNAL_STEP_KEYS } from './domain/review-chain.js';
 import { SUBMITTAL_REVISION_RECORD_TYPE, submittalReviewSteps } from './submittal.schema.js';
 
 export interface OpenedReviewStep {
@@ -122,7 +123,7 @@ export class SubmittalReviewRepository {
         jobStatus: grtDocumentRenderJobs.status,
         jobId: grtDocumentRenderJobs.id,
         requestedOrgId: grtDocumentRenderJobs.requestedOrgId,
-        requests: grtDocumentRenderJobs.requests,
+        asksByOrg: grtDocumentRenderJobs.asksByOrg,
         requestedAt: grtDocumentRenderJobs.requestedAt,
         attachmentId: grtDocumentRenderJobs.resultAttachmentId,
         filename: grtAttachments.originalFilename,
@@ -172,21 +173,30 @@ export class SubmittalReviewRepository {
   async roundsOf(tx: TenantTransaction, revisionIds: readonly string[]) {
     const rounds = new Map<string, ReviewStepRecord[]>();
     if (revisionIds.length === 0) return rounds;
+    // The review row of a step inside the originator's company is read by the originator alone
+    // (row policy). Others still see that the step was there, from the engine's row; its company is
+    // the originator, and it has no code letter.
+    const internal = sql.join(
+      [...INTERNAL_STEP_KEYS].map((key) => sql`${key}`),
+      sql`, `,
+    );
     const { rows } = await tx.execute<RoundRow>(sql`
-      select r.submittal_revision_id as revision_id, s.id as step_id, s.instance_id,
-             r.step_key, r.stage_index, s.status, r.organisation_id,
+      select v.id as revision_id, s.id as step_id, s.instance_id,
+             s.step_key, s.stage_index, s.status, o.id as organisation_id,
              o.legal_name_en as organisation_name, s.outcome, r.code_letter, s.opened_at,
              s.due_at, s.decided_at, s.row_version, s.candidates, i.submitter_ids, i.submitter_id,
              i.template_key, i.template_version
-        from submittal_review_steps r
-        join submittal_revisions v on v.id = r.submittal_revision_id
-        join workflow_step_all s on s.id = r.workflow_step_id
+        from submittal_revisions v
          -- A recalled revision is sent again on a new instance, whose cycles start over.
-         and s.instance_id = v.workflow_instance_id and s.cycle = v.workflow_cycle
+        join workflow_step_all s
+          on s.instance_id = v.workflow_instance_id and s.cycle = v.workflow_cycle
+        left join submittal_review_steps r
+          on r.workflow_step_id = s.id and r.submittal_revision_id = v.id
         join workflow_instance_all i on i.id = s.instance_id
-        join organisations o on o.id = r.organisation_id
-       where r.submittal_revision_id in ${revisionIds}
-       order by r.stage_index, r.step_key`);
+        join organisations o on o.id = coalesce(r.organisation_id, v.owner_org_id)
+       where v.id in ${revisionIds}
+         and (r.id is not null or (s.step_key in (${internal}) and s.opened_at is not null))
+       order by s.stage_index, s.step_key`);
     const stepsOf = this.stepReader(tx);
     for (const row of rows) {
       const step = await stepsOf(row);

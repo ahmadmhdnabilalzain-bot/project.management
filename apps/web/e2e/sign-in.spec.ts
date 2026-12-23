@@ -53,6 +53,7 @@ test('a person of two companies chooses one, then picks a project', async ({ pag
 
 test('switches to Arabic and keeps it after a reload', async ({ page }) => {
   await signIn(page, { signedIn: true });
+  await page.goto('/my-work');
   await switchToArabic(page);
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
