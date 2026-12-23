@@ -731,6 +731,12 @@ class AuditVerification(unittest.TestCase):
             with self.subTest(override):
                 self.assertNotEqual(render(extra_args=override, check=False).returncode, 0)
 
+    def test_the_file_bucket_is_refused_for_the_anchors(self) -> None:
+        shared = [*self.ANCHORS, "--set", "objectStorage.bucket=pm-anchors"]
+        result = render(extra_args=shared, check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("must not be the file bucket", result.stderr)
+
 
 class RepublishJob(unittest.TestCase):
     """The republish command: never part of a release, and bounded when an operator asks."""

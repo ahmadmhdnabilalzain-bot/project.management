@@ -3,7 +3,7 @@ import { loadAuditVerifyConfigFromProcess } from '../../../config/process-config
 import { createPool } from '../../database/create-pool.js';
 import { Database } from '../../database/database.js';
 import { assertRestrictedRuntimeRole } from '../../database/runtime-role.js';
-import { chainCheckFields, checkChain } from '../chain-check.js';
+import { chainCheckFields, chainFailed, checkChain } from '../chain-check.js';
 import { verifyChain } from '../chain-verifier.js';
 import { S3AuditAnchorStore } from '../s3-audit-anchor-store.js';
 import { logFailure } from './log-failure.js';
@@ -12,9 +12,9 @@ import { logFailure } from './log-failure.js';
  * `audit:verify <tenant-uuid> [fromSeq]` or `audit:verify <tenant-uuid> --anchors`
  *
  * Verifies one tenant's audit chain as the read-only audit role (AUDIT_VERIFY_DATABASE_URL), with
- * the code of the daily job; `--anchors` also compares it with the newest anchor, which is what
+ * the code of the daily job; `--anchors` also compares it with every anchor, which is what
  * shows a removed tail (D-09). It writes nothing. Exit code 0: intact. 1: broken, or not what was
- * anchored. 2: bad usage, or the database or the anchor store could not be read.
+ * anchored. 2: bad usage, the database or the anchor store could not be read, or `--anchors` found none.
  */
 const EXIT_OK = 0;
 const EXIT_BROKEN = 1;
@@ -57,16 +57,22 @@ async function main(): Promise<number> {
       return result.ok ? EXIT_OK : EXIT_BROKEN;
     }
     const check = await checkChain(database, tenantId, { anchors });
-    const intact = check.outcome === 'intact';
-    logger[intact ? 'info' : 'error'](
+    const failed = chainFailed(check);
+    logger[failed ? 'error' : 'info'](
       {
-        event: intact ? 'audit.chain.verified' : 'audit.chain.failed',
+        event: failed ? 'audit.chain.failed' : 'audit.chain.verified',
         ...chainCheckFields(tenantId, check),
-        comparedWithAnchor: check.anchor !== undefined,
       },
-      intact ? 'Audit chain verified' : 'Audit chain verification failed',
+      failed ? 'Audit chain verification failed' : 'Audit chain verified',
     );
-    return intact ? EXIT_OK : EXIT_BROKEN;
+    if (failed) {
+      return EXIT_BROKEN;
+    }
+    if (compare && check.anchorsCompared === 0) {
+      logger.error('No anchor of this tenant was found: the chain was not compared with any');
+      return EXIT_ERROR;
+    }
+    return EXIT_OK;
   } finally {
     anchors?.close();
     await database.onApplicationShutdown();

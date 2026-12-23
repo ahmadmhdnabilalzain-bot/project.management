@@ -140,6 +140,9 @@ spec:
             - name: ATTACHMENT_ORPHAN_SWEEP
               value: {{ $cfg.orphanSweep | quote }}
             {{- $anchorBucket := $.Values.objectStorage.auditAnchorBucket }}
+            {{- if and $anchorBucket (eq $anchorBucket $.Values.objectStorage.bucket) }}
+            {{- fail "objectStorage.auditAnchorBucket must not be the file bucket (objectStorage.bucket)" }}
+            {{- end }}
             {{- if or (ne $cfg.orphanSweep "off") $cfg.documentJobs $anchorBucket }}
             {{- with $.Values.objectStorage.endpoint }}
             - name: S3_ENDPOINT

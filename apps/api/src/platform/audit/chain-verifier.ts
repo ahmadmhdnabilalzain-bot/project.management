@@ -159,13 +159,13 @@ export interface PagedVerifyOptions {
   readonly pageSize?: number;
   /** Stops between two pages. */
   readonly signal?: AbortSignal | undefined;
-  /** Also report the stored hash of this entry, to compare it with an anchor. */
-  readonly watchSeq?: number | undefined;
+  /** Also report the stored hashes of these entries, to compare them with the anchors. */
+  readonly watchSeqs?: ReadonlySet<number> | undefined;
 }
 
 export type PagedVerification = ChainVerification & {
-  /** The hash of the entry at `watchSeq`; absent when the chain has no such entry. */
-  readonly watchedHash?: string;
+  /** The hash of each watched entry the chain has. */
+  readonly watchedHashes: ReadonlyMap<number, string>;
 };
 
 /**
@@ -176,10 +176,10 @@ export type PagedVerification = ChainVerification & {
 export async function verifyChainInPages(
   database: Pick<Database, 'withTenant'>,
   tenantIdInput: string,
-  { pageSize = DEFAULT_PAGE_SIZE, signal, watchSeq }: PagedVerifyOptions = {},
+  { pageSize = DEFAULT_PAGE_SIZE, signal, watchSeqs }: PagedVerifyOptions = {},
 ): Promise<PagedVerification> {
   const tenantId = tenantIdInput.toLowerCase();
-  let watched: { watchedHash?: string } = {};
+  const watchedHashes = new Map<number, string>();
   const outcome = await verifyPages(
     (afterSeq) => {
       if (signal?.aborted === true) {
@@ -193,12 +193,12 @@ export async function verifyChainInPages(
     0,
     pageSize,
     (row) => {
-      if (row.seq === watchSeq) {
-        watched = { watchedHash: row.hash };
+      if (watchSeqs?.has(row.seq) === true) {
+        watchedHashes.set(row.seq, row.hash);
       }
     },
   );
-  return { ...outcome, ...watched };
+  return { ...outcome, watchedHashes };
 }
 
 async function readAndVerify(

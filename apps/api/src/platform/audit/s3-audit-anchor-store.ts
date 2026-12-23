@@ -18,8 +18,10 @@ import { ObjectStorageError } from '../storage/object-storage.js';
 import { s3Client } from '../storage/s3-object-storage.js';
 import {
   AuditAnchorBucketNotLockedError,
+  type AnchorFault,
   type AuditAnchor,
   type AuditAnchorStore,
+  type StoredAnchors,
 } from './audit-anchor-store.js';
 
 /** The longest retention floor of the product, 13 years from handover (ADR-0019 D4). */
@@ -27,6 +29,11 @@ export const ANCHOR_RETENTION_YEARS = 13;
 
 const SOCKET_IDLE_TIMEOUT_MS = 30_000;
 const MAX_ANCHOR_BYTES = 1_024;
+/** Anchors read at once. */
+const READ_BATCH = 8;
+const ROOT = 'audit-anchors/';
+const KEY_SHAPE =
+  /^audit-anchors\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/(\d{4}-\d{2}-\d{2})\.json$/;
 
 const storedAnchor = z.strictObject({
   tenantId: z.uuid(),
@@ -35,38 +42,33 @@ const storedAnchor = z.strictObject({
   anchoredAt: z.iso.datetime().transform((value) => new Date(value)),
 });
 
-const prefixOf = (tenantId: string): string => `audit-anchors/${tenantId.toLowerCase()}/`;
+const dayOf = (instant: Date): string => instant.toISOString().slice(0, 10);
 
 export const anchorKey = (anchor: Pick<AuditAnchor, 'tenantId' | 'anchoredAt'>): string =>
-  `${prefixOf(anchor.tenantId)}${anchor.anchoredAt.toISOString().slice(0, 10)}.json`;
+  `${ROOT}${anchor.tenantId.toLowerCase()}/${dayOf(anchor.anchoredAt)}.json`;
 
 /** The provider's refusal to write over a key that has an object (`If-None-Match: *`). */
 const isTaken = (error: unknown): boolean =>
   error instanceof S3ServiceException && [409, 412].includes(error.$metadata.httpStatusCode ?? 0);
 
 interface Version {
-  readonly key: string;
   readonly versionId: string;
-  readonly written: number;
+  readonly etag: string;
+  readonly size: number;
 }
 
-/** Within one key the listing runs from the newest version to the oldest. */
-function earliestOfLatestKey(
-  best: Version | undefined,
-  listed: readonly ObjectVersion[],
-): Version | undefined {
-  let found = best;
-  for (const { Key, VersionId, LastModified } of listed) {
-    if (Key === undefined || VersionId === undefined || LastModified === undefined) {
+/** The versions of each key, newest first, as the listing gives them. */
+type Versions = Map<string, Version[]>;
+
+function collect(into: Versions, listed: readonly ObjectVersion[]): void {
+  for (const { Key, VersionId, ETag, Size } of listed) {
+    if (Key === undefined || VersionId === undefined || Size === undefined) {
       throw new Error('The provider omitted a field from a version listing.');
     }
-    const version = { key: Key, versionId: VersionId, written: LastModified.getTime() };
-    const earlier = version.key === found?.key && version.written <= found.written;
-    if (found === undefined || version.key > found.key || earlier) {
-      found = version;
-    }
+    const versions = into.get(Key) ?? [];
+    versions.push({ versionId: VersionId, etag: ETag ?? '', size: Size });
+    into.set(Key, versions);
   }
-  return found;
 }
 
 export class S3AuditAnchorStore implements AuditAnchorStore {
@@ -104,29 +106,75 @@ export class S3AuditAnchorStore implements AuditAnchorStore {
     }
   }
 
-  async newest(tenantId: string): Promise<AuditAnchor | undefined> {
-    const version = await this.newestVersion(prefixOf(tenantId));
-    if (version === undefined) {
+  /**
+   * One listing of the whole prefix, then one read of each key's first version: versions, not
+   * objects, because a later write or a delete marker hides an object and removes nothing locked.
+   */
+  async read(now: Date): Promise<StoredAnchors> {
+    const listed = [...(await this.list())];
+    const anchors: StoredAnchors['anchors'][number][] = [];
+    const faults: AnchorFault[] = [];
+    for (let start = 0; start < listed.length; start += READ_BATCH) {
+      const batch = listed.slice(start, start + READ_BATCH);
+      const read = await Promise.all(batch.map(([key, versions]) => this.one(key, versions, now)));
+      for (const result of read) {
+        if (result.anchor !== undefined) {
+          anchors.push({ key: result.key, anchor: result.anchor });
+        }
+        faults.push(...result.faults.map((fault) => ({ key: result.key, fault })));
+      }
+    }
+    return { anchors, faults };
+  }
+
+  private async one(
+    key: string,
+    versions: readonly Version[],
+    now: Date,
+  ): Promise<{ key: string; anchor?: AuditAnchor; faults: AnchorFault['fault'][] }> {
+    const [, tenant, day] = KEY_SHAPE.exec(key) ?? [];
+    const first = versions.at(-1);
+    if (tenant === undefined || day === undefined || first === undefined) {
+      return { key, faults: ['bad_key'] };
+    }
+    const faults: AnchorFault['fault'][] = [];
+    if (versions.some((version) => version.etag !== first.etag)) {
+      faults.push('second_anchor');
+    }
+    if (day > dayOf(now)) {
+      faults.push('future_date');
+    }
+    const anchor = await this.body(key, first);
+    if (anchor === undefined) {
+      return { key, faults: [...faults, 'unreadable'] };
+    }
+    if (anchor.tenantId.toLowerCase() !== tenant) {
+      faults.push('tenant_mismatch');
+    }
+    if (dayOf(anchor.anchoredAt) !== day) {
+      faults.push('date_mismatch');
+    }
+    return { key, anchor, faults };
+  }
+
+  /** `undefined` for an object that is not an anchor; throws when the store cannot be read. */
+  private async body(key: string, version: Version): Promise<AuditAnchor | undefined> {
+    if (version.size > MAX_ANCHOR_BYTES) {
       return undefined;
     }
+    let text: string | undefined;
     try {
       const output = await this.client.send(
-        new GetObjectCommand({
-          Bucket: this.bucket,
-          Key: version.key,
-          VersionId: version.versionId,
-        }),
+        new GetObjectCommand({ Bucket: this.bucket, Key: key, VersionId: version.versionId }),
       );
-      if (output.Body === undefined || (output.ContentLength ?? 0) > MAX_ANCHOR_BYTES) {
-        throw new Error('The anchor object has no body of an anchor.');
-      }
-      const anchor = storedAnchor.parse(JSON.parse(await output.Body.transformToString()));
-      if (anchor.tenantId.toLowerCase() !== tenantId.toLowerCase()) {
-        throw new Error('The anchor names another tenant than its key.');
-      }
-      return anchor;
+      text = await output.Body?.transformToString();
     } catch (error) {
       throw new ObjectStorageError('anchorRead', { cause: error });
+    }
+    try {
+      return storedAnchor.parse(JSON.parse(text ?? ''));
+    } catch {
+      return undefined;
     }
   }
 
@@ -157,12 +205,8 @@ export class S3AuditAnchorStore implements AuditAnchorStore {
     this.client.destroy();
   }
 
-  /**
-   * The first version of the latest day. Versions, not objects: a later write or a delete marker on
-   * the same key hides an object, and neither removes the version that was locked.
-   */
-  private async newestVersion(prefix: string): Promise<Version | undefined> {
-    let found: Version | undefined;
+  private async list(): Promise<Versions> {
+    const versions: Versions = new Map();
     let keyMarker: string | undefined;
     let versionMarker: string | undefined;
     try {
@@ -170,18 +214,18 @@ export class S3AuditAnchorStore implements AuditAnchorStore {
         const page = await this.client.send(
           new ListObjectVersionsCommand({
             Bucket: this.bucket,
-            Prefix: prefix,
+            Prefix: ROOT,
             KeyMarker: keyMarker,
             VersionIdMarker: versionMarker,
           }),
         );
-        found = earliestOfLatestKey(found, page.Versions ?? []);
+        collect(versions, page.Versions ?? []);
         keyMarker = page.IsTruncated === true ? page.NextKeyMarker : undefined;
         versionMarker = page.IsTruncated === true ? page.NextVersionIdMarker : undefined;
       } while (keyMarker !== undefined);
     } catch (error) {
       throw new ObjectStorageError('anchorList', { cause: error });
     }
-    return found;
+    return versions;
   }
 }

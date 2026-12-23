@@ -290,7 +290,7 @@ An instrument is created only through the typed factory with the attributes belo
 | `pm.auth.failures` | none | 1 |
 | `pm.auth.invitation.refused` (added 2026-12-23 for invitation acceptance) | `pm.invitation.refusal` (the closed list of refusal reasons in the code) | 15 |
 | `pm.jobs.run.duration` (recurring jobs of the worker, ADR-0013 Amendment 3) | `pm.job`, `pm.job.outcome` | jobs times 4 |
-| `pm.audit.chain.checks` (added 2026-12-23 for the daily audit verification, ADR-0019 Amendment 3): any outcome but an intact chain pages | `pm.audit.outcome` (`intact`, `broken`, `shorter_than_anchor`, `differs_from_anchor`) | 4 |
+| `pm.audit.chain.checks` (added 2026-12-23 for the daily audit verification, ADR-0019 Amendment 3): any outcome but an intact chain pages, and a first run without an anchor is expected | `pm.audit.outcome` (`intact`, `no_anchor`, `broken`, `shorter_than_anchor`, `differs_from_anchor`, `anchor_fault`) | 6 |
 | `pm.audit.anchor.ready` (added 2026-12-23): 1 while the anchor bucket is set and has object lock, 0 otherwise | none | 1 |
 | `pm.auth.refresh` (added 2026-12-22 for ADR-0011 D5) | `pm.refresh.result` (`ok`, `invalid_grant`, `unavailable`) | 3 |
 | `pm.attachments.orphan_sweep.objects` | `pm.sweep.outcome` | 3 |

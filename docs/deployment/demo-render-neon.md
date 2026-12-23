@@ -811,7 +811,8 @@ first and was listed at **7** per month for 512 MB on <https://render.com/pricin
 read **2026-12-21**.
 
 That worker also needs `WORKFLOW_TIMER_DATABASE_URL` (login `pm_timer`, direct or pooled as
-`DATABASE_URL` is), or `WORKFLOW_TIMERS=off`, which leaves every deadline waiting. It also needs
+`DATABASE_URL` is), or `WORKFLOW_TIMERS=off`, which leaves every deadline waiting. It needs
+`AUDIT_VERIFY_DATABASE_URL` too (login `pm_auditor`, set up the same way). It also needs
 `ATTACHMENT_ORPHAN_SWEEP=off`, or it refuses to start: the demo relies on
 the bucket's lifecycle rule. To run the sweep instead, give it `S3_ENDPOINT`, `S3_REGION`,
 `S3_BUCKET` and its own `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY` (never the API's upload

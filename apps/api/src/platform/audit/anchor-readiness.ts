@@ -31,13 +31,13 @@ export async function watchAnchorStore(
   if (store === null) {
     logger.warn(
       { code: 'AUDIT_ANCHOR_NOT_CONFIGURED' },
-      'no audit anchor bucket is set: a removal of the newest audit entries is not detected',
+      'no audit anchor bucket is set: a removal of the newest audit entries is not detected. A production installation must configure one',
     );
     return { anchors: null, status };
   }
   const anchors: AuditAnchorStore = {
     put: (anchor) => store.put(anchor),
-    newest: (tenantId) => store.newest(tenantId),
+    read: (now) => store.read(now),
     assertLocked: async (signal) => {
       ready = false;
       await store.assertLocked(signal);

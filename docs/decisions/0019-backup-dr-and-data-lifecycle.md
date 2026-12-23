@@ -614,8 +614,10 @@ of the client's backup, and D5 still forbids the database backups' location.
 - The worker verifies the chain once a day, page by page and outside one long transaction, as
   `pm_auditor`: it reads the audit log and writes nothing.
 - A verified head is anchored once per UTC day, one object per day, locked in compliance mode for
-  13 years, by a storage identity that can delete nothing. The chain is compared with the newest
-  anchor first. A chain that fails gets no anchor and no repair.
+  13 years, by a storage identity that can delete nothing. The chain is compared with every
+  anchor first; the first version of a day counts. An object among the anchors that the worker did
+  not write as it is, or of another tenant, fails the run. A chain that fails gets no anchor and no
+  repair.
 - The anchor bucket is the operator's to give. Without it the chain is still verified and the worker
   says that nothing is anchored. **It is required before the first client goes live.** A production
   profile does not yet refuse to start without it, because no installation has the bucket.

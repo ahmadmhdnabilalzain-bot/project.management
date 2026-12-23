@@ -12,7 +12,7 @@ const logger = () => {
 
 const store = (locked: () => boolean): AuditAnchorStore => ({
   put: () => Promise.resolve('written'),
-  newest: () => Promise.resolve(undefined),
+  read: () => Promise.resolve({ anchors: [], faults: [] }),
   assertLocked: () =>
     locked() ? Promise.resolve() : Promise.reject(new AuditAnchorBucketNotLockedError()),
 });

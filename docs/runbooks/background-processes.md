@@ -81,7 +81,7 @@ are written again within a minute.
 | --- | --- | --- | --- |
 | `attachments.orphan-sweep` | 1 hour | 10 min | Removes upload objects older than 24 hours that nothing refers to |
 | `workflow.timer-sweep` | 1 minute | 5 min | Fires due reminders, due dates, escalations and deemed outcomes |
-| `tenancy.audit-chain-verification` | 1 day | 1 hour | Verifies the audit chain and anchors its head: [its own runbook](audit-chain-verification.md) |
+| `tenancy.audit-chain-verification` | 1 day | 1 to 12 hours, by the chain's length | Verifies the audit chain and anchors its head: [its own runbook](audit-chain-verification.md) |
 | `tenancy.idempotency-purge` | 1 hour | 5 min | Deletes expired idempotency keys and their stored responses |
 
 Each run logs one line, `job run finished`, with `job`, `outcome`, `durationMs` and the job's
