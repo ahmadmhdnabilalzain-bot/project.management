@@ -325,6 +325,44 @@ export class BlockerRepository extends BlockerProjectReads {
     return rows[0].createdBy;
   }
 
+  /** For a rule about a blocker the caller was already found to reach. */
+  async statusOf(tx: TenantTransaction, projectId: string, id: string): Promise<string | null> {
+    const rows = await tx
+      .select({ status: blockers.status })
+      .from(blockers)
+      .where(and(eq(blockers.projectId, projectId), eq(blockers.id, id)));
+    return rows[0]?.status ?? null;
+  }
+
+  async wasAcknowledged(tx: TenantTransaction, projectId: string, id: string): Promise<boolean> {
+    const rows = await this.history(tx, projectId, id);
+    return rows.some((row) => row.kind === 'acknowledged');
+  }
+
+  /** The companies and activities named by the blockers the caller sees. */
+  async referenced(
+    tx: TenantTransaction,
+    projectId: string,
+    visibility: BlockerVisibility,
+  ): Promise<{ readonly companies: Set<string>; readonly activities: Set<string> }> {
+    const rows = await tx
+      .select({
+        owner: blockers.ownerOrgId,
+        blocked: blockers.blockedOrgId,
+        blocking: blockers.blockingOrgId,
+        proxy: blockers.proxyOrgId,
+        activity: blockers.wbsNodeId,
+      })
+      .from(blockers)
+      .where(visible(projectId, visibility));
+    return {
+      companies: new Set(
+        rows.flatMap((row) => [row.owner, row.blocked, row.blocking, row.proxy ?? row.owner]),
+      ),
+      activities: new Set(rows.flatMap((row) => row.activity ?? [])),
+    };
+  }
+
   /** The discipline codes among the visible blockers, for the register's trade filter. */
   async disciplines(
     tx: TenantTransaction,

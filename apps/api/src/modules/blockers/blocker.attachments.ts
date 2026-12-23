@@ -20,6 +20,11 @@ export function blockerAttachments(
     recordClass: 'WSH',
     parentViewPermission: 'blocker:view',
     parentWritePermission: 'blocker:create',
+    takesFiles: async ({ tenantId, projectId }, id) =>
+      database.withScope({ tenantId, projectId }, async (tx) => {
+        const status = await repository.statusOf(tx, projectId, id);
+        return status === 'open' || status === 'resolved';
+      }),
     resolve: ({ tenantId, projectId, partyOrgId, principal }, id) => {
       // Without them nothing can be decided, so the record does not exist for this request.
       if (partyOrgId === undefined || principal === undefined) return undefined;
