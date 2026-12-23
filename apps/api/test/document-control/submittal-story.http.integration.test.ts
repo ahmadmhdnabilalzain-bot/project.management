@@ -18,6 +18,7 @@ import {
   startAuthApp,
   type StartedAuthApp,
 } from '../support/auth-session-harness.js';
+import { makeCopy } from '../support/made-copies.js';
 
 const PEOPLE = {
   engineer: { org: IDS.contractor, role: 'site_engineer' },
@@ -161,6 +162,7 @@ async function uploaded(revisionId: string): Promise<string> {
     'a'.repeat(64),
   ]);
   await run(`update grt_attachments set status = 'clean' where id = $1`, [id]);
+  await makeCopy(fixture, { attachmentId: id, revisionId, userId: users.get('engineer') ?? '' });
   return id;
 }
 

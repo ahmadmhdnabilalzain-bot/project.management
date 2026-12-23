@@ -61,6 +61,12 @@ export const DEFAULT_SUBMITTAL_CHAIN = {
         permission: REVIEW_STEPS.consultantReview.permission,
         constraints: { actorNot: ['instance.submitter'] },
         // Design 02 §3.3: A and B need the right to approve, C and D the right to reject.
+        // Design 02 §4.2: 14 calendar days for materials and shop drawings. It reminds and marks
+        // the step overdue; nothing is ever decided because a date passed.
+        sla: {
+          due: { unit: 'calendar_days', amount: 14 },
+          reminders: [{ fraction: 0.8 }],
+        },
         outcomes: [
           { outcome: 'approved', permission: 'submittal:approve' },
           { outcome: 'approved_with_comments', permission: 'submittal:approve' },

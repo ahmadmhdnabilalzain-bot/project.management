@@ -7,13 +7,18 @@ import {
   type SubmittalState,
 } from '@pm/contracts';
 import { reviewStepsFor } from './domain/review-view.js';
+import { actionsFor } from './domain/submittal-actions.js';
 import { workMayProceed } from './domain/submittal-state.js';
+import { positionOf } from './submittal-position.js';
 import type { Submittal, SubmittalAccess, SubmittalCaller } from './submittal.model.js';
 
 /** Who the response is for: some fields and every action depend on it. */
 export interface SubmittalViewer {
   readonly caller: Pick<SubmittalCaller, 'orgId' | 'userId'>;
-  readonly access: Pick<SubmittalAccess, 'mayEdit' | 'maySubmit' | 'mayDecide'>;
+  readonly access: Pick<
+    SubmittalAccess,
+    'mayEdit' | 'maySubmit' | 'mayClose' | 'mayCreate' | 'mayDecide'
+  >;
 }
 
 function reviewOf(submittal: Submittal, { caller, access }: SubmittalViewer) {
@@ -39,14 +44,14 @@ function outcomeOf(state: SubmittalState) {
   };
 }
 
-/** Only the commands this API serves. Recall and the rest join with their routes. */
-function actionsOf(submittal: Submittal, { access }: SubmittalViewer): SubmittalAction[] {
-  if (submittal.state !== 'draft') return [];
-  return [
-    ...(access.mayEdit(submittal) ? (['edit'] as const) : []),
-    // A later revision is sent again on its instance, which arrives with `startRevision`.
-    ...(submittal.revisionNo === 1 && access.maySubmit(submittal) ? (['submit'] as const) : []),
-  ];
+function actionsOf(submittal: Submittal, { caller, access }: SubmittalViewer): SubmittalAction[] {
+  return actionsFor(positionOf(submittal), {
+    userId: caller.userId,
+    mayEdit: access.mayEdit(submittal),
+    maySubmit: access.maySubmit(submittal),
+    mayClose: access.mayClose(submittal),
+    mayCreate: access.mayCreate(submittal),
+  });
 }
 
 export function toSubmittalResponse(

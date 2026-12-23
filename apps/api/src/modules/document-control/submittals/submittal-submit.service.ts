@@ -11,7 +11,11 @@ import type { Clock } from '../../../platform/events/clock.js';
 import type { NumberingService } from '../../../platform/numbering/numbering.service.js';
 import type { PartyShortCodes } from '../../../platform/numbering/party-short-codes.js';
 import type { ActorContext } from '../../platform/workflow/ports.js';
-import type { WorkflowEngineService } from '../../platform/workflow/index.js';
+import type {
+  InstanceRepository,
+  WorkflowEngineService,
+  WorkflowSnapshot,
+} from '../../platform/workflow/index.js';
 import { seriesOf } from '../document-control.numbering.js';
 import { REVIEW_CONSTRAINTS, REVIEW_STEPS, SUBMITTAL_TEMPLATE_KEY } from './domain/review-chain.js';
 import { missingFields } from './domain/submittal-requirements.js';
@@ -33,6 +37,9 @@ import type { SubmittalReviewersRepository } from './submittal-reviewers.reposit
 import type { SubmittalRepository } from './submittal.repository.js';
 import { SUBMITTAL_RECORD_TYPE, SUBMITTAL_REVISION_RECORD_TYPE } from './submittal.schema.js';
 import type { SubmittalWorkflow } from './submittal.workflow.js';
+import { latestInstance } from './submittal-instance.js';
+import { positionOf } from './submittal-position.js';
+import { assertCopiesMade, assertNamesItsSheets } from './submittal-submit.checks.js';
 
 /** The `{TYPE}` of each kind of submittal (design 02 §2.5.1). */
 const TYPE_CODES: Readonly<Record<SubmittalKind, string>> = { mas: 'MAS', shop_drawing: 'SHD' };
@@ -46,7 +53,8 @@ export interface SubmitDependencies {
   readonly repository: Pick<SubmittalRepository, 'find'>;
   readonly reviewers: Pick<SubmittalReviewersRepository, 'party' | 'eligible'>;
   readonly workflow: Pick<SubmittalWorkflow, 'lockRecord'>;
-  readonly engine: Pick<WorkflowEngineService, 'submit'>;
+  readonly engine: Pick<WorkflowEngineService, 'submit' | 'resubmit'>;
+  readonly instances: Pick<InstanceRepository, 'listByRecord'>;
   readonly numbering: Pick<NumberingService, 'allocateNumber'>;
   readonly shortCodes: Pick<PartyShortCodes, 'issue'>;
   readonly audit: Pick<AuditWriter, 'record'>;
@@ -99,7 +107,7 @@ export class SubmittalSubmitService {
     access: SubmittalAccess,
     target: SubmitTarget,
   ): Promise<Submittal> {
-    const { workflow, engine, audit, clock, logger } = this.dependencies;
+    const { workflow, audit, clock, logger } = this.dependencies;
     // The record lock first, as on every path: an edit or a second submit queues here.
     await workflow.lockRecord(tx, { type: SUBMITTAL_RECORD_TYPE, id: target.id });
     // An edit, a file change and an upload all take the revision's row. Holding it before the draft
@@ -125,15 +133,7 @@ export class SubmittalSubmitService {
     await ensureReviewChain(tx, caller.tenantId);
     const facts = await this.chooseReviewers(tx, caller.tenantId, draft, makers);
     await this.number(tx, projectId, draft);
-    const snapshot = await engine.submit(tx, {
-      actor,
-      record: { type: SUBMITTAL_RECORD_TYPE, id: draft.id },
-      templateKey: SUBMITTAL_TEMPLATE_KEY,
-      factsPublic: facts,
-      extraConstraints: REVIEW_CONSTRAINTS,
-      // Who sends it may recall it. The preparer and editors are barred as makers on their own.
-      submitter: { userId: actor.userId, organisationId: draft.ownerOrgId },
-    });
+    const snapshot = await this.startRound(tx, actor, draft, facts);
     const at = clock.now();
     const updated = await tx
       .update(submittalRevisions)
@@ -175,6 +175,32 @@ export class SubmittalSubmitService {
     return sent;
   }
 
+  /**
+   * The first submit starts an instance. After a return the same instance opens its next cycle;
+   * after a recall, which closed it, a new one follows it.
+   */
+  private async startRound(
+    tx: TenantTransaction,
+    actor: ActorContext,
+    draft: Submittal,
+    factsPublic: Record<string, string>,
+  ): Promise<WorkflowSnapshot> {
+    const { engine, instances } = this.dependencies;
+    const previous = await latestInstance(tx, instances, draft.id);
+    const round = { actor, factsPublic, extraConstraints: REVIEW_CONSTRAINTS };
+    if (previous?.status === 'awaiting_resubmission') {
+      return engine.resubmit(tx, { ...round, instanceId: previous.id });
+    }
+    return engine.submit(tx, {
+      ...round,
+      record: { type: SUBMITTAL_RECORD_TYPE, id: draft.id },
+      templateKey: SUBMITTAL_TEMPLATE_KEY,
+      // Who sends it may recall it. The preparer and editors are barred as makers on their own.
+      submitter: { userId: actor.userId, organisationId: draft.ownerOrgId },
+      ...(previous === null ? {} : { previousInstanceId: previous.id }),
+    });
+  }
+
   private async draft(
     tx: TenantTransaction,
     projectId: string,
@@ -185,13 +211,7 @@ export class SubmittalSubmitService {
     if (draft.rowVersion !== expectedRowVersion) {
       throw new StaleVersionError(expectedRowVersion, draft.rowVersion);
     }
-    // A later revision is sent again on its instance, which arrives with `startRevision`.
-    const verdict = checkCommand('submit', {
-      state: draft.state,
-      previousRevision: 'none',
-      hasDecision: false,
-    });
-    if (!verdict.ok || draft.revisionNo !== 1) {
+    if (!checkCommand('submit', positionOf(draft)).ok) {
       throw new SubmittalError(SUBMITTAL_ERROR_REASONS.stateInvalid, 'Only a draft can be sent.');
     }
     return draft;
@@ -206,6 +226,8 @@ export class SubmittalSubmitService {
         and(
           eq(grtAttachments.recordType, SUBMITTAL_REVISION_RECORD_TYPE),
           eq(grtAttachments.recordId, draft.revisionId),
+          // The canonical copy the system made of an upload is not a second file of the draft.
+          eq(grtAttachments.origin, 'uploaded'),
           ne(grtAttachments.status, 'deleted'),
           ne(grtAttachments.status, 'rejected'),
         ),
@@ -226,6 +248,8 @@ export class SubmittalSubmitService {
     ];
     if (missing.length > 0) throw submittalIncomplete(missing);
     if (named.filter((file) => file.role === 'primary').length > 1) throw oneDrawingFile();
+    await assertNamesItsSheets(tx, draft);
+    await assertCopiesMade(tx, [...ready]);
   }
 
   /** The company of each step, kept with the instance. No step is ever left without a person. */
