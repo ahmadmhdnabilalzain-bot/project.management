@@ -98,6 +98,23 @@ describe('re-date', () => {
     ).toHaveLength(2);
   });
 
+  it('refuses the date it already has, and writes and announces nothing', async () => {
+    const id = await raised();
+    const date = { expectedClearDate: '2027-01-05' };
+    await step(blocking, 'redate', { ...at(id), ...date });
+
+    await expect(step(blocking, 'redate', { ...at(id, 2), ...date })).rejects.toMatchObject({
+      code: 'CONFLICT',
+      status: 409,
+    });
+
+    expect(await lastUpdate(id, 'redated')).toHaveLength(1);
+    expect(await rows(`select row_version from blockers where id = $1`, id)).toEqual([
+      { row_version: 2 },
+    ]);
+    expect(await rows(`select 1 from outbox_event where aggregate_id = $1`, id)).toHaveLength(2);
+  });
+
   it('sets a first date without an acknowledgement, by the company acting for a record-only one', async () => {
     const supplier = await f.company('supplier');
     const id = await raised(main, supplier);

@@ -64,6 +64,10 @@ export class BlockerLifecycleService {
     if (blocker.status !== rule.from || (step === 'acknowledge' && blocker.acknowledgedAt)) {
       throw rule.needsOpen ? notOpen(step) : stateConflict(step);
     }
+    // Refused like a second acknowledgement: nothing would change, so nothing is announced.
+    if (step === 'redate' && input.expectedClearDate === blocker.expectedClearDate) {
+      throw stateConflict(step);
+    }
     this.check(step, input);
     const moved =
       input.blockingOrgId === undefined
