@@ -171,8 +171,8 @@ inspections:
     title: 'Level 1 slab before casting'
     title_ar: 'بلاطة الطابق الأول قبل الصب'
     authority: 'auth-building-control'
-    scheduled_day: -158
-    inspected_day: -158
+    scheduled_day: -157
+    inspected_day: -157
     result: 'passed'
     reinspection_of: null
     attendees:
@@ -288,8 +288,8 @@ inspections:
     title: 'Level 6 slab before casting'
     title_ar: 'بلاطة الطابق السادس قبل الصب'
     authority: 'auth-building-control'
-    scheduled_day: -74
-    inspected_day: -74
+    scheduled_day: -73
+    inspected_day: -73
     result: 'passed'
     reinspection_of: null
     attendees:
@@ -385,8 +385,8 @@ inspections:
     title: 'Fire alarm and smoke control, first fix'
     title_ar: 'إنذار الحريق والتحكم بالدخان، التمديدات الأولى'
     authority: 'auth-civil-defence'
-    scheduled_day: -4
-    inspected_day: -4
+    scheduled_day: -3
+    inspected_day: -3
     result: 'failed'
     reinspection_of: null
     attendees:
@@ -470,7 +470,7 @@ inspections:
     title: 'Roof slab before casting'
     title_ar: 'بلاطة السطح قبل الصب'
     authority: 'auth-building-control'
-    scheduled_day: 9
+    scheduled_day: 11
     inspected_day: null
     result: 'planned'
     reinspection_of: null
@@ -588,7 +588,7 @@ inspections:
     title: 'Water meter room and tanks'
     title_ar: 'غرفة عدادات المياه والخزانات'
     authority: 'auth-power-water'
-    scheduled_day: 128
+    scheduled_day: 130
     inspected_day: null
     result: 'planned'
     reinspection_of: null
@@ -694,7 +694,7 @@ inspections:
     title: 'Final building inspection for completion'
     title_ar: 'الفحص النهائي للمبنى للإنجاز'
     authority: 'auth-building-control'
-    scheduled_day: 276
+    scheduled_day: 277
     inspected_day: null
     result: 'planned'
     reinspection_of: null

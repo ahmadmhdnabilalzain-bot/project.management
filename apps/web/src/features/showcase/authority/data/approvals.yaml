@@ -53,8 +53,7 @@ approvals:
     fee_aed: 15000
     fee_paid_by: 'dev-cedar-plateau'
     needs: []
-    drawings:
-      - 'A-LH-000'
+    drawings: []
     conditions: []
     comments: []
     source:
@@ -164,7 +163,7 @@ approvals:
     needs:
       - 'apv-002'
     drawings:
-      - 'A-LH-101'
+      - 'ARC-GA-101'
     conditions: []
     comments: []
     source:
@@ -192,8 +191,7 @@ approvals:
     needs:
       - 'apv-005'
     drawings:
-      - 'FA-LH-101'
-      - 'FF-LH-101'
+      - 'ARC-GA-101'
     conditions:
       - en: 'Any change to an exit, a stair or a fire door is submitted again before it is built.'
         ar: 'أي تعديل على مخرج أو درج أو باب حريق يُقدَّم من جديد قبل تنفيذه.'
@@ -335,8 +333,7 @@ approvals:
     fee_paid_by: 'mepc-cobalt-grove'
     needs:
       - 'apv-005'
-    drawings:
-      - 'P-LH-101'
+    drawings: []
     conditions: []
     comments: []
     source: null
@@ -459,9 +456,9 @@ approvals:
     obtained_by: 'lead-alder-finch'
     status: 'obtained'
     reference: '999-DES-0016'
-    needed_day: -841
-    submitted_day: -843
-    decided_day: -841
+    needed_day: -836
+    submitted_day: -839
+    decided_day: -836
     valid_until_day: null
     renewal: null
     fee_status: 'paid'
@@ -641,8 +638,7 @@ approvals:
     fee_paid_by: 'gc-ironbark'
     needs:
       - 'apv-020'
-    drawings:
-      - 'STR-SH-001'
+    drawings: []
     conditions: []
     comments: []
     source: null
@@ -876,7 +872,7 @@ approvals:
     reference: '999-PRM-0031'
     needed_day: 16
     submitted_day: -12
-    decided_day: null
+    decided_day: -5
     valid_until_day: null
     renewal: null
     fee_status: 'due'
@@ -989,7 +985,7 @@ approvals:
     reference: '999-CON-0035'
     needed_day: 6
     submitted_day: -9
-    decided_day: null
+    decided_day: -3
     valid_until_day: null
     renewal: null
     fee_status: 'paid'
@@ -998,7 +994,7 @@ approvals:
     needs:
       - 'apv-006'
     drawings:
-      - 'FA-LH-101'
+      - 'MEP-HV-220'
     conditions: []
     comments:
       - en: 'The fire alarm panel is not at the location shown on the approved fire alarm layout.'
@@ -1063,8 +1059,7 @@ approvals:
     fee_paid_by: 'mep-palmcool'
     needs:
       - 'apv-011'
-    drawings:
-      - 'P-LH-101'
+    drawings: []
     conditions: []
     comments: []
     source: null
