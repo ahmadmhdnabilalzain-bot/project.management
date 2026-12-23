@@ -75,6 +75,7 @@ export interface Focus {
 
 export interface Markup {
   readonly isEnabled: boolean;
+  readonly submittal: SubmittalDetail;
   readonly canDraw: (fileId: string) => boolean;
   readonly canComment: boolean;
   readonly files: ReadonlyMap<string, FileMarks>;
@@ -258,6 +259,7 @@ export function MarkupProvider(props: ProviderProps) {
 
   const value: Markup = {
     isEnabled,
+    submittal,
     canDraw: (fileId) => {
       const state = files.get(fileId)?.draft?.state;
       return state !== undefined && state !== 'closed';

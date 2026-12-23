@@ -31,18 +31,20 @@ function Lettering({
 }) {
   return (
     <foreignObject x={x} y={y} width={width} height={height}>
-      <div
-        dir="auto"
-        style={{
-          color: colour,
-          borderColor: colour,
-          fontSize: TEXT_SIZE,
-          borderWidth: LINE * 0.6,
-          padding: `${String(TEXT_SIZE * 0.2)}px ${String(TEXT_SIZE * 0.4)}px`,
-        }}
-        className="box-border size-full overflow-hidden border-solid bg-paper/90 leading-tight font-medium break-words whitespace-pre-wrap"
-      >
-        {text}
+      {/* Only as large as its words, so that the drawing under the rest of its box stays seen. */}
+      <div dir="auto" className="size-full overflow-hidden">
+        <span
+          style={{
+            color: colour,
+            borderColor: colour,
+            fontSize: TEXT_SIZE,
+            borderWidth: LINE * 0.6,
+            padding: `${String(TEXT_SIZE * 0.2)}px ${String(TEXT_SIZE * 0.4)}px`,
+          }}
+          className="box-border inline-block max-w-full border-solid bg-paper/75 leading-tight font-medium break-words whitespace-pre-wrap"
+        >
+          {text}
+        </span>
       </div>
     </foreignObject>
   );

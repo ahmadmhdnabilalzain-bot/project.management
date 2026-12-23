@@ -191,7 +191,8 @@
       "with": "Sent with this decision: {{what}}.",
       "and": " and ",
       "unsaved": "Your marks or a comment are not saved yet. Finish them before recording."
-    }
+    },
+    "toDecision": "Go to your decision"
   },
   "steps": {
     "label": "Review steps",

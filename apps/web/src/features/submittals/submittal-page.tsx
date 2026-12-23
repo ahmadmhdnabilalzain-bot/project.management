@@ -124,11 +124,13 @@ function Submittal({
       </div>
       {/* The document beside what is said and decided about it; on a narrow screen, above it. */}
       <div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        <div ref={stage} className="min-w-0 lg:sticky lg:top-4">
+        <div ref={stage} className="min-w-0 has-data-expanded:z-50 lg:sticky lg:top-4">
           <DocumentStage projectId={projectId} submittal={submittal} chosenId={chosenId} />
         </div>
         <div className="flex min-w-0 flex-col gap-4">
-          <DecisionArea projectId={projectId} steps={submittal.reviewSteps} />
+          <div id="decision-area" className="contents">
+            <DecisionArea projectId={projectId} steps={submittal.reviewSteps} />
+          </div>
           <ReviewNotes />
           <DecisionComments steps={submittal.reviewSteps} />
           <FilesCard

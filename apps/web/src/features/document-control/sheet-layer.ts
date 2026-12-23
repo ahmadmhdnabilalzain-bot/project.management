@@ -18,8 +18,10 @@ export interface SheetPlace {
 }
 
 export interface SheetLayer {
-  /** A row of tools under the pages and zoom. */
-  readonly toolbar: (isExpanded: boolean) => ReactNode;
+  /** What the sheet is and how it stands; `leave` is given while it fills the window. */
+  readonly header: (leave: (() => void) | undefined) => ReactNode;
+  /** Tools on the same bar as the pages and zoom. */
+  readonly toolbar: () => ReactNode;
   /** Laid exactly over the drawn page, at any zoom. The sheet is never mirrored. */
   readonly overlay: (page: SheetPageBox) => ReactNode;
   /** Beside the sheet while it fills the window. */

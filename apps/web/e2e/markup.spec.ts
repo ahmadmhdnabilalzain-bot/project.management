@@ -307,3 +307,30 @@ test('a finger draws until a stylus is used, then only moves the sheet', async (
   await touch('touchEnd', []);
   await expect(surface(page).locator('[data-layer="mine"] polyline')).toHaveCount(2);
 });
+
+test('filling the window covers the rest of the page', async ({ page }) => {
+  await serveMarkup(page, sheet);
+  await ready(page);
+  await page.getByRole('button', { name: 'Fill the window' }).click();
+  // Nothing of the page behind, such as the decision panel beside the sheet, shows through.
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const outside: string[] = [];
+        for (let x = 20; x < window.innerWidth; x += 40) {
+          for (let y = 10; y < window.innerHeight; y += 30) {
+            const hit = document.elementFromPoint(x, y);
+            if (hit && !hit.closest('[data-expanded]')) outside.push(hit.tagName);
+          }
+        }
+        return outside;
+      }),
+    )
+    .toEqual([]);
+  // The window says which sheet it is, and leads back to the decision.
+  await expect(page.locator('[data-expanded]')).toContainText('MT-SHD-AR-021');
+  await expect(page.locator('[data-expanded]')).toContainText('Level 5 toilet block layout');
+  await page.getByRole('button', { name: 'Go to your decision' }).click();
+  await expect(page.locator('[data-expanded]')).toHaveCount(0);
+  await expect(page.getByRole('radio', { name: /^A / })).toBeFocused();
+});

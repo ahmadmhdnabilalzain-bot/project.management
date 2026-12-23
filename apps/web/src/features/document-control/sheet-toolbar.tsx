@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Button,
@@ -22,19 +23,24 @@ interface SheetToolbarProps {
   readonly onTurn: (step: number) => void;
   readonly onZoom: (step: number) => void;
   readonly onFit: () => void;
+  /** The tools of what lies on the sheet, at the start of the same bar. */
+  readonly tools?: ReactNode;
   /** Where the sheet can fill the window, so as to draw on it. */
   readonly expand?: { readonly isExpanded: boolean; readonly toggle: () => void } | undefined;
 }
 
 /** Pages and zoom. On a phone they are one row, and fitting the width is under a menu button. */
 export function SheetToolbar(props: SheetToolbarProps) {
-  const { page, pages, isSmallest, isLargest, onTurn, onZoom, onFit, expand } = props;
+  const { page, pages, isSmallest, isLargest, onTurn, onZoom, onFit, expand, tools } = props;
+  const hasTools = tools !== undefined;
   const { t } = useTranslation('document-control');
   const isPhone = useMediaQuery(PHONE_QUERY);
-  return (
+  const bar = (
     <Toolbar
       label={t('viewer.controls')}
-      className="flex items-center gap-1 border-b border-divider p-2 md:gap-2"
+      className={`flex items-center gap-1 md:gap-2 ${
+        hasTools ? 'grow' : 'border-b border-divider p-2'
+      }`}
       data-testid="sheet-toolbar"
     >
       {pages > 1 && (
@@ -68,7 +74,7 @@ export function SheetToolbar(props: SheetToolbarProps) {
         </>
       )}
       {/* Placed by the page's direction; plus and minus themselves do not mirror. */}
-      <span className="ms-auto">
+      <span className={hasTools ? undefined : 'ms-auto'}>
         <span className="flex items-center gap-1" dir="ltr" data-testid="sheet-zoom">
           <Button
             variant="ghost"
@@ -104,11 +110,19 @@ export function SheetToolbar(props: SheetToolbarProps) {
           label={t(expand.isExpanded ? 'viewer.shrink' : 'viewer.expand')}
           title={t(expand.isExpanded ? 'viewer.shrink' : 'viewer.expand')}
           icon={expand.isExpanded ? <CloseIcon /> : <ExpandIcon />}
+          className={hasTools ? 'ms-auto' : undefined}
           onClick={expand.toggle}
         />
       )}
       {isPhone && <MoreMenu onFit={onFit} />}
     </Toolbar>
+  );
+  if (!hasTools) return bar;
+  return (
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-1 border-b border-divider px-2 py-1">
+      {tools}
+      {bar}
+    </div>
   );
 }
 

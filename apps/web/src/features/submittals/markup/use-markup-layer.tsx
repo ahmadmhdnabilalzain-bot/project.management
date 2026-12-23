@@ -7,7 +7,7 @@ import { markActions } from './mark-actions';
 import { useMarkup } from './provider';
 import { boxAt, NOTE_SIZE } from './stroke';
 import { MarkSurface } from './surface';
-import { MarkToolbar } from './toolbar';
+import { MarkHeader, MarkToolbar } from './toolbar';
 import { TOOLS } from './tools';
 
 /** How far an arrow key moves a mark, as a share of the page; with Shift, further. */
@@ -111,6 +111,7 @@ export function useMarkupLayer(fileId: string, aspectOf: () => number): SheetLay
   };
 
   return {
+    header: (leave) => <MarkHeader fileId={fileId} leave={leave} />,
     toolbar: () => <MarkToolbar fileId={fileId} />,
     overlay: (page) => (
       <MarkSurface key={`${fileId}:${String(page.number)}`} fileId={fileId} page={page} />

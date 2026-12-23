@@ -197,6 +197,7 @@ export function SheetViewer(props: SheetViewerProps) {
 
   return (
     <div
+      data-expanded={isExpanded || undefined}
       className={
         isExpanded
           ? 'fixed inset-0 z-50 flex flex-col bg-surface'
@@ -211,7 +212,15 @@ export function SheetViewer(props: SheetViewerProps) {
           onRetry={reopen}
         />
       )}
+      {layer?.header(
+        isExpanded
+          ? () => {
+              setExpanded(false);
+            }
+          : undefined,
+      )}
       <SheetToolbar
+        tools={layer?.toolbar()}
         page={page}
         pages={pages}
         isSmallest={scale <= 1}
@@ -228,7 +237,6 @@ export function SheetViewer(props: SheetViewerProps) {
           }
         }
       />
-      {layer?.toolbar(isExpanded)}
       <p role="status" className="sr-only">
         {hasMoved && t('viewer.announce', { page, pages, zoom: Math.round(scale * 100) })}
       </p>
