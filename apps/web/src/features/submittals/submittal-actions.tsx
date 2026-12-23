@@ -5,6 +5,7 @@ import { Button, Dialog, type ButtonVariant } from '../../components/ui';
 import { useSignedInUser } from '../auth/session-context';
 import { CommandError, isOvertaken } from './command-error';
 import { DraftDialog } from './draft-dialog';
+import { useRevisionFiles } from './file-queries';
 import { useSubmittalCommand, type SubmittalCommand } from './submittal-queries';
 
 /** The order the buttons stand in, and how much each stands out. */
@@ -35,6 +36,7 @@ export function SubmittalActions({
   const asked = asking?.command;
   const [isEditing, setEditing] = useState(false);
   const command = useSubmittalCommand(user, projectId);
+  const files = useRevisionFiles(user, projectId, submittal.revisionId);
   const close = () => {
     setAsking(undefined);
     command.reset();
@@ -79,7 +81,7 @@ export function SubmittalActions({
           )
         }
       >
-        {command.error && <CommandError error={command.error} />}
+        {command.error && <CommandError error={command.error} files={files.data ?? []} />}
       </Dialog>
       <DraftDialog
         projectId={projectId}

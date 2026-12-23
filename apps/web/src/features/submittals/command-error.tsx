@@ -1,5 +1,12 @@
-import { PROBLEM_CODES, SUBMITTAL_FILE_ROLES, type SubmittalFileRole } from '@pm/contracts';
+import {
+  DOCUMENT_CONTROL_PROBLEM_CODES,
+  PROBLEM_CODES,
+  SUBMITTAL_FILE_ROLES,
+  type AttachmentResponse,
+  type SubmittalFileRole,
+} from '@pm/contracts';
 import { useTranslation } from 'react-i18next';
+import { copyFailureTextKey } from '../../api/copy-failure-text';
 import { ApiError } from '../../api/errors';
 import { isTransient } from '../../api/query-client';
 import { ErrorState } from '../../components/ui';
@@ -20,20 +27,44 @@ const isField = (path: string): path is Field => (FIELDS as readonly string[]).i
 const isRole = (name: string): name is SubmittalFileRole =>
   (SUBMITTAL_FILE_ROLES as readonly string[]).includes(name);
 
-/** What a submit says is missing, in the reader's words; a path it does not know is left out. */
-function useMissing(error: unknown): readonly string[] {
-  const { t } = useTranslation('document-control');
-  if (!(error instanceof ApiError) || error.code !== PROBLEM_CODES.validationFailed) return [];
-  return (error.problem?.errors ?? []).flatMap(({ path }) => {
-    if (isField(path)) return [t(`submittals.field.${path}`)];
-    if (!path.startsWith('files.')) return [];
-    const role = path.slice('files.'.length);
-    // Otherwise the path names a file by its id: one that was uploaded and given no role.
-    return [
-      isRole(role)
-        ? t('submittals.missing.file', { role: t(`submittals.files.roles.${role}`) })
-        : t('submittals.missing.unnamed'),
-    ];
+interface Named {
+  readonly key: string;
+  readonly label: string;
+}
+
+/**
+ * The fields and files a refused submit names, in the reader's words; a path this build does not
+ * know is left out. The server's own messages are English and are not shown, but for a file whose
+ * copy was refused the message is a code, which has words of its own.
+ */
+function useNamed(error: unknown, files: readonly AttachmentResponse[]): readonly Named[] {
+  const { t } = useTranslation(['document-control', 'errors']);
+  if (!(error instanceof ApiError)) return [];
+  const isRefusedCopy = error.code === DOCUMENT_CONTROL_PROBLEM_CODES.submittalCopyRefused;
+  const isCopy =
+    isRefusedCopy || error.code === DOCUMENT_CONTROL_PROBLEM_CODES.submittalCopyNotReady;
+  if (!isCopy && error.code !== PROBLEM_CODES.validationFailed) return [];
+
+  const label = (path: string, message: string): string | undefined => {
+    if (isField(path)) return t(`submittals.field.${path}`);
+    if (!path.startsWith('files.')) return undefined;
+    const rest = path.slice('files.'.length);
+    if (isRole(rest)) {
+      return t('submittals.missing.file', { role: t(`submittals.files.roles.${rest}`) });
+    }
+    // Otherwise the path names a file by its id.
+    const name = files.find((file) => file.id === rest)?.filename;
+    if (!isCopy) {
+      return name === undefined
+        ? t('submittals.missing.unnamed')
+        : t('submittals.missing.unnamedFile', { name });
+    }
+    const shown = name ?? t('submittals.files.unavailable');
+    return isRefusedCopy ? `${shown}: ${t(copyFailureTextKey(message), { ns: 'errors' })}` : shown;
+  };
+  return (error.problem?.errors ?? []).flatMap(({ path, message }) => {
+    const words = label(path, message);
+    return words === undefined ? [] : [{ key: path, label: words }];
   });
 }
 
@@ -55,9 +86,16 @@ export const isOvertaken = (error: unknown): boolean =>
  * Why a change was refused, in the reader's words. An incomplete draft also lists what is missing;
  * the server's own field messages are English and are not shown.
  */
-export function CommandError({ error }: { readonly error: unknown }) {
+export function CommandError({
+  error,
+  files = [],
+}: {
+  readonly error: unknown;
+  /** The files of the revision, so that one the server names by id is shown by its name. */
+  readonly files?: readonly AttachmentResponse[];
+}) {
   const { t } = useTranslation('document-control');
-  const missing = useMissing(error);
+  const named = useNamed(error, files);
   const words = !isRefused(error)
     ? { title: t('submittals.unconfirmed'), body: t('submittals.unconfirmedBody') }
     : {
@@ -66,10 +104,12 @@ export function CommandError({ error }: { readonly error: unknown }) {
       };
   return (
     <ErrorState title={words.title} description={words.body} error={error} headingLevel={3}>
-      {missing.length > 0 && (
+      {named.length > 0 && (
         <ul className="list-disc ps-5 text-sm">
-          {missing.map((label) => (
-            <li key={label}>{label}</li>
+          {named.map(({ key, label }) => (
+            <li key={key}>
+              <bdi>{label}</bdi>
+            </li>
           ))}
         </ul>
       )}

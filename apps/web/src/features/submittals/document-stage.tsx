@@ -11,7 +11,7 @@ import {
 } from '../../components/ui';
 import { useSignedInUser } from '../auth/session-context';
 import { isRefusal } from '../document-control/file-access';
-import { useRevisionFiles } from './file-queries';
+import { useRevisionFiles, useWatchChecks } from './file-queries';
 import { FileView } from './file-view';
 
 /** What a reviewer reads first: the drawing, else the first ready document of the submittal. */
@@ -39,6 +39,7 @@ export function DocumentStage({
   const { t } = useTranslation('document-control');
   const user = useSignedInUser();
   const files = useRevisionFiles(user, projectId, submittal.revisionId);
+  useWatchChecks(user, projectId, submittal.revisionId);
   const ready = (files.data ?? []).filter((file) => file.status === 'clean');
   const chosen = ready.find((file) => file.id === chosenId);
   const shown = chosen ?? firstToShow(submittal, ready);

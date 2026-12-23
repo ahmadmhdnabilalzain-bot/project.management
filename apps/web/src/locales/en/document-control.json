@@ -189,7 +189,7 @@
       "submit": "It is sent to the first reviewer. You cannot change it while it is in review.",
       "recall": "It comes back to you to change. This works only while nobody has decided on it.",
       "withdraw": "It is closed without a result. This cannot be undone.",
-      "startRevision": "A new draft revision is made from this one."
+      "startRevision": "A new draft revision is made from this one. Files are not copied: upload them again."
     },
     "decision": {
       "title": "Your decision",
@@ -261,7 +261,7 @@
       "status": {
         "pending_upload": "Upload not finished",
         "quarantined": "Being checked",
-        "clean": "Ready",
+        "clean": "Passed the safety check",
         "infected": "Refused: it did not pass the safety check",
         "scan_failed": "Could not be checked yet",
         "rejected": "Refused",
@@ -299,7 +299,8 @@
     },
     "missing": {
       "file": "File: {{role}}",
-      "unnamed": "A file that has no role yet"
+      "unnamed": "A file that has no role yet",
+      "unnamedFile": "{{name}}: has no role yet"
     },
     "conflict": {
       "title": "Someone else changed this while you were editing",
