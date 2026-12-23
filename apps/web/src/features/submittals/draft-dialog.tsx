@@ -190,6 +190,7 @@ function DraftForm({
               key={`${field}-${String(round)}`}
               projectId={projectId}
               value={values.wbsNodeId}
+              current={submittal?.workPackage ?? null}
               error={message(field)}
               onChange={set}
             />

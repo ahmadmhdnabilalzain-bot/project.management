@@ -10,6 +10,7 @@ import {
   Skeleton,
   type BadgeTone,
 } from '../../components/ui';
+import { copyFailureTextKey } from '../../api/copy-failure-text';
 import { useSignedInUser } from '../auth/session-context';
 import { CommandError } from './command-error';
 import { isRefusal } from '../document-control/file-access';
@@ -26,6 +27,14 @@ const STATUS_TONE: Readonly<Record<AttachmentResponse['status'], BadgeTone>> = {
   rejected: 'danger',
   deleted: 'neutral',
 };
+
+type NamedFile = SubmittalDetail['files'][number];
+interface Copy {
+  readonly state: NamedFile['copyState'];
+  readonly failureCode: string | null;
+}
+
+const COPY_TONE = { pending: 'info', ready: 'success', refused: 'danger' } as const;
 
 /**
  * The files of the revision shown: those in the submittal, each with what it is, and any uploaded
@@ -80,10 +89,11 @@ export function FilesCard({
             <p className="text-text-muted">{t('submittals.files.none')}</p>
           ) : (
             <ul className="flex flex-col divide-y divide-divider">
-              {submittal.files.map(({ attachmentId, role }) => (
+              {submittal.files.map(({ attachmentId, role, copyState, copyFailureCode }) => (
                 <FileRow
                   key={attachmentId}
                   role={role}
+                  copy={{ state: copyState, failureCode: copyFailureCode }}
                   file={byId.get(attachmentId)}
                   isShown={shownId === attachmentId}
                   onShow={() => {
@@ -144,14 +154,45 @@ export function FilesCard({
   );
 }
 
+/**
+ * Where a file stands: with the safety check until it has passed, then, for a file of the
+ * submittal, with the copy its reviewer reads.
+ */
+function FileState({
+  status,
+  copy,
+}: {
+  readonly status: AttachmentResponse['status'];
+  readonly copy: Copy | undefined;
+}) {
+  const { t } = useTranslation(['document-control', 'errors']);
+  if (status !== 'clean' || copy === undefined) {
+    return <Badge tone={STATUS_TONE[status]}>{t(`submittals.files.status.${status}`)}</Badge>;
+  }
+  const state = copy.state === 'not_needed' ? 'ready' : copy.state;
+  return (
+    <>
+      <Badge tone={COPY_TONE[state]}>{t(`submittals.files.copy.${state}`)}</Badge>
+      {copy.failureCode !== null && (
+        <span className="text-sm text-critical">
+          {t(copyFailureTextKey(copy.failureCode), { ns: 'errors' })}
+        </span>
+      )}
+    </>
+  );
+}
+
 function FileRow({
   role,
+  copy,
   file,
   isShown,
   onShow,
   children,
 }: {
   readonly role?: SubmittalFileRole;
+  /** Only for a file of the submittal. */
+  readonly copy?: Copy;
   /** Absent when the file the submittal names is no longer listed. */
   readonly file: AttachmentResponse | undefined;
   readonly isShown: boolean;
@@ -166,11 +207,7 @@ function FileRow({
         <span className="text-sm break-all">
           {file ? <bdi>{file.filename}</bdi> : t('submittals.files.unavailable')}
         </span>
-        {file && (
-          <Badge tone={STATUS_TONE[file.status]}>
-            {t(`submittals.files.status.${file.status}`)}
-          </Badge>
-        )}
+        {file && <FileState status={file.status} copy={copy} />}
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {file?.status === 'clean' && (

@@ -7,6 +7,14 @@ import { fakeServer, outsideTheViewport, PROJECT, seriousViolations } from './su
 // SCREENSHOT_DIR set, the same run also writes the pictures used in the pull request.
 
 const SHEET_URL = '/e2e-sheet.pdf';
+const PACKAGES = [
+  {
+    id: '0190c7a1-0000-7000-8000-00000000b001',
+    code: 'AR-05',
+    nameEn: 'Level 5 finishes',
+    nameAr: 'تشطيبات الطابق الخامس',
+  },
+];
 let sheet: Buffer;
 
 test.beforeAll(async ({ browser }) => {
@@ -23,8 +31,8 @@ async function serveSubmittals(page: Page, language: 'en' | 'ar') {
     displayName: 'Mariam Haddad',
   });
   await page.route(
-    (url) => url.pathname.endsWith('/progress/nodes'),
-    (route) => route.fulfill({ json: { data: [], page: { limit: 200, nextCursor: null } } }),
+    (url) => url.pathname.endsWith('/submittal-work-packages'),
+    (route) => route.fulfill({ json: { data: PACKAGES, page: { limit: 200, nextCursor: null } } }),
   );
   await page.route(
     (url) => url.pathname === SHEET_URL,
@@ -177,11 +185,41 @@ for (const language of ['en', 'ar'] as const) {
           await picture(page, `submittal-reason-${language}-${scheme}-${size.name}`);
         });
 
+        if (size.name !== 'tablet') {
+          test('a draft says why it cannot be sent yet and names its package', async ({ page }) => {
+            await serveSubmittals(page, language);
+            await page.goto(screens[3].path);
+            const why = page.getByText(
+              language === 'ar' ? /ما زال أحد الملفات/ : /A file is still being prepared/,
+            );
+            await expect(why).toBeVisible();
+            await expect(
+              page.getByRole('button', { name: language === 'ar' ? 'تقديم' : 'Submit' }),
+            ).toHaveAccessibleDescription((await why.textContent()) ?? '');
+            await expect(
+              page.getByText(
+                language === 'ar' ? 'قيد الإعداد للمراجعة' : 'Being prepared for review',
+                { exact: true },
+              ),
+            ).toHaveCount(1);
+            await expect(
+              page.getByText(
+                language === 'ar' ? 'AR-05 · تشطيبات الطابق الخامس' : 'AR-05 · Level 5 finishes',
+              ),
+            ).toBeVisible();
+            await expectSound(page);
+            await picture(page, `submittal-waits-${language}-${scheme}-${size.name}`);
+          });
+        }
+
         test('the draft form: accessible and fits', async ({ page }) => {
           await serveSubmittals(page, language);
           await page.goto(register);
           await page.getByRole('button', { name: /^(New submittal|تقديم جديد)$/ }).click();
-          await expect(page.getByRole('dialog')).toBeVisible();
+          await page.getByRole('dialog').getByRole('combobox').first().selectOption('shop_drawing');
+          await expect(
+            page.getByRole('dialog').getByRole('option', { name: /AR-05/ }),
+          ).toBeAttached();
           await expectSound(page);
           await picture(page, `submittal-form-${language}-${scheme}-${size.name}`);
         });

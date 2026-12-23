@@ -86,7 +86,7 @@
     "DECISION_WOULD_STRAND_STEP": "Someone else has to take this step. Your decision would leave another step with nobody.",
     "NO_ELIGIBLE_ASSIGNEE": "Nobody who holds the role can take this step.",
     "ASSIGNEES_UNCHANGED": "The role still resolves to the same people.",
-    "RECALL_NOT_ALLOWED": "This can no longer be recalled.",
+    "RECALL_NOT_ALLOWED": "This can no longer be recalled. Withdraw it and send a new revision instead.",
     "TEMPLATE_INVALID": "The workflow template is not valid.",
     "NO_APPLICABLE_STEP": "No step of the workflow applies here.",
     "INSTANCE_NOT_AWAITING_RESUBMISSION": "This is not waiting to be sent again.",

@@ -268,7 +268,12 @@
         "deleted": "Deleted"
       },
       "chooseFile": "Choose a file",
-      "noFileChosen": "No file chosen"
+      "noFileChosen": "No file chosen",
+      "copy": {
+        "pending": "Being prepared for review",
+        "ready": "Ready",
+        "refused": "Cannot be prepared for review"
+      }
     },
     "comments": "Comments from the review",
     "since": "since {{date}}",
@@ -291,11 +296,8 @@
     },
     "workPackage": {
       "none": "No work package",
-      "whole": "The whole package",
-      "partOf": "Part of {{name}}",
       "current": "The one already chosen",
-      "loadFailed": "The work packages could not be loaded",
-      "refused": "Your role cannot list the work packages. A project manager or site engineer of your company can choose one on this draft."
+      "loadFailed": "The work packages could not be loaded"
     },
     "missing": {
       "file": "File: {{role}}",
@@ -323,6 +325,10 @@
     "refused": "The request was refused, so nothing changed.",
     "overtaken": "The record has changed since you opened this. Close it and look at the record again.",
     "unconfirmed": "We could not confirm it",
-    "unconfirmedBody": "The answer did not reach us, so it may or may not have been done. Check the record before you try again."
+    "unconfirmedBody": "The answer did not reach us, so it may or may not have been done. Check the record before you try again.",
+    "submitWaits": {
+      "pending": "A file is still being prepared for review. Submit works once it is ready.",
+      "refused": "A file cannot be prepared for review. Replace it before you submit."
+    }
   }
 }

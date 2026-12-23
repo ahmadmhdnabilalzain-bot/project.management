@@ -6,8 +6,8 @@ import {
   downloadAttachmentRoute,
   getSubmittalRoute,
   listAttachmentsRoute,
-  listProgressNodesRoute,
   listSubmittalsRoute,
+  listSubmittalWorkPackagesRoute,
   removeSubmittalFileRoute,
   setSubmittalFileRoute,
   submitSubmittalRoute,
@@ -15,6 +15,7 @@ import {
   type AttachmentResponse,
   type RouteContract,
   type SubmittalDetail,
+  type SubmittalWorkPackage,
 } from '@pm/contracts';
 import { vi } from 'vitest';
 import type { ApiClient, CallOptions } from '../api/client';
@@ -63,6 +64,7 @@ export function submittal(changes: Partial<SubmittalDetail> = {}): SubmittalDeta
     drawingRef: null,
     disciplineCode: 'AR',
     wbsNodeId: null,
+    workPackage: null,
     locationNodeId: null,
     subcontractorOrganisationId: null,
     ownerOrganisationId: id('0000a'),
@@ -112,29 +114,18 @@ export interface FakeSubmittals {
   pageSize?: number;
   /** Errors answered once each, in order, by the named operation; after them it works. */
   failOnce?: Record<string, Error[]>;
-  /** The WBS of each project, by project id: top nodes under `''`, children under their parent. */
-  wbs?: Record<string, Record<string, readonly WbsNode[]>>;
+  /** The work packages a submittal may name, by project id. */
+  packages?: Record<string, readonly SubmittalWorkPackage[]>;
 }
 
-export interface WbsNode {
-  readonly wbsNodeId: string;
-  readonly code: string;
-  readonly name: string;
-  readonly hasChildren: boolean;
-}
+type NamedFile = SubmittalDetail['files'][number];
 
-const node = (node: WbsNode) => ({
-  ...node,
-  weightBp: 1000,
-  certifiedBp: null,
-  claimedBp: null,
-  plannedBp: null,
-  svPoints: null,
-  adherenceBp: null,
-  band: null,
-  claimedEntryId: null,
-  rowVersion: null,
-});
+/** A named file of a submittal; its copy for review is made unless said otherwise. */
+export const namedFile = (
+  attachmentId: string,
+  role: NamedFile['role'],
+  copy: Partial<Pick<NamedFile, 'copyState' | 'copyFailureCode'>> = {},
+): NamedFile => ({ attachmentId, role, copyState: 'ready', copyFailureCode: null, ...copy });
 
 /** The submittal routes at the client's edge, following the contracts of `@pm/contracts`. */
 export function fakeSubmittals(server: FakeSubmittals = {}) {
@@ -145,10 +136,9 @@ export function fakeSubmittals(server: FakeSubmittals = {}) {
     const failure = server.failOnce?.[route.operationId]?.shift();
     if (failure) return Promise.reject(failure);
     switch (route.operationId) {
-      case listProgressNodesRoute.operationId: {
-        const tree = server.wbs?.[options.params?.['projectId'] ?? ''] ?? {};
-        const parent = options.query?.['parentId'] ?? '';
-        return ok({ data: (tree[parent] ?? []).map(node), page: { limit: 200, nextCursor: null } });
+      case listSubmittalWorkPackagesRoute.operationId: {
+        const data = server.packages?.[options.params?.['projectId'] ?? ''] ?? [];
+        return ok({ data, page: { limit: 200, nextCursor: null } });
       }
       case downloadAttachmentRoute.operationId:
         return ok({
