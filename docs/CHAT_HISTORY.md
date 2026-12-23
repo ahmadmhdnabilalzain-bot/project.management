@@ -439,6 +439,14 @@ half an hour after the first.
   L-059. It is corrected. **The owner is asked to paste it only after this correction is on
   `main`.**
 
+**06:42 to 06:50, the leader** (work in the same half hour)
+
+- The leader told the owner that the demo data and all tests were read. That was wrong: the lists
+  had left out the data of the demo project, the browser tests and the texts of the web app. They
+  are being read now. Parts of 180 product files were never shown to an auditor of the first pass;
+  they are read again.
+- The corrections to the documents are under way in a pull request of their own.
+
 ## Arabic wording that needs a native reader
 
 - "Superseded": the drafts say ملغاة and "ملغى بإصدار أحدث"; the proposal is مُستبدلة.

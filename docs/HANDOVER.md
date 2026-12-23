@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2026-12-23, 06:42 UTC. The leader is `session_01MHFn2pmJyvNikjPxyrMQCK`, on a new account. The first pass of the audit (L-068) is done and a second pass reads what it left out; the fixes run beside the interrupted work: see Active work. Everything you need is in the repository: this page, `docs/LEDGER.md` (L-001 to L-069), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §30), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9.
+**Last updated:** 2026-12-23, 06:50 UTC. The leader is `session_01MHFn2pmJyvNikjPxyrMQCK`, on a new account. The first pass of the audit (L-068) is done and a second pass reads what it left out; the fixes run beside the interrupted work: see Active work. Everything you need is in the repository: this page, `docs/LEDGER.md` (L-001 to L-069), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §30), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9.
 
 This page lets a fresh Claude account resume with no other context. It follows
 SBAR (Situation, Background, Assessment, Recommendation), the handoff format
@@ -286,20 +286,23 @@ This page and `docs/CHAT_HISTORY.md` are updated every 30 minutes (L-067, L-069)
 
 **The audit (L-068) is not finished.** An earlier version of this page said it was. That was wrong.
 
-- **First pass, done.** Thirteen Sonnet agents read the production code of `main` at 70164799, one area each. No fault gives one company the data of another. Most tests, some operations files, parts of some migrations and most documents were not read.
+- **First pass, done.** Thirteen Sonnet agents read the production code of `main` at 70164799, one area each. A later check of what they were really shown found gaps in 180 files; those are read again, see the table. No fault gives one company the data of another. Most tests, some operations files, parts of some migrations and most documents were not read.
 - **Second pass, running since 06:27** on `main` at b38552ec. Each agent has an exact list of files and logs each file it has read in full. The leader compares every log with the text the agent was really shown.
 
 | Part of the second pass | Files | State |
 | --- | --- | --- |
 | Integration tests of the API, two parts | 440 | read, log checked |
 | Unit tests of the API | 368 | read, log checked |
-| Tests of the web and the packages, demo data | 249 | read, log checked |
+| Tests of the web and the packages | 249 | read, log checked |
 | Scripts, infrastructure, workflows, partly read migrations | 123 | read, log checked |
 | Product files that were only skimmed | 107 | read, log checked |
 | Documents, parts two and three | 93 | read, log checked. One file was logged but not fully shown; the leader read the missing lines |
-| Documents, part one | 58 | report to come |
+| Documents, part one | 58 | read, log checked |
+| Product files with a gap in the first pass | 180 | to be read when a place is free |
+| Data of the demo project (`docs/design/demo-seed`) | 27 | being read |
+| Files that no list held: browser tests, web texts, settings, golden files, mock-ups | 175 | being read |
 
-The audit is done when every row says "read, log checked". The findings stay out of this repository until they are fixed (L-008), and the lists live on the machine of the leader: if that session is gone, repeat the rows that have no fix pull request. The corrections to tests, settings and the demo set-up are being built on `claude/fix-tests-and-config` (agent of the leader). The corrections to the documents follow in one pull request of their own.
+The audit is done when every row says "read, log checked". The findings stay out of this repository until they are fixed (L-008), and the lists live on the machine of the leader: if that session is gone, repeat the rows that have no fix pull request. The corrections to tests, settings and the demo set-up are being built on `claude/fix-tests-and-config` (agent of the leader). The corrections to the documents are being made on `claude/fix-docs-audit`.
 
 | Fix branch | Area | Where it runs |
 | --- | --- | --- |
