@@ -495,6 +495,12 @@ half an hour after the first.
 - Approved: the notices of a review step (#355) and the signing route (#328). Both travel in #377.
 - Back to its worker: the corrections of the documents (#370), for the late entry of a bid.
 
+**07:33 to 07:45, the leader** (work, no message from the owner)
+
+- On main: the web fixes (#351). The submittal screens (#325) have all they waited for.
+- The bundle (#377) waits for its checks. Names in traces and Arabic titles (#374) are green and wait
+  for a reviewer.
+
 ## Arabic wording that needs a native reader
 
 - "Superseded": the drafts say ملغاة and "ملغى بإصدار أحدث"; the proposal is مُستبدلة.
