@@ -885,6 +885,18 @@ These were sent in worker messages before the L-056 handover. They are recorded 
 
 - A document leaves by email only when a person sends it to the recorded contact of a subcontractor, and never with a priced file. The sending is logged.
 
+### Minutes and actions of a meeting (L-083, plan in #411)
+
+- The order is: draft, items and issue for comment; then the actions; then comments, approval, the PDF, and the latest minutes for a company that joins later.
+- Issued minutes name the office staff who attended to every company that reads them. For a company without a login only the company is named.
+- An action names the responsible company, and a person only inside that company; its due date; the company that checks it and the day of the check. It is open, reported done, accepted, or sent back with a reason. Not done on the day of the check, it is overdue for both sides and waits in My Work of both.
+- Nothing accepts itself: approval of minutes is a person's act until the engine has a guard for open comments.
+
+### Payment claims, status only (L-062, #477)
+
+- A draft claim stays inside the contractor. The client and the consultants see a claim from the moment it is submitted: stage, holder, due date and delay, never an amount.
+- The list shows unpaid claims first and says when it is cut. A claim the reminder job cannot act for never holds up the ones behind it.
+
 ### Containers
 
 - The renderer runs as uid and gid 1001 by number, a second exception beside the virus scanner, because its image names its user. An installation on OpenShift sets both `podSecurityContext` values to `null`: an empty map does not work, because Helm merges maps.
