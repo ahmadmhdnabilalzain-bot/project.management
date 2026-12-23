@@ -149,6 +149,19 @@ const WITH_SCOPE_CALLERS = [
   'modules/site/meetings/meeting.recipients.ts',
   // A notification reader's meetings, in the scope the seat factory built for that reader.
   'modules/site/meetings/meeting.describe.ts',
+  // Payment claims: each route binds the scope the seat factory built for the caller.
+  'modules/payment-claims/payment-claim.controller.ts',
+  // A notification reader's claims, in the scope the seat factory built for that reader.
+  'modules/payment-claims/payment-claim.describe-record.ts',
+  // Who is told of a claim: the scope of the contractor the signed event names; only reads.
+  'modules/payment-claims/payment-claim.notifications.ts',
+  // Due notices: the claimant of the listed claim, or its employer while the claimant is
+  // suspended. Both come from the database.
+  'modules/payment-claims/payment-claim.reminder.job.ts',
+  // Acts as each main contractor, read from the contract register, to grant its own claims.
+  'modules/payment-claims/readers-on-activation.consumer.ts',
+  // The demo claims: the companies of the demo contracts, never anything from a request.
+  'modules/payment-claims/demo-seed.ts',
 ];
 
 const PARTY_BINDING_FILES = [
@@ -254,6 +267,12 @@ const PARTY_BINDING_FILES = [
   'processes/copy-restart.ts',
   // The acting company of the signed event: see the list of scoped transactions above.
   'modules/site/meetings/meeting.recipients.ts',
+  // Payment claims: see the reasons in the list of scoped transactions above. The controller only
+  // passes the seat factory's scope on, so it is not listed here.
+  'modules/payment-claims/payment-claim.notifications.ts',
+  'modules/payment-claims/payment-claim.reminder.job.ts',
+  'modules/payment-claims/readers-on-activation.consumer.ts',
+  'modules/payment-claims/demo-seed.ts',
 ];
 
 /**
