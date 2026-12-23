@@ -4,6 +4,7 @@
     python3 scripts/demo/render_up.py --plan   # print every request, without values; call nothing
     python3 scripts/demo/render_up.py --yes    # create what is missing, then deploy in order
     python3 scripts/demo/render_up.py --rebuild-data   # new product data for a later release
+    python3 scripts/demo/render_up.py --yes --from storage   # go on where a run stopped
 
 It makes the database, the services and their variables, runs the database work as one-off jobs
 inside Render, and deploys: queues, database admin, API, sign-in, file store, renderer, worker,
@@ -49,6 +50,11 @@ PORTS = {
     "pm-demo-session-valkey": 6379,
 }
 DEPLOY_SECONDS = 1800
+# A part that Render calls live may still answer 502 at its public address for a while.
+ANSWER_SECONDS = 600
+ANSWERS_IN_A_ROW = 3
+# The steps of a run, in order, for `--from`.
+STEPS = ("stores", "database", "api", "seed", "signin", "storage", "apps")
 # The logins of infra/neon/01-app-roles.sql and 02-keycloak-role.sql, by their variable.
 ROLE_PASSWORDS = (
     "PM_MIGRATOR_PASSWORD",
@@ -279,6 +285,8 @@ class Up:
         self.render = demo.Render()
         # Names of the parts that are there: what a failed run leaves switched on.
         self.standing: set[str] = set()
+        # Names of the parts whose commands this run changed.
+        self.changed: set[str] = set()
         self.project, self.environment = self.find_project()
 
     def call(self, method: str, path: str, body: object = None):
@@ -380,6 +388,7 @@ class Up:
             changed["preDeployCommand"] = wanted.get("preDeployCommand", "")
         if changed:
             self.call("PATCH", f"services/{found['id']}", {"serviceDetails": changed})
+            self.changed.add(wanted["name"])
             print(f"command of {wanted['name']} brought up to date")
 
     def by_price(self) -> list[dict]:
@@ -431,8 +440,37 @@ class Up:
                 "delete the demo's parts in the Dashboard and start afresh."
             )
 
-    def run(self, rebuild: bool = False) -> None:
+    def probe(self, url: str) -> bool:
+        return demo.answers(url, {})
+
+    def wait_until_answering(self, label: str, url: str) -> None:
+        """Three good answers in a row: one alone may come from the only part of the edge
+        that knows of the new deploy."""
+        deadline = time.monotonic() + ANSWER_SECONDS
+        good = 0
+        while good < ANSWERS_IN_A_ROW:
+            if self.probe(url):
+                good += 1
+            elif time.monotonic() > deadline:
+                raise demo.DemoError(
+                    f"{label} is live, but {url} does not answer 200 after "
+                    f"{ANSWER_SECONDS // 60} minutes. Look at its log, then go on with --from."
+                )
+            else:
+                good = 0
+            if good < ANSWERS_IN_A_ROW:
+                self.rest()
+
+    def rest(self) -> None:
+        time.sleep(demo.PAUSE_SECONDS)
+
+    def run(self, rebuild: bool = False, start: str = STEPS[0]) -> None:
+        def due(step: str) -> bool:
+            return STEPS.index(step) >= STEPS.index(start)
+
         state = demo.load_state()
+        if start != STEPS[0] and not state.get("secrets"):
+            raise demo.DemoError("--from goes on with a run that stopped: there is no state file.")
         if not state.get("secrets"):
             self.refuse_to_lose_the_passwords()
         kept = make_secrets(state.get("secrets", {}))
@@ -441,10 +479,16 @@ class Up:
         demo.save_state(state)
 
         # Looked at before anything is made or changed: a name that is there twice stops the run.
-        for service in self.wanted["services"]:
-            self.existing("services", service["name"])
+        missing = [s["name"] for s in self.wanted["services"]
+                   if self.existing("services", s["name"]) is None]  # fmt: skip
         for database in self.wanted["databases"]:
-            self.existing("postgres", database["name"])
+            if self.existing("postgres", database["name"]) is None:
+                missing.append(database["name"])
+        if start != STEPS[0] and missing:
+            raise demo.DemoError(
+                f"--from goes on with a demo that is there; {', '.join(missing)} is not. "
+                "Run without --from."
+            )
 
         ordered = self.by_price()
         # The first thing made is the cheapest one; the database follows it.
@@ -474,25 +518,34 @@ class Up:
         }
         demo.save_state(state)
 
-        for name in ("pm-demo-valkey", "pm-demo-session-valkey", "pm-demo-admin"):
-            self.deploy(services, name)
-        if rebuild:
-            with demo.stopped(self.render):
-                self.render.database_job("drop-data")
-        self.render.database_job("create")
-        self.render.database_job("roles", {name: kept[name] for name in ROLE_PASSWORDS})
-        print("databases and logins are there")
+        def deploy(step: str, *names: str) -> None:
+            for name in names:
+                # A part whose command was just changed runs the old one until it is deployed.
+                if due(step) or name in self.changed:
+                    self.deploy(services, name)
+
+        deploy("stores", "pm-demo-valkey", "pm-demo-session-valkey", "pm-demo-admin")
+        if due("database"):
+            if rebuild:
+                with demo.stopped(self.render):
+                    self.render.database_job("drop-data")
+            self.render.database_job("create")
+            self.render.database_job("roles", {name: kept[name] for name in ROLE_PASSWORDS})
+            print("databases and logins are there")
         # The API's pre-deploy command migrates.
-        self.deploy(services, "pm-demo-api")
-        issuer = f"{urls['pm-demo-auth']}/realms/pm-demo"
-        self.render.database_job("seed", {"DEMO_ISSUER": issuer})
-        self.render.job("pm-demo-api", "node dist/demo-host/seed-records.js")
-        print("seeded")
-        for name in ("pm-demo-keycloak", "pm-demo-auth", "pm-demo-files"):
-            self.deploy(services, name)
-        self.storage(urls["pm-demo-files"], kept)
-        for name in ("pm-demo-renderer", "pm-demo-worker", "pm-demo-web"):
-            self.deploy(services, name)
+        deploy("api", "pm-demo-api")
+        if due("seed"):
+            issuer = f"{urls['pm-demo-auth']}/realms/pm-demo"
+            self.render.database_job("seed", {"DEMO_ISSUER": issuer})
+            self.render.job("pm-demo-api", "node dist/demo-host/seed-records.js")
+            print("seeded")
+        deploy("signin", "pm-demo-keycloak", "pm-demo-auth", "pm-demo-files")
+        if due("storage"):
+            files = urls["pm-demo-files"]
+            self.wait_until_answering("The file store", f"{files}/minio/health/live")
+            self.storage(files, kept)
+        deploy("apps", "pm-demo-renderer", "pm-demo-worker", "pm-demo-web")
+        self.wait_until_answering("The web app", f"{urls['pm-demo-web']}/healthz")
 
         self.finished(urls["pm-demo-web"])
 
@@ -587,6 +640,13 @@ class Plan(Up):
         return {"id": "<id>", "status": "succeeded" if "/jobs" in route else
                 "available" if route.startswith("postgres/") else "live"}  # fmt: skip
 
+    def probe(self, url: str) -> bool:
+        print(f"  GET    {url}")
+        return True
+
+    def rest(self) -> None:
+        """A plan has nothing to wait for."""
+
     def storage(self, url: str, kept: dict[str, str]) -> None:
         print("  run    scripts/demo/storage-setup.sh (Docker, over the file store's address)")
 
@@ -625,6 +685,15 @@ def plan(branch: str, rebuild: bool) -> None:
 
 def main(argv: list[str]) -> int:
     wanted_words = {"--plan", "--yes", "--rebuild-data"}
+    argv, start = list(argv), STEPS[0]
+    if "--from" in argv:
+        at = argv.index("--from")
+        start = argv[at + 1] if at + 1 < len(argv) else ""
+        del argv[at : at + 2]
+        if start not in STEPS or "--plan" in argv or "--rebuild-data" in argv:
+            print(f"--from takes one of: {', '.join(STEPS)}; not with --plan or --rebuild-data.",
+                  file=sys.stderr)  # fmt: skip
+            return 2
     if set(argv) - wanted_words or len(argv) != len(set(argv)):
         print(__doc__, file=sys.stderr)
         return 2
@@ -644,7 +713,7 @@ def main(argv: list[str]) -> int:
         else:
             with demo.locked():
                 run = Up(branch)
-                run.run(rebuild)
+                run.run(rebuild, start)
     except BaseException as error:
         left = run.left_on() if run else ""
         if isinstance(error, demo.DemoError):

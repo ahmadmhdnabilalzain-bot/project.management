@@ -113,6 +113,55 @@ class RenderUpTest(unittest.TestCase):
         self.assertLess(order.index(("PATCH", path)),
                         order.index(("POST", f"{path}/deploys")))
 
+    def test_the_file_store_is_used_only_after_three_good_answers_in_a_row(self) -> None:
+        class Waking(Fake):
+            answers_of_files = [False, True, False, True, True, True]
+            good_before_storage = 0
+
+            def probe(self, url: str) -> bool:
+                if "files" not in url:
+                    return True
+                good = self.answers_of_files.pop(0)
+                self.good_before_storage = self.good_before_storage + 1 if good else 0
+                return good
+
+            def storage(self, url: str, kept: dict[str, str]) -> None:
+                assert self.good_before_storage == 3 and not self.answers_of_files
+
+        with mock.patch.object(demo, "PAUSE_SECONDS", 0):
+            self.run_up(Waking())
+
+    def test_an_address_that_never_answers_stops_the_run_with_the_reason(self) -> None:
+        class Silent(Fake):
+            def probe(self, url: str) -> bool:
+                return False
+
+        with mock.patch.object(up, "ANSWER_SECONDS", 0), mock.patch.object(demo, "PAUSE_SECONDS", 0):
+            with self.assertRaisesRegex(demo.DemoError, "does not answer 200.*--from"):
+                self.run_up(Silent())
+
+    def test_a_run_from_a_step_leaves_what_is_before_it_alone(self) -> None:
+        fake = Fake()
+        self.run_up(fake)
+        fake.asked = []
+        with contextlib.redirect_stdout(io.StringIO()):
+            fake.run(start="storage")
+        posts = [path for method, path, _ in fake.asked if method == "POST"]
+        self.assertEqual(
+            posts, [f"services/<pm-demo-{name}>/deploys" for name in ("renderer", "worker", "web")]
+        )
+
+    def test_a_run_from_a_step_refuses_a_demo_that_is_not_there(self) -> None:
+        self.state.write_text(json.dumps({"secrets": up.make_secrets({})}))
+        with self.assertRaisesRegex(demo.DemoError, "Run without --from"):
+            with contextlib.redirect_stdout(io.StringIO()):
+                Fake().run(start="storage")
+
+    def test_from_takes_a_known_step_only(self) -> None:
+        for argv in (["--yes", "--from"], ["--yes", "--from", "nowhere"], ["--plan", "--from", "api"]):
+            with self.subTest(argv=argv), contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(up.main(argv), 2)
+
     def test_the_running_api_is_started_without_the_migration_login(self) -> None:
         [api] = [s for s in up.blueprint()["services"] if s["name"] == "pm-demo-api"]
         self.assertTrue(api["dockerCommand"].startswith("env -u DATABASE_MIGRATION_URL node "))
