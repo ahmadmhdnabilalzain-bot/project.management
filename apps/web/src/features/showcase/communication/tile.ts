@@ -1,6 +1,7 @@
 import { days, seed, type TileDef } from '../define-tile';
 import { uaeToday } from '../seed';
-import { allActions, weekdayOf, type Action } from './model';
+import { worksSaturday } from '../working-days';
+import { allActions, type Action } from './model';
 
 const DOCS = import.meta.glob(
   '../../../../../../docs/design/demo-seed/03-documents-submittals-rfis.yaml',
@@ -19,6 +20,7 @@ interface FollowUps {
 }
 interface Parties {
   readonly personas: readonly { readonly id: string; readonly company: string }[];
+  readonly companies: readonly { readonly id: string; readonly party_type: string }[];
 }
 interface Rfis {
   readonly rfis: readonly { readonly status: string; readonly response_due_day: number }[];
@@ -26,15 +28,23 @@ interface Rfis {
 
 /** The same list, with the same states, as the actions page: the two must never disagree. */
 async function actions(): Promise<readonly Action[] | undefined> {
-  const [own, data] = await Promise.all([seed<FollowUps>(OWN), seed<Operations>(OPERATIONS)]);
-  return own && data
-    ? allActions(
-        data.meetings,
-        own.provisional_action_follow_up,
-        data.actions,
-        weekdayOf(uaeToday()),
-      )
-    : undefined;
+  const [own, data, parties] = await Promise.all([
+    seed<FollowUps>(OWN),
+    seed<Operations>(OPERATIONS),
+    seed<Parties>(PARTIES),
+  ]);
+  if (!own || !data || !parties) return undefined;
+  const isOnSite = (personId: string) => {
+    const company = parties.personas.find((p) => p.id === personId)?.company;
+    return worksSaturday(parties.companies.find((c) => c.id === company)?.party_type);
+  };
+  return allActions(
+    data.meetings,
+    own.provisional_action_follow_up,
+    data.actions,
+    uaeToday(),
+    isOnSite,
+  );
 }
 const open = (all: readonly Action[]) => all.filter((one) => one.state !== 'accepted');
 const overdue = (all: readonly Action[]) => all.filter((one) => one.isOverdue).length;
