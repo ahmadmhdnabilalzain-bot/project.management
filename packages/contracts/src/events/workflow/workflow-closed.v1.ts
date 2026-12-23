@@ -45,5 +45,7 @@ export const workflowClosedV1 = defineEventContract({
     /** Present only when the owning module withdrew the instance as the system. */
     reason_code: z.enum(WORKFLOW_SYSTEM_WITHDRAW_REASONS).optional().meta({ sensitivity: 'S0' }),
     cycle: workflowCycleField,
+    /** The steps that were open when the instance was withdrawn: who held them is told. */
+    withdrawn_step_ids: z.array(z.uuid()).max(100).optional().meta({ sensitivity: 'S0' }),
   }),
 });

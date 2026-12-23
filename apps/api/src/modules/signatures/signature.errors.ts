@@ -12,7 +12,6 @@ export const SIGNATURE_REFUSALS = {
   challengeUsed: { code: PROBLEM_CODES.signatureChallengeUsed, status: UNPROCESSABLE },
   keyUnavailable: { code: PROBLEM_CODES.signatureKeyUnavailable, status: UNAVAILABLE },
   notFound: { code: PROBLEM_CODES.notFound, status: NOT_FOUND },
-  rateLimited: { code: PROBLEM_CODES.rateLimited, status: 429 },
   referenceInvalid: { code: PROBLEM_CODES.referenceInvalid, status: UNPROCESSABLE },
   staleVersion: { code: PROBLEM_CODES.staleVersion, status: CONFLICT },
   subjectNotVisible: { code: PROBLEM_CODES.signatureSubjectNotVisible, status: UNPROCESSABLE },
@@ -25,5 +24,12 @@ export class SignatureRefusedError extends DomainError {
     const { code, status } = SIGNATURE_REFUSALS[refusal];
     super(code, status, message);
     if (options !== undefined) this.cause = options.cause;
+  }
+}
+
+/** 429 with how long to wait; the controller turns `retryAfterSeconds` into the header. */
+export class SigningRateLimitedError extends DomainError {
+  constructor(readonly retryAfterSeconds: number) {
+    super(PROBLEM_CODES.rateLimited, 429, 'Too many signing requests. Try again shortly.');
   }
 }

@@ -1,0 +1,30 @@
+"""Every sheet: file name, builder, revision, and what the seed calls it.
+
+`title` is the title the seed gives the drawing or the submittal. `documents` and `submittal` are
+ids in docs/design/demo-seed/03; a sheet with neither is one a presenter uploads by hand.
+"""
+
+from sheets import cctv, ceiling, facade, floor_plan, hvac, roof, slab, toilet_core
+
+
+def _seed(title, documents=(), submittal=None):
+    return {"title": title, "documents": list(documents), "submittal": submittal}
+
+
+_TOILET = "Level 5 toilet core, shop drawing"
+_RCP = "Reflected ceiling plan L7 to L9"
+
+SHEETS = (
+    ("ARC-SD-501-A", toilet_core.build, "A", _seed(_TOILET, ["doc-arc-sd-501"], "sub-016")),
+    ("ARC-SD-501-B", toilet_core.build, "B", _seed(_TOILET)),
+    ("ARC-GA-101-C", floor_plan.build, "C", _seed("General arrangement, typical floor L2 to L9", ["doc-arc-ga-101"])),
+    ("STR-SL-301-B", slab.build, "B", _seed("Podium slab reinforcement", ["doc-str-301"])),
+    ("MEP-HV-220-A", hvac.build, "A", _seed("HVAC ceiling void coordination, L7", ["doc-mep-hvac-220"])),
+    ("ELV-CC-301-B", cctv.build, "B", _seed("CCTV layout, L7 to L9 (shop drawing)", ["doc-elv-cctv-301"])),
+    ("ARC-RCP-210-C", ceiling.build, "C", _seed(_RCP, ["doc-arc-rcp-210-c"])),
+    ("ARC-RCP-210-D", ceiling.build, "D", _seed(_RCP, ["doc-arc-rcp-210"])),
+    ("ARC-LH-401-B", facade.build, "B", _seed("Facade unit types and fixings", ["doc-fac-401"])),
+    ("STR-RF-501-A", roof.build, "A", _seed("Roof level framing", ["doc-str-501"])),
+    ("ARC-SD-502-A", ceiling.build_shop, "A", _seed("Ceiling grid layout, L5 and L6", submittal="sub-003")),
+    ("STR-SD-101-C", roof.build_shop, "C", _seed("Roof plant plinth and parapet reinforcement", submittal="sub-010")),
+)

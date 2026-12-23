@@ -8,16 +8,14 @@ import { OTHER_PROJECT, TEST_PROJECT, testUser } from '../../test/fake-api';
 import { fakeSubmittals } from '../../test/fake-submittals';
 import { useWorkPackages } from './work-packages';
 
-const top = (name: string) => ({
-  '': [{ wbsNodeId: name, code: '1', name, hasChildren: false }],
-});
+const only = (nameEn: string) => [{ id: nameEn, code: '1', nameEn, nameAr: null, parents: [] }];
 
 describe('work packages of two projects', () => {
   it('never_answers_one_project_with_the_packages_of_another', async () => {
     const { client } = fakeSubmittals({
-      wbs: {
-        [TEST_PROJECT.projectId]: top('Tower structure'),
-        [OTHER_PROJECT.projectId]: top('Quay wall'),
+      packages: {
+        [TEST_PROJECT.projectId]: only('Tower structure'),
+        [OTHER_PROJECT.projectId]: only('Quay wall'),
       },
     });
     const queries = createQueryClient();
@@ -29,8 +27,8 @@ describe('work packages of two projects', () => {
     const user = testUser();
     const { result } = renderHook(
       () => [
-        useWorkPackages(user, TEST_PROJECT.projectId).data?.map((row) => row.name),
-        useWorkPackages(user, OTHER_PROJECT.projectId).data?.map((row) => row.name),
+        useWorkPackages(user, TEST_PROJECT.projectId).data?.map((row) => row.nameEn),
+        useWorkPackages(user, OTHER_PROJECT.projectId).data?.map((row) => row.nameEn),
       ],
       { wrapper },
     );

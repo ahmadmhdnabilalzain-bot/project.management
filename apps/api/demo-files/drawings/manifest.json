@@ -1,0 +1,128 @@
+[
+  {
+    "file": "ARC-SD-501-A.pdf",
+    "cad": "ARC-SD-501-A.dxf",
+    "number": "ARC-SD-501",
+    "revision": "A",
+    "title": "Level 5 toilet core, shop drawing",
+    "documents": [
+      "doc-arc-sd-501"
+    ],
+    "submittal": "sub-016"
+  },
+  {
+    "file": "ARC-SD-501-B.pdf",
+    "cad": "ARC-SD-501-B.dxf",
+    "number": "ARC-SD-501",
+    "revision": "B",
+    "title": "Level 5 toilet core, shop drawing",
+    "documents": [],
+    "submittal": null
+  },
+  {
+    "file": "ARC-GA-101-C.pdf",
+    "cad": "ARC-GA-101-C.dxf",
+    "number": "ARC-GA-101",
+    "revision": "C",
+    "title": "General arrangement, typical floor L2 to L9",
+    "documents": [
+      "doc-arc-ga-101"
+    ],
+    "submittal": null
+  },
+  {
+    "file": "STR-SL-301-B.pdf",
+    "cad": "STR-SL-301-B.dxf",
+    "number": "STR-SL-301",
+    "revision": "B",
+    "title": "Podium slab reinforcement",
+    "documents": [
+      "doc-str-301"
+    ],
+    "submittal": null
+  },
+  {
+    "file": "MEP-HV-220-A.pdf",
+    "cad": "MEP-HV-220-A.dxf",
+    "number": "MEP-HV-220",
+    "revision": "A",
+    "title": "HVAC ceiling void coordination, L7",
+    "documents": [
+      "doc-mep-hvac-220"
+    ],
+    "submittal": null
+  },
+  {
+    "file": "ELV-CC-301-B.pdf",
+    "cad": "ELV-CC-301-B.dxf",
+    "number": "ELV-CC-301",
+    "revision": "B",
+    "title": "CCTV layout, L7 to L9 (shop drawing)",
+    "documents": [
+      "doc-elv-cctv-301"
+    ],
+    "submittal": null
+  },
+  {
+    "file": "ARC-RCP-210-C.pdf",
+    "cad": "ARC-RCP-210-C.dxf",
+    "number": "ARC-RCP-210",
+    "revision": "C",
+    "title": "Reflected ceiling plan L7 to L9",
+    "documents": [
+      "doc-arc-rcp-210-c"
+    ],
+    "submittal": null
+  },
+  {
+    "file": "ARC-RCP-210-D.pdf",
+    "cad": "ARC-RCP-210-D.dxf",
+    "number": "ARC-RCP-210",
+    "revision": "D",
+    "title": "Reflected ceiling plan L7 to L9",
+    "documents": [
+      "doc-arc-rcp-210"
+    ],
+    "submittal": null
+  },
+  {
+    "file": "ARC-LH-401-B.pdf",
+    "cad": "ARC-LH-401-B.dxf",
+    "number": "ARC-LH-401",
+    "revision": "B",
+    "title": "Facade unit types and fixings",
+    "documents": [
+      "doc-fac-401"
+    ],
+    "submittal": null
+  },
+  {
+    "file": "STR-RF-501-A.pdf",
+    "cad": "STR-RF-501-A.dxf",
+    "number": "STR-RF-501",
+    "revision": "A",
+    "title": "Roof level framing",
+    "documents": [
+      "doc-str-501"
+    ],
+    "submittal": null
+  },
+  {
+    "file": "ARC-SD-502-A.pdf",
+    "cad": "ARC-SD-502-A.dxf",
+    "number": "ARC-SD-502",
+    "revision": "A",
+    "title": "Ceiling grid layout, L5 and L6",
+    "documents": [],
+    "submittal": "sub-003"
+  },
+  {
+    "file": "STR-SD-101-C.pdf",
+    "cad": "STR-SD-101-C.dxf",
+    "number": "STR-SD-101",
+    "revision": "C",
+    "title": "Roof plant plinth and parapet reinforcement",
+    "documents": [],
+    "submittal": "sub-010"
+  }
+]
