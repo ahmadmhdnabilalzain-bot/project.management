@@ -104,8 +104,8 @@ spec:
         {{- include "pm.externalCidrs" . | nindent 8 }}
       ports:
         {{- include "pm.apiEgressPorts" . | nindent 8 }}
-{{- /* "republish" selects only the pods of the one-off Job in republish-job.yaml. */}}
-{{- range $component := list "relay" "worker" "republish" }}
+{{- /* "republish" and "dead-letters" select only the pods of those one-off Jobs. */}}
+{{- range $component := list "relay" "worker" "republish" "dead-letters" }}
 ---
 # No ingress: the only listener is the health port, which the kubelet reaches from the node.
 apiVersion: networking.k8s.io/v1
@@ -139,7 +139,7 @@ spec:
           protocol: TCP
         - port: {{ $.Values.valkey.port }}
           protocol: TCP
-        {{- if and (eq $component "worker") (or (ne $.Values.worker.orphanSweep "off") $.Values.worker.documentJobs) }}
+        {{- if and (eq $component "worker") (or (ne $.Values.worker.orphanSweep "off") $.Values.worker.documentJobs $.Values.objectStorage.auditAnchorBucket) }}
         - port: {{ include "pm.storagePort" $ }}
           protocol: TCP
         {{- end }}
@@ -197,10 +197,16 @@ spec:
         - port: {{ . }}
           protocol: TCP
         {{- end }}
-    # PostgreSQL, outside the cluster.
+    # PostgreSQL, outside the cluster. While the orphan sweep is on, the sweeper holds its storage
+    # identity and also reaches the object store, limited as the worker's and the API's is: by port
+    # and by the external address ranges, the narrowest the chart knows the store by.
     - to:
         {{- include "pm.externalCidrs" . | nindent 8 }}
       ports:
         - port: {{ .Values.database.port }}
           protocol: TCP
+        {{- if ne .Values.worker.orphanSweep "off" }}
+        - port: {{ include "pm.storagePort" . }}
+          protocol: TCP
+        {{- end }}
 {{- end }}

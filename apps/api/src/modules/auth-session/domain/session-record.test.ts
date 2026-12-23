@@ -1,6 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { deviceLabelFrom, parseSessionRecord, type SessionRecord } from './session-record.js';
+import {
+  deviceLabelFrom,
+  parseSessionRecord,
+  type SessionRecord,
+  sessionRecordSchema,
+} from './session-record.js';
 
 export function sampleRecord(overrides: Partial<SessionRecord> = {}): SessionRecord {
   return {
@@ -43,11 +48,9 @@ describe('parseSessionRecord', () => {
   });
 
   it('holds no token fields beyond the encrypted refresh token', () => {
-    const keys = Object.keys(sampleRecord());
+    const fields = Object.keys(sessionRecordSchema.shape);
 
-    expect(keys).not.toEqual(expect.arrayContaining(['idToken']));
-    expect(keys).not.toEqual(expect.arrayContaining(['accessToken']));
-    expect(keys).not.toEqual(expect.arrayContaining(['refreshToken']));
+    expect(fields.filter((field) => /token/i.test(field))).toEqual(['refreshTokenEnc']);
   });
 });
 

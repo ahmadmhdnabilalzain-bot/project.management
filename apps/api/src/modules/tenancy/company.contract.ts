@@ -15,9 +15,10 @@ export const MAX_COMPANY_LIST_LIMIT = 100;
 export const DEFAULT_COMPANY_LIST_LIMIT = 50;
 const DISPLAY_NAME_MAX_LENGTH = 200;
 
-export const companyIdParamSchema = z.uuid();
-export const membershipIdParamSchema = z.uuid();
-export const invitationIdParamSchema = z.uuid();
+/** Lower case, as the database returns ids: the lock of a company is keyed on this text. */
+export const companyIdParamSchema = z.uuid().toLowerCase();
+export const membershipIdParamSchema = z.uuid().toLowerCase();
+export const invitationIdParamSchema = z.uuid().toLowerCase();
 
 export const listCompaniesQuerySchema = z.strictObject({
   limit: z.coerce
@@ -102,6 +103,10 @@ export const memberSchema = z.object({
   membershipId: z.uuid(),
   userId: z.uuid(),
   displayName: z.string(),
+  jobTitle: z.string().nullable(),
+  status: z.string(),
+  /** The concurrency token of the membership and its company roles: send it in `If-Match`. */
+  rowVersion: z.number().int(),
   companyRoles: z.array(z.enum(COMPANY_ROLE_IDS)),
   signedIn: z.boolean(),
 });

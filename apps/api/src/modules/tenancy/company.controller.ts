@@ -1,7 +1,11 @@
 import { Body, Controller, Inject, Param, Query, Req, Res } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { type AppConfig, APP_CONFIG } from '../../config/index.js';
-import { CompanyRoute, RequirePermission } from '../../platform/authz/index.js';
+import {
+  AllowedWhileSuspended,
+  CompanyRoute,
+  RequirePermission,
+} from '../../platform/authz/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { nextLink } from '../../platform/http/next-link.js';
 import { Route } from '../../platform/http/route.decorator.js';
@@ -149,6 +153,7 @@ export class CompanyController {
 
   @Route(withdrawInvitationRoute)
   @CompanyRoute()
+  @AllowedWhileSuspended()
   @RequirePermission('invitation:revoke', namedCompanyResource)
   async withdraw(
     @Req() request: FastifyRequest,
@@ -175,6 +180,7 @@ export class CompanyController {
 
   @Route(removeMemberRoute)
   @CompanyRoute()
+  @AllowedWhileSuspended()
   @RequirePermission('user:suspend', namedCompanyResource)
   async remove(
     @Req() request: FastifyRequest,

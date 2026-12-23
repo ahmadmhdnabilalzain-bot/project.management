@@ -14,6 +14,8 @@ import { BullmqEventTransport } from '../platform/events/relay/publisher.js';
 import { runRelayLoop } from '../platform/events/relay/relay-loop.js';
 import { PgRelayStore } from '../platform/events/relay/relay-store.js';
 import { EventRelay } from '../platform/events/relay/relay.js';
+import { RetentionPurge } from '../platform/events/retention/retention-purge.js';
+import { PgRetentionStore } from '../platform/events/retention/retention-store.js';
 import { assertValkeyPolicy } from '../platform/events/relay/valkey.js';
 import { StaticSigningKeys } from '../platform/events/static-key-port.js';
 import {
@@ -62,11 +64,19 @@ export async function startRelayProcess(
   // Commands fail fast instead of queueing forever through an outage: the loop backs off.
   const valkey = connectValkey(config.valkeyUrl, { maxRetriesPerRequest: 1 }, logger);
   const transport = new BullmqEventTransport(valkey, logger);
+  const purge = new RetentionPurge({
+    store: new PgRetentionStore(pool),
+    outboxRetentionDays: config.outboxRetentionDays,
+    clock: systemClock,
+    logger,
+  });
   const relay = new EventRelay({
+    purge,
     settings: config.relay,
     store: new PgRelayStore(pool),
     publisher: transport,
     inspector: transport,
+    queueStats: transport,
     signingKeys,
     subscriptions: createConsumerRegistry(consumers).subscriptions,
     clock: systemClock,

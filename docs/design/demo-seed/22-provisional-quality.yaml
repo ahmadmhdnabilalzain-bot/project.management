@@ -26,8 +26,8 @@ provisional_quality:
       raised_by: 'u-salma'
       status: 'rectified'
       reinspection: 'passed'
-      raised_day: -1
-      due_day: 5
+      raised_day: -5
+      due_day: 1
       causes_delay: true
       delay_days_estimate: 2
       affected_work_package: 'wp-blockwork'
@@ -99,9 +99,9 @@ provisional_quality:
       source: null
       category: 'material'
       severity: 'minor'
-      description: 'A delivery of acoustic tiles shows chipped edges on about one pallet in ten.'
+      description: 'About one length in ten of the DN100 chilled water pipe delivery arrived without end caps and has dirt inside.'
       location: 'Site store, L1'
-      responsible_company: 'sup-coral-boards'
+      responsible_company: 'sup-copperleaf-pipes'
       contract: null
       issuer_company: 'sup-keystone'
       raised_by: 'u-salma'

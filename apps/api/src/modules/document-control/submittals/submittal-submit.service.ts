@@ -9,6 +9,7 @@ import {
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { Clock } from '../../../platform/events/clock.js';
 import type { NumberingService } from '../../../platform/numbering/numbering.service.js';
+import type { PartyShortCodes } from '../../../platform/numbering/party-short-codes.js';
 import type { ActorContext } from '../../platform/workflow/ports.js';
 import type {
   InstanceRepository,
@@ -31,6 +32,7 @@ import {
 import { ensureReviewChain } from './review-chain.publish.js';
 import { toAuditSnapshot } from './submittal.mapper.js';
 import type { Submittal, SubmittalAccess, SubmittalCaller } from './submittal.model.js';
+import type { SubmittalKind } from './domain/submittal-requirements.js';
 import type { SubmittalReviewersRepository } from './submittal-reviewers.repository.js';
 import type { SubmittalRepository } from './submittal.repository.js';
 import { SUBMITTAL_RECORD_TYPE, SUBMITTAL_REVISION_RECORD_TYPE } from './submittal.schema.js';
@@ -38,6 +40,9 @@ import type { SubmittalWorkflow } from './submittal.workflow.js';
 import { latestInstance } from './submittal-instance.js';
 import { positionOf } from './submittal-position.js';
 import { assertCopiesMade, assertNamesItsSheets } from './submittal-submit.checks.js';
+
+/** The `{TYPE}` of each kind of submittal (design 02 §2.5.1). */
+const TYPE_CODES: Readonly<Record<SubmittalKind, string>> = { mas: 'MAS', shop_drawing: 'SHD' };
 
 export interface SubmitTarget {
   readonly id: string;
@@ -51,6 +56,7 @@ export interface SubmitDependencies {
   readonly engine: Pick<WorkflowEngineService, 'submit' | 'resubmit'>;
   readonly instances: Pick<InstanceRepository, 'listByRecord'>;
   readonly numbering: Pick<NumberingService, 'allocateNumber'>;
+  readonly shortCodes: Pick<PartyShortCodes, 'issue'>;
   readonly audit: Pick<AuditWriter, 'record'>;
   readonly clock: Clock;
   readonly logger: { info(fields: Record<string, unknown>, message: string): void };
@@ -64,9 +70,18 @@ export class SubmittalSubmitService {
   /** The number is issued at the first submit and never changes. */
   private async number(tx: TenantTransaction, projectId: string, draft: Submittal): Promise<void> {
     if (draft.ref !== null) return;
+    const originatorCode = await this.dependencies.shortCodes.issue(tx, {
+      projectId,
+      organisationId: draft.ownerOrgId,
+    });
     const { formatted } = await this.dependencies.numbering.allocateNumber(tx, {
       projectId,
       series: seriesOf(SUBMITTAL_RECORD_TYPE),
+      values: {
+        originatorCode,
+        typeCode: TYPE_CODES[draft.kind],
+        ...(draft.disciplineCode === null ? {} : { disciplineCode: draft.disciplineCode }),
+      },
     });
     await tx.update(submittals).set({ ref: formatted }).where(eq(submittals.id, draft.id));
   }
@@ -221,7 +236,7 @@ export class SubmittalSubmitService {
     if (files.some((file) => file.status !== 'clean')) {
       throw new SubmittalError(
         SUBMITTAL_ERROR_REASONS.filesNotReady,
-        'A file is still being checked, or did not pass. Wait, or delete it and upload it again.',
+        'A file is still being checked, or did not pass. Wait, or remove it and upload it again.',
       );
     }
     const ready = new Set(files.map((file) => file.id));

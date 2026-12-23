@@ -3,7 +3,7 @@
  * registry (ADR-0018 O8): a name that is not declared there records nothing. With telemetry off
  * the meter is a no-op.
  */
-import { metrics, type Attributes, type Meter } from '@opentelemetry/api';
+import { metrics, type Attributes, type Histogram, type Meter } from '@opentelemetry/api';
 import { METRIC_REGISTRY, type MetricName } from '../../telemetry/metrics/registry.js';
 import type { EventMetrics } from './ports.js';
 
@@ -15,6 +15,8 @@ const ATTRIBUTE_NAMES: Readonly<Record<string, string>> = {
   outcome: 'pm.outcome',
   reason: 'pm.reason',
   eventType: 'pm.event.type',
+  queue: 'pm.queue',
+  state: 'pm.state',
 };
 
 const toAttributes = (labels: Labels): Attributes =>
@@ -41,6 +43,24 @@ export function createOtelEventMetrics(meter: Meter = metrics.getMeter('pm.event
     return add;
   };
 
+  const histograms = new Map<string, Histogram>();
+
+  const histogram = (name: MetricName) => {
+    let found = histograms.get(name);
+    if (found === undefined) {
+      const definition = METRIC_REGISTRY[name];
+      found = meter.createHistogram(name, {
+        unit: definition.unit,
+        description: definition.description,
+        ...('boundaries' in definition
+          ? { advice: { explicitBucketBoundaries: [...definition.boundaries] } }
+          : {}),
+      });
+      histograms.set(name, found);
+    }
+    return found;
+  };
+
   const series = (name: MetricName) => {
     let latest = gauges.get(name);
     if (latest === undefined) {
@@ -61,6 +81,11 @@ export function createOtelEventMetrics(meter: Meter = metrics.getMeter('pm.event
     increment: (name, labels = {}, value = 1) => {
       if (isDeclared(name) && METRIC_REGISTRY[name].kind === 'counter') {
         counter(name)(value, toAttributes(labels));
+      }
+    },
+    histogram: (name, value, labels = {}) => {
+      if (isDeclared(name) && METRIC_REGISTRY[name].kind === 'histogram') {
+        histogram(name).record(value, toAttributes(labels));
       }
     },
     gauge: (name, value, labels = {}) => {

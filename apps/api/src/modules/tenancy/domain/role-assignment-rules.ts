@@ -1,6 +1,11 @@
 import type { AbacConditions } from '@pm/contracts';
-import { ROLE_IDS, type RoleId, validateAssignment, isCompanyRole } from '@pm/policy';
-import { referenceInvalid, TENANCY_RULES, TenancyRuleError } from './tenancy.errors.js';
+import { ROLE_IDS, type RoleId, validateAssignment, isCompanyOnlyRole } from '@pm/policy';
+import {
+  ownRoleRefused,
+  referenceInvalid,
+  TENANCY_RULES,
+  TenancyRuleError,
+} from './tenancy.errors.js';
 
 const ROLES: ReadonlySet<string> = new Set(ROLE_IDS);
 const isRoleId = (key: string): key is RoleId => ROLES.has(key);
@@ -10,14 +15,12 @@ export function requireNotSelf(
   { actorUserId }: { readonly actorUserId: string | null },
   subjectUserId: string,
 ): void {
-  if (actorUserId === subjectUserId) {
-    throw new TenancyRuleError(TENANCY_RULES.ownRole, 'You cannot change your own roles.');
-  }
+  if (actorUserId === subjectUserId) throw ownRoleRefused();
 }
 
 /** A role of the role list that is held on a project seat; anything else is refused. */
 export function requireSeatRole(roleKey: string): RoleId {
-  if (isCompanyRole(roleKey)) {
+  if (isCompanyOnlyRole(roleKey)) {
     throw new TenancyRuleError(
       TENANCY_RULES.companyRole,
       'This role is held in a company, not on a project.',

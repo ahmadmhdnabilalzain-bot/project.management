@@ -5,6 +5,7 @@ import type {
   CredentialClass,
   DeviceKind,
   DeviceMode,
+  DeviceReason,
   DeviceStatus,
 } from '../../platform/database/schema/index.js';
 import { AttendanceDeviceError, DEVICE_ERROR_REASONS } from './attendance-device.errors.js';
@@ -34,6 +35,44 @@ export function assertCanApprove(device: DeviceLifecycleState, approverUserId: s
     throw new AttendanceDeviceError(
       DEVICE_ERROR_REASONS.separationOfDuties,
       'The person who enrolled a device cannot approve it.',
+    );
+  }
+}
+
+/**
+ * A device stopped for one of these reasons is in the wrong hands from that moment: its secret is
+ * retired when it is suspended or revoked, and it is never resumed.
+ */
+const CREDENTIAL_RETIRING_REASONS: readonly DeviceReason[] = ['lost', 'stolen', 'compromised'];
+
+export function retiresCredential(reason: DeviceReason): boolean {
+  return CREDENTIAL_RETIRING_REASONS.includes(reason);
+}
+
+/** The second half of the two-person rule: whoever stopped a device cannot start it again. */
+export function assertCanResume(
+  device: DeviceLifecycleState & {
+    readonly suspendedBy: string | null;
+    readonly suspendReason: DeviceReason | null;
+  },
+  userId: string,
+): void {
+  if (device.status !== 'suspended') {
+    throw new AttendanceDeviceError(
+      DEVICE_ERROR_REASONS.stateInvalid,
+      'Only a suspended device can be resumed.',
+    );
+  }
+  if (device.suspendReason !== null && retiresCredential(device.suspendReason)) {
+    throw new AttendanceDeviceError(
+      DEVICE_ERROR_REASONS.stateInvalid,
+      'A device suspended as lost, stolen or compromised cannot be resumed: revoke it and register the device again.',
+    );
+  }
+  if (userId === device.suspendedBy) {
+    throw new AttendanceDeviceError(
+      DEVICE_ERROR_REASONS.separationOfDuties,
+      'The person who suspended a device cannot resume it.',
     );
   }
 }

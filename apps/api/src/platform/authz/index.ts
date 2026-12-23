@@ -34,3 +34,7 @@ export {
   type RequestPrincipal,
 } from './request-principal.js';
 export { PRINCIPAL_SOURCE, type PrincipalSource, type RouteKind } from './principal-source.js';
+export {
+  ALLOWED_WHILE_SUSPENDED_KEY,
+  AllowedWhileSuspended,
+} from './allowed-while-suspended.decorator.js';

@@ -1,13 +1,18 @@
 export { decide } from './decide.js';
 export { heldPermissions } from './held-permissions.js';
 export {
+  COMPANY_ONLY_ROLE_IDS,
   COMPANY_ROLE_IDS,
-  isCompanyRole,
+  COMPANY_STAFF_ROLE_IDS,
+  companyPrincipals,
+  companyRoleFitsParty,
+  isCompanyOnlyRole,
   companyRolesFor,
   decideCompany,
   heldCompanyPermissions,
   HOST_ONLY_COMPANY_ROLES,
   type CompanyRoleId,
+  type CompanyStaffRoleId,
   type CompanySeat,
 } from './company-roles.js';
 export { TYPES_WITHOUT_DIMENSIONS, type DimensionlessType } from './dimensionless.js';

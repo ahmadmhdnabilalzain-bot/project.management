@@ -10,7 +10,7 @@ Every backing service is **external** and provided by the client, except the key
 | --- | --- |
 | PostgreSQL | Version 16 or newer, row-level security, database roles created before the install, including `pm_attachment_sweeper` and the `NOLOGIN` role `pm_identity`: see [Database roles](#database-roles) |
 | Object storage | S3 API with object lock on the bucket |
-| Identity provider | OIDC. A confidential client for the API (the backend-for-frontend). The web image's public client is baked into the image |
+| Identity provider | OIDC. A confidential client for the API (the backend-for-frontend). |
 | Valkey | Redis-compatible, `noeviction` with a non-zero `maxmemory` (the relay refuses to start without both), with a password |
 | SMTP | A relay that accepts authenticated submission |
 
@@ -24,6 +24,7 @@ Create these before the first install. The migrations grant to them but do not c
 | `pm_app` | API | `CONNECT` and schema `USAGE`; not an owner; no `SUPERUSER` or `BYPASSRLS` |
 | `pm_relay` | event relay | As `pm_app`; table privileges come from the migrations |
 | `pm_timer` | worker, for the workflow timers | A login; read-only on the timer tables; member of no other role; no `BYPASSRLS` |
+| `pm_auditor` | worker, for the daily audit verification | A login; reads the audit log and writes nothing; member of no other role; no `BYPASSRLS` |
 | `pm_workflow_definer` | owner of the two work-item functions | `NOLOGIN`; `pm_migrator` is a member, so it can hand over ownership |
 | `pm_installation_definer` | owner of the functions that count tenants | `NOLOGIN`; `pm_migrator` is a member, so it can hand over ownership |
 | `pm_provisioning_definer` | owner of the first-administrator function | `NOLOGIN`; `pm_migrator` is a member, so it can hand over ownership |
@@ -34,7 +35,7 @@ Create these before the first install. The migrations grant to them but do not c
 | `pm_roster_definer` | owner of the function that counts the people deployed on a project | `NOLOGIN`; `pm_migrator` is a member, so it can hand over ownership |
 | `pm_tender_party` | owner of the functions that write and read tender membership | `NOLOGIN`; `pm_migrator` is a member, so it can hand over ownership |
 
-[`infra/neon/01-app-roles.sql`](../../neon/01-app-roles.sql) creates them all with these properties and checks the result. It is written for Neon and uses only standard PostgreSQL 16+: run it with `psql` as an administrator connected to the application database, with `PM_MIGRATOR_PASSWORD`, `PM_APP_PASSWORD`, `PM_RELAY_PASSWORD`, `PM_ATTACHMENT_SWEEPER_PASSWORD` and `PM_TIMER_PASSWORD` in the environment (see the header of the file). A failed migration Job logs the SQLSTATE and the server's message, and names a missing role in `missingRole`.
+[`infra/neon/01-app-roles.sql`](../../neon/01-app-roles.sql) creates them all with these properties and checks the result. It is written for Neon and uses only standard PostgreSQL 16+: run it with `psql` as an administrator connected to the application database, with `PM_MIGRATOR_PASSWORD`, `PM_APP_PASSWORD`, `PM_RELAY_PASSWORD`, `PM_ATTACHMENT_SWEEPER_PASSWORD`, `PM_TIMER_PASSWORD` and `PM_AUDITOR_PASSWORD` in the environment (see the header of the file). A failed migration Job logs the SQLSTATE and the server's message, and names a missing role in `missingRole`.
 
 An existing database gains a new role only when the script is run again. Run it before upgrading to a release that adds one, such as `pm_tender_party`, or the migration Job fails.
 
@@ -62,6 +63,7 @@ Create these in the release namespace before installing. The chart only referenc
 | `database.app.secretRef` | `DATABASE_URL` | API, worker, republish Job |
 | `database.relay.secretRef` | `EVENTS_RELAY_DATABASE_URL` | relay, republish Job |
 | `database.timer.secretRef` | `WORKFLOW_TIMER_DATABASE_URL` (login `pm_timer`) | worker only; not needed with `worker.workflowTimers: false` |
+| `database.auditor.secretRef` | `AUDIT_VERIFY_DATABASE_URL` (login `pm_auditor`) | worker only |
 | `events.signingKey.secretRef` | `EVENTS_SIGNING_PRIVATE_KEY` | relay, republish Job |
 | `database.migrator.secretRef` | `DATABASE_MIGRATION_URL` | migration Job only |
 | `database.attachmentSweeper.secretRef` | `ATTACHMENT_SWEEPER_DATABASE_URL` | sweeper CronJob only |
@@ -69,6 +71,7 @@ Create these in the release namespace before installing. The chart only referenc
 | `objectStorage.uploadCredentialsSecretRef` | `S3_UPLOAD_ACCESS_KEY_ID`, `S3_UPLOAD_SECRET_ACCESS_KEY` | API, to sign uploads |
 | `objectStorage.sweepCredentialsSecretRef` | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | worker, for the orphan sweep |
 | `objectStorage.documentCredentialsSecretRef` | `S3_DOCUMENT_ACCESS_KEY_ID`, `S3_DOCUMENT_SECRET_ACCESS_KEY` | worker, for the document jobs |
+| `objectStorage.auditAnchorCredentialsSecretRef` | `AUDIT_ANCHOR_S3_ACCESS_KEY_ID`, `AUDIT_ANCHOR_S3_SECRET_ACCESS_KEY` | worker, for the audit anchors; only with `auditAnchorBucket` |
 | `oidc.clientSecretRef` | `OIDC_CLIENT_SECRET` | API |
 | `valkey.urlSecretRef` | `VALKEY_URL` | API, relay, worker, republish Job |
 | `session.valkeyUrlSecretRef` | `SESSION_VALKEY_URL` (a separate Valkey; `session.valkeyMaxmemoryPolicy` must stay `noeviction`, the schema refuses any other value, and the API checks it at startup) | API |
@@ -81,15 +84,16 @@ Create these in the release namespace before installing. The chart only referenc
 | `smtp.authSecretRef` | `SMTP_USERNAME`, `SMTP_PASSWORD` | Key guard |
 | `attendance.sealingKey.secretRef` (optional) | `ATTENDANCE_DEVICE_SECRET_SEALING_KEY` | API |
 
-### TLS to PostgreSQL and Valkey
+### TLS to PostgreSQL, Valkey and object storage
 
-In the production profile every process refuses to start on a database or Valkey URL without verified TLS, and on `NODE_TLS_REJECT_UNAUTHORIZED=0`. The message names the setting, never the URL.
+In the production profile every process refuses to start on a database, Valkey or object storage URL without verified TLS, and on `NODE_TLS_REJECT_UNAUTHORIZED=0`. The message names the setting, never the URL.
 
 | URL | Must have | Only for a server inside the same private cluster |
 | --- | --- | --- |
 | every database URL, the migration Job's included | `sslmode=verify-full`, once (`require` and the other modes are refused) | `database.allowPlaintext: true` (`DATABASE_ALLOW_PLAINTEXT`) |
 | `VALKEY_URL` | starts with `rediss://`, no `tls` parameter | `valkey.allowPlaintext: true` (`VALKEY_ALLOW_PLAINTEXT`) |
 | `SESSION_VALKEY_URL` | the same | `session.valkeyAllowPlaintext: true` (`SESSION_VALKEY_ALLOW_PLAINTEXT`) |
+| `objectStorage.endpoint` (`S3_ENDPOINT`, API and worker; empty means AWS S3) | starts with `https://` | `objectStorage.allowPlaintext: true` (`S3_ALLOW_PLAINTEXT`) |
 
 An opt-out accepts any URL for that server, so the platform's network must protect the traffic. The certificate must match the host name and chain to a certificate authority that Node.js already trusts. **The chart cannot mount a private one yet**, which also covers providers that sign with their own authority.
 
@@ -104,9 +108,11 @@ Create four storage identities (three with `worker.orphanSweep: off`, one fewer 
 | `sweepCredentialsSecretRef` | [`infra/storage/sweep-policy.json`](../../storage/sweep-policy.json) | list the bucket; delete objects under `pending/` and `t/`; read and write nothing |
 | `documentCredentialsSecretRef` | [`infra/storage/document-policy.json`](../../storage/document-policy.json) | read objects under `t/`; write, and so also overwrite, under `t/…/stored/` |
 
+**Audit anchors.** Set `objectStorage.auditAnchorBucket` to a second bucket, created with object lock (it can only be switched on at creation; AWS: `aws s3api create-bucket --object-lock-enabled-for-bucket`), and give a further identity [`infra/storage/anchor-policy.json`](../../storage/anchor-policy.json) on it: it writes and reads anchors and deletes nothing. It is required before the first client goes live. Without it the worker still verifies the audit chain and warns that nothing is anchored ([runbook](../../../docs/runbooks/audit-chain-verification.md)).
+
 **The upload limit.** The API and the worker both read `ATTACHMENT_MAX_SIZE_BYTES` (default 100 MiB). The chart does not set it. If you set it yourself, set it on the API and the worker alike: a worker with the lower limit ends an accepted upload as `SOURCE_TOO_LARGE`.
 
-**Reading files in the browser.** The app reads a drawing straight from storage over a signed link, in ranges. Set `objectStorage.publicOrigin` to the origin of those links, and give the bucket the CORS rule of [`infra/storage/cors.template.json`](../../storage/cors.template.json). No script applies it: the operator who installs the client's copy saves it as `cors.json`, replaces `__WEB_ORIGIN__` with the origin of that installation's web app (not of storage), and applies it (AWS: `aws s3api put-bucket-cors --bucket <bucket> --cors-configuration file://cors.json`). Without the first the browser blocks the request; without the second, or without `Content-Range` and `ETag` exposed, the sheet cannot be read.
+**Files in the browser.** The app reads a drawing straight from storage over a signed link, in ranges, and uploads a file straight to storage over another. Set `objectStorage.publicOrigin` to the origin of those links, and give the bucket the CORS rule of [`infra/storage/cors.template.json`](../../storage/cors.template.json). No script applies it: the operator who installs the client's copy saves it as `cors.json`, replaces `__WEB_ORIGIN__` with the origin of that installation's web app (not of storage), and applies it (AWS: `aws s3api put-bucket-cors --bucket <bucket> --cors-configuration file://cors.json`). Without the first the browser blocks the request; without the second, or without `Content-Range` and `ETag` exposed, the sheet cannot be read; without `PUT` and `Content-Type` allowed, nothing can be uploaded.
 
 Also apply [`infra/storage/lifecycle.json`](../../storage/lifecycle.json), which expires anything left under `pending/` after two days (AWS: `aws s3api put-bucket-lifecycle-configuration --bucket <bucket> --lifecycle-configuration file://infra/storage/lifecycle.json`). It expires noncurrent versions too, because a bucket with object lock is versioned; do not set a default retention period that covers `pending/`. These documents are AWS IAM syntax and are tested against MinIO. A provider that cannot express them cannot enforce the separation: the identities must still be distinct. The API refuses to start in the production profile on a provider it knows to be unable to (Cloudflare R2) unless `objectStorage.acceptUnrestrictedUploadIdentity` is `true`; it cannot detect a missing or wrong policy elsewhere, so check yours.
 
@@ -118,7 +124,7 @@ Keep the migrator Secret separate from the runtime one so the API's service acco
 
 Each process removes its own passwords and keys from its logs by value (RULINGS §15). A value shorter than 6 characters cannot be removed that way, so in the production profile a password that short stops the start.
 
-The worker also runs the hourly orphan sweep, as a dry run until `worker.orphanSweep` is `delete`. To send past events to one consumer again, create the one-off Job of `templates/republish-job.yaml`. Both are described in [the background processes runbook](../../../docs/runbooks/background-processes.md).
+The worker also runs the hourly orphan sweep, as a dry run until `worker.orphanSweep` is `delete`. To send past events to one consumer again, create the one-off Job of `templates/republish-job.yaml`; to replay failed events or release quarantined rows, the one of `templates/dead-letters-job.yaml`. All are described in [the background processes runbook](../../../docs/runbooks/background-processes.md).
 
 `events.verifyPublicKeys` is not a secret: the worker reads it as a plain value. To create and rotate the signing pair, follow [the background processes runbook](../../../docs/runbooks/background-processes.md).
 
@@ -200,6 +206,7 @@ helm rollback pm <revision> -n pm
   guard, before the first client installation.
 - Each upgrade runs the migration Job first (`pre-upgrade`). If it fails, nothing rolls out and the old version keeps serving.
 - From a release without the workflow timer job: give `pm_timer` a login (run the role script again, or `ALTER ROLE pm_timer LOGIN PASSWORD ...`), create its secret and set `database.timer.secretRef.name`, or set `worker.workflowTimers: false`. Timers already overdue fire in the first runs after the upgrade, 100 a minute.
+- From a release without the daily audit verification: run the role script again before the upgrade (it creates `pm_auditor`, which the migration grants to), create its secret and set `database.auditor.secretRef.name`.
 - From a release without the recurring jobs: create the third storage identity and set `objectStorage.sweepCredentialsSecretRef.name` before the upgrade ([Object storage identities](#object-storage-identities)), or set `worker.orphanSweep: off`, which needs neither.
 - Migrations are **forward-only**. A rollback returns the Deployments to the older image but does **not** undo the schema. Migrations must therefore stay backward compatible for one release (expand, then contract), and a restore from backup is the only way back across a destructive change.
 - Deployments roll one pod at a time with no capacity loss (`maxUnavailable: 0`). A PodDisruptionBudget keeps one pod of each during node drains.

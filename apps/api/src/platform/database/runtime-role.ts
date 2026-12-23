@@ -40,6 +40,14 @@ const RUNTIME_ROLE_QUERY = `
     ) as holds_other_roles,
     exists (
       select 1 from logins l, pg_roles r
+      where r.rolname = 'pm_auditor' and pg_has_role(l.name, r.oid, 'MEMBER')
+    ) as is_auditor,
+    exists (
+      select 1 from logins l, pg_roles r
+      where r.rolname not in (l.name, 'pm_auditor') and pg_has_role(l.name, r.oid, 'MEMBER')
+    ) as holds_roles_besides_auditor,
+    exists (
+      select 1 from logins l, pg_roles r
       where r.rolname = 'pm_installation_definer' and pg_has_role(l.name, r.oid, 'MEMBER')
     ) as is_installation_definer,
     exists (
@@ -73,7 +81,16 @@ const RUNTIME_ROLE_QUERY = `
     exists (
       select 1 from logins l, pg_roles r
       where r.rolname = 'pm_app' and pg_has_role(l.name, r.oid, 'MEMBER')
-    ) as is_app_runtime
+    ) as is_app_runtime,
+    exists (
+      select 1 from logins l, pg_roles r
+      where r.rolname = 'pm_attachment_sweeper' and pg_has_role(l.name, r.oid, 'MEMBER')
+    ) as is_attachment_sweeper,
+    exists (
+      select 1 from logins l, pg_roles r
+      where r.rolname not in (l.name, 'pm_attachment_sweeper')
+        and pg_has_role(l.name, r.oid, 'MEMBER')
+    ) as holds_roles_besides_sweeper
 `;
 
 interface RuntimeRoleRow {
@@ -84,6 +101,8 @@ interface RuntimeRoleRow {
   is_workflow_definer: boolean;
   is_workflow_timer: boolean;
   holds_other_roles: boolean;
+  is_auditor: boolean;
+  holds_roles_besides_auditor: boolean;
   is_installation_definer: boolean;
   is_grant_definer: boolean;
   is_notification_role: boolean;
@@ -93,10 +112,12 @@ interface RuntimeRoleRow {
   is_tender_party: boolean;
   is_provisioning_definer: boolean;
   is_app_runtime: boolean;
+  is_attachment_sweeper: boolean;
+  holds_roles_besides_sweeper: boolean;
 }
 
 /** Which process is connecting. Each has exactly one kind of login. */
-export type RuntimeLogin = 'app' | 'relay' | 'timer';
+export type RuntimeLogin = 'app' | 'relay' | 'timer' | 'sweeper' | 'audit';
 
 type Rule = readonly [(row: RuntimeRoleRow) => boolean, string];
 
@@ -125,6 +146,12 @@ const NOT_THE_TIMER: Rule = [
   'is the workflow timer role or a member of it',
 ];
 
+/** The sweeper's role reads pending uploads of every tenant: only its own process may hold it. */
+const NOT_THE_SWEEPER: Rule = [
+  (row) => row.is_attachment_sweeper,
+  'is the attachment sweeper role or a member of it',
+];
+
 const LOGINS: Readonly<
   Record<RuntimeLogin, { variable: string; advice: string; rules: readonly Rule[] }>
 > = {
@@ -133,6 +160,7 @@ const LOGINS: Readonly<
     advice: 'Connect as the restricted runtime role (pm_app).',
     rules: [
       NOT_THE_TIMER,
+      NOT_THE_SWEEPER,
       [(row) => row.is_event_relay, 'is the event relay role or a member of it'],
     ],
   },
@@ -143,6 +171,7 @@ const LOGINS: Readonly<
       [(row) => !row.is_event_relay, 'is not the event relay role'],
       [(row) => row.is_app_runtime, 'also holds the runtime role (pm_app)'],
       NOT_THE_TIMER,
+      NOT_THE_SWEEPER,
     ],
   },
   timer: {
@@ -151,6 +180,25 @@ const LOGINS: Readonly<
     rules: [
       [(row) => !row.is_workflow_timer, 'is not the workflow timer role'],
       [(row) => row.holds_other_roles, 'also holds another role besides pm_timer'],
+    ],
+  },
+  audit: {
+    variable: 'AUDIT_VERIFY_DATABASE_URL',
+    advice: 'Connect as the audit verification role (pm_auditor).',
+    rules: [
+      [(row) => !row.is_auditor, 'is not the audit verification role'],
+      [(row) => row.holds_roles_besides_auditor, 'also holds another role besides pm_auditor'],
+    ],
+  },
+  sweeper: {
+    variable: 'ATTACHMENT_SWEEPER_DATABASE_URL',
+    advice: 'Connect as the attachment sweeper role (pm_attachment_sweeper).',
+    rules: [
+      [(row) => !row.is_attachment_sweeper, 'is not the attachment sweeper role'],
+      [
+        (row) => row.holds_roles_besides_sweeper,
+        'also holds another role besides pm_attachment_sweeper',
+      ],
     ],
   },
 };

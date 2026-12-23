@@ -1,7 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { Body, Controller, Inject, Param, Query, Req, Res } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { CompanyRoute, RequirePermission } from '../../platform/authz/index.js';
+import {
+  AllowedWhileSuspended,
+  CompanyRoute,
+  RequirePermission,
+} from '../../platform/authz/index.js';
 import { nextLink } from '../../platform/http/next-link.js';
 import { Route } from '../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
@@ -31,6 +35,7 @@ import {
   type ProjectList,
   projectMemberIdParamSchema,
   removeRoleRoute,
+  removeSeatRoute,
   roleKeyParamSchema,
   type Seat,
   type SeatCompany,
@@ -57,7 +62,8 @@ export class ProjectSetupController {
 
   @Route(listRegisteredProjectsRoute)
   @CompanyRoute()
-  @RequirePermission('project:view', projectRegisterResource)
+  // Held by the host's administrator and auditor and by a company's administrator alike.
+  @RequirePermission('participant:view', projectRegisterResource)
   async projects(
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
@@ -208,8 +214,23 @@ export class ProjectSetupController {
     );
   }
 
+  @Route(removeSeatRoute)
+  @CompanyRoute()
+  // Taking access away stays possible while the company is suspended.
+  @AllowedWhileSuspended()
+  @RequirePermission('role:assign', projectRegisterResource)
+  async unseat(
+    @Req() request: FastifyRequest,
+    @Param('projectId', projectPipe) projectId: string,
+    @Param('projectMemberId', memberPipe) projectMemberId: string,
+  ): Promise<{ projectMemberId: string }> {
+    await this.service.removeSeat(actorOf(request), projectId, projectMemberId);
+    return { projectMemberId };
+  }
+
   @Route(removeRoleRoute)
   @CompanyRoute()
+  @AllowedWhileSuspended()
   @RequirePermission('role:assign', projectRegisterResource)
   async remove(
     @Req() request: FastifyRequest,

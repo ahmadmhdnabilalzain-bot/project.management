@@ -409,7 +409,7 @@ Strings are `resource:action`. **None of them is in spec 01 §3.3 today** (desig
 
 | Permission | Holders (proposed) | ABAC | Notes |
 | --- | --- | --- | --- |
-| `ai_hint:view` | Every R1 login role that holds `submittal:create`, `submittal:submit` or `submittal:review`: contractor and subcontractor document controllers and engineers, consultant resident engineer, document controller and discipline engineers, and the main contractor's reviewing roles | A1, A2 (the owning organisation). For reviewer hints also A6 (an open step on the revision) | Kiosk users and record-only parties never. Anonymous visitors never |
+| `ai_hint:view` | Every R1 login role that holds `submittal:create`, `submittal:submit` or `submittal:review`: contractor document controllers and engineers, consultant resident engineer, document controller and discipline engineers, and the main contractor's reviewing roles | A1, A2 (the owning organisation). For reviewer hints also A6 (an open step on the revision) | Kiosk users and record-only parties, subcontractors among them (L-061), never. Anonymous visitors never |
 | `ai_hint:request` | The same roles | A1, A2, A6 for `review` mode | Starting a run |
 | `ai_hint:adopt` | Roles that hold `submittal:review` | A6 | Creates a draft review comment. Also needs the review permission of design 02 |
 | `ai_hint:feedback` | The same roles as view | A1, A2 | |
@@ -549,11 +549,11 @@ Each criterion is a test in the slice that ships it (section 12.2). IDs are `AC-
 | AC-AH-6 | Given a seeded priced BOQ, then no AI row, event, audit event, notification, cache entry or log line exists for it, as consultant, PMC, cost consultant not on the contract and client | `ai/gates/con-never-reaches-ai.int.spec.ts` |
 | AC-AH-7 | Given a file of class S2 and `ai.max_class` S1, or a file of class S3 or S4 at any setting, then `422 AI_HINT_CLASSIFICATION_EXCEEDED`, and S3 and S4 cannot be allowed by configuration | `ai/gates/classification.spec.ts` |
 | AC-AH-8 | Given the uploader excludes a file version, when the reviewer's organisation requests a run, then `422 AI_HINT_DOCUMENT_EXCLUDED`. A guest can exclude its own document | `ai/gates/exclusion-binds-reviewer.int.spec.ts` |
-| AC-AH-9 | Given a new tenant, a new project, or a new deployment, then hints are off, and `GET /ai-hints` and `POST ...ai-hint-runs` return `404 NOT_FOUND` | `ai/gates/off-by-default.int.spec.ts` |
+| AC-AH-9 | Given a tenant flagged `government`, then hints are off and cannot be switched on, and `GET /ai-hints` and `POST ...ai-hint-runs` return `404 NOT_FOUND`. A commercial tenant's project starts on (L-055 k) | `ai/gates/off-by-default.int.spec.ts` |
 | AC-AH-10 | Given the tenant switch on and the project switch off, or the reverse, then `404`. Both on, then the run is created | `ai/gates/two-switches.int.spec.ts` |
 | AC-AH-11 | Given a government tenant, then the switch is locked (`422 AI_SETTING_LOCKED`) until a platform administrator unlocks it with a stored written approval and a set classification label | `ai/gates/government-lock.int.spec.ts` |
 | AC-AH-12 | A government tenant cannot switch hints on; no run is created | `ai/gates/government-lock.int.spec.ts` |
-| AC-AH-13 | Given a changed processing location in the profile, then the switch turns itself off until the admin accepts the new statement | `ai/gates/region-statement.int.spec.ts` |
+| AC-AH-13 | Withdrawn by L-055 k: there is no region acceptance | none |
 | AC-AH-14 | Given a project whose guest terms are not confirmed, then the project switch cannot be turned on (`422 AI_GUEST_TERMS_MISSING`) | `ai/gates/guest-terms.int.spec.ts` |
 | AC-AH-15 | Given a file that is not a PDF, or exceeds 150 sheets, 100 MB, 600 pages or the cost cap, then the matching 422 code and no provider call | `ai/gates/type-and-size.spec.ts` |
 

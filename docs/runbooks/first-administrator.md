@@ -17,6 +17,10 @@ and signs in with the invited address, like anyone else (ADR-0011 D7).
 
 `PUBLIC_ORIGIN` is already part of the API's environment. The link starts with it.
 
+So are the key provider settings, and the command needs them: it encrypts the person's data. On
+the demo these are `CRYPTO_KEY_PROVIDER=development` and `CRYPTO_DEV_ROOT_KEY`, the same two
+values as the API's; with another root key the API cannot read what the command wrote.
+
 ## Run
 
 Run it **by hand in a terminal**, never as a job whose output is collected: the link is printed once
@@ -24,8 +28,10 @@ on standard output, and whoever reads it can become the administrator until it i
 in a running API container. On a cluster, for example:
 
 ```sh
-kubectl exec -it deploy/<api deployment> -- sh
+kubectl exec -it deploy/<api deployment> -- bash
 ```
+
+Use `bash`: the image's `sh` cannot read without echo.
 
 Type the owner's connection string so that it stays out of the shell history and the process list:
 
@@ -68,16 +74,53 @@ node dist/installation-setup/cli/install-lists.js --execute
 
 In a checkout: `pnpm --filter @pm/api install:lists -- --execute`.
 
-It needs no link to be accepted first. It only adds, so run it again after an upgrade: it adds what
-the new release ships and leaves every row the company has changed. A run that adds something is in
-the audit chain as `installation.lists_filled`. A warning that names codes means the company already
-uses them for rows of its own, so the shipped rows were left out.
+It needs no link to be accepted first. Run it again after an upgrade: it adds what the new release
+ships. It leaves the rows the company has changed, with one exception: a staff-document requirement
+that states a law is taken over, and a document type the company had switched off is switched on
+again where a law needs it. A run that changes something is in the audit chain as
+`installation.lists_filled`. A warning that names codes means the company already uses them for rows
+of its own, or for a trade under other names, so the shipped rows were left out.
 
 | Exit code | Meaning |
 | --- | --- |
 | 0 | done, or the dry run is reported |
 | 1 | refused, nothing changed: `NO_INSTALLATION`, `NO_HOST_COMPANY` or `MANY_TENANTS` |
 | 2 | bad flags, bad configuration, or a failure: fix what the log names, and run again |
+
+## A project, its companies and their people
+
+The host's administrator does this in the product, in this order:
+
+1. **Project.** Create it. The host company takes part in it from the start.
+2. **Company.** Put each other company on record. A company that is on record only (a
+   subcontractor) has no login and no seats.
+3. **Appointment.** Appoint the company to the project.
+4. **Invitation.** Invite the company's administrator, and pass on the link.
+5. **Activation.** Activate the appointment once the administrator has signed in. A company whose
+   administrator had already signed in is active at once.
+
+The list of a project's companies shows what each `invited` appointment waits for: `acceptance`
+(the administrator has not signed in) or `activation` (step 5 is due).
+
+A guest company's roles count only while it is appointed to a project. An administrator who signs in
+before that is told "Your company is not appointed to a project", and nothing of the company opens
+until the appointment is made.
+
+### Who seats whom
+
+| Person | Invited by | Seated and given roles by |
+| --- | --- | --- |
+| Of the host company | the host's administrator | the host's administrator |
+| Administrator of another company | the host's administrator | the host's administrator |
+| Anybody else of another company | that company's administrator | that company's administrator |
+
+Nobody gives or takes their own role. The one exception: while the host has only one administrator
+who has signed in, that person may seat themselves, and end that seat. The audit entry says so.
+
+The host's administrator may take anybody off a project; that company's administrators are told.
+A company's own administrator takes its people off too, but not while a person is the only one who
+can act on an open review step: have the step reassigned first. Removing a member from a company
+ends their seats and staff roles there, with the same rule.
 
 ## A mistyped company or person name
 

@@ -7,6 +7,10 @@ import { DEV_DEFAULT_STORAGE_SECRETS } from '../platform/redaction/development-d
 import { MIN_REDACTABLE_LENGTH } from '../platform/redaction/registered-values.js';
 import { SWEEP_MODES } from '../platform/jobs/define-job.js';
 import type { ObjectStorageConfig } from './app-config.js';
+import {
+  checkObjectStorageTransport,
+  objectStorageTransportEnvShape,
+} from './transport-security.js';
 import { UPLOAD_IDENTITY_KEYS } from './upload-identity.js';
 
 const optionalText = z.preprocess(
@@ -21,6 +25,7 @@ export const workerStorageEnvShape = {
     (value) => (value === '' ? undefined : value),
     z.url({ protocol: /^https?$/ }).optional(),
   ),
+  ...objectStorageTransportEnvShape,
   S3_REGION: optionalText,
   S3_BUCKET: optionalText,
   S3_ACCESS_KEY_ID: optionalText,
@@ -44,11 +49,14 @@ export function checkWorkerStorage(
     strict,
     production,
     documentsOff,
+    anchorsOn,
   }: {
     readonly strict: boolean;
     readonly production: boolean;
     /** Whether `MODULES_DISABLED` switches the document jobs' module off. */
     readonly documentsOff: boolean;
+    /** Whether the audit anchor bucket is set; it shares the endpoint and region. */
+    readonly anchorsOn: boolean;
   },
   context: z.core.$RefinementCtx,
 ): void {
@@ -62,11 +70,17 @@ export function checkWorkerStorage(
     env.S3_DOCUMENT_ACCESS_KEY_ID !== undefined || env.S3_DOCUMENT_SECRET_ACCESS_KEY !== undefined;
   // The endpoint, region and bucket alone may be there for the document jobs.
   const forDocuments = documentKeys || (env.ATTACHMENT_ORPHAN_SWEEP === 'off' && !documentsOff);
-  const some = sweepKeys || (shared && !forDocuments);
+  const some = sweepKeys || (shared && !forDocuments && !anchorsOn);
   if (some || (strict && env.ATTACHMENT_ORPHAN_SWEEP !== 'off')) {
     REQUIRED.filter((key) => env[key] === undefined).forEach((key) => {
       refuse(key, 'is required by the orphan sweep (or set ATTACHMENT_ORPHAN_SWEEP=off)');
     });
+  }
+  if (production) {
+    checkObjectStorageTransport(
+      { variable: 'S3_ENDPOINT', url: env.S3_ENDPOINT, allowPlaintext: env.S3_ALLOW_PLAINTEXT },
+      context,
+    );
   }
   if (!strict) {
     return;

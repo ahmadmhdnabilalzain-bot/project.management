@@ -136,7 +136,13 @@ async function makeRecords(owner: Database, request: FirstAdminRequest, audit: A
   } catch (error) {
     const refusal = refusalOf(error);
     if (refusal === undefined) throw error;
-    throw new ProvisioningRefused(refusal[0], refusal[1], { cause: error });
+    const [code, message] = refusal;
+    // Asked to correct and still refused: somebody has signed in, so no name changes any more.
+    const said =
+      code === 'REQUEST_DIFFERS' && request.correctNames === true
+        ? 'Somebody has already signed in, so names are not corrected. Use the names of the first run.'
+        : message;
+    throw new ProvisioningRefused(code, said, { cause: error });
   }
 }
 

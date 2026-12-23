@@ -2,6 +2,7 @@ export * from './domain/index.js';
 export { InstanceBusyError, InstanceRepository } from './persistence/instance-repository.js';
 export { TemplateRepository, type StoredTemplate } from './persistence/template-repository.js';
 export { WorkItemGateway } from './persistence/work-item-gateway.js';
+export { conWorkItem, workItem } from './persistence/schema/work-item-tables.js';
 export type * from './ports.js';
 export {
   WorkflowEngineService,

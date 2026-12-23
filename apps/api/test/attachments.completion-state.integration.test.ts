@@ -1,5 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { PROJECT_1, PROJECT_2, TENANT_A, TENANT_B } from './support/attachments-fixtures.js';
+import type { InstantPosition } from '../src/platform/http/cursor/instant-position.js';
+import {
+  PROJECT_1,
+  PROJECT_2,
+  RECORD_TYPE,
+  TENANT_A,
+  TENANT_B,
+} from './support/attachments-fixtures.js';
 import { type AttachmentsDb, startAttachmentsDb } from './support/attachments-db.js';
 
 /** The row-level guards of a completion, against PostgreSQL: the version fence and the lease. */
@@ -15,6 +22,29 @@ afterAll(async () => {
 
 const at = (minute: number) => new Date(Date.UTC(2026, 11, 7, 10, minute));
 const SCOPE = { tenantId: TENANT_A, projectId: PROJECT_1 } as const;
+
+describe('the files of one record against the real database', () => {
+  it('skips no file when several share one millisecond of the database clock', async () => {
+    const recordId = '5a5a5a5a-5a5a-4a5a-8a5a-5a5a5a5a5a5a';
+    for (let i = 0; i < 3; i += 1) await db.insert({ recordId });
+    await db.postgres.adminPool.query(
+      `update attachments set created_at = '2026-01-05 10:00:00.123456+00' where record_id = $1`,
+      [recordId],
+    );
+    const record = { recordType: RECORD_TYPE, recordId };
+    const all = await db.repository.listByRecord(SCOPE, record, { limit: 10 });
+
+    const seen: string[] = [];
+    let after: InstantPosition | undefined;
+    do {
+      const [first, second] = await db.repository.listByRecord(SCOPE, record, { limit: 1, after });
+      if (first !== undefined) seen.push(first.id);
+      after = first && second ? { at: first.cursorAt, id: first.id } : undefined;
+    } while (after !== undefined && seen.length <= all.length);
+
+    expect(seen).toEqual(all.map((file) => file.id));
+  });
+});
 
 describe('a completion against the real database', () => {
   it('lets a same-status change fence off a change that has not applied yet', async () => {

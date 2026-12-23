@@ -769,3 +769,76 @@ These were sent in worker messages before the L-056 handover. They are recorded 
 ### Timers
 
 - A timer that needs a switched-off module steps back 15 minutes, without counting a try. It is neither given up nor in the way of others.
+
+## 31. Rulings from the seventeenth review round
+
+### Attendance devices
+
+- A device suspended as `lost`, `stolen` or `compromised` is never resumed. It is revoked and registered again. Its credential counts as in the wrong hands from the moment of the suspension.
+- Scans made while a device was suspended for a harmless reason stay valid after it is resumed, because they are evidence for pay. The person who suspended a device does not resume it.
+- A scan the platform refuses is kept with everything needed to turn it into an event later. Reaching the bound of a device is a metric, not only a log line.
+
+### Notices
+
+- A suspended company still gets notices in the app about records it may read. It loses the right to act, not the right to read.
+- A notice of a review step never carries the outcome, a comment, an amount or a name.
+
+### Hand-over and removal
+
+- After a hand-over the receiving company can do everything the originator could: run meetings and series, publish and issue drawings. A type of record moves only when it is on the list of types that may move.
+- A company with an open review step is not removed before the step is reassigned.
+
+### Links to files
+
+- A link that downloads or shows a file lives at most 60 seconds. A link for uploading may live longer, because a slow site connection needs time before it starts.
+
+### Roles, reassignment and recall
+
+- Nobody gives themselves a role, on any route or command that assigns one. Giving up a role is allowed.
+- A review step is reassigned only by the company it belongs to, or by the administrator of the host. The company whose record is under review never moves it.
+- A record is recalled to draft only while no other company was given it. After that it is withdrawn, and a new revision is sent.
+
+### Generated files
+
+- Each attempt of a job that writes a file uses its own storage key. The sweep removes the files that were never recorded.
+- A job that records a file made from an upload holds the upload's row until it commits, so that a removal comes before the copy or after it.
+
+### Bids of subcontractors
+
+- This replaces the sentence of §18 on a correction until the deadline. The runner of the main contractor types each bid received (L-061). A bid or withdrawal received before the deadline may be entered until the first opening. Entered after the deadline, it needs a reason, is audited and is listed in the opening record.
+- What counts is the latest time received before the deadline, not the order of entry. No envelope version is updated in place.
+- A bid received at or after the deadline is recorded and sealed, never opened and not evaluated.
+- The function that writes these has an owner role of its own, limited to the tenant, the tender and the kind `subcontract`. After the first opening nothing is entered.
+
+## 32. Rulings from the eighteenth review round
+
+### Who may sign in
+
+- A second exception to the rule that a company role acts on the chosen company only (§29): the host's `tenant_admin` holds `user:view`, `user:invite`, `user:suspend`, `invitation:view` and `invitation:revoke` on every company. Of another company they invite only its `organisation_admin`, who invites the rest. Nothing else of that company opens.
+- The last administrator of a company who can sign in is not removed, whoever asks.
+
+### Who sets up a project
+
+- The host's register of projects is a company record of the host. Its `tenant_admin` creates projects and appoints companies there. A company role still adds nothing on any record of a project.
+- The host's administrator seats the host's own people and the administrators of the other companies. Every other person is seated by the administrator of their own company, within the roles its class may hold, so that the client cannot place someone in the contractor's money roles (L-062). The host may always take a seat away; that company's administrators are told.
+- Nobody gives or takes their own role. One exception: the host's administrator may seat themselves while they are its only active administrator, and the audit entry says so.
+- The rule "give only what you hold" does not bind these two administrators within the limits above.
+
+### Removal of a company from a project
+
+- A removal needs `participant:hand_over` and `participant:remove`. The project director and the lead consultant's design manager hold both; the client's representative sees the preview only.
+
+### Documents made from a decision
+
+- Nothing that is only wrong for a generated document may stop a decision. A review sheet that cannot be composed ends as a failed job that somebody can see and ask for again.
+- A stamp never covers anything drawn. It takes the first empty place that fits, chosen once and kept on every retry. Without one it goes on an added strip below the drawing.
+
+### Signatures
+
+- A signature for a review asks for the sign-in level `pm-password`. The rows of design 2.3 on money and taking-over ask for a second factor, which the identity provider must offer before those modules ship.
+- A review that the demo seed shows as answered is decided under a chain version that asks for no signature. The seed never makes signature or sign-in evidence.
+
+### Rules of the authorities
+
+- When our facts are coarser than a rule, the answer is a question to the host, never "not needed". An entry that has a question is not settled before it is answered.
+- A period whose source says only "days" is recorded as such and counted in calendar days.

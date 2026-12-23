@@ -167,13 +167,15 @@ export class ProjectMemberService {
     tx: TenantTransaction,
     context: ActorContext,
     fields: AssignRole,
+    { ownRoleAllowed = false }: { readonly ownRoleAllowed?: boolean } = {},
   ): Promise<RoleAssignment> {
     try {
       const member = await this.members.findMemberById(tx, fields.projectMemberId);
       if (member === undefined) {
         throw referenceInvalid('project member');
       }
-      requireNotSelf(context, member.userId);
+      // Lifted only for the sole administrator of the host seating themselves (RULINGS 32).
+      if (!ownRoleAllowed) requireNotSelf(context, member.userId);
       const participant = await this.participants.findByIdForShare(tx, member.participantId);
       if (participant?.status !== 'active') {
         throw new TenancyRuleError(

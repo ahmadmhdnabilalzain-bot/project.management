@@ -5,6 +5,7 @@ import { fillInstallationLists } from '../src/installation-setup/installation-li
 import { inviteFirstAdministrator } from '../src/modules/tenancy/provisioning/first-administrator.js';
 import { UserService } from '../src/modules/tenancy/services/user.service.js';
 import { createVerifiedSignIn } from '../src/platform/auth/verified-sign-in.js';
+import { deliverCompanyNotices } from './support/company-notices.js';
 import {
   Browser,
   closeAuthApps,
@@ -46,6 +47,7 @@ let contractor: string;
 let projectId: string;
 let contractorParticipant: string;
 let keeperSeat: string;
+let keeper: Signed;
 
 const rows = async (text: string, values: unknown[] = []): Promise<Record<string, unknown>[]> =>
   (await admin.query<Record<string, unknown>>(text, values)).rows;
@@ -156,13 +158,13 @@ describe('setting up an installation through its routes', () => {
         partyTypes: ['main_contractor'],
       })
     ).id;
-    const appointment = await made<{ participantId: string; status: string }>(
+    const appointment = await made<{ participantId: string; status: string; waitingFor: string }>(
       hostAdmin,
       `/project-register/${projectId}/participants`,
       { organisationId: contractor, partyType: 'main_contractor' },
     );
     contractorParticipant = appointment.participantId;
-    expect(appointment.status).toBe('invited');
+    expect(appointment).toMatchObject({ status: 'invited', waitingFor: 'acceptance' });
     const early = await post(
       hostAdmin,
       `/project-register/${projectId}/participants/${contractorParticipant}/activation`,
@@ -170,18 +172,24 @@ describe('setting up an installation through its routes', () => {
     expect(early.statusCode, early.body).toBe(409);
 
     contractorAdmin = await invited(hostAdmin, contractor, 'organisation_admin');
-    const active = await made<{ status: string }>(
+    const waiting = await get(hostAdmin, `/project-register/${projectId}/participants`);
+    expect(waiting.json()).toMatchObject({
+      data: expect.arrayContaining([
+        expect.objectContaining({ organisationId: contractor, waitingFor: 'activation' }),
+      ]) as unknown,
+    });
+    const active = await made<{ status: string; waitingFor: null }>(
       hostAdmin,
       `/project-register/${projectId}/participants/${contractorParticipant}/activation`,
     );
 
-    expect(active.status).toBe('active');
+    expect(active).toMatchObject({ status: 'active', waitingFor: null });
   });
 
-  it('seats a person of the contractor, who can then add a worker to the roster', async () => {
-    const keeper = await invited(contractorAdmin, contractor);
+  it("lets the contractor's administrator seat a person, who can then add a worker", async () => {
+    keeper = await invited(contractorAdmin, contractor);
     const seat = await made<{ projectMemberId: string; roles: string[] }>(
-      hostAdmin,
+      contractorAdmin,
       `/project-register/${projectId}/participants/${contractorParticipant}/members`,
       { userId: keeper.userId, roles: [{ roleKey: 'timekeeper_hr' }] },
     );
@@ -211,13 +219,13 @@ describe('setting up an installation through its routes', () => {
   it('gives and takes a role, and audits each step', async () => {
     const path = `/project-register/${projectId}/members/${keeperSeat}/roles`;
 
-    const refused = await post(hostAdmin, path, { roleKey: 'site_engineer' });
+    const refused = await post(contractorAdmin, path, { roleKey: 'site_engineer' });
     expect(refused.statusCode, refused.body).toBe(422);
-    const given = await made<{ roles: string[] }>(hostAdmin, path, {
+    const given = await made<{ roles: string[] }>(contractorAdmin, path, {
       roleKey: 'site_engineer',
       abacConditions: { disciplines: 'all', locations: 'all' },
     });
-    const taken = await del(hostAdmin, `${path}/site_engineer`);
+    const taken = await del(contractorAdmin, `${path}/site_engineer`);
 
     expect(given.roles).toEqual(['site_engineer', 'timekeeper_hr']);
     expect(taken.statusCode, taken.body).toBe(200);
@@ -255,6 +263,7 @@ describe('setting up an installation through its routes', () => {
 
     expect(appointment.status).toBe('active');
     expect(response.statusCode, response.body).toBe(422);
+    expect(response.json<{ detail: string }>().detail).toBe('A record-only party has no users.');
   });
 });
 
@@ -269,27 +278,6 @@ describe('what project set-up refuses', () => {
     expect(response.statusCode, response.body).toBe(409);
   });
 
-  it("another company's administrator, on every route", async () => {
-    for (const response of [
-      await get(contractorAdmin, '/project-register'),
-      await post(contractorAdmin, '/project-register', { name: 'Theirs', code: 'TH01' }),
-      await get(contractorAdmin, `/project-register/${projectId}/participants`),
-      await post(contractorAdmin, `/project-register/${projectId}/participants`, {
-        organisationId: contractor,
-        partyType: 'main_contractor',
-      }),
-      await get(contractorAdmin, members()),
-      await post(contractorAdmin, members(), {
-        userId: contractorAdmin.userId,
-        roles: [{ roleKey: 'project_manager' }],
-      }),
-      await post(contractorAdmin, roles(), { roleKey: 'project_manager' }),
-      await del(contractorAdmin, `${roles()}/timekeeper_hr`),
-    ]) {
-      expect([403, 404]).toContain(response.statusCode);
-    }
-  });
-
   it("a host company's administrator who is not the installation's", async () => {
     colleague = await invited(hostAdmin, hostCompany, 'organisation_admin');
 
@@ -298,35 +286,18 @@ describe('what project set-up refuses', () => {
     expect([403, 404]).toContain(response.statusCode);
   });
 
-  it('a role for oneself, seated or not', async () => {
-    const [host] = (await get(hostAdmin, `/project-register/${projectId}/participants`))
-      .json<{ data: { participantId: string; isHost: boolean }[] }>()
-      .data.filter((row) => row.isHost);
-
-    const response = await post(
-      hostAdmin,
-      `/project-register/${projectId}/participants/${host?.participantId ?? ''}/members`,
-      { userId: hostAdmin.userId, roles: [{ roleKey: 'developer_representative' }] },
-    );
-
-    expect(response.statusCode, response.body).toBe(403);
-    expect(
-      await rows('select 1 from project_members where user_id = $1', [hostAdmin.userId]),
-    ).toEqual([]);
-  });
-
   it.each([
     ['a role that does not exist', 'site_wizard'],
     ['a company role', 'tenant_admin'],
     ['a role of another class of party', 'developer_representative'],
   ])('%s', async (_what, roleKey) => {
-    const response = await post(hostAdmin, roles(), { roleKey });
+    const response = await post(contractorAdmin, roles(), { roleKey });
 
     expect(response.statusCode, response.body).toBe(422);
   });
 
   it('a person who is not of the company, and seats nobody', async () => {
-    const response = await post(hostAdmin, members(), {
+    const response = await post(contractorAdmin, members(), {
       userId: colleague.userId,
       roles: [{ roleKey: 'timekeeper_hr' }],
     });
@@ -337,7 +308,7 @@ describe('what project set-up refuses', () => {
   it('a seating with one bad role, leaving no seat behind', async () => {
     const person = await invited(contractorAdmin, contractor);
 
-    const response = await post(hostAdmin, members(), {
+    const response = await post(contractorAdmin, members(), {
       userId: person.userId,
       roles: [{ roleKey: 'timekeeper_hr' }, { roleKey: 'site_wizard' }],
     });
@@ -370,5 +341,246 @@ describe('what project set-up refuses', () => {
     ]) {
       expect(response.statusCode, response.body).toBe(404);
     }
+  });
+});
+
+describe('who seats whom (RULINGS 32)', () => {
+  let rivalAdmin: Signed;
+  let rival: string;
+  let rivalParticipant: string;
+  let rivalSeat: string;
+  let elsewhere: string;
+  let hostParticipant: string;
+
+  const participants = (project: string) => `/project-register/${project}/participants`;
+  const membersOf = (participant: string, project = projectId) =>
+    `${participants(project)}/${participant}/members`;
+  const seatPath = (seat: string) => `/project-register/${projectId}/members/${seat}`;
+  const engineer = {
+    roleKey: 'site_engineer',
+    abacConditions: { disciplines: 'all', locations: 'all' },
+  };
+  const liveSeat = async (seat: string) =>
+    (await rows('select 1 from project_members where id = $1 and deleted_at is null', [seat]))
+      .length === 1;
+
+  /** A person of a company, invited by its administrator and seated by them. */
+  async function seated(by: Signed, companyId: string, participant: string) {
+    const person = await invited(by, companyId);
+    const seat = await made<{ projectMemberId: string }>(by, membersOf(participant), {
+      userId: person.userId,
+      roles: [{ roleKey: 'timekeeper_hr' }],
+    });
+    return { ...person, seat: seat.projectMemberId };
+  }
+
+  beforeAll(async () => {
+    rival = (
+      await made<{ id: string }>(hostAdmin, '/companies', {
+        legalNameEn: 'Desert Build',
+        partyTypes: ['enabling_contractor'],
+      })
+    ).id;
+    rivalAdmin = await invited(hostAdmin, rival, 'organisation_admin');
+    rivalParticipant = (
+      await made<{ participantId: string }>(hostAdmin, participants(projectId), {
+        organisationId: rival,
+        partyType: 'enabling_contractor',
+      })
+    ).participantId;
+    rivalSeat = (await seated(rivalAdmin, rival, rivalParticipant)).seat;
+    elsewhere = (
+      await made<{ id: string }>(hostAdmin, '/project-register', { name: 'Third', code: 'TD03' })
+    ).id;
+    const listed = (await get(hostAdmin, participants(projectId))).json<{
+      data: { participantId: string; isHost: boolean }[];
+    }>();
+    hostParticipant = listed.data.find((row) => row.isHost)?.participantId ?? '';
+  });
+
+  it("lets the host administrator seat a company's administrator", async () => {
+    const seat = await made<{ roles: string[] }>(hostAdmin, membersOf(contractorParticipant), {
+      userId: contractorAdmin.userId,
+      roles: [{ roleKey: 'timekeeper_hr' }],
+    });
+
+    expect(seat.roles).toEqual(['timekeeper_hr']);
+  });
+
+  it("keeps the host administrator from a company's ordinary person", async () => {
+    const person = await invited(rivalAdmin, rival);
+
+    const answers = [
+      await post(hostAdmin, membersOf(rivalParticipant), {
+        userId: person.userId,
+        roles: [{ roleKey: 'timekeeper_hr' }],
+      }),
+      await post(hostAdmin, `${seatPath(rivalSeat)}/roles`, engineer),
+      await del(hostAdmin, `${seatPath(rivalSeat)}/roles/timekeeper_hr`),
+    ];
+
+    expect(answers.map((answer) => answer.statusCode)).toEqual([403, 403, 403]);
+    expect(await rows('select 1 from project_members where user_id = $1', [person.userId])).toEqual(
+      [],
+    );
+  });
+
+  it("shows a company's administrator their own company and projects only", async () => {
+    const projects = await get(contractorAdmin, '/project-register');
+    const companies = await get(contractorAdmin, participants(projectId));
+
+    expect(projects.json<{ data: { id: string }[] }>().data.map((row) => row.id)).toEqual([
+      projectId,
+    ]);
+    expect(
+      companies
+        .json<{ data: { organisationId: string }[] }>()
+        .data.map((row) => row.organisationId),
+    ).toEqual([contractor]);
+  });
+
+  it("refuses a company's administrator on another company", async () => {
+    const answers = [
+      await get(contractorAdmin, membersOf(rivalParticipant)),
+      await post(contractorAdmin, membersOf(rivalParticipant), {
+        userId: contractorAdmin.userId,
+        roles: [{ roleKey: 'timekeeper_hr' }],
+      }),
+      await post(contractorAdmin, `${seatPath(rivalSeat)}/roles`, engineer),
+      await del(contractorAdmin, `${seatPath(rivalSeat)}/roles/timekeeper_hr`),
+      await del(contractorAdmin, seatPath(rivalSeat)),
+    ];
+
+    expect(answers.map((answer) => answer.statusCode)).toEqual([404, 404, 404, 404, 404]);
+    expect(await liveSeat(rivalSeat)).toBe(true);
+  });
+
+  it('refuses a company administrator on a project without their company', async () => {
+    const answers = [
+      await get(contractorAdmin, participants(elsewhere)),
+      await get(contractorAdmin, membersOf(contractorParticipant, elsewhere)),
+    ];
+
+    expect(answers.map((answer) => answer.statusCode)).toEqual([404, 404]);
+  });
+
+  it("leaves projects and appointments to the host's administrator", async () => {
+    const answers = [
+      await post(contractorAdmin, '/project-register', { name: 'Theirs', code: 'TH01' }),
+      await post(contractorAdmin, participants(projectId), {
+        organisationId: rival,
+        partyType: 'enabling_contractor',
+      }),
+      await post(contractorAdmin, `${participants(projectId)}/${rivalParticipant}/activation`),
+    ];
+
+    // Refused as hidden or as forbidden, and nothing is written.
+    for (const answer of answers) expect([403, 404]).toContain(answer.statusCode);
+    expect(await rows(`select 1 from projects where code = 'TH01'`)).toEqual([]);
+  });
+
+  it('gives a company administrator no say over their own roles or another administrator', async () => {
+    const second = await invited(hostAdmin, contractor, 'organisation_admin');
+    const [own] = await rows(
+      'select id from project_members where user_id = $1 and deleted_at is null',
+      [contractorAdmin.userId],
+    );
+
+    const answers = [
+      await post(contractorAdmin, `${seatPath(String(own?.['id']))}/roles`, engineer),
+      await del(contractorAdmin, `${seatPath(String(own?.['id']))}/roles/timekeeper_hr`),
+      await del(contractorAdmin, seatPath(String(own?.['id']))),
+      await post(contractorAdmin, membersOf(contractorParticipant), {
+        userId: second.userId,
+        roles: [{ roleKey: 'timekeeper_hr' }],
+      }),
+    ];
+
+    expect(answers.map((answer) => answer.statusCode)).toEqual([403, 403, 403, 403]);
+  });
+
+  it('lets the host take any seat away, and tells that company', async () => {
+    const person = await seated(rivalAdmin, rival, rivalParticipant);
+
+    const response = await del(hostAdmin, seatPath(person.seat));
+
+    expect(response.statusCode, response.body).toBe(200);
+    expect(await liveSeat(person.seat)).toBe(false);
+    await deliverCompanyNotices({ admin, database: installation.app }, rival);
+    const told = await rows(
+      `select recipient_user_id from notification
+        where record_id = $1 and type_key = 'tenancy.seat_removed_by_host'`,
+      [rival],
+    );
+    expect(told).toEqual([{ recipient_user_id: rivalAdmin.userId }]);
+  });
+
+  it('keeps a company administrator from stranding a review step; the host may', async () => {
+    const person = await seated(rivalAdmin, rival, rivalParticipant);
+    await admin.query(
+      `insert into work_item (tenant_id, project_id, owner_org_id, owner_user_id, instance_class,
+                              instance_id, step_id, step_key, record_type, record_id)
+       select tenant_id, project_id, $2, user_id, 'PRV', gen_random_uuid(), gen_random_uuid(),
+              'review', 'submittal', gen_random_uuid()
+         from project_members where id = $1`,
+      [person.seat, rival],
+    );
+
+    const own = await del(rivalAdmin, seatPath(person.seat));
+    const host = await del(hostAdmin, seatPath(person.seat));
+
+    expect([own.statusCode, host.statusCode]).toEqual([409, 200]);
+  });
+
+  it('lets a suspended company take access away and give none', async () => {
+    const person = await seated(rivalAdmin, rival, rivalParticipant);
+    await admin.query(`update participants set status = 'suspended' where organisation_id = $1`, [
+      rival,
+    ]);
+
+    const given = await post(rivalAdmin, `${seatPath(person.seat)}/roles`, engineer);
+    const role = await del(rivalAdmin, `${seatPath(person.seat)}/roles/timekeeper_hr`);
+    const seat = await del(rivalAdmin, seatPath(person.seat));
+
+    expect([given.statusCode, role.statusCode, seat.statusCode]).toEqual([403, 200, 200]);
+  });
+
+  it('lets the only administrator of the host seat themselves, and no longer once there are two', async () => {
+    const own = {
+      userId: hostAdmin.userId,
+      roles: [{ roleKey: 'developer_representative' }],
+    };
+    const seat = await made<{ projectMemberId: string }>(
+      hostAdmin,
+      membersOf(hostParticipant),
+      own,
+    );
+    const more = await post(hostAdmin, `${seatPath(seat.projectMemberId)}/roles`, {
+      roleKey: 'developer_management',
+    });
+    expect(more.statusCode, more.body).toBe(403);
+    const gone = await del(hostAdmin, seatPath(seat.projectMemberId));
+    expect(gone.statusCode, gone.body).toBe(200);
+    const again = await made<{ projectMemberId: string }>(
+      hostAdmin,
+      membersOf(hostParticipant),
+      own,
+    );
+
+    // A second administrator who can sign in ends the exception.
+    await admin.query(
+      `insert into organisation_member_roles (tenant_id, membership_id, role_key)
+       select tenant_id, id, 'tenant_admin' from memberships where user_id = $1`,
+      [colleague.userId],
+    );
+    const unseat = await del(hostAdmin, seatPath(again.projectMemberId));
+    const reseat = await post(hostAdmin, membersOf(hostParticipant, elsewhere), own);
+
+    expect(unseat.statusCode, unseat.body).toBe(403);
+    expect([403, 404]).toContain(reseat.statusCode);
+    expect(await liveSeat(again.projectMemberId)).toBe(true);
+    // Another administrator may.
+    const byOther = await del(colleague, seatPath(again.projectMemberId));
+    expect(byOther.statusCode, byOther.body).toBe(200);
   });
 });

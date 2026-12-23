@@ -45,6 +45,7 @@ const WORKER: Environment = {
   VALKEY_URL: VALKEY,
   DATABASE_URL: database('pm_app'),
   WORKFLOW_TIMER_DATABASE_URL: database('pm_timer'),
+  AUDIT_VERIFY_DATABASE_URL: database('pm_auditor'),
   EVENTS_VERIFY_PUBLIC_KEYS: 'k1:not-read-here',
   ATTACHMENT_ORPHAN_SWEEP: 'off',
   MODULES_DISABLED: 'quality,document-control',
@@ -88,6 +89,7 @@ const SERVERS = [
   ['relay', RELAY, 'VALKEY_URL', 'VALKEY_ALLOW_PLAINTEXT'],
   ['worker', WORKER, 'DATABASE_URL', 'DATABASE_ALLOW_PLAINTEXT'],
   ['worker', WORKER, 'WORKFLOW_TIMER_DATABASE_URL', 'DATABASE_ALLOW_PLAINTEXT'],
+  ['worker', WORKER, 'AUDIT_VERIFY_DATABASE_URL', 'DATABASE_ALLOW_PLAINTEXT'],
   ['worker', WORKER, 'VALKEY_URL', 'VALKEY_ALLOW_PLAINTEXT'],
   ['sweeper', SWEEPER, 'ATTACHMENT_SWEEPER_DATABASE_URL', 'DATABASE_ALLOW_PLAINTEXT'],
   ['republish', REPUBLISH, 'DATABASE_URL', 'DATABASE_ALLOW_PLAINTEXT'],
@@ -166,6 +168,28 @@ describe('verified TLS in the production profile', () => {
       expect(refusals(() => loaders[process as keyof typeof loaders](unchecked))).toEqual([
         'NODE_TLS_REJECT_UNAUTHORIZED',
       ]);
+    },
+  );
+
+  it.each(Object.entries({ api: API, worker: WORKER }))(
+    'refuses the %s an object storage endpoint in clear text',
+    (process, env) => {
+      const load = loaders[process as keyof typeof loaders];
+      const storage = {
+        ...env,
+        S3_REGION: 'auto',
+        S3_BUCKET: 'pm-files',
+        S3_ACCESS_KEY_ID: 'sweep-key-id',
+        S3_SECRET_ACCESS_KEY: 'sweep-secret-value',
+      };
+      const plain = { ...storage, S3_ENDPOINT: 'http://files.internal:9000' };
+
+      expect(refusals(() => load(plain))).toEqual(['S3_ENDPOINT']);
+      expect(refusals(() => load({ ...plain, S3_ALLOW_PLAINTEXT: 'true' }))).toEqual([]);
+      expect(refusals(() => load({ ...storage, S3_ENDPOINT: 'https://files.internal' }))).toEqual(
+        [],
+      );
+      expect(refusals(() => load({ ...plain, DEPLOYMENT_PROFILE: 'demo' }))).toEqual([]);
     },
   );
 

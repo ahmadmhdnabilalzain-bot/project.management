@@ -90,6 +90,11 @@ export const participationSchema = z.object({
   status: z.enum(PARTICIPANT_STATUSES),
   isHost: z.boolean(),
   shortCode: z.string(),
+  /**
+   * What an `invited` appointment waits for: the company's administrator to sign in, or the
+   * host's administrator to activate it. Null when nothing is waiting.
+   */
+  waitingFor: z.enum(['acceptance', 'activation']).nullable(),
 });
 export type Participation = z.infer<typeof participationSchema>;
 
@@ -222,6 +227,19 @@ export const assignRoleRoute = defineRoute({
   },
 });
 
+export const removeSeatRoute = defineRoute({
+  operationId: 'removeProjectSeat',
+  method: 'delete',
+  path: `${REGISTER}/{projectId}/members/{projectMemberId}`,
+  summary: 'Take a person off a project.',
+  tags,
+  responses: {
+    200: { description: 'Removed.', schema: z.object({ projectMemberId: z.uuid() }) },
+    409: problem('The person alone can act on an open review step.'),
+    ...common,
+  },
+});
+
 export const removeRoleRoute = defineRoute({
   operationId: 'removeProjectRole',
   method: 'delete',
@@ -244,4 +262,5 @@ export const PROJECT_SETUP_ROUTES = [
   seatPersonRoute,
   assignRoleRoute,
   removeRoleRoute,
+  removeSeatRoute,
 ] as const;

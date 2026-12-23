@@ -112,16 +112,31 @@ export const DEFINER_REGISTRY: readonly DefinerEntry[] = [
     signature: 'public.installation_tenant_state()',
     owner: 'pm_installation_definer',
     // pm_migrator is a member of the owner, so that later migrations can change the function.
-    callers: ['pm_app', 'pm_migrator', 'pm_provisioning_definer', 'pm_relay'],
-    reason: 'L-059 startup guard: says none, one or many, never an id or a name.',
+    callers: [
+      'pm_app',
+      'pm_attachment_sweeper',
+      'pm_migrator',
+      'pm_provisioning_definer',
+      'pm_relay',
+    ],
+    reason:
+      'L-059 startup guard, and the orphan sweep of the attachment sweeper, which deletes nothing for a database with no tenant: says none, one or many, never an id or a name.',
+  },
+  {
+    signature: 'public.installation_has_tenant()',
+    owner: 'pm_installation_definer',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_attachment_sweeper', 'pm_migrator'],
+    reason:
+      'The orphan sweep of the attachment sweeper judges only the files of a tenant of its own database: says whether the tenant of the transaction is one, never an id or a name.',
   },
   {
     signature: 'public.installation_tenant_id()',
     owner: 'pm_installation_definer',
     // pm_migrator is a member of the owner, so that later migrations can change the function.
-    callers: ['pm_app', 'pm_migrator', 'pm_provisioning_definer'],
+    callers: ['pm_app', 'pm_auditor', 'pm_migrator', 'pm_provisioning_definer'],
     reason:
-      "ADR-0019 D5.2: the API proves its keys against the installation's canary before any tenant is bound. Returns the id of the only tenant, or NULL.",
+      "ADR-0019 D5.2: the API proves its keys against the installation's canary before any tenant is bound, and the daily audit verification (pm_auditor) asks whose chain it verifies. Returns the id of the only tenant, or NULL.",
   },
   {
     signature: 'public.installation_allows_many_tenants()',
@@ -161,6 +176,22 @@ export const DEFINER_REGISTRY: readonly DefinerEntry[] = [
     callers: ['pm_app', 'pm_migrator'],
     reason:
       "ADR-0015 D5: the notification planner reads who holds an open step, within the transaction's tenant and project; ids only.",
+  },
+  {
+    signature: 'public.workflow_instance_submitters(uuid)',
+    owner: 'pm_workflow_definer',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_app', 'pm_migrator'],
+    reason:
+      "ADR-0015 D5: the notification planner reads who sent a returned or closed record, within the transaction's tenant and project; ids only.",
+  },
+  {
+    signature: 'public.workflow_stuck_instances()',
+    owner: 'pm_workflow_definer',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_app', 'pm_migrator'],
+    reason:
+      "The operator's check for approvals with no open step: ids only, within the transaction's tenant, nothing where a company is bound.",
   },
   {
     signature: 'public.notification_muted_recipients(uuid[], text, text)',

@@ -1,0 +1,208 @@
+import {
+  completeAttachmentRoute,
+  createAttachmentRoute,
+  createSubmittalRoute,
+  decideWorkflowStepRoute,
+  downloadAttachmentRoute,
+  getSubmittalRoute,
+  listAttachmentsRoute,
+  listProgressNodesRoute,
+  listSubmittalsRoute,
+  removeSubmittalFileRoute,
+  setSubmittalFileRoute,
+  submitSubmittalRoute,
+  updateSubmittalRoute,
+  type AttachmentResponse,
+  type RouteContract,
+  type SubmittalDetail,
+} from '@pm/contracts';
+import { vi } from 'vitest';
+import type { ApiClient, CallOptions } from '../api/client';
+import { refusal } from './fake-api';
+
+/** Synthetic submittals only. */
+const id = (tail: string) => `0190c7a1-0000-7000-8000-0000000${tail}`;
+
+type DetailStep = SubmittalDetail['reviewSteps'][number];
+
+export function reviewStep(changes: Partial<DetailStep> = {}): DetailStep {
+  return {
+    stepId: id('0e001'),
+    stepKey: 'consultant',
+    stageIndex: 1,
+    status: 'open',
+    organisationId: id('0000b'),
+    organisationName: 'Gulf Design',
+    outcome: null,
+    outcomeCode: null,
+    comment: null,
+    openedAt: '2026-12-12T06:00:00.000Z',
+    dueAt: '2026-12-30T06:00:00.000Z',
+    decidedAt: null,
+    rowVersion: 3,
+    choices: [],
+    ...changes,
+  };
+}
+
+export function submittal(changes: Partial<SubmittalDetail> = {}): SubmittalDetail {
+  return {
+    id: id('0f001'),
+    ref: 'MT-MAS-AR-014',
+    kind: 'mas',
+    state: 'in_review',
+    workMayProceed: false,
+    outcome: null,
+    outcomeCode: null,
+    revisionId: id('0f101'),
+    revisionNo: 0,
+    titleEn: 'Porcelain floor tile',
+    titleAr: 'بلاط أرضيات بورسلين',
+    specSection: '09 30 13',
+    countryOfOrigin: 'ES',
+    drawingRef: null,
+    disciplineCode: 'AR',
+    wbsNodeId: null,
+    locationNodeId: null,
+    subcontractorOrganisationId: null,
+    ownerOrganisationId: id('0000a'),
+    ownerOrganisationName: 'Gulf Build',
+    handlerUserId: null,
+    reviewSteps: [reviewStep()],
+    actions: [],
+    rowVersion: 4,
+    createdAt: '2026-12-10T06:00:00.000Z',
+    updatedAt: '2026-12-12T06:00:00.000Z',
+    files: [],
+    revisions: [
+      {
+        id: id('0f101'),
+        revisionNo: 0,
+        state: 'in_review',
+        outcome: null,
+        outcomeCode: null,
+        submittedAt: '2026-12-12T06:00:00.000Z',
+      },
+    ],
+    ...changes,
+  };
+}
+
+export function attachment(changes: Partial<AttachmentResponse> = {}): AttachmentResponse {
+  return {
+    id: id('0a001'),
+    projectId: id('000f1'),
+    recordType: 'submittal_revision',
+    recordId: id('0f101'),
+    filename: 'tile-data-sheet.pdf',
+    contentType: 'application/pdf',
+    sizeBytes: 1200,
+    status: 'clean',
+    createdAt: '2026-12-11T06:00:00.000Z',
+    ...changes,
+  };
+}
+
+export interface FakeSubmittals {
+  files?: readonly AttachmentResponse[];
+  records?: readonly SubmittalDetail[];
+  /** Makes every change fail; reading still works. */
+  refuseChanges?: Error;
+  /** Splits the register into pages of this many, with a cursor between them. */
+  pageSize?: number;
+  /** Errors answered once each, in order, by the named operation; after them it works. */
+  failOnce?: Record<string, Error[]>;
+  /** The WBS of each project, by project id: top nodes under `''`, children under their parent. */
+  wbs?: Record<string, Record<string, readonly WbsNode[]>>;
+}
+
+export interface WbsNode {
+  readonly wbsNodeId: string;
+  readonly code: string;
+  readonly name: string;
+  readonly hasChildren: boolean;
+}
+
+const node = (node: WbsNode) => ({
+  ...node,
+  weightBp: 1000,
+  certifiedBp: null,
+  claimedBp: null,
+  plannedBp: null,
+  svPoints: null,
+  adherenceBp: null,
+  band: null,
+  claimedEntryId: null,
+  rowVersion: null,
+});
+
+/** The submittal routes at the client's edge, following the contracts of `@pm/contracts`. */
+export function fakeSubmittals(server: FakeSubmittals = {}) {
+  const call = vi.fn((route: RouteContract, options: CallOptions = {}): Promise<unknown> => {
+    const ok = (data: unknown) => Promise.resolve({ status: 200, data });
+    const records = server.records ?? [submittal()];
+    const record = () => records.find((entry) => entry.id === options.params?.['submittalId']);
+    const failure = server.failOnce?.[route.operationId]?.shift();
+    if (failure) return Promise.reject(failure);
+    switch (route.operationId) {
+      case listProgressNodesRoute.operationId: {
+        const tree = server.wbs?.[options.params?.['projectId'] ?? ''] ?? {};
+        const parent = options.query?.['parentId'] ?? '';
+        return ok({ data: (tree[parent] ?? []).map(node), page: { limit: 200, nextCursor: null } });
+      }
+      case downloadAttachmentRoute.operationId:
+        return ok({
+          filename: 'tile-data-sheet.pdf',
+          download: {
+            url: 'https://storage.example.test/file',
+            expiresAt: '2026-12-22T12:00:00.000Z',
+          },
+        });
+      case listSubmittalsRoute.operationId: {
+        const all =
+          options.query?.['filter[waitingOn]'] === 'me'
+            ? records.filter((entry) => entry.reviewSteps.some((step) => step.choices.length > 0))
+            : records;
+        const from = Number(options.query?.['cursor'] ?? 0);
+        const to = from + (server.pageSize ?? all.length);
+        const nextCursor = to < all.length ? String(to) : null;
+        return ok({ data: all.slice(from, to), page: { limit: 50, nextCursor } });
+      }
+      case getSubmittalRoute.operationId: {
+        const found = record();
+        return found ? ok(found) : Promise.reject(refusal(404, 'NOT_FOUND', route.operationId));
+      }
+      case listAttachmentsRoute.operationId:
+        return ok({ items: server.files ?? [], nextCursor: null });
+      case createAttachmentRoute.operationId:
+        return server.refuseChanges
+          ? Promise.reject(server.refuseChanges)
+          : Promise.resolve({
+              status: 201,
+              data: {
+                attachment: attachment({ id: id('0a009'), status: 'pending_upload' }),
+                upload: {
+                  url: 'https://storage.example.test/slot',
+                  method: 'PUT',
+                  headers: { 'content-type': 'application/pdf' },
+                  expiresAt: '2026-12-22T12:00:00.000Z',
+                },
+              },
+            });
+      case completeAttachmentRoute.operationId:
+        return ok(attachment({ id: id('0a009'), status: 'quarantined' }));
+      case setSubmittalFileRoute.operationId:
+      case removeSubmittalFileRoute.operationId:
+      case createSubmittalRoute.operationId:
+      case updateSubmittalRoute.operationId:
+      case submitSubmittalRoute.operationId:
+      case decideWorkflowStepRoute.operationId:
+        return server.refuseChanges
+          ? Promise.reject(server.refuseChanges)
+          : ok(record() ?? records[0]);
+      default:
+        return Promise.reject(new Error(`Not faked: ${route.operationId}`));
+    }
+  });
+  return { client: { call } as unknown as ApiClient, call };
+}

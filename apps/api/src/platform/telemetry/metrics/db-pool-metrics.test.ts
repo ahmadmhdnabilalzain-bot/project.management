@@ -118,7 +118,9 @@ describe('every pool of a long-running process is observed', () => {
   it('calls observePool once for each createPool', () => {
     // One-off operator commands, which export no metrics.
     const oneOff = (file: string) =>
-      file.includes('/cli/') || file === 'processes/republish-process.ts';
+      file.includes('/cli/') ||
+      file === 'processes/republish-process.ts' ||
+      file === 'processes/dead-letters-process.ts';
     const sites = sources.filter(
       ({ file, text }) => !oneOff(file) && text.includes(' = createPool('),
     );

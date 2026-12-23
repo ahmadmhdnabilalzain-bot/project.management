@@ -125,28 +125,28 @@ contracts:
     title: 'Electrical supplies order'
     amount_aed: 1400000
     parties:
-      - 'gc-ironbark'
+      - 'mep-palmcool'
       - 'sup-tidewater-electrical'
     contract_roles: []
 payments:
   - id: 'pay-001'
     contract: 'con-main'
-    period: 'Month 17'
+    period: 'Month 12'
     amount_aed: 6200000
     status: 'certified'
   - id: 'pay-002'
     contract: 'con-main'
-    period: 'Month 18'
+    period: 'Month 13'
     amount_aed: 6600000
     status: 'submitted'
   - id: 'pay-003'
     contract: 'con-meadowlark'
-    period: 'Month 4'
+    period: 'Month 2'
     amount_aed: 640000
     status: 'submitted'
   - id: 'pay-004'
     contract: 'con-sentinel'
-    period: 'Month 2'
+    period: 'Month 1'
     amount_aed: 0
     status: 'draft'
   - id: 'pay-005'
@@ -163,7 +163,7 @@ permits:
   - id: 'prm-001'
     authority_company: 'auth-building-control'
     kind: 'building_permit'
-    number: 'BP-FC-0001'
+    number: 'BP-LH-0001'
     title: 'Building permit'
     status: 'approved'
     expiry_day: 300
@@ -171,7 +171,7 @@ permits:
   - id: 'prm-002'
     authority_company: 'auth-power-water'
     kind: 'noc'
-    number: 'NOC-FC-0007'
+    number: 'NOC-LH-0007'
     title: 'Utility connection NOC'
     status: 'approved'
     expiry_day: 200
@@ -179,7 +179,7 @@ permits:
   - id: 'prm-003'
     authority_company: 'auth-civil-defence'
     kind: 'noc'
-    number: 'NOC-FC-0011'
+    number: 'NOC-LH-0011'
     title: 'Fire alarm panel location NOC'
     status: 'pending'
     expiry_day: null
@@ -187,7 +187,7 @@ permits:
   - id: 'prm-004'
     authority_company: 'auth-building-control'
     kind: 'inspection_certificate'
-    number: 'IC-FC-0004'
+    number: 'IC-LH-0004'
     title: 'Structural frame inspection certificate, L1 to L10'
     status: 'approved'
     expiry_day: null

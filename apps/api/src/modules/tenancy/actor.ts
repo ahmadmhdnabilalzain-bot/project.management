@@ -13,5 +13,6 @@ export function actorOf(request: FastifyRequest): PeopleActor {
     orgId: principal.orgId,
     // `tenant_admin` is a host-only role: `companyRolesFor` drops it for a guest company.
     isHostAdmin: company?.roles.includes('tenant_admin') === true,
+    isHostCompany: company?.hostTenant === true,
   };
 }

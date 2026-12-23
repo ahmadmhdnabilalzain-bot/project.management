@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm';
 import { trades } from './roster.schema.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 
@@ -43,4 +44,25 @@ export async function seedTrades(
     .onConflictDoNothing({ target: [trades.tenantId, trades.code] })
     .returning({ id: trades.id });
   return added.length;
+}
+
+/** Shipped codes the tenant holds under other names, its own trade or one it has renamed. */
+export async function tradeConflicts(
+  transaction: TenantTransaction,
+  tenantId: string,
+): Promise<string[]> {
+  const held = await transaction
+    .select({ code: trades.code, nameEn: trades.nameEn, nameAr: trades.nameAr })
+    .from(trades)
+    .where(eq(trades.tenantId, tenantId));
+  const shipped = new Map<string, (typeof SEED_TRADES)[number]>(
+    SEED_TRADES.map((trade) => [trade.code, trade]),
+  );
+  return held
+    .filter((row) => {
+      const ours = shipped.get(row.code);
+      return ours !== undefined && (ours.nameEn !== row.nameEn || ours.nameAr !== row.nameAr);
+    })
+    .map((row) => row.code)
+    .sort();
 }

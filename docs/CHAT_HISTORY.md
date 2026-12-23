@@ -458,6 +458,98 @@ half an hour after the first.
 - The rule for late bids in the tender design is changed: a bid received on time may be entered until
   the bids are opened, with the time of receipt, a reason and the original.
 
+**07:01 to 07:16, the leader and the owner** (work in the same half hour)
+
+- **Owner:** the leader may create a free project in the connected Supabase and Render accounts
+  (L-070). The leader looked at both, created nothing, and told the owner what is free and what is not.
+- **Owner:** eight files with UAE regulations, "not perfect 100% but good enough for testing" (L-071).
+  Two readers have started, Dubai and the federal part.
+- **Open question to the owner:** may the regulation files go into this public repository, or do they
+  stay out until it is private? The leader recommends to keep them out.
+- Two reviews came back. The numbers and holidays (#357) are approved. The hand-over of records (#348)
+  goes back: the receiving company could not run the meetings of the one that left.
+- The web fixes (#351) are corrected: a page that ran out asks for the password again.
+- Thirteen workers waited for one place to run database tests. Builders now leave them to CI, and a
+  reviewer runs three at most.
+- The stamped file and the stored review sheet of the first demo story have a worker.
+
+**07:16 to 07:26, the leader** (work in the same half hour)
+
+- On main: attendance typed by hand (#361) and submittals after the answer (#349).
+- Approved, together in the next bundle: numbers and holidays (#357) and the recovery of events (#368).
+- Back to their workers after review: files of drafts (#358), workflow steps (#350) and the HR roles
+  (#345). Two rulings: nobody gives themselves a role, and the company under review never moves the
+  reviewer's step.
+- A worker has started on the set-up of an installation, from the lists to the demo data.
+- The regulations of Dubai, Abu Dhabi, Ras Al Khaimah and the federal part are read. They correct
+  several dates and limits in our research. The last four emirates are being read.
+
+**07:26 to 07:33, the owner and the leader** (two answers)
+
+- **Owner:** "Yea they can go in public": the regulation files are in `docs/product/source/regulations/`
+  (L-072).
+- **Owner:** "Why shall i paste that md file? Cant you do it? And what does it do?", about
+  `docs/research/local-session-brief.md`. The leader tested the official sites again: most answer the
+  cloud session now. So the leader does the research of parts A and B. The owner pastes nothing.
+- All seven emirates are read. A worker corrects our research and builds the rule data.
+- Approved: the notices of a review step (#355) and the signing route (#328). Both travel in #377.
+- Back to its worker: the corrections of the documents (#370), for the late entry of a bid.
+
+**07:33 to 07:45, the leader** (work, no message from the owner)
+
+- On main: the web fixes (#351). The submittal screens (#325) have all they waited for.
+- The bundle (#377) waits for its checks. Names in traces and Arabic titles (#374) are green and wait
+  for a reviewer.
+
+**07:45 to 08:04, the leader** (work, no message from the owner)
+
+- On main: names in traces, a clean stop and Arabic titles (#374).
+- Approved: money guard and keys (#354), files of drafts (#358), attendance devices (#356), documents
+  (#370), lists (#371), the list of work packages (#376). All but the last travel in the bundle (#377),
+  since one test of the bundle was red and it had to go through the checks again anyway.
+- Back to its worker: the demo data (#373). Three inspections were given to a person who may not
+  record them.
+- New work: changing a site blocker, and a daily check of the audit log.
+- Found: nothing in the app creates the work packages and locations of a real project yet. It is in
+  the handover as the next piece (P-STRUCT).
+
+**08:04 to 08:17, the leader** (work, no message from the owner)
+
+- Approved: HR roles (#345), stuck reviews (#350), demo data (#373), work packages (#376), changing a
+  site blocker (#382). All travel in the bundle (#377), which now carries fourteen changes.
+- The checks of GitHub are the slowest part. The leader cancelled the runs of the pull requests that
+  the bundle replaces, and runs the tests on this machine before it pushes.
+- Back to a worker: the corrections of tests and settings (#372). Twelve of the repaired tests fail.
+- The official pages and attendance brands are read (#381). The owner has nothing to paste.
+
+**08:17 to 08:30, the leader** (work, no message from the owner)
+
+- Approved: the submittal screens (#325), the follow-ups of the lists (#384) and the repaired tests
+  (#372). They joined the bundle (#377), whose checks had to start again: one file was missing from
+  the list of reviewed files. The leader found that with a full run of the tests on this machine.
+- Back to their workers: the stored review sheet (#375), where a long company name would have stopped
+  a decision; the set-up of an installation (#379), one wrong step in a runbook; submittals after the
+  answer (#383); the regulation data (#380), which said "not needed" where it had to ask.
+- Given out: the last two fixes of the audit (integrity rules of the workflow tables, notices of
+  meetings) and the import of work packages and locations.
+
+**08:30 to 09:00, the leader** (a status message to the owner at 08:34, no answer needed)
+
+- The owner was told: the audit is finished and every fix is built or with a worker; what the
+  reviews caught; that a Dubai government client needs a host certified by DESC, that Abu Dhabi and
+  the federal side must be asked in writing, and that RTA wants a trade licence of three years.
+- Approved: the regulation data and research (#378, #380, #381) and eight updates of outside
+  components. They wait on the machine of the leader for the next bundle.
+- Back to their workers: the virus scanner (#369), the hand-over of records (#348), the signing
+  screen (#386), companies and people (#385), the audit verification (#389).
+- Ruling: the client's administrator appoints companies and seats their administrators; every
+  company seats its own people, so that the client cannot reach the contractor's money (#390).
+- A test of main failed at random. The test was wrong, not the app; repaired in the next bundle.
+- The audit verification is approved after its corrections (#389). The main bundle (#377) reached
+  the main version at 08:58.
+- The next bundle is #393. Two new workers: documents of people and companies (M11-2a), and the
+  rest of the planned progress (M04-3a).
+
 ## Arabic wording that needs a native reader
 
 - "Superseded": the drafts say ملغاة and "ملغى بإصدار أحدث"; the proposal is مُستبدلة.

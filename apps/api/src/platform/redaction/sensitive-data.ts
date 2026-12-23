@@ -101,6 +101,20 @@ export const SENSITIVE_FIELDS = {
     'cryptoDevRetiredRootKeys',
     'plaintext',
     'decrypted',
+    // Credentials of a caller or of this process. `LOG_REDACTED_PATHS` reaches one level only.
+    'password',
+    'token',
+    'accessToken',
+    'refreshToken',
+    'sessionToken',
+    'authorization',
+    'cookie',
+    'set-cookie',
+    'idToken',
+    'apiKey',
+    'x-vault-token',
+    'clientSecret',
+    'secretAccessKey',
   ],
 } as const;
 
@@ -439,6 +453,10 @@ export function sanitizeSerializedError(
   depth = 0,
   seen: WeakSet<object> = new WeakSet<object>(),
 ): unknown {
+  // A `cause` can be a plain string, and it quotes whatever the failing library held.
+  if (typeof serialized === 'string') {
+    return scrubString(withoutParameterValues(serialized));
+  }
   if (typeof serialized !== 'object' || serialized === null) {
     return serialized;
   }

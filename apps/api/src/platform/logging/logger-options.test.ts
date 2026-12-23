@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { runWithRequestContext, runWithTenantContext } from '../context/request-context.js';
 import { createCapturingLogger } from '../../../test/support/capturing-logger.js';
+import { sanitizeSerializedError } from '../redaction/index.js';
 
 describe('logger options', () => {
   it('emits the standard fields: ISO UTC timestamp, level label, service, installation and message', () => {
@@ -93,5 +94,68 @@ describe('logger options', () => {
       res: { headers: { location: 'https://idp.example.test/auth' } },
     });
     expect(JSON.stringify(lastLine())).not.toContain('one-time');
+  });
+});
+
+describe('credential fields at any depth', () => {
+  const VALUE = 'not-a-real-value-0815';
+
+  it.each([
+    'password',
+    'token',
+    'accessToken',
+    'refreshToken',
+    'authorization',
+    'cookie',
+    'clientSecret',
+    'secretAccessKey',
+    'sessionToken',
+    'idToken',
+    'id_token',
+    'apiKey',
+    'x-vault-token',
+    'set-cookie',
+  ])('blanks %s at the top, nested, in headers and in interpolation', (key) => {
+    const { logger, lastLine } = createCapturingLogger();
+
+    for (const fields of [
+      { [key]: VALUE },
+      { a: { b: { [key]: VALUE } } },
+      { headers: { [key]: VALUE } },
+    ]) {
+      logger.info(fields, 'x');
+      expect(JSON.stringify(lastLine())).not.toContain(VALUE);
+    }
+    logger.info('v %j', { [key]: VALUE });
+    expect(JSON.stringify(lastLine())).not.toContain(VALUE);
+  });
+
+  it('keeps fields that only look alike', () => {
+    const { logger, lastLine } = createCapturingLogger();
+    const fields = {
+      tokenCount: 3,
+      tokenExpiresAt: 'soon',
+      cookieName: 'pm',
+      authorizationDecision: 'allow',
+      passwordPolicy: 'long',
+      sessionTokenCount: 1,
+    };
+
+    logger.info(fields, 'x');
+
+    expect(lastLine()).toMatchObject(fields);
+  });
+
+  it('scrubs a cause that is a string, in a serialized error', () => {
+    const cause = `connect redis://user:${VALUE}@valkey:6379 failed`;
+
+    const serialized = sanitizeSerializedError({
+      message: 'queue down',
+      cause,
+      aggregateErrors: [cause],
+    });
+
+    expect(JSON.stringify(serialized)).not.toContain(VALUE);
+    expect(JSON.stringify(serialized)).toContain('valkey:6379');
   });
 });

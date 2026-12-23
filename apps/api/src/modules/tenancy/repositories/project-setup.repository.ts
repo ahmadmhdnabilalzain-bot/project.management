@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { and, asc, eq, gt, inArray, isNotNull, isNull } from 'drizzle-orm';
+import { and, asc, eq, exists, gt, inArray, isNotNull, isNull, ne } from 'drizzle-orm';
 import {
   memberships,
   organisationMemberRoles,
@@ -30,11 +30,28 @@ export interface Page {
 /** The reads and writes of setting a project up. Every method runs in the caller's transaction. */
 @Injectable()
 export class ProjectSetupRepository {
-  projects(tx: TenantTransaction, page: Page): Promise<ProjectRow[]> {
+  /** Every project, or only those the named company holds an appointment on. */
+  projects(tx: TenantTransaction, page: Page, only?: string): Promise<ProjectRow[]> {
+    const appointed =
+      only === undefined
+        ? undefined
+        : exists(
+            tx
+              .select({ id: participants.id })
+              .from(participants)
+              .where(
+                and(
+                  eq(participants.projectId, projects.id),
+                  eq(participants.organisationId, only),
+                  ne(participants.status, 'removed'),
+                  isNull(participants.deletedAt),
+                ),
+              ),
+          );
     return tx
       .select()
       .from(projects)
-      .where(page.after === undefined ? undefined : gt(projects.id, page.after))
+      .where(and(appointed, page.after === undefined ? undefined : gt(projects.id, page.after)))
       .orderBy(asc(projects.id))
       .limit(page.limit);
   }
@@ -64,6 +81,7 @@ export class ProjectSetupRepository {
     tx: TenantTransaction,
     projectId: string,
     page: Page,
+    only?: string,
   ): Promise<ParticipantRow[]> {
     const rows = await tx
       .select({ participant: participants, organisationName: organisations.legalNameEn })
@@ -73,6 +91,9 @@ export class ProjectSetupRepository {
         and(
           eq(participants.projectId, projectId),
           isNull(participants.deletedAt),
+          only === undefined
+            ? undefined
+            : and(eq(participants.organisationId, only), ne(participants.status, 'removed')),
           page.after === undefined ? undefined : gt(participants.id, page.after),
         ),
       )
@@ -199,6 +220,54 @@ export class ProjectSetupRepository {
           eq(memberships.status, 'active'),
           isNull(memberships.deletedAt),
           eq(organisationMemberRoles.roleKey, 'organisation_admin'),
+          isNotNull(users.identityId),
+        ),
+      )
+      .limit(1);
+    return rows.length > 0;
+  }
+
+  /** Whether the person administers the company, signed in or still invited. */
+  async isAdministratorOf(
+    tx: TenantTransaction,
+    organisationId: string,
+    userId: string,
+  ): Promise<boolean> {
+    const rows = await tx
+      .select({ id: memberships.id })
+      .from(memberships)
+      .innerJoin(organisationMemberRoles, eq(organisationMemberRoles.membershipId, memberships.id))
+      .where(
+        and(
+          eq(memberships.organisationId, organisationId),
+          eq(memberships.userId, userId),
+          eq(memberships.status, 'active'),
+          isNull(memberships.deletedAt),
+          eq(organisationMemberRoles.roleKey, 'organisation_admin'),
+        ),
+      )
+      .limit(1);
+    return rows.length > 0;
+  }
+
+  /** Another administrator of the installation who can act: active and signed in. */
+  async hasOtherHostAdministrator(
+    tx: TenantTransaction,
+    hostId: string,
+    userId: string,
+  ): Promise<boolean> {
+    const rows = await tx
+      .select({ id: memberships.id })
+      .from(memberships)
+      .innerJoin(users, and(eq(users.id, memberships.userId), isNull(users.deletedAt)))
+      .innerJoin(organisationMemberRoles, eq(organisationMemberRoles.membershipId, memberships.id))
+      .where(
+        and(
+          eq(memberships.organisationId, hostId),
+          ne(memberships.userId, userId),
+          eq(memberships.status, 'active'),
+          isNull(memberships.deletedAt),
+          eq(organisationMemberRoles.roleKey, 'tenant_admin'),
           isNotNull(users.identityId),
         ),
       )

@@ -53,3 +53,19 @@ export const holderAmbiguous = (): DomainError =>
     422,
     'Several companies are on record for this work. Name the company that holds the blocker.',
   );
+
+export const notOpen = (step: string): DomainError =>
+  new DomainError(
+    PROBLEM_CODES.blockerNotOpen,
+    422,
+    `The blocker is not open, so "${step}" is not possible. Read it again.`,
+  );
+
+/** `blockerId` is given only when the caller may see that blocker. */
+export const sourceAlreadyAssigned = (blockerId: string | undefined): DomainError =>
+  new DomainError(
+    PROBLEM_CODES.blockerSourceAlreadyAssigned,
+    422,
+    'That company already has an open blocker for the same record.',
+    blockerId === undefined ? undefined : { clientParams: { blockerId } },
+  );

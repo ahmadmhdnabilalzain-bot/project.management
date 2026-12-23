@@ -618,6 +618,9 @@ def check_event_processes(
                 "WORKFLOW_TIMER_DATABASE_URL": (
                     f"postgres://pm_timer:{password['timer']}@postgres:5432/app"
                 ),
+                "AUDIT_VERIFY_DATABASE_URL": (
+                    f"postgres://pm_auditor:{password['auditor']}@postgres:5432/app"
+                ),
                 "EVENTS_VERIFY_PUBLIC_KEYS": f"smoke:{public_key}",
                 # The worker's recurring jobs need a store; nothing listens at this one, so the
                 # orphan sweep fails and the worker must carry on.
@@ -754,6 +757,7 @@ def smoke(stack: Stack, images: argparse.Namespace) -> list[str]:
         "relay",
         "sweeper",
         "timer",
+        "auditor",
         "keycloak_db",
         "keycloak_admin",
         "demo_user",
@@ -819,6 +823,7 @@ def smoke(stack: Stack, images: argparse.Namespace) -> list[str]:
             "PM_RELAY_PASSWORD": password["relay"],
             "PM_ATTACHMENT_SWEEPER_PASSWORD": password["sweeper"],
             "PM_TIMER_PASSWORD": password["timer"],
+            "PM_AUDITOR_PASSWORD": password["auditor"],
         },
     )
     run_role_script(
@@ -866,7 +871,6 @@ def smoke(stack: Stack, images: argparse.Namespace) -> list[str]:
             "DEMO_PASSWORD_DEVELOPER": password["demo_user"],
             "DEMO_PASSWORD_CONSULTANT": password["demo_user"],
             "DEMO_PASSWORD_CONTRACTOR": password["demo_user"],
-            "DEMO_PASSWORD_SUBCONTRACTOR": password["demo_user"],
         },
     )
 

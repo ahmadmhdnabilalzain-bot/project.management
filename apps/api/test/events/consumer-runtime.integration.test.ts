@@ -148,7 +148,7 @@ describe('consumer workers against real Valkey and PostgreSQL', () => {
     expect(calls).toBe(0);
   });
 
-  it('fails an event version the consumer did not subscribe to with UNKNOWN_EVENT_VERSION', async () => {
+  it('dead-letters an unknown event version with UNKNOWN_EVENT_VERSION once its attempts are used up', async () => {
     let calls = 0;
     const consumer = exampleConsumer('runtime.unknown-version', {
       handler: () => {
@@ -164,7 +164,7 @@ describe('consumer workers against real Valkey and PostgreSQL', () => {
 
     const entry = await h.failedEntry(consumer, envelope.eventId);
 
-    expect(entry).toMatchObject({ reasonCode: 'UNKNOWN_EVENT_VERSION', attempts: 1 });
+    expect(entry).toMatchObject({ reasonCode: 'UNKNOWN_EVENT_VERSION', attempts: 3 });
     expect(calls).toBe(0);
   });
 

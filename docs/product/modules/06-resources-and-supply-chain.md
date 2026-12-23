@@ -8,6 +8,8 @@
 
 **Record-only subcontractors (L-061, RULINGS §14).** Subcontractors and suppliers have no user. Wherever this document has a subcontractor or supplier, or one of their roles or personas, sign in, act, read or be notified, the main contractor does it instead and names that organisation on the record. Nothing is sent to it. This paragraph prevails over the text below.
 
+**No person verifies a staff document (L-057, RULINGS §10).** Each upload is checked by the agent against its attachment, which writes a note and never blocks. There is no peer verification and no `worker_document:verify`. This prevails over any text below that asks a second person to verify a worker's document. It does not change certificate checks.
+
 ## 1. Purpose and outcomes
 
 This module group controls the three resources a site consumes: **people** (workforce, attendance, payroll, camps), **materials** (requisition to delivery, imports, stock, concrete) and **machines** (plant and fleet, site logistics). It is where cross-module integrity (VISION principle 9) bites hardest: an expired visa, an expired trade licence or an expired crane certificate must stop work, not just show a warning.
@@ -139,7 +141,7 @@ Worker records and the consultant and client side (RULINGS §14): no consultant 
 | Workflow state | A PO approver acts only when the PO is pending at their tier |
 | Value | PO and MIN approval tiers depend on value and quantity (R-20) |
 | Ownership | Timekeepers edit only crews they own until the attendance day is locked |
-| Separation of duties | The user who prepares a PO cannot approve it. The user who creates a worker cannot verify that worker's documents (R-6). The user who enrols an attendance device cannot activate it (R-54). The user who prepares a payroll run cannot approve it, and the Finance user who approves it cannot be the Finance user who submits it to the bank (R-30) |
+| Separation of duties | The user who prepares a PO cannot approve it. The user who enrols an attendance device cannot activate it (R-54). The user who prepares a payroll run cannot approve it, and the Finance user who approves it cannot be the Finance user who submits it to the bank (R-30) |
 
 ## 4. Domain model
 
@@ -267,15 +269,13 @@ Notation: `[Role]` after a transition label is the role allowed to make it (ADR-
 ```mermaid
 stateDiagram-v2
     [*] --> Draft: [HR] create
-    Draft --> PendingVerification: [HR] submit with scan
-    PendingVerification --> Valid: [HR supervisor] verify
-    PendingVerification --> Draft: [HR supervisor] return
+    Draft --> Valid: [HR] submit with scan (the agent check writes a note)
     Valid --> Expiring: system at 90 days
     Expiring --> Critical: system at 30 days
     Valid --> Renewing: [HR] start renewal
     Expiring --> Renewing: [HR] start renewal
     Critical --> Renewing: [HR] start renewal
-    Renewing --> Valid: [HR supervisor] verify new document
+    Renewing --> Valid: [HR] submit new document
     Critical --> Expired: system at expiry date
     Expired --> Renewing: [HR] start renewal
     Expired --> [*]: [HR] offboard worker
@@ -286,7 +286,7 @@ stateDiagram-v2
 | Clocks | Alerts at 90, 60 and 30 days, on the expiry date, and weekly while expired. Offsets from rule pack `labour.expiry.alert_days` |
 | Recipients | Worker's employer HR and the worker's foreman. For a subcontractor's worker, the main contractor's HR |
 | Escalation | Expired document: HSE officer and site manager notified; worker greyed out of permit rosters (R-5) |
-| Audit | Verification and any view of the unmasked number |
+| Audit | Submission and any view of the unmasked number |
 
 ### 5.2 Payroll run and WPS submission (BP-8.3.1 to BP-8.3.3)
 
@@ -523,7 +523,7 @@ Rules are numbered and testable. Statutory parameters are read from rule packs (
 | R-3 | Wage fields (basic, allowances, deductions, gratuity, bank account) are never returned by an endpoint unless the caller holds `worker:view_wage`. Search, lists, logs and AI context (ADR-0008) never include wage or identity values. |
 | R-4 | Expiry alerts fire at each configured offset (default 90, 60, 30 days), on the expiry date, then weekly while expired. An alert is idempotent: a document produces one alert per offset. |
 | R-5 | A worker with an expired residence visa, labour card, Emirates ID or medical fitness, or without a valid site induction, cannot be added to a permit-to-work roster, assigned to a crew for new work, or pass a gate scan (the gate shows the specific reason, for example "visa expired" or "induction missing", not a generic error). Induction is owned by spec 04 (`induction`, spec 04 R-33); this module only reads its validity. An authorised HR user can record a time-boxed exception with reason; it is audited and expires automatically. **Offline gate staleness:** a gate device holds a cached authorisation list. When the list is older than the tenant setting `gate.auth_list_max_age_minutes` (**product default 240 minutes, not a legal value**), the gate shows a warning and every scan is stored with `verification=unverified`; those scans appear in a review queue for the timekeeper and are never silently treated as authorised. Staleness is measured as monotonic time since the list was received, not by the device clock. After a reboot with no sync the age is unknown and counts as stale. On sync the server attaches a `verification_hint` (`would_pass` or `would_fail:<reason>`) but the event stays unverified until a reviewer decides (R-52); it is never promoted automatically. Each device has an event buffer cap (tenant setting, product default 10,000 events); when it is full the device refuses new scans with a visible message and never drops events silently. Induction validity arrives by E-35 `induction.status_changed`. |
-| R-6 | The user who created a worker or document cannot verify it. Verification needs `worker_document:verify` (proposed) from a different user. |
+| R-6 | Withdrawn by L-057: no person verifies a document. The agent check writes a note and never blocks. |
 | R-7 | A skill certificate is valid for a task only when its `scope` matches (for example, crane class or welding process) and today is within `valid_from` to `valid_to`. The required certificate types come from `competency_requirement`. This is the check U-21 and spec 04 call. It is exposed as port P-02 `Competency.check`. |
 | R-8 | A record-only subcontractor's workers are created and edited by the main contractor, which is their record owner (L-061). A second main contractor on the project cannot read or edit them. |
 | R-9 | A worker can have only one open deployment per project and cannot be deployed to two projects with overlapping dates unless the employer is shared and both are flagged as part-time. |
@@ -626,7 +626,7 @@ Verification date for every entry below is **2026-12-07** unless stated. Status 
 | UR-11 | Federal | Escalation for late wages (Annex 1 of Res. 340/2026), counted from the due date: electronic monitoring from day 0; alerts from day 2; suspension of new work permits on day 5; on day 11 the administrative fine under Cabinet Resolution 21 of 2020 and reclassification to the Third Category for a repeated violation within six months; on day 16 automatic registration of labour disputes and permit suspension for establishments with 25 or more workers (or same-owner establishments with 25 or more unpaid workers). The fine amount was not read. | Resolution 340 of 2026 (URL in UR-10), 2026-12-07 | VERIFIED for the schedule; fine amount UNVERIFIED | Yes: `wps.escalation=[0,2,5,11,16]` |
 | UR-12 | Federal (Central Bank / MoHRE) | WPS SIF layout: record types EDR (employee detail), EVP (variable pay detail), SCR (summary), plus FDR and FCR for refunds. Field lists are in §10. The layout was read from a **bank-published guide** (Dubai Islamic Bank) that reproduces the ministry format with a 2016 sample, not from the Central Bank specification. Resolution 340 of 2026 allows "any other systems adopted by the Ministry", so the current required format may differ. | <https://www.dib.ae/docs/default-source/wps-guidelines/wps-file-format-reference-guide_v1-1.pdf>, 2026-12-07 (secondary, agent bank) | **UNVERIFIED** against the official Central Bank / MoHRE specification | Yes: `wps.sif.layout_version`; format as versioned template |
 | UR-13 | Federal | Mid-day break: no work directly under the sun in open places between 12:30 and 15:00, from 15 June to 15 September each year (Ministerial Resolution 44 of 2022). Exemptions exist for work that cannot be postponed (the guidance mentions pouring concrete and asphalt, EXCERPT). The attendance and pour modules must show this window. | u.ae working-hours page, 2026-12-07 (VERIFIED for window); MoHRE <https://www.mohre.gov.ae/en/guidance-and-awareness-portal-new/the-midday-break> (search excerpt) | Window VERIFIED; exemptions EXCERPT | Yes: `hse.midday_break` (owned by spec 04) |
-| UR-14 | Federal | Labour accommodation standards (space per bed, ventilation, facilities) are governed by Ministerial Resolution 44 of 2022 and local authority rules. **No figures were retrieved.** Camp capacity rules in this module use tenant-entered limits until verified. | <https://mohre.gov.ae/assets/download/4f4a2f6a/ministerial-resolution-no-44-of-2022-and-its-amendments.aspx> (search result only) | **UNVERIFIED** | Yes (once verified): `camp.min_space_per_bed` |
+| UR-14 | Federal | Labour accommodation standards (space per bed, ventilation, facilities) were set by Ministerial Resolution 44 of 2022 Art. 4; a second pass says Ministerial Resolution 122 of 2026 (in force 27 February 2026, secondary source, unverified) replaced that article. Figures from Cabinet Resolution 13 of 2009 and Ministerial Resolution 212 of 2014 are known from a government summary only and are not confirmed (`docs/research/rule-pack-sources.md` section 10, R2-21). Camp capacity rules in this module use tenant-entered limits until verified. | <https://mohre.gov.ae/assets/download/4f4a2f6a/ministerial-resolution-no-44-of-2022-and-its-amendments.aspx> (search result only) | **UNVERIFIED** | Yes (once verified): `camp.min_space_per_bed` |
 | UR-15 | Federal | Personal Data Protection Law (Federal Decree-Law 45 of 2021, in force 2 January 2022): applies to processing by electronic systems; sensitive data includes biometric data and health data; controllers must notify the data office of breaches and inform affected people (Art. 9); cross-border transfers are regulated (Arts. 22 and 23). Passport numbers, Emirates ID, wages and biometric templates must be handled as personal data; facial templates are sensitive. Detailed obligations (lawful bases, consent, subject rights, retention) were not read in full. | <https://uaelegislation.gov.ae/en/legislations/1972> and <https://u.ae/en/about-the-uae/digital-uae/data/data-protection-laws>, 2026-12-07 (search excerpts) | EXCERPT; Executive Regulations and notification deadlines UNVERIFIED | No (design constraints, tracked as controls) |
 | UR-16 | Federal | Customs duty: 5% of the value of goods plus cost, freight and insurance (CIF) is the general rate; higher rates on alcohol (50%) and tobacco (100%); exemptions and specific tariff lines vary by HS code under the Unified Customs Tariff of the GCC States. The u.ae page returned 404 when fetched directly; the text above comes from the search excerpt of the page. | u.ae rate-of-customs-duty page, <https://u.ae/en/information-and-services/finance-and-investment/clearing-the-customs-and-paying-customs-duty/rate-of-customs-duty->, 2026-12-07 (EXCERPT); Sharjah Customs tariff page <https://sharjahcustoms.gov.ae/en/customs-tariff> (search result) | **EXCERPT**: general 5% on CIF; per-HS-code rates UNVERIFIED | Yes: `customs.duty.general_rate=0.05`, `customs.duty.base=CIF`, per-HS overrides |
 | UR-17 | DXB | Customs clearance system: **Mirsal 2** is the Dubai Customs declaration system and remains in use in 2026; declarations need a Mirsal 2 business code and are filed via the Dubai Trade portal by the importer, authorised representative or customs broker. Typical documents: commercial invoice, packing list, certificate of origin, delivery order, BL or AWB. Since September 2021 the AWB number must be submitted before an air-import declaration is accepted. | <https://www.dubaitrade.ae/en> and <https://www.dubaicustoms.gov.ae/en/OpenData/Publications/Customer_Guide_Booklet_EN.pdf>, plus Dubai Customs H1 2026 report <https://www.wam.ae/en/article/c2qm3yg-dubai-customs-records-993-cashless-payment-rate>, 2026-12-07 (search excerpts) | EXCERPT | No (reference data for integration) |
@@ -662,7 +662,7 @@ Responsive web in R3 for desk work (HR, procurement, finance). Native offline ap
 
 | Journey | Party and role | Steps | Screens | Field needs |
 | --- | --- | --- | --- | --- |
-| Onboard a worker | Contractor/sub HR | 1 Create worker, capture photo. 2 Scan passport, visa, Emirates ID, labour card (camera, OCR for Arabic and English). 3 Verify by a second user. 4 Deploy to project and trade, issue induction and gate QR. | Worker list, worker form, document capture, verification queue | Camera, document edge detection, offline queue, large touch targets |
+| Onboard a worker | Contractor/sub HR | 1 Create worker, capture photo. 2 Scan passport, visa, Emirates ID, labour card (camera, OCR for Arabic and English). 3 The agent checks each scan and writes a note. 4 Deploy to project and trade, issue induction and gate QR. | Worker list, worker form, document capture, verification queue | Camera, document edge detection, offline queue, large touch targets |
 | Expiry watch | HR | Open the expiry dashboard, filter by 30/60/90 days, start renewals in bulk, attach new scans | Expiry board, bulk renewal | Weekly digest by email/WhatsApp |
 | Gate and attendance | Security, timekeeper | Device events sync; gate shows pass/fail with reason; timekeeper reviews exceptions, allocates hours to WBS/VO | Gate console, exception list, allocation grid | Offline gate buffer, gloves-friendly kiosk, sunlight-readable pass/fail colours plus icons From R1 the kiosk, the QR scanner and the vendor terminals record attendance; the kiosk never takes hazard reports (R-57), so the foreman raises the observation for the crew. |
 | Run payroll | HR, finance | Open period, import attendance and overtime, review variances, approve, generate SIF, upload, record acknowledgement | Payroll run, variance review, WPS tracker | Desktop |
@@ -805,7 +805,7 @@ Per ADR-0008 the assistant suggests and drafts; people decide. Defaults: **no wo
 | Quotation comparison: extract line items and terms from vendor PDFs into the comparative statement; flag deviations from specification | RFQ comparison (spec 05 engine) | Original vendor documents with OCR (ADR-0007), normalised unit and spec fields on the spec 05 `quotation` lines |
 | BOQ-linked MR suggestions: suggest quantities and flag likely over-orders | MR | MR history with BOQ links and approved quantities |
 | Delivery-note and packing-list reading: pre-fill GRN lines and detect shortages against the packing list | GRN, shipment | Photos and PDFs of delivery notes, structured packing-list lines |
-| Document OCR for worker documents (extract expiry dates and numbers) with human verification | Worker | Scans in ADR-0007 storage; extraction runs in the tenant's permitted region (ADR-0005, ADR-0012) or on-device. This touches personal data, so it is opt-in only and never trains models |
+| Document OCR for worker documents (extract expiry dates and numbers), with no human verification (L-057) | Worker | Scans in ADR-0007 storage; extraction runs in the tenant's permitted region (ADR-0005, ADR-0012) or on-device. This touches personal data, so it is opt-in only and never trains models |
 | Wastage anomaly explanation: summarise causes of high variance from issue logs and photos | Wastage | Issue notes with WBS, locations and photos |
 | Vendor risk summary from scorecards, NCRs, late deliveries and licence expiry | Vendor | Linked NCR, delivery and incident history |
 | Lessons-learned retrieval: surface relevant lessons while a PO, vendor or pour request is created | U-30 | Tagged lessons with root cause and links |
@@ -855,7 +855,7 @@ This module has an R1 capability: the worker core and device attendance (§12.1a
 | AC-8 | **Given** a user with `worker:view_identity` **when** they reveal a passport number with a reason code **then** an audit row records user, worker, field, reason and time. |
 | AC-9 | **Given** a worker with a residence visa expiring in 90 days **when** the daily job runs **then** exactly one alert is sent to HR and the foreman, and re-running the job sends none (R-4). |
 | AC-10 | **Given** a worker whose visa expired yesterday **when** a permit roster is built **then** the worker cannot be added and the message states which document expired (R-5). |
-| AC-11 | **Given** a worker created by user A **when** user A tries to verify the worker's passport **then** the action is refused (R-6). |
+| AC-11 | **Given** a worker's passport whose scan does not match the entered fields **when** it is submitted **then** the write succeeds, its status does not change because of the check, and a check note records the mismatch (L-057). |
 | AC-12 | **Given** a biometric device that resends the same punch **when** it arrives twice within 60 seconds **then** one attendance event is stored (R-10). |
 | AC-13 | **Given** a worker-day with 600 worked minutes **when** the timekeeper allocates 540 minutes **then** the day cannot be locked until the remaining 60 minutes are allocated (R-12). |
 | AC-14 | **Given** basic wage 3,000 AED/month and 8 normal hours **when** the worker does 2 hours of daytime overtime **then** `H = 3,000 ÷ 30 ÷ 8 = 12.50` and overtime pay is `2 × 12.50 × 1.25 = 31.25` AED (R-28, R-29). |

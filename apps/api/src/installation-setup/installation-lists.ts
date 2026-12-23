@@ -1,8 +1,9 @@
 /**
  * The lists an installation needs before anybody can work: the site trades, the staff-document
  * catalogue and the site checklists (P-INSTALL). It composes the modules that own them, so it
- * stands outside `modules/`. Every seeder only adds, so a second run changes nothing and a later
- * release adds what is new.
+ * stands outside `modules/`. A second run changes nothing, and a later release adds what is new.
+ * The trades and checklists are only added to. The staff-document catalogue also takes over a
+ * requirement it now states as law, and switches its document type on again.
  *
  * Two logins, because two rules differ: only the schema owner may write the system rows of the
  * catalogue and the trades, and the checklists are written as the application writes them.
@@ -11,7 +12,7 @@ import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { PinoLogger } from 'nestjs-pino';
 import { FormTemplateRepository } from '../modules/forms/form-template.repository.js';
 import { SystemFormSeeder, type FormSeedReport } from '../modules/forms/seed/system-form-seeder.js';
-import { seedTrades } from '../modules/roster/index.js';
+import { seedTrades, tradeConflicts } from '../modules/roster/index.js';
 import { seedStaffDocumentCatalogue, type SeedReport } from '../modules/staff-documents/index.js';
 import { AuditWriter } from '../platform/audit/audit-writer.js';
 import type { Database } from '../platform/database/database.js';
@@ -39,6 +40,8 @@ export interface ListsReport {
   readonly executed: boolean;
   readonly tenantId: string;
   readonly trades: number;
+  /** Shipped trade codes the company holds under other names: left as they are. */
+  readonly tradeConflicts: readonly string[];
   readonly staffDocuments: SeedReport;
   readonly checklists: FormSeedReport;
 }
@@ -81,6 +84,7 @@ export async function fillInstallationLists({
     // Two runs take turns; the second one then sees what the first one added.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('pm.install.lists', 0))`);
     const trades = await seedTrades(tx, tenantId);
+    const conflicting = await tradeConflicts(tx, tenantId);
     const staffDocuments = await seedStaffDocumentCatalogue(tx, tenantId);
     const counts = {
       trades,
@@ -99,7 +103,7 @@ export async function fillInstallationLists({
         after: counts,
       });
     }
-    return { trades, staffDocuments };
+    return { trades, tradeConflicts: conflicting, staffDocuments };
   });
 
   const report = { executed: execute, tenantId, ...written, checklists };
@@ -114,6 +118,7 @@ export async function fillInstallationLists({
 /** A code the company already uses for a row of its own is left alone, and somebody must know. */
 function warnAboutConflicts(report: ListsReport, logger: FillLists['logger']): void {
   const conflicts = {
+    trades: report.tradeConflicts,
     documentTypes: report.staffDocuments.conflicts.documentTypes,
     staffRoles: report.staffDocuments.conflicts.staffRoles,
     checklists: report.checklists.conflicts,

@@ -1,10 +1,12 @@
 /**
  * Setting a project up (P-INSTALL): the project, the companies appointed to it, their people's
- * seats and roles. Only the host company's administrator changes anything here, and the service
- * checks it again after the guard, so that no later caller can leave it out.
+ * seats and roles. The service checks who may do what again after the guard, so that no later
+ * caller can leave it out. Who seats whom (RULINGS 32): the host's administrator seats the host's
+ * people and the administrators of the other companies; each of those administrators seats their
+ * own company's other people, and sees their own company only.
  */
 import { Inject, Injectable } from '@nestjs/common';
-import { PROBLEM_CODES } from '@pm/contracts';
+import { PROBLEM_CODES, projectSeatRemovedByHostV1 } from '@pm/contracts';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import { Database } from '../../../platform/database/database.js';
@@ -12,9 +14,15 @@ import { isUniqueViolation } from '../../../platform/database/pg-errors.js';
 import { HOST_PARTY_TYPES } from '../../../platform/database/schema/tenancy-enums.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { DomainError } from '../../../platform/errors/domain-error.js';
+import { Outbox } from '../../../platform/events/outbox.js';
 import { CursorSigner } from '../../../platform/http/cursor/signed-cursor.js';
-import { requireNotSelf } from '../domain/role-assignment-rules.js';
-import { TENANCY_RULES, TenancyNotFoundError, TenancyRuleError } from '../domain/tenancy.errors.js';
+import { CompanyPeopleRepository } from '../repositories/company-people.repository.js';
+import {
+  ownRoleRefused,
+  TENANCY_RULES,
+  TenancyNotFoundError,
+  TenancyRuleError,
+} from '../domain/tenancy.errors.js';
 import {
   type ParticipantRow,
   ProjectSetupRepository,
@@ -33,7 +41,8 @@ import type {
   SeatList,
 } from '../project-setup.contract.js';
 import type { ListQuery } from '../company.contract.js';
-import { cursorList, type PeopleActor, readPage } from './company-access.js';
+import { cursorList, lockMembers, type PeopleActor, readPage, refused } from './company-access.js';
+import { OpenReviewSteps } from './open-review-steps.js';
 import { ParticipantService } from './participant.service.js';
 import { ProjectMemberService } from './project-member.service.js';
 
@@ -49,7 +58,11 @@ const toProject = (row: ProjectRow): Project => ({
   stage: row.stage,
 });
 
-const toParticipation = (row: ParticipantRow): Participation => ({
+const toParticipation = (
+  row: ParticipantRow,
+  waitingFor: Participation['waitingFor'],
+): Participation => ({
+  waitingFor,
   participantId: row.id,
   organisationId: row.organisationId,
   organisationName: row.organisationName,
@@ -58,6 +71,14 @@ const toParticipation = (row: ParticipantRow): Participation => ({
   isHost: row.isHost,
   shortCode: row.shortCode,
 });
+
+/** A guest company's administrator sees and changes their own company's rows, and no other. */
+function requireOwnCompany(actor: PeopleActor, organisationId: string, what: string): void {
+  if (!actor.isHostCompany && organisationId !== actor.orgId) throw new TenancyNotFoundError(what);
+}
+
+/** What is done to a seat: made, ended, or a role given or taken. */
+type SeatAct = 'seat' | 'unseat' | 'role';
 
 function requireHostAdmin(actor: PeopleActor): void {
   if (!actor.isHostAdmin) {
@@ -76,6 +97,9 @@ export class ProjectSetupService {
     @Inject(ProjectSetupRepository) private readonly setup: ProjectSetupRepository,
     @Inject(ParticipantService) private readonly participants: ParticipantService,
     @Inject(ProjectMemberService) private readonly members: ProjectMemberService,
+    @Inject(CompanyPeopleRepository) private readonly people: CompanyPeopleRepository,
+    @Inject(OpenReviewSteps) private readonly openSteps: OpenReviewSteps,
+    @Inject(Outbox) private readonly outbox: Outbox,
     @Inject(AuditWriter) private readonly audit: AuditWriter,
     @Inject(CursorSigner) readonly cursors: CursorSigner,
     @InjectPinoLogger(ProjectSetupService.name) private readonly logger: PinoLogger,
@@ -91,7 +115,10 @@ export class ProjectSetupService {
         query,
         positionOf: (project) => project.id,
       },
-      async (tx, page) => (await this.setup.projects(tx, page)).map(toProject),
+      async (tx, page) => {
+        const only = actor.isHostCompany ? undefined : actor.orgId;
+        return (await this.setup.projects(tx, page, only)).map(toProject);
+      },
     );
   }
 
@@ -156,7 +183,13 @@ export class ProjectSetupService {
       },
       async (tx, page) => {
         await this.requireProject(tx, projectId);
-        return (await this.setup.participantsOf(tx, projectId, page)).map(toParticipation);
+        const only = actor.isHostCompany ? undefined : actor.orgId;
+        const found = await this.setup.participantsOf(tx, projectId, page, only);
+        // To another company's administrator a project they are not on does not exist.
+        if (only !== undefined && found.length === 0 && page.after === undefined) {
+          throw new TenancyNotFoundError('Project');
+        }
+        return Promise.all(found.map((row) => this.withWaiting(tx, row)));
       },
     );
   }
@@ -237,7 +270,8 @@ export class ProjectSetupService {
         positionOf: (seat) => seat.projectMemberId,
       },
       async (tx, page) => {
-        await this.requireParticipant(tx, projectId, participantId);
+        const participant = await this.requireParticipant(tx, projectId, participantId);
+        requireOwnCompany(actor, participant.organisationId, 'Participant');
         const seats = await this.setup.seats(tx, participantId, page);
         const roles = await this.setup.rolesOf(
           tx,
@@ -261,18 +295,37 @@ export class ProjectSetupService {
     participantId: string,
     { userId, roles }: SeatCompany,
   ): Promise<Seat> {
-    requireHostAdmin(actor);
     const context = { tenantId: actor.tenantId, actorUserId: actor.userId };
-    requireNotSelf(context, userId);
-    await this.requireParticipant(tx, projectId, participantId);
+    const participant = await this.requireParticipant(tx, projectId, participantId);
+    requireOwnCompany(actor, participant.organisationId, 'Participant');
+    // Said before who may seat: nobody can, whoever asks.
+    if (participant.accessMode === 'record_only') {
+      throw new TenancyRuleError(
+        TENANCY_RULES.recordOnlyParticipant,
+        'A record-only party has no users.',
+      );
+    }
+    const { soleAdministrator } = await this.requireMayAct(
+      tx,
+      actor,
+      { organisationId: participant.organisationId, userId },
+      'seat',
+    );
     const member = await this.members.addMemberIn(tx, context, { participantId, userId });
     for (const role of roles) {
-      await this.members.assignRoleIn(tx, context, { projectMemberId: member.id, ...role });
+      await this.members.assignRoleIn(
+        tx,
+        context,
+        { projectMemberId: member.id, ...role },
+        { ownRoleAllowed: soleAdministrator },
+      );
     }
     await this.record(tx, actor, 'project_member.seated', 'project_member', member.id, {
       projectId,
       userId,
+      organisationId: participant.organisationId,
       roleKeys: roles.map((role) => role.roleKey),
+      ...(soleAdministrator ? { soleAdministrator } : {}),
     });
     return this.seatAnswer(tx, member.id, userId);
   }
@@ -284,8 +337,13 @@ export class ProjectSetupService {
     projectMemberId: string,
     { roleKey, abacConditions }: AssignSeatRole,
   ): Promise<Seat> {
-    requireHostAdmin(actor);
-    const seat = await this.requireSeat(tx, projectId, projectMemberId);
+    const { seat, organisationId } = await this.requireOwnSeat(
+      tx,
+      actor,
+      projectId,
+      projectMemberId,
+    );
+    await this.requireMayAct(tx, actor, { organisationId, userId: seat.userId }, 'role');
     await this.members.assignRoleIn(
       tx,
       { tenantId: actor.tenantId, actorUserId: actor.userId },
@@ -294,6 +352,7 @@ export class ProjectSetupService {
     await this.record(tx, actor, 'project_role.assigned', 'project_member', projectMemberId, {
       projectId,
       userId: seat.userId,
+      organisationId,
       roleKey,
     });
     return this.seatAnswer(tx, projectMemberId, seat.userId);
@@ -305,19 +364,105 @@ export class ProjectSetupService {
     projectMemberId: string,
     roleKey: string,
   ): Promise<void> {
-    requireHostAdmin(actor);
     await this.database.withTenant(actor.tenantId, async (tx) => {
-      const seat = await this.requireSeat(tx, projectId, projectMemberId);
-      requireNotSelf({ actorUserId: actor.userId }, seat.userId);
+      const { seat, organisationId } = await this.requireOwnSeat(
+        tx,
+        actor,
+        projectId,
+        projectMemberId,
+      );
+      await this.requireMayAct(tx, actor, { organisationId, userId: seat.userId }, 'role');
       if (!(await this.setup.deleteRole(tx, projectMemberId, roleKey))) {
         throw new TenancyNotFoundError('Role');
       }
       await this.record(tx, actor, 'project_role.removed', 'project_member', projectMemberId, {
         projectId,
         userId: seat.userId,
+        organisationId,
         roleKey,
       });
     });
+  }
+
+  /**
+   * Takes a person off the project. The host's administrator may always do so; a company's own
+   * administrator may not while the person alone can act on an open review step.
+   */
+  async removeSeat(actor: PeopleActor, projectId: string, projectMemberId: string): Promise<void> {
+    if (!actor.isHostCompany) {
+      // Read first: the open steps are read in the company's own scope of the project.
+      const held = await this.database.withTenant(actor.tenantId, (tx) =>
+        this.requireOwnSeat(tx, actor, projectId, projectMemberId),
+      );
+      await this.openSteps.requireNoneOnSeats(actor.tenantId, actor.orgId, [
+        { projectId, participantId: held.seat.participantId, userId: held.seat.userId },
+      ]);
+    }
+    await this.database.withTenant(actor.tenantId, async (tx) => {
+      const { seat, organisationId } = await this.requireOwnSeat(
+        tx,
+        actor,
+        projectId,
+        projectMemberId,
+      );
+      const { soleAdministrator } = await this.requireMayAct(
+        tx,
+        actor,
+        { organisationId, userId: seat.userId },
+        'unseat',
+      );
+      await this.people.endSeat(tx, projectMemberId, actor.userId);
+      await this.record(tx, actor, 'project_member.ended', 'project_member', projectMemberId, {
+        projectId,
+        userId: seat.userId,
+        organisationId,
+        ...(soleAdministrator ? { soleAdministrator } : {}),
+      });
+      if (actor.isHostCompany && organisationId !== actor.orgId) {
+        await this.outbox.emit(tx, projectSeatRemovedByHostV1, {
+          aggregateId: projectMemberId,
+          aggregateVersion: 1,
+          actor: { type: 'user', id: actor.userId },
+          payload: { organisation_id: organisationId, user_id: seat.userId },
+        });
+      }
+    });
+  }
+
+  /** Who seats whom, and nobody their own roles but for the one exception (RULINGS 32). */
+  private async requireMayAct(
+    tx: TenantTransaction,
+    actor: PeopleActor,
+    subject: { readonly organisationId: string; readonly userId: string },
+    act: SeatAct,
+  ): Promise<{ soleAdministrator: boolean }> {
+    const { organisationId, userId } = subject;
+    const isSelf = userId === actor.userId;
+    if (!actor.isHostCompany) {
+      if (isSelf) throw ownRoleRefused();
+      if (await this.setup.isAdministratorOf(tx, organisationId, userId)) {
+        throw refused("The host's administrator seats a company's administrators.");
+      }
+      return { soleAdministrator: false };
+    }
+    requireHostAdmin(actor);
+    if (isSelf) {
+      // Or a small client is stuck: the only administrator may seat themselves in the host.
+      if (act === 'role' || organisationId !== actor.orgId) throw ownRoleRefused();
+      await lockMembers(tx, organisationId);
+      if (await this.setup.hasOtherHostAdministrator(tx, organisationId, userId)) {
+        throw ownRoleRefused();
+      }
+      return { soleAdministrator: true };
+    }
+    const isOthersOrdinaryPerson =
+      organisationId !== actor.orgId &&
+      !(await this.setup.isAdministratorOf(tx, organisationId, userId));
+    // Taking the whole seat away stays open to the host, whoever the person is.
+    if (isOthersOrdinaryPerson && act !== 'unseat') {
+      throw refused("A company's own administrator seats its people and gives them roles.");
+    }
+    return { soleAdministrator: false };
   }
 
   private async record(
@@ -328,6 +473,7 @@ export class ProjectSetupService {
       | 'participant.appointed'
       | 'participant.activated'
       | 'project_member.seated'
+      | 'project_member.ended'
       | 'project_role.assigned'
       | 'project_role.removed',
     recordType: 'project' | 'participant' | 'project_member',
@@ -358,10 +504,23 @@ export class ProjectSetupService {
     tx: TenantTransaction,
     projectId: string,
     participantId: string,
-  ): Promise<void> {
-    if ((await this.setup.participant(tx, projectId, participantId)) === undefined) {
-      throw new TenancyNotFoundError('Participant');
-    }
+  ) {
+    const row = await this.setup.participant(tx, projectId, participantId);
+    if (row === undefined) throw new TenancyNotFoundError('Participant');
+    return row;
+  }
+
+  /** The seat and its company; another company's seat does not exist to a guest administrator. */
+  private async requireOwnSeat(
+    tx: TenantTransaction,
+    actor: PeopleActor,
+    projectId: string,
+    projectMemberId: string,
+  ) {
+    const seat = await this.requireSeat(tx, projectId, projectMemberId);
+    const { organisationId } = await this.requireParticipant(tx, projectId, seat.participantId);
+    requireOwnCompany(actor, organisationId, 'Member');
+    return { seat, organisationId };
   }
 
   private async requireSeat(tx: TenantTransaction, projectId: string, projectMemberId: string) {
@@ -377,7 +536,13 @@ export class ProjectSetupService {
   ): Promise<Participation> {
     const row = await this.setup.participation(tx, projectId, participantId);
     if (row === undefined) throw new TenancyNotFoundError('Participant');
-    return toParticipation(row);
+    return this.withWaiting(tx, row);
+  }
+
+  private async withWaiting(tx: TenantTransaction, row: ParticipantRow): Promise<Participation> {
+    if (row.status !== 'invited') return toParticipation(row, null);
+    const accepted = await this.setup.hasSignedInAdministrator(tx, row.organisationId);
+    return toParticipation(row, accepted ? 'activation' : 'acceptance');
   }
 
   private async seatAnswer(
