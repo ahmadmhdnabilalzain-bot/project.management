@@ -13,6 +13,12 @@ export type RemovalRequest = z.infer<typeof removalRequestSchema>;
 /** Counts only: no id, title or name of a record. */
 const heldRecordsSchema = z.object({ recordType: z.string(), records: z.number().int() });
 
+export const REMOVAL_NOTICE_CODES = [
+  'EVERYTHING_MOVES',
+  'DRAWINGS_NOT_MANAGED',
+  'SUBMITTALS_READ_ONLY',
+] as const;
+
 export const removalPreviewSchema = z.object({
   participantId: z.uuid(),
   organisationId: z.uuid(),
@@ -28,6 +34,8 @@ export const removalPreviewSchema = z.object({
       blockedBy: z.enum(['NAMED_PEOPLE']).nullable(),
     }),
   ),
+  /** What the host should know before it confirms, in words to show as they are. */
+  notices: z.array(z.object({ code: z.enum(REMOVAL_NOTICE_CODES), message: z.string() })),
   /** Approval steps the company still has to decide. */
   openSteps: z.number().int(),
   /** Why this appointment cannot be ended at all, whoever receives the records. */

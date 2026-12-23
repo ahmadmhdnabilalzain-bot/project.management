@@ -11,6 +11,7 @@ import type { TenantTransaction } from '../../../platform/database/tenant-transa
 import { DomainError } from '../../../platform/errors/domain-error.js';
 import { type HeldRecords, RecordGrantService } from '../../../platform/grants/index.js';
 import { assertAppointmentCanEnd, ContractError } from '../../contracts/index.js';
+import { noticesFor } from '../domain/removal-notices.js';
 import type {
   RemovalPreview,
   RemovalRequest,
@@ -78,6 +79,7 @@ export class ParticipantRemovalService {
       organisationId: appointment.organisationId,
       records,
       receivers: receiversOf(all, appointment.organisationId, records),
+      notices: noticesFor(records.map((held) => held.recordType)),
       openSteps,
       blockers,
     };

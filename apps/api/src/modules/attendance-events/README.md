@@ -21,7 +21,7 @@ project is nobody on it.
 
 **An event nobody may read.** With no holder and nobody acting, the event is stored (attendance is
 evidence for pay) with no grant: no company reads it, it blocks no removal, and no grant can be
-added later (only a future hand-over will). Each one is counted: `withoutGrant` on the ingest log
+added later, and a hand-over does not reach it, since nobody holds it. Each one is counted: `withoutGrant` on the ingest log
 line and the metric `pm.attendance.events.ungranted`.
 
 An event's id starts with its device time, so the list walks the caller's own grants newest first
@@ -43,5 +43,5 @@ contractor-side roles hold, and row security then limits the rows.
 | Ingest fails with `GR009`                  | An event committed with no originator although it has a holder or an acting company.                                                                                                                                                                                     |
 | Ingest or a grant fails with `GR018`       | A developer or consultant was about to be granted an event of another company's person (`guard_named_person_grant`).                                                                                                                                                     |
 | A grant on an event fails with `GR004`     | The event does not exist, or it has no originator and takes no grant.                                                                                                                                                                                                    |
-| Removing a company is refused (`GR015`)    | It alone is responsible for some events (0035). There is no hand-over yet: suspend the company instead.                                                                                                                                                                  |
+| Removing a company is refused (`GR015`)    | It alone holds some events (0035). The host names who receives them: `POST .../participants/{participantId}/removal`.                                                                                                                                                                  |
 | A stored inbox row has no event            | It was stored before M10-2a. There is no backfill.                                                                                                                                                                                                                       |

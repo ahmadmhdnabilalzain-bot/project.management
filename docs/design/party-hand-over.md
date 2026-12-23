@@ -1,7 +1,18 @@
 # Party hand-over
 
-Status: rules 1 and 6 are built in the database (a trigger on `participants`); the rest is designed, not built. It is built with the first module that uses record grants. Until then no
-record depends on a grant, so removing a participant strands nothing.
+Status: built (P-HANDOVER). The host previews and removes through
+`GET` and `POST /v1/projects/{projectId}/participants/{participantId}/removal`, which suspends,
+hands over and removes in one transaction. A company with no possible receiver is not suspended or
+changed: the whole request is refused and it stays active.
+
+Not built:
+
+- The people of a removed main contractor (see below).
+- Drawings and submittals: the receiver reads them, but what their modules reserve for the company
+  that made them (a new revision, publish, issue, change, send) moves to nobody, and companies that
+  join later are not given its published drawings.
+- A route to suspend a company at once, and asking for the password again before a removal.
+- A list of what was handed over: the audit log keeps hashes, not the records.
 
 ## Problem
 

@@ -108,6 +108,19 @@ async function refusesWhileOpen(org: string, handOverTo?: string): Promise<void>
   expect(rows).toEqual([{ status: 'active' }]);
 }
 
+describe('what the host is told before it removes', () => {
+  it('names what the receiver will not be able to do with submittals', async () => {
+    const participantId = await participantOf(IDS.contractor);
+
+    const preview = await asHost((tx) => removals.preview(tx, caller, participantId));
+
+    expect(preview.notices.map((each) => each.code)).toEqual([
+      'EVERYTHING_MOVES',
+      'SUBMITTALS_READ_ONLY',
+    ]);
+  });
+});
+
 describe('a company with an open review step', () => {
   it('is not removed: a contractor in contractorCheck, whoever would take its records', async () => {
     await refusesWhileOpen(IDS.contractor, IDS.client);

@@ -77,6 +77,8 @@ describe('removing a company that alone holds records', () => {
     const seen = preview.json<RemovalPreview>();
     expect(seen.records).toEqual([{ recordType: 'attendance_event', records: 3 }]);
     expect(seen.blockers).toEqual([]);
+    expect(seen.notices.map((each) => each.code)).toEqual(['EVERYTHING_MOVES']);
+    expect(seen.notices[0]?.message).toContain('not sent yet');
     expect(
       seen.receivers.filter((each) => [host.organisationId, MAIN].includes(each.organisationId)),
     ).toEqual(
