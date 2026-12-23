@@ -9,7 +9,7 @@ import type { Outbox } from '../../../platform/events/outbox.js';
 import { checkDefinition } from '../check-definition.js';
 import type { FormTemplateRepository } from '../form-template.repository.js';
 import { earlierDefinitions } from '../published-definitions.js';
-import { SYSTEM_CHECKLISTS } from './system-checklists.js';
+import { SYSTEM_CHECKLISTS, type ShippedForm } from './system-checklists.js';
 import { SystemFormRepository } from './system-form.repository.js';
 
 export interface SeedTarget {
@@ -23,18 +23,31 @@ export interface FormSeedReport {
   readonly versions: number;
   /** Keys the tenant already uses for a form of its own, which is left alone. */
   readonly conflicts: readonly string[];
+  /** Keys whose every version the tenant retired or revoked, which stay that way. */
+  readonly withdrawn: readonly string[];
 }
 
-type Outcome = 'created' | 'updated' | 'unchanged' | 'conflict';
+/** A shipped form belongs to the host, so seeding under any other organisation is refused. */
+export class SeedTargetNotHostError extends Error {
+  readonly code = 'FORM_SEED_NOT_HOST';
 
-type ShippedDocument = Readonly<Record<string, unknown>>;
+  constructor(target: SeedTarget) {
+    super(
+      `Organisation ${target.hostOrgId} is not the host of tenant ${target.tenantId}, ` +
+        'so no shipped form was seeded.',
+    );
+    this.name = 'SeedTargetNotHostError';
+  }
+}
+
+type Outcome = 'created' | 'updated' | 'unchanged' | 'conflict' | 'withdrawn';
 
 /**
  * Copies the shipped forms into a tenant as `system` definitions (design forms-builder §2.3).
- * It only adds, so it is safe to run on every installation and upgrade: a changed document
- * becomes the next version, and a document that was a version once is not published again, so a
- * retired version stays retired. A system definition has no draft, which keeps the routes from
- * editing it. The whole run is one transaction.
+ * It only adds, so it is safe to run on every installation and upgrade: a document with a higher
+ * seed version becomes the next version, a document that was a version once is not published
+ * again, and a form the tenant withdrew stays withdrawn. A system definition has no draft, which
+ * keeps the routes from editing it. The whole run is one transaction.
  */
 export class SystemFormSeeder {
   private readonly shipped = new SystemFormRepository();
@@ -49,22 +62,27 @@ export class SystemFormSeeder {
 
   async seed(
     target: SeedTarget,
-    documents: readonly ShippedDocument[] = SYSTEM_CHECKLISTS,
+    forms: readonly ShippedForm[] = SYSTEM_CHECKLISTS,
   ): Promise<FormSeedReport> {
     const outcomes = await this.database.withTenant(target.tenantId, async (tx) => {
       // Two runs at once would both see a document as new.
       await tx.execute(
         sql`select pg_advisory_xact_lock(hashtextextended(${`pm.forms.seed:${target.tenantId}`}, 0))`,
       );
+      if (!(await this.shipped.isHost(tx, target.hostOrgId))) {
+        throw new SeedTargetNotHostError(target);
+      }
       const done: { readonly key: string; readonly outcome: Outcome }[] = [];
-      for (const document of documents) done.push(await this.seedOne(tx, target, document));
+      for (const form of forms) done.push(await this.seedOne(tx, target, form));
       return done;
     });
+    const keysWith = (wanted: Outcome) =>
+      outcomes.filter(({ outcome }) => outcome === wanted).map(({ key }) => key);
     const report = {
-      definitions: outcomes.filter(({ outcome }) => outcome === 'created').length,
-      versions: outcomes.filter(({ outcome }) => outcome === 'created' || outcome === 'updated')
-        .length,
-      conflicts: outcomes.filter(({ outcome }) => outcome === 'conflict').map(({ key }) => key),
+      definitions: keysWith('created').length,
+      versions: keysWith('created').length + keysWith('updated').length,
+      conflicts: keysWith('conflict'),
+      withdrawn: keysWith('withdrawn'),
     };
     if (report.conflicts.length > 0) {
       this.logger.warn({ keys: report.conflicts }, 'Shipped forms left out: the key is in use');
@@ -76,18 +94,23 @@ export class SystemFormSeeder {
   private async seedOne(
     tx: TenantTransaction,
     target: SeedTarget,
-    document: ShippedDocument,
+    { seedVersion, document }: ShippedForm,
   ): Promise<{ readonly key: string; readonly outcome: Outcome }> {
-    const key = String(document['key']);
+    const { key } = document;
     const existing = await this.shipped.findDefinitionByKey(tx, key);
     if (existing !== undefined && existing.origin !== 'system') return { key, outcome: 'conflict' };
     const versions =
       existing === undefined ? [] : await this.repository.listVersions(tx, existing.id);
+    if (versions.length > 0 && !versions.some(({ status }) => status === 'published')) {
+      return { key, outcome: 'withdrawn' };
+    }
     // The document is checked against its lineage only when it is new: an older one would not fit.
     const { hash } = checkDefinition(document, []);
-    if (versions.some((version) => version.documentSha256 === hash)) {
-      return { key, outcome: 'unchanged' };
-    }
+    // An older build must not put its document on top of a newer one.
+    const isSuperseded = versions.some(
+      (version) => version.documentSha256 === hash || (version.seedVersion ?? 0) >= seedVersion,
+    );
+    if (isSuperseded) return { key, outcome: 'unchanged' };
     if (existing !== undefined) {
       const earlier = await this.repository.listVersionDocuments(tx, existing.id);
       checkDefinition(document, earlierDefinitions(earlier));
@@ -98,7 +121,7 @@ export class SystemFormSeeder {
         tenantId: target.tenantId,
         ownerOrgId: target.hostOrgId,
         key,
-        kind: String(document['kind']),
+        kind: document.kind,
       }));
     const version = await this.repository.insertVersion(tx, {
       tenantId: target.tenantId,
@@ -106,6 +129,7 @@ export class SystemFormSeeder {
       document,
       documentSha256: hash,
       dslSchema: FORM_DSL_SCHEMA_VERSION,
+      seedVersion,
     });
     await this.audit.record(tx, {
       actorType: 'system',

@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { canonicalizeJson } from '@pm/contracts';
 import { describe, expect, it } from 'vitest';
 import { MoneyGuard } from '../../../platform/money-guard/money-guard.service.js';
 import { checkDefinition } from '../check-definition.js';
@@ -18,7 +20,7 @@ function titlesAndLabels(value: unknown): unknown[] {
   );
 }
 
-describe.each(SYSTEM_CHECKLISTS.map((document) => [document.key, document] as const))(
+describe.each(SYSTEM_CHECKLISTS.map(({ document }) => [document.key, document] as const))(
   'the shipped checklist %s',
   (_key, document) => {
     it('would be accepted as a draft and published', () => {
@@ -47,7 +49,68 @@ describe.each(SYSTEM_CHECKLISTS.map((document) => [document.key, document] as co
 
 describe('the shipped checklists', () => {
   it('have one key each', () => {
-    const keys = SYSTEM_CHECKLISTS.map((document) => document.key);
+    const keys = SYSTEM_CHECKLISTS.map(({ document }) => document.key);
     expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  // The seeder publishes a change only under a higher seed version, so a document that changes
+  // without one would reach no installation that already holds the form. When this fails, raise
+  // that form's `seedVersion` and pin the new pair.
+  it('change their seed version with their content', () => {
+    const pinned = SYSTEM_CHECKLISTS.map(({ seedVersion, document }) => [
+      document.key,
+      seedVersion,
+      createHash('sha256').update(canonicalizeJson(document)).digest('hex').slice(0, 16),
+    ]);
+
+    expect(pinned).toMatchInlineSnapshot(`
+      [
+        [
+          "hse.housekeeping_weekly",
+          1,
+          "4f90e45a3df6c2f4",
+        ],
+        [
+          "hse.scaffold_weekly",
+          1,
+          "cdf782d4c859948a",
+        ],
+        [
+          "hse.plant_prestart",
+          1,
+          "c5670ef9fc407508",
+        ],
+      ]
+    `);
+  });
+});
+
+describe('what a record says was inspected', () => {
+  const details = (key: string) =>
+    SYSTEM_CHECKLISTS.find(({ document }) => document.key === key)?.document.sections[0]?.fields;
+
+  it('names the scaffold', () => {
+    expect(details('hse.scaffold_weekly')).toContainEqual(
+      expect.objectContaining({ key: 'scaffold_no', type: 'text', required: true }),
+    );
+  });
+
+  it('names the plant and its type, and describes a type that is not listed', () => {
+    expect(details('hse.plant_prestart')).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ key: 'plant_no', type: 'text', required: true }),
+        expect.objectContaining({
+          key: 'plant_type',
+          type: 'choice',
+          required: true,
+          options: expect.arrayContaining([expect.objectContaining({ key: 'other' })]) as unknown[],
+        }),
+        expect.objectContaining({
+          key: 'plant_type_other',
+          visibleWhen: "plant_type == 'other'",
+          requiredWhen: "plant_type == 'other'",
+        }),
+      ]),
+    );
   });
 });

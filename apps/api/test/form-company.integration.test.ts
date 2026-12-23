@@ -113,7 +113,8 @@ describe('the shipped checklists through a real session', () => {
   it("open on a project for a contractor's project manager, in both languages", async () => {
     const hostOrgId = randomUUID();
     await run(
-      `insert into organisations (id, tenant_id, legal_name_en, party_types) values ($1, $2, 'Host', '{developer}')`,
+      `insert into organisations (id, tenant_id, legal_name_en, party_types, tenant_owned)
+       values ($1, $2, 'Host', '{developer}', true)`,
       [hostOrgId, TENANT],
     );
     await app.app.get(SystemFormSeeder).seed({ tenantId: TENANT, hostOrgId });
@@ -125,13 +126,13 @@ describe('the shipped checklists through a real session', () => {
     const { data } = listed.json<{ data: { key: string; versionId: string }[] }>();
 
     expect(data.map((form) => form.key)).toEqual(
-      SYSTEM_CHECKLISTS.map((shipped) => shipped.key).sort(),
+      SYSTEM_CHECKLISTS.map(({ document }) => document.key).sort(),
     );
     for (const { key, versionId } of data) {
       const opened = await browser.request('GET', `${forms}/${versionId}`);
       expect(opened.statusCode, opened.body).toBe(200);
       expect(opened.json<{ document: unknown }>().document).toEqual(
-        SYSTEM_CHECKLISTS.find((shipped) => shipped.key === key),
+        SYSTEM_CHECKLISTS.find(({ document }) => document.key === key)?.document,
       );
     }
   });
