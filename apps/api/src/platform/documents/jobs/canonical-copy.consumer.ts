@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { documentCanonicalCopyRequestedV1, type CanonicalCopyFailureCode } from '@pm/contracts';
 import { and, eq } from 'drizzle-orm';
 import { storedKeyFor } from '../../../modules/attachments/attachment.storage.js';
@@ -63,12 +63,13 @@ interface Copy {
 const sha256Of = (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex');
 
 /** The job and the upload it names, as long as the upload is still a scanned file. */
-async function readJob(tx: TenantTransaction, jobId: string) {
-  const [found] = await tx
+async function readJob(tx: TenantTransaction, jobId: string, { holdSource = false } = {}) {
+  const query = tx
     .select({ job: grtDocumentJobs, file: grtAttachments })
     .from(grtDocumentJobs)
     .innerJoin(grtAttachments, eq(grtAttachments.id, grtDocumentJobs.attachmentId))
     .where(and(eq(grtDocumentJobs.id, jobId), eq(grtAttachments.status, 'clean')));
+  const [found] = await (holdSource ? query.for('share', { of: grtAttachments }) : query);
   if (found === undefined) {
     throw sourceFailure('SOURCE_GONE');
   }
@@ -107,8 +108,9 @@ async function makeCopy(
     }
     throw error;
   });
-  // The job's id names the copy, so a run that repeats writes the same object.
-  const storageKey = storedKeyFor({ ...source, protectedFor: source.recordType }, source.jobId);
+  // Each attempt writes an object of its own. A sweep may already have judged the object of a
+  // failed attempt an orphan, and must not be able to delete the one a later attempt records.
+  const storageKey = storedKeyFor({ ...source, protectedFor: source.recordType }, randomUUID());
   await deps.storage.put({ key: storageKey, contentType: PDF, body: made.canonical, signal });
   return {
     storageKey,
@@ -121,7 +123,8 @@ async function makeCopy(
 
 /** Files the copy beside its source and notes it on the job, in the job's last transaction. */
 async function fileCopy(tx: TenantTransaction, jobId: string, copy: Copy): Promise<void> {
-  const { job, file } = await readJob(tx, jobId);
+  // Held until commit, so a removal of the source comes either before the copy or after it.
+  const { job, file } = await readJob(tx, jobId, { holdSource: true });
   await markSystemWriter(tx, 'file_generator');
   await tx.insert(grtAttachments).values({
     id: jobId,

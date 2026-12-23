@@ -14,6 +14,7 @@ import {
   VirusScanner,
 } from '../../src/modules/attachments/scan/virus-scanner.js';
 import { submittalRevisionFiles } from '../../src/modules/document-control/submittals/submittal-attachments.js';
+import { RetiredObjects } from '../../src/modules/attachments/retired-objects.js';
 import { SubmittalDraftService } from '../../src/modules/document-control/submittals/submittal-draft.service.js';
 import { SubmittalFileRepository } from '../../src/modules/document-control/submittals/submittal-file.repository.js';
 import { SubmittalFileService } from '../../src/modules/document-control/submittals/submittal-file.service.js';
@@ -101,6 +102,7 @@ beforeAll(async () => {
       engine,
     ),
     new SubmittalFileRepository(),
+    new RetiredObjects(storage, silent),
   );
 });
 
@@ -236,6 +238,22 @@ describe('a file removed from a draft', () => {
       reason: 'SUBMITTAL_STATE_INVALID',
     });
     expect(await statusOf(id)).toBe('clean');
+  });
+
+  it.each<[FileStatus, boolean]>([
+    ['quarantined', false],
+    ['infected', false],
+    ['scan_failed', false],
+    ['clean', true],
+  ])('that is %s keeps its stored object: %s', async (status, kept) => {
+    const { submittalId, file } = await draft();
+    const id = await file(null, status);
+    const key = `test/protected-${id}`;
+    await storage.put({ key, contentType: 'application/pdf', body: new Uint8Array(SIZE) });
+
+    await removeFile('engineer', submittalId, id, 1);
+
+    expect(storage.keys().includes(key)).toBe(kept);
   });
 
   async function slot(revisionId: string) {

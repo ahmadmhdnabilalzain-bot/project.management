@@ -10,6 +10,7 @@ import { NumberingService } from '../../platform/numbering/numbering.service.js'
 import { AttachableRecordRegistry } from '../attachments/attachable-record-registry.js';
 import { AttachmentsModule } from '../attachments/attachments.module.js';
 import { RecordFileLinks } from '../attachments/record-file-links.js';
+import { RetiredObjects } from '../attachments/retired-objects.js';
 import {
   WorkflowEngineService,
   WorkflowModule,
@@ -102,9 +103,9 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
     },
     {
       provide: SubmittalFileService,
-      inject: [SubmittalDraftService],
-      useFactory: (drafts: SubmittalDraftService) =>
-        new SubmittalFileService(drafts, new SubmittalFileRepository()),
+      inject: [SubmittalDraftService, RetiredObjects],
+      useFactory: (drafts: SubmittalDraftService, objects: RetiredObjects) =>
+        new SubmittalFileService(drafts, new SubmittalFileRepository(), objects),
     },
     {
       provide: SubmittalReviewersRepository,

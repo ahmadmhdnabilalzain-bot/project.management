@@ -461,6 +461,21 @@ describe('a record whose files are served by its own module', () => {
     }
   });
 
+  it('shows a removed file of a shared record to the uploading company alone', async () => {
+    const recordId = await note();
+    const file = await upload(recordId);
+    await share(recordId);
+    await fixture.postgres.adminPool.query(
+      `update grt_attachments set status = 'deleted' where id = $1`,
+      [file.id],
+    );
+
+    await expect(service.getAttachment(consultant(), file.id)).rejects.toMatchObject(notFound);
+    await expect(service.getAttachment(contractor(), file.id)).resolves.toMatchObject({
+      status: 'deleted',
+    });
+  });
+
   it('still shows the uploading company its own files', async () => {
     const recordId = await note();
     const file = await upload(recordId);

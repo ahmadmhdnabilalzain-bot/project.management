@@ -1,4 +1,5 @@
 import type { SubmittalFileRole } from '@pm/contracts';
+import type { RetiredObjects, UncheckedObject } from '../../attachments/retired-objects.js';
 import { FILE_ROLES_OF_KIND } from './domain/submittal-requirements.js';
 import type { DraftTarget, SubmittalDraftService } from './submittal-draft.service.js';
 import {
@@ -19,6 +20,7 @@ export class SubmittalFileService {
   constructor(
     private readonly drafts: Pick<SubmittalDraftService, 'changeDraft'>,
     private readonly files: SubmittalFileRepository,
+    private readonly objects: Pick<RetiredObjects, 'discard'>,
   ) {}
 
   async setFile(
@@ -52,8 +54,8 @@ export class SubmittalFileService {
 
   /**
    * Takes a file off the draft for good, whether or not it has a role: the role goes and the
-   * upload is retired. An upload kept without a role would hold up the submit, and one kept at all
-   * could be read by the reviewer through the attachment routes.
+   * upload is retired with its copy. An upload kept without a role would hold up the submit, and
+   * one kept at all could be read by the reviewer through the attachment routes.
    */
   async removeFile(
     caller: SubmittalCaller,
@@ -61,13 +63,22 @@ export class SubmittalFileService {
     access: SubmittalAccess,
     target: FileTarget,
   ): Promise<Submittal> {
-    return this.drafts.changeDraft(caller, projectId, access, target, async (tx, draft) => {
-      const revision = { id: draft.revisionId, ownerOrgId: draft.ownerOrgId };
-      if (!(await this.files.isFileOf(tx, revision, target.attachmentId))) {
-        throw notFound();
-      }
-      await this.files.removeFile(tx, draft.revisionId, target.attachmentId);
-      await this.files.retireUpload(tx, target.attachmentId);
-    });
+    let unchecked: readonly UncheckedObject[] = [];
+    const submittal = await this.drafts.changeDraft(
+      caller,
+      projectId,
+      access,
+      target,
+      async (tx, draft) => {
+        const revision = { id: draft.revisionId, ownerOrgId: draft.ownerOrgId };
+        if (!(await this.files.isFileOf(tx, revision, target.attachmentId))) {
+          throw notFound();
+        }
+        await this.files.removeFile(tx, draft.revisionId, target.attachmentId);
+        unchecked = await this.files.retireUpload(tx, target.attachmentId);
+      },
+    );
+    await this.objects.discard(unchecked);
+    return submittal;
   }
 }
