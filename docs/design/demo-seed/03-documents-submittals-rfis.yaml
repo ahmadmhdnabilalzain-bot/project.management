@@ -1181,8 +1181,8 @@ submittals:
     contractor_company: 'gc-ironbark'
     subcontractor_company: null
     reviewer_company: 'lead-alder-finch'
-    submitted_day: -40
-    required_on_site_day: -5
+    submitted_day: -200
+    required_on_site_day: -175
     revision: 0
     comment_actions: []
     resubmission_blocked: false
@@ -1190,7 +1190,7 @@ submittals:
     title_ar: 'طوب خرساني 200 و100 مم'
     discipline: 'ARC'
     sheet: null
-    answered_day: -31
+    answered_day: -185
     review_comment: 'Approved.'
   - id: 'sub-019'
     number: 'SUB-LH-MAS-ARC-005'
@@ -1201,7 +1201,7 @@ submittals:
     contractor_company: 'gc-ironbark'
     subcontractor_company: null
     reviewer_company: 'lead-alder-finch'
-    submitted_day: -16
+    submitted_day: -30
     required_on_site_day: 30
     revision: 0
     comment_actions: []
@@ -1210,7 +1210,7 @@ submittals:
     title_ar: 'بلاط أرضيات بورسلان 600 × 600'
     discipline: 'ARC'
     sheet: null
-    answered_day: -7
+    answered_day: -20
     review_comment: 'Approved against sample SP-04.'
   - id: 'sub-020'
     number: 'SUB-LH-MAS-MEP-002'
@@ -1221,8 +1221,8 @@ submittals:
     contractor_company: 'mep-palmcool'
     subcontractor_company: 'dom-bluewren-plumbing'
     reviewer_company: 'mepc-cobalt-grove'
-    submitted_day: -14
-    required_on_site_day: 15
+    submitted_day: -205
+    required_on_site_day: -175
     revision: 0
     comment_actions: []
     resubmission_blocked: false
@@ -1230,7 +1230,7 @@ submittals:
     title_ar: 'مواسير ووصلات مياه PPR'
     discipline: 'MEP'
     sheet: null
-    answered_day: -5
+    answered_day: -190
     review_comment: 'Approved.'
   - id: 'sub-021'
     number: 'SUB-LH-MAS-ARC-006'

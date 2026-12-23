@@ -3695,6 +3695,16 @@ def check_quality_register(doc: dict) -> list[Finding]:
             resolve(w["drawing"], "documents", f"{path}.drawing")
             resolve(w["delivery"], "deliveries", f"{path}.delivery")
             resolve(w["submittal"], "submittals", f"{path}.submittal")
+    # Material comes to site only once its submittal is approved (code A or B).
+    submittals = {f"submittals:{s['id']}": s for s in _items(doc, "submittals")}
+    for section, rows in (("inspections", register["inspections"]), ("existing", register["existing"])):
+        for i, w in enumerate(rows):
+            submittal = submittals.get(w["submittal"])
+            if submittal is None:
+                continue
+            approved = submittal.get("answered_day", submittal.get("submitted_day"))
+            need(submittal.get("review_code") in ("A", "B") and approved is not None and w["requested_day"] >= approved,
+                 f"{base}.{section}[{i}].submittal", "no material inspection before the approval of its submittal")
     for i, w in enumerate(register["inspections"]):
         path = f"{base}.inspections[{i}]"
         done = w["status"] in DONE_STATES

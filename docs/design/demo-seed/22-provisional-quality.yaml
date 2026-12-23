@@ -2989,7 +2989,7 @@ provisional_quality_register:
       grade: 'C40'
       required_mpa: 40
       cast_day: -5
-      volume_m3: 96
+      volume_m3: 9
       lab_company: 'lab-terra-check'
       results_7: []
       results_28: []
