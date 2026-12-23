@@ -187,7 +187,7 @@
     },
     "confirm": {
       "submit": "It is sent to the first reviewer. You cannot change it while it is in review.",
-      "recall": "It comes back to you to change. This works only while nobody has decided on it.",
+      "recall": "It comes back to you to change. This works only while no other company has been given the record.",
       "withdraw": "It is closed without a result. This cannot be undone.",
       "startRevision": "A new draft revision is made from this one. Files are not copied: upload them again."
     },
@@ -239,6 +239,11 @@
       "confirming": "Sent. Confirming…",
       "failed": "The file was not added",
       "failedBody": "Your choice is kept. Try again.",
+      "refusedBody": "The refused file is listed under Files. Remove it before you submit.",
+      "scanFailedHint": "It is checked again shortly. If this does not change, remove it and upload it again.",
+      "refusal": {
+        "encrypted": "It is protected with a password, so it could not be checked. Remove it and upload a copy without a password."
+      },
       "none": "No files yet.",
       "others": "Uploaded, not part of this submittal",
       "othersHint": "Whoever can open this revision can open these too.",

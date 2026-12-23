@@ -3,6 +3,7 @@ import {
   createSubmittalRequestSchema,
   createSubmittalRoute,
   type CreateSubmittalRequest,
+  getSubmittalRevisionRoute,
   getSubmittalRoute,
   listSubmittalSignaturesRoute,
   listSubmittalsQuerySchema,
@@ -19,6 +20,7 @@ import {
   type SubmittalDetail,
   type SubmittalListResponse,
   type SubmittalSignatureList,
+  type SubmittalRevisionDetail,
   updateSubmittalRequestSchema,
   updateSubmittalRoute,
   type UpdateSubmittalRequest,
@@ -48,7 +50,7 @@ import {
 import { SubmittalFileService } from './submittal-file.service.js';
 import { SubmittalDraftService } from './submittal-draft.service.js';
 import { SubmittalSignatureService } from './submittal-signature.service.js';
-import { toSubmittalDetail, toSubmittalResponse } from './submittal.mapper.js';
+import { toRevisionDetail, toSubmittalDetail, toSubmittalResponse } from './submittal.mapper.js';
 import type { SubmittalCaller } from './submittal.model.js';
 import { submittalRouteResource } from './submittal.resource.js';
 
@@ -56,6 +58,7 @@ const CURSOR = instantList('submittals', 'createdAt desc,id desc');
 const projectPipe = new ZodValidationPipe(z.uuid());
 const submittalPipe = new ZodValidationPipe(z.uuid());
 const attachmentPipe = new ZodValidationPipe(z.uuid());
+const revisionPipe = new ZodValidationPipe(z.uuid());
 
 function principalOf(request: FastifyRequest): RequestPrincipal {
   const principal = getRequestPrincipal(request);
@@ -175,6 +178,20 @@ export class SubmittalController {
   ): Promise<SubmittalSignatureList> {
     const { caller, access } = contextOf(request, projectId);
     return { data: await this.signatures.list(caller, projectId, access, submittalId) };
+  }
+
+  @Route(getSubmittalRevisionRoute)
+  @RequirePermission('submittal:view', submittalRouteResource('submittal:view'))
+  async getRevision(
+    @Req() request: FastifyRequest,
+    @Param('projectId', projectPipe) projectId: string,
+    @Param('submittalId', submittalPipe) submittalId: string,
+    @Param('revisionId', revisionPipe) revisionId: string,
+  ): Promise<SubmittalRevisionDetail> {
+    const { caller, access } = contextOf(request, projectId);
+    const target = { id: submittalId, revisionId };
+    const found = await this.drafts.getRevision(caller, projectId, access, target);
+    return toRevisionDetail(found, { caller, access });
   }
 
   @Route(updateSubmittalRoute)
