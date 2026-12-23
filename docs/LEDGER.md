@@ -998,3 +998,16 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
   - **Completeness.** The leader looks for what is missing in how a project runs in the UAE, Dubai first, so that nobody has to call anybody.
 - **Enforced in:** in progress: the comparison (`claude/p4-showcase-systems`), the gap analysis and the design (`claude/p4-dubai-gaps`), the demo pages, then the build plan.
 - **Status:** active
+
+### L-084 — 2026-12-23 — The buyer is a developer or a consultant, never a contractor; the demo is ready for either
+
+- **Verbatim:** the answer to the leader's question whether tomorrow's client is a developer, a consultant or a contractor:
+
+  > No, the client could be anyone. Don't rely on this. You have to make it ready for anyone. Contractors will never be my clients. So either my client will be a developer, which is a client basically, or a consultant. So a contractor is never a client. Why would a contractor buy the system from me? I mean, he's the the weakest authority in a project. So it will be either the consultant or a client.
+
+- **Interpretation:**
+  - This confirms L-043 and L-045: the customer is a developer or a consultant. It replaces the target of L-019 (main contractors first).
+  - The demo opens from the developer's side and from the consultant's side equally well. Those two sides are finished first and shown first. The contractor's side stays in the demo, because it is where drawings, workers and claims come from.
+  - Each of the two sees only what the rules allow (L-055, L-061, L-062), so their own pages must be full without the contractor's internal data.
+- **Enforced in:** in progress: rule 11 of the showcase brief and `claude/p4-demo-entry`.
+- **Status:** active
