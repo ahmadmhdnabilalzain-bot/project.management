@@ -20,7 +20,7 @@ NOTES = (
     "7. 600 x 600 access panel under every FCU and valve set.",
     "8. Coordinate with ARC-RCP-210 and ELV-CC-301.",
 )
-RISER_X = 24400
+RISER_X = 22600  # in the services riser of ARC-SD-501
 MAIN_S, MAIN_R, DRAIN = 9500, 9220, 8850  # y of the corridor mains
 SIZES = ("DN65", "DN50", "DN40", "DN32")
 
@@ -52,7 +52,7 @@ def _fcu(v, x, y, tag, up):
     v.rect(x - 450, y - 300, x + 450, y + 300, "M-EQPM")
     v.line((x - 450, y - 300), (x + 450, y + 300), "A-DETL-THIN")
     v.circle((x, y), 170, "M-EQPM")
-    v.tag((x + 1150, y + (150 if up else -150)), tag, "box", 1.6)
+    v.tag((x + 1150, y + (-260 if up else 260)), tag, "box", 1.6)
 
 
 def _diffuser(v, x, y):
@@ -82,16 +82,16 @@ def _plan(sheet: Sheet) -> None:
             v.line((a, MAIN_R), (z, MAIN_R), "M-PIPE-CHWR")
             v.line((a, DRAIN), (z, DRAIN), "M-PIPE-CDRN")
             size = SIZES[min(index + (1 if side > 0 else 0), 3)]
-            v.text(((a + z) / 2, MAIN_S + 110), f"CHWS/CHWR {size}", 1.7, "BC")
-            v.text(((a + z) / 2, DRAIN - 270), "CD Ø32" if index else "CD Ø40", 1.6, "BC")
+            v.text(((a + z) / 2 + (450 if z > 35000 else -800 if z == 27000 else 0), MAIN_S + 110), f"CHWS/CHWR {size}", 1.7, "BC")
+            v.text(((a + z) / 2 - (800 if z == 27000 else 0), DRAIN - 270), "CD Ø32" if index else "CD Ø40", 1.6, "BC")
             v.line((z, MAIN_R - 120), (z, MAIN_S + 120), "M-EQPM")
     for offset, layer in ((0, "M-PIPE-CHWS"), (300, "M-PIPE-CHWR")):
-        v.line((RISER_X + offset, MAIN_S if offset == 0 else MAIN_R), (RISER_X + offset, 14300), layer)
-    v.rect(23900, 14300, 25000, 15300, "M-EQPM")
-    v.leader((24400, 15000), (22300, 16400), ["CHW RISER DN100", "WITH ISOLATION VALVES", "AND BTU METER"], 1.9, "left")
+        v.line((RISER_X + offset, MAIN_S if offset == 0 else MAIN_R), (RISER_X + offset, 16750), layer)
+    v.rect(22000, 16750, 23200, 17550, "M-EQPM")
+    v.leader((22000, 17100), (21600, 11100), ["CHW RISER DN100", "WITH ISOLATION VALVES", "AND BTU METER"], 1.9, "left")
     # fresh air
-    _duct(v, [(24000, 13500), (24000, 8380), (3300, 8380)], 300)
-    _duct(v, [(24150, 8380), (36200, 8380)], 300)
+    _duct(v, [(23300, 16750), (23300, 8380), (3300, 8380)], 300)
+    _duct(v, [(23450, 8380), (36200, 8380)], 300)
     v.leader((16000, 8230), (18200, 6900), ["FRESH AIR 300 x 200, 320 l/s"], 1.9)
     v.leader((27000, 8230), (24200, 6200), ["FRESH AIR 300 x 150, 160 l/s"], 1.9, "left")
     for x0, face, side, depth, number in b.units():
@@ -106,13 +106,15 @@ def _plan(sheet: Sheet) -> None:
         v.text((fx - 930, face + side * 700), "DN25", 1.5, "BC", 90)
         bx, by = m(5300, depth - 2300)
         lx, ly = m(1900, depth - 2300)
-        _duct(v, [(fx, fy + side * 300), (fx, m(0, 3300)[1]), (bx, m(0, 3300)[1]), (bx, by)], 250)
-        _duct(v, [(fx, m(0, 3300)[1]), (lx, m(0, 3300)[1]), (lx, ly)], 300)
+        _duct(v, [(fx, fy + side * 300), (fx, m(0, 3300)[1])], 300)
+        _duct(v, [(fx, m(0, 3300)[1]), (bx, m(0, 3300)[1]), (bx, by)], 250)
+        _duct(v, [(fx, m(0, 3300)[1]), (lx, m(0, 3300)[1]), (lx, ly)], 250)
         _diffuser(v, bx, by)
         _diffuser(v, lx, ly)
         v.text((bx + 300, by), "SAD 120 l/s", 1.6)
         v.text((lx + 300, ly), "SAD 180 l/s", 1.6)
         v.text((fx + 560, m(0, 2900)[1]), "300x200", 1.5)
+        v.text((bx + 300, m(0, 3300)[1]), "250x200", 1.5)
     v.section_mark((12500, 10700), (12500, 7300), "1", "220", (1, 0))
     sheet.paper.title((40, 230), 1, "LEVEL 7 - CHILLED WATER, DRAINAGE AND DUCT LAYOUT", "1:75", 170)
 
@@ -127,9 +129,9 @@ def _corridor_section(sheet: Sheet) -> None:
         v.rect(x1, 1900, x2, 3350, "A-WALL")
     v.line((0, 2500), (1800, 2500), "A-CLNG", 50)
     v.line((0, 2515), (1800, 2515), "A-CLNG")
-    v.rect(80, 2600, 480, 2800, "M-DUCT")
-    v.rect(55, 2575, 505, 2825, "A-HIDDEN")
-    v.text((280, 2700), "FA 300x200", 1.8, "MC")
+    v.rect(80, 2600, 380, 2800, "M-DUCT")
+    v.rect(55, 2575, 405, 2825, "A-HIDDEN")
+    v.text((230, 2700), "FA 300x200", 1.8, "MC")
     for x, r, name, y in ((720, 63, "CHWS", 2900), (960, 63, "CHWR", 2900), (1180, 20, "CD", 2620)):
         v.circle((x, y), r, "M-PIPE-CHWS")
         if name != "CD":
@@ -145,7 +147,7 @@ def _corridor_section(sheet: Sheet) -> None:
     v.circle((900, 3200), 25, "M-EQPM")
     v.line((900, 3175), (900, 2500), "A-DETL-THIN")
     v.text((900, 3285), "SPRINKLER DN32", 1.8, "MC")
-    v.dims([0, 80, 480, 720, 960, 1350, 1700, 1800], 2250, "x", 2480)
+    v.dims([0, 80, 380, 720, 960, 1350, 1700, 1800], 2250, "x", 2480)
     v.dims([0, 1800], 2100, "x", 2480)
     v.dims([2500, 2600, 2800, 3350], -420, "y", -220)
     v.level((2080, 2500), "+2.500", "CLG", 1.8)

@@ -56,7 +56,7 @@ def build_shop(revision: str) -> tuple[Sheet, Info]:
     seed, "lap lengths do not match the structural notes".
     """
     sheet = Sheet()
-    _plan(sheet)
+    _plan(sheet, "101")
     _parapet(sheet)
     _schedules(sheet)
     sheet.paper.table((28, 100), (20, 46, 30, 60), [
@@ -78,7 +78,7 @@ def build_shop(revision: str) -> tuple[Sheet, Info]:
             ("B", "09 NOV 2026", "Plinth sizes revised"),
             ("C", "23 NOV 2026", "Pump set plinth lengthened"),
         ),
-        notes=NOTES[:5] + ("6. Lap lengths: T12 600, unless shown.",),
+        notes=NOTES[:6] + ("6. Lap lengths: T12 600, unless shown.",),
         references=("STR-RF-501  Roof level framing",),
         drawn="R.K.", checked="M.S.",
     )
@@ -86,7 +86,7 @@ def build_shop(revision: str) -> tuple[Sheet, Info]:
     return sheet, info
 
 
-def _plan(sheet: Sheet) -> None:
+def _plan(sheet: Sheet, ref: str = "501") -> None:
     v = sheet.view(75, (25, 240, 652, 342), (19700, 9100))
     b.grids(v)
     v.rect(-150, -300, b.WIDTH + 150, b.DEPTH + 300, "S-CONC")
@@ -119,25 +119,25 @@ def _plan(sheet: Sheet) -> None:
         for y in (900, 16900):
             v.circle((x, y), 150, "A-ANNO-SYMB")
             v.text((x + (350 if x < 1000 else -350), y), "RWO", 1.6, "ML" if x < 1000 else "MR")
-    v.section_mark((17500, 18200), (17500, 15800), "1", "501", (1, 0))
+    v.section_mark((17500, 18200), (17500, 15800), "1", ref, (1, 0))
     sheet.paper.title((40, 230), 1, "ROOF FRAMING PLAN", "1:75", 90)
 
 
 def _parapet(sheet: Sheet) -> None:
-    v = sheet.view(10, (440, 20, 238, 208), (300, 570))
+    v = sheet.view(10, (440, 20, 238, 215), (300, 600))
     v.area(0, 0, 1100, 200, "CONC", "A-DETL-PATT")
     v.area(0, -400, 300, 0, "CONC", "A-DETL-PATT")
-    v.area(0, 200, 150, 1450, "CONC", "A-DETL-PATT")
-    v.pline([(1100, 200), (150, 200), (150, 1450), (0, 1450), (0, -400), (300, -400), (300, 0), (1100, 0)], "S-CONC")
-    v.pline([(50, -300), (50, 1400), (110, 1400), (110, 80), (700, 80)], "S-RBAR", weight=70)
+    v.area(0, 200, 150, 1520, "CONC", "A-DETL-PATT")
+    v.pline([(1100, 200), (150, 200), (150, 1520), (0, 1520), (0, -400), (300, -400), (300, 0), (1100, 0)], "S-CONC")
+    v.pline([(50, -300), (50, 1470), (110, 1470), (110, 80), (700, 80)], "S-RBAR", weight=70)
     v.pline([(1050, 160), (60, 160), (60, -300)], "S-RBAR", weight=50)
-    for y in range(350, 1400, 200):
+    for y in range(350, 1470, 200):
         v.dot((68, y), 8, "S-RBAR")
     v.pline([(1100, 260), (210, 260), (150, 320), (150, 560)], "A-DETL", weight=70)
     v.line((200, 320), (1100, 320), "A-DETL-THIN")
-    v.rect(-30, 1450, 180, 1490, "A-DETL", 35)
+    v.rect(-30, 1520, 180, 1560, "A-DETL", 35)
     for tip, elbow, text in (
-        ((60, 1470), (300, 1550), ["ALUMINIUM COPING"]),
+        ((60, 1540), (300, 1600), ["ALUMINIUM COPING"]),
         ((110, 1100), (330, 1150), ["T12-200 U-BARS"]),
         ((68, 750), (330, 800), ["T10-200 HORIZONTAL"]),
         ((150, 480), (330, 560), ["WATERPROOFING TURNED UP 300"]),
@@ -146,7 +146,7 @@ def _parapet(sheet: Sheet) -> None:
     ):
         v.leader(tip, elbow, text, 1.9)
     v.dims([0, 150], -460, "x", -410)
-    v.dims([200, 320, 1450], -150, "y", 0)
+    v.dims([200, 320, 1520], -150, "y", 0)
     sheet.paper.title((320, 24), 1, "SECTION 1 - PARAPET", "1:10", 80)
 
 

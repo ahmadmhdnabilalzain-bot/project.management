@@ -88,11 +88,23 @@ export function toSubmittalResponse(
   };
 }
 
+/**
+ * The files as one company reads them, by the record and by one of its revisions: who uploaded a
+ * file never leaves, and why its copy was refused goes only to the company that did.
+ */
+function filesFor(submittal: Submittal, { caller }: SubmittalViewer) {
+  return submittal.files.map(({ uploadedOrgId, copyFailureCode, ...file }) => ({
+    ...file,
+    copyFailureCode: uploadedOrgId === caller.orgId ? copyFailureCode : null,
+  }));
+}
+
 export function toSubmittalDetail(submittal: Submittal, viewer: SubmittalViewer): SubmittalDetail {
   return {
     ...toSubmittalResponse(submittal, viewer),
     reviewSteps: reviewOf(submittal, viewer),
-    files: [...submittal.files],
+    workPackage: submittal.workPackage,
+    files: filesFor(submittal, viewer),
     revisions: submittal.revisions.map((revision) => ({
       id: revision.id,
       revisionNo: revision.revisionNo,
@@ -127,7 +139,7 @@ export function toRevisionDetail(
     wbsNodeId: submittal.wbsNodeId,
     locationNodeId: submittal.locationNodeId,
     subcontractorOrganisationId: submittal.subcontractorOrgId,
-    files: [...submittal.files],
+    files: filesFor(submittal, viewer),
     reviewSteps: reviewOf(submittal, viewer),
   };
 }
@@ -140,11 +152,19 @@ export function toAuditSnapshot(submittal: Submittal) {
     revisions: _revisions,
     ownerOrgName: _name,
     locationPath: _path,
+    workPackage: _package,
+    files,
     // Derived from the grants, which have their own entries.
     sharedOutside: _shared,
     // Read from the engine, which keeps its own trail; a comment is free text and stays there.
     reviewSteps: _review,
     ...stored
   } = submittal;
-  return { ...stored, createdAt: createdAt.toISOString(), updatedAt: updatedAt.toISOString() };
+  return {
+    ...stored,
+    // What each file is, not how far its copy has come.
+    files: files.map(({ attachmentId, role }) => ({ attachmentId, role })),
+    createdAt: createdAt.toISOString(),
+    updatedAt: updatedAt.toISOString(),
+  };
 }

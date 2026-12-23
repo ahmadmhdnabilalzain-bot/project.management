@@ -63,6 +63,26 @@ def _camera(block) -> None:
     block.add_lwpolyline([(130, -90), (280, -90), (280, 90), (130, 90)])
 
 
+# Corridor and lift lobby: a view is cut where it would leave them (note 8).
+SHARED = ((100, 8100, 39400, 9900), (17200, 2900, 22300, 8100), (14500, 5750, 25000, 7950))
+
+
+def _sight(x, y, heading, fov, reach):
+    """The far edge of what a camera sees: each ray stops at its range or at a wall."""
+    points = []
+    for step in range(41):
+        angle = math.radians(heading - fov / 2 + fov * step / 40)
+        dx, dy = math.cos(angle), math.sin(angle)
+        length = 0
+        while length + 20 <= reach:
+            px, py = x + dx * (length + 20), y + dy * (length + 20)
+            if not any(x1 <= px <= x2 and y1 <= py <= y2 for x1, y1, x2, y2 in SHARED):
+                break
+            length += 20
+        points.append((x + dx * length, y + dy * length))
+    return points
+
+
 def _plan(sheet: Sheet) -> None:
     v = sheet.view(75, (25, 240, 652, 342), (19700, 9100))
     b.grids(v)
@@ -70,22 +90,19 @@ def _plan(sheet: Sheet) -> None:
     name = v.sheet.block("CCTV-DOME", _camera)
     for suffix, x, y, heading, fov, reach, _ in CAMERAS:
         v.insert(name, (x, y), heading, layer="E-ELV-DEVC")
-        edges = [math.radians(heading + sign * fov / 2) for sign in (-1, 1)]
-        for edge in edges:
-            v.line((x, y), (x + reach * math.cos(edge), y + reach * math.sin(edge)), "A-HIDDEN")
-        v.arc((x, y), reach, heading - fov / 2, heading + fov / 2, "A-HIDDEN")
-        v.tag((x, y + 520), f"C{suffix}", "box", 1.7)
+        v.pline([(x, y)] + _sight(x, y, heading, fov, reach), "A-HIDDEN", True)
+        v.tag((x + 560, y + 400), f"C{suffix}", "box", 1.7)
     # containment from the ELV riser
     tray = 9150
     v.line((600, tray), (38900, tray), "E-ELV-CABL")
     v.line((600, tray - 120), (38900, tray - 120), "E-ELV-CABL")
-    v.pline([(24300, tray), (24300, 14700)], "E-ELV-CABL")
+    v.pline([(24300, tray), (24300, 16800)], "E-ELV-CABL")
     for _, x, y, *_ in CAMERAS:
         if abs(y - tray) > 500:
             v.pline([(x, tray), (x, y)], "E-ELV-CABL")
-    v.rect(23900, 14700, 24900, 15500, "E-ELV-DEVC")
-    v.text((24400, 15100), "ELV", 2.0, "MC", bold=True)
-    v.leader((23900, 15300), (22000, 16600), ["ELV RISER, 24-PORT PoE SWITCH", "ON EACH OF L7, L8 AND L9"], 1.9, "left")
+    v.rect(23900, 16800, 24900, 17550, "E-ELV-DEVC")
+    v.text((24400, 17175), "ELV", 2.0, "MC", bold=True)
+    v.leader((23900, 17000), (22400, 11100), ["ELV RISER, 24-PORT PoE SWITCH", "ON EACH OF L7, L8 AND L9"], 1.9, "left")
     v.leader((9800, tray), (10800, 11200), ["150 x 50 CABLE TRAY IN CEILING VOID"], 1.9)
     v.room((10000, 6900), "CORRIDOR", "", None, 2.0)
     v.text((19750, 4700), "LIFT LOBBY", 2.2, "MC", bold=True)

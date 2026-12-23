@@ -33,7 +33,8 @@ def build(revision: str) -> tuple[Sheet, Info]:
     for x in (3600, 35900):
         v.tag((x, -900), "FT-A", "box", 1.7)
         v.tag((x, b.DEPTH + 700), "FT-A", "box", 1.7)
-    v.tag((24000, 9500), "W2", "hex", 1.6)
+    v.line((24000, 9900), (24000, 9450), "A-ANNO-SYMB", 13)
+    v.tag((24000, 9450), "W2", "hex", 1.6)
     sheet.paper.title((40, 258), 1, "TYPICAL FLOOR PLAN - LEVELS 2 TO 9", "1:75", 120)
     _unit(sheet)
     _schedules(sheet)
@@ -81,11 +82,11 @@ def _unit(sheet: Sheet) -> None:
     v.rect(start, depth - 100, 7200, depth + 100, "A-WALL")
     door(v, (2900, 0), 1000, 0, 90)
     b.apartment_fitout(v, 0, 0, 1, depth)
-    v.room((1900, 5100), "LIVING / DINING", "1B", 16.6, 2.4)
+    v.room((1900, 5100), "LIVING / DINING", "1B (NORTH)", 17.0, 2.4)
     v.room((5500, 4700), "BEDROOM", "", 13.6, 2.4)
     v.text((5900, 1550), "BATH", 2.0, "MC", bold=True)
     v.text((1700, 1500), "KITCHEN", 2.0, "MC", bold=True)
-    v.dims([0, 3600, 3700, 7200], depth + 700, "x", depth + 250)
+    v.dims([0, 3600, 3700, 7200], depth + 700, "x", depth + 450)
     v.dims([0, 700, 3100, 4500, 6300, 7200], depth + 350, "x", depth + 100)
     v.dims([0, 2500, depth - 4300, depth - 4200, depth], 7750, "y", 7350)
     sheet.paper.title((34, 16), 2, "TYPICAL APARTMENT", "1:50", 70)
@@ -126,8 +127,8 @@ def _schedules(sheet: Sheet) -> None:
     ], title="WINDOW SCHEDULE, PER FLOOR")
     c.table((450, 228), (20, 62, 30, 30), [
         ("UNIT", "TYPE", "NET m²", "BALCONY"),
-        ("01-04", "One bedroom, south", "54.9", "-"),
-        ("05-08", "One bedroom, north", "53.2", "-"),
+        ("01-04", "Type 1A, one bedroom, south", "54.9", "-"),
+        ("05-08", "Type 1B, one bedroom, north", "53.2", "-"),
         ("LB-01", "Lift lobby", "26.0", "-"),
         ("C-01", "Corridor", "70.7", "-"),
     ], title="AREA SCHEDULE")

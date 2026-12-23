@@ -6,6 +6,8 @@ toilets of ARC-SD-501 sit between grids 3-4 and C-D.
 
 from __future__ import annotations
 
+import math
+
 from cad import Canvas
 from symbols import basin, column, door, urinal, wall, wc
 
@@ -158,31 +160,96 @@ def core(v: Canvas, layer=None, label=True) -> None:
             door(v, (x0 + 750, 5600), 1100, 0, -90)
     if label:
         v.room((19750, 5600), "LIFT LOBBY", "LB-01", 26.0, 2.2)
-    # toilet core: the walls of ARC-SD-501 at a smaller scale
-    base_y = CORRIDOR[1] + 150
-    for x in (14600, 18000, 21500, 23800):
-        _solid_wall(v, x, base_y + 1950, x + 100, DEPTH - 100, layer)
-    _solid_wall(v, 14600, base_y + 1800, 24900, base_y + 1950, layer)
-    fine_layer = layer or "A-DOOR"
-    for x1, x2 in ((14700, 15650), (15675, 16625), (18100, 19225), (19250, 20350), (20375, 21500)):
-        v.line((x1, base_y + 3940), (x1 + 120, base_y + 3940), fine_layer)
-        v.line((x1 + 720, base_y + 3940), (x2, base_y + 3940), fine_layer)
-        v.line((x2, base_y + 3940), (x2, DEPTH - 100), fine_layer)
-        if not layer:
-            door(v, (x1 + 120, base_y + 3940), 600, 0, 90, 25)
-        wc(v, ((x1 + x2) / 2, DEPTH - 100))
-    for y in (base_y + 2450, base_y + 3150):
-        basin(v, (14980, y), 90)
-        basin(v, (21220, y), 270)
-    for y in (base_y + 4200, base_y + 4950):
-        urinal(v, (18000, y), 270)
-    wc(v, (23300, base_y + 4500))
-    basin(v, (21830, base_y + 3300), 90)
-    _solid_wall(v, 21600, base_y + 4500, 23800, base_y + 4600, layer)
+    # the core toilets, exactly as ARC-SD-501 draws them
+    block = Canvas(v.sheet, v.space, (v.origin[0] + TOILETS[0], v.origin[1] + TOILETS[1]), v.s)
+    toilet_block(block, layer)
     if label:
-        for x, name in ((16300, "MALE WC"), (19800, "FEMALE WC"), (22700, "ACC. WC"), (24400, "CL.")):
-            v.text((x, base_y + 3000), name, 1.7, "MC", bold=True)
-        v.text((19750, base_y + 900), "SEE ARC-SD-501", 1.8, "MC")
+        for x, y, name in ((1700, 3300, "MALE WC"), (5200, 3300, "FEMALE WC"), (8100, 3150, "ACC. WC"), (9900, 3150, "CL.")):
+            block.text((x, y), name, 1.7, "MC", bold=True)
+        for x, y, tag in ((2550, 1450, "D1"), (4350, 1450, "D2"), (7800, 1450, "D3"), (9900, 800, "D4")):
+            block.tag((x, y), tag, "circle", 1.5)
+        block.text((3000, 750), "SEE ARC-SD-501", 1.8, "MC")
+        v.text((16800, 11000), "AMENITY LOBBY", 2.0, "MC", bold=True)
+
+
+# Where ARC-SD-501's own origin (the inside corner at grids 3 and C) falls on the plate.
+TOILETS = (GX["3"] + 100, GY["C"] + 100)
+# The opening to the lift lobby, in the toilet block's own coordinates.
+LOBBY_OPENING = (4650, 5850)
+
+
+def toilet_block(v: Canvas, layer=None, revised: bool = True) -> None:
+    """Walls, doors and fittings of the core toilets. `revised` is revision B of ARC-SD-501."""
+
+    def part(x1, y1, x2, y2):
+        _solid_wall(v, x1, y1, x2, y2, layer)
+
+    def swing(hinge, width, closed, turn, leaf=40):
+        if layer:
+            angle = math.radians(closed + turn)
+            v.line(hinge, (hinge[0] + width * math.cos(angle), hinge[1] + width * math.sin(angle)), layer)
+        else:
+            door(v, hinge, width, closed, turn, leaf)
+
+    fitting = layer or "A-FLOR-FIXT"
+    a, b = LOBBY_OPENING
+    part(-200, -200, a, 0)
+    part(b, -200, 10700, 0)
+    part(-200, 5550, 10700, 5750)
+    part(-200, 0, 0, 5550)
+    part(10500, 0, 10700, 5550)
+    d3 = (7300, 8300) if revised else (7350, 8150)
+    start = 0
+    for left, right in ((2100, 3000), (3900, 4800), d3, (9525, 10275)):
+        part(start, 1800, left, 1950)
+        start = right
+    part(start, 1800, 10500, 1950)
+    for x in (3400, 6900, 9200):
+        part(x, 1950, x + 100, 5550)
+    part(7000, 4500, 9200, 4600)
+    part(9300, 4500, 10500, 4600)
+    swing((3000, 1950), 900, 180, -90)
+    swing((3900, 1950), 900, 0, 90)
+    swing((10275, 1800), 750, 180, 90)
+    fine = layer or "A-DOOR"
+    if revised:
+        v.rect(8250, 1730, 9350, 1775, fine)
+        v.line((7250, 1795), (9420, 1795), layer or "A-DOOR-SWING")
+        v.rect(7300, 1730, 8300, 1775, layer or "A-HIDDEN")
+        if not layer:
+            v.line((7600, 1680), (8150, 1680), "A-ANNO-SYMB")
+            v.solid([(8300, 1680), (8150, 1725), (8150, 1635)], "A-ANNO-SYMB")
+    else:
+        swing((7350, 1950), 800, 0, 90)
+    # cubicles: male two, female three, 600 leaf opening in
+    for x1, x2 in ((0, 950), (975, 1925), (3500, 4625), (4650, 5750), (5775, 6900)):
+        left = x1 + 120
+        v.rect(x1, 3937, left, 3963, fine)
+        v.rect(left + 600, 3937, x2, 3963, fine)
+        swing((left, 3963), 600, 0, 90, 25)
+        wc(v, ((x1 + x2) / 2, 5550), layer=fitting)
+    for x in (950, 1925, 4625, 5750):
+        v.rect(x, 3937, x + 25, 5550, fine)
+    urinal(v, (3400, 4350), 270, fitting)
+    urinal(v, (3400, 5100), 270, fitting)
+    v.rect(2950, 4712, 3400, 4738, fine)
+    v.rect(0, 2150, 550, 3550, fitting)
+    v.rect(6350, 2150, 6900, 3550, fitting)
+    for y in (2500, 3200):
+        basin(v, (280, y), 90, fitting)
+        basin(v, (6620, y), 270, fitting)
+    wc(v, (8700, 4500), layer=fitting)
+    basin(v, (7230, 3350), 90, fitting)
+    v.line((9140, 3450), (9140, 4400), fitting, 50)
+    v.line((8320, 3800), (8320, 4480), fitting, 50)
+    v.rect(9550, 3950, 10250, 4450, fitting)
+    v.circle((9900, 4200), 160, fitting)
+    for x in (-100, 10600):
+        for y in (-100, 5650):
+            if layer:
+                v.rect(x - 150, y - 300, x + 150, y + 300, layer)
+            else:
+                column(v, (x, y), 300, 600)
 
 
 def plate(v: Canvas, layer=None, furniture=True, labels=True) -> None:
@@ -201,6 +268,8 @@ def plate(v: Canvas, layer=None, furniture=True, labels=True) -> None:
                 door(v, (a, face + side * 150), 1000, 0, 90 * side)
         if side < 0:  # open to the lift lobby
             gaps.append((17200, 22300))
+        else:  # and to the amenity lobby in front of the core toilets
+            gaps.append((TOILETS[0] + LOBBY_OPENING[0], TOILETS[0] + LOBBY_OPENING[1]))
         start = 100
         for a, end in sorted(gaps) + [(WIDTH - 100, WIDTH - 100)]:
             _solid_wall(v, start, y0, a, y1, layer)
@@ -209,7 +278,9 @@ def plate(v: Canvas, layer=None, furniture=True, labels=True) -> None:
         apartment_fitout(v, x0, face, side, depth, layer, furniture)
     core(v, layer, labels)
     for gx in GX.values():
-        for gy in (0, DEPTH, CORRIDOR[0] - 300, CORRIDOR[1] + 300):
+        for gy in GY.values():
+            if gx in (GX["3"], GX["4"]) and gy >= GY["C"]:
+                continue  # drawn with the core toilets
             if layer:
                 v.rect(gx - 150, gy - 300, gx + 150, gy + 300, layer)
             else:

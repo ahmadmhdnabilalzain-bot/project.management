@@ -334,7 +334,7 @@ class Canvas:
         self.text(at, name, size, "MC", bold=True)
         if number:
             self.text((at[0], at[1] - self.mm(size * 1.9)), number, size * 0.8, "MC")
-            w = self.mm(size * 2.2)
+            w = self.mm(max(size * 2.2, size * 0.3 * len(number) + 1))
             self.rect(at[0] - w, at[1] - self.mm(size * 2.6), at[0] + w, at[1] - self.mm(size * 1.2), "A-ANNO-SYMB")
         if area is not None:
             self.text((at[0], at[1] - self.mm(size * 3.4)), f"{area:.1f} m²", size * 0.75, "MC")

@@ -128,33 +128,34 @@ def _plan(sheet: Sheet, revised: bool, height: str, title: str = "REFLECTED CEIL
             v.insert(sprinkler, m(x + 700, y), layer="E-LITE")
         v.insert(light, m(6000, 1300), layer="E-LITE")
         _height(v, m(2900, 2900), "CLG +2700")
-        _height(v, m(5900, 2420), "+2400 MR")
+        _height(v, m(5900, 1900), "+2400 MR")
         (ax, ay), (bx, by) = m(2900, 1600), m(3500, 2200)
         v.rect(ax, min(ay, by), bx, max(ay, by), "A-CLNG")
         v.text(((ax + bx) / 2, (ay + by) / 2), "AP", 1.5, "MC")
-    for x, y in ((15900, 3000), (23600, 3000), (19750, 6200), (16300, 14000), (19800, 14000), (22700, 14000)):
+    for x, y in ((15900, 3000), (23600, 3000), (19750, 6200), (16200, 15100), (19700, 15100), (22600, 15100), (19750, 11000)):
         v.insert(light, (x, y), layer="E-LITE")
     _height(v, (19750, 4300), "CLG +2500")
     if revised:
-        v.cloud(200, y0 - 200, 12800, y1 + 200, "D")
-        v.cloud(26200, y0 - 200, 39300, y1 + 200, "D")
+        v.cloud(200, y0 - 200, 39300, y1 + 200, "D")
     sheet.paper.title((40, 230), 1, title, "1:75", 140)
 
 
 def _edge_detail(sheet: Sheet, height: str) -> None:
     ceiling = int(height)
     v = sheet.view(10, (25, 30, 220, 190), (500, ceiling + 150))
-    v.area(-200, ceiling - 500, 0, ceiling + 650, "BLOCK", "A-DETL-PATT")
-    v.rect(-200, ceiling - 500, 0, ceiling + 650, "A-WALL")
+    v.area(-200, ceiling - 500, 0, 3350, "BLOCK", "A-DETL-PATT")
+    v.rect(-200, ceiling - 500, 0, 3350, "A-WALL")
     v.pline([(0, ceiling + 40), (30, ceiling + 40), (30, ceiling)], "A-DETL", weight=50)
     v.rect(30, ceiling, 625, ceiling + 15, "A-CLNG")
     v.rect(635, ceiling, 1200, ceiling + 15, "A-CLNG")
-    v.pline([(605, ceiling), (630, ceiling), (630, ceiling + 40), (630, ceiling + 650)], "A-DETL")
+    v.pline([(605, ceiling), (630, ceiling), (630, ceiling + 40), (630, 3350)], "A-DETL")
     v.line((30, ceiling), (1200, ceiling), "A-CLNG", 50)
     v.leader((15, ceiling + 30), (180, ceiling + 250), ["WALL ANGLE, FIXED AT 600"], 2.0)
     v.leader((630, ceiling + 450), (750, ceiling + 500), ["HANGER AT 1200"], 2.0)
     v.leader((900, ceiling + 8), (850, ceiling - 200), ["600 x 600 x 15 TILE"], 2.0)
-    v.dims([ceiling - 500, ceiling], 1350, "y", 1200)
+    v.area(-200, 3350, 1200, 3550, "CONC", "A-DETL-PATT")
+    v.rect(-200, 3350, 1200, 3550, "S-CONC")
+    v.dims([ceiling, 3350], 1350, "y", 1200)
     v.level((820, ceiling), f"+{ceiling / 1000:.3f}", "CLG", 1.9)
     sheet.paper.title((40, 22), 2, "CORRIDOR CEILING AT THE WALL", "1:10", 100)
 

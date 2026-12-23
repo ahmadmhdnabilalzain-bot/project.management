@@ -4,6 +4,7 @@ import { makeCopyIn } from '../support/made-copies.js';
 import { readFileSync } from 'node:fs';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { seedWorkPackage } from '../support/work-package.js';
 import { parse } from 'yaml';
 import {
   DEMO_SUBMITTALS,
@@ -59,15 +60,13 @@ const TARGETS: Record<string, string> = {
   closed_approved: 'A',
 };
 
-const WBS_NODE = randomUUID();
+let wbsNode: string;
 
 beforeAll(async () => {
   await startSubmitFixtureWithoutChain();
-  await fixture.postgres.adminPool.query(
-    `insert into wbs_nodes (id, tenant_id, project_id, node_type, code, name_en, path, depth,
-       sort_order, created_by, updated_by)
-     values ($1, $2, $3, 'project', 'DEMO', 'Demo', '/DEMO', 0, 0, $4, $4)`,
-    [WBS_NODE, IDS.tenantA, IDS.projectA1, actors.engineer.userId],
+  wbsNode = await seedWorkPackage(
+    (text, values) => fixture.postgres.adminPool.query(text, values),
+    { tenantId: IDS.tenantA, projectId: IDS.projectA1, userId: actors.engineer.userId },
   );
 });
 
@@ -137,7 +136,7 @@ function seed(): Promise<void> {
           subcontractorCompany === null ? [] : [[subcontractorCompany, IDS.subcontractor] as const],
         ),
       ),
-      wbsNodeId: WBS_NODE,
+      wbsNodeId: wbsNode,
       attachFile,
     },
   );

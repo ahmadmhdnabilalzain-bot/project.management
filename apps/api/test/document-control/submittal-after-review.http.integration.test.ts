@@ -5,6 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import type { SubmittalDetail, SubmittalRevisionDetail } from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { seedWorkPackage } from '../support/work-package.js';
 import { DrawingService } from '../../src/modules/document-control/register/drawing.service.js';
 import { describeSubmittals } from '../../src/modules/document-control/submittals/submittal.describe.js';
 import { SUBMITTAL_CHAIN_WITHOUT_SIGNATURE } from '../../src/modules/document-control/submittals/domain/review-chain.js';
@@ -352,13 +353,11 @@ describe('a file uploaded before copies were made', () => {
 
 describe('a shop drawing that names its sheet in other letters and spaces', () => {
   it('is sent', async () => {
-    const trade = randomUUID();
-    await run(
-      `insert into wbs_nodes (id, tenant_id, project_id, node_type, code, name_en, path, depth,
-         sort_order, created_by, updated_by)
-       values ($1, $2, $3, 'project', 'GRID', 'Ceilings', '/GRID', 0, 0, $4, $4)`,
-      [trade, IDS.tenantA, IDS.projectA1, userOf('engineer')],
-    );
+    const trade = await seedWorkPackage(run, {
+      tenantId: IDS.tenantA,
+      projectId: IDS.projectA1,
+      userId: userOf('engineer'),
+    });
     const drawings = new DrawingService(
       fixture.database,
       new NumberingService({ debug: () => undefined }),
