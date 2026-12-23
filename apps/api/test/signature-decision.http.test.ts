@@ -365,6 +365,22 @@ describe('a signed decision', () => {
     await expectNothingSigned(open);
   });
 
+  it('refuses a person whose role is denied `signature:create`, who may still decide', async () => {
+    const open = await openRecord();
+    const challengeId = await challenged(open);
+    principal = {
+      ...reviewer,
+      assignments: reviewer.assignments.map((a) => ({ ...a, deny: ['signature:create'] })),
+    };
+
+    const asked = await ask(open);
+    const response = await decide(open, challengeId);
+
+    expect(asked.statusCode, asked.body).toBe(403);
+    expect(response.statusCode, response.body).toBe(403);
+    await expectNothingSigned(open);
+  });
+
   it('refuses the challenge of another step', async () => {
     const open = await openRecord();
     const other = await openRecord();
