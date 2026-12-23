@@ -110,7 +110,9 @@ objectStorage:
   documentCredentialsSecretRef:
     # -- Secret holding a FOURTH access key pair, the worker's, for the document jobs. REQUIRED
     # unless worker.documentJobs is false. Give its identity infra/storage/document-policy.json: it
-    # may only read stored files and write new ones under `stored/`.
+    # may only read stored files and write under `stored/`, where it can also overwrite. The upload
+    # limit, ATTACHMENT_MAX_SIZE_BYTES, is not set by this chart (default 100 MiB); if you set it,
+    # set it on the API and the worker alike.
     name: ""
     accessKeyIdKey: S3_DOCUMENT_ACCESS_KEY_ID
     secretAccessKeyKey: S3_DOCUMENT_SECRET_ACCESS_KEY

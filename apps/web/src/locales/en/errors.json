@@ -52,6 +52,7 @@
     "REVISION_IN_USE": "The drawing already has a revision in progress. Finish or withdraw it first.",
     "REVISION_FILE_REQUIRED": "Attach a file to this revision first.",
     "REVISION_FILE_NOT_READY": "The file has not passed the security check yet. Wait a moment, or upload it again.",
+    "CANONICAL_COPY_RESTART_LIMIT": "This file could not be prepared after several attempts. Upload it again.",
     "REVISION_STATE_INVALID": "This revision is not in the state that step needs. Reload and try again.",
     "RESUBMISSION_ACTIONS_OPEN": "An approved submittal with no open actions is needed before this can be published.",
     "DRAWING_REFERENCE_MISMATCH": "The approved submittal names a different drawing number. Send this sheet in a shop drawing submittal that names its number.",
@@ -141,5 +142,29 @@
     "CONTRACT_TERMINATED": "This contract is over.",
     "CONTRACT_VALUE_NOT_SHOWN": "The value of this contract is not shown to you or your company.",
     "APPOINTMENT_HAS_FOREIGN_CONTRACT_ROLES": "This company still has a role on another employer's contract. Suspend it instead to close its access at once."
+  },
+  "copy": {
+    "SOURCE_UNREADABLE": "The file is not a PDF that can be read. Export it again and upload it.",
+    "SOURCE_DAMAGED": "The file is damaged. Open it in a PDF viewer, use Print and \"Save as PDF\", and upload the new file.",
+    "SOURCE_ENCRYPTED": "The file is protected. Remove its password and restrictions, then upload it.",
+    "SOURCE_UNFLATTENABLE": "The file has comments or fields that only its own program can draw. Use Print and \"Save as PDF\" and upload the new file.",
+    "SOURCE_UNSAFE_CONTENT": "The drawing instructions of the file are faulty, or viewers read them differently, so a stamp could be hidden. Use Print and \"Save as PDF\" and upload the new file.",
+    "SOURCE_UNSUPPORTED_PAGE": "A page of the file is turned by an odd angle or shows none of its sheet. Use Print and \"Save as PDF\" and upload the new file.",
+    "SOURCE_UNKNOWN_CONTENT": "The file holds a kind of content that is not yet supported. Use Print and \"Save as PDF\", upload the new file, and tell support.",
+    "SOURCE_GONE": "The file is no longer available. Upload it again.",
+    "SOURCE_TOO_LARGE": "The file is too large to prepare. Upload it in smaller parts.",
+    "SOURCE_CHANGED": "The stored file does not match what was uploaded. Upload it again and tell support.",
+    "SOURCE_INFECTED": "The virus check found a threat in the file. Upload a clean copy.",
+    "SOURCE_REJECTED": "The file was not accepted. Upload it again.",
+    "INTERRUPTED": "The processing was interrupted. Try again.",
+    "TIME_LIMIT": "The file takes too long to process. Upload it in smaller parts.",
+    "MEMORY_LIMIT": "The file is too large to process. Upload it in smaller parts.",
+    "LEASE_EXPIRED": "Preparing the file stopped before it finished. Try again.",
+    "EFFECT_TIMEOUT": "Preparing the file took too long. Try again, or upload it in smaller parts.",
+    "NOT_CANONICAL": "A stamp was asked for on a file that was not prepared. Contact support.",
+    "OVERLAY_UNUSABLE": "The markup layer could not be read. Contact support.",
+    "PAGE_MISMATCH": "The markup does not match the pages of the file. Contact support.",
+    "FAILED": "The file could not be processed. Try again, then contact support.",
+    "SERVICE_FAULT": "A fault on our side stopped the preparation of the file. It is tried again by itself."
   }
 }

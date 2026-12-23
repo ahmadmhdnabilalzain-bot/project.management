@@ -156,12 +156,16 @@ The worker makes it (consumer `documents.canonical-copy`) while the `document-co
 
 - It needs its own storage identity, `S3_DOCUMENT_ACCESS_KEY_ID` and
   `S3_DOCUMENT_SECRET_ACCESS_KEY` (Helm: `objectStorage.documentCredentialsSecretRef`), with
-  `infra/storage/document-policy.json`: it reads stored files and writes new ones under `stored/`,
-  and lists and deletes nothing. Outside `local` the worker does not start without it.
+  `infra/storage/document-policy.json`: it reads stored files and writes under `stored/`, where it
+  can also overwrite a file that is there, and lists and deletes nothing. Outside `local` the worker does not start without it.
+- `ATTACHMENT_MAX_SIZE_BYTES` (default 100 MiB) is read by the API and the worker: set it on both
+  alike. A worker with the lower limit ends an accepted upload as `SOURCE_TOO_LARGE`.
 - One file at a time per worker. Its child process may take 768 MiB, and `/tmp` holds the file and
   its copy.
 - A job's state and refusal code are in `grt_document_jobs`. A file that stays `queued` after its
-  deliveries ran out is in the dead-letter queue; fix the cause, then replay it.
+  deliveries ran out is in the dead-letter queue; fix the cause, then replay it. The record's module
+  can also ask again (`restartCanonicalCopy`), at most once in five minutes and ten times per
+  file; after that the file has to be uploaded again.
 - Switching `document-control` off leaves queued jobs as they are.
 
 ### What the worker does not run, and why

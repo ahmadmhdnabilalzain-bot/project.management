@@ -141,6 +141,43 @@ describe('whether the copies of some uploads are there', () => {
     });
   });
 
+  it('says why the last attempt did not make a copy that is still awaited', async () => {
+    const file = await upload();
+    await ask(file);
+    await fixture.postgres.adminPool.query(
+      `update grt_document_jobs set failure_code = 'EFFECT_TIMEOUT' where attachment_id = $1`,
+      [file.id],
+    );
+
+    expect(await readiness([file.id])).toEqual({
+      answer: 'working',
+      attachmentIds: [file.id],
+      lastFailures: [{ attachmentId: file.id, failureCode: 'EFFECT_TIMEOUT' }],
+    });
+  });
+
+  it('names no code of the transport or the database, for a job ended or awaited', async () => {
+    const ended = await upload();
+    const awaited = await upload();
+    await ask(ended);
+    await ask(awaited);
+    const holds = (id: string, assignment: string) =>
+      fixture.postgres.adminPool.query(
+        `update grt_document_jobs set ${assignment} where attachment_id = $1`,
+        [id],
+      );
+    await holds(ended.id, `status = 'failed', failure_code = 'JOB_NOT_CLAIMABLE'`);
+    await holds(awaited.id, `failure_code = 'DB_UNAVAILABLE'`);
+
+    expect(await readiness([ended.id])).toEqual({
+      answer: 'refused',
+      refused: [{ attachmentId: ended.id, failureCode: 'FAILED' }],
+    });
+    expect(await readiness([awaited.id])).toMatchObject({
+      lastFailures: [{ attachmentId: awaited.id, failureCode: 'SERVICE_FAULT' }],
+    });
+  });
+
   it('says why a copy was refused, before anything that is still working', async () => {
     const failed = await upload();
     await fail(failed);

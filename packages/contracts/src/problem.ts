@@ -113,6 +113,8 @@ export const PROBLEM_CODES = {
   revisionFileRequired: 'REVISION_FILE_REQUIRED',
   /** 422: the newest file of the revision has not passed the scan. */
   revisionFileNotReady: 'REVISION_FILE_NOT_READY',
+  /** 422: the canonical copy of a file was asked for too often; it has to be uploaded again. */
+  canonicalCopyRestartLimit: 'CANONICAL_COPY_RESTART_LIMIT',
   /** 422: the revision's container does not allow this action. */
   revisionStateInvalid: 'REVISION_STATE_INVALID',
   /** 409: optimistic concurrency, the caller's `If-Match` row version is no longer current (spec 01 R-5, conventions section 5). */

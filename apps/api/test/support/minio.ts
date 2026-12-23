@@ -35,7 +35,7 @@ export interface MinioFixture {
   readonly client: S3Client;
   /** The worker's identity: it may only list and delete. */
   readonly sweeper: Identity;
-  /** The worker's document jobs: they read stored files and write new ones under `stored/`. */
+  /** The worker's document jobs: they read stored files and write under `stored/`. */
   readonly documents: Identity;
   /**
    * The same store with uploads signed by an administrator, standing in for a provider that
