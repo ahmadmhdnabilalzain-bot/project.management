@@ -294,6 +294,13 @@ describe('sending a submittal for review', () => {
       { createIn: () => Promise.reject(new Error('Nothing is created here.')) },
       new IdempotencyService(fixture.database, silent),
       service,
+      {
+        assertMay: () => Promise.reject(new Error('Nothing else is asked here.')),
+        recallIn: () => Promise.reject(new Error('Nothing else is asked here.')),
+        withdrawIn: () => Promise.reject(new Error('Nothing else is asked here.')),
+        startRevisionIn: () => Promise.reject(new Error('Nothing else is asked here.')),
+      },
+      { askAgain: () => Promise.resolve() },
     );
     const request = {
       caller: { tenantId: IDS.tenantA, userId: actor.userId, orgId: actor.organisationId },

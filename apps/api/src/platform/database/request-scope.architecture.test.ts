@@ -65,6 +65,8 @@ const WITH_SCOPE_CALLERS = [
   'modules/document-control/submittals/submittal-draft.service.ts',
   // Files on a revision: tenant and project of the record scope, and the principal's organisation.
   'modules/document-control/submittals/submittal-attachments.ts',
+  // After a refused submit: asks again for queued copies, in the request's own scope.
+  'modules/document-control/submittals/submittal-copy-requests.ts',
   // Drawings: tenant and project of the route and the organisation of the principal.
   'modules/document-control/register/drawing.service.ts',
   // Invitations: the organisation an invitation is for (checked to be a login organisation of the

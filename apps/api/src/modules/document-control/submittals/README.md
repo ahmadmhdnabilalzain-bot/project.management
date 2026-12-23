@@ -29,21 +29,34 @@ its row version above the previous one, so an old `ETag` never matches it.
 | `GET /submittals`                 | `submittal:view`   | Contractor, consultant and client roles | Only rows the company holds a grant on; keyset pages, 50, at most 200 |
 | `GET /submittals/{id}`            | `submittal:view`   | Same                                    | 404 when hidden                                                       |
 | `PATCH /submittals/{id}`          | `submittal:edit`   | Contractor roles                        | Draft revision only, `If-Match`                                       |
-| `POST /submittals/{id}/revisions` | `submittal:create` | Contractor roles                        | After A, B, C or D                                                    |
-| `POST /submittals/{id}:submit`    | `submittal:submit` | Contractor roles                        | `If-Match`, idempotency key, guards below                             |
-| `POST /submittals/{id}:recall`    | `submittal:submit` | The submitter                           | No decision recorded yet                                              |
-| `POST /submittals/{id}:withdraw`  | `submittal:close`  | Contractor roles                        | Draft or returned or rejected                                         |
+| `POST /submittals/{id}/revisions` | `submittal:create` | Contractor roles                        | After C or D, `If-Match`, idempotency key                             |
+| `POST /submittals/{id}/submit`    | `submittal:submit` | Contractor roles                        | `If-Match`, idempotency key, guards below                             |
+| `POST /submittals/{id}/recall`    | `submittal:submit` | Whoever sent it                         | No decision recorded yet, `If-Match`, idempotency key                 |
+| `POST /submittals/{id}/withdraw`  | `submittal:close`  | Project manager                         | Draft, returned or rejected, `If-Match`, idempotency key              |
 
 Review decisions use the engine's decision route (P-ENG2 2a); this slice adds no route for them.
 
-Built so far: create, edit, read, the register, naming and removing files, and submit of a first
-revision. Revisions beyond the first, recall and withdraw are not served yet.
+Not built yet: a new revision after A or B. It waits for the review actions (M02-5a), because a
+draft opened after an approval can be neither withdrawn nor, without a discard, thrown away.
 
 ## States
 
 `draft` → `submitted` → `in_review` → `approved` | `approved_with_comments` | `returned` (C) |
-`rejected` (D). `in_review` → `withdrawn` by recall. `returned`, `rejected` and both approved states
-→ `draft` by a new revision. `draft`, `returned`, `rejected` → `withdrawn`.
+`rejected` (D). `in_review` → `draft` by recall, the same revision. `returned` and `rejected` →
+`draft` by a new revision. `draft`, `returned`, `rejected` → `withdrawn`.
+
+## After the answer
+
+- **New revision.** A new draft with the fields of the one before and no files. Its row version is
+  above the old one's. Only its own company holds it, so every other company's answer stays the
+  same byte for byte until it is sent. After a return the submit calls `resubmit` (the next cycle
+  of the same instance).
+- **Recall.** The engine closes the instance and the module returns the revision to draft. The next
+  submit starts a new instance that follows the closed one. The number stays.
+- **Withdrawal.** A chain waiting for a resubmission is closed: by its author as their own act,
+  otherwise through `systemWithdraw` (`cancelled`), with `submittal.withdraw` in the audit chain
+  naming the person. A draft of a next revision is discarded.
+- **`actions`** lists exactly what the caller may do now (`domain/submittal-actions.ts`).
 
 While any step of the chain is open the state stays `in_review` and nothing says work may proceed.
 C and D need a comment.
@@ -53,9 +66,17 @@ C and D need a comment.
 The submittal row and its revision are locked before the draft is read, so nothing an edit or a
 file change does meanwhile goes to review unseen. Then: the fields of the kind (`400
 VALIDATION_FAILED`, each one in `errors[]`; a shop drawing has exactly one primary file,
-`files.primary`), all files scanned clean and named, and a reviewer for
+`files.primary`), all files scanned clean and named, a sheet of the register that already names
+this revision carries its drawing number (`DRAWING_REFERENCE_MISMATCH`), every uploaded PDF has its
+canonical copy (`SUBMITTAL_COPY_NOT_READY`, `SUBMITTAL_COPY_REFUSED`), and a reviewer for
 every step (`SUBMITTAL_NO_REVIEWER`). In the same transaction: the number (first submit), the engine,
 the step rows and grants, audit.
+
+A `SUBMITTAL_COPY_NOT_READY` refusal asks again for copies that stayed queued (at most once in five
+minutes, ten times per file). A file uploaded before this slice has no job: upload it again.
+
+The consultant's step is due 14 calendar days after it opens. It reminds at 80% and is then marked
+overdue. Nothing is decided by a date.
 
 ## Who reviews
 
