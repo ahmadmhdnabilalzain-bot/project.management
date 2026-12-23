@@ -2,6 +2,12 @@ import type { AuthAuditEvent } from '../ports/auth-audit.port.js';
 import { endProviderSession } from './provider-logout.js';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { PROBLEM_CODES, type LoginFailedCode } from '@pm/contracts';
+import {
+  type InvitationAcceptance,
+  type InvitationRef,
+  isInvitationRefusal,
+} from '../../../platform/auth/invitation.js';
+import { createVerifiedSignIn } from '../../../platform/auth/verified-sign-in.js';
 import { DomainError } from '../../../platform/errors/domain-error.js';
 import type { AuthConfig } from '../../../config/index.js';
 import type { Database } from '../../../platform/database/database.js';
@@ -37,7 +43,7 @@ import { RateLimitedError } from './rate-limiter.js';
 import type { ActiveSession } from './session-access.service.js';
 import type { SessionService } from './session.service.js';
 import { raiseSession, type RaiseOutcome } from './session-raise.js';
-import { keptAcrossStepUp, unmetStepUp } from './step-up-rules.js';
+import { isNewAuthentication, keptAcrossStepUp, unmetStepUp } from './step-up-rules.js';
 
 /**
  * Pending-login cap per address (ADR-0011 D11). A site office of about 100 people shares one
@@ -94,6 +100,7 @@ export class AuthFlowService {
       readonly identities: IdentityRepository;
       readonly database: Database;
       readonly audit: AuthAuditService;
+      readonly invitations: InvitationAcceptance;
       readonly config: AuthConfig;
       readonly log: {
         warn(fields: Record<string, unknown>, message: string): void;
@@ -119,6 +126,8 @@ export class AuthFlowService {
       currentSessionId?: string | undefined;
       /** Raises an active session to a level: the same person authenticates again. */
       stepUp?: { readonly acr: AcrLevel; readonly session: ActiveSession } | undefined;
+      /** The invitation this sign-in accepts. */
+      invitation?: InvitationRef | undefined;
     },
     caller: CallerContext,
   ): Promise<LoginStart> {
@@ -160,6 +169,7 @@ export class AuthFlowService {
           ...(input.currentSessionId === undefined || input.currentSessionId === ''
             ? {}
             : { replaces: sessionHash(input.currentSessionId) }),
+          ...(input.invitation === undefined ? {} : { invitation: input.invitation }),
           ...(input.stepUp === undefined
             ? {}
             : {
@@ -186,7 +196,9 @@ export class AuthFlowService {
         nonce,
         codeChallenge: createHash('sha256').update(codeVerifier).digest('base64url'),
         redirectUri: this.redirectUri,
+        askAddress: input.invitation !== undefined,
         reauthenticate: input.stepUp === undefined ? undefined : { acr: input.stepUp.acr },
+        forceLogin: input.invitation !== undefined,
       }),
       txCookie: { name: txCookieName(sha256Hex(state)), value: txId },
     };
@@ -235,12 +247,13 @@ export class AuthFlowService {
       code: LoginFailedCode,
       cookieName: string | null,
       why?: string,
+      reason?: string,
     ): Promise<CallbackResult> => {
       await this.deps.audit.record({
         name: 'auth.login.failure',
         ipHash: caller.ipHash,
         requestId: caller.requestId,
-        detail: { code },
+        detail: { code, ...(reason === undefined ? {} : { reason }) },
       });
       if (why !== undefined) {
         this.deps.log.warn({ code, why }, 'Login callback failed');
@@ -313,7 +326,11 @@ export class AuthFlowService {
         return stepUp !== undefined;
       });
     };
-    const refuse = async (refusal: LoginFailedCode, why?: string): Promise<CallbackResult> => {
+    const refuse = async (
+      refusal: LoginFailedCode,
+      why?: string,
+      reason?: string,
+    ): Promise<CallbackResult> => {
       if (
         issuedRefreshToken !== undefined &&
         !(await inUse()) &&
@@ -324,7 +341,7 @@ export class AuthFlowService {
           'Identity provider session of a refused sign-in could not be ended',
         );
       }
-      return fail(refusal, cookieName, why);
+      return fail(refusal, cookieName, why, reason);
     };
     let raised: SessionRecord | null = null;
     const recordStepUpFailure = (): Promise<void> =>
@@ -362,6 +379,22 @@ export class AuthFlowService {
       const claims = await this.deps.oidc.verifyIdToken(tokens.idToken, { nonce: tx.data.nonce });
       issuedFor = { iss: claims.iss, sub: claims.sub, kcSid: claims.sid };
 
+      const { invitation } = tx.data;
+      if (invitation !== undefined) {
+        const leeway = this.deps.config.clockLeewaySeconds;
+        const started = { startedAtMs: tx.data.createdAt, leewaySeconds: leeway };
+        // Asked for with `prompt=login`: a remembered session must not accept for someone else.
+        if (!isNewAuthentication(claims, started)) {
+          throw await this.deps.invitations.refuseSignIn(invitation, 'authentication_not_new');
+        }
+        const signIn = createVerifiedSignIn({
+          issuer: claims.iss,
+          subject: claims.sub,
+          verifiedAddress: claims.verifiedEmail,
+        });
+        await this.deps.invitations.acceptInvitation(signIn, invitation);
+      }
+
       const identity = await this.deps.identities.findIdentityId(claims.iss, claims.sub);
       const tenants = identity === null ? [] : await this.deps.identities.tenantsFor(identity);
       if (stepUp !== undefined) {
@@ -380,7 +413,9 @@ export class AuthFlowService {
       if (identity === null || tenants.length === 0) {
         return await refuse('IDENTITY_NOT_LINKED');
       }
-      const activeTenantId = tenants.length === 1 ? (tenants[0] ?? null) : null;
+      // A person who just accepted an invitation lands in the tenant that invited them.
+      const activeTenantId =
+        invitation?.tenantId ?? (tenants.length === 1 ? (tenants[0] ?? null) : null);
       const userId =
         activeTenantId === null
           ? null
@@ -498,6 +533,9 @@ export class AuthFlowService {
       }
       return { ok: true, redirectTo: tx.data.returnTo, sessionId, txCookieName: cookieName };
     } catch (failure) {
+      if (isInvitationRefusal(failure)) {
+        return refuse('INVITATION_INVALID', undefined, failure.refusalReason);
+      }
       if (failure instanceof TokenExchangeError) {
         return broken('TOKEN_EXCHANGE_FAILED', failure.message);
       }

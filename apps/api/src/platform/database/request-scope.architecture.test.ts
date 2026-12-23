@@ -61,6 +61,11 @@ const WITH_SCOPE_CALLERS = [
   'modules/document-control/submittals/submittal-attachments.ts',
   // Drawings: tenant and project of the route and the organisation of the principal.
   'modules/document-control/register/drawing.service.ts',
+  // Invitations: the organisation an invitation is for (checked to be a login organisation of the
+  // tenant) or, when one is accepted, the one stored on the live invitation. It reaches that
+  // organisation's person data key. No route gives the first value yet: the one that does must
+  // authorise it.
+  'modules/tenancy/services/user.service.ts',
   // One person's feed: binds the principal's organisation and own user key (see below).
   'modules/platform/notifications/feed/notification-feed.ts',
   // Demo provisioning binds the demo project and the main contractor, nothing from a request.
@@ -166,6 +171,8 @@ const PARTY_BINDING_FILES = [
   // Binds the organisation of the authenticated principal, never one from the request. The
   // controller hands the same scope to the idempotency service.
   'modules/roster/roster.service.ts',
+  // Invitations: see the reason in the list of scoped transactions above.
+  'modules/tenancy/services/user.service.ts',
   // The drawing resolvers bind the principal's organisation to read the drawing they decide on.
   'modules/document-control/register/drawing.resource.ts',
   // The demo drawings: the holder of each sheet, derived from the participant rows.

@@ -287,6 +287,7 @@ An instrument is created only through the typed factory with the attributes belo
 | `pm.tenant.requests`, `pm.tenant.rate_limited` | `pm.tenant.bucket` | 16 |
 | `pm.rate_limit.rejections` | `pm.route.class` | 4 |
 | `pm.auth.failures` | none | 1 |
+| `pm.auth.invitation.refused` (added 2026-12-23 for invitation acceptance) | `pm.invitation.refusal` (the closed list of refusal reasons in the code) | 15 |
 | `pm.jobs.run.duration` (recurring jobs of the worker, ADR-0013 Amendment 3) | `pm.job`, `pm.job.outcome` | jobs times 4 |
 | `pm.auth.refresh` (added 2026-12-22 for ADR-0011 D5) | `pm.refresh.result` (`ok`, `invalid_grant`, `unavailable`) | 3 |
 | `pm.attachments.orphan_sweep.objects` | `pm.sweep.outcome` | 3 |

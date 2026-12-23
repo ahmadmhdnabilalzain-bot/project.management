@@ -1,4 +1,5 @@
 import { EVENT_CONTRACTS } from '@pm/contracts';
+import { INVITATION_REFUSALS } from '../../auth/invitation.js';
 import { isRouteTemplate } from '../span-name.js';
 import { isRegisteredConsumerName } from '../../events/consumers/consumer-names.js';
 import { isDeclaredJobName } from '../../jobs/job-names.js';
@@ -97,6 +98,7 @@ export const CLOSED_VALUES = {
   'pm.sweep.outcome': SWEEP_OUTCOMES,
   'pm.job.outcome': JOB_OUTCOMES,
   'pm.refresh.result': REFRESH_RESULTS,
+  'pm.invitation.refusal': INVITATION_REFUSALS,
   'db.system.name': ['postgresql'],
   'db.operation.name': DB_OPERATIONS,
   'db.client.connection.state': DB_CONNECTION_STATES,
