@@ -46,6 +46,7 @@ const submittal = (change: Partial<Submittal> = {}): Submittal => ({
   handlerUserId: ID,
   createdBy: ID,
   contributorIds: [],
+  reviewSheets: [],
   reviewSteps: [],
   rowVersion: 1,
   createdAt: AT,

@@ -1,3 +1,4 @@
+import { SUBMITTAL_STATES } from '@pm/contracts';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -11,6 +12,7 @@ import { DraftDialog } from './draft-dialog';
 import { SUBMITTAL_PERMISSIONS } from './permissions';
 import { RECORD_PATH, WaitingQueue } from './register-queue';
 import { RegisterTable } from './register-table';
+import { useNameList } from './submittal-text';
 import { readView, type RegisterView } from './register-view';
 import { useSubmittalRegister } from './submittal-queries';
 import { oldestFirst } from './timing';
@@ -93,6 +95,7 @@ export function RegisterPage() {
           }}
         />
       </div>
+      {!isQueue && view.state !== undefined && <StateFilter view={view} state={view.state} />}
       {register.error && (
         <ErrorState
           title={t('submittals.errorTitle')}
@@ -156,6 +159,29 @@ export function RegisterPage() {
         }}
       />
     </>
+  );
+}
+
+/** Says which states the list is narrowed to, and gives the way back to all of them. */
+function StateFilter({ view, state }: { readonly view: RegisterView; readonly state: string }) {
+  const { t } = useTranslation('document-control');
+  const list = useNameList();
+  const names = state.split(',').flatMap((one) => {
+    const known = SUBMITTAL_STATES.find((candidate) => candidate === one);
+    return known ? [t(`submittals.state.${known}`)] : [];
+  });
+  return (
+    <p className="mb-4 flex flex-wrap items-center gap-x-4 rounded-card border border-accent-line bg-accent-soft px-4">
+      <span>{t('submittals.onlyState', { states: list(names) })}</span>
+      <Link
+        to="."
+        search={{ view: 'all', ...(view.q === undefined ? {} : { q: view.q }) }}
+        replace
+        className="inline-flex min-h-11 items-center font-medium text-accent-text underline underline-offset-4"
+      >
+        {t('submittals.everyState')}
+      </Link>
+    </p>
   );
 }
 

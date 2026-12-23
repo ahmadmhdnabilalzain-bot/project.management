@@ -77,7 +77,7 @@ function presentation(row: Readable, projectId: string, locale: 'en' | 'ar'): Re
     title,
     status: row.state,
     dueDate: dueOf(row),
-    deepLink: `/projects/${projectId}/submittals/${row.id}`,
+    deepLink: `/projects/${projectId}/document-control/submittals/${row.id}`,
   };
 }
 

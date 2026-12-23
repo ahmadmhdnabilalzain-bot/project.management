@@ -421,6 +421,8 @@
       "left_many": "بقي {{count}} يومًا",
       "left_other": "بقي {{count}} يوم",
       "sendAgainBy": "تُعاد بحلول {{date}}"
-    }
+    },
+    "onlyState": "المعروض فقط: {{states}}",
+    "everyState": "عرض كل الحالات"
   }
 }

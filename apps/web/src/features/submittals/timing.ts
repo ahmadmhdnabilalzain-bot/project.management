@@ -10,6 +10,8 @@ export interface Waiting {
   readonly due: string | null;
   /** Days past the due time, a started day counted as one; zero when not late. */
   readonly lateDays: number;
+  /** Days until the due time, a started day counted as one; zero when late or without one. */
+  readonly leftDays: number;
 }
 
 const earliest = (times: readonly (string | null)[]): string | null =>
@@ -36,6 +38,7 @@ export function waitingOf(
     days: Math.max(0, Math.floor((now.getTime() - new Date(since).getTime()) / DAY_MS)),
     due,
     lateDays: past > 0 ? Math.ceil(past / DAY_MS) : 0,
+    leftDays: past < 0 ? Math.ceil(-past / DAY_MS) : 0,
   };
 }
 

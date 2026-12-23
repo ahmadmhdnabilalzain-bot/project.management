@@ -7,6 +7,7 @@ import type { PrincipalRequest } from '../../../platform/authz/request-principal
 import { createStub } from '../../../../test/support/create-stub.js';
 import type { SubmittalCommands } from './submittal.commands.js';
 import { SubmittalController } from './submittal.controller.js';
+import type { SubmittalDocumentRequests } from './submittal-document-requests.js';
 import type { SubmittalDraftService } from './submittal-draft.service.js';
 import type { SubmittalFileService } from './submittal-file.service.js';
 import type { SubmittalSignatureService } from './submittal-signature.service.js';
@@ -36,6 +37,7 @@ async function list(nextCursor: string | null) {
     createStub<SubmittalCommands>({}),
     createStub<SubmittalFileService>({}),
     createStub<CursorSigner>({ encode: () => nextCursor ?? '' }),
+    createStub<SubmittalDocumentRequests>({}),
     createStub<SubmittalSignatureService>({}),
   );
   await controller.list(request, createStub<FastifyReply>({ header }), PROJECT, {
@@ -78,6 +80,7 @@ describe('a cursor of the submittal register', () => {
     createStub<SubmittalCommands>({}),
     createStub<SubmittalFileService>({}),
     signer,
+    createStub<SubmittalDocumentRequests>({}),
     createStub<SubmittalSignatureService>({}),
   );
   const read = (projectId: string, query: Partial<ListSubmittalsQuery>) =>

@@ -39,13 +39,15 @@ describe('project front page', () => {
 
   it('shows_the_code_the_role_and_only_the_sections_the_server_grants', async () => {
     await renderApp({ path, permissions: [QUALITY_PERMISSIONS.viewInspections] });
-    const sections = await screen.findByRole('region', { name: 'Sections' });
+    const nav = await screen.findByRole('navigation', { name: 'Main navigation' });
 
-    expect(within(sections).getByRole('link', { name: /Quality/ })).toHaveAttribute(
+    expect(await within(nav).findByRole('link', { name: 'Quality' })).toHaveAttribute(
       'href',
       `${path}/quality`,
     );
-    expect(within(sections).queryByRole('link', { name: /Drawings/ })).toBeNull();
+    expect(within(nav).queryByRole('link', { name: /Drawings/ })).toBeNull();
+    // The page does not repeat the menu.
+    expect(within(screen.getByRole('main')).queryByRole('link', { name: /Quality/ })).toBeNull();
     expect(screen.getByRole('main')).toHaveTextContent(TEST_PROJECT.code ?? '');
     expect(screen.getByRole('main')).toHaveTextContent('Main contractor');
     expect(screen.getByRole('main')).toHaveTextContent('Gulf Build');
@@ -64,8 +66,8 @@ describe('project front page', () => {
       language: 'ar',
       permissions: [QUALITY_PERMISSIONS.viewInspections, DOCUMENT_CONTROL_PERMISSIONS.viewRegister],
     });
-    const sections = await screen.findByRole('region', { name: 'الأقسام' });
-    expect(within(sections).getAllByRole('link')).toHaveLength(2);
+    const nav = await screen.findByRole('navigation', { name: 'التنقل الرئيسي' });
+    expect(await within(nav).findAllByRole('link', { name: /المخططات|الجودة/ })).toHaveLength(2);
     expect(screen.getByRole('main')).toHaveTextContent('المقاول الرئيسي');
   });
 });

@@ -1,5 +1,11 @@
-import { type AnyColumn, type SQL, sql } from 'drizzle-orm';
+import { and, type AnyColumn, eq, inArray, type SQL, sql } from 'drizzle-orm';
 import type { WorkflowStepStatus } from '@pm/contracts';
+import {
+  grtAttachments,
+  grtDocumentJobs,
+  grtDocumentRenderJobs,
+  organisations,
+} from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import {
   flattenSteps,
@@ -7,8 +13,9 @@ import {
   TemplateRepository,
   type StepDefinition,
 } from '../../platform/workflow/index.js';
-import type { ReviewStepRecord } from './domain/review-view.js';
-import { submittalReviewSteps } from './submittal.schema.js';
+import type { ReviewSheetRecord, ReviewStepRecord } from './domain/review-view.js';
+import type { SubmittalState } from './domain/submittal-state.js';
+import { SUBMITTAL_REVISION_RECORD_TYPE, submittalReviewSteps } from './submittal.schema.js';
 
 export interface OpenedReviewStep {
   readonly tenantId: string;
@@ -93,6 +100,72 @@ export class SubmittalReviewRepository {
       .where(sql`${submittalReviewSteps.workflowStepId} = ${stepId}`)
       .returning({ id: submittalReviewSteps.id });
     if (updated.length !== 1) throw new Error(`No review step of a submittal for step ${stepId}.`);
+  }
+
+  /** The documents made for decisions on these revisions, with the step each reports, by revision. */
+  async sheetsOf(
+    tx: TenantTransaction,
+    revisions: readonly {
+      readonly id: string;
+      readonly revisionNo: number;
+      readonly state: SubmittalState;
+    }[],
+  ): Promise<Map<string, ReviewSheetRecord[]>> {
+    if (revisions.length === 0) return new Map();
+    const rows = await tx
+      .select({
+        revisionId: grtDocumentRenderJobs.recordId,
+        stepId: grtDocumentRenderJobs.causeStepId,
+        template: grtDocumentRenderJobs.template,
+        /** The uploaded file whose canonical copy the document is drawn on. */
+        sourceAttachmentId: grtDocumentJobs.attachmentId,
+        jobStatus: grtDocumentRenderJobs.status,
+        jobId: grtDocumentRenderJobs.id,
+        requestedOrgId: grtDocumentRenderJobs.requestedOrgId,
+        requests: grtDocumentRenderJobs.requests,
+        requestedAt: grtDocumentRenderJobs.requestedAt,
+        attachmentId: grtDocumentRenderJobs.resultAttachmentId,
+        filename: grtAttachments.originalFilename,
+        stepKey: submittalReviewSteps.stepKey,
+        stageIndex: submittalReviewSteps.stageIndex,
+        organisationId: submittalReviewSteps.organisationId,
+        organisationName: organisations.legalNameEn,
+      })
+      .from(grtDocumentRenderJobs)
+      .innerJoin(
+        submittalReviewSteps,
+        eq(submittalReviewSteps.workflowStepId, grtDocumentRenderJobs.causeStepId),
+      )
+      .innerJoin(organisations, eq(organisations.id, submittalReviewSteps.organisationId))
+      .leftJoin(grtAttachments, eq(grtAttachments.id, grtDocumentRenderJobs.resultAttachmentId))
+      .leftJoin(
+        grtDocumentJobs,
+        eq(grtDocumentJobs.resultAttachmentId, grtDocumentRenderJobs.sourceAttachmentId),
+      )
+      .where(
+        and(
+          eq(grtDocumentRenderJobs.recordType, SUBMITTAL_REVISION_RECORD_TYPE),
+          inArray(
+            grtDocumentRenderJobs.recordId,
+            revisions.map((revision) => revision.id),
+          ),
+        ),
+      )
+      .orderBy(grtDocumentRenderJobs.createdAt, grtDocumentRenderJobs.id);
+    const byId = new Map(revisions.map((revision) => [revision.id, revision]));
+    const rounds = await this.roundsOf(tx, [...new Set(rows.map((row) => row.revisionId))]);
+    const sheets = rows.map(({ attachmentId, filename, ...row }) => {
+      const revision = byId.get(row.revisionId);
+      if (revision === undefined) throw new Error(`Sheet of an unread revision ${row.revisionId}.`);
+      return {
+        ...row,
+        revisionNo: revision.revisionNo,
+        revisionState: revision.state,
+        round: rounds.get(row.revisionId) ?? [],
+        file: attachmentId === null || filename === null ? null : { attachmentId, filename },
+      };
+    });
+    return Map.groupBy(sheets, (sheet) => sheet.revisionId);
   }
 
   /** The opened steps of each revision's current round, in the order of the chain. */

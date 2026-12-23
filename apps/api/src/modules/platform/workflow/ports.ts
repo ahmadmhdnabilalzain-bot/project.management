@@ -1,5 +1,5 @@
 import type { ResourceContext } from '@pm/policy';
-import type { WorkflowRecordClass, WorkflowDecisionOutcome } from '@pm/contracts';
+import type { WorkflowRecordClass, ReviewDrafts, WorkflowDecisionOutcome } from '@pm/contracts';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type {
   AssigneeContext,
@@ -82,6 +82,14 @@ export interface StepCancelledContext extends StepHookContext {
   readonly opened: boolean;
 }
 
+/** What a person's decision request says it was shown of the unfinished work it will close. */
+export interface DraftsSeenContext {
+  readonly record: RecordRef;
+  readonly stepId: string;
+  /** Undefined when the request names none. */
+  readonly seen: ReviewDrafts | undefined;
+}
+
 /** A cycle ended in a return: the record waits for its author. */
 export interface DecisionTerms {
   readonly instanceId: string;
@@ -145,6 +153,11 @@ export interface WorkflowModulePort {
    */
   onStepOpened?(tx: TenantTransaction, context: StepHookContext): Promise<void>;
   onStepDecided?(tx: TenantTransaction, context: StepHookContext): Promise<void>;
+  /**
+   * Asked under the engine's locks before a person's decision is signed or recorded. Throws when
+   * the decision would close drafts its maker did not see.
+   */
+  assertDraftsSeen?(tx: TenantTransaction, context: DraftsSeenContext): Promise<void>;
   /** A recall, a withdrawal or a group already decided: revoke what `onStepOpened` granted. */
   onStepCancelled?(tx: TenantTransaction, context: StepCancelledContext): Promise<void>;
   /** Nobody may take the step, so it did not open and no grant exists for it. */

@@ -397,6 +397,8 @@
       "left_one": "{{count}} day left",
       "left_other": "{{count}} days left",
       "sendAgainBy": "Send again by {{date}}"
-    }
+    },
+    "onlyState": "Showing only: {{states}}",
+    "everyState": "Show every state"
   }
 }
