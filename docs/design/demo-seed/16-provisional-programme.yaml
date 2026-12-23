@@ -21,71 +21,574 @@ provisional_programme:
     approved_day: -477
     data_day: 0
   activities:
+    - id: 'bla-024'
+      wbs_code: 'SUB.01'
+      work_package: 'wp-substructure'
+      name: 'Site mobilisation and temporary services'
+      name_ar: 'تجهيز الموقع والخدمات المؤقتة'
+      floor: 'ALL'
+      trade: 'enabling'
+      weight_pct: 3
+      planned_start_day: -380
+      planned_finish_day: -362
+      actual_start_day: -380
+      actual_finish_day: -362
+      progress_pct: 100
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors: []
+    - id: 'bla-025'
+      wbs_code: 'SUB.02'
+      work_package: 'wp-substructure'
+      name: 'Shoring and capping beam'
+      name_ar: 'أعمال سند الحفر وجسر التغطية'
+      floor: 'B1'
+      trade: 'enabling'
+      weight_pct: 8
+      planned_start_day: -375
+      planned_finish_day: -345
+      actual_start_day: -374
+      actual_finish_day: -344
+      progress_pct: 100
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-024', type: 'SS', lag_days: 5 }
+    - id: 'bla-026'
+      wbs_code: 'SUB.03'
+      work_package: 'wp-substructure'
+      name: 'Bulk excavation to formation level'
+      name_ar: 'الحفر العام حتى منسوب التأسيس'
+      floor: 'B1'
+      trade: 'enabling'
+      weight_pct: 7
+      planned_start_day: -364
+      planned_finish_day: -332
+      actual_start_day: -362
+      actual_finish_day: -330
+      progress_pct: 100
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-025', type: 'SS', lag_days: 7 }
+    - id: 'bla-027'
+      wbs_code: 'SUB.04'
+      work_package: 'wp-substructure'
+      name: 'Dewatering system'
+      name_ar: 'نظام نزح المياه الجوفية'
+      floor: 'B1'
+      trade: 'enabling'
+      weight_pct: 2
+      planned_start_day: -362
+      planned_finish_day: -352
+      actual_start_day: -361
+      actual_finish_day: -351
+      progress_pct: 100
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-024', type: 'SS', lag_days: 7 }
     - id: 'bla-001'
-      wbs_code: 'SUB.10'
+      wbs_code: 'SUB.05'
       work_package: 'wp-substructure'
       name: 'Bored piling'
-      weight_pct: 40
-      planned_start_day: -380
+      name_ar: 'أعمال الخوازيق المحفورة'
+      floor: 'B1'
+      trade: 'piling'
+      weight_pct: 26
+      planned_start_day: -354
+      planned_finish_day: -304
+      actual_start_day: -352
+      actual_finish_day: -302
+      progress_pct: 100
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors: []
+    - id: 'bla-028'
+      wbs_code: 'SUB.06'
+      work_package: 'wp-substructure'
+      name: 'Pile integrity and load tests'
+      name_ar: 'اختبارات سلامة وتحميل الخوازيق'
+      floor: 'B1'
+      trade: 'piling'
+      weight_pct: 4
+      planned_start_day: -303
       planned_finish_day: -294
-      actual_start_day: -378
+      actual_start_day: -305
       actual_finish_day: -296
       progress_pct: 100
       responsible_company: 'gc-ironbark'
       milestone: 'ms-excavation'
-    - id: 'bla-002'
-      wbs_code: 'SUB.20'
+      predecessors:
+        - { activity: 'bla-001', type: 'FS', lag_days: 0 }
+    - id: 'bla-029'
+      wbs_code: 'SUB.07'
       work_package: 'wp-substructure'
-      name: 'Basement raft and walls'
-      weight_pct: 60
-      planned_start_day: -330
-      planned_finish_day: -250
-      actual_start_day: -326
-      actual_finish_day: -246
+      name: 'Pile caps and ground beams'
+      name_ar: 'قبعات الخوازيق والجسور الأرضية'
+      floor: 'B1'
+      trade: 'concrete'
+      weight_pct: 9
+      planned_start_day: -293
+      planned_finish_day: -278
+      actual_start_day: -291
+      actual_finish_day: -276
       progress_pct: 100
       responsible_company: 'gc-ironbark'
       milestone: null
+      predecessors:
+        - { activity: 'bla-028', type: 'FS', lag_days: 0 }
+    - id: 'bla-030'
+      wbs_code: 'SUB.08'
+      work_package: 'wp-substructure'
+      name: 'Raft waterproofing membrane'
+      name_ar: 'عزل اللبشة ضد المياه'
+      floor: 'B1'
+      trade: 'waterproofing'
+      weight_pct: 4
+      planned_start_day: -290
+      planned_finish_day: -280
+      actual_start_day: -288
+      actual_finish_day: -278
+      progress_pct: 100
+      responsible_company: 'dom-tidemark-wp'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-028', type: 'FS', lag_days: 0 }
+    - id: 'bla-031'
+      wbs_code: 'SUB.09'
+      work_package: 'wp-substructure'
+      name: 'Basement raft'
+      name_ar: 'لبشة السرداب'
+      floor: 'B1'
+      trade: 'concrete'
+      weight_pct: 15
+      planned_start_day: -277
+      planned_finish_day: -262
+      actual_start_day: -275
+      actual_finish_day: -260
+      progress_pct: 100
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-029', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-030', type: 'FS', lag_days: 0 }
+    - id: 'bla-002'
+      wbs_code: 'SUB.10'
+      work_package: 'wp-substructure'
+      name: 'Basement retaining walls and columns'
+      name_ar: 'الجدران الاستنادية وأعمدة السرداب'
+      floor: 'B1'
+      trade: 'concrete'
+      weight_pct: 12
+      planned_start_day: -262
+      planned_finish_day: -250
+      actual_start_day: -260
+      actual_finish_day: -248
+      progress_pct: 100
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-031', type: 'SS', lag_days: 7 }
+    - id: 'bla-032'
+      wbs_code: 'SUB.11'
+      work_package: 'wp-substructure'
+      name: 'Retaining wall waterproofing and protection board'
+      name_ar: 'عزل الجدران الاستنادية وألواح الحماية'
+      floor: 'B1'
+      trade: 'waterproofing'
+      weight_pct: 5
+      planned_start_day: -250
+      planned_finish_day: -240
+      actual_start_day: -248
+      actual_finish_day: -238
+      progress_pct: 100
+      responsible_company: 'dom-tidemark-wp'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-002', type: 'SS', lag_days: 7 }
+    - id: 'bla-033'
+      wbs_code: 'SUB.12'
+      work_package: 'wp-substructure'
+      name: 'Backfilling and compaction'
+      name_ar: 'الردم والدمك'
+      floor: 'B1'
+      trade: 'enabling'
+      weight_pct: 5
+      planned_start_day: -240
+      planned_finish_day: -226
+      actual_start_day: -238
+      actual_finish_day: -224
+      progress_pct: 100
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-032', type: 'SS', lag_days: 7 }
+    - id: 'bla-034'
+      wbs_code: 'SUP.01'
+      work_package: 'wp-superstructure'
+      name: 'Ground floor slab'
+      name_ar: 'بلاطة الدور الأرضي'
+      floor: 'GF'
+      trade: 'concrete'
+      weight_pct: 5.99
+      planned_start_day: -249
+      planned_finish_day: -228
+      actual_start_day: -247
+      actual_finish_day: -226
+      progress_pct: 100
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-002', type: 'FS', lag_days: 0 }
     - id: 'bla-003'
-      wbs_code: 'SUP.10'
+      wbs_code: 'SUP.02'
       work_package: 'wp-superstructure'
       name: 'Podium slab'
-      weight_pct: 30
-      planned_start_day: -300
+      name_ar: 'بلاطة البوديوم'
+      floor: 'P1'
+      trade: 'concrete'
+      weight_pct: 9.98
+      planned_start_day: -227
       planned_finish_day: -188
-      actual_start_day: -296
+      actual_start_day: -226
       actual_finish_day: -185
       progress_pct: 100
       responsible_company: 'gc-ironbark'
       milestone: 'ms-podium'
-    - id: 'bla-004'
-      wbs_code: 'SUP.20'
+      predecessors:
+        - { activity: 'bla-034', type: 'FS', lag_days: 0 }
+    - id: 'bla-044'
+      wbs_code: 'SUP.03'
       work_package: 'wp-superstructure'
-      name: 'Tower frame, L1 to L10'
-      weight_pct: 50
+      name: 'Stairs and ramps, podium car park'
+      name_ar: 'السلالم والمنحدرات في مواقف البوديوم'
+      floor: 'P1'
+      trade: 'concrete'
+      weight_pct: 2.99
       planned_start_day: -200
+      planned_finish_day: -165
+      actual_start_day: -198
+      actual_finish_day: -163
+      progress_pct: 100
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-034', type: 'FS', lag_days: 0 }
+    - id: 'bla-035'
+      wbs_code: 'SUP.04'
+      work_package: 'wp-superstructure'
+      name: 'Slab, columns and core walls, L1'
+      name_ar: 'البلاطة والأعمدة وجدران النواة، الدور 1'
+      floor: 'L1'
+      trade: 'concrete'
+      weight_pct: 4.99
+      planned_start_day: -187
+      planned_finish_day: -173
+      actual_start_day: -185
+      actual_finish_day: -171
+      progress_pct: 100
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-003', type: 'FS', lag_days: 0 }
+    - id: 'bla-047'
+      wbs_code: 'SUP.05'
+      work_package: 'wp-superstructure'
+      name: 'Podium edge walls and planters'
+      name_ar: 'جدران حواف البوديوم وأحواض الزرع'
+      floor: 'P1'
+      trade: 'concrete'
+      weight_pct: 2.07
+      planned_start_day: -180
+      planned_finish_day: -140
+      actual_start_day: -178
+      actual_finish_day: -138
+      progress_pct: 100
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-003', type: 'FS', lag_days: 0 }
+    - id: 'bla-036'
+      wbs_code: 'SUP.06'
+      work_package: 'wp-superstructure'
+      name: 'Slab, columns and core walls, L2'
+      name_ar: 'البلاطة والأعمدة وجدران النواة، الدور 2'
+      floor: 'L2'
+      trade: 'concrete'
+      weight_pct: 4.99
+      planned_start_day: -172
+      planned_finish_day: -158
+      actual_start_day: -170
+      actual_finish_day: -156
+      progress_pct: 100
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-035', type: 'FS', lag_days: 0 }
+    - id: 'bla-037'
+      wbs_code: 'SUP.07'
+      work_package: 'wp-superstructure'
+      name: 'Slab, columns and core walls, L3'
+      name_ar: 'البلاطة والأعمدة وجدران النواة، الدور 3'
+      floor: 'L3'
+      trade: 'concrete'
+      weight_pct: 4.99
+      planned_start_day: -157
+      planned_finish_day: -143
+      actual_start_day: -155
+      actual_finish_day: -141
+      progress_pct: 100
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-036', type: 'FS', lag_days: 0 }
+    - id: 'bla-045'
+      wbs_code: 'SUP.08'
+      work_package: 'wp-superstructure'
+      name: 'Precast stair flights, L1 to L5'
+      name_ar: 'قلبات الدرج مسبقة الصب، من الدور 1 إلى 5'
+      floor: 'L5'
+      trade: 'concrete'
+      weight_pct: 2.99
+      planned_start_day: -150
+      planned_finish_day: -105
+      actual_start_day: -148
+      actual_finish_day: -103
+      progress_pct: 100
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-036', type: 'FS', lag_days: 0 }
+    - id: 'bla-038'
+      wbs_code: 'SUP.09'
+      work_package: 'wp-superstructure'
+      name: 'Slab, columns and core walls, L4'
+      name_ar: 'البلاطة والأعمدة وجدران النواة، الدور 4'
+      floor: 'L4'
+      trade: 'concrete'
+      weight_pct: 4.99
+      planned_start_day: -142
+      planned_finish_day: -128
+      actual_start_day: -140
+      actual_finish_day: -126
+      progress_pct: 100
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-037', type: 'FS', lag_days: 0 }
+    - id: 'bla-039'
+      wbs_code: 'SUP.10'
+      work_package: 'wp-superstructure'
+      name: 'Slab, columns and core walls, L5'
+      name_ar: 'البلاطة والأعمدة وجدران النواة، الدور 5'
+      floor: 'L5'
+      trade: 'concrete'
+      weight_pct: 4.99
+      planned_start_day: -127
+      planned_finish_day: -113
+      actual_start_day: -125
+      actual_finish_day: -111
+      progress_pct: 100
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-038', type: 'FS', lag_days: 0 }
+    - id: 'bla-040'
+      wbs_code: 'SUP.11'
+      work_package: 'wp-superstructure'
+      name: 'Slab, columns and core walls, L6'
+      name_ar: 'البلاطة والأعمدة وجدران النواة، الدور 6'
+      floor: 'L6'
+      trade: 'concrete'
+      weight_pct: 4.99
+      planned_start_day: -112
+      planned_finish_day: -98
+      actual_start_day: -110
+      actual_finish_day: -96
+      progress_pct: 100
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-039', type: 'FS', lag_days: 0 }
+    - id: 'bla-041'
+      wbs_code: 'SUP.12'
+      work_package: 'wp-superstructure'
+      name: 'Slab, columns and core walls, L7'
+      name_ar: 'البلاطة والأعمدة وجدران النواة، الدور 7'
+      floor: 'L7'
+      trade: 'concrete'
+      weight_pct: 4.99
+      planned_start_day: -97
+      planned_finish_day: -83
+      actual_start_day: -95
+      actual_finish_day: -81
+      progress_pct: 100
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-040', type: 'FS', lag_days: 0 }
+    - id: 'bla-046'
+      wbs_code: 'SUP.13'
+      work_package: 'wp-superstructure'
+      name: 'Precast stair flights, L6 to L10'
+      name_ar: 'قلبات الدرج مسبقة الصب، من الدور 6 إلى 10'
+      floor: 'L10'
+      trade: 'concrete'
+      weight_pct: 2.99
+      planned_start_day: -90
+      planned_finish_day: -40
+      actual_start_day: -88
+      actual_finish_day: -38
+      progress_pct: 100
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-041', type: 'SS', lag_days: 7 }
+        - { activity: 'bla-045', type: 'FS', lag_days: 0 }
+    - id: 'bla-042'
+      wbs_code: 'SUP.14'
+      work_package: 'wp-superstructure'
+      name: 'Slab, columns and core walls, L8'
+      name_ar: 'البلاطة والأعمدة وجدران النواة، الدور 8'
+      floor: 'L8'
+      trade: 'concrete'
+      weight_pct: 4.99
+      planned_start_day: -82
+      planned_finish_day: -68
+      actual_start_day: -80
+      actual_finish_day: -66
+      progress_pct: 100
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-041', type: 'FS', lag_days: 0 }
+    - id: 'bla-043'
+      wbs_code: 'SUP.15'
+      work_package: 'wp-superstructure'
+      name: 'Slab, columns and core walls, L9'
+      name_ar: 'البلاطة والأعمدة وجدران النواة، الدور 9'
+      floor: 'L9'
+      trade: 'concrete'
+      weight_pct: 4.99
+      planned_start_day: -67
+      planned_finish_day: -53
+      actual_start_day: -65
+      actual_finish_day: -51
+      progress_pct: 100
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-042', type: 'FS', lag_days: 0 }
+    - id: 'bla-004'
+      wbs_code: 'SUP.16'
+      work_package: 'wp-superstructure'
+      name: 'Slab, columns and core walls, L10'
+      name_ar: 'البلاطة والأعمدة وجدران النواة، الدور 10'
+      floor: 'L10'
+      trade: 'concrete'
+      weight_pct: 4.99
+      planned_start_day: -52
       planned_finish_day: -38
-      actual_start_day: -196
+      actual_start_day: -50
       actual_finish_day: -36
       progress_pct: 100
       responsible_company: 'gc-ironbark'
       milestone: 'ms-topping-out'
+      predecessors:
+        - { activity: 'bla-043', type: 'FS', lag_days: 0 }
     - id: 'bla-005'
-      wbs_code: 'SUP.30'
+      wbs_code: 'SUP.17'
       work_package: 'wp-superstructure'
-      name: 'Cores, parapet and roof plant slab'
-      weight_pct: 20
-      planned_start_day: -90
+      name: 'Secondary concrete: roof plant plinths'
+      name_ar: 'خرسانة ثانوية: قواعد معدات السطح'
+      floor: 'RF'
+      trade: 'concrete'
+      weight_pct: 9.89
+      planned_start_day: -37
       planned_finish_day: 0
-      actual_start_day: -88
+      actual_start_day: -35
       actual_finish_day: null
-      progress_pct: 60
+      progress_pct: 85
       responsible_company: 'gc-ironbark'
       milestone: null
+      predecessors:
+        - { activity: 'bla-004', type: 'FS', lag_days: 0 }
+    - id: 'bla-048'
+      wbs_code: 'SUP.18'
+      work_package: 'wp-superstructure'
+      name: 'Secondary concrete: lift overrun and machine room walls'
+      name_ar: 'خرسانة ثانوية: غرفة ماكينات المصعد وجدرانها'
+      floor: 'RF'
+      trade: 'concrete'
+      weight_pct: 4.94
+      planned_start_day: -25
+      planned_finish_day: 0
+      actual_start_day: -25
+      actual_finish_day: null
+      progress_pct: 70
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-004', type: 'FS', lag_days: 0 }
+    - id: 'bla-049'
+      wbs_code: 'SUP.19'
+      work_package: 'wp-superstructure'
+      name: 'Secondary concrete: parapet walls and roof upstands'
+      name_ar: 'خرسانة ثانوية: جدران الدروة وحواف السطح'
+      floor: 'RF'
+      trade: 'concrete'
+      weight_pct: 4.94
+      planned_start_day: -18
+      planned_finish_day: 0
+      actual_start_day: -18
+      actual_finish_day: null
+      progress_pct: 45
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-004', type: 'FS', lag_days: 0 }
+    - id: 'bla-050'
+      wbs_code: 'SUP.20'
+      work_package: 'wp-superstructure'
+      name: 'Secondary concrete: roof water tank bases'
+      name_ar: 'خرسانة ثانوية: قواعد خزانات مياه السطح'
+      floor: 'RF'
+      trade: 'concrete'
+      weight_pct: 3.32
+      planned_start_day: -12
+      planned_finish_day: 0
+      actual_start_day: -12
+      actual_finish_day: null
+      progress_pct: 30
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-004', type: 'FS', lag_days: 0 }
+    - id: 'bla-051'
+      wbs_code: 'FAC.01'
+      work_package: 'wp-facade'
+      name: 'Facade mock-up and performance test'
+      name_ar: 'نموذج الواجهة واختبار الأداء'
+      floor: 'ALL'
+      trade: 'facade'
+      weight_pct: 3.06
+      planned_start_day: -190
+      planned_finish_day: -150
+      actual_start_day: -188
+      actual_finish_day: -148
+      progress_pct: 100
+      responsible_company: 'dom-glasswing-facade'
+      milestone: null
+      predecessors: []
     - id: 'bla-006'
-      wbs_code: 'FAC.10'
+      wbs_code: 'FAC.02'
       work_package: 'wp-facade'
       name: 'Facade brackets and embeds'
-      weight_pct: 10
+      name_ar: 'كتائف الواجهة والقطع المدفونة'
+      floor: 'ALL'
+      trade: 'facade'
+      weight_pct: 10.22
       planned_start_day: -150
       planned_finish_day: -60
       actual_start_day: -148
@@ -93,23 +596,101 @@ provisional_programme:
       progress_pct: 100
       responsible_company: 'dom-glasswing-facade'
       milestone: null
-    - id: 'bla-007'
-      wbs_code: 'FAC.20'
+      predecessors:
+        - { activity: 'bla-051', type: 'SS', lag_days: 7 }
+    - id: 'bla-052'
+      wbs_code: 'FAC.03'
       work_package: 'wp-facade'
-      name: 'Facade unit installation, L1 to L5'
-      weight_pct: 30
-      planned_start_day: -110
-      planned_finish_day: -40
-      actual_start_day: -108
-      actual_finish_day: -36
+      name: 'Windows and glazed bays, L1'
+      name_ar: 'النوافذ والفتحات الزجاجية، الدور 1'
+      floor: 'L1'
+      trade: 'facade'
+      weight_pct: 6.13
+      planned_start_day: -112
+      planned_finish_day: -96
+      actual_start_day: -110
+      actual_finish_day: -94
       progress_pct: 100
       responsible_company: 'dom-glasswing-facade'
       milestone: null
-    - id: 'bla-008'
-      wbs_code: 'FAC.30'
+      predecessors:
+        - { activity: 'bla-006', type: 'SS', lag_days: 7 }
+    - id: 'bla-053'
+      wbs_code: 'FAC.04'
       work_package: 'wp-facade'
-      name: 'Facade unit installation, L6 to L10'
-      weight_pct: 40
+      name: 'Windows and glazed bays, L2'
+      name_ar: 'النوافذ والفتحات الزجاجية، الدور 2'
+      floor: 'L2'
+      trade: 'facade'
+      weight_pct: 6.13
+      planned_start_day: -98
+      planned_finish_day: -82
+      actual_start_day: -96
+      actual_finish_day: -80
+      progress_pct: 100
+      responsible_company: 'dom-glasswing-facade'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-052', type: 'SS', lag_days: 7 }
+    - id: 'bla-054'
+      wbs_code: 'FAC.05'
+      work_package: 'wp-facade'
+      name: 'Windows and glazed bays, L3'
+      name_ar: 'النوافذ والفتحات الزجاجية، الدور 3'
+      floor: 'L3'
+      trade: 'facade'
+      weight_pct: 6.13
+      planned_start_day: -84
+      planned_finish_day: -70
+      actual_start_day: -82
+      actual_finish_day: -68
+      progress_pct: 100
+      responsible_company: 'dom-glasswing-facade'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-053', type: 'SS', lag_days: 7 }
+    - id: 'bla-055'
+      wbs_code: 'FAC.06'
+      work_package: 'wp-facade'
+      name: 'Windows and glazed bays, L4'
+      name_ar: 'النوافذ والفتحات الزجاجية، الدور 4'
+      floor: 'L4'
+      trade: 'facade'
+      weight_pct: 6.13
+      planned_start_day: -70
+      planned_finish_day: -54
+      actual_start_day: -68
+      actual_finish_day: -52
+      progress_pct: 100
+      responsible_company: 'dom-glasswing-facade'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-054', type: 'SS', lag_days: 7 }
+    - id: 'bla-007'
+      wbs_code: 'FAC.07'
+      work_package: 'wp-facade'
+      name: 'Windows and glazed bays, L5'
+      name_ar: 'النوافذ والفتحات الزجاجية، الدور 5'
+      floor: 'L5'
+      trade: 'facade'
+      weight_pct: 6.18
+      planned_start_day: -56
+      planned_finish_day: -40
+      actual_start_day: -53
+      actual_finish_day: -37
+      progress_pct: 100
+      responsible_company: 'dom-glasswing-facade'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-055', type: 'SS', lag_days: 7 }
+    - id: 'bla-008'
+      wbs_code: 'FAC.08'
+      work_package: 'wp-facade'
+      name: 'Windows and glazed bays, L6'
+      name_ar: 'النوافذ والفتحات الزجاجية، الدور 6'
+      floor: 'L6'
+      trade: 'facade'
+      weight_pct: 3.58
       planned_start_day: -35
       planned_finish_day: -5
       actual_start_day: -20
@@ -117,11 +698,50 @@ provisional_programme:
       progress_pct: 12.5
       responsible_company: 'dom-glasswing-facade'
       milestone: null
+      predecessors:
+        - { activity: 'bla-007', type: 'FS', lag_days: 0 }
+    - id: 'bla-056'
+      wbs_code: 'FAC.09'
+      work_package: 'wp-facade'
+      name: 'Windows and glazed bays, L7'
+      name_ar: 'النوافذ والفتحات الزجاجية، الدور 7'
+      floor: 'L7'
+      trade: 'facade'
+      weight_pct: 3.58
+      planned_start_day: -24
+      planned_finish_day: 1
+      actual_start_day: -11
+      actual_finish_day: null
+      progress_pct: 10
+      responsible_company: 'dom-glasswing-facade'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-008', type: 'SS', lag_days: 7 }
+    - id: 'bla-057'
+      wbs_code: 'FAC.10'
+      work_package: 'wp-facade'
+      name: 'Windows and glazed bays, L8'
+      name_ar: 'النوافذ والفتحات الزجاجية، الدور 8'
+      floor: 'L8'
+      trade: 'facade'
+      weight_pct: 3.58
+      planned_start_day: -12
+      planned_finish_day: 4
+      actual_start_day: -5
+      actual_finish_day: null
+      progress_pct: 6
+      responsible_company: 'dom-glasswing-facade'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-056', type: 'SS', lag_days: 7 }
     - id: 'bla-009'
-      wbs_code: 'FAC.40'
+      wbs_code: 'FAC.11'
       work_package: 'wp-facade'
       name: 'Glazing and sealing, closing the enclosure'
-      weight_pct: 20
+      name_ar: 'الزجاج والسيليكون وإغلاق غلاف المبنى'
+      floor: 'ALL'
+      trade: 'facade'
+      weight_pct: 6.3
       planned_start_day: -1
       planned_finish_day: 12
       actual_start_day: null
@@ -129,95 +749,982 @@ provisional_programme:
       progress_pct: 0
       responsible_company: 'dom-glasswing-facade'
       milestone: 'ms-enclosure'
-    - id: 'bla-010'
-      wbs_code: 'BLK.10'
+      predecessors:
+        - { activity: 'bla-008', type: 'FF', lag_days: 9 }
+        - { activity: 'bla-057', type: 'SS', lag_days: 7 }
+        - { activity: 'bla-058', type: 'FF', lag_days: 0 }
+        - { activity: 'bla-059', type: 'FF', lag_days: 0 }
+    - id: 'bla-058'
+      wbs_code: 'FAC.12'
+      work_package: 'wp-facade'
+      name: 'Windows and glazed bays, L9'
+      name_ar: 'النوافذ والفتحات الزجاجية، الدور 9'
+      floor: 'L9'
+      trade: 'facade'
+      weight_pct: 3.13
+      planned_start_day: 0
+      planned_finish_day: 8
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'dom-glasswing-facade'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-057', type: 'SS', lag_days: 7 }
+    - id: 'bla-059'
+      wbs_code: 'FAC.13'
+      work_package: 'wp-facade'
+      name: 'Windows and glazed bays, L10'
+      name_ar: 'النوافذ والفتحات الزجاجية، الدور 10'
+      floor: 'L10'
+      trade: 'facade'
+      weight_pct: 11.4
+      planned_start_day: 4
+      planned_finish_day: 11
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'dom-glasswing-facade'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-058', type: 'SS', lag_days: 4 }
+    - id: 'bla-060'
+      wbs_code: 'FAC.14'
+      work_package: 'wp-facade'
+      name: 'Roof louvres and plant screens'
+      name_ar: 'شرائح التهوية وساتر معدات السطح'
+      floor: 'RF'
+      trade: 'facade'
+      weight_pct: 8.14
+      planned_start_day: 20
+      planned_finish_day: 48
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'dom-glasswing-facade'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-009', type: 'FS', lag_days: 0 }
+    - id: 'bla-061'
+      wbs_code: 'FAC.15'
+      work_package: 'wp-facade'
+      name: 'Parapet coping and flashing'
+      name_ar: 'تلبيس الدروة وصفائح منع التسرب'
+      floor: 'RF'
+      trade: 'facade'
+      weight_pct: 6.51
+      planned_start_day: 34
+      planned_finish_day: 52
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'dom-glasswing-facade'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-049', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-009', type: 'FS', lag_days: 0 }
+    - id: 'bla-062'
+      wbs_code: 'FAC.16'
+      work_package: 'wp-facade'
+      name: 'Entrance glazing and canopy'
+      name_ar: 'زجاج المدخل الرئيسي والمظلة'
+      floor: 'GF'
+      trade: 'facade'
+      weight_pct: 9.8
+      planned_start_day: 45
+      planned_finish_day: 80
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'dom-glasswing-facade'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-009', type: 'FS', lag_days: 0 }
+    - id: 'bla-063'
+      wbs_code: 'BLK.01'
       work_package: 'wp-blockwork'
-      name: 'Blockwork, L1 to L6'
-      weight_pct: 50
-      planned_start_day: -250
-      planned_finish_day: -100
-      actual_start_day: -246
-      actual_finish_day: -96
+      name: 'Blockwork and lintels, L1'
+      name_ar: 'أعمال الطابوق والأعتاب، الدور 1'
+      floor: 'L1'
+      trade: 'masonry'
+      weight_pct: 8.17
+      planned_start_day: -172
+      planned_finish_day: -157
+      actual_start_day: -168
+      actual_finish_day: -153
       progress_pct: 100
       responsible_company: 'gc-ironbark'
       milestone: null
-    - id: 'bla-011'
-      wbs_code: 'BLK.20'
+      predecessors:
+        - { activity: 'bla-035', type: 'FS', lag_days: 0 }
+    - id: 'bla-064'
+      wbs_code: 'BLK.02'
       work_package: 'wp-blockwork'
-      name: 'Blockwork, L7 to L10'
-      weight_pct: 40
-      planned_start_day: -120
-      planned_finish_day: 40
-      actual_start_day: -116
-      actual_finish_day: null
-      progress_pct: 25
+      name: 'Blockwork and lintels, L2'
+      name_ar: 'أعمال الطابوق والأعتاب، الدور 2'
+      floor: 'L2'
+      trade: 'masonry'
+      weight_pct: 8.17
+      planned_start_day: -160
+      planned_finish_day: -145
+      actual_start_day: -156
+      actual_finish_day: -141
+      progress_pct: 100
       responsible_company: 'gc-ironbark'
       milestone: null
-    - id: 'bla-012'
-      wbs_code: 'BLK.30'
+      predecessors:
+        - { activity: 'bla-036', type: 'SS', lag_days: 7 }
+        - { activity: 'bla-063', type: 'SS', lag_days: 7 }
+    - id: 'bla-065'
+      wbs_code: 'BLK.03'
       work_package: 'wp-blockwork'
-      name: 'Plaster, L1 to L4'
-      weight_pct: 10
+      name: 'Blockwork and lintels, L3'
+      name_ar: 'أعمال الطابوق والأعتاب، الدور 3'
+      floor: 'L3'
+      trade: 'masonry'
+      weight_pct: 8.17
+      planned_start_day: -148
+      planned_finish_day: -133
+      actual_start_day: -144
+      actual_finish_day: -129
+      progress_pct: 100
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-037', type: 'SS', lag_days: 7 }
+        - { activity: 'bla-064', type: 'SS', lag_days: 7 }
+    - id: 'bla-066'
+      wbs_code: 'BLK.04'
+      work_package: 'wp-blockwork'
+      name: 'Blockwork and lintels, L4'
+      name_ar: 'أعمال الطابوق والأعتاب، الدور 4'
+      floor: 'L4'
+      trade: 'masonry'
+      weight_pct: 8.17
+      planned_start_day: -136
+      planned_finish_day: -121
+      actual_start_day: -132
+      actual_finish_day: -117
+      progress_pct: 100
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-038', type: 'SS', lag_days: 6 }
+        - { activity: 'bla-065', type: 'SS', lag_days: 7 }
+    - id: 'bla-067'
+      wbs_code: 'BLK.05'
+      work_package: 'wp-blockwork'
+      name: 'Blockwork and lintels, L5'
+      name_ar: 'أعمال الطابوق والأعتاب، الدور 5'
+      floor: 'L5'
+      trade: 'masonry'
+      weight_pct: 8.17
+      planned_start_day: -124
+      planned_finish_day: -109
+      actual_start_day: -120
+      actual_finish_day: -105
+      progress_pct: 100
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-039', type: 'SS', lag_days: 3 }
+        - { activity: 'bla-066', type: 'SS', lag_days: 7 }
+    - id: 'bla-071'
+      wbs_code: 'BLK.06'
+      work_package: 'wp-blockwork'
+      name: 'Wet-area waterproofing, L1 to L6'
+      name_ar: 'عزل المناطق الرطبة، من الدور 1 إلى 6'
+      floor: 'L6'
+      trade: 'waterproofing'
+      weight_pct: 4.72
+      planned_start_day: -120
+      planned_finish_day: -64
+      actual_start_day: -116
+      actual_finish_day: -60
+      progress_pct: 100
+      responsible_company: 'dom-tidemark-wp'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-065', type: 'FS', lag_days: 0 }
+    - id: 'bla-010'
+      wbs_code: 'BLK.07'
+      work_package: 'wp-blockwork'
+      name: 'Blockwork and lintels, L6'
+      name_ar: 'أعمال الطابوق والأعتاب، الدور 6'
+      floor: 'L6'
+      trade: 'masonry'
+      weight_pct: 8.17
+      planned_start_day: -112
+      planned_finish_day: -97
+      actual_start_day: -108
+      actual_finish_day: -93
+      progress_pct: 100
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-040', type: 'SS', lag_days: 0 }
+        - { activity: 'bla-067', type: 'SS', lag_days: 7 }
+    - id: 'bla-068'
+      wbs_code: 'BLK.08'
+      work_package: 'wp-blockwork'
+      name: 'Blockwork and lintels, L7'
+      name_ar: 'أعمال الطابوق والأعتاب، الدور 7'
+      floor: 'L7'
+      trade: 'masonry'
+      weight_pct: 4.12
+      planned_start_day: -70
+      planned_finish_day: 0
+      actual_start_day: -66
+      actual_finish_day: null
+      progress_pct: 80
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-041', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-010', type: 'FS', lag_days: 0 }
+    - id: 'bla-011'
+      wbs_code: 'BLK.09'
+      work_package: 'wp-blockwork'
+      name: 'Blockwork, lintels and wet-area kerbs, L8 and L9'
+      name_ar: 'الطابوق والأعتاب وحواجز المناطق الرطبة، الدورين 8 و9'
+      floor: 'L8'
+      trade: 'masonry'
+      weight_pct: 7.06
+      planned_start_day: -60
+      planned_finish_day: 40
+      actual_start_day: -56
+      actual_finish_day: null
+      progress_pct: 28
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-043', type: 'SS', lag_days: 7 }
+        - { activity: 'bla-068', type: 'SS', lag_days: 7 }
+    - id: 'bla-072'
+      wbs_code: 'BLK.10'
+      work_package: 'wp-blockwork'
+      name: 'Wet-area waterproofing, L7 to L10'
+      name_ar: 'عزل المناطق الرطبة، من الدور 7 إلى 10'
+      floor: 'L9'
+      trade: 'waterproofing'
+      weight_pct: 2.35
+      planned_start_day: -25
+      planned_finish_day: 35
+      actual_start_day: -19
+      actual_finish_day: null
+      progress_pct: 18
+      responsible_company: 'dom-tidemark-wp'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-071', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-011', type: 'SS', lag_days: 14 }
+    - id: 'bla-069'
+      wbs_code: 'BLK.11'
+      work_package: 'wp-blockwork'
+      name: 'Blockwork and lintels, L10'
+      name_ar: 'أعمال الطابوق والأعتاب، الدور 10'
+      floor: 'L10'
+      trade: 'masonry'
+      weight_pct: 4.12
+      planned_start_day: -20
+      planned_finish_day: 30
+      actual_start_day: -16
+      actual_finish_day: null
+      progress_pct: 10
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-004', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-011', type: 'SS', lag_days: 10 }
+    - id: 'bla-076'
+      wbs_code: 'BLK.12'
+      work_package: 'wp-blockwork'
+      name: 'Plaster, L5'
+      name_ar: 'أعمال اللياسة، الدور 5'
+      floor: 'L5'
+      trade: 'plaster'
+      weight_pct: 1.79
+      planned_start_day: -2
+      planned_finish_day: 30
+      actual_start_day: -2
+      actual_finish_day: null
+      progress_pct: 8
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-067', type: 'FS', lag_days: 0 }
+    - id: 'bla-073'
+      wbs_code: 'BLK.13'
+      work_package: 'wp-blockwork'
+      name: 'Plaster, L1'
+      name_ar: 'أعمال اللياسة، الدور 1'
+      floor: 'L1'
+      trade: 'plaster'
+      weight_pct: 2.68
       planned_start_day: 5
+      planned_finish_day: 28
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-063', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-071', type: 'FS', lag_days: 0 }
+    - id: 'bla-070'
+      wbs_code: 'BLK.14'
+      work_package: 'wp-blockwork'
+      name: 'Plant room blockwork, roof'
+      name_ar: 'طابوق غرف المعدات في السطح'
+      floor: 'RF'
+      trade: 'masonry'
+      weight_pct: 2.68
+      planned_start_day: 8
+      planned_finish_day: 40
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-005', type: 'FS', lag_days: 0 }
+    - id: 'bla-077'
+      wbs_code: 'BLK.15'
+      work_package: 'wp-blockwork'
+      name: 'Plaster, L6'
+      name_ar: 'أعمال اللياسة، الدور 6'
+      floor: 'L6'
+      trade: 'plaster'
+      weight_pct: 2.68
+      planned_start_day: 12
+      planned_finish_day: 44
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-010', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-076', type: 'SS', lag_days: 7 }
+    - id: 'bla-074'
+      wbs_code: 'BLK.16'
+      work_package: 'wp-blockwork'
+      name: 'Plaster, L2'
+      name_ar: 'أعمال اللياسة، الدور 2'
+      floor: 'L2'
+      trade: 'plaster'
+      weight_pct: 2.68
+      planned_start_day: 16
+      planned_finish_day: 40
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-064', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-071', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-073', type: 'SS', lag_days: 7 }
+    - id: 'bla-075'
+      wbs_code: 'BLK.17'
+      work_package: 'wp-blockwork'
+      name: 'Plaster, L3'
+      name_ar: 'أعمال اللياسة، الدور 3'
+      floor: 'L3'
+      trade: 'plaster'
+      weight_pct: 2.68
+      planned_start_day: 30
+      planned_finish_day: 62
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-065', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-071', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-074', type: 'SS', lag_days: 7 }
+    - id: 'bla-078'
+      wbs_code: 'BLK.18'
+      work_package: 'wp-blockwork'
+      name: 'Plaster, L7'
+      name_ar: 'أعمال اللياسة، الدور 7'
+      floor: 'L7'
+      trade: 'plaster'
+      weight_pct: 2.68
+      planned_start_day: 36
+      planned_finish_day: 70
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-068', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-077', type: 'SS', lag_days: 7 }
+    - id: 'bla-012'
+      wbs_code: 'BLK.19'
+      work_package: 'wp-blockwork'
+      name: 'Plaster, L4'
+      name_ar: 'أعمال اللياسة، الدور 4'
+      floor: 'L4'
+      trade: 'plaster'
+      weight_pct: 2.68
+      planned_start_day: 42
       planned_finish_day: 90
       actual_start_day: null
       actual_finish_day: null
       progress_pct: 0
       responsible_company: 'gc-ironbark'
       milestone: null
+      predecessors:
+        - { activity: 'bla-066', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-071', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-075', type: 'SS', lag_days: 7 }
+    - id: 'bla-079'
+      wbs_code: 'BLK.20'
+      work_package: 'wp-blockwork'
+      name: 'Plaster, L8'
+      name_ar: 'أعمال اللياسة، الدور 8'
+      floor: 'L8'
+      trade: 'plaster'
+      weight_pct: 2.68
+      planned_start_day: 48
+      planned_finish_day: 82
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-011', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-078', type: 'SS', lag_days: 7 }
+    - id: 'bla-080'
+      wbs_code: 'BLK.21'
+      work_package: 'wp-blockwork'
+      name: 'Plaster, L9'
+      name_ar: 'أعمال اللياسة، الدور 9'
+      floor: 'L9'
+      trade: 'plaster'
+      weight_pct: 2.68
+      planned_start_day: 62
+      planned_finish_day: 96
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-011', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-079', type: 'SS', lag_days: 7 }
+    - id: 'bla-081'
+      wbs_code: 'BLK.22'
+      work_package: 'wp-blockwork'
+      name: 'Plaster, L10'
+      name_ar: 'أعمال اللياسة، الدور 10'
+      floor: 'L10'
+      trade: 'plaster'
+      weight_pct: 2.7
+      planned_start_day: 76
+      planned_finish_day: 110
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-069', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-080', type: 'SS', lag_days: 7 }
+    - id: 'bla-082'
+      wbs_code: 'MEP.01'
+      work_package: 'wp-mep-first-fix'
+      name: 'Underground drainage and sleeves'
+      name_ar: 'الصرف الأرضي وأكمام العبور'
+      floor: 'B1'
+      trade: 'plumbing'
+      weight_pct: 2.93
+      planned_start_day: -300
+      planned_finish_day: -270
+      actual_start_day: -298
+      actual_finish_day: -268
+      progress_pct: 100
+      responsible_company: 'dom-bluewren-plumbing'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-028', type: 'SS', lag_days: 3 }
+    - id: 'bla-083'
+      wbs_code: 'MEP.02'
+      work_package: 'wp-mep-first-fix'
+      name: 'Earthing grid and lightning protection downs'
+      name_ar: 'شبكة التأريض وموصلات الحماية من الصواعق'
+      floor: 'B1'
+      trade: 'electrical'
+      weight_pct: 2.19
+      planned_start_day: -282
+      planned_finish_day: -255
+      actual_start_day: -280
+      actual_finish_day: -253
+      progress_pct: 100
+      responsible_company: 'dom-amberfield-boards'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-028', type: 'FS', lag_days: 0 }
+    - id: 'bla-084'
+      wbs_code: 'MEP.03'
+      work_package: 'wp-mep-first-fix'
+      name: 'Pump room pipework and sumps'
+      name_ar: 'تمديدات غرفة المضخات وحفر التجميع'
+      floor: 'B1'
+      trade: 'plumbing'
+      weight_pct: 2.93
+      planned_start_day: -180
+      planned_finish_day: -120
+      actual_start_day: -178
+      actual_finish_day: -118
+      progress_pct: 100
+      responsible_company: 'dom-bluewren-plumbing'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-002', type: 'FS', lag_days: 0 }
     - id: 'bla-013'
-      wbs_code: 'MEP.10'
+      wbs_code: 'MEP.04'
       work_package: 'wp-mep-first-fix'
       name: 'MEP risers and main routes'
-      weight_pct: 20
-      planned_start_day: -220
+      name_ar: 'المناور والمسارات الرئيسية للأعمال الكهروميكانيكية'
+      floor: 'ALL'
+      trade: 'plumbing'
+      weight_pct: 8.79
+      planned_start_day: -175
       planned_finish_day: -90
-      actual_start_day: -216
-      actual_finish_day: -86
+      actual_start_day: -173
+      actual_finish_day: -88
       progress_pct: 100
       responsible_company: 'mep-palmcool'
       milestone: null
+      predecessors:
+        - { activity: 'bla-035', type: 'SS', lag_days: 7 }
+    - id: 'bla-085'
+      wbs_code: 'MEP.05'
+      work_package: 'wp-mep-first-fix'
+      name: 'MEP first fix, L1'
+      name_ar: 'التأسيس الكهروميكانيكي الأول، الدور 1'
+      floor: 'L1'
+      trade: 'electrical'
+      weight_pct: 4.39
+      planned_start_day: -140
+      planned_finish_day: -108
+      actual_start_day: -137
+      actual_finish_day: -105
+      progress_pct: 100
+      responsible_company: 'mep-palmcool'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-063', type: 'FS', lag_days: 0 }
+    - id: 'bla-086'
+      wbs_code: 'MEP.06'
+      work_package: 'wp-mep-first-fix'
+      name: 'MEP first fix, L2'
+      name_ar: 'التأسيس الكهروميكانيكي الأول، الدور 2'
+      floor: 'L2'
+      trade: 'electrical'
+      weight_pct: 4.39
+      planned_start_day: -124
+      planned_finish_day: -92
+      actual_start_day: -121
+      actual_finish_day: -89
+      progress_pct: 100
+      responsible_company: 'mep-palmcool'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-064', type: 'FS', lag_days: 0 }
+    - id: 'bla-087'
+      wbs_code: 'MEP.07'
+      work_package: 'wp-mep-first-fix'
+      name: 'MEP first fix, L3'
+      name_ar: 'التأسيس الكهروميكانيكي الأول، الدور 3'
+      floor: 'L3'
+      trade: 'electrical'
+      weight_pct: 4.39
+      planned_start_day: -108
+      planned_finish_day: -76
+      actual_start_day: -105
+      actual_finish_day: -73
+      progress_pct: 100
+      responsible_company: 'mep-palmcool'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-065', type: 'FS', lag_days: 0 }
+    - id: 'bla-088'
+      wbs_code: 'MEP.08'
+      work_package: 'wp-mep-first-fix'
+      name: 'MEP first fix, L4'
+      name_ar: 'التأسيس الكهروميكانيكي الأول، الدور 4'
+      floor: 'L4'
+      trade: 'electrical'
+      weight_pct: 4.39
+      planned_start_day: -92
+      planned_finish_day: -60
+      actual_start_day: -89
+      actual_finish_day: -57
+      progress_pct: 100
+      responsible_company: 'mep-palmcool'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-066', type: 'FS', lag_days: 0 }
+    - id: 'bla-089'
+      wbs_code: 'MEP.09'
+      work_package: 'wp-mep-first-fix'
+      name: 'MEP first fix, L5'
+      name_ar: 'التأسيس الكهروميكانيكي الأول، الدور 5'
+      floor: 'L5'
+      trade: 'electrical'
+      weight_pct: 4.39
+      planned_start_day: -76
+      planned_finish_day: -44
+      actual_start_day: -73
+      actual_finish_day: -41
+      progress_pct: 100
+      responsible_company: 'mep-palmcool'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-067', type: 'FS', lag_days: 0 }
     - id: 'bla-014'
-      wbs_code: 'MEP.20'
+      wbs_code: 'MEP.10'
       work_package: 'wp-mep-first-fix'
-      name: 'MEP first fix, L1 to L6'
-      weight_pct: 30
-      planned_start_day: -150
+      name: 'MEP first fix, L6'
+      name_ar: 'التأسيس الكهروميكانيكي الأول، الدور 6'
+      floor: 'L6'
+      trade: 'electrical'
+      weight_pct: 4.44
+      planned_start_day: -60
       planned_finish_day: -20
-      actual_start_day: -146
-      actual_finish_day: -18
+      actual_start_day: -57
+      actual_finish_day: -17
       progress_pct: 100
       responsible_company: 'mep-palmcool'
       milestone: null
-    - id: 'bla-015'
-      wbs_code: 'MEP.30'
+      predecessors:
+        - { activity: 'bla-010', type: 'FS', lag_days: 0 }
+    - id: 'bla-090'
+      wbs_code: 'MEP.11'
       work_package: 'wp-mep-first-fix'
-      name: 'MEP first fix, L7 to L10'
-      weight_pct: 50
+      name: 'Lift guide rails and landing doors, shafts A and B'
+      name_ar: 'سكك المصاعد وأبواب الطوابق، البئرين أ وب'
+      floor: 'ALL'
+      trade: 'lifts'
+      weight_pct: 4.37
+      planned_start_day: -55
+      planned_finish_day: 35
+      actual_start_day: -50
+      actual_finish_day: null
+      progress_pct: 30
+      responsible_company: 'nsc-skyhollow-lifts'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-043', type: 'SS', lag_days: 7 }
+        - { activity: 'bla-048', type: 'FF', lag_days: 0 }
+    - id: 'bla-091'
+      wbs_code: 'MEP.12'
+      work_package: 'wp-mep-first-fix'
+      name: 'Corridor ductwork and dampers, L7 to L9'
+      name_ar: 'مجاري الهواء والمخمدات في الممرات، من الدور 7 إلى 9'
+      floor: 'L8'
+      trade: 'hvac'
+      weight_pct: 3.64
+      planned_start_day: -40
+      planned_finish_day: 24
+      actual_start_day: -36
+      actual_finish_day: null
+      progress_pct: 38
+      responsible_company: 'dom-quillon-hvac'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-014', type: 'SS', lag_days: 7 }
+    - id: 'bla-092'
+      wbs_code: 'MEP.13'
+      work_package: 'wp-mep-first-fix'
+      name: 'Chilled water pipework, L7 to L10'
+      name_ar: 'مواسير المياه المبردة، من الدور 7 إلى 10'
+      floor: 'L7'
+      trade: 'hvac'
+      weight_pct: 3.64
+      planned_start_day: -34
+      planned_finish_day: 28
+      actual_start_day: -30
+      actual_finish_day: null
+      progress_pct: 32
+      responsible_company: 'dom-quillon-hvac'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-013', type: 'FS', lag_days: 0 }
+    - id: 'bla-093'
+      wbs_code: 'MEP.14'
+      work_package: 'wp-mep-first-fix'
+      name: 'Water supply and drainage first fix, L7 to L10'
+      name_ar: 'تأسيس التغذية والصرف، من الدور 7 إلى 10'
+      floor: 'L9'
+      trade: 'plumbing'
+      weight_pct: 3.64
+      planned_start_day: -30
+      planned_finish_day: 30
+      actual_start_day: -26
+      actual_finish_day: null
+      progress_pct: 26
+      responsible_company: 'dom-bluewren-plumbing'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-014', type: 'SS', lag_days: 7 }
+    - id: 'bla-094'
+      wbs_code: 'MEP.15'
+      work_package: 'wp-mep-first-fix'
+      name: 'Sprinkler pipework and heads, L7 to L10'
+      name_ar: 'مواسير ورؤوس رشاشات الحريق، من الدور 7 إلى 10'
+      floor: 'L8'
+      trade: 'fire'
+      weight_pct: 3.64
+      planned_start_day: -22
+      planned_finish_day: 34
+      actual_start_day: -19
+      actual_finish_day: null
+      progress_pct: 16
+      responsible_company: 'dom-emberline-fire'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-014', type: 'SS', lag_days: 7 }
+    - id: 'bla-015'
+      wbs_code: 'MEP.16'
+      work_package: 'wp-mep-first-fix'
+      name: 'MEP first fix, L7 to L9 corridors'
+      name_ar: 'التأسيس الكهروميكانيكي لممرات الأدوار 7 إلى 9'
+      floor: 'L9'
+      trade: 'electrical'
+      weight_pct: 7.29
       planned_start_day: -20
       planned_finish_day: 41
       actual_start_day: -14
       actual_finish_day: null
-      progress_pct: 4
+      progress_pct: 35
       responsible_company: 'mep-palmcool'
       milestone: 'ms-mep-first-fix'
+      predecessors:
+        - { activity: 'bla-014', type: 'SS', lag_days: 7 }
+    - id: 'bla-095'
+      wbs_code: 'MEP.17'
+      work_package: 'wp-mep-first-fix'
+      name: 'Floor distribution boards and risers feeders, L7 to L10'
+      name_ar: 'لوحات التوزيع ومغذيات المناور، من الدور 7 إلى 10'
+      floor: 'L7'
+      trade: 'electrical'
+      weight_pct: 2.91
+      planned_start_day: -16
+      planned_finish_day: 32
+      actual_start_day: -13
+      actual_finish_day: null
+      progress_pct: 12
+      responsible_company: 'dom-amberfield-boards'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-014', type: 'FS', lag_days: 0 }
+    - id: 'bla-097'
+      wbs_code: 'MEP.18'
+      work_package: 'wp-mep-first-fix'
+      name: 'Fire alarm containment and wiring'
+      name_ar: 'تمديدات وأسلاك إنذار الحريق'
+      floor: 'ALL'
+      trade: 'fire'
+      weight_pct: 2.97
+      planned_start_day: -10
+      planned_finish_day: 75
+      actual_start_day: -7
+      actual_finish_day: null
+      progress_pct: 6
+      responsible_company: 'dom-emberline-fire'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-013', type: 'FS', lag_days: 0 }
+    - id: 'bla-096'
+      wbs_code: 'MEP.19'
+      work_package: 'wp-mep-first-fix'
+      name: 'MEP first fix, L10'
+      name_ar: 'التأسيس الكهروميكانيكي الأول، الدور 10'
+      floor: 'L10'
+      trade: 'electrical'
+      weight_pct: 3.64
+      planned_start_day: -6
+      planned_finish_day: 38
+      actual_start_day: -4
+      actual_finish_day: null
+      progress_pct: 8
+      responsible_company: 'mep-palmcool'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-068', type: 'SS', lag_days: 7 }
+    - id: 'bla-098'
+      wbs_code: 'MEP.20'
+      work_package: 'wp-mep-first-fix'
+      name: 'Main switchgear, transformer room and generator'
+      name_ar: 'لوحة الجهد الرئيسية وغرفة المحول والمولد'
+      floor: 'GF'
+      trade: 'electrical'
+      weight_pct: 6
+      planned_start_day: 25
+      planned_finish_day: 85
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'dom-amberfield-boards'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-034', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-013', type: 'FS', lag_days: 0 }
+    - id: 'bla-101'
+      wbs_code: 'MEP.21'
+      work_package: 'wp-mep-first-fix'
+      name: 'Fire pump set and tank connections'
+      name_ar: 'مجموعة مضخات الحريق وتوصيلات الخزان'
+      floor: 'B1'
+      trade: 'fire'
+      weight_pct: 4.02
+      planned_start_day: 30
+      planned_finish_day: 80
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'dom-emberline-fire'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-084', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-094', type: 'SS', lag_days: 7 }
+    - id: 'bla-099'
+      wbs_code: 'MEP.22'
+      work_package: 'wp-mep-first-fix'
+      name: 'Rooftop chillers and pumps'
+      name_ar: 'مبردات السطح ومضخاتها'
+      floor: 'RF'
+      trade: 'hvac'
+      weight_pct: 7.01
+      planned_start_day: 42
+      planned_finish_day: 100
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'dom-quillon-hvac'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-005', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-092', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-060', type: 'FF', lag_days: 0 }
+        - { activity: 'bla-070', type: 'FF', lag_days: 0 }
+    - id: 'bla-100'
+      wbs_code: 'MEP.23'
+      work_package: 'wp-mep-first-fix'
+      name: 'Water tanks and booster pumps'
+      name_ar: 'خزانات المياه ومضخات الضغط'
+      floor: 'RF'
+      trade: 'plumbing'
+      weight_pct: 4
+      planned_start_day: 45
+      planned_finish_day: 95
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'dom-bluewren-plumbing'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-050', type: 'FS', lag_days: 0 }
+    - id: 'bla-102'
+      wbs_code: 'CLG.01'
+      work_package: 'wp-ceilings'
+      name: 'Gypsum partitions, L1 and L2'
+      name_ar: 'قواطع الجبس، الدورين 1 و2'
+      floor: 'L2'
+      trade: 'ceilings'
+      weight_pct: 4.72
+      planned_start_day: -90
+      planned_finish_day: -45
+      actual_start_day: -85
+      actual_finish_day: -40
+      progress_pct: 100
+      responsible_company: 'dom-meadowlark-ceilings'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-064', type: 'FS', lag_days: 0 }
     - id: 'bla-016'
-      wbs_code: 'CLG.10'
+      wbs_code: 'CLG.02'
       work_package: 'wp-ceilings'
       name: 'Ceiling framing, L1 to L4'
-      weight_pct: 50
+      name_ar: 'هياكل الأسقف المستعارة، من الدور 1 إلى 4'
+      floor: 'L4'
+      trade: 'ceilings'
+      weight_pct: 18.2
       planned_start_day: -60
       planned_finish_day: 30
       actual_start_day: -55
       actual_finish_day: null
-      progress_pct: 24
+      progress_pct: 30
       responsible_company: 'dom-meadowlark-ceilings'
       milestone: null
+      predecessors:
+        - { activity: 'bla-088', type: 'SS', lag_days: 7 }
+    - id: 'bla-103'
+      wbs_code: 'CLG.03'
+      work_package: 'wp-ceilings'
+      name: 'Gypsum partitions, L3 and L4'
+      name_ar: 'قواطع الجبس، الدورين 3 و4'
+      floor: 'L4'
+      trade: 'ceilings'
+      weight_pct: 6.5
+      planned_start_day: -42
+      planned_finish_day: 14
+      actual_start_day: -38
+      actual_finish_day: null
+      progress_pct: 28
+      responsible_company: 'dom-meadowlark-ceilings'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-102', type: 'FS', lag_days: 0 }
+    - id: 'bla-018'
+      wbs_code: 'CLG.04'
+      work_package: 'wp-ceilings'
+      name: 'Ceiling grid, L7 to L9'
+      name_ar: 'شبكة الأسقف، من الدور 7 إلى 9'
+      floor: 'L8'
+      trade: 'ceilings'
+      weight_pct: 10.4
+      planned_start_day: -10
+      planned_finish_day: 24
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'dom-meadowlark-ceilings'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-091', type: 'SS', lag_days: 7 }
+    - id: 'bla-106'
+      wbs_code: 'CLG.05'
+      work_package: 'wp-ceilings'
+      name: 'Gypsum partitions, L5 to L10'
+      name_ar: 'قواطع الجبس، من الدور 5 إلى 10'
+      floor: 'L8'
+      trade: 'ceilings'
+      weight_pct: 13.75
+      planned_start_day: 18
+      planned_finish_day: 75
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'dom-meadowlark-ceilings'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-103', type: 'FS', lag_days: 0 }
     - id: 'bla-017'
-      wbs_code: 'CLG.20'
+      wbs_code: 'CLG.06'
       work_package: 'wp-ceilings'
       name: 'Ceiling grid, L5 and L6'
-      weight_pct: 25
+      name_ar: 'شبكة الأسقف، الدورين 5 و6'
+      floor: 'L6'
+      trade: 'ceilings'
+      weight_pct: 15.47
       planned_start_day: 30
       planned_finish_day: 70
       actual_start_day: null
@@ -225,23 +1732,72 @@ provisional_programme:
       progress_pct: 0
       responsible_company: 'dom-meadowlark-ceilings'
       milestone: null
-    - id: 'bla-018'
-      wbs_code: 'CLG.30'
+      predecessors:
+        - { activity: 'bla-016', type: 'SS', lag_days: 7 }
+        - { activity: 'bla-014', type: 'FS', lag_days: 0 }
+    - id: 'bla-105'
+      wbs_code: 'CLG.07'
       work_package: 'wp-ceilings'
-      name: 'Ceiling grid, L7 to L9'
-      weight_pct: 25
-      planned_start_day: -10
-      planned_finish_day: 25
+      name: 'Ceiling grid, L10'
+      name_ar: 'شبكة الأسقف، الدور 10'
+      floor: 'L10'
+      trade: 'ceilings'
+      weight_pct: 6.87
+      planned_start_day: 55
+      planned_finish_day: 85
       actual_start_day: null
       actual_finish_day: null
       progress_pct: 0
       responsible_company: 'dom-meadowlark-ceilings'
       milestone: null
+      predecessors:
+        - { activity: 'bla-096', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-017', type: 'SS', lag_days: 7 }
+    - id: 'bla-104'
+      wbs_code: 'CLG.08'
+      work_package: 'wp-ceilings'
+      name: 'Lobby feature ceiling and bulkheads'
+      name_ar: 'سقف الردهة المميز والكرانيش'
+      floor: 'GF'
+      trade: 'ceilings'
+      weight_pct: 6.87
+      planned_start_day: 60
+      planned_finish_day: 110
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'dom-meadowlark-ceilings'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-098', type: 'SS', lag_days: 7 }
+    - id: 'bla-107'
+      wbs_code: 'CLG.09'
+      work_package: 'wp-ceilings'
+      name: 'Ceiling boarding and close-up after inspections'
+      name_ar: 'تقفيل ألواح الأسقف بعد الفحوصات'
+      floor: 'ALL'
+      trade: 'ceilings'
+      weight_pct: 17.22
+      planned_start_day: 78
+      planned_finish_day: 135
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'dom-meadowlark-ceilings'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-017', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-018', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-105', type: 'SS', lag_days: 7 }
+        - { activity: 'bla-015', type: 'FF', lag_days: 0 }
     - id: 'bla-019'
-      wbs_code: 'ELV.10'
+      wbs_code: 'ELV.01'
       work_package: 'wp-security-elv'
       name: 'CCTV camera installation (second fix), L7 to L9'
-      weight_pct: 60
+      name_ar: 'تركيب كاميرات المراقبة (التركيب الثاني)، من الدور 7 إلى 9'
+      floor: 'L8'
+      trade: 'elv'
+      weight_pct: 62.28
       planned_start_day: -4
       planned_finish_day: 30
       actual_start_day: null
@@ -249,11 +1805,102 @@ provisional_programme:
       progress_pct: 0
       responsible_company: 'nsc-sentinel-vision'
       milestone: null
+      predecessors:
+        - { activity: 'bla-018', type: 'SS', lag_days: 4 }
+    - id: 'bla-108'
+      wbs_code: 'ELV.02'
+      work_package: 'wp-security-elv'
+      name: 'ELV containment and trays, L1 to L6'
+      name_ar: 'حوامل ومجاري الأنظمة منخفضة التيار، من الدور 1 إلى 6'
+      floor: 'L6'
+      trade: 'elv'
+      weight_pct: 10.38
+      planned_start_day: -1
+      planned_finish_day: 26
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'nsc-sentinel-vision'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-014', type: 'FS', lag_days: 0 }
+    - id: 'bla-110'
+      wbs_code: 'ELV.03'
+      work_package: 'wp-security-elv'
+      name: 'Access control and intercom wiring'
+      name_ar: 'تمديدات التحكم بالدخول والإنتركم'
+      floor: 'GF'
+      trade: 'elv'
+      weight_pct: 5.2
+      planned_start_day: -1
+      planned_finish_day: 40
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'nsc-sentinel-vision'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-013', type: 'FS', lag_days: 0 }
+    - id: 'bla-109'
+      wbs_code: 'ELV.04'
+      work_package: 'wp-security-elv'
+      name: 'Structured cabling backbone and racks'
+      name_ar: 'العمود الفقري للكابلات والخزائن'
+      floor: 'ALL'
+      trade: 'elv'
+      weight_pct: 5.19
+      planned_start_day: 0
+      planned_finish_day: 45
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'nsc-sentinel-vision'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-013', type: 'FS', lag_days: 0 }
+    - id: 'bla-111'
+      wbs_code: 'ELV.05'
+      work_package: 'wp-security-elv'
+      name: 'ELV containment and trays, L7 to L10'
+      name_ar: 'حوامل الأنظمة منخفضة التيار، من الدور 7 إلى 10'
+      floor: 'L9'
+      trade: 'elv'
+      weight_pct: 3.72
+      planned_start_day: 12
+      planned_finish_day: 50
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'nsc-sentinel-vision'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-108', type: 'SS', lag_days: 7 }
+    - id: 'bla-112'
+      wbs_code: 'ELV.06'
+      work_package: 'wp-security-elv'
+      name: 'Building management system points and panels'
+      name_ar: 'نقاط ولوحات نظام إدارة المبنى'
+      floor: 'ALL'
+      trade: 'elv'
+      weight_pct: 3.3
+      planned_start_day: 95
+      planned_finish_day: 190
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'nsc-sentinel-vision'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-099', type: 'SS', lag_days: 7 }
+        - { activity: 'bla-109', type: 'FS', lag_days: 0 }
     - id: 'bla-020'
-      wbs_code: 'ELV.20'
+      wbs_code: 'ELV.07'
       work_package: 'wp-security-elv'
       name: 'CCTV head-end and commissioning'
-      weight_pct: 40
+      name_ar: 'غرفة تحكم المراقبة وتشغيلها'
+      floor: 'B1'
+      trade: 'elv'
+      weight_pct: 8.26
       planned_start_day: 120
       planned_finish_day: 200
       actual_start_day: null
@@ -261,35 +1908,511 @@ provisional_programme:
       progress_pct: 0
       responsible_company: 'nsc-sentinel-vision'
       milestone: null
+      predecessors:
+        - { activity: 'bla-111', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-109', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-019', type: 'FF', lag_days: 0 }
+    - id: 'bla-113'
+      wbs_code: 'ELV.08'
+      work_package: 'wp-security-elv'
+      name: 'Car park barrier and guidance'
+      name_ar: 'حواجز المواقف ونظام الإرشاد'
+      floor: 'GF'
+      trade: 'elv'
+      weight_pct: 1.67
+      planned_start_day: 160
+      planned_finish_day: 200
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'nsc-sentinel-vision'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-110', type: 'FS', lag_days: 0 }
+    - id: 'bla-114'
+      wbs_code: 'FIN.01'
+      work_package: 'wp-finishes'
+      name: 'Floor and wall tiling, L1 and L2'
+      name_ar: 'تبليط الأرضيات والجدران، الدورين 1 و2'
+      floor: 'L2'
+      trade: 'tiling'
+      weight_pct: 6.6
+      planned_start_day: 46
+      planned_finish_day: 76
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-073', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-009', type: 'FS', lag_days: 0 }
+    - id: 'bla-117'
+      wbs_code: 'FIN.02'
+      work_package: 'wp-finishes'
+      name: 'Floor and wall tiling, L3 and L4'
+      name_ar: 'تبليط الأرضيات والجدران، الدورين 3 و4'
+      floor: 'L4'
+      trade: 'tiling'
+      weight_pct: 6.6
+      planned_start_day: 64
+      planned_finish_day: 94
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-075', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-114', type: 'SS', lag_days: 14 }
+    - id: 'bla-115'
+      wbs_code: 'FIN.03'
+      work_package: 'wp-finishes'
+      name: 'Doors, kitchens and wardrobes, L1 and L2'
+      name_ar: 'الأبواب والمطابخ وخزائن الملابس، الدورين 1 و2'
+      floor: 'L2'
+      trade: 'joinery'
+      weight_pct: 5.66
+      planned_start_day: 66
+      planned_finish_day: 102
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-114', type: 'SS', lag_days: 7 }
+    - id: 'bla-120'
+      wbs_code: 'FIN.04'
+      work_package: 'wp-finishes'
+      name: 'Floor and wall tiling, L5 and L6'
+      name_ar: 'تبليط الأرضيات والجدران، الدورين 5 و6'
+      floor: 'L6'
+      trade: 'tiling'
+      weight_pct: 6.6
+      planned_start_day: 82
+      planned_finish_day: 112
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-076', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-117', type: 'SS', lag_days: 14 }
+    - id: 'bla-118'
+      wbs_code: 'FIN.05'
+      work_package: 'wp-finishes'
+      name: 'Doors, kitchens and wardrobes, L3 and L4'
+      name_ar: 'الأبواب والمطابخ وخزائن الملابس، الدورين 3 و4'
+      floor: 'L4'
+      trade: 'joinery'
+      weight_pct: 5.66
+      planned_start_day: 86
+      planned_finish_day: 122
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-117', type: 'SS', lag_days: 7 }
+        - { activity: 'bla-115', type: 'SS', lag_days: 14 }
+    - id: 'bla-116'
+      wbs_code: 'FIN.06'
+      work_package: 'wp-finishes'
+      name: 'Painting, L1 and L2'
+      name_ar: 'أعمال الدهان، الدورين 1 و2'
+      floor: 'L2'
+      trade: 'painting'
+      weight_pct: 3.77
+      planned_start_day: 96
+      planned_finish_day: 126
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-115', type: 'SS', lag_days: 7 }
+    - id: 'bla-123'
+      wbs_code: 'FIN.07'
+      work_package: 'wp-finishes'
+      name: 'Floor and wall tiling, L7 and L8'
+      name_ar: 'تبليط الأرضيات والجدران، الدورين 7 و8'
+      floor: 'L8'
+      trade: 'tiling'
+      weight_pct: 6.6
+      planned_start_day: 100
+      planned_finish_day: 130
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-078', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-120', type: 'SS', lag_days: 14 }
+        - { activity: 'bla-072', type: 'FF', lag_days: 0 }
+        - { activity: 'bla-093', type: 'FF', lag_days: 0 }
+    - id: 'bla-121'
+      wbs_code: 'FIN.08'
+      work_package: 'wp-finishes'
+      name: 'Doors, kitchens and wardrobes, L5 and L6'
+      name_ar: 'الأبواب والمطابخ وخزائن الملابس، الدورين 5 و6'
+      floor: 'L6'
+      trade: 'joinery'
+      weight_pct: 5.66
+      planned_start_day: 106
+      planned_finish_day: 142
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-120', type: 'SS', lag_days: 7 }
+        - { activity: 'bla-118', type: 'SS', lag_days: 14 }
+    - id: 'bla-119'
+      wbs_code: 'FIN.09'
+      work_package: 'wp-finishes'
+      name: 'Painting, L3 and L4'
+      name_ar: 'أعمال الدهان، الدورين 3 و4'
+      floor: 'L4'
+      trade: 'painting'
+      weight_pct: 3.77
+      planned_start_day: 116
+      planned_finish_day: 146
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-118', type: 'SS', lag_days: 7 }
+        - { activity: 'bla-116', type: 'SS', lag_days: 14 }
+        - { activity: 'bla-012', type: 'FF', lag_days: 0 }
     - id: 'bla-021'
       wbs_code: 'FIN.10'
       work_package: 'wp-finishes'
-      name: 'Floor and wall tiling'
-      weight_pct: 50
+      name: 'Floor and wall tiling, L9 and L10'
+      name_ar: 'تبليط الأرضيات والجدران، الدورين 9 و10'
+      floor: 'L10'
+      trade: 'tiling'
+      weight_pct: 6.6
+      planned_start_day: 118
+      planned_finish_day: 148
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-080', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-123', type: 'SS', lag_days: 14 }
+    - id: 'bla-127'
+      wbs_code: 'FIN.11'
+      work_package: 'wp-finishes'
+      name: 'Lobby stone cladding and flooring'
+      name_ar: 'كسوة وأرضيات الردهة بالحجر'
+      floor: 'GF'
+      trade: 'tiling'
+      weight_pct: 3.77
+      planned_start_day: 120
+      planned_finish_day: 180
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-062', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-104', type: 'FF', lag_days: 0 }
+    - id: 'bla-128'
+      wbs_code: 'FIN.12'
+      work_package: 'wp-finishes'
+      name: 'Lift cars, controls and testing'
+      name_ar: 'كبائن المصاعد ولوحات التحكم والاختبار'
+      floor: 'ALL'
+      trade: 'lifts'
+      weight_pct: 4.71
+      planned_start_day: 120
+      planned_finish_day: 196
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'nsc-skyhollow-lifts'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-090', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-098', type: 'FS', lag_days: 0 }
+    - id: 'bla-124'
+      wbs_code: 'FIN.13'
+      work_package: 'wp-finishes'
+      name: 'Doors, kitchens and wardrobes, L7 and L8'
+      name_ar: 'الأبواب والمطابخ وخزائن الملابس، الدورين 7 و8'
+      floor: 'L8'
+      trade: 'joinery'
+      weight_pct: 5.66
+      planned_start_day: 126
+      planned_finish_day: 162
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-123', type: 'SS', lag_days: 7 }
+        - { activity: 'bla-121', type: 'SS', lag_days: 14 }
+    - id: 'bla-122'
+      wbs_code: 'FIN.14'
+      work_package: 'wp-finishes'
+      name: 'Painting, L5 and L6'
+      name_ar: 'أعمال الدهان، الدورين 5 و6'
+      floor: 'L6'
+      trade: 'painting'
+      weight_pct: 3.77
+      planned_start_day: 136
+      planned_finish_day: 166
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-121', type: 'SS', lag_days: 7 }
+        - { activity: 'bla-119', type: 'SS', lag_days: 14 }
+        - { activity: 'bla-106', type: 'FF', lag_days: 0 }
+    - id: 'bla-022'
+      wbs_code: 'FIN.15'
+      work_package: 'wp-finishes'
+      name: 'Doors, kitchens and wardrobes, L9 and L10'
+      name_ar: 'الأبواب والمطابخ وخزائن الملابس، الدورين 9 و10'
+      floor: 'L10'
+      trade: 'joinery'
+      weight_pct: 5.66
+      planned_start_day: 146
+      planned_finish_day: 182
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-021', type: 'SS', lag_days: 7 }
+        - { activity: 'bla-124', type: 'SS', lag_days: 14 }
+    - id: 'bla-125'
+      wbs_code: 'FIN.16'
+      work_package: 'wp-finishes'
+      name: 'Painting, L7 and L8'
+      name_ar: 'أعمال الدهان، الدورين 7 و8'
+      floor: 'L8'
+      trade: 'painting'
+      weight_pct: 3.77
+      planned_start_day: 156
+      planned_finish_day: 186
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-124', type: 'SS', lag_days: 7 }
+        - { activity: 'bla-122', type: 'SS', lag_days: 14 }
+    - id: 'bla-126'
+      wbs_code: 'FIN.17'
+      work_package: 'wp-finishes'
+      name: 'Painting, L9 and L10'
+      name_ar: 'أعمال الدهان، الدورين 9 و10'
+      floor: 'L10'
+      trade: 'painting'
+      weight_pct: 3.77
+      planned_start_day: 176
+      planned_finish_day: 206
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-022', type: 'SS', lag_days: 7 }
+        - { activity: 'bla-125', type: 'SS', lag_days: 14 }
+        - { activity: 'bla-081', type: 'FF', lag_days: 0 }
+    - id: 'bla-130'
+      wbs_code: 'FIN.18'
+      work_package: 'wp-finishes'
+      name: 'Testing and commissioning of all building services'
+      name_ar: 'اختبار وتشغيل جميع أنظمة المبنى'
+      floor: 'ALL'
+      trade: 'commissioning'
+      weight_pct: 2.83
+      planned_start_day: 197
+      planned_finish_day: 226
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'mep-palmcool'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-128', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-126', type: 'SS', lag_days: 7 }
+        - { activity: 'bla-020', type: 'SS', lag_days: 7 }
+        - { activity: 'bla-095', type: 'FF', lag_days: 0 }
+        - { activity: 'bla-097', type: 'FF', lag_days: 0 }
+        - { activity: 'bla-100', type: 'FF', lag_days: 0 }
+        - { activity: 'bla-107', type: 'FF', lag_days: 0 }
+        - { activity: 'bla-112', type: 'FF', lag_days: 0 }
+        - { activity: 'bla-113', type: 'FF', lag_days: 0 }
+    - id: 'bla-129'
+      wbs_code: 'FIN.19'
+      work_package: 'wp-finishes'
+      name: 'Car park floor coating and markings'
+      name_ar: 'طلاء أرضيات المواقف وتخطيطها'
+      floor: 'B1'
+      trade: 'painting'
+      weight_pct: 1.88
+      planned_start_day: 205
+      planned_finish_day: 232
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-101', type: 'FS', lag_days: 0 }
+    - id: 'bla-131'
+      wbs_code: 'FIN.20'
+      work_package: 'wp-finishes'
+      name: 'Snagging and defect close-out'
+      name_ar: 'حصر الملاحظات وإغلاقها'
+      floor: 'ALL'
+      trade: 'commissioning'
+      weight_pct: 2.83
+      planned_start_day: 227
+      planned_finish_day: 266
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-130', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-061', type: 'FF', lag_days: 0 }
+        - { activity: 'bla-127', type: 'FF', lag_days: 0 }
+        - { activity: 'bla-129', type: 'FF', lag_days: 0 }
+        - { activity: 'bla-138', type: 'FF', lag_days: 0 }
+    - id: 'bla-132'
+      wbs_code: 'FIN.21'
+      work_package: 'wp-finishes'
+      name: 'Authority inspections and completion certificate'
+      name_ar: 'تفتيش الجهات المختصة وشهادة الإنجاز'
+      floor: 'ALL'
+      trade: 'commissioning'
+      weight_pct: 1.88
+      planned_start_day: 267
+      planned_finish_day: 281
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-131', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-139', type: 'FF', lag_days: 0 }
+    - id: 'bla-133'
+      wbs_code: 'FIN.22'
+      work_package: 'wp-finishes'
+      name: 'Handover to the developer'
+      name_ar: 'التسليم إلى المطور'
+      floor: 'ALL'
+      trade: 'commissioning'
+      weight_pct: 1.95
+      planned_start_day: 282
+      planned_finish_day: 290
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'gc-ironbark'
+      milestone: 'ms-handover'
+      predecessors:
+        - { activity: 'bla-132', type: 'FS', lag_days: 0 }
+    - id: 'bla-134'
+      wbs_code: 'EXT.01'
+      work_package: 'wp-external'
+      name: 'External drainage and utility connections'
+      name_ar: 'الصرف الخارجي وتوصيلات المرافق'
+      floor: 'GF'
+      trade: 'external'
+      weight_pct: 16.66
       planned_start_day: 60
+      planned_finish_day: 130
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-033', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-082', type: 'FS', lag_days: 0 }
+    - id: 'bla-135'
+      wbs_code: 'EXT.02'
+      work_package: 'wp-external'
+      name: 'Boundary wall and gates'
+      name_ar: 'السور الخارجي والبوابات'
+      floor: 'GF'
+      trade: 'external'
+      weight_pct: 8.33
+      planned_start_day: 110
+      planned_finish_day: 160
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-134', type: 'SS', lag_days: 7 }
+    - id: 'bla-137'
+      wbs_code: 'EXT.03'
+      work_package: 'wp-external'
+      name: 'Podium pool and deck'
+      name_ar: 'مسبح البوديوم وسطحه'
+      floor: 'P1'
+      trade: 'external'
+      weight_pct: 14.58
+      planned_start_day: 130
+      planned_finish_day: 220
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-047', type: 'FS', lag_days: 0 }
+    - id: 'bla-136'
+      wbs_code: 'EXT.04'
+      work_package: 'wp-external'
+      name: 'Access road and kerbs'
+      name_ar: 'طريق الوصول وحواف الأرصفة'
+      floor: 'GF'
+      trade: 'external'
+      weight_pct: 10.41
+      planned_start_day: 140
       planned_finish_day: 200
       actual_start_day: null
       actual_finish_day: null
       progress_pct: 0
       responsible_company: 'gc-ironbark'
       milestone: null
-    - id: 'bla-022'
-      wbs_code: 'FIN.20'
-      work_package: 'wp-finishes'
-      name: 'Joinery and painting'
-      weight_pct: 50
-      planned_start_day: 100
-      planned_finish_day: 250
-      actual_start_day: null
-      actual_finish_day: null
-      progress_pct: 0
-      responsible_company: 'gc-ironbark'
-      milestone: null
+      predecessors:
+        - { activity: 'bla-134', type: 'FS', lag_days: 0 }
     - id: 'bla-023'
-      wbs_code: 'EXT.10'
+      wbs_code: 'EXT.05'
       work_package: 'wp-external'
       name: 'Hardscape and landscaping'
-      weight_pct: 100
+      name_ar: 'الأرضيات الخارجية وتنسيق الحدائق'
+      floor: 'GF'
+      trade: 'external'
+      weight_pct: 37.5
       planned_start_day: 150
       planned_finish_day: 270
       actual_start_day: null
@@ -297,6 +2420,43 @@ provisional_programme:
       progress_pct: 0
       responsible_company: 'gc-ironbark'
       milestone: null
+      predecessors:
+        - { activity: 'bla-136', type: 'SS', lag_days: 7 }
+        - { activity: 'bla-135', type: 'SS', lag_days: 7 }
+    - id: 'bla-138'
+      wbs_code: 'EXT.06'
+      work_package: 'wp-external'
+      name: 'Irrigation and external lighting'
+      name_ar: 'الري والإنارة الخارجية'
+      floor: 'P1'
+      trade: 'external'
+      weight_pct: 8.33
+      planned_start_day: 180
+      planned_finish_day: 250
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-137', type: 'SS', lag_days: 7 }
+    - id: 'bla-139'
+      wbs_code: 'EXT.07'
+      work_package: 'wp-external'
+      name: 'Signage and finishing touches'
+      name_ar: 'اللوحات الإرشادية واللمسات الأخيرة'
+      floor: 'GF'
+      trade: 'external'
+      weight_pct: 4.19
+      planned_start_day: 245
+      planned_finish_day: 275
+      actual_start_day: null
+      actual_finish_day: null
+      progress_pct: 0
+      responsible_company: 'gc-ironbark'
+      milestone: null
+      predecessors:
+        - { activity: 'bla-023', type: 'SS', lag_days: 7 }
   alerts:
     - id: 'pal-001'
       activity: 'bla-008'

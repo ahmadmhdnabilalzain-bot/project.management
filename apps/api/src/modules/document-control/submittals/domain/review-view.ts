@@ -179,7 +179,7 @@ export interface ReviewSheetRecord {
   readonly jobId: string;
   /** The company the job acts as. */
   readonly requestedOrgId: string;
-  readonly requests: number;
+  readonly asksByOrg: Record<string, number>;
   readonly requestedAt: Date;
   readonly file: { readonly attachmentId: string; readonly filename: string } | null;
 }

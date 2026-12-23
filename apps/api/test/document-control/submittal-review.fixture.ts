@@ -15,7 +15,14 @@ import {
   type Person,
 } from './submittal-submit.fixture.js';
 
-export { actors, draft, everything, send, type Person } from './submittal-submit.fixture.js';
+export {
+  actors,
+  addRival,
+  draft,
+  everything,
+  send,
+  type Person,
+} from './submittal-submit.fixture.js';
 
 const scopeOf = (who: Person) => ({
   tenantId: IDS.tenantA,

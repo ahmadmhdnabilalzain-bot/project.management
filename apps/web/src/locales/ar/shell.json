@@ -2,6 +2,7 @@
   "skipToContent": "تخطَّ إلى المحتوى الرئيسي",
   "language": {
     "switchTo": "تغيير اللغة إلى {{language}}",
+    "name": "العربية",
     "targetName": "English"
   },
   "userMenu": {
@@ -9,13 +10,13 @@
     "signOut": "تسجيل الخروج",
     "company": "الشركة",
     "companyFailed": "تعذّر تغيير الشركة. حاولوا مرة أخرى.",
-    "theme": "المظهر",
-    "language": "اللغة"
+    "theme": "المظهر"
   },
   "nav": {
     "label": "التنقل الرئيسي",
     "status": "حالة النظام",
     "home": "الرئيسية",
+    "myWork": "مهامي",
     "toggle": "قائمة التنقل القابلة للطي",
     "documentControl": "المخططات",
     "quality": "الجودة",
@@ -40,7 +41,8 @@
     "company": "شركتكم",
     "role": "الدور في هذا المشروع",
     "sections": "الأقسام",
-    "noSections": "لا يوجد قسم متاح لكم في هذا المشروع بعد."
+    "noSections": "لا يوجد قسم متاح لكم في هذا المشروع بعد.",
+    "hello": "مرحبًا بكم، {{name}}"
   },
   "section": {
     "documentControl": "المخططات وإصداراتها.",
