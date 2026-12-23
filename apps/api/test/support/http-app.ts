@@ -20,7 +20,7 @@ import { throwawayEscrowKeyFile } from './escrow-key.js';
 import { TEST_INSTALLATION } from './installation-identity.js';
 
 const baseEnvironment = {
-  DATABASE_URL: 'postgres://pm_app:pw-fixture@localhost:5432/pm',
+  DATABASE_URL: 'postgres://pm_app:pw-fixture@localhost:5432/pm?sslmode=verify-full',
   LOG_LEVEL: 'silent',
   // Dummy values: storage is mandatory when NODE_ENV=production.
   S3_REGION: 'auto',
@@ -37,7 +37,7 @@ const authEnvironment = {
   OIDC_ISSUER_URL: 'https://idp.example.test/realms/pm',
   OIDC_CLIENT_ID: 'pm-web',
   OIDC_CLIENT_SECRET: 'app-test-only-value',
-  SESSION_VALKEY_URL: 'redis://unused:6379',
+  SESSION_VALKEY_URL: 'rediss://unused:6379',
   SESSION_LOCAL_KEK: Buffer.alloc(32, 7).toString('base64'),
   AUTH_IP_PEPPER: 'app-test-pepper-of-sixteen-chars',
 };

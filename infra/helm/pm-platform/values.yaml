@@ -34,6 +34,9 @@ image:
 # ----------------------------------------------------------------------------
 
 database:
+  # -- The API, relay, worker, sweeper and migration Job refuse a database URL without
+  # sslmode=verify-full. Set true only for a server inside the same private cluster.
+  allowPlaintext: false
   # PostgreSQL 16 or newer with row-level security. Two different logins, two
   # different Secrets, so the migrator login can be given to the Job alone.
   app:
@@ -129,10 +132,14 @@ oidc:
     key: OIDC_CLIENT_SECRET
 
 valkey:
+  # -- The API, relay and worker refuse a Valkey URL that is not rediss://. Set true only for a
+  # server inside the same private cluster.
+  allowPlaintext: false
   # -- TCP port of Valkey in the URL below (NetworkPolicy egress only).
   port: 6379
   urlSecretRef:
-    # -- Secret holding the Valkey URL (redis:// or rediss://, with password). REQUIRED.
+    # -- Secret holding the Valkey URL (rediss://, with password; redis:// only with
+    # `allowPlaintext`). REQUIRED.
     name: ""
     key: VALKEY_URL
 
@@ -143,7 +150,7 @@ events:
     # -- Id of the active key, stamped on every envelope.
     id: k1
     secretRef:
-      # -- Secret holding the PKCS#8 private key. Goes to the relay only. REQUIRED.
+      # -- Secret holding the PKCS#8 private key. Goes to the relay and the republish Job. REQUIRED.
       name: ""
       key: EVENTS_SIGNING_PRIVATE_KEY
   # -- `keyId:base64SpkiPublicKey`, comma separated: the active key and every one not yet
@@ -156,8 +163,11 @@ session:
   # -- The one public origin of the web app and the API, e.g. https://pm.client.example (no path,
   # no trailing slash). REQUIRED. Cookies, CSRF checks and the OIDC redirect URI derive from it.
   publicOrigin: ""
+  # -- The same opt-out as valkey.allowPlaintext, for the session Valkey.
+  valkeyAllowPlaintext: false
   valkeyUrlSecretRef:
-    # -- Secret holding the URL of the session Valkey (redis:// or rediss://). A separate instance
+    # -- Secret holding the URL of the session Valkey (rediss://; redis:// only with
+    # `valkeyAllowPlaintext`). A separate instance
     # from `valkey` (maxmemory-policy noeviction, AOF on); it listens on `valkey.port`. REQUIRED.
     name: ""
     key: SESSION_VALKEY_URL
@@ -533,7 +543,8 @@ networkPolicy:
       matchLabels:
         network.openshift.io/policy-group: ingress
   # -- The identity provider, when its calls arrive from inside the cluster: a namespaceSelector,
-  # podSelector or ipBlock allowed to reach the API pods for back-channel logout. Empty: none.
+  # podSelector or ipBlock allowed to reach the API pods for back-channel logout. Empty: none,
+  # and the provider then cannot end a session here: see "Back-channel logout" in the README.
   identityProviderFrom: {}
   # -- Ports of the cluster DNS service (53 on most clusters, 5353 on OpenShift).
   dnsPorts: [53, 5353]

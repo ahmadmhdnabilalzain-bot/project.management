@@ -772,6 +772,65 @@ class AttachmentSweeperJob(unittest.TestCase):
         raise AssertionError("no attachment sweeper CronJob")
 
 
+class VerifiedTransport(unittest.TestCase):
+    """The application refuses a URL without verified TLS; the chart passes the opt-outs."""
+
+    OPT_OUTS = {
+        "-api": {
+            "DATABASE_ALLOW_PLAINTEXT",
+            "VALKEY_ALLOW_PLAINTEXT",
+            "SESSION_VALKEY_ALLOW_PLAINTEXT",
+        },
+        "-relay": {"DATABASE_ALLOW_PLAINTEXT", "VALKEY_ALLOW_PLAINTEXT"},
+        "-worker": {"DATABASE_ALLOW_PLAINTEXT", "VALKEY_ALLOW_PLAINTEXT"},
+        "-attachment-sweeper": {"DATABASE_ALLOW_PLAINTEXT"},
+        "-migrate": {"DATABASE_ALLOW_PLAINTEXT"},
+    }
+    ALL_ON = {
+        "database": {"allowPlaintext": True},
+        "valkey": {"allowPlaintext": True},
+        "session": {"valkeyAllowPlaintext": True},
+    }
+
+    def opt_outs(self, overrides: dict | None) -> dict[str, set[str]]:
+        found = {}
+        for label, spec in pod_specs(objects(render(overrides).stdout)):
+            (suffix,) = [s for s in (*self.OPT_OUTS, "-web", "-key-guard") if label.endswith(s)]
+            env = [e for c in spec["containers"] for e in c.get("env", [])]
+            names = {e["name"] for e in env if e["name"].endswith("_ALLOW_PLAINTEXT")}
+            self.assertTrue(
+                all(e["value"] == "true" for e in env if e["name"] in names), label
+            )
+            found[suffix] = names
+        return found
+
+    def test_no_process_opts_out_by_default(self) -> None:
+        self.assertEqual(set().union(*self.opt_outs(None).values()), set())
+
+    def test_each_process_gets_the_opt_outs_of_the_servers_it_uses(self) -> None:
+        found = self.opt_outs(self.ALL_ON)
+        self.assertEqual({k: found[k] for k in self.OPT_OUTS}, self.OPT_OUTS)
+
+    def test_the_republish_job_gets_them_too(self) -> None:
+        job = {
+            "republish": {
+                "consumer": "notifications.planner",
+                "since": "2027-01-31T08:00:00Z",
+            }
+        }
+        rendered = render({**self.ALL_ON, **job}, ["--show-only", "templates/republish-job.yaml"])
+        (created,) = objects(rendered.stdout)
+        (container,) = created["spec"]["template"]["spec"]["containers"]
+        names = {e["name"] for e in container["env"]}
+        self.assertLessEqual(self.OPT_OUTS["-relay"], names)
+
+    def test_the_migration_job_runs_the_production_rules(self) -> None:
+        (job,) = [o for o in objects(render().stdout) if o["kind"] == "Job"]
+        (container,) = job["spec"]["template"]["spec"]["containers"]
+        env = {e["name"]: e.get("value") for e in container["env"]}
+        self.assertEqual(env["DEPLOYMENT_PROFILE"], "production")
+
+
 class Lint(unittest.TestCase):
     def test_helm_lint_with_ci_values(self) -> None:
         helm = require(HELM, "helm")
@@ -998,10 +1057,19 @@ class Rendered(unittest.TestCase):
             "S3_UPLOAD_SECRET_ACCESS_KEY",
             "OIDC_CLIENT_SECRET",
             "VALKEY_URL",
-            "SMTP_USERNAME",
-            "SMTP_PASSWORD",
         ):
             self.assertIn("secretKeyRef", env[name]["valueFrom"], name)
+
+    def test_the_api_is_given_no_mail_setting(self) -> None:
+        # Only the key guard sends mail; the internet-facing API must not hold its login.
+        for label, spec in pod_specs(self.objs):
+            names = {e["name"] for c in spec["containers"] for e in c.get("env", [])}
+            if label.endswith("-key-guard"):
+                self.assertIn("SMTP_PASSWORD", names)
+            else:
+                self.assertEqual(
+                    {n for n in names if n.startswith("SMTP_")}, set(), label
+                )
 
     def test_image_digest_wins_over_tag(self) -> None:
         api = next(

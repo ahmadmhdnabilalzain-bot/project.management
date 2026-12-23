@@ -245,6 +245,7 @@
       "additionalProperties": false,
       "required": ["app", "migrator", "relay", "attachmentSweeper"],
       "properties": {
+        "allowPlaintext": { "type": "boolean" },
         "app": {
           "type": "object",
           "additionalProperties": false,
@@ -362,6 +363,7 @@
       "additionalProperties": false,
       "required": ["publicOrigin", "valkeyUrlSecretRef", "valkeyMaxmemoryPolicy", "ipPepperSecretRef"],
       "properties": {
+        "valkeyAllowPlaintext": { "type": "boolean" },
         "valkeyMaxmemoryPolicy": { "const": "noeviction" },
         "publicOrigin": { "type": "string", "pattern": "^https://[^\\s/]+$" },
         "valkeyUrlSecretRef": {
@@ -389,6 +391,7 @@
       "additionalProperties": false,
       "required": ["urlSecretRef"],
       "properties": {
+        "allowPlaintext": { "type": "boolean" },
         "port": { "$ref": "#/$defs/port" },
         "urlSecretRef": {
           "type": "object",

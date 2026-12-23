@@ -51,13 +51,58 @@ describe('migration runner failure log', () => {
     ]);
     const owner = new pg.Client({ connectionString: url.toString() });
     try {
-      const result = await runner.run(url.toString(), undefined, { DEPLOYMENT_PROFILE: profile });
+      // The container speaks no TLS.
+      const result = await runner.run(url.toString(), undefined, {
+        DEPLOYMENT_PROFILE: profile,
+        DATABASE_ALLOW_PLAINTEXT: 'true',
+      });
       expect(result.exitCode).toBe(0);
       await owner.connect();
       const { rows } = await owner.query('select multiple_tenants_allowed from installation');
       expect(rows).toEqual([{ multiple_tenants_allowed: optedIn }]);
     } finally {
       await owner.end();
+      runner.remove();
+    }
+  });
+
+  it.each([
+    ['the production profile', { DEPLOYMENT_PROFILE: 'production' }],
+    ['an image that names no profile', { NODE_ENV: 'production' }],
+  ])('refuses a URL without verified TLS in %s', async (_name, env) => {
+    const runner = prepareRunner(['SELECT 1;']);
+    try {
+      const result = await runner.run(postgres.urlFor('pm_migrator'), undefined, env);
+      expect(failure(result)).toMatchObject({
+        cause: expect.stringContaining('sslmode=verify-full') as unknown,
+      });
+      expect(result.output).toContain('DATABASE_ALLOW_PLAINTEXT=true');
+    } finally {
+      runner.remove();
+    }
+  });
+
+  it.each([
+    [
+      'certificate checks switched off',
+      { DEPLOYMENT_PROFILE: 'production', NODE_TLS_REJECT_UNAUTHORIZED: '0' },
+      'NODE_TLS_REJECT_UNAUTHORIZED must not be 0',
+    ],
+    [
+      'a profile it does not know',
+      { DEPLOYMENT_PROFILE: 'Production' },
+      'DEPLOYMENT_PROFILE must be one of',
+    ],
+  ])('refuses %s before it connects', async (_name, env, cause) => {
+    const runner = prepareRunner(['SELECT 1;']);
+    try {
+      const result = await runner.run(
+        `${postgres.urlFor('pm_migrator')}?sslmode=verify-full`,
+        undefined,
+        env,
+      );
+      expect(failure(result)).toMatchObject({ cause: expect.stringContaining(cause) as unknown });
+    } finally {
       runner.remove();
     }
   });

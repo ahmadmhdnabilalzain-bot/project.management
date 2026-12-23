@@ -214,6 +214,9 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'meeting_attendees.role_label': {
     guardedBy: 'the meeting request schemas (@pm/contracts), field roleLabel',
   },
+  'meeting_series.end_reason': {
+    guardedBy: 'the meeting request schemas (@pm/contracts), field reason',
+  },
   'meetings.cancel_reason': {
     guardedBy: 'the meeting request schemas (@pm/contracts), field reason',
   },
