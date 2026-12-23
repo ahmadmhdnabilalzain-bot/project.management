@@ -1,6 +1,6 @@
 import type { AttachmentResponse, DrawingType } from '@pm/contracts';
 import { useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { unexpectedAnswer } from '../../api/answers';
 import { useApiClient } from '../../api/api-client-context';
 import type { ProjectScope } from '../../api/query-keys';
@@ -46,7 +46,8 @@ export type JobState =
       readonly revisionId: string;
       readonly refused?: AttachmentResponse;
     }
-  | { readonly state: 'failed'; readonly error: Error };
+  /** `drawingId`: the drawing is registered, though not everything went up. */
+  | { readonly state: 'failed'; readonly error: Error; readonly drawingId?: string | undefined };
 
 /** How far a job got, so that trying again makes nothing twice. */
 interface Progress {
@@ -66,6 +67,19 @@ export function useUploadDrawings(scope: ProjectScope, projectId: string) {
   const progress = useRef(new Map<string, Progress>());
   const [states, setStates] = useState<Readonly<Record<string, JobState>>>({});
   const [isRunning, setRunning] = useState(false);
+  /** Files that are on their drawing. They are not sent again, and are not taken off here. */
+  const [sent, setSent] = useState<ReadonlySet<File>>(new Set());
+  // Leaving the page would cut an upload off: the browser asks first.
+  useEffect(() => {
+    if (!isRunning) return;
+    const ask = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+    };
+    window.addEventListener('beforeunload', ask);
+    return () => {
+      window.removeEventListener('beforeunload', ask);
+    };
+  }, [isRunning]);
   const say = (id: string, state: JobState) => {
     setStates((current) => ({ ...current, [id]: state }));
   };
@@ -132,8 +146,14 @@ export function useUploadDrawings(scope: ProjectScope, projectId: string) {
         at.revisionId = data.id;
       }
       let refused: AttachmentResponse | undefined;
+      // The newest file is the one the revision goes out with, so once one goes up, those that
+      // come after it go up again: a PDF stays newer than a DXF added later.
+      let isAfresh = false;
       for (const file of job.files) {
+        if (isAfresh) at.uploads.delete(file);
+        isAfresh ||= at.uploads.get(file)?.confirmed === undefined;
         const stored = await send(job.id, at, at.revisionId, file);
+        setSent((current) => new Set(current).add(file));
         if (isRefused(stored)) refused = stored;
       }
       say(job.id, {
@@ -143,7 +163,11 @@ export function useUploadDrawings(scope: ProjectScope, projectId: string) {
         ...(refused ? { refused } : {}),
       });
     } catch (error) {
-      say(job.id, { state: 'failed', error: error instanceof Error ? error : new Error('failed') });
+      say(job.id, {
+        state: 'failed',
+        error: error instanceof Error ? error : new Error('failed'),
+        drawingId: at.drawingId,
+      });
     }
   }
 
@@ -158,5 +182,9 @@ export function useUploadDrawings(scope: ProjectScope, projectId: string) {
     }
   }
 
-  return { states, isRunning, upload };
+  /** Uploaded, with nothing chosen since that has still to go. */
+  const isDone = (job: UploadJob) =>
+    states[job.id]?.state === 'done' && job.files.every((file) => sent.has(file));
+
+  return { states, sent, isDone, isRunning, upload };
 }

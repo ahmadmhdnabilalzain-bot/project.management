@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
-import { buttonStyles } from '../../components/ui';
+import { Button, buttonStyles } from '../../components/ui';
 import type { Grouped } from './drawing-files';
 
 /** Chooses files, one or many, and names the ones this place does not take. */
@@ -9,11 +9,13 @@ export function FilePicker({
   refused,
   isDisabled,
   onChoose,
+  onRemove,
 }: {
   readonly acceptsDxf: boolean;
   readonly refused: Grouped['refused'];
   readonly isDisabled: boolean;
   readonly onChoose: (files: readonly File[]) => void;
+  readonly onRemove: (file: File) => void;
 }) {
   const { t } = useTranslation('document-control');
   const inputId = useId();
@@ -47,12 +49,62 @@ export function FilePicker({
             {refused.map(({ file, why }) => (
               <li key={file.name}>
                 <bdi dir="ltr">{file.name}</bdi>{' '}
-                {t(why === 'type' ? 'add.wrongType' : 'add.dxfOff')}
+                {t(why === 'type' ? 'add.wrongType' : 'add.dxfOff')}{' '}
+                <Remove file={file} isDisabled={isDisabled} onRemove={onRemove} />
               </li>
             ))}
           </ul>
         </div>
       )}
     </div>
+  );
+}
+
+/** The files of one drawing; one that is not yet uploaded can be taken off again. */
+export function ChosenFiles({
+  files,
+  sent,
+  isDisabled,
+  onRemove,
+}: {
+  readonly files: readonly File[];
+  readonly sent: ReadonlySet<File>;
+  readonly isDisabled: boolean;
+  readonly onRemove: (file: File) => void;
+}) {
+  return (
+    <ul className="flex flex-col items-start gap-1 text-sm text-text-muted">
+      {files.map((file) => (
+        <li key={file.name} className="flex flex-wrap items-center gap-2">
+          <bdi dir="ltr">{file.name}</bdi>
+          {!sent.has(file) && <Remove file={file} isDisabled={isDisabled} onRemove={onRemove} />}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Remove({
+  file,
+  isDisabled,
+  onRemove,
+}: {
+  readonly file: File;
+  readonly isDisabled: boolean;
+  readonly onRemove: (file: File) => void;
+}) {
+  const { t } = useTranslation('document-control');
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      aria-label={t('add.removeNamed', { name: file.name })}
+      aria-disabled={isDisabled}
+      onClick={() => {
+        if (!isDisabled) onRemove(file);
+      }}
+    >
+      {t('add.remove')}
+    </Button>
   );
 }

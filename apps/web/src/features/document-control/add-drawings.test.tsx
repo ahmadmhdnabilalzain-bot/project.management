@@ -136,6 +136,71 @@ describe('adding drawings', () => {
     expect(new Set(keys).size).toBe(1);
   });
 
+  const names = (server: ReturnType<typeof fakeServer>) =>
+    server.calls
+      .filter(([operation]) => operation === createAttachmentRoute.operationId)
+      .map(([, call]) => (call.body as { filename: string }).filename);
+  const send = () => userEvent.click(screen.getByRole('button', { name: 'Upload 1 drawing' }));
+  const uploaded = () => screen.findByRole('link', { name: 'Open the drawing' });
+
+  it('sends a corrected file chosen after its drawing was uploaded, to the same drawing', async () => {
+    const server = fakeServer();
+    await open(server);
+    await userEvent.upload(await pick(), pdf);
+    await fill();
+    await send();
+    await uploaded();
+    expect(screen.queryByRole('button', { name: /^Upload/ })).not.toBeInTheDocument();
+
+    await userEvent.upload(await pick(), new File(['%PDF corrected'], 'A-101.pdf'));
+    await send();
+
+    await uploaded();
+    expect(names(server)).toEqual(['A-101.pdf', 'A-101.pdf']);
+    expect(server.count(createDrawingRoute)).toBe(1);
+    expect(server.count(createRevisionRoute)).toBe(1);
+  });
+
+  it('sends the PDF again after a DXF added later, so that the PDF stays the newest', async () => {
+    const server = fakeServer();
+    await open(server);
+    await userEvent.upload(await pick(), pdf);
+    await fill();
+    await send();
+    await uploaded();
+
+    await userEvent.upload(await pick(), dxf);
+    await send();
+
+    await uploaded();
+    expect(names(server)).toEqual(['A-101.pdf', 'A-101.dxf', 'A-101.pdf']);
+  });
+
+  it('takes a chosen file off again, and takes the same file once', async () => {
+    const server = fakeServer();
+    await open(server);
+    await userEvent.upload(await pick(), [pdf, dxf]);
+    await userEvent.upload(await pick(), pdf);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Remove A-101.dxf' }));
+    await fill();
+    await send();
+
+    await uploaded();
+    expect(names(server)).toEqual(['A-101.pdf']);
+    // What has been sent is on the drawing, and is not taken off from here.
+    expect(screen.queryByRole('button', { name: /^Remove/ })).not.toBeInTheDocument();
+  });
+
+  it('takes a refused file off the list', async () => {
+    await open(fakeServer());
+    await userEvent.upload(await pick(), new File(['x'], 'B.dwg'), { applyAccept: false });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Remove B.dwg' }));
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('says why a file was refused', async () => {
     await open(fakeServer({ file: { status: 'quarantined', refusalReason: 'encrypted' } }));
     await userEvent.upload(await pick(), pdf);

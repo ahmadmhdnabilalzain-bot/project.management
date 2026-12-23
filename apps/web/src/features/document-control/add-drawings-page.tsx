@@ -17,8 +17,8 @@ import { useProjectId } from '../../shell/use-project-id';
 import { useSignedInUser } from '../auth/session-context';
 import { useDrawingOptions } from './add-queries';
 import { DISCIPLINE_CODES, DISCIPLINES, type Discipline } from './disciplines';
-import { groupFiles, type Grouped } from './drawing-files';
-import { FilePicker } from './file-picker';
+import { addFiles, groupFiles, type Grouped } from './drawing-files';
+import { ChosenFiles, FilePicker } from './file-picker';
 import { JobStatus } from './job-status';
 import { useUploadDrawings, type NewDrawingFields, type UploadJob } from './use-upload-drawings';
 
@@ -65,7 +65,7 @@ function AddForm({
 }) {
   const { t, i18n } = useTranslation('document-control');
   const user = useSignedInUser();
-  const { states, isRunning, upload } = useUploadDrawings(user, projectId);
+  const { states, sent, isDone, isRunning, upload } = useUploadDrawings(user, projectId);
   const [discipline, setDiscipline] = useState<Discipline>();
   const [type, setType] = useState<DrawingType | undefined>(
     options.drawingTypes.length === 1 ? options.drawingTypes[0] : undefined,
@@ -92,7 +92,15 @@ function AddForm({
           ...(location ? { locationNodeId: location } : {}),
         }
       : undefined;
-  const waiting = jobs.filter((job) => states[job.id]?.state !== 'done');
+  const waiting = jobs.filter((job) => !isDone(job));
+  const remove = (gone: File) => {
+    setFiles((current) => current.filter((file) => file !== gone));
+  };
+  /** Once the drawing is registered, its title is the register's. */
+  const isRegistered = (id: string) => {
+    const state = states[id];
+    return state !== undefined && state.state !== 'running' && state.drawingId !== undefined;
+  };
 
   const send = (chosen: readonly UploadJob[]) => {
     setTried(true);
@@ -165,8 +173,9 @@ function AddForm({
         refused={grouped.refused}
         isDisabled={isRunning}
         onChoose={(chosen) => {
-          setFiles((current) => [...current, ...chosen]);
+          setFiles((current) => addFiles(current, chosen));
         }}
+        onRemove={remove}
       />
       {jobs.length > 0 && (
         <section aria-labelledby={headingId} className="flex flex-col gap-3">
@@ -183,21 +192,22 @@ function AddForm({
                   label={t('add.drawingTitle')}
                   value={titles[job.id] ?? job.title}
                   error={missing(job.title)}
-                  disabled={isRunning || states[job.id]?.state === 'done'}
+                  disabled={isRunning || isRegistered(job.id)}
                   onChange={(event) => {
                     setTitles((current) => ({ ...current, [job.id]: event.target.value }));
                   }}
                 />
-                <p className="text-sm text-text-muted">
-                  {job.files.map((file) => (
-                    <bdi key={file.name} dir="ltr" className="me-3 inline-block">
-                      {file.name}
-                    </bdi>
-                  ))}
-                </p>
+                <ChosenFiles
+                  files={job.files}
+                  sent={sent}
+                  isDisabled={isRunning}
+                  onRemove={remove}
+                />
                 <JobStatus
                   projectId={projectId}
-                  state={states[job.id]}
+                  state={
+                    states[job.id]?.state === 'done' && !isDone(job) ? undefined : states[job.id]
+                  }
                   onRetry={() => {
                     send([job]);
                   }}

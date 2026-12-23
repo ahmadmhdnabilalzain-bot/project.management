@@ -602,6 +602,8 @@
     "firstIssue": "First issue",
     "choose": "Choose",
     "needed": "Fill this in",
+    "remove": "Remove",
+    "removeNamed": "Remove {{name}}",
     "chooseFiles": "Choose files",
     "hint": "PDF, one file for each drawing. Several drawings at once.",
     "hintDxf": "PDF or DXF. Files with the same name belong to one drawing. A DXF is converted to PDF.",

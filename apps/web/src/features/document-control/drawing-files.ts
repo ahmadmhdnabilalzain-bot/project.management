@@ -33,6 +33,21 @@ export function groupFiles(files: readonly File[], acceptsDxf: boolean): Grouped
   return { groups: [...groups.values()], refused };
 }
 
+/**
+ * The chosen files after more were chosen. A name stands once: the same file chosen again changes
+ * nothing, and another file of that name takes its place.
+ */
+export function addFiles(current: readonly File[], chosen: readonly File[]): readonly File[] {
+  let files = current;
+  for (const file of chosen) {
+    const name = file.name.toLowerCase();
+    const held = files.find((other) => other.name.toLowerCase() === name);
+    if (held?.size === file.size && held.lastModified === file.lastModified) continue;
+    files = [...files.filter((other) => other !== held), file];
+  }
+  return files;
+}
+
 const ARABIC = /\p{Script=Arabic}/u;
 
 /** A title is filed under the language it is written in. */

@@ -4,8 +4,8 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Card, TextField } from '../../components/ui';
 import { useSignedInUser } from '../auth/session-context';
-import { groupFiles } from './drawing-files';
-import { FilePicker } from './file-picker';
+import { addFiles, groupFiles } from './drawing-files';
+import { ChosenFiles, FilePicker } from './file-picker';
 import { JobStatus } from './job-status';
 import { useUploadDrawings, type UploadJob } from './use-upload-drawings';
 
@@ -32,7 +32,7 @@ export function RevisionUpload({
   const { t } = useTranslation('document-control');
   const user = useSignedInUser();
   const navigate = useNavigate();
-  const { states, isRunning, upload } = useUploadDrawings(user, projectId);
+  const { states, sent, isDone, isRunning, upload } = useUploadDrawings(user, projectId);
   const [reason, setReason] = useState('');
   const [files, setFiles] = useState<readonly File[]>([]);
   const [isTried, setTried] = useState(false);
@@ -50,7 +50,11 @@ export function RevisionUpload({
     drawingId: drawing.id,
     ...(revision ? { revisionId: revision.id } : {}),
   };
-  const state = states[job.id];
+  // Uploaded, unless a file was chosen since.
+  const state = states[job.id]?.state === 'done' && !isDone(job) ? undefined : states[job.id];
+  const remove = (gone: File) => {
+    setFiles((current) => current.filter((file) => file !== gone));
+  };
   const isReasonMissing = !revision && reason.trim() === '';
 
   const send = () => {
@@ -92,17 +96,12 @@ export function RevisionUpload({
           refused={refused}
           isDisabled={isRunning}
           onChoose={(more) => {
-            setFiles((current) => [...current, ...more]);
+            setFiles((current) => addFiles(current, more));
           }}
+          onRemove={remove}
         />
         {ordered.length > 0 && (
-          <p className="text-sm text-text-muted">
-            {ordered.map((file) => (
-              <bdi key={file.name} dir="ltr" className="me-3 inline-block">
-                {file.name}
-              </bdi>
-            ))}
-          </p>
+          <ChosenFiles files={ordered} sent={sent} isDisabled={isRunning} onRemove={remove} />
         )}
         {isTried && ordered.length === 0 && (
           <p role="alert" className="text-sm text-critical">
