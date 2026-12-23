@@ -24,6 +24,8 @@ what was and was not run is listed in [Verification status](#verification-status
 ## Architecture
 
 ```text
+browser --https--> pm-demo-files     MinIO on a disk: signed links for upload and download (public)
+
 browser --https--> pm-demo-web        Caddy: serves the SPA, proxies /api/* (public)
                        |  private network, http
                        v
@@ -43,10 +45,10 @@ browser --https--> pm-demo-auth       Caddy: allows only /realms/* (not /realms/
                    Neon: database keycloak
 
 pm-demo-worker        event relay and worker in one process (background worker, no address)
-                        |-> Neon (pooled, four logins), pm-demo-valkey, the R2 bucket
+                        |-> Neon (pooled, four logins), pm-demo-valkey, pm-demo-files
                         '-> pm-demo-renderer   PDF renderer (private service)
 
-pm-demo-api --S3 API--> Cloudflare R2 bucket (attachments: presigned upload and download)
+pm-demo-api --S3 API over https--> pm-demo-files
 ```
 
 | Resource | Render type | Plan | Source |
@@ -55,8 +57,9 @@ pm-demo-api --S3 API--> Cloudflare R2 bucket (attachments: presigned upload and 
 | `pm-demo-api` | private service (Docker) | `0.5c-512mb` | `apps/api/Dockerfile`, `infra/render/migrate.mjs` |
 | `pm-demo-auth` | web service (Docker) | `0.5c-512mb` | `infra/render/auth-edge/Dockerfile`, `infra/edge/Caddyfile.auth` |
 | `pm-demo-keycloak` | private service (Docker) | `1c-2g` | `infra/render/keycloak/Dockerfile`, `infra/docker/keycloak/demo/pm-demo-realm.json` |
-| `pm-demo-worker` | background worker (Docker) | `0.5c-512mb` | `apps/api/Dockerfile` |
-| `pm-demo-renderer` | private service (published image) | `0.5c-512mb` | `gotenberg/gotenberg`, pinned in `render.yaml` |
+| `pm-demo-worker` | background worker (Docker) | `1c-2g` | `apps/api/Dockerfile` |
+| `pm-demo-files` | web service (published image), 5 GB disk | `0.5c-512mb` | `pgsty/minio`, pinned in `render.yaml` |
+| `pm-demo-renderer` | private service (published image) | `1c-2g` | `gotenberg/gotenberg`, pinned in `render.yaml` |
 | `pm-demo-valkey` | Key Value | `256mb` | `render.yaml` |
 | `pm-demo-session-valkey` | Key Value (sessions) | `256mb` | `render.yaml` |
 | Neon project | PostgreSQL 18 | see [demo-cost.md](demo-cost.md) | `infra/neon/*.sql` |
@@ -136,19 +139,15 @@ written to the audit log.
 
 ## Prerequisites
 
-These need a person, because they create accounts or spend money. Do not create
-them from an automated session.
+Nothing new is opened: the Render workspace, its empty project `mubinflow-project-management`
+with the environment `demo`, and the owner's Neon account exist. A person has to approve the
+spending first.
 
-1. A **Render** workspace with the GitHub repository connected. The `Hobby`
-   workspace plan is enough on paper (see [Cost](#monthly-cost)); the first deploy
-   shows whether pre-deploy commands and private services need more.
-2. A **Neon** account.
-3. **Object storage**, before the first deploy: the API does not start without it
-   ([Step 2](#step-2-cloudflare-r2)). For the demo this is a **Cloudflare** account with R2
-   enabled (R2 must be purchased before API tokens can be created; the free tier applies).
-4. A password generator on the machine that runs the commands, for example
-   `openssl rand -hex 24` (hex avoids characters that need URL encoding).
-5. `psql` 16 or newer on that machine.
+1. Render: the GitHub repository connected to the workspace, and a payment method.
+2. Neon: the free plan is enough.
+3. On the machine that runs the steps: `psql` 16 or newer, Python 3, Docker (for the file
+   store's set-up) and a password generator, for example `openssl rand -hex 20` (hex avoids
+   characters that need URL encoding; MinIO accepts at most 40 of them).
 
 ### Pick names
 
@@ -390,51 +389,38 @@ parameter: statement_timeout`, reproduced with PgBouncer 1.22). `createPool`
   cancelled through the pooler. Neon's own pooler configuration is not documented in
   detail: confirm with the smoke test below.
 
-## Step 2: Cloudflare R2
+## Step 2: The file store
 
-**Mandatory, and before Step 3.** The API reads generic S3 settings only; R2 is the demo
-choice. Outside the `local` profile the API refuses to start without a region, a bucket and
-both key pairs. Render runs the migration before it starts the API, so a deploy without them
-migrates the database and then fails.
+`pm-demo-files` is part of the Blueprint: MinIO on a disk, served by Render over HTTPS. Its web
+console is off. Choose these values now, keep them in your password manager, and type them into
+the Blueprint of Step 3:
 
-1. In R2, create a bucket named `pm-demo-attachments`. Leave public access off.
-2. Create **three API tokens**, each with **Object Read & Write** scoped to that bucket
-   (<https://developers.cloudflare.com/r2/api/tokens/>, accessed 2026-12-22): one for the
-   API, one that only signs uploads, and one for the worker's document jobs. The dashboard shows the Access Key ID and the Secret
-   Access Key **once**; copy both of each.
+| Service | Variable | Value |
+| --- | --- | --- |
+| `pm-demo-files` | `MINIO_ROOT_PASSWORD` | `openssl rand -hex 20` |
+| `pm-demo-files` | `MINIO_API_CORS_ALLOW_ORIGIN` | `WEB` |
+| `pm-demo-api` | `S3_ENDPOINT` | `https://pm-demo-files.onrender.com` (`FILES` below) |
+| `pm-demo-web` | `STORAGE_PUBLIC_ORIGIN` | `FILES`. Without it the page blocks file links |
+| `pm-demo-api` | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | `pm_demo_api`, `openssl rand -hex 20` |
+| `pm-demo-api` | `S3_UPLOAD_ACCESS_KEY_ID`, `S3_UPLOAD_SECRET_ACCESS_KEY` | `pm_demo_upload`, another one |
+| `pm-demo-worker` | `S3_DOCUMENT_ACCESS_KEY_ID`, `S3_DOCUMENT_SECRET_ACCESS_KEY` | `pm_demo_document`, another one |
 
-   **A static R2 token cannot be restricted further.** It is limited to a bucket, not to
-   writing or to a prefix, so the demo has two identities but not the separation that
-   `infra/storage/upload-policy.json` enforces on AWS S3 and MinIO. That is acceptable for
-   synthetic data only: the `production` profile refuses to start on R2 unless
-   `S3_ACCEPT_UNRESTRICTED_UPLOAD_IDENTITY=true`.
+`S3_REGION`, `S3_BUCKET` and `S3_FORCE_PATH_STYLE` are fixed in the Blueprint, and the worker
+copies the endpoint from the API.
 
-3. In the bucket's **Settings**, add an **object lifecycle rule**: prefix `pending/`, delete
-   objects 2 days after upload (the rule in `infra/storage/lifecycle.json`). There too, add
-   the **CORS policy** of `infra/storage/cors.template.json`, replacing `__WEB_ORIGIN__` with `WEB`
-   by hand (whoever sets up the demo does this; no script applies the file): the app
-   reads drawings straight from the bucket and uploads files straight to it. A bucket set up
-   before the rule allowed uploads needs it applied again. Then set `STORAGE_PUBLIC_ORIGIN` on `pm-demo-web`
-   to `https://<ACCOUNT_ID>.r2.cloudflarestorage.com`.
-4. Values for the API service:
+**After the first deploy**, once `FILES/minio/health/live` answers, make the bucket, the three
+identities with the policies of `infra/storage/` and the clean-up rule for abandoned uploads:
 
-| Variable | Value |
-| --- | --- |
-| `S3_ENDPOINT` | `https://<ACCOUNT_ID>.r2.cloudflarestorage.com` (the account id is on the R2 overview page; a bucket created in a jurisdiction needs that jurisdiction's endpoint instead) |
-| `S3_REGION` | `auto` (the value R2 documents for S3 clients; confirm on first use) |
-| `S3_BUCKET` | `pm-demo-attachments` |
-| `S3_ACCESS_KEY_ID` | from the API token |
-| `S3_SECRET_ACCESS_KEY` | from the API token |
-| `S3_UPLOAD_ACCESS_KEY_ID` | from the upload token |
-| `S3_UPLOAD_SECRET_ACCESS_KEY` | from the upload token |
+```bash
+export STORE_URL=https://pm-demo-files.onrender.com
+read -rs MINIO_ROOT_PASSWORD; export MINIO_ROOT_PASSWORD
+read -rs S3_SECRET_ACCESS_KEY; export S3_SECRET_ACCESS_KEY
+read -rs S3_UPLOAD_SECRET_ACCESS_KEY; export S3_UPLOAD_SECRET_ACCESS_KEY
+read -rs S3_DOCUMENT_SECRET_ACCESS_KEY; export S3_DOCUMENT_SECRET_ACCESS_KEY
+scripts/demo/storage-setup.sh
+```
 
-The third token goes to `pm-demo-worker` as `S3_DOCUMENT_ACCESS_KEY_ID` and
-`S3_DOCUMENT_SECRET_ACCESS_KEY`. The worker takes the endpoint, region and bucket from the
-API, so type those once.
-
-Set all seven. The API refuses to start and names each missing variable (`S3_ENDPOINT` is
-optional only for AWS S3 itself, so R2 needs it). Rotating a token later is a Render environment
-change and a redeploy; no value is stored anywhere else.
+It ends with `bucket pm-demo-files ready` and is safe to run again.
 
 ## Step 3: Render
 
@@ -454,12 +440,14 @@ pip install pyyaml jsonschema
 python3 infra/render/validate-blueprint.py
 ```
 
-Expected: `OK: render.yaml is valid (8 resources: ...)`.
+Expected: `OK: render.yaml is valid (9 resources: ...)`.
 
 ### Create the Blueprint
 
 In the Render Dashboard: **New** > **Blueprint**, pick the repository and branch
-`main`, and keep the file path `render.yaml`. Render lists the eight resources and
+`main`, and keep the file path `render.yaml`. The file names the project
+`mubinflow-project-management` and its environment `demo`; check that the preview puts the
+services there and offers no second project of the same name (not tried). Render lists the nine resources and
 prompts for every `sync: false` value (they are asked only now, at creation). **From this
 click on, Render charges.** To spread the cost over less time, have every value ready first.
 
@@ -475,14 +463,13 @@ Nothing below is stored in the repository.
 | --- | --- | --- |
 | `pm-demo-api` | `DATABASE_URL` | Step 1, pooled, role `pm_app` |
 | `pm-demo-api` | `DATABASE_MIGRATION_URL` | Step 1, direct, role `pm_migrator` |
-| `pm-demo-api` | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_UPLOAD_ACCESS_KEY_ID`, `S3_UPLOAD_SECRET_ACCESS_KEY` | Step 2, all mandatory |
+| `pm-demo-api`, `pm-demo-web`, `pm-demo-files`, `pm-demo-worker` | the storage values | [Step 2](#step-2-the-file-store), all mandatory |
 | `pm-demo-api` | `ATTENDANCE_DEVICE_SECRET_SEALING_KEY` | [Attendance sealing key](#attendance-sealing-key) |
 | `pm-demo-api` | `PUBLIC_ORIGIN` | `WEB` (no path, no trailing slash) |
 | `pm-demo-api` | `OIDC_ISSUER_URL` | `AUTH/realms/pm-demo` |
 | `pm-demo-api` | `OIDC_CLIENT_SECRET` | The `pm-web` client secret in the Keycloak realm |
 | `pm-demo-api` | `SESSION_LOCAL_KEK` | `openssl rand -base64 32`, kept in your password manager |
 | `pm-demo-api` | `CRYPTO_DEV_ROOT_KEY` | [Personal data root key](#personal-data-root-key) |
-| `pm-demo-web` | `STORAGE_PUBLIC_ORIGIN` | Step 2: `https://<ACCOUNT_ID>.r2.cloudflarestorage.com`. Without it the page blocks file links |
 | `pm-demo-keycloak` | `KC_HOSTNAME` | `AUTH`, the full URL the browser uses |
 | `pm-demo-keycloak` | `KC_DB_URL` | Step 1, JDBC, direct |
 | `pm-demo-keycloak` | `KC_DB_PASSWORD` | Step 1 |
@@ -491,7 +478,6 @@ Nothing below is stored in the repository.
 
 | `pm-demo-worker` | `DATABASE_URL`, `EVENTS_RELAY_DATABASE_URL`, `WORKFLOW_TIMER_DATABASE_URL`, `AUDIT_VERIFY_DATABASE_URL` | Step 1, pooled, roles `pm_app`, `pm_relay`, `pm_timer`, `pm_auditor` |
 | `pm-demo-worker` | `EVENTS_SIGNING_PRIVATE_KEY`, `EVENTS_VERIFY_PUBLIC_KEYS` | [Event signing keys](#event-signing-keys) |
-| `pm-demo-worker` | `S3_DOCUMENT_ACCESS_KEY_ID`, `S3_DOCUMENT_SECRET_ACCESS_KEY` | Step 2, the third token |
 | `pm-demo-worker` | `RENDERER_URL` | `http://` and the private address of `pm-demo-renderer` with `:3000`, from its Dashboard page |
 
 The worker copies `CRYPTO_DEV_ROOT_KEY`, `S3_ENDPOINT`, `S3_REGION` and `S3_BUCKET` from the
@@ -502,9 +488,9 @@ back-channel logout to the API over the private network.
 
 Created by Render (`generateValue: true`; read them in the Dashboard under the
 service's **Environment** tab, never commit them): `KC_BOOTSTRAP_ADMIN_PASSWORD`,
-`DEMO_PASSWORD_DEVELOPER`, `DEMO_PASSWORD_CONSULTANT`, `DEMO_PASSWORD_CONTRACTOR`,
+`DEMO_PASSWORD_CONSULTANT`, `DEMO_PASSWORD_CONTRACTOR`,
 `DEMO_PASSWORD_MANAGER`, the API's `AUTH_IP_PEPPER` and the renderer's
-`GOTENBERG_API_BASIC_AUTH_PASSWORD`. Render keeps them; copy the four demo passwords to your
+`GOTENBERG_API_BASIC_AUTH_PASSWORD`. Render keeps them; copy the three demo passwords to your
 password manager. They are in no file of the repository.
 
 Wired by the Blueprint: `API_UPSTREAM` (private address of the API), `KEYCLOAK_UPSTREAM`
@@ -629,10 +615,9 @@ starts:
 
 | Username | Person in the demo | Company | Password variable |
 | --- | --- | --- | --- |
-| `demo.developer@example.com` | Huda Karim, developer's representative | Marina Developments | `DEMO_PASSWORD_DEVELOPER` |
-| `demo.consultant@example.com` | Mariam Saleh, resident engineer | Gulf Design Consultants | `DEMO_PASSWORD_CONSULTANT` |
 | `demo.contractor@example.com` | Sara Nasser, document controller | Gulf Build Contracting | `DEMO_PASSWORD_CONTRACTOR` |
-| `demo.manager@example.com` | Omar Haddad, project manager | Gulf Build Contracting | `DEMO_PASSWORD_MANAGER` |
+| `demo.manager@example.com` | Omar Haddad, project manager (checks before sending) | Gulf Build Contracting | `DEMO_PASSWORD_MANAGER` |
+| `demo.consultant@example.com` | Mariam Saleh, resident engineer | Gulf Design Consultants | `DEMO_PASSWORD_CONSULTANT` |
 
 Subcontractors have no login (ledger L-061): a subcontractor company is a record only. A realm
 imported when the demo still had `demo.subcontractor@example.com` keeps that user: delete it in
@@ -693,15 +678,16 @@ in one transaction: it loads everything or nothing, and a second run fails witho
 anything. To start again, drop and recreate the `app` database, run `01-app-roles.sql` again
 and redeploy the API.
 
-**Why SQL.** No command or screen links the other demo logins to people yet. A real
+**Why SQL.** No command or screen links demo logins to people yet. A real
 installation never does this (RULINGS section 28); it uses the
 [first-administrator command](../runbooks/first-administrator.md) and invitations.
 
 ### What the demo holds, and what is missing
 
 It holds one project in construction ("Marina Tower"), a developer, a lead consultant and a
-main contractor, one person in each role above, three work packages and three floors. The
-drawings, submittals and signatures are made by walking the story.
+main contractor (all invented), one person in each role above, three work packages and three
+floors. **It holds no submittals and no drawings**: until the example data below exists, the two
+lists open empty.
 
 To look like a running project it still needs, roughly in this order:
 
@@ -710,6 +696,9 @@ To look like a running project it still needs, roughly in this order:
 - the fifteen demo contracts (their seed exists, but nothing calls it);
 - the client folder with a name and logo;
 - Arabic names for people.
+
+The inspection screen is switched off (`MODULES_DISABLED=quality`), as it has nothing to show.
+The landing page, "My work", is empty in the product itself and cannot be switched off.
 
 **No virus scanner.** `ATTACHMENT_SCANNER=local-signature` recognises the antivirus test file
 only and calls every other file clean. Upload only files made for the demo. The scanner of pull
@@ -722,7 +711,22 @@ expected on the demo.
 **Not yet on the demo until merged:** the signing screen, the stored review sheet and the
 stamped file.
 
-## Step 6: Smoke test
+## Step 6: Keep the prepared state
+
+The reset between two showings puts the database back to a copy taken now.
+
+1. Do all of Steps 1 to 5 on the project's first branch, `main`, and enter the example data
+   through the product.
+2. In the Neon console, create a branch `showing` from `main`, with its own compute.
+3. Change the host in the database addresses of `pm-demo-api` and `pm-demo-worker` (five
+   variables, and `DATABASE_MIGRATION_URL`) to the hosts of `showing`, and deploy both. The
+   role passwords are the same on a branch. Keycloak stays on `main`, so a reset never touches
+   the logins.
+
+From then on, do not work on `main`: it is what every reset returns to. Files uploaded during a
+showing stay in the file store and are no longer listed after a reset.
+
+## Step 7: Smoke test
 
 Replace `WEB` and `AUTH` with the real addresses.
 
@@ -800,7 +804,7 @@ and no line with `"level":"error"`. The real check is the story: sign in as
 Then sign in with a browser:
 
 1. Open `WEB`. You are redirected to Keycloak (`AUTH/realms/pm-demo/...`).
-2. Sign in as `demo.developer@example.com` with the generated password.
+2. Sign in as `demo.contractor@example.com` with the generated password.
 3. You land in the app. This needs Step 5: without it the sign-in is refused. The amber banner "Demo: synthetic data only" is visible
    on every page and cannot be dismissed. Switch to Arabic: the banner and layout turn
    right-to-left.
@@ -830,6 +834,36 @@ In the Render logs of `pm-demo-api`, find one line with `"message":"API started"
 | Sign-in page cannot be reached from the app | `OIDC_ISSUER_URL` wrong on `pm-demo-api` | correct it and redeploy `pm-demo-api` |
 | No demo banner | `VITE_DEPLOYMENT_PROFILE` is not `demo` at build time | set it and redeploy `pm-demo-web` with a fresh build |
 
+## The day of the showing
+
+Have these in the environment of one terminal, from your password manager:
+
+```bash
+read -rs RENDER_API_KEY; export RENDER_API_KEY     # Render: Account settings > API keys
+read -rs NEON_API_KEY; export NEON_API_KEY         # Neon: Account settings > API keys
+export NEON_PROJECT_ID=<the id on the Neon project's settings page>
+```
+
+| When | Command or action | Check |
+| --- | --- | --- |
+| 30 minutes before | `python3 scripts/demo/demo.py on` | ends with three `ok` lines |
+| then | sign in as the three people, each in its own browser profile; open the lists in English and Arabic | no error, the amber demo banner shows |
+| then | send one small PDF as the document controller | "being prepared" goes away within a minute |
+| then | `python3 scripts/demo/demo.py reset` | the test submittal is gone |
+| the showing | walk the story of [demo-stories.md](../design/demo-stories.md) | |
+| between two showings | `python3 scripts/demo/demo.py reset`, then sign out and in | the lists are as before |
+| afterwards | `python3 scripts/demo/demo.py off` | `status` shows every part `off` |
+
+A part that does not come up: `python3 scripts/demo/demo.py status`, then its log in Render. The
+commands were tried against a stand-in for Render and Neon, never against the real services:
+**run `status`, `off`, `on` and `reset` once the day before.**
+
+### If the connection is bad
+
+Show the same product from a laptop with Docker, started before the meeting:
+`python3 scripts/story/run.py up` (pull request 397; Linux, or Docker Desktop with host
+networking). It has its own people and data, not those above.
+
 ## Rollback
 
 - **Application (api, web, auth, keycloak):** in the Dashboard, open the service's
@@ -846,15 +880,16 @@ In the Render logs of `pm-demo-api`, find one line with `"message":"API started"
   sweep off until the restore is reconciled (docs/development.md, "Orphan sweep").
 - **Keycloak realm:** see Step 4; recreate the `keycloak` database to start clean.
 - **Secrets:** rotate a database password by re-running the role script and updating
-  the matching Render variable, then redeploy. Rotate an R2 token in Cloudflare and
-  update the five `S3_*` variables. The sealing key has the consequence described under
-  [Attendance sealing key](#attendance-sealing-key).
+  the matching Render variable, then redeploy. A new value
+  for a file store identity needs the identity removed with `mc admin user rm` first, then
+  `scripts/demo/storage-setup.sh` and the matching variable. The sealing key has the consequence
+  described under [Attendance sealing key](#attendance-sealing-key).
 - **Switch the demo off:** see [Switch everything off](#switch-everything-off).
 
 ## Monthly cost
 
-See [demo-cost.md](demo-cost.md): about 80 USD a month for this blueprint if it runs all month,
-billed by the second.
+See [demo-cost.md](demo-cost.md): about 13 USD for three days, about 124 USD for a whole month
+left on.
 
 ## Time each step takes
 
@@ -863,12 +898,13 @@ For a person who has the accounts. The waiting times of the vendors were not mea
 | Step | Time | Basis |
 | --- | --- | --- |
 | 1. Neon project and roles | 10 minutes | estimate; the scripts themselves take seconds |
-| 2. R2 bucket, three tokens, two rules | 15 minutes | estimate |
+| 2. Storage values, then the set-up script | 10 minutes | estimate; the script takes seconds locally |
 | 3. Keys, then the Blueprint and its values | 20 minutes | estimate |
-| First build and deploy | 10 to 25 minutes | not measured on Render; the images build in a few minutes here |
-| 4. Realm import | 1 to 3 minutes | import seen locally |
+| First build and deploy | 10 to 25 minutes | not measured on Render |
+| 4. Realm import | 1 to 3 minutes | seen locally |
 | 5. Seed | 2 minutes | seen locally: seconds |
-| 6. Smoke test and the story once | 20 minutes | the automated story takes 6 minutes |
+| 6. Keep the prepared state | 10 minutes | estimate, without entering the example data |
+| 7. Smoke test and the story once | 20 minutes | the automated story takes 6 minutes |
 
 ## Keep it cheap between demos
 
@@ -877,13 +913,13 @@ awake. Before a demo, resume it and give it two minutes.
 
 ## Switch everything off
 
-Suspending stops the compute charges. To leave **no cost at all**, delete:
+`python3 scripts/demo/demo.py off` stops the compute charges. To leave **no cost at all**, delete:
 
-1. Render: the Blueprint, then each of the eight resources (deleting a Blueprint alone leaves
-   its services running). Check **Billing** shows no running service.
-2. Neon: the `pm-demo` project (**Settings** > **Delete project**).
-3. Cloudflare: the three API tokens, then empty and delete the bucket `pm-demo-attachments`.
-4. Your password manager: remove the values made above.
+1. Render: the Blueprint, then each of the nine resources (deleting a Blueprint alone leaves its
+   services running). Deleting `pm-demo-files` deletes its disk. Keep the project. Check that
+   **Billing** shows nothing running.
+2. Neon: the demo project (**Settings** > **Delete project**).
+3. Your password manager: remove the values made above.
 
 ## Teardown and data hygiene
 
@@ -895,19 +931,21 @@ Suspending stops the compute charges. To leave **no cost at all**, delete:
 
 ## Verification status
 
-What was run while writing this, and what was not (no Render, Neon or Cloudflare
+What was run while writing this, and what was not (no Render or Neon
 resources were created):
 
 Checked on 2026-12-23, without creating anything at any vendor:
 
 | Check | Result |
 | --- | --- |
+| The file store started as in the Blueprint, then `scripts/demo/storage-setup.sh` | bucket and identities made; CORS answered for the web origin only; an anonymous request refused |
+| `scripts/demo/demo.py` against a stand-in for Render and Neon | its tests pass |
 | The first demo story on the API, worker-with-relay and web images, each limited to 512 MB and 0.5 CPU, on PostgreSQL 18 | passed; most memory used: API 129 MB, worker with the relay 125 MB, web 24 MB, sign-in server 1.0 GB (development mode, 2 GB limit) |
 | The pinned Gotenberg image (with its spare fonts removed) at 512 MB and 0.5 CPU | a 600-row table in two scripts, rendered three times in 1.5 s each, peak 234 MB |
 | `infra/neon/*.sql`, the migrations and `infra/render/demo/seed.sql` on PostgreSQL 18 and 17, with an owner that is not a superuser | passed |
 | The demo realm with four logins and fixed ids, imported by the pinned Keycloak | passed |
 
-Not checked: anything on Render, Neon or R2 themselves; the Keycloak and auth-edge images of
+Not checked: anything on Render or Neon themselves; the Keycloak and auth-edge images of
 this blueprint (CI builds and starts them).
 
 Checked earlier:
