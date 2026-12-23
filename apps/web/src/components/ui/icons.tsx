@@ -193,3 +193,12 @@ export function SpinnerIcon({ className = 'size-4 shrink-0 motion-safe:animate-s
     </Svg>
   );
 }
+
+export function CalendarIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M5 5h14v15H5zM5 10h14" />
+      <path d="M8 3v4M16 3v4" />
+    </Svg>
+  );
+}

@@ -36,12 +36,7 @@ import { WeatherService } from './weather/weather.service.js';
  */
 @Module({
   imports: [IdempotencyModule],
-  controllers: [
-    SiteController,
-    MeetingController,
-    MeetingScreenController,
-    MyMeetingsController,
-  ],
+  controllers: [SiteController, MeetingController, MeetingScreenController, MyMeetingsController],
   providers: [
     { provide: SiteSettingsRepository, useFactory: () => new SiteSettingsRepository() },
     { provide: WeatherRepository, useFactory: () => new WeatherRepository() },
