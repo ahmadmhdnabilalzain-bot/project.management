@@ -2009,13 +2009,19 @@ def check_wave1_refs(doc: dict) -> list[Finding]:
             need(f"{base}.channels[{i}].started_by", c["started_by"], personas, "personas")
         for i, t in enumerate(chat["threads"]):
             need_ref(f"{base}.threads[{i}].record", t["record"])
+            for j, member in enumerate(t["members"]):
+                need(f"{base}.threads[{i}].members[{j}]", member, personas, "personas")
             for j, m in enumerate(t["messages"]):
                 need(f"{base}.threads[{i}].messages[{j}].author", m["author"], personas, "personas")
+                if "task" in m:
+                    need(f"{base}.threads[{i}].messages[{j}].task", m["task"], collections["actions"], "actions")
         for i, c in enumerate(chat["channels"]):
             for j, member in enumerate(c["members"]):
                 need(f"{base}.channels[{i}].members[{j}]", member, personas, "personas")
             for j, m in enumerate(c["messages"]):
                 need(f"{base}.channels[{i}].messages[{j}].author", m["author"], personas, "personas")
+                if "task" in m:
+                    need(f"{base}.channels[{i}].messages[{j}].task", m["task"], collections["actions"], "actions")
 
     quality = _prov(doc, "provisional_quality")
     for i, n in enumerate(quality.get("ncrs", [])):
@@ -2478,14 +2484,40 @@ def check_prov_hints(doc: dict) -> list[Finding]:
 def _record_viewers(doc: dict, ref: str) -> set[str] | None:
     """Companies that may read a record thread: the parties that hold the record (None when the kind is not supported)."""
     collection, _, ident = ref.partition(":")
-    record = next((r for r in _items(doc, collection) if r["id"] == ident), None)
+    rows = _prov(doc, "provisional_decisions").get("decisions", []) if collection == "decisions" else _items(doc, collection)
+    record = next((r for r in rows if r["id"] == ident), None)
     if record is None:
         return None
     if collection == "submittals":
-        return {c for c in (record["contractor_company"], record["subcontractor_company"], record["reviewer_company"]) if c}
+        holders = {c for c in (record["contractor_company"], record["subcontractor_company"], record["reviewer_company"]) if c}
+        if record["status"] == "developer_approval":
+            holders |= {c for c, row in _companies(doc).items() if row["party_type"] == "developer"}
+        return holders
+    companies, personas = _companies(doc), _personas(doc)
+
+    def of_type(*types: str) -> set[str]:
+        return {c for c, row in companies.items() if row["party_type"] in types}
+
+    def of_people(*ids: str) -> set[str]:
+        return {personas[p]["company"] for p in ids if p in personas}
+
+    everyone = {c for c, row in companies.items() if row["access_mode"] == "user"}
     if collection == "rfis":
-        raiser = _personas(doc).get(record["raised_by"], {}).get("company")
-        return {c for c in (record["addressed_company"], raiser) if c}
+        raiser = personas.get(record["raised_by"], {}).get("company")
+        # The supervision consultant follows every site query.
+        return {c for c in (record["addressed_company"], raiser) if c} | of_type("supervision_consultant", "main_contractor")
+    if collection in ("documents", "blockers", "permits", "decisions"):
+        return everyone
+    if collection == "inspections":
+        return of_people(record["requested_by"], record["inspector"]) | of_type("supervision_consultant", "main_contractor")
+    if collection == "meetings":
+        return of_people(*record["attendees"])
+    if collection == "payments":
+        # A claim on the main contract: the client side and the contractor who raises it (L-062).
+        contract = next(c for c in _items(doc, "contracts") if c["id"] == record["contract"])
+        if contract["kind"] != "main_contract":
+            return None
+        return set(contract["parties"]) | of_type("pmc", "cost_consultant")
     return None
 
 
@@ -2503,8 +2535,8 @@ def check_prov_chat(doc: dict) -> list[Finding]:
         return company.get("access_mode") == "user" and company.get("party_type") not in SUBCONTRACTOR_TYPES | {"supplier"}
 
     def messages_ok(path: str, messages: list[dict], allowed: set[str] | None, members: set[str] | None) -> None:
-        days = [m["sent_day"] for m in messages]
-        if days != sorted(days) or (days and max(days) > 0):
+        days = [(m["sent_day"], m["at"]) for m in messages]
+        if days != sorted(days) or (days and max(days)[0] > 0):
             out.append(Finding("PROV-CHAT", path, "messages run oldest first, in the past"))
         for j, m in enumerate(messages):
             author = personas.get(m["author"], {})
@@ -2514,14 +2546,24 @@ def check_prov_chat(doc: dict) -> list[Finding]:
                 out.append(Finding("PROV-CHAT", f"{path}[{j}].author", "a subcontractor or a supplier has no login, so writes no message (L-061)"))
             if members is not None and m["author"] not in members:
                 out.append(Finding("PROV-CHAT", f"{path}[{j}].author", "an author is a member of the channel"))
-            if _money(m["body"]):
+            if any(_money(text) for text in (m["body"], *m.get("attachments", []))):
                 out.append(Finding("PROV-CHAT", f"{path}[{j}].body", "no money in a message (L-039)"))
 
     for i, thread in enumerate(chat["threads"]):
+        path = f"{base}.threads[{i}]"
         viewers = _record_viewers(doc, thread["record"])
         if viewers is None:
-            out.append(Finding("PROV-CHAT", f"{base}.threads[{i}].record", "a demo thread is on a submittal or an RFI"))
-        messages_ok(f"{base}.threads[{i}].messages", thread["messages"], viewers, None)
+            out.append(Finding("PROV-CHAT", f"{path}.record", "a demo thread is on a record whose holders are known"))
+        members = set(thread["members"])
+        if not all(has_login(m) for m in members):
+            out.append(Finding("PROV-CHAT", f"{path}.members", "a subcontractor or a supplier has no login, so is never a member (L-061)"))
+        if viewers is not None and not {personas.get(m, {}).get("company") for m in members} <= viewers:
+            out.append(Finding("PROV-CHAT", f"{path}.members", "a member can see the record"))
+        types = {_persona_type(doc, m) for m in members}
+        starter = _persona_type(doc, thread["messages"][0]["author"])
+        if types & CLIENT_SIDE_TYPES and starter not in CLIENT_SIDE_TYPES | CONSULTANT_PARTY_TYPES:
+            out.append(Finding("PROV-CHAT", f"{path}.messages[0].author", "only a consultant or the client side starts a conversation that includes the client side (RULINGS 8)"))
+        messages_ok(f"{path}.messages", thread["messages"], viewers, members)
     rule_types = set()
     for i, channel in enumerate(chat["channels"]):
         path = f"{base}.channels[{i}]"

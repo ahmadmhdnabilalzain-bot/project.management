@@ -1462,7 +1462,7 @@ class HintSheetTests(unittest.TestCase):
 class ChatTests(unittest.TestCase):
     def test_the_demo_has_a_thread_and_a_channel_under_the_owners_rule(self) -> None:
         self.assertEqual("L-055 j", DOC[CHAT]["reach_rule"]["decided_by_owner"])
-        self.assertEqual((1, 1), (len(DOC[CHAT]["threads"]), len(DOC[CHAT]["channels"])))
+        self.assertEqual((15, 5), (len(DOC[CHAT]["threads"]), len(DOC[CHAT]["channels"])))
 
     def test_the_reach_rule_is_the_one_of_rulings_8(self) -> None:
         found = run(lambda d: d[CHAT]["reach_rule"].update(may_start_with_client_side="anyone"))
@@ -1492,7 +1492,7 @@ class ChatTests(unittest.TestCase):
         self.assertTrue(has(found, "PROV-CHAT", "member of the channel"))
 
     def test_a_member_satisfies_the_membership_rule(self) -> None:
-        found = run(lambda d: prov_item(d, CHAT, "channels", "chn-001")["members"].append("u-anouk"))
+        found = run(lambda d: prov_item(d, CHAT, "channels", "chn-001")["members"].append("u-ines"))
         self.assertTrue(has(found, "PROV-CHAT", "membership rule"))
 
     def test_a_record_party_type_is_never_a_member_rule(self) -> None:
@@ -1508,8 +1508,16 @@ class ChatTests(unittest.TestCase):
         self.assertTrue(has(found, "PROV-CHAT", "oldest first"))
 
     def test_a_thread_is_on_a_supported_record(self) -> None:
-        found = run(lambda d: prov_item(d, CHAT, "threads", "thr-001").update(record="documents:doc-arc-ga-101"))
-        self.assertTrue(has(found, "PROV-CHAT", "submittal or an RFI"))
+        found = run(lambda d: prov_item(d, CHAT, "threads", "thr-001").update(record="contracts:con-main"))
+        self.assertTrue(has(found, "PROV-CHAT", "holders are known"))
+
+    def test_a_member_of_a_thread_can_see_the_record(self) -> None:
+        found = run(lambda d: prov_item(d, CHAT, "threads", "thr-001")["members"].append("u-dina"))
+        self.assertTrue(has(found, "PROV-CHAT", "can see the record"))
+
+    def test_a_contractor_does_not_start_a_thread_that_includes_the_client(self) -> None:
+        found = run(lambda d: prov_item(d, CHAT, "threads", "thr-008")["messages"][0].update(author="u-faris"))
+        self.assertTrue(has(found, "PROV-CHAT", "starts a conversation that includes the client side"))
 
 
 class AgreementTests(unittest.TestCase):
