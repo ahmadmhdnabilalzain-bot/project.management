@@ -50,7 +50,7 @@ const documentsSchema = z.object({
   documents: z.array(
     z.object({ id: z.string(), number: z.string().optional(), title: z.string() }),
   ),
-  submittals: z.array(numbered),
+  submittals: z.array(numbered.extend({ title_ar: z.string().optional() })),
   rfis: z.array(z.object({ id: z.string(), number: z.string(), subject: z.string() })),
 });
 const operationsSchema = z.object({
@@ -62,6 +62,7 @@ const operationsSchema = z.object({
       id: z.string(),
       code: z.string(),
       title: z.string(),
+      title_ar: z.string().optional(),
       owner: z.string(),
       due_day: z.number(),
       due_date: z.string(),

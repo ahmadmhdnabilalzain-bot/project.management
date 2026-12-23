@@ -20,6 +20,7 @@ export interface RecordOfChat {
     | 'decision';
   readonly number: string | undefined;
   readonly title: string;
+  readonly titleAr?: string | undefined;
   readonly target: Target | undefined;
 }
 
@@ -48,6 +49,7 @@ export function recordOf(data: ChatData, reference: string): RecordOfChat | unde
           kind: 'submittal',
           number: row.number,
           title: row.title,
+          titleAr: row.title_ar,
           target: ENTERED_SUBMITTALS.has(row.id)
             ? { screen: 'submittals', search: row.title }
             : undefined,
