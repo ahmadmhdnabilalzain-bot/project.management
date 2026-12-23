@@ -593,6 +593,20 @@ half an hour after the first.
 - Promised: no model is right every time, so a rule is shown only with its source, and what is not
   in the reference is said to be missing. A paid licence, for DWG for example, is asked first.
 
+**09:42 to 10:15, the leader** (a table of what will and will not be ready for the showing, no answer needed)
+
+- The owner was told: the look, one detailed drawing and the first story come first; marks and notes
+  are aimed for without a promise; CAD to PDF, printing and the assistant are not for tomorrow. Paid
+  converter options come with their prices first.
+- The leader looked at the new pictures: the twelve example drawings hold up when enlarged, the
+  marking tools work on them, and the page with the answer of the consultant is clean.
+- #400 now holds six approved branches with four migrations. The joined code was tested: the settings
+  of the audit login and of the scanner had never met before.
+- Two workers of the first story had not read their correction lists, because they slept while they
+  waited for the checks of GitHub. Both were interrupted and got the lists again at 10:11.
+- Still owed to the owner: the exact price of the online demo, the converter options, and word when
+  the story works from start to finish.
+
 ## Arabic wording that needs a native reader
 
 - "Superseded": the drafts say ملغاة and "ملغى بإصدار أحدث"; the proposal is مُستبدلة.
