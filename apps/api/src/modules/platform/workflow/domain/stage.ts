@@ -1,8 +1,9 @@
 import type { WorkflowStepOutcome } from '@pm/contracts';
 import { evaluateCondition } from './conditions.js';
 import { type FlatStep, type WorkflowDefinition, flattenSteps } from './definition.js';
-import { buildPlan, runContext, violatedRule, worstOutcome } from './rules.js';
+import { buildPlan, eligibleOf, runContext, worstOutcome } from './rules.js';
 import {
+  type Candidate,
   type CommercialInput,
   type EngineDeps,
   type Mutable,
@@ -67,23 +68,24 @@ export function createCycleSteps(run: Run, commercial: CommercialInput | undefin
   }
 }
 
+/** Who holds the role of a step now. */
+export function resolveStep(run: Run, entry: FlatStep): Promise<readonly Candidate[]> {
+  const { state, deps } = run;
+  return deps.resolveCandidates(entry.step, {
+    recordType: state.recordType,
+    instanceId: state.id,
+    projectId: state.projectId,
+    cycle: state.cycle,
+    factsPublic: state.factsPublic,
+  });
+}
+
 async function openStep(run: Run, step: MutableStep, entry: FlatStep): Promise<void> {
   const { state, deps } = run;
-  step.candidates = [
-    ...(await deps.resolveCandidates(entry.step, {
-      recordType: state.recordType,
-      instanceId: state.id,
-      projectId: state.projectId,
-      cycle: state.cycle,
-      factsPublic: state.factsPublic,
-    })),
-  ];
+  step.candidates = [...(await resolveStep(run, entry))];
   step.openedAt = deps.now;
   step.rowVersion += 1;
-  const eligible = step.candidates.filter(
-    (candidate) => violatedRule(state, entry, candidate.userId) === null,
-  );
-  if (eligible.length === 0) {
+  if (eligibleOf(state, entry, step.candidates).length === 0) {
     step.status = 'unassignable';
     run.effects.push({ type: 'step_unassignable', stepId: step.id });
     return;
@@ -137,28 +139,37 @@ export function cancelOpenSteps(run: Run, stageIndex?: number): void {
   }
 }
 
+/**
+ * The decisions a stage needs. An `n_of_m` group never needs more than it has members that apply
+ * to this cycle, or it would stay open with no open step.
+ */
+export function decisionsNeeded(run: Run, stageIndex: number): number {
+  const stage = run.definition.stages[stageIndex];
+  if (stage === undefined || !('group' in stage) || stage.group.join === 'any') {
+    return 1;
+  }
+  const applicable = run.state.steps.filter(
+    (step) => step.stageIndex === stageIndex && step.status !== 'skipped',
+  ).length;
+  const { join } = stage.group;
+  return join === 'all' ? applicable : Math.min(join.nOfM, applicable);
+}
+
 /** Whether the stage is complete and its result (worst decision by the group's rank, or the single step's outcome). */
 export function stageResult(
   run: Run,
   stageIndex: number,
 ): { readonly done: boolean; readonly outcome: string | null } {
   const stage = run.definition.stages[stageIndex];
-  const steps = run.state.steps.filter((step) => step.stageIndex === stageIndex);
-  const decided = steps.filter((step) => step.status === 'decided');
+  const decided = run.state.steps.filter(
+    (step) => step.stageIndex === stageIndex && step.status === 'decided',
+  );
   const group = stage !== undefined && 'group' in stage ? stage.group : null;
-  const needed =
-    group === null
-      ? 1
-      : group.join === 'any'
-        ? 1
-        : typeof group.join === 'object'
-          ? group.join.nOfM
-          : steps.filter((step) => step.status !== 'skipped').length;
   const outcome = worstOutcome(
     decided.map((step) => step.outcome ?? ''),
     group,
   );
-  return { done: decided.length >= needed && outcome !== null, outcome };
+  return { done: decided.length >= decisionsNeeded(run, stageIndex) && outcome !== null, outcome };
 }
 
 export type LastOutcome = WorkflowStepOutcome;

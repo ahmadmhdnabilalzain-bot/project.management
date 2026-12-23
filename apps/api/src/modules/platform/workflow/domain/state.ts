@@ -128,6 +128,10 @@ export type DeemedWithheldReason = 'access_lost' | 'restored' | 'late';
 /** What a transition tells the outside world. The service turns these into events, audit entries, hooks and work items. */
 export type WorkflowEffect =
   | { readonly type: 'step_opened'; readonly stepId: string }
+  /** An open step whose role was resolved again: its people changed, its clocks did not. */
+  | { readonly type: 'step_reassigned'; readonly stepId: string }
+  /** A maker-checker rule now bars someone who holds a work item of this open step. */
+  | { readonly type: 'assignees_changed'; readonly stepId: string }
   | { readonly type: 'step_unassignable'; readonly stepId: string }
   | { readonly type: 'step_skipped'; readonly stepId: string }
   | { readonly type: 'step_cancelled'; readonly stepId: string }
