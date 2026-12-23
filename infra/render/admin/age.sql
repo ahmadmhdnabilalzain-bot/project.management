@@ -69,7 +69,7 @@ CREATE TEMPORARY TABLE demo_waiting ON COMMIT DROP AS
   SELECT w.revision, w.submittal, w.instance,
          make_interval(days => moved.days) AS age,
          w.due_on - moved.days < (now() AT TIME ZONE 'Asia/Dubai')::date AS is_late
-    FROM waiting w
+    FROM numbered w
    CROSS JOIN LATERAL (
      -- The number of days nearest the wanted one, on the same side of the 14 days of a review,
      -- that puts the due date on a working day.
