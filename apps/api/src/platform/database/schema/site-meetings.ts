@@ -1,4 +1,4 @@
-import { sql } from 'drizzle-orm';
+import { type SQL, sql } from 'drizzle-orm';
 import {
   index,
   type AnyPgColumn,
@@ -37,19 +37,27 @@ import { users } from './users.js';
 const textLimit = sql.raw(String(MAX_MEETING_TEXT_LENGTH));
 const titleLimit = sql.raw(String(MAX_MEETING_TITLE_LENGTH));
 
-/** Only the chair organisation writes a meeting record; the grant alone lets others read it. */
-const chairWrites = (table: string, ownerOrgId: AnyPgColumn) => [
+/**
+ * Whether the acting company runs the record: it holds the originator grant on it. That is the
+ * chair, and after a hand-over the company the records were given to (RULINGS section 21).
+ * `owner_org_id` stays the company that made the series, and keeps its numbers.
+ */
+const runs = (tenantId: AnyPgColumn, recordType: SQL | AnyPgColumn, recordId: AnyPgColumn) =>
+  sql`exists (select 1 from record_party_grant g where g.tenant_id = ${tenantId} and g.record_type = ${recordType} and g.record_id = ${recordId} and g.org_id = ${currentPartyOrgId} and g.grant_role = 'originator')`;
+
+/** Who writes a meeting record; the grant alone lets others read it. */
+const chairWrites = (table: string, inserts: SQL, updates: SQL) => [
   pgPolicy(`${table}_chair_inserter`, {
     as: 'restrictive',
     for: 'insert',
     to: 'pm_app',
-    withCheck: sql`${ownerOrgId} = ${currentPartyOrgId}`,
+    withCheck: inserts,
   }),
   pgPolicy(`${table}_chair_updater`, {
     as: 'restrictive',
     for: 'update',
     to: 'pm_app',
-    using: sql`${ownerOrgId} = ${currentPartyOrgId}`,
+    using: updates,
   }),
 ];
 
@@ -130,7 +138,12 @@ export const meetingSeries = pgTable(
     ),
     check('meeting_series_duration_valid', sql`${table.durationMin} between 5 and 720`),
     ...grtPolicies(table, 'meeting_series'),
-    ...chairWrites('meeting_series', table.ownerOrgId),
+    // A new series is its maker's; the originator grant is given right after it.
+    ...chairWrites(
+      'meeting_series',
+      sql`${table.ownerOrgId} = ${currentPartyOrgId}`,
+      runs(table.tenantId, sql`'meeting_series'`, table.id),
+    ),
   ],
 ).enableRLS();
 
@@ -189,13 +202,17 @@ export const meetings = pgTable(
       sql`length(${table.cancelReason}) <= ${textLimit} and length(${table.venueText}) <= ${textLimit} and length(${table.onlineLink}) <= ${textLimit}`,
     ),
     ...grtPolicies(table, 'meeting'),
-    ...chairWrites('meetings', table.ownerOrgId),
+    ...chairWrites(
+      'meetings',
+      runs(table.tenantId, sql`'meeting_series'`, table.seriesId),
+      runs(table.tenantId, sql`'meeting'`, table.id),
+    ),
   ],
 ).enableRLS();
 
 /**
  * GRT satellite rows (agenda items, invitees, attendees): not records of their own, readable by whoever holds
- * a grant on the record they name, written by the chair organisation only.
+ * a grant on the record they name, written by whoever runs that record.
  */
 const satellitePolicies = (
   table: {
@@ -209,6 +226,7 @@ const satellitePolicies = (
 ) => {
   const scope = sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`;
   const granted = sql`exists (select 1 from record_party_grant g where g.tenant_id = ${table.tenantId} and g.record_type = ${table.recordType} and g.record_id = ${table.recordId} and g.org_id = ${currentPartyOrgId})`;
+  const writes = runs(table.tenantId, table.recordType, table.recordId);
   return [
     pgPolicy('tenant_project_scope', { for: 'all', to: 'pm_app', using: scope, withCheck: scope }),
     pgPolicy('grt_record_grant', {
@@ -218,13 +236,13 @@ const satellitePolicies = (
       using: granted,
       withCheck: granted,
     }),
-    ...chairWrites(name, table.ownerOrgId),
+    ...chairWrites(name, writes, writes),
     ...grtWritePolicies(),
     pgPolicy(`${name}_chair_remover`, {
       as: 'restrictive',
       for: 'delete',
       to: 'pm_app',
-      using: sql`${table.ownerOrgId} = ${currentPartyOrgId}`,
+      using: writes,
     }),
   ];
 };
@@ -255,13 +273,14 @@ const agendaChecks = (
   ),
 ];
 
-/** The agenda being written: the chair's alone, until it is issued. */
+/** The agenda being written: for whoever runs the meeting alone, until it is issued. */
 export const meetingAgendaDrafts = pgTable(
   'meeting_agenda_drafts',
   { ...agendaColumns(), meetingId: uuid('meeting_id').notNull() },
   (table) => {
     const scope = sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`;
-    const own = sql`${table.ownerOrgId} = ${currentPartyOrgId}`;
+    // The unsent agenda goes with the meeting when its records are handed over.
+    const own = runs(table.tenantId, sql`'meeting'`, table.meetingId);
     return [
       foreignKey({
         name: 'meeting_agenda_drafts_meeting_fk',

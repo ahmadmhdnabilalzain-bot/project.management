@@ -98,10 +98,10 @@ export class MeetingGenerator {
   async address(
     tx: TenantTransaction,
     userId: string,
-    meeting: { readonly id: string; readonly seriesId: string; readonly ownerOrgId: string },
+    meeting: { readonly id: string; readonly seriesId: string; readonly chairOrgId: string },
     addressees: readonly string[],
   ): Promise<void> {
-    const { id, seriesId, ownerOrgId: chairOrgId } = meeting;
+    const { id, seriesId, chairOrgId } = meeting;
     await this.grantRecord(
       tx,
       userId,
@@ -139,7 +139,7 @@ export class MeetingGenerator {
   async create(
     tx: TenantTransaction,
     userId: string,
-    series: SeriesRow,
+    series: SeriesRow & { readonly chairOrgId: string },
     date: string,
     number: RecordNumber,
     invitees: readonly InviteeRow[],
@@ -147,7 +147,7 @@ export class MeetingGenerator {
   ): Promise<string> {
     const id = randomUUID();
     const calendar = await this.calendar.forTenant(tx);
-    const { tenantId, projectId, ownerOrgId } = series;
+    const { tenantId, projectId, ownerOrgId, chairOrgId } = series;
     await this.meetings.insertMeeting(tx, {
       id,
       tenantId,
@@ -168,8 +168,8 @@ export class MeetingGenerator {
     await this.address(
       tx,
       userId,
-      { id, seriesId: series.id, ownerOrgId },
-      grantedInvitees(invitees, participants, ownerOrgId),
+      { id, seriesId: series.id, chairOrgId },
+      grantedInvitees(invitees, participants, chairOrgId),
     );
     await this.meetings.insertAttendees(
       tx,

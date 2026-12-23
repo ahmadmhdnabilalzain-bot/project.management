@@ -23,7 +23,11 @@
 --
 -- Rollback: DROP FUNCTION pm_grants.hand_over_records(uuid, uuid), records_held_alone(uuid),
 -- held_alone(uuid), require_host(); REVOKE SELECT (is_host) ON participants FROM pm_grant_definer.
--- A hand-over already made stays: it is ordinary grant rows, and the audit log says which they were.
+-- A hand-over already made stays: it is ordinary grant rows. The audit log keeps hashes only, so it
+-- proves a hand-over and its counts to whoever holds them and does not list the records; restore
+-- the pre-migration backup to undo one.
+-- The meeting policies are put back with ALTER POLICY to `owner_org_id` = the acting company, as
+-- 0041 has them; a series handed over meanwhile is then run by nobody.
 
 GRANT SELECT ("is_host") ON "participants" TO "pm_grant_definer";--> statement-breakpoint
 SET LOCAL ROLE pm_grant_definer;--> statement-breakpoint
@@ -139,4 +143,28 @@ REVOKE ALL ON FUNCTION "pm_grants"."records_held_alone"(uuid) FROM PUBLIC;--> st
 REVOKE ALL ON FUNCTION "pm_grants"."hand_over_records"(uuid, uuid) FROM PUBLIC;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION "pm_grants"."records_held_alone"(uuid) TO "pm_app", "pm_migrator";--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION "pm_grants"."hand_over_records"(uuid, uuid) TO "pm_app", "pm_migrator";--> statement-breakpoint
-RESET ROLE;
+RESET ROLE;--> statement-breakpoint
+
+-- Meetings (RULINGS section 21): whoever holds the originator grant runs a series and its meetings,
+-- not the company that made them, which `owner_org_id` still names. The chair policies of 0041
+-- tested `owner_org_id`, so a handed-over series could be run by nobody. A new series is still its
+-- maker's: its grant is written right after it.
+ALTER TABLE "meeting_series" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "meetings" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "agenda_items" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "meeting_attendees" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "meeting_series_invitees" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "meeting_agenda_drafts" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER POLICY "meeting_series_chair_updater" ON "meeting_series" TO pm_app USING (exists (select 1 from record_party_grant g where g.tenant_id = "meeting_series"."tenant_id" and g.record_type = 'meeting_series' and g.record_id = "meeting_series"."id" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid and g.grant_role = 'originator'));--> statement-breakpoint
+ALTER POLICY "meetings_chair_inserter" ON "meetings" TO pm_app WITH CHECK (exists (select 1 from record_party_grant g where g.tenant_id = "meetings"."tenant_id" and g.record_type = 'meeting_series' and g.record_id = "meetings"."series_id" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid and g.grant_role = 'originator'));--> statement-breakpoint
+ALTER POLICY "meetings_chair_updater" ON "meetings" TO pm_app USING (exists (select 1 from record_party_grant g where g.tenant_id = "meetings"."tenant_id" and g.record_type = 'meeting' and g.record_id = "meetings"."id" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid and g.grant_role = 'originator'));--> statement-breakpoint
+ALTER POLICY "agenda_items_chair_inserter" ON "agenda_items" TO pm_app WITH CHECK (exists (select 1 from record_party_grant g where g.tenant_id = "agenda_items"."tenant_id" and g.record_type = "agenda_items"."record_type" and g.record_id = "agenda_items"."record_id" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid and g.grant_role = 'originator'));--> statement-breakpoint
+ALTER POLICY "agenda_items_chair_updater" ON "agenda_items" TO pm_app USING (exists (select 1 from record_party_grant g where g.tenant_id = "agenda_items"."tenant_id" and g.record_type = "agenda_items"."record_type" and g.record_id = "agenda_items"."record_id" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid and g.grant_role = 'originator'));--> statement-breakpoint
+ALTER POLICY "agenda_items_chair_remover" ON "agenda_items" TO pm_app USING (exists (select 1 from record_party_grant g where g.tenant_id = "agenda_items"."tenant_id" and g.record_type = "agenda_items"."record_type" and g.record_id = "agenda_items"."record_id" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid and g.grant_role = 'originator'));--> statement-breakpoint
+ALTER POLICY "meeting_attendees_chair_inserter" ON "meeting_attendees" TO pm_app WITH CHECK (exists (select 1 from record_party_grant g where g.tenant_id = "meeting_attendees"."tenant_id" and g.record_type = "meeting_attendees"."record_type" and g.record_id = "meeting_attendees"."record_id" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid and g.grant_role = 'originator'));--> statement-breakpoint
+ALTER POLICY "meeting_attendees_chair_updater" ON "meeting_attendees" TO pm_app USING (exists (select 1 from record_party_grant g where g.tenant_id = "meeting_attendees"."tenant_id" and g.record_type = "meeting_attendees"."record_type" and g.record_id = "meeting_attendees"."record_id" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid and g.grant_role = 'originator'));--> statement-breakpoint
+ALTER POLICY "meeting_attendees_chair_remover" ON "meeting_attendees" TO pm_app USING (exists (select 1 from record_party_grant g where g.tenant_id = "meeting_attendees"."tenant_id" and g.record_type = "meeting_attendees"."record_type" and g.record_id = "meeting_attendees"."record_id" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid and g.grant_role = 'originator'));--> statement-breakpoint
+ALTER POLICY "meeting_series_invitees_chair_inserter" ON "meeting_series_invitees" TO pm_app WITH CHECK (exists (select 1 from record_party_grant g where g.tenant_id = "meeting_series_invitees"."tenant_id" and g.record_type = "meeting_series_invitees"."record_type" and g.record_id = "meeting_series_invitees"."record_id" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid and g.grant_role = 'originator'));--> statement-breakpoint
+ALTER POLICY "meeting_series_invitees_chair_updater" ON "meeting_series_invitees" TO pm_app USING (exists (select 1 from record_party_grant g where g.tenant_id = "meeting_series_invitees"."tenant_id" and g.record_type = "meeting_series_invitees"."record_type" and g.record_id = "meeting_series_invitees"."record_id" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid and g.grant_role = 'originator'));--> statement-breakpoint
+ALTER POLICY "meeting_series_invitees_chair_remover" ON "meeting_series_invitees" TO pm_app USING (exists (select 1 from record_party_grant g where g.tenant_id = "meeting_series_invitees"."tenant_id" and g.record_type = "meeting_series_invitees"."record_type" and g.record_id = "meeting_series_invitees"."record_id" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid and g.grant_role = 'originator'));--> statement-breakpoint
+ALTER POLICY "prv_owner_org" ON "meeting_agenda_drafts" TO pm_app USING (exists (select 1 from record_party_grant g where g.tenant_id = "meeting_agenda_drafts"."tenant_id" and g.record_type = 'meeting' and g.record_id = "meeting_agenda_drafts"."meeting_id" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid and g.grant_role = 'originator')) WITH CHECK (exists (select 1 from record_party_grant g where g.tenant_id = "meeting_agenda_drafts"."tenant_id" and g.record_type = 'meeting' and g.record_id = "meeting_agenda_drafts"."meeting_id" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid and g.grant_role = 'originator'));

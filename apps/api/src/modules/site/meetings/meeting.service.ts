@@ -113,7 +113,7 @@ export class MeetingService {
         tx,
         command.principal.userId,
         meeting,
-        grantedInvitees(invitees, participants, meeting.ownerOrgId),
+        grantedInvitees(invitees, participants, meeting.chairOrgId),
       );
       await this.meetings.publishAgenda(tx, agenda);
       return {
@@ -226,7 +226,9 @@ export class MeetingService {
     await assertMayWrite(tx, projectId, orgId);
     const seen = await this.meetings.meeting(tx, projectId, meetingId);
     if (seen === undefined) throw new ProjectNotFoundError();
-    if (seen.ownerOrgId !== orgId) throw new NotChairError();
+    if (!(await this.meetings.originates(tx, 'meeting', meetingId, orgId))) {
+      throw new NotChairError();
+    }
     return seen;
   }
 

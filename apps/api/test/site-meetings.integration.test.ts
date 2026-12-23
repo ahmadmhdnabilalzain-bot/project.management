@@ -223,11 +223,14 @@ describe('who can know a meeting exists', () => {
               'X', '2099-01-01', '2099-01-01', now(), ${USERS[orgId]}, ${USERS[orgId]})`,
     ],
   ])('refuses_an_invited_company_that_writes_%s_as_its_own', async (_what, statement) => {
-    // Past the API: the database alone must keep a meeting's rows with its chair.
-    const scope = { tenantId: TENANT_A, projectId: PROJECT_A1, partyOrgId: INVITED };
-    await expect(
-      database.withScope(scope, (tx) => tx.execute(statement(INVITED, meeting))),
-    ).rejects.toMatchObject({ cause: { code: '23503' } });
+    // Past the API: the database alone must keep a meeting's rows with whoever runs it.
+    const write = (partyOrgId: string, orgId: string) =>
+      database.withScope({ tenantId: TENANT_A, projectId: PROJECT_A1, partyOrgId }, (tx) =>
+        tx.execute(statement(orgId, meeting)),
+      );
+    await expect(write(INVITED, INVITED)).rejects.toMatchObject({ cause: { code: '42501' } });
+    // Even who runs it writes no row in another company's name: the foreign key.
+    await expect(write(ORG_A, INVITED)).rejects.toMatchObject({ cause: { code: '23503' } });
   });
 
   it('gives_the_calendar_file_to_the_invited_and_nothing_to_others', async () => {
