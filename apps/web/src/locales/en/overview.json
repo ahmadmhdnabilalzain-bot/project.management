@@ -88,6 +88,6 @@
     "waits_other": "{{count}} submittals wait for you",
     "returned_one": "{{count}} submittal came back to you",
     "returned_other": "{{count}} submittals came back to you",
-    "none": "Nothing waits for you"
+    "none": "No submittal waits for you"
   }
 }

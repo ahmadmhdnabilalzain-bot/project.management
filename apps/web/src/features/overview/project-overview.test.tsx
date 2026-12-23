@@ -378,6 +378,15 @@ describe('project overview', () => {
     expect(screen.getByRole('main')).not.toHaveTextContent(/AED|درهم/);
   });
 
+  it('says_that_no_submittal_waits_and_not_that_nothing_does', async () => {
+    const { client } = server({ submittals: [approved] });
+    await renderApp({ path, permissions: ALL, projects: seat('developer'), apiClient: client });
+
+    // Other parts of the page may well have something for the reader: only submittals were counted.
+    expect(await screen.findByText('No submittal waits for you')).toBeInTheDocument();
+    expect(screen.queryByText('Nothing waits for you')).not.toBeInTheDocument();
+  });
+
   it('gives_the_consultant_what_waits_for_its_review', async () => {
     await renderApp({
       path,
