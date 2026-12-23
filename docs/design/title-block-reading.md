@@ -30,6 +30,13 @@ A check against the project's numbering pattern is left out: a number that is re
 - A value that does not look like its field (a number without a digit, a scale that is not a
   ratio) is not offered.
 
+## Limits
+
+The files are untrusted. They are read two at a time, away from the page, each reading given up
+after its time; a DXF over 30 MB and a PDF over 50 MB are not read; a field with more than twenty
+places on a sheet is left empty. A value the file names itself (an attribute) is checked as any
+other. AutoCAD's text codes (`%%u`, `%%c`, `%%d`, `%%p`, `\U+XXXX`) are turned into their signs.
+
 ## Accuracy
 
 On the 45 example sheets of `apps/api/demo-files/drawings`, title, number, revision and scale are

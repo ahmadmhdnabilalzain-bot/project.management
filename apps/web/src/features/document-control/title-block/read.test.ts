@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { combine } from './read';
+import { describe, expect, it, vi } from 'vitest';
+import { combine, untilStopped } from './read';
 
 describe('what a DXF and a PDF of one drawing say together', () => {
   it('fills from either, and takes neither where they disagree', () => {
@@ -13,5 +13,19 @@ describe('what a DXF and a PDF of one drawing say together', () => {
 
   it('is nothing where nothing was found', () => {
     expect(combine([{ source: 'pdf', values: {}, paperMm: [841, 594] }])).toBeNull();
+  });
+});
+
+describe('a reading that does not end', () => {
+  it('is given up, and what it opened is closed', async () => {
+    const close = vi.fn();
+    const stop = new AbortController();
+    const never = new Promise<never>(() => undefined);
+    const given = untilStopped(never, stop.signal).finally(close);
+
+    stop.abort();
+
+    await expect(given).rejects.toThrow('too long');
+    expect(close).toHaveBeenCalled();
   });
 });

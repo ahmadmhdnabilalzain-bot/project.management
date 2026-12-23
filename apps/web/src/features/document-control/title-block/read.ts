@@ -36,13 +36,26 @@ async function readFile(file: File): Promise<Read | undefined> {
     const stop = AbortSignal.timeout(PDF_MS);
     const { document, close } = await openChosenPdf(data, stop);
     try {
-      const sheet = await readPdf(document, stop);
+      // The page and its text are under the same time as the opening.
+      const sheet = await untilStopped(readPdf(document, stop), stop);
       return { source: 'pdf', ...(await find({ kind: 'words', ...sheet })) };
     } finally {
       close();
     }
   }
   return undefined;
+}
+
+/** The work, or a failure as soon as the time for it is up, whatever the work does. */
+export function untilStopped<T>(work: Promise<T>, stop: AbortSignal): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const giveUp = () => {
+      reject(new Error('Reading the file took too long.'));
+    };
+    if (stop.aborted) giveUp();
+    stop.addEventListener('abort', giveUp, { once: true });
+    work.then(resolve, reject);
+  });
 }
 
 /** `null`: nothing was found, which is how a scan, a broken file and a bare sheet end alike. */

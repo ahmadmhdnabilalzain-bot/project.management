@@ -78,8 +78,19 @@ const beside = (label: Word, word: Word) =>
 const nearest = (words: readonly Word[], distance: (word: Word) => number) =>
   [...words].sort((a, b) => distance(a) - distance(b))[0];
 
+/** The words that run one way, and which of them are labels: found once, however many ask. */
+interface Level {
+  readonly words: readonly Word[];
+  readonly labels: ReadonlySet<Word>;
+}
+
+const levelOf = (words: readonly Word[]): Level => ({
+  words,
+  labels: new Set(words.filter((word) => Object.values(LABELS).some((l) => l.test(word.text)))),
+});
+
 /** The lines of a title: one under another, of one height. */
-function lines(first: Word, words: readonly Word[]): string {
+function lines(first: Word, words: readonly Word[], labels: ReadonlySet<Word>): string {
   const parts = [first];
   for (;;) {
     const last = parts.at(-1) ?? first;
@@ -90,7 +101,7 @@ function lines(first: Word, words: readonly Word[]): string {
           last.y - word.y <= last.size * 2.4 &&
           Math.abs(word.x - first.x) <= first.size &&
           Math.abs(word.size - first.size) <= first.size * 0.1 &&
-          !Object.values(LABELS).some((label) => label.test(word.text)),
+          !labels.has(word),
       ),
       (word) => last.y - word.y,
     );
@@ -99,7 +110,7 @@ function lines(first: Word, words: readonly Word[]): string {
   }
 }
 
-function valueAt(field: Field, label: Word, words: readonly Word[]): string | undefined {
+function valueAt(field: Field, label: Word, { words, labels }: Level): string | undefined {
   // "Scale: 1:50" in one piece.
   const rest = clean(label.text.replace(LABELS[field], '').replace(/^\s*[:.-]?/, ''));
   if (rest !== '') {
@@ -108,8 +119,7 @@ function valueAt(field: Field, label: Word, words: readonly Word[]): string | un
       : undefined;
   }
   const fits = (word: Word) => word !== label && VALUES[field].test(word.text);
-  const isLabel = (word: Word) => Object.values(LABELS).some((other) => other.test(word.text));
-  const candidates = words.filter((word) => fits(word) && !isLabel(word));
+  const candidates = words.filter((word) => fits(word) && !labels.has(word));
   const under = nearest(
     candidates.filter((word) => below(label, word)),
     (word) => label.y - word.y + Math.abs(word.x - label.x),
@@ -121,7 +131,7 @@ function valueAt(field: Field, label: Word, words: readonly Word[]): string | un
   // A title stands under its label; the other values stand beside or under theirs.
   const value = field === 'title' ? (under ?? next) : (next ?? under);
   if (!value) return undefined;
-  return field === 'title' ? lines(value, words) : value.text;
+  return field === 'title' ? lines(value, words, labels) : value.text;
 }
 
 function isHeading(label: Word, words: readonly Word[]): boolean {
@@ -136,6 +146,7 @@ const only = (values: readonly string[]): string | undefined =>
 export function findTitleBlock(all: readonly Word[]): Found {
   const words = all.slice(0, MAX_WORDS);
   const found: Found = {};
+  const levels = [0, 1, 2, 3].map((turn) => levelOf(upright(words, turn)));
   for (const field of FIELDS) {
     const tagged = words
       .filter((word) => word.tag !== undefined && TAGS[field].test(word.tag))
@@ -153,15 +164,16 @@ export function findTitleBlock(all: readonly Word[]): Found {
                 .join(' '),
             ]
           : tagged.map((word) => word.text);
+      // A name is no proof: what the file names must look like its field too.
+      values = values.filter((value) => VALUES[field].test(value));
     } else {
-      values = [0, 1, 2, 3].flatMap((turn) => {
-        const level = upright(words, turn);
-        const labels = level
-          .filter((word) => LABELS[field].test(word.text))
-          .filter((label) => field !== 'revision' || !isHeading(label, level));
-        // Each label is looked round for its value, so their number is bounded.
-        if (labels.length > MAX_LABELS) return [];
-        return labels.flatMap((label) => valueAt(field, label, level) ?? []);
+      values = levels.flatMap((level) => {
+        const places = [...level.labels].filter((word) => LABELS[field].test(word.text));
+        // Each place is looked round for its value, so their number is bounded first.
+        if (places.length > MAX_LABELS) return [];
+        return places
+          .filter((label) => field !== 'revision' || !isHeading(label, level.words))
+          .flatMap((label) => valueAt(field, label, level) ?? []);
       });
     }
     const value = only(values);
