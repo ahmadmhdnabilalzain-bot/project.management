@@ -23,3 +23,4 @@ docs/design/demo-seed/30-provisional-letters.yaml
 docs/design/demo-seed/31-provisional-systems.yaml
 # Written by scripts/generate_showcase_people.py.
 docs/design/demo-seed/32-provisional-showcase-people.yaml
+.story/
