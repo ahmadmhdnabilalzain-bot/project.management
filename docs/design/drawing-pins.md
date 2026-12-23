@@ -67,22 +67,23 @@ Inside the publish transaction, every live pin of the drawing gets a placement o
 from its latest one: `carried` when both sheets of that page are known and their width and height
 agree within 0.5 %, else `needs_review`. A pin that still waited for a person keeps waiting.
 
-**Sheet sizes.** Nothing records them for drawing revisions today, and switching the canonical copy
-on for drawing files would make the copy the revision's newest file. So carry asks a port,
-`SheetSizes`. Step 2 fills it: a consumer measures the pages of a published file in the compositor's
-sandbox and then turns `needs_review` into `carried` where the sizes agree and nobody has touched
-the pin. Until then every carried pin says "check the place".
+**Sheet sizes.** Carry asks a port, `SheetSizes`. A revision's file is fixed when it is shared, so
+that is when it is measured: the share emits `drawing.revision_shared.v1`, and a job reads the file
+in the compositor's sandbox (`pageFrames`, sizes as displayed) and keeps them in
+`drawing_revision_sheets` (GRT, part of the revision) under the file's hash. Publishing then finds
+them and carries at once. A job that finishes after the publish turns `needs_review` into `carried`
+where the sizes agree and no person has answered. The job also measures the revision in use, so
+drawings published before this release are covered at their next revision. A file that is not a PDF
+or cannot be read leaves "check the place". The job shares the worker's single compositor run.
 
 ## Steps
 
-1. Tables, routes, the blocker source, carry at publish.
-2. Sheet sizes (consumer), and the page-count check on placing.
+1. Tables, routes, the blocker source, carry at publish. Built.
+2. Sheet sizes, and the page-count check on placing. Built.
 3. Later, not here: a work item and a notice for `needs_review`; RFI, snag, observation and photo
    sources; the screens; the pin count on the register.
 
-## Decided and open
+## Decided
 
-Decided by the leader (RULINGS, "Site blockers and pins"): only the placing company moves a pin,
-and a pin stands only on a published revision.
-
-Open: **sheet sizes.** Step 2 as above (recommended), or wait for the canonical copy of drawings?
+By the leader (RULINGS, "Site blockers and pins", and 23 December): only the placing company moves a
+pin, a pin stands only on a published revision, and sheet sizes come from step 2 through the port.
