@@ -74,6 +74,12 @@ describe('recurring jobs', () => {
     ]);
   });
 
+  it('gives the pm_auditor login to the audit verification alone', () => {
+    expect(REGISTERED_JOBS.filter((job) => job.usesAuditLogin).map((job) => job.name)).toEqual([
+      'tenancy.audit-chain-verification',
+    ]);
+  });
+
   it('declares jobs only in *.job.ts files, where the rule above looks', () => {
     const elsewhere = sources.filter(
       (file) =>

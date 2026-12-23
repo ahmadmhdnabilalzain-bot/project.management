@@ -19,6 +19,7 @@ const TIMER_URL = 'postgres://pm_timer:timer-pass@db:5432/pm?sslmode=verify-full
 const WORKER = {
   ...BASE,
   DATABASE_URL: 'postgres://pm_app:app-pass@db:5432/pm?sslmode=verify-full',
+  AUDIT_VERIFY_DATABASE_URL: 'postgres://pm_auditor:audit-pass@db:5432/pm?sslmode=verify-full',
   EVENTS_VERIFY_PUBLIC_KEYS: 'k1:cHVibGlj',
   ATTACHMENT_ORPHAN_SWEEP: 'off',
   MODULES_DISABLED: 'quality,document-control',
