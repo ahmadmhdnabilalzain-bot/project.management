@@ -263,9 +263,9 @@ describe('a draft in a real session', () => {
 describe('a pattern that prints every code its series lists', () => {
   async function store(series: string): Promise<void> {
     const codes = (SERIES_TOKENS[series] ?? []).map((token) => `-{${token}}`).join('');
-    const { rowVersion } = (
-      await call('checker', 'GET', `/numbering-schemes/${series}`)
-    ).json<{ rowVersion: number }>();
+    const { rowVersion } = (await call('checker', 'GET', `/numbering-schemes/${series}`)).json<{
+      rowVersion: number;
+    }>();
     const stored = await call('checker', 'PUT', `/numbering-schemes/${series}`, {
       body: { pattern: `${series}-{PROJ}${codes}-{SEQ:4}`, reason: 'numbering procedure' },
       version: rowVersion,
