@@ -11,16 +11,19 @@ export const area = defineArea({
   pages: [
     {
       slug: 'overview',
+      icon: 'overview',
       title: { en: 'From design to handover', ar: 'من التصميم إلى التسليم' },
       load: () => import('./pages').then((m) => m.overview),
     },
     {
       slug: 'design',
+      icon: 'design',
       title: { en: 'Design', ar: 'التصميم' },
       load: () => import('./pages').then((m) => m.design),
     },
     {
       slug: 'tender',
+      icon: 'tender',
       title: { en: 'Tender and award', ar: 'المناقصة والترسية' },
       load: () => import('./pages').then((m) => m.tender),
     },

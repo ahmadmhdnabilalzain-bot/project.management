@@ -16,26 +16,31 @@ export const area = defineArea({
   pages: [
     {
       slug: 'samples',
+      icon: 'swatch',
       title: { en: 'Samples', ar: 'العينات' },
       load: () => import('./pages').then((m) => m.Samples),
     },
     {
       slug: 'register',
+      icon: 'list',
       title: { en: 'Material register', ar: 'سجل المواد' },
       load: () => import('./pages').then((m) => m.MaterialRegister),
     },
     {
       slug: 'deliveries',
+      icon: 'truck',
       title: { en: 'Deliveries', ar: 'التوريدات' },
       load: () => import('./pages').then((m) => m.Deliveries),
     },
     {
       slug: 'stock',
+      icon: 'boxes',
       title: { en: 'Stock on site', ar: 'مخزون الموقع' },
       load: () => import('./pages').then((m) => m.Stock),
     },
     {
       slug: 'long-lead',
+      icon: 'hourglass',
       title: { en: 'Long-lead items', ar: 'بنود طويلة التوريد' },
       load: () => import('./pages').then((m) => m.LongLead),
     },
