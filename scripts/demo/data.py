@@ -658,6 +658,16 @@ def load(people: dict[str, Person], drawings: list[dict], submittals: list[dict]
     return failed
 
 
+def progress_program():
+    """scripts/demo/progress.py, which signs in as the people of this file."""
+    sys.modules.setdefault("demo_data", sys.modules[__name__])
+    spec = importlib.util.spec_from_file_location("demo_progress", Path(__file__).with_name("progress.py"))
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
 def settings(who_is_needed=tuple(PEOPLE)) -> tuple[str, dict[str, str], ssl.SSLContext]:
     web = os.environ.get("DEMO_WEB_URL", LOCAL_WEB).rstrip("/")
     ca = os.environ.get("DEMO_CA_FILE")
@@ -702,6 +712,10 @@ def main(argv: list[str]) -> int:
         for person in people.values():
             person.sign_in()
         failed = load(people, drawings, submittals)
+        # Progress, blockers and held meetings. A run that moves the clock calls progress.py itself,
+        # once for each day.
+        if not os.environ.get("DEMO_CLOCK_FILE"):
+            failed += progress_program().run(people, None)
     except (DataError, urllib.error.URLError) as error:
         print(f"demo data: {error}", file=sys.stderr)
         return 1
