@@ -1,13 +1,9 @@
-import { getStageRoute, type ProjectDetail, type StageView } from '@pm/contracts';
-import { useQuery } from '@tanstack/react-query';
+import { type ProjectDetail } from '@pm/contracts';
 import { useTranslation } from 'react-i18next';
-import { useApiClient } from '../../api/api-client-context';
-import type { RouteResult } from '../../api/client';
-import { projectQueryKeys } from '../../api/query-keys';
 import { useFormatters } from '../../i18n/use-formatters';
 import { useCan } from '../../shell/permissions';
 import { useSignedInUser } from '../auth/session-context';
-import { useCompletionDate, useLastMeeting } from './overview-queries';
+import { useCompletionDate, useLastMeeting, useProjectStage } from './overview-queries';
 
 /**
  * One line about the project, under its name: the stage it is at and the completion date of its
@@ -16,24 +12,10 @@ import { useCompletionDate, useLastMeeting } from './overview-queries';
 export function ProjectFacts({ project }: { readonly project: ProjectDetail }) {
   const { t } = useTranslation('overview');
   const format = useFormatters();
-  const client = useApiClient();
   const user = useSignedInUser();
   const can = useCan();
   const { projectId } = project;
-  const key = projectQueryKeys.detail(user, projectId);
-
-  const stage = useQuery({
-    queryKey: [...key, 'stage'],
-    enabled: can('project_stage:view'),
-    queryFn: async ({ signal }) => {
-      const answer: RouteResult<typeof getStageRoute> = await client.call(getStageRoute, {
-        signal,
-        params: { projectId },
-      });
-      const view: StageView = answer.data;
-      return view.stage;
-    },
-  });
+  const stage = useProjectStage(user, projectId, can('project_stage:view'));
   const completion = useCompletionDate(user, projectId, can('contract:view'));
   const meeting = useLastMeeting(user, projectId, can('meeting:view'));
 

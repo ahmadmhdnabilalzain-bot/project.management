@@ -8,13 +8,17 @@ import {
 } from '@pm/contracts';
 import { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { problemTextKey } from '../../api/problem-text';
 import { Button, Card, Dialog, Heading, TextArea } from '../../components/ui';
 import { useAuthPlatform } from '../auth/platform';
 import { useSignedInUser } from '../auth/session-context';
 import { CommandError } from './command-error';
 import { DecisionRecorded } from './decision-recorded';
+import { GoingOut } from './markup/going-out';
+import { useMarkup } from './markup/provider';
 import { EMPTY_MARK } from './signing/mark';
 import { readDraft, removeDraft, writeDraft, type DraftOwner } from './signing/signing-draft';
+import { isDraftsChanged } from './signing/signing-error';
 import { asksResubmissionDate, RESUBMISSION_LIMIT_DAYS, uaeDateIn } from './resubmission';
 import { ResubmissionField } from './resubmission-field';
 import { SigningStep } from './signing/signing-step';
@@ -88,6 +92,8 @@ function DecisionPanel({
   const { t } = useTranslation('document-control');
   const user = useSignedInUser();
   const decision = useStepDecision(user, projectId);
+  // A decision seals what the server has, so it waits for what is still on the way there.
+  const markup = useMarkup();
   const owner = useDraftOwner();
   const { storage } = useAuthPlatform();
   // What was entered before a sign-in, if this is the way back from one.
@@ -107,6 +113,7 @@ function DecisionPanel({
   const [sent, setSent] = useState<StepDecisionBody>();
   const [isAnswered, setAnswered] = useState(false);
   const name = useId();
+  const hintId = useId();
   const chosen = step.choices.find((choice) => choice.outcome === outcome);
   const isRequired = chosen?.commentRequired === true;
   const isDated = asksResubmissionDate(step.stepKey, chosen?.outcome);
@@ -174,7 +181,7 @@ function DecisionPanel({
   }
 
   return (
-    <Card className="border-t-4 border-t-accent">
+    <Card className="border-accent-line">
       {kept && (
         <p role="status" className="mb-3 text-sm font-medium">
           {t('submittals.sign.kept')}
@@ -259,12 +266,20 @@ function DecisionPanel({
         <Button
           className="mt-3 w-full"
           disabled={!chosen}
+          aria-describedby={chosen ? undefined : hintId}
           onClick={() => {
-            if (isComplete()) setAsking(true);
+            if (!isComplete()) return;
+            void markup?.prepare();
+            setAsking(true);
           }}
         >
           {t(isSigned ? 'submittals.sign.review' : 'submittals.decision.record')}
         </Button>
+      )}
+      {!chosen && (
+        <p id={hintId} className="mt-2 text-sm text-text-muted">
+          {t('submittals.decision.chooseFirst')}
+        </p>
       )}
       <Dialog
         isOpen={isAsking}
@@ -278,12 +293,14 @@ function DecisionPanel({
             </Button>
             <Button
               isLoading={decision.isPending}
+              disabled={markup?.isUnsaved === true || markup?.isPreparing === true}
               onClick={() => {
                 if (!chosen) return;
                 const body = {
                   outcome: chosen.outcome,
                   ...(written?.success ? { comment: written.data } : {}),
                   ...terms,
+                  ...(markup?.stepDrafts ? { reviewDrafts: markup.stepDrafts } : {}),
                 };
                 setSent(body);
                 decision.mutate(
@@ -292,6 +309,10 @@ function DecisionPanel({
                     onSuccess: () => {
                       close();
                       setAnswered(true);
+                    },
+                    onError: (error) => {
+                      // The drafts changed since they were shown: show them again, then decide.
+                      if (isDraftsChanged(error)) void markup?.prepare();
                     },
                   },
                 );
@@ -310,7 +331,15 @@ function DecisionPanel({
             {written.data}
           </blockquote>
         )}
-        {decision.error && <CommandError error={decision.error} />}
+        <GoingOut />
+        {decision.error &&
+          (isDraftsChanged(decision.error) ? (
+            <p role="alert" className="font-medium text-attention">
+              {t(problemTextKey(decision.error) ?? 'network', { ns: 'errors' })}
+            </p>
+          ) : (
+            <CommandError error={decision.error} />
+          ))}
       </Dialog>
     </Card>
   );
