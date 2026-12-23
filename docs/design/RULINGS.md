@@ -817,6 +817,13 @@ These were sent in worker messages before the L-056 handover. They are recorded 
 - A second exception to the rule that a company role acts on the chosen company only (§29): the host's `tenant_admin` holds `user:view`, `user:invite`, `user:suspend`, `invitation:view` and `invitation:revoke` on every company. Of another company they invite only its `organisation_admin`, who invites the rest. Nothing else of that company opens.
 - The last administrator of a company who can sign in is not removed, whoever asks.
 
+### Who sets up a project
+
+- The host's register of projects is a company record of the host. Its `tenant_admin` creates projects and appoints companies there. A company role still adds nothing on any record of a project.
+- The host's administrator seats the host's own people and the administrators of the other companies. Every other person is seated by the administrator of their own company, within the roles its class may hold, so that the client cannot place someone in the contractor's money roles (L-062). The host may always take a seat away; that company's administrators are told.
+- Nobody gives or takes their own role. One exception: the host's administrator may seat themselves while they are its only active administrator, and the audit entry says so.
+- The rule "give only what you hold" does not bind these two administrators within the limits above.
+
 ### Removal of a company from a project
 
 - A removal needs `participant:hand_over` and `participant:remove`. The project director and the lead consultant's design manager hold both; the client's representative sees the preview only.
