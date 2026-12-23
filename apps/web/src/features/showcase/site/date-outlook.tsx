@@ -26,7 +26,7 @@ export function DateOutlook({ site }: { readonly site: Site }) {
   ).find((each) => each.code === RECOVERY_ACTION);
   const extended =
     viewer && money
-      ? contractViews(viewer, money).filter((c) => c.kind === 'main_contract' && c.daysApproved > 0)
+      ? contractViews(viewer, money).filter((c) => c.kind === 'main_contract' && c.daysAsked > 0)
       : [];
   const days = (value: number) => format.number(value);
   return (
@@ -69,8 +69,8 @@ export function DateOutlook({ site }: { readonly site: Site }) {
         <p key={c.id}>
           {t('outlook.extension', {
             company: nameOf(c.company),
-            days: days(c.daysApproved),
-            date: format.date(new Date(`${c.newEnd}T12:00:00+04:00`)),
+            days: days(c.daysAsked),
+            date: format.date(new Date(`${c.end}T12:00:00+04:00`)),
           })}
         </p>
       ))}

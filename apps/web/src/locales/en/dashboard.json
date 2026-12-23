@@ -45,5 +45,9 @@
     "errorTitle": "Your work could not be loaded",
     "forbiddenTitle": "You cannot see a work list",
     "forbiddenBody": "Your account does not include it. Ask your company administrator."
+  },
+  "home": {
+    "title": "Choose a project",
+    "failed": "Your projects could not be loaded"
   }
 }

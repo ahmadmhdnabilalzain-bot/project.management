@@ -9,6 +9,8 @@ export default mergeConfig(
       include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.mjs', 'vite-plugins/**/*.test.ts'],
       setupFiles: ['src/test/setup.ts'],
       css: false,
+      // Longer than one search may wait (`src/test/setup.ts`), so that it is the search that says what is missing.
+      testTimeout: 20_000,
       restoreMocks: true,
     },
   }),

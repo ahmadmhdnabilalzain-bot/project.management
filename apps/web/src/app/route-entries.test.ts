@@ -94,6 +94,7 @@ describe('route entries', () => {
       'dashboard',
       'document-control',
       'document-control-drawing',
+      'home',
       'quality',
       'status',
       'submittal',

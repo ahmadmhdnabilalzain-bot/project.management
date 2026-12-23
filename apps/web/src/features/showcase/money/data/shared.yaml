@@ -73,9 +73,9 @@ claims:
     contractor: 'gc-ironbark'
     month: 13
     stage: 'submitted'
-    submitted_day: -26
+    submitted_day: -22
     certified_day: null
-    due_day: -5
+    due_day: -1
     paid_day: null
     variations: []
   - id: 'clm-pbs-12'

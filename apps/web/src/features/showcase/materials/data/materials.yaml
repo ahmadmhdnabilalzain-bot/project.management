@@ -1287,6 +1287,8 @@ materials:
     submittal: 'sub-006'
     note: null
     note_ar: null
+    open_choice: 'Waits for the developer to choose the finish (DEC-LH-0001)'
+    open_choice_ar: 'بانتظار اختيار المطوّر للتشطيب (DEC-LH-0001)'
     properties:
       - label: 'Finish'
         value: 'Satin stainless'

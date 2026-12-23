@@ -43,6 +43,7 @@ export function navEntriesFor(partyType: string, areas: readonly Area[] = AREAS)
       scope: 'project',
       to: `/projects/$projectId/preview/${area.id}/${page.slug}`,
       order: index,
+      ...(area.replaces === undefined ? {} : { replaces: area.replaces }),
     })),
   );
 }

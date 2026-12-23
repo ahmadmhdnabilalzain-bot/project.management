@@ -16,6 +16,7 @@ export const area = defineArea({
   id: 'quality-safety',
   order: 40,
   moduleId: 'quality',
+  replaces: 'quality',
   icon: ClipboardCheckIcon,
   title: { en: 'Quality and safety', ar: 'الجودة والسلامة' },
   pages: [

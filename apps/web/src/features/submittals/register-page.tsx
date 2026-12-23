@@ -1,6 +1,6 @@
 import { SUBMITTAL_STATES } from '@pm/contracts';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, EmptyState, ErrorState, PageHeader, Skeleton } from '../../components/ui';
 import { useCan } from '../../shell/permissions';
@@ -38,6 +38,20 @@ export function RegisterPage() {
   useEffect(() => {
     if (hasMoreToRead && !isFetchingNextPage) void fetchNextPage();
   }, [hasMoreToRead, isFetchingNextPage, fetchNextPage]);
+  // A company that only reads has nothing waiting for it, ever: on arrival it gets the whole
+  // register, not an empty queue (ledger L-083). The tab still opens the queue afterwards.
+  const arrived = useRef(false);
+  const isRead = register.isSuccess && !hasNextPage;
+  const opensOnAll =
+    view.view === undefined &&
+    view.q === undefined &&
+    rows.length === 0 &&
+    !can(SUBMITTAL_PERMISSIONS.create);
+  useEffect(() => {
+    if (arrived.current || !isRead) return;
+    arrived.current = true;
+    if (opensOnAll) void navigate({ to: '.', search: { view: 'all' }, replace: true });
+  }, [isRead, opensOnAll, navigate]);
   const now = new Date();
 
   const apply = (next: RegisterView) => {

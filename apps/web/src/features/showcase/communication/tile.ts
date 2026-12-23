@@ -126,7 +126,10 @@ export const tiles: readonly TileDef[] = [
       const ours = open(all).filter((one) => staff.has(one.owner));
       const late = overdue(ours);
       return {
-        title: { en: 'Meeting actions on you', ar: 'إجراءات الاجتماعات المطلوبة منكم' },
+        title: {
+          en: 'Meeting actions on your company',
+          ar: 'إجراءات الاجتماعات المطلوبة من شركتكم',
+        },
         value: ours.length,
         second: { value: late, label: { en: 'overdue', ar: 'متأخرة' } },
         line: { en: 'Yours to close before the check', ar: 'عليكم إغلاقها قبل التحقق' },
