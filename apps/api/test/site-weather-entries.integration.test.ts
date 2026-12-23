@@ -496,7 +496,8 @@ describe('demo story from the demo seed', () => {
     }
 
     caller = consultant;
-    const list = await listed(`${P}/weather-entries?from=${siteDay(-7)}&to=${siteDay(-1)}`);
+    const first = Math.min(...seed.map((entry) => entry.day));
+    const list = await listed(`${P}/weather-entries?from=${siteDay(first)}&to=${siteDay(-1)}`);
     expect(list.items.map((item) => [item.date, item.basis, item.reason])).toEqual(
       seed.map((entry) => [siteDay(entry.day), 'manual', entry.reason]),
     );

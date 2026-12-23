@@ -37,7 +37,7 @@ const RECORD_TEXT_PT = 84;
 /** What a seal takes from the column of the reviewer. */
 const SEAL_PT = 46;
 /** Rows of the codes, each with its box. */
-const CODES_PT = 4 * 15;
+const CODES_PT = 3 * 15 + 44;
 /** The head band and the space inside the borders. */
 const PADDING_PT = 32;
 
@@ -53,6 +53,8 @@ export interface StampTexts {
   readonly statement: string;
   readonly disclaimer: string;
   readonly sealed: boolean;
+  /** Whether the date to send it again is printed. */
+  readonly dated: boolean;
 }
 
 /**
@@ -67,6 +69,7 @@ export function stampStripHeight(
   const by = COLUMNS_PT[1] - (texts.sealed ? SEAL_PT : 0);
   const head = 12 * linesOf(texts.organisation, WIDTH_PT - 130, 9);
   const who =
+    (texts.dated ? 24 : 0) +
     11 * linesOf(texts.condition, COLUMNS_PT[1] - 14, 7.5) +
     10 +
     12 * linesOf(texts.reviewer, by - 14, 7.5) +
@@ -117,13 +120,19 @@ border:${pt(0.6)} solid #8b959f;font-weight:700;font-size:${pt(8)}}
 .label{font-size:${pt(7.5)};min-width:0}
 .chosen{color:${ink}}
 .chosen .letter{background:${ink};border-color:${ink};color:#fff}
-.chosen .label{font-weight:700;font-size:${pt(9.5)}}
+.chosen .label{font-weight:700;font-size:${pt(11.5)};line-height:1.2}
+.chosen .letter{width:${pt(22)};height:${pt(22)};line-height:${pt(22)};font-size:${pt(15)};
+margin-inline-start:${pt(-5)}}
+.code.chosen{padding:${pt(2)} 0}
 .by,.about{border-inline-start:${pt(0.5)} solid ${ink};padding-inline-start:${pt(8)}}
 .by{width:${pt(by)};flex:none;box-sizing:border-box;display:flex;flex-direction:column;
 justify-content:center;gap:${pt(4)}}
 .who{display:flex;gap:${pt(6)};align-items:center}
 .who>div{flex:1;min-width:0}
 .condition{font-weight:700;font-size:${pt(7.5)};line-height:1.35}
+.again{align-self:flex-start;border:${pt(1)} solid ${ink};border-radius:${pt(2)};color:${ink};
+padding:${pt(1.5)} ${pt(6)};font-size:${pt(7.5)}}
+.again strong{display:block;font-size:${pt(10)};line-height:1.3}
 .name{font-weight:700;font-size:${pt(8.5)}}
 .about{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center}
 .seal{width:${pt(40)};height:${pt(40)};object-fit:contain}

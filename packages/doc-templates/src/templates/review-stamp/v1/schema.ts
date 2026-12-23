@@ -19,6 +19,8 @@ export const reviewStampSchema = z.strictObject({
   reviewedOn: calendarDate,
   /** Time of day in the Emirates, `HH:MM`. */
   reviewedAt: z.iso.time({ precision: -1 }),
+  /** The date a returned submittal has to come again; printed only with a code that returns. */
+  resubmitBy: calendarDate.optional(),
   // A number pattern of a project can give 160 characters.
   reference: token(160),
   revision: token(12),

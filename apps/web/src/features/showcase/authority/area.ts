@@ -7,7 +7,7 @@ export const area = defineArea({
   order: 30,
   moduleId: 'authority-approvals',
   icon: ClipboardCheckIcon,
-  title: { en: 'Authority approvals', ar: 'موافقات الجهات الحكومية' },
+  title: { en: 'Authority approvals', ar: 'الموافقات الحكومية' },
   pages: [
     {
       slug: 'board',

@@ -184,14 +184,15 @@ describe('the words and the look', () => {
     expect(list).toHaveTextContent('تاريخ الاستحقاق');
   });
 
-  it('gives_the_read_marks_the_accent_and_no_second_text_colour', async () => {
+  it('draws_the_read_marks_as_quiet_buttons_in_ink_with_an_underline', async () => {
     await renderApp({ updates: fakeUpdates([testUpdate(1)]) });
     await rows();
 
     for (const name of ['Mark as read', 'Mark all as read']) {
       const classes = (await screen.findByRole('button', { name })).className.split(' ');
-      expect(classes, name).toContain('text-accent-text');
-      expect(classes, name).not.toContain('text-text');
+      expect(classes, name).toContain('text-text');
+      expect(classes, name).toContain('underline');
+      expect(classes, name).not.toContain('text-accent-text');
     }
   });
 });

@@ -41,7 +41,11 @@ export function FloorPlan({
       tabIndex={0}
       className="overflow-x-auto rounded-card border border-card-line bg-surface p-3"
     >
-      <svg style={{ direction: 'ltr' }} viewBox="0 0 1000 550" className="w-full min-w-[640px]">
+      <svg
+        style={{ direction: 'ltr' }}
+        viewBox="0 0 1000 550"
+        className="w-full max-md:min-w-[640px]"
+      >
         {rooms.map((room) => (
           <g key={room.id}>
             <rect
