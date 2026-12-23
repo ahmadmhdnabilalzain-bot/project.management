@@ -451,6 +451,13 @@ half an hour after the first.
   faults by script. The handover meter of the demo will show a lower, honest number.
 - **To tell the owner:** when the corrected brief for the local session is on `main`.
 
+**06:47 to 06:52, the leader** (work in the same half hour)
+
+- The reading of the audit is finished, and the check of what was really shown proves it. The
+  promise of 06:26 is kept. The owner gets the result in the conversation.
+- The rule for late bids in the tender design is changed: a bid received on time may be entered until
+  the bids are opened, with the time of receipt, a reason and the original.
+
 ## Arabic wording that needs a native reader
 
 - "Superseded": the drafts say ملغاة and "ملغى بإصدار أحدث"; the proposal is مُستبدلة.

@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2026-12-23, 06:47 UTC. The leader is `session_01MHFn2pmJyvNikjPxyrMQCK`, on a new account. The first pass of the audit (L-068) is done and a second pass reads what it left out; the fixes run beside the interrupted work: see Active work. Everything you need is in the repository: this page, `docs/LEDGER.md` (L-001 to L-069), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §30), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9.
+**Last updated:** 2026-12-23, 06:52 UTC. The leader is `session_01MHFn2pmJyvNikjPxyrMQCK`, on a new account. The audit (L-068) is read in full; its fixes run beside the interrupted work: see Active work. Everything you need is in the repository: this page, `docs/LEDGER.md` (L-001 to L-069), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §30), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9.
 
 This page lets a fresh Claude account resume with no other context. It follows
 SBAR (Situation, Background, Assessment, Recommendation), the handoff format
@@ -285,25 +285,9 @@ No business question is open.
 
 This page and `docs/CHAT_HISTORY.md` are updated every 30 minutes (L-067, L-069). Two hourly scheduled tasks, at minute 13 and minute 43, remind the leader. They belong to the session of this leader: a new leader sets up its own.
 
-**The audit (L-068) is not finished.** An earlier version of this page said it was. That was wrong.
+**The reading of the audit (L-068) is finished** (23 December, 06:50). The fixes are not. Two passes read `main`, at 70164799 and at b38552ec. The leader compared about 214,000 lines with the text the agents were really shown; 324 lines in four files were missing, and the leader covered those. Not read: images, fonts, generated snapshots and the lock file, and the owner's blueprint. Of the generated mock-up pages only the visible text was read. The check skips lines of 25 characters or less.
 
-- **First pass, done.** Thirteen Sonnet agents read the production code of `main` at 70164799, one area each. A later check of what they were really shown found gaps in 180 files; those are read again, see the table. No fault gives one company the data of another. Most tests, some operations files, parts of some migrations and most documents were not read.
-- **Second pass, running since 06:27** on `main` at b38552ec. Each agent has an exact list of files and logs each file it has read in full. The leader compares every log with the text the agent was really shown.
-
-| Part of the second pass | Files | State |
-| --- | --- | --- |
-| Integration tests of the API, two parts | 440 | read, log checked |
-| Unit tests of the API | 368 | read, log checked |
-| Tests of the web and the packages | 249 | read, log checked |
-| Scripts, infrastructure, workflows, partly read migrations | 123 | read, log checked |
-| Product files that were only skimmed | 107 | read, log checked |
-| Documents, parts two and three | 93 | read, log checked. One file was logged but not fully shown; the leader read the missing lines |
-| Documents, part one | 58 | read, log checked |
-| Product files with a gap in the first pass | 180 | being read |
-| Data of the demo project (`docs/design/demo-seed`) | 27 | read, log checked |
-| Files that no list held: browser tests, web texts, settings, golden files, mock-ups | 175 | being read |
-
-The audit is done when every row says "read, log checked". The findings stay out of this repository until they are fixed (L-008), and the lists live on the machine of the leader: if that session is gone, repeat the rows that have no fix pull request. The corrections to tests, settings and the demo set-up are being built on `claude/fix-tests-and-config` (agent of the leader). The corrections to the documents are being made on `claude/fix-docs-audit`, those to the demo data on `claude/fix-demo-data` (both agents of the leader).
+No fault gives one company the data of another. The findings stay out of this repository until they are fixed (L-008). Their lists live on the machine of the leader: if that session is gone, use the fix pull requests below and the list of what is not started, and read an area again when it has neither.
 
 | Fix branch | Area | Where it runs |
 | --- | --- | --- |
@@ -312,6 +296,9 @@ The audit is done when every row says "read, log checked". The findings stay out
 | #368 `claude/fix-event-retention-and-recovery` | Events, jobs, metrics, retention | built; REVIEW, waits for a reviewer. Session `session_01MHFn2pZEweZZjQSvTxUjDV` |
 | #358 `claude/fix-draft-files` | Files of drafts, attachments | built, migration `P-FILES`; in review |
 | `claude/fix-tests-and-config` | Tests, settings, demo set-up | agent of the leader |
+| #370 `claude/fix-docs-audit` | Documents | built; the leader changed one rule of the tender design (a bid received on time may be entered until the opening); agent of the leader |
+| `claude/fix-demo-data` | Data of the demo project, with checks by script | agent of the leader |
+| `claude/fix-traces-and-titles` | Names in traces, stop without a collector, Arabic titles | agent of the leader |
 | #369 `claude/p4-virus-scanner` | P-SCAN, the virus scanner | cloud, `session_01MHFn2rYmiM7zCUCndfmxBQ`, being built |
 | #356 `claude/fix-attendance-devices` | Attendance devices | built, migration `P-ATTDEV`; in review |
 | #357 `claude/fix-numbering-and-calendar` | Number patterns, holidays | built, migration `P-CAL`; in review |
