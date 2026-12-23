@@ -122,10 +122,10 @@ export interface WorkflowState {
   readonly previousInstanceId: string | null;
 }
 
-/** What a transition tells the outside world. The service turns these into events, audit entries, hooks and work items. */
 /** Why a deemed outcome was not granted and a person has to decide. */
 export type DeemedWithheldReason = 'access_lost' | 'restored' | 'late';
 
+/** What a transition tells the outside world. The service turns these into events, audit entries, hooks and work items. */
 export type WorkflowEffect =
   | { readonly type: 'step_opened'; readonly stepId: string }
   | { readonly type: 'step_unassignable'; readonly stepId: string }
