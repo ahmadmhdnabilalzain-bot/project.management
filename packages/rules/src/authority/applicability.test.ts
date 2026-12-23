@@ -64,3 +64,47 @@ describe('deriveApplicability', () => {
     expect(deriveApplicability({ status: 'informational', appliesWhen: [] }, {})).toBe('applies');
   });
 });
+
+describe('a rule finer than the facts', () => {
+  const rule = (uses: string[]) => ({
+    status: 'required' as const,
+    appliesWhen: [{ attr: 'buildingUse' as const, in: uses }],
+  });
+
+  it.each([
+    ['dwelling', 'mixed'],
+    ['dwelling', 'other'],
+    ['dwelling', 'labour_housing'],
+    ['hotel', 'mixed'],
+    ['health', 'other'],
+    ['food', 'hotel'],
+    ['food', 'retail'],
+  ])('asks_about_a_%s_rule_on_a_%s_building_instead_of_dropping_it', (asked, actual) => {
+    expect(deriveApplicability(rule([asked]), { buildingUse: actual })).toBe('unanswered');
+  });
+
+  it('still_drops_a_rule_that_the_use_rules_out', () => {
+    expect(deriveApplicability(rule(['dwelling']), { buildingUse: 'office' })).toBe(
+      'not_applicable',
+    );
+  });
+
+  const asked = {
+    schema: 2 as const,
+    status: 'conditional' as const,
+    question: 'Is a tower crane used?',
+    appliesWhen: [{ attr: 'authorityArea' as const, eq: 'dda' }],
+  };
+
+  it('keeps_a_version_2_question_open_after_its_predicates_hold', () => {
+    expect(deriveApplicability(asked, { authorityArea: 'dda' })).toBe('unanswered');
+  });
+
+  it('does_not_ask_the_question_where_a_predicate_fails', () => {
+    expect(deriveApplicability(asked, { authorityArea: 'difc' })).toBe('not_applicable');
+  });
+
+  it('leaves_a_version_1_entry_as_the_design_has_it', () => {
+    expect(deriveApplicability({ ...asked, schema: 1 }, { authorityArea: 'dda' })).toBe('applies');
+  });
+});

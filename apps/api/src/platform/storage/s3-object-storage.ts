@@ -48,7 +48,8 @@ function isStatus(error: unknown, ...statuses: number[]): boolean {
   );
 }
 
-function s3Client(
+/** The client of one identity, with the timeouts every call to a store gets. */
+export function s3Client(
   config: ObjectStorageConfig,
   identity: StorageIdentity,
   socketTimeout: number,
@@ -221,6 +222,29 @@ export class S3ObjectStorage extends ObjectStorage {
       throw new ObjectStorageError('digest', { cause: error });
     } finally {
       clearTimeout(timer);
+    }
+  }
+
+  async *readStream(key: string, signal?: AbortSignal): AsyncIterable<Uint8Array> {
+    try {
+      const output = await this.client.send(
+        new GetObjectCommand({ Bucket: this.bucket, Key: key }),
+        stopOn(signal),
+      );
+      if (!(output.Body instanceof Readable)) {
+        throw new Error('The provider returned no readable body.');
+      }
+      let sizeBytes = 0;
+      // Leaving the loop early destroys the stream, which releases the connection.
+      for await (const chunk of output.Body as AsyncIterable<Buffer>) {
+        sizeBytes += chunk.length;
+        yield chunk;
+      }
+      if (sizeBytes !== output.ContentLength) {
+        throw new Error('The object body ended before its declared length.');
+      }
+    } catch (error) {
+      throw new ObjectStorageError('readStream', { cause: error });
     }
   }
 

@@ -171,3 +171,14 @@ export class WorkingCalendar {
 /** The calendar a tenant with no settings gets: Saturday and Sunday off, no holidays. */
 export const defaultWorkingCalendar = (): WorkingCalendar =>
   new WorkingCalendar({ weekendDays: DEFAULT_WEEKEND, holidays: [] });
+
+/** `date` itself when it is a working day, else the next one. */
+export function workingDayFrom(calendar: WorkingCalendar, date: CivilDate): CivilDate {
+  let day = date;
+  // A calendar always has a working weekday, so this ends; the bound guards a broken holiday list.
+  for (let step = 0; step < 366; step += 1) {
+    if (calendar.isWorkingDay(day)) return day;
+    day = addDays(day, 1);
+  }
+  throw new InvalidCalendarRulesError(`No working day in the year after ${date}.`);
+}

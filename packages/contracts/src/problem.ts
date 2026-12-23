@@ -87,6 +87,8 @@ export const PROBLEM_CODES = {
   uploadIncomplete: 'UPLOAD_INCOMPLETE',
   /** 422: the uploaded object's size or type differs from its declaration; the attachment is rejected. */
   uploadContentMismatch: 'UPLOAD_CONTENT_MISMATCH',
+  /** 422: the uploaded file is locked with a password, so it cannot be scanned and was refused. */
+  attachmentEncrypted: 'ATTACHMENT_ENCRYPTED',
   /** 422: a concurrent request changed the attachment first; re-read it and retry. */
   attachmentStateChanged: 'ATTACHMENT_STATE_CHANGED',
   attachmentRecordClosed: 'ATTACHMENT_RECORD_CLOSED',
@@ -124,6 +126,8 @@ export const PROBLEM_CODES = {
   revisionStateInvalid: 'REVISION_STATE_INVALID',
   /** 409: optimistic concurrency, the caller's `If-Match` row version is no longer current (spec 01 R-5, conventions section 5). */
   staleVersion: 'STALE_VERSION',
+  /** 409: the unfinished markup a decision would seal is not what the decider was shown. */
+  reviewDraftsChanged: 'REVIEW_DRAFTS_CHANGED',
   /** 409: another request holds the same idempotency key and did not finish within the lock timeout (conventions section 4.4). */
   idempotencyInProgress: 'IDEMPOTENCY_IN_PROGRESS',
   /** 422: an idempotency key was reused with a different request (conventions section 4.4). */

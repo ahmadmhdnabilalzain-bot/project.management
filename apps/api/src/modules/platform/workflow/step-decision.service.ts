@@ -7,7 +7,8 @@ import type { PinoLogger } from 'nestjs-pino';
 import { ModuleDisabledError } from '../../../platform/modules/module-disabled.error.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { DomainError } from '../../../platform/errors/domain-error.js';
-import type { WorkflowDecisionOutcome } from '@pm/contracts';
+import { RequestValidationError } from '../../../platform/errors/request-validation.error.js';
+import type { ReviewDrafts, WorkflowDecisionOutcome } from '@pm/contracts';
 import { stepOutcomePermissions, type StepDefinition } from './domain/definition.js';
 import { WorkflowRuleError } from './domain/errors.js';
 import type { StepState, WorkflowState } from './domain/state.js';
@@ -27,6 +28,9 @@ export interface StepDecisionRequest {
   /** `If-Match`: the step `row_version` the caller last saw. */
   readonly expectedStepRowVersion: number;
   readonly signatureEventId?: string | undefined;
+  readonly resubmissionDueOn?: string | undefined;
+  /** The review drafts the dialog showed. */
+  readonly reviewDrafts?: ReviewDrafts | undefined;
 }
 
 /** A step this caller may decide with this outcome, and what the policy read to say so. */
@@ -97,8 +101,28 @@ export class StepDecisionService {
     return decidable;
   }
 
+  /**
+   * Refuses a decision that would close drafts its maker did not see. A signed decision asks this
+   * under the engine's locks, before the signature is made.
+   */
+  async assertDraftsSeen(
+    tx: TenantTransaction,
+    request: StepDecisionRequest,
+    { record }: Pick<DecidableStep, 'record'>,
+  ): Promise<void> {
+    const module = this.dependencies.modules.forRecordType(record.type);
+    await module.assertDraftsSeen?.(tx, {
+      record,
+      stepId: request.stepId,
+      seen: request.reviewDrafts,
+    });
+  }
+
   async decide(tx: TenantTransaction, request: StepDecisionRequest): Promise<StepState> {
-    const { instanceId } = await this.assertMayDecide(tx, request);
+    const decidable = await this.assertMayDecide(tx, request);
+    const { instanceId } = decidable;
+    await this.dependencies.engine.lockForDecision(tx, { instanceId, actor: request.actor });
+    await this.assertDraftsSeen(tx, request, decidable);
     try {
       const decided = await this.dependencies.engine.decide(tx, {
         actor: request.actor,
@@ -109,13 +133,38 @@ export class StepDecisionService {
         signatureEventId: request.signatureEventId,
         comment: request.comment,
       });
-      return currentStep(decided.state, request.stepId);
+      const step = currentStep(decided.state, request.stepId);
+      await this.recordTerms(tx, decided.state, step, request);
+      return step;
     } catch (error) {
       if (error instanceof WorkflowRuleError) {
         this.logRefusal(request, error.rule);
       }
       throw error;
     }
+  }
+
+  private async recordTerms(
+    tx: TenantTransaction,
+    state: WorkflowState,
+    step: StepState,
+    request: StepDecisionRequest,
+  ): Promise<void> {
+    const { outcome, resubmissionDueOn } = request;
+    const module = this.dependencies.modules.forRecordType(state.recordType);
+    if (module.recordTerms === undefined) {
+      if (resubmissionDueOn === undefined) return;
+      throw new RequestValidationError([
+        { path: 'resubmissionDueOn', message: 'NOT_ASKED_FOR_THIS_RECORD' },
+      ]);
+    }
+    await module.recordTerms(tx, {
+      instanceId: state.id,
+      cycle: state.cycle,
+      stepKey: step.key,
+      outcome,
+      resubmissionDueOn,
+    });
   }
 
   private async authorise(

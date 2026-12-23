@@ -45,6 +45,8 @@ export const grtDocumentJobs = pgTable(
     hiddenLayers: integer('hidden_layers'),
     /** Marks a viewer may show that the copy does not, for the same reason. */
     omittedMarks: integer('omitted_marks'),
+    /** Pages of the copy. Null on a copy made before pages were counted. */
+    pageCount: integer('page_count'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     /** How often the copy was asked for: the version of the event that asks. */
     requests: integer('requests').notNull().default(1),
@@ -67,6 +69,7 @@ export const grtDocumentJobs = pgTable(
         foreignColumns: [projects.tenantId, projects.id],
       }).onDelete('restrict'),
       uniqueIndex('grt_document_jobs_attachment_uq').on(table.attachmentId),
+      check('grt_document_jobs_page_count_positive', sql`${table.pageCount} > 0`),
       check('grt_document_jobs_requests_positive', sql`${table.requests} > 0`),
       check(
         'grt_document_jobs_status_valid',

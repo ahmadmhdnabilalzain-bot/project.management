@@ -256,7 +256,7 @@ Each closure is also written to the append-only `review_action_closures` (pure G
 
 L-041: the submitter applies its organisation's stamp. The digital-signatures design session defines what a stamp is. This design defines where it is applied and what is recorded.
 
-**Where.** At submit (section 3.3), after the attached files are `ready` (E-04) and before the engine `start` call, the module requests a stamped rendition of each file with role `submittal_file` that is a PDF. The stamp is placed on page 1 at the position given by the organisation's stamp definition (default: bottom right inside the margin). The stamped rendition is a derived artefact of the document pipeline (ADR-0007), with provenance to the source document version. The source file is never modified. The reviewers open the stamped rendition as the primary view and can open the original. A non-PDF file with role `submittal_file` is rejected at submit with `422 VALIDATION_FAILED` when stamping is required.
+**Where.** At submit (section 3.3), after the attached files are `ready` (E-04) and before the engine `start` call, the module requests a stamped rendition of each file with role `submittal_file` that is a PDF. A stamp never covers what is drawn (RULINGS §32): it goes on a strip added under the lower edge of page 1 as displayed. A position from the organisation's stamp definition, or the first empty place on the sheet, may replace the strip later. The stamped rendition is a derived artefact of the document pipeline (ADR-0007), with provenance to the source document version. The source file is never modified. The reviewers open the stamped rendition as the primary view and can open the original. A non-PDF file with role `submittal_file` is rejected at submit with `422 VALIDATION_FAILED` when stamping is required.
 
 **Recorded**, one row per stamped file, in **`submittal_stamp_events`** (GRT child, append-only, UPDATE and DELETE blocked for all roles):
 
@@ -664,7 +664,8 @@ stateDiagram-v2
     in_review --> rejected: step coded D
     in_review --> approved: final step coded A
     in_review --> approved_with_comments: final step coded B
-    in_review --> withdrawn: recall (no decision yet)
+    in_review --> draft: recall (only while no other company was given the revision)
+    in_review --> withdrawn: author withdraws
     returned --> draft: resubmit starts revision n+1
     rejected --> draft: new proposal starts revision n+1
     returned --> withdrawn: author withdraws
@@ -674,6 +675,7 @@ stateDiagram-v2
     approved_with_comments --> draft: new revision (gated)
     draft --> approved: discard draft revision (previous was A)
     draft --> approved_with_comments: discard draft revision (previous was B)
+    withdrawn --> draft: new revision of a submittal that was sent
     withdrawn --> [*]
 ```
 
@@ -691,8 +693,8 @@ A draft revision opened after A or B has no engine instance yet, so it cannot be
 | close action | Submitting org handler: `submittal:edit` (interim, CR-11) | A1, A2, A5 (assigned user or organisation) | `justification` present (section 2.4.3) else `422 VALIDATION_FAILED`. Action `open` | Single UPDATE guarded by `state = 'open'` and `If-Match` |
 | resubmit | As submit | | Gate | See submit. New revision row created first as `draft` |
 | discard draft revision | Author or the org's document controller: `submittal:edit` | A1, A2, A5 | Draft revision opened after an approval, never submitted | Module only, no engine call. The draft revision is soft-deleted, the submittal returns to `approved` or `approved_with_comments`, audit `submittal.revision_discarded` |
-| recall | Author: `submittal:submit` (the engine rule R-35) | A1, A2, A5 | No decision recorded | Engine recall under the instance lock. Open steps cancel, layers in `draft` are discarded, grants of the later organisations are revoked |
-| withdraw | Author: `submittal:close` | A1, A2, A5 | Instance not closed | Engine withdraw. Terminal |
+| recall | Whoever sent it: `submittal:submit` (the engine rule R-35) | A1, A2, A5 | No other company holds a grant on the revision, so in the default chain only the contractor's own check is open. Read from the grants, not from the chain. Otherwise `422 RECALL_NOT_ALLOWED`: withdraw it and send a new revision | Engine recall under the instance lock. The same revision is a draft again and keeps its number. The next submit starts a new instance that follows the closed one |
+| withdraw | `submittal:close` | A1, A2, A5 | Never once approved | The chain is closed (by the module when a review is under way or the caller did not send it). Every company that was given the record reads it as withdrawn, also one that holds only an older revision; none learns of a revision it was not given. A submittal that was sent may be followed by a new revision |
 | approved on final step | Engine hook | | Result of last required step | Sets `approved` (A) or `approved_with_comments` (B). Publishes E-11 `submittal.approved.v1`. For kinds `drawing` and `shop_drawing` it creates or links the register entry (section 4.4) |
 
 Code semantics (spec §5.3): A, work and ordering may proceed. B, same, and comments must be incorporated, acknowledged and answered by actions (a project option "resubmit for record" requires a revision after B, and the gate applies to any revision). C and D flag the linked activity and procurement line through E-10 consumers (R-26). Where a step is a parallel group (HSE review for MS and RAMS), the **engine** computes the group result from the template's `group_outcome` ranking (rejected, revise and resubmit, approved with comments, approved, ADR-0014 ER-7, spec §5.3, AC-33). The module's hooks receive every member's decision read-only and never report a result back.
@@ -1031,11 +1033,16 @@ These apply to a submittal revision or a drawing revision.
 | `POST /submittals/{id}/revisions` | `submittal:create` | Starts revision n+1 after A, B, C or D. Submitting it is gated (section 3.5) |
 | `POST /submittals/{id}:submit` | `submittal:submit` | `If-Match`. Runs the gate, stamps and engine start or resubmit. 422 `RESUBMISSION_ACTIONS_OPEN` |
 | `POST /submittals/{id}:recall`, `:withdraw` | `submittal:submit`, `submittal:close` | |
+| `GET /submittals/{id}/revisions/{revisionId}` | `submittal:view` | One revision the caller's company was given: files, decisions and comments, with the state that revision reached |
 | `POST /review-actions/{id}:close` | `submittal:edit` | `If-Match`. Body `{justification, justificationLang, changeRef?}` |
 | `POST /review-actions/{id}:verify` | `submittal:review` | `If-Match`. Body `{}`. Marks the closure verified |
 | `POST /review-actions/{id}:reject-closure` | `submittal:reject` (interim, CR-11) | `If-Match`. Body `{reason}`. Reopens the action and adds a carry-forward comment. Its own permission, so a reviewer who may only comment cannot reopen work |
 | `POST /v1/projects/{projectId}/workflow/steps/{stepId}/decisions` | The step's permission | Engine endpoint, project scoped (ER-8): a step outside this project or not visible to the caller is `404 NOT_FOUND`. Body `{outcome, comment?, formData?, signatureEventId?}`, headers `If-Match` and `Idempotency-Key`. `formData` (camelCase) carries the module `decisionSchema` (`letter`, `commentIds`) |
 | `GET /ai-hints?targetKind&targetId&audience` | CR-8 | Hook. `404 NOT_FOUND` while `ai_hints_enabled` is false. A query-string id that scopes the read (`targetId`) behaves like a path id: missing or hidden returns `404 NOT_FOUND` |
+
+**For M02-5a.** A withdrawal is read from `submittals.withdrawn_at`: every revision made before it reads as withdrawn. That is right only because an approved submittal cannot be withdrawn and cannot yet be revised. Once a revision after A or B exists, check what a company holding only the approved revision is told when a later revision is withdrawn.
+
+**Notice of a withdrawal.** The people who held an open step are told that what waited for them was withdrawn, unless a newer round has reached them. No reason is captured by the command, so the notice carries none.
 
 #### RFIs
 

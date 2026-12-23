@@ -1,15 +1,17 @@
+import { mayBeAskedAgain } from '../../../../platform/documents/jobs/render-again.js';
 /**
  * What each company sees of a review round, with no database. Who may read a submittal is row
  * security's question; this one is what that reader is told about each step (design 02 §3.3):
- * that it is open, with whom and since when, always; its outcome and comment only to the company
- * that decides it, until the round has ended. The contractor's internal check stays with the
- * contractor for good.
+ * that it is open, with whom and since when, always; its outcome and comment as `mayReadResult`
+ * says.
  */
 import {
   DEFAULT_SUBMITTAL_OUTCOME_CODES,
   SUBMITTAL_OUTCOMES,
   type SubmittalOutcome,
+  type SubmittalReviewSheet,
   type SubmittalReviewStep,
+  type SubmittalStampedFile,
   type SubmittalState,
   type WorkflowStepStatus,
 } from '@pm/contracts';
@@ -38,6 +40,9 @@ export interface ReviewStepRecord {
   readonly submitterIds: readonly string[];
   /** Each outcome the pinned template allows here, with the permission it needs. */
   readonly outcomePermissions: ReadonlyMap<string, string>;
+  /** What the pinned template asks of a decision on this step. */
+  readonly signatureRequired: boolean;
+  readonly signatureMinAcr: 'pm-password' | 'pm-mfa' | undefined;
   /** Loaded for one submittal only; a register page carries none. */
   readonly comment: string | null;
 }
@@ -53,25 +58,52 @@ export interface ReviewRound {
   readonly contributorIds: readonly string[];
 }
 
-const ENDED: ReadonlySet<SubmittalState> = new Set([
+/** A round in one of these states has ended: its results are told to every holder of the revision. */
+export const ENDED_STATES: ReadonlySet<SubmittalState> = new Set([
   'approved',
   'approved_with_comments',
   'returned',
   'rejected',
-  // Only a round that had ended can be withdrawn.
-  'withdrawn',
 ]);
 
 export const isSubmittalOutcome = (value: string | null): value is SubmittalOutcome =>
   SUBMITTAL_OUTCOMES.some((outcome) => outcome === value);
 
+type PlacedStep = Pick<ReviewStepRecord, 'stepKey' | 'organisationId' | 'stageIndex'>;
+type RoundStep = PlacedStep & Pick<ReviewStepRecord, 'status' | 'outcome'>;
+
+/**
+ * Who is told the outcome, the comment and the sealed markup of a step (RULINGS §26): its company;
+ * a later reviewer of the same round once its own step has opened; everybody else when the round
+ * has ended. The contractor's internal check is never told to anybody else.
+ */
 export function mayReadResult(
-  step: Pick<ReviewStepRecord, 'stepKey' | 'organisationId'>,
+  step: PlacedStep,
   orgId: string,
-  state: SubmittalState,
+  ended: boolean,
+  round: readonly RoundStep[],
 ): boolean {
   if (step.organisationId === orgId) return true;
-  return ENDED.has(state) && !INTERNAL_STEP_KEYS.has(step.stepKey);
+  if (INTERNAL_STEP_KEYS.has(step.stepKey)) return false;
+  return (
+    ended ||
+    round.some(
+      (own) =>
+        own.organisationId === orgId &&
+        !INTERNAL_STEP_KEYS.has(own.stepKey) &&
+        own.stageIndex > step.stageIndex &&
+        (own.status === 'open' || own.status === 'decided'),
+    )
+  );
+}
+
+/** A withdrawn round had ended only if a step had sent it back: it may be withdrawn mid-review. */
+export function hasEnded(
+  state: SubmittalState,
+  steps: readonly Pick<ReviewStepRecord, 'outcome'>[],
+): boolean {
+  if (state !== 'withdrawn') return ENDED_STATES.has(state);
+  return steps.some(({ outcome }) => outcome === 'revise_and_resubmit' || outcome === 'rejected');
 }
 
 function choicesOf(
@@ -104,8 +136,9 @@ export function reviewStepsFor(
   viewer: ReviewViewer,
   round: ReviewRound,
 ): (SubmittalReviewStep & { readonly comment: string | null })[] {
+  const ended = hasEnded(round.state, steps);
   return steps.map((step) => {
-    const readable = mayReadResult(step, viewer.orgId, round.state);
+    const readable = mayReadResult(step, viewer.orgId, ended, steps);
     const outcome = readable && isSubmittalOutcome(step.outcome) ? step.outcome : null;
     return {
       stepId: step.stepId,
@@ -120,8 +153,92 @@ export function reviewStepsFor(
       openedAt: step.openedAt?.toISOString() ?? null,
       dueAt: step.dueAt?.toISOString() ?? null,
       decidedAt: step.decidedAt?.toISOString() ?? null,
+      signatureRequired: step.signatureRequired,
       rowVersion: step.rowVersion,
       choices: choicesOf(step, viewer, round),
     };
   });
+}
+
+/** A document of a decision as stored (a sheet or a stamped file), with the step it reports. */
+export interface ReviewSheetRecord {
+  readonly template: string;
+  /** For a stamped file, the upload whose canonical copy it is drawn on. */
+  readonly sourceAttachmentId: string | null;
+  readonly revisionId: string;
+  readonly revisionNo: number;
+  readonly revisionState: SubmittalState;
+  readonly stepId: string;
+  readonly stepKey: string;
+  readonly stageIndex: number;
+  /** Every opened step of the round, which says who else is told by now. */
+  readonly round: readonly RoundStep[];
+  readonly organisationId: string;
+  readonly organisationName: string;
+  readonly jobStatus: 'queued' | 'running' | 'succeeded' | 'failed';
+  readonly jobId: string;
+  /** The company the job acts as. */
+  readonly requestedOrgId: string;
+  readonly requests: number;
+  readonly requestedAt: Date;
+  readonly file: { readonly attachmentId: string; readonly filename: string } | null;
+}
+
+const DOCUMENT_STATE = {
+  queued: 'preparing',
+  running: 'preparing',
+  succeeded: 'ready',
+  failed: 'failed',
+} as const;
+
+/** A document of a decision says what its result says, so the same companies are told of it. */
+export function visibleDocuments(
+  records: readonly ReviewSheetRecord[],
+  orgId: string,
+): readonly ReviewSheetRecord[] {
+  return records.filter((record) =>
+    mayReadResult(record, orgId, hasEnded(record.revisionState, record.round), record.round),
+  );
+}
+
+function told(records: readonly ReviewSheetRecord[], orgId: string, template: string, now: Date) {
+  return visibleDocuments(records, orgId)
+    .filter((record) => record.template === template)
+    .map((record) => {
+      const state = DOCUMENT_STATE[record.jobStatus];
+      const isLate =
+        state === 'preparing' &&
+        mayBeAskedAgain({ status: record.jobStatus, requestedAt: record.requestedAt }, now);
+      return {
+        revisionId: record.revisionId,
+        revisionNo: record.revisionNo,
+        stepId: record.stepId,
+        organisationId: record.organisationId,
+        organisationName: record.organisationName,
+        file: record.file,
+        state,
+        ...(isLate ? { isLate: true as const } : {}),
+        sourceAttachmentId: record.sourceAttachmentId,
+      };
+    });
+}
+
+export function reviewSheetsFor(
+  records: readonly ReviewSheetRecord[],
+  orgId: string,
+  now: Date = new Date(),
+): SubmittalReviewSheet[] {
+  return told(records, orgId, 'review-sheet', now).map(
+    ({ sourceAttachmentId: _none, ...sheet }) => sheet,
+  );
+}
+
+export function stampedFilesFor(
+  records: readonly ReviewSheetRecord[],
+  orgId: string,
+  now: Date = new Date(),
+): SubmittalStampedFile[] {
+  return told(records, orgId, 'review-stamp', now).flatMap(({ sourceAttachmentId, ...file }) =>
+    sourceAttachmentId === null ? [] : [{ ...file, sourceAttachmentId }],
+  );
 }

@@ -1,8 +1,13 @@
 import type { ModuleSwitches } from '@pm/contracts';
+import { AuditWriter } from '../../audit/audit-writer.js';
+import { Outbox } from '../../events/outbox.js';
 import type { ConsumerDefinition } from '../../events/consumers/define-consumer.js';
-import { createOverlayCompositor } from '../overlay/sandbox.js';
+import { oneAtATime } from '../overlay/one-at-a-time.js';
+import { createOverlayCompositor, DEFAULT_OVERLAY_LIMITS } from '../overlay/sandbox.js';
 import { canonicalCopyConsumer } from './canonical-copy.consumer.js';
 import type { DeferredDocumentJobs } from './deferred-document-jobs.js';
+import { documentRenderConsumer } from './document-render.consumer.js';
+import { renderAgainConsumer } from './render-again.js';
 
 /**
  * The consumers that make files. None while document control is off: its records take no upload,
@@ -15,9 +20,19 @@ export function documentConsumers(
   if (!switches.isEnabled('document-control')) {
     return [];
   }
+  // One for both: each run may take 768 MiB, and the worker has room for one.
+  const compositor = oneAtATime(createOverlayCompositor());
   return [
+    renderAgainConsumer(new Outbox()),
+    documentRenderConsumer({
+      renderer: jobs.renderer,
+      storage: jobs.storage,
+      compositor,
+      maxSourceBytes: DEFAULT_OVERLAY_LIMITS.maxOutputBytes ?? 0,
+      audit: new AuditWriter(),
+    }),
     canonicalCopyConsumer({
-      compositor: createOverlayCompositor(),
+      compositor,
       storage: jobs.storage,
       get maxSourceBytes() {
         return jobs.maxSourceBytes;

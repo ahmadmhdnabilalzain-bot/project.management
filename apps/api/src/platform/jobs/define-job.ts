@@ -5,8 +5,10 @@
  */
 import type { ProductModuleId } from '@pm/contracts';
 import type pg from 'pg';
+import type { VirusScanner } from '../../modules/attachments/scan/virus-scanner.js';
 import type { WorkflowRegistry } from '../../modules/platform/workflow/workflow-registry.js';
 import type { ObjectStorage } from '../storage/index.js';
+import type { AuditAnchorStore } from '../audit/audit-anchor-store.js';
 import type { Database } from '../database/database.js';
 import type { EventLogger } from '../events/observability/ports.js';
 import { recordJobName } from './job-names.js';
@@ -30,14 +32,36 @@ export type TimerResources =
     }
   | { readonly unavailable: string };
 
+/** What verifying the audit chain needs beyond the worker's own login, or why it cannot. */
+export type AuditResources =
+  | {
+      /** Connects as `pm_auditor`: it reads the audit log and writes nothing. */
+      readonly database: Database;
+      /** `null` without an anchor bucket: the chain is verified and its head not anchored. */
+      readonly anchors: AuditAnchorStore | null;
+    }
+  | { readonly unavailable: string };
+
+/** What scanning a waiting file needs. */
+export interface ScanResources {
+  readonly scanner: VirusScanner;
+  /** Reads files with the identity that may, and removes a refused one with the sweep's. */
+  readonly storage: Pick<ObjectStorage, 'delete'>;
+  readonly maxAttempts: number;
+}
+
 /** What the worker process offers to a job. */
 export interface JobResources {
   readonly database: Database;
   /** `null` when no object storage is configured (only possible in the `local` profile). */
   readonly storage: ObjectStorage | null;
   readonly orphanSweep: SweepMode;
+  /** For the rescan; left out when there is no scanner or nothing may read the files. */
+  readonly scan?: ScanResources;
   /** The `pm_timer` login: only for a job that declares `usesTimerLogin`. */
   readonly timers?: TimerResources;
+  /** The `pm_auditor` login: only for a job that declares `usesAuditLogin`. */
+  readonly audit?: AuditResources;
   readonly logger: EventLogger;
 }
 
@@ -73,6 +97,8 @@ export interface JobSpec {
   readonly timeLimitMs: number;
   /** The timer job alone. */
   readonly usesTimerLogin?: true;
+  /** The audit verification alone. */
+  readonly usesAuditLogin?: true;
   readonly create: (resources: JobResources) => JobPlan;
 }
 
