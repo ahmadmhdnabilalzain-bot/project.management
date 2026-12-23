@@ -1,4 +1,5 @@
 import type {
+  IssuedMinutesResponse,
   MeetingDetailResponse,
   MeetingMinutesResponse,
   MeetingSeriesResponse,
@@ -182,6 +183,29 @@ export class MeetingCommands {
       const { projectId, pathParams } = command;
       this.logger.info({ projectId, meetingId: pathParams['meetingId'] }, command.committed);
     }
+    return { status, headers, body };
+  }
+
+  /** Giving a company the copy of minutes it missed. */
+  async runOnCopy(
+    command: MeetingCommand,
+    work: (tx: TenantTransaction) => Promise<IssuedMinutesResponse>,
+    authorise: (tx: TenantTransaction) => Promise<unknown>,
+  ): Promise<MeetingCommandResponse<IssuedMinutesResponse>> {
+    const result = await this.once(
+      command,
+      async (tx) => ({
+        status: command.status,
+        headers: { 'content-type': 'application/json' },
+        body: await work(tx),
+      }),
+      authorise,
+    );
+    const { status } = result.response;
+    const body = result.response.body as IssuedMinutesResponse;
+    const headers: Record<string, string> = result.replayed
+      ? { 'idempotent-replayed': 'true' }
+      : {};
     return { status, headers, body };
   }
 

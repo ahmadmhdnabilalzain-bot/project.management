@@ -238,6 +238,7 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   },
   'meeting_minute_attendees.attendance': { notFreeText: 'A closed list (CHECK constraint).' },
   'meeting_minute_attendees.person_name': { notFreeText: 'Copied from the user record at issue.' },
+  'meeting_minute_no_copies.reason': { notFreeText: 'A closed list (CHECK constraint).' },
   'meeting_minute_items.decided_by_party_class': {
     notFreeText: 'A closed list (CHECK constraint).',
   },

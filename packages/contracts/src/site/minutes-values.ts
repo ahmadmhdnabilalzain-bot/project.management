@@ -28,4 +28,8 @@ export const MEETING_ACTION_EVENT_KINDS = [
 export const MINUTES_COMMANDS = ['startDraft', 'editDraft', 'issue'] as const;
 export type MinutesCommand = (typeof MINUTES_COMMANDS)[number];
 
+/** Why a company that was to have a copy of issued minutes has none. */
+export const NO_COPY_REASONS = ['suspended', 'left', 'not_joined'] as const;
+export type NoCopyReason = (typeof NO_COPY_REASONS)[number];
+
 export const MAX_MINUTE_ITEMS = 100;

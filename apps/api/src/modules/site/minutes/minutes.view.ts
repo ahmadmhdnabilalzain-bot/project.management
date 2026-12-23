@@ -1,5 +1,6 @@
-import type { IssuedMinutesResponse, MinuteItemInput } from '@pm/contracts';
+import type { IssuedMinutesResponse, MinuteItemInput, NoCopyReason } from '@pm/contracts';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import { companiesOf } from './domain/standing.js';
 import type { ActionRow, MinutesRepository, MinutesRow } from './minutes.repository.js';
 
 /** One issued version as the scope of the transaction shows it, with the names it prints. */
@@ -7,6 +8,7 @@ export async function presentMinutes(
   minutes: MinutesRepository,
   tx: TenantTransaction,
   row: MinutesRow,
+  { mayGive }: { readonly mayGive: boolean },
 ): Promise<IssuedMinutesResponse> {
   const items = await minutes.items(tx, row.id);
   const attendees = await minutes.attendees(tx, row.id);
@@ -18,9 +20,16 @@ export async function presentMinutes(
       )
     ).map((action) => [action.id, action]),
   );
+  const noCopies = await minutes.noCopies(tx, row.id);
+  const standings = companiesOf(await minutes.places(tx, row.projectId));
   const names = await minutes.companyNames(tx, [
+    ...noCopies.map((entry) => entry.organisationId),
     ...attendees.map((attendee) => attendee.organisationId),
-    ...[...actions.values()].flatMap((a) => [a.assigneeOrgId, a.checkOrgId]),
+    ...[...actions.values()].flatMap((a) => [
+      a.assigneeOrgId,
+      a.checkOrgId,
+      ...(a.forOrgId ? [a.forOrgId] : []),
+    ]),
   ]);
   const company = (id: string) => names.get(id) ?? { nameEn: '', nameAr: null };
   const action = (found: ActionRow) => ({
@@ -31,6 +40,7 @@ export async function presentMinutes(
     textAr: found.textAr,
     organisationId: found.assigneeOrgId,
     organisationName: company(found.assigneeOrgId),
+    forOrganisationName: found.forOrgId === null ? null : company(found.forOrgId),
     personName: found.assigneeName,
     dueOn: found.dueOn,
     checkOrganisationId: found.checkOrgId,
@@ -54,6 +64,12 @@ export async function presentMinutes(
       organisationName: company(attendee.organisationId),
       personName: attendee.personName,
       attendance: attendee.attendance as IssuedMinutesResponse['attendees'][number]['attendance'],
+    })),
+    withoutCopy: noCopies.map((entry) => ({
+      organisationId: entry.organisationId,
+      organisationName: company(entry.organisationId),
+      reason: entry.reason as NoCopyReason,
+      mayGive: mayGive && standings.get(entry.organisationId)?.standing === 'active',
     })),
     items: items.map((item) => {
       const found = item.actionId === null ? undefined : actions.get(item.actionId);

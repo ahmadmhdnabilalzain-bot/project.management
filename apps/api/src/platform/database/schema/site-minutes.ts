@@ -24,6 +24,7 @@ import {
   MINUTE_ITEM_KINDS,
   MINUTE_VISIBILITIES,
   MINUTES_STATUSES,
+  NO_COPY_REASONS,
 } from '@pm/contracts';
 import { grtChildPolicies, grtPolicies } from '../../grants/grt-table.js';
 import { inList, tenantIdColumn } from './common.js';
@@ -147,6 +148,40 @@ export const meetingMinuteAttendees = pgTable(
   ],
 ).enableRLS();
 
+/** A company that was to have a copy and could not be given one when the minutes were issued. */
+export const meetingMinuteNoCopies = pgTable(
+  'meeting_minute_no_copies',
+  {
+    ...keys(),
+    minutesId: uuid('minutes_id').notNull(),
+    organisationId: uuid('organisation_id').notNull(),
+    reason: text('reason').notNull(),
+    givenAt: timestamp('given_at', { withTimezone: true }),
+    givenBy: uuid('given_by'),
+  },
+  (table) => [
+    foreignKey({
+      name: 'meeting_minute_no_copies_minutes_fk',
+      columns: [table.tenantId, table.projectId, table.minutesId, table.ownerOrgId],
+      foreignColumns: [
+        meetingMinutes.tenantId,
+        meetingMinutes.projectId,
+        meetingMinutes.id,
+        meetingMinutes.ownerOrgId,
+      ],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'meeting_minute_no_copies_parent_fk',
+      columns: [table.tenantId, table.projectId, table.minutesId],
+      foreignColumns: [meetingMinutes.tenantId, meetingMinutes.projectId, meetingMinutes.id],
+    }).onDelete('restrict'),
+    unique('meeting_minute_no_copies_uq').on(table.tenantId, table.minutesId, table.organisationId),
+    check('meeting_minute_no_copies_reason', inList(table.reason, NO_COPY_REASONS)),
+    ...grtChildPolicies({ ...table, parentId: table.minutesId }, 'meeting_minutes'),
+    ...chairWrites('meeting_minute_no_copies', table.ownerOrgId),
+  ],
+).enableRLS();
+
 /** One issued item. Each has its own grants, so a restricted item is absent for the others. */
 export const meetingMinuteItems = pgTable(
   'meeting_minute_items',
@@ -162,6 +197,8 @@ export const meetingMinuteItems = pgTable(
     contractualFlag: boolean('contractual_flag').notNull(),
     visibility: text('visibility').notNull(),
     hasCost: boolean('has_cost').notNull(),
+    /** Kept so that a copy given later follows the same rule as at issue. */
+    taggedOrgIds: uuid('tagged_org_ids').array().notNull(),
     actionId: uuid('action_id'),
   },
   (table) => [
@@ -208,6 +245,8 @@ export const meetingActions = pgTable(
     textEn: text('text_en'),
     textAr: text('text_ar'),
     assigneeOrgId: uuid('assignee_org_id').notNull(),
+    /** The company without a login the assignee acts for (L-061). */
+    forOrgId: uuid('for_org_id'),
     assigneeUserId: uuid('assignee_user_id'),
     assigneeName: text('assignee_name'),
     dueOn: date('due_on').notNull(),

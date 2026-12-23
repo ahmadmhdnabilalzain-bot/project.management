@@ -10,6 +10,7 @@ export const tableClasses: AreaTableClasses = {
   meeting_minute_attendees: 'GRT',
   meeting_minute_drafts: 'PRV',
   meeting_minute_items: 'GRT',
+  meeting_minute_no_copies: 'GRT',
   meeting_minutes: 'GRT',
   meeting_series: 'GRT',
   meeting_series_invitees: 'GRT',

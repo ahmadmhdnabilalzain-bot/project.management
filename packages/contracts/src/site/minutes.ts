@@ -11,6 +11,7 @@ import {
   MINUTE_VISIBILITIES,
   MINUTES_COMMANDS,
   MINUTES_STATUSES,
+  NO_COPY_REASONS,
 } from './minutes-values.js';
 import { meetingCompanyNameSchema } from './meetings.js';
 
@@ -77,6 +78,8 @@ export const meetingActionSchema = z.object({
   textAr: z.string().nullable(),
   organisationId: z.uuid(),
   organisationName: meetingCompanyNameSchema,
+  /** The company without a login this one acts for. */
+  forOrganisationName: meetingCompanyNameSchema.nullable(),
   personName: z.string().nullable(),
   dueOn: z.iso.date(),
   checkOrganisationId: z.uuid(),
@@ -121,6 +124,16 @@ export const issuedMinutesSchema = z.object({
     }),
   ),
   items: z.array(issuedItemSchema),
+  /** Companies that were to have a copy and could not be given one when it was issued. */
+  withoutCopy: z.array(
+    z.object({
+      organisationId: z.uuid(),
+      organisationName: meetingCompanyNameSchema,
+      reason: z.enum(NO_COPY_REASONS),
+      /** The caller may give the copy now: the company is active again. */
+      mayGive: z.boolean(),
+    }),
+  ),
 });
 export type IssuedMinutesResponse = z.infer<typeof issuedMinutesSchema>;
 
@@ -190,5 +203,19 @@ export const getMinutesRoute = defineRoute({
   responses: {
     200: { description: 'The minutes.', schema: issuedMinutesSchema },
     404: NOT_FOUND,
+  },
+});
+export const giveMinutesCopyRequestSchema = z.strictObject({ organisationId: z.uuid() });
+export type GiveMinutesCopyRequest = z.infer<typeof giveMinutesCopyRequestSchema>;
+
+export const giveMinutesCopyRoute = defineRoute({
+  operationId: 'giveMinutesCopy',
+  method: 'post',
+  path: `${BASE}/minutes/{minutesId}/copies`,
+  summary: 'Give a company that is active again the copy it missed (Idempotency-Key required)',
+  tags: ['site'],
+  responses: {
+    200: { description: 'The minutes.', schema: issuedMinutesSchema },
+    ...COMMAND_ERRORS,
   },
 });

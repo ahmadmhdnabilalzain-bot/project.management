@@ -1,0 +1,158 @@
+import { randomUUID } from 'node:crypto';
+import { issuedMinutesSchema, meetingMinutesSchema } from '@pm/contracts';
+import { describe, expect, it } from 'vitest';
+import {
+  BASE,
+  consultant,
+  contractor,
+  drafted,
+  holding,
+  issue,
+  meeting,
+  minutesUrl,
+  note,
+  outsider,
+  parsed,
+  party,
+  read,
+  recordOnly,
+  setStanding,
+  task,
+  write,
+  type Party,
+} from './support/minutes-world.js';
+
+/** Issuing when a company was suspended or removed since the meeting, or has no login. */
+const give = (who: Party, minutesId: string, organisationId: string) =>
+  write(who, 'POST', `${BASE}/minutes/${minutesId}/copies`, { organisationId });
+
+const issuedOf = async (meetingId: string, items: object[]) => {
+  const page = await drafted(meetingId, items);
+  const after = parsed(await issue(consultant, meetingId, page.draft?.rowVersion ?? 0));
+  if (!after.issued) throw new Error('Nothing was issued.');
+  return after.issued;
+};
+
+const textsFor = async (who: Party, minutesId: string) => {
+  const answer = await read(who, `${BASE}/minutes/${minutesId}`);
+  if (answer.statusCode !== 200) return answer.statusCode;
+  return issuedMinutesSchema.parse(answer.json()).items.map((item) => item.textEn);
+};
+
+describe('minutes of a meeting whose company was suspended since', () => {
+  it('are_issued_and_the_chair_gives_the_copy_once_it_is_active_again', async () => {
+    const stopped = await party('main_contractor', 'project_manager');
+    const orgId = stopped.person.organisationId;
+    const held = await meeting('SUSP', { alsoInvite: [stopped] });
+    await setStanding(stopped, 'suspended');
+    const issued = await issuedOf(held.id, [
+      note('For everybody'),
+      note('For the suspended one', { visibility: 'restricted', taggedOrganisationIds: [orgId] }),
+    ]);
+    expect(issued.withoutCopy).toEqual([
+      expect.objectContaining({ organisationId: orgId, reason: 'suspended', mayGive: false }),
+    ]);
+    expect(issued.attendees.map((one) => one.organisationId)).toContain(orgId);
+    expect(await textsFor(stopped, issued.id)).toBe(404);
+    const early = await give(consultant, issued.id, orgId);
+    expect(early.statusCode, early.body).toBe(422);
+
+    await setStanding(stopped, 'active');
+    const page = parsed(await read(consultant, minutesUrl(held.id)));
+    expect(page.issued?.withoutCopy).toEqual([expect.objectContaining({ mayGive: true })]);
+    expect((await give(contractor, issued.id, orgId)).statusCode).toBe(403);
+    expect((await give(outsider, issued.id, orgId)).statusCode).toBe(404);
+    const given = await give(consultant, issued.id, orgId);
+    expect(given.statusCode, given.body).toBe(200);
+    expect(issuedMinutesSchema.parse(given.json()).withoutCopy).toEqual([]);
+    expect(await textsFor(stopped, issued.id)).toEqual(['For everybody', 'For the suspended one']);
+    expect((await give(consultant, issued.id, orgId)).statusCode).toBe(409);
+  });
+
+  it('are_issued_without_a_company_that_left_the_project', async () => {
+    const gone = await party('main_contractor', 'project_manager');
+    const orgId = gone.person.organisationId;
+    const held = await meeting('LEFT', { alsoInvite: [gone] });
+    await setStanding(gone, 'removed');
+    const issued = await issuedOf(held.id, [note('Progress')]);
+    expect(issued.withoutCopy).toEqual([
+      expect.objectContaining({ organisationId: orgId, reason: 'left', mayGive: false }),
+    ]);
+    const refused = await give(consultant, issued.id, orgId);
+    expect(refused.statusCode, refused.body).toBe(422);
+  });
+
+  it.each(['suspended', 'removed'] as const)(
+    'cannot_ask_a_%s_company_to_act_and_say_which_item',
+    async (status) => {
+      const stopped = await party('main_contractor', 'project_manager');
+      const orgId = stopped.person.organisationId;
+      const held = await meeting(status === 'suspended' ? 'ASKS' : 'ASKR', {
+        alsoInvite: [stopped],
+      });
+      await setStanding(stopped, status);
+      const page = await drafted(held.id, [note('First'), task('Do', { organisationId: orgId })]);
+      const answer = await issue(consultant, held.id, page.draft?.rowVersion ?? 0);
+      expect(answer.statusCode, answer.body).toBe(422);
+      const problem = answer.json() as { code: string; detail: string };
+      expect(problem.code).toBe('ACTION_OWNER_INVALID');
+      expect(problem.detail).toMatch(/^Item 2: Org .*Choose another company\.$/);
+    },
+  );
+});
+
+describe('an action for a company without a login', () => {
+  it('is_carried_by_the_main_contractor_under_that_company_name', async () => {
+    const orgId = await recordOnly('Painting works');
+    const held = await meeting('SUB');
+    const issued = await issuedOf(held.id, [task('Repaint', { organisationId: orgId })]);
+    const action = issued.items[0]?.action;
+    expect(action?.forOrganisationName?.nameEn).toBe('Painting works');
+    expect([contractor.person.organisationId, outsider.person.organisationId]).toContain(
+      action?.organisationId,
+    );
+    expect(issued.withoutCopy).toEqual([]);
+  });
+});
+
+describe('who checks an action', () => {
+  it('is_never_the_company_another_one_asked', async () => {
+    const held = await meeting('SELF');
+    const page = await drafted(held.id, [
+      task('Do', { checkOrganisationId: contractor.person.organisationId }),
+    ]);
+    const answer = await issue(consultant, held.id, page.draft?.rowVersion ?? 0);
+    expect(answer.statusCode, answer.body).toBe(422);
+    expect(answer.json()).toMatchObject({ code: 'ACTION_OWNER_INVALID' });
+  });
+});
+
+describe('a save that waits for an issue', () => {
+  it('is_refused_and_does_not_report_success', async () => {
+    const held = await meeting('RACE');
+    const page = await drafted(held.id, [note('As issued')]);
+    const version = page.draft?.rowVersion ?? 0;
+    const lock = await holding(
+      `select 1 from meeting_minute_drafts where meeting_id = $1 for update`,
+      [held.id],
+    );
+    const issuing = issue(consultant, held.id, version);
+    const running = issuing.then((answer) => answer);
+    await lock.waiters(1);
+    const saving = write(
+      consultant,
+      'PUT',
+      `${minutesUrl(held.id)}/draft`,
+      { items: [note('Too late', { itemKey: randomUUID() })] },
+      version,
+    ).then((answer) => answer);
+    await lock.waiters(2);
+    await lock.release();
+
+    expect((await running).statusCode).toBe(200);
+    const saved = await saving;
+    expect(saved.statusCode, saved.body).toBe(409);
+    const after = meetingMinutesSchema.parse((await read(consultant, minutesUrl(held.id))).json());
+    expect(after.issued?.items.map((item) => item.textEn)).toEqual(['As issued']);
+  });
+});
