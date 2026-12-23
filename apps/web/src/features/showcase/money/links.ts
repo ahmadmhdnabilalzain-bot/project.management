@@ -1,6 +1,6 @@
 import type { RecordLink } from '../define-area';
 import type { Viewer } from '../viewer';
-import { claimViews, ownMoney } from './access';
+import { claimViews, contractViews, ownMoney, variationViews } from './access';
 import { readMoney } from './data';
 
 const same = (text: string) => ({ en: text, ar: text });
@@ -13,7 +13,30 @@ export function moneyLinks(viewer: Viewer): readonly RecordLink[] {
     return same(found ? `${found.number} ${found.title}` : id);
   };
   const { orders, invoices } = ownMoney(viewer, data);
+  const underContract = contractViews(viewer, data).flatMap((contract) => {
+    const from = { ref: `money/contracts/${contract.id}`, title: same(contract.title) };
+    const ids = new Set(
+      [...data.claims, ...data.variations]
+        .filter((record) => record.contract === contract.id)
+        .map((record) => record.id),
+    );
+    return [
+      ...claimViews(viewer, data)
+        .filter((claim) => ids.has(claim.id))
+        .map((claim) => ({
+          from,
+          to: { ref: `money/claims/${claim.id}`, title: same(claim.number) },
+        })),
+      ...variationViews(viewer, data)
+        .filter((variation) => ids.has(variation.id))
+        .map((variation) => ({
+          from,
+          to: { ref: `money/variations/${variation.id}`, title: variationTitle(variation.id) },
+        })),
+    ];
+  });
   return [
+    ...underContract,
     ...claimViews(viewer, data).flatMap((claim) =>
       claim.variations.map((id) => ({
         from: { ref: `money/claims/${claim.id}`, title: same(claim.number) },

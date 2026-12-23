@@ -1589,3 +1589,354 @@ securities:
     amount_aed: 950000
     from_day: -250
     expiry_day: -8
+project_budget:
+  - id: 'bud-01'
+    heading: 'Main works'
+    contract: 'con-main'
+    budget_aed: 86000000
+    other_committed_aed: 0
+  - id: 'bud-02'
+    heading: 'MEP works'
+    contract: 'con-mep'
+    budget_aed: 37000000
+    other_committed_aed: 0
+  - id: 'bud-03'
+    heading: 'Design and lead consultancy'
+    contract: 'con-lead'
+    budget_aed: 4500000
+    other_committed_aed: 0
+  - id: 'bud-04'
+    heading: 'MEP design and supervision'
+    contract: 'con-mepc'
+    budget_aed: 1200000
+    other_committed_aed: 0
+  - id: 'bud-05'
+    heading: 'Project management'
+    contract: ''
+    budget_aed: 2400000
+    other_committed_aed: 2200000
+  - id: 'bud-06'
+    heading: 'Cost consultancy'
+    contract: ''
+    budget_aed: 850000
+    other_committed_aed: 780000
+  - id: 'bud-07'
+    heading: 'Site supervision'
+    contract: ''
+    budget_aed: 1800000
+    other_committed_aed: 1650000
+  - id: 'bud-08'
+    heading: 'Authority fees and connections'
+    contract: ''
+    budget_aed: 2000000
+    other_committed_aed: 1450000
+  - id: 'bud-09'
+    heading: 'Furniture and public areas'
+    contract: ''
+    budget_aed: 3500000
+    other_committed_aed: 0
+  - id: 'bud-10'
+    heading: 'Contingency'
+    contract: ''
+    budget_aed: 4150000
+    other_committed_aed: 0
+payment_plan:
+  - month: 1
+    day: -390
+    planned_aed: 2631000
+    cumulative_aed: 2631000
+  - month: 2
+    day: -360
+    planned_aed: 2631000
+    cumulative_aed: 5262000
+  - month: 3
+    day: -330
+    planned_aed: 3946000
+    cumulative_aed: 9208000
+  - month: 4
+    day: -300
+    planned_aed: 3946000
+    cumulative_aed: 13154000
+  - month: 5
+    day: -270
+    planned_aed: 5261000
+    cumulative_aed: 18415000
+  - month: 6
+    day: -240
+    planned_aed: 5261000
+    cumulative_aed: 23676000
+  - month: 7
+    day: -210
+    planned_aed: 6576000
+    cumulative_aed: 30252000
+  - month: 8
+    day: -180
+    planned_aed: 6576000
+    cumulative_aed: 36828000
+  - month: 9
+    day: -150
+    planned_aed: 7892000
+    cumulative_aed: 44720000
+  - month: 10
+    day: -120
+    planned_aed: 7892000
+    cumulative_aed: 52612000
+  - month: 11
+    day: -90
+    planned_aed: 9207000
+    cumulative_aed: 61819000
+  - month: 12
+    day: -60
+    planned_aed: 9207000
+    cumulative_aed: 71026000
+  - month: 13
+    day: -30
+    planned_aed: 10522000
+    cumulative_aed: 81548000
+  - month: 14
+    day: 0
+    planned_aed: 10522000
+    cumulative_aed: 92070000
+  - month: 15
+    day: 30
+    planned_aed: 9207000
+    cumulative_aed: 101277000
+  - month: 16
+    day: 60
+    planned_aed: 9207000
+    cumulative_aed: 110484000
+  - month: 17
+    day: 90
+    planned_aed: 7892000
+    cumulative_aed: 118376000
+  - month: 18
+    day: 120
+    planned_aed: 6576000
+    cumulative_aed: 124952000
+  - month: 19
+    day: 150
+    planned_aed: 3946000
+    cumulative_aed: 128898000
+  - month: 20
+    day: 180
+    planned_aed: 2632000
+    cumulative_aed: 131530000
+contract_terms:
+  - contract: 'con-main'
+    start_day: -400
+    end_day: 290
+    retention_pct: 10
+    defects_months: 12
+  - contract: 'con-mep'
+    start_day: -390
+    end_day: 275
+    retention_pct: 10
+    defects_months: 12
+  - contract: 'con-lead'
+    start_day: -760
+    end_day: 410
+    retention_pct: 5
+    defects_months: 12
+  - contract: 'con-mepc'
+    start_day: -720
+    end_day: 410
+    retention_pct: 5
+    defects_months: 12
+fines:
+  - id: 'fine-001'
+    number: '999-FIN-001'
+    authority: 'auth-building-control'
+    cause: 'Material stored on the public footpath'
+    responsible: 'gc-ironbark'
+    amount_aed: 5000
+    issued_day: -64
+    due_day: -34
+    status: 'paid'
+  - id: 'fine-002'
+    number: '999-FIN-002'
+    authority: 'auth-civil-defence'
+    cause: 'Fire extinguishers missing on level 6'
+    responsible: 'gc-ironbark'
+    amount_aed: 10000
+    issued_day: -21
+    due_day: 9
+    status: 'to_pay'
+  - id: 'fine-003'
+    number: '999-FIN-003'
+    authority: 'auth-power-water'
+    cause: 'Temporary water connection without approval'
+    responsible: 'mep-palmcool'
+    amount_aed: 8000
+    issued_day: -40
+    due_day: -10
+    status: 'to_pay'
+  - id: 'fine-004'
+    number: '999-FIN-004'
+    authority: 'auth-building-control'
+    cause: 'Night work outside the permitted hours'
+    responsible: 'gc-ironbark'
+    amount_aed: 15000
+    issued_day: -12
+    due_day: 18
+    status: 'appealed'
+quantities:
+  - id: 'qty-01'
+    contract: 'con-main'
+    contractor: 'gc-ironbark'
+    package: 'Substructure'
+    item: 'Bored piles'
+    unit: 'number'
+    quantity: 186
+    done: 186
+  - id: 'qty-02'
+    contract: 'con-main'
+    contractor: 'gc-ironbark'
+    package: 'Substructure'
+    item: 'Raft concrete'
+    unit: 'm3'
+    quantity: 2400
+    done: 2400
+  - id: 'qty-03'
+    contract: 'con-main'
+    contractor: 'gc-ironbark'
+    package: 'Substructure'
+    item: 'Basement waterproofing'
+    unit: 'm2'
+    quantity: 3900
+    done: 3900
+  - id: 'qty-04'
+    contract: 'con-main'
+    contractor: 'gc-ironbark'
+    package: 'Structure'
+    item: 'Suspended slabs'
+    unit: 'm2'
+    quantity: 21500
+    done: 19300
+  - id: 'qty-05'
+    contract: 'con-main'
+    contractor: 'gc-ironbark'
+    package: 'Structure'
+    item: 'Columns and core walls concrete'
+    unit: 'm3'
+    quantity: 3800
+    done: 3420
+  - id: 'qty-06'
+    contract: 'con-main'
+    contractor: 'gc-ironbark'
+    package: 'Structure'
+    item: 'Reinforcement steel'
+    unit: 't'
+    quantity: 3100
+    done: 2850
+  - id: 'qty-07'
+    contract: 'con-main'
+    contractor: 'gc-ironbark'
+    package: 'Masonry'
+    item: 'Blockwork'
+    unit: 'm2'
+    quantity: 18400
+    done: 9600
+  - id: 'qty-08'
+    contract: 'con-main'
+    contractor: 'gc-ironbark'
+    package: 'Masonry'
+    item: 'Internal plaster'
+    unit: 'm2'
+    quantity: 42000
+    done: 17800
+  - id: 'qty-09'
+    contract: 'con-main'
+    contractor: 'gc-ironbark'
+    package: 'Facade'
+    item: 'Curtain walling'
+    unit: 'm2'
+    quantity: 5200
+    done: 1850
+  - id: 'qty-10'
+    contract: 'con-main'
+    contractor: 'gc-ironbark'
+    package: 'Facade'
+    item: 'Windows and sliding doors'
+    unit: 'number'
+    quantity: 412
+    done: 150
+  - id: 'qty-11'
+    contract: 'con-main'
+    contractor: 'gc-ironbark'
+    package: 'Finishes'
+    item: 'Porcelain floor tiling'
+    unit: 'm2'
+    quantity: 14800
+    done: 1600
+  - id: 'qty-12'
+    contract: 'con-main'
+    contractor: 'gc-ironbark'
+    package: 'Finishes'
+    item: 'Fire-rated doors'
+    unit: 'number'
+    quantity: 318
+    done: 24
+  - id: 'qty-13'
+    contract: 'con-main'
+    contractor: 'gc-ironbark'
+    package: 'Lifts'
+    item: 'Passenger lifts'
+    unit: 'number'
+    quantity: 4
+    done: 0
+  - id: 'qty-14'
+    contract: 'con-mep'
+    contractor: 'mep-palmcool'
+    package: 'HVAC'
+    item: 'Chilled water pipework'
+    unit: 'm'
+    quantity: 2600
+    done: 1150
+  - id: 'qty-15'
+    contract: 'con-mep'
+    contractor: 'mep-palmcool'
+    package: 'HVAC'
+    item: 'Fan coil units'
+    unit: 'number'
+    quantity: 486
+    done: 140
+  - id: 'qty-16'
+    contract: 'con-mep'
+    contractor: 'mep-palmcool'
+    package: 'Electrical'
+    item: 'Cable tray and trunking'
+    unit: 'm'
+    quantity: 8400
+    done: 4100
+  - id: 'qty-17'
+    contract: 'con-mep'
+    contractor: 'mep-palmcool'
+    package: 'Electrical'
+    item: 'Distribution boards'
+    unit: 'number'
+    quantity: 164
+    done: 58
+  - id: 'qty-18'
+    contract: 'con-mep'
+    contractor: 'mep-palmcool'
+    package: 'Plumbing and drainage'
+    item: 'Drainage stacks'
+    unit: 'm'
+    quantity: 3200
+    done: 1700
+  - id: 'qty-19'
+    contract: 'con-mep'
+    contractor: 'mep-palmcool'
+    package: 'Fire protection'
+    item: 'Sprinkler heads'
+    unit: 'number'
+    quantity: 2900
+    done: 780
+  - id: 'qty-20'
+    contract: 'con-mep'
+    contractor: 'mep-palmcool'
+    package: 'Low-current systems'
+    item: 'CCTV cameras'
+    unit: 'number'
+    quantity: 96
+    done: 0

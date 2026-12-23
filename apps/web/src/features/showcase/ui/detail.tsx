@@ -17,7 +17,9 @@ export function Facts({ facts }: { readonly facts: readonly Fact[] }) {
           {facts.map((fact) => (
             <div key={fact.label}>
               <dt className="text-sm text-text-muted">{fact.label}</dt>
-              <dd className="font-medium">{fact.value}</dd>
+              <dd className="font-medium">
+                <bdi>{fact.value}</bdi>
+              </dd>
             </div>
           ))}
         </dl>
