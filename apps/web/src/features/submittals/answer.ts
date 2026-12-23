@@ -9,14 +9,21 @@ import type {
   SubmittalState,
 } from '@pm/contracts';
 
-/** The states a finished round leaves. Only a round that had ended can be withdrawn. */
+/** The states a finished round leaves. */
 const ENDED: ReadonlySet<SubmittalState> = new Set([
   'approved',
   'approved_with_comments',
   'returned',
   'rejected',
-  'withdrawn',
 ]);
+
+/** As the server's `hasEnded`: a withdrawn round had ended only if a step had sent it back. */
+function hasEnded({ state, reviewSteps }: SubmittalDetail): boolean {
+  if (state !== 'withdrawn') return ENDED.has(state);
+  return reviewSteps.some(
+    ({ outcome }) => outcome === 'revise_and_resubmit' || outcome === 'rejected',
+  );
+}
 
 export type Answer = SubmittalDetail['reviewSteps'][number] & {
   readonly outcome: NonNullable<SubmittalDetail['outcome']>;
@@ -43,7 +50,7 @@ export function answerOf(submittal: SubmittalDetail): Answer | undefined {
   const reported = new Set([...sheets, ...stamped].map((entry) => entry.stepId));
   return submittal.reviewSteps
     .filter((step): step is Answer => step.status === 'decided' && step.outcome !== null)
-    .filter((step) => ENDED.has(submittal.state) || reported.has(step.stepId))
+    .filter((step) => hasEnded(submittal) || reported.has(step.stepId))
     .sort((a, b) => b.stageIndex - a.stageIndex)[0];
 }
 
@@ -54,4 +61,15 @@ export function generatedIds(submittal: SubmittalDetail): ReadonlySet<string> {
       (entry) => entry.file?.attachmentId ?? [],
     ),
   );
+}
+
+/** The steps with a document that failed or that the server calls late: what may be asked again. */
+export function stepsToAsk({ sheets, stamped }: DecisionDocuments): readonly string[] {
+  return [
+    ...new Set(
+      [...sheets, ...stamped]
+        .filter((entry) => entry.state === 'failed' || entry.isLate === true)
+        .map((entry) => entry.stepId),
+    ),
+  ];
 }

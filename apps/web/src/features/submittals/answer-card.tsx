@@ -1,17 +1,17 @@
 import type { SubmittalDetail } from '@pm/contracts';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ApiError } from '../../api/errors';
 import { Button, Heading } from '../../components/ui';
 import { useFormatters } from '../../i18n/use-formatters';
 import { useSignedInUser } from '../auth/session-context';
-import { documentsOf, type Answer, type DecisionDocuments } from './answer';
+import { documentsOf, stepsToAsk, type Answer, type DecisionDocuments } from './answer';
 import { ReadyDocuments } from './answer-documents';
-import { useWatchDocuments } from './document-queries';
-import { useRevisionFiles } from './file-queries';
-import { isRefusal } from '../document-control/file-access';
+import { useAskDocumentsAgain, useWatchDocuments } from './document-queries';
+import { opensFiles, useRevisionFiles } from './file-queries';
 
-/** After this long a document that is still being prepared is late. */
-const LATE_AFTER_MS = 5 * 60_000;
+/** For this many quick looks after asking again, a failed document counts as being prepared. */
+const PICK_UP_ASKS = 5;
 
 const TONES: Record<Answer['outcome'], string> = {
   approved: 'border-positive-line bg-positive-tint text-positive',
@@ -37,7 +37,7 @@ export function AnswerCard({
   const user = useSignedInUser();
   const labelId = useId();
   // A role that opens no file of the record is told nothing about its documents.
-  const files = useRevisionFiles(user, projectId, submittal.revisionId);
+  const mayOpen = opensFiles(useRevisionFiles(user, projectId, submittal.revisionId));
   const documents = documentsOf(submittal, submittal.revisionId);
 
   return (
@@ -76,14 +76,9 @@ export function AnswerCard({
           )}
         </div>
       </div>
-      {!isRefusal(files.error) && documents.sheets.length + documents.stamped.length > 0 && (
+      {mayOpen && documents.sheets.length + documents.stamped.length > 0 && (
         <div className="flex flex-col justify-center gap-3 border-divider max-lg:border-t max-lg:pt-4 lg:min-w-80 lg:border-s lg:ps-6">
-          <Unready
-            projectId={projectId}
-            submittalId={submittal.id}
-            decidedAt={answer.decidedAt}
-            documents={documents}
-          />
+          <Unready projectId={projectId} submittalId={submittal.id} documents={documents} />
           <ReadyDocuments
             projectId={projectId}
             revisionId={submittal.revisionId}
@@ -101,26 +96,29 @@ export function AnswerCard({
 function Unready({
   projectId,
   submittalId,
-  decidedAt,
   documents,
 }: {
   readonly projectId: string;
   readonly submittalId: string;
-  readonly decidedAt: string | null;
   readonly documents: DecisionDocuments;
 }) {
   const { t } = useTranslation('document-control');
   const user = useSignedInUser();
-  const states = [...documents.sheets, ...documents.stamped].map((entry) => entry.state);
-  const isPreparing = states.includes('preparing');
-  const watch = useWatchDocuments(user, projectId, submittalId, isPreparing);
-  const isLate =
-    watch.hasStopped ||
-    (decidedAt !== null && watch.now - new Date(decidedAt).getTime() > LATE_AFTER_MS);
+  const ask = useAskDocumentsAgain(user, projectId, submittalId);
+  const all = [...documents.sheets, ...documents.stamped];
+  const hasFailed = all.some((entry) => entry.state === 'failed');
+  const isBeingMade = all.some((entry) => entry.state === 'preparing');
+  // Asked for, and the worker may not have taken it up yet: the record still says "failed".
+  const hasAsked = (ask.data ?? 0) > 0;
+  const watch = useWatchDocuments(user, projectId, submittalId, isBeingMade || hasAsked);
+  const isPickingUp = hasAsked && hasFailed && watch.asks < PICK_UP_ASKS;
+  const isPreparing = isBeingMade || isPickingUp;
+  const isLate = all.some((entry) => entry.isLate === true) || (isBeingMade && watch.hasStopped);
+  const toAsk = isPickingUp ? [] : stepsToAsk(documents);
 
   return (
     <>
-      {states.includes('failed') && (
+      {hasFailed && !isPickingUp && (
         <div className="rounded-control border border-critical-line bg-critical-tint px-3 py-2 text-sm">
           <p className="font-medium text-critical">{t('submittals.answer.failed')}</p>
           <p>{t('submittals.answer.failedBody')}</p>
@@ -139,6 +137,35 @@ function Unready({
           )}
         </div>
       )}
+      {toAsk.length > 0 && (
+        <Button
+          variant="secondary"
+          size="sm"
+          className="self-start"
+          isLoading={ask.isPending}
+          onClick={() => {
+            ask.mutate(toAsk, { onSuccess: watch.restart });
+          }}
+        >
+          {t('submittals.answer.askAgain')}
+        </Button>
+      )}
+      {ask.data === 0 && (
+        <p role="status" className="max-w-72 text-sm text-text-muted">
+          {t('submittals.answer.askedNothing')}
+        </p>
+      )}
+      {ask.error && (
+        <p role="alert" className="max-w-72 text-sm text-critical">
+          {t(whyNotAsked(ask.error))}
+        </p>
+      )}
     </>
   );
+}
+
+function whyNotAsked(error: Error) {
+  const status = error instanceof ApiError ? error.status : undefined;
+  if (status === 422) return 'submittals.answer.askTooOften';
+  return status === 404 ? 'submittals.answer.askGone' : 'submittals.answer.askFailed';
 }

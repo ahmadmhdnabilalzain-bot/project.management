@@ -66,7 +66,7 @@ describe('keyboard and focus', () => {
       'Skip to main content',
       // The menu button of a narrow screen; CSS hides it on a wide one, which jsdom cannot.
       'Menu',
-      'MubinFlow - Project Management',
+      'MubinFlow - Projects',
       'Switch project',
       'Updates',
       'Account menu for Dev User',

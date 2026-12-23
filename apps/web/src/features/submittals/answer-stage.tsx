@@ -5,7 +5,7 @@ import { Button, PHONE_QUERY, useMediaQuery } from '../../components/ui';
 import { useSignedInUser } from '../auth/session-context';
 import { answerOf, documentsOf } from './answer';
 import { stampedKind } from './answer-documents';
-import { useRevisionFiles } from './file-queries';
+import { opensFiles, useRevisionFiles } from './file-queries';
 import { FileView } from './file-view';
 
 type Ready = SubmittalReviewSheet & { readonly file: NonNullable<SubmittalReviewSheet['file']> };
@@ -36,8 +36,8 @@ export function AnswerStage({
   const answer = answerOf(submittal);
   const answered = documentsOf(submittal, submittal.revisionId).stamped.filter(isReady);
   // A role that opens no file of the record keeps the statement of the usual stage.
-  const files = useRevisionFiles(user, projectId, submittal.revisionId);
-  const main = files.error ? undefined : answered.find((entry) => entry.stepId === answer?.stepId);
+  const mayOpen = opensFiles(useRevisionFiles(user, projectId, submittal.revisionId));
+  const main = mayOpen ? answered.find((entry) => entry.stepId === answer?.stepId) : undefined;
   const shownId = chosenId ?? main?.file.attachmentId;
 
   // The decision whose documents the switch offers: that of the file shown, else the answer.
@@ -82,7 +82,7 @@ export function AnswerStage({
 
   return (
     <div className="flex flex-col gap-3">
-      {choices.length > 1 && !files.error && (
+      {choices.length > 1 && mayOpen && (
         <div
           role="group"
           aria-label={t('submittals.answer.show')}

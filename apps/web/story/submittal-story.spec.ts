@@ -9,10 +9,17 @@ const TITLE = 'Porcelain floor tile, main lobby';
 const REASON = 'Add the slip resistance test report and resubmit.';
 const PASSWORD = process.env['STORY_USER_PASSWORD'] ?? '';
 const SHOTS = process.env['SCREENSHOT_DIR'];
+const STEP_WAITS = 'A step is waiting for you';
 /** A signature accepts a sign-in this old at most (RULINGS §22); a little is added for clocks. */
 const SIGN_IN_STALE_MS = 305_000;
 
 type Person = 'story.controller' | 'story.manager' | 'story.engineer';
+
+/**
+ * Script errors and refused resources on anybody's pages, from sign-in to the end: a fault of the
+ * product, not of the story.
+ */
+const faults: string[] = [];
 
 /** The identity provider's own form. It already names the person when it asks them again. */
 async function givePassword(page: Page, person: Person) {
@@ -35,12 +42,12 @@ async function givePassword(page: Page, person: Person) {
 async function signIn(browser: Browser, person: Person): Promise<Page> {
   const context = await browser.newContext();
   const page = await context.newPage();
-  const faults: string[] = [];
-  // A refused resource or a broken script is a fault of the product, not of the story.
   page.on('console', (message) => {
-    if (message.text().includes('Content Security Policy')) faults.push(message.text());
+    if (message.text().includes('Content Security Policy')) {
+      faults.push(`${person}: ${message.text()}`);
+    }
   });
-  page.on('pageerror', (error) => faults.push(error.message));
+  page.on('pageerror', (error) => faults.push(`${person}: ${error.message}`));
   await page.goto(REGISTER);
   await givePassword(page, person);
   await expect(page.getByRole('heading', { level: 1, name: 'Submittals' })).toBeVisible();
@@ -109,14 +116,15 @@ async function openFromRegister(page: Page) {
 }
 
 /**
- * The record a notice is about, reached as a person reaches it: the bell, then the newest update
- * on My work. The notice is written by the worker, so it can take a moment.
+ * The record a notice is about, reached as a person reaches it: the bell, then the newest unread
+ * update on My work that says `said`. The notice is written by the worker, so it can take a moment.
  */
-async function openFromBell(page: Page) {
+async function openFromBell(page: Page, said: string) {
   const notice = page
     .getByRole('region', { name: 'Updates' })
     .getByRole('listitem')
     .filter({ hasText: TITLE })
+    .filter({ hasText: said })
     .filter({ has: page.getByText('Unread') })
     .first();
   await expect(async () => {
@@ -148,7 +156,11 @@ async function passTheCheck(page: Page) {
 async function signTheAnswer(
   page: Page,
   code: RegExp,
-  { reason, signedInAt }: { readonly reason?: string; readonly signedInAt?: number } = {},
+  {
+    file,
+    reason,
+    signedInAt,
+  }: { readonly file: string; readonly reason?: string; readonly signedInAt?: number },
 ) {
   if (signedInAt !== undefined) {
     // Nothing on a screen says when a sign-in goes stale, so the story waits it out.
@@ -180,7 +192,8 @@ async function signTheAnswer(
   const dialog = page.getByRole('dialog', { name: 'Sign your decision' });
   await expect(dialog).toContainText('Mariam Saleh');
   await expect(dialog).toContainText('Resident engineer');
-  await expect(dialog).toContainText('data-sheet');
+  // What is signed is the file of this revision.
+  await expect(dialog).toContainText(file);
   if (reason) await expect(dialog).toContainText(reason);
   await dialog.getByRole('textbox', { name: 'Your name' }).fill('Mariam Saleh');
   await picture(page, reason ? 'story-signing' : 'story-signing-approval');
@@ -237,7 +250,7 @@ test('a consultant reviews, signs and returns, and the contractor sends a new re
   });
 
   await test.step('the consultant is told, and reads the file', async () => {
-    await openFromBell(engineer);
+    await openFromBell(engineer, STEP_WAITS);
     await expect(
       engineer.getByRole('img', { name: /tile-data-sheet|tile-compliance/ }),
     ).toBeVisible({ timeout: 60_000 });
@@ -245,6 +258,7 @@ test('a consultant reviews, signs and returns, and the contractor sends a new re
 
   await test.step('the consultant comments, decides and signs: returned', async () => {
     await signTheAnswer(engineer, /^C · Revise and resubmit/, {
+      file: 'tile-data-sheet.pdf',
       reason: REASON,
       signedInAt: engineerSignedInAt,
     });
@@ -253,7 +267,7 @@ test('a consultant reviews, signs and returns, and the contractor sends a new re
   });
 
   await test.step('the contractor is told of the answer and opens what was returned', async () => {
-    await openFromBell(controller);
+    await openFromBell(controller, 'What you sent was returned to you');
     await expect(controller.getByText(REASON).first()).toBeVisible();
     await expect(signatures(controller)).toContainText('Mariam Saleh');
     await expect(signatures(controller)).toContainText('Gulf Design Consultants');
@@ -307,14 +321,16 @@ test('a consultant reviews, signs and returns, and the contractor sends a new re
     const manager = await signIn(browser, 'story.manager');
     await passTheCheck(manager);
     await manager.context().close();
-    await openFromBell(engineer);
-    await signTheAnswer(engineer, /^A · Approved$/);
-    await openFromBell(controller);
+    await openFromBell(engineer, STEP_WAITS);
+    await signTheAnswer(engineer, /^A · Approved$/, { file: 'tile-data-sheet-r2.pdf' });
+    await openFromBell(controller, 'The review of what you sent is complete');
     await expect(controller.getByText('A · Approved').first()).toBeVisible();
     // Both answers stay on the record, each still holding.
     await expect(signatures(controller).getByText('Valid')).toHaveCount(2);
     await picture(controller, 'story-approved');
   });
+
+  expect(faults).toEqual([]);
 });
 
 /** The contractor's company may have nothing waiting: the whole register, then the record. */

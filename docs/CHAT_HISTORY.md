@@ -668,6 +668,21 @@ half an hour after the first.
   person confirms the email address of a subcontractor.
 - Asked again, not answered yet: at what time the meeting is.
 
+**11:25 to 11:50, the owner and the leader** (work in the same half hour)
+
+- The leader corrected itself: the review of the consultant already had a real 14-day deadline with a
+  reminder. What was missing is the resubmission date and the 7 days for method statements; both are
+  being built.
+- The owner: "its ok we will do them all dont worry". So everything described gets built: the parts of
+  the demo first, the rest right after.
+- Decided by the leader: one page of facts of the example tower (`docs/design/demo-tower-facts.md`),
+  because the areas contradicted each other. Weather of the demo is winter.
+- Said to the owner: the cost for Render alone is about 1.75 USD a month paused, 4.60 a day switched on
+  and 138 for a whole month, before tax; 50 USD cover about ten days a month. A forgotten demo switches
+  itself off. The bill is checked the day after the first pause.
+- Said to the owner: the comparison of specified against submitted is built for 32 systems; marks on a
+  drawing during a review are planned for the showing, notes outside a review are not promised for it.
+
 ## Arabic wording that needs a native reader
 
 - "Superseded": the drafts say ملغاة and "ملغى بإصدار أحدث"; the proposal is مُستبدلة.
@@ -677,3 +692,19 @@ half an hour after the first.
 - `docs/design/site-web.md` §4, `docs/design/people-web.md` §5 and the review sheet.
 - The messages in `apps/web/src/locales/ar/`: sign-in, waiting times with their plurals, "Confirm
   it's you", errors, document control, contracts, submittals, forms, files and signatures.
+
+**12:07 to 12:15** (the look of the app)
+
+- The owner sent a design page with three directions for a phone and asked: "can the app have such visuals (option B)". Then: "i know its mobile view here only but you can have an idea about the direction and other stuff. and accordingly edit them to suit PC view" (L-085).
+- Said to the owner: yes, for the whole app, worked out for the PC. Large words and figures, one yellow that means now or waits for you, a ring with the four stages. Registers stay compact. Red, green and blue stay for statuses. Alexandria stays for Arabic. First pictures about 17:30 UAE time, and the present look stays ready as the way back.
+- Said to the owner: the comparison for 32 systems is built; the money pages had mistakes a commercial manager would see, and they are being corrected.
+- Decided by the leader and told to the owner: the developer sees the price of a variation it has to approve on its own contract; consultants see only that there is one.
+- The owner answered on variations: "yea for variation the client will see." (L-086). The rule and the scope text are changed.
+
+**12:28 to 12:31** (the workers, and the first pictures)
+
+- The owner said: "make sure no sub session is stalling" (L-087).
+- Said to the owner: 19 workers are on a job, checked by their logs and files. Three sessions were finished and got new work. An alarm reports a branch that is quiet for 35 minutes.
+- Said to the owner: in the real product a developer's list of submittals was empty; it is being changed, because the client must have the full picture.
+- The owner got five pictures of the new look, with the faults the leader had already sent back: the light with a hard edge, figures out of line, red for plain counts, a menu without icons. New ones were promised for about 17:15 UAE time.
+- Open questions to the owner: is this the direction, and what would they change; at what time is the meeting tomorrow.
