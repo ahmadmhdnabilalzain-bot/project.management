@@ -21,6 +21,9 @@ export const searchRegulationsQuerySchema = z.strictObject({
 });
 export type SearchRegulationsQuery = z.infer<typeof searchRegulationsQuerySchema>;
 
+/** Our own words, in both languages of the product. The entries stay in that of the source. */
+export const bilingualSchema = z.object({ en: z.string(), ar: z.string() });
+
 export const regulationEntrySchema = z.object({
   id: z.string(),
   jurisdiction: z.enum(['federal', ...EMIRATE_CODES]),
@@ -33,7 +36,8 @@ export const regulationEntrySchema = z.object({
   /** `V` read on an official source, `S` secondary, `U` unconfirmed. */
   mark: z.enum(['V', 'S', 'U']),
   markNotes: z.array(z.string()),
-  notice: z.string().nullable(),
+  /** To be shown with the entry: not confirmed, no link, or of another emirate. */
+  notices: z.array(bilingualSchema),
   sources: z.array(z.string()),
   sourceFrom: z.enum(['entry', 'referenced', 'section', 'none']),
   readOn: z.iso.date(),
@@ -47,7 +51,7 @@ export type RegulationEntry = z.infer<typeof regulationEntrySchema>;
 export const regulationSearchSchema = z.object({
   /** `not_in_reference` never means that no such rule exists. */
   outcome: z.enum(['found', 'not_in_reference']),
-  message: z.string(),
+  message: bilingualSchema,
   projectEmirate: z.enum(EMIRATE_CODES).nullable(),
   emirates: z.array(z.enum(EMIRATE_CODES)),
   corpusVersion: z.string(),

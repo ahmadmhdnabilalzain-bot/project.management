@@ -353,7 +353,7 @@ function toProcess(
     deploymentProfile: profile,
     logLevel: env.LOG_LEVEL,
     telemetry: toTelemetryConfig(env, profile),
-    moduleSwitches: processModuleSwitches(environment, env.MODULES_DISABLED),
+    moduleSwitches: processModuleSwitches(environment, env.MODULES_DISABLED, env.MODULES_ENABLED),
     host: env.HOST,
     healthPort,
     valkeyUrl: env.VALKEY_URL,

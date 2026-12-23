@@ -17,7 +17,7 @@ function (`moduleSwitchesFor`).
 
 | Core | Switchable |
 | --- | --- |
-| attachments, auth-session, contracts, health, module-switches, notifications, openapi, project-structure, regulations, responsibility, roster, signatures, tenancy, workflow | attendance, authority-approvals, blockers, document-control, forms, progress, quality, site, staff-documents, tendering |
+| attachments, auth-session, contracts, health, module-switches, notifications, openapi, project-structure, responsibility, roster, signatures, tenancy, workflow | attendance, authority-approvals, blockers, document-control, forms, progress, quality, regulations (off by default), site, staff-documents, tendering |
 
 Start-up stops, naming `MODULES_DISABLED` and the reason, for an empty or repeated entry, an
 unknown id, a core module, or a module switched off while a module that requires it stays on. Each process logs the set it applied.
@@ -27,6 +27,16 @@ document-control, because inspections check the drawing revision and the approve
 snags sit on drawing pins (design 04). It also requires forms, for its checklists. Tendering requires
 contracts, because a tender sits under a main contract of the register. Authority approvals only links
 softly to other modules, so it requires none.
+
+## Off by default
+
+A module can be marked `offByDefault` in the catalogue, with the reason. It is off unless the
+installation names it in `MODULES_ENABLED`, read by the same three processes. Naming any other
+module there, or one that is also in the deny list, stops start-up.
+
+`regulations` is the one such module. The reference is the owner's own research and is public
+(L-072), but no permission of the authorities to republish their texts is recorded. A client
+installation switches it on only after a lawyer has looked at it. The demo may switch it on.
 
 ## What off means
 

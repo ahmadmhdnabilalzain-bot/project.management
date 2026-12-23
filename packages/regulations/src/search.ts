@@ -11,6 +11,8 @@ export const MAX_RESULTS = 20;
  * whole entry, and of one of its lines with the headings. Below either, it is not in the reference.
  */
 const ENTRY_COVERAGE = 0.7;
+/** "FED-TEL-002 … — removed." says that there is no such entry any more: it answers nothing. */
+const REMOVED = /^[*#\s-]*[A-Z]+(?:-[A-Z0-9]+)+(?: and [A-Z0-9-]+)? — removed\b/;
 const LINE_COVERAGE = 0.5;
 
 export interface SearchQuery {
@@ -64,7 +66,7 @@ function index(entry: KnowledgeEntry): Indexed {
 }
 
 export function createSearch(entries: readonly KnowledgeEntry[]) {
-  const indexed = entries.map(index);
+  const indexed = entries.filter((entry) => !REMOVED.test(entry.statement)).map(index);
   const average = indexed.reduce((sum, item) => sum + item.length, 0) / (indexed.length || 1);
   const holding = new Map<string, number[]>();
   indexed.forEach((item, position) => {

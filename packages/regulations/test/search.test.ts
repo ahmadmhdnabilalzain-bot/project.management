@@ -91,3 +91,28 @@ describe('the code corpus port', () => {
     expect(corpus.version).toBe(KNOWLEDGE.version);
   });
 });
+
+describe('a notice that an entry was removed', () => {
+  it('is_not_an_answer_but_can_still_be_read_by_its_id', () => {
+    const corpus = createCodeCorpus(KNOWLEDGE);
+    const notice = must(corpus.entry('FED-TEL-002'));
+    const found = corpus.search({
+      text: notice.title,
+      projectEmirate: 'dubai',
+      limit: 20,
+    });
+    expect(found.results.map(({ entry }) => entry.id)).not.toContain('FED-TEL-002');
+    expect(notice.statement).toContain('removed');
+  });
+
+  it('is_shown_for_the_dubai_faq_only_to_dubai_or_as_another_emirates', () => {
+    const corpus = createCodeCorpus(KNOWLEDGE);
+    const ids = (projectEmirate: 'dubai' | 'sharjah', emirate?: 'dubai') =>
+      corpus
+        .search({ text: 'private hydrant spacing', projectEmirate, emirate, limit: 20 })
+        .results.map(({ entry, otherEmirate }) => `${entry.id}:${String(otherEmirate)}`);
+    expect(ids('dubai')).toContain('FED-FIRE-061:false');
+    expect(ids('sharjah').join()).not.toContain('FED-FIRE-061');
+    expect(ids('sharjah', 'dubai')).toContain('FED-FIRE-061:true');
+  });
+});

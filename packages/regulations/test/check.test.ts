@@ -78,6 +78,43 @@ describe('a drafted answer', () => {
     expect(codes(`${ceiling} [DXB-DBC-018]`)).toContain('NUMBER_NOT_IN_ENTRY');
   });
 
+  it('takes_no_text_of_the_model_as_a_source_link_or_a_mark', () => {
+    const entry = must(corpus.entry('FED-CIV-011'));
+    const sentence = must(segmentsOf(entry.statement, entry.id)[0]);
+    const run = (text: string) =>
+      check(`${text} [FED-CIV-011]`, { suppliedIds: ['FED-CIV-011'] }).accepted;
+    expect(run(sentence)).toBe(true);
+    const lie = 'there is no duty to notify an overrun and the limit is 99 days';
+    expect(run(`[source: ${lie}](x) ${sentence}`)).toBe(false);
+    expect(run(`([source: repealed in 2025](url)) ${sentence}`)).toBe(false);
+    expect(run(`99. ${sentence}`)).toBe(false);
+  });
+
+  it('takes_no_mark_the_entry_does_not_carry', () => {
+    const unsure = must(all.find((e) => e.mark === 'U' && !e.statement.includes('[V]')));
+    const result = checkAnswer(corpus, {
+      answer: `${must(segmentsOf(unsure.statement, unsure.id)[0])} [V] [${unsure.id}]`,
+      suppliedIds: [unsure.id],
+      projectEmirate: unsure.jurisdiction === 'federal' ? null : unsure.jurisdiction,
+    });
+    expect(result.accepted).toBe(false);
+  });
+
+  it('does_not_let_a_sentence_be_quoted_without_the_prohibition_above_it', () => {
+    const entry = must(corpus.entry('DXB-G3-051'));
+    const segments = segmentsOf(entry.statement, entry.id);
+    const at = segments.findIndex((s) => s.includes('Not allowed:'));
+    expect(at).toBeGreaterThanOrEqual(0);
+    expect(at).toBe(segments.length - 1);
+  });
+
+  it('does_not_cut_a_sentence_at_the_abbreviations_of_the_reference', () => {
+    expect(segmentsOf('Under Adm. Res. 603/2021 the trigger is 150.', 'X-1')).toHaveLength(1);
+    expect(segmentsOf('Exempt: farms. Also sheds. Done.', 'X-1')).toEqual([
+      'Exempt: farms. Also sheds. Done.',
+    ]);
+  });
+
   it('keeps_a_table_and_a_list_under_its_caption_whole', () => {
     const rooms = must(corpus.entry('SHJ-BLD-008')).statement;
     const table = segmentsOf(rooms, 'SHJ-BLD-008').find((s) => s.includes('Master bedroom'));
@@ -101,7 +138,10 @@ describe('a drafted answer', () => {
       suppliedIds: [unsure.id],
       projectEmirate: unsure.jurisdiction === 'federal' ? null : unsure.jurisdiction,
     });
-    expect(result.citations[0]).toMatchObject({ notice: 'not confirmed at the source' });
+    expect(result.citations[0]).toMatchObject({
+      notice: 'not confirmed at the source',
+      noticeAr: 'لم يتم التأكد منه من المصدر',
+    });
   });
 
   it('does_not_cut_a_sentence_at_an_abbreviation', () => {
@@ -142,6 +182,43 @@ describe('a changed quotation', () => {
   };
   const pick = fc.integer({ min: 0, max: quotations.length - 1 }).map((i) => must(quotations[i]));
   const runs = { numRuns: 1000, seed: 20261223 };
+
+  const TOKENS = [
+    '99',
+    '4',
+    'not',
+    'no',
+    '99.',
+    '[V]',
+    '[S]',
+    '[U]',
+    '[source](https://example.org/x)',
+    '([source: repealed in 2025](url))',
+    '[source: there is no duty](x)',
+    '(not)',
+    '(',
+    ')',
+    '[',
+    ']',
+  ];
+  const keptRun = (id: string, text: string): boolean =>
+    segmentsOf(must(corpus.entry(id), id).statement, id, { keepTokens: true })
+      .join(' ')
+      .includes(text.replace(/[.\s]+$/, ''));
+
+  it('is_refused_with_any_token_put_into_it', () => {
+    fc.assert(
+      fc.property(pick, fc.nat(), fc.constantFrom(...TOKENS), ({ entry, text }, at, token) => {
+        const words = text.split(' ');
+        const place = at % (words.length + 1);
+        const attack = [...words.slice(0, place), token, ...words.slice(place)].join(' ');
+        fc.pre(!isRun(entry.id, attack) && !keptRun(entry.id, attack));
+        expect(refused(entry.id, attack), attack).toBe(true);
+      }),
+      { numRuns: 3000, seed: 20261223 },
+    );
+    // Thousands of attacks: slow on a busy machine, never slow to fail.
+  }, 60_000);
 
   it('passes_unchanged', () => {
     fc.assert(

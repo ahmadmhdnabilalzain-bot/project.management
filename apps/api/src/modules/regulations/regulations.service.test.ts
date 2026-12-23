@@ -32,7 +32,32 @@ describe('the reference of a project whose emirate is known', () => {
 
   it('never_says_that_no_rule_exists', async () => {
     const found = await service.search('t', 'p', { q: 'zorbing unicorns' });
-    expect(found.message).toBe(NOT_IN_REFERENCE_MESSAGE);
+    expect(found.message).toEqual(NOT_IN_REFERENCE_MESSAGE);
     expect(found.data).toEqual([]);
+  });
+
+  it('speaks_arabic_as_well_as_english', async () => {
+    const found = await service.search('t', 'p', { q: 'zorbing unicorns' });
+    expect(found.message.ar).toContain('لا يعني');
+    await expect(service.entry('t', 'p', 'AUH-VIL-001')).resolves.toMatchObject({
+      notices: expect.arrayContaining([
+        expect.objectContaining({ en: expect.stringContaining('another emirate') as string }),
+      ]) as unknown,
+    });
+  });
+});
+
+describe('the reference of a project without an emirate', () => {
+  it('says_that_the_emirate_is_missing_and_searches_the_federal_rules', async () => {
+    const found = await new RegulationsService(corpus, new ProjectEmirateSource()).search(
+      't',
+      'p',
+      {
+        q: 'boundary wall height',
+      },
+    );
+    expect(found).toMatchObject({ projectEmirate: null, emirates: [] });
+    expect(found.message.en).toContain('emirate of this project is not recorded');
+    expect(found.message.ar).toContain('الإمارة');
   });
 });

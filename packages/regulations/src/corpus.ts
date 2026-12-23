@@ -3,10 +3,12 @@ import type { Knowledge, KnowledgeEntry } from './build.js';
 import { createSearch, type SearchQuery, type SearchResult } from './search.js';
 
 export const NOT_CONFIRMED = 'not confirmed at the source';
+export const NOT_CONFIRMED_AR = 'لم يتم التأكد منه من المصدر';
 
 export interface CorpusEntry extends KnowledgeEntry {
   /** Set on every `U` entry, and shown with it. */
   readonly notice: typeof NOT_CONFIRMED | null;
+  readonly noticeAr: typeof NOT_CONFIRMED_AR | null;
   /** Keys of the rule data (`@pm/rules`) that cite this entry. Approvals and dates live there. */
   readonly ruleKeys: readonly string[];
 }
@@ -49,6 +51,7 @@ export function createCodeCorpus(knowledge: Knowledge): CodeCorpusPort {
     ...entry,
     ruleKeys: ruleKeys.get(entry.id) ?? [],
     notice: entry.mark === 'U' ? NOT_CONFIRMED : null,
+    noticeAr: entry.mark === 'U' ? NOT_CONFIRMED_AR : null,
   }));
   const byId = new Map(entries.map((entry) => [entry.id, entry]));
   const search = createSearch(entries);

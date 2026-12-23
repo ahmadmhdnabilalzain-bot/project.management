@@ -26,6 +26,8 @@ export type ProductModule =
   | (ModuleDescription & {
       readonly kind: 'switchable';
       readonly requires: readonly ModuleRequirement[];
+      /** Set on a module that is on only where an installation names it, with the reason. */
+      readonly offByDefault?: string;
     });
 
 const core = (reason: string, resources: readonly string[] = []): ProductModule => ({
@@ -63,9 +65,14 @@ export const PRODUCT_MODULES = {
     ...core('Parties, their roles and contract-restricted approvals hang on the register.'),
     resources: ['contract'],
   },
-  regulations: core('Every role may read the rules that apply to its project (ADR-0008 H1).', [
-    'code_basis',
-  ]),
+  regulations: {
+    kind: 'switchable',
+    requires: [],
+    resources: ['code_basis'],
+    recordTypes: [],
+    offByDefault:
+      'No permission of the authorities to republish their texts is recorded (ADR-0008 H1).',
+  },
   blockers: {
     kind: 'switchable',
     requires: [],

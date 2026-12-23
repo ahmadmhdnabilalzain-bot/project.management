@@ -70,7 +70,7 @@ describe('the client folder in the relay and the worker', () => {
     ['relay', () => loadRelayConfig({ ...RELAY_ENV, CLIENT_DIR: dir })],
     ['worker', () => loadWorkerConfig({ ...WORKER_ENV, CLIENT_DIR: dir }, { withRelay: false })],
   ])('switches off what CLIENT_DIR lists in the %s', (_process, load) => {
-    expect(load().moduleSwitches.disabled).toEqual(['attendance']);
+    expect(load().moduleSwitches.disabled).toEqual(['attendance', 'regulations']);
   });
 });
 

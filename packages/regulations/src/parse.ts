@@ -1,5 +1,5 @@
 import { authoritiesIn } from './authorities.js';
-import type { Jurisdiction } from './files.js';
+import { type Jurisdiction, ONE_EMIRATE_ONLY } from './files.js';
 
 export type Mark = 'V' | 'S' | 'U';
 
@@ -44,7 +44,7 @@ export const ID = '(?:FED|AUH|AD|DXB|SHJ|AJM|UAQ|RAK|FUJ)(?:-[A-Z0-9]+)*-\\d+';
 const DEFINITION = new RegExp(`^(#{1,6} |- \\*\\*|\\*\\*)(${ID})(?![\\w-])`);
 const HEADING = /^(#{1,6}) +(.*)$/;
 const SOURCE_LINE =
-  /^(\*\*)?(Sources?\b|Common (source|base)|Base document|All entries below|Read from)/;
+  /^(\*\*)?(Sources?\b|Common (source|base)|Base document|All entries below|Read (from|on)\b)/;
 /** "URL stem used below: E = <url>": the file then writes links as "E + name.pdf". */
 const URL_STEM = /URL stem used below: E = (https?:\/\/\S+)/;
 const FROM_STEM = /\bE \+ ([^\s;]+?\.pdf)/g;
@@ -84,6 +84,8 @@ interface Open {
   readonly first: number;
   last: number;
   readonly headings: readonly Heading[];
+  /** Lines about a later pass that follow the entry without being part of its run of lines. */
+  readonly after: string[];
 }
 
 const styleOf = (prefix: string): Style =>
@@ -92,7 +94,9 @@ const styleOf = (prefix: string): Style =>
 function closes(open: Open, line: string): boolean {
   if (open.id === null) return false;
   if (line.trim() === '' || open.style === 'heading') return false;
-  if (line.startsWith(UPDATE_PREFIX) || CAPTION.test(line)) return true;
+  // A line about a later pass is the entry's own: its body often goes on after it.
+  if (line.startsWith(UPDATE_PREFIX)) return false;
+  if (CAPTION.test(line)) return true;
   return open.style === 'bullet' && !/^[ |]/.test(line);
 }
 
@@ -127,6 +131,7 @@ function blocksOf(lines: readonly string[]): { open: Open[]; headings: Heading[]
         first: index,
         last: index,
         headings: [...stack],
+        after: [],
       };
       blocks.push(open);
       return;
@@ -138,13 +143,18 @@ function blocksOf(lines: readonly string[]): { open: Open[]; headings: Heading[]
     if (open && closes(open, line)) open = null;
     if (line.trim() === '') return;
     const section = stack.at(-1);
-    if (section && line.startsWith(UPDATE_PREFIX)) section.updates.push(line);
+    // Said of the entry it sits in or follows; of the whole section only when none precedes it.
+    if (section && line.startsWith(UPDATE_PREFIX) && (open?.id ?? null) === null) {
+      const before = blocks.findLast((b) => b.id !== null && b.headings.includes(section));
+      if (before) before.after.push(line);
+      else section.updates.push(line);
+    }
     if (section && !section.hasEntry && (open?.id ?? null) === null) section.preamble.push(line);
     if (open) {
       open.last = index;
       return;
     }
-    open = { id: null, style: 'bold', first: index, last: index, headings: [...stack] };
+    open = { id: null, style: 'bold', first: index, last: index, headings: [...stack], after: [] };
     blocks.push(open);
   });
   return { open: blocks, headings };
@@ -239,7 +249,7 @@ export function parseReference(
       {
         ...base,
         id: found.id,
-        jurisdiction,
+        jurisdiction: ONE_EMIRATE_ONLY.get(found.id) ?? jurisdiction,
         title: titleOf(lines[found.first] ?? '', found.id),
         topic: topicOf(base.section),
         topicCode: found.id.split('-').slice(1, -1).join('-'),
@@ -249,9 +259,13 @@ export function parseReference(
         sources: own.length > 0 ? own : [...new Set(inherited)],
         sourceFrom: own.length > 0 ? 'entry' : inherited.length > 0 ? 'section' : 'none',
         readOn,
-        updates: [...new Set(found.headings.flatMap((heading) => heading.updates))].filter(
-          (update) => !base.statement.includes(update),
-        ),
+        updates: [
+          ...new Set([
+            ...found.headings.flatMap((heading) => heading.updates),
+            ...base.statement.split('\n').filter((line) => line.startsWith(UPDATE_PREFIX)),
+            ...found.after,
+          ]),
+        ],
         namedBy: [],
       },
     ];

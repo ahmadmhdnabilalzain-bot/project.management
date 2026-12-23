@@ -16,6 +16,12 @@ standards. Approvals and dates stay in `@pm/rules`; an entry lists the rule keys
   that entry's id in square brackets. Everything else is refused with a reason.
 - **`compareWithLimit`.** A measured value against a limit, with units, in code.
 
+## Where an entry belongs
+
+The file says it (an emirate, or federal). An entry of the federal part that its own title or
+heading limits to one emirate is filed under that emirate: the list is `ONE_EMIRATE_ONLY` in
+`src/files.ts`.
+
 ## Run and test
 
 ```sh
@@ -29,12 +35,19 @@ pnpm --filter @pm/regulations run test
 It ships inside the API image (`.dockerignore` lets the reference into the build context). A
 change of the reference gives a new `version` with the next build.
 
+The routes belong to the module `regulations`, which is off unless `MODULES_ENABLED=regulations`
+is set (`docs/design/module-switch.md`).
+
 ## When it breaks
 
 - **The build fails with "does not say when it was read".** A file of the reference lost its
   "Valid on" date.
 - **`loses_no_entry_the_reference_defines` fails.** The reference gained or lost entries. Check the
   ids, then the pinned count.
+- **`accounts_for_every_line_as_entry_heading_or_left_out_on_purpose` fails.** A line is in no
+  entry: either an entry is now cut short (mend the parser), or the text holds no rule (name it in
+  `test/left-out.ts` with the reason).
+- **A route answers 404 `MODULE_DISABLED`.** The installation has not switched the module on.
 - **"an entry id is defined twice".** Two entries of the reference share an id.
 - **The API does not start, `corpus.json` missing.** The package was not built.
 - **A question finds nothing.** Every word weighs: add a meaning to `src/glossary.ts` when two

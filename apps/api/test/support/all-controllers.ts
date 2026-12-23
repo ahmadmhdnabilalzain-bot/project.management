@@ -19,6 +19,8 @@ async function bootedControllers(): Promise<Type<unknown>[]> {
     DEPLOYMENT_PROFILE: 'local',
     DATABASE_URL: 'postgres://pm_app:pw-fixture@localhost:5432/pm',
     LOG_LEVEL: 'silent',
+    // Every module: the one that is off by default has to be named.
+    MODULES_ENABLED: 'regulations',
   });
   const options = new NestApplicationContextOptions();
   Object.assign(options, { preview: true, logger: false });

@@ -2,7 +2,8 @@ import { createHash } from 'node:crypto';
 import { readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { REFERENCE_FILES } from '../src/files.js';
-import { KNOWLEDGE, readSource, SOURCES, must } from './reference.js';
+import { LEFT_OUT_LINES, LEFT_OUT_SECTIONS } from './left-out.js';
+import { KNOWLEDGE, SOURCES, must } from './reference.js';
 
 const { entries, notes, version } = KNOWLEDGE;
 
@@ -41,22 +42,99 @@ describe('the knowledge base', () => {
     }
   });
 
-  it('loses_no_line_outside_the_entries', () => {
+  it('accounts_for_every_line_as_entry_heading_or_left_out_on_purpose', () => {
+    const problems: string[] = [];
+    const used = new Set<(typeof LEFT_OUT_LINES)[number]>();
     for (const [file, text] of SOURCES) {
-      const covered = new Set<number>();
-      for (const block of [...entries, ...notes].filter((b) => b.file === file)) {
-        for (let n = block.lines[0]; n <= block.lines[1]; n += 1) {
-          expect(covered.has(n), `${file}:${String(n)} is held twice`).toBe(false);
-          covered.add(n);
-        }
+      const lines = text.split('\n');
+      const held = new Map<number, number>();
+      const hold = (n: number) => held.set(n, (held.get(n) ?? 0) + 1);
+      for (const e of entries.filter((candidate) => candidate.file === file)) {
+        for (let n = e.lines[0]; n <= e.lines[1]; n += 1) hold(n);
       }
-      text.split('\n').forEach((line, index) => {
-        if (line.trim() === '' || line.trim() === '---' || /^#{1,6} /.test(line)) return;
-        if (!covered.has(index + 1)) {
-          expect.fail(`${file}:${String(index + 1)} is in no entry and no note`);
+      for (const note of notes.filter((candidate) => candidate.file === file)) {
+        const inNote = lines.slice(note.lines[0] - 1, note.lines[1]);
+        const count = inNote.filter((line) => line.trim() !== '').length;
+        const first = inNote[0] ?? '';
+        const bySection = LEFT_OUT_SECTIONS.find((rule) =>
+          note.section.some((heading) => rule.heading.test(heading)),
+        );
+        const byLine = LEFT_OUT_LINES.find(
+          (rule) => rule.file === file && first.startsWith(rule.startsWith) && rule.lines === count,
+        );
+        if (byLine) used.add(byLine);
+        if (!bySection && !byLine) {
+          problems.push(
+            `${file}:${String(note.lines[0])} (${String(count)}) ${first.slice(0, 60)}`,
+          );
+          continue;
+        }
+        for (let n = note.lines[0]; n <= note.lines[1]; n += 1) hold(n);
+      }
+      lines.forEach((line, index) => {
+        if (line.trim() === '') return;
+        const times = held.get(index + 1) ?? 0;
+        const ofItsOwn = line.trim() === '---' || /^#{1,6} /.test(line);
+        if (times > 1 || (times === 0 && !ofItsOwn)) {
+          problems.push(`${file}:${String(index + 1)} is held ${String(times)} times`);
         }
       });
     }
+    expect(problems).toEqual([]);
+    expect(LEFT_OUT_LINES.filter((rule) => !used.has(rule))).toEqual([]);
+  });
+
+  it('keeps_the_text_of_an_entry_after_a_line_about_a_later_pass', () => {
+    expect(entry('UAQ-RE-003').statement).toContain('Freehold for foreigners');
+    expect(entry('UAQ-RE-003').sources[0]).toContain('emaratalyoum.com');
+    expect(entry('FUJ-RE-005').sources.length).toBeGreaterThan(0);
+    expect(entry('FUJ-QRY-001').sources.length).toBeGreaterThan(0);
+  });
+
+  it('keeps_a_line_about_a_later_pass_with_its_own_entry_only', () => {
+    const holding = (text: string) =>
+      entries
+        .filter((e) => [e.statement, ...e.updates].some((part) => part.includes(text)))
+        .map((e) => e.id);
+    expect(holding('Disregard the consultant figure')).toEqual(['DXB-RTA-004']);
+    expect(holding('The conflict noted in this entry')).toEqual(['UAQ-RE-003']);
+    expect(holding('Room areas are not only samples')).toEqual(['DXB-DHA-003']);
+    expect(entry('DXB-RTA-004').updates.join(' ')).toContain('Disregard the consultant figure');
+  });
+
+  it('files_an_entry_of_one_emirate_under_that_emirate_wherever_it_is_written', () => {
+    for (const id of ['FED-FIRE-071', 'FED-FIRE-072', 'FED-FIRE-196']) {
+      expect(entry(id).jurisdiction, id).toBe('abu_dhabi');
+    }
+    for (let number = 60; number <= 69; number += 1) {
+      expect(entry(`FED-FIRE-0${String(number)}`).jurisdiction).toBe('dubai');
+    }
+    const LOCAL =
+      /Abu Dhabi|ABU DHABI|Dubai|Sharjah|Ajman|Umm Al Quwain|Ras Al Khaimah|Fujairah|ADCDA/;
+    for (const e of entries.filter((candidate) => candidate.jurisdiction === 'federal')) {
+      // The heading of the entry up to its mark: what follows says where it was read.
+      const [title = ''] = e.statement.split('\n')[0]?.split('[') ?? [];
+      expect([title, ...e.section.slice(1)].join(' '), e.id).not.toMatch(LOCAL);
+    }
+  });
+
+  it('resolves_a_source_written_in_words', () => {
+    const same = (id: string, as: string) => {
+      expect(entry(id).sources, id).toEqual(entry(as).sources);
+      expect(entry(id).sources.length, id).toBeGreaterThan(0);
+    };
+    same('AUH-S2-005', 'AUH-S2-004');
+    same('AUH-S2-008', 'AUH-S2-004');
+    same('AUH-S2-010', 'AUH-S2-004');
+    same('FED-ENV-006', 'FED-ENV-005');
+    same('SHJ-G3-009', 'SHJ-G3-001');
+    expect(entry('FED-FIRE-040').sources[0]).toContain('UAEFIRECODE_ENG_SEPTEMBER_2018.pdf');
+    expect(entry('FED-FIRE-056').sources[0]).toContain('UAEFIRECODE');
+    expect(entry('FED-FIRE-061').sources[0]).toContain('dcd.gov.ae');
+    expect(entry('FED-FIRE-005').sources).toEqual([
+      'https://uaelegislation.gov.ae/ar/legislations/2959/download',
+    ]);
+    expect(entry('FED-G3-002').sources[0]).toContain('moei.gov.ae');
   });
 
   it('hashes_each_statement_and_the_whole', () => {
@@ -108,7 +186,7 @@ describe('the knowledge base', () => {
       for (const url of e.sources) {
         // A link written as "E + name.pdf" has its stem given once in the file.
         const written = url.replace('https://ec.rak.ae/wp-content/uploads/2026/08/', '');
-        expect(readSource(e.file), e.id).toContain(written);
+        expect(SOURCES.get(e.file), e.id).toContain(written);
       }
       expect(e.sources.length === 0).toBe(e.sourceFrom === 'none');
     }
@@ -126,7 +204,7 @@ describe('the knowledge base', () => {
 
   it('says_so_when_the_reference_names_no_link', () => {
     const without = entries.filter((e) => e.sourceFrom === 'none');
-    expect(without.length).toBeLessThanOrEqual(184);
+    expect(without.length).toBeLessThanOrEqual(132);
   });
 
   it('keeps_the_date_the_reference_was_read', () => {

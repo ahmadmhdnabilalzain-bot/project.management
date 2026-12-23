@@ -29,7 +29,11 @@ beforeAll(async () => {
     [PROJECT, OTHER_PROJECT, TENANT],
   );
   member = await seatsOn(run, TENANT).seat(PROJECT);
-  app = await startAuthApp({}, undefined, fixture.createAppDatabase(4));
+  app = await startAuthApp(
+    { MODULES_ENABLED: 'regulations' },
+    undefined,
+    fixture.createAppDatabase(4),
+  );
 });
 
 afterAll(async () => {
@@ -45,12 +49,12 @@ const get = async (url: string, signedIn = true) => {
 
 describe('the reference over HTTP', () => {
   it('gives_a_member_an_entry_with_mark_source_and_date', async () => {
-    const response = await get(`${BASE}/FED-CIV-007`);
+    const response = await get(`${BASE}/FED-FIRE-002`);
     expect(response.statusCode, response.body).toBe(200);
     expect(response.json()).toMatchObject({
-      id: 'FED-CIV-007',
+      id: 'FED-FIRE-002',
       mark: 'V',
-      notice: null,
+      notices: [],
       readOn: '2026-12-22',
       otherEmirate: false,
     });
@@ -58,7 +62,12 @@ describe('the reference over HTTP', () => {
 
   it('marks_an_unconfirmed_entry', async () => {
     const response = await get(`${BASE}/FED-TEL-002`);
-    expect(response.json()).toMatchObject({ mark: 'U', notice: 'not confirmed at the source' });
+    expect(response.json()).toMatchObject({
+      mark: 'U',
+      notices: expect.arrayContaining([
+        { en: 'not confirmed at the source', ar: 'لم يتم التأكد منه من المصدر' },
+      ]) as unknown,
+    });
   });
 
   it('searches_the_federal_rules_and_an_emirate_that_is_asked_for', async () => {
@@ -84,6 +93,15 @@ describe('the reference over HTTP', () => {
       expect((await get(url)).statusCode, url).toBe(400);
     }
     expect((await get(`${BASE}/DXB-DBC-999`)).statusCode).toBe(404);
+  });
+
+  it('is_off_in_an_installation_that_has_not_switched_it_on', async () => {
+    const off = await startAuthApp({}, undefined, fixture.createAppDatabase(2));
+    const browser = new Browser(off);
+    await browser.signIn(member.subject);
+    const response = await browser.request('GET', `${BASE}/FED-FIRE-002`);
+    expect(response.statusCode, response.body).toBe(404);
+    expect(response.json()).toMatchObject({ code: 'MODULE_DISABLED' });
   });
 
   it('is_closed_to_the_signed_out_and_to_a_project_the_person_is_not_on', async () => {

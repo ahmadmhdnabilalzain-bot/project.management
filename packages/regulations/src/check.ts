@@ -7,7 +7,7 @@
 import type { EmirateCode } from '@pm/rules';
 import { authoritiesIn } from './authorities.js';
 import type { CodeCorpusPort, CorpusEntry } from './corpus.js';
-import { plain, segmentsOf } from './segments.js';
+import { plainClaim, segmentsOf } from './segments.js';
 import { clausesIn, datesIn, latinDigits, quantitiesIn } from './quantities.js';
 import { emiratesNamed } from './words.js';
 
@@ -45,6 +45,7 @@ export interface Citation {
   readonly mark: CorpusEntry['mark'];
   readonly markNotes: readonly string[];
   readonly notice: CorpusEntry['notice'];
+  readonly noticeAr: CorpusEntry['noticeAr'];
   readonly sources: readonly string[];
   readonly readOn: string;
   readonly updates: readonly string[];
@@ -71,13 +72,14 @@ export const FRAME_SENTENCES: readonly string[] = [
 
 const bare = (text: string): string => text.replace(/[.\s]+$/, '');
 
-/** Whether the claim is one segment or several that follow each other, and nothing else. */
-function isQuotation(claim: string, entry: CorpusEntry): boolean {
-  const segments = segmentsOf(entry.statement, entry.id);
-  const wanted = bare(claim);
+/** A clause reference such as "(3.4.1)" or "(Art. 5)" in front of a sentence. */
+const CLAUSE_IN_FRONT = /^\((?:\d[\d.\-–, ]*|(?:Art|cl)\.?[^)]*|[A-Z]\.\d[\d.]*)\)\s*/;
+
+/** Whether the claim is one of these segments or several that follow each other. */
+function isRunOf(wanted: string, segments: readonly string[]): boolean {
   return segments.some((first, from) => {
     // The clause reference in front of a sentence may be left out; nothing else may.
-    return [first, first.replace(/^\([^)]*\)\s*/, '')].some((start) => {
+    return [first, first.replace(CLAUSE_IN_FRONT, '')].some((start) => {
       let run = start;
       for (let next = from + 1; bare(run).length <= wanted.length; next += 1) {
         if (bare(run) === wanted) return true;
@@ -88,6 +90,12 @@ function isQuotation(claim: string, entry: CorpusEntry): boolean {
     });
   });
 }
+
+/** Without the entry's tags and links, or with each of them exactly where the entry has it. */
+const isQuotation = (claim: string, entry: CorpusEntry): boolean =>
+  [false, true].some((keepTokens) =>
+    isRunOf(bare(claim), segmentsOf(entry.statement, entry.id, { keepTokens })),
+  );
 
 function reasons(claim: string, entry: CorpusEntry): RefusalCode[] {
   const statement = latinDigits(entry.statement);
@@ -113,7 +121,7 @@ function reasons(claim: string, entry: CorpusEntry): RefusalCode[] {
 
 /** The frame sentences in front of a claim are taken off; what is left has to be a quotation. */
 function withoutFrames(text: string): string {
-  let rest = plain(text);
+  let rest = plainClaim(text);
   for (;;) {
     const frame = FRAME_SENTENCES.find((sentence) => rest.startsWith(sentence));
     if (frame === undefined) return rest;
@@ -172,6 +180,7 @@ export function checkAnswer(corpus: CodeCorpusPort, request: CheckRequest): Chec
       mark: entry.mark,
       markNotes: entry.markNotes,
       notice: entry.notice,
+      noticeAr: entry.noticeAr,
       sources: entry.sources,
       readOn: entry.readOn,
       updates: entry.updates,
