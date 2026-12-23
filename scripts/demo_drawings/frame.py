@@ -29,6 +29,7 @@ class Info:
     drawn: str = "R.K."
     checked: str = "M.S."
     references: tuple[str, ...] = field(default_factory=tuple)
+    key_plan: bool = True
 
 
 def frame(sheet: Sheet, info: Info) -> None:
@@ -71,8 +72,12 @@ def frame(sheet: Sheet, info: Info) -> None:
 
     stamp_box(c, x, 258)
     rule(248)
-    c.text((x, 244), "KEY PLAN - LEVEL PLATE", 2.2, bold=True)
-    key_plan(c, x + 12, 196, info.number)
+    if info.key_plan:
+        c.text((x, 244), "KEY PLAN - LEVEL PLATE", 2.2, bold=True)
+        key_plan(c, x + 12, 196, info.number)
+    else:
+        c.text((mid, 219), "SCHEMATIC", 4.0, "MC", bold=True)
+        c.text((mid, 210), "Not to scale. Sizes and ratings govern.", 2.2, "MC")
     rule(190)
     c.text((x, 186), "REVISIONS", 2.2, bold=True)
     rows = [("REV", "DATE", "DESCRIPTION", "BY")]

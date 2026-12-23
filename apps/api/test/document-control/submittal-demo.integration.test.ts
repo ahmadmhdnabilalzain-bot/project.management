@@ -34,6 +34,7 @@ interface YamlSubmittal {
   status: string;
   review_code: string | null;
   subcontractor_company: string | null;
+  register_only?: boolean;
 }
 
 const yaml = parse(
@@ -174,7 +175,7 @@ const STANDS: Record<string, [string, string | null, string | null]> = {
 describe('the demo submittals', () => {
   it('are the records of the seed file that the module can produce', () => {
     const expected = yaml.submittals
-      .filter(({ id }) => !NOT_YET.includes(id))
+      .filter(({ id, register_only }) => register_only !== true && !NOT_YET.includes(id))
       .map(({ id, kind, title, status, subcontractor_company }) => ({
         key: id,
         kind: kind === 'MAS' ? 'mas' : kind,

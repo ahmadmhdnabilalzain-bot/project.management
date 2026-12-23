@@ -972,7 +972,8 @@ def check_story(doc: dict) -> list[Finding]:
         need(abs(total - project[label]) <= PCT_TOLERANCE, f"$.project.{label}",
              f"is {project[label]} but the weighted work packages give {total:.2f}")
 
-    states = {s["status"] for s in _items(doc, "submittals")}
+    # The story itself must hold these; the wider showcase register (`register_only`) does not count.
+    states = {s["status"] for s in _items(doc, "submittals") if not s.get("register_only")}
     need(states == SUBMITTAL_STATES, "$.submittals",
          f"every review state must appear exactly as in spec 02 (missing {sorted(SUBMITTAL_STATES - states)}, extra {sorted(states - SUBMITTAL_STATES)})")
     blocked_b = False
@@ -981,7 +982,7 @@ def check_story(doc: dict) -> list[Finding]:
         open_actions = [a for a in sub["comment_actions"] if a["status"] == "open"]
         if sub["status"] == "review_b":
             need(sub["review_code"] == "B", path, "review_b needs review_code B")
-            if open_actions and sub["resubmission_blocked"]:
+            if open_actions and sub["resubmission_blocked"] and not sub.get("register_only"):
                 blocked_b = True
         need(sub["resubmission_blocked"] == (sub["status"] == "review_b" and bool(open_actions)), path,
              "resubmission_blocked must be true exactly for a review_b submittal with open comment actions")
