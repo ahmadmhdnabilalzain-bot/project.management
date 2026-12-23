@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { ROWS } from './drawing-data';
 import { fakeServer, PROJECT, update, workItem } from './support';
 
-// The demo on a phone. The showcase exists only in the demo build, so these run against a second
+// The demo on a phone, on a tablet and on a small screen. The showcase exists only in the demo build, so these run against a second
 // dev server with that profile (playwright.config.ts). Synthetic data only.
 
 const DEMO_URL = 'http://127.0.0.1:5174';
@@ -212,4 +212,76 @@ test('the search of the drawing register stays at the top', async ({ page }) => 
   const y = await searchAfterScrolling(page);
   expect(y).toBeGreaterThanOrEqual(32);
   expect(y).toBeLessThan(100);
+});
+
+/** Every leading figure that leaves its own column, or stands closer than 12 px to the next. */
+async function touching(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const tiles = [...document.querySelectorAll('main dl')]
+      .map((tile) => {
+        const value = tile.querySelector<HTMLElement>('dd > span.tabular-nums');
+        return value ? { tile: tile.getBoundingClientRect(), value } : undefined;
+      })
+      .filter((entry) => entry !== undefined);
+    const boxes = tiles.map(({ value }) => {
+      const range = document.createRange();
+      range.selectNodeContents(value);
+      return { text: value.textContent, ink: range.getBoundingClientRect() };
+    });
+    const out = boxes.flatMap(({ text, ink }, index) => {
+      const own = tiles[index]?.tile;
+      return own && (ink.right > own.right + 1 || ink.left < own.left - 1) ? [text] : [];
+    });
+    for (const [index, a] of boxes.entries()) {
+      for (const b of boxes.slice(index + 1)) {
+        const sameRow = a.ink.top < b.ink.bottom && b.ink.top < a.ink.bottom;
+        const gap = Math.max(a.ink.left, b.ink.left) - Math.min(a.ink.right, b.ink.right);
+        if (sameRow && gap < 12) out.push(`${a.text} | ${b.text}`);
+      }
+    }
+    return out;
+  });
+}
+
+test.describe('on a tablet held sideways and a small screen', () => {
+  test.use({ viewport: { width: 1100, height: 820 }, hasTouch: false, isMobile: false });
+
+  for (const party of ['main_contractor', 'developer'] as const) {
+    test(`no big figure touches its neighbour (${party})`, async ({ page }) => {
+      test.setTimeout(180_000);
+      await open(page, project, { projects: [{ ...PROJECT, partyType: party }] });
+      // What the developer sees differently is money; the contractor walks everything.
+      const paths = (await areaPages(page))
+        .filter((slug) => party === 'main_contractor' || slug.startsWith('money/'))
+        .map((slug) => `${project}/preview/${slug}`);
+      const visit = walker(page);
+      const found: string[] = [];
+      let language: 'en' | 'ar' = 'en';
+      for (const path of paths) {
+        await visit(path);
+        for (let pass = 0; pass < 2; pass += 1) {
+          if (pass === 1) {
+            language = language === 'en' ? 'ar' : 'en';
+            await page
+              .getByRole('button', {
+                name: language === 'ar' ? 'Switch language to العربية' : /English$/,
+              })
+              .click();
+            await expect(page.locator('html')).toHaveAttribute('lang', language);
+            await visit(path);
+          }
+          for (const width of [1024, 1100, 1180]) {
+            await page.setViewportSize({ width, height: 820 });
+            const here = await touching(page);
+            if (here.length > 0) {
+              found.push(
+                `${String(width)} ${language} ${path.replace(project, '')}: ${here.join('; ')}`,
+              );
+            }
+          }
+        }
+      }
+      expect(found).toEqual([]);
+    });
+  }
 });

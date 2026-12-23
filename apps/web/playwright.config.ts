@@ -28,7 +28,9 @@ export default defineConfig({
     ...devices['Desktop Chrome'],
   },
   projects: [
-    { name: 'app', testIgnore: /sheet-scrollbar/, fullyParallel: false, workers: 1 },
+    { name: 'app', testIgnore: /sheet-scrollbar|demo-screens/, fullyParallel: false, workers: 1 },
+    // Against the demo server, beside `app`: its walks over every page would double the wait.
+    { name: 'demo', testMatch: /demo-screens/, fullyParallel: false, workers: 1 },
     { name: 'sizes', testMatch: /sheet-scrollbar/, fullyParallel: true, dependencies: ['app'] },
   ],
   webServer: [
@@ -38,7 +40,7 @@ export default defineConfig({
       reuseExistingServer: !isCi && process.env['E2E_REUSE_SERVER'] === '1',
       timeout: 60_000,
     },
-    // The showcase is in the demo build only (e2e/phone.spec.ts).
+    // The showcase is in the demo build only (e2e/demo-screens.spec.ts).
     {
       // Its own cache: two servers must not rewrite each other's pre-bundled dependencies.
       command: 'pnpm exec vite --port 5174 --bypass-lock',
