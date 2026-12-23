@@ -242,7 +242,7 @@ test('a consultant reviews, signs and returns, and the contractor sends a new re
 
   await test.step('the consultant finds it on My work', async () => {
     await expect(async () => {
-      await engineer.goto('/');
+      await engineer.goto('/my-work');
       await expect(
         engineer.getByRole('region', { name: 'Waiting for you' }).getByText(`Review: ${TITLE}`),
       ).toBeVisible({ timeout: 3_000 });
