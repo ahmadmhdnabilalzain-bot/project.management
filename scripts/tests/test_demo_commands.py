@@ -87,6 +87,8 @@ class DemoCommandTest(unittest.TestCase):
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
         base = f"http://127.0.0.1:{server.server_address[1]}"
+        folder = tempfile.TemporaryDirectory()  # the run lock lies beside the state file
+        self.addCleanup(folder.cleanup)
         environment = {
             "RENDER_API_BASE": f"{base}/render",
             "RENDER_API_KEY": "render-test-value",
@@ -94,7 +96,7 @@ class DemoCommandTest(unittest.TestCase):
             "DEMO_AUTH_URL": base,
             "DEMO_FILES_URL": base,
             "NO_PROXY": "127.0.0.1",
-            "DEMO_STATE_FILE": str(ROOT / "no-such-state.json"),
+            "DEMO_STATE_FILE": str(Path(folder.name) / "no-such-state.json"),
         }
         absent = mock.patch.object(demo, "DATA_PROGRAM", ROOT / "no-such-program.py")
         absent.start()
