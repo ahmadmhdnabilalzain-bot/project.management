@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime
 import importlib.util
 import json
 import re
@@ -88,6 +89,17 @@ class DemoDataTest(unittest.TestCase):
         for row in data.MEETINGS:
             for reference in row[9]:
                 self.assertIn(reference, data.COMPANIES)
+
+    def test_a_sent_back_record_comes_again_ten_days_on_and_never_at_a_weekend(self) -> None:
+        for day in range(14):
+            now = datetime.datetime(2026, 12, 1, 22, tzinfo=datetime.timezone.utc)
+            now += datetime.timedelta(days=day)
+            due = datetime.date.fromisoformat(data.send_again_by(now))
+            # 22:00 UTC is already tomorrow in the UAE.
+            today = now.date() + datetime.timedelta(days=1)
+            with self.subTest(today=today):
+                self.assertLess(due.weekday(), 5)
+                self.assertIn((due - today).days, (10, 11, 12))
 
     def test_the_text_document_it_makes_is_a_pdf_with_a_true_index(self) -> None:
         made = data.simple_pdf(["A (test) line", "سطر"])

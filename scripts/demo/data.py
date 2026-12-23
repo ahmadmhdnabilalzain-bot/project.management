@@ -521,6 +521,18 @@ def add_submittal(people: dict[str, Person], row: dict, found: dict | None) -> N
         decide(people["consultant"], found["id"], outcome, comment, sign=True)
 
 
+SENT_BACK = ("revise_and_resubmit", "rejected")
+
+
+def send_again_by(now: datetime.datetime | None = None) -> str:
+    """Ten days on in the UAE, past a weekend: the date a sent-back record has to come again."""
+    moment = now or datetime.datetime.now(datetime.timezone.utc)
+    day = (moment + datetime.timedelta(hours=4)).date() + datetime.timedelta(days=10)
+    while day.weekday() >= 5:
+        day += datetime.timedelta(days=1)
+    return day.isoformat()
+
+
 def decide(person: Person, submittal: str, outcome: str, comment: str | None, sign: bool = False) -> None:
     """Takes the person's open step, if there is one for them; a repeat finds none."""
     if sign:
@@ -536,11 +548,29 @@ def decide(person: Person, submittal: str, outcome: str, comment: str | None, si
     if comment is not None:
         body["comment"] = comment
     if sign:
-        challenge = person.call("POST", person.api("/signatures/challenges"), {
+        signed: dict = {
             "recordType": "submittal", "recordId": submittal, "stepId": step["stepId"],
             "intentCode": INTENTS[outcome], "outcome": outcome,
             **({} if comment is None else {"comment": comment}),
-        }, record["rowVersion"])  # fmt: skip
+        }  # fmt: skip
+        # An answer that sends the record back is signed with the date by which it comes again.
+        if outcome in SENT_BACK:
+            signed["resubmissionDueOn"] = send_again_by()
+        try:
+            challenge = person.call(
+                "POST", person.api("/signatures/challenges"), signed, record["rowVersion"]
+            )
+        except DataError as error:
+            # A holiday of the project's calendar: the server names the next working day.
+            day_off = re.search(r"DAY_OFF:(\d{4}-\d{2}-\d{2})", str(error))
+            if not day_off:
+                raise
+            signed["resubmissionDueOn"] = day_off.group(1)
+            challenge = person.call(
+                "POST", person.api("/signatures/challenges"), signed, record["rowVersion"]
+            )
+        if outcome in SENT_BACK:
+            body["resubmissionDueOn"] = signed["resubmissionDueOn"]
         mark = challenge["signer"]["nameEn"]
         body["signature"] = {
             "challengeId": challenge["challengeId"],
