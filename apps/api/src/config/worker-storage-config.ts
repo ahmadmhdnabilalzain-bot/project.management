@@ -49,11 +49,14 @@ export function checkWorkerStorage(
     strict,
     production,
     documentsOff,
+    scans,
   }: {
     readonly strict: boolean;
     readonly production: boolean;
     /** Whether `MODULES_DISABLED` switches the document jobs' module off. */
     readonly documentsOff: boolean;
+    /** Whether the worker rescans: it then removes infected files, whatever the sweep does. */
+    readonly scans: boolean;
   },
   context: z.core.$RefinementCtx,
 ): void {
@@ -68,9 +71,14 @@ export function checkWorkerStorage(
   // The endpoint, region and bucket alone may be there for the document jobs.
   const forDocuments = documentKeys || (env.ATTACHMENT_ORPHAN_SWEEP === 'off' && !documentsOff);
   const some = sweepKeys || (shared && !forDocuments);
-  if (some || (strict && env.ATTACHMENT_ORPHAN_SWEEP !== 'off')) {
+  if (some || (strict && (scans || env.ATTACHMENT_ORPHAN_SWEEP !== 'off'))) {
     REQUIRED.filter((key) => env[key] === undefined).forEach((key) => {
-      refuse(key, 'is required by the orphan sweep (or set ATTACHMENT_ORPHAN_SWEEP=off)');
+      refuse(
+        key,
+        scans
+          ? 'is required to remove infected files and by the orphan sweep'
+          : 'is required by the orphan sweep (or set ATTACHMENT_ORPHAN_SWEEP=off)',
+      );
     });
   }
   if (production) {

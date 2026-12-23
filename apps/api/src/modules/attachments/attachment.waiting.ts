@@ -1,9 +1,10 @@
 /**
- * The confirmed uploads that still have no verdict, anywhere in the installation, read with the
+ * The files the rescan has work on, anywhere in the installation: confirmed uploads that still have
+ * no verdict, and infected or refused ones whose object is not removed yet. Read with the
  * application's own login (`pm_app`) and nothing more: one project at a time, and for files on
  * grant-protected records one company at a time, so row-level security binds every read.
  */
-import { and, asc, eq, isNull, lte, or, sql } from 'drizzle-orm';
+import { and, asc, eq, isNotNull, isNull, lt, lte, ne, or, sql } from 'drizzle-orm';
 import type { Database } from '../../platform/database/database.js';
 import {
   attachments,
@@ -16,11 +17,17 @@ import type { AttachmentScope } from './attachment.repository.js';
 export interface WaitingFile extends AttachmentScope {
   readonly id: string;
   readonly createdAt: Date;
+  /** `scan`: no verdict yet. `remove`: infected or refused, and its object may still be stored. */
+  readonly work: 'scan' | 'remove';
 }
 
 export interface WaitingFilter {
   /** Leaves alone what changed after this: its confirmation is most likely still scanning it. */
   readonly idleSince: Date;
+  /** The same for a file whose scan failed: it is tried again no sooner than this allows. */
+  readonly retryIdleSince: Date;
+  /** A file whose scan failed this often is left for a person. */
+  readonly maxAttempts: number;
   readonly now: Date;
 }
 
@@ -51,36 +58,61 @@ export class WaitingFiles {
   ): Promise<WaitingFile[]> {
     const { shared, companies } = await this.database.withScope(scope, async (tx) => ({
       shared: await tx
-        .select({ id: attachments.id, createdAt: attachments.createdAt })
+        .select(columnsOf(attachments))
         .from(attachments)
-        .where(waiting(attachments, filter)),
-      companies: await tx.selectDistinct({ id: participants.organisationId }).from(participants),
+        .where(hasWork(attachments, filter)),
+      companies: await tx
+        .selectDistinct({ id: participants.organisationId })
+        .from(participants),
     }));
     const files: WaitingFile[] = shared.map((file) => ({ ...scope, ...file }));
     for (const { id: partyOrgId } of companies) {
       const bound = { ...scope, partyOrgId };
       const own = await this.database.withScope(bound, (tx) =>
         tx
-          .select({ id: grtAttachments.id, createdAt: grtAttachments.createdAt })
+          .select(columnsOf(grtAttachments))
           .from(grtAttachments)
           // Only the company that added a file changes it.
           .where(
-            and(waiting(grtAttachments, filter), eq(grtAttachments.uploadedOrgId, partyOrgId)),
+            and(hasWork(grtAttachments, filter), eq(grtAttachments.uploadedOrgId, partyOrgId)),
           ),
       );
-      files.push(...own.map((file) => ({ ...bound, ...file })));
+      files.push(...own.map((file) => ({ ...bound, protectedFor: partyOrgId, ...file })));
     }
     return files;
   }
 }
 
-function waiting(
-  table: typeof attachments | typeof grtAttachments,
-  { idleSince, now }: WaitingFilter,
-) {
-  return and(
-    eq(table.status, 'quarantined'),
-    lte(table.updatedAt, idleSince),
-    or(isNull(table.completionLeaseUntil), lte(table.completionLeaseUntil, now)),
+type FileTable = typeof attachments | typeof grtAttachments;
+
+const columnsOf = (table: FileTable) => ({
+  id: table.id,
+  createdAt: table.createdAt,
+  work: sql<WaitingFile['work']>`case when ${table.status} = 'quarantined'
+      or (${table.status} = 'scan_failed' and ${table.refusalReason} is null)
+    then 'scan' else 'remove' end`,
+});
+
+function hasWork(table: FileTable, filter: WaitingFilter) {
+  const unleased = or(
+    isNull(table.completionLeaseUntil),
+    lte(table.completionLeaseUntil, filter.now),
+  );
+  return or(
+    and(eq(table.status, 'quarantined'), lte(table.updatedAt, filter.idleSince), unleased),
+    // A scan cut off midway: it may pass the next time.
+    and(
+      eq(table.status, 'scan_failed'),
+      isNull(table.refusalReason),
+      lt(table.scanAttempts, filter.maxAttempts),
+      lte(table.updatedAt, filter.retryIdleSince),
+      unleased,
+    ),
+    and(
+      or(eq(table.status, 'infected'), isNotNull(table.refusalReason)),
+      ne(table.status, 'deleted'),
+      isNull(table.objectRemovedAt),
+      lte(table.updatedAt, filter.idleSince),
+    ),
   );
 }

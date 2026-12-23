@@ -242,6 +242,7 @@ const workerSchema = z.object(workerShape).superRefine((env, context) => {
       documentsOff:
         env.MODULES_DISABLED.includes('document-control') &&
         effectiveScanner(env, effectiveProfile(env)) !== 'clamav',
+      scans: effectiveScanner(env, effectiveProfile(env)) === 'clamav',
     },
     context,
   );
@@ -483,7 +484,11 @@ const sweeperSchema = z
     const names = [env.S3_BUCKET, env.S3_ACCESS_KEY_ID, env.S3_SECRET_ACCESS_KEY, env.S3_ENDPOINT];
     if (env.ATTACHMENT_ORPHAN_SWEEP === 'delete' || names.some((value) => value !== undefined)) {
       const production = effectiveProfile(env) === 'production';
-      checkWorkerStorage(env, { strict: isStrict(env), production, documentsOff: true }, context);
+      checkWorkerStorage(
+        env,
+        { strict: isStrict(env), production, documentsOff: true, scans: false },
+        context,
+      );
     }
   });
 

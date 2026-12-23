@@ -56,9 +56,13 @@ describe('the storage of the worker', () => {
     );
   });
 
-  it('is required outside local, unless the sweep is off', () => {
-    expect(refused(WORKER)).toEqual(['S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY']);
-    expect(load({ ...WORKER, ATTACHMENT_ORPHAN_SWEEP: 'off' }).storage).toBeNull();
+  it('is required outside local, with a scanner also while the sweep is off', () => {
+    const keys = ['S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY'];
+    expect(refused(WORKER)).toEqual(keys);
+    // The rescan removes infected files with it.
+    expect(refused({ ...WORKER, ATTACHMENT_ORPHAN_SWEEP: 'off' })).toEqual(keys);
+    const unscanned = { ...WORKER, DEPLOYMENT_PROFILE: 'demo', ATTACHMENT_SCANNER: 'none' };
+    expect(load({ ...unscanned, ATTACHMENT_ORPHAN_SWEEP: 'off' }).storage).toBeNull();
     expect(load({ ...WORKER, DEPLOYMENT_PROFILE: 'local', NODE_ENV: 'test' }).storage).toBeNull();
   });
 

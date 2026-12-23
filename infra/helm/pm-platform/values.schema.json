@@ -60,26 +60,18 @@
       }
     },
     {
-      "if": {
-        "required": ["worker"],
-        "properties": {
-          "worker": { "required": ["orphanSweep"], "properties": { "orphanSweep": { "const": "off" } } }
-        }
-      },
-      "else": {
-        "properties": {
-          "objectStorage": {
-            "required": ["sweepCredentialsSecretRef"],
-            "properties": {
-              "sweepCredentialsSecretRef": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": ["name", "accessKeyIdKey", "secretAccessKeyKey"],
-                "properties": {
-                  "name": { "$ref": "#/$defs/k8sName" },
-                  "accessKeyIdKey": { "$ref": "#/$defs/secretKey" },
-                  "secretAccessKeyKey": { "$ref": "#/$defs/secretKey" }
-                }
+      "properties": {
+        "objectStorage": {
+          "required": ["sweepCredentialsSecretRef"],
+          "properties": {
+            "sweepCredentialsSecretRef": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["name", "accessKeyIdKey", "secretAccessKeyKey"],
+              "properties": {
+                "name": { "$ref": "#/$defs/k8sName" },
+                "accessKeyIdKey": { "$ref": "#/$defs/secretKey" },
+                "secretAccessKeyKey": { "$ref": "#/$defs/secretKey" }
               }
             }
           }
@@ -660,6 +652,7 @@
           }
         },
         "tmpSizeLimit": { "type": "string", "pattern": "^[0-9]+(Mi|Gi)$" },
+        "allowWithoutNetworkPolicy": { "type": "boolean" },
         "signatureSourceCidrs": {
           "type": "array",
           "items": { "type": "string", "pattern": "^[0-9a-fA-F:.]+/[0-9]{1,3}$" }

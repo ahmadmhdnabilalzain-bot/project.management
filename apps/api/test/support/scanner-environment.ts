@@ -8,3 +8,10 @@ export const TEST_SCAN_READER = {
   S3_DOCUMENT_ACCESS_KEY_ID: 'documents',
   S3_DOCUMENT_SECRET_ACCESS_KEY: 'documents-secret-value',
 } as const;
+
+/** With the identity that removes infected files and sweeps orphans. */
+export const TEST_SCAN_STORAGE = {
+  ...TEST_SCAN_READER,
+  S3_ACCESS_KEY_ID: 'sweeper',
+  S3_SECRET_ACCESS_KEY: 'sweeper-secret-value',
+} as const;

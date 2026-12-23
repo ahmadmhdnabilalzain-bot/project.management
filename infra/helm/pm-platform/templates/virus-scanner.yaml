@@ -5,6 +5,10 @@
 # are the image's own; the second container updates them from the signature source, which is the
 # only place outside the pod this workload may reach (networkpolicy.yaml).
 {{- $scanner := .Values.virusScanner }}
+{{- /* clamd asks nobody who they are: whoever reaches its port can stop it (SHUTDOWN). */}}
+{{- if and (not .Values.networkPolicy.enabled) (not $scanner.allowWithoutNetworkPolicy) }}
+{{- fail "virusScanner: with networkPolicy.enabled=false anyone in the cluster can reach clamd and stop it. Restrict port 3310 by other means and set virusScanner.allowWithoutNetworkPolicy=true" }}
+{{- end }}
 apiVersion: v1
 kind: ConfigMap
 metadata:

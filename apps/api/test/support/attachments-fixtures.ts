@@ -173,6 +173,12 @@ export class InMemoryAttachmentRepository extends AttachmentRepository {
     );
   }
 
+  markObjectRemoved(file: { readonly id: string }, now: Date): Promise<void> {
+    const found = this.rows.get(file.id);
+    if (found !== undefined) this.rows.set(file.id, { ...found, objectRemovedAt: now });
+    return Promise.resolve();
+  }
+
   claimCompletion(claim: CompletionClaim): Promise<AttachmentRecord | undefined> {
     const row = this.rows.get(claim.id);
     if (

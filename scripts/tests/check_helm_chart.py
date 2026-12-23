@@ -558,19 +558,14 @@ class WorkerStorage(unittest.TestCase):
         # The worker's orphan sweep, and the sweeper's for the files of shared records.
         self.assertEqual(holders, [("CronJob", "sweeper"), ("Deployment", "worker")])
 
-    def test_off_takes_the_sweep_identity_away(self) -> None:
+    def test_off_keeps_the_identity_that_removes_infected_files(self) -> None:
         env, documents = self.worker("--set", "worker.orphanSweep=off")
         for name in ("S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"):
-            self.assertNotIn(name, env)
-        # The store stays reachable: the document jobs and the virus scan read from it.
+            self.assertEqual(env[name]["valueFrom"]["secretKeyRef"]["name"], "pm-s3-sweep")
         self.assertIn(443, self.egress_ports(documents))
-
-    def test_off_needs_no_third_identity(self) -> None:
-        unset = ("--set", "objectStorage.sweepCredentialsSecretRef.name=")
-        env, _ = self.worker("--set", "worker.orphanSweep=off", *unset)
-        self.assertEqual(env["ATTACHMENT_ORPHAN_SWEEP"]["value"], "off")
-        gone = ("--set", "objectStorage.sweepCredentialsSecretRef=null")
-        self.worker("--set", "worker.orphanSweep=off", *gone)
+        unset = ["worker.orphanSweep=off", "objectStorage.sweepCredentialsSecretRef=null"]
+        args = [part for value in unset for part in ("--set", value)]
+        self.assertNotEqual(render(extra_args=args, check=False).returncode, 0)
 
     def test_an_unknown_mode_and_a_missing_identity_are_rejected(self) -> None:
         for override in (
@@ -595,6 +590,11 @@ class VirusScanner(unittest.TestCase):
             if o["kind"] == kind and o["metadata"]["name"].endswith(suffix)
         ]
         return found
+
+    def test_without_network_policies_the_operator_has_to_say_so(self) -> None:
+        refused = render({"networkPolicy": {"enabled": False}}, check=False)
+        self.assertNotEqual(refused.returncode, 0)
+        self.assertIn("anyone in the cluster can reach clamd", refused.stderr)
 
     def test_it_holds_no_login_and_no_secret(self) -> None:
         spec = self.named("Deployment", "-virus-scanner")["spec"]["template"]["spec"]
@@ -962,7 +962,7 @@ class Rendered(unittest.TestCase):
         self.assertEqual(len([k for k in kinds if k[0] == "CronJob"]), 1)
         # default deny, web, api, relay, worker, key guard, virus scanner, sweeper, and the
         # republish, dead-letters and migration Jobs
-        self.assertEqual(len([k for k in kinds if k[0] == "NetworkPolicy"]), 10)
+        self.assertEqual(len([k for k in kinds if k[0] == "NetworkPolicy"]), 11)
 
     def test_restricted_v2_pod_specs(self) -> None:
         specs = pod_specs(self.objs)
@@ -1488,7 +1488,10 @@ class NetworkEgress(unittest.TestCase):
 
     def test_disabled_network_policy_needs_no_cidrs(self) -> None:
         result = render(
-            {"networkPolicy": {"enabled": False, "egress": {"externalCidrs": []}}},
+            {
+                "networkPolicy": {"enabled": False, "egress": {"externalCidrs": []}},
+                "virusScanner": {"allowWithoutNetworkPolicy": True},
+            },
             check=False,
         )
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -1515,7 +1518,13 @@ class Kubeconform(unittest.TestCase):
         for label, overrides in (
             ("ingress", None),
             ("route", {"ingress": {"enabled": False}, "route": {"enabled": True}}),
-            ("no-networkpolicy", {"networkPolicy": {"enabled": False}}),
+            (
+                "no-networkpolicy",
+                {
+                    "networkPolicy": {"enabled": False},
+                    "virusScanner": {"allowWithoutNetworkPolicy": True},
+                },
+            ),
         ):
             with self.subTest(variant=label):
                 rendered = render(overrides).stdout

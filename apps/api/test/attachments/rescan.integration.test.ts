@@ -167,7 +167,7 @@ async function waitingShared(projectId: string = IDS.projectA1): Promise<string>
 
 async function age(table: 'attachments' | 'grt_attachments', id: string): Promise<void> {
   await fixture.postgres.adminPool.query(
-    `update ${table} set updated_at = now() - interval '10 minutes' where id = $1`,
+    `update ${table} set updated_at = now() - interval '15 minutes' where id = $1`,
     [id],
   );
 }
@@ -248,6 +248,63 @@ describe('the rescan of waiting files', () => {
     ).rejects.toMatchObject({ code: 'ATTACHMENT_ENCRYPTED' });
   });
 
+  it('tries again a file whose scan was cut off, and leaves it after its attempts', async () => {
+    const once = await waitingShared();
+    const poison = await waitingProtected();
+    const died = new Set<string>();
+    const original = scanner.scan.bind(scanner);
+    const keyOfPoison = (await rowOf('grt_attachments', poison)).storage_key;
+    const spy = vi.spyOn(scanner, 'scan').mockImplementation((input) => {
+      if (input.key !== keyOfPoison && died.has(input.key)) return original(input);
+      died.add(input.key);
+      return Promise.reject(new ScanFailedError('scanner_dropped'));
+    });
+    const due = async () => {
+      await age('attachments', once);
+      await age('grt_attachments', poison);
+    };
+    try {
+      await expect(run()).resolves.toMatchObject({ failed: 2 });
+      // Not at once: a scanner that is restarting would spend every attempt.
+      await expect(run()).resolves.toMatchObject({ waiting: 0 });
+
+      await due();
+      await expect(run()).resolves.toMatchObject({ clean: 1, failed: 1 });
+      expect((await rowOf('attachments', once)).status).toBe('clean');
+
+      await due();
+      await expect(run()).resolves.toMatchObject({ failed: 1 });
+      await due();
+      await expect(run()).resolves.toMatchObject({ waiting: 0 });
+      expect(await rowOf('grt_attachments', poison)).toMatchObject({
+        status: 'scan_failed',
+        scan_attempts: 3,
+      });
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('removes again the object of a refused file when the removal failed', async () => {
+    const id = await waitingShared();
+    scanner.next = 'infected';
+    const broken = vi.spyOn(storage, 'delete').mockRejectedValue(new Error('store down'));
+    await expect(run()).resolves.toMatchObject({ infected: 1, removed: 0 });
+    broken.mockRestore();
+    const row = await rowOf('attachments', id);
+    expect(storage.read(row.storage_key)).toBeDefined();
+
+    await age('attachments', id);
+    // The scanner being down does not stop a removal.
+    health = () => Promise.reject(new ScanFailedError('scanner_unreachable'));
+    await expect(run()).rejects.toBeInstanceOf(ScannerDownError);
+    expect(storage.read(row.storage_key)).toBeUndefined();
+
+    health = () => Promise.resolve({ signaturesAt: null });
+    await age('attachments', id);
+    await expect(run()).resolves.toMatchObject({ removed: 0, errors: 0 });
+  });
+
   it('leaves a file alone that changed a moment ago: its confirmation is scanning it', async () => {
     const id = await waitingShared();
     await fixture.postgres.adminPool.query(
@@ -306,8 +363,15 @@ describe('the rescan of waiting files', () => {
     );
     try {
       const summary = await run();
+      await run();
+      await run();
 
       expect(summary).toMatchObject({ errors: 1 });
+      // Counted on every run, warned about once a day.
+      const warnings = logger.warn.mock.calls.filter(([, message]) =>
+        String(message).includes('cannot be written'),
+      );
+      expect(warnings).toEqual([[{ files: 1, attachmentIds: [held] }, expect.any(String)]]);
       expect((await rowOf('grt_attachments', held)).status).toBe('quarantined');
       expect((await rowOf('attachments', other)).status).toBe('clean');
     } finally {

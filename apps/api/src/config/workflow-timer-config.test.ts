@@ -5,7 +5,7 @@ import {
 } from '../platform/redaction/registered-values.js';
 import { ConfigValidationError } from './load-config.js';
 import { loadRelayConfig, loadWorkerConfig } from './process-config.js';
-import { TEST_SCANNER, TEST_SCAN_READER } from '../../test/support/scanner-environment.js';
+import { TEST_SCANNER, TEST_SCAN_STORAGE } from '../../test/support/scanner-environment.js';
 
 const BASE = {
   NODE_ENV: 'production',
@@ -23,7 +23,7 @@ const WORKER = {
   DATABASE_URL: 'postgres://pm_app:app-pass@db:5432/pm?sslmode=verify-full',
   EVENTS_VERIFY_PUBLIC_KEYS: 'k1:cHVibGlj',
   ATTACHMENT_ORPHAN_SWEEP: 'off',
-  ...TEST_SCAN_READER,
+  ...TEST_SCAN_STORAGE,
   MODULES_DISABLED: 'quality,document-control',
 };
 

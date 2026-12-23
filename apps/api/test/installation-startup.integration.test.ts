@@ -105,6 +105,8 @@ const workerConfig = (profile: Profile) => {
       CLAMAV_HOST: '127.0.0.1',
       S3_REGION: 'auto',
       S3_BUCKET: 'pm-files',
+      S3_ACCESS_KEY_ID: 'sweeper-key-id',
+      S3_SECRET_ACCESS_KEY: 'sweeper-secret-value',
       S3_DOCUMENT_ACCESS_KEY_ID: 'documents-key-id',
       S3_DOCUMENT_SECRET_ACCESS_KEY: 'documents-secret-value',
       // No store and no timers here: the sweep, the document jobs and the timers have their own tests.

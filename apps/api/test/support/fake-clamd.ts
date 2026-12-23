@@ -12,6 +12,8 @@ export interface FakeClamdOptions {
   /** Like clamd's StreamMaxLength: more than this is refused at once and the line closed. */
   readonly streamMaxLength?: number;
   readonly version?: string;
+  /** Answer this after the first piece, before the stream has ended. */
+  readonly answerEarly?: string;
   /** Accept and then never read, like a clamd whose threads are all taken. */
   readonly stopReading?: boolean;
 }
@@ -74,6 +76,11 @@ export async function startFakeClamd(options: FakeClamdOptions = {}): Promise<Fa
           return;
         }
         if (pending.length < 4 + length) return;
+        if (options.answerEarly !== undefined) {
+          command = 'answered';
+          answer(options.answerEarly);
+          return;
+        }
         chunks.push(pending.subarray(4, 4 + length));
         received += length;
         pending = pending.subarray(4 + length);

@@ -63,6 +63,7 @@ export function rescanRun(
         scans,
         scanner,
         runtime,
+        maxAttempts,
         logger,
       },
       context,

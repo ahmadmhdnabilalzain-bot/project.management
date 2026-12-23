@@ -22,6 +22,8 @@ export interface AttachmentRecord {
   readonly scannedAt: Date | null;
   /** Why the platform refused the file for good; absent or `null` when it did not. */
   readonly refusalReason?: AttachmentRefusalReason | null;
+  /** When the object of an infected or refused file was removed; `null` while it may be stored. */
+  readonly objectRemovedAt?: Date | null;
   /** While in the future, one completion or the orphan sweep holds this pending row. */
   readonly completionLeaseUntil?: Date | null;
   /** The stored bytes' hash, on grant-protected files. */

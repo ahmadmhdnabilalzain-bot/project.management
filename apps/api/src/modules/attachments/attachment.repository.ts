@@ -34,6 +34,7 @@ export type NewAttachment = Omit<
   | 'scannedAt'
   | 'completionLeaseUntil'
   | 'refusalReason'
+  | 'objectRemovedAt'
 >;
 
 /** The tenant and project a query runs under: both bound in the transaction for row-level security. */
@@ -135,6 +136,8 @@ export abstract class AttachmentRepository {
   /** `undefined` when the row changed, left `pending_upload`, or its lease is held. */
   abstract claimCompletion(claim: CompletionClaim): Promise<AttachmentRecord | undefined>;
   abstract releaseCompletion(release: CompletionRelease): Promise<void>;
+  /** Records that the object of an infected or refused file is gone. */
+  abstract markObjectRemoved(file: RowAddress & { readonly id: string }, now: Date): Promise<void>;
   /** `undefined` when the row changed since it was read. */
   abstract transition(change: AttachmentTransition): Promise<AttachmentRecord | undefined>;
 }
@@ -297,6 +300,19 @@ export class DrizzleAttachmentRepository extends AttachmentRepository {
         .returning(),
     );
     return withAddress(row, claim);
+  }
+
+  async markObjectRemoved(
+    file: RowAddress & { readonly id: string },
+    now: Date,
+  ): Promise<void> {
+    const files = tableOf(file);
+    await this.database.withScope(scopeOfRow(file), (tx) =>
+      tx
+        .update(files)
+        .set({ objectRemovedAt: now, updatedAt: now, rowVersion: sql`${files.rowVersion} + 1` })
+        .where(and(eq(files.id, file.id), isNull(files.objectRemovedAt))),
+    );
   }
 
   async releaseCompletion(release: CompletionRelease): Promise<void> {

@@ -48,8 +48,13 @@ export class ClamavScanner extends VirusScanner {
     const connection = await ClamdConnection.open(this.limits, deadline);
     try {
       await connection.send('zINSTREAM\0');
-      await this.pass(input, connection, deadline);
-      return verdictOf(await connection.answer());
+      const sentWhole = await this.pass(input, connection, deadline);
+      const verdict = verdictOf(await connection.answer());
+      // clamd cannot have found a part clean that it was still waiting for.
+      if (!sentWhole && verdict.outcome === 'clean') {
+        throw new ScanFailedError('scanner_error');
+      }
+      return verdict;
     } finally {
       connection.close();
     }
@@ -76,12 +81,15 @@ export class ClamavScanner extends VirusScanner {
     }
   }
 
-  /** Each piece goes out behind its length; a length of zero ends the stream. */
+  /**
+   * Each piece goes out behind its length; a length of zero ends the stream. False when clamd
+   * answered before all of it was sent.
+   */
   private async pass(
     { key, sizeBytes }: ScanInput,
     connection: ClamdConnection,
     deadline: AbortSignal,
-  ): Promise<void> {
+  ): Promise<boolean> {
     let sent = 0;
     try {
       for await (const chunk of this.storage.readStream(key, deadline)) {
@@ -91,7 +99,7 @@ export class ClamavScanner extends VirusScanner {
         length.writeUInt32BE(chunk.length);
         await connection.send(length);
         await connection.send(chunk);
-        if (connection.isAnswered) return;
+        if (connection.isAnswered) return false;
       }
     } catch (error) {
       if (error instanceof ObjectStorageError) {
@@ -103,7 +111,9 @@ export class ClamavScanner extends VirusScanner {
     if (sent !== sizeBytes) {
       throw new ScanFailedError('read_failed');
     }
+    if (connection.isAnswered) return false;
     await connection.send(Buffer.alloc(4));
+    return true;
   }
 }
 

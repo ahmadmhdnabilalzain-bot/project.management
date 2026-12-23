@@ -68,6 +68,21 @@ describe('createVirusScanner', () => {
     },
   );
 
+  // The configuration refuses this first; the factory must not depend on that.
+  it('binds no other scanner in a production profile, whatever the configuration says', () => {
+    const demo = testConfig({
+      DEPLOYMENT_PROFILE: 'demo',
+      NODE_ENV: 'production',
+      ATTACHMENT_SCANNER: 'local-signature',
+      S3_UPLOAD_ACCESS_KEY_ID: 'upload-key-id',
+      S3_UPLOAD_SECRET_ACCESS_KEY: 'upload-secret-value',
+    });
+
+    expect(() =>
+      createVirusScanner({ ...demo, deploymentProfile: 'production' }, storage),
+    ).toThrow(/needs the ClamAV scanner/);
+  });
+
   it('binds ClamAV in production', () => {
     const config = testConfig({
       ...production,

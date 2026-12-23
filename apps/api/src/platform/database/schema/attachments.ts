@@ -83,6 +83,8 @@ export const attachments = pgTable(
     /** When the last scan finished with a verdict (clean or infected). */
     scannedAt: timestamp('scanned_at', { withTimezone: true }),
     refusalReason: text('refusal_reason').$type<AttachmentRefusalReason>(),
+    /** When the object of an infected or refused file was removed from storage. */
+    objectRemovedAt: timestamp('object_removed_at', { withTimezone: true }),
   },
   (table) => [
     foreignKey({
@@ -180,6 +182,8 @@ export const grtAttachments = pgTable(
     scanAttempts: integer('scan_attempts').notNull().default(0),
     scannedAt: timestamp('scanned_at', { withTimezone: true }),
     refusalReason: text('refusal_reason').$type<AttachmentRefusalReason>(),
+    /** When the object of an infected or refused file was removed from storage. */
+    objectRemovedAt: timestamp('object_removed_at', { withTimezone: true }),
   },
   (table) => {
     const scope = sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`;
