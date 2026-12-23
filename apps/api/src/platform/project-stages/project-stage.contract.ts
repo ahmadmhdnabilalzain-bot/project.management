@@ -3,12 +3,17 @@ import {
   moneyFreeText,
   PROBLEM_CONTENT_TYPE,
   problemDetailsSchema,
+  stageSchema,
 } from '@pm/contracts';
 import { PROJECT_STAGES } from '@pm/policy';
 import { z } from 'zod';
 
 // Kept beside the module, like the numbering contract, until the module contracts move into
 // `@pm/contracts`.
+
+// The read lives in `@pm/contracts`, because the web app shows the stage.
+export { getStageRoute, stageSchema, stageViewSchema } from '@pm/contracts';
+export type { StageResponse, StageView } from '@pm/contracts';
 
 export const stageProjectParamSchema = z.uuid();
 
@@ -29,19 +34,6 @@ export type OpenStageRequest = z.infer<typeof openStageRequestSchema>;
 export const earlyWorksRequestSchema = z.strictObject({ evidence: evidenceSchema });
 export type EarlyWorksRequest = z.infer<typeof earlyWorksRequestSchema>;
 
-export const stageSchema = z.object({
-  stage: z.enum(PROJECT_STAGES),
-  earlyWorks: z.boolean(),
-});
-export type StageResponse = z.infer<typeof stageSchema>;
-
-/** The stage, and which of the commands would change something if this caller sent it now. */
-export const stageViewSchema = stageSchema.extend({
-  mayOpen: z.boolean(),
-  mayMarkEarlyWorks: z.boolean(),
-});
-export type StageView = z.infer<typeof stageViewSchema>;
-
 const problem = (description: string) => ({
   description,
   schema: problemDetailsSchema,
@@ -50,15 +42,6 @@ const problem = (description: string) => ({
 
 const BASE = '/v1/projects/{projectId}/stage';
 const tags = ['project stage'];
-
-export const getStageRoute = defineRoute({
-  operationId: 'getProjectStage',
-  method: 'get',
-  path: BASE,
-  summary: 'The stage the project is at, and what the caller may do about it now',
-  tags,
-  responses: { 200: { description: 'The stage.', schema: stageViewSchema } },
-});
 
 export const openStageRoute = defineRoute({
   operationId: 'openProjectStage',

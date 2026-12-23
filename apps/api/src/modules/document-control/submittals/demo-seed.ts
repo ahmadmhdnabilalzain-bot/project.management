@@ -11,7 +11,7 @@ import {
   type DemoSubmittalTarget,
 } from './demo-submittals.js';
 import type { SubmittalKind } from './domain/submittal-requirements.js';
-import { ensureReviewChain } from './review-chain.publish.js';
+import { beginReviewHistory, endReviewHistory } from './review-chain.publish.js';
 import type { SubmittalDraftService } from './submittal-draft.service.js';
 import type { SubmittalFileService } from './submittal-file.service.js';
 import type { SubmittalSubmitService } from './submittal-submit.service.js';
@@ -86,17 +86,46 @@ const OUTCOMES: Readonly<Record<'A' | 'B' | 'C' | 'D', SubmittalOutcome>> = {
  * rules and the review chain apply as for a user. Each record is taken from wherever it stands to
  * its target, one committed step at a time, so a run that failed is finished by the next one and a
  * second run adds nothing.
+ *
+ * The reviews the seed shows as answered come first, under a chain that asks no signature: a
+ * signature stands for a sign-in that happened, and the seed has none to show. Whatever is left
+ * open is sent under the product's chain, so a consultant in the demo signs it.
  */
 export async function seedDemoSubmittals(
   services: DemoSubmittalsServices,
   context: DemoSubmittalsContext,
 ): Promise<void> {
-  await inScope(services, context, context.preparer, (tx) =>
-    ensureReviewChain(tx, context.tenantId),
+  const { preparer, tenantId } = context;
+  const answered = DEMO_SUBMITTALS.filter(isAnswered);
+  if (await hasUnanswered(services, context, answered)) {
+    await inScope(services, context, preparer, (tx) =>
+      beginReviewHistory(tx, tenantId, preparer.userId),
+    );
+    for (const demo of answered) await seedOne(services, context, demo);
+  }
+  await inScope(services, context, preparer, (tx) =>
+    endReviewHistory(tx, tenantId, preparer.userId),
   );
-  for (const demo of DEMO_SUBMITTALS) {
+  for (const demo of DEMO_SUBMITTALS.filter((demo) => !isAnswered(demo))) {
     await seedOne(services, context, demo);
   }
+}
+
+const isAnswered = ({ target }: DemoSubmittal): boolean =>
+  target !== 'contractor_check' && target !== 'in_review';
+
+const UNANSWERED: ReadonlySet<string> = new Set(['draft', 'submitted', 'in_review']);
+
+async function hasUnanswered(
+  services: DemoSubmittalsServices,
+  context: DemoSubmittalsContext,
+  answered: readonly DemoSubmittal[],
+): Promise<boolean> {
+  for (const demo of answered) {
+    const record = await find(services, context, demo);
+    if (record === null || UNANSWERED.has(record.state)) return true;
+  }
+  return false;
 }
 
 async function seedOne(

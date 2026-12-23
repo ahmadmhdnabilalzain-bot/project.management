@@ -40,6 +40,11 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'blockers.status': { notFreeText: 'CHECK list' },
   'blockers.title_ar': { guardedBy: 'BlockerService.raise: MoneyGuard.checkAll' },
   'blockers.title_en': { guardedBy: 'BlockerService.raise: MoneyGuard.checkAll' },
+  'markup_annotations.geometry': { notFreeText: 'Numbers the markup schema checks.' },
+  'markup_annotations.kind': { notFreeText: 'A closed list the markup schema checks.' },
+  'markup_annotations.text': { guardedBy: 'MarkupService.saveLayer: MoneyGuard.checkAll' },
+  'markup_layers.canonical_sha256': { notFreeText: 'A hash the server computes.' },
+  'markup_layers.colour_token': { notFreeText: 'A closed list the server picks from.' },
   'progress_entry.correction_reason': {
     guardedBy: 'recordProgressEntrySchema.correctionReason',
   },
@@ -61,6 +66,25 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'grt_document_jobs.result_sha256': { notFreeText: '64 hex characters, enforced by a check' },
   'grt_document_jobs.source_sha256': { notFreeText: '64 hex characters, enforced by a check' },
   'grt_document_jobs.status': { notFreeText: 'set by the lease statements, enforced by a check' },
+  'grt_document_render_jobs.failure_code': { notFreeText: 'a code, its shape enforced by a check' },
+  'grt_document_render_jobs.failure_detail': {
+    notFreeText: 'kinds, field paths, code points and font names of a content error, never text',
+  },
+  'grt_document_render_jobs.locale': { notFreeText: 'en or ar, enforced by a check' },
+  'grt_document_render_jobs.record_type': { notFreeText: 'a registered record type key' },
+  'grt_document_render_jobs.result_sha256': {
+    notFreeText: '64 hex characters, enforced by a check',
+  },
+  'grt_document_render_jobs.status': {
+    notFreeText: 'set by the lease statements, enforced by a check',
+  },
+  'grt_document_render_jobs.template': {
+    notFreeText: 'a template id, its shape enforced by a check',
+  },
+  'grt_document_render_snapshots.content': {
+    notFreeText: 'the data of a document, copied from stored fields that were checked when written',
+  },
+  'grt_document_render_snapshots.record_type': { notFreeText: 'a registered record type key' },
   'grt_attachments.declared_content_type': { notFreeText: 'one of the configured allowed types' },
   'grt_attachments.refusal_reason': { notFreeText: 'set by the scan, from a fixed list' },
   'grt_attachments.original_filename': { guardedBy: 'createUploadSchema.filename (moneyFreeText)' },
@@ -99,6 +123,8 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
     guardedBy: 'ResponsibilityService.retire: MoneyGuard.checkAll',
   },
   'responsibility_rows.status': { notFreeText: 'A closed list (CHECK constraint).' },
+  'review_comments.body': { guardedBy: 'MarkupService comments: MoneyGuard.checkAll' },
+  'review_comments.lang': { notFreeText: 'A closed list the request schema checks.' },
   'submittal_files.role': { notFreeText: 'A closed list (CHECK constraint).' },
   'submittal_review_steps.code_letter': {
     notFreeText: 'One to three capitals or digits (CHECK constraint).',
