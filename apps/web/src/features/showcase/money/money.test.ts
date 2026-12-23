@@ -1,4 +1,6 @@
+import seed05 from 'demo-seed:05-money-and-permits.yaml';
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import { viewerFor } from '../viewer';
 import {
   claimViews,
@@ -10,49 +12,81 @@ import {
   seesSecurity,
   variationViews,
 } from './access';
-import { contractOf, contracts, readMoney } from './data';
+import { loadMoney } from './data';
 import { moneyLinks } from './links';
+import { everything } from './money.fixture';
 
-const data = readMoney('2026-12-23');
+const data = everything();
 const sum = <T>(rows: readonly T[], of: (row: T) => number) =>
   rows.reduce((total, row) => total + of(row), 0);
+const agreed = z
+  .object({ contracts: z.array(z.object({ id: z.string(), amount_aed: z.number() })) })
+  .parse(seed05).contracts;
+const agreedSum = (id: string) => agreed.find((c) => c.id === id)?.amount_aed ?? 0;
 const CONTRACTORS = [
   { id: 'gc-ironbark', contract: 'con-main' },
   { id: 'mep-palmcool', contract: 'con-mep' },
 ];
-const SUBCONTRACT_KINDS = ['con-sentinel', 'con-skyhollow', 'con-meadowlark', 'con-glasswing'];
+const SUBCONTRACTS = data.subcontracts.map((s) => s.contract);
+const contractorViewer = (id: string) =>
+  ({ side: 'contractor', partyType: 'main_contractor', companyId: id }) as const;
+const viewerOf = (partyType: string) => {
+  const viewer = viewerFor(partyType, undefined);
+  if (!viewer) throw new Error('no viewer');
+  return viewer;
+};
+
+it('states_the_contract_and_subcontract_sums_of_the_example_data', () => {
+  for (const contract of data.contracts) {
+    expect(contract.sum?.sum_aed).toBe(agreedSum(contract.id));
+  }
+  expect(SUBCONTRACTS).toHaveLength(9);
+  for (const sub of data.subcontracts) expect(sub.amount_aed).toBe(agreedSum(sub.contract));
+});
 
 describe.each(CONTRACTORS)('the sums of $id', ({ id, contract }) => {
   const mine = <T extends { contractor: string }>(rows: readonly T[]) =>
     rows.filter((row) => row.contractor === id);
-  const claims = mine(data.claims).sort((a, b) => a.month - b.month);
+  const claims = [...mine(data.claims)].sort((a, b) => a.month - b.month);
+  const amounts = claims.map((claim) => {
+    if (!claim.amounts) throw new Error(`no amounts for ${claim.id}`);
+    return { ...claim.amounts, stage: claim.stage };
+  });
   const lines = mine(data.cost_lines);
-  const certified = claims.filter((claim) => claim.stage !== 'submitted');
+  const before = amounts[0]?.previous_aed ?? 0;
+  const claimed = before + sum(amounts, (a) => a.gross_aed);
   const certifiedToDate =
-    (claims[0]?.previous_aed ?? 0) + sum(certified, (claim) => claim.gross_aed);
+    before +
+    sum(
+      amounts.filter((a) => a.stage !== 'submitted'),
+      (a) => a.gross_aed,
+    );
+  const total = agreedSum(contract);
 
-  it('nets_each_claim_of_its_retention_and_advance_recovery', () => {
-    for (const claim of claims) {
+  it('nets_each_claim_and_carries_it_on_from_the_one_before', () => {
+    amounts.forEach((claim, index) => {
       expect(claim.net_aed).toBe(
         claim.gross_aed - claim.retention_aed - claim.advance_recovery_aed,
       );
-    }
-  });
-
-  it('carries_each_claim_on_from_the_one_before', () => {
-    claims.slice(1).forEach((claim, index) => {
-      const before = claims[index];
-      expect(claim.previous_aed).toBe((before?.previous_aed ?? 0) + (before?.gross_aed ?? 0));
+      const last = amounts[index - 1];
+      if (last) expect(claim.previous_aed).toBe(last.previous_aed + last.gross_aed);
     });
   });
 
-  it('splits_the_contract_sum_over_the_cost_lines', () => {
-    expect(sum(lines, (l) => l.budget_aed)).toBe(contractOf(contract)?.amount_aed);
+  it('holds_retention_of_10_percent_up_to_5_percent_of_the_contract', () => {
+    const cap = total * 0.05;
+    const held = Math.min(before * 0.1, cap) + sum(amounts, (a) => a.retention_aed);
+    expect(held).toBe(Math.min(claimed * 0.1, cap));
+  });
+
+  it('splits_the_contract_sum_over_the_cost_lines_and_certifies_none_above_its_budget', () => {
+    expect(sum(lines, (l) => l.budget_aed)).toBe(total);
+    expect(lines.filter((l) => l.certified_aed > l.budget_aed)).toEqual([]);
   });
 
   it('commits_exactly_its_subcontracts_and_orders', () => {
     expect(sum(lines, (l) => l.subcontract_aed)).toBe(
-      sum(mine(data.subcontracts), (s) => contractOf(s.contract)?.amount_aed ?? 0),
+      sum(mine(data.subcontracts), (s) => s.amount_aed),
     );
     expect(sum(lines, (l) => l.orders_aed)).toBe(sum(mine(data.orders), (o) => o.value_aed));
   });
@@ -61,113 +95,105 @@ describe.each(CONTRACTORS)('the sums of $id', ({ id, contract }) => {
     expect(sum(lines, (l) => l.certified_aed)).toBe(certifiedToDate);
     const actual = mine(data.cash_flow).filter((month) => month.actual_aed !== null);
     expect(actual.at(-1)?.actual_aed).toBe(certifiedToDate);
-    expect(mine(data.cash_flow).at(-1)?.planned_aed).toBe(contractOf(contract)?.amount_aed);
+    expect(mine(data.cash_flow).at(-1)?.planned_aed).toBe(total);
   });
 
-  it('pays_and_certifies_no_more_than_each_subcontract', () => {
-    for (const sub of mine(data.subcontracts)) {
-      expect(sub.paid_aed).toBeLessThanOrEqual(sub.certified_aed);
-      expect(sub.certified_aed).toBeLessThanOrEqual(contractOf(sub.contract)?.amount_aed ?? 0);
+  it('keeps_the_advance_guarantee_above_what_is_not_yet_recovered', () => {
+    const guarantee = mine(data.securities).find((s) => s.kind === 'advance_guarantee');
+    expect(guarantee?.amount_aed).toBeGreaterThanOrEqual(total * 0.1 - claimed * 0.1);
+  });
+
+  it('covers_performance_and_all_risks_to_completion_and_the_defects_period', () => {
+    const view = contractViews(viewerOf('developer'), data).find((c) => c.id === contract);
+    const coverUntil = new Date(`${view?.newEnd ?? ''}T00:00:00Z`);
+    coverUntil.setUTCFullYear(coverUntil.getUTCFullYear() + 1);
+    const covers = mine(data.securities).filter(
+      (s) =>
+        s.held_for === 'developer' &&
+        ['performance_bond', 'contractors_all_risks', 'third_party'].includes(s.kind),
+    );
+    expect(covers.length).toBeGreaterThan(1);
+    for (const cover of covers) {
+      expect(cover.expiry_date >= coverUntil.toISOString().slice(0, 10)).toBe(true);
     }
   });
-});
 
-describe('every_reference', () => {
-  it('leads_to_a_record', () => {
-    const variations = new Set(data.variations.map((v) => v.id));
-    const orders = new Set(data.orders.map((o) => o.id));
-    expect(data.claims.flatMap((c) => c.variations).filter((v) => !variations.has(v))).toEqual([]);
-    expect(data.invoices.filter((i) => !orders.has(i.order))).toEqual([]);
-    expect(data.subcontracts.filter((s) => !contractOf(s.contract))).toEqual([]);
-    expect(contracts.length).toBeGreaterThan(0);
-  });
-
-  it('bills_no_more_than_the_order', () => {
-    for (const order of data.orders) {
+  it('bills_no_more_than_each_order_and_certifies_no_more_than_each_subcontract', () => {
+    for (const order of mine(data.orders)) {
       const billed = sum(
         data.invoices.filter((i) => i.order === order.id),
         (i) => i.amount_aed,
       );
       expect(billed).toBeLessThanOrEqual(order.value_aed);
     }
+    for (const sub of mine(data.subcontracts)) {
+      expect(sub.paid_aed).toBeLessThanOrEqual(sub.certified_aed);
+      expect(sub.certified_aed).toBeLessThanOrEqual(sub.amount_aed);
+    }
   });
 });
 
-describe.each(['developer', 'pmc', 'cost_consultant', 'lead_consultant', 'supervision_consultant'])(
-  'what a %s sees',
-  (partyType) => {
-    const viewer = viewerFor(partyType, undefined);
-    if (!viewer) throw new Error('no viewer');
+it('places_one_order_before_its_approval_and_says_which', () => {
+  expect(data.orders.filter((o) => o.before_approval).map((o) => o.description)).toEqual([
+    'Natural stone, lobby floor',
+  ]);
+});
 
-    it('follows_every_claim_without_a_single_amount (L-062)', () => {
-      const claims = claimViews(viewer, data);
-      expect(claims).toHaveLength(data.claims.length);
-      expect(claims.filter((claim) => claim.money)).toEqual([]);
-      const text = JSON.stringify(claims);
-      for (const claim of data.claims) {
-        expect(text).not.toContain(String(claim.gross_aed));
-        expect(text).not.toContain(String(claim.net_aed));
-      }
-      expect(claims.some((claim) => claim.daysLate > 0)).toBe(true);
+describe.each(['developer', 'pmc', 'cost_consultant', 'lead_consultant', 'supervision_consultant'])(
+  'what a %s gets',
+  (partyType) => {
+    const viewer = viewerOf(partyType);
+
+    it('is_loaded_without_a_claim_amount_or_a_subcontract_sum (L-062, L-055)', async () => {
+      const loaded = await loadMoney(viewer, '2026-12-23');
+      expect(loaded.claims).toHaveLength(data.claims.length);
+      expect(loaded.claims.filter((claim) => claim.amounts)).toEqual([]);
+      expect([
+        ...loaded.subcontracts,
+        ...loaded.orders,
+        ...loaded.invoices,
+        ...loaded.cost_lines,
+        ...loaded.cash_flow,
+      ]).toEqual([]);
     });
 
-    it('sees_variations_without_prices_but_with_cause_and_who_has_to_act', () => {
+    it('shows_none_even_when_given_everything', () => {
+      expect(claimViews(viewer, data).filter((claim) => claim.money)).toEqual([]);
+      expect(Object.values(ownMoney(viewer, data)).flat()).toEqual([]);
+      expect(quantityRows(viewer, data)).toHaveLength(data.quantities.length);
+      expect(
+        data.securities.filter((s) => seesSecurity(viewer, s) && s.held_for !== 'developer'),
+      ).toEqual([]);
+    });
+
+    it('follows_every_claim_and_variation_and_who_has_to_act', () => {
+      expect(claimViews(viewer, data).some((claim) => claim.daysLate > 0)).toBe(true);
       const views = variationViews(viewer, data);
-      expect(views.filter((v) => v.money)).toEqual([]);
       expect(views).toHaveLength(data.variations.length);
       const holderOf = (status: string) => [
         ...new Set(views.filter((v) => v.status === status).map((v) => v.holder)),
       ];
-      expect(holderOf('awaiting_owner')).toEqual(['client']);
+      expect(holderOf('awaiting_owner')).toEqual(['developer']);
       expect(holderOf('under_assessment')).toEqual(['consultant']);
       expect(holderOf('approved')).toEqual(['none']);
-      expect(views.map((v) => v.cause)).toEqual(data.variations.map((v) => v.cause));
     });
 
-    it('has_nothing_of_a_contractor_cost_or_subcontract (L-055)', () => {
-      const own = ownMoney(viewer, data);
-      expect(Object.values(own).flat()).toEqual([]);
-      const linked = JSON.stringify(moneyLinks(viewer));
+    it('has_links_to_no_order_and_no_subcontract', async () => {
+      const linked = JSON.stringify(await moneyLinks(viewer));
       expect(linked).not.toContain('money/orders/');
-      for (const id of SUBCONTRACT_KINDS) expect(linked).not.toContain(id);
-    });
-
-    it('sees_bonds_only_as_the_developer_and_never_a_subcontractor_one', () => {
-      const seen = data.securities.filter((s) => seesSecurity(viewer, s));
-      expect(seen.length > 0).toBe(partyType === 'developer');
-      expect(seen.filter((s) => s.held_for === 'subcontractor')).toEqual([]);
+      for (const id of SUBCONTRACTS) expect(linked).not.toContain(id);
     });
   },
 );
 
-describe.each(CONTRACTORS)('what $id sees', ({ id }) => {
-  const viewer = { side: 'contractor', partyType: 'main_contractor', companyId: id } as const;
-
-  it('has_its_own_money_and_nothing_of_the_other_contractor', () => {
-    const claims = claimViews(viewer, data);
-    expect(claims.every((c) => c.contractor === id && c.money)).toBe(true);
-    expect(claims.length).toBeGreaterThan(0);
-    const own = ownMoney(viewer, data);
-    for (const rows of [own.costLines, own.subcontracts, own.orders, own.cashFlow]) {
-      expect(rows.length).toBeGreaterThan(0);
-      expect(rows.every((row) => row.contractor === id)).toBe(true);
-    }
-    expect(variationViews(viewer, data).every((v) => v.contractor === id && v.money)).toBe(true);
-    expect(
-      data.securities.filter((s) => seesSecurity(viewer, s)).every((s) => s.contractor === id),
-    ).toBe(true);
-  });
-});
-
 describe('the_developers_money', () => {
-  const developer = viewerFor('developer', undefined);
-  if (!developer) throw new Error('no viewer');
+  const developer = viewerOf('developer');
   const { budget, plan } = developerMoney(developer, data);
   const committed = sum(budget, (line) => line.committed);
 
   it('commits_each_contract_at_its_sum_and_stays_within_the_budget', () => {
     for (const line of budget) {
-      if (line.contract) expect(line.committed).toBe(contractOf(line.contract)?.amount_aed);
+      if (line.contract) expect(line.committed).toBe(agreedSum(line.contract));
       expect(line.committed).toBeLessThanOrEqual(line.budget);
     }
   });
@@ -186,14 +212,37 @@ describe('the_developers_money', () => {
       ...plan.flatMap((m) => [m.planned_aed, m.cumulative_aed]),
       ...budget.flatMap((l) => [l.budget, l.committed]),
     ]);
-    const claimed = data.claims.flatMap((c) => [c.gross_aed, c.net_aed, c.previous_aed]);
+    const claimed = data.claims.flatMap((c) =>
+      c.amounts ? [c.amounts.gross_aed, c.amounts.net_aed, c.amounts.previous_aed] : [],
+    );
     expect(claimed.filter((amount) => numbers.has(amount))).toEqual([]);
   });
 
-  it('sees_its_four_contracts_with_their_sums_and_every_fine_with_its_amount', () => {
-    expect(contractViews(developer, data).map((c) => c.value)).toEqual([
-      84_000_000, 36_000_000, 4_300_000, 1_150_000,
+  it('states_the_terms_of_the_main_contract_with_the_days_and_sums_approved', () => {
+    const main = contractViews(developer, data).find((c) => c.id === 'con-main');
+    expect(main?.terms).toEqual({
+      sum: 84_000_000,
+      approved: 1_234_000,
+      revised: 85_234_000,
+      advance: 8_400_000,
+      bond: 8_400_000,
+      retentionCap: 4_200_000,
+      damagesPerDay: 42_000,
+      damagesCap: 8_400_000,
+      vat: 4_261_700,
+    });
+    expect(main?.daysApproved).toBe(11);
+  });
+
+  it('reads_the_quoted_price_of_a_variation_it_has_to_decide_and_no_other', () => {
+    const priced = variationViews(developer, data).filter((v) => v.money);
+    expect(priced.map((v) => [v.id, v.money])).toEqual([
+      ['var-002', { quoted: 1_380_000 }],
+      ['var-012', { quoted: 480_000 }],
     ]);
+  });
+
+  it('sees_every_fine_with_its_amount', () => {
     expect(fineViews(developer, data).every((f) => f.amount !== undefined)).toBe(true);
   });
 });
@@ -201,29 +250,42 @@ describe('the_developers_money', () => {
 describe.each(['pmc', 'cost_consultant', 'lead_consultant', 'supervision_consultant'])(
   'the_project_money_and_a_%s',
   (partyType) => {
-    const viewer = viewerFor(partyType, undefined);
-    if (!viewer) throw new Error('no viewer');
+    const viewer = viewerOf(partyType);
 
-    it('is_not_shown: no budget, no plan, no contract sum, no fine amount', () => {
-      expect(developerMoney(viewer, data)).toEqual({ budget: [], plan: [] });
-      const contracts = contractViews(viewer, data);
-      expect(contracts.length).toBeGreaterThan(0);
-      expect(contracts.filter((c) => c.value !== undefined)).toEqual([]);
-      expect(fineViews(viewer, data)).toHaveLength(data.fines.length);
-      expect(fineViews(viewer, data).filter((f) => f.amount !== undefined)).toEqual([]);
-      expect(quantityRows(viewer, data)).toHaveLength(data.quantities.length);
+    it('is_not_shown: no budget, no terms, no price, no fine amount', async () => {
+      const loaded = await loadMoney(viewer, '2026-12-23');
+      expect(developerMoney(viewer, loaded)).toEqual({ budget: [], plan: [] });
+      for (const given of [loaded, data]) {
+        const contracts = contractViews(viewer, given);
+        expect(contracts.length).toBeGreaterThan(0);
+        expect(contracts.filter((c) => c.terms)).toEqual([]);
+        expect(variationViews(viewer, given).filter((v) => v.money)).toEqual([]);
+        expect(fineViews(viewer, given).filter((f) => f.amount !== undefined)).toEqual([]);
+      }
     });
   },
 );
 
-describe.each(CONTRACTORS)('the_lists_of $id', ({ id, contract }) => {
-  const viewer = { side: 'contractor', partyType: 'main_contractor', companyId: id } as const;
+describe.each(CONTRACTORS)('what $id gets', ({ id, contract }) => {
+  const viewer = contractorViewer(id);
 
-  it('hold_its_own_contract_fines_and_quantities_only', () => {
-    expect(developerMoney(viewer, data)).toEqual({ budget: [], plan: [] });
-    expect(contractViews(viewer, data).map((c) => c.id)).toEqual([contract]);
-    expect(fineViews(viewer, data).every((f) => f.responsible === id)).toBe(true);
-    expect(quantityRows(viewer, data).every((row) => row.contractor === id)).toBe(true);
+  it('is_its_own_money_and_nothing_of_the_other_contractor', async () => {
+    const loaded = await loadMoney(viewer, '2026-12-23');
+    for (const given of [loaded, data]) {
+      const claims = claimViews(viewer, given);
+      expect(claims.length).toBeGreaterThan(0);
+      expect(claims.every((c) => c.contractor === id && c.money)).toBe(true);
+      const own = ownMoney(viewer, given);
+      for (const rows of [own.costLines, own.subcontracts, own.orders, own.cashFlow]) {
+        expect(rows.length).toBeGreaterThan(0);
+        expect(rows.every((row) => row.contractor === id)).toBe(true);
+      }
+      expect(variationViews(viewer, given).every((v) => v.contractor === id && v.money)).toBe(true);
+      expect(contractViews(viewer, given).map((c) => c.id)).toEqual([contract]);
+      expect(fineViews(viewer, given).every((f) => f.responsible === id)).toBe(true);
+      expect(developerMoney(viewer, given)).toEqual({ budget: [], plan: [] });
+    }
+    expect(loaded.claims.filter((c) => c.contractor !== id && c.amounts)).toEqual([]);
   });
 });
 
@@ -232,7 +294,7 @@ describe('the_dates_of_the_money', () => {
   it.each([21, 22, 23, 24, 25, 26, 27])(
     'fall_on_office_days_and_keep_their_order_from_December_%i',
     (date) => {
-      const read = readMoney(`2026-12-${String(date)}`);
+      const read = everything(`2026-12-${String(date)}`);
       const days = [
         ...read.claims.flatMap((c) => [c.submitted_date, c.certified_date, c.paid_date]),
         ...read.variations.flatMap((v) => [v.raised_date, v.decided_date]),

@@ -1,0 +1,576 @@
+# The money of the showcase (docs/design/demo-showcase.md). Invented. `day` and `*_day` count from today.
+# mep-palmcool's own money: only its own pages load it.
+contract_sums:
+  - contract: 'con-mep'
+    sum_aed: 36000000
+    approved_variations_aed: 742000
+claim_amounts:
+  - claim: 'clm-pbs-12'
+    previous_aed: 9400000
+    gross_aed: 1900000
+    retention_aed: 190000
+    advance_recovery_aed: 190000
+    net_aed: 1520000
+    certificate_number: '999-IPC-PBS-12'
+  - claim: 'clm-pbs-13'
+    previous_aed: 11300000
+    gross_aed: 2100000
+    retention_aed: 210000
+    advance_recovery_aed: 210000
+    net_aed: 1680000
+    certificate_number: '999-IPC-PBS-13'
+variation_prices:
+  - variation: 'var-011'
+    quoted_aed: 604000
+    assessed_aed: 566000
+    approved_aed: 566000
+  - variation: 'var-012'
+    quoted_aed: 480000
+    assessed_aed: 447000
+    approved_aed: null
+  - variation: 'var-013'
+    quoted_aed: 198000
+    assessed_aed: 176000
+    approved_aed: 176000
+  - variation: 'var-014'
+    quoted_aed: 64000
+    assessed_aed: null
+    approved_aed: null
+cost_lines:
+  - id: 'cl-42'
+    contractor: 'mep-palmcool'
+    package: 'HVAC'
+    package_ar: 'التكييف والتهوية'
+    item: 'Chillers and plant'
+    item_ar: 'المبرّدات والمعدات'
+    budget_aed: 4235000
+    subcontract_aed: 3352000
+    orders_aed: 434000
+    direct_aed: 0
+    certified_aed: 1678000
+  - id: 'cl-43'
+    contractor: 'mep-palmcool'
+    package: 'HVAC'
+    package_ar: 'التكييف والتهوية'
+    item: 'Ductwork'
+    item_ar: 'مجاري الهواء'
+    budget_aed: 2824000
+    subcontract_aed: 2235000
+    orders_aed: 289000
+    direct_aed: 0
+    certified_aed: 1119000
+  - id: 'cl-44'
+    contractor: 'mep-palmcool'
+    package: 'HVAC'
+    package_ar: 'التكييف والتهوية'
+    item: 'Fan coil units'
+    item_ar: 'وحدات الملف والمروحة'
+    budget_aed: 2824000
+    subcontract_aed: 2235000
+    orders_aed: 289000
+    direct_aed: 0
+    certified_aed: 1119000
+  - id: 'cl-45'
+    contractor: 'mep-palmcool'
+    package: 'HVAC'
+    package_ar: 'التكييف والتهوية'
+    item: 'Controls and BMS'
+    item_ar: 'التحكم ونظام إدارة المبنى'
+    budget_aed: 1412000
+    subcontract_aed: 1118000
+    orders_aed: 145000
+    direct_aed: 0
+    certified_aed: 560000
+  - id: 'cl-46'
+    contractor: 'mep-palmcool'
+    package: 'HVAC'
+    package_ar: 'التكييف والتهوية'
+    item: 'Testing and commissioning'
+    item_ar: 'الفحص والتشغيل'
+    budget_aed: 706000
+    subcontract_aed: 560000
+    orders_aed: 73000
+    direct_aed: 0
+    certified_aed: 280000
+  - id: 'cl-47'
+    contractor: 'mep-palmcool'
+    package: 'Electrical'
+    package_ar: 'الأعمال الكهربائية'
+    item: 'Sub-main distribution'
+    item_ar: 'التوزيع الفرعي الرئيسي'
+    budget_aed: 3529000
+    subcontract_aed: 2000000
+    orders_aed: 986000
+    direct_aed: 0
+    certified_aed: 1538000
+  - id: 'cl-48'
+    contractor: 'mep-palmcool'
+    package: 'Electrical'
+    package_ar: 'الأعمال الكهربائية'
+    item: 'Containment and cabling'
+    item_ar: 'الحوامل والكابلات'
+    budget_aed: 3529000
+    subcontract_aed: 2000000
+    orders_aed: 986000
+    direct_aed: 0
+    certified_aed: 1538000
+  - id: 'cl-49'
+    contractor: 'mep-palmcool'
+    package: 'Electrical'
+    package_ar: 'الأعمال الكهربائية'
+    item: 'Light fittings'
+    item_ar: 'وحدات الإنارة'
+    budget_aed: 1412000
+    subcontract_aed: 800000
+    orders_aed: 394000
+    direct_aed: 0
+    certified_aed: 616000
+  - id: 'cl-50'
+    contractor: 'mep-palmcool'
+    package: 'Electrical'
+    package_ar: 'الأعمال الكهربائية'
+    item: 'Generator and UPS'
+    item_ar: 'المولّد ومزوّد الطاقة غير المنقطعة'
+    budget_aed: 1412000
+    subcontract_aed: 800000
+    orders_aed: 394000
+    direct_aed: 0
+    certified_aed: 616000
+  - id: 'cl-51'
+    contractor: 'mep-palmcool'
+    package: 'Plumbing and drainage'
+    package_ar: 'السباكة والصرف'
+    item: 'Water supply pipework'
+    item_ar: 'أنابيب تغذية المياه'
+    budget_aed: 2118000
+    subcontract_aed: 1575000
+    orders_aed: 274000
+    direct_aed: 0
+    certified_aed: 965000
+  - id: 'cl-52'
+    contractor: 'mep-palmcool'
+    package: 'Plumbing and drainage'
+    package_ar: 'السباكة والصرف'
+    item: 'Drainage stacks'
+    item_ar: 'أعمدة الصرف'
+    budget_aed: 2118000
+    subcontract_aed: 1575000
+    orders_aed: 274000
+    direct_aed: 0
+    certified_aed: 965000
+  - id: 'cl-53'
+    contractor: 'mep-palmcool'
+    package: 'Plumbing and drainage'
+    package_ar: 'السباكة والصرف'
+    item: 'Pumps and tanks'
+    item_ar: 'المضخات والخزانات'
+    budget_aed: 1412000
+    subcontract_aed: 1050000
+    orders_aed: 182000
+    direct_aed: 0
+    certified_aed: 644000
+  - id: 'cl-54'
+    contractor: 'mep-palmcool'
+    package: 'Fire protection'
+    package_ar: 'الحماية من الحريق'
+    item: 'Sprinklers and hose reels'
+    item_ar: 'المرشات وبكرات الخراطيم'
+    budget_aed: 2118000
+    subcontract_aed: 1550000
+    orders_aed: 750000
+    direct_aed: 0
+    certified_aed: 630000
+  - id: 'cl-55'
+    contractor: 'mep-palmcool'
+    package: 'Fire protection'
+    package_ar: 'الحماية من الحريق'
+    item: 'Fire alarm'
+    item_ar: 'إنذار الحريق'
+    budget_aed: 1412000
+    subcontract_aed: 1033000
+    orders_aed: 500000
+    direct_aed: 0
+    certified_aed: 420000
+  - id: 'cl-56'
+    contractor: 'mep-palmcool'
+    package: 'Fire protection'
+    package_ar: 'الحماية من الحريق'
+    item: 'Gas suppression'
+    item_ar: 'الإطفاء بالغاز'
+    budget_aed: 706000
+    subcontract_aed: 517000
+    orders_aed: 250000
+    direct_aed: 0
+    certified_aed: 210000
+  - id: 'cl-57'
+    contractor: 'mep-palmcool'
+    package: 'Low-current systems'
+    package_ar: 'أنظمة التيار الخفيف'
+    item: 'CCTV and access control'
+    item_ar: 'المراقبة والتحكم في الدخول'
+    budget_aed: 1412000
+    subcontract_aed: 801000
+    orders_aed: 0
+    direct_aed: 0
+    certified_aed: 168000
+  - id: 'cl-58'
+    contractor: 'mep-palmcool'
+    package: 'Low-current systems'
+    package_ar: 'أنظمة التيار الخفيف'
+    item: 'Telecom and data'
+    item_ar: 'الاتصالات والبيانات'
+    budget_aed: 1412000
+    subcontract_aed: 801000
+    orders_aed: 0
+    direct_aed: 0
+    certified_aed: 168000
+  - id: 'cl-59'
+    contractor: 'mep-palmcool'
+    package: 'Low-current systems'
+    package_ar: 'أنظمة التيار الخفيف'
+    item: 'Intercom'
+    item_ar: 'الاتصال الداخلي'
+    budget_aed: 706000
+    subcontract_aed: 400000
+    orders_aed: 0
+    direct_aed: 0
+    certified_aed: 84000
+  - id: 'cl-60'
+    contractor: 'mep-palmcool'
+    package: 'Low-current systems'
+    package_ar: 'أنظمة التيار الخفيف'
+    item: 'Public address'
+    item_ar: 'النداء العام'
+    budget_aed: 703000
+    subcontract_aed: 398000
+    orders_aed: 0
+    direct_aed: 0
+    certified_aed: 82000
+subcontracts:
+  - contract: 'con-sentinel'
+    contractor: 'mep-palmcool'
+    title: 'CCTV and security systems subcontract'
+    title_ar: 'عقد أنظمة المراقبة والأمن من الباطن'
+    package: 'Low-current systems'
+    amount_aed: 2400000
+    certified_aed: 0
+    paid_aed: 0
+  - contract: 'con-emberline'
+    contractor: 'mep-palmcool'
+    title: 'Fire protection systems subcontract'
+    title_ar: 'عقد أنظمة الحماية من الحريق من الباطن'
+    package: 'Fire protection'
+    amount_aed: 3100000
+    certified_aed: 930000
+    paid_aed: 760000
+  - contract: 'con-quillon'
+    contractor: 'mep-palmcool'
+    title: 'HVAC subcontract'
+    title_ar: 'عقد التكييف من الباطن'
+    package: 'HVAC'
+    amount_aed: 9500000
+    certified_aed: 3800000
+    paid_aed: 3100000
+  - contract: 'con-bluewren'
+    contractor: 'mep-palmcool'
+    title: 'Plumbing and drainage subcontract'
+    title_ar: 'عقد السباكة والصرف من الباطن'
+    package: 'Plumbing and drainage'
+    amount_aed: 4200000
+    certified_aed: 1900000
+    paid_aed: 1710000
+  - contract: 'con-amberfield'
+    contractor: 'mep-palmcool'
+    title: 'Electrical boards subcontract'
+    title_ar: 'عقد اللوحات الكهربائية من الباطن'
+    package: 'Electrical'
+    amount_aed: 5600000
+    certified_aed: 2240000
+    paid_aed: 1680000
+orders:
+  - id: 'po-017'
+    number: '999-PO-017'
+    contractor: 'mep-palmcool'
+    supplier: 'Tidewater Electrical Supplies LLC'
+    description: 'Electrical supplies order'
+    description_ar: 'طلبية مستلزمات كهربائية'
+    package: 'Electrical'
+    value_aed: 1400000
+    ordered_day: -200
+    delivery_day: -10
+    status: 'part_delivered'
+    before_approval: false
+  - id: 'po-018'
+    number: '999-PO-018'
+    contractor: 'mep-palmcool'
+    supplier: 'Riverhead Pumps LLC'
+    description: 'Fire pump set'
+    description_ar: 'مجموعة مضخات الحريق'
+    package: 'Fire protection'
+    value_aed: 1150000
+    ordered_day: -170
+    delivery_day: -12
+    status: 'late'
+    before_approval: false
+  - id: 'po-019'
+    number: '999-PO-019'
+    contractor: 'mep-palmcool'
+    supplier: 'Riverhead Pumps LLC'
+    description: 'Booster and transfer pump sets'
+    description_ar: 'مجموعات مضخات الدفع والنقل'
+    package: 'Plumbing and drainage'
+    value_aed: 460000
+    ordered_day: -140
+    delivery_day: 14
+    status: 'ordered'
+    before_approval: false
+  - id: 'po-020'
+    number: '999-PO-020'
+    contractor: 'mep-palmcool'
+    supplier: 'Copperline Cables LLC'
+    description: 'Conduits and back boxes'
+    description_ar: 'مواسير التمديدات وعلب التوصيل'
+    package: 'Electrical'
+    value_aed: 380000
+    ordered_day: -190
+    delivery_day: -50
+    status: 'delivered'
+    before_approval: false
+  - id: 'po-021'
+    number: '999-PO-021'
+    contractor: 'mep-palmcool'
+    supplier: 'Sheetcraft Metals LLC'
+    description: 'Duct insulation, mineral wool'
+    description_ar: 'عزل مجاري الهواء بالصوف المعدني'
+    package: 'HVAC'
+    value_aed: 340000
+    ordered_day: -25
+    delivery_day: -3
+    status: 'part_delivered'
+    before_approval: false
+  - id: 'po-022'
+    number: '999-PO-022'
+    contractor: 'mep-palmcool'
+    supplier: 'Ampford Power Systems LLC'
+    description: 'Main distribution board'
+    description_ar: 'لوحة التوزيع الرئيسية'
+    package: 'Electrical'
+    value_aed: 980000
+    ordered_day: -140
+    delivery_day: 22
+    status: 'ordered'
+    before_approval: false
+  - id: 'po-023'
+    number: '999-PO-023'
+    contractor: 'mep-palmcool'
+    supplier: 'Gateturn Valves LLC'
+    description: 'PPR water pipes and fittings'
+    description_ar: 'أنابيب ووصلات PPR للمياه'
+    package: 'Plumbing and drainage'
+    value_aed: 270000
+    ordered_day: -10
+    delivery_day: 12
+    status: 'ordered'
+    before_approval: false
+  - id: 'po-024'
+    number: '999-PO-024'
+    contractor: 'mep-palmcool'
+    supplier: 'Frostpeak Cooling Equipment LLC'
+    description: 'Chilled water pipe DN100'
+    description_ar: 'أنابيب المياه المبرّدة DN100'
+    package: 'HVAC'
+    value_aed: 890000
+    ordered_day: -14
+    delivery_day: 20
+    status: 'ordered'
+    before_approval: false
+  - id: 'po-025'
+    number: '999-PO-025'
+    contractor: 'mep-palmcool'
+    supplier: 'Beaconry Safety Devices LLC'
+    description: 'Sprinkler pipes and heads'
+    description_ar: 'أنابيب ورؤوس مرشات الحريق'
+    package: 'Fire protection'
+    value_aed: 350000
+    ordered_day: -10
+    delivery_day: 28
+    status: 'ordered'
+    before_approval: false
+invoices:
+  - id: 'inv-017-1'
+    number: '999-INV-017-1'
+    order: 'po-017'
+    amount_aed: 420000
+    received_day: -185
+    due_day: -140
+    paid_day: -142
+  - id: 'inv-017-2'
+    number: '999-INV-017-2'
+    order: 'po-017'
+    amount_aed: 420000
+    received_day: -11
+    due_day: 34
+    paid_day: null
+  - id: 'inv-018-1'
+    number: '999-INV-018-1'
+    order: 'po-018'
+    amount_aed: 172000
+    received_day: -155
+    due_day: -110
+    paid_day: -112
+  - id: 'inv-018-2'
+    number: '999-INV-018-2'
+    order: 'po-018'
+    amount_aed: 173000
+    received_day: -3
+    due_day: 42
+    paid_day: null
+  - id: 'inv-020-1'
+    number: '999-INV-020-1'
+    order: 'po-020'
+    amount_aed: 190000
+    received_day: -175
+    due_day: -130
+    paid_day: -132
+  - id: 'inv-020-2'
+    number: '999-INV-020-2'
+    order: 'po-020'
+    amount_aed: 190000
+    received_day: -5
+    due_day: 40
+    paid_day: null
+  - id: 'inv-021-1'
+    number: '999-INV-021-1'
+    order: 'po-021'
+    amount_aed: 102000
+    received_day: -12
+    due_day: 33
+    paid_day: null
+  - id: 'inv-021-2'
+    number: '999-INV-021-2'
+    order: 'po-021'
+    amount_aed: 102000
+    received_day: -6
+    due_day: 39
+    paid_day: null
+cash_flow:
+  - contractor: 'mep-palmcool'
+    month: 6
+    day: -210
+    planned_aed: 900000
+    actual_aed: 700000
+  - contractor: 'mep-palmcool'
+    month: 7
+    day: -180
+    planned_aed: 2100000
+    actual_aed: 1900000
+  - contractor: 'mep-palmcool'
+    month: 8
+    day: -150
+    planned_aed: 3500000
+    actual_aed: 3300000
+  - contractor: 'mep-palmcool'
+    month: 9
+    day: -120
+    planned_aed: 5100000
+    actual_aed: 4900000
+  - contractor: 'mep-palmcool'
+    month: 10
+    day: -90
+    planned_aed: 6800000
+    actual_aed: 6600000
+  - contractor: 'mep-palmcool'
+    month: 11
+    day: -60
+    planned_aed: 8200000
+    actual_aed: 8000000
+  - contractor: 'mep-palmcool'
+    month: 12
+    day: -30
+    planned_aed: 11600000
+    actual_aed: 11300000
+  - contractor: 'mep-palmcool'
+    month: 13
+    day: 0
+    planned_aed: 17900000
+    actual_aed: 13400000
+  - contractor: 'mep-palmcool'
+    month: 14
+    day: 30
+    planned_aed: 22700000
+    actual_aed: null
+  - contractor: 'mep-palmcool'
+    month: 15
+    day: 60
+    planned_aed: 27800000
+    actual_aed: null
+  - contractor: 'mep-palmcool'
+    month: 16
+    day: 90
+    planned_aed: 32600000
+    actual_aed: null
+  - contractor: 'mep-palmcool'
+    month: 17
+    day: 120
+    planned_aed: 36000000
+    actual_aed: null
+securities:
+  - id: 'sec-006'
+    number: '999-BND-003'
+    contractor: 'mep-palmcool'
+    held_for: 'developer'
+    kind: 'performance_bond'
+    provider: 'Northpoint Example Bank'
+    amount_aed: 3600000
+    from_day: -400
+    expiry_day: 670
+    extension_asked_day: null
+    renewal_asked_day: null
+  - id: 'sec-007'
+    number: '999-BND-004'
+    contractor: 'mep-palmcool'
+    held_for: 'developer'
+    kind: 'advance_guarantee'
+    provider: 'Northpoint Example Bank'
+    amount_aed: 2600000
+    from_day: -395
+    expiry_day: 320
+    extension_asked_day: null
+    renewal_asked_day: null
+  - id: 'sec-008'
+    number: '999-INS-004'
+    contractor: 'mep-palmcool'
+    held_for: 'developer'
+    kind: 'contractors_all_risks'
+    provider: 'Meridian Example Insurance'
+    amount_aed: 36000000
+    from_day: -400
+    expiry_day: 670
+    extension_asked_day: null
+    renewal_asked_day: null
+  - id: 'sec-009'
+    number: '999-INS-005'
+    contractor: 'mep-palmcool'
+    held_for: 'developer'
+    kind: 'workmen'
+    provider: 'Meridian Example Insurance'
+    amount_aed: 3000000
+    from_day: -400
+    expiry_day: 52
+    extension_asked_day: null
+    renewal_asked_day: null
+  - id: 'sec-012'
+    number: '999-BND-007'
+    contractor: 'mep-palmcool'
+    held_for: 'subcontractor'
+    kind: 'performance_bond'
+    provider: 'Northpoint Example Bank'
+    amount_aed: 950000
+    from_day: -250
+    expiry_day: -8
+    extension_asked_day: null
+    renewal_asked_day: null
+fine_amounts:
+  - fine: 'fine-003'
+    responsible: 'mep-palmcool'
+    amount_aed: 8000

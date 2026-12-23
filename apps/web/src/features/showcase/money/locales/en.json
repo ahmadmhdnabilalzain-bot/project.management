@@ -23,7 +23,7 @@
   },
   "holders": {
     "consultant": "Consultant",
-    "client": "Client",
+    "developer": "Developer",
     "none": "No one"
   },
   "awaitingCertification": "Awaiting certification",
@@ -50,12 +50,11 @@
   },
   "variations": "Variations",
   "variationsHint": "Changes to the contract, their status and their effect on time.",
-  "variationsNoPrices": "Prices of a variation are shown only to the contractor that raised it.",
   "title": "Title",
   "status": "Status",
   "variationStatus": {
     "approved": "Approved",
-    "awaiting_owner": "Awaiting the owner",
+    "awaiting_owner": "Awaiting the developer",
     "under_assessment": "Under assessment",
     "rejected": "Rejected"
   },
@@ -213,5 +212,21 @@
     "site_condition": "Site condition",
     "authority_comment": "Authority comment",
     "programme_recovery": "Programme recovery"
-  }
+  },
+  "termsOfContract": "Terms of the contract",
+  "retentionCapped": "{{number}}%, up to {{cap}}% of the sum",
+  "daysApproved": "Days added by variations",
+  "newEnd": "Completion with the days added",
+  "revisedSum": "Revised sum",
+  "advance": "Advance payment",
+  "performanceBond": "Performance bond",
+  "retentionCapAmount": "Most retention held",
+  "damagesPerDay": "Delay damages per day",
+  "damagesCap": "Most delay damages",
+  "vat": "VAT at 5%, apart from the sum",
+  "variationPriced": "This has a price. It is shown to the contractor that raised it; the developer sees the quoted price of one it has to decide.",
+  "extensionAsked": "Extension asked for on {{date}}",
+  "renewalAsked": "Renewal asked for on {{date}}",
+  "beforeApproval": "Ordered before approval",
+  "beforeApprovalWhy": "The stone was ordered for its delivery time while the lobby stone sample (MAS-005) and variation 999-VAR-002 still wait for the developer's approval."
 }

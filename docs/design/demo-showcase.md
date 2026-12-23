@@ -40,6 +40,9 @@ that the demo shows a whole project (ledger L-081). Demo builds only
   in a text is written out.
 - `docs/design/demo-tower-facts.md` wins where areas disagree. For its working
   days, pass your records through `onWorkingDays` before `resolveSeed`.
+- The browser holds what it loads. Where a rule hides an amount, put it in a
+  file only its reader loads (`money/data/`: `shared`, `developer`, one per
+  contractor) and test the built files (`showcase-money-files.test.ts`).
 - Which side is looking comes from the person's party type on the project
   (`useViewer`). It is presentation, not a security boundary: all of the data is
   invented and reaches the browser.
