@@ -50,9 +50,13 @@ export function Revisions({
                   <span className="font-medium">
                     <bdi>{revision.code}</bdi>
                   </span>
-                  <Badge tone={revisionTone(revision)}>
-                    {t(`state.${revisionState(revision)}`)}
-                  </Badge>
+                  {drawing.status === 'void' ? (
+                    <Badge>{t('register.void')}</Badge>
+                  ) : (
+                    <Badge tone={revisionTone(revision)}>
+                      {t(`state.${revisionState(revision)}`)}
+                    </Badge>
+                  )}
                 </span>
                 {/* The reason says in words what the status code abbreviates. */}
                 <span>

@@ -31,9 +31,17 @@ export function useAuthPlatform(): AuthPlatform {
   return platform;
 }
 
-/** Where sign-in starts. The server keeps `returnTo` and brings the browser back there. */
-export function loginUrl(apiBasePath: string, returnTo: string): string {
-  return `${apiBasePath}/auth/login?return_to=${encodeURIComponent(returnTo)}`;
+/**
+ * Where sign-in starts. The server keeps `returnTo` and brings the browser back there.
+ * `isFresh`: the provider asks for the password even if it still remembers somebody.
+ */
+export function loginUrl(
+  apiBasePath: string,
+  returnTo: string,
+  { isFresh = false }: { readonly isFresh?: boolean } = {},
+): string {
+  const url = `${apiBasePath}/auth/login?return_to=${encodeURIComponent(returnTo)}`;
+  return isFresh ? `${url}&fresh=1` : url;
 }
 
 /** Where a fresh sign-in for a held-back action starts. */
