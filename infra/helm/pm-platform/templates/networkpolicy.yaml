@@ -146,6 +146,13 @@ spec:
       ports:
         - port: 3310
           protocol: TCP
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- include "pm.selectorLabels" (dict "root" $ "component" "renderer") | nindent 14 }}
+      ports:
+        - port: 3000
+          protocol: TCP
     {{- end }}
     # PostgreSQL, Valkey and, for the worker, the object store: all outside the cluster.
     - to:
@@ -278,4 +285,28 @@ spec:
       ports:
         - port: 443
           protocol: TCP
+---
+# The renderer: the worker reaches it, and it reaches nothing, not even DNS.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "pm.fullname" . }}-renderer
+  labels:
+    {{- include "pm.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "pm.selectorLabels" (dict "root" . "component" "renderer") | nindent 6 }}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "pm.selectorLabels" (dict "root" . "component" "worker") | nindent 14 }}
+      ports:
+        - port: 3000
+          protocol: TCP
+  egress: []
 {{- end }}

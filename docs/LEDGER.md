@@ -1011,3 +1011,43 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
   - Each of the two sees only what the rules allow (L-055, L-061, L-062), so their own pages must be full without the contractor's internal data.
 - **Enforced in:** in progress: rule 11 of the showcase brief and `claude/p4-demo-entry`.
 - **Status:** active
+
+### L-085 — 2026-12-23 — The look of the app follows option B, "Daylight Gallery", worked out for the PC
+
+- **Source:** chat, session `session_01MHFn2pmJyvNikjPxyrMQCK`, with a design page of three directions for the phone (A "Orbit Glass", B "Daylight Gallery", C "The Machined Line").
+- **Verbatim:** "can the app have such visuals (option B)"
+- **Verbatim:** "i know its mobile view here only but you can have an idea about the direction and other stuff. and accordingly edit them to suit PC view"
+- **Interpretation:**
+  - Option B replaces the green theme of 21 December: ink on daylight, one yellow that means "now" or "waits for you", very large words and figures, metal-edged glass for the one thing that matters on a page, pictures hung like prints, hairlines in place of boxes. Dark and light are equals.
+  - It is worked out for a PC first. Registers and forms keep the look in a compact form, without glass and without movement, because an engineer works in them all day.
+  - Red, green and blue stay for statuses (rejected, approved, information), always with a word: an approval code must never depend on the brand colour.
+  - Latin text becomes Inter, which is free for commercial use. Alexandria stays the Arabic typeface (L-063): the design page shows another one, and the owner had chosen Alexandria over it.
+- **Enforced in:** in progress: `claude/p4-daylight`, `docs/design/brand-and-theme.md`.
+- **Status:** active
+
+### L-086 — 2026-12-23 — The client sees the price of a variation
+
+- **Source:** chat, session `session_01MHFn2pmJyvNikjPxyrMQCK`, the owner's answer to the leader's report that the developer will see the price of a variation it has to approve on its own contract, and that consultants see only that there is a price.
+- **Verbatim:** "yea for variation the client will see."
+- **Interpretation:**
+  - The client sees the price of a variation on a contract to which it is a party. This answers the question that L-062 left open.
+  - Consultants see that a variation has a price, not the amount.
+  - Unchanged: amounts of payment claims stay with the contractor that raised them (L-062), and nobody on the client's or consultant's side sees subcontractor money, prices of subcontract variations included (L-055).
+- **Enforced in:** `docs/design/RULINGS.md` §14; the money pages of the demo (#428); the variations module M13.
+- **Status:** active
+
+### L-087 — 2026-12-23 — No worker may stand still
+
+- **Source:** chat, session `session_01MHFn2pmJyvNikjPxyrMQCK`, while the parts of the demo were being built.
+- **Verbatim:** "make sure no sub session is stalling"
+- **Interpretation:** L-004 holds without exception. The leader checks what a worker really does (its log, its pushes, its changed files), not only its status, gives a finished worker its next task at once, and keeps an alarm that reports a branch without a commit for 35 minutes.
+- **Enforced in:** `docs/AGENT_PLAYBOOK.md`; the check of the leader every 5 minutes.
+- **Status:** active
+
+### L-088 — 2026-12-23 — The new look is approved
+
+- **Source:** chat, session `session_01MHFn2pmJyvNikjPxyrMQCK`, the owner's answer to the second set of pictures: the home of the developer and of the consultant, Arabic, and a drawing under review.
+- **Verbatim:** "yea much better"
+- **Interpretation:** The look of L-085 as worked out for the PC is the direction for the whole app. It is carried across every area without asking again.
+- **Enforced in:** `docs/design/daylight-gallery.md`; `claude/p4-daylight`.
+- **Status:** active

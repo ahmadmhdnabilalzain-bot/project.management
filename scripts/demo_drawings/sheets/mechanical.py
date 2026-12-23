@@ -377,7 +377,7 @@ def fire_pumps(revision: str):
     length, width, depth = loads.FIRE_TANK_MM
     pumps_x, tank_x = 9000, 9400  # the pump room, the tank wall, then the tank
     right = tank_x + length
-    v = sheet.view(50, (30, 190, 450, 385), (10300, 3000))
+    v = sheet.view(50, (30, 190, 458, 385), (10400, 3000))
     wall(v, -200, -200, right + 200, 0)
     wall(v, -200, 0, 0, width)
     wall(v, -200, width, 800, width + 200)

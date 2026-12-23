@@ -11,6 +11,7 @@ const draftSchema = z.object({
   organisationId: z.string().nullable(),
   outcome: z.enum(SUBMITTAL_OUTCOMES),
   comment: z.string(),
+  resubmissionDueOn: z.string().optional(),
   mark: z.object({
     kind: z.enum(['typed', 'drawn']),
     name: z.string(),

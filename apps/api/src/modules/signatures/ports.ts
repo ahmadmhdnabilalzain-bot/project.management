@@ -63,6 +63,8 @@ export interface DecisionToSign {
   readonly outcome: WorkflowDecisionOutcome | null;
   /** SHA-256 of the comment in the one form that is stored (`decisionComment`), or null. */
   readonly commentSha256: string | null;
+  /** A UAE date the decision fixes for sending the record again, where the record keeps one. */
+  readonly resubmissionDueOn?: string | undefined;
 }
 
 /**

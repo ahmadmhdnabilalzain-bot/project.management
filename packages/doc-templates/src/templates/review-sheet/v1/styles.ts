@@ -112,3 +112,10 @@ export function longNumberCss(number: string, locale: DocumentLocale): string {
 .signature-slot p{max-width:100%;text-align:center}
 .signature-slot p *{white-space:normal;overflow-wrap:anywhere}`;
 }
+
+/**
+ * The signed statement is a sentence, so it wraps inside the signature place. Added to a signed
+ * sheet only: an unsigned one is drawn byte for byte as it was (ADR-0017 D5).
+ */
+export const SIGNED_CSS = `\n.signature-slot{padding:0 4mm}
+.signature-slot p{max-width:100%;text-align:center;white-space:normal;overflow-wrap:anywhere}`;
