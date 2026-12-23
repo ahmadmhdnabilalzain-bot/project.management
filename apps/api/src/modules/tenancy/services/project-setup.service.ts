@@ -7,7 +7,7 @@
  */
 import { Inject, Injectable } from '@nestjs/common';
 import { PROBLEM_CODES, projectSeatRemovedByHostV1 } from '@pm/contracts';
-import { isMoneyRole, ROLE_IDS, type RoleId } from '@pm/policy';
+import { isMoneyRole, ROLE_IDS, roleConditions, type RoleId } from '@pm/policy';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import { Database } from '../../../platform/database/database.js';
@@ -31,6 +31,7 @@ import {
 } from '../repositories/project-setup.repository.js';
 import type {
   AppointCompany,
+  AssignableRoles,
   AssignSeatRole,
   CreateProject,
   Participation,
@@ -153,9 +154,13 @@ export class ProjectSetupService {
       await this.setup.insertProject(tx, { id: projectId, tenantId: actor.tenantId, name, code });
     } catch (error) {
       if (isUniqueViolation(error, CODE_UNIQUE)) {
-        throw new TenancyRuleError(TENANCY_RULES.duplicate, 'Another project has this code.', {
-          cause: error,
-        });
+        throw new TenancyRuleError(
+          TENANCY_RULES.projectCodeTaken,
+          'Another project has this code.',
+          {
+            cause: error,
+          },
+        );
       }
       throw error;
     }
@@ -291,6 +296,35 @@ export class ProjectSetupService {
         }));
       },
     );
+  }
+
+  /**
+   * What the caller may give this member, decided by the same rules as the write: each role is
+   * asked of `requireMayAct`, so the two cannot drift apart.
+   */
+  async assignableRoles(
+    actor: PeopleActor,
+    projectId: string,
+    participantId: string,
+    userId: string,
+  ): Promise<AssignableRoles> {
+    return this.database.withTenant(actor.tenantId, async (tx) => {
+      const participant = await this.requireParticipant(tx, projectId, participantId);
+      requireOwnCompany(actor, participant.organisationId, 'Participant');
+      const { isSeated, roles } = await this.members.openRolesIn(tx, participantId, userId);
+      const subject = { organisationId: participant.organisationId, userId };
+      const data: AssignableRoles['data'] = [];
+      for (const roleKey of roles) {
+        try {
+          await this.requireMayAct(tx, actor, subject, isSeated ? 'give' : 'seat', [roleKey]);
+        } catch (error) {
+          if (error instanceof DomainError && error.status === 403) continue;
+          throw error;
+        }
+        data.push({ roleKey, ...roleConditions(roleKey) });
+      }
+      return { data };
+    });
   }
 
   /** Seats a person of the company on the project with their first roles. */

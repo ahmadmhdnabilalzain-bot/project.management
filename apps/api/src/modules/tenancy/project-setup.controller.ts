@@ -26,6 +26,10 @@ import {
   createProjectSchema,
   listParticipationsRoute,
   listRegisteredProjectsRoute,
+  listAssignableRolesRoute,
+  assignableRolesQuerySchema,
+  type AssignableRoles,
+  type AssignableRolesQuery,
   listSeatsRoute,
   participantIdParamSchema,
   type Participation,
@@ -176,6 +180,18 @@ export class ProjectSetupController {
       .replace('{participantId}', participantId);
     this.link(reply, path, list.page);
     return list;
+  }
+
+  @Route(listAssignableRolesRoute)
+  @CompanyRoute()
+  @RequirePermission('role:assign', projectRegisterResource)
+  async assignableRoles(
+    @Req() request: FastifyRequest,
+    @Param('projectId', projectPipe) projectId: string,
+    @Param('participantId', participantPipe) participantId: string,
+    @Query(new ZodValidationPipe(assignableRolesQuerySchema)) query: AssignableRolesQuery,
+  ): Promise<AssignableRoles> {
+    return this.service.assignableRoles(actorOf(request), projectId, participantId, query.userId);
   }
 
   @Route(seatPersonRoute)

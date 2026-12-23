@@ -154,7 +154,10 @@ export class CompanyInvitationService {
       }
       // A company that can speak for itself, or a person already on a project, is its own affair.
       if (moves && (holdsSeats || administrators.length > 0)) {
-        throw refused("The company's own administrator corrects the address.");
+        throw refused(
+          "The company's own administrator corrects the address.",
+          PROBLEM_CODES.companyDecidesItself,
+        );
       }
       return;
     }
@@ -169,7 +172,10 @@ export class CompanyInvitationService {
       throw refused('This person belongs to another company too.');
     }
     if (moves && holdsSeats) {
-      throw refused('This person holds seats on projects. End the seats first, then renew.');
+      throw refused(
+        'This person holds seats on projects. End the seats first, then renew.',
+        PROBLEM_CODES.seatsHeld,
+      );
     }
   }
 
@@ -301,7 +307,10 @@ export class CompanyInvitationService {
     const administrators = await this.people.administratorsOf(tx, companyId);
     if (actor.isHostAdmin) {
       if (companyId === actor.orgId || administrators.length === 0) return;
-      throw refused("This company's own administrators invite further ones.");
+      throw refused(
+        "This company's own administrators invite further ones.",
+        PROBLEM_CODES.companyDecidesItself,
+      );
     }
     if (tenantOwned || companyId !== actor.orgId || !administrators.includes(actor.userId)) {
       throw refused("Only the host's administrator makes a company's first administrator.");

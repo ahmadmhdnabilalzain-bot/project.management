@@ -10,7 +10,7 @@ import { z } from 'zod';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import type { Database } from '../../../platform/database/database.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
-import { DomainError } from '../../../platform/errors/domain-error.js';
+import { DomainError, type DomainProblemCode } from '../../../platform/errors/domain-error.js';
 import type { CursorList, CursorSigner } from '../../../platform/http/cursor/signed-cursor.js';
 import type { ListQuery } from '@pm/contracts';
 import { TenancyNotFoundError } from '../domain/tenancy.errors.js';
@@ -38,8 +38,10 @@ export const cursorList = (name: string, sort: string): CursorList<string> => ({
   position: z.uuid(),
 });
 
-export const refused = (message: string): DomainError =>
-  new DomainError(PROBLEM_CODES.forbidden, 403, message);
+export const refused = (
+  message: string,
+  code: DomainProblemCode = PROBLEM_CODES.forbidden,
+): DomainError => new DomainError(code, 403, message);
 
 /** Roles that only the host administrator may invite into, renew or take away. */
 const HOST_ADMIN_MANAGED: readonly CompanyRoleId[] = ['tenant_admin', 'read_only_auditor'];

@@ -73,6 +73,24 @@ export const seatPersonSchema = z.strictObject({
 });
 export type SeatCompany = z.infer<typeof seatPersonSchema>;
 
+export const assignableRolesQuerySchema = z.strictObject({
+  /** The member of the company the role would be for. */
+  userId: z.uuid(),
+});
+export type AssignableRolesQuery = z.infer<typeof assignableRolesQuerySchema>;
+
+export const assignableRolesSchema = z.object({
+  data: z.array(
+    z.object({
+      roleKey: z.string(),
+      /** The role is limited by discipline, or by location: say which, or `all`. */
+      needsDisciplines: z.boolean(),
+      needsLocations: z.boolean(),
+    }),
+  ),
+});
+export type AssignableRoles = z.infer<typeof assignableRolesSchema>;
+
 export const projectSchema = z.object({
   id: z.uuid(),
   name: z.string(),
@@ -198,6 +216,15 @@ export const listSeatsRoute = defineRoute({
   responses: { 200: { description: 'One page.', schema: seatListSchema }, ...common },
 });
 
+export const listAssignableRolesRoute = defineRoute({
+  operationId: 'listAssignableRoles',
+  method: 'get',
+  path: `${PARTICIPANTS}/{participantId}/assignable-roles`,
+  summary: 'The roles the caller may give this member on this appointment.',
+  tags,
+  responses: { 200: { description: 'The roles.', schema: assignableRolesSchema }, ...common },
+});
+
 export const seatPersonRoute = defineRoute({
   operationId: 'seatPerson',
   method: 'post',
@@ -258,6 +285,7 @@ export const PROJECT_SETUP_ROUTES = [
   appointCompanyRoute,
   activateParticipantRoute,
   listSeatsRoute,
+  listAssignableRolesRoute,
   seatPersonRoute,
   assignProjectRoleRoute,
   removeProjectRoleRoute,

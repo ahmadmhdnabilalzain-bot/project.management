@@ -7,7 +7,7 @@ import {
 } from '@pm/contracts';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { Database } from '../../../platform/database/database.js';
-import { roleFitsParty } from '@pm/policy';
+import { isCompanyOnlyRole, ROLE_IDS, roleFitsParty, type RoleId } from '@pm/policy';
 import {
   assertRoleAssignable,
   requireNotSelf,
@@ -130,6 +130,44 @@ export class ProjectMemberService {
       }
       throw error;
     }
+  }
+
+  /**
+   * The seat roles this appointment could still give the person: none unless the appointment is
+   * in force and the person is an active member of its company, not seated through another one.
+   * Who may give them is the caller's rule.
+   */
+  async openRolesIn(
+    tx: TenantTransaction,
+    participantId: string,
+    userId: string,
+  ): Promise<{ isSeated: boolean; roles: RoleId[] }> {
+    const participant = await this.participants.findByIdForShare(tx, participantId);
+    if (participant?.status !== 'active' || participant.accessMode === 'record_only') {
+      return { isSeated: false, roles: [] };
+    }
+    const membership = await this.users.findActiveMembershipForShare(
+      tx,
+      userId,
+      participant.organisationId,
+    );
+    if (membership === undefined) throw new TenancyNotFoundError('Member');
+    const seats = await this.members.listMembersByProject(tx, participant.projectId);
+    const seat = seats.find((one) => one.userId === userId);
+    if (seat !== undefined && seat.participantId !== participantId) {
+      return { isSeated: true, roles: [] };
+    }
+    const held = new Set(
+      seat === undefined ? [] : (await this.members.listRoles(tx, seat.id)).map((r) => r.roleKey),
+    );
+    const isHost = await this.members.isHostCompany(tx, participant.organisationId);
+    const roles = ROLE_IDS.filter(
+      (role) =>
+        !isCompanyOnlyRole(role) &&
+        !held.has(role) &&
+        roleFitsParty(role, { partyClass: participant.partyClass, isHost }),
+    );
+    return { isSeated: seat !== undefined, roles };
   }
 
   listMembers(context: ActorContext, projectId: string): Promise<ProjectMember[]> {

@@ -501,7 +501,7 @@ describe('the write rules', () => {
 
     expect(taken.statusCode, taken.body).toBe(403);
     expect(taken.json()).toMatchObject({
-      code: 'FORBIDDEN',
+      code: 'OWN_ROLE',
       detail: 'Nobody gives themselves a role. Ask another administrator, or appoint a colleague.',
     });
     expect(await rolesOf(own)).toEqual(['organisation_admin']);
