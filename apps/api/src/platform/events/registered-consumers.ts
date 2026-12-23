@@ -1,9 +1,12 @@
 import type { ModuleSwitches } from '@pm/contracts';
 import { drawingRegisterConsumers } from '../../modules/document-control/register/register-consumers.js';
+import { pinConsumers } from '../../modules/document-control/pins/pin-consumers.js';
 import { submittalConsumers } from '../../modules/document-control/submittals/submittal-consumers.js';
 import { notificationConsumers } from '../../modules/notification-sources.js';
 import type { DeferredDocumentJobs } from '../documents/jobs/deferred-document-jobs.js';
 import { documentConsumers } from '../documents/jobs/document-consumers.js';
+import { oneAtATime } from '../documents/overlay/one-at-a-time.js';
+import { createOverlayCompositor } from '../documents/overlay/sandbox.js';
 import type { DeferredDatabase } from '../database/deferred-database.js';
 import type { ConsumerDefinition } from './consumers/define-consumer.js';
 import type { EventLogger } from './observability/ports.js';
@@ -19,10 +22,13 @@ export function registeredConsumers(
   database: DeferredDatabase,
   documents: DeferredDocumentJobs,
 ): readonly ConsumerDefinition[] {
+  // One for every job that opens a file: each run may take 768 MiB, and the worker has room for one.
+  const compositor = oneAtATime(createOverlayCompositor());
   return [
     ...notificationConsumers(logger, switches, database),
-    ...documentConsumers(switches, documents),
+    ...documentConsumers(switches, documents, compositor),
     ...drawingRegisterConsumers(logger, switches, database),
+    ...pinConsumers(logger, switches, documents, compositor),
     ...submittalConsumers(logger, switches, database),
   ];
 }

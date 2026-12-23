@@ -43,3 +43,32 @@ export async function findRecordFiles(
     )
     .orderBy(desc(grtAttachments.createdAt), desc(grtAttachments.id));
 }
+
+/**
+ * Where one file that a person added is stored, for a job that reads it. Seen, like the rest, only
+ * with a grant on the record.
+ */
+export async function findStoredFile(
+  tx: TenantTransaction,
+  recordType: string,
+  recordId: string,
+  fileId: string,
+) {
+  const [found] = await tx
+    .select({
+      status: grtAttachments.status,
+      sha256: grtAttachments.sha256,
+      storageKey: grtAttachments.storageKey,
+      contentType: grtAttachments.declaredContentType,
+    })
+    .from(grtAttachments)
+    .where(
+      and(
+        eq(grtAttachments.id, fileId),
+        eq(grtAttachments.recordType, recordType),
+        eq(grtAttachments.recordId, recordId),
+        addedByPeople,
+      ),
+    );
+  return found;
+}

@@ -141,8 +141,10 @@ export class PinService {
     const { pin, record, placements } = await this.own(tx, caller, drawingId, pinId);
     assertRowVersionMatches(expectedRowVersion, pin.rowVersion);
     const here = placements.find((row) => row.revisionId === body.revisionId);
+    // Also when the measuring job carried it while the person was looking.
     const confirmed =
-      here?.status === 'needs_review' &&
+      here !== undefined &&
+      here.status !== 'placed' &&
       here.pageNo === body.page &&
       Math.abs(here.x - body.x) < 1e-6 &&
       Math.abs(here.y - body.y) < 1e-6;

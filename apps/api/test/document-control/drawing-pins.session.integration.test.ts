@@ -1,13 +1,20 @@
-import { randomUUID } from 'node:crypto';
-import type { Pin, PinPage } from '@pm/contracts';
+import { createHash, randomUUID } from 'node:crypto';
+import { drawingRevisionSharedV1, type Pin, type PinPage } from '@pm/contracts';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { RecordFileLinks } from '../../src/modules/attachments/record-file-links.js';
-import { carryPins } from '../../src/modules/document-control/pins/carry.js';
-import type { SheetSizes } from '../../src/modules/document-control/pins/sheet-sizes.js';
+import { measureSheetsConsumer } from '../../src/modules/document-control/pins/measure-sheets.consumer.js';
 import { DrawingService } from '../../src/modules/document-control/register/drawing.service.js';
 import { AuditWriter } from '../../src/platform/audit/audit-writer.js';
 import type { Database } from '../../src/platform/database/database.js';
+import {
+  OverlayError,
+  type OverlayErrorCode,
+} from '../../src/platform/documents/overlay/errors.js';
+import { systemClock } from '../../src/platform/events/clock.js';
+import { runConsumerDelivery } from '../../src/platform/events/consumers/run-consumer.js';
+import { signEnvelope } from '../../src/platform/events/envelope.js';
+import { InMemoryEventKeys } from '../../src/platform/events/testing/in-memory-key-port.js';
 import { RecordGrantService } from '../../src/platform/grants/record-grant.service.js';
 import { NumberingService } from '../../src/platform/numbering/numbering.service.js';
 import { InMemoryObjectStorage } from '../../src/platform/storage/index.js';
@@ -100,19 +107,41 @@ interface Sheet {
   readonly revisionId: string;
 }
 
-async function revise(drawingId: string): Promise<string> {
+interface Page {
+  readonly width: number;
+  readonly height: number;
+}
+
+const storage = new InMemoryObjectStorage();
+const keys = new InMemoryEventKeys();
+keys.rotateTo('k1');
+
+/** The stand-in for a PDF: its pages, as JSON. The compositor's own tests read real files. */
+async function revise(drawingId: string, pages: readonly Page[] = [A1]): Promise<string> {
   const response = await call('author', 'POST', `${API}/drawings/${drawingId}/revisions`, {
     body: { reasonForIssue: 'Issue' },
   });
   expect(response.statusCode, response.body).toBe(201);
   const { id } = response.json<{ id: string }>();
-  await storeDrawingFile(fixture.adminPool, {
-    tenantId: TENANT,
-    projectId: PROJECT,
-    userId: cast.author.userId,
-    orgId: cast.author.organisationId,
-    revisionId: id,
-  });
+  const bytes = new TextEncoder().encode(JSON.stringify({ id, pages }));
+  const fileId = await storeDrawingFile(
+    fixture.adminPool,
+    {
+      tenantId: TENANT,
+      projectId: PROJECT,
+      userId: cast.author.userId,
+      orgId: cast.author.organisationId,
+      revisionId: id,
+    },
+    'clean',
+    createHash('sha256').update(bytes).digest('hex'),
+  );
+  const stored = await run(`select storage_key from grt_attachments where id = $1`, [fileId]);
+  storage.simulateUpload(
+    (stored.rows[0] as { storage_key: string }).storage_key,
+    bytes,
+    'application/pdf',
+  );
   const shared = await call(
     'author',
     'POST',
@@ -123,8 +152,60 @@ async function revise(drawingId: string): Promise<string> {
   return id;
 }
 
+const A1 = { width: 2384, height: 1684 };
+const A0 = { width: 3370, height: 2384 };
+
+/** Delivers the measuring job of a shared revision, as the relay and the worker would. */
+async function measured(revisionId: string, refuse?: OverlayErrorCode) {
+  const found = await run(
+    `select * from outbox_event where event_type = $1 and aggregate_id = $2
+      order by occurred_at desc limit 1`,
+    [drawingRevisionSharedV1.type, revisionId],
+  );
+  const row = found.rows[0] as { id: string; payload: Record<string, unknown> };
+  const consumer = measureSheetsConsumer({
+    compositor: {
+      pageFrames: (bytes) =>
+        refuse === undefined
+          ? Promise.resolve(
+              (JSON.parse(new TextDecoder().decode(bytes)) as { pages: Page[] }).pages,
+            )
+          : Promise.reject(new OverlayError(refuse)),
+    },
+    storage,
+    maxSourceBytes: 1 << 20,
+    logger: createCapturingLogger().logger,
+  });
+  const envelope = await signEnvelope(
+    {
+      eventId: row.id,
+      eventType: drawingRevisionSharedV1.type,
+      consumer: consumer.name,
+      tenantId: TENANT,
+      projectId: PROJECT,
+      aggregateType: 'drawing_revision',
+      aggregateId: revisionId,
+      aggregateVersion: 1,
+      occurredAt: new Date().toISOString(),
+      correlationId: 'req-measure',
+      causationId: null,
+      traceparent: null,
+      tracestate: null,
+      actor: { type: 'user', id: cast.author.userId },
+      rulePackVersion: null,
+      payload: row.payload,
+    },
+    keys,
+  );
+  return runConsumerDelivery(
+    { database, keys, clock: systemClock, logger: createCapturingLogger().logger },
+    consumer,
+    envelope,
+  );
+}
+
 /** Publishing a shop drawing waits for a submittal, so the service is told it is approved. */
-async function publish(sheet: Sheet, sizes?: SheetSizes): Promise<void> {
+async function publish(sheet: Sheet): Promise<void> {
   const audit = new AuditWriter();
   const { logger } = createCapturingLogger();
   const service = new DrawingService(
@@ -134,7 +215,6 @@ async function publish(sheet: Sheet, sizes?: SheetSizes): Promise<void> {
     audit,
     new RecordFileLinks(new InMemoryObjectStorage(), 60),
     { isApproved: () => Promise.resolve(true) },
-    ...(sizes === undefined ? [] : [carryPins(sizes)]),
   );
   const caller = {
     tenantId: TENANT,
@@ -476,62 +556,117 @@ describe('placing and changing', () => {
 });
 
 describe('a new revision', () => {
-  const sizes = (width: (revisionId: string) => number): SheetSizes => ({
-    of: (_tx, revisionId) =>
-      Promise.resolve(new Map([[1, { width: width(revisionId), height: 1684 }]])),
-  });
-
-  it('asks a person when nobody measured the sheets, and takes the answer', async () => {
+  /** A published, measured drawing with one pin, and its next revision, shared. */
+  async function nextRevision(title: string, pages: readonly Page[] = [A1]) {
     const sheet = await publishedSheet();
-    const target = await pinned(sheet, 'Carry');
-    const next = { ...sheet, revisionId: await revise(sheet.drawingId) };
+    await measured(sheet.revisionId);
+    const target = await pinned(sheet, title);
+    const next = { ...sheet, revisionId: await revise(sheet.drawingId, pages) };
+    return { sheet, target, next };
+  }
+
+  const confirm = (next: Sheet, target: Pin, ifMatch: number) =>
+    call('main', 'PUT', `${API}/drawings/${next.drawingId}/pins/${target.id}/placement`, {
+      ifMatch,
+      body: { revisionId: next.revisionId, page: 1, x: target.x, y: target.y },
+    });
+
+  it('carries a pin at publish when both sheets were measured and agree', async () => {
+    const { sheet, target, next } = await nextRevision('Same');
+    expect(await measured(next.revisionId)).toBe('applied');
 
     await publish(next);
 
-    const [carried] = await pinsOf('main', next);
-    expect(carried).toMatchObject({ id: target.id, x: 0.42, y: 0.31, status: 'needs_review' });
+    expect(await pinsOf('main', next)).toMatchObject([
+      { id: target.id, x: 0.42, y: 0.31, status: 'carried' },
+    ]);
     expect(await pinsOf('outsider', next)).toEqual([]);
     // The revision before keeps its pin as it was.
     expect(await pinsOf('main', sheet)).toMatchObject([{ status: 'placed' }]);
-
-    const confirmed = await call(
-      'main',
-      'PUT',
-      `${API}/drawings/${sheet.drawingId}/pins/${target.id}/placement`,
-      { ifMatch: 1, body: { revisionId: next.revisionId, page: 1, x: 0.42, y: 0.31 } },
-    );
-    expect(confirmed.json()).toMatchObject({ status: 'carried', rowVersion: 2 });
   });
 
-  it('carries a pin when the sheet has the same size', async () => {
-    const sheet = await publishedSheet();
-    await pinned(sheet, 'Same');
-    const next = { ...sheet, revisionId: await revise(sheet.drawingId) };
+  it('settles a waiting pin when the measurement comes after the publish', async () => {
+    const { next } = await nextRevision('Late');
+    await publish(next);
+    expect(await pinsOf('main', next)).toMatchObject([{ status: 'needs_review' }]);
 
-    await publish(
-      next,
-      sizes(() => 2384),
-    );
+    await measured(next.revisionId);
 
     expect(await pinsOf('main', next)).toMatchObject([{ status: 'carried' }]);
   });
 
-  it('does not carry on a sheet of another size, and keeps waiting after that', async () => {
+  it('measures the revision in use too, when it was never measured', async () => {
     const sheet = await publishedSheet();
-    await pinned(sheet, 'Larger');
-    const larger = { ...sheet, revisionId: await revise(sheet.drawingId) };
-    await publish(
-      larger,
-      sizes((id) => (id === larger.revisionId ? 3370 : 2384)),
-    );
-    expect(await pinsOf('main', larger)).toMatchObject([{ status: 'needs_review' }]);
-    const third = { ...sheet, revisionId: await revise(sheet.drawingId) };
+    await pinned(sheet, 'Older than the job');
+    const next = { ...sheet, revisionId: await revise(sheet.drawingId) };
 
-    await publish(
-      third,
-      sizes(() => 3370),
-    );
+    await measured(next.revisionId);
+    await publish(next);
+
+    expect(await pinsOf('main', next)).toMatchObject([{ status: 'carried' }]);
+  });
+
+  it('asks a person when the file cannot be read, and takes the answer', async () => {
+    const { target, next } = await nextRevision('Broken');
+    expect(await measured(next.revisionId, 'SOURCE_UNREADABLE')).toBe('applied');
+    await publish(next);
+    expect(await pinsOf('main', next)).toMatchObject([{ status: 'needs_review' }]);
+
+    const confirmed = await confirm(next, target, 1);
+
+    expect(confirmed.json()).toMatchObject({ status: 'carried', rowVersion: 2 });
+  });
+
+  it('counts a confirmation as carried when the job was quicker than the person', async () => {
+    const { target, next } = await nextRevision('Raced');
+    await publish(next);
+    await measured(next.revisionId);
+
+    const confirmed = await confirm(next, target, 1);
+
+    expect(confirmed.json()).toMatchObject({ status: 'carried' });
+  });
+
+  it('leaves a pin that a person has moved as they put it', async () => {
+    const { target, next } = await nextRevision('Moved');
+    await publish(next);
+    await confirm(next, { ...target, x: 0.6 }, 1);
+
+    await measured(next.revisionId);
+
+    expect(await pinsOf('main', next)).toMatchObject([{ x: 0.6, status: 'placed' }]);
+  });
+
+  it('does not carry on a sheet of another size, and keeps waiting after that', async () => {
+    const { sheet, next } = await nextRevision('Larger', [A0]);
+    await measured(next.revisionId);
+    await publish(next);
+    expect(await pinsOf('main', next)).toMatchObject([{ status: 'needs_review' }]);
+    const third = { ...sheet, revisionId: await revise(sheet.drawingId, [A0]) };
+
+    // Published first, so it is the settling that must not take a waiting place as known.
+    await publish(third);
+    await measured(third.revisionId);
 
     expect(await pinsOf('main', third)).toMatchObject([{ status: 'needs_review' }]);
+  });
+
+  it('refuses a pin on a page the measured file does not have', async () => {
+    const sheet = await publishedSheet();
+    await measured(sheet.revisionId);
+
+    const response = await call('main', 'POST', `${API}/drawings/${sheet.drawingId}/pins`, {
+      body: { ...pinBody(sheet, await raise('Page two')), page: 2 },
+    });
+
+    expect(response.statusCode, response.body).toBe(422);
+  });
+
+  it('tries again when the measuring was interrupted', async () => {
+    const { next } = await nextRevision('Stopped');
+
+    await expect(measured(next.revisionId, 'INTERRUPTED')).rejects.toThrow();
+
+    expect(await measured(next.revisionId)).toBe('applied');
   });
 });

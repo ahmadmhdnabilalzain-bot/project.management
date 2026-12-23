@@ -142,3 +142,39 @@ export const drawingPinPlacements = pgTable(
     ...grtChildPolicies({ ...table, parentId: table.revisionId }, DRAWING_REVISION_RECORD_TYPE),
   ],
 ).enableRLS();
+
+/**
+ * The size of each page of a revision's file, as measured (class GRT, a part of the revision).
+ * Kept for the file's hash: a revision taken back and shared again with another file is measured
+ * again.
+ */
+export const drawingRevisionSheets = pgTable(
+  'drawing_revision_sheets',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: tenantIdColumn(),
+    projectId: uuid('project_id').notNull(),
+    revisionId: uuid('revision_id').notNull(),
+    fileSha256: text('file_sha256').notNull(),
+    pageNo: integer('page_no').notNull(),
+    /** Points, as the page is displayed. */
+    width: numeric('width', { precision: 10, scale: 2, mode: 'number' }).notNull(),
+    height: numeric('height', { precision: 10, scale: 2, mode: 'number' }).notNull(),
+  },
+  (table) => [
+    unique('drawing_revision_sheets_uq').on(
+      table.tenantId,
+      table.revisionId,
+      table.fileSha256,
+      table.pageNo,
+    ),
+    foreignKey({
+      name: 'drawing_revision_sheets_revision_fk',
+      columns: [table.tenantId, table.projectId, table.revisionId],
+      foreignColumns: [drawingRevisions.tenantId, drawingRevisions.projectId, drawingRevisions.id],
+    }).onDelete('restrict'),
+    check('drawing_revision_sheets_page', sql`${table.pageNo} between 1 and 2000`),
+    check('drawing_revision_sheets_size', sql`${table.width} > 0 and ${table.height} > 0`),
+    ...grtChildPolicies({ ...table, parentId: table.revisionId }, DRAWING_REVISION_RECORD_TYPE),
+  ],
+).enableRLS();

@@ -53,6 +53,30 @@ export function latestOfDrawing(tx: TenantTransaction, drawingId: string): Promi
     .orderBy(drawingPins.id, desc(drawingPinPlacements.placedAt));
 }
 
+/** Each live pin's placements on a drawing, newest first, as far as the caller holds them. */
+export function allOfDrawing(tx: TenantTransaction, drawingId: string): Promise<PlacedPin[]> {
+  return placed(tx)
+    .where(and(eq(drawingPins.drawingId, drawingId), isNull(drawingPins.removedAt)))
+    .orderBy(asc(drawingPins.id), desc(drawingPinPlacements.placedAt));
+}
+
+/** A place that waits for a person is taken as carried. One a person has answered stays. */
+export async function markCarried(
+  tx: TenantTransaction,
+  { pinId, revisionId }: PlacementRow,
+): Promise<void> {
+  await tx
+    .update(drawingPinPlacements)
+    .set({ status: 'carried' })
+    .where(
+      and(
+        eq(drawingPinPlacements.pinId, pinId),
+        eq(drawingPinPlacements.revisionId, revisionId),
+        eq(drawingPinPlacements.status, 'needs_review'),
+      ),
+    );
+}
+
 export async function lockPin(
   tx: TenantTransaction,
   drawingId: string,

@@ -29,10 +29,10 @@ import { SignatureHistory } from '../signatures/services/signature-history.js';
 import { SigningModule } from '../signatures/signing.module.js';
 import { PinSources, PinSourcesModule } from '../../platform/pins/pin-sources.js';
 import { MODULE_SWITCHES } from '../../platform/modules/module-switches.token.js';
-import { carryPins } from './pins/carry.js';
+import { pinHooks } from './pins/pin-hooks.js';
 import { PinController } from './pins/pins.controller.js';
 import { PinService } from './pins/pins.service.js';
-import { SHEET_SIZES, type SheetSizes, unmeasuredSheets } from './pins/sheet-sizes.js';
+import { SHEET_SIZES, type SheetSizes, recordedSheets } from './pins/sheet-sizes.js';
 import { drawingRevisionAttachments } from './register/drawing.attachments.js';
 import { DrawingController } from './register/drawing.controller.js';
 import { setDrawingResourceDatabase } from './register/drawing.resource.js';
@@ -88,7 +88,7 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
   ],
   providers: [
     { provide: DRAWING_APPROVAL, useValue: approvedSubmittalBehind },
-    { provide: SHEET_SIZES, useValue: unmeasuredSheets },
+    { provide: SHEET_SIZES, useValue: recordedSheets },
     {
       provide: PinService,
       inject: [PinSources, MODULE_SWITCHES, SHEET_SIZES, AuditWriter, CursorSigner],
@@ -109,6 +109,7 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
         RecordFileLinks,
         DRAWING_APPROVAL,
         SHEET_SIZES,
+        Outbox,
       ],
       useFactory: (
         database: Database,
@@ -117,6 +118,7 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
         links: RecordFileLinks,
         approval: DrawingApproval,
         sizes: SheetSizes,
+        outbox: Outbox,
       ) =>
         new DrawingService(
           database,
@@ -125,7 +127,7 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
           audit,
           links,
           approval,
-          carryPins(sizes),
+          pinHooks(sizes, outbox),
         ),
     },
     { provide: CLOCK, useValue: systemClock },

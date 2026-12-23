@@ -1,5 +1,5 @@
 -- Pins on drawings (U-05), design docs/design/drawing-pins.md.
--- Forward only. Rollback: DROP TABLE drawing_pin_placements, drawing_pins; ALTER TABLE
+-- Forward only. Rollback: DROP TABLE drawing_revision_sheets, drawing_pin_placements, drawing_pins; ALTER TABLE
 -- drawing_revisions DROP CONSTRAINT drawing_revisions_tenant_project_id_uq.
 ALTER TABLE "drawing_revisions" ADD CONSTRAINT "drawing_revisions_tenant_project_id_uq" UNIQUE("tenant_id","project_id","id");
 --> statement-breakpoint
@@ -114,3 +114,59 @@ GRANT SELECT, INSERT ON "drawing_pins", "drawing_pin_placements" TO "pm_app";
 GRANT UPDATE ("removed_at", "removed_by", "row_version") ON "drawing_pins" TO "pm_app";
 --> statement-breakpoint
 GRANT UPDATE ("page_no", "x", "y", "status", "placed_by", "placed_at") ON "drawing_pin_placements" TO "pm_app";
+--> statement-breakpoint
+CREATE TABLE "drawing_revision_sheets" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"tenant_id" uuid NOT NULL,
+	"project_id" uuid NOT NULL,
+	"revision_id" uuid NOT NULL,
+	"file_sha256" text NOT NULL,
+	"page_no" integer NOT NULL,
+	"width" numeric(10, 2) NOT NULL,
+	"height" numeric(10, 2) NOT NULL,
+	CONSTRAINT "drawing_revision_sheets_uq" UNIQUE("tenant_id","revision_id","file_sha256","page_no"),
+	CONSTRAINT "drawing_revision_sheets_page" CHECK ("drawing_revision_sheets"."page_no" between 1 and 2000),
+	CONSTRAINT "drawing_revision_sheets_size" CHECK ("drawing_revision_sheets"."width" > 0 and "drawing_revision_sheets"."height" > 0)
+);
+--> statement-breakpoint
+ALTER TABLE "drawing_revision_sheets" ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "drawing_revision_sheets" ADD CONSTRAINT "drawing_revision_sheets_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "drawing_revision_sheets" ADD CONSTRAINT "drawing_revision_sheets_revision_fk" FOREIGN KEY ("tenant_id","project_id","revision_id") REFERENCES "public"."drawing_revisions"("tenant_id","project_id","id") ON DELETE restrict ON UPDATE no action;
+--> statement-breakpoint
+CREATE POLICY "tenant_project_scope" ON "drawing_revision_sheets" AS PERMISSIVE FOR ALL TO "pm_app" USING ("drawing_revision_sheets"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "drawing_revision_sheets"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("drawing_revision_sheets"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "drawing_revision_sheets"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
+--> statement-breakpoint
+CREATE POLICY "grt_record_grant" ON "drawing_revision_sheets" AS RESTRICTIVE FOR ALL TO "pm_app" USING ("drawing_revision_sheets"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
+    and "drawing_revision_sheets"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid
+    and exists (
+      select 1 from "record_party_grant"
+      where "record_party_grant"."tenant_id" = "drawing_revision_sheets"."tenant_id"
+        and "record_party_grant"."project_id" = "drawing_revision_sheets"."project_id"
+        and "record_party_grant"."record_type" = 'drawing_revision'
+        and "record_party_grant"."record_id" = "drawing_revision_sheets"."revision_id"
+        and "record_party_grant"."org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid
+    )) WITH CHECK ("drawing_revision_sheets"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
+    and "drawing_revision_sheets"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid
+    and exists (
+      select 1 from "record_party_grant"
+      where "record_party_grant"."tenant_id" = "drawing_revision_sheets"."tenant_id"
+        and "record_party_grant"."project_id" = "drawing_revision_sheets"."project_id"
+        and "record_party_grant"."record_type" = 'drawing_revision'
+        and "record_party_grant"."record_id" = "drawing_revision_sheets"."revision_id"
+        and "record_party_grant"."org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid
+    ));
+--> statement-breakpoint
+CREATE POLICY "grt_writer_insert" ON "drawing_revision_sheets" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ((select public.grt_caller_may_write()));
+--> statement-breakpoint
+CREATE POLICY "grt_writer_update" ON "drawing_revision_sheets" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING (true) WITH CHECK ((select public.grt_caller_may_write()));
+--> statement-breakpoint
+CREATE POLICY "grt_writer_delete" ON "drawing_revision_sheets" AS RESTRICTIVE FOR DELETE TO "pm_app" USING ((select public.grt_caller_may_write()));
+--> statement-breakpoint
+ALTER TABLE "drawing_revision_sheets" FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+-- A page size is a part of its revision: no row without a grant on it, and it never moves.
+SELECT public.grt_declare_child_table('drawing_revision_sheets'::regclass, 'drawing_revision', 'revision_id');
+--> statement-breakpoint
+-- What was measured is never rewritten: another file has another hash.
+GRANT SELECT, INSERT ON "drawing_revision_sheets" TO "pm_app";

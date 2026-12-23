@@ -150,6 +150,7 @@ export {
 export {
   drawingPinPlacements,
   drawingPins,
+  drawingRevisionSheets,
 } from '../../../modules/document-control/pins/pins.schema.js';
 export {
   RESPONSIBILITY_KINDS,

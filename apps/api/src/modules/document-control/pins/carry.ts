@@ -10,6 +10,22 @@ export interface Published {
   readonly userId: string;
 }
 
+export interface Shared {
+  readonly tenantId: string;
+  readonly projectId: string;
+  readonly orgId: string;
+  readonly drawingId: string;
+  readonly revisionId: string;
+  readonly userId: string;
+}
+
+/** What the register tells the pins, inside its own transaction. */
+export interface PinHooks {
+  /** A revision's file is fixed: its sheets can be measured. */
+  shared(tx: TenantTransaction, shared: Shared): Promise<void>;
+  published: CarryPins;
+}
+
 /**
  * Gives every live pin of a drawing its place on the revision just published (R-33). Runs in the
  * publish transaction, as the originating company, which holds every revision of its drawing.
@@ -49,4 +65,28 @@ export function carryPins(sizes: SheetSizes): CarryPins {
       }),
     );
   };
+}
+
+/**
+ * After sheets were measured: a pin that waited only because a size was unknown is carried. It
+ * stays waiting where the sizes differ, where a person has answered, and where the place before it
+ * was itself waiting.
+ */
+export async function settleCarried(
+  tx: TenantTransaction,
+  sizes: SheetSizes,
+  drawingId: string,
+): Promise<void> {
+  const rows = await repository.allOfDrawing(tx, drawingId);
+  for (const [at, { placement }] of rows.entries()) {
+    const newest = rows[at - 1]?.placement.pinId !== placement.pinId;
+    const before = rows[at + 1]?.placement;
+    if (!newest || placement.status !== 'needs_review') continue;
+    if (before?.pinId !== placement.pinId || before.status === 'needs_review') continue;
+    const was = (await sizes.of(tx, before.revisionId)).get(before.pageNo);
+    const is = (await sizes.of(tx, placement.revisionId)).get(placement.pageNo);
+    if (before.pageNo === placement.pageNo && sameSheet(was, is)) {
+      await repository.markCarried(tx, placement);
+    }
+  }
 }
