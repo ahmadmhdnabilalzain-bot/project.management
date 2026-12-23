@@ -262,11 +262,12 @@ def substation(revision: str):
 
 def mdb(revision: str):
     sheet = start()
-    v = sheet.view(20, (30, 310, 380, 260), (3100, 1150))
+    v = sheet.view(20, (30, 310, 390, 260), (3500, 1150))
     cubicles = (("INCOMER", 800, ["ACB 1600 A"]), ("BUSBAR RISER", 600, ["F1 1000 A"]),
                 ("OUTGOING 1", 700, ["F2 160 A", "F3 160 A", "F4 63 A", "F5 63 A"]),
                 ("OUTGOING 2", 700, ["F6 630 A", "F8 400 A spare"]),
-                ("CAPACITORS", 1200, ["F7 250 A", "125 kVAr", "5 x 25 kVAr"]))
+                ("CAPACITORS", 1200, ["F7 250 A", "125 kVAr", "5 x 25 kVAr"]),
+                ("ATS / EMDB", 800, ["ATS 630 A", "EMDB ways E1-E7"]))
     x = 0
     for name, width, items in cubicles:
         v.rect(x, 0, x + width, 2200, "E-CONT", 50)

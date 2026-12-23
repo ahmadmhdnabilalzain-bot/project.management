@@ -24,7 +24,7 @@ def _pipe_size(flow):
 
 def extract(revision: str):
     sheet = start()
-    v = plan(sheet, "TOILET AND KITCHEN EXTRACT, FRESH AIR - TYPICAL FLOOR")
+    v = plan(sheet, "TOILET AND KITCHEN EXTRACT, FRESH AIR - TYPICAL FLOOR", furniture=True)
 
     def duct(a, z, width):
         if a[0] == z[0]:
@@ -58,7 +58,7 @@ def extract(revision: str):
         ("EXTRACT FAN, ROOF", "DUTY", "SERVES", "CONTROL"),
         ("EF-1 toilets, lines 01-04", "1000 L/s", "40 bathrooms", "Continuous"),
         ("EF-2 toilets, lines 05-08", "1000 L/s", "40 bathrooms", "Continuous"),
-        ("EF-3 amenity toilets", "220 L/s", "Level 5 core", "Time clock"),
+        ("EF-3 amenity toilets", "2200 L/s", "Cores, L1-L10", "Time clock"),
         ("FAHU-1 fresh air unit", "800 L/s", "Corridors L1-L10", "Time clock"),
     ], row_h=7, size=2.1, title="FANS")
     c.table((250, 190), (100, 40), [
@@ -311,8 +311,10 @@ def wet_riser(revision: str):
         y = ys[name] + 28
         c.line((520, y), (600, y), "M-PIPE-CHWR")
         valve(c, (532, y))
-        box(c, 552, y, 18, 8, "FS", layer="M-EQPM", size=1.8)
+        box(c, 556, y, 26, 8, "ZCV + FS", layer="M-EQPM", size=1.6)
         c.text((602, y), f"zone {name}", 1.8)
+    valve(c, (520, ys["B1"] + 20), vertical=True)
+    c.text((524, ys["B1"] + 20), "ALARM VALVE SET", 1.8)
     c.line((110, ys["B1"] + 14), (520, ys["B1"] + 14), "M-PIPE-CHWS", 80)
     tank(c, 60, ys["B1"] + 24, 110, ys["B1"] + 62, "FIRE TANK", f"{loads.fire_tank_m3():.0f} m3")
     c.line((80, ys["B1"] + 24), (80, ys["B1"] + 14), "M-PIPE-CHWS")
@@ -349,7 +351,7 @@ def fire_pumps(revision: str):
     length, width, depth = loads.FIRE_TANK_MM
     pumps_x, tank_x = 9000, 9400  # the pump room, the tank wall, then the tank
     right = tank_x + length
-    v = sheet.view(50, (30, 190, 450, 385), (10700, 3000))
+    v = sheet.view(50, (30, 190, 450, 385), (10300, 3000))
     wall(v, -200, -200, right + 200, 0)
     wall(v, -200, 0, 0, width)
     wall(v, -200, width, 800, width + 200)
@@ -374,7 +376,7 @@ def fire_pumps(revision: str):
         for x in (5600, 6200):
             v.pline([(x - 130, y + 300), (x - 130, y + 500), (x + 130, y + 300), (x + 130, y + 500)], "M-EQPM", True)
     v.line((900, 1000), (900, 4600), "M-PIPE-CHWS", 100)
-    v.text((750, 2800), "DISCHARGE HEADER DN150", 1.9, "MC", 90)
+    v.text((620, 2800), "DISCHARGE HEADER DN150", 1.9, "MC", 90)
     v.line((8300, 1000), (8300, 4600), "M-PIPE-CHWS", 100)
     v.line((8300, 1000), (tank_x, 1000), "M-PIPE-CHWS", 100)
     v.text((8150, 2000), "SUCTION DN200", 1.9, "MC", 90)

@@ -207,12 +207,26 @@ def pump_room(revision: str):
     for i, y in enumerate((1000, 2500)):
         v.rect(7600, y, 9000, y + 700, "M-EQPM", 50)
         v.circle((8000, y + 350), 260, "M-EQPM")
-        v.text((8900, y + 350), f"TP-{i + 1}", 2.2, "MC", bold=True)
-        v.line((6100, y + 350), (7600, y + 350), CW)
+        v.text((8300, y + 900), f"TP-{i + 1}", 2.2, "MC", bold=True)
+        v.line((6600, y + 350), (7600, y + 350), CW)
         v.line((9000, y + 350), (9600, y + 350), CW)
-        for x in (6600, 7100):
+        for x in (6900, 7300):
             v.pline([(x - 120, y + 260), (x - 120, y + 440), (x + 120, y + 260), (x + 120, y + 440)], "M-EQPM", True)
     v.line((9600, 1350), (9600, 6000), CW)
+    # suction: one header, fed by each cell through its own valve
+    v.line((6600, 150), (6600, 2850), CW, 100)
+    v.text((6450, 2100), "SUCTION HEADER DN100", 1.9, "MC", 90)
+    v.pline([(1700, 300), (1700, 150), (6600, 150)], CW)
+    v.line((6100, 800), (6600, 800), CW)
+    for x, y in ((2100, 150), (6350, 800)):
+        v.pline([(x - 120, y - 90), (x - 120, y + 90), (x + 120, y - 90), (x + 120, y + 90)], "M-EQPM", True)
+    # supply from the meter, to a float valve in each cell
+    v.pline([(1900, 7000), (1900, 4800)], CW)
+    v.pline([(1900, 5200), (4700, 5200), (4700, 4800)], CW)
+    for x in (1900, 4700):
+        v.circle((x, 4650), 130, "M-EQPM")
+    v.text((2050, 6600), "INCOMING SUPPLY DN50", 1.9)
+    v.text((3300, 5350), "FLOAT VALVE IN EACH CELL", 1.8, "MC")
     v.text((9750, 4300), "TO ROOF TANK DN65", 1.9, "MC", 90)
     v.rect(7600, 5300, 9000, 5900, "E-CONT", 50)
     v.text((8300, 5600), "CONTROL PANEL", 1.9, "MC")
