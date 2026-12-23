@@ -1,7 +1,8 @@
 # PDF overlay compositor
 
 Makes the canonical copy of an uploaded PDF, and lays overlay pages (the markup and stamps of
-M02-3a, printed by the renderer of ADR-0017) over it. Nothing calls it yet; the jobs of M02-3a will
+M02-3a, printed by the renderer of ADR-0017) over it. The canonical copy job of the worker calls it for the
+copy. Nothing lays an overlay on a copy yet
 (`docs/design/markup-and-stamps.md` §3a).
 
 ![Rotated and cropped pages with the overlay where it was asked for](../../../../../../docs/design/pdf-overlay/rotated-and-cropped-pages.png)
@@ -75,12 +76,13 @@ M02-3a, printed by the renderer of ADR-0017) over it. Nothing calls it yet; the 
 
 ## Processes
 
-The API process starts both, one after the other, so neither needs the right to start the other.
+The process that runs the job (the worker) starts both, one after the other, so neither needs the
+right to start the other.
 
-| Process | Environment | Reach                                                        | Limits                                                              |
-| ------- | ----------- | ------------------------------------------------------------ | ------------------------------------------------------------------- |
-| qpdf    | empty       | What the API's user can reach: it is not sandboxed further.  | Deadline; address space, output of 256 MiB, CPU seconds (`prlimit`) |
-| Node    | empty       | Node's permission model: its own code to read, nothing else. | Deadline (parent and own thread); resident memory                   |
+| Process | Environment | Reach                                                          | Limits                                                              |
+| ------- | ----------- | -------------------------------------------------------------- | ------------------------------------------------------------------- |
+| qpdf    | empty       | What the worker's user can reach: it is not sandboxed further. | Deadline; address space, output of 256 MiB, CPU seconds (`prlimit`) |
+| Node    | empty       | Node's permission model: its own code to read, nothing else.   | Deadline (parent and own thread); resident memory                   |
 
 Defaults: 30 s and 768 MiB for each. qpdf works in a new folder under the temporary directory,
 removed afterwards; it needs that directory writable (the chart mounts `/tmp`). Folders that a killed

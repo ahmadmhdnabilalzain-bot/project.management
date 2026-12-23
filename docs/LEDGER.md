@@ -830,3 +830,37 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
 - **Interpretation:** confirms L-067. The leader keeps the handover and the chat history up to date every 30 minutes while it works. A second scheduled reminder now runs half an hour after the first, because one reminder can run only once an hour.
 - **Enforced in:** `docs/HANDOVER.md` (Active work).
 - **Status:** active
+
+### L-070 — 2026-12-23 — A free database and server project for the demo
+
+- **Source:** chat, session `session_01MHFn2pmJyvNikjPxyrMQCK`
+- **Verbatim:**
+
+  > And btw you are connected to supabase so you can create a free project for this app
+  >
+  > The same applies for render
+
+- **Interpretation:** the leader may create a project for this app in the connected Supabase and Render accounts, as long as it is free. Anything that costs money is still asked first, with the amount. Only synthetic data goes there (L-008, L-031). Projects of the owner's other apps in those accounts are never touched.
+- **Enforced in:** `docs/HANDOVER.md` (Active work).
+- **Status:** active
+
+### L-071 — 2026-12-23 — UAE regulation reference from the owner
+
+- **Source:** chat, session `session_01MHFn2pmJyvNikjPxyrMQCK`, with eight files: one for each emirate, and draft letters that ask the authorities for missing documents
+- **Verbatim:** "and here are the regulations i was able to get for UAE. not perfect 100% but good enough for testing."
+- **Interpretation:**
+  - The files are the source for the rule data of the test and demo installations: approvals, inspections, dates and limits, and the first checks of the AI hints. They also close open facts of our own research where an entry was read on an official source.
+  - An entry keeps its ID, source link and confidence. Something the files do not hold is "not found", never "no such rule".
+  - They are not good enough for a real client: a rule is checked at its source before a client's installation relies on it.
+  - The files themselves stay out of this public repository until the owner decides; only the facts the product uses go in, each with its source.
+  - The letters are drafts. Nobody but the owner sends them.
+- **Enforced in:** `docs/HANDOVER.md` (Active work); the rule data that follows.
+- **Status:** active
+
+### L-072 — 2026-12-23 — The regulation files may be public
+
+- **Source:** chat, session `session_01MHFn2pmJyvNikjPxyrMQCK`, answer to the question whether the regulation files may go into the repository while it is public
+- **Verbatim:** "Yea they can go in public"
+- **Interpretation:** the eight files of L-071 go into this repository. This replaces the line of L-071 that kept them out. The rest of L-071 holds: good enough for testing, checked at the source before a client relies on it, and the letters are sent by nobody but the owner.
+- **Enforced in:** `docs/product/source/regulations/`.
+- **Status:** active

@@ -14,14 +14,13 @@
   },
   "nav": {
     "label": "Main navigation",
-    "dashboard": "Dashboard",
     "status": "System status",
-    "modulesSoon": "Project modules will appear here.",
     "home": "Home",
     "toggle": "Collapsible navigation",
     "documentControl": "Drawings",
     "quality": "Quality",
-    "open": "Menu"
+    "open": "Menu",
+    "submittals": "Submittals"
   },
   "projects": {
     "none": "No project selected",
@@ -45,7 +44,8 @@
   },
   "section": {
     "documentControl": "Drawings and their revisions.",
-    "quality": "Inspection requests and their results."
+    "quality": "Inspection requests and their results.",
+    "submittals": "Materials and shop drawings sent for review."
   },
   "partyType": {
     "developer": "Developer",

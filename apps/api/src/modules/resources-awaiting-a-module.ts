@@ -119,12 +119,10 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   review_action
   rfq
   risk
-  role
   rulepack
   schedule
   search
   shipment
-  signature
   site_certified_item
   site_stock
   soil_investigation

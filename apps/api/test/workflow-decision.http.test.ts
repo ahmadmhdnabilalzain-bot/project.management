@@ -233,7 +233,7 @@ describe('POST a step decision', () => {
     expect(fresh.statusCode).toBe(404);
   });
 
-  it('answers 503 to a signature id while no signature verifier is connected', async () => {
+  it('takes no signature id from a client: only the server makes a signature', async () => {
     principal = reviewer;
     const open = await openStep();
 
@@ -242,7 +242,7 @@ describe('POST a step decision', () => {
       signatureEventId: randomUUID(),
     });
 
-    expect(response.statusCode).toBe(503);
+    expect(response.statusCode).toBe(400);
   });
 
   it('answers 409 for a version that is no longer current', async () => {

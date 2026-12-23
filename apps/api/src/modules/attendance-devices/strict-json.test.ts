@@ -70,3 +70,22 @@ describe('parseStrictJson: refuses what would let two readers see two messages',
     expect(parse('{"seq":9007199254740991}')).toEqual({ seq: 9007199254740991 });
   });
 });
+
+describe('parseStrictJson: refuses a number that a double cannot hold exactly', () => {
+  it.each([
+    ['an unsafe integer written with a fraction', '{"seq":9007199254740993.0}'],
+    ['an unsafe integer written with an exponent', '{"seq":9.007199254740993e15}'],
+    ['a fraction that rounds to one', '{"seq":1.0000000000000001}'],
+    ['a value that underflows to zero', '{"seq":1e-400}'],
+    ['a long run of digits', `{"seq":1.${'0'.repeat(20_000)}1}`],
+  ])('refuses %s', (_label, text) => {
+    expect(() => parse(text)).toThrow(StrictJsonError);
+  });
+
+  it.each(['1.0', '1.50', '-0', '-0.0', '0e9999', '0.1', '1e2', '12.5e-1', '1E+300'])(
+    'reads %s as JSON.parse does',
+    (text) => {
+      expect(parse(text)).toBe(JSON.parse(text));
+    },
+  );
+});

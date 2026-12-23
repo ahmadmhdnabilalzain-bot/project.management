@@ -167,6 +167,13 @@ Call with a dict: root, component, constraints. */}}
 {{- end }}
 {{- end -}}
 
+{{- define "pm.objectStorageTransportEnv" -}}
+{{- if (.Values.objectStorage).allowPlaintext }}
+- name: S3_ALLOW_PLAINTEXT
+  value: "true"
+{{- end }}
+{{- end -}}
+
 {{- define "pm.valkeyTransportEnv" -}}
 {{- if (.Values.valkey).allowPlaintext }}
 - name: VALKEY_ALLOW_PLAINTEXT

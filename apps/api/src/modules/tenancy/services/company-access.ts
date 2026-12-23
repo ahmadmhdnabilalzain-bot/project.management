@@ -19,6 +19,7 @@ import type {
   CompanyRow,
 } from '../repositories/company-people.repository.js';
 import type { UserRepository } from '../repositories/user.repository.js';
+import type { StaffRoleRemoval } from './staff-role-removal.js';
 
 /** Who is acting: always the session's, never the request's. */
 export interface PeopleActor {
@@ -75,6 +76,7 @@ export async function requireMayRemove(
 export interface AccessWriters {
   readonly people: CompanyPeopleRepository;
   readonly users: UserRepository;
+  readonly staffRoles: StaffRoleRemoval;
   readonly audit: AuditWriter;
   readonly logger: Pick<PinoLogger, 'info'>;
 }
@@ -84,20 +86,21 @@ export async function recordAccessChange(
   tx: TenantTransaction,
   actor: PeopleActor,
   change: {
-    readonly action: 'invitation.withdrawn' | 'membership.removed';
-    readonly recordType: 'user_invitation' | 'membership';
+    readonly action: 'invitation.withdrawn' | 'membership.removed' | 'project_member.ended';
+    readonly recordType: 'user_invitation' | 'membership' | 'project_member';
     readonly recordId: string;
-    readonly userId: string;
+    /** Ids and role keys: who, in which company, and what they held. */
+    readonly after: Readonly<Record<string, unknown>>;
   },
 ): Promise<void> {
-  const { action, recordType, recordId, userId } = change;
+  const { action, recordType, recordId, after } = change;
   await audit.record(tx, {
     actorType: 'user',
     actorId: actor.userId,
     action,
     recordType,
     recordId,
-    after: { userId },
+    after,
   });
   logger.info(
     { tenantId: actor.tenantId, actorUserId: actor.userId, recordId, action },
@@ -105,7 +108,10 @@ export async function recordAccessChange(
   );
 }
 
-/** Ends a membership. With no company left the person leaves the installation, login included. */
+/**
+ * Ends a membership, with the person's seats through the company and their staff roles in it.
+ * With no company left the person leaves the installation, login included.
+ */
 export async function endMember(
   writers: AccessWriters,
   tx: TenantTransaction,
@@ -116,8 +122,20 @@ export async function endMember(
     readonly userId: string;
   },
 ): Promise<void> {
-  const { people, users } = writers;
+  const { people, users, staffRoles } = writers;
   const { companyId, membershipId, userId } = member;
+  const companyRoles = await people.roles(tx, membershipId);
+  for (const seat of await people.seatsOf(tx, userId, companyId)) {
+    await people.endSeat(tx, seat.projectMemberId, actor.userId);
+    await recordAccessChange(writers, tx, actor, {
+      action: 'project_member.ended',
+      recordType: 'project_member',
+      recordId: seat.projectMemberId,
+      after: { userId, organisationId: companyId, projectId: seat.projectId },
+    });
+  }
+  const context = { tenantId: actor.tenantId, actorUserId: actor.userId };
+  await staffRoles.removeOfMembership(tx, context, membershipId, userId);
   await people.endMembership(tx, membershipId, actor.userId);
   if (!(await people.isMemberElsewhere(tx, userId, companyId))) {
     const current = await users.findUserById(tx, userId);
@@ -128,7 +146,7 @@ export async function endMember(
     action: 'membership.removed',
     recordType: 'membership',
     recordId: membershipId,
-    userId,
+    after: { userId, organisationId: companyId, companyRoles },
   });
 }
 

@@ -3,6 +3,7 @@ import type { RouteContract } from '@pm/contracts';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { type AppConfig, APP_CONFIG } from '../../config/index.js';
 import {
+  AllowedWhileSuspended,
   CompanyRoute,
   getRequestPrincipal,
   type PrincipalRequest,
@@ -184,6 +185,7 @@ export class CompanyController {
 
   @Route(withdrawInvitationRoute)
   @CompanyRoute()
+  @AllowedWhileSuspended()
   @RequirePermission('invitation:revoke', namedCompanyResource)
   async withdraw(
     @Req() request: FastifyRequest,
@@ -210,6 +212,7 @@ export class CompanyController {
 
   @Route(removeMemberRoute)
   @CompanyRoute()
+  @AllowedWhileSuspended()
   @RequirePermission('user:suspend', namedCompanyResource)
   async remove(
     @Req() request: FastifyRequest,

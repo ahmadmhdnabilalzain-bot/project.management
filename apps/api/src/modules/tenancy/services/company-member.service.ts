@@ -20,6 +20,8 @@ import {
   requireCompany,
   requireMayRemove,
 } from './company-access.js';
+import { OpenReviewSteps } from './open-review-steps.js';
+import { StaffRoleRemoval } from './staff-role-removal.js';
 
 const MEMBERS = cursorList('companies-members', 'membershipId');
 
@@ -30,6 +32,8 @@ export class CompanyMemberService {
     @Inject(CompanyPeopleRepository) readonly people: CompanyPeopleRepository,
     @Inject(UserRepository) readonly users: UserRepository,
     @Inject(AuditWriter) readonly audit: AuditWriter,
+    @Inject(StaffRoleRemoval) readonly staffRoles: StaffRoleRemoval,
+    @Inject(OpenReviewSteps) private readonly openSteps: OpenReviewSteps,
     @Inject(CursorSigner) readonly cursors: CursorSigner,
     @InjectPinoLogger(CompanyMemberService.name) readonly logger: PinoLogger,
   ) {}
@@ -58,6 +62,8 @@ export class CompanyMemberService {
   }
 
   async removeMember(actor: PeopleActor, companyId: string, membershipId: string): Promise<void> {
+    // Read in the scope of each project first; a step only this person can act on would be stuck.
+    await this.openSteps.requireNoneHeldAlone(actor.tenantId, companyId, membershipId);
     await this.database.withTenant(actor.tenantId, async (tx) => {
       await lockMembers(tx, companyId);
       await requireCompany(this.people, tx, companyId);

@@ -22,7 +22,8 @@ import { tenants } from '../database/schema/tenants.js';
  * producer inserts a row in the same transaction as its business change; the
  * relay (role `pm_relay`) publishes it to BullMQ.
  *
- * Access: `pm_app` may only INSERT, for the bound tenant. `pm_relay` reads and
+ * Access: `pm_app` may only INSERT, for the bound tenant. `pm_relay` deletes rows
+ * published more than 3 days ago (retention), reads and
  * leases every tenant's rows through explicit role-targeted policies on this
  * table alone. The grants live in the migration SQL, next to the role setup.
  */
@@ -115,6 +116,12 @@ export const outboxEvent = pgTable(
       to: 'pm_relay',
       using: sql`true`,
       withCheck: sql`true`,
+    }),
+    // Retention (ADR-0013 D7): the floor of 3 days holds whatever the relay is configured with.
+    pgPolicy('relay_purge', {
+      for: 'delete',
+      to: 'pm_relay',
+      using: sql`${table.publishedAt} is not null and ${table.publishedAt} < now() - interval '3 days'`,
     }),
   ],
 ).enableRLS();

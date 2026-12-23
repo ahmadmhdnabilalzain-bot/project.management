@@ -68,7 +68,8 @@ describe('requestDownload', () => {
     expect(link.filename).toBe('Site plan.pdf');
     expect(presign).toHaveBeenCalledWith({
       key: confirmed.storageKey,
-      expiresInSeconds: 300,
+      // The configured lifetime is 300 seconds; a link that reads a file gets a minute.
+      expiresInSeconds: 60,
       contentDisposition: expect.stringMatching(
         /^attachment; filename="Site plan\.pdf"/,
       ) as unknown,

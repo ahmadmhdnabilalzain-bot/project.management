@@ -204,13 +204,8 @@ describe('guards of a step', () => {
     const columns = granted.map((row) => row.column_name);
 
     expect(columns).toContain('status');
-    for (const fixed of [
-      'title_en',
-      'description',
-      'blocking_org_id',
-      'location_id',
-      'discipline',
-    ]) {
+    // `blocking_org_id` is written by a reassignment alone.
+    for (const fixed of ['title_en', 'description', 'location_id', 'discipline']) {
       expect(columns).not.toContain(fixed);
     }
   });

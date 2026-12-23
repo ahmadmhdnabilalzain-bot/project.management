@@ -1,5 +1,8 @@
 import { type SQL, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { CompanyPeopleRepository } from '../src/modules/tenancy/repositories/company-people.repository.js';
+import { CompanyRoleRepository } from '../src/modules/tenancy/repositories/company-role.repository.js';
+import type { TenantTransaction } from '../src/platform/database/tenant-transaction.js';
 import {
   A,
   B,
@@ -29,6 +32,11 @@ const owned = (value: boolean, organisationId = A.organisation) =>
 
 // Run in order: each step builds on the company of the one before.
 describe('company roles in the database (RULINGS 15)', () => {
+  it('takes the two staff roles, in any company (RULINGS 29)', async () => {
+    await expect(grant('hr_officer')).resolves.toBeDefined();
+    await expect(grant('timekeeper_hr')).resolves.toBeDefined();
+  });
+
   it('holds a closed list of role keys', async () => {
     await expect(grant('site_engineer')).rejects.toMatchObject({
       constraint: 'organisation_member_roles_role_key_valid',
@@ -103,10 +111,56 @@ describe('company roles in the database (RULINGS 15)', () => {
     },
   );
 
+  it('still takes a staff role on a project seat, which fails on the seat alone', async () => {
+    await expect(
+      asApp(sql`insert into project_member_roles (tenant_id, project_member_id, role_key)
+                values (${TENANT_A}, gen_random_uuid(), 'hr_officer')`),
+    ).rejects.toMatchObject(refused('project_member_roles_member_fk'));
+  });
+
   it('refuses a company role as a role of a project seat', async () => {
     await expect(
       asApp(sql`insert into project_member_roles (tenant_id, project_member_id, role_key)
                 values (${TENANT_A}, gen_random_uuid(), 'tenant_admin')`),
     ).rejects.toMatchObject(refused('project_member_roles_not_company_role'));
+  });
+});
+
+describe('two companies of one tenant', () => {
+  const repository = new CompanyRoleRepository();
+  const other = '7a000000-0000-4000-8000-000000000002';
+  const theirs = '7a000000-0000-4000-8000-000000000003';
+  const inTenant = <T>(work: (tx: TenantTransaction) => Promise<T>) =>
+    fixture.database.withTenant(TENANT_A, work);
+
+  beforeAll(async () => {
+    await admin(
+      `insert into organisations (id, tenant_id, legal_name_en, party_types) values ($1, $2, 'Rival', '{main_contractor}')`,
+      [other, TENANT_A],
+    );
+    await admin(
+      `insert into memberships (id, tenant_id, user_id, organisation_id)
+       select $1, tenant_id, user_id, $2 from memberships where id = $3`,
+      [theirs, other, A.membership],
+    );
+  });
+
+  it('are never read through each other', async () => {
+    const listed = await inTenant((tx) =>
+      new CompanyPeopleRepository().members(tx, A.organisation, { after: undefined, limit: 100 }),
+    );
+    const locked = await inTenant((tx) => repository.lock(tx, A.organisation, theirs));
+
+    expect(listed.map((row) => row.membershipId)).not.toContain(theirs);
+    expect(locked).toBeUndefined();
+    expect(await inTenant((tx) => repository.lock(tx, other, theirs))).toBeDefined();
+  });
+
+  it('see nothing of another tenant', async () => {
+    const rows = await inTenant((tx) => repository.rolesOf(tx, [B.membership]));
+    const found = await inTenant((tx) => repository.lock(tx, B.organisation, B.membership));
+
+    expect(rows).toEqual([]);
+    expect(found).toBeUndefined();
   });
 });

@@ -542,7 +542,7 @@ class RepositoryRuleTests(unittest.TestCase):
             self.assertEqual(len(builds), 1, name)
             self.assertEqual(builds[0]["env"]["APP_COMMIT"], "${{ github.sha }}", name)
 
-    def test_a_stage_that_upgrades_packages_is_never_taken_from_the_cache(self):
+    def test_a_stage_that_installs_packages_is_never_taken_from_the_cache(self):
         bake = (ROOT / "scripts" / "ci" / "docker-bake.hcl").read_text(encoding="utf-8")
         targets = dict(re.findall(r'^target "([\w-]+)" \{\n(.*?)^\}', bake, re.M | re.S))
         upgraded = []
@@ -554,12 +554,12 @@ class RepositoryRuleTests(unittest.TestCase):
                 if line.startswith("FROM "):
                     words = line.split()
                     stage = words[-1] if words[-2].upper() == "AS" else None
-                elif re.match(r"RUN .*\b(apk upgrade|apt-get (dist-)?upgrade|dnf\b.* upgrade)\b", line):
+                elif re.match(r"RUN .*\b(apk\b[^&|;]* (upgrade|add)|apt-get\b[^&|;]* (dist-upgrade|upgrade|install)|dnf\b[^&|;]* (upgrade|install))\b", line):
                     upgraded.append(name)
                     with self.subTest(target=name):
-                        self.assertIsNotNone(stage, f"{dockerfile}: name the stage that upgrades packages")
+                        self.assertIsNotNone(stage, f"{dockerfile}: name the stage that installs packages")
                         self.assertIn(f'no-cache-filter = ["{stage}"]', body)
-        self.assertEqual(sorted(upgraded), ["auth-edge", "keycloak", "web"])
+        self.assertEqual(sorted(upgraded), ["api", "auth-edge", "keycloak", "web"])
 
     def test_every_dockerfile_is_built_and_scanned(self):
         bake = (ROOT / "scripts" / "ci" / "docker-bake.hcl").read_text(encoding="utf-8")

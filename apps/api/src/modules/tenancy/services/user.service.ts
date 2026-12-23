@@ -41,6 +41,7 @@ import { UserRepository } from '../repositories/user.repository.js';
 import { InvitationJournal, type KnownInvitation } from './invitation-journal.js';
 import { InvitationTokens } from './invitation-tokens.js';
 import { parseInput } from './parse-input.js';
+import { StaffRoleRemoval } from './staff-role-removal.js';
 
 /** How long an invitation stays redeemable: seven days, and 72 hours for a first administrator. */
 const INVITATION_TTL_SECONDS = {
@@ -93,6 +94,7 @@ export class UserService implements InvitationAcceptance {
     @Inject(InvitationTokens) private readonly tokens: InvitationTokens,
     @Inject(PersonDataKeys) private readonly keys: PersonDataKeys,
     @Inject(InvitationJournal) private readonly journal: InvitationJournal,
+    @Inject(StaffRoleRemoval) private readonly staffRoles: StaffRoleRemoval,
     @InjectPinoLogger(UserService.name) private readonly logger: PinoLogger,
   ) {}
 
@@ -190,6 +192,23 @@ export class UserService implements InvitationAcceptance {
         organisationId,
       });
       return { token: issued.token, expiresInSeconds: ttlSeconds, invitationId };
+    } finally {
+      wipe(dataKey);
+    }
+  }
+
+  /** Whether the address is the one the invitation was sent to. Same scope as `inviteIn`. */
+  async isInvitedAddress(
+    tx: TenantTransaction,
+    invitationId: string,
+    userId: string,
+    address: string,
+  ): Promise<boolean> {
+    const sent = await this.invitations.addressOf(tx, invitationId);
+    if (sent === undefined) return false;
+    const dataKey = await this.keys.byKeyId(tx, sent.emailKeyId, userId);
+    try {
+      return hashInvitationAddress(dataKey, address) === sent.emailHash;
     } finally {
       wipe(dataKey);
     }
@@ -399,6 +418,7 @@ export class UserService implements InvitationAcceptance {
         throw new TenancyNotFoundError('User');
       }
       await this.invitations.revokeLive(tx, userId);
+      await this.staffRoles.removeAllOf(tx, context, userId);
       if (current.identityId !== null) {
         await this.users.unregisterIdentity(tx, current.identityId);
       }

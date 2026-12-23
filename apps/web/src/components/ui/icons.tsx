@@ -72,6 +72,16 @@ export function SheetIcon({ className = small }: IconProps) {
   );
 }
 
+/** A sheet sent off and checked: what goes to review. */
+export function SubmittalIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M6 3h9l4 4v14H6z" />
+      <path d="M14 3v5h5M9 15l2 2 4-4" />
+    </Svg>
+  );
+}
+
 export function PersonIcon({ className = small }: IconProps) {
   return (
     <Svg className={className}>

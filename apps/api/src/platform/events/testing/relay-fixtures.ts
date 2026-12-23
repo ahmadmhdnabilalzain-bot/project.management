@@ -6,6 +6,7 @@ import { InMemoryEventKeys } from './in-memory-key-port.js';
 import type { EventPublisher } from '../relay/publisher.js';
 import type { ClaimedRow } from '../relay/relay-store.js';
 import { EventRelay, type RelaySettings } from '../relay/relay.js';
+import type { QueueStats, QueueStatsReader } from '../relay/queue-stats.js';
 import type { ValkeyInspector, ValkeyMemoryReport } from '../relay/valkey.js';
 
 export const SETTINGS: RelaySettings = {
@@ -76,6 +77,27 @@ export class StubInspector implements ValkeyInspector {
   }
 }
 
+export class StubQueueStats implements QueueStatsReader {
+  result: Record<string, QueueStats> = {};
+  failWith: Error | undefined;
+  reads = 0;
+  queueStats(): Promise<Readonly<Record<string, QueueStats>>> {
+    this.reads += 1;
+    return this.failWith === undefined
+      ? Promise.resolve(this.result)
+      : Promise.reject(this.failWith);
+  }
+}
+
+export class StubPurge {
+  runs = 0;
+  failWith: Error | undefined;
+  runIfDue(): Promise<void> {
+    this.runs += 1;
+    return this.failWith === undefined ? Promise.resolve() : Promise.reject(this.failWith);
+  }
+}
+
 export class RecordingLogger implements EventLogger {
   readonly lines: string[] = [];
   info(fields: Readonly<Record<string, unknown>>, message: string): void {
@@ -129,7 +151,11 @@ export function setup(
   const logger = new RecordingLogger();
   const metrics = new InMemoryEventMetrics();
   const consumers = options.consumers ?? ['alpha'];
+  const stats = new StubQueueStats();
+  const purge = new StubPurge();
   const relay = new EventRelay({
+    queueStats: stats,
+    purge,
     settings: { ...SETTINGS, ...options.settings },
     store,
     publisher,
@@ -143,5 +169,5 @@ export function setup(
     metrics,
     relayId: 'relay-a',
   });
-  return { clock, store, publisher, inspector, keys, logger, metrics, relay };
+  return { clock, store, publisher, inspector, keys, logger, metrics, stats, purge, relay };
 }

@@ -81,7 +81,15 @@ export async function runConsumerDelivery(
       clock: runtime.clock,
     });
     const event = checkContract(runtime, consumer, envelope);
+    // The first attempt only: a later one measures the backoff, not the pipeline.
+    if ((delivery.attempt ?? 1) === 1) {
+      metrics.histogram(
+        EVENT_METRICS.publishLatencySeconds,
+        Math.max(0, startedAt - Date.parse(envelope.occurredAt)) / 1_000,
+      );
+    }
     const outcome = await deliver(runtime, consumer, event);
+    recordDuration(runtime, metrics, consumer, startedAt);
     metrics.increment(EVENT_METRICS.consumerOutcomesTotal, {
       consumer: consumer.name,
       outcome,
@@ -95,6 +103,7 @@ export async function runConsumerDelivery(
       );
       throw error;
     }
+    recordDuration(runtime, metrics, consumer, startedAt);
     if (isTenantGone(error)) {
       metrics.increment(EVENT_METRICS.consumerOutcomesTotal, {
         consumer: consumer.name,
@@ -129,6 +138,19 @@ export async function runConsumerDelivery(
     );
     throw sanitiseFailure(code);
   }
+}
+
+function recordDuration(
+  runtime: ConsumerRuntime,
+  metrics: EventMetrics,
+  consumer: ConsumerDefinition,
+  startedAt: number,
+): void {
+  metrics.histogram(
+    EVENT_METRICS.consumerDurationSeconds,
+    (runtime.clock.now().getTime() - startedAt) / 1_000,
+    { consumer: consumer.name },
+  );
 }
 
 function checkContract(

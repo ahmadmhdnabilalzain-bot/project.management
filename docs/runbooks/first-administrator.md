@@ -17,6 +17,10 @@ and signs in with the invited address, like anyone else (ADR-0011 D7).
 
 `PUBLIC_ORIGIN` is already part of the API's environment. The link starts with it.
 
+So are the key provider settings, and the command needs them: it encrypts the person's data. On
+the demo these are `CRYPTO_KEY_PROVIDER=development` and `CRYPTO_DEV_ROOT_KEY`, the same two
+values as the API's; with another root key the API cannot read what the command wrote.
+
 ## Run
 
 Run it **by hand in a terminal**, never as a job whose output is collected: the link is printed once
@@ -82,6 +86,22 @@ of its own, or for a trade under other names, so the shipped rows were left out.
 | 0 | done, or the dry run is reported |
 | 1 | refused, nothing changed: `NO_INSTALLATION`, `NO_HOST_COMPANY` or `MANY_TENANTS` |
 | 2 | bad flags, bad configuration, or a failure: fix what the log names, and run again |
+
+## Another company and its administrator
+
+The host's administrator does this in the product, in this order:
+
+1. **Company.** Put it on record. A company that is on record only (a subcontractor) has no login, so
+   it stops here.
+2. **Appointment.** Appoint it to a project.
+3. **Invitation.** Invite its administrator, and pass on the link.
+
+A guest company's roles count only while it is appointed to a project. An administrator who signs in
+before that is told "Your company is not appointed to a project", and nothing of the company opens
+until the appointment is made. Its administrator then invites the company's own people.
+
+Removing a member ends their seats and staff roles in that company. It is refused while they are the
+only person who can act on an open review step: have the step reassigned first.
 
 ## A mistyped company or person name
 

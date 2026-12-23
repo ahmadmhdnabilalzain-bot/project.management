@@ -1,10 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { and, asc, eq, gt, isNull, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 import { COMPANY_ROLE_IDS, type CompanyRoleId } from '@pm/policy';
 import {
   memberships,
   organisationMemberRoles,
   organisations,
+  participants,
+  projectMembers,
   userInvitations,
   users,
 } from '../../../platform/database/schema/index.js';
@@ -16,6 +18,9 @@ export interface MemberRecord {
   readonly membershipId: string;
   readonly userId: string;
   readonly displayName: string;
+  readonly jobTitle: string | null;
+  readonly status: string;
+  readonly rowVersion: number;
   readonly signedIn: boolean;
 }
 
@@ -33,6 +38,16 @@ export interface Page {
   readonly after: string | undefined;
   readonly limit: number;
 }
+
+const memberColumns = {
+  membershipId: memberships.id,
+  userId: users.id,
+  displayName: users.displayName,
+  jobTitle: memberships.jobTitle,
+  status: memberships.status,
+  rowVersion: memberships.version,
+  signedIn: sql<boolean>`${users.identityId} is not null`,
+};
 
 const openInvitation = and(isNull(userInvitations.usedAt), isNull(userInvitations.revokedAt));
 const liveMember = and(isNull(memberships.deletedAt), eq(memberships.status, 'active'));
@@ -64,20 +79,16 @@ export class CompanyPeopleRepository {
       .limit(page.limit);
   }
 
+  /** Every member of the company, active or not. */
   members(tx: TenantTransaction, companyId: string, page: Page): Promise<MemberRecord[]> {
     return tx
-      .select({
-        membershipId: memberships.id,
-        userId: users.id,
-        displayName: users.displayName,
-        signedIn: sql<boolean>`${users.identityId} is not null`,
-      })
+      .select(memberColumns)
       .from(memberships)
       .innerJoin(users, and(eq(users.id, memberships.userId), isNull(users.deletedAt)))
       .where(
         and(
           eq(memberships.organisationId, companyId),
-          liveMember,
+          isNull(memberships.deletedAt),
           page.after === undefined ? undefined : gt(memberships.id, page.after),
         ),
       )
@@ -91,22 +102,70 @@ export class CompanyPeopleRepository {
     membershipId: string,
   ): Promise<MemberRecord | undefined> {
     const [row] = await tx
-      .select({
-        membershipId: memberships.id,
-        userId: users.id,
-        displayName: users.displayName,
-        signedIn: sql<boolean>`${users.identityId} is not null`,
-      })
+      .select(memberColumns)
       .from(memberships)
       .innerJoin(users, and(eq(users.id, memberships.userId), isNull(users.deletedAt)))
       .where(
         and(
           eq(memberships.id, membershipId),
           eq(memberships.organisationId, companyId),
-          liveMember,
+          isNull(memberships.deletedAt),
         ),
       );
     return row;
+  }
+
+  /** The person's seats on projects through this company. */
+  seatsOf(
+    tx: TenantTransaction,
+    userId: string,
+    companyId: string,
+  ): Promise<{ projectMemberId: string; projectId: string; participantId: string }[]> {
+    return tx
+      .select({
+        projectMemberId: projectMembers.id,
+        projectId: projectMembers.projectId,
+        participantId: projectMembers.participantId,
+      })
+      .from(projectMembers)
+      .innerJoin(participants, eq(participants.id, projectMembers.participantId))
+      .where(
+        and(
+          eq(projectMembers.userId, userId),
+          eq(participants.organisationId, companyId),
+          isNull(projectMembers.deletedAt),
+        ),
+      );
+  }
+
+  async endSeat(tx: TenantTransaction, projectMemberId: string, actorUserId: string) {
+    await tx
+      .update(projectMembers)
+      .set({
+        deletedAt: sql`now()`,
+        updatedAt: sql`now()`,
+        updatedBy: actorUserId,
+        version: sql`${projectMembers.version} + 1`,
+      })
+      .where(eq(projectMembers.id, projectMemberId));
+  }
+
+  /** The company's other administrators who can read a notice: they have signed in. */
+  async administratorsOf(tx: TenantTransaction, companyId: string): Promise<string[]> {
+    const rows = await tx
+      .select({ userId: users.id })
+      .from(memberships)
+      .innerJoin(users, and(eq(users.id, memberships.userId), isNull(users.deletedAt)))
+      .innerJoin(organisationMemberRoles, eq(organisationMemberRoles.membershipId, memberships.id))
+      .where(
+        and(
+          eq(memberships.organisationId, companyId),
+          liveMember,
+          eq(organisationMemberRoles.roleKey, 'organisation_admin'),
+          isNotNull(users.identityId),
+        ),
+      );
+    return rows.map((row) => row.userId);
   }
 
   openInvitations(

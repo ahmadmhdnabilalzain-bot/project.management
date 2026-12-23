@@ -131,7 +131,11 @@ function checkGroups(definition: WorkflowDefinition, add: Add): void {
       if (new Set(rank).size !== rank.length) {
         add(`group ${group.key}`, 'outcomeRank repeats an outcome');
       }
-      const used = new Set(group.steps.flatMap((step) => [...stepOutcomePermissions(step).keys()]));
+      const used = new Set<string>(
+        group.steps.flatMap((step) => [...stepOutcomePermissions(step).keys()]),
+      );
+      // The system's outcome counts too: a group whose steps are all deemed would have no result.
+      if (group.steps.some((step) => step.allowDeemed)) used.add('deemed_accepted');
       for (const outcome of [...used].filter((o) => !(rank as readonly string[]).includes(o))) {
         add(`group ${group.key}`, `outcomeRank does not rank "${outcome}"`);
       }

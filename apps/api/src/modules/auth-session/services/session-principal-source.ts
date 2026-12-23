@@ -1,5 +1,5 @@
 import { MAX_SESSION_PROJECTS, PROBLEM_CODES } from '@pm/contracts';
-import { companyRolesFor, type PartyType } from '@pm/policy';
+import { companyPrincipals, companyRolesFor, type PartyType } from '@pm/policy';
 import { z } from 'zod';
 import type {
   PrincipalRequest,
@@ -39,6 +39,33 @@ const notFound = (): DomainError =>
 
 /** The type demands a party class; with no assignment it is never consulted for a right. */
 const NO_PARTY: PartyType = 'other';
+
+/** Path parameters that say where the caller is, not which record was read. */
+const SCOPE_PARAMETERS: ReadonlySet<string> = new Set(['projectId', 'organisationId']);
+
+/**
+ * The record of a read, from the last record id of the route. It comes from the route parameters
+ * only, never from the body or the query. The type says what the id is: `attachmentId` is an
+ * `attachment`, and a `revisionId` is a revision of the permission's resource (`drawing_revision`).
+ */
+function recordTaken(
+  params: unknown,
+  permission: string,
+): { type: string; id: string } | undefined {
+  const last = Object.entries((params ?? {}) as Record<string, unknown>)
+    .filter(
+      ([name, value]) => !SCOPE_PARAMETERS.has(name) && projectIdSchema.safeParse(value).success,
+    )
+    .at(-1);
+  if (last === undefined) return undefined;
+  const [name, id] = last as [string, string];
+  const kind = name
+    .replace(/Id$/, '')
+    .replaceAll(/([a-z])([A-Z])/g, '$1_$2')
+    .toLowerCase();
+  const [resource] = permission.split(':');
+  return { type: kind === 'revision' ? `${resource}_revision` : kind, id };
+}
 
 function tenantOf(session: ActiveSession): string {
   const { activeTenantId } = session.record;
@@ -112,12 +139,14 @@ export class SessionPrincipalSource implements PrincipalSource {
   async recordSuspendedRead(request: PrincipalRequest, permission: string): Promise<void> {
     const { principal } = request;
     if (principal === undefined) return;
+    const record = recordTaken(request.params, permission);
     await this.deps.chain.record(principal.tenantId, {
       name: 'auth.suspended.read',
       tenantId: principal.tenantId,
       userId: principal.userId,
       ipHash: ipHashOf(request.ip, this.deps.ipPepper),
       requestId: request.id,
+      ...(record === undefined ? {} : { record }),
       detail: { permission, path: request.url.split('?')[0] ?? '' },
     });
   }
@@ -195,7 +224,17 @@ export class SessionPrincipalSource implements PrincipalSource {
     if (grant === null) {
       throw notFound();
     }
-    request.principal = { ...own, orgId, ...(grant.tenantOwned ? { hostTenant: true } : {}) };
+    if (grant.awaitingAppointment === true) {
+      throw forbidden(
+        "Your company is not appointed to a project. The host's administrator appoints it; then your company roles count.",
+      );
+    }
+    request.principal = {
+      ...own,
+      orgId,
+      suspended: own.suspended || grant.suspended,
+      ...(grant.tenantOwned ? { hostTenant: true } : {}),
+    };
     if (withSeats) this.addReferenceView(request, grant, seats);
     request.company = companySeatFor({ tenantId, userId, organisationId: orgId }, grant);
   }
@@ -250,7 +289,14 @@ export class SessionPrincipalSource implements PrincipalSource {
         (roleId) => ({ roleId, scope: { level: 'tenant' as const } }),
       ),
     };
-    request.referenceSeats = seats.map((seat) => seat.principal);
+    const { tenantId, userId, orgId: organisationId } = principal;
+    // A company role that belongs to some party types only (the staff roles) is judged with the
+    // company's own types: the principal above acts for no project, so it has no party class.
+    const company =
+      grant === null
+        ? []
+        : companyPrincipals(companySeatFor({ tenantId, userId, organisationId }, grant));
+    request.referenceSeats = [...company, ...seats.map((seat) => seat.principal)];
   }
 
   /**

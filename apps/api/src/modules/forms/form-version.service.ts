@@ -26,27 +26,31 @@ export class FormVersionService {
     });
   }
 
-  async changeStatus(
+  /**
+   * Runs in the caller's transaction, so the change commits together with its idempotency key.
+   * Call `logStatusChange` once that transaction has committed.
+   */
+  async changeStatusIn(
+    tx: TenantTransaction,
     actor: Actor,
     id: string,
     action: StatusAction,
     reason: string,
-  ): Promise<FormVersionResponse> {
-    const version = await this.database.withTenant(actor.tenantId, async (tx) => {
-      const changed = await this.apply(tx, actor, id, action, reason);
-      if (changed === undefined) throw await this.refusal(tx, id);
-      await this.audit.record(tx, {
-        actorType: 'user',
-        actorId: actor.userId,
-        action: action === 'retire' ? 'form.version_retired' : 'form.version_revoked',
-        recordType: 'form_version',
-        recordId: id,
-        after: { status: changed.status, statusReason: changed.statusReason },
-      });
-      return toVersion(changed);
+  ): Promise<void> {
+    const changed = await this.apply(tx, actor, id, action, reason);
+    if (changed === undefined) throw await this.refusal(tx, id);
+    await this.audit.record(tx, {
+      actorType: 'user',
+      actorId: actor.userId,
+      action: action === 'retire' ? 'form.version_retired' : 'form.version_revoked',
+      recordType: 'form_version',
+      recordId: id,
+      after: { status: changed.status, statusReason: changed.statusReason },
     });
-    this.logger.info({ versionId: id, status: version.status }, 'Form version status changed');
-    return version;
+  }
+
+  logStatusChange(versionId: string, status: FormVersionResponse['status']): void {
+    this.logger.info({ versionId, status }, 'Form version status changed');
   }
 
   private apply(

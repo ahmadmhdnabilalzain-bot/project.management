@@ -58,12 +58,13 @@ describe('requestUpload', () => {
     });
   });
 
-  it('signs the URL for at most five minutes', async () => {
+  it('signs the upload URL for the configured time, longer than a read link lives', async () => {
     const context = setup();
+    const presign = vi.spyOn(context.memory, 'presignPut');
 
-    const { upload } = await context.service.requestUpload(callerA1, REQUEST);
+    await context.service.requestUpload(callerA1, REQUEST);
 
-    expect(upload.expiresAt.getTime() - Date.now()).toBeLessThanOrEqual(300_000);
+    expect(presign).toHaveBeenCalledWith(expect.objectContaining({ expiresInSeconds: 300 }));
   });
 
   it('normalises the filename and the declared content type', async () => {

@@ -12,6 +12,9 @@ export const WORKFLOW_RULES = {
   signatureRequired: 'SIGNATURE_REQUIRED',
   commentRequired: 'DECISION_COMMENT_REQUIRED',
   recallNotAllowed: 'RECALL_NOT_ALLOWED',
+  wouldStrandStep: 'DECISION_WOULD_STRAND_STEP',
+  noEligibleAssignee: 'NO_ELIGIBLE_ASSIGNEE',
+  assigneesUnchanged: 'ASSIGNEES_UNCHANGED',
   templateInvalid: 'TEMPLATE_INVALID',
   noApplicableStep: 'NO_APPLICABLE_STEP',
   instanceNotAwaitingResubmission: 'INSTANCE_NOT_AWAITING_RESUBMISSION',
@@ -61,6 +64,18 @@ const RULE_PROBLEMS = {
   },
   [WORKFLOW_RULES.recallNotAllowed]: {
     code: PROBLEM_CODES.recallNotAllowed,
+    status: HTTP_UNPROCESSABLE,
+  },
+  [WORKFLOW_RULES.wouldStrandStep]: {
+    code: PROBLEM_CODES.decisionWouldStrandStep,
+    status: HTTP_UNPROCESSABLE,
+  },
+  [WORKFLOW_RULES.noEligibleAssignee]: {
+    code: PROBLEM_CODES.noEligibleAssignee,
+    status: HTTP_UNPROCESSABLE,
+  },
+  [WORKFLOW_RULES.assigneesUnchanged]: {
+    code: PROBLEM_CODES.assigneesUnchanged,
     status: HTTP_UNPROCESSABLE,
   },
   [WORKFLOW_RULES.templateInvalid]: {

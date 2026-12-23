@@ -1,8 +1,21 @@
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, type MockInstance, vi } from 'vitest';
+import { createNotificationTypeRegistry } from '../src/modules/platform/notifications/domain/notification-type.js';
+import { createRecordDescribers } from '../src/modules/platform/notifications/domain/record-describers.js';
+import { notificationPlanner } from '../src/modules/platform/notifications/planner/notification-planner.js';
 import { UserService } from '../src/modules/tenancy/services/user.service.js';
+import {
+  companyAdministratorInvitedNotification,
+  describeCompanies,
+} from '../src/modules/tenancy/tenancy.notifications.js';
+import { AuditWriter } from '../src/platform/audit/audit-writer.js';
 import { createVerifiedSignIn } from '../src/platform/auth/verified-sign-in.js';
 import type { Database } from '../src/platform/database/database.js';
+import { runConsumerDelivery } from '../src/platform/events/consumers/run-consumer.js';
+import { InMemoryEventMetrics } from '../src/platform/events/observability/ports.js';
+import { InMemoryEventKeys } from '../src/platform/events/testing/in-memory-key-port.js';
+import { recordingLogger, signedEnvelopeFor } from './events/support.js';
+import { switchesWithOff } from './support/module-switches.js';
 import {
   Browser,
   closeAuthApps,
@@ -125,6 +138,14 @@ interface Issued {
   link?: string;
 }
 
+/** An appointment in force; the route that makes one is the project set-up's. */
+const appoint = (companyId: string) =>
+  run(
+    `insert into participants (tenant_id, project_id, organisation_id, party_type, status)
+     values ($1, $2, $3, 'main_contractor', 'active')`,
+    [TENANT, PROJECT, companyId],
+  );
+
 async function invite(
   who: { browser: Browser },
   companyId: string,
@@ -222,6 +243,11 @@ describe('inviting', () => {
     expect(response.statusCode, response.body).toBe(201);
     expect(issued.link).toMatch(new RegExp(`^${ORIGIN}/invitation#`));
     const signedInNow = await accept(issued, body.email);
+    // A guest company's roles count only once it is appointed to a project (RULINGS 29).
+    const before = await signedInNow.browser.request('GET', BASE);
+    expect(before.statusCode, before.body).toBe(403);
+    expect(before.json<{ detail: string }>().detail).toContain('appointed to a project');
+    await appoint(companyId);
     const own = await signedInNow.browser.request('GET', BASE);
     expect(own.json<{ data: { id: string }[] }>().data.map((row) => row.id)).toEqual([companyId]);
   });
@@ -476,5 +502,263 @@ describe('removing a member', () => {
     ]) {
       expect((await remove(guest, path)).statusCode).toBe(404);
     }
+  });
+});
+
+/** A guest company of its own with a signed-in administrator, appointed to the project. */
+async function guestCompany(): Promise<{ person: Person; browser: Browser }> {
+  const person = await people.seat(PROJECT);
+  await companyRole(person.userId, 'organisation_admin');
+  return signedIn(person);
+}
+
+/** A second person of the company who has signed in. */
+async function joined(admin: { person: Person; browser: Browser }) {
+  const body = invitee();
+  const issued = await invite(admin, admin.person.organisationId, body);
+  const { browser } = await accept(issued, body.email);
+  const [row] = await rows('select user_id from memberships where id = $1', [issued.membershipId]);
+  return { membershipId: issued.membershipId, userId: String(row?.['user_id']), browser, body };
+}
+
+async function seat(userId: string, organisationId: string): Promise<string> {
+  const [row] = await rows(
+    `insert into project_members (tenant_id, project_id, user_id, participant_id)
+     select tenant_id, project_id, $1, id from participants
+      where organisation_id = $2 and project_id = $3 returning id`,
+    [userId, organisationId, PROJECT],
+  );
+  return String(row?.['id']);
+}
+
+const openStep = (organisationId: string, userId: string, stepId: string) =>
+  run(
+    `insert into work_item (tenant_id, project_id, owner_org_id, owner_user_id, instance_class,
+                            instance_id, step_id, step_key, record_type, record_id)
+     values ($1, $2, $3, $4, 'PRV', $5, $6, 'review', 'submittal', $5)`,
+    [TENANT, PROJECT, organisationId, userId, randomUUID(), stepId],
+  );
+
+/** The log keeps hashes of the values, so what was recorded is read at the writer. */
+let recorded: MockInstance<AuditWriter['record']>;
+const endingsOf = (recordId: string) =>
+  recorded.mock.calls
+    .map(([, entry]) => entry)
+    .filter((entry) => entry.recordId === recordId)
+    .map(({ action, after }) => ({ action, after }));
+
+describe('what a removal takes with it', () => {
+  beforeAll(() => {
+    recorded = vi.spyOn(app.app.get(AuditWriter), 'record');
+  });
+
+  const memberOf = (admin: { person: Person }, membershipId: string) =>
+    `/${admin.person.organisationId}/members/${membershipId}`;
+
+  it('takes the staff role of that company only, and records it', async () => {
+    const admin = await guestCompany();
+    const elsewhere = await guestCompany();
+    const member = await joined(admin);
+    const [second] = await rows(
+      `insert into memberships (tenant_id, user_id, organisation_id) values ($1, $2, $3) returning id`,
+      [TENANT, member.userId, elsewhere.person.organisationId],
+    );
+    const secondId = String(second?.['id']);
+    await run(
+      `insert into organisation_member_roles (tenant_id, membership_id, role_key)
+       values ($1, $2, 'hr_officer'), ($1, $3, 'hr_officer')`,
+      [TENANT, member.membershipId, secondId],
+    );
+
+    const response = await remove(admin, memberOf(admin, member.membershipId));
+
+    expect(response.statusCode, response.body).toBe(200);
+    expect(endingsOf(member.membershipId)).toEqual([
+      expect.objectContaining({ action: 'company_role.removed' }),
+      {
+        action: 'membership.removed',
+        after: {
+          userId: member.userId,
+          organisationId: admin.person.organisationId,
+          companyRoles: ['hr_officer'],
+        },
+      },
+    ]);
+    expect(
+      await rows('select role_key from organisation_member_roles where membership_id = $1', [
+        secondId,
+      ]),
+    ).toEqual([{ role_key: 'hr_officer' }]);
+  });
+
+  it("ends the person's seats through the company", async () => {
+    const admin = await guestCompany();
+    const member = await joined(admin);
+    const projectMemberId = await seat(member.userId, admin.person.organisationId);
+
+    const response = await remove(admin, memberOf(admin, member.membershipId));
+
+    expect(response.statusCode, response.body).toBe(200);
+    expect(
+      await rows('select deleted_at is null as live from project_members where id = $1', [
+        projectMemberId,
+      ]),
+    ).toEqual([{ live: false }]);
+    expect(endingsOf(projectMemberId)).toEqual([
+      {
+        action: 'project_member.ended',
+        after: {
+          userId: member.userId,
+          organisationId: admin.person.organisationId,
+          projectId: PROJECT,
+        },
+      },
+    ]);
+  });
+
+  it('is refused while the person alone can act on an open review step', async () => {
+    const admin = await guestCompany();
+    const member = await joined(admin);
+    await seat(member.userId, admin.person.organisationId);
+    const stepId = randomUUID();
+    await openStep(admin.person.organisationId, member.userId, stepId);
+    const path = memberOf(admin, member.membershipId);
+
+    const refusedNow = await remove(admin, path);
+
+    expect(refusedNow.statusCode, refusedNow.body).toBe(409);
+    expect(refusedNow.json<{ detail: string }>().detail).toContain('reassigned first');
+    expect((await member.browser.request('GET', '/api/auth/session')).statusCode).toBe(200);
+
+    await openStep(admin.person.organisationId, admin.person.userId, stepId);
+    const allowed = await remove(admin, path);
+    expect(allowed.statusCode, allowed.body).toBe(200);
+  });
+
+  it('is still possible while the company is suspended, and inviting is not', async () => {
+    const admin = await guestCompany();
+    const member = await joined(admin);
+    const open = await invite(admin, admin.person.organisationId);
+    await run(`update participants set status = 'suspended' where organisation_id = $1`, [
+      admin.person.organisationId,
+    ]);
+    const base = `/${admin.person.organisationId}`;
+
+    const invited = await post(admin, `${base}/invitations`, invitee());
+    const withdrawn = await remove(admin, `${base}/invitations/${open.invitationId}`);
+    const removed = await remove(admin, memberOf(admin, member.membershipId));
+
+    expect([invited.statusCode, withdrawn.statusCode, removed.statusCode]).toEqual([403, 200, 200]);
+    const entry = endingsOf(open.invitationId).find((one) => one.action === 'invitation.withdrawn');
+    expect(entry?.after).toMatchObject({
+      organisationId: admin.person.organisationId,
+      companyRoles: [],
+    });
+  });
+});
+
+describe('who decides the address of a pending person', () => {
+  it("keeps a company's administrator from moving seats to another address", async () => {
+    const admin = await guestCompany();
+    const body = invitee();
+    const issued = await invite(admin, admin.person.organisationId, body);
+    const [row] = await rows('select user_id from memberships where id = $1', [
+      issued.membershipId,
+    ]);
+    await seat(String(row?.['user_id']), admin.person.organisationId);
+    const path = (invitationId: string) =>
+      `/${admin.person.organisationId}/invitations/${invitationId}/renewal`;
+
+    const moved = await post(admin, path(issued.invitationId), { email: 'moved@example.test' });
+    const same = await post(admin, path(issued.invitationId), { email: body.email });
+    const byHost = await post(host, path(same.json<Issued>().invitationId), {
+      email: 'moved@example.test',
+    });
+
+    expect([moved.statusCode, same.statusCode, byHost.statusCode]).toEqual([403, 201, 201]);
+  });
+});
+
+/** Delivers the company's notice the way the worker does: the real planner, on the signed event. */
+async function deliver(organisationId: string): Promise<void> {
+  const [event] = await rows(
+    `select id, aggregate_id, payload, actor_id from outbox_event
+      where event_type = 'company.administrator_invited.v1' and payload->>'organisation_id' = $1`,
+    [organisationId],
+  );
+  const keys = new InMemoryEventKeys();
+  keys.rotateTo('k1');
+  const logger = recordingLogger();
+  const consumer = notificationPlanner({
+    types: createNotificationTypeRegistry([companyAdministratorInvitedNotification]),
+    describers: createRecordDescribers(
+      ['organisation'],
+      [['organisation', describeCompanies(database)]],
+    ),
+    switches: switchesWithOff(),
+    logger,
+    metrics: new InMemoryEventMetrics(),
+  });
+  const envelope = await signedEnvelopeFor(consumer.name, keys, {
+    eventId: String(event?.['id']),
+    eventType: 'company.administrator_invited.v1',
+    tenantId: TENANT,
+    aggregateType: 'company_invitation',
+    aggregateId: String(event?.['aggregate_id']),
+    payload: event?.['payload'] as Record<string, unknown>,
+    actor: { type: 'user', id: String(event?.['actor_id']) },
+  });
+  await runConsumerDelivery(
+    { database, keys: keys.verifyOnly(), clock: { now: () => new Date() }, logger },
+    consumer,
+    envelope,
+  );
+}
+
+describe("the host's administrator is not unseen", () => {
+  const told = async (organisationId: string) =>
+    rows(
+      `select payload, actor_id from outbox_event
+        where event_type = 'company.administrator_invited.v1' and payload->>'organisation_id' = $1`,
+      [organisationId],
+    );
+
+  it("tells a company's other administrators of a new one, and only them", async () => {
+    const admin = await guestCompany();
+    const companyId = admin.person.organisationId;
+    const body = invitee({ companyRole: 'organisation_admin' });
+
+    const issued = (await post(host, `/${companyId}/invitations`, body)).json<Issued>();
+
+    expect(await told(companyId)).toHaveLength(1);
+    await deliver(companyId);
+
+    const notified = await rows(
+      `select recipient_user_id, project_id from notification where record_id = $1`,
+      [companyId],
+    );
+    expect(notified).toEqual([{ recipient_user_id: admin.person.userId, project_id: null }]);
+    const feed = await admin.browser.request('GET', '/api/v1/me/notifications');
+    expect(feed.statusCode, feed.body).toBe(200);
+    // This person reads Arabic.
+    expect(feed.body).toContain(companyAdministratorInvitedNotification.messages.ar.title);
+    // Nobody who does not administer the company is shown it.
+    const shown = await describeCompanies(database)(
+      { tenantId: TENANT, userId: guest.person.userId, organisationId: companyId, locale: 'en' },
+      [{ type: 'organisation', id: companyId }],
+    );
+    expect(shown.size).toBe(0);
+    // The audit trail names the appointment by itself.
+    expect(endingsOf(issued.membershipId)).toEqual([
+      expect.objectContaining({ action: 'company_role.appointed' }),
+    ]);
+  });
+
+  it('says nothing about the first administrator of a company', async () => {
+    const companyId = await newCompany();
+
+    await invite(host, companyId, { companyRole: 'organisation_admin' });
+
+    expect(await told(companyId)).toEqual([]);
   });
 });

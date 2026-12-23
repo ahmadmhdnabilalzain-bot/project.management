@@ -1,0 +1,191 @@
+import { expect, test, type Page } from '@playwright/test';
+import { ISSUED, sheetPdf } from './drawing-data';
+import { FILES, submittals } from './submittal-data';
+import { fakeServer, outsideTheViewport, PROJECT, seriousViolations } from './support';
+
+// The submittal register and one submittal, over a fake API with synthetic records. With
+// SCREENSHOT_DIR set, the same run also writes the pictures used in the pull request.
+
+const SHEET_URL = '/e2e-sheet.pdf';
+let sheet: Buffer;
+
+test.beforeAll(async ({ browser }) => {
+  sheet = await sheetPdf(browser, ISSUED);
+});
+
+async function serveSubmittals(page: Page, language: 'en' | 'ar') {
+  const records = submittals(language);
+  // The waits and due dates are counted from today, so today stands still for the pictures.
+  await page.clock.setFixedTime('2026-12-23T06:00:00.000Z');
+  await fakeServer(page, {
+    signedIn: true,
+    permissions: ['submittal:view', 'submittal:create'],
+    displayName: 'Mariam Haddad',
+  });
+  await page.route(
+    (url) => url.pathname.endsWith('/progress/nodes'),
+    (route) => route.fulfill({ json: { data: [], page: { limit: 200, nextCursor: null } } }),
+  );
+  await page.route(
+    (url) => url.pathname === SHEET_URL,
+    (route) => route.fulfill({ body: sheet, contentType: 'application/pdf' }),
+  );
+  await page.route(
+    (url) => url.pathname.startsWith(`/api/v1/projects/${PROJECT.projectId}/attachments`),
+    (route) => {
+      const url = new URL(route.request().url());
+      if (url.pathname.endsWith('/download')) {
+        const download = {
+          url: new URL(SHEET_URL, url).href,
+          method: 'GET',
+          headers: {},
+          expiresAt: '2099-01-01T00:00:00.000Z',
+        };
+        return route.fulfill({ json: { filename: FILES[0]?.filename, download } });
+      }
+      const recordId = url.searchParams.get('recordId');
+      return route.fulfill({
+        json: { items: FILES.filter((file) => file.recordId === recordId), nextCursor: null },
+      });
+    },
+  );
+  await page.route(
+    (url) => url.pathname.startsWith(`/api/v1/projects/${PROJECT.projectId}/submittals`),
+    (route) => {
+      const url = new URL(route.request().url());
+      const one = records.find((record) => url.pathname.endsWith(`/${record.id}`));
+      const data =
+        url.searchParams.get('filter[waitingOn]') === 'me'
+          ? records.filter((record) => record.reviewSteps.some((step) => step.status === 'open'))
+          : records;
+      return route.fulfill({ json: one ?? { data, page: { limit: 50, nextCursor: null } } });
+    },
+  );
+}
+
+const register = `/projects/${PROJECT.projectId}/document-control/submittals`;
+const [TO_DECIDE, , DRAFT] = submittals('en');
+const screens = [
+  { name: 'submittals', path: register, ready: /MT-MAS-AR-014/ },
+  { name: 'submittals-all', path: `${register}?view=all`, ready: /MT-MAS-AR-014/ },
+  { name: 'submittal-review', path: `${register}/${TO_DECIDE?.id ?? ''}`, ready: /./ },
+  { name: 'submittal-draft', path: `${register}/${DRAFT?.id ?? ''}`, ready: /./ },
+] as const;
+
+const widths = [
+  { name: 'phone', width: 390, height: 844 },
+  { name: 'tablet', width: 820, height: 1180 },
+  { name: 'desktop', width: 1440, height: 900 },
+] as const;
+
+const shots = process.env['SCREENSHOT_DIR'];
+
+/** Accessible, nothing cut off and no sideways scroll. */
+async function expectSound(page: Page) {
+  expect(await seriousViolations(page)).toEqual([]);
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+  expect(await outsideTheViewport(page)).toEqual([]);
+  expect(await imitatedWeights(page)).toEqual([]);
+}
+
+/** Only 400 and 500 are bundled: a browser draws anything heavier by smearing the letters. */
+const imitatedWeights = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll('body *')]
+      .filter(
+        (element) =>
+          [...element.childNodes].some(
+            (child) => child.nodeType === Node.TEXT_NODE && (child.textContent ?? '').trim(),
+          ) && Number(getComputedStyle(element).fontWeight) > 500,
+      )
+      .map((element) => `${element.tagName}: ${element.textContent.trim()}`),
+  );
+
+/** On a phone the sheet is drawn when asked for; elsewhere it is there, beside the decision. */
+async function sheetDrawn(page: Page, size: string) {
+  if (size === 'phone') await page.locator('main button', { hasText: /MT-SHD-AR-021/ }).click();
+  const canvas = page.getByRole('img', { name: /MT-SHD-AR-021/ });
+  await expect(canvas).toBeVisible();
+  await expect
+    .poll(() => canvas.evaluate((el: HTMLCanvasElement) => el.width))
+    .toBeGreaterThan(300);
+}
+
+async function picture(page: Page, name: string) {
+  if (!shots) return;
+  await page.mouse.move(0, 0);
+  await page.screenshot({ path: `${shots}/${name}.png`, fullPage: true });
+}
+
+for (const language of ['en', 'ar'] as const) {
+  for (const scheme of ['light', 'dark'] as const) {
+    for (const size of widths) {
+      test.describe(`${language}, ${scheme}, ${size.name}`, () => {
+        test.use({
+          viewport: { width: size.width, height: size.height },
+          locale: language,
+          colorScheme: scheme,
+          deviceScaleFactor: 2,
+        });
+
+        for (const screen of screens) {
+          test(`${screen.name}: accessible and no sideways scroll`, async ({ page }) => {
+            await serveSubmittals(page, language);
+            await page.goto(screen.path);
+            await expect(page.locator('html')).toHaveAttribute(
+              'dir',
+              language === 'ar' ? 'rtl' : 'ltr',
+            );
+            await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+            await expect(page.getByText(screen.ready).first()).toBeVisible();
+            if (screen.name === 'submittal-review') await sheetDrawn(page, size.name);
+            await expectSound(page);
+            await picture(page, `${screen.name}-${language}-${scheme}-${size.name}`);
+          });
+        }
+
+        if (size.name === 'desktop') {
+          test('the drawing sits beside the decision', async ({ page }) => {
+            await serveSubmittals(page, language);
+            await page.goto(screens[2].path);
+            await sheetDrawn(page, size.name);
+            const drawing = await page.getByRole('img', { name: /MT-SHD-AR-021/ }).boundingBox();
+            const decision = await page.getByRole('radio').first().boundingBox();
+            if (!drawing || !decision) throw new Error('Both must be on screen.');
+            const [left, right] = language === 'ar' ? [decision, drawing] : [drawing, decision];
+            expect(left.x).toBeLessThan(right.x);
+            expect(decision.y).toBeLessThan(drawing.y + drawing.height);
+
+            // The first file follows its heading as closely as other cards' content follows theirs.
+            const heading = page.locator('main h2', { hasText: /^(Files|الملفات)$/ });
+            const first = heading.locator('~ ul li').first().locator('span').first();
+            const [above, below] = [await heading.boundingBox(), await first.boundingBox()];
+            if (!above || !below) throw new Error('The files card must show a file.');
+            expect(below.y - above.y - above.height).toBeLessThanOrEqual(16);
+          });
+        }
+
+        test('choosing a code that needs a reason: accessible and fits', async ({ page }) => {
+          await serveSubmittals(page, language);
+          await page.goto(screens[2].path);
+          await page.getByRole('radio', { name: /^C · / }).check();
+          await expect(page.getByRole('textbox')).toBeVisible();
+          await expectSound(page);
+          await picture(page, `submittal-reason-${language}-${scheme}-${size.name}`);
+        });
+
+        test('the draft form: accessible and fits', async ({ page }) => {
+          await serveSubmittals(page, language);
+          await page.goto(register);
+          await page.getByRole('button', { name: /^(New submittal|تقديم جديد)$/ }).click();
+          await expect(page.getByRole('dialog')).toBeVisible();
+          await expectSound(page);
+          await picture(page, `submittal-form-${language}-${scheme}-${size.name}`);
+        });
+      });
+    }
+  }
+}

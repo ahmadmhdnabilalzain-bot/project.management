@@ -102,7 +102,7 @@ provisional_ai_hints:
         - 'junction_box'
     - id: 'ahs-004'
       sheet_no: 'PLT-STR-004'
-      title: 'Clean sheet: transfer beam reinforcement with no planted defect'
+      title: 'Clean sheet: roof plant plinth reinforcement with no planted defect'
       submittal: 'sub-010'
       document: null
       planted_defect: null

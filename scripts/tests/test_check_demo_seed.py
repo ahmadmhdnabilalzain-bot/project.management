@@ -36,6 +36,12 @@ def run(mutate=None, schema_mutate=None, deny=None) -> list[cds.Finding]:
     return cds.check_seed(doc, schema, DENY if deny is None else deny)
 
 
+def mutated(mutate) -> dict:
+    doc = copy.deepcopy(DOC)
+    mutate(doc)
+    return doc
+
+
 def rules(findings: list[cds.Finding]) -> set[str]:
     return {f.rule for f in findings}
 
@@ -377,7 +383,11 @@ class RuleTests(unittest.TestCase):
         self.assertTrue(has(found, "SCRIPT", "not a role in spec 01"))
 
     def test_script_needs_the_extra_role_that_gives_the_tender_story_its_permission(self) -> None:
-        found = run(lambda d: by_id(d, "personas", "u-nadia").pop("extra_roles"))
+        def approve_without_the_role(d: dict) -> None:
+            by_id(d, "personas", "u-nadia").pop("extra_roles")
+            by_id(d, "demo_stories", "DS-10")["steps"][3].update(permission="tender_award:approve")
+
+        found = run(approve_without_the_role)
         self.assertTrue(has(found, "SCRIPT", "u-nadia does not hold tender_award:approve"))
 
     def test_script_needs_every_story_once(self) -> None:
@@ -1001,7 +1011,7 @@ class CalendarTests(unittest.TestCase):
 class VariationTests(unittest.TestCase):
     def test_there_are_two_variations_and_a_deviation(self) -> None:
         self.assertEqual(2, len(DOC[VAR]["variations"]))
-        self.assertEqual(1, len(DOC[VAR]["deviations"]))
+        self.assertEqual(2, len(DOC[VAR]["deviations"]))
 
     def test_the_cost_flag_matches_the_commercial_record(self) -> None:
         found = run(lambda d: prov_item(d, VAR, "variations", "var-001").update(has_cost=False))
@@ -1099,7 +1109,7 @@ class AssistantTests(unittest.TestCase):
     def test_an_answer_names_the_records_and_carries_no_money(self) -> None:
         found = run(lambda d: prov_item(d, ASSIST, "questions", "aq-004").update(expected_answer="Yes, there is one, worth AED 1260000."))
         self.assertTrue(has(found, "PROV-ASSISTANT", "no money"))
-        self.assertTrue(has(found, "PROV-ASSISTANT", "VAR-FC-002"))
+        self.assertTrue(has(found, "PROV-ASSISTANT", "VAR-LH-002"))
 
     def test_a_long_list_states_its_count(self) -> None:
         found = run(lambda d: prov_item(d, ASSIST, "questions", "aq-003").update(expected_answer="Several documents expire soon."))
@@ -1220,17 +1230,17 @@ class ApprovedSetTests(unittest.TestCase):
 
 
 class HandoverTests(unittest.TestCase):
-    def test_the_meter_reads_79_50_percent_with_19_blockers(self) -> None:
-        self.assertEqual(7950, DOC[HAND]["expected_meter"]["readiness_bp"])
-        self.assertEqual(19, DOC[HAND]["expected_meter"]["blocking_count"])
+    def test_the_meter_reads_70_50_percent_with_28_blockers(self) -> None:
+        self.assertEqual(7050, DOC[HAND]["expected_meter"]["readiness_bp"])
+        self.assertEqual(28, DOC[HAND]["expected_meter"]["blocking_count"])
         self.assertEqual(40, len(DOC[HAND]["items"]))
 
     def test_the_meter_is_recomputed_with_exact_fractions(self) -> None:
         meter = cds._meter(DOC[HAND], 290)
-        self.assertEqual({"readiness_bp": 7950, "blocking_count": 19, "waived_units": 1, "days_to_handover": 290}, meter)
+        self.assertEqual({"readiness_bp": 7050, "blocking_count": 28, "waived_units": 1, "days_to_handover": 290}, meter)
 
     def test_an_item_that_changes_state_moves_the_meter(self) -> None:
-        found = run(lambda d: prov_item(d, HAND, "items", "clo-001").update(status="returned"))
+        found = run(lambda d: prov_item(d, HAND, "items", "clo-005").update(status="returned"))
         self.assertTrue(has(found, "PROV-HANDOVER", "readiness_bp"))
 
     def test_a_meter_of_100_needs_nothing_unmet(self) -> None:
@@ -1247,13 +1257,13 @@ class HandoverTests(unittest.TestCase):
     def test_an_unverified_authority_list_adds_a_blocking_unit(self) -> None:
         handover = copy.deepcopy(DOC[HAND])
         handover["meter_inputs"]["authority"].update(coverage="partial")
-        self.assertEqual(20, cds._meter(handover, 290)["blocking_count"])
+        self.assertEqual(29, cds._meter(handover, 290)["blocking_count"])
 
     def test_a_scope_with_no_quality_units_renormalises(self) -> None:
         handover = copy.deepcopy(DOC[HAND])
         handover["meter_inputs"]["quality"].update(hold_points_total=0, hold_points_released=0, critical_snags_total=0, critical_snags_accepted=0)
-        # authority 9/12 and package 30/40, weights 3000 and 4000: floor(10000 * (2250 + 3000) / 7000) = 7500
-        self.assertEqual(7500, cds._meter(handover, 290)["readiness_bp"])
+        # authority 9/12 and package 21/40, weights 3000 and 4000: floor(10000 * (2250 + 2100) / 7000) = 6214
+        self.assertEqual(6214, cds._meter(handover, 290)["readiness_bp"])
 
     def test_the_weights_sum_to_10000(self) -> None:
         found = run(lambda d: d[HAND]["settings"]["weights_bp"].update(package=3000))
@@ -1360,9 +1370,9 @@ class DecisionTests(unittest.TestCase):
 
 
 class MaterialSampleTests(unittest.TestCase):
-    def test_three_approved_samples_and_one_in_review(self) -> None:
+    def test_three_approved_samples_and_two_in_review(self) -> None:
         statuses = sorted(s["status"] for s in DOC[SMP]["samples"])
-        self.assertEqual(["approved", "approved", "approved", "in_review"], statuses)
+        self.assertEqual(["approved", "approved", "approved", "in_review", "in_review"], statuses)
 
     def test_an_approved_sample_shows_both_photo_sets(self) -> None:
         def drop(d: dict) -> None:
@@ -1450,31 +1460,28 @@ class HintSheetTests(unittest.TestCase):
 
 
 class ChatTests(unittest.TestCase):
-    def test_the_demo_has_a_thread_and_a_channel_and_a_demo_only_rule(self) -> None:
-        self.assertEqual("linked", DOC[CHAT]["reach_rule"]["profile"])
-        self.assertTrue(DOC[CHAT]["reach_rule"]["demo_only"])
+    def test_the_demo_has_a_thread_and_a_channel_under_the_owners_rule(self) -> None:
+        self.assertEqual("L-055 j", DOC[CHAT]["reach_rule"]["decided_by_owner"])
         self.assertEqual((1, 1), (len(DOC[CHAT]["threads"]), len(DOC[CHAT]["channels"])))
 
-    def test_a_reach_profile_must_be_marked_demo_only(self) -> None:
-        found = run(lambda d: d[CHAT]["reach_rule"].update(demo_only=False))
-        self.assertTrue(has(found, "PROV-CHAT", "demo_only"))
-        self.assertEqual([], [f for f in run(lambda d: d[CHAT]["reach_rule"].update(demo_only=False, profile="off")) if f.rule == "PROV-CHAT" and "demo_only" in f.message])
+    def test_the_reach_rule_is_the_one_of_rulings_8(self) -> None:
+        found = run(lambda d: d[CHAT]["reach_rule"].update(may_start_with_client_side="anyone"))
+        self.assertIn("SCHEMA", rules(found))
 
-    def test_the_links_are_those_of_the_adr(self) -> None:
-        found = run(lambda d: d[CHAT]["reach_rule"].update(links=["same_org", "contract"]))
-        self.assertTrue(has(found, "PROV-CHAT", "ADR-0020 D4"))
+    def test_only_a_consultant_or_the_client_side_starts_a_conversation_with_the_client(self) -> None:
+        found = run(lambda d: prov_item(d, CHAT, "channels", "chn-001").update(started_by="u-faris"))
+        self.assertTrue(has(found, "PROV-CHAT", "only a consultant or the client side"))
 
-    def test_a_subcontractor_reaches_the_client_only_by_the_contractors_flag(self) -> None:
-        found = run(lambda d: d[CHAT]["reach_rule"].update(sub_may_message_client=True))
-        self.assertTrue(has(found, "PROV-CHAT", "main contractor allows"))
+    def test_a_subcontractor_has_no_login_so_is_in_no_conversation(self) -> None:
         def add_sub(d: dict) -> None:
+            d["personas"].append({"id": "u-sub", "company": "nsc-sentinel-vision", "name": "Extra Person"})
             channel = prov_item(d, CHAT, "channels", "chn-001")
-            # No subcontractor has a login (L-061): the rule still guards a dataset that adds one.
-            d["personas"].append({"id": "u-sub", "company": "nsc-sentinel-vision", "role": "site_engineer",
-                                  "name": "Extra Person", "email": "extra@sentinelvision.example.com"})
             channel["members"].append("u-sub")
-            channel["membership_rule"]["party_types"].append("nominated_subcontractor")
-        self.assertTrue(has(run(add_sub), "PROV-CHAT", "subcontractor shares no channel"))
+            channel["messages"][0]["author"] = "u-sub"
+
+        found = cds.check_prov_chat(mutated(add_sub))
+        self.assertTrue(has(found, "PROV-CHAT", "never a member"))
+        self.assertTrue(has(found, "PROV-CHAT", "writes no message"))
 
     def test_an_author_can_see_the_record(self) -> None:
         found = run(lambda d: prov_item(d, CHAT, "threads", "thr-001")["messages"][0].update(author="u-dina"))
@@ -1503,6 +1510,117 @@ class ChatTests(unittest.TestCase):
     def test_a_thread_is_on_a_supported_record(self) -> None:
         found = run(lambda d: prov_item(d, CHAT, "threads", "thr-001").update(record="documents:doc-arc-ga-101"))
         self.assertTrue(has(found, "PROV-CHAT", "submittal or an RFI"))
+
+
+class AgreementTests(unittest.TestCase):
+    """Old faults that passed the checker when put back."""
+
+    def assert_broken(self, mutate, rule: str, message: str) -> None:
+        found = run(mutate)
+        self.assertTrue(has(found, rule, message), found)
+
+    def test_the_inspector_holds_the_right_to_inspect(self) -> None:
+        for ident, permission in (("wir-204", "wir:inspect"), ("mir-301", "mir:inspect")):
+            with self.subTest(ident):
+                self.assert_broken(lambda d, i=ident: by_id(d, "inspections", i).update(inspector="u-corin"), "INSPECTOR", permission)
+
+    def test_orders_and_deliveries_follow_the_appointment(self) -> None:
+        self.assert_broken(lambda d: by_id(d, "contracts", "con-tidewater").update(parties=["gc-ironbark", "sup-tidewater-electrical"]),
+                           "SUPPLY", "supply order")
+        self.assert_broken(lambda d: by_id(d, "deliveries", "dl-002").update(buyer_company="gc-ironbark"), "SUPPLY", "buyer")
+        self.assert_broken(lambda d: by_id(d, "deliveries", "dl-004").update(supplier_company="sup-tidewater-electrical"),
+                           "SUPPLY", "not electrical")
+        self.assert_broken(lambda d: prov_item(d, "provisional_responsibility", "rows", "rr-007").update(organisation="gc-ironbark"),
+                           "SUPPLY", "escalated")
+
+    def test_the_engineer_of_the_contract_reviews(self) -> None:
+        self.assert_broken(lambda d: by_id(d, "submittals", "sub-014").update(reviewer_company="sup-keystone"), "REVIEWER", "engineer")
+
+    def test_nothing_is_dated_before_what_it_depends_on(self) -> None:
+        def approval(ident, **change):
+            return lambda d: prov_item(d, "provisional_approvals", "approvals", ident).update(**change)
+
+        def ncr(ident, day):
+            return lambda d: prov_item(d, "provisional_quality", "ncrs", ident).update(raised_day=day)
+
+        self.assert_broken(approval("apr-004", submitted_day=-900), "EVENT-ORDER", "prerequisite")
+        self.assert_broken(approval("apr-007", submitted_day=-342), "EVENT-ORDER", "completion")
+        self.assert_broken(ncr("ncr-301", -6), "EVENT-ORDER", "inspection that failed")
+        self.assert_broken(ncr("ncr-304", -12), "EVENT-ORDER", "arrived")
+        self.assert_broken(lambda d: d["provisional_site_weather"]["manual_entries"][0].update(temperature_max_c=30.0), "EVENT-ORDER", "maximum")
+        self.assert_broken(lambda d: by_id(d, "actions", "act-102").update(due_day=3), "EVENT-ORDER", "books an inspection")
+        for ident, period in (("pay-001", "Month 17"), ("pay-003", "Month 4")):
+            with self.subTest(ident):
+                self.assert_broken(lambda d, i=ident, p=period: by_id(d, "payments", i).update(period=p), "EVENT-ORDER", "month")
+
+    def test_a_raised_deviation_exists(self) -> None:
+        def drop(d: dict) -> None:
+            section = d["provisional_variations"]
+            section["deviations"] = [v for v in section["deviations"] if v["id"] != "dev-002"]
+
+        self.assert_broken(drop, "DEVIATION-LINK", "none points")
+
+    def test_no_two_records_share_a_number(self) -> None:
+        for collection, first, second, field in (("submittals", "sub-001", "sub-002", "number"), ("inspections", "wir-201", "wir-202", "number"),
+                                                 ("actions", "act-101", "act-102", "code")):
+            with self.subTest(collection):
+                self.assert_broken(lambda d, c=collection, a=first, b=second, f=field: by_id(d, c, b).update({f: by_id(d, c, a)[f]}),
+                                   "RECORD-CODE", "already the number")
+
+
+class ConsistencyTests(unittest.TestCase):
+    """Each case puts back data that the demo once held and that contradicted another record."""
+
+    def assert_broken(self, mutate, rule: str, message: str) -> None:
+        found = run(mutate)
+        self.assertTrue(has(found, rule, message), found)
+
+    def test_no_text_names_a_floor_the_building_does_not_have(self) -> None:
+        self.assert_broken(lambda d: prov_item(d, SMP, "samples", "smp-003").update(areas=["L12 to L14 corridors"]), "FLOORS", "above L10")
+
+    def test_no_text_speaks_in_seed_day_numbers(self) -> None:
+        self.assert_broken(lambda d: prov_item(d, ASSIST, "questions", "aq-004").update(expected_answer="VAR-LH-002, since day -6."), "DAY-TEXT", "day N")
+        self.assert_broken(lambda d: prov_item(d, ASSIST, "questions", "aq-004").update(expected_answer="VAR-LH-002, since {day:-6}."), "DAY-TEXT", "placeholder")
+
+    def test_there_is_one_project_code(self) -> None:
+        self.assert_broken(lambda d: by_id(d, "rfis", "rfi-002").update(number="RFI-FC-036"), "RECORD-CODE", "project code")
+        self.assert_broken(lambda d: by_id(d, "documents", "doc-mom-014").update(number="MOM-WPM-014"), "RECORD-CODE", "project code")
+
+    def test_numbers_rise_with_the_dates(self) -> None:
+        def swap(d: dict) -> None:
+            by_id(d, "rfis", "rfi-001")["number"], by_id(d, "rfis", "rfi-003")["number"] = "RFI-LH-031", "RFI-LH-029"
+
+        self.assert_broken(swap, "RECORD-CODE", "rise with the dates")
+
+    def test_a_material_is_not_received_before_its_approval(self) -> None:
+        def receive(d: dict) -> None:
+            delivery = by_id(d, "deliveries", "dl-001")
+            delivery.update(status="received", received_day=-1, delivery_note_no="DN-CB-1042")
+            delivery["lines"][0].update(line_state="received", received_qty=1200)
+
+        self.assert_broken(receive, "DELIVERY", "before its submittal is approved")
+
+    def test_a_finished_activity_is_not_inspected_again(self) -> None:
+        self.assert_broken(lambda d: by_id(d, "inspections", "wir-201").update(activity="bla-004"), "INSPECTION-TIMING", "already finished")
+        self.assert_broken(lambda d: by_id(d, "inspections", "wir-201").pop("activity"), "INSPECTION-TIMING", "names the programme activity")
+
+    def test_work_not_finished_is_not_commissioned_or_drawn_as_built(self) -> None:
+        for ident in ("clo-001", "clo-019"):
+            with self.subTest(ident):
+                self.assert_broken(lambda d, i=ident: prov_item(d, HAND, "items", i).update(status="accepted"), "CLOSEOUT-TIMING", "finished")
+
+    def test_a_story_decides_only_a_record_that_waits(self) -> None:
+        def step(story: str, number: int, **change):
+            return lambda d: by_id(d, "demo_stories", story)["steps"][number].update(change)
+
+        self.assert_broken(step("DS-4", 0, record="material_samples:smp-001"), "STORY-RECORD", "waits for this person's company")
+        self.assert_broken(step("DS-4", 0, record="material_samples:smp-099"), "STORY-RECORD", "not a record")
+        self.assert_broken(lambda d: by_id(d, "demo_stories", "DS-4")["steps"][0].pop("record"), "STORY-RECORD", "waits for this person's company")
+        self.assert_broken(step("DS-10", 0, permission="tender_evaluation:score"), "STORY-RECORD", "being evaluated")
+        self.assert_broken(step("DS-17", 0, record="ncrs:ncr-302"), "STORY-RECORD", "not yet decided")
+
+    def test_minutes_are_quoted_only_after_their_meeting(self) -> None:
+        self.assert_broken(lambda d: prov_item(d, CHAT, "channels", "chn-001")["messages"][0].update(sent_day=-3), "MINUTES", "before it was held")
 
 
 class QualityTests(unittest.TestCase):
@@ -1730,8 +1848,8 @@ class DocumentExchangeTests(unittest.TestCase):
 
     def test_a_transmittal_number_is_well_formed_unique_and_dated_in_order(self) -> None:
         self.broken("transmittals", 0, "unique TMT", ref="TM-1")
-        self.broken("transmittals", 1, "unique TMT", ref="TMT-FC-0001")
-        self.broken("transmittals", 0, "numbers follow the issue date", ref="TMT-FC-0009")
+        self.broken("transmittals", 1, "unique TMT", ref="TMT-LH-0001")
+        self.broken("transmittals", 0, "numbers follow the issue date", ref="TMT-LH-0009")
 
     def test_a_transmittal_goes_between_companies_with_users(self) -> None:
         self.broken("transmittals", 1, "no transmittal to its own sender", to_companies=["mep-palmcool"])
@@ -1770,7 +1888,7 @@ class PreSubmissionTests(unittest.TestCase):
         self.broken("spec_sections", "unique", section_no="09 51 00")
 
     def test_numbers_parties_and_preparer(self) -> None:
-        self.broken("specification_submittals", "submittal numbers are unique", number="SUB-FC-MAS-016")
+        self.broken("specification_submittals", "submittal numbers are unique", number="SUB-LH-MAS-016")
         self.broken("specification_submittals", "a consultant reviews", reviewer_company="gc-ironbark")
         self.broken("precheck_drafts", "holds submittal:create", prepared_by="u-anouk")
 
