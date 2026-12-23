@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Pin, PinPage } from '@pm/contracts';
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { RecordFileLinks } from '../../src/modules/attachments/record-file-links.js';
 import { carryPins } from '../../src/modules/document-control/pins/carry.js';
@@ -211,7 +212,11 @@ const ofRecord = (who: Who, recordId: string) =>
 
 /** The answer without what differs on every request. */
 const answer = (response: { statusCode: number; body: string }) => {
-  const { requestId: _request, instance: _instance, ...rest } = JSON.parse(response.body) as Record<string, unknown>;
+  const {
+    requestId: _request,
+    instance: _instance,
+    ...rest
+  } = JSON.parse(response.body) as Record<string, unknown>;
   return { status: response.statusCode, ...rest };
 };
 
@@ -348,6 +353,40 @@ describe('who sees a pin', () => {
     expect(await pinsOf('main', own, '?includeClosed=true')).toMatchObject([
       { id: closed.id, record: { closed: true } },
     ]);
+  });
+});
+
+describe('what the database holds by itself', () => {
+  const as = (who: Who) => ({
+    tenantId: TENANT,
+    projectId: PROJECT,
+    partyOrgId: cast[who].organisationId,
+  });
+
+  it('gives a company without the revision no place, and nobody a pin in another name', async () => {
+    const sheet = await publishedSheet();
+    const target = await pinned(sheet, 'Guarded');
+    const stranger = await join('consultant', seatsOn(run, TENANT));
+    const places = (orgId: string) =>
+      database.withScope({ ...as('main'), partyOrgId: orgId }, async (tx) => {
+        const rows = await tx.execute(
+          sql`select id from drawing_pin_placements where pin_id = ${target.id}`,
+        );
+        return rows.rows.length;
+      });
+
+    expect(await places(cast.consultant.organisationId)).toBe(1);
+    expect(await places(stranger.organisationId)).toBe(0);
+    const forged = database.withScope(as('outsider'), (tx) =>
+      tx.execute(sql`insert into drawing_pins
+          (id, tenant_id, project_id, drawing_id, subject_type, subject_id, owner_org_id,
+           created_by)
+        values (${randomUUID()}, ${TENANT}, ${PROJECT}, ${sheet.drawingId}, 'blocker',
+          ${randomUUID()}, ${cast.main.organisationId}, ${cast.outsider.userId})`),
+    );
+    await expect(forged).rejects.toMatchObject({
+      cause: { message: expect.stringContaining('pin_owner_insert') as string },
+    });
   });
 });
 

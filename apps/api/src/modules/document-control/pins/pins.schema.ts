@@ -15,7 +15,10 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { inList, tenantIdColumn } from '../../../platform/database/schema/common.js';
-import { currentProjectId } from '../../../platform/database/schema/current-scope.js';
+import {
+  currentPartyOrgId,
+  currentProjectId,
+} from '../../../platform/database/schema/current-scope.js';
 import { currentTenantId } from '../../../platform/database/schema/current-tenant.js';
 import { users } from '../../../platform/database/schema/users.js';
 import { grtChildPolicies, grtWritePolicies } from '../../../platform/grants/grt-table.js';
@@ -78,6 +81,14 @@ export const drawingPins = pgTable(
       to: 'pm_app',
       using: sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`,
       withCheck: sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`,
+    }),
+    // No company places a pin in another's name. Only the insert: a lock for update must still
+    // find another company's pin, to answer "not yours".
+    pgPolicy('pin_owner_insert', {
+      as: 'restrictive',
+      for: 'insert',
+      to: 'pm_app',
+      withCheck: sql`${table.ownerOrgId} = ${currentPartyOrgId}`,
     }),
     ...grtWritePolicies(),
   ],
