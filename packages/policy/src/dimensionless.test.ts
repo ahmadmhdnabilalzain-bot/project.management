@@ -42,7 +42,7 @@ describe('the list of record types without dimensions', () => {
     responsibility_row: ['responsibility:edit'],
     tender: ['tender_package:create', 'tender_package:edit'],
     // Project-wide, and only for the host of the project.
-    participant: ['participant:hand_over'],
+    participant: ['participant:hand_over', 'participant:remove'],
   };
 
   it.each(Object.entries(TYPES_WITHOUT_DIMENSIONS))(
@@ -123,5 +123,37 @@ describe('a declared record type', () => {
     expect(run(principal([]), wholeSite()).reason).toBe(ReasonCode.NoGrant);
     const wrongParty = principal([assignment('resident_engineer')], 'contractor');
     expect(run(wrongParty, wholeSite()).reason).toBe(ReasonCode.PartyRoleMismatch);
+  });
+});
+
+describe('removing a company from a project', () => {
+  const removal = (
+    roleId: 'project_director' | 'lead_consultant_design_manager' | 'developer_representative',
+  ) => {
+    const consultant = roleId === 'lead_consultant_design_manager';
+    return decide({
+      principal: {
+        userId: 'u',
+        tenantId: 't',
+        orgId: 'o',
+        partyType: consultant ? 'consultant' : 'developer',
+        partyTypeId: consultant ? 'lead_consultant' : 'developer',
+        assignments: [{ roleId, scope: { level: 'project', projectId: 'p' } }],
+      },
+      permission: 'participant:remove',
+      resource: {
+        tenantId: 't',
+        projectId: 'p',
+        ownerOrgId: 'o',
+        resourceType: 'participant',
+        dimensions: 'none',
+      },
+    }).effect;
+  };
+
+  it('is for a project director and a lead design manager, not a representative', () => {
+    expect(removal('project_director')).toBe('allow');
+    expect(removal('lead_consultant_design_manager')).toBe('allow');
+    expect(removal('developer_representative')).toBe('deny');
   });
 });

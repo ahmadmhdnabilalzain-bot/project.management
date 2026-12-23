@@ -86,7 +86,7 @@ const move = { date: tuesday(2), time: '11:00', reason: 'The room was taken.' };
 
 describe('a company that chairs a series is removed', () => {
   it('leaves the series and its meetings to the receiver, and to nobody else', async () => {
-    const host = await seated('developer', 'developer_representative', true);
+    const host = await seated('developer', 'project_director', true);
     const chair = await seated('main_contractor', 'project_manager');
     const receiver = await seated('main_contractor', 'project_manager');
     const invited = await seated('main_contractor', 'project_manager');

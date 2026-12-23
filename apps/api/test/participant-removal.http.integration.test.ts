@@ -25,7 +25,14 @@ import {
   startAuthApp,
   type StartedAuthApp,
 } from './support/auth-session-harness.js';
-import { remove, removalUrl, run, seated, useScene } from './support/participant-removal.js';
+import {
+  remove,
+  removalUrl,
+  run,
+  seated,
+  seatedInCompanyOf,
+  useScene,
+} from './support/participant-removal.js';
 import { addParty, insertHeader } from './support/contract-fixtures.js';
 import {
   PROJECT_A1,
@@ -65,7 +72,7 @@ async function contractorWithAttendance(swipes: number) {
 let host: Awaited<ReturnType<typeof seated>>;
 
 beforeAll(async () => {
-  host = await seated('developer', 'developer_representative', true);
+  host = await seated('developer', 'project_director', true);
 });
 
 describe('removing a company that alone holds records', () => {
@@ -207,7 +214,7 @@ describe('other states of the company', () => {
   it('names a contract role that blocks, and leaves the company and its records as they were', async () => {
     const leaving = await contractorWithAttendance(1);
     // Another developer's contract: the host is not its employer, so cannot end the role.
-    const employer = await seated('developer', 'developer_representative');
+    const employer = await seated('developer', 'project_director');
     const contractId = randomUUID();
     await fixture.database.withScope(
       {
@@ -243,12 +250,24 @@ describe('other states of the company', () => {
 });
 
 describe('who may remove', () => {
+  it('lets the host representative read the preview and not remove', async () => {
+    const leaving = await seated('main_contractor', 'project_manager');
+    // A second person of the host company: the representative.
+    const representative = await seatedInCompanyOf(host, 'developer_representative');
+
+    const preview = await representative.browser.request('GET', removalUrl(leaving.participantId));
+    expect(preview.statusCode, preview.body).toBe(200);
+    const tried = await remove(representative.browser, leaving.participantId, { reason: 'No.' });
+    expect(tried.statusCode, tried.body).toBe(403);
+  });
+
   it('refuses a contractor, and a consultant that does not host, without changing anything', async () => {
     const leaving = await contractorWithAttendance(1);
     const contractor = await seated('main_contractor', 'project_manager');
     const consultant = await seated('lead_consultant', 'lead_consultant_design_manager');
+    const director = await seated('developer', 'project_director');
 
-    for (const person of [contractor, leaving, consultant]) {
+    for (const person of [contractor, leaving, consultant, director]) {
       const preview = await person.browser.request('GET', removalUrl(leaving.participantId));
       expect(preview.statusCode, preview.body).toBe(403);
       const tried = await remove(person.browser, leaving.participantId, {
@@ -284,8 +303,8 @@ describe('who may remove', () => {
       await run(`delete from project_members where participant_id = $1`, [target.participantId]);
       await run(`update participants set ${change} where id = $1`, [target.participantId]);
     }
-    // Another developer's representative holds `participant:hand_over` and does not host.
-    const other = await seated('developer', 'developer_representative');
+    // Another developer's project director holds both permissions and does not host.
+    const other = await seated('developer', 'project_director');
 
     const tried = await remove(other.browser, target.participantId, { reason: 'No.' });
 

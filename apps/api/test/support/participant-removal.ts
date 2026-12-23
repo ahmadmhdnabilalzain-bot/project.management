@@ -72,3 +72,37 @@ export const remove = (
     undefined,
     payload,
   );
+
+/** Another signed-in person of a seated company, with a role of their own on the same seat. */
+export async function seatedInCompanyOf(
+  colleague: { readonly organisationId: string; readonly participantId: string },
+  role: string,
+) {
+  const person = await seated('developer', role);
+  const { userId } = person;
+  await run(
+    `delete from project_member_roles where project_member_id in
+       (select id from project_members where user_id = $1)`,
+    [userId],
+  );
+  await run(`delete from project_members where user_id = $1`, [userId]);
+  await run(`delete from memberships where user_id = $1`, [userId]);
+  await run(`insert into memberships (tenant_id, user_id, organisation_id) values ($1, $2, $3)`, [
+    TENANT_A,
+    userId,
+    colleague.organisationId,
+  ]);
+  const memberId = randomUUID();
+  await run(
+    `insert into project_members (id, tenant_id, project_id, user_id, participant_id)
+     values ($1, $2, $3, $4, $5)`,
+    [memberId, TENANT_A, PROJECT_A1, userId, colleague.participantId],
+  );
+  await run(
+    `insert into project_member_roles (tenant_id, project_member_id, role_key) values ($1, $2, $3)`,
+    [TENANT_A, memberId, role],
+  );
+  const browser = new Browser(scene.app);
+  await browser.signIn(person.subject);
+  return { ...person, ...colleague, browser };
+}

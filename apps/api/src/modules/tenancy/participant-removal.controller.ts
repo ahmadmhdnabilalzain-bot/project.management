@@ -1,12 +1,17 @@
-import { Body, Controller, Inject, Param, Req, Res } from '@nestjs/common';
+import { Body, Controller, Inject, Optional, Param, Req, Res } from '@nestjs/common';
+import { PROBLEM_CODES } from '@pm/contracts';
+import { decide, type DecideOptions, type Principal } from '@pm/policy';
 import type { FastifyReply, FastifyRequest } from 'fastify';
+import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { z } from 'zod';
 import {
+  AUTHZ_OPTIONS,
   getRequestPrincipal,
   getRequestScope,
   RequirePermission,
 } from '../../platform/authz/index.js';
 import { Database } from '../../platform/database/database.js';
+import { DomainError } from '../../platform/errors/domain-error.js';
 import { Route } from '../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
 import {
@@ -36,7 +41,36 @@ export class ParticipantRemovalController {
     @Inject(ParticipantRemovalService) private readonly removals: ParticipantRemovalService,
     @Inject(Database) private readonly database: Database,
     @Inject(IdempotencyService) private readonly idempotency: IdempotencyService,
+    @InjectPinoLogger(ParticipantRemovalController.name) private readonly logger: PinoLogger,
+    @Optional() @Inject(AUTHZ_OPTIONS) private readonly policy?: DecideOptions,
   ) {}
+
+  private requireRemove(request: FastifyRequest, principal: Principal): void {
+    const permission = 'participant:remove';
+    const resource = removalResource(request);
+    const decision =
+      resource instanceof Promise || resource === undefined
+        ? undefined
+        : decide({ principal, permission, resource, options: this.policy ?? {} });
+    const effect = decision?.effect ?? 'deny';
+    this.logger.info(
+      {
+        principalId: principal.userId,
+        permission,
+        resourceType: 'participant',
+        effect,
+        reason: decision?.reason,
+      },
+      'Authorization decision',
+    );
+    if (effect !== 'allow') {
+      throw new DomainError(
+        PROBLEM_CODES.forbidden,
+        403,
+        'You are not permitted to perform this action.',
+      );
+    }
+  }
 
   @Route(getRemovalPreviewRoute)
   @RequirePermission('participant:hand_over', removalResource)
@@ -59,6 +93,9 @@ export class ParticipantRemovalController {
     @Body(new ZodValidationPipe(removalRequestSchema)) body: RemovalRequest,
   ): Promise<unknown> {
     const { caller, scope } = callerOf(request, projectId);
+    // The guard asked for the hand-over; removing needs its own permission too, and is asked
+    // before the key is looked up, so a replay is refused to whoever has lost it.
+    this.requireRemove(request, caller.principal);
     const key = parseIdempotencyKey(request.headers[IDEMPOTENCY_KEY_HEADER], 'required');
     if (key === undefined) throw new Error('A required idempotency key is never undefined.');
     const identity = {
