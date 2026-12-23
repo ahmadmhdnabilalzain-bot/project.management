@@ -159,3 +159,9 @@ export {
   tenderParty,
   tenders,
 } from './tendering/tenders.js';
+export {
+  paymentClaim,
+  paymentClaimAmount,
+  paymentClaimNotice,
+  paymentClaimStep,
+} from '../../../modules/payment-claims/persistence/schema.js';

@@ -7,6 +7,8 @@ import { documentGeneratedV1 } from './documents/document-generated.v1.js';
 import { documentRenderAgainRequestedV1 } from './documents/document-render-again-requested.v1.js';
 import { documentRenderRequestedV1 } from './documents/document-render-requested.v1.js';
 import { participantActivatedV1 } from './tenancy/participant-activated.v1.js';
+import { paymentClaimReminderDueV1 } from './payment-claims/payment-claim-reminder-due.v1.js';
+import { paymentClaimSteppedV1 } from './payment-claims/payment-claim-stepped.v1.js';
 import { contractCommercialChangedV1 } from './contract/contract-commercial-changed.v1.js';
 import { contractCreatedV1 } from './contract/contract-created.v1.js';
 import { contractDateAdjustedV1 } from './contract/contract-date-adjusted.v1.js';
@@ -46,6 +48,8 @@ export { documentGeneratedV1 } from './documents/document-generated.v1.js';
 export { documentRenderAgainRequestedV1 } from './documents/document-render-again-requested.v1.js';
 export { documentRenderRequestedV1 } from './documents/document-render-requested.v1.js';
 export { participantActivatedV1 } from './tenancy/participant-activated.v1.js';
+export { paymentClaimReminderDueV1 } from './payment-claims/payment-claim-reminder-due.v1.js';
+export { paymentClaimSteppedV1 } from './payment-claims/payment-claim-stepped.v1.js';
 export { blockerRaisedV1 } from './blockers/blocker-raised.v1.js';
 export { blockerStatusChangedV1 } from './blockers/blocker-status-changed.v1.js';
 export { MEETING_CHANGES, meetingChangedV1 } from './site/meeting-changed.v1.js';
@@ -80,6 +84,8 @@ export const EVENT_CONTRACTS: readonly EventContract[] = [
   documentRenderAgainRequestedV1,
   documentRenderRequestedV1,
   participantActivatedV1,
+  paymentClaimReminderDueV1,
+  paymentClaimSteppedV1,
   meetingChangedV1,
   meetingSeriesEndedV1,
   meetingSeriesInvitedV1,

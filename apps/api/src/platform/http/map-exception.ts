@@ -6,6 +6,7 @@ import {
   type ProblemCode,
   type ProblemDetails,
   problemTypeUri,
+  PAYMENT_CLAIM_PROBLEM_CODES,
 } from '@pm/contracts';
 import { isStatementTimeout } from '../database/transaction-runner.js';
 import { DomainError, type DomainProblemCode } from '../errors/domain-error.js';
@@ -23,6 +24,11 @@ export interface MappedProblem {
 }
 
 const TITLES: Readonly<Record<DomainProblemCode, string>> = {
+  [PAYMENT_CLAIM_PROBLEM_CODES.paymentClaimStepNotAllowed]: 'Step Not Allowed',
+  [PAYMENT_CLAIM_PROBLEM_CODES.paymentClaimDetailMissing]: 'Detail Missing',
+  [PAYMENT_CLAIM_PROBLEM_CODES.paymentClaimNoEngineer]: 'No Engineer On The Contract',
+  [PAYMENT_CLAIM_PROBLEM_CODES.paymentClaimContractInvalid]: 'Contract Not Valid For A Claim',
+  [PAYMENT_CLAIM_PROBLEM_CODES.paymentClaimNumberTaken]: 'Claim Number Taken',
   [CONTRACT_PROBLEM_CODES.contractRoleInvalid]: 'Contract Role Invalid',
   [CONTRACT_PROBLEM_CODES.contractRoleFixed]: 'Contract Role Fixed',
   [CONTRACT_PROBLEM_CODES.contractRoleConflict]: 'Contract Role Conflict',

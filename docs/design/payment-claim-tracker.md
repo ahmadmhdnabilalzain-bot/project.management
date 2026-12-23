@@ -14,8 +14,9 @@ amount happens outside the product.
 
 - A claim hangs under a `main` contract whose `contractor` is the claimant. Never a subcontract.
 - **Grants**, made with the claim: the claimant `originator`; the contract's `employer`
-  `addressee`; its `engineer` `reviewer`; every other client-side and consultant company on the
-  project `copy`, which reads and writes nothing. A company that joins later is granted by a
+  `addressee`; every other client-side company `addressee` and every consultant company
+  `reviewer`. A grant lets a company read; whether it may take a step is its place on the
+  contract, so a change of engineer needs no grant. A company that joins later is granted by a
   consumer of `participant_activated`. No other contractor holds a grant.
 - Claim numbers count per contract. The claimant may name one, for a project already under way.
 
