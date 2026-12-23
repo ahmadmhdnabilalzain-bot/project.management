@@ -708,3 +708,9 @@ half an hour after the first.
 - Said to the owner: in the real product a developer's list of submittals was empty; it is being changed, because the client must have the full picture.
 - The owner got five pictures of the new look, with the faults the leader had already sent back: the light with a hard edge, figures out of line, red for plain counts, a menu without icons. New ones were promised for about 17:15 UAE time.
 - Open questions to the owner: is this the direction, and what would they change; at what time is the meeting tomorrow.
+
+**12:31 to 12:47** (joining the parts)
+
+- Said to the owner: the consultant's answer page has joined and is being checked; the online demo is built and in review before anything is created, because it uses the owner's account and money; the electrical and mechanical drawings are being redrawn after an engineer found mistakes.
+- Promised, UAE time: new pictures about 17:15; safety, site, workers and meetings between 17:30 and 17:50; the set-up of the online demo and the presenter script about 18:00; money and tender about 18:30.
+- Both questions of 12:31 are open.
