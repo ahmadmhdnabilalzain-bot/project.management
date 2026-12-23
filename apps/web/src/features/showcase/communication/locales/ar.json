@@ -34,6 +34,7 @@
   "checker": "من يفحصه",
   "due": "الموعد",
   "checkedOn": "تاريخ الفحص",
+  "checkOn": "موعد الفحص",
   "checkedBy": "فحص يوم {{day}} من {{who}}",
   "toCheck": "يفحص يوم {{day}}",
   "number": "الرقم",

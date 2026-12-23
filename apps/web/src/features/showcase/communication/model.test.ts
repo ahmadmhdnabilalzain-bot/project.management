@@ -16,14 +16,14 @@ import {
 import followUpSeed from 'demo-seed:30-provisional-letters.yaml';
 import operationsSeed from 'demo-seed:04-operations.yaml';
 import partiesSeed from 'demo-seed:02-parties.yaml';
-import { resolveSeed } from '../seed';
+import { asDate, dayFrom, resolveSeed } from '../seed';
 import { ownSchema } from './own-schema';
 import { operationsSchema, partiesSchema } from './schemas';
-import { worksSaturday } from './working-days';
+import { worksSaturday } from '../working-days';
 
 const anyDay = () => true;
 
-const WEDNESDAY = 3;
+const WEDNESDAY = '2026-12-23';
 
 const row: FollowUp = {
   code: 'ACT-LH-1',
@@ -93,8 +93,11 @@ describe('an action', () => {
   });
 });
 
-describe.each([0, 1, 2, 3, 4, 5, 6])('the example actions, opened on weekday %i', (weekday) => {
-  const resolve = (value: unknown) => resolveSeed(value, '2026-12-24', String);
+/** Two weeks of days a copy may be opened on, with a 1 January among them and after them. */
+const OPENED_ON = Array.from({ length: 14 }, (_, n) => dayFrom('2026-12-21', n));
+
+describe.each(OPENED_ON)('the example actions, opened on %s', (today) => {
+  const resolve = (value: unknown) => resolveSeed(value, today, String);
   const { companies, personas } = partiesSchema.parse(resolve(partiesSeed));
   const { meetings, actions } = operationsSchema.parse(resolve(operationsSeed));
   const followUps = ownSchema.parse(resolve(followUpSeed)).provisional_action_follow_up;
@@ -102,11 +105,24 @@ describe.each([0, 1, 2, 3, 4, 5, 6])('the example actions, opened on weekday %i'
     const company = personas.find((p) => p.id === personId)?.company;
     return worksSaturday(companies.find((c) => c.id === company)?.party_type);
   };
-  const all = allActions(meetings, followUps, actions, weekday, isOnSite);
+  const all = allActions(meetings, followUps, actions, today, isOnSite);
   const isDayOff = (day: number, person: string) => {
-    const of = (((weekday + day) % 7) + 7) % 7;
-    return of === 0 || (of === 6 && !isOnSite(person));
+    const date = dayFrom(today, day);
+    const weekday = asDate(date).getUTCDay();
+    return weekday === 0 || (weekday === 6 && !isOnSite(person)) || date.endsWith('-01-01');
   };
+
+  it('holds_the_weekly_meetings_on_tuesdays_a_week_apart', () => {
+    const weekly = meetings.filter((m) => m.number.startsWith('MOM-LH-WPM-'));
+    const days = weekly.map((m) => m.held_day ?? m.scheduled_day);
+    for (const meeting of weekly) {
+      const day = meeting.held_day ?? meeting.scheduled_day;
+      expect(asDate(dayFrom(today, day)).getUTCDay()).toBe(2);
+      expect(meeting.held_day === null ? day >= 0 : day <= 0).toBe(true);
+    }
+    const sorted = days.toSorted((a, b) => a - b);
+    expect(sorted.slice(1).every((day, i) => [7, 14].includes(day - (sorted[i] ?? 0)))).toBe(true);
+  });
 
   it('has_no_due_day_check_or_later_step_on_a_day_off', () => {
     const wrong = all.flatMap((a) => [

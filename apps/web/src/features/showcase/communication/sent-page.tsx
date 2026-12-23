@@ -13,8 +13,8 @@ import { useViewer } from '../viewer';
 import { useWords } from './common';
 import { useOwn, useParties, useProject, useRecords } from './data';
 import { communicationStrings } from './locales';
-import { seesContact, weekdayOf } from './model';
-import { workingDayUpTo, worksSaturday } from './working-days';
+import { seesContact } from './model';
+import { workingDayUpTo, worksSaturday } from '../working-days';
 
 const CODES = ['A', 'B', 'C', 'D'] as const;
 /** The positions that answer a submittal, as the roles of the example people name them. */
@@ -46,9 +46,8 @@ function Send({ id }: { readonly id: string }) {
     personas.some((p) => p.company === submittal.reviewer_company && p.role === role),
   );
   // Nobody answers or sends on a day off.
-  const weekday = weekdayOf(today);
-  const answeredOn = day(workingDayUpTo(send.answered_day, weekday, worksSaturday('consultant')));
-  const sentOn = day(workingDayUpTo(send.day, weekday, true));
+  const answeredOn = day(workingDayUpTo(send.answered_day, today, worksSaturday('consultant')));
+  const sentOn = day(workingDayUpTo(send.day, today, true));
   return (
     <div className="flex flex-col gap-5">
       <ShowcaseHeader
@@ -89,7 +88,10 @@ function Send({ id }: { readonly id: string }) {
               {(
                 [
                   [t('project'), project.name],
-                  [t('submittal'), `${submittal.number} · ${submittal.title}`],
+                  [
+                    t('submittal'),
+                    `${submittal.number} · ${pick(submittal.title, submittal.title_ar)}`,
+                  ],
                   [t('revisionNumber'), String(submittal.revision)],
                   [t('consultant'), company(submittal.reviewer_company)],
                   [t('reviewerPosition'), position ? t(`position.${position}`) : '—'],
@@ -133,7 +135,7 @@ function Send({ id }: { readonly id: string }) {
 
 function SentList() {
   const { t, day, company, pick, today } = useWords();
-  const sentDay = (offset: number) => day(workingDayUpTo(offset, weekdayOf(today), true));
+  const sentDay = (offset: number) => day(workingDayUpTo(offset, today, true));
   const sends = useOwn().provisional_subcontractor_sends;
   const { submittals } = useRecords();
   const number = (id: string) => submittals.find((s) => s.id === id)?.number ?? id;

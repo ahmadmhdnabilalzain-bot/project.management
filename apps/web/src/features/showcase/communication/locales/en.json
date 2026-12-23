@@ -34,6 +34,7 @@
   "checker": "Checks it",
   "due": "Due",
   "checkedOn": "Checked on",
+  "checkOn": "To be checked on",
   "checkedBy": "Checked on {{day}} by {{who}}",
   "toCheck": "To be checked on {{day}}",
   "number": "Number",
