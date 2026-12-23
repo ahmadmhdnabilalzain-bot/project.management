@@ -31,7 +31,9 @@
     "verb": {
       "contractorCheck": "دققوا وأحيلوا: {{title}}",
       "consultantReview": "راجعوا: {{title}}",
-      "other": "أنجزوا خطوتكم: {{title}}"
+      "step": "أنجزوا خطوتكم: {{title}}",
+      "resubmitReturned": "عدّلوا وأعيدوا التقديم: {{title}}",
+      "resubmitRejected": "مرفوض، قدّموا من جديد: {{title}}"
     },
     "overdue": "متأخر · {{date}}",
     "dueToday": "تستحق اليوم",

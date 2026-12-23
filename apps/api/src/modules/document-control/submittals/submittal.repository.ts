@@ -92,7 +92,11 @@ export const stateSeen = (state: AnyColumn | SQL, madeAt: AnyColumn | SQL) => sq
  */
 const waitingFor = (revisionId: AnyColumn | SQL, organisationId: string): SQL => sql`(
   ${waitingOnCompany(revisionId, organisationId)}
-  or (${submittals.ownerOrgId} = ${organisationId} and exists (
+  or ${sentBackTo(organisationId)})`;
+
+/** The company's own submittal whose last sent revision came back and was not withdrawn since. */
+export const sentBackTo = (organisationId: string): SQL => sql`(
+  ${submittals.ownerOrgId} = ${organisationId} and exists (
     select 1 from (
       select r.state, r.created_at from submittal_revisions r
        where r.submittal_id = ${submittals.id} and r.state not in ('draft', 'discarded')
@@ -100,7 +104,7 @@ const waitingFor = (revisionId: AnyColumn | SQL, organisationId: string): SQL =>
     ) sent
     where sent.state in ('returned', 'rejected')
       and (${submittals.withdrawnAt} is null or ${submittals.withdrawnAt} < sent.created_at)
-  )))`;
+  ))`;
 
 export interface RegisterPage {
   readonly items: readonly RegisterRow[];

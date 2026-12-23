@@ -6,9 +6,14 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { IDS } from '../grants/grants-fixture.js';
 import {
+  BASE as PROJECT,
   browsers,
   call,
+  COMMENT,
   decide,
+  join,
+  read as readSubmittal,
+  sendNextRevision,
   type Person,
   run,
   sent,
@@ -25,7 +30,7 @@ const BASE = '/api/v1/me/work-items';
 interface Item {
   readonly id: string;
   readonly projectId: string;
-  readonly stepKey: string;
+  readonly kind: string;
   readonly dueAt: string | null;
   readonly overdue: boolean;
   readonly record: {
@@ -44,13 +49,13 @@ interface Counts {
   readonly overdue: { readonly count: number; readonly capped: boolean };
 }
 
-const read = async <T>(who: Person, url: string): Promise<T> => {
+const get = async <T>(who: Person, url: string): Promise<T> => {
   const response = await call(who, 'GET', url);
   expect(response.statusCode, response.body).toBe(200);
   return response.json<T>();
 };
-const page = (who: Person, query = '') => read<Page>(who, `${BASE}${query}`);
-const counts = (who: Person) => read<Counts>(who, `${BASE}/counts`);
+const page = (who: Person, query = '') => get<Page>(who, `${BASE}${query}`);
+const counts = (who: Person) => get<Counts>(who, `${BASE}/counts`);
 const itemFor = async (who: Person, submittalId: string) =>
   (await page(who, '?limit=100')).data.find((item) => item.record.id === submittalId);
 
@@ -58,9 +63,13 @@ const itemFor = async (who: Person, submittalId: string) =>
 const dueAt = (submittalId: string, at: string | null) =>
   run('update work_item set due_at = $2 where record_id = $1', [submittalId, at]);
 
-/** Every test starts with nothing waiting. */
-const clearAll = () =>
-  run(`update work_item set status = 'cancelled', closed_at = now() where status = 'open'`);
+/** Every test starts with nothing waiting: neither a step nor a record sent back. */
+const clearAll = async () => {
+  await run(`update work_item set status = 'cancelled', closed_at = now() where status = 'open'`);
+  await run(
+    `update submittal_revisions set state = 'approved' where state in ('returned', 'rejected')`,
+  );
+};
 
 describe('what waits for a person', () => {
   it('names the record and the step, and reaches only those who hold it', async () => {
@@ -70,7 +79,7 @@ describe('what waits for a person', () => {
     const item = await itemFor('checker', id);
     expect(item).toMatchObject({
       projectId: IDS.projectA1,
-      stepKey: 'contractorCheck',
+      kind: 'contractorCheck',
       dueAt: null,
       overdue: false,
       record: {
@@ -212,4 +221,213 @@ describe('what waits for a person', () => {
       expect((await call('checker', 'GET', `${BASE}${query}`)).statusCode).toBe(400);
     },
   );
+});
+
+/** A submittal the consultant has answered with C or D. */
+async function sentBack(outcome: 'revise_and_resubmit' | 'rejected'): Promise<string> {
+  const id = await sent();
+  await decide('checker', id, { outcome: 'approved' });
+  await decide('resident', id, { outcome, comment: COMMENT });
+  return id;
+}
+
+async function command(who: Person, id: string, name: 'withdraw' | 'recall'): Promise<void> {
+  const { rowVersion } = await readSubmittal(who, id);
+  const response = await call(who, 'POST', `${PROJECT}/submittals/${id}/${name}`, {
+    version: rowVersion,
+  });
+  expect(response.statusCode, response.body).toBe(200);
+}
+
+const waiting = async (who: Person) =>
+  (await page(who, '?limit=100')).data.map(({ kind, record }) => [kind, record.id]);
+
+describe('a submittal sent back', () => {
+  beforeAll(() => join('manager'));
+
+  it('waits for those of the submitting company who may resubmit, and for nobody else', async () => {
+    await clearAll();
+    const id = await sentBack('revise_and_resubmit');
+
+    for (const who of ['engineer', 'checker', 'manager'] as const) {
+      expect(await waiting(who), who).toEqual([['resubmitReturned', id]]);
+      expect((await counts(who)).open.count, who).toBe(1);
+    }
+    expect(await itemFor('engineer', id)).toMatchObject({
+      projectId: IDS.projectA1,
+      dueAt: null,
+      overdue: false,
+      record: {
+        typeLabel: 'Submittal',
+        deepLink: `/projects/${IDS.projectA1}/document-control/submittals/${id}`,
+      },
+    });
+    for (const who of ['resident', 'mechanical', 'rival', 'developer'] as const) {
+      expect(await waiting(who), who).toEqual([]);
+      expect((await counts(who)).open.count, who).toBe(0);
+    }
+  });
+
+  it('says whether it was rejected, and also when the contractor’s own check sent it back', async () => {
+    await clearAll();
+    const rejected = await sentBack('rejected');
+    const checked = await sent();
+    await decide('checker', checked, { outcome: 'revise_and_resubmit', comment: COMMENT });
+
+    expect((await waiting('engineer')).sort()).toEqual(
+      [
+        ['resubmitRejected', rejected],
+        ['resubmitReturned', checked],
+      ].sort(),
+    );
+  });
+
+  it('stays while the next revision is a draft and leaves once that is sent', async () => {
+    await clearAll();
+    const id = await sentBack('revise_and_resubmit');
+    const { rowVersion } = await readSubmittal('engineer', id);
+    const started = await call('engineer', 'POST', `${PROJECT}/submittals/${id}/revisions`, {
+      version: rowVersion,
+    });
+    expect(started.statusCode, started.body).toBe(201);
+    expect(await waiting('engineer')).toEqual([['resubmitReturned', id]]);
+
+    const another = await sentBack('revise_and_resubmit');
+    await sendNextRevision(another);
+
+    expect(await waiting('engineer')).toEqual([['resubmitReturned', id]]);
+    expect(await waiting('checker')).toContainEqual(['contractorCheck', another]);
+  });
+
+  it('leaves once it is withdrawn', async () => {
+    await clearAll();
+    const id = await sentBack('revise_and_resubmit');
+
+    await command('manager', id, 'withdraw');
+
+    expect(await waiting('engineer')).toEqual([]);
+    expect((await counts('engineer')).open.count).toBe(0);
+  });
+
+  it('is not shown to someone whose trade it no longer is', async () => {
+    await clearAll();
+    await sentBack('revise_and_resubmit');
+    const trades = (disciplines: 'all' | readonly string[]) =>
+      run(
+        `update project_member_roles r set abac_conditions = $2 from project_members m
+          where r.project_member_id = m.id and m.user_id = $1`,
+        [users.get('engineer'), JSON.stringify({ disciplines, locations: 'all' })],
+      );
+
+    await trades(['MEP']);
+    try {
+      expect(await waiting('engineer')).toEqual([]);
+      expect((await counts('engineer')).open.count).toBe(0);
+    } finally {
+      await trades('all');
+    }
+  });
+
+  it('is paged together with the steps, without missing or repeating one', async () => {
+    await clearAll();
+    const back = [await sentBack('revise_and_resubmit'), await sentBack('rejected')];
+    const inCheck = [await sent(), await sent()];
+    await dueAt(inCheck[0] ?? '', '2030-01-01T00:00:00Z');
+
+    const seen: string[] = [];
+    let cursor: string | null = null;
+    do {
+      const next: Page = await page('checker', `?limit=1${cursor ? `&cursor=${cursor}` : ''}`);
+      seen.push(...next.data.map((item) => item.record.id));
+      cursor = next.page.nextCursor;
+    } while (cursor !== null && seen.length < 9);
+
+    expect(seen[0]).toBe(inCheck[0]);
+    expect([...seen].sort()).toEqual([...back, ...inCheck].sort());
+    const only = await page(
+      'checker',
+      '?filter[recordType]=submittal&filter[dueAt.lte]=2050-01-01T00:00:00Z',
+    );
+    expect(only.data.map((item) => item.record.id)).toEqual([inCheck[0]]);
+  });
+
+  it('is still shown to a suspended company, which can read it and change nothing', async () => {
+    await clearAll();
+    const id = await sentBack('revise_and_resubmit');
+    const standing = (status: string) =>
+      run('update participants set status = $2 where project_id = $1 and organisation_id = $3', [
+        IDS.projectA1,
+        status,
+        IDS.contractor,
+      ]);
+
+    await standing('suspended');
+    try {
+      expect(await waiting('engineer')).toEqual([['resubmitReturned', id]]);
+      expect((await counts('engineer')).open.count).toBe(1);
+      const { rowVersion } = await readSubmittal('engineer', id);
+      const refused = await call('engineer', 'POST', `${PROJECT}/submittals/${id}/revisions`, {
+        version: rowVersion,
+      });
+      expect(refused.statusCode, refused.body).toBe(403);
+    } finally {
+      await standing('active');
+    }
+  });
+});
+
+describe('a step that no longer waits', () => {
+  it('leaves the reviewer’s list with a recall', async () => {
+    await clearAll();
+    const id = await sent();
+    expect(await waiting('checker')).toEqual([['contractorCheck', id]]);
+
+    await command('engineer', id, 'recall');
+
+    expect(await waiting('checker')).toEqual([]);
+    expect((await counts('checker')).open.count).toBe(0);
+  });
+
+  it('leaves the reviewer’s list with a withdrawal during the review', async () => {
+    await clearAll();
+    const id = await sent();
+    await decide('checker', id, { outcome: 'approved' });
+    expect(await waiting('resident')).toEqual([['consultantReview', id]]);
+
+    await command('manager', id, 'withdraw');
+
+    expect(await waiting('resident')).toEqual([]);
+    expect(await waiting('engineer')).toEqual([]);
+  });
+
+  it('moves to whoever holds the role when it is reassigned', async () => {
+    await clearAll();
+    await join('controller');
+    const id = await sent();
+    await decide('checker', id, { outcome: 'approved' });
+    const step = (await readSubmittal('resident', id)).reviewSteps.find((s) => s.status === 'open');
+    const membership = (deleted: string) =>
+      run(`update project_members set deleted_at = ${deleted} where user_id = $1`, [
+        users.get('resident'),
+      ]);
+    await membership('now()');
+    await join('successor');
+    try {
+      const done = await call(
+        'controller',
+        'POST',
+        `${PROJECT}/workflow/steps/${step?.stepId ?? ''}/reassign`,
+        {
+          body: { reason: 'The reviewer has left the company.' },
+          version: step?.rowVersion ?? 0,
+        },
+      );
+      expect(done.statusCode, done.body).toBe(200);
+
+      expect(await waiting('successor')).toEqual([['consultantReview', id]]);
+    } finally {
+      await membership('null');
+    }
+    expect(await waiting('resident')).toEqual([]);
+  });
 });

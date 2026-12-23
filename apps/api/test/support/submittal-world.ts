@@ -32,6 +32,8 @@ export const PEOPLE = {
   mechanical: { org: IDS.consultant, role: 'resident_engineer', disciplines: ['MEP'] },
   // Seated on request with `join`: a project manager could also take the contractor's check.
   manager: { org: IDS.contractor, role: 'project_manager', disciplines: 'all' },
+  controller: { org: IDS.consultant, role: 'consultant_document_controller', disciplines: 'all' },
+  successor: { org: IDS.consultant, role: 'resident_engineer', disciplines: 'all' },
   rival: { org: SECOND_CONTRACTOR, role: 'contractor_document_controller', disciplines: 'all' },
   developer: { org: IDS.client, role: 'developer_representative', disciplines: 'all' },
 } as const;
@@ -107,6 +109,9 @@ async function addSecondContractor(): Promise<void> {
   );
 }
 
+/** Seated by the test that needs them: their roles would change who holds a step elsewhere. */
+const JOIN_LATER: ReadonlySet<Person> = new Set(['manager', 'controller', 'successor']);
+
 export async function startWorld(): Promise<void> {
   keys.rotateTo('k1');
   fixture = await startGrantsFixture({ poolMax: 6 });
@@ -129,7 +134,7 @@ export async function startWorld(): Promise<void> {
   );
   app = await startAuthApp({}, undefined, fixture.database);
   for (const name of Object.keys(PEOPLE) as Person[]) {
-    if (name !== 'manager') await join(name);
+    if (!JOIN_LATER.has(name)) await join(name);
   }
 }
 
