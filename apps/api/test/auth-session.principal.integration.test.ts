@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { decide, type Principal, ROLE_GRANTS } from '@pm/policy';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { SESSION_COOKIE } from '../src/modules/auth-session/domain/cookies.js';
+import { sessionHash } from '../src/modules/auth-session/domain/ids.js';
+import { storeKeys } from '../src/modules/auth-session/domain/keys.js';
 import { ParticipationRepository } from '../src/modules/auth-session/repositories/participation.repository.js';
 import { SessionPrincipalSource } from '../src/modules/auth-session/services/session-principal-source.js';
 import type { Database } from '../src/platform/database/database.js';
@@ -161,6 +164,44 @@ describe('a session on a project route', () => {
 
     expect((await browser.request('GET', devicesOf(PROJECT))).statusCode).toBe(404);
     expect((await browser.request('GET', devicesOf(OTHER_PROJECT))).statusCode).toBe(200);
+  });
+
+  describe('a timed request of an open page (X-PM-Background)', () => {
+    /** As if the person last did something that long ago. */
+    async function idleFor(browser: Browser, seconds: number) {
+      const key = storeKeys.session(sessionHash(browser.jar.get(SESSION_COOKIE) ?? ''));
+      const record = JSON.parse((await app.store.get(key)) ?? 'null') as {
+        lastSeenAt: number;
+        absoluteExpiresAt: number;
+      };
+      record.lastSeenAt = Date.now() - seconds * 1000;
+      await app.store.put(key, JSON.stringify(record), record.absoluteExpiresAt);
+      const lastSeenAt = async () =>
+        (JSON.parse((await app.store.get(key)) ?? '{}') as { lastSeenAt?: number }).lastSeenAt;
+      return { at: record.lastSeenAt, lastSeenAt };
+    }
+    const background = { 'x-pm-background': '1' };
+
+    it('is answered, and does not extend the idle window', async () => {
+      const browser = await signedIn(await seat());
+      const session = await idleFor(browser, 600);
+
+      const timed = await browser.request('GET', devicesOf(PROJECT), background);
+      expect(timed.statusCode, timed.body).toBe(200);
+      expect(await session.lastSeenAt()).toBe(session.at);
+
+      expect((await browser.request('GET', devicesOf(PROJECT))).statusCode).toBe(200);
+      expect(await session.lastSeenAt()).toBeGreaterThan(session.at);
+    });
+
+    it('answers 401 once the session has idled out', async () => {
+      const browser = await signedIn(await seat());
+      await idleFor(browser, 1801);
+
+      const timed = await browser.request('GET', devicesOf(PROJECT), background);
+
+      expect(timed.statusCode, timed.body).toBe(401);
+    });
   });
 
   it('answers 503, not 401, while the session store is down, and keeps the session', async () => {
