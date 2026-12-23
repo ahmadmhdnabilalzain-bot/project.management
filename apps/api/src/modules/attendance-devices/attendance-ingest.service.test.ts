@@ -1164,3 +1164,50 @@ describe('hardening: the suppressed-audit report is scheduled', () => {
     expect(report).toHaveBeenCalledTimes(3);
   });
 });
+
+describe('a device that changes state while its batch is being read', () => {
+  it.each([
+    ['revoked', DeviceRevokedError],
+    ['suspended', DeviceInactiveError],
+  ] as const)('stores nothing when the locked row says %s', async (status, error) => {
+    const r = await rig();
+    r.repository.lockedStatus = status;
+
+    await expect(r.send(r.sign(batch([event(1)])))).rejects.toThrow(error);
+
+    expect(r.repository.ingest.size).toBe(0);
+    expect(r.repository.recorded).toEqual([]);
+    expect(auditActions(r)).toEqual(['attendance_ingest.rejected']);
+  });
+});
+
+describe('what is flagged', () => {
+  it('does not flag an old event sent by a correct clock', async () => {
+    const r = await rig();
+
+    const response = await r.send(
+      r.sign(batch([event(1, { deviceTime: '2026-12-06T23:00:00Z' })])),
+    );
+
+    expect(response.results[0]?.flags).toEqual([]);
+    expect(r.repository.ingest.get(`${r.deviceId}:1`)).toMatchObject({
+      skewSeconds: -21_600,
+      skewFlagged: false,
+      timeAfterSend: false,
+    });
+  });
+
+  it('flags an event later than the time the batch was sent', async () => {
+    const r = await rig();
+
+    const response = await r.send(
+      r.sign(batch([event(1, { deviceTime: '2026-12-07T05:00:00.001Z' })])),
+    );
+
+    expect(response.results[0]?.flags).toEqual(['TIME_AFTER_SEND']);
+    expect(r.repository.ingest.get(`${r.deviceId}:1`)).toMatchObject({
+      skewFlagged: false,
+      timeAfterSend: true,
+    });
+  });
+});

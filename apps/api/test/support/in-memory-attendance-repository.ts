@@ -10,6 +10,7 @@ import {
   type NewDevice,
   type NewIngestEvent,
 } from '../../src/modules/attendance-devices/attendance-device.repository.js';
+import type { DeviceStatus } from '../../src/platform/database/schema/index.js';
 import type { TenantTransaction } from '../../src/platform/database/tenant-transaction.js';
 import { createStub } from './create-stub.js';
 
@@ -34,6 +35,8 @@ export class InMemoryAttendanceRepository extends AttendanceDeviceRepository {
   organisations = new Set<string>();
   /** Active participants of the project. */
   parties: ProjectParty[] = [];
+  /** What the locked read says, when a change committed after the first read. */
+  lockedStatus: DeviceStatus | undefined;
   /** The row lock: `last_seq` per device. */
   lastSeq = new Map<string, number>();
   /** `AttendanceDevice` carries no tenant: kept here for devices that have no credential. */
@@ -216,9 +219,15 @@ export class InMemoryAttendanceRepository extends AttendanceDeviceRepository {
   lockDeviceForApply(
     _tx: TenantTransaction,
     deviceId: string,
-  ): Promise<{ readonly lastSeq: number } | null> {
+  ): Promise<{ readonly lastSeq: number; readonly status: DeviceStatus } | null> {
+    const device = this.devices.get(deviceId);
     return Promise.resolve(
-      this.devices.has(deviceId) ? { lastSeq: this.lastSeq.get(deviceId) ?? 0 } : null,
+      device === undefined
+        ? null
+        : {
+            lastSeq: this.lastSeq.get(deviceId) ?? 0,
+            status: this.lockedStatus ?? device.status,
+          },
     );
   }
 
