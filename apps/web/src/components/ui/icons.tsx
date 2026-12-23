@@ -82,6 +82,15 @@ export function SubmittalIcon({ className = small }: IconProps) {
   );
 }
 
+export function ContractIcon({ className = small }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M5 3h10l4 4v14H5z" />
+      <path d="M9 9h4M9 13h6M9 17c1-2 2 1 3-.5s2 .5 3 0" />
+    </Svg>
+  );
+}
+
 export function PersonIcon({ className = small }: IconProps) {
   return (
     <Svg className={className}>

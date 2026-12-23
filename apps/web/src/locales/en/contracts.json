@@ -1,0 +1,150 @@
+{
+  "title": "Contracts",
+  "new": "New contract",
+  "primary": "Primary",
+  "untitled": "Untitled contract",
+  "views": {
+    "search": "Search by reference, title or company",
+    "kind": "Kind",
+    "allKinds": "All kinds",
+    "company": "Company",
+    "allCompanies": "All companies",
+    "clear": "Clear filters"
+  },
+  "register": {
+    "caption": "Contract register",
+    "reference": "Reference",
+    "title": "Title",
+    "kind": "Kind",
+    "employer": "Employer",
+    "contractor": "Contractor",
+    "under": "Under {{reference}}",
+    "count_one": "{{count}} contract",
+    "count_other": "{{count}} contracts",
+    "emptyTitle": "No contracts yet",
+    "emptyBody": "Contracts appear here once they are registered.",
+    "noMatchTitle": "No contract matches",
+    "errorTitle": "The contract register could not be loaded"
+  },
+  "kind": {
+    "main": "Main contract",
+    "subcontract": "Subcontract",
+    "consultancy": "Consultancy agreement",
+    "supply": "Supply order",
+    "other": "Other contract"
+  },
+  "contractForm": {
+    "fidic_red": "FIDIC Red Book",
+    "fidic_yellow": "FIDIC Yellow Book",
+    "fidic_silver_epc": "FIDIC Silver Book (EPC)",
+    "bespoke": "Bespoke form"
+  },
+  "pricingBasis": {
+    "lump_sum": "Lump sum",
+    "measured": "Remeasured"
+  },
+  "role": {
+    "employer": "Employer",
+    "contractor": "Contractor",
+    "engineer": "Engineer",
+    "pmc": "Project management consultant",
+    "pqs": "Quantity surveyor",
+    "administrator": "Contract administrator"
+  },
+  "detail": {
+    "title": "Details",
+    "reference": "Reference",
+    "kind": "Kind",
+    "contractForm": "Form of contract",
+    "pricingBasis": "Pricing basis",
+    "parent": "Under",
+    "errorTitle": "The contract could not be loaded",
+    "edit": "Edit details",
+    "children": "Contracts under this one"
+  },
+  "parties": {
+    "title": "Parties",
+    "add": "Add a party",
+    "remove": "Remove",
+    "removeNamed": "Remove {{company}} as {{role}}",
+    "removeTitle": "Remove this party?",
+    "removeBody": "{{company}} will no longer be {{role}} on this contract.",
+    "errorTitle": "The parties could not be loaded"
+  },
+  "value": {
+    "title": "Contract value",
+    "sum": "Contract sum",
+    "sumAed": "In dirhams",
+    "none": "No value is recorded yet.",
+    "record": "Record the value",
+    "change": "Change the value",
+    "errorTitle": "The value could not be loaded",
+    "currency": "Currency",
+    "currencyHint": "Three letters, such as AED or USD.",
+    "amount": "Contract sum",
+    "amountAed": "The same amount in dirhams",
+    "badAmount": "Enter an amount, such as 1250000.00.",
+    "badCurrency": "Enter a three-letter currency code."
+  },
+  "dates": {
+    "title": "Completion date",
+    "current": "Completion date",
+    "original": "Original date",
+    "none": "No completion date is recorded yet.",
+    "record": "Record the date",
+    "correct": "Correct the date",
+    "history": "Changes",
+    "errorTitle": "The completion date could not be loaded",
+    "entry": {
+      "initial": "First recorded",
+      "eot_accepted": "Extension of time",
+      "correction": "Correction"
+    },
+    "days_one": "{{sign}}{{count}} day",
+    "days_other": "{{sign}}{{count}} days",
+    "recordedOn": "Recorded {{date}}",
+    "newDate": "Completion date",
+    "shouldHaveBeen": "Date the entry should have given",
+    "which": "Entry to correct",
+    "entryOption": "{{entry}}, {{date}}",
+    "reason": "Reason",
+    "seenByAll": "Every company on the project reads this. Write no amount."
+  },
+  "form": {
+    "editTitle": "Edit details",
+    "kind": "Kind",
+    "parent": "Under contract",
+    "choose": "Choose…",
+    "none": "None",
+    "title": "Title",
+    "reference": "Reference",
+    "referenceHint": "Leave empty to number it automatically.",
+    "contractor": "Contractor",
+    "consultant": "Consultant",
+    "supplier": "Supplier",
+    "subcontractor": "Subcontractor",
+    "employerIs": "{{company}} is the employer.",
+    "contractForm": "Form of contract",
+    "pricingBasis": "Pricing basis",
+    "notStated": "Not stated",
+    "role": "Role",
+    "company": "Company",
+    "valueOptional": "Contract value (optional)",
+    "required": "This is needed.",
+    "noParent": "There is no contract to put this under yet.",
+    "noCompanies": "No company on this project fits this role yet.",
+    "choicesError": "The companies could not be loaded",
+    "save": "Save",
+    "create": "Create contract",
+    "addParty": "Add",
+    "cancel": "Cancel",
+    "confirmRemove": "Remove"
+  },
+  "command": {
+    "failed": "The change was not made",
+    "refused": "Check what is written below and try again.",
+    "overtaken": "The contract changed while you were working. Close this, look at it again and repeat the change.",
+    "unconfirmed": "No answer arrived",
+    "unconfirmedBody": "The change may or may not have been saved. Try again: it will not be made twice."
+  }
+}

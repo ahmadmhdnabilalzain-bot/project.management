@@ -1,0 +1,31 @@
+import { describe, expect, it } from 'vitest';
+import { formatAmount, parseAmount } from './money';
+
+describe('amounts', () => {
+  it.each([
+    ['84000000', 8_400_000_000],
+    ['84,000,000.50', 8_400_000_050],
+    [' 1 200.5 ', 120_050],
+    ['٨٤٠٠', 840_000],
+    ['0', 0],
+  ])('reads_%s_as_whole_fils', (typed, minor) => {
+    expect(parseAmount(typed, 'AED')).toBe(minor);
+  });
+
+  it.each(['', '-5', '12.345', '1e6', 'ten', '1.2.3', '999999999999999999'])(
+    'refuses_%s',
+    (typed) => {
+      expect(parseAmount(typed, 'AED')).toBeNull();
+    },
+  );
+
+  it('keeps_the_three_decimals_of_a_dinar', () => {
+    expect(parseAmount('1.234', 'KWD')).toBe(1234);
+  });
+
+  it('writes_an_amount_to_the_last_fils', () => {
+    expect(formatAmount(Number.MAX_SAFE_INTEGER, 'AED', 'en-AE-u-nu-latn')).toContain(
+      '90,071,992,547,409.91',
+    );
+  });
+});
