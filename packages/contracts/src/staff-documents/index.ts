@@ -3,6 +3,7 @@ export * from './documents.js';
 export * from './document-routes.js';
 export * from './reference-routes.js';
 export * from './vocabulary.js';
+export * from './watch.js';
 export {
   idParamSchema,
   listDocumentTypesQuerySchema,

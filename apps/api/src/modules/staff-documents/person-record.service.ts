@@ -1,12 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, eq, gt, inArray } from 'drizzle-orm';
+import { and, asc, eq, gt } from 'drizzle-orm';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { assertRowVersionMatches } from '../../platform/concurrency/index.js';
 import { Database } from '../../platform/database/database.js';
-import { users } from '../../platform/database/schema/users.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
-import { createWorker, workerNames } from '../roster/index.js';
+import { createWorker } from '../roster/index.js';
 import { type CompanyActor, companyScope, mayCompany } from './company-actor.js';
 import { decodeCursor, pageOf } from './cursor.js';
 import { answeringRefusals } from './document-refusals.js';
@@ -18,6 +17,8 @@ import {
   type PersonRecordResponse,
   recordParamSchema,
 } from '@pm/contracts';
+import { paperCounts } from './paper-counts.js';
+import { personNames } from './person-names.js';
 import { personRecords } from './person.schema.js';
 import { notFound } from './staff-documents.errors.js';
 
@@ -87,7 +88,11 @@ export class PersonRecordService {
     if (row === undefined) throw new Error('A new worker has no person record.');
     await this.record(tx, actor, 'person_record.created', row);
     // The stored answer of the key holds it, so the S3 regime stays out: a read returns it.
-    const { residencyRegime: _regime, ...created } = await this.response(tx, actor, row);
+    const {
+      residencyRegime: _regime,
+      papers: _papers,
+      ...created
+    } = await this.response(tx, actor, row);
     return created;
   }
 
@@ -145,23 +150,12 @@ export class PersonRecordService {
     actor: CompanyActor,
     rows: readonly PersonRow[],
   ): Promise<PersonRecordResponse[]> {
-    const workers = await workerNames(
-      tx,
-      rows.flatMap((row) => (row.workerId === null ? [] : [row.workerId])),
-    );
-    const userIds = rows.flatMap((row) => (row.userId === null ? [] : [row.userId]));
-    const signedIn =
-      userIds.length === 0
-        ? []
-        : await tx
-            .select({ id: users.id, name: users.displayName })
-            .from(users)
-            .where(inArray(users.id, userIds));
-    const userNames = new Map(signedIn.map((user) => [user.id, user.name]));
+    const nameOf = await personNames(tx, rows);
+    const papers = await paperCounts(tx, actor, rows);
     const showRegime = mayCompany(actor, 'worker:view_identity');
     return rows.map((row) => ({
       id: row.id,
-      fullName: workers.get(row.workerId ?? '') ?? userNames.get(row.userId ?? '') ?? '',
+      fullName: nameOf(row),
       subjectKind: row.subjectKind as PersonRecordResponse['subjectKind'],
       employerOrganisationId: row.employerOrgId,
       staffRoleId: row.staffRoleId,
@@ -171,6 +165,7 @@ export class PersonRecordService {
         : {}),
       status: row.status as PersonRecordResponse['status'],
       rowVersion: row.rowVersion,
+      papers: papers.get(row.id) ?? { onFile: 0, expired: 0, expiringSoon: 0 },
     }));
   }
 

@@ -9,6 +9,7 @@ import {
   personRecordListSchema,
   personRecordSchema,
 } from './documents.js';
+import { expiryWatchSchema, heldCompaniesSchema } from './watch.js';
 
 const problem = (description: string) => ({
   description,
@@ -138,7 +139,28 @@ export const personRecordRoutes = {
   }),
 };
 
+export const expiryWatchRoute = defineRoute({
+  operationId: 'getCompanyExpiryWatch',
+  method: 'get',
+  path: `${ORGANISATION}/expiry-watch`,
+  summary: "The company's current papers that have expired or fall due, soonest first",
+  tags,
+  responses: { 200: { description: 'A page.', schema: expiryWatchSchema } },
+});
+
+export const heldCompaniesRoute = defineRoute({
+  operationId: 'listHeldCompanies',
+  method: 'get',
+  path: `${ORGANISATION}/held-companies`,
+  summary:
+    'The companies whose papers this company holds: itself and, for a main contractor, its record-only companies',
+  tags,
+  responses: { 200: { description: 'The companies.', schema: heldCompaniesSchema } },
+});
+
 export const DOCUMENT_ROUTES = [
+  expiryWatchRoute,
+  heldCompaniesRoute,
   ...Object.values(personRecordRoutes),
   ...Object.values(personDocumentRoutes),
   ...Object.values(companyDocumentRoutes),
