@@ -2217,6 +2217,12 @@ class QualityRegisterTests(unittest.TestCase):
     def test_a_booked_slot_has_its_hour(self) -> None:
         self.expect(lambda d: next(w for w in self.register(d)["inspections"] if w["status"] == "scheduled").update(booked_time=None))
 
+    def test_no_material_inspection_before_its_submittal_is_approved(self) -> None:
+        self.expect(lambda d: next(w for w in self.register(d)["inspections"] if w["submittal"] == "submittals:sub-019").update(requested_day=-99))
+
+    def test_no_material_inspection_of_a_submittal_without_approval(self) -> None:
+        self.expect(lambda d: next(w for w in self.register(d)["inspections"] if w["submittal"]).update(submittal="submittals:sub-025"))
+
     def test_a_snag_pin_lies_in_its_room(self) -> None:
         self.expect(lambda d: self.register(d)["snags"][0].update(x=0, y=0))
 

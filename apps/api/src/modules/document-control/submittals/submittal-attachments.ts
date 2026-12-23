@@ -1,4 +1,4 @@
-import { and, eq, isNull, ne, sql } from 'drizzle-orm';
+import { and, eq, isNull, ne } from 'drizzle-orm';
 import type {
   AttachableRecordType,
   RecordScope,
@@ -8,6 +8,7 @@ import { grtDocumentRenderJobs, locationNodes } from '../../../platform/database
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { hasEnded, mayReadResult } from './domain/review-view.js';
 import type { SubmittalState } from './domain/submittal-state.js';
+import { SubmittalReviewRepository } from './submittal-review.repository.js';
 import {
   SUBMITTAL_REVISION_RECORD_TYPE,
   submittalReviewSteps,
@@ -104,10 +105,9 @@ export function submittalRevisionFiles(database: Database): AttachableRecordType
           .select({
             stepKey: submittalReviewSteps.stepKey,
             organisationId: submittalReviewSteps.organisationId,
+            stageIndex: submittalReviewSteps.stageIndex,
+            revisionId: submittalRevisions.id,
             state: submittalRevisions.state,
-            outcome: sql<string | null>`(
-              select s.outcome from workflow_step_all s
-               where s.id = ${submittalReviewSteps.workflowStepId})`,
           })
           .from(grtDocumentRenderJobs)
           .leftJoin(
@@ -117,10 +117,13 @@ export function submittalRevisionFiles(database: Database): AttachableRecordType
           .leftJoin(submittalRevisions, eq(submittalRevisions.id, grtDocumentRenderJobs.recordId))
           .where(eq(grtDocumentRenderJobs.resultAttachmentId, fileId));
         if (sheet === undefined) return true;
-        const { stepKey, organisationId, state, outcome } = sheet;
-        if (stepKey === null || organisationId === null || state === null) return false;
-        const ended = hasEnded(state as SubmittalState, [{ outcome }]);
-        return mayReadResult({ stepKey, organisationId }, partyOrgId, ended);
+        const { stepKey, organisationId, stageIndex, revisionId, state } = sheet;
+        if (stepKey === null || organisationId === null || stageIndex === null) return false;
+        if (revisionId === null || state === null) return false;
+        const rounds = await new SubmittalReviewRepository().roundsOf(tx, [revisionId]);
+        const round = rounds.get(revisionId) ?? [];
+        const ended = hasEnded(state as SubmittalState, round);
+        return mayReadResult({ stepKey, organisationId, stageIndex }, partyOrgId, ended, round);
       });
     },
     admitFile: async (tx, { projectId, recordId }) => {

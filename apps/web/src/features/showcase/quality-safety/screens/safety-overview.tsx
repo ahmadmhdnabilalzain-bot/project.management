@@ -15,6 +15,10 @@ export function SafetyOverviewScreen() {
   const minute = useSiteMinute();
   // Only a permit whose hours are running now counts as in force.
   const running = today.filter((each) => permitClock(each, minute).state === 'running');
+  // A suspension is news only until the permit's hours are over.
+  const suspended = today.filter(
+    (each) => each.status === 'suspended' && permitClock(each, minute).state !== 'ended',
+  ).length;
   const openObservations = observations.filter((each) => each.status !== 'closed');
   const week = talks.filter((each) => each.day > -7 && each.day <= 0);
   const { midday } = records;
@@ -34,26 +38,30 @@ export function SafetyOverviewScreen() {
           {
             label: word('safety.daysWithout'),
             value: number(daysWithoutLostTime(records.last_lost_time_day)),
-            unit: word('safety.hoursNote', { hours: number(records.hours_since_lost_time) }),
+            unit: word('safety.hoursNote', {
+              count: records.hours_since_lost_time,
+              number: number(records.hours_since_lost_time),
+            }),
           },
           {
             label: word('safety.permitsToday'),
             value: number(running.filter((each) => each.status === 'active').length),
-            unit: word('safety.suspendedNote', {
-              number: number(today.filter((each) => each.status === 'suspended').length),
+            ...(suspended > 0 && {
+              unit: word('safety.suspendedNote', { count: suspended, number: number(suspended) }),
             }),
           },
           {
             label: word('safety.openObservations'),
             value: number(openObservations.length),
             unit: word('safety.highNote', {
+              count: openObservations.filter((each) => each.risk === 'high').length,
               number: number(openObservations.filter((each) => each.risk === 'high').length),
             }),
           },
           {
             label: word('safety.talksWeek'),
             value: number(week.reduce((sum, each) => sum + each.attendees, 0)),
-            unit: word('safety.talksNote', { number: number(week.length) }),
+            unit: word('safety.talksNote', { count: week.length, number: number(week.length) }),
           },
         ]}
       />

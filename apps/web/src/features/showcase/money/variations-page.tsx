@@ -34,7 +34,6 @@ function VariationDetail({ variation }: { readonly variation: VariationView }) {
   const format = useMoneyFormat();
   const { money } = variation;
   const value = (amount: number | null) => (amount === null ? t('notYet') : format.number(amount));
-  const isFull = money?.assessed !== undefined;
   return (
     <div className="flex flex-col gap-4">
       <ShowcaseHeader
@@ -64,11 +63,11 @@ function VariationDetail({ variation }: { readonly variation: VariationView }) {
                 ? t('notYet')
                 : format.number(variation.days_assessed),
           },
-          ...(money ? [{ label: t('quoted'), value: format.number(money.quoted) }] : []),
-          ...(isFull
+          ...(money
             ? [
-                { label: t('assessed'), value: value(money.assessed ?? null) },
-                { label: t('approved'), value: value(money.approved ?? null) },
+                { label: t('quoted'), value: format.number(money.quoted) },
+                { label: t('assessed'), value: value(money.assessed) },
+                { label: t('approved'), value: value(money.approved) },
               ]
             : []),
         ]}
@@ -104,7 +103,6 @@ function Variations({ recordId }: PageProps) {
   if (record) return <VariationDetail variation={record} />;
 
   const showsMoney = variations.some((v) => v.money);
-  const showsTotals = variations.some((v) => v.money?.assessed !== undefined);
   const approved = variations.filter((v) => v.status === 'approved');
   const waiting = variations.filter((v) => v.status === 'awaiting_owner');
   const assessing = variations.filter((v) => v.status === 'under_assessment');
@@ -126,7 +124,7 @@ function Variations({ recordId }: PageProps) {
             value: format.number(assessing.length),
           },
           { label: t('daysAdded'), value: sum(approved.map((v) => v.days_assessed ?? 0)) },
-          ...(showsTotals
+          ...(showsMoney
             ? [
                 {
                   label: t('approvedValue'),

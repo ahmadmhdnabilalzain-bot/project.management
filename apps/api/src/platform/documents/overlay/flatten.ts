@@ -13,6 +13,8 @@ import { sanitize } from './sanitize.js';
 
 export interface Canonical {
   readonly canonical: Uint8Array;
+  /** So that a mark on a page the file does not have is refused when it is saved. */
+  readonly pageCount: number;
   /** Layers that the file opens with hidden, and that therefore stay hidden. */
   readonly hiddenLayers: number;
   /** Marks that a viewer may show and the copy does not. */
@@ -41,5 +43,5 @@ export async function flattenSource(rewritten: Uint8Array): Promise<Canonical> {
     throw cause instanceof OverlayError ? cause : new OverlayError('SOURCE_UNREADABLE', { cause });
   }
   const canonical = await document.save({ updateFieldAppearances: false });
-  return { canonical, hiddenLayers, omittedMarks };
+  return { canonical, pageCount: document.getPageCount(), hiddenLayers, omittedMarks };
 }

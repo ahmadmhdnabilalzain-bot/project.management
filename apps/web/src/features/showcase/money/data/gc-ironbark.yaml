@@ -1030,7 +1030,7 @@ securities:
     from_day: -380
     expiry_day: -15
     extension_asked_day: null
-    renewal_asked_day: -12
+    renewal_asked_day: -18
   - id: 'sec-010'
     number: '999-BND-005'
     contractor: 'gc-ironbark'

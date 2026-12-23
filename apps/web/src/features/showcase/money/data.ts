@@ -69,7 +69,20 @@ function dated(file: unknown, today: string): unknown {
       ? onWorkingDays(list, today, 'office')
       : name === 'orders'
         ? onWorkingDays(list, today, 'site')
-        : list,
+        : name === 'securities'
+          ? (list as readonly Readonly<Record<string, unknown>>[]).map((row) => ({
+              ...row,
+              // A request is something a person did; the policy's own dates stay.
+              ...(onWorkingDays(
+                {
+                  extension_asked_day: row['extension_asked_day'],
+                  renewal_asked_day: row['renewal_asked_day'],
+                },
+                today,
+                'office',
+              ) as object),
+            }))
+          : list,
   ]);
   return resolveSeed(Object.fromEntries(rows), today, (each) => each);
 }
