@@ -131,7 +131,7 @@ describe('another person or company behind the same tab', () => {
 
     // Gulf Build is already chosen on the server: picking it leaves the other company's project.
     await userEvent.click(within(companies).getByRole('button', { name: 'Gulf Build' }));
-    expect(await screen.findByRole('heading', { name: 'My work' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: TEST_PROJECT.name })).toBeInTheDocument();
   });
 
   it('leaves the project when the company is changed', async () => {
@@ -145,7 +145,7 @@ describe('another person or company behind the same tab', () => {
     await userEvent.click(screen.getByRole('button', { name: /Account menu/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Harbour Consult' }));
 
-    expect(await screen.findByRole('heading', { name: 'My work' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Harbour Quay' })).toBeInTheDocument();
   });
 });
 

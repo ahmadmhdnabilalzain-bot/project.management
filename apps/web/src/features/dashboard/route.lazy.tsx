@@ -5,6 +5,6 @@ import arDashboard from '../../locales/ar/dashboard.json';
 import enDashboard from '../../locales/en/dashboard.json';
 
 /** Loaded on demand: the page's code and its strings are their own chunk, not part of the initial bundle. */
-export const lazyRoute = createLazyRoute('/')({
+export const lazyRoute = createLazyRoute('/my-work')({
   component: withNamespace('dashboard', { en: enDashboard, ar: arDashboard }, MyWorkPage),
 });

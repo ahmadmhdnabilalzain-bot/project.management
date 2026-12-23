@@ -63,7 +63,7 @@ describe('when the module list cannot be loaded', () => {
   it('shows an error, never "everything on", and keeps language and sign-out', async () => {
     const call = failing();
 
-    await renderApp({ disabledModules: null, apiClient: apiClient(call) });
+    await renderApp({ path: '/my-work', disabledModules: null, apiClient: apiClient(call) });
 
     await retryButton();
     expect(call).toHaveBeenCalledWith(disabledModulesRoute, expect.anything());
@@ -76,7 +76,7 @@ describe('when the module list cannot be loaded', () => {
   it('shows the same error when the browser is offline', async () => {
     onlineManager.setOnline(false);
 
-    await renderApp({ disabledModules: null, apiClient: apiClient(failing()) });
+    await renderApp({ path: '/my-work', disabledModules: null, apiClient: apiClient(failing()) });
 
     expect(await retryButton()).toBeInTheDocument();
   });
@@ -92,7 +92,7 @@ describe('when the module list cannot be loaded', () => {
         }),
     );
 
-    await renderApp({ disabledModules: null, apiClient: apiClient(hanging) });
+    await renderApp({ path: '/my-work', disabledModules: null, apiClient: apiClient(hanging) });
     await act(() => vi.advanceTimersByTimeAsync(8000));
 
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
@@ -105,7 +105,7 @@ describe('when the module list cannot be loaded', () => {
       .mockRejectedValueOnce(offline())
       .mockRejectedValueOnce(offline())
       .mockReturnValue(new Promise((resolve) => (answer = resolve)));
-    await renderApp({ disabledModules: null, apiClient: apiClient(call) });
+    await renderApp({ path: '/my-work', disabledModules: null, apiClient: apiClient(call) });
     const retry = await retryButton();
 
     await userEvent.click(retry);
@@ -123,7 +123,7 @@ describe('when the module list cannot be loaded', () => {
   });
 
   it('still opens the system status page, from the error screen too', async () => {
-    await renderApp({ disabledModules: null, apiClient: apiClient(failing()) });
+    await renderApp({ path: '/my-work', disabledModules: null, apiClient: apiClient(failing()) });
     await retryButton();
 
     await userEvent.click(screen.getByRole('link', { name: 'System status' }));

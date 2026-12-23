@@ -34,7 +34,7 @@ const failure = (route: { readonly operationId: string }, status: number, code: 
 
 describe('what the page asks by itself', () => {
   it('asks_for_the_list_again_as_a_background_call', async () => {
-    const app = await renderApp({ updates: fakeUpdates([testUpdate(1)]) });
+    const app = await renderApp({ path: '/my-work', updates: fakeUpdates([testUpdate(1)]) });
     await rows();
     expect(asked(app, listNotificationsRoute)[0]).toMatchObject({ isBackground: false });
 
@@ -51,7 +51,7 @@ describe('what the page asks by itself', () => {
       500,
       'INTERNAL_ERROR',
     );
-    const app = await renderApp({ updates });
+    const app = await renderApp({ path: '/my-work', updates });
     await screen.findByRole('alert');
 
     await pass(10 * MINUTE);
@@ -64,7 +64,7 @@ describe('what the page asks by itself', () => {
 
   it('counts_again_every_half_minute_and_reads_the_list_when_something_arrived', async () => {
     const updates = fakeUpdates([testUpdate(1)]);
-    const app = await renderApp({ updates });
+    const app = await renderApp({ path: '/my-work', updates });
     await rows();
     const before = asked(app, unreadCountRoute).length;
 
@@ -83,7 +83,7 @@ describe('what the page asks by itself', () => {
     for (const route of [listNotificationsRoute, unreadCountRoute]) {
       updates.failures[route.operationId] = failure(route, 403, 'FORBIDDEN');
     }
-    const app = await renderApp({ updates });
+    const app = await renderApp({ path: '/my-work', updates });
     await screen.findByRole('heading', { name: 'You cannot see updates' });
     const counts = asked(app, unreadCountRoute).length;
     const lists = asked(app, listNotificationsRoute).length;
@@ -101,7 +101,7 @@ describe('what the page asks by itself', () => {
       503,
       'SERVICE_UNAVAILABLE',
     );
-    const app = await renderApp({ updates });
+    const app = await renderApp({ path: '/my-work', updates });
     await rows();
 
     await pass(10 * MINUTE);
@@ -121,7 +121,7 @@ describe('what the page asks by itself', () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     const updates = fakeUpdates([testUpdate(3), testUpdate(2), testUpdate(1)]);
     updates.pageSize = 2;
-    const app = await renderApp({ updates });
+    const app = await renderApp({ path: '/my-work', updates });
     await rows();
 
     await user.click(screen.getByRole('button', { name: 'Show older updates' }));
@@ -139,7 +139,7 @@ describe('what the page asks by itself', () => {
 describe('a page left open', () => {
   it('says_every_new_arrival_also_when_the_words_are_the_same', async () => {
     const updates = fakeUpdates([testUpdate(1)]);
-    await renderApp({ updates });
+    await renderApp({ path: '/my-work', updates });
     await rows();
 
     updates.items = [testUpdate(2), ...updates.items];
@@ -160,7 +160,7 @@ describe('a page left open', () => {
 
   it('keeps_the_age_of_an_update_true', async () => {
     const updates = fakeUpdates([testUpdate(1, { createdAt: '2026-12-22T10:00:00.000Z' })]);
-    await renderApp({ updates });
+    await renderApp({ path: '/my-work', updates });
     const [row] = await rows();
     expect(row).toHaveTextContent('Now');
 
@@ -176,6 +176,7 @@ describe('a page left open', () => {
 describe('the words and the look', () => {
   it('names_the_due_date_in_arabic_without_saying_that_it_is_due', async () => {
     await renderApp({
+      path: '/my-work',
       language: 'ar',
       updates: fakeUpdates([testUpdate(1, { record: { dueDate: '2026-12-29' } })]),
     });
@@ -185,7 +186,7 @@ describe('the words and the look', () => {
   });
 
   it('gives_the_read_marks_the_accent_and_no_second_text_colour', async () => {
-    await renderApp({ updates: fakeUpdates([testUpdate(1)]) });
+    await renderApp({ path: '/my-work', updates: fakeUpdates([testUpdate(1)]) });
     await rows();
 
     for (const name of ['Mark as read', 'Mark all as read']) {
