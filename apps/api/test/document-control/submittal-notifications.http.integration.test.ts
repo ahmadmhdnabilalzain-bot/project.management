@@ -7,11 +7,15 @@ import { describeSubmittals } from '../../src/modules/document-control/submittal
 import { recordingLogger } from '../events/support.js';
 import { IDS } from '../grants/grants-fixture.js';
 import {
+  BASE,
   call,
   COMMENT,
   decide,
   deliver,
   fixture,
+  join,
+  read,
+  sendNextRevision,
   type Person,
   run,
   sent,
@@ -163,5 +167,62 @@ describe('what a reader is shown of a submittal', () => {
     expect(await ask(IDS.contractor)).toMatchObject({ typeLabel: 'Submittal' });
     // A notice planned for another company must not be answered with this seat.
     expect(await ask(IDS.consultant)).toBeUndefined();
+  });
+});
+
+async function withdraw(who: Person, id: string): Promise<void> {
+  const { rowVersion } = await read(who, id);
+  const response = await call(who, 'POST', `${BASE}/submittals/${id}/withdraw`, {
+    version: rowVersion,
+  });
+  expect(response.statusCode, response.body).toBe(200);
+}
+
+const WITHDRAWN = 'workflow.record_withdrawn';
+
+describe('a submittal withdrawn during its review', () => {
+  beforeAll(() => join('manager'));
+
+  it('is told once to who had the open step, and to nobody else', async () => {
+    const id = await sent();
+    await decide('checker', id, { outcome: 'approved' });
+    await deliver();
+
+    await withdraw('manager', id);
+    await deliver();
+
+    expect(await told(id, WITHDRAWN)).toEqual(['resident']);
+    const notices = await feed('resident', id);
+    expect(notices.filter(({ typeKey }) => typeKey === WITHDRAWN)).toMatchObject([
+      { title: 'What was waiting for you has been withdrawn' },
+    ]);
+  });
+
+  it('is not told when a new revision already waits for them', async () => {
+    const id = await sent();
+    await decide('checker', id, { outcome: 'approved' });
+    await withdraw('manager', id);
+    // The planner is late: by then the next revision has reached the reviewer.
+    await sendNextRevision(id);
+    await decide('checker', id, { outcome: 'approved' });
+    await deliver();
+
+    expect(await told(id, WITHDRAWN)).toEqual([]);
+  });
+
+  it('says nothing of a withdrawal after the answer, or of a recall', async () => {
+    const answered = await sent();
+    await decide('checker', answered, { outcome: 'revise_and_resubmit', comment: COMMENT });
+    await withdraw('manager', answered);
+    const recalled = await sent();
+    const { rowVersion } = await read('engineer', recalled);
+    const back = await call('engineer', 'POST', `${BASE}/submittals/${recalled}/recall`, {
+      version: rowVersion,
+    });
+    expect(back.statusCode, back.body).toBe(200);
+    await deliver();
+
+    expect(await told(answered, WITHDRAWN)).toEqual([]);
+    expect(await told(recalled, WITHDRAWN)).toEqual([]);
   });
 });

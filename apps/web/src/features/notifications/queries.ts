@@ -10,13 +10,15 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { unexpectedAnswer, unlessRefused } from '../../api/answers';
 import { useApiClient } from '../../api/api-client-context';
 import { ApiError } from '../../api/errors';
+import { pollEvery } from '../../api/polling';
+import { usePersonsOwnRequest } from '../../api/use-own-request';
 import type { ProjectScope } from '../../api/query-keys';
 import type { Language } from '../../i18n/resources';
 
 /** How often the count is asked until the signal stream of ADR-0015 D3 exists (its fallback). */
-const COUNT_EVERY_MS = 30_000;
+const countInterval = pollEvery(30_000);
 /** A capped count no longer changes when something arrives, so the list is asked for by itself. */
-const LIST_EVERY_MS = 60_000;
+const listInterval = pollEvery(60_000);
 
 const updatesKey = ({ identityId, organisationId }: ProjectScope) =>
   ['updates', identityId, organisationId] as const;
@@ -36,7 +38,7 @@ export function useUnreadCount(scope: ProjectScope) {
       if (!('count' in data)) throw unexpectedAnswer(unreadCountRoute.operationId, status);
       return data;
     },
-    refetchInterval: (own) => (isForbidden(own.state.error) ? false : COUNT_EVERY_MS),
+    refetchInterval: countInterval,
   });
   return { ...query, data: unlessRefused(query.data, query.error) };
 }
@@ -45,6 +47,7 @@ export function useUpdates(scope: ProjectScope, language: Language) {
   const client = useApiClient();
   const queries = useQueryClient();
   const queryKey = [...updateListKey(scope), language] as const;
+  const person = usePersonsOwnRequest();
   const query = useInfiniteQuery({
     queryKey,
     enabled: scope.organisationId !== null,
@@ -53,16 +56,20 @@ export function useUpdates(scope: ProjectScope, language: Language) {
       const { data, status } = await client.call(listNotificationsRoute, {
         signal,
         query: { language, cursor: pageParam },
-        // The first look is the person's own; asking again by itself is not.
-        isBackground: queries.getQueryData(queryKey) !== undefined,
+        isBackground: person.isBackground(queries.getQueryState(queryKey)),
       });
       if (!('page' in data)) throw unexpectedAnswer(listNotificationsRoute.operationId, status);
       return data;
     },
     getNextPageParam: (last) => last.page.nextCursor ?? undefined,
-    refetchInterval: (own) => (isForbidden(own.state.error) ? false : LIST_EVERY_MS),
+    refetchInterval: listInterval,
   });
-  return { ...query, data: unlessRefused(query.data, query.error) };
+  return {
+    ...query,
+    data: unlessRefused(query.data, query.error),
+    fetchOlder: () => person.ask(query.fetchNextPage),
+    retry: () => person.ask(query.refetch),
+  };
 }
 
 /** Whatever the server answers, the count and the list are read again. */

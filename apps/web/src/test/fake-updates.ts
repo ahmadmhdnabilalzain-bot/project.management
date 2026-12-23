@@ -54,6 +54,8 @@ export interface FakeUpdates {
   failures: Partial<Record<string, Error>>;
   /** The list never answers. */
   isListSilent?: boolean;
+  /** The count never answers. */
+  isCountSilent?: boolean;
   /** Entries the list gives at a time. */
   pageSize?: number;
   /** Newer rows the server leaves out because the reader may no longer open their record. */
@@ -79,6 +81,7 @@ export function answerUpdates(
   const failure = updates.failures[operationId];
   if (failure) return Promise.reject(failure);
   if (operationId === unreadCountRoute.operationId) {
+    if (updates.isCountSilent) return new Promise(() => undefined);
     return Promise.resolve({
       status: 200,
       data: updates.count ?? { count: unread(updates).length, capped: false },

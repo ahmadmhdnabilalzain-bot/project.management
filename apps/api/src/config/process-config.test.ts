@@ -11,12 +11,14 @@ import {
   loadWorkerConfig,
 } from './process-config.js';
 import { TEST_INSTALLATION } from '../../test/support/installation-identity.js';
+import { TEST_SCANNER } from '../../test/support/scanner-environment.js';
 
 const RELAY_URL = 'postgres://pm_relay:r3lay-pass@db:5432/pm?sslmode=verify-full';
 const APP_URL = 'postgres://pm_app:app-pass@db:5432/pm?sslmode=verify-full';
 const BASE = {
   NODE_ENV: 'production',
   DEPLOYMENT_PROFILE: 'production',
+  ...TEST_SCANNER,
   ...TEST_INSTALLATION,
   TELEMETRY_MODE: 'off',
 };

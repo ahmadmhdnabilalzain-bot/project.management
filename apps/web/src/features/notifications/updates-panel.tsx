@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../api/errors';
 import { Button, Card, EmptyState, ErrorState, Skeleton } from '../../components/ui';
 import { useLanguage } from '../../i18n/use-language';
+import { useNow } from '../../i18n/use-now';
 import { useSignedInUser } from '../auth/session-context';
 import { UPDATES_ANCHOR } from './anchor';
 import { useOpensScreen } from './opens-screen';
@@ -22,11 +23,13 @@ export function UpdatesPanel() {
   const opensScreen = useOpensScreen();
   const headingId = useId();
   const headingRef = useArrivalFocus();
+  const now = useNow();
   const items = updates.data?.pages.flatMap((page) => page.data) ?? [];
   const newest = items[0]?.seq;
 
   // A page holds only what the reader may still open, so it can be empty while older ones exist.
-  const { hasNextPage, isFetchingNextPage, fetchNextPage, isFetchNextPageError } = updates;
+  const { hasNextPage, isFetchingNextPage, fetchNextPage, isFetchNextPageError, fetchOlder } =
+    updates;
   const readsOn = items.length === 0 && hasNextPage && !isFetchNextPageError;
   // The number of pages is a dependency: a page can arrive before the screen ever shows that it
   // was being fetched, and the next one must still be asked for.
@@ -47,9 +50,8 @@ export function UpdatesPanel() {
           </h2>
           {(unread.data?.count ?? 0) > 0 && newest !== undefined && (
             <Button
-              variant="ghost"
+              variant="quiet"
               size="sm"
-              className="text-accent-text"
               isLoading={markAllRead.isPending}
               onClick={() => {
                 headingRef.current?.focus();
@@ -80,7 +82,7 @@ export function UpdatesPanel() {
               <ErrorState
                 title={t('updates.errorTitle')}
                 error={updates.error}
-                onRetry={() => void updates.refetch()}
+                onRetry={() => void updates.retry()}
                 headingLevel={3}
                 className="mt-2"
               />
@@ -93,7 +95,7 @@ export function UpdatesPanel() {
                     key={update.id}
                     update={update}
                     canOpen={opensScreen(update.record.deepLink)}
-                    now={new Date()}
+                    now={now}
                     onRead={(id) => {
                       markRead.mutate(id);
                     }}
@@ -114,7 +116,7 @@ export function UpdatesPanel() {
                   variant="secondary"
                   size="sm"
                   isLoading={isFetchingNextPage}
-                  onClick={() => void fetchNextPage()}
+                  onClick={() => void fetchOlder()}
                 >
                   {t('updates.older')}
                 </Button>
