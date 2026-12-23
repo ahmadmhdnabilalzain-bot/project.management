@@ -39,6 +39,13 @@ describe('the review stamp at its longest', () => {
           reference: 'W'.repeat(160),
           revision: 'WWWWWWWWWWWW',
           sourceSha256: 'f'.repeat(64),
+          signature: {
+            signerName: long(word, 120),
+            signerPosition: long(word, 120),
+            signedOn: '2026-09-30',
+            signedAt: '23:59',
+            reference: 'ffffffffffff',
+          },
           chain: { complete: false, awaiting: long(word, 160) },
         },
       });
