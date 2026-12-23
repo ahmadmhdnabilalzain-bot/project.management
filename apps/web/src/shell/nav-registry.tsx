@@ -18,6 +18,8 @@ export interface NavGroup {
   /** Lower numbers come first. */
   readonly order: number;
   readonly label: NavLabel;
+  /** Shown before the heading. */
+  readonly icon?: IconComponent;
 }
 
 /**
@@ -41,6 +43,10 @@ interface NavEntryBase {
   readonly order: number;
   /** Match the route exactly for the current-page marker (needed for `/`). */
   readonly isExact?: boolean;
+  /** For an app entry: where it leads from inside a project, written with `$projectId`. */
+  readonly projectTo?: string;
+  /** The entry this one stands in for: that one is not shown beside it. */
+  readonly replaces?: string;
 }
 
 /**

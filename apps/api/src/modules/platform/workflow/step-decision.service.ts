@@ -123,6 +123,14 @@ export class StepDecisionService {
     const { instanceId } = decidable;
     await this.dependencies.engine.lockForDecision(tx, { instanceId, actor: request.actor });
     await this.assertDraftsSeen(tx, request, decidable);
+    // One date for the hooks and the record: a second reading of the clock could give another.
+    const module = this.dependencies.modules.forRecordType(decidable.record.type);
+    const resubmissionDueOn =
+      request.resubmissionDueOn ??
+      (await module.proposeResubmissionDate?.(tx, {
+        stepKey: decidable.step.key,
+        outcome: request.outcome,
+      }));
     try {
       const decided = await this.dependencies.engine.decide(tx, {
         actor: request.actor,
@@ -132,9 +140,10 @@ export class StepDecisionService {
         expectedStepRowVersion: request.expectedStepRowVersion,
         signatureEventId: request.signatureEventId,
         comment: request.comment,
+        resubmissionDueOn,
       });
       const step = currentStep(decided.state, request.stepId);
-      await this.recordTerms(tx, decided.state, step, request);
+      await this.recordTerms(tx, decided.state, step, { ...request, resubmissionDueOn });
       return step;
     } catch (error) {
       if (error instanceof WorkflowRuleError) {

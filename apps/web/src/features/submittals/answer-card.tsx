@@ -9,6 +9,7 @@ import { documentsOf, stepsToAsk, type Answer, type DecisionDocuments } from './
 import { ReadyDocuments } from './answer-documents';
 import { useAskDocumentsAgain, useWatchDocuments } from './document-queries';
 import { opensFiles, useRevisionFiles } from './file-queries';
+import { NotInFile } from './not-in-file';
 
 /** For this many quick looks after asking again, a failed document counts as being prepared. */
 const PICK_UP_ASKS = 5;
@@ -86,6 +87,11 @@ export function AnswerCard({
             documents={documents}
             onShow={onShow}
           />
+          {documents.stamped
+            .filter((entry) => entry.stepId === answer.stepId && entry.file !== null)
+            .map((entry) => (
+              <NotInFile key={entry.sourceAttachmentId} stamped={entry} onShow={onShow} />
+            ))}
         </div>
       )}
     </section>

@@ -16,17 +16,17 @@ provisional_handover:
   meter_inputs:
     authority:
       coverage: 'verified'
-      counted: 12
+      counted: 20
       met: 9
       waived: 0
     quality:
-      hold_points_total: 50
-      hold_points_released: 46
+      hold_points_total: 80
+      hold_points_released: 38
       critical_snags_total: 10
       critical_snags_accepted: 8
   expected_meter:
-    readiness_bp: 7050
-    blocking_count: 28
+    readiness_bp: 4383
+    blocking_count: 80
     waived_units: 1
     days_to_handover: 290
   toc:
@@ -41,6 +41,7 @@ provisional_handover:
       ref: 'CLO-LH-0001'
       category: 'as_built_drawing'
       title: 'As-built set, architecture'
+      title_ar: 'رسومات العمارة كما نفذت'
       system_label: null
       provider_company: 'gc-ironbark'
       via_company: null
@@ -54,6 +55,7 @@ provisional_handover:
       ref: 'CLO-LH-0002'
       category: 'as_built_drawing'
       title: 'As-built record set, piling and substructure'
+      title_ar: 'سجل الخوازيق والأساسات كما نفذ'
       system_label: null
       provider_company: 'gc-ironbark'
       via_company: null
@@ -68,6 +70,7 @@ provisional_handover:
       ref: 'CLO-LH-0003'
       category: 'as_built_drawing'
       title: 'As-built set, external works'
+      title_ar: 'رسومات الأعمال الخارجية كما نفذت'
       system_label: null
       provider_company: 'gc-ironbark'
       via_company: null
@@ -81,6 +84,7 @@ provisional_handover:
       ref: 'CLO-LH-0004'
       category: 'om_manual'
       title: 'O&M manual, building envelope: draft contents'
+      title_ar: 'دليل التشغيل والصيانة للغلاف الخارجي: مسودة المحتويات'
       system_label: 'facade'
       provider_company: 'gc-ironbark'
       via_company: null
@@ -94,6 +98,7 @@ provisional_handover:
       ref: 'CLO-LH-0005'
       category: 'om_manual'
       title: 'O&M manual, waterproofing: first draft'
+      title_ar: 'دليل التشغيل والصيانة للعزل المائي: المسودة الأولى'
       system_label: 'waterproofing'
       provider_company: 'gc-ironbark'
       via_company: null
@@ -107,11 +112,12 @@ provisional_handover:
       ref: 'CLO-LH-0006'
       category: 'warranty_guarantee'
       title: 'Waterproofing warranty, sample wording'
+      title_ar: 'ضمان العزل المائي، صيغة نموذجية'
       system_label: 'waterproofing'
       provider_company: 'gc-ironbark'
       via_company: null
       reviewer_company: 'lead-alder-finch'
-      status: 'accepted'
+      status: 'in_review'
       required: true
       due_day: -35
       last_change_day: -26
@@ -120,6 +126,7 @@ provisional_handover:
       ref: 'CLO-LH-0007'
       category: 'warranty_guarantee'
       title: 'Facade system guarantee, sample wording'
+      title_ar: 'ضمان نظام الواجهة، صيغة نموذجية'
       system_label: 'facade'
       provider_company: 'gc-ironbark'
       via_company: null
@@ -133,11 +140,12 @@ provisional_handover:
       ref: 'CLO-LH-0008'
       category: 'warranty_guarantee'
       title: 'Roofing guarantee, sample wording'
+      title_ar: 'ضمان السقف، صيغة نموذجية'
       system_label: null
       provider_company: 'gc-ironbark'
       via_company: null
       reviewer_company: 'lead-alder-finch'
-      status: 'accepted'
+      status: 'in_review'
       required: true
       due_day: -21
       last_change_day: -36
@@ -146,11 +154,12 @@ provisional_handover:
       ref: 'CLO-LH-0009'
       category: 'asset_register'
       title: 'Asset register template, architectural items'
+      title_ar: 'نموذج سجل الأصول للبنود المعمارية'
       system_label: null
       provider_company: 'gc-ironbark'
       via_company: null
       reviewer_company: 'lead-alder-finch'
-      status: 'accepted'
+      status: 'in_review'
       required: true
       due_day: -64
       last_change_day: -41
@@ -159,11 +168,12 @@ provisional_handover:
       ref: 'CLO-LH-0010'
       category: 'keys'
       title: 'Key schedule and handover form'
+      title_ar: 'جدول المفاتيح ونموذج التسليم'
       system_label: null
       provider_company: 'gc-ironbark'
       via_company: null
       reviewer_company: 'lead-alder-finch'
-      status: 'accepted'
+      status: 'in_review'
       required: true
       due_day: -57
       last_change_day: -46
@@ -172,11 +182,12 @@ provisional_handover:
       ref: 'CLO-LH-0011'
       category: 'training_record'
       title: 'Training plan, building management handover'
+      title_ar: 'خطة التدريب لتسليم إدارة المبنى'
       system_label: null
       provider_company: 'gc-ironbark'
       via_company: null
       reviewer_company: 'lead-alder-finch'
-      status: 'accepted'
+      status: 'in_review'
       required: true
       due_day: -50
       last_change_day: -51
@@ -185,6 +196,7 @@ provisional_handover:
       ref: 'CLO-LH-0012'
       category: 'spare_parts'
       title: 'Spare parts schedule, ironmongery'
+      title_ar: 'جدول قطع الغيار لإكسسوارات الأبواب'
       system_label: null
       provider_company: 'gc-ironbark'
       via_company: null
@@ -198,11 +210,12 @@ provisional_handover:
       ref: 'CLO-LH-0013'
       category: 'other'
       title: 'Defects liability programme'
+      title_ar: 'برنامج فترة ضمان العيوب'
       system_label: null
       provider_company: 'gc-ironbark'
       via_company: null
       reviewer_company: 'lead-alder-finch'
-      status: 'accepted'
+      status: 'in_review'
       required: true
       due_day: -36
       last_change_day: -6
@@ -211,6 +224,7 @@ provisional_handover:
       ref: 'CLO-LH-0014'
       category: 'other'
       title: 'Landscape maintenance guide'
+      title_ar: 'دليل العناية بالزراعة التجميلية'
       system_label: null
       provider_company: 'gc-ironbark'
       via_company: null
@@ -224,6 +238,7 @@ provisional_handover:
       ref: 'CLO-LH-0015'
       category: 'as_built_drawing'
       title: 'As-built set, MEP services'
+      title_ar: 'رسومات الخدمات الكهروميكانيكية كما نفذت'
       system_label: null
       provider_company: 'mep-palmcool'
       via_company: null
@@ -237,6 +252,7 @@ provisional_handover:
       ref: 'CLO-LH-0016'
       category: 'om_manual'
       title: 'O&M manual, plumbing: first draft'
+      title_ar: 'دليل التشغيل والصيانة للصحية: المسودة الأولى'
       system_label: 'plumbing'
       provider_company: 'mep-palmcool'
       via_company: null
@@ -250,6 +266,7 @@ provisional_handover:
       ref: 'CLO-LH-0017'
       category: 'om_manual'
       title: 'O&M manual, electrical: first draft'
+      title_ar: 'دليل التشغيل والصيانة للكهرباء: المسودة الأولى'
       system_label: 'electrical_boards'
       provider_company: 'mep-palmcool'
       via_company: null
@@ -263,6 +280,7 @@ provisional_handover:
       ref: 'CLO-LH-0018'
       category: 'om_manual'
       title: 'O&M manual, fire protection: first draft'
+      title_ar: 'دليل التشغيل والصيانة لمكافحة الحريق: المسودة الأولى'
       system_label: 'fire'
       provider_company: 'mep-palmcool'
       via_company: null
@@ -276,6 +294,7 @@ provisional_handover:
       ref: 'CLO-LH-0019'
       category: 'test_commissioning_certificate'
       title: 'Commissioning certificate, domestic water'
+      title_ar: 'شهادة تشغيل مياه الاستخدام المنزلي'
       system_label: 'plumbing'
       provider_company: 'mep-palmcool'
       via_company: null
@@ -289,6 +308,7 @@ provisional_handover:
       ref: 'CLO-LH-0020'
       category: 'test_commissioning_certificate'
       title: 'Commissioning certificate, electrical distribution'
+      title_ar: 'شهادة تشغيل التوزيع الكهربائي'
       system_label: 'electrical_boards'
       provider_company: 'mep-palmcool'
       via_company: null
@@ -302,6 +322,7 @@ provisional_handover:
       ref: 'CLO-LH-0021'
       category: 'test_commissioning_certificate'
       title: 'Commissioning certificate, fire alarm'
+      title_ar: 'شهادة تشغيل إنذار الحريق'
       system_label: 'fire'
       provider_company: 'mep-palmcool'
       via_company: null
@@ -315,6 +336,7 @@ provisional_handover:
       ref: 'CLO-LH-0022'
       category: 'warranty_guarantee'
       title: 'Booster pump set warranty, sample wording'
+      title_ar: 'ضمان مجموعة مضخات التعزيز، صيغة نموذجية'
       system_label: 'plumbing'
       provider_company: 'mep-palmcool'
       via_company: null
@@ -328,6 +350,7 @@ provisional_handover:
       ref: 'CLO-LH-0023'
       category: 'warranty_guarantee'
       title: 'Switchgear warranty, sample wording'
+      title_ar: 'ضمان لوحات التوزيع، صيغة نموذجية'
       system_label: 'electrical_boards'
       provider_company: 'mep-palmcool'
       via_company: null
@@ -341,6 +364,7 @@ provisional_handover:
       ref: 'CLO-LH-0024'
       category: 'asset_register'
       title: 'Asset register template, MEP equipment'
+      title_ar: 'نموذج سجل الأصول للمعدات الكهروميكانيكية'
       system_label: null
       provider_company: 'mep-palmcool'
       via_company: null
@@ -354,6 +378,7 @@ provisional_handover:
       ref: 'CLO-LH-0025'
       category: 'training_record'
       title: 'Training plan, electrical systems'
+      title_ar: 'خطة التدريب على الأنظمة الكهربائية'
       system_label: 'electrical_boards'
       provider_company: 'mep-palmcool'
       via_company: null
@@ -367,6 +392,7 @@ provisional_handover:
       ref: 'CLO-LH-0026'
       category: 'spare_parts'
       title: 'Spare parts schedule, MEP'
+      title_ar: 'جدول قطع الغيار الكهروميكانيكية'
       system_label: null
       provider_company: 'mep-palmcool'
       via_company: null
@@ -380,6 +406,7 @@ provisional_handover:
       ref: 'CLO-LH-0027'
       category: 'om_manual'
       title: 'O&M manual, chilled water and HVAC: first draft'
+      title_ar: 'دليل التشغيل والصيانة للمياه المبردة والتكييف: المسودة الأولى'
       system_label: 'hvac'
       provider_company: 'dom-quillon-hvac'
       via_company: 'mep-palmcool'
@@ -393,6 +420,7 @@ provisional_handover:
       ref: 'CLO-LH-0028'
       category: 'test_commissioning_certificate'
       title: 'Commissioning certificate, chilled water'
+      title_ar: 'شهادة تشغيل المياه المبردة'
       system_label: 'hvac'
       provider_company: 'dom-quillon-hvac'
       via_company: 'mep-palmcool'
@@ -406,6 +434,7 @@ provisional_handover:
       ref: 'CLO-LH-0029'
       category: 'test_commissioning_certificate'
       title: 'Commissioning certificate, ventilation'
+      title_ar: 'شهادة تشغيل التهوية'
       system_label: 'hvac'
       provider_company: 'dom-quillon-hvac'
       via_company: 'mep-palmcool'
@@ -419,6 +448,7 @@ provisional_handover:
       ref: 'CLO-LH-0030'
       category: 'warranty_guarantee'
       title: 'Chiller warranty, sample wording'
+      title_ar: 'ضمان المبرد، صيغة نموذجية'
       system_label: 'hvac'
       provider_company: 'dom-quillon-hvac'
       via_company: 'mep-palmcool'
@@ -432,6 +462,7 @@ provisional_handover:
       ref: 'CLO-LH-0031'
       category: 'training_record'
       title: 'Training plan, HVAC controls'
+      title_ar: 'خطة التدريب على التحكم في التكييف'
       system_label: 'hvac'
       provider_company: 'dom-quillon-hvac'
       via_company: 'mep-palmcool'
@@ -445,6 +476,7 @@ provisional_handover:
       ref: 'CLO-LH-0032'
       category: 'spare_parts'
       title: 'Spare parts schedule, HVAC filters and belts'
+      title_ar: 'جدول قطع غيار مرشحات وسيور التكييف'
       system_label: 'hvac'
       provider_company: 'dom-quillon-hvac'
       via_company: 'mep-palmcool'
@@ -458,6 +490,7 @@ provisional_handover:
       ref: 'CLO-LH-0033'
       category: 'as_built_drawing'
       title: 'As-built set, HVAC'
+      title_ar: 'رسومات التكييف كما نفذت'
       system_label: 'hvac'
       provider_company: 'dom-quillon-hvac'
       via_company: 'mep-palmcool'
@@ -471,6 +504,7 @@ provisional_handover:
       ref: 'CLO-LH-0034'
       category: 'om_manual'
       title: 'O&M manual, passenger lifts: first draft'
+      title_ar: 'دليل التشغيل والصيانة لمصاعد الركاب: المسودة الأولى'
       system_label: 'lifts'
       provider_company: 'nsc-skyhollow-lifts'
       via_company: 'gc-ironbark'
@@ -484,6 +518,7 @@ provisional_handover:
       ref: 'CLO-LH-0035'
       category: 'test_commissioning_certificate'
       title: 'Lift commissioning and test certificate'
+      title_ar: 'شهادة تشغيل واختبار المصاعد'
       system_label: 'lifts'
       provider_company: 'nsc-skyhollow-lifts'
       via_company: 'gc-ironbark'
@@ -497,6 +532,7 @@ provisional_handover:
       ref: 'CLO-LH-0036'
       category: 'warranty_guarantee'
       title: 'Lift warranty, sample wording'
+      title_ar: 'ضمان المصاعد، صيغة نموذجية'
       system_label: 'lifts'
       provider_company: 'nsc-skyhollow-lifts'
       via_company: 'gc-ironbark'
@@ -510,6 +546,7 @@ provisional_handover:
       ref: 'CLO-LH-0037'
       category: 'training_record'
       title: 'Training plan, lift emergency operation'
+      title_ar: 'خطة التدريب على التشغيل الطارئ للمصاعد'
       system_label: 'lifts'
       provider_company: 'nsc-skyhollow-lifts'
       via_company: 'gc-ironbark'
@@ -523,6 +560,7 @@ provisional_handover:
       ref: 'CLO-LH-0038'
       category: 'spare_parts'
       title: 'Spare parts schedule, lifts'
+      title_ar: 'جدول قطع غيار المصاعد'
       system_label: 'lifts'
       provider_company: 'nsc-skyhollow-lifts'
       via_company: 'gc-ironbark'
@@ -536,6 +574,7 @@ provisional_handover:
       ref: 'CLO-LH-0039'
       category: 'keys'
       title: 'Lift machine room key schedule'
+      title_ar: 'جدول مفاتيح غرفة آلات المصاعد'
       system_label: 'lifts'
       provider_company: 'nsc-skyhollow-lifts'
       via_company: 'gc-ironbark'
@@ -549,6 +588,7 @@ provisional_handover:
       ref: 'CLO-LH-0040'
       category: 'as_built_drawing'
       title: 'As-built set, lifts'
+      title_ar: 'رسومات المصاعد كما نفذت'
       system_label: 'lifts'
       provider_company: 'nsc-skyhollow-lifts'
       via_company: 'gc-ironbark'

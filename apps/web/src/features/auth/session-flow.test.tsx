@@ -55,7 +55,7 @@ describe('without a session', () => {
   it('shows_an_error_with_a_retry_when_the_session_cannot_be_read', async () => {
     const user = refusal(503, 'SESSION_STORE_UNAVAILABLE', 'getSession');
 
-    const { assign, api } = await renderApp({ user });
+    const { assign, api } = await renderApp({ path: '/my-work', user });
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Sign-in is not available right now.',
