@@ -90,6 +90,12 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     reason:
       'workflow_stuck_instances(): the NOLOGIN owner reads ids and states of one tenant, on the granted columns only.',
   },
+  'public.record_party_grant.workflow_definer_select': {
+    roles: ['pm_workflow_definer'],
+    command: 'SELECT',
+    reason:
+      'The work-item functions check that the calling company holds the record of a step. SELECT on five columns, tenant and project only.',
+  },
   'public.participants.workflow_definer_scope': {
     roles: ['pm_workflow_definer'],
     command: 'SELECT',

@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import { ShowcaseMenu } from 'virtual:showcase';
 import { cx } from '../components/ui/class-names';
 import { NAV_ORDER } from './nav-registry';
 import { useVisibleEntries } from './visible-entries';
@@ -46,6 +47,7 @@ export function NavList({ id, isCollapsed = false, onNavigate }: NavListProps) {
           </li>
         );
       })}
+      <ShowcaseMenu isCollapsed={isCollapsed} onNavigate={onNavigate} />
     </ul>
   );
 }

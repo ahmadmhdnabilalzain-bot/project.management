@@ -304,6 +304,7 @@ export const workflowStep = pgTable('workflow_step', stepColumns(), (table) => [
     columns: [table.tenantId, table.instanceId],
     foreignColumns: [workflowInstance.tenantId, workflowInstance.id],
   }).onDelete('restrict'),
+  unique('workflow_step_identity_uq').on(table.tenantId, table.id, table.instanceId),
   ...stepChecks('workflow_step', table),
   tenantProjectScope(table),
   stuckReadPolicy(table),
@@ -328,6 +329,13 @@ export const grtWorkflowStep = pgTable(
         grtWorkflowInstance.recordId,
       ],
     }).onDelete('restrict'),
+    unique('grt_workflow_step_identity_uq').on(
+      table.tenantId,
+      table.id,
+      table.instanceId,
+      table.recordType,
+      table.recordId,
+    ),
     ...stepChecks('grt_workflow_step', table),
     tenantProjectScope(table),
     stuckReadPolicy(table),
@@ -352,6 +360,12 @@ export const conWorkflowStep = pgTable(
         conWorkflowInstance.contractId,
       ],
     }).onDelete('restrict'),
+    unique('con_workflow_step_identity_uq').on(
+      table.tenantId,
+      table.id,
+      table.instanceId,
+      table.contractId,
+    ),
     ...stepChecks('con_workflow_step', table),
     tenantProjectScope(table),
     stuckReadPolicy(table),
@@ -415,8 +429,8 @@ const decisionChecks = (prefix: string, table: DecisionColumns) => [
 export const workflowDecision = pgTable('workflow_decision', decisionColumns(), (table) => [
   foreignKey({
     name: 'workflow_decision_step_fk',
-    columns: [table.tenantId, table.stepId],
-    foreignColumns: [workflowStep.tenantId, workflowStep.id],
+    columns: [table.tenantId, table.stepId, table.instanceId],
+    foreignColumns: [workflowStep.tenantId, workflowStep.id, workflowStep.instanceId],
   }).onDelete('restrict'),
   ...decisionChecks('workflow_decision', table),
   tenantProjectScope(table),
@@ -432,8 +446,14 @@ export const grtWorkflowDecision = pgTable(
   (table) => [
     foreignKey({
       name: 'grt_workflow_decision_step_fk',
-      columns: [table.tenantId, table.stepId],
-      foreignColumns: [grtWorkflowStep.tenantId, grtWorkflowStep.id],
+      columns: [table.tenantId, table.stepId, table.instanceId, table.recordType, table.recordId],
+      foreignColumns: [
+        grtWorkflowStep.tenantId,
+        grtWorkflowStep.id,
+        grtWorkflowStep.instanceId,
+        grtWorkflowStep.recordType,
+        grtWorkflowStep.recordId,
+      ],
     }).onDelete('restrict'),
     ...decisionChecks('grt_workflow_decision', table),
     tenantProjectScope(table),
@@ -450,8 +470,13 @@ export const conWorkflowDecision = pgTable(
   (table) => [
     foreignKey({
       name: 'con_workflow_decision_step_fk',
-      columns: [table.tenantId, table.stepId],
-      foreignColumns: [conWorkflowStep.tenantId, conWorkflowStep.id],
+      columns: [table.tenantId, table.stepId, table.instanceId, table.contractId],
+      foreignColumns: [
+        conWorkflowStep.tenantId,
+        conWorkflowStep.id,
+        conWorkflowStep.instanceId,
+        conWorkflowStep.contractId,
+      ],
     }).onDelete('restrict'),
     ...decisionChecks('con_workflow_decision', table),
     tenantProjectScope(table),
