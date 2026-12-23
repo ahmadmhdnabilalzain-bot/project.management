@@ -48,7 +48,8 @@ function isStatus(error: unknown, ...statuses: number[]): boolean {
   );
 }
 
-function s3Client(
+/** The client of one identity, with the timeouts every call to a store gets. */
+export function s3Client(
   config: ObjectStorageConfig,
   identity: StorageIdentity,
   socketTimeout: number,
