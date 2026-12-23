@@ -51,6 +51,7 @@ export function TopBar() {
           projects={projects}
           selectedId={selectedId}
           selectedName={shown?.name}
+          selectedCode={shown?.code ?? undefined}
           onSelect={openProject}
           isLoading={isLoading}
           error={error}
