@@ -630,11 +630,20 @@ describe('the copy for review of each file, as a response says it', () => {
 
 describe('the work package a submittal names, as a response says it', () => {
   it('carries its code and names to whoever may read the record', async () => {
+    // A project has one root, which an earlier test may have made.
+    await run(
+      `insert into wbs_nodes (id, tenant_id, project_id, node_type, code, name_en, path, depth,
+         sort_order, created_by, updated_by)
+       select $1, $2, $3, 'project', 'CEIL', 'Ceilings', '/CEIL', 0, 0, $4, $4
+        where not exists (select 1 from wbs_nodes where project_id = $3 and parent_id is null)`,
+      [randomUUID(), IDS.tenantA, IDS.projectA1, userOf('engineer')],
+    );
     const trade = randomUUID();
     await run(
-      `insert into wbs_nodes (id, tenant_id, project_id, node_type, code, name_en, name_ar, path,
-         depth, sort_order, created_by, updated_by)
-       values ($1, $2, $3, 'package', 'FLR', 'Flooring', 'الأرضيات', '/FLR', 0, 0, $4, $4)`,
+      `insert into wbs_nodes (id, tenant_id, project_id, parent_id, node_type, code, name_en,
+         name_ar, path, depth, sort_order, created_by, updated_by)
+       select $1, $2, $3, id, 'package', 'FLR', 'Flooring', 'الأرضيات', path || '/FLR', 1, 0, $4, $4
+         from wbs_nodes where project_id = $3 and parent_id is null`,
       [trade, IDS.tenantA, IDS.projectA1, userOf('engineer')],
     );
     const id = await create({ wbsNodeId: trade });
