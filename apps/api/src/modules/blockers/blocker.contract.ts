@@ -100,8 +100,17 @@ export const acknowledgeRequestSchema = z.strictObject({
 });
 export const stepRequestSchema = z.strictObject(noted);
 export const reopenRequestSchema = z.strictObject({ ...noted, note });
+export const redateRequestSchema = z.strictObject({ ...noted, expectedClearDate: z.iso.date() });
+const reasoned = { reason: note, lang: noted.lang };
+export const cancelRequestSchema = z.strictObject(reasoned);
+export const reassignRequestSchema = z.strictObject({ ...reasoned, blockingOrgId: z.uuid() });
 export type AcknowledgeRequest = z.infer<typeof acknowledgeRequestSchema>;
 export type StepRequest = z.infer<typeof stepRequestSchema>;
+export type RedateRequest = z.infer<typeof redateRequestSchema>;
+export type CancelRequest = z.infer<typeof cancelRequestSchema>;
+export type ReassignRequest = z.infer<typeof reassignRequestSchema>;
+/** What any step route takes. */
+export type StepBody = AcknowledgeRequest | RedateRequest | CancelRequest | ReassignRequest;
 
 export const listBlockersQuerySchema = z.strictObject({
   limit: z.coerce.number().int().min(1).max(MAX_LIST_LIMIT).default(DEFAULT_LIST_LIMIT),
@@ -216,7 +225,12 @@ export const raiseBlockerRoute = defineRoute({
   },
 });
 
-const stepRoute = (step: string, operationId: string, summary: string) =>
+const stepRoute = (
+  step: string,
+  operationId: string,
+  summary: string,
+  refusals = 'MONEY_IN_TEXT, IDEMPOTENCY_KEY_REUSED or STAGE_GATE_CLOSED.',
+) =>
   defineRoute({
     operationId,
     method: 'post',
@@ -230,7 +244,7 @@ const stepRoute = (step: string, operationId: string, summary: string) =>
       409: problem(
         'STALE_VERSION, CONFLICT when the state does not allow the step, or IDEMPOTENCY_IN_PROGRESS.',
       ),
-      422: problem('MONEY_IN_TEXT, IDEMPOTENCY_KEY_REUSED or STAGE_GATE_CLOSED.'),
+      422: problem(refusals),
       428: problem('PRECONDITION_REQUIRED.'),
       ...common,
     },
@@ -245,3 +259,21 @@ export const resolveBlockerRoute = stepRoute('resolve', 'resolveBlocker', 'Clear
 export const confirmBlockerRoute = stepRoute('confirm', 'confirmBlocker', 'Cleared, confirmed');
 export const reopenBlockerRoute = stepRoute('reopen', 'reopenBlocker', 'Not cleared');
 export const escalateBlockerRoute = stepRoute('escalate', 'escalateBlocker', 'Raise its level');
+export const redateBlockerRoute = stepRoute(
+  'redate',
+  'redateBlocker',
+  'The blocking side sets or changes the clear date',
+  'BLOCKER_NOT_OPEN, MONEY_IN_TEXT, IDEMPOTENCY_KEY_REUSED or STAGE_GATE_CLOSED.',
+);
+export const cancelBlockerRoute = stepRoute(
+  'cancel',
+  'cancelBlocker',
+  'The raiser withdraws it',
+  'BLOCKER_NOT_OPEN, MONEY_IN_TEXT, IDEMPOTENCY_KEY_REUSED or STAGE_GATE_CLOSED.',
+);
+export const reassignBlockerRoute = stepRoute(
+  'reassign',
+  'reassignBlocker',
+  'Hand it to another company',
+  'BLOCKER_NOT_OPEN, BLOCKER_SOURCE_ALREADY_ASSIGNED, BLOCKER_PROXY_REQUIRED, REFERENCE_INVALID, MONEY_IN_TEXT, IDEMPOTENCY_KEY_REUSED or STAGE_GATE_CLOSED.',
+);

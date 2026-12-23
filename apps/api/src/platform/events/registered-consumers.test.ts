@@ -1,5 +1,6 @@
 import {
   blockerRaisedV1,
+  blockerStatusChangedV1,
   participantActivatedV1,
   workflowClosedV1,
   workflowReturnedV1,
@@ -28,6 +29,7 @@ describe('registeredConsumers', () => {
       workflowReturnedV1.type,
       workflowClosedV1.type,
       blockerRaisedV1.type,
+      blockerStatusChangedV1.type,
     ]);
   });
 

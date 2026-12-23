@@ -22,7 +22,7 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'blocker_updates.status_after': { notFreeText: 'CHECK list' },
   'blocker_updates.status_before': { notFreeText: 'CHECK list' },
   'blockers.cancel_reason': {
-    guardedBy: 'no path writes it yet: the slice that adds the write passes it through MoneyGuard',
+    guardedBy: 'BlockerLifecycleService.apply: MoneyGuard.checkAll',
   },
   'blockers.cause_authority_kind': { notFreeText: 'CHECK list' },
   'blockers.cause_class': { notFreeText: 'CHECK list' },

@@ -39,6 +39,8 @@
     "BLOCKER_PROXY_REQUIRED": "This company has no login and nobody is on record to act for it. Add the main contractor first.",
     "BLOCKER_HOLDER_UNRESOLVED": "No company is on record for this work. Choose who holds the blocker.",
     "BLOCKER_HOLDER_AMBIGUOUS": "More than one company is on record for this work. Choose who holds the blocker.",
+    "BLOCKER_NOT_OPEN": "This blocker is no longer open. Refresh and check it again.",
+    "BLOCKER_SOURCE_ALREADY_ASSIGNED": "That company already has an open blocker for the same record.",
     "RESPONSIBILITY_SCOPE_TAKEN": "A company is already on record for this work and place. Change that entry instead.",
     "RESPONSIBILITY_ROW_RETIRED": "This entry has been retired and can no longer be changed.",
     "UNAUTHORIZED": "You need to sign in.",

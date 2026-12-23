@@ -26,6 +26,11 @@ export type BlockerChange = Partial<
     | 'closedBy'
     | 'escalationLevel'
     | 'expectedClearDate'
+    | 'cancelReason'
+    | 'blockingOrgId'
+    | 'proxyOrgId'
+    | 'causeClass'
+    | 'causeAuthorityKind'
   >
 > &
   Pick<NewBlocker, 'updatedBy' | 'updatedAt'>;

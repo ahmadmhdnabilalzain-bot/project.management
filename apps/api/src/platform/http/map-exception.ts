@@ -67,6 +67,8 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [PROBLEM_CODES.blockerProxyRequired]: 'Blocker Proxy Required',
   [PROBLEM_CODES.blockerHolderUnresolved]: 'Blocker Holder Unresolved',
   [PROBLEM_CODES.blockerHolderAmbiguous]: 'Blocker Holder Ambiguous',
+  [PROBLEM_CODES.blockerNotOpen]: 'Blocker Not Open',
+  [PROBLEM_CODES.blockerSourceAlreadyAssigned]: 'Blocker Source Already Assigned',
   [PROBLEM_CODES.responsibilityScopeTaken]: 'Responsibility Scope Taken',
   [PROBLEM_CODES.responsibilityRowRetired]: 'Responsibility Row Retired',
   [PROBLEM_CODES.rateLimited]: 'Too Many Requests',
