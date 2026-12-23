@@ -27,13 +27,15 @@ const challenge = (language: 'en' | 'ar'): SignatureChallengeResponse => ({
   challengeId: '0190c7a1-0000-7000-8000-00000000c001',
   ref: 'MT-SHD-AR-021',
   revisionNo: 1,
+  title: { en: 'Accessible toilet layout', ar: 'مخطط دورة المياه لذوي الإعاقة' },
   subjectSha256: 'a'.repeat(64),
   intent: {
-    code: 'reject_record',
+    code: 'return_record',
     version: 1,
     textEn:
-      'I confirm that I reviewed this record in the version identified above and do not approve it.',
-    textAr: 'أُقِرّ بأنني راجعت هذا السجل بالنسخة المحددة أعلاه ولا أوافق عليه.',
+      'I confirm that I reviewed this record in the version identified above and return it on behalf of my organisation: the documents are to be revised and submitted again.',
+    textAr:
+      'أُقِرّ بأنني راجعت هذا السجل بالنسخة المحددة أعلاه وأعيده نيابةً عن جهتي، لتُنقَّح المستندات ويُعاد تقديمها.',
   },
   outcome: 'revise_and_resubmit',
   comment:
@@ -187,7 +189,7 @@ async function openSigning(page: Page) {
 
 async function draw(page: Page) {
   const dialog = page.getByRole('dialog');
-  await dialog.getByRole('radio', { name: /^(Draw it|ارسم توقيعك)$/ }).check();
+  await dialog.getByRole('radio', { name: /^(Draw it|ارسموا توقيعكم)$/ }).check();
   const pad = dialog.getByRole('img');
   await pad.scrollIntoViewIfNeeded();
   const box = await pad.boundingBox();
@@ -238,7 +240,7 @@ for (const language of ['en', 'ar'] as const) {
           await expectSound(page);
           await picture(page, `signing-drawn-${language}-${scheme}-${size.name}`);
           const sent = page.waitForRequest((request) => request.url().endsWith('/decisions'));
-          await dialog.getByRole('button', { name: /^(Sign and record|وقّع وسجّل)$/ }).click();
+          await dialog.getByRole('button', { name: /^(Sign and record|وقّعوا وسجّلوا)$/ }).click();
           const body = (await sent).postDataJSON() as { signature: { mark: { kind: string } } };
           expect(body.signature.mark.kind).toBe('drawn');
 

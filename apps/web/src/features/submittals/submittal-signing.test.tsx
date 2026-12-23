@@ -3,6 +3,7 @@ import {
   decideWorkflowStepRoute,
   listSubmittalSignaturesRoute,
   type RouteContract,
+  type SignatureChallengeResponse,
   type SubmittalSignature,
 } from '@pm/contracts';
 import { screen, waitFor, within } from '@testing-library/react';
@@ -51,7 +52,7 @@ async function open(server: FakeSubmittals = {}, language: 'en' | 'ar' = 'en') {
       .filter(([called]) => called.operationId === route.operationId)
       .map(([, options]) => options);
   await screen.findByRole('heading', { level: 1 });
-  return { ...app, sent };
+  return { ...app, sent, submittals };
 }
 
 /** Chooses C with its reason and asks to review and sign. */
@@ -64,10 +65,11 @@ async function prepareReturn(reason = 'Add the slip test report.') {
 const signingDialog = () => screen.findByRole('dialog', { name: 'Sign your decision' });
 
 const RETURNED = challenge({
+  title: { en: 'Porcelain floor tile', ar: 'بلاط بورسلان' },
   outcome: 'revise_and_resubmit',
   comment: 'Add the slip test report (as the server keeps it).',
   intent: {
-    code: 'reject_record',
+    code: 'return_record',
     version: 1,
     textEn: 'I do not approve this record.',
     textAr: 'لا أوافق على هذا السجل.',
@@ -97,7 +99,7 @@ describe('signing a decision', () => {
         recordType: 'submittal',
         recordId: TO_SIGN.id,
         stepId: TO_SIGN.reviewSteps[0]?.stepId,
-        intentCode: 'reject_record',
+        intentCode: 'return_record',
         outcome: 'revise_and_resubmit',
         comment: 'Add the slip test report.',
       },
@@ -251,10 +253,10 @@ describe('signing a decision', () => {
     const { sent } = await open({}, 'ar');
     await userEvent.click(screen.getByRole('radio', { name: /A · معتمد/ }));
     await userEvent.click(screen.getByRole('button', { name: 'المراجعة والتوقيع' }));
-    const dialog = await screen.findByRole('dialog', { name: 'وقّع قرارك' });
+    const dialog = await screen.findByRole('dialog', { name: 'وقّعوا قراركم' });
     expect(dialog).toHaveTextContent('أوافق على هذا السجل نيابةً عن جهتي.');
-    await userEvent.type(within(dialog).getByRole('textbox', { name: 'اسمك' }), 'ليلى');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'وقّع وسجّل' }));
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'اسمكم' }), 'ليلى');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'وقّعوا وسجّلوا' }));
     await waitFor(() => {
       expect(sent(decideWorkflowStepRoute)[0]?.body).toMatchObject({
         signature: { localeShown: 'ar' },
@@ -267,6 +269,130 @@ describe('signing a decision', () => {
     await prepareReturn();
     await signingDialog();
     expect(await seriousViolations()).toEqual([]);
+  });
+});
+
+const draftKeys = () => Object.keys(sessionStorage).filter((key) => key.startsWith('pm.signing.'));
+
+/** A request to sign that the server has not answered yet. */
+function held(app: Awaited<ReturnType<typeof open>>) {
+  const answer: { give: (shown: SignatureChallengeResponse) => void } = { give: () => undefined };
+  const real = app.submittals.call.getMockImplementation();
+  app.submittals.call.mockImplementation((route, options) =>
+    route.operationId === createSignatureChallengeRoute.operationId
+      ? new Promise((resolve) => {
+          answer.give = (shown) => {
+            resolve({ status: 201, data: shown });
+          };
+        })
+      : (real?.(route, options) ?? Promise.reject(new Error('unanswered'))),
+  );
+  return answer;
+}
+
+describe('what is shown is what is signed', () => {
+  it('locks_the_choice_and_the_reason_while_the_server_is_asked', async () => {
+    const app = await open();
+    const server = held(app);
+    await prepareReturn();
+    expect(screen.getByRole('radio', { name: /A · Approved/ })).toBeDisabled();
+    expect(screen.getByRole('textbox', { name: /Reason/ })).toBeDisabled();
+    server.give(RETURNED);
+    await signingDialog();
+  });
+
+  it('says_and_sends_the_decision_the_server_fixed', async () => {
+    const { sent } = await open({ signing: RETURNED });
+    await userEvent.click(screen.getByRole('radio', { name: /A · Approved/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Review and sign' }));
+    const dialog = await signingDialog();
+    expect(dialog).toHaveTextContent('C · Revise and resubmit');
+    expect(dialog).not.toHaveTextContent('A · Approved');
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Your name' }), 'L. Haddad');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Sign and record' }));
+    await waitFor(() => {
+      expect(sent(decideWorkflowStepRoute)[0]?.body).toMatchObject({
+        outcome: 'revise_and_resubmit',
+      });
+    });
+  });
+
+  it('shows_the_sealed_title_and_tells_two_files_of_one_name_apart', async () => {
+    const [file] = challenge().files;
+    if (!file) throw new Error('No file.');
+    await open({
+      signing: challenge({
+        title: { en: 'Porcelain floor tile', ar: null },
+        files: [
+          file,
+          {
+            ...file,
+            documentVersionId: '0190c7a1-0000-7000-8000-00000000a002',
+            sha256: `c0ffee12${'d'.repeat(56)}`,
+          },
+        ],
+      }),
+    });
+    await userEvent.click(screen.getByRole('radio', { name: /A · Approved/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Review and sign' }));
+    const dialog = await signingDialog();
+    for (const words of ['Porcelain floor tile', 'c0ffee12', 'bbbbbbbb']) {
+      expect(dialog).toHaveTextContent(words);
+    }
+  });
+
+  it('asks_for_a_new_request_when_shown_again', async () => {
+    const route = decideWorkflowStepRoute.operationId;
+    const { sent } = await open({
+      failOnce: { [route]: [refusal(422, 'SIGNATURE_CHALLENGE_EXPIRED', route)] },
+    });
+    await userEvent.click(screen.getByRole('radio', { name: /A · Approved/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Review and sign' }));
+    const dialog = await signingDialog();
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Your name' }), 'L. Haddad');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Sign and record' }));
+    await userEvent.click(await within(dialog).findByRole('button', { name: 'Show it again' }));
+    await waitFor(() => {
+      expect(sent(createSignatureChallengeRoute)).toHaveLength(2);
+    });
+  });
+});
+
+describe('what was typed and not signed', () => {
+  it('is_not_shown_to_the_same_person_in_another_company', async () => {
+    const first = await open();
+    await userEvent.click(screen.getByRole('radio', { name: /A · Approved/ }));
+    first.unmount();
+    const [key = ''] = draftKeys();
+    const kept = JSON.parse(sessionStorage.getItem(key) ?? '{}') as Record<string, unknown>;
+    sessionStorage.setItem(key, JSON.stringify({ ...kept, organisationId: 'another-company' }));
+    await open();
+    expect(screen.getByRole('radio', { name: /A · Approved/ })).not.toBeChecked();
+    expect(sessionStorage.getItem(key)).toBeNull();
+  });
+
+  it('leaves_with_the_person_at_sign_out', async () => {
+    const app = await open();
+    await userEvent.click(screen.getByRole('radio', { name: /A · Approved/ }));
+    expect(draftKeys()).toHaveLength(1);
+    await userEvent.click(screen.getByRole('button', { name: /Dev User/ }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
+    await waitFor(() => {
+      expect(app.assign).toHaveBeenCalledWith('/signed-out');
+    });
+    expect(draftKeys()).toEqual([]);
+  });
+
+  it('leaves_when_the_session_is_ended_for_the_person', async () => {
+    const app = await open();
+    await userEvent.click(screen.getByRole('radio', { name: /A · Approved/ }));
+    expect(draftKeys()).toHaveLength(1);
+    app.api.state.user = 'revoked';
+    app.onUnauthorized(refusal(401, 'SESSION_REVOKED', 'getSubmittal'));
+    await waitFor(() => {
+      expect(app.assign).toHaveBeenCalledWith('/signed-out?reason=revoked');
+    });
+    expect(draftKeys()).toEqual([]);
   });
 });
 
@@ -306,6 +432,7 @@ describe('the signatures of a submittal', () => {
       expect(card).toHaveTextContent(words);
     }
     expect(card).toHaveTextContent('Valid');
+    expect(card).toHaveTextContent('Checked against the platform’s records.');
   });
 
   it.each([

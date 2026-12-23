@@ -119,6 +119,7 @@ export function challenge(
     challengeId: id('0c001'),
     ref: 'MT-MAS-AR-014',
     revisionNo: 1,
+    title: { en: 'Porcelain floor tile', ar: null },
     subjectSha256: 'a'.repeat(64),
     intent: {
       code: 'approve_record',

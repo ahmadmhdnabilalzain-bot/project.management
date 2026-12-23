@@ -31,10 +31,13 @@ import {
 } from './support/auth-session-harness.js';
 import { makeCopy } from './support/made-copies.js';
 
+/** A second contractor on the project, with no part in the first one's records. */
+const RIVAL = randomUUID();
 const PEOPLE = {
   engineer: { org: IDS.contractor, role: 'site_engineer' },
   checker: { org: IDS.contractor, role: 'contractor_document_controller' },
   resident: { org: IDS.consultant, role: 'resident_engineer' },
+  rival: { org: RIVAL, role: 'contractor_document_controller' },
 } as const;
 type Person = keyof typeof PEOPLE;
 
@@ -92,6 +95,17 @@ beforeAll(async () => {
      values ($1, $2, 'appointment', 'construction', 'opening', 'On site', 'contract',
        gen_random_uuid())`,
     [IDS.tenantA, IDS.projectA1],
+  );
+  await run(
+    `insert into organisations (id, tenant_id, legal_name_en, party_types)
+     values ($1, $2, 'Rival Contracting', '{enabling_contractor}')`,
+    [RIVAL, IDS.tenantA],
+  );
+  await run(
+    `insert into participants (tenant_id, project_id, organisation_id, party_type, status,
+       access_mode)
+     values ($1, $2, $3, 'enabling_contractor', 'active', 'user')`,
+    [IDS.tenantA, IDS.projectA1, RIVAL],
   );
   await fixture.asParty(IDS.contractor, (tx) =>
     new TemplateRepository().publish(tx, {
@@ -187,8 +201,8 @@ const openStep = async (who: Person, id: string) => {
   return open;
 };
 
-/** A submittal that passed the contractor's check and waits for the consultant. */
-async function waitingForConsultant(): Promise<{ id: string; revisionId: string }> {
+/** A submittal as sent, waiting for the contractor's own check. */
+async function sentToTheCheck(): Promise<{ id: string; revisionId: string }> {
   const created = await call('engineer', 'POST', '/submittals', {
     body: {
       kind: 'mas',
@@ -215,6 +229,12 @@ async function waitingForConsultant(): Promise<{ id: string; revisionId: string 
     version: (await read('engineer', id)).rowVersion,
   });
   expect(sent.statusCode, sent.body).toBe(200);
+  return { id, revisionId };
+}
+
+/** A submittal that passed the contractor's check and waits for the consultant. */
+async function waitingForConsultant(): Promise<{ id: string; revisionId: string }> {
+  const { id, revisionId } = await sentToTheCheck();
   const open = await openStep('checker', id);
   const checked = await call('checker', 'POST', `/workflow/steps/${open.stepId}/decisions`, {
     body: { outcome: 'approved' },
@@ -293,7 +313,7 @@ describe('a consultant signs a review through the real session', () => {
           recordType: 'submittal',
           recordId: id,
           stepId: open.stepId,
-          intentCode: 'reject_record',
+          intentCode: 'return_record',
           outcome: 'revise_and_resubmit',
           comment: COMMENT,
         },
@@ -404,6 +424,141 @@ describe('a consultant signs a review through the real session', () => {
     await run(`alter table audit_event enable trigger all`, []);
     const history = await call('checker', 'GET', `/submittals/${id}/signatures`);
     expect(history.json<SubmittalSignatureList>().data[0]?.verdict).toBe('invalid');
+  });
+});
+
+/** The consultant signs code C on a submittal that waits for them. */
+async function signedReturn(): Promise<string> {
+  const { id } = await waitingForConsultant();
+  const open = await openStep('resident', id);
+  await signAndDecide('resident', id, open, 'return_record', 'revise_and_resubmit');
+  return id;
+}
+
+async function signAndDecide(
+  who: Person,
+  id: string,
+  open: { stepId: string; rowVersion: number },
+  intentCode: string,
+  outcome: string,
+): Promise<void> {
+  await stepUp(who);
+  const issued = await call(who, 'POST', '/signatures/challenges', {
+    body: {
+      recordType: 'submittal',
+      recordId: id,
+      stepId: open.stepId,
+      intentCode,
+      outcome,
+      comment: COMMENT,
+    },
+    version: (await read(who, id)).rowVersion,
+  });
+  expect(issued.statusCode, issued.body).toBe(201);
+  const { challengeId } = issued.json<SignatureChallengeResponse>();
+  const decided = await call(who, 'POST', `/workflow/steps/${open.stepId}/decisions`, {
+    body: { outcome, comment: COMMENT, signature: signatureBody(challengeId) },
+    version: open.rowVersion,
+  });
+  expect(decided.statusCode, decided.body).toBe(200);
+}
+
+const history = async (who: Person, id: string) => {
+  const response = await call(who, 'GET', `/submittals/${id}/signatures`);
+  expect(response.statusCode, response.body).toBe(200);
+  return response.json<SubmittalSignatureList>().data;
+};
+
+async function changeBehindTheApi(table: string, change: string, values: unknown[]) {
+  await run(`alter table ${table} disable trigger all`, []);
+  await run(change, values);
+  await run(`alter table ${table} enable trigger all`, []);
+}
+
+describe('the verdict compares what was signed with what the platform records', () => {
+  it('is invalid once the recorded hash of a review copy has changed', async () => {
+    const id = await signedReturn();
+    expect((await history('checker', id))[0]?.verdict).toBe('valid');
+    await changeBehindTheApi(
+      'grt_document_jobs',
+      `update grt_document_jobs set result_sha256 = $2
+        where attachment_id in (select a.id from grt_attachments a
+          join submittal_revisions r on r.id = a.record_id where r.submittal_id = $1)`,
+      [id, 'ee'.repeat(32)],
+    );
+    expect((await history('checker', id))[0]?.verdict).toBe('invalid');
+  });
+
+  it('is invalid once a signed file is marked deleted', async () => {
+    const id = await signedReturn();
+    await changeBehindTheApi(
+      'grt_attachments',
+      `update grt_attachments set status = 'deleted'
+        where id = (select a.id from grt_attachments a
+          join submittal_revisions r on r.id = a.record_id
+          where r.submittal_id = $1 and a.origin = 'uploaded' limit 1)`,
+      [id],
+    );
+    expect((await history('checker', id))[0]?.verdict).toBe('invalid');
+  });
+});
+
+describe('a signature on a step whose result stays with its company', () => {
+  const chain = {
+    ...DEFAULT_SUBMITTAL_CHAIN,
+    stages: DEFAULT_SUBMITTAL_CHAIN.stages.map(({ step }) => ({
+      step: { ...step, signatureRequired: true, signatureMinAcr: 'pm-password' },
+    })),
+  };
+  const publish = (definition: typeof chain | typeof DEFAULT_SUBMITTAL_CHAIN, by: string | null) =>
+    fixture.asParty(IDS.contractor, (tx) =>
+      new TemplateRepository().publish(tx, {
+        tenantId: IDS.tenantA,
+        templateKey: '02.submittal_review',
+        definition,
+        publishedBy: by,
+      }),
+    );
+
+  it('is in that company’s history only, and it stays there when the draft is sent again', async () => {
+    await publish(chain, randomUUID());
+    try {
+      const { id } = await sentToTheCheck();
+      const check = await openStep('checker', id);
+      await signAndDecide('checker', id, check, 'approve_record', 'approved');
+
+      expect(await history('checker', id)).toHaveLength(1);
+      expect(await history('resident', id)).toEqual([]);
+      const rival = await call('rival', 'GET', `/submittals/${id}/signatures`);
+      expect(rival.statusCode, rival.body).toBe(404);
+    } finally {
+      await publish(DEFAULT_SUBMITTAL_CHAIN, null);
+    }
+  });
+
+  it('keeps the signature of the revision before', async () => {
+    await publish(chain, randomUUID());
+    try {
+      const { id } = await sentToTheCheck();
+      await signAndDecide(
+        'checker',
+        id,
+        await openStep('checker', id),
+        'return_record',
+        'revise_and_resubmit',
+      );
+      const returned = await read('engineer', id);
+      expect(returned.state).toBe('returned');
+      const next = await call('engineer', 'POST', `/submittals/${id}/revisions`, {
+        version: returned.rowVersion,
+      });
+      expect(next.statusCode, next.body).toBe(201);
+      // A round ends only with its revision (a decided step cannot be recalled), and every
+      // revision's signatures stay in the history.
+      expect((await history('checker', id)).map((entry) => entry.revisionNo)).toEqual([1]);
+    } finally {
+      await publish(DEFAULT_SUBMITTAL_CHAIN, null);
+    }
   });
 });
 

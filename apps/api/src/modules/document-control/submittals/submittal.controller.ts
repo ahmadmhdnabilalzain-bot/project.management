@@ -19,8 +19,8 @@ import {
   type SetSubmittalFileRequest,
   type SubmittalDetail,
   type SubmittalListResponse,
-  type SubmittalRevisionDetail,
   type SubmittalSignatureList,
+  type SubmittalRevisionDetail,
   updateSubmittalRequestSchema,
   updateSubmittalRoute,
   type UpdateSubmittalRequest,
@@ -169,6 +169,17 @@ export class SubmittalController {
     return toSubmittalDetail(submittal, { caller, access });
   }
 
+  @Route(listSubmittalSignaturesRoute)
+  @RequirePermission('submittal:view', submittalRouteResource('submittal:view'))
+  async listSignatures(
+    @Req() request: FastifyRequest,
+    @Param('projectId', projectPipe) projectId: string,
+    @Param('submittalId', submittalPipe) submittalId: string,
+  ): Promise<SubmittalSignatureList> {
+    const { caller, access } = contextOf(request, projectId);
+    return { data: await this.signatures.list(caller, projectId, access, submittalId) };
+  }
+
   @Route(getSubmittalRevisionRoute)
   @RequirePermission('submittal:view', submittalRouteResource('submittal:view'))
   async getRevision(
@@ -181,17 +192,6 @@ export class SubmittalController {
     const target = { id: submittalId, revisionId };
     const found = await this.drafts.getRevision(caller, projectId, access, target);
     return toRevisionDetail(found, { caller, access });
-  }
-
-  @Route(listSubmittalSignaturesRoute)
-  @RequirePermission('submittal:view', submittalRouteResource('submittal:view'))
-  async listSignatures(
-    @Req() request: FastifyRequest,
-    @Param('projectId', projectPipe) projectId: string,
-    @Param('submittalId', submittalPipe) submittalId: string,
-  ): Promise<SubmittalSignatureList> {
-    const { caller, access } = contextOf(request, projectId);
-    return { data: await this.signatures.list(caller, projectId, access, submittalId) };
   }
 
   @Route(updateSubmittalRoute)

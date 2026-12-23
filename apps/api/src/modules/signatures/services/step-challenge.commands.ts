@@ -124,6 +124,7 @@ export class StepChallengeCommands {
         outcome: body.outcome,
         comment: comment?.text ?? null,
         revisionNo: challenge.shown?.revisionNo ?? null,
+        title: challenge.shown?.title ?? null,
         files: challenge.attachments.map((file) => ({
           ...file,
           fileName: challenge.shown?.fileNames.get(file.documentVersionId) ?? null,

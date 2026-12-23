@@ -40,6 +40,11 @@ export function SigningDialog({
 }) {
   const { t, i18n } = useTranslation('document-control');
   const isArabic = i18n.resolvedLanguage === 'ar';
+  const title =
+    shown.title && ((isArabic ? shown.title.ar : null) ?? shown.title.en ?? shown.title.ar);
+  // Two files may carry one name: each is then told apart by the start of its fingerprint.
+  const isShared = (name: string | null) =>
+    shown.files.filter((file) => file.fileName === name).length > 1;
   const signer = (isArabic ? shown.signer.nameAr : null) ?? shown.signer.nameEn;
 
   return (
@@ -72,6 +77,11 @@ export function SigningDialog({
               </span>
             )}
           </p>
+          {title && (
+            <p dir="auto" className="break-words">
+              {title}
+            </p>
+          )}
           <p className="text-lg font-medium">{outcomeLabel}</p>
           {shown.comment !== null && (
             <blockquote
@@ -91,6 +101,11 @@ export function SigningDialog({
                   <bdi className="min-w-0 break-all">
                     {file.fileName ?? t('submittals.sign.unnamedFile')}
                   </bdi>
+                  {isShared(file.fileName) && (
+                    <code dir="ltr" className="text-sm text-text-muted">
+                      {file.sha256.slice(0, 8)}
+                    </code>
+                  )}
                   {isFileRole(file.role) && (
                     <span className="text-sm text-text-muted">
                       {t(`submittals.files.roles.${file.role}`)}

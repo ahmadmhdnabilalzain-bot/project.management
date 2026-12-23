@@ -1,10 +1,11 @@
-import type {
-  SignatureChallengeRequest,
-  SignatureChallengeResponse,
-  StepDecisionBody,
-  SubmittalDetail,
-  SubmittalOutcome,
-  SubmittalReviewStep,
+import {
+  SUBMITTAL_OUTCOMES,
+  type SignatureChallengeRequest,
+  type SignatureChallengeResponse,
+  type StepDecisionBody,
+  type SubmittalDetail,
+  type SubmittalOutcome,
+  type SubmittalReviewStep,
 } from '@pm/contracts';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -19,7 +20,7 @@ import { refusalOf, SigningError } from './signing-error';
 const INTENTS = {
   approved: 'approve_record',
   approved_with_comments: 'approve_record',
-  revise_and_resubmit: 'reject_record',
+  revise_and_resubmit: 'return_record',
   rejected: 'reject_record',
 } as const satisfies Record<SubmittalOutcome, SignatureChallengeRequest['intentCode']>;
 
@@ -28,7 +29,10 @@ export interface SigningStepProps {
   readonly submittal: Pick<SubmittalDetail, 'id' | 'rowVersion'>;
   readonly step: SubmittalReviewStep;
   readonly outcome: SubmittalOutcome;
-  readonly outcomeLabel: string;
+  /** The words of an outcome, for the one the server fixed. */
+  readonly labelOf: (outcome: SubmittalOutcome) => string;
+  /** While the server is fixing what is signed, the choice and the reason must not change. */
+  readonly onBusy: (isBusy: boolean) => void;
   /** In the form the server stores, or undefined when none was written. */
   readonly comment: string | undefined;
   /** False while the decision is incomplete: the panel says why. */
@@ -59,6 +63,7 @@ export function SigningStep(props: SigningStepProps) {
     if (!props.onCheck()) return;
     decision.reset();
     setPrepared(undefined);
+    props.onBusy(true);
     challenge.mutate(
       {
         rowVersion: submittal.rowVersion,
@@ -71,7 +76,12 @@ export function SigningStep(props: SigningStepProps) {
           ...(comment === undefined ? {} : { comment }),
         },
       },
-      { onSuccess: setShown },
+      {
+        onSuccess: setShown,
+        onSettled: () => {
+          props.onBusy(false);
+        },
+      },
     );
   };
   const close = () => {
@@ -80,7 +90,10 @@ export function SigningStep(props: SigningStepProps) {
     decision.reset();
   };
 
-  const sign = async (given: SignatureChallengeResponse) => {
+  // What is signed is what the server fixed, whatever the screen holds by now.
+  const fixed = shown && SUBMITTAL_OUTCOMES.find((known) => known === shown.outcome);
+
+  const sign = async (given: SignatureChallengeResponse, decided: SubmittalOutcome) => {
     if (!hasMark(mark)) {
       setMarkMissing(true);
       return;
@@ -89,7 +102,7 @@ export function SigningStep(props: SigningStepProps) {
     let body = prepared?.of === of ? prepared.body : undefined;
     if (body === undefined) {
       body = {
-        outcome,
+        outcome: decided,
         ...(given.comment === null ? {} : { comment: given.comment }),
         signature: {
           challengeId: given.challengeId,
@@ -120,10 +133,10 @@ export function SigningStep(props: SigningStepProps) {
           <SigningError error={challenge.error} />
         </div>
       )}
-      {shown && (
+      {shown && fixed && (
         <SigningDialog
           shown={shown}
-          outcomeLabel={props.outcomeLabel}
+          outcomeLabel={props.labelOf(fixed)}
           mark={mark}
           markError={isMarkMissing ? t('submittals.sign.markNeeded') : undefined}
           onMark={(next) => {
@@ -137,7 +150,7 @@ export function SigningStep(props: SigningStepProps) {
             isSpent
               ? undefined
               : () => {
-                  void sign(shown);
+                  void sign(shown, fixed);
                 }
           }
           onAskAgain={ask}

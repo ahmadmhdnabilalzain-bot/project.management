@@ -15,6 +15,7 @@ import { sha256Schema } from './decision-signature.js';
 export const DECISION_INTENT_CODES = [
   'approve_record',
   'reject_record',
+  'return_record',
   'certify',
   'countersign',
   'authorise_permit',
@@ -47,6 +48,8 @@ export const signatureChallengeResponseSchema = z.object({
   comment: z.string().nullable(),
   /** The revision signed, for a record that has revisions. */
   revisionNo: z.int().nullable(),
+  /** The record's title as signed, for a record that has one. */
+  title: z.object({ en: z.string().nullable(), ar: z.string().nullable() }).nullable(),
   files: z.array(
     z.object({
       documentVersionId: z.uuid(),

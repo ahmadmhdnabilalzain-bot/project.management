@@ -2,7 +2,7 @@ import type { SubmittalSignature } from '@pm/contracts';
 import type { Database } from '../../../platform/database/database.js';
 import type { SignatureHistory } from '../../signatures/services/signature-history.js';
 import { DEFAULT_SIGNING_ACR } from '../../signatures/services/decision-signing.js';
-import { isSubmittalOutcome, hasEnded, mayReadResult } from './domain/review-view.js';
+import { hasEnded, isSubmittalOutcome, mayReadResult } from './domain/review-view.js';
 import { notFound } from './submittal.errors.js';
 import type { SubmittalAccess, SubmittalCaller } from './submittal.model.js';
 import type { SubmittalRepository } from './submittal.repository.js';
@@ -36,17 +36,13 @@ export class SubmittalSignatureService {
         submittal.revisions.map((revision) => revision.id),
       );
       const readable = new Map(
-        submittal.revisions.flatMap((revision) =>
-          (rounds.get(revision.id) ?? [])
-            .filter((step) =>
-              mayReadResult(
-                step,
-                caller.orgId,
-                hasEnded(revision.state, rounds.get(revision.id) ?? []),
-              ),
-            )
-            .map((step) => [step.stepId, { step, revisionNo: revision.revisionNo }] as const),
-        ),
+        submittal.revisions.flatMap((revision) => {
+          const steps = rounds.get(revision.id) ?? [];
+          const ended = hasEnded(revision.state, steps);
+          return steps
+            .filter((step) => mayReadResult(step, caller.orgId, ended))
+            .map((step) => [step.stepId, { step, revisionNo: revision.revisionNo }] as const);
+        }),
       );
       const signatures = await this.history.of(tx, {
         recordType: SUBMITTAL_RECORD_TYPE,

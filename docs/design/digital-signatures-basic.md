@@ -232,11 +232,11 @@ What each block carries and why:
 
 ### 4.3 Intent statements
 
-Intent texts are versioned constants in `@pm/signature-core` (code `approve_record`, `reject_record`, `certify`, `countersign`, `acknowledge_receipt`, `authorise_permit`, `apply_stamp`, and so on). Each has an EN and an AR text. The wording above is a **draft** and needs legal and Arabic-language review. A test fails if a text changes without a version bump, because a change would alter `statement_sha256` for new signatures only and must be deliberate.
+Intent texts are versioned constants in `@pm/signature-core` (code `approve_record`, `reject_record`, `return_record`, `certify`, `countersign`, `acknowledge_receipt`, `authorise_permit`, `apply_stamp`, and so on). Each has an EN and an AR text. The wording above is a **draft** and needs legal and Arabic-language review. A test fails if a text changes without a version bump, because a change would alter `statement_sha256` for new signatures only and must be deliberate.
 
 The server builds the text. The client displays it and cannot edit it. The UI shows the text in the user's language, and the statement stores both.
 
-A submittal review offers four outcomes (codes A to D) and is signed with `approve_record` or `reject_record`. It never offers `for_information`, so no intent exists for it there, and a submittal chain must not put a signature on a `for_information` step.
+A submittal review offers four outcomes (codes A to D) and is signed with `approve_record` (codes A and B), `return_record` (code C: the documents are to be revised and submitted again) or `reject_record` (code D). It never offers `for_information`, so no intent exists for it there, and a submittal chain must not put a signature on a `for_information` step.
 
 ### 4.4 Authentication freshness (decision: N = 5 minutes)
 
@@ -364,6 +364,8 @@ seal_signature  = KeyPort.sign(kid, "pm.signature.v1" || 0x00 || evidence_sha256
 | 9    | Compare the signature's level and ACR with the template minimum as stored in the statement context                                                                                                                                                              | `LEVEL_BELOW_REQUIRED`                                              |
 | 10   | Derive status: revocation rows, supersession (section 6)                                                                                                                                                                                                        | none (verdict)                                                      |
 | 11   | For a rendition (stamp or PDF block): compare the stored rendition hash with the blob, and ask the audit module (same verdict-only internal call) whether a matching `stamp.rendition_recorded` or `signature.rendition_recorded` event exists                  | `RENDITION_MISMATCH`, `RENDITION_ANCHOR_MISSING`                    |
+
+**Step 7 in the signature history of a record.** The verdict shown beside a signature compares the signed hashes with the hashes the platform records for those files, and the screen says so ("Checked against the platform's records"). It does not read the files from storage again. Reading the bytes again is a separate check on request, **not built yet**.
 
 **Verdicts**, worst first: `invalid` (any integrity finding), `revoked`, `superseded` (a newer version exists), `indeterminate` (a step did not run: a dependency could not be read, for example storage is down, or the caller cannot perform it, as offline) and `valid`. The first that applies wins, so a step that did not run never hides a recorded revocation or supersession and never counts towards `valid`. Every finding and unrun step is still reported, and every unrun step is also named in an informational `STEP_NOT_CHECKED` finding that says whether it was skipped or unavailable. The result also carries `findings[]`, the key id, the verification time and the verifier version.
 

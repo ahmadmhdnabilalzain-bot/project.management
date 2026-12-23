@@ -380,7 +380,8 @@
         "indeterminate": "Could not be checked",
         "superseded": "Replaced",
         "revoked": "Withdrawn"
-      }
+      },
+      "checkedAgainst": "Checked against the platform’s records."
     },
     "submitWaits": {
       "pending": "A file is still being prepared for review. Submit works once it is ready.",
