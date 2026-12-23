@@ -24,10 +24,10 @@ import {
   type FakeSubmittals,
 } from '../../test/fake-submittals';
 import { renderApp } from '../../test/render-app';
-import type * as Transfer from './upload-transfer';
-import { sendFile } from './upload-transfer';
+import type * as Transfer from '../../api/upload-transfer';
+import { sendFile } from '../../api/upload-transfer';
 
-vi.mock('./upload-transfer', async (load) => ({
+vi.mock('../../api/upload-transfer', async (load) => ({
   ...(await load<typeof Transfer>()),
   sendFile: vi.fn(),
   sha256Of: vi.fn(() => Promise.resolve('a'.repeat(64))),
