@@ -8,6 +8,7 @@ and the staff positions keep their ids and names; this adds what the screens sho
 
 from __future__ import annotations
 
+import json
 import random
 import sys
 from pathlib import Path
@@ -17,6 +18,9 @@ import check_demo_seed as seed_check  # noqa: E402
 
 SEED_DIR = Path(__file__).resolve().parents[1] / "docs" / "design" / "demo-seed"
 OUTPUT = SEED_DIR / "30-provisional-showcase-people.yaml"
+# What the screens load, one file for each kind of viewer, so that names never reach a party that
+# may only read counts. Written from the same data; run prettier on it afterwards.
+VIEWS = Path(__file__).resolve().parents[1] / "apps" / "web" / "src" / "features" / "showcase" / "people" / "data"
 LABOURERS = 180
 DAYS = 30
 
@@ -188,6 +192,75 @@ def attendance(rng: random.Random, start_day: int, blocked_from: int | None) -> 
     return "".join(letters)
 
 
+def write_views(parts: dict, showcase: dict) -> None:
+    data = showcase["provisional_showcase_people"]
+    organisation = parts["06-provisional-organisation.yaml"]["provisional_organisation"]
+    companies = parts["02-parties.yaml"]["companies"]
+    documents = parts["07-provisional-staff-documents.yaml"]["provisional_staff_documents"]
+    record_only = {"nominated_subcontractor", "domestic_subcontractor", "supplier", "testing_lab", "authority"}
+    # The main contractor of the project holds the people of record-only companies, as in the roster seed.
+    main = "gc-ironbark"
+    facts = {
+        "mainContractorId": main,
+        "companies": [{"id": c["id"], "name": c["name"], "partyType": c["party_type"],
+                       "hasLogin": c["party_type"] not in record_only,
+                       "isMainContractor": c["party_type"] == "main_contractor"} for c in companies],
+        "camps": data["camps"],
+        "trades": data["trades"],
+        # People the programme planned on site, by the week, the last one being this week.
+        "plannedByWeek": [168, 176, 184, 190, 196],
+    }
+    holder = {c["id"]: c["id"] if c["hasLogin"] else main for c in facts["companies"]}
+    existing = {w["id"]: w for w in organisation["workers"]}
+    workers = []
+    for row in data["workers"]:
+        base = existing.get(row["worker"], {})
+        expiry_keys = ("eid", "passport", "visa", "permit", "medical", "insurance", "induction_valid",
+                       "certificate", "height", "access")
+        workers.append({
+            "id": row["worker"], "companyId": row["company"], "trade": row["trade"],
+            "name": row.get("name") or base["person"], "nameAr": row["name_ar"],
+            "nationality": row["nationality"], "camp": row["camp"], "startDay": row["start_day"],
+            "inductionDay": row["induction_day"], "supervisorId": row["supervisor"],
+            "firstAider": row["first_aider"] == "yes",
+            "documents": {key: row[key] for key in expiry_keys if key in row},
+            "attendance": row["attendance"],
+        })
+
+    staff_rows = {row["position"]: row for row in data["staff"]}
+    chart, own = [], {}
+    for position in organisation["positions"]:
+        row = staff_rows[position["id"]]
+        chart.append({"id": position["id"], "companyId": position["company"], "title": position["title"],
+                      "department": position["department"], "name": position["person"],
+                      "nameAr": row["name_ar"], "reportsTo": position["reports_to"] or ""})
+        own.setdefault(position["company"], []).append({
+            "id": position["id"], "nationality": row["nationality"], "startDay": row["start_day"],
+            "inductionDay": row["induction_day"], "attendance": row["attendance"],
+            "documents": [{"type": d["type"], "number": d["number"], "day": d["expiry_day"]}
+                          for d in documents["staff_documents"] if d["holder"] == position["id"]],
+        })
+
+    registers = {}
+    for worker in workers:
+        registers.setdefault(holder[worker["companyId"]], []).append(worker)
+
+    VIEWS.mkdir(parents=True, exist_ok=True)
+    write = lambda name, value: (VIEWS / name).write_text(
+        json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    write("facts.json", facts)
+    write("chart.json", chart)
+    for company, staff in own.items():
+        write(f"staff-{company}.json", staff)
+    for company, held in registers.items():
+        ids = {w["id"] for w in held}
+        write(f"register-{company}.json", {
+            "workers": held,
+            "trainings": [{**t, "attendees": [a for a in t["attendees"] if a in ids]} for t in data["trainings"]],
+            "proRequests": [r for r in data["pro_requests"] if r["worker"] in ids],
+        })
+
+
 def main() -> int:
     rng = random.Random(20261224)
     parts = {p.name: seed_check.parse_yaml(p.read_text(encoding="utf-8"), p.name)
@@ -301,6 +374,7 @@ def main() -> int:
         lines.append(f"    - {inline({'id': request_id, 'worker': worker, 'document': document, 'status': status, 'shared_day': shared, 'due_day': due})}")
 
     OUTPUT.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    write_views(parts, seed_check.parse_yaml(OUTPUT.read_text(encoding="utf-8"), OUTPUT.name))
     print(f"{OUTPUT.name}: {len(people)} workers, {len(positions)} staff")
     return 0
 
