@@ -845,7 +845,7 @@ flowchart TD
 
 ### 7.2 How seats are made
 
-- A project administrator or the participant's own administrator opens **Positions** and adds a seat from `staff_role`, optionally with a department and a slot label. The system **suggests** a default set of seats for each party type from `position_requirement` and the G+10 research (the main contractor's key positions, the consultant's supervision team) and marks them `suggested` until confirmed. Nothing is created without a person confirming.
+- A project manager (`position:create`: the host's, or the participant's own for its own seats) opens **Positions** and adds a seat from `staff_role`, optionally with a department and a slot label. The system **suggests** a default set of seats for each party type from `position_requirement` and the G+10 research (the main contractor's key positions, the consultant's supervision team) and marks them `suggested` until confirmed. Nothing is created without a person confirming.
 - A seat is held by a user (from the participant's `project_member` list) or by a named contact with a work phone and work email, which is how an owner's signatory or an authority's case officer appears (authorities never log in, L-040). A seat can have one primary holder and, over time, a history (`valid_from`, `valid_to`), so a handover of a role is visible.
 - A user holding a seat is **not** thereby given any permission. The chart is a directory, not a role assignment. The responsibility matrix (U-39) and routing are separate features.
 
@@ -960,6 +960,8 @@ A caller without a route's permission gets `404` on it.
 Updates to `person_document`, `company_document`, `pro_case`, `position_holder` and settings use `row_version`. Two HR users editing one document: the second gets `409 STALE_VERSION` and refetches. Two PROs starting one pool case: the first wins, the second gets `409 STALE_VERSION` on the case version and refetches (the claim is a version-guarded update). The refresh function is idempotent: it recomputes from source rows, so concurrent refreshes converge.
 
 ## 9. Permissions
+
+**Who holds the staff roles (RULINGS §29).** `hr_officer` and `timekeeper_hr` are held in the company. The company's administrator (`organisation_admin`) appoints and removes them for members of the company, through `/v1/organisations/{organisationId}/members/{membershipId}/company-roles`, and each change is in the audit log. Nobody gives themselves a role; giving one up is allowed, and a suspended company may still take one away. A person who leaves the company takes no staff role with them. A project seat may carry the same role for that project's own work, but it never opens the company's staff or company documents. A guest company's roles count only while it has an appointment that is active or suspended, and are read only while every appointment is suspended. The role is given only where it works: in a company whose party type may hold it (a contractor).
 
 ### 9.1 Reused from spec 01 and spec 06
 
@@ -1083,7 +1085,7 @@ Each criterion is testable. AC-SD numbers are local to this design.
 
 ### 12.5 Organisation chart
 
-- AC-SD-24: A project administrator adds the seats of the main contractor from the suggested set and assigns a user and a named contact. The chart shows the owner, each consultant, the main contractor, a subcontractor and a record-only authority contact.
+- AC-SD-24: A project manager of the main contractor adds the seats of the main contractor from the suggested set and assigns a user and a named contact. The chart shows the owner, each consultant, the main contractor, a subcontractor and a record-only authority contact.
 - AC-SD-25: A main contractor with no HSE manager shows a gap, and a notification reaches the host project manager once. Adding the person removes the gap.
 - AC-SD-26: The chart read model has no join to any document or status table (a static check on the query plan and the repository code).
 - AC-SD-27: A work phone set to `organisation` is masked to a user of another organisation.
@@ -1097,7 +1099,7 @@ Each criterion is testable. AC-SD numbers are local to this design.
 
 ### 12.7 Required documents per position (U-71)
 
-- AC-SD-32: The tenant administrator changes the severity of a `practice` row and gets `200`. An organisation admin, an HR officer, an HSE manager, a project manager and a project administrator each get `403 FORBIDDEN` on `POST`, `PATCH` and `DELETE` of a requirement and each get `200` on `GET`. The organisation admin cannot assign itself `document_requirement:edit` (spec 01 AC-78).
+- AC-SD-32: The tenant administrator changes the severity of a `practice` row and gets `200`. An organisation admin, an HR officer, an HSE manager and a project manager each get `403 FORBIDDEN` on `POST`, `PATCH` and `DELETE` of a requirement and each get `200` on `GET`. The organisation admin cannot assign itself `document_requirement:edit` (spec 01 AC-78).
 - AC-SD-33: Deleting, deactivating or relaxing a `law` row is `422 REQUIREMENT_LOCKED`. A second active row for the same role, type, profile and regime is `422 REQUIREMENT_DUPLICATE`. A type that does not apply to the subject is `422 DOCUMENT_TYPE_NOT_APPLICABLE`. A write without `If-Match` is `428`, and a stale one is `409 STALE_VERSION`.
 - AC-SD-34: Each matrix write writes exactly one `compliance.requirement_changed` entry in the same transaction, with ids, the change kind and hashes of the row before and after, and no value. A forced audit failure leaves the row unchanged and fails the call. A mutation that skips the audit write fails the test.
 - AC-SD-35: A new tenant has the baseline rows and the rows of all 22 positions of the research §3 table, every `UNVERIFIED` item as `basis = unverified` and `severity = advisory`. Running the seed migration twice adds no row. A labourer with the baseline documents is `cleared`. An HSE manager with the baseline and no `C-OHS-DM` (a `law` row) is `blocked`. An electrician with no `C-ELEC` stays `cleared`, because that row is advisory.

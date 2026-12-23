@@ -121,7 +121,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   review_action
   rfq
   risk
-  role
   rulepack
   schedule
   search
@@ -141,7 +140,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   toc
   tp
   trn
-  user
   user_session
   variation
   vat

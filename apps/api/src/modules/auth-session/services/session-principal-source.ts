@@ -1,5 +1,5 @@
 import { MAX_SESSION_PROJECTS, PROBLEM_CODES } from '@pm/contracts';
-import { companyRolesFor, type PartyType } from '@pm/policy';
+import { companyPrincipals, companyRolesFor, type PartyType } from '@pm/policy';
 import { z } from 'zod';
 import type {
   PrincipalRequest,
@@ -224,7 +224,12 @@ export class SessionPrincipalSource implements PrincipalSource {
     if (grant === null) {
       throw notFound();
     }
-    request.principal = { ...own, orgId, ...(grant.tenantOwned ? { hostTenant: true } : {}) };
+    request.principal = {
+      ...own,
+      orgId,
+      suspended: own.suspended || grant.suspended,
+      ...(grant.tenantOwned ? { hostTenant: true } : {}),
+    };
     if (withSeats) this.addReferenceView(request, grant, seats);
     request.company = companySeatFor({ tenantId, userId, organisationId: orgId }, grant);
   }
@@ -279,7 +284,14 @@ export class SessionPrincipalSource implements PrincipalSource {
         (roleId) => ({ roleId, scope: { level: 'tenant' as const } }),
       ),
     };
-    request.referenceSeats = seats.map((seat) => seat.principal);
+    const { tenantId, userId, orgId: organisationId } = principal;
+    // A company role that belongs to some party types only (the staff roles) is judged with the
+    // company's own types: the principal above acts for no project, so it has no party class.
+    const company =
+      grant === null
+        ? []
+        : companyPrincipals(companySeatFor({ tenantId, userId, organisationId }, grant));
+    request.referenceSeats = [...company, ...seats.map((seat) => seat.principal)];
   }
 
   /**
