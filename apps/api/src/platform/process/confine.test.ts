@@ -48,8 +48,9 @@ function run(program: string, args: string[], confinement: Confinement): Promise
   });
 }
 
-const node = (script: string, more: Confinement = {}) =>
-  run(process.execPath, ['-e', script], {
+/** `values` reach the script as `process.argv[1]` and on: none is written into its text. */
+const node = (script: string, more: Confinement = {}, values: readonly string[] = []) =>
+  run(process.execPath, ['-e', script, ...values], {
     read: [programFolder(process.execPath), ...(more.read ?? [])],
     write: [folder, ...(more.write ?? [])],
   });
@@ -92,20 +93,23 @@ describe('a confined program', () => {
   });
 
   it('cannot open a file outside its folder, to read or to write', async () => {
-    const theirs = JSON.stringify(join(outside, 'theirs'));
     const done = await node(
       attempts([
-        `() => { fs.readFileSync(${theirs}); }`,
-        `() => { fs.writeFileSync(${theirs}, 'x'); }`,
-        `() => { fs.writeFileSync(${JSON.stringify(join(outside, 'new'))}, 'x'); }`,
+        `() => { fs.readFileSync(process.argv[1]); }`,
+        `() => { fs.writeFileSync(process.argv[1], 'x'); }`,
+        `() => { fs.writeFileSync(process.argv[2], 'x'); }`,
         `() => { fs.readFileSync('/etc/passwd'); }`,
       ]),
+      {},
+      [join(outside, 'theirs'), join(outside, 'new')],
     );
     expect(done.stdout.trim().split('\n')).toEqual(['EACCES', 'EACCES', 'EACCES', 'EACCES']);
   });
 
   it('cannot open a connection', async () => {
-    const done = await node(attempts([`() => connect(${String(port)})`]));
+    const done = await node(attempts([`() => connect(Number(process.argv[1]))`]), {}, [
+      String(port),
+    ]);
     expect(done.stdout.trim()).toBe('EPERM');
   });
 
