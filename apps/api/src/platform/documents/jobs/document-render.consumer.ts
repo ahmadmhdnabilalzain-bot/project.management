@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { documentGeneratedV1, documentRenderRequestedV1 } from '@pm/contracts';
 import { reviewSheetV1, TemplateInputError, type DocumentTemplate } from '@pm/doc-templates';
 import type { DocumentTheme, RenderBundle } from '@pm/doc-templates';
@@ -109,8 +109,9 @@ async function render(
       }
       throw error;
     });
-  // The job's id names the file, so a run that repeats writes the same object.
-  const storageKey = storedKeyFor({ ...input, protectedFor: input.requestedOrgId }, jobId);
+  // Each attempt writes an object of its own: a late run never overwrites a filed document
+  // (RULINGS §31).
+  const storageKey = storedKeyFor({ ...input, protectedFor: input.requestedOrgId }, randomUUID());
   await deps.storage.put({ key: storageKey, contentType: PDF, body: rendered.pdf, signal });
   return {
     storageKey,

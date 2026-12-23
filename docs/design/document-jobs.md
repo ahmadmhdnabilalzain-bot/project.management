@@ -53,7 +53,7 @@ documentJobs.request(tx, {
   subject: { recordType: 'submittal', recordId },
   cause: reviewActionId, // unique with template and subject: asking twice gives one job
   locale,
-  data, // parsed by the template's schema here, so bad data fails the review, not the worker
+  data, // parsed by the template in the worker, so bad data fails the document, not the review
 });
 ```
 
@@ -149,6 +149,9 @@ adds the download to the submittal routes, with the end-to-end test of the demo 
 - **Who is told.** A sheet is shown only to who may read the result of its step (RULINGS §26):
   the deciding company at once, the others when the round has ended. The submittal detail applies
   it to the state and the file, and the attachment download applies it to the file.
-- **Failure.** A content error keeps its field and code points on the job, never the text.
+- **Failure.** Nothing that is wrong only for the sheet stops a decision: the template reads the
+  data in the worker, and what it refuses ends the job as failed with its reason. A content error
+  keeps its field and code points on the job, never the text.
+- **Record numbers.** Up to 160 characters, never cut. A number over 40 wraps, in the footer too.
 - **Not built.** The renderer in Helm (J5) and the sweeper for stuck jobs. Without the renderer's
   settings the worker starts, and the jobs stay queued.

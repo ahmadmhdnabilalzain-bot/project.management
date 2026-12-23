@@ -400,12 +400,11 @@ describe('a pattern that prints every code its series lists', () => {
     expect(refused.body).toContain('{DISC}');
   });
 
-  it('numbers a submittal with them', async () => {
-    await store('SUB');
+  async function sentForReview(titleEn: string): Promise<{ id: string }> {
     const created = await call('engineer', 'POST', '/submittals', {
       body: {
         kind: 'mas',
-        titleEn: 'Ceiling tile',
+        titleEn,
         disciplineCode: 'ARC',
         specSection: '09 50 00',
         countryOfOrigin: 'AE',
@@ -419,12 +418,40 @@ describe('a pattern that prints every code its series lists', () => {
         version: rowVersion,
       });
     }
-
     const sent = await call('engineer', 'POST', `/submittals/${id}/submit`, {
       version: (await read('engineer', id)).rowVersion,
     });
-
     expect(sent.statusCode, sent.body).toBe(200);
+    return { id };
+  }
+
+  it('numbers a submittal with them', async () => {
+    await store('SUB');
+
+    const { id } = await sentForReview('Ceiling tile');
+
     expect((await read('engineer', id)).ref).toContain(`-${await shortCode()}-ARC-MAS-`);
+  });
+
+  it('reports a decision on a number as long as a pattern makes, on its sheet', async () => {
+    const { rowVersion } = (await call('checker', 'GET', '/numbering-schemes/SUB')).json<{
+      rowVersion: number;
+    }>();
+    const stored = await call('checker', 'PUT', '/numbering-schemes/SUB', {
+      body: {
+        pattern: 'REGISTER/OF/MATERIAL/SUBMITTALS/{PROJ}-{ORG}-{DISC}-{SEQ:8}',
+        reason: 'numbering procedure',
+      },
+      version: rowVersion,
+    });
+    expect(stored.statusCode, stored.body).toBe(200);
+    const { id } = await sentForReview('Cladding panel');
+    expect((await read('engineer', id)).ref?.length).toBeGreaterThan(40);
+
+    await decide('checker', id, { outcome: 'approved' });
+    await decide('resident', id, { outcome: 'revise_and_resubmit', comment: COMMENT });
+    await renderAsked();
+
+    expect((await read('engineer', id)).reviewSheets).toMatchObject([{ state: 'ready' }]);
   });
 });

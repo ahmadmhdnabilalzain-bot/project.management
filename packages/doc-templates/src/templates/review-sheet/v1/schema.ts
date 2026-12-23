@@ -16,6 +16,8 @@ export const SUBMITTAL_KINDS = [
 
 export const MAX_COMMENTS = 200;
 export const MAX_REVIEWED_DOCUMENTS = 200;
+/** A number pattern of a project can give about 150 characters; a document adds its place. */
+const MAX_NUMBER_LENGTH = 160;
 
 const comment = z.strictObject({
   /** As long as the comment of a decision (RULINGS §23). */
@@ -34,7 +36,7 @@ export const reviewSheetSchema = z
       contractReference: token(60).optional(),
     }),
     submittal: z.strictObject({
-      number: token(40),
+      number: token(MAX_NUMBER_LENGTH),
       title: line(240),
       kind: z.enum(SUBMITTAL_KINDS),
       revision: token(12),
@@ -44,7 +46,13 @@ export const reviewSheetSchema = z
     submittedBy: line(160),
     subcontractor: line(160).optional(),
     documents: z
-      .array(z.strictObject({ number: token(60), title: line(240), revision: token(12) }))
+      .array(
+        z.strictObject({
+          number: token(MAX_NUMBER_LENGTH + 10),
+          title: line(240),
+          revision: token(12),
+        }),
+      )
       .min(1)
       .max(MAX_REVIEWED_DOCUMENTS),
     review: z.strictObject({
@@ -66,7 +74,7 @@ export const reviewSheetSchema = z
     }),
     comments: z.array(comment).max(MAX_COMMENTS),
     /** The reviewing organisation's review stamp: its name in the document's language. */
-    stamp: z.strictObject({ name: line(120), image: wholePng.optional() }),
+    stamp: z.strictObject({ name: line(160), image: wholePng.optional() }),
     reviewCodes: projectReviewCodes.optional(),
   })
   .refine((data) => data.review.reviewedOn >= data.submittal.submittedOn, {
