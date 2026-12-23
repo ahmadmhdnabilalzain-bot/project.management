@@ -35,10 +35,8 @@ export async function startCompanyDocumentFixture() {
   };
 
   /** A transaction that binds one company and no project, as a company route does. */
-  const asCompany = <T>(
-    partyOrgId: string,
-    work: (transaction: TenantTransaction) => Promise<T>,
-  ) => database.withScope({ tenantId, partyOrgId }, work);
+  const asCompany = <T>(partyOrgId: string, work: (transaction: TenantTransaction) => Promise<T>) =>
+    database.withScope({ tenantId, partyOrgId }, work);
 
   const values = (
     holder: string,

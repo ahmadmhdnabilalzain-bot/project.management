@@ -3,7 +3,7 @@
 Design: [`docs/design/staff-and-company-documents.md`](../../../../../docs/design/staff-and-company-documents.md).
 Research behind the seed: [`uae-staff-and-company-documents.md`](../../../../../docs/product/research/uae-staff-and-company-documents.md).
 
-## What is here (slices M11-1a and M11-1b)
+## What is here (slices M11-1a, M11-1b and M11-2a)
 
 | File                                 | Holds                                                                      |
 | ------------------------------------ | -------------------------------------------------------------------------- |
@@ -15,6 +15,27 @@ Research behind the seed: [`uae-staff-and-company-documents.md`](../../../../../
 | `staff-documents.schema.ts`          | `document_type`, `staff_role`, `document_requirement` (class TEN)          |
 
 No person records or documents yet.
+
+## Company documents
+
+`company-document.schema.ts` holds `company_document` (class PRV, no project line) and
+`demo-seed.ts` puts in the demo documents as the application role. `owner_org_id` holds the row and
+is the only company that reads it; `company_org_id` is whose document it is. They differ only for a
+record-only company, held by the main contractor.
+
+The database keeps the life cycle: draft, submitted, then superseded (when a renewal is submitted)
+or archived. A draft can be removed. A submitted row changes only in its issuer. A refusal names a
+constraint:
+
+| Constraint                         | Meaning                                                      |
+| ---------------------------------- | ------------------------------------------------------------ |
+| `company_document_holder_rule`     | This company does not hold that company's documents          |
+| `company_document_type`            | Not a company type, switched off, or a different date source |
+| `company_document_state`           | A move or a change the life cycle does not allow             |
+| `company_document_not_current`     | The document to renew is not submitted                       |
+| `company_document_one_renewal`     | A renewal of that document is already open                   |
+| `company_document_expiry_required` | The type has an expiry date and none was entered             |
+| `company_document_project`         | The company is not on the named project                      |
 
 ## Rules for the seed
 

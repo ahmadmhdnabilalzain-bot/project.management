@@ -1,10 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import {
-  companyDocuments,
-  documentTypes,
-} from '../src/platform/database/schema/index.js';
+import { companyDocuments, documentTypes } from '../src/platform/database/schema/index.js';
 import {
   type CompanyDocumentFixture,
   startCompanyDocumentFixture,
@@ -154,13 +151,9 @@ describe('who holds a company’s documents', () => {
     const project = (name: 'main' | 'other') => ({ scopeProjectId: fixture.projectIds[name] });
 
     await expect(fixture.create(A, A, project('main'))).resolves.toEqual(expect.any(String));
-    expect(await refusal(fixture.create(A, A, project('other')))).toBe(
-      'company_document_project',
-    );
+    expect(await refusal(fixture.create(A, A, project('other')))).toBe('company_document_project');
     const id = await fixture.create(A);
-    expect(await refusal(fixture.change(A, id, project('other')))).toBe(
-      'company_document_project',
-    );
+    expect(await refusal(fixture.change(A, id, project('other')))).toBe('company_document_project');
   });
 
   it('waits for a change of the appointment under way, and then sees it', async () => {
@@ -169,9 +162,10 @@ describe('who holds a company’s documents', () => {
     const changer = await fixture.postgres.adminPool.connect();
     try {
       await changer.query('begin');
-      await changer.query("update participants set access_mode = 'user' where organisation_id = $1", [
-        sub,
-      ]);
+      await changer.query(
+        "update participants set access_mode = 'user' where organisation_id = $1",
+        [sub],
+      );
       const progress = { settled: false };
       const outcome = refusal(fixture.create(A, sub)).finally(() => (progress.settled = true));
       // Until the write waits on the changed row, or finishes without waiting.

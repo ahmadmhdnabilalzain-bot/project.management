@@ -232,6 +232,8 @@ Renewal creates a new row with `supersedes_id` set. When the new row is submitte
 
 Columns: `id`, `tenant_id`, `owner_org_id` (the company), `ref` (`CDOC-<org>-<seq>`), `document_type_id` (`subject_kind = company`), `scope_project_id uuid NULL` (a project-specific document such as the Dubai project insurance, a plain column and not a policy input), `state` (same set as `person_document`), `supersedes_id`, `reference_no text NULL` (S1: licence or policy number), `issuer text NULL`, `issue_date`, `expiry_date`, `expiry_source` (`own` or `organisation_licence`), `created_by_user_id`, `submitted_by_user_id`, `submitted_at`, `scan_document_id`, `is_synthetic`.
 
+As built (M11-2a): `owner_org_id` is the organisation that holds the row and `company_org_id` is the company the document is about. They differ only for a record-only company, whose documents the main contractor holds (RULINGS §14), as for a worker. `ref` and `scan_document_id` are not there yet: record numbers belong to a project (RULINGS §5), and no private attachment table exists.
+
 For a type with `expiry_source = organisation_licence` (the trade licence) the expiry stays owned by `organisation` (glossary C-13, spec 06 R-48): the row holds the scan and `expiry_date` is NULL, and the watchtower reads the date through the organisation read port and re-evaluates on E-05 `organisation.licence_status_changed`. No second copy of the date exists.
 
 ### 2.5 The status projections (GRT and WSH)

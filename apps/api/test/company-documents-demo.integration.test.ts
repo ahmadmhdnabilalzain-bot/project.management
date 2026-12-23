@@ -62,8 +62,7 @@ describe('the demo company documents', () => {
           subcontracted
             ? { partyType: 'domestic_subcontractor', accessMode: 'record_only' }
             : {
-                partyType:
-                  reference === 'gc-ironbark' ? 'main_contractor' : 'enabling_contractor',
+                partyType: reference === 'gc-ironbark' ? 'main_contractor' : 'enabling_contractor',
               },
         ),
       );
