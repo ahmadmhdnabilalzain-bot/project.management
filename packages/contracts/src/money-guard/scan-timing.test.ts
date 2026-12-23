@@ -56,6 +56,8 @@ describe('cost of hostile input of the maximum length', () => {
     ['unclosed brackets of words', repeatTo(`AED (${'five '.repeat(30)}`) + ' 1'],
     ['bracketed words after many numbers', repeatTo(`5 (${'five '.repeat(20)}) `)],
     ['bracketed words and every token', repeatTo(`${ALL_TOKENS}5 (five thousand) 0" `)],
+    ['brackets searched for a number word', repeatTo(`5 (${'x '.repeat(80)}`) + ' AED'],
+    ['brackets of near number words', repeatTo(`AED (${'fiv thousan الفني '.repeat(9)}) `) + '1'],
     ['nationality words without a currency', repeatTo('500 US 500 Saudi U.S. dolla 1 ')],
     ['many near site terms', repeatTo('1 | AED station in AED room DB/AED/1 AED-01 ')],
   ])('stays within the bound on %s', (_label, text) => {

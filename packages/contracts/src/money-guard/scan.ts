@@ -71,12 +71,48 @@ const approximation = (dot: string): string =>
 /** "500 in AED". Only between a number and its token. */
 const IN_WORD = `(?<![A-Za-z])${hideable(anyCase('in'))}(?![A-Za-z])`;
 
+/** The words that write an amount out again, in English: whole words, in any case. */
+const ENGLISH_NUMBER_WORDS =
+  'one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred thousand million billion'.split(
+    ' ',
+  );
+
 /**
- * One bracketed run of letters between a number and its token, the usual contract style:
- * "5,000 (five thousand) dirhams", "AED (five thousand) 5,000". Bounded, and it cannot hold a
- * bracket or a digit, so each opening bracket matches one way only.
+ * The same in Arabic, after normalisation. Whole forms, never stems: "الف" begins "الفني"
+ * (technical) and "الفحص" (inspection). "احد" alone is left out, as "الأحد" is Sunday.
  */
-const BRACKETED_WORDS = `[(\\[{][A-Za-z\\u00C0-\\u024F\\u0621-\\u064A\\u0671-\\u06D3 \\u0001,\\-]{1,160}[)\\]}]`;
+const ARABIC_NUMBER_WORDS = [
+  'واحد[هة]?',
+  'احدى',
+  'اثن(?:ان|ين|تان|تين|ا|ي|تا|تي)',
+  '(?:ثلاث|اربع|خمس|ست|سبع|تسع|عشر)[هة]?',
+  'ثمان(?:ي|ي[هة])?',
+  '(?:عشر|ثلاث|اربع|خمس|ست|سبع|ثمان|تسع)(?:ون|ين)',
+  '(?:ثلاث|اربع|خمس|ست|سبع|ثمان|ثماني|تسع)?(?:مئ[هة]|مائ[هة])',
+  '(?:مئت|مائت)(?:ان|ين|ا|ي)',
+  'الف(?:ا|ان|ين)?',
+  'الاف',
+  'مليون(?:ان|ين)?',
+  'ملايين',
+  'مليار(?:ان|ين|ات)?',
+];
+
+/** "and", "by" or "so" written onto a number word. Not the article: "الاثنين" is Monday. */
+const ARABIC_NUMBER_PREFIX = `(?:[وفب]${MARK}?)?`;
+
+const NUMBER_WORD = [
+  `(?<!${LATIN_LETTER})(?:${ENGLISH_NUMBER_WORDS.map((word) => hideable(anyCase(word))).join('|')})(?!${LATIN_LETTER})`,
+  `(?<!${ARABIC_LETTER})${ARABIC_NUMBER_PREFIX}(?:${ARABIC_NUMBER_WORDS.map(hideable).join('|')})(?!${ARABIC_LETTER})`,
+].join('|');
+
+/**
+ * One bracketed run of letters between a number and its token that writes the amount out again,
+ * the usual contract style: "5,000 (five thousand) dirhams", "AED (five thousand) 5,000". It must
+ * hold a number word, so that a site remark ("(near lift)") joins nothing. Bounded, and it cannot
+ * hold a bracket or a digit: each opening bracket matches one way only, and figures in a bracket
+ * are read by the plain rules.
+ */
+const BRACKETED_WORDS = `[(\\[{](?=[^()\\[\\]{}]{0,160}?(?:${NUMBER_WORD}))[A-Za-z\\u00C0-\\u024F\\u0621-\\u064A\\u0671-\\u06D3 \\u0001,\\-]{1,160}[)\\]}]`;
 
 /**
  * The gap between a token and its number. When a glued dash is part of a code, the gap may not

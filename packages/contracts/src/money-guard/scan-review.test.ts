@@ -100,3 +100,60 @@ describe('near misses beside nationality words and bracketed text', () => {
     expect(scanForMoney(text)).toEqual({ clean: true });
   });
 });
+
+describe('a bracketed remark joins a figure and a currency only when it holds a number word', () => {
+  it.each([
+    'Room 101 (first aid) AED',
+    'Level 2 (near lift) AED cabinet',
+    'AED (lobby) 2 nos',
+    'Install AED (ground floor) 1 no',
+    'Door D-12 (fire rated) DH-05',
+    'DH (door holder) 3',
+    'BS 5266-1 (emergency lighting) AED',
+    'Zone 5 (rooms A, B, C) QAR',
+    'Door 5 (see note) INR',
+    'Level 2 (someone tentative) AED cabinet',
+    'غرفة 101 (الإسعافات الأولية) AED',
+    'الطابق 2 (قرب المصعد) AED',
+    'AED (الردهة) 2',
+    'لوحة 5 (القسم الفني) AED',
+    'بند 5 (بعد الفحص) QAR',
+    'جدار 5 (عند الفتحة) INR',
+    'AED (الفني) 3',
+    'باب 5 (يوم الأحد) AED',
+    'باب 5 (يوم الاثنين) AED',
+    'باب 5 (يوم الأربعاء) AED',
+    'طابق 3 (الدور العاشر) AED',
+  ])('passes %s', (text) => {
+    expect(scanForMoney(text)).toEqual({ clean: true });
+  });
+
+  it.each([
+    '5,000 (five thousand) dirhams',
+    'AED (five thousand) 5,000',
+    '5,000 (Five Thousand only) AED',
+    'QAR (TWELVE) 12',
+    '15 (fifteen) AED',
+    '25 (twenty-five) AED',
+    '90 (say ninety) SAR',
+    'AED (one hundred and nineteen) 119',
+    '1,000,000 (one million) AED',
+    'AED (two billion) 2,000,000,000',
+    '5 (five) AED cabinets',
+    '5,000 (خمسة آلاف) درهم',
+    'درهم (خمسة آلاف) 5,000',
+    '5,000 (خمسة آلاف درهم فقط لا غير) AED',
+    '12 (اثنا عشر) درهم',
+    '250 (مائتان وخمسون) درهم',
+    '1,500 (ألف وخمسمائة) درهم',
+    'درهم (ألفان) 2,000',
+    '100 (مئة) درهم',
+    '40 (أربعين) ريال',
+    '3,000,000 (ثلاثة ملايين) درهم',
+    '8,000 (ثمانية آلاف) درهم',
+    '2,000,000,000 (ملياران) درهم',
+    '6 (وستة) دراهم 6 (ستة) درهم',
+  ])('refuses the amount with its words: %s', (text) => {
+    expect(scanForMoney(text).clean).toBe(false);
+  });
+});
