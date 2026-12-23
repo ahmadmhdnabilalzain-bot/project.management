@@ -4,6 +4,7 @@ import {
   type SubmittalDetail,
   type SubmittalOutcome,
   type SubmittalResponse,
+  type SubmittalRevisionDetail,
   type SubmittalState,
 } from '@pm/contracts';
 import { reviewStepsFor } from './domain/review-view.js';
@@ -87,15 +88,23 @@ export function toSubmittalResponse(
   };
 }
 
+/**
+ * The files as one company reads them, by the record and by one of its revisions: who uploaded a
+ * file never leaves, and why its copy was refused goes only to the company that did.
+ */
+function filesFor(submittal: Submittal, { caller }: SubmittalViewer) {
+  return submittal.files.map(({ uploadedOrgId, copyFailureCode, ...file }) => ({
+    ...file,
+    copyFailureCode: uploadedOrgId === caller.orgId ? copyFailureCode : null,
+  }));
+}
+
 export function toSubmittalDetail(submittal: Submittal, viewer: SubmittalViewer): SubmittalDetail {
   return {
     ...toSubmittalResponse(submittal, viewer),
     reviewSteps: reviewOf(submittal, viewer),
     workPackage: submittal.workPackage,
-    files: submittal.files.map(({ uploadedOrgId, copyFailureCode, ...file }) => ({
-      ...file,
-      copyFailureCode: uploadedOrgId === viewer.caller.orgId ? copyFailureCode : null,
-    })),
+    files: filesFor(submittal, viewer),
     revisions: submittal.revisions.map((revision) => ({
       id: revision.id,
       revisionNo: revision.revisionNo,
@@ -103,6 +112,35 @@ export function toSubmittalDetail(submittal: Submittal, viewer: SubmittalViewer)
       ...outcomeOf(revision.state),
       submittedAt: revision.submittedAt?.toISOString() ?? null,
     })),
+  };
+}
+
+/** One revision as it was sent and answered. `submittal` is the record as of that revision. */
+export function toRevisionDetail(
+  submittal: Submittal,
+  viewer: SubmittalViewer,
+): SubmittalRevisionDetail {
+  return {
+    id: submittal.revisionId,
+    submittalId: submittal.id,
+    revisionNo: submittal.revisionNo,
+    state: submittal.state,
+    ...outcomeOf(submittal.state),
+    submittedAt:
+      submittal.revisions
+        .find((revision) => revision.id === submittal.revisionId)
+        ?.submittedAt?.toISOString() ?? null,
+    titleEn: submittal.titleEn,
+    titleAr: submittal.titleAr,
+    specSection: submittal.specSection,
+    countryOfOrigin: submittal.countryOfOrigin,
+    drawingRef: submittal.drawingRef,
+    disciplineCode: submittal.disciplineCode,
+    wbsNodeId: submittal.wbsNodeId,
+    locationNodeId: submittal.locationNodeId,
+    subcontractorOrganisationId: submittal.subcontractorOrgId,
+    files: filesFor(submittal, viewer),
+    reviewSteps: reviewOf(submittal, viewer),
   };
 }
 
@@ -116,6 +154,8 @@ export function toAuditSnapshot(submittal: Submittal) {
     locationPath: _path,
     workPackage: _package,
     files,
+    // Derived from the grants, which have their own entries.
+    sharedOutside: _shared,
     // Read from the engine, which keeps its own trail; a comment is free text and stays there.
     reviewSteps: _review,
     ...stored

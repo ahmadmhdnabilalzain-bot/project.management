@@ -26,6 +26,7 @@ const PASSWORD_VARIABLES = {
   pm_app: 'PM_APP_PASSWORD',
   pm_relay: 'PM_RELAY_PASSWORD',
   pm_timer: 'PM_TIMER_PASSWORD',
+  pm_auditor: 'PM_AUDITOR_PASSWORD',
   pm_attachment_sweeper: 'PM_ATTACHMENT_SWEEPER_PASSWORD',
 } as const;
 type Role = keyof typeof PASSWORD_VARIABLES;
@@ -146,7 +147,7 @@ describe('Neon role script on a fresh database', () => {
     ]);
   });
 
-  it.each(['pm_app', 'pm_relay', 'pm_timer'] as const)(
+  it.each(['pm_app', 'pm_relay', 'pm_timer', 'pm_auditor'] as const)(
     'bounds the statements of %s on the role',
     async (role) => {
       const [settings] = await queryAs(

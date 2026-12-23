@@ -7,15 +7,15 @@ import {
   validateAuthorityPack,
   type ValidatablePack,
 } from './validate-pack.js';
-import type { RequirementEntry } from './requirement-entry.js';
+import type { RequirementEntryV1 } from './requirement-entry.js';
 
 type Rule = ValidatablePack['rules'][number];
 
-const rule = (key: string, entry: RequirementEntry): Rule => ({
+const rule = (key: string, entry: RequirementEntryV1): Rule => ({
   key,
   value: { type: 'parameters', value: entry },
 });
-const requirement = (slug: string, overrides: Partial<RequirementEntry> = {}): Rule =>
+const requirement = (slug: string, overrides: Partial<RequirementEntryV1> = {}): Rule =>
   rule(`authority.requirement.${slug}`, validEntry(overrides));
 
 function pack(rules: readonly Rule[], overrides: Partial<ValidatablePack> = {}): ValidatablePack {

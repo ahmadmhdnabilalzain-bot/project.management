@@ -134,9 +134,9 @@ export const DEFINER_REGISTRY: readonly DefinerEntry[] = [
     signature: 'public.installation_tenant_id()',
     owner: 'pm_installation_definer',
     // pm_migrator is a member of the owner, so that later migrations can change the function.
-    callers: ['pm_app', 'pm_migrator', 'pm_provisioning_definer'],
+    callers: ['pm_app', 'pm_auditor', 'pm_migrator', 'pm_provisioning_definer'],
     reason:
-      "ADR-0019 D5.2: the API proves its keys against the installation's canary before any tenant is bound. Returns the id of the only tenant, or NULL.",
+      "ADR-0019 D5.2: the API proves its keys against the installation's canary before any tenant is bound, and the daily audit verification (pm_auditor) asks whose chain it verifies. Returns the id of the only tenant, or NULL.",
   },
   {
     signature: 'public.installation_allows_many_tenants()',
@@ -176,6 +176,14 @@ export const DEFINER_REGISTRY: readonly DefinerEntry[] = [
     callers: ['pm_app', 'pm_migrator'],
     reason:
       "ADR-0015 D5: the notification planner reads who holds an open step, within the transaction's tenant and project; ids only.",
+  },
+  {
+    signature: 'public.workflow_withdrawn_step_assignees(uuid)',
+    owner: 'pm_workflow_definer',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_app', 'pm_migrator'],
+    reason:
+      "ADR-0015 D5: the notification planner reads who held a step that a withdrawal closed, within the transaction's tenant and project; ids only.",
   },
   {
     signature: 'public.workflow_instance_submitters(uuid)',

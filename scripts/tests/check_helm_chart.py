@@ -681,6 +681,63 @@ class WorkerTimers(unittest.TestCase):
                 self.assertNotEqual(render(extra_args=["--set", override], check=False).returncode, 0)
 
 
+class AuditVerification(unittest.TestCase):
+    """The daily audit verification: its own login, and a locked bucket only when one is named."""
+
+    ANCHORS = (
+        "--set", "objectStorage.auditAnchorBucket=pm-anchors",
+        "--set", "objectStorage.auditAnchorCredentialsSecretRef.name=pm-s3-anchors",
+    )
+    KEYS = (
+        "AUDIT_ANCHOR_S3_BUCKET",
+        "AUDIT_ANCHOR_S3_ACCESS_KEY_ID",
+        "AUDIT_ANCHOR_S3_SECRET_ACCESS_KEY",
+    )
+
+    def test_only_the_worker_gets_the_audit_login(self) -> None:
+        for label, spec in pod_specs(objects(render().stdout)):
+            with self.subTest(workload=label):
+                holds = "AUDIT_VERIFY_DATABASE_URL" in yaml.safe_dump(spec)
+                self.assertEqual(holds, label.endswith("-worker"))
+
+    def test_without_a_bucket_nothing_of_the_anchors_is_set(self) -> None:
+        env = WorkerTimers.worker_env(self)
+        self.assertEqual([name for name in env if name in self.KEYS], [])
+
+    def test_a_bucket_brings_its_identity_to_the_worker_alone(self) -> None:
+        env = WorkerTimers.worker_env(self, *self.ANCHORS)
+        self.assertEqual([name for name in self.KEYS if name in env], list(self.KEYS))
+        for label, spec in pod_specs(objects(render(extra_args=list(self.ANCHORS)).stdout)):
+            with self.subTest(workload=label):
+                holds = "pm-s3-anchors" in yaml.safe_dump(spec)
+                self.assertEqual(holds, label.endswith("-worker"))
+
+    def test_the_bucket_alone_still_reaches_the_store(self) -> None:
+        env = WorkerTimers.worker_env(
+            self,
+            *self.ANCHORS,
+            "--set", "worker.orphanSweep=off",
+            "--set", "worker.documentJobs=false",
+        )
+        self.assertIn("S3_REGION", env)
+        self.assertNotIn("S3_BUCKET", env)
+
+    def test_a_missing_login_or_identity_is_rejected(self) -> None:
+        for override in (
+            ["--set", "database.auditor.secretRef.name="],
+            ["--set", "database.auditor=null"],
+            ["--set", "objectStorage.auditAnchorBucket=pm-anchors"],
+        ):
+            with self.subTest(override):
+                self.assertNotEqual(render(extra_args=override, check=False).returncode, 0)
+
+    def test_the_file_bucket_is_refused_for_the_anchors(self) -> None:
+        shared = [*self.ANCHORS, "--set", "objectStorage.bucket=pm-anchors"]
+        result = render(extra_args=shared, check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("must not be the file bucket", result.stderr)
+
+
 class RepublishJob(unittest.TestCase):
     """The republish command: never part of a release, and bounded when an operator asks."""
 

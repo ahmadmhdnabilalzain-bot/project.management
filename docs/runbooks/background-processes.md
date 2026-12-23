@@ -81,6 +81,7 @@ are written again within a minute.
 | --- | --- | --- | --- |
 | `attachments.orphan-sweep` | 1 hour | 10 min | Removes upload objects older than 24 hours that nothing refers to |
 | `workflow.timer-sweep` | 1 minute | 5 min | Fires due reminders, due dates, escalations and deemed outcomes |
+| `tenancy.audit-chain-verification` | 1 day | 1 to 12 hours, by the chain's length | Verifies the audit chain and anchors its head: [its own runbook](audit-chain-verification.md) |
 | `tenancy.idempotency-purge` | 1 hour | 5 min | Deletes expired idempotency keys and their stored responses |
 
 Each run logs one line, `job run finished`, with `job`, `outcome`, `durationMs` and the job's
@@ -193,7 +194,8 @@ The abandoned-upload sweeper logs in as `pm_attachment_sweeper`, which may chang
 of every tenant, so it stays its own CronJob. The worker runs handlers of every module; giving it
 that login would give each of them that reach. A job belongs here only when what it adds to the
 worker reaches no further than the job needs: the timer job alone is handed the `pm_timer` login,
-which writes nothing and reads only what "The workflow timers" lists.
+which writes nothing and reads only what "The workflow timers" lists, and the audit verification
+alone the `pm_auditor` login, which reads the audit log and writes nothing.
 
 ## The canonical copy of an uploaded PDF
 
@@ -218,8 +220,10 @@ The worker makes it (consumer `documents.canonical-copy`) while the `document-co
 ## A record hook fails
 
 The code `WORKFLOW_HOOK_FAILED` means a record module refused or broke while the workflow engine told
-it about a step. The transition rolled back, so nothing was half done. The log line `A record hook
-failed` names the hook, record type, record, instance and step, with the cause's name and code.
+it about a step. The transition rolled back, so nothing was half done. The log line names the hook,
+record type, record, instance and step, with the cause's name and code. `A record hook refused`, at
+info level, is a module refusing a request: the caller got the reason and nothing needs doing. `A
+record hook failed`, at error level, is a fault.
 
 1. Find the line by instance id and read `causeName` and `causeCode`.
 2. A database code means a fault below the module: check the database first.

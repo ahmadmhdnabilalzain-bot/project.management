@@ -46,7 +46,13 @@ const HOLDER_PREDICATE =
  * The roles running processes log in as. The rule reads the logins from the database, so this
  * list only names the roles the privacy test grants to by mistake; that test compares the two.
  */
-export const RUNNING_ROLES = ['pm_app', 'pm_attachment_sweeper', 'pm_relay', 'pm_timer'] as const;
+export const RUNNING_ROLES = [
+  'pm_app',
+  'pm_attachment_sweeper',
+  'pm_auditor',
+  'pm_relay',
+  'pm_timer',
+] as const;
 
 export interface NamedPersonViolation {
   readonly table: string;

@@ -31,6 +31,7 @@ const submittal = (change: Partial<Submittal> = {}): Submittal => ({
   revisions: [{ id: ID, revisionNo: 1, state: 'draft', submittedAt: null }],
   files: [],
   workPackage: null,
+  sharedOutside: false,
   handlerUserId: ID,
   createdBy: ID,
   contributorIds: [],
