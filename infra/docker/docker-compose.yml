@@ -69,7 +69,7 @@ services:
       retries: 12
       start_period: 10s
 
-  # One-off: the bucket, the API, upload, sweep and document identities with their policies
+  # One-off: the buckets, the API, upload, sweep, document and anchor identities and policies
   # (infra/storage/), and the lifecycle rule. `make dev-up` runs it; `up` does not.
   minio-setup:
     image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z@sha256:b6bfe7239bfc83fb90d31612d9704d86039dd714f7904b3f1ad68f211e602372
@@ -90,6 +90,9 @@ services:
       SWEEP_SECRET: minio_sweep_dev_password
       DOCUMENT_KEY: pm_document_dev
       DOCUMENT_SECRET: minio_document_dev_password
+      ANCHOR_BUCKET: pm-audit-anchors
+      ANCHOR_KEY: pm_anchor_dev
+      ANCHOR_SECRET: minio_anchor_dev_password
     volumes:
       - ../storage:/storage:ro
 
@@ -99,7 +102,7 @@ services:
   # test user.
   # An existing realm is never overwritten; wipe the keycloak_data volume to re-import.
   keycloak:
-    image: quay.io/keycloak/keycloak:26.8.4@sha256:787cf57bff6f1b363a17e15bb87e08b9807159c67c22dc643cf794b740157504
+    image: quay.io/keycloak/keycloak:26.8.4@sha256:2fb894a2f22d48cecaf538fa7c552e6cbd8958dbd4f39f5c2718fbdf37778b17
     command: ["start-dev", "--import-realm"]
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin

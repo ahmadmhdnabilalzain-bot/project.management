@@ -11,7 +11,7 @@
 # The base image is pinned by digest (verified against the registry on 2026-12-21);
 # it already runs as the non-root user `keycloak` (uid 1000).
 
-FROM quay.io/keycloak/keycloak:26.8.4@sha256:787cf57bff6f1b363a17e15bb87e08b9807159c67c22dc643cf794b740157504 AS builder
+FROM quay.io/keycloak/keycloak:26.8.4@sha256:2fb894a2f22d48cecaf538fa7c552e6cbd8958dbd4f39f5c2718fbdf37778b17 AS builder
 ENV KC_DB=postgres \
     KC_HEALTH_ENABLED=true \
     KC_METRICS_ENABLED=false
@@ -32,7 +32,7 @@ RUN others() { rpm --root=/rootfs -qa | grep -vE '^(sqlite-libs|gpg-pubkey)-' | 
     && rpm --root=/rootfs -q sqlite-libs \
     && { test "$before" = "$(others)" || { echo "the upgrade changed other packages too"; exit 1; }; }
 
-FROM quay.io/keycloak/keycloak:26.8.4@sha256:787cf57bff6f1b363a17e15bb87e08b9807159c67c22dc643cf794b740157504 AS runtime
+FROM quay.io/keycloak/keycloak:26.8.4@sha256:2fb894a2f22d48cecaf538fa7c552e6cbd8958dbd4f39f5c2718fbdf37778b17 AS runtime
 COPY --from=os-fixes /rootfs/usr/lib64/libsqlite3.so.0.8.6 /usr/lib64/
 # The package database goes with the files, so that the image scan sees the installed version.
 COPY --from=os-fixes /rootfs/var/lib/rpm/ /var/lib/rpm/

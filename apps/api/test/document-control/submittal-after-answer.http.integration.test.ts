@@ -238,9 +238,19 @@ async function sentForReview(sender: Person = 'engineer'): Promise<string> {
   return id;
 }
 
-async function decide(who: Person, id: string, body: object) {
+async function openStep(who: Person, id: string) {
   const open = (await read(who, id)).reviewSteps.find((step) => step.status === 'open');
   if (open === undefined) throw new Error('No open step to decide.');
+  return open;
+}
+
+async function decide(
+  who: Person,
+  id: string,
+  body: object,
+  step?: Awaited<ReturnType<typeof openStep>>,
+) {
+  const open = step ?? (await openStep(who, id));
   return call(who, 'POST', `/workflow/steps/${open.stepId}/decisions`, {
     body,
     version: open.rowVersion,
@@ -408,10 +418,12 @@ describe('a recall', () => {
     async () => {
       const id = await sentForReview();
       const { rowVersion } = await read('engineer', id);
+      // Read before the race: after a recall that won, there is no open step to find.
+      const step = await openStep('checker', id);
 
       const [recall, decision] = await Promise.all([
         command('engineer', id, 'recall', { version: rowVersion }),
-        decide('checker', id, { outcome: 'approved' }),
+        decide('checker', id, { outcome: 'approved' }, step),
       ]);
 
       const after = await read('engineer', id);
