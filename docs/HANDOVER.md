@@ -309,7 +309,7 @@ No fault gives one company the data of another. The findings stay out of this re
 | #354 `claude/fix-guards-and-keys` | Money guard, person keys, logs | **MERGE**, travels in the bundle of the leader (#377) as 0070 |
 | #371 `claude/fix-http-and-paging` | Lists, errors, route checks | **MERGE**, travels in the bundle of the leader (#377). Its follow-ups (#384 `claude/fix-http-follow-ups`, `176b5100`) were read by the leader and travel with it |
 | #382 `claude/fix-blocker-changes` | Re-date, cancel and reassign a site blocker | **MERGE**, travels in the bundle of the leader (#377) as 0075 |
-| #389 `claude/fix-audit-verification` | Daily verification of the audit chain, with anchors, draft `P-AUDITVERIFY` | FIX after its security review, given out at 08:33 to an agent of the leader. New login `pm_auditor`: every installation runs the role script again and sets `AUDIT_VERIFY_DATABASE_URL`. Ruling: a bucket without a lock fails the job, it does not stop the start |
+| #389 `claude/fix-audit-verification` | Daily verification of the audit chain, with anchors | **MERGE** at `b34d4624`, corrections read by the leader; in the next bundle as 0076. New login `pm_auditor`: every installation runs the role script again, sets `AUDIT_VERIFY_DATABASE_URL` and gives the anchors a locked bucket of their own. Open: the alert rules |
 | `claude/fix-workflow-integrity` | Integrity rules of the workflow tables, draft `P-WFKEYS` | being built, session `session_01MHFn2sSSjnQCmVQjM1ebaD`, given out at 08:21 |
 | `claude/p4-meeting-notices` | People are told about their meetings, draft `P-MTGNOTE` if it needs one | being built, session `session_01MHFn2pZEweZZjQSvTxUjDV`, given out at 08:21 |
 
@@ -317,7 +317,7 @@ Every fix of the audit is given out. What stays small and open: retention of ten
 
 ### Order of the migration numbers
 
-Main ends at **0066**. The bundle of the leader carries 0067 to 0075 (`p_cal`, `p_retention`, `p_ntfsub`, `p_canaryfk`, `p_files`, `p_attdev`, `p_hrroles`, `p_reassign`, `p_blkchg`); the next free number is 0076. A numbered migration is named after its slice (`0058_m02_4a`), because its tests look it up by that name.
+Main ends at **0066**. The bundle of the leader carries 0067 to 0075 (`p_cal`, `p_retention`, `p_ntfsub`, `p_canaryfk`, `p_files`, `p_attdev`, `p_hrroles`, `p_reassign`, `p_blkchg`), the next bundle 0076 (`p_auditverify`); the next free number is 0077. A numbered migration is named after its slice (`0058_m02_4a`), because its tests look it up by that name.
 
 How a number is taken, by the worker or by the leader:
 
