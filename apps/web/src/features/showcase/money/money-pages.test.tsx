@@ -14,7 +14,10 @@ describe('the money pages for the contractor', () => {
   it.each([
     ['claims', 'Payment claims'],
     ['variations', 'Variations'],
-    ['budget', 'Budget and cash flow'],
+    ['costs', 'Cost and cash flow'],
+    ['contracts', 'Contracts'],
+    ['fines', 'Fines'],
+    ['quantities', 'Quantities'],
     ['subcontracts', 'Subcontracts'],
     ['orders', 'Purchase orders and invoices'],
     ['bonds', 'Bonds and insurance'],
@@ -31,7 +34,42 @@ describe('the money pages for the contractor', () => {
   });
 });
 
+describe('the money pages for a consultant', () => {
+  const consultant = { ...TEST_PROJECT, partyType: 'lead_consultant' };
+
+  it('shows_the_contracts_without_a_sum', async () => {
+    await renderApp({ path: `${base}/contracts`, projects: [consultant] });
+
+    await screen.findByRole('heading', { level: 1, name: 'Contracts' });
+    expect(screen.getByRole('main')).not.toHaveTextContent('84,000,000');
+    expect(screen.queryByRole('link', { name: 'Budget and payment plan' })).toBeNull();
+  });
+
+  it('does_not_open_the_budget_by_address', async () => {
+    await renderApp({ path: `${base}/budget`, projects: [consultant] });
+
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
+  });
+});
+
 describe('the money pages for the developer', () => {
+  it.each([
+    ['budget', 'Budget and payment plan'],
+    ['contracts', 'Contracts'],
+    [
+      'contracts/con-main',
+      'Main construction contract (civil, architectural and structure package)',
+    ],
+    ['fines', 'Fines'],
+    ['quantities', 'Quantities'],
+    ['bonds', 'Bonds and insurance'],
+  ])('opens_%s_without_serious_faults', async (path, heading) => {
+    await renderApp({ path: `${base}/${path}`, projects: [developer] });
+
+    expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeInTheDocument();
+    expect(await seriousViolations()).toEqual([]);
+  });
+
   it('shows_claims_and_their_delay_without_amounts', async () => {
     await renderApp({ path: `${base}/claims`, projects: [developer] });
 

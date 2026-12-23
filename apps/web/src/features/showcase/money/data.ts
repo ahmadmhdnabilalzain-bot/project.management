@@ -38,6 +38,14 @@ const variation = z.object({
   contract: z.string(),
   contractor: z.string(),
   title: z.string(),
+  cause: z.enum([
+    'weather',
+    'owner_request',
+    'design_change',
+    'site_condition',
+    'authority_comment',
+    'programme_recovery',
+  ]),
   status: z.enum(['approved', 'awaiting_owner', 'under_assessment', 'rejected']),
   days_claimed: count,
   days_assessed: count.nullable(),
@@ -121,7 +129,55 @@ const security = z.object({
   expiry_date: date,
 });
 
+const budgetLine = z.object({
+  id: z.string(),
+  heading: z.string(),
+  /** The contract that commits this heading, or '' when the commitment is stated here. */
+  contract: z.string(),
+  budget_aed: count,
+  other_committed_aed: count,
+});
+
+const planMonth = z.object({ month: count, date, planned_aed: count, cumulative_aed: count });
+
+const contractTerm = z.object({
+  contract: z.string(),
+  start_date: date,
+  end_date: date,
+  retention_pct: count,
+  defects_months: count,
+});
+
+const fine = z.object({
+  id: z.string(),
+  number: z.string(),
+  authority: z.string(),
+  cause: z.string(),
+  responsible: z.string(),
+  amount_aed: count,
+  issued_date: date,
+  due_day: day,
+  due_date: date,
+  status: z.enum(['to_pay', 'paid', 'appealed']),
+});
+
+const quantity = z.object({
+  id: z.string(),
+  contract: z.string(),
+  contractor: z.string(),
+  package: z.string(),
+  item: z.string(),
+  unit: z.enum(['number', 'm', 'm2', 'm3', 't']),
+  quantity: count,
+  done: count,
+});
+
 const moneySchema = z.object({
+  project_budget: z.array(budgetLine),
+  payment_plan: z.array(planMonth),
+  contract_terms: z.array(contractTerm),
+  fines: z.array(fine),
+  quantities: z.array(quantity),
   claims: z.array(claim),
   variations: z.array(variation),
   cost_lines: z.array(costLine),
@@ -139,6 +195,8 @@ export type CostLine = z.infer<typeof costLine>;
 export type Order = z.infer<typeof order>;
 export type Invoice = z.infer<typeof invoice>;
 export type Security = z.infer<typeof security>;
+export type Fine = z.infer<typeof fine>;
+export type Quantity = z.infer<typeof quantity>;
 
 const parseMoney = (value: unknown): MoneyData => moneySchema.parse(value);
 
@@ -151,7 +209,15 @@ export const useMoney = (): MoneyData => useSeed(money, parseMoney);
 /** Contract sums by id (05). */
 export const contracts = z
   .object({
-    contracts: z.array(z.object({ id: z.string(), title: z.string(), amount_aed: count })),
+    contracts: z.array(
+      z.object({
+        id: z.string(),
+        kind: z.string(),
+        title: z.string(),
+        amount_aed: count,
+        parties: z.array(z.string()),
+      }),
+    ),
   })
   .parse(contractsSeed).contracts;
 
