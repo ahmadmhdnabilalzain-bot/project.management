@@ -1,4 +1,5 @@
 import {
+  askForSubmittalDocumentsAgainRoute,
   downloadAttachmentRoute,
   getSubmittalRoute,
   type SubmittalDetail,
@@ -85,7 +86,11 @@ async function open(server: FakeSubmittals) {
     submittals.call.mock.calls.filter(
       ([route]) => route.operationId === getSubmittalRoute.operationId,
     );
-  return { downloads, reads };
+  const asks = () =>
+    submittals.call.mock.calls
+      .filter(([route]) => route.operationId === askForSubmittalDocumentsAgainRoute.operationId)
+      .map(([, options]) => options);
+  return { downloads, reads, asks };
 }
 
 const answer = () => screen.getByRole('region', { name: 'Answer to revision 0' });
@@ -193,10 +198,26 @@ describe('the answer of a submittal', () => {
     expect(answer()).not.toHaveTextContent('Being prepared');
   });
 
+  it('is_not_late_by_the_clock_of_the_browser', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2027-01-01T00:00:00.000Z'));
+    const preparing = { state: 'preparing' as const, file: null };
+    await open({
+      records: [
+        returned({
+          reviewSheets: [document(SHEET, preparing)],
+          stampedFiles: [stamped(preparing)],
+        }),
+      ],
+    });
+    expect(answer()).toHaveTextContent('appear here by themselves');
+    expect(answer()).not.toHaveTextContent('taking longer than usual');
+    expect(within(answer()).queryByRole('button', { name: 'Ask again' })).not.toBeInTheDocument();
+  });
+
   it('says_it_is_late_stops_asking_and_lets_the_reader_check', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    vi.setSystemTime(new Date('2026-12-20T07:00:00.000Z'));
-    const preparing = { state: 'preparing' as const, file: null };
+    const preparing = { state: 'preparing' as const, file: null, isLate: true as const };
     const { reads } = await open({
       records: [
         returned({
@@ -220,17 +241,83 @@ describe('the answer of a submittal', () => {
     });
   });
 
-  it('says_a_document_could_not_be_made_and_that_the_decision_stands', async () => {
+  const failedRecord = () => {
     const failed = { state: 'failed' as const, file: null };
-    await open({
-      records: [
-        returned({ reviewSheets: [document(SHEET, failed)], stampedFiles: [stamped(failed)] }),
-      ],
+    return returned({
+      reviewSheets: [document(SHEET, failed)],
+      stampedFiles: [stamped(failed)],
     });
+  };
+  const askAgain = () => within(answer()).getByRole('button', { name: 'Ask again' });
+
+  it('says_a_document_could_not_be_made_and_asks_for_it_again', async () => {
+    const records = [failedRecord()];
+    const { asks, reads } = await open({ records });
     expect(answer()).toHaveTextContent('could not be made');
     expect(answer()).toHaveTextContent('The decision stands');
-    expect(within(answer()).queryByRole('button')).not.toBeInTheDocument();
     expect(await screen.findByText(`viewer: File ${UPLOAD.filename}`)).toBeInTheDocument();
+    const before = reads().length;
+
+    await userEvent.click(askAgain());
+
+    await waitFor(() => {
+      expect(reads().length).toBeGreaterThan(before);
+    });
+    expect(asks()).toHaveLength(1);
+    expect(asks()[0]?.params).toMatchObject({ stepId: decided.stepId });
+    expect(asks()[0]?.idempotencyKey).toBeTruthy();
+    // Until the worker has picked it up, the record still says that it failed.
+    expect(answer()).toHaveTextContent('Being prepared');
+    expect(answer()).not.toHaveTextContent('could not be made');
+  });
+
+  it.each([
+    ['nothing was left to ask for', { asked: 0 }, 'Nothing needed asking again'],
+    [
+      'it was asked too often',
+      { failOnce: { askForSubmittalDocumentsAgain: [refusal(422, 'RECORD_STATE_INVALID', 'x')] } },
+      'asked for too often',
+    ],
+    [
+      'the document is no longer told',
+      { failOnce: { askForSubmittalDocumentsAgain: [refusal(404, 'NOT_FOUND', 'x')] } },
+      'no longer available',
+    ],
+  ])('says_so_when_%s', async (_why, server, words) => {
+    await open({ records: [failedRecord()], ...server });
+
+    await userEvent.click(askAgain());
+
+    expect(await within(answer()).findByText(new RegExp(words))).toBeInTheDocument();
+  });
+
+  it('says_that_a_document_of_an_earlier_revision_is_being_prepared_or_failed', async () => {
+    const earlier = { revisionId: id('0f100'), revisionNo: 0, file: null };
+    await open({
+      records: [
+        submittal({
+          kind: 'shop_drawing',
+          revisionNo: 1,
+          reviewSheets: [document(SHEET, { ...earlier, state: 'failed' })],
+          stampedFiles: [stamped({ ...earlier, state: 'preparing' })],
+          revisions: [
+            ...submittal().revisions.map((entry) => ({ ...entry, revisionNo: 1 })),
+            {
+              id: id('0f100'),
+              revisionNo: 0,
+              state: 'returned',
+              outcome: 'revise_and_resubmit',
+              outcomeCode: 'C',
+              submittedAt: '2026-12-01T06:00:00.000Z',
+            },
+          ],
+        }),
+      ],
+    });
+    expect(
+      await screen.findByText('Revision 0: a document is being prepared.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Revision 0: a document could not be made.')).toBeInTheDocument();
   });
 
   it('says_nothing_of_documents_the_reader_is_not_told_of', async () => {

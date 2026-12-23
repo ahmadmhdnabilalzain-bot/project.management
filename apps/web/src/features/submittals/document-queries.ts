@@ -1,10 +1,16 @@
-import { downloadAttachmentRoute, getSubmittalRoute, type SubmittalDetail } from '@pm/contracts';
+import {
+  askForSubmittalDocumentsAgainRoute,
+  downloadAttachmentRoute,
+  getSubmittalRoute,
+  type SubmittalDetail,
+} from '@pm/contracts';
 import { focusManager, noop, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useEffectEvent, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { unexpectedAnswer } from '../../api/answers';
 import { useApiClient } from '../../api/api-client-context';
 import type { ProjectScope } from '../../api/query-keys';
 import { saveFile } from '../document-control/file-access';
+import { useOperationKey } from './operation-key';
 import { submittalsKey } from './submittal-queries';
 
 /** A document is usually there within seconds: ask often for a minute, then rarely, then stop. */
@@ -27,8 +33,6 @@ export function useWatchDocuments(
   const queries = useQueryClient();
   const [asks, setAsks] = useState(0);
   const [skipped, setSkipped] = useState(0);
-  // The time as of the last look, for saying that a document is late.
-  const [now, setNow] = useState(() => Date.now());
   const ask = async (isBackground: boolean) => {
     await queries
       .query({
@@ -58,7 +62,6 @@ export function useWatchDocuments(
     // A hidden tab asks nothing and uses up none of its asks; it looks again later.
     const timer = setTimeout(
       () => {
-        setNow(Date.now());
         if (!focusManager.isFocused()) {
           setSkipped((count) => count + 1);
           return;
@@ -74,13 +77,48 @@ export function useWatchDocuments(
   }, [isPreparing, hasStopped, asks, skipped]);
   return {
     hasStopped,
-    now,
+    asks,
+    /** Starts over, for documents that were just asked for again. */
+    restart: () => {
+      setAsks(0);
+    },
     /** Asked for by the reader, who is therefore there. */
     checkNow: () => {
       setAsks(QUICK_ASKS);
       void ask(false);
     },
   };
+}
+
+/**
+ * Asks the server to make the failed or late documents of these steps again. Answers how many it
+ * asked for. The submittal is read again whatever it answers.
+ */
+export function useAskDocumentsAgain(scope: ProjectScope, projectId: string, submittalId: string) {
+  const client = useApiClient();
+  const queries = useQueryClient();
+  const keyFor = useOperationKey();
+  // Each asking that got an answer is over: the next press is a new one, with a new key.
+  const answered = useRef(0);
+  return useMutation({
+    mutationFn: async (stepIds: readonly string[]): Promise<number> => {
+      let asked = 0;
+      for (const stepId of stepIds) {
+        const { data, status } = await client.call(askForSubmittalDocumentsAgainRoute, {
+          params: { projectId, submittalId, stepId },
+          idempotencyKey: keyFor(['askAgain', submittalId, stepId, answered.current]),
+        });
+        if (!('asked' in data)) {
+          throw unexpectedAnswer(askForSubmittalDocumentsAgainRoute.operationId, status);
+        }
+        asked += data.asked;
+      }
+      answered.current += 1;
+      return asked;
+    },
+    onSettled: () =>
+      queries.invalidateQueries({ queryKey: [...submittalsKey(scope, projectId), submittalId] }),
+  });
 }
 
 /** Saves a file of the record by its id, with a link asked for at that moment. */

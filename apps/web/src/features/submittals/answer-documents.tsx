@@ -43,8 +43,11 @@ export function ReadyDocuments({
   const ready = entries.flatMap(([type, entry]) =>
     entry.file ? [{ type, entry, fileId: entry.file.attachmentId }] : [],
   );
+  // An earlier revision also says what is not there yet; the answer above does for the latest.
+  const states = revisionNo === undefined ? [] : entries.map(([, entry]) => entry.state);
+  const notes = (['preparing', 'failed'] as const).filter((state) => states.includes(state));
   // A role that opens no file of the record is told nothing about its documents.
-  if (ready.length === 0 || isRefusal(files.error)) return null;
+  if ((ready.length === 0 && notes.length === 0) || isRefusal(files.error)) return null;
   const nameOf = (action: 'open' | 'save', type: DocumentKind) => {
     const name = t(`submittals.answer.${action}.${type}`);
     return revisionNo === undefined
@@ -54,6 +57,11 @@ export function ReadyDocuments({
 
   return (
     <div className="flex flex-col gap-2">
+      {notes.map((state) => (
+        <p key={state} className="text-sm text-text-muted">
+          {t(`submittals.answer.earlier.${state}`, { number: revisionNo })}
+        </p>
+      ))}
       <ul className="flex flex-col divide-y divide-divider">
         {ready.map(({ type, entry, fileId }) => (
           <li

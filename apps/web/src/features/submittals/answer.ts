@@ -62,3 +62,14 @@ export function generatedIds(submittal: SubmittalDetail): ReadonlySet<string> {
     ),
   );
 }
+
+/** The steps with a document that failed or that the server calls late: what may be asked again. */
+export function stepsToAsk({ sheets, stamped }: DecisionDocuments): readonly string[] {
+  return [
+    ...new Set(
+      [...sheets, ...stamped]
+        .filter((entry) => entry.state === 'failed' || entry.isLate === true)
+        .map((entry) => entry.stepId),
+    ),
+  ];
+}
