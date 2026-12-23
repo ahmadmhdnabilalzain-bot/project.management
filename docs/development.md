@@ -646,7 +646,7 @@ the database also CHECKs the value set. Only `clean` is ever served.
 `ScanFailedError` when it cannot decide (error, too large): the file then stays `scan_failed`,
 unserved, and is retried up to `ATTACHMENT_SCAN_MAX_ATTEMPTS`. When the scanner or the storage is
 unavailable the file waits as `quarantined` and no attempt is counted. An infected row is marked
-first, then its object is deleted; if that fails, the orphan sweep removes it. The scan runs inline when the upload is confirmed, because
+first, then its object is deleted; if that fails, the orphan sweep removes it. Removing a draft file that never passed its scan (`quarantined`, `scan_failed` or `infected`) deletes its object at once, because the sweeps keep the object of a removed file. The scan runs inline when the upload is confirmed, because
 the event-consumer runtime that would run it as a job is not on main yet. **No real engine adapter
 exists.** `ATTACHMENT_SCANNER` selects what is bound:
 
