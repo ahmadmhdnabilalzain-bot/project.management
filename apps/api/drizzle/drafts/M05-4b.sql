@@ -2,15 +2,16 @@
 -- place. Parties, dates and the reason stay as raised.
 GRANT UPDATE ("title_en", "title_ar", "description", "lang", "impact_level", "crew_idle_count", "estimated_delay_days", "location_id") ON "blockers" TO pm_app;
 --> statement-breakpoint
--- Closed for good once the holding company has acknowledged, also after a reassignment cleared the
--- acknowledgement: what a company accepted is never rewritten. The history row is the memory.
+-- Closed for good at the first act of the holding company (acknowledged, dated, cleared), also
+-- after a reassignment or a reopening took it off the row: what a company answered is never
+-- rewritten. The history row is the memory.
 CREATE FUNCTION "blockers_refuse_late_edit"() RETURNS trigger LANGUAGE plpgsql
 SET search_path = pg_catalog, public AS $$
 BEGIN
   IF OLD.status <> 'open' OR OLD.acknowledged_at IS NOT NULL OR EXISTS (
     SELECT 1 FROM public.blocker_updates u
      WHERE u.tenant_id = OLD.tenant_id AND u.project_id = OLD.project_id
-       AND u.blocker_id = OLD.id AND u.kind = 'acknowledged'
+       AND u.blocker_id = OLD.id AND u.kind IN ('acknowledged', 'redated', 'resolved')
   ) THEN
     RAISE EXCEPTION 'blocker % can no longer be edited', OLD.id USING ERRCODE = 'check_violation';
   END IF;

@@ -10,7 +10,7 @@ import { BlockerAccess } from './blocker.access.js';
 import { BLOCKER_RECORD_TYPE } from './blocker.attachments.js';
 import { toResponse } from './blocker.commands.js';
 import { blockerNotFound } from './blocker.errors.js';
-import { stepsFor } from './blocker.lifecycle.rules.js';
+import { holderHasActed, stepsFor } from './blocker.lifecycle.rules.js';
 import type { BlockerViewer } from './blocker.model.js';
 import type { BlockerRepository, BlockerUpdateRow } from './blocker.repository.js';
 import { may, mayAnywhere } from './blocker.visibility.js';
@@ -55,13 +55,7 @@ export class BlockerReading {
     return {
       ...toResponse(blocker),
       history: rows.map((row) => historyEntry(row, companies)),
-      actions: stepsFor(
-        blocker,
-        viewer,
-        standing,
-        locationPath,
-        rows.some((row) => row.kind === 'acknowledged'),
-      ),
+      actions: stepsFor(blocker, viewer, standing, locationPath, holderHasActed(rows)),
       files: uploads.map((upload) => ({
         attachmentId: upload.id,
         byOrgId: companies.get(upload.uploadedBy) ?? null,
