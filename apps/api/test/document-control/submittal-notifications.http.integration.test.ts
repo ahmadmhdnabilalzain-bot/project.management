@@ -5,6 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import type { SubmittalDetail } from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { describeSubmittals } from '../../src/modules/document-control/submittals/submittal.describe.js';
 import { DEFAULT_SUBMITTAL_CHAIN } from '../../src/modules/document-control/submittals/domain/review-chain.js';
 import { notificationConsumers } from '../../src/modules/notification-sources.js';
 import { TemplateRepository } from '../../src/modules/platform/workflow/index.js';
@@ -338,5 +339,52 @@ describe('notifications of a submittal', () => {
 
     expect(await told(id, 'workflow.record_returned')).toEqual(['engineer']);
     await expectNothingFor(['resident', ...OUTSIDERS], id);
+  });
+});
+
+/** The person's trades on the project from now on. */
+const moveToDisciplines = (who: Person, disciplines: 'all' | readonly string[]) =>
+  run(
+    `update project_member_roles r set abac_conditions = $2 from project_members m
+      where r.project_member_id = m.id and m.user_id = $1`,
+    [users.get(who), JSON.stringify({ disciplines, locations: 'all' })],
+  );
+
+describe('what a reader is shown of a submittal', () => {
+  it('hides a planned notice once the reader’s own role no longer reaches its trade', async () => {
+    const id = await sent();
+    await decide('checker', id, { outcome: 'approved' });
+    await deliver();
+    expect(await feed('resident', id)).toHaveLength(1);
+
+    await moveToDisciplines('resident', ['MEP']);
+    try {
+      // Row security still shows the consultant the record, and the row is still there.
+      expect(await told(id, 'workflow.step_assigned')).toContain('resident');
+      expect(await feed('resident', id)).toEqual([]);
+    } finally {
+      await moveToDisciplines('resident', 'all');
+    }
+  });
+
+  it('shows nothing when asked for a company the person does not act for', async () => {
+    const id = await sent();
+    const describeFor = describeSubmittals(fixture.database, recordingLogger());
+    const ask = async (organisationId: string) =>
+      (
+        await describeFor(
+          {
+            tenantId: IDS.tenantA,
+            userId: users.get('engineer') ?? '',
+            organisationId,
+            locale: 'en',
+          },
+          [{ type: 'submittal', id, projectId: IDS.projectA1 }],
+        )
+      ).get(id);
+
+    expect(await ask(IDS.contractor)).toMatchObject({ typeLabel: 'Submittal' });
+    // A notice planned for another company must not be answered with this seat.
+    expect(await ask(IDS.consultant)).toBeUndefined();
   });
 });

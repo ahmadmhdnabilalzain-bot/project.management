@@ -12,9 +12,9 @@ export type SeatReader = (
 ) => Promise<SeatPrincipal | null>;
 
 /**
- * For a describer: what a person may do on a project, read as a request of theirs would read it.
- * `null` when the seat gives no access. A role that cannot be applied is reported, as the request
- * path reports it.
+ * For a recipient resolver or a describer: what a person may do on a project, read as a request of
+ * theirs would read it, with the same seat, roles and conditions. `null` when the seat gives no
+ * access. A role that cannot be applied is reported on every read, as the request path reports it.
  */
 export function seatReader(logger: Pick<EventLogger, 'warn'>): SeatReader {
   const participations = new ParticipationRepository();
