@@ -1163,3 +1163,14 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
 - **Interpretation:** a second, longer document for clients beside the three-page one of L-094, with the same rule: every module is shown as part of the product.
 - **Enforced in:** the document itself, which is not in this repository; L-094 binds what it names.
 - **Status:** active
+
+### L-097 — 2026-12-23 — "Projects" belongs to the logo
+
+- **Source:** chat, session `session_01MHFn2pmJyvNikjPxyrMQCK`.
+- **Verbatim:**
+
+  > why the text size for the word "projects" next to mubinflow look off
+
+- **Interpretation:** the word stood in another typeface and, on the start page, at about 60 % of the size. The wordmark, the dash and "Projects" are one logo: the same letters, one scale, one baseline, wherever the product is named.
+- **Enforced in:** `Lockup` in `apps/web/src/components/ui/wordmark.tsx`, the start page of the demo, `docs/design/brand-and-theme.md`; the two brochures.
+- **Status:** active
