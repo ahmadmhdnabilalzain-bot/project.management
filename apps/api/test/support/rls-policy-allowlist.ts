@@ -324,6 +324,12 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     reason:
       'ADR-0014 D4: the same tick read as on workflow_timer (pending and due rows only, no write), for this record class.',
   },
+  'public.daily_site_reports.dsr_due_for_lock': {
+    roles: ['pm_timer'],
+    command: 'SELECT',
+    reason:
+      'Design 03 section 3.2.2, same tick read as the workflow timers: sent reports whose lock time has passed, six id and time columns, no write. The lock itself runs as pm_app.',
+  },
   'public.workflow_timer_attempt.timer_own_scope': {
     roles: ['pm_app'],
     command: 'ALL',

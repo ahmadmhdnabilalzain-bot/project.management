@@ -364,7 +364,15 @@ stateDiagram-v2
 | Amend | `dsr:edit` (A1, A2, author or contractor PM) | Status `locked` only (`DSR_NOT_LOCKED` otherwise). A reason is required | Writes `dsr_amendments`, increments `amendment_count`, notifies the consultant RE and the compiler. Attachments added after lock are links on the amendment, never on the locked rows |
 | Export | `dsr:export` (A1, A2, A4) | A subcontractor export contains only its own section | Asynchronous. The document generation service produces a bilingual PDF or an Excel file and returns a document id |
 
-**Slice M06-6a, first half (the daily report API).** It builds the report header, the sections, work lines, the weather summary, files as evidence, sending for the consultant's look and the lock. Manpower is what the headcount port publishes, by company and trade, stored at submit; it names nobody. The second half builds equipment, hindrances, visitors, notes, blocker links, amendments, the gap alerts and the export.
+**Slice M06-6a, first half (the daily report API), as built.** The report header, sections, work lines, the weather summary, files as evidence, sending for the consultant's look and the lock. Where it differs from the text above and below:
+
+- **Open a day.** `PUT P/daily-reports/by-key/{reportDate}` only; there is no `POST P/daily-reports`. The list takes `from` and `to` (at most 93 days) and is not paged.
+- **Drafts.** A report never sent is read only by its compiling company and the companies with a section on it (RULINGS section 32). The compiler opens a section for another company with `POST .../sections` and `organisationId`; a company with a login may also open its own on a report it can read.
+- **Manpower** is what the headcount port publishes, by company and trade, stored at submit. It counts today only, so a report sent for an earlier day holds none. No line names a person, and none is typed.
+- **Evidence** is a file of the section (record type `dsr_section`) named by `POST .../evidence` with the line it shows and the device's time. Photo captures, position and geofence wait for the documents module and a site outline.
+- **The chain** is `03.dsr_countersign` without the signature of section 4.2, until the report is a signable record.
+- **The lock** is the job `site.daily-report-lock`: it lists what is due with the `pm_timer` login and locks each report as `pm_app` in the compiler's scope; there is no `site_lock_job` role. The hash covers what the database records of each evidence file (name, size, time): it holds no hash of the bytes of a project-wide record's file.
+- **Not in this half:** equipment, hindrances, visitors, notes, blocker links, amendments, gap alerts, work items of the module, export.
 
 #### 3.2.1 Weather capture
 

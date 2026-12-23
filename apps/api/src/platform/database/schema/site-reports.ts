@@ -162,6 +162,12 @@ export const dailySiteReports = pgTable(
     ),
     check('daily_site_reports_hash_format', sql`${table.lockedHash} ~ '^[0-9a-f]{64}$'`),
     tenantProjectScope(table.tenantId, table.projectId),
+    // The worker's lock job lists what is due, and reads nothing else with this login.
+    pgPolicy('dsr_due_for_lock', {
+      for: 'select',
+      to: 'pm_timer',
+      using: sql`${table.status} in ('submitted', 'countersigned') and ${table.lockDueAt} <= now()`,
+    }),
     pgPolicy('daily_site_reports_writer_insert', {
       as: 'restrictive',
       for: 'insert',
@@ -173,8 +179,8 @@ export const dailySiteReports = pgTable(
       as: 'restrictive',
       for: 'update',
       to: 'pm_app',
-      using: boundPartyIs(`'active'`),
-      withCheck: boundPartyIs(`'active'`),
+      using: boundPartyIs(`'active', 'suspended'`),
+      withCheck: boundPartyIs(`'active', 'suspended'`),
     }),
   ],
 ).enableRLS();

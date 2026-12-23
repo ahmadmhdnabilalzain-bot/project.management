@@ -1,5 +1,6 @@
 import { attachmentRescanJob } from '../../modules/attachments/attachment.rescan.job.js';
 import { attachmentOrphanSweepJob } from '../../modules/attachments/attachment.orphan-sweep.job.js';
+import { dailyReportLockJob } from '../../modules/site/reports/report-lock.job.js';
 import { workflowTimerSweepJob } from '../../modules/platform/workflow/timer-sweep.job.js';
 import { auditVerificationJob } from '../audit/audit-verification.job.js';
 import { idempotencyPurgeJob } from '../idempotency/idempotency-purge.job.js';
@@ -13,6 +14,7 @@ export const REGISTERED_JOBS: readonly JobDefinition[] = [
   attachmentOrphanSweepJob,
   attachmentRescanJob,
   workflowTimerSweepJob,
+  dailyReportLockJob,
   auditVerificationJob,
   idempotencyPurgeJob,
 ];
