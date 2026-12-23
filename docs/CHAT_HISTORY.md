@@ -722,7 +722,7 @@ half an hour after the first.
 - Found in the review of the online demo: it cannot touch other services of the owner, but it had no automatic switch-off, although the owner had been told so. The leader schedules the switch-off; a set-up that stopped halfway can be switched off too after the fix. The price is about 4.20 USD a day switched on.
 - Open: at what time is the meeting tomorrow.
 
-**13:07 to 13:25** (how far the app is from the bar)
+**13:07 to 13:16** (how far the app is from the bar)
 
 - Owner: "how far still till the app is at the bar i set". Answer: the demo tonight; the real product roughly a quarter built (about 40 of 180 planned pieces by a rough count), two to three weeks of non-stop building as an estimate, then a trial on a real project; do not promise the client a start before the end of January. In the demo only drawings, submittals, reviews and My Work are the real system, the other areas are pages with example data.
 - Seven areas are joined and the link check passes for the developer, the consultant and the contractor. Still open at the owner: the time of the meeting.
