@@ -29,6 +29,24 @@ export const DOCUMENT_CONTROL_PROBLEM_CODES = {
   submittalCopyNotReady: 'SUBMITTAL_COPY_NOT_READY',
   /** A file cannot be prepared for review. `errors[]` names each file and why. */
   submittalCopyRefused: 'SUBMITTAL_COPY_REFUSED',
+  /** Nothing is sent to a subcontractor before the consultant's answer has come back. */
+  answerNotReturned: 'ANSWER_NOT_RETURNED',
+  /** The company of the contact has no login-less place on the project, or the work is not its own. */
+  notSubcontractorWork: 'NOT_SUBCONTRACTOR_WORK',
+  /** The contact still waits for a second person, or is retired. */
+  contactUnconfirmed: 'CONTACT_UNCONFIRMED',
+  /** The caller's company already holds this address. */
+  contactAddressInUse: 'CONTACT_ADDRESS_IN_USE',
+  /** The address typed to confirm is not the one that was added. */
+  contactAddressMismatch: 'CONTACT_ADDRESS_MISMATCH',
+  /** Whoever adds a contact does not confirm it. */
+  contactSecondPerson: 'CONTACT_SECOND_PERSON',
+  /** Only the stamped files and the review sheet of the revision can be sent, once ready. */
+  fileNotSendable: 'FILE_NOT_SENDABLE',
+  /** The files together are too large for an email. `errors[]` names each. */
+  attachmentsTooLarge: 'ATTACHMENTS_TOO_LARGE',
+  /** The installation holds no key to seal addresses with. */
+  sendingNotSetUp: 'SENDING_NOT_SET_UP',
 } as const;
 
 export type DocumentControlProblemCode =
@@ -46,4 +64,13 @@ export const DOCUMENT_CONTROL_PROBLEM_STATUS: Readonly<Record<DocumentControlPro
   SUBMITTAL_NO_REVIEWER: 422,
   SUBMITTAL_COPY_NOT_READY: 422,
   SUBMITTAL_COPY_REFUSED: 422,
+  ANSWER_NOT_RETURNED: 422,
+  NOT_SUBCONTRACTOR_WORK: 422,
+  CONTACT_UNCONFIRMED: 422,
+  CONTACT_ADDRESS_IN_USE: 422,
+  CONTACT_ADDRESS_MISMATCH: 422,
+  CONTACT_SECOND_PERSON: 422,
+  FILE_NOT_SENDABLE: 422,
+  ATTACHMENTS_TOO_LARGE: 422,
+  SENDING_NOT_SET_UP: 422,
 };
