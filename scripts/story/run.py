@@ -44,6 +44,7 @@ DATABASE_ROLES = {
     "pm_app": "STORY_DB_APP_KEY",
     "pm_relay": "STORY_DB_RELAY_KEY",
     "pm_timer": "STORY_DB_TIMER_KEY",
+    "pm_auditor": "STORY_DB_AUDITOR_KEY",
 }
 
 
