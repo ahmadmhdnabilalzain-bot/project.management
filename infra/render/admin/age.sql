@@ -12,6 +12,13 @@ BEGIN;
 SET LOCAL ROLE pm_migrator;
 SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000001', true),
        set_config('app.project_id', '20000000-0000-4000-8000-000000000001', true) \g /dev/null
+-- The mark of a demo is in the data: this file asks for it itself, whoever runs it.
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT FROM tenants WHERE id = '10000000-0000-4000-8000-000000000001'
+                 AND name = 'Cedar Plateau (demo)') THEN
+    RAISE EXCEPTION 'this database does not hold the demo: nothing changed';
+  END IF;
+END $$;
 CREATE TEMPORARY TABLE demo_forced ON COMMIT DROP AS
   SELECT oid::regclass AS relation FROM pg_class
    WHERE relnamespace = 'public'::regnamespace AND relforcerowsecurity;
@@ -21,6 +28,13 @@ BEGIN
     EXECUTE format('ALTER TABLE %s NO FORCE ROW LEVEL SECURITY', item);
   END LOOP;
 END $$;
+-- How each guard is switched on now, to put it back exactly so: one of them is ENABLE ALWAYS.
+CREATE TEMPORARY TABLE demo_guard ON COMMIT DROP AS
+  SELECT tgrelid::regclass AS relation, tgname AS name, tgenabled AS mode FROM pg_trigger
+   WHERE (tgrelid, tgname) IN (
+     ('submittal_revisions'::regclass, 'submittal_revisions_evidence'),
+     ('submittal_files'::regclass, 'submittal_files_follow_revision'),
+     ('grt_workflow_decision'::regclass, 'grt_workflow_decision_append_only'));
 ALTER TABLE submittal_revisions DISABLE TRIGGER submittal_revisions_evidence;
 ALTER TABLE submittal_files DISABLE TRIGGER submittal_files_follow_revision;
 ALTER TABLE grt_workflow_decision DISABLE TRIGGER grt_workflow_decision_append_only;
@@ -61,9 +75,14 @@ SELECT format('%s waiting submittals moved back, %s of them past their due date'
               count(*), count(*) FILTER (WHERE age > interval '14 days')) FROM demo_waiting;
 
 SET CONSTRAINTS ALL IMMEDIATE;
-ALTER TABLE submittal_revisions ENABLE TRIGGER submittal_revisions_evidence;
-ALTER TABLE submittal_files ENABLE TRIGGER submittal_files_follow_revision;
-ALTER TABLE grt_workflow_decision ENABLE TRIGGER grt_workflow_decision_append_only;
+DO $$ DECLARE guard record;
+BEGIN
+  FOR guard IN SELECT relation, name, mode FROM demo_guard LOOP
+    EXECUTE format('ALTER TABLE %s %s TRIGGER %I', guard.relation,
+      CASE guard.mode WHEN 'A' THEN 'ENABLE ALWAYS' WHEN 'R' THEN 'ENABLE REPLICA'
+        WHEN 'D' THEN 'DISABLE' ELSE 'ENABLE' END, guard.name);
+  END LOOP;
+END $$;
 DO $$ DECLARE item regclass;
 BEGIN
   FOR item IN SELECT relation FROM demo_forced LOOP

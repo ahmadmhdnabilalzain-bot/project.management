@@ -360,6 +360,19 @@ for as long as they exist. To leave **no cost at all**, delete, in `mubinflow-pr
 `pm-demo-keycloak`, `pm-demo-files`, `pm-demo-admin`, `pm-demo-valkey`,
 `pm-demo-session-valkey` and the database `pm-demo-db`. Keep the project.
 
+## When a run stops half way
+
+- `render_up.py` names what is there, on and billed, with its price a day. Switch it off with
+  `python3 scripts/demo/demo.py off`, or put the fault right and run it again: what is there is
+  used, not made twice.
+- `off` tries every part whatever one of them does, and names what still runs. Run it again.
+- One person, on one machine: `render_up.py --yes`, `save`, `reset`, `age` and `key` refuse to run
+  while another of them runs there. Nothing guards two machines.
+- Two parts of one name in the project stop a run. Delete the one that is not the demo's.
+- A message that variables are still on a service names them: delete them there, in the Dashboard.
+- The passwords are in the state file alone (`demo.py where`). Copy it into a password manager
+  after the first run.
+
 ## Verification status
 
 Run on 2026-12-23, with nothing created at any vendor:

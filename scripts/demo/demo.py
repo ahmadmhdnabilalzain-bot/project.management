@@ -27,6 +27,7 @@ billed: schedule `demo.py off` for the evening. Standard library only.
 from __future__ import annotations
 
 import contextlib
+import http.client
 import json
 import os
 import secrets
@@ -117,6 +118,22 @@ def save_state(state: dict) -> None:
     fresh.replace(path)
 
 
+@contextlib.contextmanager
+def locked():
+    """One run at a time on this machine: two would make parts twice, or take each other's job
+    variables away. `off` never asks for it."""
+    import fcntl  # not there on every system, and only this needs it
+
+    path = state_file().with_name("run.lock")
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with open(path, "a") as file:
+        try:
+            fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as error:
+            raise DemoError(f"Another run holds {path}: wait for it to end.") from error
+        yield
+
+
 def use_state() -> None:
     """The demo's addresses and passwords, where the environment does not say otherwise."""
     state = load_state()
@@ -125,21 +142,30 @@ def use_state() -> None:
 
 
 def request(method: str, url: str, key: str, body: object = None):
-    """One call to a vendor's API. The key never appears in a message."""
+    """One call to a vendor's API. The key never appears in a message.
+
+    Every way it can break is a DemoError, so that a command which goes on after one does go on.
+    A refusal's text is not shown for a call that sent values: it could repeat one of them.
+    """
     headers = {"Authorization": f"Bearer {key}", "Accept": "application/json"}
     data = None
     if body is not None:
         data = json.dumps(body).encode()
         headers["Content-Type"] = "application/json"
-    call = urllib.request.Request(url, data=data, headers=headers, method=method)
     try:
+        call = urllib.request.Request(url, data=data, headers=headers, method=method)
         with urllib.request.urlopen(call, timeout=60) as answer:  # noqa: S310 (fixed hosts)
             text = answer.read()
+        return json.loads(text) if text else None
     except urllib.error.HTTPError as error:
-        raise DemoError(f"{method} {url} answered {error.code}: {error.read()[:300]!r}") from error
-    except urllib.error.URLError as error:
-        raise DemoError(f"{method} {url} failed: {error.reason}") from error
-    return json.loads(text) if text else None
+        said = ""
+        if data is None:
+            with contextlib.suppress(OSError, http.client.HTTPException):
+                said = f": {error.read()[:300]!r}"
+        raise DemoError(f"{method} {url} answered {error.code}{said}") from error
+    except (OSError, http.client.HTTPException, ValueError) as error:
+        why = getattr(error, "reason", type(error).__name__)
+        raise DemoError(f"{method} {url} failed: {why}") from error
 
 
 class Render:
@@ -224,6 +250,21 @@ class Render:
         url = f"{self.base}/services/{service_id}/env-vars/{name}"
         request("DELETE", url, self.key)
 
+    def remove_variables(self, service: str, service_id: str, names: list[str]) -> None:
+        """Tries every one, then says which stayed."""
+        left = []
+        for name in names:
+            try:
+                self.remove_variable(service_id, name)
+            except DemoError as error:
+                if "answered 404" not in str(error):  # 404: it was never set
+                    left.append(name)
+        if left:
+            raise DemoError(
+                f"These variables are still on {service}: {', '.join(left)}. "
+                "Delete them in the Dashboard (Environment), then run the command again."
+            )
+
     def job(self, service: str, command: str, variables: dict[str, str] | None = None) -> None:
         """Runs a command as a one-off job and waits for it.
 
@@ -232,13 +273,14 @@ class Render:
         """
         service_id = self.find(service)["id"]
         url = f"{self.base}/services/{service_id}/jobs"
+        attempted: list[str] = []
         try:
             for name, value in (variables or {}).items():
+                attempted.append(name)
                 self.set_variable(service_id, name, value)
             job = request("POST", url, self.key, {"startCommand": command})
         finally:
-            for name in variables or {}:
-                self.remove_variable(service_id, name)
+            self.remove_variables(service, service_id, attempted)
         deadline = time.monotonic() + JOB_SECONDS
         while True:
             status = request("GET", f"{url}/{job['id']}", self.key).get("status")
@@ -281,7 +323,10 @@ def switch_off() -> None:
 
     It needs no state file: only the account's key, so that any session can do it.
     """
-    render = Render()
+    try:
+        render = Render()
+    except DemoError as error:
+        raise DemoError(f"Nothing was switched off: {error}\nRun `demo.py off` again.") from error
     failed: list[str] = []
     # The services in reverse of their start, the database last.
     parts = [("services", "service", name) for name in reversed(SERVICES)]
@@ -293,7 +338,7 @@ def switch_off() -> None:
                 for entry in request("GET", f"{render.base}/{kind}?{query}", render.key)
                 if entry[key]["name"] == name
             ]
-        except DemoError as error:
+        except (DemoError, KeyError, TypeError) as error:
             failed.append(f"{name}: {error}")
             continue
         found = [item for item in named if item["id"] in render.ours]
@@ -361,7 +406,7 @@ def answers(url: str, headers: dict[str, str]) -> bool:
         call = urllib.request.Request(url, headers=headers)  # noqa: S310 (operator's address)
         with urllib.request.urlopen(call, timeout=15) as answer:  # noqa: S310
             return answer.status == 200
-    except (urllib.error.URLError, ConnectionError, TimeoutError):
+    except (OSError, http.client.HTTPException):
         return False
 
 
@@ -468,7 +513,10 @@ def main(argv: list[str]) -> int:
         # `off` and `where` must work whatever the file is like.
         if argv[0] not in ("off", "where"):
             use_state()
-        COMMANDS[argv[0]]()
+        # These change variables or make jobs: never two at once.
+        alone = argv[0] in ("age", "save", "reset", "key")
+        with locked() if alone else contextlib.nullcontext():
+            COMMANDS[argv[0]]()
     except DemoError as error:
         print(f"demo: {error}", file=sys.stderr)
         return 1
