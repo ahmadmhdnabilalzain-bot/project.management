@@ -1,5 +1,6 @@
 import { createChartFormatters } from '@pm/charts';
 import { useTranslation } from 'react-i18next';
+import { Skeleton } from '../../../components/ui/skeleton';
 import { ChartSuspense, LazyLineChart } from '../../../components/widgets/lazy-charts';
 import { Figures, RecordLink, Register, ShowcaseHeader, StatusPill } from '../ui';
 import { useViewer } from '../viewer';
@@ -10,9 +11,9 @@ import { moneyPage, useMoneyFormat } from './strings';
 function Budget() {
   const { t, i18n } = useTranslation('showcase-money');
   const format = useMoneyFormat();
-  const data = useMoney();
   const viewer = useViewer();
-  if (!viewer) return null;
+  const data = useMoney(viewer);
+  if (!viewer || !data) return <Skeleton />;
   const { budget, plan } = developerMoney(viewer, data);
   type Line = (typeof budget)[number];
   const total = (of: (line: Line) => number) => budget.reduce((sum, line) => sum + of(line), 0);
@@ -52,7 +53,12 @@ function Budget() {
           {variations.map((v) => (
             <li key={v.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2">
               <RecordLink to={`money/variations/${v.id}`}>{v.number}</RecordLink>
-              <bdi>{v.title}</bdi>
+              <bdi>{format.pick(v.title, v.title_ar)}</bdi>
+              {v.money && (
+                <span className="text-sm text-text-muted">
+                  {t('quoted')}: {format.number(v.money.quoted)}
+                </span>
+              )}
               <span className="ms-auto">
                 <StatusPill tone="warning">{t('awaitingYou')}</StatusPill>
               </span>
@@ -106,16 +112,18 @@ function Budget() {
         caption={t('budget')}
         rows={budget}
         getRowId={(line) => line.id}
-        searchText={(line) => line.heading}
+        searchText={(line) => `${line.heading} ${line.heading_ar}`}
         columns={[
           {
             key: 'heading',
             header: t('heading'),
             cell: (l) =>
               l.contract ? (
-                <RecordLink to={`money/contracts/${l.contract}`}>{l.heading}</RecordLink>
+                <RecordLink to={`money/contracts/${l.contract}`}>
+                  {format.pick(l.heading, l.heading_ar)}
+                </RecordLink>
               ) : (
-                l.heading
+                format.pick(l.heading, l.heading_ar)
               ),
             sortBy: (l) => l.heading,
           },

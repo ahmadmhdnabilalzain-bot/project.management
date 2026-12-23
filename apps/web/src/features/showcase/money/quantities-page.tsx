@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { Skeleton } from '../../../components/ui/skeleton';
 import { Register, ShowcaseHeader } from '../ui';
 import { useViewer } from '../viewer';
 import { quantityRows } from './access';
@@ -10,9 +11,9 @@ const share = (row: Quantity): number => Math.round((row.done / row.quantity) * 
 function Quantities() {
   const { t } = useTranslation('showcase-money');
   const format = useMoneyFormat();
-  const data = useMoney();
   const viewer = useViewer();
-  if (!viewer) return null;
+  const data = useMoney(viewer);
+  if (!viewer || !data) return <Skeleton />;
   const rows = quantityRows(viewer, data);
   const packages = [...new Set(rows.map((row) => row.package))];
   const contractors = [...new Set(rows.map((row) => row.contractor))];
@@ -24,12 +25,15 @@ function Quantities() {
         caption={t('quantities')}
         rows={rows}
         getRowId={(row) => row.id}
-        searchText={(row) => `${row.package} ${row.item}`}
+        searchText={(row) => `${row.package} ${row.item} ${row.package_ar} ${row.item_ar}`}
         filters={[
           {
             key: 'package',
             label: t('package'),
-            options: packages.map((value) => ({ value, label: value })),
+            options: packages.map((value) => ({
+              value,
+              label: format.pick(value, rows.find((r) => r.package === value)?.package_ar ?? value),
+            })),
             valueOf: (row) => row.package,
           },
           {
@@ -40,11 +44,16 @@ function Quantities() {
           },
         ]}
         columns={[
-          { key: 'item', header: t('item'), cell: (r) => r.item, sortBy: (r) => r.item },
+          {
+            key: 'item',
+            header: t('item'),
+            cell: (r) => format.pick(r.item, r.item_ar),
+            sortBy: (r) => r.item,
+          },
           {
             key: 'package',
             header: t('package'),
-            cell: (r) => r.package,
+            cell: (r) => format.pick(r.package, r.package_ar),
             sortBy: (r) => r.package,
           },
           { key: 'unit', header: t('unit'), cell: (r) => t(`units.${r.unit}`) },

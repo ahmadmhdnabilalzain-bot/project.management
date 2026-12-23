@@ -23,7 +23,7 @@
   },
   "holders": {
     "consultant": "الاستشاري",
-    "client": "العميل",
+    "developer": "المطور",
     "none": "لا أحد"
   },
   "awaitingCertification": "بانتظار الاعتماد",
@@ -50,12 +50,11 @@
   },
   "variations": "أوامر التغيير",
   "variationsHint": "التغييرات على العقد وحالتها وأثرها على المدة.",
-  "variationsNoPrices": "لا تظهر أسعار أمر التغيير إلا للمقاول الذي رفعه.",
   "title": "العنوان",
   "status": "الحالة",
   "variationStatus": {
     "approved": "معتمد",
-    "awaiting_owner": "بانتظار المالك",
+    "awaiting_owner": "بانتظار المطور",
     "under_assessment": "قيد التقييم",
     "rejected": "مرفوض"
   },
@@ -213,5 +212,21 @@
     "site_condition": "ظروف الموقع",
     "authority_comment": "ملاحظة الجهة المختصة",
     "programme_recovery": "استعادة البرنامج الزمني"
-  }
+  },
+  "termsOfContract": "شروط العقد",
+  "retentionCapped": "{{number}}٪ بحد أقصى {{cap}}٪ من قيمة العقد",
+  "daysApproved": "الأيام المضافة بأوامر التغيير",
+  "newEnd": "الإنجاز بعد إضافة الأيام",
+  "revisedSum": "القيمة المعدّلة",
+  "advance": "الدفعة المقدمة",
+  "performanceBond": "ضمان حسن التنفيذ",
+  "retentionCapAmount": "أقصى مبلغ محتجز",
+  "damagesPerDay": "غرامة التأخير لليوم",
+  "damagesCap": "أقصى غرامة تأخير",
+  "vat": "ضريبة القيمة المضافة 5٪، خارج قيمة العقد",
+  "variationPriced": "لهذا التغيير سعر. يظهر للمقاول الذي رفعه، ويرى المطور السعر المطلوب لما عليه أن يقرره.",
+  "extensionAsked": "طُلب التمديد في {{date}}",
+  "renewalAsked": "طُلب التجديد في {{date}}",
+  "beforeApproval": "طُلب قبل الاعتماد",
+  "beforeApprovalWhy": "طُلب الحجر مبكرًا بسبب مدة توريده، بينما لا تزال عينة حجر الردهة (MAS-005) وأمر التغيير 999-VAR-002 بانتظار موافقة المطور."
 }

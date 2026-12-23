@@ -4,8 +4,8 @@
  */
 import type { Viewer } from '../viewer';
 import {
-  contracts,
   type Claim,
+  type Contract,
   type Fine,
   type MoneyData,
   type Security,
@@ -41,7 +41,7 @@ export interface ClaimView {
   readonly month: number;
   readonly stage: Claim['stage'];
   /** Who has to act now. */
-  readonly holder: 'consultant' | 'client' | 'none';
+  readonly holder: 'consultant' | 'developer' | 'none';
   readonly submitted: string;
   readonly certified: string | undefined;
   /** For a submitted claim, the day the certificate is due; afterwards, the payment. */
@@ -70,7 +70,7 @@ export function claimViews(viewer: Viewer, data: MoneyData): readonly ClaimView[
         claim.stage === 'submitted'
           ? 'consultant'
           : claim.stage === 'certified'
-            ? 'client'
+            ? 'developer'
             : 'none',
       submitted: claim.submitted_date,
       certified: claim.certified_date,
@@ -78,15 +78,15 @@ export function claimViews(viewer: Viewer, data: MoneyData): readonly ClaimView[
       paid: claim.paid_date,
       daysLate: daysLate(claim.due_day, claim.paid_day),
       variations: claim.variations,
-      ...(isOwn(viewer, claim.contractor)
+      ...(claim.amounts && isOwn(viewer, claim.contractor)
         ? {
             money: {
-              previous: claim.previous_aed,
-              gross: claim.gross_aed,
-              retention: claim.retention_aed,
-              recovery: claim.advance_recovery_aed,
-              net: claim.net_aed,
-              certificate: claim.certificate_number,
+              previous: claim.amounts.previous_aed,
+              gross: claim.amounts.gross_aed,
+              retention: claim.amounts.retention_aed,
+              recovery: claim.amounts.advance_recovery_aed,
+              net: claim.amounts.net_aed,
+              certificate: claim.amounts.certificate_number,
             },
           }
         : {}),
@@ -95,40 +95,64 @@ export function claimViews(viewer: Viewer, data: MoneyData): readonly ClaimView[
 
 export interface VariationView extends Pick<
   Variation,
-  'id' | 'number' | 'contractor' | 'title' | 'cause' | 'status' | 'days_claimed' | 'days_assessed'
+  | 'id'
+  | 'number'
+  | 'contractor'
+  | 'title'
+  | 'title_ar'
+  | 'cause'
+  | 'status'
+  | 'days_claimed'
+  | 'days_assessed'
 > {
   /** Who has to act now. */
-  readonly holder: 'consultant' | 'client' | 'none';
+  readonly holder: 'consultant' | 'developer' | 'none';
   readonly raised: string;
   readonly decided: string | undefined;
-  /** Prices are the raising contractor's to see here; the others see status and days. */
-  readonly money?: { quoted: number; assessed: number | null; approved: number | null };
+  /**
+   * The raising contractor reads its prices. The developer reads the quoted price of one it has to
+   * decide on its own contract, as that is its own cost. Everyone else learns only that there is one.
+   */
+  readonly money?: { quoted: number; assessed?: number | null; approved?: number | null };
+}
+
+function priceFor(viewer: Viewer, variation: Variation): VariationView['money'] {
+  const { price } = variation;
+  if (!price) return undefined;
+  if (isOwn(viewer, variation.contractor)) {
+    return { quoted: price.quoted_aed, assessed: price.assessed_aed, approved: price.approved_aed };
+  }
+  return isDeveloper(viewer) && variation.status === 'awaiting_owner'
+    ? { quoted: price.quoted_aed }
+    : undefined;
 }
 
 export function variationViews(viewer: Viewer, data: MoneyData): readonly VariationView[] {
   return data.variations
     .filter((variation) => seesClaim(viewer, variation.contractor))
-    .map((v) => ({
-      id: v.id,
-      number: v.number,
-      contractor: v.contractor,
-      title: v.title,
-      cause: v.cause,
-      holder:
-        v.status === 'under_assessment'
-          ? 'consultant'
-          : v.status === 'awaiting_owner'
-            ? 'client'
-            : 'none',
-      status: v.status,
-      days_claimed: v.days_claimed,
-      days_assessed: v.days_assessed,
-      raised: v.raised_date,
-      decided: v.decided_date,
-      ...(isOwn(viewer, v.contractor)
-        ? { money: { quoted: v.quoted_aed, assessed: v.assessed_aed, approved: v.approved_aed } }
-        : {}),
-    }));
+    .map((v) => {
+      const money = priceFor(viewer, v);
+      return {
+        id: v.id,
+        number: v.number,
+        contractor: v.contractor,
+        title: v.title,
+        title_ar: v.title_ar,
+        cause: v.cause,
+        holder:
+          v.status === 'under_assessment'
+            ? 'consultant'
+            : v.status === 'awaiting_owner'
+              ? 'developer'
+              : 'none',
+        status: v.status,
+        days_claimed: v.days_claimed,
+        days_assessed: v.days_assessed,
+        raised: v.raised_date,
+        decided: v.decided_date,
+        ...(money ? { money } : {}),
+      };
+    });
 }
 
 /** Everything that is one contractor's own: nothing for anyone else. */
@@ -154,27 +178,66 @@ export function developerMoney(viewer: Viewer, data: MoneyData) {
     budget: data.project_budget.map((line) => ({
       id: line.id,
       heading: line.heading,
+      heading_ar: line.heading_ar,
       budget: line.budget_aed,
       committed:
-        contracts.find((c) => c.id === line.contract)?.amount_aed ?? line.other_committed_aed,
+        data.contracts.find((c) => c.id === line.contract)?.sum?.sum_aed ??
+        line.other_committed_aed,
       contract: line.contract,
     })),
     plan: data.payment_plan,
   };
 }
 
-export interface ContractView {
-  readonly id: string;
-  readonly title: string;
-  readonly company: string;
-  readonly kind: string;
+export const VAT_PCT = 5;
+
+export interface Terms {
+  readonly sum: number;
+  readonly approved: number;
+  readonly revised: number;
+  readonly advance: number | null;
+  readonly bond: number | null;
+  readonly retentionCap: number;
+  readonly damagesPerDay: number | null;
+  readonly damagesCap: number | null;
+  readonly vat: number;
+}
+
+export interface ContractView extends Pick<
+  Contract,
+  'id' | 'title' | 'title_ar' | 'company' | 'kind'
+> {
   readonly start: string;
   readonly end: string;
+  readonly daysApproved: number;
+  readonly newEnd: string;
   readonly retention: number;
+  readonly retentionCapPct: number;
   readonly defectsMonths: number;
-  /** The contract sum: for its two parties, and never for a consultant. */
-  readonly value?: number;
+  /** The money terms: for the developer and the contractor under the contract, never a consultant. */
+  readonly terms?: Terms;
 }
+
+function termsOf(contract: Contract): Terms | undefined {
+  const { sum } = contract;
+  if (!sum) return undefined;
+  const share = (pct: number | null) => (pct === null ? null : (sum.sum_aed * pct) / 100);
+  const revised = sum.sum_aed + sum.approved_variations_aed;
+  return {
+    sum: sum.sum_aed,
+    approved: sum.approved_variations_aed,
+    revised,
+    advance: share(contract.advance_pct),
+    bond: share(contract.bond_pct),
+    retentionCap: (sum.sum_aed * contract.retention_cap_pct) / 100,
+    damagesPerDay: contract.damages_per_day_aed,
+    damagesCap: share(contract.damages_cap_pct),
+    vat: (revised * VAT_PCT) / 100,
+  };
+}
+
+const addDays = (day: string, days: number): string =>
+  new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
 /**
  * The developer's own contracts. The consultants and the rest of the client side follow the
@@ -182,31 +245,41 @@ export interface ContractView {
  */
 export function contractViews(viewer: Viewer, data: MoneyData): readonly ContractView[] {
   if (viewer.side === 'other') return [];
-  return data.contract_terms.flatMap((term): ContractView[] => {
-    const contract = contracts.find((c) => c.id === term.contract);
-    const company = contract?.parties[1];
-    if (!contract || !company) return [];
-    const isParty = viewer.companyId !== undefined && contract.parties.includes(viewer.companyId);
+  return data.contracts.flatMap((contract): ContractView[] => {
+    const isParty = contract.company === viewer.companyId;
     const follows = contract.kind === 'main_contract' && viewer.side !== 'contractor';
     if (!isDeveloper(viewer) && !isParty && !follows) return [];
-    const seesValue = isDeveloper(viewer) || (isParty && viewer.side === 'contractor');
+    const daysApproved = data.variations
+      .filter((v) => v.contract === contract.id && v.status === 'approved')
+      .reduce((total, v) => total + (v.days_assessed ?? 0), 0);
+    const terms =
+      isDeveloper(viewer) || (isParty && viewer.side === 'contractor')
+        ? termsOf(contract)
+        : undefined;
     return [
       {
         id: contract.id,
         title: contract.title,
-        company,
+        title_ar: contract.title_ar,
+        company: contract.company,
         kind: contract.kind,
-        start: term.start_date,
-        end: term.end_date,
-        retention: term.retention_pct,
-        defectsMonths: term.defects_months,
-        ...(seesValue ? { value: contract.amount_aed } : {}),
+        start: contract.start_date,
+        end: contract.end_date,
+        daysApproved,
+        newEnd: addDays(contract.end_date, daysApproved),
+        retention: contract.retention_pct,
+        retentionCapPct: contract.retention_cap_pct,
+        defectsMonths: contract.defects_months,
+        ...(terms ? { terms } : {}),
       },
     ];
   });
 }
 
-export interface FineView extends Pick<Fine, 'id' | 'number' | 'authority' | 'cause' | 'status'> {
+export interface FineView extends Pick<
+  Fine,
+  'id' | 'number' | 'authority' | 'cause' | 'cause_ar' | 'status'
+> {
   readonly responsible: string;
   readonly issued: string;
   readonly due: string;
@@ -223,12 +296,13 @@ export function fineViews(viewer: Viewer, data: MoneyData): readonly FineView[] 
       number: fine.number,
       authority: fine.authority,
       cause: fine.cause,
+      cause_ar: fine.cause_ar,
       status: fine.status,
       responsible: fine.responsible,
       issued: fine.issued_date,
       due: fine.due_date,
       daysLate: fine.status === 'to_pay' ? daysLate(fine.due_day, null) : 0,
-      ...(isDeveloper(viewer) || isOwn(viewer, fine.responsible)
+      ...(fine.amount_aed !== undefined && (isDeveloper(viewer) || isOwn(viewer, fine.responsible))
         ? { amount: fine.amount_aed }
         : {}),
     }));
