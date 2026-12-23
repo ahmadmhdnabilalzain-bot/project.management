@@ -36,6 +36,8 @@ async function signIn(browser: Browser, person: Person): Promise<Page> {
   await page.goto(REGISTER);
   await givePassword(page, person);
   await expect(page.getByRole('heading', { level: 1, name: 'Submittals' })).toBeVisible();
+  // One place in the menu is the current one.
+  await expect(page.locator('nav a[aria-current="page"]:visible')).toHaveText(['Submittals']);
   expect(faults).toEqual([]);
   return page;
 }
