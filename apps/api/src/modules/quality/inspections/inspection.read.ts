@@ -10,7 +10,13 @@ import { decide, type Permission, type Principal } from '@pm/policy';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { InstantPosition } from '../../../platform/http/cursor/instant-position.js';
 import { actionsFor, outcomesFor } from './inspection.actions.js';
-import { anywhereResource, may, reachOf, visibilityOf } from './inspection.access.js';
+import {
+  anywhereResource,
+  may,
+  raisableDisciplines,
+  reachOf,
+  visibilityOf,
+} from './inspection.access.js';
 import { inspectionNotFound } from './inspection.errors.js';
 import { companyNames, lookup, projectNodes } from './inspection.names.js';
 import type { AttemptRow, InspectionRepository, StoredRequest } from './inspection.repository.js';
@@ -154,7 +160,8 @@ export class InspectionReads {
     const resource = anywhereResource(principal, projectId, 'wir:create');
     const canCreate =
       raises && decide({ principal, permission: 'wir:create', resource }).effect === 'allow';
-    if (!canCreate) return { canCreate, locations: [], workPackages: [] };
+    if (!canCreate) return { canCreate, disciplines: [], locations: [], workPackages: [] };
+    const appointed = await this.repository.appointedDisciplines(tx, projectId);
     const nodes = await projectNodes(tx, projectId);
     // Only places the caller's own trade and area reach; the write checks the trade again.
     const mayRaiseAt = (path: string) => {
@@ -171,6 +178,7 @@ export class InspectionReads {
       list.filter((one) => one.isNamable).slice(0, INSPECTION_LIMITS.choices);
     return {
       canCreate,
+      disciplines: raisableDisciplines(principal, projectId, appointed),
       locations: namable(nodes.locations.filter((one) => mayRaiseAt(one.path))).map((x) => x.node),
       workPackages: namable(nodes.workPackages).map((one) => one.node),
     };
@@ -234,6 +242,7 @@ export class InspectionReads {
       result: attempt.result as InspectionDetail['result'],
       decisions: attempts.flatMap((one) => decisionOf(one, agreed.get(one.id))),
       isInvolved,
+      isStatusOnly: !readsDetail,
       checklist: items.map((item) => ({
         itemKey: item.itemKey,
         textEn: item.textEn,

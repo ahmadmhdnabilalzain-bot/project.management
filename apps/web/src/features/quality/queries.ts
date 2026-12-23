@@ -14,6 +14,7 @@ import {
   putInspectionChecklistRoute,
   submitInspectionRoute,
   type CreateInspectionRequest,
+  type EditInspectionRequest,
   type InspectionChoices,
   type InspectionDetail,
   type InspectionList,
@@ -105,7 +106,7 @@ function useOperationKey(): (operation: unknown) => string {
 
 /** A change to one request, at the version the person saw. */
 export type Command =
-  | { readonly kind: 'edit'; readonly body: Partial<CreateInspectionRequest> }
+  | { readonly kind: 'edit'; readonly body: EditInspectionRequest }
   | { readonly kind: 'checklist'; readonly body: PutChecklistRequest }
   | { readonly kind: 'submit'; readonly body: SubmitInspectionRequest }
   | { readonly kind: 'slot'; readonly body: InspectionSlotRequest }

@@ -1,5 +1,5 @@
 import type { ChecklistAnswer, InspectionDetail, PutChecklistRequest } from '@pm/contracts';
-import { useId, useState, type SyntheticEvent } from 'react';
+import { useEffect, useId, useState, type ReactNode, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Card, TextField } from '../../components/ui';
 
@@ -20,11 +20,17 @@ export function ChecklistCard({
   isInspector,
   isBusy,
   onSave,
+  onUnsavedChange,
+  children,
 }: {
   readonly record: InspectionDetail;
   readonly isInspector: boolean;
   readonly isBusy: boolean;
   readonly onSave: (items: PutChecklistRequest['items']) => void;
+  /** Whether something is typed that no save holds yet. */
+  readonly onUnsavedChange: (isUnsaved: boolean) => void;
+  /** Why the last save was refused. */
+  readonly children?: ReactNode;
 }) {
   const { t, i18n } = useTranslation('quality');
   const group = useId();
@@ -36,6 +42,12 @@ export function ChecklistCard({
   });
   const [changes, setChanges] = useState<Readonly<Record<string, Draft>>>({});
   const [isTried, setTried] = useState(false);
+  const isUnsaved = Object.keys(changes).length > 0;
+  useEffect(() => {
+    onUnsavedChange(isUnsaved);
+  }, [isUnsaved, onUnsavedChange]);
+  // Before a result the inspector's answers are theirs alone: the others are not told "none".
+  const showsInspector = record.result !== null;
 
   const save = (event: SyntheticEvent) => {
     event.preventDefault();
@@ -104,10 +116,12 @@ export function ChecklistCard({
                         <dt>{t('inspection.contractorSays')}</dt>
                         <dd className="text-text">{answerOf(item.requesterAnswer)}</dd>
                       </div>
-                      <div className="flex gap-1">
-                        <dt>{t('inspection.inspectorSays')}</dt>
-                        <dd className="text-text">{answerOf(item.inspectorAnswer)}</dd>
-                      </div>
+                      {showsInspector && (
+                        <div className="flex gap-1">
+                          <dt>{t('inspection.inspectorSays')}</dt>
+                          <dd className="text-text">{answerOf(item.inspectorAnswer)}</dd>
+                        </div>
+                      )}
                     </dl>
                   )}
                 </fieldset>
@@ -135,11 +149,17 @@ export function ChecklistCard({
                   />
                 )}
                 {!canAnswer &&
-                  [item.requesterNaReason, item.inspectorNaReason, item.inspectorComment].map(
-                    (words, index) =>
+                  (
+                    [
+                      ['contractorReason', item.requesterNaReason],
+                      ['inspectorReason', item.inspectorNaReason],
+                      ['inspectorComment', item.inspectorComment],
+                    ] as const
+                  ).map(
+                    ([label, words]) =>
                       words && (
-                        <p key={index} className="text-sm text-text-muted">
-                          <bdi>{words}</bdi>
+                        <p key={label} className="text-sm text-text-muted">
+                          {t(`inspection.${label}`)} <bdi>{words}</bdi>
                         </p>
                       ),
                   )}
@@ -147,6 +167,7 @@ export function ChecklistCard({
             );
           })}
         </ol>
+        {children}
         {canAnswer && (
           <Button type="submit" variant="secondary" disabled={isBusy} className="mt-2">
             {t('inspection.saveAnswers')}

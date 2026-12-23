@@ -81,6 +81,8 @@ export type CreateInspectionRequest = z.infer<typeof createInspectionRequestSche
 
 export const editInspectionRequestSchema = createInspectionRequestSchema
   .omit({ disciplineCode: true })
+  // `null` removes the notes.
+  .extend({ notes: words.nullable() })
   .partial()
   .refine((patch) => Object.keys(patch).length > 0, 'at least one field is required');
 export type EditInspectionRequest = z.infer<typeof editInspectionRequestSchema>;
@@ -134,6 +136,11 @@ export type InspectionNode = z.infer<typeof inspectionNodeSchema>;
 export const inspectionChoicesSchema = z.object({
   /** `false`: the caller does not raise requests, and the lists are empty. */
   canCreate: z.boolean(),
+  /**
+   * The discipline codes to offer: the caller's own where they are limited, else those the
+   * project's appointments name. `null`: nothing limits or names them.
+   */
+  disciplines: z.array(z.string()).nullable(),
   locations: z.array(inspectionNodeSchema),
   workPackages: z.array(inspectionNodeSchema),
 });
@@ -197,6 +204,8 @@ export const inspectionDetailSchema = inspectionSummarySchema.extend({
    * main consultant reads the detail with `false`; the client gets none of the detail.
    */
   isInvolved: z.boolean(),
+  /** The caller is told the status and result only: no words, checklist, booking or history. */
+  isStatusOnly: z.boolean(),
   checklist: z.array(
     z.object({
       itemKey: z.string(),

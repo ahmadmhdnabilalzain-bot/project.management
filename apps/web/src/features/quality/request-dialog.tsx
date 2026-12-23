@@ -14,6 +14,8 @@ export interface RequestValues {
   readonly notes: string;
 }
 
+type RequestBody = Omit<CreateInspectionRequest, 'notes'> & { notes?: string | null };
+
 const EMPTY: RequestValues = {
   disciplineCode: '',
   wbsNodeId: '',
@@ -39,7 +41,7 @@ export function RequestDialog({
   /** `false` once the request has been sent: its place and work package are fixed. */
   readonly canMove?: boolean;
   readonly onClose: () => void;
-  readonly onSave: (body: CreateInspectionRequest) => void;
+  readonly onSave: (body: RequestBody) => void;
 }) {
   const { t, i18n } = useTranslation(['quality', 'document-control']);
   const { path } = useNames();
@@ -62,14 +64,16 @@ export function RequestDialog({
       wbsNodeId,
       locationNodeId,
       noItpReason: noItpReason.trim(),
-      ...(notes.trim() === '' ? {} : { notes: notes.trim() }),
+      // An emptied field of a draft is sent as such, or the old words would stay.
+      ...(notes.trim() === '' ? (initial?.notes ? { notes: null } : {}) : { notes: notes.trim() }),
       lang: i18n.resolvedLanguage === 'ar' ? 'ar' : 'en',
     });
   };
 
   const nodes = (list: InspectionChoices['locations']) =>
     list.map((node) => ({ value: node.id, label: path(node) }));
-  const known = disciplineOf(values.disciplineCode);
+  // The server's codes; without any, the usual spelling of each discipline.
+  const offered = choices.disciplines ?? DISCIPLINES.map((key) => DISCIPLINE_CODES[key][0]);
 
   return (
     <Dialog
@@ -94,10 +98,13 @@ export function RequestDialog({
             value={values.disciplineCode}
             error={missing('disciplineCode')}
             placeholder={t('inspection.choose')}
-            options={DISCIPLINES.map((key) => ({
-              value: known === key ? values.disciplineCode : DISCIPLINE_CODES[key][0],
-              label: t(`document-control:discipline.${key}`),
-            }))}
+            options={offered.map((code) => {
+              const known = disciplineOf(code);
+              return {
+                value: code,
+                label: known ? t(`document-control:discipline.${known}`) : code,
+              };
+            })}
             onChange={set('disciplineCode')}
           />
         )}

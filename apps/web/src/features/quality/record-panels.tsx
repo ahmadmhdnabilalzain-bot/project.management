@@ -1,4 +1,5 @@
 import type { InspectionDetail } from '@pm/contracts';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Card } from '../../components/ui';
 import { useFormatters } from '../../i18n/use-formatters';
@@ -12,6 +13,8 @@ interface Panel {
 interface Acting extends Panel {
   readonly isBusy: boolean;
   readonly onRun: (command: Command) => void;
+  /** Why the last change asked here was refused. */
+  readonly children?: ReactNode;
 }
 
 /** The inspector's words with the result, or the reason, of the current attempt. */
@@ -44,7 +47,7 @@ function Decided({ at, agreedFor }: { readonly at: string; readonly agreedFor: s
 }
 
 /** What has to be done after an approval with comments. */
-export function FollowUps({ record, isBusy, onRun }: Acting) {
+export function FollowUps({ record, isBusy, onRun, children }: Acting) {
   const { t } = useTranslation('quality');
   const format = useFormatters();
   if (record.commentActions.length === 0) return null;
@@ -77,6 +80,7 @@ export function FollowUps({ record, isBusy, onRun }: Acting) {
           </li>
         ))}
       </ul>
+      {children}
     </Card>
   );
 }
@@ -87,6 +91,7 @@ export function BookingCard({
   isBusy,
   onRun,
   onAsk,
+  children,
 }: Acting & { readonly onAsk: (asking: 'propose' | 'request') => void }) {
   const { t } = useTranslation('quality');
   const slotTime = useSlotTime();
@@ -129,6 +134,7 @@ export function BookingCard({
           </Button>
         ))}
       </div>
+      {children}
     </Card>
   );
 }
@@ -145,9 +151,9 @@ export function EarlierAttempts({ record }: Panel) {
             <p className="font-medium">
               <bdi>{attemptRef(record.ref, attempt.attemptNo)}</bdi>
               {' · '}
-              {t(
-                `inspection.outcome.${attempt.outcome === 'returned' ? 'revise_and_resubmit' : attempt.outcome}`,
-              )}
+              {attempt.outcome === 'returned'
+                ? t('inspection.state.returned')
+                : t(`inspection.outcome.${attempt.outcome}`)}
             </p>
             {attempt.comment && (
               <p className="text-sm text-text-muted">

@@ -115,6 +115,10 @@
       "request": "طلب"
     },
     "decidedAt": "صدر القرار {{time}}",
-    "agreedFor": "الموعد المتفق عليه {{time}}"
+    "agreedFor": "الموعد المتفق عليه {{time}}",
+    "saveAnswersFirst": "احفظ إجابات قائمة التحقق أولًا.",
+    "contractorReason": "سبب عدم الانطباق (المقاول):",
+    "inspectorReason": "سبب عدم الانطباق (المفتش):",
+    "inspectorComment": "تعليق المفتش:"
   }
 }

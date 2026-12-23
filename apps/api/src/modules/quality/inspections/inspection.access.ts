@@ -139,3 +139,34 @@ export function reachOf(
     other: at(ANOTHER_DISCIPLINE),
   };
 }
+
+/**
+ * The discipline codes to offer someone who raises a request. A policy limit matches a code
+ * exactly, so a limited caller is offered their own codes; anyone else the codes the project's
+ * appointments use, so that an inspector limited to one can take the request.
+ */
+export function raisableDisciplines(
+  principal: Principal,
+  projectId: string,
+  projectCodes: readonly string[],
+): string[] | null {
+  const raises = (discipline: string): boolean =>
+    [undefined, ...principal.assignments.flatMap((a) => a.locationPrefixes ?? [])].some(
+      (locationPath) =>
+        decide({
+          principal,
+          permission: 'wir:create',
+          resource: {
+            ...anywhereResource(principal, projectId, 'wir:create'),
+            discipline,
+            ...(locationPath === undefined ? {} : { locationPath }),
+          },
+        }).effect === 'allow',
+    );
+  const listed = principal.assignments.flatMap((a) =>
+    a.disciplines === 'all' ? [] : (a.disciplines ?? []),
+  );
+  const isLimited = !raises(ANOTHER_DISCIPLINE);
+  const codes = [...new Set(isLimited ? listed.filter(raises) : projectCodes)].sort();
+  return codes.length === 0 && !isLimited ? null : codes;
+}

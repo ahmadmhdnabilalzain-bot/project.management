@@ -15,6 +15,7 @@ import { useDocumentTitle } from '../../shell/use-document-title';
 import { useProjectId } from '../../shell/use-project-id';
 import { useSignedInUser } from '../auth/session-context';
 import { attemptRef, STATUS_TONE, useNames } from './names';
+import { NodePath } from './node-path';
 import { useCreateInspection, useInspectionChoices, useInspectionList } from './queries';
 import { RequestDialog } from './request-dialog';
 import { useSlotTime } from './slot-time';
@@ -29,7 +30,7 @@ export function InspectionsPage() {
   const user = useSignedInUser();
   const navigate = useNavigate();
   const slotTime = useSlotTime();
-  const { name, path } = useNames();
+  const { name } = useNames();
   const [status, setStatus] = useState<InspectionStatus>();
   const [isCreating, setCreating] = useState(false);
   const list = useInspectionList(user, projectId, status);
@@ -109,10 +110,10 @@ export function InspectionsPage() {
               </div>
               <div className="min-w-0">
                 <p className="break-words">
-                  <bdi>{path(row.location)}</bdi>
+                  <NodePath node={row.location} />
                 </p>
                 <p className="text-sm break-words text-text-muted">
-                  <bdi>{path(row.workPackage)}</bdi>
+                  <NodePath node={row.workPackage} />
                 </p>
               </div>
               <div className="text-sm text-text-muted">
@@ -143,8 +144,8 @@ export function InspectionsPage() {
           onClose={() => {
             setCreating(false);
           }}
-          onSave={(body) => {
-            create.mutate(body, {
+          onSave={({ notes, ...body }) => {
+            create.mutate(typeof notes === 'string' ? { ...body, notes } : body, {
               onSuccess: (id) => {
                 setCreating(false);
                 void openRecord(id);

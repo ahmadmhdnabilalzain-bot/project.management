@@ -1,22 +1,16 @@
-import type { InspectionDetail, InspectionNode } from '@pm/contracts';
+import type { InspectionDetail } from '@pm/contracts';
 import { useParams } from '@tanstack/react-router';
-import { useState, type ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Badge,
-  Button,
-  Dialog,
-  ErrorState,
-  PageHeader,
-  Skeleton,
-  TextArea,
-} from '../../components/ui';
+import { Badge, Button, ErrorState, PageHeader, Skeleton } from '../../components/ui';
 import { useDocumentTitle } from '../../shell/use-document-title';
 import { useProjectId } from '../../shell/use-project-id';
 import { useSignedInUser } from '../auth/session-context';
+import { CancelDialog } from './cancel-dialog';
 import { ChecklistCard } from './checklist-card';
 import { CommandError } from './command-error';
 import { attemptRef, STATUS_TONE, useNames } from './names';
+import { NodePath } from './node-path';
 import {
   useInspection,
   useInspectionChoices,
@@ -65,22 +59,32 @@ function Record({
   const { t } = useTranslation('quality');
   const user = useSignedInUser();
   const slotTime = useSlotTime();
-  const { name, path } = useNames();
+  const { name } = useNames();
   const command = useInspectionCommand(user, projectId, record.id);
   const result = useRecordResult(user, projectId, record.id);
   const choices = useInspectionChoices(user, projectId);
   const [asking, setAsking] = useState<Asking>();
-  const [reason, setReason] = useState('');
+  const [hasUnsavedAnswers, setUnsaved] = useState(false);
+  const noteUnsaved = useCallback((is: boolean) => {
+    setUnsaved(is);
+  }, []);
   const can = (action: InspectionDetail['actions'][number]) => record.actions.includes(action);
-  // The server leaves the requester's words out for whoever is told the status and result only.
-  const readsDetail = record.noItpReason !== null;
+  const readsDetail = !record.isStatusOnly;
   // The server's actions say which side the caller is on.
   const isInspector = record.openStep !== null || can('draftActions') || can('accept');
   const ask = (next: Asking) => {
     command.reset();
     setAsking(next);
   };
+  /** Where a refused change is told: beside what asked for it. */
+  const refused = (...kinds: readonly Command['kind'][]) => {
+    const kind = command.variables?.command.kind;
+    return kind !== undefined && kinds.includes(kind) && asking === undefined ? (
+      <CommandError error={command.error} />
+    ) : null;
+  };
   const run = (next: Command) => {
+    result.reset();
     command.mutate(
       { command: next, rowVersion: record.rowVersion },
       {
@@ -91,7 +95,6 @@ function Record({
     );
   };
   const ref = attemptRef(record.ref, record.attemptNo);
-  const node = (of: InspectionNode) => <bdi>{path(of)}</bdi>;
 
   return (
     <>
@@ -148,11 +151,15 @@ function Record({
           </>
         }
       />
-      {asking === undefined && <CommandError error={command.error ?? result.error} />}
+      {refused('attempt')}
 
       <dl className="mb-6 grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Fact label={t('inspection.place')}>{node(record.location)}</Fact>
-        <Fact label={t('inspection.workPackage')}>{node(record.workPackage)}</Fact>
+        <Fact label={t('inspection.place')}>
+          <NodePath node={record.location} />
+        </Fact>
+        <Fact label={t('inspection.workPackage')}>
+          <NodePath node={record.workPackage} />
+        </Fact>
         <Fact label={t('inspection.contractor')}>
           <bdi>{name(record.ownerName)}</bdi>
         </Fact>
@@ -189,20 +196,31 @@ function Record({
             onSave={(items) => {
               run({ kind: 'checklist', body: { items } });
             }}
-          />
+            onUnsavedChange={noteUnsaved}
+          >
+            {refused('checklist')}
+          </ChecklistCard>
           <div className="flex min-w-0 flex-col gap-4">
             {record.openStep && (
               <ResultForm
                 step={record.openStep}
                 isBusy={result.isPending}
+                hasUnsavedAnswers={hasUnsavedAnswers}
                 onSave={(body, actions) => {
+                  command.reset();
                   result.mutate({ record, body, actions });
                 }}
-              />
+              >
+                <CommandError error={result.error} />
+              </ResultForm>
             )}
             <ResultWords record={record} />
-            <FollowUps record={record} isBusy={command.isPending} onRun={run} />
-            <BookingCard record={record} isBusy={command.isPending} onRun={run} onAsk={ask} />
+            <FollowUps record={record} isBusy={command.isPending} onRun={run}>
+              {refused('done', 'accept')}
+            </FollowUps>
+            <BookingCard record={record} isBusy={command.isPending} onRun={run} onAsk={ask}>
+              {refused('slot')}
+            </BookingCard>
             <EarlierAttempts record={record} />
           </div>
         </div>
@@ -250,43 +268,18 @@ function Record({
           }}
         />
       )}
-      <Dialog
-        isOpen={asking === 'cancel'}
-        onClose={() => {
-          setAsking(undefined);
-        }}
-        title={t('inspection.cancelTitle')}
-        footer={
-          <>
-            <Button
-              variant="secondary"
-              onClick={() => {
-                setAsking(undefined);
-              }}
-            >
-              {t('inspection.close')}
-            </Button>
-            <Button
-              variant="danger"
-              disabled={reason.trim() === '' || command.isPending}
-              onClick={() => {
-                run({ kind: 'cancel', reason: reason.trim() });
-              }}
-            >
-              {t('inspection.cancel')}
-            </Button>
-          </>
-        }
-      >
-        <TextArea
-          label={t('inspection.cancelReason')}
-          value={reason}
-          onChange={(event) => {
-            setReason(event.target.value);
+      {asking === 'cancel' && (
+        <CancelDialog
+          isBusy={command.isPending}
+          error={command.error}
+          onClose={() => {
+            setAsking(undefined);
+          }}
+          onCancel={(reason) => {
+            run({ kind: 'cancel', reason });
           }}
         />
-        <CommandError error={command.error} />
-      </Dialog>
+      )}
     </>
   );
 }

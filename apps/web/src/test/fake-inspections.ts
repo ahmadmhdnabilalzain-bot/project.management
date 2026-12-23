@@ -22,6 +22,7 @@ const CONSULTANT = { nameEn: 'Harbour Consult', nameAr: null };
 
 export const CHOICES: InspectionChoices = {
   canCreate: true,
+  disciplines: ['CIVIL', 'MEP'],
   locations: [PLACE],
   workPackages: [PACKAGE],
 };
@@ -73,6 +74,7 @@ export function inspection(changes: Partial<InspectionDetail> = {}): InspectionD
     lang: 'en',
     result: null,
     isInvolved: true,
+    isStatusOnly: false,
     checklist: checklist('unanswered'),
     slots: [slot('requested'), slot('accepted')],
     commentActions: [],
@@ -94,7 +96,13 @@ export const SEEN_BY = {
       outcomes: ['approved', 'approved_with_comments', 'revise_and_resubmit', 'rejected'],
     },
   }),
-  client: inspection({ isInvolved: false, checklist: [], slots: [], noItpReason: null }),
+  client: inspection({
+    isInvolved: false,
+    isStatusOnly: true,
+    checklist: [],
+    slots: [],
+    noItpReason: null,
+  }),
 };
 
 export const summary = (record: InspectionDetail): InspectionSummary => ({

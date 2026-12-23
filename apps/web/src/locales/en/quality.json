@@ -115,6 +115,10 @@
       "request": "Ask"
     },
     "decidedAt": "Decided {{time}}",
-    "agreedFor": "Agreed for {{time}}"
+    "agreedFor": "Agreed for {{time}}",
+    "saveAnswersFirst": "Save your checklist answers first.",
+    "contractorReason": "Why it does not apply (contractor):",
+    "inspectorReason": "Why it does not apply (inspector):",
+    "inspectorComment": "Inspector’s comment:"
   }
 }

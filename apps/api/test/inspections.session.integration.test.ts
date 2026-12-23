@@ -290,6 +290,7 @@ describe('a work inspection, from draft to result', () => {
     expect(choices.workPackages.map((one) => one.id)).not.toContain(activity);
     expect(await choicesOf(inspector)).toEqual({
       canCreate: false,
+      disciplines: [],
       locations: [],
       workPackages: [],
     });
@@ -334,6 +335,41 @@ describe('a work inspection, from draft to result', () => {
       attemptNo: 2,
       decisions: [{ attemptNo: 1, outcome: 'returned' }],
     });
+  });
+
+  it('offers a limited engineer only their own disciplines, and removes emptied notes', async () => {
+    const limited = await company('main_contractor', 'site_engineer');
+    await run(
+      `update project_member_roles set abac_conditions = '{"disciplines":["MEP"],"locations":"all"}'
+        where project_member_id in (select id from project_members where user_id = $1)`,
+      [limited.userId],
+    );
+    const choicesOf = async (person: Person) =>
+      inspectionChoicesSchema
+        .strict()
+        .parse((await (await as(person)).request('GET', `${BASE}/inspection-choices`)).json());
+    expect((await choicesOf(limited)).disciplines).toEqual(['MEP']);
+    // Whoever is not limited is offered the codes the appointments use.
+    expect((await choicesOf(engineer)).disciplines).toContain('MEP');
+    const body = {
+      wbsNodeId: activity,
+      locationNodeId: place,
+      noItpReason: 'Duct test.',
+      notes: 'Ring first.',
+      lang: 'en',
+    };
+    await ok(
+      send(limited, 'POST', '/inspection-requests', { ...body, disciplineCode: 'mep' }),
+      403,
+    );
+    const made = await send(limited, 'POST', '/inspection-requests', {
+      ...body,
+      disciplineCode: 'MEP',
+    });
+    expect(made.statusCode, made.body).toBe(201);
+    const { id } = made.json<InspectionDetail>();
+    await ok(send(limited, 'PATCH', `/inspection-requests/${id}`, { notes: null }, 1));
+    expect((await read(limited, id)).notes).toBeNull();
   });
 
   it('keeps the actions of an approval with comments open until the inspector accepts them', async () => {

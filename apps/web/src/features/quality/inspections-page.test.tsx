@@ -18,7 +18,9 @@ function server(record: InspectionDetail, rows = [summary(record)], canCreate = 
   const call = vi.fn((route: RouteContract, _options?: unknown) => {
     const answers: Readonly<Record<string, unknown>> = {
       listInspectionRequests: { items: rows, nextCursor: null },
-      getInspectionChoices: canCreate ? CHOICES : { canCreate, locations: [], workPackages: [] },
+      getInspectionChoices: canCreate
+        ? CHOICES
+        : { canCreate, disciplines: [], locations: [], workPackages: [] },
       getInspectionRequest: record,
     };
     return Promise.resolve({ status: 200, data: answers[route.operationId] ?? record });
@@ -53,7 +55,8 @@ describe('the inspection requests', () => {
 
   it('lists_place_company_and_state_in_arabic', async () => {
     await renderApp({ path: LIST, language: 'ar', apiClient: server(inspection()).client });
-    expect(await screen.findByText('B1 · البرج / L05 · الطابق الخامس')).toBeInTheDocument();
+    expect(await screen.findByText('الطابق الخامس')).toBeInTheDocument();
+    expect(screen.getByText('L05')).toHaveAttribute('dir', 'ltr');
     expect(screen.getByText('الخليج للبناء')).toBeInTheDocument();
   });
 
@@ -76,7 +79,7 @@ describe('the inspection requests', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Save draft' }));
     await waitFor(() => {
       expect(sent(call, 'createInspectionRequest')[0]).toMatchObject({
-        body: { disciplineCode: 'structure', noItpReason: 'Pour.', lang: 'en' },
+        body: { disciplineCode: 'MEP', noItpReason: 'Pour.', lang: 'en' },
       });
     });
   });
@@ -162,5 +165,70 @@ describe('a main consultant that does not inspect', () => {
     expect(screen.getByText(/Agreed for/)).toBeInTheDocument();
     expect(screen.queryByRole('radio')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Cancel request' })).not.toBeInTheDocument();
+  });
+});
+
+describe('the review points of the screens', () => {
+  const open = async (record: InspectionDetail) => {
+    const fake = server(record);
+    await renderApp({ path: `${LIST}/inspections/${record.id}`, apiClient: fake.client });
+    return fake;
+  };
+
+  it('tells_nobody_the_inspector_answered_nothing_before_a_result', async () => {
+    await open(SEEN_BY.contractor);
+    expect(await screen.findByRole('heading', { name: 'Checklist' })).toBeInTheDocument();
+    expect(screen.queryByText('Inspector:')).not.toBeInTheDocument();
+  });
+
+  it('labels_the_reasons_and_says_what_happened_to_an_earlier_attempt', async () => {
+    const [first, ...others] = inspection().checklist;
+    await open(
+      inspection({
+        attemptNo: 2,
+        checklist: [
+          ...(first ? [{ ...first, requesterAnswer: 'na', requesterNaReason: 'No drawing.' }] : []),
+          ...others,
+        ] as InspectionDetail['checklist'],
+        decisions: [
+          {
+            attemptNo: 1,
+            outcome: 'returned',
+            comment: 'Incomplete.',
+            at: '2027-01-05T05:30:00.000Z',
+            agreedFor: null,
+          },
+        ],
+      }),
+    );
+    expect(await screen.findByText('Why it does not apply (contractor):')).toBeInTheDocument();
+    expect(screen.getByText(/Sent back/)).toBeInTheDocument();
+    expect(screen.queryByText('Send back as incomplete')).not.toBeInTheDocument();
+  });
+
+  it('records_no_result_over_answers_that_are_not_saved', async () => {
+    const user = userEvent.setup();
+    const { call } = await open(SEEN_BY.consultant);
+    const [yes] = await screen.findAllByRole('radio', { name: 'Yes' });
+    if (!yes) throw new Error('No answer to give.');
+    await user.click(yes);
+    await user.selectOptions(screen.getByLabelText('Result'), 'approved');
+    await user.click(screen.getByRole('button', { name: 'Record result' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Save your checklist answers first.');
+    expect(sent(call, 'decideWorkflowStep')).toHaveLength(0);
+  });
+
+  it('sends_emptied_notes_as_removed', async () => {
+    const user = userEvent.setup();
+    const { call } = await open(
+      inspection({ status: 'draft', notes: 'Ring first.', actions: ['edit', 'move'] }),
+    );
+    await user.click(await screen.findByRole('button', { name: 'Change' }));
+    const dialog = screen.getByRole('dialog');
+    await user.clear(within(dialog).getByLabelText('Notes for the inspector'));
+    await user.click(within(dialog).getByRole('button', { name: 'Save draft' }));
+    await waitFor(() => {
+      expect(sent(call, 'editInspectionRequest')[0]).toMatchObject({ body: { notes: null } });
+    });
   });
 });

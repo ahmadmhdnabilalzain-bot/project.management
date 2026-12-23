@@ -19,7 +19,7 @@ export function useNames() {
   const isArabic = i18n.resolvedLanguage === 'ar';
   const name = (of: { readonly nameEn: string; readonly nameAr: string | null }) =>
     isArabic ? (of.nameAr ?? of.nameEn) : of.nameEn;
-  /** "AR · Architecture / L1 · Slab": what it is part of, then the thing itself. */
+  /** The same as plain words, for a list to choose from. */
   const path = ({ parents, ...node }: InspectionNode) =>
     [...parents, node].map((part) => `${part.code} · ${name(part)}`).join(' / ');
   return { name, path };

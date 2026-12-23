@@ -5,7 +5,7 @@ import {
   type PutCommentActionsRequest,
   type StepDecisionBody,
 } from '@pm/contracts';
-import { useState, type SyntheticEvent } from 'react';
+import { useState, type ReactNode, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Card, Select, TextArea, TextField } from '../../components/ui';
 
@@ -19,10 +19,15 @@ interface Follow {
 export function ResultForm({
   step,
   isBusy,
+  hasUnsavedAnswers,
   onSave,
+  children,
 }: {
   readonly step: NonNullable<InspectionDetail['openStep']>;
   readonly isBusy: boolean;
+  /** A result does not save the checklist, so it waits until the answers are saved. */
+  readonly hasUnsavedAnswers: boolean;
+  readonly children?: ReactNode;
   readonly onSave: (body: StepDecisionBody, actions: PutCommentActionsRequest['actions']) => void;
 }) {
   const { t, i18n } = useTranslation('quality');
@@ -39,6 +44,7 @@ export function ResultForm({
     setTried(true);
     if (outcome === undefined || (needsWords && comment.trim() === '')) return;
     if (needsActions && filled.length === 0) return;
+    if (hasUnsavedAnswers) return;
     const lang = i18n.resolvedLanguage === 'ar' ? 'ar' : 'en';
     onSave(
       { outcome, ...(comment.trim() === '' ? {} : { comment: comment.trim() }) },
@@ -110,6 +116,12 @@ export function ResultForm({
             </Button>
           </fieldset>
         )}
+        {isTried && hasUnsavedAnswers && (
+          <p role="alert" className="font-medium text-attention">
+            {t('inspection.saveAnswersFirst')}
+          </p>
+        )}
+        {children}
         <Button type="submit" disabled={isBusy} className="self-start">
           {t('inspection.saveResult')}
         </Button>
