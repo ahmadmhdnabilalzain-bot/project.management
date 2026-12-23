@@ -39,7 +39,7 @@ The server was **faked**: it answered sign-in, the project and the permissions o
 | 14 | Home of the contractor | "Meeting actions on you: 7" in the tile, "Actions register, yours: 1" in the card under it (the tile counts the company). Also: four tiles only, none for progress, claims or open RFIs | Call the tile "on your company", or count the person. Add tiles for progress, claims and RFIs |
 
 | 15 | All, Arabic: `chat/conversations` | Every message and conversation title of an example chat is English on an Arabic page | Arabic text beside each message, shown by language |
-| 16 | All, Arabic: `materials/samples/*` (finish, sealer, specification title, certificate titles), `communication/transmittals` (document titles), `quality-safety` detail pages (drawing titles), `money/orders` (descriptions) | English words in Arabic pages | `_ar` fields in those files |
+| 16 | All, Arabic: `materials/samples/*` (finish, sealer, specification title, certificate titles), `communication/transmittals` (document titles), `quality-safety` detail pages (drawing titles), `money/orders` (descriptions), `systems/systems/*` (what was offered, e.g. "Smart card without AES") | English words in Arabic pages | `_ar` fields in those files |
 | 17 | All, opened on Sunday 27 December: home and `quality-safety/inspections` | "Workers on site today: 166" and "Inspections asked for, 3 today" on a day nobody works | "Last working day", as the workforce page already says; no inspection today on a Sunday |
 | 18 | Developer: `materials/register` MAT-LH-0052 against `communication/decisions` | The door hardware set is "Approved" and 160 sets are expected, while the developer's choice of its finish (DEC-LH-0001) is overdue | Show it as approved except the finish, or hold the order |
 
@@ -48,6 +48,13 @@ The server was **faked**: it answered sign-in, the project and the permissions o
 - Finding 1: the lobby stone waits for the developer everywhere: not in the store, and "In review" for the contractor.
 - Finding 3: handover and readiness both count 9 of 20 authority requirements.
 - Finding 8: the stages page and the contract give the same handover day (9 October 2027, opened on 23 December).
+
+## Opened on other days
+
+Opened as on 24, 27 and 30 December, no page showed an error, `undefined` or an impossible "days ago". What does show:
+
+- The handover moves with the day of opening and can land on a weekend: 10 October 2027 (a Sunday) on the day of the showing, 24 December. Fix: move it to a working day, as other dates are.
+- On Sunday 27 December the home pages still speak of today (finding 17).
 
 ## What a developer would still ask
 
