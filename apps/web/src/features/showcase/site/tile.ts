@@ -1,4 +1,5 @@
 import { seed, type TileDef } from '../define-tile';
+import { isDayOff } from '../working-days';
 import { dayFrom, uaeToday } from '../seed';
 
 interface Daily {
@@ -59,7 +60,9 @@ export const tiles: readonly TileDef[] = [
       const reported = last.manpower.reduce((total, line) => total + line.count, 0);
       const companies = new Set(last.manpower.map((line) => line.company)).size;
       return {
-        title: { en: 'Workers on site today', ar: 'العمال في الموقع اليوم' },
+        title: isDayOff(uaeToday(), true)
+          ? { en: 'Workers, last working day', ar: 'العمال في آخر يوم عمل' }
+          : { en: 'Workers on site today', ar: 'العمال في الموقع اليوم' },
         value: gate ?? reported,
         second: { value: reported, label: { en: 'in the daily report', ar: 'في التقرير اليومي' } },
         line: {

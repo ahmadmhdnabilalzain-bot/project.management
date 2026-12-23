@@ -2,14 +2,16 @@ import { seed, type TileDef } from '../define-tile';
 import { uaeToday } from '../seed';
 import { isDayOff } from '../working-days';
 import { permitsInForce, siteMinute, type TimedPermit } from './model';
+import { inspectionsOnWorkingDays } from './working-days';
 
 interface Quality {
   readonly provisional_quality_register: {
     readonly inspections: readonly {
       readonly status: string;
+      readonly requested_day: number;
       readonly scheduled_day: number | null;
     }[];
-    readonly existing: readonly { readonly inspection: string }[];
+    readonly existing: readonly { readonly inspection: string; readonly requested_day: number }[];
   };
 }
 interface Operations {
@@ -48,10 +50,12 @@ export const tiles: readonly TileDef[] = [
       if (!data) return undefined;
       // The list counts the records of the operations file that the register details, too.
       const { inspections, existing } = data.provisional_quality_register;
-      const earlier = (operations?.inspections ?? []).filter((one) =>
-        existing.some((each) => each.inspection === one.id),
-      );
-      const open = [...earlier, ...inspections].filter(
+      const earlier = (operations?.inspections ?? []).flatMap((one) => {
+        const detail = existing.find((each) => each.inspection === one.id);
+        return detail ? [{ ...detail, ...one }] : [];
+      });
+      // On the days the list shows them.
+      const open = inspectionsOnWorkingDays([...earlier, ...inspections], uaeToday()).filter(
         (one) => one.status === 'submitted' || one.status === 'scheduled',
       );
       const unbooked = open.filter((one) => one.status === 'submitted').length;
