@@ -235,13 +235,17 @@ function Preview({
         <p>
           <span className="block text-sm text-text-muted">{t('submittals.send.to')}</span>
           <bdi className="font-medium">{to.name}</bdi> · <bdi dir="ltr">{to.email}</bdi>
-          <bdi className="block">{to.subcontractorName}</bdi>
+          <span className="block">
+            <bdi>{to.subcontractorName}</bdi>
+          </span>
         </p>
         <p>
           <bdi className="font-medium">{submittal.ref}</bdi>
           {' · '}
           {t('submittals.revisionNo', { number: submittal.revisionNo })}
-          <bdi className="block">{title}</bdi>
+          <span className="block">
+            <bdi>{title}</bdi>
+          </span>
         </p>
         <ul className="list-disc ps-5">
           {files.map((file) => (
