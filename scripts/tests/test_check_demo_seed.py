@@ -1202,7 +1202,10 @@ class ProgrammeTests(unittest.TestCase):
 
     def test_every_package_has_an_activity(self) -> None:
         def drop(d: dict) -> None:
-            d[PROG]["activities"] = [a for a in d[PROG]["activities"] if a["work_package"] != "wp-external"]
+            gone = {a["id"] for a in d[PROG]["activities"] if a["work_package"] == "wp-external"}
+            d[PROG]["activities"] = [a for a in d[PROG]["activities"] if a["id"] not in gone]
+            for activity in d[PROG]["activities"]:
+                activity["predecessors"] = [p for p in activity["predecessors"] if p["activity"] not in gone]
         self.assertTrue(has(run(drop), "PROV-PROGRAMME", "has no activity"))
 
     def test_a_milestone_activity_finishes_on_the_milestone_day(self) -> None:
