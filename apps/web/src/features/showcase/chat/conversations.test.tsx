@@ -1,5 +1,6 @@
 /** The chat preview in the real app: each company's own conversations, and nothing to type into. */
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { physicalDirectionClasses, seriousViolations } from '../../../test/axe';
 import { TEST_PROJECT } from '../../../test/fake-api';
@@ -65,6 +66,42 @@ describe('the chat preview', () => {
     const record = screen.getByRole('link', { name: /CCTV cameras and network video recorder/ });
     expect(record.getAttribute('href')).toContain('/document-control/submittals?q=');
     expect(await seriousViolations()).toEqual([]);
+  });
+
+  it.each([
+    ['thr-009', /Lobby stone cladding sample/],
+    ['thr-015', /NOC-LH-0011/],
+  ])('names_the_record_of_%s_without_a_link_that_would_find_nothing', async (id, record) => {
+    await renderApp({ path: `${base}/${id}`, projects: DEVELOPER });
+    const main = await screen.findByRole('article');
+
+    expect(within(main).getAllByText(record).length).toBeGreaterThan(0);
+    expect(within(main).queryByRole('link', { name: record })).not.toBeInTheDocument();
+  });
+
+  it('takes_the_focus_to_the_opened_conversation_and_back_on_a_tablet', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(max-width: 1023px)',
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    const user = userEvent.setup();
+    await renderApp({ path: base, projects: CONSULTANT });
+    const row = () => screen.getByRole('link', { name: /CCTV cameras and recorder: comments/ });
+    await list();
+
+    const heading = () =>
+      screen.getByRole('heading', { level: 2, name: /CCTV cameras and recorder/ });
+
+    await user.click(row());
+    await waitFor(() => {
+      expect(heading()).toHaveFocus();
+    });
+    await user.click(screen.getByRole('link', { name: 'All conversations' }));
+    await waitFor(() => {
+      expect(row()).toHaveFocus();
+    });
+    vi.unstubAllGlobals();
   });
 
   it('has_no_field_and_no_button_that_would_send', async () => {

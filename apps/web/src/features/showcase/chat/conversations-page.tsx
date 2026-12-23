@@ -1,6 +1,8 @@
 import { Link } from '@tanstack/react-router';
+import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cx } from '../../../components/ui/class-names';
+import { useMediaQuery } from '../../../components/ui';
 import { ChevronIcon, SheetIcon } from '../../../components/ui/icons';
 import { useFormatters } from '../../../i18n/use-formatters';
 import { useProjectId } from '../../../shell/use-project-id';
@@ -55,6 +57,7 @@ function ConversationList({
                 return (
                   <li key={conversation.id} className="border-b border-divider">
                     <Link
+                      data-conversation={conversation.id}
                       to={showcaseHref(projectId, `chat/conversations/${conversation.id}`)}
                       aria-current={isSelected ? 'page' : undefined}
                       className={cx(
@@ -164,7 +167,7 @@ function ConversationView({
   return (
     <article aria-labelledby="chat-title" className="flex min-h-0 flex-1 flex-col">
       <header className="flex flex-col gap-1 border-b border-divider px-5 py-4">
-        <h2 id="chat-title" className="text-lg font-medium">
+        <h2 id="chat-title" tabIndex={-1} className="text-lg font-medium">
           {title}
         </h2>
         {record && <RecordReference record={record} />}
@@ -191,12 +194,33 @@ function ConversationView({
   );
 }
 
+/** Below this width the list and a conversation take turns, as `lg:` in the classes says. */
+const ONE_AT_A_TIME = '(max-width: 1023px)';
+
+/** What was open last. Each address mounts the page anew, so it is kept outside of it. */
+let lastOpened: string | undefined;
+
+/** The focus follows: to the heading of an opened conversation, and back to its row. */
+function useFocusFollows(recordId: string | undefined) {
+  const takesTurns = useMediaQuery(ONE_AT_A_TIME);
+  useEffect(() => {
+    const from = lastOpened;
+    lastOpened = recordId;
+    if (!takesTurns || from === recordId) return;
+    const target = recordId
+      ? document.getElementById('chat-title')
+      : document.querySelector<HTMLElement>(`[data-conversation="${from ?? ''}"]`);
+    target?.focus();
+  }, [recordId, takesTurns]);
+}
+
 function Page({ recordId }: PageProps) {
   const { t } = useTranslation('showcase-chat');
   const viewer = useViewer();
   const projectId = useProjectId() ?? '';
   const data = useChatData();
-  const conversations = conversationsFor(data.chat, data.parties.personas, viewer?.companyId);
+  const conversations = conversationsFor(data.chat, data.parties, viewer?.companyId, new Date());
+  useFocusFollows(recordId);
   const opened = conversations.find((c) => c.id === recordId);
   // Somebody else's conversation and one that does not exist look the same.
   if (recordId && !opened) return <NotFoundPage />;
@@ -229,7 +253,7 @@ function Page({ recordId }: PageProps) {
                 {t('back')}
               </Link>
             )}
-            {shown && <ConversationView data={data} conversation={shown} />}
+            {shown && <ConversationView key={shown.id} data={data} conversation={shown} />}
           </div>
         </div>
       )}

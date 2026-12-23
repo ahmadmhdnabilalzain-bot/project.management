@@ -41,7 +41,7 @@ const chatSchema = z.object({
 
 const named = z.object({ id: z.string(), name: z.string() });
 const partiesSchema = z.object({
-  companies: z.array(named),
+  companies: z.array(named.extend({ party_type: z.string() })),
   personas: z.array(named.extend({ company: z.string() })),
 });
 
