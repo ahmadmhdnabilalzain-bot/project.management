@@ -140,8 +140,8 @@ describe('the updates of My Work', () => {
 
   it('says_what_a_record_without_a_screen_is_and_offers_no_dead_link', async () => {
     const update = blockerUpdate();
-    // No screen opens a request for information yet.
-    const deepLink = `/projects/${TEST_PROJECT.projectId}/rfis/0190c7a1-0000-7000-8000-0000000000b1`;
+    // No screen opens a permit yet.
+    const deepLink = `/projects/${TEST_PROJECT.projectId}/permit-register/0190c7a1-0000-7000-8000-0000000000b1`;
     await renderApp({
       path: '/my-work',
       updates: fakeUpdates([{ ...update, record: { ...update.record, deepLink } }]),
