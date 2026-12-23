@@ -22,6 +22,11 @@ export interface ReviewSheetMessages {
   readonly result: string;
   readonly reviewedBy: string;
   readonly reviewedOn: string;
+  readonly receivedOn: string;
+  readonly dueOn: string;
+  /** In the place of `reviewedOn` where the day of receipt is printed above it. */
+  readonly answeredOn: string;
+  readonly sendAgainBy: string;
   /** The one word on the drawn stamp. */
   readonly reviewed: string;
   /** Printed in the result frame whatever the code. */
@@ -69,6 +74,10 @@ const en: ReviewSheetMessages = {
   result: 'Review result',
   reviewedBy: 'Reviewed by',
   reviewedOn: 'Date of review',
+  receivedOn: 'Received for review',
+  dueOn: 'Review due',
+  answeredOn: 'Answered',
+  sendAgainBy: 'Send again by',
   reviewed: 'Reviewed',
   disclaimer:
     'This review does not relieve the contractor of its responsibilities under the contract, and does not accept any deviation that was not declared.',
@@ -142,6 +151,10 @@ const ar: ReviewSheetMessages = {
   result: 'نتيجة المراجعة',
   reviewedBy: 'المراجع',
   reviewedOn: 'تاريخ المراجعة',
+  receivedOn: 'تاريخ الاستلام للمراجعة',
+  dueOn: 'موعد المراجعة',
+  answeredOn: 'تاريخ الرد',
+  sendAgainBy: 'يُعاد تقديمه في موعد أقصاه',
   reviewed: 'تمت المراجعة',
   disclaimer:
     'لا تعفي هذه المراجعة المقاول من مسؤولياته بموجب العقد، ولا تعد قبولاً لأي انحراف لم يصرح عنه.',

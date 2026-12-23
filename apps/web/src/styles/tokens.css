@@ -17,6 +17,18 @@
 @theme static {
   --color-*: initial;
 
+  /*
+   * Markup on a sheet. The paper stays white in both themes, so these do not change with the theme.
+   * One colour for each company that marks, readable on white (at least 4.5:1).
+   */
+  --color-paper: #ffffff;
+  --color-markup-1: #1d4ed8;
+  --color-markup-2: #0e7490;
+  --color-markup-3: #15803d;
+  --color-markup-4: #8a5300;
+  --color-markup-5: #2b3a4f;
+  --color-markup-6: #c02617;
+
   /* Surfaces and lines */
   --color-canvas: #f4f6f8;
   --color-surface: #f9fafb;
@@ -73,17 +85,17 @@
 
   /* Charts: six categorical colours in a fixed order (never cycled, never reordered), a
    * five-step sequential ramp from light to dark, and the grid and axis. */
-  --color-chart-1: #0b6b57;
+  --color-chart-1: #2b3a4f;
   --color-chart-2: #c07d0a;
   --color-chart-3: #2f6db5;
   --color-chart-4: #c9583f;
-  --color-chart-5: #2b3a4f;
+  --color-chart-5: #153f93;
   --color-chart-6: #848e9d;
-  --color-chart-seq-1: #aedaca;
-  --color-chart-seq-2: #7cc2aa;
-  --color-chart-seq-3: #46a487;
-  --color-chart-seq-4: #1c876d;
-  --color-chart-seq-5: #095446;
+  --color-chart-seq-1: #c3ccd9;
+  --color-chart-seq-2: #9aa7ba;
+  --color-chart-seq-3: #72819a;
+  --color-chart-seq-4: #4f5e76;
+  --color-chart-seq-5: #2b3a4f;
   --color-chart-grid: #e6e9ed;
   --color-chart-axis: #626770;
 
@@ -189,6 +201,18 @@
  * the light set.
  */
 :root[data-theme='dark'] {
+  /*
+   * Markup on a sheet. The paper stays white in both themes, so these do not change with the theme.
+   * One colour for each company that marks, readable on white (at least 4.5:1).
+   */
+  --color-paper: #ffffff;
+  --color-markup-1: #1d4ed8;
+  --color-markup-2: #0e7490;
+  --color-markup-3: #15803d;
+  --color-markup-4: #8a5300;
+  --color-markup-5: #2b3a4f;
+  --color-markup-6: #c02617;
+
   --color-canvas: #10151c;
   --color-surface: #161c25;
   --color-surface-2: #1d242f;
@@ -238,17 +262,17 @@
   --color-disabled-bg: #272e38;
   --color-disabled-text: #7f8792;
 
-  --color-chart-1: #4fbfa3;
+  --color-chart-1: #e6ebf2;
   --color-chart-2: #e3a63b;
   --color-chart-3: #6fa5e6;
   --color-chart-4: #e07b62;
-  --color-chart-5: #e6ebf2;
+  --color-chart-5: #3be3e3;
   --color-chart-6: #8792a2;
-  --color-chart-seq-1: #1e5a4c;
-  --color-chart-seq-2: #1c876d;
-  --color-chart-seq-3: #46a487;
-  --color-chart-seq-4: #7cc2aa;
-  --color-chart-seq-5: #aedaca;
+  --color-chart-seq-1: #3a475c;
+  --color-chart-seq-2: #56647d;
+  --color-chart-seq-3: #7a879e;
+  --color-chart-seq-4: #a6b1c3;
+  --color-chart-seq-5: #d3dae5;
   --color-chart-grid: #232a34;
   --color-chart-axis: #9299a2;
 

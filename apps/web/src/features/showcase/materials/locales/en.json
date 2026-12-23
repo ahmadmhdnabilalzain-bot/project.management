@@ -47,6 +47,7 @@
     "due_on_site": "Due on site"
   },
   "filter": {
+    "searchHint": "Reference or name",
     "search": "Search",
     "category": "Category",
     "status": "Status",

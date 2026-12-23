@@ -38,7 +38,7 @@ function Swatch({ colour }: { readonly colour: string }) {
       className="w-full rounded-control border border-card-line"
     >
       <rect width="120" height="60" fill={colour} />
-      <path d="M0 45 120 25M0 58 120 38" className="stroke-on-accent" strokeOpacity="0.25" />
+      <path d="M0 45 120 25M0 58 120 38" stroke="white" strokeOpacity="0.25" />
     </svg>
   );
 }

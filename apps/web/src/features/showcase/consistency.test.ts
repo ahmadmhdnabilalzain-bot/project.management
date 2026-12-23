@@ -10,6 +10,7 @@ import approvals from 'demo-seed:08-provisional-approvals.yaml';
 import programme from 'demo-seed:16-provisional-programme.yaml';
 import handover from 'demo-seed:18-provisional-handover.yaml';
 import reports from 'demo-seed:29-provisional-daily-reports.yaml';
+import decisions from 'demo-seed:19-provisional-decisions.yaml';
 import systems from 'demo-seed:31-provisional-systems.yaml';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
@@ -17,11 +18,15 @@ import authorityApprovals from './authority/data/approvals.yaml';
 import authorityInspections from './authority/data/inspections.yaml';
 import { parseApprovals } from './authority/model';
 import { requiredFor } from './authority/rules';
+import deliveries from './materials/data/deliveries.yaml';
 import materials from './materials/data/materials.yaml';
 import { statusOf } from './materials/rules';
+import moneyDeveloper from './money/data/developer.yaml';
+import moneyShared from './money/data/shared.yaml';
 import { resolveSeed } from './seed';
 import workforce from './people/data/summary.json';
 
+const showcaseWords = import.meta.glob('./*/locales/*.json', { eager: true });
 const day = z.number().nullable();
 const text = z.string();
 
@@ -284,7 +289,97 @@ function handoverAgainstAuthority(): string[] {
   return faults;
 }
 
-type Ready = { provisional_handover: { expected_meter: { readiness_bp: number } } };
+interface Ready {
+  provisional_handover: { expected_meter: { readiness_bp: number } };
+}
+
+/** One completion date: the main contract ends on the handover day, and no page moves it. */
+function oneCompletionDate(): string[] {
+  const { handover_day: handoverDay } = z
+    .object({ handover_day: z.number() })
+    .parse((project as { project: unknown }).project);
+  const main = z
+    .object({ contracts: z.array(z.object({ id: text, kind: text, end_day: z.number() })) })
+    .parse(moneyShared)
+    .contracts.filter((each) => each.kind === 'main_contract' && each.id === 'con-main');
+  const moved = Object.entries(showcaseWords).flatMap(([file, words]) =>
+    /completion moves|new completion|ينتقل إنجاز/i.test(JSON.stringify(words)) ? [file] : [],
+  );
+  return [
+    ...(main[0]?.end_day === handoverDay ? [] : ['the main contract does not end at handover']),
+    ...moved.map((file) => `${file} moves the completion date`),
+  ];
+}
+
+/** The contingency is not overspent by the variations. */
+function contingencyHolds(): string[] {
+  const lines = z
+    .object({
+      project_budget: z.array(z.object({ heading: text, budget_aed: z.number() })),
+      variation_prices: z.array(
+        z.object({
+          approved_aed: z.number().nullable(),
+          assessed_aed: z.number().nullable(),
+          quoted_aed: z.number(),
+          variation: text,
+        }),
+      ),
+    })
+    .parse(moneyDeveloper);
+  const statuses = new Map(
+    z
+      .object({ variations: z.array(z.object({ id: text, status: text })) })
+      .parse(moneyShared)
+      .variations.map((each) => [each.id, each.status]),
+  );
+  const asked = lines.variation_prices.reduce((sum, price) => {
+    const status = statuses.get(price.variation);
+    return status === 'rejected'
+      ? sum
+      : sum + (price.approved_aed ?? price.assessed_aed ?? price.quoted_aed);
+  }, 0);
+  const contingency = lines.project_budget.find((each) => each.heading === 'Contingency');
+  return (contingency?.budget_aed ?? 0) >= asked ? [] : ['variations exceed the contingency'];
+}
+
+/** Lifts are needed on one day, and hardware waits while its finish is not chosen. */
+function liftsAndHardware(): string[] {
+  const lead = z
+    .object({ long_lead: z.array(z.object({ id: text, needed_day: z.number() })) })
+    .parse(deliveries)
+    .long_lead.find((each) => each.id === 'll-01');
+  const lifts = z
+    .object({
+      provisional_systems: z.array(
+        z.object({
+          id: text,
+          submissions: z.array(z.object({ required_on_site_day: z.number() })),
+        }),
+      ),
+    })
+    .parse(systems)
+    .provisional_systems.find((each) => each.id === 'sys-lifts');
+  const open = z
+    .object({
+      provisional_decisions: z.object({
+        decisions: z.array(z.object({ ref: text, status: text })),
+      }),
+    })
+    .parse(decisions)
+    .provisional_decisions.decisions.some(
+      (each) => each.ref === 'DEC-LH-0001' && each.status === 'open',
+    );
+  const hardware = z
+    .object({ materials: z.array(z.object({ id: text, open_choice: text.optional() })) })
+    .parse(materials)
+    .materials.find((each) => each.id === 'mat-052');
+  return [
+    ...(lead?.needed_day === lifts?.submissions[0]?.required_on_site_day
+      ? []
+      : ['the lifts are needed on two days']),
+    ...(open === Boolean(hardware?.open_choice) ? [] : ['door hardware and its finish decision']),
+  ];
+}
 
 const KNOWN: readonly string[] = [];
 
@@ -299,6 +394,9 @@ describe('the areas tell one story', () => {
       ...materialSubmittals(),
       ...materialsAgainstSystems(),
       ...handoverAgainstAuthority(),
+      ...oneCompletionDate(),
+      ...contingencyHolds(),
+      ...liftsAndHardware(),
     ]).toEqual(KNOWN);
   });
 });

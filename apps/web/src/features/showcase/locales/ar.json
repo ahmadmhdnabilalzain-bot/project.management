@@ -2,6 +2,7 @@
   "preview": "معاينة",
   "previewHint": "بيانات توضيحية. لا يمكن تعديل شيء هنا بعد.",
   "menu": "أقسام المعاينة",
+  "searchHint": "الرقم أو الاسم",
   "search": "بحث",
   "all": "الكل",
   "optionCount": "{{label}} ({{number}})",

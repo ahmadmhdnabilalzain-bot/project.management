@@ -22,13 +22,19 @@ export function useVisibleEntries(): readonly VisibleEntry[] {
   const projectId = useProjectId();
   // Empty outside the demo build.
   const showcase = useShowcaseEntries();
-  return [...registry.entries(), ...showcase]
+  const visible = [...registry.entries(), ...showcase]
     .sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
     .filter((entry) => isEnabled(entry.moduleId))
     .filter((entry) => entry.requiredPermission === undefined || can(entry.requiredPermission))
     .flatMap((entry): VisibleEntry[] => {
-      if (entry.scope === 'app') return [{ entry, to: entry.to }];
-      if (projectId === undefined || projectId === '') return [];
-      return [{ entry, to: entry.to.replace('$projectId', encodeURIComponent(projectId)) }];
+      const inProject = projectId !== undefined && projectId !== '';
+      if (entry.scope === 'app' && !(inProject && entry.projectTo)) {
+        return [{ entry, to: entry.to }];
+      }
+      if (!inProject) return [];
+      const to = entry.scope === 'app' ? (entry.projectTo ?? entry.to) : entry.to;
+      return [{ entry, to: to.replace('$projectId', encodeURIComponent(projectId)) }];
     });
+  const replaced = new Set(visible.map(({ entry }) => entry.replaces));
+  return visible.filter(({ entry }) => !replaced.has(entry.id));
 }

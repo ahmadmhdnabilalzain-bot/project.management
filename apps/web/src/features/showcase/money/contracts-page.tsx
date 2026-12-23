@@ -55,8 +55,7 @@ function ContractDetail({ contract }: { readonly contract: ContractView }) {
             label: t('defects'),
             value: t('months', { number: format.number(contract.defectsMonths) }),
           },
-          { label: t('daysApproved'), value: format.number(contract.daysApproved) },
-          { label: t('newEnd'), value: format.date(contract.newEnd) },
+          { label: t('daysAsked'), value: format.number(contract.daysAsked) },
         ]}
       />
       {contract.terms ? (

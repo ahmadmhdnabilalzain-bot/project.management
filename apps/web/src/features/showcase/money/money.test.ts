@@ -106,7 +106,7 @@ describe.each(CONTRACTORS)('the sums of $id', ({ id, contract }) => {
 
   it('covers_performance_and_all_risks_to_completion_and_the_defects_period', () => {
     const view = contractViews(viewerOf('developer'), data).find((c) => c.id === contract);
-    const coverUntil = new Date(`${view?.newEnd ?? ''}T00:00:00Z`);
+    const coverUntil = new Date(`${view?.end ?? ''}T00:00:00Z`);
     coverUntil.setUTCFullYear(coverUntil.getUTCFullYear() + 1);
     const covers = mine(data.securities).filter(
       (s) =>
@@ -231,7 +231,7 @@ describe('the_developers_money', () => {
       toSpend: 4_470_000,
       final: 140_672_000,
       underBudget: 2_778_000,
-      contingencyLeft: -472_000,
+      contingencyLeft: 128_000,
     });
     // The same commitments as the budget's own total.
     expect((forecast?.contracts ?? 0) + (forecast?.appointments ?? 0)).toBe(committed);
@@ -240,7 +240,7 @@ describe('the_developers_money', () => {
   it('counts_the_17_days_the_variations_page_counts', () => {
     const days = contractViews(developer, data)
       .filter((c) => c.kind === 'main_contract')
-      .reduce((total, c) => total + c.daysApproved, 0);
+      .reduce((total, c) => total + c.daysAsked, 0);
 
     expect(days).toBe(17);
   });
@@ -258,7 +258,7 @@ describe('the_developers_money', () => {
       damagesCap: 8_400_000,
       vat: 4_261_700,
     });
-    expect(main?.daysApproved).toBe(11);
+    expect(main?.daysAsked).toBe(11);
   });
 
   it('reads_the_price_of_every_variation_on_its_own_contracts (L-086)', async () => {

@@ -10,7 +10,7 @@ import {
   type RouteContract,
   type SubmittalDetail,
 } from '@pm/contracts';
-import { configure, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { ApiClient, CallOptions } from '../../api/client';
@@ -181,9 +181,6 @@ function server({ refused, ...answers }: Answers = {}) {
   });
   return { client: { call } as unknown as ApiClient, call };
 }
-
-// The page is a lazy chunk and asks several routes: on a loaded machine that takes over a second.
-configure({ asyncUtilTimeout: 5000 });
 
 const figure = (name: RegExp) => screen.findByRole('link', { name });
 
@@ -422,6 +419,12 @@ describe('project overview', () => {
     ).toBeInTheDocument();
     const back = screen.getByRole('region', { name: 'Came back to you' });
     expect(within(back).getByRole('link', { name: 'Pump room layout' })).toBeInTheDocument();
+    // What came back is the only thing the head speaks of, and its button leads to it.
+    const head = screen.getByRole('heading', { name: '1 submittal came back to you' });
+    expect(head.parentElement).not.toHaveTextContent(/is late|Nothing is late/);
+    const href = screen.getByRole('link', { name: /See what waits/ }).getAttribute('href') ?? '';
+    const search = new URL(href, 'http://localhost').searchParams;
+    expect([search.get('view'), search.get('state')]).toEqual(['all', 'returned,rejected']);
   });
 
   it('says_how_many_days_are_left', async () => {

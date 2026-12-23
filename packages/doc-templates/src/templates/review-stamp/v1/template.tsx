@@ -12,6 +12,9 @@ const HASH_LINES = /.{16}/g;
 /** An approval that leaves another open: a return or a rejection ends the round. */
 const isOpen = ({ outcome, chain }: ReviewStampModel): boolean =>
   !chain.complete && (outcome === 'approved' || outcome === 'approved_with_comments');
+/** Only a code that returns the submittal has a date to send it again. */
+const resubmitByOf = ({ outcome, resubmitBy }: ReviewStampModel): string | undefined =>
+  outcome === 'revise_and_resubmit' || outcome === 'rejected' ? resubmitBy : undefined;
 const awaitedBy = ({ chain }: ReviewStampModel): string => (chain.complete ? '' : chain.awaiting);
 
 function stripOf(data: ReviewStampModel, locale: DocumentLocale): number {
@@ -20,6 +23,7 @@ function stripOf(data: ReviewStampModel, locale: DocumentLocale): number {
   return stampStripHeight(data.page, {
     condition: isOpen(data) ? `${t.awaiting} ${awaitedBy(data)}` : t.conditions[data.outcome],
     organisation: data.organisation,
+    dated: resubmitByOf(data) !== undefined,
     reviewer: `${data.reviewerName} · ${data.reviewerPosition}`,
     reference: `${t.reference} ${data.reference}`,
     statement:
@@ -63,6 +67,7 @@ export const reviewStampV1 = defineTemplate({
   body: ({ data, locale, format }) => {
     const t = REVIEW_STAMP_MESSAGES[locale];
     const { outcome } = data;
+    const resubmitBy = resubmitByOf(data);
     return (
       <html lang={locale} dir={direction[locale]}>
         <head>
@@ -105,6 +110,11 @@ export const reviewStampV1 = defineTemplate({
                       t.conditions[outcome]
                     )}
                   </p>
+                  {resubmitBy === undefined ? null : (
+                    <p className="again">
+                      {t.sendAgainBy} <strong>{format.longDate(resubmitBy)}</strong>
+                    </p>
+                  )}
                   <div className="who">
                     <div>
                       <p className="caption">{t.reviewedBy}</p>
