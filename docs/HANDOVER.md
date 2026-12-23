@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2026-12-23, 02:43 UTC. The leader is `session_01VEtrwmD8H1mTM4H1yxdRJH`. It audited the whole repository, and **batch A**, the ten fix sessions that followed (L-058), is complete and merged. The next round is running: see Active work. Everything you need is in the repository: this page, `docs/LEDGER.md` (L-001 to L-067), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §30), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9.
+**Last updated:** 2026-12-23, 05:00 UTC. The leader is `session_01MHFn2pmJyvNikjPxyrMQCK`, on a new account. The audit of the whole repository (L-068) is finished; its fixes run beside the interrupted work: see Active work. Everything you need is in the repository: this page, `docs/LEDGER.md` (L-001 to L-068), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §30), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9.
 
 This page lets a fresh Claude account resume with no other context. It follows
 SBAR (Situation, Background, Assessment, Recommendation), the handoff format
@@ -51,7 +51,7 @@ owner is in `docs/CHAT_HISTORY.md`, and older history is in git and the ledger.
 - Phases 2 and 3 (architecture, platform core) are mostly on main.
 - Phases 4 and 5 (the R1 module build) started with wave 0 and wave 1 of `docs/product/r1-build-plan.md`.
 
-### On main (as of the merge of #339)
+### On main (as of the merge of #343 and the first administrator)
 
 - **Specs, upgrades and the sign-off.**
   - Specs 01 to 07 and the v2 party model (`docs/product/PARTIES.md`).
@@ -85,7 +85,7 @@ owner is in `docs/CHAT_HISTORY.md`, and older history is in git and the ledger.
 - **Code: document numbers** (#201, migration 0022): patterns per project and a register of issued numbers.
 - **Code: policy and API description** (#223): `dimensions: 'none'` resolvers are on an allow-list, and every route is described in `apps/api/src/api-routes.ts`.
 - **Code: module switch, web half** (#232), **forms compiler and validator** (#234), and the **managed key store, part 1** (#225).
-- **Code: background services** (#249, replaces #208): the event relay and the worker ship as images, in Helm and compose, and the process's own passwords never reach a log line. Runbook: `docs/runbooks/background-processes.md`.
+- **Code: background services** (#249, replaces #208): the event relay and the worker ship as images and in Helm (no compose file runs the API, the relay or the worker yet), and the process's own passwords never reach a log line. Runbook: `docs/runbooks/background-processes.md`.
 - **Code: notification feed and unread count** (#224), and **workflow timers as private as their instance** (#206, migration 0023).
 - **Code: permissions** (#237, #247): the catalogue follow-up, and each party type narrowed against its class.
 - **Code: one client per installation** (#214, migration 0024): a second tenant stops the processes.
@@ -136,6 +136,9 @@ owner is in `docs/CHAT_HISTORY.md`, and older history is in git and the ledger.
 - **Demo seed of the contracts** (#331): fifteen contracts with parties and values. No route or script calls it yet. The future seed runner must refuse any installation that is not marked a demo. To follow: a test that checks the seeded parties, forms and bases against the design.
 - **Code: seven slices in one pull request** (#337): planned progress (0057), submittals with revisions and review (0058), accepting an invitation by signing in (0059), subcontract tender S-1 (0060), words for copy failures and asking again (0061), the timers of the approval engine as a job of the worker (0062), and three site checklists in the seed. The role script runs again on every installation before this migration: `pm_timer` gets a login, `pm_tender_party` is new.
 - **Code: attendance events** (#339, migration 0063): every swipe becomes an event that the company of the worker reads by name and the company that runs the gate reads without a name. An event that belongs to no company on the project is kept and read by nobody (RULINGS §30).
+- **Code: drawings for a company that joins** (#342): an outbox consumer gives it the published drawings, one drawing per transaction. No notice to the recipient and no screen yet.
+- **Code: the first administrator** (#341, merged through the leader's branch, migration 0064): a command gives an empty installation its company and invites its first administrator. Runbook: `docs/runbooks/first-administrator.md`. Every installation runs the role script again before this migration.
+- **Code: signed list cursors** (#340), used by the progress node list. The attendance list moves to the same signer.
 - **Design: people screens** (#259): My Work, staff documents and attendance, `docs/design/people-web.md`.
 - **Design: site screens** (#221, #239): daily report, inspections, NCR, site registers and the offline conflict screen, with mock-ups.
 - **Code: a published drawing is given to a company that came later** (#335), API only: no screen and no notice to the recipient yet.
@@ -191,16 +194,14 @@ owner is in `docs/CHAT_HISTORY.md`, and older history is in git and the ledger.
 - A CI rerun reuses the old merge ref. After main moves, the PR must merge main and push.
 - `platform/documents/overlay` tests need the program `qpdf`. Without it they fail locally and run only in CI.
 - The governance check keeps ADR numbers contiguous.
-- Cloud containers have no Docker, so Testcontainers tests run only in CI. `turbo` cannot spawn, so run package checks one package at a time.
-- Migrations are numbered in merge order, and the journal `when` must strictly increase (RULINGS §7). Main ends at **0063**. A PR keeps its migration in `apps/api/drizzle/drafts/` and gets its number at the merge with `scripts/renumber_migrations`.
+- **Docker works in cloud containers once it is started by hand:** `dockerd > /tmp/dockerd.log 2>&1 &`, wait 8 seconds. Build the packages first (`pnpm -r --filter './packages/*' run build`), then `npx vitest run test/<file>` in `apps/api` runs the Testcontainers tests. `turbo` cannot spawn, so run package checks one at a time.
+- Plugins ask for a set-up questionnaire when a session starts (Agent Archive, Socratic). Tell every worker to ignore it, or it waits for an answer.
+- Work that is not pushed is lost with its machine. Every worker pushes at least every 30 minutes.
+- Migrations are numbered in merge order, and the journal `when` must strictly increase (RULINGS §7). Main ends at **0064**. A PR keeps its migration in `apps/api/drizzle/drafts/` and gets its number at the merge with `scripts/renumber_migrations`.
 
-### Sessions from the old account (assume unreachable)
+### Sessions from the old accounts
 
-- The old leader's "Leader sweep" scheduled task is spent and disabled, so the old account no longer acts as leader. Its last actions are recorded in each PR's description and in this table.
-
-- The old account's worker sessions are titled "P1 ·", "P3 ·" and "P4 ·", tagged `project.management`.
-- They were told to push their fix round, mark their PR ready on green, and stop. Their PR descriptions record their decisions.
-- If a PR's branch shows no new commit for 30 minutes after its listed fix items, treat its worker as gone. Then dispatch your own worker on the same branch: fetch, apply the fix items in the table below, and push.
+Every session named `session_01VEt...` in this file or in a pull request is out of reach. Their work is what is on GitHub, nothing else.
 
 ## Assessment
 
@@ -279,15 +280,29 @@ No business question is open.
 
 ## Active work
 
-The leader stood still for most of the time from 22:10 to 23:44 UTC (restarts of its machine and an unanswered approval), which is why three updates of this page are missing.
+This page and `docs/CHAT_HISTORY.md` are updated every 30 minutes (L-067).
 
-The owner is asleep since 19:55 UTC on 22 December and wants the build to go on (L-066). This page and `docs/CHAT_HISTORY.md` are updated every 30 minutes (L-067): an hourly scheduled task of the leader's session runs at :43 and books the one at :13. A new leader sets up its own.
+**The audit (L-068) is finished.** Thirteen Sonnet agents read `main` at 70164799, one area each. No fault gives one company the data of another. The findings stay out of this repository until they are fixed (L-008); each fix pull request says what it corrects. If a fix branch below has no pull request and its session is gone, audit that area again.
 
-The sessions below are cloud sessions. Most may push only to the branch they started with, so a new job of the same session often reuses that branch, restarted from main. If a session is unreachable from your account, continue from its branch, its PR description and RULINGS §12.
+| Fix branch | Area | Where it runs |
+| --- | --- | --- |
+| `claude/fix-review-notifications` | Notices of a review step | cloud, `session_01MHFn2syntw1cx1Nr1tfd8R` |
+| `claude/fix-workflow-stuck-steps` | Workflow steps | cloud, `session_01MHFn2sSSjnQCmVQjM1ebaD` |
+| `claude/fix-meeting-series` | Meeting series | cloud, `session_01MHFn2sa9qmkjN8FFSMmrR5` |
+| `claude/fix-event-retention-and-recovery` | Events, jobs, metrics, retention | cloud, `session_01MHFn2pZEweZZjQSvTxUjDV`, waits for a free place: send it one message to start |
+| `claude/fix-draft-files` | Files of drafts, attachments | agent of the leader |
+| `claude/fix-attendance-devices` | Attendance devices | agent of the leader |
+| `claude/fix-numbering-and-calendar` | Number patterns, holidays | agent of the leader |
+| `claude/fix-web-audit` | Web | agent of the leader |
+| `claude/fix-guards-and-keys` | Money guard, person keys, logs | agent of the leader |
+| `claude/fix-operations` | Dependency updates, Helm, operator documents | agent of the leader |
+| `claude/fix-http-and-paging` | Lists, errors, route checks | agent of the leader |
+
+Not started yet, in this order: the workflow tables (integrity rules, after `claude/fix-workflow-stuck-steps`), **P-SCAN** and **P-INSTALL** of the build plan, notices of meetings, clearing and handing on a blocker, scheduled verification of the audit chain.
 
 ### Order of the migration numbers
 
-Main ends at **0063**. The next number is 0064. A numbered migration is named after its slice (`0058_m02_4a`), because its tests look it up by that name.
+Main ends at **0064**. The next number is 0065. A numbered migration is named after its slice (`0058_m02_4a`), because its tests look it up by that name.
 
 How a number is taken, by the worker or by the leader:
 
@@ -315,27 +330,24 @@ Status words:
 
 | PR / branch | Slice | Status | What is left |
 | --- | --- | --- | --- |
-| Attendance, slice B | hand entries, co-signing, hand-over | to do | On a local commit of `session_01VEtrwjZjhiELqqYA4A8yPV`, b2b8d4f1, not pushed; its remarks are in the text of the closed #315. The list cursor moves to the shared signer of M04-3a part 2 (§28). Ticket: `grant_live_reader` shows a consultant the grants of the project, which now carry the time of a swipe; look at it with `docs/design/named-people-privacy.md` section 4. |
-| `claude/nifty-galileo-ulmd49` (leader), replaces #338 | A company that becomes active is given the published drawings, automatically (§29) | MERGE on green | The four findings of the review are corrected and read by the leader: one drawing per transaction, no transaction held open during the run, tests for the guards. No migration. After the merge close #338 with a comment. Then a notice to the recipient, and the screen, which needs `actions` and a read of the companies that lack a revision. |
-| #325 `claude/pc-owner-decisions` | M02-12b, submittal screens | FIX, an agent of the leader since 02:31 | The look is accepted. Joined onto main as the local branch `screens-joined` (f39ef69dc, not on GitHub); its 2,659 tests pass. Being corrected: 1. Blocking: after a refused save, a second save undoes a colleague's change. 2. When a colleague decides first, the typed reason vanishes without a word. 3. No test that work packages stay within their project. 4. "Try again" after a failed upload can add the file twice. 5. A new file link on every change. Then the leader reads those points and merges on green. The story in a real browser runs with `pnpm --filter @pm/api test:browser` (Docker and Chromium, no CI job yet). A bucket that is already set up needs the CORS rule of `infra/storage/cors.template.json` applied again. |
-| M02-4b, submittals after the answer | An agent of the leader, since 01:44, on 1ea2e3059 | being built | New revision of a returned submittal, recall, withdrawal, the drawing number and the canonical copy checked at submit, an expected refusal logged as information. Draft migration M02-4b if it needs one. |
+| `claude/p4-attendance-by-hand` | M10-2a slice B: hand entries, co-signing, review queue | DRAFT, session `session_01MHFn2tf449TScSx6xhrqhH` | Also moves the attendance list to the shared cursor signer (§28) and checks what `grant_live_reader` shows a consultant about the time of a swipe. |
+| Drawings for a company that joins, next | none | to do | A notice to the recipient, and the screen, which needs `actions` and a read of the companies that lack a revision. |
+| #325 `claude/pc-owner-decisions` | M02-12b, submittal screens | FIX, session `session_01MHFn2qqs6Eykhpq9iknZXM` | The accepted look and the corrections of the code review were lost and are made again: 1. Blocking: after a refused save, a second save undoes a colleague's change. 2. When a colleague decides first, the typed reason vanishes without a word. 3. No test that work packages stay within their project. 4. "Try again" after a failed upload can add the file twice. 5. A new file link on every change. The drawing sits beside the decision, and the list says what waits and what is late. A bucket that is already set up needs the CORS rule of `infra/storage/cors.template.json` applied again. |
+| `claude/p4-submittals-after-answer` | M02-4b, submittals after the answer | DRAFT, session `session_01MHFn2qJuksBajxorkUkvid` | New revision of a returned submittal, recall, withdrawal, the drawing number and the canonical copy checked at submit, an expected refusal logged as information. |
 | Submittals, later | none | to do | A due date for the review: 14 calendar days for materials and shop drawings, 7 for method statements (design 02). It reminds and escalates; it never accepts by itself. A returned record in "Waiting for us" of the contractor. An audit entry for each opening of a submittal file, as for drawings. Company names in Arabic. A CI job for the browser story. A route that lists locations, for the picker. Real files behind the demo submittals. |
-| Hand-over of records (`docs/design/party-hand-over.md`) | none | to do, soon | A company that alone holds records cannot be removed (`GR015`). Every company whose workers swipe will be in that position once attendance is on main. Until then: suspend it. |
-| #328 `claude/p4-authority-rules` | M03-4a, route: challenge, step-up, signature and decision in one transaction | built, not committed | Since 01:54 its agent waits for a permission that only the owner can give. The work lies uncommitted on the leader's machine, on dcf948cb8, in the worktree `agent-a460bda75f8a13bb7`: a missing type import in `submittal-signing.http.integration.test.ts`, then the type check, lint and the last tests are left. Then one independent security review. |
-| Invitations, next | `session_01VEtrwn466G23Fyoq83k1cS` or a fresh worker | to do | Step 2 (first administrator command), step 3 (demo logins), the rule for guest companies (§29), a sign-in test against a real Keycloak with a remembered session, a clear message when the invitation page is reloaded. |
-| Tenders, next | `session_01VEtrwoHfgXRMepaaJaHqi6` or a fresh worker | to do | S-2 to S-4, plan in the text of #271. |
-| Planned progress, next | `session_01VEtrwkpZTzDgtmYqjELSG9` or a fresh worker | to do | Parts 2 to 5 of M04-3a, rulings in §28. A `CHECK` on the dates of `planned_curve_override`: `infinity` still answers 500. Baselines locked before 0057 hold no calendar, which the S-curve must allow for. |
-| #332 `claude/pa-db-roles` | M11-2a, documents of people and companies | plan, session `session_01VEtrwkzw4BDa1dwhKXpwui` | Answers in §29: HR and timekeeper become company roles first, as a small slice; the duplicate check comes later with its key; holder and employer are both stored. An independent security review on steps 2 and 4. |
-| Site checklists, next | `session_01VEtrwoQnZvfrc6eiJr8qDR` or a fresh worker | to do | Whatever sets up an installation calls the seeder, after the host organisation has its mark. A safety professional and a native Arabic reader confirm the content before a real site uses it. |
-| Contracts, screens | `session_01VEtrwjne6wgE2cj7GzE5fS` is free | to do | Next for this session: the seed test named above, then the plan of the contract screens. |
-| Meetings, second slice | Who runs a series after its chair, the nightly job, the minutes | paused, session `session_01VEtrwkW8CNZb6ShXjFguDm` | Plan first, when a cloud place is free. |
+| `claude/p4-party-hand-over` | Hand-over of records (`docs/design/party-hand-over.md`) | DRAFT, session `session_01MHFn2sZYNvT2PJpsApao5b` | Until it is on main, a company that alone holds records can be suspended but not removed (`GR015`). |
+| #328 `claude/p4-authority-rules` | M03-4a, route: challenge, step-up, signature and decision in one transaction | DRAFT, session `session_01MHFn2qhb1sJSdGC2upTnba` | The earlier build was lost; the text of the pull request is the plan. Then one independent security review. |
+| First administrator, follow-up | none | to do, with P-INSTALL | When the command adopts an existing company it checks that company's type; a clear refusal for a removed sole administrator; a test for more than one tenant; the runbook says how to correct a mistyped name and to run it interactively. |
+| Invitations, next | a fresh worker | to do | Step 3 (demo logins, and the mark that an installation is a demo), replacing a lost administrator with a notice to the others, a sign-in test against a real Keycloak with a remembered session, a clear message when the invitation page is reloaded. |
+| Tenders, next | a fresh worker | to do | S-2 to S-4, plan in the text of #271. |
+| Planned progress, next | a fresh worker | to do | Parts 3 to 5 of M04-3a (part 2 is #340), rulings in §28. A `CHECK` on the dates of `planned_curve_override`: `infinity` still answers 500. Baselines locked before 0057 hold no calendar, which the S-curve must allow for. |
+| `claude/p4-company-hr-roles` | M11-2a step 0: HR officer and timekeeper as company roles (§29) | DRAFT, session `session_01MHFn2tkoqHjr113cLhBwZi` | Unblocks every staff-document route. |
+| #332 `claude/pa-db-roles` | M11-2a, documents of people and companies | plan | Answers in §29. Steps 1 to 5 follow the company roles; the table of an earlier worker was never pushed. An independent security review on steps 2 and 4. |
+| Site checklists, next | a fresh worker | to do | Whatever sets up an installation calls the seeder, after the host organisation has its mark. A safety professional and a native Arabic reader confirm the content before a real site uses it. |
+| Contracts, screens | a fresh worker | to do | The seed test named above, then the plan of the contract screens. |
+| Meetings, second slice | Who runs a series after its chair, the nightly job, the minutes | to do, a fresh worker | Plan first, when a cloud place is free. |
 | Demo host | none | waits for the owner | The recurring jobs need a paid Render worker: ask the owner when the demo needs it. |
-| Idle sessions | none | no cloud place | `session_01VEtrwmHELibYzHxitvAMdF`, `session_01VEtrwo1qBYCnfUauqx8BGL`, `session_01VEtrwjVCMzr2NeFBti2MSt` (key store follow-ups). Not needed, tell them to stop if they start: `session_01VEtrwnXP9pJPt6oRE3sGp4`, `session_01VEtrwnZpFmHhVQ7CAHtEqg`. |
-| Merged this round | leader | #165, #197, #186, #162, #199, #185, #192, #195, #191, #202, #193, #194, #204, #203, #207, #200, #213, #154, #215, #198, #216, #217, #209, #212, #161, #205, #220, #222, #211, #219, #196, #229, #230, #223, #158, #231, #201, #232, #221, #234, #225, #236, #241, #238, #237, #242, #206, #239, #224, #247, #249, #251, #252, #233, #218, #255, #248, #214, #227, #260, #240, #257, #259, #265, #258, #256, #267, #269, #273, #226, #244, #270, #276, #274, #250, #278, #279, #261, #243, #235, #283, #287, #246, #272, #288, #254, #289, #290, #263, #284, #253, #271, #292, #291, #268, #286, #266, #281, #228, #298, #277, #262, #294, #300, #285, #302, #282, #293, #305, #307, #309 (replaces #295), #311, #312 (replaces #296, #301, #304, #275, #264), #314, #316, #318, #306, #280, #320 (replaces #310, #313, #303, #308), #321, #323, #327 (replaces #299 and #319), #324, #329, #336, #331, #335, #337 (replaces #326, #297, #322, #317, #334, #333, #330), #339 (replaces #315) | Done. #122, #123, #208 and #210 are closed. |
-
-### Fix lists that did not reach their worker
-
-From 22:50 UTC the leader's messages to other sessions waited for an approval click while the owner slept, and each one held the leader up for half an hour. So the leader stopped sending, and its own agents do this work. Since 01:54 on 23 December an agent of the leader can stop at such a question as well. An agent that only reads files does not. A worker or a new leader finds the open lists here; at the moment there is none.
+| Merged this round | leader | #165, #197, #186, #162, #199, #185, #192, #195, #191, #202, #193, #194, #204, #203, #207, #200, #213, #154, #215, #198, #216, #217, #209, #212, #161, #205, #220, #222, #211, #219, #196, #229, #230, #223, #158, #231, #201, #232, #221, #234, #225, #236, #241, #238, #237, #242, #206, #239, #224, #247, #249, #251, #252, #233, #218, #255, #248, #214, #227, #260, #240, #257, #259, #265, #258, #256, #267, #269, #273, #226, #244, #270, #276, #274, #250, #278, #279, #261, #243, #235, #283, #287, #246, #272, #288, #254, #289, #290, #263, #284, #253, #271, #292, #291, #268, #286, #266, #281, #228, #298, #277, #262, #294, #300, #285, #302, #282, #293, #305, #307, #309 (replaces #295), #311, #312 (replaces #296, #301, #304, #275, #264), #314, #316, #318, #306, #280, #320 (replaces #310, #313, #303, #308), #321, #323, #327 (replaces #299 and #319), #324, #329, #336, #331, #335, #337 (replaces #326, #297, #322, #317, #334, #333, #330), #339 (replaces #315), #342 (replaces #338), #340, #343, #341 (through the leader's branch) | Done. #122, #123, #208 and #210 are closed. |
 
 ## How to resume
 

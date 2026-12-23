@@ -358,6 +358,32 @@ This page and the detailed handover are the answer.
 - **Still waiting for the owner:** the permission question of the agent that builds the signing of a
   decision. The owner was asked several times. The second waiting question is gone.
 
+**02:43 to 04:43**: no leader was running. Nothing changed on `main` after 02:55.
+
+**04:43, the owner** (to a new session, on another account): audit the repository line by line, find
+fundamental issues, bugs, upgrades and fixes, and start applying them; continue the work of the
+handover; use as many sub-sessions as possible. In full in the ledger, L-068.
+
+**04:43 to 04:53, the leader** (the owner started the session and has not written since)
+
+- Three pieces of work lived only on the machine of the earlier leader and are lost: the route that
+  signs a decision, the corrections to the submittal screens, and sending a returned submittal
+  again. Fresh sessions build them again. Every worker now pushes at least every 30 minutes.
+- Main is green. Two more pull requests had reached it after the last handover: drawings for a
+  company that joins (#342) and signed list cursors (#340).
+- Twenty workers run: six that build and thirteen that audit, plus a security review of #341.
+
+**04:53 to 05:00, the leader** (the owner has not written since)
+
+- The audit is finished. No fault gives one company the data of another. The findings go to the
+  owner in the chat and into the pull requests that fix them, not into this public repository.
+- Eleven fixes were given out: three to cloud sessions that run, one to a cloud session that waits
+  for a free place, seven to agents of the leader.
+- The command that sets up the first administrator of an installation passed its security review.
+- Two pieces were missing from every plan and are now in the build plan: a real virus scanner
+  (L-064), without which a production installation refuses to start, and the set-up of a new
+  installation up to its first project.
+
 ## Arabic wording that needs a native reader
 
 - "Superseded": the drafts say ملغاة and "ملغى بإصدار أحدث"; the proposal is مُستبدلة.
