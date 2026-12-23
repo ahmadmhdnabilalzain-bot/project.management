@@ -17,6 +17,10 @@ import { BOUNCE_MS, followWidth, settleWidth, type FrameWidth } from './sheet-wi
 const ZOOMS = [1, 1.5, 2, 3, 4] as const;
 const CLOSE_ZOOMS = [...ZOOMS, 6, 8] as const;
 const FALLBACK_WIDTH = 800;
+/** The height of the whole sheet at "fit", within what the window can show. */
+const fixedHeight = (width: number, aspect: number) => ({
+  height: `clamp(20rem, ${String(Math.ceil((width || FALLBACK_WIDTH) / aspect))}px, 70vh)`,
+});
 
 interface SheetViewerProps {
   readonly url: string;
@@ -263,6 +267,11 @@ export function SheetViewer(props: SheetViewerProps) {
           aria-label={label}
           tabIndex={0}
           dir="ltr"
+          // A sheet that is drawn on keeps its frame as it zooms, so the point under the pointer
+          // can stay under it.
+          style={
+            layer && !isExpanded && aspect !== undefined ? fixedHeight(width, aspect) : undefined
+          }
           onKeyDown={onKeyDown}
           // A sheet with something left out must not look like a complete one.
           className={`overflow-auto bg-surface-2 [scrollbar-gutter:stable_both-edges] ${
