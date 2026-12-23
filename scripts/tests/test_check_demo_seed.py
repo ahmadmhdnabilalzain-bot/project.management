@@ -1848,8 +1848,8 @@ class DocumentExchangeTests(unittest.TestCase):
 
     def test_a_transmittal_number_is_well_formed_unique_and_dated_in_order(self) -> None:
         self.broken("transmittals", 0, "unique TMT", ref="TM-1")
-        self.broken("transmittals", 1, "unique TMT", ref="TMT-LH-0001")
-        self.broken("transmittals", 0, "numbers follow the issue date", ref="TMT-LH-0009")
+        self.broken("transmittals", 1, "unique TMT", ref="TMT-LH-0012")
+        self.broken("transmittals", 0, "numbers follow the issue date", ref="TMT-LH-0029")
 
     def test_a_transmittal_goes_between_companies_with_users(self) -> None:
         self.broken("transmittals", 1, "no transmittal to its own sender", to_companies=["mep-palmcool"])

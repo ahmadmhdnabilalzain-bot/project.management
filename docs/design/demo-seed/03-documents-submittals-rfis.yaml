@@ -391,6 +391,15 @@ rfis:
     critical_path: true
     cost_impact: false
     time_impact: true
+    discipline: 'mechanical'
+    place: 'L7 corridor, grid B-3 to B-6'
+    place_ar: 'ممر الطابق 7، المحاور B-3 إلى B-6'
+    drawing: 'doc-arc-rcp-210'
+    subject_ar: 'تعارض ارتفاع السقف مع مجرى التكييف، ممر الطابق 7'
+    question: 'The chilled water duct in the L7 corridor runs 120 mm below the ceiling level shown on ARC-RCP-210 revision D. Lower the ceiling, or reroute the duct?'
+    question_ar: 'مجرى التكييف في ممر الطابق 7 ينخفض 120 مم عن منسوب السقف المبين في ARC-RCP-210 المراجعة D. هل يخفض السقف أم يعاد توجيه المجرى؟'
+    answer: null
+    answer_ar: null
   - id: 'rfi-002'
     number: 'RFI-LH-036'
     subject: 'CCTV camera positions in lift lobbies'
@@ -403,6 +412,15 @@ rfis:
     critical_path: false
     cost_impact: false
     time_impact: false
+    discipline: 'elv'
+    place: 'Lift lobbies, L2 to L9'
+    place_ar: 'ردهات المصاعد، الطوابق 2 إلى 9'
+    drawing: 'doc-elv-cctv-301'
+    subject_ar: 'مواقع كاميرات المراقبة في ردهات المصاعد'
+    question: 'The camera positions on ELV-CC-301 clash with the ceiling light slots in the lift lobbies. Please confirm the positions.'
+    question_ar: 'مواقع الكاميرات في ELV-CC-301 تتعارض مع فتحات الإنارة في ردهات المصاعد. يرجى تأكيد المواقع.'
+    answer: null
+    answer_ar: null
   - id: 'rfi-003'
     number: 'RFI-LH-031'
     subject: 'Fire damper access panel locations'
@@ -415,6 +433,15 @@ rfis:
     critical_path: false
     cost_impact: false
     time_impact: false
+    discipline: 'fire'
+    place: 'Corridor ceiling voids, L2 to L9'
+    place_ar: 'فراغات أسقف الممرات، الطوابق 2 إلى 9'
+    drawing: 'doc-mep-hvac-220'
+    subject_ar: 'مواقع فتحات الوصول لمخمدات الحريق'
+    question: 'Where should the access panels for the fire dampers sit so that they stay clear of the corridor light fittings?'
+    question_ar: 'أين توضع فتحات الوصول لمخمدات الحريق بحيث لا تتعارض مع وحدات إنارة الممر؟'
+    answer: 'Place one 450 x 450 mm panel 300 mm upstream of each damper, on the corridor side nearest the riser. Mark them on the coordination drawing.'
+    answer_ar: 'توضع فتحة 450 × 450 مم على بعد 300 مم قبل كل مخمد، من جهة الممر الأقرب إلى المنور. تبين على رسم التنسيق.'
   - id: 'rfi-004'
     number: 'RFI-LH-017'
     subject: 'Podium slab penetration sizes'
@@ -427,6 +454,15 @@ rfis:
     critical_path: false
     cost_impact: true
     time_impact: false
+    discipline: 'structure'
+    place: 'Podium slab, grid C-2 to E-4'
+    place_ar: 'بلاطة المنصة، المحاور C-2 إلى E-4'
+    drawing: 'doc-str-301'
+    subject_ar: 'مقاسات فتحات العبور في بلاطة المنصة'
+    question: 'Sleeve sizes for the drainage penetrations are not dimensioned on STR-SL-301. Please confirm sizes and edge distances.'
+    question_ar: 'مقاسات أكمام فتحات الصرف غير مبينة في STR-SL-301. يرجى تأكيد المقاسات ومسافات الحواف.'
+    answer: 'Use the sleeve schedule in the revised note on STR-SL-301 revision B. Keep 150 mm clear to any tendon or bar group and add trimmer bars.'
+    answer_ar: 'يعتمد جدول الأكمام في الملاحظة المعدلة على STR-SL-301 المراجعة B. تترك مسافة 150 مم عن أي مجموعة حديد وتضاف أسياخ تقوية.'
   - id: 'rfi-005'
     number: 'RFI-LH-037'
     subject: 'Facade bracket embed tolerance'
@@ -439,6 +475,15 @@ rfis:
     critical_path: false
     cost_impact: false
     time_impact: false
+    discipline: 'facade'
+    place: 'Slab edges, L3 to L10'
+    place_ar: 'حواف البلاطات، الطوابق 3 إلى 10'
+    drawing: 'doc-fac-401'
+    subject_ar: 'تفاوت تثبيت قواعد كتائف الواجهة'
+    question: 'What setting out tolerance applies to the cast-in channels for the curtain wall brackets? Some are 14 mm off line.'
+    question_ar: 'ما هو التفاوت المسموح لمواقع القنوات المدفونة لكتائف الحائط الستائري؟ بعضها منحرف 14 مم.'
+    answer: null
+    answer_ar: null
   - id: 'rfi-006'
     number: 'RFI-LH-033'
     subject: 'Civil defence panel location on L1'
@@ -451,3 +496,516 @@ rfis:
     critical_path: false
     cost_impact: false
     time_impact: false
+    discipline: 'fire'
+    place: 'L1 main entrance lobby'
+    place_ar: 'ردهة المدخل الرئيسي، الطابق 1'
+    drawing: 'doc-arc-ga-101'
+    subject_ar: 'موقع لوحة الدفاع المدني في الطابق الأول'
+    question: 'The fire alarm repeater panel location on L1 differs between the architectural and the services drawings. Which is correct?'
+    question_ar: 'موقع لوحة إعادة إنذار الحريق في الطابق الأول يختلف بين الرسومات المعمارية ورسومات الخدمات. أيهما الصحيح؟'
+    answer: 'Use the architectural position beside the reception desk. The services drawing is to be revised at its next issue.'
+    answer_ar: 'يعتمد الموقع المعماري بجانب مكتب الاستقبال. يعدل رسم الخدمات في إصداره التالي.'
+  - id: 'rfi-007'
+    number: 'RFI-LH-011'
+    subject: 'Dewatering discharge point for the basement excavation'
+    status: 'closed'
+    raised_by: 'u-faris'
+    addressed_company: 'struct-ridgeline'
+    raised_day: -330
+    response_due_day: -323
+    answered_day: -325
+    critical_path: false
+    cost_impact: false
+    time_impact: false
+    discipline: 'civil'
+    place: 'Basement, grid A to B'
+    place_ar: 'القبو، المحاور A إلى B'
+    drawing: 'doc-str-301'
+    subject_ar: 'نقطة تصريف مياه نزح حفر القبو'
+    question: 'The settling tank location on the method drawing falls inside the pile working zone. May it move to the north boundary?'
+    question_ar: 'موقع حوض الترسيب يقع داخل منطقة عمل الخوازيق. هل يمكن نقله إلى الحد الشمالي؟'
+    answer: 'Yes. Move it to the north boundary and keep the outlet and sampling point accessible.'
+    answer_ar: 'نعم. ينقل إلى الحد الشمالي مع إبقاء المخرج ونقطة أخذ العينات متاحين.'
+  - id: 'rfi-008'
+    number: 'RFI-LH-012'
+    subject: 'Pile cap depth under the lift core'
+    status: 'closed'
+    raised_by: 'u-faris'
+    addressed_company: 'struct-ridgeline'
+    raised_day: -318
+    response_due_day: -311
+    answered_day: -311
+    critical_path: true
+    cost_impact: true
+    time_impact: true
+    discipline: 'structure'
+    place: 'Core wall, grid C-3'
+    place_ar: 'جدار القلب، المحور C-3'
+    drawing: null
+    subject_ar: 'عمق قبعة الخوازيق تحت قلب المصعد'
+    question: 'The lift pit is 200 mm deeper than the pile cap section allows. Please advise the revised cap level.'
+    question_ar: 'حفرة المصعد أعمق بمقدار 200 مم مما يسمح به مقطع القبعة. يرجى تحديد المنسوب المعدل.'
+    answer: 'Lower the cap soffit by 250 mm and extend the pile anchorage bars as sketched.'
+    answer_ar: 'يخفض أسفل القبعة 250 مم وتمدد أسياخ تثبيت الخوازيق حسب الرسم التوضيحي.'
+  - id: 'rfi-009'
+    number: 'RFI-LH-013'
+    subject: 'Waterproofing termination at the basement wall head'
+    status: 'closed'
+    raised_by: 'u-dina'
+    addressed_company: 'lead-alder-finch'
+    raised_day: -300
+    response_due_day: -293
+    answered_day: -294
+    critical_path: false
+    cost_impact: false
+    time_impact: false
+    discipline: 'architecture'
+    place: 'Basement walls'
+    place_ar: 'جدران القبو'
+    drawing: null
+    subject_ar: 'نهاية العزل المائي أعلى جدار القبو'
+    question: 'The termination height of the membrane above ground level is not shown. Please confirm.'
+    question_ar: 'ارتفاع نهاية غشاء العزل فوق منسوب الأرض غير مبين. يرجى التأكيد.'
+    answer: 'Terminate 300 mm above finished ground with a termination bar and sealant.'
+    answer_ar: 'ينتهي على ارتفاع 300 مم فوق منسوب الأرض النهائي بشريط تثبيت ومادة سد.'
+  - id: 'rfi-010'
+    number: 'RFI-LH-014'
+    subject: 'Earthing pit positions around the transformer room'
+    status: 'closed'
+    raised_by: 'u-reema'
+    addressed_company: 'mepc-cobalt-grove'
+    raised_day: -285
+    response_due_day: -278
+    answered_day: -277
+    critical_path: false
+    cost_impact: false
+    time_impact: false
+    discipline: 'electrical'
+    place: 'Basement substation room'
+    place_ar: 'غرفة المحولات في القبو'
+    drawing: null
+    subject_ar: 'مواقع حفر التأريض حول غرفة المحول'
+    question: 'Two earthing pits fall under the ramp. Please confirm alternative positions.'
+    question_ar: 'حفرتا تأريض تقعان تحت المنحدر. يرجى تأكيد مواقع بديلة.'
+    answer: 'Move both pits 2 m east, outside the ramp footprint, and record the measured resistance.'
+    answer_ar: 'تنقل الحفرتان مترين شرقا خارج مسقط المنحدر وتسجل المقاومة المقاسة.'
+  - id: 'rfi-011'
+    number: 'RFI-LH-015'
+    subject: 'Car park ramp gradient at the transition'
+    status: 'closed'
+    raised_by: 'u-faris'
+    addressed_company: 'lead-alder-finch'
+    raised_day: -262
+    response_due_day: -255
+    answered_day: -254
+    critical_path: false
+    cost_impact: false
+    time_impact: false
+    discipline: 'architecture'
+    place: 'Podium car park, L0'
+    place_ar: 'مواقف المنصة، الطابق الأرضي'
+    drawing: 'doc-arc-ga-101'
+    subject_ar: 'ميل منحدر المواقف عند منطقة الانتقال'
+    question: 'The ramp transition length is shorter than the usual allowance for low vehicles. Please confirm the profile.'
+    question_ar: 'طول انتقال المنحدر أقصر من المعتاد للسيارات المنخفضة. يرجى تأكيد المقطع.'
+    answer: 'Lengthen the transition to 3.6 m at half gradient at both ends.'
+    answer_ar: 'يزاد طول الانتقال إلى 3.6 م بنصف الميل عند الطرفين.'
+  - id: 'rfi-012'
+    number: 'RFI-LH-016'
+    subject: 'Puddle flange positions on the roof water tank'
+    status: 'closed'
+    raised_by: 'u-priya'
+    addressed_company: 'mepc-cobalt-grove'
+    raised_day: -240
+    response_due_day: -233
+    answered_day: -231
+    critical_path: false
+    cost_impact: false
+    time_impact: false
+    discipline: 'plumbing'
+    place: 'Water tank room, roof'
+    place_ar: 'غرفة خزان المياه، السطح'
+    drawing: 'doc-str-501'
+    subject_ar: 'مواقع الفلنجات المدفونة في خزان مياه السطح'
+    question: 'Please confirm puddle flange levels before the tank walls are poured.'
+    question_ar: 'يرجى تأكيد مناسيب الفلنجات قبل صب جدران الخزان.'
+    answer: 'Levels confirmed on the marked section. Cast all flanges before the pour and do not core afterwards.'
+    answer_ar: 'المناسيب مؤكدة على المقطع المعلم. تثبت جميع الفلنجات قبل الصب ولا يثقب لاحقا.'
+  - id: 'rfi-013'
+    number: 'RFI-LH-018'
+    subject: 'Congested reinforcement at the transfer beam'
+    status: 'closed'
+    raised_by: 'u-dina'
+    addressed_company: 'struct-ridgeline'
+    raised_day: -196
+    response_due_day: -189
+    answered_day: -189
+    critical_path: true
+    cost_impact: true
+    time_impact: false
+    discipline: 'structure'
+    place: 'L1 transfer slab, grid D-4'
+    place_ar: 'بلاطة النقل في الطابق 1، المحور D-4'
+    drawing: 'doc-str-301'
+    subject_ar: 'تزاحم حديد التسليح عند كمرة النقل'
+    question: 'Bar spacing at the transfer beam leaves no room for the vibrator. May bars be bundled?'
+    question_ar: 'تباعد الأسياخ عند كمرة النقل لا يسمح بمرور الهزاز. هل يمكن تجميعها؟'
+    answer: 'Bundle in pairs in the bottom layer only, and use a 10 mm aggregate mix for this pour.'
+    answer_ar: 'تجمع أزواجا في الطبقة السفلية فقط ويستعمل خرسانة بركام 10 مم لهذه الصبة.'
+  - id: 'rfi-014'
+    number: 'RFI-LH-019'
+    subject: 'Busbar riser opening sizes'
+    status: 'closed'
+    raised_by: 'u-tomas'
+    addressed_company: 'mepc-cobalt-grove'
+    raised_day: -180
+    response_due_day: -173
+    answered_day: -172
+    critical_path: false
+    cost_impact: false
+    time_impact: false
+    discipline: 'electrical'
+    place: 'Electrical riser, L1 to L10'
+    place_ar: 'المنور الكهربائي، الطوابق 1 إلى 10'
+    drawing: null
+    subject_ar: 'مقاسات فتحات منور القضبان الناقلة'
+    question: 'The busbar supplier needs 600 x 300 mm openings, the slab drawing shows 450 x 250 mm.'
+    question_ar: 'مورد القضبان الناقلة يحتاج فتحات 600 × 300 مم والرسم يبين 450 × 250 مم.'
+    answer: 'Enlarge to 600 x 300 mm with trimmer bars as detailed. Firestop after installation.'
+    answer_ar: 'توسع الفتحات إلى 600 × 300 مم مع أسياخ تقوية حسب التفصيلة، ثم تعزل ضد الحريق بعد التركيب.'
+  - id: 'rfi-015'
+    number: 'RFI-LH-020'
+    subject: 'Balcony door threshold height'
+    status: 'closed'
+    raised_by: 'u-faris'
+    addressed_company: 'lead-alder-finch'
+    raised_day: -161
+    response_due_day: -154
+    answered_day: -153
+    critical_path: false
+    cost_impact: false
+    time_impact: false
+    discipline: 'architecture'
+    place: 'Typical apartments, L2 to L9'
+    place_ar: 'الشقق المتكررة، الطوابق 2 إلى 9'
+    drawing: 'doc-arc-ga-101'
+    subject_ar: 'ارتفاع عتبة باب الشرفة'
+    question: 'The threshold shown gives no step for water. Please confirm the finished levels inside and out.'
+    question_ar: 'العتبة المبينة لا تترك فرقا يمنع دخول الماء. يرجى تأكيد المناسيب النهائية.'
+    answer: 'Keep the balcony 40 mm below the room and add a recessed drain channel at the door.'
+    answer_ar: 'تبقى الشرفة أخفض من الغرفة بمقدار 40 مم مع قناة تصريف غائرة عند الباب.'
+  - id: 'rfi-016'
+    number: 'RFI-LH-021'
+    subject: 'Fresh air duct size in the corridors'
+    status: 'closed'
+    raised_by: 'u-reema'
+    addressed_company: 'mepc-cobalt-grove'
+    raised_day: -143
+    response_due_day: -136
+    answered_day: -134
+    critical_path: false
+    cost_impact: false
+    time_impact: false
+    discipline: 'mechanical'
+    place: 'Corridors, L2 to L9'
+    place_ar: 'الممرات، الطوابق 2 إلى 9'
+    drawing: 'doc-mep-hvac-220'
+    subject_ar: 'مقاس مجرى الهواء النقي في الممرات'
+    question: 'The schedule and the layout give different duct sizes. Which applies?'
+    question_ar: 'الجدول والمخطط يعطيان مقاسين مختلفين للمجرى. أيهما المعتمد؟'
+    answer: 'Use the layout size, 400 x 200 mm. The schedule is corrected in the next issue.'
+    answer_ar: 'يعتمد مقاس المخطط 400 × 200 مم، ويصحح الجدول في الإصدار التالي.'
+  - id: 'rfi-017'
+    number: 'RFI-LH-022'
+    subject: 'Curtain wall to blockwork junction'
+    status: 'closed'
+    raised_by: 'u-dina'
+    addressed_company: 'lead-alder-finch'
+    raised_day: -120
+    response_due_day: -113
+    answered_day: -108
+    critical_path: false
+    cost_impact: false
+    time_impact: true
+    discipline: 'facade'
+    place: 'North elevation, L3'
+    place_ar: 'الواجهة الشمالية، الطابق 3'
+    drawing: 'doc-fac-401'
+    subject_ar: 'وصلة الحائط الستائري مع جدار الطابوق'
+    question: 'No closure detail is shown where the curtain wall meets the blockwork return.'
+    question_ar: 'لا توجد تفصيلة إغلاق عند التقاء الحائط الستائري بعودة جدار الطابوق.'
+    answer: 'Use the aluminium closer with mineral wool and a fire rated seal as sketched.'
+    answer_ar: 'تستعمل قطعة ألمنيوم مع صوف صخري ومادة سد مقاومة للحريق حسب الرسم.'
+  - id: 'rfi-018'
+    number: 'RFI-LH-023'
+    subject: 'Floor trap position in type A bathrooms'
+    status: 'closed'
+    raised_by: 'u-priya'
+    addressed_company: 'lead-alder-finch'
+    raised_day: -101
+    response_due_day: -94
+    answered_day: -92
+    critical_path: false
+    cost_impact: false
+    time_impact: false
+    discipline: 'plumbing'
+    place: 'Bathrooms, type A apartments'
+    place_ar: 'الحمامات، شقق النوع A'
+    drawing: 'doc-arc-sd-501'
+    subject_ar: 'موقع مصيدة الأرضية في حمامات النوع A'
+    question: 'The floor trap falls under the vanity unit. May it move 300 mm towards the shower?'
+    question_ar: 'مصيدة الأرضية تقع أسفل وحدة المغسلة. هل يمكن نقلها 300 مم نحو الدش؟'
+    answer: 'Yes, move it and keep the tile falls towards the trap.'
+    answer_ar: 'نعم، تنقل مع المحافظة على ميول البلاط نحو المصيدة.'
+  - id: 'rfi-019'
+    number: 'RFI-LH-024'
+    subject: 'Additional chiller plinth loads on the roof slab'
+    status: 'closed'
+    raised_by: 'u-faris'
+    addressed_company: 'struct-ridgeline'
+    raised_day: -84
+    response_due_day: -77
+    answered_day: -70
+    critical_path: true
+    cost_impact: true
+    time_impact: true
+    discipline: 'structure'
+    place: 'Roof, grid B-2'
+    place_ar: 'السطح، المحور B-2'
+    drawing: 'doc-str-501'
+    subject_ar: 'أحمال إضافية لقاعدة المبرد على بلاطة السطح'
+    question: 'The selected chiller is 11 percent heavier than the design load. Is the roof slab adequate?'
+    question_ar: 'المبرد المختار أثقل بنسبة 11 بالمئة من حمل التصميم. هل بلاطة السطح كافية؟'
+    answer: 'Adequate with a spreader plinth across two beams. Revised plinth details follow.'
+    answer_ar: 'كافية مع قاعدة موزعة على كمرتين. تفاصيل القاعدة المعدلة تلحق.'
+  - id: 'rfi-020'
+    number: 'RFI-LH-025'
+    subject: 'Stone joint setting out in the lobbies'
+    status: 'closed'
+    raised_by: 'u-dina'
+    addressed_company: 'lead-alder-finch'
+    raised_day: -66
+    response_due_day: -59
+    answered_day: -57
+    critical_path: false
+    cost_impact: false
+    time_impact: false
+    discipline: 'architecture'
+    place: 'Lift lobbies'
+    place_ar: 'ردهات المصاعد'
+    drawing: null
+    subject_ar: 'توزيع فواصل الحجر في ردهات المصاعد'
+    question: 'The stone module does not fit the lobby width. Where should cut pieces sit?'
+    question_ar: 'وحدة الحجر لا تتناسب مع عرض الردهة. أين توضع القطع المقصوصة؟'
+    answer: 'Centre the joints on the lift doors and take equal cuts at both side walls.'
+    answer_ar: 'توسط الفواصل على أبواب المصاعد وتوزع القطع المقصوصة بالتساوي على الجدارين.'
+  - id: 'rfi-021'
+    number: 'RFI-LH-026'
+    subject: 'Sprinkler heads under the stair flights'
+    status: 'closed'
+    raised_by: 'u-tomas'
+    addressed_company: 'mepc-cobalt-grove'
+    raised_day: -48
+    response_due_day: -41
+    answered_day: -36
+    critical_path: false
+    cost_impact: false
+    time_impact: false
+    discipline: 'fire'
+    place: 'Staircases'
+    place_ar: 'السلالم'
+    drawing: null
+    subject_ar: 'رؤوس المرشات أسفل قلبات السلالم'
+    question: 'Are sprinkler heads needed under the lowest flight where the space is used for cleaning stores?'
+    question_ar: 'هل يلزم رأس مرش أسفل القلبة السفلية حيث تستعمل لتخزين أدوات التنظيف؟'
+    answer: 'Yes, add one head and show it on the layout. Submit for approval with the next revision.'
+    answer_ar: 'نعم، يضاف رأس ويبين على المخطط ويقدم للاعتماد مع المراجعة التالية.'
+  - id: 'rfi-022'
+    number: 'RFI-LH-027'
+    subject: 'Parapet starter bar lap length'
+    status: 'closed'
+    raised_by: 'u-faris'
+    addressed_company: 'struct-ridgeline'
+    raised_day: -33
+    response_due_day: -26
+    answered_day: -25
+    critical_path: false
+    cost_impact: false
+    time_impact: false
+    discipline: 'structure'
+    place: 'Parapet, roof'
+    place_ar: 'السترة العلوية، السطح'
+    drawing: 'doc-str-501'
+    subject_ar: 'طول تراكب أسياخ بداية السترة'
+    question: 'Please confirm the lap length for the parapet starter bars.'
+    question_ar: 'يرجى تأكيد طول تراكب أسياخ بداية السترة.'
+    answer: 'Use 50 bar diameters, staggered between adjacent bars.'
+    answer_ar: 'يعتمد 50 قطرا مع تخالف الوصلات بين الأسياخ المتجاورة.'
+  - id: 'rfi-023'
+    number: 'RFI-LH-028'
+    subject: 'Socket height behind the kitchen counter'
+    status: 'answered'
+    raised_by: 'u-priya'
+    addressed_company: 'mepc-cobalt-grove'
+    raised_day: -24
+    response_due_day: -17
+    answered_day: -18
+    critical_path: false
+    cost_impact: false
+    time_impact: false
+    discipline: 'electrical'
+    place: 'Apartments, L4 to L9'
+    place_ar: 'الشقق، الطوابق 4 إلى 9'
+    drawing: null
+    subject_ar: 'ارتفاع المقابس خلف سطح المطبخ'
+    question: 'The electrical layout does not give socket heights above the kitchen counter.'
+    question_ar: 'مخطط الكهرباء لا يحدد ارتفاع المقابس فوق سطح المطبخ.'
+    answer: '1100 mm to centre above finished floor, 150 mm clear of the sink edge.'
+    answer_ar: '1100 مم إلى المركز فوق منسوب الأرض النهائي مع 150 مم بعيدا عن حافة الحوض.'
+  - id: 'rfi-024'
+    number: 'RFI-LH-030'
+    subject: 'Chilled water pipe support spacing on the roof'
+    status: 'open'
+    raised_by: 'u-dina'
+    addressed_company: 'mepc-cobalt-grove'
+    raised_day: -16
+    response_due_day: -9
+    answered_day: null
+    critical_path: false
+    cost_impact: false
+    time_impact: true
+    discipline: 'mechanical'
+    place: 'Roof plant area'
+    place_ar: 'منطقة معدات السطح'
+    drawing: 'doc-str-501'
+    subject_ar: 'تباعد دعامات أنابيب المياه المبردة على السطح'
+    question: 'The roof slab drawing does not allow drilled anchors at the spacing the pipe supports need. Please advise.'
+    question_ar: 'رسم بلاطة السطح لا يسمح بمثبتات محفورة بالتباعد المطلوب لدعامات الأنابيب. يرجى الإفادة.'
+    answer: null
+    answer_ar: null
+  - id: 'rfi-025'
+    number: 'RFI-LH-032'
+    subject: 'Door frame reveal depth on L8'
+    status: 'answered'
+    raised_by: 'u-faris'
+    addressed_company: 'lead-alder-finch'
+    raised_day: -13
+    response_due_day: -6
+    answered_day: -7
+    critical_path: false
+    cost_impact: false
+    time_impact: false
+    discipline: 'architecture'
+    place: 'L8 apartment doors'
+    place_ar: 'أبواب شقق الطابق 8'
+    drawing: 'doc-arc-ga-101'
+    subject_ar: 'عمق حلق الباب في الطابق 8'
+    question: 'Blockwork is 200 mm but the frames are made for 150 mm walls. How should the reveal be finished?'
+    question_ar: 'سماكة الطابوق 200 مم بينما الحلوق مصنعة لجدار 150 مم. كيف تشطب الفتحة؟'
+    answer: 'Order 200 mm frames for L8 and above. Do not pack out 150 mm frames.'
+    answer_ar: 'تطلب حلوق 200 مم للطابق 8 وما فوق، ولا تملأ حلوق 150 مم.'
+  - id: 'rfi-026'
+    number: 'RFI-LH-034'
+    subject: 'Cooling load for the main telecom room'
+    status: 'open'
+    raised_by: 'u-tomas'
+    addressed_company: 'mepc-cobalt-grove'
+    raised_day: -10
+    response_due_day: -3
+    answered_day: null
+    critical_path: true
+    cost_impact: false
+    time_impact: true
+    discipline: 'elv'
+    place: 'Main telecom room, L0'
+    place_ar: 'غرفة أنظمة الاتصال الرئيسية، الأرضي'
+    drawing: null
+    subject_ar: 'حمل التبريد لغرفة أنظمة الاتصال الرئيسية'
+    question: 'The rack heat load has grown with the CCTV recorders. Is the split unit still sufficient?'
+    question_ar: 'ازداد الحمل الحراري للخزائن مع مسجلات المراقبة. هل ما زالت وحدة التكييف كافية؟'
+    answer: null
+    answer_ar: null
+  - id: 'rfi-027'
+    number: 'RFI-LH-035'
+    subject: 'Fire rated duct wrap at corridor crossings'
+    status: 'answered'
+    raised_by: 'u-priya'
+    addressed_company: 'lead-alder-finch'
+    raised_day: -7
+    response_due_day: 0
+    answered_day: -2
+    critical_path: false
+    cost_impact: false
+    time_impact: false
+    discipline: 'mechanical'
+    place: 'Ceiling voids, L7'
+    place_ar: 'فراغات سقف الطابق 7'
+    drawing: 'doc-mep-hvac-220'
+    subject_ar: 'تغليف مقاوم للحريق للمجاري عند عبور الممرات'
+    question: 'Is the duct wrap required where the duct crosses the escape corridor above the fire rated ceiling?'
+    question_ar: 'هل يلزم تغليف المجرى عند عبوره ممر الهروب فوق السقف المقاوم للحريق؟'
+    answer: 'Yes, wrap the full crossing plus 300 mm each side.'
+    answer_ar: 'نعم، يغلف طول العبور كاملا مع 300 مم من كل جانب.'
+  - id: 'rfi-028'
+    number: 'RFI-LH-038'
+    subject: 'Canopy drainage outlet position'
+    status: 'open'
+    raised_by: 'u-faris'
+    addressed_company: 'lead-alder-finch'
+    raised_day: -2
+    response_due_day: 5
+    answered_day: null
+    critical_path: false
+    cost_impact: false
+    time_impact: false
+    discipline: 'architecture'
+    place: 'Entrance canopy'
+    place_ar: 'مظلة المدخل'
+    drawing: null
+    subject_ar: 'موقع مخرج تصريف مظلة المدخل'
+    question: 'The canopy outlet clashes with the signage bracket. Please confirm the side for the downpipe.'
+    question_ar: 'مخرج المظلة يتعارض مع حامل اللوحة. يرجى تحديد جهة أنبوب التصريف.'
+    answer: null
+    answer_ar: null
+  - id: 'rfi-029'
+    number: 'RFI-LH-039'
+    subject: 'Access route for the facade unit delivery'
+    status: 'open'
+    raised_by: 'u-dina'
+    addressed_company: 'sup-keystone'
+    raised_day: -1
+    response_due_day: 6
+    answered_day: null
+    critical_path: false
+    cost_impact: false
+    time_impact: false
+    discipline: 'civil'
+    place: 'Site, east boundary'
+    place_ar: 'الموقع، الحد الشرقي'
+    drawing: null
+    subject_ar: 'مسار دخول شاحنة وحدات الواجهة'
+    question: 'May the east gate be used for the long facade unit delivery, with a banksman and a temporary road plate?'
+    question_ar: 'هل يمكن استعمال البوابة الشرقية لشاحنة وحدات الواجهة الطويلة مع مرشد حركة وصفيحة مؤقتة؟'
+    answer: null
+    answer_ar: null
+  - id: 'rfi-030'
+    number: 'RFI-LH-040'
+    subject: 'Working clearance in front of the main LV panel'
+    status: 'open'
+    raised_by: 'u-priya'
+    addressed_company: 'mepc-cobalt-grove'
+    raised_day: 0
+    response_due_day: 7
+    answered_day: null
+    critical_path: false
+    cost_impact: false
+    time_impact: false
+    discipline: 'electrical'
+    place: 'LV room, basement'
+    place_ar: 'غرفة الجهد المنخفض، القبو'
+    drawing: null
+    subject_ar: 'الخلوص أمام لوحة التوزيع الرئيسية'
+    question: 'The cable tray reduces the clearance in front of the main panel to 900 mm. Please confirm the minimum.'
+    question_ar: 'حامل الكابلات يقلل الخلوص أمام اللوحة إلى 900 مم. يرجى تأكيد الحد الأدنى.'
+    answer: null
+    answer_ar: null
