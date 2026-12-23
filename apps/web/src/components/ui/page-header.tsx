@@ -44,8 +44,8 @@ export function PageHeader({
                     {item.label}
                   </Link>
                 ) : (
-                  <span aria-current="page">
-                    <bdi>{item.label}</bdi>
+                  <span aria-current="page" dir="auto">
+                    {item.label}
                   </span>
                 )}
               </li>
