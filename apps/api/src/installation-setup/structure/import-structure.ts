@@ -348,11 +348,17 @@ async function apply(tx: TenantTransaction, project: Project, plan: Plan) {
     }
   }
 
+  // The table takes no write from the runtime role: the function checks and makes the change.
+  const setCompany = (nodeId: string, organisationId: string | null) =>
+    tx.execute(
+      sql`select installation_set_work_package_company(${nodeId}, ${organisationId}, ${project.actorUserId})`,
+    );
+
   // A node that now has something under it is no longer measured by itself. None has progress.
   const leaves = new Set(plan.leaves);
   for (const [key, node] of plan.trees.wbs.byKey) {
     if (leaves.has(key) || !plan.configs.has(node.id) || plan.measured.has(node.id)) continue;
-    await tx.delete(wbsProgressConfig).where(eq(wbsProgressConfig.wbsNodeId, node.id));
+    await setCompany(node.id, null);
     changes.push({
       action: 'work_package.company_removed',
       recordType: 'wbs_node',
@@ -363,21 +369,7 @@ async function apply(tx: TenantTransaction, project: Project, plan: Plan) {
   for (const [key, { organisationId }] of plan.responsible) {
     const nodeId = ids.get(`wbs:${key}`);
     if (nodeId === undefined || plan.configs.get(nodeId) === organisationId) continue;
-    if (plan.configs.has(nodeId)) {
-      await tx
-        .update(wbsProgressConfig)
-        .set({ responsibleOrgId: organisationId })
-        .where(eq(wbsProgressConfig.wbsNodeId, nodeId));
-    } else {
-      await tx.insert(wbsProgressConfig).values({
-        tenantId: project.tenantId,
-        projectId: project.id,
-        wbsNodeId: nodeId,
-        progressMethod: 'manual_percent',
-        responsibleOrgId: organisationId,
-        createdBy: project.actorUserId,
-      });
-    }
+    await setCompany(nodeId, organisationId);
     counts.companiesSet += 1;
     changes.push({
       action: 'work_package.company_set',

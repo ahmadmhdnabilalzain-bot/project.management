@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import { sql } from 'drizzle-orm';
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -306,6 +307,56 @@ describe('import-structure', () => {
 
     expect(moved).toEqual([expect.stringContaining('its company is not changed')]);
     expect(split).toEqual([expect.stringContaining('nothing is added under it')]);
+  });
+
+  it('lets the database refuse what the import would never ask for', async () => {
+    const [ids] = await rows(
+      `select p.tenant_id as tenant, p.id as project, c.responsible_org_id as contractor,
+              c.created_by as actor, o.id as host
+         from projects p
+         join wbs_progress_config c on c.project_id = p.id and c.responsible_org_id is not null
+         join organisations o on o.tenant_id = p.tenant_id and o.tenant_owned
+        where p.id = $1 limit 1`,
+      [projectId],
+    );
+    const tenantId = String(ids?.['tenant']);
+    const [finishes, raft, structure] = [
+      await node('/T1/FIN'),
+      await node('/T1/STR/RAFT'),
+      await node('/T1/STR'),
+    ];
+    const other = (
+      await rows(`select id from organisations where legal_name_en = $1`, ['Other Contracting'])
+    )[0]?.['id'];
+    const call = (nodeId: string, companyId: unknown, project = projectId) =>
+      installation.app.withScope({ tenantId, projectId: project }, (tx) =>
+        tx.execute(
+          sql`select installation_set_work_package_company(${nodeId}, ${companyId}, ${ids?.['actor']})`,
+        ),
+      );
+    const refusedBy = (constraint: string) => ({ cause: { constraint } });
+
+    await expect(call(finishes, ids?.['contractor'], randomUUID())).rejects.toMatchObject(
+      refusedBy('work_package_unknown'),
+    );
+    await expect(call(structure, ids?.['contractor'])).rejects.toMatchObject(
+      refusedBy('work_package_not_leaf'),
+    );
+    await expect(call(finishes, ids?.['host'])).rejects.toMatchObject(
+      refusedBy('work_package_not_contractor'),
+    );
+    await expect(call(raft, other)).rejects.toMatchObject(refusedBy('work_package_measured'));
+    await expect(call(raft, null)).rejects.toMatchObject(refusedBy('work_package_still_measured'));
+    await expect(call(finishes, null)).rejects.toMatchObject(
+      refusedBy('work_package_still_measured'),
+    );
+    await expect(
+      installation.app.withScope({ tenantId, projectId }, (tx) =>
+        tx.execute(sql`delete from wbs_progress_config`),
+      ),
+    ).rejects.toMatchObject({
+      cause: { message: 'permission denied for table wbs_progress_config' },
+    });
   });
 
   it('waits until the first administrator has signed in', async () => {

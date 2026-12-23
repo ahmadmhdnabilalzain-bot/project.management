@@ -7,6 +7,7 @@ import {
   foreignKey,
   index,
   integer,
+  pgPolicy,
   pgTable,
   primaryKey,
   text,
@@ -16,7 +17,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { inList } from './common.js';
-import { BP_FULL, projectScopePolicy } from './progress-scope.js';
+import { BP_FULL, inScope, projectScopePolicy, provisioningDefiner } from './progress-scope.js';
 import { wbsNodes } from './project-structure.js';
 
 /**
@@ -81,6 +82,14 @@ export const wbsProgressConfig = pgTable(
     check('wbs_progress_config_uom', sql`${table.uom} ~ '^[A-Za-z0-9/%.]{1,16}$'`),
     check('wbs_progress_config_discipline', sql`${table.discipline} ~ '^[a-z0-9_]{1,32}$'`),
     projectScopePolicy(table),
+    // The work-package function of the installation commands (RULINGS §3).
+    pgPolicy('installation_definer_scope', {
+      as: 'permissive',
+      for: 'all',
+      to: provisioningDefiner,
+      using: inScope(table),
+      withCheck: inScope(table),
+    }),
   ],
 ).enableRLS();
 
