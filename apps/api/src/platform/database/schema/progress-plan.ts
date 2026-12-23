@@ -7,6 +7,7 @@ import {
   integer,
   pgTable,
   primaryKey,
+  smallint,
   text,
   timestamp,
   unique,
@@ -34,6 +35,12 @@ export const baselineProgramme = pgTable(
     programmeSha256: text('programme_sha256'),
     lockedAt: timestamp('locked_at', { withTimezone: true }),
     lockedBy: uuid('locked_by'),
+    /**
+     * The working calendar the baseline was locked with, frozen with it (RULINGS §29): the weekend
+     * and the days off between its first and last date.
+     */
+    weekendDays: smallint('weekend_days').array(),
+    daysOff: date('days_off').array(),
   },
   (table) => [
     unique('baseline_programme_scope_uq').on(table.tenantId, table.projectId, table.id),
@@ -60,6 +67,18 @@ export const baselineProgramme = pgTable(
     check(
       'baseline_programme_lock',
       sql`(${table.lockedAt} is null) = (${table.lockedBy} is null)`,
+    ),
+    check(
+      'baseline_programme_calendar_pair',
+      sql`(${table.weekendDays} is null) = (${table.daysOff} is null)`,
+    ),
+    check(
+      'baseline_programme_weekend',
+      sql`${table.weekendDays} <@ array[1, 2, 3, 4, 5, 6, 7]::smallint[] and cardinality(${table.weekendDays}) <= 6`,
+    ),
+    check(
+      'baseline_programme_days_off',
+      sql`array_position(${table.daysOff}, null) is null and date '2000-01-01' <= all (${table.daysOff}) and date '2099-12-31' >= all (${table.daysOff})`,
     ),
     projectScopePolicy(table),
   ],
@@ -141,6 +160,11 @@ export const baselineProgrammeItem = pgTable(
       foreignColumns: [wbsNodes.tenantId, wbsNodes.projectId, wbsNodes.id],
     }).onDelete('restrict'),
     check('baseline_programme_item_dates', sql`${table.plannedFinish} >= ${table.plannedStart}`),
+    // Also keeps out `infinity`, which no plan can be computed from.
+    check(
+      'baseline_programme_item_range',
+      sql`${table.plannedStart} >= date '2000-01-01' and ${table.plannedFinish} <= date '2099-12-31'`,
+    ),
     check('baseline_programme_item_working_days', sql`${table.plannedWorkingDays} >= 0`),
     check('baseline_programme_item_effort', sql`${table.effortMilliHours} >= 0`),
     projectScopePolicy(table),

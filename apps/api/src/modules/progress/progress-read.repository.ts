@@ -14,6 +14,7 @@ import {
   wbsNodes,
   wbsProgressConfig,
 } from '../../platform/database/schema/index.js';
+import type { CalendarRules, IsoWeekday } from '../../platform/calendar/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { ViewNode } from './progress-view.js';
 
@@ -39,6 +40,11 @@ export interface ActiveWeights {
 export interface LockedBaseline {
   readonly versionNo: number;
   readonly plans: ReadonlyMap<string, LeafPlan>;
+  /**
+   * The working calendar stored when the baseline was locked. `null` only where no plan needs one:
+   * the database refuses to lock programme dates without it.
+   */
+  readonly calendar: CalendarRules | null;
 }
 
 /**
@@ -91,6 +97,16 @@ async function programmeDates(
     .from(t)
     .where(and(eq(t.baselineId, baselineId), sql`${t.wbsNodeId} = any(${uuidArray(nodeIds)})`));
   return rows.map(({ nodeId, ...dates }) => [nodeId, { kind: 'linear', ...dates }]);
+}
+
+function storedCalendar(stored: {
+  weekendDays: number[] | null;
+  daysOff: string[] | null;
+}): CalendarRules | null {
+  const { weekendDays, daysOff } = stored;
+  if (weekendDays === null || daysOff === null) return null;
+  // `WorkingCalendar` refuses a number that is not an ISO weekday.
+  return { weekendDays: weekendDays as IsoWeekday[], holidays: daysOff };
 }
 
 /** A list of ids as one bound parameter. */
@@ -166,7 +182,13 @@ export class ProgressReadRepository {
     nodeIds: readonly string[],
   ): Promise<LockedBaseline | null> {
     const [baseline] = await tx
-      .select({ id: baselineProgramme.id, versionNo: baselineProgramme.versionNo })
+      .select({
+        id: baselineProgramme.id,
+        versionNo: baselineProgramme.versionNo,
+        weekendDays: baselineProgramme.weekendDays,
+        // As text: the driver would turn a `date[]` into instants in the server's time zone.
+        daysOff: sql<string[] | null>`${baselineProgramme.daysOff}::text[]`,
+      })
       .from(baselineProgramme)
       .where(and(eq(baselineProgramme.projectId, projectId), isNotNull(baselineProgramme.lockedAt)))
       .orderBy(desc(baselineProgramme.versionNo))
@@ -180,7 +202,7 @@ export class ProgressReadRepository {
     }
     const plans = new Map<string, LeafPlan>(await programmeDates(tx, baseline.id, nodeIds));
     for (const [nodeId, points] of curves) plans.set(nodeId, { kind: 'override', points });
-    return { versionNo: baseline.versionNo, plans };
+    return { versionNo: baseline.versionNo, plans, calendar: storedCalendar(baseline) };
   }
 
   /** The live values, from the derived row of each leaf (design DD-7). */
