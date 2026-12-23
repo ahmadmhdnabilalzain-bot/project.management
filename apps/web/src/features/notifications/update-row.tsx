@@ -92,9 +92,9 @@ export function UpdateRow({ update, canOpen, now, onRead }: UpdateRowProps) {
       </div>
       {isUnread && (
         <Button
-          variant="ghost"
+          variant="quiet"
           size="sm"
-          className="col-start-2 -ms-3 justify-self-start text-accent-text sm:col-start-3 sm:row-start-1 sm:ms-0 sm:self-start"
+          className="col-start-2 -ms-3 justify-self-start sm:col-start-3 sm:row-start-1 sm:ms-0 sm:self-start"
           aria-describedby={detailsId}
           onClick={() => {
             // The button goes with the unread mark, so the focus goes to the row it was on.

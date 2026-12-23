@@ -24,6 +24,11 @@ test('the bell leads to the updates by keyboard, and a row can be marked read', 
   const rows = page.getByRole('list', { name: 'Updates' }).getByRole('listitem');
   await expect(rows).toHaveCount(2);
   await expect(rows.nth(1).getByRole('link')).toHaveCount(0);
+  // A read mark is an action, so it has the colour of one, not of the text around it.
+  const colour = (element: Element) => getComputedStyle(element).color;
+  expect(await rows.nth(1).getByRole('button').evaluate(colour)).toBe(
+    await rows.nth(0).getByRole('link').evaluate(colour),
+  );
   expect(await seriousViolations(page)).toEqual([]);
 
   await rows.nth(1).getByRole('button', { name: 'Mark as read' }).focus();

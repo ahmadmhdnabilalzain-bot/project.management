@@ -4,12 +4,12 @@
  * from the feed through their own session.
  */
 import { randomUUID } from 'node:crypto';
-import { meetingDetailSchema } from '@pm/contracts';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+  meetingDetailSchema,
   notificationListSchema,
   type NotificationResponse,
-} from '../src/modules/platform/notifications/http/notification.contract.js';
+} from '@pm/contracts';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   Browser,
   closeAuthApps,
