@@ -395,8 +395,7 @@ export class AttachmentService {
       resourceId: id,
     });
     const kept =
-      this.isKeptFrom(caller, attachment) ||
-      !(await this.policy.mayReadFile(caller, attachment));
+      this.isKeptFrom(caller, attachment) || !(await this.policy.mayReadFile(caller, attachment));
     if (kept) {
       this.logHidden(caller, id);
       throw new AttachmentNotFoundError();

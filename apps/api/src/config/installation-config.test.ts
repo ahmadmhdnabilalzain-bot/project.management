@@ -39,6 +39,7 @@ const worker = {
   ATTACHMENT_ORPHAN_SWEEP: 'off',
   MODULES_DISABLED: 'quality,document-control',
   WORKFLOW_TIMERS: 'off',
+  AUDIT_VERIFY_DATABASE_URL: 'postgres://pm_auditor:pw@localhost:5432/pm?sslmode=verify-full',
 };
 
 const loaders = {
