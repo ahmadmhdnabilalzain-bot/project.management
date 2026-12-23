@@ -221,8 +221,8 @@ contract_set:
       revision: '0',
     }
   - {
-      name: 'Specification, Curtain walls',
-      name_ar: 'مواصفات الواجهات الزجاجية',
+      name: 'Specification, Windows and glazed bays',
+      name_ar: 'مواصفات النوافذ والواجهات الزجاجية',
       ref: '08 44 00',
       revision: '0',
     }

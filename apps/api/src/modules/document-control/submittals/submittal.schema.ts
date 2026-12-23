@@ -241,6 +241,8 @@ export const submittalReviewSteps = pgTable(
     stageIndex: integer('stage_index').notNull(),
     organisationId: uuid('organisation_id').notNull(),
     codeLetter: text('code_letter'),
+    /** Set by a trigger when the letter is filled: the transaction that may seal the step's markup. */
+    sealedAt: timestamp('sealed_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [

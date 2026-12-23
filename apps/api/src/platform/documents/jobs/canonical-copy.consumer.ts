@@ -58,6 +58,7 @@ interface Copy {
   readonly sha256: string;
   readonly hiddenLayers: number;
   readonly omittedMarks: number;
+  readonly pageCount: number;
 }
 
 const sha256Of = (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex');
@@ -118,6 +119,7 @@ async function makeCopy(
     sha256: sha256Of(made.canonical),
     hiddenLayers: made.hiddenLayers,
     omittedMarks: made.omittedMarks,
+    pageCount: made.pageCount,
   };
 }
 
@@ -149,6 +151,7 @@ async function fileCopy(tx: TenantTransaction, jobId: string, copy: Copy): Promi
       resultSha256: copy.sha256,
       hiddenLayers: copy.hiddenLayers,
       omittedMarks: copy.omittedMarks,
+      pageCount: copy.pageCount,
     })
     .where(eq(grtDocumentJobs.id, jobId));
 }

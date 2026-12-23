@@ -3,6 +3,7 @@ import type { PageProps } from '../../define-area';
 import { Facts, LinkedRecords, Register, RecordLink, ShowcaseHeader, Timeline } from '../../ui';
 import { useViewer } from '../../viewer';
 import { useContracts, useNames, useQuality } from '../data';
+import { DrawingLink } from '../record-links';
 import { isNcrOpen, isNcrOverdue, ncrCostFor } from '../model';
 import { filterOf, Pill, Section, useWords } from '../shared';
 import { isSketchKind, Sketch } from '../sketch';
@@ -74,7 +75,7 @@ export function NcrsScreen({ recordId }: PageProps) {
               value: word(`disposition.${record.disposition ?? 'open'}`),
             },
             ...(story.drawing
-              ? [{ label: word('field.drawing'), value: names.drawing(story.drawing) }]
+              ? [{ label: word('field.drawing'), value: <DrawingLink drawing={story.drawing} /> }]
               : []),
           ]}
         />

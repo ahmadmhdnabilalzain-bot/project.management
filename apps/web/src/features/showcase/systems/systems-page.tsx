@@ -106,7 +106,7 @@ function SystemRegister() {
       header: t('col.system'),
       sortBy: (row) => row.system.section,
       cell: ({ system }) => (
-        <div className="min-w-36">
+        <div className="min-w-36 [&_a]:whitespace-normal">
           <RecordLink to={`systems/systems/${system.id}`}>
             {pick(system.title, system.title_ar)}
           </RecordLink>

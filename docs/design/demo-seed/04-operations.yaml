@@ -646,7 +646,7 @@ deliveries:
         line_state: 'expected'
         mir: null
   - id: 'dl-003'
-    material: 'Curtain wall brackets, batch 2'
+    material: 'Glazed bay brackets, batch 2'
     supplier_company: 'sup-sandridge-steel'
     buyer_company: 'gc-ironbark'
     expected_day: 4
@@ -659,8 +659,8 @@ deliveries:
     delivery_note_no: null
     lines:
       - id: 'dln-003'
-        description: 'Curtain wall brackets, batch 2'
-        description_ar: 'كتائف الحائط الستائري، الدفعة 2'
+        description: 'Glazed bay brackets, batch 2'
+        description_ar: 'كتائف الواجهة الزجاجية، الدفعة 2'
         uom: 'nos'
         expected_qty: 860
         received_qty: null

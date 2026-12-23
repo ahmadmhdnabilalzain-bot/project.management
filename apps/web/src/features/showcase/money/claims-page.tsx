@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { Skeleton } from '../../../components/ui/skeleton';
 import type { PageProps } from '../define-area';
 import {
   Facts,
@@ -75,9 +76,9 @@ function ClaimDetail({ claim }: { readonly claim: ClaimView }) {
 function Claims({ recordId }: PageProps) {
   const { t } = useTranslation('showcase-money');
   const format = useMoneyFormat();
-  const data = useMoney();
   const viewer = useViewer();
-  if (!viewer) return null;
+  const data = useMoney(viewer);
+  if (!viewer || !data) return <Skeleton />;
   const claims = claimViews(viewer, data);
   const record = claims.find((claim) => claim.id === recordId);
   if (record) return <ClaimDetail claim={record} />;

@@ -12,7 +12,9 @@ that the demo shows a whole project (ledger L-081). Demo builds only
    real authority.
 3. A party sees what the product would show it: the client and the consultant
    never see subcontract money (L-055); the client side sees status and delay of
-   the contractor's payment claims, not the amounts (L-062); named workers are
+   the contractor's payment claims, not the amounts (L-062); the developer reads
+   variation prices on its own contracts, consultants only that there is one
+   (L-086); named workers are
    for their own company (`named-people-privacy.md`), others see counts. One
    test for each rule in your area.
 4. Records belong together, and every reference is a link that opens. The dates
@@ -40,6 +42,9 @@ that the demo shows a whole project (ledger L-081). Demo builds only
   in a text is written out.
 - `docs/design/demo-tower-facts.md` wins where areas disagree. For its working
   days, pass your records through `onWorkingDays` before `resolveSeed`.
+- The browser holds what it loads. Where a rule hides an amount, put it in a
+  file only its reader loads (`money/data/`: `shared`, `developer`, one per
+  contractor) and test the built files (`showcase-money-files.test.ts`).
 - Which side is looking comes from the person's party type on the project
   (`useViewer`). It is presentation, not a security boundary: all of the data is
   invented and reaches the browser.

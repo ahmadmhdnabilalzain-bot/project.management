@@ -220,7 +220,7 @@ provisional_minutes:
         decision_ar: null
       - heading: 'Deliveries'
         heading_ar: 'التوريدات'
-        discussion: 'Curtain wall brackets batch 1 arrived complete.'
+        discussion: 'Glazed bay brackets batch 1 arrived complete.'
         discussion_ar: 'وصلت دفعة الكتائف الأولى كاملة.'
         decision: null
         decision_ar: null
@@ -362,10 +362,10 @@ provisional_letters:
     sent_day: -300
     reply_due_day: null
     replied_day: null
-    subject: 'Issue of the curtain walling and ceiling specifications'
-    subject_ar: 'إصدار مواصفات الحائط الستائري والأسقف'
-    body: 'Specification sections for curtain walling and acoustic ceilings are issued for construction.'
-    body_ar: 'تصدر أقسام مواصفات الحائط الستائري والأسقف الصوتية للتنفيذ.'
+    subject: 'Issue of the windows and glazed bays and ceiling specifications'
+    subject_ar: 'إصدار مواصفات الواجهة الزجاجية والأسقف'
+    body: 'Specification sections for windows and glazed bays and acoustic ceilings are issued for construction.'
+    body_ar: 'تصدر أقسام مواصفات الواجهة الزجاجية والأسقف الصوتية للتنفيذ.'
     related: 'documents:doc-spec-084400'
   - id: 'ltr-004'
     ref: 'LTR-LH-0004'

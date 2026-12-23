@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { Skeleton } from '../../../components/ui/skeleton';
 import { Figures, Register, ShowcaseHeader, StatusPill, type BadgeTone } from '../ui';
 import { useViewer } from '../viewer';
 import { fineViews, type FineView } from './access';
@@ -12,9 +13,9 @@ const STATUSES = ['to_pay', 'appealed', 'paid'] as const;
 function Fines() {
   const { t } = useTranslation('showcase-money');
   const format = useMoneyFormat();
-  const data = useMoney();
   const viewer = useViewer();
-  if (!viewer) return null;
+  const data = useMoney(viewer);
+  if (!viewer || !data) return <Skeleton />;
   const fines = fineViews(viewer, data);
   const showsAmounts = fines.some((fine) => fine.amount !== undefined);
   const count = (of: (fine: FineView) => boolean) => format.number(fines.filter(of).length);
@@ -44,7 +45,7 @@ function Fines() {
         caption={t('fines')}
         rows={fines}
         getRowId={(f) => f.id}
-        searchText={(f) => `${f.number} ${f.cause} ${companyName(f.responsible)}`}
+        searchText={(f) => `${f.number} ${f.cause} ${f.cause_ar} ${companyName(f.responsible)}`}
         filters={[
           {
             key: 'status',
@@ -55,7 +56,7 @@ function Fines() {
         ]}
         columns={[
           { key: 'number', header: t('number'), cell: (f) => f.number, sortBy: (f) => f.number },
-          { key: 'cause', header: t('cause'), cell: (f) => f.cause },
+          { key: 'cause', header: t('cause'), cell: (f) => format.pick(f.cause, f.cause_ar) },
           {
             key: 'due',
             header: t('due'),

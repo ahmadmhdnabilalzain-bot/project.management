@@ -1,6 +1,7 @@
 import {
   type BadgeTone,
   Figures,
+  LinkedRecords,
   RecordLink,
   Register,
   type RegisterColumn,
@@ -170,6 +171,7 @@ export function DeliveriesPage() {
         ]}
       />
       <DeliveryRegister rows={rows} records={records} />
+      <LinkedRecords refId="materials/deliveries" />
     </div>
   );
 }

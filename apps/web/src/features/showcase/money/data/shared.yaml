@@ -1,0 +1,576 @@
+# The money of the showcase (docs/design/demo-showcase.md). Invented. `day` and `*_day` count from today.
+# Every party loads this file: it holds no amount.
+claims:
+  - id: 'clm-ic-07'
+    number: '999-PC-IC-07'
+    contract: 'con-main'
+    contractor: 'gc-ironbark'
+    month: 7
+    stage: 'paid'
+    submitted_day: -193
+    certified_day: -175
+    due_day: -119
+    paid_day: -122
+    variations: []
+  - id: 'clm-ic-08'
+    number: '999-PC-IC-08'
+    contract: 'con-main'
+    contractor: 'gc-ironbark'
+    month: 8
+    stage: 'paid'
+    submitted_day: -163
+    certified_day: -143
+    due_day: -87
+    paid_day: -80
+    variations: []
+  - id: 'clm-ic-09'
+    number: '999-PC-IC-09'
+    contract: 'con-main'
+    contractor: 'gc-ironbark'
+    month: 9
+    stage: 'paid'
+    submitted_day: -133
+    certified_day: -114
+    due_day: -58
+    paid_day: -60
+    variations: ['var-004']
+  - id: 'clm-ic-10'
+    number: '999-PC-IC-10'
+    contract: 'con-main'
+    contractor: 'gc-ironbark'
+    month: 10
+    stage: 'paid'
+    submitted_day: -103
+    certified_day: -84
+    due_day: -28
+    paid_day: -11
+    variations: ['var-005']
+  - id: 'clm-ic-11'
+    number: '999-PC-IC-11'
+    contract: 'con-main'
+    contractor: 'gc-ironbark'
+    month: 11
+    stage: 'certified'
+    submitted_day: -73
+    certified_day: -65
+    due_day: -9
+    paid_day: null
+    variations: ['var-003']
+  - id: 'clm-ic-12'
+    number: '999-PC-IC-12'
+    contract: 'con-main'
+    contractor: 'gc-ironbark'
+    month: 12
+    stage: 'certified'
+    submitted_day: -43
+    certified_day: -26
+    due_day: 30
+    paid_day: null
+    variations: ['var-001']
+  - id: 'clm-ic-13'
+    number: '999-PC-IC-13'
+    contract: 'con-main'
+    contractor: 'gc-ironbark'
+    month: 13
+    stage: 'submitted'
+    submitted_day: -26
+    certified_day: null
+    due_day: -5
+    paid_day: null
+    variations: []
+  - id: 'clm-pbs-12'
+    number: '999-PC-PBS-12'
+    contract: 'con-mep'
+    contractor: 'mep-palmcool'
+    month: 12
+    stage: 'paid'
+    submitted_day: -46
+    certified_day: -32
+    due_day: -2
+    paid_day: -4
+    variations: []
+  - id: 'clm-pbs-13'
+    number: '999-PC-PBS-13'
+    contract: 'con-mep'
+    contractor: 'mep-palmcool'
+    month: 13
+    stage: 'certified'
+    submitted_day: -16
+    certified_day: -3
+    due_day: 27
+    paid_day: null
+    variations: []
+variations:
+  - id: 'var-001'
+    number: '999-VAR-001'
+    contract: 'con-main'
+    contractor: 'gc-ironbark'
+    cause: 'weather'
+    title: 'Dewatering and site recovery after the heavy rain stoppage'
+    title_ar: 'نزح المياه واستعادة الموقع بعد التوقف بسبب الأمطار'
+    status: 'approved'
+    days_claimed: 4
+    days_assessed: 3
+    raised_day: -66
+    decided_day: -41
+  - id: 'var-002'
+    number: '999-VAR-002'
+    contract: 'con-main'
+    contractor: 'gc-ironbark'
+    cause: 'owner_request'
+    title: 'Upgrade the lobby floor finish from porcelain to natural stone'
+    title_ar: 'ترقية أرضية الردهة من البورسلين إلى الحجر الطبيعي'
+    status: 'awaiting_owner'
+    days_claimed: 0
+    days_assessed: 0
+    raised_day: -20
+    decided_day: null
+  - id: 'var-003'
+    number: '999-VAR-003'
+    contract: 'con-main'
+    contractor: 'gc-ironbark'
+    cause: 'design_change'
+    title: 'Additional transfer beam at level 3 after the design change'
+    title_ar: 'عارضة نقل إضافية في الطابق 3 بعد تغيير التصميم'
+    status: 'approved'
+    days_claimed: 6
+    days_assessed: 4
+    raised_day: -150
+    decided_day: -112
+  - id: 'var-004'
+    number: '999-VAR-004'
+    contract: 'con-main'
+    contractor: 'gc-ironbark'
+    cause: 'owner_request'
+    title: 'Raise the basement ramp headroom for service vehicles'
+    title_ar: 'رفع ارتفاع منحدر السرداب لمركبات الخدمة'
+    status: 'approved'
+    days_claimed: 3
+    days_assessed: 2
+    raised_day: -170
+    decided_day: -138
+  - id: 'var-005'
+    number: '999-VAR-005'
+    contract: 'con-main'
+    contractor: 'gc-ironbark'
+    cause: 'site_condition'
+    title: 'Extra waterproofing to the lift pits'
+    title_ar: 'عزل مائي إضافي لحفر المصاعد'
+    status: 'approved'
+    days_claimed: 2
+    days_assessed: 2
+    raised_day: -128
+    decided_day: -101
+  - id: 'var-006'
+    number: '999-VAR-006'
+    contract: 'con-main'
+    contractor: 'gc-ironbark'
+    cause: 'owner_request'
+    title: 'Change of balcony balustrades to laminated glass'
+    title_ar: 'تغيير حواجز الشرفات إلى زجاج مصفّح'
+    status: 'rejected'
+    days_claimed: 5
+    days_assessed: 0
+    raised_day: -95
+    decided_day: -71
+  - id: 'var-007'
+    number: '999-VAR-007'
+    contract: 'con-main'
+    contractor: 'gc-ironbark'
+    cause: 'authority_comment'
+    title: 'Additional fire-rated corridor partitions, levels 4 to 9'
+    title_ar: 'قواطع ممرات مقاومة للحريق، الطوابق 4 إلى 9'
+    status: 'under_assessment'
+    days_claimed: 4
+    days_assessed: null
+    raised_day: -34
+    decided_day: null
+  - id: 'var-008'
+    number: '999-VAR-008'
+    contract: 'con-main'
+    contractor: 'gc-ironbark'
+    cause: 'owner_request'
+    title: 'Delete the decorative canopy at the drop-off'
+    title_ar: 'إلغاء المظلة التجميلية عند منطقة الإنزال'
+    status: 'approved'
+    days_claimed: 0
+    days_assessed: 0
+    raised_day: -88
+    decided_day: -60
+  - id: 'var-009'
+    number: '999-VAR-009'
+    contract: 'con-main'
+    contractor: 'gc-ironbark'
+    cause: 'design_change'
+    title: 'Revised facade anchor layout to suit the slab edge'
+    title_ar: 'تعديل مخطط مثبتات الواجهة ليلائم حافة البلاطة'
+    status: 'under_assessment'
+    days_claimed: 7
+    days_assessed: null
+    raised_day: -18
+    decided_day: null
+  - id: 'var-010'
+    number: '999-VAR-010'
+    contract: 'con-main'
+    contractor: 'gc-ironbark'
+    cause: 'programme_recovery'
+    title: 'Night working to recover the structure programme'
+    title_ar: 'العمل الليلي لاستعادة برنامج الهيكل'
+    status: 'rejected'
+    days_claimed: 0
+    days_assessed: 0
+    raised_day: -55
+    decided_day: -39
+  - id: 'var-011'
+    number: '999-VAR-011'
+    contract: 'con-mep'
+    contractor: 'mep-palmcool'
+    cause: 'design_change'
+    title: 'Larger chilled water riser to the roof chillers'
+    title_ar: 'صاعد مياه مبرّدة أكبر إلى المبرّدات على السطح'
+    status: 'approved'
+    days_claimed: 3
+    days_assessed: 3
+    raised_day: -119
+    decided_day: -90
+  - id: 'var-012'
+    number: '999-VAR-012'
+    contract: 'con-mep'
+    contractor: 'mep-palmcool'
+    cause: 'owner_request'
+    title: 'Additional electric vehicle charging points in the basement'
+    title_ar: 'نقاط شحن إضافية للمركبات الكهربائية في السرداب'
+    status: 'awaiting_owner'
+    days_claimed: 2
+    days_assessed: 2
+    raised_day: -31
+    decided_day: null
+  - id: 'var-013'
+    number: '999-VAR-013'
+    contract: 'con-mep'
+    contractor: 'mep-palmcool'
+    cause: 'authority_comment'
+    title: 'Relocate the diesel generator exhaust'
+    title_ar: 'نقل عادم مولّد الديزل'
+    status: 'approved'
+    days_claimed: 5
+    days_assessed: 3
+    raised_day: -72
+    decided_day: -47
+  - id: 'var-014'
+    number: '999-VAR-014'
+    contract: 'con-mep'
+    contractor: 'mep-palmcool'
+    cause: 'authority_comment'
+    title: 'Extra smoke detectors after the authority comment'
+    title_ar: 'كاشفات دخان إضافية بعد ملاحظة الجهة المختصة'
+    status: 'under_assessment'
+    days_claimed: 1
+    days_assessed: null
+    raised_day: -9
+    decided_day: null
+contracts:
+  - id: 'con-main'
+    kind: 'main_contract'
+    title: 'Main construction contract (civil, architectural and structure package)'
+    title_ar: 'عقد المقاولة الرئيسي (الأعمال المدنية والمعمارية والإنشائية)'
+    company: 'gc-ironbark'
+    start_day: -400
+    end_day: 290
+    retention_pct: 10
+    retention_cap_pct: 5
+    advance_pct: 10
+    bond_pct: 10
+    damages_per_day_aed: 42000
+    damages_cap_pct: 10
+    defects_months: 12
+  - id: 'con-mep'
+    kind: 'main_contract'
+    title: 'MEP package contract, appointed directly by the developer'
+    title_ar: 'عقد حزمة الأعمال الكهروميكانيكية بتعيين مباشر من المطور'
+    company: 'mep-palmcool'
+    start_day: -390
+    end_day: 275
+    retention_pct: 10
+    retention_cap_pct: 5
+    advance_pct: 10
+    bond_pct: 10
+    damages_per_day_aed: 18000
+    damages_cap_pct: 10
+    defects_months: 12
+  - id: 'con-lead'
+    kind: 'consultant_agreement'
+    title: 'Lead consultant agreement'
+    title_ar: 'اتفاقية الاستشاري الرئيسي'
+    company: 'lead-alder-finch'
+    start_day: -760
+    end_day: 410
+    retention_pct: 5
+    retention_cap_pct: 5
+    advance_pct: null
+    bond_pct: null
+    damages_per_day_aed: null
+    damages_cap_pct: null
+    defects_months: 12
+  - id: 'con-mepc'
+    kind: 'consultant_agreement'
+    title: 'MEP design and supervision consultancy agreement'
+    title_ar: 'اتفاقية استشارات التصميم والإشراف الكهروميكانيكي'
+    company: 'mepc-cobalt-grove'
+    start_day: -720
+    end_day: 410
+    retention_pct: 5
+    retention_cap_pct: 5
+    advance_pct: null
+    bond_pct: null
+    damages_per_day_aed: null
+    damages_cap_pct: null
+    defects_months: 12
+quantities:
+  - id: 'qty-01'
+    contract: 'con-main'
+    contractor: 'gc-ironbark'
+    package: 'Substructure'
+    package_ar: 'أعمال تحت الأرض'
+    item: 'Bored piles'
+    item_ar: 'خوازيق محفورة'
+    unit: 'number'
+    quantity: 186
+    done: 186
+  - id: 'qty-02'
+    contract: 'con-main'
+    contractor: 'gc-ironbark'
+    package: 'Substructure'
+    package_ar: 'أعمال تحت الأرض'
+    item: 'Raft concrete'
+    item_ar: 'خرسانة اللبشة'
+    unit: 'm3'
+    quantity: 2400
+    done: 2400
+  - id: 'qty-03'
+    contract: 'con-main'
+    contractor: 'gc-ironbark'
+    package: 'Substructure'
+    package_ar: 'أعمال تحت الأرض'
+    item: 'Basement waterproofing'
+    item_ar: 'العزل المائي للسرداب'
+    unit: 'm2'
+    quantity: 3900
+    done: 3900
+  - id: 'qty-04'
+    contract: 'con-main'
+    contractor: 'gc-ironbark'
+    package: 'Structure'
+    package_ar: 'الهيكل الإنشائي'
+    item: 'Suspended slabs'
+    item_ar: 'البلاطات المعلقة'
+    unit: 'm2'
+    quantity: 21500
+    done: 21500
+  - id: 'qty-05'
+    contract: 'con-main'
+    contractor: 'gc-ironbark'
+    package: 'Structure'
+    package_ar: 'الهيكل الإنشائي'
+    item: 'Columns and core walls concrete'
+    item_ar: 'خرسانة الأعمدة وجدران النواة'
+    unit: 'm3'
+    quantity: 3800
+    done: 3800
+  - id: 'qty-06'
+    contract: 'con-main'
+    contractor: 'gc-ironbark'
+    package: 'Structure'
+    package_ar: 'الهيكل الإنشائي'
+    item: 'Reinforcement steel'
+    item_ar: 'حديد التسليح'
+    unit: 't'
+    quantity: 3100
+    done: 3060
+  - id: 'qty-07'
+    contract: 'con-main'
+    contractor: 'gc-ironbark'
+    package: 'Structure'
+    package_ar: 'الهيكل الإنشائي'
+    item: 'Plinths, parapets and lift overrun'
+    item_ar: 'القواعد والدراوي وغرفة أعلى المصعد'
+    unit: 'm3'
+    quantity: 140
+    done: 55
+  - id: 'qty-08'
+    contract: 'con-main'
+    contractor: 'gc-ironbark'
+    package: 'Masonry'
+    package_ar: 'أعمال الطابوق واللياسة'
+    item: 'Blockwork'
+    item_ar: 'الطابوق'
+    unit: 'm2'
+    quantity: 18400
+    done: 9600
+  - id: 'qty-09'
+    contract: 'con-main'
+    contractor: 'gc-ironbark'
+    package: 'Masonry'
+    package_ar: 'أعمال الطابوق واللياسة'
+    item: 'Internal plaster'
+    item_ar: 'اللياسة الداخلية'
+    unit: 'm2'
+    quantity: 42000
+    done: 17800
+  - id: 'qty-10'
+    contract: 'con-main'
+    contractor: 'gc-ironbark'
+    package: 'Facade'
+    package_ar: 'الواجهات'
+    item: 'Glazed bays'
+    item_ar: 'الأجزاء الزجاجية'
+    unit: 'm2'
+    quantity: 1900
+    done: 680
+  - id: 'qty-11'
+    contract: 'con-main'
+    contractor: 'gc-ironbark'
+    package: 'Facade'
+    package_ar: 'الواجهات'
+    item: 'Windows and sliding doors'
+    item_ar: 'النوافذ والأبواب المنزلقة'
+    unit: 'number'
+    quantity: 412
+    done: 150
+  - id: 'qty-12'
+    contract: 'con-main'
+    contractor: 'gc-ironbark'
+    package: 'Finishes'
+    package_ar: 'التشطيبات'
+    item: 'Porcelain floor tiling'
+    item_ar: 'بلاط البورسلين للأرضيات'
+    unit: 'm2'
+    quantity: 14800
+    done: 1600
+  - id: 'qty-13'
+    contract: 'con-main'
+    contractor: 'gc-ironbark'
+    package: 'Finishes'
+    package_ar: 'التشطيبات'
+    item: 'Fire-rated doors'
+    item_ar: 'أبواب مقاومة للحريق'
+    unit: 'number'
+    quantity: 318
+    done: 24
+  - id: 'qty-14'
+    contract: 'con-main'
+    contractor: 'gc-ironbark'
+    package: 'Lifts'
+    package_ar: 'المصاعد'
+    item: 'Passenger lifts, 13 persons'
+    item_ar: 'مصاعد ركاب لـ13 شخصًا'
+    unit: 'number'
+    quantity: 2
+    done: 0
+  - id: 'qty-15'
+    contract: 'con-mep'
+    contractor: 'mep-palmcool'
+    package: 'HVAC'
+    package_ar: 'التكييف والتهوية'
+    item: 'Chilled water pipework'
+    item_ar: 'أنابيب المياه المبرّدة'
+    unit: 'm'
+    quantity: 2600
+    done: 1150
+  - id: 'qty-16'
+    contract: 'con-mep'
+    contractor: 'mep-palmcool'
+    package: 'HVAC'
+    package_ar: 'التكييف والتهوية'
+    item: 'Fan coil units'
+    item_ar: 'وحدات الملف والمروحة'
+    unit: 'number'
+    quantity: 330
+    done: 110
+  - id: 'qty-17'
+    contract: 'con-mep'
+    contractor: 'mep-palmcool'
+    package: 'Electrical'
+    package_ar: 'الأعمال الكهربائية'
+    item: 'Cable tray and trunking'
+    item_ar: 'حوامل ومجاري الكابلات'
+    unit: 'm'
+    quantity: 8400
+    done: 4100
+  - id: 'qty-18'
+    contract: 'con-mep'
+    contractor: 'mep-palmcool'
+    package: 'Electrical'
+    package_ar: 'الأعمال الكهربائية'
+    item: 'Distribution boards'
+    item_ar: 'لوحات التوزيع'
+    unit: 'number'
+    quantity: 96
+    done: 34
+  - id: 'qty-19'
+    contract: 'con-mep'
+    contractor: 'mep-palmcool'
+    package: 'Plumbing and drainage'
+    package_ar: 'السباكة والصرف'
+    item: 'Drainage stacks'
+    item_ar: 'أعمدة الصرف'
+    unit: 'm'
+    quantity: 3200
+    done: 1700
+  - id: 'qty-20'
+    contract: 'con-mep'
+    contractor: 'mep-palmcool'
+    package: 'Fire protection'
+    package_ar: 'الحماية من الحريق'
+    item: 'Sprinkler heads'
+    item_ar: 'رؤوس مرشات الحريق'
+    unit: 'number'
+    quantity: 2900
+    done: 780
+  - id: 'qty-21'
+    contract: 'con-mep'
+    contractor: 'mep-palmcool'
+    package: 'Low-current systems'
+    package_ar: 'أنظمة التيار الخفيف'
+    item: 'CCTV cameras'
+    item_ar: 'كاميرات المراقبة'
+    unit: 'number'
+    quantity: 48
+    done: 0
+fines:
+  - id: 'fine-001'
+    number: '999-FIN-001'
+    authority: 'auth-building-control'
+    cause: 'Material stored on the public footpath'
+    cause_ar: 'تخزين مواد على الرصيف العام'
+    responsible: 'gc-ironbark'
+    issued_day: -64
+    due_day: -34
+    status: 'paid'
+  - id: 'fine-002'
+    number: '999-FIN-002'
+    authority: 'auth-civil-defence'
+    cause: 'Fire extinguishers missing on level 6'
+    cause_ar: 'طفايات حريق مفقودة في الطابق 6'
+    responsible: 'gc-ironbark'
+    issued_day: -21
+    due_day: 9
+    status: 'to_pay'
+  - id: 'fine-003'
+    number: '999-FIN-003'
+    authority: 'auth-power-water'
+    cause: 'Temporary water connection without approval'
+    cause_ar: 'توصيل مياه مؤقت دون موافقة'
+    responsible: 'mep-palmcool'
+    issued_day: -40
+    due_day: -10
+    status: 'to_pay'
+  - id: 'fine-004'
+    number: '999-FIN-004'
+    authority: 'auth-building-control'
+    cause: 'Night work outside the permitted hours'
+    cause_ar: 'عمل ليلي خارج الساعات المسموح بها'
+    responsible: 'gc-ironbark'
+    issued_day: -12
+    due_day: 18
+    status: 'appealed'

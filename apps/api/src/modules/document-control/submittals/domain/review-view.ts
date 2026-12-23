@@ -2,9 +2,8 @@ import { mayBeAskedAgain } from '../../../../platform/documents/jobs/render-agai
 /**
  * What each company sees of a review round, with no database. Who may read a submittal is row
  * security's question; this one is what that reader is told about each step (design 02 §3.3):
- * that it is open, with whom and since when, always; its outcome and comment only to the company
- * that decides it, until the round has ended. The contractor's internal check stays with the
- * contractor for good.
+ * that it is open, with whom and since when, always; its outcome and comment as `mayReadResult`
+ * says.
  */
 import {
   DEFAULT_SUBMITTAL_OUTCOME_CODES,
@@ -59,7 +58,8 @@ export interface ReviewRound {
   readonly contributorIds: readonly string[];
 }
 
-const ENDED: ReadonlySet<SubmittalState> = new Set([
+/** A round in one of these states has ended: its results are told to every holder of the revision. */
+export const ENDED_STATES: ReadonlySet<SubmittalState> = new Set([
   'approved',
   'approved_with_comments',
   'returned',
@@ -69,13 +69,32 @@ const ENDED: ReadonlySet<SubmittalState> = new Set([
 export const isSubmittalOutcome = (value: string | null): value is SubmittalOutcome =>
   SUBMITTAL_OUTCOMES.some((outcome) => outcome === value);
 
+type PlacedStep = Pick<ReviewStepRecord, 'stepKey' | 'organisationId' | 'stageIndex'>;
+type RoundStep = PlacedStep & Pick<ReviewStepRecord, 'status' | 'outcome'>;
+
+/**
+ * Who is told the outcome, the comment and the sealed markup of a step (RULINGS §26): its company;
+ * a later reviewer of the same round once its own step has opened; everybody else when the round
+ * has ended. The contractor's internal check is never told to anybody else.
+ */
 export function mayReadResult(
-  step: Pick<ReviewStepRecord, 'stepKey' | 'organisationId'>,
+  step: PlacedStep,
   orgId: string,
   ended: boolean,
+  round: readonly RoundStep[],
 ): boolean {
   if (step.organisationId === orgId) return true;
-  return ended && !INTERNAL_STEP_KEYS.has(step.stepKey);
+  if (INTERNAL_STEP_KEYS.has(step.stepKey)) return false;
+  return (
+    ended ||
+    round.some(
+      (own) =>
+        own.organisationId === orgId &&
+        !INTERNAL_STEP_KEYS.has(own.stepKey) &&
+        own.stageIndex > step.stageIndex &&
+        (own.status === 'open' || own.status === 'decided'),
+    )
+  );
 }
 
 /** A withdrawn round had ended only if a step had sent it back: it may be withdrawn mid-review. */
@@ -83,7 +102,7 @@ export function hasEnded(
   state: SubmittalState,
   steps: readonly Pick<ReviewStepRecord, 'outcome'>[],
 ): boolean {
-  if (state !== 'withdrawn') return ENDED.has(state);
+  if (state !== 'withdrawn') return ENDED_STATES.has(state);
   return steps.some(({ outcome }) => outcome === 'revise_and_resubmit' || outcome === 'rejected');
 }
 
@@ -119,7 +138,7 @@ export function reviewStepsFor(
 ): (SubmittalReviewStep & { readonly comment: string | null })[] {
   const ended = hasEnded(round.state, steps);
   return steps.map((step) => {
-    const readable = mayReadResult(step, viewer.orgId, ended);
+    const readable = mayReadResult(step, viewer.orgId, ended, steps);
     const outcome = readable && isSubmittalOutcome(step.outcome) ? step.outcome : null;
     return {
       stepId: step.stepId,
@@ -151,8 +170,9 @@ export interface ReviewSheetRecord {
   readonly revisionState: SubmittalState;
   readonly stepId: string;
   readonly stepKey: string;
-  /** What the step decided, which says whether a withdrawn round had ended. */
-  readonly outcome: string | null;
+  readonly stageIndex: number;
+  /** Every opened step of the round, which says who else is told by now. */
+  readonly round: readonly RoundStep[];
   readonly organisationId: string;
   readonly organisationName: string;
   readonly jobStatus: 'queued' | 'running' | 'succeeded' | 'failed';
@@ -176,10 +196,8 @@ export function visibleDocuments(
   records: readonly ReviewSheetRecord[],
   orgId: string,
 ): readonly ReviewSheetRecord[] {
-  const ofRound = (revisionId: string) =>
-    records.filter((record) => record.revisionId === revisionId);
   return records.filter((record) =>
-    mayReadResult(record, orgId, hasEnded(record.revisionState, ofRound(record.revisionId))),
+    mayReadResult(record, orgId, hasEnded(record.revisionState, record.round), record.round),
   );
 }
 
