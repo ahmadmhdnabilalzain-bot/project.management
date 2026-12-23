@@ -62,6 +62,7 @@ export const everything: SubmittalAccess = {
 export let fixture: GrantsFixture;
 export let service: SubmittalSubmitService;
 export let engine: WorkflowEngineService;
+export let workflow: SubmittalWorkflow;
 let templates: TemplateRepository;
 
 /** A user with one seat on the project and one role on it. */
@@ -138,11 +139,7 @@ async function start(publishChain: boolean): Promise<void> {
     );
   }
   const reviewers = new SubmittalReviewersRepository(new ParticipationRepository());
-  const workflow = new SubmittalWorkflow(
-    fixture.grants,
-    reviewers,
-    new SubmittalReviewRepository(),
-  );
+  workflow = new SubmittalWorkflow(fixture.grants, reviewers, new SubmittalReviewRepository());
   const registry = new WorkflowRegistry(['submittal'], () => true);
   registry.register({ recordType: 'submittal', module: workflow, resolver: workflow });
   engine = new WorkflowEngineService({
@@ -189,8 +186,24 @@ async function move(id: string, status: FileStatus): Promise<void> {
   if (status !== 'quarantined') await set(status);
 }
 
-/** A draft of the contractor, complete unless `bare`, with its two required files named. */
-export async function draft(options: { bare?: boolean; preparedBy?: Person } = {}) {
+/** A trade for a shop drawing to name. */
+async function trade(): Promise<string> {
+  const id = randomUUID();
+  await fixture.postgres.adminPool.query(
+    `insert into wbs_nodes (id, tenant_id, project_id, node_type, code, name_en, path, depth,
+       sort_order, created_by, updated_by)
+     values ($1, $2, $3, 'project', $4, 'Ceilings', '/' || $4, 0, 0, $5, $5)`,
+    [id, IDS.tenantA, IDS.projectA1, id.slice(0, 8).toUpperCase(), users.engineer],
+  );
+  return id;
+}
+
+/** A draft of the contractor, complete unless `bare`, with its required files named. */
+export async function draft(
+  options: { bare?: boolean; preparedBy?: Person; kind?: 'mas' | 'shop_drawing' } = {},
+) {
+  const kind = options.kind ?? 'mas';
+  const [wbsNodeId, drawingRef] = kind === 'mas' ? [null, null] : [await trade(), 'SD-001'];
   const [submittalId, revisionId] = [randomUUID(), randomUUID()];
   const admin = fixture.postgres.adminPool;
   const [discipline, section, country] =
@@ -198,13 +211,14 @@ export async function draft(options: { bare?: boolean; preparedBy?: Person } = {
   await fixture.asParty(IDS.contractor, async (tx) => {
     await tx.execute(sql`
       insert into submittals (id, tenant_id, project_id, owner_org_id, kind, handler_user_id)
-      values (${submittalId}, ${IDS.tenantA}, ${IDS.projectA1}, ${IDS.contractor}, 'mas',
+      values (${submittalId}, ${IDS.tenantA}, ${IDS.projectA1}, ${IDS.contractor}, ${kind},
         ${users.engineer})`);
     await tx.execute(sql`
       insert into submittal_revisions (id, tenant_id, project_id, owner_org_id, submittal_id,
-        revision_no, title_en, discipline_code, spec_section, country_of_origin, created_by)
+        revision_no, title_en, discipline_code, spec_section, country_of_origin, wbs_node_id,
+        drawing_ref, created_by)
       values (${revisionId}, ${IDS.tenantA}, ${IDS.projectA1}, ${IDS.contractor}, ${submittalId},
-        1, 'Stone', ${discipline}, ${section}, ${country},
+        1, 'Stone', ${discipline}, ${section}, ${country}, ${wbsNodeId}, ${drawingRef},
         ${users[options.preparedBy ?? 'engineer']})`);
     const grant = (type: string, id: string) =>
       tx.execute(sql`
@@ -247,8 +261,8 @@ export async function draft(options: { bare?: boolean; preparedBy?: Person } = {
     return id;
   };
   if (options.bare !== true) {
-    await file('datasheet');
-    await file('compliance_statement');
+    const required = kind === 'mas' ? ['datasheet', 'compliance_statement'] : ['primary'];
+    for (const role of required) await file(role);
   }
   return { submittalId, revisionId, file };
 }

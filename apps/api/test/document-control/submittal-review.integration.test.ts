@@ -4,6 +4,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { IDS } from '../grants/grants-fixture.js';
+import { fixture, users } from './submittal-submit.fixture.js';
 import { toSubmittalDetail } from '../../src/modules/document-control/submittals/submittal.mapper.js';
 import {
   actors,
@@ -33,6 +34,8 @@ async function forwarded() {
   await review.decide('checker', submittalId, 'approved');
   return submittalId;
 }
+
+const admin = (text: string, values: unknown[]) => fixture.postgres.adminPool.query(text, values);
 
 async function seenBy(who: Person, submittalId: string) {
   const submittal = await review.get(who, submittalId);
@@ -122,5 +125,55 @@ describe('the review of a submittal', () => {
     await expect(review.rewriteSteps(submittalId)).rejects.toMatchObject({
       cause: { message: expect.stringContaining('recorded review step') as string },
     });
+  });
+});
+
+const consultant = (status: string) =>
+  admin(`update participants set status = $3 where project_id = $1 and organisation_id = $2`, [
+    IDS.projectA1,
+    IDS.consultant,
+    status,
+  ]);
+const residentMembership = (status: string) =>
+  admin(`update memberships set status = $2 where user_id = $1`, [users.resident, status]);
+
+describe('a check that would open a step nobody can take', () => {
+  it.each([
+    ['the consultant is suspended', () => consultant('suspended'), () => consultant('active')],
+    [
+      'its only reviewer is deactivated',
+      () => residentMembership('inactive'),
+      () => residentMembership('active'),
+    ],
+  ])('is refused while %s, and works once a reviewer is back', async (_, spoil, restore) => {
+    const { submittalId } = await draft();
+    await send(submittalId);
+    const before = await review.openStep(submittalId);
+
+    await spoil();
+    try {
+      await expect(review.decide('checker', submittalId, 'approved')).rejects.toMatchObject({
+        code: 'SUBMITTAL_NO_REVIEWER',
+        status: 422,
+        message: expect.stringMatching(
+          /^Consultant .*"submittal:approve" or "submittal:reject"/,
+        ) as string,
+      });
+    } finally {
+      await restore();
+    }
+
+    // Nothing of the refused decision is left: the check is open as it was.
+    await expect(review.openStep(submittalId)).resolves.toEqual(before);
+    await expect(stepsSeenBy('engineer', submittalId)).resolves.toMatchObject([
+      { step: 'contractorCheck', status: 'open', code: null },
+    ]);
+    await expect(review.get('resident', submittalId)).rejects.toMatchObject({ status: 404 });
+
+    await review.decide('checker', submittalId, 'approved');
+    await expect(stepsSeenBy('resident', submittalId)).resolves.toMatchObject([
+      { step: 'contractorCheck', status: 'decided' },
+      { step: 'consultantReview', status: 'open', choices: ['A', 'B', 'C', 'D'] },
+    ]);
   });
 });

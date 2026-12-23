@@ -58,6 +58,7 @@ export async function startReview() {
   };
   return {
     stop: () => fixture.stop(),
+    openStep,
     get: (who: Person, submittalId: string) =>
       drafts.get(callerOf(who), IDS.projectA1, everything, submittalId),
     waitingFor: async (who: Person) => {

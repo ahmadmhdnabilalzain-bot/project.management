@@ -52,7 +52,8 @@ C and D need a comment.
 
 The submittal row and its revision are locked before the draft is read, so nothing an edit or a
 file change does meanwhile goes to review unseen. Then: the fields of the kind (`400
-VALIDATION_FAILED`, each one in `errors[]`), all files scanned clean and named, and a reviewer for
+VALIDATION_FAILED`, each one in `errors[]`; a shop drawing has exactly one primary file,
+`files.primary`), all files scanned clean and named, and a reviewer for
 every step (`SUBMITTAL_NO_REVIEWER`). In the same transaction: the number (first submit), the engine,
 the step rows and grants, audit.
 
@@ -64,6 +65,14 @@ the step rows and grants, audit.
   matrix is keyed by trade and zone, so it does not route submittals.
 - **A person counts only if they could decide when signed in:** `eligible` builds each seat into a
   principal by the session's rule and asks the policy, with the revision's discipline and location.
+  They need the right of at least one outcome of the step: `submittal:check` at the contractor,
+  `submittal:approve` (A, B) or `submittal:reject` (C, D) at the consultant. `submittal:review` alone
+  is for comments and makes nobody a reviewer.
+- **Never whoever had a hand in it:** people who prepared, edited, uploaded or sent the revision are
+  not offered a step of it.
+- **A step nobody can take is never opened:** if the consultant is suspended or loses its last
+  reviewer while the contractor checks, the check is refused with `SUBMITTAL_NO_REVIEWER`, naming
+  the company and the right, and stays open. It can be decided once a reviewer is back.
 - **Chain:** `ensureReviewChain` publishes the default `02.submittal_review` at the first submit of
   a tenant that has none. Project set-up should call it once that exists.
 
@@ -82,7 +91,10 @@ resolver for this chain.
 
 A drawing revision names the shop drawing submittal it answers (`sourceSubmittalRevisionId`, set
 at creation, the company's own only). The register publishes a shop or as-built sheet once that
-revision is approved. Code B opens the gate when M02-5a can show that its actions are closed.
+revision is approved, its primary file is the sheet's file byte for byte, and its drawing
+reference is the sheet's register number. The reference is typed text, compared without regard to
+letter case and surrounding spaces; a different number answers `DRAWING_REFERENCE_MISMATCH` with
+both numbers, and the sheet then needs a submittal that names it. Code B opens the gate when M02-5a can show that its actions are closed.
 
 ## Seed
 

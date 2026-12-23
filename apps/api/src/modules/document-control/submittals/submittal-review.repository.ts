@@ -71,6 +71,20 @@ export class SubmittalReviewRepository {
       .onConflictDoNothing();
   }
 
+  /** The name of the company the instance keeps for a step, active or not. */
+  async companyOfStep(
+    tx: TenantTransaction,
+    instanceId: string,
+    fact: string,
+  ): Promise<string | null> {
+    const { rows } = await tx.execute<{ name: string }>(sql`
+      select o.legal_name_en as name
+        from workflow_instance_all i
+        join organisations o on o.id = (i.facts_public ->> ${fact})::uuid
+       where i.id = ${instanceId}`);
+    return rows[0]?.name ?? null;
+  }
+
   /** The letter is kept as it was on the day of the decision. */
   async stepDecided(tx: TenantTransaction, stepId: string, codeLetter: string): Promise<void> {
     const updated = await tx

@@ -3,6 +3,7 @@
  * request, so the step must not count on it (RULINGS §26).
  */
 import { beforeAll, afterAll, describe, expect, it } from 'vitest';
+import type { Permission } from '@pm/policy';
 import { ParticipationRepository } from '../../src/modules/auth-session/index.js';
 import { SubmittalReviewersRepository } from '../../src/modules/document-control/submittals/submittal-reviewers.repository.js';
 import { IDS } from '../grants/grants-fixture.js';
@@ -16,13 +17,13 @@ afterAll(async () => {
   await fixture.stop();
 });
 
-const eligible = () =>
+const eligible = (...permissions: Permission[]) =>
   fixture.asParty(IDS.contractor, (tx) =>
     reviewers.eligible(tx, {
       tenantId: IDS.tenantA,
       projectId: IDS.projectA1,
       organisationId: IDS.contractor,
-      permission: 'submittal:check',
+      permissions: permissions.length === 0 ? ['submittal:check'] : permissions,
       record: {
         ownerOrgId: IDS.contractor,
         disciplineCode: 'ARC',
@@ -52,6 +53,13 @@ const EVERYWHERE = '{"disciplines": "all", "locations": "all"}';
 describe('who a review step may go to', () => {
   it('counts the person the session would let decide', async () => {
     await expect(eligible()).resolves.toEqual([users.checker]);
+  });
+
+  it('counts somebody who holds one of the rights asked for, and nobody who holds none', async () => {
+    await expect(eligible('submittal:approve', 'submittal:check')).resolves.toEqual([
+      users.checker,
+    ]);
+    await expect(eligible('submittal:approve', 'submittal:reject')).resolves.toEqual([]);
   });
 
   it.each([

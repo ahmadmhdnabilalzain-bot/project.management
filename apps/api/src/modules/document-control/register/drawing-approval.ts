@@ -8,7 +8,8 @@ export interface RevisionUnderApproval {
 
 /**
  * Whether a shop or as-built revision may be published: an approved submittal revision stands behind
- * it, with all its actions closed (design 02 §3.2 and §3.5). The submittals module answers it.
+ * it, with all its actions closed (design 02 §3.2 and §3.5). The submittals module answers it, and
+ * may refuse with its own reason where an approval exists but does not cover this sheet.
  */
 export interface DrawingApproval {
   isApproved(tx: TenantTransaction, revision: RevisionUnderApproval): Promise<boolean>;

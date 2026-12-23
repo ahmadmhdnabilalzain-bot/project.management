@@ -17,7 +17,9 @@ import { missingFields } from './domain/submittal-requirements.js';
 import { checkCommand, stateAfterEngine } from './domain/submittal-state.js';
 import {
   notAllowed,
+  noReviewer,
   notFound,
+  oneDrawingFile,
   SUBMITTAL_ERROR_REASONS,
   SubmittalError,
   submittalIncomplete,
@@ -208,6 +210,7 @@ export class SubmittalSubmitService {
       ...[...ready].filter((id) => !namedIds.has(id)).map((id) => `files.${id}`),
     ];
     if (missing.length > 0) throw submittalIncomplete(missing);
+    if (named.filter((file) => file.role === 'primary').length > 1) throw oneDrawingFile();
   }
 
   /** The company of each step, kept with the instance. No step is ever left without a person. */
@@ -232,15 +235,12 @@ export class SubmittalSubmitService {
               tenantId,
               projectId,
               organisationId: party.organisationId,
-              permission: step.permission,
+              permissions: step.decidedWith,
               record: draft,
             });
       if (party === null || holders.every((userId) => makers.includes(userId))) {
         const who = party?.name ?? `The project's ${step.party.replace('_', ' ')}`;
-        throw new SubmittalError(
-          SUBMITTAL_ERROR_REASONS.noReviewer,
-          `${who} has nobody who may do "${step.permission}" on this project except whoever prepared, edited or sends this.`,
-        );
+        throw noReviewer(who, step.decidedWith);
       }
       facts[step.fact] = party.organisationId;
     }

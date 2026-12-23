@@ -1,9 +1,13 @@
 -- M02-4a, submittals and their revisions (design 02 §2.4.1), class GRT.
 -- Each table is its own record type, so a draft revision is granted to its owner alone.
 -- No DELETE grant: a numbered record is withdrawn, and a draft leaves by `deleted_at`.
--- Restore: before the first row, drop the three tables, `submittal_file_follows_its_revision()`, `submittal_ref_is_write_once()` and
--- `submittal_revision_is_evidence()`. After a
--- submittal exists, restore the pre-migration backup, because its number is already issued.
+-- Restore: before the first submittal row, in one transaction: drop the trigger `drawing_revisions_source`,
+-- its function `drawing_revision_keeps_its_source()` and the column `drawing_revisions.source_submittal_revision_id`
+-- (its foreign key goes with it); drop the tables `submittal_review_steps`, `submittal_files`, `submittals` and
+-- `submittal_revisions`; then drop `submittal_ref_is_write_once()`, `submittal_revision_keeps_contributors()`,
+-- `submittal_revision_is_evidence()`, `submittal_file_follows_its_revision()`, `submittal_file_counts_its_uploader()`
+-- and `submittal_review_step_is_evidence()`. After a submittal exists, restore the pre-migration backup, because its
+-- number is already issued.
 CREATE TABLE "submittal_revisions" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"tenant_id" uuid NOT NULL,

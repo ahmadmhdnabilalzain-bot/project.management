@@ -13,15 +13,24 @@ export const REVIEW_STEPS = {
     party: 'submitter',
     fact: 'contractorOrg',
     permission: 'submittal:check',
+    decidedWith: ['submittal:check'],
   },
   consultantReview: {
     party: 'lead_consultant',
     fact: 'consultantOrg',
+    // The step's own permission is for comments; a code needs one of `decidedWith`.
     permission: 'submittal:review',
+    decidedWith: ['submittal:approve', 'submittal:reject'],
   },
 } as const satisfies Record<
   string,
-  { readonly party: string; readonly fact: string; readonly permission: Permission }
+  {
+    readonly party: string;
+    readonly fact: string;
+    readonly permission: Permission;
+    /** What the outcomes of the step need. A reviewer holds at least one of them. */
+    readonly decidedWith: readonly Permission[];
+  }
 >;
 export type ReviewStepKey = keyof typeof REVIEW_STEPS;
 
@@ -51,7 +60,13 @@ export const DEFAULT_SUBMITTAL_CHAIN = {
         label: { en: 'Consultant review', ar: 'مراجعة الاستشاري' },
         permission: REVIEW_STEPS.consultantReview.permission,
         constraints: { actorNot: ['instance.submitter'] },
-        outcomes: ['approved', 'approved_with_comments', 'revise_and_resubmit', 'rejected'],
+        // Design 02 §3.3: A and B need the right to approve, C and D the right to reject.
+        outcomes: [
+          { outcome: 'approved', permission: 'submittal:approve' },
+          { outcome: 'approved_with_comments', permission: 'submittal:approve' },
+          { outcome: 'revise_and_resubmit', permission: 'submittal:reject' },
+          { outcome: 'rejected', permission: 'submittal:reject' },
+        ],
         assigneeRule: { kind: 'role', role: 'resident_engineer' },
       },
     },

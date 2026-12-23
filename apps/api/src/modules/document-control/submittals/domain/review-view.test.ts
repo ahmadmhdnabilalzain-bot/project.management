@@ -1,4 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import {
+  definitionSchema,
+  flattenSteps,
+  stepOutcomePermissions,
+} from '../../../platform/workflow/domain/definition.js';
+import { DEFAULT_SUBMITTAL_CHAIN, REVIEW_STEPS, type ReviewStepKey } from './review-chain.js';
 import { reviewStepsFor, type ReviewStepRecord, type ReviewViewer } from './review-view.js';
 
 const CONTRACTOR = '0c000000-0000-4000-8000-000000000001';
@@ -107,5 +113,46 @@ describe('reviewStepsFor', () => {
     ['anybody once decided', step(), viewer(CONSULTANT), round],
   ])('offers nothing to %s', (_, record, who, at) => {
     expect(reviewStepsFor([record], who, at)[0]?.choices).toEqual([]);
+  });
+});
+
+describe('the default review chain', () => {
+  const steps = flattenSteps(definitionSchema.parse(DEFAULT_SUBMITTAL_CHAIN));
+  const consultantStep = () => {
+    const found = steps.find(({ step: one }) => one.key === 'consultantReview');
+    if (found === undefined) throw new Error('The chain has no consultant step.');
+    return found.step;
+  };
+
+  it('asks for the right to approve on A and B, and to reject on C and D', () => {
+    expect(Object.fromEntries(stepOutcomePermissions(consultantStep()))).toEqual({
+      approved: 'submittal:approve',
+      approved_with_comments: 'submittal:approve',
+      revise_and_resubmit: 'submittal:reject',
+      rejected: 'submittal:reject',
+    });
+  });
+
+  it('counts as a reviewer whoever holds a right that one of the outcomes needs', () => {
+    for (const { step: one } of steps) {
+      expect(new Set(REVIEW_STEPS[one.key as ReviewStepKey].decidedWith)).toEqual(
+        new Set(stepOutcomePermissions(one).values()),
+      );
+    }
+  });
+
+  it('offers no choice to somebody who may only comment', () => {
+    const open = step({
+      status: 'open',
+      outcomePermissions: stepOutcomePermissions(consultantStep()),
+    });
+
+    const seen = reviewStepsFor(
+      [open],
+      viewer(CONSULTANT, { may: (permission) => permission === PERMISSION }),
+      { state: 'in_review', contributorIds: [] },
+    );
+
+    expect(seen[0]?.choices).toEqual([]);
   });
 });

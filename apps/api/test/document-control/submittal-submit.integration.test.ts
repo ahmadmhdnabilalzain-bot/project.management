@@ -19,6 +19,7 @@ import {
   silent,
   startSubmitFixture,
   users,
+  workflow,
 } from './submittal-submit.fixture.js';
 
 const STALE_VERSION = 7;
@@ -95,6 +96,22 @@ describe('sending a submittal for review', () => {
     });
   });
 
+  it('takes one drawing file on a shop drawing, and names the field when there are more', async () => {
+    const { submittalId, file } = await draft({ kind: 'shop_drawing' });
+    const second = await file('primary');
+
+    await expect(send(submittalId)).rejects.toMatchObject({
+      code: 'VALIDATION_FAILED',
+      status: HTTP_BAD_REQUEST,
+      fieldErrors: [{ path: 'files.primary' }],
+    });
+    await fixture.postgres.adminPool.query(
+      `update submittal_files set role = 'supporting' where attachment_id = $1`,
+      [second],
+    );
+    await expect(send(submittalId)).resolves.toMatchObject({ kind: 'shop_drawing' });
+  });
+
   it.each<FileStatus>(['pending_upload', 'quarantined', 'scan_failed', 'infected'])(
     'waits for a file that is %s',
     async (status) => {
@@ -128,7 +145,9 @@ describe('sending a submittal for review', () => {
       await expect(send(submittalId)).rejects.toMatchObject({
         code: 'SUBMITTAL_NO_REVIEWER',
         // The company, then the right: matches 'Consultant has nobody … "submittal:review"'.
-        message: expect.stringMatching(/Consultant .*submittal:review/) as string,
+        message: expect.stringMatching(
+          /Consultant .*"submittal:approve" or "submittal:reject"/,
+        ) as string,
       });
       await expect(send(submittalId, 'checker')).rejects.toMatchObject({
         code: 'SUBMITTAL_NO_REVIEWER',
@@ -175,6 +194,28 @@ describe('sending a submittal for review', () => {
     expect(makers.rows[0]?.sender).toBe(users.engineer);
   });
 
+  it('records no decision of somebody who had a hand in it, even if the step named them', async () => {
+    const { submittalId, revisionId } = await draft();
+    await send(submittalId);
+    const { rows } = await fixture.postgres.adminPool.query<{ id: string }>(
+      `select workflow_instance_id as id from submittal_revisions where id = $1`,
+      [revisionId],
+    );
+    const decided = fixture.asParty(IDS.contractor, (tx) =>
+      workflow.onStepDecided(tx, {
+        record: { type: 'submittal', id: submittalId },
+        instanceId: rows[0]?.id ?? '',
+        cycle: 1,
+        step: { id: randomUUID(), outcome: null } as never,
+        decisions: [],
+        group: null,
+        cause: { kind: 'person', userId: users.engineer, organisationId: IDS.contractor },
+      }),
+    );
+
+    await expect(decided).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  });
+
   type Draft = Awaited<ReturnType<typeof draft>>;
   /** Ways the checker can have had a hand in a draft that somebody else then sends. */
   const PREPARED_BY_CHECKER: readonly [string, (made: Draft) => Promise<unknown>, number][] = [
@@ -210,13 +251,16 @@ describe('sending a submittal for review', () => {
         id: string;
         instance_id: string;
         row_version: number;
+        candidates: { userId: string }[];
       }>(
-        `select s.id, s.instance_id, s.row_version from workflow_step_all s
+        `select s.id, s.instance_id, s.row_version, s.candidates from workflow_step_all s
          join submittal_revisions r on r.workflow_instance_id = s.instance_id
         where r.id = $1 and s.status = 'open'`,
         [revisionId],
       );
       const [step] = open.rows;
+      // The step is not offered to somebody it would refuse.
+      expect(step?.candidates.map((candidate) => candidate.userId)).toEqual([users.manager]);
       const approve = (who: 'checker' | 'manager') =>
         fixture.database.withScope(
           {

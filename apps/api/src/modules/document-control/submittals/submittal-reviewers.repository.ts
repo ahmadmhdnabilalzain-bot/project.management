@@ -6,7 +6,7 @@ import {
   users,
 } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
-import type { Permission } from '@pm/policy';
+import type { Permission, Principal } from '@pm/policy';
 import { principalFor, type ParticipationRepository } from '../../auth-session/index.js';
 import { submittalAccess } from './submittal.access.js';
 import type { SubmittalAttributes } from './submittal.model.js';
@@ -21,7 +21,8 @@ export interface ReviewerSearch {
   readonly projectId: string;
   /** The company of the step. */
   readonly organisationId: string;
-  readonly permission: Permission;
+  /** Any one of these is enough: the person has at least one outcome they can record. */
+  readonly permissions: readonly Permission[];
   /** What is to be decided on: the role's discipline and location have to reach it. */
   readonly record: SubmittalAttributes;
 }
@@ -62,7 +63,11 @@ export class SubmittalReviewersRepository {
    * step never goes to somebody the request would refuse (RULINGS §26).
    */
   async eligible(tx: TenantTransaction, search: ReviewerSearch): Promise<string[]> {
-    const { tenantId, projectId, organisationId, permission, record } = search;
+    const { tenantId, projectId, organisationId, permissions, record } = search;
+    const mayDecide = (principal: Principal) => {
+      const access = submittalAccess(principal, projectId);
+      return permissions.some((permission) => access.mayDecide(record, permission));
+    };
     const seated = await tx
       .select({ userId: projectMembers.userId })
       .from(projectMembers)
@@ -88,7 +93,7 @@ export class SubmittalReviewersRepository {
         principal &&
         principal.suspended !== true &&
         principal.orgId === organisationId &&
-        submittalAccess(principal, projectId).mayDecide(record, permission)
+        mayDecide(principal)
       ) {
         eligible.push(userId);
       }

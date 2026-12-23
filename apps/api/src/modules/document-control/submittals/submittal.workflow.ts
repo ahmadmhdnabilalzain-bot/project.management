@@ -1,4 +1,5 @@
 import { DEFAULT_SUBMITTAL_OUTCOME_CODES } from '@pm/contracts';
+import type { Permission } from '@pm/policy';
 import { and, desc, eq, isNull, ne } from 'drizzle-orm';
 import {
   locationNodes,
@@ -17,13 +18,18 @@ import type {
   StepHookContext,
   WorkflowModulePort,
 } from '../../platform/workflow/ports.js';
-import type { AssigneeContext, Candidate, StepDefinition } from '../../platform/workflow/index.js';
+import {
+  stepOutcomePermissions,
+  type AssigneeContext,
+  type Candidate,
+  type StepDefinition,
+} from '../../platform/workflow/index.js';
 import { isReviewStepKey, REVIEW_STEPS } from './domain/review-chain.js';
 import type { SubmittalState } from './domain/submittal-state.js';
 import { stateAfterEngine } from './domain/submittal-state.js';
 import { isSubmittalOutcome } from './domain/review-view.js';
 import type { SubmittalReviewRepository } from './submittal-review.repository.js';
-import { notFound, ownWork } from './submittal.errors.js';
+import { noReviewer, notFound, ownWork } from './submittal.errors.js';
 import type { SubmittalReviewersRepository } from './submittal-reviewers.repository.js';
 import { SUBMITTAL_RECORD_TYPE, SUBMITTAL_REVISION_RECORD_TYPE } from './submittal.schema.js';
 
@@ -36,7 +42,10 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
   constructor(
     private readonly grants: Pick<RecordGrantService, 'grantToOpenStep'>,
     private readonly reviewers: Pick<SubmittalReviewersRepository, 'eligible'>,
-    private readonly reviews: Pick<SubmittalReviewRepository, 'stepOpened' | 'stepDecided'>,
+    private readonly reviews: Pick<
+      SubmittalReviewRepository,
+      'stepOpened' | 'stepDecided' | 'companyOfStep'
+    >,
   ) {}
 
   /** The first lock of every path: the submittal row. A company that cannot read it gets 404. */
@@ -72,14 +81,17 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
     };
   }
 
-  /** The people of the company the submit chose for this step who hold its permission. */
+  /**
+   * The people of the company the submit chose for this step who can record one of its outcomes.
+   * Whoever prepared, edited, uploaded or sent the revision is not offered it.
+   */
   async resolve(
     tx: TenantTransaction,
     step: StepDefinition,
     context: AssigneeContext,
   ): Promise<readonly Candidate[]> {
     if (!isReviewStepKey(step.key)) return [];
-    const { fact, permission } = REVIEW_STEPS[step.key];
+    const { fact } = REVIEW_STEPS[step.key];
     const organisationId = context.factsPublic[fact];
     const submittalId = context.factsPublic['submittalId'];
     if (typeof organisationId !== 'string' || typeof submittalId !== 'string') return [];
@@ -88,10 +100,12 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
       tenantId: current.tenantId,
       projectId: context.projectId,
       organisationId,
-      permission,
+      permissions: [...new Set(stepOutcomePermissions(step).values())] as Permission[],
       record: current,
     });
-    return users.map((userId) => ({ userId, organisationId }));
+    return users
+      .filter((userId) => !current.contributorIds.includes(userId))
+      .map((userId) => ({ userId, organisationId }));
   }
 
   /** The company of an open step is shown the submittal and the revision under review. */
@@ -123,6 +137,19 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
       stageIndex: context.step.stageIndex,
       organisationId: candidate.organisationId,
     });
+  }
+
+  /**
+   * The next step would have nobody to take it, and a step that did not open never opens later.
+   * So what led here is refused and rolled back: the step before stays open, and its decision can
+   * be recorded once the company has a reviewer again.
+   */
+  async onUnassignable(tx: TenantTransaction, context: StepHookContext): Promise<void> {
+    const { key } = context.step;
+    if (!isReviewStepKey(key)) throw new Error(`Step ${key} is not one of a submittal.`);
+    const { fact, decidedWith } = REVIEW_STEPS[key];
+    const company = await this.reviews.companyOfStep(tx, context.instanceId, fact);
+    throw noReviewer(company ?? 'The company of the next step', decidedWith);
   }
 
   /**
@@ -204,6 +231,7 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
         tenantId: submittalRevisions.tenantId,
         projectId: submittalRevisions.projectId,
         disciplineCode: submittalRevisions.disciplineCode,
+        contributorIds: submittalRevisions.contributorIds,
         locationPath: locationNodes.path,
       })
       .from(submittalRevisions)

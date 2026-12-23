@@ -77,8 +77,8 @@ const revise = (drawingId: string, sourceSubmittalRevisionId?: string) =>
     ...(sourceSubmittalRevisionId === undefined ? {} : { sourceSubmittalRevisionId }),
   });
 
-/** The submittal gets its reviewed drawing and then stands in `state`. */
-async function reviewed(revisionId: string, sha256: string, state: string): Promise<void> {
+/** A scanned file of a submittal revision, in this role. */
+async function attach(revisionId: string, role: string, sha256: string): Promise<void> {
   const admin = fixture.postgres.adminPool;
   const id = randomUUID();
   await admin.query(
@@ -104,22 +104,26 @@ async function reviewed(revisionId: string, sha256: string, state: string): Prom
   await admin.query(
     `insert into submittal_files (tenant_id, project_id, submittal_revision_id, attachment_id,
        role, created_by)
-     values ($1, $2, $3, $4, 'primary', $5)`,
-    [IDS.tenantA, IDS.projectA1, revisionId, id, actors.engineer.userId],
-  );
-  await admin.query(
-    `update submittal_revisions
-        set state = $2, submitted_at = case when $2 = 'draft' then null else now() end
-      where id = $1`,
-    [revisionId, state],
+     values ($1, $2, $3, $4, $5, $6)`,
+    [IDS.tenantA, IDS.projectA1, revisionId, id, role, actors.engineer.userId],
   );
 }
 
+interface Reviewed {
+  readonly state: string;
+  /** False: the drawing that was reviewed is not the sheet's file. */
+  readonly sameFile?: boolean;
+  /** The sheet's bytes are attached beside the reviewed drawing, as a supporting file. */
+  readonly alsoSupporting?: boolean;
+  /** What the submittal names as its drawing, given the sheet's number. */
+  readonly names?: (sheet: string) => string;
+}
+
 /**
- * A sheet with a scanned file, shared with the consultant and ready to publish. Its submittal, when
- * it names one, reviewed `sameFile` bytes and stands in `state`.
+ * A sheet with a scanned file, shared with the consultant and ready to publish, and the submittal
+ * it names, when it names one.
  */
-async function shared(submittal?: { state: string; sameFile?: boolean }) {
+async function shared(submittal?: Reviewed) {
   const source =
     submittal === undefined ? undefined : await submittalRevision('shop_drawing', 'draft');
   const drawing = await shopDrawing();
@@ -132,8 +136,16 @@ async function shared(submittal?: { state: string; sameFile?: boolean }) {
     revisionId: revision.id,
   });
   if (source !== undefined && submittal !== undefined) {
-    const bytes = submittal.sameFile === false ? 'f'.repeat(64) : sha256Of(fileId);
-    await reviewed(source, bytes, submittal.state);
+    const sheet = sha256Of(fileId);
+    await attach(source, 'primary', submittal.sameFile === false ? 'f'.repeat(64) : sheet);
+    if (submittal.alsoSupporting === true) await attach(source, 'supporting', sheet);
+    await fixture.postgres.adminPool.query(
+      `update submittal_revisions
+          set state = $2, drawing_ref = $3,
+              submitted_at = case when $2 = 'draft' then null else now() end
+        where id = $1`,
+      [source, submittal.state, submittal.names?.(drawing.ref) ?? drawing.ref],
+    );
   }
   const moved = await drawings.move(
     contractor(),
@@ -166,6 +178,37 @@ describe('publishing a shop drawing', () => {
     const { publish } = await shared({ state: 'approved', sameFile: false });
 
     await expect(publish()).rejects.toMatchObject(CLOSED);
+  });
+
+  it('takes no approval from a supporting file, only from the reviewed drawing', async () => {
+    const { publish } = await shared({
+      state: 'approved',
+      sameFile: false,
+      alsoSupporting: true,
+    });
+
+    await expect(publish()).rejects.toMatchObject(CLOSED);
+  });
+
+  it('covers one sheet, and says which drawing the approval names', async () => {
+    const { drawing, publish } = await shared({ state: 'approved', names: () => 'SD-OTHER' });
+
+    await expect(publish()).rejects.toMatchObject({
+      code: 'DRAWING_REFERENCE_MISMATCH',
+      status: 422,
+      message: expect.stringMatching(
+        new RegExp(`drawing "SD-OTHER".*this sheet is ${drawing.ref}`),
+      ) as string,
+    });
+  });
+
+  it('reads the typed number whatever its letter case and surrounding spaces', async () => {
+    const { publish } = await shared({
+      state: 'approved',
+      names: (sheet) => `  ${sheet.toLowerCase()} `,
+    });
+
+    await expect(publish()).resolves.toMatchObject({ container: 'published' });
   });
 
   it('stays closed for a sheet that names no submittal', async () => {

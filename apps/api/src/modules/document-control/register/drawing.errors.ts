@@ -41,6 +41,14 @@ export const approvalRequired = (): DomainError =>
     'This drawing needs an approved submittal with no open actions before it is published.',
   );
 
+/** The submittal behind the sheet is approved, but it names another drawing. */
+export const drawingReferenceMismatch = (named: string, sheet: string): DomainError =>
+  new DomainError(
+    DOCUMENT_CONTROL_PROBLEM_CODES.drawingReferenceMismatch as ProblemCode,
+    422,
+    `The approved submittal is for drawing "${named}", and this sheet is ${sheet}. Send this sheet in a shop drawing submittal that names ${sheet}.`,
+  );
+
 export const designByConsultantOnly = (): DomainError =>
   new DomainError(
     PROBLEM_CODES.forbidden,

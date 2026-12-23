@@ -68,11 +68,27 @@ export const ownWork = () =>
     'You helped to prepare this, so someone else has to review it.',
   );
 
+/** A step of the review would have nobody to take it: names the company and the missing right. */
+export const noReviewer = (who: string, rights: readonly string[]) =>
+  new SubmittalError(
+    SUBMITTAL_ERROR_REASONS.noReviewer,
+    `${who} has nobody who may do ${rights.map((right) => `"${right}"`).join(' or ')} on this project except whoever prepared, edited or sends this.`,
+  );
+
 export const badReference = (what: string) =>
   new SubmittalError(
     SUBMITTAL_ERROR_REASONS.referenceInvalid,
     `The ${what} does not exist in this project.`,
   );
+
+/** A shop drawing is one sheet, so the approval of it names one file. */
+export const oneDrawingFile = () =>
+  new RequestValidationError([
+    {
+      path: 'files.primary',
+      message: 'Keep one file as the drawing and mark the others as supporting.',
+    },
+  ]);
 
 /** A submit of a draft that lacks something: every missing field at once, in `errors[]`. */
 export const submittalIncomplete = (fields: readonly string[]) =>
