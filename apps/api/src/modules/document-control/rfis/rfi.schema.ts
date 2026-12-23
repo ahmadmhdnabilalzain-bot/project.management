@@ -33,6 +33,8 @@ import {
  * ever.
  */
 export const RFI_RECORD_TYPE = 'rfi';
+/** The files of one answer: their own record, so they are private until it is sent. */
+export const RFI_ANSWER_RECORD_TYPE = 'rfi_answer';
 
 export const rfis = pgTable(
   'rfis',
@@ -176,5 +178,40 @@ export const rfiEntries = pgTable(
     check('rfi_entries_lang_valid', sql`${table.lang} in ('en', 'ar')`),
     ...grtChildPolicies({ ...table, parentId: table.rfiId }, RFI_RECORD_TYPE),
     ...grtCopyReadsOnlyPolicies(table, { type: RFI_RECORD_TYPE, id: table.rfiId }),
+  ],
+).enableRLS();
+
+/** The place the files of one answer hang on. The answer's entry takes its id. */
+export const rfiAnswers = pgTable(
+  'rfi_answers',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: tenantIdColumn(),
+    projectId: uuid('project_id').notNull(),
+    rfiId: uuid('rfi_id').notNull(),
+    /** The company asked, which prepares the answer. */
+    ownerOrgId: uuid('owner_org_id').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    createdBy: uuid('created_by').notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'rfi_answers_rfi_fk',
+      columns: [table.tenantId, table.projectId, table.rfiId],
+      foreignColumns: [rfis.tenantId, rfis.projectId, rfis.id],
+    }),
+    foreignKey({
+      name: 'rfi_answers_owner_org_fk',
+      columns: [table.tenantId, table.ownerOrgId],
+      foreignColumns: [organisations.tenantId, organisations.id],
+    }),
+    foreignKey({
+      name: 'rfi_answers_created_by_fk',
+      columns: [table.tenantId, table.createdBy],
+      foreignColumns: [users.tenantId, users.id],
+    }),
+    index('rfi_answers_rfi_idx').on(table.tenantId, table.rfiId),
+    ...grtPolicies(table, RFI_ANSWER_RECORD_TYPE),
+    ...grtCopyReadsOnlyPolicies(table, { type: RFI_ANSWER_RECORD_TYPE, id: table.id }),
   ],
 ).enableRLS();

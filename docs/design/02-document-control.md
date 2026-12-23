@@ -1063,7 +1063,7 @@ These apply to a submittal revision or a drawing revision.
 
 `POST /rfis`, `GET /rfis`, `GET /rfis/{id}`, `PATCH /rfis/{id}`, `POST /rfis/{id}:issue`, `:answer` (through the engine step), `:request-clarification`, `:reply`, `:accept`, `:reject`, `:void`. Permissions as in section 3.6.
 
-**As built (M02-9a, API).** `rfis` and `rfi_entries` (the clarification, the reply, each answer and why one was sent back), both reached by record grants: the company that asks from the draft on, the company asked from the sending on. From the sending on, the client's side and the consultants who read submittals (ledger L-083, RULINGS §32) hold a `copy` grant: they read and write nothing. They see the effect on time and whether there is one on cost; a request holds no amount. `document-control.share-rfis-on-activation` gives the sent requests to a company that joins later. The company that asked sends an answer back with a reason (`rfi:reopen`): a new round with the whole time to answer and one clarification again. Each answer stays as an entry with its effect on time and cost. An accepted request is closed for good. Where the build differs from section 3.6:
+**As built (M02-9a, API).** `rfis` and `rfi_entries` (the clarification, the reply, each answer and why one was sent back), both reached by record grants: the company that asks from the draft on, the company asked from the sending on. From the sending on, the client's side and the consultants who read submittals (ledger L-083, RULINGS §32) hold a `copy` grant: they read and write nothing. They see the effect on time and whether there is one on cost; a request holds no amount. `document-control.share-rfis-on-activation` gives the sent requests to a company that joins later. The company that asked sends an answer back with a reason (`rfi:reopen`): a new round with the whole time to answer and one clarification again. Each answer stays as an entry with its effect on time and cost. An accepted request is closed for good. An answer's files hang on their own record (`rfi_answer`, table `rfi_answers`): the answering company opens it with `PUT /rfis/{id}/answer-files`, and at the sending the company that asked and the readers get it with the answer. Where the build differs from section 3.6:
 
 - **The module keeps the states itself.** `02.rfi` is not on the approval engine, which has no clarification pause yet (ER-2). A database trigger holds which company may make each move and freezes what was sent.
 - The clock is 7 calendar days, or fewer if the sender says so, moved off a day off. A reply moves the due date by the calendar days the clock stood.
@@ -1072,7 +1072,7 @@ These apply to a submittal revision or a drawing revision.
 - A request names its place, drawing and specification section in words. `GET /rfi-parties` lists who may be asked and for whom; the register has "waiting for us" and "late".
 - Screens: the register, one request with its answer and a printed sheet (`apps/web/src/features/rfis`). Files open as on submittals: a picture is saved to be viewed, because the content policy shows no image from storage.
 - Not built yet: a search of the register, a location picker,
-- Also not built: the deemed close after 5 working days, the overdue event and escalation, files on an answer, a link to a blocker, drawing or activity.
+- Also not built: the deemed close after 5 working days, the overdue event and escalation, a link to a blocker, drawing or activity.
 
 #### Correspondence
 

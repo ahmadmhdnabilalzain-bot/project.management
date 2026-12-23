@@ -227,6 +227,20 @@ describe('a company that joins later', () => {
     expect(await roleOf(unsent, orgId)).toBeUndefined();
   });
 
+  it('gets the files of an answer with it', async () => {
+    const id = await sent();
+    const put = await call('resident', 'PUT', `${BASE}/rfis/${id}/answer-files`);
+    expect(put.statusCode, put.body).toBe(200);
+    const holder = put.json<{ id: string }>().id;
+    await command('resident', id, 'answer', { body: 'As marked.', lang: 'en' });
+    const orgId = randomUUID();
+    const participantId = await addCompany(orgId, 'pmc');
+
+    await activated(orgId, participantId);
+
+    expect(await roleOf(holder, orgId)).toBe('copy');
+  });
+
   it('is given what was sent when the company that asked becomes active again', async () => {
     const id = await sent();
     const orgId = randomUUID();

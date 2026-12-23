@@ -1,10 +1,24 @@
 import type { RfiEntryKind, RfiState } from '@pm/contracts';
-import { and, asc, desc, eq, inArray, lt, ne, or, sql, type SQL } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  getTableColumns,
+  inArray,
+  isNull,
+  lt,
+  ne,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import {
   locationNodes,
   organisations,
   participants,
+  rfiAnswers,
   rfiEntries,
   rfis,
 } from '../../../platform/database/schema/index.js';
@@ -111,10 +125,31 @@ export class RfiRepository {
     return found.map(toRfi);
   }
 
+  /** The place this company opened for an answer it has not sent yet. */
+  async openAnswerFiles(
+    tx: TenantTransaction,
+    rfiId: string,
+    ownerOrgId: string,
+  ): Promise<string | undefined> {
+    const [row] = await tx
+      .select({ id: rfiAnswers.id })
+      .from(rfiAnswers)
+      .leftJoin(rfiEntries, eq(rfiEntries.id, rfiAnswers.id))
+      .where(
+        and(
+          eq(rfiAnswers.rfiId, rfiId),
+          eq(rfiAnswers.ownerOrgId, ownerOrgId),
+          isNull(rfiEntries.id),
+        ),
+      );
+    return row?.id;
+  }
+
   async entries(tx: TenantTransaction, rfiId: string): Promise<RfiEntry[]> {
     const rows = await tx
-      .select()
+      .select({ ...getTableColumns(rfiEntries), filesRecordId: rfiAnswers.id })
       .from(rfiEntries)
+      .leftJoin(rfiAnswers, eq(rfiAnswers.id, rfiEntries.id))
       .where(eq(rfiEntries.rfiId, rfiId))
       .orderBy(asc(rfiEntries.createdAt), asc(rfiEntries.id));
     return rows.map((row) => ({
@@ -126,6 +161,7 @@ export class RfiRepository {
       costImpact: row.costImpact,
       timeImpact: row.timeImpact,
       createdAt: row.createdAt,
+      filesRecordId: row.filesRecordId,
     }));
   }
 

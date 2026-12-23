@@ -18,7 +18,7 @@ import { dubaiDateOf } from '../../../platform/calendar/civil-date.js';
 import type { WorkingCalendar } from '../../../platform/calendar/working-calendar.js';
 import { StaleVersionError } from '../../../platform/concurrency/index.js';
 import type { Database } from '../../../platform/database/database.js';
-import { rfiEntries, rfis } from '../../../platform/database/schema/index.js';
+import { rfiAnswers, rfiEntries, rfis } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { Clock } from '../../../platform/events/clock.js';
 import type { Outbox } from '../../../platform/events/outbox.js';
@@ -41,7 +41,7 @@ import {
 import type { Rfi, RfiAccess, RfiCaller, RfiEntry } from './rfi.model.js';
 import { peopleOfCompany } from './rfi.people.js';
 import type { RfiListRow, RfiRepository } from './rfi.repository.js';
-import { RFI_RECORD_TYPE } from './rfi.schema.js';
+import { RFI_ANSWER_RECORD_TYPE, RFI_RECORD_TYPE } from './rfi.schema.js';
 
 /** Rows read per query while a page is filled; above the largest page. */
 const BATCH = 200;
@@ -89,6 +89,8 @@ interface Step {
     readonly input: RfiTextRequest;
     readonly costImpact?: boolean;
     readonly timeImpact?: boolean;
+    /** The answer that had files takes the id they hang on. */
+    readonly id?: string | undefined;
   };
 }
 
@@ -296,6 +298,7 @@ export class RfiService {
     // The entry first: a request that a command closes takes nothing more.
     if (step.entry) {
       await tx.insert(rfiEntries).values({
+        id: step.entry.id,
         tenantId: caller.tenantId,
         projectId,
         rfiId: id,
@@ -363,6 +366,7 @@ export class RfiService {
             timeImpact: command.input.timeImpact,
           },
           entry: {
+            id: await this.shareAnswerFiles(tx, target, rfi),
             kind: 'answer',
             input: command.input,
             costImpact: command.input.costImpact,
@@ -388,6 +392,62 @@ export class RfiService {
           entry: { kind: 'rejection', input: command.input },
         };
     }
+  }
+
+  /** Where the files of the answer being prepared go; the same place until it is sent. */
+  async answerFiles(target: RfiTarget): Promise<{ readonly id: string }> {
+    const { repository, grants } = this.dependencies;
+    const { caller, projectId, id } = target;
+    return this.inScope(caller, projectId, async (tx) => {
+      await repository.lock(tx, id);
+      const rfi = await this.assertMay(tx, target, 'answer');
+      if (rfi.state !== 'open' && rfi.state !== 'clarification_requested') throw wrongState();
+      const held = await repository.openAnswerFiles(tx, id, caller.orgId);
+      if (held !== undefined) return { id: held };
+      const holder = randomUUID();
+      // No `RETURNING`: the row is hidden until the originator grant exists.
+      await tx.insert(rfiAnswers).values({
+        id: holder,
+        tenantId: caller.tenantId,
+        projectId,
+        rfiId: id,
+        ownerOrgId: caller.orgId,
+        createdBy: caller.userId,
+      });
+      await grants.grant(
+        tx,
+        { userId: caller.userId },
+        {
+          recordType: RFI_ANSWER_RECORD_TYPE,
+          recordId: holder,
+          orgId: caller.orgId,
+          grantRole: 'originator',
+        },
+      );
+      return { id: holder };
+    });
+  }
+
+  /** Gives the files of the answer to those who get the answer. Returns their place, if any. */
+  private async shareAnswerFiles(
+    tx: TenantTransaction,
+    { caller, projectId }: RfiTarget,
+    rfi: Rfi,
+  ): Promise<string | undefined> {
+    const { repository, grants } = this.dependencies;
+    const holder = await repository.openAnswerFiles(tx, rfi.id, caller.orgId);
+    if (holder === undefined) return undefined;
+    const give = (orgId: string, grantRole: 'addressee' | 'copy') =>
+      grants.grant(
+        tx,
+        { userId: caller.userId },
+        { recordType: RFI_ANSWER_RECORD_TYPE, recordId: holder, orgId, grantRole },
+      );
+    await give(rfi.ownerOrgId, 'addressee');
+    for (const orgId of await readerCompanies(tx, projectId, rfi.disciplineCode)) {
+      if (orgId !== rfi.ownerOrgId && orgId !== caller.orgId) await give(orgId, 'copy');
+    }
+    return holder;
   }
 
   /** Number, due date and the other company's access, in the transaction that sends it. */

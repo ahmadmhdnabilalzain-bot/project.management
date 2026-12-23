@@ -22,6 +22,7 @@ export interface RfiEntry {
   readonly costImpact: boolean | null;
   readonly timeImpact: boolean | null;
   readonly createdAt: Date;
+  readonly filesRecordId: string | null;
 }
 
 export interface RfiCaller {

@@ -162,6 +162,8 @@ export const rfiDetailSchema = rfiSchema.extend({
       costImpact: z.boolean().nullable(),
       timeImpact: z.boolean().nullable(),
       createdAt: z.iso.datetime(),
+      /** The record its files hang on, of type `rfi_answer`; null when it has none. */
+      filesRecordId: z.uuid().nullable(),
     }),
   ),
 });
@@ -172,6 +174,10 @@ export const rfiListSchema = z.object({
   page: z.object({ limit: z.number().int(), nextCursor: z.string().nullable() }),
 });
 export type RfiListResponse = z.infer<typeof rfiListSchema>;
+
+/** Where the files of the answer being prepared are attached, as record type `rfi_answer`. */
+export const rfiAnswerFilesSchema = z.object({ id: z.uuid() });
+export type RfiAnswerFiles = z.infer<typeof rfiAnswerFilesSchema>;
 
 export const listRfisQuerySchema = z.strictObject({
   limit: z.coerce.number().int().min(1).max(MAX_RFI_LIST_LIMIT).default(DEFAULT_RFI_LIST_LIMIT),
@@ -274,6 +280,20 @@ export const updateRfiRoute = defineRoute({
     404: hidden,
     409: problem('Changed since it was read'),
     422: problem('Not a draft, a reference is not valid, or the text holds an amount'),
+  },
+});
+
+export const openRfiAnswerFilesRoute = defineRoute({
+  operationId: 'openRfiAnswerFiles',
+  method: 'put',
+  path: `${ITEM}/answer-files`,
+  summary: 'The place for the files of the next answer, private until it is sent.',
+  tags,
+  responses: {
+    200: { description: 'The place', schema: rfiAnswerFilesSchema },
+    403: forbidden,
+    404: hidden,
+    422: problem('No answer is awaited'),
   },
 });
 

@@ -9,6 +9,8 @@ import {
   getRfiRoute,
   issueRfiRoute,
   listRfiPartiesRoute,
+  openRfiAnswerFilesRoute,
+  type RfiAnswerFiles,
   listRfisQuerySchema,
   listRfisRoute,
   type ListRfisQuery,
@@ -258,6 +260,17 @@ export class RfiController {
     @Body(new ZodValidationPipe(rfiTextRequestSchema)) input: RfiTextRequest,
   ): Promise<RfiDetail> {
     return this.command(request, reply, { projectId, id }, { action: 'reopen', input });
+  }
+
+  @Route(openRfiAnswerFilesRoute)
+  @RequirePermission('rfi:respond', rfiRouteResource('rfi:respond'))
+  openAnswerFiles(
+    @Req() request: FastifyRequest,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('rfiId', idPipe) id: string,
+  ): Promise<RfiAnswerFiles> {
+    const { caller, access } = contextOf(request, projectId);
+    return this.rfis.answerFiles({ caller, projectId, access, id });
   }
 
   private viewerOf({ access }: ReturnType<typeof contextOf>) {

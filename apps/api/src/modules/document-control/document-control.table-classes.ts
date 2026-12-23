@@ -12,6 +12,7 @@ export const tableClasses: AreaTableClasses = {
   markup_layers: 'GRT',
   review_comment_drafts: 'PRV',
   review_comments: 'GRT',
+  rfi_answers: 'GRT',
   rfi_entries: 'GRT',
   rfis: 'GRT',
   submittal_files: 'GRT',

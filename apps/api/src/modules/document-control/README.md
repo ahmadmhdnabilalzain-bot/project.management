@@ -26,7 +26,8 @@ back for a new round, or withdraws while unanswered. The states and who may move
 item follow each move (`rfi.notifications.ts`, `rfi.work.ts`). The client's side and the consultants
 read what was sent under a `copy` grant, given at the sending and, to a company that joins later, by
 `document-control.share-rfis-on-activation`. The database triggers also hold what each move may
-record and whose turn an entry is. The demo records are `rfis/demo-seed.ts`; nothing runs it yet.
+record and whose turn an entry is. Files on an answer hang on a record of their own
+(`rfi_answer`), so only the answering company sees them until the answer is sent. The demo records are `rfis/demo-seed.ts`; nothing runs it yet.
 
 | Symptom | Cause and fix |
 | --- | --- |

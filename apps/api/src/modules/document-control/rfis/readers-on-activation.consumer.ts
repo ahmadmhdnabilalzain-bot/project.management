@@ -1,7 +1,12 @@
 import { participantActivatedV1 } from '@pm/contracts';
 import { and, asc, eq, gt, isNull, ne } from 'drizzle-orm';
 import type { ScopedDatabase } from '../../../platform/database/deferred-database.js';
-import { participants, rfis } from '../../../platform/database/schema/index.js';
+import {
+  participants,
+  rfiAnswers,
+  rfiEntries,
+  rfis,
+} from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { ConsumerDefinition } from '../../../platform/events/consumers/define-consumer.js';
 import { inboxJobStore, markHandled } from '../../../platform/events/consumers/inbox-job-store.js';
@@ -10,7 +15,7 @@ import type { EventLogger } from '../../../platform/events/observability/ports.j
 import { recordPartyGrant } from '../../../platform/grants/record-party-grant.schema.js';
 import type { RecordGrantService } from '../../../platform/grants/record-grant.service.js';
 import { readerCompanies } from '../submittals/submittal-readers.js';
-import { RFI_RECORD_TYPE } from './rfi.schema.js';
+import { RFI_ANSWER_RECORD_TYPE, RFI_RECORD_TYPE } from './rfi.schema.js';
 
 export const SHARE_RFIS_ON_ACTIVATION_CONSUMER = 'document-control.share-rfis-on-activation';
 
@@ -67,34 +72,86 @@ const sentBy = (tx: TenantTransaction, owner: string, after: string | undefined)
     .orderBy(asc(rfis.id))
     .limit(BATCH_SIZE);
 
+/** The sent answers of one company that hold files, with the discipline of their request. */
+const answersOf = (tx: TenantTransaction, owner: string, after: string | undefined) =>
+  tx
+    .select({ id: rfiAnswers.id })
+    .from(rfiAnswers)
+    .innerJoin(rfiEntries, eq(rfiEntries.id, rfiAnswers.id))
+    .where(
+      and(
+        eq(rfiAnswers.ownerOrgId, owner),
+        after === undefined ? undefined : gt(rfiAnswers.id, after),
+      ),
+    )
+    .orderBy(asc(rfiAnswers.id))
+    .limit(BATCH_SIZE);
+
+interface Shared {
+  readonly recordType: typeof RFI_RECORD_TYPE | typeof RFI_ANSWER_RECORD_TYPE;
+  readonly page: (
+    tx: TenantTransaction,
+    owner: string,
+    after: string | undefined,
+  ) => Promise<readonly { readonly id: string }[]>;
+  /** The request's discipline, read under lock. */
+  readonly discipline: (tx: TenantTransaction, id: string) => Promise<string | undefined>;
+}
+
+const SHARED: readonly Shared[] = [
+  {
+    recordType: RFI_RECORD_TYPE,
+    page: sentBy,
+    discipline: async (tx, id) => {
+      const [row] = await tx
+        .select({ code: rfis.disciplineCode })
+        .from(rfis)
+        .where(eq(rfis.id, id))
+        .for('update');
+      return row?.code;
+    },
+  },
+  {
+    recordType: RFI_ANSWER_RECORD_TYPE,
+    page: answersOf,
+    discipline: async (tx, id) => {
+      const [row] = await tx
+        .select({ code: rfis.disciplineCode })
+        .from(rfiAnswers)
+        .innerJoin(rfis, eq(rfis.id, rfiAnswers.rfiId))
+        .where(eq(rfiAnswers.id, id));
+      return row?.code;
+    },
+  },
+];
+
 async function shareOne(
   deps: ShareRfisDependencies,
   tx: TenantTransaction,
   run: Run,
   owner: string,
-  rfiId: string,
+  shared: Shared,
+  recordId: string,
 ): Promise<void> {
-  const [rfi] = await tx
-    .select({ disciplineCode: rfis.disciplineCode })
-    .from(rfis)
-    .where(eq(rfis.id, rfiId))
-    .for('update');
+  const { recordType } = shared;
+  const disciplineCode = await shared.discipline(tx, recordId);
   // Read now, not from the event: either company may have been suspended or removed since.
-  if (rfi === undefined || !(await activeCompanies(tx, run.projectId)).includes(owner)) return;
-  const readers = await readerCompanies(tx, run.projectId, rfi.disciplineCode);
+  const active = await activeCompanies(tx, run.projectId);
+  if (disciplineCode === undefined || !active.includes(owner)) return;
+  const readers = await readerCompanies(tx, run.projectId, disciplineCode);
   const wanted =
     owner === run.activatedOrgId ? readers : readers.filter((id) => id === run.activatedOrgId);
   const held = await tx
     .select({ orgId: recordPartyGrant.orgId })
     .from(recordPartyGrant)
     .where(
-      and(eq(recordPartyGrant.recordType, RFI_RECORD_TYPE), eq(recordPartyGrant.recordId, rfiId)),
+      and(eq(recordPartyGrant.recordType, recordType), eq(recordPartyGrant.recordId, recordId)),
     );
   const holders = new Set(held.map((row) => row.orgId));
   for (const orgId of wanted.filter((id) => !holders.has(id))) {
     await deps.grants.grant(tx, 'system', {
-      recordType: RFI_RECORD_TYPE,
-      recordId: rfiId,
+      recordType,
+      recordId,
       orgId,
       grantRole: 'copy',
     });
@@ -111,21 +168,23 @@ async function shareEverything(
     projectId: run.projectId,
     partyOrgId,
   });
-  // Any company may have asked; each request is read and passed on in its asker's scope.
+  // Any company may have asked or answered; each record is passed on in its originator's scope.
   const owners = await deps.database.withScope(scopeOf(run.activatedOrgId), (tx) =>
     activeCompanies(tx, run.projectId),
   );
   for (const owner of owners) {
     const scope = scopeOf(owner);
-    let after: string | undefined;
-    do {
-      const rows = await deps.database.withScope(scope, (tx) => sentBy(tx, owner, after));
-      for (const { id } of rows) {
-        signal.throwIfAborted();
-        await deps.database.withScope(scope, (tx) => shareOne(deps, tx, run, owner, id));
-      }
-      after = rows.length === BATCH_SIZE ? rows.at(-1)?.id : undefined;
-    } while (after !== undefined);
+    for (const shared of SHARED) {
+      let after: string | undefined;
+      do {
+        const rows = await deps.database.withScope(scope, (tx) => shared.page(tx, owner, after));
+        for (const { id } of rows) {
+          signal.throwIfAborted();
+          await deps.database.withScope(scope, (tx) => shareOne(deps, tx, run, owner, shared, id));
+        }
+        after = rows.length === BATCH_SIZE ? rows.at(-1)?.id : undefined;
+      } while (after !== undefined);
+    }
   }
   deps.logger.info({ ...run }, 'Requests shared with the companies that read them');
 }

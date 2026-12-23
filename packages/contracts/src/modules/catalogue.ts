@@ -91,6 +91,7 @@ export const PRODUCT_MODULES = {
       'permit',
       'pin',
       'rfi',
+      'rfi_answer',
       'site_memo',
       'submittal',
       'submittal_revision',
