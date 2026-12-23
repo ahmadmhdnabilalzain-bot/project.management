@@ -99,6 +99,30 @@ class ValidateBlueprintTest(unittest.TestCase):
             any(p.startswith("schema:") for p in validator.validate(broken, SCHEMA))
         )
 
+    def test_services_inside_a_project_are_checked_too(self):
+        hidden = blueprint({"key": "API_TOKEN", "value": "typed-in"})
+        nested = {"projects": [{"name": "p", "environments": [{"name": "demo", "services": hidden["services"]}]}]}
+        problems = validator.validate(nested, SCHEMA)
+        self.assertTrue(any("API_TOKEN" in problem for problem in problems), problems)
+
+    def test_the_demo_file_store_is_the_one_the_tests_use(self):
+        import yaml
+
+        real = yaml.safe_load(REAL_BLUEPRINT.read_text(encoding="utf-8"))
+        compose = yaml.safe_load(
+            (REAL_BLUEPRINT.parent / "infra" / "docker" / "docker-compose.yml").read_text(encoding="utf-8")
+        )
+        store = next(s for s in validator.all_services(real) if s["name"] == "pm-demo-files")
+        self.assertEqual(store["image"]["url"], compose["services"]["minio"]["image"])
+
+    def test_the_demo_database_is_one_private_instance(self):
+        real = validator.yaml.safe_load(REAL_BLUEPRINT.read_text(encoding="utf-8"))
+        [database] = real["projects"][0]["environments"][0]["databases"]
+        self.assertEqual(database["name"], "pm-demo-db")
+        self.assertEqual(database["ipAllowList"], [])
+        self.assertEqual(database["postgresMajorVersion"], "18")
+        self.assertNotIn(database["databaseName"], ("app", "keycloak"))  # copied, so not the home
+
     def test_the_real_render_yaml_is_valid(self):
         import yaml
 

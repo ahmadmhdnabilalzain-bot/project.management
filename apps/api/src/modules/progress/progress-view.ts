@@ -14,6 +14,7 @@ import type { ProgressFigures } from '@pm/contracts';
 
 export interface ViewNode extends WbsNodeInput {
   readonly name: string;
+  readonly nameAr: string | null;
 }
 
 export interface ViewInput {

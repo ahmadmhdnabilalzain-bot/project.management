@@ -120,6 +120,7 @@ export function progress(language: 'en' | 'ar'): ProgressOverview {
       wbsNodeId: id(`0e10${String(index)}`),
       code: `0${String(index + 1)}`,
       name: names[index] ?? '',
+      nameAr: null,
       ...value,
     })),
   };

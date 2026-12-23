@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { physicalDirectionClasses, seriousViolations } from '../../../test/axe';
 import { TEST_PROJECT } from '../../../test/fake-api';
 import { renderApp } from '../../../test/render-app';
+import { LEVELS } from './model/building';
 
 vi.mock('virtual:showcase', () => import('../shell'));
 
@@ -76,11 +77,26 @@ describe('the site area', () => {
 
     await user.keyboard('{ArrowDown}');
     expect(document.activeElement).toHaveTextContent(/^Level 10/);
-    // The drawing shows the same stages as the list.
     for (const button of floors.getAllByRole('button')) {
       expect(button).toHaveTextContent(/Not started|Frame|Blockwork|Windows|Services|Finishes/);
     }
-    expect(document.querySelectorAll('[data-level][data-stage]')).toHaveLength(14);
+  });
+
+  it('chooses_a_floor_on_the_picture_of_the_building', { timeout: 40_000 }, async () => {
+    const user = userEvent.setup();
+    await open('progress');
+    const shapes = [...document.querySelectorAll('[data-level][data-stage]')];
+    expect(shapes.map((shape) => shape.getAttribute('data-level'))).toEqual([...LEVELS]);
+    const seventh = document.querySelector('[data-level="L7"]');
+    if (!seventh) throw new Error('no shape for level 7');
+    expect(seventh).toHaveAttribute('data-stage', 'blockwork');
+
+    await user.click(seventh);
+
+    const floors = within(screen.getByRole('list', { name: 'Floors' }));
+    expect(floors.getByRole('button', { pressed: true })).toHaveTextContent(/^Level 7/);
+    expect(screen.getByRole('heading', { name: 'Work on this floor: Level 7' })).toBeVisible();
+    expect(document.querySelector('[data-chosen]')).toHaveAttribute('data-chosen', 'L7');
   });
 
   it('shows_the_picture_of_a_daily_report_with_its_floor_and_number', async () => {

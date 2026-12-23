@@ -15,10 +15,12 @@ describe('brand in the shell', () => {
     // Only one of the two is shown at a time: the paper one is hidden until the theme is dark.
     expect(logos[0]).toHaveClass('dark:hidden');
     expect(logos[1]).toHaveClass('hidden', 'dark:block');
-    expect(within(home).getByText('Projects')).toBeInTheDocument();
-    // One lockup: the wordmark, a dash that is not read out, and the descriptor, on one baseline.
-    expect(within(home).getByText('–')).toHaveAttribute('aria-hidden', 'true');
-    expect(within(home).getByText('Projects').parentElement).toHaveClass('items-baseline');
+    // One logo: the descriptor is drawn in the wordmark's letters, at its height, on its baseline.
+    const descriptor = within(home).getByRole('img', { name: 'Projects' });
+    expect(descriptor.parentElement).toHaveClass('items-baseline');
+    expect(descriptor).toHaveClass('h-[0.795em]');
+    expect(logos[0]).toHaveClass('h-[0.795em]');
+    expect(within(home).queryByText('Projects')).toBeNull();
     expect(home).toHaveAttribute('href', '/');
   });
 
@@ -49,6 +51,6 @@ describe('brand in the shell', () => {
   it('shows the wordmark with the descriptor on the sign-in hand-off screen', async () => {
     await renderApp({ user: null });
     expect(await screen.findAllByAltText('MubinFlow')).toHaveLength(2);
-    expect(screen.getByText('Projects')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Projects' })).toBeInTheDocument();
   });
 });

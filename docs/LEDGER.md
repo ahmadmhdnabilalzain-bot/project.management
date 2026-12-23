@@ -1106,3 +1106,71 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
   - Whoever builds it then keeps two things: named people see both sides, not everybody at the client, and one person never both submits and approves the same record. The consultant sees nothing more than before.
 - **Enforced in:** `docs/design/RULINGS.md` §13 (client copies); `docs/HANDOVER.md`. The design for companies of one group that L-091 names is not needed until such a client signs.
 - **Status:** active
+
+### L-093 — 2026-12-23 — The sub sessions are checked every five minutes
+
+- **Source:** chat, session `session_01MHFn2pmJyvNikjPxyrMQCK`.
+- **Verbatim:**
+
+  > check sub sessions every 5 minutes
+
+- **Interpretation:**
+  - Repeats L-004 and sharpens L-087: the check runs by the clock, not only when a session reports or the owner asks.
+  - At each check, a session that is idle gets its answer or its next task at once, and one that hangs is interrupted and restarted.
+  - The owner hears of it when something was stuck, was decided, or changes a plan.
+- **Enforced in:** a five-minute job in the session of the leader. It lives in that session only: a new leader sets up its own (`docs/HANDOVER.md`).
+- **Status:** active
+
+### L-094 — 2026-12-23 — A brochure for clients, with everything shown as on
+
+- **Source:** chat, session `session_01MHFn2pmJyvNikjPxyrMQCK`.
+- **Verbatim:**
+
+  > create for me a pdf that i can share with any client showing the specs we have and features. include future builds as well in it
+  >
+  > something like this (with an uploaded sheet of another MubinFlow edition)
+  >
+  > 3 pages are fine
+  >
+  > omg did you really mention what works today and is the future? assume everything is working from now.
+  >
+  > cause by the time i sell this. the app will have literally all the upgrades done. so we mention that everything is on
+
+- **Interpretation:**
+  - Three pages in the family of the owner's other editions, describing the complete product, without labels for what is built and what is planned.
+  - Every module the sheet names, from releases 1 to 5, has to be done before it is sold.
+- **Enforced in:** the PDF sent in chat on 23 December. It is not in this repository.
+- **Status:** active
+
+### L-095 — 2026-12-23 — A realistic picture of the building
+
+- **Source:** chat, session `session_01MHFn2pmJyvNikjPxyrMQCK`.
+- **Verbatim:**
+
+  > i dont like the picture of the building. can you generate something more realistic
+
+- **Interpretation:** the drawn tower on the Progress page and in the brochure gives way to a photo-like picture. Floors can still be chosen in the app.
+- **Enforced in:** the brochure; the app after the first deployment, as an update.
+- **Status:** active
+
+### L-096 — 2026-12-23 — A detailed specification of ten pages
+
+- **Source:** chat, session `session_01MHFn2pmJyvNikjPxyrMQCK`.
+- **Verbatim:**
+
+  > now give a bigger pdf with 10 pages that is more detailed.
+
+- **Interpretation:** a second, longer document for clients beside the three-page one of L-094, with the same rule: every module is shown as part of the product.
+- **Enforced in:** the document itself, which is not in this repository; L-094 binds what it names.
+- **Status:** active
+
+### L-097 — 2026-12-23 — "Projects" belongs to the logo
+
+- **Source:** chat, session `session_01MHFn2pmJyvNikjPxyrMQCK`.
+- **Verbatim:**
+
+  > why the text size for the word "projects" next to mubinflow look off
+
+- **Interpretation:** the word stood in another typeface and, on the start page, at about 60 % of the size. The wordmark, the dash and "Projects" are one logo: the same letters, one scale, one baseline, wherever the product is named.
+- **Enforced in:** `Lockup` in `apps/web/src/components/ui/wordmark.tsx`, the start page of the demo, `docs/design/brand-and-theme.md`; the two brochures.
+- **Status:** active

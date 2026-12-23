@@ -1,13 +1,6 @@
 import { days, seed, type TileDef } from '../define-tile';
-
-interface Inspection {
-  readonly id: string;
-  readonly title: string;
-  readonly title_ar: string;
-  readonly scheduled_day: number;
-  readonly result: 'passed' | 'failed' | 'planned';
-  readonly reinspection_of: string | null;
-}
+import { resolveSeed, uaeToday } from '../seed';
+import { parseInspections } from './model';
 
 const files = import.meta.glob('./data/inspections.yaml');
 
@@ -17,9 +10,10 @@ export const tiles: readonly TileDef[] = [
     page: 'inspections',
     sides: ['client', 'consultant'],
     load: async () => {
-      const data = await seed<{ readonly inspections: readonly Inspection[] }>(files);
+      const data = await seed<unknown>(files);
       if (!data) return undefined;
-      const all = data.inspections;
+      // As the page reads them: a visit that would fall on a day off moves to the next one.
+      const all = parseInspections(resolveSeed(data, uaeToday(), (day) => day)).inspections;
       const coming = all
         .filter((one) => one.result === 'planned' && one.scheduled_day >= 0)
         .sort((a, b) => a.scheduled_day - b.scheduled_day);

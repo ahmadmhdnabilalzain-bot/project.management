@@ -191,7 +191,9 @@ test('a decision sends what was shown, and shows it again when a colleague chang
   await form(page).getByRole('button', { name: 'Add comment' }).click();
   await expect(form(page)).toHaveCount(0);
   await page.getByRole('radio').first().check();
-  await page.getByRole('textbox', { name: /^(Reason|Comment \(optional\))/ }).fill('See the marks');
+  await page
+    .getByRole('textbox', { name: /^(Reason|Comments for the contractor|Comment \(optional\))/ })
+    .fill('See the marks');
   await page.getByRole('button', { name: 'Record decision' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('1 mark and 1 comment');

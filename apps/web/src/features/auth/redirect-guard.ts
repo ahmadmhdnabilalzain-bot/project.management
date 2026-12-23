@@ -19,6 +19,15 @@ function attempt<T>(action: () => T, fallback: T): T {
   }
 }
 
+/**
+ * True when the person came to this page with Back, Forward or Reload. A loop never does: it is
+ * made of redirects. Someone who presses Back after signing out only goes to sign in again.
+ */
+export function cameByHand(performance: Performance): boolean {
+  const [entry] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
+  return entry?.type === 'back_forward' || entry?.type === 'reload';
+}
+
 export function wasJustSentToSignIn(storage: Storage, now: number): boolean {
   const started = Number(attempt(() => storage.getItem(KEY), null));
   return Number.isFinite(started) && started > 0 && now - started < LOOP_WINDOW_MS;

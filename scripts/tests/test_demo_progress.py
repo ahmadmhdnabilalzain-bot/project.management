@@ -1,0 +1,119 @@
+"""The demo's progress agrees with the previews, with seed.sql and with the run that moves the clock."""
+
+from __future__ import annotations
+
+import contextlib
+import datetime
+import importlib.util
+import io
+import sys
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[2]
+spec = importlib.util.spec_from_file_location("demo_progress", ROOT / "scripts" / "demo" / "progress.py")
+progress = importlib.util.module_from_spec(spec)
+sys.modules[spec.name] = progress
+spec.loader.exec_module(progress)
+
+SEED = (ROOT / "infra" / "render" / "demo" / "seed.sql").read_text(encoding="utf-8")
+ROWS = progress.activities()
+PACKAGES = progress.read("01-project.yaml")["work_packages"]
+
+
+class DemoProgressTest(unittest.TestCase):
+    def test_seed_sql_holds_the_planned_progress_as_the_program_writes_it(self) -> None:
+        held = SEED.split("-- progress: begin", 1)[1].split("\n", 1)[1].split("-- progress: end")[0]
+        self.assertEqual(held.strip(), progress.sql().strip())
+
+    def test_certified_today_is_what_the_project_file_says(self) -> None:
+        certified = {}
+        for event in progress.claims(ROWS):
+            if event["verify"] is not None:
+                certified[event["package"]] = event["bp"]
+        for package in PACKAGES:
+            with self.subTest(package=package["id"]):
+                self.assertAlmostEqual(certified.get(package["id"], 0) / 100, package["actual_pct"], delta=0.05)
+
+    def test_planned_today_is_what_the_project_file_says(self) -> None:
+        for package in PACKAGES:
+            with self.subTest(package=package["id"]):
+                planned = progress.planned_pct(ROWS, package["id"], 0)
+                self.assertAlmostEqual(planned, package["planned_pct"], delta=0.1)
+
+    def test_every_claim_lies_within_the_moved_clock_and_only_rises(self) -> None:
+        held: dict[str, int] = {}
+        for event in progress.claims(ROWS):
+            with self.subTest(event=event):
+                self.assertTrue(-80 <= event["day"] <= 0)
+                if event["verify"] is not None:
+                    self.assertTrue(event["day"] < event["verify"] <= 0)
+                self.assertGreater(event["bp"], held.get(event["package"], 0))
+                self.assertLessEqual(event["bp"], 10_000)
+                held[event["package"]] = event["bp"]
+
+    def test_the_open_blockers_of_the_seed_file_are_raised(self) -> None:
+        rows = progress.blockers()
+        self.assertEqual([row["id"] for row in rows], ["blk-001", "blk-002", "blk-003", "blk-004"])
+        for row in rows:
+            with self.subTest(row=row["id"]):
+                self.assertIn(f"'50000000-0000-4000-8000-{row['floor']:012d}'", SEED)
+                progress.data.organisation(row["blocked"])
+                progress.data.organisation(row["blocking"])
+                self.assertGreaterEqual(row["wait"], 0)
+
+    def entered(self, day: int | None) -> list[str]:
+        done: list[str] = []
+        with (
+            mock.patch.object(progress, "claim", lambda _, event, __: done.append(f"claim {event['day']}")),
+            mock.patch.object(progress, "certify", lambda _, event: done.append(f"certify {event['verify']}")),
+            mock.patch.object(progress, "raise_blocker", lambda _, row, __: done.append(f"blocker {row['day']}")),
+            mock.patch.object(progress, "hold_due_meetings", lambda *_: 0),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            self.assertEqual(progress.run({}, day), [])
+        return done
+
+    def test_a_day_of_the_moved_clock_enters_only_its_own(self) -> None:
+        self.assertEqual({line.split()[0] for line in self.entered(-43)}, {"claim"})
+        self.assertEqual({line for line in self.entered(-36)}, {"certify -36"})
+        self.assertEqual(self.entered(-20), [])
+
+    def test_a_single_run_enters_everything_in_the_order_of_the_story(self) -> None:
+        days = [int(line.split()[1]) for line in self.entered(None)]
+        self.assertEqual(days, sorted(days))
+        total = len(progress.claims(ROWS)) + len(progress.blockers())
+        total += sum(event["verify"] is not None for event in progress.claims(ROWS))
+        self.assertEqual(len(days), total)
+
+    def test_a_blocker_that_is_there_is_left_alone_on_a_later_day(self) -> None:
+        row = progress.blockers()[0]
+        manager = mock.Mock()
+        manager.pages.return_value = [{"titleEn": row["title"]}]
+
+        progress.raise_blocker({"manager": manager}, row, datetime.date(2030, 1, 5))
+
+        manager.call.assert_not_called()
+
+    def test_only_meetings_before_today_are_held(self) -> None:
+        chair = mock.Mock()
+        chair.api.side_effect = lambda path: path
+        chair.get.return_value = {"items": []}
+
+        self.assertEqual(progress.hold_due_meetings({"consultant": chair}, datetime.date(2030, 1, 5)), 0)
+
+        chair.get.assert_called_once_with("/meetings?to=2030-01-04&limit=200")
+
+    def test_a_claim_that_is_not_the_events_own_is_never_certified(self) -> None:
+        consultant = mock.Mock()
+        event = {"package": "wp-facade", "bp": 4500}
+        newer = {"certifiedBp": 4180, "claimedBp": 4700, "claimedEntryId": "x", "rowVersion": 7}
+        with mock.patch.object(progress, "node_of", lambda *_: newer):
+            with self.assertRaises(progress.data.DataError):
+                progress.certify({"consultant": consultant}, event)
+        consultant.call.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()

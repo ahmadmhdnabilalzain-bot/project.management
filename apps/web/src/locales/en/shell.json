@@ -1,4 +1,5 @@
 {
+  "switchPerson": "Switch person",
   "skipToContent": "Skip to main content",
   "language": {
     "switchTo": "Switch language to {{language}}",

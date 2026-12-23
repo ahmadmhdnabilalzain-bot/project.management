@@ -4,6 +4,7 @@
  * state, so the stored state cannot drift from the chain.
  */
 import {
+  COMMENT_REQUIRED_OUTCOMES,
   SUBMITTAL_ACTIONS,
   SUBMITTAL_STATES,
   type SubmittalAction,
@@ -96,7 +97,7 @@ export function workMayProceed(state: SubmittalState): boolean {
   return state === 'approved' || state === 'approved_with_comments';
 }
 
-/** Codes C and D need a comment (spec 02 R-25). */
+/** Codes B, C and D need a comment: the engine's own list, so that no screen promises otherwise. */
 export function commentRequired(outcome: WorkflowDecisionOutcome): boolean {
-  return outcome === 'revise_and_resubmit' || outcome === 'rejected';
+  return COMMENT_REQUIRED_OUTCOMES.includes(outcome);
 }

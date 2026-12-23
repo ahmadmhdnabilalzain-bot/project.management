@@ -18,7 +18,7 @@ export interface Figure {
 
 /** The few figures a page is judged by stand large; the rest are rows of an index. */
 /** What is waiting for the person carries the yellow mark, and nothing else does. */
-const WAITING = ['waiting', 'returned', 'due'];
+const WAITING = ['waiting', 'returned', 'due', 'money.decisions'];
 /** Each row of the index is filled to its end, whatever the number of cells. */
 function spanOf(index: number, count: number): string {
   if (count === 1) return 'sm:col-span-12';

@@ -216,6 +216,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: pipx run "zizmor==${ZIZMOR_VERSION}" --strict-collection .github/workflows/ .github/actions/
+      # Here because `main` requires this job: a change that opens the demo must not merge.
+      - name: Check the demo's private link
+        if: ${{ !cancelled() }}
+        env:
+          # Same pinned image as infra/render/auth-edge/Dockerfile (tag + manifest-list digest).
+          CADDY_IMAGE: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+        run: python3 scripts/ci/check_demo_gate.py
 
   # Helm chart for client production (ADR-0012). Not a required check yet: the
   # owner adds it to the ruleset once it is stable. Runs on pushes to main and
@@ -548,7 +555,7 @@ jobs:
           tar -xzf "${ARCHIVE}" -C "${RUNNER_TEMP}/trivy" trivy
       - name: Scan (fail on fixable HIGH and CRITICAL)
         if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.fetch-trivy.outcome == 'success' }}
-        run: TRIVY_BIN="${RUNNER_TEMP}/trivy/trivy" scripts/ci/scan_images.sh pm-api:ci pm-web:ci pm-auth-edge:ci pm-keycloak:ci
+        run: TRIVY_BIN="${RUNNER_TEMP}/trivy/trivy" scripts/ci/scan_images.sh pm-api:ci pm-web:ci pm-auth-edge:ci pm-keycloak:ci pm-demo-admin:ci
 
   sbom:
     name: sbom

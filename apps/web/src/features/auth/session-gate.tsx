@@ -8,7 +8,12 @@ import { useIsStatusPage } from '../../shell/use-is-status-page';
 import { AuthScreen } from './auth-screen';
 import { OrganisationChooser } from './organisation-chooser';
 import { loginUrl, useAuthPlatform } from './platform';
-import { clearSignInMark, markSentToSignIn, wasJustSentToSignIn } from './redirect-guard';
+import {
+  cameByHand,
+  clearSignInMark,
+  markSentToSignIn,
+  wasJustSentToSignIn,
+} from './redirect-guard';
 import { sanitizeReturnTo } from './return-to';
 import { SessionUserContext } from './session-context';
 import { StepUpPrompt } from './step-up-prompt';
@@ -98,7 +103,9 @@ function SendToSignIn({
   const { apiBasePath, assign, storage } = useAuthPlatform();
   const location = useRouterState({ select: (state) => state.location.href });
   // Decided once per visit, so a re-render cannot turn the first redirect into a "loop".
-  const [isLooping] = useState(() => wasJustSentToSignIn(storage, Date.now()));
+  const [isLooping] = useState(
+    () => wasJustSentToSignIn(storage, Date.now()) && !cameByHand(window.performance),
+  );
   const returnTo = sanitizeReturnTo(location);
   const target = {
     anonymous: loginUrl(apiBasePath, returnTo),

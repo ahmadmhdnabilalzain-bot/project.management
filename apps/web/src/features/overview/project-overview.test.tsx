@@ -10,7 +10,7 @@ import {
   type RouteContract,
   type SubmittalDetail,
 } from '@pm/contracts';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { ApiClient, CallOptions } from '../../api/client';
@@ -118,7 +118,9 @@ const progress = (certifiedBp: number | null): ProgressOverview => ({
   ...figures(certifiedBp),
   weightSetVersion: 1,
   baselineVersion: null,
-  packages: [{ wbsNodeId: id('0c001'), code: '03', name: 'Concrete', ...figures(certifiedBp) }],
+  packages: [
+    { wbsNodeId: id('0c001'), code: '03', name: 'Concrete', nameAr: null, ...figures(certifiedBp) },
+  ],
 });
 
 interface Answers {
@@ -352,6 +354,25 @@ describe('project overview', () => {
     );
   });
 
+  it('names_a_package_in_arabic_where_it_has_an_arabic_name_and_as_written_elsewhere', async () => {
+    const overview = progress(3500);
+    const packages = overview.packages.flatMap((concrete) => [
+      { ...concrete, nameAr: 'الهيكل الخرساني' },
+      { ...concrete, wbsNodeId: id('0c002'), name: 'Blockwork' },
+    ]);
+    await renderApp({
+      path,
+      language: 'ar',
+      permissions: ALL,
+      apiClient: server({ progress: { ...overview, packages } }).client,
+    });
+
+    const panel = await screen.findByRole('region', { name: 'الإنجاز' });
+    expect(within(panel).getByText('الهيكل الخرساني')).toHaveAttribute('lang', 'ar');
+    expect(within(panel).getByText('Blockwork')).toHaveAttribute('lang', 'en');
+    expect(within(panel).queryByText('Concrete')).toBeNull();
+  });
+
   it('gives_the_developer_its_decisions_the_handover_and_who_is_late', async () => {
     await renderApp({
       path,
@@ -366,16 +387,30 @@ describe('project overview', () => {
       'Certified progress',
       'Late with others',
       'Days to contract completion',
-      'Waiting for your decision',
+      'Submittals for your decision',
       'Submittals in review',
     ]);
-    expect(screen.getByRole('region', { name: 'Waiting for your decision' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('region', { name: 'Submittals for your decision' }),
+    ).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Delays: who has to act' })).toHaveTextContent(
       'Gulf Design',
     );
     expect(await screen.findByText(/Last meeting: 16 Dec 2026/)).toBeInTheDocument();
     // No amount of money anywhere on the page (L-062).
     expect(screen.getByRole('main')).not.toHaveTextContent(/AED|درهم/);
+  });
+
+  it('says_that_no_submittal_waits_and_not_that_nothing_does', async () => {
+    const { client } = server({ submittals: [approved] });
+    await renderApp({ path, permissions: ALL, projects: seat('developer'), apiClient: client });
+
+    // Other parts of the page may well have something for the reader: only submittals were counted.
+    // The head of the page and its list say it alike.
+    await waitFor(() => {
+      expect(screen.getAllByText('No submittal waits for you')).toHaveLength(2);
+    });
+    expect(screen.queryByText(/Nothing (is waiting|waits) for you/)).not.toBeInTheDocument();
   });
 
   it('gives_the_consultant_what_waits_for_its_review', async () => {

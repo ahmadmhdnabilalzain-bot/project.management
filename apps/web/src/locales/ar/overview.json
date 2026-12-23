@@ -2,7 +2,7 @@
   "figures": "أرقام المشروع",
   "figure": {
     "waiting": {
-      "developer": "بانتظار قراركم",
+      "developer": "طلبات اعتماد بانتظار قراركم",
       "consultant": "بانتظار مراجعتكم",
       "contractor": "بانتظار شركتكم"
     },
@@ -39,7 +39,7 @@
     "plannedBehind": "المخطط له {{planned}}، تأخر {{value}} نقطة"
   },
   "waitingTitle": {
-    "developer": "بانتظار قراركم",
+    "developer": "طلبات اعتماد بانتظار قراركم",
     "consultant": "بانتظار مراجعتكم",
     "contractor": "بانتظار شركتكم"
   },
@@ -124,6 +124,6 @@
     "returned_few": "أُعيدت إليكم {{count}} طلبات اعتماد",
     "returned_many": "أُعيد إليكم {{count}} طلب اعتماد",
     "returned_other": "أُعيد إليكم {{count}} طلب اعتماد",
-    "none": "لا شيء بانتظاركم"
+    "none": "لا طلبات اعتماد بانتظاركم"
   }
 }
