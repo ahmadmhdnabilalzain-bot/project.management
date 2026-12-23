@@ -30,5 +30,10 @@ A check against the project's numbering pattern is left out: a number that is re
 - A value that does not look like its field (a number without a digit, a scale that is not a
   ratio) is not offered.
 
-Accuracy is measured on the example sheets of `apps/api/demo-files/drawings`, whose values are
-known from `manifest.json`.
+## Accuracy
+
+On the 45 example sheets of `apps/api/demo-files/drawings`, title, number, revision and scale are
+read right from every DXF and every PDF (`title-block/accuracy.test.ts`; the true values are the
+sheet generator's). **All 45 share one title block**, so this shows that the reader reads that
+layout, not how it does on another office's. Not tried: drawings from other offices, Arabic text
+in a PDF, and turned text in a real file. Each value is shown for the person to check.

@@ -604,6 +604,18 @@
     "needed": "Fill this in",
     "remove": "Remove",
     "removeNamed": "Remove {{name}}",
+    "read": {
+      "from": "Read from the title block ({{files}}). Check it before you use it.",
+      "title": "Title:",
+      "useTitle": "Use as title",
+      "number": "Number",
+      "revision": "Revision",
+      "scale": "Scale",
+      "sheet": "Sheet",
+      "ownNumber": "The register gives its own number and revision.",
+      "exists": "This number is already in the register. Add a revision to that drawing, not a second drawing.",
+      "open": "Open {{number}}"
+    },
     "chooseFiles": "Choose files",
     "hint": "PDF, one file for each drawing. Several drawings at once.",
     "hintDxf": "PDF or DXF. Files with the same name belong to one drawing. A DXF is converted to PDF.",

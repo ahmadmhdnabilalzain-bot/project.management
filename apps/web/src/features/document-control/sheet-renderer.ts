@@ -4,6 +4,7 @@ import {
   PDFWorker,
   version,
   type PageViewport,
+  type PDFDocumentProxy,
   type PDFPageProxy,
 } from 'pdfjs-dist';
 import SheetWorker from './sheet.worker?worker';
@@ -222,4 +223,39 @@ export async function openSheet(url: string, hooks: SheetHooks): Promise<Sheet> 
       }),
     destroy: close,
   };
+}
+
+/** A file the person has just chosen, opened to read its words; nothing of it is drawn. */
+export async function openChosenPdf(
+  data: Uint8Array,
+  signal: AbortSignal,
+): Promise<{ readonly document: PDFDocumentProxy; readonly close: () => void }> {
+  const port = new SheetWorker();
+  const worker = PDFWorker.create({ port });
+  const task = getDocument({
+    data,
+    worker,
+    cMapUrl: assets('cmaps'),
+    cMapPacked: true,
+    standardFontDataUrl: assets('standard_fonts'),
+    wasmUrl: assets('wasm'),
+    useSystemFonts: false,
+  });
+  const close = () => {
+    void task.destroy().finally(() => {
+      worker.destroy();
+      port.terminate();
+    });
+  };
+  const gaveUp = new Promise<never>((_, reject) => {
+    signal.addEventListener('abort', () => {
+      reject(new Error('Reading the file took too long.'));
+    });
+  });
+  try {
+    return { document: await Promise.race([task.promise, gaveUp]), close };
+  } catch (error) {
+    close();
+    throw error;
+  }
 }
