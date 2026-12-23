@@ -30,6 +30,7 @@ export const signatureChallengeRequestSchema = z.strictObject({
   intentCode: z.enum(DECISION_INTENT_CODES),
   outcome: z.enum(WORKFLOW_DECISION_OUTCOMES),
   comment: decisionCommentSchema.optional(),
+  resubmissionDueOn: z.iso.date().optional(),
 });
 export type SignatureChallengeRequest = z.infer<typeof signatureChallengeRequestSchema>;
 
@@ -46,6 +47,8 @@ export const signatureChallengeResponseSchema = z.object({
   }),
   outcome: z.enum(WORKFLOW_DECISION_OUTCOMES),
   comment: z.string().nullable(),
+  /** The date fixed for sending the record again, which is part of what is signed. */
+  resubmissionDueOn: z.iso.date().nullable(),
   /** The revision signed, for a record that has revisions. */
   revisionNo: z.int().nullable(),
   /** The record's title as signed, for a record that has one. */

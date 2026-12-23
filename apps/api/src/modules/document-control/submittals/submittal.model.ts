@@ -15,6 +15,9 @@ export interface SubmittalRevisionRecord {
   readonly revisionNo: number;
   readonly state: SubmittalState;
   readonly submittedAt: Date | null;
+  /** A date in the UAE, `YYYY-MM-DD`. */
+  readonly reviewDueOn: string | null;
+  readonly resubmissionDueOn: string | null;
 }
 
 /** A named file, with how far its copy for review is. */
@@ -28,6 +31,10 @@ export interface Submittal {
   readonly projectId: string;
   readonly ref: string | null;
   readonly kind: SubmittalKind;
+  /** The date offered today for sending it again; only on a single record under review. */
+  readonly proposedResubmissionOn?: string | null;
+  readonly reviewDueOn: string | null;
+  readonly resubmissionDueOn: string | null;
   readonly state: SubmittalState;
   readonly revisionId: string;
   readonly revisionNo: number;
