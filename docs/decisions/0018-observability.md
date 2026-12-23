@@ -427,6 +427,20 @@ any increase should page.
 - **Resource.** `pm.client` and `vcs.ref.head.revision` join the resource attributes of O3, with
   the values the log lines carry.
 
+### Amendment 4: library span names and the last flush (2026-12-23)
+
+- **Library span names.** Two instrumentations do not name a span `{METHOD} {template}`, so every
+  one of their spans left as `_OTHER unmatched`. Each now has a closed list, by instrumentation
+  scope. A database span is `pg.query:<operation>` with `db.operation.name`, for the operations of
+  the metric label (`DB_OPERATIONS`). A `@fastify/otel` span is `request`, `handler`,
+  `notFoundHandler` or a Fastify hook name; the function name after it is cut. Everything else is
+  still `_OTHER unmatched`.
+- **No table name.** `db.collection.name` is not set on spans. pg instrumentation reports no table,
+  so it could only be parsed out of the statement text, which this decision keeps out of telemetry.
+- **Stop.** Each provider is flushed and shut down on its own, within 5 seconds together. A failure
+  is counted, raises one process warning that names the signal and the error class only, and never
+  rejects, so a collector outage does not fail a stop.
+
 ## Threat model for this decision
 
 STRIDE-style rows for what this ADR adds. They extend T-29 and T-27 and are numbered OB-n here until the threat model adopts them (follow-up).

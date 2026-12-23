@@ -3,6 +3,7 @@ import { type ExportResult, ExportResultCode } from '@opentelemetry/core';
 import type { ReadableSpan, SpanExporter, TimedEvent } from '@opentelemetry/sdk-trace';
 import type { InstrumentationScope } from '@opentelemetry/core';
 import { filterAttributes, isBlockedValue } from '../redaction/index.js';
+import { librarySpanName } from './library-span-names.js';
 import { type ReportScrubFailure, reportScrubFailure } from './scrub-failure.js';
 import { sanitizeSpanName } from './span-name.js';
 
@@ -60,9 +61,14 @@ function scrubAttributeMap(attributes: Attributes | undefined, onDropped: OnAttr
  * status message.
  */
 export function scrubSpan(span: ReadableSpan, onDropped: OnAttributesDropped): ReadableSpan {
+  const known = librarySpanName(span.instrumentationScope.name, span.name);
+  const attributes =
+    known?.operation === undefined
+      ? span.attributes
+      : { ...span.attributes, 'db.operation.name': known.operation };
   return Object.create(span, {
-    name: { value: sanitizeSpanName(span.name), enumerable: true },
-    attributes: { value: scrubAttributeMap(span.attributes, onDropped), enumerable: true },
+    name: { value: known?.name ?? sanitizeSpanName(span.name), enumerable: true },
+    attributes: { value: scrubAttributeMap(attributes, onDropped), enumerable: true },
     events: { value: span.events.map((event) => scrubEvent(event, onDropped)), enumerable: true },
     links: {
       value: span.links.map((link) => ({

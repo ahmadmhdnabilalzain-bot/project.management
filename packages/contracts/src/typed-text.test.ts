@@ -30,6 +30,31 @@ describe('a typed title', () => {
   });
 
   it.each([
+    ['a zero-width non-joiner', '\u200c'],
+    ['a left-to-right mark', '\u200e'],
+    ['a right-to-left mark', '\u200f'],
+    ['an Arabic letter mark', '\u061c'],
+  ])('keeps %s', (_name, mark) => {
+    const typed = `\u0645${mark}\u062a`;
+    expect(title.parse(typed)).toBe(typed);
+  });
+
+  it('refuses a title of marks only, which shows nothing', () => {
+    expect(title.safeParse('\u200f\u200c').success).toBe(false);
+  });
+
+  it.each([
+    ['a left-to-right embedding', '\u202a'],
+    ['a right-to-left embedding', '\u202b'],
+    ['a pop of direction', '\u202c'],
+    ['a left-to-right override', '\u202d'],
+    ['a left-to-right isolate', '\u2066'],
+    ['a first-strong isolate', '\u2068'],
+    ['a pop of isolate', '\u2069'],
+    ['a soft hyphen', '\u00ad'],
+    ['an invisible times sign', '\u2062'],
+    ['a deprecated format character', '\u206a'],
+    ['a tag character', '\u{e0041}'],
     ['a NUL', '\u0000'],
     ['a tab', '\t'],
     ['a line break', '\n'],
