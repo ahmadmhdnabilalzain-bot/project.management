@@ -50,6 +50,8 @@ export interface Area {
   readonly icon: IconComponent;
   readonly title: Words;
   readonly pages: readonly AreaPage[];
+  /** A menu entry of the product this area stands in for in the demo, by its id. */
+  readonly replaces?: string;
   /** Links this area knows of, only those the viewer may see. Shown on both ends. */
   readonly links?: (viewer: Viewer) => Promise<readonly RecordLink[]>;
 }
