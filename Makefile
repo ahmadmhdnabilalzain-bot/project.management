@@ -101,3 +101,8 @@ check: lint-md governance lint-workflows secret-scan lint typecheck test build #
 # CI pins helm $(HELM_VERSION) and kubeconform $(KUBECONFORM_VERSION) with checksums (job helm-check).
 helm-check: ## Lint and render the Helm chart; assert restricted-v2, schema and secret scoping
 	python3 -m unittest discover -s scripts/tests -p 'check_helm*.py' -v
+
+.PHONY: story
+
+story: ## Walk the first demo story against the real product (docs/runbooks/story-stack.md)
+	python3 scripts/story/run.py test
