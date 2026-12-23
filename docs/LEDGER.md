@@ -1174,3 +1174,16 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
 - **Interpretation:** the word stood in another typeface and, on the start page, at about 60 % of the size. The wordmark, the dash and "Projects" are one logo: the same letters, one scale, one baseline, wherever the product is named.
 - **Enforced in:** `Lockup` in `apps/web/src/components/ui/wordmark.tsx`, the start page of the demo, `docs/design/brand-and-theme.md`; the two brochures.
 - **Status:** active
+
+### L-098 — 2026-12-23 — No deployment today; close the sub sessions, merge, and hand over in full
+
+- **Source:** chat, session `session_01MHFn2pmJyvNikjPxyrMQCK`, about 18:21 UTC.
+- **Verbatim:**
+
+  > are there any open prs not merged?
+  >
+  > i think we will not deploy today. its better if you close all these pending sub sessions and merge whatever open PRs are there and do a final full handover that mentions all the pending builds remaining
+
+- **Interpretation:** the first update of the hosted demo is not deployed. Every sub session pushes its work, writes what is left into its pull request, and is closed. Every pull request that is approved and passes the checks goes to `main`; one that is unfinished, or whose review found a fault, stays open and is named in the handover with what it needs. The handover lists every build that remains. The checks every five minutes (L-093) end with the sessions they were for.
+- **Enforced in:** `docs/HANDOVER.md` and `docs/CHAT_HISTORY.md`.
+- **Status:** active
