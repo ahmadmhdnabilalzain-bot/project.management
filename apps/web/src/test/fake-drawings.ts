@@ -2,6 +2,9 @@ import {
   getDrawingRevisionFileRoute,
   getDrawingRoute,
   printDrawingRevisionRoute,
+  getDrawingConversionRoute,
+  confirmDrawingConversionRoute,
+  type DrawingConversionState,
   listDrawingsRoute,
   type Drawing,
   type DrawingDetail,
@@ -96,6 +99,8 @@ export interface FakeDrawings {
   printFailure?: Error;
   /** Headers of the print answer. */
   printHeaders?: Record<string, string>;
+  /** What the conversion route says; `null`, the default, is a PDF that was uploaded as PDF. */
+  conversion?: DrawingConversionState['conversion'];
   /** Makes only the file route fail. */
   fileFailure?: Error;
   /** Set it to make every drawing route fail from now on. */
@@ -120,6 +125,13 @@ export function fakeDrawings(server: FakeDrawings = {}) {
         return server.detail
           ? ok(server.detail)
           : Promise.reject(refusal(404, 'NOT_FOUND', route.operationId));
+      case getDrawingConversionRoute.operationId:
+        return ok({ conversion: server.conversion ?? null });
+      case confirmDrawingConversionRoute.operationId:
+        server.conversion = server.conversion
+          ? { ...server.conversion, confirmedAt: '2026-12-22T09:00:00.000Z', mayConfirm: false }
+          : null;
+        return ok({ conversion: server.conversion ?? null });
       case getDrawingRevisionFileRoute.operationId:
         if (server.fileFailure) return Promise.reject(server.fileFailure);
         return ok({

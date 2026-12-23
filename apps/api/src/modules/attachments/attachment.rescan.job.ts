@@ -10,7 +10,10 @@ import { rescanWaitingFiles } from './attachment.rescan.js';
 import { SystemAttachmentRuntime } from './attachment.runtime.js';
 import { AttachmentTransitions } from './attachment-transitions.js';
 import { WaitingFiles } from './attachment.waiting.js';
-import { CANONICAL_COPY_RECORD_TYPES } from './canonical-copy-record-types.js';
+import {
+  CANONICAL_COPY_RECORD_TYPES,
+  DRAWING_CONVERSION_RECORD_TYPES,
+} from './canonical-copy-record-types.js';
 
 export const attachmentRescanJob = defineJob({
   name: 'attachments.rescan',
@@ -27,7 +30,7 @@ export const attachmentRescanJob = defineJob({
 
 export function rescanRun(
   database: Database,
-  { scanner, storage, maxAttempts }: ScanResources,
+  { scanner, storage, maxAttempts, drawingConversion }: ScanResources,
   logger: EventLogger,
 ): JobRun {
   const repository = new DrizzleAttachmentRepository(database);
@@ -41,10 +44,13 @@ export function rescanRun(
     repository,
     new CanonicalCopyOnClean(
       {
-        get: (type) =>
-          CANONICAL_COPY_RECORD_TYPES.includes(type) ? { canonicalCopy: true } : undefined,
+        get: (type) => ({
+          canonicalCopy: CANONICAL_COPY_RECORD_TYPES.includes(type),
+          drawingConversion: DRAWING_CONVERSION_RECORD_TYPES.includes(type),
+        }),
       },
       new Outbox(),
+      drawingConversion,
     ),
     {
       info: (fields: unknown, message?: string) => {

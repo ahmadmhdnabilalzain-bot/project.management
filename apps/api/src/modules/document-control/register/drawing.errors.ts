@@ -76,6 +76,27 @@ export const revisionFileNotReady = (): DomainError =>
     'The file of this revision has not passed the security check.',
   );
 
+export const conversionNotConfirmed = (): DomainError =>
+  new DomainError(
+    PROBLEM_CODES.drawingConversionNotConfirmed,
+    422,
+    'This drawing was converted to PDF. Compare the PDF with the drawing and confirm it first.',
+  );
+
+export const conversionNotReady = (): DomainError =>
+  new DomainError(
+    PROBLEM_CODES.revisionFileNotReady,
+    422,
+    'There is no converted PDF of this file to confirm.',
+  );
+
+export const notTheOriginator = (): DomainError =>
+  new DomainError(
+    PROBLEM_CODES.forbidden,
+    403,
+    'Only the company that uploaded the drawing confirms it.',
+  );
+
 export const saveNotPermitted = (): DomainError =>
   new DomainError(PROBLEM_CODES.forbidden, 403, 'You may open this file on screen, not save it.');
 

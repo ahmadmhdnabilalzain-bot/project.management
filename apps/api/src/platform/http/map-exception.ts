@@ -106,6 +106,7 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [DOCUMENT_CONTROL_PROBLEM_CODES.submittalCopyRefused]: 'File Cannot Be Reviewed',
   [PROBLEM_CODES.revisionFileNotReady]: 'Revision File Not Ready',
   [PROBLEM_CODES.drawingPrintNotReady]: 'Print Copy Not Ready',
+  [PROBLEM_CODES.drawingConversionNotConfirmed]: 'Converted Drawing Not Confirmed',
   [PROBLEM_CODES.drawingPrintUnavailable]: 'Drawing Cannot Be Printed',
   [PROBLEM_CODES.drawingPrintBusy]: 'Printing Busy',
   [PROBLEM_CODES.canonicalCopyRestartLimit]: 'Canonical Copy Restart Limit',

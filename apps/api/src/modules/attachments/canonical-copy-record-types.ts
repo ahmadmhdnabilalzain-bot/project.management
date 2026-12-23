@@ -8,3 +8,6 @@ export const CANONICAL_COPY_RECORD_TYPES: readonly string[] = [
   'submittal_revision',
   'drawing_revision',
 ];
+
+/** The record types whose DXF files are made into a PDF (`drawingConversion` in the registry). */
+export const DRAWING_CONVERSION_RECORD_TYPES: readonly string[] = ['drawing_revision'];

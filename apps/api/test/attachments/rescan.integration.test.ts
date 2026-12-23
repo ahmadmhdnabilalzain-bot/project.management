@@ -195,7 +195,11 @@ function run() {
       },
     },
   };
-  return rescanRun(fixture.database, { scanner, storage, maxAttempts: 3 }, logger)(context);
+  return rescanRun(
+    fixture.database,
+    { scanner, storage, maxAttempts: 3, drawingConversion: false },
+    logger,
+  )(context);
 }
 
 describe('the rescan of waiting files', () => {

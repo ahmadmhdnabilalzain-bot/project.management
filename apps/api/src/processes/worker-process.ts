@@ -1,8 +1,11 @@
+import { fileURLToPath } from 'node:url';
+import { FONT_DIRECTORY } from '@pm/doc-templates';
 import { observePool } from '../platform/telemetry/metrics/db-pool-metrics.js';
 import { watchAnchorStore } from '../platform/audit/anchor-readiness.js';
 import { S3AuditAnchorStore } from '../platform/audit/s3-audit-anchor-store.js';
 import type { WorkerConfig } from '../config/process-config.js';
 import { scannerFor } from '../modules/attachments/scan/create-virus-scanner.js';
+import { createDxfConverter } from '../platform/documents/cad/dxf-converter.js';
 import type { DeferredDocumentJobs } from '../platform/documents/jobs/deferred-document-jobs.js';
 import { observeOldestDueTimer } from '../modules/platform/workflow/timer-backlog-gauge.js';
 import { DueTimerFinder } from '../modules/platform/workflow/timer-sweeper.js';
@@ -80,6 +83,7 @@ function scanResources(config: WorkerConfig): ScanResources | undefined {
     scanner: scannerFor(config.scan, reader, config.maxUploadBytes),
     storage: remover,
     maxAttempts: config.scan.maxAttempts,
+    drawingConversion: config.drawingConverterPython !== null,
   };
 }
 
@@ -117,6 +121,14 @@ export async function startWorkerProcess(
   deferred?.bind(database);
   if (config.documentStorage !== null) {
     documents?.bind(new S3ObjectStorage(config.documentStorage), config.maxUploadBytes);
+  }
+  if (config.drawingConverterPython !== null) {
+    documents?.bindConverter(
+      createDxfConverter({
+        pythonPath: config.drawingConverterPython,
+        fontDirectory: fileURLToPath(FONT_DIRECTORY),
+      }),
+    );
   }
   if (config.renderer !== null) {
     documents?.bindRenderer(new GotenbergRenderer({ ...config.renderer, logger }));

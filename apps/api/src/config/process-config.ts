@@ -165,6 +165,9 @@ const workerShape = {
   ...workerStorageEnvShape,
   ...workerRendererEnvShape,
   /** The API's setting of the same name: what the document jobs may read into memory. */
+  DRAWING_CONVERSION_ENABLED: z.enum(['true', 'false']).default('false'),
+  /** The interpreter that has `cad-converter/requirements.txt` installed. */
+  DRAWING_CONVERTER_PYTHON: z.string().startsWith('/').default('/opt/pm-cad/bin/python'),
   ATTACHMENT_MAX_SIZE_BYTES: integerVariable(1, CLAMAV_MAX_SCAN_BYTES).default(104_857_600),
   /** The API's scanner settings: the worker scans again what waits. */
   ...scannerEnvShape,
@@ -327,6 +330,8 @@ export interface WorkerConfig extends ProcessConfig {
   readonly renderer: RendererConnection | null;
   /** The largest upload there can be. */
   readonly maxUploadBytes: number;
+  /** The interpreter of the drawing converter; `null` while drawings are not converted. */
+  readonly drawingConverterPython: string | null;
   readonly scan: ScanConfig;
   readonly orphanSweep: SweepMode;
   readonly workflowTimers: WorkflowTimerConfig;
@@ -469,6 +474,8 @@ export function loadWorkerConfig(
     scan: toScanConfig(env, effectiveProfile(env)),
     orphanSweep: env.ATTACHMENT_ORPHAN_SWEEP,
     maxUploadBytes: env.ATTACHMENT_MAX_SIZE_BYTES,
+    drawingConverterPython:
+      env.DRAWING_CONVERSION_ENABLED === 'true' ? env.DRAWING_CONVERTER_PYTHON : null,
     workflowTimers: toWorkflowTimers(env),
     auditDatabaseUrl: env.AUDIT_VERIFY_DATABASE_URL ?? null,
     anchorStorage: toAnchorStorage(env),

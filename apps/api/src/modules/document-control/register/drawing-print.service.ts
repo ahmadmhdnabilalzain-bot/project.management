@@ -9,6 +9,7 @@ import {
   readCanonicalCopy,
   requestCanonicalCopy,
 } from '../../../platform/documents/jobs/request-canonical-copy.js';
+import { readDrawingConversion } from '../../../platform/documents/jobs/request-drawing-conversion.js';
 import { OverlayError } from '../../../platform/documents/overlay/errors.js';
 import type { PrintCopy, PrintFonts } from '../../../platform/documents/overlay/print-copy.js';
 import type { PrintCompositor } from '../../../platform/documents/overlay/sandbox.js';
@@ -149,7 +150,9 @@ export class DrawingPrintService {
   ): Promise<{ storageKey: string; sha256: string } | undefined> {
     const { attachmentId, ownerOrgId, id, projectId } = revision;
     if (attachmentId === null) throw printUnavailable('This revision has no file.');
-    const job = await readCanonicalCopy(tx, attachmentId);
+    // The PDF made from a drawing file is our own: it is printed as it is.
+    const converted = await readDrawingConversion(tx, attachmentId);
+    const job = converted ?? (await readCanonicalCopy(tx, attachmentId));
     if (job?.status === 'succeeded' && job.resultAttachmentId !== null) {
       const [file] = await tx
         .select()

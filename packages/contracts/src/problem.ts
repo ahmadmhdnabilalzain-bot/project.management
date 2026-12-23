@@ -126,6 +126,8 @@ export const PROBLEM_CODES = {
   drawingPrintUnavailable: 'DRAWING_PRINT_UNAVAILABLE',
   /** 503: too many print copies are being made at once. */
   drawingPrintBusy: 'DRAWING_PRINT_BUSY',
+  /** 422: a converted drawing is shared only after its company compared the PDF with it. */
+  drawingConversionNotConfirmed: 'DRAWING_CONVERSION_NOT_CONFIRMED',
   /** 422: the canonical copy of a file was asked for too often; it has to be uploaded again. */
   canonicalCopyRestartLimit: 'CANONICAL_COPY_RESTART_LIMIT',
   /** 422: the revision's container does not allow this action. */

@@ -66,6 +66,19 @@ RUN apt-get update \
     && apt-get install --yes --no-install-recommends qpdf \
     && rm -rf /var/lib/apt/lists/*
 
+# DXF to PDF (src/platform/documents/cad), only where the installation converts drawings:
+# `--build-arg DRAWING_CONVERTER=true`, then DRAWING_CONVERSION_ENABLED=true. It adds a Python
+# interpreter with the pinned libraries, so an image without it stays as small as before.
+ARG DRAWING_CONVERTER=false
+COPY apps/api/cad-converter/*.py apps/api/cad-converter/requirements.txt ./cad-converter/
+RUN if [ "$DRAWING_CONVERTER" = true ]; then \
+      apt-get update \
+      && apt-get install --yes --no-install-recommends python3 python3-venv \
+      && python3 -m venv /opt/pm-cad \
+      && /opt/pm-cad/bin/pip install --no-cache-dir --require-hashes -r cad-converter/requirements.txt \
+      && rm -rf /var/lib/apt/lists/*; \
+    fi
+
 # Root-owned and read-only to the process: the `node` user (uid 1000, from the
 # base image) can read and execute the code but cannot change it.
 COPY --from=build /out/node_modules ./node_modules

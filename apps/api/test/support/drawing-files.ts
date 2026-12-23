@@ -12,6 +12,8 @@ export interface StoredFile {
   readonly revisionId: string;
   /** Set when a test stores the bytes too, so that their hash has to match. */
   readonly sha256?: string;
+  /** A drawing file in place of the PDF, as in `image/vnd.dxf`. */
+  readonly contentType?: string;
 }
 
 export const sha256Of = (id: string): string => id.replaceAll('-', '').padEnd(64, '0');
@@ -36,7 +38,7 @@ export async function storeDrawingFile(
   await admin.query(
     `insert into grt_attachments (id, tenant_id, project_id, record_type, record_id, uploaded_by,
        uploaded_org_id, original_filename, declared_content_type, size_bytes, storage_key)
-     values ($1, $2, $3, 'drawing_revision', $4, $5, $6, 'sheet.pdf', 'application/pdf', 2048, $7)`,
+     values ($1, $2, $3, 'drawing_revision', $4, $5, $6, $8, $9, 2048, $7)`,
     [
       id,
       file.tenantId,
@@ -45,6 +47,8 @@ export async function storeDrawingFile(
       file.userId,
       file.orgId,
       pendingKeyFor(owner, id),
+      file.contentType === undefined ? 'sheet.pdf' : 'sheet.dxf',
+      file.contentType ?? 'application/pdf',
     ],
   );
   if (status === 'pending_upload') return id;

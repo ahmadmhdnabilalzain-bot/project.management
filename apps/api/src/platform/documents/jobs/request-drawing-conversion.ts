@@ -81,3 +81,15 @@ export async function readDrawingConversion(tx: TenantTransaction, attachmentId:
 }
 
 export type DrawingConversion = NonNullable<Awaited<ReturnType<typeof readDrawingConversion>>>;
+
+/** Notes who compared the PDF with the drawing. Row security allows the uploading company only. */
+export async function confirmDrawingConversion(
+  tx: TenantTransaction,
+  jobId: string,
+  userId: string,
+): Promise<void> {
+  await tx
+    .update(grtConversionJobs)
+    .set({ confirmedBy: userId, confirmedAt: sql`now()` })
+    .where(eq(grtConversionJobs.id, jobId));
+}

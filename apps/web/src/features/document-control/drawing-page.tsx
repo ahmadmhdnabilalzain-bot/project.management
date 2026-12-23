@@ -12,6 +12,8 @@ import { useSignedInUser } from '../auth/session-context';
 import { useDrawing, useDrawingFile } from './drawing-queries';
 import { Details, Revisions } from './drawing-side';
 import { PrintAction } from './print-action';
+import { ConversionPanel } from './conversion-panel';
+import { useConversion } from './use-conversion';
 import { useDrawingText } from './drawing-text';
 import { revisionState, revisionTone } from './revision-state';
 import { DOWNLOAD_PERMISSION, isRefusal, refusalKey, saveFile } from './file-access';
@@ -62,6 +64,10 @@ function Drawing({
   const text = useDrawingText();
   const search: { rev?: unknown } = useSearch({ strict: false });
   const revision = shownRevision(drawing, search.rev);
+  const user = useSignedInUser();
+  const { conversion, confirm, refetch } = useConversion(user, projectId, drawing.id, revision?.id);
+  // Until the PDF exists there is no sheet to show: the file is still the drawing itself.
+  const isUnmade = conversion !== null && conversion.status !== 'ready';
   // The register is open to the whole project; a revision is open only to those it was granted to.
   const current = drawing.currentRevision;
   const isListed = (id: unknown) => drawing.revisions.some((entry) => entry.id === id);
@@ -130,8 +136,15 @@ function Drawing({
           canOpenCurrent={canOpenCurrent}
         />
       )}
+      {conversion && (
+        <ConversionPanel
+          conversion={conversion}
+          confirm={confirm}
+          onCheckAgain={() => void refetch()}
+        />
+      )}
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
-        {revision ? (
+        {revision && !isUnmade ? (
           <SheetPanel
             // A revision superseded while open starts afresh: its unmarked sheet must go.
             key={`${revision.id}:${revision.container}`}
@@ -141,7 +154,9 @@ function Drawing({
           />
         ) : (
           // One message, with who to ask, where the sheet would be.
-          <Statement>{closedMessage ?? t('viewer.nothing')}</Statement>
+          <Statement>
+            {isUnmade ? t('conversion.noSheet') : (closedMessage ?? t('viewer.nothing'))}
+          </Statement>
         )}
         <div className="flex flex-col gap-4">
           {drawing.revisions.length > 0 && (

@@ -382,3 +382,13 @@ describe('the abandoned-upload sweeper', () => {
     ).toEqual(['ATTACHMENT_SWEEPER_DATABASE_URL']);
   });
 });
+
+describe('the drawing converter of the worker', () => {
+  const python = (env: Record<string, string>) =>
+    loadWorkerConfig({ ...WORKER_ENV, ...env }, { withRelay: false }).drawingConverterPython;
+
+  it('is used only where drawings are converted', () => {
+    expect(python({})).toBeNull();
+    expect(python({ DRAWING_CONVERSION_ENABLED: 'true' })).toBe('/opt/pm-cad/bin/python');
+  });
+});

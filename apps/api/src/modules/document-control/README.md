@@ -75,6 +75,7 @@ none: the issuing company's first print asks for it.
 
 | Answer | Meaning |
 | --- | --- |
+| `422 DRAWING_CONVERSION_NOT_CONFIRMED` | A DXF is shared before its company confirmed the converted PDF (`…/conversion/confirm`). |
 | `409 DRAWING_PRINT_NOT_READY` | The worker has not made the copy yet. If it stays, see the canonical copy job in `docs/runbooks/background-processes.md`. |
 | `422 DRAWING_PRINT_UNAVAILABLE` | Not a PDF, the copy failed, or the drawing is too large. The detail says which. |
 | `503 DRAWING_PRINT_BUSY` | Too many at once. |

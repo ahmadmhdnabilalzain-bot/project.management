@@ -13,6 +13,8 @@ import {
 } from '@nestjs/common';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import {
+  confirmDrawingConversionRoute,
+  getDrawingConversionRoute,
   getDrawingRevisionFileRoute,
   getDrawingRoute,
   listDrawingsQuerySchema,
@@ -201,6 +203,41 @@ export class DrawingController {
       if (!allowed) this.logger.warn(ids, 'A copy of a drawing file refused');
       return allowed;
     };
+  }
+
+  @Route(getDrawingConversionRoute)
+  @RequirePermission('drawing:view', registerResource)
+  async conversion(
+    @Req() request: PrincipalRequest,
+    @Param('projectId', projectPipe) projectId: string,
+    @Param('drawingId', idPipe) drawingId: string,
+    @Param('revisionId', idPipe) revisionId: string,
+  ) {
+    return this.service.conversion(callerOf(request, projectId), drawingId, revisionId);
+  }
+
+  @Route(confirmDrawingConversionRoute)
+  @RequirePermission('drawing:create', drawingResource)
+  @HttpCode(200)
+  async confirmConversion(
+    @Req() request: PrincipalRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', projectPipe) projectId: string,
+    @Param('drawingId', idPipe) drawingId: string,
+    @Param('revisionId', idPipe) revisionId: string,
+    @Headers(IDEMPOTENCY_KEY_HEADER) key: string | undefined,
+    @Body(new ZodValidationPipe(emptyRequestSchema)) body: unknown,
+  ) {
+    const caller = callerOf(request, projectId);
+    return this.once(
+      { route: confirmDrawingConversionRoute, status: 200 },
+      caller,
+      reply,
+      key,
+      { projectId, drawingId, revisionId },
+      body,
+      (tx) => this.service.confirmConversion(caller, drawingId, revisionId, tx),
+    );
   }
 
   @Route(createRevisionRoute)
