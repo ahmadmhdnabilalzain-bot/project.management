@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2026-12-23, 00:20 UTC. The leader is `session_01VEtrwmD8H1mTM4H1yxdRJH`. It audited the whole repository, and **batch A**, the ten fix sessions that followed (L-058), is complete and merged. The next round is running: see Active work. Everything you need is in the repository: this page, `docs/LEDGER.md` (L-001 to L-067), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §29), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9.
+**Last updated:** 2026-12-23, 00:50 UTC. The leader is `session_01VEtrwmD8H1mTM4H1yxdRJH`. It audited the whole repository, and **batch A**, the ten fix sessions that followed (L-058), is complete and merged. The next round is running: see Active work. Everything you need is in the repository: this page, `docs/LEDGER.md` (L-001 to L-067), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §29), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9.
 
 This page lets a fresh Claude account resume with no other context. It follows
 SBAR (Situation, Background, Assessment, Recommendation), the handoff format
@@ -228,11 +228,11 @@ No business question is open.
 | Step | Where |
 | --- | --- |
 | Drawing register, API and screens | on main |
-| Submittals: send for review, then the review | #297, built, second review running |
-| Submittal screens (M02-12b) | #325, draft, waits for #297 |
+| Submittals: send for review, then the review | approved, in #337 |
+| Submittal screens (M02-12b) | #325, being connected to the real API |
 | Canonical copy, then the stamped file | the copy is on main and runs; placing the stamp on it at a decision is not started |
 | Signing a decision | the service is on main; the route is planned in #328 |
-| Stored review sheet, timers job | timers: built, under review; review sheet: not started |
+| Stored review sheet, timers job | timers: in #337, under review; review sheet: not started |
 
 1. **Clear the PR queue** in the table below, one migration at a time. The order and the steps are in "Order of the migration numbers".
 2. **Finish the owner decisions in code.** The designs are done (#186, #193). What is left: the demo seed (its row), and the record-only slice L61-RECORD in the build plan. Before the money modules (R2) are planned, ask the owner one question: may the client's own cost consultant see the contract total? Until then no consultant sees it.
@@ -284,7 +284,7 @@ The sessions below are cloud sessions. Most may push only to the branch they sta
 
 ### Order of the migration numbers
 
-Main ends at **0056**. Every approved pull request takes the next free number, one at a time. #297 takes 0057 unless another is ready first. #322, #317, #333, #315 and #326 follow, in the order of their verdicts; slice B of attendance after #315. #334, #335 and #337 have none.
+Main ends at **0056**; #337 holds 0057 to 0060. #333, #315 and #335 follow in the order of their verdicts, slice B of attendance after #315. A numbered migration is named after its slice (`0058_m02_4a`), because its tests look it up by that name.
 
 How a number is taken, by the worker or by the leader:
 
@@ -312,18 +312,18 @@ Status words:
 
 | PR / branch | Slice | Status | What is left |
 | --- | --- | --- | --- |
-| #337 `claude/nifty-galileo-ulmd49` (leader) | The timers of the approval engine as a job of the worker under `pm_timer` | REVIEW at 5fcfff2f, whole CI green | Merge on a good verdict. Then a second pull request from the plan in #330 (session `session_01VEtrwngCUxJYMWpcYXVXz7`): a `record_type` on the timer tables, so that a switched-off module neither starves nor parks timers; a gauge of the oldest due timer that is read outside the job; `WORKFLOW_DEEMED_WITHHOLD_BEFORE` for a restored database. When #297 merges, `submittal` goes into `workflow-registrations.ts`. |
+| #337 `claude/nifty-galileo-ulmd49` (leader) | Six slices in one pull request: the timers job; planned progress (replaces #326, migration 0057); submittals, revisions and review (replaces #297, 0058); accepting an invitation by signing in (replaces #322, 0059); subcontract tender S-1 (replaces #317, 0060); the site checklists (replaces #334) | five slices approved, the timers job in REVIEW at 5fcfff2f | Merge when the review of the timers job is good and the CI is green, then close the replaced pull requests with a comment. Tell every worker not to number. Every installation creates the database roles `pm_timer` and `pm_tender_party` before migrating, by running the role script again. Then a second pull request from the plan in #330: a `record_type` on the timer tables, so that a switched-off module neither starves nor parks timers; a gauge of the oldest due timer that is read outside the job; `WORKFLOW_DEEMED_WITHHOLD_BEFORE` for a restored database. |
 | #335 `claude/pa-uploads` | A published drawing is given to a company that came later | REVIEW at f498d47e, session `session_01VEtrwjWE8WgNJVdcaLrkL9` | Green, no migration. Then the automatic run, approved in §29. |
-| #325 `claude/pc-owner-decisions` | M02-12b, submittal screens | DRAFT at 2f8d6239, session `session_01VEtrwjAzVG6oPJUNyJWEvU` | Waits for #297. Told at 21:57 to add the files of a submittal (role, progress, scan state, viewer) and the comment of a decision, then pickers for location and discipline. |
-| #297 `claude/pd-observability-4` | M02-4a, submittals, review, seed, end-to-end test, draft migration | REVIEW at 525eba98, session `session_01VEtrwnVfxnSCbKbNrHJkXL` | The two blocking points of the first review are answered. After the verdict: number 0057, merge. Then the canonical copy check at submit, as its own commit, with `restartCanonicalCopy` of #333. |
+| #325 `claude/pc-owner-decisions` | M02-12b, submittal screens | being connected to the real API by an agent of the leader | The agent works on #337 plus 2f8d6239: one contract for both sides, the real routes instead of the fake server, an end-to-end test, the design in English and Arabic. The leader looks at the pictures before the merge. A bucket that is already set up needs the CORS rule of `infra/storage/cors.template.json` applied again. |
+| Submittals, next | sessions `session_01VEtrwnVfxnSCbKbNrHJkXL` (built #297) or a fresh worker | to do | The canonical copy check at submit, as its own commit, with `restartCanonicalCopy` of #333. Check the typed drawing number against the register at submit, because a wrong one is noticed only at publishing and then needs a new submittal. An expected refusal in a record hook is logged as an error: log it as information. Recall, withdraw and new revision. |
 | #333 `claude/pa-attendance-staff` | Canonical copy: words for failures, asking again; draft migration M02-3b | REVIEW at 526553cd, session `session_01VEtrwkrbFzZmUVKtkGMEgH` | Green. Follow-ups from the review of #324: a test that the worker binds the document storage; say in the chart and the runbook that `ATTACHMENT_MAX_SIZE_BYTES` is set on the API and the worker alike; a test that the identity cannot read `pending/`; a test that its key is redacted; correct the wording "writes new files", it can also overwrite. |
 | #328 `claude/p4-authority-rules` | Challenge, step-up, signature and decision in one transaction | plan approved, to be built | The plan in the pull request is complete and is the brief. Its session `session_01VEtrwoDYPRN3DGujx3hLGU` is out of context: build it with a fresh worker, after #297. |
-| #322 `claude/pa-attendance-ingest` | 2c-2 step 1: accept an invitation by signing in, draft migration P-INVITE | FIX at d94842b3, being corrected by an agent of the leader, session `session_01VEtrwn466G23Fyoq83k1cS` | Allowed: the row `pm.auth.invitation.refused` in ADR-0018. Then step 2 (first administrator command), step 3 (demo logins), and the rule for guest companies (§29). To fix on the way: `POST /auth/organisation` answers 500 to a malformed body. |
-| #317 `claude/pa-images-deploy` | M14-1b, subcontract tender S-1, draft migration | FIX at 7f5c2b06, being corrected by an agent of the leader, session `session_01VEtrwoHfgXRMepaaJaHqi6` | Needs the new database role `pm_tender_party` before the migration. S-2 to S-4 follow, plan in the text of #271. |
-| #315 `claude/pd-one-tenant-guard` | M10-2a slice A, attendance events, draft migration | FIX at 415265e4, waits for room on the leader's machine, session `session_01VEtrwjZjhiELqqYA4A8yPV` | Fix list below. Slice B (hand entries, co-signing, hand-over) is on a local commit of the session, b2b8d4f1, not pushed. |
-| #326 `claude/pd-module-switch` | M04-3a part 1, plan from programme dates, draft migration | FIX at 13623fd1, being corrected by an agent of the leader, session `session_01VEtrwkpZTzDgtmYqjELSG9` | Fix list below. Parts 2 to 5 follow, rulings in §28. |
+| Invitations, next | `session_01VEtrwn466G23Fyoq83k1cS` or a fresh worker | to do | Step 2 (first administrator command), step 3 (demo logins), the rule for guest companies (§29), a sign-in test against a real Keycloak with a remembered session, a clear message when the invitation page is reloaded. |
+| Tenders, next | `session_01VEtrwoHfgXRMepaaJaHqi6` or a fresh worker | to do | S-2 to S-4, plan in the text of #271. |
+| #315 `claude/pd-one-tenant-guard` | M10-2a slice A, attendance events, draft migration | FIX at 415265e4, being corrected by an agent of the leader | Fix list below. Slice B (hand entries, co-signing, hand-over) is on a local commit of the session `session_01VEtrwjZjhiELqqYA4A8yPV`, b2b8d4f1, not pushed. |
+| Planned progress, next | `session_01VEtrwkpZTzDgtmYqjELSG9` or a fresh worker | to do | Parts 2 to 5 of M04-3a, rulings in §28. A `CHECK` on the dates of `planned_curve_override`: `infinity` still answers 500. Baselines locked before 0057 hold no calendar, which the S-curve must allow for. |
 | #332 `claude/pa-db-roles` | M11-2a, documents of people and companies | plan, session `session_01VEtrwkzw4BDa1dwhKXpwui` | Answers in §29: HR and timekeeper become company roles first, as a small slice; the duplicate check comes later with its key; holder and employer are both stored. An independent security review on steps 2 and 4. |
-| #334 `claude/pa-isolation-fitness` | Seed of three site checklists | FIX at 5c003d1f, being corrected by an agent of the leader, session `session_01VEtrwoQnZvfrc6eiJr8qDR` | Green, no migration. |
+| Site checklists, next | `session_01VEtrwoQnZvfrc6eiJr8qDR` or a fresh worker | to do | Whatever sets up an installation calls the seeder, after the host organisation has its mark. A safety professional and a native Arabic reader confirm the content before a real site uses it. |
 | Contracts, screens | `session_01VEtrwjne6wgE2cj7GzE5fS` is free | to do | Next for this session: the seed test named above, then the plan of the contract screens. |
 | Meetings, second slice | Who runs a series after its chair, the nightly job, the minutes | paused, session `session_01VEtrwkW8CNZb6ShXjFguDm` | Plan first, when a cloud place is free. |
 | Demo host | none | waits for the owner | The recurring jobs need a paid Render worker: ask the owner when the demo needs it. |
@@ -332,15 +332,7 @@ Status words:
 
 ### Fix lists that did not reach their worker
 
-From 22:50 UTC the leader's messages to other sessions waited for an approval click while the owner slept, and each one held the leader up for half an hour. So the leader stopped sending, and its own agents do this work. A worker or a new leader finds the lists here.
-
-**#326 at 13623fd1** (rights, isolation and arithmetic are right):
-
-1. Blocking: with 5,000 activities of a year each, one overview or node page walks every day of every activity and holds the process for almost six seconds. Build the working days once per request as a cumulative count from the earliest start to the latest finish and look each activity up in constant time. Prove it with a test that counts steps, not with a clock.
-2. The plan of a locked baseline never moves (§29). Store the calendar it was locked with, frozen like its items, and read that.
-3. Refuse `TRUNCATE` on `baseline_programme_item`, as the sibling tables do.
-4. A `CHECK` on a sane range of dates: `infinity` passes today, and the overview then answers 500.
-5. Tests for the guards no test held: items of the right baseline only, the calendar really used, `pm_app` without write rights, the key from item to node.
+From 22:50 UTC the leader's messages to other sessions waited for an approval click while the owner slept, and each one held the leader up for half an hour. So the leader stopped sending, and its own agents do this work. A worker or a new leader finds the open lists here.
 
 **#315 at 415265e4:**
 
@@ -352,21 +344,6 @@ From 22:50 UTC the leader's messages to other sessions waited for an approval cl
 6. Ten guards had no test: the day boundary in Dubai time, `planned` assignments, the lock against removal, the reasons for a late, skewed or inactive event, the removed owner of a gate, record-only gates, attended against unattended QR.
 7. `?day=0000-01-01` must be 400, not 500, and a device time before 2000 is refused as a bad row that never blocks its batch.
 8. The list cursor is signed as in §28 once part 2 of M04-3a has built the shared signer. The keyset becomes an index condition.
-
-**#322 at d94842b3** (no way in was found):
-
-1. The draft's `UPDATE` before its unique index changes no row under forced row security. Use the pattern of 0014 and step it over a database with two unused invitations of one person.
-2. Issuing and accepting lock in opposite order and deadlock. Both lock the user row first.
-3. The invitation sign-in asks the provider to authenticate again, so that a remembered session on a shared computer does not trap the invited person. The refusal page names a next step.
-4. `identity_for_invitation` consumes the invitation itself.
-5. Dead invitations answer alike in the preview, at the start and at acceptance. Removing a user revokes their invitation.
-6. Audit entries for issuing, accepting and refusing, and the metric `pm.auth.invitation.refused`.
-7. An over-long `email` claim does not break an ordinary sign-in. `POST /auth/organisation` answers 400 to a malformed body.
-8. On the web: the preview is keyed by the token, the token leaves the address bar and the history, and a trailing slash works.
-
-**#317 at 7f5c2b06:** the list starts from the caller's own memberships with an index, so that its cost says nothing about hidden tenders; tests for the guards that no test held; the TND fitness rule checks what the policy does, not only its name; `tendering` requires `contracts`.
-
-**#334 at 5c003d1f:** a withdrawn form stays withdrawn; the forms ask for the scaffold tag and the plant number; the missing safety checks; the seeder refuses an organisation that is not the host. A safety professional and a native Arabic reader confirm the content before a real site uses it.
 
 ## How to resume
 

@@ -289,6 +289,18 @@ This page and the detailed handover are the answer.
   uses them.
 - The attendance corrections wait for room on the leader's machine, which was overloaded.
 
+**00:20 to 00:50, the leader** (the owner sleeps and has not written)
+
+- Sending a drawing for review is approved after its second review and three more corrections: a
+  suspended consultant no longer leaves a drawing stuck, nobody reviews what they prepared, and an
+  approval covers one drawing number.
+- Approved as well: the plan from programme dates (0.6 seconds instead of 7, and a locked plan never
+  moves), accepting an invitation, the subcontract tenders and the site checklists. All of them wait
+  in one pull request for the review of the approval-deadline job.
+- The submittal screens are being connected to the real server. The leader promised to look at the
+  pictures before they go to main. Placing the stamp on the drawing and signing the decision come
+  after that.
+
 ## Arabic wording that needs a native reader
 
 - "Superseded": the drafts say ملغاة and "ملغى بإصدار أحدث"; the proposal is مُستبدلة.
