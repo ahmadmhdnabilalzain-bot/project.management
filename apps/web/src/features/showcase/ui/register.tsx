@@ -1,0 +1,129 @@
+import { useTranslation } from 'react-i18next';
+import { Button } from '../../../components/ui/button';
+import { DataTable, type DataTableColumn, type SortState } from '../../../components/ui/data-table';
+import { EmptyState } from '../../../components/ui/empty-state';
+import { Select } from '../../../components/ui/select';
+import { TextField } from '../../../components/ui/text-field';
+import { useFormatters } from '../../../i18n/use-formatters';
+import {
+  optionCounts,
+  registerRows,
+  type RegisterFilter,
+  type RegisterQuery,
+  type SortValue,
+} from './register-rows';
+import { useUrlState } from './url-state';
+
+export interface RegisterColumn<Row> extends Omit<DataTableColumn<Row>, 'isSortable'> {
+  /** Makes the column sortable. */
+  readonly sortBy?: SortValue<Row>;
+}
+
+export interface RegisterProps<Row> {
+  readonly caption: string;
+  readonly rows: readonly Row[];
+  readonly getRowId: (row: Row) => string;
+  readonly columns: readonly RegisterColumn<Row>[];
+  /** What the search box looks in. */
+  readonly searchText: (row: Row) => string;
+  readonly filters?: readonly RegisterFilter<Row>[];
+}
+
+function readSort(value: string | undefined): SortState | undefined {
+  const [key, direction] = (value ?? '').split(':');
+  return key && (direction === 'ascending' || direction === 'descending')
+    ? { key, direction }
+    : undefined;
+}
+
+/** Search, filters with counts, sort and the table; each view has its own address. */
+export function Register<Row>({
+  caption,
+  rows,
+  getRowId,
+  columns,
+  searchText,
+  filters = [],
+}: RegisterProps<Row>) {
+  const { t } = useTranslation('showcase');
+  const format = useFormatters();
+  const [state, change] = useUrlState();
+  const query: RegisterQuery = {
+    text: state['q'] ?? '',
+    chosen: state,
+    sort: readSort(state['sort']),
+  };
+  const sortValues = Object.fromEntries(
+    columns.flatMap((column) => (column.sortBy ? [[column.key, column.sortBy]] : [])),
+  );
+  const shown = registerRows(rows, query, filters, searchText, sortValues);
+  const isNarrowed = query.text !== '' || filters.some((filter) => state[filter.key]);
+  const clear = () => {
+    change(Object.fromEntries(['q', ...filters.map((f) => f.key)].map((key) => [key, ''])));
+  };
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-end gap-3">
+        <TextField
+          type="search"
+          label={t('search')}
+          value={query.text}
+          onChange={(event) => {
+            change({ q: event.target.value });
+          }}
+          className="w-full sm:w-64"
+        />
+        {filters.map((filter) => {
+          const counts = optionCounts(rows, query, filters, searchText, filter);
+          return (
+            <Select
+              key={filter.key}
+              label={filter.label}
+              value={state[filter.key] ?? ''}
+              onChange={(event) => {
+                change({ [filter.key]: event.target.value });
+              }}
+              className="w-full sm:w-52"
+              options={[
+                { value: '', label: t('all') },
+                ...filter.options.map((option) => ({
+                  value: option.value,
+                  label: t('optionCount', {
+                    label: option.label,
+                    number: format.number(counts.get(option.value) ?? 0),
+                  }),
+                })),
+              ]}
+            />
+          );
+        })}
+        {isNarrowed && (
+          <Button variant="ghost" onClick={clear}>
+            {t('clear')}
+          </Button>
+        )}
+      </div>
+      <p role="status" className="text-sm text-text-muted">
+        {t('shown', { shown: format.number(shown.length), total: format.number(rows.length) })}
+      </p>
+      <DataTable
+        caption={caption}
+        isCaptionHidden
+        hasStickyFirstColumn
+        columns={columns.map(({ sortBy, cell, ...column }) => ({
+          ...column,
+          cell: (row: Row) => <bdi>{cell(row)}</bdi>,
+          isSortable: sortBy !== undefined,
+        }))}
+        rows={shown}
+        getRowId={getRowId}
+        sort={query.sort}
+        onSortChange={(next) => {
+          change({ sort: `${next.key}:${next.direction}` });
+        }}
+        emptyState={<EmptyState title={t('noMatch')} headingLevel={2} />}
+      />
+    </div>
+  );
+}
