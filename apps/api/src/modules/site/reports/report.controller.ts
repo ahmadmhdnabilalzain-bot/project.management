@@ -15,6 +15,7 @@ import {
   putDsrWeatherRoute,
   removeDsrWorkLineRoute,
   returnDsrSectionRoute,
+  submitDsrRoute,
   submitDsrSectionRoute,
   updateDsrRequestSchema,
   updateDsrRoute,
@@ -43,6 +44,7 @@ import { ZodValidationPipe } from '../../../platform/http/zod-validation.pipe.js
 import { dailyReportResource } from '../site.resource.js';
 import { principalOf } from '../site-request.js';
 import { ReportSectionService, type SectionTarget } from './report-section.service.js';
+import { ReportSubmitService } from './report-submit.service.js';
 import { ReportService } from './report.service.js';
 import type { ReportFamily } from './report.repository.js';
 import { toDsr, toSummaries } from './report.view.js';
@@ -68,7 +70,21 @@ export class ReportController {
   constructor(
     @Inject(ReportService) private readonly reports: ReportService,
     @Inject(ReportSectionService) private readonly sections: ReportSectionService,
+    @Inject(ReportSubmitService) private readonly sending: ReportSubmitService,
   ) {}
+
+  @Route(submitDsrRoute)
+  @RequirePermission('dsr:submit', dailyReportResource)
+  async submit(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', id) projectId: string,
+    @Param('reportId', id) reportId: string,
+    @Headers('if-match') ifMatch: string | undefined,
+  ): Promise<Dsr> {
+    const target = { principal: principalOf(request), projectId, reportId };
+    return answer(reply, await this.sending.submit(target, parseIfMatch(ifMatch)));
+  }
 
   @Route(listDsrRoute)
   @RequirePermission('dsr:view', dailyReportResource)

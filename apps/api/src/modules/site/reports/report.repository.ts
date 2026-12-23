@@ -7,10 +7,12 @@ import {
   dsrWeatherSummaries,
   dsrWorkLines,
   locationNodes,
+  participants,
   projects,
   wbsNodes,
 } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import { ProjectReadOnlyError } from '../site.errors.js';
 
 export type ReportRow = typeof dailySiteReports.$inferSelect;
 export type SectionRow = typeof dsrSections.$inferSelect;
@@ -113,6 +115,27 @@ export class ReportRepository {
       .from(dsrSections)
       .where(eq(dsrSections.id, sectionId));
     return row?.reportId;
+  }
+
+  /** The seat the company acts through; it was already found to take part. */
+  async participantId(tx: TenantTransaction, projectId: string, orgId: string): Promise<string> {
+    const [row] = await tx
+      .select({ id: participants.id })
+      .from(participants)
+      .where(
+        and(
+          eq(participants.projectId, projectId),
+          eq(participants.organisationId, orgId),
+          eq(participants.status, 'active'),
+          eq(participants.accessMode, 'user'),
+          isNull(participants.deletedAt),
+        ),
+      )
+      .orderBy(participants.createdAt, participants.id)
+      .limit(1);
+    // Suspended: it reads only.
+    if (row === undefined) throw new ProjectReadOnlyError();
+    return row.id;
   }
 
   async sectionOwner(tx: TenantTransaction, sectionId: string): Promise<string | undefined> {

@@ -230,7 +230,8 @@ CREATE FUNCTION "daily_site_reports_guard"() RETURNS trigger LANGUAGE plpgsql
 SET search_path = pg_catalog, public AS $$
 DECLARE
   party uuid := nullif(current_setting('app.party_org_id', true), '')::uuid;
-  kept constant text[] := ARRAY['updated_at', 'updated_by', 'row_version'];
+  -- location_key is generated: NEW does not have it yet in a BEFORE trigger.
+  kept constant text[] := ARRAY['updated_at', 'updated_by', 'row_version', 'location_key'];
 BEGIN
   IF OLD.status = 'locked' THEN
     IF OLD.countersigned_at IS NULL

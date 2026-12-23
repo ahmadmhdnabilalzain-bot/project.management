@@ -1,7 +1,18 @@
 import { Inject, Module, type OnModuleInit } from '@nestjs/common';
 import { AttachableRecordRegistry } from '../attachments/attachable-record-registry.js';
 import { AttachmentsModule } from '../attachments/attachments.module.js';
+import type { ModuleSwitches } from '@pm/contracts';
+import { MODULE_SWITCHES } from '../../platform/modules/module-switches.token.js';
+import { ParticipationRepository } from '../auth-session/index.js';
+import {
+  InstanceRepository,
+  WorkflowEngineService,
+  WorkflowModule,
+  WorkflowRegistry,
+} from '../platform/workflow/index.js';
 import { reportSectionAttachments } from './reports/report.attachments.js';
+import { ReportSubmitService } from './reports/report-submit.service.js';
+import { reportRegistration, ReportWorkflow } from './reports/report.workflow.js';
 import { ReportSectionService } from './reports/report-section.service.js';
 import { ReportController } from './reports/report.controller.js';
 import { ReportRepository } from './reports/report.repository.js';
@@ -39,7 +50,7 @@ import { WeatherService } from './weather/weather.service.js';
  * `WeatherDays` port (P-11).
  */
 @Module({
-  imports: [IdempotencyModule, AttachmentsModule],
+  imports: [IdempotencyModule, AttachmentsModule, WorkflowModule],
   controllers: [SiteController, MeetingController, MyMeetingsController, ReportController],
   providers: [
     { provide: ReportRepository, useFactory: () => new ReportRepository() },
@@ -71,6 +82,50 @@ import { WeatherService } from './weather/weather.service.js';
           audit,
           calendar,
           shortCodes,
+        }),
+    },
+    { provide: InstanceRepository, useFactory: () => new InstanceRepository() },
+    { provide: ParticipationRepository, useFactory: () => new ParticipationRepository() },
+    {
+      provide: ReportWorkflow,
+      inject: [ParticipationRepository],
+      useFactory: (participations: ParticipationRepository): ReportWorkflow =>
+        new ReportWorkflow(participations),
+    },
+    {
+      provide: ReportSubmitService,
+      inject: [
+        Database,
+        ReportRepository,
+        SiteSettingsRepository,
+        WeatherEntryRepository,
+        AuditWriter,
+        CalendarService,
+        WorkflowEngineService,
+        InstanceRepository,
+        MODULE_SWITCHES,
+      ],
+      useFactory: (
+        database: Database,
+        reports: ReportRepository,
+        settings: SiteSettingsRepository,
+        entries: WeatherEntryRepository,
+        audit: AuditWriter,
+        calendar: CalendarService,
+        engine: WorkflowEngineService,
+        instances: InstanceRepository,
+        switches: ModuleSwitches,
+      ): ReportSubmitService =>
+        new ReportSubmitService({
+          database,
+          reports,
+          settings,
+          entries,
+          audit,
+          calendar,
+          engine,
+          instances,
+          switches,
         }),
     },
     {
@@ -222,9 +277,12 @@ export class SiteModule implements OnModuleInit {
     @Inject(Database) private readonly database: Database,
     @Inject(ReportRepository) private readonly reports: ReportRepository,
     @Inject(AttachableRecordRegistry) private readonly attachable: AttachableRecordRegistry,
+    @Inject(WorkflowRegistry) private readonly workflows: WorkflowRegistry,
+    @Inject(ReportWorkflow) private readonly reportWorkflow: ReportWorkflow,
   ) {}
 
   onModuleInit(): void {
     this.attachable.register(reportSectionAttachments(this.database, this.reports));
+    this.workflows.register(reportRegistration(this.reportWorkflow));
   }
 }
