@@ -185,7 +185,7 @@
     "title": "نظرة عامة على السلامة",
     "description": "تصاريح العمل واجتماعات السلامة والملاحظات والحوادث في الموقع.",
     "daysWithout": "أيام دون إصابة مضيعة للوقت",
-    "permitsToday": "تصاريح سارية اليوم",
+    "permitsToday": "تصاريح سارية الآن",
     "openObservations": "ملاحظات سلامة مفتوحة",
     "talksWeek": "حضور اجتماعات السلامة خلال 7 أيام",
     "today": "تصاريح اليوم",
@@ -253,7 +253,9 @@
     "hours_other": "{{count}} ساعة",
     "endedAt": "انتهى {{time}}",
     "from": "من {{time}}",
-    "safetyOfficer": "مسؤول السلامة لدى {{company}}"
+    "safetyOfficer": "مسؤول السلامة لدى {{company}}",
+    "leftMinutes": "متبقي {{minutes}} د",
+    "dayOff": "الموقع مغلق اليوم، ولا تصاريح سارية."
   },
   "talk": {
     "title": "اجتماعات السلامة اليومية"
@@ -286,7 +288,8 @@
       "collapse": "انهيار",
       "utility_strike": "إصابة خطوط الخدمات",
       "security": "أمن"
-    }
+    },
+    "siteNumber": "رقم الموقع"
   },
   "sketch": {
     "found": "رسم توضيحي للعيب: {{what}}",

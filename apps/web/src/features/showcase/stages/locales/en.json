@@ -28,7 +28,7 @@
   "addenda": "Addenda",
   "clarifications": "Clarifications sent to every bidder",
   "contractSet": "Contract set, fixed at the award",
-  "contractSetHint": "A later drawing, sample or substitution is compared with these.",
+  "contractSetHint": "Later drawings, samples and substitutions refer to these.",
   "documentName": "Document",
   "reference": "Reference",
   "revision": "Revision",
@@ -58,7 +58,7 @@
   "fixes": {
     "design": "Fixed: the brief, the design, the specification and the makers.",
     "tender": "Fixed: the contractor, the price and the contract set.",
-    "construction": "Builds what was fixed; every change is compared and decided.",
+    "construction": "Builds what was fixed; changes are recorded and decided.",
     "handover": "Hands over the building with its records."
   },
   "access": {

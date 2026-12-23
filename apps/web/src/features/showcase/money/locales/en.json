@@ -231,5 +231,22 @@
   "beforeApprovalWhy": "The stone was ordered for its delivery time while the lobby stone sample (MAS-005) and variation 999-VAR-002 still wait for the developer's approval.",
   "monthOf": "{{month}} (no. {{number}})",
   "paidEarly_one": "Paid {{count}} day early",
-  "paidEarly_other": "Paid {{count}} days early"
+  "paidEarly_other": "Paid {{count}} days early",
+  "forecast": {
+    "title": "What will it cost in the end?",
+    "final": "Forecast final cost",
+    "underBudget": "Under the budget by",
+    "contingencyLeft": "Contingency left after variations",
+    "budget": "Budget",
+    "contracts": "Committed by contract",
+    "appointments": "Committed outside those contracts: appointments and fees",
+    "approved": "Approved variations",
+    "pending": "Variations not yet approved",
+    "toSpend": "Still to be spent outside contracts",
+    "hint": "AED, without VAT. Forecast = committed + approved + not yet approved + still to be spent. Contingency left below zero means the variations exceed it. Payment claims take no part."
+  },
+  "extension": "{{company}}: {{days}} days approved; contract completion moves from {{from}} to {{to}}.",
+  "extensionHint": "The contracts run side by side, so their days are not added to one another. These dates are contract dates; the forecast handover comes from the programme.",
+  "seeOutlook": "Will the date hold?",
+  "earlierClaims": "Claims before month {{month}} are not part of this example."
 }

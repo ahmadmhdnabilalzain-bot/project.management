@@ -150,6 +150,13 @@ function Claims({ recordId }: PageProps) {
               },
         ]}
       />
+      {claims.length > 0 && (
+        <p className="text-sm text-text-muted">
+          {t('earlierClaims', {
+            month: format.number(Math.min(...claims.map((claim) => claim.month))),
+          })}
+        </p>
+      )}
       <Register
         caption={t('claims')}
         // What is still unpaid comes first, the latest first; paid claims follow, newest first.

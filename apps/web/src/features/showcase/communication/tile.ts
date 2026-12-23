@@ -21,7 +21,11 @@ interface Parties {
   readonly personas: readonly { readonly id: string; readonly company: string }[];
 }
 interface Rfis {
-  readonly rfis: readonly { readonly status: string; readonly response_due_day: number }[];
+  readonly rfis: readonly {
+    readonly status: string;
+    readonly raised_by: string;
+    readonly response_due_day: number;
+  }[];
 }
 
 /** The data with the dates the pages use: meetings on their Tuesdays. */
@@ -84,17 +88,27 @@ export const tiles: readonly TileDef[] = [
   {
     id: 'rfis',
     page: 'rfis',
-    sides: ['consultant'],
-    load: async () => {
-      const data = await dated<Rfis>(DOCS);
-      if (!data) return undefined;
-      const open = data.rfis.filter((one) => one.status === 'open');
+    sides: ['consultant', 'contractor'],
+    load: async (reader) => {
+      const [data, parties] = await Promise.all([dated<Rfis>(DOCS), seed<Parties>(PARTIES)]);
+      if (!data || !parties) return undefined;
+      const staff = new Set(
+        parties.personas.filter((p) => p.company === reader.companyId).map((p) => p.id),
+      );
+      // A contractor counts the questions its own people raised.
+      const open = data.rfis.filter(
+        (one) =>
+          one.status === 'open' && (reader.side !== 'contractor' || staff.has(one.raised_by)),
+      );
       const late = open.filter((one) => one.response_due_day < 0).length;
       return {
         title: { en: 'Open RFIs', ar: 'طلبات المعلومات المفتوحة' },
         value: open.length,
         second: { value: late, label: { en: 'past their date', ar: 'تجاوزت موعدها' } },
-        line: { en: 'The answer is with the consultant', ar: 'الرد على عاتق الاستشاري' },
+        line:
+          reader.side === 'contractor'
+            ? { en: 'Waiting for the consultant’s answer', ar: 'بانتظار رد الاستشاري' }
+            : { en: 'The answer is with the consultant', ar: 'الرد على عاتق الاستشاري' },
         tone: late > 0 ? 'danger' : 'neutral',
       };
     },
