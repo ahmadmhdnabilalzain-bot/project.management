@@ -1,5 +1,15 @@
 # Demo acceptance
 
+## Gate on `853e0159`: ready for the showing at 853e0159
+
+Written 16:55 UTC, on a fresh stand-in from this head (`up` only; the demo's records were not loaded again, as this change is to the bar alone). Not the Render deployment.
+
+- **The bar, passed:** 768, 834, 900, 1023, 1024 and 1440, English and Arabic: no overlap, no sideways scroll. From 834 the whole project name shows; at 768 it reads "Larkspur Heights …" in both languages. Below 1024 the person's name is in the account menu, with the company; from 1024 the bar is as before.
+- **Back, passed:** after "Sign out" and after "Switch person", as each of the four people: Back once, twice and Reload show the cards; entering again works.
+- **No console error, no failed request.** Phones (390) were not tested.
+
+The results below stand for everything this head does not change.
+
 ## Gate on `fd81e247`: ready for the showing at fd81e247
 
 Written 16:49 UTC, on the stand-in (web image from this head; api from `9a702e7e`, which this head does not change). Not the Render deployment.
