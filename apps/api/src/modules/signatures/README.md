@@ -43,10 +43,10 @@ for, a signature (not an acknowledgement or a stamp) for that step, cycle and ou
 that fits the outcome, at most five minutes old (else `REFERENCE_INVALID`). A person signs a step
 once in a cycle.
 
-| Module             | Holds                                                                    |
-| ------------------ | ------------------------------------------------------------------------ |
-| `SigningModule`    | Services without routes. The workflow module imports it                  |
-| `SignaturesModule` | The challenge route. It imports the workflow module, so the two are two |
+| Module             | Holds                                                                  |
+| ------------------ | ---------------------------------------------------------------------- |
+| `SigningModule`    | Services without routes. The workflow module imports it                |
+| `SignaturesModule` | The challenge route. It imports the workflow module, hence two modules |
 
 A record module injects `SignableRecords` and registers its `SignableRecordPort`. The port puts the
 `outcome` and `commentSha256` it is given into the snapshot and the outcome into `context.outcome`.
