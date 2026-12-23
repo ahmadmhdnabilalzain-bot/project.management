@@ -21,6 +21,7 @@ import {
   startAuthApp,
   type StartedAuthApp,
 } from './auth-session-harness.js';
+import type { TenantTransaction } from '../../src/platform/database/tenant-transaction.js';
 import { makeCopy } from './made-copies.js';
 import { switchesWithOff } from './module-switches.js';
 
@@ -155,6 +156,10 @@ export async function join(name: Person): Promise<void> {
   browsers.set(name, browser);
 }
 
+/** The database as the application sees it for one company. */
+export const asCompany = <T>(orgId: string, work: (tx: TenantTransaction) => Promise<T>) =>
+  fixture.asParty(orgId, work);
+
 export async function stopWorld(): Promise<void> {
   await closeAuthApps();
   await fixture.stop();
@@ -162,7 +167,7 @@ export async function stopWorld(): Promise<void> {
 
 export function call(
   who: Person,
-  method: 'GET' | 'POST' | 'PUT',
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
   url: string,
   options: { body?: object; version?: number } = {},
 ) {
@@ -283,17 +288,23 @@ export async function sent(): Promise<string> {
   return id;
 }
 
-async function completeAndSend(id: string, revisionId: string): Promise<void> {
+/** Names the two files a material submittal needs on the draft that is open. */
+export async function upload(id: string, revisionId?: string): Promise<void> {
+  const on = revisionId ?? (await read('engineer', id)).revisionId;
   for (const role of ['datasheet', 'compliance_statement']) {
     const { rowVersion } = await read('engineer', id);
     const named = await call(
       'engineer',
       'PUT',
-      `${BASE}/submittals/${id}/files/${await uploaded(revisionId)}`,
+      `${BASE}/submittals/${id}/files/${await uploaded(on)}`,
       { body: { role }, version: rowVersion },
     );
     expect(named.statusCode, named.body).toBe(200);
   }
+}
+
+export async function completeAndSend(id: string, revisionId: string): Promise<void> {
+  await upload(id, revisionId);
   const response = await call('engineer', 'POST', `${BASE}/submittals/${id}/submit`, {
     version: (await read('engineer', id)).rowVersion,
   });
