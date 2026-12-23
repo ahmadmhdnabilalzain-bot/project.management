@@ -3299,7 +3299,7 @@ AcDbText
  40
 2.8
   1
-PANEL SCHEDULE - SMDB-L5, TYPICAL FOR L1 TO L10
+PANEL SCHEDULE - SMDB-L5, TYPICAL FOR L1 TO L10; APARTMENT DEMAND AT 0.6
   7
 BOLD
  41
@@ -6709,7 +6709,7 @@ AcDbText
  40
 2.4
   1
-Amenity toilets
+Cleaner's store and water heater
   7
 NOTES
  41
@@ -13983,7 +13983,7 @@ AcDbText
  40
 2.1
   1
-10. Amenity toilets
+10. Cleaner's store and water heater
   7
 NOTES
  41

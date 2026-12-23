@@ -63,6 +63,7 @@ def data_access(revision: str):
         "Card readers at 1100 mm above FFL.",
         "ELV cables kept 200 mm from power cables.",
         "Read with ELV-CC-301 for the cameras.",
+        "Power, data and fire alarm are boxed off from each other in the electrical riser.",
     ), ("ELV-CC-301  CCTV layout", "MEP-EL-103  Cable containment"), status="SHOP DRAWING")
     return finish(sheet, head, revision)
 
@@ -119,6 +120,7 @@ def fire_alarm(revision: str):
         ("Manual call point", "All floors", "Unlock; lifts to GF", "Stair pressurisation on"),
         ("Sprinkler flow switch", "All floors", "Unlock; lifts to GF", "Stair pressurisation on"),
         ("Fault or removed head", "Panel only", "No action", "No action"),
+        ("Any alarm: fresh air unit FAHU-1", "-", "-", "Stops"),
     ], row_h=8, size=2.0, title="CAUSE AND EFFECT")
     legend(c, 500, 195, ((key("SMOKE", "E-ELV-DEVC"), "Smoke detector"), (key("HEAT", "E-ELV-DEVC"), "Heat detector"), (key("CALL-POINT", "E-ELV-DEVC"), "Manual call point"), (key("SOUNDER", "E-ELV-DEVC"), "Sounder with beacon"), ("E-ELV-CABL", "Fire resistant loop")))
     head = Head("ELV-FA-301", ("FIRE DETECTION AND ALARM", "RISER AND LAYOUT"), FIRE, "ELV", "1:75 / NTS", "01 DEC 2026", (
@@ -127,5 +129,6 @@ def fire_alarm(revision: str):
         "Call points at 1400 mm, within 45 m travel.",
         "Detectors at least 1000 mm from air diffusers.",
         "Civil defence approval before installation.",
+        "Power, data and fire alarm are boxed off from each other in the electrical riser.",
     ), ("ARC-RCP-210 Reflected ceiling plan", "MEP-FF-101  Sprinkler layout"), status="SHOP DRAWING")
     return finish(sheet, head, revision)
