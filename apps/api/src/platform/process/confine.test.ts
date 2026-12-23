@@ -1,6 +1,6 @@
 /** What a program that reads somebody's upload can reach, with the real launcher. */
 import { spawn } from 'node:child_process';
-import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { createServer, type Server } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -113,17 +113,8 @@ describe('a confined program', () => {
     expect(done.stdout.trim()).toBe('EPERM');
   });
 
-  it('cannot start another program', async () => {
-    const done = await node(
-      attempts([
-        `() => { const made = spawnSync('/bin/true'); if (made.error) throw made.error; }`,
-      ]),
-    );
-    expect(done.stdout.trim()).toBe('EACCES');
-  });
-
   // Perl is on every image and can make a call by its number, which Node cannot.
-  const calls = (script: string) => run('/usr/bin/perl', ['-e', script], {});
+  const calls = (script: string) => run('/usr/bin/perl', ['-e', script], { write: [folder] });
 
   it('cannot use a ring, which opens connections on its own', async () => {
     const done = await calls(
@@ -142,6 +133,57 @@ describe('a confined program', () => {
       expect(done.code).toBeNull();
     },
   );
+
+  it('cannot start another process, which could outlive it or be another program', async () => {
+    const done = await node(
+      attempts([
+        `() => { const made = spawnSync('/bin/true'); if (made.error) throw made.error; }`,
+      ]),
+    );
+    expect(done.stdout.trim()).toBe('EPERM');
+    const forked = await calls('my $made = fork(); print defined $made ? "made" : "refused"');
+    expect(forked.stdout).toBe('refused');
+  });
+
+  it('cannot leave a link or a pipe, which its reader would follow', async () => {
+    const done = await calls(
+      'require POSIX; print symlink("/etc/hostname", "l") ? "made " : "refused "; ' +
+        'print POSIX::mkfifo("p", 0600) ? "made" : "refused"',
+    );
+    expect(done.stdout).toBe('refused refused');
+  });
+
+  it('cannot signal another process, and can signal itself', async () => {
+    const done = await node(
+      attempts([
+        `() => { process.kill(process.ppid, 0); }`,
+        `() => { process.kill(-1, 0); }`,
+        `() => { process.kill(process.pid, 0); }`,
+      ]),
+    );
+    expect(done.stdout.trim().split('\n')).toEqual(['EPERM', 'EPERM', 'ok']);
+  });
+
+  it('cannot change the rights or the owner of a file, or cut one short by its name', async () => {
+    const theirs = join(outside, 'theirs');
+    const done = await node(
+      attempts([
+        `() => { fs.chmodSync(process.argv[1], 0o777); }`,
+        `() => { fs.chownSync(process.argv[1], process.getuid(), process.getgid()); }`,
+        `() => { fs.truncateSync(process.argv[1]); }`,
+      ]),
+      {},
+      [theirs],
+    );
+    const refused = expect.stringMatching(/^E(PERM|ACCES)$/) as string;
+    expect(done.stdout.trim().split('\n')).toEqual(['EPERM', 'EPERM', refused]);
+    await expect(readFile(theirs, 'utf8')).resolves.toBe('theirs');
+  });
+
+  it('does not take the whole system for the folder of a program', () => {
+    expect(programFolder(process.execPath)).not.toBe('/');
+    expect(() => programFolder('/proc/self/exe', () => '/bin/program')).toThrow(/whole system/);
+  });
 
   it('runs nothing when a rule cannot be set', async () => {
     const done = await run('/bin/true', [], { write: [join(folder, 'no-such-folder')] });

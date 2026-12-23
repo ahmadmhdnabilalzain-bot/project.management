@@ -114,4 +114,21 @@ describe('the qpdf process', () => {
     }, 100);
     await expect(running).rejects.toThrow('caller left');
   });
+
+  it('does not write through a link left where its listing goes', async () => {
+    const victim = join(folder, 'victim');
+    await writeFile(victim, 'untouched');
+    // The first run, which rewrites, leaves the link; the second would write the listing into it.
+    const planted = await standIn('planted', `echo x > out.pdf; ln -sf ${victim} xref.txt`);
+
+    await expect(rewrite(planted)).rejects.toMatchObject({ code: 'FAILED' });
+    await expect(readFile(victim, 'utf8')).resolves.toBe('untouched');
+  });
+
+  it.each([
+    ['a link', 'ln -sf /proc/self/environ out.pdf'],
+    ['a pipe', '/usr/bin/mkfifo out.pdf 2>/dev/null; exit 0'],
+  ])('takes nothing where the rewritten file is %s', async (_what, script) => {
+    await expect(rewrite(await standIn('left', script))).rejects.toMatchObject({ code: 'FAILED' });
+  });
 });

@@ -1,7 +1,8 @@
 /** DXF to PDF with the real program, in the virtual environment its README sets up. */
 import { execFile } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -36,6 +37,30 @@ afterAll(async () => {
 
 describe('a DXF drawing made into a PDF', () => {
   const convert = () => createDxfConverter({ pythonPath: python, fontDirectory });
+
+  // A stand-in for a converter that a drawing has taken over: what it leaves is not to be trusted.
+  const taken = async (script: string) => {
+    const scriptPath = join(folder, `taken-${randomUUID()}.py`);
+    await writeFile(scriptPath, script);
+    return createDxfConverter({ pythonPath: python, fontDirectory, scriptPath, timeoutMs: 5_000 });
+  };
+  const REPORT = `open('report.json', 'w').write('{"pages": [], "problems": []}')\n`;
+
+  it.each([
+    [
+      'a link to the settings of this process',
+      `import os\nos.symlink('/proc/self/environ', 'out.pdf')\n`,
+    ],
+    ['a pipe that nobody writes to', `import os\nos.mkfifo('out.pdf')\n`],
+  ])(
+    'takes nothing from a converter that leaves %s',
+    async (_what, script) => {
+      const convertAsTaken = await taken(REPORT + script);
+
+      await expect(convertAsTaken(new Uint8Array())).rejects.toMatchObject({ code: 'FAILED' });
+    },
+    8_000,
+  );
 
   it('passes the program’s own tests, of its text shaping', async () => {
     const done = await run(python, ['-m', 'unittest', 'discover', '-s', 'tests'], { cwd: program });

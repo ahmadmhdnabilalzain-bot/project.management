@@ -13,7 +13,7 @@ Libraries: `ezdxf` (MIT), Matplotlib (PSF), `uharfbuzz` (Apache-2.0). Fonts: tho
 `@pm/doc-templates`, no other.
 
 The API starts it through `apps/api/confine/confine.pl`, which gives it its own files and nothing
-else: no connection and no other program. Run by hand, as below, it is not confined.
+else: no connection and no other process. Run by hand, as below, it is not confined.
 
 ## Run and test
 

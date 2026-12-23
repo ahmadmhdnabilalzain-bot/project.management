@@ -1,6 +1,6 @@
 /**
  * The one way a program that reads somebody's upload is started (`apps/api/confine/confine.pl`):
- * it gets the files it is given and its libraries, no connection, and no other program.
+ * it gets the files it is given and its libraries, no connection, and no other process.
  */
 import { spawn } from 'node:child_process';
 import { realpathSync } from 'node:fs';
@@ -43,7 +43,15 @@ export function confined(
 }
 
 /** The installation a program belongs to, as `/usr` for `/usr/bin/python3`: its libraries. */
-export const programFolder = (program: string): string => dirname(dirname(realpathSync(program)));
+export function programFolder(
+  program: string,
+  resolve: (path: string) => string = realpathSync,
+): string {
+  const folder = dirname(dirname(resolve(program)));
+  // Of a program in `/bin`, this would be everything.
+  if (folder === '/') throw new Error(`The folder of ${program} would be the whole system.`);
+  return folder;
+}
 
 /** What an operator has to change, for the log. */
 const REQUIREMENT =

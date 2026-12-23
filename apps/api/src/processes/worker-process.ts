@@ -97,6 +97,7 @@ export async function startWorkerProcess(
     buildWorkflowRegistry = workflowRegistry,
     database: deferred,
     documents,
+    confinement,
   }: {
     /** The relay of `--with-relay`, whose health this process's routes report too. */
     readonly companion?: HealthProbes;
@@ -107,6 +108,8 @@ export async function startWorkerProcess(
     readonly database?: { bind(database: Database): void };
     /** Receives the document jobs' storage, when this process has an identity for it. */
     readonly documents?: DeferredDocumentJobs;
+    /** Tests only say what this server can confine. */
+    readonly confinement?: () => Promise<string | null>;
   } = {},
 ): Promise<RunningWorker> {
   assertNoWorkForDisabledModules(consumers, config.moduleSwitches);
@@ -143,8 +146,8 @@ export async function startWorkerProcess(
   const queues = connectValkey(config.valkeyUrl, { maxRetriesPerRequest: null }, logger);
   const probe = connectValkey(config.valkeyUrl, { maxRetriesPerRequest: 1 }, logger);
   const inspector = new BullmqEventTransport(probe, logger);
-  const runnable = await consumersThisServerCanRun(consumers, logger);
-  const workers = new ConsumerWorkers(createConsumerRegistry(runnable), {
+  const runnable = await consumersThisServerCanRun(consumers, logger, confinement);
+  const workers = new ConsumerWorkers(createConsumerRegistry(runnable.consumers), {
     runtime: { database, keys, clock: systemClock, logger, metrics: createOtelEventMetrics() },
     workerFactory: bullmqWorkerFactory(queues),
     inspector,
@@ -270,6 +273,7 @@ export async function startWorkerProcess(
     details: { ...installationDetails, auditAnchor: anchorStatus },
     checks: {
       ...companion.checks,
+      ...(runnable.check && { confinement: runnable.check }),
       database: () => database.assertRestrictedRuntimeRole(),
       ...(assertTimerLogin && { timerDatabase: assertTimerLogin }),
       ...(assertAuditLogin && { auditDatabase: assertAuditLogin }),

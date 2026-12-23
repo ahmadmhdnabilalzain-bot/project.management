@@ -4,7 +4,7 @@
  * Everything after works on that rewrite.
  */
 import { spawn } from 'node:child_process';
-import { open, writeFile } from 'node:fs/promises';
+import { lstat, open, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { confined } from '../../process/confine.js';
 import { OverlayError, type OverlayErrorCode } from './errors.js';
@@ -119,7 +119,7 @@ async function qpdf(
     `--fsize=${String(maxOutputBytes)}`,
     `--cpu=${String(Math.ceil(timeoutMs / 1000))}`,
   ];
-  // Its own folder to read and write; nothing else, no connection, no other program.
+  // Its own folder to read and write; nothing else, no connection, no other process.
   const inside = launch(qpdfPath, args, { write: [folder] });
   const command = [...limits, '--', inside.command, ...inside.args];
   const exit = await run(prlimitPath, command, folder, stop, stdout).catch((cause: unknown) => {
@@ -132,6 +132,13 @@ async function qpdf(
     const ended = `qpdf ended with ${String(exit.signal ?? exit.code)}`;
     throw new OverlayError(refusalOf(exit), { cause: new Error(ended) });
   }
+}
+
+async function assertPlainFile(path: string): Promise<void> {
+  const found = await lstat(path).catch((cause: unknown) => {
+    throw new OverlayError('FAILED', { cause });
+  });
+  if (!found.isFile()) throw new OverlayError('FAILED');
 }
 
 export interface Rewrite {
@@ -152,7 +159,10 @@ export async function withRewrite<Result>(
     await writeFile(join(folder, 'in.pdf'), source);
     await qpdf(folder, [...REWRITE, 'in.pdf', 'out.pdf'], options);
     // A file, not a pipe: the size limit applies to it.
-    const listing = await open(join(folder, 'xref.txt'), 'w');
+    // Made here and new: a link left by the first run under this name is not written through.
+    const listing = await open(join(folder, 'xref.txt'), 'wx').catch((cause: unknown) => {
+      throw new OverlayError('FAILED', { cause });
+    });
     try {
       await qpdf(
         folder,
@@ -163,6 +173,8 @@ export async function withRewrite<Result>(
     } finally {
       await listing.close();
     }
+    // What is read from here on is a plain file, not a link or a pipe qpdf left in its place.
+    for (const name of ['in.pdf', 'out.pdf', 'xref.txt']) await assertPlainFile(join(folder, name));
     return use({
       rewritten: join(folder, 'out.pdf'),
       upload: join(folder, 'in.pdf'),

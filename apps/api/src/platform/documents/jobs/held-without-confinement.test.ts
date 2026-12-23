@@ -17,7 +17,8 @@ describe('the jobs a worker takes', () => {
 
     const run = await consumersThisServerCanRun(consumers, logger, () => Promise.resolve(null));
 
-    expect(run).toEqual(consumers);
+    expect(run.consumers).toEqual(consumers);
+    await expect(run.check?.()).resolves.toBeUndefined();
     expect(logger.error).not.toHaveBeenCalled();
   });
 
@@ -28,7 +29,8 @@ describe('the jobs a worker takes', () => {
       Promise.resolve('It needs Landlock.'),
     );
 
-    expect(names(run)).toEqual(['documents.render-again', 'notifications.planner']);
+    expect(names(run.consumers)).toEqual(['documents.render-again', 'notifications.planner']);
+    await expect(run.check?.()).rejects.toThrow('It needs Landlock.');
     expect(logger.error).toHaveBeenCalledWith(
       {
         code: 'CONFINEMENT_UNAVAILABLE',

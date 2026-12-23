@@ -79,13 +79,13 @@ copy. Nothing lays an overlay on a copy yet
 The process that runs the job (the worker) starts both, one after the other, so neither needs the
 right to start the other.
 
-| Process | Environment | Reach                                                          | Limits                                                              |
-| ------- | ----------- | -------------------------------------------------------------- | ------------------------------------------------------------------- |
-| qpdf    | empty       | Confined: the folder of its file, to read and write.           | Deadline; address space, output of 256 MiB, CPU seconds (`prlimit`) |
-| Node    | empty       | Confined, and Node's permission model: its own code to read.   | Deadline (parent and own thread); resident memory                   |
+| Process | Environment | Reach                                                        | Limits                                                              |
+| ------- | ----------- | ------------------------------------------------------------ | ------------------------------------------------------------------- |
+| qpdf    | empty       | Confined: the folder of its file, to read and write.         | Deadline; address space, output of 256 MiB, CPU seconds (`prlimit`) |
+| Node    | empty       | Confined, and Node's permission model: its own code to read. | Deadline (parent and own thread); resident memory                   |
 
 Both, and the DXF converter, are started through `apps/api/confine/confine.pl`: the system's
-libraries to read, only the files named above, no connection, no other program, and no look at
+libraries to read, only the files named above, no connection, no other process, and no look at
 another process. The kernel keeps these rules; where it cannot, nothing is started
 (`docs/runbooks/background-processes.md`, "Programs that read uploaded files").
 

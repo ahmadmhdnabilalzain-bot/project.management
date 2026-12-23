@@ -218,11 +218,12 @@ The worker makes them (consumer `documents.render`) while the `document-control`
 
 ## Programs that read uploaded files
 
-`qpdf`, the PDF compositor and the DXF converter are started confined: each gets its own files and
-no connection. **The server needs Linux 5.13 or later with Landlock enabled**: `landlock` in the
-kernel's `lsm=` list (`cat /sys/kernel/security/lsm`), and a container profile that allows the
-Landlock and seccomp system calls (Docker's default does). Check a server before an installation,
-in the API image:
+`qpdf`, the PDF compositor and the DXF converter are started confined: each gets its own files, no
+connection and no other process. **The server needs Linux 5.13 or later with Landlock enabled**:
+`landlock` in the kernel's `lsm=` list (`cat /sys/kernel/security/lsm`), and a container profile
+that allows the Landlock and seccomp system calls (Docker's default does).
+
+**Before an installation or a move to another host**, run in the API image on that host:
 
 ```sh
 perl confine/confine.pl -- /usr/bin/true && echo confined
@@ -230,10 +231,11 @@ perl confine/confine.pl -- /usr/bin/true && echo confined
 
 Where it fails, nothing that reads an upload is run:
 
+- The worker's `/readyz` shows `confinement: down`, so a rollout stops there. Its other jobs run.
 - The worker logs `CONFINEMENT_UNAVAILABLE` at start, with the reason and the jobs it holds back:
   canonical copies, DXF conversions, and renderings (review sheets and stamped drawings). They stay
   queued and spend no attempt. Put the server right and restart the worker.
-- The API logs the same code at start, and refuses print copies.
+- The API logs the same code at start, and refuses print copies. It stays ready.
 
 ## The PDF of a DXF drawing
 
