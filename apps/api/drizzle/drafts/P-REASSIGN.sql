@@ -38,6 +38,11 @@ ALTER TABLE "work_item" DROP CONSTRAINT "work_item_step_user_uq";--> statement-b
 CREATE UNIQUE INDEX "work_item_step_user_uq" ON "work_item" USING btree ("tenant_id","step_id","owner_user_id") WHERE "work_item"."status" = 'open';--> statement-breakpoint
 ALTER TABLE "con_work_item" DROP CONSTRAINT "con_work_item_step_user_uq";--> statement-breakpoint
 CREATE UNIQUE INDEX "con_work_item_step_user_uq" ON "con_work_item" USING btree ("tenant_id","step_id","owner_user_id") WHERE "con_work_item"."status" = 'open';--> statement-breakpoint
+-- The ALTERs change nothing (row security is on). They name the tables whose policies change
+-- here, so the snapshot check knows this draft describes them (RULINGS section 11).
+ALTER TABLE "workflow_instance" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "grt_workflow_instance" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "con_workflow_instance" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE POLICY "definer_stuck_read" ON "workflow_instance" AS PERMISSIVE FOR SELECT TO "pm_workflow_definer" USING ("workflow_instance"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "definer_stuck_read" ON "grt_workflow_instance" AS PERMISSIVE FOR SELECT TO "pm_workflow_definer" USING ("grt_workflow_instance"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "definer_stuck_read" ON "con_workflow_instance" AS PERMISSIVE FOR SELECT TO "pm_workflow_definer" USING ("con_workflow_instance"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid);--> statement-breakpoint
