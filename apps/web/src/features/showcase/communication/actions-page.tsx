@@ -2,7 +2,7 @@
 import { Button } from '../../../components/ui/button';
 import { withNamespace } from '../../../i18n/lazy-namespace';
 import type { PageProps } from '../define-area';
-import { Facts, RecordLink, Register, ShowcaseHeader, StatusPill, Timeline } from '../ui';
+import { Facts, RecordLink, Register, ShowcaseHeader, Timeline } from '../ui';
 import { useUrlState } from '../ui/url-state';
 import { useViewer } from '../viewer';
 import { ActionPill, SitePicture, useActions, usePersonaId, useWords } from './common';
@@ -11,6 +11,12 @@ import { communicationStrings } from './locales';
 import type { Action } from './model';
 
 const VIEWS = ['all', 'mine', 'company', 'today', 'overdue', 'flagged'] as const;
+
+function rank(a: Action): number {
+  if (a.state === 'check_today') return 0;
+  if (a.state === 'flagged' || a.state === 'not_done' || a.isOverdue) return 1;
+  return a.state === 'accepted' ? 3 : 2;
+}
 
 function Course({ action }: { readonly action: Action }) {
   const words = useWords();
@@ -115,14 +121,16 @@ function ActionsRegister() {
       </div>
       <Register
         caption={t('actions')}
-        // The whole courses come first, then what is still to be checked, soonest first.
+        // Checked today and late come first; what was accepted comes last, newest first.
         rows={actions
           .filter(inView[view])
           .toSorted(
             (a, b) =>
-              Number(b.featured) - Number(a.featured) ||
-              (a.nextCheckDay ?? Number.MAX_SAFE_INTEGER) -
-                (b.nextCheckDay ?? Number.MAX_SAFE_INTEGER),
+              rank(a) - rank(b) ||
+              (a.state === 'accepted'
+                ? b.dueDay - a.dueDay
+                : (a.nextCheckDay ?? Number.MAX_SAFE_INTEGER) -
+                  (b.nextCheckDay ?? Number.MAX_SAFE_INTEGER)),
           )}
         getRowId={(a) => a.code}
         searchText={(a) => `${a.code} ${a.title} ${a.titleAr} ${person(a.owner)}`}
@@ -136,12 +144,7 @@ function ActionsRegister() {
           {
             key: 'title',
             header: t('action'),
-            cell: (a) => (
-              <span className="flex flex-wrap items-center gap-2">
-                {pick(a.title, a.titleAr)}
-                {a.featured && <StatusPill tone="info">{t('fullCourse')}</StatusPill>}
-              </span>
-            ),
+            cell: (a) => pick(a.title, a.titleAr),
           },
           {
             key: 'owner',

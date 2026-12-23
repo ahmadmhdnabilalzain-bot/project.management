@@ -1,6 +1,6 @@
 /** The stages data: this folder's file and the bids of `demo-seed/09`. */
 import { z } from 'zod';
-import { dayFrom } from '../seed';
+import { dayFrom, uaeToday } from '../seed';
 import { isDayOff } from '../working-days';
 
 export const STAGE_IDS = ['design', 'tender', 'construction', 'handover'] as const;
@@ -20,6 +20,8 @@ const notOn = (saturdayWorked: boolean, step: 1 | -1 = -1) =>
 /** The developer and the consultants work Monday to Friday; the site Monday to Saturday. */
 const officeDate = notOn(false);
 const siteDate = notOn(true);
+/** A stage's limit still to come is a date of the contract or the plan, which stays as written. */
+const stageDate = s.transform((value) => (value > uaeToday() ? value : officeDate.parse(value)));
 /** Forwards, so that bids are never opened on the day they close. */
 const openingDate = notOn(false, 1);
 
@@ -42,8 +44,8 @@ export const stagesSchema = z.object({
   stages: z.array(
     z.object({
       id: z.enum(STAGE_IDS),
-      start_date: officeDate,
-      end_date: officeDate,
+      start_date: stageDate,
+      end_date: stageDate,
       state: z.enum(['done', 'current', 'ahead']),
     }),
   ),

@@ -5,7 +5,7 @@ export const tiles: readonly TileDef[] = [
   {
     id: 'claims',
     page: 'claims',
-    sides: ['client'],
+    sides: ['client', 'contractor'],
     load: async (reader) => {
       const [{ claimViews }, { loadMoney }] = await Promise.all([
         import('./access'),
@@ -20,10 +20,16 @@ export const tiles: readonly TileDef[] = [
         title: { en: 'Payment claims open', ar: 'مطالبات الدفع المفتوحة' },
         value: open.length,
         second: { value: late.length, label: { en: 'overdue', ar: 'متأخرة' } },
-        line: {
-          en: `To certify, consultant: ${String(at('consultant'))} · to pay, you: ${String(at('client'))}`,
-          ar: `للتصديق لدى الاستشاري: ${String(at('consultant'))} · للدفع لديكم: ${String(at('client'))}`,
-        },
+        line:
+          reader.side === 'contractor'
+            ? {
+                en: `With the consultant: ${String(at('consultant'))} · to be paid: ${String(at('developer'))}`,
+                ar: `لدى الاستشاري: ${String(at('consultant'))} · بانتظار الدفع: ${String(at('developer'))}`,
+              }
+            : {
+                en: `To certify, consultant: ${String(at('consultant'))} · to pay, developer: ${String(at('developer'))}`,
+                ar: `للتصديق لدى الاستشاري: ${String(at('consultant'))} · للدفع لدى المطوّر: ${String(at('developer'))}`,
+              },
         tone: late.length > 0 ? 'danger' : 'neutral',
       };
     },

@@ -7,7 +7,7 @@ import { resolveSeed, uaeToday } from '../seed';
 import deliveriesFile from './data/deliveries.yaml';
 import materialsFile from './data/materials.yaml';
 import { deliveriesFileSchema, materialsFileSchema, submittalsFileSchema } from './model';
-import { isApproved, receivedOf, statusOf } from './rules';
+import { isApproved, receivedOf, statusOf, delayDays } from './rules';
 
 const read = <T>(data: unknown, parse: (value: unknown) => T): T =>
   parse(resolveSeed(data, uaeToday(), String));
@@ -86,9 +86,23 @@ describe('the material records', () => {
   });
 
   it('mark no long-lead order as placed while its sample is not approved', () => {
-    const windows = long_lead.find((item) => item.id === 'll-05');
     const chillers = long_lead.find((item) => item.id === 'll-03');
 
-    expect([windows, chillers].map((item) => item?.stages[0]?.done)).toEqual([false, false]);
+    expect(chillers?.stages[0]?.done).toBe(false);
+  });
+
+  it('have ordered the windows whose system is approved and largely installed', () => {
+    const windows = long_lead.find((item) => item.id === 'll-05');
+
+    expect(submittalOf('mat-032')?.review_code).toBe('A');
+    expect(windows?.stages.map((stage) => stage.done)).toEqual([true, true, true, false]);
+    expect(delayDays(windows ?? { stages: [], needed_day: 0 })).toBe(0);
+  });
+
+  it('need the lifts on site on the day their submittal says', () => {
+    const lifts = long_lead.find((item) => item.id === 'll-01');
+
+    // `required_on_site_day` of sub-116 in file 31, the lifts' submittal.
+    expect(lifts?.needed_day).toBe(38);
   });
 });
