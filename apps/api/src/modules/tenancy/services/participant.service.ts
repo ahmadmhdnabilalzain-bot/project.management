@@ -72,40 +72,51 @@ export class ParticipantService {
    * organisation declares.
    */
   async invite(context: ActorContext, input: unknown): Promise<Participant> {
+    const created = await this.database.withTenant(context.tenantId, (tx) =>
+      this.inviteIn(tx, context, input),
+    );
+    this.logger.info(
+      {
+        tenantId: context.tenantId,
+        participantId: created.id,
+        projectId: created.projectId,
+        partyType: created.partyType,
+        partyClass: created.partyClass,
+        accessMode: created.accessMode,
+        actorUserId: context.actorUserId,
+      },
+      'Participant invited',
+    );
+    return created;
+  }
+
+  /** The same inside the caller's transaction; `isHost` marks the company the project is hosted by. */
+  async inviteIn(
+    tx: TenantTransaction,
+    context: ActorContext,
+    input: unknown,
+    { isHost = false }: { readonly isHost?: boolean } = {},
+  ): Promise<Participant> {
     const fields = parseInput(inviteParticipantSchema, input);
     try {
-      const created = await this.database.withTenant(context.tenantId, async (tx) => {
-        if (!(await this.participants.projectExists(tx, fields.projectId))) {
-          throw referenceInvalid('project');
-        }
-        const organisation = await this.organisations.findById(tx, fields.organisationId);
-        if (organisation === undefined) {
-          throw referenceInvalid('organisation');
-        }
-        if (!organisation.partyTypes.includes(fields.partyType)) {
-          throw new TenancyRuleError(
-            TENANCY_RULES.partyTypeNotAllowed,
-            'The organisation does not act as this party type.',
-          );
-        }
-        return this.participants.insert(tx, context.tenantId, context.actorUserId, {
-          ...fields,
-          accessMode: fields.accessMode ?? PARTY_TYPE_CATALOGUE[fields.partyType].defaultAccessMode,
-        });
+      if (!(await this.participants.projectExists(tx, fields.projectId))) {
+        throw referenceInvalid('project');
+      }
+      const organisation = await this.organisations.findById(tx, fields.organisationId);
+      if (organisation === undefined) {
+        throw referenceInvalid('organisation');
+      }
+      if (!organisation.partyTypes.includes(fields.partyType)) {
+        throw new TenancyRuleError(
+          TENANCY_RULES.partyTypeNotAllowed,
+          'The organisation does not act as this party type.',
+        );
+      }
+      return await this.participants.insert(tx, context.tenantId, context.actorUserId, {
+        ...fields,
+        accessMode: fields.accessMode ?? PARTY_TYPE_CATALOGUE[fields.partyType].defaultAccessMode,
+        ...(isHost ? { isHost } : {}),
       });
-      this.logger.info(
-        {
-          tenantId: context.tenantId,
-          participantId: created.id,
-          projectId: created.projectId,
-          partyType: created.partyType,
-          partyClass: created.partyClass,
-          accessMode: created.accessMode,
-          actorUserId: context.actorUserId,
-        },
-        'Participant invited',
-      );
-      return created;
     } catch (error) {
       if (isForeignKeyViolation(error, REFERENCE_FKS)) {
         throw referenceInvalid('project or organisation', { cause: error });
@@ -161,50 +172,52 @@ export class ParticipantService {
     id: string,
     action: ParticipantTransition,
   ): Promise<Participant> {
-    const { from, to } = PARTICIPANT_TRANSITIONS[action];
     const { projectId } = await this.get(context, id);
     const scope = { tenantId: context.tenantId, projectId };
-    const work = this.database.withScope(scope, async (tx) => {
-      const current = await this.participants.findById(tx, id);
-      if (current === undefined) {
-        throw new TenancyNotFoundError('Participant');
-      }
-      const refuse = (): never => {
-        throw new TenancyRuleError(
-          TENANCY_RULES.illegalTransition,
-          `A ${current.status} participant cannot be moved to ${to}.`,
-        );
-      };
-      if (!(from as readonly string[]).includes(current.status)) {
-        return refuse();
-      }
-      if (to === 'removed') {
-        await assertAppointmentCanEnd(tx, {
-          projectId,
-          participantId: id,
-          actorUserId: context.actorUserId,
-        });
-      }
-      const row = await this.participants.transition(
-        tx,
-        id,
-        current.status,
-        to,
-        context.actorUserId,
-      );
-      if (row === undefined) {
-        return refuse();
-      }
-      await this.meetStageGuards(tx, context, row);
-      await this.announceActivation(tx, context, row);
-      return row;
-    });
+    const work = this.database.withScope(scope, (tx) => this.transitionIn(tx, context, id, action));
     const updated = await work.catch(translateRemovalError);
     this.logger.info(
       { tenantId: context.tenantId, participantId: id, action, status: updated.status },
       'Participant status changed',
     );
     return updated;
+  }
+
+  /** The same inside the caller's transaction, which is scoped to the participant's project. */
+  async transitionIn(
+    tx: TenantTransaction,
+    context: ActorContext,
+    id: string,
+    action: ParticipantTransition,
+  ): Promise<Participant> {
+    const { from, to } = PARTICIPANT_TRANSITIONS[action];
+    const current = await this.participants.findById(tx, id);
+    if (current === undefined) {
+      throw new TenancyNotFoundError('Participant');
+    }
+    const refuse = (): never => {
+      throw new TenancyRuleError(
+        TENANCY_RULES.illegalTransition,
+        `A ${current.status} participant cannot be moved to ${to}.`,
+      );
+    };
+    if (!(from as readonly string[]).includes(current.status)) {
+      return refuse();
+    }
+    if (to === 'removed') {
+      await assertAppointmentCanEnd(tx, {
+        projectId: current.projectId,
+        participantId: id,
+        actorUserId: context.actorUserId,
+      });
+    }
+    const row = await this.participants.transition(tx, id, current.status, to, context.actorUserId);
+    if (row === undefined) {
+      return refuse();
+    }
+    await this.meetStageGuards(tx, context, row);
+    await this.announceActivation(tx, context, row);
+    return row;
   }
 
   /** Told in the same transaction, so whoever owes the company something hears of it once it is in. */

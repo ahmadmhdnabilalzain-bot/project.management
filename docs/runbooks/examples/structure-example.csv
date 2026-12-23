@@ -1,0 +1,9 @@
+code,parent_code,name_en,name_ar,node_type,responsible_org
+P1,,Plot 1,القطعة 1,plot,
+B1,P1,Tower A,البرج أ,building,
+L01,P1/B1,Level 1,الطابق 1,floor,
+L02,P1/B1,Level 2,الطابق 2,floor,
+STR,,Structure,الهيكل الإنشائي,package,Example Contracting
+RAFT,STR,Raft foundation,اللبشة,activity,
+COLS,STR,"Columns, walls and slabs",الأعمدة والجدران والبلاطات,activity,
+FIN,,Finishes,التشطيبات,package,

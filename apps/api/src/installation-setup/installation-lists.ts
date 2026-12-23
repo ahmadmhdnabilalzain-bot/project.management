@@ -128,7 +128,7 @@ function warnAboutConflicts(report: ListsReport, logger: FillLists['logger']): v
   }
 }
 
-async function installationTenant(app: Database): Promise<string> {
+export async function installationTenant(app: Database): Promise<string> {
   const row = await app.withTenant(NO_TENANT_YET, async (tx) => {
     const result = await tx.execute<{ state: string; id: string | null }>(
       sql`select installation_tenant_state() as state, installation_tenant_id() as id`,
@@ -142,7 +142,7 @@ async function installationTenant(app: Database): Promise<string> {
   return row.id;
 }
 
-async function hostCompany(app: Database, tenantId: string): Promise<string> {
+export async function hostCompany(app: Database, tenantId: string): Promise<string> {
   const [host] = await app.withTenant(tenantId, (tx) =>
     tx
       .select({ id: organisations.id })

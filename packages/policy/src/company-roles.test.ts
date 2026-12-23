@@ -13,7 +13,7 @@ import {
 } from './company-roles.js';
 import { decide } from './decide.js';
 import { ORG, resource, TENANT } from './fixtures.js';
-import type { Permission } from './generated/catalogue.js';
+import { PERMISSIONS, type Permission } from './generated/catalogue.js';
 import { PARTY_TYPE_CLASSES } from './party-narrowing.js';
 
 const contractor = { id: 'main_contractor', class: 'contractor' } as const;
@@ -55,6 +55,31 @@ describe('company roles (RULINGS 15)', () => {
     expect(HOST_ONLY_COMPANY_ROLES).toEqual(['tenant_admin', 'read_only_auditor']);
     expect(COMPANY_ROLE_IDS.filter(isCompanyOnlyRole)).toEqual(COMPANY_ONLY_ROLE_IDS);
   });
+
+  // The host's `tenant_admin` alone keeps the register. Every role together, without it, reaches
+  // no record of another company, in the host company as in a guest one.
+  it.each([false, true])(
+    'reaches another company through no role but tenant_admin (host company: %s)',
+    (hostTenant) => {
+      const roles = COMPANY_ROLE_IDS.filter((role) => role !== 'tenant_admin');
+      const others = [
+        resource({ projectId: undefined, ownerOrgId: 'org-other' }),
+        resource({ projectId: undefined, ownerOrgId: undefined }),
+      ];
+
+      const reached = roles.flatMap((role) =>
+        PERMISSIONS.filter((permission) =>
+          others.some(
+            (other) =>
+              decideCompany(seat({ hostTenant, roles: [role] }), permission, other).effect ===
+              'allow',
+          ),
+        ).map((permission) => `${role} ${permission}`),
+      );
+
+      expect(reached).toEqual([]);
+    },
+  );
 
   it('drops a host-only role from a company that is not the host', () => {
     expect(companyRolesFor(false, ['tenant_admin', 'organisation_admin', 'site_engineer'])).toEqual(
@@ -98,6 +123,15 @@ describe('company roles (RULINGS 15)', () => {
     'organisation:edit',
   ];
 
+  /** And who may sign in to the installation, which the host answers for. */
+  const ACCESS_ADMINISTRATION: readonly Permission[] = [
+    'user:view',
+    'user:invite',
+    'user:suspend',
+    'invitation:view',
+    'invitation:revoke',
+  ];
+
   it.each(HOST_ONLY_COMPANY_ROLES)('keeps %s of the host out of a guest company', (role) => {
     const host = seat({ hostTenant: true, roles: [role], partyTypes: [developer] });
     const guests = resource({ projectId: undefined, ownerOrgId: 'org-other' });
@@ -106,9 +140,24 @@ describe('company roles (RULINGS 15)', () => {
     const allowed = held.filter((one) => decideCompany(host, one, guests).effect === 'allow');
 
     expect(allowed).toEqual(
-      role === 'tenant_admin' ? held.filter((p) => REGISTER.includes(p)) : [],
+      role === 'tenant_admin'
+        ? held.filter((p) => REGISTER.includes(p) || ACCESS_ADMINISTRATION.includes(p))
+        : [],
     );
     expect(held.length).toBeGreaterThan(allowed.length);
+  });
+
+  it('lets the host administrator manage who may sign in for a guest company', () => {
+    const host = seat({ hostTenant: true, roles: ['tenant_admin'], partyTypes: [developer] });
+    const guests = resource({ projectId: undefined, ownerOrgId: 'org-other' });
+
+    for (const permission of ACCESS_ADMINISTRATION) {
+      expect(decideCompany(host, permission, guests).effect).toBe('allow');
+    }
+    // Nothing else of theirs: their profile, their records and their export stay theirs.
+    for (const permission of ['user:edit', 'organisation:export', 'stamp:view'] as const) {
+      expect(decideCompany(host, permission, guests).effect).toBe('deny');
+    }
   });
 
   it('lets the host administrator keep the company register', () => {

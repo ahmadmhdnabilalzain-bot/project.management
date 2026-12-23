@@ -1,5 +1,6 @@
 import { type SQL, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { CompanyPeopleRepository } from '../src/modules/tenancy/repositories/company-people.repository.js';
 import { CompanyRoleRepository } from '../src/modules/tenancy/repositories/company-role.repository.js';
 import type { TenantTransaction } from '../src/platform/database/tenant-transaction.js';
 import {
@@ -146,7 +147,7 @@ describe('two companies of one tenant', () => {
 
   it('are never read through each other', async () => {
     const listed = await inTenant((tx) =>
-      repository.list(tx, A.organisation, { after: undefined, limit: 100 }),
+      new CompanyPeopleRepository().members(tx, A.organisation, { after: undefined, limit: 100 }),
     );
     const locked = await inTenant((tx) => repository.lock(tx, A.organisation, theirs));
 

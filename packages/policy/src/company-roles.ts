@@ -70,6 +70,19 @@ const COMPANY_REGISTER: readonly Permission[] = [
   'organisation:edit',
 ];
 
+/**
+ * Who may sign in to the installation: the host's administrator answers for that, in every
+ * company. They invite a company's first administrator, see and end invitations, and take a
+ * member out. Nothing here reads or changes another company's records.
+ */
+const ACCESS_ADMINISTRATION: readonly Permission[] = [
+  'user:view',
+  'user:invite',
+  'user:suspend',
+  'invitation:view',
+  'invitation:revoke',
+];
+
 /** A person acting for one company, with no project. */
 export interface CompanySeat {
   readonly userId: string;
@@ -110,11 +123,15 @@ export function companyPrincipals(seat: CompanySeat): Principal[] {
   }));
 }
 
-/** A company role reaches the chosen company's own records, and the register for an admin. */
+/**
+ * A company role reaches the chosen company's own records. The host's administrator also reaches
+ * the register of companies and, in every company, the administration of who may sign in.
+ */
 function reaches(seat: CompanySeat, permission: Permission, resource: ResourceContext): boolean {
   if (resource.ownerOrgId === seat.orgId) return true;
   const roles = companyRolesFor(seat.hostTenant, seat.roles);
-  return roles.includes('tenant_admin') && COMPANY_REGISTER.includes(permission);
+  if (!roles.includes('tenant_admin')) return false;
+  return COMPANY_REGISTER.includes(permission) || ACCESS_ADMINISTRATION.includes(permission);
 }
 
 /**
