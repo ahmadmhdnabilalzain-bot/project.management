@@ -63,7 +63,7 @@ describe('a DXF drawing made into a PDF', () => {
     8_000,
   );
 
-  it('passes the program’s own tests, which include that it has no network', async () => {
+  it('passes the program’s own tests, of its text shaping', async () => {
     const done = await run(python, ['-m', 'unittest', 'discover', '-s', 'tests'], { cwd: program });
 
     expect(done.stderr).toContain('OK');

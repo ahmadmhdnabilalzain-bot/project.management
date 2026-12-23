@@ -4,14 +4,16 @@ One DXF file to one PDF, with a list of everything that could not be drawn as it
 (`docs/design/cad-and-print.md` §3.1 and §4). The API calls it through
 `src/platform/documents/cad/`; nothing else does yet.
 
-| File             | Job                                                                                        |
-| ---------------- | ------------------------------------------------------------------------------------------ |
-| `convert_dxf.py` | The program: reads, draws each paper layout, reports.                                      |
-| `shaping.py`     | Arabic: HarfBuzz shaping and right-to-left order, which `ezdxf` lacks.                     |
-| `sandbox.py`     | Before the file is read, takes sockets, new programs and all other files from the process. |
+| File             | Job                                                                    |
+| ---------------- | ---------------------------------------------------------------------- |
+| `convert_dxf.py` | The program: reads, draws each paper layout, reports.                  |
+| `shaping.py`     | Arabic: HarfBuzz shaping and right-to-left order, which `ezdxf` lacks. |
 
 Libraries: `ezdxf` (MIT), Matplotlib (PSF), `uharfbuzz` (Apache-2.0). Fonts: those of
 `@pm/doc-templates`, no other.
+
+The API starts it through `apps/api/confine/confine.pl`, which gives it its own files and nothing
+else: no connection and no other process. Run by hand, as below, it is not confined.
 
 ## Run and test
 

@@ -36,7 +36,6 @@ from ezdxf.npshapes import to_matplotlib_path  # noqa: E402
 from ezdxf.render import hatching, linetypes  # noqa: E402
 
 import shaping  # noqa: E402
-from sandbox import lock_down  # noqa: E402
 
 UNREADABLE, NOTHING, TOO_LARGE = 2, 3, 4
 MAX_ENTITIES = 400_000
@@ -416,11 +415,6 @@ def convert(source: Path, target: Path, font_directory: Path) -> dict:
 def main(argv: list[str]) -> int:
     source, target, report, font_directory = map(Path, argv)
     logging.disable(logging.CRITICAL)  # a library's message can quote the file
-    # Before a byte of the file is read. A failure here ends the process.
-    lock_down(
-        read=[Path(__file__).resolve().parent, source, font_directory],
-        write=[Path.cwd(), target.parent, report.parent],
-    )
     try:
         result = convert(source, target, font_directory)
     except Refused as refusal:
