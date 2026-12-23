@@ -89,7 +89,8 @@ function server(mayEdit: boolean) {
     }
     return Promise.resolve({ status: 201, data: { id: id(500), rowVersion: 1 } });
   });
-  return { call, client: { call: call as never } };
+  const file = () => Promise.reject(new Error('This page prints nothing.'));
+  return { call, client: { call: call as never, file } };
 }
 
 const open = (mayEdit: boolean, language: 'en' | 'ar' = 'en') => {
