@@ -90,7 +90,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   notification_pref
   operator_access
   org_chart
-  participant
   payment
   payroll
   pdc
@@ -119,7 +118,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   review_action
   rfq
   risk
-  role
   rulepack
   schedule
   search

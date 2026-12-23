@@ -21,9 +21,13 @@ export const TENANCY_RULES = {
   companyRole: 'COMPANY_ROLE',
   recordsToHandOver: 'RECORDS_TO_HAND_OVER',
   lastAdministrator: 'LAST_ADMINISTRATOR',
+  unknownRole: 'UNKNOWN_ROLE',
+  ownRole: 'OWN_ROLE',
+  notAccepted: 'NOT_ACCEPTED',
 } as const;
 export type TenancyRule = (typeof TENANCY_RULES)[keyof typeof TENANCY_RULES];
 
+const HTTP_FORBIDDEN = 403;
 const HTTP_NOT_FOUND = 404;
 export const HTTP_CONFLICT = 409;
 const HTTP_UNPROCESSABLE = 422;
@@ -32,6 +36,12 @@ const HTTP_UNPROCESSABLE = 422;
 const RULE_PROBLEMS = {
   [TENANCY_RULES.staleVersion]: { code: PROBLEM_CODES.staleVersion, status: HTTP_CONFLICT },
   [TENANCY_RULES.lastAdministrator]: { code: PROBLEM_CODES.conflict, status: HTTP_CONFLICT },
+  [TENANCY_RULES.unknownRole]: {
+    code: PROBLEM_CODES.validationFailed,
+    status: HTTP_UNPROCESSABLE,
+  },
+  [TENANCY_RULES.ownRole]: { code: PROBLEM_CODES.forbidden, status: HTTP_FORBIDDEN },
+  [TENANCY_RULES.notAccepted]: { code: PROBLEM_CODES.conflict, status: HTTP_CONFLICT },
   [TENANCY_RULES.duplicate]: { code: PROBLEM_CODES.conflict, status: HTTP_CONFLICT },
   [TENANCY_RULES.illegalTransition]: { code: PROBLEM_CODES.conflict, status: HTTP_CONFLICT },
   [TENANCY_RULES.participantNotActive]: { code: PROBLEM_CODES.conflict, status: HTTP_CONFLICT },

@@ -1,24 +1,12 @@
 import { Body, Controller, Inject, Param, Query, Req, Res } from '@nestjs/common';
-import type { RouteContract } from '@pm/contracts';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { type AppConfig, APP_CONFIG } from '../../config/index.js';
-import {
-  CompanyRoute,
-  getRequestPrincipal,
-  type PrincipalRequest,
-  RequirePermission,
-} from '../../platform/authz/index.js';
-import type { RequestScope } from '../../platform/database/scope-transaction.js';
+import { CompanyRoute, RequirePermission } from '../../platform/authz/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { nextLink } from '../../platform/http/next-link.js';
 import { Route } from '../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
-import {
-  fingerprintRequest,
-  IDEMPOTENCY_KEY_HEADER,
-  IdempotencyService,
-  parseIdempotencyKey,
-} from '../../platform/idempotency/index.js';
+import { IdempotencyService } from '../../platform/idempotency/index.js';
 import {
   companyIdParamSchema,
   type Company,
@@ -45,8 +33,9 @@ import {
   type RenewInvitation,
   withdrawInvitationRoute,
 } from './company.contract.js';
+import { actorOf } from './actor.js';
+import { type Command, createdOnce } from './company-command.js';
 import { companyRegisterResource, namedCompanyResource } from './company.resource.js';
-import type { PeopleActor } from './services/company-access.js';
 import {
   CompanyInvitationService,
   InvitationLimitError,
@@ -60,30 +49,6 @@ const companyPipe = new ZodValidationPipe(companyIdParamSchema);
 const invitationPipe = new ZodValidationPipe(invitationIdParamSchema);
 const membershipPipe = new ZodValidationPipe(membershipIdParamSchema);
 const queryPipe = new ZodValidationPipe(listCompaniesQuerySchema);
-
-function actorOf(request: FastifyRequest): PeopleActor {
-  const { company } = request as FastifyRequest & PrincipalRequest;
-  const principal = getRequestPrincipal(request);
-  // The guard has answered 401 and 404 before a handler runs.
-  if (principal === undefined) throw new Error('A company route has no principal.');
-  return {
-    tenantId: principal.tenantId,
-    userId: principal.userId,
-    orgId: principal.orgId,
-    // `tenant_admin` is a host-only role: `companyRolesFor` drops it for a guest company.
-    isHostAdmin: company?.roles.includes('tenant_admin') === true,
-  };
-}
-
-interface Command {
-  readonly request: FastifyRequest;
-  readonly reply: FastifyReply;
-  readonly route: RouteContract;
-  readonly pathParams: Readonly<Record<string, string>>;
-  readonly body: unknown;
-  /** For an invitation: the invited company's rows hold the person's key. */
-  readonly scope?: RequestScope;
-}
 
 /** HTTP transport of the register of companies and of who may sign in for each. */
 @Controller()
@@ -120,7 +85,7 @@ export class CompanyController {
   ): Promise<Company> {
     const actor = actorOf(request);
     const command = { request, reply, route: createCompanyRoute, pathParams: {}, body };
-    return this.once(command, (tx) => this.register.createIn(tx, actor, body));
+    return createdOnce(this.idempotency, command, (tx) => this.register.createIn(tx, actor, body));
   }
 
   @Route(inviteMemberRoute)
@@ -239,53 +204,24 @@ export class CompanyController {
     const origin = this.config.auth?.publicOrigin;
     if (origin === undefined) throw new Error('An invitation needs the public origin.');
     let token: string | undefined;
-    const answer = await this.once(command, async (tx): Promise<IssuedInvitationAnswer> => {
-      const issued = await work(tx);
-      token = issued.token;
-      return {
-        invitationId: issued.invitationId,
-        membershipId: issued.membershipId,
-        expiresAt: new Date(Date.now() + issued.expiresInSeconds * 1000).toISOString(),
-      };
-    });
-    return token === undefined ? answer : { ...answer, link: `${origin}/invitation#${token}` };
-  }
-
-  private async once<Body>(
-    { request, reply, route, pathParams, body, scope }: Command,
-    work: (tx: TenantTransaction) => Promise<Body>,
-  ): Promise<Body> {
-    const actor = actorOf(request);
-    const key = parseIdempotencyKey(request.headers[IDEMPOTENCY_KEY_HEADER], 'required');
-    if (key === undefined) throw new Error('A required idempotency key is never undefined.');
     try {
-      const result = await this.idempotency.execute(
-        {
-          tenantId: actor.tenantId,
-          userId: actor.userId,
-          key,
-          fingerprint: fingerprintRequest({
-            method: 'POST',
-            routeTemplate: route.path,
-            pathParams,
-            body,
-          }),
-          ...(scope === undefined ? {} : { scope }),
+      const answer = await createdOnce(
+        this.idempotency,
+        command,
+        async (tx): Promise<IssuedInvitationAnswer> => {
+          const issued = await work(tx);
+          token = issued.token;
+          return {
+            invitationId: issued.invitationId,
+            membershipId: issued.membershipId,
+            expiresAt: new Date(Date.now() + issued.expiresInSeconds * 1000).toISOString(),
+          };
         },
-        async (tx) => ({
-          status: 201,
-          headers: { 'content-type': 'application/json' },
-          body: await work(tx),
-        }),
       );
-      void reply.status(result.response.status).headers({
-        ...result.response.headers,
-        ...(result.replayed ? { 'idempotent-replayed': 'true' } : {}),
-      });
-      return result.response.body as Body;
+      return token === undefined ? answer : { ...answer, link: `${origin}/invitation#${token}` };
     } catch (error) {
       if (error instanceof InvitationLimitError) {
-        void reply.header('retry-after', String(error.retryAfterSeconds));
+        void command.reply.header('retry-after', String(error.retryAfterSeconds));
       }
       throw error;
     }
