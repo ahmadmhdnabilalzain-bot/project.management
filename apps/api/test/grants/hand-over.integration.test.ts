@@ -1,0 +1,292 @@
+/**
+ * `pm_grants.hand_over_records` and `records_held_alone` (docs/design/party-hand-over.md): the host
+ * gives the records a suspended company alone holds to the host or a main contractor.
+ */
+import { sql } from 'drizzle-orm';
+import type pg from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { delay, settlesWithin } from '../support/races.js';
+import { IDS, newId, startGrantsFixture, type GrantsFixture } from './grants-fixture.js';
+import { grantHelpers, grantSql, sqlState } from './grants-helpers.js';
+import { SAMPLE_RECORD_TYPE, SAMPLE_TABLE } from './sample-grt-table.js';
+
+let fixture: GrantsFixture;
+const USER = { userId: IDS.user };
+
+/** Puts the sample type of these tests on the list the database moves, or takes it off. */
+const allowSample = (allowed: boolean) =>
+  admin(`create or replace function pm_grants.hand_over_types() returns text[]
+    language sql immutable set search_path = pg_catalog, pg_temp
+    as $$ select array[${allowed ? `'${SAMPLE_RECORD_TYPE}'` : `'meeting'`}]::text[] $$`);
+
+beforeAll(async () => {
+  fixture = await startGrantsFixture({ poolMax: 4 });
+  await allowSample(true);
+  // The developer hosts. The mark is set when a participation is created and never changes.
+  await admin(`delete from participants where organisation_id = $1`, [IDS.client]);
+  await admin(
+    `insert into participants (tenant_id, project_id, organisation_id, party_type, status, access_mode, is_host)
+     values ($1, $2, $3, 'developer', 'active', 'user', true)`,
+    [IDS.tenantA, IDS.projectA1, IDS.client],
+  );
+});
+
+afterAll(async () => {
+  await fixture.stop();
+});
+
+const admin = (text: string, values: unknown[] = []): Promise<pg.QueryResult> =>
+  fixture.postgres.adminPool.query(text, values);
+
+const setStatus = (org: string, status: string) =>
+  admin(`update participants set status = $1 where project_id = $2 and organisation_id = $3`, [
+    status,
+    IDS.projectA1,
+    org,
+  ]);
+
+const heldAlone = (caller: string, org: string) =>
+  fixture.asParty(caller, (tx) => fixture.grants.heldAlone(tx, org));
+
+const handOver = (caller: string, from: string, to: string) =>
+  fixture.asParty(caller, (tx) =>
+    fixture.grants.handOver(tx, USER, {
+      participantId: IDS.user,
+      fromOrgId: from,
+      toOrgId: to,
+      reason: 'Replaced on the project.',
+    }),
+  );
+
+/** Each test starts with no grants and everybody active. */
+async function fresh(): Promise<void> {
+  await admin(`delete from record_party_grant`);
+  await admin(
+    `update participants set status = 'active' where project_id = $1 and status in ('suspended', 'removed')
+       and organisation_id = any($2)`,
+    [IDS.projectA1, [IDS.consultant, IDS.contractor, IDS.client]],
+  );
+}
+
+async function noteOf(org: string, ...shared: [string, string][]): Promise<string> {
+  const note = newId();
+  await fixture.createNote(org, note);
+  for (const [other, role] of shared) await grantHelpers(fixture).grantAs(org, note, other, role);
+  return note;
+}
+
+describe('what a company holds alone', () => {
+  it('counts records per type, leaving out those another originator can act on', async () => {
+    await fresh();
+    await noteOf(IDS.consultant);
+    await noteOf(IDS.consultant, [IDS.contractor, 'reviewer']);
+    await noteOf(IDS.consultant, [IDS.contractor, 'originator']);
+    await noteOf(IDS.contractor, [IDS.consultant, 'copy']);
+
+    await expect(heldAlone(IDS.client, IDS.consultant)).resolves.toEqual([
+      { recordType: SAMPLE_RECORD_TYPE, records: 2 },
+    ]);
+  });
+
+  it('answers the active host only', async () => {
+    await fresh();
+    await expect(heldAlone(IDS.contractor, IDS.consultant)).rejects.toMatchObject({
+      reason: 'NOT_HOST',
+    });
+    await setStatus(IDS.client, 'suspended');
+    await expect(heldAlone(IDS.client, IDS.consultant)).rejects.toMatchObject({
+      reason: 'NOT_HOST',
+    });
+  });
+});
+
+describe('handing over', () => {
+  it('moves what was held alone, and the company reads nothing afterwards', async () => {
+    await fresh();
+    const alone = await noteOf(IDS.consultant);
+    // The receiver already reads this one: its row becomes the originator one.
+    const read = await noteOf(IDS.consultant, [IDS.contractor, 'addressee']);
+    const elsewhere = await noteOf(IDS.contractor, [IDS.consultant, 'reviewer']);
+    await setStatus(IDS.consultant, 'suspended');
+
+    await expect(handOver(IDS.client, IDS.consultant, IDS.contractor)).resolves.toEqual([
+      { recordType: SAMPLE_RECORD_TYPE, records: 2 },
+    ]);
+
+    await expect(grantHelpers(fixture).grantRows(alone)).resolves.toEqual([
+      `${IDS.contractor}:originator`,
+    ]);
+    await expect(grantHelpers(fixture).grantRows(read)).resolves.toEqual([
+      `${IDS.contractor}:originator`,
+    ]);
+    await expect(grantHelpers(fixture).grantRows(elsewhere)).resolves.toEqual([
+      `${IDS.contractor}:originator`,
+    ]);
+    await expect(fixture.visibleNotes(IDS.consultant)).resolves.toEqual([]);
+    await setStatus(IDS.consultant, 'removed');
+    await expect(fixture.visibleNotes(IDS.consultant)).resolves.toEqual([]);
+    await expect(fixture.visibleNotes(IDS.contractor)).resolves.toContain(alone);
+  });
+
+  it('writes one audit event, filed under the appointment that is ending', async () => {
+    await fresh();
+    await noteOf(IDS.consultant);
+    await setStatus(IDS.consultant, 'suspended');
+    const events = async () =>
+      (
+        await admin(
+          `select record_type, record_id, actor_id from audit_event
+           where action = 'record_grant.hand_over' order by seq`,
+        )
+      ).rows as unknown[];
+    const before = (await events()).length;
+
+    await handOver(IDS.client, IDS.consultant, IDS.client);
+
+    const after = await events();
+    expect(after).toHaveLength(before + 1);
+    expect(after.at(-1)).toEqual({
+      record_type: 'participant',
+      record_id: IDS.user,
+      actor_id: IDS.user,
+    });
+  });
+
+  it.each([
+    ['a caller that is not the host', IDS.contractor, IDS.consultant, IDS.contractor, 'NOT_HOST'],
+    [
+      'the leaving company itself',
+      IDS.client,
+      IDS.consultant,
+      IDS.consultant,
+      'RECEIVER_NOT_ALLOWED',
+    ],
+    [
+      'a company outside the project',
+      IDS.client,
+      IDS.consultant,
+      IDS.outsider,
+      'RECEIVER_NOT_ALLOWED',
+    ],
+    [
+      'a record-only company',
+      IDS.client,
+      IDS.consultant,
+      IDS.subcontractor,
+      'RECEIVER_NOT_ALLOWED',
+    ],
+  ])('refuses %s', async (_name, caller, from, to, reason) => {
+    await fresh();
+    const note = await noteOf(IDS.consultant);
+    await setStatus(IDS.consultant, 'suspended');
+    await expect(handOver(caller, from, to)).rejects.toMatchObject({ reason });
+    await expect(grantHelpers(fixture).grantRows(note)).resolves.toEqual([
+      `${IDS.consultant}:originator`,
+    ]);
+  });
+
+  it('refuses a consultant as receiver, and a suspended main contractor', async () => {
+    await fresh();
+    await noteOf(IDS.contractor);
+    await setStatus(IDS.contractor, 'suspended');
+    await expect(handOver(IDS.client, IDS.contractor, IDS.consultant)).rejects.toMatchObject({
+      reason: 'RECEIVER_NOT_ALLOWED',
+    });
+    await setStatus(IDS.contractor, 'active');
+    await noteOf(IDS.consultant);
+    await setStatus(IDS.consultant, 'suspended');
+    await setStatus(IDS.contractor, 'suspended');
+    await expect(handOver(IDS.client, IDS.consultant, IDS.contractor)).rejects.toMatchObject({
+      reason: 'RECEIVER_NOT_ALLOWED',
+    });
+  });
+
+  it.each([
+    ['an active company', IDS.consultant],
+    ['the host', IDS.client],
+  ])('refuses to take the records of %s', async (_name, from) => {
+    await fresh();
+    await expect(handOver(IDS.client, from, IDS.contractor)).rejects.toMatchObject({
+      reason: 'HAND_OVER_NOT_ALLOWED',
+    });
+  });
+});
+
+describe('a record type that is not on the list', () => {
+  it('stops the whole hand-over, leaving every grant as it was', async () => {
+    await fresh();
+    const note = await noteOf(IDS.consultant);
+    await setStatus(IDS.consultant, 'suspended');
+    await allowSample(false);
+    try {
+      await expect(handOver(IDS.client, IDS.consultant, IDS.contractor)).rejects.toMatchObject({
+        reason: 'TYPE_NOT_HANDED_OVER',
+      });
+      await expect(grantHelpers(fixture).grantRows(note)).resolves.toEqual([
+        `${IDS.consultant}:originator`,
+      ]);
+    } finally {
+      await allowSample(true);
+    }
+  });
+});
+
+describe('a hand-over and a grant at the same time', () => {
+  it('waits for a record being made, and hands it over too', async () => {
+    await fresh();
+    const note = newId();
+    // The consultant is mid-way through making a record: it holds the project lock shared.
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let granted: () => void = () => undefined;
+    const reached = new Promise<void>((resolve) => (granted = resolve));
+    const making = fixture.asParty(IDS.consultant, async (tx) => {
+      await tx.execute(sql`
+        insert into ${sql.identifier(SAMPLE_TABLE)} (id, tenant_id, project_id, title)
+        values (${note}, ${IDS.tenantA}, ${IDS.projectA1}, 'note')
+      `);
+      await tx.execute(grantSql(note, IDS.consultant, 'originator'));
+      granted();
+      await held;
+    });
+    await reached;
+    // Suspended by another transaction while the first is open: the hand-over then has to wait.
+    await setStatus(IDS.consultant, 'suspended');
+    const moving = handOver(IDS.client, IDS.consultant, IDS.contractor);
+    await expect(settlesWithin(moving, 500)).resolves.toBe('blocked');
+    release();
+    await making;
+
+    await expect(moving).resolves.toEqual([{ recordType: SAMPLE_RECORD_TYPE, records: 1 }]);
+    await expect(grantHelpers(fixture).grantRows(note)).resolves.toEqual([
+      `${IDS.contractor}:originator`,
+    ]);
+  });
+
+  it('makes a grant wait, and then refuses it to the company that left', async () => {
+    await fresh();
+    await noteOf(IDS.consultant);
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const moving = fixture.asParty(IDS.client, async (tx) => {
+      // Not committed yet: to everybody else the consultant is still active, as in a real removal.
+      await tx.execute(sql`
+        update participants set status = 'suspended'
+        where project_id = ${IDS.projectA1} and organisation_id = ${IDS.consultant}
+      `);
+      await fixture.grants.handOver(tx, USER, {
+        participantId: IDS.user,
+        fromOrgId: IDS.consultant,
+        toOrgId: IDS.contractor,
+        reason: 'Left.',
+      });
+      await held;
+    });
+    await delay(300);
+    const late = noteOf(IDS.consultant);
+    await expect(settlesWithin(late, 500)).resolves.toBe('blocked');
+    release();
+    await moving;
+    await expect(late).rejects.toMatchObject(sqlState('GR014'));
+  });
+});

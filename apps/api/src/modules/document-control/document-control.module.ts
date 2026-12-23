@@ -4,6 +4,10 @@ import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { Database } from '../../platform/database/database.js';
 import { type Clock, systemClock } from '../../platform/events/clock.js';
 import { Outbox } from '../../platform/events/outbox.js';
+import {
+  DepartureTakeBacks,
+  DepartureTakeBacksModule,
+} from '../../platform/grants/departure-take-back.js';
 import { RecordGrantService } from '../../platform/grants/record-grant.service.js';
 import { IdempotencyModule } from '../../platform/idempotency/idempotency.module.js';
 import { IdempotencyService } from '../../platform/idempotency/index.js';
@@ -31,6 +35,7 @@ import { DrawingService } from './register/drawing.service.js';
 import { CursorSigner } from '../../platform/http/cursor/signed-cursor.js';
 import { submittalRevisionFiles } from './submittals/submittal-attachments.js';
 import { signableSubmittal } from './submittals/submittal-signable.js';
+import { submittalDeparture } from './submittals/submittal-departure.js';
 import { SubmittalDraftService } from './submittals/submittal-draft.service.js';
 import { SubmittalFileRepository } from './submittals/submittal-file.repository.js';
 import { SubmittalFileService } from './submittals/submittal-file.service.js';
@@ -55,7 +60,13 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
  * So far: the drawing register, and submittals with their review, recall and later revisions.
  */
 @Module({
-  imports: [AttachmentsModule, IdempotencyModule, SigningModule, WorkflowModule],
+  imports: [
+    AttachmentsModule,
+    DepartureTakeBacksModule,
+    IdempotencyModule,
+    SigningModule,
+    WorkflowModule,
+  ],
   controllers: [DrawingController, SubmittalController, WorkPackageController],
   providers: [
     { provide: DRAWING_APPROVAL, useValue: approvedSubmittalBehind },
@@ -276,6 +287,11 @@ export class DocumentControlModule implements OnModuleInit, OnModuleDestroy {
     @Inject(WorkflowRegistry) private readonly workflows: WorkflowRegistry,
     @Inject(SubmittalWorkflow) private readonly submittalWorkflow: SubmittalWorkflow,
     @Inject(SignableRecords) private readonly signable: SignableRecords,
+    @Inject(DepartureTakeBacks) private readonly takeBacks: DepartureTakeBacks,
+    @Inject(SubmittalRepository) private readonly submittalRepository: SubmittalRepository,
+    @Inject(WorkflowEngineService) private readonly engine: WorkflowEngineService,
+    @Inject(InstanceRepository) private readonly instances: InstanceRepository,
+    @Inject(AuditWriter) private readonly audit: AuditWriter,
   ) {}
 
   onModuleInit(): void {
@@ -284,6 +300,15 @@ export class DocumentControlModule implements OnModuleInit, OnModuleDestroy {
     this.attachable.register(submittalRevisionFiles(this.database));
     this.workflows.register(submittalRegistration(this.submittalWorkflow));
     this.signable.register(signableSubmittal);
+    this.takeBacks.register(
+      submittalDeparture({
+        repository: this.submittalRepository,
+        workflow: this.submittalWorkflow,
+        engine: this.engine,
+        instances: this.instances,
+        audit: this.audit,
+      }),
+    );
   }
 
   onModuleDestroy(): void {

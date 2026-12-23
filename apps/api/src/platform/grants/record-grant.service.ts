@@ -18,6 +18,7 @@ import {
 export const GRANT_AUDIT_ACTIONS = {
   grant: 'record_grant.add',
   revoke: 'record_grant.revoke',
+  handOver: 'record_grant.hand_over',
 } as const;
 
 const grantInputSchema = z.object({
@@ -32,6 +33,22 @@ const stepGrantInputSchema = z.object({
   recordType: z.string().regex(GRT_RECORD_TYPE_PATTERN),
   recordId: z.uuid(),
 });
+
+const handOverInputSchema = z.object({
+  /** The appointment that is ending: what the audit event is filed under. */
+  participantId: z.uuid(),
+  fromOrgId: z.uuid(),
+  toOrgId: z.uuid(),
+  reason: z.string().min(1),
+});
+
+export type HandOverRecordsInput = z.input<typeof handOverInputSchema>;
+
+/** How many records of one type a company alone is responsible for. */
+export interface HeldRecords {
+  readonly recordType: string;
+  readonly records: number;
+}
 
 export type GrantRecordAccessInput = z.input<typeof grantInputSchema>;
 export type RevokeRecordAccessInput = z.input<typeof revokeInputSchema>;
@@ -125,6 +142,61 @@ export class RecordGrantService {
     return result;
   }
 
+  /**
+   * What `orgId` alone is responsible for on the project of the transaction, per record type. The
+   * database answers the host organisation only.
+   */
+  async heldAlone(transaction: TenantTransaction, orgId: string): Promise<HeldRecords[]> {
+    return heldRows(
+      transaction,
+      sql`select record_type, records::int as records from pm_grants.records_held_alone(${orgId}::uuid)`,
+    );
+  }
+
+  /**
+   * Makes `toOrgId` the originator of everything `fromOrgId` alone holds on the project and drops
+   * the grants of `fromOrgId`. The caller is the host and `fromOrgId` is suspended. Writes one
+   * audit event with the number of records.
+   */
+  async handOver(
+    transaction: TenantTransaction,
+    actor: GrantActor,
+    input: HandOverRecordsInput,
+  ): Promise<HeldRecords[]> {
+    const parsed = parse(handOverInputSchema, input);
+    const moved = await heldRows(
+      transaction,
+      sql`select record_type, records::int as records from pm_grants.hand_over_records(${parsed.fromOrgId}::uuid, ${parsed.toOrgId}::uuid)`,
+    );
+    await this.audit.record(transaction, {
+      actorType: 'user',
+      actorId: actor.userId,
+      action: GRANT_AUDIT_ACTIONS.handOver,
+      recordType: 'participant',
+      recordId: parsed.participantId,
+      before: { orgId: parsed.fromOrgId },
+      after: {
+        orgId: parsed.toOrgId,
+        reason: parsed.reason,
+        records: moved.reduce((total, each) => total + each.records, 0),
+        byType: moved,
+      },
+    });
+    return moved;
+  }
+
+  /**
+   * The project's grant lock, alone: what a removal holds to the end of its transaction. A command
+   * that removes a company takes it before its first audit entry, because every grant holds the
+   * same lock shared and audits after it: the same order in both, so they cannot deadlock.
+   */
+  async lockProject(transaction: TenantTransaction): Promise<void> {
+    await transaction.execute(sql`
+      select pg_advisory_xact_lock(hashtextextended('pm.grants.project:'
+        || current_setting('app.tenant_id')::uuid::text || ':'
+        || current_setting('app.project_id')::uuid::text, 0))`);
+  }
+
   async revoke(
     transaction: TenantTransaction,
     actor: GrantActor,
@@ -162,6 +234,18 @@ async function call(
   statement: ReturnType<typeof sql>,
 ): Promise<boolean> {
   return (await firstRow<{ changed: boolean }>(transaction, statement)).changed;
+}
+
+async function heldRows(
+  transaction: TenantTransaction,
+  statement: ReturnType<typeof sql>,
+): Promise<HeldRecords[]> {
+  try {
+    const found = await transaction.execute<{ record_type: string; records: number }>(statement);
+    return found.rows.map((row) => ({ recordType: row.record_type, records: row.records }));
+  } catch (error) {
+    throw toRecordGrantError(error) ?? error;
+  }
 }
 
 async function firstRow<Row extends Record<string, unknown>>(

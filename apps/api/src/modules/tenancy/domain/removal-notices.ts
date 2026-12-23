@@ -1,0 +1,56 @@
+/**
+ * What a hand-over does that a host would not guess from the counts. The receiver holds the records;
+ * actions a module reserves for the company that made a record do not move with them.
+ */
+import type { RemovalPreview } from '../participant-removal.contract.js';
+
+type Notice = RemovalPreview['notices'][number];
+
+const EVERYTHING_MOVES: Notice = {
+  code: 'EVERYTHING_MOVES',
+  message:
+    'The company you choose receives every record listed, including drafts that were not sent yet, and can read them.',
+};
+
+const BY_RECORD_TYPE: readonly (Notice & { readonly types: readonly string[] })[] = [
+  {
+    code: 'DRAWINGS_NOT_MANAGED',
+    types: ['drawing_revision'],
+    message:
+      'The receiving company can open these drawings but cannot add revisions, publish or issue them, and companies that join later will not be given them.',
+  },
+  {
+    code: 'SUBMITTALS_READ_ONLY',
+    types: ['submittal', 'submittal_revision'],
+    message:
+      'The receiving company can read these submittals but cannot change, send or resubmit them.',
+  },
+];
+
+/** Work that still points at the company after it has left. */
+export interface LeftBehind {
+  /** Records sent by others whose approval names the company for a later step. */
+  readonly namedLater: number;
+  /** Blockers the company holds or raised that are not closed. */
+  readonly openBlockers: number;
+}
+
+export function noticesFor(recordTypes: readonly string[], left: LeftBehind): Notice[] {
+  const specific = BY_RECORD_TYPE.filter(({ types }) =>
+    types.some((type) => recordTypes.includes(type)),
+  ).map(({ code, message }) => ({ code, message }));
+  const notices = recordTypes.length === 0 ? [] : [EVERYTHING_MOVES, ...specific];
+  if (left.namedLater > 0) {
+    notices.push({
+      code: 'NAMED_AS_LATER_REVIEWER',
+      message: `This company is named to review a later step of ${left.namedLater} submitted record(s). It cannot take that step once removed: the company that submitted each one has to recall it and send it again.`,
+    });
+  }
+  if (left.openBlockers > 0) {
+    notices.push({
+      code: 'OPEN_BLOCKERS',
+      message: `This company holds or raised ${left.openBlockers} open blocker(s). Reassign them in the blockers register.`,
+    });
+  }
+  return notices;
+}

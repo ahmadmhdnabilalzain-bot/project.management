@@ -23,6 +23,30 @@ export const DEFINER_REGISTRY: readonly DefinerEntry[] = [
       "M10-2a: makes the attendance event and its grants from an inbox row of the transaction's project. Takes a device and a sequence number only, and returns an id.",
   },
   {
+    signature: 'pm_grants.records_held_alone(uuid)',
+    owner: 'pm_grant_definer',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_app', 'pm_migrator'],
+    reason:
+      "P-HANDOVER: tells the host of the transaction's project what a company alone holds, as counts per record type and never an id.",
+  },
+  {
+    signature: 'pm_grants.hand_over_records(uuid, uuid)',
+    owner: 'pm_grant_definer',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_app', 'pm_migrator'],
+    reason:
+      "P-HANDOVER: the host moves the originator grants of a suspended company to itself or a main contractor, within the transaction's tenant and project.",
+  },
+  {
+    signature: 'public.workflow_standing_of(uuid)',
+    owner: 'pm_workflow_definer',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_app', 'pm_migrator'],
+    reason:
+      "P-HANDOVER: tells the host of the transaction's project how many steps a company still has to decide and how many records name it for a later one; numbers only.",
+  },
+  {
     signature:
       'pm_grants.record_manual_attendance(uuid, timestamp with time zone, text, text, uuid, uuid)',
     owner: 'pm_grant_definer',

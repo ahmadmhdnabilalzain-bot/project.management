@@ -1,0 +1,273 @@
+-- P-HANDOVER: hand over the records a company alone is responsible for, so that it can leave a project
+-- (docs/design/party-hand-over.md). Two definers for the host organisation only:
+--
+--   pm_grants.records_held_alone(org)    what the company alone holds, per record type, as counts.
+--   pm_grants.hand_over_records(from, to) makes `to` the originator of each of those and drops every
+--                                         grant of `from` on the project. Same counts.
+--
+-- A function call after FROM starts its own line: scripts/tests/test_db_roles.py reads the word there
+-- as a role name.
+--
+-- "Alone" is the test of the removal trigger (0035): no other originator that takes part as active or
+-- suspended with a login. The receiver is the host or a main contractor, active and with a login. The
+-- company that hands over is suspended first: it takes part, with no active appointment with a login.
+-- The hand-over takes the project's grant lock EXCLUSIVE, as a removal does (RULINGS §20), so no
+-- grant is given or taken back while it runs.
+--
+-- Attendance events (RULINGS §27, §30): the guard of 0063 still decides each new grant, so a developer
+-- or consultant cannot receive them (GR018). A receiver gets the events; the names stay in the roster,
+-- private to the company that holds the workers.
+--
+-- The draft also replaces public.grt_caller_may_write() (0025) so that the removal can close a step of
+-- a suspended company; rollback restores the 0025 body.
+--
+-- Errors: GR019 the caller is not the active host of the project; GR020 the receiving company may not
+-- receive records; GR021 the company cannot hand over (it is the host, or it is not suspended);
+-- GR022 it holds a record type that is not on the list of types a hand-over moves.
+--
+-- Rollback: DROP FUNCTION pm_grants.hand_over_records(uuid, uuid), records_held_alone(uuid),
+-- hand_over_types(), held_alone(uuid), require_host(), public.workflow_standing_of(uuid); REVOKE SELECT (is_host) ON participants FROM pm_grant_definer.
+-- A hand-over already made stays: it is ordinary grant rows. The audit log keeps hashes only, so it
+-- proves a hand-over and its counts to whoever holds them and does not list the records; restore
+-- the pre-migration backup to undo one.
+-- The meeting policies are put back with ALTER POLICY to `owner_org_id` = the acting company, as
+-- 0041 has them; a series handed over meanwhile is then run by nobody.
+
+GRANT SELECT ("is_host") ON "participants" TO "pm_grant_definer";--> statement-breakpoint
+SET LOCAL ROLE pm_grant_definer;--> statement-breakpoint
+-- The calling company, when it is the active host of the transaction's project. Not a definer.
+CREATE FUNCTION "pm_grants"."require_host"() RETURNS uuid
+LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+	v_tenant uuid := nullif(current_setting('app.tenant_id', true), '')::uuid;
+	v_project uuid := nullif(current_setting('app.project_id', true), '')::uuid;
+	v_caller uuid := nullif(current_setting('app.party_org_id', true), '')::uuid;
+BEGIN
+	IF v_tenant IS NULL OR v_project IS NULL OR v_caller IS NULL THEN
+		RAISE EXCEPTION 'a hand-over needs a tenant, project and party scoped transaction' USING ERRCODE = 'GR001';
+	END IF;
+	IF NOT EXISTS (
+		SELECT 1 FROM public.participants p
+		WHERE p.tenant_id = v_tenant AND p.project_id = v_project AND p.organisation_id = v_caller
+			AND p.is_host AND p.status = 'active' AND p.access_mode = 'user' AND p.deleted_at IS NULL
+	) THEN
+		RAISE EXCEPTION 'only the host organisation of the project hands records over' USING ERRCODE = 'GR019';
+	END IF;
+	RETURN v_caller;
+END;
+$$;--> statement-breakpoint
+-- The records whose only originator that can act is `p_org`. Not a definer.
+CREATE FUNCTION "pm_grants"."held_alone"(p_org uuid) RETURNS TABLE(record_type text, record_id uuid)
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
+	SELECT g.record_type, g.record_id FROM public.record_party_grant g
+	WHERE g.tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
+		AND g.project_id = nullif(current_setting('app.project_id', true), '')::uuid
+		AND g.org_id = p_org AND g.grant_role = 'originator'
+		AND NOT EXISTS (
+			SELECT 1 FROM public.record_party_grant other
+			WHERE other.tenant_id = g.tenant_id AND other.project_id = g.project_id
+				AND other.record_type = g.record_type AND other.record_id = g.record_id
+				AND other.org_id <> p_org AND other.grant_role = 'originator'
+				AND EXISTS (
+					SELECT 1 FROM public.participants p
+					WHERE p.tenant_id = other.tenant_id AND p.project_id = other.project_id
+						AND p.organisation_id = other.org_id
+						AND p.status IN ('active', 'suspended') AND p.access_mode = 'user' AND p.deleted_at IS NULL
+				)
+		)
+$$;--> statement-breakpoint
+-- The record types a hand-over may move. Every type that uses grants is classified here or in
+-- test/grants/hand-over-types.integration.test.ts, which fails on a new one. A type the client side
+-- or a consultant must not see (payment claims, subcontractor money) gets a guard of its own on
+-- record_party_grant, as attendance has (0063), before it is listed.
+CREATE FUNCTION "pm_grants"."hand_over_types"() RETURNS text[]
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$
+	SELECT ARRAY['attendance_event', 'drawing_revision', 'meeting', 'meeting_series', 'submittal', 'submittal_revision']::text[]
+$$;--> statement-breakpoint
+CREATE FUNCTION "pm_grants"."records_held_alone"(p_org_id uuid)
+RETURNS TABLE(record_type text, records bigint)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+	PERFORM pm_grants.require_host();
+	RETURN QUERY SELECT h.record_type, count(*) FROM
+		pm_grants.held_alone(p_org_id) h
+		GROUP BY h.record_type ORDER BY h.record_type;
+END;
+$$;--> statement-breakpoint
+CREATE FUNCTION "pm_grants"."hand_over_records"(p_from_org_id uuid, p_to_org_id uuid)
+RETURNS TABLE(record_type text, records bigint)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+	v_tenant uuid := nullif(current_setting('app.tenant_id', true), '')::uuid;
+	v_project uuid := nullif(current_setting('app.project_id', true), '')::uuid;
+	v_caller uuid;
+BEGIN
+	IF current_setting('transaction_isolation') <> 'read committed' THEN
+		RAISE EXCEPTION 'hand_over_records needs a read committed transaction' USING ERRCODE = 'GR013';
+	END IF;
+	-- Alone on the project, as a removal: grants and revokes hold it shared. Taken before any check,
+	-- so that each sees what was committed while this waited.
+	PERFORM pg_advisory_xact_lock(hashtextextended('pm.grants.project:' || coalesce(v_tenant::text, '') || ':' || coalesce(v_project::text, ''), 0));
+	v_caller := pm_grants.require_host();
+	IF p_from_org_id IS NULL OR p_to_org_id IS NULL THEN
+		RAISE EXCEPTION 'hand_over_records: invalid argument' USING ERRCODE = 'GR002';
+	END IF;
+	IF EXISTS (
+		SELECT 1 FROM public.participants p
+		WHERE p.tenant_id = v_tenant AND p.project_id = v_project AND p.organisation_id = p_from_org_id
+			AND p.deleted_at IS NULL AND p.status <> 'removed'
+			AND (p.is_host OR (p.status = 'active' AND p.access_mode = 'user'))
+	) OR NOT EXISTS (
+		SELECT 1 FROM public.participants p
+		WHERE p.tenant_id = v_tenant AND p.project_id = v_project AND p.organisation_id = p_from_org_id
+			AND p.status = 'suspended' AND p.access_mode = 'user' AND p.deleted_at IS NULL
+	) THEN
+		RAISE EXCEPTION 'hand_over_records: the company is not suspended on the project, or is its host' USING ERRCODE = 'GR021';
+	END IF;
+	IF p_to_org_id = p_from_org_id OR NOT EXISTS (
+		SELECT 1 FROM public.participants p
+		WHERE p.tenant_id = v_tenant AND p.project_id = v_project AND p.organisation_id = p_to_org_id
+			AND (p.is_host OR p.party_type = 'main_contractor')
+			AND p.status = 'active' AND p.access_mode = 'user' AND p.deleted_at IS NULL
+	) THEN
+		RAISE EXCEPTION 'hand_over_records: the receiver is not the host or an active main contractor' USING ERRCODE = 'GR020';
+	END IF;
+	IF EXISTS (
+		SELECT 1 FROM
+		pm_grants.held_alone(p_from_org_id) h
+		WHERE h.record_type <> ALL (pm_grants.hand_over_types())
+	) THEN
+		RAISE EXCEPTION 'hand_over_records: the company holds a record type that is not handed over' USING ERRCODE = 'GR022';
+	END IF;
+	-- Counted first: once the receiver is an originator nothing is held alone.
+	RETURN QUERY SELECT h.record_type, count(*) FROM
+		pm_grants.held_alone(p_from_org_id) h
+		GROUP BY h.record_type ORDER BY h.record_type;
+	-- A receiver that already reads a record holds one row on it: it is replaced by the originator one.
+	DELETE FROM public.record_party_grant g
+	USING pm_grants.held_alone(p_from_org_id) h
+	WHERE g.tenant_id = v_tenant AND g.project_id = v_project AND g.org_id = p_to_org_id
+		AND g.record_type = h.record_type AND g.record_id = h.record_id;
+	INSERT INTO public.record_party_grant (tenant_id, project_id, record_type, record_id, org_id, grant_role, granted_by_org_id)
+	SELECT v_tenant, v_project, h.record_type, h.record_id, p_to_org_id, 'originator', v_caller
+	FROM
+		pm_grants.held_alone(p_from_org_id) h;
+	DELETE FROM public.record_party_grant g
+	WHERE g.tenant_id = v_tenant AND g.project_id = v_project AND g.org_id = p_from_org_id;
+END;
+$$;--> statement-breakpoint
+REVOKE ALL ON FUNCTION "pm_grants"."require_host"() FROM PUBLIC;--> statement-breakpoint
+REVOKE ALL ON FUNCTION "pm_grants"."held_alone"(uuid) FROM PUBLIC;--> statement-breakpoint
+REVOKE ALL ON FUNCTION "pm_grants"."hand_over_types"() FROM PUBLIC;--> statement-breakpoint
+REVOKE ALL ON FUNCTION "pm_grants"."records_held_alone"(uuid) FROM PUBLIC;--> statement-breakpoint
+REVOKE ALL ON FUNCTION "pm_grants"."hand_over_records"(uuid, uuid) FROM PUBLIC;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION "pm_grants"."records_held_alone"(uuid) TO "pm_app", "pm_migrator";--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION "pm_grants"."hand_over_records"(uuid, uuid) TO "pm_app", "pm_migrator";--> statement-breakpoint
+RESET ROLE;--> statement-breakpoint
+
+-- Meetings (RULINGS section 21): whoever holds the originator grant runs a series and its meetings,
+-- not the company that made them, which `owner_org_id` still names. The chair policies of 0041
+-- tested `owner_org_id`, so a handed-over series could be run by nobody. A new series is still its
+-- maker's: its grant is written right after it.
+ALTER TABLE "meeting_series" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "meetings" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "agenda_items" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "meeting_attendees" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "meeting_series_invitees" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "meeting_agenda_drafts" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER POLICY "meeting_series_chair_updater" ON "meeting_series" TO pm_app USING (exists (select 1 from record_party_grant g where g.tenant_id = "meeting_series"."tenant_id" and g.record_type = 'meeting_series' and g.record_id = "meeting_series"."id" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid and g.grant_role = 'originator'));--> statement-breakpoint
+ALTER POLICY "meetings_chair_inserter" ON "meetings" TO pm_app WITH CHECK (exists (select 1 from record_party_grant g where g.tenant_id = "meetings"."tenant_id" and g.record_type = 'meeting_series' and g.record_id = "meetings"."series_id" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid and g.grant_role = 'originator'));--> statement-breakpoint
+ALTER POLICY "meetings_chair_updater" ON "meetings" TO pm_app USING (exists (select 1 from record_party_grant g where g.tenant_id = "meetings"."tenant_id" and g.record_type = 'meeting' and g.record_id = "meetings"."id" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid and g.grant_role = 'originator'));--> statement-breakpoint
+ALTER POLICY "agenda_items_chair_inserter" ON "agenda_items" TO pm_app WITH CHECK (exists (select 1 from record_party_grant g where g.tenant_id = "agenda_items"."tenant_id" and g.record_type = "agenda_items"."record_type" and g.record_id = "agenda_items"."record_id" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid and g.grant_role = 'originator'));--> statement-breakpoint
+ALTER POLICY "agenda_items_chair_updater" ON "agenda_items" TO pm_app USING (exists (select 1 from record_party_grant g where g.tenant_id = "agenda_items"."tenant_id" and g.record_type = "agenda_items"."record_type" and g.record_id = "agenda_items"."record_id" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid and g.grant_role = 'originator'));--> statement-breakpoint
+ALTER POLICY "agenda_items_chair_remover" ON "agenda_items" TO pm_app USING (exists (select 1 from record_party_grant g where g.tenant_id = "agenda_items"."tenant_id" and g.record_type = "agenda_items"."record_type" and g.record_id = "agenda_items"."record_id" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid and g.grant_role = 'originator'));--> statement-breakpoint
+ALTER POLICY "meeting_attendees_chair_inserter" ON "meeting_attendees" TO pm_app WITH CHECK (exists (select 1 from record_party_grant g where g.tenant_id = "meeting_attendees"."tenant_id" and g.record_type = "meeting_attendees"."record_type" and g.record_id = "meeting_attendees"."record_id" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid and g.grant_role = 'originator'));--> statement-breakpoint
+ALTER POLICY "meeting_attendees_chair_updater" ON "meeting_attendees" TO pm_app USING (exists (select 1 from record_party_grant g where g.tenant_id = "meeting_attendees"."tenant_id" and g.record_type = "meeting_attendees"."record_type" and g.record_id = "meeting_attendees"."record_id" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid and g.grant_role = 'originator'));--> statement-breakpoint
+ALTER POLICY "meeting_attendees_chair_remover" ON "meeting_attendees" TO pm_app USING (exists (select 1 from record_party_grant g where g.tenant_id = "meeting_attendees"."tenant_id" and g.record_type = "meeting_attendees"."record_type" and g.record_id = "meeting_attendees"."record_id" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid and g.grant_role = 'originator'));--> statement-breakpoint
+ALTER POLICY "meeting_series_invitees_chair_inserter" ON "meeting_series_invitees" TO pm_app WITH CHECK (exists (select 1 from record_party_grant g where g.tenant_id = "meeting_series_invitees"."tenant_id" and g.record_type = "meeting_series_invitees"."record_type" and g.record_id = "meeting_series_invitees"."record_id" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid and g.grant_role = 'originator'));--> statement-breakpoint
+ALTER POLICY "meeting_series_invitees_chair_updater" ON "meeting_series_invitees" TO pm_app USING (exists (select 1 from record_party_grant g where g.tenant_id = "meeting_series_invitees"."tenant_id" and g.record_type = "meeting_series_invitees"."record_type" and g.record_id = "meeting_series_invitees"."record_id" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid and g.grant_role = 'originator'));--> statement-breakpoint
+ALTER POLICY "meeting_series_invitees_chair_remover" ON "meeting_series_invitees" TO pm_app USING (exists (select 1 from record_party_grant g where g.tenant_id = "meeting_series_invitees"."tenant_id" and g.record_type = "meeting_series_invitees"."record_type" and g.record_id = "meeting_series_invitees"."record_id" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid and g.grant_role = 'originator'));--> statement-breakpoint
+ALTER POLICY "prv_owner_org" ON "meeting_agenda_drafts" TO pm_app USING (exists (select 1 from record_party_grant g where g.tenant_id = "meeting_agenda_drafts"."tenant_id" and g.record_type = 'meeting' and g.record_id = "meeting_agenda_drafts"."meeting_id" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid and g.grant_role = 'originator')) WITH CHECK (exists (select 1 from record_party_grant g where g.tenant_id = "meeting_agenda_drafts"."tenant_id" and g.record_type = 'meeting' and g.record_id = "meeting_agenda_drafts"."meeting_id" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid and g.grant_role = 'originator'));--> statement-breakpoint
+-- A company with an open step is not removed (spec 01, "Open steps must be reassigned first"). The
+-- work items of a step are private to the company that holds them, so the host asks for a count.
+GRANT SELECT ("is_host") ON "participants" TO "pm_workflow_definer";--> statement-breakpoint
+GRANT SELECT ("submitter_organisation_id", "facts_public") ON "workflow_instance" TO "pm_workflow_definer";--> statement-breakpoint
+GRANT SELECT ("submitter_organisation_id", "facts_public") ON "grt_workflow_instance" TO "pm_workflow_definer";--> statement-breakpoint
+GRANT SELECT ("submitter_organisation_id", "facts_public") ON "con_workflow_instance" TO "pm_workflow_definer";--> statement-breakpoint
+CREATE FUNCTION "public"."workflow_standing_of"(p_org_id uuid)
+RETURNS TABLE(open_steps integer, named_later integer)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+	v_tenant uuid := nullif(current_setting('app.tenant_id', true), '')::uuid;
+	v_project uuid := nullif(current_setting('app.project_id', true), '')::uuid;
+	v_caller uuid := nullif(current_setting('app.party_org_id', true), '')::uuid;
+BEGIN
+	IF v_tenant IS NULL OR v_project IS NULL OR v_caller IS NULL OR NOT EXISTS (
+		SELECT 1 FROM public.participants p
+		WHERE p.tenant_id = v_tenant AND p.project_id = v_project AND p.organisation_id = v_caller
+			AND p.is_host AND p.status = 'active' AND p.access_mode = 'user' AND p.deleted_at IS NULL
+	) THEN
+		RAISE EXCEPTION 'only the host organisation of the project counts open steps' USING ERRCODE = 'GR019';
+	END IF;
+	SELECT count(DISTINCT open.step_id)::integer INTO open_steps FROM (
+		SELECT w.step_id FROM public.work_item w
+		WHERE w.tenant_id = v_tenant AND w.project_id = v_project AND w.owner_org_id = p_org_id AND w.status = 'open'
+		UNION ALL
+		SELECT c.step_id FROM public.con_work_item c
+		WHERE c.tenant_id = v_tenant AND c.project_id = v_project AND c.owner_org_id = p_org_id AND c.status = 'open'
+	) AS open;
+	-- Open approvals another company sent that name this one for a step it has not been given yet.
+	SELECT count(DISTINCT named.record_id)::integer INTO named_later FROM (
+		SELECT i.id, i.record_id, i.submitter_organisation_id, i.facts_public FROM public.workflow_instance i
+		WHERE i.tenant_id = v_tenant AND i.project_id = v_project AND i.status = 'open'
+		UNION ALL
+		SELECT i.id, i.record_id, i.submitter_organisation_id, i.facts_public FROM public.grt_workflow_instance i
+		WHERE i.tenant_id = v_tenant AND i.project_id = v_project AND i.status = 'open'
+		UNION ALL
+		SELECT i.id, i.record_id, i.submitter_organisation_id, i.facts_public FROM public.con_workflow_instance i
+		WHERE i.tenant_id = v_tenant AND i.project_id = v_project AND i.status = 'open'
+	) AS named
+	WHERE named.submitter_organisation_id <> p_org_id
+		AND EXISTS (
+			SELECT 1
+			FROM jsonb_each_text(named.facts_public) AS fact
+			WHERE fact.value = p_org_id::text
+		)
+		AND NOT EXISTS (
+			SELECT 1
+			FROM public.work_item w
+			WHERE w.tenant_id = v_tenant AND w.instance_id = named.id AND w.owner_org_id = p_org_id
+		)
+		AND NOT EXISTS (
+			SELECT 1
+			FROM public.con_work_item c
+			WHERE c.tenant_id = v_tenant AND c.instance_id = named.id AND c.owner_org_id = p_org_id
+		);
+	RETURN NEXT;
+END;
+$$;--> statement-breakpoint
+GRANT CREATE ON SCHEMA public TO "pm_workflow_definer";--> statement-breakpoint
+ALTER FUNCTION "public"."workflow_standing_of"(uuid) OWNER TO "pm_workflow_definer";--> statement-breakpoint
+REVOKE CREATE ON SCHEMA public FROM "pm_workflow_definer";--> statement-breakpoint
+SET LOCAL ROLE pm_workflow_definer;--> statement-breakpoint
+REVOKE ALL ON FUNCTION "public"."workflow_standing_of"(uuid) FROM PUBLIC;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION "public"."workflow_standing_of"(uuid) TO "pm_app", "pm_migrator";--> statement-breakpoint
+RESET ROLE;
+--> statement-breakpoint
+-- The removal of a company returns what it left in its own internal check to draft. A company that
+-- was suspended earlier writes no shared record, so the removal names itself; the name is honoured
+-- only while the company in scope takes part as suspended. Otherwise the function is that of 0025.
+CREATE OR REPLACE FUNCTION "public"."grt_caller_may_write"() RETURNS boolean
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
+	SELECT coalesce(nullif(current_setting('app.system_writer', true), '') = 'workflow_timer', false)
+		OR EXISTS (
+			SELECT 1 FROM public.participants p
+			WHERE p.tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
+				AND p.project_id = nullif(current_setting('app.project_id', true), '')::uuid
+				AND p.organisation_id = nullif(current_setting('app.party_org_id', true), '')::uuid
+				AND p.access_mode = 'user' AND p.deleted_at IS NULL
+				AND (p.status = 'active'
+					OR (p.status = 'suspended'
+						AND coalesce(current_setting('app.system_writer', true), '') = 'participant_removal'))
+		)
+$$;

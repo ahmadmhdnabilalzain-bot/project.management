@@ -60,6 +60,12 @@ describe('the real schema, before any GRT table exists', () => {
       grt_record_table: false,
       grt_reject_reused_id: false,
       grt_require_originator: false,
+      // The host's two; their helpers are reachable from them alone.
+      hand_over_records: true,
+      hand_over_types: false,
+      held_alone: false,
+      records_held_alone: true,
+      require_host: false,
       // The named-person grant guard is a trigger; the event function is called by the ingest.
       guard_named_person_grant: false,
       attendance_event_id: false,
@@ -346,6 +352,9 @@ describe('the grant functions in the definer registry', () => {
       'pm_grants.record_manual_attendance(uuid, timestamp with time zone, text, text, uuid, uuid)':
         'uuid',
       'pm_grants.revoke_record_access(text, uuid, uuid)': 'boolean',
+      // Counts per record type, to the host of the project only; never an id.
+      'pm_grants.records_held_alone(uuid)': 'TABLE(record_type text, records bigint)',
+      'pm_grants.hand_over_records(uuid, uuid)': 'TABLE(record_type text, records bigint)',
       // A trigger: nobody can call it, so it returns no row to anyone.
       'pm_grants.revoke_grants_of_removed_party()': 'trigger',
       'pm_grants.grant_step_reviewer_access(uuid, text, uuid)':

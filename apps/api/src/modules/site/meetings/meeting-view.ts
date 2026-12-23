@@ -14,7 +14,7 @@ export const toMeeting = (meeting: MeetingRow): MeetingResponse => ({
   cancelReason: meeting.cancelReason,
   venueText: meeting.venueText,
   onlineLink: meeting.onlineLink,
-  chairOrganisationId: meeting.ownerOrgId,
+  chairOrganisationId: meeting.chairOrgId,
   rowVersion: meeting.rowVersion,
 });
 

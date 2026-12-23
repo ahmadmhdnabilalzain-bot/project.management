@@ -65,6 +65,8 @@ export const GRANT_DEFINER_PRIVILEGES: Readonly<Record<string, readonly string[]
     // For `pm_grants.record_attendance_event`: a developer or consultant is never an addressee.
     'SELECT(party_type)',
     'SELECT(party_class)',
+    // For `pm_grants.require_host` and the hand-over: who hosts the project.
+    'SELECT(is_host)',
   ],
   // The rest are for `pm_grants.record_attendance_event` and the grant guard. No person column.
   'public.attendance_event': [

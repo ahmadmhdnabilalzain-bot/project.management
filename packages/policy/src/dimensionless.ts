@@ -48,6 +48,11 @@ export const TYPES_WITHOUT_DIMENSIONS = {
     permissions: ['tender_package:view', 'tender_package:create', 'tender_package:edit'],
     reason: 'A tender is read by the participants on it, not by a discipline or place.',
   },
+  participant: {
+    permissions: ['participant:hand_over', 'participant:remove'],
+    reason:
+      'Removing a company is an act on the whole project: it belongs to no trade and no area.',
+  },
   attendance_headcount: {
     permissions: ['attendance_headcount:view'],
     reason: 'A count of companies and trades across the whole project names no person or area.',

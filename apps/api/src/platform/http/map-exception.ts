@@ -59,6 +59,7 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [PROBLEM_CODES.segregationOfDuties]: 'Segregation Of Duties',
   [PROBLEM_CODES.recordOnlyParticipant]: 'Record Only Participant',
   [PROBLEM_CODES.recordsToHandOver]: 'Company Alone Responsible for Records',
+  [PROBLEM_CODES.openSteps]: 'Company Still Has Steps to Decide',
   [PROBLEM_CODES.decisionCommentRequired]: 'Decision Comment Required',
   [PROBLEM_CODES.clientIdReused]: 'Client Id Reused',
   [PROBLEM_CODES.deviceStateInvalid]: 'Device State Invalid',

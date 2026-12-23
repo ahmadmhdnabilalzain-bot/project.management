@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, type SQL, sql } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, isNull, or, type SQL, sql } from 'drizzle-orm';
 import { StaleVersionError } from '../../platform/concurrency/index.js';
 import { blockers, blockerUpdates, locationNodes } from '../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
@@ -128,6 +128,29 @@ function toBlocker(row: BlockerRow): Blocker {
  * existence probes that keep a raise convergent, which return a boolean and never a row.
  */
 export class BlockerRepository extends BlockerProjectReads {
+  /**
+   * How many blockers of the project a company still holds or raised: not closed or cancelled. A
+   * number only, for the host that removes it; every company on the project reads the register.
+   */
+  async countOpenOf(tx: TenantTransaction, projectId: string, orgId: string): Promise<number> {
+    const [found] = await tx
+      .select({ open: count() })
+      .from(blockers)
+      .where(
+        and(
+          eq(blockers.projectId, projectId),
+          inArray(blockers.status, ['open', 'resolved']),
+          isNull(blockers.deletedAt),
+          or(
+            eq(blockers.ownerOrgId, orgId),
+            eq(blockers.blockingOrgId, orgId),
+            eq(blockers.proxyOrgId, orgId),
+          ),
+        ),
+      );
+    return found?.open ?? 0;
+  }
+
   /** The distinct places of the blockers the organisation can reach, for the location rule. */
   async placesWithin(
     tx: TenantTransaction,

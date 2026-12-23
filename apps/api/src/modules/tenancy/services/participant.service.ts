@@ -43,7 +43,7 @@ const REFERENCE_FKS = ['participants_project_fk', 'participants_organisation_fk'
 const SOLE_ORIGINATOR = 'GR015';
 
 /** The one database refusal of a removal that a person can act on, said as a sentence. */
-function translateRemovalError(error: unknown): never {
+export function translateRemovalError(error: unknown): never {
   if (hasSqlState(error, SOLE_ORIGINATOR)) {
     throw new TenancyRuleError(
       TENANCY_RULES.recordsToHandOver,
@@ -161,50 +161,57 @@ export class ParticipantService {
     id: string,
     action: ParticipantTransition,
   ): Promise<Participant> {
-    const { from, to } = PARTICIPANT_TRANSITIONS[action];
     const { projectId } = await this.get(context, id);
     const scope = { tenantId: context.tenantId, projectId };
-    const work = this.database.withScope(scope, async (tx) => {
-      const current = await this.participants.findById(tx, id);
-      if (current === undefined) {
-        throw new TenancyNotFoundError('Participant');
-      }
-      const refuse = (): never => {
-        throw new TenancyRuleError(
-          TENANCY_RULES.illegalTransition,
-          `A ${current.status} participant cannot be moved to ${to}.`,
-        );
-      };
-      if (!(from as readonly string[]).includes(current.status)) {
-        return refuse();
-      }
-      if (to === 'removed') {
-        await assertAppointmentCanEnd(tx, {
-          projectId,
-          participantId: id,
-          actorUserId: context.actorUserId,
-        });
-      }
-      const row = await this.participants.transition(
-        tx,
-        id,
-        current.status,
-        to,
-        context.actorUserId,
-      );
-      if (row === undefined) {
-        return refuse();
-      }
-      await this.meetStageGuards(tx, context, row);
-      await this.announceActivation(tx, context, row);
-      return row;
-    });
+    const work = this.database.withScope(scope, (tx) =>
+      this.transitionWithin(tx, context, { projectId, id, action }),
+    );
     const updated = await work.catch(translateRemovalError);
     this.logger.info(
       { tenantId: context.tenantId, participantId: id, action, status: updated.status },
       'Participant status changed',
     );
     return updated;
+  }
+
+  /**
+   * One status move inside the caller's transaction, which is scoped to `projectId`. The database
+   * may refuse a removal when the row is written: pass the error to `translateRemovalError`.
+   */
+  async transitionWithin(
+    tx: TenantTransaction,
+    context: ActorContext,
+    move: { projectId: string; id: string; action: ParticipantTransition },
+  ): Promise<Participant> {
+    const { projectId, id, action } = move;
+    const { from, to } = PARTICIPANT_TRANSITIONS[action];
+    const current = await this.participants.findById(tx, id);
+    if (current === undefined) {
+      throw new TenancyNotFoundError('Participant');
+    }
+    const refuse = (): never => {
+      throw new TenancyRuleError(
+        TENANCY_RULES.illegalTransition,
+        `A ${current.status} participant cannot be moved to ${to}.`,
+      );
+    };
+    if (!(from as readonly string[]).includes(current.status)) {
+      return refuse();
+    }
+    if (to === 'removed') {
+      await assertAppointmentCanEnd(tx, {
+        projectId,
+        participantId: id,
+        actorUserId: context.actorUserId,
+      });
+    }
+    const row = await this.participants.transition(tx, id, current.status, to, context.actorUserId);
+    if (row === undefined) {
+      return refuse();
+    }
+    await this.meetStageGuards(tx, context, row);
+    await this.announceActivation(tx, context, row);
+    return row;
   }
 
   /** Told in the same transaction, so whoever owes the company something hears of it once it is in. */

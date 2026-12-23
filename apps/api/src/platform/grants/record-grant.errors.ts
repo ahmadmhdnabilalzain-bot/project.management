@@ -39,6 +39,14 @@ export const RECORD_GRANT_REASONS = {
   stepOrganisationUnclear: 'STEP_ORGANISATION_UNCLEAR',
   /** A record about a named person, asked for a developer or consultant that does not employ them. */
   namedPersonRecord: 'NAMED_PERSON_RECORD',
+  /** A hand-over asked for by a company that is not the active host of the project. */
+  notHost: 'NOT_HOST',
+  /** Only the host or an active main contractor with a login receives records. */
+  receiverNotAllowed: 'RECEIVER_NOT_ALLOWED',
+  /** The company handing over is the host, or is not suspended. */
+  handOverNotAllowed: 'HAND_OVER_NOT_ALLOWED',
+  /** The company holds a record type that is not on the list of types a hand-over moves. */
+  typeNotHandedOver: 'TYPE_NOT_HANDED_OVER',
 } as const;
 
 export type RecordGrantReason = (typeof RECORD_GRANT_REASONS)[keyof typeof RECORD_GRANT_REASONS];
@@ -62,6 +70,10 @@ export const SQLSTATE_REASONS: Readonly<Record<string, RecordGrantReason>> = {
   GR016: RECORD_GRANT_REASONS.stepNotOpen,
   GR017: RECORD_GRANT_REASONS.stepOrganisationUnclear,
   GR018: RECORD_GRANT_REASONS.namedPersonRecord,
+  GR019: RECORD_GRANT_REASONS.notHost,
+  GR020: RECORD_GRANT_REASONS.receiverNotAllowed,
+  GR021: RECORD_GRANT_REASONS.handOverNotAllowed,
+  GR022: RECORD_GRANT_REASONS.typeNotHandedOver,
 };
 
 const HTTP_FORBIDDEN = 403;
@@ -136,6 +148,19 @@ const REASON_PROBLEMS: Readonly<
     code: PROBLEM_CODES.lastOriginator,
     status: HTTP_UNPROCESSABLE,
   },
+  [RECORD_GRANT_REASONS.notHost]: { code: PROBLEM_CODES.forbidden, status: HTTP_FORBIDDEN },
+  [RECORD_GRANT_REASONS.receiverNotAllowed]: {
+    code: PROBLEM_CODES.referenceInvalid,
+    status: HTTP_UNPROCESSABLE,
+  },
+  [RECORD_GRANT_REASONS.handOverNotAllowed]: {
+    code: PROBLEM_CODES.internalError,
+    status: HTTP_INTERNAL,
+  },
+  [RECORD_GRANT_REASONS.typeNotHandedOver]: {
+    code: PROBLEM_CODES.recordsToHandOver,
+    status: HTTP_CONFLICT,
+  },
 };
 
 const REASON_MESSAGES: Readonly<Record<RecordGrantReason, string>> = {
@@ -162,6 +187,12 @@ const REASON_MESSAGES: Readonly<Record<RecordGrantReason, string>> = {
   [RECORD_GRANT_REASONS.stepOrganisationUnclear]: 'The record grant could not be processed.',
   [RECORD_GRANT_REASONS.namedPersonRecord]:
     'This record concerns a person of another company. It cannot be shared with the client side or a consultant.',
+  [RECORD_GRANT_REASONS.notHost]: 'Only the host organisation of the project hands records over.',
+  [RECORD_GRANT_REASONS.receiverNotAllowed]:
+    'Records can be handed over only to the host or to an active main contractor of this project.',
+  [RECORD_GRANT_REASONS.handOverNotAllowed]: 'The record grant could not be processed.',
+  [RECORD_GRANT_REASONS.typeNotHandedOver]:
+    'The company holds records of a kind that cannot be handed over yet. It stays on the project.',
 };
 
 /** A grant or revoke the database refused, with a stable reason, problem code and status. */

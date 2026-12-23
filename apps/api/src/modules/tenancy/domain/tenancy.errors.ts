@@ -21,6 +21,7 @@ export const TENANCY_RULES = {
   companyRole: 'COMPANY_ROLE',
   ownRole: 'OWN_ROLE',
   recordsToHandOver: 'RECORDS_TO_HAND_OVER',
+  openSteps: 'OPEN_STEPS',
 } as const;
 export type TenancyRule = (typeof TENANCY_RULES)[keyof typeof TENANCY_RULES];
 
@@ -39,6 +40,7 @@ const RULE_PROBLEMS = {
     code: PROBLEM_CODES.recordsToHandOver,
     status: HTTP_CONFLICT,
   },
+  [TENANCY_RULES.openSteps]: { code: PROBLEM_CODES.openSteps, status: HTTP_UNPROCESSABLE },
   [TENANCY_RULES.referenceInvalid]: {
     code: PROBLEM_CODES.referenceInvalid,
     status: HTTP_UNPROCESSABLE,

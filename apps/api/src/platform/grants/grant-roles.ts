@@ -40,6 +40,9 @@ export const SYSTEM_WRITERS = [
   'workflow_timer',
   // Lets the guard of grt_attachments accept a generated file; it passes no party check.
   'file_generator',
+  // The removal of a company closing what that company left in its own internal check. The database
+  // honours it only while the company in scope is suspended.
+  'participant_removal',
 ] as const;
 export type SystemWriter = (typeof SYSTEM_WRITERS)[number];
 export const GRT_TRIGGER_NAME = 'grt_originator_required';
