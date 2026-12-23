@@ -8,6 +8,7 @@ import { CRYPTO_ERROR_REASONS } from '../src/platform/crypto/crypto.errors.js';
 import { DevelopmentKeyPort } from '../src/platform/crypto/development-key-port.js';
 import { DrizzlePersonDataKeyStore } from '../src/platform/crypto/person-data-key-store.js';
 import type { Database } from '../src/platform/database/database.js';
+import { waitForLockWait } from './support/lock-wait.js';
 import { findRlsViolations, REVIEWED_RLS_OPTIONS } from './support/rls-fitness.js';
 import { type MigratedPostgres, startMigratedPostgres } from './support/migrated-postgres.js';
 import { failureMessage } from './support/tenancy-database.js';
@@ -266,8 +267,9 @@ describe('person data keys on Postgres', () => {
       );
       await atGate;
       const rotation = database.withScope(SCOPE_A, (tx) => keys.rotate(tx, PERSON_1));
-      // On a timer: the rotation blocks on the person's lock until the erasure commits.
-      setTimeout(open, 500);
+      // The rotation blocks on the person's lock until the erasure commits.
+      await waitForLockWait(postgres.adminPool, rotation);
+      open();
       const [erased, rotated] = await Promise.allSettled([erasure, rotation]);
 
       expect(erased.status).toBe('fulfilled');
@@ -357,13 +359,18 @@ describe('person data keys on Postgres', () => {
       await database.withScope(SCOPE_A, (tx) => keys.forSubject(tx, PERSON_1));
       // The first to take the person's lock holds it, so the second has read the same current key
       // by the time it can retire it: the overlap a double click or two workers would cause.
-      const pause = () => new Promise<void>((resolve) => setTimeout(resolve, 500));
+      // Only the holder waits here: the other rotation reaches its own UPDATE after the commit.
+      let overlap: Promise<void> | undefined;
+      const rotations: Promise<{ readonly keyId: string }>[] = [];
+      const pause = () =>
+        (overlap ??= waitForLockWait(postgres.adminPool, Promise.race(rotations)));
       const rotate = () =>
         database.withScope(SCOPE_A, (tx) => keys.rotate(beforeUpdate(tx, pause), PERSON_1));
+      rotations.push(rotate(), rotate());
 
-      const [first, second] = await Promise.all([rotate(), rotate()]);
+      const [first, second] = await Promise.all(rotations);
 
-      expect(first.keyId).toBe(second.keyId);
+      expect(first?.keyId).toBe(second?.keyId);
       expect(await rowCount()).toBe(2);
       expect(await rowCount('is_current')).toBe(1);
     });

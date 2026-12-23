@@ -13,7 +13,7 @@ and signs in with the invited address, like anyone else (ADR-0011 D7).
 
 | Variable | Value |
 | --- | --- |
-| `DATABASE_MIGRATION_URL` | the `pm_migrator` login, on a direct (not pooled) connection |
+| `DATABASE_MIGRATION_URL` | the `pm_migrator` login, on a direct (not pooled) connection; in production its URL needs `sslmode=verify-full` |
 
 `PUBLIC_ORIGIN` is already part of the API's environment. The link starts with it.
 

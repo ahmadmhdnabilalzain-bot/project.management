@@ -10,6 +10,9 @@ import {
   type CreateMeetingSeriesRequest,
   createMeetingSeriesRequestSchema,
   createMeetingSeriesRoute,
+  type EndMeetingSeriesRequest,
+  endMeetingSeriesRequestSchema,
+  endMeetingSeriesRoute,
   getMeetingRoute,
   issueAgendaRoute,
   type ListMeetingsQuery,
@@ -18,6 +21,7 @@ import {
   meetingInvitationRoute,
   type MeetingDetailResponse,
   type MeetingListResponse,
+  type MeetingSeriesResponse,
   openMeetingRoute,
   type RecordAttendanceRequest,
   recordAttendanceRequestSchema,
@@ -87,6 +91,36 @@ export class MeetingController {
       },
       (tx) => this.series.createSeries(tx, principal, projectId, body),
       (tx) => this.series.assertMayCreate(tx, projectId, principal.orgId),
+    );
+    void reply.status(response.status).headers(response.headers);
+    return response.body;
+  }
+
+  @Route(endMeetingSeriesRoute)
+  @RequirePermission('meeting:edit', meetingResource)
+  async endSeries(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('seriesId', idPipe) seriesId: string,
+    @Headers('if-match') ifMatch: string | undefined,
+    @Body(new ZodValidationPipe(endMeetingSeriesRequestSchema)) body: EndMeetingSeriesRequest,
+  ): Promise<MeetingSeriesResponse> {
+    const principal = principalOf(request);
+    const response = await this.commands.runOnSeries(
+      {
+        principal,
+        projectId,
+        routeTemplate: endMeetingSeriesRoute.path,
+        pathParams: { projectId, seriesId },
+        headers: request.headers,
+        body,
+        status: 200,
+        committed: 'Meeting series ended',
+      },
+      // `If-Match` is read inside, so a repeat gets the stored answer.
+      (tx) => this.series.end(tx, principal, projectId, seriesId, parseIfMatch(ifMatch), body),
+      (tx) => this.series.assertMayEnd(tx, principal, projectId, seriesId),
     );
     void reply.status(response.status).headers(response.headers);
     return response.body;

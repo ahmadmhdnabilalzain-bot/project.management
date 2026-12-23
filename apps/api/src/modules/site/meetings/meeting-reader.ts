@@ -12,7 +12,7 @@ import type {
 
 export interface MeetingDetail {
   readonly meeting: MeetingRow;
-  readonly series: Pick<SeriesRow, 'titleEn' | 'titleAr' | 'durationMin'>;
+  readonly series: Pick<SeriesRow, 'titleEn' | 'titleAr' | 'durationMin' | 'status' | 'rowVersion'>;
   readonly agenda: readonly AgendaItemRow[];
   readonly attendees: readonly AttendeeRow[];
 }
