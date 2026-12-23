@@ -47,6 +47,7 @@ export const PROBLEM_CODES = {
   recordOnlyParticipant: 'RECORD_ONLY_PARTICIPANT',
   /** A company cannot leave a project while it alone is responsible for some of its records. */
   recordsToHandOver: 'RECORDS_TO_HAND_OVER',
+  openSteps: 'OPEN_STEPS',
   /** 422: the outcome may not be recorded without a comment that says why. */
   decisionCommentRequired: 'DECISION_COMMENT_REQUIRED',
   /** 422: a `clientId` was repeated with a different body (docs/api/conventions.md §4.5). */

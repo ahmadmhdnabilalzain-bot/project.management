@@ -28,8 +28,10 @@ export const removalPreviewSchema = z.object({
       blockedBy: z.enum(['NAMED_PEOPLE']).nullable(),
     }),
   ),
+  /** Approval steps the company still has to decide. */
+  openSteps: z.number().int(),
   /** Why this appointment cannot be ended at all, whoever receives the records. */
-  blockers: z.array(z.enum(['HOST', 'CONTRACT_ROLE'])),
+  blockers: z.array(z.enum(['HOST', 'CONTRACT_ROLE', 'OPEN_STEPS'])),
 });
 export type RemovalPreview = z.infer<typeof removalPreviewSchema>;
 
@@ -79,7 +81,7 @@ export const removeParticipantRoute = defineRoute({
       'RECORDS_TO_HAND_OVER, CONFLICT when the state does not allow a removal, or IDEMPOTENCY_IN_PROGRESS.',
     ),
     422: problem(
-      'REFERENCE_INVALID for a company that may not receive the records, APPOINTMENT_HAS_FOREIGN_CONTRACT_ROLES or IDEMPOTENCY_KEY_REUSED.',
+      'REFERENCE_INVALID for a company that may not receive the records, OPEN_STEPS, APPOINTMENT_HAS_FOREIGN_CONTRACT_ROLES or IDEMPOTENCY_KEY_REUSED.',
     ),
     ...common,
   },

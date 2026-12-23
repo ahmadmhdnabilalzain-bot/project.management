@@ -39,6 +39,14 @@ export const DEFINER_REGISTRY: readonly DefinerEntry[] = [
       "P-HANDOVER: the host moves the originator grants of a suspended company to itself or a main contractor, within the transaction's tenant and project.",
   },
   {
+    signature: 'public.workflow_open_steps_of(uuid)',
+    owner: 'pm_workflow_definer',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_app', 'pm_migrator'],
+    reason:
+      "P-HANDOVER: tells the host of the transaction's project how many steps a company still has to decide; a number only.",
+  },
+  {
     signature: 'public.register_identity_tenant(uuid)',
     owner: 'pm_migrator',
     callers: ['pm_app'],

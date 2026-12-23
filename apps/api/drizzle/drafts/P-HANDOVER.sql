@@ -167,4 +167,39 @@ ALTER POLICY "meeting_attendees_chair_remover" ON "meeting_attendees" TO pm_app 
 ALTER POLICY "meeting_series_invitees_chair_inserter" ON "meeting_series_invitees" TO pm_app WITH CHECK (exists (select 1 from record_party_grant g where g.tenant_id = "meeting_series_invitees"."tenant_id" and g.record_type = "meeting_series_invitees"."record_type" and g.record_id = "meeting_series_invitees"."record_id" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid and g.grant_role = 'originator'));--> statement-breakpoint
 ALTER POLICY "meeting_series_invitees_chair_updater" ON "meeting_series_invitees" TO pm_app USING (exists (select 1 from record_party_grant g where g.tenant_id = "meeting_series_invitees"."tenant_id" and g.record_type = "meeting_series_invitees"."record_type" and g.record_id = "meeting_series_invitees"."record_id" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid and g.grant_role = 'originator'));--> statement-breakpoint
 ALTER POLICY "meeting_series_invitees_chair_remover" ON "meeting_series_invitees" TO pm_app USING (exists (select 1 from record_party_grant g where g.tenant_id = "meeting_series_invitees"."tenant_id" and g.record_type = "meeting_series_invitees"."record_type" and g.record_id = "meeting_series_invitees"."record_id" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid and g.grant_role = 'originator'));--> statement-breakpoint
-ALTER POLICY "prv_owner_org" ON "meeting_agenda_drafts" TO pm_app USING (exists (select 1 from record_party_grant g where g.tenant_id = "meeting_agenda_drafts"."tenant_id" and g.record_type = 'meeting' and g.record_id = "meeting_agenda_drafts"."meeting_id" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid and g.grant_role = 'originator')) WITH CHECK (exists (select 1 from record_party_grant g where g.tenant_id = "meeting_agenda_drafts"."tenant_id" and g.record_type = 'meeting' and g.record_id = "meeting_agenda_drafts"."meeting_id" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid and g.grant_role = 'originator'));
+ALTER POLICY "prv_owner_org" ON "meeting_agenda_drafts" TO pm_app USING (exists (select 1 from record_party_grant g where g.tenant_id = "meeting_agenda_drafts"."tenant_id" and g.record_type = 'meeting' and g.record_id = "meeting_agenda_drafts"."meeting_id" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid and g.grant_role = 'originator')) WITH CHECK (exists (select 1 from record_party_grant g where g.tenant_id = "meeting_agenda_drafts"."tenant_id" and g.record_type = 'meeting' and g.record_id = "meeting_agenda_drafts"."meeting_id" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid and g.grant_role = 'originator'));--> statement-breakpoint
+-- A company with an open step is not removed (spec 01, "Open steps must be reassigned first"). The
+-- work items of a step are private to the company that holds them, so the host asks for a count.
+GRANT SELECT ("is_host") ON "participants" TO "pm_workflow_definer";--> statement-breakpoint
+CREATE FUNCTION "public"."workflow_open_steps_of"(p_org_id uuid) RETURNS integer
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+	v_tenant uuid := nullif(current_setting('app.tenant_id', true), '')::uuid;
+	v_project uuid := nullif(current_setting('app.project_id', true), '')::uuid;
+	v_caller uuid := nullif(current_setting('app.party_org_id', true), '')::uuid;
+BEGIN
+	IF v_tenant IS NULL OR v_project IS NULL OR v_caller IS NULL OR NOT EXISTS (
+		SELECT 1 FROM public.participants p
+		WHERE p.tenant_id = v_tenant AND p.project_id = v_project AND p.organisation_id = v_caller
+			AND p.is_host AND p.status = 'active' AND p.access_mode = 'user' AND p.deleted_at IS NULL
+	) THEN
+		RAISE EXCEPTION 'only the host organisation of the project counts open steps' USING ERRCODE = 'GR019';
+	END IF;
+	RETURN (
+		SELECT count(DISTINCT open.step_id)::integer FROM (
+			SELECT w.step_id FROM public.work_item w
+			WHERE w.tenant_id = v_tenant AND w.project_id = v_project AND w.owner_org_id = p_org_id AND w.status = 'open'
+			UNION ALL
+			SELECT c.step_id FROM public.con_work_item c
+			WHERE c.tenant_id = v_tenant AND c.project_id = v_project AND c.owner_org_id = p_org_id AND c.status = 'open'
+		) AS open
+	);
+END;
+$$;--> statement-breakpoint
+GRANT CREATE ON SCHEMA public TO "pm_workflow_definer";--> statement-breakpoint
+ALTER FUNCTION "public"."workflow_open_steps_of"(uuid) OWNER TO "pm_workflow_definer";--> statement-breakpoint
+REVOKE CREATE ON SCHEMA public FROM "pm_workflow_definer";--> statement-breakpoint
+SET LOCAL ROLE pm_workflow_definer;--> statement-breakpoint
+REVOKE ALL ON FUNCTION "public"."workflow_open_steps_of"(uuid) FROM PUBLIC;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION "public"."workflow_open_steps_of"(uuid) TO "pm_app", "pm_migrator";--> statement-breakpoint
+RESET ROLE;

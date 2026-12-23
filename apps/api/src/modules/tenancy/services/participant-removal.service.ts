@@ -19,6 +19,7 @@ import type {
 import { TENANCY_RULES, TenancyNotFoundError, TenancyRuleError } from '../domain/tenancy.errors.js';
 import {
   type Appointment,
+  openStepsOf,
   projectAppointments,
 } from '../repositories/participant-removal.repository.js';
 import { ParticipantService } from './participant.service.js';
@@ -69,11 +70,15 @@ export class ParticipantRemovalService {
     const blockers: RemovalPreview['blockers'] = [];
     if (isHost) blockers.push('HOST');
     if (await this.holdsContractRole(tx, caller, participantId)) blockers.push('CONTRACT_ROLE');
+    const openSteps =
+      staysThroughAnother || isHost ? 0 : await openStepsOf(tx, appointment.organisationId);
+    if (openSteps > 0) blockers.push('OPEN_STEPS');
     return {
       participantId,
       organisationId: appointment.organisationId,
       records,
       receivers: receiversOf(all, appointment.organisationId, records),
+      openSteps,
       blockers,
     };
   }
@@ -122,6 +127,15 @@ export class ParticipantRemovalService {
       }
     }
     await move('remove');
+    // Counted after the removal, which holds the project's grant lock: a step opened for the
+    // company meanwhile is committed by now, and the refusal undoes everything above.
+    const openSteps = staysThroughAnother ? 0 : await openStepsOf(tx, appointment.organisationId);
+    if (openSteps > 0) {
+      throw new TenancyRuleError(
+        TENANCY_RULES.openSteps,
+        `This company still has ${openSteps} approval step(s) to decide. Reassign them first.`,
+      );
+    }
     await this.audit.record(tx, {
       actorType: 'user',
       actorId: principal.userId,
