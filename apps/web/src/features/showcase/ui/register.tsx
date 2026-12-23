@@ -115,7 +115,14 @@ export function Register<Row>({
         {t('shown', { shown: format.number(shown.length), total: format.number(rows.length) })}
       </p>
       {isNarrow && shown.length > 0 ? (
-        <RecordList caption={caption} columns={columns} rows={shown} getRowId={getRowId} />
+        <RecordList
+          // A new search, filter or order starts from the top again.
+          key={JSON.stringify([query, filters.map((filter) => state[filter.key])])}
+          caption={caption}
+          columns={columns}
+          rows={shown}
+          getRowId={getRowId}
+        />
       ) : (
         <DataTable
           caption={caption}

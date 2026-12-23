@@ -16,6 +16,7 @@ test('the bell leads to the updates by keyboard, and a row can be marked read', 
   page,
 }) => {
   const state = await signIn(page, { updates: FEED });
+  await page.goto('/my-work');
   const bell = page.getByRole('link', { name: 'Updates, 2 unread' });
 
   await bell.focus();
@@ -42,6 +43,7 @@ test('the bell leads to the updates by keyboard, and a row can be marked read', 
 
 test('the updates read right to left in Arabic', async ({ page }) => {
   await signIn(page, { updates: FEED });
+  await page.goto('/my-work');
   await expect(page.getByRole('list', { name: 'Updates' })).toBeVisible();
   await switchToArabic(page);
 

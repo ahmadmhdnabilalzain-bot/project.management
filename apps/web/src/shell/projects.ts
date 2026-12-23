@@ -16,6 +16,9 @@ export interface ProjectsResult {
   readonly isLoading: boolean;
   /** Set when the list could not be loaded; the switcher shows it with {@link ErrorState}. */
   readonly error?: unknown;
+  /** True when a list is held, even if reading it again has failed since. */
+  readonly hasList: boolean;
+  readonly retry: () => void;
 }
 
 function toProject({ projectId, name, code }: SessionProject): Project {
@@ -29,6 +32,8 @@ export function useProjects(): ProjectsResult {
   return {
     projects: (query.data ?? []).map(toProject),
     isLoading: query.isPending,
+    hasList: query.data !== undefined,
+    retry: () => void query.refetch(),
     ...(query.error ? { error: query.error } : {}),
   };
 }
