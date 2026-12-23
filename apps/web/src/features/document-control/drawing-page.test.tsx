@@ -227,6 +227,25 @@ describe('one drawing', () => {
     expect(await screen.findByText('The file could not be downloaded')).toBeInTheDocument();
   });
 
+  it('forgets_a_download_failure_when_another_revision_is_shown', async () => {
+    await open({ detail: detail(), fileFailure: refusal(500, 'INTERNAL_ERROR', 'file') });
+    await userEvent.click(await screen.findByRole('button', { name: 'Download C02' }));
+    expect(await screen.findByText('The file could not be downloaded')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('link', { name: /^C01/ }));
+
+    await screen.findByRole('button', { name: 'Download watermarked copy' });
+    expect(screen.queryByText('The file could not be downloaded')).not.toBeInTheDocument();
+  });
+
+  it('calls_a_void_drawing_void_and_never_current', async () => {
+    await open({ detail: detail({ status: 'void' }) });
+    expect(await screen.findByRole('alert')).toHaveTextContent('Do not build from it');
+    expect(screen.getAllByText('Void').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Current')).not.toBeInTheDocument();
+    expect(screen.queryByText(badge('C02 · Current'))).not.toBeInTheDocument();
+  });
+
   it('names_the_current_revision_even_when_the_company_may_not_open_it', async () => {
     await open({ detail: detail({ revisions: [] }) });
     // Green with a tick here too: the code is current whether or not it may be opened.

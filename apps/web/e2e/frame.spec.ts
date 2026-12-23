@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { seriousViolations, signIn, switchToArabic } from './support';
+import { PROJECT, seriousViolations, signIn, switchToArabic } from './support';
 
 // The authenticated frame (top bar, project switcher, side navigation, page header, empty
 // states) in both directions, over the fake API of support.ts.
@@ -167,3 +167,21 @@ for (const c of cases) {
     });
   });
 }
+
+// A dropped connection, or a release that replaced the file the open tab asks for.
+test('"Try again" fetches a screen whose code did not arrive the first time', async ({ page }) => {
+  await signIn(page);
+  await page.goto(`/projects/${PROJECT.projectId}`);
+  const chunk = (url: URL) => url.pathname.endsWith('/features/quality/route.lazy.tsx');
+  await page.route(chunk, (route) => route.abort());
+
+  await page.getByRole('navigation').getByRole('link', { name: 'Quality' }).click();
+  const retry = page.getByRole('button', { name: 'Try again' });
+  await expect(retry).toBeVisible();
+  await page.unroute(chunk);
+  await retry.click();
+
+  await expect(
+    page.getByRole('main').getByRole('heading', { level: 1, name: 'Quality' }),
+  ).toBeVisible();
+});
