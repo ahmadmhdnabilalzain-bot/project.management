@@ -3,7 +3,7 @@ import { defineArea } from '../define-area';
 
 /** Long-lead materials whose approved sample stands for a system here. */
 const SAMPLES = [
-  ['sys-mdb', 'mat-043', 'Main distribution boards', 'لوحات التوزيع الرئيسية'],
+  ['sys-mdb', 'mat-050', 'Main distribution boards', 'لوحات التوزيع الرئيسية'],
   ['sys-facade', 'mat-029', 'Curtain walling', 'الحوائط الستارية'],
   ['sys-ahu', 'mat-045', 'Air handling units', 'وحدات مناولة الهواء'],
 ] as const;

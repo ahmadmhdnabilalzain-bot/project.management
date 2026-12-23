@@ -1,15 +1,32 @@
 /** What each party sees of the materials area, and the figures worked out from the records. */
 import type { Viewer } from '../viewer';
-import type { Delivery, LongLead, Material, StockLine } from './model';
+import type { Delivery, LongLead, Material, MaterialStatus, StockLine, Submittal } from './model';
 
 type Who = Pick<Viewer, 'side' | 'companyId'>;
 
-const isDecidedFor = ({ status }: Pick<Material, 'status'>): boolean =>
-  status !== 'in_review' && status !== 'rejected';
+/** A material may be ordered and delivered only with code A or B. */
+export const isApproved = ({ status }: Pick<Material, 'status'>): boolean =>
+  status === 'approved' || status === 'approved_with_comments';
+
+const BY_CODE = {
+  A: 'approved',
+  B: 'approved_with_comments',
+  C: 'revise',
+  D: 'rejected',
+} as const;
+
+/** The state of a material, from its submittal. */
+export function statusOf(
+  submittal: Pick<Submittal, 'status' | 'review_code'> | undefined,
+): MaterialStatus {
+  if (submittal === undefined || submittal.status === 'draft') return 'to_be_submitted';
+  if (submittal.review_code) return BY_CODE[submittal.review_code];
+  return submittal.status === 'returned_incomplete' ? 'returned' : 'in_review';
+}
 
 /** The client side sees what was approved, and nothing before (material-samples design MS-2). */
 export const maySee = (material: Pick<Material, 'status'>, viewer: Who): boolean =>
-  viewer.side !== 'client' || isDecidedFor(material);
+  viewer.side !== 'client' || isApproved(material);
 
 export const visibleMaterials = (materials: readonly Material[], viewer: Who): Material[] =>
   materials.filter((material) => maySee(material, viewer));

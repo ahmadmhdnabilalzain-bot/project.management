@@ -25,8 +25,10 @@
     "approved": "معتمدة",
     "approved_with_comments": "معتمدة بملاحظات",
     "in_review": "قيد المراجعة",
+    "returned": "أُعيدت لنقص المستندات",
+    "revise": "يُعاد التقديم",
     "rejected": "مرفوضة",
-    "superseded": "استُبدلت"
+    "to_be_submitted": "لم تُقدَّم بعد"
   },
   "inspection": {
     "accepted": "مقبولة",
@@ -71,23 +73,19 @@
     "round": "المراجعة {{round}}",
     "submitted": "تاريخ التقديم",
     "decided": "تاريخ القرار",
-    "decidedBy": "صاحب القرار",
     "note": "الملاحظة",
     "status": "الحالة",
-    "noteNo": "إذن التسليم",
     "due": "الموعد",
     "received": "الاستلام",
-    "ordered": "المطلوب",
-    "delivered": "المورّد",
+    "ordered": "الكمية المطلوبة",
+    "delivered": "الكمية المورَّدة",
     "refused": "المرفوض",
     "inspection": "الفحص",
     "place": "مكان التخزين",
-    "buyer": "المشتري",
     "price": "سعر الوحدة (درهم)",
     "onHand": "المتوفر",
     "minimum": "الحد الأدنى",
     "cover": "يكفي",
-    "holder": "لدى",
     "item": "البند",
     "quantity": "الكمية",
     "needed": "مطلوب في الموقع",
@@ -106,7 +104,6 @@
     "noChecks": "لم تُفحص في الموقع بعد.",
     "deliveries": "التوريدات",
     "noDeliveries": "لا توجد توريدات بعد.",
-    "replacedBy": "استُبدلت بـ {{name}}",
     "passed": "ناجح",
     "lab": "المختبر"
   },
@@ -201,5 +198,24 @@
     "Ways": "عدد المخارج",
     "Wear layer": "طبقة التآكل",
     "Width": "العرض"
+  },
+  "unit": {
+    "m2": "م²",
+    "m3": "م³",
+    "m": "م",
+    "l": "لتر",
+    "t": "طن",
+    "nos": "قطعة",
+    "bag": "كيس",
+    "set": "طقم"
+  },
+  "place": {
+    "Basement B1 store": "مخزن السرداب B1",
+    "Level 2 store": "مخزن الطابق 2",
+    "Laydown yard A": "ساحة التخزين A",
+    "Laydown yard B": "ساحة التخزين B",
+    "Container C2": "الحاوية C2",
+    "Container C3": "الحاوية C3",
+    "Container C4": "الحاوية C4"
   }
 }

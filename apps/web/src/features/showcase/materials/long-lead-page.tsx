@@ -5,7 +5,7 @@ import { delayDays } from './rules';
 import { useMaterials } from './use-materials';
 
 export function LongLeadPage() {
-  const { t, viewer, long_lead: items, nameOf, nameIn, date } = useMaterials();
+  const { t, viewer, long_lead: items, nameOf, nameIn, date, pick } = useMaterials();
   if (!viewer) return null;
   const stages = STAGES.map((key): RegisterColumn<LongLead> => ({
     key,
@@ -36,7 +36,7 @@ export function LongLeadPage() {
             key: 'item',
             header: t('field.item'),
             cell: (item) => (
-              <div className="flex min-w-72 items-start gap-3">
+              <div className="flex min-w-56 items-start gap-3">
                 <div className="w-20 shrink-0">
                   <Picture name={item.picture} alt="" />
                 </div>
@@ -45,17 +45,17 @@ export function LongLeadPage() {
                     <bdi>{nameIn(item)}</bdi>
                   </p>
                   <p className="text-xs text-text-muted">
-                    <bdi>{item.quantity}</bdi> · <bdi>{nameOf(item.supplier_company)}</bdi>
+                    <bdi>{pick(item.quantity, item.quantity_ar)}</bdi> ·{' '}
+                    <bdi>{nameOf(item.supplier_company)}</bdi>
                   </p>
                   <p className="text-xs">
-                    <bdi>{item.note}</bdi>
+                    <bdi>{pick(item.note, item.note_ar)}</bdi>
                   </p>
                 </div>
               </div>
             ),
             sortBy: (item) => nameIn(item),
           },
-          ...stages,
           {
             key: 'needed',
             header: t('field.needed'),
@@ -75,6 +75,8 @@ export function LongLeadPage() {
             },
             sortBy: delayDays,
           },
+          // The dates of the stages last: a narrow screen keeps what is needed and how late.
+          ...stages,
         ]}
       />
     </div>

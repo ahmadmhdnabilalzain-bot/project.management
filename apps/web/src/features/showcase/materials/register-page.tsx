@@ -1,6 +1,6 @@
 import { Register, ShowcaseHeader } from '../ui';
 import { CATEGORIES, MATERIAL_STATUSES } from './model';
-import { MaterialName, MaterialPill } from './parts';
+import { MaterialName, MaterialPill, SubmittalLink } from './parts';
 import { visibleMaterials } from './rules';
 import { useMaterials } from './use-materials';
 
@@ -16,7 +16,9 @@ export function RegisterPage() {
         caption={t('pages.register')}
         rows={rows}
         getRowId={(m) => m.id}
-        searchText={(m) => `${m.ref} ${nameIn(m)} ${m.maker} ${m.spec_section} ${m.submittal_no}`}
+        searchText={(m) =>
+          `${m.ref} ${nameIn(m)} ${m.maker} ${m.spec_section} ${m.record?.number ?? ''}`
+        }
         filters={[
           {
             key: 'category',
@@ -68,15 +70,21 @@ export function RegisterPage() {
             cell: (m) => <bdi>{nameOf(m.responsible_company)}</bdi>,
           },
           {
+            key: 'submittal',
+            header: t('field.submittal'),
+            cell: (m) => (m.record ? <SubmittalLink record={m.record} /> : '–'),
+            sortBy: (m) => m.record?.number ?? '',
+          },
+          {
             key: 'decided',
             header: t('field.decided'),
             cell: (m) =>
-              m.decided_date === undefined ? (
+              m.record?.answered_date === undefined ? (
                 '–'
               ) : (
-                <span className="whitespace-nowrap">{date(m.decided_date)}</span>
+                <span className="whitespace-nowrap">{date(m.record.answered_date)}</span>
               ),
-            sortBy: (m) => m.decided_date ?? '',
+            sortBy: (m) => m.record?.answered_date ?? '',
           },
         ]}
       />
