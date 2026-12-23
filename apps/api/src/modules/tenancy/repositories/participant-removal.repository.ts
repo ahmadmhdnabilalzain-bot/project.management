@@ -30,10 +30,18 @@ export function projectAppointments(tx: TenantTransaction, projectId: string) {
 
 export type Appointment = Awaited<ReturnType<typeof projectAppointments>>[number];
 
-/** Approval steps the company has open work on; the database answers the host only. */
-export async function openStepsOf(tx: TenantTransaction, organisationId: string): Promise<number> {
-  const found = await tx.execute<{ steps: number }>(
-    sql`select workflow_open_steps_of(${organisationId}::uuid) as steps`,
+/**
+ * Approval steps the company has open work on, and records whose approval names it for a later
+ * step. Counts only; the database answers the host only.
+ */
+export async function workflowStandingOf(
+  tx: TenantTransaction,
+  organisationId: string,
+): Promise<{ readonly openSteps: number; readonly namedLater: number }> {
+  const found = await tx.execute<{ open_steps: number; named_later: number }>(
+    sql`select open_steps, named_later from workflow_standing_of(${organisationId}::uuid)`,
   );
-  return found.rows[0]?.steps ?? 0;
+  const [row] = found.rows;
+  if (row === undefined) throw new Error('The standing of the company was not answered.');
+  return { openSteps: row.open_steps, namedLater: row.named_later };
 }

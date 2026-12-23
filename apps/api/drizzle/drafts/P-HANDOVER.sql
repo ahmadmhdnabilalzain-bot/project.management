@@ -26,7 +26,7 @@
 -- GR022 it holds a record type that is not on the list of types a hand-over moves.
 --
 -- Rollback: DROP FUNCTION pm_grants.hand_over_records(uuid, uuid), records_held_alone(uuid),
--- hand_over_types(), held_alone(uuid), require_host(), public.workflow_open_steps_of(uuid); REVOKE SELECT (is_host) ON participants FROM pm_grant_definer.
+-- hand_over_types(), held_alone(uuid), require_host(), public.workflow_standing_of(uuid); REVOKE SELECT (is_host) ON participants FROM pm_grant_definer.
 -- A hand-over already made stays: it is ordinary grant rows. The audit log keeps hashes only, so it
 -- proves a hand-over and its counts to whoever holds them and does not list the records; restore
 -- the pre-migration backup to undo one.
@@ -191,7 +191,11 @@ ALTER POLICY "prv_owner_org" ON "meeting_agenda_drafts" TO pm_app USING (exists 
 -- A company with an open step is not removed (spec 01, "Open steps must be reassigned first"). The
 -- work items of a step are private to the company that holds them, so the host asks for a count.
 GRANT SELECT ("is_host") ON "participants" TO "pm_workflow_definer";--> statement-breakpoint
-CREATE FUNCTION "public"."workflow_open_steps_of"(p_org_id uuid) RETURNS integer
+GRANT SELECT ("submitter_organisation_id", "facts_public") ON "workflow_instance" TO "pm_workflow_definer";--> statement-breakpoint
+GRANT SELECT ("submitter_organisation_id", "facts_public") ON "grt_workflow_instance" TO "pm_workflow_definer";--> statement-breakpoint
+GRANT SELECT ("submitter_organisation_id", "facts_public") ON "con_workflow_instance" TO "pm_workflow_definer";--> statement-breakpoint
+CREATE FUNCTION "public"."workflow_standing_of"(p_org_id uuid)
+RETURNS TABLE(open_steps integer, named_later integer)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
 	v_tenant uuid := nullif(current_setting('app.tenant_id', true), '')::uuid;
@@ -205,23 +209,49 @@ BEGIN
 	) THEN
 		RAISE EXCEPTION 'only the host organisation of the project counts open steps' USING ERRCODE = 'GR019';
 	END IF;
-	RETURN (
-		SELECT count(DISTINCT open.step_id)::integer FROM (
-			SELECT w.step_id FROM public.work_item w
-			WHERE w.tenant_id = v_tenant AND w.project_id = v_project AND w.owner_org_id = p_org_id AND w.status = 'open'
-			UNION ALL
-			SELECT c.step_id FROM public.con_work_item c
-			WHERE c.tenant_id = v_tenant AND c.project_id = v_project AND c.owner_org_id = p_org_id AND c.status = 'open'
-		) AS open
-	);
+	SELECT count(DISTINCT open.step_id)::integer INTO open_steps FROM (
+		SELECT w.step_id FROM public.work_item w
+		WHERE w.tenant_id = v_tenant AND w.project_id = v_project AND w.owner_org_id = p_org_id AND w.status = 'open'
+		UNION ALL
+		SELECT c.step_id FROM public.con_work_item c
+		WHERE c.tenant_id = v_tenant AND c.project_id = v_project AND c.owner_org_id = p_org_id AND c.status = 'open'
+	) AS open;
+	-- Open approvals another company sent that name this one for a step it has not been given yet.
+	SELECT count(DISTINCT named.record_id)::integer INTO named_later FROM (
+		SELECT i.id, i.record_id, i.submitter_organisation_id, i.facts_public FROM public.workflow_instance i
+		WHERE i.tenant_id = v_tenant AND i.project_id = v_project AND i.status = 'open'
+		UNION ALL
+		SELECT i.id, i.record_id, i.submitter_organisation_id, i.facts_public FROM public.grt_workflow_instance i
+		WHERE i.tenant_id = v_tenant AND i.project_id = v_project AND i.status = 'open'
+		UNION ALL
+		SELECT i.id, i.record_id, i.submitter_organisation_id, i.facts_public FROM public.con_workflow_instance i
+		WHERE i.tenant_id = v_tenant AND i.project_id = v_project AND i.status = 'open'
+	) AS named
+	WHERE named.submitter_organisation_id <> p_org_id
+		AND EXISTS (
+			SELECT 1
+			FROM jsonb_each_text(named.facts_public) AS fact
+			WHERE fact.value = p_org_id::text
+		)
+		AND NOT EXISTS (
+			SELECT 1
+			FROM public.work_item w
+			WHERE w.tenant_id = v_tenant AND w.instance_id = named.id AND w.owner_org_id = p_org_id
+		)
+		AND NOT EXISTS (
+			SELECT 1
+			FROM public.con_work_item c
+			WHERE c.tenant_id = v_tenant AND c.instance_id = named.id AND c.owner_org_id = p_org_id
+		);
+	RETURN NEXT;
 END;
 $$;--> statement-breakpoint
 GRANT CREATE ON SCHEMA public TO "pm_workflow_definer";--> statement-breakpoint
-ALTER FUNCTION "public"."workflow_open_steps_of"(uuid) OWNER TO "pm_workflow_definer";--> statement-breakpoint
+ALTER FUNCTION "public"."workflow_standing_of"(uuid) OWNER TO "pm_workflow_definer";--> statement-breakpoint
 REVOKE CREATE ON SCHEMA public FROM "pm_workflow_definer";--> statement-breakpoint
 SET LOCAL ROLE pm_workflow_definer;--> statement-breakpoint
-REVOKE ALL ON FUNCTION "public"."workflow_open_steps_of"(uuid) FROM PUBLIC;--> statement-breakpoint
-GRANT EXECUTE ON FUNCTION "public"."workflow_open_steps_of"(uuid) TO "pm_app", "pm_migrator";--> statement-breakpoint
+REVOKE ALL ON FUNCTION "public"."workflow_standing_of"(uuid) FROM PUBLIC;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION "public"."workflow_standing_of"(uuid) TO "pm_app", "pm_migrator";--> statement-breakpoint
 RESET ROLE;
 --> statement-breakpoint
 -- The removal of a company returns what it left in its own internal check to draft. A company that

@@ -17,6 +17,8 @@ export const REMOVAL_NOTICE_CODES = [
   'EVERYTHING_MOVES',
   'DRAWINGS_NOT_MANAGED',
   'SUBMITTALS_READ_ONLY',
+  'NAMED_AS_LATER_REVIEWER',
+  'OPEN_BLOCKERS',
 ] as const;
 
 const takeBackSchema = z.object({

@@ -11,6 +11,7 @@ import type { TenantTransaction } from '../../../platform/database/tenant-transa
 import { DomainError } from '../../../platform/errors/domain-error.js';
 import { DepartureTakeBacks } from '../../../platform/grants/departure-take-back.js';
 import { type HeldRecords, RecordGrantService } from '../../../platform/grants/index.js';
+import { countOpenBlockersOf } from '../../blockers/index.js';
 import { assertAppointmentCanEnd, ContractError } from '../../contracts/index.js';
 import { noticesFor } from '../domain/removal-notices.js';
 import type {
@@ -21,8 +22,8 @@ import type {
 import { TENANCY_RULES, TenancyNotFoundError, TenancyRuleError } from '../domain/tenancy.errors.js';
 import {
   type Appointment,
-  openStepsOf,
   projectAppointments,
+  workflowStandingOf,
 } from '../repositories/participant-removal.repository.js';
 import { ParticipantService } from './participant.service.js';
 
@@ -75,18 +76,25 @@ export class ParticipantRemovalService {
     if (await this.holdsContractRole(tx, caller, participantId)) blockers.push('CONTRACT_ROLE');
     const leaves = !staysThroughAnother && !isHost && live(appointment);
     const takeBack = leaves ? await this.takeBacks.list(tx, bindingOf(appointment)) : [];
+    const stays = staysThroughAnother || isHost;
+    const { openSteps: open, namedLater } = stays
+      ? { openSteps: 0, namedLater: 0 }
+      : await workflowStandingOf(tx, appointment.organisationId);
     // A record that is taken back holds one open step, the company's own: not a blocker.
-    const openSteps =
-      staysThroughAnother || isHost
-        ? 0
-        : (await openStepsOf(tx, appointment.organisationId)) - takeBack.length;
+    const openSteps = open - takeBack.length;
+    const openBlockers = stays
+      ? 0
+      : await countOpenBlockersOf(tx, caller.projectId, appointment.organisationId);
     if (openSteps > 0) blockers.push('OPEN_STEPS');
     return {
       participantId,
       organisationId: appointment.organisationId,
       records,
       receivers: receiversOf(all, appointment.organisationId, records),
-      notices: noticesFor(records.map((held) => held.recordType)),
+      notices: noticesFor(
+        records.map((held) => held.recordType),
+        { namedLater, openBlockers },
+      ),
       takeBack,
       openSteps,
       blockers,
@@ -152,7 +160,9 @@ export class ParticipantRemovalService {
     await move('remove');
     // Counted after the removal, which holds the project's grant lock: a step opened for the
     // company meanwhile is committed by now, and the refusal undoes everything above.
-    const openSteps = staysThroughAnother ? 0 : await openStepsOf(tx, appointment.organisationId);
+    const openSteps = staysThroughAnother
+      ? 0
+      : (await workflowStandingOf(tx, appointment.organisationId)).openSteps;
     if (openSteps > 0) {
       throw new TenancyRuleError(
         TENANCY_RULES.openSteps,

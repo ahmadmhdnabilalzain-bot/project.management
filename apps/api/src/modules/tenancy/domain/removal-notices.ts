@@ -27,10 +27,30 @@ const BY_RECORD_TYPE: readonly (Notice & { readonly types: readonly string[] })[
   },
 ];
 
-export function noticesFor(recordTypes: readonly string[]): Notice[] {
-  if (recordTypes.length === 0) return [];
+/** Work that still points at the company after it has left. */
+export interface LeftBehind {
+  /** Records sent by others whose approval names the company for a later step. */
+  readonly namedLater: number;
+  /** Blockers the company holds or raised that are not closed. */
+  readonly openBlockers: number;
+}
+
+export function noticesFor(recordTypes: readonly string[], left: LeftBehind): Notice[] {
   const specific = BY_RECORD_TYPE.filter(({ types }) =>
     types.some((type) => recordTypes.includes(type)),
   ).map(({ code, message }) => ({ code, message }));
-  return [EVERYTHING_MOVES, ...specific];
+  const notices = recordTypes.length === 0 ? [] : [EVERYTHING_MOVES, ...specific];
+  if (left.namedLater > 0) {
+    notices.push({
+      code: 'NAMED_AS_LATER_REVIEWER',
+      message: `This company is named to review a later step of ${left.namedLater} submitted record(s). It cannot take that step once removed: the company that submitted each one has to recall it and send it again.`,
+    });
+  }
+  if (left.openBlockers > 0) {
+    notices.push({
+      code: 'OPEN_BLOCKERS',
+      message: `This company holds or raised ${left.openBlockers} open blocker(s). Reassign them in the blockers register.`,
+    });
+  }
+  return notices;
 }
