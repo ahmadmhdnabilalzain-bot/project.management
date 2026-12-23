@@ -1,0 +1,85 @@
+{
+  "figures": "Project figures",
+  "figure": {
+    "waiting": {
+      "developer": "Waiting for your decision",
+      "consultant": "Waiting for your review",
+      "contractor": "Waiting for your company"
+    },
+    "lateAmong_one": "{{count}} is late",
+    "lateAmong_other": "{{count}} are late",
+    "noneLate": "Nothing late",
+    "inReview": "Submittals in review",
+    "ofAll_one": "of {{count}} submittal",
+    "ofAll_other": "of {{count}} submittals",
+    "lateElsewhere": "Late with others",
+    "longest_one": "Longest: {{count}} day",
+    "longest_other": "Longest: {{count}} days",
+    "drawings": "Drawings",
+    "updated": "Last change {{date}}",
+    "progress": "Certified progress",
+    "planned": "Planned {{value}}",
+    "returned": "Came back to you",
+    "returnedNote": "To revise and send again",
+    "toCompletion": "Days to contract completion",
+    "pastCompletion": "Days past contract completion",
+    "behind": "{{value}} points behind plan",
+    "onPlan": "On or ahead of plan",
+    "due": "Due this week"
+  },
+  "waitingTitle": {
+    "developer": "Waiting for your decision",
+    "consultant": "Waiting for your review",
+    "contractor": "Waiting for your company"
+  },
+  "lateTitle": {
+    "developer": "Delays: who has to act",
+    "consultant": "Late with other companies",
+    "contractor": "Late with other companies"
+  },
+  "statesTitle": "Submittals by state",
+  "drawingsTitle": "Latest drawings",
+  "progressTitle": "Progress",
+  "openRegister": "Open the register",
+  "waitingDays_one": "waiting {{count}} day",
+  "waitingDays_other": "waiting {{count}} days",
+  "lateBy_one": "Late by {{count}} day",
+  "lateBy_other": "Late by {{count}} days",
+  "dueOn": "Due {{date}}",
+  "total_one": "{{count}} in all",
+  "total_other": "{{count}} in all",
+  "noDrawings": "No drawing is shared with your company yet.",
+  "asOf": "As of {{date}}",
+  "series": {
+    "certified": "Certified",
+    "claimed": "Claimed",
+    "planned": "Planned"
+  },
+  "chartCaption": "Progress of each work package",
+  "chart": {
+    "showTable": "Show as a table",
+    "hideTable": "Hide the table",
+    "package": "Work package",
+    "noValue": "No figure"
+  },
+  "loading": "Loading the project figures",
+  "errorTitle": "A part of this page could not be loaded",
+  "wholeProject": "Whole project",
+  "facts": {
+    "label": "About the project",
+    "stage": "Stage: {{stage}}",
+    "completion": "Contract completion: {{date}}",
+    "meeting": "Last meeting: {{date}}"
+  },
+  "stage": {
+    "appointment": "Appointment",
+    "design": "Design",
+    "tender": "Tender",
+    "award": "Award",
+    "construction": "Construction",
+    "handover": "Handover"
+  },
+  "returnedTitle": "Came back to you",
+  "daysLeft_one": "{{count}} day left",
+  "daysLeft_other": "{{count}} days left"
+}

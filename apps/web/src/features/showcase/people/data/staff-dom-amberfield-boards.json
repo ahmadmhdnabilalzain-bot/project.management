@@ -1,0 +1,70 @@
+[
+  {
+    "id": "pos-amberfield-boards-pm",
+    "nationality": "IN",
+    "startDay": -374,
+    "inductionDay": -374,
+    "attendance": "PPPPPPPPPPPPPPPPPPPAPPPPPPPPPP",
+    "documents": [
+      {
+        "type": "P-PASSPORT",
+        "number": "999-PASSPORT-0278",
+        "day": 240
+      },
+      {
+        "type": "P-RESVISA",
+        "number": "999-RESVISA-0279",
+        "day": 86
+      },
+      {
+        "type": "P-EID",
+        "number": "999-EID-0280",
+        "day": 123
+      },
+      {
+        "type": "P-WORKPERMIT",
+        "number": "999-WORKPERMIT-0281",
+        "day": 160
+      },
+      {
+        "type": "C-SOE",
+        "number": "999-SOE-0282",
+        "day": 19
+      },
+      {
+        "type": "C-DM-ENG",
+        "number": "999-DM-ENG-0283",
+        "day": -70
+      }
+    ]
+  },
+  {
+    "id": "pos-amberfield-boards-foreman",
+    "nationality": "LB",
+    "startDay": -173,
+    "inductionDay": -173,
+    "attendance": "PPPPAPPPPPPPPAPPPPPPPPPPPLPLLA",
+    "documents": [
+      {
+        "type": "P-PASSPORT",
+        "number": "999-PASSPORT-0284",
+        "day": 271
+      },
+      {
+        "type": "P-RESVISA",
+        "number": "999-RESVISA-0285",
+        "day": 308
+      },
+      {
+        "type": "P-EID",
+        "number": "999-EID-0286",
+        "day": 345
+      },
+      {
+        "type": "P-WORKPERMIT",
+        "number": "999-WORKPERMIT-0287",
+        "day": 16
+      }
+    ]
+  }
+]

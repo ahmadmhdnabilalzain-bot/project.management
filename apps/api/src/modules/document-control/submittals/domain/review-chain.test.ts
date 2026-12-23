@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { definitionHash, validateDefinition } from '../../../platform/workflow/domain/index.js';
-import { DEFAULT_SUBMITTAL_CHAIN } from './review-chain.js';
+import { approvalStillOpen, DEFAULT_SUBMITTAL_CHAIN } from './review-chain.js';
 
 /**
  * The hash of the default chain at each revision. A tenant gets a changed chain only when the
@@ -8,6 +8,7 @@ import { DEFAULT_SUBMITTAL_CHAIN } from './review-chain.js';
  */
 const PUBLISHED: Readonly<Record<number, string>> = {
   1: 'eb7ea85f37ea0ff7d815ac38e1293117cb05673366a6f2f6854d0be70df877de',
+  2: '3ede1d3b746e1d8e7db48424a0a71c3988c1839f6ff32ec03cf437f20bf29314',
 };
 
 describe('the default review chain', () => {
@@ -16,5 +17,32 @@ describe('the default review chain', () => {
 
     expect(definitionHash(definition)).toBe(PUBLISHED[DEFAULT_SUBMITTAL_CHAIN.revision]);
     expect(DEFAULT_SUBMITTAL_CHAIN.revision).toBe(Math.max(...Object.keys(PUBLISHED).map(Number)));
+  });
+});
+
+const STEPS = [
+  { key: 'contractorCheck', stageIndex: 0 },
+  { key: 'consultantReview', stageIndex: 1 },
+  { key: 'pmcReview', stageIndex: 2 },
+  { key: 'clientApproval', stageIndex: 2 },
+];
+const decided = (...keys: string[]) => new Set(keys);
+
+describe('the approval still open after a step', () => {
+  it('is the next stage’s', () => {
+    expect(approvalStillOpen(STEPS, 1, decided('contractorCheck', 'consultantReview'))).toBe(
+      'pmcReview',
+    );
+  });
+
+  it('is another step of the same stage that nobody has decided', () => {
+    const done = decided('contractorCheck', 'consultantReview', 'pmcReview');
+    expect(approvalStillOpen(STEPS, 2, done)).toBe('clientApproval');
+  });
+
+  it('is none after the last one', () => {
+    expect(
+      approvalStillOpen(STEPS.slice(0, 2), 1, decided('contractorCheck', 'consultantReview')),
+    ).toBeUndefined();
   });
 });

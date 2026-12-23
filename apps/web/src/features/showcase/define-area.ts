@@ -7,6 +7,7 @@ import type { ProductModuleId } from '@pm/contracts';
 import type { ComponentType } from 'react';
 import type { IconComponent } from '../../components/ui/icons';
 import type { Language } from '../../i18n/resources';
+import type { Party } from './party';
 import type { Viewer } from './viewer';
 
 export type Words = Readonly<Record<Language, string>>;
@@ -21,7 +22,7 @@ export interface AreaPage {
   readonly slug: string;
   readonly title: Words;
   /** Who may see the page; everyone when left out. */
-  readonly isFor?: (viewer: Viewer) => boolean;
+  readonly isFor?: (party: Party) => boolean;
   /** `() => import('./claims-page').then((m) => m.ClaimsPage)`: each page is its own chunk. */
   readonly load: () => Promise<ComponentType<PageProps>>;
 }

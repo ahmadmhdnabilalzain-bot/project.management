@@ -1,0 +1,1196 @@
+# PROVISIONAL: minutes text of the weekly meetings (docs/design/03-meetings-and-daily-logs.md section 2.7).
+# Actions are the rows of 04-operations.yaml that name the meeting. No money (L-039). Arabic is a draft.
+provisional_minutes:
+  - id: 'min-001'
+    meeting: 'mtg-001'
+    place: 'Site meeting room'
+    place_ar: 'غرفة اجتماعات الموقع'
+    items:
+      - heading: 'Safety on site'
+        heading_ar: 'السلامة في الموقع'
+        discussion: 'Edge protection on the podium was checked. Two gaps were found at the ramp opening.'
+        discussion_ar: 'تم فحص حماية الحواف في المنصة ووجدت فتحتان عند المنحدر.'
+        decision: 'Gaps are closed the same day and the check repeats daily.'
+        decision_ar: 'تغلق الفتحات في اليوم نفسه ويتكرر الفحص يوميا.'
+      - heading: 'Superstructure progress'
+        heading_ar: 'تقدم الهيكل الإنشائي'
+        discussion: 'Level 6 slab was poured. Level 7 formwork is three days behind.'
+        discussion_ar: 'تم صب بلاطة الطابق 6. قوالب الطابق 7 متأخرة ثلاثة أيام.'
+        decision: null
+        decision_ar: null
+      - heading: 'Submittals'
+        heading_ar: 'المستندات المقدمة'
+        discussion: 'The reinforcement steel submittal is approved. Door frames are to follow.'
+        discussion_ar: 'تم اعتماد مستند حديد التسليح ويلحق به مستند حلوق الأبواب.'
+        decision: null
+        decision_ar: null
+  - id: 'min-002'
+    meeting: 'mtg-002'
+    place: 'Site meeting room'
+    place_ar: 'غرفة اجتماعات الموقع'
+    items:
+      - heading: 'Superstructure progress'
+        heading_ar: 'تقدم الهيكل الإنشائي'
+        discussion: 'Level 7 slab is ready for inspection. A second formwork set arrives next week.'
+        discussion_ar: 'بلاطة الطابق 7 جاهزة للفحص ومجموعة قوالب ثانية تصل الأسبوع القادم.'
+        decision: 'The slab pour waits for a passed reinforcement inspection.'
+        decision_ar: 'لا تصب البلاطة قبل اجتياز فحص التسليح.'
+      - heading: 'Design coordination'
+        heading_ar: 'تنسيق التصميم'
+        discussion: 'Riser openings for the busbar supplier are larger than drawn.'
+        discussion_ar: 'فتحات المنور المطلوبة لمورد القضبان أكبر من المرسوم.'
+        decision: 'The consultant answers through the RFI register.'
+        decision_ar: 'يرد الاستشاري عبر سجل طلبات المعلومات.'
+  - id: 'min-003'
+    meeting: 'mtg-003'
+    place: 'Site meeting room'
+    place_ar: 'غرفة اجتماعات الموقع'
+    items:
+      - heading: 'Safety on site'
+        heading_ar: 'السلامة في الموقع'
+        discussion: 'Two near misses at the hoist landing gates were reported.'
+        discussion_ar: 'سجلت حادثتان وشيكتان عند أبواب رافعة المواد.'
+        decision: 'Landing gates are interlocked and checked each shift.'
+        decision_ar: 'تقفل أبواب الهبوط وتفحص في كل وردية.'
+      - heading: 'MEP first fix'
+        heading_ar: 'التمديدات الأولية للخدمات'
+        discussion: 'Conduit in slabs is on programme. Drainage sleeves on level 8 were missed once.'
+        discussion_ar: 'تمديدات البلاطات حسب البرنامج. فاتت أكمام الصرف في الطابق 8 مرة واحدة.'
+        decision: 'Sleeves are signed off on a check sheet before each pour.'
+        decision_ar: 'توقع قائمة الأكمام قبل كل صبة.'
+  - id: 'min-004'
+    meeting: 'mtg-004'
+    place: 'Site meeting room'
+    place_ar: 'غرفة اجتماعات الموقع'
+    items:
+      - heading: 'Superstructure progress'
+        heading_ar: 'تقدم الهيكل الإنشائي'
+        discussion: 'Levels 8 and 9 are in hand. Concrete cube results are within the limit.'
+        discussion_ar: 'العمل جار في الطابقين 8 و9. نتائج مكعبات الخرسانة ضمن الحدود.'
+        decision: null
+        decision_ar: null
+      - heading: 'Facade procurement'
+        heading_ar: 'توريد الواجهة'
+        discussion: 'Bracket fabrication drawings are still in review.'
+        discussion_ar: 'رسومات تصنيع الكتائف لا تزال قيد المراجعة.'
+        decision: 'The consultant returns the drawings within seven days.'
+        decision_ar: 'يعيد الاستشاري الرسومات خلال سبعة أيام.'
+      - heading: 'Client items'
+        heading_ar: 'بنود المالك'
+        discussion: 'The client side asked for a sample board of the lobby floor.'
+        discussion_ar: 'طلب المالك لوحة عينات لأرضية الردهة.'
+        decision: null
+        decision_ar: null
+  - id: 'min-005'
+    meeting: 'mtg-005'
+    place: 'Site meeting room'
+    place_ar: 'غرفة اجتماعات الموقع'
+    items:
+      - heading: 'Blockwork'
+        heading_ar: 'أعمال الطابوق'
+        discussion: 'Blockwork started on level 2. Lintel delivery is slow.'
+        discussion_ar: 'بدأ الطابوق في الطابق 2. توريد الأعتاب بطيء.'
+        decision: 'A second lintel supplier is proposed for approval.'
+        decision_ar: 'يقترح مورد ثان للأعتاب للاعتماد.'
+      - heading: 'Weather'
+        heading_ar: 'الأحوال الجوية'
+        discussion: 'Midday work stops during the hot weeks are recorded in the daily report.'
+        discussion_ar: 'تسجل توقفات العمل وقت الظهيرة خلال أسابيع الحر في التقرير اليومي.'
+        decision: null
+        decision_ar: null
+  - id: 'min-006'
+    meeting: 'mtg-006'
+    place: 'Site meeting room'
+    place_ar: 'غرفة اجتماعات الموقع'
+    items:
+      - heading: 'Superstructure progress'
+        heading_ar: 'تقدم الهيكل الإنشائي'
+        discussion: 'Level 10 slab formwork is complete. The roof slab follows in two weeks.'
+        discussion_ar: 'اكتملت قوالب بلاطة الطابق 10 وتليها بلاطة السطح بعد أسبوعين.'
+        decision: null
+        decision_ar: null
+      - heading: 'Inspections'
+        heading_ar: 'الفحوصات'
+        discussion: 'Two waterproofing tests on the basement failed at construction joints.'
+        discussion_ar: 'فشل اختباران للعزل المائي في القبو عند فواصل الصب.'
+        decision: 'Joints are repaired and tested again before backfilling.'
+        decision_ar: 'تعالج الفواصل ويعاد الاختبار قبل الردم.'
+  - id: 'min-007'
+    meeting: 'mtg-007'
+    place: 'Site meeting room'
+    place_ar: 'غرفة اجتماعات الموقع'
+    items:
+      - heading: 'MEP first fix'
+        heading_ar: 'التمديدات الأولية للخدمات'
+        discussion: 'Corridor ductwork conflicts with the ceiling level on level 7.'
+        discussion_ar: 'يتعارض مجرى الهواء في ممر الطابق 7 مع منسوب السقف.'
+        decision: 'A coordination drawing is issued before the ceiling grid starts.'
+        decision_ar: 'يصدر رسم تنسيق قبل بدء هيكل السقف.'
+      - heading: 'Facade'
+        heading_ar: 'الواجهة'
+        discussion: 'The first facade units are due in four weeks. Scaffold handover is booked.'
+        discussion_ar: 'أولى وحدات الواجهة متوقعة خلال أربعة أسابيع وحجز تسليم السقالة.'
+        decision: null
+        decision_ar: null
+  - id: 'min-008'
+    meeting: 'mtg-008'
+    place: 'Site meeting room'
+    place_ar: 'غرفة اجتماعات الموقع'
+    items:
+      - heading: 'Safety on site'
+        heading_ar: 'السلامة في الموقع'
+        discussion: 'No lost time injury this month. Toolbox talks are recorded.'
+        discussion_ar: 'لا إصابات مضيعة للوقت هذا الشهر وسجلت اجتماعات السلامة.'
+        decision: null
+        decision_ar: null
+      - heading: 'Programme'
+        heading_ar: 'البرنامج الزمني'
+        discussion: 'Facade is eight days behind the baseline.'
+        discussion_ar: 'الواجهة متأخرة ثمانية أيام عن الخطة.'
+        decision: 'The contractor issues a recovery plan.'
+        decision_ar: 'يصدر المقاول خطة تعويض.'
+      - heading: 'Submittals'
+        heading_ar: 'المستندات المقدمة'
+        discussion: 'The alternative waterproofing membrane was rejected.'
+        discussion_ar: 'رفض مستند غشاء العزل البديل.'
+        decision: 'The specified membrane is used.'
+        decision_ar: 'يعتمد الغشاء المحدد في المواصفات.'
+  - id: 'min-009'
+    meeting: 'mtg-009'
+    place: 'Site meeting room'
+    place_ar: 'غرفة اجتماعات الموقع'
+    items:
+      - heading: 'Topping out'
+        heading_ar: 'اكتمال الهيكل'
+        discussion: 'The tower frame reached the roof level two days later than the forecast allowed for.'
+        discussion_ar: 'وصل هيكل البرج إلى منسوب السطح متأخرا يومين عن المتوقع.'
+        decision: 'The milestone is recorded as achieved.'
+        decision_ar: 'يسجل الإنجاز كمتحقق.'
+      - heading: 'Roof plant'
+        heading_ar: 'معدات السطح'
+        discussion: 'The selected chiller is heavier than the design load.'
+        discussion_ar: 'المبرد المختار أثقل من حمل التصميم.'
+        decision: 'A spreader plinth is designed by the structural engineer.'
+        decision_ar: 'يصمم المهندس الإنشائي قاعدة موزعة.'
+      - heading: 'Client items'
+        heading_ar: 'بنود المالك'
+        discussion: 'Apartment door hardware finish still needs a choice.'
+        discussion_ar: 'تشطيب إكسسوارات أبواب الشقق بانتظار الاختيار.'
+        decision: null
+        decision_ar: null
+  - id: 'min-010'
+    meeting: 'mtg-010'
+    place: 'Site meeting room'
+    place_ar: 'غرفة اجتماعات الموقع'
+    items:
+      - heading: 'Platform and records'
+        heading_ar: 'المنصة والسجلات'
+        discussion: 'From today the site records are kept in the project platform.'
+        discussion_ar: 'من اليوم تحفظ سجلات الموقع في منصة المشروع.'
+        decision: 'Every submittal, inspection and request is raised there.'
+        decision_ar: 'تقدم فيها كل المستندات والفحوصات والطلبات.'
+      - heading: 'Blockwork'
+        heading_ar: 'أعمال الطابوق'
+        discussion: 'Levels 2 to 6 are complete. Levels 7 to 9 are in hand.'
+        discussion_ar: 'اكتملت الطوابق 2 إلى 6 والعمل جار في 7 إلى 9.'
+        decision: null
+        decision_ar: null
+      - heading: 'Finishes samples'
+        heading_ar: 'عينات التشطيبات'
+        discussion: 'Sanitary ware and stone samples were shown on site.'
+        discussion_ar: 'عرضت عينات الأدوات الصحية والحجر في الموقع.'
+        decision: 'The client side chooses within two weeks.'
+        decision_ar: 'يختار المالك خلال أسبوعين.'
+  - id: 'min-011'
+    meeting: 'mtg-011'
+    place: 'Site meeting room'
+    place_ar: 'غرفة اجتماعات الموقع'
+    items:
+      - heading: 'MEP first fix'
+        heading_ar: 'التمديدات الأولية للخدمات'
+        discussion: 'Fire damper access panel positions were agreed.'
+        discussion_ar: 'تم الاتفاق على مواقع فتحات مخمدات الحريق.'
+        decision: 'Panels follow the answer to the RFI.'
+        decision_ar: 'تنفذ الفتحات حسب الرد على طلب المعلومات.'
+      - heading: 'Ceilings'
+        heading_ar: 'الأسقف'
+        discussion: 'Ceiling grid cannot start until the void inspection passes.'
+        discussion_ar: 'لا يبدأ هيكل السقف قبل اجتياز فحص الفراغ.'
+        decision: null
+        decision_ar: null
+      - heading: 'Deliveries'
+        heading_ar: 'التوريدات'
+        discussion: 'Curtain wall brackets batch 1 arrived complete.'
+        discussion_ar: 'وصلت دفعة الكتائف الأولى كاملة.'
+        decision: null
+        decision_ar: null
+  - id: 'min-012'
+    meeting: 'mtg-012'
+    place: 'Site meeting room'
+    place_ar: 'غرفة اجتماعات الموقع'
+    items:
+      - heading: 'Safety on site'
+        heading_ar: 'السلامة في الموقع'
+        discussion: 'Scaffold tags were missing on the north face.'
+        discussion_ar: 'غابت بطاقات الفحص على سقالة الواجهة الشمالية.'
+        decision: 'No work on an untagged scaffold.'
+        decision_ar: 'لا عمل على سقالة بلا بطاقة فحص.'
+      - heading: 'Facade'
+        heading_ar: 'الواجهة'
+        discussion: 'The facade is behind the baseline. The embed tolerance is being checked.'
+        discussion_ar: 'الواجهة متأخرة عن الخطة وجار فحص تفاوت التثبيت.'
+        decision: null
+        decision_ar: null
+      - heading: 'CCTV'
+        heading_ar: 'كاميرات المراقبة'
+        discussion: 'The CCTV material submittal will depend on the ceiling level.'
+        discussion_ar: 'اعتماد مستند الكاميرات مرتبط بمنسوب السقف.'
+        decision: null
+        decision_ar: null
+  - id: 'min-013'
+    meeting: 'mtg-013'
+    place: 'Site meeting room'
+    place_ar: 'غرفة اجتماعات الموقع'
+    items:
+      - heading: 'Facade recovery'
+        heading_ar: 'تعويض تأخر الواجهة'
+        discussion: 'The planner showed the recovery sequence for the north and east faces.'
+        discussion_ar: 'عرض المخطط تسلسل التعويض للواجهتين الشمالية والشرقية.'
+        decision: 'The revised facade programme is issued this week.'
+        decision_ar: 'يصدر برنامج الواجهة المعدل هذا الأسبوع.'
+      - heading: 'Open requests'
+        heading_ar: 'الطلبات المفتوحة'
+        discussion: 'The civil defence panel location answer was received.'
+        discussion_ar: 'ورد الرد على موقع لوحة الدفاع المدني.'
+        decision: null
+        decision_ar: null
+      - heading: 'Inspections'
+        heading_ar: 'الفحوصات'
+        discussion: 'Level 9 wet area waterproofing failed and is being repaired.'
+        discussion_ar: 'فشل عزل المناطق الرطبة في الطابق 9 ويجري إصلاحه.'
+        decision: 'The area is tested again after repair.'
+        decision_ar: 'يعاد اختبار المنطقة بعد الإصلاح.'
+  - id: 'min-014'
+    meeting: 'mtg-014'
+    place: 'Site meeting room'
+    place_ar: 'غرفة اجتماعات الموقع'
+    items:
+      - heading: 'Corridor ceiling conflict'
+        heading_ar: 'تعارض سقف الممر'
+        discussion: 'The duct in the L7 corridor is below the ceiling level. The request for information is overdue.'
+        discussion_ar: 'مجرى الممر في الطابق 7 أخفض من السقف وطلب المعلومات متأخر الرد.'
+        decision: 'The consultant answers this week. Ceiling work on L7 waits.'
+        decision_ar: 'يرد الاستشاري هذا الأسبوع ويتوقف العمل في سقف الطابق 7.'
+      - heading: 'Deliveries'
+        heading_ar: 'التوريدات'
+        discussion: 'The ELV conduit is late. The door frames delivery was rejected.'
+        discussion_ar: 'تأخرت مواسير التيار الخفيف ورفضت دفعة حلوق الأبواب.'
+        decision: 'The storekeeper chases the supplier and re-orders the frames.'
+        decision_ar: 'يتابع أمين المخزن المورد ويعيد طلب الحلوق.'
+      - heading: 'Building enclosure'
+        heading_ar: 'إغلاق الواجهة'
+        discussion: 'The enclosure milestone is forecast twenty days late.'
+        discussion_ar: 'من المتوقع تأخر إغلاق الواجهة عشرين يوما.'
+        decision: 'A recovery plan is updated by the planner.'
+        decision_ar: 'يحدث المخطط خطة التعويض.'
+# Letters and notices between the parties. A letter is read by its sender, addressee and copied companies only. No money.
+provisional_letters:
+  - id: 'ltr-001'
+    ref: 'LTR-LH-0001'
+    kind: 'notice'
+    from_company: 'dev-cedar-plateau'
+    to_company: 'gc-ironbark'
+    cc_companies: ['pmc-northgate']
+    sent_day: -372
+    reply_due_day: null
+    replied_day: null
+    subject: 'Notice to commence the main works'
+    subject_ar: 'إشعار مباشرة الأعمال الرئيسية'
+    body: 'The main works may start from the date of this notice. The baseline programme is due within 28 days.'
+    body_ar: 'يمكن مباشرة الأعمال الرئيسية من تاريخ هذا الإشعار، ويقدم البرنامج الزمني الأساسي خلال 28 يوما.'
+    related: null
+  - id: 'ltr-002'
+    ref: 'LTR-LH-0002'
+    kind: 'letter'
+    from_company: 'gc-ironbark'
+    to_company: 'sup-keystone'
+    cc_companies: ['dev-cedar-plateau']
+    sent_day: -346
+    reply_due_day: -332
+    replied_day: -335
+    subject: 'Submission of the baseline programme'
+    subject_ar: 'تقديم البرنامج الزمني الأساسي'
+    body: 'We submit the baseline programme for your review and comment.'
+    body_ar: 'نقدم البرنامج الزمني الأساسي لمراجعتكم وملاحظاتكم.'
+    related: 'documents:doc-prog-baseline'
+  - id: 'ltr-003'
+    ref: 'LTR-LH-0003'
+    kind: 'letter'
+    from_company: 'lead-alder-finch'
+    to_company: 'gc-ironbark'
+    cc_companies: ['dev-cedar-plateau', 'pmc-northgate']
+    sent_day: -300
+    reply_due_day: null
+    replied_day: null
+    subject: 'Issue of the curtain walling and ceiling specifications'
+    subject_ar: 'إصدار مواصفات الحائط الستائري والأسقف'
+    body: 'Specification sections for curtain walling and acoustic ceilings are issued for construction.'
+    body_ar: 'تصدر أقسام مواصفات الحائط الستائري والأسقف الصوتية للتنفيذ.'
+    related: 'documents:doc-spec-084400'
+  - id: 'ltr-004'
+    ref: 'LTR-LH-0004'
+    kind: 'notice'
+    from_company: 'gc-ironbark'
+    to_company: 'sup-keystone'
+    cc_companies: ['dev-cedar-plateau']
+    sent_day: -214
+    reply_due_day: -200
+    replied_day: -204
+    subject: 'Notice of delay risk: podium slab penetrations'
+    subject_ar: 'إشعار بخطر تأخير: فتحات بلاطة المنصة'
+    body: 'Sleeve information is not complete and may delay the podium slab pour.'
+    body_ar: 'معلومات الأكمام غير مكتملة وقد تؤخر صب بلاطة المنصة.'
+    related: 'rfis:rfi-004'
+  - id: 'ltr-005'
+    ref: 'LTR-LH-0005'
+    kind: 'letter'
+    from_company: 'dev-cedar-plateau'
+    to_company: 'gc-ironbark'
+    cc_companies: ['pmc-northgate']
+    sent_day: -150
+    reply_due_day: null
+    replied_day: null
+    subject: 'Developer representative and site access'
+    subject_ar: 'ممثل المالك ودخول الموقع'
+    body: 'Our representative will attend the weekly meeting. Please arrange a site pass.'
+    body_ar: 'سيحضر ممثلنا الاجتماع الأسبوعي. يرجى ترتيب تصريح الدخول.'
+    related: null
+  - id: 'ltr-006'
+    ref: 'LTR-LH-0006'
+    kind: 'letter'
+    from_company: 'mep-palmcool'
+    to_company: 'mepc-cobalt-grove'
+    cc_companies: ['gc-ironbark']
+    sent_day: -96
+    reply_due_day: -89
+    replied_day: -91
+    subject: 'Request for early release of the riser drawings'
+    subject_ar: 'طلب الإفراج المبكر عن رسومات المناور'
+    body: 'Riser drawings are needed to order the busbar lengths.'
+    body_ar: 'رسومات المناور مطلوبة لطلب أطوال القضبان الناقلة.'
+    related: null
+  - id: 'ltr-007'
+    ref: 'LTR-LH-0007'
+    kind: 'notice'
+    from_company: 'gc-ironbark'
+    to_company: 'sup-keystone'
+    cc_companies: ['dev-cedar-plateau', 'pmc-northgate']
+    sent_day: -58
+    reply_due_day: -44
+    replied_day: -47
+    subject: 'Notice of delay: facade bracket drawings'
+    subject_ar: 'إشعار تأخير: رسومات كتائف الواجهة'
+    body: 'The review of the bracket drawings has passed the agreed period. We record the effect on the facade start.'
+    body_ar: 'تجاوزت مراجعة رسومات الكتائف المدة المتفق عليها، ونسجل أثرها على بدء الواجهة.'
+    related: 'submittals:sub-008'
+  - id: 'ltr-008'
+    ref: 'LTR-LH-0008'
+    kind: 'letter'
+    from_company: 'sup-keystone'
+    to_company: 'gc-ironbark'
+    cc_companies: ['dev-cedar-plateau']
+    sent_day: -44
+    reply_due_day: -37
+    replied_day: -38
+    subject: 'Response to the notice of delay on the facade'
+    subject_ar: 'الرد على إشعار تأخير الواجهة'
+    body: 'The comments were returned within the programme float. Please submit a recovery sequence.'
+    body_ar: 'أعيدت الملاحظات ضمن السماحية الزمنية. يرجى تقديم تسلسل تعويض.'
+    related: 'submittals:sub-008'
+  - id: 'ltr-009'
+    ref: 'LTR-LH-0009'
+    kind: 'letter'
+    from_company: 'pmc-northgate'
+    to_company: 'gc-ironbark'
+    cc_companies: ['dev-cedar-plateau']
+    sent_day: -33
+    reply_due_day: -26
+    replied_day: -27
+    subject: 'Request for a facade recovery programme'
+    subject_ar: 'طلب برنامج تعويض للواجهة'
+    body: 'Submit a recovery programme for the building enclosure with weekly quantities.'
+    body_ar: 'يقدم برنامج تعويض لإغلاق الواجهة بكميات أسبوعية.'
+    related: null
+  - id: 'ltr-010'
+    ref: 'LTR-LH-0010'
+    kind: 'letter'
+    from_company: 'dev-cedar-plateau'
+    to_company: 'lead-alder-finch'
+    cc_companies: ['pmc-northgate']
+    sent_day: -29
+    reply_due_day: -15
+    replied_day: -18
+    subject: 'Lobby floor finish: interest in natural stone'
+    subject_ar: 'تشطيب أرضية الردهة: الرغبة في الحجر الطبيعي'
+    body: 'Please advise on the design effect of natural stone in the main lobby.'
+    body_ar: 'يرجى الإفادة بأثر استعمال الحجر الطبيعي في الردهة الرئيسية على التصميم.'
+    related: null
+  - id: 'ltr-011'
+    ref: 'LTR-LH-0011'
+    kind: 'notice'
+    from_company: 'sup-keystone'
+    to_company: 'gc-ironbark'
+    cc_companies: ['dev-cedar-plateau', 'pmc-northgate']
+    sent_day: -24
+    reply_due_day: -17
+    replied_day: -19
+    subject: 'Safety notice: scaffold inspection tags'
+    subject_ar: 'إشعار سلامة: بطاقات فحص السقالة'
+    body: 'Tags were missing on the north face scaffold. Work stops until the scaffold is inspected.'
+    body_ar: 'غابت البطاقات على سقالة الواجهة الشمالية. يتوقف العمل حتى فحصها.'
+    related: null
+  - id: 'ltr-012'
+    ref: 'LTR-LH-0012'
+    kind: 'letter'
+    from_company: 'gc-ironbark'
+    to_company: 'lead-alder-finch'
+    cc_companies: ['sup-keystone', 'dev-cedar-plateau']
+    sent_day: -19
+    reply_due_day: -12
+    replied_day: -13
+    subject: 'Door hardware finish decision required'
+    subject_ar: 'مطلوب قرار تشطيب إكسسوارات الأبواب'
+    body: 'The hardware order has a long lead time. Please obtain the client choice.'
+    body_ar: 'طلب الإكسسوارات يحتاج مدة توريد طويلة. يرجى تحصيل اختيار المالك.'
+    related: 'submittals:sub-006'
+  - id: 'ltr-013'
+    ref: 'LTR-LH-0013'
+    kind: 'letter'
+    from_company: 'lead-alder-finch'
+    to_company: 'dev-cedar-plateau'
+    cc_companies: ['pmc-northgate']
+    sent_day: -18
+    reply_due_day: -4
+    replied_day: null
+    subject: 'Door hardware finish: our recommendation'
+    subject_ar: 'تشطيب إكسسوارات الأبواب: توصيتنا'
+    body: 'We recommend brushed stainless steel. A choice is needed to protect the joinery start.'
+    body_ar: 'نوصي بالفولاذ المقاوم للصدأ المصقول. يلزم الاختيار لحماية بدء أعمال النجارة.'
+    related: 'submittals:sub-006'
+  - id: 'ltr-014'
+    ref: 'LTR-LH-0014'
+    kind: 'notice'
+    from_company: 'mep-palmcool'
+    to_company: 'lead-alder-finch'
+    cc_companies: ['gc-ironbark', 'mepc-cobalt-grove']
+    sent_day: -12
+    reply_due_day: -5
+    replied_day: null
+    subject: 'Notice of effect on time: corridor ceiling conflict'
+    subject_ar: 'إشعار أثر زمني: تعارض سقف الممر'
+    body: 'The duct conflict on level 7 holds the ceiling and the CCTV installation.'
+    body_ar: 'تعارض المجرى في الطابق 7 يوقف السقف وتركيب الكاميرات.'
+    related: 'rfis:rfi-001'
+  - id: 'ltr-015'
+    ref: 'LTR-LH-0015'
+    kind: 'notice'
+    from_company: 'gc-ironbark'
+    to_company: 'sup-keystone'
+    cc_companies: ['dev-cedar-plateau', 'pmc-northgate']
+    sent_day: -9
+    reply_due_day: 5
+    replied_day: null
+    subject: 'Notice of delay: CCTV conduit supply'
+    subject_ar: 'إشعار تأخير: توريد مواسير المراقبة'
+    body: 'The conduit delivery is late. Cable pulling on level 7 may move.'
+    body_ar: 'تأخر توريد المواسير وقد يتأجل سحب الكابلات في الطابق 7.'
+    related: 'deliveries:dl-002'
+  - id: 'ltr-016'
+    ref: 'LTR-LH-0016'
+    kind: 'letter'
+    from_company: 'sup-keystone'
+    to_company: 'gc-ironbark'
+    cc_companies: ['dev-cedar-plateau']
+    sent_day: -7
+    reply_due_day: 3
+    replied_day: null
+    subject: 'Waterproofing test failure on level 9'
+    subject_ar: 'فشل اختبار العزل في الطابق 9'
+    body: 'Submit the repair method and a date for the repeat test.'
+    body_ar: 'قدموا طريقة الإصلاح وموعد إعادة الاختبار.'
+    related: 'inspections:wir-203'
+  - id: 'ltr-017'
+    ref: 'LTR-LH-0017'
+    kind: 'letter'
+    from_company: 'lead-alder-finch'
+    to_company: 'gc-ironbark'
+    cc_companies: ['dev-cedar-plateau', 'pmc-northgate']
+    sent_day: -6
+    reply_due_day: 8
+    replied_day: null
+    subject: 'Revision of the toilet core shop drawing'
+    subject_ar: 'مراجعة رسم تنفيذ دورة المياه'
+    body: 'Our review is under way. The accessible toilet door needs checking against the plan.'
+    body_ar: 'مراجعتنا جارية. يلزم التحقق من باب دورة مياه ذوي الإعاقة مقابل المخطط.'
+    related: 'submittals:sub-016'
+  - id: 'ltr-018'
+    ref: 'LTR-LH-0018'
+    kind: 'letter'
+    from_company: 'gc-ironbark'
+    to_company: 'dev-cedar-plateau'
+    cc_companies: ['pmc-northgate']
+    sent_day: -4
+    reply_due_day: 10
+    replied_day: null
+    subject: 'Programme of the facade recovery'
+    subject_ar: 'برنامج تعويض الواجهة'
+    body: 'We submit the recovery sequence for the north and east faces for your information.'
+    body_ar: 'نقدم تسلسل التعويض للواجهتين الشمالية والشرقية للعلم.'
+    related: 'milestones:ms-enclosure'
+  - id: 'ltr-019'
+    ref: 'LTR-LH-0019'
+    kind: 'letter'
+    from_company: 'pmc-northgate'
+    to_company: 'gc-ironbark'
+    cc_companies: ['dev-cedar-plateau']
+    sent_day: -2
+    reply_due_day: 5
+    replied_day: null
+    subject: 'Weekly reporting format from next month'
+    subject_ar: 'صيغة التقرير الأسبوعي من الشهر القادم'
+    body: 'Include manpower by trade, deliveries and open inspections in the weekly report.'
+    body_ar: 'يتضمن التقرير الأسبوعي العمالة حسب المهنة والتوريدات والفحوصات المفتوحة.'
+    related: null
+  - id: 'ltr-020'
+    ref: 'LTR-LH-0020'
+    kind: 'notice'
+    from_company: 'dev-cedar-plateau'
+    to_company: 'gc-ironbark'
+    cc_companies: ['pmc-northgate']
+    sent_day: -1
+    reply_due_day: 13
+    replied_day: null
+    subject: 'Notice of site visit by the client board'
+    subject_ar: 'إشعار زيارة مجلس إدارة المالك'
+    body: 'The board will visit the site. Please prepare safe access to level 5.'
+    body_ar: 'سيزور مجلس الإدارة الموقع. يرجى تجهيز دخول آمن للطابق 5.'
+    related: null
+# Testing and commissioning by system. Invented results, nothing is certified.
+provisional_commissioning:
+  - id: 'cx-001'
+    system: 'electrical_boards'
+    name: 'Electrical distribution and panels'
+    name_ar: 'التوزيع الكهربائي واللوحات'
+    company: 'mep-palmcool'
+    closeout_item: 'clo-020'
+    tests:
+      - name: 'Insulation resistance of feeders'
+        name_ar: 'مقاومة العزل للمغذيات'
+        status: 'passed'
+        day: -20
+      - name: 'Main LV panel functional test'
+        name_ar: 'اختبار لوحة التوزيع الرئيسية'
+        status: 'planned'
+        day: 180
+      - name: 'Earthing and bonding continuity'
+        name_ar: 'استمرارية التأريض والربط'
+        status: 'in_progress'
+        day: 20
+  - id: 'cx-002'
+    system: 'plumbing'
+    name: 'Domestic water and drainage'
+    name_ar: 'المياه والصرف'
+    company: 'mep-palmcool'
+    closeout_item: 'clo-019'
+    tests:
+      - name: 'Drainage water test, L2 to L5'
+        name_ar: 'اختبار الصرف بالماء للطوابق 2 إلى 5'
+        status: 'passed'
+        day: -35
+      - name: 'Pressure test of water risers'
+        name_ar: 'اختبار ضغط أعمدة المياه'
+        status: 'failed'
+        day: -6
+      - name: 'Booster pump set run test'
+        name_ar: 'اختبار تشغيل مضخات الضغط'
+        status: 'planned'
+        day: 200
+  - id: 'cx-003'
+    system: 'hvac'
+    name: 'Chilled water and ventilation'
+    name_ar: 'المياه المبردة والتهوية'
+    company: 'dom-quillon-hvac'
+    closeout_item: 'clo-028'
+    tests:
+      - name: 'Chilled water pipe pressure test'
+        name_ar: 'اختبار ضغط أنابيب المياه المبردة'
+        status: 'planned'
+        day: 60
+      - name: 'Duct leakage test, corridors'
+        name_ar: 'اختبار تسرب مجاري الممرات'
+        status: 'planned'
+        day: 90
+      - name: 'Air balancing'
+        name_ar: 'موازنة الهواء'
+        status: 'planned'
+        day: 230
+  - id: 'cx-004'
+    system: 'fire'
+    name: 'Fire alarm and sprinklers'
+    name_ar: 'إنذار الحريق والمرشات'
+    company: 'mep-palmcool'
+    closeout_item: 'clo-021'
+    tests:
+      - name: 'Sprinkler pipe hydrostatic test, L2'
+        name_ar: 'اختبار ضغط أنابيب المرشات للطابق 2'
+        status: 'passed'
+        day: -12
+      - name: 'Fire alarm loop continuity'
+        name_ar: 'استمرارية حلقات الإنذار'
+        status: 'planned'
+        day: 170
+      - name: 'Cause and effect test'
+        name_ar: 'اختبار السبب والنتيجة'
+        status: 'planned'
+        day: 240
+  - id: 'cx-005'
+    system: 'lifts'
+    name: 'Passenger lifts'
+    name_ar: 'المصاعد'
+    company: 'nsc-skyhollow-lifts'
+    closeout_item: 'clo-035'
+    tests:
+      - name: 'Shaft plumb and dimensional check'
+        name_ar: 'فحص استقامة وأبعاد البئر'
+        status: 'passed'
+        day: -18
+      - name: 'Load and safety gear test'
+        name_ar: 'اختبار الحمولة وأجهزة السلامة'
+        status: 'planned'
+        day: 250
+  - id: 'cx-006'
+    system: 'cctv_security'
+    name: 'CCTV and access control'
+    name_ar: 'كاميرات المراقبة والدخول'
+    company: 'nsc-sentinel-vision'
+    closeout_item: null
+    tests:
+      - name: 'Camera view verification'
+        name_ar: 'التحقق من مجال رؤية الكاميرات'
+        status: 'planned'
+        day: 220
+      - name: 'Recorder retention test'
+        name_ar: 'اختبار مدة حفظ المسجلات'
+        status: 'planned'
+        day: 225
+  - id: 'cx-007'
+    system: 'waterproofing'
+    name: 'Waterproofing and flood tests'
+    name_ar: 'العزل المائي واختبارات الغمر'
+    company: 'dom-tidemark-wp'
+    closeout_item: null
+    tests:
+      - name: 'Wet area flood test, L9'
+        name_ar: 'اختبار غمر المناطق الرطبة للطابق 9'
+        status: 'failed'
+        day: -5
+      - name: 'Wet area flood test, L5 to L8'
+        name_ar: 'اختبار غمر الطوابق 5 إلى 8'
+        status: 'passed'
+        day: -28
+      - name: 'Roof flood test'
+        name_ar: 'اختبار غمر السطح'
+        status: 'planned'
+        day: 45
+# Follow-up of the actions of the weekly meetings (owner instruction of 23 December). A check day is the first
+# Tuesday after the meeting (check: tuesday) or the clone day (check: today). Event days are a base plus days.
+provisional_action_follow_up:
+  - id: 'afu-201'
+    code: 'ACT-LH-201'
+    meeting: 'mtg-014'
+    item: 1
+    group: 'contractor'
+    owner: 'u-moussa'
+    checker: 'u-ibrahim'
+    title: 'Send the new delivery date for the ELV conduit'
+    title_ar: 'إرسال موعد التوريد الجديد لمواسير التيار الخفيف'
+    check: 'tuesday'
+    due_base: 't'
+    due_plus: 4
+    new_due_plus: null
+    events:
+      - {kind: 'said', by: 'u-ibrahim', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+  - id: 'afu-202'
+    code: 'ACT-LH-202'
+    meeting: 'mtg-014'
+    item: 0
+    group: 'contractor'
+    owner: 'u-dina'
+    checker: 'u-ibrahim'
+    title: 'Show the repair of the level 9 wet area waterproofing'
+    title_ar: 'عرض إصلاح عزل المناطق الرطبة في الطابق 9'
+    check: 'today'
+    due_base: 't'
+    due_plus: 0
+    new_due_plus: null
+    events:
+      - {kind: 'said', by: 'u-ibrahim', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+  - id: 'afu-203'
+    code: 'ACT-LH-203'
+    meeting: 'mtg-012'
+    item: 1
+    group: 'contractor'
+    owner: 'u-dina'
+    checker: 'u-ibrahim'
+    title: 'Report the facade embed survey for L3 to L6'
+    title_ar: 'تقديم تقرير مسح تثبيتات الواجهة من الطابق 3 إلى 6'
+    check: 'tuesday'
+    due_base: 'm'
+    due_plus: 5
+    new_due_plus: null
+    events:
+      - {kind: 'said', by: 'u-ibrahim', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+  - id: 'afu-204'
+    code: 'ACT-LH-204'
+    meeting: 'mtg-013'
+    item: 0
+    group: 'contractor'
+    owner: 'u-omar'
+    checker: 'u-ibrahim'
+    title: 'Issue the weekly quantities of the facade recovery'
+    title_ar: 'إصدار كميات تعويض الواجهة الأسبوعية'
+    check: 'tuesday'
+    due_base: 'm'
+    due_plus: 5
+    new_due_plus: null
+    events:
+      - {kind: 'said', by: 'u-ibrahim', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'not_done', by: 'u-ibrahim', base: 'c', plus: 0, note: 'Not finished at the check. Quantities still missing.', note_ar: 'لم يكتمل عند الفحص وما زالت الكميات ناقصة.', picture: null}
+  - id: 'afu-205'
+    code: 'ACT-LH-205'
+    meeting: 'mtg-013'
+    item: 2
+    group: 'contractor'
+    owner: 'u-faris'
+    checker: 'u-ibrahim'
+    title: 'Submit the lifting plan for the next three facade loads'
+    title_ar: 'تقديم خطة رفع الحمولات الثلاث القادمة للواجهة'
+    check: 'tuesday'
+    due_base: 'm'
+    due_plus: 5
+    new_due_plus: null
+    events:
+      - {kind: 'said', by: 'u-ibrahim', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'not_done', by: 'u-ibrahim', base: 'c', plus: 0, note: 'Checked, not finished yet.', note_ar: 'تم الفحص ولم ينته بعد.', picture: null}
+      - {kind: 'flagged', by: 'u-ibrahim', base: 'c', plus: 0, note: 'Flagged: the next delivery cannot be booked without it.', note_ar: 'تم التعليم: لا يمكن حجز التوريد التالي بدونه.', picture: null}
+  - id: 'afu-206'
+    code: 'ACT-LH-206'
+    meeting: 'mtg-013'
+    item: 1
+    group: 'contractor'
+    owner: 'u-reema'
+    checker: 'u-ibrahim'
+    title: 'Mark the fire damper access panels on the coordination drawing'
+    title_ar: 'تحديد فتحات مخمدات الحريق على رسم التنسيق'
+    check: 'tuesday'
+    due_base: 'm'
+    due_plus: 5
+    new_due_plus: 6
+    events:
+      - {kind: 'said', by: 'u-ibrahim', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'not_done', by: 'u-ibrahim', base: 'c', plus: 0, note: 'Checked, not finished yet.', note_ar: 'تم الفحص ولم ينته بعد.', picture: null}
+      - {kind: 'new_date', by: 'u-ibrahim', base: 'c', plus: 0, note: 'A new date was agreed at the check.', note_ar: 'اتفق على موعد جديد عند الفحص.', picture: null}
+  - id: 'afu-207'
+    code: 'ACT-LH-207'
+    meeting: 'mtg-013'
+    item: 2
+    group: 'contractor'
+    owner: 'u-tomas'
+    checker: 'u-ibrahim'
+    title: 'Clear the stored material from the level 7 corridor'
+    title_ar: 'إخلاء المواد المخزنة من ممر الطابق 7'
+    check: 'tuesday'
+    due_base: 'm'
+    due_plus: 6
+    new_due_plus: null
+    events:
+      - {kind: 'said', by: 'u-ibrahim', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'done', by: 'u-tomas', base: 'c', plus: 0, note: 'Done on site. The picture shows the finished work.', note_ar: 'أنجز في الموقع وتبين الصورة العمل المنتهي.', picture: 'site'}
+  - id: 'afu-208'
+    code: 'ACT-LH-208'
+    meeting: 'mtg-012'
+    item: 0
+    group: 'contractor'
+    owner: 'u-dina'
+    checker: 'u-ibrahim'
+    title: 'Fit inspection tags on the north face scaffold'
+    title_ar: 'تثبيت بطاقات الفحص على سقالة الواجهة الشمالية'
+    check: 'tuesday'
+    due_base: 'm'
+    due_plus: 5
+    new_due_plus: null
+    events:
+      - {kind: 'said', by: 'u-ibrahim', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'done', by: 'u-dina', base: 'c', plus: -1, note: 'Done on site. The picture shows the finished work.', note_ar: 'أنجز في الموقع وتبين الصورة العمل المنتهي.', picture: 'site'}
+      - {kind: 'accepted', by: 'u-ibrahim', base: 'c', plus: 0, note: 'Checked and accepted.', note_ar: 'تم الفحص والقبول.', picture: null}
+  - id: 'afu-209'
+    code: 'ACT-LH-209'
+    meeting: 'mtg-014'
+    item: 0
+    group: 'consultant'
+    owner: 'u-anouk'
+    checker: 'u-nadia'
+    title: 'Answer the ceiling height request for level 7'
+    title_ar: 'الرد على طلب ارتفاع سقف الطابق 7'
+    check: 'tuesday'
+    due_base: 't'
+    due_plus: 4
+    new_due_plus: null
+    events:
+      - {kind: 'said', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+  - id: 'afu-210'
+    code: 'ACT-LH-210'
+    meeting: 'mtg-014'
+    item: 1
+    group: 'consultant'
+    owner: 'u-salma'
+    checker: 'u-nadia'
+    title: 'Confirm the slot for the conduit material inspection'
+    title_ar: 'تأكيد موعد فحص مادة المواسير'
+    check: 'today'
+    due_base: 't'
+    due_plus: 0
+    new_due_plus: null
+    events:
+      - {kind: 'said', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+  - id: 'afu-211'
+    code: 'ACT-LH-211'
+    meeting: 'mtg-012'
+    item: 2
+    group: 'consultant'
+    owner: 'u-anouk'
+    checker: 'u-nadia'
+    title: 'Confirm the CCTV camera heights against the ceiling drawing'
+    title_ar: 'تأكيد ارتفاع الكاميرات مقابل رسم السقف'
+    check: 'tuesday'
+    due_base: 'm'
+    due_plus: 5
+    new_due_plus: null
+    events:
+      - {kind: 'said', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+  - id: 'afu-212'
+    code: 'ACT-LH-212'
+    meeting: 'mtg-013'
+    item: 2
+    group: 'consultant'
+    owner: 'u-ibrahim'
+    checker: 'u-nadia'
+    title: 'Record the comments of the level 9 waterproofing inspection'
+    title_ar: 'تسجيل ملاحظات فحص العزل للطابق 9'
+    check: 'tuesday'
+    due_base: 'm'
+    due_plus: 5
+    new_due_plus: null
+    events:
+      - {kind: 'said', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'not_done', by: 'u-nadia', base: 'c', plus: 0, note: 'Not finished at the check. Quantities still missing.', note_ar: 'لم يكتمل عند الفحص وما زالت الكميات ناقصة.', picture: null}
+  - id: 'afu-213'
+    code: 'ACT-LH-213'
+    meeting: 'mtg-013'
+    item: 0
+    group: 'consultant'
+    owner: 'u-yusuf'
+    checker: 'u-nadia'
+    title: 'Return the facade recovery programme with comments'
+    title_ar: 'إعادة برنامج تعويض الواجهة مع الملاحظات'
+    check: 'tuesday'
+    due_base: 'm'
+    due_plus: 5
+    new_due_plus: null
+    events:
+      - {kind: 'said', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'not_done', by: 'u-nadia', base: 'c', plus: 0, note: 'Checked, not finished yet.', note_ar: 'تم الفحص ولم ينته بعد.', picture: null}
+      - {kind: 'flagged', by: 'u-nadia', base: 'c', plus: 0, note: 'Flagged: the next delivery cannot be booked without it.', note_ar: 'تم التعليم: لا يمكن حجز التوريد التالي بدونه.', picture: null}
+  - id: 'afu-214'
+    code: 'ACT-LH-214'
+    meeting: 'mtg-013'
+    item: 1
+    group: 'consultant'
+    owner: 'u-anouk'
+    checker: 'u-nadia'
+    title: 'Issue the sketch for the riser fire stopping'
+    title_ar: 'إصدار رسم توضيحي لعزل المناور ضد الحريق'
+    check: 'tuesday'
+    due_base: 'm'
+    due_plus: 5
+    new_due_plus: 6
+    events:
+      - {kind: 'said', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'not_done', by: 'u-nadia', base: 'c', plus: 0, note: 'Checked, not finished yet.', note_ar: 'تم الفحص ولم ينته بعد.', picture: null}
+      - {kind: 'new_date', by: 'u-nadia', base: 'c', plus: 0, note: 'A new date was agreed at the check.', note_ar: 'اتفق على موعد جديد عند الفحص.', picture: null}
+  - id: 'afu-215'
+    code: 'ACT-LH-215'
+    meeting: 'mtg-013'
+    item: 1
+    group: 'consultant'
+    owner: 'u-yusuf'
+    checker: 'u-nadia'
+    title: 'Send the revised ceiling plan to the contractors'
+    title_ar: 'إرسال مخطط السقف المعدل إلى المقاولين'
+    check: 'tuesday'
+    due_base: 'm'
+    due_plus: 6
+    new_due_plus: null
+    events:
+      - {kind: 'said', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'done', by: 'u-yusuf', base: 'c', plus: 0, note: 'Done on site. The picture shows the finished work.', note_ar: 'أنجز في الموقع وتبين الصورة العمل المنتهي.', picture: 'site'}
+  - id: 'afu-216'
+    code: 'ACT-LH-216'
+    meeting: 'mtg-012'
+    item: 1
+    group: 'consultant'
+    owner: 'u-ibrahim'
+    checker: 'u-nadia'
+    title: 'Walk the north face with the contractor'
+    title_ar: 'جولة على الواجهة الشمالية مع المقاول'
+    check: 'tuesday'
+    due_base: 'm'
+    due_plus: 5
+    new_due_plus: null
+    events:
+      - {kind: 'said', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'done', by: 'u-ibrahim', base: 'c', plus: -1, note: 'Done on site. The picture shows the finished work.', note_ar: 'أنجز في الموقع وتبين الصورة العمل المنتهي.', picture: 'site'}
+      - {kind: 'accepted', by: 'u-nadia', base: 'c', plus: 0, note: 'Checked and accepted.', note_ar: 'تم الفحص والقبول.', picture: null}
+  - id: 'afu-217'
+    code: 'ACT-LH-217'
+    meeting: 'mtg-014'
+    item: 2
+    group: 'client'
+    owner: 'u-nadia'
+    checker: 'u-anouk'
+    title: 'Choose the apartment door hardware finish'
+    title_ar: 'اختيار تشطيب إكسسوارات أبواب الشقق'
+    check: 'tuesday'
+    due_base: 't'
+    due_plus: 4
+    new_due_plus: null
+    events:
+      - {kind: 'said', by: 'u-ibrahim', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+  - id: 'afu-218'
+    code: 'ACT-LH-218'
+    meeting: 'mtg-014'
+    item: 2
+    group: 'client'
+    owner: 'u-nadia'
+    checker: 'u-anouk'
+    title: 'Confirm the date of the board visit'
+    title_ar: 'تأكيد موعد زيارة مجلس الإدارة'
+    check: 'today'
+    due_base: 't'
+    due_plus: 0
+    new_due_plus: null
+    events:
+      - {kind: 'said', by: 'u-ibrahim', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+  - id: 'afu-219'
+    code: 'ACT-LH-219'
+    meeting: 'mtg-012'
+    item: 2
+    group: 'client'
+    owner: 'u-sami'
+    checker: 'u-anouk'
+    title: 'Decide on natural stone for the lobby floor'
+    title_ar: 'البت في استعمال الحجر الطبيعي لأرضية الردهة'
+    check: 'tuesday'
+    due_base: 'm'
+    due_plus: 5
+    new_due_plus: null
+    events:
+      - {kind: 'said', by: 'u-ibrahim', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+  - id: 'afu-220'
+    code: 'ACT-LH-220'
+    meeting: 'mtg-013'
+    item: 1
+    group: 'client'
+    owner: 'u-nadia'
+    checker: 'u-anouk'
+    title: 'Confirm who attends the sample review'
+    title_ar: 'تأكيد الحاضرين لمراجعة العينات'
+    check: 'tuesday'
+    due_base: 'm'
+    due_plus: 5
+    new_due_plus: null
+    events:
+      - {kind: 'said', by: 'u-ibrahim', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'not_done', by: 'u-anouk', base: 'c', plus: 0, note: 'Not finished at the check. Quantities still missing.', note_ar: 'لم يكتمل عند الفحص وما زالت الكميات ناقصة.', picture: null}
+  - id: 'afu-221'
+    code: 'ACT-LH-221'
+    meeting: 'mtg-013'
+    item: 0
+    group: 'client'
+    owner: 'u-sami'
+    checker: 'u-anouk'
+    title: 'Release the advance for the long lead items'
+    title_ar: 'إقرار طلب المواد طويلة التوريد'
+    check: 'tuesday'
+    due_base: 'm'
+    due_plus: 5
+    new_due_plus: null
+    events:
+      - {kind: 'said', by: 'u-ibrahim', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'not_done', by: 'u-anouk', base: 'c', plus: 0, note: 'Checked, not finished yet.', note_ar: 'تم الفحص ولم ينته بعد.', picture: null}
+      - {kind: 'flagged', by: 'u-anouk', base: 'c', plus: 0, note: 'Flagged: the next delivery cannot be booked without it.', note_ar: 'تم التعليم: لا يمكن حجز التوريد التالي بدونه.', picture: null}
+  - id: 'afu-222'
+    code: 'ACT-LH-222'
+    meeting: 'mtg-013'
+    item: 2
+    group: 'client'
+    owner: 'u-nadia'
+    checker: 'u-anouk'
+    title: 'Comment on the entrance canopy option'
+    title_ar: 'إبداء الرأي في خيار مظلة المدخل'
+    check: 'tuesday'
+    due_base: 'm'
+    due_plus: 5
+    new_due_plus: 6
+    events:
+      - {kind: 'said', by: 'u-ibrahim', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'not_done', by: 'u-anouk', base: 'c', plus: 0, note: 'Checked, not finished yet.', note_ar: 'تم الفحص ولم ينته بعد.', picture: null}
+      - {kind: 'new_date', by: 'u-anouk', base: 'c', plus: 0, note: 'A new date was agreed at the check.', note_ar: 'اتفق على موعد جديد عند الفحص.', picture: null}
+  - id: 'afu-223'
+    code: 'ACT-LH-223'
+    meeting: 'mtg-013'
+    item: 0
+    group: 'client'
+    owner: 'u-nadia'
+    checker: 'u-anouk'
+    title: 'Send the site pass list of the client visitors'
+    title_ar: 'إرسال قائمة زوار المالك لتصاريح الدخول'
+    check: 'tuesday'
+    due_base: 'm'
+    due_plus: 6
+    new_due_plus: null
+    events:
+      - {kind: 'said', by: 'u-ibrahim', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'done', by: 'u-nadia', base: 'c', plus: 0, note: 'Done on site. The picture shows the finished work.', note_ar: 'أنجز في الموقع وتبين الصورة العمل المنتهي.', picture: 'site'}
+  - id: 'afu-224'
+    code: 'ACT-LH-224'
+    meeting: 'mtg-012'
+    item: 0
+    group: 'client'
+    owner: 'u-sami'
+    checker: 'u-anouk'
+    title: 'Nominate the client representative for the weekly meeting'
+    title_ar: 'تسمية ممثل المالك للاجتماع الأسبوعي'
+    check: 'tuesday'
+    due_base: 'm'
+    due_plus: 5
+    new_due_plus: null
+    events:
+      - {kind: 'said', by: 'u-ibrahim', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'done', by: 'u-sami', base: 'c', plus: -1, note: 'Done on site. The picture shows the finished work.', note_ar: 'أنجز في الموقع وتبين الصورة العمل المنتهي.', picture: 'site'}
+      - {kind: 'accepted', by: 'u-anouk', base: 'c', plus: 0, note: 'Checked and accepted.', note_ar: 'تم الفحص والقبول.', picture: null}
+# What a main contractor sent by email to a subcontractor without an account: a record of the past. The contact
+# is for the sending company only.
+provisional_subcontractor_sends:
+  - id: 'sms-001'
+    from_company: 'gc-ironbark'
+    sent_by: 'u-faris'
+    subcontractor_company: 'dom-glasswing-facade'
+    contact_name: 'Rashed Omari'
+    contact_email: 'facade@glasswing.example.com'
+    submittal: 'sub-008'
+    answer_code: 'B'
+    day: -18
+    time: '10:13'
+    work: 'Facade brackets and fixings'
+    work_ar: 'كتائف الواجهة وتثبيتاتها'
+    attachments: ['stamped_drawing', 'review_sheet']
+  - id: 'sms-002'
+    from_company: 'gc-ironbark'
+    sent_by: 'u-faris'
+    subcontractor_company: 'dom-meadowlark-ceilings'
+    contact_name: 'Lina Haddou'
+    contact_email: 'projects@meadowlark.example.com'
+    submittal: 'sub-006'
+    answer_code: 'A'
+    day: -12
+    time: '11:26'
+    work: 'Decoration of the apartments: doors and hardware'
+    work_ar: 'ديكور الشقق: الأبواب والإكسسوارات'
+    attachments: ['stamped_drawing', 'review_sheet']
+  - id: 'sms-003'
+    from_company: 'mep-palmcool'
+    sent_by: 'u-priya'
+    subcontractor_company: 'nsc-sentinel-vision'
+    contact_name: 'Omar Selim'
+    contact_email: 'site@sentinel.example.com'
+    submittal: 'sub-007'
+    answer_code: 'B'
+    day: -11
+    time: '12:39'
+    work: 'CCTV cameras and recorder'
+    work_ar: 'كاميرات المراقبة والمسجل'
+    attachments: ['stamped_drawing', 'review_sheet']
+  - id: 'sms-004'
+    from_company: 'gc-ironbark'
+    sent_by: 'u-dina'
+    subcontractor_company: 'dom-tidemark-wp'
+    contact_name: 'Nour Vasile'
+    contact_email: 'works@tidemark.example.com'
+    submittal: 'sub-011'
+    answer_code: 'D'
+    day: -37
+    time: '13:52'
+    work: 'Waterproofing of wet areas'
+    work_ar: 'عزل المناطق الرطبة'
+    attachments: ['stamped_drawing', 'review_sheet']
+  - id: 'sms-005'
+    from_company: 'gc-ironbark'
+    sent_by: 'u-faris'
+    subcontractor_company: 'dom-meadowlark-ceilings'
+    contact_name: 'Lina Haddou'
+    contact_email: 'projects@meadowlark.example.com'
+    submittal: 'sub-009'
+    answer_code: 'A'
+    day: -9
+    time: '14:05'
+    work: 'Sound insulation and lobby lining'
+    work_ar: 'عزل الصوت وتكسية الردهة'
+    attachments: ['stamped_drawing', 'review_sheet']
+  - id: 'sms-006'
+    from_company: 'mep-palmcool'
+    sent_by: 'u-priya'
+    subcontractor_company: 'dom-quillon-hvac'
+    contact_name: 'Devi Anand'
+    contact_email: 'projects@quillon.example.com'
+    submittal: 'sub-014'
+    answer_code: 'A'
+    day: -9
+    time: '15:18'
+    work: 'Chilled water pipework'
+    work_ar: 'أنابيب المياه المبردة'
+    attachments: ['stamped_drawing', 'review_sheet']
