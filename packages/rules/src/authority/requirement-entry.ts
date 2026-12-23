@@ -7,6 +7,8 @@ import { z } from 'zod';
  */
 
 export const REQUIREMENT_SCHEMA_VERSION = 1;
+/** Version 2 adds the source, its mark, deadlines, silence and more project attributes. */
+export const REQUIREMENT_SCHEMA_VERSION_2 = 2;
 
 export const REQUIREMENT_KINDS = [
   'approval',
@@ -44,6 +46,56 @@ export const OBTAINER_PARTY_TYPES = [
   'nominated_subcontractor',
 ] as const;
 
+/** What a building is used for, where a rule turns on it. */
+export const BUILDING_USES = [
+  'dwelling',
+  'office',
+  'retail',
+  'hotel',
+  'education',
+  'religious',
+  'health',
+  'food',
+  'industrial',
+  'warehouse',
+  'labour_housing',
+  'mixed',
+  'other',
+] as const;
+
+/** The municipality or zone authority below the emirate that permits the plot. */
+export const AUTHORITY_AREAS = [
+  'dubai_municipality',
+  'dda',
+  'trakhees',
+  'dmcc',
+  'difc',
+  'dubai_south',
+  'abu_dhabi_city',
+  'al_ain',
+  'al_dhafra',
+  'kezad',
+  'sharjah_city',
+  'sharjah_other_municipality',
+  'hamriyah_free_zone',
+  'ajman',
+  'uaq_city',
+  'falaj_al_mualla',
+  'fujairah_city',
+  'dibba_al_fujairah',
+  'fujairah_free_zone',
+  'ras_al_khaimah',
+  'rakez',
+] as const;
+
+/** Attributes that only a version 2 entry may read. */
+const VERSION_2_ATTRIBUTES: ReadonlySet<string> = new Set([
+  'floorAreaM2',
+  'peakHourTrips',
+  'buildingUse',
+  'authorityArea',
+]);
+
 /** Project attributes a predicate may read (design §13.4), all set by the host. */
 export const PROJECT_ATTRIBUTES = [
   'projectType',
@@ -52,6 +104,10 @@ export const PROJECT_ATTRIBUTES = [
   'basementLevels',
   'heightMetres',
   'inMasterCommunity',
+  'floorAreaM2',
+  'peakHourTrips',
+  'buildingUse',
+  'authorityArea',
 ] as const;
 export type ProjectAttributeName = (typeof PROJECT_ATTRIBUTES)[number];
 
@@ -66,11 +122,17 @@ const ATTRIBUTE_VALUES: Readonly<Record<ProjectAttributeName, z.ZodType>> = {
   basementLevels: z.number(),
   heightMetres: z.number(),
   inMasterCommunity: z.boolean(),
+  floorAreaM2: z.number(),
+  peakHourTrips: z.number(),
+  buildingUse: z.enum(BUILDING_USES),
+  authorityArea: z.enum(AUTHORITY_AREAS),
 };
 const NUMERIC_ATTRIBUTES: ReadonlySet<ProjectAttributeName> = new Set([
   'storeysAboveGround',
   'basementLevels',
   'heightMetres',
+  'floorAreaM2',
+  'peakHourTrips',
 ]);
 
 const scalar = z.union([z.string().min(1), z.number(), z.boolean()]);
@@ -94,41 +156,118 @@ function fitsAttribute(predicate: Predicate): boolean {
 
 const slugSchema = z.string().regex(/^[a-z][a-z0-9_]*$/u);
 
+const commonShape = {
+  kind: z.enum(REQUIREMENT_KINDS),
+  evidenceKind: z.enum(EVIDENCE_KINDS),
+  /** Catalogue key of design 02 (`dxb.dm`, `auh.dmt`). The demo pack uses `demo.*` only. */
+  authorityKey: z.string().regex(/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/u),
+  serviceKey: z
+    .string()
+    .regex(/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/u)
+    .nullable(),
+  stage: z.enum(REQUIREMENT_STAGES),
+  gate: z.enum(STAGE_GATES).nullable(),
+  status: z.enum(REQUIREMENT_STATUSES),
+  appliesWhen: z.array(predicateSchema),
+  obtainedBy: z.strictObject({
+    default: z.enum(OBTAINER_PARTY_TYPES),
+    allowed: z.array(z.enum(OBTAINER_PARTY_TYPES)).min(1),
+  }),
+  referenceRequired: z.boolean(),
+  validityMonths: z.number().int().positive().nullable(),
+  needsAcceptance: z.boolean(),
+  dependsOn: z.array(slugSchema),
+  submitGuard: z.enum(PERMIT_SUBMIT_GATES).nullable(),
+  /** The yes or no question put to the host for a `conditional` item. */
+  question: z.string().min(1).nullable(),
+  note: z.string().min(1).nullable(),
+};
+
+export const RULE_MARKS = ['official_source_named', 'unverified'] as const;
+export type RuleMark = (typeof RULE_MARKS)[number];
+
+/** `AUH-BLD-002`: an entry of the reference in `docs/product/source/regulations/`. */
+export const referenceIdSchema = z.string().regex(/^[A-Z]{2,4}(-[A-Z0-9]+)*-\d{3}$/u);
+
+/** Where the fact comes from. The link is the `url` of the pack source the rule cites. */
+export const basisSchema = z.strictObject({
+  references: z.array(referenceIdSchema).min(1),
+  instrument: z.string().min(1),
+  article: z.string().min(1).nullable(),
+});
+
+export const DEADLINE_UNITS = [
+  'hours',
+  'calendar_days',
+  'working_days',
+  'months',
+  'years',
+] as const;
+export const DEADLINE_EVENTS = [
+  'application_submitted',
+  'resubmission',
+  'permit_issued',
+  'approval_issued',
+  'work_start',
+  'work_stopped',
+  'expiry',
+  'planned_completion',
+  'completion_certificate',
+  'decision',
+  'incident',
+  'death',
+] as const;
+
+export const deadlineSchema = z.strictObject({
+  amount: z.number().int().positive(),
+  unit: z.enum(DEADLINE_UNITS),
+  direction: z.enum(['before', 'after']),
+  from: z.enum(DEADLINE_EVENTS),
+  /** `authority`: the time it takes to answer. `applicant`: a time the project must keep. */
+  by: z.enum(['authority', 'applicant']),
+});
+export type Deadline = z.infer<typeof deadlineSchema>;
+
+const version1Schema = z.strictObject({
+  schema: z.literal(REQUIREMENT_SCHEMA_VERSION),
+  /** `ar` stays null until a person reviews the wording. Nothing is machine translated. */
+  title: z.strictObject({ en: z.string().min(1), ar: z.string().min(1).nullable() }),
+  ...commonShape,
+});
+
+const version2Schema = z.strictObject({
+  schema: z.literal(REQUIREMENT_SCHEMA_VERSION_2),
+  title: z.strictObject({ en: z.string().min(1), ar: z.string().min(1) }),
+  ...commonShape,
+  /** True while no native reader has checked the Arabic title. */
+  arDraft: z.boolean(),
+  mark: z.enum(RULE_MARKS),
+  basis: basisSchema,
+  /** What it means when the authority does not answer in time. `null`: the source does not say. */
+  silence: z.enum(['approval', 'refusal']).nullable(),
+  deadlines: z.array(deadlineSchema),
+  renewal: z
+    .strictObject({
+      maxTimes: z.number().int().positive().nullable(),
+      applyDaysBeforeExpiry: z.number().int().positive().nullable(),
+    })
+    .nullable(),
+  /** False: the source does not say who obtains it, and the default is our proposal. */
+  obtainedByStated: z.boolean(),
+  /** What the source leaves open or contradicts. A value in dispute is asked here, not seeded. */
+  openQuestions: z.array(z.string().min(1)),
+});
+
 export const requirementEntrySchema = z
-  .strictObject({
-    schema: z.literal(REQUIREMENT_SCHEMA_VERSION),
-    /** `ar` stays null until a person reviews the wording. Nothing is machine translated. */
-    title: z.strictObject({ en: z.string().min(1), ar: z.string().min(1).nullable() }),
-    kind: z.enum(REQUIREMENT_KINDS),
-    evidenceKind: z.enum(EVIDENCE_KINDS),
-    /** Catalogue key of design 02 (`dxb.dm`, `auh.dmt`). The demo pack uses `demo.*` only. */
-    authorityKey: z.string().regex(/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/u),
-    serviceKey: z
-      .string()
-      .regex(/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/u)
-      .nullable(),
-    stage: z.enum(REQUIREMENT_STAGES),
-    gate: z.enum(STAGE_GATES).nullable(),
-    status: z.enum(REQUIREMENT_STATUSES),
-    appliesWhen: z.array(predicateSchema),
-    obtainedBy: z.strictObject({
-      default: z.enum(OBTAINER_PARTY_TYPES),
-      allowed: z.array(z.enum(OBTAINER_PARTY_TYPES)).min(1),
-    }),
-    referenceRequired: z.boolean(),
-    validityMonths: z.number().int().positive().nullable(),
-    needsAcceptance: z.boolean(),
-    dependsOn: z.array(slugSchema),
-    submitGuard: z.enum(PERMIT_SUBMIT_GATES).nullable(),
-    /** The yes or no question put to the host for a `conditional` item. */
-    question: z.string().min(1).nullable(),
-    note: z.string().min(1).nullable(),
-  })
+  .discriminatedUnion('schema', [version1Schema, version2Schema])
   .superRefine((entry, context) => {
     const issue = (message: string, path: string[]): void => {
       context.addIssue({ code: 'custom', message, path });
     };
     for (const [index, predicate] of entry.appliesWhen.entries()) {
+      if (entry.schema === REQUIREMENT_SCHEMA_VERSION && VERSION_2_ATTRIBUTES.has(predicate.attr)) {
+        issue(`"${predicate.attr}" needs a version 2 entry`, ['appliesWhen', String(index)]);
+      }
       if (!fitsAttribute(predicate)) {
         issue(`the operator or value does not fit the attribute "${predicate.attr}"`, [
           'appliesWhen',
@@ -162,3 +301,5 @@ export const requirementEntrySchema = z
     }
   });
 export type RequirementEntry = z.infer<typeof requirementEntrySchema>;
+export type RequirementEntryV1 = z.infer<typeof version1Schema>;
+export type RequirementEntryV2 = z.infer<typeof version2Schema>;
