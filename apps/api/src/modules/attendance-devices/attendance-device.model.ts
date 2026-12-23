@@ -21,11 +21,14 @@ export interface AttendanceDevice {
   readonly ownerOrgId: string;
   /** The owning organisation has an active participation on the device's project. */
   readonly ownerActive: boolean;
+  /** Scans the platform refused and kept for this device. */
+  readonly rejectedScans: number;
   readonly clientId: string;
   readonly enrolFingerprint: string;
   readonly enrolledBy: string;
   readonly approvedBy: string | null;
   readonly approvedAt: Date | null;
+  readonly suspendedBy: string | null;
   readonly suspendedAt: Date | null;
   readonly suspendReason: DeviceReason | null;
   readonly revokedAt: Date | null;

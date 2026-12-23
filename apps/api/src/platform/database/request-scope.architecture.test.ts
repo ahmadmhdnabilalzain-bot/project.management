@@ -142,6 +142,9 @@ const PARTY_BINDING_FILES = [
   'platform/idempotency/idempotency.service.ts',
   // Binds the organisation of the principal the factory built, never one from the request.
   'modules/attendance-devices/attendance-device.service.ts',
+  // Puts the principal's organisation into the idempotency scope of a resume, never one from the
+  // request.
+  'modules/attendance-devices/attendance-device.controller.ts',
   // The reader of attendance events: the principal's organisation.
   'modules/attendance-events/attendance-event.list.ts',
   // Entries typed by hand and their co-signing: the principal's organisation, never a request value.

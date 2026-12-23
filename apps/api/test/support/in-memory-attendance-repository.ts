@@ -10,7 +10,9 @@ import {
   type NewCredential,
   type NewDevice,
   type NewIngestEvent,
+  type NewRejectedScan,
 } from '../../src/modules/attendance-devices/attendance-device.repository.js';
+import type { DeviceStatus } from '../../src/platform/database/schema/index.js';
 import type { TenantTransaction } from '../../src/platform/database/tenant-transaction.js';
 import { createStub } from './create-stub.js';
 
@@ -20,6 +22,9 @@ interface Snapshot {
   ingest: Map<string, NewIngestEvent>;
   lastSeq: Map<string, number>;
 }
+
+const rejectedKey = (scan: NewRejectedScan): string =>
+  `${scan.deviceId}:${String(scan.deviceSeq)}:${scan.payloadHash.toString('hex')}`;
 
 /**
  * An in-memory `AttendanceDeviceRepository` for unit tests: same unique keys and the same
@@ -35,6 +40,8 @@ export class InMemoryAttendanceRepository extends AttendanceDeviceRepository {
   organisations = new Set<string>();
   /** Active participants of the project. */
   parties: ProjectParty[] = [];
+  /** What the locked read says, when a change committed after the first read. */
+  lockedStatus: DeviceStatus | undefined;
   /** The row lock: `last_seq` per device. */
   lastSeq = new Map<string, number>();
   /** `AttendanceDevice` carries no tenant: kept here for devices that have no credential. */
@@ -85,6 +92,7 @@ export class InMemoryAttendanceRepository extends AttendanceDeviceRepository {
       kind: input.kind,
       status: 'pending',
       ownerActive: true,
+      rejectedScans: 0,
       mode: input.mode,
       credentialClass: input.credentialClass,
       lastSeq: 0,
@@ -96,6 +104,7 @@ export class InMemoryAttendanceRepository extends AttendanceDeviceRepository {
       enrolledBy: input.enrolledBy,
       approvedBy: null,
       approvedAt: null,
+      suspendedBy: null,
       suspendedAt: null,
       suspendReason: null,
       revokedAt: null,
@@ -169,8 +178,11 @@ export class InMemoryAttendanceRepository extends AttendanceDeviceRepository {
       status: changes.status,
       approvedBy: changes.approvedBy ?? device.approvedBy,
       approvedAt: changes.approvedAt ?? device.approvedAt,
-      suspendedAt: changes.suspendedAt ?? device.suspendedAt,
-      suspendReason: changes.suspendReason ?? device.suspendReason,
+      // Null clears a suspension; only an absent change keeps the old value.
+      suspendedBy: changes.suspendedBy === undefined ? device.suspendedBy : changes.suspendedBy,
+      suspendedAt: changes.suspendedAt === undefined ? device.suspendedAt : changes.suspendedAt,
+      suspendReason:
+        changes.suspendReason === undefined ? device.suspendReason : changes.suspendReason,
       revokedAt: changes.revokedAt ?? device.revokedAt,
       revokeReason: changes.revokeReason ?? device.revokeReason,
       rowVersion: device.rowVersion + 1,
@@ -222,9 +234,15 @@ export class InMemoryAttendanceRepository extends AttendanceDeviceRepository {
   lockDeviceForApply(
     _tx: TenantTransaction,
     deviceId: string,
-  ): Promise<{ readonly lastSeq: number } | null> {
+  ): Promise<{ readonly lastSeq: number; readonly status: DeviceStatus } | null> {
+    const device = this.devices.get(deviceId);
     return Promise.resolve(
-      this.devices.has(deviceId) ? { lastSeq: this.lastSeq.get(deviceId) ?? 0 } : null,
+      device === undefined
+        ? null
+        : {
+            lastSeq: this.lastSeq.get(deviceId) ?? 0,
+            status: this.lockedStatus ?? device.status,
+          },
     );
   }
 
@@ -248,6 +266,26 @@ export class InMemoryAttendanceRepository extends AttendanceDeviceRepository {
 
   recordEvent(_tx: TenantTransaction, deviceId: string, deviceSeq: number): Promise<boolean> {
     this.recorded.push(`${deviceId}:${String(deviceSeq)}`);
+    return Promise.resolve(true);
+  }
+
+  readonly rejectedScans = new Map<string, NewRejectedScan>();
+
+  countRejected(_tx: TenantTransaction, deviceId: string): Promise<number> {
+    const kept = [...this.rejectedScans.values()].filter((scan) => scan.deviceId === deviceId);
+    return Promise.resolve(kept.length);
+  }
+
+  hasRejected(_tx: TenantTransaction, scan: NewRejectedScan): Promise<boolean> {
+    return Promise.resolve(this.rejectedScans.has(rejectedKey(scan)));
+  }
+
+  insertRejected(_tx: TenantTransaction, scan: NewRejectedScan): Promise<boolean> {
+    const key = rejectedKey(scan);
+    if (this.rejectedScans.has(key)) {
+      return Promise.resolve(false);
+    }
+    this.rejectedScans.set(key, scan);
     return Promise.resolve(true);
   }
 

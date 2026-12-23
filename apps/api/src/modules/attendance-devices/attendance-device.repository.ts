@@ -4,6 +4,7 @@ import {
   attendanceDeviceCredentials,
   attendanceDevices,
   attendanceIngest,
+  attendanceIngestRejected,
   locationNodes,
   organisations,
   participants,
@@ -16,6 +17,7 @@ import type {
   DeviceMode,
   DeviceReason,
   DeviceStatus,
+  RejectedScanCode,
 } from '../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { AttendanceDevice } from './attendance-device.model.js';
@@ -51,9 +53,10 @@ export interface DeviceChanges {
   readonly status: DeviceStatus;
   readonly approvedBy?: string;
   readonly approvedAt?: Date;
-  readonly suspendedBy?: string;
-  readonly suspendedAt?: Date;
-  readonly suspendReason?: DeviceReason;
+  /** Null clears the suspension, when a device is resumed. */
+  readonly suspendedBy?: string | null;
+  readonly suspendedAt?: Date | null;
+  readonly suspendReason?: DeviceReason | null;
   readonly revokedBy?: string;
   readonly revokedAt?: Date;
   readonly revokeReason?: DeviceReason;
@@ -102,9 +105,28 @@ export interface NewIngestEvent {
   readonly verificationMethod: 'device_verified' | 'card' | 'qr' | 'manual';
   readonly skewSeconds: number;
   readonly skewFlagged: boolean;
+  /** The event is later than the time its batch was sent. */
+  readonly timeAfterSend: boolean;
   readonly quarantined: boolean;
   /** Stored as evidence although the device's employer was not active on the project. */
   readonly employerInactive: boolean;
+}
+
+/** A scan the platform refused: kept beside the inbox, never turned into an event. */
+export interface NewRejectedScan {
+  readonly tenantId: string;
+  readonly projectId: string;
+  readonly deviceId: string;
+  readonly deviceSeq: number;
+  readonly payloadHash: Buffer;
+  readonly rejectionCode: RejectedScanCode;
+  readonly workerRef: string;
+  /** As the device wrote it: it may name a date that does not exist. */
+  readonly deviceTimeAsSent: string;
+  readonly direction: 'in' | 'out';
+  readonly verificationMethod: NewIngestEvent['verificationMethod'];
+  readonly listState: NewIngestEvent['listState'];
+  readonly receivedAt: Date;
 }
 
 export type DeviceInsert =
@@ -153,11 +175,16 @@ export abstract class AttendanceDeviceRepository {
     now: Date,
   ): Promise<AttendanceDevice | null>;
   abstract findAuthRecord(tx: TenantTransaction, deviceId: string): Promise<AuthRecord | null>;
-  /** `SELECT ... FOR UPDATE` on the device row: returns its `last_seq`, or null if it is not visible. */
+  /** `SELECT ... FOR UPDATE` on the device row, or null if it is not visible. */
   abstract lockDeviceForApply(
     tx: TenantTransaction,
     deviceId: string,
-  ): Promise<{ readonly lastSeq: number } | null>;
+  ): Promise<{ readonly lastSeq: number; readonly status: DeviceStatus } | null>;
+  abstract countRejected(tx: TenantTransaction, deviceId: string): Promise<number>;
+  /** Whether this payload of (device, seq) is kept already. */
+  abstract hasRejected(tx: TenantTransaction, scan: NewRejectedScan): Promise<boolean>;
+  /** True when stored, false when this payload of (device, seq) was kept before. */
+  abstract insertRejected(tx: TenantTransaction, scan: NewRejectedScan): Promise<boolean>;
   /** The keyed hash stored for (device, seq), or null when that sequence number is unused. */
   abstract findStoredPayloadHash(
     tx: TenantTransaction,
@@ -178,7 +205,10 @@ export abstract class AttendanceDeviceRepository {
   ): Promise<boolean>;
 }
 
-type DeviceRow = typeof attendanceDevices.$inferSelect & { readonly ownerActive: boolean };
+type DeviceRow = typeof attendanceDevices.$inferSelect & {
+  readonly ownerActive: boolean;
+  readonly rejectedScans: number;
+};
 
 function toDevice(row: DeviceRow): AttendanceDevice {
   return {
@@ -194,11 +224,13 @@ function toDevice(row: DeviceRow): AttendanceDevice {
     name: row.name,
     ownerOrgId: row.ownerOrgId,
     ownerActive: row.ownerActive,
+    rejectedScans: row.rejectedScans,
     clientId: row.clientId,
     enrolFingerprint: row.enrolFingerprint,
     enrolledBy: row.enrolledBy,
     approvedBy: row.approvedBy,
     approvedAt: row.approvedAt,
+    suspendedBy: row.suspendedBy,
     suspendedAt: row.suspendedAt,
     suspendReason: row.suspendReason as DeviceReason | null,
     revokedAt: row.revokedAt,
@@ -215,7 +247,15 @@ const OWNER_ACTIVE = sql<boolean>`exists (select 1 from participants p
     and p.organisation_id = attendance_devices.owner_org_id
     and p.status = 'active' and p.deleted_at is null)`;
 
-const DEVICE_COLUMNS = { ...getTableColumns(attendanceDevices), ownerActive: OWNER_ACTIVE };
+/** Scans of the device the platform refused and kept. Qualified by hand, as above. */
+const REJECTED_SCANS = sql<number>`(select count(*)::int from attendance_ingest_rejected r
+  where r.tenant_id = attendance_devices.tenant_id and r.device_id = attendance_devices.id)`;
+
+const DEVICE_COLUMNS = {
+  ...getTableColumns(attendanceDevices),
+  ownerActive: OWNER_ACTIVE,
+  rejectedScans: REJECTED_SCANS,
+};
 
 export class DrizzleAttendanceDeviceRepository extends AttendanceDeviceRepository {
   async projectExists(tx: TenantTransaction, projectId: string): Promise<boolean> {
@@ -419,13 +459,41 @@ export class DrizzleAttendanceDeviceRepository extends AttendanceDeviceRepositor
   async lockDeviceForApply(
     tx: TenantTransaction,
     deviceId: string,
-  ): Promise<{ readonly lastSeq: number } | null> {
+  ): Promise<{ readonly lastSeq: number; readonly status: DeviceStatus } | null> {
     const [row] = await tx
-      .select({ lastSeq: attendanceDevices.lastSeq })
+      .select({ lastSeq: attendanceDevices.lastSeq, status: attendanceDevices.status })
       .from(attendanceDevices)
       .where(eq(attendanceDevices.id, deviceId))
       .for('update');
-    return row ?? null;
+    return row === undefined ? null : { lastSeq: row.lastSeq, status: row.status as DeviceStatus };
+  }
+
+  async countRejected(tx: TenantTransaction, deviceId: string): Promise<number> {
+    const [row] = await tx
+      .select({ count: sql<number>`count(*)::int` })
+      .from(attendanceIngestRejected)
+      .where(eq(attendanceIngestRejected.deviceId, deviceId));
+    return row?.count ?? 0;
+  }
+
+  async hasRejected(tx: TenantTransaction, scan: NewRejectedScan): Promise<boolean> {
+    const rows = await tx
+      .select({ deviceSeq: attendanceIngestRejected.deviceSeq })
+      .from(attendanceIngestRejected)
+      .where(
+        and(
+          eq(attendanceIngestRejected.deviceId, scan.deviceId),
+          eq(attendanceIngestRejected.deviceSeq, scan.deviceSeq),
+          eq(attendanceIngestRejected.payloadHash, scan.payloadHash),
+        ),
+      );
+    return rows.length > 0;
+  }
+
+  async insertRejected(tx: TenantTransaction, scan: NewRejectedScan): Promise<boolean> {
+    // No RETURNING and a bare DO NOTHING, as for the inbox: the content cannot be read back.
+    const result = await tx.insert(attendanceIngestRejected).values(scan).onConflictDoNothing();
+    return result.rowCount === 1;
   }
 
   async findStoredPayloadHash(

@@ -1,4 +1,5 @@
 import { decide, type Principal, type ResourceContext } from '@pm/policy';
+import { z } from 'zod';
 import {
   getRequestPrincipal,
   type PrincipalRequest,
@@ -30,6 +31,9 @@ let loadDevice: DeviceLoader | undefined;
 export function setDeviceLoader(loader: DeviceLoader | undefined): void {
   loadDevice = loader;
 }
+
+const uuid = z.uuid();
+const isUuid = (value: string | undefined): value is string => uuid.safeParse(value).success;
 
 function params(request: PrincipalRequest): { projectId?: string; deviceId?: string } {
   return request.params as { projectId?: string; deviceId?: string };
@@ -89,10 +93,11 @@ export function deviceViewPolicy(principal: Principal, projectId: string): Devic
 export const deviceResource: ResourceResolver = async (request) => {
   const principal = getRequestPrincipal(request);
   const { projectId, deviceId } = params(request);
+  // The resolver runs before the validation pipes: anything but two UUIDs never reaches storage.
   if (
     principal === undefined ||
-    projectId === undefined ||
-    deviceId === undefined ||
+    !isUuid(projectId) ||
+    !isUuid(deviceId) ||
     loadDevice === undefined
   ) {
     return undefined;

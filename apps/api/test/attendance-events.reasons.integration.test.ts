@@ -71,7 +71,7 @@ describe('the day of an event', () => {
       swipe(2, worker, { deviceTime: '2021-05-01T20:30:00.000Z' }),
     ]);
 
-    expect(await reasons(gate.id)).toEqual(['CLOCK_SKEW', 'WORKER_NOT_DEPLOYED']);
+    expect(await reasons(gate.id)).toEqual([null, 'WORKER_NOT_DEPLOYED']);
   });
 
   it('is not covered by a planned assignment', async () => {
@@ -88,8 +88,9 @@ describe('the day of an event', () => {
 describe('the other reasons', () => {
   it('marks a clock that is wrong', async () => {
     const gate = await activeDevice();
+    const behind = '2021-05-01T08:00:00.000Z';
 
-    await post(gate, [swipe(1, WORKERS.main, { deviceTime: '2021-05-01T08:00:00.000Z' })]);
+    await post(gate, [swipe(1, WORKERS.main, { deviceTime: behind })], 'ingest', behind);
 
     expect(await reasons(gate.id)).toEqual(['CLOCK_SKEW']);
   });
