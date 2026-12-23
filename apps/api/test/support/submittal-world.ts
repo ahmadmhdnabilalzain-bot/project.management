@@ -37,8 +37,17 @@ export const PEOPLE = {
   rival: { org: SECOND_CONTRACTOR, role: 'contractor_document_controller', disciplines: 'all' },
   developer: { org: IDS.client, role: 'developer_representative', disciplines: 'all' },
   supervisor: { org: SUPERVISOR, role: 'resident_engineer', disciplines: 'all' },
+  successor: { org: IDS.consultant, role: 'resident_engineer', disciplines: 'all' },
+  controller: { org: IDS.consultant, role: 'consultant_document_controller', disciplines: 'all' },
 } as const;
 export type Person = keyof typeof PEOPLE;
+/** Seated only by a test that calls `join`: a second person would change who waits for what. */
+const ON_REQUEST: ReadonlySet<Person> = new Set([
+  'manager',
+  'supervisor',
+  'controller',
+  'successor',
+]);
 
 export const BASE = `/api/v1/projects/${IDS.projectA1}`;
 export const COMMENT = 'Add the slip resistance test report and resubmit.';
@@ -134,7 +143,7 @@ export async function startWorld(): Promise<void> {
   );
   app = await startAuthApp({}, undefined, fixture.database);
   for (const name of Object.keys(PEOPLE) as Person[]) {
-    if (name !== 'manager' && name !== 'supervisor') await join(name);
+    if (!ON_REQUEST.has(name)) await join(name);
   }
 }
 

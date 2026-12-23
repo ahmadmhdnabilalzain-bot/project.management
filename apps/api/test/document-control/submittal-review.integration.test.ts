@@ -124,10 +124,11 @@ describe('the review of a submittal', () => {
     });
   });
 
-  it('shows a company with no part in it nothing at all', async () => {
+  it('lets the developer read what reached the consultant', async () => {
     const submittalId = await forwarded();
 
-    await expect(review.get('developer', submittalId)).rejects.toMatchObject({ status: 404 });
+    // What the developer is told of its steps is the mapper's part: `submittal-readers`.
+    await expect(review.get('developer', submittalId)).resolves.toMatchObject({ id: submittalId });
   });
 
   it('keeps a recorded step unchanged, whoever writes', async () => {

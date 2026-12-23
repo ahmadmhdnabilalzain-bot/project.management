@@ -244,6 +244,31 @@ describe('after the answer', () => {
   });
 });
 
+describe('a later change of who reviews', () => {
+  it('passes nothing on in the name of the reviewing company, and is not refused for it', async () => {
+    await join('controller');
+    const id = await reachedConsultant();
+    await join('successor');
+    // Joined since, and the consumer has not run yet: a company that holds nothing.
+    const orgId = randomUUID();
+    await addCompany(orgId, 'Joined Meanwhile', 'mep_consultant');
+    const open = (await read('resident', id)).reviewSteps.at(-1);
+
+    const response = await call(
+      'controller',
+      'POST',
+      `${BASE}/workflow/steps/${open?.stepId}/reassign`,
+      {
+        body: { reason: 'The reviewer is on leave.' },
+        version: open?.rowVersion ?? 0,
+      },
+    );
+
+    expect(response.statusCode, response.body).toBe(200);
+    expect(await holds(id, orgId)).toBeUndefined();
+  });
+});
+
 const keys = new InMemoryEventKeys();
 keys.rotateTo('k1');
 

@@ -228,7 +228,8 @@ const shows = (organisationId: string, submittalId: string) =>
        from record_party_grant
       where grant_role = 'originator'
         and record_id in (select $2::uuid union
-                          select id from submittal_revisions where submittal_id = $2)`,
+                          select id from submittal_revisions where submittal_id = $2)
+     on conflict do nothing`,
     [organisationId, submittalId],
   );
 

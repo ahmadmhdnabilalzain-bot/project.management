@@ -367,13 +367,14 @@ async function documentsThatFailedAreAskedForAgain(id: string, stepId: string) {
   };
   // Just asked for: it is neither failed nor late, so there is nothing to do.
   expect(await asked('engineer')).toBe(0);
+  // The developer reads the answer of an ended round, so may ask for its documents too (L-083).
+  expect(await asked('developer')).toBe(0);
 
   await run(
     `update grt_document_render_jobs set status = 'failed', failure_code = 'DOCGEN_FAILED'
       where status = 'queued'`,
     [],
   );
-  expect((await ask('developer')).statusCode).toBe(404);
   // The sheet and the stamped file.
   expect(await asked('engineer')).toBe(2);
   await askedAgain();
@@ -435,11 +436,12 @@ async function theDocumentsAreMadeAndReachTheContractor(id: string) {
     for (const who of ['engineer', 'checker', 'resident'] as const) {
       expect((await download(who, fileId)).statusCode, who).toBe(200);
     }
-    expect((await download('developer', fileId)).statusCode).toBe(404);
+    // The developer reads the answer once the round has ended (L-083).
+    expect((await download('developer', fileId)).statusCode).toBe(200);
     // Neither is a file of the draft: nothing lists it as one.
     expect(back.files.map((file) => file.attachmentId)).not.toContain(fileId);
   }
-  expect((await call('developer', 'GET', `/submittals/${id}`)).statusCode).toBe(404);
+  expect((await call('developer', 'GET', `/submittals/${id}`)).statusCode).toBe(200);
 
   // While another approval is open the result, and so both documents, are the reviewer's alone.
   await run(`update submittal_revisions set state = 'in_review' where submittal_id = $1`, [id]);
@@ -449,6 +451,7 @@ async function theDocumentsAreMadeAndReachTheContractor(id: string) {
   expect([reviewers.reviewSheets.length, reviewers.stampedFiles.length]).toEqual([1, 1]);
   for (const fileId of ids) {
     expect((await download('engineer', fileId)).statusCode).toBe(404);
+    expect((await download('developer', fileId)).statusCode).toBe(404);
     expect((await call('engineer', 'GET', `/attachments/${fileId}`)).statusCode).toBe(404);
     expect((await download('resident', fileId)).statusCode).toBe(200);
   }
