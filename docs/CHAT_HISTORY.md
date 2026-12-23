@@ -458,6 +458,21 @@ half an hour after the first.
 - The rule for late bids in the tender design is changed: a bid received on time may be entered until
   the bids are opened, with the time of receipt, a reason and the original.
 
+**07:01 to 07:16, the leader and the owner**
+
+- **Owner:** the leader may create a free project in the connected Supabase and Render accounts
+  (L-070). The leader looked at both, created nothing, and told the owner what is free and what is not.
+- **Owner:** eight files with UAE regulations, "not perfect 100% but good enough for testing" (L-071).
+  Two readers have started, Dubai and the federal part.
+- **Open question to the owner:** may the regulation files go into this public repository, or do they
+  stay out until it is private? The leader recommends to keep them out.
+- Two reviews came back. The numbers and holidays (#357) are approved. The hand-over of records (#348)
+  goes back: the receiving company could not run the meetings of the one that left.
+- The web fixes (#351) are corrected: a page that ran out asks for the password again.
+- Thirteen workers waited for one place to run database tests. Builders now leave them to CI, and a
+  reviewer runs three at most.
+- The stamped file and the stored review sheet of the first demo story have a worker.
+
 ## Arabic wording that needs a native reader
 
 - "Superseded": the drafts say ملغاة and "ملغى بإصدار أحدث"; the proposal is مُستبدلة.
