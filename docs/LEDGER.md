@@ -1024,3 +1024,14 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
   - Latin text becomes Inter, which is free for commercial use. Alexandria stays the Arabic typeface (L-063): the design page shows another one, and the owner had chosen Alexandria over it.
 - **Enforced in:** in progress: `claude/p4-daylight`, `docs/design/brand-and-theme.md`.
 - **Status:** active
+
+### L-086 — 2026-12-23 — The client sees the price of a variation
+
+- **Source:** chat, session `session_01MHFn2pmJyvNikjPxyrMQCK`, the owner's answer to the leader's report that the developer will see the price of a variation it has to approve on its own contract, and that consultants see only that there is a price.
+- **Verbatim:** "yea for variation the client will see."
+- **Interpretation:**
+  - The client sees the price of a variation on a contract to which it is a party. This answers the question that L-062 left open.
+  - Consultants see that a variation has a price, not the amount.
+  - Unchanged: amounts of payment claims stay with the contractor that raised them (L-062), and nobody on the client's or consultant's side sees subcontractor money, prices of subcontract variations included (L-055).
+- **Enforced in:** `docs/design/RULINGS.md` §14; the money pages of the demo (#428); the variations module M13.
+- **Status:** active

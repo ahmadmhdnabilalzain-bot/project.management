@@ -699,3 +699,4 @@ half an hour after the first.
 - Said to the owner: yes, for the whole app, worked out for the PC. Large words and figures, one yellow that means now or waits for you, a ring with the four stages. Registers stay compact. Red, green and blue stay for statuses. Alexandria stays for Arabic. First pictures about 17:30 UAE time, and the present look stays ready as the way back.
 - Said to the owner: the comparison for 32 systems is built; the money pages had mistakes a commercial manager would see, and they are being corrected.
 - Decided by the leader and told to the owner: the developer sees the price of a variation it has to approve on its own contract; consultants see only that there is one.
+- The owner answered on variations: "yea for variation the client will see." (L-086). The rule and the scope text are changed.
