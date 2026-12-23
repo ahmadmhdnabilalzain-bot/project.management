@@ -17,8 +17,8 @@ design:
       approved: true,
       title: 'Project brief',
       title_ar: 'موجز المشروع',
-      fixed: 'Residential tower, ground plus 10 floors over a podium car park and one basement, about 140 apartments.',
-      fixed_ar: 'برج سكني من أرضي وعشرة طوابق فوق موقف سيارات وقبو، نحو 140 شقة.',
+      fixed: 'Residential tower, ground plus 10 floors over a podium car park and one basement, 80 apartments, eight on each floor from 1 to 10.',
+      fixed_ar: 'برج سكني من أرضي وعشرة طوابق فوق موقف سيارات وقبو، 80 شقة، ثمانٍ في كل طابق من الأول إلى العاشر.',
     }
   - {
       id: 'd-pmc',
@@ -124,8 +124,8 @@ specifications:
       section: '08 44 00',
       title: 'Curtain walls',
       title_ar: 'الواجهات الزجاجية',
-      systems: 'Unitised facade, brackets and anchors',
-      systems_ar: 'واجهة مجمّعة مع الدعامات والمثبتات',
+      systems: 'Glazed bays, brackets and anchors',
+      systems_ar: 'الأجزاء الزجاجية مع الدعامات والمثبتات',
       by: 'lead-alder-finch',
       makers: ['Lumen Facade Works', 'Corvane Glass'],
     }
@@ -382,4 +382,5 @@ construction:
       title_ar: 'إتمام الحفر والخوازيق',
       approval: 'apv-032',
     }
-  - { day: -189, title: 'Podium slab inspected and cast', title_ar: 'فحص وصبّ بلاطة القاعدة' }
+  - { day: -185, title: 'Podium slab complete', title_ar: 'إتمام بلاطة القاعدة' }
+  - { day: -36, title: 'Concrete frame topped out', title_ar: 'إتمام الهيكل الخرساني' }

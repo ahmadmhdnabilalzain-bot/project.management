@@ -2,7 +2,7 @@ import { partyTypeSchema } from '@pm/contracts';
 import { describe, expect, it } from 'vitest';
 import bids from 'demo-seed:09-provisional-tender-and-variations.yaml';
 import raw from './data/stages.yaml';
-import { resolveSeed } from '../seed';
+import { dayFrom, resolveSeed } from '../seed';
 import { viewerFor, type Viewer } from '../viewer';
 import { decisionsOf } from './decisions';
 import { bidsSchema, stagesSchema } from './model';
@@ -103,4 +103,53 @@ describe('the figures of the comparison', () => {
   it('open_the_bids_after_the_deadline', () => {
     expect(data.tender.opening.date > tender.bid_deadline_date).toBe(true);
   });
+});
+
+describe('the facts of the tower', () => {
+  it('counts_its_flats_as_eight_on_each_of_ten_floors', () => {
+    expect(JSON.stringify(data.design)).toContain('80 apartments');
+    expect(JSON.stringify(data)).not.toMatch(/140 |unitised/i);
+  });
+
+  it('dates_the_works_as_the_programme_does', () => {
+    const days = data.construction.map((each) => each.date);
+
+    expect(days).toContain(dayFrom('2026-12-24', -185));
+    expect(days).toContain(dayFrom('2026-12-24', -36));
+  });
+
+  // A demo is shown on any day: a week of todays, and the turn of the year.
+  it.each(['2026-12-21', '2026-12-24', '2026-12-26', '2026-12-27', '2027-03-15', '2027-12-31'])(
+    'has_nothing_on_a_day_off_when_today_is_%s',
+    (today) => {
+      const at = (value: unknown) => resolveSeed(value, today, (day) => day);
+      const shown = stagesSchema.parse(at(raw));
+      const run = bidsSchema.parse(at(bids)).provisional_tender.tender;
+      const office = [
+        ...shown.design.map((each) => each.date),
+        ...shown.tender.clarifications.map((each) => each.date),
+        shown.tender.opening.date,
+        shown.estimate.date,
+        run.issued_date,
+        run.bid_deadline_date,
+        run.bids_opened_date,
+        run.recommendation.date,
+        run.owner_decision.date,
+        run.award.date,
+        ...run.addenda.map((each) => each.date),
+      ];
+      const weekday = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay();
+
+      for (const date of office) {
+        expect([0, 6], date).not.toContain(weekday(date));
+        expect(date.endsWith('01-01'), date).toBe(false);
+      }
+      // The site works on Saturdays.
+      for (const { date } of shown.construction) {
+        expect(weekday(date), date).not.toBe(0);
+        expect(date.endsWith('01-01'), date).toBe(false);
+      }
+      expect(run.bids_opened_date > run.bid_deadline_date).toBe(true);
+    },
+  );
 });
