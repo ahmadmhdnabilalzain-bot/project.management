@@ -228,5 +228,8 @@
   "extensionAsked": "Extension asked for on {{date}}",
   "renewalAsked": "Renewal asked for on {{date}}",
   "beforeApproval": "Ordered before approval",
-  "beforeApprovalWhy": "The stone was ordered for its delivery time while the lobby stone sample (MAS-005) and variation 999-VAR-002 still wait for the developer's approval."
+  "beforeApprovalWhy": "The stone was ordered for its delivery time while the lobby stone sample (MAS-005) and variation 999-VAR-002 still wait for the developer's approval.",
+  "monthOf": "{{month}} (no. {{number}})",
+  "paidEarly_one": "Paid {{count}} day early",
+  "paidEarly_other": "Paid {{count}} days early"
 }

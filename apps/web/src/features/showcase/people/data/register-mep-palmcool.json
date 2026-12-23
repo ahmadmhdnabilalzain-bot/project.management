@@ -740,12 +740,7 @@
       "title_ar": "تنشيط التعريف بسلامة الموقع",
       "day": -21,
       "trainer": "pos-gc-hse",
-      "attendees": [
-        "wrk-013",
-        "wrk-101",
-        "wrk-113",
-        "wrk-114"
-      ]
+      "attendees": ["wrk-013", "wrk-101", "wrk-113", "wrk-114"]
     },
     {
       "id": "trn-002",
@@ -761,12 +756,7 @@
       "title_ar": "الرياح القوية ومتى يتوقف الرفع",
       "day": -5,
       "trainer": "pos-gc-hse",
-      "attendees": [
-        "wrk-012",
-        "wrk-095",
-        "wrk-102",
-        "wrk-114"
-      ]
+      "attendees": ["wrk-012", "wrk-095", "wrk-102", "wrk-114"]
     },
     {
       "id": "trn-004",
@@ -782,11 +772,7 @@
       "title_ar": "مراقبة الحريق في الأعمال الساخنة",
       "day": 4,
       "trainer": "pos-mep-hse",
-      "attendees": [
-        "wrk-011",
-        "wrk-107",
-        "wrk-110"
-      ]
+      "attendees": ["wrk-011", "wrk-107", "wrk-110"]
     },
     {
       "id": "trn-006",
@@ -794,9 +780,7 @@
       "title_ar": "تنشيط الإسعافات الأولية",
       "day": 11,
       "trainer": "pos-gc-hse",
-      "attendees": [
-        "wrk-110"
-      ]
+      "attendees": ["wrk-110"]
     }
   ],
   "proRequests": []
