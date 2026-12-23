@@ -1,3 +1,4 @@
+import { mayBeAskedAgain } from '../../../../platform/documents/jobs/render-again.js';
 /**
  * What each company sees of a review round, with no database. Who may read a submittal is row
  * security's question; this one is what that reader is told about each step (design 02 §3.3):
@@ -40,6 +41,9 @@ export interface ReviewStepRecord {
   readonly submitterIds: readonly string[];
   /** Each outcome the pinned template allows here, with the permission it needs. */
   readonly outcomePermissions: ReadonlyMap<string, string>;
+  /** What the pinned template asks of a decision on this step. */
+  readonly signatureRequired: boolean;
+  readonly signatureMinAcr: 'pm-password' | 'pm-mfa' | undefined;
   /** Loaded for one submittal only; a register page carries none. */
   readonly comment: string | null;
 }
@@ -60,8 +64,6 @@ const ENDED: ReadonlySet<SubmittalState> = new Set([
   'approved_with_comments',
   'returned',
   'rejected',
-  // Only a round that had ended can be withdrawn.
-  'withdrawn',
 ]);
 
 export const isSubmittalOutcome = (value: string | null): value is SubmittalOutcome =>
@@ -70,10 +72,19 @@ export const isSubmittalOutcome = (value: string | null): value is SubmittalOutc
 export function mayReadResult(
   step: Pick<ReviewStepRecord, 'stepKey' | 'organisationId'>,
   orgId: string,
-  state: SubmittalState,
+  ended: boolean,
 ): boolean {
   if (step.organisationId === orgId) return true;
-  return ENDED.has(state) && !INTERNAL_STEP_KEYS.has(step.stepKey);
+  return ended && !INTERNAL_STEP_KEYS.has(step.stepKey);
+}
+
+/** A withdrawn round had ended only if a step had sent it back: it may be withdrawn mid-review. */
+export function hasEnded(
+  state: SubmittalState,
+  steps: readonly Pick<ReviewStepRecord, 'outcome'>[],
+): boolean {
+  if (state !== 'withdrawn') return ENDED.has(state);
+  return steps.some(({ outcome }) => outcome === 'revise_and_resubmit' || outcome === 'rejected');
 }
 
 function choicesOf(
@@ -106,8 +117,9 @@ export function reviewStepsFor(
   viewer: ReviewViewer,
   round: ReviewRound,
 ): (SubmittalReviewStep & { readonly comment: string | null })[] {
+  const ended = hasEnded(round.state, steps);
   return steps.map((step) => {
-    const readable = mayReadResult(step, viewer.orgId, round.state);
+    const readable = mayReadResult(step, viewer.orgId, ended);
     const outcome = readable && isSubmittalOutcome(step.outcome) ? step.outcome : null;
     return {
       stepId: step.stepId,
@@ -122,6 +134,7 @@ export function reviewStepsFor(
       openedAt: step.openedAt?.toISOString() ?? null,
       dueAt: step.dueAt?.toISOString() ?? null,
       decidedAt: step.decidedAt?.toISOString() ?? null,
+      signatureRequired: step.signatureRequired,
       rowVersion: step.rowVersion,
       choices: choicesOf(step, viewer, round),
     };
@@ -138,9 +151,16 @@ export interface ReviewSheetRecord {
   readonly revisionState: SubmittalState;
   readonly stepId: string;
   readonly stepKey: string;
+  /** What the step decided, which says whether a withdrawn round had ended. */
+  readonly outcome: string | null;
   readonly organisationId: string;
   readonly organisationName: string;
   readonly jobStatus: 'queued' | 'running' | 'succeeded' | 'failed';
+  readonly jobId: string;
+  /** The company the job acts as. */
+  readonly requestedOrgId: string;
+  readonly requests: number;
+  readonly requestedAt: Date;
   readonly file: { readonly attachmentId: string; readonly filename: string } | null;
 }
 
@@ -152,29 +172,45 @@ const DOCUMENT_STATE = {
 } as const;
 
 /** A document of a decision says what its result says, so the same companies are told of it. */
-function told(records: readonly ReviewSheetRecord[], orgId: string, template: string) {
-  return records
-    .filter(
-      (record) =>
-        record.template === template && mayReadResult(record, orgId, record.revisionState),
-    )
-    .map((record) => ({
-      revisionId: record.revisionId,
-      revisionNo: record.revisionNo,
-      stepId: record.stepId,
-      organisationId: record.organisationId,
-      organisationName: record.organisationName,
-      state: DOCUMENT_STATE[record.jobStatus],
-      file: record.file,
-      sourceAttachmentId: record.sourceAttachmentId,
-    }));
+export function visibleDocuments(
+  records: readonly ReviewSheetRecord[],
+  orgId: string,
+): readonly ReviewSheetRecord[] {
+  const ofRound = (revisionId: string) =>
+    records.filter((record) => record.revisionId === revisionId);
+  return records.filter((record) =>
+    mayReadResult(record, orgId, hasEnded(record.revisionState, ofRound(record.revisionId))),
+  );
+}
+
+function told(records: readonly ReviewSheetRecord[], orgId: string, template: string, now: Date) {
+  return visibleDocuments(records, orgId)
+    .filter((record) => record.template === template)
+    .map((record) => {
+      const state = DOCUMENT_STATE[record.jobStatus];
+      const isLate =
+        state === 'preparing' &&
+        mayBeAskedAgain({ status: record.jobStatus, requestedAt: record.requestedAt }, now);
+      return {
+        revisionId: record.revisionId,
+        revisionNo: record.revisionNo,
+        stepId: record.stepId,
+        organisationId: record.organisationId,
+        organisationName: record.organisationName,
+        file: record.file,
+        state,
+        ...(isLate ? { isLate: true as const } : {}),
+        sourceAttachmentId: record.sourceAttachmentId,
+      };
+    });
 }
 
 export function reviewSheetsFor(
   records: readonly ReviewSheetRecord[],
   orgId: string,
+  now: Date = new Date(),
 ): SubmittalReviewSheet[] {
-  return told(records, orgId, 'review-sheet').map(
+  return told(records, orgId, 'review-sheet', now).map(
     ({ sourceAttachmentId: _none, ...sheet }) => sheet,
   );
 }
@@ -182,8 +218,9 @@ export function reviewSheetsFor(
 export function stampedFilesFor(
   records: readonly ReviewSheetRecord[],
   orgId: string,
+  now: Date = new Date(),
 ): SubmittalStampedFile[] {
-  return told(records, orgId, 'review-stamp').flatMap(({ sourceAttachmentId, ...file }) =>
+  return told(records, orgId, 'review-stamp', now).flatMap(({ sourceAttachmentId, ...file }) =>
     sourceAttachmentId === null ? [] : [{ ...file, sourceAttachmentId }],
   );
 }

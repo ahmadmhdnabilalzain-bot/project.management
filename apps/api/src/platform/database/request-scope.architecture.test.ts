@@ -35,6 +35,9 @@ const WITH_SCOPE_CALLERS = [
   // The attachment sweeper's own login: tenant and project of a storage key, to ask a definer
   // function for that file's status. No party binding, and the login reads no finished row.
   'modules/attachments/sweeper/orphan-lookup.store.ts',
+  // The rescan job: each project of the installation's one tenant in turn, and each of its
+  // companies for that company's own waiting files. It reads ids only.
+  'modules/attachments/attachment.waiting.ts',
   'modules/authority-approvals/refresh-requirements.job.ts',
   // The register binds the tenant and project of the route and the organisation of the principal.
   'modules/blockers/blocker.controller.ts',
@@ -70,6 +73,8 @@ const WITH_SCOPE_CALLERS = [
   'modules/document-control/submittals/submittal.describe.ts',
   // The work packages a submittal may name: tenant and project of the route, own organisation.
   'modules/document-control/submittals/work-package-choices.ts',
+  // The signatures of one submittal: tenant, the route's project and the principal's company.
+  'modules/document-control/submittals/submittal-signature.service.ts',
   // Files on a revision: tenant and project of the record scope, and the principal's organisation.
   'modules/document-control/submittals/submittal-attachments.ts',
   // After a refused submit: asks again for queued copies, in the request's own scope.
@@ -83,6 +88,8 @@ const WITH_SCOPE_CALLERS = [
   'modules/tenancy/services/user.service.ts',
   // One person's feed: binds the principal's organisation and own user key (see below).
   'modules/platform/notifications/feed/notification-feed.ts',
+  // My Work: the scope the seat factory built for the principal, one project at a time.
+  'modules/platform/notifications/my-work/my-work.service.ts',
   // Demo provisioning binds the demo project and the main contractor, nothing from a request.
   'modules/platform/responsibility/demo-seed.ts',
   // The matrix: tenant and project of the route and the organisation of the principal.
@@ -132,6 +139,11 @@ const WITH_SCOPE_CALLERS = [
   // the outbox. Once that is purged the operator, who holds both database logins, names project and
   // company; the job's row policy still lets only the file's own company restart it. Audited.
   'processes/copy-restart.ts',
+  // Who is told of a meeting: the scope of the company that acted, named by the signed event, to
+  // read the invited. It holds the record; nothing is written.
+  'modules/site/meetings/meeting.recipients.ts',
+  // A notification reader's meetings, in the scope the seat factory built for that reader.
+  'modules/site/meetings/meeting.describe.ts',
 ];
 
 const PARTY_BINDING_FILES = [
@@ -160,6 +172,7 @@ const PARTY_BINDING_FILES = [
   // Binds the organisation of the authenticated principal, nothing from the request: on reads
   // and edits directly, on create through the idempotency transaction.
   'modules/document-control/submittals/submittal-draft.service.ts',
+  'modules/document-control/submittals/submittal-signature.service.ts',
   'modules/document-control/submittals/submittal.commands.ts',
   // Reads with the organisation of the authenticated principal.
   'modules/document-control/submittals/work-package-choices.ts',
@@ -187,6 +200,7 @@ const PARTY_BINDING_FILES = [
   'modules/attachments/attachment.controller.ts',
   'modules/attachments/attachment.repository.ts',
   'modules/attachments/attachment.service.ts',
+  'modules/attachments/attachment.waiting.ts',
   'modules/attachments/parent-record-access.policy.ts',
   // Puts the principal's organisation into the idempotency scope, never one from the request.
   'modules/site/meetings/meeting.commands.ts',
@@ -227,6 +241,8 @@ const PARTY_BINDING_FILES = [
   'modules/document-control/register/issue-on-activation.consumer.ts',
   // The operator's copy restart: see the reason in the list of scoped transactions above.
   'processes/copy-restart.ts',
+  // The acting company of the signed event: see the list of scoped transactions above.
+  'modules/site/meetings/meeting.recipients.ts',
 ];
 
 /**

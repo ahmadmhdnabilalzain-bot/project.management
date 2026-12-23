@@ -37,6 +37,8 @@ const step = (change: Partial<ReviewStepRecord> = {}): ReviewStepRecord => ({
   candidateUserIds: [REVIEWER],
   submitterIds: [],
   submitterId: '0c000000-0000-4000-8000-00000000000b',
+  signatureRequired: false,
+  signatureMinAcr: undefined,
   outcomePermissions: new Map([
     ['approved', PERMISSION],
     ['rejected', PERMISSION],
@@ -173,9 +175,14 @@ describe('who is told of a review sheet', () => {
     revisionNo: 1,
     stepId: 'step',
     stepKey: 'consultantReview',
+    outcome: 'approved',
     organisationId: 'consultant',
     organisationName: 'Consultant',
     jobStatus: 'succeeded' as const,
+    jobId: 'job',
+    requestedOrgId: 'consultant',
+    requests: 1,
+    requestedAt: new Date('2026-12-23T08:00:00Z'),
     file: { attachmentId: 'file', filename: 'sheet.pdf' },
   };
   const listed = (orgId: string, revisionState: SubmittalState) =>
@@ -220,6 +227,12 @@ describe('who is told of a review sheet', () => {
     },
   );
 
+  it('of a round withdrawn mid-review stays with who decided it', () => {
+    expect(listed('contractor', 'withdrawn')).toEqual([]);
+    const sentBack = { ...sheet, outcome: 'rejected', revisionState: 'withdrawn' as const };
+    expect(reviewSheetsFor([sentBack], 'contractor')).toHaveLength(1);
+  });
+
   it.each([
     ['queued', 'preparing'],
     ['running', 'preparing'],
@@ -230,5 +243,16 @@ describe('who is told of a review sheet', () => {
       'contractor',
     );
     expect(told?.state).toBe(state);
+  });
+
+  it('says a document is late once it has been in preparation too long, and only then', () => {
+    const at = (minutes: number) => new Date(sheet.requestedAt.getTime() + minutes * 60_000);
+    const stored = { ...sheet, revisionState: 'approved' as const, file: null };
+    const told = (jobStatus: 'queued' | 'failed', minutes: number) =>
+      reviewSheetsFor([{ ...stored, jobStatus }], 'consultant', at(minutes))[0];
+
+    expect(told('queued', 4)).not.toHaveProperty('isLate');
+    expect(told('queued', 6)).toMatchObject({ state: 'preparing', isLate: true });
+    expect(told('failed', 6)).not.toHaveProperty('isLate');
   });
 });

@@ -8,6 +8,7 @@ import {
   wbsNodes,
 } from '../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
+import { actingMainContractor } from '../../platform/parties/acting-main-contractor.js';
 import type { Participation } from './blocker.visibility.js';
 
 export interface ProjectMember extends Participation {
@@ -31,27 +32,13 @@ export class BlockerProjectReads {
     );
   }
 
-  /**
-   * The main contractor that acts for a record-only party: the raiser when it is one (it records
-   * its own subcontractors), else the longest appointed. A project can have more than one, and
-   * participants do not record who appointed whom.
-   */
-  async actingMainContractor(
+  /** The raiser when it is a main contractor, else the longest appointed (shared rule). */
+  actingMainContractor(
     tx: TenantTransaction,
     projectId: string,
     raiserOrgId: string,
   ): Promise<string | null> {
-    const rows = await this.memberRows(
-      tx,
-      projectId,
-      and(
-        eq(participants.partyType, 'main_contractor'),
-        eq(participants.status, 'active'),
-        eq(participants.accessMode, 'user'),
-      ),
-    );
-    const own = rows.find((row) => row.organisationId === raiserOrgId);
-    return (own ?? rows[0])?.organisationId ?? null;
+    return actingMainContractor(tx, projectId, raiserOrgId);
   }
 
   private async memberRows(

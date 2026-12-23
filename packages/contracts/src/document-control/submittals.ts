@@ -1,3 +1,4 @@
+import { namedWorkPackageSchema } from './submittal-work-packages.js';
 import { z } from 'zod';
 import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
 import { defineRoute, LIST_CURSOR_MAX } from '../route-contract.js';
@@ -144,6 +145,8 @@ export const submittalReviewStepSchema = z.object({
   openedAt: z.iso.datetime().nullable(),
   dueAt: z.iso.datetime().nullable(),
   decidedAt: z.iso.datetime().nullable(),
+  /** A decision on this step is refused unless the same request signs it. */
+  signatureRequired: z.boolean(),
   /** `If-Match` of the decision. */
   rowVersion: z.number().int(),
   /** The outcomes the caller may record on this step now; empty when they may not decide it. */
@@ -208,11 +211,20 @@ export const submittalRevisionSchema = z.object({
 });
 export type SubmittalRevision = z.infer<typeof submittalRevisionSchema>;
 
-/** One submittal with the revisions the caller's company may see, newest first. */
+export const SUBMITTAL_COPY_STATES = ['not_needed', 'pending', 'ready', 'refused'] as const;
+export type SubmittalCopyState = (typeof SUBMITTAL_COPY_STATES)[number];
+
 /** What one file of a revision is. The file itself is an attachment of the revision. */
 export const submittalFileSchema = z.object({
   attachmentId: z.uuid(),
   role: z.enum(SUBMITTAL_FILE_ROLES),
+  /**
+   * The copy a reviewer reads, stamps and signs: a PDF has one made after it passes its check,
+   * and it cannot be sent before. Anything else needs none.
+   */
+  copyState: z.enum(SUBMITTAL_COPY_STATES),
+  /** Why no copy can be made. Only the company that uploaded the file reads it. */
+  copyFailureCode: z.string().nullable(),
 });
 export type SubmittalFile = z.infer<typeof submittalFileSchema>;
 
@@ -237,6 +249,8 @@ export const submittalReviewSheetSchema = z.object({
   organisationId: z.uuid(),
   organisationName: z.string(),
   state: z.enum(SUBMITTAL_DOCUMENT_STATES),
+  /** Still being prepared after longer than it should take: it may be asked for again. */
+  isLate: z.literal(true).optional(),
   /** Set when `state` is `ready`. */
   file: z.object({ attachmentId: z.uuid(), filename: z.string() }).nullable(),
 });
@@ -252,7 +266,10 @@ export const submittalStampedFileSchema = submittalReviewSheetSchema.extend({
 });
 export type SubmittalStampedFile = z.infer<typeof submittalStampedFileSchema>;
 
+/** One submittal with the revisions the caller's company may see, newest first. */
 export const submittalDetailSchema = submittalSchema.extend({
+  /** The work package of the revision shown, so that whoever reads the record sees its name. */
+  workPackage: namedWorkPackageSchema.nullable(),
   /** The files of the revision shown, each with what it is. */
   files: z.array(submittalFileSchema),
   revisions: z.array(submittalRevisionSchema),
@@ -267,11 +284,66 @@ export const submittalDetailSchema = submittalSchema.extend({
 });
 export type SubmittalDetail = z.infer<typeof submittalDetailSchema>;
 
+/**
+ * One revision as it was sent and answered, for whoever was given it. Its `state` is its own, so a
+ * later withdrawal of the submittal does not rewrite it. Its files are downloaded through the
+ * attachment routes.
+ */
+export const submittalRevisionDetailSchema = submittalRevisionSchema.extend({
+  submittalId: z.uuid(),
+  titleEn: z.string().nullable(),
+  titleAr: z.string().nullable(),
+  specSection: z.string().nullable(),
+  countryOfOrigin: z.string().nullable(),
+  drawingRef: z.string().nullable(),
+  disciplineCode: z.string().nullable(),
+  wbsNodeId: z.uuid().nullable(),
+  locationNodeId: z.uuid().nullable(),
+  subcontractorOrganisationId: z.uuid().nullable(),
+  files: z.array(submittalFileSchema),
+  reviewSteps: z.array(submittalReviewStepSchema.extend({ comment: z.string().nullable() })),
+});
+export type SubmittalRevisionDetail = z.infer<typeof submittalRevisionDetailSchema>;
+
 export const submittalListSchema = z.object({
   data: z.array(submittalSchema),
   page: z.object({ limit: z.number().int(), nextCursor: z.string().nullable() }),
 });
 export type SubmittalListResponse = z.infer<typeof submittalListSchema>;
+
+/** What a check of the stored evidence says, worst first (signatures design 5.4). */
+export const SIGNATURE_VERDICTS = [
+  'invalid',
+  'revoked',
+  'superseded',
+  'indeterminate',
+  'valid',
+] as const;
+export type SignatureVerdict = (typeof SIGNATURE_VERDICTS)[number];
+
+/**
+ * One signature on a submittal as another company may read it: who, in which role, for which
+ * company, when and what (RULINGS §19), and whether the stored evidence still holds. No device,
+ * network, session or login detail.
+ */
+export const submittalSignatureSchema = z.object({
+  signatureId: z.uuid(),
+  stepId: z.uuid(),
+  revisionNo: z.number().int(),
+  outcome: z.enum(SUBMITTAL_OUTCOMES),
+  signerName: z.string().nullable(),
+  roleKey: z.string(),
+  organisationId: z.uuid(),
+  organisationName: z.string(),
+  signedAt: z.iso.datetime(),
+  verdict: z.enum(SIGNATURE_VERDICTS),
+});
+export type SubmittalSignature = z.infer<typeof submittalSignatureSchema>;
+
+export const submittalSignatureListSchema = z.object({
+  data: z.array(submittalSignatureSchema),
+});
+export type SubmittalSignatureList = z.infer<typeof submittalSignatureListSchema>;
 
 const problem = (description: string) => ({
   description,
@@ -319,6 +391,19 @@ export const getSubmittalRoute = defineRoute({
   tags,
   responses: {
     200: { description: 'The submittal', schema: submittalDetailSchema },
+    403: forbidden,
+    404: hidden,
+  },
+});
+
+export const listSubmittalSignaturesRoute = defineRoute({
+  operationId: 'listSubmittalSignatures',
+  method: 'get',
+  path: `${ITEM}/signatures`,
+  summary: 'The signatures on the reviews the caller may read, each checked now.',
+  tags,
+  responses: {
+    200: { description: 'Oldest first', schema: submittalSignatureListSchema },
     403: forbidden,
     404: hidden,
   },
@@ -375,6 +460,19 @@ export const removeSubmittalFileRoute = defineRoute({
   },
 });
 
+export const getSubmittalRevisionRoute = defineRoute({
+  operationId: 'getSubmittalRevision',
+  method: 'get',
+  path: `${ITEM}/revisions/{revisionId}`,
+  summary: 'One revision with its files, its decisions and their comments.',
+  tags,
+  responses: {
+    200: { description: 'The revision', schema: submittalRevisionDetailSchema },
+    403: forbidden,
+    404: hidden,
+  },
+});
+
 /** The four commands share their headers and their failures. */
 const command = <const P extends string>(
   operationId: string,
@@ -424,3 +522,27 @@ export const startSubmittalRevisionRoute = command(
   'Start the next revision.',
   { status: 201, description: 'A new draft revision.' },
 );
+
+export const submittalDocumentsAskedSchema = z.object({
+  /** How many documents of the step were failed or late, and are asked for again. */
+  asked: z.number().int(),
+});
+export type SubmittalDocumentsAsked = z.infer<typeof submittalDocumentsAskedSchema>;
+
+export const askForSubmittalDocumentsAgainRoute = defineRoute({
+  operationId: 'askForSubmittalDocumentsAgain',
+  method: 'post',
+  path: `${ITEM}/steps/{stepId}/documents/ask-again`,
+  summary:
+    'Ask again for the documents of a decision that failed or are late, for whoever may read the ' +
+    'result. Needs `Idempotency-Key`.',
+  tags,
+  responses: {
+    202: { description: 'Asked for again', schema: submittalDocumentsAskedSchema },
+    400: problem('The request or a header is not valid'),
+    403: forbidden,
+    404: hidden,
+    409: problem('The same key is in progress'),
+    422: problem('The documents were asked for too often'),
+  },
+});

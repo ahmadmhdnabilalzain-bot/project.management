@@ -53,7 +53,7 @@ documentJobs.request(tx, {
   subject: { recordType: 'submittal', recordId },
   cause: reviewActionId, // unique with template and subject: asking twice gives one job
   locale,
-  data, // parsed by the template's schema here, so bad data fails the review, not the worker
+  data, // parsed by the template in the worker, so bad data fails the document, not the review
 });
 ```
 
@@ -149,7 +149,16 @@ adds the download to the submittal routes, with the end-to-end test of the demo 
 - **Who is told.** A sheet is shown only to who may read the result of its step (RULINGS §26):
   the deciding company at once, the others when the round has ended. The submittal detail applies
   it to the state and the file, and the attachment download applies it to the file.
-- **Failure.** A content error keeps its field and code points on the job, never the text.
+- **Failure.** Nothing that is wrong only for the sheet stops a decision: the template reads the
+  data in the worker, and what it refuses ends the job as failed with its reason. A content error
+  keeps its field and code points on the job, never the text.
+- **Record numbers.** Up to 160 characters, never cut. A number over 40 wraps, in the footer too.
+- **Ask again.** A document that failed, or is still being prepared five minutes after it was asked
+  for (`isLate`), may be asked for again by whoever may read it:
+  `POST .../submittals/{submittalId}/steps/{stepId}/documents/ask-again`. Only the company the job
+  acts as may write the job, so the route records the asking and emits an event, and the consumer
+  `documents.render-again` puts the job back as that company. Five times at most, audited. If that
+  company was suspended or removed, the job stays as it is.
 - **Not built.** The renderer in Helm (J5) and the sweeper for stuck jobs. Without the renderer's
   settings the worker starts, and the jobs stay queued.
 
@@ -157,13 +166,19 @@ adds the download to the submittal routes, with the end-to-end test of the demo 
 
 - **Which files.** The drawings (`primary`) of the revision, or the data sheet of a material
   submittal, which has no drawing. Only a PDF with a canonical copy. One job for each.
-- **How it is drawn.** The `review-stamp` template prints one transparent page the size of the
-  first sheet, and the compositor lays it over a copy of the canonical copy. The upload and the
-  canonical copy are not changed. The stamped file is generated, has its own hash and belongs to
-  the revision. Only the first page is stamped (design 02 §2.4.4).
-- **Where on the sheet.** Bottom right, 250 points wide on A4 and larger by the square root of the
-  sheet's size, so twice on A0. A title block in that corner is partly covered until a company's
-  stamp definition gives a position (M03-5a).
+- **How it is drawn.** The `review-stamp` template prints one transparent page as wide as the
+  first sheet and taller by a strip, with the stamp in the strip. The compositor grows the visible
+  box of a copy of the canonical copy by the same strip and lays that page over it. The upload and
+  the canonical copy are not changed. The stamped file is generated, has its own hash and belongs
+  to the revision. Only the first page is stamped (design 02 §2.4.4).
+- **Where on the sheet.** On the strip, under the lower edge of the sheet as the reader sees it,
+  whatever its turn or crop. Nothing drawn is covered (RULINGS §32): the drawing keeps its place
+  and its scale, and what lies outside the old crop box stays hidden. The stamp is at the right
+  (at the left in Arabic), 540 points wide on A4 and larger by the square root of the sheet's
+  size, so twice on A0. The page gets taller, so a print "to fit the paper" shrinks the sheet a
+  little. Placing the stamp in the first empty place of the sheet instead is not built.
+
+  ![A stamped A1 sheet, and under it the same stamp in Arabic](pdf-overlay/review-stamp-strip.png)
 - **What it claims.** No signature, in words. The port `OrganisationStamps` gives the seal; the
   signatory list and the signature of M03-5a join the same template.
 - **One compositor run at a time** in a worker, whichever job asks.

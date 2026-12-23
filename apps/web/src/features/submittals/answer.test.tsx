@@ -65,7 +65,9 @@ const returned = (changes: Partial<SubmittalDetail> = {}) =>
     outcome: 'revise_and_resubmit',
     outcomeCode: 'C',
     reviewSteps: [decided],
-    files: [{ attachmentId: UPLOAD.id, role: 'primary' }],
+    files: [
+      { attachmentId: UPLOAD.id, role: 'primary', copyState: 'ready', copyFailureCode: null },
+    ],
     reviewSheets: [document(SHEET)],
     stampedFiles: [stamped()],
     ...changes,

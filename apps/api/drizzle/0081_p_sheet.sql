@@ -26,6 +26,8 @@ CREATE TABLE "grt_document_render_jobs" (
 	"result_sha256" text,
 	"page_count" integer,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"requests" integer DEFAULT 1 NOT NULL,
+	"requested_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "grt_document_render_jobs_status_valid" CHECK ("grt_document_render_jobs"."status" in ('queued', 'running', 'succeeded', 'failed')),
 	CONSTRAINT "grt_document_render_jobs_record_type_format" CHECK ("grt_document_render_jobs"."record_type" ~ '^[a-z][a-z0-9_]{1,62}$'),
 	CONSTRAINT "grt_document_render_jobs_template_format" CHECK ("grt_document_render_jobs"."template" ~ '^[a-z][a-z0-9-]{1,62}$'),

@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { documentGeneratedV1, documentRenderRequestedV1 } from '@pm/contracts';
 import {
   type DocumentLocale,
@@ -197,9 +197,19 @@ async function drawOn(
   }
   const page = { widthPt: sheet.width, heightPt: sheet.height };
   const data = { ...(input.data as Record<string, unknown>), page };
-  const overlay = await render(deps, input, compose(input, data), signal);
+  const bundle = compose(input, data);
+  const overlay = await render(deps, input, bundle, signal);
+  const { stripHeightPt } = bundle;
   const pdf = await deps.compositor
-    .compose({ canonical: bytes, overlay: overlay.pdf, pageNumbers: [1] }, signal)
+    .compose(
+      {
+        canonical: bytes,
+        overlay: overlay.pdf,
+        pageNumbers: [1],
+        ...(stripHeightPt === undefined ? {} : { stripHeight: stripHeightPt }),
+      },
+      signal,
+    )
     .catch(refused);
   return { pdf, pageCount: frames.length };
 }
@@ -229,8 +239,9 @@ async function make(
     document = await drawOn(deps, input, source, signal);
     filename = reviewedName(source.filename);
   }
-  // The job's id names the file, so a run that repeats writes the same object.
-  const storageKey = storedKeyFor({ ...input, protectedFor: input.requestedOrgId }, input.jobId);
+  // Each attempt writes an object of its own: a late run never overwrites a filed document
+  // (RULINGS §31).
+  const storageKey = storedKeyFor({ ...input, protectedFor: input.requestedOrgId }, randomUUID());
   await deps.storage.put({ key: storageKey, contentType: PDF, body: document.pdf, signal });
   return {
     storageKey,

@@ -20,6 +20,7 @@ import {
   WorkflowRegistry,
 } from '../platform/workflow/index.js';
 import { SignableRecords } from '../signatures/services/signable-records.js';
+import { SignatureHistory } from '../signatures/services/signature-history.js';
 import { SigningModule } from '../signatures/signing.module.js';
 import { drawingRevisionAttachments } from './register/drawing.attachments.js';
 import { DrawingController } from './register/drawing.controller.js';
@@ -39,7 +40,9 @@ import { SubmittalLifecycleService } from './submittals/submittal-lifecycle.serv
 import { SubmittalReviewRepository } from './submittals/submittal-review.repository.js';
 import { SubmittalReviewSheets } from './submittals/submittal-review-sheet.js';
 import { SubmittalReviewersRepository } from './submittals/submittal-reviewers.repository.js';
+import { SubmittalSignatureService } from './submittals/submittal-signature.service.js';
 import { SubmittalSubmitService } from './submittals/submittal-submit.service.js';
+import { SubmittalDocumentRequests } from './submittals/submittal-document-requests.js';
 import { SubmittalCommands } from './submittals/submittal.commands.js';
 import { SubmittalController } from './submittals/submittal.controller.js';
 import { SubmittalRepository } from './submittals/submittal.repository.js';
@@ -218,6 +221,21 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
           logger,
         }),
     },
+    {
+      provide: SubmittalSignatureService,
+      inject: [Database, SubmittalRepository, SignatureHistory],
+      useFactory: (
+        database: Database,
+        repository: SubmittalRepository,
+        history: SignatureHistory,
+      ) =>
+        new SubmittalSignatureService(
+          database,
+          repository,
+          new SubmittalReviewRepository(),
+          history,
+        ),
+    },
     { provide: InstanceRepository, useFactory: () => new InstanceRepository() },
     Outbox,
     {
@@ -252,6 +270,16 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
           clock,
           logger,
         }),
+    },
+    {
+      provide: SubmittalDocumentRequests,
+      inject: [SubmittalRepository, IdempotencyService, Outbox, AuditWriter],
+      useFactory: (
+        repository: SubmittalRepository,
+        idempotency: IdempotencyService,
+        outbox: Outbox,
+        audit: AuditWriter,
+      ) => new SubmittalDocumentRequests({ repository, idempotency, outbox, audit }),
     },
     {
       provide: SubmittalCommands,

@@ -56,6 +56,11 @@ export interface PageLayout {
   readonly footer: RunningFooter;
   /** One identifier per table row, as printed. A page showing one must show the header. */
   readonly tableRowKeys: readonly string[];
+  /**
+   * Set by an overlay that is taller than the page it was given: how much of its height goes
+   * under that page, so that nothing drawn there is covered.
+   */
+  readonly stripHeightPt?: number;
   /** A careful guess, so that a sheet too long to render is refused before it is rendered. */
   readonly estimatedPages: number;
 }

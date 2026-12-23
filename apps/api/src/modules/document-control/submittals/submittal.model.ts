@@ -1,4 +1,4 @@
-import type { SubmittalFile } from '@pm/contracts';
+import type { NamedWorkPackage, SubmittalFile } from '@pm/contracts';
 import type { ReviewSheetRecord, ReviewStepRecord } from './domain/review-view.js';
 import type { SubmittalKind } from './domain/submittal-requirements.js';
 import type { SubmittalState } from './domain/submittal-state.js';
@@ -15,6 +15,11 @@ export interface SubmittalRevisionRecord {
   readonly revisionNo: number;
   readonly state: SubmittalState;
   readonly submittedAt: Date | null;
+}
+
+/** A named file, with how far its copy for review is. */
+export interface SubmittalFileRecord extends SubmittalFile {
+  readonly uploadedOrgId: string;
 }
 
 /** A submittal with the latest revision the caller may read. */
@@ -42,7 +47,10 @@ export interface Submittal {
   /** The revisions row security lets this company read, newest first. */
   readonly revisions: readonly SubmittalRevisionRecord[];
   /** The files of the revision shown that are named and not deleted. */
-  readonly files: readonly SubmittalFile[];
+  readonly files: readonly SubmittalFileRecord[];
+  readonly workPackage: NamedWorkPackage | null;
+  /** Whether another company was given the revision shown, which ends the right to recall it. */
+  readonly sharedOutside: boolean;
   readonly handlerUserId: string;
   /** Who prepared the revision shown: they never decide on it. */
   readonly contributorIds: readonly string[];

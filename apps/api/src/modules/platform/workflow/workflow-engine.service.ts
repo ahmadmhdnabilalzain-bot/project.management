@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { type Clock, systemClock } from '../../../platform/events/clock.js';
 import {
+  assertDecisionAllowed,
   decideStep,
   type EngineDeps,
   fireTimer as fireTimerTransition,
@@ -164,6 +165,39 @@ export class WorkflowEngineService {
     await module.lockRecord(tx, record);
     await module.assertCanRead(tx, record, command.actor);
     await this.options.instances.loadForUpdate(tx, ref, { wait: true });
+  }
+
+  /**
+   * Refuses what `decide` would refuse for this person and outcome with a signature in hand, and
+   * writes nothing: for a challenge, so that nobody signs in again only to be told no.
+   */
+  async assertDecidable(
+    tx: TenantTransaction,
+    command: Pick<DecideCommand, 'instanceId' | 'actor' | 'stepId' | 'outcome' | 'comment'>,
+  ): Promise<void> {
+    const comment = this.checkedComment(command.comment);
+    const ref = await this.requireRef(tx, command.instanceId);
+    const module = this.options.modules.forRecordType(ref.recordType);
+    await module.assertCanRead(tx, { type: ref.recordType, id: ref.recordId }, command.actor);
+    const { state } = await this.options.instances.load(tx, ref);
+    const template = await this.options.templates.load(
+      tx,
+      state.templateKey,
+      state.templateVersion,
+    );
+    assertDecisionAllowed(
+      state,
+      template.definition,
+      {
+        stepId: command.stepId,
+        actorId: command.actor.userId,
+        actorOrganisationId: command.actor.organisationId,
+        outcome: command.outcome,
+        comment,
+        signed: true,
+      },
+      await engineDeps(tx, this.clock.now(), this.options, this.newId),
+    );
   }
 
   async decide(tx: TenantTransaction, command: DecideCommand): Promise<WorkflowSnapshot> {

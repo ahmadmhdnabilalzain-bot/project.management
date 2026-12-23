@@ -4,13 +4,20 @@
  * real decision route; only the identity provider and the uploaded bytes are stand-ins.
  */
 import { createHash, randomUUID } from 'node:crypto';
-import { documentRenderRequestedV1, type SubmittalDetail } from '@pm/contracts';
+import {
+  documentRenderAgainRequestedV1,
+  documentRenderRequestedV1,
+  type SubmittalDetail,
+} from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { DEFAULT_SUBMITTAL_CHAIN } from '../../src/modules/document-control/submittals/domain/review-chain.js';
+import { SUBMITTAL_CHAIN_WITHOUT_SIGNATURE } from '../../src/modules/document-control/submittals/domain/review-chain.js';
 import { AuditWriter } from '../../src/platform/audit/audit-writer.js';
 import { documentRenderConsumer } from '../../src/platform/documents/jobs/document-render.consumer.js';
 import { InMemoryDocumentRenderer } from '../../src/platform/documents/renderer/index.js';
+import { renderAgainConsumer } from '../../src/platform/documents/jobs/render-again.js';
 import { systemClock } from '../../src/platform/events/clock.js';
+import type { ConsumerDefinition } from '../../src/platform/events/consumers/define-consumer.js';
+import { Outbox } from '../../src/platform/events/outbox.js';
 import { runConsumerDelivery } from '../../src/platform/events/consumers/run-consumer.js';
 import { signEnvelope } from '../../src/platform/events/envelope.js';
 import { InMemoryEventKeys } from '../../src/platform/events/testing/in-memory-key-port.js';
@@ -100,8 +107,10 @@ beforeAll(async () => {
     new TemplateRepository().publish(tx, {
       tenantId: IDS.tenantA,
       templateKey: '02.submittal_review',
-      definition: DEFAULT_SUBMITTAL_CHAIN,
-      publishedBy: null,
+      // The tenant's own chain without a signature: these sessions are about the record's life,
+      // and signing has its own story (`signature-decision-session`).
+      definition: SUBMITTAL_CHAIN_WITHOUT_SIGNATURE,
+      publishedBy: randomUUID(),
     }),
   );
   app = await startAuthApp({}, undefined, fixture.database);
@@ -241,6 +250,49 @@ describe('a material submittal, from draft to sent back', () => {
   });
 });
 
+/** Delivers one event to a consumer, as the relay would. */
+async function deliver(
+  consumer: ConsumerDefinition,
+  event: {
+    readonly eventType: string;
+    readonly aggregateId: string;
+    readonly payload: { readonly job_id: string; readonly org_id: string };
+  },
+): Promise<void> {
+  const keys = new InMemoryEventKeys();
+  keys.rotateTo('k1');
+  const envelope = await signEnvelope(
+    {
+      ...event,
+      eventId: randomUUID(),
+      consumer: consumer.name,
+      tenantId: IDS.tenantA,
+      projectId: IDS.projectA1,
+      aggregateType: 'document_job',
+      aggregateVersion: 1,
+      occurredAt: new Date().toISOString(),
+      correlationId: 'req-story',
+      causationId: null,
+      traceparent: null,
+      tracestate: null,
+      actor: { type: 'organisation', id: event.payload.org_id },
+      rulePackVersion: null,
+    },
+    keys,
+  );
+  const quiet = () => undefined;
+  await runConsumerDelivery(
+    {
+      database: fixture.database,
+      keys,
+      clock: systemClock,
+      logger: { info: quiet, warn: quiet, error: quiet },
+    },
+    consumer,
+    envelope,
+  );
+}
+
 /** The bytes of a canonical copy, which the worker reads before it draws on them. */
 const COPY = new TextEncoder().encode('%PDF canonical copy of the data sheet');
 const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
@@ -262,8 +314,6 @@ async function renderAsked(): Promise<void> {
     `select id, requested_org_id from grt_document_render_jobs where status = 'queued'`,
     [],
   );
-  const keys = new InMemoryEventKeys();
-  keys.rotateTo('k1');
   const consumer = documentRenderConsumer({
     renderer,
     storage,
@@ -275,40 +325,76 @@ async function renderAsked(): Promise<void> {
     maxSourceBytes: 1024,
     audit: new AuditWriter(),
   });
-  const quiet = () => undefined;
   for (const job of rows as { id: string; requested_org_id: string }[]) {
-    const envelope = await signEnvelope(
-      {
-        eventId: randomUUID(),
-        eventType: documentRenderRequestedV1.type,
-        consumer: consumer.name,
-        tenantId: IDS.tenantA,
-        projectId: IDS.projectA1,
-        aggregateType: 'document_job',
-        aggregateId: job.id,
-        aggregateVersion: 1,
-        occurredAt: new Date().toISOString(),
-        correlationId: 'req-story',
-        causationId: null,
-        traceparent: null,
-        tracestate: null,
-        actor: { type: 'organisation', id: job.requested_org_id },
-        rulePackVersion: null,
-        payload: { job_id: job.id, org_id: job.requested_org_id },
-      },
-      keys,
-    );
-    await runConsumerDelivery(
-      {
-        database: fixture.database,
-        keys,
-        clock: systemClock,
-        logger: { info: quiet, warn: quiet, error: quiet },
-      },
-      consumer,
-      envelope,
-    );
+    await deliver(consumer, {
+      eventType: documentRenderRequestedV1.type,
+      aggregateId: job.id,
+      payload: { job_id: job.id, org_id: job.requested_org_id },
+    });
   }
+}
+
+/** Runs the consumer that puts jobs back, on the events the route emitted. */
+async function askedAgain(): Promise<void> {
+  const { rows } = await run(
+    `select aggregate_id, payload from outbox_event
+      where event_type = 'document.render_again_requested.v1' order by seq`,
+    [],
+  );
+  const events = rows as {
+    aggregate_id: string;
+    payload: { job_id: string; org_id: string };
+  }[];
+  if (events.length === 0) throw new Error('Nothing was asked for again.');
+  for (const event of events) {
+    await deliver(renderAgainConsumer(new Outbox()), {
+      eventType: documentRenderAgainRequestedV1.type,
+      aggregateId: event.aggregate_id,
+      payload: event.payload,
+    });
+  }
+}
+
+/** A failed or late document is asked for again by someone who may read the result, and nobody else. */
+async function documentsThatFailedAreAskedForAgain(id: string, stepId: string) {
+  const ask = (who: Person) =>
+    call(who, 'POST', `/submittals/${id}/steps/${stepId}/documents/ask-again`);
+  const sheetOf = async () => (await read('engineer', id)).reviewSheets[0];
+  const asked = async (who: Person) => {
+    const response = await ask(who);
+    expect(response.statusCode, response.body).toBe(202);
+    return response.json<{ asked: number }>().asked;
+  };
+  // Just asked for: it is neither failed nor late, so there is nothing to do.
+  expect(await asked('engineer')).toBe(0);
+
+  await run(
+    `update grt_document_render_jobs set status = 'failed', failure_code = 'DOCGEN_FAILED'
+      where status = 'queued'`,
+    [],
+  );
+  expect((await ask('developer')).statusCode).toBe(404);
+  // The sheet and the stamped file.
+  expect(await asked('engineer')).toBe(2);
+  await askedAgain();
+  expect(await sheetOf()).toMatchObject({ state: 'preparing' });
+  expect(await sheetOf()).not.toHaveProperty('isLate');
+
+  // A job nobody takes says that it is late, and may be asked for again until the limit.
+  await run(
+    `update grt_document_render_jobs set requested_at = now() - interval '6 minutes'
+      where status = 'queued'`,
+    [],
+  );
+  expect(await sheetOf()).toMatchObject({ state: 'preparing', isLate: true });
+  await run(`update grt_document_render_jobs set requests = 6 where status = 'queued'`, []);
+  expect((await ask('engineer')).statusCode).toBe(422);
+  await run(`update grt_document_render_jobs set requests = 2 where status = 'queued'`, []);
+  const audited = await run(
+    `select count(*)::int as n from audit_event where action = 'submittal.documents_asked_again'`,
+    [],
+  );
+  expect(audited.rows).toEqual([{ n: 1 }]);
 }
 
 async function theDocumentsAreMadeAndReachTheContractor(id: string) {
@@ -316,6 +402,7 @@ async function theDocumentsAreMadeAndReachTheContractor(id: string) {
   for (const list of [preparing.reviewSheets, preparing.stampedFiles]) {
     expect(list).toEqual([expect.objectContaining({ state: 'preparing', file: null })]);
   }
+  await documentsThatFailedAreAskedForAgain(id, preparing.reviewSheets[0]?.stepId ?? '');
 
   await renderAsked();
 
@@ -365,6 +452,10 @@ async function theDocumentsAreMadeAndReachTheContractor(id: string) {
     expect((await call('engineer', 'GET', `/attachments/${fileId}`)).statusCode).toBe(404);
     expect((await download('resident', fileId)).statusCode).toBe(200);
   }
+  // Nor can a company that is told nothing of the documents ask for them.
+  const [hidden] = reviewers.reviewSheets;
+  const ask = `/submittals/${id}/steps/${hidden?.stepId ?? ''}/documents/ask-again`;
+  expect((await call('engineer', 'POST', ask)).statusCode).toBe(404);
 }
 
 describe('a draft in a real session', () => {
@@ -450,12 +541,11 @@ describe('a pattern that prints every code its series lists', () => {
     expect(refused.body).toContain('{DISC}');
   });
 
-  it('numbers a submittal with them', async () => {
-    await store('SUB');
+  async function sentForReview(titleEn: string): Promise<{ id: string }> {
     const created = await call('engineer', 'POST', '/submittals', {
       body: {
         kind: 'mas',
-        titleEn: 'Ceiling tile',
+        titleEn,
         disciplineCode: 'ARC',
         specSection: '09 50 00',
         countryOfOrigin: 'AE',
@@ -469,12 +559,40 @@ describe('a pattern that prints every code its series lists', () => {
         version: rowVersion,
       });
     }
-
     const sent = await call('engineer', 'POST', `/submittals/${id}/submit`, {
       version: (await read('engineer', id)).rowVersion,
     });
-
     expect(sent.statusCode, sent.body).toBe(200);
+    return { id };
+  }
+
+  it('numbers a submittal with them', async () => {
+    await store('SUB');
+
+    const { id } = await sentForReview('Ceiling tile');
+
     expect((await read('engineer', id)).ref).toContain(`-${await shortCode()}-ARC-MAS-`);
+  });
+
+  it('reports a decision on a number as long as a pattern makes, on its sheet', async () => {
+    const { rowVersion } = (await call('checker', 'GET', '/numbering-schemes/SUB')).json<{
+      rowVersion: number;
+    }>();
+    const stored = await call('checker', 'PUT', '/numbering-schemes/SUB', {
+      body: {
+        pattern: 'REGISTER/OF/MATERIAL/SUBMITTALS/{PROJ}-{ORG}-{DISC}-{SEQ:8}',
+        reason: 'numbering procedure',
+      },
+      version: rowVersion,
+    });
+    expect(stored.statusCode, stored.body).toBe(200);
+    const { id } = await sentForReview('Cladding panel');
+    expect((await read('engineer', id)).ref?.length).toBeGreaterThan(40);
+
+    await decide('checker', id, { outcome: 'approved' });
+    await decide('resident', id, { outcome: 'revise_and_resubmit', comment: COMMENT });
+    await renderAsked();
+
+    expect((await read('engineer', id)).reviewSheets).toMatchObject([{ state: 'ready' }]);
   });
 });

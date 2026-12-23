@@ -5,7 +5,11 @@
  * their copies.
  */
 import { randomBytes, randomUUID } from 'node:crypto';
-import type { SignatureChallengeResponse, SubmittalDetail } from '@pm/contracts';
+import type {
+  SignatureChallengeResponse,
+  SubmittalDetail,
+  SubmittalSignatureList,
+} from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DEFAULT_SUBMITTAL_CHAIN } from '../src/modules/document-control/submittals/domain/review-chain.js';
 import { signableSubmittal } from '../src/modules/document-control/submittals/submittal-signable.js';
@@ -27,10 +31,13 @@ import {
 } from './support/auth-session-harness.js';
 import { makeCopy } from './support/made-copies.js';
 
+/** A second contractor on the project, with no part in the first one's records. */
+const RIVAL = randomUUID();
 const PEOPLE = {
   engineer: { org: IDS.contractor, role: 'site_engineer' },
   checker: { org: IDS.contractor, role: 'contractor_document_controller' },
   resident: { org: IDS.consultant, role: 'resident_engineer' },
+  rival: { org: RIVAL, role: 'contractor_document_controller' },
 } as const;
 type Person = keyof typeof PEOPLE;
 
@@ -88,6 +95,17 @@ beforeAll(async () => {
      values ($1, $2, 'appointment', 'construction', 'opening', 'On site', 'contract',
        gen_random_uuid())`,
     [IDS.tenantA, IDS.projectA1],
+  );
+  await run(
+    `insert into organisations (id, tenant_id, legal_name_en, party_types)
+     values ($1, $2, 'Rival Contracting', '{enabling_contractor}')`,
+    [RIVAL, IDS.tenantA],
+  );
+  await run(
+    `insert into participants (tenant_id, project_id, organisation_id, party_type, status,
+       access_mode)
+     values ($1, $2, $3, 'enabling_contractor', 'active', 'user')`,
+    [IDS.tenantA, IDS.projectA1, RIVAL],
   );
   await fixture.asParty(IDS.contractor, (tx) =>
     new TemplateRepository().publish(tx, {
@@ -183,8 +201,8 @@ const openStep = async (who: Person, id: string) => {
   return open;
 };
 
-/** A submittal that passed the contractor's check and waits for the consultant. */
-async function waitingForConsultant(): Promise<{ id: string; revisionId: string }> {
+/** A submittal as sent, waiting for the contractor's own check. */
+async function sentToTheCheck(): Promise<{ id: string; revisionId: string }> {
   const created = await call('engineer', 'POST', '/submittals', {
     body: {
       kind: 'mas',
@@ -211,6 +229,12 @@ async function waitingForConsultant(): Promise<{ id: string; revisionId: string 
     version: (await read('engineer', id)).rowVersion,
   });
   expect(sent.statusCode, sent.body).toBe(200);
+  return { id, revisionId };
+}
+
+/** A submittal that passed the contractor's check and waits for the consultant. */
+async function waitingForConsultant(): Promise<{ id: string; revisionId: string }> {
+  const { id, revisionId } = await sentToTheCheck();
   const open = await openStep('checker', id);
   const checked = await call('checker', 'POST', `/workflow/steps/${open.stepId}/decisions`, {
     body: { outcome: 'approved' },
@@ -275,6 +299,13 @@ describe('a consultant signs a review through the real session', () => {
   it('asks for a fresh sign-in, then signs and decides, and the signature verifies', async () => {
     const { id } = await waitingForConsultant();
     const open = await openStep('resident', id);
+    expect(open.signatureRequired).toBe(true);
+    const unsigned = await call('resident', 'POST', `/workflow/steps/${open.stepId}/decisions`, {
+      body: { outcome: 'revise_and_resubmit', comment: COMMENT },
+      version: open.rowVersion,
+    });
+    expect(unsigned.statusCode, unsigned.body).toBe(422);
+    expect(unsigned.json()).toMatchObject({ code: 'SIGNATURE_REQUIRED' });
     const { rowVersion } = await read('resident', id);
     const ask = () =>
       call('resident', 'POST', '/signatures/challenges', {
@@ -282,7 +313,7 @@ describe('a consultant signs a review through the real session', () => {
           recordType: 'submittal',
           recordId: id,
           stepId: open.stepId,
-          intentCode: 'reject_record',
+          intentCode: 'return_record',
           outcome: 'revise_and_resubmit',
           comment: COMMENT,
         },
@@ -291,7 +322,11 @@ describe('a consultant signs a review through the real session', () => {
 
     const early = await ask();
     expect(early.statusCode, early.body).toBe(401);
-    expect(early.json()).toMatchObject({ code: 'STEP_UP_REQUIRED', params: { acr: 'pm-mfa' } });
+    // The level a submittal review asks (design 2.3), which every realm can grant.
+    expect(early.json()).toMatchObject({
+      code: 'STEP_UP_REQUIRED',
+      params: { acr: 'pm-password' },
+    });
 
     await stepUp('resident');
     const issued = await ask();
@@ -300,8 +335,10 @@ describe('a consultant signs a review through the real session', () => {
     expect(challenge).toMatchObject({
       comment: COMMENT,
       outcome: 'revise_and_resubmit',
-      signer: { nameEn: 'resident' },
+      revisionNo: 1,
+      signer: { nameEn: 'resident', roleKey: 'resident_engineer' },
     });
+    expect(challenge.files.map((file) => file.fileName)).toEqual(['a.pdf', 'a.pdf']);
     expect(challenge.files.map((file) => file.sha256)).toEqual([COPY_SHA, COPY_SHA]);
 
     const key = randomUUID();
@@ -354,6 +391,174 @@ describe('a consultant signs a review through the real session', () => {
       });
     });
     expect(verdict.verdict, JSON.stringify(verdict)).toBe('valid');
+
+    // What each company reads afterwards: who, in what role, for whom, when, and whether it holds.
+    for (const who of ['resident', 'checker'] as const) {
+      const history = await call(who, 'GET', `/submittals/${id}/signatures`);
+      expect(history.statusCode, history.body).toBe(200);
+      expect(history.json<SubmittalSignatureList>().data).toEqual([
+        {
+          signatureId,
+          stepId: open.stepId,
+          revisionNo: 1,
+          outcome: 'revise_and_resubmit',
+          signerName: 'resident',
+          roleKey: 'resident_engineer',
+          organisationId: IDS.consultant,
+          organisationName: expect.any(String) as string,
+          signedAt: expect.any(String) as string,
+          verdict: 'valid',
+        },
+      ]);
+    }
+  });
+
+  it('does_not_call_a_signature_valid_once_the_audit_trail_no_longer_holds_it', async () => {
+    const { rows } = await run(`select record_id from grt_signature_event limit 1`, []);
+    const id = (rows[0] as { record_id: string }).record_id;
+    await run(`alter table audit_event disable trigger all`, []);
+    await run(
+      `update audit_event set after_hash = repeat('0', 64) where action = 'signature.created'`,
+      [],
+    );
+    await run(`alter table audit_event enable trigger all`, []);
+    const history = await call('checker', 'GET', `/submittals/${id}/signatures`);
+    expect(history.json<SubmittalSignatureList>().data[0]?.verdict).toBe('invalid');
+  });
+});
+
+/** The consultant signs code C on a submittal that waits for them. */
+async function signedReturn(): Promise<string> {
+  const { id } = await waitingForConsultant();
+  const open = await openStep('resident', id);
+  await signAndDecide('resident', id, open, 'return_record', 'revise_and_resubmit');
+  return id;
+}
+
+async function signAndDecide(
+  who: Person,
+  id: string,
+  open: { stepId: string; rowVersion: number },
+  intentCode: string,
+  outcome: string,
+): Promise<void> {
+  await stepUp(who);
+  const issued = await call(who, 'POST', '/signatures/challenges', {
+    body: {
+      recordType: 'submittal',
+      recordId: id,
+      stepId: open.stepId,
+      intentCode,
+      outcome,
+      comment: COMMENT,
+    },
+    version: (await read(who, id)).rowVersion,
+  });
+  expect(issued.statusCode, issued.body).toBe(201);
+  const { challengeId } = issued.json<SignatureChallengeResponse>();
+  const decided = await call(who, 'POST', `/workflow/steps/${open.stepId}/decisions`, {
+    body: { outcome, comment: COMMENT, signature: signatureBody(challengeId) },
+    version: open.rowVersion,
+  });
+  expect(decided.statusCode, decided.body).toBe(200);
+}
+
+const history = async (who: Person, id: string) => {
+  const response = await call(who, 'GET', `/submittals/${id}/signatures`);
+  expect(response.statusCode, response.body).toBe(200);
+  return response.json<SubmittalSignatureList>().data;
+};
+
+async function changeBehindTheApi(table: string, change: string, values: unknown[]) {
+  await run(`alter table ${table} disable trigger all`, []);
+  await run(change, values);
+  await run(`alter table ${table} enable trigger all`, []);
+}
+
+describe('the verdict compares what was signed with what the platform records', () => {
+  it('is invalid once the recorded hash of a review copy has changed', async () => {
+    const id = await signedReturn();
+    expect((await history('checker', id))[0]?.verdict).toBe('valid');
+    await changeBehindTheApi(
+      'grt_document_jobs',
+      `update grt_document_jobs set result_sha256 = $2
+        where attachment_id in (select a.id from grt_attachments a
+          join submittal_revisions r on r.id = a.record_id where r.submittal_id = $1)`,
+      [id, 'ee'.repeat(32)],
+    );
+    expect((await history('checker', id))[0]?.verdict).toBe('invalid');
+  });
+
+  it('is invalid once a signed file is marked deleted', async () => {
+    const id = await signedReturn();
+    await changeBehindTheApi(
+      'grt_attachments',
+      `update grt_attachments set status = 'deleted'
+        where id = (select a.id from grt_attachments a
+          join submittal_revisions r on r.id = a.record_id
+          where r.submittal_id = $1 and a.origin = 'uploaded' limit 1)`,
+      [id],
+    );
+    expect((await history('checker', id))[0]?.verdict).toBe('invalid');
+  });
+});
+
+describe('a signature on a step whose result stays with its company', () => {
+  const chain = {
+    ...DEFAULT_SUBMITTAL_CHAIN,
+    stages: DEFAULT_SUBMITTAL_CHAIN.stages.map(({ step }) => ({
+      step: { ...step, signatureRequired: true, signatureMinAcr: 'pm-password' },
+    })),
+  };
+  const publish = (definition: typeof chain | typeof DEFAULT_SUBMITTAL_CHAIN, by: string | null) =>
+    fixture.asParty(IDS.contractor, (tx) =>
+      new TemplateRepository().publish(tx, {
+        tenantId: IDS.tenantA,
+        templateKey: '02.submittal_review',
+        definition,
+        publishedBy: by,
+      }),
+    );
+
+  it('is in that company’s history only, and it stays there when the draft is sent again', async () => {
+    await publish(chain, randomUUID());
+    try {
+      const { id } = await sentToTheCheck();
+      const check = await openStep('checker', id);
+      await signAndDecide('checker', id, check, 'approve_record', 'approved');
+
+      expect(await history('checker', id)).toHaveLength(1);
+      expect(await history('resident', id)).toEqual([]);
+      const rival = await call('rival', 'GET', `/submittals/${id}/signatures`);
+      expect(rival.statusCode, rival.body).toBe(404);
+    } finally {
+      await publish(DEFAULT_SUBMITTAL_CHAIN, null);
+    }
+  });
+
+  it('keeps the signature of the revision before', async () => {
+    await publish(chain, randomUUID());
+    try {
+      const { id } = await sentToTheCheck();
+      await signAndDecide(
+        'checker',
+        id,
+        await openStep('checker', id),
+        'return_record',
+        'revise_and_resubmit',
+      );
+      const returned = await read('engineer', id);
+      expect(returned.state).toBe('returned');
+      const next = await call('engineer', 'POST', `/submittals/${id}/revisions`, {
+        version: returned.rowVersion,
+      });
+      expect(next.statusCode, next.body).toBe(201);
+      // A round ends only with its revision (a decided step cannot be recalled), and every
+      // revision's signatures stay in the history.
+      expect((await history('checker', id)).map((entry) => entry.revisionNo)).toEqual([1]);
+    } finally {
+      await publish(DEFAULT_SUBMITTAL_CHAIN, null);
+    }
   });
 });
 
@@ -396,4 +601,119 @@ describe('the record port of submittals', () => {
     expect(during).toBe('55P03');
     expect(await taken()).toBe('free');
   });
+});
+
+describe('a signer who loses access between the challenge and the decision', () => {
+  const RESIDENT = () => [users.get('resident')];
+  const PARTICIPANT = `update participants set status = $2 where organisation_id = $1`;
+
+  it.each([
+    [
+      'whose company is suspended',
+      () => run(PARTICIPANT, [IDS.consultant, 'suspended']),
+      () => run(PARTICIPANT, [IDS.consultant, 'active']),
+    ],
+    [
+      'whose membership ends',
+      () => run(`update memberships set status = 'inactive' where user_id = $1`, RESIDENT()),
+      () => run(`update memberships set status = 'active' where user_id = $1`, RESIDENT()),
+    ],
+    [
+      'who is taken off the project',
+      () => run(`update project_members set deleted_at = now() where user_id = $1`, RESIDENT()),
+      () => run(`update project_members set deleted_at = null where user_id = $1`, RESIDENT()),
+    ],
+  ])('refuses a person %s, and signs nothing', async (_who, takeAway, giveBack) => {
+    const { id } = await waitingForConsultant();
+    const open = await openStep('resident', id);
+    const { rowVersion } = await read('resident', id);
+    await stepUp('resident');
+    const issued = await call('resident', 'POST', '/signatures/challenges', {
+      body: {
+        recordType: 'submittal',
+        recordId: id,
+        stepId: open.stepId,
+        intentCode: 'approve_record',
+        outcome: 'approved',
+      },
+      version: rowVersion,
+    });
+    expect(issued.statusCode, issued.body).toBe(201);
+    const before = await count('select count(*)::int as n from grt_signature_event', []);
+
+    await takeAway();
+    try {
+      const response = await call('resident', 'POST', `/workflow/steps/${open.stepId}/decisions`, {
+        body: {
+          outcome: 'approved',
+          signature: signatureBody(issued.json<SignatureChallengeResponse>().challengeId),
+        },
+        version: open.rowVersion,
+      });
+
+      expect(response.statusCode, response.body).toBeGreaterThanOrEqual(401);
+      expect(response.statusCode, response.body).toBeLessThan(500);
+      expect(await count('select count(*)::int as n from grt_signature_event', [])).toBe(before);
+    } finally {
+      await giveBack();
+    }
+  });
+});
+
+/**
+ * Both routes ask how the person signed in while a transaction is open. A refusal is written to the
+ * security log only (`auth.stepup.requested` is not a tenant chain event), so it needs no second
+ * connection. Were it ever to need one, stale sessions could hold the whole pool: with one
+ * connection, the request would then wait for the pool to give up.
+ */
+describe('an old sign-in with one database connection', () => {
+  it('is asked to sign in again by both signing routes, without waiting for a connection', async () => {
+    const { id } = await waitingForConsultant();
+    const open = await openStep('resident', id);
+    const { rowVersion } = await read('resident', id);
+    const single = await startAuthApp(
+      {
+        CRYPTO_KEY_PROVIDER: 'development',
+        CRYPTO_DEV_ROOT_KEY: randomBytes(32).toString('base64'),
+      },
+      undefined,
+      fixture.postgres.createAppDatabase(1),
+    );
+    const browser = new Browser(single);
+    await browser.signIn('resident', '/', Math.floor(Date.now() / 1000) - 3_600);
+    const post = (path: string, version: number, payload: object) =>
+      browser.request(
+        'POST',
+        `${BASE}${path}`,
+        {
+          'x-pm-csrf': '1',
+          origin: ORIGIN,
+          'idempotency-key': `"${randomUUID()}"`,
+          'if-match': `"${String(version)}"`,
+        },
+        undefined,
+        payload,
+      );
+
+    const started = Date.now();
+
+    const asked = await post('/signatures/challenges', rowVersion, {
+      recordType: 'submittal',
+      recordId: id,
+      stepId: open.stepId,
+      intentCode: 'approve_record',
+      outcome: 'approved',
+    });
+    const decided = await post(`/workflow/steps/${open.stepId}/decisions`, open.rowVersion, {
+      outcome: 'approved',
+      signature: signatureBody(randomUUID()),
+    });
+
+    expect(asked.statusCode, asked.body).toBe(401);
+    expect(asked.json()).toMatchObject({ code: 'STEP_UP_REQUIRED' });
+    expect(decided.statusCode, decided.body).toBe(401);
+    expect(decided.json()).toMatchObject({ code: 'STEP_UP_REQUIRED' });
+    // Far below the pool's ten second wait for a connection.
+    expect(Date.now() - started).toBeLessThan(5_000);
+  }, 60_000);
 });

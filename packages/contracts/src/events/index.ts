@@ -4,6 +4,7 @@ import { blockerStatusChangedV1 } from './blockers/blocker-status-changed.v1.js'
 import type { EventContract } from './contract.js';
 import { documentCanonicalCopyRequestedV1 } from './documents/document-canonical-copy-requested.v1.js';
 import { documentGeneratedV1 } from './documents/document-generated.v1.js';
+import { documentRenderAgainRequestedV1 } from './documents/document-render-again-requested.v1.js';
 import { documentRenderRequestedV1 } from './documents/document-render-requested.v1.js';
 import { participantActivatedV1 } from './tenancy/participant-activated.v1.js';
 import { contractCommercialChangedV1 } from './contract/contract-commercial-changed.v1.js';
@@ -12,6 +13,9 @@ import { contractDateAdjustedV1 } from './contract/contract-date-adjusted.v1.js'
 import { contractPartyChangedV1 } from './contract/contract-party-changed.v1.js';
 import { progressEntryRecordedV1 } from './progress/progress-entry-recorded.v1.js';
 import { progressNodeCertifiedV1 } from './progress/progress-node-certified.v1.js';
+import { meetingChangedV1 } from './site/meeting-changed.v1.js';
+import { meetingSeriesEndedV1 } from './site/meeting-series-ended.v1.js';
+import { meetingSeriesInvitedV1 } from './site/meeting-series-invited.v1.js';
 import { weatherObservedV1 } from './site/weather-observed.v1.js';
 import { formVersionPublishedV1 } from './forms/form-version-published.v1.js';
 import { workflowClosedV1 } from './workflow/workflow-closed.v1.js';
@@ -39,10 +43,14 @@ export { progressEntryRecordedV1 } from './progress/progress-entry-recorded.v1.j
 export { progressNodeCertifiedV1 } from './progress/progress-node-certified.v1.js';
 export { documentCanonicalCopyRequestedV1 } from './documents/document-canonical-copy-requested.v1.js';
 export { documentGeneratedV1 } from './documents/document-generated.v1.js';
+export { documentRenderAgainRequestedV1 } from './documents/document-render-again-requested.v1.js';
 export { documentRenderRequestedV1 } from './documents/document-render-requested.v1.js';
 export { participantActivatedV1 } from './tenancy/participant-activated.v1.js';
 export { blockerRaisedV1 } from './blockers/blocker-raised.v1.js';
 export { blockerStatusChangedV1 } from './blockers/blocker-status-changed.v1.js';
+export { MEETING_CHANGES, meetingChangedV1 } from './site/meeting-changed.v1.js';
+export { meetingSeriesEndedV1 } from './site/meeting-series-ended.v1.js';
+export { meetingSeriesInvitedV1 } from './site/meeting-series-invited.v1.js';
 export { weatherObservedV1 } from './site/weather-observed.v1.js';
 export { formVersionPublishedV1 } from './forms/form-version-published.v1.js';
 export { workflowClosedV1 } from './workflow/workflow-closed.v1.js';
@@ -69,8 +77,12 @@ export const EVENT_CONTRACTS: readonly EventContract[] = [
   blockerStatusChangedV1,
   documentCanonicalCopyRequestedV1,
   documentGeneratedV1,
+  documentRenderAgainRequestedV1,
   documentRenderRequestedV1,
   participantActivatedV1,
+  meetingChangedV1,
+  meetingSeriesEndedV1,
+  meetingSeriesInvitedV1,
   weatherObservedV1,
   formVersionPublishedV1,
   workflowClosedV1,

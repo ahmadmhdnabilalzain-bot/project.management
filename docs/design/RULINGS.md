@@ -809,3 +809,36 @@ These were sent in worker messages before the L-056 handover. They are recorded 
 - What counts is the latest time received before the deadline, not the order of entry. No envelope version is updated in place.
 - A bid received at or after the deadline is recorded and sealed, never opened and not evaluated.
 - The function that writes these has an owner role of its own, limited to the tenant, the tender and the kind `subcontract`. After the first opening nothing is entered.
+
+## 32. Rulings from the eighteenth review round
+
+### Who may sign in
+
+- A second exception to the rule that a company role acts on the chosen company only (§29): the host's `tenant_admin` holds `user:view`, `user:invite`, `user:suspend`, `invitation:view` and `invitation:revoke` on every company. Of another company they invite only its `organisation_admin`, who invites the rest. Nothing else of that company opens.
+- The last administrator of a company who can sign in is not removed, whoever asks.
+
+### Who sets up a project
+
+- The host's register of projects is a company record of the host. Its `tenant_admin` creates projects and appoints companies there. A company role still adds nothing on any record of a project.
+- The host's administrator seats the host's own people and the administrators of the other companies. Every other person is seated by the administrator of their own company, within the roles its class may hold, so that the client cannot place someone in the contractor's money roles (L-062). The host may always take a seat away; that company's administrators are told.
+- Nobody gives or takes their own role. One exception: the host's administrator may seat themselves while they are its only active administrator, and the audit entry says so.
+- The rule "give only what you hold" does not bind these two administrators within the limits above.
+
+### Removal of a company from a project
+
+- A removal needs `participant:hand_over` and `participant:remove`. The project director and the lead consultant's design manager hold both; the client's representative sees the preview only.
+
+### Documents made from a decision
+
+- Nothing that is only wrong for a generated document may stop a decision. A review sheet that cannot be composed ends as a failed job that somebody can see and ask for again.
+- A stamp never covers anything drawn. It takes the first empty place that fits, chosen once and kept on every retry. Without one it goes on an added strip below the drawing.
+
+### Signatures
+
+- A signature for a review asks for the sign-in level `pm-password`. The rows of design 2.3 on money and taking-over ask for a second factor, which the identity provider must offer before those modules ship.
+- A review that the demo seed shows as answered is decided under a chain version that asks for no signature. The seed never makes signature or sign-in evidence.
+
+### Rules of the authorities
+
+- When our facts are coarser than a rule, the answer is a question to the host, never "not needed". An entry that has a question is not settled before it is answered.
+- A period whose source says only "days" is recorded as such and counted in calendar days.

@@ -22,6 +22,7 @@ const step = (
   dueAt: null,
   decidedAt: null,
   rowVersion: 1,
+  signatureRequired: false,
   choices: [],
   ...changes,
 });
@@ -38,6 +39,7 @@ const file = (
   filename,
   contentType: 'application/pdf',
   sizeBytes: 48_000,
+  refusalReason: null,
   status,
   createdAt: '2026-12-01T06:00:00.000Z',
 });
@@ -70,6 +72,12 @@ export function submittals(language: 'en' | 'ar'): readonly SubmittalDetail[] {
     drawingRef: null,
     disciplineCode: 'AR',
     wbsNodeId: null,
+    workPackage: {
+      code: 'AR-05',
+      nameEn: 'Level 5 finishes',
+      nameAr: 'تشطيبات الطابق الخامس',
+      parents: [{ code: 'AR', nameEn: 'Architecture', nameAr: 'الأعمال المعمارية' }],
+    },
     locationNodeId: null,
     subcontractorOrganisationId: null,
     ownerOrganisationId: id('0000a'),
@@ -141,8 +149,13 @@ export function submittals(language: 'en' | 'ar'): readonly SubmittalDetail[] {
     reviewSteps: [],
     actions: ['edit', 'submit', 'withdraw'],
     files: [
-      { attachmentId: id('0a001'), role: 'primary' },
-      { attachmentId: id('0a002'), role: 'compliance_statement' },
+      { attachmentId: id('0a001'), role: 'primary', copyState: 'pending', copyFailureCode: null },
+      {
+        attachmentId: id('0a002'),
+        role: 'compliance_statement',
+        copyState: 'pending',
+        copyFailureCode: null,
+      },
     ],
     reviewSheets: [],
     stampedFiles: [],
@@ -194,7 +207,9 @@ export function submittals(language: 'en' | 'ar'): readonly SubmittalDetail[] {
         choices: tile.reviewSteps[1]?.choices ?? [],
       }),
     ],
-    files: [{ attachmentId: id('0a010'), role: 'primary' }],
+    files: [
+      { attachmentId: id('0a010'), role: 'primary', copyState: 'ready', copyFailureCode: null },
+    ],
     reviewSheets: [],
     stampedFiles: [],
     revisions: [

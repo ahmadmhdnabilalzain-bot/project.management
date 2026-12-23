@@ -88,6 +88,9 @@ export const grtDocumentRenderJobs = pgTable(
     resultSha256: text('result_sha256'),
     pageCount: integer('page_count'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    /** The first time it was asked for and every time it was asked again. */
+    requests: integer('requests').notNull().default(1),
+    requestedAt: timestamp('requested_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
     foreignKey({

@@ -22,7 +22,10 @@ export interface DocumentRenderRequest {
   readonly orgId: string;
   readonly userId: string;
   readonly locale: DocumentLocale;
-  /** The snapshot: parsed here by the template, so bad data fails the act, not the worker. */
+  /**
+   * The snapshot. The worker gives it to the template: data the template refuses fails the
+   * document, never the act it follows from.
+   */
   readonly theme: DocumentTheme;
   readonly data: unknown;
   /** Pictures the data holds, by their field name; kept in the snapshot as base64. */
@@ -57,7 +60,6 @@ export async function requestDocumentRender(
       Buffer.from(bytes).toString('base64'),
     ]),
   );
-  template.compose({ data: withImages(data, images), theme, locale });
   const jobId = randomUUID();
   const inserted = await tx
     .insert(grtDocumentRenderJobs)

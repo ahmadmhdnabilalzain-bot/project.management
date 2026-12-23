@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2026-12-23, 08:30 UTC. The leader is `session_01MHFn2pmJyvNikjPxyrMQCK`, on a new account. The audit (L-068) is read in full; its fixes run beside the interrupted work: see Active work. Everything you need is in the repository: this page, `docs/LEDGER.md` (L-001 to L-072), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §31), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9.
+**Last updated:** 2026-12-23, 11:15 UTC. The leader is `session_01MHFn2pmJyvNikjPxyrMQCK`, on a new account. The audit (L-068) is read in full; its fixes run beside the interrupted work: see Active work. Everything you need is in the repository: this page, `docs/LEDGER.md` (L-001 to L-084), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §32), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9.
 
 This page lets a fresh Claude account resume with no other context. It follows
 SBAR (Situation, Background, Assessment, Recommendation), the handoff format
@@ -12,7 +12,7 @@ owner is in `docs/CHAT_HISTORY.md`, and older history is in git and the ledger.
 
 ### The product
 
-- **What it is.** "MubinFlow - Project Management" (L-051): a UAE construction project-management platform, meant to be the only tool a site needs. Each client gets its own copy and its own installation (L-059).
+- **What it is.** "MubinFlow - Projects" (L-082, before that "MubinFlow - Project Management"): a UAE construction project-management platform, meant to be the only tool a site needs. Each client gets its own copy and its own installation (L-059).
 - **Parties.** The host is the investor or developer, or a consultant. Every other party is a guest organisation inside the host's tenant (L-043, L-045). Construction only: no real-estate sales, no escrow (L-055). Scope ends at handover (L-042, L-049).
 - **Where to start.** Read `docs/product/VISION.md`, then the whole ledger.
 
@@ -51,7 +51,7 @@ owner is in `docs/CHAT_HISTORY.md`, and older history is in git and the ledger.
 - Phases 2 and 3 (architecture, platform core) are mostly on main.
 - Phases 4 and 5 (the R1 module build) started with wave 0 and wave 1 of `docs/product/r1-build-plan.md`.
 
-### On main (as of the merge of #343 and the first administrator)
+### On main (as of the merge of #400)
 
 - **Specs, upgrades and the sign-off.**
   - Specs 01 to 07 and the v2 party model (`docs/product/PARTIES.md`).
@@ -145,6 +145,12 @@ owner is in `docs/CHAT_HISTORY.md`, and older history is in git and the ledger.
 - **Code: readable traces, a clean stop without a collector, Arabic titles** (#374).
 - **Code: signed list cursors** (#340), used by the progress node list and the attendance list.
 - **Code: attendance typed by hand** (#347, in #361, migration 0066): an entry with a reason, a second person who confirms it, a review queue and corrections, of which an event has at most one confirmed. A file on an entry is not possible yet: it needs an attachable record type of its own.
+- **Code: seventeen reviewed changes in one pull request** (#377, migrations 0067 to 0075). The role script runs again on every installation before them.
+  - Fixes of the audit: number patterns and holidays (#357), event recovery, retention and metrics (#368), notices of a review step (#355), money guard and person keys (#354), files of drafts (#358), attendance devices (#356), stuck review steps (#350), changes of a site blocker (#382), demo data (#373), lists, errors and paging (#371, #384), documents (#370), tests and settings (#372).
+  - The first demo story: the submittal screens (#325), the list of work packages (#376) and the signing route (#328). `signatureRequired` is switched on by #386, in the next bundle.
+  - HR officer and timekeeper as company roles (#345), which unblocks the staff-document routes.
+  - The regulation reference of the owner in `docs/product/source/regulations/` (L-071, L-072).
+- **Code: eight reviewed changes in one pull request** (#400, migrations 0077 to 0080): installation lists (#379), the virus scanner (#369), integrity of the workflow tables (#391), notices of meetings (#392), submittals after the answer (#383), follow-ups of signing (#388), the picker (#394) and the example drawings (#407). #393 before it: the daily check of the audit chain (0076), rule data of the emirates and the official research.
 - **Design: people screens** (#259): My Work, staff documents and attendance, `docs/design/people-web.md`.
 - **Design: site screens** (#221, #239): daily report, inspections, NCR, site registers and the offline conflict screen, with mock-ups.
 - **Code: a published drawing is given to a company that came later** (#335), API only: no screen and no notice to the recipient yet.
@@ -196,14 +202,15 @@ owner is in `docs/CHAT_HISTORY.md`, and older history is in git and the ledger.
 - The GitHub proxy refuses branch-protection and branch-deletion calls. The owner's local session does those, from the brief `docs/research/local-session-brief.md` (L-027, L-028).
 - Cloud sessions are capped at about 8 to 10 at once. A refused start stays pending, and an idle session that was refused does not try again by itself: a new `send_message` starts a new attempt. Check with `list_events` that it really started. In-process Agent workers with `isolation: worktree` fill the rest.
 - A worker that uses `send_message` or `send_later` can stop at a permission prompt nobody answers. Workers report in a "Status for the leader" section at the top of their PR text instead, and the leader watches the PRs.
+- A cloud worker reads a message only when its turn ends. One that runs `sleep` while it waits for CI reads nothing: tell every worker never to sleep, and send an urgent list with `priority: now`, which interrupts it.
 - Messages to remote sessions can be lost. Confirm a brief arrived with `list_events` (kinds user and result), and resend it marked as a resend.
 - A CI rerun reuses the old merge ref. After main moves, the PR must merge main and push.
-- `platform/documents/overlay` tests need the program `qpdf`. Without it they fail locally and run only in CI.
+- The tests of `platform/documents/overlay` and of the demo sheets run in a cloud container after two steps: `apt-get install -y qpdf`, and Node 26 instead of the Node 22 of the machine: `npm install node-linux-x64@26.15.1` in a scratch folder, then put its `node_modules/node-linux-x64/bin` first in `PATH`. Then all 298 pass (23 December).
 - The governance check keeps ADR numbers contiguous.
 - **Docker works in cloud containers once it is started by hand:** `dockerd > /tmp/dockerd.log 2>&1 &`, wait 8 seconds. Build the packages first (`pnpm -r --filter './packages/*' run build`), then `npx vitest run test/<file>` in `apps/api` runs the Testcontainers tests. `turbo` cannot spawn, so run package checks one at a time.
 - Plugins ask for a set-up questionnaire when a session starts (Agent Archive, Socratic). Tell every worker to ignore it, or it waits for an answer.
 - Work that is not pushed is lost with its machine. Every worker pushes at least every 30 minutes.
-- Migrations are numbered in merge order, and the journal `when` must strictly increase (RULINGS §7). Main ends at **0066**. A PR keeps its migration in `apps/api/drizzle/drafts/` and gets its number at the merge with `scripts/renumber_migrations`.
+- Migrations are numbered in merge order, and the journal `when` must strictly increase (RULINGS §7). Main ends at **0080**. A PR keeps its migration in `apps/api/drizzle/drafts/` and gets its number at the merge with `scripts/renumber_migrations`.
 
 ### Sessions from the old accounts
 
@@ -233,16 +240,22 @@ No business question is open.
 
 ## Recommendation
 
+**Target of the owner: 24 December (L-073), to show the app to a client (L-075).** The owner said yes to the demo on Render alone, up to 50 USD a month, once it is fully ready (L-079, L-081). Nobody types a password in it (L-080). The assistant stays off. Everything is filled with invented data (L-081). Freeze: 23 December, 20:00 UTC, then online and a rehearsal. Three parts:
+
+1. **The real story:** #386, #410, #375, #387, #409, #397, then #408, #406 with #415, `claude/p4-demo-entry` (sign-in by a card for each person, behind a private link) and #399 with `claude/p4-demo-data`.
+2. **The showcase:** read-only pages in the demo build only, for the areas that have no API yet, each with a quiet "Preview" mark. The binding brief is in the text of #400, later in `docs/design/demo-showcase.md`. The table "Showcase" below says who builds what.
+3. **Online:** the leader creates the services on Render, in the empty project made for it, touching nothing else in that account.
+
 **The first demo story goes before everything else** (leader, 22 December): a consultant reviews a drawing, stamps it and sends it back. The owner looked at the repository and found little to click. Give a free worker the next piece of this path first. What is left, in order:
 
 | Step | Where |
 | --- | --- |
 | Drawing register, API and screens | on main |
-| Submittals: send for review, then the review | approved, in #337 |
-| Submittal screens (M02-12b) | the design is accepted; the findings of the code review are being corrected |
-| Canonical copy, then the stamped file | the copy is on main and runs; placing the stamp on it at a decision is not started |
-| Signing a decision | the service is on main; the route is being built |
-| Stored review sheet, timers job | timers: in #337; review sheet: not started |
+| Submittals: send for review, then the review | on main |
+| Submittal screens (M02-12b) | on main (#325), with the picker of work packages (#394) |
+| Canonical copy, then the stamped file | the copy is on main and runs; the stamp on it is #387 |
+| Signing a decision | the service and the route are on main; the screen is #386, in the next bundle |
+| Stored review sheet, timers job | timers: on main; review sheet: #375 |
 
 1. **Clear the PR queue** in the table below, one migration at a time. The order and the steps are in "Order of the migration numbers".
 2. **Finish the owner decisions in code.** The designs are done (#186, #193). What is left: the demo seed (its row), and the record-only slice L61-RECORD in the build plan. Before the money modules (R2) are planned, ask the owner one question: may the client's own cost consultant see the contract total? Until then no consultant sees it.
@@ -257,7 +270,7 @@ No business question is open.
    - seed wave 2: what is left are the records in `docs/design/dashboards-and-reports.md` §11.8;
 
    Every module slice ships its demo seed and an end-to-end test of its demo story.
-4. **Official pages and attendance systems.** The answers are in #381 (`docs/research/local-verification-2026-12.md`), to be reviewed. Then fold them into `docs/security/government-compliance.md`, `docs/research/hosting-provider-matrix.md` and the attendance design, and pick the UAE production host. Main points: a Dubai government client needs a host certified by DESC; Abu Dhabi and the federal side are not settled; AI stays off for government clients unless they agree in writing; no device brand can send to our route directly, each needs a small gateway.
+4. **Official pages and attendance systems.** The answers are in #381 (`docs/research/local-verification-2026-12.md`), approved, and folded into the compliance, hosting and attendance documents. Left: pick the UAE production host. Main points: a Dubai government client needs a host certified by DESC; Abu Dhabi and the federal side are not settled; AI stays off for government clients unless they agree in writing; no device brand can send to our route directly, each needs a small gateway.
 5. **Device attendance follow-ups** (non-blocking). The two isolation findings and the HTTP-level tests are done (#171, #178). Left, unless the code shows otherwise:
    - unsafe-number forms in the strict JSON parser;
    - test-vector cleanups;
@@ -286,6 +299,12 @@ No business question is open.
 
 ## Active work
 
+**#400 is on main** since 11:05 as `02314959`: installation lists (0077), the virus scanner (0078), integrity rules of the workflow tables (0079), notices of meetings, submittals after the answer (0080), follow-ups of the signing route, the picker of work packages and twelve example drawings. #393 before it carried 0076. The next bundle is on `claude/sleepy-shannon-e06a37`: #386, #410, #375 (0081), #387, #414, #418, the last commits of #394, and #417. It merges on green; then close those eight. The queue of GitHub is the bottleneck: the leader stops the CI runs of branches that are not in the bundle, and they need a new run after they took the branch of the leader.
+
+A branch that contains `28eb03df` takes main in two steps: `git merge -s ours c828b772` (the same tree as `28eb03df`), then `git merge origin/main`. Without the first step git reports conflicts that do not exist.
+
+The same for `cf49a615` (the head of #393) and `2ca4e7ba`, and for `d2d59bd6` (the head of #400) and `02314959`. Easier: merge `claude/sleepy-shannon-e06a37`, which has joined all three.
+
 This page and `docs/CHAT_HISTORY.md` are updated every 30 minutes (L-067, L-069). Two hourly scheduled tasks, at minute 13 and minute 43, remind the leader. They belong to the session of this leader: a new leader sets up its own.
 
 **The reading of the audit (L-068) is finished** (23 December, 06:50). The fixes are not. Two passes read `main`, at 70164799 and at b38552ec. The leader compared about 214,000 lines with the text the agents were really shown; 324 lines in four files were missing, and the leader covered those. Not read: images, fonts, generated snapshots and the lock file, and the owner's blueprint. Of the generated mock-up pages only the visible text was read. The check skips lines of 25 characters or less.
@@ -294,28 +313,30 @@ No fault gives one company the data of another. The findings stay out of this re
 
 | Fix branch | Area | Where it runs |
 | --- | --- | --- |
-| #355 `claude/fix-review-notifications` | Notices of a review step | **MERGE**, additions read by the leader at `477f6f09`; travels in the bundle of the leader as 0069 |
-| #350 `claude/fix-workflow-stuck-steps` | Workflow steps | **MERGE**, travels in the bundle of the leader (#377) as 0074. Ruling: a step is reassigned only by its own company or by the administrator of the host, who also needs the record. Later: a host that holds no record of a client-hosted project cannot reassign (404) |
-| #368 `claude/fix-event-retention-and-recovery` | Events, jobs, metrics, retention | **MERGE** at `b8f07f54`, travels in the bundle of the leader as 0068. Later: a test that the relay process passes `purge` and `queueStats` |
-| #358 `claude/fix-draft-files` | Files of drafts, attachments | **MERGE**, travels in the bundle of the leader (#377) as 0071 |
-| #372 `claude/fix-tests-and-config` | Tests, settings, demo set-up | **MERGE** at `b59d6da6`, corrections read by the leader; travels in the bundle of the leader (#377) |
-| #370 `claude/fix-docs-audit` | Documents | **MERGE**, travels in the bundle of the leader (#377). Its ruling is in RULINGS §31. Open before slice T-5: `TenderSeal.open` has no way to read `ciphertext` and `wrapped_dek` |
-| #373 `claude/fix-demo-data` | Data of the demo project, with checks by script | **MERGE**, travels in the bundle of the leader (#377) |
-| #369 `claude/p4-virus-scanner` | P-SCAN, the virus scanner | cloud, `session_01MHFn2rYmiM7zCUCndfmxBQ`, being built |
-| #356 `claude/fix-attendance-devices` | Attendance devices | **MERGE**, travels in the bundle of the leader (#377) as 0072 |
-| #357 `claude/fix-numbering-and-calendar` | Number patterns, holidays | **MERGE** at `0d113696`, travels in the bundle of the leader as 0067, with its two follow-ups done |
-| #354 `claude/fix-guards-and-keys` | Money guard, person keys, logs | **MERGE**, travels in the bundle of the leader (#377) as 0070 |
-| #371 `claude/fix-http-and-paging` | Lists, errors, route checks | **MERGE**, travels in the bundle of the leader (#377). Its follow-ups (#384 `claude/fix-http-follow-ups`, `176b5100`) were read by the leader and travel with it |
-| #382 `claude/fix-blocker-changes` | Re-date, cancel and reassign a site blocker | **MERGE**, travels in the bundle of the leader (#377) as 0075 |
-| #389 `claude/fix-audit-verification` | Daily verification of the audit chain, with anchors, draft `P-AUDITVERIFY` | in security review at `fd12f90a` (08:32). New login `pm_auditor`: every installation runs the role script again and sets `AUDIT_VERIFY_DATABASE_URL` |
-| `claude/fix-workflow-integrity` | Integrity rules of the workflow tables, draft `P-WFKEYS` | being built, session `session_01MHFn2sSSjnQCmVQjM1ebaD`, given out at 08:21 |
-| `claude/p4-meeting-notices` | People are told about their meetings, draft `P-MTGNOTE` if it needs one | being built, session `session_01MHFn2pZEweZZjQSvTxUjDV`, given out at 08:21 |
+| #369, #391, #392 | The virus scanner (0078), integrity rules of the workflow tables (0079), notices of meetings | On main with #400. Nobody has tried the scanner on a real ClamAV yet. Every installation runs the role script again and sets the scanner variables: a production worker refuses to start without them |
+| #389 `claude/fix-audit-verification` | Daily verification of the audit chain, with anchors | **MERGE** at `b34d4624`, corrections read by the leader; in the next bundle as 0076. New login `pm_auditor`: every installation runs the role script again, sets `AUDIT_VERIFY_DATABASE_URL` and gives the anchors a locked bucket of their own. Open: the alert rules |
 
-Every fix of the audit is given out. What stays small and open: retention of tenant events after a client leaves, the unused `worker_document:verify`, and the notes in the rows above.
+### Showcase, one worker for each area
+
+| Branch | Area | Worker |
+| --- | --- | --- |
+| `claude/p4-showcase` | Foundation, then money | `session_01MHFn2rfy4vZYvZdqgkLkYx` |
+| `claude/p4-showcase-people` | People, documents, attendance | `session_01MHFn2pbJDom5y5KujYqyVz` |
+| `claude/p4-showcase-authority` | Authority permits and inspections | `session_01MHFn2qNgUf643k1c9FGPfc` |
+| `claude/p4-showcase-materials` | Pictures for all areas, samples, deliveries, stock | `session_01MHFn2qMdDoBkY2wWhjDio1` |
+| `claude/p4-demo-drawings-mep` | About 30 sheets of every building system, the drawings and submittals of seed file 03 | `session_01MHFn2tte7imLPxQEuHDC5q` |
+| `claude/p4-showcase-systems` | Specified against submitted for every building system, design stage, tender (L-083). The comparison is a real package | an agent in the session of the leader |
+| #430 `claude/p4-dubai-gaps` | What is missing against how a project runs in Dubai (U-101 to U-110), and the design of L-083 | written, the decisions of the leader are being added |
+| `claude/p4-showcase-chat` | The preview of the chat | an agent in the session of the leader |
+| `claude/p4-showcase-quality-safety`, `-site`, `-communication` | Quality and safety; programme, progress, daily reports; RFIs, letters, decisions, handover | agents in the session of the leader |
+
+Paused for it, with everything pushed: #348, #385, #390, `claude/p4-install-structure`, #396, #401, #413, #403, #405, #411, the printing and the conversion of #417. The sessions of #348, #396 and #403 are archived, because the cloud limit is about 11 at once: unarchive one to go on with it, and tell it first that its last message about the showcase is done by somebody else.
+
+Every fix of the audit is given out. What stays small and open: a host that holds no record of a client-hosted project cannot reassign a step (404); a test that the relay process passes `purge` and `queueStats`; before slice T-5, `TenderSeal.open` has no way to read `ciphertext` and `wrapped_dek`; retention of tenant events after a client leaves, the unused `worker_document:verify`, and the notes in the rows above.
 
 ### Order of the migration numbers
 
-Main ends at **0066**. The bundle of the leader carries 0067 to 0075 (`p_cal`, `p_retention`, `p_ntfsub`, `p_canaryfk`, `p_files`, `p_attdev`, `p_hrroles`, `p_reassign`, `p_blkchg`); the next free number is 0076. A numbered migration is named after its slice (`0058_m02_4a`), because its tests look it up by that name.
+Main ends at **0080**. The next bundle carries 0081; the next free number is 0082. A numbered migration is named after its slice (`0058_m02_4a`), because its tests look it up by that name.
 
 How a number is taken, by the worker or by the leader:
 
@@ -344,28 +365,30 @@ Status words:
 | PR / branch | Slice | Status | What is left |
 | --- | --- | --- | --- |
 | Drawings for a company that joins, next | none | to do | A notice to the recipient, and the screen, which needs `actions` and a read of the companies that lack a revision. |
-| #325 `claude/pc-owner-decisions` | M02-12b, submittal screens | **MERGE** at `47e0432e`; travels in the bundle of the leader (#377). Next: `claude/p4-submittal-picker`, the picker on the route of #376, by `session_01MHFn2qqs6Eykhpq9iknZXM` | The screens have only run against a fake server. A bucket that is already set up needs the CORS rule of `infra/storage/cors.template.json` applied again. |
-| #376 `claude/p4-work-package-choices` | A list of work packages for the submittal form | **MERGE**, travels in the bundle of the leader (#377) | A document controller of the contractor may create a submittal but cannot read the work packages. The route follows the rule of the submittal itself and works without the Progress module. |
-| #383 `claude/p4-submittals-after-answer` | Submittals after the answer, second part | FIX, given out at 08:30 (it must fit the notices and the review chain of #377), draft `P-SUBAFTER2`, session `session_01MHFn2qJuksBajxorkUkvid` | Recall only while no other company was given the record; every company sees a withdrawal; files and comment of an earlier revision stay readable; a returned submittal shows in "Waiting for us"; missing tests. |
-| #386 `claude/p4-signing-screen`, then `claude/p4-story-real-server` | The signing screen, then the first demo story walked by a browser on a real server | being built, session `session_01MHFn2tEuV8x2kN3Z46h9Jw`, given out at 07:25 | Builds on #351, #325 and #328 before they are on main. It also makes the signature required and adapts the seed. It must not reach main before the signing follow-ups, because it makes the signature required. |
-| #375 `claude/p4-stored-review-sheet`, then `claude/p4-stamped-file` | The stored review sheet and the stamped file of a decision, the next piece of the first demo story | #375: FIX, given out at 08:25; the stamped file is being built, session `session_01MHFn2pugWajUv7Gs4RRiRc` | Rule from its review: nothing that is only wrong for the sheet may ever stop a decision. |
+| Submittals after the answer (0080, on main) | A limit to remember | - | Once somebody has submitted on this release, an installation cannot go back to an older one. |
+| #410, #414, #418 `claude/p4-my-work-screen`, then `claude/p4-my-work-returned` | The bell, the updates and My Work (ADR-0015 slice 5, `docs/design/people-web.md` §2.1) | **MERGE** of all three, in the next bundle. The last is being built, session `session_01MHFn2rKfgRd9vUYmJ3ZzdV` | A returned submittal is not in My Work yet, and no item has a due date: both come with `-returned`, the dates from `claude/p4-submittal-deadlines`. |
+| #386 `claude/p4-signing-screen`, #397 `claude/p4-story-real-server`, then `claude/p4-submittal-deadlines` | The signing screen, the first demo story walked by a browser on a real server, and the due dates of a review and of a resubmission (`M02-DUE`, L-083) | #386: **MERGE**, in the next bundle; it switches the signature on. #397 waits for the stamp. Session `session_01MHFn2tEuV8x2kN3Z46h9Jw` | The story passed on the real server of GitHub at `e10ff400`, without the stamp. |
+| #375 `claude/p4-stored-review-sheet`, #387 `claude/p4-stamped-file`, then #409 `claude/p4-answer-on-screen` | The stored review sheet, the stamped file, and both on the screen | FIX of #375 and #387, given out again at 10:11, session `session_01MHFn2pugWajUv7Gs4RRiRc`. #409 is built and waits for them | Today the stamp hides the title block: first it goes on an added strip below the drawing, later into the first empty place. A submittal number over 40 characters makes every decision fail. Next: `claude/p4-renderer-in-chart`, because the Helm chart has no renderer. |
 | Submittals, later | none | to do | A due date for the review: 14 calendar days for materials and shop drawings, 7 for method statements (design 02). It reminds and escalates; it never accepts by itself. A returned record in "Waiting for us" of the contractor. An audit entry for each opening of a submittal file, as for drawings. Company names in Arabic. A CI job for the browser story. A route that lists locations, for the picker. Real files behind the demo submittals. |
-| #348 `claude/p4-party-hand-over` | Hand-over of records (`docs/design/party-hand-over.md`) | second review next, migration `P-HANDOVER`, session `session_01MHFn2sZYNvT2PJpsApao5b` | The receiver must be able to run the meetings and series; a company with an open review step cannot be removed; the host check needs a test through a real session. Until it is on main, a company that alone holds records can be suspended but not removed (`GR015`). Later: a route that suspends a company at once, the password again before a removal, a readable list of what was handed over. Ruling: `participant:remove` goes to the project director and the lead consultant's design manager; a removal needs both permissions, the representative only sees the preview. |
-| #328 `claude/p4-authority-rules` | M03-4a, route: challenge, step-up, signature and decision in one transaction | **MERGE** at `67a035d9` after an independent security review; travels in the bundle of the leader. Follow-ups: `claude/p4-signing-follow-ups`, session `session_01MHFn2qhb1sJSdGC2upTnba`, given out at 07:29 | First the submittal response says which step needs a signature. `signatureRequired` stays off until the review chain only moves forward and the signing screen exists. |
-| #379 `claude/p4-install-catalogues`, #385 `-people`, then `-projects`, `-structure`, `-demo-seed` | P-INSTALL: lists, companies and people, projects and roles, seed runner of a demo | #379: FIX (one runbook step), given out at 08:23, its security review found nothing; the next ones are being built, session `session_01MHFn2qNgUf643k1c9FGPfc` | Five pull requests, in this order. `-structure` imports work packages and locations from a file. |
+| #348 `claude/p4-party-hand-over` | Hand-over of records (`docs/design/party-hand-over.md`) | FIX of the second review, small, given out at 08:36, points 1 to 3 pushed at `a6ed49b8`, migration `P-HANDOVER`, session `session_01MHFn2sZYNvT2PJpsApao5b` | A submittal whose only open step is the leaving company's own check goes back to draft with the removal. Until it is on main, a company that alone holds records can be suspended but not removed (`GR015`). Later: a route that suspends a company at once, the password again before a removal, a readable list of what was handed over. |
+| #379 `claude/p4-install-catalogues`, #385 `-people`, #390 `-projects`, then `-structure`, `-demo-seed` | P-INSTALL: lists, companies and people, projects and roles, seed runner of a demo | #379: **MERGE** at `7dbb35bc`, in the bundle after #393 as 0077. #385: FIX after its security review, given out at 08:37. #390: limits of the leader given out at 08:45 (RULINGS §32, "Who sets up a project"), then a security review. Session `session_01MHFn2qNgUf643k1c9FGPfc` | Five pull requests, in this order. `-structure` imports work packages and locations from a file. |
 | Invitations, next | a fresh worker | to do | Step 3 (demo logins, and the mark that an installation is a demo), replacing a lost administrator with a notice to the others, a sign-in test against a real Keycloak with a remembered session, a clear message when the invitation page is reloaded. |
 | Tenders, next | a fresh worker | to do | S-2 to S-4, plan in the text of #271. |
-| Planned progress, next | a fresh worker | to do | Parts 3 to 5 of M04-3a (part 2 is #340), rulings in §28. A `CHECK` on the dates of `planned_curve_override`: `infinity` still answers 500. Baselines locked before 0057 hold no calendar, which the S-curve must allow for. |
-| #345 `claude/p4-company-hr-roles` | M11-2a step 0: HR officer and timekeeper as company roles (§29) | **MERGE**, travels in the bundle of the leader (#377) as 0073 | Unblocks every staff-document route. |
-| #332 `claude/pa-db-roles` | M11-2a, documents of people and companies | plan | Answers in §29. Steps 1 to 5 follow the company roles; the table of an earlier worker was never pushed. An independent security review on steps 2 and 4. |
+| #396, #401, #413 | Planned progress, parts 3 to 5 of M04-3a, rulings in §28 | REVIEW, drafts `P-BL3`, `P-BL4` and the one of part 5, in this order, session `session_01MHFn2sixB7oxnrXkaxBXsM` | Baselines locked before 0057 hold no calendar, which the S-curve must allow for. |
+| #398, #402, #412 | M11-2a, documents of companies, of people, and their routes | **MERGE** of all three at `2d4abfb3`, `480e6f9f`, `796a2a4c` after the security review; wait for green CI and numbers from 0081, session `session_01MHFn2pbJDom5y5KujYqyVz` | Follow-ups given out on `claude/p4-staff-documents-followups`: a record for a worker who is already on the roster, one current document of a type, erasing the mask, and a rule for the documents when a main contractor is replaced. Close #332. |
 | Site checklists, next | a fresh worker | to do | Whatever sets up an installation calls the seeder, after the host organisation has its mark. A safety professional and a native Arabic reader confirm the content before a real site uses it. |
 | Project structure (P-STRUCT) | `claude/p4-install-structure` | given out at 08:23, after `-projects` | Nothing creates the work packages and the locations of a real project: only the demo data fills `wbs_nodes` and `location_nodes`. A real client cannot send a shop drawing without them. First a command or route that imports both from a file, with checks, after `claude/p4-install-projects`; then a screen. |
-| Contracts, screens | a fresh worker | to do | The seed test named above, then the plan of the contract screens. |
-| Meetings, second slice | Who runs a series after its chair, the nightly job, the minutes | to do, a fresh worker | Plan first, when a cloud place is free. |
-| #359, #360, #362 to #367 | Dependabot updates | to do | Look at them together. The Keycloak image is pinned in several places that must stay in step (`scripts/check_image_pins.py`). |
-| Regulation reference (L-071) | Rule data for the authority approvals, dates and limits, first AI checks | #378 (research), #380 (rule packs) and #381 (government rules, attendance brands): FIX, given out at 08:27 to an agent of the leader | The reference is in `docs/product/source/regulations/` (L-072). Rule from the review: when our facts are coarser than the rule, the answer is a question to the host, never "not needed". |
-| Demo host (L-070) | none | waits for the owner | The owner allows free projects. The sign-in server needs more memory than a free service has, private services have no free plan, and the recurring jobs need a worker: `docs/deployment/demo-render-neon.md`, "Monthly cost". Our migrations have only been run on PostgreSQL 18; check the version before choosing another database host. |
-| Merged this round | leader | #165, #197, #186, #162, #199, #185, #192, #195, #191, #202, #193, #194, #204, #203, #207, #200, #213, #154, #215, #198, #216, #217, #209, #212, #161, #205, #220, #222, #211, #219, #196, #229, #230, #223, #158, #231, #201, #232, #221, #234, #225, #236, #241, #238, #237, #242, #206, #239, #224, #247, #249, #251, #252, #233, #218, #255, #248, #214, #227, #260, #240, #257, #259, #265, #258, #256, #267, #269, #273, #226, #244, #270, #276, #274, #250, #278, #279, #261, #243, #235, #283, #287, #246, #272, #288, #254, #289, #290, #263, #284, #253, #271, #292, #291, #268, #286, #266, #281, #228, #298, #277, #262, #294, #300, #285, #302, #282, #293, #305, #307, #309 (replaces #295), #311, #312 (replaces #296, #301, #304, #275, #264), #314, #316, #318, #306, #280, #320 (replaces #310, #313, #303, #308), #321, #323, #327 (replaces #299 and #319), #324, #329, #336, #331, #335, #337 (replaces #326, #297, #322, #317, #334, #333, #330), #339 (replaces #315), #342 (replaces #338), #340, #343, #341 (through the leader's branch), #344, #353 (replaces #346 and #352), #361 (carries #347), #349, #351, #374 | Done. #122, #123, #208 and #210 are closed. |
+| #395, #404 | The seed test of the contracts, then the screens of the contract register | REVIEW, session `session_01MHFn2rfy4vZYvZdqgkLkYx` | Answered: a menu entry only when the server lets the reader see or create a contract; the list of companies is accepted for now. Next: a browser test that no other party sees a subcontract. |
+| #403, #405, #411 | Meetings: the screens, the nightly job of a series, the plan of the minutes | REVIEW, session `session_01MHFn2rS1vkU8oyLw3bQ9Mu` | #405 meets #348 in two files: whoever merges second passes on the running company. The leader answers the questions of #411 before the build. |
+| #359, #360, #362 to #367 | Dependabot updates | **MERGE**, in the next bundle of the leader | All unit tests, type checks and builds pass with them. The Keycloak image is pinned in several places that must stay in step (`scripts/check_image_pins.py`). |
+| Regulation reference (L-071) | Rule data for the authority approvals, dates and limits, first AI checks | #378, #380 and #381: **MERGE**, in the next bundle of the leader | The reference is in `docs/product/source/regulations/` (L-072). 195 entries. Later: pin renewals, conditions and questions in the snapshot of the packs too. |
+| #408 `claude/p4-demo-visuals` | Project page as a real overview, the frame, viewer toolbar (L-076) | being built, agent in the session of the leader | The overview is pushed; frame, review page, drawing page and sign-in follow. |
+| Example drawings (on main, #407), then `claude/p4-demo-drawings-mep` | Twelve A1 sheets of CAD quality, with DXF (L-077); about thirty more of the building services | the second is being built, session `session_01MHFn2tte7imLPxQEuHDC5q` | `ARC-SD-501` revision A holds a mistake on purpose, for the consultant to find; revision B corrects it. No engineer has checked the sheets. The API image must ship `demo-files`. |
+| #406 `claude/p4-markup-api`, then `-markup-flatten`; #415 `claude/p4-markup-canvas` | Marks and notes on a submittal: tables and routes (`M02-3a`), the marked copy; the tools on the screen | #406 being built. #415: FIX, given out at 10:27. Agents in the session of the leader. #406: FIX after its security review, given out at 10:42 | #415: typed comments could be lost, and unsent marks stayed readable on a shared PC. It waits for #406. An unfinished review stays invisible for the submitter. Notes on a drawing outside a review have no design yet: the worker proposes, the leader answers. |
+| #417 `claude/p4-cad-design`, then `-controlled-print`, `-dxf-to-pdf`, `-dwg-to-dxf` | CAD to PDF and printing on site (L-077) | #417 (design): **MERGE** in the next bundle. The rest is being built, session `session_01MHFn2qMdDoBkY2wWhjDio1` | Decided: DXF with `ezdxf`, DWG with the free LibreDWG if it holds up on real files, no conversion of Revit files, printing through the window of the browser. The paid way for DWG (Open Design Alliance: 7,500 USD the first year, 4,500 after) only with a yes of the owner. |
+| #416 `claude/p4-regulation-knowledge` | The regulation reference as a knowledge base for the assistant and the hints (L-078) | FIX, given out at 10:20, an agent in the session of the leader | 1,807 entries. The checker accepted text of a model in the shape of a link or a mark, three rules of Abu Dhabi stood as federal, and some entries lost text. Rulings to write as §33: the routes stay behind a switch that is off until a lawyer has looked at ADR-0008 H1. Next: M19-1a, M20-1a. |
+| #399 `claude/p4-demo-host` | The hosted demo, ready to deploy but not deployed | Blueprint, commands, runbook and cost are done. Being built: `claude/p4-demo-data`, session `session_01MHFn2pu1LNWK8dqWKYK6yw` | Render and Neon first, Supabase later (L-074). The lists of the demo open empty until `-demo-data` puts drawings and submittals through the real API. The owner prefers **Render alone** and keeps the demo for more client meetings, paused in between (10:44). Open: does the database of Render let us create our roles? **No yes to an amount yet: create nothing that costs money before it.** |
+| Merged this round | leader | #165, #197, #186, #162, #199, #185, #192, #195, #191, #202, #193, #194, #204, #203, #207, #200, #213, #154, #215, #198, #216, #217, #209, #212, #161, #205, #220, #222, #211, #219, #196, #229, #230, #223, #158, #231, #201, #232, #221, #234, #225, #236, #241, #238, #237, #242, #206, #239, #224, #247, #249, #251, #252, #233, #218, #255, #248, #214, #227, #260, #240, #257, #259, #265, #258, #256, #267, #269, #273, #226, #244, #270, #276, #274, #250, #278, #279, #261, #243, #235, #283, #287, #246, #272, #288, #254, #289, #290, #263, #284, #253, #271, #292, #291, #268, #286, #266, #281, #228, #298, #277, #262, #294, #300, #285, #302, #282, #293, #305, #307, #309 (replaces #295), #311, #312 (replaces #296, #301, #304, #275, #264), #314, #316, #318, #306, #280, #320 (replaces #310, #313, #303, #308), #321, #323, #327 (replaces #299 and #319), #324, #329, #336, #331, #335, #337 (replaces #326, #297, #322, #317, #334, #333, #330), #339 (replaces #315), #342 (replaces #338), #340, #343, #341 (through the leader's branch), #344, #353 (replaces #346 and #352), #361 (carries #347), #349, #351, #374, #377 (replaces #325, #328, #345, #350, #354 to #358, #368, #370 to #373, #376, #382, #384), #393, #400 (replaces #379, #369, #391, #392, #383, #388, #407) | Done. #122, #123, #208 and #210 are closed. |
 
 ## How to resume
 

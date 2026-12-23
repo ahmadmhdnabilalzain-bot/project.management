@@ -22,11 +22,6 @@ import { installationDriver } from './support/installation.js';
  * tenants (L-059): at startup, and while it serves.
  */
 
-vi.mock(
-  '../src/modules/attachments/scan/create-virus-scanner.js',
-  () => import('./support/scanner-factory-stub.js'),
-);
-
 const PASSWORD = 'throwaway-test-only';
 const { privateKey, publicKey } = generateKeyPairSync('ed25519', {
   privateKeyEncoding: { type: 'pkcs8', format: 'der' },
@@ -44,6 +39,7 @@ beforeAll(async () => {
   // Outside `local` the configuration refuses the development passwords.
   await postgres.adminPool.query(`alter role pm_app password '${PASSWORD}'`);
   await postgres.adminPool.query(`alter role pm_relay password '${PASSWORD}'`);
+  await postgres.adminPool.query(`alter role pm_auditor password '${PASSWORD}'`);
 });
 
 afterAll(async () => {
@@ -52,7 +48,7 @@ afterAll(async () => {
 
 beforeEach(reset);
 
-const urlAs = (role: 'pm_app' | 'pm_relay'): string =>
+const urlAs = (role: 'pm_app' | 'pm_relay' | 'pm_auditor'): string =>
   Object.assign(new URL(postgres.urlFor(role)), { password: PASSWORD }).toString();
 
 type Profile = 'local' | 'demo' | 'production';
@@ -67,6 +63,9 @@ const PLAINTEXT_SERVERS = { DATABASE_ALLOW_PLAINTEXT: 'true', VALKEY_ALLOW_PLAIN
 const apiConfig = (profile: Profile): AppConfig => ({
   ...loadConfig({
     NODE_ENV: 'test',
+    ATTACHMENT_SCANNER: 'clamav',
+    // Nothing is scanned here: the scanner is only asked once a file is confirmed.
+    CLAMAV_HOST: '127.0.0.1',
     DEPLOYMENT_PROFILE: 'local',
     TELEMETRY_MODE: 'off',
     LOG_LEVEL: 'silent',
@@ -102,7 +101,16 @@ const workerConfig = (profile: Profile) => {
       LOG_LEVEL: 'silent',
       VALKEY_URL: valkey.url,
       DATABASE_URL: urlAs('pm_app'),
+      AUDIT_VERIFY_DATABASE_URL: urlAs('pm_auditor'),
       EVENTS_WORKER_HEALTH_PORT: '0',
+      ATTACHMENT_SCANNER: 'clamav',
+      CLAMAV_HOST: '127.0.0.1',
+      S3_REGION: 'auto',
+      S3_BUCKET: 'pm-files',
+      S3_ACCESS_KEY_ID: 'sweeper-key-id',
+      S3_SECRET_ACCESS_KEY: 'sweeper-secret-value',
+      S3_DOCUMENT_ACCESS_KEY_ID: 'documents-key-id',
+      S3_DOCUMENT_SECRET_ACCESS_KEY: 'documents-secret-value',
       // No store and no timers here: the sweep, the document jobs and the timers have their own tests.
       ATTACHMENT_ORPHAN_SWEEP: 'off',
       MODULES_DISABLED: 'quality,document-control',
