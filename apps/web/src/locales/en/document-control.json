@@ -204,7 +204,8 @@
       "closed": "This step is no longer open for your decision. Look at the review above. What you wrote is kept here to copy.",
       "discard": "Discard my text",
       "yours": "What you wrote",
-      "recorded": "Decision recorded: {{decision}}"
+      "recorded": "Decision recorded: {{decision}}",
+      "chooseFirst": "Choose a code above first."
     },
     "outcome": {
       "approved": "Approved",

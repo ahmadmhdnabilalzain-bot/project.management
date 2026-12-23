@@ -115,15 +115,11 @@ function Submittal({
           { label: t('submittals.title'), to: REGISTER_PATH.replace('$projectId', projectId) },
           { label: submittal.ref ?? t('submittals.noRef') },
         ]}
-        subtitle={
-          // Its own box, or the header's column stretches the badge across the page.
-          <div>
-            <SubmittalStateBadge state={submittal.state} outcomeCode={submittal.outcomeCode} />
-          </div>
-        }
+        mark={<SubmittalStateBadge state={submittal.state} outcomeCode={submittal.outcomeCode} />}
         actions={<SubmittalActions projectId={projectId} submittal={submittal} />}
       />
-      <div className="flex flex-col gap-4">
+      {/* Whose turn and how far, a line each: the drawing starts high. */}
+      <div className="flex flex-col gap-2">
         <TurnLine submittal={submittal} />
         <StepStrip steps={steps} />
       </div>

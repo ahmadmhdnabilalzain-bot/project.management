@@ -75,31 +75,42 @@ export function ProjectHomePage() {
       : []),
   ];
 
+  const intro = (
+    <header className="flex flex-col gap-3">
+      {user.displayName && (
+        <p className="text-text-muted">{t('project.hello', { name: user.displayName })}</p>
+      )}
+      <h1 className="text-3xl 2xl:text-4xl">
+        <bdi>{project.name}</bdi>
+      </h1>
+      <Suspense fallback={<div className="min-h-6" />}>
+        <ProjectFacts project={project} />
+      </Suspense>
+      <dl className="flex flex-wrap gap-x-8 gap-y-2">
+        {seat.map(({ label, value }) => (
+          <div key={label}>
+            <dt className="text-xs text-text-muted">{label}</dt>
+            <dd className="font-medium">
+              <bdi>{value}</bdi>
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </header>
+  );
+
   return (
     <>
-      <header className="mb-5 flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
-        <div>
-          <h1 className="text-2xl">
-            <bdi>{project.name}</bdi>
-          </h1>
-          <Suspense fallback={<div className="min-h-6" />}>
-            <ProjectFacts project={project} />
-          </Suspense>
-        </div>
-        <dl className="flex flex-wrap gap-x-8 gap-y-2">
-          {seat.map(({ label, value }) => (
-            <div key={label}>
-              <dt className="text-xs text-text-muted">{label}</dt>
-              <dd className="font-medium">
-                <bdi>{value}</bdi>
-              </dd>
-            </div>
-          ))}
-        </dl>
-      </header>
       <NoSection />
-      <Suspense fallback={<Skeleton />}>
-        <ProjectOverview project={project} />
+      <Suspense
+        fallback={
+          <>
+            {intro}
+            <Skeleton />
+          </>
+        }
+      >
+        <ProjectOverview project={project} intro={intro} />
       </Suspense>
     </>
   );
