@@ -5,6 +5,7 @@ import type { TenantTransaction } from '../../platform/database/tenant-transacti
 import { exactInstant, type InstantPosition } from '../../platform/http/cursor/instant-position.js';
 import type { Blocker, BlockerSourceKind, BlockerStatus } from './blocker.model.js';
 import { matching, openSource, partyReach, visible } from './blocker.queries.js';
+import { holderHasActed } from './blocker.lifecycle.rules.js';
 import { BlockerProjectReads } from './blocker.project-reads.js';
 import type { BlockerVisibility } from './blocker.visibility.js';
 
@@ -175,6 +176,29 @@ export class BlockerRepository extends BlockerProjectReads {
     id: string,
   ): Promise<Blocker | null> {
     return this.findOne(tx, projectId, visibility, eq(blockers.id, id));
+  }
+
+  /** Where a blocker sits, for a company that sees it; `null` for one that does not. */
+  async placement(
+    tx: TenantTransaction,
+    projectId: string,
+    id: string,
+    reach: { readonly orgId: string; readonly oversees: boolean },
+  ): Promise<{ locationPath: string | null; discipline: string | null } | null> {
+    const [row] = await tx
+      .select({ locationId: blockers.locationId, discipline: blockers.discipline })
+      .from(blockers)
+      .where(
+        and(
+          eq(blockers.projectId, projectId),
+          eq(blockers.id, id),
+          partyReach(reach.orgId, reach.oversees),
+        ),
+      );
+    if (row === undefined) return null;
+    const locationPath =
+      row.locationId === null ? null : await this.locationPath(tx, projectId, row.locationId);
+    return { locationPath, discipline: row.discipline };
   }
 
   /**
@@ -406,6 +430,28 @@ export class BlockerRepository extends BlockerProjectReads {
       .from(blockerUpdates)
       .where(and(eq(blockerUpdates.projectId, projectId), eq(blockerUpdates.blockerId, blockerId)))
       .orderBy(asc(blockerUpdates.at), asc(blockerUpdates.id));
+  }
+
+  /** Who raised a blocker, and whether the company that holds it has yet to act on it. */
+  async authorship(
+    tx: TenantTransaction,
+    projectId: string,
+    id: string,
+  ): Promise<{ createdBy: string | null; ownerOrgId: string; untouched: boolean } | null> {
+    const rows = await tx
+      .select({
+        createdBy: blockers.createdBy,
+        ownerOrgId: blockers.ownerOrgId,
+        status: blockers.status,
+      })
+      .from(blockers)
+      .where(and(eq(blockers.projectId, projectId), eq(blockers.id, id)));
+    const found = rows[0];
+    if (found === undefined) return null;
+    // The history, not the row: a reassignment or a reopening clears what the holder did from it.
+    const acted = holderHasActed(await this.history(tx, projectId, id));
+    const { status, ...who } = found;
+    return { ...who, untouched: status === 'open' && !acted };
   }
 
   async recordUpdate(

@@ -98,7 +98,9 @@ describe('the blocker register', () => {
   });
 
   it('offers_to_raise_only_to_who_may', async () => {
-    await open(REGISTER, { directory: directory({ me: { oversees: false, canRaise: false } }) });
+    await open(REGISTER, {
+      directory: directory({ me: { ...directory().me, oversees: false, canRaise: false } }),
+    });
     await screen.findByRole('row', { name: /MT1-BLK-0001/ });
 
     expect(screen.queryByRole('link', { name: 'Raise a blocker' })).not.toBeInTheDocument();
@@ -346,7 +348,7 @@ describe('raising a blocker', () => {
 
   it('lets_only_an_overseeing_company_raise_for_another', async () => {
     await open(`${REGISTER}/new`, {
-      directory: directory({ me: { oversees: false, canRaise: true } }),
+      directory: directory({ me: { ...directory().me, oversees: false } }),
     });
 
     expect(await screen.findByLabelText(/^Company that is held up/)).toBeDisabled();

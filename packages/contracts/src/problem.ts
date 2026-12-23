@@ -94,6 +94,8 @@ export const PROBLEM_CODES = {
    * lands (spec 01); this one deliberately carries no policy meaning.
    */
   forbidden: 'FORBIDDEN',
+  /** 409: a request names its writer in `X-PM-Acting-As`, and the session is somebody else's. */
+  actingAsChanged: 'ACTING_AS_CHANGED',
   /** 403: the caller's appointment on the contract no longer lets it act on the step. The timer stores the same code. */
   noAccess: 'NO_ACCESS',
   notFound: 'NOT_FOUND',

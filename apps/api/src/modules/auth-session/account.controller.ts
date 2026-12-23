@@ -2,6 +2,8 @@ import { Controller, HttpCode, Inject, Req, Res } from '@nestjs/common';
 import {
   chooseOrganisationBodySchema,
   chooseOrganisationRoute,
+  draftKeyRoute,
+  type DraftKeyResponse,
   getProjectRoute,
   listProjectsRoute,
   type ProjectDetail,
@@ -14,6 +16,7 @@ import { RequestValidationError } from '../../platform/errors/request-validation
 import { Route } from '../../platform/http/route.decorator.js';
 import { AuthRequestChecks, noStore } from './auth-request-checks.js';
 import { parseCookieHeader, SESSION_COOKIE } from './domain/cookies.js';
+import { deriveDraftKey } from './domain/draft-key.js';
 import { sidHashPrefix } from './domain/ids.js';
 import { AuthAuditService } from './services/auth-audit.service.js';
 import type { LimitedEndpoint } from './services/rate-limiter.js';
@@ -52,6 +55,20 @@ export class AccountController {
     const { session, caller } = await this.signedIn('projects', request, reply);
     const { projectId } = request.params as { projectId?: string };
     return this.projects.describe(session, caller, projectId);
+  }
+
+  @Public()
+  @Route(draftKeyRoute)
+  async draftKey(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<DraftKeyResponse> {
+    const { session, caller } = await this.signedIn('projects', request, reply);
+    const owner = await this.projects.actingAs(session, caller);
+    return {
+      owner: `${owner.userId}:${owner.organisationId}`,
+      key: deriveDraftKey(this.checks.installationKey(), owner).toString('base64'),
+    };
   }
 
   @Public()

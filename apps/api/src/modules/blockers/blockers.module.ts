@@ -1,5 +1,7 @@
 import { Inject, Module, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import { AttachableRecordRegistry } from '../attachments/attachable-record-registry.js';
+import { AttachmentsModule } from '../attachments/attachments.module.js';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { Database } from '../../platform/database/database.js';
 import { systemClock } from '../../platform/events/clock.js';
@@ -10,8 +12,6 @@ import { MoneyGuard } from '../../platform/money-guard/index.js';
 import { NumberingService } from '../../platform/numbering/index.js';
 import { ResponsibilityModule } from '../platform/responsibility/responsibility.module.js';
 import { ResponsibilityResolver } from '../platform/responsibility/responsibility.port.js';
-import { AttachableRecordRegistry } from '../attachments/attachable-record-registry.js';
-import { AttachmentsModule } from '../attachments/attachments.module.js';
 import { blockerAttachments } from './blocker.attachments.js';
 import { PinSources, PinSourcesModule } from '../../platform/pins/pin-sources.js';
 import { BlockerAccess } from './blocker.access.js';

@@ -45,6 +45,7 @@ import {
   raiseBlockerRoute,
   type BlockerDetail,
   type BlockerDirectory,
+  blockerChoicesRoute,
   getBlockerDirectoryRoute,
   type EditBlockerRequest,
   editBlockerRequestSchema,
@@ -63,6 +64,7 @@ import type { BlockerViewer, RaisedBlocker } from './blocker.model.js';
 import type { BlockerStep } from './blocker.lifecycle.rules.js';
 import {
   assignResource,
+  choicesResource,
   closeResource,
   editResource,
   raiseResource,
@@ -103,6 +105,17 @@ export class BlockerController {
       items: page.items.map(toResponse),
       nextCursor: page.next === null ? null : this.cursors.encode(CURSOR, scope, page.next),
     };
+  }
+
+  @Route(blockerChoicesRoute)
+  @RequirePermission('blocker:create', choicesResource)
+  choices(
+    @Req() request: FastifyRequest,
+    @Param('projectId', idPipe) projectId: string,
+  ): Promise<BlockerDirectory> {
+    return this.scoped(request, projectId, (tx, viewer) =>
+      this.reading.directory(tx, viewer, { forRaising: true }),
+    );
   }
 
   @Route(getBlockerRoute)

@@ -44,11 +44,10 @@ const WITH_SCOPE_CALLERS = [
   'modules/authority-approvals/refresh-requirements.job.ts',
   // The register binds the tenant and project of the route and the organisation of the principal.
   'modules/blockers/blocker.controller.ts',
-  // Files of a blocker: tenant and project of the record scope, and the company the attachment
-  // layer took from the principal. Reads only, to ask whether the blocker can be seen.
-  'modules/blockers/blocker.attachments.ts',
   // A notification reader's blockers, in the scope the seat factory built for that reader.
   'modules/blockers/blocker.describe.ts',
+  // A file of a blocker is as private as the blocker: its resolver reads under the request.
+  'modules/blockers/blocker.attachments.ts',
   // The path of the location a raise names, for the permission check: tenant and project only.
   'modules/blockers/blockers.module.ts',
   // Both bind the participant scope the session built for the route's project, unchanged.

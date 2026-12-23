@@ -41,6 +41,11 @@ export interface ProjectPlace extends ProjectActivity {
   readonly isLive: boolean;
 }
 
+/** A removed activity still names the blockers raised on it, and is offered for no new one. */
+export interface ProjectWork extends ProjectActivity {
+  readonly isLive: boolean;
+}
+
 /** What the register reads about a project: its organisations, places and activities. */
 export class BlockerProjectReads {
   /** The live participations of the project's organisations: active or suspended. */
@@ -234,18 +239,20 @@ export class BlockerProjectReads {
     tx: TenantTransaction,
     projectId: string,
     limit: number,
-  ): Promise<readonly ProjectActivity[]> {
-    return tx
+  ): Promise<readonly ProjectWork[]> {
+    const rows = await tx
       .select({
         id: wbsNodes.id,
         code: wbsNodes.code,
         nameEn: wbsNodes.nameEn,
         nameAr: wbsNodes.nameAr,
+        deletedAt: wbsNodes.deletedAt,
       })
       .from(wbsNodes)
       .where(and(eq(wbsNodes.projectId, projectId), eq(wbsNodes.nodeType, 'activity')))
       .orderBy(wbsNodes.path, wbsNodes.id)
       .limit(limit);
+    return rows.map(({ deletedAt, ...row }) => ({ ...row, isLive: deletedAt === null }));
   }
 
   async isActivity(tx: TenantTransaction, projectId: string, id: string): Promise<boolean> {

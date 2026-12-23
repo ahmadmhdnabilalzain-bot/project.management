@@ -1,7 +1,8 @@
 /**
  * Files of a blocker: photos of what holds the work up. A file is as private as its blocker, so
  * the same two checks as a read apply: the company is within reach, and the person's role allows
- * the blocker where it sits. Whoever may raise may add one.
+ * the blocker where it sits. Whoever may raise may add one, and whoever raised it keeps theirs
+ * without a permission on the register.
  */
 import { decide } from '@pm/policy';
 import type { Database } from '../../platform/database/database.js';
@@ -20,6 +21,21 @@ export function blockerAttachments(
     recordClass: 'WSH',
     parentViewPermission: 'blocker:view',
     parentWritePermission: 'blocker:create',
+    // A foreman raises blockers and reads no register: the photos of their own stay theirs until
+    // the company that holds the blocker acts on it.
+    author: {
+      permission: 'blocker:create',
+      holds: ({ tenantId, projectId, partyOrgId }, id, userId) =>
+        database.withScope({ tenantId, projectId }, async (tx) => {
+          const record = await repository.authorship(tx, projectId, id);
+          return (
+            record !== null &&
+            record.createdBy === userId &&
+            record.ownerOrgId === partyOrgId &&
+            record.untouched
+          );
+        }),
+    },
     takesFiles: async ({ tenantId, projectId }, id) =>
       database.withScope({ tenantId, projectId }, async (tx) => {
         const status = await repository.statusOf(tx, projectId, id);
@@ -36,9 +52,11 @@ export function blockerAttachments(
         const place = await repository.placeOfReachable(tx, projectId, id, reach);
         if (place === null) return undefined;
         const readings = blockerResources(principal, projectId, place);
-        const viewable = (resource: (typeof readings)[number]) =>
-          decide({ principal, permission: 'blocker:view', resource }).effect === 'allow';
-        return readings.find(viewable) ?? readings[0];
+        const holding = (permission: 'blocker:view' | 'blocker:create') =>
+          readings.find(
+            (resource) => decide({ principal, permission, resource }).effect === 'allow',
+          );
+        return holding('blocker:view') ?? holding('blocker:create') ?? readings[0];
       });
     },
   };

@@ -71,7 +71,12 @@ export class BlockerReading {
    * neither raise nor hand over) and what stands on the blockers it sees. A company that does not
    * oversee the project may name those with a login; the others are not its to know.
    */
-  async directory(tx: TenantTransaction, viewer: BlockerViewer): Promise<BlockerDirectory> {
+  async directory(
+    tx: TenantTransaction,
+    viewer: BlockerViewer,
+    /** For the form of a new blocker: nothing that was removed, and only places to raise at. */
+    { forRaising = false }: { readonly forRaising?: boolean } = {},
+  ): Promise<BlockerDirectory> {
     const { projectId } = viewer;
     const { orgId } = viewer.principal;
     const { standing, visibility } = await this.access.authorise(tx, viewer);
@@ -88,19 +93,31 @@ export class BlockerReading {
     });
     const places = await this.repository.locations(tx, projectId, DIRECTORY_LIMIT + 1);
     const activities = await this.repository.activities(tx, projectId, DIRECTORY_LIMIT + 1);
+    // Also for a person who raises and reads no register: they are offered where they may raise.
+    const offered = (path: string) =>
+      may(viewer, 'blocker:view', { locationPath: path }) ||
+      (canRaise && may(viewer, 'blocker:create', { locationPath: path }));
     return {
-      me: { oversees: standing.oversees, canRaise },
+      me: {
+        organisationId: orgId,
+        placeRequired: canRaise && !may(viewer, 'blocker:create', { locationPath: null }),
+        oversees: standing.oversees,
+        canRaise,
+      },
       companies,
       locations: places
         .slice(0, DIRECTORY_LIMIT)
-        .filter((place) => may(viewer, 'blocker:view', { locationPath: place.path }))
+        .filter((place) => offered(place.path) && (!forRaising || place.isLive))
         .map(({ path, isLive, ...place }) => ({
           ...place,
           canRaise: canRaise && isLive && may(viewer, 'blocker:create', { locationPath: path }),
         })),
       activities: activities
         .slice(0, DIRECTORY_LIMIT)
-        .filter((activity) => names || referenced.activities.has(activity.id)),
+        .filter((activity) =>
+          forRaising ? names && activity.isLive : names || referenced.activities.has(activity.id),
+        )
+        .map(({ isLive: _isLive, ...activity }) => activity),
       disciplines: [...(await this.repository.disciplines(tx, projectId, visibility))],
       truncated: places.length > DIRECTORY_LIMIT || activities.length > DIRECTORY_LIMIT,
     };

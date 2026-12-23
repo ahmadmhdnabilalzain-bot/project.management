@@ -153,7 +153,12 @@ describe('the directory', () => {
 
     const found = await directory();
 
-    expect(found.me).toEqual({ oversees: true, canRaise: true });
+    expect(found.me).toEqual({
+      organisationId: main.orgId,
+      placeRequired: false,
+      oversees: true,
+      canRaise: true,
+    });
     expect(found.truncated).toBe(false);
     const names = new Map(found.companies.map((company) => [company.organisationId, company]));
     expect(names.get(sub.orgId)).toMatchObject({ nameEn: `Org ${sub.orgId}`, canBeNamed: true });

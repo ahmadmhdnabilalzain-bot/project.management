@@ -171,6 +171,7 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [PROBLEM_CODES.reviewDraftsChanged]: 'Review Drafts Changed',
   [PROBLEM_CODES.idempotencyInProgress]: 'Idempotency Request In Progress',
   [PROBLEM_CODES.idempotencyKeyReused]: 'Idempotency Key Reused',
+  [PROBLEM_CODES.actingAsChanged]: 'Signed In As Somebody Else',
   [PROBLEM_CODES.preconditionRequired]: 'Precondition Required',
   [PROBLEM_CODES.stepNotOpen]: 'Step Not Open',
   [PROBLEM_CODES.outcomeNotAllowed]: 'Outcome Not Allowed',
