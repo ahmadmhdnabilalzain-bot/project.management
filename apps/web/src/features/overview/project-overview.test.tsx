@@ -10,7 +10,7 @@ import {
   type RouteContract,
   type SubmittalDetail,
 } from '@pm/contracts';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { ApiClient, CallOptions } from '../../api/client';
@@ -387,10 +387,12 @@ describe('project overview', () => {
       'Certified progress',
       'Late with others',
       'Days to contract completion',
-      'Waiting for your decision',
+      'Submittals for your decision',
       'Submittals in review',
     ]);
-    expect(screen.getByRole('region', { name: 'Waiting for your decision' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('region', { name: 'Submittals for your decision' }),
+    ).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Delays: who has to act' })).toHaveTextContent(
       'Gulf Design',
     );
@@ -404,8 +406,11 @@ describe('project overview', () => {
     await renderApp({ path, permissions: ALL, projects: seat('developer'), apiClient: client });
 
     // Other parts of the page may well have something for the reader: only submittals were counted.
-    expect(await screen.findByText('No submittal waits for you')).toBeInTheDocument();
-    expect(screen.queryByText('Nothing waits for you')).not.toBeInTheDocument();
+    // The head of the page and its list say it alike.
+    await waitFor(() => {
+      expect(screen.getAllByText('No submittal waits for you')).toHaveLength(2);
+    });
+    expect(screen.queryByText(/Nothing (is waiting|waits) for you/)).not.toBeInTheDocument();
   });
 
   it('gives_the_consultant_what_waits_for_its_review', async () => {
