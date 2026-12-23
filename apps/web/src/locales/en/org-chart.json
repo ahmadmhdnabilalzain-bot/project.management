@@ -1,0 +1,43 @@
+{
+  "title": "Organisation",
+  "description": "Every company on the project, its seats and who holds them.",
+  "failed": "The organisation chart could not be loaded.",
+  "empty": "No company is on this project yet.",
+  "asTable": "Show as a table",
+  "asChart": "Show as a chart",
+  "tableCaption": "Companies, seats and holders",
+  "columns": { "company": "Company", "seat": "Seat", "name": "Name", "contact": "Work contact" },
+  "group": {
+    "client": "Client side",
+    "consultant": "Consultants",
+    "contractor": "Contractors",
+    "subcontractor": "Subcontractors",
+    "other": "Others on the project"
+  },
+  "noLogin": "No sign-in",
+  "noSeats": "No seats yet.",
+  "vacant": "Vacant",
+  "gap": {
+    "heading": "Expected and not filled",
+    "law": "required by law",
+    "practice": "usual practice"
+  },
+  "addSeat": "Add a seat",
+  "seatPerson": "Put a person",
+  "endHolding": "End holding",
+  "removeSeat": "Remove seat",
+  "role": "Role",
+  "chooseRole": "Choose a role",
+  "slotLabel": "Label (only to tell two seats apart)",
+  "who": "Who",
+  "choosePerson": "Choose a person",
+  "namedContact": "Somebody without a sign-in",
+  "contactName": "Name",
+  "workPhone": "Work phone",
+  "workEmail": "Work email",
+  "save": "Save",
+  "cancel": "Cancel",
+  "confirmEnd": "End the holding of {{name}} today?",
+  "confirmRemove": "Remove this empty seat?",
+  "changeFailed": "The change was not made. The chart shows what the server holds now."
+}

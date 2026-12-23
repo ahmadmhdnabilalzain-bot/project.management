@@ -66,6 +66,7 @@ const drawings = (nextCursor: string | null): DrawingPage => ({
       originatorOrgId: TEST_ORGANISATION_ID,
       originatorName: 'Gulf Build',
       status: 'published',
+      sheetNumber: null,
       currentRevision: {
         id: id('0d101'),
         code: 'C02',

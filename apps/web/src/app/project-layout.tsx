@@ -12,6 +12,7 @@ import { useDocumentTitle } from '../shell/use-document-title';
 import { useVisibleEntries } from '../shell/visible-entries';
 import type { Facts, Overview } from '../features/overview/overview.lazy';
 import { useCurrentProject } from './current-project';
+import { DraftSender } from './draft-sender';
 import { RoutePending } from './route-pending';
 
 // The figures of the project travel apart from the frame: they are the heavier half of the page.
@@ -54,6 +55,7 @@ export function ProjectLayout() {
           </p>
         )}
         <Outlet />
+        <DraftSender />
       </>
     );
   }

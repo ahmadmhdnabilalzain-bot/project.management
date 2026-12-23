@@ -17,6 +17,27 @@ tables yet. Slices DC-1 onward add them inside this directory.
 Problem codes and permission strings are in `packages/contracts/src/document-control/`. The web
 route, navigation entry and locales are in `apps/web/src/features/document-control/`.
 
+## Requests for information
+
+In `rfis/`. A company asks another, which may ask back once and then answers; the company that asked
+closes, sends the answer
+back for a new round, or withdraws while unanswered. The states and who may move between them are in
+`rfis/domain/rfi-rules.ts` and again in the trigger `rfi_keeps_its_course`. A notice and a My Work
+item follow each move (`rfi.notifications.ts`, `rfi.work.ts`). The client's side and the consultants
+read what was sent under a `copy` grant, given at the sending and, to a company that joins later, by
+`document-control.share-rfis-on-activation`. The database triggers also hold what each move may
+record and whose turn an entry is. Files on an answer hang on a record of their own
+(`rfi_answer`), so only the answering company sees them until the answer is sent. The demo records are `rfis/demo-seed.ts`; nothing runs it yet.
+
+| Symptom                                                               | Cause and fix                                                                                                                       |
+| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| 422 "nobody on this project who may answer" on sending                | The company asked has no signed-in member whose role holds `rfi:respond` for the request's trade and place. Seat one, then send.    |
+| A client or consultant does not see a sent request                    | Its participant must be `active` with a login. Then look at the failed jobs of `document-control.share-rfis-on-activation`.         |
+| 422 `RFI_FILES_BEING_CHECKED` or `RFI_FILE_REFUSED` on an answer      | A file of the answer is not `clean`. One stuck `quarantined` means the scan job is not running. The answering person can remove it. |
+| A company with files for an unsent answer cannot be removed (`GR015`) | As with any draft, it holds the only originator grant. Suspend it until the hand-over of records exists.                            |
+| The subcontractor list is empty                                       | The contract register holds no contract on which the asking company is the employer of a subcontractor.                             |
+| 422 "not in a state for this"                                         | The request moved on; read it again and offer its `actions`.                                                                        |
+
 ## Numbering
 
 A record gets its number inside the transaction that issues it, from a transaction scoped to the
@@ -61,6 +82,24 @@ originating company:
 
 **For the hand-over slice:** the consumer takes a drawing's originator from `drawings.owner_org_id`.
 A slice that hands records to another company must move that column, or change this consumer.
+
+## Controlled print of a drawing
+
+`GET .../drawings/{drawingId}/revisions/{revisionId}/print` (`drawing:download`) returns a PDF made
+for one person at one moment (`docs/design/cad-and-print.md` §5.2). It is stored nowhere. Each one is
+a `drawing.printed` audit entry.
+
+It is made from the **canonical copy** of the revision's file, in a compositor process of the API
+(384 MiB, 30 s), one at a time and three waiting. The copy itself is made by the worker, so an
+installation without `canonicalCopy` cannot print. A revision published before copies were made has
+none: the issuing company's first print asks for it.
+
+| Answer                                 | Meaning                                                                                                                   |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `422 DRAWING_CONVERSION_NOT_CONFIRMED` | A DXF is shared before its company confirmed the converted PDF (`…/conversion/confirm`).                                  |
+| `409 DRAWING_PRINT_NOT_READY`          | The worker has not made the copy yet. If it stays, see the canonical copy job in `docs/runbooks/background-processes.md`. |
+| `422 DRAWING_PRINT_UNAVAILABLE`        | Not a PDF, the copy failed, or the drawing is too large. The detail says which.                                           |
+| `503 DRAWING_PRINT_BUSY`               | Too many at once.                                                                                                         |
 
 ## Run and test
 

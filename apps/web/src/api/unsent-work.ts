@@ -1,4 +1,4 @@
-import { forgetProject } from './last-project';
+import { forgetProject, forgetProjectOfOthers } from './last-project';
 import { DRAFT_PREFIX, removeAllDrafts } from '../features/submittals/signing/draft-storage';
 
 /**
@@ -72,6 +72,7 @@ function signerOf(kept: string | null): unknown {
 /** At sign-in: what another person left in this tab goes, seen by nobody. */
 export function forgetOthers(identityId: string): void {
   const storage = window.sessionStorage;
+  forgetProjectOfOthers(identityId);
   const mine = [`${UNSENT_PREFIX}:${identityId}:`, `${UNSENT_PREFIX}-note:${identityId}:`];
   for (const key of keptKeys(storage)) {
     if (!mine.some((start) => key.startsWith(start))) storage.removeItem(key);

@@ -136,12 +136,18 @@ export function mayEdit(
   );
 }
 
+/** What only the company that holds the work up does; after any of them the words are settled. */
+const HOLDER_ACTS: readonly string[] = ['acknowledged', 'redated', 'resolved'];
+export const holderHasActed = (history: readonly { readonly kind: string }[]): boolean =>
+  history.some((row) => HOLDER_ACTS.includes(row.kind));
+
 /**
- * Open, and never acknowledged: a reassignment clears the acknowledgement on the row, so the
- * history is asked too. The database holds the same rule (`blockers_late_edit`).
+ * Open, and the holding company has not acted: a reassignment or a reopening clears what it did
+ * from the row, so the history is asked too. The database holds the same rule
+ * (`blockers_late_edit`).
  */
-export const stateAllowsEdit = (blocker: Blocker, wasAcknowledged: boolean): boolean =>
-  blocker.status === 'open' && blocker.acknowledgedAt === null && !wasAcknowledged;
+export const stateAllowsEdit = (blocker: Blocker, hasActed: boolean): boolean =>
+  blocker.status === 'open' && blocker.acknowledgedAt === null && !hasActed;
 
 /** What a caller is offered, as `apply` and the edit would take it from this blocker. */
 export const stepsFor = (
@@ -149,12 +155,12 @@ export const stepsFor = (
   viewer: BlockerViewer,
   standing: Standing,
   locationPath: string | null,
-  wasAcknowledged: boolean,
+  hasActed: boolean,
 ): BlockerAction[] => [
   ...BLOCKER_STEPS.filter(
     (step) => stateAllows(step, blocker) && isTheirs(step, blocker, viewer, standing, locationPath),
   ),
-  ...(stateAllowsEdit(blocker, wasAcknowledged) && mayEdit(blocker, viewer, standing, locationPath)
+  ...(stateAllowsEdit(blocker, hasActed) && mayEdit(blocker, viewer, standing, locationPath)
     ? (['edit'] as const)
     : []),
 ];

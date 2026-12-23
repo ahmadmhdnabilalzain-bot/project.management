@@ -17,8 +17,14 @@ import {
   companyInvitationRenewedNotification,
   describeCompanies,
 } from './tenancy/tenancy.notifications.js';
+import { describeRfis } from './document-control/rfis/rfi.describe.js';
+import { rfiNotifications } from './document-control/rfis/rfi.notifications.js';
+import { rfiWork } from './document-control/rfis/rfi.work.js';
+import { describePaymentClaims } from './payment-claims/payment-claim.describe-record.js';
+import { paymentClaimNotifications } from './payment-claims/payment-claim.notifications.js';
 import { returnedSubmittals } from './document-control/submittals/returned-work.js';
 import { describeSubmittals } from './document-control/submittals/submittal.describe.js';
+import { describeInspections } from './quality/inspections/inspection.describe.js';
 import { describeMeetings, describeMeetingSeries } from './site/meetings/meeting.describe.js';
 import { meetingNotifications } from './site/meetings/meeting.notifications.js';
 import { createNotificationTypeRegistry } from './platform/notifications/domain/notification-type.js';
@@ -51,7 +57,7 @@ export function notificationSources(
   const onEngine = engineRecordTypes.filter((type) => switches.isRecordTypeEnabled(type));
   return {
     switches,
-    workSources: [returnedSubmittals],
+    workSources: [returnedSubmittals, rfiWork],
     types: createNotificationTypeRegistry([
       workflowStepAssigned,
       workflowRecordReturned,
@@ -63,15 +69,30 @@ export function notificationSources(
       companyAdministratorInvitedNotification,
       projectSeatRemovedByHostNotification,
       companyInvitationRenewedNotification,
+      ...rfiNotifications(database),
+      ...paymentClaimNotifications(database, logger),
     ]),
     describers: createRecordDescribers(
-      [...new Set(['blocker', 'meeting', 'meeting_series', 'organisation', ...onEngine])],
+      [
+        ...new Set([
+          'blocker',
+          'meeting',
+          'meeting_series',
+          'organisation',
+          'payment_claim',
+          'rfi',
+          ...onEngine,
+        ]),
+      ],
       [
         ['blocker', describeBlockers(database, logger)],
         ['organisation', describeCompanies(database)],
         ['submittal', describeSubmittals(database, logger)],
+        ['wir', describeInspections(database, logger)],
+        ['payment_claim', describePaymentClaims(database, logger)],
         ['meeting', describeMeetings(database, logger)],
         ['meeting_series', describeMeetingSeries(database, logger)],
+        ['rfi', describeRfis(database, logger)],
       ],
     ),
   };

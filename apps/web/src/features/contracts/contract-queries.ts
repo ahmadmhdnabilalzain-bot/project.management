@@ -29,7 +29,7 @@ import { useEffect } from 'react';
 import { unexpectedAnswer, unlessRefused } from '../../api/answers';
 import { useApiClient } from '../../api/api-client-context';
 import { projectQueryKeys, type ProjectScope } from '../../api/query-keys';
-import { useOperationKey } from '../submittals/operation-key';
+import { useOperationKey } from '../../api/use-operation-key';
 
 /** Under the project's key, so it is dropped with the project's own answers. */
 const contractsKey = (scope: ProjectScope, projectId: string) =>

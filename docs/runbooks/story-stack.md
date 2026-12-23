@@ -19,6 +19,11 @@ document controller), `story.manager` (contractor's project manager) and `story.
 (consultant's resident engineer). The password is `STORY_USER_PASSWORD` in `.story/env`. The
 certificate is from an authority made for the run, so a browser warns once.
 
+A second story walks the contract register in a second project (`infra/story/contracts-seed.sql`):
+`contracts.client`, `contracts.consultant`, `contracts.main` and `contracts.second`, with the same
+password. It writes five contracts through the screens, then proves that no party's browser is sent
+an amount that is not its own to read (`apps/web/story/contract-parties.spec.ts`).
+
 Each `up` starts from an empty database and makes every password and key afresh. `.story/` is
 ignored by git.
 

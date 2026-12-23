@@ -13,7 +13,12 @@ const LEVEL = id('0c102');
 const ACTIVITY = id('0c201');
 
 const DIRECTORY: BlockerDirectory = {
-  me: { oversees: true, canRaise: true },
+  me: {
+    organisationId: COMPANY.organisationId,
+    placeRequired: false,
+    oversees: true,
+    canRaise: true,
+  },
   companies: [
     {
       organisationId: COMPANY.organisationId,
@@ -142,10 +147,19 @@ async function serve(
     (url) => url.pathname.startsWith(`${base}/blocker`),
     (route) => {
       const path = new URL(route.request().url()).pathname;
-      if (path === `${base}/blocker-directory`) return route.fulfill({ json: DIRECTORY });
+      if (path === `${base}/blocker-directory` || path === `${base}/blocker-choices`) {
+        return route.fulfill({ json: DIRECTORY });
+      }
       const one = RECORDS.find((entry) => path === `${base}/blockers/${entry.id}`);
       return route.fulfill({ json: one ?? { items: RECORDS, nextCursor: null } });
     },
+  );
+  await page.route(
+    (url) => url.pathname === '/api/auth/draft-key',
+    (route) =>
+      route.fulfill({
+        json: { owner: 'writer:gulf', key: Buffer.alloc(32, 7).toString('base64') },
+      }),
   );
   await page.route(
     (url) => url.pathname === `${base}/attachments`,

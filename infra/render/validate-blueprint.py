@@ -12,7 +12,8 @@ Needs `pip install pyyaml jsonschema`. Beyond the schema it checks what the sche
 * no environment variable holds a literal that looks like a credential;
 * any variable whose name matches PASSWORD, SECRET, TOKEN, KEY or _URL is never a
   literal: it must be `sync: false`, `generateValue: true` or `fromService`;
-* every variable has a value, `sync: false`, `generateValue` or `fromService`.
+* every variable has a value, `sync: false`, `generateValue` or `fromService`;
+* no `dockerCommand` or `preDeployCommand` holds a quote character: Render reads none.
 
 The checks live in `validate()` so tests can call them on in-memory blueprints.
 """
@@ -67,6 +68,13 @@ def validate(blueprint: dict, schema: dict) -> list:
         problems.append("duplicate service names")
 
     for service in services:
+        # Render does not parse quotes: a quoted script arrives as one word and is "not found".
+        for field in ("dockerCommand", "preDeployCommand"):
+            if re.search(r"[\"'`]", str(service.get(field, ""))):
+                problems.append(
+                    f"{service.get('name')}.{field}: holds a quote character, which Render does "
+                    "not read; write it without quotes (/bin/sh -c command args)"
+                )
         for var in service.get("envVars", []):
             where = f"{service.get('name')}.{var.get('key')}"
             reference = var.get("fromService")

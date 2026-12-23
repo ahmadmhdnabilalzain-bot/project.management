@@ -27,6 +27,8 @@ export const PROBLEM_CODES = {
   documentStateInvalid: 'DOCUMENT_STATE_INVALID',
   /** 422: the document is not the current one, or its renewal is already open. */
   documentAlreadySuperseded: 'DOCUMENT_ALREADY_SUPERSEDED',
+  /** 422: the person has a current document of this type, and only one is normal. */
+  documentAlreadyCurrent: 'DOCUMENT_ALREADY_CURRENT',
   /** 422: the dates do not fit: expiry before issue, or none where the type has one. */
   documentDatesInvalid: 'DOCUMENT_DATES_INVALID',
   /** 422: the type of document needs its number before it is submitted. */
@@ -80,6 +82,10 @@ export const PROBLEM_CODES = {
   responsibilityScopeTaken: 'RESPONSIBILITY_SCOPE_TAKEN',
   /** 422: a retired matrix row cannot be changed or retired again. */
   responsibilityRowRetired: 'RESPONSIBILITY_ROW_RETIRED',
+  /** 422: the seat already has a primary holder (organisation chart). */
+  positionHolderConflict: 'POSITION_HOLDER_CONFLICT',
+  /** 422: a seat somebody holds cannot be removed (organisation chart). */
+  positionHeld: 'POSITION_HELD',
   /** 401: no or invalid credentials. */
   unauthorized: 'UNAUTHORIZED',
   /**
@@ -88,6 +94,8 @@ export const PROBLEM_CODES = {
    * lands (spec 01); this one deliberately carries no policy meaning.
    */
   forbidden: 'FORBIDDEN',
+  /** 409: a request names its writer in `X-PM-Acting-As`, and the session is somebody else's. */
+  actingAsChanged: 'ACTING_AS_CHANGED',
   /** 403: the caller's appointment on the contract no longer lets it act on the step. The timer stores the same code. */
   noAccess: 'NO_ACCESS',
   notFound: 'NOT_FOUND',
@@ -102,6 +110,12 @@ export const PROBLEM_CODES = {
   /** 422: a concurrent request changed the attachment first; re-read it and retry. */
   attachmentStateChanged: 'ATTACHMENT_STATE_CHANGED',
   attachmentRecordClosed: 'ATTACHMENT_RECORD_CLOSED',
+  /** 422: an answer waits for its files to finish uploading and being checked. */
+  rfiFilesBeingChecked: 'RFI_FILES_BEING_CHECKED',
+  /** 422: a file of the answer did not pass its check and has to be removed first. */
+  rfiFileRefused: 'RFI_FILE_REFUSED',
+  /** 422: the company asked is no longer on the project; send the request to another. */
+  rfiAddresseeGone: 'RFI_ADDRESSEE_GONE',
   /** 422: the grantee already holds another role on the record; revoke it before granting a different one (`record_party_grant`). */
   grantRoleConflict: 'GRANT_ROLE_CONFLICT',
   /** 422: a record always keeps at least one originator, so the last one cannot be revoked (`record_party_grant`). */
@@ -130,6 +144,14 @@ export const PROBLEM_CODES = {
   revisionFileRequired: 'REVISION_FILE_REQUIRED',
   /** 422: the newest file of the revision has not passed the scan. */
   revisionFileNotReady: 'REVISION_FILE_NOT_READY',
+  /** 409: the copy that printing works on is still being made. Ask again shortly. */
+  drawingPrintNotReady: 'DRAWING_PRINT_NOT_READY',
+  /** 422: this file cannot be printed with a control mark; the detail says why. */
+  drawingPrintUnavailable: 'DRAWING_PRINT_UNAVAILABLE',
+  /** 503: too many print copies are being made at once. */
+  drawingPrintBusy: 'DRAWING_PRINT_BUSY',
+  /** 422: a converted drawing is shared only after its company compared the PDF with it. */
+  drawingConversionNotConfirmed: 'DRAWING_CONVERSION_NOT_CONFIRMED',
   /** 422: the canonical copy of a file was asked for too often; it has to be uploaded again. */
   canonicalCopyRestartLimit: 'CANONICAL_COPY_RESTART_LIMIT',
   /** 422: the revision's container does not allow this action. */

@@ -1,6 +1,9 @@
 import type { ProjectDetail } from '@pm/contracts';
-import { createContext, useContext, useMemo, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'react';
 import { useProjectDetailQuery } from '../api/projects';
+import { isTransient } from '../api/query-client';
+import { projectQueryKeys } from '../api/query-keys';
 import { useSignedInUser } from '../features/auth/session-context';
 import { PermissionsProvider } from '../shell/permissions';
 import { useProjectId } from '../shell/use-project-id';
@@ -29,6 +32,14 @@ export function CurrentProjectProvider({ children }: { readonly children: ReactN
   const projectId = useProjectId();
   const user = useSignedInUser();
   const { data, error, refetch } = useProjectDetailQuery(user, projectId);
+  const queryClient = useQueryClient();
+
+  // A refused project may be gone from the person's list too, which Home leads on from.
+  useEffect(() => {
+    if (error && !isTransient(error)) {
+      void queryClient.invalidateQueries({ queryKey: projectQueryKeys.list(user), exact: true });
+    }
+  }, [error, queryClient, user]);
 
   const can = useMemo(() => {
     const granted = new Set(data?.permissions);

@@ -62,9 +62,16 @@ export async function startPersonDocumentFixture() {
       return row?.id ?? '';
     });
 
+  /** A worker whose record, made with them by the database, is taken away again. */
+  async function bareWorker(holder: string, employer = holder): Promise<string> {
+    const workerId = await fixture.addWorker(holder, employer);
+    await admin.delete(personRecords).where(eq(personRecords.workerId, workerId));
+    return workerId;
+  }
+
   /** A new worker of `employer` with a person record, both held by `holder`. */
   async function person(holder: string, employer = holder): Promise<string> {
-    const workerId = await fixture.addWorker(holder, employer);
+    const workerId = await bareWorker(holder, employer);
     return insertPerson(holder, personValues(holder, employer, { workerId }));
   }
 
@@ -118,6 +125,7 @@ export async function startPersonDocumentFixture() {
     ...fixture,
     staffRoleId,
     member,
+    bareWorker,
     personValues,
     insertPerson,
     person,

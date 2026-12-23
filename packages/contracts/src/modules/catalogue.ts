@@ -92,6 +92,7 @@ export const PRODUCT_MODULES = {
       'permit',
       'pin',
       'rfi',
+      'rfi_answer',
       'site_memo',
       'subcontractor_contact',
       'submittal',
@@ -115,6 +116,28 @@ export const PRODUCT_MODULES = {
     resources: ['notification'],
   },
   openapi: core('The published description of the API.'),
+  'org-chart': {
+    kind: 'switchable',
+    requires: [
+      {
+        module: 'staff-documents',
+        because: 'its seats are roles of the staff catalogue (design staff documents 2.2)',
+      },
+    ],
+    resources: ['org_chart', 'position'],
+    recordTypes: ['project_position'],
+  },
+  'payment-claims': {
+    kind: 'switchable',
+    requires: [
+      {
+        module: 'contracts',
+        because: 'a claim is raised under a main contract of the register (spec 05 section 5.0)',
+      },
+    ],
+    resources: ['ipc'],
+    recordTypes: ['payment_claim'],
+  },
   progress: {
     kind: 'switchable',
     requires: [],

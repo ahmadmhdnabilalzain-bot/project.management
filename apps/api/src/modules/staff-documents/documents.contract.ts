@@ -126,10 +126,11 @@ export const personRecordSchema = z.object({
   fullName: z.string(),
   subjectKind: z.enum(PERSON_SUBJECT_KINDS),
   employerOrganisationId: z.uuid(),
-  staffRoleId: z.uuid(),
-  emirateProfile: z.enum(PERSON_EMIRATE_PROFILES),
+  /** Null, like the two below, until the holder enters it for a worker the roster added. */
+  staffRoleId: z.uuid().nullable(),
+  emirateProfile: z.enum(PERSON_EMIRATE_PROFILES).nullable(),
   /** S3: present only for a caller with `worker:view_identity`, never on a create. */
-  residencyRegime: z.enum(RESIDENCY_REGIMES).optional(),
+  residencyRegime: z.enum(RESIDENCY_REGIMES).nullable().optional(),
   status: z.enum(PERSON_STATUSES),
   rowVersion: z.int(),
 });

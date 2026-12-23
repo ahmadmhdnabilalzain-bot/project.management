@@ -59,6 +59,16 @@ if Render says it made something outside our environment.
    the API (calendar, contracts, responsibility matrix).
 6. Deploys sign-in and the file store, makes the store's identities, then renderer, worker, web.
 
+Each public address is asked until it answers 200 three times in a row, at most ten minutes,
+before it is used: Render's edge may answer 502 for a while after a part is live. A run that
+stopped goes on with `--yes --from <step>`, one of `stores`, `database`, `api`, `seed`, `signin`,
+`storage`, `apps`: the jobs and deploys before that step are not run again.
+
+**An update** that touches only some parts is pushed to the branch and deployed with
+`render_up.py --only pm-demo-keycloak,pm-demo-web`: no job, no variable and no password is
+touched. Web and sign-in have no disk, so Render keeps the old instance until the new one is
+ready. Reload browsers that were open. A changed file of the sign-in theme needs a new name.
+
 **Keep a copy of the state file.** `python3 scripts/demo/demo.py where` says where it is. When
 parts of the demo exist and the file holds no passwords, `render_up.py` stops rather than make
 new ones over a living demo.

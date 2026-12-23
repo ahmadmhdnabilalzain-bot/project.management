@@ -14,6 +14,8 @@ const API_DEV_ORIGIN = 'http://127.0.0.1:3000';
 const ROOT = fileURLToPath(new URL('.', import.meta.url));
 
 export default defineConfig(({ mode }) => ({
+  // A second dev server (the end-to-end suite's demo one) names a cache of its own.
+  cacheDir: process.env['VITE_CACHE_DIR'] ?? 'node_modules/.vite',
   // The client folder first: it edits the stylesheet before Tailwind compiles it.
   plugins: [
     clientFolder(),

@@ -388,6 +388,13 @@ jobs:
       - name: Build the packages the API imports
         if: startsWith(matrix.part, 'api')
         run: pnpm turbo run build --filter='@pm/api^...'
+      # The DXF tests run the real converter, with exactly the libraries it pins.
+      - name: Install the drawing converter
+        if: startsWith(matrix.part, 'api')
+        working-directory: apps/api/cad-converter
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install --require-hashes --requirement requirements.txt
       # Unit tests plus the Testcontainers integration test. GitHub-hosted
       # runners ship Docker, which Testcontainers uses for a real Postgres.
       - name: Unit and integration tests

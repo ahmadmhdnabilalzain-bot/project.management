@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { lastProject } from '../../api/last-project';
 import { Card, ChevronIcon, ErrorState, PageHeader, Skeleton } from '../../components/ui';
 import { useProjects } from '../../shell/projects';
+import { useSignedInUser } from '../auth/session-context';
 import { useDocumentTitle } from '../../shell/use-document-title';
 
 /**
@@ -11,8 +12,9 @@ import { useDocumentTitle } from '../../shell/use-document-title';
  */
 export function HomePage() {
   const { t } = useTranslation('dashboard');
-  const { projects, isLoading, error, hasList, retry } = useProjects();
+  const { projects, isLoading, isReading, error, hasList, retry } = useProjects();
   useDocumentTitle(t('home.title'));
+  const { identityId } = useSignedInUser();
 
   if (isLoading) return <Skeleton />;
   if (error && !hasList) {
@@ -20,8 +22,10 @@ export function HomePage() {
   }
   const [only, ...others] = projects;
   if (!only) return <Navigate to="/my-work" replace />;
-  const last = lastProject();
+  const last = lastProject(identityId);
   const open = others.length === 0 ? only : projects.find((project) => project.id === last);
+  // A list being read again may no longer hold it: lead on only from the answer.
+  if (open && isReading) return <Skeleton />;
   if (open) return <Navigate to="/projects/$projectId" params={{ projectId: open.id }} replace />;
 
   return (

@@ -3,7 +3,6 @@ import {
   getBlockerDirectoryRoute,
   getBlockerRoute,
   listBlockersRoute,
-  raiseBlockerRoute,
   acknowledgeBlockerRoute,
   cancelBlockerRoute,
   confirmBlockerRoute,
@@ -17,13 +16,12 @@ import {
   type BlockerListResponse,
   type BlockerStep,
   type EditBlockerRequest,
-  type RaiseBlockerRequest,
 } from '@pm/contracts';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { unexpectedAnswer, unlessRefused } from '../../api/answers';
 import { useApiClient } from '../../api/api-client-context';
 import { projectQueryKeys, type ProjectScope } from '../../api/query-keys';
-import { useOperationKey } from '../submittals/operation-key';
+import { useOperationKey } from '../../api/use-operation-key';
 import { listQuery, type RegisterView } from './register-view';
 
 const PAGE = '50';
@@ -92,24 +90,6 @@ export function useBlocker(scope: ProjectScope, projectId: string, blockerId: st
 function useRefresh(scope: ProjectScope, projectId: string) {
   const queries = useQueryClient();
   return () => queries.invalidateQueries({ queryKey: blockersKey(scope, projectId) });
-}
-
-export function useRaise(scope: ProjectScope, projectId: string) {
-  const client = useApiClient();
-  const refresh = useRefresh(scope, projectId);
-  const keyFor = useOperationKey();
-  return useMutation({
-    mutationFn: async (body: Omit<RaiseBlockerRequest, 'clientId'>): Promise<string> => {
-      // The same content sends the same id, so a lost answer raises nothing twice.
-      const { data, status } = await client.call(raiseBlockerRoute, {
-        params: { projectId },
-        body: { ...body, clientId: keyFor(['raise', body]) },
-      });
-      if (!('blockerId' in data)) throw unexpectedAnswer(raiseBlockerRoute.operationId, status);
-      return data.blockerId;
-    },
-    onSettled: refresh,
-  });
 }
 
 export function useEdit(scope: ProjectScope, projectId: string, blockerId: string) {

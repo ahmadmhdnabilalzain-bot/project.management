@@ -23,6 +23,8 @@ export { FORM_PROBLEM_MESSAGES } from './forms/problem-messages.js';
 export * from './modules/index.js';
 export * from './money-guard/index.js';
 export * from './notifications/index.js';
+export * from './org-chart/index.js';
+export * from './payment-claims/index.js';
 export * from './progress/index.js';
 export * from './project-stage/index.js';
 export * from './project-structure/index.js';

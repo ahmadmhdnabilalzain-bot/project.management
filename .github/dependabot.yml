@@ -106,11 +106,13 @@ updates:
     labels:
       - dependencies
   # Python checking tools: requirements-dev.in, compiled to the hash-pinned requirements-dev.txt.
-  # scripts/demo_drawings holds the libraries that draw the demo sheets, run by hand.
+  # scripts/demo_drawings holds the libraries that draw the demo sheets, run by hand;
+  # apps/api/cad-converter the ones that turn an uploaded DXF into a PDF.
   - package-ecosystem: pip
     directories:
       - "/"
       - "/scripts/demo_drawings"
+      - "/apps/api/cad-converter"
     schedule:
       interval: weekly
       day: monday

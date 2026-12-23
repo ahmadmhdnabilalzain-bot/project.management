@@ -9,13 +9,19 @@ import { ProjectSwitcher } from './project-switcher';
 import { useProjects, useShownProject } from './projects';
 import { rememberProject } from '../api/last-project';
 import { SwitchPerson } from './switch-person';
+import { useSignedInUser } from '../features/auth/session-context';
 import { useProjectId } from './use-project-id';
 import { UserMenu } from './user-menu';
 
-/** Its own chunk: the frame must not wait for it, and the initial bundle has no room to spare. */
-const NotificationBell = lazy(async () => ({
-  default: (await import('../features/notifications/notification-bell')).NotificationBell,
-}));
+/**
+ * Its own chunk: the frame must not wait for it, and the initial bundle has no room to spare.
+ * Without a signal it may not arrive; then the header has no bell until a reload, and the page,
+ * with whatever is being written on it, stays.
+ */
+const NotificationBell = lazy(async () => {
+  const module = await import('../features/notifications/notification-bell').catch(() => undefined);
+  return { default: module?.NotificationBell ?? (() => null) };
+});
 
 export function TopBar() {
   const language = useLanguage();
@@ -23,9 +29,10 @@ export function TopBar() {
   const selectedId = useProjectId();
   const shown = useShownProject();
   const shownId = shown?.projectId;
+  const { identityId } = useSignedInUser();
   useEffect(() => {
-    if (shownId) rememberProject(shownId);
-  }, [shownId]);
+    if (shownId) rememberProject(identityId, shownId);
+  }, [identityId, shownId]);
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const navigate = useNavigate();
 
@@ -51,6 +58,7 @@ export function TopBar() {
           projects={projects}
           selectedId={selectedId}
           selectedName={shown?.name}
+          selectedCode={shown?.code ?? undefined}
           onSelect={openProject}
           isLoading={isLoading}
           error={error}

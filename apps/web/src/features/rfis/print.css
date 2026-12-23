@@ -1,0 +1,23 @@
+/* Printing a request gives the question and its answer alone, on white. */
+@media print {
+  /* What holds the sheet keeps no height, space or layout of its own. */
+  body:has(.print-sheet),
+  body:has(.print-sheet) :has(.print-sheet) {
+    display: block;
+    block-size: auto;
+    min-block-size: 0;
+    margin: 0;
+    padding: 0;
+  }
+
+  /* Everything else is taken out, not only hidden: hidden boxes still make a second page. */
+  body:has(.print-sheet) *:not(:has(.print-sheet), .print-sheet, .print-sheet *) {
+    display: none;
+  }
+
+  .print-sheet,
+  .print-sheet * {
+    color-scheme: light;
+    color: black;
+  }
+}

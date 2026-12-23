@@ -1,5 +1,4 @@
-import { useRouterState } from '@tanstack/react-router';
-import { useEffect, useId, useRef } from 'react';
+import { useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../api/errors';
 import { useReadOn } from '../../api/use-read-on';
@@ -16,6 +15,7 @@ import { useNow } from '../../i18n/use-now';
 import { useSignedInUser } from '../auth/session-context';
 import { UPDATES_ANCHOR } from './anchor';
 import { useOpensScreen } from './opens-screen';
+import { useArrival } from './use-arrival';
 import { isForbidden, useMarkAllRead, useMarkRead, useUnreadCount, useUpdates } from './queries';
 import { UpdateRow } from './update-row';
 
@@ -30,7 +30,7 @@ export function UpdatesPanel() {
   const markAllRead = useMarkAllRead(user);
   const opensScreen = useOpensScreen();
   const headingId = useId();
-  const headingRef = useArrivalFocus();
+  const headingRef = useArrival(UPDATES_ANCHOR);
   const now = useNow();
   const items = updates.data?.pages.flatMap((page) => page.data) ?? [];
   const newest = items[0]?.seq;
@@ -55,7 +55,13 @@ export function UpdatesPanel() {
     >
       <Card>
         <div className="flex min-h-11 flex-wrap items-center justify-between gap-2">
-          <h2 id={headingId} ref={headingRef} tabIndex={-1} className="rounded-control text-lg">
+          {/* The margin keeps it clear of the demo banner, which stays at the top. */}
+          <h2
+            id={headingId}
+            ref={headingRef}
+            tabIndex={-1}
+            className="scroll-mt-12 rounded-control text-lg"
+          >
             {t('updates.title')}
           </h2>
           {(unread.data?.count ?? 0) > 0 && newest !== undefined && (
@@ -140,17 +146,6 @@ export function UpdatesPanel() {
       </Card>
     </section>
   );
-}
-
-/** Coming from the bell, the reader lands on the heading, however often they press it. */
-function useArrivalFocus() {
-  const ref = useRef<HTMLHeadingElement>(null);
-  const hash = useRouterState({ select: (state) => state.location.hash });
-  const visit = useRouterState({ select: (state) => state.location.state.__TSR_key });
-  useEffect(() => {
-    if (hash === UPDATES_ANCHOR) ref.current?.focus();
-  }, [hash, visit]);
-  return ref;
 }
 
 function UpdatesSkeleton() {

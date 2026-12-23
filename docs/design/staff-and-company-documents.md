@@ -206,7 +206,7 @@ Mandatory positions per party type for the chart's gap display: `party_type`, `s
 
 Unique `(tenant_id, owner_org_id, user_id)` and `(tenant_id, owner_org_id, worker_id)` where not null. A person record for a `user` is created when the user's membership is activated and the organisation has the compliance feature on (default on). A person record for a `worker` is created with the worker. The record holds no name: the name comes from `user` or `worker`.
 
-As built (M11-2a): `number_blind_idx`, `ref` and `scan_document_id` are not there yet. There is no key for a blind index, so duplicate numbers are not checked (RULINGS §29).
+As built (M11-2a): `number_blind_idx`, `ref` and `scan_document_id` are not there yet. There is no key for a blind index, so duplicate numbers are not checked (RULINGS §29). The database makes the record with every new worker; `staff_role_id`, `emirate_profile` and `residency_regime` are null until the holder enters them, and such a person is not assessed. A person has one current (`submitted`) document of a type, except in the `competency` and `training` domains, which may have several.
 
 #### `person_document`
 
@@ -870,6 +870,29 @@ A party type's `position_requirement` rows say which seats are expected. A seat 
 ### 7.5 Rendering
 
 The tree is returned as nodes and edges (`GET .../org-chart`). The web app draws it as an accessible tree (keyboard navigable, a table alternative, RTL aware, no text in colour only), as in the dashboards design §5.3. An export to PDF or PNG goes through ADR-0017 with `commercialScope: none`.
+
+### 7.6 Rules decided at the review of M11-6a
+
+These replace anything above that says otherwise.
+
+1. **Each company manages its own seats.** `position:create`, `edit` and `remove` belong to the
+   leading project role of each party with a login: developer representative and project director,
+   the consultant's design manager (project lead) and resident engineer, the contractor's and
+   subcontractor's project manager. The main contractor also records the seats of a company without
+   a login. Nobody changes another company's seats, the host included.
+2. **Contacts.** A contact narrowed to `organisation` or `hidden` is shown only to the holder's own
+   company (and, for a company without a login, to the main contractor that records it). Another
+   contractor on the project reads companies, seats and the names of office staff, and a contact
+   only when its holder chose `project`.
+3. **Roles fit the company.** A seat takes only a staff role whose `partyTypes` include the
+   company's type, in the service and in the picker. `project_director` and `project_manager`
+   include `developer`.
+4. **Foremen.** A `foreman` seat is held only by a person who signs in, never by a named contact
+   (L-061, RULINGS §14).
+5. **Every company that works on the site.** A testing laboratory, inspection agency,
+   commissioning agent or hotel operator with a login reads the chart and fills its own seats
+   (role `Verifier lead`). A design subconsultant takes the design roles of the lead consultant.
+   An insurance broker and a bonding bank get neither the chart nor seats.
 
 ## 8. API
 

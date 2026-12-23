@@ -6,6 +6,7 @@ realm file, and keep the demo's people harmless (L-080).
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import subprocess
@@ -155,6 +156,17 @@ class PasswordsTest(unittest.TestCase):
                 if path.suffix in (".ftl", ".properties", ".json", ".html"):
                     with self.subTest(file=str(path.relative_to(ROOT))):
                         self.assertIsNone(old.search(path.read_text(encoding="utf-8")))
+
+
+    def test_a_changed_stylesheet_of_the_start_page_has_a_new_name(self) -> None:
+        """Keycloak serves a theme's files under one address for as long as its database lives,
+        and browsers keep them for a month: a changed file needs a new name."""
+        theme = ROOT / "infra/render/demo/theme/mubinflow-demo/login"
+        properties = (theme / "theme.properties").read_text(encoding="utf-8")
+        [name] = re.findall(r"^styles=(\S+)$", properties, re.MULTILINE)
+        content = (theme / "resources" / name).read_bytes()
+        known = {"css/demo-2.css": "36b60574389d946b"}
+        self.assertEqual(hashlib.sha256(content).hexdigest()[:16], known.get(name), name)
 
 
 if __name__ == "__main__":

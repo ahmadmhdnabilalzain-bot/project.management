@@ -50,6 +50,8 @@ const PUBLIC_ROUTES: Readonly<Record<string, string>> = {
     "The caller's own sessions only; checks cookie, CSRF and a recent sign-in.",
   'AccountController.list': "The caller's own projects only; requires an active session itself.",
   'AccountController.get': "The caller's own seat only; requires an active session itself.",
+  'AccountController.draftKey':
+    "The key of the caller's own drafts; requires an active session itself.",
   'AccountController.choose':
     "Chooses among the caller's own companies; checks cookie and CSRF itself.",
   'AttendanceIngestController.ingest':
@@ -76,6 +78,20 @@ const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
     'TenderService.assertMayCreate: tender_package:create and an active main contractor.',
   'TenderController.change':
     'TenderService.change: 404 unless on the tender, then tender_package:edit.',
+  'PaymentClaimController.list':
+    'PaymentClaimService.list: ipc:view; row security gives only claims the company holds.',
+  'PaymentClaimController.create':
+    'PaymentClaimService.create: ipc:create, and the contractor of that main contract.',
+  'PaymentClaimController.get':
+    'PaymentClaimService.get: ipc:view; 404 unless the company holds the claim.',
+  'PaymentClaimController.act':
+    'PaymentClaimService.act: the permission of the step and the place on the contract.',
+  'PaymentClaimController.changeDue':
+    'PaymentClaimService.changeDue: ipc:submit, and the contractor that raised the claim.',
+  'PaymentClaimController.amount':
+    'PaymentClaimAmountService.mayOpen: ipc:view_amount, and the company that raised the claim.',
+  'PaymentClaimController.setAmount':
+    'PaymentClaimAmountService.write: ipc:edit, and the company that raised the claim.',
   'ContractController.list':
     'contractRequest: any participant of the project reads headers, which hold no amount.',
   'ContractController.get':
@@ -298,6 +314,7 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   // Blockers are site records: raising one, editing it and every step of its life cycle.
   'BlockerController.acknowledge',
   'BlockerController.cancel',
+  'BlockerController.choices',
   'BlockerController.confirm',
   'BlockerController.edit',
   'BlockerController.escalate',
@@ -307,16 +324,45 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   'BlockerController.reopen',
   'BlockerController.resolve',
   // Drawings are design work: registering and every move, from the design stage.
+  'DrawingController.confirmConversion',
   'DrawingController.create',
   'DrawingController.createRevision',
   'DrawingController.issue',
+  // What the add form offers: read with the right to add, so refused when adding is.
+  'DrawingController.options',
   'DrawingController.publish',
   'DrawingController.share',
   'DrawingController.withdraw',
   'DrawingController.withdrawToWip',
+  // As the work package choices: a read under `submittal:create`.
+  // Work inspections are site records: raising, answering, sending, booking and cancelling.
+  'InspectionController.accept',
+  'InspectionController.cancel',
+  'InspectionController.commentActions',
+  'InspectionController.complete',
+  'InspectionController.create',
+  'InspectionController.edit',
+  'InspectionController.newAttempt',
+  'InspectionController.submit',
+  'LocationController.list',
   // Progress is a site record: from construction, or from early works.
   'ProgressController.record',
   'ProgressController.verify',
+  // Requests for information are submissions too.
+  'RfiController.answer',
+  'RfiController.close',
+  'RfiController.create',
+  'RfiController.issue',
+  // A read under `rfi:create`: at a stage that accepts no request there is nobody to pick.
+  'RfiController.openAnswerFiles',
+  'RfiController.parties',
+  'RfiController.redirect',
+  'RfiController.removeAnswerFile',
+  'RfiController.reopen',
+  'RfiController.reply',
+  'RfiController.requestClarification',
+  'RfiController.update',
+  'RfiController.void',
   // Its permission (`dsr:edit`) is gated, but it writes typed weather only, which the gate exempts
   // by record type. `site-weather-entries.integration.test.ts` writes at `appointment`.
   'SiteController.putEntry',
