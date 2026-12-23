@@ -4,7 +4,7 @@
   "notFound": {
     "title": "Page not found",
     "body": "The page you asked for does not exist or has moved.",
-    "action": "Back to the dashboard"
+    "action": "Go to Home"
   },
   "moduleOff": {
     "title": "Not part of this installation",

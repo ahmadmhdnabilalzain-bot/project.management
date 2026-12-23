@@ -24,6 +24,14 @@ python3 -m venv .venv && .venv/bin/pip install --require-hashes -r requirements.
 pnpm --filter @pm/api exec vitest run dxf-converter  # uses .venv, or PM_CAD_PYTHON
 ```
 
+## Limits
+
+- 1 GiB of address space, two minutes, and no more than 300,000 drawn entities (every copy of a
+  block counts) and 1,000,000 strokes (every dash and hatch line counts). Past one of them the file
+  is refused as too large. Measured: 120,000 separate lines fit.
+- A picture is drawn as its outline, and no file that a drawing names is opened: not a picture, not
+  a plot style table, not a font outside ours.
+
 ## What it does not do
 
 - A paragraph with Arabic is drawn on one line, not wrapped.

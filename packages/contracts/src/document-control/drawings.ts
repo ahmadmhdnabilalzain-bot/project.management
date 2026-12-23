@@ -231,6 +231,8 @@ export const drawingConversionSchema = z.object({
   conversion: z
     .object({
       status: z.enum(['preparing', 'ready', 'failed']),
+      /** The uploaded drawing file this is about: a confirmation names it. */
+      fileId: z.uuid(),
       failureCode: z.string().nullable(),
       /** What is missing from the PDF or differs from the drawing, by name. */
       problems: z.array(z.object({ kind: z.string(), name: z.string(), count: z.number() })),
@@ -256,16 +258,25 @@ export const getDrawingConversionRoute = defineRoute({
   },
 });
 
+export const confirmDrawingConversionSchema = z
+  .object({
+    /** `fileId` of the conversion that was compared: a file uploaded since is not confirmed. */
+    fileId: z.uuid(),
+  })
+  .strict();
+
 export const confirmDrawingConversionRoute = defineRoute({
   operationId: 'confirmDrawingConversion',
   method: 'post',
   path: `${BASE}/{drawingId}/revisions/{revisionId}/conversion/confirm`,
   summary: 'The company that uploaded the drawing says it compared the converted PDF with it',
   tags,
+  requestBody: confirmDrawingConversionSchema,
   responses: {
     200: { description: 'The conversion, confirmed.', schema: drawingConversionSchema },
     403: problem('Only the company that uploaded the drawing confirms it (`FORBIDDEN`).'),
     404: hidden,
+    409: problem('The file of the revision is no longer the one compared (`STALE_VERSION`).'),
     422: problem('There is no PDF to confirm, or the revision is no longer work in progress.'),
   },
 });

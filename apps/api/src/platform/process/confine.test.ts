@@ -118,6 +118,27 @@ describe('a confined program', () => {
     expect(done.stdout.trim()).toBe('EACCES');
   });
 
+  // Perl is on every image and can make a call by its number, which Node cannot.
+  const calls = (script: string) => run('/usr/bin/perl', ['-e', script], {});
+
+  it('cannot use a ring, which opens connections on its own', async () => {
+    const done = await calls(
+      'for (425, 426, 427) { my $r = syscall($_, 0, 0, 0, 0, 0, 0); print "$r ", $! + 0, "\\n" }',
+    );
+    expect(done.stdout.trim().split('\n')).toEqual(['-1 1', '-1 1', '-1 1']);
+  });
+
+  it.runIf(process.arch === 'x64')(
+    'is ended by a call under its second x86-64 number',
+    async () => {
+      const done = await calls(
+        '$| = 1; print "before\\n"; syscall(0x40000000 + 39); print "alive\\n"',
+      );
+      expect(done.stdout).toBe('before\n');
+      expect(done.code).toBeNull();
+    },
+  );
+
   it('runs nothing when a rule cannot be set', async () => {
     const done = await run('/bin/true', [], { write: [join(folder, 'no-such-folder')] });
     expect(done.code).toBe(125);

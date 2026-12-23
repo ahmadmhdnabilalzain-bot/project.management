@@ -18,11 +18,11 @@ use POSIX ();
 sub refuse { print STDERR "confine: @_\n"; exit 125 }
 
 # prctl, seccomp's architecture, and the calls that are refused: socket, connect, execveat, ptrace,
-# process_vm_readv, process_vm_writev, io_uring_setup (which can open sockets on its own),
+# process_vm_readv, process_vm_writev, the three of io_uring (a ring can open sockets on its own),
 # pidfd_getfd.
 my %ARCH = (
-    x86_64  => [157, 0xC000003E, [41, 42, 322, 101, 310, 311, 425, 438]],
-    aarch64 => [167, 0xC00000B7, [198, 203, 281, 117, 270, 271, 425, 438]],
+    x86_64  => [157, 0xC000003E, [41, 42, 322, 101, 310, 311, 425, 426, 427, 438]],
+    aarch64 => [167, 0xC00000B7, [198, 203, 281, 117, 270, 271, 425, 426, 427, 438]],
 );
 # Landlock has the same numbers on both architectures.
 my ($CREATE_RULESET, $ADD_RULE, $RESTRICT_SELF) = (444, 445, 446);
@@ -91,7 +91,8 @@ my @filter = (
     [$RETURN, 0, 0, $KILL],
     [$LOAD,   0, 0, 0],          # its number
     # x86-64 has a second set of numbers from here up, which the list below would not catch.
-    [$AT_LEAST, @$denied + 1, 0, 0x40000000],
+    [$AT_LEAST, 0, 1, 0x40000000],
+    [$RETURN,   0, 0, $KILL],
 );
 for my $index (0 .. $#$denied) {
     push @filter, [$EQUAL, @$denied - $index, 0, $denied->[$index]];

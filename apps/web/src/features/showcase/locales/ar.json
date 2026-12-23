@@ -7,6 +7,7 @@
   "all": "الكل",
   "optionCount": "{{label}} ({{number}})",
   "shown": "{{shown}} من {{total}}",
+  "showMore": "عرض المزيد (المتبقي: {{number}})",
   "noMatch": "لا توجد نتائج مطابقة لعوامل التصفية",
   "clear": "إزالة عوامل التصفية",
   "facts": "التفاصيل",

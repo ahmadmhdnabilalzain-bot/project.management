@@ -37,11 +37,13 @@ export function useConversion(
     },
   });
   const confirm = useMutation({
-    mutationFn: async (): Promise<DrawingConversionState> => {
+    /** The file whose PDF was compared. */
+    mutationFn: async (fileId: string): Promise<DrawingConversionState> => {
       const { data, status } = await client.call(confirmDrawingConversionRoute, {
         params,
-        body: {},
-        idempotencyKey: keyFor(['confirm-conversion', revisionId]),
+        body: { fileId },
+        // By the file: a second file of one revision is a second confirmation.
+        idempotencyKey: keyFor(['confirm-conversion', revisionId, fileId]),
       });
       if (!('conversion' in data)) {
         throw unexpectedAnswer(confirmDrawingConversionRoute.operationId, status);
@@ -51,6 +53,8 @@ export function useConversion(
     onSuccess: (data) => {
       queryClient.setQueryData(queryKey, data);
     },
+    // Refused as out of date: what is on screen is read again.
+    onError: () => void queryClient.invalidateQueries({ queryKey }),
   });
   const state = unlessRefused(query.data, query.error);
   return { conversion: state?.conversion ?? null, refetch: query.refetch, confirm };

@@ -128,6 +128,10 @@ export function fakeDrawings(server: FakeDrawings = {}) {
       case getDrawingConversionRoute.operationId:
         return ok({ conversion: server.conversion ?? null });
       case confirmDrawingConversionRoute.operationId:
+        // As the server: only the file that is there now is confirmed.
+        if ((options.body as { fileId?: string }).fileId !== server.conversion?.fileId) {
+          return Promise.reject(refusal(409, 'STALE_VERSION', route.operationId));
+        }
         server.conversion = server.conversion
           ? { ...server.conversion, confirmedAt: '2026-12-22T09:00:00.000Z', mayConfirm: false }
           : null;
