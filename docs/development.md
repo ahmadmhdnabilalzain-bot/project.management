@@ -584,6 +584,7 @@ message listing **every** problem. Nothing else in the code reads `process.env`.
 | `EVENTS_RELAY_MAX_CLAIMS`                                            | no                  | `10`                                                                     | Claims after which a row that never publishes is quarantined, 2 to 100.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `EVENTS_RELAY_MAX_REFUNDED_FAILURES`                                 | no                  | `20`                                                                     | Consecutive refunded transport failures on one row after which a failure counts as a claim again, 1 to 1000. A safety net for a misclassified error; see "Publish failures".                                                                                                                                                                                                                                                                                                                                                                                             |
 | `EVENTS_QUEUE_WAITING_LIMIT`                                         | no                  | `5000`                                                                   | Waiting jobs in any one consumer queue above which the relay pauses, 100 to 1000000.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `EVENTS_OUTBOX_RETENTION_DAYS`                                       | no                  | `14`                                                                     | Days a published event stays in the outbox before the relay deletes it, 3 to 90. Relay only.                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `EVENTS_VALKEY_POLICY_CHECK_INTERVAL_MS`                             | no                  | `300000`                                                                 | How often the running relay re-checks the Valkey memory policy, 1000 to 3600000.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 
 Outside the `local` profile (whatever `NODE_ENV` is) the API refuses to start if
@@ -978,7 +979,7 @@ as the event.
 - **The effect must honour its abort signal.** Pass `signal` to every network call. The delivery fails at the timeout either way, so an effect that ignores the signal overlaps its own retry and exceeds the consumer's `concurrency`.
 - **Lease and timeout.** `leaseMs` must be longer than `timeoutMs`, or the process does not start. Leave room for the two short transactions around the effect.
 - **A live lease is not acknowledged.** A delivery that meets one is delayed until the lease can have run out, without spending an attempt. Acknowledging it would strand the job when the holder has died.
-- **Failures.** Throw `EffectFailure`, or any error with a constant `code` and a boolean `retryable`. A transient one returns the job to `queued` and retries with backoff. A permanent one ends it `failed`. When the attempts are used up the job stays `queued` with its failure code, the event goes to the failed set with the usual dead-letter alert, and `dlq.requeue` resumes it after the outage. The row and the log keep the code, never a message.
+- **Failures.** Throw `EffectFailure`, or any error with a constant `code` and a boolean `retryable`. A transient one returns the job to `queued` and retries with backoff. A permanent one ends it `failed`. When the attempts are used up the job stays `queued` with its failure code, the event goes to the failed set with the usual dead-letter alert, and a replay (`dead-letters replay`) resumes it after the outage. The row and the log keep the code, never a message.
 - **A lease that ran out `maxExpiredLeases` times** (default 3) ends the job `failed` with `LEASE_EXPIRED`, without running the effect again.
 - **A job that is not visible is an error** (`JOB_NOT_FOUND`, dead-lettered): check the job id and that the consumer's scope (`projectBound`) lets it see the row. A job that can be read but not claimed (`JOB_NOT_CLAIMABLE`) has a write policy narrower than its read policy, or is `running` with no `lease_until`. A deleted tenant is acknowledged as `tenant_gone`.
 - **A `failed` job is final.** Requeueing its event from the dead-letter queue only acknowledges it; the feature must create a new job. An event in the failed set whose job is still `queued` or `running` (an outage, or a stall) does resume on requeue.
@@ -1009,11 +1010,11 @@ as the event.
 
 Retries and failures (`consumers/retry-policy.ts`, ADR-0013 D5):
 
-| Failure                                                                                                                                                                    | What happens                                                                                                            |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Retryable (`HANDLER_RETRYABLE`, `DB_UNAVAILABLE`, `VALKEY_UNAVAILABLE`, `UNKNOWN_EVENT_VERSION`) | Retried after 5 s, 10 s, 20 s ... (each wait random between 50 % and 100 % of that), up to the consumer's `maxAttempts` |
+| Failure                                                                                                                                           | What happens                                                                                                            |
+| ------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Retryable (`HANDLER_RETRYABLE`, `DB_UNAVAILABLE`, `VALKEY_UNAVAILABLE`, `UNKNOWN_EVENT_VERSION`)                                                  | Retried after 5 s, 10 s, 20 s ... (each wait random between 50 % and 100 % of that), up to the consumer's `maxAttempts` |
 | Non-retryable (`HANDLER_NON_RETRYABLE`, `EVENT_CONTRACT_INVALID`, `INVALID_ENVELOPE_SIGNATURE`, `ENVELOPE_CONSUMER_MISMATCH`, `ENVELOPE_TOO_OLD`) | No retry: the job goes straight to the failed set                                                                       |
-| Attempts used up                                                                                                                                                           | The job goes to the failed set with the last reason code                                                                |
+| Attempts used up                                                                                                                                  | The job goes to the failed set with the last reason code                                                                |
 
 To fail an event for good from a handler, throw `new EventError(EVENT_ERROR_CODES.handlerNonRetryable)`.
 The failed set of `events.<consumer>` is the dead-letter queue. The worker writes one
@@ -1027,14 +1028,16 @@ handler error.
 #### Inspect and requeue failed events
 
 `DeadLetterQueue` (`consumers/dead-letter.ts`) is the operator's view. It returns
-ids and reason codes only, never a payload.
+ids and reason codes only, never a payload. An operator reaches it through
+`processes/dead-letters.ts`; the arguments are in the
+[runbook](runbooks/background-processes.md#failed-events). Locally, with the worker's and the
+relay's database URLs and `VALKEY_URL` set:
 
-```ts
-const dlq = new DeadLetterQueue(registry, bullmqFailedJobSource(connection), logger);
-await dlq.list('document-control.submittal-outcome', { limit: 50 }); // oldest failure first
-await dlq.requeue('document-control.submittal-outcome', { eventId }); // after the fix
-await dlq.requeue('document-control.submittal-outcome', { all: true }, { limit: 100 });
-await dlq.discard('document-control.submittal-outcome', eventId, 'duplicate of a manual fix');
+```sh
+pnpm --filter @pm/api build
+pnpm --filter @pm/api events:dead-letters list
+pnpm --filter @pm/api events:dead-letters replay --consumer documents.canonical-copy --all
+pnpm --filter @pm/api events:dead-letters replay --consumer documents.canonical-copy --all --execute
 ```
 
 - **Paging.** The failed set is read 100 jobs at a time, oldest failure first, and reading stops as soon as `limit` jobs are found. No call loads the whole set.
@@ -1045,8 +1048,7 @@ await dlq.discard('document-control.submittal-outcome', eventId, 'duplicate of a
 A requeue resets the attempts and moves the job back to waiting. The worker
 verifies the envelope again, so a key retired since the event was signed makes it
 fail again with `INVALID_ENVELOPE_SIGNATURE`, and the inbox drops a repeat, so a
-requeue is safe to repeat. The `events-cli` command line of ADR-0013 D5 wraps this
-class and is a follow-up.
+requeue is safe to repeat.
 
 ### Run the relay and the worker
 
@@ -1129,23 +1131,22 @@ with N relays the effective limit is up to N times the setting. A long `READONLY
 `OOM` state, where `INFO` works but publishing fails, can therefore quarantine a
 healthy row after about 20 refunded failures plus `EVENTS_RELAY_MAX_CLAIMS` (roughly
 13 minutes at the 30 second backoff cap). An operator releases a quarantined row with
-`PgRelayStore.releaseQuarantine`; the `outbox quarantine release` command of ADR-0013
-D5 is a follow-up (the events CLI is not built yet).
+`dead-letters quarantine-release` (runbook "Failed events").
 
 ### Events troubleshooting
 
-| Symptom                                                            | Likely cause and fix                                                                                                                                                               |
-| ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Relay exits with `VALKEY_POLICY_INVALID`                           | Valkey is not `noeviction`, or `maxmemory` is 0. Fix the server; do not weaken the check.                                                                                          |
-| `OUTBOX_OUTSIDE_TENANT_TRANSACTION`                                | `emit` was called outside `withTenant`, or the request context tenant differs from the transaction's.                                                                              |
-| Events pile up, `events_relay_paused` is 1                         | A consumer queue is over the waiting limit or Valkey memory is high. Find the slow consumer first.                                                                                 |
-| `events_outbox_quarantined_total` above 0                          | A row failed to sign or publish `EVENTS_RELAY_MAX_CLAIMS` times. Fix the cause, then release the row (`PgRelayStore.releaseQuarantine`).                                           |
-| `defineConsumer` throws "no declared scope class" or "ADR-0005 R9" | The event type is missing from `EVENT_SCOPE_CLASSES`, or a non-`contract_party` consumer subscribed to a CON event.                                                                |
-| A worker will not start with `VALKEY_POLICY_INVALID`               | Same as for the relay: Valkey must be `noeviction` with a `maxmemory` limit.                                                                                                       |
-| `LEASE_EXPIRED` in a consumer's log line                           | A job's worker kept dying or outliving its lease. Check the worker's memory, and that `timeoutMs` leaves room inside `leaseMs`.                                                    |
-| `JOB_STALLED` in a dead-letter line                                | A worker died or blocked the event loop past the lock time. Look at the worker's CPU and memory, and at handlers that run long without yielding.                                   |
-| An event sits in the failed set                                    | `dlq.list` shows the code. Fix, then `dlq.requeue`. No effect on a `failed` effect job: create a new one. `INVALID_ENVELOPE_SIGNATURE` is a security signal: refused unless forced |
-| A job failed with `INVALID_ENVELOPE_SIGNATURE`                     | The envelope was altered, or the key that signed it is retired. Never retried. Treat as a security signal.                                                                         |
+| Symptom                                                            | Likely cause and fix                                                                                                                                                                                |
+| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Relay exits with `VALKEY_POLICY_INVALID`                           | Valkey is not `noeviction`, or `maxmemory` is 0. Fix the server; do not weaken the check.                                                                                                           |
+| `OUTBOX_OUTSIDE_TENANT_TRANSACTION`                                | `emit` was called outside `withTenant`, or the request context tenant differs from the transaction's.                                                                                               |
+| Events pile up, `events_relay_paused` is 1                         | A consumer queue is over the waiting limit or Valkey memory is high. Find the slow consumer first.                                                                                                  |
+| `events_outbox_quarantined_total` above 0                          | A row failed to sign or publish `EVENTS_RELAY_MAX_CLAIMS` times. Fix the cause, then `dead-letters quarantine-release` (runbook "Failed events").                                                   |
+| `defineConsumer` throws "no declared scope class" or "ADR-0005 R9" | The event type is missing from `EVENT_SCOPE_CLASSES`, or a non-`contract_party` consumer subscribed to a CON event.                                                                                 |
+| A worker will not start with `VALKEY_POLICY_INVALID`               | Same as for the relay: Valkey must be `noeviction` with a `maxmemory` limit.                                                                                                                        |
+| `LEASE_EXPIRED` in a consumer's log line                           | A job's worker kept dying or outliving its lease. Check the worker's memory, and that `timeoutMs` leaves room inside `leaseMs`.                                                                     |
+| `JOB_STALLED` in a dead-letter line                                | A worker died or blocked the event loop past the lock time. Look at the worker's CPU and memory, and at handlers that run long without yielding.                                                    |
+| An event sits in the failed set                                    | `dead-letters list` shows the code. Fix, then `dead-letters replay`. No effect on a `failed` effect job: create a new one. `INVALID_ENVELOPE_SIGNATURE` is a security signal: refused unless forced |
+| A job failed with `INVALID_ENVELOPE_SIGNATURE`                     | The envelope was altered, or the key that signed it is retired. Never retried. Treat as a security signal.                                                                                          |
 
 ### Test the events code
 

@@ -346,6 +346,21 @@ relay:
   podDisruptionBudget:
     maxUnavailable: 1
 
+# The command for failed events (ADR-0013 D5), a one-off Job an operator creates by hand:
+# `helm template ... --set-json 'deadLetters.args=["list"]' --show-only
+# templates/dead-letters-job.yaml | kubectl create -f -` (runbook "Failed events"). Leave `args`
+# empty otherwise.
+deadLetters:
+  args: []
+  activeDeadlineSeconds: 600
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 512Mi
+
 # The republish command (ADR-0013 Amendment 3), a one-off Job an operator creates by hand:
 # `helm template ... --set republish.consumer=... --show-only templates/republish-job.yaml |
 # kubectl create -f -` (runbook "Republish past events"). Leave `consumer` empty otherwise.

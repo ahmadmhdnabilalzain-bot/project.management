@@ -9,12 +9,12 @@ import {
   type EventMetrics,
   InMemoryEventMetrics,
 } from '../observability/ports.js';
-import { queueNameFor, type SubscriptionLookup } from '../subscriptions.js';
+import { type SubscriptionLookup } from '../subscriptions.js';
 import { HighWaterGate, type PauseReason } from './high-water.js';
 import type { EventPublisher } from './publisher.js';
 import { classifyPublishError, PublishTimeoutError } from './publish-errors.js';
 import { newRelayId } from './relay-id.js';
-import type { QueueStatsReader } from './queue-stats.js';
+import { type QueueStatsReader, recordQueueGauges } from './queue-stats.js';
 import type { ClaimedRow, RelayStore } from './relay-store.js';
 import { assertValkeyPolicy, type ValkeyInspector } from './valkey.js';
 
@@ -378,14 +378,7 @@ export class EventRelay {
     this.lastQueueStatsAt = now;
     try {
       const stats = await queueStats.queueStats(subscriptions.allConsumers());
-      for (const [consumer, { oldestWaitingAtMs, ...counts }] of Object.entries(stats)) {
-        const queue = queueNameFor(consumer);
-        for (const [state, count] of Object.entries(counts)) {
-          this.metrics.gauge(EVENT_METRICS.queueJobCount, count, { queue, state });
-        }
-        const age = oldestWaitingAtMs === undefined ? 0 : Math.max(0, now - oldestWaitingAtMs);
-        this.metrics.gauge(EVENT_METRICS.queueOldestWaitingAgeSeconds, age / 1_000, { consumer });
-      }
+      recordQueueGauges(this.metrics, stats, now);
     } catch (error) {
       this.deps.logger.warn(
         { code: 'QUEUE_STATS_FAILED', cause: errorName(error) },

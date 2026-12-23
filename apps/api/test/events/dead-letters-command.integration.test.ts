@@ -17,8 +17,8 @@ import { findCopyRequest } from '../../src/processes/copy-restart.js';
 import {
   DeadLetterUsageError,
   parseDeadLetterArguments,
-  runDeadLetterCommand,
-} from '../../src/processes/dead-letters-process.js';
+} from '../../src/processes/dead-letters-arguments.js';
+import { runDeadLetterCommand } from '../../src/processes/dead-letters-process.js';
 import { exampleConsumer } from './example-consumer.js';
 import { RuntimeHarness } from './runtime-harness.js';
 import { RELAY_SETTINGS, signedEnvelopeFor, TENANT_A, validPayload, waitFor } from './support.js';
