@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import type { ComposeJob } from './compose.js';
 import { OverlayError } from './errors.js';
 import { permissionFlags } from './permissions.js';
+import type { PrintCopy, PrintJob } from './print-copy.js';
 import type { Size } from './placement.js';
 import type { Canonical } from './flatten.js';
 import type { OverlayRequest, OverlayResponse, OverlayValue, OverlayWork } from './protocol.js';
@@ -35,6 +36,11 @@ export interface OverlayCompositor {
   compose(job: ComposeJob, signal?: AbortSignal): Promise<Uint8Array>;
 }
 
+/** Makes one person's controlled print copy (print-copy.ts). */
+export interface PrintCompositor {
+  printCopy(job: PrintJob, signal?: AbortSignal): Promise<PrintCopy>;
+}
+
 export interface CompositorOptions {
   readonly limits?: OverlayLimits;
   /** The built entry by default. */
@@ -59,7 +65,7 @@ export function createOverlayCompositor({
   limits = DEFAULT_OVERLAY_LIMITS,
   entry = new URL('./compose-child.js', import.meta.url),
   qpdfPath,
-}: CompositorOptions = {}): OverlayCompositor {
+}: CompositorOptions = {}): OverlayCompositor & PrintCompositor {
   const { maxOutputBytes = 256 * 1024 * 1024 } = limits;
   let swept: Promise<void> | undefined;
 
@@ -141,5 +147,6 @@ export function createOverlayCompositor({
     },
     pageFrames: (source, signal) => run({ kind: 'frames', source }, signal) as Promise<Size[]>,
     compose: (job, signal) => run({ kind: 'compose', job }, signal) as Promise<Uint8Array>,
+    printCopy: (job, signal) => run({ kind: 'print', job }, signal) as Promise<PrintCopy>,
   };
 }

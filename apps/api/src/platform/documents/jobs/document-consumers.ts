@@ -6,6 +6,7 @@ import { oneAtATime } from '../overlay/one-at-a-time.js';
 import { createOverlayCompositor, DEFAULT_OVERLAY_LIMITS } from '../overlay/sandbox.js';
 import { canonicalCopyConsumer } from './canonical-copy.consumer.js';
 import type { DeferredDocumentJobs } from './deferred-document-jobs.js';
+import { dxfConversionConsumer } from './dxf-conversion.consumer.js';
 import { documentRenderConsumer } from './document-render.consumer.js';
 import { renderAgainConsumer } from './render-again.js';
 
@@ -30,6 +31,13 @@ export function documentConsumers(
       compositor,
       maxSourceBytes: DEFAULT_OVERLAY_LIMITS.maxOutputBytes ?? 0,
       audit: new AuditWriter(),
+    }),
+    dxfConversionConsumer({
+      convert: jobs.convert,
+      storage: jobs.storage,
+      get maxSourceBytes() {
+        return jobs.maxSourceBytes;
+      },
     }),
     canonicalCopyConsumer({
       compositor,

@@ -139,5 +139,6 @@ export function createFakeApi(server: FakeServer, rest: ApiClient) {
         );
     }
   });
-  return { client: { call } as unknown as ApiClient, call, state };
+  const file: ApiClient['file'] = (route, options) => rest.file(route, options);
+  return { client: { call, file } as unknown as ApiClient, call, state };
 }

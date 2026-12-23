@@ -58,6 +58,14 @@
     "void": "This drawing is void. Do not build from it.",
     "openCurrent": "Open {{code}}",
     "download": "Download {{code}}",
+    "print": "Print {{code}}",
+    "printFailed": "The drawing could not be printed",
+    "printPaper": "In the print window choose paper {{paper}} and scale 100% (actual size). Check the 100 mm line with a tape.",
+    "printStrip": "This sheet had no empty edge, so a strip was added below the drawing. On paper of the sheet's size it prints slightly smaller.",
+    "printOpen": "Open the print copy",
+    "landscape": "landscape",
+    "portrait": "portrait",
+    "millimetres": "mm",
     "downloadMarked": "Download watermarked copy",
     "downloadFailed": "The file could not be downloaded",
     "revisions": "Revisions",
@@ -450,5 +458,36 @@
       "after_one": "after {{count}} day",
       "after_other": "after {{count}} days"
     }
+  },
+  "conversion": {
+    "title": "Converted from DXF",
+    "preparing": "The PDF of this drawing is being made.",
+    "checkAgain": "Check again",
+    "uploadPdf": "Plot the drawing to PDF and upload that file instead.",
+    "failed": {
+      "SOURCE_UNREADABLE": "The file could not be read as a DXF drawing.",
+      "NOTHING_TO_DRAW": "The drawing holds nothing to draw.",
+      "TOO_LARGE": "The drawing is too large to convert.",
+      "TIME_LIMIT": "The drawing took too long to convert.",
+      "OTHER": "The drawing could not be converted."
+    },
+    "unconfirmed": "Not yet compared with the drawing by the company that uploaded it. It cannot be shared before that.",
+    "confirmed": "Compared with the drawing and confirmed on {{date}}.",
+    "fitted": "The drawing has no paper layout, so this PDF has no scale.",
+    "problem": {
+      "missing-reference": "External drawing not in the file",
+      "missing-image": "Picture not in the file",
+      "missing-underlay": "Underlay not in the file",
+      "replaced-font": "Font replaced, so text widths differ",
+      "not-drawn": "Kind of object not drawn",
+      "proxy-object": "Object of another program",
+      "no-paper-size": "Layout without a paper size",
+      "plot-style": "Plot style table not in the file",
+      "damaged-entity": "Damaged objects left out",
+      "other": "Note from the converter"
+    },
+    "confirm": "I compared the PDF with the drawing",
+    "confirmFailed": "The confirmation was not saved",
+    "noSheet": "There is no PDF to show yet."
   }
 }

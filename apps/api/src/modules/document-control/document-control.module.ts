@@ -26,6 +26,16 @@ import {
 import { SignableRecords } from '../signatures/services/signable-records.js';
 import { SignatureHistory } from '../signatures/services/signature-history.js';
 import { SigningModule } from '../signatures/signing.module.js';
+import { APP_CONFIG, type AppConfig } from '../../config/index.js';
+import {
+  createOverlayCompositor,
+  type PrintCompositor,
+} from '../../platform/documents/overlay/sandbox.js';
+import { ObjectStorage } from '../../platform/storage/index.js';
+import { DrawingPrintService } from './register/drawing-print.service.js';
+import { PRINT_COMPOSITOR } from './register/print-compositor.js';
+import { printFonts } from './register/print-fonts.js';
+import { printSlots } from './register/print-slots.js';
 import { drawingRevisionAttachments } from './register/drawing.attachments.js';
 import { DrawingController } from './register/drawing.controller.js';
 import { setDrawingResourceDatabase } from './register/drawing.resource.js';
@@ -88,6 +98,38 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
         ),
     },
     { provide: CLOCK, useValue: systemClock },
+    {
+      // Less memory than a background job: this runs beside the API.
+      provide: PRINT_COMPOSITOR,
+      useFactory: () =>
+        createOverlayCompositor({
+          limits: { timeoutMs: 30_000, maxMemoryBytes: 384 * 1024 * 1024 },
+        }),
+    },
+    {
+      provide: DrawingPrintService,
+      inject: [Database, ObjectStorage, PRINT_COMPOSITOR, AuditWriter, Outbox, CLOCK, APP_CONFIG],
+      useFactory: (
+        database: Database,
+        storage: ObjectStorage,
+        compositor: PrintCompositor,
+        audit: AuditWriter,
+        outbox: Outbox,
+        clock: Clock,
+        config: AppConfig,
+      ) =>
+        new DrawingPrintService({
+          database,
+          storage,
+          compositor,
+          fonts: printFonts(),
+          audit,
+          outbox,
+          slots: printSlots(3),
+          clock,
+          webOrigin: config.auth?.publicOrigin,
+        }),
+    },
     {
       provide: WorkPackageChoices,
       inject: [Database, CursorSigner],

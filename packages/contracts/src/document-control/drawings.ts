@@ -189,3 +189,83 @@ export const getDrawingRevisionFileRoute = defineRoute({
     404: hidden,
   },
 });
+
+const problem = (description: string) => ({
+  description,
+  schema: problemDetailsSchema,
+  contentType: PROBLEM_CONTENT_TYPE,
+});
+
+/**
+ * A controlled print copy (design 02 R-20): the drawing with its number, revision, the time, the
+ * person, a QR code and "uncontrolled when printed". Made for one person at one moment, recorded
+ * in the audit log, and stored nowhere. Needs `drawing:download`.
+ */
+export const printDrawingRevisionRoute = defineRoute({
+  operationId: 'printDrawingRevision',
+  method: 'get',
+  path: `${BASE}/{drawingId}/revisions/{revisionId}/print`,
+  summary: 'A controlled print copy of a published or archived revision, as a PDF',
+  tags,
+  responses: {
+    200: {
+      description:
+        'The PDF. `x-pm-print-sheet-mm` is the first sheet, `x-pm-print-strip-pages` counts the pages that grew by a strip.',
+      schema: z.string().meta({ format: 'binary' }),
+      contentType: 'application/pdf',
+    },
+    403: problem('You may open this drawing, not take a copy of it (`FORBIDDEN`).'),
+    404: hidden,
+    409: problem('The copy is still being prepared (`DRAWING_PRINT_NOT_READY`).'),
+    422: problem('Not issued, or no print copy can be made of the file.'),
+    503: problem('Too many copies at once (`DRAWING_PRINT_BUSY`).'),
+  },
+});
+
+/**
+ * The PDF made from a drawing that was uploaded as DXF (docs/design/cad-and-print.md). Everyone who
+ * may see the revision sees that its PDF is a converted one, and what could not be drawn.
+ */
+export const drawingConversionSchema = z.object({
+  /** `null`: the file of this revision was not converted. */
+  conversion: z
+    .object({
+      status: z.enum(['preparing', 'ready', 'failed']),
+      failureCode: z.string().nullable(),
+      /** What is missing from the PDF or differs from the drawing, by name. */
+      problems: z.array(z.object({ kind: z.string(), name: z.string(), count: z.number() })),
+      /** The drawing had no paper layout, so its PDF has no scale. */
+      fitted: z.boolean(),
+      /** When the company that uploaded it compared the PDF with the drawing. */
+      confirmedAt: z.iso.datetime().nullable(),
+      mayConfirm: z.boolean(),
+    })
+    .nullable(),
+});
+export type DrawingConversionState = z.infer<typeof drawingConversionSchema>;
+
+export const getDrawingConversionRoute = defineRoute({
+  operationId: 'getDrawingConversion',
+  method: 'get',
+  path: `${BASE}/{drawingId}/revisions/{revisionId}/conversion`,
+  summary: 'Whether the PDF of a revision was converted from a drawing file, and how that went',
+  tags,
+  responses: {
+    200: { description: 'The conversion, or `null`.', schema: drawingConversionSchema },
+    404: hidden,
+  },
+});
+
+export const confirmDrawingConversionRoute = defineRoute({
+  operationId: 'confirmDrawingConversion',
+  method: 'post',
+  path: `${BASE}/{drawingId}/revisions/{revisionId}/conversion/confirm`,
+  summary: 'The company that uploaded the drawing says it compared the converted PDF with it',
+  tags,
+  responses: {
+    200: { description: 'The conversion, confirmed.', schema: drawingConversionSchema },
+    403: problem('Only the company that uploaded the drawing confirms it (`FORBIDDEN`).'),
+    404: hidden,
+    422: problem('There is no PDF to confirm, or the revision is no longer work in progress.'),
+  },
+});

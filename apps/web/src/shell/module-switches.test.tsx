@@ -49,7 +49,10 @@ describe('module switches in the shell', () => {
 
 const offline = () =>
   new ApiError({ code: 'NETWORK', message: 'offline', operation: 'getDisabledModules' });
-const apiClient = (call: ApiClient['call']) => ({ call });
+const apiClient = (call: ApiClient['call']): ApiClient => ({
+  call,
+  file: () => Promise.reject(new Error('This test prints nothing.')),
+});
 const failing = () => vi.fn().mockRejectedValue(offline());
 
 describe('when the module list cannot be loaded', () => {

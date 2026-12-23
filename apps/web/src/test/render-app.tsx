@@ -26,6 +26,7 @@ export interface RenderAppOptions extends FakeServer {
 
 const unusedApiClient: ApiClient = {
   call: () => Promise.reject(new Error('This test did not provide an API client.')),
+  file: () => Promise.reject(new Error('This test did not provide an API client.')),
 };
 
 /** Renders the real router, shell and providers over a fake server and a browser that never leaves. */

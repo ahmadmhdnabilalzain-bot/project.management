@@ -10,6 +10,7 @@ const ALLOWED = [
   'modules/platform/workflow/timer-sweeper.ts',
   'platform/documents/jobs/canonical-copy.consumer.ts',
   'platform/documents/jobs/document-render.consumer.ts',
+  'platform/documents/jobs/dxf-conversion.consumer.ts',
 ];
 const HELPER = 'platform/grants/system-writer.ts';
 
