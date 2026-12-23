@@ -42,6 +42,7 @@ A draft is private because the consultant's unfinished requirements are not for 
 2. **Issue** turns the draft into revision 1 (`basis = initial`) in one transaction, with a canonical hash.
 3. A later change is a new revision and needs a basis: an `addendum` of the tender, an accepted `variation`, an `accepted_equal`, or a `correction` with a reason. The first three carry the id of that record, checked through its owner's port. The client and the main contractor are notified, and the review page shows what changed between two revisions.
 4. A change never alters a submitted revision: the offer keeps the requirement revision pinned at its submit.
+5. Requirements are written from the design stage onwards. The stage gate matrix (section 2.3 of `tender.md`) needs a row for them: the consultant writes in every stage from design to construction, although contractors submit only from award.
 
 ### 2.3 How it joins the specification index and the baseline
 
