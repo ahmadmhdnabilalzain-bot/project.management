@@ -166,6 +166,29 @@ export class BlockerRepository extends BlockerProjectReads {
     return this.findOne(tx, projectId, visibility, eq(blockers.id, id));
   }
 
+  /** Where a blocker sits, for a company that sees it; `null` for one that does not. */
+  async placement(
+    tx: TenantTransaction,
+    projectId: string,
+    id: string,
+    reach: { readonly orgId: string; readonly oversees: boolean },
+  ): Promise<{ locationPath: string | null; discipline: string | null } | null> {
+    const [row] = await tx
+      .select({ locationId: blockers.locationId, discipline: blockers.discipline })
+      .from(blockers)
+      .where(
+        and(
+          eq(blockers.projectId, projectId),
+          eq(blockers.id, id),
+          partyReach(reach.orgId, reach.oversees),
+        ),
+      );
+    if (row === undefined) return null;
+    const locationPath =
+      row.locationId === null ? null : await this.locationPath(tx, projectId, row.locationId);
+    return { locationPath, discipline: row.discipline };
+  }
+
   /**
    * The caller's own earlier raise with this `clientId`. Not narrowed by `blocker:view`: a role
    * that may create and not view still has to get its own record back. It returns no content.

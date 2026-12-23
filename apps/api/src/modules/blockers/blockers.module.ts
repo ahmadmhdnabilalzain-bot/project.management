@@ -1,5 +1,7 @@
 import { Inject, Module, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
+import { AttachableRecordRegistry } from '../attachments/attachable-record-registry.js';
+import { AttachmentsModule } from '../attachments/attachments.module.js';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { Database } from '../../platform/database/database.js';
 import { systemClock } from '../../platform/events/clock.js';
@@ -12,6 +14,7 @@ import { ResponsibilityModule } from '../platform/responsibility/responsibility.
 import { ResponsibilityResolver } from '../platform/responsibility/responsibility.port.js';
 import { BlockerCommands } from './blocker.commands.js';
 import { BlockerController } from './blocker.controller.js';
+import { blockerFiles } from './blocker.files.js';
 import { BlockerLifecycleService } from './blocker.lifecycle.service.js';
 import { BlockerRepository } from './blocker.repository.js';
 import { setLocationLoader } from './blocker.resource.js';
@@ -24,7 +27,7 @@ import { Blockers, BlockerSources } from './blockers.port.js';
  * none touches the tables. Registered in `modules/registry.ts`.
  */
 @Module({
-  imports: [IdempotencyModule, ResponsibilityModule],
+  imports: [AttachmentsModule, IdempotencyModule, ResponsibilityModule],
   controllers: [BlockerController],
   providers: [
     { provide: BlockerRepository, useFactory: () => new BlockerRepository() },
@@ -100,9 +103,11 @@ export class BlockersModule implements OnModuleInit, OnModuleDestroy {
   constructor(
     @Inject(Database) private readonly database: Database,
     @Inject(BlockerRepository) private readonly repository: BlockerRepository,
+    @Inject(AttachableRecordRegistry) private readonly attachable: AttachableRecordRegistry,
   ) {}
 
   onModuleInit(): void {
+    this.attachable.register(blockerFiles(this.database, this.repository));
     setLocationLoader((tenantId, projectId, locationId) =>
       this.database.withScope({ tenantId, projectId }, (tx) =>
         this.repository.locationPath(tx, projectId, locationId),
