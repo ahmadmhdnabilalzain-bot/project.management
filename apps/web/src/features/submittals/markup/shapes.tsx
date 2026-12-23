@@ -63,7 +63,7 @@ function Lettering({
             padding: `${String(TEXT.paddingY)}px ${String(TEXT.paddingX)}px`,
             width: fitted,
           }}
-          className="box-border inline-block max-w-full border-solid bg-paper/60 font-medium break-words whitespace-pre-wrap"
+          className="box-border inline-block max-w-full border-solid bg-paper font-medium break-words whitespace-pre-wrap"
         >
           {text}
         </span>

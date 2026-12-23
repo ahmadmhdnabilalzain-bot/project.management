@@ -8,6 +8,7 @@ import {
   downloadAttachmentRoute,
   getSubmittalRoute,
   listAttachmentsRoute,
+  listMarkupLayersRoute,
   listReviewCommentsRoute,
   listSubmittalSignaturesRoute,
   listSubmittalsRoute,
@@ -23,6 +24,8 @@ import {
   type SubmittalSignature,
   type SubmittalDetail,
   type SubmittalWorkPackage,
+  type MarkupAnnotation,
+  type MarkupLayer,
 } from '@pm/contracts';
 import { vi } from 'vitest';
 import type { ApiClient, CallOptions } from '../api/client';
@@ -154,12 +157,34 @@ export function challenge(
   };
 }
 
+export const sealedLayer = (
+  fileId: string,
+  annotations: readonly MarkupAnnotation[],
+): NonNullable<FakeSubmittals['sealed']>[number] => ({
+  fileId,
+  layer: {
+    layerId: '0190c7a1-0000-7000-8000-00000000c001',
+    stepId: '0190c7a1-0000-7000-8000-00000000e001',
+    stepKey: 'consultant',
+    state: 'sealed',
+    mine: false,
+    organisationId: '0190c7a1-0000-7000-8000-00000000000b',
+    organisationName: 'Gulf Design',
+    colour: 'markup-2',
+    rowVersion: null,
+    savedAt: '2026-12-20T06:00:00.000Z',
+    document: { schema: 1, annotations: [...annotations] },
+  },
+});
+
 export interface FakeSubmittals {
   signing?: SignatureChallengeResponse;
   signatures?: readonly SubmittalSignature[];
   /** The company's unfinished markup on the open step; none unless given. */
   stepDrafts?: ReviewCommentsResponse['stepDrafts'];
   files?: readonly AttachmentResponse[];
+  /** Sealed markup, each entry on the file it names. */
+  sealed?: readonly { readonly fileId: string; readonly layer: MarkupLayer }[];
   records?: readonly SubmittalDetail[];
   /** Makes every change fail; reading still works. */
   refuseChanges?: Error;
@@ -234,7 +259,22 @@ export function fakeSubmittals(server: FakeSubmittals = {}) {
         return Promise.resolve({ status: 201, data: server.signing ?? challenge() });
       case listSubmittalSignaturesRoute.operationId:
         return ok({ data: server.signatures ?? [] });
+      case listMarkupLayersRoute.operationId: {
+        if (!server.sealed) return Promise.reject(new Error(`Not faked: ${route.operationId}`));
+        const fileId = options.params?.['fileId'] ?? '';
+        return ok({
+          fileId,
+          canvasFileId: fileId,
+          editable: false,
+          myDraftLayerId: null,
+          stepDrafts: null,
+          data: server.sealed.flatMap((entry) => (entry.fileId === fileId ? [entry.layer] : [])),
+        });
+      }
       case listReviewCommentsRoute.operationId:
+        if (server.sealed && !server.stepDrafts) {
+          return ok({ editable: false, stepDrafts: null, data: [] });
+        }
         return server.stepDrafts
           ? ok({ editable: true, stepDrafts: server.stepDrafts, data: [] })
           : Promise.reject(new Error(`Not faked: ${route.operationId}`));

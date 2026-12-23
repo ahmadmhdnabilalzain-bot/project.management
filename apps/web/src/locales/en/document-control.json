@@ -471,7 +471,10 @@
       "earlier": {
         "preparing": "Revision {{number}}: a document is being prepared.",
         "failed": "Revision {{number}}: a document could not be made."
-      }
+      },
+      "withMarks": "With the marks of the review",
+      "notInFile": "Not in the stamped file: {{what}}.",
+      "seeMarks": "See them on the sheet"
     },
     "onlyState": "Showing only: {{states}}",
     "everyState": "Show every state",
