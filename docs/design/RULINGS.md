@@ -769,3 +769,25 @@ These were sent in worker messages before the L-056 handover. They are recorded 
 ### Timers
 
 - A timer that needs a switched-off module steps back 15 minutes, without counting a try. It is neither given up nor in the way of others.
+
+## 31. Rulings from the seventeenth review round
+
+### Attendance devices
+
+- A device suspended as `lost`, `stolen` or `compromised` is never resumed. It is revoked and registered again. Its credential counts as in the wrong hands from the moment of the suspension.
+- Scans made while a device was suspended for a harmless reason stay valid after it is resumed, because they are evidence for pay. The person who suspended a device does not resume it.
+- A scan the platform refuses is kept with everything needed to turn it into an event later. Reaching the bound of a device is a metric, not only a log line.
+
+### Notices
+
+- A suspended company still gets notices in the app about records it may read. It loses the right to act, not the right to read.
+- A notice of a review step never carries the outcome, a comment, an amount or a name.
+
+### Hand-over and removal
+
+- After a hand-over the receiving company can do everything the originator could: run meetings and series, publish and issue drawings. A type of record moves only when it is on the list of types that may move.
+- A company with an open review step is not removed before the step is reassigned.
+
+### Links to files
+
+- A link that downloads or shows a file lives at most 60 seconds. A link for uploading may live longer, because a slow site connection needs time before it starts.

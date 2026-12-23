@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2026-12-23, 07:16 UTC. The leader is `session_01MHFn2pmJyvNikjPxyrMQCK`, on a new account. The audit (L-068) is read in full; its fixes run beside the interrupted work: see Active work. Everything you need is in the repository: this page, `docs/LEDGER.md` (L-001 to L-071), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §30), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9.
+**Last updated:** 2026-12-23, 07:16 UTC. The leader is `session_01MHFn2pmJyvNikjPxyrMQCK`, on a new account. The audit (L-068) is read in full; its fixes run beside the interrupted work: see Active work. Everything you need is in the repository: this page, `docs/LEDGER.md` (L-001 to L-071), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §31), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9.
 
 This page lets a fresh Claude account resume with no other context. It follows
 SBAR (Situation, Background, Assessment, Recommendation), the handoff format
@@ -300,7 +300,7 @@ No fault gives one company the data of another. The findings stay out of this re
 | `claude/fix-demo-data` | Data of the demo project, with checks by script | agent of the leader |
 | `claude/fix-traces-and-titles` | Names in traces, stop without a collector, Arabic titles | agent of the leader |
 | #369 `claude/p4-virus-scanner` | P-SCAN, the virus scanner | cloud, `session_01MHFn2rYmiM7zCUCndfmxBQ`, being built |
-| #356 `claude/fix-attendance-devices` | Attendance devices | built, migration `P-ATTDEV`; in review |
+| #356 `claude/fix-attendance-devices` | Attendance devices | **MERGE** at `0cb7e5a1`, migration `P-ATTDEV`; an agent of the leader adds the rulings of RULINGS §31, the leader reads only that. One conflict with 0066: keep a single import of `IdempotencyModule` |
 | #357 `claude/fix-numbering-and-calendar` | Number patterns, holidays | **MERGE** at `0d113696`, migration `P-CAL` waits for its number. Later: a test that `announced` survives a second entry of a holiday; design 02 §4.2 must no longer promise `{ZONE}` and `{LEVEL}` for drawings and submittals |
 | #351 `claude/fix-web-audit` | Web | corrected and read by the leader: **MERGE** on green at `7a48396a`. Later: a sign-in after an expired session always asks for the password, decided on the server |
 | #354 `claude/fix-guards-and-keys` | Money guard, person keys, logs | FIX, migration `P-CANARYFK`: the money guard refused ordinary site wording in brackets, and six smaller points; agent of the leader |
