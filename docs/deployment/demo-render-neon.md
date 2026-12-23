@@ -739,10 +739,10 @@ Prices as published on the vendors' pricing pages, in US dollars, accessed
 | `pm-demo-valkey` | Render Key Value `256mb` | 10 |
 | `pm-demo-session-valkey` | Render Key Value `256mb` | 10 |
 | Render workspace | Hobby (1 seat, 500 build minutes, 5 GB bandwidth included) | 0 |
-| **Render total** |  | **66** |
+| **Render total** | | **66** |
 | Neon | Free: 100 CU-hours, 1 GB storage per project, autosuspend after 5 minutes (cannot be turned off) | 0 |
 | Cloudflare R2 | free tier: 10 GB-month, 1 M Class A and 10 M Class B operations; egress free | 0 |
-| **Total with Neon Free** |  | **about 66** |
+| **Total with Neon Free** | | **about 66** |
 
 If Keycloak's database connections suffer from Neon Free's autosuspend, the paid
 Neon Launch plan is usage-based (compute 0.106 per CU-hour, storage 0.35 per

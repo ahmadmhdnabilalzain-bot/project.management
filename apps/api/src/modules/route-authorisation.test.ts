@@ -289,6 +289,7 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   // Drawings are design work: registering and every move, from the design stage.
   'DrawingController.create',
   'DrawingController.createRevision',
+  'DrawingController.issue',
   'DrawingController.publish',
   'DrawingController.share',
   'DrawingController.withdraw',

@@ -258,12 +258,13 @@ export async function activePartyTypes(
 }
 
 /**
- * The companies a record can be granted to: invited or active, with a login. A suspended company is
- * not one of them, so it never holds up a share or a publish.
+ * The companies a record can be granted to: with a login, and by default invited or active. A
+ * suspended company is not one of them, so it never holds up a share or a publish.
  */
 export async function companiesWithLogin(
   tx: TenantTransaction,
   projectId: string,
+  statuses: readonly ('invited' | 'active')[] = ['invited', 'active'],
 ): Promise<string[]> {
   const rows = await tx
     .selectDistinct({ orgId: participants.organisationId })
@@ -272,7 +273,7 @@ export async function companiesWithLogin(
       and(
         eq(participants.projectId, projectId),
         eq(participants.accessMode, 'user'),
-        sql`${participants.status} in ('invited', 'active')`,
+        inArray(participants.status, [...statuses]),
         sql`${participants.deletedAt} is null`,
       ),
     );

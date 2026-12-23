@@ -58,6 +58,11 @@ export const shareRequestSchema = z.strictObject({
   /** The companies that are to review it. */
   recipientOrgIds: z.array(z.uuid()).min(1).max(20),
 });
+export const issueRequestSchema = z.strictObject({
+  /** The companies that are to have the published revision. */
+  recipientOrgIds: z.array(z.uuid()).min(1).max(20),
+});
+export type IssueRequest = z.infer<typeof issueRequestSchema>;
 export const withdrawRequestSchema = z.strictObject({ reason: text(1000) });
 export const emptyRequestSchema = z.strictObject({}).optional();
 
@@ -137,3 +142,17 @@ export const withdrawRevisionRoute = moveRoute(
   'Withdraw a published revision',
   withdrawRequestSchema,
 );
+
+export const issueRevisionRoute = defineRoute({
+  operationId: 'issueDrawingRevision',
+  method: 'post',
+  path: `${BASE}/{drawingId}/revisions/{revisionId}/issue`,
+  summary: 'Give the published revision to companies that were not given it',
+  tags,
+  requestBody: issueRequestSchema,
+  responses: {
+    200: { description: 'The revision.', schema: drawingRevisionSchema },
+    404: hidden,
+    422: problem('Not the current published revision, or a company cannot be given it.'),
+  },
+});
