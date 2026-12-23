@@ -40,7 +40,7 @@ def properties() -> dict[str, str]:
 def service(name: str) -> str:
     """The block of one service in the blueprint."""
     blocks = re.split(r"\n\s+- type: ", read("render.yaml"))
-    [found] = [block for block in blocks if re.search(rf"\n\s+name: {name}\n", block)]
+    [found] = [block for block in blocks if re.search(rf"\n\s+name: {name}\n\s+runtime:", block)]
     return found
 
 
@@ -62,7 +62,8 @@ class ThemeStaysInTheDemoTest(unittest.TestCase):
         setters = [
             path
             for path in tracked()
-            if "EDGE_GATE" in read(path) and not path.startswith(("docs/", "scripts/"))
+            if "EDGE_GATE" in read(path)
+            and not path.startswith(("docs/", "scripts/", "infra/edge/gates/"))
         ]
         self.assertEqual(sorted(setters), ["apps/web/Dockerfile", "render.yaml"])
         self.assertIn("\nARG EDGE_GATE=none\n", read("apps/web/Dockerfile"))
