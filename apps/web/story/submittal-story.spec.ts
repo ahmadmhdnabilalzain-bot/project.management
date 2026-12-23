@@ -77,13 +77,10 @@ async function upload(page: Page, role: string, name: string, bytes: Buffer) {
     .locator('input[type="file"]')
     .setInputFiles({ name, mimeType: 'application/pdf', buffer: bytes });
   await page.getByRole('button', { name: 'Upload' }).click();
-  // Scanned, and ready for review.
-  await expect(page.getByRole('listitem').filter({ hasText: name })).toContainText(
-    'Passed the safety check',
-    {
-      timeout: 60_000,
-    },
-  );
+  // Scanned, and its review copy made.
+  await expect(page.getByRole('listitem').filter({ hasText: name })).toContainText('Ready', {
+    timeout: 60_000,
+  });
 }
 
 /** Sends the draft. The review copy of each PDF is made by the worker, which takes a moment. */
