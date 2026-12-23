@@ -1,4 +1,4 @@
-import { DEFAULT_REVIEW_LETTERS } from '../../../core/review-codes.js';
+import { DEFAULT_REVIEW_LETTERS, REVIEW_CODES } from '../../../core/review-codes.js';
 import { defineTemplate } from '../../../core/template.js';
 import type { DocumentLocale } from '../../../core/types.js';
 import { REVIEW_STAMP_MESSAGES } from './messages.js';
@@ -6,7 +6,8 @@ import { type ReviewStampModel, reviewStampSchema } from './schema.js';
 import { reviewStampCss, stampStripHeight } from './styles.js';
 
 const direction = { en: 'ltr', ar: 'rtl' } as const;
-const HASH_LINE = 32;
+/** The fingerprint in even lines that fit the column. */
+const HASH_LINES = /.{16}/g;
 
 /** An approval that leaves another open: a return or a rejection ends the round. */
 const isOpen = ({ outcome, chain }: ReviewStampModel): boolean =>
@@ -15,12 +16,19 @@ const awaitedBy = ({ chain }: ReviewStampModel): string => (chain.complete ? '' 
 
 function stripOf(data: ReviewStampModel, locale: DocumentLocale): number {
   const t = REVIEW_STAMP_MESSAGES[locale];
+  const { signature } = data;
   return stampStripHeight(data.page, {
-    label: t.labels[data.outcome],
     condition: isOpen(data) ? `${t.awaiting} ${awaitedBy(data)}` : t.conditions[data.outcome],
     organisation: data.organisation,
     reviewer: `${data.reviewerName} · ${data.reviewerPosition}`,
     reference: `${t.reference} ${data.reference}`,
+    statement:
+      signature === undefined
+        ? t.unsigned
+        : `${t.signed.by} ${signature.signerName}, ${signature.signerPosition}, ` +
+          `00 September 0000 00:00 ${t.timeZone}. ` +
+          `${t.signed.kept} ${t.signed.code} ${signature.reference}`,
+    disclaimer: t.disclaimer,
     sealed: data.seal !== undefined,
   });
 }
@@ -70,39 +78,51 @@ export const reviewStampV1 = defineTemplate({
         <body>
           <div className="strip">
             <div className="stamp">
+              <div className="head">
+                <p className="title">{t.title}</p>
+                <p className="organisation">
+                  <bdi>{data.organisation}</bdi>
+                </p>
+              </div>
               <div className="frame">
-                <div className="verdict">
-                  <p className="letter">
-                    <bdi dir="ltr">{DEFAULT_REVIEW_LETTERS[outcome]}</bdi>
-                  </p>
-                  <div>
-                    <p className="label">{t.labels[outcome]}</p>
-                    <p className="condition">
-                      {isOpen(data) ? (
-                        <>
-                          {t.awaiting} <bdi>{awaitedBy(data)}</bdi>
-                        </>
-                      ) : (
-                        t.conditions[outcome]
-                      )}
-                    </p>
-                  </div>
+                <div className="codes">
+                  {REVIEW_CODES.map((code) => (
+                    <div key={code} className={code === outcome ? 'code chosen' : 'code'}>
+                      <p className="letter">
+                        <bdi dir="ltr">{DEFAULT_REVIEW_LETTERS[code]}</bdi>
+                      </p>
+                      <p className="label">{t.labels[code]}</p>
+                    </div>
+                  ))}
                 </div>
                 <div className="by">
-                  <div>
-                    <p className="caption">{t.reviewedBy}</p>
-                    <p className="organisation">
-                      <bdi>{data.organisation}</bdi>
-                    </p>
-                    <p>
-                      <bdi>{data.reviewerName}</bdi> · <bdi>{data.reviewerPosition}</bdi>
-                    </p>
-                    <p>
-                      {format.date(data.reviewedOn)} · <bdi dir="ltr">{data.reviewedAt}</bdi>{' '}
-                      {t.timeZone}
-                    </p>
+                  <p className="condition">
+                    {isOpen(data) ? (
+                      <>
+                        {t.awaiting} <bdi>{awaitedBy(data)}</bdi>
+                      </>
+                    ) : (
+                      t.conditions[outcome]
+                    )}
+                  </p>
+                  <div className="who">
+                    <div>
+                      <p className="caption">{t.reviewedBy}</p>
+                      <p className="name">
+                        <bdi>{data.reviewerName}</bdi>
+                      </p>
+                      <p>
+                        <bdi>{data.reviewerPosition}</bdi>
+                      </p>
+                      <p>
+                        {format.date(data.reviewedOn)} · <bdi dir="ltr">{data.reviewedAt}</bdi>{' '}
+                        {t.timeZone}
+                      </p>
+                    </div>
+                    {data.seal === undefined ? null : (
+                      <img className="seal" src="seal.png" alt="" />
+                    )}
                   </div>
-                  {data.seal === undefined ? null : <img className="seal" src="seal.png" alt="" />}
                 </div>
                 <div className="about">
                   <p className="record">
@@ -112,14 +132,28 @@ export const reviewStampV1 = defineTemplate({
                     {t.revision} <bdi dir="ltr">{data.revision}</bdi>
                   </p>
                   <p className="caption">{t.fingerprint}</p>
-                  <p className="digits" dir="ltr">
-                    {data.sourceSha256.slice(0, HASH_LINE)}
-                  </p>
-                  <p className="digits" dir="ltr">
-                    {data.sourceSha256.slice(HASH_LINE)}
-                  </p>
-                  <p className="unsigned">{t.unsigned}</p>
+                  {data.sourceSha256.match(HASH_LINES)?.map((part, index) => (
+                    <p key={index} className="digits" dir="ltr">
+                      {part}
+                    </p>
+                  ))}
                 </div>
+              </div>
+              <div className="foot">
+                <p className={data.signature === undefined ? 'unsigned' : 'signed'}>
+                  {data.signature === undefined ? (
+                    t.unsigned
+                  ) : (
+                    <>
+                      {t.signed.by} <bdi>{data.signature.signerName}</bdi>,{' '}
+                      <bdi>{data.signature.signerPosition}</bdi>,{' '}
+                      {format.date(data.signature.signedOn)}{' '}
+                      <bdi dir="ltr">{data.signature.signedAt}</bdi> {t.timeZone}. {t.signed.kept}{' '}
+                      {t.signed.code} <bdi dir="ltr">{data.signature.reference}</bdi>
+                    </>
+                  )}
+                </p>
+                <p className="caption">{t.disclaimer}</p>
               </div>
             </div>
           </div>

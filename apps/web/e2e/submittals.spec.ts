@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { ISSUED, sheetPdf } from './drawing-data';
+import type { SubmittalDetail } from '@pm/contracts';
 import { FILES, submittals } from './submittal-data';
 import { fakeServer, outsideTheViewport, PROJECT, seriousViolations } from './support';
 
@@ -22,8 +23,7 @@ test.beforeAll(async ({ browser }) => {
   sheet = await sheetPdf(browser, ISSUED);
 });
 
-async function serveSubmittals(page: Page, language: 'en' | 'ar') {
-  const records = submittals(language);
+async function serveSubmittals(page: Page, language: 'en' | 'ar', records = submittals(language)) {
   // The waits and due dates are counted from today, so today stands still for the pictures.
   await page.clock.setFixedTime('2026-12-23T06:00:00.000Z');
   await fakeServer(page, {
@@ -227,4 +227,84 @@ for (const language of ['en', 'ar'] as const) {
       });
     }
   }
+}
+
+/** One submittal with the consultant under a review date, and one sent back with a date. */
+function dated(language: 'en' | 'ar'): readonly SubmittalDetail[] {
+  const byRef = (ref: string) => {
+    const found = submittals(language).find((record) => record.ref === ref);
+    if (!found) throw new Error(`The data holds ${ref}.`);
+    return found;
+  };
+  const waiting = byRef('MT-SHD-AR-021');
+  const reviewDueOn = '2026-12-28';
+  const resubmissionDueOn = '2027-01-04';
+  const sheet: SubmittalDetail = {
+    ...waiting,
+    reviewDueOn,
+    // One date: the step is due at the end of the day the record names.
+    reviewSteps: waiting.reviewSteps.map((step) =>
+      step.status === 'open' ? { ...step, dueAt: `${reviewDueOn}T19:59:59.000Z` } : step,
+    ),
+    revisions: waiting.revisions.map((revision) => ({ ...revision, reviewDueOn })),
+  };
+  const tile = byRef('MT-MAS-AR-014');
+  const back = { state: 'returned', outcome: 'revise_and_resubmit', outcomeCode: 'C' } as const;
+  const returned: SubmittalDetail = {
+    ...tile,
+    ...back,
+    resubmissionDueOn,
+    // What was sent has a file, as everything sent does.
+    revisionId: waiting.revisionId,
+    files: waiting.files,
+    reviewSteps: tile.reviewSteps.map((step) => ({
+      ...step,
+      status: 'decided',
+      outcome: step.outcome ?? back.outcome,
+      outcomeCode: step.outcomeCode ?? back.outcomeCode,
+      decidedAt: step.decidedAt ?? '2026-12-22T06:00:00.000Z',
+      choices: [],
+    })),
+    revisions: tile.revisions.map((revision) =>
+      revision.id === tile.revisionId
+        ? { ...revision, ...back, id: waiting.revisionId, resubmissionDueOn }
+        : revision,
+    ),
+  };
+  return [sheet, returned];
+}
+
+const DATES = {
+  en: { card: 'Dates', due: '28 Dec 2026', again: '4 Jan 2027' },
+  ar: { card: 'التواريخ', due: '28 ديسمبر 2026', again: '4 يناير 2027' },
+} as const;
+
+for (const language of ['en', 'ar'] as const) {
+  test.describe(`${language}, the two dates of a submittal`, () => {
+    test.use({ viewport: { width: 1440, height: 900 }, locale: language, deviceScaleFactor: 2 });
+
+    test('stand on the register and on the record', async ({ page }) => {
+      const records = dated(language);
+      const words = DATES[language];
+      await serveSubmittals(page, language, records);
+      await page.route(
+        (url) => url.pathname.endsWith('/signatures'),
+        (route) => route.fulfill({ json: { data: [] } }),
+      );
+      await page.goto(`${register}?view=all`);
+      const table = page.getByRole('table');
+      await expect(table).toContainText(words.due);
+      await expect(table).toContainText(words.again);
+      await expectSound(page);
+      await picture(page, `dates-register-${language}`);
+
+      for (const [index, date] of [words.due, words.again].entries()) {
+        await page.goto(`${register}/${records[index]?.id ?? ''}`);
+        await expect(page.getByRole('region', { name: words.card })).toContainText(date);
+        await sheetDrawn(page, 'desktop');
+        await expectSound(page);
+        await picture(page, `dates-record-${index === 0 ? 'review' : 'again'}-${language}`);
+      }
+    });
+  });
 }

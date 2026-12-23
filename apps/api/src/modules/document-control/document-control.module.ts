@@ -45,7 +45,8 @@ import { approvedSubmittalBehind } from './submittals/drawing-approval.js';
 import { DrawingService } from './register/drawing.service.js';
 import { CursorSigner } from '../../platform/http/cursor/signed-cursor.js';
 import { submittalRevisionFiles } from './submittals/submittal-attachments.js';
-import { signableSubmittal } from './submittals/submittal-signable.js';
+import { submittalDays } from './submittals/submittal-days.js';
+import { signableSubmittalWith } from './submittals/submittal-signable.js';
 import { SubmittalDraftService } from './submittals/submittal-draft.service.js';
 import { SubmittalFileRepository } from './submittals/submittal-file.repository.js';
 import { SubmittalFileService } from './submittals/submittal-file.service.js';
@@ -200,11 +201,12 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
     },
     {
       provide: SubmittalWorkflow,
-      inject: [RecordGrantService, SubmittalReviewersRepository, Outbox],
+      inject: [RecordGrantService, SubmittalReviewersRepository, Outbox, CLOCK],
       useFactory: (
         grants: RecordGrantService,
         reviewers: SubmittalReviewersRepository,
         outbox: Outbox,
+        clock: Clock,
       ) => {
         const reviews = new SubmittalReviewRepository();
         return new SubmittalWorkflow(
@@ -212,6 +214,8 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
           reviewers,
           reviews,
           new SubmittalReviewSheets(outbox, reviews),
+          undefined,
+          submittalDays(clock),
         );
       },
     },
@@ -382,6 +386,7 @@ export class DocumentControlModule implements OnModuleInit, OnModuleDestroy {
     @Inject(WorkflowRegistry) private readonly workflows: WorkflowRegistry,
     @Inject(SubmittalWorkflow) private readonly submittalWorkflow: SubmittalWorkflow,
     @Inject(SignableRecords) private readonly signable: SignableRecords,
+    @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
   onModuleInit(): void {
@@ -389,7 +394,7 @@ export class DocumentControlModule implements OnModuleInit, OnModuleDestroy {
     this.attachable.register(drawingRevisionAttachments(this.database));
     this.attachable.register(submittalRevisionFiles(this.database));
     this.workflows.register(submittalRegistration(this.submittalWorkflow));
-    this.signable.register(signableSubmittal);
+    this.signable.register(signableSubmittalWith(submittalDays(this.clock)));
   }
 
   onModuleDestroy(): void {

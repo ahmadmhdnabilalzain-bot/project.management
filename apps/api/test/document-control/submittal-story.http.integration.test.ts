@@ -426,6 +426,7 @@ async function theDocumentsAreMadeAndReachTheContractor(id: string) {
   });
   // No claim of a signature, and nothing about going ahead with a returned record.
   expect(stamp?.indexHtml).toContain('Not an electronic signature');
+  expect(stamp?.indexHtml).not.toContain('Signed electronically');
   expect(stamp?.indexHtml).toContain('Work and ordering must not proceed.');
 
   const ids = [sheet?.file?.attachmentId, stamped?.file?.attachmentId] as string[];

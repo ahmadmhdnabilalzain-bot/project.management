@@ -203,9 +203,10 @@ alone the `pm_auditor` login, which reads the audit log and writes nothing.
 The worker makes them (consumer `documents.render`) while the `document-control` module is on.
 
 - It needs the render instance: `RENDERER_URL`, `RENDERER_USERNAME` and `RENDERER_PASSWORD`, all
-  three or none. Without them the worker starts, logs `RENDERER_NOT_CONFIGURED`, and jobs stay
-  `queued`. Locally: `make dev-up`, then `http://localhost:3001` with the development login of
-  `infra/renderer/compose.yaml`. **The Helm chart does not ship a renderer yet.**
+  three or none. The production worker does not start without them while the module is on;
+  elsewhere it starts, logs `RENDERER_NOT_CONFIGURED`, and jobs stay `queued`. The Helm chart runs
+  one ([renderer](renderer.md)). Locally: `make dev-up`, then `http://localhost:3001` with the
+  development login of `infra/renderer/compose.yaml`.
 - It files the PDF with the document jobs' storage identity (below). A stamped drawing also needs
   `qpdf` and the memory of the compositor, as a canonical copy does; the two run one at a time.
 - A job's state is in `grt_document_render_jobs`: `failure_code`, and for a content error
