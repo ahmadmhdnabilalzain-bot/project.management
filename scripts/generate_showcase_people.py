@@ -179,10 +179,12 @@ def expiry(rng: random.Random, state: str) -> int:
 
 
 def attendance(rng: random.Random, start_day: int, blocked_from: int | None) -> str:
-    """One letter for each of the last 30 days, oldest first: P present, L late, A absent,
-    X blocked at the gate, "-" not yet on the project. The screen shows Sundays as the weekly off."""
+    """One letter for each of the last 30 site days (Monday to Saturday), oldest first: P present,
+    L late, A absent, X blocked at the gate, "-" not yet on the project. The other days are
+    calendar days from today, and six site days make a week of seven."""
     letters = []
-    for day in range(-(DAYS - 1), 1):
+    for site_day in range(-(DAYS - 1), 1):
+        day = round(site_day * 7 / 6)
         if day < start_day:
             letters.append("-")
         elif blocked_from is not None and day > blocked_from:
@@ -384,7 +386,7 @@ def main() -> int:
         "# Each *_day field is whole days from the clone day. In a worker row the fields eid, passport, visa,",
         "# permit (labour card), medical, insurance, induction_valid, certificate, height (work at height)",
         "# and access (access card) are the expiry days of those documents; a number is 999-<kind>-<id>.",
-        "# attendance: one letter for each of the last 30 days, oldest first (P present, L late, A absent,",
+        "# attendance: one letter for each of the last 30 site days, oldest first (P present, L late, A absent,",
         "# X blocked at the gate, - not yet on the project).",
         "provisional_showcase_people:",
         "  camps:",
@@ -438,7 +440,7 @@ def main() -> int:
     sessions = [
         ("trn-001", "Site safety induction refresher", "تنشيط التعريف بسلامة الموقع", -21, "pos-gc-hse", everyone, 24),
         ("trn-002", "Work at height and harness inspection", "العمل على ارتفاع وفحص حزام الأمان", -12, "pos-gc-hse", high_trades, 18),
-        ("trn-003", "Heat stress and the midday break", "الإجهاد الحراري وراحة منتصف النهار", -5, "pos-gc-hse", everyone, 30),
+        ("trn-003", "Strong wind and when lifting stops", "الرياح القوية ومتى يتوقف الرفع", -5, "pos-gc-hse", everyone, 30),
         ("trn-004", "Lifting operations toolbox talk", "حديث السلامة لعمليات الرفع", -2, "pos-gc-cm", high_trades, 12),
         ("trn-005", "Fire watch for hot works", "مراقبة الحريق في الأعمال الساخنة", 4, "pos-mep-hse", everyone, 15),
         ("trn-006", "First aid refresher", "تنشيط الإسعافات الأولية", 11, "pos-gc-hse", sorted(first_aiders), 12),

@@ -1,10 +1,10 @@
 [
   {
     "id": "pos-bluewren-plumbing-pm",
-    "nationality": "PH",
-    "startDay": -289,
-    "inductionDay": -289,
-    "attendance": "PPPPPPPPPPPPPPPPLPPPAPPPAPPPAP",
+    "nationality": "LB",
+    "startDay": -242,
+    "inductionDay": -242,
+    "attendance": "PPPPPPPPPAPPPPPPPPPPPPPPPPPPPP",
     "documents": [
       {
         "type": "P-PASSPORT",
@@ -41,9 +41,9 @@
   {
     "id": "pos-bluewren-plumbing-foreman",
     "nationality": "IN",
-    "startDay": -173,
-    "inductionDay": -173,
-    "attendance": "PPPLPPPPPPPPPPPPPPPPPPPPPPPPPP",
+    "startDay": -75,
+    "inductionDay": -75,
+    "attendance": "PPPAPPPPPPPPPPPPPPPPPPPPPPPPPP",
     "documents": [
       {
         "type": "P-PASSPORT",

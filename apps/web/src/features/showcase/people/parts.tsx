@@ -1,6 +1,8 @@
 /** Small parts that several people pages share. */
 import type { ReactNode } from 'react';
+import { asDate, uaeToday } from '../seed';
 import { StatusPill } from '../ui';
+import { siteDaysUpTo } from './calendar';
 import type { DocumentState } from './model';
 import { STATE_TONE } from './use-people';
 import { useWords } from './words';
@@ -34,9 +36,10 @@ const CELL = {
 } as const;
 const isLetter = (value: string): value is keyof typeof LETTERS => value in LETTERS;
 
-/** One person's last thirty days: a letter in each cell, and the totals in words. */
+/** One person's last thirty site days: a letter in each cell, and the totals in words. */
 export function AttendanceStrip({ attendance }: { readonly attendance: string }) {
-  const { t, number } = useWords();
+  const { t, number, format } = useWords();
+  const dates = siteDaysUpTo(uaeToday(), attendance.length);
   const days = Array.from(attendance);
   const count = (letter: string) => number(days.filter((day) => day === letter).length);
   const totals = t('attendance.totals', {
@@ -55,7 +58,7 @@ export function AttendanceStrip({ attendance }: { readonly attendance: string })
             // A day's position in the string is its identity.
             <li
               key={index}
-              title={label}
+              title={`${format.date(asDate(dates[index] ?? uaeToday()))}: ${label}`}
               className={`flex size-7 items-center justify-center rounded-control border text-xs font-medium ${
                 isLetter(day) ? CELL[day] : 'border-divider text-text-muted'
               }`}

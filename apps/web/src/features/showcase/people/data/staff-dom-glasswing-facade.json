@@ -2,9 +2,9 @@
   {
     "id": "pos-glasswing-facade-pm",
     "nationality": "IN",
-    "startDay": -358,
-    "inductionDay": -358,
-    "attendance": "PPPPPPPLAPPPPPPPAPPPPPPPPPPPPP",
+    "startDay": -233,
+    "inductionDay": -233,
+    "attendance": "PPPPPPPPPPPPPPLPPPPPPPPPPPPAPP",
     "documents": [
       {
         "type": "P-PASSPORT",
@@ -40,10 +40,10 @@
   },
   {
     "id": "pos-glasswing-facade-foreman",
-    "nationality": "IN",
-    "startDay": -221,
-    "inductionDay": -221,
-    "attendance": "PPLPPPPAPPPPPPPPPPPPAPPPPPLPPL",
+    "nationality": "EG",
+    "startDay": -329,
+    "inductionDay": -329,
+    "attendance": "PPPPAPPPLAPPPPAPPPPPPPPLPPPPPP",
     "documents": [
       {
         "type": "P-PASSPORT",

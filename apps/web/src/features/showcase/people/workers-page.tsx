@@ -40,8 +40,8 @@ export function WorkersPage({ recordId }: PageProps) {
             label: t('person.supervisor'),
             value: supervisor ? pick(supervisor.name, supervisor.nameAr) : '—',
           },
-          { label: t('person.start'), value: day(worker.startDay) },
-          { label: t('person.induction'), value: day(worker.inductionDay) },
+          { label: t('person.start'), value: day(worker.startDay, 'site') },
+          { label: t('person.induction'), value: day(worker.inductionDay, 'site') },
           {
             label: t('person.gate'),
             value: isBlockedAtGate(worker.documents) ? (
@@ -69,7 +69,7 @@ export function WorkersPage({ recordId }: PageProps) {
                   header: t('person.training'),
                   cell: (row) => pick(row.title, row.title_ar),
                 },
-                { key: 'day', header: t('common.date'), cell: (row) => day(row.day) },
+                { key: 'day', header: t('common.date'), cell: (row) => day(row.day, 'site') },
               ]}
             />
           </Section>

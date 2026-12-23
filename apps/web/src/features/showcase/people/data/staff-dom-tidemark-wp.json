@@ -1,10 +1,10 @@
 [
   {
     "id": "pos-tidemark-wp-pm",
-    "nationality": "IN",
-    "startDay": -358,
-    "inductionDay": -358,
-    "attendance": "PPPPPPLPPPPPPPPPPPPPPPPPPPPPPP",
+    "nationality": "PH",
+    "startDay": -221,
+    "inductionDay": -221,
+    "attendance": "PPPPPPPPPPPPPPPPPPLPPPPPPPPPPP",
     "documents": [
       {
         "type": "P-PASSPORT",
@@ -40,10 +40,10 @@
   },
   {
     "id": "pos-tidemark-wp-foreman",
-    "nationality": "IN",
-    "startDay": -100,
-    "inductionDay": -100,
-    "attendance": "PPPPPPPPPPLPPPPPPALPPPPPAPPPPP",
+    "nationality": "JO",
+    "startDay": -171,
+    "inductionDay": -171,
+    "attendance": "PPPPPPPPPPPPPAPPPPLLPPPPPPPPPP",
     "documents": [
       {
         "type": "P-PASSPORT",
