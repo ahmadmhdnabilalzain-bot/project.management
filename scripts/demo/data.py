@@ -98,7 +98,7 @@ ANSWERS = {
 INTENTS = {
     "approved": "approve_record",
     "approved_with_comments": "approve_record",
-    "revise_and_resubmit": "reject_record",
+    "revise_and_resubmit": "return_record",
     "rejected": "reject_record",
 }
 # The answer's words when the record carries none of its own (`comment`).
@@ -178,7 +178,8 @@ def plan(seed: dict, manifest: list[dict]) -> tuple[list[dict], list[dict], list
         newest = revisions[-1]
         # The contractor's side shares its drawings; only an approval publishes a shop drawing.
         mine = not newest["owner_company"].startswith(("gc-", "mep-", "nsc-", "dom-", "sup-tide"))
-        kind = newest.get("drawing_type")
+        # Only a consultant registers design drawings: the contractor's side enters shop drawings.
+        kind = newest.get("drawing_type") if mine else "shop_drawing"
         # A shop drawing is published only after its approval, whoever owns it.
         publish = mine and kind != "shop_drawing" and newest["status"] in ("published", "archived")
         drawings.append({
@@ -186,7 +187,7 @@ def plan(seed: dict, manifest: list[dict]) -> tuple[list[dict], list[dict], list
             "title_ar": newest.get("title_ar") or ARABIC.get(newest["title"]),
             "who": "consultant" if mine else "contractor",
             "discipline": number.split("-", 1)[0], "publish": publish,
-            "type": kind or ("shop_drawing" if not mine else "ifc" if publish else "detailed_design"),
+            "type": kind or ("ifc" if publish else "detailed_design"),
         })  # fmt: skip
 
     submittals = []

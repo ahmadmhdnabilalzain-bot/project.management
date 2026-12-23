@@ -70,7 +70,7 @@ Before the meeting, on a laptop with Docker (Linux, or Docker Desktop with host 
 
 ```bash
 python3 scripts/story/run.py up --demo    # some minutes the first time
-python3 scripts/demo/data.py              # one to two minutes
+python3 scripts/demo/data.py              # about five minutes
 ```
 
 It is at `https://127.0.0.1:10443` with the same people and the same data. The password of all

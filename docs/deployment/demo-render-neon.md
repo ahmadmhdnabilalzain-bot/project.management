@@ -737,11 +737,12 @@ lists it without loading, and names what the product cannot take (specifications
 statements, a record without a sheet). It shows each record with the time spent and the time
 left, and can be stopped and run again.
 
-**How long.** Measured on the laptop stack: 8 drawings, 15 submittals and 4 meeting series in
-about 70 seconds, so some 4 seconds for a submittal, most of it waiting for the review copy. Over
-the internet allow two to three times that. For much larger files of records two limits decide:
-the worker makes one review copy at a time, and a person may sign ten times a minute, after which
-the program waits as the server asks.
+**How long.** Measured on the laptop stack: 43 drawings, 62 submittals and 4 meeting series in
+about four and a half minutes (some 4 seconds for a submittal, most of it waiting for its review
+copy); a later run that finds everything there takes 10 seconds. Over the internet allow 10 to 15
+minutes (an estimate, not measured). What limits it: the worker makes one review copy at a time,
+and a person may sign ten times a minute, after which the program waits as the server asks. No
+virus scanner runs in the demo.
 
 The answered submittals carry real signatures. Meetings start in the coming days, because the
 product starts no series in the past. All names are invented.

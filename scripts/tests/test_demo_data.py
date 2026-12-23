@@ -59,6 +59,19 @@ class DemoDataTest(unittest.TestCase):
         listed = ids.split("const COMPANIES = [", 1)[1].split("]", 1)[0]
         self.assertEqual(tuple(re.findall(r"'([a-z-]+)'", listed)), data.COMPANIES)
 
+    def test_the_contractor_side_enters_shop_drawings_only_and_publishes_none(self) -> None:
+        drawings, _, _ = data.read_plan()
+        for row in drawings:
+            if row["who"] == "contractor":
+                self.assertEqual((row["type"], row["publish"]), ("shop_drawing", False), row["number"])
+
+    def test_each_answer_is_signed_with_the_intent_the_product_asks_for(self) -> None:
+        product = (
+            ROOT / "apps/api/src/modules/document-control/submittals/submittal-signable.ts"
+        ).read_text(encoding="utf-8")
+        for outcome, intent in data.INTENTS.items():
+            self.assertRegex(product, rf"{outcome}: \['{intent}'", outcome)
+
     def test_a_second_record_of_the_same_title_is_not_taken_for_the_first(self) -> None:
         records = [
             {"titleEn": "A", "ref": "DR-0002"},
