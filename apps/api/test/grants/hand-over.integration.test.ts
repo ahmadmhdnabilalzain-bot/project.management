@@ -13,8 +13,15 @@ import { SAMPLE_RECORD_TYPE, SAMPLE_TABLE } from './sample-grt-table.js';
 let fixture: GrantsFixture;
 const USER = { userId: IDS.user };
 
+/** Puts the sample type of these tests on the list the database moves, or takes it off. */
+const allowSample = (allowed: boolean) =>
+  admin(`create or replace function pm_grants.hand_over_types() returns text[]
+    language sql immutable set search_path = pg_catalog, pg_temp
+    as $$ select array[${allowed ? `'${SAMPLE_RECORD_TYPE}'` : `'meeting'`}]::text[] $$`);
+
 beforeAll(async () => {
   fixture = await startGrantsFixture({ poolMax: 4 });
+  await allowSample(true);
   // The developer hosts. The mark is set when a participation is created and never changes.
   await admin(`delete from participants where organisation_id = $1`, [IDS.client]);
   await admin(
@@ -202,6 +209,25 @@ describe('handing over', () => {
     await expect(handOver(IDS.client, from, IDS.contractor)).rejects.toMatchObject({
       reason: 'HAND_OVER_NOT_ALLOWED',
     });
+  });
+});
+
+describe('a record type that is not on the list', () => {
+  it('stops the whole hand-over, leaving every grant as it was', async () => {
+    await fresh();
+    const note = await noteOf(IDS.consultant);
+    await setStatus(IDS.consultant, 'suspended');
+    await allowSample(false);
+    try {
+      await expect(handOver(IDS.client, IDS.consultant, IDS.contractor)).rejects.toMatchObject({
+        reason: 'TYPE_NOT_HANDED_OVER',
+      });
+      await expect(grantHelpers(fixture).grantRows(note)).resolves.toEqual([
+        `${IDS.consultant}:originator`,
+      ]);
+    } finally {
+      await allowSample(true);
+    }
   });
 });
 

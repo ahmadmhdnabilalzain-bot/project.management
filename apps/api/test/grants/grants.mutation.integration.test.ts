@@ -215,6 +215,13 @@ const HAND_OVER_FN = 'pm_grants.hand_over_records(uuid, uuid)';
 const REQUIRE_HOST_FN = 'pm_grants.require_host()';
 
 describe('mutating the hand-over', () => {
+  // The sample type of these tests is not on the list of the schema.
+  beforeAll(async () => {
+    await fixture.postgres.adminPool.query(`create or replace function pm_grants.hand_over_types()
+      returns text[] language sql immutable set search_path = pg_catalog, pg_temp
+      as $$ select array['${SAMPLE_RECORD_TYPE}']::text[] $$`);
+  });
+
   // Nobody of the fixture hosts, so every caller is one that is not the host.
   const move = (caller: string) =>
     fixture.asParty(caller, (tx) =>

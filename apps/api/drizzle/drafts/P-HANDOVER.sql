@@ -19,10 +19,11 @@
 -- private to the company that holds the workers.
 --
 -- Errors: GR019 the caller is not the active host of the project; GR020 the receiving company may not
--- receive records; GR021 the company cannot hand over (it is the host, or it is not suspended).
+-- receive records; GR021 the company cannot hand over (it is the host, or it is not suspended);
+-- GR022 it holds a record type that is not on the list of types a hand-over moves.
 --
 -- Rollback: DROP FUNCTION pm_grants.hand_over_records(uuid, uuid), records_held_alone(uuid),
--- held_alone(uuid), require_host(); REVOKE SELECT (is_host) ON participants FROM pm_grant_definer.
+-- hand_over_types(), held_alone(uuid), require_host(), public.workflow_open_steps_of(uuid); REVOKE SELECT (is_host) ON participants FROM pm_grant_definer.
 -- A hand-over already made stays: it is ordinary grant rows. The audit log keeps hashes only, so it
 -- proves a hand-over and its counts to whoever holds them and does not list the records; restore
 -- the pre-migration backup to undo one.
@@ -72,6 +73,14 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
 				)
 		)
 $$;--> statement-breakpoint
+-- The record types a hand-over may move. Every type that uses grants is classified here or in
+-- test/grants/hand-over-types.integration.test.ts, which fails on a new one. A type the client side
+-- or a consultant must not see (payment claims, subcontractor money) gets a guard of its own on
+-- record_party_grant, as attendance has (0063), before it is listed.
+CREATE FUNCTION "pm_grants"."hand_over_types"() RETURNS text[]
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$
+	SELECT ARRAY['attendance_event', 'drawing_revision', 'meeting', 'meeting_series', 'submittal', 'submittal_revision']::text[]
+$$;--> statement-breakpoint
 CREATE FUNCTION "pm_grants"."records_held_alone"(p_org_id uuid)
 RETURNS TABLE(record_type text, records bigint)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
@@ -120,6 +129,13 @@ BEGIN
 	) THEN
 		RAISE EXCEPTION 'hand_over_records: the receiver is not the host or an active main contractor' USING ERRCODE = 'GR020';
 	END IF;
+	IF EXISTS (
+		SELECT 1 FROM
+		pm_grants.held_alone(p_from_org_id) h
+		WHERE h.record_type <> ALL (pm_grants.hand_over_types())
+	) THEN
+		RAISE EXCEPTION 'hand_over_records: the company holds a record type that is not handed over' USING ERRCODE = 'GR022';
+	END IF;
 	-- Counted first: once the receiver is an originator nothing is held alone.
 	RETURN QUERY SELECT h.record_type, count(*) FROM
 		pm_grants.held_alone(p_from_org_id) h
@@ -139,6 +155,7 @@ END;
 $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION "pm_grants"."require_host"() FROM PUBLIC;--> statement-breakpoint
 REVOKE ALL ON FUNCTION "pm_grants"."held_alone"(uuid) FROM PUBLIC;--> statement-breakpoint
+REVOKE ALL ON FUNCTION "pm_grants"."hand_over_types"() FROM PUBLIC;--> statement-breakpoint
 REVOKE ALL ON FUNCTION "pm_grants"."records_held_alone"(uuid) FROM PUBLIC;--> statement-breakpoint
 REVOKE ALL ON FUNCTION "pm_grants"."hand_over_records"(uuid, uuid) FROM PUBLIC;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION "pm_grants"."records_held_alone"(uuid) TO "pm_app", "pm_migrator";--> statement-breakpoint

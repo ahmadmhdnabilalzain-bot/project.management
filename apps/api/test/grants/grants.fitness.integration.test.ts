@@ -62,6 +62,7 @@ describe('the real schema, before any GRT table exists', () => {
       grt_require_originator: false,
       // The host's two; their helpers are reachable from them alone.
       hand_over_records: true,
+      hand_over_types: false,
       held_alone: false,
       records_held_alone: true,
       require_host: false,
