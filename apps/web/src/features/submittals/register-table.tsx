@@ -63,8 +63,23 @@ export function RegisterTable({ projectId, rows, isLoading, empty, footer }: Res
     const wait = waitingOf(row, now);
     return (
       wait && (
-        <span className="block text-sm whitespace-nowrap text-text-muted">
+        <span className="text-sm whitespace-nowrap text-text-muted max-md:block">
           {t('submittals.since', { date: format.date(new Date(wait.since)) })}
+        </span>
+      )
+    );
+  };
+
+  // In a row, how long is enough; the date it began is on the record and in the tooltip.
+  const days = (row: SubmittalResponse) => {
+    const wait = waitingOf(row, now);
+    return (
+      wait && (
+        <span
+          className="text-sm text-text-muted"
+          title={t('submittals.since', { date: format.date(new Date(wait.since)) })}
+        >
+          {t('submittals.days', { count: wait.days })}
         </span>
       )
     );
@@ -113,11 +128,31 @@ export function RegisterTable({ projectId, rows, isLoading, empty, footer }: Res
     {
       key: 'title',
       header: t('submittals.column.title'),
-      cell: (row) => <bdi className="block min-w-48">{title(row)}</bdi>,
+      // One line a title; the rest of it shows on hover, and on focus it wraps.
+      cell: (row) => (
+        <>
+          <bdi
+            tabIndex={0}
+            title={title(row)}
+            className="block max-w-72 min-w-24 truncate focus:whitespace-normal 2xl:max-w-md"
+          >
+            {title(row)}
+          </bdi>
+          {/* Where the columns for these give way, they stand here. */}
+          <span className="block text-xs leading-tight text-text-muted min-[1440px]:hidden">
+            {t(`submittals.kind.${row.kind}`)}
+            <span className="lg:hidden">
+              {' · '}
+              <bdi>{heldBy(row)}</bdi>
+            </span>
+          </span>
+        </>
+      ),
     },
     {
       key: 'kind',
       header: t('submittals.column.kind'),
+      className: 'max-[1439px]:hidden',
       cell: (row) => <span className="whitespace-nowrap">{t(`submittals.kind.${row.kind}`)}</span>,
     },
     {
@@ -128,11 +163,12 @@ export function RegisterTable({ projectId, rows, isLoading, empty, footer }: Res
     {
       key: 'heldBy',
       header: t('submittals.column.heldBy'),
+      className: 'max-lg:hidden',
       cell: (row) => (
-        <>
+        <span className="inline-flex items-baseline gap-x-2 whitespace-nowrap">
           <bdi>{heldBy(row)}</bdi>
-          {since(row)}
-        </>
+          {days(row)}
+        </span>
       ),
     },
     { key: 'due', header: t('submittals.column.due'), cell: due },
@@ -140,6 +176,7 @@ export function RegisterTable({ projectId, rows, isLoading, empty, footer }: Res
       key: 'updated',
       header: t('submittals.column.updated'),
       align: 'end',
+      className: 'max-2xl:hidden',
       cell: (row) => (
         <span className="whitespace-nowrap">{format.date(new Date(row.updatedAt))}</span>
       ),

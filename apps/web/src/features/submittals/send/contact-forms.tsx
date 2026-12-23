@@ -45,7 +45,11 @@ function ContactDialog({
       onClose={onClose}
       footer={
         <>
-          <Button variant="secondary" onClick={onBack}>
+          <Button
+            variant="secondary"
+            onClick={onBack}
+            {...(change?.type === 'retire' ? { 'data-autofocus': true } : {})}
+          >
             {t('submittals.send.back')}
           </Button>
           <Button
@@ -101,6 +105,7 @@ export function AddContact({ onAdded, ...props }: FormProps & { readonly onAdded
     >
       <p className="text-sm text-text-muted">{t('submittals.send.addBody')}</p>
       <TextField
+        data-autofocus
         label={t('submittals.send.name')}
         maxLength={CONTACT_NAME_MAX_LENGTH}
         value={name}
@@ -135,6 +140,7 @@ export function ConfirmContact({ contact, ...props }: FormProps & { readonly con
         {t('submittals.send.confirmBody', { name: contact.addedByName })}
       </p>
       <TextField
+        data-autofocus
         type="email"
         dir="ltr"
         autoComplete="off"

@@ -1,16 +1,15 @@
-import { SEND_NOTE_MAX_LENGTH, type Contact, type SubmittalDetail } from '@pm/contracts';
+import { SEND_NOTE_MAX_LENGTH, type SubmittalDetail } from '@pm/contracts';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Dialog, ErrorState, Select, Skeleton, TextArea } from '../../../components/ui';
 import { useCan } from '../../../shell/permissions';
 import { useSignedInUser } from '../../auth/session-context';
-import { CommandError } from '../command-error';
 import { SUBMITTAL_PERMISSIONS } from '../permissions';
-import { useSubmittalTitle } from '../submittal-text';
 import { AddContact, ConfirmContact, RetireContact } from './contact-forms';
 import { ContactList, type ContactStep } from './contact-list';
-import { sendableFiles, type SendableFile } from './send-files';
-import { useContacts, useCreateSend } from './send-queries';
+import { sendableFiles } from './send-files';
+import { SendPreview } from './send-preview';
+import { useContacts } from './send-queries';
 
 interface Draft {
   readonly contactId: string;
@@ -27,11 +26,13 @@ export function SendDialog({
   submittal,
   subcontractorId,
   onClose,
+  onSent,
 }: {
   readonly projectId: string;
   readonly submittal: SubmittalDetail;
   readonly subcontractorId: string;
   readonly onClose: () => void;
+  readonly onSent: () => void;
 }) {
   const { t } = useTranslation('document-control');
   const user = useSignedInUser();
@@ -71,7 +72,7 @@ export function SendDialog({
   }
   if (step?.type === 'preview' && to) {
     return (
-      <Preview
+      <SendPreview
         projectId={projectId}
         submittal={submittal}
         to={to}
@@ -79,6 +80,10 @@ export function SendDialog({
         note={draft.note.trim()}
         onBack={back}
         onClose={onClose}
+        onSent={() => {
+          onSent();
+          onClose();
+        }}
       />
     );
   }
@@ -120,6 +125,7 @@ export function SendDialog({
           <Skeleton />
         ) : (
           <Select
+            data-autofocus
             label={t('submittals.send.to')}
             hint={usable.length === 0 ? t('submittals.send.noneConfirmed') : undefined}
             placeholder={t('submittals.send.choose')}
@@ -152,6 +158,7 @@ export function SendDialog({
               />
               <span className="min-w-0">
                 {t(`submittals.answer.document.${file.kind}`)}
+                <bdi className="block text-sm">{file.organisationName}</bdi>
                 <bdi className="block text-sm break-all text-text-muted">{file.filename}</bdi>
               </span>
             </label>
@@ -176,94 +183,6 @@ export function SendDialog({
             }}
           />
         )}
-      </div>
-    </Dialog>
-  );
-}
-
-function Preview({
-  projectId,
-  submittal,
-  to,
-  files,
-  note,
-  onBack,
-  onClose,
-}: {
-  readonly projectId: string;
-  readonly submittal: SubmittalDetail;
-  readonly to: Contact;
-  readonly files: readonly SendableFile[];
-  readonly note: string;
-  readonly onBack: () => void;
-  readonly onClose: () => void;
-}) {
-  const { t } = useTranslation('document-control');
-  const user = useSignedInUser();
-  const title = useSubmittalTitle()(submittal);
-  const send = useCreateSend(user, projectId, submittal.id);
-  return (
-    <Dialog
-      isOpen
-      title={t('submittals.send.previewTitle')}
-      onClose={onClose}
-      footer={
-        <>
-          <Button variant="secondary" onClick={onBack}>
-            {t('submittals.send.back')}
-          </Button>
-          <Button
-            isLoading={send.isPending}
-            onClick={() => {
-              send.mutate(
-                {
-                  revisionNo: submittal.revisionNo,
-                  contactId: to.id,
-                  attachmentIds: files.map((file) => file.id),
-                  ...(note === '' ? {} : { note }),
-                },
-                { onSuccess: onClose },
-              );
-            }}
-          >
-            {t('submittals.send.confirm')}
-          </Button>
-        </>
-      }
-    >
-      <div className="flex flex-col gap-3">
-        <p>
-          <span className="block text-sm text-text-muted">{t('submittals.send.to')}</span>
-          <bdi className="font-medium">{to.name}</bdi> · <bdi dir="ltr">{to.email}</bdi>
-          <span className="block">
-            <bdi>{to.subcontractorName}</bdi>
-          </span>
-        </p>
-        <p>
-          <bdi className="font-medium">{submittal.ref}</bdi>
-          {' · '}
-          {t('submittals.revisionNo', { number: submittal.revisionNo })}
-          <span className="block">
-            <bdi>{title}</bdi>
-          </span>
-        </p>
-        <ul className="list-disc ps-5">
-          {files.map((file) => (
-            <li key={file.id}>
-              <bdi className="break-all">{file.filename}</bdi>
-            </li>
-          ))}
-        </ul>
-        {note !== '' && (
-          <blockquote
-            dir="auto"
-            className="border-s-4 border-divider-strong ps-3 break-words whitespace-pre-wrap"
-          >
-            {note}
-          </blockquote>
-        )}
-        <p className="text-sm text-text-muted">{t('submittals.send.previewBody')}</p>
-        {send.error && <CommandError error={send.error} />}
       </div>
     </Dialog>
   );

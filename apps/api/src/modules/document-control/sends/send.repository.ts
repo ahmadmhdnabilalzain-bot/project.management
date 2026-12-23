@@ -281,6 +281,47 @@ export class SendRepository {
     return claimed.length === 1;
   }
 
+  /** Counts the tries of a send, the one that asks included. */
+  async countAttempt(tx: TenantTransaction, sendId: string): Promise<number> {
+    const [row] = await tx
+      .update(submittalSends)
+      .set({ attempts: sql`${submittalSends.attempts} + 1` })
+      .where(eq(submittalSends.id, sendId))
+      .returning({ attempts: submittalSends.attempts });
+    return row?.attempts ?? 0;
+  }
+
+  /** Whether the same files of the same revision were sent to the same contact afterwards. */
+  async hasSameSince(
+    tx: TenantTransaction,
+    send: typeof submittalSends.$inferSelect,
+    attachmentIds: readonly string[],
+  ): Promise<boolean> {
+    const later = await tx
+      .select({ id: submittalSends.id })
+      .from(submittalSends)
+      .where(
+        and(
+          eq(submittalSends.revisionId, send.revisionId),
+          eq(submittalSends.contactId, send.contactId),
+          gt(submittalSends.createdAt, send.createdAt),
+        ),
+      );
+    const files = await this.filesOf(
+      tx,
+      later.map((row) => row.id),
+    );
+    const wanted = attachmentIds.toSorted().join();
+    return later.some(
+      ({ id }) =>
+        files
+          .filter((file) => file.sendId === id)
+          .map((file) => file.attachmentId)
+          .toSorted()
+          .join() === wanted,
+    );
+  }
+
   /** The server did not take it, for certain: it may be offered again. */
   async releaseHandover(tx: TenantTransaction, sendId: string): Promise<void> {
     await tx.update(submittalSends).set({ handedAt: null }).where(eq(submittalSends.id, sendId));

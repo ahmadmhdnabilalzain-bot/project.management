@@ -433,9 +433,10 @@ The worker hands to the mail server what a person sends to a subcontractor
 - **Losing the key** makes every stored address unreadable: back it up with the other keys. Such a
   contact is listed without its address; retire it and add it again.
 - The worker reads the files with its document storage identity, so it needs one.
-- A send that stays waiting with "mail server unavailable" is in the dead-letter queue of the
-  consumer `documents.send` after its last retry. Replayed more than 24 hours after it was asked
-  for, it ends as too old and the sender starts again.
+- A send gets eight tries, over about twenty minutes. After the last one it ends as not sent, "the
+  mail server could not be reached", and replaying its dead letter does nothing: the sender sends
+  anew. A dead letter of a send that is still waiting (another fault) is not sent either once the
+  same files have been sent to that contact again, or after 24 hours.
 - "Not sure it arrived": the server may or may not have taken the message. Look for the
   `Message-ID` (`documents.send.<send id>`) in the mail server's log before anyone sends again.
 - Half-set mail settings: `/readyz` of the worker is down on `mail` and the log has

@@ -27,8 +27,9 @@ export const AUTH_LIMITS = {
   // A whole company may arrive from one office address on its first day.
   invitationPreview: { perIp: 200, perClient: 10 },
   invitationStart: { perIp: 200, perClient: 5 },
-  // The web reads these on every page change.
-  projects: { perIp: 3_000, perClient: 60 },
+  // The web reads these on every page change, two or three times when a page is loaded anew, so a
+  // person who clicks quickly passes 60. The database answers them from an index.
+  projects: { perIp: 3_000, perClient: 180 },
   organisation: { perIp: 300, perClient: 10 },
   // Every call comes from one address, the identity provider's, one per session it ends. Signing a
   // company or the realm out must not be throttled: a refused call is not sent again.

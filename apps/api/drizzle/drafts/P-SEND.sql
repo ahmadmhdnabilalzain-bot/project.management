@@ -60,6 +60,7 @@ CREATE TABLE "submittal_sends" (
 	"note" text,
 	"sent_by" uuid NOT NULL,
 	"handed_at" timestamp with time zone,
+	"attempts" integer DEFAULT 0 NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"finished_at" timestamp with time zone,
 	CONSTRAINT "submittal_sends_scope_uq" UNIQUE("tenant_id","id"),

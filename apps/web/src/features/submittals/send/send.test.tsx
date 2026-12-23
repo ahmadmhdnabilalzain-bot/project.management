@@ -244,3 +244,112 @@ describe('what was sent', () => {
     expect(list).toHaveTextContent('Not sure it arrived');
   });
 });
+
+const toPreview = async (user: ReturnType<typeof userEvent.setup>) => {
+  await openDialog(user);
+  await user.selectOptions(
+    await within(step()).findByRole('combobox', { name: 'Send to' }),
+    contact().id,
+  );
+  await user.click(within(step()).getByRole('button', { name: 'Preview' }));
+};
+
+/** From the first step, with the contact chosen. */
+const toPreviewFrom = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.selectOptions(
+    await within(step()).findByRole('combobox', { name: 'Send to' }),
+    contact().id,
+  );
+  await user.click(within(step()).getByRole('button', { name: 'Preview' }));
+};
+
+describe('before it is sent', () => {
+  it('says_what_the_answer_was', async () => {
+    const { user } = await open();
+    await toPreview(user);
+    expect(step()).toHaveTextContent('Revise and resubmit');
+    expect(step()).toHaveTextContent('Code C');
+    expect(step()).toHaveTextContent('Gulf Design');
+  });
+
+  it('tells_two_approving_companies_apart', async () => {
+    const stamped = (tail: string, company: string, companyId: string) => ({
+      revisionId: id('0f101'),
+      revisionNo: 0,
+      stepId: id('0e001'),
+      organisationId: companyId,
+      organisationName: company,
+      state: 'ready' as const,
+      file: { attachmentId: id(tail), filename: 'data sheet (reviewed).pdf' },
+      sourceAttachmentId: id('0a001'),
+    });
+    const { user } = await open({
+      record: returned({
+        stampedFiles: [
+          stamped('0b001', 'Gulf Design', id('0000b')),
+          stamped('0b002', 'Delta Consult', id('0000c')),
+        ],
+      }),
+    });
+    const dialog = await openDialog(user);
+    expect(dialog).toHaveTextContent('Delta Consult');
+    expect(dialog).toHaveTextContent('Gulf Design');
+    await toPreviewFrom(user);
+    expect(step()).toHaveTextContent('Delta Consult');
+  });
+
+  it.each([
+    ['to_this_contact', sent(), 'This answer was already sent to this contact on 22 Dec 2026'],
+    [
+      'to_someone_else',
+      sent({ contactId: id('0d009') }),
+      'This answer was already sent on 22 Dec 2026',
+    ],
+  ])('says_it_was_already_sent_%s', async (_who, earlier, words) => {
+    const { user } = await open({ sends: [earlier] });
+    await toPreview(user);
+    expect(step()).toHaveTextContent(words);
+  });
+
+  it('says_nothing_of_a_send_that_did_not_leave', async () => {
+    const { user } = await open({
+      sends: [sent({ state: 'failed', failureCode: 'SEND_NEVER_REACHED' })],
+    });
+    await toPreview(user);
+    expect(step()).not.toHaveTextContent('already sent');
+  });
+});
+
+describe('the dialog', () => {
+  it('puts_the_focus_on_the_first_field_of_each_step', async () => {
+    const waiting = contact({ id: id('0d002'), name: 'Procurement', state: 'unconfirmed' });
+    const { user } = await open({ contacts: [contact(), waiting] });
+    await openDialog(user);
+    await user.click(await within(step()).findByRole('button', { name: 'Add a contact' }));
+    expect(within(step()).getByRole('textbox', { name: 'Name' })).toHaveFocus();
+    await user.click(within(step()).getByRole('button', { name: 'Back' }));
+    await user.click(within(step()).getByRole('button', { name: 'Confirm Procurement' }));
+    expect(within(step()).getByRole('textbox', { name: 'Email address' })).toHaveFocus();
+    await user.click(within(step()).getByRole('button', { name: 'Back' }));
+    await user.selectOptions(
+      within(step()).getByRole('combobox', { name: 'Send to' }),
+      contact().id,
+    );
+    await user.click(within(step()).getByRole('button', { name: 'Preview' }));
+    expect(within(step()).getByRole('button', { name: 'Back' })).toHaveFocus();
+  });
+
+  it('says_that_the_send_was_recorded', async () => {
+    const { user } = await open();
+    await toPreview(user);
+    await user.click(within(step()).getByRole('button', { name: 'Send' }));
+    expect(await screen.findByText(/Recorded/)).toHaveAttribute('role', 'status');
+  });
+
+  it('is_not_offered_where_no_document_will_come', async () => {
+    const [sheet] = returned().reviewSheets;
+    if (!sheet) throw new Error('No sheet.');
+    await open({ record: returned({ reviewSheets: [{ ...sheet, state: 'failed', file: null }] }) });
+    expect(button()).not.toBeInTheDocument();
+  });
+});

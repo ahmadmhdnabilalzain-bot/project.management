@@ -49,6 +49,7 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [CONTRACT_PROBLEM_CODES.appointmentHasForeignContractRoles]: 'Appointment Holds Contract Roles',
 
   [DOCUMENT_CONTROL_PROBLEM_CODES.answerNotReturned]: 'Answer Not Returned',
+  [DOCUMENT_CONTROL_PROBLEM_CODES.answerSuperseded]: 'Answer Superseded',
   [DOCUMENT_CONTROL_PROBLEM_CODES.notSubcontractorWork]: "Not That Subcontractor's Work",
   [DOCUMENT_CONTROL_PROBLEM_CODES.contactUnconfirmed]: 'Contact Not Confirmed',
   [DOCUMENT_CONTROL_PROBLEM_CODES.contactAddressInUse]: 'Address Already Held',

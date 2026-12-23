@@ -4,8 +4,8 @@ import type { RequestScope } from '../../../platform/database/scope-transaction.
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import {
   askForRenderAgain,
-  MAX_RENDER_REQUESTS,
   mayBeAskedAgain,
+  mayStillAsk,
 } from '../../../platform/documents/jobs/render-again.js';
 import type { Outbox } from '../../../platform/events/outbox.js';
 import {
@@ -102,7 +102,7 @@ export class SubmittalDocumentRequests {
       mayBeAskedAgain({ status: document.jobStatus, requestedAt: document.requestedAt }, now),
     );
     if (waiting.length === 0) return 0;
-    const open = waiting.filter((document) => document.requests < MAX_RENDER_REQUESTS);
+    const open = waiting.filter((document) => mayStillAsk(document.asksByOrg, caller.orgId));
     if (open.length === 0) {
       throw new SubmittalError(
         SUBMITTAL_ERROR_REASONS.stateInvalid,

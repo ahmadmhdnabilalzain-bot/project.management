@@ -42,3 +42,4 @@ export { pageText, tableHeaderTexts } from './core/page-text.js';
 export { type ReviewStampData } from './templates/review-stamp/v1/schema.js';
 export { reviewStampV1 } from './templates/review-stamp/v1/template.js';
 export { stampScale } from './templates/review-stamp/v1/styles.js';
+export { REVIEWER_ROLE_NAMES, reviewerRoleName } from './core/reviewer-roles.js';

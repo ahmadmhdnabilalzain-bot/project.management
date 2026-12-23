@@ -25,6 +25,7 @@ import {
   call,
   COMMENT,
   completeAndSend,
+  sendNextRevision,
   decide,
   fixture,
   join,
@@ -68,9 +69,9 @@ afterAll(stopWorld);
 
 const code = (response: { json: () => unknown }) => (response.json() as { code: string }).code;
 
-async function addContact(email: string, who: Person = 'checker') {
+async function addContact(email: string, who: Person = 'checker', company = SUBCONTRACTOR) {
   return call(who, 'POST', CONTACTS, {
-    body: { subcontractorOrganisationId: SUBCONTRACTOR, name: 'Site office', email },
+    body: { subcontractorOrganisationId: company, name: 'Site office', email },
   });
 }
 
@@ -80,11 +81,15 @@ const confirm = (who: Person, contact: Contact, email: string) =>
     version: contact.rowVersion,
   });
 
-async function confirmedContact(email: string): Promise<Contact> {
-  const added = await addContact(email);
+async function confirmedContact(email: string, company = SUBCONTRACTOR): Promise<Contact> {
+  const added = await addContact(email, 'checker', company);
   expect(added.statusCode, added.body).toBe(201);
-  await stepUp('manager');
-  const response = await confirm('manager', added.json<Contact>(), email);
+  let response = await confirm('manager', added.json<Contact>(), email);
+  // A fresh sign-in holds for some minutes, and asking for more of them than needed is limited.
+  if (response.statusCode === 401) {
+    await stepUp('manager');
+    response = await confirm('manager', added.json<Contact>(), email);
+  }
   expect(response.statusCode, response.body).toBe(200);
   return response.json<Contact>();
 }
@@ -184,8 +189,9 @@ async function sendIt(
   contactId: string,
   attachmentIds: string[],
   who: Person = 'checker',
+  asked?: number,
 ) {
-  const { revisionNo } = await read('checker', id);
+  const revisionNo = asked ?? (await read('checker', id)).revisionNo;
   return call(who, 'POST', `${BASE}/submittals/${id}/sends`, {
     body: { revisionNo, contactId, attachmentIds, note: 'Please revise before Sunday.' },
   });
@@ -636,5 +642,96 @@ describe('a person who has lost access', () => {
     for (const response of refusals) {
       expect([401, 403, 404], response.body).toContain(response.statusCode);
     }
+  });
+});
+
+/** The next revision of a returned submittal, sent and approved by everybody. */
+async function answeredAgain(id: string): Promise<void> {
+  await sendNextRevision(id);
+  await decide('checker', id, { outcome: 'approved' });
+  await decide('resident', id, { outcome: 'approved' });
+}
+
+describe('an answer that a later one replaced', () => {
+  it('is refused by the route', async () => {
+    const contact = await confirmedContact('old-answer@subcontractor.example.com');
+    const { id, sheet } = await answered();
+    await answeredAgain(id);
+
+    // The first revision, which was returned; the second is approved by now.
+    const refused = await sendIt(id, contact.id, [sheet.attachmentId], 'checker', 1);
+
+    expect([refused.statusCode, code(refused)]).toEqual([422, 'ANSWER_SUPERSEDED']);
+  });
+
+  it('does not leave from the queue either', async () => {
+    const { id, send } = await waitingSend('queued-old@subcontractor.example.com');
+    await answeredAgain(id);
+    const before = offered;
+    serverAnswer = 'accepted';
+    await expect(work(send.id)).rejects.toThrow();
+
+    expect(offered).toBe(before);
+    expect(await outcomeOf(id)).toEqual([['suppressed', 'SEND_ANSWER_SUPERSEDED']]);
+  });
+});
+
+describe('the company of the work', () => {
+  it('is the only one whose contacts are written to', async () => {
+    const other = randomUUID();
+    await run(
+      `insert into organisations (id, tenant_id, legal_name_en, party_types)
+       values ($1, $2, 'Desert Joinery', '{domestic_subcontractor}')`,
+      [other, IDS.tenantA],
+    );
+    await run(
+      `insert into participants (tenant_id, project_id, organisation_id, party_type, status,
+         access_mode)
+       values ($1, $2, $3, 'domestic_subcontractor', 'active', 'record_only')`,
+      [IDS.tenantA, IDS.projectA1, other],
+    );
+    const contact = await confirmedContact('joinery@subcontractor.example.com', other);
+    const { id, sheet } = await answered();
+
+    const refused = await sendIt(id, contact.id, [sheet.attachmentId]);
+
+    expect([refused.statusCode, code(refused)]).toEqual([422, 'NOT_SUBCONTRACTOR_WORK']);
+  });
+});
+
+describe('a mail server that stays away', () => {
+  it('ends the send after the last try, and nothing replays it', async () => {
+    const { id, send } = await waitingSend('gave-up@subcontractor.example.com');
+    serverAnswer = 'unavailable';
+    for (let attempt = 1; attempt < 8; attempt += 1) {
+      await expect(work(send.id)).rejects.toThrow();
+    }
+    expect((await outcomeOf(id))[0]).toEqual(['waiting', 'SEND_SERVER_UNAVAILABLE']);
+
+    await expect(work(send.id)).rejects.toThrow();
+    expect(await outcomeOf(id)).toEqual([['failed', 'SEND_NEVER_REACHED']]);
+
+    const before = offered;
+    serverAnswer = 'accepted';
+    await work(send.id);
+    expect(offered).toBe(before);
+  });
+
+  it('does not send again what a person has meanwhile sent anew', async () => {
+    const { contact, id, sheet, send } = await waitingSend('anew@subcontractor.example.com');
+    serverAnswer = 'unavailable';
+    await expect(work(send.id)).rejects.toThrow();
+    const anew = (await sendIt(id, contact.id, [sheet.attachmentId])).json<Send>();
+    serverAnswer = 'accepted';
+    await work(anew.id);
+    const before = offered;
+
+    await expect(work(send.id)).rejects.toThrow();
+
+    expect(offered).toBe(before);
+    expect((await outcomeOf(id)).map(([state, why]) => [state, why])).toEqual([
+      ['sent', null],
+      ['suppressed', 'SEND_REPLACED'],
+    ]);
   });
 });

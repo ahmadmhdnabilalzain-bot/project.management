@@ -5,6 +5,7 @@ import {
   deferredMail,
 } from '../../modules/document-control/sends/send.consumer.js';
 import { drawingRegisterConsumers } from '../../modules/document-control/register/register-consumers.js';
+import { submittalConsumers } from '../../modules/document-control/submittals/submittal-consumers.js';
 import { notificationConsumers } from '../../modules/notification-sources.js';
 import type { DeferredDocumentJobs } from '../documents/jobs/deferred-document-jobs.js';
 import { documentConsumers } from '../documents/jobs/document-consumers.js';
@@ -29,5 +30,6 @@ export function registeredConsumers(
     ...documentConsumers(switches, documents),
     ...sendConsumers(switches, documents, mail, database, logger),
     ...drawingRegisterConsumers(logger, switches, database),
+    ...submittalConsumers(logger, switches, database),
   ];
 }

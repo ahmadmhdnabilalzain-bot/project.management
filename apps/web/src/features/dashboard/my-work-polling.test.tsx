@@ -30,7 +30,7 @@ describe('what the work list asks by itself', () => {
     for (const route of [listWorkItemsRoute, countWorkItemsRoute]) {
       work.failures[route.operationId] = refusal(500, 'INTERNAL_ERROR', route.operationId);
     }
-    const app = await renderApp({ work });
+    const app = await renderApp({ path: '/my-work', work });
     await screen.findByRole('alert');
 
     await pass(10 * MINUTE);
@@ -49,7 +49,7 @@ describe('what the work list asks by itself', () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     const work = fakeWork([testWorkItem(1), testWorkItem(2)]);
     work.pageSize = 1;
-    const app = await renderApp({ work });
+    const app = await renderApp({ path: '/my-work', work });
 
     await user.click(await screen.findByRole('button', { name: 'Show more work' }));
     await waitFor(() => {
@@ -64,7 +64,7 @@ describe('what the work list asks by itself', () => {
 
   it('moves_an_item_to_today_when_the_day_on_site_turns', async () => {
     const work = fakeWork([testWorkItem(1, { dueAt: '2026-12-23T06:00:00.000000Z' })]);
-    await renderApp({ work });
+    await renderApp({ path: '/my-work', work });
     expect(await screen.findByRole('region', { name: 'Coming up' })).toBeInTheDocument();
 
     // No answer redraws the page from here on: only the clock can.

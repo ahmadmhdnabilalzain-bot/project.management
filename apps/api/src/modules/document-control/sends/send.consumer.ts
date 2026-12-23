@@ -3,6 +3,7 @@ import { documentSendRequestedV1, type SendFailureCode } from '@pm/contracts';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import type { Database } from '../../../platform/database/database.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import { MAX_DELIVERY_ATTEMPTS } from '../../../platform/events/consumers/retry-policy.js';
 import type { DocumentJobStorage } from '../../../platform/documents/jobs/deferred-document-jobs.js';
 import { DomainError } from '../../../platform/errors/domain-error.js';
 import type { EmailAttachment, EmailTransport } from '../../../platform/email/email-transport.js';
@@ -60,6 +61,8 @@ export interface SendConsumerDependencies {
 }
 
 interface Outgoing {
+  /** Which try this is, of as many as a delivery gets. */
+  readonly attempt: number;
   readonly content: SendContent;
   readonly scope: { tenantId: string; projectId: string; partyOrgId: string };
   readonly contactId: string;
@@ -88,6 +91,7 @@ const STOPS: Readonly<Record<string, SendFailureCode>> = {
   FILE_NOT_SENDABLE: 'SEND_FILE_CHANGED',
   ATTACHMENTS_TOO_LARGE: 'SEND_FILE_CHANGED',
   ANSWER_NOT_RETURNED: 'SEND_NOT_ALLOWED',
+  ANSWER_SUPERSEDED: 'SEND_ANSWER_SUPERSEDED',
   NOT_SUBCONTRACTOR_WORK: 'SEND_NOT_ALLOWED',
 };
 
@@ -108,6 +112,12 @@ async function prepare(deps: Preparation, tx: TenantTransaction, sendId: string)
   const seat = await deps.seats(tx, { tenantId, projectId, userId: send.sentBy });
   if (seat?.principal.orgId !== send.ownerOrgId) return stop('SEND_SENDER_INACTIVE');
   const recorded = await repository.filesOf(tx, [send.id]);
+  const attempt = await repository.countAttempt(tx, send.id);
+  const attachmentIds = recorded.map((file) => file.attachmentId);
+  // A dead letter replayed after the sender has sent the same thing again stays where it is.
+  if (attempt > 1 && (await repository.hasSameSince(tx, send, attachmentIds))) {
+    return stop('SEND_REPLACED');
+  }
   try {
     // The same rules as the route's, asked of the seat the sender holds now.
     const { contact, files } = await assertSendable(deps, tx, {
@@ -116,7 +126,7 @@ async function prepare(deps: Preparation, tx: TenantTransaction, sendId: string)
       submittalId: send.submittalId,
       revisionNo: row.revisionNo,
       contactId: send.contactId,
-      attachmentIds: recorded.map((file) => file.attachmentId),
+      attachmentIds,
       now: now(),
     });
     const { emailSealed, sealingKeyId } = contact;
@@ -129,6 +139,7 @@ async function prepare(deps: Preparation, tx: TenantTransaction, sendId: string)
     if (!unchanged) return stop('SEND_FILE_CHANGED');
     return {
       outgoing: {
+        attempt,
         scope: { tenantId, projectId, partyOrgId: send.ownerOrgId },
         contactId: contact.id,
         address: { sealed: emailSealed, keyId: sealingKeyId },
@@ -136,7 +147,8 @@ async function prepare(deps: Preparation, tx: TenantTransaction, sendId: string)
         content: {
           projectName: row.projectName,
           reference: row.reference ?? '',
-          title: row.titleEn ?? row.titleAr ?? '',
+          titleEn: row.titleEn,
+          titleAr: row.titleAr,
           revisionNo: row.revisionNo,
           senderName: row.senderName,
           companyName: row.companyName,
@@ -153,6 +165,21 @@ async function prepare(deps: Preparation, tx: TenantTransaction, sendId: string)
 }
 
 const permanent = (code: SendFailureCode) => new EffectFailure(code, { retryable: false });
+
+/**
+ * No delivery follows the last one, so what would have been tried again ends here, with its
+ * reason, and a replay of the dead letter finds it finished.
+ */
+async function endingAfterLastTry(attempt: number, work: () => Promise<null>): Promise<null> {
+  try {
+    return await work();
+  } catch (error) {
+    const isFinal = error instanceof EffectFailure && !error.retryable;
+    if (attempt < MAX_DELIVERY_ATTEMPTS || isFinal) throw error;
+    const unreached = error instanceof EffectFailure && error.code === 'SEND_SERVER_UNAVAILABLE';
+    throw permanent(unreached ? 'SEND_NEVER_REACHED' : 'SEND_FAILED');
+  }
+}
 
 async function attachments(
   storage: SendConsumerDependencies['storage'],
@@ -233,6 +260,7 @@ export function submittalSendConsumer(
     subscribes: [documentSendRequestedV1.type],
     projectBound: [documentSendRequestedV1.type],
     ordering: 'none',
+    maxAttempts: MAX_DELIVERY_ATTEMPTS,
     runAs: { systemCapability: SUBMITTAL_SEND_CONSUMER },
     concurrency: 1,
     actingAs: (event) => ({ partyOrgId: payloadOf(event).org_id }),
@@ -242,8 +270,10 @@ export function submittalSendConsumer(
     jobId: (event) => payloadOf(event).send_id,
     prepare: ({ tx, jobId }) => prepare(preparation, tx, jobId),
     effect: ({ input, effectId, signal }) =>
-      // The effect id ends in the job id.
-      hand(deps, repository, input, effectId.slice(effectId.indexOf(':') + 1), effectId, signal),
+      endingAfterLastTry('stop' in input ? 0 : input.outgoing.attempt, () =>
+        // The effect id ends in the job id.
+        hand(deps, repository, input, effectId.slice(effectId.indexOf(':') + 1), effectId, signal),
+      ),
     record: async ({ tx, jobId }) => {
       const row = await repository.outgoing(tx, jobId);
       if (row === null) return;

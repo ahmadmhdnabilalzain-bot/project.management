@@ -30,6 +30,9 @@ export const SEND_FAILURE_CODES = [
   'SEND_NOT_ALLOWED',
   'SEND_ADDRESS_UNREADABLE',
   'SEND_OUTCOME_UNKNOWN',
+  'SEND_ANSWER_SUPERSEDED',
+  'SEND_REPLACED',
+  'SEND_NEVER_REACHED',
   'SEND_FAILED',
 ] as const;
 export type SendFailureCode = (typeof SEND_FAILURE_CODES)[number];

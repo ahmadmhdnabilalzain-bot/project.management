@@ -157,6 +157,7 @@ export const submittalSends = pgTable(
     sentBy: uuid('sent_by').notNull(),
     /** Set just before the message is offered to the mail server: from then its fate may be unknown. */
     handedAt: timestamp('handed_at', { withTimezone: true }),
+    attempts: integer('attempts').notNull().default(0),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     finishedAt: timestamp('finished_at', { withTimezone: true }),
   },

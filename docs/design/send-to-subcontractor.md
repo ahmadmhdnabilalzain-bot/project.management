@@ -18,6 +18,7 @@ server took it.
 | --- | --- |
 | The sender holds `submittal:send_subcontractor` and acts for the company that sent the submittal | `403`, or `404` for who may not see the record |
 | The answer has come back: the revision is approved, approved with comments, returned or rejected | `422 ANSWER_NOT_RETURNED` |
+| No later revision has been answered: the subcontractor may build from what is sent | `422 ANSWER_SUPERSEDED` |
 | The revision names the contact's company as its subcontractor | `422 NOT_SUBCONTRACTOR_WORK` |
 | The contact is confirmed and not retired. There is no free-text recipient | `422 CONTACT_UNCONFIRMED` |
 | Each file is the stamped file or the review sheet of this revision, and is ready | `422 FILE_NOT_SENDABLE` |
@@ -71,11 +72,12 @@ contact first. An address typed into the send itself would break the ruling.
 - **Never twice by itself.** The worker records that it is about to hand the message over. A
   connection that breaks after that, a time-out or a worker that dies ends as `unknown`, "not sure
   it arrived": nothing is sent again unless the sender asks.
-- The body is a fixed English and Arabic text, the record's number and title, the file names and
-  the line. It names the sender and asks to write to them: the platform keeps no address of its
-  users, so it sets no `Reply-To`. It holds no link.
-- While the server cannot be reached the send stays `waiting`, with that reason. After the event
-  platform's last retry an operator replays the dead letter.
+- A send gets eight tries; the last one ends it as `failed`, with its reason, so that a replay of
+  its dead letter does nothing. A replay of a send still waiting is `suppressed` once the same files
+  have gone to that contact again.
+- The subject and the body are fixed, in English and Arabic (the Arabic lines marked right to
+  left), with the title of the submittal in each. It names the sender and says to contact them: the
+  platform keeps no address of its users, so it sets no `Reply-To`. It holds no link.
 
 ## 5. Who sees it
 

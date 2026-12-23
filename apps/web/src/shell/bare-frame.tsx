@@ -3,6 +3,7 @@ import { PRODUCT_NAME } from '../brand';
 import { Wordmark } from '../components/ui';
 import { useLanguage } from '../i18n/use-language';
 import { MAIN_CONTENT_ID } from './app-shell';
+import { LanguageSwitch } from './language-switch';
 import { UserMenu } from './user-menu';
 
 /**
@@ -15,7 +16,10 @@ export function BareFrame({ children }: { readonly children: ReactNode }) {
     <div className="flex min-h-dvh flex-col">
       <header className="flex flex-wrap items-center justify-between gap-4 border-b border-divider bg-canvas px-4 py-2 text-text">
         <Wordmark aria-label={PRODUCT_NAME[language]} />
-        <UserMenu />
+        <div className="flex items-center gap-3">
+          <LanguageSwitch />
+          <UserMenu />
+        </div>
       </header>
       <main
         id={MAIN_CONTENT_ID}

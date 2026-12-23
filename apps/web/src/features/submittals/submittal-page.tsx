@@ -2,6 +2,7 @@ import type { SubmittalDetail } from '@pm/contracts';
 import { useParams } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ShowcaseSubmittalPanel } from 'virtual:showcase';
 import { ApiError } from '../../api/errors';
 import { Card, ErrorState, Heading, PageHeader, Skeleton } from '../../components/ui';
 import { useFormatters } from '../../i18n/use-formatters';
@@ -19,6 +20,8 @@ import { DatesCard } from './dates-card';
 import { DecisionArea } from './decision-panel';
 import { DocumentStage } from './document-stage';
 import { FilesCard } from './files-card';
+import { ReviewNotes } from './markup/notes';
+import { MarkupProvider } from './markup/provider';
 import { reviewStrip } from './review-steps';
 import { SentCard } from './send/sent-card';
 import { SignatureCard } from './signing/signature-card';
@@ -114,22 +117,24 @@ function Submittal({
   const details = rows.filter((row): row is Detail<string> => row[1] !== null);
 
   return (
-    <>
+    <MarkupProvider
+      key={submittal.revisionId}
+      projectId={projectId}
+      submittal={submittal}
+      chosenId={chosenId}
+      onShowFile={show}
+    >
       <PageHeader
         title={title}
         breadcrumbs={[
           { label: t('submittals.title'), to: REGISTER_PATH.replace('$projectId', projectId) },
           { label: submittal.ref ?? t('submittals.noRef') },
         ]}
-        subtitle={
-          // Its own box, or the header's column stretches the badge across the page.
-          <div>
-            <SubmittalStateBadge state={submittal.state} outcomeCode={submittal.outcomeCode} />
-          </div>
-        }
+        mark={<SubmittalStateBadge state={submittal.state} outcomeCode={submittal.outcomeCode} />}
         actions={<SubmittalActions projectId={projectId} submittal={submittal} />}
       />
-      <div className="flex flex-col gap-4">
+      {/* Whose turn and how far, a line each: the drawing starts high. */}
+      <div className="flex flex-col gap-2">
         {answer && (
           <AnswerCard projectId={projectId} submittal={submittal} answer={answer} onShow={show} />
         )}
@@ -139,7 +144,7 @@ function Submittal({
       </div>
       {/* The document beside what is said and decided about it; on a narrow screen, above it. */}
       <div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_21rem]">
-        <div ref={stage} className="min-w-0 lg:sticky lg:top-10">
+        <div ref={stage} className="min-w-0 has-data-expanded:z-50 lg:sticky lg:top-10">
           <AnswerStage
             projectId={projectId}
             submittal={submittal}
@@ -153,12 +158,21 @@ function Submittal({
         </div>
         {/* Pinned with the drawing and scrolled by itself: the decision is first, and stays. */}
         <div className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-10 lg:-m-1 lg:max-h-[calc(100dvh-3.5rem)] lg:overflow-y-auto lg:p-1">
-          <DecisionArea projectId={projectId} submittal={submittal} />
+          <div id="decision-area" className="contents">
+            <DecisionArea projectId={projectId} submittal={submittal} />
+          </div>
+          <ReviewNotes />
           {/* The words of the answer are at the top of the page. */}
           <DecisionComments
             steps={submittal.reviewSteps.filter((step) => step.stepId !== answer?.stepId)}
           />
           <SignatureCard projectId={projectId} submittal={submittal} />
+          <ShowcaseSubmittalPanel
+            reference={submittal.ref}
+            titleEn={submittal.titleEn}
+            titleAr={submittal.titleAr}
+            revisionNo={submittal.revisionNo}
+          />
           <FilesCard
             key={submittal.revisionId}
             projectId={projectId}
@@ -222,6 +236,6 @@ function Submittal({
           <StepStrip steps={steps} />
         </div>
       )}
-    </>
+    </MarkupProvider>
   );
 }
