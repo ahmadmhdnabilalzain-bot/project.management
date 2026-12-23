@@ -32,7 +32,8 @@ A step is signed only by the request that decides it (RULINGS §25):
 1. `POST /v1/projects/{projectId}/signatures/challenges` (`If-Match`: the record version) checks
    what the decision would be refused for (permission and `signature:create`, step open, outcome,
    intent, required comment, money in the comment), asks for a fresh sign-in, fixes what is signed
-   and returns what the signer is shown. Ten a minute for one person.
+   and returns what the signer is shown. Ten a minute for one person, counted
+   in the audit chain over the whole installation (429 with `Retry-After`).
 2. `POST /v1/projects/{projectId}/workflow/steps/{stepId}/decisions` with `signature` in the body.
    In one transaction: step-up check, the engine's locks (`lockForDecision`), `CommitService`, the
    decision, then `signature.created`. A replay of the same key signs nothing.

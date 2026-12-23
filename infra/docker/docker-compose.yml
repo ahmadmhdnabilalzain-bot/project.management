@@ -96,6 +96,21 @@ services:
     volumes:
       - ../storage:/storage:ro
 
+  # clamd on 3310 (L-064), the settings of the installations. Optional: the local default is the
+  # test-string scanner. `docker compose --profile scanner up -d clamav`. It takes about 1 GiB of
+  # memory and no login of any other service. The image updates its own signatures.
+  clamav:
+    image: clamav/clamav:1.4.7@sha256:e52e6f2993b54546561fc1f574e5ceba98c05f1b09fc74471f54297cabb3f89b
+    profiles: ["scanner"]
+    mem_limit: 2560m
+    ports:
+      - "127.0.0.1:3310:3310"
+    volumes:
+      - ../clamav/clamd.conf:/etc/clamav/clamd.conf:ro
+      - ../clamav/freshclam.conf:/etc/clamav/freshclam.conf:ro
+    networks:
+      - scanner
+
   # Port 8080. Dev mode with its embedded database: fine for local work, never for production.
   # --import-realm loads keycloak/import/*.json on first start: realm `pm-dev`, the confidential
   # client `pm-web` (the API is the client; callbacks on the Vite dev port only) and one DEV-ONLY
@@ -156,6 +171,7 @@ services:
 
 networks:
   renderer:
+  scanner:
 
 volumes:
   postgres_data:

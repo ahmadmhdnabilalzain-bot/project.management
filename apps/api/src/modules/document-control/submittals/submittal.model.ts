@@ -43,6 +43,8 @@ export interface Submittal {
   readonly revisions: readonly SubmittalRevisionRecord[];
   /** The files of the revision shown that are named and not deleted. */
   readonly files: readonly SubmittalFile[];
+  /** Whether another company was given the revision shown, which ends the right to recall it. */
+  readonly sharedOutside: boolean;
   readonly handlerUserId: string;
   /** Who prepared the revision shown: they never decide on it. */
   readonly contributorIds: readonly string[];

@@ -52,9 +52,9 @@ export function FilesCard({
   const canChange = submittal.actions.includes('edit');
   const byId = new Map((files.data ?? []).map((file) => [file.id, file]));
   const named = new Set(submittal.files.map((entry) => entry.attachmentId));
-  // An upload that never finished and was never named is nothing to show.
+  // An upload that never finished holds up the submit, so whoever may change the draft sees it.
   const others = (files.data ?? []).filter(
-    (file) => !named.has(file.id) && file.status !== 'pending_upload',
+    (file) => !named.has(file.id) && (canChange || file.status !== 'pending_upload'),
   );
 
   return (
@@ -87,6 +87,7 @@ export function FilesCard({
                   role={role}
                   file={byId.get(attachmentId)}
                   isShown={shownId === attachmentId}
+                  canChange={canChange}
                   onShow={() => {
                     onShow(attachmentId);
                   }}
@@ -119,6 +120,7 @@ export function FilesCard({
                     key={file.id}
                     file={file}
                     isShown={shownId === file.id}
+                    canChange={canChange}
                     onShow={() => {
                       onShow(file.id);
                     }}
@@ -131,6 +133,19 @@ export function FilesCard({
                           change.mutate({ attachmentId: file.id, role });
                         }}
                       />
+                    )}
+                    {/* Every upload of the revision counts at submit: each has its way out. */}
+                    {canChange && (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        disabled={change.isPending}
+                        onClick={() => {
+                          change.mutate({ attachmentId: file.id });
+                        }}
+                      >
+                        {t('submittals.files.remove')}
+                      </Button>
                     )}
                   </FileRow>
                 ))}
@@ -149,6 +164,7 @@ function FileRow({
   role,
   file,
   isShown,
+  canChange,
   onShow,
   children,
 }: {
@@ -156,6 +172,8 @@ function FileRow({
   /** Absent when the file the submittal names is no longer listed. */
   readonly file: AttachmentResponse | undefined;
   readonly isShown: boolean;
+  /** Whether the person may take files off, and so is told what to do about one that is stuck. */
+  readonly canChange: boolean;
   readonly onShow: () => void;
   readonly children?: React.ReactNode;
 }) {
@@ -167,19 +185,7 @@ function FileRow({
         <span className="text-sm break-all">
           {file ? <bdi>{file.filename}</bdi> : t('submittals.files.unavailable')}
         </span>
-        {/* A file that passed is the ordinary case and says so quietly; the rest stand out. */}
-        {file?.status === 'clean' ? (
-          <span className="flex items-center gap-1 text-xs text-text-muted">
-            <CheckIcon className="size-3.5 shrink-0" />
-            {t('submittals.files.status.clean')}
-          </span>
-        ) : (
-          file && (
-            <Badge tone={STATUS_TONE[file.status]}>
-              {t(`submittals.files.status.${file.status}`)}
-            </Badge>
-          )
-        )}
+        {file && <FileState file={file} canChange={canChange} />}
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {file?.status === 'clean' && (
@@ -190,6 +196,38 @@ function FileRow({
         {children}
       </div>
     </li>
+  );
+}
+
+/** Where the file stands, in words also when it cannot go on by itself. */
+function FileState({
+  file,
+  canChange,
+}: {
+  readonly file: AttachmentResponse;
+  readonly canChange: boolean;
+}) {
+  const { t } = useTranslation('document-control');
+  const reason = file.refusalReason;
+  // A file that passed is the ordinary case and says so quietly; the rest stand out.
+  if (!reason && file.status === 'clean') {
+    return (
+      <span className="flex items-center gap-1 text-xs text-text-muted">
+        <CheckIcon className="size-3.5 shrink-0" />
+        {t('submittals.files.status.clean')}
+      </span>
+    );
+  }
+  return (
+    <>
+      <Badge tone={reason ? 'danger' : STATUS_TONE[file.status]}>
+        {t(`submittals.files.status.${reason ? 'rejected' : file.status}`)}
+      </Badge>
+      {reason && <span className="text-sm">{t(`submittals.files.refusal.${reason}`)}</span>}
+      {!reason && file.status === 'scan_failed' && canChange && (
+        <span className="text-sm text-text-muted">{t('submittals.files.scanFailedHint')}</span>
+      )}
+    </>
   );
 }
 

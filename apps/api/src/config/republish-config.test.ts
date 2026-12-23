@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { ConfigValidationError } from './load-config.js';
 import { loadRepublishConfig } from './republish-config.js';
+import { TEST_SCANNER } from '../../test/support/scanner-environment.js';
 
 const environment = {
   NODE_ENV: 'test',
   DEPLOYMENT_PROFILE: 'production',
+  ...TEST_SCANNER,
   TELEMETRY_MODE: 'off',
   CLIENT_NAME: 'acme-build',
   APP_VERSION: 'v1.4.2',
