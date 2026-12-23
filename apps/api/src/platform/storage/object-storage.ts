@@ -99,6 +99,11 @@ export abstract class ObjectStorage {
   abstract copy(input: CopyInput): Promise<void>;
   /** Streams the stored bytes through SHA-256 in bounded memory. */
   abstract digest(input: DigestInput): Promise<ObjectDigest>;
+  /**
+   * The stored bytes piece by piece, in bounded memory, for a reader that passes them on. Failures,
+   * a body that ends before its declared length included, throw {@link ObjectStorageError}.
+   */
+  abstract readStream(key: string, signal?: AbortSignal): AsyncIterable<Uint8Array>;
   /** Idempotent: deleting a missing object succeeds. */
   abstract delete(key: string): Promise<void>;
   /**

@@ -46,6 +46,7 @@ export class TransitionFinisher {
     await this.effects.apply(tx, {
       key: input.key,
       after: state,
+      before: input.before,
       definition: input.definition,
       effects,
       actor: input.actor,
