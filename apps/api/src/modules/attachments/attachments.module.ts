@@ -1,4 +1,9 @@
-import { Inject, Module, type OnModuleInit } from '@nestjs/common';
+import {
+  Inject,
+  Module,
+  type OnApplicationBootstrap,
+  type OnModuleInit,
+} from '@nestjs/common';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { APP_CONFIG, type AppConfig } from '../../config/index.js';
 import { Outbox } from '../../platform/events/outbox.js';
@@ -14,6 +19,7 @@ import { SystemAttachmentRuntime } from './attachment.runtime.js';
 import { AttachmentScanService } from './attachment-scan.service.js';
 import { AttachmentService } from './attachment.service.js';
 import { AttachmentTransitions } from './attachment-transitions.js';
+import { CANONICAL_COPY_RECORD_TYPES } from './canonical-copy-record-types.js';
 import { ParentRecordAccessPolicy } from './parent-record-access.policy.js';
 import { createVirusScanner } from './scan/create-virus-scanner.js';
 import { VirusScanner } from './scan/virus-scanner.js';
@@ -52,11 +58,26 @@ import { RecordFileLinks } from './record-file-links.js';
   ],
   exports: [AttachableRecordRegistry, RecordFileLinks],
 })
-export class AttachmentsModule implements OnModuleInit {
+export class AttachmentsModule implements OnModuleInit, OnApplicationBootstrap {
   constructor(
     @Inject(VirusScanner) private readonly scanner: VirusScanner,
     @InjectPinoLogger(AttachmentsModule.name) private readonly logger: Pick<PinoLogger, 'warn'>,
+    @Inject(AttachableRecordRegistry) private readonly attachable: AttachableRecordRegistry,
   ) {}
+
+  /** After every module has registered its types: the worker must know which want a copy. */
+  onApplicationBootstrap(): void {
+    for (const recordType of this.attachable.types()) {
+      if (
+        this.attachable.get(recordType)?.canonicalCopy === true &&
+        !CANONICAL_COPY_RECORD_TYPES.includes(recordType)
+      ) {
+        throw new Error(
+          `Record type "${recordType}" wants canonical copies: add it to CANONICAL_COPY_RECORD_TYPES.`,
+        );
+      }
+    }
+  }
 
   /** Make a non-production or missing scanner impossible to miss in a deployed environment's logs. */
   onModuleInit(): void {

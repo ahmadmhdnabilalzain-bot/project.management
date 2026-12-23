@@ -118,7 +118,7 @@ export const attachments = pgTable(
     check('attachments_scan_attempts_nonnegative', sql`${table.scanAttempts} >= 0`),
     check(
       'attachments_refusal_valid',
-      sql`${table.refusalReason} in (${refusalList}) and ${table.status} in ('scan_failed', 'deleted')`,
+      sql`${table.refusalReason} is null or (${table.refusalReason} in (${refusalList}) and ${table.status} in ('scan_failed', 'deleted'))`,
     ),
     // Class WSH: tenant and project from the transaction, one permissive policy, no OR.
     pgPolicy('tenant_project_scope', {
@@ -236,7 +236,7 @@ export const grtAttachments = pgTable(
       check('grt_attachments_scan_attempts_nonnegative', sql`${table.scanAttempts} >= 0`),
       check(
         'grt_attachments_refusal_valid',
-        sql`${table.refusalReason} in (${refusalList}) and ${table.status} in ('scan_failed', 'deleted')`,
+        sql`${table.refusalReason} is null or (${table.refusalReason} in (${refusalList}) and ${table.status} in ('scan_failed', 'deleted'))`,
       ),
       pgPolicy('tenant_project_scope', {
         as: 'permissive',

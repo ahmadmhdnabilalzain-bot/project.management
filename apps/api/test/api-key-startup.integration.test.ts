@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/bootstrap/create-app.js';
 import { type AppConfig, loadConfig } from '../src/config/index.js';
 import { ColumnEncryption } from '../src/platform/crypto/column-encryption.js';
@@ -22,11 +22,6 @@ import { type OpenBaoFixture, startOpenBao } from './support/openbao.js';
  * The API as it starts against a real store: it refuses a store that cannot open the
  * installation's data, and waits for one that is only sealed. The tests run in order.
  */
-
-vi.mock(
-  '../src/modules/attachments/scan/create-virus-scanner.js',
-  () => import('./support/scanner-factory-stub.js'),
-);
 
 const PASSWORD = 'throwaway-test-only';
 const TENANT = randomUUID();
@@ -53,6 +48,9 @@ afterAll(async () => {
 const config = (): AppConfig => ({
   ...loadConfig({
     NODE_ENV: 'test',
+    ATTACHMENT_SCANNER: 'clamav',
+    // Nothing is scanned here: the scanner is only asked once a file is confirmed.
+    CLAMAV_HOST: '127.0.0.1',
     DEPLOYMENT_PROFILE: 'local',
     TELEMETRY_MODE: 'off',
     LOG_LEVEL: 'silent',

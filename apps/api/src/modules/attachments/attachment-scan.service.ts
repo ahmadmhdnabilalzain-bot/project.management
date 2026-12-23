@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
-import { type AppConfig, APP_CONFIG } from '../../config/index.js';
+import { APP_CONFIG } from '../../config/index.js';
 import { ObjectStorage } from '../../platform/storage/index.js';
 import { CanonicalCopyOnClean } from './attachment.canonical-copy.js';
 import { underCompletionLease } from './attachment.completion-admission.js';
@@ -35,7 +35,10 @@ export class AttachmentScanService {
     @Inject(VirusScanner) private readonly scanner: VirusScanner,
     @Inject(AttachmentTransitions) private readonly transitions: AttachmentTransitions,
     @Inject(AttachmentRuntime) private readonly runtime: AttachmentRuntime,
-    @Inject(APP_CONFIG) private readonly config: AppConfig,
+    @Inject(APP_CONFIG)
+    private readonly config: {
+      readonly attachments: { readonly scan: { readonly maxAttempts: number } };
+    },
     @Inject(AttachmentRepository) private readonly repository: AttachmentRepository,
     @Inject(CanonicalCopyOnClean) private readonly copies: CanonicalCopyOnClean,
     @InjectPinoLogger(AttachmentScanService.name) private readonly logger: ScanLogger,
@@ -101,36 +104,42 @@ export class AttachmentScanService {
         scannedAt: this.runtime.now(),
         refusalReason: 'encrypted',
       });
-      await this.removeRefused(refused, {}, 'Attachment is password-protected and was refused');
+      await this.removeEncrypted(refused);
       return refused;
     }
     // Record first: a delete that succeeds before a failed mark would lose the verdict.
     const infected = await this.transitions.moveTo(current, 'infected', {
       scannedAt: this.runtime.now(),
     });
-    await this.removeRefused(
-      infected,
-      { signature: verdict.signature },
-      'Attachment is infected and was removed',
-    );
+    await this.removeInfected(infected, verdict.signature);
     return infected;
   }
 
-  private async removeRefused(
-    refused: AttachmentRecord,
-    detail: Readonly<Record<string, string>>,
-    message: string,
-  ): Promise<void> {
-    const fields = { attachmentId: refused.id, engine: this.scanner.engine, ...detail };
+  private async removeInfected(infected: AttachmentRecord, signature: string): Promise<void> {
+    const fields = { attachmentId: infected.id, engine: this.scanner.engine, signature };
+    try {
+      await callStorage(() => this.storage.delete(infected.storageKey));
+    } catch (error) {
+      this.logger.warn(
+        { ...fields, ...failureFields(error) },
+        'Could not remove an infected object; the orphan sweep will',
+      );
+      return;
+    }
+    this.logger.warn(fields, 'Attachment is infected and was removed');
+  }
+
+  private async removeEncrypted(refused: AttachmentRecord): Promise<void> {
+    const fields = { attachmentId: refused.id, engine: this.scanner.engine };
     try {
       await callStorage(() => this.storage.delete(refused.storageKey));
     } catch (error) {
       this.logger.warn(
         { ...fields, ...failureFields(error) },
-        'Could not remove a refused object; the orphan sweep will',
+        'Could not remove a password-protected object',
       );
       return;
     }
-    this.logger.warn(fields, message);
+    this.logger.warn(fields, 'Attachment is password-protected and was refused');
   }
 }
