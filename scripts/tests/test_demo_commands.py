@@ -213,7 +213,7 @@ class DemoCommandTest(unittest.TestCase):
         self.assertIn("ok   sign-in", output)
 
     def test_save_and_reset_are_jobs_made_while_nothing_else_is_connected(self) -> None:
-        for command in ("save", "reset"):
+        for command in ("age", "save", "reset"):
             Vendor.calls = []
             code, output = self.run_command(command)
             self.assertEqual(code, 0, output)

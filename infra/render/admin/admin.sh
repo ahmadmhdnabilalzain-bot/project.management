@@ -1,7 +1,7 @@
 #!/bin/sh
 # The database work of the hosted demo, run as a one-off job on pm-demo-admin, inside Render:
 #
-#     sh /admin/admin.sh create | roles | seed | save | reset | drop-data
+#     sh /admin/admin.sh create | roles | seed | age | save | reset | drop-data
 #
 # DEMO_ADMIN_DATABASE_URL is the owner's internal address of the instance. The job alone holds it:
 # it is set on the service just before the job is created and removed right after
@@ -93,6 +93,11 @@ seed)
     psql -X -q -v ON_ERROR_STOP=1 -v issuer="$DEMO_ISSUER" -d app -f "$SCRIPTS/seed.sql"
   fi
   ;;
+age)
+  member pm_migrator
+  is_demo app || { echo "The database app does not hold the demo: nothing changed." >&2; exit 1; }
+  psql -X -q -t -A -v ON_ERROR_STOP=1 -d app -f "$SCRIPTS/age.sql"
+  ;;
 save)
   member pm_migrator
   member keycloak
@@ -132,7 +137,7 @@ drop-data)
     "DROP DATABASE IF EXISTS app_prepared WITH (FORCE);"
   ;;
 *)
-  echo "usage: admin.sh create | roles | seed | save | reset | drop-data" >&2
+  echo "usage: admin.sh create | roles | seed | age | save | reset | drop-data" >&2
   exit 2
   ;;
 esac

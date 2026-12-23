@@ -5,6 +5,7 @@
     python3 scripts/demo/demo.py on       # resume every part, check each, and say how long it took
     python3 scripts/demo/demo.py check    # web, API, sign-in and file store answer
     python3 scripts/demo/demo.py data     # enter the demo's records, through the product
+    python3 scripts/demo/demo.py age      # some waiting submittals sent weeks ago, some late
     python3 scripts/demo/demo.py save     # keep the data as it stands now as the prepared state
     python3 scripts/demo/demo.py reset    # the prepared state again, between two showings
     python3 scripts/demo/demo.py off      # pause every part, the database included
@@ -341,6 +342,11 @@ def on_the_database(step: str) -> None:
     print(f"{step.capitalize()} done after {time.monotonic() - started:.0f} s.")
 
 
+def age() -> None:
+    """Dates some of the waiting submittals back, after `data` and before `save`."""
+    on_the_database("age")
+
+
 def save() -> None:
     on_the_database("save")
 
@@ -447,6 +453,7 @@ COMMANDS = {
     "check": check,
     "data": data,
     "where": where,
+    "age": age,
     "save": save,
     "reset": reset,
     "key": new_key,

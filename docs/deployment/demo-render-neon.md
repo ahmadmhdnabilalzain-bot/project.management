@@ -39,10 +39,11 @@ python3 scripts/demo/render_up.py --plan   # every request, without values; call
 python3 scripts/demo/render_up.py --yes    # makes and deploys; safe to run again
 python3 scripts/demo/demo.py check         # web, API, sign-in and file store answer
 python3 scripts/demo/demo.py data          # drawings, submittals and meetings, through the product
+python3 scripts/demo/demo.py age           # some waiting submittals were sent weeks ago
 python3 scripts/demo/demo.py save          # this is the prepared state
 ```
 
-The order matters: deploy, seed (part of `render_up.py`), `data`, then `save`. Without `--yes`
+The order matters: deploy, seed (part of `render_up.py`), `data`, `age`, then `save`. Without `--yes`
 the script shows what each part costs, with the totals, and calls nothing. The first thing it
 makes is the cheapest part, so that a request Render refuses costs as little as it can. It stops
 if Render says it made something outside our environment.
@@ -80,8 +81,15 @@ lists them and names what the product cannot take), contracts and meetings. `dat
 record with the time spent and left, and can be stopped and run again. On a laptop it took about
 five minutes; over the internet allow 10 to 15 (an estimate).
 
-**Missing:** progress and money figures, site records, past dates (every record is dated the day
-it is entered, so nothing shows as late), and a virus scanner: the demo recognises the antivirus
+**Dates.** A record dates itself when it is made, and a signature covers that date. So the
+answered submittals (twenty are kept) are all dated the day of `data`. `age` then moves the
+dates of waiting, unsigned, first-round submittals back by 1 to 23 days, four of them past the
+14 days of a review. It is demo only: it refuses a database without the demo's mark,
+and switches off, for one transaction, the three guards that keep a sent revision, its files and the checker's unsigned decision as they
+are. Signed
+records and the audit log are untouched; the log still says the day each was typed in.
+
+**Missing:** progress and money figures, site records, and a virus scanner: the demo recognises the antivirus
 test file only. Upload only files made for the demo.
 
 ## Same origin
@@ -224,6 +232,7 @@ the demo was filled and got its number later, or a changed seed):
 ```bash
 python3 scripts/demo/render_up.py --rebuild-data --yes   # drops app and the prepared state
 python3 scripts/demo/demo.py data
+python3 scripts/demo/demo.py age
 python3 scripts/demo/demo.py save
 ```
 

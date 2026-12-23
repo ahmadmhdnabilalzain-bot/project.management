@@ -1,0 +1,73 @@
+-- Demo only (`admin.sh age`, which checks the demo's mark first): some submittals that still wait
+-- were "sent" days or weeks ago, so that a showing has waiting times and late reviews. A record
+-- dates itself when it is made, and data.py can only make them today.
+--
+-- Only what waits, carries no signature, is in its first round and was entered within the last
+-- twelve hours: a second run finds nothing. All dates of one submittal move by the same time, so
+-- it stays consistent in itself. Signed records and the audit log are not touched: the log still
+-- says the day each was typed in. The product forbids a sent revision and its files to change, so those
+-- two guards, and the one that keeps the (unsigned) decision of the contractor's check, are off inside
+-- this transaction.
+BEGIN;
+SET LOCAL ROLE pm_migrator;
+SELECT set_config('app.tenant_id', '10000000-0000-4000-8000-000000000001', true),
+       set_config('app.project_id', '20000000-0000-4000-8000-000000000001', true) \g /dev/null
+CREATE TEMPORARY TABLE demo_forced ON COMMIT DROP AS
+  SELECT oid::regclass AS relation FROM pg_class
+   WHERE relnamespace = 'public'::regnamespace AND relforcerowsecurity;
+DO $$ DECLARE item regclass;
+BEGIN
+  FOR item IN SELECT relation FROM demo_forced LOOP
+    EXECUTE format('ALTER TABLE %s NO FORCE ROW LEVEL SECURITY', item);
+  END LOOP;
+END $$;
+ALTER TABLE submittal_revisions DISABLE TRIGGER submittal_revisions_evidence;
+ALTER TABLE submittal_files DISABLE TRIGGER submittal_files_follow_revision;
+ALTER TABLE grt_workflow_decision DISABLE TRIGGER grt_workflow_decision_append_only;
+
+-- Days since sending: four are past the fourteen days of a review, the rest are on their way.
+CREATE TEMPORARY TABLE demo_waiting ON COMMIT DROP AS
+  SELECT r.id AS revision, r.submittal_id AS submittal, r.workflow_instance_id AS instance,
+         make_interval(days => (ARRAY[23, 9, 6, 3, 19, 11, 5, 2, 17, 8, 4, 1, 16, 7, 3, 2, 12, 1])
+           [(row_number() OVER (ORDER BY md5(s.ref)) - 1) % 18 + 1]) AS age
+    FROM submittal_revisions r
+    JOIN submittals s ON s.id = r.submittal_id
+   WHERE r.state = 'in_review' AND r.revision_no = 1
+     AND r.submitted_at > now() - interval '12 hours'
+     AND NOT EXISTS (SELECT FROM grt_workflow_decision d
+                      WHERE d.instance_id = r.workflow_instance_id
+                        AND d.signature_event_id IS NOT NULL);
+
+UPDATE submittals t SET created_at = t.created_at - w.age
+  FROM demo_waiting w WHERE t.id = w.submittal;
+UPDATE submittal_revisions t SET created_at = t.created_at - w.age, submitted_at = t.submitted_at - w.age
+  FROM demo_waiting w WHERE t.id = w.revision;
+UPDATE submittal_files t SET created_at = t.created_at - w.age
+  FROM demo_waiting w WHERE t.submittal_revision_id = w.revision;
+UPDATE grt_workflow_instance t SET created_at = t.created_at - w.age
+  FROM demo_waiting w WHERE t.id = w.instance;
+UPDATE grt_workflow_step t
+   SET created_at = t.created_at - w.age, opened_at = t.opened_at - w.age,
+       due_at = t.due_at - w.age, decided_at = t.decided_at - w.age
+  FROM demo_waiting w WHERE t.instance_id = w.instance;
+UPDATE grt_workflow_decision t SET decided_at = t.decided_at - w.age
+  FROM demo_waiting w WHERE t.instance_id = w.instance;
+UPDATE grt_workflow_timer t SET created_at = t.created_at - w.age, fire_at = t.fire_at - w.age
+  FROM demo_waiting w WHERE t.instance_id = w.instance;
+UPDATE work_item t SET created_at = t.created_at - w.age, due_at = t.due_at - w.age,
+       closed_at = t.closed_at - w.age
+  FROM demo_waiting w WHERE t.instance_id = w.instance;
+SELECT format('%s waiting submittals moved back, %s of them past their due date',
+              count(*), count(*) FILTER (WHERE age > interval '14 days')) FROM demo_waiting;
+
+SET CONSTRAINTS ALL IMMEDIATE;
+ALTER TABLE submittal_revisions ENABLE TRIGGER submittal_revisions_evidence;
+ALTER TABLE submittal_files ENABLE TRIGGER submittal_files_follow_revision;
+ALTER TABLE grt_workflow_decision ENABLE TRIGGER grt_workflow_decision_append_only;
+DO $$ DECLARE item regclass;
+BEGIN
+  FOR item IN SELECT relation FROM demo_forced LOOP
+    EXECUTE format('ALTER TABLE %s FORCE ROW LEVEL SECURITY', item);
+  END LOOP;
+END $$;
+COMMIT;

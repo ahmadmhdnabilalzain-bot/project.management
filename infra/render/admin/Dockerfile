@@ -11,7 +11,7 @@ FROM os-fixes AS runtime
 RUN rm /usr/local/bin/gosu
 
 COPY infra/neon/01-app-roles.sql infra/neon/02-keycloak-role.sql infra/render/demo/seed.sql \
-     infra/render/admin/admin.sh /admin/
+     infra/render/admin/admin.sh infra/render/admin/age.sql /admin/
 
 USER 70
 ENTRYPOINT []
