@@ -137,6 +137,11 @@ class Consistent(unittest.TestCase):
         ]
         self.assertEqual(sum(int(label.split()[1]) for label in labels), per_floor)
 
+    def test_no_fire_alarm_loop_is_full(self) -> None:
+        sheet = self.built["ELV-FA-301-B"][1]
+        self.assertTrue(sheet.loops)
+        self.assertLessEqual(max(sheet.loops), 250)
+
     def test_a_riser_fed_from_the_roof_never_grows_downwards(self) -> None:
         import loads
         from sheets import mechanical, plumbing
@@ -144,6 +149,38 @@ class Consistent(unittest.TestCase):
         for size in (mechanical.chw_riser_dn, plumbing.water_riser_dn):
             sizes = [size(index) for index in range(loads.FLOORS)]
             self.assertEqual(sizes, sorted(sizes))
+
+    def _texts(self, name: str) -> list[str]:
+        document = self.built[name][1].doc
+        return [entity.dxf.text for layout in document.layouts for entity in layout.query("TEXT")]
+
+    def test_a_number_on_two_sheets_is_the_same_number(self) -> None:
+        import loads
+
+        # fan duties: the duct layout and the equipment schedule
+        fans = {row[0].split()[0]: row[1] for row in self.built["MEP-AC-101-A"][1].tables["FANS"][1:]}
+        schedule = " ".join(self._texts("MEP-AC-601-A"))
+        for tag in ("EF-1", "EF-3"):
+            self.assertIn(fans[tag], schedule, tag)
+        # fresh air of one floor on the coordination plan
+        floor = [t for t in self._texts("MEP-HV-220-A") if t.startswith("FRESH AIR")]
+        self.assertEqual(sum(int(t.split(",")[1].split()[0]) for t in floor), 80)
+        # the room holds the board of the elevation, with space at both ends
+        self.assertGreaterEqual(self.built["MEP-EL-002-B"][1].board_room_mm, loads.BOARD_MM + 600)
+
+    def test_the_sprinkler_riser_is_with_the_water(self) -> None:
+        import building
+
+        x = self.built["MEP-FF-101-B"][1].sprinkler_riser_x
+        left, _, right, _ = building.SERVICES_RISER
+        self.assertTrue(left < x < right, x)
+
+    def test_every_pump_has_its_standby_beside_it(self) -> None:
+        for name in ("MEP-AC-001-B", "MEP-FF-001-A", "MEP-PL-001-B"):
+            with self.subTest(name):
+                sets = self.built[name][1].pump_sets
+                self.assertTrue(sets)
+                self.assertTrue(all(len(pumps) >= 2 for pumps in sets))
 
 
 if __name__ == "__main__":

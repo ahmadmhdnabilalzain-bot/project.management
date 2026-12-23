@@ -18,7 +18,8 @@
   "state": {
     "valid": "Valid",
     "expiring": "Expiring within 30 days",
-    "expired": "Expired"
+    "expired": "Expired",
+    "registered": "Registered"
   },
   "standing": {
     "label": "Standing",
@@ -33,7 +34,7 @@
     "blocked": "Stopped at the gate",
     "notYet": "Not yet on the project",
     "totals": "Present {{present}}, late {{late}}, absent {{absent}}, stopped at the gate {{blocked}}.",
-    "last30": "Attendance, last 30 days",
+    "last30": "Attendance, last 30 working days",
     "title": "Attendance today",
     "about": "Who is on site today, and who to follow up.",
     "followUp": "To follow up today",
@@ -44,7 +45,8 @@
       "L": "L",
       "A": "A",
       "X": "X"
-    }
+    },
+    "aboutOffDay": "The site is closed today. These are the figures of the last working day."
   },
   "chart": {
     "showTable": "Show as a table",
@@ -66,19 +68,29 @@
     "companiesToAct": "Companies needing action",
     "ofCompanies": "of {{number}} listed",
     "byCompany": "By company",
-    "fourWeeksAgo": "Four weeks ago",
-    "stoppedAtGate": "Stopped at the gate",
     "documentsByKind": "Personal papers by kind (people)",
     "againstPlan": "People on site against the plan",
     "againstPlanAbout": "Planned and actual people on the project at the end of each of the last five weeks.",
     "weekTo": "Week to",
     "planned": "Planned",
-    "attendanceTrend": "Attendance, last 30 days",
-    "attendanceTrendAbout": "People present, late and absent on each of the last 30 days.",
+    "attendanceTrend": "Attendance, last 30 working days",
+    "attendanceTrendAbout": "People present, late and absent on each of the last 30 working days.",
     "byTrade": "By trade",
     "people": "People",
     "companiesWithTrade": "Companies",
-    "companyPapers": "Company papers"
+    "companyPapers": "Company papers",
+    "presentLastDay": "Present, last working day",
+    "wasBefore": "Was {{number}}",
+    "absentCount": "Absent: {{number}}",
+    "stoppedCount": "Stopped: {{number}}",
+    "papers": "Papers",
+    "expiredCount": "Expired: {{number}}",
+    "expiringCount": "Expiring: {{number}}",
+    "short": {
+      "valid": "Valid",
+      "expiring": "Expiring",
+      "expired": "Expired"
+    }
   },
   "category": {
     "rightToWork": "Right to work",
@@ -89,7 +101,8 @@
   "companies": {
     "title": "Company papers",
     "about": "Licences, registrations and insurance of each company on the project, and until when they are valid. The number is shown only by the company that holds the paper.",
-    "notShared": "Kept by the company"
+    "notShared": "Kept by the company",
+    "renewalAsked": "Renewal asked for on {{date}}"
   },
   "person": {
     "nationality": "Nationality",
@@ -156,7 +169,8 @@
     "shared": "Sent",
     "due": "Needed by",
     "late": "Late",
-    "when": "When"
+    "when": "When",
+    "newDate": "New expiry"
   },
   "band": {
     "expired": "Expired",

@@ -128,6 +128,23 @@ def pump(c, at, tag="", r=5.0):
         c.text((x, y - r - 3), tag, 1.9, "MC", bold=True)
 
 
+def parallel_pumps(c, x1, x2, branches, layer, size=3.5) -> None:
+    """Duty and standby side by side: two headers, and on each branch a valve, the pump, a
+    non-return valve and a valve. `branches` is ((tag, y), ...); the caller joins the headers."""
+    low, high = min(y for _, y in branches), max(y for _, y in branches)
+    for x in (x1, x2):
+        c.line((x, low), (x, high), layer)
+    for tag, y in branches:
+        c.line((x1, y), (x2, y), layer)
+        middle = (x1 + x2) / 2 - 2
+        valve(c, (x1 + 6, y))
+        pump(c, (middle, y), "", size)
+        check_valve(c, (x2 - 12, y))
+        valve(c, (x2 - 5, y))
+        c.text((middle, y + size + 2), tag, 1.7, "MC", bold=True)
+    c.sheet.pump_sets.append(tuple(tag for tag, _ in branches))
+
+
 def tank(c, x1, y1, x2, y2, *lines, water=0.7):
     c.rect(x1, y1, x2, y2, "M-EQPM", 50)
     level = y1 + (y2 - y1) * water
@@ -153,14 +170,51 @@ def floor_lines(c, x1, x2, y0, pitch, names_from_levels=LEVELS, size=2.2):
 # ---- layouts on the shared floor plate ------------------------------------------------------
 
 
-def plan(sheet: Sheet, caption: str, grey=True):
+def corridor_section(sheet: Sheet, rect, title_at, number_on: str) -> None:
+    """Across the corridor at section 1: who sits where in the ceiling void."""
+    v = sheet.view(10, rect, (880, 2740))
+    v.area(-250, 3350, 2050, 3600, "CONC", "A-DETL-PATT")
+    v.rect(-250, 3350, 2050, 3600, "S-CONC")
+    for x1, x2 in ((-200, 0), (1800, 2000)):
+        v.area(x1, 1900, x2, 3350, "BLOCK", "A-DETL-PATT")
+        v.rect(x1, 1900, x2, 3350, "A-WALL")
+    v.line((0, 2500), (1800, 2500), "A-CLNG", 50)
+    v.line((0, 2515), (1800, 2515), "A-CLNG")
+    v.rect(80, 2600, 380, 2800, "M-DUCT")
+    v.rect(55, 2575, 405, 2825, "A-HIDDEN")
+    v.text((230, 2700), "FA 300x200", 1.8, "MC")
+    for x, r, name, y in ((720, 63, "CHWS", 2900), (960, 63, "CHWR", 2900), (1180, 20, "CD", 2620)):
+        v.circle((x, y), r, "M-PIPE-CHWS")
+        if name != "CD":
+            v.circle((x, y), r + 30, "A-HIDDEN")
+        v.text((x, y - 150), name, 1.8, "MC")
+    v.line((650, 2805), (1040, 2805), "A-DETL", 50)
+    for x in (680, 1010):
+        v.line((x, 2805), (x, 3350), "A-DETL-THIN")
+    for x1, x2, y, name in ((1330, 1630, 2850, "POWER 300x50"), (1500, 1650, 3150, "ELV 150x50")):
+        v.pline([(x1, y + 50), (x1, y), (x2, y), (x2, y + 50)], "E-CONT")
+        for x in (x1, x2):
+            v.line((x, y + 50), (x, 3350), "A-DETL-THIN")
+        v.text(((x1 + x2) / 2, y - 70), name, 1.6, "MC")
+    v.circle((450, 3200), 25, "M-EQPM")
+    v.line((450, 3175), (450, 2500), "A-DETL-THIN")
+    v.text((450, 3285), "SPRINKLER DN32", 1.8, "MC")
+    v.dims([0, 80, 380, 720, 960, 1330, 1630, 1800], 2250, "x", 2480)
+    v.dims([0, 1800], 2100, "x", 2480)
+    v.dims([2500, 2600, 2850, 3150, 3350], -420, "y", -220)
+    v.level((2080, 2500), "+2.500", "CLG", 1.8)
+    v.level((2080, 3350), "+3.350", "SOFFIT", 1.8)
+    sheet.paper.title(title_at, 1, "SECTION THROUGH THE CORRIDOR CEILING", "1:10", 110)
+
+
+def plan(sheet: Sheet, caption: str, grey=True, furniture=False):
     """The typical floor at 1:75 over a grey architectural background, in the usual place."""
     import building as b
 
     v = sheet.view(75, (25, 240, 652, 342), (19700, 9100))
     b.grids(v)
     if grey:
-        b.plate(v, layer="X-ARCH", furniture=False, labels=False)
+        b.plate(v, layer="X-ARCH", furniture=furniture, labels=False)
     sheet.paper.title((40, 232), 1, caption, "1:75", 170)
     return v
 

@@ -15,13 +15,13 @@ const isAcknowledged = (tmt: Transmittal) => tmt.receipts.every((r) => r.receive
 
 function useItemName() {
   const { documents, submittals } = useRecords();
+  const { pick } = useWords();
   return (ref: string): string => {
     const [collection, id] = ref.split(':');
-    const found =
-      collection === 'documents'
-        ? documents.find((d) => d.id === id)
-        : submittals.find((s) => s.id === id);
-    return found ? `${found.number} · ${found.title}` : ref;
+    const document = collection === 'documents' ? documents.find((d) => d.id === id) : undefined;
+    if (document) return `${document.number} · ${document.title}`;
+    const submittal = submittals.find((s) => s.id === id);
+    return submittal ? `${submittal.number} · ${pick(submittal.title, submittal.title_ar)}` : ref;
   };
 }
 
@@ -118,7 +118,7 @@ function Page({ recordId }: PageProps) {
             cell: (x) => <RecordLink to={`communication/transmittals/${x.id}`}>{x.ref}</RecordLink>,
             sortBy: (x) => x.ref,
           },
-          { key: 'docs', header: t('documents'), cell: (x) => itemName(x.items[0]?.record ?? '') },
+          { key: 'items', header: t('documents'), cell: (x) => itemName(x.items[0]?.record ?? '') },
           { key: 'from', header: t('from'), cell: (x) => company(x.from_company) },
           {
             key: 'to',

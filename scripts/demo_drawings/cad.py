@@ -104,6 +104,7 @@ class Sheet:
         self.view_scales: list[str] = []
         self.tables: dict[str, list] = {}
         self.floors: list[tuple[str, ...]] = []
+        self.pump_sets: list[tuple[str, ...]] = []
 
     def view(self, scale: float, paper_rect, centre) -> "Canvas":
         """A view at 1:`scale` shown in `paper_rect` (x, y, w, h); `centre` is the model point in

@@ -2,7 +2,7 @@
   "groups": [
     {
       "companyId": "gc-ironbark",
-      "fourWeeksAgo": 55,
+      "fourWeeksAgo": 58,
       "deployed": 62,
       "trades": [
         {
@@ -31,21 +31,21 @@
         }
       ],
       "today": {
-        "present": 59,
-        "late": 2,
-        "absent": 3,
+        "present": 56,
+        "late": 3,
+        "absent": 6,
         "blocked": 0
       },
       "blockedAtGate": 0,
       "categories": {
         "rightToWork": {
-          "valid": 57,
-          "expiring": 5,
+          "valid": 60,
+          "expiring": 2,
           "expired": 0
         },
         "insurance": {
-          "valid": 62,
-          "expiring": 0,
+          "valid": 61,
+          "expiring": 1,
           "expired": 0
         },
         "induction": {
@@ -54,15 +54,15 @@
           "expired": 0
         },
         "competency": {
-          "valid": 48,
-          "expiring": 0,
+          "valid": 46,
+          "expiring": 2,
           "expired": 0
         }
       }
     },
     {
       "companyId": "mep-palmcool",
-      "fourWeeksAgo": 27,
+      "fourWeeksAgo": 26,
       "deployed": 30,
       "trades": [
         {
@@ -79,22 +79,22 @@
         }
       ],
       "today": {
-        "present": 26,
+        "present": 28,
         "late": 1,
-        "absent": 2,
+        "absent": 0,
         "blocked": 2
       },
       "blockedAtGate": 2,
       "categories": {
         "rightToWork": {
-          "valid": 26,
+          "valid": 25,
           "expiring": 3,
-          "expired": 1
+          "expired": 2
         },
         "insurance": {
-          "valid": 29,
+          "valid": 30,
           "expiring": 0,
-          "expired": 1
+          "expired": 0
         },
         "induction": {
           "valid": 30,
@@ -110,7 +110,7 @@
     },
     {
       "companyId": "dom-quillon-hvac",
-      "fourWeeksAgo": 12,
+      "fourWeeksAgo": 14,
       "deployed": 14,
       "trades": [
         {
@@ -123,21 +123,21 @@
         }
       ],
       "today": {
-        "present": 12,
-        "late": 0,
-        "absent": 1,
+        "present": 13,
+        "late": 1,
+        "absent": 0,
         "blocked": 1
       },
       "blockedAtGate": 1,
       "categories": {
         "rightToWork": {
-          "valid": 12,
-          "expiring": 1,
+          "valid": 11,
+          "expiring": 2,
           "expired": 1
         },
         "insurance": {
-          "valid": 13,
-          "expiring": 1,
+          "valid": 14,
+          "expiring": 0,
           "expired": 0
         },
         "induction": {
@@ -154,7 +154,7 @@
     },
     {
       "companyId": "dom-bluewren-plumbing",
-      "fourWeeksAgo": 11,
+      "fourWeeksAgo": 12,
       "deployed": 13,
       "trades": [
         {
@@ -207,21 +207,21 @@
         }
       ],
       "today": {
-        "present": 10,
+        "present": 11,
         "late": 0,
-        "absent": 1,
+        "absent": 0,
         "blocked": 2
       },
-      "blockedAtGate": 1,
+      "blockedAtGate": 2,
       "categories": {
         "rightToWork": {
-          "valid": 12,
-          "expiring": 0,
-          "expired": 1
+          "valid": 10,
+          "expiring": 1,
+          "expired": 2
         },
         "insurance": {
-          "valid": 12,
-          "expiring": 1,
+          "valid": 13,
+          "expiring": 0,
           "expired": 0
         },
         "induction": {
@@ -230,15 +230,15 @@
           "expired": 0
         },
         "competency": {
-          "valid": 11,
+          "valid": 12,
           "expiring": 0,
-          "expired": 1
+          "expired": 0
         }
       }
     },
     {
       "companyId": "dom-emberline-fire",
-      "fourWeeksAgo": 11,
+      "fourWeeksAgo": 12,
       "deployed": 12,
       "trades": [
         {
@@ -247,9 +247,9 @@
         }
       ],
       "today": {
-        "present": 12,
-        "late": 1,
-        "absent": 0,
+        "present": 11,
+        "late": 0,
+        "absent": 1,
         "blocked": 0
       },
       "blockedAtGate": 0,
@@ -282,25 +282,21 @@
       "deployed": 11,
       "trades": [
         {
-          "trade": "Ceiling fixer",
-          "total": 6
-        },
-        {
           "trade": null,
-          "total": 5
+          "total": 11
         }
       ],
       "today": {
-        "present": 10,
-        "late": 1,
-        "absent": 1,
+        "present": 11,
+        "late": 0,
+        "absent": 0,
         "blocked": 0
       },
       "blockedAtGate": 0,
       "categories": {
         "rightToWork": {
-          "valid": 9,
-          "expiring": 2,
+          "valid": 10,
+          "expiring": 1,
           "expired": 0
         },
         "insurance": {
@@ -315,14 +311,14 @@
         },
         "competency": {
           "valid": 9,
-          "expiring": 0,
+          "expiring": 1,
           "expired": 0
         }
       }
     },
     {
       "companyId": "dom-tidemark-wp",
-      "fourWeeksAgo": 10,
+      "fourWeeksAgo": 9,
       "deployed": 10,
       "trades": [
         {
@@ -332,15 +328,15 @@
       ],
       "today": {
         "present": 10,
-        "late": 0,
+        "late": 1,
         "absent": 0,
         "blocked": 0
       },
       "blockedAtGate": 0,
       "categories": {
         "rightToWork": {
-          "valid": 9,
-          "expiring": 1,
+          "valid": 8,
+          "expiring": 2,
           "expired": 0
         },
         "insurance": {
@@ -354,8 +350,8 @@
           "expired": 0
         },
         "competency": {
-          "valid": 8,
-          "expiring": 1,
+          "valid": 9,
+          "expiring": 0,
           "expired": 0
         }
       }
@@ -372,7 +368,7 @@
       ],
       "today": {
         "present": 7,
-        "late": 1,
+        "late": 0,
         "absent": 1,
         "blocked": 0
       },
@@ -402,7 +398,7 @@
     },
     {
       "companyId": "nsc-skyhollow-lifts",
-      "fourWeeksAgo": 5,
+      "fourWeeksAgo": 7,
       "deployed": 7,
       "trades": [
         {
@@ -445,185 +441,191 @@
   "deployed": 180,
   "days": [
     {
-      "present": 154,
+      "present": 161,
       "late": 9,
       "absent": 6,
       "blocked": 0
     },
     {
-      "present": 152,
-      "late": 9,
-      "absent": 8,
-      "blocked": 0
-    },
-    {
-      "present": 150,
-      "late": 8,
-      "absent": 10,
-      "blocked": 0
-    },
-    {
-      "present": 152,
-      "late": 8,
-      "absent": 8,
+      "present": 161,
+      "late": 11,
+      "absent": 6,
       "blocked": 0
     },
     {
       "present": 156,
-      "late": 8,
-      "absent": 4,
+      "late": 7,
+      "absent": 11,
       "blocked": 0
     },
     {
-      "present": 155,
-      "late": 4,
-      "absent": 4,
-      "blocked": 1
-    },
-    {
-      "present": 151,
-      "late": 6,
-      "absent": 8,
-      "blocked": 1
-    },
-    {
-      "present": 150,
-      "late": 9,
-      "absent": 8,
-      "blocked": 2
-    },
-    {
-      "present": 151,
-      "late": 4,
-      "absent": 7,
-      "blocked": 2
-    },
-    {
-      "present": 152,
-      "late": 11,
-      "absent": 6,
-      "blocked": 2
-    },
-    {
-      "present": 151,
-      "late": 4,
-      "absent": 7,
-      "blocked": 2
-    },
-    {
-      "present": 157,
+      "present": 164,
       "late": 11,
       "absent": 3,
-      "blocked": 3
-    },
-    {
-      "present": 146,
-      "late": 9,
-      "absent": 16,
-      "blocked": 3
-    },
-    {
-      "present": 158,
-      "late": 8,
-      "absent": 4,
-      "blocked": 4
-    },
-    {
-      "present": 156,
-      "late": 5,
-      "absent": 7,
-      "blocked": 4
-    },
-    {
-      "present": 154,
-      "late": 10,
-      "absent": 9,
-      "blocked": 4
-    },
-    {
-      "present": 155,
-      "late": 10,
-      "absent": 9,
-      "blocked": 4
-    },
-    {
-      "present": 150,
-      "late": 7,
-      "absent": 15,
-      "blocked": 4
-    },
-    {
-      "present": 153,
-      "late": 11,
-      "absent": 12,
-      "blocked": 4
-    },
-    {
-      "present": 158,
-      "late": 8,
-      "absent": 7,
-      "blocked": 4
+      "blocked": 0
     },
     {
       "present": 159,
-      "late": 9,
-      "absent": 7,
-      "blocked": 4
-    },
-    {
-      "present": 157,
-      "late": 9,
-      "absent": 9,
-      "blocked": 4
-    },
-    {
-      "present": 158,
-      "late": 4,
+      "late": 13,
       "absent": 8,
-      "blocked": 5
+      "blocked": 0
     },
     {
       "present": 160,
+      "late": 11,
+      "absent": 7,
+      "blocked": 0
+    },
+    {
+      "present": 154,
       "late": 10,
+      "absent": 13,
+      "blocked": 0
+    },
+    {
+      "present": 159,
+      "late": 6,
+      "absent": 8,
+      "blocked": 0
+    },
+    {
+      "present": 158,
+      "late": 5,
       "absent": 9,
-      "blocked": 5
+      "blocked": 0
+    },
+    {
+      "present": 159,
+      "late": 7,
+      "absent": 8,
+      "blocked": 0
+    },
+    {
+      "present": 163,
+      "late": 9,
+      "absent": 4,
+      "blocked": 0
+    },
+    {
+      "present": 161,
+      "late": 10,
+      "absent": 6,
+      "blocked": 0
+    },
+    {
+      "present": 161,
+      "late": 12,
+      "absent": 6,
+      "blocked": 1
+    },
+    {
+      "present": 161,
+      "late": 6,
+      "absent": 6,
+      "blocked": 2
+    },
+    {
+      "present": 157,
+      "late": 6,
+      "absent": 11,
+      "blocked": 2
     },
     {
       "present": 156,
-      "late": 8,
-      "absent": 15,
-      "blocked": 5
+      "late": 12,
+      "absent": 12,
+      "blocked": 2
     },
     {
-      "present": 167,
+      "present": 161,
+      "late": 7,
+      "absent": 7,
+      "blocked": 3
+    },
+    {
+      "present": 164,
       "late": 5,
-      "absent": 6,
-      "blocked": 5
+      "absent": 5,
+      "blocked": 3
+    },
+    {
+      "present": 161,
+      "late": 9,
+      "absent": 9,
+      "blocked": 3
+    },
+    {
+      "present": 166,
+      "late": 5,
+      "absent": 4,
+      "blocked": 3
     },
     {
       "present": 162,
+      "late": 8,
+      "absent": 10,
+      "blocked": 3
+    },
+    {
+      "present": 164,
+      "late": 6,
+      "absent": 8,
+      "blocked": 3
+    },
+    {
+      "present": 164,
+      "late": 10,
+      "absent": 8,
+      "blocked": 3
+    },
+    {
+      "present": 163,
       "late": 13,
+      "absent": 10,
+      "blocked": 4
+    },
+    {
+      "present": 162,
+      "late": 12,
       "absent": 11,
       "blocked": 5
     },
     {
-      "present": 162,
-      "late": 10,
-      "absent": 12,
-      "blocked": 6
+      "present": 166,
+      "late": 11,
+      "absent": 7,
+      "blocked": 5
     },
     {
-      "present": 159,
-      "late": 10,
-      "absent": 15,
-      "blocked": 6
-    },
-    {
-      "present": 165,
-      "late": 6,
+      "present": 164,
+      "late": 5,
       "absent": 9,
+      "blocked": 5
+    },
+    {
+      "present": 164,
+      "late": 10,
+      "absent": 10,
+      "blocked": 6
+    },
+    {
+      "present": 168,
+      "late": 6,
+      "absent": 6,
+      "blocked": 6
+    },
+    {
+      "present": 166,
+      "late": 6,
+      "absent": 8,
       "blocked": 6
     }
   ],
-  "deployedByWeek": [160, 160, 167, 171, 180]
+  "deployedByWeek": [
+    167,
+    167,
+    172,
+    177,
+    180
+  ]
 }

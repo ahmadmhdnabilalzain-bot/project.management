@@ -1,20 +1,20 @@
 import { useTranslation } from 'react-i18next';
+import { Skeleton } from '../../../components/ui/skeleton';
 import { Figures, Register, ShowcaseHeader } from '../ui';
 import { useViewer } from '../viewer';
 import { ownMoney } from './access';
-import { contractOf, useMoney } from './data';
+import { useMoney } from './data';
 import { moneyPage, useMoneyFormat } from './strings';
 
 function Subcontracts() {
   const { t } = useTranslation('showcase-money');
   const format = useMoneyFormat();
-  const data = useMoney();
   const viewer = useViewer();
-  if (!viewer) return null;
+  const data = useMoney(viewer);
+  if (!viewer || !data) return <Skeleton />;
   const rows = ownMoney(viewer, data).subcontracts.map((sub) => ({
     ...sub,
-    title: contractOf(sub.contract)?.title ?? sub.contract,
-    value: contractOf(sub.contract)?.amount_aed ?? 0,
+    value: sub.amount_aed,
   }));
   type Row = (typeof rows)[number];
   const amount = (key: string, header: string, of: (row: Row) => number) => ({
@@ -44,14 +44,13 @@ function Subcontracts() {
         caption={t('subcontracts')}
         rows={rows}
         getRowId={(row) => row.contract}
-        searchText={(row) => `${row.title} ${row.package}`}
+        searchText={(row) => `${row.title} ${row.title_ar} ${row.package}`}
         columns={[
-          { key: 'title', header: t('title'), cell: (r) => r.title, sortBy: (r) => r.title },
           {
-            key: 'package',
-            header: t('package'),
-            cell: (r) => r.package,
-            sortBy: (r) => r.package,
+            key: 'title',
+            header: t('title'),
+            cell: (r) => format.pick(r.title, r.title_ar),
+            sortBy: (r) => r.title,
           },
           amount('value', t('value'), (r) => r.value),
           amount('certified', t('certifiedColumn'), (r) => r.certified_aed),

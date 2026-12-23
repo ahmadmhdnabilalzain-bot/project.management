@@ -98,13 +98,13 @@ provisional_chat:
           author: 'u-anouk'
           sent_day: -2
           at: '16:55'
-          body: 'I will issue the resolved level after meeting 14.'
+          body: 'As agreed at meeting 14, I will issue the resolved level.'
           task: 'act-101'
         - id: 'msg-012'
           author: 'u-faris'
           sent_day: 0
           at: '08:15'
-          body: 'This action was due yesterday. Can we have the level today?'
+          body: 'The ceiling grid is waiting for this level. Can we have it today?'
     - id: 'thr-003'
       kind: 'record_thread'
       scope: 'shared'
@@ -523,7 +523,7 @@ provisional_chat:
           author: 'u-faris'
           sent_day: -9
           at: '17:20'
-          body: 'Revision is being drawn. We need it approved before the roof pour.'
+          body: 'Revision is being drawn. We need it approved before the plinths are cast.'
     - id: 'thr-015'
       kind: 'record_thread'
       scope: 'shared'

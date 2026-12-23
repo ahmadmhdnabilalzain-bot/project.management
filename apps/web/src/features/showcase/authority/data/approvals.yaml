@@ -96,14 +96,14 @@ approvals:
     authority: 'auth-building-control'
     obtained_by: 'lead-alder-finch'
     status: 'obtained'
-    reference: '999-PLN-0003'
+    reference: '999-PLN-0004'
     needed_day: -936
-    submitted_day: -940
-    decided_day: -936
+    submitted_day: -280
+    decided_day: -270
     valid_until_day: 95
     renewal:
-      en: 'Yearly. Start the renewal 30 days before it ends.'
-      ar: 'سنوياً. يبدأ التجديد قبل الانتهاء بثلاثين يوماً.'
+      en: 'Yearly. This is the current year’s registration; start the next renewal 30 days before it ends.'
+      ar: 'سنوياً. هذا تسجيل السنة الحالية، ويبدأ التجديد التالي قبل الانتهاء بثلاثين يوماً.'
     fee_status: 'paid'
     fee_aed: null
     fee_paid_by: 'lead-alder-finch'
@@ -111,11 +111,7 @@ approvals:
     drawings: []
     conditions: []
     comments: []
-    source:
-      instrument: 'Law 14 of 2025'
-      article: null
-      register: 'DXB-LAW-005'
-      official: true
+    source: null
   - id: 'apv-004'
     category: 'environment'
     stage: 'planning'
@@ -124,7 +120,7 @@ approvals:
     authority: 'auth-environment'
     obtained_by: 'dev-cedar-plateau'
     status: 'obtained'
-    reference: '999-PLN-0004'
+    reference: '999-PLN-0003'
     needed_day: -880
     submitted_day: -920
     decided_day: -880
@@ -179,7 +175,7 @@ approvals:
     authority: 'auth-civil-defence'
     obtained_by: 'lead-alder-finch'
     status: 'obtained'
-    reference: '999-DES-0006'
+    reference: '999-DES-0013'
     needed_day: -846
     submitted_day: -885
     decided_day: -846
@@ -209,7 +205,7 @@ approvals:
     authority: 'auth-power-water'
     obtained_by: 'mepc-cobalt-grove'
     status: 'obtained'
-    reference: '999-DES-0007'
+    reference: '999-DES-0008'
     needed_day: -852
     submitted_day: -875
     decided_day: -852
@@ -234,7 +230,7 @@ approvals:
     authority: 'auth-building-control'
     obtained_by: 'lead-alder-finch'
     status: 'obtained'
-    reference: '999-DES-0008'
+    reference: '999-DES-0015'
     needed_day: -840
     submitted_day: -845
     decided_day: -840
@@ -266,7 +262,7 @@ approvals:
     authority: 'auth-building-control'
     obtained_by: 'dev-cedar-plateau'
     status: 'obtained'
-    reference: '999-DES-0009'
+    reference: '999-DES-0007'
     needed_day: -856
     submitted_day: -880
     decided_day: -856
@@ -322,7 +318,7 @@ approvals:
     authority: 'auth-drainage'
     obtained_by: 'mepc-cobalt-grove'
     status: 'obtained'
-    reference: '999-DES-0011'
+    reference: '999-DES-0012'
     needed_day: -848
     submitted_day: -870
     decided_day: -848
@@ -345,7 +341,7 @@ approvals:
     authority: 'auth-telecom'
     obtained_by: 'mepc-cobalt-grove'
     status: 'obtained'
-    reference: '999-DES-0012'
+    reference: '999-DES-0009'
     needed_day: -851
     submitted_day: -868
     decided_day: -851
@@ -372,7 +368,7 @@ approvals:
     authority: 'auth-roads'
     obtained_by: 'lead-alder-finch'
     status: 'obtained'
-    reference: '999-DES-0013'
+    reference: '999-DES-0006'
     needed_day: -858
     submitted_day: -890
     decided_day: -858
@@ -399,7 +395,7 @@ approvals:
     authority: 'auth-aviation'
     obtained_by: 'lead-alder-finch'
     status: 'obtained'
-    reference: '999-DES-0014'
+    reference: '999-DES-0011'
     needed_day: -849
     submitted_day: -866
     decided_day: -849
@@ -428,7 +424,7 @@ approvals:
     authority: 'auth-building-control'
     obtained_by: 'lead-alder-finch'
     status: 'obtained'
-    reference: '999-DES-0015'
+    reference: '999-DES-0014'
     needed_day: -843
     submitted_day: -850
     decided_day: -843
@@ -442,11 +438,7 @@ approvals:
     drawings: []
     conditions: []
     comments: []
-    source:
-      instrument: 'Law 2 of 2026'
-      article: 'Art. 11'
-      register: 'DXB-LAW-003'
-      official: true
+    source: null
   - id: 'apv-016'
     category: 'building'
     stage: 'design'
@@ -469,11 +461,7 @@ approvals:
     drawings: []
     conditions: []
     comments: []
-    source:
-      instrument: 'Municipal Circular 9-1-3 of 2026'
-      article: null
-      register: 'DXB-DM-011'
-      official: true
+    source: null
   - id: 'apv-017'
     category: 'building'
     stage: 'permit'
@@ -482,10 +470,10 @@ approvals:
     authority: 'auth-building-control'
     obtained_by: 'gc-ironbark'
     status: 'obtained'
-    reference: '999-PRM-0017'
+    reference: '999-PRM-0025'
     needed_day: -578
-    submitted_day: -585
-    decided_day: -578
+    submitted_day: -325
+    decided_day: -317
     valid_until_day: 48
     renewal:
       en: 'Yearly. A lapsed registration stops new permits.'
@@ -510,7 +498,7 @@ approvals:
     authority: 'auth-building-control'
     obtained_by: 'gc-ironbark'
     status: 'obtained'
-    reference: '999-PRM-0018'
+    reference: '999-PRM-0026'
     needed_day: -219
     submitted_day: -240
     decided_day: -219
@@ -537,14 +525,14 @@ approvals:
     authority: 'auth-building-control'
     obtained_by: 'gc-ironbark'
     status: 'obtained'
-    reference: '999-PRM-0019'
+    reference: '999-PRM-0017'
     needed_day: -562
     submitted_day: -566
     decided_day: -562
-    valid_until_day: 27
+    valid_until_day: 655
     renewal:
-      en: 'The permit is held if the policy lapses.'
-      ar: 'تُعلَّق الرخصة إذا انتهت الوثيقة.'
+      en: 'Runs from the permit until one year after the completion certificate. The permit is held if it lapses.'
+      ar: 'تسري من تاريخ الرخصة حتى سنة بعد شهادة الإنجاز، وتُعلَّق الرخصة إذا انتهت.'
     fee_status: 'paid'
     fee_aed: null
     fee_paid_by: 'gc-ironbark'
@@ -566,7 +554,7 @@ approvals:
     authority: 'auth-building-control'
     obtained_by: 'gc-ironbark'
     status: 'obtained'
-    reference: '999-PRM-0020'
+    reference: '999-PRM-0018'
     needed_day: -541
     submitted_day: -560
     decided_day: -541
@@ -600,7 +588,7 @@ approvals:
     authority: 'auth-building-control'
     obtained_by: 'gc-ironbark'
     status: 'obtained'
-    reference: '999-PRM-0021'
+    reference: '999-PRM-0020'
     needed_day: -505
     submitted_day: -520
     decided_day: -505
@@ -614,11 +602,7 @@ approvals:
     drawings: []
     conditions: []
     comments: []
-    source:
-      instrument: 'Municipal Safety Guide for Construction Works, July 2026'
-      article: null
-      register: 'DXB-SAF-001'
-      official: true
+    source: null
   - id: 'apv-022'
     category: 'structure'
     stage: 'permit'
@@ -627,7 +611,7 @@ approvals:
     authority: 'auth-building-control'
     obtained_by: 'gc-ironbark'
     status: 'obtained'
-    reference: '999-PRM-0022'
+    reference: '999-PRM-0023'
     needed_day: -387
     submitted_day: -393
     decided_day: -387
@@ -638,6 +622,7 @@ approvals:
     fee_paid_by: 'gc-ironbark'
     needs:
       - 'apv-020'
+      - 'apv-029'
     drawings: []
     conditions: []
     comments: []
@@ -650,14 +635,14 @@ approvals:
     authority: 'auth-environment'
     obtained_by: 'gc-ironbark'
     status: 'obtained'
-    reference: '999-PRM-0023'
+    reference: '999-PRM-0028'
     needed_day: -371
-    submitted_day: -380
-    decided_day: -371
+    submitted_day: -178
+    decided_day: -170
     valid_until_day: 12
     renewal:
-      en: 'Every six months while pumping continues. The application is not yet made.'
-      ar: 'كل ستة أشهر ما دام الضخ مستمراً. لم يُقدَّم طلب التجديد بعد.'
+      en: 'Every six months while pumping continues. The next renewal is not yet applied for.'
+      ar: 'كل ستة أشهر ما دام الضخ مستمراً. لم يُقدَّم طلب التجديد التالي بعد.'
     fee_status: 'paid'
     fee_aed: 3500
     fee_paid_by: 'gc-ironbark'
@@ -681,8 +666,8 @@ approvals:
     status: 'obtained'
     reference: '999-PRM-0024'
     needed_day: -356
-    submitted_day: -372
-    decided_day: -356
+    submitted_day: -356
+    decided_day: -340
     valid_until_day: 25
     renewal:
       en: 'Yearly. Renew before the hoarding permit ends.'
@@ -708,7 +693,7 @@ approvals:
     authority: 'auth-building-control'
     obtained_by: 'gc-ironbark'
     status: 'obtained'
-    reference: '999-PRM-0025'
+    reference: '999-PRM-0027'
     needed_day: -192
     submitted_day: -205
     decided_day: -192
@@ -729,12 +714,12 @@ approvals:
   - id: 'apv-026'
     category: 'night_work'
     stage: 'permit'
-    title: 'Night work permit, slab pours'
-    title_ar: 'تصريح العمل الليلي لصبّ البلاطات'
+    title: 'Night work permit, roof plinth pours and deliveries'
+    title_ar: 'تصريح العمل الليلي لصبّ قواعد السطح والتوريدات'
     authority: 'auth-building-control'
     obtained_by: 'gc-ironbark'
     status: 'obtained'
-    reference: '999-PRM-0026'
+    reference: '999-PRM-0030'
     needed_day: -22
     submitted_day: -25
     decided_day: -22
@@ -765,7 +750,7 @@ approvals:
     authority: 'auth-building-control'
     obtained_by: 'gc-ironbark'
     status: 'obtained'
-    reference: '999-PRM-0027'
+    reference: '999-PRM-0029'
     needed_day: -38
     submitted_day: -40
     decided_day: -38
@@ -792,7 +777,7 @@ approvals:
     authority: 'auth-security'
     obtained_by: 'gc-ironbark'
     status: 'obtained'
-    reference: '999-PRM-0028'
+    reference: '999-PRM-0021'
     needed_day: -500
     submitted_day: -510
     decided_day: -500
@@ -819,11 +804,11 @@ approvals:
     authority: 'auth-power-water'
     obtained_by: 'gc-ironbark'
     status: 'obtained'
-    reference: '999-PRM-0029'
-    needed_day: -84
-    submitted_day: -96
-    decided_day: -84
-    valid_until_day: 96
+    reference: '999-PRM-0022'
+    needed_day: -390
+    submitted_day: -402
+    decided_day: -390
+    valid_until_day: null
     renewal: null
     fee_status: 'paid'
     fee_aed: null
@@ -833,11 +818,7 @@ approvals:
     drawings: []
     conditions: []
     comments: []
-    source:
-      instrument: 'Cabinet Resolution 58 of 2026'
-      article: 'Schedule 1'
-      register: 'FED-UTIL-007'
-      official: true
+    source: null
   - id: 'apv-030'
     category: 'power_water'
     stage: 'permit'
@@ -846,7 +827,7 @@ approvals:
     authority: 'auth-power-water'
     obtained_by: 'gc-ironbark'
     status: 'obtained'
-    reference: '999-PRM-0030'
+    reference: '999-PRM-0019'
     needed_day: -508
     submitted_day: -520
     decided_day: -508
@@ -902,10 +883,10 @@ approvals:
     authority: 'auth-building-control'
     obtained_by: 'gc-ironbark'
     status: 'obtained'
-    reference: '999-CON-0032'
-    needed_day: -293
+    reference: '999-CON-0034'
+    needed_day: -291
     submitted_day: -295
-    decided_day: -293
+    decided_day: -291
     valid_until_day: null
     renewal: null
     fee_status: 'paid'
@@ -956,10 +937,10 @@ approvals:
     authority: 'auth-conformity'
     obtained_by: 'gc-ironbark'
     status: 'obtained'
-    reference: '999-CON-0034'
-    needed_day: -52
-    submitted_day: -60
-    decided_day: -52
+    reference: '999-CON-0032'
+    needed_day: -378
+    submitted_day: -390
+    decided_day: -378
     valid_until_day: 130
     renewal: null
     fee_status: 'paid'
@@ -982,8 +963,8 @@ approvals:
     authority: 'auth-civil-defence'
     obtained_by: 'mep-palmcool'
     status: 'returned'
-    reference: '999-CON-0035'
-    needed_day: 6
+    reference: '999-CON-0037'
+    needed_day: 18
     submitted_day: -9
     decided_day: -1
     valid_until_day: null
@@ -1021,7 +1002,7 @@ approvals:
     authority: 'auth-power-water'
     obtained_by: 'mep-palmcool'
     status: 'submitted'
-    reference: '999-CON-0036'
+    reference: '999-CON-0035'
     needed_day: 120
     submitted_day: -21
     decided_day: null
@@ -1048,7 +1029,7 @@ approvals:
     authority: 'auth-drainage'
     obtained_by: 'mep-palmcool'
     status: 'submitted'
-    reference: '999-CON-0037'
+    reference: '999-CON-0036'
     needed_day: 150
     submitted_day: -14
     decided_day: null
@@ -1162,6 +1143,7 @@ approvals:
     fee_paid_by: 'gc-ironbark'
     needs:
       - 'apv-035'
+      - 'apv-042'
     drawings: []
     conditions: []
     comments: []
@@ -1266,6 +1248,8 @@ approvals:
     fee_aed: null
     fee_paid_by: 'lead-alder-finch'
     needs:
+      - 'apv-020'
+      - 'apv-039'
       - 'apv-038'
       - 'apv-040'
       - 'apv-041'

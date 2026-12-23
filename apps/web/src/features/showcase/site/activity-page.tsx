@@ -22,7 +22,7 @@ export function ActivityPage({
       .map((link) => ({ link, other })),
   );
   const reports = data.daily.reports
-    .filter((r) => r.work.some((w) => w.activity === activity.id))
+    .filter((r) => r.status !== 'drafting' && r.work.some((w) => w.activity === activity.id))
     .reverse();
   const actual = (day: number | null) => (day === null ? '—' : date(day));
   const linkList = (title: string, links: typeof before) => (

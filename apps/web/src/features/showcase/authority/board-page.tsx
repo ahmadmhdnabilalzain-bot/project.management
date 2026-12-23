@@ -7,7 +7,7 @@ import { DataTable, type DataTableColumn } from '../../../components/ui/data-tab
 import { Figures, RecordLink, ShowcaseHeader, StatusPill } from '../ui';
 import { STAGES, type Approval } from './model';
 import { Section } from './parts';
-import { actsNext, blockedBy, isLate, needsAction, stateOf, waitingOn } from './rules';
+import { actsNext, blockedBy, isLate, needsAction, stateOf, urgentFirst, waitingOn } from './rules';
 import { STATE_TONES, useAuthority } from './use-authority';
 
 export function BoardPage() {
@@ -16,14 +16,19 @@ export function BoardPage() {
   const count = (test: (state: ReturnType<typeof stateOf>) => boolean) =>
     format.number(approvals.filter((each) => test(stateOf(each))).length);
   const link = (each: Approval) => (
-    <RecordLink key={each.id} to={`authority/register/${each.id}`}>
+    <RecordLink key={each.id} to={`authority/register/${each.id}`} isWrapping>
       {title(each)}
     </RecordLink>
   );
   const list = (items: readonly Approval[]) =>
     items.length === 0 ? '—' : <span className="flex flex-col">{items.map(link)}</span>;
 
-  const name: DataTableColumn<Approval> = { key: 'title', header: t('approval'), cell: link };
+  const name: DataTableColumn<Approval> = {
+    key: 'title',
+    header: t('approval'),
+    // Keeps a name to two or three lines on a tablet, where the table scrolls sideways.
+    cell: (each) => <span className="inline-block min-w-36 lg:min-w-44">{link(each)}</span>,
+  };
   const state: DataTableColumn<Approval> = {
     key: 'state',
     header: t('status'),
@@ -55,25 +60,42 @@ export function BoardPage() {
       );
     },
   };
+  const until: DataTableColumn<Approval> = {
+    key: 'until',
+    header: t('validUntil'),
+    cell: (each) => day(each.valid_until_date),
+  };
+  // Status and validity come first, so that a tablet shows them without scrolling.
   const complete: readonly DataTableColumn<Approval>[] = [
     name,
+    state,
+    until,
+    { key: 'given', header: t('given'), cell: (each) => day(each.decided_date) },
     {
       key: 'reference',
       header: t('reference'),
       cell: (each) => <bdi>{each.reference ?? '—'}</bdi>,
     },
     { key: 'authority', header: t('authority'), cell: (each) => authority(each.authority) },
-    { key: 'given', header: t('given'), cell: (each) => day(each.decided_date) },
-    state,
   ];
+  const related = (items: readonly Approval[]) => (
+    <span className="inline-block min-w-48">{list(items)}</span>
+  );
   const open: readonly DataTableColumn<Approval>[] = [
     name,
     state,
-    next,
     due,
-    { key: 'waits', header: t('waitsFor'), cell: (each) => list(waitingOn(each, approvals)) },
-    { key: 'blocks', header: t('holdsBack'), cell: (each) => list(blockedBy(each, approvals)) },
+    next,
+    { key: 'waits', header: t('waitsFor'), cell: (each) => related(waitingOn(each, approvals)) },
+    { key: 'blocks', header: t('holdsBack'), cell: (each) => related(blockedBy(each, approvals)) },
   ];
+  /** A column that would hold only dashes is left out, so that the others have the room. */
+  const openFor = (rows: readonly Approval[]) =>
+    open.filter(
+      (column) =>
+        (column.key !== 'waits' || rows.some((each) => waitingOn(each, approvals).length > 0)) &&
+        (column.key !== 'blocks' || rows.some((each) => blockedBy(each, approvals).length > 0)),
+    );
   const table = (
     caption: string,
     rows: readonly Approval[],
@@ -88,7 +110,7 @@ export function BoardPage() {
       columns={columns}
     />
   );
-  const urgent = approvals.filter(needsAction);
+  const urgent = urgentFirst(approvals.filter(needsAction));
 
   return (
     <div className="flex flex-col gap-5">
@@ -115,7 +137,7 @@ export function BoardPage() {
       />
       {urgent.length > 0 && (
         <Section title={t('needsAction')}>
-          {table(t('needsAction'), urgent, [name, state, next, due])}
+          {table(t('needsAction'), urgent, [name, state, due, next])}
         </Section>
       )}
       {STAGES.map((stage) => {
@@ -128,7 +150,7 @@ export function BoardPage() {
         });
         return (
           <Section key={stage} title={heading}>
-            {table(heading, rows, held === rows.length ? complete : open)}
+            {table(heading, rows, held === rows.length ? complete : openFor(rows))}
           </Section>
         );
       })}

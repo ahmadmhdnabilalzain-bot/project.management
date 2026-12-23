@@ -1,25 +1,57 @@
 import { DataTable } from '../../../../components/ui/data-table';
 import type { PageProps } from '../../define-area';
-import { Facts, Register, RecordLink, ShowcaseHeader, Timeline } from '../../ui';
+import { Facts, Register, RecordLink, ShowcaseHeader, StatusPill, Timeline } from '../../ui';
 import { useNames, useSafety } from '../data';
 import { permitClock, permitEnd, permitsToday, teamSize } from '../model';
 import { filterOf, Pill, Section, useSiteMinute, useWords, type Words } from '../shared';
 import type { Permit } from '../types';
 import { Missing, RecordHeader } from './common';
 
+const timeOfDay = (minutes: number): string => {
+  const inDay = ((minutes % 1440) + 1440) % 1440;
+  return `${String(Math.floor(inDay / 60)).padStart(2, '0')}:${String(inDay % 60).padStart(2, '0')}`;
+};
+
+const isIssuedAndStanding = (permit: Permit): boolean =>
+  permit.status === 'active' || permit.status === 'suspended';
+
+/** The state as the clock has it: an issued permit is ended after its end, waiting before it. */
+export function PermitState({
+  permit,
+  minute,
+}: {
+  readonly permit: Permit;
+  readonly minute: number;
+}) {
+  const { word } = useWords();
+  const clock = permitClock(permit, minute);
+  if (isIssuedAndStanding(permit) && clock.state === 'ended') {
+    return (
+      <StatusPill tone="neutral">
+        {word('permit.endedAt', { time: timeOfDay(permitEnd(permit)) })}
+      </StatusPill>
+    );
+  }
+  if (permit.status === 'active' && clock.state === 'not_started') {
+    return <StatusPill tone="info">{word('permit.from', { time: permit.start_time })}</StatusPill>;
+  }
+  return <Pill group="permitStatus" value={permit.status} />;
+}
+
 /** What is left of a permit's validity, in words. */
 export function timeLeft(words: Words, permit: Permit, minute: number): string {
   const { word, number } = words;
-  if (permit.status === 'suspended') return word('permit.stopped');
   if (permit.status === 'requested') return word('permit.notIssued');
-  if (permit.status !== 'active') return '–';
+  if (!isIssuedAndStanding(permit)) return '–';
   const clock = permitClock(permit, minute);
-  if (clock.state === 'ended') return word('permit.ended');
-  const values = {
+  if (clock.state === 'ended')
+    return word('permit.endedAt', { time: timeOfDay(permitEnd(permit)) });
+  if (permit.status === 'suspended') return word('permit.stopped');
+  if (clock.state === 'not_started') return word('permit.from', { time: permit.start_time });
+  return word('permit.left', {
     hours: number(Math.floor(clock.minutes / 60)),
     minutes: number(clock.minutes % 60),
-  };
-  return word(clock.state === 'running' ? 'permit.left' : 'permit.startsIn', values);
+  });
 }
 
 const permitLink = (permit: Permit) => (
@@ -65,7 +97,7 @@ export function TodayPermits({ permits }: { readonly permits: readonly Permit[] 
         {
           key: 'status',
           header: word('field.status'),
-          cell: (permit) => <Pill group="permitStatus" value={permit.status} />,
+          cell: (permit) => <PermitState permit={permit} minute={minute} />,
         },
         {
           key: 'left',
@@ -101,7 +133,7 @@ export function PermitsScreen({ recordId }: PageProps) {
           pageTitle={pageTitle}
           title={text(record, 'title')}
           reference={record.ref}
-          pills={<Pill group="permitStatus" value={record.status} />}
+          pills={<PermitState permit={record} minute={minute} />}
         />
         {record.note && (
           <Section
@@ -121,7 +153,9 @@ export function PermitsScreen({ recordId }: PageProps) {
             { label: word('field.requestedBy'), value: names.person(record.requested_by) },
             {
               label: word('field.issuedBy'),
-              value: record.issued_by ? names.person(record.issued_by) : word('permit.notIssued'),
+              value: record.issued_by
+                ? word('permit.safetyOfficer', { company: names.company('gc-ironbark') })
+                : word('permit.notIssued'),
             },
             {
               label: word('field.valid'),
@@ -249,7 +283,7 @@ export function PermitsScreen({ recordId }: PageProps) {
             {
               key: 'status',
               header: word('field.status'),
-              cell: (each) => <Pill group="permitStatus" value={each.status} />,
+              cell: (each) => <PermitState permit={each} minute={minute} />,
             },
           ]}
         />

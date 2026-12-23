@@ -64,18 +64,27 @@ export function ExpiryPage() {
               cell: (row) => t(`docType.${documentType(facts, row.person, row.document)}`),
             },
             { key: 'status', header: t('common.state'), cell: (row) => t(`pro.${row.status}`) },
-            { key: 'shared', header: t('expiry.shared'), cell: (row) => day(row.shared_day) },
+            {
+              key: 'shared',
+              header: t('expiry.shared'),
+              cell: (row) => day(row.shared_day, 'office'),
+            },
             {
               key: 'due',
               header: t('expiry.due'),
               cell: (row) => (
                 <span className="flex flex-wrap items-center gap-2">
-                  {day(row.due_day)}
+                  {day(row.due_day, 'office')}
                   {row.due_day < 0 && row.status !== 'completed' && (
                     <StatusPill tone="danger">{t('expiry.late')}</StatusPill>
                   )}
                 </span>
               ),
+            },
+            {
+              key: 'new',
+              header: t('expiry.newDate'),
+              cell: (row) => (row.new_day === undefined ? '—' : day(row.new_day)),
             },
           ]}
         />

@@ -18,7 +18,7 @@ const linkClass = 'text-accent-text underline';
 
 /** The record of a conversation: a link where there is a screen to open, plain words otherwise. */
 export function RecordReference({ record }: { readonly record: RecordOfChat }) {
-  const { t } = useTranslation('showcase-chat');
+  const { t, i18n } = useTranslation('showcase-chat');
   const viewer = useViewer();
   const projectId = useProjectId() ?? '';
   const label = (
@@ -29,7 +29,7 @@ export function RecordReference({ record }: { readonly record: RecordOfChat }) {
         </bdi>
       )}
       {record.number && ' · '}
-      <bdi>{record.title}</bdi>
+      <bdi>{i18n.resolvedLanguage === 'ar' ? (record.titleAr ?? record.title) : record.title}</bdi>
     </>
   );
   const { target } = record;

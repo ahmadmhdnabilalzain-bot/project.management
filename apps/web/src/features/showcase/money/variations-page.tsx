@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { Skeleton } from '../../../components/ui/skeleton';
 import type { PageProps } from '../define-area';
 import {
   Facts,
@@ -36,7 +37,7 @@ function VariationDetail({ variation }: { readonly variation: VariationView }) {
   return (
     <div className="flex flex-col gap-4">
       <ShowcaseHeader
-        title={variation.title}
+        title={format.pick(variation.title, variation.title_ar)}
         breadcrumbs={[
           { label: t('variations'), to: 'money/variations' },
           { label: variation.number },
@@ -71,7 +72,7 @@ function VariationDetail({ variation }: { readonly variation: VariationView }) {
             : []),
         ]}
       />
-      <p className="text-sm text-text-muted">{money ? t('amounts') : t('variationsNoPrices')}</p>
+      <p className="text-sm text-text-muted">{money ? t('amounts') : t('variationPriced')}</p>
       <Timeline
         steps={[
           { id: 'raised', when: format.date(variation.raised), title: t('timeline.raised') },
@@ -94,18 +95,17 @@ function VariationDetail({ variation }: { readonly variation: VariationView }) {
 function Variations({ recordId }: PageProps) {
   const { t } = useTranslation('showcase-money');
   const format = useMoneyFormat();
-  const data = useMoney();
   const viewer = useViewer();
-  if (!viewer) return null;
+  const data = useMoney(viewer);
+  if (!viewer || !data) return <Skeleton />;
   const variations = variationViews(viewer, data);
   const record = variations.find((variation) => variation.id === recordId);
   if (record) return <VariationDetail variation={record} />;
 
   const showsMoney = variations.some((v) => v.money);
   const approved = variations.filter((v) => v.status === 'approved');
-  const pending = variations.filter(
-    (v) => v.status === 'awaiting_owner' || v.status === 'under_assessment',
-  );
+  const waiting = variations.filter((v) => v.status === 'awaiting_owner');
+  const assessing = variations.filter((v) => v.status === 'under_assessment');
   const sum = (amounts: readonly number[]) =>
     format.number(amounts.reduce((total, each) => total + each, 0));
 
@@ -113,18 +113,17 @@ function Variations({ recordId }: PageProps) {
     <div className="flex flex-col gap-4">
       <ShowcaseHeader
         title={t('variations')}
-        description={
-          showsMoney ? `${t('variationsHint')} ${t('amounts')}` : t('variationsNoPrices')
-        }
+        description={showsMoney ? `${t('variationsHint')} ${t('amounts')}` : t('variationPriced')}
       />
       <Figures
         tiles={[
           { label: t('variationStatus.approved'), value: format.number(approved.length) },
-          { label: t('variationStatus.awaiting_owner'), value: format.number(pending.length) },
+          { label: t('variationStatus.awaiting_owner'), value: format.number(waiting.length) },
           {
-            label: t('daysAdded'),
-            value: sum(approved.map((v) => v.days_assessed ?? 0)),
+            label: t('variationStatus.under_assessment'),
+            value: format.number(assessing.length),
           },
+          { label: t('daysAdded'), value: sum(approved.map((v) => v.days_assessed ?? 0)) },
           ...(showsMoney
             ? [
                 {
@@ -133,7 +132,11 @@ function Variations({ recordId }: PageProps) {
                 },
                 {
                   label: t('pendingValue'),
-                  value: sum(pending.map((v) => v.money?.assessed ?? v.money?.quoted ?? 0)),
+                  value: sum(
+                    [...waiting, ...assessing].map(
+                      (v) => v.money?.assessed ?? v.money?.quoted ?? 0,
+                    ),
+                  ),
                 },
               ]
             : []),
@@ -143,7 +146,7 @@ function Variations({ recordId }: PageProps) {
         caption={t('variations')}
         rows={variations}
         getRowId={(v) => v.id}
-        searchText={(v) => `${v.number} ${v.title}`}
+        searchText={(v) => `${v.number} ${v.title} ${v.title_ar}`}
         filters={[
           {
             key: 'status',
@@ -159,7 +162,12 @@ function Variations({ recordId }: PageProps) {
             cell: (v) => <RecordLink to={`money/variations/${v.id}`}>{v.number}</RecordLink>,
             sortBy: (v) => v.number,
           },
-          { key: 'title', header: t('title'), cell: (v) => v.title, sortBy: (v) => v.title },
+          {
+            key: 'title',
+            header: t('title'),
+            cell: (v) => format.pick(v.title, v.title_ar),
+            sortBy: (v) => v.title,
+          },
           { key: 'cause', header: t('cause'), cell: (v) => t(`causes.${v.cause}`) },
           {
             key: 'status',
@@ -187,7 +195,7 @@ function Variations({ recordId }: PageProps) {
                   key: 'quoted',
                   header: t('quoted'),
                   align: 'end' as const,
-                  cell: (v: VariationView) => (v.money ? format.number(v.money.quoted) : ''),
+                  cell: (v: VariationView) => (v.money ? format.number(v.money.quoted) : '—'),
                   sortBy: (v: VariationView) => v.money?.quoted ?? 0,
                 },
               ]

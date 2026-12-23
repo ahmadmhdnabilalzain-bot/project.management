@@ -60,12 +60,14 @@ function RfiRecord({ rfi }: { readonly rfi: Rfi }) {
       </Card>
       <Timeline
         steps={[
-          { id: 'raised', when: day(rfi.raised_day), title: t('raised') },
-          { id: 'due', when: day(rfi.response_due_day), title: t('answerDue') },
+          { id: 'raised', at: rfi.raised_day, title: t('raised') },
+          { id: 'due', at: rfi.response_due_day, title: t('answerDue') },
           ...(rfi.answered_day === null
             ? []
-            : [{ id: 'answered', when: day(rfi.answered_day), title: t('answered') }]),
-        ].sort((a, b) => (a.id === 'raised' ? -1 : b.id === 'raised' ? 1 : 0))}
+            : [{ id: 'answered', at: rfi.answered_day, title: t('answered') }]),
+        ]
+          .toSorted((a, b) => a.at - b.at)
+          .map(({ id, at, title }) => ({ id, when: day(at), title }))}
       />
     </div>
   );

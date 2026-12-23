@@ -1,4 +1,5 @@
 /** The example data of the communication screens, read once through zod schemas. */
+import project from 'demo-seed:01-project.yaml';
 import parties from 'demo-seed:02-parties.yaml';
 import records from 'demo-seed:03-documents-submittals-rfis.yaml';
 import operations from 'demo-seed:04-operations.yaml';
@@ -19,10 +20,12 @@ import {
   operationsSchema,
   partiesSchema,
   permitsSchema,
+  projectSchema,
   recordsSchema,
   staffSchema,
 } from './schemas';
 
+const parseProject = (v: unknown) => projectSchema.parse(v).project;
 const parseParties = (v: unknown) => partiesSchema.parse(v);
 const parseRecords = (v: unknown) => recordsSchema.parse(v);
 const parseOperations = (v: unknown) => operationsSchema.parse(v);
@@ -35,6 +38,7 @@ const parseExchange = (v: unknown) =>
 const parseCalendar = (v: unknown) => calendarSchema.parse(v).provisional_calendar;
 const parseOwn = (v: unknown) => ownSchema.parse(v);
 
+export const useProject = () => useSeed(project, parseProject);
 export const useParties = () => useSeed(parties, parseParties);
 export const useRecords = () => useSeed(records, parseRecords);
 export const useOperations = () => useSeed(operations, parseOperations);

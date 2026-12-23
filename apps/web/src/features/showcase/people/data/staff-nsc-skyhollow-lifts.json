@@ -1,10 +1,10 @@
 [
   {
     "id": "pos-skyhollow-lifts-pm",
-    "nationality": "AE",
-    "startDay": -243,
-    "inductionDay": -243,
-    "attendance": "PPPPPPPPPPPPPPPLPPPPPPPLALPPPP",
+    "nationality": "IN",
+    "startDay": -244,
+    "inductionDay": -244,
+    "attendance": "PPPPAPPPPPPPPPPPPPPPPPLPPPPPPP",
     "documents": [
       {
         "type": "P-PASSPORT",
@@ -41,9 +41,9 @@
   {
     "id": "pos-skyhollow-lifts-foreman",
     "nationality": "IN",
-    "startDay": -267,
-    "inductionDay": -267,
-    "attendance": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+    "startDay": -250,
+    "inductionDay": -250,
+    "attendance": "PPPPPPPPPPPPAPPPPPPPAPPPLPPPPP",
     "documents": [
       {
         "type": "P-PASSPORT",

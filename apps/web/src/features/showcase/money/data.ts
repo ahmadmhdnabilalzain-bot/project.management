@@ -1,225 +1,176 @@
-/** `money.yaml`, typed. Contract and subcontract sums come from the example data's own files. */
-import contractsSeed from 'demo-seed:05-money-and-permits.yaml';
+/**
+ * The money data, in one file per viewer (`data/`): everyone loads `shared`, which holds no
+ * amount; the developer loads `developer`; a contractor loads its own. So no claim amount and no
+ * subcontract sum is even in the memory of a developer's or a consultant's browser (L-062, L-055).
+ */
+import { useQuery } from '@tanstack/react-query';
 import partiesSeed from 'demo-seed:02-parties.yaml';
 import { z } from 'zod';
-import { resolveSeed, uaeToday, useSeed } from '../seed';
-import money from './money.yaml';
+import { resolveSeed, uaeToday } from '../seed';
+import { onWorkingDays } from '../working-days';
+import type { Viewer } from '../viewer';
+import {
+  contractorFile,
+  developerFile,
+  sharedFile,
+  type claim,
+  type claimAmounts,
+  type variation,
+  type price,
+  type contract,
+  type contractSum,
+  type fine,
+  type quantity,
+  type budgetLine,
+  type planMonth,
+  type costLine,
+  type subcontract,
+  type order,
+  type invoice,
+  type cashMonth,
+  type security,
+} from './schemas';
 
-const count = z.number().int();
-const day = z.number().int();
-const date = z.string();
-
-const claim = z.object({
-  id: z.string(),
-  number: z.string(),
-  contract: z.string(),
-  contractor: z.string(),
-  month: count,
-  previous_aed: count,
-  gross_aed: count,
-  retention_aed: count,
-  advance_recovery_aed: count,
-  net_aed: count,
-  stage: z.enum(['submitted', 'certified', 'paid']),
-  submitted_day: day,
-  submitted_date: date,
-  certified_date: date.optional(),
-  due_day: day,
-  due_date: date,
-  paid_day: day.nullable(),
-  paid_date: date.optional(),
-  certificate_number: z.string().nullable(),
-  variations: z.array(z.string()),
-});
-
-const variation = z.object({
-  id: z.string(),
-  number: z.string(),
-  contract: z.string(),
-  contractor: z.string(),
-  title: z.string(),
-  cause: z.enum([
-    'weather',
-    'owner_request',
-    'design_change',
-    'site_condition',
-    'authority_comment',
-    'programme_recovery',
-  ]),
-  status: z.enum(['approved', 'awaiting_owner', 'under_assessment', 'rejected']),
-  days_claimed: count,
-  days_assessed: count.nullable(),
-  raised_date: date,
-  decided_date: date.optional(),
-  quoted_aed: count,
-  assessed_aed: count.nullable(),
-  approved_aed: count.nullable(),
-});
-
-const costLine = z.object({
-  id: z.string(),
-  contractor: z.string(),
-  package: z.string(),
-  item: z.string(),
-  budget_aed: count,
-  subcontract_aed: count,
-  orders_aed: count,
-  direct_aed: count,
-  certified_aed: count,
-});
-
-const subcontract = z.object({
-  contract: z.string(),
-  contractor: z.string(),
-  package: z.string(),
-  certified_aed: count,
-  paid_aed: count,
-});
-
-const order = z.object({
-  id: z.string(),
-  number: z.string(),
-  contractor: z.string(),
-  supplier: z.string(),
-  description: z.string(),
-  package: z.string(),
-  value_aed: count,
-  ordered_date: date,
-  delivery_day: day,
-  delivery_date: date,
-  status: z.enum(['ordered', 'part_delivered', 'delivered', 'late']),
-});
-
-const invoice = z.object({
-  id: z.string(),
-  number: z.string(),
-  order: z.string(),
-  amount_aed: count,
-  received_date: date,
-  due_day: day,
-  due_date: date,
-  paid_day: day.nullable(),
-  paid_date: date.optional(),
-});
-
-const cashMonth = z.object({
-  contractor: z.string(),
-  month: count,
-  date,
-  planned_aed: count,
-  actual_aed: count.nullable(),
-});
-
-const security = z.object({
-  id: z.string(),
-  number: z.string(),
-  contractor: z.string(),
-  held_for: z.enum(['developer', 'subcontractor']),
-  kind: z.enum([
-    'performance_bond',
-    'advance_guarantee',
-    'contractors_all_risks',
-    'third_party',
-    'workmen',
-  ]),
-  provider: z.string(),
-  amount_aed: count,
-  from_date: date,
-  expiry_day: day,
-  expiry_date: date,
-});
-
-const budgetLine = z.object({
-  id: z.string(),
-  heading: z.string(),
-  /** The contract that commits this heading, or '' when the commitment is stated here. */
-  contract: z.string(),
-  budget_aed: count,
-  other_committed_aed: count,
-});
-
-const planMonth = z.object({ month: count, date, planned_aed: count, cumulative_aed: count });
-
-const contractTerm = z.object({
-  contract: z.string(),
-  start_date: date,
-  end_date: date,
-  retention_pct: count,
-  defects_months: count,
-});
-
-const fine = z.object({
-  id: z.string(),
-  number: z.string(),
-  authority: z.string(),
-  cause: z.string(),
-  responsible: z.string(),
-  amount_aed: count,
-  issued_date: date,
-  due_day: day,
-  due_date: date,
-  status: z.enum(['to_pay', 'paid', 'appealed']),
-});
-
-const quantity = z.object({
-  id: z.string(),
-  contract: z.string(),
-  contractor: z.string(),
-  package: z.string(),
-  item: z.string(),
-  unit: z.enum(['number', 'm', 'm2', 'm3', 't']),
-  quantity: count,
-  done: count,
-});
-
-const moneySchema = z.object({
-  project_budget: z.array(budgetLine),
-  payment_plan: z.array(planMonth),
-  contract_terms: z.array(contractTerm),
-  fines: z.array(fine),
-  quantities: z.array(quantity),
-  claims: z.array(claim),
-  variations: z.array(variation),
-  cost_lines: z.array(costLine),
-  subcontracts: z.array(subcontract),
-  orders: z.array(order),
-  invoices: z.array(invoice),
-  cash_flow: z.array(cashMonth),
-  securities: z.array(security),
-});
-
-export type MoneyData = z.infer<typeof moneySchema>;
-export type Claim = z.infer<typeof claim>;
-export type Variation = z.infer<typeof variation>;
+export type Claim = z.infer<typeof claim> & { readonly amounts?: z.infer<typeof claimAmounts> };
+export type Variation = z.infer<typeof variation> & { readonly price?: z.infer<typeof price> };
+export type Contract = z.infer<typeof contract> & { readonly sum?: z.infer<typeof contractSum> };
+export type Fine = z.infer<typeof fine> & { readonly amount_aed?: number };
+export type Quantity = z.infer<typeof quantity>;
 export type CostLine = z.infer<typeof costLine>;
 export type Order = z.infer<typeof order>;
 export type Invoice = z.infer<typeof invoice>;
 export type Security = z.infer<typeof security>;
-export type Fine = z.infer<typeof fine>;
-export type Quantity = z.infer<typeof quantity>;
 
-const parseMoney = (value: unknown): MoneyData => moneySchema.parse(value);
+export interface MoneyData {
+  readonly claims: readonly Claim[];
+  readonly variations: readonly Variation[];
+  readonly contracts: readonly Contract[];
+  readonly quantities: readonly Quantity[];
+  readonly fines: readonly Fine[];
+  readonly project_budget: readonly z.infer<typeof budgetLine>[];
+  readonly payment_plan: readonly z.infer<typeof planMonth>[];
+  readonly cost_lines: readonly CostLine[];
+  readonly subcontracts: readonly z.infer<typeof subcontract>[];
+  readonly orders: readonly Order[];
+  readonly invoices: readonly Invoice[];
+  readonly cash_flow: readonly z.infer<typeof cashMonth>[];
+  readonly securities: readonly Security[];
+}
 
-/** For the links and the tests, which need no words written out. */
-export const readMoney = (today: string = uaeToday()): MoneyData =>
-  parseMoney(resolveSeed(money, today, (each) => each));
+/**
+ * The records of what people did fall on their working days; contract dates and the plan stay as
+ * written, so that the handover day is the same on every page of the demo.
+ */
+function dated(file: unknown, today: string): unknown {
+  const office = ['claims', 'variations', 'invoices', 'fines'];
+  const rows = Object.entries(file as Readonly<Record<string, unknown>>).map(([name, list]) => [
+    name,
+    office.includes(name)
+      ? onWorkingDays(list, today, 'office')
+      : name === 'orders'
+        ? onWorkingDays(list, today, 'site')
+        : name === 'securities'
+          ? (list as readonly Readonly<Record<string, unknown>>[]).map((row) => ({
+              ...row,
+              // A request is something a person did; the policy's own dates stay.
+              ...(onWorkingDays(
+                {
+                  extension_asked_day: row['extension_asked_day'],
+                  renewal_asked_day: row['renewal_asked_day'],
+                },
+                today,
+                'office',
+              ) as object),
+            }))
+          : list,
+  ]);
+  return resolveSeed(Object.fromEntries(rows), today, (each) => each);
+}
 
-export const useMoney = (): MoneyData => useSeed(money, parseMoney);
+const byId = <T extends { readonly id: string }>(rows: readonly T[]): readonly T[] => [
+  ...new Map(rows.map((row) => [row.id, row])).values(),
+];
 
-/** Contract sums by id (05). */
-export const contracts = z
-  .object({
-    contracts: z.array(
-      z.object({
-        id: z.string(),
-        kind: z.string(),
-        title: z.string(),
-        amount_aed: count,
-        parties: z.array(z.string()),
-      }),
-    ),
-  })
-  .parse(contractsSeed).contracts;
+/** One picture of the money from the files a viewer loaded. */
+export function mergeMoney(
+  files: {
+    readonly shared: unknown;
+    readonly developer?: unknown;
+    readonly contractors?: readonly unknown[];
+  },
+  today: string = uaeToday(),
+): MoneyData {
+  const shared = sharedFile.parse(dated(files.shared, today));
+  const developer =
+    files.developer === undefined ? undefined : developerFile.parse(dated(files.developer, today));
+  const own = (files.contractors ?? []).map((file) => contractorFile.parse(dated(file, today)));
+  const all = [...(developer ? [developer] : []), ...own];
+  const sums = all.flatMap((file) => file.contract_sums);
+  const prices = [...own, ...(developer ? [developer] : [])].flatMap((f) => f.variation_prices);
+  const fineAmounts = all.flatMap((file) => file.fine_amounts);
+  const amounts = own.flatMap((file) => file.claim_amounts);
+  return {
+    claims: shared.claims.map((each) => {
+      const found = amounts.find((a) => a.claim === each.id);
+      return found ? { ...each, amounts: found } : each;
+    }),
+    variations: shared.variations.map((each) => {
+      const found = prices.find((p) => p.variation === each.id);
+      return found ? { ...each, price: found } : each;
+    }),
+    contracts: shared.contracts.map((each) => {
+      const found = sums.find((s) => s.contract === each.id);
+      return found ? { ...each, sum: found } : each;
+    }),
+    fines: shared.fines.map((each) => {
+      const found = fineAmounts.find((a) => a.fine === each.id);
+      return found ? { ...each, amount_aed: found.amount_aed } : each;
+    }),
+    quantities: shared.quantities,
+    project_budget: developer?.project_budget ?? [],
+    payment_plan: developer?.payment_plan ?? [],
+    cost_lines: own.flatMap((file) => file.cost_lines),
+    subcontracts: own.flatMap((file) => file.subcontracts),
+    orders: own.flatMap((file) => file.orders),
+    invoices: own.flatMap((file) => file.invoices),
+    cash_flow: own.flatMap((file) => file.cash_flow),
+    securities: byId(all.flatMap((file) => file.securities)),
+  };
+}
+
+const CONTRACTOR_FILES: Readonly<Record<string, () => Promise<{ default: unknown }>>> = {
+  'gc-ironbark': () => import('./data/gc-ironbark.yaml'),
+  'mep-palmcool': () => import('./data/mep-palmcool.yaml'),
+};
+
+/** Only the files this viewer may have are ever requested. */
+export async function loadMoney(viewer: Viewer, today: string = uaeToday()): Promise<MoneyData> {
+  const own = viewer.side === 'contractor' ? CONTRACTOR_FILES[viewer.companyId ?? ''] : undefined;
+  const [shared, developer, contractor] = await Promise.all([
+    import('./data/shared.yaml'),
+    viewer.partyType === 'developer' ? import('./data/developer.yaml') : undefined,
+    own?.(),
+  ]);
+  return mergeMoney(
+    {
+      shared: shared.default,
+      ...(developer ? { developer: developer.default } : {}),
+      ...(contractor ? { contractors: [contractor.default] } : {}),
+    },
+    today,
+  );
+}
+
+/** `undefined` while it loads. */
+export function useMoney(viewer: Viewer | undefined): MoneyData | undefined {
+  const today = uaeToday();
+  return useQuery({
+    queryKey: ['showcase-money', viewer?.partyType, viewer?.companyId, today],
+    queryFn: () => (viewer ? loadMoney(viewer, today) : Promise.reject(new Error('no viewer'))),
+    enabled: viewer !== undefined,
+    staleTime: Infinity,
+  }).data;
+}
 
 const companies = z
   .object({ companies: z.array(z.object({ id: z.string(), name: z.string() })) })
@@ -227,4 +178,3 @@ const companies = z
 
 export const companyName = (id: string): string =>
   companies.find((company) => company.id === id)?.name ?? id;
-export const contractOf = (id: string) => contracts.find((contract) => contract.id === id);

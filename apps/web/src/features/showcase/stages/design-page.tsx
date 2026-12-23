@@ -1,12 +1,29 @@
 /** What the design stage fixed: the steps, the specification with its makers, the estimate. */
 import { useTranslation } from 'react-i18next';
 import { DataTable } from '../../../components/ui/data-table';
-import { ShowcaseHeader } from '../ui';
-import { ApprovalLink, Section, Steps, useStages } from './use-stages';
+import { useSystemsData } from '../systems/data';
+import { standingOf, type Standing } from '../systems/model';
+import { RecordLink, ShowcaseHeader, StatusPill } from '../ui';
+import { ApprovalLink, canOpen, Section, Steps, useStages } from './use-stages';
+
+const TONES = {
+  complies: 'success',
+  deviates: 'danger',
+  waiting: 'info',
+  not_submitted: 'neutral',
+} as const;
+
+/** How a system stands today, in one word. */
+export function wordFor({ round, state, comparison }: Standing): keyof typeof TONES {
+  if (!round) return 'not_submitted';
+  if (comparison?.clauses.some((clause) => clause.verdict === 'deviates')) return 'deviates';
+  return state === 'approved' || state === 'approved_comments' ? 'complies' : 'waiting';
+}
 
 export function DesignPage() {
   const { t } = useTranslation('showcase-stages');
   const { view, day, say, money, company, format } = useStages();
+  const { systems } = useSystemsData();
   if (!view) return null;
   const { estimate } = view;
   const total = estimate?.lines.reduce((sum, line) => sum + line.amount_aed, 0) ?? 0;
@@ -39,29 +56,48 @@ export function DesignPage() {
           caption={t('specifications')}
           isCaptionHidden
           hasStickyFirstColumn
-          rows={view.specifications}
-          getRowId={(each) => each.section}
+          rows={[...systems].sort((a, b) => a.section.localeCompare(b.section))}
+          getRowId={(each) => each.id}
           columns={[
             {
               key: 'section',
               header: t('section'),
-              cell: (each) => (
-                <span>
-                  <bdi>{each.section}</bdi> {say(each.title, each.title_ar)}
-                </span>
-              ),
+              cell: (each) => {
+                const words = (
+                  <>
+                    <bdi>{each.section}</bdi> {say(each.title, each.title_ar)}
+                  </>
+                );
+                const to = `systems/systems/${each.id}`;
+                return canOpen(to) ? (
+                  <span className="inline-block min-w-44">
+                    <RecordLink to={to} isWrapping>
+                      {words}
+                    </RecordLink>
+                  </span>
+                ) : (
+                  words
+                );
+              },
             },
             {
-              key: 'systems',
-              header: t('systems'),
-              cell: (each) => say(each.systems, each.systems_ar),
+              key: 'today',
+              header: t('today'),
+              cell: (each) => {
+                const word = wordFor(standingOf(each));
+                return <StatusPill tone={TONES[word]}>{t(`standing.${word}`)}</StatusPill>;
+              },
             },
-            { key: 'by', header: t('designedBy'), cell: (each) => company(each.by) },
             {
               key: 'makers',
               header: t('vendors'),
-              cell: (each) => <bdi>{each.makers.join(' · ')}</bdi>,
+              cell: (each) => (
+                <span className="inline-block min-w-48">
+                  <bdi>{each.vendor_list.makers.join(' · ')}</bdi>
+                </span>
+              ),
             },
+            { key: 'by', header: t('reviewedBy'), cell: (each) => company(each.reviewer_company) },
           ]}
         />
       </Section>

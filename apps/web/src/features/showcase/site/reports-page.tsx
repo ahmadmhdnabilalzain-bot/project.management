@@ -1,10 +1,11 @@
 import { Register, RecordLink, ShowcaseHeader, StatusPill, type BadgeTone } from '../ui';
 import type { Report } from './data';
-import { weatherDays, type WeatherDay } from './model/weather';
+import { conditions, weatherDays, type WeatherDay } from './model/weather';
 import { sitePage, useSite, type Site } from './page';
 import { ReportPage } from './report-page';
 
 export const REPORT_TONE: Record<Report['status'], BadgeTone> = {
+  drafting: 'neutral',
   approved: 'success',
   submitted: 'info',
   returned: 'warning',
@@ -14,7 +15,9 @@ export const peopleOn = (report: Report) => report.manpower.reduce((sum, m) => s
 
 export function weatherWords(site: Site, day: WeatherDay | undefined): string {
   if (!day) return '';
-  const events = day.events.map((e) => site.t(`weather.${e}`)).join(site.t('reports.separator'));
+  const events = conditions(day)
+    .map((e) => site.t(`weather.${e}`))
+    .join(site.t('reports.separator'));
   return `${site.t('weather.celsius', { value: site.format.number(day.temperature) })} · ${events || site.t('weather.fair')}`;
 }
 
@@ -22,7 +25,7 @@ function Reports({ site }: { readonly site: Site }) {
   const { t, data, date, format } = site;
   const weather = new Map(weatherDays(data.weather).map((d) => [d.day, d]));
   const rows = [...data.daily.reports].reverse();
-  const statuses = ['submitted', 'returned', 'approved'] as const;
+  const statuses = ['drafting', 'submitted', 'returned', 'approved'] as const;
   return (
     <div className="flex flex-col gap-4">
       <ShowcaseHeader title={t('reports.title')} description={t('reports.description')} />
@@ -54,11 +57,14 @@ function Reports({ site }: { readonly site: Site }) {
           {
             key: 'number',
             header: t('reports.number'),
-            cell: (r) => (
-              <RecordLink to={`site/reports/${r.id}`}>
+            cell: (r) =>
+              r.status === 'drafting' ? (
                 <bdi>{r.number}</bdi>
-              </RecordLink>
-            ),
+              ) : (
+                <RecordLink to={`site/reports/${r.id}`}>
+                  <bdi>{r.number}</bdi>
+                </RecordLink>
+              ),
             sortBy: (r) => r.number,
           },
           {
@@ -80,7 +86,7 @@ function Reports({ site }: { readonly site: Site }) {
             key: 'people',
             header: t('reports.people'),
             align: 'end',
-            cell: (r) => format.number(peopleOn(r)),
+            cell: (r) => (r.status === 'drafting' ? '' : format.number(peopleOn(r))),
             sortBy: peopleOn,
           },
           {
@@ -92,11 +98,13 @@ function Reports({ site }: { readonly site: Site }) {
             key: 'delays',
             header: t('reports.delays'),
             cell: (r) =>
-              r.delays.length === 0
-                ? t('reports.noDelay')
-                : [...new Set(r.delays.map((d) => t(`cause.${d.cause}`)))].join(
-                    t('reports.separator'),
-                  ),
+              r.status === 'drafting'
+                ? ''
+                : r.delays.length === 0
+                  ? t('reports.noDelay')
+                  : [...new Set(r.delays.map((d) => t(`cause.${d.cause}`)))].join(
+                      t('reports.separator'),
+                    ),
           },
         ]}
       />
@@ -106,6 +114,6 @@ function Reports({ site }: { readonly site: Site }) {
 
 export const ReportsPage = sitePage(({ recordId }) => {
   const site = useSite();
-  const report = site.data.daily.reports.find((r) => r.id === recordId);
+  const report = site.data.daily.reports.find((r) => r.id === recordId && r.status !== 'drafting');
   return report ? <ReportPage site={site} report={report} /> : <Reports site={site} />;
 });

@@ -68,6 +68,31 @@ describe('the records', () => {
     expect(document.body.textContent).not.toContain('example.com');
   });
 
+  it('lists_the_two_whole_courses_first', async () => {
+    await renderApp({ path: `${base}/actions` });
+
+    await screen.findByRole('heading', { level: 1 });
+    const links = screen.getAllByRole('link', { name: /^ACT-LH-/ });
+    expect(links.slice(0, 2).map((link) => link.textContent)).toEqual(['ACT-LH-208', 'ACT-LH-211']);
+  });
+
+  it('names_the_consultant_and_the_reason_on_the_printed_answer', async () => {
+    await renderApp({ path: `${base}/sent/sms-004` });
+
+    await screen.findByRole('heading', { level: 1 });
+    const sheet = document.querySelector('.print-sheet')?.textContent;
+    expect(sheet).toContain('Larkspur Heights Tower');
+    expect(sheet).toContain('Design manager of the lead consultant');
+    expect(sheet).toContain('has no test report');
+    expect(sheet).not.toContain('No comments');
+  });
+
+  it('names_the_authority_requirements_still_missing', async () => {
+    await renderApp({ path: `${base}/handover` });
+
+    expect(await screen.findByText('Building completion certificate')).toBeInTheDocument();
+  });
+
   it('reads_the_minutes_in_arabic', async () => {
     await renderApp({ path: `${base}/minutes/mtg-013`, language: 'ar' });
 

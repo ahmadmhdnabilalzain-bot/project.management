@@ -7,23 +7,18 @@ materials:
     name_ar: 'بلاط أرضيات بورسلان 600×600 رمادي مطفي'
     category: 'floors'
     picture: 'porcelain-grey'
-    maker: 'Dunmore Ceramics'
+    maker: 'Quarrybank Tiles'
     model: 'DC-P600-MG'
     spec_section: '09 30 13'
     spec_title: 'Ceramic tiling'
     used_in: 'L1 to L10 apartments, wet areas'
+    used_in_ar: 'المناطق المبللة في الشقق، من الطابق 1 إلى 10'
     supplier_company: 'sup-coral-boards'
     responsible_company: 'gc-ironbark'
     reviewer_company: 'lead-alder-finch'
-    status: 'approved'
-    replaced_by: null
-    submittal_no: 'SUB-LH-MAS-101'
-    round: 0
-    submitted_day: -62
-    decided_day: -48
-    decided_by: 'u-anouk'
-    decision_note: null
-    published: true
+    submittal: 'sub-019'
+    note: 'Approved against sample SP-04.'
+    note_ar: 'اعتُمدت وفق العينة SP-04.'
     properties:
       - label: 'Size'
         value: '600 x 600 x 10 mm'
@@ -37,29 +32,25 @@ materials:
         issued_day: -52
         lab_company: 'lab-terra-check'
         result: 'passed'
+        standard: 'EN ISO 10545-3, DIN 51130'
   - id: 'mat-002'
     ref: 'MAT-LH-0002'
     name: 'Porcelain floor tile 600x600, warm beige'
     name_ar: 'بلاط بورسلان 600×600 بيج'
     category: 'floors'
     picture: 'porcelain-beige'
-    maker: 'Dunmore Ceramics'
+    maker: 'Quarrybank Tiles'
     model: 'DC-P600-WB'
     spec_section: '09 30 13'
     spec_title: 'Ceramic tiling'
     used_in: 'Ground floor retail and corridors'
+    used_in_ar: 'المحلات والممرات في الطابق الأرضي'
     supplier_company: 'sup-coral-boards'
     responsible_company: 'gc-ironbark'
     reviewer_company: 'lead-alder-finch'
-    status: 'approved_with_comments'
-    replaced_by: null
-    submittal_no: 'SUB-LH-MAS-102'
-    round: 0
-    submitted_day: -55
-    decided_day: -40
-    decided_by: 'u-anouk'
-    decision_note: 'Grout colour to match the approved sample board, not the catalogue.'
-    published: true
+    submittal: null
+    note: null
+    note_ar: null
     properties:
       - label: 'Size'
         value: '600 x 600 x 10 mm'
@@ -79,18 +70,13 @@ materials:
     spec_section: '09 30 13'
     spec_title: 'Ceramic tiling'
     used_in: 'Ground floor lift lobbies'
+    used_in_ar: 'ردهات مصاعد الطابق الأرضي'
     supplier_company: 'sup-coral-boards'
     responsible_company: 'gc-ironbark'
     reviewer_company: 'lead-alder-finch'
-    status: 'rejected'
-    replaced_by: null
-    submittal_no: 'SUB-LH-MAS-103'
-    round: 0
-    submitted_day: -50
-    decided_day: -36
-    decided_by: 'u-anouk'
-    decision_note: 'Surface too reflective for a wet entrance, and no slip test was attached.'
-    published: false
+    submittal: null
+    note: null
+    note_ar: null
     properties:
       - label: 'Size'
         value: '600 x 600 x 9 mm'
@@ -108,18 +94,13 @@ materials:
     spec_section: '09 63 40'
     spec_title: 'Stone flooring'
     used_in: 'Main entrance lobby'
+    used_in_ar: 'ردهة المدخل الرئيسي'
     supplier_company: 'sup-coral-boards'
     responsible_company: 'gc-ironbark'
     reviewer_company: 'lead-alder-finch'
-    status: 'approved'
-    replaced_by: null
-    submittal_no: 'SUB-LH-MAS-104'
-    round: 0
-    submitted_day: -70
-    decided_day: -54
-    decided_by: 'u-anouk'
-    decision_note: null
-    published: true
+    submittal: 'sub-009'
+    note: null
+    note_ar: null
     properties:
       - label: 'Thickness'
         value: '20 mm'
@@ -133,6 +114,7 @@ materials:
         issued_day: -60
         lab_company: 'lab-terra-check'
         result: 'passed'
+        standard: 'EN 12372, EN 13755'
   - id: 'mat-005'
     ref: 'MAT-LH-0005'
     name: 'Black marble feature panel'
@@ -144,18 +126,13 @@ materials:
     spec_section: '09 75 00'
     spec_title: 'Stone facing'
     used_in: 'Reception feature wall'
+    used_in_ar: 'جدار الاستقبال المميز'
     supplier_company: 'sup-coral-boards'
     responsible_company: 'gc-ironbark'
     reviewer_company: 'lead-alder-finch'
-    status: 'in_review'
-    replaced_by: null
-    submittal_no: 'SUB-LH-MAS-105'
-    round: 0
-    submitted_day: -6
-    decided_day: null
-    decided_by: null
-    decision_note: null
-    published: false
+    submittal: null
+    note: null
+    note_ar: null
     properties:
       - label: 'Thickness'
         value: '18 mm'
@@ -175,18 +152,13 @@ materials:
     spec_section: '09 66 00'
     spec_title: 'Terrazzo flooring'
     used_in: 'Typical floor corridors, L2 to L9'
+    used_in_ar: 'ممرات الطوابق المتكررة، من 2 إلى 9'
     supplier_company: 'sup-coral-boards'
     responsible_company: 'gc-ironbark'
     reviewer_company: 'lead-alder-finch'
-    status: 'approved'
-    replaced_by: null
-    submittal_no: 'SUB-LH-MAS-106'
-    round: 0
-    submitted_day: -44
-    decided_day: -30
-    decided_by: 'u-anouk'
-    decision_note: null
-    published: true
+    submittal: null
+    note: null
+    note_ar: null
     properties:
       - label: 'Size'
         value: '600 x 600 x 20 mm'
@@ -194,35 +166,6 @@ materials:
         value: 'Honed'
       - label: 'Slip rating'
         value: 'R9'
-    certificates: []
-  - id: 'mat-007'
-    ref: 'MAT-LH-0007'
-    name: 'Terrazzo tile, large warm chips'
-    name_ar: 'بلاط تيرازو بحصى كبيرة'
-    category: 'floors'
-    picture: 'terrazzo-warm'
-    maker: 'Saltmarsh Surfaces'
-    model: 'SS-TZ-L'
-    spec_section: '09 66 00'
-    spec_title: 'Terrazzo flooring'
-    used_in: 'Typical floor corridors, L2 to L9'
-    supplier_company: 'sup-coral-boards'
-    responsible_company: 'gc-ironbark'
-    reviewer_company: 'lead-alder-finch'
-    status: 'superseded'
-    replaced_by: 'mat-006'
-    submittal_no: 'SUB-LH-MAS-107'
-    round: 0
-    submitted_day: -58
-    decided_day: -47
-    decided_by: 'u-anouk'
-    decision_note: 'Replaced after the client chose a quieter pattern.'
-    published: true
-    properties:
-      - label: 'Size'
-        value: '600 x 600 x 20 mm'
-      - label: 'Finish'
-        value: 'Polished'
     certificates: []
   - id: 'mat-008'
     ref: 'MAT-LH-0008'
@@ -235,18 +178,13 @@ materials:
     spec_section: '09 64 00'
     spec_title: 'Wood flooring'
     used_in: 'Penthouse living areas, L10'
+    used_in_ar: 'غرف المعيشة في البنتهاوس، الطابق 10'
     supplier_company: 'sup-oakhurst-doors'
     responsible_company: 'gc-ironbark'
     reviewer_company: 'lead-alder-finch'
-    status: 'approved'
-    replaced_by: null
-    submittal_no: 'SUB-LH-MAS-108'
-    round: 0
-    submitted_day: -35
-    decided_day: -21
-    decided_by: 'u-anouk'
-    decision_note: null
-    published: true
+    submittal: 'sub-023'
+    note: 'Revise: the veneer is 2 mm where 3 mm is specified, and no moisture content certificate is given.'
+    note_ar: 'يُعاد التقديم: سماكة القشرة 2 مم والمطلوب 3 مم، ولم تُرفق شهادة محتوى الرطوبة.'
     properties:
       - label: 'Thickness'
         value: '14 mm'
@@ -260,6 +198,7 @@ materials:
         issued_day: -25
         lab_company: 'lab-terra-check'
         result: 'passed'
+        standard: 'EN 13501-1'
   - id: 'mat-009'
     ref: 'MAT-LH-0009'
     name: 'Walnut veneer wall panel'
@@ -271,18 +210,13 @@ materials:
     spec_section: '06 40 00'
     spec_title: 'Architectural woodwork'
     used_in: 'Lift lobby walls'
+    used_in_ar: 'جدران ردهة المصعد'
     supplier_company: 'sup-oakhurst-doors'
     responsible_company: 'gc-ironbark'
     reviewer_company: 'lead-alder-finch'
-    status: 'in_review'
-    replaced_by: null
-    submittal_no: 'SUB-LH-MAS-109'
-    round: 0
-    submitted_day: -3
-    decided_day: null
-    decided_by: null
-    decision_note: null
-    published: false
+    submittal: null
+    note: null
+    note_ar: null
     properties:
       - label: 'Board'
         value: '18 mm MR MDF'
@@ -300,18 +234,13 @@ materials:
     spec_section: '09 68 13'
     spec_title: 'Tile carpeting'
     used_in: 'Management office, ground floor'
+    used_in_ar: 'مكتب الإدارة، الطابق الأرضي'
     supplier_company: 'sup-coral-boards'
     responsible_company: 'gc-ironbark'
     reviewer_company: 'lead-alder-finch'
-    status: 'approved'
-    replaced_by: null
-    submittal_no: 'SUB-LH-MAS-110'
-    round: 0
-    submitted_day: -33
-    decided_day: -19
-    decided_by: 'u-anouk'
-    decision_note: null
-    published: true
+    submittal: null
+    note: null
+    note_ar: null
     properties:
       - label: 'Size'
         value: '500 x 500 mm'
@@ -331,18 +260,13 @@ materials:
     spec_section: '09 68 16'
     spec_title: 'Sheet carpeting'
     used_in: 'Residents lounge, L1'
+    used_in_ar: 'صالة السكان، الطابق 1'
     supplier_company: 'sup-coral-boards'
     responsible_company: 'gc-ironbark'
     reviewer_company: 'lead-alder-finch'
-    status: 'in_review'
-    replaced_by: null
-    submittal_no: 'SUB-LH-MAS-111'
-    round: 0
-    submitted_day: -2
-    decided_day: null
-    decided_by: null
-    decision_note: null
-    published: false
+    submittal: null
+    note: null
+    note_ar: null
     properties:
       - label: 'Width'
         value: '4 m'
@@ -360,18 +284,13 @@ materials:
     spec_section: '09 67 23'
     spec_title: 'Resinous flooring'
     used_in: 'Basement plant rooms and parking'
+    used_in_ar: 'غرف المعدات والمواقف في السرداب'
     supplier_company: 'sup-coral-boards'
     responsible_company: 'gc-ironbark'
     reviewer_company: 'lead-alder-finch'
-    status: 'approved_with_comments'
-    replaced_by: null
-    submittal_no: 'SUB-LH-MAS-112'
-    round: 0
-    submitted_day: -41
-    decided_day: -28
-    decided_by: 'u-anouk'
-    decision_note: 'Moisture reading of the slab to be recorded before priming.'
-    published: true
+    submittal: null
+    note: null
+    note_ar: null
     properties:
       - label: 'System'
         value: 'Primer and two coats'
@@ -379,6 +298,12 @@ materials:
         value: '0.6 mm'
       - label: 'Cure'
         value: '7 days'
+      - label: 'Shelf life'
+        value: '12 months, unopened'
+        value_ar: '12 شهرًا دون فتح'
+      - label: 'Storage'
+        value: 'Sealed, shaded and ventilated, 5 to 35 °C'
+        value_ar: 'محكم الإغلاق في الظل مع تهوية، من 5 إلى 35 °م'
     certificates: []
   - id: 'mat-013'
     ref: 'MAT-LH-0013'
@@ -391,18 +316,13 @@ materials:
     spec_section: '09 67 23'
     spec_title: 'Resinous flooring'
     used_in: 'Ramps B1 and B2'
+    used_in_ar: 'منحدرات السرداب 1 و2'
     supplier_company: 'sup-coral-boards'
     responsible_company: 'gc-ironbark'
     reviewer_company: 'lead-alder-finch'
-    status: 'approved'
-    replaced_by: null
-    submittal_no: 'SUB-LH-MAS-113'
-    round: 0
-    submitted_day: -39
-    decided_day: -27
-    decided_by: 'u-anouk'
-    decision_note: null
-    published: true
+    submittal: null
+    note: null
+    note_ar: null
     properties:
       - label: 'Aggregate'
         value: 'Bauxite'
@@ -420,18 +340,13 @@ materials:
     spec_section: '12 36 40'
     spec_title: 'Stone countertops'
     used_in: 'Apartment kitchens, L1 to L10'
+    used_in_ar: 'مطابخ الشقق، من الطابق 1 إلى 10'
     supplier_company: 'sup-coral-boards'
     responsible_company: 'gc-ironbark'
     reviewer_company: 'lead-alder-finch'
-    status: 'approved'
-    replaced_by: null
-    submittal_no: 'SUB-LH-MAS-114'
-    round: 0
-    submitted_day: -30
-    decided_day: -18
-    decided_by: 'u-anouk'
-    decision_note: null
-    published: true
+    submittal: null
+    note: null
+    note_ar: null
     properties:
       - label: 'Thickness'
         value: '30 mm'
@@ -451,18 +366,13 @@ materials:
     spec_section: '32 14 00'
     spec_title: 'Unit paving'
     used_in: 'Podium drop-off and external walkway'
+    used_in_ar: 'منطقة إنزال المنصة والممشى الخارجي'
     supplier_company: 'sup-sandridge-steel'
     responsible_company: 'gc-ironbark'
     reviewer_company: 'lead-alder-finch'
-    status: 'approved'
-    replaced_by: null
-    submittal_no: 'SUB-LH-MAS-115'
-    round: 0
-    submitted_day: -25
-    decided_day: -12
-    decided_by: 'u-anouk'
-    decision_note: null
-    published: true
+    submittal: null
+    note: null
+    note_ar: null
     properties:
       - label: 'Thickness'
         value: '80 mm'
@@ -474,29 +384,25 @@ materials:
         issued_day: -15
         lab_company: 'lab-terra-check'
         result: 'passed'
+        standard: 'BS EN 1338'
   - id: 'smp-005'
     ref: 'MAT-LH-0016'
     name: 'Porcelain wall tile 300x600, white satin'
     name_ar: 'بلاط جدران بورسلان 300×600 أبيض'
     category: 'walls_ceilings'
     picture: 'wall-tile-white'
-    maker: 'Dunmore Ceramics'
+    maker: 'Quarrybank Tiles'
     model: 'DC-W36-WS'
     spec_section: '09 30 13'
     spec_title: 'Ceramic tiling'
     used_in: 'L1 to L10 apartments, bathroom walls'
+    used_in_ar: 'حمامات الشقق، الجدران'
     supplier_company: 'sup-coral-boards'
     responsible_company: 'gc-ironbark'
     reviewer_company: 'lead-alder-finch'
-    status: 'in_review'
-    replaced_by: null
-    submittal_no: 'SUB-LH-MAS-116'
-    round: 0
-    submitted_day: -4
-    decided_day: null
-    decided_by: null
-    decision_note: null
-    published: false
+    submittal: null
+    note: null
+    note_ar: null
     properties:
       - label: 'Size'
         value: '300 x 600 x 8 mm'
@@ -514,23 +420,24 @@ materials:
     spec_section: '09 23 00'
     spec_title: 'Gypsum plastering'
     used_in: 'Apartment walls, all floors'
+    used_in_ar: 'جدران الشقق، جميع الطوابق'
     supplier_company: 'sup-coral-boards'
     responsible_company: 'gc-ironbark'
     reviewer_company: 'lead-alder-finch'
-    status: 'approved'
-    replaced_by: null
-    submittal_no: 'SUB-LH-MAS-117'
-    round: 0
-    submitted_day: -64
-    decided_day: -50
-    decided_by: 'u-anouk'
-    decision_note: null
-    published: true
+    submittal: null
+    note: null
+    note_ar: null
     properties:
       - label: 'Thickness'
         value: '10 to 13 mm'
       - label: 'Coverage'
         value: '8.5 kg per m2 at 10 mm'
+      - label: 'Shelf life'
+        value: '6 months from manufacture, unopened'
+        value_ar: '6 أشهر من تاريخ الصنع دون فتح'
+      - label: 'Storage'
+        value: 'Dry, under cover, off the floor on pallets'
+        value_ar: 'في مكان جاف مسقوف، على منصات مرفوعة عن الأرض'
     certificates: []
   - id: 'mat-018'
     ref: 'MAT-LH-0018'
@@ -543,18 +450,13 @@ materials:
     spec_section: '09 51 00'
     spec_title: 'Acoustic ceilings'
     used_in: 'L7 to L9 corridors and offices'
+    used_in_ar: 'ممرات ومكاتب الطوابق 7 إلى 9'
     supplier_company: 'sup-coral-boards'
     responsible_company: 'gc-ironbark'
     reviewer_company: 'lead-alder-finch'
-    status: 'in_review'
-    replaced_by: null
-    submittal_no: 'SUB-LH-MAS-118'
-    round: 0
-    submitted_day: -5
-    decided_day: null
-    decided_by: null
-    decision_note: null
-    published: false
+    submittal: 'sub-015'
+    note: null
+    note_ar: null
     properties:
       - label: 'Size'
         value: '600 x 600 x 15 mm'
@@ -574,18 +476,13 @@ materials:
     spec_section: '09 75 00'
     spec_title: 'Stone facing'
     used_in: 'Ground floor external columns'
+    used_in_ar: 'أعمدة الطابق الأرضي الخارجية'
     supplier_company: 'sup-coral-boards'
     responsible_company: 'gc-ironbark'
     reviewer_company: 'lead-alder-finch'
-    status: 'approved_with_comments'
-    replaced_by: null
-    submittal_no: 'SUB-LH-MAS-119'
-    round: 0
-    submitted_day: -52
-    decided_day: -37
-    decided_by: 'u-anouk'
-    decision_note: 'Pores to be filled on every visible face.'
-    published: true
+    submittal: null
+    note: null
+    note_ar: null
     properties:
       - label: 'Thickness'
         value: '25 mm'
@@ -603,18 +500,13 @@ materials:
     spec_section: '09 75 00'
     spec_title: 'Stone facing'
     used_in: 'Ground floor external columns'
+    used_in_ar: 'أعمدة الطابق الأرضي الخارجية'
     supplier_company: 'sup-coral-boards'
     responsible_company: 'gc-ironbark'
     reviewer_company: 'lead-alder-finch'
-    status: 'rejected'
-    replaced_by: null
-    submittal_no: 'SUB-LH-MAS-120'
-    round: 0
-    submitted_day: -57
-    decided_day: -45
-    decided_by: 'u-anouk'
-    decision_note: 'Does not match the approved facade colour study.'
-    published: false
+    submittal: null
+    note: null
+    note_ar: null
     properties:
       - label: 'Thickness'
         value: '25 mm'
@@ -630,18 +522,13 @@ materials:
     spec_section: '09 84 00'
     spec_title: 'Acoustic room components'
     used_in: 'Cinema room, L1'
+    used_in_ar: 'قاعة السينما، الطابق 1'
     supplier_company: 'sup-coral-boards'
     responsible_company: 'gc-ironbark'
     reviewer_company: 'lead-alder-finch'
-    status: 'approved'
-    replaced_by: null
-    submittal_no: 'SUB-LH-MAS-121'
-    round: 0
-    submitted_day: -20
-    decided_day: -9
-    decided_by: 'u-anouk'
-    decision_note: null
-    published: true
+    submittal: null
+    note: null
+    note_ar: null
     properties:
       - label: 'Thickness'
         value: '40 mm'
@@ -659,18 +546,13 @@ materials:
     spec_section: '04 22 00'
     spec_title: 'Concrete unit masonry'
     used_in: 'External and party walls'
+    used_in_ar: 'الجدران الخارجية والفاصلة'
     supplier_company: 'sup-sandridge-steel'
     responsible_company: 'gc-ironbark'
     reviewer_company: 'struct-ridgeline'
-    status: 'approved'
-    replaced_by: null
-    submittal_no: 'SUB-LH-MAS-122'
-    round: 0
-    submitted_day: -120
-    decided_day: -104
-    decided_by: 'u-ines'
-    decision_note: null
-    published: true
+    submittal: 'sub-018'
+    note: null
+    note_ar: null
     properties:
       - label: 'Size'
         value: '400 x 200 x 200 mm'
@@ -682,6 +564,7 @@ materials:
         issued_day: -33
         lab_company: 'lab-terra-check'
         result: 'passed'
+        standard: 'BS EN 772-1'
   - id: 'mat-023'
     ref: 'MAT-LH-0023'
     name: 'Facing brick, buff'
@@ -693,26 +576,21 @@ materials:
     spec_section: '04 21 13'
     spec_title: 'Brick masonry'
     used_in: 'Boundary wall'
+    used_in_ar: 'سور الأرض'
     supplier_company: 'sup-sandridge-steel'
     responsible_company: 'gc-ironbark'
     reviewer_company: 'lead-alder-finch'
-    status: 'in_review'
-    replaced_by: null
-    submittal_no: 'SUB-LH-MAS-123'
-    round: 0
-    submitted_day: -7
-    decided_day: null
-    decided_by: null
-    decision_note: null
-    published: false
+    submittal: null
+    note: null
+    note_ar: null
     properties:
       - label: 'Size'
         value: '215 x 102 x 65 mm'
     certificates: []
   - id: 'mat-024'
     ref: 'MAT-LH-0024'
-    name: 'Ready-mixed concrete C40/20'
-    name_ar: 'خرسانة جاهزة C40/20'
+    name: 'Ready-mixed concrete C40/50'
+    name_ar: 'خرسانة جاهزة C40/50'
     category: 'structure'
     picture: 'concrete-finish'
     maker: 'Harbourline Readymix'
@@ -720,21 +598,16 @@ materials:
     spec_section: '03 30 00'
     spec_title: 'Cast-in-place concrete'
     used_in: 'Columns and core walls'
+    used_in_ar: 'الأعمدة وجدران القلب'
     supplier_company: 'sup-sandridge-steel'
     responsible_company: 'gc-ironbark'
     reviewer_company: 'struct-ridgeline'
-    status: 'approved'
-    replaced_by: null
-    submittal_no: 'SUB-LH-MAS-124'
-    round: 0
-    submitted_day: -150
-    decided_day: -131
-    decided_by: 'u-ines'
-    decision_note: null
-    published: true
+    submittal: 'sub-017'
+    note: null
+    note_ar: null
     properties:
       - label: 'Grade'
-        value: 'C40/20'
+        value: 'C40/50'
       - label: 'Cement'
         value: 'CEM I with 30 % GGBS'
       - label: 'Slump'
@@ -745,11 +618,13 @@ materials:
         issued_day: -4
         lab_company: 'lab-terra-check'
         result: 'passed'
+        standard: 'BS EN 12390-3'
       - title: 'Mix design trial'
         number: '999-TC-0702'
         issued_day: -140
         lab_company: 'lab-terra-check'
         result: 'passed'
+        standard: 'BS 8500-2'
   - id: 'mat-025'
     ref: 'MAT-LH-0025'
     name: 'Fair-faced concrete finish sample panel'
@@ -761,18 +636,13 @@ materials:
     spec_section: '03 33 00'
     spec_title: 'Architectural concrete'
     used_in: 'Entrance canopy soffit'
+    used_in_ar: 'سقف مظلة المدخل'
     supplier_company: 'sup-sandridge-steel'
     responsible_company: 'gc-ironbark'
     reviewer_company: 'lead-alder-finch'
-    status: 'approved_with_comments'
-    replaced_by: null
-    submittal_no: 'SUB-LH-MAS-125'
-    round: 0
-    submitted_day: -48
-    decided_day: -31
-    decided_by: 'u-anouk'
-    decision_note: 'Tie holes to follow the approved setting-out.'
-    published: true
+    submittal: null
+    note: null
+    note_ar: null
     properties:
       - label: 'Formwork'
         value: 'Film faced ply'
@@ -790,18 +660,13 @@ materials:
     spec_section: '03 20 00'
     spec_title: 'Concrete reinforcing'
     used_in: 'All structural elements'
+    used_in_ar: 'جميع العناصر الإنشائية'
     supplier_company: 'sup-sandridge-steel'
     responsible_company: 'gc-ironbark'
     reviewer_company: 'struct-ridgeline'
-    status: 'approved'
-    replaced_by: null
-    submittal_no: 'SUB-LH-MAS-126'
-    round: 0
-    submitted_day: -160
-    decided_day: -142
-    decided_by: 'u-ines'
-    decision_note: null
-    published: true
+    submittal: 'sub-012'
+    note: null
+    note_ar: null
     properties:
       - label: 'Grade'
         value: 'B500B'
@@ -813,6 +678,7 @@ materials:
         issued_day: -8
         lab_company: 'lab-terra-check'
         result: 'passed'
+        standard: 'BS 4449'
   - id: 'mat-027'
     ref: 'MAT-LH-0027'
     name: 'Extruded polystyrene insulation 50 mm'
@@ -824,18 +690,13 @@ materials:
     spec_section: '07 21 00'
     spec_title: 'Thermal insulation'
     used_in: 'Roof and podium deck'
+    used_in_ar: 'المنصة والسطح'
     supplier_company: 'sup-coral-boards'
     responsible_company: 'gc-ironbark'
     reviewer_company: 'lead-alder-finch'
-    status: 'approved'
-    replaced_by: null
-    submittal_no: 'SUB-LH-MAS-127'
-    round: 0
-    submitted_day: -66
-    decided_day: -51
-    decided_by: 'u-anouk'
-    decision_note: null
-    published: true
+    submittal: null
+    note: null
+    note_ar: null
     properties:
       - label: 'Thickness'
         value: '50 mm'
@@ -855,47 +716,43 @@ materials:
     spec_section: '07 13 26'
     spec_title: 'Self-adhering sheet waterproofing'
     used_in: 'Basement walls, podium and roof'
+    used_in_ar: 'جدران السرداب والمنصة والسطح'
     supplier_company: 'sup-coral-boards'
     responsible_company: 'gc-ironbark'
     reviewer_company: 'lead-alder-finch'
-    status: 'approved_with_comments'
-    replaced_by: null
-    submittal_no: 'SUB-LH-MAS-128'
-    round: 0
-    submitted_day: -75
-    decided_day: -58
-    decided_by: 'u-anouk'
-    decision_note: 'Lap joints to be torch sealed and tested before protection board.'
-    published: true
+    submittal: 'sub-118'
+    note: null
+    note_ar: null
     properties:
       - label: 'Thickness'
         value: '4 mm'
       - label: 'Reinforcement'
         value: 'Polyester'
+      - label: 'Shelf life'
+        value: '12 months'
+        value_ar: '12 شهرًا'
+      - label: 'Storage'
+        value: 'Rolls upright, shaded, below 35 °C'
+        value_ar: 'اللفائف قائمة في الظل، دون 35 °م'
     certificates: []
   - id: 'mat-029'
     ref: 'MAT-LH-0029'
-    name: 'Curtain wall glazing unit, grey'
+    name: 'Glazed bay glazing unit, grey'
     name_ar: 'وحدة زجاج للواجهة الساترة رمادي'
     category: 'facade_roof'
     picture: 'glass-curtain-wall'
     maker: 'Clearspan Glass'
     model: 'CG-DGU28'
     spec_section: '08 44 00'
-    spec_title: 'Curtain walling'
+    spec_title: 'Windows and glazed bays'
     used_in: 'Tower facade, L1 to L10'
+    used_in_ar: 'واجهة البرج، من الطابق 1 إلى 10'
     supplier_company: 'sup-sandridge-steel'
     responsible_company: 'gc-ironbark'
     reviewer_company: 'lead-alder-finch'
-    status: 'approved'
-    replaced_by: null
-    submittal_no: 'SUB-LH-MAS-129'
-    round: 0
-    submitted_day: -95
-    decided_day: -72
-    decided_by: 'u-anouk'
-    decision_note: null
-    published: true
+    submittal: 'sub-117'
+    note: null
+    note_ar: null
     properties:
       - label: 'Build-up'
         value: '8 + 12 argon + 8 mm'
@@ -909,6 +766,7 @@ materials:
         issued_day: -70
         lab_company: 'lab-terra-check'
         result: 'passed'
+        standard: 'BS EN 12152, BS EN 12154, BS EN 12179'
   - id: 'mat-030'
     ref: 'MAT-LH-0030'
     name: 'Vision glass, green tint'
@@ -920,18 +778,13 @@ materials:
     spec_section: '08 80 00'
     spec_title: 'Glazing'
     used_in: 'Tower facade'
+    used_in_ar: 'واجهة البرج'
     supplier_company: 'sup-sandridge-steel'
     responsible_company: 'gc-ironbark'
     reviewer_company: 'lead-alder-finch'
-    status: 'rejected'
-    replaced_by: null
-    submittal_no: 'SUB-LH-MAS-130'
-    round: 0
-    submitted_day: -108
-    decided_day: -90
-    decided_by: 'u-anouk'
-    decision_note: 'Tint differs from the planning approval drawings.'
-    published: false
+    submittal: null
+    note: null
+    note_ar: null
     properties:
       - label: 'Thickness'
         value: '6 mm'
@@ -947,18 +800,13 @@ materials:
     spec_section: '07 42 43'
     spec_title: 'Composite wall panels'
     used_in: 'Podium fascia and plant screens'
+    used_in_ar: 'واجهة المنصة وستائر المعدات'
     supplier_company: 'sup-sandridge-steel'
     responsible_company: 'gc-ironbark'
     reviewer_company: 'lead-alder-finch'
-    status: 'approved'
-    replaced_by: null
-    submittal_no: 'SUB-LH-MAS-131'
-    round: 0
-    submitted_day: -54
-    decided_day: -38
-    decided_by: 'u-anouk'
-    decision_note: null
-    published: true
+    submittal: null
+    note: null
+    note_ar: null
     properties:
       - label: 'Thickness'
         value: '4 mm'
@@ -972,6 +820,7 @@ materials:
         issued_day: -60
         lab_company: 'lab-terra-check'
         result: 'passed'
+        standard: 'BS EN 13501-1'
   - id: 'mat-032'
     ref: 'MAT-LH-0032'
     name: 'Anodised aluminium window profile'
@@ -983,79 +832,18 @@ materials:
     spec_section: '08 51 13'
     spec_title: 'Aluminium windows'
     used_in: 'Apartment windows'
+    used_in_ar: 'نوافذ الشقق'
     supplier_company: 'sup-sandridge-steel'
     responsible_company: 'gc-ironbark'
     reviewer_company: 'lead-alder-finch'
-    status: 'approved'
-    replaced_by: null
-    submittal_no: 'SUB-LH-MAS-132'
-    round: 0
-    submitted_day: -88
-    decided_day: -69
-    decided_by: 'u-anouk'
-    decision_note: null
-    published: true
+    submittal: null
+    note: null
+    note_ar: null
     properties:
       - label: 'Anodising'
         value: '25 micron'
       - label: 'Thermal break'
         value: '24 mm'
-    certificates: []
-  - id: 'mat-033'
-    ref: 'MAT-LH-0033'
-    name: 'Clay roof tile'
-    name_ar: 'قرميد فخاري'
-    category: 'facade_roof'
-    picture: 'roof-clay-tile'
-    maker: 'Cobblemill Precast'
-    model: 'CM-RT'
-    spec_section: '07 32 13'
-    spec_title: 'Clay roof tiles'
-    used_in: 'Guard house and pool pavilion'
-    supplier_company: 'sup-sandridge-steel'
-    responsible_company: 'gc-ironbark'
-    reviewer_company: 'lead-alder-finch'
-    status: 'approved'
-    replaced_by: null
-    submittal_no: 'SUB-LH-MAS-133'
-    round: 0
-    submitted_day: -23
-    decided_day: -10
-    decided_by: 'u-anouk'
-    decision_note: null
-    published: true
-    properties:
-      - label: 'Cover'
-        value: '12 tiles per m2'
-    certificates: []
-  - id: 'mat-034'
-    ref: 'MAT-LH-0034'
-    name: 'Profiled metal roof sheet'
-    name_ar: 'صفائح سقف معدنية'
-    category: 'facade_roof'
-    picture: 'roof-metal-sheet'
-    maker: 'Sandridge Mills'
-    model: 'SM-BP45'
-    spec_section: '07 41 13'
-    spec_title: 'Metal roof panels'
-    used_in: 'Roof plant enclosure'
-    supplier_company: 'sup-sandridge-steel'
-    responsible_company: 'gc-ironbark'
-    reviewer_company: 'lead-alder-finch'
-    status: 'in_review'
-    replaced_by: null
-    submittal_no: 'SUB-LH-MAS-134'
-    round: 0
-    submitted_day: -1
-    decided_day: null
-    decided_by: null
-    decision_note: null
-    published: false
-    properties:
-      - label: 'Gauge'
-        value: '0.7 mm'
-      - label: 'Profile'
-        value: '45 mm box'
     certificates: []
   - id: 'mat-035'
     ref: 'MAT-LH-0035'
@@ -1068,18 +856,13 @@ materials:
     spec_section: '23 21 13'
     spec_title: 'Hydronic piping'
     used_in: 'Risers and floor branches'
+    used_in_ar: 'الصواعد وتفريعات الطوابق'
     supplier_company: 'sup-copperleaf-pipes'
     responsible_company: 'mep-palmcool'
     reviewer_company: 'mepc-cobalt-grove'
-    status: 'approved'
-    replaced_by: null
-    submittal_no: 'SUB-LH-MAS-135'
-    round: 0
-    submitted_day: -80
-    decided_day: -63
-    decided_by: 'u-corin'
-    decision_note: null
-    published: true
+    submittal: 'sub-014'
+    note: null
+    note_ar: null
     properties:
       - label: 'Schedule'
         value: '40'
@@ -1091,6 +874,7 @@ materials:
         issued_day: -30
         lab_company: 'lab-terra-check'
         result: 'passed'
+        standard: 'EN 10204 type 3.1'
   - id: 'mat-036'
     ref: 'MAT-LH-0036'
     name: 'PPR water pipe and fittings'
@@ -1102,18 +886,13 @@ materials:
     spec_section: '22 11 16'
     spec_title: 'Domestic water piping'
     used_in: 'Apartment cold and hot water'
+    used_in_ar: 'تغذية الشقق بالمياه الباردة والساخنة'
     supplier_company: 'sup-copperleaf-pipes'
     responsible_company: 'mep-palmcool'
     reviewer_company: 'mepc-cobalt-grove'
-    status: 'approved'
-    replaced_by: null
-    submittal_no: 'SUB-LH-MAS-136'
-    round: 0
-    submitted_day: -61
-    decided_day: -46
-    decided_by: 'u-corin'
-    decision_note: null
-    published: true
+    submittal: 'sub-020'
+    note: null
+    note_ar: null
     properties:
       - label: 'Rating'
         value: 'PN20'
@@ -1131,18 +910,13 @@ materials:
     spec_section: '23 05 23'
     spec_title: 'Valves for HVAC piping'
     used_in: 'Pump room headers'
+    used_in_ar: 'رؤوس غرفة المضخات'
     supplier_company: 'sup-copperleaf-pipes'
     responsible_company: 'mep-palmcool'
     reviewer_company: 'mepc-cobalt-grove'
-    status: 'approved_with_comments'
-    replaced_by: null
-    submittal_no: 'SUB-LH-MAS-137'
-    round: 0
-    submitted_day: -47
-    decided_day: -32
-    decided_by: 'u-corin'
-    decision_note: 'Lever to be lockable on all isolation positions.'
-    published: true
+    submittal: 'sub-024'
+    note: 'Returned: the pressure rating certificate and the manufacturer details are missing.'
+    note_ar: 'أُعيد: شهادة تصنيف الضغط وبيانات الصانع غير مرفقة.'
     properties:
       - label: 'Body'
         value: 'Ductile iron'
@@ -1157,23 +931,18 @@ materials:
     name_ar: 'طقم مرحاض معلق ومغسلة أبيض'
     category: 'services'
     picture: 'wc-basin'
-    maker: 'Meadow Sanitaryware'
+    maker: 'Porcelle Sanitary'
     model: 'MS-WH-200'
     spec_section: '22 40 00'
     spec_title: 'Plumbing fixtures'
     used_in: 'L1 to L10 apartments, bathrooms'
+    used_in_ar: 'حمامات الشقق، من الطابق 1 إلى 10'
     supplier_company: 'sup-copperleaf-pipes'
     responsible_company: 'mep-palmcool'
     reviewer_company: 'mepc-cobalt-grove'
-    status: 'approved_with_comments'
-    replaced_by: null
-    submittal_no: 'SUB-LH-MAS-138'
-    round: 0
-    submitted_day: -46
-    decided_day: -30
-    decided_by: 'u-corin'
-    decision_note: 'Concealed cistern access panel to be 300 mm square, as agreed on site.'
-    published: true
+    submittal: 'sub-115'
+    note: 'The accessible toilet set with grab rails is not in the package.'
+    note_ar: 'طقم دورة المياه لأصحاب الهمم مع مقابض الاتكاء غير مشمول.'
     properties:
       - label: 'Flush'
         value: '3 / 4.5 litres'
@@ -1186,23 +955,18 @@ materials:
     name_ar: 'خلاط مغسلة'
     category: 'services'
     picture: 'basin-mixer'
-    maker: 'Meadow Sanitaryware'
+    maker: 'Porcelle Sanitary'
     model: 'MS-MX-31'
     spec_section: '22 40 00'
     spec_title: 'Plumbing fixtures'
     used_in: 'L1 to L10 apartments, bathrooms'
+    used_in_ar: 'حمامات الشقق، من الطابق 1 إلى 10'
     supplier_company: 'sup-copperleaf-pipes'
     responsible_company: 'mep-palmcool'
     reviewer_company: 'mepc-cobalt-grove'
-    status: 'in_review'
-    replaced_by: null
-    submittal_no: 'SUB-LH-MAS-139'
-    round: 0
-    submitted_day: -3
-    decided_day: null
-    decided_by: null
-    decision_note: null
-    published: false
+    submittal: 'sub-115'
+    note: 'The accessible toilet set with grab rails is not in the package.'
+    note_ar: 'طقم دورة المياه لأصحاب الهمم مع مقابض الاتكاء غير مشمول.'
     properties:
       - label: 'Flow'
         value: '5 litres per minute'
@@ -1215,23 +979,18 @@ materials:
     name_ar: 'كشاف LED غائر 3000K'
     category: 'services'
     picture: 'led-downlight'
-    maker: 'Larkfield Lighting'
+    maker: 'Halcyon Luminaires'
     model: 'LL-DL90-30'
     spec_section: '26 51 00'
     spec_title: 'Interior lighting'
     used_in: 'L1 to L3 corridors'
+    used_in_ar: 'ممرات الطوابق 1 إلى 3'
     supplier_company: 'sup-tidewater-electrical'
     responsible_company: 'mep-palmcool'
     reviewer_company: 'mepc-cobalt-grove'
-    status: 'approved'
-    replaced_by: null
-    submittal_no: 'SUB-LH-MAS-140'
-    round: 0
-    submitted_day: -38
-    decided_day: -22
-    decided_by: 'u-corin'
-    decision_note: null
-    published: true
+    submittal: 'sub-108'
+    note: null
+    note_ar: null
     properties:
       - label: 'Power'
         value: '9 W'
@@ -1246,23 +1005,18 @@ materials:
     name_ar: 'وحدة إنارة خطية للمواقف'
     category: 'services'
     picture: 'luminaire-linear'
-    maker: 'Larkfield Lighting'
+    maker: 'Halcyon Luminaires'
     model: 'LL-LN1500'
     spec_section: '26 51 00'
     spec_title: 'Interior lighting'
     used_in: 'Basements B1 and B2'
+    used_in_ar: 'السرداب 1 و2'
     supplier_company: 'sup-tidewater-electrical'
     responsible_company: 'mep-palmcool'
     reviewer_company: 'mepc-cobalt-grove'
-    status: 'approved'
-    replaced_by: null
-    submittal_no: 'SUB-LH-MAS-141'
-    round: 0
-    submitted_day: -36
-    decided_day: -20
-    decided_by: 'u-corin'
-    decision_note: null
-    published: true
+    submittal: null
+    note: null
+    note_ar: null
     properties:
       - label: 'Power'
         value: '36 W'
@@ -1280,18 +1034,13 @@ materials:
     spec_section: '26 05 19'
     spec_title: 'Low voltage cables'
     used_in: 'Life safety circuits'
+    used_in_ar: 'دوائر سلامة الأرواح'
     supplier_company: 'sup-tidewater-electrical'
     responsible_company: 'mep-palmcool'
     reviewer_company: 'mepc-cobalt-grove'
-    status: 'approved'
-    replaced_by: null
-    submittal_no: 'SUB-LH-MAS-142'
-    round: 0
-    submitted_day: -59
-    decided_day: -43
-    decided_by: 'u-corin'
-    decision_note: null
-    published: true
+    submittal: 'sub-022'
+    note: 'Rejected: the cable offered is PVC sheathed. LSZH sheathing is specified in all escape routes.'
+    note_ar: 'مرفوض: الكابل المعروض بغلاف PVC، والمطلوب غلاف منخفض الدخان خالٍ من الهالوجين في جميع مسارات الهروب.'
     properties:
       - label: 'Rating'
         value: '600/1000 V'
@@ -1303,6 +1052,31 @@ materials:
         issued_day: -65
         lab_company: 'lab-terra-check'
         result: 'passed'
+        standard: 'BS 6387'
+  - id: 'mat-050'
+    ref: 'MAT-LH-0050'
+    name: 'Main LV distribution board, form 4b'
+    name_ar: 'لوحة التوزيع الرئيسية للجهد المنخفض'
+    category: 'services'
+    picture: 'main-board'
+    maker: 'Amberline Switchgear'
+    model: 'TE-MDB4B'
+    spec_section: '26 24 13'
+    spec_title: 'Switchboards'
+    used_in: 'Main LV room, basement'
+    used_in_ar: 'غرفة الجهد المنخفض الرئيسية، السرداب'
+    supplier_company: 'sup-tidewater-electrical'
+    responsible_company: 'mep-palmcool'
+    reviewer_company: 'mepc-cobalt-grove'
+    submittal: 'sub-105'
+    note: 'Confirm clearance behind the boards on site before delivery.'
+    note_ar: 'يُؤكَّد الخلوص خلف اللوحات في الموقع قبل التوريد.'
+    properties:
+      - label: 'Busbar'
+        value: '2500 A'
+      - label: 'Rating'
+        value: 'IP54'
+    certificates: []
   - id: 'mat-043'
     ref: 'MAT-LH-0043'
     name: 'Final distribution board, 24 way'
@@ -1314,18 +1088,13 @@ materials:
     spec_section: '26 24 16'
     spec_title: 'Panelboards'
     used_in: 'Apartment distribution boards'
+    used_in_ar: 'لوحات توزيع الشقق'
     supplier_company: 'sup-tidewater-electrical'
     responsible_company: 'mep-palmcool'
     reviewer_company: 'mepc-cobalt-grove'
-    status: 'approved_with_comments'
-    replaced_by: null
-    submittal_no: 'SUB-LH-MAS-143'
-    round: 0
-    submitted_day: -45
-    decided_day: -29
-    decided_by: 'u-corin'
-    decision_note: 'Spare ways of at least 20 percent to be shown on each chart.'
-    published: true
+    submittal: 'sub-025'
+    note: null
+    note_ar: null
     properties:
       - label: 'Ways'
         value: '24'
@@ -1345,18 +1114,13 @@ materials:
     spec_section: '23 31 13'
     spec_title: 'Metal ducts'
     used_in: 'Supply and return air, all floors'
+    used_in_ar: 'هواء التغذية والرجوع، جميع الطوابق'
     supplier_company: 'sup-sandridge-steel'
     responsible_company: 'mep-palmcool'
     reviewer_company: 'mepc-cobalt-grove'
-    status: 'approved'
-    replaced_by: null
-    submittal_no: 'SUB-LH-MAS-144'
-    round: 0
-    submitted_day: -68
-    decided_day: -52
-    decided_by: 'u-corin'
-    decision_note: null
-    published: true
+    submittal: null
+    note: null
+    note_ar: null
     properties:
       - label: 'Coating'
         value: 'Z275'
@@ -1374,18 +1138,13 @@ materials:
     spec_section: '23 73 13'
     spec_title: 'Air handling units'
     used_in: 'Roof plant'
+    used_in_ar: 'معدات السطح'
     supplier_company: 'sup-copperleaf-pipes'
     responsible_company: 'mep-palmcool'
     reviewer_company: 'mepc-cobalt-grove'
-    status: 'approved_with_comments'
-    replaced_by: null
-    submittal_no: 'SUB-LH-MAS-145'
-    round: 0
-    submitted_day: -90
-    decided_day: -66
-    decided_by: 'u-corin'
-    decision_note: 'Access doors to open away from the parapet.'
-    published: true
+    submittal: 'sub-112'
+    note: 'Fan coil noise in bedrooms is high. Select the next size at lower speed or add a lined plenum.'
+    note_ar: 'ضجيج وحدات الملف والمروحة في غرف النوم مرتفع. يُختار المقاس التالي بسرعة أقل أو يُضاف صندوق هواء مبطن.'
     properties:
       - label: 'Air flow'
         value: '4.8 m3/s'
@@ -1403,18 +1162,13 @@ materials:
     spec_section: '21 13 13'
     spec_title: 'Wet-pipe sprinkler systems'
     used_in: 'All floors'
+    used_in_ar: 'جميع الطوابق'
     supplier_company: 'sup-copperleaf-pipes'
     responsible_company: 'mep-palmcool'
     reviewer_company: 'mepc-cobalt-grove'
-    status: 'approved'
-    replaced_by: null
-    submittal_no: 'SUB-LH-MAS-146'
-    round: 0
-    submitted_day: -49
-    decided_day: -33
-    decided_by: 'u-corin'
-    decision_note: null
-    published: true
+    submittal: 'sub-102'
+    note: null
+    note_ar: null
     properties:
       - label: 'K factor'
         value: '80'
@@ -1434,18 +1188,13 @@ materials:
     spec_section: '10 44 16'
     spec_title: 'Fire extinguishers'
     used_in: 'Electrical rooms and lift lobbies'
+    used_in_ar: 'غرف الكهرباء وردهات المصاعد'
     supplier_company: 'sup-tidewater-electrical'
     responsible_company: 'mep-palmcool'
     reviewer_company: 'mepc-cobalt-grove'
-    status: 'approved'
-    replaced_by: null
-    submittal_no: 'SUB-LH-MAS-147'
-    round: 0
-    submitted_day: -27
-    decided_day: -14
-    decided_by: 'u-corin'
-    decision_note: null
-    published: true
+    submittal: null
+    note: null
+    note_ar: null
     properties:
       - label: 'Capacity'
         value: '5 kg'
@@ -1461,18 +1210,13 @@ materials:
     spec_section: '28 31 00'
     spec_title: 'Fire detection and alarm'
     used_in: 'Exit routes on all floors'
+    used_in_ar: 'مسارات الخروج في جميع الطوابق'
     supplier_company: 'sup-tidewater-electrical'
     responsible_company: 'mep-palmcool'
     reviewer_company: 'mepc-cobalt-grove'
-    status: 'rejected'
-    replaced_by: null
-    submittal_no: 'SUB-LH-MAS-148'
-    round: 0
-    submitted_day: -29
-    decided_day: -15
-    decided_by: 'u-corin'
-    decision_note: 'Protocol is not compatible with the approved fire alarm panel.'
-    published: false
+    submittal: 'sub-101'
+    note: null
+    note_ar: null
     properties:
       - label: 'Protocol'
         value: 'Proprietary'
@@ -1488,58 +1232,177 @@ materials:
     spec_section: '33 11 19'
     spec_title: 'Fire suppression utility piping'
     used_in: 'External ring main'
+    used_in_ar: 'الحلقة الخارجية الرئيسية'
     supplier_company: 'sup-copperleaf-pipes'
     responsible_company: 'mep-palmcool'
     reviewer_company: 'mepc-cobalt-grove'
-    status: 'in_review'
-    replaced_by: null
-    submittal_no: 'SUB-LH-MAS-149'
-    round: 0
-    submitted_day: -5
-    decided_day: null
-    decided_by: null
-    decision_note: null
-    published: false
+    submittal: null
+    note: null
+    note_ar: null
     properties:
       - label: 'Inlet'
         value: 'DN150'
       - label: 'Outlets'
         value: '2 x 65 mm'
     certificates: []
+  - id: 'mat-051'
+    ref: 'MAT-LH-0051'
+    name: 'Steel door frames, apartment entrance'
+    name_ar: 'إطارات أبواب فولاذية لمداخل الشقق'
+    category: 'doors'
+    picture: 'door-frames'
+    maker: 'Oakhurst Doorsets'
+    model: 'OD-SF90'
+    spec_section: '08 12 13'
+    spec_title: 'Hollow metal frames'
+    used_in: 'Apartment entrance doors, L1 to L10'
+    used_in_ar: 'أبواب مداخل الشقق، من الطابق 1 إلى 10'
+    supplier_company: 'sup-oakhurst-doors'
+    responsible_company: 'gc-ironbark'
+    reviewer_company: 'lead-alder-finch'
+    submittal: 'sub-013'
+    note: null
+    note_ar: null
+    properties:
+      - label: 'Gauge'
+        value: '1.6 mm'
+      - label: 'Fire class'
+        value: '60 minutes'
+    certificates: []
+  - id: 'mat-052'
+    ref: 'MAT-LH-0052'
+    name: 'Apartment door hardware set'
+    name_ar: 'طقم إكسسوارات أبواب الشقق'
+    category: 'doors'
+    picture: 'door-hardware'
+    maker: 'Kestrel Ironmongery'
+    model: 'KI-A70'
+    spec_section: '08 71 00'
+    spec_title: 'Door hardware'
+    used_in: 'Apartment doors, L1 to L10'
+    used_in_ar: 'أبواب الشقق، من الطابق 1 إلى 10'
+    supplier_company: 'sup-oakhurst-doors'
+    responsible_company: 'gc-ironbark'
+    reviewer_company: 'lead-alder-finch'
+    submittal: 'sub-006'
+    note: null
+    note_ar: null
+    properties:
+      - label: 'Finish'
+        value: 'Satin stainless'
+      - label: 'Grade'
+        value: 'EN 1906 grade 4'
+    certificates: []
+  - id: 'mat-053'
+    ref: 'MAT-LH-0053'
+    name: 'Fire rated timber door leaf, 60 minutes'
+    name_ar: 'درفة باب خشبية مقاومة للحريق 60 دقيقة'
+    category: 'doors'
+    picture: 'timber-door'
+    maker: 'Oakhurst Doorsets'
+    model: 'OD-FD60'
+    spec_section: '08 14 16'
+    spec_title: 'Flush wood doors'
+    used_in: 'Stair and apartment entrance doors'
+    used_in_ar: 'أبواب الأدراج ومداخل الشقق'
+    supplier_company: 'sup-oakhurst-doors'
+    responsible_company: 'gc-ironbark'
+    reviewer_company: 'lead-alder-finch'
+    submittal: null
+    note: null
+    note_ar: null
+    properties:
+      - label: 'Thickness'
+        value: '54 mm'
+      - label: 'Fire class'
+        value: '60 minutes'
+    certificates: []
+  - id: 'mat-054'
+    ref: 'MAT-LH-0054'
+    name: 'Fire stopping sealant'
+    name_ar: 'مانع تسرب مقاوم للحريق'
+    category: 'fire'
+    picture: 'sealant'
+    maker: 'Embertek Fire'
+    model: 'EF-FS120'
+    spec_section: '07 84 00'
+    spec_title: 'Firestopping'
+    used_in: 'Service penetrations, all floors'
+    used_in_ar: 'فتحات الخدمات، جميع الطوابق'
+    supplier_company: 'sup-coral-boards'
+    responsible_company: 'gc-ironbark'
+    reviewer_company: 'lead-alder-finch'
+    submittal: 'sub-030'
+    note: null
+    note_ar: null
+    properties:
+      - label: 'Shelf life'
+        value: '12 months from manufacture'
+        value_ar: '12 شهرًا من تاريخ الصنع'
+      - label: 'Storage'
+        value: 'Upright, dry, 5 to 30 °C'
+        value_ar: 'قائم في مكان جاف، من 5 إلى 30 °م'
+    certificates: []
+  - id: 'mat-055'
+    ref: 'MAT-LH-0055'
+    name: 'Gypsum board partition system'
+    name_ar: 'نظام قواطع من ألواح الجبس'
+    category: 'walls_ceilings'
+    picture: 'gypsum-board'
+    maker: 'Brightwater Coatings'
+    model: 'BC-GB125'
+    spec_section: '09 29 00'
+    spec_title: 'Gypsum board'
+    used_in: 'Apartment partitions, L1 to L10'
+    used_in_ar: 'قواطع الشقق، من الطابق 1 إلى 10'
+    supplier_company: 'sup-coral-boards'
+    responsible_company: 'gc-ironbark'
+    reviewer_company: 'lead-alder-finch'
+    submittal: 'sub-021'
+    note: null
+    note_ar: null
+    properties:
+      - label: 'Thickness'
+        value: '12.5 mm, two layers each side'
+        value_ar: '12.5 مم، طبقتان لكل وجه'
+      - label: 'Shelf life'
+        value: '12 months'
+        value_ar: '12 شهرًا'
+      - label: 'Storage'
+        value: 'Flat, dry, off the floor, indoors'
+        value_ar: 'أفقية في مكان جاف داخل المبنى ومرفوعة عن الأرض'
+    certificates: []
 checks:
   - id: 'mck-001'
     material: 'smp-003'
     number: 'MCK-LH-0001'
     location: 'L2 corridor, east end'
+    location_ar: 'ممر الطابق 2، الطرف الشرقي'
     checked_by: 'u-nadia'
     checked_day: -1
     result: 'differs'
     note: 'The fitting in the ceiling has a different brand and a cooler light than the board sample.'
-    installed_picture: 'pendant-lamp'
+    note_ar: 'القطعة المركبة في السقف من علامة أخرى وإضاءتها أبرد من العينة المعتمدة.'
+    installed_picture: 'downlight-square'
   - id: 'mck-002'
     material: 'smp-001'
     number: 'MCK-LH-0002'
     location: 'Apartment 0403, bathroom floor'
+    location_ar: 'الشقة 0403، أرضية الحمام'
     checked_by: 'u-salma'
     checked_day: -3
     result: 'matches'
     note: 'Tile, joint width and grout match the sample.'
+    note_ar: 'البلاط وعرض الفاصل والترويبة مطابقة للعينة.'
     installed_picture: 'porcelain-grey'
   - id: 'mck-003'
     material: 'mat-004'
     number: 'MCK-LH-0003'
     location: 'Entrance lobby, first bay'
+    location_ar: 'ردهة المدخل، الباكية الأولى'
     checked_by: 'u-ibrahim'
     checked_day: -2
     result: 'matches'
     note: 'Veining within the range of the approved panel.'
+    note_ar: 'تعريق الرخام ضمن مدى اللوح المعتمد.'
     installed_picture: 'marble-grey'
-  - id: 'mck-004'
-    material: 'mat-006'
-    number: 'MCK-LH-0004'
-    location: 'L3 corridor'
-    checked_by: 'u-salma'
-    checked_day: -6
-    result: 'differs'
-    note: 'Two boxes of a different batch with darker chips. Contractor to replace 14 tiles.'
-    installed_picture: 'terrazzo-grey'

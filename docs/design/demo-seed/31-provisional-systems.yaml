@@ -34,6 +34,8 @@ provisional_systems:
       - { clause: '2.16', en: 'Operating temperature of field devices', ar: 'درجة حرارة تشغيل الأجهزة الميدانية', mandatory: true, kind: 'at_least', value: 50, unit: '°C' }
       - { clause: '2.17', en: 'Graphic annunciator in the control room', ar: 'شاشة بيان رسومية في غرفة التحكم', mandatory: false, kind: 'yes_no', expected: true }
       - { clause: '2.18', en: 'Cause and effect matrix agreed with the fire strategy', ar: 'مصفوفة السبب والنتيجة متوافقة مع استراتيجية الحريق', mandatory: true, kind: 'judged' }
+      - { clause: '2.19', en: 'Voice alarm control and indicating equipment certified', ar: 'معدات التحكم بالإنذار الصوتي معتمدة', mandatory: true, kind: 'standard', standards: ['EN 54-16'], match: 'all' }
+      - { clause: '2.20', en: 'Voice alarm loudspeakers certified', ar: 'مكبرات صوت الإنذار معتمدة', mandatory: true, kind: 'standard', standards: ['EN 54-24'], match: 'all' }
     submissions:
       - register_id: 'sub-101'
         number: 'SUB-LH-MEP-005'
@@ -70,6 +72,8 @@ provisional_systems:
               - { clause: '2.14', answer: true, page: 6 }
               - { clause: '2.16', number: 55, unit: '°C', page: 7 }
               - { clause: '2.17', answer: true, page: 7 }
+              - { clause: '2.19', standards: ['EN 54-16'], page: 8 }
+              - { clause: '2.20', standards: ['EN 54-24'], page: 8 }
             deviation: null
             comments:
               - { clause: '2.2', en: 'Point smoke detector certificate to EN 54-7 is not attached. A declaration by the maker is not accepted.', ar: 'لم يتم إرفاق شهادة كاشف الدخان وفق EN 54-7، ولا يقبل إقرار المصنع بديلاً.' }
@@ -104,7 +108,10 @@ provisional_systems:
               - { clause: '2.14', answer: true, page: 6 }
               - { clause: '2.15', answer: true, page: 6 }
               - { clause: '2.16', number: 55, unit: '°C', page: 7 }
+              - { clause: '2.17', answer: true, page: 7 }
               - { clause: '2.18', text: 'Draft matrix attached, sheet FA-CE-01', page: 7 }
+              - { clause: '2.19', standards: ['EN 54-16'], page: 8 }
+              - { clause: '2.20', standards: ['EN 54-24'], page: 8 }
             deviation: null
             comments: []
   - id: 'sys-sprinklers'
@@ -176,8 +183,8 @@ provisional_systems:
     vendor_list: { makers: ['Ostrand Sprinkler', 'Brineholt Pumps', 'Kestermoor Hydraulics'], or_equal: false }
     links: { drawings: ['MEP-FF-002'], documents: [], samples: [], deliveries: [], inspections: [], rfis: [], submittals: [] }
     requirements:
-      - { clause: '2.1', en: 'Pump set to the sprinkler pumping standard', ar: 'مجموعة المضخات وفق معيار ضخ المرشات', mandatory: true, kind: 'standard', standards: ['EN 12845'], match: 'all' }
-      - { clause: '2.2', en: 'Duty flow', ar: 'التدفق التصميمي', mandatory: true, kind: 'at_least', value: 2850, unit: 'L/min' }
+      - { clause: '2.1', en: 'Pump set to the fire pump installation standard', ar: 'مجموعة المضخات وفق معيار تركيب مضخات الحريق', mandatory: true, kind: 'standard', standards: ['NFPA 20'], match: 'all' }
+      - { clause: '2.2', en: 'Duty flow', ar: 'التدفق التصميمي', mandatory: true, kind: 'at_least', value: 47, unit: 'L/s' }
       - { clause: '2.3', en: 'Duty head', ar: 'الضغط التصميمي', mandatory: true, kind: 'at_least', value: 9.5, unit: 'bar' }
       - { clause: '2.4', en: 'Electric duty pump, diesel standby pump and jockey pump', ar: 'مضخة كهربائية أساسية ومضخة ديزل احتياطية ومضخة تعويض', mandatory: true, kind: 'yes_no', expected: true }
       - { clause: '2.5', en: 'Diesel fuel tank autonomy', ar: 'استقلالية خزان وقود الديزل', mandatory: true, kind: 'at_least', value: 6, unit: 'h' }
@@ -186,6 +193,9 @@ provisional_systems:
       - { clause: '2.8', en: 'Test line with flow meter back to tank', ar: 'خط اختبار بعداد تدفق يعود إلى الخزان', mandatory: true, kind: 'yes_no', expected: true }
       - { clause: '2.9', en: 'Motor efficiency class', ar: 'فئة كفاءة المحرك', mandatory: true, kind: 'one_of', options: ['IE3', 'IE4'] }
       - { clause: '2.10', en: 'Remote status signals to the building management system', ar: 'إشارات الحالة عن بعد إلى نظام إدارة المبنى', mandatory: false, kind: 'yes_no', expected: true }
+      - { clause: '2.11', en: 'Listing of the pumps and controllers for fire service', ar: 'إدراج المضخات ولوحات التحكم لخدمة الحريق', mandatory: true, kind: 'one_of', options: ['UL listed', 'FM approved'] }
+      - { clause: '2.12', en: 'Motor of the electric duty pump', ar: 'محرك المضخة الكهربائية الأساسية', mandatory: true, kind: 'at_least', value: 75, unit: 'kW' }
+      - { clause: '2.13', en: 'Motor of the jockey pump', ar: 'محرك مضخة التعويض', mandatory: true, kind: 'equal', value: 2.2, unit: 'kW' }
     submissions:
       - register_id: 'sub-103'
         number: 'SUB-LH-MEP-007'
@@ -207,8 +217,8 @@ provisional_systems:
             model: 'BH-FP 100-250'
             origin: 'Italy'
             values:
-              - { clause: '2.1', standards: ['EN 12845'], page: 2 }
-              - { clause: '2.2', number: 2850, unit: 'L/min', page: 2 }
+              - { clause: '2.1', standards: ['NFPA 20'], page: 2 }
+              - { clause: '2.2', number: 47, unit: 'L/s', page: 2 }
               - { clause: '2.3', number: 8.1, unit: 'bar', page: 2 }
               - { clause: '2.4', answer: true, page: 3 }
               - { clause: '2.5', number: 4, unit: 'h', page: 3 }
@@ -216,6 +226,9 @@ provisional_systems:
               - { clause: '2.7', number: 11.4, unit: 'bar', page: 4 }
               - { clause: '2.9', text: 'IE3', page: 4 }
               - { clause: '2.10', answer: true, page: 5 }
+              - { clause: '2.11', text: 'UL listed', page: 5 }
+              - { clause: '2.12', number: 75, unit: 'kW', page: 5 }
+              - { clause: '2.13', number: 2.2, unit: 'kW', page: 6 }
             deviation: null
             comments:
               - { clause: '2.3', en: 'Duty head of 8.1 bar is below the 9.5 bar calculated for the highest landing valve. Select a larger impeller or pump.', ar: 'ضغط المضخة 8.1 بار أقل من 9.5 بار المحسوب لأعلى صمام طابقي. يرجى اختيار دافعة أو مضخة أكبر.' }
@@ -290,7 +303,7 @@ provisional_systems:
     requirements:
       - { clause: '2.1', en: 'Assembly design verified to the switchgear standard', ar: 'اللوحة محققة التصميم وفق معيار اللوحات', mandatory: true, kind: 'standard', standards: ['IEC 61439-2'], match: 'all' }
       - { clause: '2.2', en: 'Form of internal separation', ar: 'شكل الفصل الداخلي', mandatory: true, kind: 'one_of', options: ['Form 4b', 'Form 4a'] }
-      - { clause: '2.3', en: 'Rated busbar current', ar: 'التيار المقنن لقضبان التوزيع', mandatory: true, kind: 'at_least', value: 3200, unit: 'A' }
+      - { clause: '2.3', en: 'Rated busbar current', ar: 'التيار المقنن لقضبان التوزيع', mandatory: true, kind: 'at_least', value: 1600, unit: 'A' }
       - { clause: '2.4', en: 'Short circuit withstand for one second', ar: 'تحمل تيار القصر لمدة ثانية', mandatory: true, kind: 'at_least', value: 50, unit: 'kA' }
       - { clause: '2.5', en: 'Ingress protection of the enclosure', ar: 'درجة حماية الهيكل', mandatory: true, kind: 'at_least', value: 42, unit: 'IP' }
       - { clause: '2.6', en: 'Incomer type', ar: 'نوع القاطع الرئيسي', mandatory: true, kind: 'one_of', options: ['Air circuit breaker, withdrawable'] }
@@ -323,7 +336,7 @@ provisional_systems:
             values:
               - { clause: '2.1', standards: ['IEC 61439-2'], page: 2 }
               - { clause: '2.2', text: 'Form 3b', page: 2 }
-              - { clause: '2.3', number: 3200, unit: 'A', page: 2 }
+              - { clause: '2.3', number: 1600, unit: 'A', page: 2 }
               - { clause: '2.4', number: 36, unit: 'kA', page: 3 }
               - { clause: '2.5', number: 54, unit: 'IP', page: 3 }
               - { clause: '2.6', text: 'Air circuit breaker, withdrawable', page: 3 }
@@ -352,7 +365,7 @@ provisional_systems:
             values:
               - { clause: '2.1', standards: ['IEC 61439-2'], page: 2 }
               - { clause: '2.2', text: 'Form 4b', page: 2 }
-              - { clause: '2.3', number: 3200, unit: 'A', page: 2 }
+              - { clause: '2.3', number: 1600, unit: 'A', page: 2 }
               - { clause: '2.4', number: 50, unit: 'kA', page: 3 }
               - { clause: '2.5', number: 54, unit: 'IP', page: 3 }
               - { clause: '2.6', text: 'Air circuit breaker, withdrawable', page: 3 }
@@ -379,7 +392,7 @@ provisional_systems:
     links: { drawings: ['MEP-EL-001', 'MEP-EL-002'], documents: [], samples: [], deliveries: [], inspections: [], rfis: [], submittals: [] }
     requirements:
       - { clause: '2.1', en: 'Dry type cast resin transformer to the standard', ar: 'محول جاف بعزل الراتنج وفق المعيار', mandatory: true, kind: 'standard', standards: ['IEC 60076-11'], match: 'all' }
-      - { clause: '2.2', en: 'Rated power of each unit', ar: 'القدرة المقننة لكل محول', mandatory: true, kind: 'at_least', value: 1500, unit: 'kVA' }
+      - { clause: '2.2', en: 'Rated power of the transformer', ar: 'القدرة المقننة للمحول', mandatory: true, kind: 'at_least', value: 1000, unit: 'kVA' }
       - { clause: '2.3', en: 'Primary voltage', ar: 'جهد الابتدائي', mandatory: true, kind: 'equal', value: 11, unit: 'kV' }
       - { clause: '2.4', en: 'Secondary voltage at no load', ar: 'جهد الثانوي دون حمل', mandatory: true, kind: 'equal', value: 415, unit: 'V' }
       - { clause: '2.5', en: 'Vector group', ar: 'مجموعة التوصيل', mandatory: true, kind: 'one_of', options: ['Dyn11'] }
@@ -393,8 +406,8 @@ provisional_systems:
       - register_id: 'sub-106'
         number: 'SUB-LH-MEP-003'
         kind: 'MAS'
-        title: 'Cast resin transformers 1500 kVA'
-        title_ar: 'محولات جافة 1500 ك.ف.أ'
+        title: 'Cast resin transformer 1000 kVA'
+        title_ar: 'محول جاف 1000 ك.ف.أ'
         required_on_site_day: 12
         subcontractor_company: null
         revisions:
@@ -407,11 +420,11 @@ provisional_systems:
             stamped_day: -86
             resubmission_due_day: null
             maker: 'Corvane Transformers'
-            model: 'CR-1500'
+            model: 'CR-1000'
             origin: 'Austria'
             values:
               - { clause: '2.1', standards: ['IEC 60076-11'], page: 2 }
-              - { clause: '2.2', number: 1500, unit: 'kVA', page: 2 }
+              - { clause: '2.2', number: 1000, unit: 'kVA', page: 2 }
               - { clause: '2.3', number: 11, unit: 'kV', page: 2 }
               - { clause: '2.4', number: 415, unit: 'V', page: 3 }
               - { clause: '2.5', text: 'Dyn11', page: 3 }
@@ -433,11 +446,11 @@ provisional_systems:
     subcontractor_company: null
     reviewer_company: 'mepc-cobalt-grove'
     needed_by_day: null
-    vendor_list: { makers: ['Haldane Power', 'Orrin Gensets', 'Corvane Transformers'], or_equal: true }
+    vendor_list: { makers: ['Haldane Power', 'Orrin Gensets', 'Coldbrook Gensets'], or_equal: true }
     links: { drawings: ['MEP-EL-001', 'MEP-EL-005'], documents: [], samples: [], deliveries: [], inspections: [], rfis: [], submittals: [] }
     requirements:
       - { clause: '2.1', en: 'Generating set to the reciprocating engine standard', ar: 'مجموعة التوليد وفق معيار المحركات الترددية', mandatory: true, kind: 'standard', standards: ['ISO 8528-5'], match: 'all' }
-      - { clause: '2.2', en: 'Standby rating', ar: 'القدرة الاحتياطية', mandatory: true, kind: 'at_least', value: 800, unit: 'kVA' }
+      - { clause: '2.2', en: 'Standby rating', ar: 'القدرة الاحتياطية', mandatory: true, kind: 'at_least', value: 350, unit: 'kVA' }
       - { clause: '2.3', en: 'Time to take load after mains failure', ar: 'زمن أخذ الحمل بعد انقطاع التيار', mandatory: true, kind: 'at_most', value: 15, unit: 's' }
       - { clause: '2.4', en: 'Fuel tank autonomy at full load', ar: 'استقلالية خزان الوقود عند الحمل الكامل', mandatory: true, kind: 'at_least', value: 8, unit: 'h' }
       - { clause: '2.5', en: 'Voltage dip on the largest motor start', ar: 'هبوط الجهد عند إقلاع أكبر محرك', mandatory: true, kind: 'at_most', value: 15, unit: '%' }
@@ -463,11 +476,11 @@ provisional_systems:
             stamped_day: null
             resubmission_due_day: null
             maker: 'Orrin Gensets'
-            model: 'OG-830S'
+            model: 'OG-350S'
             origin: 'United Kingdom'
             values:
               - { clause: '2.1', standards: ['ISO 8528-5'], page: 2 }
-              - { clause: '2.2', number: 825, unit: 'kVA', page: 2 }
+              - { clause: '2.2', number: 350, unit: 'kVA', page: 2 }
               - { clause: '2.3', number: 10, unit: 's', page: 2 }
               - { clause: '2.4', number: 8, unit: 'h', page: 3 }
               - { clause: '2.5', number: 16, unit: '%', page: 3 }
@@ -616,7 +629,7 @@ provisional_systems:
     subcontractor_company: 'dom-amberfield-boards'
     reviewer_company: 'mepc-cobalt-grove'
     needed_by_day: null
-    vendor_list: { makers: ['Stormwatch Earthing', 'Brackenwire Cables', 'Ardenfield Electric'], or_equal: true }
+    vendor_list: { makers: ['Stormvane Earthing', 'Brackenwire Cables', 'Ardenfield Electric'], or_equal: true }
     links: { drawings: ['MEP-EL-201'], documents: [], samples: [], deliveries: [], inspections: [], rfis: [], submittals: [] }
     requirements:
       - { clause: '2.1', en: 'Design to the lightning protection standard', ar: 'التصميم وفق معيار الحماية من الصواعق', mandatory: true, kind: 'standard', standards: ['IEC 62305-3'], match: 'all' }
@@ -644,7 +657,7 @@ provisional_systems:
             reviewed_day: null
             stamped_day: null
             resubmission_due_day: null
-            maker: 'Stormwatch Earthing'
+            maker: 'Stormvane Earthing'
             model: 'SE-III'
             origin: 'India'
             values:
@@ -668,7 +681,7 @@ provisional_systems:
     subcontractor_company: 'nsc-sentinel-vision'
     reviewer_company: 'lead-alder-finch'
     needed_by_day: null
-    vendor_list: { makers: ['Tessellate Controls', 'Northgrid Networks', 'Brackenwire Cables'], or_equal: true }
+    vendor_list: { makers: ['Tessellate Controls', 'Netherby Networks', 'Brackenwire Cables'], or_equal: true }
     links: { drawings: ['ELV-DA-301'], documents: [], samples: [], deliveries: [], inspections: [], rfis: [], submittals: [] }
     requirements:
       - { clause: '2.1', en: 'Cabling system to the structured cabling standard', ar: 'نظام الكابلات وفق المعيار المهيكل', mandatory: true, kind: 'standard', standards: ['ISO/IEC 11801-1'], match: 'all' }
@@ -696,8 +709,8 @@ provisional_systems:
             reviewed_day: null
             stamped_day: null
             resubmission_due_day: null
-            maker: 'Northgrid Networks'
-            model: 'NG-6A'
+            maker: 'Netherby Networks'
+            model: 'NN-6A'
             origin: 'Czechia'
             values:
               - { clause: '2.1', standards: ['ISO/IEC 11801-1'], page: 2 }
@@ -720,7 +733,7 @@ provisional_systems:
     subcontractor_company: 'nsc-sentinel-vision'
     reviewer_company: 'lead-alder-finch'
     needed_by_day: null
-    vendor_list: { makers: ['Vigil Optics', 'Northgrid Networks', 'Kessler Imaging'], or_equal: false }
+    vendor_list: { makers: ['Vigil Optics', 'Netherby Networks', 'Quillmark Imaging'], or_equal: false }
     links: { drawings: ['ELV-CC-301', 'ARC-RCP-210'], documents: ['doc-ms-cctv'], samples: [], deliveries: [], inspections: [], rfis: ['rfi-002'], submittals: [] }
     requirements:
       - { clause: '2.1', en: 'Video surveillance system to the standard', ar: 'نظام المراقبة المرئية وفق المعيار', mandatory: true, kind: 'standard', standards: ['IEC 62676-4'], match: 'all' }
@@ -810,11 +823,11 @@ provisional_systems:
     subcontractor_company: 'nsc-sentinel-vision'
     reviewer_company: 'lead-alder-finch'
     needed_by_day: null
-    vendor_list: { makers: ['Kessler Imaging', 'Northgrid Networks', 'Latchford Access'], or_equal: false }
+    vendor_list: { makers: ['Quillmark Imaging', 'Netherby Networks', 'Latchford Access'], or_equal: false }
     links: { drawings: ['ELV-DA-301'], documents: [], samples: [], deliveries: [], inspections: [], rfis: [], submittals: [] }
     requirements:
       - { clause: '2.1', en: 'Electronic access control to the standard', ar: 'نظام التحكم بالدخول الإلكتروني وفق المعيار', mandatory: true, kind: 'standard', standards: ['IEC 60839-11-1'], match: 'all' }
-      - { clause: '2.2', en: 'Credential technology', ar: 'تقنية البطاقة', mandatory: true, kind: 'one_of', options: ['MIFARE DESFire EV2', 'MIFARE DESFire EV3'] }
+      - { clause: '2.2', en: 'Credential technology', ar: 'تقنية البطاقة', mandatory: true, kind: 'one_of', options: ['AES 128-bit smart card', 'AES 256-bit smart card'] }
       - { clause: '2.3', en: 'Doors held by one controller', ar: 'الأبواب على المتحكم الواحد', mandatory: true, kind: 'at_most', value: 4, unit: 'doors' }
       - { clause: '2.4', en: 'Events kept in the controller when offline', ar: 'الأحداث المحفوظة في المتحكم دون اتصال', mandatory: true, kind: 'at_least', value: 10000, unit: 'events' }
       - { clause: '2.5', en: 'Release of escape doors on fire alarm', ar: 'تحرير أبواب الهروب عند إنذار الحريق', mandatory: true, kind: 'yes_no', expected: true }
@@ -838,12 +851,12 @@ provisional_systems:
             reviewed_day: -10
             stamped_day: -10
             resubmission_due_day: 4
-            maker: 'Gatewell Security'
-            model: 'GW-200'
+            maker: 'Portwarden Controls'
+            model: 'PW-200'
             origin: 'China'
             values:
               - { clause: '2.1', standards: ['IEC 60839-11-1'], page: 2 }
-              - { clause: '2.2', text: 'MIFARE Classic', page: 2 }
+              - { clause: '2.2', text: 'Smart card without AES', page: 2 }
               - { clause: '2.3', number: 2, unit: 'doors', page: 2 }
               - { clause: '2.4', number: 50000, unit: 'events', page: 3 }
               - { clause: '2.5', answer: true, page: 3 }
@@ -851,7 +864,7 @@ provisional_systems:
               - { clause: '2.7', answer: true, page: 4 }
             deviation: null
             comments:
-              - { clause: '2.2', en: 'MIFARE Classic cards are not acceptable. Offer DESFire EV2 or later.', ar: 'بطاقات MIFARE Classic غير مقبولة، يرجى تقديم DESFire EV2 أو أحدث.' }
+              - { clause: '2.2', en: 'Cards without AES encryption are not acceptable. Offer AES 128-bit or better.', ar: 'البطاقات دون تشفير AES غير مقبولة، يرجى تقديم AES 128 بت أو أعلى.' }
               - { clause: '2.1', en: 'The maker is not on the approved vendor list and no equal is allowed for this system.', ar: 'المصنع غير مدرج في قائمة الموردين المعتمدين ولا يسمح بالبديل المكافئ لهذا النظام.' }
               - { clause: '2.6', en: 'Battery backup 2 h offered, 4 h required.', ar: 'المعروض ساعتان والمطلوب 4 ساعات.' }
   - id: 'sys-pa'
@@ -875,6 +888,31 @@ provisional_systems:
       - { clause: '2.6', en: 'Recorded messages in Arabic and English', ar: 'رسائل مسجلة بالعربية والإنجليزية', mandatory: true, kind: 'yes_no', expected: true }
       - { clause: '2.7', en: 'Battery standby', ar: 'سعة البطارية', mandatory: true, kind: 'at_least', value: 24, unit: 'h' }
     submissions: []
+  - id: 'sys-chillers'
+    section: '23 64 16'
+    title: 'Air-cooled chillers'
+    title_ar: 'مبردات المياه بتبريد الهواء'
+    discipline: 'mechanical'
+    engineer: 'u-corin'
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: null
+    reviewer_company: 'mepc-cobalt-grove'
+    needed_by_day: 7
+    vendor_list: { makers: ['Polarmoor Cooling', 'Rimefield Chillers', 'Tarnwell Air Movement'], or_equal: true }
+    links: { drawings: ['MEP-AC-001'], documents: [], samples: [], deliveries: [], inspections: [], rfis: [], submittals: [] }
+    requirements:
+      - { clause: '2.1', en: 'Performance rated to the standard', ar: 'الأداء مقنن وفق المعيار', mandatory: true, kind: 'standard', standards: ['EN 14511'], match: 'all' }
+      - { clause: '2.2', en: 'Electrical safety to the standard', ar: 'السلامة الكهربائية وفق المعيار', mandatory: true, kind: 'standard', standards: ['EN 60335-2-40'], match: 'all' }
+      - { clause: '2.3', en: 'Number of chillers', ar: 'عدد المبردات', mandatory: true, kind: 'equal', value: 2, unit: 'units' }
+      - { clause: '2.4', en: 'Cooling capacity of each chiller', ar: 'سعة التبريد لكل مبرد', mandatory: true, kind: 'at_least', value: 240, unit: 'kW' }
+      - { clause: '2.5', en: 'Chilled water leaving temperature', ar: 'درجة حرارة المياه المبردة الخارجة', mandatory: true, kind: 'equal', value: 6, unit: '°C' }
+      - { clause: '2.6', en: 'Chilled water entering temperature', ar: 'درجة حرارة المياه الراجعة', mandatory: true, kind: 'equal', value: 12, unit: '°C' }
+      - { clause: '2.7', en: 'Rating at the outdoor design temperature', ar: 'التقنين عند درجة الحرارة الخارجية التصميمية', mandatory: true, kind: 'at_least', value: 46, unit: '°C' }
+      - { clause: '2.8', en: 'Refrigerant', ar: 'وسيط التبريد', mandatory: true, kind: 'one_of', options: ['R454B'] }
+      - { clause: '2.9', en: 'Energy efficiency ratio at full load', ar: 'نسبة كفاءة الطاقة عند الحمل الكامل', mandatory: true, kind: 'at_least', value: 2.8, unit: 'EER' }
+      - { clause: '2.10', en: 'Open protocol connection to the building management system', ar: 'الربط بنظام إدارة المبنى ببروتوكول مفتوح', mandatory: true, kind: 'yes_no', expected: true }
+      - { clause: '2.11', en: 'Anti-vibration mounts on the roof plinths', ar: 'قواعد مانعة للاهتزاز على منصات السطح', mandatory: true, kind: 'yes_no', expected: true }
+    submissions: []
   - id: 'sys-chilled-water'
     section: '23 21 13'
     title: 'Chilled water pipework and valves'
@@ -892,10 +930,11 @@ provisional_systems:
       - { clause: '2.2', en: 'Wall thickness class', ar: 'فئة سمك الجدار', mandatory: true, kind: 'one_of', options: ['Schedule 40', 'Heavy series'] }
       - { clause: '2.3', en: 'Pressure rating of valves', ar: 'ضغط الصمامات المقنن', mandatory: true, kind: 'at_least', value: 16, unit: 'bar' }
       - { clause: '2.4', en: 'Pressure independent balancing control valves', ar: 'صمامات موازنة وتحكم مستقلة عن الضغط', mandatory: true, kind: 'yes_no', expected: true }
-      - { clause: '2.5', en: 'Design flow temperature', ar: 'درجة حرارة الإمداد التصميمية', mandatory: true, kind: 'equal', value: 7, unit: '°C' }
+      - { clause: '2.5', en: 'Design flow temperature', ar: 'درجة حرارة الإمداد التصميمية', mandatory: true, kind: 'equal', value: 6, unit: '°C' }
       - { clause: '2.6', en: 'Mill certificates with every delivery', ar: 'شهادات المصنع مع كل توريد', mandatory: true, kind: 'yes_no', expected: true }
       - { clause: '2.7', en: 'Hydrostatic test pressure', ar: 'ضغط الاختبار الهيدروستاتيكي', mandatory: true, kind: 'at_least', value: 15, unit: 'bar' }
-      - { clause: '2.8', en: 'Victaulic type couplings above 65 mm', ar: 'وصلات ميكانيكية محززة للأقطار فوق 65 مم', mandatory: true, kind: 'one_of', options: ['Grooved couplings', 'Welded'] }
+      - { clause: '2.8', en: 'Joints above 65 mm diameter', ar: 'وصلات الأنابيب للأقطار فوق 65 مم', mandatory: true, kind: 'one_of', options: ['Grooved couplings', 'Welded'] }
+      - { clause: '2.9', en: 'Design return temperature', ar: 'درجة حرارة الرجوع التصميمية', mandatory: true, kind: 'equal', value: 12, unit: '°C' }
     submissions:
       - register_id: 'sub-014'
         number: 'SUB-LH-MAS-007'
@@ -921,10 +960,11 @@ provisional_systems:
               - { clause: '2.2', text: 'Schedule 40', page: 2 }
               - { clause: '2.3', number: 16, unit: 'bar', page: 2 }
               - { clause: '2.4', answer: true, page: 3 }
-              - { clause: '2.5', number: 7, unit: '°C', page: 3 }
+              - { clause: '2.5', number: 6, unit: '°C', page: 3 }
               - { clause: '2.6', answer: true, page: 3 }
               - { clause: '2.7', number: 15, unit: 'bar', page: 4 }
               - { clause: '2.8', text: 'Grooved couplings', page: 4 }
+              - { clause: '2.9', number: 12, unit: '°C', page: 4 }
             deviation: null
             comments: []
   - id: 'sys-insulation'
@@ -1065,7 +1105,7 @@ provisional_systems:
     subcontractor_company: null
     reviewer_company: 'mepc-cobalt-grove'
     needed_by_day: 70
-    vendor_list: { makers: ['Tessellate Controls', 'Ardenfield Electric', 'Northgrid Networks'], or_equal: false }
+    vendor_list: { makers: ['Tessellate Controls', 'Ardenfield Electric', 'Netherby Networks'], or_equal: false }
     links: { drawings: ['MEP-AC-601'], documents: [], samples: [], deliveries: [], inspections: [], rfis: [], submittals: [] }
     requirements:
       - { clause: '2.1', en: 'Controllers speaking the open protocol', ar: 'متحكمات بالبروتوكول المفتوح', mandatory: true, kind: 'standard', standards: ['ISO 16484-5'], match: 'all' }
@@ -1188,7 +1228,7 @@ provisional_systems:
     subcontractor_company: null
     reviewer_company: 'lead-alder-finch'
     needed_by_day: null
-    vendor_list: { makers: ['Porcelle Sanitary', 'Marlowe Bath', 'Aquila Fittings'], or_equal: true }
+    vendor_list: { makers: ['Porcelle Sanitary', 'Marlowe Bath', 'Aquelline Fittings'], or_equal: true }
     links: { drawings: ['ARC-SD-501', 'MEP-PL-101'], documents: [], samples: ['smp-002', 'smp-004'], deliveries: [], inspections: [], rfis: [], submittals: [] }
     requirements:
       - { clause: '2.1', en: 'Vitreous china sanitary ware to the standard', ar: 'أدوات صحية من الخزف وفق المعيار', mandatory: true, kind: 'standard', standards: ['EN 997'], match: 'all' }
@@ -1242,7 +1282,7 @@ provisional_systems:
     subcontractor_company: 'nsc-skyhollow-lifts'
     reviewer_company: 'lead-alder-finch'
     needed_by_day: null
-    vendor_list: { makers: ['Skylane Elevator', 'Altimeter Lifts', 'Corvane Transformers'], or_equal: false }
+    vendor_list: { makers: ['Skylane Elevator', 'Altimeter Lifts', 'Hoistmere Lifts'], or_equal: false }
     links: { drawings: ['ARC-LS-420'], documents: [], samples: [], deliveries: [], inspections: [], rfis: [], submittals: [] }
     requirements:
       - { clause: '2.1', en: 'Lifts to the safety standard', ar: 'المصاعد وفق معيار السلامة', mandatory: true, kind: 'standard', standards: ['EN 81-20', 'EN 81-50'], match: 'all' }
@@ -1315,8 +1355,8 @@ provisional_systems:
             comments: []
   - id: 'sys-facade'
     section: '08 44 00'
-    title: 'Curtain walling and glazing'
-    title_ar: 'الحوائط الستارية والزجاج'
+    title: 'Windows and glazed bays'
+    title_ar: 'النوافذ والواجهات الزجاجية'
     discipline: 'facade'
     engineer: 'u-anouk'
     contractor_company: 'gc-ironbark'
@@ -1326,7 +1366,7 @@ provisional_systems:
     vendor_list: { makers: ['Lumenpane Glass', 'Vantage Facade Profiles', 'Alcombe Systems'], or_equal: true }
     links: { drawings: ['ARC-LH-401', 'ARC-EL-201'], documents: [], samples: [], deliveries: [], inspections: [], rfis: ['rfi-005'], submittals: ['SUB-LH-SD-006'] }
     requirements:
-      - { clause: '2.1', en: 'Curtain wall tested as a system to the standard', ar: 'الحائط الستاري مختبر كنظام وفق المعيار', mandatory: true, kind: 'standard', standards: ['EN 13830'], match: 'all' }
+      - { clause: '2.1', en: 'Window and glazed bay system tested to the standard', ar: 'الواجهة الزجاجية مختبر كنظام وفق المعيار', mandatory: true, kind: 'standard', standards: ['EN 13830'], match: 'all' }
       - { clause: '2.2', en: 'Thermal transmittance of the vision unit', ar: 'الانتقال الحراري لوحدة الرؤية', mandatory: true, kind: 'at_most', value: 1.9, unit: 'W/m2K' }
       - { clause: '2.3', en: 'Solar heat gain coefficient of the glass', ar: 'معامل اكتساب الحرارة الشمسية', mandatory: true, kind: 'at_most', value: 0.25, unit: 'SHGC' }
       - { clause: '2.4', en: 'Visible light transmission', ar: 'نفاذية الضوء المرئي', mandatory: true, kind: 'at_least', value: 40, unit: '%' }
@@ -1341,8 +1381,8 @@ provisional_systems:
       - register_id: 'sub-117'
         number: 'SUB-LH-ARC-001'
         kind: 'MAS'
-        title: 'Curtain wall system and glass'
-        title_ar: 'نظام الحائط الستاري والزجاج'
+        title: 'Window and glazed bay system'
+        title_ar: 'نظام النوافذ والواجهات الزجاجية'
         required_on_site_day: -12
         subcontractor_company: 'dom-glasswing-facade'
         revisions:
@@ -1413,7 +1453,7 @@ provisional_systems:
             model: 'PF-Liquid'
             origin: 'India'
             values:
-              - { clause: '2.1', standards: ['EN 13707'], page: 2 }
+              - { clause: '2.1', standards: ['ETAG 005'], page: 2 }
               - { clause: '2.2', text: 'Liquid applied polyurethane', page: 2 }
               - { clause: '2.3', number: 1.5, unit: 'mm', page: 2 }
               - { clause: '2.4', number: 45, unit: '%', page: 3 }
@@ -1423,7 +1463,7 @@ provisional_systems:
             deviation: null
             comments:
               - { clause: '2.1', en: 'Rejected. The maker is not on the vendor list and no equal is allowed for waterproofing.', ar: 'مرفوض. المصنع غير مدرج في قائمة الموردين ولا يسمح بالبديل المكافئ للعزل المائي.' }
-              - { clause: '2.2', en: 'A liquid system is offered for a sheet membrane specification.', ar: 'المعروض نظام سائل بينما المواصفة لغشاء ألواح.' }
+              - { clause: '2.2', en: 'A liquid system, assessed to ETAG 005, is offered for a sheet membrane specification. It cannot comply with EN 13707.', ar: 'المعروض نظام سائل مقيَّم وفق ETAG 005 بينما المواصفة لغشاء ألواح، ولا يمكنه استيفاء EN 13707.' }
               - { clause: '2.7', en: 'Guarantee of 5 years offered, 10 required.', ar: 'الضمان المعروض 5 سنوات والمطلوب 10.' }
       - register_id: 'sub-118'
         number: 'SUB-LH-ARC-004'

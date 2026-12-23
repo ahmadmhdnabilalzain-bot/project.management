@@ -5,7 +5,8 @@ import { DataTable } from '../../../components/ui/data-table';
 import { ChartSuspense, LazySCurveChart } from '../../../components/widgets/lazy-charts';
 import { useChartSetup } from './chart-setup';
 import { RecordLink, ShowcaseHeader, StatusPill } from '../ui';
-import { curve, lookAhead, progressOf } from './model/programme';
+import { curve, lookAhead, pointsBetween, progressOf } from './model/programme';
+import { Enclosure } from './enclosure';
 import { Matrix } from './matrix';
 import { sitePage, useSite, type Site } from './page';
 
@@ -89,7 +90,7 @@ function Packages({ site }: { readonly site: Site }) {
             align: 'end',
             cell: (r) => (
               <bdi className={cx(r.actual < r.planned - 0.05 && 'font-medium text-critical')}>
-                {format.number(r.actual - r.planned, {
+                {format.number(pointsBetween(r.planned, r.actual), {
                   maximumFractionDigits: 1,
                   signDisplay: 'exceptZero',
                 })}
@@ -129,12 +130,12 @@ function LookAhead({ site }: { readonly site: Site }) {
                 {
                   key: 'name',
                   header: t('programme.activity'),
-                  cell: (a) => <RecordLink to={`site/programme/${a.id}`}>{nameIn(a)}</RecordLink>,
-                },
-                {
-                  key: 'who',
-                  header: t('activity.responsible'),
-                  cell: (a) => <bdi>{nameOf(a.responsible_company)}</bdi>,
+                  cell: (a) => (
+                    <span className="flex min-w-40 flex-col">
+                      <RecordLink to={`site/programme/${a.id}`}>{nameIn(a)}</RecordLink>
+                      <bdi className="text-xs text-text-muted">{nameOf(a.responsible_company)}</bdi>
+                    </span>
+                  ),
                 },
                 { key: 'start', header: t('progress.start'), cell: (a) => date(a.start) },
                 { key: 'finish', header: t('progress.finish'), cell: (a) => date(a.finish) },
@@ -236,6 +237,7 @@ export const ProgressPage = sitePage(() => {
         description={site.t('progress.description')}
       />
       <Curve site={site} />
+      <Enclosure site={site} />
       <Packages site={site} />
       <Matrix site={site} />
       <Delays site={site} />

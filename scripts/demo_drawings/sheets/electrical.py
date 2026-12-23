@@ -27,7 +27,7 @@ FEEDERS = (
 EMDB = (
     ("E1", "Fire pump, electric", 250, "4C x 120 FR", float(loads.FIRE_PUMP_KW)), ("E2", "Jockey pump", 16, "4C x 4 FR", 2.2),
     ("E3", "Lifts 1 and 2", 63, "4C x 16 FR", 22.0), ("E4", "Stair pressurisation", 40, "4C x 10 FR", 11.0),
-    ("E5", "Car park jet and extract fans", 40, "4C x 10 FR", 15.0), ("E6", "Domestic water pumps", 32, "4C x 6", 11.0),
+    ("E5", "Car park jet and extract fans", 50, "4C x 16 FR", 21.0), ("E6", "Domestic water pumps", 32, "4C x 6", 11.0),
     ("E7", "Common and emergency lighting", 63, "4C x 16 FR", 24.0),
 )
 
@@ -167,14 +167,14 @@ def _transformer_room_section(sheet) -> None:
 
 def substation(revision: str):
     sheet = start()
-    v = sheet.view(40, (30, 205, 440, 370), (5600, 2900))
+    v = sheet.view(40, (25, 205, 450, 370), (6300, 2900))
     from symbols import door, wall
     # RMU room, transformer room, LV room: ground floor, grids 1 to 3 / A-B
-    wall(v, -200, -200, 11400, 0)
+    wall(v, -200, -200, 12800, 0)
     for x in (-200, 2800, 6400):
         wall(v, x, 0, x + 200, 5000)
-    wall(v, 11200, 0, 11400, 5000)
-    for a, b in ((-200, 700), (2100, 3600), (5600, 9000), (10200, 11400)):
+    wall(v, 12600, 0, 12800, 5000)
+    for a, b in ((-200, 700), (2100, 3600), (5600, 9000), (10200, 12800)):
         wall(v, a, 5000, b, 5200)
     door(v, (700, 5200), 700, 0, 90)
     door(v, (2100, 5200), 700, 180, -90)
@@ -187,11 +187,13 @@ def substation(revision: str):
     for x in (4000, 4600, 5200):
         v.circle((x, 1450), 240, "E-CONT")
     v.text((4600, 2300), "TX-1  1000 kVA", 2.2, "MC", bold=True)
-    for i, (w, name) in enumerate(((800, "INCOMER"), (600, "OUT 1"), (600, "OUT 2"), (800, "CAP."), (800, "ATS / EMDB"))):
-        x = 6900 + sum((800, 600, 600, 800, 800)[:i])
-        v.rect(x, 800, x + w, 1600, "E-CONT")
-        v.text((x + w / 2, 1200), name, 1.6, "MC")
-    v.line((6900, 1600), (10500, 1600), "E-CONT", 50)
+    x = 6900
+    for name, width, _ in loads.CUBICLES:
+        v.rect(x, 800, x + width, 1600, "E-CONT")
+        v.text((x + width / 2, 1200), name.split(" ")[0], 1.4, "MC")
+        x += width
+    v.line((6900, 1600), (6900 + loads.BOARD_MM, 1600), "E-CONT", 50)
+    sheet.board_room_mm = 12600 - 6600
     for x1, x2 in ((500, 2300), (3700, 5500)):
         v.rect(x1, 300, x2, 700, "A-HIDDEN")
     v.line((2300, 1050), (3700, 1050), "E-ELV-CABL")
@@ -200,11 +202,12 @@ def substation(revision: str):
     v.text((4600, 3900), "TRANSFORMER ROOM", 2.6, "MC", bold=True)
     v.text((8800, 3900), "LV ROOM", 2.6, "MC", bold=True)
     v.text((8800, 3550), "FFL +0.150", 2.0, "MC")
-    v.dims([-200, 0, 2800, 3000, 6400, 6600, 11200, 11400], 6300, "x", 5300)
-    v.dims([-200, 11400], 6750, "x", 5300)
+    v.dims([-200, 0, 2800, 3000, 6400, 6600, 12600, 12800], 6300, "x", 5300)
+    v.dims([-200, 12800], 6750, "x", 5300)
+    v.dims([6600, 6900, 6900 + loads.BOARD_MM, 12600], 250, "x", 800)
     v.dims([0, 5000], -800, "y", -300)
     v.dims([3000, 3700, 5500, 6400], 3000, "x", 2000)
-    v.dims([0, 800, 1600, 2800, 5000], 11900, "y", 11500)
+    v.dims([0, 800, 1600, 2800, 5000], 13300, "y", 12900)
     v.dims([0, 900, 2000, 5000], 3350, "y", 3700)
     v.section_mark((4150, 4900), (4150, -900), "B", "002", (-1, 0))
     v.section_mark((8000, 4900), (8000, -900), "A", "002", (1, 0))
@@ -234,6 +237,7 @@ def substation(revision: str):
     c.table((30, 190), (60, 40, 40, 90), [
         ("CLEARANCE", "REQUIRED mm", "PROVIDED mm", "REMARK"),
         ("In front of MDB", "1200", "3400", "Draw-out of the ACB"),
+        ("Ends of MDB, left / right", "300", "300 / 900", "Cable entry at the right end"),
         ("Behind MDB", "800", "800", "Rear access, form 4b"),
         ("Transformer to wall, left / right", "600", "700 / 900", "Utility to confirm"),
         ("Transformer to the back wall", "600", "900", "Section B-B, hot air outlet"),
@@ -256,17 +260,14 @@ def substation(revision: str):
         "Ventilation: 0.1 m3/s of air per kW of losses; transformer losses 12 kW.",
         "No water or drain pipe may cross these rooms.",
         "Cable trench with chequered plate cover.",
-    ), ("MEP-EL-001  Single line diagram",), area=((0, 0, 11400, 5200),))
+    ), ("MEP-EL-001  Single line diagram",), area=((0, 0, 12800, 5200),))
     return finish(sheet, head, revision)
 
 
 def mdb(revision: str):
     sheet = start()
-    v = sheet.view(20, (30, 310, 380, 260), (3100, 1150))
-    cubicles = (("INCOMER", 800, ["ACB 1600 A"]), ("BUSBAR RISER", 600, ["F1 1000 A"]),
-                ("OUTGOING 1", 700, ["F2 160 A", "F3 160 A", "F4 63 A", "F5 63 A"]),
-                ("OUTGOING 2", 700, ["F6 630 A", "F8 400 A spare"]),
-                ("CAPACITORS", 1200, ["F7 250 A", "125 kVAr", "5 x 25 kVAr"]))
+    v = sheet.view(20, (30, 310, 390, 260), (3500, 1150))
+    cubicles = loads.CUBICLES
     x = 0
     for name, width, items in cubicles:
         v.rect(x, 0, x + width, 2200, "E-CONT", 50)
@@ -318,7 +319,7 @@ def mdb(revision: str):
         "20 % spare space on the busbar, one spare way fitted.",
         "Currents at 400 V and 0.9 power factor.",
         "Lugs and glands sized for the cables shown.",
-    ), ("MEP-EL-001  Single line diagram", "MEP-EL-002  Substation layout"), status="SHOP DRAWING", area=((6600, 0, 11400, 5000),))
+    ), ("MEP-EL-001  Single line diagram", "MEP-EL-002  Substation layout"), status="SHOP DRAWING", area=((6600, 0, 12800, 5000),))
     return finish(sheet, head, revision)
 
 
@@ -334,7 +335,7 @@ def floor_board(revision: str):
         rows.append((str(way), "Spare" if way < 17 else "Space", "-", "-", "-", "", "", ""))
     phases = loads.floor_phase_kw()
     rows.append(("", "TOTAL PER PHASE", "", "", "", *(f"{phases[p]:.2f}" for p in "RYB")))
-    c.table((30, 545), (16, 96, 46, 16, 34, 30, 30, 30), rows, row_h=9, size=2.4, title="PANEL SCHEDULE - SMDB-L5, TYPICAL FOR L1 TO L10")
+    c.table((30, 545), (16, 96, 46, 16, 34, 30, 30, 30), rows, row_h=9, size=2.4, title="PANEL SCHEDULE - SMDB-L5, TYPICAL FOR L1 TO L10; APARTMENT DEMAND AT 0.6")
     spread = (max(phases.values()) - min(phases.values())) / (loads.floor_kw() / 3)
     c.table((30, 340), (90, 50), [
         ("BOARD SUMMARY", ""),
@@ -396,7 +397,8 @@ def generator(revision: str):
     v.text((6600, 2250), "DAY TANK", 1.9, "MC")
     v.text((6600, 2000), "1000 L", 1.9, "MC")
     v.rect(200, 3600, 1600, 4200, "E-CONT", 50)
-    v.text((900, 3900), "ATS 630 A", 2.0, "MC")
+    v.text((900, 3900), "CONTROL PANEL", 1.8, "MC")
+    v.text((900, 3400), "ATS IN THE LV ROOM", 1.6, "MC")
     v.line((5000, 2250), (5900, 2250), "M-PIPE-CDRN")
     for x1 in (-200, 7600):
         for y in range(900, 3700, 300):

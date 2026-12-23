@@ -11,13 +11,14 @@ import { buttonStyles } from '../../../components/ui/button';
 import { DataTable } from '../../../components/ui/data-table';
 import { EmptyState } from '../../../components/ui/empty-state';
 import { Select } from '../../../components/ui/select';
+import { useMediaQuery } from '../../../components/ui/use-media-query';
 import { useProjectId } from '../../../shell/use-project-id';
 import { Figures, StatusPill } from '../ui';
 import { showcaseHref } from '../ui/record-link';
 import { useUrlState } from '../ui/url-state';
 import { specificationOf, type SpecifiedSystem } from './data';
-import { comparisonOf, type Round } from './model';
-import { useWords, VERDICT_TONE } from './words';
+import { comparisonOf, earlierOf, type Round } from './model';
+import { NARROW_QUERY, useWords, VERDICT_TONE } from './words';
 
 const SHOWN = ['all', 'attention', 'deviates', 'missing', 'judge', 'met'] as const;
 type Shown = (typeof SHOWN)[number];
@@ -49,8 +50,11 @@ export function Compared({
   const { t, number, pick } = words;
   const projectId = useProjectId() ?? '';
   const [url, change] = useUrlState();
+  const isNarrow = useMediaQuery(NARROW_QUERY);
   const round = rounds[index];
-  const earlier = rounds[index - 1];
+  const earlier = earlierOf(rounds, index);
+  // A submission of another product stands before this one: say so, and compare nothing with it.
+  const otherProduct = earlier ? undefined : rounds[index - 1]?.submission.number;
   if (!round) return null;
   const comparison = comparisonOf(system, round.revision);
   const changes = earlier
@@ -64,7 +68,8 @@ export function Compared({
     ...comparison.clauses.filter(isMet),
   ];
   const commentOn = (clause: string) => {
-    for (const { revision } of rounds.slice(0, index + 1).reverse()) {
+    for (const { revision, submission } of rounds.slice(0, index + 1).reverse()) {
+      if (submission.number !== round.submission.number) continue;
       const found = revision.comments.find((c) => c.clause === clause);
       if (found) {
         const text = pick(found.en, found.ar);
@@ -106,6 +111,9 @@ export function Compared({
           {t('sheet.open')}
         </Link>
       </div>
+      {otherProduct !== undefined && (
+        <p className="text-sm text-text-muted">{t('anotherProduct', { number: otherProduct })}</p>
+      )}
       <Figures
         tiles={[
           tile(t('figure.deviates'), summary.deviates),
@@ -189,7 +197,7 @@ export function Compared({
             {
               key: 'offered',
               header: t('col.offeredResult'),
-              cell: ({ result, page }) => (
+              cell: ({ result, page, change: moved }) => (
                 <div className="flex min-w-32 flex-col items-start gap-1">
                   <StatusPill tone={VERDICT_TONE[result.verdict]}>
                     {t(`verdict.${result.verdict}`)}
@@ -204,37 +212,18 @@ export function Compared({
                       {t('offer.page', { page: number(page) })}
                     </span>
                   )}
+                  {earlier && isNarrow && <SinceEarlier change={moved} />}
                 </div>
               ),
             },
-            ...(earlier
+            ...(earlier && !isNarrow
               ? [
                   {
                     key: 'earlier',
                     header: t('col.earlier'),
-                    cell: ({ change: moved }: ClauseRow) =>
-                      moved && moved.change !== 'unchanged' ? (
-                        <div className="flex min-w-32 flex-col items-start gap-1">
-                          <StatusPill
-                            tone={
-                              moved.change === 'resolved'
-                                ? 'success'
-                                : moved.change === 'changed'
-                                  ? 'neutral'
-                                  : 'danger'
-                            }
-                          >
-                            {t(`change.${moved.change}`)}
-                          </StatusPill>
-                          {moved.before && (
-                            <span className="text-xs text-text-muted">
-                              {t('was', { value: words.offered(moved.before.offered) })}
-                            </span>
-                          )}
-                        </div>
-                      ) : (
-                        <span className="text-xs text-text-muted">{t('change.unchanged')}</span>
-                      ),
+                    cell: ({ change: moved }: ClauseRow) => (
+                      <SinceEarlier change={moved} isStated />
+                    ),
                   },
                 ]
               : []),
@@ -242,6 +231,41 @@ export function Compared({
         />
       </div>
     </section>
+  );
+}
+
+const CHANGE_TONE = {
+  resolved: 'success',
+  answered: 'info',
+  changed: 'neutral',
+  new_problem: 'danger',
+  still_open: 'danger',
+} as const;
+
+/** What became of a clause since the earlier revision. "No change" only where it has a column. */
+function SinceEarlier({
+  change: moved,
+  isStated = false,
+}: {
+  readonly change: ClauseChange | undefined;
+  readonly isStated?: boolean;
+}) {
+  const words = useWords();
+  const { t } = words;
+  if (!moved || moved.change === 'unchanged') {
+    return isStated ? (
+      <span className="text-xs text-text-muted">{t('change.unchanged')}</span>
+    ) : null;
+  }
+  return (
+    <div className="flex min-w-32 flex-col items-start gap-1">
+      <StatusPill tone={CHANGE_TONE[moved.change]}>{t(`change.${moved.change}`)}</StatusPill>
+      {moved.before && (
+        <span className="text-xs text-text-muted">
+          {t('was', { value: words.offered(moved.before.offered) })}
+        </span>
+      )}
+    </div>
   );
 }
 

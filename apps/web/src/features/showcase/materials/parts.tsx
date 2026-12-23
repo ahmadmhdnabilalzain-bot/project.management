@@ -1,5 +1,7 @@
+import { Link } from '@tanstack/react-router';
+import { useProjectId } from '../../../shell/use-project-id';
 import { type BadgeTone, RecordLink, StatusPill } from '../ui';
-import type { Material, MaterialStatus } from './model';
+import type { Material, MaterialStatus, Submittal } from './model';
 import { maySee } from './rules';
 import type { Records } from './use-materials';
 
@@ -34,9 +36,25 @@ const STATUS_TONE: Record<MaterialStatus, BadgeTone> = {
   approved: 'success',
   approved_with_comments: 'info',
   in_review: 'warning',
+  returned: 'warning',
+  revise: 'danger',
   rejected: 'danger',
-  superseded: 'neutral',
+  to_be_submitted: 'neutral',
 };
+
+/** The number of a submittal, opening the register at that record. */
+export function SubmittalLink({ record }: { readonly record: Submittal }) {
+  const projectId = useProjectId() ?? '';
+  return (
+    <Link
+      to={`/projects/${encodeURIComponent(projectId)}/document-control/submittals`}
+      search={() => ({ q: record.title })}
+      className="whitespace-nowrap text-accent-text underline"
+    >
+      <bdi dir="ltr">{record.number}</bdi>
+    </Link>
+  );
+}
 
 export function MaterialPill({
   status,
@@ -54,7 +72,10 @@ export function MaterialName({ id, records }: { readonly id: string; readonly re
   if (material === undefined) return null;
   const name = <bdi>{records.nameIn(material)}</bdi>;
   return records.viewer && maySee(material, records.viewer) ? (
-    <RecordLink to={`materials/samples/${material.id}`}>{name}</RecordLink>
+    // A long name wraps in a card or a narrow column.
+    <span className="[&>a]:whitespace-normal">
+      <RecordLink to={`materials/samples/${material.id}`}>{name}</RecordLink>
+    </span>
   ) : (
     name
   );

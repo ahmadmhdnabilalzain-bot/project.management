@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import building as b
 import loads
-from kit import FIRE, MEP_DESIGN, MEP_SITE, LEVELS, TYPICAL, Head, apartments, box, check_valve, finish, floor_lines, key, legend, plan, pump, start, symbol, tank, valve
+from kit import FIRE, MEP_DESIGN, MEP_SITE, LEVELS, TYPICAL, Head, apartments, box, check_valve, finish, floor_lines, key, legend, parallel_pumps, plan, pump, start, symbol, tank, valve
 
 # Cooling of the whole tower: apartments at 5.3 kW each plus the common areas.
 APARTMENT_KW, COMMON_KW = loads.APARTMENTS * 5.3, 40.0
@@ -24,7 +24,7 @@ def _pipe_size(flow):
 
 def extract(revision: str):
     sheet = start()
-    v = plan(sheet, "TOILET AND KITCHEN EXTRACT, FRESH AIR - TYPICAL FLOOR")
+    v = plan(sheet, "TOILET AND KITCHEN EXTRACT, FRESH AIR - TYPICAL FLOOR", furniture=True)
 
     def duct(a, z, width):
         if a[0] == z[0]:
@@ -94,9 +94,9 @@ def chw_riser(revision: str):
         box(c, x, roof + 34, 60, 22, f"CHILLER {i + 1}", f"air cooled, {CHILLER_KW} kW", "6 / 12 °C", layer="M-EQPM", size=2.0)
         c.line((x - 10, roof + 23), (x - 10, roof + 14), CHWS)
         c.line((x + 10, roof + 23), (x + 10, roof + 6), CHWR)
-    for i, x in enumerate((262, 292)):
-        pump(c, (x, roof + 14), f"CHP-{i + 1}")
-    c.line((100, roof + 14), (400, roof + 14), CHWS)
+    parallel_pumps(c, 236, 298, (("CHP-1 duty", roof + 14), ("CHP-2 standby", roof + 30)), CHWS)
+    c.line((100, roof + 14), (236, roof + 14), CHWS)
+    c.line((298, roof + 14), (400, roof + 14), CHWS)
     c.line((120, roof + 6), (430, roof + 6), CHWR)
     tank(c, 320, roof + 22, 350, roof + 46, "BUFFER", "1500 L")
     c.line((335, roof + 22), (335, roof + 14), CHWS)
@@ -161,12 +161,34 @@ def roof_plant(revision: str):
     v.text((11500, 14250), "FAHU-1", 2.4, "MC", bold=True)
     v.rect(27000, 12500, 32000, 15500, "M-EQPM", 50)
     v.text((29500, 14000), f"ROOF TANK", 2.2, "MC", bold=True)
-    v.pline([(5500, 4800), (5500, 6800), (24000, 6800), (24000, 16800)], CHWS)
-    v.pline([(11300, 4800), (11300, 7300), (23300, 7300), (23300, 16800)], CHWR)
-    v.line((24000, 6800), (28400, 6800), CHWS)
-    v.line((28400, 6800), (28400, 4200), CHWS)
-    v.text((15000, 6950), "CHW FLOW AND RETURN DN100, ON SUPPORTS", 1.9, "BC")
-    v.dims([2600, 8400, 14400], 900, "x", 2200)
+    # chilled water: each chiller to the flow header, both pumps between it and the riser,
+    # and the return from the riser back to each chiller
+    for x in (3500, 9300):
+        v.line((x, 4800), (x, 6200), CHWS)
+        v.dot((x, 6200), 90, CHWS)
+    v.line((3500, 6200), (30950, 6200), CHWS)
+    for x in (28950, 30950):
+        v.line((x, 6200), (x, 4200), CHWS)
+        v.line((x - 1100, 2700), (x - 1100, 1600), CHWS)
+    v.pline([(27850, 1600), (29850, 1600)], CHWS)
+    v.pline([(27850, 1600), (25800, 1600), (25800, 7600), (23600, 7600), (23600, 16800)], CHWS)
+    for x in (7700, 13500):
+        v.line((x, 4800), (x, 6900), CHWR)
+        v.dot((x, 6900), 90, CHWR)
+    v.pline([(7700, 6900), (23000, 6900), (23000, 16800)], CHWR)
+    v.text((17500, 7050), "CHW RETURN DN100", 1.8, "BC")
+    v.text((17500, 6320), "CHW FLOW DN100", 1.8, "BC")
+    # booster pumps: from the roof tank, duty and standby, down to the cold water riser
+    v.pline([(32000, 13200), (34950, 13200), (34950, 4200)], "M-PIPE-CDRN")
+    v.line((32950, 13200), (32950, 4200), "M-PIPE-CDRN")
+    for x in (32950, 34950):
+        v.line((x - 1100, 2700), (x - 1100, 700), "M-PIPE-CDRN")
+    v.pline([(33850, 700), (21800, 700), (21800, 16800)], "M-PIPE-CDRN")
+    v.text((35150, 9000), "FROM ROOF TANK", 1.8, "ML", 90)
+    v.text((21650, 11000), "BOOSTED COLD WATER DN65", 1.8, "BC", 90)
+    for x, y in ((28950, 5200), (30950, 5200), (32950, 5200), (34950, 5200), (27850, 2150), (29850, 2150), (31850, 2150), (33850, 2150)):
+        v.pline([(x - 120, y - 180), (x + 120, y - 180), (x - 120, y + 180), (x + 120, y + 180)], "M-EQPM", True)
+    v.dims([2600, 8400, 14400], 100, "x", 2200)
     v.dims([0, 2200, 4800], 16500, "y", 14400)
     c = sheet.paper
     c.table((30, 190), (30, 80, 34, 30), [
@@ -184,7 +206,7 @@ def roof_plant(revision: str):
         ("Pumps, all round", "800"),
         ("Walkway from the stair to each plant", "900"),
     ], row_h=7, size=2.1)
-    legend(c, 400, 195, ((CHWS, "Chilled water flow"), (CHWR, "Chilled water return"), ("M-EQPM", "Plant"), ("A-HIDDEN", "Plinth, see STR-RF-501")))
+    legend(c, 400, 195, ((CHWS, "Chilled water flow"), (CHWR, "Chilled water return"), ("M-PIPE-CDRN", "Domestic cold water"), ("M-EQPM", "Plant"), ("A-HIDDEN", "Plinth, see STR-RF-501")))
     head = Head("MEP-AC-002", ("ROOF PLANT LAYOUT",), MEP_SITE, "MEP", "1:75", "04 DEC 2026", (
         "Plant on the plinths of STR-RF-501, on anti-vibration mounts.",
         "Acoustic screen on the side facing neighbouring plots.",
@@ -203,7 +225,7 @@ def equipment(revision: str):
         ("CH-1, 2", "Air cooled chiller, scroll, R454B", "Roof, PL1 and PL2", f"{CHILLER_KW} kW cooling", "75", "400 V 3 ph", "2"),
         ("CHP-1, 2", "Chilled water pump, variable speed", "Roof, PL3", f"{FLOW_LS:.0f} L/s, 25 m", "11", "400 V 3 ph", "2"),
         ("FAHU-1", "Fresh air unit with cooling coil", "Roof", "800 L/s, 300 Pa", "3", "400 V 3 ph", "1"),
-        ("EF-1, 2", "Toilet extract fan", "Roof", "900 L/s, 250 Pa", "0.55", "230 V", "2"),
+        ("EF-1, 2", "Toilet extract fan", "Roof", "1000 L/s, 250 Pa", "0.55", "230 V", "2"),
         ("EF-3", "Amenity extract fan", "Roof", "220 L/s, 200 Pa", "0.2", "230 V", "1"),
         ("SPF-1, 2", "Stair pressurisation fan", "Roof", "5 m3/s, 50 Pa in stair", "5.5", "400 V 3 ph", "2"),
         ("JF-1 to 4", "Car park jet fan", "Basement", "50 N thrust", "1.5", "400 V 3 ph", "4"),
@@ -217,7 +239,7 @@ def equipment(revision: str):
     c.table((30, 350), (100, 70), [
         ("COOLING LOAD", "kW"),
         (f"{loads.APARTMENTS} apartments at 5.3 kW", f"{APARTMENT_KW:.0f}"),
-        ("Corridors, lobbies and amenity", f"{COMMON_KW:.0f}"),
+        ("Corridors, lobbies and fresh air unit", f"{COMMON_KW:.0f}"),
         ("Total", f"{COOLING_KW:.0f}"),
         (f"Installed capacity, 2 x {CHILLER_KW}", f"{2 * CHILLER_KW}"),
         ("Margin", f"{2 * CHILLER_KW / COOLING_KW - 1:.0%}"),
@@ -266,10 +288,12 @@ def sprinklers(revision: str):
         v.line((x, main), (x, y), "M-PIPE-CHWS")
         count += 1
     v.line((2000, main), (37000, main), "M-PIPE-CHWS", 100)
-    v.line((24400, main), (24400, 16800), "M-PIPE-CHWS", 100)
-    v.rect(23850, 16800, 24950, 17550, "M-EQPM")
-    v.text((24400, 17175), "SPK", 1.8, "MC", bold=True)
-    v.leader((24400, 13500), (20500, 11400), ["FLOOR CONTROL VALVE, FLOW SWITCH", "AND TEST DRAIN, DN80"], 1.9, "left")
+    riser_x = b.SERVICES_RISER[0] + 250
+    v.line((riser_x, main), (riser_x, 16800), "M-PIPE-CHWS", 100)
+    v.rect(riser_x - 200, 16800, riser_x + 200, 17550, "M-EQPM")
+    v.text((riser_x, 17175), "SPK", 1.6, "MC", bold=True)
+    sheet.sprinkler_riser_x = riser_x
+    v.leader((riser_x, 13500), (20500, 11400), ["FLOOR CONTROL VALVE, FLOW SWITCH", "AND TEST DRAIN, DN80"], 1.9, "left")
     v.text((9000, 9700), "MAIN DN80", 1.8, "BC")
     v.dims([b.CORRIDOR[1] + 1500, b.CORRIDOR[1] + 4100, b.DEPTH - 1900], 300, "y", 1800)
     c = sheet.paper
@@ -304,22 +328,26 @@ def wet_riser(revision: str):
             y = ys[name] + 18
             c.line((x, y), (x + 22, y), "M-PIPE-CHWS")
             valve(c, (x + 10, y))
-            box(c, x + 40, y, 36, 11, "LANDING VALVE", "+ HOSE REEL", layer="M-EQPM", size=1.5)
+            kind = "PRV LANDING VALVE" if name in ("B1", "GF") else "LANDING VALVE"
+            box(c, x + 40, y, 36, 11, kind, "+ HOSE REEL", layer="M-EQPM", size=1.5)
     c.line((520, ys["B1"] + 14), (520, ys["L10"] + 40), "M-PIPE-CHWR", 80)
     c.text((524, ys["L10"] + 37), "SPRINKLER RISER", 2.2, bold=True)
     for name in ("B1", "GF") + TYPICAL:
         y = ys[name] + 28
-        c.line((520, y), (600, y), "M-PIPE-CHWR")
+        c.line((520, y), (543, y), "M-PIPE-CHWR")
+        c.line((569, y), (600, y), "M-PIPE-CHWR")
         valve(c, (532, y))
-        box(c, 552, y, 18, 8, "FS", layer="M-EQPM", size=1.8)
-        c.text((602, y), f"zone {name}", 1.8)
-    c.line((110, ys["B1"] + 14), (520, ys["B1"] + 14), "M-PIPE-CHWS", 80)
+        box(c, 556, y, 26, 8, "ZCV + FS", layer="M-EQPM", size=1.6)
+        c.text((603, y + 2.5), f"zone {name}", 1.8)
+    valve(c, (520, ys["B1"] + 20), vertical=True)
+    c.text((524, ys["B1"] + 20), "ALARM VALVE SET", 1.8)
+    c.line((110, ys["B1"] + 14), (135, ys["B1"] + 14), "M-PIPE-CHWS", 80)
+    c.line((215, ys["B1"] + 14), (520, ys["B1"] + 14), "M-PIPE-CHWS", 80)
     tank(c, 60, ys["B1"] + 24, 110, ys["B1"] + 62, "FIRE TANK", f"{loads.fire_tank_m3():.0f} m3")
     c.line((80, ys["B1"] + 24), (80, ys["B1"] + 14), "M-PIPE-CHWS")
     c.line((80, ys["B1"] + 14), (110, ys["B1"] + 14), "M-PIPE-CHWS")
-    for x, tag in ((140, "ELECTRIC"), (172, "DIESEL"), (204, "JOCKEY")):
-        pump(c, (x, ys["B1"] + 14), "", 6)
-        c.text((x, ys["B1"] + 4), tag, 1.8, "MC", bold=True)
+    b1 = ys["B1"]
+    parallel_pumps(c, 135, 215, (("JOCKEY", b1 + 6), ("ELECTRIC", b1 + 14), ("DIESEL", b1 + 25)), "M-PIPE-CHWS", 3.0)
     c.line((300, ys["B1"] + 14), (300, ys["GF"] + 26), "M-PIPE-CHWS")
     check_valve(c, (312, ys["GF"] + 26))
     c.line((300, ys["GF"] + 26), (340, ys["GF"] + 26), "M-PIPE-CHWS")
@@ -335,7 +363,7 @@ def wet_riser(revision: str):
     legend(c, 220, 96, (("M-PIPE-CHWS", "Wet riser and hose reels"), ("M-PIPE-CHWR", "Sprinkler riser"), (lambda cv, at: valve(cv, at), "Isolating valve"), (lambda cv, at: check_valve(cv, at), "Non-return valve"), (lambda cv, at: pump(cv, at, r=3), "Pump")), step=9)
     head = Head("MEP-FF-001", ("WET RISER AND SPRINKLER", "RISER DIAGRAM"), FIRE, "MEP", "NTS", "25 MAR 2026", (
         "Wet risers in the stair lobbies, one landing valve per floor.",
-        "Pressure reducing landing valves where static pressure exceeds 7 bar.",
+        "Pressure reducing landing valves at B1 and GF, where the pressure exceeds 7 bar.",
         "Valves supervised and locked open.",
         "Flow and pressure test with the civil defence.",
         "Drain and air release at each riser.",
@@ -349,7 +377,7 @@ def fire_pumps(revision: str):
     length, width, depth = loads.FIRE_TANK_MM
     pumps_x, tank_x = 9000, 9400  # the pump room, the tank wall, then the tank
     right = tank_x + length
-    v = sheet.view(50, (30, 190, 450, 385), (10700, 3000))
+    v = sheet.view(50, (30, 190, 450, 385), (10300, 3000))
     wall(v, -200, -200, right + 200, 0)
     wall(v, -200, 0, 0, width)
     wall(v, -200, width, 800, width + 200)
@@ -374,7 +402,7 @@ def fire_pumps(revision: str):
         for x in (5600, 6200):
             v.pline([(x - 130, y + 300), (x - 130, y + 500), (x + 130, y + 300), (x + 130, y + 500)], "M-EQPM", True)
     v.line((900, 1000), (900, 4600), "M-PIPE-CHWS", 100)
-    v.text((750, 2800), "DISCHARGE HEADER DN150", 1.9, "MC", 90)
+    v.text((620, 2800), "DISCHARGE HEADER DN150", 1.9, "MC", 90)
     v.line((8300, 1000), (8300, 4600), "M-PIPE-CHWS", 100)
     v.line((8300, 1000), (tank_x, 1000), "M-PIPE-CHWS", 100)
     v.text((8150, 2000), "SUCTION DN200", 1.9, "MC", 90)

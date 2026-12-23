@@ -2,6 +2,9 @@ import { DataTable } from '../../../../components/ui/data-table';
 import type { PageProps } from '../../define-area';
 import { Facts, LinkedRecords, Register, RecordLink, ShowcaseHeader, Timeline } from '../../ui';
 import { useNames, useQuality } from '../data';
+import { libraryPicture } from '../library-pictures';
+import { DrawingLink, SubmittalLink } from '../record-links';
+import { Picture } from '../../materials/parts';
 import { filterOf, Pill, Section, useWords } from '../shared';
 import { isSketchKind, Sketch, sketchOfTrade } from '../sketch';
 import type { Inspection } from '../types';
@@ -30,6 +33,7 @@ export function InspectionsScreen({ kind, recordId }: PageProps & { readonly kin
       return record.outcome === 'fail' ? 'notOk' : 'commented';
     };
     const sketch = sketchOfTrade(record.trade);
+    const picture = record.outcome === 'fail' ? undefined : libraryPicture(record.material);
     const title = text(record, 'title');
     return (
       <div className="flex flex-col gap-5">
@@ -60,7 +64,7 @@ export function InspectionsScreen({ kind, recordId }: PageProps & { readonly kin
               value:
                 record.scheduled_day === null
                   ? word('inspection.notBooked')
-                  : date(record.scheduled_day),
+                  : `${date(record.scheduled_day)} · ${record.booked_time ?? ''}`,
             },
             ...(record.work_package
               ? [
@@ -71,7 +75,7 @@ export function InspectionsScreen({ kind, recordId }: PageProps & { readonly kin
                 ]
               : []),
             ...(record.drawing
-              ? [{ label: word('field.drawing'), value: names.drawing(record.drawing) }]
+              ? [{ label: word('field.drawing'), value: <DrawingLink drawing={record.drawing} /> }]
               : []),
             ...(record.material
               ? [{ label: word('field.material'), value: text(record, 'material') }]
@@ -91,7 +95,12 @@ export function InspectionsScreen({ kind, recordId }: PageProps & { readonly kin
                 ]
               : []),
             ...(record.submittal
-              ? [{ label: word('field.submittal'), value: names.submittal(record.submittal) }]
+              ? [
+                  {
+                    label: word('field.submittal'),
+                    value: <SubmittalLink submittal={record.submittal} />,
+                  },
+                ]
               : []),
           ]}
         />
@@ -131,7 +140,20 @@ export function InspectionsScreen({ kind, recordId }: PageProps & { readonly kin
             <p className="max-w-prose">{text(record, 'comment')}</p>
           </Section>
         )}
-        {isDone && (
+        {picture && (
+          <Section title={word('sketch.picture')}>
+            <figure className="m-0 flex max-w-sm flex-col gap-1.5">
+              <Picture
+                name={picture.name}
+                alt={word('sketch.libraryLabel', { what: text(record, 'material') })}
+              />
+              <figcaption className="text-sm text-text-muted">
+                {word('sketch.library', { source: picture.source ?? word('sketch.ours') })}
+              </figcaption>
+            </figure>
+          </Section>
+        )}
+        {isDone && !picture && (
           <Section title={word('sketch.title')}>
             <div className="max-w-sm">
               <Sketch
@@ -158,7 +180,7 @@ export function InspectionsScreen({ kind, recordId }: PageProps & { readonly kin
               : [
                   {
                     id: 'slot',
-                    when: date(record.scheduled_day),
+                    when: `${date(record.scheduled_day)} · ${record.booked_time ?? ''}`,
                     title: word(isDone ? 'inspection.history.done' : 'inspection.history.booked'),
                     note: names.person(record.inspector),
                   },

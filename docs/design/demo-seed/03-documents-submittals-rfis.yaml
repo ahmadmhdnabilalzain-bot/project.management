@@ -94,7 +94,7 @@ documents:
   - id: 'doc-spec-084400'
     kind: 'specification'
     number: '08 44 00'
-    title: 'Section 08 44 00, Curtain walling'
+    title: 'Section 08 44 00, Windows and glazed bays'
     discipline: 'architecture'
     revision: '1'
     status: 'published'
@@ -890,6 +890,7 @@ submittals:
     number: 'SUB-LH-MS-001'
     kind: 'MS'
     title: 'Facade unit hoisting method statement'
+    title_ar: 'طريقة تنفيذ رفع وحدات الواجهة'
     status: 'draft'
     review_code: null
     contractor_company: 'gc-ironbark'
@@ -904,6 +905,7 @@ submittals:
     number: 'SUB-LH-MAS-020'
     kind: 'MAS'
     title: 'Fire-rated cable trays'
+    title_ar: 'حوامل كابلات مقاومة للحريق'
     status: 'submitted'
     review_code: null
     contractor_company: 'mep-palmcool'
@@ -918,6 +920,7 @@ submittals:
     number: 'SUB-LH-SD-009'
     kind: 'shop_drawing'
     title: 'Ceiling grid layout, L5 and L6'
+    title_ar: 'توزيع شبكة السقف المستعار، الطابقان 5 و6'
     status: 'contractor_check'
     review_code: null
     contractor_company: 'gc-ironbark'
@@ -932,6 +935,7 @@ submittals:
     number: 'SUB-LH-MAS-019'
     kind: 'MAS'
     title: 'Acoustic plasterboard'
+    title_ar: 'ألواح جبس عازلة للصوت'
     status: 'returned_incomplete'
     review_code: null
     contractor_company: 'gc-ironbark'
@@ -949,6 +953,7 @@ submittals:
     number: 'SUB-LH-MAS-017'
     kind: 'MAS'
     title: 'Chilled water pipe insulation'
+    title_ar: 'عزل أنابيب المياه المبردة'
     status: 'in_review'
     review_code: null
     contractor_company: 'mep-palmcool'
@@ -963,6 +968,7 @@ submittals:
     number: 'SUB-LH-MAS-008'
     kind: 'MAS'
     title: 'Apartment door hardware'
+    title_ar: 'إكسسوارات أبواب الشقق'
     status: 'review_a'
     review_code: 'A'
     contractor_company: 'gc-ironbark'
@@ -977,6 +983,7 @@ submittals:
     number: 'SUB-LH-MAS-016'
     kind: 'MAS'
     title: 'CCTV cameras and network video recorder'
+    title_ar: 'كاميرات المراقبة وجهاز التسجيل الشبكي'
     status: 'review_b'
     review_code: 'B'
     contractor_company: 'mep-palmcool'
@@ -996,7 +1003,8 @@ submittals:
   - id: 'sub-008'
     number: 'SUB-LH-SD-006'
     kind: 'shop_drawing'
-    title: 'Curtain wall brackets'
+    title: 'Glazed bay brackets'
+    title_ar: 'دعامات الواجهة الزجاجية'
     status: 'b_acknowledged'
     review_code: 'B'
     contractor_company: 'gc-ironbark'
@@ -1014,6 +1022,7 @@ submittals:
     number: 'SUB-LH-MAS-005'
     kind: 'MAS'
     title: 'Lobby stone cladding sample'
+    title_ar: 'عينة تكسية الردهة بالحجر'
     status: 'developer_approval'
     review_code: 'A'
     contractor_company: 'gc-ironbark'
@@ -1028,6 +1037,7 @@ submittals:
     number: 'SUB-LH-SD-004'
     kind: 'shop_drawing'
     title: 'Roof plant plinth and parapet reinforcement'
+    title_ar: 'تسليح قواعد معدات السطح والدروة'
     status: 'review_c'
     review_code: 'C'
     contractor_company: 'gc-ironbark'
@@ -1045,6 +1055,7 @@ submittals:
     number: 'SUB-LH-MAS-003'
     kind: 'MAS'
     title: 'Alternative waterproofing membrane'
+    title_ar: 'غشاء عزل مائي بديل'
     status: 'review_d'
     review_code: 'D'
     contractor_company: 'gc-ironbark'
@@ -1053,13 +1064,17 @@ submittals:
     submitted_day: -45
     required_on_site_day: -20
     revision: 0
-    comment_actions: []
+    comment_actions:
+      - id: 'sca-1101'
+        text: 'The membrane offered is not the approved system and has no test report for immersed use. Submit the specified membrane.'
+        status: 'open'
     resubmission_blocked: false
     review_comment: 'Rejected: the membrane offered is a single 1.5 mm PVC sheet. The specification asks for two layers of torch-applied SBS, 4 mm each, tested against water pressure below ground, and no such test is given.'
   - id: 'sub-012'
     number: 'SUB-LH-MAS-001'
     kind: 'MAS'
     title: 'Reinforcement steel, grade and origin'
+    title_ar: 'حديد التسليح، الرتبة وبلد المنشأ'
     status: 'closed_approved'
     review_code: 'A'
     contractor_company: 'gc-ironbark'
@@ -1074,6 +1089,7 @@ submittals:
     number: 'SUB-LH-MAS-006'
     kind: 'MAS'
     title: 'Apartment door frames, steel'
+    title_ar: 'إطارات أبواب الشقق، فولاذية'
     status: 'closed_approved'
     review_code: 'A'
     contractor_company: 'gc-ironbark'
@@ -1088,6 +1104,7 @@ submittals:
     number: 'SUB-LH-MAS-007'
     kind: 'MAS'
     title: 'Chilled water pipe DN100'
+    title_ar: 'أنابيب مياه مبردة بقطر 100 مم'
     status: 'closed_approved'
     review_code: 'A'
     contractor_company: 'mep-palmcool'
@@ -1102,6 +1119,7 @@ submittals:
     number: 'SUB-LH-MAS-018'
     kind: 'MAS'
     title: 'Acoustic ceiling tiles'
+    title_ar: 'بلاطات أسقف عازلة للصوت'
     status: 'in_review'
     review_code: null
     contractor_company: 'gc-ironbark'
@@ -1122,6 +1140,7 @@ submittals:
     number: 'SUB-LH-SD-008'
     kind: 'shop_drawing'
     title: 'Level 5 toilet core, shop drawing'
+    title_ar: 'رسم تنفيذي لقلب دورات المياه في الطابق 5'
     status: 'in_review'
     review_code: null
     contractor_company: 'gc-ironbark'
@@ -1162,8 +1181,8 @@ submittals:
     contractor_company: 'gc-ironbark'
     subcontractor_company: null
     reviewer_company: 'lead-alder-finch'
-    submitted_day: -40
-    required_on_site_day: -5
+    submitted_day: -200
+    required_on_site_day: -175
     revision: 0
     comment_actions: []
     resubmission_blocked: false
@@ -1171,7 +1190,7 @@ submittals:
     title_ar: 'طوب خرساني 200 و100 مم'
     discipline: 'ARC'
     sheet: null
-    answered_day: -31
+    answered_day: -185
     review_comment: 'Approved.'
   - id: 'sub-019'
     number: 'SUB-LH-MAS-ARC-005'
@@ -1182,7 +1201,7 @@ submittals:
     contractor_company: 'gc-ironbark'
     subcontractor_company: null
     reviewer_company: 'lead-alder-finch'
-    submitted_day: -16
+    submitted_day: -30
     required_on_site_day: 30
     revision: 0
     comment_actions: []
@@ -1191,7 +1210,7 @@ submittals:
     title_ar: 'بلاط أرضيات بورسلان 600 × 600'
     discipline: 'ARC'
     sheet: null
-    answered_day: -7
+    answered_day: -20
     review_comment: 'Approved against sample SP-04.'
   - id: 'sub-020'
     number: 'SUB-LH-MAS-MEP-002'
@@ -1202,8 +1221,8 @@ submittals:
     contractor_company: 'mep-palmcool'
     subcontractor_company: 'dom-bluewren-plumbing'
     reviewer_company: 'mepc-cobalt-grove'
-    submitted_day: -14
-    required_on_site_day: 15
+    submitted_day: -205
+    required_on_site_day: -175
     revision: 0
     comment_actions: []
     resubmission_blocked: false
@@ -1211,7 +1230,7 @@ submittals:
     title_ar: 'مواسير ووصلات مياه PPR'
     discipline: 'MEP'
     sheet: null
-    answered_day: -5
+    answered_day: -190
     review_comment: 'Approved.'
   - id: 'sub-021'
     number: 'SUB-LH-MAS-ARC-006'
@@ -1674,7 +1693,7 @@ submittals:
   - id: 'sub-041'
     number: 'SUB-LH-SD-ARC-003'
     kind: 'shop_drawing'
-    title: 'Curtain wall unit assembly details'
+    title: 'Glazed bay unit assembly details'
     status: 'contractor_check'
     review_code: null
     contractor_company: 'gc-ironbark'
@@ -1686,7 +1705,7 @@ submittals:
     comment_actions: []
     resubmission_blocked: false
     register_only: true
-    title_ar: 'تفاصيل تجميع وحدات الحائط الستائري'
+    title_ar: 'تفاصيل تجميع وحدات الواجهة الزجاجية'
     discipline: 'ARC'
     sheet: null
   - id: 'sub-042'
@@ -1886,7 +1905,7 @@ submittals:
   - id: 'sub-051'
     number: 'SUB-LH-MS-006'
     kind: 'MS'
-    title: 'Curtain wall installation'
+    title: 'Glazed bay installation'
     status: 'review_c'
     review_code: 'C'
     contractor_company: 'gc-ironbark'
@@ -1898,7 +1917,7 @@ submittals:
     comment_actions: []
     resubmission_blocked: false
     register_only: true
-    title_ar: 'طريقة تركيب الحائط الستائري'
+    title_ar: 'طريقة تركيب الواجهة الزجاجية'
     discipline: 'ARC'
     sheet: null
     answered_day: -7
@@ -2130,7 +2149,7 @@ submittals:
   - id: 'sub-106'
     number: 'SUB-LH-MEP-003'
     kind: 'MAS'
-    title: 'Cast resin transformers 1500 kVA'
+    title: 'Cast resin transformer 1000 kVA'
     status: 'closed_approved'
     review_code: 'A'
     contractor_company: 'mep-palmcool'
@@ -2238,7 +2257,7 @@ submittals:
     discipline: 'ELV'
     sheet: null
     answered_day: -10
-    review_comment: 'MIFARE Classic cards are not acceptable. Offer DESFire EV2 or later. The maker is not on the approved vendor list and no equal is allowed for this system. Battery backup 2 h offered, 4 h required.'
+    review_comment: 'Cards without AES encryption are not acceptable. Offer AES 128-bit or better. The maker is not on the approved vendor list and no equal is allowed for this system. Battery backup 2 h offered, 4 h required.'
   - id: 'sub-112'
     number: 'SUB-LH-MEP-006'
     kind: 'MAS'
@@ -2345,7 +2364,7 @@ submittals:
   - id: 'sub-117'
     number: 'SUB-LH-ARC-001'
     kind: 'MAS'
-    title: 'Curtain wall system and glass'
+    title: 'Window and glazed bay system'
     status: 'closed_approved'
     review_code: 'A'
     contractor_company: 'gc-ironbark'
@@ -2357,7 +2376,7 @@ submittals:
     comment_actions: []
     resubmission_blocked: false
     register_only: true
-    title_ar: 'الحوائط الستارية والزجاج'
+    title_ar: 'النوافذ والواجهات الزجاجية'
     discipline: 'ARC'
     sheet: null
     answered_day: -163
@@ -2481,8 +2500,8 @@ rfis:
     place_ar: 'حواف البلاطات، الطوابق 3 إلى 10'
     drawing: 'doc-fac-401'
     subject_ar: 'تفاوت تثبيت قواعد كتائف الواجهة'
-    question: 'What setting out tolerance applies to the cast-in channels for the curtain wall brackets? Some are 14 mm off line.'
-    question_ar: 'ما هو التفاوت المسموح لمواقع القنوات المدفونة لكتائف الحائط الستائري؟ بعضها منحرف 14 مم.'
+    question: 'What setting out tolerance applies to the cast-in channels for the glazed bay brackets? Some are 14 mm off line.'
+    question_ar: 'ما هو التفاوت المسموح لمواقع القنوات المدفونة لكتائف الواجهة الزجاجية؟ بعضها منحرف 14 مم.'
     answer: null
     answer_ar: null
   - id: 'rfi-006'
@@ -2718,7 +2737,7 @@ rfis:
     answer_ar: 'يعتمد مقاس المخطط 400 × 200 مم، ويصحح الجدول في الإصدار التالي.'
   - id: 'rfi-017'
     number: 'RFI-LH-022'
-    subject: 'Curtain wall to blockwork junction'
+    subject: 'Glazed bay to blockwork junction'
     status: 'closed'
     raised_by: 'u-dina'
     addressed_company: 'lead-alder-finch'
@@ -2732,9 +2751,9 @@ rfis:
     place: 'North elevation, L3'
     place_ar: 'الواجهة الشمالية، الطابق 3'
     drawing: 'doc-fac-401'
-    subject_ar: 'وصلة الحائط الستائري مع جدار الطابوق'
-    question: 'No closure detail is shown where the curtain wall meets the blockwork return.'
-    question_ar: 'لا توجد تفصيلة إغلاق عند التقاء الحائط الستائري بعودة جدار الطابوق.'
+    subject_ar: 'وصلة الواجهة الزجاجية مع جدار الطابوق'
+    question: 'No closure detail is shown where the glazed bay meets the blockwork return.'
+    question_ar: 'لا توجد تفصيلة إغلاق عند التقاء الواجهة الزجاجية بعودة جدار الطابوق.'
     answer: 'Use the aluminium closer with mineral wool and a fire rated seal as sketched.'
     answer_ar: 'تستعمل قطعة ألمنيوم مع صوف صخري ومادة سد مقاومة للحريق حسب الرسم.'
   - id: 'rfi-018'
@@ -2775,7 +2794,7 @@ rfis:
     place_ar: 'السطح، المحور B-2'
     drawing: 'doc-str-501'
     subject_ar: 'أحمال إضافية لقاعدة المبرد على بلاطة السطح'
-    question: 'The selected chiller is 11 percent heavier than the design load. Is the roof slab adequate?'
+    question: 'Each selected chiller is 11 percent heavier than the design load. Is the roof slab adequate?'
     question_ar: 'المبرد المختار أثقل بنسبة 11 بالمئة من حمل التصميم. هل بلاطة السطح كافية؟'
     answer: 'Adequate with a spreader plinth across two beams. Revised plinth details follow.'
     answer_ar: 'كافية مع قاعدة موزعة على كمرتين. تفاصيل القاعدة المعدلة تلحق.'

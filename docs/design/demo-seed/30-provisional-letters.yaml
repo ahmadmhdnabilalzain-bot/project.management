@@ -94,8 +94,8 @@ provisional_minutes:
         decision_ar: 'يقترح مورد ثان للأعتاب للاعتماد.'
       - heading: 'Weather'
         heading_ar: 'الأحوال الجوية'
-        discussion: 'Midday work stops during the hot weeks are recorded in the daily report.'
-        discussion_ar: 'تسجل توقفات العمل وقت الظهيرة خلال أسابيع الحر في التقرير اليومي.'
+        discussion: 'The summer midday break is over. Normal site hours are back.'
+        discussion_ar: 'انتهت فترة حظر العمل وقت الظهيرة الصيفية وعادت ساعات العمل المعتادة.'
         decision: null
         decision_ar: null
   - id: 'min-006'
@@ -105,8 +105,8 @@ provisional_minutes:
     items:
       - heading: 'Superstructure progress'
         heading_ar: 'تقدم الهيكل الإنشائي'
-        discussion: 'Level 10 slab formwork is complete. The roof slab follows in two weeks.'
-        discussion_ar: 'اكتملت قوالب بلاطة الطابق 10 وتليها بلاطة السطح بعد أسبوعين.'
+        discussion: 'Level 9 slab formwork is complete. Topping out follows in about three weeks.'
+        discussion_ar: 'اكتملت قوالب بلاطة الطابق 9، ويلي ذلك اكتمال الهيكل بعد نحو ثلاثة أسابيع.'
         decision: null
         decision_ar: null
       - heading: 'Inspections'
@@ -162,16 +162,16 @@ provisional_minutes:
     items:
       - heading: 'Topping out'
         heading_ar: 'اكتمال الهيكل'
-        discussion: 'The tower frame reached the roof level two days later than the forecast allowed for.'
-        discussion_ar: 'وصل هيكل البرج إلى منسوب السطح متأخرا يومين عن المتوقع.'
-        decision: 'The milestone is recorded as achieved.'
-        decision_ar: 'يسجل الإنجاز كمتحقق.'
+        discussion: 'The roof slab, the last pour of the frame, is booked for this week, two days later than the forecast allowed for.'
+        discussion_ar: 'حُدد هذا الأسبوع لصب بلاطة السطح، وهي آخر صبة في الهيكل، متأخرة يومين عن المتوقع.'
+        decision: 'Topping out is recorded once the slab is cast.'
+        decision_ar: 'يسجل اكتمال الهيكل بعد صب البلاطة.'
       - heading: 'Roof plant'
         heading_ar: 'معدات السطح'
-        discussion: 'The selected chiller is heavier than the design load.'
-        discussion_ar: 'المبرد المختار أثقل من حمل التصميم.'
-        decision: 'A spreader plinth is designed by the structural engineer.'
-        decision_ar: 'يصمم المهندس الإنشائي قاعدة موزعة.'
+        discussion: 'The two selected chillers are heavier than the design load.'
+        discussion_ar: 'المبردان المختاران أثقل من حمل التصميم.'
+        decision: 'The structural engineer designs a spreader plinth for each.'
+        decision_ar: 'يصمم المهندس الإنشائي قاعدة موزعة لكل منهما.'
       - heading: 'Client items'
         heading_ar: 'بنود المالك'
         discussion: 'Apartment door hardware finish still needs a choice.'
@@ -220,7 +220,7 @@ provisional_minutes:
         decision_ar: null
       - heading: 'Deliveries'
         heading_ar: 'التوريدات'
-        discussion: 'Curtain wall brackets batch 1 arrived complete.'
+        discussion: 'Glazed bay brackets batch 1 arrived complete.'
         discussion_ar: 'وصلت دفعة الكتائف الأولى كاملة.'
         decision: null
         decision_ar: null
@@ -247,6 +247,12 @@ provisional_minutes:
         discussion_ar: 'اعتماد مستند الكاميرات مرتبط بمنسوب السقف.'
         decision: null
         decision_ar: null
+      - heading: 'Client choices and attendance'
+        heading_ar: 'اختيارات المالك والحضور'
+        discussion: 'The lobby floor finish and the client representative at these meetings were raised.'
+        discussion_ar: 'طرح تشطيب أرضية البهو وممثل المالك في هذه الاجتماعات.'
+        decision: null
+        decision_ar: null
   - id: 'min-013'
     meeting: 'mtg-013'
     place: 'Site meeting room'
@@ -270,6 +276,18 @@ provisional_minutes:
         discussion_ar: 'فشل عزل المناطق الرطبة في الطابق 9 ويجري إصلاحه.'
         decision: 'The area is tested again after repair.'
         decision_ar: 'يعاد اختبار المنطقة بعد الإصلاح.'
+      - heading: 'Services coordination and access'
+        heading_ar: 'تنسيق الخدمات والوصول'
+        discussion: 'Access to the fire dampers, the riser fire stopping, the ceiling plan and material stored in the level 7 corridor were raised.'
+        discussion_ar: 'طرح الوصول إلى خوامد الحريق وإيقاف الحريق في المناور ومخطط السقف والمواد المخزنة في ممر الطابق 7.'
+        decision: null
+        decision_ar: null
+      - heading: 'Client choices and visits'
+        heading_ar: 'اختيارات المالك والزيارات'
+        discussion: 'Items waiting for the client: the sample review, the long lead advance, the entrance canopy and the passes for visitors.'
+        discussion_ar: 'بنود بانتظار المالك: مراجعة العينات ودفعة المواد طويلة التوريد ومظلة المدخل وتصاريح الزوار.'
+        decision: null
+        decision_ar: null
   - id: 'min-014'
     meeting: 'mtg-014'
     place: 'Site meeting room'
@@ -293,6 +311,18 @@ provisional_minutes:
         discussion_ar: 'من المتوقع تأخر إغلاق الواجهة عشرين يوما.'
         decision: 'A recovery plan is updated by the planner.'
         decision_ar: 'يحدث المخطط خطة التعويض.'
+      - heading: 'Level 9 waterproofing'
+        heading_ar: 'عزل الطابق 9'
+        discussion: 'The repair of the wet area waterproofing is in progress.'
+        discussion_ar: 'إصلاح عزل المناطق الرطبة قيد التنفيذ.'
+        decision: null
+        decision_ar: null
+      - heading: 'Client choices and visits'
+        heading_ar: 'اختيارات المالك والزيارات'
+        discussion: 'The apartment door hardware finish and the date of the board visit are open.'
+        discussion_ar: 'تشطيب إكسسوارات أبواب الشقق وموعد زيارة مجلس الإدارة ما زالا مفتوحين.'
+        decision: null
+        decision_ar: null
 # Letters and notices between the parties. A letter is read by its sender, addressee and copied companies only. No money.
 provisional_letters:
   - id: 'ltr-001'
@@ -332,10 +362,10 @@ provisional_letters:
     sent_day: -300
     reply_due_day: null
     replied_day: null
-    subject: 'Issue of the curtain walling and ceiling specifications'
-    subject_ar: 'إصدار مواصفات الحائط الستائري والأسقف'
-    body: 'Specification sections for curtain walling and acoustic ceilings are issued for construction.'
-    body_ar: 'تصدر أقسام مواصفات الحائط الستائري والأسقف الصوتية للتنفيذ.'
+    subject: 'Issue of the windows and glazed bays and ceiling specifications'
+    subject_ar: 'إصدار مواصفات الواجهة الزجاجية والأسقف'
+    body: 'Specification sections for windows and glazed bays and acoustic ceilings are issued for construction.'
+    body_ar: 'تصدر أقسام مواصفات الواجهة الزجاجية والأسقف الصوتية للتنفيذ.'
     related: 'documents:doc-spec-084400'
   - id: 'ltr-004'
     ref: 'LTR-LH-0004'
@@ -528,10 +558,10 @@ provisional_letters:
     sent_day: -6
     reply_due_day: 8
     replied_day: null
-    subject: 'Revision of the toilet core shop drawing'
+    subject: 'Review of the toilet core shop drawing'
     subject_ar: 'مراجعة رسم تنفيذ دورة المياه'
-    body: 'Our review is under way. The accessible toilet door needs checking against the plan.'
-    body_ar: 'مراجعتنا جارية. يلزم التحقق من باب دورة مياه ذوي الإعاقة مقابل المخطط.'
+    body: 'Our review is under way. The drawing comes back with our comments.'
+    body_ar: 'مراجعتنا جارية. يعاد الرسم مع ملاحظاتنا.'
     related: 'submittals:sub-016'
   - id: 'ltr-018'
     ref: 'LTR-LH-0018'
@@ -724,7 +754,7 @@ provisional_action_follow_up:
   - id: 'afu-202'
     code: 'ACT-LH-202'
     meeting: 'mtg-014'
-    item: 0
+    item: 3
     group: 'contractor'
     owner: 'u-dina'
     checker: 'u-ibrahim'
@@ -753,6 +783,7 @@ provisional_action_follow_up:
     events:
       - {kind: 'said', by: 'u-ibrahim', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
       - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'not_done', by: 'u-ibrahim', base: 'c', plus: 0, note: 'The survey of L5 and L6 is still missing.', note_ar: 'مسح الطابقين 5 و6 لم يقدم بعد.', picture: null}
   - id: 'afu-204'
     code: 'ACT-LH-204'
     meeting: 'mtg-013'
@@ -769,11 +800,11 @@ provisional_action_follow_up:
     events:
       - {kind: 'said', by: 'u-ibrahim', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
       - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
-      - {kind: 'not_done', by: 'u-ibrahim', base: 'c', plus: 0, note: 'Not finished at the check. Quantities still missing.', note_ar: 'لم يكتمل عند الفحص وما زالت الكميات ناقصة.', picture: null}
+      - {kind: 'not_done', by: 'u-ibrahim', base: 'c', plus: 0, note: 'Only the first week of quantities was issued.', note_ar: 'لم تصدر سوى كميات الأسبوع الأول.', picture: null}
   - id: 'afu-205'
     code: 'ACT-LH-205'
     meeting: 'mtg-013'
-    item: 2
+    item: 0
     group: 'contractor'
     owner: 'u-faris'
     checker: 'u-ibrahim'
@@ -786,12 +817,12 @@ provisional_action_follow_up:
     events:
       - {kind: 'said', by: 'u-ibrahim', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
       - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
-      - {kind: 'not_done', by: 'u-ibrahim', base: 'c', plus: 0, note: 'Checked, not finished yet.', note_ar: 'تم الفحص ولم ينته بعد.', picture: null}
-      - {kind: 'flagged', by: 'u-ibrahim', base: 'c', plus: 0, note: 'Flagged: the next delivery cannot be booked without it.', note_ar: 'تم التعليم: لا يمكن حجز التوريد التالي بدونه.', picture: null}
+      - {kind: 'not_done', by: 'u-ibrahim', base: 'c', plus: 0, note: 'The lifting plan for the third delivery is not drawn yet.', note_ar: 'خطة رفع الدفعة الثالثة لم ترسم بعد.', picture: null}
+      - {kind: 'flagged', by: 'u-ibrahim', base: 'c', plus: 0, note: 'The next facade delivery cannot be booked without the plan.', note_ar: 'لا يمكن حجز توريد الواجهة التالي دون الخطة.', picture: null}
   - id: 'afu-206'
     code: 'ACT-LH-206'
     meeting: 'mtg-013'
-    item: 1
+    item: 3
     group: 'contractor'
     owner: 'u-reema'
     checker: 'u-ibrahim'
@@ -800,16 +831,16 @@ provisional_action_follow_up:
     check: 'tuesday'
     due_base: 'm'
     due_plus: 5
-    new_due_plus: 6
+    new_due_plus: 14
     events:
       - {kind: 'said', by: 'u-ibrahim', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
       - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
-      - {kind: 'not_done', by: 'u-ibrahim', base: 'c', plus: 0, note: 'Checked, not finished yet.', note_ar: 'تم الفحص ولم ينته بعد.', picture: null}
-      - {kind: 'new_date', by: 'u-ibrahim', base: 'c', plus: 0, note: 'A new date was agreed at the check.', note_ar: 'اتفق على موعد جديد عند الفحص.', picture: null}
+      - {kind: 'not_done', by: 'u-ibrahim', base: 'c', plus: 0, note: 'The access panels on L8 and L9 are not marked yet.', note_ar: 'فتحات الوصول في الطابقين 8 و9 لم تحدد بعد.', picture: null}
+      - {kind: 'new_date', by: 'u-ibrahim', base: 'c', plus: 0, note: 'New date agreed: the drawing waits for the damper schedule.', note_ar: 'اتفق على موعد جديد: الرسم بانتظار جدول الخوامد.', picture: null}
   - id: 'afu-207'
     code: 'ACT-LH-207'
     meeting: 'mtg-013'
-    item: 2
+    item: 3
     group: 'contractor'
     owner: 'u-tomas'
     checker: 'u-ibrahim'
@@ -822,7 +853,7 @@ provisional_action_follow_up:
     events:
       - {kind: 'said', by: 'u-ibrahim', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
       - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
-      - {kind: 'done', by: 'u-tomas', base: 'c', plus: 0, note: 'Done on site. The picture shows the finished work.', note_ar: 'أنجز في الموقع وتبين الصورة العمل المنتهي.', picture: 'site'}
+      - {kind: 'done', by: 'u-tomas', base: 'c', plus: -1, note: 'Corridor cleared and the material moved to the ground floor store.', note_ar: 'أخلي الممر ونقلت المواد إلى مخزن الطابق الأرضي.', picture: 'site'}
   - id: 'afu-208'
     code: 'ACT-LH-208'
     meeting: 'mtg-012'
@@ -835,12 +866,16 @@ provisional_action_follow_up:
     check: 'tuesday'
     due_base: 'm'
     due_plus: 5
-    new_due_plus: null
+    new_due_plus: 3
+    featured: true
     events:
       - {kind: 'said', by: 'u-ibrahim', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
       - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
-      - {kind: 'done', by: 'u-dina', base: 'c', plus: -1, note: 'Done on site. The picture shows the finished work.', note_ar: 'أنجز في الموقع وتبين الصورة العمل المنتهي.', picture: 'site'}
-      - {kind: 'accepted', by: 'u-ibrahim', base: 'c', plus: 0, note: 'Checked and accepted.', note_ar: 'تم الفحص والقبول.', picture: null}
+      - {kind: 'not_done', by: 'u-ibrahim', base: 'c', plus: 0, note: 'Checked on the north face: two bays still have no tag.', note_ar: 'فحصت الواجهة الشمالية: قسمان من السقالة بلا بطاقة.', picture: null}
+      - {kind: 'flagged', by: 'u-ibrahim', base: 'c', plus: 0, note: 'The two bays stay closed until they are tagged.', note_ar: 'يبقى القسمان مغلقين حتى توضع البطاقات.', picture: null}
+      - {kind: 'new_date', by: 'u-dina', base: 'c', plus: 1, note: 'Reason: the scaffold inspector was not on site. The tags go up after his inspection.', note_ar: 'السبب: لم يكن فاحص السقالات في الموقع. توضع البطاقات بعد فحصه.', picture: null}
+      - {kind: 'done', by: 'u-dina', base: 'c', plus: 3, note: 'Both bays inspected and tagged. Picture attached.', note_ar: 'فحص القسمان ووضعت البطاقتان. الصورة مرفقة.', picture: 'site'}
+      - {kind: 'accepted', by: 'u-ibrahim', base: 'c', plus: 4, note: 'Checked on the scaffold and accepted.', note_ar: 'تم الفحص على السقالة والقبول.', picture: null}
   - id: 'afu-209'
     code: 'ACT-LH-209'
     meeting: 'mtg-014'
@@ -885,10 +920,16 @@ provisional_action_follow_up:
     check: 'tuesday'
     due_base: 'm'
     due_plus: 5
-    new_due_plus: null
+    new_due_plus: 3
+    featured: true
     events:
       - {kind: 'said', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
       - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'not_done', by: 'u-nadia', base: 'c', plus: 0, note: 'The camera heights are not confirmed yet.', note_ar: 'ارتفاعات الكاميرات لم تؤكد بعد.', picture: null}
+      - {kind: 'flagged', by: 'u-nadia', base: 'c', plus: 0, note: 'The camera submittal cannot be closed without them.', note_ar: 'لا يمكن إغلاق مستند الكاميرات دونها.', picture: null}
+      - {kind: 'new_date', by: 'u-anouk', base: 'c', plus: 1, note: 'Reason: the revision of the ceiling plan was still being drawn.', note_ar: 'السبب: مراجعة مخطط السقف كانت قيد الرسم.', picture: null}
+      - {kind: 'done', by: 'u-anouk', base: 'c', plus: 3, note: 'Camera heights confirmed against the current ceiling level.', note_ar: 'أكدت ارتفاعات الكاميرات على منسوب السقف الحالي.', picture: null}
+      - {kind: 'accepted', by: 'u-nadia', base: 'c', plus: 4, note: 'Accepted. The heights are on record.', note_ar: 'مقبول. الارتفاعات مسجلة.', picture: null}
   - id: 'afu-212'
     code: 'ACT-LH-212'
     meeting: 'mtg-013'
@@ -905,7 +946,7 @@ provisional_action_follow_up:
     events:
       - {kind: 'said', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
       - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
-      - {kind: 'not_done', by: 'u-nadia', base: 'c', plus: 0, note: 'Not finished at the check. Quantities still missing.', note_ar: 'لم يكتمل عند الفحص وما زالت الكميات ناقصة.', picture: null}
+      - {kind: 'not_done', by: 'u-nadia', base: 'c', plus: 0, note: 'The inspection record holds the result but not yet the comments.', note_ar: 'سجل الفحص يتضمن النتيجة دون الملاحظات بعد.', picture: null}
   - id: 'afu-213'
     code: 'ACT-LH-213'
     meeting: 'mtg-013'
@@ -922,12 +963,12 @@ provisional_action_follow_up:
     events:
       - {kind: 'said', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
       - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
-      - {kind: 'not_done', by: 'u-nadia', base: 'c', plus: 0, note: 'Checked, not finished yet.', note_ar: 'تم الفحص ولم ينته بعد.', picture: null}
-      - {kind: 'flagged', by: 'u-nadia', base: 'c', plus: 0, note: 'Flagged: the next delivery cannot be booked without it.', note_ar: 'تم التعليم: لا يمكن حجز التوريد التالي بدونه.', picture: null}
+      - {kind: 'not_done', by: 'u-nadia', base: 'c', plus: 0, note: 'The programme is still with the planner of the lead consultant.', note_ar: 'البرنامج ما زال لدى مخطط الاستشاري الرئيسي.', picture: null}
+      - {kind: 'flagged', by: 'u-nadia', base: 'c', plus: 0, note: 'The facade contractor cannot plan next month without the comments.', note_ar: 'لا يستطيع مقاول الواجهة تخطيط الشهر القادم دون الملاحظات.', picture: null}
   - id: 'afu-214'
     code: 'ACT-LH-214'
     meeting: 'mtg-013'
-    item: 1
+    item: 3
     group: 'consultant'
     owner: 'u-anouk'
     checker: 'u-nadia'
@@ -936,16 +977,16 @@ provisional_action_follow_up:
     check: 'tuesday'
     due_base: 'm'
     due_plus: 5
-    new_due_plus: 6
+    new_due_plus: 14
     events:
       - {kind: 'said', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
       - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
-      - {kind: 'not_done', by: 'u-nadia', base: 'c', plus: 0, note: 'Checked, not finished yet.', note_ar: 'تم الفحص ولم ينته بعد.', picture: null}
-      - {kind: 'new_date', by: 'u-nadia', base: 'c', plus: 0, note: 'A new date was agreed at the check.', note_ar: 'اتفق على موعد جديد عند الفحص.', picture: null}
+      - {kind: 'not_done', by: 'u-nadia', base: 'c', plus: 0, note: 'The sketch for the riser fire stopping is not issued.', note_ar: 'رسم إيقاف الحريق في المناور لم يصدر.', picture: null}
+      - {kind: 'new_date', by: 'u-nadia', base: 'c', plus: 0, note: 'The sketch waits for the penetration sizes from the MEP contractor.', note_ar: 'الرسم بانتظار مقاسات الفتحات من مقاول الأعمال الكهروميكانيكية.', picture: null}
   - id: 'afu-215'
     code: 'ACT-LH-215'
     meeting: 'mtg-013'
-    item: 1
+    item: 3
     group: 'consultant'
     owner: 'u-yusuf'
     checker: 'u-nadia'
@@ -958,7 +999,7 @@ provisional_action_follow_up:
     events:
       - {kind: 'said', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
       - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
-      - {kind: 'done', by: 'u-yusuf', base: 'c', plus: 0, note: 'Done on site. The picture shows the finished work.', note_ar: 'أنجز في الموقع وتبين الصورة العمل المنتهي.', picture: 'site'}
+      - {kind: 'done', by: 'u-yusuf', base: 'c', plus: -1, note: 'Revised ceiling plan issued to both contractors.', note_ar: 'صدر مخطط السقف المعدل إلى المقاولين.', picture: null}
   - id: 'afu-216'
     code: 'ACT-LH-216'
     meeting: 'mtg-012'
@@ -975,12 +1016,12 @@ provisional_action_follow_up:
     events:
       - {kind: 'said', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
       - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
-      - {kind: 'done', by: 'u-ibrahim', base: 'c', plus: -1, note: 'Done on site. The picture shows the finished work.', note_ar: 'أنجز في الموقع وتبين الصورة العمل المنتهي.', picture: 'site'}
-      - {kind: 'accepted', by: 'u-nadia', base: 'c', plus: 0, note: 'Checked and accepted.', note_ar: 'تم الفحص والقبول.', picture: null}
+      - {kind: 'done', by: 'u-ibrahim', base: 'c', plus: -1, note: 'Walk completed and two observations raised with the contractor.', note_ar: 'تمت الجولة وسجلت ملاحظتان للمقاول.', picture: null}
+      - {kind: 'accepted', by: 'u-nadia', base: 'c', plus: 0, note: 'The observations are on record.', note_ar: 'الملاحظات مسجلة.', picture: null}
   - id: 'afu-217'
     code: 'ACT-LH-217'
     meeting: 'mtg-014'
-    item: 2
+    item: 4
     group: 'client'
     owner: 'u-nadia'
     checker: 'u-anouk'
@@ -996,7 +1037,7 @@ provisional_action_follow_up:
   - id: 'afu-218'
     code: 'ACT-LH-218'
     meeting: 'mtg-014'
-    item: 2
+    item: 4
     group: 'client'
     owner: 'u-nadia'
     checker: 'u-anouk'
@@ -1012,7 +1053,7 @@ provisional_action_follow_up:
   - id: 'afu-219'
     code: 'ACT-LH-219'
     meeting: 'mtg-012'
-    item: 2
+    item: 3
     group: 'client'
     owner: 'u-sami'
     checker: 'u-anouk'
@@ -1025,10 +1066,11 @@ provisional_action_follow_up:
     events:
       - {kind: 'said', by: 'u-ibrahim', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
       - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'not_done', by: 'u-anouk', base: 'c', plus: 0, note: 'No decision on the stone yet.', note_ar: 'لا قرار بشأن الحجر بعد.', picture: null}
   - id: 'afu-220'
     code: 'ACT-LH-220'
     meeting: 'mtg-013'
-    item: 1
+    item: 4
     group: 'client'
     owner: 'u-nadia'
     checker: 'u-anouk'
@@ -1041,11 +1083,11 @@ provisional_action_follow_up:
     events:
       - {kind: 'said', by: 'u-ibrahim', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
       - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
-      - {kind: 'not_done', by: 'u-anouk', base: 'c', plus: 0, note: 'Not finished at the check. Quantities still missing.', note_ar: 'لم يكتمل عند الفحص وما زالت الكميات ناقصة.', picture: null}
+      - {kind: 'not_done', by: 'u-anouk', base: 'c', plus: 0, note: 'The names of those attending are not confirmed yet.', note_ar: 'أسماء الحاضرين لم تؤكد بعد.', picture: null}
   - id: 'afu-221'
     code: 'ACT-LH-221'
     meeting: 'mtg-013'
-    item: 0
+    item: 4
     group: 'client'
     owner: 'u-sami'
     checker: 'u-anouk'
@@ -1058,12 +1100,12 @@ provisional_action_follow_up:
     events:
       - {kind: 'said', by: 'u-ibrahim', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
       - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
-      - {kind: 'not_done', by: 'u-anouk', base: 'c', plus: 0, note: 'Checked, not finished yet.', note_ar: 'تم الفحص ولم ينته بعد.', picture: null}
-      - {kind: 'flagged', by: 'u-anouk', base: 'c', plus: 0, note: 'Flagged: the next delivery cannot be booked without it.', note_ar: 'تم التعليم: لا يمكن حجز التوريد التالي بدونه.', picture: null}
+      - {kind: 'not_done', by: 'u-anouk', base: 'c', plus: 0, note: 'The advance is still with the finance department.', note_ar: 'الدفعة المقدمة ما زالت لدى الإدارة المالية.', picture: null}
+      - {kind: 'flagged', by: 'u-anouk', base: 'c', plus: 0, note: 'The supplier holds the long lead order until it is paid.', note_ar: 'يعلق المورد طلب المواد طويلة التوريد حتى السداد.', picture: null}
   - id: 'afu-222'
     code: 'ACT-LH-222'
     meeting: 'mtg-013'
-    item: 2
+    item: 4
     group: 'client'
     owner: 'u-nadia'
     checker: 'u-anouk'
@@ -1072,16 +1114,16 @@ provisional_action_follow_up:
     check: 'tuesday'
     due_base: 'm'
     due_plus: 5
-    new_due_plus: 6
+    new_due_plus: 14
     events:
       - {kind: 'said', by: 'u-ibrahim', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
       - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
-      - {kind: 'not_done', by: 'u-anouk', base: 'c', plus: 0, note: 'Checked, not finished yet.', note_ar: 'تم الفحص ولم ينته بعد.', picture: null}
-      - {kind: 'new_date', by: 'u-anouk', base: 'c', plus: 0, note: 'A new date was agreed at the check.', note_ar: 'اتفق على موعد جديد عند الفحص.', picture: null}
+      - {kind: 'not_done', by: 'u-anouk', base: 'c', plus: 0, note: 'Both canopy options are still under review.', note_ar: 'خيارا المظلة ما زالا قيد المراجعة.', picture: null}
+      - {kind: 'new_date', by: 'u-anouk', base: 'c', plus: 0, note: 'The comment waits for the project director.', note_ar: 'الرأي بانتظار مدير المشروع.', picture: null}
   - id: 'afu-223'
     code: 'ACT-LH-223'
     meeting: 'mtg-013'
-    item: 0
+    item: 4
     group: 'client'
     owner: 'u-nadia'
     checker: 'u-anouk'
@@ -1094,11 +1136,11 @@ provisional_action_follow_up:
     events:
       - {kind: 'said', by: 'u-ibrahim', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
       - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
-      - {kind: 'done', by: 'u-nadia', base: 'c', plus: 0, note: 'Done on site. The picture shows the finished work.', note_ar: 'أنجز في الموقع وتبين الصورة العمل المنتهي.', picture: 'site'}
+      - {kind: 'done', by: 'u-nadia', base: 'c', plus: -1, note: 'List of visitors sent to the site office.', note_ar: 'أرسلت قائمة الزوار إلى مكتب الموقع.', picture: null}
   - id: 'afu-224'
     code: 'ACT-LH-224'
     meeting: 'mtg-012'
-    item: 0
+    item: 3
     group: 'client'
     owner: 'u-sami'
     checker: 'u-anouk'
@@ -1111,8 +1153,8 @@ provisional_action_follow_up:
     events:
       - {kind: 'said', by: 'u-ibrahim', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
       - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
-      - {kind: 'done', by: 'u-sami', base: 'c', plus: -1, note: 'Done on site. The picture shows the finished work.', note_ar: 'أنجز في الموقع وتبين الصورة العمل المنتهي.', picture: 'site'}
-      - {kind: 'accepted', by: 'u-anouk', base: 'c', plus: 0, note: 'Checked and accepted.', note_ar: 'تم الفحص والقبول.', picture: null}
+      - {kind: 'done', by: 'u-sami', base: 'c', plus: -1, note: 'Representative named for the weekly meeting.', note_ar: 'تمت تسمية ممثل للاجتماع الأسبوعي.', picture: null}
+      - {kind: 'accepted', by: 'u-anouk', base: 'c', plus: 0, note: 'Noted in the next attendance list.', note_ar: 'أدرج في قائمة الحضور التالية.', picture: null}
 # What a main contractor sent by email to a subcontractor without an account: a record of the past. The contact
 # is for the sending company only.
 provisional_subcontractor_sends:
@@ -1124,6 +1166,7 @@ provisional_subcontractor_sends:
     contact_email: 'facade@glasswing.example.com'
     submittal: 'sub-008'
     answer_code: 'B'
+    answered_day: -19
     day: -18
     time: '10:13'
     work: 'Facade brackets and fixings'
@@ -1137,6 +1180,7 @@ provisional_subcontractor_sends:
     contact_email: 'projects@meadowlark.example.com'
     submittal: 'sub-006'
     answer_code: 'A'
+    answered_day: -13
     day: -12
     time: '11:26'
     work: 'Decoration of the apartments: doors and hardware'
@@ -1150,6 +1194,7 @@ provisional_subcontractor_sends:
     contact_email: 'site@sentinel.example.com'
     submittal: 'sub-007'
     answer_code: 'B'
+    answered_day: -12
     day: -11
     time: '12:39'
     work: 'CCTV cameras and recorder'
@@ -1163,6 +1208,7 @@ provisional_subcontractor_sends:
     contact_email: 'works@tidemark.example.com'
     submittal: 'sub-011'
     answer_code: 'D'
+    answered_day: -38
     day: -37
     time: '13:52'
     work: 'Waterproofing of wet areas'
@@ -1174,12 +1220,13 @@ provisional_subcontractor_sends:
     subcontractor_company: 'dom-meadowlark-ceilings'
     contact_name: 'Lina Haddou'
     contact_email: 'projects@meadowlark.example.com'
-    submittal: 'sub-009'
+    submittal: 'sub-013'
     answer_code: 'A'
+    answered_day: -10
     day: -9
     time: '14:05'
-    work: 'Sound insulation and lobby lining'
-    work_ar: 'عزل الصوت وتكسية الردهة'
+    work: 'Supply and fixing of apartment door frames'
+    work_ar: 'توريد وتركيب حلوق أبواب الشقق'
     attachments: ['stamped_drawing', 'review_sheet']
   - id: 'sms-006'
     from_company: 'mep-palmcool'
@@ -1189,8 +1236,17 @@ provisional_subcontractor_sends:
     contact_email: 'projects@quillon.example.com'
     submittal: 'sub-014'
     answer_code: 'A'
+    answered_day: -10
     day: -9
     time: '15:18'
     work: 'Chilled water pipework'
     work_ar: 'أنابيب المياه المبردة'
     attachments: ['stamped_drawing', 'review_sheet']
+# The authority requirements of the handover meter that are not met yet (18-provisional-handover.yaml counts them).
+provisional_authority_missing:
+  - name: 'Civil defence completion certificate'
+    name_ar: 'شهادة إنجاز الدفاع المدني'
+  - name: 'Lift conformity certificate, both passenger lifts'
+    name_ar: 'شهادة مطابقة المصعدين'
+  - name: 'Building completion certificate'
+    name_ar: 'شهادة إنجاز البناء'

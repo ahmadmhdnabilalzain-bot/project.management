@@ -2,12 +2,12 @@
   {
     "companyId": "dev-cedar-plateau",
     "type": "O-TRADE",
-    "day": -6
+    "day": 212
   },
   {
     "companyId": "dev-cedar-plateau",
     "type": "O-VAT",
-    "day": 86
+    "number": "999-VAT-002"
   },
   {
     "companyId": "pmc-northgate",
@@ -17,7 +17,7 @@
   {
     "companyId": "pmc-northgate",
     "type": "O-VAT",
-    "day": -57
+    "number": "999-VAT-004"
   },
   {
     "companyId": "pmc-northgate",
@@ -32,7 +32,7 @@
   {
     "companyId": "qs-brasswell",
     "type": "O-VAT",
-    "day": 3
+    "number": "999-VAT-007"
   },
   {
     "companyId": "qs-brasswell",
@@ -47,7 +47,7 @@
   {
     "companyId": "lead-alder-finch",
     "type": "O-VAT",
-    "day": 3
+    "number": "999-VAT-010"
   },
   {
     "companyId": "lead-alder-finch",
@@ -62,7 +62,7 @@
   {
     "companyId": "struct-ridgeline",
     "type": "O-VAT",
-    "day": 3
+    "number": "999-VAT-013"
   },
   {
     "companyId": "struct-ridgeline",
@@ -77,7 +77,7 @@
   {
     "companyId": "sup-keystone",
     "type": "O-VAT",
-    "day": 60
+    "number": "999-VAT-016"
   },
   {
     "companyId": "sup-keystone",
@@ -92,7 +92,7 @@
   {
     "companyId": "gc-ironbark",
     "type": "O-VAT",
-    "day": 183
+    "number": "999-VAT-019"
   },
   {
     "companyId": "gc-ironbark",
@@ -102,7 +102,8 @@
   {
     "companyId": "gc-ironbark",
     "type": "O-INS-WORKER",
-    "day": 265
+    "day": -15,
+    "renewalAskedDay": -18
   },
   {
     "companyId": "gc-ironbark",
@@ -127,7 +128,7 @@
   {
     "companyId": "nsc-sentinel-vision",
     "type": "O-VAT",
-    "day": 12
+    "number": "999-VAT-026"
   },
   {
     "companyId": "nsc-sentinel-vision",
@@ -147,7 +148,7 @@
   {
     "companyId": "dom-meadowlark-ceilings",
     "type": "O-VAT",
-    "day": -19
+    "number": "999-VAT-030"
   },
   {
     "companyId": "dom-meadowlark-ceilings",
@@ -167,7 +168,7 @@
   {
     "companyId": "mep-palmcool",
     "type": "O-VAT",
-    "day": 198
+    "number": "999-VAT-034"
   },
   {
     "companyId": "mep-palmcool",
@@ -202,7 +203,7 @@
   {
     "companyId": "mepc-cobalt-grove",
     "type": "O-VAT",
-    "day": 185
+    "number": "999-VAT-041"
   },
   {
     "companyId": "mepc-cobalt-grove",
@@ -217,7 +218,7 @@
   {
     "companyId": "dom-emberline-fire",
     "type": "O-VAT",
-    "day": 308
+    "number": "999-VAT-044"
   },
   {
     "companyId": "dom-emberline-fire",
@@ -242,7 +243,7 @@
   {
     "companyId": "dom-quillon-hvac",
     "type": "O-VAT",
-    "day": 3
+    "number": "999-VAT-049"
   },
   {
     "companyId": "dom-quillon-hvac",
@@ -262,7 +263,7 @@
   {
     "companyId": "dom-bluewren-plumbing",
     "type": "O-VAT",
-    "day": 77
+    "number": "999-VAT-053"
   },
   {
     "companyId": "dom-bluewren-plumbing",
@@ -282,7 +283,7 @@
   {
     "companyId": "dom-amberfield-boards",
     "type": "O-VAT",
-    "day": 241
+    "number": "999-VAT-057"
   },
   {
     "companyId": "dom-amberfield-boards",
@@ -302,7 +303,7 @@
   {
     "companyId": "nsc-skyhollow-lifts",
     "type": "O-VAT",
-    "day": 105
+    "number": "999-VAT-061"
   },
   {
     "companyId": "nsc-skyhollow-lifts",
@@ -322,7 +323,7 @@
   {
     "companyId": "dom-glasswing-facade",
     "type": "O-VAT",
-    "day": 12
+    "number": "999-VAT-065"
   },
   {
     "companyId": "dom-glasswing-facade",
@@ -342,7 +343,7 @@
   {
     "companyId": "dom-tidemark-wp",
     "type": "O-VAT",
-    "day": 133
+    "number": "999-VAT-069"
   },
   {
     "companyId": "dom-tidemark-wp",

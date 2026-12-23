@@ -1,7 +1,7 @@
 import { Figures, Register, ShowcaseHeader, StatusPill } from '../ui';
 import type { StockLine } from './model';
 import { MaterialName } from './parts';
-import { COVER_WARNING_DAYS, daysOfCover, seesRecordsOf } from './rules';
+import { COVER_WARNING_DAYS, daysOfCover, receivedOf, seesRecordsOf } from './rules';
 import { useMaterials } from './use-materials';
 
 const runsOut = (line: StockLine) => {
@@ -13,7 +13,7 @@ const stateOf = (line: StockLine) => (runsOut(line) ? 'soon' : isBelow(line) ? '
 
 export function StockPage() {
   const records = useMaterials();
-  const { t, viewer, stock, materials, nameOf, nameIn, format } = records;
+  const { t, viewer, stock, deliveries, materials, nameOf, nameIn, format, unit, place } = records;
   if (!viewer) return null;
   const rows = stock
     .filter((line) => seesRecordsOf(line.holder_company, viewer))
@@ -22,8 +22,8 @@ export function StockPage() {
     const material = materials.find((m) => m.id === id);
     return material ? nameIn(material) : '';
   };
-  const amount = (value: number, unit: string) => (
-    <bdi className="whitespace-nowrap">{`${format.number(value)} ${unit}`}</bdi>
+  const amount = (value: number, of: string) => (
+    <bdi className="whitespace-nowrap">{`${format.number(value)} ${unit(of)}`}</bdi>
   );
   return (
     <div className="flex flex-col gap-4">
@@ -62,6 +62,27 @@ export function StockPage() {
             ),
             sortBy: (s) => nameOfMaterial(s.material),
           },
+          // The state and the days of cover first: a tablet shows them without scrolling.
+          {
+            key: 'state',
+            header: t('field.status'),
+            cell: (s) => (
+              <div className="flex flex-col items-start gap-1">
+                {runsOut(s) && <StatusPill tone="danger">{t('stock.soon')}</StatusPill>}
+                {isBelow(s) && <StatusPill tone="warning">{t('stock.below')}</StatusPill>}
+                {stateOf(s) === 'ok' && <StatusPill tone="success">{t('stock.ok')}</StatusPill>}
+              </div>
+            ),
+          },
+          {
+            key: 'cover',
+            header: t('field.cover'),
+            cell: (s) => {
+              const days = daysOfCover(s);
+              return days === undefined ? t('stock.noUse') : t('stock.days', { count: days });
+            },
+            sortBy: (s) => daysOfCover(s) ?? Number.MAX_SAFE_INTEGER,
+          },
           {
             key: 'on',
             header: t('field.onHand'),
@@ -75,31 +96,27 @@ export function StockPage() {
             cell: (s) => amount(s.minimum, s.unit),
           },
           {
-            key: 'cover',
-            header: t('field.cover'),
-            cell: (s) => {
-              const days = daysOfCover(s);
-              return days === undefined ? t('stock.noUse') : t('stock.days', { count: days });
-            },
-            sortBy: (s) => daysOfCover(s) ?? Number.MAX_SAFE_INTEGER,
+            key: 'received',
+            header: t('field.received'),
+            align: 'end',
+            cell: (s) => amount(receivedOf(s.material, deliveries), s.unit),
           },
           {
-            key: 'state',
-            header: t('field.status'),
+            key: 'issued',
+            header: t('field.issued'),
+            align: 'end',
+            cell: (s) => amount(receivedOf(s.material, deliveries) - s.on_hand, s.unit),
+          },
+          {
+            key: 'place',
+            header: t('field.place'),
             cell: (s) => (
-              <div className="flex flex-col items-start gap-1">
-                {runsOut(s) && <StatusPill tone="danger">{t('stock.soon')}</StatusPill>}
-                {isBelow(s) && <StatusPill tone="warning">{t('stock.below')}</StatusPill>}
-                {stateOf(s) === 'ok' && <StatusPill tone="success">{t('stock.ok')}</StatusPill>}
+              <div className="flex flex-col gap-0.5">
+                <bdi>{place(s.storage_place)}</bdi>
+                <bdi className="text-xs text-text-muted">{nameOf(s.holder_company)}</bdi>
               </div>
             ),
           },
-          {
-            key: 'holder',
-            header: t('field.holder'),
-            cell: (s) => <bdi>{nameOf(s.holder_company)}</bdi>,
-          },
-          { key: 'place', header: t('field.place'), cell: (s) => <bdi>{s.storage_place}</bdi> },
         ]}
       />
     </div>

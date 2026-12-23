@@ -19,14 +19,17 @@
     "structure": "Structure",
     "facade_roof": "Façade and roof",
     "services": "Building services",
-    "fire": "Fire protection"
+    "fire": "Fire protection",
+    "doors": "Doors and ironmongery"
   },
   "status": {
     "approved": "Approved",
     "approved_with_comments": "Approved with comments",
     "in_review": "In review",
+    "returned": "Returned, incomplete",
+    "revise": "Revise and resubmit",
     "rejected": "Rejected",
-    "superseded": "Replaced"
+    "to_be_submitted": "To be submitted"
   },
   "inspection": {
     "accepted": "Accepted",
@@ -67,10 +70,8 @@
     "round": "revision {{round}}",
     "submitted": "Submitted",
     "decided": "Decided",
-    "decidedBy": "Decided by",
     "note": "Comment",
     "status": "Status",
-    "noteNo": "Delivery note",
     "due": "Due",
     "received": "Received",
     "ordered": "Ordered",
@@ -78,16 +79,15 @@
     "refused": "Refused",
     "inspection": "Inspection",
     "place": "Stored at",
-    "buyer": "Bought by",
     "price": "Unit price (AED)",
     "onHand": "On hand",
     "minimum": "Minimum",
     "cover": "Lasts",
-    "holder": "Held by",
     "item": "Item",
     "quantity": "Quantity",
     "needed": "Needed on site",
-    "delay": "Delay"
+    "delay": "Delay",
+    "issued": "Issued"
   },
   "sample": {
     "properties": "Properties",
@@ -102,7 +102,6 @@
     "noChecks": "Not yet checked on site.",
     "deliveries": "Deliveries",
     "noDeliveries": "No delivery yet.",
-    "replacedBy": "Replaced by {{name}}",
     "passed": "Passed",
     "lab": "Laboratory"
   },
@@ -188,6 +187,27 @@
     "Water absorption": "Water absorption",
     "Ways": "Ways",
     "Wear layer": "Wear layer",
-    "Width": "Width"
+    "Width": "Width",
+    "Shelf life": "Shelf life",
+    "Storage": "Storage"
+  },
+  "unit": {
+    "m2": "m²",
+    "m3": "m³",
+    "m": "m",
+    "l": "litres",
+    "t": "t",
+    "nos": "nos",
+    "bag": "bags",
+    "set": "sets"
+  },
+  "place": {
+    "Basement B1 store": "Basement B1 store",
+    "Level 2 store": "Level 2 store",
+    "Laydown yard A": "Laydown yard A",
+    "Laydown yard B": "Laydown yard B",
+    "Container C2": "Container C2",
+    "Container C3": "Container C3",
+    "Container C4": "Container C4"
   }
 }

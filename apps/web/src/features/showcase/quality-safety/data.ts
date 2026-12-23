@@ -8,7 +8,7 @@ import emergency from 'demo-seed:13-provisional-emergency.yaml';
 import quality from 'demo-seed:22-provisional-quality.yaml';
 import safety from 'demo-seed:28-provisional-safety.yaml';
 import { useMemo } from 'react';
-import { useSeed } from '../seed';
+import { uaeToday, useSeed } from '../seed';
 import {
   parseContracts,
   parseDocuments,
@@ -20,25 +20,38 @@ import {
   parseSafety,
 } from './records';
 import type { Inspection } from './types';
+import {
+  inspectionsOnWorkingDays,
+  qualityOnWorkingDays,
+  safetyOnWorkingDays,
+} from './working-days';
 
 export function useQuality() {
   const file = useSeed(quality, parseQuality);
   const nine = useSeed(operations, parseOperations);
   return useMemo(() => {
-    const existing = new Map(file.register.existing.map((each) => [each.inspection, each]));
+    const today = uaeToday();
+    const moved = qualityOnWorkingDays(file, today);
+    const existing = new Map(moved.register.existing.map((each) => [each.inspection, each]));
     const earlier = nine.flatMap((inspection): Inspection[] => {
       const detail = existing.get(inspection.id);
       const kind = inspection.id.startsWith('mir-') ? 'material' : 'work';
       return detail ? [{ ...detail, ...inspection, kind }] : [];
     });
-    const inspections = [...earlier, ...file.register.inspections].sort(
-      (a, b) => (b.scheduled_day ?? b.requested_day) - (a.scheduled_day ?? a.requested_day),
-    );
-    return { ...file.register, ncrs: file.ncrs, ncr_costs: file.ncr_costs, inspections };
+    const inspections = inspectionsOnWorkingDays(
+      [...earlier, ...moved.register.inspections],
+      today,
+    ).sort((a, b) => (b.scheduled_day ?? b.requested_day) - (a.scheduled_day ?? a.requested_day));
+    const ncrs = [...moved.ncrs].sort((a, b) => b.ref.localeCompare(a.ref));
+    return { ...moved.register, ncrs, ncr_costs: moved.ncr_costs, inspections };
   }, [file, nine]);
 }
 
-export const useSafety = () => useSeed(safety, parseSafety);
+export function useSafety() {
+  const file = useSeed(safety, parseSafety);
+  return useMemo(() => safetyOnWorkingDays(file, uaeToday()), [file]);
+}
+
 export const useEmergency = () => useSeed(emergency, parseEmergency);
 export const useContracts = () => useSeed(money, parseContracts);
 

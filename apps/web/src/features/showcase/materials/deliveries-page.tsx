@@ -1,6 +1,8 @@
 import {
   type BadgeTone,
   Figures,
+  LinkedRecords,
+  RecordLink,
   Register,
   type RegisterColumn,
   ShowcaseHeader,
@@ -28,39 +30,59 @@ export function DeliveryRegister({
   readonly rows: readonly Delivery[];
   readonly records: Records;
 }) {
-  const { t, viewer, nameOf, date, format, materials, nameIn } = records;
-  const quantity = (value: number | null, unit: string) =>
-    value === null ? '–' : `${format.number(value)} ${unit}`;
+  const { t, viewer, nameOf, date, format, materials, nameIn, pick, unit, place } = records;
+  const quantity = (value: number | null, of: string) =>
+    value === null ? '–' : `${format.number(value)} ${unit(of)}`;
   const nameOfMaterial = (id: string) => {
     const material = materials.find((m) => m.id === id);
     return material ? nameIn(material) : '';
   };
+  // Due date and inspection come first, so that a tablet shows them without scrolling.
   const columns: RegisterColumn<Delivery>[] = [
     {
       key: 'material',
       header: t('field.material'),
       cell: (d) => (
-        <div className="min-w-48">
+        <div className="flex min-w-40 flex-col gap-0.5">
           <MaterialName id={d.material} records={records} />
+          <bdi className="text-xs text-text-muted">{nameOf(d.supplier_company)}</bdi>
+          {d.delivery_note_no !== null && (
+            <bdi dir="ltr" className="text-xs text-text-muted">
+              {d.delivery_note_no}
+            </bdi>
+          )}
         </div>
       ),
       sortBy: (d) => nameOfMaterial(d.material),
-    },
-    {
-      key: 'note',
-      header: t('field.noteNo'),
-      cell: (d) => <bdi className="whitespace-nowrap">{d.delivery_note_no ?? '–'}</bdi>,
-    },
-    {
-      key: 'supplier',
-      header: t('field.supplier'),
-      cell: (d) => <bdi className="block min-w-40">{nameOf(d.supplier_company)}</bdi>,
     },
     {
       key: 'due',
       header: t('field.due'),
       cell: (d) => <span className="whitespace-nowrap">{date(d.due_date)}</span>,
       sortBy: (d) => d.due_date,
+    },
+    {
+      key: 'inspection',
+      header: t('field.inspection'),
+      cell: (d) => (
+        <div className="flex flex-col items-start gap-1">
+          <StatusPill tone={STATE_TONE[deliveryState(d)]}>
+            {t(`inspection.${deliveryState(d)}`)}
+          </StatusPill>
+          {d.inspection_record !== null && (
+            <span className="text-xs">
+              <RecordLink to={`quality-safety/material-inspections/${d.inspection_record}`}>
+                <bdi dir="ltr">{d.inspection_no}</bdi>
+              </RecordLink>
+            </span>
+          )}
+          {d.remark !== null && (
+            <bdi className="min-w-36 max-w-56 text-xs">
+              {pick(d.remark, d.remark_ar ?? d.remark)}
+            </bdi>
+          )}
+        </div>
+      ),
     },
     {
       key: 'ordered',
@@ -72,35 +94,22 @@ export function DeliveryRegister({
       key: 'delivered',
       header: t('field.delivered'),
       align: 'end',
-      cell: (d) => <bdi className="whitespace-nowrap">{quantity(d.delivered_qty, d.unit)}</bdi>,
-    },
-    {
-      key: 'refused',
-      header: t('field.refused'),
-      align: 'end',
-      cell: (d) =>
-        d.refused_qty > 0 ? (
-          <bdi className="whitespace-nowrap">{quantity(d.refused_qty, d.unit)}</bdi>
-        ) : (
-          '–'
-        ),
-    },
-    {
-      key: 'inspection',
-      header: t('field.inspection'),
       cell: (d) => (
-        <div className="flex flex-col items-start gap-1">
-          <StatusPill tone={STATE_TONE[deliveryState(d)]}>
-            {t(`inspection.${deliveryState(d)}`)}
-          </StatusPill>
-          {d.inspection_no !== null && (
-            <bdi className="text-xs text-text-muted">{d.inspection_no}</bdi>
+        <div className="whitespace-nowrap">
+          <bdi>{quantity(d.delivered_qty, d.unit)}</bdi>
+          {d.refused_qty > 0 && (
+            <p className="text-xs text-text-muted">
+              {t('field.refused')}: <bdi>{quantity(d.refused_qty, d.unit)}</bdi>
+            </p>
           )}
-          {d.remark !== null && <bdi className="min-w-40 text-xs">{d.remark}</bdi>}
         </div>
       ),
     },
-    { key: 'place', header: t('field.place'), cell: (d) => <bdi>{d.storage_place ?? '–'}</bdi> },
+    {
+      key: 'place',
+      header: t('field.place'),
+      cell: (d) => <bdi>{d.storage_place === null ? '–' : place(d.storage_place)}</bdi>,
+    },
   ];
   // The column is there only for a company that bought something in this list.
   if (viewer && rows.some((row) => priceFor(row, viewer) !== undefined)) {
@@ -162,6 +171,7 @@ export function DeliveriesPage() {
         ]}
       />
       <DeliveryRegister rows={rows} records={records} />
+      <LinkedRecords refId="materials/deliveries" />
     </div>
   );
 }

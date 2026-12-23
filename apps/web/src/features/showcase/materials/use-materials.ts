@@ -1,13 +1,21 @@
 /** The records, the viewer's words and the names of companies and people, for every page. */
 import materialsFile from './data/materials.yaml';
 import deliveriesFile from './data/deliveries.yaml';
+import documents from 'demo-seed:03-documents-submittals-rfis.yaml';
 import parties from 'demo-seed:02-parties.yaml';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { useFormatters } from '../../../i18n/use-formatters';
 import { asDate, useSeed } from '../seed';
 import { useViewer } from '../viewer';
-import { deliveriesFileSchema, materialsFileSchema } from './model';
+import {
+  deliveriesFileSchema,
+  type Material,
+  materialsFileSchema,
+  submittalsFileSchema,
+} from './model';
+import { statusOf, workingDay } from './rules';
 
 const named = z.array(z.object({ id: z.string(), name: z.string() }));
 const names = new Map(
@@ -18,24 +26,56 @@ const names = new Map(
 
 const parseMaterials = (value: unknown) => materialsFileSchema.parse(value);
 const parseDeliveries = (value: unknown) => deliveriesFileSchema.parse(value);
+const parseSubmittals = (value: unknown) =>
+  new Map(submittalsFileSchema.parse(value).submittals.map((s) => [s.id, s]));
 
 export function useWords() {
   const { t, i18n } = useTranslation('showcase-materials');
   const format = useFormatters();
+  const isArabic = i18n.resolvedLanguage === 'ar';
+  /** The text in the reader's language. */
+  const pick = (en: string, ar: string) => (isArabic ? ar : en);
   return {
     t,
     format,
+    pick,
     nameOf: (id: string) => names.get(id) ?? id,
     nameIn: (record: { readonly name: string; readonly name_ar: string }) =>
-      i18n.resolvedLanguage === 'ar' ? record.name_ar : record.name,
+      pick(record.name, record.name_ar),
     date: (day: string) => format.date(asDate(day)),
+    unit: (unit: string) => t(`unit.${unit}` as 'unit.m2', { defaultValue: unit }),
+    place: (name: string) => t(`place.${name}` as 'place.Container C2', { defaultValue: name }),
   };
 }
 
 export function useMaterials() {
+  const file = useSeed(materialsFile, parseMaterials);
+  const submittals = useSeed(documents, parseSubmittals);
+  const materials = useMemo(
+    () =>
+      file.materials.map((material): Material => {
+        const record = material.submittal === null ? undefined : submittals.get(material.submittal);
+        if (material.submittal !== null && record === undefined) {
+          throw new Error(`Material ${material.id} names no submittal of file 03.`);
+        }
+        return { ...material, record, status: statusOf(record) };
+      }),
+    [file, submittals],
+  );
+  const supplies = useSeed(deliveriesFile, parseDeliveries);
+  const deliveries = useMemo(
+    () =>
+      supplies.deliveries.map((d) => ({
+        ...d,
+        due_date: workingDay(d.due_date, d.due_day < 0),
+      })),
+    [supplies],
+  );
   return {
-    ...useSeed(materialsFile, parseMaterials),
-    ...useSeed(deliveriesFile, parseDeliveries),
+    checks: file.checks,
+    materials,
+    ...supplies,
+    deliveries,
     viewer: useViewer(),
     ...useWords(),
   };

@@ -45,6 +45,7 @@ const WORD_UNITS_AR: Readonly<Record<string, string>> = {
   cycles: 'دورة',
   zones: 'منطقة',
   grade: 'درجة',
+  units: 'وحدات',
 };
 
 export function useWords() {
@@ -117,3 +118,6 @@ export function useWords() {
     pick: (en: string, ar: string) => (language === 'ar' ? ar : en),
   };
 }
+
+/** Below this width the tables put their second facts under the first, so that none is cut off. */
+export const NARROW_QUERY = '(max-width: 1179px)';

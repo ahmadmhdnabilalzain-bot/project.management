@@ -96,7 +96,7 @@ export function Calendar({ inspections }: { readonly inspections: readonly Inspe
                         .filter((each) => each.scheduled_date === date)
                         .map((each) => (
                           <li key={each.id} className="leading-tight">
-                            <RecordLink to={`authority/inspections/${each.id}`}>
+                            <RecordLink to={`authority/inspections/${each.id}`} isWrapping>
                               {title(each)}
                             </RecordLink>
                             <span className="block text-text-muted">

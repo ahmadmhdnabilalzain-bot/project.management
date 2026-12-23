@@ -2,6 +2,8 @@
 import { EmptyState } from '../../../components/ui/empty-state';
 import { Skeleton } from '../../../components/ui/skeleton';
 import { Figures, RecordLink, Register, ShowcaseHeader, StatusPill } from '../ui';
+import { uaeToday } from '../seed';
+import { isWorkingDay } from './calendar';
 import { attendanceOn } from './model';
 import { Section } from './parts';
 import { usePeople } from './use-people';
@@ -40,7 +42,12 @@ export function AttendancePage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <ShowcaseHeader title={t('attendance.title')} description={t('attendance.about')} />
+      <ShowcaseHeader
+        title={t('attendance.title')}
+        description={t(
+          isWorkingDay(uaeToday(), 'site') ? 'attendance.about' : 'attendance.aboutOffDay',
+        )}
+      />
       <Figures
         tiles={(['present', 'late', 'absent', 'blocked'] as const).map((key) => ({
           label: t(`attendance.${key}`),

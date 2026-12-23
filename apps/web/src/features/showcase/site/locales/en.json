@@ -129,7 +129,8 @@
     "status_submitted": "Submitted, waiting for review",
     "status_approved": "Approved",
     "status_returned": "Returned",
-    "separator": ", "
+    "separator": ", ",
+    "status_drafting": "Being written"
   },
   "report": {
     "title": "Daily site report {{number}}",
@@ -160,7 +161,9 @@
     "none": "Nothing recorded",
     "previous": "Previous report",
     "next": "Next report",
-    "print": "Print this report"
+    "print": "Print this report",
+    "materials": "Materials of the day’s work",
+    "materialsNote": "Library pictures of the materials, not taken on this site"
   },
   "cause": {
     "weather": "Weather",
@@ -198,8 +201,6 @@
     "events": "Events",
     "effect": "Effect on the work",
     "noEffect": "None",
-    "hotDays": "Days of 44 °C or more",
-    "stormDays": "Sandstorm days",
     "hoursLost": "Hours lost to weather",
     "chart": "Highest temperature each day, in °C",
     "temperature": "Temperature, °C",
@@ -211,7 +212,11 @@
     "fog": "Fog",
     "thunderstorm": "Thunderstorm",
     "fair": "Clear",
-    "dailyHigh": "Daily high"
+    "dailyHigh": "Daily high",
+    "windDays": "Days of strong wind",
+    "rainDays": "Days of rain",
+    "windy": "Strong wind",
+    "date": "Date"
   },
   "package": {
     "wp-substructure": "Substructure and piling",
@@ -287,6 +292,19 @@
     "Glazing installer": "Glazing installer",
     "MEWP operator": "MEWP operator",
     "Waterproofing applicator": "Waterproofing applicator",
-    "Ceiling fixer": "Ceiling fixer"
+    "Ceiling fixer": "Ceiling fixer",
+    "Scaffolder": "Scaffolder",
+    "Welder": "Welder"
+  },
+  "enclosure": {
+    "title": "Why the building enclosure is late",
+    "cause": "Cause",
+    "causeText": "The brackets for the windows and glazed bays. Their shop drawing (SUB-LH-SD-006) needed a second revision before it was approved with comments, and batch 2 of the brackets is not yet on site (expected {{date}}). The unit assembly details (SUB-LH-SD-ARC-003) are still being checked.",
+    "days": "Delay",
+    "daysText_one": "{{days}} day against the baseline",
+    "daysText_other": "{{days}} days against the baseline",
+    "owner": "Held by",
+    "back": "Way back",
+    "backText": "Recovery plan due {{date}}: bracket batch 2 on site, a second window fixing team from level 7, and the assembly details sent to the consultant."
   }
 }

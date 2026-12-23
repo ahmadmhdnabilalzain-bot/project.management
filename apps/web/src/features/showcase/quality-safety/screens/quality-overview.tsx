@@ -102,6 +102,7 @@ export function QualityOverviewScreen() {
             status: {
               tone: 'danger',
               label: word('quality.overdueNcrs', {
+                count: open.filter(isNcrOverdue).length,
                 number: number(open.filter(isNcrOverdue).length),
               }),
             },
@@ -113,12 +114,12 @@ export function QualityOverviewScreen() {
               style: 'percent',
               maximumFractionDigits: 0,
             }),
-            unit: word('quality.passNote', { number: number(done.length) }),
+            unit: word('quality.passNote', { count: done.length, number: number(done.length) }),
           },
           {
             label: word('quality.unfixed'),
             value: number(unfixed),
-            unit: word('quality.unfixedNote', { number: number(checking) }),
+            unit: word('quality.unfixedNote', { count: checking, number: number(checking) }),
           },
         ]}
       />

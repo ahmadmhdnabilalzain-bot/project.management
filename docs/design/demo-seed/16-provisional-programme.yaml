@@ -53,7 +53,7 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-024', type: 'SS', lag_days: 5}
+        - { activity: 'bla-024', type: 'SS', lag_days: 5 }
     - id: 'bla-026'
       wbs_code: 'SUB.03'
       work_package: 'wp-substructure'
@@ -70,7 +70,7 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-025', type: 'SS', lag_days: 7}
+        - { activity: 'bla-025', type: 'SS', lag_days: 7 }
     - id: 'bla-027'
       wbs_code: 'SUB.04'
       work_package: 'wp-substructure'
@@ -87,7 +87,7 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-024', type: 'SS', lag_days: 7}
+        - { activity: 'bla-024', type: 'SS', lag_days: 7 }
     - id: 'bla-001'
       wbs_code: 'SUB.05'
       work_package: 'wp-substructure'
@@ -120,7 +120,7 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: 'ms-excavation'
       predecessors:
-        - {activity: 'bla-001', type: 'FS', lag_days: 0}
+        - { activity: 'bla-001', type: 'FS', lag_days: 0 }
     - id: 'bla-029'
       wbs_code: 'SUB.07'
       work_package: 'wp-substructure'
@@ -137,7 +137,7 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-028', type: 'FS', lag_days: 0}
+        - { activity: 'bla-028', type: 'FS', lag_days: 0 }
     - id: 'bla-030'
       wbs_code: 'SUB.08'
       work_package: 'wp-substructure'
@@ -154,7 +154,7 @@ provisional_programme:
       responsible_company: 'dom-tidemark-wp'
       milestone: null
       predecessors:
-        - {activity: 'bla-028', type: 'FS', lag_days: 0}
+        - { activity: 'bla-028', type: 'FS', lag_days: 0 }
     - id: 'bla-031'
       wbs_code: 'SUB.09'
       work_package: 'wp-substructure'
@@ -171,8 +171,8 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-029', type: 'FS', lag_days: 0}
-        - {activity: 'bla-030', type: 'FS', lag_days: 0}
+        - { activity: 'bla-029', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-030', type: 'FS', lag_days: 0 }
     - id: 'bla-002'
       wbs_code: 'SUB.10'
       work_package: 'wp-substructure'
@@ -189,7 +189,7 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-031', type: 'SS', lag_days: 7}
+        - { activity: 'bla-031', type: 'SS', lag_days: 7 }
     - id: 'bla-032'
       wbs_code: 'SUB.11'
       work_package: 'wp-substructure'
@@ -206,7 +206,7 @@ provisional_programme:
       responsible_company: 'dom-tidemark-wp'
       milestone: null
       predecessors:
-        - {activity: 'bla-002', type: 'SS', lag_days: 7}
+        - { activity: 'bla-002', type: 'SS', lag_days: 7 }
     - id: 'bla-033'
       wbs_code: 'SUB.12'
       work_package: 'wp-substructure'
@@ -223,7 +223,7 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-032', type: 'SS', lag_days: 7}
+        - { activity: 'bla-032', type: 'SS', lag_days: 7 }
     - id: 'bla-034'
       wbs_code: 'SUP.01'
       work_package: 'wp-superstructure'
@@ -240,7 +240,7 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-002', type: 'FS', lag_days: 0}
+        - { activity: 'bla-002', type: 'FS', lag_days: 0 }
     - id: 'bla-003'
       wbs_code: 'SUP.02'
       work_package: 'wp-superstructure'
@@ -257,7 +257,7 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: 'ms-podium'
       predecessors:
-        - {activity: 'bla-034', type: 'FS', lag_days: 0}
+        - { activity: 'bla-034', type: 'FS', lag_days: 0 }
     - id: 'bla-044'
       wbs_code: 'SUP.03'
       work_package: 'wp-superstructure'
@@ -274,7 +274,7 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-034', type: 'FS', lag_days: 0}
+        - { activity: 'bla-034', type: 'FS', lag_days: 0 }
     - id: 'bla-035'
       wbs_code: 'SUP.04'
       work_package: 'wp-superstructure'
@@ -291,7 +291,7 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-003', type: 'FS', lag_days: 0}
+        - { activity: 'bla-003', type: 'FS', lag_days: 0 }
     - id: 'bla-047'
       wbs_code: 'SUP.05'
       work_package: 'wp-superstructure'
@@ -308,7 +308,7 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-003', type: 'FS', lag_days: 0}
+        - { activity: 'bla-003', type: 'FS', lag_days: 0 }
     - id: 'bla-036'
       wbs_code: 'SUP.06'
       work_package: 'wp-superstructure'
@@ -325,7 +325,7 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-035', type: 'FS', lag_days: 0}
+        - { activity: 'bla-035', type: 'FS', lag_days: 0 }
     - id: 'bla-037'
       wbs_code: 'SUP.07'
       work_package: 'wp-superstructure'
@@ -342,7 +342,7 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-036', type: 'FS', lag_days: 0}
+        - { activity: 'bla-036', type: 'FS', lag_days: 0 }
     - id: 'bla-045'
       wbs_code: 'SUP.08'
       work_package: 'wp-superstructure'
@@ -359,7 +359,7 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-036', type: 'FS', lag_days: 0}
+        - { activity: 'bla-036', type: 'FS', lag_days: 0 }
     - id: 'bla-038'
       wbs_code: 'SUP.09'
       work_package: 'wp-superstructure'
@@ -376,7 +376,7 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-037', type: 'FS', lag_days: 0}
+        - { activity: 'bla-037', type: 'FS', lag_days: 0 }
     - id: 'bla-039'
       wbs_code: 'SUP.10'
       work_package: 'wp-superstructure'
@@ -393,7 +393,7 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-038', type: 'FS', lag_days: 0}
+        - { activity: 'bla-038', type: 'FS', lag_days: 0 }
     - id: 'bla-040'
       wbs_code: 'SUP.11'
       work_package: 'wp-superstructure'
@@ -410,7 +410,7 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-039', type: 'FS', lag_days: 0}
+        - { activity: 'bla-039', type: 'FS', lag_days: 0 }
     - id: 'bla-041'
       wbs_code: 'SUP.12'
       work_package: 'wp-superstructure'
@@ -427,7 +427,7 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-040', type: 'FS', lag_days: 0}
+        - { activity: 'bla-040', type: 'FS', lag_days: 0 }
     - id: 'bla-046'
       wbs_code: 'SUP.13'
       work_package: 'wp-superstructure'
@@ -444,8 +444,8 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-041', type: 'SS', lag_days: 7}
-        - {activity: 'bla-045', type: 'FS', lag_days: 0}
+        - { activity: 'bla-041', type: 'SS', lag_days: 7 }
+        - { activity: 'bla-045', type: 'FS', lag_days: 0 }
     - id: 'bla-042'
       wbs_code: 'SUP.14'
       work_package: 'wp-superstructure'
@@ -462,7 +462,7 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-041', type: 'FS', lag_days: 0}
+        - { activity: 'bla-041', type: 'FS', lag_days: 0 }
     - id: 'bla-043'
       wbs_code: 'SUP.15'
       work_package: 'wp-superstructure'
@@ -479,7 +479,7 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-042', type: 'FS', lag_days: 0}
+        - { activity: 'bla-042', type: 'FS', lag_days: 0 }
     - id: 'bla-004'
       wbs_code: 'SUP.16'
       work_package: 'wp-superstructure'
@@ -496,12 +496,12 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: 'ms-topping-out'
       predecessors:
-        - {activity: 'bla-043', type: 'FS', lag_days: 0}
+        - { activity: 'bla-043', type: 'FS', lag_days: 0 }
     - id: 'bla-005'
       wbs_code: 'SUP.17'
       work_package: 'wp-superstructure'
-      name: 'Roof plant slab and plinths'
-      name_ar: 'بلاطة معدات السطح وقواعدها'
+      name: 'Secondary concrete: roof plant plinths'
+      name_ar: 'خرسانة ثانوية: قواعد معدات السطح'
       floor: 'RF'
       trade: 'concrete'
       weight_pct: 9.89
@@ -513,12 +513,12 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-004', type: 'FS', lag_days: 0}
+        - { activity: 'bla-004', type: 'FS', lag_days: 0 }
     - id: 'bla-048'
       wbs_code: 'SUP.18'
       work_package: 'wp-superstructure'
-      name: 'Lift overrun and machine room walls'
-      name_ar: 'غرفة ماكينات المصعد وجدرانها'
+      name: 'Secondary concrete: lift overrun and machine room walls'
+      name_ar: 'خرسانة ثانوية: غرفة ماكينات المصعد وجدرانها'
       floor: 'RF'
       trade: 'concrete'
       weight_pct: 4.94
@@ -530,12 +530,12 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-004', type: 'FS', lag_days: 0}
+        - { activity: 'bla-004', type: 'FS', lag_days: 0 }
     - id: 'bla-049'
       wbs_code: 'SUP.19'
       work_package: 'wp-superstructure'
-      name: 'Parapet walls and roof upstands'
-      name_ar: 'جدران الدروة وحواف السطح'
+      name: 'Secondary concrete: parapet walls and roof upstands'
+      name_ar: 'خرسانة ثانوية: جدران الدروة وحواف السطح'
       floor: 'RF'
       trade: 'concrete'
       weight_pct: 4.94
@@ -547,12 +547,12 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-004', type: 'FS', lag_days: 0}
+        - { activity: 'bla-004', type: 'FS', lag_days: 0 }
     - id: 'bla-050'
       wbs_code: 'SUP.20'
       work_package: 'wp-superstructure'
-      name: 'Roof water tank bases'
-      name_ar: 'قواعد خزانات مياه السطح'
+      name: 'Secondary concrete: roof water tank bases'
+      name_ar: 'خرسانة ثانوية: قواعد خزانات مياه السطح'
       floor: 'RF'
       trade: 'concrete'
       weight_pct: 3.32
@@ -564,7 +564,7 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-004', type: 'FS', lag_days: 0}
+        - { activity: 'bla-004', type: 'FS', lag_days: 0 }
     - id: 'bla-051'
       wbs_code: 'FAC.01'
       work_package: 'wp-facade'
@@ -597,12 +597,12 @@ provisional_programme:
       responsible_company: 'dom-glasswing-facade'
       milestone: null
       predecessors:
-        - {activity: 'bla-051', type: 'SS', lag_days: 7}
+        - { activity: 'bla-051', type: 'SS', lag_days: 7 }
     - id: 'bla-052'
       wbs_code: 'FAC.03'
       work_package: 'wp-facade'
-      name: 'Facade unit installation, L1'
-      name_ar: 'تركيب وحدات الواجهة، الدور 1'
+      name: 'Windows and glazed bays, L1'
+      name_ar: 'النوافذ والفتحات الزجاجية، الدور 1'
       floor: 'L1'
       trade: 'facade'
       weight_pct: 6.13
@@ -614,12 +614,12 @@ provisional_programme:
       responsible_company: 'dom-glasswing-facade'
       milestone: null
       predecessors:
-        - {activity: 'bla-006', type: 'SS', lag_days: 7}
+        - { activity: 'bla-006', type: 'SS', lag_days: 7 }
     - id: 'bla-053'
       wbs_code: 'FAC.04'
       work_package: 'wp-facade'
-      name: 'Facade unit installation, L2'
-      name_ar: 'تركيب وحدات الواجهة، الدور 2'
+      name: 'Windows and glazed bays, L2'
+      name_ar: 'النوافذ والفتحات الزجاجية، الدور 2'
       floor: 'L2'
       trade: 'facade'
       weight_pct: 6.13
@@ -631,12 +631,12 @@ provisional_programme:
       responsible_company: 'dom-glasswing-facade'
       milestone: null
       predecessors:
-        - {activity: 'bla-052', type: 'SS', lag_days: 7}
+        - { activity: 'bla-052', type: 'SS', lag_days: 7 }
     - id: 'bla-054'
       wbs_code: 'FAC.05'
       work_package: 'wp-facade'
-      name: 'Facade unit installation, L3'
-      name_ar: 'تركيب وحدات الواجهة، الدور 3'
+      name: 'Windows and glazed bays, L3'
+      name_ar: 'النوافذ والفتحات الزجاجية، الدور 3'
       floor: 'L3'
       trade: 'facade'
       weight_pct: 6.13
@@ -648,12 +648,12 @@ provisional_programme:
       responsible_company: 'dom-glasswing-facade'
       milestone: null
       predecessors:
-        - {activity: 'bla-053', type: 'SS', lag_days: 7}
+        - { activity: 'bla-053', type: 'SS', lag_days: 7 }
     - id: 'bla-055'
       wbs_code: 'FAC.06'
       work_package: 'wp-facade'
-      name: 'Facade unit installation, L4'
-      name_ar: 'تركيب وحدات الواجهة، الدور 4'
+      name: 'Windows and glazed bays, L4'
+      name_ar: 'النوافذ والفتحات الزجاجية، الدور 4'
       floor: 'L4'
       trade: 'facade'
       weight_pct: 6.13
@@ -665,12 +665,12 @@ provisional_programme:
       responsible_company: 'dom-glasswing-facade'
       milestone: null
       predecessors:
-        - {activity: 'bla-054', type: 'SS', lag_days: 7}
+        - { activity: 'bla-054', type: 'SS', lag_days: 7 }
     - id: 'bla-007'
       wbs_code: 'FAC.07'
       work_package: 'wp-facade'
-      name: 'Facade unit installation, L5'
-      name_ar: 'تركيب وحدات الواجهة، الدور 5'
+      name: 'Windows and glazed bays, L5'
+      name_ar: 'النوافذ والفتحات الزجاجية، الدور 5'
       floor: 'L5'
       trade: 'facade'
       weight_pct: 6.18
@@ -682,12 +682,12 @@ provisional_programme:
       responsible_company: 'dom-glasswing-facade'
       milestone: null
       predecessors:
-        - {activity: 'bla-055', type: 'SS', lag_days: 7}
+        - { activity: 'bla-055', type: 'SS', lag_days: 7 }
     - id: 'bla-008'
       wbs_code: 'FAC.08'
       work_package: 'wp-facade'
-      name: 'Facade unit installation, L6'
-      name_ar: 'تركيب وحدات الواجهة، الدور 6'
+      name: 'Windows and glazed bays, L6'
+      name_ar: 'النوافذ والفتحات الزجاجية، الدور 6'
       floor: 'L6'
       trade: 'facade'
       weight_pct: 3.58
@@ -699,12 +699,12 @@ provisional_programme:
       responsible_company: 'dom-glasswing-facade'
       milestone: null
       predecessors:
-        - {activity: 'bla-007', type: 'FS', lag_days: 0}
+        - { activity: 'bla-007', type: 'FS', lag_days: 0 }
     - id: 'bla-056'
       wbs_code: 'FAC.09'
       work_package: 'wp-facade'
-      name: 'Facade unit installation, L7'
-      name_ar: 'تركيب وحدات الواجهة، الدور 7'
+      name: 'Windows and glazed bays, L7'
+      name_ar: 'النوافذ والفتحات الزجاجية، الدور 7'
       floor: 'L7'
       trade: 'facade'
       weight_pct: 3.58
@@ -716,12 +716,12 @@ provisional_programme:
       responsible_company: 'dom-glasswing-facade'
       milestone: null
       predecessors:
-        - {activity: 'bla-008', type: 'SS', lag_days: 7}
+        - { activity: 'bla-008', type: 'SS', lag_days: 7 }
     - id: 'bla-057'
       wbs_code: 'FAC.10'
       work_package: 'wp-facade'
-      name: 'Facade unit installation, L8'
-      name_ar: 'تركيب وحدات الواجهة، الدور 8'
+      name: 'Windows and glazed bays, L8'
+      name_ar: 'النوافذ والفتحات الزجاجية، الدور 8'
       floor: 'L8'
       trade: 'facade'
       weight_pct: 3.58
@@ -733,7 +733,7 @@ provisional_programme:
       responsible_company: 'dom-glasswing-facade'
       milestone: null
       predecessors:
-        - {activity: 'bla-056', type: 'SS', lag_days: 7}
+        - { activity: 'bla-056', type: 'SS', lag_days: 7 }
     - id: 'bla-009'
       wbs_code: 'FAC.11'
       work_package: 'wp-facade'
@@ -750,13 +750,15 @@ provisional_programme:
       responsible_company: 'dom-glasswing-facade'
       milestone: 'ms-enclosure'
       predecessors:
-        - {activity: 'bla-008', type: 'FF', lag_days: 9}
-        - {activity: 'bla-057', type: 'SS', lag_days: 7}
+        - { activity: 'bla-008', type: 'FF', lag_days: 9 }
+        - { activity: 'bla-057', type: 'SS', lag_days: 7 }
+        - { activity: 'bla-058', type: 'FF', lag_days: 0 }
+        - { activity: 'bla-059', type: 'FF', lag_days: 0 }
     - id: 'bla-058'
       wbs_code: 'FAC.12'
       work_package: 'wp-facade'
-      name: 'Facade unit installation, L9'
-      name_ar: 'تركيب وحدات الواجهة، الدور 9'
+      name: 'Windows and glazed bays, L9'
+      name_ar: 'النوافذ والفتحات الزجاجية، الدور 9'
       floor: 'L9'
       trade: 'facade'
       weight_pct: 3.13
@@ -768,12 +770,12 @@ provisional_programme:
       responsible_company: 'dom-glasswing-facade'
       milestone: null
       predecessors:
-        - {activity: 'bla-057', type: 'SS', lag_days: 7}
+        - { activity: 'bla-057', type: 'SS', lag_days: 7 }
     - id: 'bla-059'
       wbs_code: 'FAC.13'
       work_package: 'wp-facade'
-      name: 'Facade unit installation, L10'
-      name_ar: 'تركيب وحدات الواجهة، الدور 10'
+      name: 'Windows and glazed bays, L10'
+      name_ar: 'النوافذ والفتحات الزجاجية، الدور 10'
       floor: 'L10'
       trade: 'facade'
       weight_pct: 11.4
@@ -785,7 +787,7 @@ provisional_programme:
       responsible_company: 'dom-glasswing-facade'
       milestone: null
       predecessors:
-        - {activity: 'bla-058', type: 'SS', lag_days: 4}
+        - { activity: 'bla-058', type: 'SS', lag_days: 4 }
     - id: 'bla-060'
       wbs_code: 'FAC.14'
       work_package: 'wp-facade'
@@ -802,7 +804,7 @@ provisional_programme:
       responsible_company: 'dom-glasswing-facade'
       milestone: null
       predecessors:
-        - {activity: 'bla-009', type: 'FS', lag_days: 0}
+        - { activity: 'bla-009', type: 'FS', lag_days: 0 }
     - id: 'bla-061'
       wbs_code: 'FAC.15'
       work_package: 'wp-facade'
@@ -819,8 +821,8 @@ provisional_programme:
       responsible_company: 'dom-glasswing-facade'
       milestone: null
       predecessors:
-        - {activity: 'bla-049', type: 'FS', lag_days: 0}
-        - {activity: 'bla-009', type: 'FS', lag_days: 0}
+        - { activity: 'bla-049', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-009', type: 'FS', lag_days: 0 }
     - id: 'bla-062'
       wbs_code: 'FAC.16'
       work_package: 'wp-facade'
@@ -837,7 +839,7 @@ provisional_programme:
       responsible_company: 'dom-glasswing-facade'
       milestone: null
       predecessors:
-        - {activity: 'bla-009', type: 'FS', lag_days: 0}
+        - { activity: 'bla-009', type: 'FS', lag_days: 0 }
     - id: 'bla-063'
       wbs_code: 'BLK.01'
       work_package: 'wp-blockwork'
@@ -854,7 +856,7 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-035', type: 'FS', lag_days: 0}
+        - { activity: 'bla-035', type: 'FS', lag_days: 0 }
     - id: 'bla-064'
       wbs_code: 'BLK.02'
       work_package: 'wp-blockwork'
@@ -871,8 +873,8 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-036', type: 'SS', lag_days: 7}
-        - {activity: 'bla-063', type: 'SS', lag_days: 7}
+        - { activity: 'bla-036', type: 'SS', lag_days: 7 }
+        - { activity: 'bla-063', type: 'SS', lag_days: 7 }
     - id: 'bla-065'
       wbs_code: 'BLK.03'
       work_package: 'wp-blockwork'
@@ -889,8 +891,8 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-037', type: 'SS', lag_days: 7}
-        - {activity: 'bla-064', type: 'SS', lag_days: 7}
+        - { activity: 'bla-037', type: 'SS', lag_days: 7 }
+        - { activity: 'bla-064', type: 'SS', lag_days: 7 }
     - id: 'bla-066'
       wbs_code: 'BLK.04'
       work_package: 'wp-blockwork'
@@ -907,8 +909,8 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-038', type: 'SS', lag_days: 6}
-        - {activity: 'bla-065', type: 'SS', lag_days: 7}
+        - { activity: 'bla-038', type: 'SS', lag_days: 6 }
+        - { activity: 'bla-065', type: 'SS', lag_days: 7 }
     - id: 'bla-067'
       wbs_code: 'BLK.05'
       work_package: 'wp-blockwork'
@@ -925,8 +927,8 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-039', type: 'SS', lag_days: 3}
-        - {activity: 'bla-066', type: 'SS', lag_days: 7}
+        - { activity: 'bla-039', type: 'SS', lag_days: 3 }
+        - { activity: 'bla-066', type: 'SS', lag_days: 7 }
     - id: 'bla-071'
       wbs_code: 'BLK.06'
       work_package: 'wp-blockwork'
@@ -943,7 +945,7 @@ provisional_programme:
       responsible_company: 'dom-tidemark-wp'
       milestone: null
       predecessors:
-        - {activity: 'bla-065', type: 'FS', lag_days: 0}
+        - { activity: 'bla-065', type: 'FS', lag_days: 0 }
     - id: 'bla-010'
       wbs_code: 'BLK.07'
       work_package: 'wp-blockwork'
@@ -960,8 +962,8 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-040', type: 'SS', lag_days: 0}
-        - {activity: 'bla-067', type: 'SS', lag_days: 7}
+        - { activity: 'bla-040', type: 'SS', lag_days: 0 }
+        - { activity: 'bla-067', type: 'SS', lag_days: 7 }
     - id: 'bla-068'
       wbs_code: 'BLK.08'
       work_package: 'wp-blockwork'
@@ -978,8 +980,8 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-041', type: 'FS', lag_days: 0}
-        - {activity: 'bla-010', type: 'FS', lag_days: 0}
+        - { activity: 'bla-041', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-010', type: 'FS', lag_days: 0 }
     - id: 'bla-011'
       wbs_code: 'BLK.09'
       work_package: 'wp-blockwork'
@@ -996,8 +998,8 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-043', type: 'SS', lag_days: 7}
-        - {activity: 'bla-068', type: 'SS', lag_days: 7}
+        - { activity: 'bla-043', type: 'SS', lag_days: 7 }
+        - { activity: 'bla-068', type: 'SS', lag_days: 7 }
     - id: 'bla-072'
       wbs_code: 'BLK.10'
       work_package: 'wp-blockwork'
@@ -1014,8 +1016,8 @@ provisional_programme:
       responsible_company: 'dom-tidemark-wp'
       milestone: null
       predecessors:
-        - {activity: 'bla-071', type: 'FS', lag_days: 0}
-        - {activity: 'bla-011', type: 'SS', lag_days: 14}
+        - { activity: 'bla-071', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-011', type: 'SS', lag_days: 14 }
     - id: 'bla-069'
       wbs_code: 'BLK.11'
       work_package: 'wp-blockwork'
@@ -1032,8 +1034,8 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-004', type: 'FS', lag_days: 0}
-        - {activity: 'bla-011', type: 'SS', lag_days: 10}
+        - { activity: 'bla-004', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-011', type: 'SS', lag_days: 10 }
     - id: 'bla-076'
       wbs_code: 'BLK.12'
       work_package: 'wp-blockwork'
@@ -1050,7 +1052,7 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-067', type: 'FS', lag_days: 0}
+        - { activity: 'bla-067', type: 'FS', lag_days: 0 }
     - id: 'bla-073'
       wbs_code: 'BLK.13'
       work_package: 'wp-blockwork'
@@ -1067,8 +1069,8 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-063', type: 'FS', lag_days: 0}
-        - {activity: 'bla-071', type: 'FS', lag_days: 0}
+        - { activity: 'bla-063', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-071', type: 'FS', lag_days: 0 }
     - id: 'bla-070'
       wbs_code: 'BLK.14'
       work_package: 'wp-blockwork'
@@ -1085,7 +1087,7 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-005', type: 'FS', lag_days: 0}
+        - { activity: 'bla-005', type: 'FS', lag_days: 0 }
     - id: 'bla-077'
       wbs_code: 'BLK.15'
       work_package: 'wp-blockwork'
@@ -1102,8 +1104,8 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-010', type: 'FS', lag_days: 0}
-        - {activity: 'bla-076', type: 'SS', lag_days: 7}
+        - { activity: 'bla-010', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-076', type: 'SS', lag_days: 7 }
     - id: 'bla-074'
       wbs_code: 'BLK.16'
       work_package: 'wp-blockwork'
@@ -1120,9 +1122,9 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-064', type: 'FS', lag_days: 0}
-        - {activity: 'bla-071', type: 'FS', lag_days: 0}
-        - {activity: 'bla-073', type: 'SS', lag_days: 7}
+        - { activity: 'bla-064', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-071', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-073', type: 'SS', lag_days: 7 }
     - id: 'bla-075'
       wbs_code: 'BLK.17'
       work_package: 'wp-blockwork'
@@ -1139,9 +1141,9 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-065', type: 'FS', lag_days: 0}
-        - {activity: 'bla-071', type: 'FS', lag_days: 0}
-        - {activity: 'bla-074', type: 'SS', lag_days: 7}
+        - { activity: 'bla-065', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-071', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-074', type: 'SS', lag_days: 7 }
     - id: 'bla-078'
       wbs_code: 'BLK.18'
       work_package: 'wp-blockwork'
@@ -1158,8 +1160,8 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-068', type: 'FS', lag_days: 0}
-        - {activity: 'bla-077', type: 'SS', lag_days: 7}
+        - { activity: 'bla-068', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-077', type: 'SS', lag_days: 7 }
     - id: 'bla-012'
       wbs_code: 'BLK.19'
       work_package: 'wp-blockwork'
@@ -1176,9 +1178,9 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-066', type: 'FS', lag_days: 0}
-        - {activity: 'bla-071', type: 'FS', lag_days: 0}
-        - {activity: 'bla-075', type: 'SS', lag_days: 7}
+        - { activity: 'bla-066', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-071', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-075', type: 'SS', lag_days: 7 }
     - id: 'bla-079'
       wbs_code: 'BLK.20'
       work_package: 'wp-blockwork'
@@ -1195,8 +1197,8 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-011', type: 'FS', lag_days: 0}
-        - {activity: 'bla-078', type: 'SS', lag_days: 7}
+        - { activity: 'bla-011', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-078', type: 'SS', lag_days: 7 }
     - id: 'bla-080'
       wbs_code: 'BLK.21'
       work_package: 'wp-blockwork'
@@ -1213,8 +1215,8 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-011', type: 'FS', lag_days: 0}
-        - {activity: 'bla-079', type: 'SS', lag_days: 7}
+        - { activity: 'bla-011', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-079', type: 'SS', lag_days: 7 }
     - id: 'bla-081'
       wbs_code: 'BLK.22'
       work_package: 'wp-blockwork'
@@ -1231,8 +1233,8 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-069', type: 'FS', lag_days: 0}
-        - {activity: 'bla-080', type: 'SS', lag_days: 7}
+        - { activity: 'bla-069', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-080', type: 'SS', lag_days: 7 }
     - id: 'bla-082'
       wbs_code: 'MEP.01'
       work_package: 'wp-mep-first-fix'
@@ -1249,7 +1251,7 @@ provisional_programme:
       responsible_company: 'dom-bluewren-plumbing'
       milestone: null
       predecessors:
-        - {activity: 'bla-028', type: 'SS', lag_days: 3}
+        - { activity: 'bla-028', type: 'SS', lag_days: 3 }
     - id: 'bla-083'
       wbs_code: 'MEP.02'
       work_package: 'wp-mep-first-fix'
@@ -1266,7 +1268,7 @@ provisional_programme:
       responsible_company: 'dom-amberfield-boards'
       milestone: null
       predecessors:
-        - {activity: 'bla-028', type: 'FS', lag_days: 0}
+        - { activity: 'bla-028', type: 'FS', lag_days: 0 }
     - id: 'bla-084'
       wbs_code: 'MEP.03'
       work_package: 'wp-mep-first-fix'
@@ -1283,7 +1285,7 @@ provisional_programme:
       responsible_company: 'dom-bluewren-plumbing'
       milestone: null
       predecessors:
-        - {activity: 'bla-002', type: 'FS', lag_days: 0}
+        - { activity: 'bla-002', type: 'FS', lag_days: 0 }
     - id: 'bla-013'
       wbs_code: 'MEP.04'
       work_package: 'wp-mep-first-fix'
@@ -1300,7 +1302,7 @@ provisional_programme:
       responsible_company: 'mep-palmcool'
       milestone: null
       predecessors:
-        - {activity: 'bla-035', type: 'SS', lag_days: 7}
+        - { activity: 'bla-035', type: 'SS', lag_days: 7 }
     - id: 'bla-085'
       wbs_code: 'MEP.05'
       work_package: 'wp-mep-first-fix'
@@ -1317,7 +1319,7 @@ provisional_programme:
       responsible_company: 'mep-palmcool'
       milestone: null
       predecessors:
-        - {activity: 'bla-063', type: 'FS', lag_days: 0}
+        - { activity: 'bla-063', type: 'FS', lag_days: 0 }
     - id: 'bla-086'
       wbs_code: 'MEP.06'
       work_package: 'wp-mep-first-fix'
@@ -1334,7 +1336,7 @@ provisional_programme:
       responsible_company: 'mep-palmcool'
       milestone: null
       predecessors:
-        - {activity: 'bla-064', type: 'FS', lag_days: 0}
+        - { activity: 'bla-064', type: 'FS', lag_days: 0 }
     - id: 'bla-087'
       wbs_code: 'MEP.07'
       work_package: 'wp-mep-first-fix'
@@ -1351,7 +1353,7 @@ provisional_programme:
       responsible_company: 'mep-palmcool'
       milestone: null
       predecessors:
-        - {activity: 'bla-065', type: 'FS', lag_days: 0}
+        - { activity: 'bla-065', type: 'FS', lag_days: 0 }
     - id: 'bla-088'
       wbs_code: 'MEP.08'
       work_package: 'wp-mep-first-fix'
@@ -1368,7 +1370,7 @@ provisional_programme:
       responsible_company: 'mep-palmcool'
       milestone: null
       predecessors:
-        - {activity: 'bla-066', type: 'FS', lag_days: 0}
+        - { activity: 'bla-066', type: 'FS', lag_days: 0 }
     - id: 'bla-089'
       wbs_code: 'MEP.09'
       work_package: 'wp-mep-first-fix'
@@ -1385,7 +1387,7 @@ provisional_programme:
       responsible_company: 'mep-palmcool'
       milestone: null
       predecessors:
-        - {activity: 'bla-067', type: 'FS', lag_days: 0}
+        - { activity: 'bla-067', type: 'FS', lag_days: 0 }
     - id: 'bla-014'
       wbs_code: 'MEP.10'
       work_package: 'wp-mep-first-fix'
@@ -1402,7 +1404,7 @@ provisional_programme:
       responsible_company: 'mep-palmcool'
       milestone: null
       predecessors:
-        - {activity: 'bla-010', type: 'FS', lag_days: 0}
+        - { activity: 'bla-010', type: 'FS', lag_days: 0 }
     - id: 'bla-090'
       wbs_code: 'MEP.11'
       work_package: 'wp-mep-first-fix'
@@ -1419,7 +1421,8 @@ provisional_programme:
       responsible_company: 'nsc-skyhollow-lifts'
       milestone: null
       predecessors:
-        - {activity: 'bla-043', type: 'SS', lag_days: 7}
+        - { activity: 'bla-043', type: 'SS', lag_days: 7 }
+        - { activity: 'bla-048', type: 'FF', lag_days: 0 }
     - id: 'bla-091'
       wbs_code: 'MEP.12'
       work_package: 'wp-mep-first-fix'
@@ -1436,7 +1439,7 @@ provisional_programme:
       responsible_company: 'dom-quillon-hvac'
       milestone: null
       predecessors:
-        - {activity: 'bla-014', type: 'SS', lag_days: 7}
+        - { activity: 'bla-014', type: 'SS', lag_days: 7 }
     - id: 'bla-092'
       wbs_code: 'MEP.13'
       work_package: 'wp-mep-first-fix'
@@ -1453,7 +1456,7 @@ provisional_programme:
       responsible_company: 'dom-quillon-hvac'
       milestone: null
       predecessors:
-        - {activity: 'bla-013', type: 'FS', lag_days: 0}
+        - { activity: 'bla-013', type: 'FS', lag_days: 0 }
     - id: 'bla-093'
       wbs_code: 'MEP.14'
       work_package: 'wp-mep-first-fix'
@@ -1470,7 +1473,7 @@ provisional_programme:
       responsible_company: 'dom-bluewren-plumbing'
       milestone: null
       predecessors:
-        - {activity: 'bla-014', type: 'SS', lag_days: 7}
+        - { activity: 'bla-014', type: 'SS', lag_days: 7 }
     - id: 'bla-094'
       wbs_code: 'MEP.15'
       work_package: 'wp-mep-first-fix'
@@ -1487,7 +1490,7 @@ provisional_programme:
       responsible_company: 'dom-emberline-fire'
       milestone: null
       predecessors:
-        - {activity: 'bla-014', type: 'SS', lag_days: 7}
+        - { activity: 'bla-014', type: 'SS', lag_days: 7 }
     - id: 'bla-015'
       wbs_code: 'MEP.16'
       work_package: 'wp-mep-first-fix'
@@ -1504,7 +1507,7 @@ provisional_programme:
       responsible_company: 'mep-palmcool'
       milestone: 'ms-mep-first-fix'
       predecessors:
-        - {activity: 'bla-014', type: 'SS', lag_days: 7}
+        - { activity: 'bla-014', type: 'SS', lag_days: 7 }
     - id: 'bla-095'
       wbs_code: 'MEP.17'
       work_package: 'wp-mep-first-fix'
@@ -1521,7 +1524,7 @@ provisional_programme:
       responsible_company: 'dom-amberfield-boards'
       milestone: null
       predecessors:
-        - {activity: 'bla-014', type: 'FS', lag_days: 0}
+        - { activity: 'bla-014', type: 'FS', lag_days: 0 }
     - id: 'bla-097'
       wbs_code: 'MEP.18'
       work_package: 'wp-mep-first-fix'
@@ -1538,7 +1541,7 @@ provisional_programme:
       responsible_company: 'dom-emberline-fire'
       milestone: null
       predecessors:
-        - {activity: 'bla-013', type: 'FS', lag_days: 0}
+        - { activity: 'bla-013', type: 'FS', lag_days: 0 }
     - id: 'bla-096'
       wbs_code: 'MEP.19'
       work_package: 'wp-mep-first-fix'
@@ -1555,7 +1558,7 @@ provisional_programme:
       responsible_company: 'mep-palmcool'
       milestone: null
       predecessors:
-        - {activity: 'bla-068', type: 'SS', lag_days: 7}
+        - { activity: 'bla-068', type: 'SS', lag_days: 7 }
     - id: 'bla-098'
       wbs_code: 'MEP.20'
       work_package: 'wp-mep-first-fix'
@@ -1572,8 +1575,8 @@ provisional_programme:
       responsible_company: 'dom-amberfield-boards'
       milestone: null
       predecessors:
-        - {activity: 'bla-034', type: 'FS', lag_days: 0}
-        - {activity: 'bla-013', type: 'FS', lag_days: 0}
+        - { activity: 'bla-034', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-013', type: 'FS', lag_days: 0 }
     - id: 'bla-101'
       wbs_code: 'MEP.21'
       work_package: 'wp-mep-first-fix'
@@ -1590,8 +1593,8 @@ provisional_programme:
       responsible_company: 'dom-emberline-fire'
       milestone: null
       predecessors:
-        - {activity: 'bla-084', type: 'FS', lag_days: 0}
-        - {activity: 'bla-094', type: 'SS', lag_days: 7}
+        - { activity: 'bla-084', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-094', type: 'SS', lag_days: 7 }
     - id: 'bla-099'
       wbs_code: 'MEP.22'
       work_package: 'wp-mep-first-fix'
@@ -1608,8 +1611,10 @@ provisional_programme:
       responsible_company: 'dom-quillon-hvac'
       milestone: null
       predecessors:
-        - {activity: 'bla-005', type: 'FS', lag_days: 0}
-        - {activity: 'bla-092', type: 'FS', lag_days: 0}
+        - { activity: 'bla-005', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-092', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-060', type: 'FF', lag_days: 0 }
+        - { activity: 'bla-070', type: 'FF', lag_days: 0 }
     - id: 'bla-100'
       wbs_code: 'MEP.23'
       work_package: 'wp-mep-first-fix'
@@ -1626,7 +1631,7 @@ provisional_programme:
       responsible_company: 'dom-bluewren-plumbing'
       milestone: null
       predecessors:
-        - {activity: 'bla-050', type: 'FS', lag_days: 0}
+        - { activity: 'bla-050', type: 'FS', lag_days: 0 }
     - id: 'bla-102'
       wbs_code: 'CLG.01'
       work_package: 'wp-ceilings'
@@ -1643,7 +1648,7 @@ provisional_programme:
       responsible_company: 'dom-meadowlark-ceilings'
       milestone: null
       predecessors:
-        - {activity: 'bla-064', type: 'FS', lag_days: 0}
+        - { activity: 'bla-064', type: 'FS', lag_days: 0 }
     - id: 'bla-016'
       wbs_code: 'CLG.02'
       work_package: 'wp-ceilings'
@@ -1660,7 +1665,7 @@ provisional_programme:
       responsible_company: 'dom-meadowlark-ceilings'
       milestone: null
       predecessors:
-        - {activity: 'bla-088', type: 'SS', lag_days: 7}
+        - { activity: 'bla-088', type: 'SS', lag_days: 7 }
     - id: 'bla-103'
       wbs_code: 'CLG.03'
       work_package: 'wp-ceilings'
@@ -1677,7 +1682,7 @@ provisional_programme:
       responsible_company: 'dom-meadowlark-ceilings'
       milestone: null
       predecessors:
-        - {activity: 'bla-102', type: 'FS', lag_days: 0}
+        - { activity: 'bla-102', type: 'FS', lag_days: 0 }
     - id: 'bla-018'
       wbs_code: 'CLG.04'
       work_package: 'wp-ceilings'
@@ -1694,7 +1699,7 @@ provisional_programme:
       responsible_company: 'dom-meadowlark-ceilings'
       milestone: null
       predecessors:
-        - {activity: 'bla-091', type: 'SS', lag_days: 7}
+        - { activity: 'bla-091', type: 'SS', lag_days: 7 }
     - id: 'bla-106'
       wbs_code: 'CLG.05'
       work_package: 'wp-ceilings'
@@ -1711,7 +1716,7 @@ provisional_programme:
       responsible_company: 'dom-meadowlark-ceilings'
       milestone: null
       predecessors:
-        - {activity: 'bla-103', type: 'FS', lag_days: 0}
+        - { activity: 'bla-103', type: 'FS', lag_days: 0 }
     - id: 'bla-017'
       wbs_code: 'CLG.06'
       work_package: 'wp-ceilings'
@@ -1728,8 +1733,8 @@ provisional_programme:
       responsible_company: 'dom-meadowlark-ceilings'
       milestone: null
       predecessors:
-        - {activity: 'bla-016', type: 'SS', lag_days: 7}
-        - {activity: 'bla-014', type: 'FS', lag_days: 0}
+        - { activity: 'bla-016', type: 'SS', lag_days: 7 }
+        - { activity: 'bla-014', type: 'FS', lag_days: 0 }
     - id: 'bla-105'
       wbs_code: 'CLG.07'
       work_package: 'wp-ceilings'
@@ -1746,8 +1751,8 @@ provisional_programme:
       responsible_company: 'dom-meadowlark-ceilings'
       milestone: null
       predecessors:
-        - {activity: 'bla-096', type: 'FS', lag_days: 0}
-        - {activity: 'bla-017', type: 'SS', lag_days: 7}
+        - { activity: 'bla-096', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-017', type: 'SS', lag_days: 7 }
     - id: 'bla-104'
       wbs_code: 'CLG.08'
       work_package: 'wp-ceilings'
@@ -1764,7 +1769,7 @@ provisional_programme:
       responsible_company: 'dom-meadowlark-ceilings'
       milestone: null
       predecessors:
-        - {activity: 'bla-098', type: 'SS', lag_days: 7}
+        - { activity: 'bla-098', type: 'SS', lag_days: 7 }
     - id: 'bla-107'
       wbs_code: 'CLG.09'
       work_package: 'wp-ceilings'
@@ -1781,9 +1786,10 @@ provisional_programme:
       responsible_company: 'dom-meadowlark-ceilings'
       milestone: null
       predecessors:
-        - {activity: 'bla-017', type: 'FS', lag_days: 0}
-        - {activity: 'bla-018', type: 'FS', lag_days: 0}
-        - {activity: 'bla-105', type: 'SS', lag_days: 7}
+        - { activity: 'bla-017', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-018', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-105', type: 'SS', lag_days: 7 }
+        - { activity: 'bla-015', type: 'FF', lag_days: 0 }
     - id: 'bla-019'
       wbs_code: 'ELV.01'
       work_package: 'wp-security-elv'
@@ -1800,7 +1806,7 @@ provisional_programme:
       responsible_company: 'nsc-sentinel-vision'
       milestone: null
       predecessors:
-        - {activity: 'bla-018', type: 'SS', lag_days: 4}
+        - { activity: 'bla-018', type: 'SS', lag_days: 4 }
     - id: 'bla-108'
       wbs_code: 'ELV.02'
       work_package: 'wp-security-elv'
@@ -1817,7 +1823,7 @@ provisional_programme:
       responsible_company: 'nsc-sentinel-vision'
       milestone: null
       predecessors:
-        - {activity: 'bla-014', type: 'FS', lag_days: 0}
+        - { activity: 'bla-014', type: 'FS', lag_days: 0 }
     - id: 'bla-110'
       wbs_code: 'ELV.03'
       work_package: 'wp-security-elv'
@@ -1834,7 +1840,7 @@ provisional_programme:
       responsible_company: 'nsc-sentinel-vision'
       milestone: null
       predecessors:
-        - {activity: 'bla-013', type: 'FS', lag_days: 0}
+        - { activity: 'bla-013', type: 'FS', lag_days: 0 }
     - id: 'bla-109'
       wbs_code: 'ELV.04'
       work_package: 'wp-security-elv'
@@ -1851,7 +1857,7 @@ provisional_programme:
       responsible_company: 'nsc-sentinel-vision'
       milestone: null
       predecessors:
-        - {activity: 'bla-013', type: 'FS', lag_days: 0}
+        - { activity: 'bla-013', type: 'FS', lag_days: 0 }
     - id: 'bla-111'
       wbs_code: 'ELV.05'
       work_package: 'wp-security-elv'
@@ -1868,7 +1874,7 @@ provisional_programme:
       responsible_company: 'nsc-sentinel-vision'
       milestone: null
       predecessors:
-        - {activity: 'bla-108', type: 'SS', lag_days: 7}
+        - { activity: 'bla-108', type: 'SS', lag_days: 7 }
     - id: 'bla-112'
       wbs_code: 'ELV.06'
       work_package: 'wp-security-elv'
@@ -1885,8 +1891,8 @@ provisional_programme:
       responsible_company: 'nsc-sentinel-vision'
       milestone: null
       predecessors:
-        - {activity: 'bla-099', type: 'SS', lag_days: 7}
-        - {activity: 'bla-109', type: 'FS', lag_days: 0}
+        - { activity: 'bla-099', type: 'SS', lag_days: 7 }
+        - { activity: 'bla-109', type: 'FS', lag_days: 0 }
     - id: 'bla-020'
       wbs_code: 'ELV.07'
       work_package: 'wp-security-elv'
@@ -1903,8 +1909,9 @@ provisional_programme:
       responsible_company: 'nsc-sentinel-vision'
       milestone: null
       predecessors:
-        - {activity: 'bla-111', type: 'FS', lag_days: 0}
-        - {activity: 'bla-109', type: 'FS', lag_days: 0}
+        - { activity: 'bla-111', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-109', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-019', type: 'FF', lag_days: 0 }
     - id: 'bla-113'
       wbs_code: 'ELV.08'
       work_package: 'wp-security-elv'
@@ -1921,7 +1928,7 @@ provisional_programme:
       responsible_company: 'nsc-sentinel-vision'
       milestone: null
       predecessors:
-        - {activity: 'bla-110', type: 'FS', lag_days: 0}
+        - { activity: 'bla-110', type: 'FS', lag_days: 0 }
     - id: 'bla-114'
       wbs_code: 'FIN.01'
       work_package: 'wp-finishes'
@@ -1938,8 +1945,8 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-073', type: 'FS', lag_days: 0}
-        - {activity: 'bla-009', type: 'FS', lag_days: 0}
+        - { activity: 'bla-073', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-009', type: 'FS', lag_days: 0 }
     - id: 'bla-117'
       wbs_code: 'FIN.02'
       work_package: 'wp-finishes'
@@ -1956,8 +1963,8 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-075', type: 'FS', lag_days: 0}
-        - {activity: 'bla-114', type: 'SS', lag_days: 14}
+        - { activity: 'bla-075', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-114', type: 'SS', lag_days: 14 }
     - id: 'bla-115'
       wbs_code: 'FIN.03'
       work_package: 'wp-finishes'
@@ -1974,7 +1981,7 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-114', type: 'SS', lag_days: 7}
+        - { activity: 'bla-114', type: 'SS', lag_days: 7 }
     - id: 'bla-120'
       wbs_code: 'FIN.04'
       work_package: 'wp-finishes'
@@ -1991,8 +1998,8 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-076', type: 'FS', lag_days: 0}
-        - {activity: 'bla-117', type: 'SS', lag_days: 14}
+        - { activity: 'bla-076', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-117', type: 'SS', lag_days: 14 }
     - id: 'bla-118'
       wbs_code: 'FIN.05'
       work_package: 'wp-finishes'
@@ -2009,8 +2016,8 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-117', type: 'SS', lag_days: 7}
-        - {activity: 'bla-115', type: 'SS', lag_days: 14}
+        - { activity: 'bla-117', type: 'SS', lag_days: 7 }
+        - { activity: 'bla-115', type: 'SS', lag_days: 14 }
     - id: 'bla-116'
       wbs_code: 'FIN.06'
       work_package: 'wp-finishes'
@@ -2027,7 +2034,7 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-115', type: 'SS', lag_days: 7}
+        - { activity: 'bla-115', type: 'SS', lag_days: 7 }
     - id: 'bla-123'
       wbs_code: 'FIN.07'
       work_package: 'wp-finishes'
@@ -2044,8 +2051,10 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-078', type: 'FS', lag_days: 0}
-        - {activity: 'bla-120', type: 'SS', lag_days: 14}
+        - { activity: 'bla-078', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-120', type: 'SS', lag_days: 14 }
+        - { activity: 'bla-072', type: 'FF', lag_days: 0 }
+        - { activity: 'bla-093', type: 'FF', lag_days: 0 }
     - id: 'bla-121'
       wbs_code: 'FIN.08'
       work_package: 'wp-finishes'
@@ -2062,8 +2071,8 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-120', type: 'SS', lag_days: 7}
-        - {activity: 'bla-118', type: 'SS', lag_days: 14}
+        - { activity: 'bla-120', type: 'SS', lag_days: 7 }
+        - { activity: 'bla-118', type: 'SS', lag_days: 14 }
     - id: 'bla-119'
       wbs_code: 'FIN.09'
       work_package: 'wp-finishes'
@@ -2080,8 +2089,9 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-118', type: 'SS', lag_days: 7}
-        - {activity: 'bla-116', type: 'SS', lag_days: 14}
+        - { activity: 'bla-118', type: 'SS', lag_days: 7 }
+        - { activity: 'bla-116', type: 'SS', lag_days: 14 }
+        - { activity: 'bla-012', type: 'FF', lag_days: 0 }
     - id: 'bla-021'
       wbs_code: 'FIN.10'
       work_package: 'wp-finishes'
@@ -2098,8 +2108,8 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-080', type: 'FS', lag_days: 0}
-        - {activity: 'bla-123', type: 'SS', lag_days: 14}
+        - { activity: 'bla-080', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-123', type: 'SS', lag_days: 14 }
     - id: 'bla-127'
       wbs_code: 'FIN.11'
       work_package: 'wp-finishes'
@@ -2116,7 +2126,8 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-062', type: 'FS', lag_days: 0}
+        - { activity: 'bla-062', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-104', type: 'FF', lag_days: 0 }
     - id: 'bla-128'
       wbs_code: 'FIN.12'
       work_package: 'wp-finishes'
@@ -2133,8 +2144,8 @@ provisional_programme:
       responsible_company: 'nsc-skyhollow-lifts'
       milestone: null
       predecessors:
-        - {activity: 'bla-090', type: 'FS', lag_days: 0}
-        - {activity: 'bla-098', type: 'FS', lag_days: 0}
+        - { activity: 'bla-090', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-098', type: 'FS', lag_days: 0 }
     - id: 'bla-124'
       wbs_code: 'FIN.13'
       work_package: 'wp-finishes'
@@ -2151,8 +2162,8 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-123', type: 'SS', lag_days: 7}
-        - {activity: 'bla-121', type: 'SS', lag_days: 14}
+        - { activity: 'bla-123', type: 'SS', lag_days: 7 }
+        - { activity: 'bla-121', type: 'SS', lag_days: 14 }
     - id: 'bla-122'
       wbs_code: 'FIN.14'
       work_package: 'wp-finishes'
@@ -2169,8 +2180,9 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-121', type: 'SS', lag_days: 7}
-        - {activity: 'bla-119', type: 'SS', lag_days: 14}
+        - { activity: 'bla-121', type: 'SS', lag_days: 7 }
+        - { activity: 'bla-119', type: 'SS', lag_days: 14 }
+        - { activity: 'bla-106', type: 'FF', lag_days: 0 }
     - id: 'bla-022'
       wbs_code: 'FIN.15'
       work_package: 'wp-finishes'
@@ -2187,8 +2199,8 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-021', type: 'SS', lag_days: 7}
-        - {activity: 'bla-124', type: 'SS', lag_days: 14}
+        - { activity: 'bla-021', type: 'SS', lag_days: 7 }
+        - { activity: 'bla-124', type: 'SS', lag_days: 14 }
     - id: 'bla-125'
       wbs_code: 'FIN.16'
       work_package: 'wp-finishes'
@@ -2205,8 +2217,8 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-124', type: 'SS', lag_days: 7}
-        - {activity: 'bla-122', type: 'SS', lag_days: 14}
+        - { activity: 'bla-124', type: 'SS', lag_days: 7 }
+        - { activity: 'bla-122', type: 'SS', lag_days: 14 }
     - id: 'bla-126'
       wbs_code: 'FIN.17'
       work_package: 'wp-finishes'
@@ -2223,8 +2235,9 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-022', type: 'SS', lag_days: 7}
-        - {activity: 'bla-125', type: 'SS', lag_days: 14}
+        - { activity: 'bla-022', type: 'SS', lag_days: 7 }
+        - { activity: 'bla-125', type: 'SS', lag_days: 14 }
+        - { activity: 'bla-081', type: 'FF', lag_days: 0 }
     - id: 'bla-130'
       wbs_code: 'FIN.18'
       work_package: 'wp-finishes'
@@ -2241,9 +2254,15 @@ provisional_programme:
       responsible_company: 'mep-palmcool'
       milestone: null
       predecessors:
-        - {activity: 'bla-128', type: 'FS', lag_days: 0}
-        - {activity: 'bla-126', type: 'SS', lag_days: 7}
-        - {activity: 'bla-020', type: 'SS', lag_days: 7}
+        - { activity: 'bla-128', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-126', type: 'SS', lag_days: 7 }
+        - { activity: 'bla-020', type: 'SS', lag_days: 7 }
+        - { activity: 'bla-095', type: 'FF', lag_days: 0 }
+        - { activity: 'bla-097', type: 'FF', lag_days: 0 }
+        - { activity: 'bla-100', type: 'FF', lag_days: 0 }
+        - { activity: 'bla-107', type: 'FF', lag_days: 0 }
+        - { activity: 'bla-112', type: 'FF', lag_days: 0 }
+        - { activity: 'bla-113', type: 'FF', lag_days: 0 }
     - id: 'bla-129'
       wbs_code: 'FIN.19'
       work_package: 'wp-finishes'
@@ -2260,7 +2279,7 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-101', type: 'FS', lag_days: 0}
+        - { activity: 'bla-101', type: 'FS', lag_days: 0 }
     - id: 'bla-131'
       wbs_code: 'FIN.20'
       work_package: 'wp-finishes'
@@ -2277,7 +2296,11 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-130', type: 'FS', lag_days: 0}
+        - { activity: 'bla-130', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-061', type: 'FF', lag_days: 0 }
+        - { activity: 'bla-127', type: 'FF', lag_days: 0 }
+        - { activity: 'bla-129', type: 'FF', lag_days: 0 }
+        - { activity: 'bla-138', type: 'FF', lag_days: 0 }
     - id: 'bla-132'
       wbs_code: 'FIN.21'
       work_package: 'wp-finishes'
@@ -2294,7 +2317,8 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-131', type: 'FS', lag_days: 0}
+        - { activity: 'bla-131', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-139', type: 'FF', lag_days: 0 }
     - id: 'bla-133'
       wbs_code: 'FIN.22'
       work_package: 'wp-finishes'
@@ -2311,7 +2335,7 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: 'ms-handover'
       predecessors:
-        - {activity: 'bla-132', type: 'FS', lag_days: 0}
+        - { activity: 'bla-132', type: 'FS', lag_days: 0 }
     - id: 'bla-134'
       wbs_code: 'EXT.01'
       work_package: 'wp-external'
@@ -2328,8 +2352,8 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-033', type: 'FS', lag_days: 0}
-        - {activity: 'bla-082', type: 'FS', lag_days: 0}
+        - { activity: 'bla-033', type: 'FS', lag_days: 0 }
+        - { activity: 'bla-082', type: 'FS', lag_days: 0 }
     - id: 'bla-135'
       wbs_code: 'EXT.02'
       work_package: 'wp-external'
@@ -2346,7 +2370,7 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-134', type: 'SS', lag_days: 7}
+        - { activity: 'bla-134', type: 'SS', lag_days: 7 }
     - id: 'bla-137'
       wbs_code: 'EXT.03'
       work_package: 'wp-external'
@@ -2363,7 +2387,7 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-047', type: 'FS', lag_days: 0}
+        - { activity: 'bla-047', type: 'FS', lag_days: 0 }
     - id: 'bla-136'
       wbs_code: 'EXT.04'
       work_package: 'wp-external'
@@ -2380,7 +2404,7 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-134', type: 'FS', lag_days: 0}
+        - { activity: 'bla-134', type: 'FS', lag_days: 0 }
     - id: 'bla-023'
       wbs_code: 'EXT.05'
       work_package: 'wp-external'
@@ -2397,8 +2421,8 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-136', type: 'SS', lag_days: 7}
-        - {activity: 'bla-135', type: 'SS', lag_days: 7}
+        - { activity: 'bla-136', type: 'SS', lag_days: 7 }
+        - { activity: 'bla-135', type: 'SS', lag_days: 7 }
     - id: 'bla-138'
       wbs_code: 'EXT.06'
       work_package: 'wp-external'
@@ -2415,7 +2439,7 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-137', type: 'SS', lag_days: 7}
+        - { activity: 'bla-137', type: 'SS', lag_days: 7 }
     - id: 'bla-139'
       wbs_code: 'EXT.07'
       work_package: 'wp-external'
@@ -2432,7 +2456,7 @@ provisional_programme:
       responsible_company: 'gc-ironbark'
       milestone: null
       predecessors:
-        - {activity: 'bla-023', type: 'SS', lag_days: 7}
+        - { activity: 'bla-023', type: 'SS', lag_days: 7 }
   alerts:
     - id: 'pal-001'
       activity: 'bla-008'

@@ -137,6 +137,7 @@ function Submittal({
             reference={submittal.ref}
             titleEn={submittal.titleEn}
             titleAr={submittal.titleAr}
+            revisionNo={submittal.revisionNo}
           />
           <FilesCard
             key={submittal.revisionId}

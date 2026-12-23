@@ -56,10 +56,10 @@ describe('the site area', () => {
     first.focus();
 
     await user.keyboard('{Enter}');
-    expect(first.closest('[role="row"]')).toHaveAttribute('aria-expanded', 'false');
+    expect(first.closest('[role="row"]')).toHaveAttribute('aria-expanded', 'true');
 
     await user.keyboard('{ArrowDown}');
-    expect(document.activeElement).toHaveAccessibleName(/Substructure and piling/);
+    expect(document.activeElement).toHaveTextContent(/Excavation and piling complete/);
   });
 
   it.each(PAGES)('opens_%s_in_arabic', async (path) => {

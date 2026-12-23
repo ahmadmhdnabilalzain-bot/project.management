@@ -17,6 +17,11 @@ def _mass(dia, number, length):
     return dia * dia / 162.2 * number * length / 1000
 
 
+def _cap(x, y) -> tuple[float, float]:
+    """Half the size of the pile cap under a column, where a tie beam starts."""
+    return (1450, 1300) if (x, y) in INNER else (1300, 550)
+
+
 def foundations(revision: str):
     sheet = start()
     v = plan(sheet, "FOUNDATION AND PILE PLAN", grey=False)
@@ -44,8 +49,15 @@ def foundations(revision: str):
     for y in (b.GY["A"], b.GY["D"]):
         for x0, x1 in zip(list(b.GX.values()), list(b.GX.values())[1:]):
             if not (x0 == b.GX["3"] and y == 0):
-                v.line((x0 + 1300, y), (x1 - 1300, y), "S-CONC-HIDN")
+                for side in (-200, 200):
+                    v.line((x0 + _cap(x0, y)[0], y + side), (x1 - _cap(x1, y)[0], y + side), "S-CONC-HIDN")
                 v.text(((x0 + x1) / 2, y + 200), "TB1 400x800", 1.6, "BC")
+    # a pair of piles has no strength across its line: every column line is tied the other way too
+    for x in b.GX.values():
+        for y0, y1 in zip(list(b.GY.values()), list(b.GY.values())[1:]):
+            if not (x in (b.GX["3"], b.GX["4"]) and y0 == 0):
+                for side in (-200, 200):
+                    v.line((x + side, y0 + _cap(x, y0)[1]), (x + side, y1 - _cap(x, y1)[1]), "S-CONC-HIDN")
     c = sheet.paper
     c.table((30, 190), (22, 66, 30, 26), [
         ("TYPE", "DESCRIPTION", "THICKNESS", "PILES"),

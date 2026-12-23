@@ -630,6 +630,11 @@ class LetterTests(unittest.TestCase):
         found = run(lambda d: d["provisional_action_follow_up"][0].update(code="ACT-LH-101"))
         self.assertTrue(has(found, "PROV-LETTERS", "used once"))
 
+    def test_a_send_passes_on_the_answer_of_an_answered_submittal(self) -> None:
+        for change in ({"submittal": "sub-009"}, {"answer_code": "D"}, {"answered_day": -40}):
+            found = run(lambda d: d["provisional_subcontractor_sends"][0].update(change))
+            self.assertTrue(has(found, "PROV-LETTERS", "answer"), change)
+
     def test_a_send_goes_to_an_invented_address(self) -> None:
         found = run(lambda d: d["provisional_subcontractor_sends"][0].update(contact_email="a@real.test"))
         self.assertTrue(has(found, "PROV-LETTERS", "example.com"))
@@ -1197,7 +1202,10 @@ class ProgrammeTests(unittest.TestCase):
 
     def test_every_package_has_an_activity(self) -> None:
         def drop(d: dict) -> None:
-            d[PROG]["activities"] = [a for a in d[PROG]["activities"] if a["work_package"] != "wp-external"]
+            gone = {a["id"] for a in d[PROG]["activities"] if a["work_package"] == "wp-external"}
+            d[PROG]["activities"] = [a for a in d[PROG]["activities"] if a["id"] not in gone]
+            for activity in d[PROG]["activities"]:
+                activity["predecessors"] = [p for p in activity["predecessors"] if p["activity"] not in gone]
         self.assertTrue(has(run(drop), "PROV-PROGRAMME", "has no activity"))
 
     def test_a_milestone_activity_finishes_on_the_milestone_day(self) -> None:
@@ -1238,6 +1246,14 @@ class ProgrammeTests(unittest.TestCase):
         self.assertTrue(has(found, "REF", "milestone"))
 
 
+class ProgrammeSuccessorTests(unittest.TestCase):
+    def test_every_unfinished_activity_leads_on_to_another(self) -> None:
+        def cut(d: dict) -> None:
+            for activity in d["provisional_programme"]["activities"]:
+                activity["predecessors"] = [p for p in activity["predecessors"] if p["activity"] != "bla-059"]
+        self.assertTrue(has(run(cut), "PROV-PROGRAMME", "nothing follows"))
+
+
 class DailyReportTests(unittest.TestCase):
     def report(self, d: dict, day: int) -> dict:
         return next(r for r in d[DAILY]["reports"] if r["day"] == day)
@@ -1245,14 +1261,17 @@ class DailyReportTests(unittest.TestCase):
     def broken(self, mutate, needle: str) -> None:
         self.assertTrue(has(run(mutate), "PROV-DAILY", needle), needle)
 
-    def test_thirty_reports_one_for_each_day(self) -> None:
-        self.broken(lambda d: d[DAILY]["reports"].pop(), "one report for each")
+    def test_a_report_for_today_and_each_of_thirty_days(self) -> None:
+        self.broken(lambda d: d[DAILY]["reports"].pop(), "one report for today")
 
     def test_no_report_shows_more_people_than_are_deployed(self) -> None:
         self.broken(lambda d: self.report(d, -9)["manpower"][0].update(count=99), "more people")
 
-    def test_the_latest_report_shows_everyone_deployed(self) -> None:
-        self.broken(lambda d: self.report(d, -1)["manpower"][0].update(count=0), "shows everyone")
+    def test_the_people_on_site_are_within_those_deployed(self) -> None:
+        self.broken(lambda d: d[DAILY]["on_site"][0].update(present=400), "deployed people present")
+
+    def test_todays_report_shows_those_present(self) -> None:
+        self.broken(lambda d: self.report(d, 0)["manpower"][0].update(count=0), "those present")
 
     def test_stood_down_plant_works_no_hours(self) -> None:
         self.broken(lambda d: self.report(d, -1)["equipment"][0].update(state="stood_down", hours=3), "no hours")
@@ -1262,6 +1281,17 @@ class DailyReportTests(unittest.TestCase):
 
     def test_work_names_an_activity_under_way_that_day(self) -> None:
         self.broken(lambda d: self.report(d, -1)["work"][0].update(activity="bla-023"), "not under way")
+
+    def test_work_does_not_start_before_the_activity_did(self) -> None:
+        def early(d: dict) -> None:
+            self.report(d, -30)["work"][0].update(activity="bla-057")
+        self.broken(early, "not under way")
+
+    def test_a_report_shows_at_least_those_at_a_toolbox_talk(self) -> None:
+        def fewer(d: dict) -> None:
+            for row in self.report(d, -9)["manpower"]:
+                row["count"] = 0
+        self.broken(fewer, "toolbox talk")
 
     def test_a_named_delivery_arrived_that_day(self) -> None:
         def move(d: dict) -> None:
@@ -1634,7 +1664,7 @@ class AgreementTests(unittest.TestCase):
         self.assert_broken(approval("apr-007", submitted_day=-342), "EVENT-ORDER", "completion")
         self.assert_broken(ncr("ncr-301", -6), "EVENT-ORDER", "inspection that failed")
         self.assert_broken(ncr("ncr-304", -12), "EVENT-ORDER", "arrived")
-        self.assert_broken(lambda d: d["provisional_site_weather"]["manual_entries"][0].update(temperature_max_c=30.0), "EVENT-ORDER", "maximum")
+        self.assert_broken(lambda d: d["provisional_site_weather"]["manual_entries"][0].update(temperature_max_c=10.0), "EVENT-ORDER", "maximum")
         self.assert_broken(lambda d: by_id(d, "actions", "act-102").update(due_day=3), "EVENT-ORDER", "books an inspection")
         for ident, period in (("pay-001", "Month 17"), ("pay-003", "Month 4")):
             with self.subTest(ident):
@@ -2178,6 +2208,21 @@ class QualityRegisterTests(unittest.TestCase):
     def test_a_low_cube_names_an_ncr(self) -> None:
         self.expect(lambda d: next(p for p in self.register(d)["pours"] if p["ncr"]).update(ncr=None))
 
+    def test_no_pour_of_the_frame_lies_after_topping_out(self) -> None:
+        self.expect(lambda d: next(p for p in self.register(d)["pours"] if p["element"] == "L10 slab").update(cast_day=-30))
+
+    def test_no_slab_is_poured_after_topping_out(self) -> None:
+        self.expect(lambda d: next(p for p in self.register(d)["pours"] if p["element"] == "Roof plant plinths").update(element="Roof plant slab"))
+
+    def test_a_booked_slot_has_its_hour(self) -> None:
+        self.expect(lambda d: next(w for w in self.register(d)["inspections"] if w["status"] == "scheduled").update(booked_time=None))
+
+    def test_no_material_inspection_before_its_submittal_is_approved(self) -> None:
+        self.expect(lambda d: next(w for w in self.register(d)["inspections"] if w["submittal"] == "submittals:sub-019").update(requested_day=-99))
+
+    def test_no_material_inspection_of_a_submittal_without_approval(self) -> None:
+        self.expect(lambda d: next(w for w in self.register(d)["inspections"] if w["submittal"]).update(submittal="submittals:sub-025"))
+
     def test_a_snag_pin_lies_in_its_room(self) -> None:
         self.expect(lambda d: self.register(d)["snags"][0].update(x=0, y=0))
 
@@ -2195,6 +2240,12 @@ class SafetyTests(unittest.TestCase):
 
     def test_a_requested_permit_has_no_issuer(self) -> None:
         self.expect(lambda d: self.permit(d, "requested").update(issued_by="u-salma"))
+
+    def test_only_the_contractors_safety_officer_issues(self) -> None:
+        self.expect(lambda d: self.permit(d, "active").update(issued_by="u-salma"))
+
+    def test_the_talks_of_a_day_stay_within_the_people_on_site(self) -> None:
+        self.expect(lambda d: d["provisional_safety"]["toolbox_talks"][0].update(attendees=60))
 
     def test_a_refusal_gives_its_reason(self) -> None:
         self.expect(lambda d: self.permit(d, "rejected").update(note=None))
@@ -2216,6 +2267,14 @@ def registered(doc: dict) -> dict:
     """The first specified submission that the submittal register also holds."""
     numbers = {s["number"] for s in doc["submittals"]}
     return next(sub for system in doc[SYSTEMS] for sub in system["submissions"] if sub["number"] in numbers)
+
+
+class NamedProductTests(unittest.TestCase):
+    def test_a_maker_is_on_a_vendor_list_of_the_systems(self) -> None:
+        self.assertTrue(has(run(lambda d: d["provisional_material_samples"]["samples"][0].update(manufacturer="Nobody Works")), "PROV-PRODUCTS", "Nobody Works"))
+
+    def test_a_section_belongs_to_the_index_of_the_systems(self) -> None:
+        self.assertTrue(has(run(lambda d: d["provisional_material_samples"]["samples"][0].update(spec_section="99 00 00")), "PROV-PRODUCTS", "99 00"))
 
 
 class SpecifiedSystemTests(unittest.TestCase):
@@ -2246,6 +2305,22 @@ class SpecifiedSystemTests(unittest.TestCase):
     def test_the_stages_come_before_the_work(self) -> None:
         self.assert_finding("before the tender", lambda d: d["provisional_stages"]["design"]["packages"][0].update(approved_day=0))
         self.assert_finding("tender period", lambda d: d["provisional_stages"]["tender"]["clarifications"][0].update(asked_day=0))
+
+    def test_the_plant_figures_follow_the_facts_of_the_tower(self) -> None:
+        data = {}
+        run(data.update)
+        systems = {s["id"]: s for s in data[SYSTEMS]}
+
+        def asked(system: str, unit: str) -> list:
+            return [r["value"] for r in systems[system]["requirements"] if r.get("unit") == unit]
+
+        self.assertEqual(asked("sys-transformers", "kVA"), [1000])
+        self.assertEqual(asked("sys-generator", "kVA"), [350])
+        self.assertIn(1600, asked("sys-mdb", "A"))
+        self.assertEqual(asked("sys-chillers", "units") + asked("sys-chillers", "kW"), [2, 240])
+        self.assertEqual(asked("sys-chilled-water", "°C"), [6, 12])
+        self.assertEqual(asked("sys-fire-pumps", "L/s") + asked("sys-fire-pumps", "kW"), [47, 75, 2.2])
+        self.assertIn(9.5, asked("sys-fire-pumps", "bar"))
 
 
 if __name__ == "__main__":

@@ -13,7 +13,9 @@ const as = (partyType: string) => [{ ...TEST_PROJECT, partyType }];
 const open = (path: string, partyType = 'main_contractor', language: 'en' | 'ar' = 'en') =>
   renderApp({ path: `${base}/${path}`, projects: as(partyType), language });
 
-const heading = (name: string) => screen.findByRole('heading', { level: 1, name });
+// The first page of a run also loads its chunk and the example data.
+const heading = (name: string) =>
+  screen.findByRole('heading', { level: 1, name }, { timeout: 5000 });
 
 describe('the materials area', () => {
   it.each([

@@ -10,8 +10,7 @@
     "id": "cd-019",
     "companyId": "gc-ironbark",
     "type": "O-VAT",
-    "number": "999-VAT-019",
-    "day": 183
+    "number": "999-VAT-019"
   },
   {
     "id": "cd-020",
@@ -25,7 +24,8 @@
     "companyId": "gc-ironbark",
     "type": "O-INS-WORKER",
     "number": "999-INS-WORKER-021",
-    "day": 265
+    "day": -15,
+    "renewalAskedDay": -18
   },
   {
     "id": "cd-022",
@@ -59,8 +59,7 @@
     "id": "cd-026",
     "companyId": "nsc-sentinel-vision",
     "type": "O-VAT",
-    "number": "999-VAT-026",
-    "day": 12
+    "number": "999-VAT-026"
   },
   {
     "id": "cd-027",
@@ -87,8 +86,7 @@
     "id": "cd-030",
     "companyId": "dom-meadowlark-ceilings",
     "type": "O-VAT",
-    "number": "999-VAT-030",
-    "day": -19
+    "number": "999-VAT-030"
   },
   {
     "id": "cd-031",
@@ -115,8 +113,7 @@
     "id": "cd-044",
     "companyId": "dom-emberline-fire",
     "type": "O-VAT",
-    "number": "999-VAT-044",
-    "day": 308
+    "number": "999-VAT-044"
   },
   {
     "id": "cd-045",
@@ -150,8 +147,7 @@
     "id": "cd-049",
     "companyId": "dom-quillon-hvac",
     "type": "O-VAT",
-    "number": "999-VAT-049",
-    "day": 3
+    "number": "999-VAT-049"
   },
   {
     "id": "cd-050",
@@ -178,8 +174,7 @@
     "id": "cd-053",
     "companyId": "dom-bluewren-plumbing",
     "type": "O-VAT",
-    "number": "999-VAT-053",
-    "day": 77
+    "number": "999-VAT-053"
   },
   {
     "id": "cd-054",
@@ -206,8 +201,7 @@
     "id": "cd-057",
     "companyId": "dom-amberfield-boards",
     "type": "O-VAT",
-    "number": "999-VAT-057",
-    "day": 241
+    "number": "999-VAT-057"
   },
   {
     "id": "cd-058",
@@ -234,8 +228,7 @@
     "id": "cd-061",
     "companyId": "nsc-skyhollow-lifts",
     "type": "O-VAT",
-    "number": "999-VAT-061",
-    "day": 105
+    "number": "999-VAT-061"
   },
   {
     "id": "cd-062",
@@ -262,8 +255,7 @@
     "id": "cd-065",
     "companyId": "dom-glasswing-facade",
     "type": "O-VAT",
-    "number": "999-VAT-065",
-    "day": 12
+    "number": "999-VAT-065"
   },
   {
     "id": "cd-066",
@@ -290,8 +282,7 @@
     "id": "cd-069",
     "companyId": "dom-tidemark-wp",
     "type": "O-VAT",
-    "number": "999-VAT-069",
-    "day": 133
+    "number": "999-VAT-069"
   },
   {
     "id": "cd-070",

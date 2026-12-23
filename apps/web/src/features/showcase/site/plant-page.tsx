@@ -13,10 +13,9 @@ export const certState = (expiryDay: number): CertState =>
   expiryDay < 0 ? 'expired' : expiryDay <= 30 ? 'expiring' : 'valid';
 
 const hoursOf = (site: Site, id: string) =>
-  site.data.daily.reports.reduce(
-    (sum, r) => sum + (r.equipment.find((e) => e.equipment === id)?.hours ?? 0),
-    0,
-  );
+  site.data.daily.reports
+    .filter((r) => r.status !== 'drafting')
+    .reduce((sum, r) => sum + (r.equipment.find((e) => e.equipment === id)?.hours ?? 0), 0);
 
 function Certificate({ site, item }: { readonly site: Site; readonly item: Equipment }) {
   const state = certState(item.certificate_expiry_day);
@@ -95,10 +94,12 @@ function Plant({ site }: { readonly site: Site }) {
 
 function Item({ site, item }: { readonly site: Site; readonly item: Equipment }) {
   const { t, data, nameIn, nameOf, date, format } = site;
-  const days = [...data.daily.reports].reverse().map((report) => ({
-    report,
-    use: report.equipment.find((e) => e.equipment === item.id),
-  }));
+  const days = [...data.daily.reports.filter((r) => r.status !== 'drafting')]
+    .reverse()
+    .map((report) => ({
+      report,
+      use: report.equipment.find((e) => e.equipment === item.id),
+    }));
   return (
     <div className="flex flex-col gap-4">
       <ShowcaseHeader

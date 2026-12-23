@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useFormatters } from '../../../i18n/use-formatters';
 import { asDate, dayFrom, uaeToday } from '../seed';
+import { onWorkingDay, type Calendar } from './calendar';
 import { useViewer } from '../viewer';
 import { documentState, type DocumentState } from './model';
 import { loadPeopleView, type PeopleView } from './views';
@@ -22,8 +23,14 @@ export const STATE_TONE = { valid: 'success', expiring: 'warning', expired: 'dan
 export const worstState = (days: readonly number[]): DocumentState =>
   documentState(days.length === 0 ? Number.MAX_SAFE_INTEGER : Math.min(...days));
 
-/** A day of the data (whole days from today) as the date the reader sees. */
-export function useDayText(): (day: number) => string {
+/**
+ * A day of the data (whole days from today) as the date the reader sees. Something somebody did or
+ * will do falls on one of their working days; a paper may expire on any day.
+ */
+export function useDayText(): (day: number, calendar?: Calendar) => string {
   const format = useFormatters();
-  return (day) => format.date(asDate(dayFrom(uaeToday(), day)));
+  return (day, calendar) => {
+    const date = dayFrom(uaeToday(), day);
+    return format.date(asDate(calendar ? onWorkingDay(date, calendar) : date));
+  };
 }
