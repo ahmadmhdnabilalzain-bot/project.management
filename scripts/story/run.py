@@ -5,6 +5,9 @@
     python3 scripts/story/run.py test    # up, run the browser story, report
     python3 scripts/story/run.py down    # stop it and delete its data
 
+`up --demo` starts it with the sign-ins and the project of the hosted demo instead
+(docs/deployment/demo-showing.md); scripts/demo/data.py then adds its drawings and submittals.
+
 Every run of `up` starts from an empty database. Passwords and keys are made afresh each time,
 kept in .story/env (ignored by git) and never printed. Synthetic data only.
 
@@ -37,6 +40,7 @@ if os.environ.get("STORY_COMPOSE_EXTRA"):
 WEB = "https://127.0.0.1:10443"
 READY = ("http://127.0.0.1:10000/api/ready", "http://127.0.0.1:3001/readyz", "http://127.0.0.1:3002/readyz")
 READY_SECONDS = 180
+SEED = ""
 
 # The role of each login, and the variable that carries its new password.
 DATABASE_ROLES = {
@@ -148,6 +152,15 @@ def wait_until_ready() -> None:
             time.sleep(2)
 
 
+def use_demo() -> None:
+    """The sign-ins and the project of the hosted demo (infra/story/demo.yaml)."""
+    global SEED  # noqa: PLW0603 (one command line, read once)
+    COMPOSE.extend(["-f", str(ROOT / "infra/story/demo.yaml")])
+    SEED = "\\set issuer https://127.0.0.1:8443/realms/pm-demo\n" + (
+        ROOT / "infra/render/demo/seed.sql"
+    ).read_text(encoding="utf-8")
+
+
 def up() -> None:
     down()
     write_environment(make_environment())
@@ -160,11 +173,14 @@ def up() -> None:
     # The role script of the development stack gives known passwords: replaced before use.
     psql("".join(f"ALTER ROLE {role} PASSWORD '{values[name]}';\n" for role, name in DATABASE_ROLES.items()))
     compose("run", "--rm", "-T", "migrate")
-    psql((ROOT / "infra/story/seed.sql").read_text(encoding="utf-8"))
+    psql(SEED or (ROOT / "infra/story/seed.sql").read_text(encoding="utf-8"))
     compose("up", "-d", "api", "relay", "worker", "web", "tls")
     wait_until_ready()
     print(f"The story stack is up at {WEB} after {time.monotonic() - started:.0f} s.")
-    print("Sign in as story.controller, story.manager or story.engineer; the password is")
+    who = "demo.contractor, demo.manager or demo.consultant" if SEED else (
+        "story.controller, story.manager or story.engineer"
+    )
+    print(f"Sign in as {who}; the password is")
     print(f"STORY_USER_PASSWORD in {ENV_FILE}.")
 
 
@@ -200,6 +216,10 @@ def down() -> None:
 
 def main(argv: list[str]) -> int:
     commands = {"up": up, "test": test, "down": down}
+    if argv == ["up", "--demo"]:
+        use_demo()
+        up()
+        return 0
     if len(argv) != 1 or argv[0] not in commands:
         print(__doc__, file=sys.stderr)
         return 2

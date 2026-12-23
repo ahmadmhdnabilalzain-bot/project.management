@@ -1,0 +1,25 @@
+# Added to compose.yaml by `scripts/story/run.py up --demo`: the story stack with the sign-ins
+# and the project of the hosted demo, for showing it from a laptop and for trying the demo's data.
+
+services:
+  keycloak:
+    environment:
+      DEMO_WEB_ORIGIN: https://127.0.0.1:10443
+      DEMO_API_HOSTPORT: 127.0.0.1:3000
+      DEMO_OIDC_CLIENT_SECRET: ${STORY_OIDC_CLIENT_KEY:?}
+      # One password for every sign-in on a laptop.
+      DEMO_PASSWORD_CONSULTANT: ${STORY_USER_PASSWORD:?}
+      DEMO_PASSWORD_CONTRACTOR: ${STORY_USER_PASSWORD:?}
+      DEMO_PASSWORD_MANAGER: ${STORY_USER_PASSWORD:?}
+      DEMO_PASSWORD_MEP: ${STORY_USER_PASSWORD:?}
+    volumes: !override
+      - ../docker/keycloak/demo:/opt/keycloak/data/import:ro
+
+  api:
+    environment:
+      OIDC_ISSUER_URL: https://127.0.0.1:8443/realms/pm-demo
+      MODULES_DISABLED: quality
+
+  worker:
+    environment:
+      MODULES_DISABLED: quality

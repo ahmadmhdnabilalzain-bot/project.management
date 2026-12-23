@@ -489,8 +489,8 @@ back-channel logout to the API over the private network.
 Created by Render (`generateValue: true`; read them in the Dashboard under the
 service's **Environment** tab, never commit them): `KC_BOOTSTRAP_ADMIN_PASSWORD`,
 `DEMO_PASSWORD_CONSULTANT`, `DEMO_PASSWORD_CONTRACTOR`,
-`DEMO_PASSWORD_MANAGER`, the API's `AUTH_IP_PEPPER` and the renderer's
-`GOTENBERG_API_BASIC_AUTH_PASSWORD`. Render keeps them; copy the three demo passwords to your
+`DEMO_PASSWORD_MANAGER`, `DEMO_PASSWORD_MEP`, the API's `AUTH_IP_PEPPER` and the renderer's
+`GOTENBERG_API_BASIC_AUTH_PASSWORD`. Render keeps them; copy the four demo passwords to your
 password manager. They are in no file of the repository.
 
 Wired by the Blueprint: `API_UPSTREAM` (private address of the API), `KEYCLOAK_UPSTREAM`
@@ -615,9 +615,10 @@ starts:
 
 | Username | Person in the demo | Company | Password variable |
 | --- | --- | --- | --- |
-| `demo.contractor@example.com` | Sara Nasser, document controller | Gulf Build Contracting | `DEMO_PASSWORD_CONTRACTOR` |
-| `demo.manager@example.com` | Omar Haddad, project manager (checks before sending) | Gulf Build Contracting | `DEMO_PASSWORD_MANAGER` |
-| `demo.consultant@example.com` | Mariam Saleh, resident engineer | Gulf Design Consultants | `DEMO_PASSWORD_CONSULTANT` |
+| `demo.consultant@example.com` | Mariam Saleh, resident engineer and document controller | Alder and Finch Architects | `DEMO_PASSWORD_CONSULTANT` |
+| `demo.contractor@example.com` | Sara Nasser, document controller | Ironbark Contracting | `DEMO_PASSWORD_CONTRACTOR` |
+| `demo.manager@example.com` | Omar Haddad, project manager (checks before sending) | Ironbark Contracting | `DEMO_PASSWORD_MANAGER` |
+| `demo.mep@example.com` | Lina Rahman, only to enter the MEP firm's drawing | Palmcool Building Services | `DEMO_PASSWORD_MEP` |
 
 Subcontractors have no login (ledger L-061): a subcontractor company is a record only. A realm
 imported when the demo still had `demo.subcontractor@example.com` keeps that user: delete it in
@@ -682,41 +683,42 @@ and redeploy the API.
 installation never does this (RULINGS section 28); it uses the
 [first-administrator command](../runbooks/first-administrator.md) and invitations.
 
-### What the demo holds, and what is missing
+### Drawings and submittals
 
-It holds one project in construction ("Marina Tower"), a developer, a lead consultant and a
-main contractor (all invented), one person in each role above, three work packages and three
-floors. **It holds no submittals and no drawings**: until the example data below exists, the two
-lists open empty.
+Then put the example records in through the product, as the demo people, from the same
+machine. It takes about two minutes and can be run again: what is there is left alone.
 
-To look like a running project it still needs, roughly in this order:
+```bash
+export DEMO_WEB_URL=https://pm-demo-web.onrender.com
+read -rs DEMO_PASSWORD_CONSULTANT; export DEMO_PASSWORD_CONSULTANT
+read -rs DEMO_PASSWORD_CONTRACTOR; export DEMO_PASSWORD_CONTRACTOR
+read -rs DEMO_PASSWORD_MANAGER; export DEMO_PASSWORD_MANAGER
+read -rs DEMO_PASSWORD_MEP; export DEMO_PASSWORD_MEP
+python3 scripts/demo/data.py
+```
 
-- submittals and drawings from "last month", with real PDF files, in several states;
-- progress, site records and blockers, so the dashboards are not empty;
-- the fifteen demo contracts (their seed exists, but nothing calls it);
-- the client folder with a name and logo;
-- Arabic names for people.
+The demo then holds "Larkspur Heights Tower" with nine companies, work packages and floors,
+eight drawings (five published) and thirteen submittals: draft, with the contractor's checker,
+with the consultant, approved, approved with comments, returned and rejected. The answered ones
+carry real signatures. All names are invented.
+
+**Still missing:** progress and money figures, site records, blockers, the client folder with a
+name and logo, and a late submittal (the product dates a record when it is made).
 
 The inspection screen is switched off (`MODULES_DISABLED=quality`), as it has nothing to show.
 The landing page, "My work", is empty in the product itself and cannot be switched off.
 
 **No virus scanner.** `ATTACHMENT_SCANNER=local-signature` recognises the antivirus test file
-only and calls every other file clean. Upload only files made for the demo. The scanner of pull
-request 369 needs a further private service of 2 GB.
+only and calls every other file clean. Upload only files made for the demo.
 
-**No audit anchor.** The worker verifies the audit log but anchors it nowhere, so it logs
-`AUDIT_ANCHOR_NOT_CONFIGURED` at start and `/readyz` shows `auditAnchor: down`. Both are
-expected on the demo.
-
-**Not yet on the demo until merged:** the signing screen, the stored review sheet and the
-stamped file.
+**Not yet on the demo until merged:** the stored review sheet and the stamped file.
 
 ## Step 6: Keep the prepared state
 
 The reset between two showings puts the database back to a copy taken now.
 
-1. Do all of Steps 1 to 5 on the project's first branch, `main`, and enter the example data
-   through the product.
+1. Do all of Steps 1 to 5 on the project's first branch, `main`, including the drawings and
+   submittals.
 2. In the Neon console, create a branch `showing` from `main`, with its own compute. Set both
    computes to 0.25 CU at most, so that the free hours last
    ([demo-cost.md](demo-cost.md#why-these-choices)).
@@ -838,6 +840,9 @@ In the Render logs of `pm-demo-api`, find one line with `"message":"API started"
 
 ## The day of the showing
 
+The presenter's page, with the sign-ins and the steps of the story, is
+[demo-showing.md](demo-showing.md).
+
 Have these in the environment of one terminal, from your password manager:
 
 ```bash
@@ -852,7 +857,7 @@ export NEON_PROJECT_ID=<the id on the Neon project's settings page>
 | then | sign in as the three people, each in its own browser profile; open the lists in English and Arabic | no error, the amber demo banner shows |
 | then | send one small PDF as the document controller | "being prepared" goes away within a minute |
 | then | `python3 scripts/demo/demo.py reset` | the test submittal is gone |
-| the showing | the first story: the contractor sends a drawing, the consultant reviews and returns it, the contractor revises | |
+| the showing | [demo-showing.md](demo-showing.md) | |
 | between two showings | `python3 scripts/demo/demo.py reset`, then sign out and in | the lists are as before |
 | afterwards | `python3 scripts/demo/demo.py off` | `status` shows every part `off` |
 
@@ -863,8 +868,8 @@ commands were tried against a stand-in for Render and Neon, never against the re
 ### If the connection is bad
 
 Show the same product from a laptop with Docker, started before the meeting:
-`python3 scripts/story/run.py up` (pull request 397; Linux, or Docker Desktop with host
-networking). It has its own people and data, not those above.
+`python3 scripts/story/run.py up --demo`, then `python3 scripts/demo/data.py` (Linux, or
+Docker Desktop with host networking). Same people and data as above.
 
 ## Rollback
 
@@ -904,7 +909,7 @@ For a person who has the accounts. The waiting times of the vendors were not mea
 | 3. Keys, then the Blueprint and its values | 20 minutes | estimate |
 | First build and deploy | 10 to 25 minutes | not measured on Render |
 | 4. Realm import | 1 to 3 minutes | seen locally |
-| 5. Seed | 2 minutes | seen locally: seconds |
+| 5. Seed, then drawings and submittals | 5 minutes | seen locally: about two minutes |
 | 6. Keep the prepared state | 10 minutes | estimate, without entering the example data |
 | 7. Smoke test and the story once | 20 minutes | the automated story takes 6 minutes |
 
@@ -941,6 +946,7 @@ Checked on 2026-12-23, without creating anything at any vendor:
 | Check | Result |
 | --- | --- |
 | The file store started as in the Blueprint, then `scripts/demo/storage-setup.sh` | bucket and identities made; CORS answered for the web origin only; an anonymous request refused |
+| `scripts/demo/data.py` on the laptop stack, twice; then the ten steps of demo-showing.md in a browser | 8 drawings and 13 submittals, the second run adding none; both signatures valid at the end |
 | `scripts/demo/demo.py` against a stand-in for Render and Neon | its tests pass |
 | The first demo story on the API, worker-with-relay and web images, each limited to 512 MB and 0.5 CPU, on PostgreSQL 18 | passed; most memory used: API 129 MB, worker with the relay 125 MB, web 24 MB, sign-in server 1.0 GB (development mode, 2 GB limit) |
 | The pinned Gotenberg image (with its spare fonts removed) at 512 MB and 0.5 CPU | a 600-row table in two scripts, rendered three times in 1.5 s each, peak 234 MB |
