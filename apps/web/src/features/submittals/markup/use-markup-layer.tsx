@@ -84,6 +84,7 @@ export function useMarkupLayer(fileId: string, aspectOf: () => number): SheetLay
         fileId,
         page: centre.page,
         rect: boxAt(at, NOTE_SIZE, aspectOf()),
+        aspect: aspectOf(),
         value: '',
       });
       return true;

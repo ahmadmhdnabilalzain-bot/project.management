@@ -145,6 +145,7 @@ export function MarkSurface({
         fileId,
         page: page.number,
         rect: isBox ? dragged : click,
+        aspect: page.aspect,
         value: '',
       });
       return;
@@ -169,6 +170,7 @@ export function MarkSurface({
       fileId,
       page: page.number,
       rect: mark.geometry.rect,
+      aspect: page.aspect,
       index,
       value: mark.text,
     });

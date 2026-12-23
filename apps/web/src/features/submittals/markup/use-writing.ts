@@ -1,3 +1,4 @@
+import { fitNote } from './geometry';
 /**
  * The words being typed on the sheet, one note at a time. A press elsewhere finishes it and does
  * nothing more, and an answer from the server closes only the note that was sent: typed words are
@@ -56,12 +57,13 @@ export function useWriting({ owner, storeOf, commands }: Typed) {
     const store = storeOf(note.fileId);
     if (!store) return false;
     const marks = store.getSnapshot().annotations;
-    const rect = [...note.rect] as [number, number, number, number];
+    const words = note.value.slice(0, MARKUP_LIMITS.textLength);
+    const rect = [...fitNote(note.rect, words, note.aspect)] as [number, number, number, number];
     const mark: MarkupAnnotation = {
       page: note.page,
       kind: 'text',
       geometry: { rect },
-      text: note.value.slice(0, MARKUP_LIMITS.textLength),
+      text: words,
     };
     const isBlank = note.value.trim() === '';
     if (!isBlank || note.index !== undefined) {

@@ -266,3 +266,41 @@ export function centreOf(mark: MarkupAnnotation): Point {
   const [x, y, width, height] = boundsOf(mark);
   return [Math.round(x + width / 2), Math.round(y + height / 2)];
 }
+
+/** Wider than the average letter of the fonts, so that a guess never makes a box too small. */
+const LETTER = 0.6;
+const LEAST_LETTERS = 4;
+
+/** The lines the words take when `across` letters fit on one, long words broken. */
+function linesOf(text: string, across: number): number {
+  return text.split('\n').reduce((lines, paragraph) => {
+    let used = 0;
+    let count = 1;
+    for (const word of paragraph.split(' ')) {
+      if (used > 0 && used + 1 + word.length > across) {
+        count += 1;
+        used = 0;
+      }
+      used += (used > 0 ? 1 : 0) + word.length;
+      count += Math.floor(Math.max(used - 1, 0) / across);
+      used = used > across ? ((used - 1) % across) + 1 : used;
+    }
+    return lines + count;
+  }, 0);
+}
+
+/**
+ * The box of a note, grown until its words are inside: what is cut off on the screen would be cut
+ * off on the printed copy too. It only grows, and moves back where growing would leave the page.
+ */
+export function fitNote([x, y, width, height]: Rect, text: string, aspect: number): Rect {
+  const sheet = sheetSize(aspect);
+  const { size, lineHeight, paddingX, paddingY, border } = MARKUP_DRAWING.text;
+  const frame = { x: 2 * (paddingX + border), y: 2 * (paddingY + border) };
+  const units = (value: number, side: number) => Math.ceil((value / side) * MARKUP_UNIT);
+  const wide = clamp(Math.max(width, units(frame.x + LEAST_LETTERS * size * LETTER, sheet.width)));
+  const across = Math.floor(((wide / MARKUP_UNIT) * sheet.width - frame.x) / (size * LETTER));
+  const lines = linesOf(text, Math.max(across, 1));
+  const tall = clamp(Math.max(height, units(frame.y + lines * size * lineHeight, sheet.height)));
+  return [Math.min(x, MARKUP_UNIT - wide), Math.min(y, MARKUP_UNIT - tall), wide, tall];
+}

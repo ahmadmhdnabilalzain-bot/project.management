@@ -4,6 +4,7 @@ import {
   arrowHead,
   boundsOf,
   cloudPath,
+  fitNote,
   markAt,
   moved,
   placeOf,
@@ -131,5 +132,42 @@ describe('the drawn shapes', () => {
 
   it('an arrow head ends on the point aimed at', () => {
     expect(arrowHead([0, 0], [10, 0], 5).startsWith('10,0 ')).toBe(true);
+  });
+});
+
+describe('the box of a note', () => {
+  // A wide sheet: 1414 by 1000 sheet units, so a line of 16 is 20 units, or 20,000 millionths.
+  const aspect = 1.414;
+
+  it('keeps a box that already holds its words', () => {
+    expect(fitNote([100_000, 100_000, 200_000, 100_000], 'See detail', aspect)).toEqual([
+      100_000, 100_000, 200_000, 100_000,
+    ]);
+  });
+
+  it('grows downwards until every line is inside', () => {
+    const words = 'Move the floor drain 150 mm towards the shower';
+    const [x, y, width, height] = fitNote([100_000, 100_000, 110_000, 24_000], words, aspect);
+    expect([x, y, width]).toEqual([100_000, 100_000, 110_000]);
+    // Three lines of 20 units and the frame.
+    expect(height).toBeGreaterThanOrEqual(69_000);
+    expect(height).toBeLessThan(100_000);
+  });
+
+  it('counts the lines that were typed, and widens a box too narrow for any word', () => {
+    const [, , width, height] = fitNote([100_000, 100_000, 5_000, 24_000], 'A\nB\nC\nD', aspect);
+    expect(width).toBeGreaterThan(20_000);
+    expect(height).toBeGreaterThanOrEqual(89_000);
+  });
+
+  it('stays on the page', () => {
+    const [x, y, width, height] = fitNote(
+      [990_000, 990_000, 10_000, 10_000],
+      'A long note '.repeat(20),
+      aspect,
+    );
+    expect(x + width).toBeLessThanOrEqual(1_000_000);
+    expect(y + height).toBeLessThanOrEqual(1_000_000);
+    expect(Number.isInteger(x + y + width + height)).toBe(true);
   });
 });

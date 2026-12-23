@@ -7,6 +7,8 @@ export type NewWriting =
       readonly fileId: string;
       readonly page: number;
       readonly rect: readonly [number, number, number, number];
+      /** The page's width over its height, to make the box hold its words. */
+      readonly aspect: number;
       /** The mark being rewritten; absent for a new one. */
       readonly index?: number;
       readonly value: string;

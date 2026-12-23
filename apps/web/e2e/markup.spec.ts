@@ -7,6 +7,9 @@ import { seriousViolations } from './support';
 // Marking a sheet with real pointer events, and the numbers that are sent.
 
 const sheet = turnedSheet();
+// More words than the box a click makes can hold.
+const LONG_NOTE =
+  'Move the floor drain 150 mm towards the shower, keep the fall of the screed at 1 in 80 and show the new position on the next revision.';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -91,11 +94,17 @@ test('each tool sends the numbers of the contract, at any zoom', async ({ page }
   await pickTool(page, 'Text');
   const at = await place(page, 0.15, 0.7);
   await page.mouse.click(at.x, at.y);
-  await page.getByLabel('Note on the sheet').fill('Move the floor drain 150 mm');
+  await page.getByLabel('Note on the sheet').fill(LONG_NOTE);
   await page.keyboard.press('Control+Enter');
   marks = await saved(server, page, 6);
-  expect(marks[5]).toMatchObject({ kind: 'text', text: 'Move the floor drain 150 mm' });
+  expect(marks[5]).toMatchObject({ kind: 'text', text: LONG_NOTE });
   near(rectOf(marks[5]).slice(0, 2), [150_000, 700_000]);
+  // Every word is inside the box of the note.
+  const isCut = await surface(page)
+    .locator('foreignObject > div')
+    .last()
+    .evaluate((node) => node.scrollHeight > node.clientHeight + 1);
+  expect(isCut).toBe(false);
 
   // Zoomed towards the pointer, the point under it stays under it, and marks stay where they are.
   const held = await place(page, 0.5, 0.5);
