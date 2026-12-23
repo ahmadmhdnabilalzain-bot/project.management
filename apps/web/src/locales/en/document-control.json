@@ -615,7 +615,6 @@
       "reply": "Reply",
       "answer": "Answer"
     },
-    "by": "{{company}} · {{date}}",
     "effect": "Effect on time and cost",
     "effectTime": "Affects time",
     "effectCost": "Affects cost",

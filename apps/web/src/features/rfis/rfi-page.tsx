@@ -226,13 +226,9 @@ function Entries({
         {entries.map((entry) => (
           <li key={entry.id} className="flex flex-col gap-1 py-2 first:pt-0 last:pb-0">
             <p className="text-sm text-text-muted">
-              {t(`rfi.entry.${entry.kind}`)} ·{' '}
-              <bdi>
-                {t('rfi.by', {
-                  company: companyOf(entry.organisationId),
-                  date: date(entry.createdAt),
-                })}
-              </bdi>
+              {/* Each part has its own direction, and the line keeps the reader's order. */}
+              {t(`rfi.entry.${entry.kind}`)} · <bdi>{companyOf(entry.organisationId)}</bdi> ·{' '}
+              <bdi>{date(entry.createdAt)}</bdi>
             </p>
             <p dir="auto" lang={entry.lang} className="whitespace-pre-wrap">
               {entry.body}
