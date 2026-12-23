@@ -3,7 +3,7 @@ import { Card } from '../../../components/ui/card';
 import { withNamespace } from '../../../i18n/lazy-namespace';
 import type { PageProps } from '../define-area';
 import { Facts, RecordLink, Register, ShowcaseHeader, StatusPill } from '../ui';
-import { ActionPill, SitePicture, useActions, useWords } from './common';
+import { ActionPill, useActions, useWords } from './common';
 import { useOperations, useOwn } from './data';
 import { communicationStrings } from './locales';
 import { carriedOver, type Action } from './model';
@@ -29,7 +29,11 @@ function ActionLine({ action }: { readonly action: Action }) {
             ? ` · ${t('toCheck', { day: `${weekday(action.checkDay)} ${day(action.checkDay)}` })}`
             : ''}
       </p>
-      {picture && <SitePicture />}
+      {picture && (
+        <p>
+          <RecordLink to={`communication/actions/${action.code}`}>{t('seeEvidence')}</RecordLink>
+        </p>
+      )}
     </div>
   );
 }

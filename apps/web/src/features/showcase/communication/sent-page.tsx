@@ -38,7 +38,7 @@ function Send({ id }: { readonly id: string }) {
           { label: t('sentOn'), value: `${day(send.day)} · ${send.time}` },
           {
             label: t('sentBy'),
-            value: `${person(send.sent_by)}، ${company(send.from_company)}`,
+            value: `${person(send.sent_by)} · ${company(send.from_company)}`,
           },
           {
             label: t('sentTo'),

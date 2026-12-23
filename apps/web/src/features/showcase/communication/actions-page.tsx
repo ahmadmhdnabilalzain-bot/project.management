@@ -36,7 +36,7 @@ function Course({ action }: { readonly action: Action }) {
           },
           { label: t('owner'), value: person(action.owner) },
           { label: t('checker'), value: person(action.checker) },
-          { label: t('due'), value: `${weekday(action.dueDay)}، ${day(action.dueDay)}` },
+          { label: t('due'), value: `${weekday(action.dueDay)} ${day(action.dueDay)}` },
           {
             label: t('checkedOn'),
             value: action.checked

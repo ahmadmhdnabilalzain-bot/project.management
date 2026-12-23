@@ -110,7 +110,10 @@ export function followedAction(row: FollowUp, meetingDay: number, weekday: numbe
   const dueDay =
     outcome === 'new_date' && row.new_due_plus !== null
       ? row.new_due_plus
-      : bases[row.due_base] + row.due_plus;
+      : // Work that is checked on a Tuesday is due by that day.
+        row.check === 'tuesday'
+        ? Math.min(bases[row.due_base] + row.due_plus, checkDay)
+        : bases[row.due_base] + row.due_plus;
   const waiting = checkDay === 0 ? 'check_today' : dueDay < 0 ? 'overdue' : 'open';
   return {
     code: row.code,
@@ -122,7 +125,10 @@ export function followedAction(row: FollowUp, meetingDay: number, weekday: numbe
     checker: row.checker,
     dueDay,
     checkDay,
-    checked: [...steps].reverse().find((step) => outcomeOf(step.kind)) ?? null,
+    // The owner saying "done" is not a check.
+    checked:
+      [...steps].reverse().find((s) => ['not_done', 'flagged', 'accepted'].includes(s.kind)) ??
+      null,
     state: outcome ?? waiting,
     isOverdue: outcome !== 'done' && outcome !== 'accepted' && dueDay < 0,
     steps,

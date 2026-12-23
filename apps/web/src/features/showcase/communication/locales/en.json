@@ -235,5 +235,6 @@
   "late": "Late",
   "staffExpiring": "Staff documents expiring at {{company}}: {{number}}",
   "clarifications": "Last day for tender questions: {{title}}",
-  "bids": "Bids due: {{title}}"
+  "bids": "Bids due: {{title}}",
+  "seeEvidence": "Picture of the finished work"
 }
