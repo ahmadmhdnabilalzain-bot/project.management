@@ -34,435 +34,435 @@ projects:
     environments:
       - name: demo
         services:
-        # ---------------------------------------------------------------- Public edge
-        # Serves the built web app and proxies /api/* to the private API: one origin, which the
-        # browser session model (backend-for-frontend, HttpOnly __Host- cookie) requires.
-        - type: web
-          name: pm-demo-web
-          runtime: docker
-          region: frankfurt
-          plan: 0.5c-512mb
-          dockerfilePath: ./apps/web/Dockerfile
-          dockerContext: .
-          healthCheckPath: /healthz
-          autoDeployTrigger: 'off'
-          envVars:
-            # Build-time values (Render passes them to `docker build` as ARGs). Public by nature.
-            - key: VITE_API_BASE_PATH
-              value: /api
-            - key: VITE_DEPLOYMENT_PROFILE
-              value: demo
-            # Runtime values for Caddy.
-            - key: API_UPSTREAM
-              fromService:
-                type: pserv
-                name: pm-demo-api
-                property: hostport
-            # The origin of the signed file links, for the page's content security policy:
-            # https://<pm-demo-files host>, the same value as S3_ENDPOINT on the API.
-            - key: STORAGE_PUBLIC_ORIGIN
-              sync: false
-            # The demo is behind a private link (infra/edge/gates/demo). `demo` builds the gate into
-            # this image; no other build of the web app sets it.
-            - key: EDGE_GATE
-              value: demo
-            # The key of the link, the same on pm-demo-auth. `demo.py key` sets a new one.
-            - key: DEMO_ACCESS_KEY
-              sync: false # python3 -c 'import secrets; print(secrets.token_urlsafe(32))'
-            - key: DEMO_AUTH_ORIGIN
-              sync: false # https://<pm-demo-auth host>, no trailing slash
+          # ---------------------------------------------------------------- Public edge
+          # Serves the built web app and proxies /api/* to the private API: one origin, which the
+          # browser session model (backend-for-frontend, HttpOnly __Host- cookie) requires.
+          - type: web
+            name: pm-demo-web
+            runtime: docker
+            region: frankfurt
+            plan: 0.5c-512mb
+            dockerfilePath: ./apps/web/Dockerfile
+            dockerContext: .
+            healthCheckPath: /healthz
+            autoDeployTrigger: 'off'
+            envVars:
+              # Build-time values (Render passes them to `docker build` as ARGs). Public by nature.
+              - key: VITE_API_BASE_PATH
+                value: /api
+              - key: VITE_DEPLOYMENT_PROFILE
+                value: demo
+              # Runtime values for Caddy.
+              - key: API_UPSTREAM
+                fromService:
+                  type: pserv
+                  name: pm-demo-api
+                  property: hostport
+              # The origin of the signed file links, for the page's content security policy:
+              # https://<pm-demo-files host>, the same value as S3_ENDPOINT on the API.
+              - key: STORAGE_PUBLIC_ORIGIN
+                sync: false
+              # The demo is behind a private link (infra/edge/gates/demo). `demo` builds the gate into
+              # this image; no other build of the web app sets it.
+              - key: EDGE_GATE
+                value: demo
+              # The key of the link, the same on pm-demo-auth. `demo.py key` sets a new one.
+              - key: DEMO_ACCESS_KEY
+                sync: false # python3 -c 'import secrets; print(secrets.token_urlsafe(32))'
+              - key: DEMO_AUTH_ORIGIN
+                sync: false # https://<pm-demo-auth host>, no trailing slash
 
-        # ------------------------------------------------------------------- Private API
-        - type: pserv
-          name: pm-demo-api
-          runtime: docker
-          region: frankfurt
-          plan: 0.5c-512mb
-          dockerfilePath: ./apps/api/Dockerfile
-          dockerContext: .
-          # Runs in the freshly built image, before traffic moves. A failure keeps the old version.
-          preDeployCommand: node migrate.mjs
-          # The migration URL (schema-owner credentials) exists only for the pre-deploy step:
-          # drop it before the API process starts so the running app cannot read it.
-          dockerCommand: sh -c 'unset DATABASE_MIGRATION_URL; exec node --import ./dist/platform/telemetry/register.js dist/main.js'
-          autoDeployTrigger: 'off'
-          envVars:
-            - key: NODE_ENV
-              value: production
-            - key: DEPLOYMENT_PROFILE
-              value: demo
-            # Which installation this is, on every log line (L-059). The demo has no releases; the
-            # commit is baked in at build time from Render's RENDER_GIT_COMMIT (apps/api/Dockerfile).
-            - key: CLIENT_NAME
-              value: demo
-            - key: APP_VERSION
-              value: 0.0.0-demo
-            - key: PORT
-              value: '3000'
-            # Number of proxies in front of the API on Render whose X-Forwarded-For entry is
-            # trusted. Start at 1 (pm-demo-web, Caddy). Raise to 2 only if, after the first deploy,
-            # the API logs Render's edge address instead of the client (runbook, "Client address").
-            - key: TRUST_PROXY_HOPS
-              value: '1'
-            - key: LOG_LEVEL
-              value: info
-            - key: DATABASE_POOL_MAX
-              value: '5'
-            # Runtime role `pm_app` over Neon's POOLED (-pooler) host.
-            - key: DATABASE_URL
-              sync: false
-            # Schema-owner role `pm_migrator` over the DIRECT host. Used by the pre-deploy command only.
-            - key: DATABASE_MIGRATION_URL
-              sync: false
-            - key: VALKEY_URL
-              fromService:
-                type: keyvalue
-                name: pm-demo-valkey
-                property: connectionString
-            # Browser sessions (ADR-0011). All seven are required in the demo profile: the API refuses
-            # to start without them, so sign-in is never silently off.
-            - key: PUBLIC_ORIGIN
-              sync: false # https://<web host>, no path, no trailing slash
-            - key: OIDC_ISSUER_URL
-              sync: false # https://<auth host>/realms/pm-demo
-            - key: OIDC_CLIENT_ID
-              value: pm-web
-            - key: OIDC_CLIENT_SECRET
-              sync: false # the confidential client's secret from the Keycloak realm
-            # Sessions live in their own Valkey instance (noeviction), never the queue one: the API
-            # refuses a SESSION_VALKEY_URL equal to VALKEY_URL outside the local profile (ADR-0011).
-            - key: SESSION_VALKEY_URL
-              fromService:
-                type: keyvalue
-                name: pm-demo-session-valkey
-                property: connectionString
-            - key: SESSION_LOCAL_KEK
-              sync: false # base64 of 32 random bytes, e.g. `openssl rand -base64 32`
-            - key: AUTH_IP_PEPPER
-              generateValue: true
-            # Encrypts stored personal data. Without a key provider nobody can be invited or sign a
-            # record. `development` derives every key from the one below; the production profile refuses it.
-            - key: CRYPTO_KEY_PROVIDER
-              value: development
-            # 32 random bytes in base64 (`openssl rand -base64 32`), generated on your own machine,
-            # never committed. Keep a copy: if it is lost or changed, stored personal data is unreadable.
-            - key: CRYPTO_DEV_ROOT_KEY
-              sync: false
-            # Generic S3 API (pm-demo-files below for the demo). MANDATORY: outside the `local` profile the
-            # API refuses to start without region, bucket and both keys (and that store needs the endpoint).
-            # The pre-deploy migration runs first, so create the bucket and token before deploying.
-            - key: S3_ENDPOINT
-              sync: false # https://<pm-demo-files host>, no trailing slash
-            - key: S3_REGION
-              value: us-east-1
-            - key: S3_BUCKET
-              value: pm-demo-files
-            # Path style (https://<host>/<bucket>/...): the web edge's content security policy allows
-            # STORAGE_PUBLIC_ORIGIN, which has no bucket in its host name.
-            - key: S3_FORCE_PATH_STYLE
-              value: 'true'
-            - key: S3_ACCESS_KEY_ID
-              sync: false
-            - key: S3_SECRET_ACCESS_KEY
-              sync: false
-            # A second identity that signs uploads only; it must differ from the one above.
-            - key: S3_UPLOAD_ACCESS_KEY_ID
-              sync: false
-            - key: S3_UPLOAD_SECRET_ACCESS_KEY
-              sync: false
-            # Seals attendance device secrets at rest. 32 random bytes in base64, generated on your
-            # own machine (`openssl rand -base64 32`), never committed. Blank: the API starts, but
-            # device enrolment answers 503. Keep a copy: see the runbook, "Attendance sealing key".
-            - key: ATTENDANCE_DEVICE_SECRET_SEALING_KEY
-              sync: false
-            # The inspection list is empty until the quality module has its first slice.
-            - key: MODULES_DISABLED
-              value: quality
-            # Demo only: the local signature scanner recognises just the EICAR test string and calls
-            # everything else clean, so the demo can serve uploads (synthetic data only). It is NOT an
-            # antivirus, and the production profile refuses it at startup.
-            - key: ATTACHMENT_SCANNER
-              value: local-signature
-            # The signature scanner reads a whole file into memory: one at a time on a small instance.
-            - key: ATTACHMENT_MAX_CONCURRENT_COMPLETIONS
-              value: '1'
-            # 25 MB. The worker reads a whole file into memory to make its review copy.
-            - key: ATTACHMENT_MAX_SIZE_BYTES
-              value: '26214400'
+          # ------------------------------------------------------------------- Private API
+          - type: pserv
+            name: pm-demo-api
+            runtime: docker
+            region: frankfurt
+            plan: 0.5c-512mb
+            dockerfilePath: ./apps/api/Dockerfile
+            dockerContext: .
+            # Runs in the freshly built image, before traffic moves. A failure keeps the old version.
+            preDeployCommand: node migrate.mjs
+            # The migration URL (schema-owner credentials) exists only for the pre-deploy step:
+            # drop it before the API process starts so the running app cannot read it.
+            dockerCommand: sh -c 'unset DATABASE_MIGRATION_URL; exec node --import ./dist/platform/telemetry/register.js dist/main.js'
+            autoDeployTrigger: 'off'
+            envVars:
+              - key: NODE_ENV
+                value: production
+              - key: DEPLOYMENT_PROFILE
+                value: demo
+              # Which installation this is, on every log line (L-059). The demo has no releases; the
+              # commit is baked in at build time from Render's RENDER_GIT_COMMIT (apps/api/Dockerfile).
+              - key: CLIENT_NAME
+                value: demo
+              - key: APP_VERSION
+                value: 0.0.0-demo
+              - key: PORT
+                value: '3000'
+              # Number of proxies in front of the API on Render whose X-Forwarded-For entry is
+              # trusted. Start at 1 (pm-demo-web, Caddy). Raise to 2 only if, after the first deploy,
+              # the API logs Render's edge address instead of the client (runbook, "Client address").
+              - key: TRUST_PROXY_HOPS
+                value: '1'
+              - key: LOG_LEVEL
+                value: info
+              - key: DATABASE_POOL_MAX
+                value: '5'
+              # Runtime role `pm_app` over Neon's POOLED (-pooler) host.
+              - key: DATABASE_URL
+                sync: false
+              # Schema-owner role `pm_migrator` over the DIRECT host. Used by the pre-deploy command only.
+              - key: DATABASE_MIGRATION_URL
+                sync: false
+              - key: VALKEY_URL
+                fromService:
+                  type: keyvalue
+                  name: pm-demo-valkey
+                  property: connectionString
+              # Browser sessions (ADR-0011). All seven are required in the demo profile: the API refuses
+              # to start without them, so sign-in is never silently off.
+              - key: PUBLIC_ORIGIN
+                sync: false # https://<web host>, no path, no trailing slash
+              - key: OIDC_ISSUER_URL
+                sync: false # https://<auth host>/realms/pm-demo
+              - key: OIDC_CLIENT_ID
+                value: pm-web
+              - key: OIDC_CLIENT_SECRET
+                sync: false # the confidential client's secret from the Keycloak realm
+              # Sessions live in their own Valkey instance (noeviction), never the queue one: the API
+              # refuses a SESSION_VALKEY_URL equal to VALKEY_URL outside the local profile (ADR-0011).
+              - key: SESSION_VALKEY_URL
+                fromService:
+                  type: keyvalue
+                  name: pm-demo-session-valkey
+                  property: connectionString
+              - key: SESSION_LOCAL_KEK
+                sync: false # base64 of 32 random bytes, e.g. `openssl rand -base64 32`
+              - key: AUTH_IP_PEPPER
+                generateValue: true
+              # Encrypts stored personal data. Without a key provider nobody can be invited or sign a
+              # record. `development` derives every key from the one below; the production profile refuses it.
+              - key: CRYPTO_KEY_PROVIDER
+                value: development
+              # 32 random bytes in base64 (`openssl rand -base64 32`), generated on your own machine,
+              # never committed. Keep a copy: if it is lost or changed, stored personal data is unreadable.
+              - key: CRYPTO_DEV_ROOT_KEY
+                sync: false
+              # Generic S3 API (pm-demo-files below for the demo). MANDATORY: outside the `local` profile the
+              # API refuses to start without region, bucket and both keys (and that store needs the endpoint).
+              # The pre-deploy migration runs first, so create the bucket and token before deploying.
+              - key: S3_ENDPOINT
+                sync: false # https://<pm-demo-files host>, no trailing slash
+              - key: S3_REGION
+                value: us-east-1
+              - key: S3_BUCKET
+                value: pm-demo-files
+              # Path style (https://<host>/<bucket>/...): the web edge's content security policy allows
+              # STORAGE_PUBLIC_ORIGIN, which has no bucket in its host name.
+              - key: S3_FORCE_PATH_STYLE
+                value: 'true'
+              - key: S3_ACCESS_KEY_ID
+                sync: false
+              - key: S3_SECRET_ACCESS_KEY
+                sync: false
+              # A second identity that signs uploads only; it must differ from the one above.
+              - key: S3_UPLOAD_ACCESS_KEY_ID
+                sync: false
+              - key: S3_UPLOAD_SECRET_ACCESS_KEY
+                sync: false
+              # Seals attendance device secrets at rest. 32 random bytes in base64, generated on your
+              # own machine (`openssl rand -base64 32`), never committed. Blank: the API starts, but
+              # device enrolment answers 503. Keep a copy: see the runbook, "Attendance sealing key".
+              - key: ATTENDANCE_DEVICE_SECRET_SEALING_KEY
+                sync: false
+              # The inspection list is empty until the quality module has its first slice.
+              - key: MODULES_DISABLED
+                value: quality
+              # Demo only: the local signature scanner recognises just the EICAR test string and calls
+              # everything else clean, so the demo can serve uploads (synthetic data only). It is NOT an
+              # antivirus, and the production profile refuses it at startup.
+              - key: ATTACHMENT_SCANNER
+                value: local-signature
+              # The signature scanner reads a whole file into memory: one at a time on a small instance.
+              - key: ATTACHMENT_MAX_CONCURRENT_COMPLETIONS
+                value: '1'
+              # 25 MB. The worker reads a whole file into memory to make its review copy.
+              - key: ATTACHMENT_MAX_SIZE_BYTES
+                value: '26214400'
 
-        # --------------------------------------------------------- Background processes
-        # The event relay and the worker in one process, which only the demo profile accepts
-        # (`--with-relay`). Without it a submittal with a PDF cannot be sent: nothing makes the review
-        # copy. It never sees the migration login, the upload identity or the session store.
-        - type: worker
-          name: pm-demo-worker
-          runtime: docker
-          region: frankfurt
-          plan: 1c-2g
-          dockerfilePath: ./apps/api/Dockerfile
-          dockerContext: .
-          dockerCommand: node --import ./dist/platform/telemetry/register-worker.js dist/worker.js --with-relay
-          autoDeployTrigger: 'off'
-          envVars:
-            - key: NODE_ENV
-              value: production
-            - key: DEPLOYMENT_PROFILE
-              value: demo
-            - key: CLIENT_NAME
-              value: demo
-            - key: APP_VERSION
-              value: 0.0.0-demo
-            - key: LOG_LEVEL
-              value: info
-            - key: DATABASE_POOL_MAX
-              value: '5'
-            # Four logins, each with its own role, over Neon's POOLED host.
-            - key: DATABASE_URL
-              sync: false # pm_app
-            - key: EVENTS_RELAY_DATABASE_URL
-              sync: false # pm_relay
-            - key: WORKFLOW_TIMER_DATABASE_URL
-              sync: false # pm_timer
-            - key: AUDIT_VERIFY_DATABASE_URL
-              sync: false # pm_auditor; the demo anchors the audit log nowhere
-            - key: VALKEY_URL
-              fromService:
-                type: keyvalue
-                name: pm-demo-valkey
-                property: connectionString
-            # The Ed25519 pair that signs events. Runbook, "Event signing keys".
-            - key: EVENTS_SIGNING_KEY_ID
-              value: demo
-            - key: EVENTS_SIGNING_PRIVATE_KEY
-              sync: false
-            - key: EVENTS_VERIFY_PUBLIC_KEYS
-              sync: false # demo:<public key>
-            - key: CRYPTO_KEY_PROVIDER
-              value: development
-            - key: CRYPTO_DEV_ROOT_KEY
-              fromService:
-                type: pserv
-                name: pm-demo-api
-                envVarKey: CRYPTO_DEV_ROOT_KEY
-            - key: MODULES_DISABLED
-              value: quality
-            # The bucket's lifecycle rule removes abandoned uploads instead.
-            - key: ATTACHMENT_ORPHAN_SWEEP
-              value: 'off'
-            - key: ATTACHMENT_MAX_SIZE_BYTES
-              value: '26214400'
-            - key: S3_ENDPOINT
-              fromService:
-                type: pserv
-                name: pm-demo-api
-                envVarKey: S3_ENDPOINT
-            - key: S3_REGION
-              fromService:
-                type: pserv
-                name: pm-demo-api
-                envVarKey: S3_REGION
-            - key: S3_BUCKET
-              fromService:
-                type: pserv
-                name: pm-demo-api
-                envVarKey: S3_BUCKET
-            - key: S3_FORCE_PATH_STYLE
-              value: 'true'
-            # A third identity, for the document jobs only: never the API's or the upload one.
-            - key: S3_DOCUMENT_ACCESS_KEY_ID
-              sync: false
-            - key: S3_DOCUMENT_SECRET_ACCESS_KEY
-              sync: false
-            # The PDF renderer. Read from the review sheet and stamp onwards; ignored until then.
-            - key: RENDERER_URL
-              sync: false # http://<private address of pm-demo-renderer>:3000
-            - key: RENDERER_USERNAME
-              value: renderer
-            - key: RENDERER_PASSWORD
-              fromService:
-                type: pserv
-                name: pm-demo-renderer
-                envVarKey: GOTENBERG_API_BASIC_AUTH_PASSWORD
+          # --------------------------------------------------------- Background processes
+          # The event relay and the worker in one process, which only the demo profile accepts
+          # (`--with-relay`). Without it a submittal with a PDF cannot be sent: nothing makes the review
+          # copy. It never sees the migration login, the upload identity or the session store.
+          - type: worker
+            name: pm-demo-worker
+            runtime: docker
+            region: frankfurt
+            plan: 1c-2g
+            dockerfilePath: ./apps/api/Dockerfile
+            dockerContext: .
+            dockerCommand: node --import ./dist/platform/telemetry/register-worker.js dist/worker.js --with-relay
+            autoDeployTrigger: 'off'
+            envVars:
+              - key: NODE_ENV
+                value: production
+              - key: DEPLOYMENT_PROFILE
+                value: demo
+              - key: CLIENT_NAME
+                value: demo
+              - key: APP_VERSION
+                value: 0.0.0-demo
+              - key: LOG_LEVEL
+                value: info
+              - key: DATABASE_POOL_MAX
+                value: '5'
+              # Four logins, each with its own role, over Neon's POOLED host.
+              - key: DATABASE_URL
+                sync: false # pm_app
+              - key: EVENTS_RELAY_DATABASE_URL
+                sync: false # pm_relay
+              - key: WORKFLOW_TIMER_DATABASE_URL
+                sync: false # pm_timer
+              - key: AUDIT_VERIFY_DATABASE_URL
+                sync: false # pm_auditor; the demo anchors the audit log nowhere
+              - key: VALKEY_URL
+                fromService:
+                  type: keyvalue
+                  name: pm-demo-valkey
+                  property: connectionString
+              # The Ed25519 pair that signs events. Runbook, "Event signing keys".
+              - key: EVENTS_SIGNING_KEY_ID
+                value: demo
+              - key: EVENTS_SIGNING_PRIVATE_KEY
+                sync: false
+              - key: EVENTS_VERIFY_PUBLIC_KEYS
+                sync: false # demo:<public key>
+              - key: CRYPTO_KEY_PROVIDER
+                value: development
+              - key: CRYPTO_DEV_ROOT_KEY
+                fromService:
+                  type: pserv
+                  name: pm-demo-api
+                  envVarKey: CRYPTO_DEV_ROOT_KEY
+              - key: MODULES_DISABLED
+                value: quality
+              # The bucket's lifecycle rule removes abandoned uploads instead.
+              - key: ATTACHMENT_ORPHAN_SWEEP
+                value: 'off'
+              - key: ATTACHMENT_MAX_SIZE_BYTES
+                value: '26214400'
+              - key: S3_ENDPOINT
+                fromService:
+                  type: pserv
+                  name: pm-demo-api
+                  envVarKey: S3_ENDPOINT
+              - key: S3_REGION
+                fromService:
+                  type: pserv
+                  name: pm-demo-api
+                  envVarKey: S3_REGION
+              - key: S3_BUCKET
+                fromService:
+                  type: pserv
+                  name: pm-demo-api
+                  envVarKey: S3_BUCKET
+              - key: S3_FORCE_PATH_STYLE
+                value: 'true'
+              # A third identity, for the document jobs only: never the API's or the upload one.
+              - key: S3_DOCUMENT_ACCESS_KEY_ID
+                sync: false
+              - key: S3_DOCUMENT_SECRET_ACCESS_KEY
+                sync: false
+              # The PDF renderer. Read from the review sheet and stamp onwards; ignored until then.
+              - key: RENDERER_URL
+                sync: false # http://<private address of pm-demo-renderer>:3000
+              - key: RENDERER_USERNAME
+                value: renderer
+              - key: RENDERER_PASSWORD
+                fromService:
+                  type: pserv
+                  name: pm-demo-renderer
+                  envVarKey: GOTENBERG_API_BASIC_AUTH_PASSWORD
 
-        # ------------------------------------------------------------------ PDF renderer
-        # PRIVATE. The hardened Gotenberg of ADR-0017.
-        - type: pserv
-          name: pm-demo-renderer
-          # The pinned image of infra/renderer/compose.yaml as it is published: nothing of ours is built.
-          # The flags are those of that file (apps/api/test/renderer-config.test.ts keeps them the same).
-          # Render cannot mount a read-only file system or drop capabilities, and the image keeps its own
-          # fonts, so a font we failed to send would be replaced unnoticed: acceptable for a demo that
-          # renders our own HTML of synthetic data on a private service.
-          runtime: image
-          image:
-            url: gotenberg/gotenberg:9.14.0@sha256:8edd96f0388e01c5f6b1ea84fe53d5f98abcd68a444030260004551f84433cf9
-          region: frankfurt
-          plan: 1c-2g
-          envVars:
-            - key: GOTENBERG_API_BASIC_AUTH_USERNAME
-              value: renderer
-            - key: GOTENBERG_API_BASIC_AUTH_PASSWORD
-              generateValue: true
-            - key: CHROMIUM_ALLOW_LIST
-              value: '^file:///tmp/'
-            - key: CHROMIUM_DENY_PRIVATE_IPS
-              value: 'true'
-            - key: CHROMIUM_DENY_PUBLIC_IPS
-              value: 'true'
-            - key: PDF_DENY_PRIVATE_IPS
-              value: 'true'
-            - key: PDF_DENY_PUBLIC_IPS
-              value: 'true'
-            - key: CHROMIUM_DISABLE_JAVASCRIPT
-              value: 'true'
-            - key: API_DISABLE_DOWNLOAD_FROM
-              value: 'true'
-            - key: WEBHOOK_DISABLE
-              value: 'true'
-            - key: LIBREOFFICE_DISABLE_ROUTES
-              value: 'true'
-            - key: API_ENABLE_BASIC_AUTH
-              value: 'true'
-            - key: API_TIMEOUT
-              value: 60s
-            - key: API_BODY_LIMIT
-              value: 100MB
-            - key: CHROMIUM_MAX_QUEUE_SIZE
-              value: '20'
-            - key: CHROMIUM_MAX_CONCURRENCY
-              value: '3'
-            - key: CHROMIUM_MAX_MEMORY
-              value: 800MB
-            - key: CHROMIUM_RESTART_AFTER
-              value: '100'
-            - key: CHROMIUM_AUTO_START
-              value: 'true'
+          # ------------------------------------------------------------------ PDF renderer
+          # PRIVATE. The hardened Gotenberg of ADR-0017.
+          - type: pserv
+            name: pm-demo-renderer
+            # The pinned image of infra/renderer/compose.yaml as it is published: nothing of ours is built.
+            # The flags are those of that file (apps/api/test/renderer-config.test.ts keeps them the same).
+            # Render cannot mount a read-only file system or drop capabilities, and the image keeps its own
+            # fonts, so a font we failed to send would be replaced unnoticed: acceptable for a demo that
+            # renders our own HTML of synthetic data on a private service.
+            runtime: image
+            image:
+              url: gotenberg/gotenberg:9.14.0@sha256:8edd96f0388e01c5f6b1ea84fe53d5f98abcd68a444030260004551f84433cf9
+            region: frankfurt
+            plan: 1c-2g
+            envVars:
+              - key: GOTENBERG_API_BASIC_AUTH_USERNAME
+                value: renderer
+              - key: GOTENBERG_API_BASIC_AUTH_PASSWORD
+                generateValue: true
+              - key: CHROMIUM_ALLOW_LIST
+                value: '^file:///tmp/'
+              - key: CHROMIUM_DENY_PRIVATE_IPS
+                value: 'true'
+              - key: CHROMIUM_DENY_PUBLIC_IPS
+                value: 'true'
+              - key: PDF_DENY_PRIVATE_IPS
+                value: 'true'
+              - key: PDF_DENY_PUBLIC_IPS
+                value: 'true'
+              - key: CHROMIUM_DISABLE_JAVASCRIPT
+                value: 'true'
+              - key: API_DISABLE_DOWNLOAD_FROM
+                value: 'true'
+              - key: WEBHOOK_DISABLE
+                value: 'true'
+              - key: LIBREOFFICE_DISABLE_ROUTES
+                value: 'true'
+              - key: API_ENABLE_BASIC_AUTH
+                value: 'true'
+              - key: API_TIMEOUT
+                value: 60s
+              - key: API_BODY_LIMIT
+                value: 100MB
+              - key: CHROMIUM_MAX_QUEUE_SIZE
+                value: '20'
+              - key: CHROMIUM_MAX_CONCURRENCY
+                value: '3'
+              - key: CHROMIUM_MAX_MEMORY
+                value: 800MB
+              - key: CHROMIUM_RESTART_AFTER
+                value: '100'
+              - key: CHROMIUM_AUTO_START
+                value: 'true'
 
-        # -------------------------------------------------------------------- Auth edge
-        # The only public door to Keycloak (Keycloak reverse-proxy guide: expose /realms/,
-        # /resources/ and /.well-known/; keep /admin/, /realms/master/, /metrics and /health
-        # internal). Its own origin: Keycloak is never routed through pm-demo-web.
-        - type: web
-          name: pm-demo-auth
-          runtime: docker
-          region: frankfurt
-          plan: 0.5c-512mb
-          dockerfilePath: ./infra/render/auth-edge/Dockerfile
-          dockerContext: .
-          healthCheckPath: /healthz
-          autoDeployTrigger: 'off'
-          envVars:
-            - key: KEYCLOAK_UPSTREAM
-              fromService:
-                type: pserv
-                name: pm-demo-keycloak
-                property: hostport
-            # The login page holds the demo's passwords: nothing but the API's own calls passes
-            # without the key of the private link.
-            - key: DEMO_ACCESS_KEY
-              sync: false # the same value as on pm-demo-web
-            - key: DEMO_WEB_ORIGIN
-              sync: false # https://<web host>, no trailing slash
+          # -------------------------------------------------------------------- Auth edge
+          # The only public door to Keycloak (Keycloak reverse-proxy guide: expose /realms/,
+          # /resources/ and /.well-known/; keep /admin/, /realms/master/, /metrics and /health
+          # internal). Its own origin: Keycloak is never routed through pm-demo-web.
+          - type: web
+            name: pm-demo-auth
+            runtime: docker
+            region: frankfurt
+            plan: 0.5c-512mb
+            dockerfilePath: ./infra/render/auth-edge/Dockerfile
+            dockerContext: .
+            healthCheckPath: /healthz
+            autoDeployTrigger: 'off'
+            envVars:
+              - key: KEYCLOAK_UPSTREAM
+                fromService:
+                  type: pserv
+                  name: pm-demo-keycloak
+                  property: hostport
+              # The login page holds the demo's passwords: nothing but the API's own calls passes
+              # without the key of the private link.
+              - key: DEMO_ACCESS_KEY
+                sync: false # the same value as on pm-demo-web
+              - key: DEMO_WEB_ORIGIN
+                sync: false # https://<web host>, no trailing slash
 
-        # -------------------------------------------------------------------- Keycloak
-        # PRIVATE: reachable only from pm-demo-auth on Render's private network. Plan 1c-2g:
-        # Keycloak needs about 1.25 GB. No health check path: private services have none; the
-        # container HEALTHCHECK (management port 9000) covers readiness.
-        - type: pserv
-          name: pm-demo-keycloak
-          runtime: docker
-          region: frankfurt
-          plan: 1c-2g
-          dockerfilePath: ./infra/render/keycloak/Dockerfile
-          dockerContext: .
-          autoDeployTrigger: 'off'
-          envVars:
-            # Where the realm posts back-channel logout: the API, over the private network.
-            - key: DEMO_API_HOSTPORT
-              fromService:
-                type: pserv
-                name: pm-demo-api
-                property: hostport
-            - key: KC_HTTP_PORT
-              value: '10000'
-            # https://<pm-demo-auth host>, exactly as the browser reaches it. A full URL fixes
-            # scheme, host and path in every URL Keycloak builds (Keycloak hostname guide).
-            - key: KC_HOSTNAME
-              sync: false
-            # JDBC URL of the DIRECT Neon host, database `keycloak`:
-            # jdbc:postgresql://<direct host>/keycloak?sslmode=require
-            - key: KC_DB_URL
-              sync: false
-            # The database's smallest compute allows 112 connections; the default pool is 100.
-            - key: KC_DB_POOL_MAX_SIZE
-              value: '20'
-            - key: KC_DB_USERNAME
-              value: keycloak
-            - key: KC_DB_PASSWORD
-              sync: false
-            - key: KC_BOOTSTRAP_ADMIN_USERNAME
-              value: demo-admin
-            - key: KC_BOOTSTRAP_ADMIN_PASSWORD
-              generateValue: true
-            # Used by the realm import: https://<web host>, no trailing slash.
-            - key: DEMO_OIDC_CLIENT_SECRET
-              sync: false # the same value as OIDC_CLIENT_SECRET on pm-demo-api
-            - key: DEMO_WEB_ORIGIN
-              sync: false
-            - key: DEMO_PASSWORD_CONSULTANT
-              generateValue: true
-            - key: DEMO_PASSWORD_CONTRACTOR
-              generateValue: true
-            - key: DEMO_PASSWORD_MANAGER
-              generateValue: true
-            - key: DEMO_PASSWORD_CLIENT
-              generateValue: true
+          # -------------------------------------------------------------------- Keycloak
+          # PRIVATE: reachable only from pm-demo-auth on Render's private network. Plan 1c-2g:
+          # Keycloak needs about 1.25 GB. No health check path: private services have none; the
+          # container HEALTHCHECK (management port 9000) covers readiness.
+          - type: pserv
+            name: pm-demo-keycloak
+            runtime: docker
+            region: frankfurt
+            plan: 1c-2g
+            dockerfilePath: ./infra/render/keycloak/Dockerfile
+            dockerContext: .
+            autoDeployTrigger: 'off'
+            envVars:
+              # Where the realm posts back-channel logout: the API, over the private network.
+              - key: DEMO_API_HOSTPORT
+                fromService:
+                  type: pserv
+                  name: pm-demo-api
+                  property: hostport
+              - key: KC_HTTP_PORT
+                value: '10000'
+              # https://<pm-demo-auth host>, exactly as the browser reaches it. A full URL fixes
+              # scheme, host and path in every URL Keycloak builds (Keycloak hostname guide).
+              - key: KC_HOSTNAME
+                sync: false
+              # JDBC URL of the DIRECT Neon host, database `keycloak`:
+              # jdbc:postgresql://<direct host>/keycloak?sslmode=require
+              - key: KC_DB_URL
+                sync: false
+              # The database's smallest compute allows 112 connections; the default pool is 100.
+              - key: KC_DB_POOL_MAX_SIZE
+                value: '20'
+              - key: KC_DB_USERNAME
+                value: keycloak
+              - key: KC_DB_PASSWORD
+                sync: false
+              - key: KC_BOOTSTRAP_ADMIN_USERNAME
+                value: demo-admin
+              - key: KC_BOOTSTRAP_ADMIN_PASSWORD
+                generateValue: true
+              # Used by the realm import: https://<web host>, no trailing slash.
+              - key: DEMO_OIDC_CLIENT_SECRET
+                sync: false # the same value as OIDC_CLIENT_SECRET on pm-demo-api
+              - key: DEMO_WEB_ORIGIN
+                sync: false
+              - key: DEMO_PASSWORD_CONSULTANT
+                generateValue: true
+              - key: DEMO_PASSWORD_CONTRACTOR
+                generateValue: true
+              - key: DEMO_PASSWORD_MANAGER
+                generateValue: true
+              - key: DEMO_PASSWORD_CLIENT
+                generateValue: true
 
-        # ------------------------------------------------------------------- File store
-        # MinIO, the store our tests use, on a disk. PUBLIC, because a browser follows signed links to
-        # it: Render serves it over HTTPS, the web console is off, and every request needs a key or a
-        # signed link. Identities and policies: scripts/demo/storage-setup.sh.
-        - type: web
-          name: pm-demo-files
-          runtime: image
-          image:
-            url: pgsty/minio:RELEASE.2026-08-04T00-00-00Z@sha256:b6bfe7239bfc83fb90d31612d9704d86039dd714f7904b3f1ad68f211e602372
-          region: frankfurt
-          plan: 0.5c-512mb
-          dockerCommand: minio server /data --address :10000
-          healthCheckPath: /minio/health/live
-          disk:
+          # ------------------------------------------------------------------- File store
+          # MinIO, the store our tests use, on a disk. PUBLIC, because a browser follows signed links to
+          # it: Render serves it over HTTPS, the web console is off, and every request needs a key or a
+          # signed link. Identities and policies: scripts/demo/storage-setup.sh.
+          - type: web
             name: pm-demo-files
-            mountPath: /data
-            sizeGB: 5
-          envVars:
-            - key: PORT
-              value: '10000'
-            - key: MINIO_BROWSER
-              value: 'off'
-            - key: MINIO_ROOT_USER
-              value: pm_demo_root
-            - key: MINIO_ROOT_PASSWORD
-              sync: false # openssl rand -hex 20
-            # https://<web host>: the only origin whose pages may read or write files.
-            - key: MINIO_API_CORS_ALLOW_ORIGIN
-              sync: false
+            runtime: image
+            image:
+              url: pgsty/minio:RELEASE.2026-08-04T00-00-00Z@sha256:b6bfe7239bfc83fb90d31612d9704d86039dd714f7904b3f1ad68f211e602372
+            region: frankfurt
+            plan: 0.5c-512mb
+            dockerCommand: minio server /data --address :10000
+            healthCheckPath: /minio/health/live
+            disk:
+              name: pm-demo-files
+              mountPath: /data
+              sizeGB: 5
+            envVars:
+              - key: PORT
+                value: '10000'
+              - key: MINIO_BROWSER
+                value: 'off'
+              - key: MINIO_ROOT_USER
+                value: pm_demo_root
+              - key: MINIO_ROOT_PASSWORD
+                sync: false # openssl rand -hex 20
+              # https://<web host>: the only origin whose pages may read or write files.
+              - key: MINIO_API_CORS_ALLOW_ORIGIN
+                sync: false
 
-        # ------------------------------------------------------------------- Key Value
-        # Valkey-compatible store for BullMQ queues and cache. Internal only (empty allow list).
-        # BullMQ requires `noeviction`.
-        - type: keyvalue
-          name: pm-demo-valkey
-          region: frankfurt
-          plan: 256mb
-          maxmemoryPolicy: noeviction
-          ipAllowList: []
+          # ------------------------------------------------------------------- Key Value
+          # Valkey-compatible store for BullMQ queues and cache. Internal only (empty allow list).
+          # BullMQ requires `noeviction`.
+          - type: keyvalue
+            name: pm-demo-valkey
+            region: frankfurt
+            plan: 256mb
+            maxmemoryPolicy: noeviction
+            ipAllowList: []
 
-        # Browser sessions (ADR-0011): a separate instance, `noeviction`, so a full store rejects writes
-        # instead of silently dropping sessions. Internal only.
-        - type: keyvalue
-          name: pm-demo-session-valkey
-          region: frankfurt
-          plan: 256mb
-          maxmemoryPolicy: noeviction
-          ipAllowList: []
+          # Browser sessions (ADR-0011): a separate instance, `noeviction`, so a full store rejects writes
+          # instead of silently dropping sessions. Internal only.
+          - type: keyvalue
+            name: pm-demo-session-valkey
+            region: frankfurt
+            plan: 256mb
+            maxmemoryPolicy: noeviction
+            ipAllowList: []

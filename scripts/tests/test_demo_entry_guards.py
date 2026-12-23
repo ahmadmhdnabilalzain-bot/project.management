@@ -39,8 +39,8 @@ def properties() -> dict[str, str]:
 
 def service(name: str) -> str:
     """The block of one service in the blueprint."""
-    blocks = re.split(r"\n        - type: ", read("render.yaml"))
-    [found] = [block for block in blocks if re.search(rf"\n          name: {name}\n", block)]
+    blocks = re.split(r"\n\s+- type: ", read("render.yaml"))
+    [found] = [block for block in blocks if re.search(rf"\n\s+name: {name}\n", block)]
     return found
 
 
