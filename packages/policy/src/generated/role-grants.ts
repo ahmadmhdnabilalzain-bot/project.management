@@ -2607,7 +2607,6 @@ export const ROLE_GRANTS: Grants = {
     permissions: [
       'ai_assistant:use',
       'approved_sample:view',
-      'attachment:add',
       'attachment:view',
       'attendance_headcount:view',
       'audit_log:export',
@@ -2660,7 +2659,6 @@ export const ROLE_GRANTS: Grants = {
       'responsibility:view',
       'rfi:view',
       'search:query',
-      'signature:create',
       'signature:verify',
       'site_certified_item:view',
       'snag:view',
