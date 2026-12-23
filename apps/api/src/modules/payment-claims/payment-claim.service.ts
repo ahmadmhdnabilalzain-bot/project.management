@@ -10,7 +10,6 @@ import type {
   PaymentClaimActionInput,
   PaymentClaimDetail,
   PaymentClaimStage,
-  PaymentClaimStepKind,
 } from '@pm/contracts';
 import { PAYMENT_CLAIM_LIST_MAX, paymentClaimSteppedV1 } from '@pm/contracts';
 import { eq } from 'drizzle-orm';
@@ -24,6 +23,7 @@ import type { RecordGrantService } from '../../platform/grants/record-grant.serv
 import type { MoneyGuard } from '../../platform/money-guard/index.js';
 import { CLAIM_STEPS, correctable, permissionOf } from './domain/claim-steps.js';
 import { actionsFor, holds } from './payment-claim.actions.js';
+import { type Move, noteClaim, writeStep } from './payment-claim.writes.js';
 import { dueOnWorkingDay } from './domain/due-dates.js';
 import type { ClaimCaller, ClaimDecisions } from './payment-claim.decisions.js';
 import {
@@ -39,10 +39,10 @@ import { describeClaims, describeClaimWithSteps } from './payment-claim.describe
 import { grantReaders } from './payment-claim.readers.js';
 import * as repository from './payment-claim.repository.js';
 import type { ContractOfClaim, StoredClaim } from './payment-claim.repository.js';
-import { paymentClaim, paymentClaimStep, PAYMENT_CLAIM_RECORD_TYPE } from './persistence/schema.js';
+import { paymentClaim, PAYMENT_CLAIM_RECORD_TYPE } from './persistence/schema.js';
 
 export interface PaymentClaimDependencies {
-  readonly decisions: ClaimDecisions;
+  readonly decisions: Pick<ClaimDecisions, 'require' | 'may'>;
   readonly grants: RecordGrantService;
   readonly audit: Pick<AuditWriter, 'record'>;
   readonly outbox: Pick<Outbox, 'emit'>;
@@ -52,15 +52,6 @@ export interface PaymentClaimDependencies {
 }
 
 type Steps = Awaited<ReturnType<typeof repository.stepsOf>>;
-
-interface Move {
-  readonly kind: PaymentClaimStepKind;
-  readonly to: PaymentClaimStage;
-  readonly dueOn: string | null;
-  readonly paidOn: string | null;
-  readonly note?: string | undefined;
-  readonly correctsSeq?: number | undefined;
-}
 
 export class PaymentClaimService {
   constructor(private readonly deps: PaymentClaimDependencies) {}
@@ -120,13 +111,13 @@ export class PaymentClaimService {
     });
     const readers = await repository.readersOfProject(tx, caller.projectId);
     await grantReaders(tx, this.deps.grants, actor, { id, ownerOrgId: orgId }, readers);
-    await this.writeStep(tx, caller, id, 1, {
+    await writeStep(tx, caller, this.deps.clock.now(), id, 1, {
       kind: 'create',
       to: 'draft',
       dueOn: null,
       paidOn: null,
     });
-    await this.note(tx, caller, 'payment_claim.created', id);
+    await noteClaim(this.deps.audit, tx, caller, 'payment_claim.created', id);
     const claim = await repository.findClaim(tx, id);
     if (claim === undefined) throw new Error(`Claim ${id} cannot be read back.`);
     return this.detail(tx, caller, claim);
@@ -258,8 +249,8 @@ export class PaymentClaimService {
       .set({ stage: move.to, dueOn: move.dueOn, paidOn: move.paidOn })
       .where(eq(paymentClaim.id, claim.id));
     const seq = (steps.at(-1)?.seq ?? 0) + 1;
-    await this.writeStep(tx, caller, claim.id, seq, move, claim.stage);
-    await this.note(tx, caller, `payment_claim.${move.kind}`, claim.id);
+    await writeStep(tx, caller, this.deps.clock.now(), claim.id, seq, move, claim.stage);
+    await noteClaim(this.deps.audit, tx, caller, `payment_claim.${move.kind}`, claim.id);
     const after = await repository.findClaim(tx, claim.id);
     if (after === undefined) throw new Error(`Claim ${claim.id} cannot be read back.`);
     await this.deps.outbox.emit(tx, paymentClaimSteppedV1, {
@@ -275,47 +266,6 @@ export class PaymentClaimService {
       },
     });
     return this.detail(tx, caller, after);
-  }
-
-  private async writeStep(
-    tx: TenantTransaction,
-    caller: ClaimCaller,
-    claimId: string,
-    seq: number,
-    move: Move,
-    stageFrom?: string,
-  ): Promise<void> {
-    await tx.insert(paymentClaimStep).values({
-      tenantId: caller.principal.tenantId,
-      projectId: caller.projectId,
-      claimId,
-      seq,
-      kind: move.kind,
-      stageFrom: stageFrom ?? null,
-      stageTo: move.to,
-      actorOrgId: caller.principal.orgId,
-      actorUserId: caller.principal.userId,
-      note: move.note ?? null,
-      dueOn: move.dueOn,
-      correctsSeq: move.correctsSeq ?? null,
-      at: this.deps.clock.now(),
-    });
-  }
-
-  private note(
-    tx: TenantTransaction,
-    caller: ClaimCaller,
-    action: string,
-    claimId: string,
-  ): Promise<unknown> {
-    return this.deps.audit.record(tx, {
-      actorType: 'user',
-      actorId: caller.principal.userId,
-      action,
-      recordType: PAYMENT_CLAIM_RECORD_TYPE,
-      recordId: claimId,
-      after: { projectId: caller.projectId, participantId: caller.participantId },
-    });
   }
 
   private async detail(

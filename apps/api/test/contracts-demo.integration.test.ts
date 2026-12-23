@@ -2,6 +2,14 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
+import { DEMO_CLAIMS } from '../src/modules/payment-claims/demo-claims.js';
+import { seedDemoPaymentClaims } from '../src/modules/payment-claims/demo-seed.js';
+import { AuditWriter } from '../src/platform/audit/audit-writer.js';
+import { CalendarService } from '../src/platform/calendar/calendar.service.js';
+import { DrizzleCalendarSettings } from '../src/platform/calendar/drizzle-calendar-settings.js';
+import { Outbox } from '../src/platform/events/outbox.js';
+import { RecordGrantService } from '../src/platform/grants/record-grant.service.js';
+import { MoneyGuard } from '../src/platform/money-guard/index.js';
 import { DEMO_CONTRACTS } from '../src/modules/contracts/demo-contracts.js';
 import {
   ContractRecords,
@@ -155,5 +163,40 @@ describe('the demo contracts', () => {
     await seed();
     expect(await count()).toEqual(before);
     expect(before[0]).toMatchObject({ contracts: 15, values: 15 });
+  });
+});
+
+describe('the demo payment claims', () => {
+  it('are seeded once on the demo contracts, and the late one is late', async () => {
+    const audit = new AuditWriter();
+    const calendars = new CalendarService(new DrizzleCalendarSettings());
+    const seedClaims = () =>
+      seedDemoPaymentClaims(
+        {
+          database: world.database,
+          grants: new RecordGrantService(audit),
+          audit,
+          outbox: new Outbox(),
+          moneyGuard: new MoneyGuard({ warn: () => undefined }),
+          calendar: (tx) => calendars.forTenant(tx),
+        },
+        { tenantId: TENANT, projectId: PROJECT, actorId: USER.developer, today: new Date() },
+      );
+
+    await seedClaims();
+    await seedClaims();
+
+    const claims = await world.rows<{ claim_no: number; stage: string; late: boolean }>(
+      `select claim_no, stage, (due_on < current_date and stage <> 'paid') as late
+         from payment_claim order by contract_id, claim_no`,
+    );
+    expect(claims).toHaveLength(DEMO_CLAIMS.length);
+    expect(claims.filter((claim) => claim.stage === 'submitted')).toEqual([
+      { claim_no: 13, stage: 'submitted', late: true },
+    ]);
+    const [amounts] = await world.rows<{ n: number }>(
+      'select count(*)::int as n from payment_claim_amount',
+    );
+    expect(amounts?.n).toBe(DEMO_CLAIMS.length);
   });
 });

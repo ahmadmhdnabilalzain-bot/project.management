@@ -468,7 +468,7 @@ describe('the amount of a claim', () => {
     for (const person of [who.finance, who.certifier, who.rival]) {
       const seen = await database.withScope(
         { tenantId: TENANT, projectId: PROJECT, partyOrgId: person.organisationId },
-        (tx) => tx.execute('select * from payment_claim_amount' as never),
+        (tx) => tx.execute('select * from payment_claim_amount'),
       );
       expect(seen.rows).toEqual([]);
     }

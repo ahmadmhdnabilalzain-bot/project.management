@@ -21,7 +21,7 @@ import type { StoredClaim } from './payment-claim.repository.js';
 import { paymentClaimAmount, PAYMENT_CLAIM_RECORD_TYPE } from './persistence/schema.js';
 
 export interface PaymentClaimAmountDependencies {
-  readonly decisions: ClaimDecisions;
+  readonly decisions: Pick<ClaimDecisions, 'require' | 'may'>;
   readonly audit: Pick<AuditWriter, 'record'>;
   readonly clock: Clock;
 }
