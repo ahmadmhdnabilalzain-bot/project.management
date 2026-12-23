@@ -57,6 +57,7 @@ export type ImportCode =
   | 'METHOD_INVALID'
   | 'METHOD_FIXED'
   | 'METHOD_NEEDS_STEPS'
+  | 'RESPONSIBLE_FIXED'
   | 'NODE_HAS_ENTRIES'
   | 'SCOPE_UNKNOWN'
   | 'FALLS'
@@ -80,6 +81,7 @@ export interface ExistingNode {
   /** Null while the node has no progress configuration. */
   readonly method: ProgressMethod | null;
   readonly uom: string | null;
+  readonly responsibleOrgId: string | null;
   readonly hasSteps: boolean;
   readonly hasEntries: boolean;
 }
@@ -378,7 +380,7 @@ function readLeaf(
     method,
     uom,
     totalQuantityMilli: total,
-    responsibleOrgId: organisation(cell('responsible_org'), context, fault),
+    responsibleOrgId: responsible(cell('responsible_org'), existing, context, fault),
     discipline: trade === '' ? null : trade,
     totalFloatDays: floatDays(cell('total_float_days'), fault),
   };
@@ -449,6 +451,22 @@ function floatDays(value: string, fault: Fault): number | null {
     return null;
   }
   return Number(value);
+}
+
+/**
+ * A leaf with progress keeps its company: its claims belong to it, and a draft must not hand them
+ * to another before anyone has approved anything.
+ */
+function responsible(
+  name: string,
+  existing: ExistingNode | null,
+  context: ProgrammeContext,
+  fault: Fault,
+): string {
+  const id = organisation(name, context, fault);
+  const kept = existing?.hasEntries === true ? existing.responsibleOrgId : null;
+  if (id !== '' && kept !== null && id !== kept) fault('responsible_org', 'RESPONSIBLE_FIXED');
+  return id;
 }
 
 function organisation(name: string, context: ProgrammeContext, fault: Fault): string {

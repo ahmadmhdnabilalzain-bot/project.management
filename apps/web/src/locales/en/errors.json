@@ -11,6 +11,9 @@
     "500": "Something failed on our side. Quote the reference to support.",
     "503": "The service is not available right now. Try again shortly."
   },
+  "importIssue": {
+    "RESPONSIBLE_FIXED": "This work already has recorded progress, so its responsible company cannot change."
+  },
   "code": {
     "FILES_UNCLASSIFIED": "Some files are not classified yet. Classify them and try again.",
     "CLASSIFICATION_LOCKED": "The classification can no longer be changed at this stage.",

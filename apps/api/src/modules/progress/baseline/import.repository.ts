@@ -98,7 +98,7 @@ export class BaselineImportRepository {
     const result = await tx.execute<TreeNodeRow & Record<string, unknown>>(sql`
       select n.id, n.parent_id as "parentId", upper(n.code) as code, n.node_type as "nodeType",
              n.name_en as "nameEn", n.name_ar as "nameAr", n.row_version as "rowVersion",
-             c.progress_method as method, c.uom,
+             c.progress_method as method, c.uom, c.responsible_org_id as "responsibleOrgId",
              exists (select 1 from ${progressMethodStep} s
                       where s.wbs_node_id = n.id) as "hasSteps",
              exists (select 1 from ${progressNodeUsed} u
