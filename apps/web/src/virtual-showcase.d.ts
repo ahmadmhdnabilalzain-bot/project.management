@@ -5,4 +5,5 @@ declare module 'virtual:showcase' {
   export const showcaseRouteEntries: import('./config/showcase-shell').ShowcaseShell['showcaseRouteEntries'];
   export const loadShowcaseTiles: import('./config/showcase-shell').ShowcaseShell['loadShowcaseTiles'];
   export const useShowcaseEntries: import('./config/showcase-shell').ShowcaseShell['useShowcaseEntries'];
+  export const ShowcaseSubmittalPanel: import('./config/showcase-shell').ShowcaseShell['ShowcaseSubmittalPanel'];
 }

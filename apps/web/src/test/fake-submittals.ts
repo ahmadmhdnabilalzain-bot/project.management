@@ -1,11 +1,13 @@
 import {
   completeAttachmentRoute,
+  createSignatureChallengeRoute,
   createAttachmentRoute,
   createSubmittalRoute,
   decideWorkflowStepRoute,
   downloadAttachmentRoute,
   getSubmittalRoute,
   listAttachmentsRoute,
+  listSubmittalSignaturesRoute,
   listSubmittalsRoute,
   listSubmittalWorkPackagesRoute,
   removeSubmittalFileRoute,
@@ -14,6 +16,8 @@ import {
   updateSubmittalRoute,
   type AttachmentResponse,
   type RouteContract,
+  type SignatureChallengeResponse,
+  type SubmittalSignature,
   type SubmittalDetail,
   type SubmittalWorkPackage,
 } from '@pm/contracts';
@@ -41,6 +45,7 @@ export function reviewStep(changes: Partial<DetailStep> = {}): DetailStep {
     dueAt: '2026-12-30T06:00:00.000Z',
     decidedAt: null,
     rowVersion: 3,
+    signatureRequired: false,
     choices: [],
     ...changes,
   };
@@ -76,6 +81,8 @@ export function submittal(changes: Partial<SubmittalDetail> = {}): SubmittalDeta
     createdAt: '2026-12-10T06:00:00.000Z',
     updatedAt: '2026-12-12T06:00:00.000Z',
     files: [],
+    reviewSheets: [],
+    stampedFiles: [],
     revisions: [
       {
         id: id('0f101'),
@@ -106,7 +113,41 @@ export function attachment(changes: Partial<AttachmentResponse> = {}): Attachmen
   };
 }
 
+/** What the server answers to a request to sign; every word differs from what a screen holds. */
+export function challenge(
+  changes: Partial<SignatureChallengeResponse> = {},
+): SignatureChallengeResponse {
+  return {
+    challengeId: id('0c001'),
+    ref: 'MT-MAS-AR-014',
+    revisionNo: 1,
+    title: { en: 'Porcelain floor tile', ar: null },
+    subjectSha256: 'a'.repeat(64),
+    intent: {
+      code: 'approve_record',
+      version: 1,
+      textEn: 'I approve this record on behalf of my organisation.',
+      textAr: 'أوافق على هذا السجل نيابةً عن جهتي.',
+    },
+    outcome: 'approved',
+    comment: null,
+    files: [
+      {
+        documentVersionId: id('0a001'),
+        role: 'datasheet',
+        sha256: 'b'.repeat(64),
+        fileName: 'tile-data-sheet.pdf',
+      },
+    ],
+    signer: { nameEn: 'Layla Haddad', nameAr: null, roleKey: 'resident_engineer' },
+    expiresAt: '2026-12-22T12:05:00.000Z',
+    ...changes,
+  };
+}
+
 export interface FakeSubmittals {
+  signing?: SignatureChallengeResponse;
+  signatures?: readonly SubmittalSignature[];
   files?: readonly AttachmentResponse[];
   records?: readonly SubmittalDetail[];
   /** Makes every change fail; reading still works. */
@@ -142,6 +183,7 @@ export function fakeSubmittals(server: FakeSubmittals = {}) {
     if (failure) return Promise.reject(failure);
     switch (route.operationId) {
       case listSubmittalWorkPackagesRoute.operationId: {
+        // Never settles: there is nothing to resolve it with.
         if (server.arePackagesSlow) return new Promise(() => undefined);
         const all = server.packages?.[options.params?.['projectId'] ?? ''] ?? [];
         const size = server.packagePageSize ?? 200;
@@ -171,6 +213,10 @@ export function fakeSubmittals(server: FakeSubmittals = {}) {
         const found = record();
         return found ? ok(found) : Promise.reject(refusal(404, 'NOT_FOUND', route.operationId));
       }
+      case createSignatureChallengeRoute.operationId:
+        return Promise.resolve({ status: 201, data: server.signing ?? challenge() });
+      case listSubmittalSignaturesRoute.operationId:
+        return ok({ data: server.signatures ?? [] });
       case listAttachmentsRoute.operationId:
         return ok({ items: server.files ?? [], nextCursor: null });
       case createAttachmentRoute.operationId:

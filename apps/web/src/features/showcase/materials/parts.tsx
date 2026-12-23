@@ -1,0 +1,61 @@
+import { type BadgeTone, RecordLink, StatusPill } from '../ui';
+import type { Material, MaterialStatus } from './model';
+import { maySee } from './rules';
+import type { Records } from './use-materials';
+
+const PICTURES = import.meta.glob<string>('../pictures/*.webp', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+});
+
+export function Picture({
+  name,
+  alt,
+  className = '',
+}: {
+  readonly name: string;
+  readonly alt: string;
+  readonly className?: string;
+}) {
+  return (
+    <img
+      src={PICTURES[`../pictures/${name}.webp`]}
+      alt={alt}
+      width={800}
+      height={600}
+      loading="lazy"
+      className={`aspect-4/3 w-full rounded-control border border-card-line bg-surface-2 object-cover ${className}`}
+    />
+  );
+}
+
+const STATUS_TONE: Record<MaterialStatus, BadgeTone> = {
+  approved: 'success',
+  approved_with_comments: 'info',
+  in_review: 'warning',
+  rejected: 'danger',
+  superseded: 'neutral',
+};
+
+export function MaterialPill({
+  status,
+  t,
+}: {
+  readonly status: MaterialStatus;
+  readonly t: Records['t'];
+}) {
+  return <StatusPill tone={STATUS_TONE[status]}>{t(`status.${status}`)}</StatusPill>;
+}
+
+/** A material by name: a link to its sample when the viewer may open it, else the name alone. */
+export function MaterialName({ id, records }: { readonly id: string; readonly records: Records }) {
+  const material: Material | undefined = records.materials.find((m) => m.id === id);
+  if (material === undefined) return null;
+  const name = <bdi>{records.nameIn(material)}</bdi>;
+  return records.viewer && maySee(material, records.viewer) ? (
+    <RecordLink to={`materials/samples/${material.id}`}>{name}</RecordLink>
+  ) : (
+    name
+  );
+}

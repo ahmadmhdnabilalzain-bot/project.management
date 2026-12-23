@@ -1,0 +1,109 @@
+[
+  {
+    "id": "pos-sentinel-vision-pm",
+    "nationality": "IN",
+    "startDay": -223,
+    "inductionDay": -223,
+    "attendance": "PPPPPPPPLPPPPPPPPPPPPPPPPPPPPP",
+    "documents": [
+      {
+        "type": "P-PASSPORT",
+        "number": "999-PASSPORT-0222",
+        "day": -77
+      },
+      {
+        "type": "P-RESVISA",
+        "number": "999-RESVISA-0223",
+        "day": 574
+      },
+      {
+        "type": "P-EID",
+        "number": "999-EID-0224",
+        "day": 611
+      },
+      {
+        "type": "P-WORKPERMIT",
+        "number": "999-WORKPERMIT-0225",
+        "day": 648
+      },
+      {
+        "type": "C-SOE",
+        "number": "999-SOE-0226",
+        "day": 45
+      },
+      {
+        "type": "C-DM-ENG",
+        "number": "999-DM-ENG-0227",
+        "day": 82
+      }
+    ]
+  },
+  {
+    "id": "pos-sentinel-vision-foreman",
+    "nationality": "JO",
+    "startDay": -172,
+    "inductionDay": -172,
+    "attendance": "PPPPPPPPAPPPPPPPPLAPAPPPPPPPPP",
+    "documents": [
+      {
+        "type": "P-PASSPORT",
+        "number": "999-PASSPORT-0228",
+        "day": 240
+      },
+      {
+        "type": "P-RESVISA",
+        "number": "999-RESVISA-0229",
+        "day": -8
+      },
+      {
+        "type": "P-EID",
+        "number": "999-EID-0230",
+        "day": 193
+      },
+      {
+        "type": "P-WORKPERMIT",
+        "number": "999-WORKPERMIT-0231",
+        "day": 230
+      }
+    ]
+  },
+  {
+    "id": "pos-sentinel-vision-eng",
+    "nationality": "IN",
+    "startDay": -323,
+    "inductionDay": -323,
+    "attendance": "PPPPPPPPPPPPPPPLPPPPPPPPLPPPPP",
+    "documents": [
+      {
+        "type": "P-PASSPORT",
+        "number": "999-PASSPORT-0232",
+        "day": 267
+      },
+      {
+        "type": "P-RESVISA",
+        "number": "999-RESVISA-0233",
+        "day": 304
+      },
+      {
+        "type": "P-EID",
+        "number": "999-EID-0234",
+        "day": 341
+      },
+      {
+        "type": "P-WORKPERMIT",
+        "number": "999-WORKPERMIT-0235",
+        "day": 24
+      },
+      {
+        "type": "C-SOE",
+        "number": "999-SOE-0236",
+        "day": -19
+      },
+      {
+        "type": "C-DM-ENG",
+        "number": "999-DM-ENG-0237",
+        "day": 452
+      }
+    ]
+  }
+]

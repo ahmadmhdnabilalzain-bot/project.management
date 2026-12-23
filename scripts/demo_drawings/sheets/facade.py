@@ -155,9 +155,9 @@ def _jamb_detail(sheet: Sheet) -> None:
 
 def _schedules(sheet: Sheet) -> None:
     c = sheet.paper
-    rows = [("TYPE", "SIZE W x H", "LOCATION", "PER FLOOR", "L2 TO L9")]
+    rows = [("TYPE", "SIZE W x H", "LOCATION", "PER FLOOR", "L1 TO L10")]
     for name, width, _, _, text, count in TYPES:
-        rows.append((name, f"{width} x {FLOOR}", text, str(count), str(count * 8)))
+        rows.append((name, f"{width} x {FLOOR}", text, str(count), str(count * 10)))
     c.table((28, 215), (18, 34, 70, 24, 24), rows, row_h=7, size=2.2, title="UNIT SCHEDULE")
     c.table((28, 160), (46, 124), [
         ("ITEM", "REQUIREMENT"),

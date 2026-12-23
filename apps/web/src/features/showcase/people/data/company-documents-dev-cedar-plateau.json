@@ -1,0 +1,16 @@
+[
+  {
+    "id": "cd-001",
+    "companyId": "dev-cedar-plateau",
+    "type": "O-TRADE",
+    "number": "999-TRADE-001",
+    "day": -6
+  },
+  {
+    "id": "cd-002",
+    "companyId": "dev-cedar-plateau",
+    "type": "O-VAT",
+    "number": "999-VAT-002",
+    "day": 86
+  }
+]
