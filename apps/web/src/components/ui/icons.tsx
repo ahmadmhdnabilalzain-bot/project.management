@@ -195,6 +195,23 @@ export function AlertIcon({ className = large }: IconProps) {
   );
 }
 
+export function WeatherIcon({ className = large }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M7 19h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 10.5 4.3 4.3 0 0 0 7 19z" />
+    </Svg>
+  );
+}
+
+export function SlidersIcon({ className = large }: IconProps) {
+  return (
+    <Svg className={className}>
+      <path d="M4 7h10M18 7h2M4 17h2M10 17h10" />
+      <path d="M16 5v4M8 15v4" />
+    </Svg>
+  );
+}
+
 export function SpinnerIcon({ className = 'size-4 shrink-0 motion-safe:animate-spin' }: IconProps) {
   return (
     <Svg className={className}>

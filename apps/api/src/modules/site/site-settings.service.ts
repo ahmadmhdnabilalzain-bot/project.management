@@ -53,6 +53,14 @@ export class SiteSettingsService {
     });
   }
 
+  async companies(caller: SiteCaller, projectId: string) {
+    return this.database.withScope({ tenantId: caller.tenantId, projectId }, async (tx) => {
+      await this.assertProject(tx, projectId);
+      await assertTakesPart(tx, projectId, caller.orgId);
+      return this.repository.companies(tx, projectId);
+    });
+  }
+
   async update(
     caller: SiteCaller,
     projectId: string,

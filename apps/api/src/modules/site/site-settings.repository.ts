@@ -1,6 +1,7 @@
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
-import type { SiteSettingsResponse } from '@pm/contracts';
+import type { SiteCompanyListResponse, SiteSettingsResponse } from '@pm/contracts';
 import {
+  organisations,
   participants,
   projects,
   siteProjectSettings,
@@ -8,6 +9,7 @@ import {
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 
 export type SiteSettings = SiteSettingsResponse;
+export type SiteCompany = SiteCompanyListResponse['items'][number];
 export type SiteSettingsValues = Omit<SiteSettings, 'projectId' | 'rowVersion' | 'timeZone'>;
 
 /** What a project has before anyone changes a setting: the same values as the column defaults. */
@@ -119,6 +121,32 @@ export class SiteSettingsRepository {
       throw new Error('Updating the site settings changed no row.');
     }
     return toSettings(row);
+  }
+
+  /** Every company with a login that takes or took part, so an old entry still has a name. */
+  async companies(tx: TenantTransaction, projectId: string): Promise<SiteCompany[]> {
+    const rows = await tx
+      .select({
+        organisationId: participants.organisationId,
+        nameEn: organisations.legalNameEn,
+        nameAr: organisations.legalNameAr,
+        status: participants.status,
+        deletedAt: participants.deletedAt,
+      })
+      .from(participants)
+      .innerJoin(organisations, eq(organisations.id, participants.organisationId))
+      .where(and(eq(participants.projectId, projectId), eq(participants.accessMode, 'user')))
+      .orderBy(organisations.legalNameEn, organisations.id);
+    const byId = new Map<string, SiteCompany>();
+    for (const { status, deletedAt, ...company } of rows) {
+      const isCurrent = status === 'active' && deletedAt === null;
+      const earlier = byId.get(company.organisationId);
+      byId.set(company.organisationId, {
+        ...company,
+        canReport: isCurrent || (earlier?.canReport ?? false),
+      });
+    }
+    return [...byId.values()];
   }
 
   /**
