@@ -668,6 +668,16 @@ half an hour after the first.
   person confirms the email address of a subcontractor.
 - Asked again, not answered yet: at what time the meeting is.
 
+**11:25 to 11:50, the owner and the leader** (work in the same half hour)
+
+- The leader corrected itself: the review of the consultant already had a real 14-day deadline with a
+  reminder. What was missing is the resubmission date and the 7 days for method statements; both are
+  being built.
+- The owner: "its ok we will do them all dont worry". So everything described gets built: the parts of
+  the demo first, the rest right after.
+- Decided by the leader: one page of facts of the example tower (`docs/design/demo-tower-facts.md`),
+  because the areas contradicted each other. Weather of the demo is winter.
+
 ## Arabic wording that needs a native reader
 
 - "Superseded": the drafts say ملغاة and "ملغى بإصدار أحدث"; the proposal is مُستبدلة.
