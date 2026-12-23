@@ -47,10 +47,15 @@ export interface CallOptions {
   readonly query?: Readonly<Record<string, string | undefined>>;
   /** Sent as JSON. */
   readonly body?: unknown;
+  /** Asked by a timer, not by the person: it must not keep their session alive. */
+  readonly isBackground?: boolean;
 }
 
 /** The static header the API requires on every change made with the session cookie (ADR-0011 D4). */
 export const CSRF_HEADER = 'X-PM-CSRF';
+
+/** A request with it does not extend the session's idle window (ADR-0011 D5). */
+export const BACKGROUND_HEADER = 'X-PM-Background';
 
 export interface ApiClient {
   call<T extends RouteContract>(route: T, options?: CallOptions): Promise<RouteResult<T>>;
@@ -84,8 +89,19 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       const requestId = newRequestId();
       const startedAt = performance.now();
       try {
-        const response = await send(route, path, requestId, callOptions);
-        return await readResponse(route, response, requestId);
+        const timeout = timeoutSignal(timeoutMs);
+        const unreachable = (cause: unknown) =>
+          transportError(route.operationId, requestId, timeout, cause);
+        const response = await send(route, path, requestId, timeout, callOptions).catch(
+          (cause: unknown) => {
+            throw unreachable(cause);
+          },
+        );
+        // The connection can drop, or the time run out, after the headers have arrived.
+        const text = await response.text().catch((cause: unknown) => {
+          throw unreachable(cause);
+        });
+        return readResponse(route, response, text, requestId);
       } catch (error) {
         const apiError = error instanceof ApiError ? error : undefined;
         const needsStepUp = apiError?.code === PROBLEM_CODES.stepUpRequired;
@@ -102,37 +118,44 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     },
   };
 
-  async function send(
+  function send(
     route: RouteContract,
     path: string,
     requestId: string,
-    { signal, body }: CallOptions,
+    timeout: AbortSignal,
+    { signal, body, isBackground }: CallOptions,
   ): Promise<Response> {
     const method = route.method.toUpperCase();
     const headers = new Headers({ Accept: 'application/json', 'X-Request-Id': requestId });
     if (method !== 'GET') headers.set(CSRF_HEADER, '1');
+    if (isBackground) headers.set(BACKGROUND_HEADER, '1');
     if (body !== undefined) headers.set('Content-Type', 'application/json');
-    const timeout = timeoutSignal(timeoutMs);
-    try {
-      return await fetchFn(`${options.baseUrl}${path}`, {
-        method,
-        headers,
-        credentials: 'same-origin',
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-        signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-      });
-    } catch (error) {
-      const timedOut = timeout.aborted;
-      throw new ApiError({
-        code: timedOut ? API_CLIENT_ERROR.timeout : API_CLIENT_ERROR.network,
-        message: timedOut
-          ? `${route.operationId} timed out after ${String(timeoutMs)} ms.`
-          : `${route.operationId} could not reach the API.`,
-        operation: route.operationId,
-        requestId,
-        cause: error,
-      });
-    }
+    return fetchFn(`${options.baseUrl}${path}`, {
+      method,
+      headers,
+      credentials: 'same-origin',
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+    });
+  }
+
+  /** The request or its answer did not get through. */
+  function transportError(
+    operation: string,
+    requestId: string,
+    timeout: AbortSignal,
+    cause: unknown,
+  ): ApiError {
+    const timedOut = timeout.aborted;
+    return new ApiError({
+      code: timedOut ? API_CLIENT_ERROR.timeout : API_CLIENT_ERROR.network,
+      message: timedOut
+        ? `${operation} timed out after ${String(timeoutMs)} ms.`
+        : `${operation} could not reach the API.`,
+      operation,
+      requestId,
+      cause,
+    });
   }
 }
 
@@ -158,16 +181,18 @@ function expandPath(route: RouteContract, params: Readonly<Record<string, string
   });
 }
 
-async function readResponse<T extends RouteContract>(
+function readResponse<T extends RouteContract>(
   route: T,
   response: Response,
+  text: string,
   clientRequestId: string,
-): Promise<RouteResult<T>> {
+): RouteResult<T> {
   const requestId = response.headers.get('x-request-id') ?? clientRequestId;
   const declared = route.responses[response.status];
   // A declared status must carry valid JSON. An undeclared one (a gateway's HTML 502,
   // say) is leniently read so it can still be reported as a status problem.
-  const body = await readJson(response, route.operationId, requestId, declared !== undefined);
+  const isRequired = declared !== undefined;
+  const body = readJson(response.status, text, route.operationId, requestId, isRequired);
 
   if (declared && declared.contentType !== PROBLEM_CONTENT_TYPE) {
     const parsed = declared.schema.safeParse(body);
@@ -204,13 +229,13 @@ async function readResponse<T extends RouteContract>(
   });
 }
 
-async function readJson(
-  response: Response,
+function readJson(
+  status: number,
+  text: string,
   operation: string,
   requestId: string,
   isRequired: boolean,
-): Promise<unknown> {
-  const text = await response.text();
+): unknown {
   if (text === '') return undefined;
   try {
     return JSON.parse(text) as unknown;
@@ -220,7 +245,7 @@ async function readJson(
       code: API_CLIENT_ERROR.invalidBody,
       message: `${operation} returned a body that is not JSON.`,
       operation,
-      status: response.status,
+      status,
       requestId,
       cause: error,
     });

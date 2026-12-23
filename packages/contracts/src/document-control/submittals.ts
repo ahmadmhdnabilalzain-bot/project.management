@@ -1,7 +1,9 @@
 import { z } from 'zod';
 import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
 import { defineRoute } from '../route-contract.js';
+import { moneyFreeText } from '../money-guard/zod.js';
 import { typedLine } from '../typed-line.js';
+import { typedTitle } from '../typed-text.js';
 import { WORKFLOW_STEP_STATUSES } from '../workflow/vocabulary.js';
 
 /**
@@ -62,8 +64,8 @@ export const DEFAULT_SUBMITTAL_LIST_LIMIT = 50;
 export const MAX_SUBMITTAL_LIST_LIMIT = 200;
 
 const editableFields = {
-  titleEn: typedLine(200),
-  titleAr: typedLine(200),
+  titleEn: moneyFreeText(typedTitle(200)),
+  titleAr: moneyFreeText(typedTitle(200)),
   disciplineCode: z.string().regex(/^[A-Z0-9]{1,10}$/),
   wbsNodeId: z.uuid(),
   locationNodeId: z.uuid(),

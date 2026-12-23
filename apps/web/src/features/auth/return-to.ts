@@ -24,6 +24,8 @@ export function sanitizeReturnTo(value: unknown): string {
   try {
     const parsed = new URL(value, PLACEHOLDER_ORIGIN);
     if (parsed.origin !== PLACEHOLDER_ORIGIN) return '/';
+    // Resolving dot segments can leave "//host", which a browser reads as another site.
+    if (parsed.pathname.startsWith('//')) return '/';
     return parsed.pathname + parsed.search + parsed.hash;
   } catch {
     return '/'; // Unparseable means not a path we should navigate to.
