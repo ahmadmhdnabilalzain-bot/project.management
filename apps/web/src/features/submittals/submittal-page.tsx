@@ -15,6 +15,7 @@ import { DecisionArea } from './decision-panel';
 import { DocumentStage } from './document-stage';
 import { FilesCard } from './files-card';
 import { reviewStrip } from './review-steps';
+import { SignatureCard } from './signing/signature-card';
 import { StepStrip } from './step-strip';
 import { SubmittalActions } from './submittal-actions';
 import { useSubmittal, useWatchCopies } from './submittal-queries';
@@ -53,7 +54,7 @@ function Submittal({
   readonly projectId: string;
   readonly submittal: SubmittalDetail;
 }) {
-  const { t } = useTranslation('document-control');
+  const { t, i18n } = useTranslation('document-control');
   const format = useFormatters();
   const date = (iso: string) => format.date(new Date(iso));
   const title = useSubmittalTitle()(submittal);
@@ -81,7 +82,8 @@ function Submittal({
     },
     new Date(),
   );
-  const details = [
+  type Detail<T> = readonly [term: string, value: T, dir?: 'ltr' | 'rtl'];
+  const rows: readonly Detail<string | null>[] = [
     [t('submittals.field.kind'), t(`submittals.kind.${submittal.kind}`)],
     [
       t('submittals.field.disciplineCode'),
@@ -90,13 +92,19 @@ function Submittal({
     [t('submittals.field.specSection'), submittal.specSection],
     [t('submittals.field.countryOfOrigin'), submittal.countryOfOrigin],
     [t('submittals.field.drawingRef'), submittal.drawingRef],
-    [t('submittals.field.wbsNodeId'), submittal.workPackage && packageName(submittal.workPackage)],
+    // A path of codes and names reads in the reader's direction, not in that of its first code.
+    [
+      t('submittals.field.wbsNodeId'),
+      submittal.workPackage && packageName(submittal.workPackage),
+      i18n.dir(),
+    ],
     // Who it came from; who has it now is the line at the top of the page.
     [
       t(submittal.state === 'draft' ? 'submittals.preparedBy' : 'submittals.submittedBy'),
       submittal.ownerOrganisationName,
     ],
-  ].filter((entry): entry is [string, string] => entry[1] !== null);
+  ];
+  const details = rows.filter((row): row is Detail<string> => row[1] !== null);
 
   return (
     <>
@@ -125,8 +133,9 @@ function Submittal({
         </div>
         {/* Pinned with the drawing and scrolled by itself: the decision is first, and stays. */}
         <div className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-10 lg:-m-1 lg:max-h-[calc(100dvh-3.5rem)] lg:overflow-y-auto lg:p-1">
-          <DecisionArea projectId={projectId} steps={submittal.reviewSteps} />
+          <DecisionArea projectId={projectId} submittal={submittal} />
           <DecisionComments steps={submittal.reviewSteps} />
+          <SignatureCard projectId={projectId} submittal={submittal} />
           <FilesCard
             key={submittal.revisionId}
             projectId={projectId}
@@ -139,11 +148,11 @@ function Submittal({
               {t('submittals.details')}
             </Heading>
             <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-[max-content_1fr]">
-              {details.map(([term, value]) => (
+              {details.map(([term, value, dir]) => (
                 <div key={term} className="contents">
                   <dt className="text-sm text-text-muted">{term}</dt>
                   <dd>
-                    <bdi>{value}</bdi>
+                    <bdi dir={dir}>{value}</bdi>
                   </dd>
                 </div>
               ))}

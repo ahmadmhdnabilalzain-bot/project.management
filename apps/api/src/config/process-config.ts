@@ -54,6 +54,12 @@ import {
 import { checkTelemetryEnv, telemetryEnvShape, toTelemetryConfig } from './telemetry-config.js';
 import { toDocumentStorage } from './worker-document-storage.js';
 import {
+  checkWorkerRenderer,
+  type RendererConnection,
+  toWorkerRenderer,
+  workerRendererEnvShape,
+} from './worker-renderer-config.js';
+import {
   checkWorkerStorage,
   toWorkerStorage,
   workerStorageEnvShape,
@@ -157,6 +163,7 @@ const workerShape = {
   DATABASE_URL: databaseUrl,
   EVENTS_VERIFY_PUBLIC_KEYS: verifyKeys,
   ...workerStorageEnvShape,
+  ...workerRendererEnvShape,
   /** The API's setting of the same name: what the document jobs may read into memory. */
   ATTACHMENT_MAX_SIZE_BYTES: integerVariable(1, CLAMAV_MAX_SCAN_BYTES).default(104_857_600),
   /** The API's scanner settings: the worker scans again what waits. */
@@ -251,6 +258,11 @@ const workerSchema = z.object(workerShape).superRefine((env, context) => {
     },
     context,
   );
+  checkWorkerRenderer(
+    env,
+    { strict: isStrict(env), production: effectiveProfile(env) === 'production' },
+    context,
+  );
   checkAudit(
     env,
     { strict: isStrict(env), production: effectiveProfile(env) === 'production' },
@@ -311,6 +323,8 @@ export interface WorkerConfig extends ProcessConfig {
   readonly storage: ObjectStorageConfig | null;
   /** For the document jobs; `null` when their module is off, or locally with none set. */
   readonly documentStorage: ObjectStorageConfig | null;
+  /** The render instance of the document jobs; `null` when none is set. */
+  readonly renderer: RendererConnection | null;
   /** The largest upload there can be. */
   readonly maxUploadBytes: number;
   readonly scan: ScanConfig;
@@ -451,6 +465,7 @@ export function loadWorkerConfig(
         base.moduleSwitches.isEnabled('document-control') ||
         effectiveScanner(env, effectiveProfile(env)) === 'clamav',
     }),
+    renderer: toWorkerRenderer(env),
     scan: toScanConfig(env, effectiveProfile(env)),
     orphanSweep: env.ATTACHMENT_ORPHAN_SWEEP,
     maxUploadBytes: env.ATTACHMENT_MAX_SIZE_BYTES,
