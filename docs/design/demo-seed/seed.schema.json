@@ -3362,6 +3362,16 @@
               "title": {
                 "$ref": "#/$defs/text"
               },
+              "title_ar": {
+                "$ref": "#/$defs/text"
+              },
+              "members": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/id"
+                },
+                "minItems": 1
+              },
               "messages": {
                 "type": "array",
                 "items": {
@@ -3378,15 +3388,37 @@
                     },
                     "body": {
                       "$ref": "#/$defs/text"
+                    },
+                    "at": {
+                      "$ref": "#/$defs/text"
+                    },
+                    "attachments": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/text"
+                      },
+                      "minItems": 1
+                    },
+                    "task": {
+                      "$ref": "#/$defs/id"
                     }
                   },
-                  "required": ["id", "author", "sent_day", "body"],
+                  "required": ["id", "author", "sent_day", "at", "body"],
                   "additionalProperties": false
                 },
                 "minItems": 1
               }
             },
-            "required": ["id", "kind", "scope", "record", "title", "messages"],
+            "required": [
+              "id",
+              "kind",
+              "scope",
+              "record",
+              "title",
+              "title_ar",
+              "members",
+              "messages"
+            ],
             "additionalProperties": false
           },
           "minItems": 1
@@ -3403,6 +3435,9 @@
                 "enum": ["channel"]
               },
               "name": {
+                "$ref": "#/$defs/text"
+              },
+              "name_ar": {
                 "$ref": "#/$defs/text"
               },
               "started_by": {
@@ -3445,9 +3480,22 @@
                     },
                     "body": {
                       "$ref": "#/$defs/text"
+                    },
+                    "at": {
+                      "$ref": "#/$defs/text"
+                    },
+                    "attachments": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/text"
+                      },
+                      "minItems": 1
+                    },
+                    "task": {
+                      "$ref": "#/$defs/id"
                     }
                   },
-                  "required": ["id", "author", "sent_day", "body"],
+                  "required": ["id", "author", "sent_day", "at", "body"],
                   "additionalProperties": false
                 },
                 "minItems": 1
@@ -3457,6 +3505,7 @@
               "id",
               "kind",
               "name",
+              "name_ar",
               "started_by",
               "membership_rule",
               "members",
