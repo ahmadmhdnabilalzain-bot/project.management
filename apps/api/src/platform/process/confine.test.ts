@@ -164,6 +164,22 @@ describe('a confined program', () => {
     expect(done.stdout.trim().split('\n')).toEqual(['EPERM', 'EPERM', 'ok']);
   });
 
+  it('cannot name an owner for a pipe or a socket', async () => {
+    // A child of this test stands for another process of the same user.
+    const other = spawn('/usr/bin/sleep', ['30'], { stdio: 'ignore' });
+    try {
+      const done = await calls(
+        `pipe(R, W); socketpair(A, B, 1, 1, 0) or die; my $other = ${String(other.pid)}; ` +
+          'print defined fcntl(R, 8, $other) ? "set " : "refused "; ' +
+          `print defined fcntl(R, 15, pack('i! i!', 1, $other)) ? "set " : "refused "; ` +
+          `for (0x8901, 0x8902) { print defined ioctl(A, $_, pack('i!', $other)) ? "set " : "refused " }`,
+      );
+      expect(done.stdout.trim().split(' ')).toEqual(['refused', 'refused', 'refused', 'refused']);
+    } finally {
+      other.kill();
+    }
+  });
+
   it('cannot change the rights or the owner of a file, or cut one short by its name', async () => {
     const theirs = join(outside, 'theirs');
     const done = await node(

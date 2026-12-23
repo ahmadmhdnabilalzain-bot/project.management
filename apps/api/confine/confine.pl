@@ -29,14 +29,14 @@ my %ARCH = (
             200, 424, 129, 297,
             # truncate, and the rights, owner and attributes of a file
             76, 90, 91, 92, 93, 94, 260, 268, 452, 188, 189, 190, 197, 198, 199],
-        clone => 56, signal => [62, 234], prlimit => 302,
+        clone => 56, signal => [62, 234], prlimit => 302, fcntl => 72, ioctl => 16,
     },
     aarch64 => {
         prctl => 167, audit => 0xC00000B7,
         refused => [198, 203, 281, 117, 270, 271, 438, 425, 426, 427,
             130, 424, 138, 240,
             45, 52, 53, 54, 55, 452, 5, 6, 7, 14, 15, 16],
-        clone => 220, signal => [129, 131], prlimit => 261,
+        clone => 220, signal => [129, 131], prlimit => 261, fcntl => 25, ioctl => 29,
     },
 );
 # Landlock has the same numbers on both architectures.
@@ -103,10 +103,16 @@ syscall($RESTRICT_SELF, $ruleset + 0, 0) == 0 or refuse("the file rule: $!");
 # block of its own that ends in an answer, and is skipped whole for any other call.
 my ($LOAD, $EQUAL, $AT_LEAST, $ANY_BIT, $RETURN) = (0x20, 0x15, 0x35, 0x45, 0x06);
 my ($ALLOW, $KILL, $EPERM, $ENOSYS) = (0x7FFF0000, 0x80000000, 0x00050001, 0x00050026);
-my $FIRST_ARGUMENT = 16;
+my ($FIRST_ARGUMENT, $SECOND_ARGUMENT) = (16, 24);
 sub on_call {
     my ($number, @then) = @_;
     return ([$EQUAL, 0, scalar @then, $number], @then);
+}
+# Refused where the second argument is one of the values.
+sub refused_for {
+    my @values = @_;
+    my @tests = map { [$EQUAL, @values - $_, 0, $values[$_]] } 0 .. $#values;
+    return ([$LOAD, 0, 0, $SECOND_ARGUMENT], @tests, [$RETURN, 0, 0, $ALLOW], [$RETURN, 0, 0, $EPERM]);
 }
 # Allowed where the first argument is one of the values: this process's own number, or 0.
 sub only_for {
@@ -135,6 +141,9 @@ push @filter, on_call($arch->{clone},
 # Itself it may signal, as when it aborts, and its own limits it may set.
 push @filter, on_call($_, only_for($$)) for @{ $arch->{signal} };
 push @filter, on_call($arch->{prlimit}, only_for(0, $$));
+# No owner is named for a pipe or a socket: F_SETOWN and F_SETOWN_EX, FIOSETOWN and SIOCSPGRP.
+push @filter, on_call($arch->{fcntl}, refused_for(8, 15));
+push @filter, on_call($arch->{ioctl}, refused_for(0x8901, 0x8902));
 push @filter, [$RETURN, 0, 0, $ALLOW];
 my $code = join '', map { pack('S C C L', @$_) } @filter;
 my $rule = pack('S x![J] J', scalar @filter, unpack('J', pack('P', $code)));
