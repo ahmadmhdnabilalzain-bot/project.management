@@ -46,6 +46,12 @@ export interface RecordPresentation {
   readonly status: string;
   readonly dueDate: string | null;
   readonly deepLink: string;
+  /** When it happens, already in words in the reader's language, with its time zone. */
+  readonly when?: string;
+  /** Where it happens. */
+  readonly place?: string;
+  /** Why it was cancelled or ended. Only what the reader may see of the record. */
+  readonly note?: string;
 }
 
 /**
