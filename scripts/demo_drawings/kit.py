@@ -141,3 +141,91 @@ def floor_lines(c, x1, x2, y0, pitch, names_from_levels=LEVELS, size=2.2):
         c.text((x1, y + 2.6), name, size, bold=True)
         c.text((x1 + 12, y + 2.6), f"{level:+.3f}", 1.6)
     return ys
+
+
+# ---- layouts on the shared floor plate ------------------------------------------------------
+
+
+def plan(sheet: Sheet, caption: str, grey=True):
+    """The typical floor at 1:75 over a grey architectural background, in the usual place."""
+    import building as b
+
+    v = sheet.view(75, (25, 240, 652, 342), (19700, 9100))
+    b.grids(v)
+    if grey:
+        b.plate(v, layer="X-ARCH", furniture=False, labels=False)
+    sheet.paper.title((40, 232), 1, caption, "1:75", 170)
+    return v
+
+
+def apartments():
+    """For each apartment of the floor: (number, mapper from unit coordinates, side, depth)."""
+    import building as b
+
+    for x0, face, side, depth, number in b.units():
+        yield number, (lambda x, y, x0=x0, face=face, side=side: (x0 + x, face + side * y)), side, depth
+
+
+def symbol(v: Canvas, name: str, at, layer, rotation=0.0):
+    """Places one of the device blocks below."""
+    v.insert(v.sheet.block(name, _BLOCKS[name]), at, rotation, layer=layer)
+
+
+def key(name: str, layer: str, scale=1 / 60):
+    """The same block as a legend sample."""
+
+    def draw(c: Canvas, at):
+        c.insert(c.sheet.block(name, _BLOCKS[name]), at, 0.0, scale, scale, layer=layer)
+
+    return draw
+
+
+def _circle_with(*texts):
+    def build(b, radius=150):
+        b.add_circle((0, 0), radius)
+        for text in texts:
+            entity = b.add_text(text, dxfattribs={"height": 150, "style": "BOLD", "width": 0.85})
+            entity.set_placement((0, 0), align=_middle())
+
+    return build
+
+
+def _middle():
+    from ezdxf.enums import TextEntityAlignment
+
+    return TextEntityAlignment.MIDDLE_CENTER
+
+
+def _socket(b):
+    b.add_arc((0, 0), 150, 0, 180)
+    b.add_line((-150, 0), (150, 0))
+    b.add_line((0, 150), (0, 260))
+
+
+def _switch(b):
+    b.add_circle((0, 0), 70)
+    b.add_line((50, 50), (210, 210))
+    b.add_line((210, 210), (270, 150))
+
+
+def _lamp(b):
+    b.add_circle((0, 0), 120)
+    b.add_line((-85, -85), (85, 85))
+    b.add_line((-85, 85), (85, -85))
+
+
+def _board(b):
+    b.add_lwpolyline([(-300, -110), (300, -110), (300, 110), (-300, 110)], close=True)
+    b.add_lwpolyline([(-300, -110), (300, 110)])
+
+
+def _outlet(b):
+    b.add_lwpolyline([(-140, -100), (140, -100), (0, 150)], close=True)
+
+
+_BLOCKS = {
+    "SOCKET": _socket, "SWITCH": _switch, "LAMP": _lamp, "BOARD": _board, "DATA": _outlet,
+    "SMOKE": _circle_with("S"), "HEAT": _circle_with("H"), "CALL-POINT": _circle_with("M"),
+    "SOUNDER": _circle_with("B"), "READER": _circle_with("R"), "INTERCOM": _circle_with("I"),
+    "SPRINKLER-HEAD": _circle_with(), "EARTH-ROD": _circle_with("E"), "EXTRACT": _circle_with("X"),
+}

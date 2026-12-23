@@ -169,5 +169,59 @@
     "title": "Standby generator and transfer switch",
     "documents": [],
     "submittal": null
+  },
+  {
+    "file": "MEP-EL-101-A.pdf",
+    "cad": "MEP-EL-101-A.dxf",
+    "number": "MEP-EL-101",
+    "revision": "A",
+    "title": "Lighting layout, typical floor",
+    "documents": [],
+    "submittal": null
+  },
+  {
+    "file": "MEP-EL-102-A.pdf",
+    "cad": "MEP-EL-102-A.dxf",
+    "number": "MEP-EL-102",
+    "revision": "A",
+    "title": "Small power layout, typical floor",
+    "documents": [],
+    "submittal": null
+  },
+  {
+    "file": "MEP-EL-103-A.pdf",
+    "cad": "MEP-EL-103-A.dxf",
+    "number": "MEP-EL-103",
+    "revision": "A",
+    "title": "Cable containment, typical floor",
+    "documents": [],
+    "submittal": null
+  },
+  {
+    "file": "MEP-EL-201-A.pdf",
+    "cad": "MEP-EL-201-A.dxf",
+    "number": "MEP-EL-201",
+    "revision": "A",
+    "title": "Earthing and lightning protection",
+    "documents": [],
+    "submittal": null
+  },
+  {
+    "file": "ELV-DA-301-A.pdf",
+    "cad": "ELV-DA-301-A.dxf",
+    "number": "ELV-DA-301",
+    "revision": "A",
+    "title": "Data, intercom and access control",
+    "documents": [],
+    "submittal": null
+  },
+  {
+    "file": "ELV-FA-301-A.pdf",
+    "cad": "ELV-FA-301-A.dxf",
+    "number": "ELV-FA-301",
+    "revision": "A",
+    "title": "Fire alarm riser and layout",
+    "documents": [],
+    "submittal": null
   }
 ]
