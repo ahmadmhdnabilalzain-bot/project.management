@@ -59,6 +59,15 @@ export function needsAction(approval: Approval): boolean {
   return state === 'returned' || state === 'expiring' || state === 'expired' || isLate(approval);
 }
 
+/** The day that matters: when a held permit ends, or when an open one is needed. */
+const actionDay = (approval: Approval): number =>
+  approval.status === 'obtained'
+    ? (approval.valid_until_day ?? approval.needed_day)
+    : approval.needed_day;
+
+export const urgentFirst = (approvals: readonly Approval[]): Approval[] =>
+  [...approvals].sort((a, b) => actionDay(a) - actionDay(b));
+
 /** The company that has to act next, or `authority`. */
 export function actsNext(approval: Approval): string | null {
   const state = stateOf(approval);

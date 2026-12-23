@@ -59,7 +59,7 @@ inspections:
     follow_up: null
     certificate: '999-INS-1002'
   - id: 'ins-003'
-    approval: 'apv-032'
+    approval: null
     discipline: 'structure'
     title: 'Raft foundation before casting'
     title_ar: 'اللبشة قبل الصب'
@@ -164,7 +164,7 @@ inspections:
     sketches:
       - 'rebar'
     follow_up: null
-    certificate: '999-INS-1005'
+    certificate: '999-INS-1006'
   - id: 'ins-006'
     approval: null
     discipline: 'structure'
@@ -198,7 +198,7 @@ inspections:
     remarks: []
     sketches: []
     follow_up: null
-    certificate: '999-INS-1006'
+    certificate: '999-INS-1008'
   - id: 'ins-007'
     approval: null
     discipline: 'structure'
@@ -281,49 +281,15 @@ inspections:
     remarks: []
     sketches: []
     follow_up: null
-    certificate: '999-INS-1008'
+    certificate: '999-INS-1009'
   - id: 'ins-009'
     approval: null
     discipline: 'structure'
     title: 'Level 6 slab before casting'
     title_ar: 'بلاطة الطابق السادس قبل الصب'
     authority: 'auth-building-control'
-    scheduled_day: -74
-    inspected_day: -74
-    result: 'passed'
-    reinspection_of: null
-    attendees:
-      - role: 'contractor_engineer'
-        company: 'gc-ironbark'
-      - role: 'supervision_inspector'
-        company: 'sup-keystone'
-      - role: 'authority_officer'
-        company: null
-    checklist:
-      - en: 'Bar size and spacing match the approved drawing'
-        ar: 'قطر القضبان وتباعدها مطابقان للمخطط المعتمد'
-        result: 'ok'
-      - en: 'Concrete cover held by spacers'
-        ar: 'الغطاء الخرساني مثبَّت بالمباعدات'
-        result: 'ok'
-      - en: 'Lap lengths and starter bars'
-        ar: 'أطوال التراكب وأشاير الربط'
-        result: 'ok'
-      - en: 'Sleeves and openings set out'
-        ar: 'الأكمام والفتحات في مواقعها'
-        result: 'ok'
-    remarks: []
-    sketches: []
-    follow_up: null
-    certificate: '999-INS-1009'
-  - id: 'ins-010'
-    approval: null
-    discipline: 'structure'
-    title: 'Level 8 slab before casting'
-    title_ar: 'بلاطة الطابق الثامن قبل الصب'
-    authority: 'auth-building-control'
-    scheduled_day: -31
-    inspected_day: -31
+    scheduled_day: -90
+    inspected_day: -90
     result: 'passed'
     reinspection_of: null
     attendees:
@@ -350,6 +316,40 @@ inspections:
     sketches: []
     follow_up: null
     certificate: '999-INS-1010'
+  - id: 'ins-010'
+    approval: null
+    discipline: 'structure'
+    title: 'Level 8 slab before casting'
+    title_ar: 'بلاطة الطابق الثامن قبل الصب'
+    authority: 'auth-building-control'
+    scheduled_day: -64
+    inspected_day: -64
+    result: 'passed'
+    reinspection_of: null
+    attendees:
+      - role: 'contractor_engineer'
+        company: 'gc-ironbark'
+      - role: 'supervision_inspector'
+        company: 'sup-keystone'
+      - role: 'authority_officer'
+        company: null
+    checklist:
+      - en: 'Bar size and spacing match the approved drawing'
+        ar: 'قطر القضبان وتباعدها مطابقان للمخطط المعتمد'
+        result: 'ok'
+      - en: 'Concrete cover held by spacers'
+        ar: 'الغطاء الخرساني مثبَّت بالمباعدات'
+        result: 'ok'
+      - en: 'Lap lengths and starter bars'
+        ar: 'أطوال التراكب وأشاير الربط'
+        result: 'ok'
+      - en: 'Sleeves and openings set out'
+        ar: 'الأكمام والفتحات في مواقعها'
+        result: 'ok'
+    remarks: []
+    sketches: []
+    follow_up: null
+    certificate: '999-INS-1011'
   - id: 'ins-011'
     approval: null
     discipline: 'drainage'
@@ -378,7 +378,7 @@ inspections:
     sketches:
       - 'drain'
     follow_up: null
-    certificate: '999-INS-1011'
+    certificate: '999-INS-1005'
   - id: 'ins-012'
     approval: 'apv-035'
     discipline: 'civil_defence'
@@ -467,8 +467,8 @@ inspections:
   - id: 'ins-014'
     approval: null
     discipline: 'structure'
-    title: 'Roof slab before casting'
-    title_ar: 'بلاطة السطح قبل الصب'
+    title: 'Roof parapet and plant plinths before casting'
+    title_ar: 'دروة السطح وقواعد المعدات قبل الصب'
     authority: 'auth-building-control'
     scheduled_day: 9
     inspected_day: null
@@ -711,6 +711,134 @@ inspections:
         result: 'pending'
       - en: 'Site cleared and hoarding removed'
         ar: 'إخلاء الموقع وإزالة السياج'
+        result: 'pending'
+    remarks: []
+    sketches: []
+    follow_up: null
+    certificate: null
+  - id: 'ins-023'
+    approval: null
+    discipline: 'drainage'
+    title: 'Car park drainage, water test'
+    title_ar: 'صرف موقف السيارات، اختبار الماء'
+    authority: 'auth-drainage'
+    scheduled_day: -12
+    inspected_day: -12
+    result: 'failed'
+    reinspection_of: null
+    attendees:
+      - role: 'contractor_engineer'
+        company: 'mep-palmcool'
+      - role: 'resident_engineer'
+        company: 'sup-keystone'
+      - role: 'authority_officer'
+        company: null
+    checklist:
+      - en: 'Falls to the gullies'
+        ar: 'الميول نحو المصارف'
+        result: 'ok'
+      - en: 'Water test held for 30 minutes'
+        ar: 'اختبار الماء لمدة 30 دقيقة'
+        result: 'fail'
+    remarks:
+      - en: 'The joint at the last gully leaks under test.'
+        ar: 'الوصلة عند المصرف الأخير تسرّب أثناء الاختبار.'
+        owner: 'mep-palmcool'
+        due_day: -7
+        status: 'closed'
+    sketches: []
+    follow_up:
+      kind: 'action'
+      en: 'Joint remade and tested again.'
+      ar: 'أعيد تنفيذ الوصلة واختبارها.'
+    certificate: null
+  - id: 'ins-024'
+    approval: null
+    discipline: 'drainage'
+    title: 'Car park drainage, second water test'
+    title_ar: 'صرف موقف السيارات، اختبار الماء الثاني'
+    authority: 'auth-drainage'
+    scheduled_day: -6
+    inspected_day: -6
+    result: 'passed'
+    reinspection_of: 'ins-023'
+    attendees:
+      - role: 'contractor_engineer'
+        company: 'mep-palmcool'
+      - role: 'resident_engineer'
+        company: 'sup-keystone'
+      - role: 'authority_officer'
+        company: null
+    checklist:
+      - en: 'Falls to the gullies'
+        ar: 'الميول نحو المصارف'
+        result: 'ok'
+      - en: 'Water test held for 30 minutes'
+        ar: 'اختبار الماء لمدة 30 دقيقة'
+        result: 'ok'
+    remarks: []
+    sketches: []
+    follow_up: null
+    certificate: '999-INS-1024'
+  - id: 'ins-025'
+    approval: null
+    discipline: 'lift'
+    title: 'Lift shafts before the guide rails'
+    title_ar: 'آبار المصاعد قبل تركيب السكك'
+    authority: 'auth-conformity'
+    scheduled_day: -18
+    inspected_day: -18
+    result: 'failed'
+    reinspection_of: null
+    attendees:
+      - role: 'contractor_engineer'
+        company: 'gc-ironbark'
+      - role: 'supervision_inspector'
+        company: 'sup-keystone'
+      - role: 'authority_officer'
+        company: null
+    checklist:
+      - en: 'Shaft plumb within tolerance'
+        ar: 'رأسية البئر ضمن السماح'
+        result: 'ok'
+      - en: 'Pit dry and waterproofed'
+        ar: 'حفرة البئر جافة ومعزولة'
+        result: 'fail'
+      - en: 'Landing openings protected'
+        ar: 'فتحات الأدوار محمية'
+        result: 'ok'
+    remarks:
+      - en: 'Water stands in the pit of the second lift.'
+        ar: 'توجد مياه في حفرة المصعد الثاني.'
+        owner: 'gc-ironbark'
+        due_day: 3
+        status: 'open'
+    sketches: []
+    follow_up:
+      kind: 'action'
+      en: 'Pit to be drained and sealed before the visit is repeated.'
+      ar: 'تُنزح الحفرة وتُعزل قبل إعادة الزيارة.'
+    certificate: null
+  - id: 'ins-026'
+    approval: null
+    discipline: 'lift'
+    title: 'Lift shafts, second visit'
+    title_ar: 'آبار المصاعد، الزيارة الثانية'
+    authority: 'auth-conformity'
+    scheduled_day: 8
+    inspected_day: null
+    result: 'planned'
+    reinspection_of: 'ins-025'
+    attendees:
+      - role: 'contractor_engineer'
+        company: 'gc-ironbark'
+      - role: 'supervision_inspector'
+        company: 'sup-keystone'
+      - role: 'authority_officer'
+        company: null
+    checklist:
+      - en: 'Pit dry and waterproofed'
+        ar: 'حفرة البئر جافة ومعزولة'
         result: 'pending'
     remarks: []
     sketches: []

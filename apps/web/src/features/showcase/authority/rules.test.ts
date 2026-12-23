@@ -14,6 +14,7 @@ import {
   needsReinspection,
   requiredFor,
   stateOf,
+  urgentFirst,
   waitingOn,
 } from './rules';
 
@@ -34,7 +35,7 @@ const who = (partyType: string) => {
 describe('the authority records', () => {
   it('tells_a_whole_story_of_a_tower', () => {
     expect(approvals).toHaveLength(45);
-    expect(inspections).toHaveLength(22);
+    expect(inspections).toHaveLength(26);
     expect(new Set(approvals.map((each) => each.stage))).toEqual(new Set(STAGES));
     expect(new Set(approvals.map(stateOf))).toEqual(
       new Set(['obtained', 'expiring', 'submitted', 'returned', 'not_started']),
@@ -60,8 +61,11 @@ describe('the authority records', () => {
   it('never_holds_an_approval_before_what_it_needs', () => {
     for (const each of approvals.filter((one) => one.status === 'obtained')) {
       for (const need of each.needs) {
-        expect(byId(need).status, `${each.id} needs ${need}`).toBe('obtained');
-        expect(byId(need).decided_day).toBeLessThanOrEqual(each.decided_day ?? 0);
+        const first = byId(need);
+        expect(first.status, `${each.id} needs ${need}`).toBe('obtained');
+        // A yearly registration was first had when it was needed; `decided` is its renewal.
+        const had = first.renewal ? first.needed_day : (first.decided_day ?? 0);
+        expect(had, `${each.id} needs ${need}`).toBeLessThanOrEqual(each.decided_day ?? 0);
       }
     }
   });
@@ -79,6 +83,102 @@ describe('the authority records', () => {
   });
 });
 
+describe('the facts of the tower', () => {
+  const visit = (id: string) => inspections.find((each) => each.id === id);
+
+  it('pours_no_slab_of_the_frame_after_it_was_topped_out', () => {
+    for (const each of inspections.filter((one) => /slab/i.test(one.title))) {
+      expect(each.scheduled_day, each.title).toBeLessThanOrEqual(-36);
+    }
+    expect(visit('ins-009')?.title).toContain('Level 6');
+    expect(visit('ins-009')?.scheduled_day).toBeLessThan(-80);
+    expect(visit('ins-010')?.scheduled_day).toBeLessThan(-55);
+  });
+
+  it('names_no_law_before_it_was_in_force', () => {
+    // In force, by the product's own reference (docs/product/source/regulations).
+    const inForce: [RegExp, string][] = [
+      [/Law 14 of 2025/, '2026-04-07'],
+      [/Law 2 of 2026/, '2026-06-01'],
+      [/Circular 9-1-3/, '2026-04-01'],
+      [/Law 7 of 2025/, '2026-01-15'],
+      [/July 2026/, '2026-07-01'],
+      [/Cabinet Resolution 58 of 2026/, '2026-05-20'],
+    ];
+    for (const each of approvals) {
+      for (const [instrument, from] of inForce) {
+        if (!instrument.test(each.source?.instrument ?? '')) continue;
+        expect((each.decided_date ?? '') >= from, `${each.id} ${String(instrument)}`).toBe(true);
+      }
+    }
+  });
+
+  it('gives_each_permit_the_life_it_has', () => {
+    // An issue that would fall on a day off is shown on the working day before, hence the margin.
+    const life = (id: string) => (byId(id).valid_until_day ?? 0) - (byId(id).decided_day ?? 0);
+    for (const id of ['apv-003', 'apv-017']) {
+      expect(life(id), id).toBeGreaterThanOrEqual(365);
+      expect(life(id), id).toBeLessThanOrEqual(369);
+    }
+    // One year after the completion certificate.
+    expect(byId('apv-019').valid_until_day).toBeGreaterThanOrEqual(
+      byId(COMPLETION).needed_day + 365,
+    );
+    expect(life('apv-023')).toBeGreaterThanOrEqual(182);
+    expect(life('apv-023')).toBeLessThanOrEqual(186);
+  });
+
+  it('keeps_the_order_of_the_works', () => {
+    const day = (id: string) => byId(id).decided_day ?? 0;
+    const piling = visit('ins-002')?.scheduled_day ?? 0;
+
+    expect(byId('apv-022').needs).toContain('apv-029');
+    expect(day('apv-029')).toBeLessThan(-380);
+    expect(day('apv-034')).toBeLessThan(-370);
+    for (const each of inspections.filter((one) => one.approval === 'apv-032')) {
+      expect(each.scheduled_day).toBeLessThanOrEqual(day('apv-032'));
+    }
+    expect(day('apv-032')).toBeGreaterThanOrEqual(piling);
+  });
+
+  it('asks_for_everything_before_completion', () => {
+    expect(byId(COMPLETION).needs).toEqual(expect.arrayContaining(['apv-020', 'apv-039']));
+    expect(byId('apv-041').needs).toContain('apv-042');
+  });
+
+  it('numbers_each_series_by_date', () => {
+    const rising = (rows: { number: string; day: number }[]) => {
+      const ordered = [...rows].sort((a, b) => a.number.localeCompare(b.number));
+      for (const [index, row] of ordered.entries()) {
+        expect(row.day, row.number).toBeGreaterThanOrEqual(ordered[index - 1]?.day ?? row.day);
+      }
+    };
+    for (const series of ['PLN', 'DES', 'PRM', 'CON']) {
+      rising(
+        approvals
+          .filter((each) => each.reference?.includes(series))
+          .map((each) => ({
+            number: each.reference ?? '',
+            day: each.status === 'obtained' ? each.needed_day : (each.submitted_day ?? 0),
+          })),
+      );
+    }
+    rising(
+      inspections
+        .filter((each) => each.certificate)
+        .map((each) => ({ number: each.certificate ?? '', day: each.scheduled_day })),
+    );
+  });
+
+  it('shows_more_than_one_failed_visit_of_the_last_weeks', () => {
+    const recent = inspections.filter(
+      (each) => each.result === 'failed' && each.scheduled_day > -30,
+    );
+
+    expect(recent.length).toBeGreaterThan(1);
+  });
+});
+
 describe('what follows from them', () => {
   it('says_what_waits_and_who_acts', () => {
     const completion = byId(COMPLETION);
@@ -91,20 +191,23 @@ describe('what follows from them', () => {
   });
 
   it('puts_before_the_reader_what_needs_somebody_now', () => {
-    expect(approvals.filter(needsAction).map((each) => each.id)).toEqual([
-      'apv-019',
-      'apv-023',
-      'apv-024',
-      'apv-025',
+    const urgent = urgentFirst(approvals.filter(needsAction));
+
+    expect(urgent.map((each) => each.id)).toEqual([
       'apv-026',
-      'apv-031',
       'apv-035',
+      'apv-023',
+      'apv-031',
+      'apv-025',
+      'apv-024',
     ]);
+    // The head of the list is a permit that truly runs out.
+    expect(urgent[0] && stateOf(urgent[0])).toBe('expiring');
   });
 
   it('asks_for_a_second_visit_until_one_passes', () => {
     const failed = inspections.filter((each) => needsReinspection(each, inspections));
-    expect(failed.map((each) => each.id)).toEqual(['ins-012']);
+    expect(failed.map((each) => each.id)).toEqual(['ins-012', 'ins-025']);
   });
 });
 
@@ -137,6 +240,25 @@ describe('the days of the visits', () => {
       expect(second.scheduled_day).toBeGreaterThan(first?.scheduled_day ?? 0);
     }
   });
+});
+
+describe('the days of the applications', () => {
+  it.each(['2026-12-24', '2026-12-26', '2026-12-27', '2027-03-15'])(
+    'are_working_days_when_today_is_%s',
+    (today) => {
+      const shown = parseApprovals(resolveSeed(approvalsData, today, (day) => day)).approvals;
+
+      for (const each of shown) {
+        for (const date of [each.submitted_date, each.decided_date]) {
+          if (!date) continue;
+          expect([0, 6], `${each.id} ${date}`).not.toContain(
+            new Date(`${date}T00:00:00Z`).getUTCDay(),
+          );
+          expect(date.endsWith('01-01'), each.id).toBe(false);
+        }
+      }
+    },
+  );
 });
 
 describe('who reads a fee', () => {
