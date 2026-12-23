@@ -3718,7 +3718,7 @@ def check_quality_register(doc: dict) -> list[Finding]:
     for i, pour in enumerate(register["pours"]):
         path = f"{base}.pours[{i}]"
         need(pour["cast_day"] < 0 and pour["required_mpa"] > 0, path, "a pour is cast in the past")
-        need(not FRAME_ELEMENT.match(pour["element"]) or pour["cast_day"] <= TOPPING_OUT_DAY, f"{path}.cast_day", "no pour of the frame lies after topping out")
+        need(not (FRAME_ELEMENT.match(pour["element"]) or "slab" in pour["element"].lower()) or pour["cast_day"] <= TOPPING_OUT_DAY, f"{path}.cast_day", "no pour of the frame lies after topping out")
         need(pour["lab_company"] in companies, f"{path}.lab_company", "is a company of the project")
         need(len(pour["results_7"]) == (3 if pour["cast_day"] <= -7 else 0), f"{path}.results_7", "three cubes, once 7 days have passed")
         need(len(pour["results_28"]) == (3 if pour["cast_day"] <= -28 else 0), f"{path}.results_28", "three cubes, once 28 days have passed")

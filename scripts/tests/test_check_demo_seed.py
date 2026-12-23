@@ -2189,6 +2189,9 @@ class QualityRegisterTests(unittest.TestCase):
     def test_no_pour_of_the_frame_lies_after_topping_out(self) -> None:
         self.expect(lambda d: next(p for p in self.register(d)["pours"] if p["element"] == "L10 slab").update(cast_day=-30))
 
+    def test_no_slab_is_poured_after_topping_out(self) -> None:
+        self.expect(lambda d: next(p for p in self.register(d)["pours"] if p["element"] == "Roof plant plinths").update(element="Roof plant slab"))
+
     def test_a_booked_slot_has_its_hour(self) -> None:
         self.expect(lambda d: next(w for w in self.register(d)["inspections"] if w["status"] == "scheduled").update(booked_time=None))
 
