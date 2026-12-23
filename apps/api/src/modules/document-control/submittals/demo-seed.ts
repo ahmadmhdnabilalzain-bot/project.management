@@ -59,6 +59,7 @@ const SEEDING: SubmittalAccess = {
   mayCreate: () => true,
   mayEdit: () => true,
   maySubmit: () => true,
+  mayClose: () => true,
   mayDecide: () => true,
 };
 
@@ -238,17 +239,20 @@ const callerOf = (context: DemoSubmittalsContext, person: DemoPerson): Submittal
   orgId: person.organisationId,
 });
 
-function inScope<T>(
+/** The scope a request of this person would have: the company and its seat on the project. */
+async function inScope<T>(
   services: DemoSubmittalsServices,
   context: DemoSubmittalsContext,
   person: DemoPerson,
   work: (tx: TenantTransaction) => Promise<T>,
 ): Promise<T> {
   const { tenantId, projectId } = context;
-  return services.database.withScope(
-    { tenantId, projectId, partyOrgId: person.organisationId },
-    work,
+  const scope = { tenantId, projectId, partyOrgId: person.organisationId };
+  const { participantId } = await services.database.withScope(scope, (tx) =>
+    actorOf(tx, context, person),
   );
+  // A step with a due date records the seat its reminders run under.
+  return services.database.withScope({ ...scope, participantId }, work);
 }
 
 async function actorOf(
