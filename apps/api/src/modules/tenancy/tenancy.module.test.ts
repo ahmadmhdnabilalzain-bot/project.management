@@ -2,10 +2,12 @@ import { Global, Module } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { LoggerModule } from 'nestjs-pino';
 import { describe, expect, it } from 'vitest';
+import { type AppConfig, APP_CONFIG } from '../../config/index.js';
 import { createStub } from '../../../test/support/create-stub.js';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { PersonDataKeys } from '../../platform/crypto/person-data-keys.js';
 import { Database } from '../../platform/database/database.js';
+import { CursorSigner } from '../../platform/http/cursor/signed-cursor.js';
 import { ProjectStages } from '../../platform/project-stages/project-stages.js';
 import { OrganisationService } from './services/organisation.service.js';
 import { ParticipantService } from './services/participant.service.js';
@@ -21,8 +23,10 @@ import { TenancyModule } from './tenancy.module.js';
     { provide: ProjectStages, useValue: createStub<ProjectStages>({}) },
     { provide: PersonDataKeys, useValue: createStub<PersonDataKeys>({}) },
     { provide: AuditWriter, useValue: createStub<AuditWriter>({}) },
+    { provide: CursorSigner, useValue: createStub<CursorSigner>({}) },
+    { provide: APP_CONFIG, useValue: createStub<AppConfig>({}) },
   ],
-  exports: [Database, ProjectStages, PersonDataKeys, AuditWriter],
+  exports: [Database, ProjectStages, PersonDataKeys, AuditWriter, CursorSigner, APP_CONFIG],
 })
 class FakeDatabaseModule {}
 

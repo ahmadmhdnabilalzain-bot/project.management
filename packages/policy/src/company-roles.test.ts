@@ -86,6 +86,15 @@ describe('company roles (RULINGS 15)', () => {
     'organisation:edit',
   ];
 
+  /** And who may sign in to the installation, which the host answers for. */
+  const ACCESS_ADMINISTRATION: readonly Permission[] = [
+    'user:view',
+    'user:invite',
+    'user:suspend',
+    'invitation:view',
+    'invitation:revoke',
+  ];
+
   it.each(HOST_ONLY_COMPANY_ROLES)('keeps %s of the host out of a guest company', (role) => {
     const host = seat({ hostTenant: true, roles: [role], partyTypes: [developer] });
     const guests = resource({ projectId: undefined, ownerOrgId: 'org-other' });
@@ -94,9 +103,24 @@ describe('company roles (RULINGS 15)', () => {
     const allowed = held.filter((one) => decideCompany(host, one, guests).effect === 'allow');
 
     expect(allowed).toEqual(
-      role === 'tenant_admin' ? held.filter((p) => REGISTER.includes(p)) : [],
+      role === 'tenant_admin'
+        ? held.filter((p) => REGISTER.includes(p) || ACCESS_ADMINISTRATION.includes(p))
+        : [],
     );
     expect(held.length).toBeGreaterThan(allowed.length);
+  });
+
+  it('lets the host administrator manage who may sign in for a guest company', () => {
+    const host = seat({ hostTenant: true, roles: ['tenant_admin'], partyTypes: [developer] });
+    const guests = resource({ projectId: undefined, ownerOrgId: 'org-other' });
+
+    for (const permission of ACCESS_ADMINISTRATION) {
+      expect(decideCompany(host, permission, guests).effect).toBe('allow');
+    }
+    // Nothing else of theirs: their profile, their records and their export stay theirs.
+    for (const permission of ['user:edit', 'organisation:export', 'stamp:view'] as const) {
+      expect(decideCompany(host, permission, guests).effect).toBe('deny');
+    }
   });
 
   it('lets the host administrator keep the company register', () => {

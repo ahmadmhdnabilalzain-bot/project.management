@@ -153,6 +153,7 @@ import {
   reviewQueueRoute,
 } from './modules/attendance-events/attendance-event.contract.js';
 import { headcountRoute } from './modules/attendance-headcount/headcount.contract.js';
+import { COMPANY_PEOPLE_ROUTES } from './modules/tenancy/company.contract.js';
 import {
   getStageRoute,
   markEarlyWorksRoute,
@@ -181,6 +182,7 @@ export const COMPANY_ROUTES: readonly RouteContract[] = [
   getVersionRoute,
   retireVersionRoute,
   revokeVersionRoute,
+  ...COMPANY_PEOPLE_ROUTES,
 ];
 
 /**
@@ -189,6 +191,7 @@ export const COMPANY_ROUTES: readonly RouteContract[] = [
  */
 export const API_ROUTES: readonly RouteContract[] = [
   ...ALL_ROUTES,
+  ...COMPANY_PEOPLE_ROUTES,
   createDrawingRoute,
   listDrawingsRoute,
   getDrawingRevisionFileRoute,

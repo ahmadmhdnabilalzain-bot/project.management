@@ -71,8 +71,8 @@ const WITH_SCOPE_CALLERS = [
   'modules/document-control/register/drawing.service.ts',
   // Invitations: the organisation an invitation is for (checked to be a login organisation of the
   // tenant) or, when one is accepted, the one stored on the live invitation. It reaches that
-  // organisation's person data key. No route gives the first value yet: the one that does must
-  // authorise it.
+  // organisation's person data key. The company routes give the first value: the company named in
+  // the path, which the policy guard lets only that company's administrator or the host's reach.
   'modules/tenancy/services/user.service.ts',
   // One person's feed: binds the principal's organisation and own user key (see below).
   'modules/platform/notifications/feed/notification-feed.ts',

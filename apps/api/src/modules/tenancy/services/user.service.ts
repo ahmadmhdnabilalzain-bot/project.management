@@ -23,6 +23,7 @@ import { PersonDataKeys } from '../../../platform/crypto/person-data-keys.js';
 import { Database } from '../../../platform/database/database.js';
 import { CRYPTO_ERROR_REASONS, CryptoError } from '../../../platform/crypto/crypto.errors.js';
 import type { DataKey } from '../../../platform/crypto/person-key-material.js';
+import type { RequestScope } from '../../../platform/database/scope-transaction.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { hashInvitationAddress } from '../domain/invitation-address.js';
 import type { ActorContext } from '../domain/actor-context.js';
@@ -121,53 +122,77 @@ export class UserService implements InvitationAcceptance {
     input: unknown,
     { lifetime = 'standard', alsoRecord }: InviteOptions = {},
   ): Promise<IssuedInvitation> {
-    const ttlSeconds = INVITATION_TTL_SECONDS[lifetime];
     const { organisationId, address } = parseInput(inviteUserSchema, input);
-    const issued = this.tokens.issue(context.tenantId);
-    const scope = { tenantId: context.tenantId, partyOrgId: organisationId };
-    await this.database.withScope(scope, async (tx) => {
-      // The user's row is locked before any invitation, here, on acceptance and on removal, so
-      // that they take turns and never deadlock.
-      const current = await this.users.lockUserById(tx, userId);
-      if (current === undefined) {
-        throw new TenancyNotFoundError('User');
-      }
-      if (current.identityId !== null) {
-        throw new TenancyRuleError(
-          TENANCY_RULES.duplicate,
-          'The user already has a login identity.',
-        );
-      }
-      await this.requireLoginOrganisation(tx, organisationId);
-      const dataKey = await this.keys.forSubject(tx, userId);
-      try {
-        await this.invitations.revokeLive(tx, userId);
-        const invitationId = await this.invitations.insert(tx, {
-          tenantId: context.tenantId,
-          userId,
-          tokenHash: issued.tokenHash,
-          ttlSeconds,
-          createdBy: context.actorUserId,
-          organisationId,
-          emailHash: hashInvitationAddress(dataKey, address),
-          emailKeyId: dataKey.keyId,
-        });
-        await this.journal.issued(tx, {
-          invitationId,
-          actorUserId: context.actorUserId,
-          userId,
-          organisationId,
-        });
-        await alsoRecord?.(tx);
-      } finally {
-        wipe(dataKey);
-      }
+    const scope = this.invitationScope(context.tenantId, organisationId);
+    const issued = await this.database.withScope(scope, async (tx) => {
+      const invitation = await this.inviteIn(
+        tx,
+        context,
+        userId,
+        { organisationId, address },
+        lifetime,
+      );
+      await alsoRecord?.(tx);
+      return invitation;
     });
     this.logger.info(
       { tenantId: context.tenantId, userId, actorUserId: context.actorUserId },
       'User invitation issued',
     );
-    return { token: issued.token, expiresInSeconds: ttlSeconds };
+    return { token: issued.token, expiresInSeconds: issued.expiresInSeconds };
+  }
+
+  /** The transaction scope in which a person of this organisation is invited. */
+  invitationScope(tenantId: string, organisationId: string): RequestScope {
+    return { tenantId, partyOrgId: organisationId };
+  }
+
+  /**
+   * The same inside the caller's transaction, which is scoped to the organisation as
+   * `partyOrgId`: the person's data key belongs to it.
+   */
+  async inviteIn(
+    tx: TenantTransaction,
+    context: ActorContext,
+    userId: string,
+    { organisationId, address }: { readonly organisationId: string; readonly address: string },
+    lifetime: keyof typeof INVITATION_TTL_SECONDS = 'standard',
+  ): Promise<IssuedInvitation & { readonly invitationId: string }> {
+    const ttlSeconds = INVITATION_TTL_SECONDS[lifetime];
+    const issued = this.tokens.issue(context.tenantId);
+    // The user's row is locked before any invitation, here, on acceptance and on removal, so
+    // that they take turns and never deadlock.
+    const current = await this.users.lockUserById(tx, userId);
+    if (current === undefined) {
+      throw new TenancyNotFoundError('User');
+    }
+    if (current.identityId !== null) {
+      throw new TenancyRuleError(TENANCY_RULES.duplicate, 'The user already has a login identity.');
+    }
+    await this.requireLoginOrganisation(tx, organisationId);
+    const dataKey = await this.keys.forSubject(tx, userId);
+    try {
+      await this.invitations.revokeLive(tx, userId);
+      const invitationId = await this.invitations.insert(tx, {
+        tenantId: context.tenantId,
+        userId,
+        tokenHash: issued.tokenHash,
+        ttlSeconds,
+        createdBy: context.actorUserId,
+        organisationId,
+        emailHash: hashInvitationAddress(dataKey, address),
+        emailKeyId: dataKey.keyId,
+      });
+      await this.journal.issued(tx, {
+        invitationId,
+        actorUserId: context.actorUserId,
+        userId,
+        organisationId,
+      });
+      return { token: issued.token, expiresInSeconds: ttlSeconds, invitationId };
+    } finally {
+      wipe(dataKey);
+    }
   }
 
   /** The tenant and the secret's hash of a token. Refuses one that is not shaped like a token. */
