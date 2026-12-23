@@ -219,7 +219,7 @@ securities:
     from_day: -380
     expiry_day: -15
     extension_asked_day: null
-    renewal_asked_day: -12
+    renewal_asked_day: -18
   - id: 'sec-006'
     number: '999-BND-003'
     contractor: 'mep-palmcool'
