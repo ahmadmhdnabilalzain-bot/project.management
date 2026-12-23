@@ -2169,6 +2169,7 @@ export const ROLE_GRANTS: Grants = {
       'rfi:close',
       'rfi:respond',
       'rfi:view',
+      'schedule:view',
       'search:query',
       'signature:create',
       'site_certified_item:view',

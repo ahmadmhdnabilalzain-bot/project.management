@@ -89,17 +89,19 @@ async function curvePointsAround(
   if (nodeIds.length === 0) return [];
   const t = plannedCurveOverride;
   const node = sql`n.id`;
+  // A point written before the date check may hold `infinity`, which no curve can use.
+  const usable = sql`${t.pointDate} between date '2000-01-01' and date '2099-12-31'`;
   const result = await tx.execute<{ wbsNodeId: string; pointDate: string; plannedPpm: number }>(sql`
     select p.wbs_node_id as "wbsNodeId", p.point_date::text as "pointDate",
            p.planned_ppm as "plannedPpm"
     from unnest(${uuidArray(nodeIds)}) as n(id)
     cross join lateral (
       (select ${t.wbsNodeId}, ${t.pointDate}, ${t.plannedPpm} from ${t}
-       where ${and(eq(t.baselineId, baselineId), eq(t.wbsNodeId, node), lte(t.pointDate, date))}
+       where ${and(eq(t.baselineId, baselineId), eq(t.wbsNodeId, node), lte(t.pointDate, date), usable)}
        order by ${t.pointDate} desc limit 1)
       union all
       (select ${t.wbsNodeId}, ${t.pointDate}, ${t.plannedPpm} from ${t}
-       where ${and(eq(t.baselineId, baselineId), eq(t.wbsNodeId, node), gt(t.pointDate, date))}
+       where ${and(eq(t.baselineId, baselineId), eq(t.wbsNodeId, node), gt(t.pointDate, date), usable)}
        order by ${t.pointDate} asc limit 1)
     ) p
     order by p.point_date`);

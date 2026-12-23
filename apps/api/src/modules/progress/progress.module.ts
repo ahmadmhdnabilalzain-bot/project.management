@@ -19,6 +19,9 @@ import { baselineImportAttachments } from './baseline/import.files.js';
 import { BaselineImportRepository } from './baseline/import.repository.js';
 import { BaselineImportService } from './baseline/import.service.js';
 import { ProgrammeWriter } from './baseline/programme.writer.js';
+import { BaselineController } from './baseline/baseline.controller.js';
+import { BaselineRepository } from './baseline/baseline.repository.js';
+import { BaselineService } from './baseline/baseline.service.js';
 import { openProgressGate, PROGRESS_GATE, type ProgressGate } from './progress-gate.js';
 import { ProgressCommands } from './progress.commands.js';
 import { ProgressController } from './progress.controller.js';
@@ -41,6 +44,7 @@ const CLOCK = Symbol('PROGRESS_CLOCK');
     ProgressReadController,
     WeightSetController,
     BaselineImportController,
+    BaselineController,
   ],
   providers: [
     { provide: CLOCK, useValue: systemClock },
@@ -99,6 +103,25 @@ const CLOCK = Symbol('PROGRESS_CLOCK');
           participants,
           writer: new ProgrammeWriter(imports, structure.wbs, weightSets),
           audit,
+        }),
+    },
+    {
+      provide: BaselineService,
+      inject: [WeightSetRepository, ProgressRepository, AuditWriter, CLOCK, CursorSigner],
+      useFactory: (
+        weights: WeightSetRepository,
+        participants: ProgressRepository,
+        audit: AuditWriter,
+        clock: Clock,
+        cursors: CursorSigner,
+      ) =>
+        new BaselineService({
+          baselines: new BaselineRepository(),
+          weights,
+          participants,
+          audit,
+          outbox: new Outbox({ clock }),
+          cursors,
         }),
     },
     {

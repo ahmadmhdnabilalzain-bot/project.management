@@ -2,11 +2,13 @@ import type { AreaTableClasses } from '../../platform/database/table-class.js';
 
 /** Progress is site status: project-scoped (WSH). The marker is tenant-wide and holds ids only. */
 export const tableClasses: AreaTableClasses = {
+  baseline_decision: 'WSH',
   baseline_import: 'WSH',
   baseline_programme: 'WSH',
   baseline_programme_item: 'WSH',
   baseline_week_point: 'WSH',
   planned_curve_override: 'WSH',
+  progress_baseline_settings: 'WSH',
   progress_entry: 'WSH',
   progress_leaf_current: 'WSH',
   progress_method_step: 'WSH',

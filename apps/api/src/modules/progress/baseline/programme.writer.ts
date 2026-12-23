@@ -77,10 +77,20 @@ export class ProgrammeWriter {
     projectId: string,
     plan: WeeklyPlan,
   ): Promise<WrittenDraft> {
-    const baselineId = await this.imports.draftBaseline(tx, projectId);
-    if (baselineId === null) {
+    const newest = await this.imports.newestBaseline(tx, projectId);
+    if (newest === null) {
       throw new ProgressCommandError('noDraftBaseline', 'The project has no draft baseline.');
     }
+    if (newest.locked) {
+      throw new ProgressCommandError('baselineLocked', `Baseline ${newest.id} is locked.`);
+    }
+    if (newest.awaiting) {
+      throw new ProgressCommandError(
+        'baselineAlreadySubmitted',
+        `Baseline ${newest.id} is with the consultant.`,
+      );
+    }
+    const baselineId = newest.id;
     await this.imports.replaceWeekPoints(
       tx,
       { tenantId: caller.tenantId, projectId, baselineId },

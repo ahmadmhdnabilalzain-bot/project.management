@@ -119,6 +119,7 @@ export const PRODUCT_MODULES = {
     resources: ['baseline', 'progress', 'schedule'],
     recordTypes: [
       'baseline_import',
+      'baseline_programme',
       'progress_entry',
       'progress_verification',
       'progress_weight_set',

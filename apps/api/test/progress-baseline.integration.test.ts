@@ -298,9 +298,10 @@ describe('the runtime role', () => {
   });
 
   it.each([
-    ['baseline_programme_item', 'update baseline_programme_item set planned_working_days = 1'],
+    ['baseline_programme_item', 'update baseline_programme_item set planned_start = now()'],
     ['baseline_programme_item', 'delete from baseline_programme_item'],
-    ['baseline_programme', `update baseline_programme set days_off = '{}'`],
+    ['baseline_programme', 'delete from baseline_programme'],
+    ['baseline_programme', 'update baseline_programme set version_no = 7'],
   ])('cannot change %s: %s', async (table, statement) => {
     const write = harness.database.withScope({ tenantId: TENANT, projectId: PROJECT }, (tx) =>
       tx.execute(sql.raw(statement)),
@@ -310,4 +311,18 @@ describe('the runtime role', () => {
       cause: { message: `permission denied for table ${table}` },
     });
   });
+
+  // The role locks a draft (M04-3a part 5); what is locked stays frozen for it too.
+  it.each([`update baseline_programme set days_off = '{}'`])(
+    'changes no locked baseline: %s',
+    async (statement) => {
+      const write = harness.database.withScope({ tenantId: TENANT, projectId: PROJECT }, (tx) =>
+        tx.execute(sql.raw(statement)),
+      );
+
+      await expect(write).rejects.toMatchObject({
+        cause: { constraint: 'progress_baseline_locked' },
+      });
+    },
+  );
 });

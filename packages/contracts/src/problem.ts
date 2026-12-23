@@ -207,6 +207,24 @@ export const PROBLEM_CODES = {
   baselineImportCommitted: 'BASELINE_IMPORT_COMMITTED',
   /** 422: a weekly curve goes into a draft baseline, and the project has none. */
   baselineNoDraft: 'BASELINE_NO_DRAFT',
+  /** 422: a locked baseline is never edited. */
+  baselineLocked: 'BASELINE_LOCKED',
+  /** 422: the step needs a baseline that was submitted and is waiting. */
+  baselineNotSubmitted: 'BASELINE_NOT_SUBMITTED',
+  /** 422: the baseline is already submitted or has its no-objection. */
+  baselineAlreadySubmitted: 'BASELINE_ALREADY_SUBMITTED',
+  /** 422: this project locks a baseline only after the consultant's no-objection. */
+  baselineNotApproved: 'BASELINE_NOT_APPROVED',
+  /** 422: the programme or the weights in force changed since it was submitted. */
+  baselineChanged: 'BASELINE_CHANGED',
+  /** 422: no weight set is in force, so the plan cannot be weighed. */
+  baselineNoActiveWeights: 'BASELINE_NO_ACTIVE_WEIGHTS',
+  /** 422: a revised baseline is locked with a reason. */
+  baselineReasonRequired: 'BASELINE_REASON_REQUIRED',
+  /** 422: receipt is recorded of a locked baseline only. */
+  baselineNotLocked: 'BASELINE_NOT_LOCKED',
+  /** 422: the company has already recorded its receipt. */
+  baselineAlreadyAcknowledged: 'BASELINE_ALREADY_ACKNOWLEDGED',
   methodNotAllowed: 'METHOD_NOT_ALLOWED',
   payloadTooLarge: 'PAYLOAD_TOO_LARGE',
   uriTooLong: 'URI_TOO_LONG',

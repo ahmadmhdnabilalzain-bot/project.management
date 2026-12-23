@@ -1,6 +1,7 @@
-import { and, desc, eq, isNotNull, sql } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, ne, sql } from 'drizzle-orm';
 import {
   attachments,
+  baselineDecision,
   baselineImport,
   baselineProgramme,
   baselineProgrammeItem,
@@ -173,15 +174,34 @@ export class BaselineImportRepository {
     return rows.length > 0;
   }
 
-  /** The newest baseline, when it is still a draft. */
-  async draftBaseline(tx: TenantTransaction, projectId: string): Promise<string | null> {
+  /** The newest baseline, and what may still be done to it. */
+  async newestBaseline(
+    tx: TenantTransaction,
+    projectId: string,
+  ): Promise<{ id: string; locked: boolean; awaiting: boolean } | null> {
     const [newest] = await tx
       .select({ id: baselineProgramme.id, lockedAt: baselineProgramme.lockedAt })
       .from(baselineProgramme)
       .where(eq(baselineProgramme.projectId, projectId))
       .orderBy(desc(baselineProgramme.versionNo))
       .limit(1);
-    return newest?.lockedAt === null ? newest.id : null;
+    if (newest === undefined) return null;
+    const [last] = await tx
+      .select({ decision: baselineDecision.decision })
+      .from(baselineDecision)
+      .where(
+        and(
+          eq(baselineDecision.baselineId, newest.id),
+          ne(baselineDecision.decision, 'acknowledged'),
+        ),
+      )
+      .orderBy(desc(baselineDecision.decidedAt))
+      .limit(1);
+    return {
+      id: newest.id,
+      locked: newest.lockedAt !== null,
+      awaiting: last?.decision === 'submitted' || last?.decision === 'no_objection',
+    };
   }
 
   async insertBaseline(

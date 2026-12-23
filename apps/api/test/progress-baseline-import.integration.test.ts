@@ -277,7 +277,7 @@ describe('the weekly curve', () => {
 
     const response = await commit(weekly.import.id);
 
-    expect(response.json()).toMatchObject({ status: 422, code: 'BASELINE_NO_DRAFT' });
+    expect(response.json()).toMatchObject({ status: 422, code: 'BASELINE_LOCKED' });
     await expect(world.run(`update baseline_week_point set planned_ppm = 0`)).rejects.toMatchObject(
       { constraint: 'progress_baseline_locked' },
     );
