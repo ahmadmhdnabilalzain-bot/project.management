@@ -1,5 +1,5 @@
 /**
- * Raising a blocker, and what the form offers. Here rather than in the API because the web app
+ * Raising a blocker. Here rather than in the API because the web app
  * raises one too, later for a draft written without a signal (docs/design/offline-drafts.md).
  */
 import { z } from 'zod';
@@ -22,9 +22,9 @@ const SOURCE_TYPES = Object.keys(BLOCKER_SOURCE_TYPES) as [
 ];
 
 /** The same shape as the CHECK constraint `blockers_discipline_valid`. */
-const disciplineCode = z.string().regex(/^[A-Za-z0-9_-]{1,32}$/);
+export const disciplineCode = z.string().regex(/^[A-Za-z0-9_-]{1,32}$/);
 
-const title = z.string().trim().min(1).max(MAX_TITLE);
+export const blockerTitle = z.string().trim().min(1).max(MAX_TITLE);
 
 export const sourceSchema = z
   .strictObject({
@@ -46,8 +46,8 @@ export const raiseBlockerRequestSchema = z
     blockingOrgId: z.uuid().optional(),
     tradeId: z.uuid().optional(),
     reasonCategory: z.enum(BLOCKER_REASON_CATEGORIES),
-    titleEn: title.optional(),
-    titleAr: title.optional(),
+    titleEn: blockerTitle.optional(),
+    titleAr: blockerTitle.optional(),
     description: z.string().trim().min(1).max(MAX_DESCRIPTION).optional(),
     lang: z.enum(['en', 'ar']).optional(),
     locationId: z.uuid().optional(),
@@ -117,39 +117,4 @@ export const raiseBlockerRoute = defineRoute({
     ),
     ...refusals,
   },
-});
-
-/** More activities than this are not offered; the answer says so. */
-export const BLOCKER_CHOICES_MAX_ACTIVITIES = 2000;
-
-/** The same for places. */
-export const BLOCKER_CHOICES_MAX_PLACES = 2000;
-
-export const blockerChoicesSchema = z.object({
-  /** The caller's company: the one that is blocked, unless the form says otherwise. */
-  organisationId: z.uuid(),
-  activities: z.array(
-    z.object({ id: z.uuid(), code: z.string(), nameEn: z.string(), nameAr: z.string().nullable() }),
-  ),
-  activitiesTruncated: z.boolean(),
-  /** The places at which this person may raise, in the order of the tree. */
-  locations: z.array(
-    z.object({ id: z.uuid(), code: z.string(), nameEn: z.string(), nameAr: z.string().nullable() }),
-  ),
-  locationsTruncated: z.boolean(),
-  /** Whether this person may raise only when a place is named. */
-  locationRequired: z.boolean(),
-  companies: z.array(
-    z.object({ organisationId: z.uuid(), nameEn: z.string(), nameAr: z.string().nullable() }),
-  ),
-});
-export type BlockerChoices = z.infer<typeof blockerChoicesSchema>;
-
-export const blockerChoicesRoute = defineRoute({
-  operationId: 'getBlockerChoices',
-  method: 'get',
-  path: '/v1/projects/{projectId}/blocker-choices',
-  summary: 'The places, activities and companies a new blocker can name',
-  tags: ['blockers'],
-  responses: { 200: { description: 'The choices.', schema: blockerChoicesSchema }, ...refusals },
 });

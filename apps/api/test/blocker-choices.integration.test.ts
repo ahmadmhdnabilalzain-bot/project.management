@@ -3,7 +3,7 @@
  * and codes of the project's own activities and companies, and nothing of another project.
  */
 import { randomUUID } from 'node:crypto';
-import type { BlockerChoices } from '@pm/contracts';
+import type { BlockerDirectory } from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../src/platform/database/database.js';
 import {
@@ -132,10 +132,10 @@ async function raise(person: Person, at: { locationId?: string }) {
   );
 }
 
-async function choices(person: Person): Promise<BlockerChoices> {
+async function choices(person: Person): Promise<BlockerDirectory> {
   const response = await (await signedIn(person)).request('GET', url(PROJECT));
   expect(response.statusCode, response.body).toBe(200);
-  return response.json<BlockerChoices>();
+  return response.json<BlockerDirectory>();
 }
 
 beforeAll(async () => {
@@ -183,9 +183,9 @@ describe('what a new blocker can name', () => {
   it('is the activities of the project by code, and its active companies', async () => {
     const offered = await choices(engineer);
 
-    expect(offered.organisationId).toBe(engineer.organisationId);
+    expect(offered.me.organisationId).toBe(engineer.organisationId);
     expect(offered.activities.map((activity) => activity.code)).toEqual(['A100', 'B200']);
-    expect(offered.activitiesTruncated).toBe(false);
+    expect(offered.truncated).toBe(false);
     const names = offered.companies.map((each) => each.nameEn);
     expect(names).toContain('Present Flooring');
     expect(names).not.toContain('Removed Glazing');
@@ -221,14 +221,14 @@ describe('the places a new blocker can name', () => {
     const offered = await choices(engineer);
 
     expect(offered.locations.map((each) => each.code)).toEqual(['T1', 'L01', 'T2']);
-    expect(offered.locationRequired).toBe(false);
+    expect(offered.me.placeRequired).toBe(false);
   });
 
   it('are their own places alone for a foreman limited to some, who must name one', async () => {
     const offered = await choices(await foremanAt(tower.id));
 
     expect(offered.locations.map((each) => each.id)).toEqual([tower.id, level.id]);
-    expect(offered.locationRequired).toBe(true);
+    expect(offered.me.placeRequired).toBe(true);
   });
 
   it('take the raise of that foreman, and none without a place or outside it', async () => {

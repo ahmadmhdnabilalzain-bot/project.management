@@ -3,19 +3,20 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { ApiClient, CallOptions } from '../../../api/client';
 import { ApiError } from '../../../api/errors';
 import { forgetUnsent } from '../../../api/unsent-work';
+import { emptyValues } from '../form-model';
 import { draftBackend, openOutbox, sendDrafts, type BlockerDraft } from './session';
 
 const ORG = 'a0000000-0000-4000-8000-000000000001';
+const PLACE = 'b0000000-0000-4000-8000-000000000001';
 const DRAFT: BlockerDraft = {
-  title: 'Slab not cast',
+  ...emptyValues(ORG),
+  writerOrgId: ORG,
+  titleEn: 'Slab not cast',
   reasonCategory: 'preceding_work',
   impactLevel: 'high',
   neededBy: '2026-12-30',
-  wbsNodeId: '',
-  locationId: 'b0000000-0000-4000-8000-000000000001',
+  locationId: PLACE,
   blockingOrgId: 'a0000000-0000-4000-8000-000000000002',
-  description: '',
-  blockedOrgId: ORG,
 };
 
 interface Sent {
@@ -67,7 +68,7 @@ describe('a draft and the person it is sent as', () => {
 
     expect(raises()).toHaveLength(1);
     expect(raises()[0]?.options.actingAs).toBe(`writer:${ORG}`);
-    expect(raises()[0]?.options.body).toMatchObject({ locationId: DRAFT.locationId });
+    expect(raises()[0]?.options.body).toMatchObject({ locationId: PLACE, clientId: 'd1' });
     expect(raises()[0]?.options.body).not.toHaveProperty('wbsNodeId');
   });
 

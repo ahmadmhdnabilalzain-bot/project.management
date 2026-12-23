@@ -16,7 +16,7 @@ export function PhotoField({
   return (
     <div className="flex flex-col gap-2">
       <label className="flex flex-col gap-1 text-sm font-medium text-text">
-        {t('form.photos')}
+        {t('offline.photos')}
         <input
           type="file"
           accept="image/jpeg,image/png"
@@ -33,7 +33,7 @@ export function PhotoField({
         <ul className="flex flex-col gap-2">
           {photos.map((photo, index) => (
             <li key={photo.photoId} className="flex items-center justify-between gap-2">
-              <span>{t('form.photo', { number: index + 1 })}</span>
+              <span>{t('offline.photo', { number: index + 1 })}</span>
               <Button
                 type="button"
                 size="sm"
@@ -42,7 +42,7 @@ export function PhotoField({
                   onRemove(photo.photoId);
                 }}
               >
-                {t('form.removePhoto', { number: index + 1 })}
+                {t('offline.removePhoto', { number: index + 1 })}
               </Button>
             </li>
           ))}

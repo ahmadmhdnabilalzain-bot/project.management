@@ -21,7 +21,8 @@
     "documentControl": "Drawings",
     "quality": "Quality",
     "open": "Menu",
-    "submittals": "Submittals"
+    "submittals": "Submittals",
+    "blockers": "Blockers"
   },
   "projects": {
     "none": "No project selected",
@@ -47,7 +48,8 @@
   "section": {
     "documentControl": "Drawings and their revisions.",
     "quality": "Inspection requests and their results.",
-    "submittals": "Materials and shop drawings sent for review."
+    "submittals": "Materials and shop drawings sent for review.",
+    "blockers": "Who holds up whom on site, and until when."
   },
   "partyType": {
     "developer": "Developer",

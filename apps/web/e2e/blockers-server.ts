@@ -4,6 +4,7 @@ import { fakeServer } from './support';
 
 export const ACTIVITY = '0190c7a1-0000-7000-8000-0000000000a1';
 export const PLACE = '0190c7a1-0000-7000-8000-0000000000b1';
+export const ORGANISATION = '0190c7a1-0000-7000-8000-00000000000a';
 export const HOLDER = '0190c7a1-0000-7000-8000-0000000000c1';
 
 export interface Fake {
@@ -18,7 +19,8 @@ export interface Fake {
 export async function server(page: Page, fake: Fake, userId = 'one') {
   await fakeServer(page, {
     signedIn: true,
-    permissions: ['blocker:create', 'blocker:view'],
+    // A foreman's: they raise and read no register, so a sent blocker leaves them on the form.
+    permissions: ['blocker:create', 'attachment:add'],
   });
   const down = () => fake.isDown;
   await page.route(
@@ -34,13 +36,34 @@ export async function server(page: Page, fake: Fake, userId = 'one') {
       if (path.endsWith('/blocker-choices')) {
         return route.fulfill({
           json: {
-            organisationId: '0190c7a1-0000-7000-8000-00000000000a',
+            me: {
+              organisationId: ORGANISATION,
+              placeRequired: fake.isPlaceRequired,
+              oversees: false,
+              canRaise: true,
+            },
+            companies: [
+              {
+                organisationId: ORGANISATION,
+                nameEn: 'Gulf Build',
+                nameAr: null,
+                canBeNamed: true,
+              },
+              { organisationId: HOLDER, nameEn: 'Falcon Steel', nameAr: null, canBeNamed: true },
+            ],
+            locations: [
+              {
+                id: PLACE,
+                parentId: null,
+                code: 'T1-L02',
+                nameEn: 'Level two',
+                nameAr: null,
+                canRaise: true,
+              },
+            ],
             activities: [{ id: ACTIVITY, code: 'A100', nameEn: 'Ground slab', nameAr: null }],
-            activitiesTruncated: false,
-            companies: [{ organisationId: HOLDER, nameEn: 'Falcon Steel', nameAr: null }],
-            locations: [{ id: PLACE, code: 'T1-L02', nameEn: 'Level two', nameAr: null }],
-            locationsTruncated: false,
-            locationRequired: fake.isPlaceRequired,
+            disciplines: [],
+            truncated: false,
           },
         });
       }

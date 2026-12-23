@@ -22,7 +22,7 @@ import {
   reopenBlockerRoute,
   resolveBlockerRoute,
   type StepBody,
-} from './blocker.contract.js';
+} from '@pm/contracts';
 import type { BlockerStep } from './blocker.lifecycle.rules.js';
 import type { BlockerLifecycleService } from './blocker.lifecycle.service.js';
 import type { Blocker, BlockerViewer, RaisedBlocker } from './blocker.model.js';

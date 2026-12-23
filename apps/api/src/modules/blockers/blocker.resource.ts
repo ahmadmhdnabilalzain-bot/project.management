@@ -1,10 +1,10 @@
+import { idParamSchema } from '@pm/contracts';
 import { decide, type Permission, type Principal } from '@pm/policy';
 import {
   getRequestPrincipal,
   type PrincipalRequest,
   type ResourceResolver,
 } from '../../platform/authz/index.js';
-import { idParamSchema } from './blocker.contract.js';
 import { anywhere, blockerResources } from './blocker.visibility.js';
 
 /** Loads the path of a live location of the project. Set by the module on start-up. */

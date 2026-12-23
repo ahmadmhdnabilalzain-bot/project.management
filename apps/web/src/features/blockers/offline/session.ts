@@ -7,22 +7,13 @@ import type { ApiClient } from '../../../api/client';
 import { ApiError } from '../../../api/errors';
 import { holdUnsent } from '../../../api/unsent-work';
 import { indexedDbBackend, memoryBackend, type DraftBackend } from './backend';
+import { raiseBody as formBody, type Values } from '../form-model';
 import { uploadPhotos } from '../upload-photos';
 import { draftKey, isWriterChanged, Outbox, WriterChangedError } from './outbox';
 import { refusal } from './refusal';
 
-export interface BlockerDraft {
-  readonly title: string;
-  readonly reasonCategory: RaiseBlockerRequest['reasonCategory'] | '';
-  readonly impactLevel: RaiseBlockerRequest['impactLevel'] | '';
-  readonly neededBy: string;
-  readonly wbsNodeId: string;
-  readonly locationId: string;
-  /** Empty: the responsibility matrix names the company. */
-  readonly blockingOrgId: string;
-  readonly description: string;
-  readonly blockedOrgId: string;
-}
+/** What the form holds, and the company its writer acted for on the project. */
+export type BlockerDraft = Values & { readonly writerOrgId: string };
 
 let backend: DraftBackend | undefined;
 export function draftBackend(): DraftBackend {
@@ -73,25 +64,10 @@ export const draftsChanged = (): void => {
   });
 };
 
-const ARABIC = /[\u0600-\u06FF]/;
-
-export function raiseBody(clientId: string, draft: BlockerDraft): RaiseBlockerRequest {
-  const lang = ARABIC.test(draft.title) ? 'ar' : 'en';
-  return {
-    clientId,
-    blockedOrgId: draft.blockedOrgId,
-    ...(draft.blockingOrgId === '' ? {} : { blockingOrgId: draft.blockingOrgId }),
-    reasonCategory: draft.reasonCategory || 'other',
-    ...(lang === 'ar' ? { titleAr: draft.title } : { titleEn: draft.title }),
-    ...(draft.description.trim() === '' ? {} : { description: draft.description }),
-    lang,
-    ...(draft.wbsNodeId === '' ? {} : { wbsNodeId: draft.wbsNodeId }),
-    ...(draft.locationId === '' ? {} : { locationId: draft.locationId }),
-    neededBy: draft.neededBy,
-    impactLevel: draft.impactLevel || 'medium',
-    source: { kind: 'manual' },
-  };
-}
+export const raiseBody = (clientId: string, draft: BlockerDraft): RaiseBlockerRequest => ({
+  ...formBody(draft),
+  clientId,
+});
 
 /**
  * Asked before each draft: a tab keeps the key it opened with, and the session may have passed to
@@ -106,14 +82,18 @@ async function confirmWriter(client: ApiClient, owner: string): Promise<void> {
   if (answer.status !== 200 || answer.data.owner !== owner) throw new WriterChangedError();
 }
 
-/** Sends every finished draft. The draft's id is the blocker's `clientId`, so it is made once. */
-export async function sendDrafts(client: ApiClient): Promise<void> {
+/**
+ * Sends every finished draft. The draft's id is the blocker's `clientId`, so it is made once.
+ * Answers which blocker each draft that reached the server became.
+ */
+export async function sendDrafts(client: ApiClient): Promise<ReadonlyMap<string, string>> {
+  const made = new Map<string, string>();
   const outbox = await openOutbox(client);
   const writer = { hasChanged: false };
   await outbox.send(async ({ clientId, projectId, content, photos, photoSent }) => {
     try {
       await confirmWriter(client, outbox.owner);
-      const actingAs = `${outbox.owner.split(':')[0] ?? ''}:${content.blockedOrgId}`;
+      const actingAs = `${outbox.owner.split(':')[0] ?? ''}:${content.writerOrgId}`;
       const answer = await client.call(raiseBlockerRoute, {
         params: { projectId },
         body: raiseBody(clientId, content),
@@ -124,6 +104,7 @@ export async function sendDrafts(client: ApiClient): Promise<void> {
       }
       const at = { projectId, blockerId: answer.data.blockerId, actingAs };
       await uploadPhotos(client, at, photos, photoSent);
+      made.set(clientId, answer.data.blockerId);
     } catch (error) {
       writer.hasChanged ||= isWriterChanged(error);
       throw error;
@@ -132,6 +113,7 @@ export async function sendDrafts(client: ApiClient): Promise<void> {
   // The key held is not the key of whoever is here now.
   if (writer.hasChanged) current = undefined;
   draftsChanged();
+  return made;
 }
 
 export interface LeftOnDevice {

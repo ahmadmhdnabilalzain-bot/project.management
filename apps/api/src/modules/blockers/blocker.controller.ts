@@ -1,6 +1,6 @@
-import { Body, Controller, Inject, Param, Query, Req, Res } from '@nestjs/common';
+import { Body, Controller, Headers, Inject, Param, Query, Req, Res } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { formatRowVersionEtag } from '../../platform/concurrency/index.js';
+import { formatRowVersionEtag, parseIfMatch } from '../../platform/concurrency/index.js';
 import {
   getRequestPrincipal,
   RequirePermission,
@@ -14,8 +14,6 @@ import { Route } from '../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
 import {
   type AcknowledgeRequest,
-  type BlockerChoices,
-  blockerChoicesRoute,
   acknowledgeBlockerRoute,
   cancelBlockerRoute,
   type CancelRequest,
@@ -45,15 +43,23 @@ import {
   raiseBlockerRequestSchema,
   type RaiseBlockerRequest,
   raiseBlockerRoute,
-} from './blocker.contract.js';
-import { blockerChoices } from './blocker.choices.js';
+  type BlockerDetail,
+  type BlockerDirectory,
+  blockerChoicesRoute,
+  getBlockerDirectoryRoute,
+  type EditBlockerRequest,
+  editBlockerRequestSchema,
+  editBlockerRoute,
+} from '@pm/contracts';
 import {
   type BlockerCommandRequest,
   type BlockerCommandResult,
   BlockerCommands,
   toResponse,
 } from './blocker.commands.js';
+import { BlockerEditing } from './blocker.editing.js';
 import { blockerForbidden } from './blocker.errors.js';
+import { BlockerReading } from './blocker.reading.js';
 import type { BlockerViewer, RaisedBlocker } from './blocker.model.js';
 import type { BlockerStep } from './blocker.lifecycle.rules.js';
 import {
@@ -78,6 +84,8 @@ export class BlockerController {
     @Inject(Database) private readonly database: Database,
     @Inject(BlockerCommands) private readonly commands: BlockerCommands,
     @Inject(CursorSigner) private readonly cursors: CursorSigner,
+    @Inject(BlockerReading) private readonly reading: BlockerReading,
+    @Inject(BlockerEditing) private readonly editing: BlockerEditing,
   ) {}
 
   @Route(listBlockersRoute)
@@ -104,8 +112,10 @@ export class BlockerController {
   choices(
     @Req() request: FastifyRequest,
     @Param('projectId', idPipe) projectId: string,
-  ): Promise<BlockerChoices> {
-    return this.scoped(request, projectId, (tx, viewer) => blockerChoices(tx, viewer));
+  ): Promise<BlockerDirectory> {
+    return this.scoped(request, projectId, (tx, viewer) =>
+      this.reading.directory(tx, viewer, { forRaising: true }),
+    );
   }
 
   @Route(getBlockerRoute)
@@ -115,9 +125,36 @@ export class BlockerController {
     @Res({ passthrough: true }) reply: FastifyReply,
     @Param('projectId', idPipe) projectId: string,
     @Param('blockerId', idPipe) blockerId: string,
-  ): Promise<BlockerResponse> {
+  ): Promise<BlockerDetail> {
     const blocker = await this.scoped(request, projectId, (tx, viewer) =>
-      this.service.get(tx, viewer, blockerId),
+      this.reading.detail(tx, viewer, blockerId),
+    );
+    reply.header('etag', formatRowVersionEtag(blocker.rowVersion));
+    return blocker;
+  }
+
+  @Route(getBlockerDirectoryRoute)
+  @RequirePermission('blocker:view', readResource)
+  directory(
+    @Req() request: FastifyRequest,
+    @Param('projectId', idPipe) projectId: string,
+  ): Promise<BlockerDirectory> {
+    return this.scoped(request, projectId, (tx, viewer) => this.reading.directory(tx, viewer));
+  }
+
+  @Route(editBlockerRoute)
+  @RequirePermission('blocker:edit', editResource)
+  async edit(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('blockerId', idPipe) blockerId: string,
+    @Headers('if-match') ifMatch: string | undefined,
+    @Body(new ZodValidationPipe(editBlockerRequestSchema)) body: EditBlockerRequest,
+  ): Promise<BlockerResponse> {
+    const version = parseIfMatch(ifMatch);
+    const blocker = await this.scoped(request, projectId, (tx, viewer) =>
+      this.editing.edit(tx, viewer, blockerId, version, body),
     );
     reply.header('etag', formatRowVersionEtag(blocker.rowVersion));
     return toResponse(blocker);

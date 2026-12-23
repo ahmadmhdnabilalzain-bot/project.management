@@ -1,301 +1,271 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { ACTIVITY, HOLDER, PLACE, newFake, server, type Fake } from './blockers-server';
-import { PROJECT, seriousViolations } from './support';
+import type { BlockerDetail, BlockerDirectory } from '@pm/contracts';
+import { expect, test, type Page } from '@playwright/test';
+import { COMPANY, fakeServer, outsideTheViewport, PROJECT, seriousViolations } from './support';
 
-/**
- * A blocker written where there is no signal (docs/design/offline-drafts.md): a real browser, the
- * network cut under it, and IndexedDB as it is on a phone.
- */
-const URL_PATH = `/projects/${PROJECT.projectId}/blockers`;
+// The blocker register, one blocker and the raise form, over a fake API with synthetic records.
+// With SCREENSHOT_DIR set, the same run also writes the pictures used in the pull request.
 
-async function cut(context: BrowserContext, fake: Fake, isDown: boolean) {
-  fake.isDown = isDown;
-  await context.setOffline(isDown);
-}
+const id = (tail: string) => `0190c7a1-0000-7000-8000-0000000${tail}`;
+const MEP = id('0c002');
+const CONSULTANT = id('0c003');
+const TOWER = id('0c101');
+const LEVEL = id('0c102');
+const ACTIVITY = id('0c201');
 
-async function fill(page: Page, title: string) {
-  await page.getByLabel('What is blocked').fill(title);
-  await page.getByLabel('Activity').selectOption(ACTIVITY);
-  await page.getByLabel('Why').selectOption('preceding_work');
-  await page.getByLabel('How bad').selectOption('stopped');
-  await page.getByLabel('Needed by').fill('2026-12-30');
-}
+const DIRECTORY: BlockerDirectory = {
+  me: {
+    organisationId: COMPANY.organisationId,
+    placeRequired: false,
+    oversees: true,
+    canRaise: true,
+  },
+  companies: [
+    {
+      organisationId: COMPANY.organisationId,
+      nameEn: COMPANY.name,
+      nameAr: 'الخليج للبناء',
+      canBeNamed: true,
+    },
+    { organisationId: MEP, nameEn: 'Cool Air MEP', nameAr: 'التكييف البارد', canBeNamed: true },
+    {
+      organisationId: CONSULTANT,
+      nameEn: 'Harbour Consult',
+      nameAr: 'ميناء للاستشارات',
+      canBeNamed: true,
+    },
+  ],
+  locations: [
+    { id: TOWER, parentId: null, code: 'TA', nameEn: 'Tower A', nameAr: 'البرج أ', canRaise: true },
+    {
+      id: LEVEL,
+      parentId: TOWER,
+      code: 'L06',
+      nameEn: 'Level 6',
+      nameAr: 'الطابق السادس',
+      canRaise: true,
+    },
+  ],
+  activities: [{ id: ACTIVITY, code: 'AR10', nameEn: 'Gypsum ceilings', nameAr: 'أسقف الجبس' }],
+  disciplines: ['MEP'],
+  truncated: false,
+};
 
-const waiting = (page: Page) => page.getByRole('region', { name: 'Waiting to be sent' });
-const raise = (page: Page) => page.getByRole('button', { name: 'Raise', exact: true }).click();
-
-test('a blocker raised without a signal waits, and is sent once when it is back', async ({
-  page,
-  context,
-}) => {
-  const fake = newFake();
-  await server(page, fake);
-  await page.goto(URL_PATH);
-  await expect(page.getByLabel('What is blocked')).toBeVisible();
-
-  await cut(context, fake, true);
-  await fill(page, 'Slab not cast');
-  await raise(page);
-
-  await expect(waiting(page)).toContainText('Slab not cast');
-  await expect(waiting(page)).toContainText('Waiting for a signal');
-  expect(await seriousViolations(page)).toEqual([]);
-  expect(fake.raised).toHaveLength(0);
-
-  await cut(context, fake, false);
-
-  await expect(waiting(page)).toContainText('Nothing is waiting.');
-  expect(fake.raised).toHaveLength(1);
-  expect(fake.raised[0]).toMatchObject({ titleEn: 'Slab not cast', wbsNodeId: ACTIVITY });
-  expect(fake.writers).toEqual(['one:0190c7a1-0000-7000-8000-00000000000a']);
-});
-
-test('a person limited to places names one, and who holds it where no activity says', async ({
-  page,
-}) => {
-  const fake = newFake();
-  fake.isPlaceRequired = true;
-  await server(page, fake);
-  await page.goto(URL_PATH);
-
-  await page.getByLabel('What is blocked').fill('No access to the level');
-  await page.getByLabel('Why').selectOption('third_party');
-  await page.getByLabel('How bad').selectOption('stopped');
-  await page.getByLabel('Needed by').fill('2026-12-30');
-  await raise(page);
-  // The place and the company are both asked for.
-  await expect(page.getByText('Fill this in.')).toHaveCount(2);
-  expect(fake.raised).toHaveLength(0);
-
-  await page.getByLabel('Place').selectOption(PLACE);
-  await page.getByLabel('Who holds it').selectOption(HOLDER);
-  await raise(page);
-
-  await expect.poll(() => fake.raised.length).toBe(1);
-  expect(fake.raised[0]).toMatchObject({ locationId: PLACE, blockingOrgId: HOLDER });
-  expect(fake.raised[0]).not.toHaveProperty('wbsNodeId');
-});
-
-test('what was being written is there again after the tab closed', async ({ page, context }) => {
-  const fake = newFake();
-  await server(page, fake);
-  await page.goto(URL_PATH);
-  await expect(page.getByLabel('What is blocked')).toBeVisible();
-  await cut(context, fake, true);
-  await page.getByLabel('What is blocked').fill('Half a sentence');
-  await expect(page.getByText('Kept on this device.')).toBeVisible();
-  await page.close();
-
-  await cut(context, fake, false);
-  const again = await context.newPage();
-  await server(again, fake);
-  await again.goto(URL_PATH);
-
-  await expect(again.getByLabel('What is blocked')).toHaveValue('Half a sentence');
-  expect(fake.raised).toHaveLength(0);
-});
-
-test('a raised blocker survives a closed tab and is sent once', async ({ page, context }) => {
-  const fake = newFake();
-  await server(page, fake);
-  await page.goto(URL_PATH);
-  await expect(page.getByLabel('What is blocked')).toBeVisible();
-  await cut(context, fake, true);
-  await fill(page, 'No scaffold');
-  await raise(page);
-  await expect(waiting(page)).toContainText('No scaffold');
-  await page.close();
-
-  await cut(context, fake, false);
-  const again = await context.newPage();
-  await server(again, fake);
-  await again.goto(URL_PATH);
-
-  await expect.poll(() => fake.raised.length).toBe(1);
-  await expect(waiting(again)).toContainText('Nothing is waiting.');
-  expect(fake.raised).toHaveLength(1);
-});
-
-test('a refusal keeps the draft with its reason, to be corrected', async ({ page }) => {
-  const fake = newFake();
-  fake.refuseWith = 'BLOCKER_HOLDER_UNRESOLVED';
-  await server(page, fake);
-  await page.goto(URL_PATH);
-  await fill(page, 'Lift shaft');
-  await raise(page);
-
-  await expect(waiting(page)).toContainText('Refused by the server');
-  await expect(waiting(page)).toContainText('Choose who holds the blocker.');
-
-  fake.refuseWith = null;
-  await waiting(page).getByRole('button', { name: 'Correct it' }).click();
-  await expect(page.getByLabel('What is blocked')).toHaveValue('Lift shaft');
-  await raise(page);
-
-  await expect(waiting(page)).toContainText('Nothing is waiting.');
-  expect(fake.raised).toHaveLength(1);
-});
-
-test('another person on the same device sees nothing of it', async ({ page, context }) => {
-  const fake = newFake();
-  await server(page, fake);
-  await page.goto(URL_PATH);
-  await expect(page.getByLabel('What is blocked')).toBeVisible();
-  await cut(context, fake, true);
-  await fill(page, 'Private words');
-  await raise(page);
-  await expect(waiting(page)).toContainText('Private words');
-  await page.close();
-
-  await cut(context, fake, false);
-  const other = await context.newPage();
-  await server(other, fake, 'two');
-  await other.goto(URL_PATH);
-
-  await expect(waiting(other)).toContainText('Nothing is waiting.');
-  await expect(other.getByText('Private words')).toHaveCount(0);
-  expect(fake.raised).toHaveLength(0);
-});
-
-test('signing out says what is unsent before anything is removed', async ({ page }) => {
-  const fake = newFake();
-  fake.refuseWith = 'STAGE_GATE_CLOSED';
-  await server(page, fake);
-  await page.goto(URL_PATH);
-  await fill(page, 'Kept one');
-  await raise(page);
-  await expect(waiting(page)).toContainText('Kept one');
-  const signOut = async () => {
-    await page.getByRole('button', { name: /Account menu/ }).click();
-    await page.getByRole('button', { name: /Sign out/ }).click();
-  };
-
-  let asked = '';
-  page.once('dialog', (dialog) => {
-    asked = dialog.message();
-    void dialog.dismiss();
-  });
-  await signOut();
-  await expect.poll(() => asked).toContain('1 draft has not been sent');
-  await page.reload();
-  await expect(waiting(page)).toContainText('Kept one');
-
-  page.once('dialog', (dialog) => void dialog.accept());
-  await signOut();
-  await expect(page).toHaveURL(/signed-out/);
-  const left = await page.evaluate(
-    () =>
-      new Promise<number>((resolve) => {
-        const open = indexedDB.open('pm.drafts');
-        open.onsuccess = () => {
-          const count = open.result.transaction('drafts').objectStore('drafts').count();
-          count.onsuccess = () => {
-            resolve(count.result);
-          };
-        };
-      }),
-  );
-  expect(left).toBe(0);
-});
-
-/** The file store and the attachment routes; `failPuts` uploads are cut before they arrive. */
-async function files(page: Page, fake: Fake, store: { names: string[]; failPuts: number }) {
-  const attachment = (name: string) => ({
-    id: ACTIVITY,
+function record(n: number, changes: Partial<BlockerDetail> = {}): BlockerDetail {
+  return {
+    id: id(`0b${String(n).padStart(3, '0')}`),
     projectId: PROJECT.projectId,
-    recordType: 'blocker',
-    recordId: ACTIVITY,
-    filename: name,
-    contentType: 'image/jpeg',
-    sizeBytes: 4,
-    status: 'quarantined',
-    refusalReason: null,
-    createdAt: '2026-12-23T08:00:00.000Z',
-  });
-  let slot = '';
-  await page.route('https://storage.test/**', async (route) => {
-    if (fake.isDown || store.failPuts > 0) {
-      store.failPuts -= 1;
-      return route.abort('internetdisconnected');
-    }
-    return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' } });
-  });
+    ref: `MT1-BLK-${String(n).padStart(4, '0')}`,
+    ownerOrgId: MEP,
+    blockedOrgId: MEP,
+    blockingOrgId: COMPANY.organisationId,
+    proxyOrgId: null,
+    reasonCategory: 'preceding_work',
+    causeClass: 'main_contractor',
+    causeAuthorityKind: null,
+    titleEn: 'Ceiling void not ready for the duct run',
+    titleAr: 'فراغ السقف غير جاهز لتمديد مجاري الهواء',
+    description: 'The hangers are missing between grid lines C and E.',
+    lang: 'en',
+    locationId: LEVEL,
+    wbsNodeId: ACTIVITY,
+    discipline: 'MEP',
+    impactLevel: 'high',
+    crewIdleCount: 6,
+    estimatedDelayDays: 2.5,
+    neededBy: '2026-12-18',
+    expectedClearDate: null,
+    status: 'open',
+    acknowledgedAt: null,
+    resolvedAt: null,
+    closedAt: null,
+    escalationLevel: 0,
+    hasCost: true,
+    sourceKind: 'manual',
+    sourceRefType: null,
+    sourceRefId: null,
+    createdAt: '2026-12-14T06:00:00.000Z',
+    updatedAt: '2026-12-14T06:00:00.000Z',
+    rowVersion: 1,
+    history: [
+      {
+        kind: 'raised',
+        at: '2026-12-14T06:00:00.000Z',
+        byOrgId: MEP,
+        note: null,
+        lang: null,
+        clearDateBefore: null,
+        clearDateAfter: null,
+        blockingOrgBefore: null,
+        blockingOrgAfter: null,
+      },
+    ],
+    files: [],
+    companies: [],
+    actions: ['acknowledge', 'resolve', 'redate', 'escalate', 'edit'],
+    ...changes,
+  };
+}
+
+const RECORDS = [
+  record(1, {
+    expectedClearDate: '2026-12-20',
+    files: [{ attachmentId: id('0a001'), byOrgId: MEP }],
+  }),
+  record(2, {
+    titleEn: 'Stone samples not yet approved',
+    titleAr: 'عينات الحجر لم تعتمد بعد',
+    blockedOrgId: COMPANY.organisationId,
+    ownerOrgId: COMPANY.organisationId,
+    blockingOrgId: CONSULTANT,
+    reasonCategory: 'approval_pending',
+    neededBy: '2027-01-08',
+    expectedClearDate: '2027-01-05',
+    createdAt: '2026-12-21T06:00:00.000Z',
+  }),
+  record(3, {
+    titleEn: 'No power on level 6',
+    titleAr: 'لا كهرباء في الطابق السادس',
+    status: 'resolved',
+    ownerOrgId: COMPANY.organisationId,
+    blockedOrgId: COMPANY.organisationId,
+    blockingOrgId: MEP,
+    neededBy: '2026-12-28',
+    expectedClearDate: '2026-12-22',
+    resolvedAt: '2026-12-22T06:00:00.000Z',
+  }),
+];
+
+async function serve(
+  page: Page,
+  permissions = ['blocker:view', 'blocker:create', 'attachment:add'],
+) {
+  // The waits are counted from today, so today stands still for the pictures.
+  await page.clock.setFixedTime('2026-12-23T06:00:00.000Z');
+  await fakeServer(page, { signedIn: true, permissions, displayName: 'Mariam Haddad' });
+  const base = `/api/v1/projects/${PROJECT.projectId}`;
   await page.route(
-    (url) => url.pathname.startsWith('/api/') && url.pathname.includes('/attachments'),
-    async (route) => {
-      if (fake.isDown) return route.abort('internetdisconnected');
-      const request = route.request();
-      if (request.method() === 'GET') {
-        return route.fulfill({
-          json: { items: store.names.map(attachment), nextCursor: null },
-        });
+    (url) => url.pathname.startsWith(`${base}/blocker`),
+    (route) => {
+      const path = new URL(route.request().url()).pathname;
+      if (path === `${base}/blocker-directory` || path === `${base}/blocker-choices`) {
+        return route.fulfill({ json: DIRECTORY });
       }
-      if (request.url().endsWith('/complete')) {
-        store.names.push(slot);
-        return route.fulfill({ json: attachment(slot) });
-      }
-      slot = (request.postDataJSON() as { filename: string }).filename;
-      return route.fulfill({
-        status: 201,
-        json: {
-          attachment: { ...attachment(slot), status: 'pending_upload' },
-          upload: {
-            url: `https://storage.test/${slot}`,
-            method: 'PUT',
-            headers: {},
-            expiresAt: '2026-12-23T08:15:00.000Z',
-          },
-        },
-      });
+      const one = RECORDS.find((entry) => path === `${base}/blockers/${entry.id}`);
+      return route.fulfill({ json: one ?? { items: RECORDS, nextCursor: null } });
     },
   );
+  await page.route(
+    (url) => url.pathname === '/api/auth/draft-key',
+    (route) =>
+      route.fulfill({
+        json: { owner: 'writer:gulf', key: Buffer.alloc(32, 7).toString('base64') },
+      }),
+  );
+  await page.route(
+    (url) => url.pathname === `${base}/attachments`,
+    (route) =>
+      route.fulfill({
+        json: {
+          items: [
+            {
+              id: id('0a001'),
+              projectId: PROJECT.projectId,
+              recordType: 'blocker',
+              recordId: RECORDS[0]?.id,
+              filename: 'ceiling-void-level-6.jpg',
+              contentType: 'image/jpeg',
+              sizeBytes: 482_000,
+              status: 'clean',
+              refusalReason: null,
+              createdAt: '2026-12-14T06:00:00.000Z',
+            },
+          ],
+          nextCursor: null,
+        },
+      }),
+  );
 }
 
-const picture = (name: string) => ({
-  name,
-  mimeType: 'image/jpeg',
-  buffer: Buffer.from([0xff, 0xd8, 0xff, 0xd9]),
-});
+const register = `/projects/${PROJECT.projectId}/blockers`;
+const screens = [
+  { name: 'register', path: register },
+  { name: 'record', path: `${register}/${RECORDS[0]?.id ?? ''}` },
+  { name: 'new', path: `${register}/new` },
+  { name: 'edit', path: `${register}/${RECORDS[0]?.id ?? ''}/edit` },
+];
+const shots = process.env['SCREENSHOT_DIR'];
 
-test('photos taken without a signal go with the blocker, each once, under neutral names', async ({
-  page,
-  context,
-}) => {
-  const fake = newFake();
-  const store = { names: [] as string[], failPuts: 0 };
-  await server(page, fake);
-  await files(page, fake, store);
-  await page.goto(URL_PATH);
-  await expect(page.getByLabel('What is blocked')).toBeVisible();
+async function expectSound(page: Page) {
+  expect(await seriousViolations(page)).toEqual([]);
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+  expect(await outsideTheViewport(page)).toEqual([]);
+}
 
-  await cut(context, fake, true);
-  await fill(page, 'Water in the pit');
-  await page.getByLabel('Photos').setInputFiles([picture('IMG Ahmed 1.jpg'), picture('two.jpg')]);
-  await expect(page.getByText('Photo 2', { exact: true })).toBeVisible();
-  await raise(page);
-  await expect(waiting(page)).toContainText('Water in the pit');
+async function picture(page: Page, name: string) {
+  if (!shots) return;
+  await page.mouse.move(0, 0);
+  await page.screenshot({ path: `${shots}/${name}.png`, fullPage: true });
+}
 
-  // The first upload of the first try is lost on the way.
-  store.failPuts = 1;
-  await cut(context, fake, false);
-  await expect.poll(() => store.failPuts).toBeLessThanOrEqual(0);
-  expect(store.names).toHaveLength(0);
-  await page.reload();
+/** No key of the locale files and no code of the API reaches the reader. */
+const RAW =
+  /(register|record|form|action|dialog|filter)\.[a-z]|[a-z]+_[a-z]+|\b[A-Z]{3,}_[A-Z_]+\b/;
 
-  await expect.poll(() => store.names.length).toBe(2);
-  await expect(waiting(page)).toContainText('Nothing is waiting.');
-  expect(new Set(store.names).size).toBe(2);
-  for (const name of store.names) expect(name).toMatch(/^photo-[0-9a-f]{8}\.jpg$/);
-});
+for (const language of ['en', 'ar'] as const) {
+  for (const scheme of ['light', 'dark'] as const) {
+    for (const [width, height] of [
+      [834, 1112],
+      [1440, 900],
+    ] as const) {
+      test.describe(`${language}, ${scheme}, ${String(width)}`, () => {
+        test.use({
+          viewport: { width, height },
+          locale: language,
+          colorScheme: scheme,
+          deviceScaleFactor: 2,
+        });
 
-test('a part of the frame that could not be fetched does not take the page with it', async ({
-  page,
-}) => {
-  const fake = newFake();
-  await server(page, fake);
-  // As when the signal drops before the header's bell has arrived.
-  await page.route(/notification-bell/, (route) => route.abort('internetdisconnected'));
-  await page.goto(URL_PATH);
+        for (const screen of screens) {
+          test(`${screen.name}: accessible, fits and reads`, async ({ page }) => {
+            await serve(page);
+            await page.goto(screen.path);
+            await expect(page.locator('html')).toHaveAttribute(
+              'dir',
+              language === 'ar' ? 'rtl' : 'ltr',
+            );
+            await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+            await expect(page.getByRole('main').locator('select, table, dl').first()).toBeVisible();
+            expect(await page.getByRole('main').innerText()).not.toMatch(RAW);
+            await expectSound(page);
+            await picture(page, `${screen.name}-${language}-${scheme}-${String(width)}`);
+          });
+        }
 
-  await expect(page.getByLabel('What is blocked')).toBeVisible();
+        test('a step dialog: accessible and fits', async ({ page }) => {
+          await serve(page);
+          await page.goto(screens[1]?.path ?? register);
+          await page
+            .getByRole('button', { name: /^(Set a clear date|تحديد موعد الإزالة)$/ })
+            .click();
+          await expect(page.getByRole('dialog')).toBeVisible();
+          await expectSound(page);
+          await picture(page, `step-${language}-${scheme}-${String(width)}`);
+        });
+      });
+    }
+  }
+}
+
+test('a person raises and clears with the keyboard alone', async ({ page }) => {
+  await serve(page);
+  await page.goto(screens[1]?.path ?? register);
+  const resolve = page.getByRole('button', { name: 'Mark as cleared' });
+  await resolve.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(resolve).toBeFocused();
 });

@@ -16,20 +16,22 @@ export function WaitingList({
   const { t } = useTranslation('blockers');
   const { t: errors } = useTranslation('errors');
   return (
-    <section aria-label={t('waiting.title')} className="flex flex-col gap-3">
-      <Heading level={2}>{t('waiting.title')}</Heading>
-      {drafts.length === 0 && <EmptyState title={t('waiting.none')} />}
+    <section aria-label={t('offline.waiting.title')} className="flex flex-col gap-3">
+      <Heading level={2}>{t('offline.waiting.title')}</Heading>
+      {drafts.length === 0 && <EmptyState title={t('offline.waiting.none')} />}
       <ul className="flex flex-col gap-3">
         {drafts.map((draft) => (
           <li key={draft.clientId}>
             <Card>
               <p dir="auto" className="font-medium">
                 {draft.content
-                  ? draft.content.title || t('waiting.untitled')
-                  : t('waiting.unreadable')}
+                  ? draft.content.titleEn || draft.content.titleAr || t('offline.waiting.untitled')
+                  : t('offline.waiting.unreadable')}
               </p>
               <p className="text-sm text-text-muted">
-                {draft.state === 'refused' ? t('waiting.refused') : t('waiting.queued')}
+                {draft.state === 'refused'
+                  ? t('offline.waiting.refused')
+                  : t('offline.waiting.queued')}
               </p>
               {draft.problemCode && (
                 <p className="text-sm text-critical">
@@ -47,17 +49,17 @@ export function WaitingList({
                       onEdit(draft);
                     }}
                   >
-                    {t('waiting.edit')}
+                    {t('offline.waiting.edit')}
                   </Button>
                 )}
                 <Button
                   size="sm"
                   variant="secondary"
                   onClick={() => {
-                    if (window.confirm(t('waiting.confirmDelete'))) onDelete(draft);
+                    if (window.confirm(t('offline.waiting.confirmDelete'))) onDelete(draft);
                   }}
                 >
-                  {t('waiting.delete')}
+                  {t('offline.waiting.delete')}
                 </Button>
               </div>
             </Card>

@@ -4,7 +4,7 @@
 
 ## 1. What a person does
 
-A site engineer opens "Raise a blocker", writes it and adds photos. Every change is kept on the
+A site engineer opens the blocker form (`blockers/new`, the register's own), writes it and adds photos. Every change is kept on the
 device at once. "Raise" puts it in **Waiting to be sent**. It goes when there is a signal, once. What
 waits, and what the server refused and why, is listed until it is gone.
 
@@ -47,8 +47,10 @@ seconds while something waits.
 - `GET /auth/draft-key`: 32 bytes, `HKDF-SHA-256` from a key the installation already holds
   (RULINGS §28, "no new key where one can be derived"), label `pm.device-draft.v1`, tenant, person and
   company. `no-store`. If that key is rotated, kept drafts cannot be read and are offered for removal.
-- `GET /v1/projects/{projectId}/blocker-choices` (`blocker:create`): the places at which the caller may raise,
-  the activities and the companies of the project.
+- `GET /v1/projects/{projectId}/blocker-choices` (`blocker:create`): the register's directory, for a
+  raiser who may read no register. Only live places the caller may raise at, live activities, and the
+  companies their company may name (RULINGS §32). The one menu entry takes either permission; without
+  `blocker:view` it leads straight to the form.
 - Photos: the record type `blocker` becomes attachable (table class `WSH`), readable by who sees the
   blocker. Whoever raised a blocker lists, adds and reads its photos with `blocker:create` and the
   attachment permissions alone (a foreman has no permission on the register), while it is open and

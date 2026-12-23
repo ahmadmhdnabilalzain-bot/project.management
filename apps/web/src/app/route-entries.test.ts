@@ -87,6 +87,9 @@ describe('route entries', () => {
 
   it('are_found_for_every_feature_that_has_one', () => {
     expect(discoverRouteEntries().map((entry) => entry.id)).toEqual([
+      'blocker',
+      'blocker-edit',
+      'blocker-new',
       'blockers',
       'dashboard',
       'document-control',

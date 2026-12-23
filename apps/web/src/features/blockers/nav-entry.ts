@@ -1,14 +1,16 @@
 import { AlertIcon } from '../../components/ui';
 import { NAV_ORDER, type NavEntry } from '../../shell/nav-registry';
+import { BLOCKER_PERMISSIONS } from './permissions';
 
 export const navEntry: NavEntry = {
   id: 'blockers',
   moduleId: 'blockers',
-  // Carried here, so the menu's words stay out of the first download's locale files.
-  label: { en: 'Raise a blocker', ar: 'تسجيل عائق' },
+  labelKey: 'nav.blockers',
   icon: AlertIcon,
   to: '/projects/$projectId/blockers',
   scope: 'project',
-  requiredPermission: 'blocker:create',
-  order: NAV_ORDER.module + 1,
+  descriptionKey: 'section.blockers',
+  // Either one: whoever may raise reaches the form, and only a reader the register.
+  requiredPermission: [BLOCKER_PERMISSIONS.view, BLOCKER_PERMISSIONS.create],
+  order: NAV_ORDER.module,
 };
