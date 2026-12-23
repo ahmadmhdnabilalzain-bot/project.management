@@ -2,6 +2,8 @@ import { useTranslation } from 'react-i18next';
 import {
   Button,
   ChevronIcon,
+  CloseIcon,
+  ExpandIcon,
   IconButton,
   MinusIcon,
   MoreIcon,
@@ -20,11 +22,13 @@ interface SheetToolbarProps {
   readonly onTurn: (step: number) => void;
   readonly onZoom: (step: number) => void;
   readonly onFit: () => void;
+  /** Where the sheet can fill the window, so as to draw on it. */
+  readonly expand?: { readonly isExpanded: boolean; readonly toggle: () => void } | undefined;
 }
 
 /** Pages and zoom. On a phone they are one row, and fitting the width is under a menu button. */
 export function SheetToolbar(props: SheetToolbarProps) {
-  const { page, pages, isSmallest, isLargest, onTurn, onZoom, onFit } = props;
+  const { page, pages, isSmallest, isLargest, onTurn, onZoom, onFit, expand } = props;
   const { t } = useTranslation('document-control');
   const isPhone = useMediaQuery(PHONE_QUERY);
   return (
@@ -95,6 +99,14 @@ export function SheetToolbar(props: SheetToolbarProps) {
           </Button>
         </span>
       </span>
+      {expand && (
+        <IconButton
+          label={t(expand.isExpanded ? 'viewer.shrink' : 'viewer.expand')}
+          title={t(expand.isExpanded ? 'viewer.shrink' : 'viewer.expand')}
+          icon={expand.isExpanded ? <CloseIcon /> : <ExpandIcon />}
+          onClick={expand.toggle}
+        />
+      )}
       {isPhone && <MoreMenu onFit={onFit} />}
     </Toolbar>
   );

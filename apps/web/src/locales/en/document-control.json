@@ -114,7 +114,9 @@
     "partialRetry": "Part of this file is not shown, because something the viewer needs did not load. This is about the whole file, not only this page.",
     "tryAgain": "Try again",
     "more": "More",
-    "pageShort": "{{page}} / {{pages}}"
+    "pageShort": "{{page}} / {{pages}}",
+    "expand": "Fill the window",
+    "shrink": "Leave full window"
   },
   "steps": {
     "label": "Review steps",
