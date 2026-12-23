@@ -1,5 +1,5 @@
 /**
- * The demo's `age` switches three guards off inside one transaction (infra/render/admin/age.sql).
+ * The demo's `age` switches four guards off inside one transaction (infra/render/admin/age.sql).
  * Whatever happens, each is afterwards exactly as it was, and it runs on the demo's data alone.
  */
 import { readFileSync } from 'node:fs';
@@ -40,7 +40,7 @@ const guards = async (): Promise<unknown[]> =>
     await postgres.adminPool.query<Record<string, string>>(
       `select tgname as name, tgenabled::text as mode from pg_trigger
         where tgname in ('submittal_revisions_evidence', 'submittal_files_follow_revision',
-          'grt_workflow_decision_append_only') order by 1`,
+          'submittal_review_due_is_kept', 'grt_workflow_decision_append_only') order by 1`,
     )
   ).rows;
 
@@ -67,7 +67,7 @@ describe('age.sql', () => {
       [DEMO_TENANT],
     );
     const before = [await guards(), await forced()];
-    expect(before[0]).toHaveLength(3);
+    expect(before[0]).toHaveLength(4);
     // As migration 0014 declares it: it fires even for a replication session.
     expect(before[0]).toContainEqual({ name: 'grt_workflow_decision_append_only', mode: 'A' });
 
