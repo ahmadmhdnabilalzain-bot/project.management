@@ -7,12 +7,18 @@ import { OverlayError } from './errors.js';
 import { load } from './load.js';
 import { redraw } from './redraw.js';
 import { sanitize } from './sanitize.js';
+import { addStrip } from './strip.js';
 
 export interface ComposeJob {
   readonly canonical: Uint8Array;
   /** Page `i` of the overlay goes onto page `pageNumbers[i]` (from 1) of the copy. */
   readonly overlay: Uint8Array;
   readonly pageNumbers: readonly number[];
+  /**
+   * Set to add a strip of this height under each marked page: the overlay is as much taller
+   * than the page, and what was drawn is not covered.
+   */
+  readonly stripHeight?: number;
 }
 
 /** The item at `index`, which the checks before the loop guarantee to exist. */
@@ -57,6 +63,7 @@ export async function composeOverlay({
   canonical,
   overlay,
   pageNumbers,
+  stripHeight,
 }: ComposeJob): Promise<Uint8Array> {
   const [document, marks] = await Promise.all([load(canonical), loadOverlay(overlay)]);
   const pages = document.getPages();
@@ -71,7 +78,9 @@ export async function composeOverlay({
   }
   try {
     for (const [index, number] of pageNumbers.entries()) {
-      await redraw(document, at(pages, number - 1), [], at(forms, index));
+      const page = at(pages, number - 1);
+      const kept = stripHeight === undefined ? undefined : addStrip(page, stripHeight);
+      await redraw(document, page, [], at(forms, index), kept);
     }
     // Written now, so that the clean-up sees what they point at.
     await Promise.all(forms.map((form) => form.embed()));

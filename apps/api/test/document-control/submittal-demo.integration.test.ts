@@ -34,7 +34,6 @@ interface YamlSubmittal {
   status: string;
   review_code: string | null;
   subcontractor_company: string | null;
-  register_only?: boolean;
 }
 
 const yaml = parse(
@@ -175,7 +174,7 @@ const STANDS: Record<string, [string, string | null, string | null]> = {
 describe('the demo submittals', () => {
   it('are the records of the seed file that the module can produce', () => {
     const expected = yaml.submittals
-      .filter(({ id, register_only }) => register_only !== true && !NOT_YET.includes(id))
+      .filter(({ id }) => !NOT_YET.includes(id))
       .map(({ id, kind, title, status, subcontractor_company }) => ({
         key: id,
         kind: kind === 'MAS' ? 'mas' : kind,
@@ -200,8 +199,8 @@ describe('the demo submittals', () => {
   it('stand where the seed file puts them, and a second run adds nothing', async () => {
     await seed();
     // The three shop drawings have their sheet; a material submittal has two files and no sheet.
+    // The answered reviews are seeded first, so their sheets are attached first.
     expect(attached.filter((file) => file !== null)).toEqual([
-      // The answered one first: the seed decides those before it sends the open ones.
       'STR-SD-101-C.pdf',
       'ARC-SD-502-A.pdf',
       'ARC-SD-501-A.pdf',

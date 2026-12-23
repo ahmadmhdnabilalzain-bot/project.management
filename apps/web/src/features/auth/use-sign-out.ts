@@ -2,7 +2,7 @@ import { logoutRoute } from '@pm/contracts';
 import { useMutation } from '@tanstack/react-query';
 import { useApiClient } from '../../api/api-client-context';
 import { describeError, logger } from '../../observability/logger';
-import { removeAllDrafts } from '../submittals/signing/signing-draft';
+import { removeAllDrafts } from '../submittals/signing/draft-storage';
 import { useAuthPlatform } from './platform';
 
 /**

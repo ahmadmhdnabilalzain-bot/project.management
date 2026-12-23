@@ -28,6 +28,7 @@ import {
 } from '../../../platform/http/cursor/instant-position.js';
 import type { SubmittalKind } from './domain/submittal-requirements.js';
 import type { SubmittalState } from './domain/submittal-state.js';
+import type { ReviewSheetRecord } from './domain/review-view.js';
 import { SubmittalReviewRepository, waitingOnCompany } from './submittal-review.repository.js';
 import { SubmittalFileRepository } from './submittal-file.repository.js';
 import { SUBMITTAL_REVISION_RECORD_TYPE } from './submittal.schema.js';
@@ -349,6 +350,11 @@ export class SubmittalRepository {
       tx,
       rows.map((row) => row.revision.id),
     );
+    // A register page lists no sheets, so it reads none.
+    const sheets =
+      only === undefined
+        ? new Map<string, ReviewSheetRecord[]>()
+        : await this.reviews.sheetsOf(tx, [...revisions.values()].flat());
     const parents = await parentsOf(
       tx,
       rows.flatMap((row) => (row.revision.wbsNodeId === null ? [] : [row.revision.wbsNodeId])),
@@ -372,6 +378,7 @@ export class SubmittalRepository {
         files: files.get(revisionId) ?? [],
         sharedOutside: shared.has(revisionId),
         reviewSteps: rounds.get(revisionId) ?? [],
+        reviewSheets: (revisions.get(record.id) ?? []).flatMap(({ id }) => sheets.get(id) ?? []),
         id: record.id,
         projectId: record.projectId,
         ref: record.ref,

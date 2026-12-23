@@ -81,6 +81,8 @@ export function submittal(changes: Partial<SubmittalDetail> = {}): SubmittalDeta
     createdAt: '2026-12-10T06:00:00.000Z',
     updatedAt: '2026-12-12T06:00:00.000Z',
     files: [],
+    reviewSheets: [],
+    stampedFiles: [],
     revisions: [
       {
         id: id('0f101'),
@@ -181,6 +183,7 @@ export function fakeSubmittals(server: FakeSubmittals = {}) {
     if (failure) return Promise.reject(failure);
     switch (route.operationId) {
       case listSubmittalWorkPackagesRoute.operationId: {
+        // Never settles: there is nothing to resolve it with.
         if (server.arePackagesSlow) return new Promise(() => undefined);
         const all = server.packages?.[options.params?.['projectId'] ?? ''] ?? [];
         const size = server.packagePageSize ?? 200;

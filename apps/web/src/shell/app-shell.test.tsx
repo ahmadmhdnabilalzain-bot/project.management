@@ -57,7 +57,7 @@ describe('keyboard and focus', () => {
     await renderApp();
     await screen.findByRole('main');
     const order: string[] = [];
-    for (let i = 0; i < 6; i += 1) {
+    for (let i = 0; i < 7; i += 1) {
       await userEvent.tab();
       const element = document.activeElement;
       order.push(element?.getAttribute('aria-label') ?? element?.textContent.trim() ?? '');
@@ -68,6 +68,7 @@ describe('keyboard and focus', () => {
       'Menu',
       'MubinFlow - Project Management',
       'Switch project',
+      'Updates',
       'Account menu for Dev User',
       'Collapsible navigation',
     ]);
@@ -84,7 +85,7 @@ describe('language switch', () => {
       expect(document.documentElement.dir).toBe('rtl');
     });
     expect(document.documentElement.lang).toBe('ar');
-    expect(await screen.findByRole('heading', { level: 1, name: 'أعمالي' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'مهامي' })).toBeInTheDocument();
     expect(window.localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('ar');
   });
 

@@ -1,5 +1,6 @@
 import { SUBMITTAL_OUTCOMES } from '@pm/contracts';
 import { z } from 'zod';
+import { DRAFT_PREFIX } from './draft-storage';
 
 /**
  * What a person has entered for a signed decision, kept for this tab only, so that it survives the
@@ -23,15 +24,13 @@ export interface DraftOwner {
   readonly organisationId: string | null;
 }
 
-const PREFIX = 'pm.signing.';
-
 /** Somebody else's draft, or one that cannot be read, is removed and not shown. */
 export function readDraft(
   storage: Storage,
   owner: DraftOwner,
   stepId: string,
 ): SigningDraft | null {
-  const stored = storage.getItem(`${PREFIX}${stepId}`);
+  const stored = storage.getItem(`${DRAFT_PREFIX}${stepId}`);
   if (stored === null) return null;
   const parsed = draftSchema.safeParse(parseJson(stored));
   const draft = parsed.success ? parsed.data : null;
@@ -51,19 +50,12 @@ function parseJson(text: string): unknown {
 
 export function writeDraft(storage: Storage, stepId: string, draft: SigningDraft): void {
   try {
-    storage.setItem(`${PREFIX}${stepId}`, JSON.stringify(draft));
+    storage.setItem(`${DRAFT_PREFIX}${stepId}`, JSON.stringify(draft));
   } catch {
     // Full or blocked storage only means that a sign-in on the way starts the decision afresh.
   }
 }
 
 export function removeDraft(storage: Storage, stepId: string): void {
-  storage.removeItem(`${PREFIX}${stepId}`);
-}
-
-export function removeAllDrafts(storage: Storage): void {
-  const keys = Array.from({ length: storage.length }, (_, index) => storage.key(index));
-  for (const key of keys) {
-    if (key?.startsWith(PREFIX)) storage.removeItem(key);
-  }
+  storage.removeItem(`${DRAFT_PREFIX}${stepId}`);
 }
