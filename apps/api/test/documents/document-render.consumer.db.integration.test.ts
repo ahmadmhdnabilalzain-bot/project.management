@@ -341,6 +341,36 @@ describe('the render job', () => {
     expect(await filesOf(job.recordId)).toEqual([]);
   });
 
+  it('draws on nothing when the bytes of the source are not the ones that were scanned', async () => {
+    const job = await stampRequested(Buffer.from('%PDF the copy that was scanned'));
+    storage.simulateUpload(job.sourceKey, Buffer.from('%PDF other bytes'), 'application/pdf');
+
+    await expect(deliver(job)).rejects.toThrow();
+
+    expect(await jobOf(job.jobId)).toMatchObject({
+      status: 'failed',
+      failure_code: 'SOURCE_CHANGED',
+      result_attachment_id: null,
+    });
+  });
+
+  it('draws on nothing when the source was deleted before the worker came', async () => {
+    const job = await stampRequested(Buffer.from('%PDF the copy that was scanned'));
+    await admin(
+      `update grt_attachments set status = 'deleted'
+        where id = (select source_attachment_id from grt_document_render_jobs where id = $1)`,
+      [job.jobId],
+    );
+
+    await expect(deliver(job)).rejects.toThrow();
+
+    expect(await jobOf(job.jobId)).toMatchObject({
+      status: 'failed',
+      failure_code: 'SOURCE_GONE',
+      result_attachment_id: null,
+    });
+  });
+
   it('keeps the job while the renderer is away, and finishes it later', async () => {
     const job = await requested();
     fake.failNextWith(rendererUnavailable('down', { retryable: true }));
