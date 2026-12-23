@@ -79,5 +79,32 @@ class Files(unittest.TestCase):
         self.assertEqual(done.stdout.split(), ["x", "refused", "refused", "refused"])
 
 
+class SpecialFiles(unittest.TestCase):
+    def test_no_link_pipe_or_socket_can_be_made_in_the_work_folder(self):
+        # The process that reads the results is not confined, and would follow them.
+        script = (
+            "import os, socket, sys\n"
+            "from pathlib import Path\n"
+            "from sandbox import lock_down\n"
+            "os.chdir(sys.argv[1])\n"
+            "lock_down(write=[Path.cwd()])\n"
+            "for attempt in (lambda: os.symlink('/etc/hostname', 'l'), lambda: os.mkfifo('p')):\n"
+            "    try:\n"
+            "        attempt()\n"
+            "    except PermissionError:\n"
+            "        print('refused')\n"
+        )
+        with tempfile.TemporaryDirectory() as work:
+            done = subprocess.run(
+                [sys.executable, "-c", script, work],
+                cwd=HERE,
+                capture_output=True,
+                text=True,
+                check=True,
+                env={"PYTHONPATH": str(HERE)},
+            )
+        self.assertEqual(done.stdout.split(), ["refused", "refused"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -4,10 +4,11 @@
  * network before it reads a byte.
  */
 import { spawn } from 'node:child_process';
-import { readFile, stat, writeFile } from 'node:fs/promises';
+import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
+import { HelperFileError, readHelperFile } from '../../process/helper-file.js';
 import { withFolder } from '../overlay/workspace.js';
 
 export const CAD_FAILURES = [
@@ -60,6 +61,8 @@ export interface DxfConverterOptions {
   readonly maxOutputBytes?: number;
 }
 
+/** The report holds 500 names at most, of 120 characters each. */
+const MAX_REPORT_BYTES = 1024 * 1024;
 const SCRIPT = fileURLToPath(new URL('../../../../cad-converter/convert_dxf.py', import.meta.url));
 /** What `convert_dxf.py` exits with when the file is the reason. */
 const REFUSALS: Readonly<Record<number, CadFailure>> = {
@@ -147,12 +150,15 @@ export function createDxfConverter({
         const ended = `the converter ended with ${String(exit.signal ?? exit.code)}`;
         throw new CadError(failureOf(exit), { cause: new Error(ended) });
       }
+      const taken = (name: string, maxBytes: number) =>
+        readHelperFile(join(folder, name), maxBytes).catch((cause: unknown) => {
+          const isLarge = cause instanceof HelperFileError && cause.tooLarge;
+          throw new CadError(isLarge ? 'TOO_LARGE' : 'FAILED', { cause });
+        });
       const report = reportSchema.parse(
-        JSON.parse(await readFile(join(folder, 'report.json'), 'utf8')),
+        JSON.parse((await taken('report.json', MAX_REPORT_BYTES)).toString('utf8')),
       );
-      const { size } = await stat(join(folder, 'out.pdf'));
-      if (size > maxOutputBytes) throw new CadError('TOO_LARGE');
-      return { ...report, pdf: await readFile(join(folder, 'out.pdf')) };
+      return { ...report, pdf: await taken('out.pdf', maxOutputBytes) };
     });
   };
 }

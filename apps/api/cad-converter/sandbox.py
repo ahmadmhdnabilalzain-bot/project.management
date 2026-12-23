@@ -30,6 +30,9 @@ _CREATE_RULESET, _ADD_RULE, _RESTRICT_SELF = 444, 445, 446
 _ASK_VERSION, _PATH_BENEATH = 1, 1
 _EXECUTE, _WRITE_FILE, _READ_FILE, _READ_DIR = 1, 2, 4, 8
 _TRUNCATE, _IOCTL_DEV = 1 << 14, 1 << 15
+# Making a link, a pipe, a socket or a device. The process that reads the results is not confined
+# and would follow them, so this right is given nowhere.
+_MAKE_SPECIAL = (1 << 6) | (1 << 9) | (1 << 10) | (1 << 11) | (1 << 12)
 _ON_A_FILE = _EXECUTE | _WRITE_FILE | _READ_FILE | _TRUNCATE | _IOCTL_DEV
 
 
@@ -55,7 +58,7 @@ def _confine_files(libc, read: Iterable[Path], write: Iterable[Path]) -> None:
     attribute = ctypes.create_string_buffer(struct.pack("Q", everything))
     ruleset = _checked(libc.syscall(_CREATE_RULESET, attribute, 8, 0), "a Landlock ruleset")
     wanted = [(path, _READ_FILE | _READ_DIR) for path in read]
-    wanted += [(path, everything) for path in write]
+    wanted += [(path, everything & ~_MAKE_SPECIAL) for path in write]
     for path, allowed in wanted:
         if not os.path.exists(path):
             continue
