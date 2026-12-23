@@ -26,7 +26,7 @@ interface Entry {
 }
 
 function useEntries(): readonly Entry[] {
-  const { t, pick, company, companyOfPerson, format } = useWords();
+  const { t, pick, companyOfPerson, format } = useWords();
   const viewer = useViewer();
   const { meetings, inspections, deliveries } = useOperations();
   const coordination = useCalendarData();
@@ -37,11 +37,13 @@ function useEntries(): readonly Entry[] {
 
   const attends = (attendees: readonly string[]) =>
     attendees.some((id) => companyOfPerson(id) === viewer.companyId);
-  const expiring = new Map<string, { day: number; company: string; count: number }>();
-  for (const { expiry_day: day, company: id } of documents) {
+  // One line a week, counts only: whose document it is stays with the employer.
+  const expiring = new Map<number, { day: number; count: number }>();
+  for (const { expiry_day: day } of documents) {
     if (day === null || day < 0 || day > WINDOW_DAYS) continue;
-    const key = `${id}-${String(day)}`;
-    expiring.set(key, { day, company: id, count: (expiring.get(key)?.count ?? 0) + 1 });
+    const week = Math.floor(day / 7);
+    const known = expiring.get(week);
+    expiring.set(week, { day: Math.min(day, known?.day ?? day), count: (known?.count ?? 0) + 1 });
   }
 
   const entries: Entry[] = [
@@ -97,12 +99,11 @@ function useEntries(): readonly Entry[] {
             },
           ],
     ),
-    // Counts only: whose document it is stays with the employer.
-    ...[...expiring].map(([key, e]) => ({
-      id: key,
+    ...[...expiring].map(([week, e]) => ({
+      id: `staff-${String(week)}`,
       day: e.day,
       kind: 'expiry' as const,
-      title: t('staffExpiring', { number: format.number(e.count), company: company(e.company) }),
+      title: t('staffExpiring', { number: format.number(e.count) }),
     })),
     ...coordination.open_tenders
       .filter((tender) => seesTender(viewer, tender))

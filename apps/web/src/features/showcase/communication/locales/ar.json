@@ -229,7 +229,7 @@
   },
   "today": "اليوم",
   "late": "متأخر",
-  "staffExpiring": "وثائق عاملين تنتهي لدى {{company}}: {{number}}",
+  "staffExpiring": "وثائق عاملين تنتهي خلال هذا الأسبوع: {{number}}",
   "clarifications": "آخر يوم لاستفسارات المناقصة: {{title}}",
   "bids": "موعد تقديم العطاءات: {{title}}",
   "age_zero": "مفتوح منذ {{count}} يوم",

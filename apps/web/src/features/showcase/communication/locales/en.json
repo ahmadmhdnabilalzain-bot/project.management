@@ -233,7 +233,7 @@
   },
   "today": "Today",
   "late": "Late",
-  "staffExpiring": "Staff documents expiring at {{company}}: {{number}}",
+  "staffExpiring": "Staff documents expiring in this week: {{number}}",
   "clarifications": "Last day for tender questions: {{title}}",
   "bids": "Bids due: {{title}}",
   "seeEvidence": "Picture of the finished work"
