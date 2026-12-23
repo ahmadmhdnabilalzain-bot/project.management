@@ -273,6 +273,13 @@ describe('who may remove', () => {
         [TENANT_A, PROJECT_A1, target.organisationId],
       );
     } else {
+      // A record-only company has nobody seated.
+      await run(
+        `delete from project_member_roles where project_member_id in
+           (select id from project_members where participant_id = $1)`,
+        [target.participantId],
+      );
+      await run(`delete from project_members where participant_id = $1`, [target.participantId]);
       await run(`update participants set ${change} where id = $1`, [target.participantId]);
     }
     // Another developer's representative holds `participant:hand_over` and does not host.
