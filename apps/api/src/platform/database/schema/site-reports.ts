@@ -7,6 +7,7 @@ import {
   foreignKey,
   index,
   integer,
+  jsonb,
   numeric,
   pgPolicy,
   pgTable,
@@ -18,6 +19,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import {
+  DSR_MANPOWER_SOURCES,
   DSR_SECTION_STATUSES,
   DSR_SITE_STATUSES,
   DSR_STATUSES,
@@ -97,6 +99,16 @@ export const dailySiteReports = pgTable(
     lockedAt: timestamp('locked_at', { withTimezone: true }),
     lockedHash: text('locked_hash'),
     workflowInstanceId: uuid('workflow_instance_id'),
+    /** One number per trade, typed for a day the gate recorded nobody. */
+    typedManpower: jsonb('typed_manpower')
+      .$type<{ tradeCode: string; headcount: number }[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    /** Where the manpower of the last sending came from, and when it was taken. */
+    manpowerSource: text('manpower_source'),
+    manpowerCountedAt: timestamp('manpower_counted_at', { withTimezone: true }),
+    /** The gate saw people whom the small-count rule leaves out of the published lines. */
+    manpowerIncomplete: boolean('manpower_incomplete').notNull().default(false),
     ...stamps(),
   },
   (table) => [
@@ -159,6 +171,14 @@ export const dailySiteReports = pgTable(
     check(
       'daily_site_reports_locked',
       sql`(${table.status} = 'locked') = (${table.lockedAt} is not null) and (${table.lockedAt} is null) = (${table.lockedHash} is null)`,
+    ),
+    check(
+      'daily_site_reports_manpower_source',
+      sql`${table.manpowerSource} is null or ${inList(table.manpowerSource, DSR_MANPOWER_SOURCES)}`,
+    ),
+    check(
+      'daily_site_reports_manpower_counted',
+      sql`(${table.manpowerSource} is null) = (${table.manpowerCountedAt} is null)`,
     ),
     check('daily_site_reports_hash_format', sql`${table.lockedHash} ~ '^[0-9a-f]{64}$'`),
     tenantProjectScope(table.tenantId, table.projectId),

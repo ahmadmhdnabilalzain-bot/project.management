@@ -1,4 +1,4 @@
-import type { ModuleSwitches } from '@pm/contracts';
+import type { DsrManpowerSource, ModuleSwitches } from '@pm/contracts';
 import type { Principal } from '@pm/policy';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import type { CalendarService } from '../../../platform/calendar/index.js';
@@ -6,13 +6,13 @@ import type { Database } from '../../../platform/database/database.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { ActorContext } from '../../platform/workflow/ports.js';
 import type { InstanceRepository, WorkflowEngineService } from '../../platform/workflow/index.js';
-import { type DeployedHeadcount, readDeployedHeadcount } from '../../roster/index.js';
+import { readAttendedHeadcount } from '../../roster/index.js';
 import type { SiteSettingsRepository } from '../site-settings.repository.js';
-import { siteDate } from '../weather/weather-days.js';
 import type { WeatherEntryRepository } from '../weather/weather-entry.repository.js';
 import { ReportCommandBase, type ReportTarget } from './report.base.js';
 import { DSR_RECORD_TYPE, DSR_TEMPLATE_KEY, ensureDsrChain } from './report.chain.js';
 import {
+  ManpowerMissingError,
   SectionEmptyError,
   SectionOpenError,
   SiteStatusMissingError,
@@ -48,10 +48,6 @@ export class ReportSubmitService extends ReportCommandBase {
 
   async submit(target: ReportTarget, expectedRowVersion: number): Promise<ReportFamily> {
     const { principal, projectId, reportId } = target;
-    // Read apart: the published counts are a function of the project, not of this transaction.
-    const headcount = this.deps.switches.isEnabled('attendance')
-      ? await readDeployedHeadcount(this.database, principal.tenantId, projectId)
-      : undefined;
     const actor = await this.actorOf(principal, projectId);
     // The engine's timers belong to the company's seat, so the scope names it.
     const { tenantId } = principal;
@@ -63,10 +59,11 @@ export class ReportSubmitService extends ReportCommandBase {
       this.assertVersion(expectedRowVersion, report.rowVersion);
       if (report.siteStatus === null) throw new SiteStatusMissingError();
       const basis = await this.weatherBasis(tx, report, principal.userId);
-      await this.handOverSections(tx, await this.reports.family(tx, found), principal);
+      const family = await this.reports.family(tx, found);
+      await this.handOverSections(tx, family, principal);
       const submissionNo = report.submissionNo + 1;
-      await this.keepManpower(tx, report, submissionNo, headcount);
       const at = this.now();
+      const manpower = await this.keepManpower(tx, family, submissionNo);
       const calendar = await this.deps.calendar.forTenant(tx);
       const { lockWorkingDays } = await this.settings.find(tx, projectId);
       await this.reports.updateReport(tx, reportId, {
@@ -76,6 +73,8 @@ export class ReportSubmitService extends ReportCommandBase {
         submittedAt: at,
         submittedBy: principal.userId,
         lockDueAt: calendar.addWorkingDaysToInstant(at, lockWorkingDays),
+        ...manpower,
+        manpowerCountedAt: at,
         updatedBy: principal.userId,
       });
       const instanceId = await this.startRound(tx, actor, report, {
@@ -131,17 +130,31 @@ export class ReportSubmitService extends ReportCommandBase {
     }
   }
 
-  /** The port counts today only, so a report sent for an earlier day holds no manpower. */
+  /**
+   * The manpower of the report's day, whenever it is sent: counted from the roster and that day's
+   * gate events, else the typed numbers. Never a silent zero: with neither it is not sent, unless
+   * the company says there was no activity.
+   */
   private async keepManpower(
     tx: TenantTransaction,
-    { tenantId, projectId, id: reportId, reportDate }: ReportRow,
+    { report, sections }: ReportFamily,
     submissionNo: number,
-    headcount: DeployedHeadcount | undefined,
-  ): Promise<void> {
-    const { timeZone } = await this.settings.find(tx, projectId);
-    if (headcount === undefined || reportDate !== siteDate(this.now(), timeZone)) return;
+  ): Promise<{ manpowerSource: DsrManpowerSource; manpowerIncomplete: boolean }> {
+    const { tenantId, projectId, id: reportId, reportDate, ownerOrgId } = report;
     const row = { tenantId, projectId, reportId, submissionNo };
-    const companies = headcount.companies.flatMap((company) =>
+    const counted = this.deps.switches.isEnabled('attendance')
+      ? await readAttendedHeadcount(tx, reportDate)
+      : undefined;
+    if (counted?.attended !== true) {
+      const idle = sections.some((section) => section.isCompilerSection && section.noActivity);
+      if (report.typedManpower.length === 0 && !idle) throw new ManpowerMissingError();
+      await this.reports.insertManpower(
+        tx,
+        report.typedManpower.map((line) => ({ ...row, organisationId: ownerOrgId, ...line })),
+      );
+      return { manpowerSource: 'typed', manpowerIncomplete: false };
+    }
+    const companies = counted.companies.flatMap((company) =>
       company.trades.map((trade) => ({
         ...row,
         organisationId: company.organisationId,
@@ -150,17 +163,11 @@ export class ReportSubmitService extends ReportCommandBase {
       })),
     );
     const others =
-      headcount.others === null
+      counted.others === null
         ? []
-        : [
-            {
-              ...row,
-              organisationId: null,
-              tradeCode: null,
-              headcount: headcount.others.deployed,
-            },
-          ];
+        : [{ ...row, organisationId: null, tradeCode: null, headcount: counted.others.deployed }];
     await this.reports.insertManpower(tx, [...companies, ...others]);
+    return { manpowerSource: 'attendance', manpowerIncomplete: counted.incomplete };
   }
 
   /** The first sending starts an instance; after a return the same one opens its next round. */

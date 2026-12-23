@@ -48,3 +48,7 @@ export const SectionEmptyError = refusal(
   PROBLEM_CODES.dsrSectionEmpty,
   'The section says neither what was done nor that nothing was.',
 );
+export const ManpowerMissingError = refusal(
+  PROBLEM_CODES.dsrManpowerMissing,
+  'Type the number of workers for each trade.',
+);

@@ -180,7 +180,12 @@ const WEATHER = {
 async function sent(): Promise<Dsr> {
   const draft = await ready();
   const stated = dsr(
-    await call('PATCH', `/daily-reports/${draft.id}`, { siteStatus: 'working' }, draft.rowVersion),
+    await call(
+      'PATCH',
+      `/daily-reports/${draft.id}`,
+      { siteStatus: 'working', typedManpower: [{ tradeCode: 'mason', headcount: 7 }] },
+      draft.rowVersion,
+    ),
   );
   const weathered = dsr(await call('PUT', `/daily-reports/${stated.id}/weather`, WEATHER));
   return dsr(
@@ -205,6 +210,11 @@ export async function startReportWorld(): Promise<ReportWorld> {
   engineer = await seat('main_contractor', 'site_engineer');
   manager = await seat('main_contractor', 'project_manager', engineer);
   consultant = await seat('supervision_consultant', 'resident_engineer');
+  await f.db.adminExec(
+    `insert into trade (tenant_id, id, code, name_en, name_ar)
+     values ($1, gen_random_uuid(), 'mason', 'Mason', 'بنّاء')`,
+    [TENANT_A],
+  );
   const config = testConfig();
   const moduleRef = await Test.createTestingModule({ imports: [AppModule.register(config)] })
     .overrideProvider(Database)

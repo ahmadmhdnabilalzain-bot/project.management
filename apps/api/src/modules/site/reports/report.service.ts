@@ -160,6 +160,7 @@ export class ReportService extends ReportCommandBase {
           { path: 'body.stopReason', message: 'say why the site did not work fully' },
         ]);
       }
+      await this.assertTrades(tx, patch.typedManpower ?? []);
       const updated = await this.reports.updateReport(tx, reportId, {
         ...patch,
         updatedBy: principal.userId,
@@ -198,6 +199,17 @@ export class ReportService extends ReportCommandBase {
       });
       return this.familyOf(tx, projectId, principal, reportId);
     });
+  }
+
+  private async assertTrades(
+    tx: TenantTransaction,
+    lines: readonly { readonly tradeCode: string }[],
+  ): Promise<void> {
+    if (lines.length === 0) return;
+    const known = await this.reports.tradeCodes(tx);
+    if (lines.some((line) => !known.has(line.tradeCode))) {
+      throw new RequestValidationError([{ path: 'body.typedManpower', message: 'unknown trade' }]);
+    }
   }
 
   private async placeOf(

@@ -50,6 +50,7 @@
     "DSR_SITE_STATUS_MISSING": "Say whether the site worked before sending the report.",
     "DSR_SECTION_OPEN": "A section of this report has not been handed over yet.",
     "DSR_SECTION_EMPTY": "Add the work done, or mark that there was no activity.",
+    "DSR_MANPOWER_MISSING": "The gate recorded nobody that day. Type the number of workers for each trade.",
     "BLOCKER_SOURCE_ALREADY_ASSIGNED": "That company already has an open blocker for the same record.",
     "RESPONSIBILITY_SCOPE_TAKEN": "A company is already on record for this work and place. Change that entry instead.",
     "RESPONSIBILITY_ROW_RETIRED": "This entry has been retired and can no longer be changed.",

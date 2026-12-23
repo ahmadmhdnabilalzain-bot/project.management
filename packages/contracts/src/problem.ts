@@ -78,6 +78,8 @@ export const PROBLEM_CODES = {
   dsrSectionOpen: 'DSR_SECTION_OPEN',
   /** 422: a section says neither what was done nor that nothing was. */
   dsrSectionEmpty: 'DSR_SECTION_EMPTY',
+  /** 422: the gate recorded nobody that day, so the numbers have to be typed. */
+  dsrManpowerMissing: 'DSR_MANPOWER_MISSING',
   /** The new company already has an open blocker for the same source. */
   blockerSourceAlreadyAssigned: 'BLOCKER_SOURCE_ALREADY_ASSIGNED',
   /** 422: an active matrix row already covers this kind, scope and zone. */

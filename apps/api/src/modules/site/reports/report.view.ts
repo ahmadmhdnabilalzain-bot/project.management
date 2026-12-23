@@ -93,5 +93,9 @@ export function toDsr(family: ReportFamily): Dsr {
       tradeCode: line.tradeCode,
       headcount: line.headcount,
     })),
+    manpowerSource: report.manpowerSource as Dsr['manpowerSource'],
+    manpowerCountedAt: iso(report.manpowerCountedAt),
+    manpowerIncomplete: report.manpowerIncomplete,
+    typedManpower: report.typedManpower,
   };
 }

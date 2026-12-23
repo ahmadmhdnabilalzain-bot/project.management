@@ -75,6 +75,7 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [PROBLEM_CODES.dsrSiteStatusMissing]: 'Site Status Missing',
   [PROBLEM_CODES.dsrSectionOpen]: 'Section Not Handed Over',
   [PROBLEM_CODES.dsrSectionEmpty]: 'Section Empty',
+  [PROBLEM_CODES.dsrManpowerMissing]: 'Manpower Missing',
   [PROBLEM_CODES.blockerSourceAlreadyAssigned]: 'Blocker Source Already Assigned',
   [PROBLEM_CODES.responsibilityScopeTaken]: 'Responsibility Scope Taken',
   [PROBLEM_CODES.responsibilityRowRetired]: 'Responsibility Row Retired',

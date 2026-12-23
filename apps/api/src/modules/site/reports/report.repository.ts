@@ -138,6 +138,14 @@ export class ReportRepository {
     return row.id;
   }
 
+  async tradeCodes(tx: TenantTransaction): Promise<ReadonlySet<string>> {
+    // The roster owns the table; its codes are the tenant's list of trades.
+    const result = await tx.execute<{ code: string }>(
+      sql`select code from trade where status = 'active'`,
+    );
+    return new Set(result.rows.map((row) => row.code));
+  }
+
   async sectionOwner(tx: TenantTransaction, sectionId: string): Promise<string | undefined> {
     const [row] = await tx
       .select({ ownerOrgId: dsrSections.ownerOrgId })

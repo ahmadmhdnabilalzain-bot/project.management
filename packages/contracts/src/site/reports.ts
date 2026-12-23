@@ -4,6 +4,7 @@ import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
 import { defineRoute } from '../routes.js';
 import { WEATHER_EVENTS, WEATHER_LIMITS } from './limits.js';
 import {
+  DSR_MANPOWER_SOURCES,
   DSR_SECTION_STATUSES,
   DSR_SITE_STATUSES,
   DSR_STATUSES,
@@ -70,6 +71,11 @@ export const dsrSectionSchema = z.object({
   evidence: z.array(dsrEvidenceSchema),
 });
 
+const typedManpowerLine = z.strictObject({
+  tradeCode: moneyFreeText(z.string().trim().min(1).max(40)),
+  headcount: z.number().int().min(1).max(100_000),
+});
+
 export const dsrSummarySchema = z.object({
   id: z.uuid(),
   ref: z.string(),
@@ -108,6 +114,13 @@ export const dsrSchema = dsrSummarySchema.extend({
       headcount: z.number().int().positive(),
     }),
   ),
+  /** Where those lines came from and when they were taken; null before the first sending. */
+  manpowerSource: z.enum(DSR_MANPOWER_SOURCES).nullable(),
+  manpowerCountedAt: stamp.nullable(),
+  /** People were there whom the small-count rule leaves out of the lines. */
+  manpowerIncomplete: z.boolean(),
+  /** The numbers typed for a day the gate recorded nobody. */
+  typedManpower: z.array(typedManpowerLine),
 });
 
 export const ensureDsrRequestSchema = z.strictObject({
@@ -132,6 +145,12 @@ export const updateDsrRequestSchema = z
     summaryText: words.nullable(),
     lang,
     lateReason: words,
+    typedManpower: z
+      .array(typedManpowerLine)
+      .max(100)
+      .refine((lines) => new Set(lines.map((line) => line.tradeCode)).size === lines.length, {
+        message: 'One number for each trade.',
+      }),
   })
   .partial()
   .refine((body) => Object.keys(body).length > 0, { message: 'Change at least one field.' });

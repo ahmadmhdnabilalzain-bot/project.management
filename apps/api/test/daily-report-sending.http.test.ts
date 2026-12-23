@@ -57,9 +57,30 @@ describe('the demo story: send the day, the consultant counter-signs it', () => 
       }),
     );
 
-    const sent = dsr(
-      await w.call('POST', `/daily-reports/${draft.id}/submit`, undefined, weathered.rowVersion),
+    // Nobody was recorded at the gate, so the numbers are typed: never a silent zero.
+    const uncounted = await w.call(
+      'POST',
+      `/daily-reports/${draft.id}/submit`,
+      undefined,
+      weathered.rowVersion,
     );
+    const typed = dsr(
+      await w.call(
+        'PATCH',
+        `/daily-reports/${draft.id}`,
+        { typedManpower: [{ tradeCode: 'mason', headcount: 7 }] },
+        weathered.rowVersion,
+      ),
+    );
+
+    const sent = dsr(
+      await w.call('POST', `/daily-reports/${draft.id}/submit`, undefined, typed.rowVersion),
+    );
+    expect(problemDetailsSchema.parse(uncounted.json()).code).toBe('DSR_MANPOWER_MISSING');
+    expect(sent).toMatchObject({
+      manpowerSource: 'typed',
+      manpower: [{ organisationId: w.engineer.orgId, tradeCode: 'mason', headcount: 7 }],
+    });
 
     expect(problemDetailsSchema.parse(unstated.json()).code).toBe('DSR_SITE_STATUS_MISSING');
     expect(problemDetailsSchema.parse(silent.json()).code).toBe('DSR_WEATHER_MISSING');

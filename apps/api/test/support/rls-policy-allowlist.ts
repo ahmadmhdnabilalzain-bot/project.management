@@ -408,6 +408,18 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     reason:
       'RULINGS §3: the NOLOGIN owner of roster_deployed_headcount reads the assignments of the transaction project across holders. It cannot connect, holds SELECT on eight columns and returns counts only. Mutation-tested in roster-headcount.integration.test.ts.',
   },
+  'public.attendance_event.roster_definer_read': {
+    roles: ['pm_roster_definer'],
+    command: 'SELECT',
+    reason:
+      "RULINGS section 3: the NOLOGIN owner of roster_attended_headcount reads which workers the transaction project's events put on site. Seven columns, none of them a name; it returns counts only. Tested in daily-report-manpower.integration.test.ts.",
+  },
+  'public.attendance_event_decision.roster_definer_read': {
+    roles: ['pm_roster_definer'],
+    command: 'SELECT',
+    reason:
+      'RULINGS section 3: the same function counts a typed entry only once it is confirmed. Four columns. Tested in daily-report-manpower.integration.test.ts.',
+  },
   'public.worker.roster_definer_read': {
     roles: ['pm_roster_definer'],
     command: 'SELECT',
