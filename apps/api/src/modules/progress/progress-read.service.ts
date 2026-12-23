@@ -68,6 +68,7 @@ export class ProgressReadService {
         wbsNodeId: id,
         code: nodes.get(id)?.code ?? '',
         name: nodes.get(id)?.name ?? '',
+        nameAr: nodes.get(id)?.nameAr ?? null,
         ...(view?.figures(id) ?? NO_FIGURES),
       }));
       return { asOf: date, ...figures, weightSetVersion, baselineVersion, packages };
@@ -119,6 +120,7 @@ export class ProgressReadService {
         wbsNodeId: node.id,
         code: node.code,
         name: node.name,
+        nameAr: node.nameAr,
         hasChildren: (view.tree.children.get(node.id)?.length ?? 0) > 0,
         weightBp: weightBp.get(node.id) ?? null,
         // A roll-up over hidden leaves would disclose them, so it is withheld.

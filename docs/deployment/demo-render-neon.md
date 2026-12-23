@@ -236,6 +236,10 @@ python3 scripts/demo/demo.py age
 python3 scripts/demo/demo.py save
 ```
 
+A demo seeded before the progress figures existed has no planned progress: seeding it again only
+says that the project is there, and the claims of `data` then fail. It needs the same
+`--rebuild-data`, so that the new `seed.sql` runs.
+
 The sign-ins stay. A changed realm file needs the `keycloak` database recreated; an existing
 realm is never overwritten.
 

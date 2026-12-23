@@ -1,6 +1,6 @@
 /**
  * `node dist/demo-host/seed-records.js`, in the API's container of the hosted demo: the calendar,
- * contracts and responsibility matrix of the demo, written by the modules' own seeds. Not the site
+ * contracts, completion date and responsibility matrix of the demo, written by the modules' own seeds. Not the site
  * roster: its trades are an installation list that nothing fills yet.
  * The companies, project and work packages are those of `infra/render/demo/seed.sql`, which runs
  * first. A second run adds nothing.
@@ -10,18 +10,27 @@
  */
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
-import { eq } from 'drizzle-orm';
+import type { Principal } from '@pm/policy';
+import { and, eq, max } from 'drizzle-orm';
 import { AppModule } from '../app.module.js';
 import { loadConfig } from '../config/index.js';
 import {
+  ContractDates,
+  type ContractCaller,
   ContractRecords,
   ContractRegisterService,
+  primaryMainContract,
   seedDemoContracts,
 } from '../modules/contracts/index.js';
 import { seedDemoResponsibility } from '../modules/platform/responsibility/index.js';
 import { DEMO_CALENDAR_SETTINGS, seedTenantCalendar } from '../platform/calendar/index.js';
 import { Database } from '../platform/database/database.js';
-import { tenants } from '../platform/database/schema/index.js';
+import {
+  contract,
+  participants,
+  plannedCurveOverride,
+  tenants,
+} from '../platform/database/schema/index.js';
 import { registerSensitiveEnvironment } from '../platform/redaction/registered-values.js';
 import { DEMO_HOST, demoCompanies, demoPackages } from './demo-ids.js';
 
@@ -61,6 +70,7 @@ async function main(): Promise<void> {
       },
       { tenantId, projectId, actorId, organisationIds },
     );
+    await seedCompletionDate(database, app.get(ContractDates, { strict: false }), organisationIds);
     await seedDemoResponsibility(database, {
       tenantId,
       projectId,
@@ -68,10 +78,74 @@ async function main(): Promise<void> {
       organisationIds,
       packageIds: demoPackages(),
     });
-    process.stdout.write('Demo calendar, contracts and responsibilities are there.\n');
+    process.stdout.write('Demo calendar, contracts, dates and responsibilities are there.\n');
   } finally {
     await app.close();
   }
+}
+
+/**
+ * The completion date of the main contract, as the employer records it: the handover day, where the
+ * planned curve of `seed.sql` ends. No demo person holds the permission to enter it.
+ */
+async function seedCompletionDate(
+  database: Database,
+  dates: ContractDates,
+  organisationIds: ReadonlyMap<string, string>,
+): Promise<void> {
+  const { tenantId, projectId } = DEMO_HOST;
+  const employerOrgId = organisationIds.get('dev-cedar-plateau') ?? '';
+  const [employer] = await database.withTenant(tenantId, (tx) =>
+    tx
+      .select({ participantId: participants.id, partyClass: participants.partyClass })
+      .from(participants)
+      .where(
+        and(eq(participants.projectId, projectId), eq(participants.organisationId, employerOrgId)),
+      ),
+  );
+  if (employer === undefined) throw new Error('The developer is not on the demo project.');
+  const { participantId, partyClass } = employer;
+  const scope = { tenantId, projectId, participantId, partyOrgId: employerOrgId };
+  await database.withScope(scope, async (tx) => {
+    const main = await primaryMainContract(tx);
+    if (main === null || (await dates.get(tx, main.id)).currentCompletionDate !== null) return;
+    const [curve] = await tx
+      .select({ handover: max(plannedCurveOverride.pointDate) })
+      .from(plannedCurveOverride)
+      .where(eq(plannedCurveOverride.projectId, projectId));
+    if (curve?.handover == null) return;
+    const [header] = await tx
+      .select({ rowVersion: contract.rowVersion })
+      .from(contract)
+      .where(eq(contract.id, main.id));
+    const caller: ContractCaller = {
+      principal: {
+        userId: DEMO_HOST.actorId,
+        tenantId,
+        orgId: employerOrgId,
+        partyType: partyClass as Principal['partyType'],
+        partyTypeId: 'developer',
+        suspended: false,
+        // The register asks for the employer's right to change the contract.
+        assignments: [
+          { roleId: 'developer_finance', scope: { level: 'project', projectId } },
+        ] satisfies Principal['assignments'],
+      },
+      projectId,
+      participantId,
+    };
+    await dates.append(
+      tx,
+      caller,
+      main.id,
+      {
+        kind: 'initial',
+        dateAfter: curve.handover,
+        reason: 'Date for completion of the contract.',
+      },
+      () => header?.rowVersion ?? 0,
+    );
+  });
 }
 
 main().catch((error: unknown) => {

@@ -118,7 +118,9 @@ const progress = (certifiedBp: number | null): ProgressOverview => ({
   ...figures(certifiedBp),
   weightSetVersion: 1,
   baselineVersion: null,
-  packages: [{ wbsNodeId: id('0c001'), code: '03', name: 'Concrete', ...figures(certifiedBp) }],
+  packages: [
+    { wbsNodeId: id('0c001'), code: '03', name: 'Concrete', nameAr: null, ...figures(certifiedBp) },
+  ],
 });
 
 interface Answers {
@@ -350,6 +352,25 @@ describe('project overview', () => {
     expect(screen.getByRole('region', { name: 'أحدث المخططات' })).toHaveTextContent(
       'دورات مياه الطابق الخامس',
     );
+  });
+
+  it('names_a_package_in_arabic_where_it_has_an_arabic_name_and_as_written_elsewhere', async () => {
+    const overview = progress(3500);
+    const packages = overview.packages.flatMap((concrete) => [
+      { ...concrete, nameAr: 'الهيكل الخرساني' },
+      { ...concrete, wbsNodeId: id('0c002'), name: 'Blockwork' },
+    ]);
+    await renderApp({
+      path,
+      language: 'ar',
+      permissions: ALL,
+      apiClient: server({ progress: { ...overview, packages } }).client,
+    });
+
+    const panel = await screen.findByRole('region', { name: 'الإنجاز' });
+    expect(within(panel).getByText('الهيكل الخرساني')).toHaveAttribute('lang', 'ar');
+    expect(within(panel).getByText('Blockwork')).toHaveAttribute('lang', 'en');
+    expect(within(panel).queryByText('Concrete')).toBeNull();
   });
 
   it('gives_the_developer_its_decisions_the_handover_and_who_is_late', async () => {
