@@ -167,7 +167,12 @@ CREATE POLICY "sealed_released" ON "markup_annotations" AS RESTRICTIVE FOR SELEC
       where "submittal_review_steps"."tenant_id" = "markup_annotations"."tenant_id"
         and "submittal_review_steps"."workflow_step_id" = "markup_annotations"."workflow_step_id"
         and "submittal_review_steps"."step_key" not in ('contractorCheck')
-        and case when "submittal_revisions"."state" in ('approved', 'approved_with_comments', 'returned', 'rejected', 'withdrawn') then true else exists (
+        and case when (case when "submittal_revisions"."state" = 'withdrawn' then exists (
+          select 1 from "submittal_review_steps" "back"
+          where "back"."tenant_id" = "submittal_review_steps"."tenant_id"
+            and "back"."submittal_revision_id" = "submittal_review_steps"."submittal_revision_id"
+            and "back"."code_letter" in ('C', 'D')
+        ) else "submittal_revisions"."state" in ('approved', 'approved_with_comments', 'returned', 'rejected') end) then true else exists (
           select 1 from "submittal_review_steps" "later"
           where "later"."tenant_id" = "submittal_review_steps"."tenant_id"
             and "later"."submittal_revision_id" = "submittal_review_steps"."submittal_revision_id"
@@ -213,7 +218,12 @@ CREATE POLICY "sealed_released" ON "markup_layers" AS RESTRICTIVE FOR SELECT TO 
       where "submittal_review_steps"."tenant_id" = "markup_layers"."tenant_id"
         and "submittal_review_steps"."workflow_step_id" = "markup_layers"."workflow_step_id"
         and "submittal_review_steps"."step_key" not in ('contractorCheck')
-        and case when "submittal_revisions"."state" in ('approved', 'approved_with_comments', 'returned', 'rejected', 'withdrawn') then true else exists (
+        and case when (case when "submittal_revisions"."state" = 'withdrawn' then exists (
+          select 1 from "submittal_review_steps" "back"
+          where "back"."tenant_id" = "submittal_review_steps"."tenant_id"
+            and "back"."submittal_revision_id" = "submittal_review_steps"."submittal_revision_id"
+            and "back"."code_letter" in ('C', 'D')
+        ) else "submittal_revisions"."state" in ('approved', 'approved_with_comments', 'returned', 'rejected') end) then true else exists (
           select 1 from "submittal_review_steps" "later"
           where "later"."tenant_id" = "submittal_review_steps"."tenant_id"
             and "later"."submittal_revision_id" = "submittal_review_steps"."submittal_revision_id"
@@ -259,7 +269,12 @@ CREATE POLICY "sealed_released" ON "review_comments" AS RESTRICTIVE FOR SELECT T
       where "submittal_review_steps"."tenant_id" = "review_comments"."tenant_id"
         and "submittal_review_steps"."workflow_step_id" = "review_comments"."workflow_step_id"
         and "submittal_review_steps"."step_key" not in ('contractorCheck')
-        and case when "submittal_revisions"."state" in ('approved', 'approved_with_comments', 'returned', 'rejected', 'withdrawn') then true else exists (
+        and case when (case when "submittal_revisions"."state" = 'withdrawn' then exists (
+          select 1 from "submittal_review_steps" "back"
+          where "back"."tenant_id" = "submittal_review_steps"."tenant_id"
+            and "back"."submittal_revision_id" = "submittal_review_steps"."submittal_revision_id"
+            and "back"."code_letter" in ('C', 'D')
+        ) else "submittal_revisions"."state" in ('approved', 'approved_with_comments', 'returned', 'rejected') end) then true else exists (
           select 1 from "submittal_review_steps" "later"
           where "later"."tenant_id" = "submittal_review_steps"."tenant_id"
             and "later"."submittal_revision_id" = "submittal_review_steps"."submittal_revision_id"
@@ -314,6 +329,7 @@ BEGIN
 		SELECT 1 FROM public.submittal_review_steps s
 		WHERE s.tenant_id = NEW.tenant_id AND s.workflow_step_id = NEW.workflow_step_id
 			AND s.submittal_revision_id = NEW.submittal_revision_id
+			AND s.organisation_id = NEW.author_org_id
 			AND s.sealed_at = transaction_timestamp()
 	) THEN
 		RAISE EXCEPTION 'markup is sealed only by the decision of its step' USING ERRCODE = 'check_violation';
@@ -386,6 +402,7 @@ BEGIN
 	PERFORM 1 FROM public.submittal_review_steps s
 	WHERE s.tenant_id = NEW.tenant_id AND s.workflow_step_id = NEW.workflow_step_id
 		AND s.submittal_revision_id = NEW.submittal_revision_id AND s.sealed_at IS NULL
+		AND s.code_letter IS NULL AND s.organisation_id = NEW.owner_org_id
 	FOR SHARE;
 	IF NOT FOUND THEN
 		RAISE EXCEPTION 'the step of this draft has been decided' USING ERRCODE = 'check_violation';

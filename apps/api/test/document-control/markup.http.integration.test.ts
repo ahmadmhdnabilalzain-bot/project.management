@@ -160,6 +160,19 @@ async function ok<T>(response: ReturnType<typeof call>, status = 200): Promise<T
   return answer.json<T>();
 }
 
+/** A change the application could not make: sets up a state of the world. */
+async function asReplica(text: string, values: unknown[]): Promise<void> {
+  const client = await fixture.postgres.adminPool.connect();
+  try {
+    await client.query('begin');
+    await client.query('set local session_replication_role = replica');
+    await client.query(text, values);
+    await client.query('commit');
+  } finally {
+    client.release();
+  }
+}
+
 const read = (who: Person, id: string) =>
   ok<SubmittalDetail>(call(who, 'GET', `/submittals/${id}`));
 
@@ -490,66 +503,85 @@ describe('markup of a review, in real sessions', () => {
     expect((await save('checker', s.layers, drawn)).statusCode).toBe(422);
   });
 
-  it('shows an earlier review step to a later reviewer as soon as its step opens', async () => {
-    const s = await submitted();
-    await decide('checker', s.id, { outcome: 'approved' });
-    await ok(save('resident', s.layers));
-    // Seal the consultant's step while the round goes on, as a chain with two more steps would.
-    const decider = await fixture.postgres.adminPool.connect();
-    try {
-      await decider.query('begin');
-      const { rows } = await decider.query<{ workflow_step_id: string }>(
-        `update submittal_review_steps set code_letter = 'A'
+  it.each([
+    ['A', 0],
+    ['C', 1],
+  ])(
+    'shows an earlier step sealed %s to later reviewers, and after a withdrawal',
+    async (letter, afterWithdrawal) => {
+      const s = await submitted();
+      await decide('checker', s.id, { outcome: 'approved' });
+      await ok(save('resident', s.layers));
+      // Seal the consultant's step while the round goes on, as a chain with two more steps would.
+      const decider = await fixture.postgres.adminPool.connect();
+      try {
+        await decider.query('begin');
+        const { rows } = await decider.query<{ workflow_step_id: string }>(
+          `update submittal_review_steps set code_letter = $2
           where submittal_revision_id = $1 and step_key = 'consultantReview'
           returning workflow_step_id`,
-        [s.revisionId],
-      );
-      await decider.query(
-        `insert into markup_layers (id, tenant_id, project_id, submittal_revision_id,
+          [s.revisionId, letter],
+        );
+        await decider.query(
+          `insert into markup_layers (id, tenant_id, project_id, submittal_revision_id,
            workflow_step_id, author_org_id, author_user_id, attachment_id, canonical_sha256,
            colour_token)
          select id, tenant_id, project_id, submittal_revision_id, workflow_step_id, owner_org_id,
            author_user_id, attachment_id, $2, 'markup-1'
            from markup_drafts where workflow_step_id = $1`,
-        [rows[0]?.workflow_step_id, 'cd'.repeat(32)],
-      );
-      await decider.query('commit');
-    } finally {
-      decider.release();
-    }
-    const pmc = IDS.outsider;
-    const client = IDS.client;
-    for (const org of [pmc, client]) {
+          [rows[0]?.workflow_step_id, 'cd'.repeat(32)],
+        );
+        await decider.query('commit');
+      } finally {
+        decider.release();
+      }
+      // A project manager with a login, which the seeded world lacks.
+      const pmc = IDS.outsider;
       await run(
-        `insert into record_party_grant (tenant_id, project_id, record_type, record_id, org_id,
+        `insert into participants (tenant_id, project_id, organisation_id, party_type, status,
+         access_mode) values ($1, $2, $3, 'pmc', 'active', 'user') on conflict do nothing`,
+        [IDS.tenantA, IDS.projectA1, pmc],
+      );
+      const client = IDS.client;
+      for (const org of [pmc, client]) {
+        await run(
+          `insert into record_party_grant (tenant_id, project_id, record_type, record_id, org_id,
            grant_role, granted_by_org_id)
          values ($1, $2, 'submittal_revision', $3, $4, 'reviewer', $5)`,
-        [IDS.tenantA, IDS.projectA1, s.revisionId, org, IDS.contractor],
-      );
-    }
-    const open = (stepKey: string, stage: number, org: string) =>
-      run(
-        `insert into submittal_review_steps (tenant_id, project_id, submittal_revision_id,
+          [IDS.tenantA, IDS.projectA1, s.revisionId, org, IDS.contractor],
+        );
+      }
+      const open = (stepKey: string, stage: number, org: string) =>
+        run(
+          `insert into submittal_review_steps (tenant_id, project_id, submittal_revision_id,
            workflow_step_id, step_key, stage_index, organisation_id)
          values ($1, $2, $3, gen_random_uuid(), $4, $5, $6)`,
-        [IDS.tenantA, IDS.projectA1, s.revisionId, stepKey, stage, org],
-      );
-    const sees = (org: string) =>
-      fixture.asParty(org, async (tx) => {
-        const found = await tx.execute(
-          sql`select 1 from markup_layers where submittal_revision_id = ${s.revisionId}`,
+          [IDS.tenantA, IDS.projectA1, s.revisionId, stepKey, stage, org],
         );
-        return found.rows.length;
-      });
+      const sees = (org: string) =>
+        fixture.asParty(org, async (tx) => {
+          const found = await tx.execute(
+            sql`select 1 from markup_layers where submittal_revision_id = ${s.revisionId}`,
+          );
+          return found.rows.length;
+        });
 
-    expect([await sees(pmc), await sees(client)]).toEqual([0, 0]);
-    await open('pmcReview', 2, pmc);
-    expect([await sees(pmc), await sees(client)]).toEqual([1, 0]);
-    await open('clientReview', 3, client);
-    expect([await sees(pmc), await sees(client)]).toEqual([1, 1]);
-    // The side that waits for the answer is still told nothing.
-    expect((await layersOf('engineer', s.layers)).data).toEqual([]);
-  });
+      expect([await sees(pmc), await sees(client)]).toEqual([0, 0]);
+      await open('pmcReview', 2, pmc);
+      expect([await sees(pmc), await sees(client)]).toEqual([1, 0]);
+      await open('clientReview', 3, client);
+      expect([await sees(pmc), await sees(client)]).toEqual([1, 1]);
+      // The side that waits for the answer is still told nothing.
+      expect((await layersOf('engineer', s.layers)).data).toEqual([]);
+      expect(await sees(IDS.contractor)).toBe(0);
+
+      // A withdrawal ends the round for the submitter only if a step had sent the submittal back.
+      await asReplica(`update submittal_revisions set state = 'withdrawn' where id = $1`, [
+        s.revisionId,
+      ]);
+      expect(await sees(IDS.contractor)).toBe(afterWithdrawal);
+    },
+  );
 
   it('refuses a mark on a page the file does not have', async () => {
     const s = await submitted();
@@ -560,6 +592,159 @@ describe('markup of a review, in real sessions', () => {
     expect((await save('checker', s.layers, beyond)).statusCode).toBe(422);
     const anchored = { body: WORDS, lang: 'en', anchor: { fileId: s.fileId, page: 3, x: 1, y: 1 } };
     expect((await comment('checker', s.comments, anchored)).statusCode).toBe(422);
+  });
+
+  it('lets a colleague on the step remove a draft whose author has lost the role', async () => {
+    const s = await submitted();
+    await decide('checker', s.id, { outcome: 'approved' });
+    const layer = await ok<{ layerId: string }>(save('colleague', s.layers));
+    const asks = { body: WORDS, lang: 'en', requiresAction: true };
+    const written = await ok<ReviewComment>(comment('colleague', s.comments, asks), 201);
+    await run(
+      `delete from project_member_roles r using project_members m
+        where r.project_member_id = m.id and m.user_id = $1`,
+      [users.get('colleague')],
+    );
+    expect((await decision('resident', s.id, { outcome: 'approved' })).statusCode).toBe(422);
+
+    const path = `${s.comments}/${written.commentId}`;
+    const words = { body: { body: 'Changed.' }, version: 1 };
+    expect((await call('resident', 'PATCH', path, words)).statusCode).toBe(403);
+    expect((await call('checker', 'DELETE', path, { version: 1 })).statusCode).toBe(403);
+    await ok(call('resident', 'DELETE', path, { version: 1 }));
+    const drawn = `${s.layers}/${layer.layerId}`;
+    expect((await call('checker', 'DELETE', drawn, { version: 1 })).statusCode).toBe(403);
+    expect((await call('resident', 'DELETE', drawn, { version: 2 })).statusCode).toBe(409);
+    await ok(call('resident', 'DELETE', drawn, { version: 1 }));
+
+    const { rows } = await run(
+      `select action from audit_event where record_id = $1 and actor_id = $2
+        and action like '%.delete' order by action`,
+      [s.revisionId, users.get('resident')],
+    );
+    expect(rows).toEqual([{ action: 'markup_layer.delete' }, { action: 'review_comment.delete' }]);
+    await decide('resident', s.id, { outcome: 'approved' });
+    // Seated again for the tests that follow.
+    await run(
+      `insert into project_member_roles (tenant_id, project_member_id, role_key, abac_conditions)
+       select tenant_id, id, 'resident_engineer', '{"disciplines": "all", "locations": "all"}'
+         from project_members where user_id = $1`,
+      [users.get('colleague')],
+    );
+  });
+
+  it('keeps no character that would not print as it was typed', async () => {
+    const s = await submitted();
+    for (const bad of ['a\u0000b', 'a\ud800b', 'a\u202eb']) {
+      expect((await comment('checker', s.comments, { body: bad, lang: 'en' })).statusCode).toBe(
+        400,
+      );
+      const drawn = { schema: 1, annotations: [{ ...cloud.annotations[1], text: bad }] };
+      expect((await save('checker', s.layers, drawn as MarkupDocument)).statusCode).toBe(400);
+    }
+    const arabic = '\u2067مسافة\u2069 a\u200db';
+    const kept = await ok<ReviewComment>(
+      comment('checker', s.comments, { body: arabic, lang: 'ar' }),
+      201,
+    );
+    expect(kept.body).toBe(arabic);
+  });
+
+  it('makes a save that meets a decision wait for it, and then refuses it', async () => {
+    const s = await submitted();
+    const decider = await fixture.postgres.adminPool.connect();
+    try {
+      await decider.query('begin');
+      await decider.query(
+        `update submittal_review_steps set code_letter = 'A'
+          where submittal_revision_id = $1 and step_key = 'contractorCheck'`,
+        [s.revisionId],
+      );
+      let answered = false;
+      const pending = save('checker', s.layers).then((answer) => {
+        answered = true;
+        return answer;
+      });
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      expect(answered).toBe(false);
+      await decider.query('commit');
+      expect((await pending).statusCode).toBe(403);
+    } finally {
+      decider.release();
+    }
+    expect(await count('markup_drafts', s.revisionId)).toBe(0);
+  });
+
+  it('refuses in the database a draft of another file or for another company', async () => {
+    const [one, other] = [await submitted(), await submitted()];
+    const insert = (fileId: string, org: string) =>
+      run(
+        `insert into markup_drafts (id, tenant_id, project_id, submittal_revision_id,
+           workflow_step_id, owner_org_id, author_user_id, attachment_id, document)
+         select gen_random_uuid(), tenant_id, project_id, submittal_revision_id, workflow_step_id,
+           $3, $4, $2, '{"schema":1,"annotations":[]}'
+           from submittal_review_steps where submittal_revision_id = $1`,
+        [one.revisionId, fileId, org, users.get('checker')],
+      );
+    await expect(insert(other.fileId, IDS.contractor)).rejects.toThrow(/file of its own revision/);
+    await expect(insert(one.fileId, IDS.consultant)).rejects.toThrow(/has been decided/);
+  });
+
+  it('holds the cap of comments when two arrive at once', async () => {
+    const s = await submitted();
+    await ok(comment('checker', s.comments), 201);
+    await run(
+      `insert into review_comment_drafts (id, tenant_id, project_id, submittal_revision_id,
+         workflow_step_id, owner_org_id, author_user_id, body, lang)
+       select gen_random_uuid(), tenant_id, project_id, submittal_revision_id, workflow_step_id,
+         owner_org_id, author_user_id, body, lang
+         from review_comment_drafts, generate_series(1, 198) where submittal_revision_id = $1`,
+      [s.revisionId],
+    );
+    const answers = await Promise.all([
+      comment('checker', s.comments),
+      comment('checker', s.comments),
+    ]);
+    expect(answers.map((answer) => answer.statusCode).sort()).toEqual([201, 422]);
+  });
+
+  it('checks the words of a changed comment, and the reader before a replay', async () => {
+    const s = await submitted();
+    const key = randomUUID();
+    const body = { body: WORDS, lang: 'en' };
+    const written = await ok<ReviewComment>(
+      call('checker', 'POST', s.comments, { body, key }),
+      201,
+    );
+    const priced = { body: { body: 'This costs AED 500,000 more.' }, version: 1 };
+    const path = `${s.comments}/${written.commentId}`;
+    expect((await call('checker', 'PATCH', path, priced)).statusCode).toBe(422);
+
+    await asReplica(`update submittal_revisions set state = 'discarded' where id = $1`, [
+      s.revisionId,
+    ]);
+    expect((await call('checker', 'POST', s.comments, { body, key })).statusCode).toBe(404);
+  });
+
+  it('keeps the draft of a cancelled step unwritable after the submittal is sent again', async () => {
+    const s = await submitted();
+    await ok(save('checker', s.layers));
+    const written = await ok<ReviewComment>(comment('checker', s.comments), 201);
+    await ok(
+      call('engineer', 'POST', `/submittals/${s.id}/recall`, {
+        body: { reason: 'Wrong sheet attached.' },
+        version: (await read('engineer', s.id)).rowVersion,
+      }),
+    );
+    await ok(
+      call('engineer', 'POST', `/submittals/${s.id}/submit`, {
+        version: (await read('engineer', s.id)).rowVersion,
+      }),
+    );
+    expect((await layersOf('checker', s.layers)).data).toMatchObject([{ rowVersion: null }]);
+    expect((await commentsOf('checker', s.comments)).data).toMatchObject([{ rowVersion: null }]);
+    const path = `${s.comments}/${written.commentId}`;
+    expect((await call('checker', 'DELETE', path, { version: 1 })).statusCode).toBe(403);
   });
 
   it('cannot be drawn on a file of another submittal', async () => {

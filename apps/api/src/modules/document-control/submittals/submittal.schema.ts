@@ -89,6 +89,11 @@ export const submittals = pgTable(
     kind: text('kind').notNull(),
     /** The person on the submitting side who answers comment actions. */
     handlerUserId: uuid('handler_user_id').notNull(),
+    /**
+     * The last withdrawal. A revision made before it reads as withdrawn, so a company that holds
+     * only an older one is told too; a later revision shows its own state to whoever is given it.
+     */
+    withdrawnAt: timestamp('withdrawn_at', { withTimezone: true }),
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
   },
   (table) => [

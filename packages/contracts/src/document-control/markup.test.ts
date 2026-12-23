@@ -98,3 +98,19 @@ describe('markup document', () => {
     expect(annotationsBeyondPage(parsed, 3)).toEqual([2]);
   });
 });
+
+describe('the words of a mark', () => {
+  const drawn = (text: string) =>
+    markupDocumentSchema.safeParse({
+      schema: 1,
+      annotations: [{ page: 1, kind: 'text', geometry: { rect: [1, 1, 10, 10] }, text }],
+    });
+
+  it.each(['a\u0000b', 'a\ud800b', 'a\u202eb', 'a\u202db', '\u200b'])('refuses %j', (text) => {
+    expect(drawn(text).success).toBe(false);
+  });
+
+  it('keeps the joiners and isolates of Arabic', () => {
+    expect(drawn('\u2067مسافة\u2069 a\u200db').success).toBe(true);
+  });
+});

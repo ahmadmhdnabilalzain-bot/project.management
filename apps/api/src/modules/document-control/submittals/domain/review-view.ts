@@ -58,8 +58,6 @@ export const ENDED_STATES: ReadonlySet<SubmittalState> = new Set([
   'approved_with_comments',
   'returned',
   'rejected',
-  // Only a round that had ended can be withdrawn.
-  'withdrawn',
 ]);
 
 export const isSubmittalOutcome = (value: string | null): value is SubmittalOutcome =>
@@ -76,13 +74,13 @@ type RoundStep = PlacedStep & Pick<ReviewStepRecord, 'status'>;
 export function mayReadResult(
   step: PlacedStep,
   orgId: string,
-  state: SubmittalState,
+  ended: boolean,
   round: readonly RoundStep[],
 ): boolean {
   if (step.organisationId === orgId) return true;
   if (INTERNAL_STEP_KEYS.has(step.stepKey)) return false;
   return (
-    ENDED_STATES.has(state) ||
+    ended ||
     round.some(
       (own) =>
         own.organisationId === orgId &&
@@ -91,6 +89,15 @@ export function mayReadResult(
         (own.status === 'open' || own.status === 'decided'),
     )
   );
+}
+
+/** A withdrawn round had ended only if a step had sent it back: it may be withdrawn mid-review. */
+export function hasEnded(
+  state: SubmittalState,
+  steps: readonly Pick<ReviewStepRecord, 'outcome'>[],
+): boolean {
+  if (state !== 'withdrawn') return ENDED_STATES.has(state);
+  return steps.some(({ outcome }) => outcome === 'revise_and_resubmit' || outcome === 'rejected');
 }
 
 function choicesOf(
@@ -123,8 +130,9 @@ export function reviewStepsFor(
   viewer: ReviewViewer,
   round: ReviewRound,
 ): (SubmittalReviewStep & { readonly comment: string | null })[] {
+  const ended = hasEnded(round.state, steps);
   return steps.map((step) => {
-    const readable = mayReadResult(step, viewer.orgId, round.state, steps);
+    const readable = mayReadResult(step, viewer.orgId, ended, steps);
     const outcome = readable && isSubmittalOutcome(step.outcome) ? step.outcome : null;
     return {
       stepId: step.stepId,

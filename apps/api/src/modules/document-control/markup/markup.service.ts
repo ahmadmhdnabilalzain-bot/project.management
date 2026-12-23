@@ -30,7 +30,7 @@ import type { SubmittalReviewRepository } from '../submittals/submittal-review.r
 import { notFound } from '../submittals/submittal.errors.js';
 import type { SubmittalAccess, SubmittalCaller } from '../submittals/submittal.model.js';
 import { SUBMITTAL_REVISION_RECORD_TYPE } from '../submittals/submittal.schema.js';
-import { mayReadResult } from '../submittals/domain/review-view.js';
+import { hasEnded, mayReadResult } from '../submittals/domain/review-view.js';
 import { colourOf } from './domain/colour.js';
 import { summariseDrafts } from './draft-summary.js';
 import { writableStep } from './domain/writable-step.js';
@@ -70,7 +70,12 @@ export interface MarkupDependencies {
   readonly clock: Clock;
 }
 
-const toLayer = (layer: StoredLayer, caller: SubmittalCaller): MarkupLayer => ({
+/** A draft of a cancelled step stays where it is: it carries no version, as nothing can change it. */
+const toLayer = (
+  layer: StoredLayer,
+  caller: SubmittalCaller,
+  openStepIds?: ReadonlySet<string>,
+): MarkupLayer => ({
   layerId: layer.layerId,
   stepId: layer.stepId,
   stepKey: layer.stepKey,
@@ -79,20 +84,37 @@ const toLayer = (layer: StoredLayer, caller: SubmittalCaller): MarkupLayer => ({
   organisationId: layer.organisationId,
   organisationName: layer.organisationName,
   colour: (layer.colourToken as MarkupLayer['colour'] | null) ?? colourOf(layer.authorUserId),
-  rowVersion: layer.rowVersion,
+  rowVersion: openStepIds?.has(layer.stepId) === false ? null : layer.rowVersion,
   savedAt: layer.savedAt.toISOString(),
   document: layer.document,
 });
 
-const toComment = (comment: StoredComment, caller: SubmittalCaller): ReviewComment => {
+const toComment = (
+  comment: StoredComment,
+  caller: SubmittalCaller,
+  openStepIds?: ReadonlySet<string>,
+): ReviewComment => {
   const { authorUserId, createdAt, lang, stageIndex: _stage, ...shown } = comment;
   return {
     ...shown,
+    rowVersion: openStepIds?.has(shown.stepId) === false ? null : shown.rowVersion,
     lang: lang as ReviewComment['lang'],
     mine: authorUserId === caller.userId,
     createdAt: createdAt.toISOString(),
   };
 };
+
+/** A draft of a step that was cancelled stays as it was; a stale version is read again. */
+function assertCurrent(
+  draft: { readonly workflowStepId: string; readonly rowVersion: number },
+  stepId: string,
+  expectedRowVersion: number,
+): void {
+  if (draft.workflowStepId !== stepId) throw notTheReviewer();
+  if (draft.rowVersion !== expectedRowVersion) {
+    throw new StaleVersionError(expectedRowVersion, draft.rowVersion);
+  }
+}
 
 /** Markup layers and review comments of a revision (docs/design/markup-and-stamps.md §2). */
 export class MarkupService {
@@ -103,7 +125,7 @@ export class MarkupService {
     return this.inScope(request, async (tx) => {
       const revision = await this.visible(tx, request);
       const canvasFileId = (await this.canvasOf(tx, revision, fileId))?.id ?? null;
-      const { step, released } = await this.roundFor(tx, request, revision);
+      const { step, released, openStepIds } = await this.roundFor(tx, request, revision);
       const layers = await this.dependencies.repository.layers(tx, fileId);
       const own = layers.find(
         (layer) =>
@@ -117,7 +139,7 @@ export class MarkupService {
         editable: step !== undefined && canvasFileId !== null,
         myDraftLayerId: own?.layerId ?? null,
         stepDrafts: step === undefined ? null : await summariseDrafts(tx, step.stepId),
-        data: layers.filter(released).map((layer) => toLayer(layer, caller)),
+        data: layers.filter(released).map((layer) => toLayer(layer, caller, openStepIds)),
       };
     });
   }
@@ -131,7 +153,7 @@ export class MarkupService {
     const { caller, projectId } = request;
     const { repository, clock, moneyGuard } = this.dependencies;
     return this.inScope(request, async (tx) => {
-      const revision = await this.visible(tx, request);
+      const revision = await this.heldRevision(tx, request);
       const step = await this.holdWritableStep(tx, request, revision);
       await this.assertPlaceable(
         tx,
@@ -192,12 +214,14 @@ export class MarkupService {
   async comments(request: MarkupRequest): Promise<ReviewCommentsResponse> {
     return this.inScope(request, async (tx) => {
       const revision = await this.visible(tx, request);
-      const { step, released } = await this.roundFor(tx, request, revision);
+      const { step, released, openStepIds } = await this.roundFor(tx, request, revision);
       const comments = await this.dependencies.repository.comments(tx, revision.id);
       return {
         editable: step !== undefined,
         stepDrafts: step === undefined ? null : await summariseDrafts(tx, step.stepId),
-        data: comments.filter(released).map((comment) => toComment(comment, request.caller)),
+        data: comments
+          .filter(released)
+          .map((comment) => toComment(comment, request.caller, openStepIds)),
       };
     });
   }
@@ -243,7 +267,7 @@ export class MarkupService {
   ): Promise<ReviewComment> {
     const { caller, projectId } = request;
     const { repository, clock, moneyGuard } = this.dependencies;
-    const revision = await this.visible(tx, request);
+    const revision = await this.heldRevision(tx, request);
     const step = await this.holdWritableStep(tx, request, revision);
     moneyGuard.checkAll({ body: input.body });
     const anchor = input.anchor ?? null;
@@ -279,7 +303,9 @@ export class MarkupService {
     const { caller } = request;
     const { repository, moneyGuard } = this.dependencies;
     return this.inScope(request, async (tx) => {
-      const { revision, draft } = await this.ownDraft(tx, request, commentId, expectedRowVersion);
+      const { revision, draft } = await this.stepDraft(tx, request, commentId, expectedRowVersion);
+      // The words stay with their author; a colleague may only remove the draft.
+      if (draft.authorUserId !== caller.userId) throw othersComment();
       moneyGuard.checkAll({ body: input.body });
       const { anchor, body, lang, requiresAction } = input;
       if (anchor != null) {
@@ -297,35 +323,57 @@ export class MarkupService {
     });
   }
 
+  /** Anybody who can write on the step may remove a colleague's draft: nobody else may be able to. */
   async deleteComment(
     request: MarkupRequest,
     commentId: string,
     expectedRowVersion: number,
   ): Promise<{ commentId: string }> {
     return this.inScope(request, async (tx) => {
-      const { revision, draft } = await this.ownDraft(tx, request, commentId, expectedRowVersion);
+      const { revision, draft } = await this.stepDraft(tx, request, commentId, expectedRowVersion);
       await this.dependencies.repository.deleteDraftComment(tx, draft.id);
-      await this.record(tx, request.caller, 'review_comment.delete', revision, { commentId });
+      await this.record(tx, request.caller, 'review_comment.delete', revision, {
+        commentId,
+        authorUserId: draft.authorUserId,
+      });
       return { commentId };
     });
   }
 
-  private async ownDraft(
+  async deleteLayer(
+    request: MarkupRequest,
+    fileId: string,
+    layerId: string,
+    expectedRowVersion: number,
+  ): Promise<{ layerId: string }> {
+    const { repository } = this.dependencies;
+    return this.inScope(request, async (tx) => {
+      const revision = await this.heldRevision(tx, request);
+      const step = await this.holdWritableStep(tx, request, revision);
+      const draft = await repository.draftLayerById(tx, fileId, layerId);
+      if (draft?.submittalRevisionId !== revision.id) throw notFound();
+      assertCurrent(draft, step.stepId, expectedRowVersion);
+      await repository.deleteDraftLayer(tx, layerId);
+      await this.record(tx, request.caller, 'markup_layer.delete', revision, {
+        layerId,
+        authorUserId: draft.authorUserId,
+      });
+      return { layerId };
+    });
+  }
+
+  /** A draft comment of the open step, held for the caller's change. */
+  private async stepDraft(
     tx: TenantTransaction,
     request: MarkupRequest,
     commentId: string,
     expectedRowVersion: number,
   ): Promise<{ revision: MarkedRevision; draft: DraftCommentRow }> {
-    const revision = await this.visible(tx, request);
+    const revision = await this.heldRevision(tx, request);
     const step = await this.holdWritableStep(tx, request, revision);
     const draft = await this.dependencies.repository.draftComment(tx, revision.id, commentId);
     if (draft === undefined) throw notFound();
-    if (draft.authorUserId !== request.caller.userId) throw othersComment();
-    // A draft of a step that was cancelled stays as it was.
-    if (draft.workflowStepId !== step.stepId) throw notTheReviewer();
-    if (draft.rowVersion !== expectedRowVersion) {
-      throw new StaleVersionError(expectedRowVersion, draft.rowVersion);
-    }
+    assertCurrent(draft, step.stepId, expectedRowVersion);
     return { revision, draft };
   }
 
@@ -355,6 +403,15 @@ export class MarkupService {
       throw notFound();
     }
     return revision;
+  }
+
+  /** The revision a write is about, read once the submittal cannot move under it. */
+  private async heldRevision(
+    tx: TenantTransaction,
+    request: MarkupRequest,
+  ): Promise<MarkedRevision> {
+    await this.dependencies.repository.holdRecord(tx, request.submittalId);
+    return this.visible(tx, request);
   }
 
   /** The canonical copy of a file of the revision, or null when there is none to draw on. */
@@ -397,9 +454,13 @@ export class MarkupService {
       orgId: caller.orgId,
       may: (permission) => access.mayDecide({ ...revision, id: revision.submittalId }, permission),
     });
+    const ended = hasEnded(revision.state, round);
     const released = (row: StoredLayer | StoredComment) =>
-      mayReadResult(row, caller.orgId, revision.state, round);
-    return { step, released };
+      mayReadResult(row, caller.orgId, ended, round);
+    const openStepIds = new Set(
+      round.filter(({ status }) => status === 'open').map(({ stepId }) => stepId),
+    );
+    return { step, released, openStepIds };
   }
 
   private async holdWritableStep(

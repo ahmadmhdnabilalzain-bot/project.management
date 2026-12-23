@@ -19,27 +19,27 @@ describe('who is told the result of a step', () => {
   ];
 
   it.each(['open', 'decided'] as const)('tells a later reviewer whose step is %s', (status) => {
-    expect(mayReadResult(consultant, 'pmc', 'in_review', round(status))).toBe(true);
+    expect(mayReadResult(consultant, 'pmc', false, round(status))).toBe(true);
   });
 
   it.each(['pending', 'cancelled'] as const)('tells nothing while that step is %s', (status) => {
-    expect(mayReadResult(consultant, 'pmc', 'in_review', round(status))).toBe(false);
+    expect(mayReadResult(consultant, 'pmc', false, round(status))).toBe(false);
   });
 
   it('tells no earlier reviewer what a later one found', () => {
     const open = [...round('decided'), { ...client, status: 'open' as const }];
-    expect(mayReadResult(pmc, 'consultant', 'in_review', open)).toBe(false);
-    expect(mayReadResult(pmc, 'client', 'in_review', open)).toBe(true);
-    expect(mayReadResult(consultant, 'client', 'in_review', open)).toBe(true);
+    expect(mayReadResult(pmc, 'consultant', false, open)).toBe(false);
+    expect(mayReadResult(pmc, 'client', false, open)).toBe(true);
+    expect(mayReadResult(consultant, 'client', false, open)).toBe(true);
   });
 
   it('tells the submitter only when the round has ended', () => {
-    expect(mayReadResult(consultant, 'contractor', 'in_review', round('open'))).toBe(false);
-    expect(mayReadResult(consultant, 'contractor', 'returned', round('decided'))).toBe(true);
+    expect(mayReadResult(consultant, 'contractor', false, round('open'))).toBe(false);
+    expect(mayReadResult(consultant, 'contractor', true, round('decided'))).toBe(true);
   });
 
   it("never tells anybody else the contractor's internal check", () => {
-    expect(mayReadResult(check, 'pmc', 'approved', round('decided'))).toBe(false);
-    expect(mayReadResult(check, 'contractor', 'in_review', round('open'))).toBe(true);
+    expect(mayReadResult(check, 'pmc', true, round('decided'))).toBe(false);
+    expect(mayReadResult(check, 'contractor', false, round('open'))).toBe(true);
   });
 });

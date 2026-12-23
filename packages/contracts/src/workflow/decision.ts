@@ -6,31 +6,16 @@ import {
   WORKFLOW_STEP_OUTCOMES,
   WORKFLOW_STEP_STATUSES,
 } from './vocabulary.js';
+import { visibleTextSchema } from '../visible-text.js';
 import { decisionSignatureSchema } from '../signatures/decision-signature.js';
 
 export const DECISION_COMMENT_MAX_LENGTH = 4000;
 
-/** What shows nothing on a screen or a printed sheet. */
-const INVISIBLE = /[\p{Default_Ignorable_Code_Point}\p{White_Space}\p{Cc}\p{Cf}\u2800]/gu;
-
 /**
- * What cannot be kept: half a surrogate pair, a direction override (it makes a sentence read
- * differently from what is stored) and control characters other than line break and tab. The
- * marks, joiners and isolates that Arabic needs stay.
+ * The reason a person writes with a decision, in the one form that is stored and hashed. The stored
+ * row can never be corrected, so something must show.
  */
-const REFUSED = /[\p{Surrogate}\u202D\u202E]|(?![\n\t])\p{Cc}/u;
-
-/**
- * The reason a person writes with a decision, in the one form that is stored and hashed: line
- * breaks as `\n`, NFC, trimmed. The stored row can never be corrected, so something must show.
- */
-export const decisionCommentSchema = z
-  .string()
-  .overwrite((value) => value.replace(/\r\n?/g, '\n').normalize('NFC').trim())
-  .min(1)
-  .max(DECISION_COMMENT_MAX_LENGTH)
-  .refine((value) => !REFUSED.test(value), 'A control or direction character is not allowed.')
-  .refine((value) => value.replace(INVISIBLE, '') !== '', 'The comment shows no text.');
+export const decisionCommentSchema = visibleTextSchema(DECISION_COMMENT_MAX_LENGTH);
 
 /** The outcomes that may not be recorded without a comment. */
 export const COMMENT_REQUIRED_OUTCOMES: readonly (typeof WORKFLOW_DECISION_OUTCOMES)[number][] = [

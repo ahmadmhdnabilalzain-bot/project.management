@@ -1,3 +1,4 @@
+import { DEFAULT_SUBMITTAL_OUTCOME_CODES } from '@pm/contracts';
 import { COMMENT_LANGUAGES, MARKUP_COLOURS, MARKUP_LIMITS, MARKUP_UNIT } from '@pm/contracts';
 import { type SQL, sql } from 'drizzle-orm';
 import {
@@ -34,6 +35,12 @@ import {
   submittalReviewSteps,
   submittalRevisions,
 } from '../submittals/submittal.schema.js';
+
+/** The letters of a step that sent the submittal back, as `hasEnded` reads their outcomes. */
+const SENT_BACK_CODES = [
+  DEFAULT_SUBMITTAL_OUTCOME_CODES.revise_and_resubmit,
+  DEFAULT_SUBMITTAL_OUTCOME_CODES.rejected,
+];
 
 /**
  * Markup and review comments (docs/design/markup-and-stamps.md). A draft is private to the company
@@ -156,7 +163,12 @@ function sealedPolicies(
       where ${submittalReviewSteps.tenantId} = ${table.tenantId}
         and ${submittalReviewSteps.workflowStepId} = ${table.workflowStepId}
         and ${submittalReviewSteps.stepKey} not in (${quoted(INTERNAL_STEP_KEYS)})
-        and case when ${submittalRevisions.state} in (${quoted(ENDED_STATES)}) then true else exists (
+        and case when (case when ${submittalRevisions.state} = 'withdrawn' then exists (
+          select 1 from "submittal_review_steps" "back"
+          where "back"."tenant_id" = ${submittalReviewSteps.tenantId}
+            and "back"."submittal_revision_id" = ${submittalReviewSteps.submittalRevisionId}
+            and "back"."code_letter" in (${quoted(SENT_BACK_CODES)})
+        ) else ${submittalRevisions.state} in (${quoted(ENDED_STATES)}) end) then true else exists (
           select 1 from "submittal_review_steps" "later"
           where "later"."tenant_id" = ${submittalReviewSteps.tenantId}
             and "later"."submittal_revision_id" = ${submittalReviewSteps.submittalRevisionId}

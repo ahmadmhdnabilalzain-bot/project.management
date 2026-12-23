@@ -3,6 +3,7 @@ import {
   createReviewCommentRequestSchema,
   createReviewCommentRoute,
   type CreateReviewCommentRequest,
+  deleteMarkupLayerRoute,
   deleteReviewCommentRoute,
   listMarkupLayersRoute,
   listReviewCommentsRoute,
@@ -105,6 +106,25 @@ export class MarkupController {
     );
     reply.header('etag', formatRowVersionEtag(layer.rowVersion ?? 1));
     return layer;
+  }
+
+  @Route(deleteMarkupLayerRoute)
+  @view()
+  async removeLayer(
+    @Req() request: FastifyRequest,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('submittalId', idPipe) submittalId: string,
+    @Param('revisionNo', revisionPipe) revisionNo: number,
+    @Param('fileId', idPipe) fileId: string,
+    @Param('layerId', idPipe) layerId: string,
+    @Headers('if-match') ifMatch: string | undefined,
+  ): Promise<{ layerId: string }> {
+    return this.markup.deleteLayer(
+      requestOf(request, projectId, submittalId, revisionNo),
+      fileId,
+      layerId,
+      parseIfMatch(ifMatch),
+    );
   }
 
   @Route(listReviewCommentsRoute)

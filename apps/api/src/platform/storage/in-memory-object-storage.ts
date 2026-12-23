@@ -65,6 +65,19 @@ export class InMemoryObjectStorage extends ObjectStorage {
     return found === undefined ? undefined : Uint8Array.from(found.body);
   }
 
+  async *readStream(key: string): AsyncIterable<Uint8Array> {
+    const found = this.objects.get(key);
+    if (found === undefined) {
+      throw new ObjectStorageError('readStream', {
+        cause: new Error('The object does not exist.'),
+      });
+    }
+    const piece = 64 * 1024;
+    for (let start = 0; start < found.body.length; start += piece) {
+      yield await Promise.resolve(found.body.subarray(start, start + piece));
+    }
+  }
+
   presignPut(input: PresignPutInput): Promise<PresignedRequest> {
     return Promise.resolve({
       url: `https://storage.test/${input.key}?X-Amz-Signature=fake`,

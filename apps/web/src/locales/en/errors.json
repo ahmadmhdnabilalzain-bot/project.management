@@ -53,6 +53,7 @@
     "MODULE_DISABLED": "This part of the product is not switched on here.",
     "UPLOAD_INCOMPLETE": "The file has not finished uploading.",
     "UPLOAD_CONTENT_MISMATCH": "The file does not match what was declared, so it was rejected.",
+    "ATTACHMENT_ENCRYPTED": "The file is protected with a password, so it could not be checked and was refused. Remove the password and upload it again.",
     "ATTACHMENT_STATE_CHANGED": "The file changed meanwhile. Reload and try again.",
     "ATTACHMENT_RECORD_CLOSED": "This record no longer takes files. Reload to see its current state.",
     "REVISION_IN_USE": "The drawing already has a revision in progress. Finish or withdraw it first.",

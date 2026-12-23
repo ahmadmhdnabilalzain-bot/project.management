@@ -141,6 +141,18 @@ export class MarkupRepository {
   }
 
   /**
+   * Holds the submittal against a recall, a withdrawal or a decision until the caller commits.
+   * Every write takes it first, the engine's order: the record, then anything of its own.
+   */
+  async holdRecord(tx: TenantTransaction, submittalId: string): Promise<void> {
+    await tx
+      .select({ id: submittals.id })
+      .from(submittals)
+      .where(eq(submittals.id, submittalId))
+      .for('share');
+  }
+
+  /**
    * Holds the step against its decision until the caller commits. False when it has been decided:
    * the decision wrote this row, so the lock waited for it.
    */
@@ -190,6 +202,24 @@ export class MarkupRepository {
     changes: { document: MarkupDocument; updatedAt: Date },
   ): Promise<void> {
     await tx.update(markupDrafts).set(changes).where(eq(markupDrafts.id, id));
+  }
+
+  /** A draft layer of the file, anybody's of the company: row security gives no other. */
+  async draftLayerById(
+    tx: TenantTransaction,
+    attachmentId: string,
+    layerId: string,
+  ): Promise<DraftLayerRow | undefined> {
+    const [row] = await tx
+      .select()
+      .from(markupDrafts)
+      .where(and(eq(markupDrafts.id, layerId), eq(markupDrafts.attachmentId, attachmentId)))
+      .for('update');
+    return row;
+  }
+
+  async deleteDraftLayer(tx: TenantTransaction, id: string): Promise<void> {
+    await tx.delete(markupDrafts).where(eq(markupDrafts.id, id));
   }
 
   /** The sealed layers of a file the caller may see, then its own company's drafts. */
@@ -356,7 +386,11 @@ export class MarkupRepository {
     return row;
   }
 
+  /** Counts under a lock of the pair, so that two requests at once cannot both pass the cap. */
   async countDraftComments(tx: TenantTransaction, userId: string, stepId: string): Promise<number> {
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${`${stepId}:${userId}`}, 0))`,
+    );
     const [row] = await tx
       .select({ count: sql<number>`count(*)::int` })
       .from(reviewCommentDrafts)

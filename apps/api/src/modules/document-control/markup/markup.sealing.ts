@@ -38,7 +38,7 @@ export class MarkupSealing {
       .where(eq(submittalReviewSteps.workflowStepId, stepId))
       .for('update');
     // Decided already, or not a step of a submittal: the engine answers.
-    if (step === undefined || step.sealedAt !== null) return;
+    if (step?.sealedAt !== null) return;
     const now = await summariseDrafts(tx, stepId);
     const unchanged =
       seen === undefined
