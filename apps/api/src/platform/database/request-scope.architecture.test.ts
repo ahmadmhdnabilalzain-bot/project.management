@@ -135,6 +135,9 @@ const WITH_SCOPE_CALLERS = [
   'modules/progress/baseline/import.controller.ts',
   'modules/progress/baseline/import.files.ts',
   'modules/progress/plan.resource.ts',
+  // Location names: tenant and project of the route, after the route's permission or, at set-up,
+  // the check that the caller's company sees the project. No party, so nothing owned is read.
+  'modules/project-structure/location-list.ts',
   'modules/progress/progress-read.service.ts',
   'modules/progress/progress.scope-loader.ts',
   'modules/progress/weight-set.controller.ts',

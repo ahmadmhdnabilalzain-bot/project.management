@@ -61,7 +61,9 @@ import { SubmittalController } from './submittals/submittal.controller.js';
 import { SubmittalRepository } from './submittals/submittal.repository.js';
 import { submittalRegistration } from './submittals/submittal.registration.js';
 import { SubmittalWorkflow } from './submittals/submittal.workflow.js';
+import { LocationController } from './submittals/location.controller.js';
 import { WorkPackageChoices } from './submittals/work-package-choices.js';
+import { ProjectStructureModule } from '../project-structure/project-structure.module.js';
 import { WorkPackageController } from './submittals/work-package.controller.js';
 
 const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
@@ -72,14 +74,23 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
  * So far: the drawing register, and submittals with their review, recall and later revisions.
  */
 @Module({
-  imports: [AttachmentsModule, IdempotencyModule, MoneyGuardModule, SigningModule, WorkflowModule],
+  imports: [
+    AttachmentsModule,
+    IdempotencyModule,
+    MoneyGuardModule,
+    ProjectStructureModule,
+    SigningModule,
+    WorkflowModule,
+  ],
   controllers: [
     CloseoutController,
     DrawingController,
+    LocationController,
     MarkupController,
     SubcontractorSendController,
     SubmittalController,
     WorkPackageController,
+  ],
   ],
   providers: [
     { provide: DRAWING_APPROVAL, useValue: approvedSubmittalBehind },
