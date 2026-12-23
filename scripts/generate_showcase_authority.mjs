@@ -144,7 +144,7 @@ approval('apv-031', 'roads', 'permit', null, 'Road closure for the chiller deliv
 approval('apv-032', 'structure', 'construction', 'dxb_foundation_inspection', 'Foundation inspection and piling completion', 'فحص الأساسات وإتمام الخوازيق', 'auth-building-control', GC, 'obtained', { submitted: -295, decided: -293, needs: ['apv-022'] });
 approval('apv-033', 'structure', 'construction', 'dxb_shoring_inspection', 'Shoring inspections at each excavation level', 'فحوص سند الحفر في كل منسوب', 'auth-building-control', GC, 'obtained', { submitted: -340, decided: -298, needs: ['apv-022'] });
 approval('apv-034', 'building', 'construction', 'fed_rebar_conformity_record', 'Reinforcement steel conformity records', 'سجلات مطابقة حديد التسليح', 'auth-conformity', GC, 'obtained', { submitted: -60, decided: -52, until: 130 });
-approval('apv-035', 'civil_defence', 'construction', null, 'Civil defence first-fix inspection, fire alarm and smoke control', 'فحص الدفاع المدني للتمديدات الأولى لإنذار الحريق والتحكم بالدخان', 'auth-civil-defence', MEP, 'returned', { submitted: -9, decided: -3, needed: 6, needs: ['apv-006'], drawings: ['MEP-HV-220'], comments: [comment('The fire alarm panel is not at the location shown on the approved fire alarm layout.', 'لوحة إنذار الحريق ليست في الموقع المبيَّن على مخطط الإنذار المعتمد.', MEP, 6), comment('Smoke damper access panels are missing in the L7 corridor services zone.', 'فتحات الوصول إلى مخمدات الدخان مفقودة في ممر الخدمات بالطابق السابع.', MEP, 8), comment('Fire stopping is missing at two riser penetrations on L8.', 'مانع انتشار الحريق مفقود عند فتحتين في المناور بالطابق الثامن.', GC, 10)] });
+approval('apv-035', 'civil_defence', 'construction', null, 'Civil defence first-fix inspection, fire alarm and smoke control', 'فحص الدفاع المدني للتمديدات الأولى لإنذار الحريق والتحكم بالدخان', 'auth-civil-defence', MEP, 'returned', { submitted: -9, decided: -1, needed: 6, needs: ['apv-006'], drawings: ['MEP-HV-220'], comments: [comment('The fire alarm panel is not at the location shown on the approved fire alarm layout.', 'لوحة إنذار الحريق ليست في الموقع المبيَّن على مخطط الإنذار المعتمد.', MEP, 6), comment('Smoke damper access panels are missing in the L7 corridor services zone.', 'فتحات الوصول إلى مخمدات الدخان مفقودة في ممر الخدمات بالطابق السابع.', MEP, 8), comment('Fire stopping is missing at two riser penetrations on L8.', 'مانع انتشار الحريق مفقود عند فتحتين في المناور بالطابق الثامن.', GC, 10)] });
 approval('apv-036', 'power_water', 'construction', 'fed_permanent_connection', 'Permanent water and electricity connection application', 'طلب التوصيل الدائم للكهرباء والمياه', 'auth-power-water', MEP, 'submitted', { submitted: -21, needed: 120, aed: 98000, payer: DEV, fee: 'due', needs: ['apv-007'] });
 approval('apv-037', 'drainage', 'construction', null, 'Drainage connection to the public sewer', 'ربط الصرف بالشبكة العامة', 'auth-drainage', MEP, 'submitted', { submitted: -14, needed: 150, aed: 11000, needs: ['apv-011'], drawings: [] });
 
@@ -159,13 +159,6 @@ approval('apv-044', 'environment', 'completion', 'dxb_al_safat_certificate', 'Gr
 approval('apv-045', 'building', 'completion', 'dxb_completion_certificate', 'Building completion certificate', 'شهادة إنجاز البناء', 'auth-building-control', LEAD, 'not_started', { needed: 280, needs: ['apv-038', 'apv-040', 'apv-041', 'apv-043', 'apv-044', 'apv-036', 'apv-037'] });
 
 const inspections = [];
-// Authorities inspect on working days. Counted from the day of the showing, 24 December 2026, a
-// visit that would fall on a weekend or on 1 January moves to the next working day.
-function working(day) {
-  const date = new Date(Date.UTC(2026, 11, 24 + day));
-  const isOff = [0, 6].includes(date.getUTCDay()) || date.toISOString().slice(5, 10) === '01-01';
-  return isOff ? working(day + 1) : day;
-}
 const at = (role, company) => ({ role, company });
 const usual = [at('contractor_engineer', GC), at('supervision_inspector', 'sup-keystone'), at('authority_officer', null)];
 const mepTeam = [at('contractor_engineer', MEP), at('resident_engineer', 'sup-keystone'), at('authority_officer', null)];
@@ -179,8 +172,8 @@ function inspection(id, approvalId, discipline, en, ar, authority, day, result, 
     title: en,
     title_ar: ar,
     authority,
-    scheduled_day: working(day),
-    inspected_day: result === 'planned' ? null : working(day),
+    scheduled_day: day,
+    inspected_day: result === 'planned' ? null : day,
     result,
     reinspection_of: extra.again ?? null,
     attendees: extra.attendees ?? usual,
@@ -205,7 +198,7 @@ inspection('ins-004', null, 'structure', 'Basement columns and walls before cast
 inspection('ins-005', null, 'structure', 'Podium slab before casting', 'بلاطة القاعدة قبل الصب', 'auth-building-control', -189, 'passed', { checklist: [...slabChecks('ok'), check('Tendon profile heights', 'مناسيب مسار الكابلات')], sketches: ['rebar'] });
 inspection('ins-006', null, 'structure', 'Level 1 slab before casting', 'بلاطة الطابق الأول قبل الصب', 'auth-building-control', -158, 'passed', { checklist: slabChecks('ok') });
 inspection('ins-007', null, 'structure', 'Level 3 slab before casting', 'بلاطة الطابق الثالث قبل الصب', 'auth-building-control', -122, 'failed', { checklist: [check('Bar size and spacing match the approved drawing', 'قطر القضبان وتباعدها مطابقان للمخطط المعتمد', 'fail'), check('Concrete cover held by spacers', 'الغطاء الخرساني مثبَّت بالمباعدات', 'fail'), check('Lap lengths and starter bars', 'أطوال التراكب وأشاير الربط'), check('Sleeves and openings set out', 'الأكمام والفتحات في مواقعها')], remarks: [comment('Top bars at grid C are at 250 mm spacing; the drawing shows 200 mm.', 'القضبان العلوية عند المحور C بتباعد 250 مم والمخطط يبيّن 200 مم.', GC, -120, 'closed'), comment('Spacers missing along the east edge.', 'المباعدات مفقودة على الحافة الشرقية.', GC, -120, 'closed')], sketches: ['rebar', 'cover'], followUp: { kind: 'ncr', en: 'NCR raised; pour held until re-inspection.', ar: 'صدر تقرير عدم مطابقة وأُوقف الصب حتى إعادة الفحص.' } });
-inspection('ins-008', null, 'structure', 'Level 3 slab, re-inspection', 'بلاطة الطابق الثالث، إعادة الفحص', 'auth-building-control', -119, 'passed', { again: 'ins-007', checklist: slabChecks('ok') });
+inspection('ins-008', null, 'structure', 'Level 3 slab, re-inspection', 'بلاطة الطابق الثالث، إعادة الفحص', 'auth-building-control', -117, 'passed', { again: 'ins-007', checklist: slabChecks('ok') });
 inspection('ins-009', null, 'structure', 'Level 6 slab before casting', 'بلاطة الطابق السادس قبل الصب', 'auth-building-control', -74, 'passed', { checklist: slabChecks('ok') });
 inspection('ins-010', null, 'structure', 'Level 8 slab before casting', 'بلاطة الطابق الثامن قبل الصب', 'auth-building-control', -31, 'passed', { checklist: slabChecks('ok') });
 inspection('ins-011', null, 'drainage', 'Underground drainage, water test', 'الصرف المدفون، اختبار الماء', 'auth-drainage', -205, 'passed', { attendees: mepTeam, checklist: [check('Falls to the manholes', 'الميول نحو المناهل'), check('Water test held for 30 minutes', 'اختبار الماء لمدة 30 دقيقة')], sketches: ['drain'] });

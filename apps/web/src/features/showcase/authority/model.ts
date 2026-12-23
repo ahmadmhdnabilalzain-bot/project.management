@@ -1,5 +1,6 @@
 /** The authority records as `data/*.yaml` holds them, with dates already counted from today. */
 import { z } from 'zod';
+import { dayFrom } from '../seed';
 
 export const CATEGORIES = [
   'planning',
@@ -101,13 +102,32 @@ const inspection = z.object({
   follow_up: bilingual.extend({ kind: z.enum(['ncr', 'action']) }).nullable(),
   certificate: z.string().nullable(),
 });
+
+/** Authorities do not visit on a Saturday, a Sunday or on 1 January. */
+function isDayOff(date: string): boolean {
+  const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
+  return weekday === 0 || weekday === 6 || date.endsWith('-01-01');
+}
+
+/**
+ * The data counts days from today, so a visit can land on a day off: it moves to the next working
+ * day, on whatever day the demo is shown.
+ */
+function onWorkingDay<T extends { scheduled_day: number; scheduled_date: string }>(visit: T): T {
+  let { scheduled_day, scheduled_date } = visit;
+  while (isDayOff(scheduled_date)) {
+    scheduled_day += 1;
+    scheduled_date = dayFrom(scheduled_date, 1);
+  }
+  return { ...visit, scheduled_day, scheduled_date };
+}
 export type Inspection = z.infer<typeof inspection>;
 
 const approvalsFile = z.object({
   authorities: z.array(z.object({ id: z.string(), name: z.string(), name_ar: z.string() })),
   approvals: z.array(approval),
 });
-const inspectionsFile = z.object({ inspections: z.array(inspection) });
+const inspectionsFile = z.object({ inspections: z.array(inspection.transform(onWorkingDay)) });
 
 export const parseApprovals = (value: unknown) => approvalsFile.parse(value);
 export const parseInspections = (value: unknown) => inspectionsFile.parse(value);

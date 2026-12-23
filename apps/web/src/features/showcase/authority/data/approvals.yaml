@@ -985,7 +985,7 @@ approvals:
     reference: '999-CON-0035'
     needed_day: 6
     submitted_day: -9
-    decided_day: -3
+    decided_day: -1
     valid_until_day: null
     renewal: null
     fee_status: 'paid'

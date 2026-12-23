@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import approvalsData from './data/approvals.yaml';
 import inspectionsData from './data/inspections.yaml';
-import { resolveSeed } from '../seed';
+import { dayFrom, resolveSeed } from '../seed';
 import { viewerFor } from '../viewer';
 import { parseApprovals, parseInspections, STAGES } from './model';
 import { authorityLinks } from './links';
@@ -102,17 +102,40 @@ describe('what follows from them', () => {
     ]);
   });
 
-  it('books_no_visit_on_a_weekend_or_new_year_of_the_showing', () => {
-    const off = inspections.filter((each) => {
-      const date = new Date(`${each.scheduled_date}T00:00:00Z`);
-      return [0, 6].includes(date.getUTCDay()) || each.scheduled_date.endsWith('01-01');
-    });
-    expect(off).toEqual([]);
-  });
-
   it('asks_for_a_second_visit_until_one_passes', () => {
     const failed = inspections.filter((each) => needsReinspection(each, inspections));
     expect(failed.map((each) => each.id)).toEqual(['ins-012']);
+  });
+});
+
+describe('the days of the visits', () => {
+  // A demo is shown on any day: a week of todays, and the turn of the year.
+  it.each([
+    '2026-12-21',
+    '2026-12-22',
+    '2026-12-23',
+    '2026-12-24',
+    '2026-12-25',
+    '2026-12-26',
+    '2026-12-27',
+    '2027-03-15',
+    '2027-12-31',
+  ])('are_working_days_when_today_is_%s', (today) => {
+    const shown = parseInspections(resolveSeed(inspectionsData, today, (day) => day)).inspections;
+
+    for (const each of shown) {
+      const weekday = new Date(`${each.scheduled_date}T00:00:00Z`).getUTCDay();
+      expect([0, 6], `${each.id} ${each.scheduled_date}`).not.toContain(weekday);
+      expect(each.scheduled_date.endsWith('01-01'), each.id).toBe(false);
+      expect(each.scheduled_date).toBe(dayFrom(today, each.scheduled_day));
+      // What has happened stays in the past, and what is planned stays ahead.
+      expect(each.scheduled_day < 0, each.id).toBe(each.result !== 'planned');
+    }
+    // A second visit stays after the first.
+    for (const second of shown.filter((each) => each.reinspection_of)) {
+      const first = shown.find((each) => each.id === second.reinspection_of);
+      expect(second.scheduled_day).toBeGreaterThan(first?.scheduled_day ?? 0);
+    }
   });
 });
 
