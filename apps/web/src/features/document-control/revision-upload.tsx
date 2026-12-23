@@ -7,6 +7,7 @@ import { useSignedInUser } from '../auth/session-context';
 import { addFiles, groupFiles } from './drawing-files';
 import { ChosenFiles, FilePicker } from './file-picker';
 import { JobStatus } from './job-status';
+import { NO_SHEET_FIELDS, SheetFieldInputs } from './sheet-fields';
 import { useUploadDrawings, type UploadJob } from './use-upload-drawings';
 
 const DRAWING_PATH = '/projects/$projectId/document-control/drawings/$drawingId';
@@ -36,6 +37,7 @@ export function RevisionUpload({
   const [reason, setReason] = useState('');
   const [files, setFiles] = useState<readonly File[]>([]);
   const [isTried, setTried] = useState(false);
+  const [sheet, setSheet] = useState(NO_SHEET_FIELDS);
   const { groups, refused } = groupFiles(files, acceptsDxf);
   // Every accepted file is of this drawing, whatever it is called: the DXF goes first.
   const chosen = groups.flatMap((group) => group.files);
@@ -47,6 +49,7 @@ export function RevisionUpload({
     id: revision?.id ?? 'next',
     title: drawing.ref,
     files: ordered,
+    sheet,
     drawingId: drawing.id,
     ...(revision ? { revisionId: revision.id } : {}),
   };
@@ -89,6 +92,7 @@ export function RevisionUpload({
                 setReason(event.target.value);
               }}
             />
+            <SheetFieldInputs value={sheet} isDisabled={isRunning} onChange={setSheet} />
           </>
         )}
         <FilePicker

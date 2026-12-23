@@ -19,9 +19,19 @@ phone or a bulk import) would be a confined process, as the converter is.
 | --- | --- |
 | Title | Offered beside the title field |
 | Drawing number | Shown. The register gives its own number; if a drawing already has this one, the person is sent to add a revision there instead of a second drawing |
-| Revision, scale, sheet size | Shown, to compare. The register has no field for them |
+| Revision | Shown; kept with the number on the revision where the person takes it |
+| Scale, sheet size | Shown, to compare. The register has no field for them |
 
 A check against the project's numbering pattern is left out: a number that is read is not stored.
+
+## Number and revision on the sheet
+
+People on site ask for a drawing by what is printed on it. A revision therefore has two optional
+fields, **number on the sheet** and **revision on the sheet**, filled only where the person takes
+what was read or types it. They are shown beside our number and found by the search of the
+register, to the companies that were given the revision and no others. They are information:
+never a key, never unique, and no part of numbering or publishing. There is no route to correct
+them later yet: a wrong one stays on that revision.
 
 ## Rules of the reader
 

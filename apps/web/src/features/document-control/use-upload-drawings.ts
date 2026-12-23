@@ -36,7 +36,20 @@ export interface UploadJob {
   readonly drawingId?: string;
   /** Left out for a revision that does not exist yet. */
   readonly revisionId?: string;
+  /** What the sheet itself says, as the person confirmed it. */
+  readonly sheet?: SheetFields;
 }
+
+export interface SheetFields {
+  readonly number: string;
+  readonly revision: string;
+}
+
+/** Only what was filled in goes with the revision. */
+const printed = (sheet: SheetFields | undefined) => ({
+  ...(sheet?.number.trim() ? { sheetNumber: sheet.number.trim() } : {}),
+  ...(sheet?.revision.trim() ? { sheetRevision: sheet.revision.trim() } : {}),
+});
 
 export type JobState =
   | { readonly state: 'running'; readonly file?: string; readonly step?: UploadStep }
@@ -137,7 +150,7 @@ export function useUploadDrawings(scope: ProjectScope, projectId: string) {
       if (at.revisionId === undefined) {
         const { data, status } = await client.call(createRevisionRoute, {
           params: { projectId, drawingId },
-          body: { reasonForIssue: fields.reasonForIssue },
+          body: { reasonForIssue: fields.reasonForIssue, ...printed(job.sheet) },
           idempotencyKey: at.revisionKey,
         });
         if (!('container' in data)) {

@@ -13,7 +13,8 @@
     "void": "Void",
     "showing": "Showing {{count}}",
     "count_one": "{{count}} drawing",
-    "count_other": "{{count}} drawings"
+    "count_other": "{{count}} drawings",
+    "onSheet": "On the sheet:"
   },
   "filter": {
     "search": "Search number or title",
@@ -882,9 +883,10 @@
       "revision": "Revision",
       "scale": "Scale",
       "sheet": "Sheet",
-      "ownNumber": "The register gives its own number and revision.",
+      "ownNumber": "The register gives its own number and revision; what the sheet says can be kept beside them.",
       "exists": "This number is already in the register. Add a revision to that drawing, not a second drawing.",
-      "open": "Open {{number}}"
+      "open": "Open {{number}}",
+      "useSheet": "Use number and revision"
     },
     "chooseFiles": "Choose files",
     "hint": "PDF, one file for each drawing. Several drawings at once.",
@@ -904,7 +906,9 @@
     "drawings_one": "{{count}} drawing",
     "drawings_other": "{{count}} drawings",
     "send_one": "Upload {{count}} drawing",
-    "send_other": "Upload {{count}} drawings"
+    "send_other": "Upload {{count}} drawings",
+    "sheetNumber": "Number on the sheet",
+    "sheetRevision": "Revision on the sheet"
   },
   "revise": {
     "next": "New revision",

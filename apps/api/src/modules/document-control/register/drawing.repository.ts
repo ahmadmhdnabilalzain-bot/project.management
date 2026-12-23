@@ -53,6 +53,10 @@ const drawingWithOriginator = {
     statusCode: drawingRevisions.statusCode,
     publishedAt: drawingRevisions.publishedAt,
   },
+  /** Of the revisions this company holds, as row security gives them: newest first. */
+  sheetNumber: sql<string | null>`(select s.sheet_number from drawing_revisions s
+    where s.tenant_id = ${drawings.tenantId} and s.drawing_id = ${drawings.id}
+      and s.sheet_number is not null order by s.seq desc limit 1)`,
   /** A revision in work or out for review; the originator holds them all. */
   hasOpenRevision: sql<boolean>`exists (select 1 from drawing_revisions o
     where o.tenant_id = ${drawings.tenantId} and o.drawing_id = ${drawings.id}
@@ -106,6 +110,10 @@ export async function listDrawings(tx: TenantTransaction, filter: DrawingFilter)
           ilike(drawings.ref, containing(filter.q)),
           ilike(drawings.titleEn, containing(filter.q)),
           ilike(drawings.titleAr, containing(filter.q)),
+          // Found only through a revision this company was given.
+          sql`exists (select 1 from drawing_revisions s
+            where s.tenant_id = ${drawings.tenantId} and s.drawing_id = ${drawings.id}
+              and s.sheet_number ilike ${containing(filter.q)})`,
         ),
     after === undefined
       ? undefined

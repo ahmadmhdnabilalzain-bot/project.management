@@ -130,6 +130,9 @@ export const drawingRevisions = pgTable(
     container: text('container', { enum: CONTAINERS }).notNull().default('wip'),
     statusCode: text('status_code'),
     reasonForIssue: text('reason_for_issue').notNull(),
+    /** What the sheet itself says, for people who ask for it by that. Information only. */
+    sheetNumber: text('sheet_number'),
+    sheetRevision: text('sheet_revision'),
     attachmentId: uuid('attachment_id'),
     /** The submittal revision a shop or as-built sheet answers. Set at creation only. */
     sourceSubmittalRevisionId: uuid('source_submittal_revision_id'),
@@ -177,6 +180,14 @@ export const drawingRevisions = pgTable(
     check('drawing_revisions_container_valid', inList(table.container, CONTAINERS)),
     check('drawing_revisions_seq_positive', sql`${table.seq} > 0`),
     check('drawing_revisions_reason_present', sql`btrim(${table.reasonForIssue}) <> ''`),
+    check(
+      'drawing_revisions_sheet_number_length',
+      sql`char_length(${table.sheetNumber}) between 1 and 60`,
+    ),
+    check(
+      'drawing_revisions_sheet_revision_length',
+      sql`char_length(${table.sheetRevision}) between 1 and 20`,
+    ),
     check(
       'drawing_revisions_archive_reason_set',
       sql`(${table.container} = 'archived') = (${table.archiveReason} is not null)`,

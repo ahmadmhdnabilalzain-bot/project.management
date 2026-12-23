@@ -62,6 +62,14 @@ export function Revisions({
                 <span>
                   <bdi>{revision.reasonForIssue || revision.statusCode}</bdi>
                 </span>
+                {(revision.sheetNumber ?? revision.sheetRevision) !== null && (
+                  <span className="text-sm text-text-muted">
+                    {t('register.onSheet')}{' '}
+                    <bdi dir="ltr">
+                      {[revision.sheetNumber, revision.sheetRevision].filter(Boolean).join(' · ')}
+                    </bdi>
+                  </span>
+                )}
                 {(revision.container === 'wip' || revision.container === 'shared') && (
                   <span className="text-sm text-text-muted">
                     {t(`drawing.${revision.container}`)}
