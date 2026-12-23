@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuditWriter } from '../src/platform/audit/audit-writer.js';
+import { hashState } from '../src/platform/audit/canonical-json.js';
 import { ColumnEncryption } from '../src/platform/crypto/column-encryption.js';
 import { CRYPTO_ERROR_REASONS, CryptoError } from '../src/platform/crypto/crypto.errors.js';
 import { DevelopmentKeyPort } from '../src/platform/crypto/development-key-port.js';
@@ -16,6 +17,7 @@ import {
   KeyCanary,
 } from '../src/platform/crypto/key-canary.js';
 import { type KeyHolders, keyHolders } from '../src/platform/crypto/key-holders.js';
+import { KeyProof, proveInstallationKeys } from '../src/platform/crypto/key-proof.js';
 import { markKeyLost, unmarkKeyLost } from '../src/platform/crypto/mark-key-lost.js';
 import { DrizzlePersonDataKeyStore } from '../src/platform/crypto/person-data-key-store.js';
 import { wrapContext } from '../src/platform/crypto/person-key-material.js';
@@ -204,18 +206,42 @@ const sealed = () => new CryptoError(CRYPTO_ERROR_REASONS.keyStoreSealed, 'seale
 const proveHeld = (services: ReturnType<typeof on>) => proveHeldKeys(holders, services.keys);
 
 const audit = new AuditWriter();
+/** The proof the API asks for before it makes a person key, over the store of `services`. */
+const proofFor = ({ keys }: ReturnType<typeof on>) =>
+  new KeyProof(
+    true,
+    () => proveInstallationKeys(database, keys, new ColumnEncryption(keys, quiet)),
+    { warn: vi.fn(), error: vi.fn() },
+  );
+const marked = { marked: true, newKeyId: null };
+const nothing = { marked: false, newKeyId: null };
+/** The chain keeps a hash of the event's state, which names the new key. */
+const replaced = (lost: string, next: string) => ({
+  record_id: lost,
+  after_hash: hashState({ newKeyId: next }),
+});
+const replacementsOf = async (lost: string) => {
+  const { rows } = await postgres.adminPool.query<{ record_id: string; after_hash: string }>(
+    `select record_id, after_hash from audit_event
+      where action = 'keys.person_data_key_replaced' and record_id = $1`,
+    [lost],
+  );
+  return rows;
+};
 const mark = (
   services: ReturnType<typeof on>,
   keyId: string,
   versionGone = true,
   newVersion = false,
 ) =>
-  markKeyLost(holders, services.keys, services.canary, audit, {
-    keyId,
-    reason: 'escrow copy damaged',
-    versionGone,
-    newVersion,
-  });
+  markKeyLost(
+    holders,
+    services.keys,
+    services.canary,
+    audit,
+    { keyId, reason: 'escrow copy damaged', versionGone, newVersion },
+    proofFor(services),
+  );
 
 describe('a key that cannot be recovered', () => {
   it('stops the proof until it is marked lost, which is audited and is not an erasure', async () => {
@@ -224,7 +250,7 @@ describe('a key that cannot be recovered', () => {
       reason: CRYPTO_ERROR_REASONS.unknownWrappingKey,
     });
 
-    await expect(mark(after, damaged.keyId)).resolves.toBe(true);
+    await expect(mark(after, damaged.keyId)).resolves.toEqual(marked);
 
     await expect(proveKeys(holders, after.keys, after.canary)).resolves.toEqual({
       wrappingKeys: 1,
@@ -249,23 +275,26 @@ describe('a key that cannot be recovered', () => {
         kept: true,
       },
     ]);
-    await expect(mark(after, damaged.keyId)).resolves.toBe(false);
+    await expect(mark(after, damaged.keyId)).resolves.toEqual(nothing);
   });
 
   it('is replaced by a new key version only when the operator asks, once, and audited', async () => {
     const { after, damaged, copy } = await partlyRecovered();
     await mark(after, damaged.keyId);
 
-    await expect(mark(after, damaged.keyId, true, true)).resolves.toBe(true);
-    await expect(mark(after, damaged.keyId, true, true)).resolves.toBe(false);
+    const first = await mark(after, damaged.keyId, true, true);
+    await expect(mark(after, damaged.keyId, true, true)).resolves.toEqual(nothing);
 
     const next = await firstKey(after, HOLDER_A, PERSON_1);
     expect(next.keyId).not.toBe(damaged.keyId);
+    expect(first).toEqual({ marked: false, newKeyId: next.keyId });
     const read = () =>
       holders.run(HOLDER_A, (tx) => after.keys.byKeyId(tx, damaged.keyId, PERSON_1));
     await expect(read()).rejects.toMatchObject({ reason: CRYPTO_ERROR_REASONS.dataKeyLost });
     const { rows } = await postgres.adminPool.query(
-      `select record_id from audit_event where action = 'keys.person_data_key_replaced'`,
+      `select record_id from audit_event
+        where action = 'keys.person_data_key_replaced' and record_id = $1`,
+      [damaged.keyId],
     );
     expect(rows).toEqual([{ record_id: damaged.keyId }]);
 
@@ -277,6 +306,68 @@ describe('a key that cannot be recovered', () => {
     await recoverFromEscrow(holders, after.keys, after.canary, privateKey, AGAIN);
     await expect(read()).resolves.toEqual(damaged);
     await expect(firstKey(after, HOLDER_A, PERSON_1)).resolves.toEqual(next);
+  });
+
+  it('gets no replacement while the key store is not proven, and the mark stays', async () => {
+    const { after, damaged } = await partlyRecovered();
+    await postgres.adminPool.query(
+      `update person_data_key set wrapped_key = decode(repeat('cd', 60), 'hex') where subject_id = $1`,
+      [PERSON_2],
+    );
+
+    const refusal: unknown = await mark(after, damaged.keyId, true, true).catch(
+      (error: unknown) => error,
+    );
+    expect(refusal).toMatchObject({ reason: CRYPTO_ERROR_REASONS.keyStoreNotProven });
+    expect(String(refusal)).toContain('No new key version is made');
+    expect((await stored()).filter((row) => row.subject_id === PERSON_1)).toHaveLength(1);
+    await expect(replacementsOf(damaged.keyId)).resolves.toEqual([]);
+    await expect(mark(after, damaged.keyId)).resolves.toEqual(nothing);
+  });
+
+  it('says that no new version was made for an earlier version', async () => {
+    const before = on(new DevelopmentKeyPort(ROOT_1));
+    await plant(before);
+    const earlier = await firstKey(before, HOLDER_A, PERSON_1);
+    await holders.run(HOLDER_A, (tx) => before.keys.rotate(tx, PERSON_1));
+    await postgres.adminPool.query(
+      `update person_data_key set wrapped_key = decode(repeat('cd', 60), 'hex') where key_id = $1`,
+      [earlier.keyId],
+    );
+
+    await expect(mark(before, earlier.keyId, true, true)).resolves.toEqual(marked);
+    await expect(replacementsOf(earlier.keyId)).resolves.toEqual([]);
+  });
+
+  it('is replaced once by two runs side by side, with one audit event', async () => {
+    const { after, damaged } = await partlyRecovered();
+    await mark(after, damaged.keyId);
+    // Both runs wrap their new key before either stores one.
+    const port = new DevelopmentKeyPort(ROOT_2);
+    const wrap = port.wrapDataKey.bind(port);
+    let waiting = 0;
+    let release = (): void => undefined;
+    const both = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.spyOn(port, 'wrapDataKey').mockImplementation(async (keyMaterial, context) => {
+      waiting += 1;
+      if (waiting === 2) release();
+      await both;
+      return wrap(keyMaterial, context);
+    });
+    const services = on(port);
+
+    const results = await Promise.all([
+      mark(services, damaged.keyId, true, true),
+      mark(services, damaged.keyId, true, true),
+    ]);
+
+    const next = await firstKey(after, HOLDER_A, PERSON_1);
+    expect(results.map((result) => result.newKeyId).sort()).toEqual([next.keyId, null].sort());
+    await expect(replacementsOf(damaged.keyId)).resolves.toEqual([
+      replaced(damaged.keyId, next.keyId),
+    ]);
   });
 
   it('comes back when its copy is found', async () => {
