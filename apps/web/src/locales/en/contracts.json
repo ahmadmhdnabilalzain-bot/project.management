@@ -83,7 +83,8 @@
     "currencyHint": "Three letters, such as AED or USD.",
     "amount": "Contract sum",
     "amountAed": "The same amount in dirhams",
-    "badAmount": "Enter an amount, such as 1250000.00.",
+    "preview": "Will be saved as \u2068{{amount}}\u2069.",
+    "badAmount": "Enter an amount such as 1250000.00, with a point before any decimals.",
     "badCurrency": "Enter a three-letter currency code."
   },
   "dates": {

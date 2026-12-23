@@ -409,6 +409,35 @@ describe('writing a contract', () => {
     expect(sent(putContractValueRoute)[0]?.ifMatch).toBeUndefined();
   });
 
+  it('shows_what_will_be_saved_and_sends_nothing_for_a_decimal_comma', async () => {
+    const { sent } = await open(main, 'client', { values: { [MAIN.id]: 'not-entered' } });
+    await userEvent.click(await screen.findByRole('button', { name: 'Record the value' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    const sum = dialog.getByRole('textbox', { name: 'Contract sum' });
+
+    await userEvent.type(sum, '1000,50');
+    expect(dialog.queryByText(/Will be saved as/)).not.toBeInTheDocument();
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+    expect(dialog.getByText(/Enter an amount/)).toBeInTheDocument();
+    expect(sent(putContractValueRoute)).toHaveLength(0);
+
+    await userEvent.clear(sum);
+    await userEvent.type(sum, '1,000');
+    expect(sum).toHaveAccessibleDescription(/Will be saved as .*AED.*1,000\.00/);
+
+    // Another currency: each of the two amounts says what it is read as.
+    await userEvent.clear(dialog.getByRole('textbox', { name: 'Currency' }));
+    await userEvent.type(dialog.getByRole('textbox', { name: 'Currency' }), 'KWD');
+    await userEvent.type(
+      dialog.getByRole('textbox', { name: 'The same amount in dirhams' }),
+      '12,000',
+    );
+    expect(sum).toHaveAccessibleDescription(/KWD.*1,000\.000/);
+    expect(
+      dialog.getByRole('textbox', { name: 'The same amount in dirhams' }),
+    ).toHaveAccessibleDescription(/AED.*12,000\.00/);
+  });
+
   it('records_the_first_completion_date_with_its_reason', async () => {
     const { sent } = await open(main, 'client');
     await userEvent.click(await screen.findByRole('button', { name: 'Record the date' }));

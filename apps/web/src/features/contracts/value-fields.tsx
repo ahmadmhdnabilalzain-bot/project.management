@@ -1,7 +1,8 @@
 import type { ContractValueInput, ContractValueView } from '@pm/contracts';
 import { useTranslation } from 'react-i18next';
 import { TextField } from '../../components/ui';
-import { amountText, parseAmount } from './money';
+import { useFormatters } from '../../i18n/use-formatters';
+import { amountText, formatAmount, parseAmount } from './money';
 
 export interface ValueDraft {
   readonly currency: string;
@@ -55,6 +56,13 @@ export function ValueFields({
   readonly onChange: (next: ValueDraft) => void;
 }) {
   const { t } = useTranslation('contracts');
+  const { locale } = useFormatters();
+  /** What would be saved, in words the person can check before saving it. */
+  const preview = (text: string, currency: string) => {
+    const minor = isCurrency(currency) ? parseAmount(text, currency) : null;
+    if (minor === null) return undefined;
+    return t('value.preview', { amount: formatAmount(minor, currency, locale) });
+  };
   const words = (field: keyof ValueDraft) => {
     const error = errors[field];
     return error ? t(`value.${error}`) : undefined;
@@ -77,6 +85,7 @@ export function ValueFields({
         inputMode="decimal"
         dir="ltr"
         value={draft.sum}
+        hint={preview(draft.sum, draft.currency)}
         error={words('sum')}
         onChange={(event) => {
           onChange({ ...draft, sum: event.target.value });
@@ -88,6 +97,7 @@ export function ValueFields({
           inputMode="decimal"
           dir="ltr"
           value={draft.sumAed}
+          hint={preview(draft.sumAed, 'AED')}
           error={words('sumAed')}
           onChange={(event) => {
             onChange({ ...draft, sumAed: event.target.value });

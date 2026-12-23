@@ -5,7 +5,7 @@
  */
 import { MAX_CONTRACT_PARTY_CHOICES } from '@pm/contracts';
 import type { ContractPartyChoice, ContractPartyView } from '@pm/contracts';
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 import { organisations } from '../../platform/database/schema/organisations.js';
 import { participants } from '../../platform/database/schema/participants.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
@@ -58,7 +58,14 @@ export async function partyChoices(
     })
     .from(participants)
     .innerJoin(organisations, eq(organisations.id, participants.organisationId))
-    .where(and(eq(participants.projectId, projectId), eq(participants.status, 'active')))
+    .where(
+      and(
+        eq(participants.projectId, projectId),
+        eq(participants.status, 'active'),
+        isNull(participants.deletedAt),
+        isNull(organisations.deletedAt),
+      ),
+    )
     .orderBy(asc(organisations.legalNameEn), asc(participants.id))
     .limit(MAX_CONTRACT_PARTY_CHOICES);
   return rows as ContractPartyChoice[];

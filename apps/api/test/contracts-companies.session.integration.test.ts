@@ -98,6 +98,27 @@ beforeAll(async () => {
     [SUPPLIER, TENANT, PROJECT],
   );
 
+  // None of these may be offered: not yet in, put out, a deleted seat and a deleted company.
+  for (const [company, status, gone] of [
+    ['Invited', 'invited', 'nothing'],
+    ['Removed', 'removed', 'nothing'],
+    ['Seat deleted', 'active', 'participant'],
+    ['Company deleted', 'active', 'organisation'],
+  ] as const) {
+    const id = randomUUID();
+    await run(
+      `insert into organisations (id, tenant_id, legal_name_en, party_types, deleted_at)
+       values ($1, $2, $3, '{supplier}', case when $4 then now() end)`,
+      [id, TENANT, company, gone === 'organisation'],
+    );
+    await run(
+      `insert into participants (id, tenant_id, project_id, organisation_id, party_type,
+         access_mode, status, deleted_at)
+       values ($1, $2, $3, $1, 'supplier', 'record_only', $4, case when $5 then now() end)`,
+      [id, TENANT, PROJECT, status, gone === 'participant'],
+    );
+  }
+
   app = await startAuthApp({}, undefined, fixture.createAppDatabase(4));
   const browser = await signedIn(employer);
   const created = await browser.request(
