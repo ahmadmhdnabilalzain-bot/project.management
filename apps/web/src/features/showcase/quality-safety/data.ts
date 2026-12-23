@@ -42,7 +42,8 @@ export function useQuality() {
       [...earlier, ...moved.register.inspections],
       today,
     ).sort((a, b) => (b.scheduled_day ?? b.requested_day) - (a.scheduled_day ?? a.requested_day));
-    return { ...moved.register, ncrs: moved.ncrs, ncr_costs: moved.ncr_costs, inspections };
+    const ncrs = [...moved.ncrs].sort((a, b) => b.ref.localeCompare(a.ref));
+    return { ...moved.register, ncrs, ncr_costs: moved.ncr_costs, inspections };
   }, [file, nine]);
 }
 
