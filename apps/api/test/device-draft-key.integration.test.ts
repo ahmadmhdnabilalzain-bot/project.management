@@ -98,10 +98,11 @@ describe('the key of the drafts kept on a device', () => {
   it('is not given while a person of several companies has chosen none', async () => {
     const person = await people.seat(PROJECT);
     const second = await people.seat(PROJECT);
-    await run(
-      `insert into memberships (tenant_id, user_id, organisation_id) values ($1, $2, $3)`,
-      [TENANT, person.userId, second.organisationId],
-    );
+    await run(`insert into memberships (tenant_id, user_id, organisation_id) values ($1, $2, $3)`, [
+      TENANT,
+      person.userId,
+      second.organisationId,
+    ]);
 
     expect((await (await signedIn(person)).request('GET', URL)).statusCode).toBe(404);
   });

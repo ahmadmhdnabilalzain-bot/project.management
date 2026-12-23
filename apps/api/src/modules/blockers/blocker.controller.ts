@@ -14,6 +14,8 @@ import { Route } from '../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
 import {
   type AcknowledgeRequest,
+  type BlockerChoices,
+  blockerChoicesRoute,
   acknowledgeBlockerRoute,
   cancelBlockerRoute,
   type CancelRequest,
@@ -44,6 +46,7 @@ import {
   type RaiseBlockerRequest,
   raiseBlockerRoute,
 } from './blocker.contract.js';
+import { blockerChoices } from './blocker.choices.js';
 import {
   type BlockerCommandRequest,
   type BlockerCommandResult,
@@ -55,6 +58,7 @@ import type { BlockerViewer, RaisedBlocker } from './blocker.model.js';
 import type { BlockerStep } from './blocker.lifecycle.rules.js';
 import {
   assignResource,
+  choicesResource,
   closeResource,
   editResource,
   raiseResource,
@@ -93,6 +97,17 @@ export class BlockerController {
       items: page.items.map(toResponse),
       nextCursor: page.next === null ? null : this.cursors.encode(CURSOR, scope, page.next),
     };
+  }
+
+  @Route(blockerChoicesRoute)
+  @RequirePermission('blocker:create', choicesResource)
+  choices(
+    @Req() request: FastifyRequest,
+    @Param('projectId', idPipe) projectId: string,
+  ): Promise<BlockerChoices> {
+    return this.scoped(request, projectId, (tx, viewer) =>
+      blockerChoices(tx, projectId, viewer.principal.orgId),
+    );
   }
 
   @Route(getBlockerRoute)

@@ -83,6 +83,7 @@ import {
 import {
   getBlockerRoute,
   listBlockersRoute,
+  blockerChoicesRoute,
   raiseBlockerRoute,
   acknowledgeBlockerRoute,
   resolveBlockerRoute,
@@ -254,6 +255,7 @@ export const API_ROUTES: readonly RouteContract[] = [
   rescheduleMeetingRoute,
   listBlockersRoute,
   getBlockerRoute,
+  blockerChoicesRoute,
   raiseBlockerRoute,
   acknowledgeBlockerRoute,
   resolveBlockerRoute,

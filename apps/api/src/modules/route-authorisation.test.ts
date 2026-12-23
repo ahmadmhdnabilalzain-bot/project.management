@@ -50,6 +50,8 @@ const PUBLIC_ROUTES: Readonly<Record<string, string>> = {
     "The caller's own sessions only; checks cookie, CSRF and a recent sign-in.",
   'AccountController.list': "The caller's own projects only; requires an active session itself.",
   'AccountController.get': "The caller's own seat only; requires an active session itself.",
+  'AccountController.draftKey':
+    "The key of the caller's own drafts; requires an active session itself.",
   'AccountController.choose':
     "Chooses among the caller's own companies; checks cookie and CSRF itself.",
   'AttendanceIngestController.ingest':
@@ -286,6 +288,7 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   // Blockers are site records: raising one and every step of its life cycle.
   'BlockerController.acknowledge',
   'BlockerController.cancel',
+  'BlockerController.choices',
   'BlockerController.confirm',
   'BlockerController.escalate',
   'BlockerController.raise',
