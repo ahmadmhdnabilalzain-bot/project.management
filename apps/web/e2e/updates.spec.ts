@@ -4,12 +4,12 @@ import { PROJECT, seriousViolations, signIn, switchToArabic, update } from './su
 const FEED = [
   update(2, 'A step is waiting for you'),
   // A record whose screen this build does not have yet: it is told of, without a link.
-  update(1, 'A meeting is waiting for your company', {
-    type: 'meeting',
-    typeLabel: 'Meeting',
-    reference: 'MT1-MTG-0001',
-    title: 'Weekly progress meeting',
-    deepLink: `/projects/${PROJECT.projectId}/meetings/1`,
+  update(1, 'A permit is waiting for your company', {
+    type: 'permit',
+    typeLabel: 'Permit',
+    reference: 'MT1-PTW-0001',
+    title: 'Hot work on level 4',
+    deepLink: `/projects/${PROJECT.projectId}/permit-register/1`,
   }),
 ];
 
@@ -36,7 +36,7 @@ test('the bell leads to the updates by keyboard, and a row can be marked read', 
   await rows.nth(1).getByRole('button', { name: 'Mark as read' }).focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('link', { name: 'Updates, 1 unread' })).toBeVisible();
-  await expect(rows.nth(1).getByText('A meeting is waiting for your company')).toBeFocused();
+  await expect(rows.nth(1).getByText('A permit is waiting for your company')).toBeFocused();
   // The server answers 204: that is success, and nothing may report a failure.
   await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0);
   expect(state.changes.every((change) => change.csrf === '1')).toBe(true);
