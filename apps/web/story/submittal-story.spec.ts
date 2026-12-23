@@ -18,8 +18,15 @@ import {
 // real API, worker, identity provider and object store. The data is that of infra/story/seed.sql.
 
 const PASSWORD = process.env['STORY_USER_PASSWORD'] ?? '';
+const STEP_WAITS = 'A step is waiting for you';
 
 type Person = 'story.controller' | 'story.manager' | 'story.engineer';
+
+/**
+ * Script errors and refused resources on anybody's pages, from sign-in to the end: a fault of the
+ * product, not of the story.
+ */
+const faults: string[] = [];
 
 /** The identity provider's own form. It already names the person when it asks them again. */
 async function givePassword(page: Page, person: Person) {
@@ -42,12 +49,12 @@ async function givePassword(page: Page, person: Person) {
 async function signIn(browser: Browser, person: Person): Promise<Page> {
   const context = await browser.newContext();
   const page = await context.newPage();
-  const faults: string[] = [];
-  // A refused resource or a broken script is a fault of the product, not of the story.
   page.on('console', (message) => {
-    if (message.text().includes('Content Security Policy')) faults.push(message.text());
+    if (message.text().includes('Content Security Policy')) {
+      faults.push(`${person}: ${message.text()}`);
+    }
   });
-  page.on('pageerror', (error) => faults.push(error.message));
+  page.on('pageerror', (error) => faults.push(`${person}: ${error.message}`));
   await page.goto(REGISTER);
   await givePassword(page, person);
   await expect(page.getByRole('heading', { level: 1, name: 'Submittals' })).toBeVisible();
@@ -72,14 +79,15 @@ const ENGINEER = {
 };
 
 /**
- * The record a notice is about, reached as a person reaches it: the bell, then the newest update
- * on My work. The notice is written by the worker, so it can take a moment.
+ * The record a notice is about, reached as a person reaches it: the bell, then the newest unread
+ * update on My work that says `said`. The notice is written by the worker, so it can take a moment.
  */
-async function openFromBell(page: Page) {
+async function openFromBell(page: Page, said: string) {
   const notice = page
     .getByRole('region', { name: 'Updates' })
     .getByRole('listitem')
     .filter({ hasText: TITLE })
+    .filter({ hasText: said })
     .filter({ has: page.getByText('Unread') })
     .first();
   await expect(async () => {
@@ -131,8 +139,17 @@ test('a consultant reviews, signs and returns, and the contractor sends a new re
     await manager.context().close();
   });
 
+  await test.step('the consultant finds it on My work', async () => {
+    await expect(async () => {
+      await engineer.goto('/');
+      await expect(
+        engineer.getByRole('region', { name: 'Waiting for you' }).getByText(`Review: ${TITLE}`),
+      ).toBeVisible({ timeout: 3_000 });
+    }).toPass({ timeout: 60_000 });
+  });
+
   await test.step('the consultant is told, and reads the file', async () => {
-    await openFromBell(engineer);
+    await openFromBell(engineer, STEP_WAITS);
     await expect(
       engineer.getByRole('img', { name: /tile-data-sheet|tile-compliance/ }),
     ).toBeVisible({ timeout: 60_000 });
@@ -141,6 +158,7 @@ test('a consultant reviews, signs and returns, and the contractor sends a new re
   await test.step('the consultant comments, decides and signs: returned', async () => {
     await signTheAnswer(engineer, /^C · Revise and resubmit/, {
       ...ENGINEER,
+      file: 'tile-data-sheet.pdf',
       reason: REASON,
       signedInAt: engineerSignedInAt,
     });
@@ -149,7 +167,7 @@ test('a consultant reviews, signs and returns, and the contractor sends a new re
   });
 
   await test.step('the contractor is told of the answer and opens what was returned', async () => {
-    await openFromBell(controller);
+    await openFromBell(controller, 'What you sent was returned to you');
     await expect(controller.getByText(REASON).first()).toBeVisible();
     await expect(signatures(controller)).toContainText('Mariam Saleh');
     await expect(signatures(controller)).toContainText('Gulf Design Consultants');
@@ -158,6 +176,23 @@ test('a consultant reviews, signs and returns, and the contractor sends a new re
       controller.getByRole('img', { name: /tile-data-sheet|tile-compliance/ }),
     ).toBeVisible({ timeout: 60_000 });
     await picture(controller, 'story-returned');
+  });
+
+  await test.step('the contractor opens the stamped file and finds the review sheet', async () => {
+    // Both are made by the worker after the decision, which takes up to a minute.
+    const stamped = controller.getByRole('button', { name: 'Open stamped document' });
+    await expect(async () => {
+      await controller.reload();
+      await expect(stamped).toBeVisible({ timeout: 10_000 });
+    }).toPass({ timeout: 120_000 });
+    await expect(controller.getByRole('button', { name: 'Open review sheet' })).toBeVisible({
+      timeout: 60_000,
+    });
+    await stamped.click();
+    await expect(controller.getByRole('img', { name: /\.pdf/ })).toBeVisible({ timeout: 60_000 });
+    // Drawn, not only asked for.
+    await expect(controller.locator('main .animate-pulse')).toHaveCount(0, { timeout: 60_000 });
+    await picture(controller, 'story-stamped');
   });
 
   await test.step('the contractor sends a new revision', async () => {
@@ -186,12 +221,17 @@ test('a consultant reviews, signs and returns, and the contractor sends a new re
     const manager = await signIn(browser, 'story.manager');
     await passTheCheck(manager);
     await manager.context().close();
-    await openFromBell(engineer);
-    await signTheAnswer(engineer, /^A · Approved$/, ENGINEER);
-    await openFromBell(controller);
+    await openFromBell(engineer, STEP_WAITS);
+    await signTheAnswer(engineer, /^A · Approved$/, {
+      ...ENGINEER,
+      file: 'tile-data-sheet-r2.pdf',
+    });
+    await openFromBell(controller, 'The review of what you sent is complete');
     await expect(controller.getByText('A · Approved').first()).toBeVisible();
     // Both answers stay on the record, each still holding.
     await expect(signatures(controller).getByText('Valid')).toHaveCount(2);
     await picture(controller, 'story-approved');
   });
+
+  expect(faults).toEqual([]);
 });

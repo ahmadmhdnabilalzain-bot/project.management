@@ -18,6 +18,8 @@ export interface NavGroup {
   /** Lower numbers come first. */
   readonly order: number;
   readonly label: NavLabel;
+  /** Shown before the heading. */
+  readonly icon?: IconComponent;
 }
 
 /**

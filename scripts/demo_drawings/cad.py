@@ -101,6 +101,10 @@ class Sheet:
         self.paper = Canvas(self, layout, (0.0, 0.0), 1.0)
         self._views = 0
         self.scale_bars = False
+        self.view_scales: list[str] = []
+        self.tables: dict[str, list] = {}
+        self.floors: list[tuple[str, ...]] = []
+        self.pump_sets: list[tuple[str, ...]] = []
 
     def view(self, scale: float, paper_rect, centre) -> "Canvas":
         """A view at 1:`scale` shown in `paper_rect` (x, y, w, h); `centre` is the model point in
@@ -342,6 +346,7 @@ class Canvas:
 
     def title(self, at, number, name, scale_label, width=90):
         """The view title under a view: bubble, name, scale."""
+        self.sheet.view_scales.append(scale_label)
         x, y = at
         r = self.mm(4.2)
         self.circle((x + r, y), r, "A-SECT-IDEN")
@@ -386,6 +391,8 @@ class Canvas:
 
     def table(self, at, widths, rows, row_h=4.6, size=1.9, title=None, header=True):
         """A schedule with its top-left corner at `at` (paper only). Returns its height."""
+        if title:
+            self.sheet.tables[title] = [list(row) for row in rows]
         x, y = at
         total = sum(widths)
         if title:

@@ -1,0 +1,70 @@
+[
+  {
+    "id": "pos-bluewren-plumbing-pm",
+    "nationality": "GB",
+    "startDay": -282,
+    "inductionDay": -282,
+    "attendance": "PPPPLPAPPPPPPPLPPPPPPPPPPPPPPP",
+    "documents": [
+      {
+        "type": "P-PASSPORT",
+        "number": "999-PASSPORT-0268",
+        "day": 319
+      },
+      {
+        "type": "P-RESVISA",
+        "number": "999-RESVISA-0269",
+        "day": -48
+      },
+      {
+        "type": "P-EID",
+        "number": "999-EID-0270",
+        "day": 393
+      },
+      {
+        "type": "P-WORKPERMIT",
+        "number": "999-WORKPERMIT-0271",
+        "day": 430
+      },
+      {
+        "type": "C-SOE",
+        "number": "999-SOE-0272",
+        "day": 467
+      },
+      {
+        "type": "C-DM-ENG",
+        "number": "999-DM-ENG-0273",
+        "day": 504
+      }
+    ]
+  },
+  {
+    "id": "pos-bluewren-plumbing-foreman",
+    "nationality": "IN",
+    "startDay": -223,
+    "inductionDay": -223,
+    "attendance": "PPPPPPPPLPPPPPPPPPPPPPPPPPPPPP",
+    "documents": [
+      {
+        "type": "P-PASSPORT",
+        "number": "999-PASSPORT-0274",
+        "day": 541
+      },
+      {
+        "type": "P-RESVISA",
+        "number": "999-RESVISA-0275",
+        "day": 578
+      },
+      {
+        "type": "P-EID",
+        "number": "999-EID-0276",
+        "day": -59
+      },
+      {
+        "type": "P-WORKPERMIT",
+        "number": "999-WORKPERMIT-0277",
+        "day": 652
+      }
+    ]
+  }
+]

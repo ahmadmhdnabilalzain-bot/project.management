@@ -2,6 +2,7 @@ import type { SubmittalDetail } from '@pm/contracts';
 import { useParams } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ShowcaseSubmittalPanel } from 'virtual:showcase';
 import { ApiError } from '../../api/errors';
 import { Card, ErrorState, Heading, PageHeader, Skeleton } from '../../components/ui';
 import { useFormatters } from '../../i18n/use-formatters';
@@ -15,6 +16,7 @@ import { AnswerCard } from './answer-card';
 import { ReadyDocuments } from './answer-documents';
 import { AnswerStage } from './answer-stage';
 import { DecisionComments } from './decision-comments';
+import { DatesCard } from './dates-card';
 import { DecisionArea } from './decision-panel';
 import { DocumentStage } from './document-stage';
 import { FilesCard } from './files-card';
@@ -119,15 +121,11 @@ function Submittal({
           { label: t('submittals.title'), to: REGISTER_PATH.replace('$projectId', projectId) },
           { label: submittal.ref ?? t('submittals.noRef') },
         ]}
-        subtitle={
-          // Its own box, or the header's column stretches the badge across the page.
-          <div>
-            <SubmittalStateBadge state={submittal.state} outcomeCode={submittal.outcomeCode} />
-          </div>
-        }
+        mark={<SubmittalStateBadge state={submittal.state} outcomeCode={submittal.outcomeCode} />}
         actions={<SubmittalActions projectId={projectId} submittal={submittal} />}
       />
-      <div className="flex flex-col gap-4">
+      {/* Whose turn and how far, a line each: the drawing starts high. */}
+      <div className="flex flex-col gap-2">
         {answer && (
           <AnswerCard projectId={projectId} submittal={submittal} answer={answer} onShow={show} />
         )}
@@ -157,6 +155,12 @@ function Submittal({
             steps={submittal.reviewSteps.filter((step) => step.stepId !== answer?.stepId)}
           />
           <SignatureCard projectId={projectId} submittal={submittal} />
+          <ShowcaseSubmittalPanel
+            reference={submittal.ref}
+            titleEn={submittal.titleEn}
+            titleAr={submittal.titleAr}
+            revisionNo={submittal.revisionNo}
+          />
           <FilesCard
             key={submittal.revisionId}
             projectId={projectId}
@@ -164,6 +168,7 @@ function Submittal({
             shownId={chosenId}
             onShow={show}
           />
+          <DatesCard submittal={submittal} />
           <Card>
             <Heading level={2} className="mb-3 text-lg">
               {t('submittals.details')}

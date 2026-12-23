@@ -56,6 +56,10 @@ objectStorage:
   documentCredentialsSecretRef:
     name: pm-s3-documents
 
+renderer:
+  credentialsSecretRef:
+    name: pm-renderer
+
 oidc:
   issuerUrl: https://id.example.test/realms/pm
   clientId: pm-api

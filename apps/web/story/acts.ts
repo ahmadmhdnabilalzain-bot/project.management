@@ -82,11 +82,14 @@ export async function signTheAnswer(
   page: Page,
   code: RegExp,
   {
+    file = 'data-sheet',
     reason,
     signedInAt,
     signer,
     confirm,
   }: {
+    /** The file the dialog must name: what is signed is the file of this revision. */
+    readonly file?: string;
     readonly reason?: string;
     readonly signedInAt?: number;
     /** Who the dialog names, and whose name is written as their mark. */
@@ -125,7 +128,7 @@ export async function signTheAnswer(
   const dialog = page.getByRole('dialog', { name: 'Sign your decision' });
   await expect(dialog).toContainText(signer);
   await expect(dialog).toContainText('Resident engineer');
-  await expect(dialog).toContainText('data-sheet');
+  await expect(dialog).toContainText(file);
   if (reason) await expect(dialog).toContainText(reason);
   await dialog.getByRole('textbox', { name: 'Your name' }).fill(signer);
   await picture(page, reason ? 'story-signing' : 'story-signing-approval');

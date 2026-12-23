@@ -29,8 +29,8 @@ const items = () => [
   testWorkItem(1, { overdue: true, dueAt: '2026-12-18T06:00:00.000000Z' }),
   // 21:00 UTC on the 21st is already today on site, and still ahead of 14:00 there.
   testWorkItem(2, { dueAt: '2026-12-22T15:00:00.000000Z' }),
-  testWorkItem(3, { dueAt: '2026-12-23T06:00:00.000000Z', stepKey: 'contractorCheck' }),
-  testWorkItem(4, { stepKey: 'someLaterStep' }),
+  testWorkItem(3, { dueAt: '2026-12-23T06:00:00.000000Z', kind: 'contractorCheck' }),
+  testWorkItem(4, { kind: 'step' }),
 ];
 
 describe('what waits for me', () => {
@@ -68,6 +68,58 @@ describe('what waits for me', () => {
     expect(check).toHaveTextContent('Check and forward: Stone sample 3');
     const other = await first(/^No due date/);
     expect(other).toHaveTextContent('Act on your step: Stone sample 4');
+  });
+
+  it('says_what_to_do_with_a_record_sent_back', async () => {
+    await renderApp({
+      work: fakeWork([
+        testWorkItem(1, { kind: 'resubmitReturned' }),
+        testWorkItem(2, { kind: 'resubmitRejected' }),
+      ]),
+    });
+
+    const rows = await group(/^No due date/);
+    expect(rows[0]).toHaveTextContent('Revise and resubmit: Stone sample 1');
+    expect(rows[1]).toHaveTextContent('Rejected, send a new revision: Stone sample 2');
+  });
+
+  it('keeps_a_title_in_its_own_direction_inside_the_sentence', async () => {
+    await renderApp({
+      language: 'ar',
+      work: fakeWork([testWorkItem(1, { record: { title: 'Door set (FD60) - 2' } })]),
+    });
+
+    const title = await screen.findByText('Door set (FD60) - 2');
+    expect(title.tagName).toBe('BDI');
+    expect(title.closest('a')).toHaveAccessibleName('راجعوا: Door set (FD60) - 2');
+  });
+
+  it('reads_on_when_every_item_of_the_first_page_is_hidden', async () => {
+    const work = fakeWork([testWorkItem(1)]);
+    work.pageSize = 2;
+    work.hiddenFirst = 4;
+    await renderApp({ work });
+
+    expect(await group(/^No due date/)).toHaveLength(1);
+    expect(
+      screen.queryByRole('heading', { name: 'Nothing waits for you' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('keeps_the_focus_when_there_is_no_more_to_show', async () => {
+    const user = userEvent.setup();
+    const work = fakeWork(items());
+    work.pageSize = 2;
+    await renderApp({ work });
+    await group(/^Overdue/);
+
+    await user.click(screen.getByRole('button', { name: 'Show more work' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Show more work' })).not.toBeInTheDocument();
+    });
+    // The first of what came: the reader goes on where they were.
+    expect(screen.getByRole('link', { name: 'Check and forward: Stone sample 3' })).toHaveFocus();
   });
 
   it('offers_no_link_to_a_record_without_a_screen', async () => {
