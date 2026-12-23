@@ -25,7 +25,7 @@ provisional_assistant:
         - 'mir-301'
         - 'wir-204'
         - 'wir-205'
-      expected_answer: 'Yes, three. MIR-FC-301 (chilled water pipe DN100 delivery) is booked for day 1, WIR-FC-204 (MEP ceiling void, L7 to L9) is booked for day 2 and WIR-FC-205 (L10 electrical first fix) for day 6.'
+      expected_answer: 'Yes, three. MIR-LH-301 (chilled water pipe DN100 delivery) is booked for {date:1}, WIR-LH-204 (MEP ceiling void, L7 to L9) is booked for {date:2} and WIR-LH-205 (L10 electrical first fix) for {date:6}.'
     - id: 'aq-002'
       asker: 'u-nadia'
       question: 'What is holding up the CCTV installation?'
@@ -43,7 +43,7 @@ provisional_assistant:
         - 'blk-001'
         - 'blk-003'
         - 'blk-004'
-      expected_answer: 'Three open blockers. The L7 to L9 ceiling is not ready, the CCTV submittal is held by open ceiling comments, and a conduit delivery is late. The ceiling cannot close until the MEP ceiling void inspection passes on day 2.'
+      expected_answer: 'Three open blockers. The L7 to L9 ceiling is not ready, the CCTV submittal is held by open ceiling comments, and a conduit delivery is late. The ceiling cannot close until the MEP ceiling void inspection passes on {date:2}.'
     - id: 'aq-003'
       asker: 'u-faris'
       question: 'Which of our staff documents expire in the next 30 days?'
@@ -84,7 +84,7 @@ provisional_assistant:
             value: 'awaiting_owner'
       expected_ids:
         - 'var-002'
-      expected_answer: 'Yes. VAR-FC-002, the upgrade of the lobby floor finish to natural stone, has been with the owner since day -6. It has no effect on the completion date.'
+      expected_answer: 'Yes. VAR-LH-002, the upgrade of the lobby floor finish to natural stone, has been with the owner since {date:-6}. It has no effect on the completion date.'
     - id: 'aq-005'
       asker: 'u-ibrahim'
       question: 'Do we have any authority inspections coming next week?'
@@ -99,4 +99,4 @@ provisional_assistant:
             op: 'lte'
             value: 7
       expected_ids: []
-      expected_answer: 'There is no authority inspection recorded for next week. The last two on record were the structural inspection before the podium slab pour (passed) and the civil defence fire alarm inspection on day -4 (failed, three comments still open). If one is booked outside the app, ask the contractor to enter it.'
+      expected_answer: 'There is no authority inspection recorded for next week. The last two on record were the structural inspection before the podium slab pour (passed) and the civil defence fire alarm inspection on {date:-4} (failed, three comments still open). If one is booked outside the app, ask the contractor to enter it.'

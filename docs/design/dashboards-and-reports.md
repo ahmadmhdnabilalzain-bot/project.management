@@ -739,7 +739,7 @@ An event looks like this (camelCase):
 {
   "kind": "inspection",
   "sourceId": "…",
-  "title": "WIR-FC-204 MEP ceiling void, L7 to L9",
+  "title": "WIR-LH-204 MEP ceiling void, L7 to L9",
   "startsAt": "2026-12-09T05:00:00Z",
   "endsAt": "2026-12-09T06:00:00Z",
   "status": "scheduled",
@@ -774,7 +774,7 @@ A calendar app cannot sign in, so the feed authenticates by a token in the URL. 
 | Expires | **90 days by default**, renewable from the UI (rotation, which issues a new URL). A tenant may set up to 365. A used or expired token is never extended by a sweeper, because `expires_at` is checked on every fetch. |
 | GET-only | The route accepts GET and HEAD, and any other method is `405`. The token authorises only this route. It starts no session, sets no cookie and reaches no other API (a feed principal can call `CalendarService` and nothing else). |
 | Scope | Every fetch runs the same sources under the **user's current** scope, so a user who loses access sees those events vanish at the next fetch. A deactivated user, a removed participant or an unlinked identity makes the token return `404`. |
-| Content | **S0 only**, and **generic by default**: the title is the kind plus the reference, for example "Meeting MOM-FC-WPM-015" or "Inspection WIR-FC-204", with start, end, status and a link back. **Full record titles are a per-user opt-in** (`POST /me/calendar-feed` with `fullTitles: true`) behind a warning that the file leaves the platform and is synced to third-party calendars. No attendees, no minutes, no description, no location text beyond the room name. The `UID` and the link back carry record ids: this is safe because RLS answers 404 to anyone who cannot read the record, so an id alone reveals nothing. |
+| Content | **S0 only**, and **generic by default**: the title is the kind plus the reference, for example "Meeting MOM-LH-WPM-015" or "Inspection WIR-LH-204", with start, end, status and a link back. **Full record titles are a per-user opt-in** (`POST /me/calendar-feed` with `fullTitles: true`) behind a warning that the file leaves the platform and is synced to third-party calendars. No attendees, no minutes, no description, no location text beyond the room name. The `UID` and the link back carry record ids: this is safe because RLS answers 404 to anyone who cannot read the record, so an id alone reveals nothing. |
 | Window | 30 days back to 90 days ahead, at most 1,000 events. Cancelled events stay for 14 days so clients remove them. |
 | Transport | `Referrer-Policy: no-referrer`, `Cache-Control: private, max-age=0, must-revalidate`, an ETag with `If-None-Match` (`304`), HTTPS only. The route is declared with **`secretPath: true`**, defined in `docs/api/conventions.md` §11.0. The flag makes the request serializer, the 404 handler, `securityEvent` and telemetry span names log the **route template** (`/calendar-feeds/:token.ics`) and never the concrete path, so the token does not reach an application log. The test `secret-path.canary.test.ts` proves a canary token reaches no sink. **Residual risk:** edge proxies and platform logs (Caddy, the load balancer, Render) keep raw URLs unless their own config redacts the path, so a token can live in those logs until it expires or is rotated. The short default expiry and rotation limit that exposure. |
 | Abuse | 60 fetches per token per hour, then `429`. A **per-IP limit for unknown tokens** (default 20 per minute, then `429`) stops guessing, and does not reveal whether a token exists. Refusals log through `securityEvent`. |
