@@ -901,3 +901,35 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
 - **Interpretation:** every screen the client sees on the demo is looked at by the leader in both languages, on a laptop and on a projector size, before it is shown. A screen that looks unfinished is improved or left out of the demo. Correct function is not enough.
 - **Enforced in:** the review of the demo screens, `docs/HANDOVER.md`.
 - **Status:** active
+
+### L-077 — 2026-12-23 — Drawings, CAD, printing and notes: no other tool needed
+
+- **Source:** chat, session `session_01MHFn2pmJyvNikjPxyrMQCK`, six messages in a row
+- **Verbatim:**
+
+  > autocad drawing need to be detailed. same as revit
+  >
+  > ability to covert cad to pdf also
+  >
+  > ability to connect to printer on site
+  >
+  > ability to make something on the drawing
+  >
+  > for submittals also. ability to make and add notes
+  >
+  > literally anything that the engineers would need should be done on the app. they should require any extra tools
+
+- **Interpretation:** read as "they should not require any extra tools", in line with L-014 and L-016. Drawings from AutoCAD and Revit are shown in full detail, and the example drawings look like real ones. A CAD file becomes a PDF inside the app. Drawings are printed from the app on the printer of the site. Engineers mark a drawing and add notes, in a submittal and on the drawing. A converter or licence that costs money is asked first, with the amount.
+- **Enforced in:** `docs/design/markup-and-stamps.md`, `docs/HANDOVER.md` (Active work).
+- **Status:** active
+
+### L-078 — 2026-12-23 — The assistant knows the regulations, and its hints are accurate
+
+- **Source:** chat, session `session_01MHFn2pmJyvNikjPxyrMQCK`
+- **Verbatim:**
+
+  > and the AI assistant should be linked and accessing the knowledge and regulations so that he can also give hints. and they have to be accurate 100%
+
+- **Interpretation:** the assistant and the review hints read the regulation reference (L-071, L-072) beside the records of the project. No AI model is right every time, so the rule is built around that: a statement about a regulation is shown only with the entry it comes from, checked by our code and not by the model; what is not in the reference is answered with "not in the reference"; an entry that nobody has confirmed at its source says so; and a limit is compared by our code, never by the model. A hint never blocks and never decides (L-057).
+- **Enforced in:** `docs/design/ai-review-hints.md`, `docs/design/project-assistant.md`, ADR-0008.
+- **Status:** active

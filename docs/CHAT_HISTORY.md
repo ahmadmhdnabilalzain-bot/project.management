@@ -576,6 +576,23 @@ half an hour after the first.
   account and nothing was created.
 - Promised: the exact monthly cost before anything is bought.
 
+**09:33 to 09:40, the owner and the leader** (what the demo must show)
+
+- Owner: "just for the sake of me showing a demo for a client" (L-075) and "visuals have to be
+  really professional though. i dont want a cheap interface" (L-076).
+- The leader opened the screens of `main` and looked. Clean: the register and the review page.
+  Not good enough: the project page and the home page are nearly empty, and the example drawing is
+  five boxes with room names.
+- Owner, six messages: detailed AutoCAD and Revit drawings, CAD to PDF, printing on site, marks and
+  notes on a drawing and on a submittal, and no extra tool for engineers (L-077). Then: the AI
+  assistant uses the regulations, and its hints must be "accurate 100%" (L-078).
+- Given out: demo visuals, example drawings, markup API, markup tools, CAD and printing, regulation
+  knowledge base.
+- Correction owed to the owner: the first story passed on the machine of the worker. Its automated
+  run on GitHub still fails at the first sign-in, because the test looks for the wrong menu entry.
+- Promised: no model is right every time, so a rule is shown only with its source, and what is not
+  in the reference is said to be missing. A paid licence, for DWG for example, is asked first.
+
 ## Arabic wording that needs a native reader
 
 - "Superseded": the drafts say ملغاة and "ملغى بإصدار أحدث"; the proposal is مُستبدلة.
