@@ -12,12 +12,14 @@ const UNSEEN_IN_NUMBER =
 /**
  * What no title may hold: control characters, line and paragraph separators, and every format or
  * other default-ignorable character (zero-width ones, direction embeddings, overrides and isolates
- * among them). Four stay, because Arabic text needs them: the zero-width non-joiner (U+200C), the
- * direction marks (U+200E, U+200F) and the Arabic letter mark (U+061C).
+ * among them). Some stay, because Arabic text needs them: the zero-width non-joiner (U+200C), the
+ * direction marks (U+200E, U+200F), the Arabic letter mark (U+061C), and the Arabic signs that
+ * Unicode counts as format characters but that are drawn (U+0600 to U+0605, U+06DD, U+0890,
+ * U+0891, U+08E2).
  */
 const UNSEEN_IN_TITLE =
-  /(?![\u200C\u200E\u200F\u061C])[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}]/u;
-/** What shows nothing by itself: the four above and spaces. */
+  /(?![\u200C\u200E\u200F\u061C\u0600-\u0605\u06DD\u0890\u0891\u08E2])[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}]/u;
+/** What shows nothing by itself: the four marks above and spaces. */
 const SHOWS_NOTHING = /^[\s\u200C\u200E\u200F\u061C]*$/u;
 
 /** A document number typed by a person: NFC, trimmed, single spaces and nothing unseen in it. */

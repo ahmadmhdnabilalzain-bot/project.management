@@ -68,6 +68,15 @@ const PEOPLE = {
 } as const;
 type Person = keyof typeof PEOPLE;
 
+/** One person with the same role on two projects, to carry a cursor from one to the other. */
+const IN_BOTH: Principal = {
+  ...PEOPLE.mainHr,
+  assignments: [PROJECT, OTHER_PROJECT].map((projectId) => ({
+    roleId: 'hr_officer',
+    scope: { level: 'project', projectId },
+  })),
+};
+
 let app: NestFastifyApplication;
 const repository = new InMemoryAttendanceRepository();
 
@@ -94,6 +103,7 @@ beforeAll(async () => {
       const target: PrincipalRequest = request;
       const person = request.headers['x-test-person'] as Person | undefined;
       if (person !== undefined) target.principal = PEOPLE[person];
+      if (request.headers['x-test-person'] === 'inBothProjects') target.principal = IN_BOTH;
       done();
     });
   await app.init();
@@ -423,5 +433,31 @@ describe('pagination', () => {
 
     expect(pages).toBe(3);
     expect(seen.sort()).toEqual(mine.sort());
+  });
+});
+
+describe('a cursor of the device list', () => {
+  it.each([
+    ['another project', OTHER_PROJECT, ''],
+    ['another filter', PROJECT, '&status=active'],
+  ])('is refused under %s', async (_what, projectId, filter) => {
+    repository.projects.add(OTHER_PROJECT);
+    await enrol('mainHr');
+    await enrol('mainHr');
+    const read = (project: string, query: string) =>
+      app.inject({
+        method: 'GET',
+        url: `/api/v1/projects/${project}/attendance-devices?limit=1${query}`,
+        headers: { 'x-test-person': 'inBothProjects' },
+      });
+    const { nextCursor } = (await read(PROJECT, '')).json<Page>();
+
+    const response = await read(projectId, `${filter}&cursor=${String(nextCursor)}`);
+
+    expect(nextCursor).not.toBeNull();
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toMatchObject({
+      errors: [{ path: 'cursor', message: 'CURSOR_INVALID' }],
+    });
   });
 });
