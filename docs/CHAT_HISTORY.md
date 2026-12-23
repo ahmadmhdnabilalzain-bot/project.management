@@ -700,3 +700,11 @@ half an hour after the first.
 - Said to the owner: the comparison for 32 systems is built; the money pages had mistakes a commercial manager would see, and they are being corrected.
 - Decided by the leader and told to the owner: the developer sees the price of a variation it has to approve on its own contract; consultants see only that there is one.
 - The owner answered on variations: "yea for variation the client will see." (L-086). The rule and the scope text are changed.
+
+**12:28 to 12:31** (the workers, and the first pictures)
+
+- The owner said: "make sure no sub session is stalling" (L-087).
+- Said to the owner: 19 workers are on a job, checked by their logs and files. Three sessions were finished and got new work. An alarm reports a branch that is quiet for 35 minutes.
+- Said to the owner: in the real product a developer's list of submittals was empty; it is being changed, because the client must have the full picture.
+- The owner got five pictures of the new look, with the faults the leader had already sent back: the light with a hard edge, figures out of line, red for plain counts, a menu without icons. New ones were promised for about 17:15 UAE time.
+- Open questions to the owner: is this the direction, and what would they change; at what time is the meeting tomorrow.
