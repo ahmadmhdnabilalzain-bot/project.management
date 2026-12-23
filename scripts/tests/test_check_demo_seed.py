@@ -1625,7 +1625,8 @@ class ConsistencyTests(unittest.TestCase):
 
 class QualityTests(unittest.TestCase):
     def test_four_ncrs_show_every_cost_state(self) -> None:
-        states = {n["id"]: (n["cost_state"], n["has_cost"]) for n in DOC[QUAL]["ncrs"]}
+        story = ("ncr-301", "ncr-302", "ncr-303", "ncr-304")
+        states = {n["id"]: (n["cost_state"], n["has_cost"]) for n in DOC[QUAL]["ncrs"] if n["id"] in story}
         self.assertEqual({"ncr-301": ("pending_decision", False), "ncr-302": ("decided", True),
                           "ncr-303": ("decided", False), "ncr-304": ("none", False)}, states)
 
@@ -2069,6 +2070,56 @@ class AttendanceTests(unittest.TestCase):
         self.assertTrue(has(found, "REF", "velocity_worker"))
         found = run(lambda d: d[ATT]["scenario"]["steps"][2].update(device="att-dvc-009"))
         self.assertTrue(has(found, "REF", "device"))
+
+
+class QualityRegisterTests(unittest.TestCase):
+    def expect(self, mutate, rule: str = "PROV-REGISTER") -> None:
+        self.assertIn(rule, rules(run(mutate)))
+
+    def register(self, doc: dict) -> dict:
+        return doc["provisional_quality_register"]
+
+    def test_an_open_inspection_has_no_outcome(self) -> None:
+        self.expect(lambda d: next(w for w in self.register(d)["inspections"] if w["status"] == "scheduled").update(outcome="pass"))
+
+    def test_a_failed_item_must_be_on_the_checklist(self) -> None:
+        self.expect(lambda d: next(w for w in self.register(d)["inspections"] if w["failed_items"])["failed_items"].append(99))
+
+    def test_every_ncr_has_one_story(self) -> None:
+        self.expect(lambda d: self.register(d)["ncr_details"].pop())
+
+    def test_a_low_cube_names_an_ncr(self) -> None:
+        self.expect(lambda d: next(p for p in self.register(d)["pours"] if p["ncr"]).update(ncr=None))
+
+    def test_a_snag_pin_lies_in_its_room(self) -> None:
+        self.expect(lambda d: self.register(d)["snags"][0].update(x=0, y=0))
+
+
+class SafetyTests(unittest.TestCase):
+    def permit(self, doc: dict, status: str, kind: str | None = None) -> dict:
+        return next(p for p in doc["provisional_safety"]["permits"]
+                    if p["status"] == status and (kind is None or p["type"] == kind))
+
+    def expect(self, mutate) -> None:
+        self.assertIn("PROV-SAFETY", rules(run(mutate)))
+
+    def test_an_active_permit_is_valid_today(self) -> None:
+        self.expect(lambda d: self.permit(d, "active").update(start_day=-9, valid_hours=10))
+
+    def test_a_requested_permit_has_no_issuer(self) -> None:
+        self.expect(lambda d: self.permit(d, "requested").update(issued_by="u-salma"))
+
+    def test_a_refusal_gives_its_reason(self) -> None:
+        self.expect(lambda d: self.permit(d, "rejected").update(note=None))
+
+    def test_a_confined_space_has_a_standby(self) -> None:
+        self.expect(lambda d: self.permit(d, "active", "confined_space").update(team=[{"role": "entrant", "trade": "plumber", "count": 2}]))
+
+    def test_no_incident_is_older_than_the_last_lost_time_injury(self) -> None:
+        self.expect(lambda d: d["provisional_safety"]["incidents"][0].update(day=-400))
+
+    def test_an_incident_with_open_actions_is_not_closed(self) -> None:
+        self.expect(lambda d: d["provisional_safety"]["incidents"][-1].update(status="closed"))
 
 
 if __name__ == "__main__":

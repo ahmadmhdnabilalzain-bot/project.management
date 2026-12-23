@@ -58,7 +58,9 @@ recomputes what its design computes, so the story cannot drift from the data:
   PROV-HINTS         planted-defect sheets: the hints are recomputed from the sheet metadata (AI review hints)
   STAGE              the project's opening move: at construction, on the main contract, no later than day 0
   PROV-CHAT          the demo-only reach rule, a record thread and a channel (U-42)
-  PROV-QUALITY       four NCRs in every cost state, and cost rows that agree with the NCR flags (G-24)
+  PROV-QUALITY       NCRs in every cost state, and cost rows that agree with the NCR flags (G-24)
+  PROV-REGISTER      the showcase's inspections, checklists, NCR stories, cube results and snags agree with each other
+  PROV-SAFETY        the showcase's permits to work, talks, observations, incidents and lost-time record tell one story
   FLOORS             no text names a floor the building does not have
   DAY-TEXT           no text says "day N": a date a person reads is written {date:N}
   RECORD-CODE        one project code, and numbers that rise with the dates
@@ -1903,6 +1905,7 @@ def check_wave1_refs(doc: dict) -> list[Finding]:
     companies, personas = set(_companies(doc)), set(_personas(doc))
     collections = {c: {i["id"] for i in _items(doc, c)} for c in COLLECTIONS}
     collections["decisions"] = {d["id"] for d in _prov(doc, "provisional_decisions").get("decisions", [])}
+    collections["inspections"] = set(_all_inspections(doc))
     organisation = _prov(doc, "provisional_organisation")
     workers = {w["id"] for w in organisation.get("workers", [])}
 
@@ -2673,8 +2676,8 @@ def check_prov_quality(doc: dict) -> list[Finding]:
             out.append(Finding("PROV-QUALITY", path, "an NCR is raised in the past, due after it is raised, and closed after it is raised"))
         if n["causes_delay"] != (n["delay_days_estimate"] is not None) or n["causes_delay"] != (n["affected_work_package"] is not None):
             out.append(Finding("PROV-QUALITY", f"{path}.causes_delay", "a delaying NCR has a delay estimate in days and the package it delays"))
-        if n["source_kind"] == "wir" and n["source"] is None or n["source_kind"] != "wir" and n["source"] is not None:
-            out.append(Finding("PROV-QUALITY", f"{path}.source", "a work-inspection NCR names its inspection, and no other NCR does"))
+        if (n["source_kind"] in ("wir", "mir")) != (n["source"] is not None):
+            out.append(Finding("PROV-QUALITY", f"{path}.source", "an NCR from a work or material inspection names it, and no other NCR does"))
         for field in ("description", "location", "no_contract_reason"):
             text = n[field]
             if text and (_money(text) or re.search(r"back-?charge|estimate", text, re.IGNORECASE)):
@@ -3370,7 +3373,7 @@ def check_order_of_events(doc: dict) -> list[Finding]:
             finished = activities.get(a.get("activity", ""), {}).get("actual_finish_day")
             need(finished is not None and (a["submitted_day"] is None or a["submitted_day"] >= finished),
                  path, "a completion is submitted after the activity it names has finished")
-    inspections = {w["id"]: w for w in _items(doc, "inspections")}
+    inspections = _all_inspections(doc)
     for i, ncr in enumerate(_prov(doc, "provisional_quality").get("ncrs", [])):
         path = f"$.provisional_quality.ncrs[{i}].raised_day"
         collection, _, ident = (ncr["source"] or "").partition(":")
@@ -3436,10 +3439,156 @@ def check_record_numbers(doc: dict) -> list[Finding]:
     return out
 
 
+# ---------------------------------------------------------------------------
+# The quality register and the safety records behind the showcase screens.
+# ---------------------------------------------------------------------------
+
+DONE_STATES = {"inspected", "closed"}
+
+
+def _all_inspections(doc: dict) -> dict[str, dict]:
+    """The inspections of 04-operations.yaml and of the quality register, by id."""
+    register = _prov(doc, "provisional_quality_register").get("inspections", [])
+    return {w["id"]: w for w in [*_items(doc, "inspections"), *register]}
+
+
+def check_quality_register(doc: dict) -> list[Finding]:
+    """The register, its checklists, the NCR stories, the cube results and the snags agree with each other."""
+    out: list[Finding] = []
+    register = _prov(doc, "provisional_quality_register")
+    if not register:
+        return out
+    base = "$.provisional_quality_register"
+    companies, personas = _companies(doc), _personas(doc)
+    checklists = {c["id"]: c for c in register["checklists"]}
+    ncrs = {n["id"] for n in _prov(doc, "provisional_quality").get("ncrs", [])}
+    linked = {kind: {r["id"] for r in _items(doc, kind)} for kind in ("documents", "deliveries", "submittals", "work_packages", "inspections")}
+
+    def need(condition: bool, path: str, message: str) -> None:
+        if not condition:
+            out.append(Finding("PROV-REGISTER", path, message))
+
+    def resolve(ref: str | None, kind: str, path: str) -> None:
+        if ref is not None:
+            collection, _, ident = ref.partition(":")
+            need(collection == kind and ident in linked[kind], path, f"{ref!r} is not a record of {kind}")
+
+    existing = {e["inspection"] for e in register["existing"]}
+    need(existing == linked["inspections"], f"{base}.existing", "describes every inspection of 04-operations.yaml once")
+    for section, rows in (("inspections", register["inspections"]), ("existing", register["existing"])):
+        for i, w in enumerate(rows):
+            path = f"{base}.{section}[{i}]"
+            checklist = checklists.get(w["checklist"])
+            need(checklist is not None, f"{path}.checklist", "names a checklist of the register")
+            if checklist is not None:
+                need(all(0 <= n < len(checklist["items"]) for n in w["failed_items"]), f"{path}.failed_items", "names items of its checklist")
+            need(w["company"] in companies, f"{path}.company", "is a company of the project")
+            need(w["supplier_company"] is None or w["supplier_company"] in companies, f"{path}.supplier_company", "is a company of the project")
+            need(w["work_package"] is None or w["work_package"] in linked["work_packages"], f"{path}.work_package", "is a work package")
+            resolve(w["drawing"], "documents", f"{path}.drawing")
+            resolve(w["delivery"], "deliveries", f"{path}.delivery")
+            resolve(w["submittal"], "submittals", f"{path}.submittal")
+    for i, w in enumerate(register["inspections"]):
+        path = f"{base}.inspections[{i}]"
+        done = w["status"] in DONE_STATES
+        need(done == (w["outcome"] is not None), path, "an outcome is set exactly for a completed inspection")
+        need((w["status"] == "submitted") == (w["scheduled_day"] is None), path, "only a submitted inspection has no slot")
+        if w["scheduled_day"] is not None:
+            need(w["scheduled_day"] <= 0 if done else w["scheduled_day"] >= 0, path, "a completed inspection is past, a booked one is not")
+            need(w["requested_day"] <= min(w["scheduled_day"], 0), path, "is requested in the past and no later than its slot")
+        need((w["outcome"] in ("fail", "pass_with_comments")) == bool(w["failed_items"]), path, "failed or commented items go with a fail or comments")
+        need(not w["failed_items"] or w["comment"] is not None, path, "failed or commented items have a comment")
+        need((w["kind"] == "material") == (w["material"] is not None), path, "a material inspection names its material")
+        need(w["number"].startswith("MIR-" if w["kind"] == "material" else "WIR-"), path, "the number follows the kind")
+        need(w["requested_by"] in personas and w["inspector"] in personas, path, "is requested and inspected by personas")
+
+    details = [d["ncr"] for d in register["ncr_details"]]
+    need(sorted(details) == sorted(ncrs), f"{base}.ncr_details", "tells the story of every NCR once")
+    for i, d in enumerate(register["ncr_details"]):
+        resolve(d["drawing"], "documents", f"{base}.ncr_details[{i}].drawing")
+
+    for i, pour in enumerate(register["pours"]):
+        path = f"{base}.pours[{i}]"
+        need(pour["cast_day"] < 0 and pour["required_mpa"] > 0, path, "a pour is cast in the past")
+        need(pour["lab_company"] in companies, f"{path}.lab_company", "is a company of the project")
+        need(len(pour["results_7"]) == (3 if pour["cast_day"] <= -7 else 0), f"{path}.results_7", "three cubes, once 7 days have passed")
+        need(len(pour["results_28"]) == (3 if pour["cast_day"] <= -28 else 0), f"{path}.results_28", "three cubes, once 28 days have passed")
+        results = pour["results_28"]
+        below = bool(results) and min(results) < pour["required_mpa"]
+        need(below == (pour["ncr"] is not None), f"{path}.ncr", "a pour with a cube below the required strength, and no other, names an NCR")
+        need(pour["ncr"] is None or pour["ncr"] in ncrs, f"{path}.ncr", "is an NCR")
+
+    rooms = {r["id"]: r for r in register["rooms"]}
+    for i, snag in enumerate(register["snags"]):
+        path = f"{base}.snags[{i}]"
+        room = rooms.get(snag["room"])
+        need(room is not None and room["x"] <= snag["x"] <= room["x"] + room["w"] and room["y"] <= snag["y"] <= room["y"] + room["h"],
+             path, "the pin lies inside its room on the plan")
+        need(snag["company"] in companies and snag["logged_by"] in personas, path, "names a company and a persona")
+        need(snag["logged_day"] <= 0 and snag["due_day"] > snag["logged_day"], path, "is logged in the past and due after that")
+    return out
+
+
+def check_safety(doc: dict) -> list[Finding]:
+    """Permits to work, talks, observations, incidents and the lost-time record tell one possible story."""
+    out: list[Finding] = []
+    safety = _prov(doc, "provisional_safety")
+    if not safety:
+        return out
+    base = "$.provisional_safety"
+    companies, personas = _companies(doc), _personas(doc)
+    hazards, controls = {h["id"] for h in safety["hazards"]}, {c["id"] for c in safety["controls"]}
+
+    def need(condition: bool, path: str, message: str) -> None:
+        if not condition:
+            out.append(Finding("PROV-SAFETY", path, message))
+
+    for i, permit in enumerate(safety["permits"]):
+        path = f"{base}.permits[{i}]"
+        status, start = permit["status"], permit["start_day"]
+        need(set(permit["hazards"]) <= hazards and set(permit["controls"]) <= controls, path, "names listed hazards and controls")
+        need(bool(permit["hazards"]) and bool(permit["controls"]), path, "has hazards and controls")
+        need(permit["company"] in companies and permit["requested_by"] in personas, path, "names a company and a requester")
+        need((status in ("active", "suspended", "closed")) == (permit["issued_by"] is not None), path, "only an issued permit has an issuer")
+        need((status in ("rejected", "suspended")) == (permit["note"] is not None), path, "a refusal and a suspension, and nothing else, give a reason")
+        need(re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", permit["start_time"]) is not None, f"{path}.start_time", "is a time of day")
+        need(permit["valid_hours"] > 0 and all(member["count"] > 0 for member in permit["team"]), path, "has hours and a team")
+        roles = {member["role"] for member in permit["team"]}
+        need(permit["type"] != "confined_space" or {"entrant", "standby"} <= roles, f"{path}.team", "a confined space has entrants and a standby")
+        need(permit["type"] != "hot_works" or "fire_watch" in roles, f"{path}.team", "hot work has a fire watch")
+        if status == "active":
+            need(start <= 0 and -start * 24 < permit["valid_hours"], path, "an active permit is still valid today")
+        elif status == "suspended":
+            need(start == 0, path, "the suspended permit is one of today")
+        elif status == "closed":
+            need(start < 0, path, "a closed permit is of an earlier day")
+        elif status == "requested":
+            need(start >= 0, path, "a requested permit is not in the past")
+    for i, talk in enumerate(safety["toolbox_talks"]):
+        path = f"{base}.toolbox_talks[{i}]"
+        need(talk["day"] <= 0 and talk["attendees"] > 0 and talk["presenter"] in personas, path, "is past, attended and presented")
+    for i, item in enumerate(safety["observations"]):
+        path = f"{base}.observations[{i}]"
+        need(item["raised_day"] <= 0 and item["due_day"] >= item["raised_day"], path, "is raised in the past and due no earlier")
+        need(item["type"] != "unsafe_condition" or item["risk"] is not None, path, "an unsafe condition has a risk rating")
+        need(item["assignee"] in companies and item["raised_by"] in personas, path, "names a company and a persona")
+    records = safety["records"]
+    need(records["last_lost_time_day"] < 0 and records["hours_since_lost_time"] > 0, f"{base}.records", "the last lost-time injury is in the past")
+    for i, incident in enumerate(safety["incidents"]):
+        path = f"{base}.incidents[{i}]"
+        need(records["last_lost_time_day"] < incident["day"] <= 0, path, "is past and after the last lost-time injury (none of these is one)")
+        need(incident["company"] in companies, f"{path}.company", "is a company of the project")
+        open_actions = [a for a in incident["actions"] if a["done_day"] is None]
+        need((incident["status"] == "closed") == (not open_actions), path, "an incident is closed exactly when every action is done")
+        need(all(a["owner"] in companies and (a["done_day"] is None or incident["day"] <= a["done_day"] <= 0) for a in incident["actions"]),
+             f"{path}.actions", "actions have an owner and are done after the event")
+    return out
+
+
 PROVISIONAL_RULES = (check_inspectors, check_trade_chain, check_order_of_events, check_raised_deviations, check_record_numbers,
                      check_text_of_records, check_sequence, check_work_timing, check_story_records, check_minutes, check_calendar, check_prov_names, check_prov_org, check_prov_docs, check_prov_approvals, check_prov_tender,
                      check_prov_variations, check_prov_assistant, *WAVE1_RULES,
-                     check_responsibility, check_emergency, check_document_exchange, check_pre_submission, check_deliveries)
+                     check_responsibility, check_quality_register, check_safety, check_emergency, check_document_exchange, check_pre_submission, check_deliveries)
 
 
 def check_seed(doc: dict, schema: dict, deny_names: list[str]) -> list[Finding]:

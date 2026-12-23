@@ -120,6 +120,222 @@ provisional_quality:
       closed_by: null
       disposition: null
       closed_day: null
+    - id: 'ncr-305'
+      ref: 'NCR-LH-0005'
+      source_kind: 'wir'
+      source: 'inspections:wir-166'
+      category: 'workmanship'
+      severity: 'major'
+      description: 'Honeycombing at the base of two columns on L8, reinforcement visible on one face.'
+      location: 'L8 columns'
+      responsible_company: 'gc-ironbark'
+      contract: 'con-main'
+      issuer_company: 'sup-keystone'
+      raised_by: 'u-salma'
+      status: 'closed'
+      reinspection: 'passed'
+      raised_day: -66
+      due_day: -52
+      causes_delay: false
+      delay_days_estimate: null
+      affected_work_package: null
+      cost_state: 'decided'
+      has_cost: false
+      no_contract_basis: null
+      no_contract_reason: null
+      cost_decided_by: 'u-nadia'
+      closed_by: 'u-ibrahim'
+      disposition: 'repair'
+      closed_day: -50
+    - id: 'ncr-306'
+      ref: 'NCR-LH-0006'
+      source_kind: 'wir'
+      source: 'inspections:wir-176'
+      category: 'workmanship'
+      severity: 'major'
+      description: 'The L4 water supply lost pressure in the test. A tee joint above a kitchen leaked.'
+      location: 'L4 riser and kitchens'
+      responsible_company: 'dom-bluewren-plumbing'
+      contract: 'con-bluewren'
+      issuer_company: 'sup-keystone'
+      raised_by: 'u-salma'
+      status: 'rectified'
+      reinspection: 'passed'
+      raised_day: -32
+      due_day: -25
+      causes_delay: false
+      delay_days_estimate: null
+      affected_work_package: null
+      cost_state: 'pending_decision'
+      has_cost: false
+      no_contract_basis: null
+      no_contract_reason: null
+      cost_decided_by: null
+      closed_by: null
+      disposition: 'rework'
+      closed_day: null
+    - id: 'ncr-307'
+      ref: 'NCR-LH-0007'
+      source_kind: 'wir'
+      source: 'inspections:wir-180'
+      category: 'design_compliance'
+      severity: 'critical'
+      description: 'The fire stop at the slab edge is missing for about six metres behind the facade on L6.'
+      location: 'L6 east facade'
+      responsible_company: 'dom-glasswing-facade'
+      contract: 'con-glasswing'
+      issuer_company: 'sup-keystone'
+      raised_by: 'u-salma'
+      status: 'responded'
+      reinspection: null
+      raised_day: -24
+      due_day: -4
+      causes_delay: true
+      delay_days_estimate: 5
+      affected_work_package: 'wp-facade'
+      cost_state: 'pending_decision'
+      has_cost: false
+      no_contract_basis: null
+      no_contract_reason: null
+      cost_decided_by: null
+      closed_by: null
+      disposition: null
+      closed_day: null
+    - id: 'ncr-308'
+      ref: 'NCR-LH-0008'
+      source_kind: 'wir'
+      source: 'inspections:wir-189'
+      category: 'coordination'
+      severity: 'major'
+      description: 'A fire damper in the L7 corridor cannot be reached for maintenance after the cable tray was fixed below it.'
+      location: 'L7 corridor'
+      responsible_company: 'mep-palmcool'
+      contract: 'con-mep'
+      issuer_company: 'sup-keystone'
+      raised_by: 'u-salma'
+      status: 'acknowledged'
+      reinspection: null
+      raised_day: -9
+      due_day: 3
+      causes_delay: true
+      delay_days_estimate: 3
+      affected_work_package: 'wp-mep-first-fix'
+      cost_state: 'pending_decision'
+      has_cost: false
+      no_contract_basis: null
+      no_contract_reason: null
+      cost_decided_by: null
+      closed_by: null
+      disposition: null
+      closed_day: null
+    - id: 'ncr-309'
+      ref: 'NCR-LH-0009'
+      source_kind: 'wir'
+      source: 'inspections:wir-181'
+      category: 'workmanship'
+      severity: 'minor'
+      description: 'The planter membrane has an open lap at one corner and a short upstand.'
+      location: 'P1 podium planters'
+      responsible_company: 'dom-tidemark-wp'
+      contract: 'con-tidemark'
+      issuer_company: 'sup-keystone'
+      raised_by: 'u-salma'
+      status: 'closed'
+      reinspection: 'passed'
+      raised_day: -22
+      due_day: -14
+      causes_delay: false
+      delay_days_estimate: null
+      affected_work_package: null
+      cost_state: 'decided'
+      has_cost: true
+      no_contract_basis: null
+      no_contract_reason: null
+      cost_decided_by: 'u-dina'
+      closed_by: 'u-ibrahim'
+      disposition: 'repair'
+      closed_day: -13
+    - id: 'ncr-310'
+      ref: 'NCR-LH-0010'
+      source_kind: 'mir'
+      source: 'inspections:mir-291'
+      category: 'material'
+      severity: 'minor'
+      description: 'The delivered bathroom tiles differ in shade from the approved sample. The batch is held in the store.'
+      location: 'Site store, L1'
+      responsible_company: 'gc-ironbark'
+      contract: 'con-main'
+      issuer_company: 'sup-keystone'
+      raised_by: 'u-salma'
+      status: 'issued'
+      reinspection: null
+      raised_day: -13
+      due_day: -2
+      causes_delay: false
+      delay_days_estimate: null
+      affected_work_package: null
+      cost_state: 'pending_decision'
+      has_cost: false
+      no_contract_basis: null
+      no_contract_reason: null
+      cost_decided_by: null
+      closed_by: null
+      disposition: 'reject'
+      closed_day: null
+    - id: 'ncr-311'
+      ref: 'NCR-LH-0011'
+      source_kind: 'audit'
+      source: null
+      category: 'housekeeping'
+      severity: 'minor'
+      description: 'Cement bags stored directly on the ground beside the hoist, some already hardened.'
+      location: 'Ground floor hoist area'
+      responsible_company: 'gc-ironbark'
+      contract: 'con-main'
+      issuer_company: 'sup-keystone'
+      raised_by: 'u-salma'
+      status: 'accepted'
+      reinspection: 'passed'
+      raised_day: -17
+      due_day: -12
+      causes_delay: false
+      delay_days_estimate: null
+      affected_work_package: null
+      cost_state: 'decided'
+      has_cost: false
+      no_contract_basis: null
+      no_contract_reason: null
+      cost_decided_by: 'u-mei'
+      closed_by: null
+      disposition: 'use_as_is'
+      closed_day: null
+    - id: 'ncr-312'
+      ref: 'NCR-LH-0012'
+      source_kind: 'audit'
+      source: null
+      category: 'workmanship'
+      severity: 'major'
+      description: 'Lintel bearing on two L7 doorways is shorter than the drawing shows.'
+      location: 'L7 west wing doorways'
+      responsible_company: 'gc-ironbark'
+      contract: 'con-main'
+      issuer_company: 'sup-keystone'
+      raised_by: 'u-salma'
+      status: 'rectified'
+      reinspection: null
+      raised_day: -7
+      due_day: 2
+      causes_delay: true
+      delay_days_estimate: 2
+      affected_work_package: 'wp-blockwork'
+      cost_state: 'pending_decision'
+      has_cost: false
+      no_contract_basis: null
+      no_contract_reason: null
+      cost_decided_by: null
+      closed_by: null
+      disposition: 'rework'
+      closed_day: null
   ncr_costs:
     - id: 'ncrc-302'
       ncr: 'ncr-302'
@@ -135,3 +351,3451 @@ provisional_quality:
       no_backcharge_basis: 'rework_at_own_cost'
       estimated_cost_aed: null
       visible_to: 'contract_parties_only'
+    - id: 'ncrc-305'
+      ncr: 'ncr-305'
+      contract: 'con-main'
+      backcharge_decision: 'none_required'
+      no_backcharge_basis: 'rework_at_own_cost'
+      estimated_cost_aed: null
+      visible_to: 'contract_parties_only'
+    - id: 'ncrc-309'
+      ncr: 'ncr-309'
+      contract: 'con-tidemark'
+      backcharge_decision: 'estimated'
+      no_backcharge_basis: null
+      estimated_cost_aed: 6400
+      visible_to: 'contract_parties_only'
+    - id: 'ncrc-311'
+      ncr: 'ncr-311'
+      contract: 'con-main'
+      backcharge_decision: 'none_required'
+      no_backcharge_basis: 'accepted_as_is'
+      estimated_cost_aed: null
+      visible_to: 'contract_parties_only'
+# The quality register behind the showcase screens: inspections beside those of 04-operations.yaml (details of those are under
+# `existing`), checklists, the story of every NCR, concrete cube results and snags on the typical floor plan. All invented.
+# The Arabic texts are drafts for a native reader.
+provisional_quality_register:
+  checklists:
+    - id: 'chk-rebar'
+      name: 'Reinforcement before concrete'
+      name_ar: 'حديد التسليح قبل الصب'
+      items:
+        - text: 'Bar size and spacing match the drawing'
+          text_ar: 'قطر القضبان والمسافات مطابقة للمخطط'
+        - text: 'Cover spacers in place'
+          text_ar: 'قطع تثبيت الغطاء الخرساني في مكانها'
+        - text: 'Lap lengths checked'
+          text_ar: 'أطوال التراكب مدققة'
+        - text: 'Openings and embedded items fixed'
+          text_ar: 'الفتحات والقطع المدفونة مثبتة'
+        - text: 'Formwork clean and free of debris'
+          text_ar: 'القالب نظيف وخال من المخلفات'
+    - id: 'chk-concrete'
+      name: 'Concrete pour and finish'
+      name_ar: 'صب الخرسانة والتشطيب'
+      items:
+        - text: 'Delivery ticket matches the approved mix'
+          text_ar: 'تذكرة التسليم مطابقة للخلطة المعتمدة'
+        - text: 'Slump and temperature recorded'
+          text_ar: 'تسجيل الهبوط ودرجة الحرارة'
+        - text: 'Cube samples taken'
+          text_ar: 'أخذ عينات المكعبات'
+        - text: 'Vibration complete, no honeycombing'
+          text_ar: 'الدمك مكتمل دون تعشيش'
+        - text: 'Curing started'
+          text_ar: 'بدأت المعالجة'
+    - id: 'chk-blockwork'
+      name: 'Blockwork and lintels'
+      name_ar: 'أعمال الطابوق والأعتاب'
+      items:
+        - text: 'Setting out matches the drawing'
+          text_ar: 'التخطيط مطابق للمخطط'
+        - text: 'Wall is plumb and level'
+          text_ar: 'الجدار رأسي ومستو'
+        - text: 'Ties fixed to columns'
+          text_ar: 'روابط التثبيت بالأعمدة مركبة'
+        - text: 'Lintels and bearing length correct'
+          text_ar: 'الأعتاب وطول الارتكاز صحيحان'
+        - text: 'Joints filled'
+          text_ar: 'الفواصل معبأة'
+    - id: 'chk-waterproofing'
+      name: 'Waterproofing membrane'
+      name_ar: 'أغشية العزل المائي'
+      items:
+        - text: 'Surface clean, dry and primed'
+          text_ar: 'السطح نظيف وجاف ومطلي بالأساس'
+        - text: 'Laps sealed'
+          text_ar: 'التراكبات ملحومة'
+        - text: 'Upstand height reached'
+          text_ar: 'ارتفاع الوزرة مكتمل'
+        - text: 'Penetrations sealed'
+          text_ar: 'الاختراقات محكمة'
+        - text: 'Flood test held'
+          text_ar: 'اختبار الغمر ناجح'
+    - id: 'chk-plumbing'
+      name: 'Plumbing pressure test'
+      name_ar: 'اختبار ضغط السباكة'
+      items:
+        - text: 'Test gauge calibrated'
+          text_ar: 'مقياس الاختبار معاير'
+        - text: 'Test pressure held for the set time'
+          text_ar: 'ثبات ضغط الاختبار للمدة المحددة'
+        - text: 'No leaks at joints'
+          text_ar: 'لا تسرب عند الوصلات'
+        - text: 'Supports and slopes correct'
+          text_ar: 'الدعامات والميول صحيحة'
+        - text: 'Open ends capped'
+          text_ar: 'النهايات المفتوحة مغطاة'
+    - id: 'chk-electrical'
+      name: 'Conduit and cable'
+      name_ar: 'المواسير والكابلات'
+      items:
+        - text: 'Conduit route matches the drawing'
+          text_ar: 'مسار المواسير مطابق للمخطط'
+        - text: 'Boxes fixed and level'
+          text_ar: 'العلب مثبتة ومستوية'
+        - text: 'Bend radius kept'
+          text_ar: 'نصف قطر الانحناء محفوظ'
+        - text: 'Cable identification fitted'
+          text_ar: 'ترقيم الكابلات مركب'
+        - text: 'Insulation test recorded'
+          text_ar: 'اختبار العزل مسجل'
+    - id: 'chk-duct'
+      name: 'Ductwork installation'
+      name_ar: 'تركيب مجاري الهواء'
+      items:
+        - text: 'Duct size and gauge as approved'
+          text_ar: 'مقاس وسماكة المجرى كالمعتمد'
+        - text: 'Hanger spacing correct'
+          text_ar: 'مسافات التعليق صحيحة'
+        - text: 'Joints sealed'
+          text_ar: 'الوصلات محكمة'
+        - text: 'Fire dampers accessible'
+          text_ar: 'مخمدات الحريق يمكن الوصول إليها'
+        - text: 'Insulation continuous'
+          text_ar: 'العزل متصل'
+    - id: 'chk-tiling'
+      name: 'Wall and floor tiling'
+      name_ar: 'تبليط الجدران والأرضيات'
+      items:
+        - text: 'Tile matches the approved sample'
+          text_ar: 'البلاط مطابق للعينة المعتمدة'
+        - text: 'Level and falls to drain'
+          text_ar: 'الاستواء والميول نحو المصرف'
+        - text: 'Joint width uniform'
+          text_ar: 'عرض الفواصل منتظم'
+        - text: 'No hollow tiles'
+          text_ar: 'لا يوجد بلاط أجوف'
+        - text: 'Grout and sealant complete'
+          text_ar: 'الترويب ومانع التسرب مكتملان'
+    - id: 'chk-facade'
+      name: 'Facade brackets and panels'
+      name_ar: 'أقواس وألواح الواجهة'
+      items:
+        - text: 'Anchor type and washer as approved'
+          text_ar: 'نوع المثبت والوردة كالمعتمد'
+        - text: 'Bracket position within tolerance'
+          text_ar: 'موضع القوس ضمن السماحية'
+        - text: 'Torque checked'
+          text_ar: 'عزم الربط مدقق'
+        - text: 'Fire stop fitted at slab edge'
+          text_ar: 'حاجز الحريق مركب عند حافة البلاطة'
+        - text: 'Gasket and seals continuous'
+          text_ar: 'الحشوات ومانعات التسرب متصلة'
+    - id: 'chk-ceiling'
+      name: 'Ceiling void and grid'
+      name_ar: 'فراغ السقف وشبكة التعليق'
+      items:
+        - text: 'Services complete above the grid'
+          text_ar: 'الخدمات مكتملة فوق الشبكة'
+        - text: 'Hanger spacing as the shop drawing'
+          text_ar: 'مسافات التعليق حسب المخطط التنفيذي'
+        - text: 'Grid level and aligned'
+          text_ar: 'الشبكة مستوية ومصطفة'
+        - text: 'Access panels positioned'
+          text_ar: 'أبواب الكشف في مواضعها'
+        - text: 'Fire stopping at penetrations'
+          text_ar: 'سد الحريق عند الاختراقات'
+    - id: 'chk-material'
+      name: 'Material received on site'
+      name_ar: 'استلام المواد في الموقع'
+      items:
+        - text: 'Delivery note matches the order'
+          text_ar: 'سند التسليم مطابق للطلب'
+        - text: 'Product matches the approved submittal'
+          text_ar: 'المنتج مطابق للتقديم المعتمد'
+        - text: 'Test or origin certificate attached'
+          text_ar: 'شهادة الاختبار أو المنشأ مرفقة'
+        - text: 'No transport damage'
+          text_ar: 'لا أضرار نقل'
+        - text: 'Stored off the ground and covered'
+          text_ar: 'مخزن بعيدا عن الأرض ومغطى'
+  inspections:
+    - id: 'wir-161'
+      number: 'WIR-LH-161'
+      kind: 'work'
+      trade: 'rebar'
+      title: 'L6 core wall reinforcement'
+      title_ar: 'تسليح جدران القلب في الطابق السادس'
+      status: 'closed'
+      outcome: 'pass'
+      requested_day: -94
+      scheduled_day: -92
+      requested_by: 'u-dina'
+      inspector: 'u-salma'
+      company: 'gc-ironbark'
+      work_package: 'wp-superstructure'
+      floor: 'L6'
+      zone: 'Tower core walls'
+      zone_ar: 'جدران قلب البرج'
+      drawing: 'documents:doc-str-301'
+      checklist: 'chk-rebar'
+      failed_items: []
+      comment: null
+      comment_ar: null
+      material: null
+      material_ar: null
+      supplier_company: null
+      delivery: null
+      delivery_note_no: null
+      quantity: null
+      unit: null
+      submittal: null
+    - id: 'wir-162'
+      number: 'WIR-LH-162'
+      kind: 'work'
+      trade: 'concrete'
+      title: 'L6 slab pour'
+      title_ar: 'صب بلاطة الطابق السادس'
+      status: 'closed'
+      outcome: 'pass'
+      requested_day: -90
+      scheduled_day: -88
+      requested_by: 'u-dina'
+      inspector: 'u-salma'
+      company: 'gc-ironbark'
+      work_package: 'wp-superstructure'
+      floor: 'L6'
+      zone: 'Slab, full floor'
+      zone_ar: 'البلاطة كاملة'
+      drawing: 'documents:doc-str-501'
+      checklist: 'chk-concrete'
+      failed_items: []
+      comment: null
+      comment_ar: null
+      material: null
+      material_ar: null
+      supplier_company: null
+      delivery: null
+      delivery_note_no: null
+      quantity: null
+      unit: null
+      submittal: null
+    - id: 'wir-163'
+      number: 'WIR-LH-163'
+      kind: 'work'
+      trade: 'rebar'
+      title: 'L7 slab reinforcement, zone A'
+      title_ar: 'تسليح بلاطة الطابق السابع، المنطقة أ'
+      status: 'inspected'
+      outcome: 'pass_with_comments'
+      requested_day: -82
+      scheduled_day: -80
+      requested_by: 'u-dina'
+      inspector: 'u-salma'
+      company: 'gc-ironbark'
+      work_package: 'wp-superstructure'
+      floor: 'L7'
+      zone: 'Slab, zone A'
+      zone_ar: 'البلاطة، المنطقة أ'
+      drawing: 'documents:doc-str-301'
+      checklist: 'chk-rebar'
+      failed_items:
+        - 1
+      comment: 'Add spacers along the east edge before the pour.'
+      comment_ar: 'إضافة قطع الغطاء على الحافة الشرقية قبل الصب.'
+      material: null
+      material_ar: null
+      supplier_company: null
+      delivery: null
+      delivery_note_no: null
+      quantity: null
+      unit: null
+      submittal: null
+    - id: 'wir-164'
+      number: 'WIR-LH-164'
+      kind: 'work'
+      trade: 'concrete'
+      title: 'L7 slab pour'
+      title_ar: 'صب بلاطة الطابق السابع'
+      status: 'closed'
+      outcome: 'pass'
+      requested_day: -78
+      scheduled_day: -76
+      requested_by: 'u-dina'
+      inspector: 'u-salma'
+      company: 'gc-ironbark'
+      work_package: 'wp-superstructure'
+      floor: 'L7'
+      zone: 'Slab, full floor'
+      zone_ar: 'البلاطة كاملة'
+      drawing: 'documents:doc-str-501'
+      checklist: 'chk-concrete'
+      failed_items: []
+      comment: null
+      comment_ar: null
+      material: null
+      material_ar: null
+      supplier_company: null
+      delivery: null
+      delivery_note_no: null
+      quantity: null
+      unit: null
+      submittal: null
+    - id: 'wir-165'
+      number: 'WIR-LH-165'
+      kind: 'work'
+      trade: 'rebar'
+      title: 'L8 column and core reinforcement'
+      title_ar: 'تسليح أعمدة وقلب الطابق الثامن'
+      status: 'closed'
+      outcome: 'pass'
+      requested_day: -72
+      scheduled_day: -70
+      requested_by: 'u-dina'
+      inspector: 'u-salma'
+      company: 'gc-ironbark'
+      work_package: 'wp-superstructure'
+      floor: 'L8'
+      zone: 'Columns and core'
+      zone_ar: 'الأعمدة والقلب'
+      drawing: 'documents:doc-str-301'
+      checklist: 'chk-rebar'
+      failed_items: []
+      comment: null
+      comment_ar: null
+      material: null
+      material_ar: null
+      supplier_company: null
+      delivery: null
+      delivery_note_no: null
+      quantity: null
+      unit: null
+      submittal: null
+    - id: 'wir-166'
+      number: 'WIR-LH-166'
+      kind: 'work'
+      trade: 'concrete'
+      title: 'L8 column pour'
+      title_ar: 'صب أعمدة الطابق الثامن'
+      status: 'inspected'
+      outcome: 'fail'
+      requested_day: -68
+      scheduled_day: -66
+      requested_by: 'u-dina'
+      inspector: 'u-salma'
+      company: 'gc-ironbark'
+      work_package: 'wp-superstructure'
+      floor: 'L8'
+      zone: 'Columns'
+      zone_ar: 'الأعمدة'
+      drawing: 'documents:doc-str-501'
+      checklist: 'chk-concrete'
+      failed_items:
+        - 3
+      comment: 'Honeycombing at the base of two columns.'
+      comment_ar: 'تعشيش في قاعدة عمودين.'
+      material: null
+      material_ar: null
+      supplier_company: null
+      delivery: null
+      delivery_note_no: null
+      quantity: null
+      unit: null
+      submittal: null
+    - id: 'wir-167'
+      number: 'WIR-LH-167'
+      kind: 'work'
+      trade: 'rebar'
+      title: 'L9 slab reinforcement'
+      title_ar: 'تسليح بلاطة الطابق التاسع'
+      status: 'inspected'
+      outcome: 'fail'
+      requested_day: -60
+      scheduled_day: -58
+      requested_by: 'u-dina'
+      inspector: 'u-salma'
+      company: 'gc-ironbark'
+      work_package: 'wp-superstructure'
+      floor: 'L9'
+      zone: 'Slab, full floor'
+      zone_ar: 'البلاطة كاملة'
+      drawing: 'documents:doc-str-301'
+      checklist: 'chk-rebar'
+      failed_items:
+        - 2
+        - 3
+      comment: 'Lap length short at the core opening. Sleeve for the drain missing.'
+      comment_ar: 'طول التراكب ناقص عند فتحة القلب وجلبة المصرف مفقودة.'
+      material: null
+      material_ar: null
+      supplier_company: null
+      delivery: null
+      delivery_note_no: null
+      quantity: null
+      unit: null
+      submittal: null
+    - id: 'wir-168'
+      number: 'WIR-LH-168'
+      kind: 'work'
+      trade: 'rebar'
+      title: 'L9 slab reinforcement, second visit'
+      title_ar: 'تسليح بلاطة الطابق التاسع، الزيارة الثانية'
+      status: 'closed'
+      outcome: 'pass'
+      requested_day: -57
+      scheduled_day: -55
+      requested_by: 'u-dina'
+      inspector: 'u-salma'
+      company: 'gc-ironbark'
+      work_package: 'wp-superstructure'
+      floor: 'L9'
+      zone: 'Slab, full floor'
+      zone_ar: 'البلاطة كاملة'
+      drawing: 'documents:doc-str-301'
+      checklist: 'chk-rebar'
+      failed_items: []
+      comment: null
+      comment_ar: null
+      material: null
+      material_ar: null
+      supplier_company: null
+      delivery: null
+      delivery_note_no: null
+      quantity: null
+      unit: null
+      submittal: null
+    - id: 'wir-169'
+      number: 'WIR-LH-169'
+      kind: 'work'
+      trade: 'concrete'
+      title: 'L9 slab pour'
+      title_ar: 'صب بلاطة الطابق التاسع'
+      status: 'closed'
+      outcome: 'pass'
+      requested_day: -54
+      scheduled_day: -52
+      requested_by: 'u-dina'
+      inspector: 'u-salma'
+      company: 'gc-ironbark'
+      work_package: 'wp-superstructure'
+      floor: 'L9'
+      zone: 'Slab, full floor'
+      zone_ar: 'البلاطة كاملة'
+      drawing: 'documents:doc-str-501'
+      checklist: 'chk-concrete'
+      failed_items: []
+      comment: null
+      comment_ar: null
+      material: null
+      material_ar: null
+      supplier_company: null
+      delivery: null
+      delivery_note_no: null
+      quantity: null
+      unit: null
+      submittal: null
+    - id: 'wir-170'
+      number: 'WIR-LH-170'
+      kind: 'work'
+      trade: 'blockwork'
+      title: 'L4 blockwork, east wing'
+      title_ar: 'طابوق الطابق الرابع، الجناح الشرقي'
+      status: 'closed'
+      outcome: 'pass'
+      requested_day: -50
+      scheduled_day: -48
+      requested_by: 'u-dina'
+      inspector: 'u-salma'
+      company: 'gc-ironbark'
+      work_package: 'wp-blockwork'
+      floor: 'L4'
+      zone: 'Apartments, east wing'
+      zone_ar: 'شقق الجناح الشرقي'
+      drawing: 'documents:doc-arc-ga-101'
+      checklist: 'chk-blockwork'
+      failed_items: []
+      comment: null
+      comment_ar: null
+      material: null
+      material_ar: null
+      supplier_company: null
+      delivery: null
+      delivery_note_no: null
+      quantity: null
+      unit: null
+      submittal: null
+    - id: 'wir-171'
+      number: 'WIR-LH-171'
+      kind: 'work'
+      trade: 'plumbing'
+      title: 'L3 drainage and water pressure test'
+      title_ar: 'اختبار ضغط التغذية والصرف في الطابق الثالث'
+      status: 'closed'
+      outcome: 'pass'
+      requested_day: -47
+      scheduled_day: -45
+      requested_by: 'u-tomas'
+      inspector: 'u-salma'
+      company: 'dom-bluewren-plumbing'
+      work_package: 'wp-mep-first-fix'
+      floor: 'L3'
+      zone: 'Riser and toilets'
+      zone_ar: 'المنور ودورات المياه'
+      drawing: 'documents:doc-arc-sd-501'
+      checklist: 'chk-plumbing'
+      failed_items: []
+      comment: null
+      comment_ar: null
+      material: null
+      material_ar: null
+      supplier_company: null
+      delivery: null
+      delivery_note_no: null
+      quantity: null
+      unit: null
+      submittal: null
+    - id: 'wir-172'
+      number: 'WIR-LH-172'
+      kind: 'work'
+      trade: 'concrete'
+      title: 'L10 slab pour'
+      title_ar: 'صب بلاطة الطابق العاشر'
+      status: 'closed'
+      outcome: 'pass'
+      requested_day: -42
+      scheduled_day: -40
+      requested_by: 'u-dina'
+      inspector: 'u-salma'
+      company: 'gc-ironbark'
+      work_package: 'wp-superstructure'
+      floor: 'L10'
+      zone: 'Slab, full floor'
+      zone_ar: 'البلاطة كاملة'
+      drawing: 'documents:doc-str-501'
+      checklist: 'chk-concrete'
+      failed_items: []
+      comment: null
+      comment_ar: null
+      material: null
+      material_ar: null
+      supplier_company: null
+      delivery: null
+      delivery_note_no: null
+      quantity: null
+      unit: null
+      submittal: null
+    - id: 'wir-173'
+      number: 'WIR-LH-173'
+      kind: 'work'
+      trade: 'facade'
+      title: 'L5 facade brackets, east'
+      title_ar: 'أقواس واجهة الطابق الخامس الشرقية'
+      status: 'closed'
+      outcome: 'pass'
+      requested_day: -40
+      scheduled_day: -38
+      requested_by: 'u-dina'
+      inspector: 'u-salma'
+      company: 'dom-glasswing-facade'
+      work_package: 'wp-facade'
+      floor: 'L5'
+      zone: 'East elevation'
+      zone_ar: 'الواجهة الشرقية'
+      drawing: 'documents:doc-fac-401'
+      checklist: 'chk-facade'
+      failed_items: []
+      comment: null
+      comment_ar: null
+      material: null
+      material_ar: null
+      supplier_company: null
+      delivery: null
+      delivery_note_no: null
+      quantity: null
+      unit: null
+      submittal: null
+    - id: 'wir-174'
+      number: 'WIR-LH-174'
+      kind: 'work'
+      trade: 'electrical'
+      title: 'L5 conduit first fix'
+      title_ar: 'التمديدات الأولى للمواسير في الطابق الخامس'
+      status: 'closed'
+      outcome: 'pass'
+      requested_day: -38
+      scheduled_day: -36
+      requested_by: 'u-tomas'
+      inspector: 'u-salma'
+      company: 'mep-palmcool'
+      work_package: 'wp-mep-first-fix'
+      floor: 'L5'
+      zone: 'Apartments, east wing'
+      zone_ar: 'شقق الجناح الشرقي'
+      drawing: 'documents:doc-elv-cctv-301'
+      checklist: 'chk-electrical'
+      failed_items: []
+      comment: null
+      comment_ar: null
+      material: null
+      material_ar: null
+      supplier_company: null
+      delivery: null
+      delivery_note_no: null
+      quantity: null
+      unit: null
+      submittal: null
+    - id: 'wir-175'
+      number: 'WIR-LH-175'
+      kind: 'work'
+      trade: 'blockwork'
+      title: 'L5 corridor blockwork'
+      title_ar: 'طابوق ممر الطابق الخامس'
+      status: 'inspected'
+      outcome: 'pass_with_comments'
+      requested_day: -36
+      scheduled_day: -34
+      requested_by: 'u-dina'
+      inspector: 'u-salma'
+      company: 'gc-ironbark'
+      work_package: 'wp-blockwork'
+      floor: 'L5'
+      zone: 'Corridor walls'
+      zone_ar: 'جدران الممر'
+      drawing: 'documents:doc-arc-ga-101'
+      checklist: 'chk-blockwork'
+      failed_items:
+        - 4
+      comment: 'Point the head joints under the beam.'
+      comment_ar: 'تعبئة الفواصل العلوية أسفل الجسر.'
+      material: null
+      material_ar: null
+      supplier_company: null
+      delivery: null
+      delivery_note_no: null
+      quantity: null
+      unit: null
+      submittal: null
+    - id: 'wir-176'
+      number: 'WIR-LH-176'
+      kind: 'work'
+      trade: 'plumbing'
+      title: 'L4 water supply pressure test'
+      title_ar: 'اختبار ضغط التغذية في الطابق الرابع'
+      status: 'inspected'
+      outcome: 'fail'
+      requested_day: -34
+      scheduled_day: -32
+      requested_by: 'u-tomas'
+      inspector: 'u-salma'
+      company: 'dom-bluewren-plumbing'
+      work_package: 'wp-mep-first-fix'
+      floor: 'L4'
+      zone: 'Riser and toilets'
+      zone_ar: 'المنور ودورات المياه'
+      drawing: 'documents:doc-arc-sd-501'
+      checklist: 'chk-plumbing'
+      failed_items:
+        - 1
+        - 2
+      comment: 'Pressure dropped. Leak at one tee joint above the kitchen.'
+      comment_ar: 'انخفاض الضغط بسبب تسرب عند وصلة فوق المطبخ.'
+      material: null
+      material_ar: null
+      supplier_company: null
+      delivery: null
+      delivery_note_no: null
+      quantity: null
+      unit: null
+      submittal: null
+    - id: 'wir-177'
+      number: 'WIR-LH-177'
+      kind: 'work'
+      trade: 'waterproofing'
+      title: 'L5 waterproofing, wet areas'
+      title_ar: 'عزل المناطق الرطبة في الطابق الخامس'
+      status: 'closed'
+      outcome: 'pass'
+      requested_day: -32
+      scheduled_day: -30
+      requested_by: 'u-dina'
+      inspector: 'u-salma'
+      company: 'dom-tidemark-wp'
+      work_package: 'wp-blockwork'
+      floor: 'L5'
+      zone: 'Wet areas'
+      zone_ar: 'المناطق الرطبة'
+      drawing: 'documents:doc-arc-sd-501'
+      checklist: 'chk-waterproofing'
+      failed_items: []
+      comment: null
+      comment_ar: null
+      material: null
+      material_ar: null
+      supplier_company: null
+      delivery: null
+      delivery_note_no: null
+      quantity: null
+      unit: null
+      submittal: null
+    - id: 'wir-178'
+      number: 'WIR-LH-178'
+      kind: 'work'
+      trade: 'duct'
+      title: 'L5 corridor ductwork'
+      title_ar: 'مجاري هواء ممر الطابق الخامس'
+      status: 'closed'
+      outcome: 'pass'
+      requested_day: -30
+      scheduled_day: -28
+      requested_by: 'u-tomas'
+      inspector: 'u-salma'
+      company: 'dom-quillon-hvac'
+      work_package: 'wp-mep-first-fix'
+      floor: 'L5'
+      zone: 'Corridor'
+      zone_ar: 'الممر'
+      drawing: 'documents:doc-mep-hvac-220'
+      checklist: 'chk-duct'
+      failed_items: []
+      comment: null
+      comment_ar: null
+      material: null
+      material_ar: null
+      supplier_company: null
+      delivery: null
+      delivery_note_no: null
+      quantity: null
+      unit: null
+      submittal: null
+    - id: 'wir-179'
+      number: 'WIR-LH-179'
+      kind: 'work'
+      trade: 'plumbing'
+      title: 'L4 water supply pressure test, second visit'
+      title_ar: 'اختبار ضغط التغذية في الطابق الرابع، الزيارة الثانية'
+      status: 'closed'
+      outcome: 'pass'
+      requested_day: -29
+      scheduled_day: -27
+      requested_by: 'u-tomas'
+      inspector: 'u-salma'
+      company: 'dom-bluewren-plumbing'
+      work_package: 'wp-mep-first-fix'
+      floor: 'L4'
+      zone: 'Riser and toilets'
+      zone_ar: 'المنور ودورات المياه'
+      drawing: 'documents:doc-arc-sd-501'
+      checklist: 'chk-plumbing'
+      failed_items: []
+      comment: null
+      comment_ar: null
+      material: null
+      material_ar: null
+      supplier_company: null
+      delivery: null
+      delivery_note_no: null
+      quantity: null
+      unit: null
+      submittal: null
+    - id: 'wir-180'
+      number: 'WIR-LH-180'
+      kind: 'work'
+      trade: 'facade'
+      title: 'L6 facade brackets and fire stop'
+      title_ar: 'أقواس وحاجز حريق الطابق السادس'
+      status: 'inspected'
+      outcome: 'fail'
+      requested_day: -26
+      scheduled_day: -24
+      requested_by: 'u-dina'
+      inspector: 'u-salma'
+      company: 'dom-glasswing-facade'
+      work_package: 'wp-facade'
+      floor: 'L6'
+      zone: 'East elevation'
+      zone_ar: 'الواجهة الشرقية'
+      drawing: 'documents:doc-fac-401'
+      checklist: 'chk-facade'
+      failed_items:
+        - 3
+      comment: 'Fire stop missing for a length of the slab edge.'
+      comment_ar: 'حاجز الحريق مفقود في جزء من حافة البلاطة.'
+      material: null
+      material_ar: null
+      supplier_company: null
+      delivery: null
+      delivery_note_no: null
+      quantity: null
+      unit: null
+      submittal: null
+    - id: 'wir-181'
+      number: 'WIR-LH-181'
+      kind: 'work'
+      trade: 'waterproofing'
+      title: 'Podium planter membrane'
+      title_ar: 'غشاء أحواض البوديوم'
+      status: 'inspected'
+      outcome: 'fail'
+      requested_day: -24
+      scheduled_day: -22
+      requested_by: 'u-dina'
+      inspector: 'u-salma'
+      company: 'dom-tidemark-wp'
+      work_package: 'wp-blockwork'
+      floor: 'P1'
+      zone: 'Podium planters'
+      zone_ar: 'أحواض زراعة البوديوم'
+      drawing: 'documents:doc-arc-sd-501'
+      checklist: 'chk-waterproofing'
+      failed_items:
+        - 1
+        - 2
+      comment: 'Open lap at the corner and upstand stops short of the line.'
+      comment_ar: 'تراكب مفتوح عند الزاوية والوزرة دون الخط المطلوب.'
+      material: null
+      material_ar: null
+      supplier_company: null
+      delivery: null
+      delivery_note_no: null
+      quantity: null
+      unit: null
+      submittal: null
+    - id: 'wir-182'
+      number: 'WIR-LH-182'
+      kind: 'work'
+      trade: 'electrical'
+      title: 'L7 corridor containment and cable tray'
+      title_ar: 'حوامل وصواني كابلات ممر الطابق السابع'
+      status: 'inspected'
+      outcome: 'pass_with_comments'
+      requested_day: -22
+      scheduled_day: -20
+      requested_by: 'u-tomas'
+      inspector: 'u-salma'
+      company: 'mep-palmcool'
+      work_package: 'wp-mep-first-fix'
+      floor: 'L7'
+      zone: 'Corridor'
+      zone_ar: 'الممر'
+      drawing: 'documents:doc-elv-cctv-301'
+      checklist: 'chk-electrical'
+      failed_items:
+        - 3
+      comment: 'Cable labels missing on two runs.'
+      comment_ar: 'أرقام الكابلات مفقودة في مسارين.'
+      material: null
+      material_ar: null
+      supplier_company: null
+      delivery: null
+      delivery_note_no: null
+      quantity: null
+      unit: null
+      submittal: null
+    - id: 'wir-183'
+      number: 'WIR-LH-183'
+      kind: 'work'
+      trade: 'blockwork'
+      title: 'L7 blockwork and lintels, west wing'
+      title_ar: 'طابوق وأعتاب الطابق السابع، الجناح الغربي'
+      status: 'closed'
+      outcome: 'pass'
+      requested_day: -20
+      scheduled_day: -18
+      requested_by: 'u-dina'
+      inspector: 'u-salma'
+      company: 'gc-ironbark'
+      work_package: 'wp-blockwork'
+      floor: 'L7'
+      zone: 'Apartments, west wing'
+      zone_ar: 'شقق الجناح الغربي'
+      drawing: 'documents:doc-arc-ga-101'
+      checklist: 'chk-blockwork'
+      failed_items: []
+      comment: null
+      comment_ar: null
+      material: null
+      material_ar: null
+      supplier_company: null
+      delivery: null
+      delivery_note_no: null
+      quantity: null
+      unit: null
+      submittal: null
+    - id: 'wir-184'
+      number: 'WIR-LH-184'
+      kind: 'work'
+      trade: 'ceiling'
+      title: 'L4 ceiling grid'
+      title_ar: 'شبكة سقف الطابق الرابع'
+      status: 'inspected'
+      outcome: 'pass_with_comments'
+      requested_day: -18
+      scheduled_day: -16
+      requested_by: 'u-dina'
+      inspector: 'u-salma'
+      company: 'dom-meadowlark-ceilings'
+      work_package: 'wp-ceilings'
+      floor: 'L4'
+      zone: 'Corridor'
+      zone_ar: 'الممر'
+      drawing: 'documents:doc-arc-rcp-210'
+      checklist: 'chk-ceiling'
+      failed_items:
+        - 1
+      comment: 'Hanger spacing at the lift lobby.'
+      comment_ar: 'مراجعة مسافات التعليق عند ردهة المصعد.'
+      material: null
+      material_ar: null
+      supplier_company: null
+      delivery: null
+      delivery_note_no: null
+      quantity: null
+      unit: null
+      submittal: null
+    - id: 'wir-185'
+      number: 'WIR-LH-185'
+      kind: 'work'
+      trade: 'tiling'
+      title: 'Mock-up apartment bathroom tiling'
+      title_ar: 'تبليط حمام الشقة النموذجية'
+      status: 'inspected'
+      outcome: 'pass_with_comments'
+      requested_day: -17
+      scheduled_day: -15
+      requested_by: 'u-dina'
+      inspector: 'u-salma'
+      company: 'gc-ironbark'
+      work_package: 'wp-finishes'
+      floor: 'L3'
+      zone: 'Mock-up apartment'
+      zone_ar: 'الشقة النموذجية'
+      drawing: 'documents:doc-arc-sd-501'
+      checklist: 'chk-tiling'
+      failed_items:
+        - 2
+      comment: 'Joint width to match the sample on the niche.'
+      comment_ar: 'توحيد عرض الفواصل في التجويف مع العينة.'
+      material: null
+      material_ar: null
+      supplier_company: null
+      delivery: null
+      delivery_note_no: null
+      quantity: null
+      unit: null
+      submittal: null
+    - id: 'wir-186'
+      number: 'WIR-LH-186'
+      kind: 'work'
+      trade: 'electrical'
+      title: 'Basement switch room cable trays'
+      title_ar: 'صواني كابلات غرفة التوزيع في السرداب'
+      status: 'closed'
+      outcome: 'pass'
+      requested_day: -16
+      scheduled_day: -14
+      requested_by: 'u-tomas'
+      inspector: 'u-salma'
+      company: 'mep-palmcool'
+      work_package: 'wp-mep-first-fix'
+      floor: 'B1'
+      zone: 'Main switch room'
+      zone_ar: 'غرفة التوزيع الرئيسية'
+      drawing: 'documents:doc-elv-cctv-301'
+      checklist: 'chk-electrical'
+      failed_items: []
+      comment: null
+      comment_ar: null
+      material: null
+      material_ar: null
+      supplier_company: null
+      delivery: null
+      delivery_note_no: null
+      quantity: null
+      unit: null
+      submittal: null
+    - id: 'wir-187'
+      number: 'WIR-LH-187'
+      kind: 'work'
+      trade: 'plumbing'
+      title: 'L6 pressure test'
+      title_ar: 'اختبار ضغط الطابق السادس'
+      status: 'closed'
+      outcome: 'pass'
+      requested_day: -14
+      scheduled_day: -12
+      requested_by: 'u-tomas'
+      inspector: 'u-salma'
+      company: 'dom-bluewren-plumbing'
+      work_package: 'wp-mep-first-fix'
+      floor: 'L6'
+      zone: 'Riser and toilets'
+      zone_ar: 'المنور ودورات المياه'
+      drawing: 'documents:doc-arc-sd-501'
+      checklist: 'chk-plumbing'
+      failed_items: []
+      comment: null
+      comment_ar: null
+      material: null
+      material_ar: null
+      supplier_company: null
+      delivery: null
+      delivery_note_no: null
+      quantity: null
+      unit: null
+      submittal: null
+    - id: 'wir-188'
+      number: 'WIR-LH-188'
+      kind: 'work'
+      trade: 'facade'
+      title: 'L4 curtain wall panels, south'
+      title_ar: 'ألواح الحائط الستائري الجنوبية في الطابق الرابع'
+      status: 'closed'
+      outcome: 'pass'
+      requested_day: -13
+      scheduled_day: -11
+      requested_by: 'u-dina'
+      inspector: 'u-salma'
+      company: 'dom-glasswing-facade'
+      work_package: 'wp-facade'
+      floor: 'L4'
+      zone: 'South elevation'
+      zone_ar: 'الواجهة الجنوبية'
+      drawing: 'documents:doc-fac-401'
+      checklist: 'chk-facade'
+      failed_items: []
+      comment: null
+      comment_ar: null
+      material: null
+      material_ar: null
+      supplier_company: null
+      delivery: null
+      delivery_note_no: null
+      quantity: null
+      unit: null
+      submittal: null
+    - id: 'wir-189'
+      number: 'WIR-LH-189'
+      kind: 'work'
+      trade: 'duct'
+      title: 'L7 corridor ductwork and dampers'
+      title_ar: 'مجاري ومخمدات ممر الطابق السابع'
+      status: 'inspected'
+      outcome: 'fail'
+      requested_day: -11
+      scheduled_day: -9
+      requested_by: 'u-tomas'
+      inspector: 'u-salma'
+      company: 'dom-quillon-hvac'
+      work_package: 'wp-mep-first-fix'
+      floor: 'L7'
+      zone: 'Corridor'
+      zone_ar: 'الممر'
+      drawing: 'documents:doc-mep-hvac-220'
+      checklist: 'chk-duct'
+      failed_items:
+        - 3
+      comment: 'Fire damper cannot be reached after the tray is fixed.'
+      comment_ar: 'لا يمكن الوصول إلى مخمد الحريق بعد تثبيت الصينية.'
+      material: null
+      material_ar: null
+      supplier_company: null
+      delivery: null
+      delivery_note_no: null
+      quantity: null
+      unit: null
+      submittal: null
+    - id: 'wir-207'
+      number: 'WIR-LH-207'
+      kind: 'work'
+      trade: 'blockwork'
+      title: 'L10 lobby blockwork'
+      title_ar: 'طابوق ردهة الطابق العاشر'
+      status: 'inspected'
+      outcome: 'pass'
+      requested_day: -5
+      scheduled_day: -3
+      requested_by: 'u-dina'
+      inspector: 'u-salma'
+      company: 'gc-ironbark'
+      work_package: 'wp-blockwork'
+      floor: 'L10'
+      zone: 'Core and lobby'
+      zone_ar: 'القلب والردهة'
+      drawing: 'documents:doc-arc-ga-101'
+      checklist: 'chk-blockwork'
+      failed_items: []
+      comment: null
+      comment_ar: null
+      material: null
+      material_ar: null
+      supplier_company: null
+      delivery: null
+      delivery_note_no: null
+      quantity: null
+      unit: null
+      submittal: null
+    - id: 'wir-208'
+      number: 'WIR-LH-208'
+      kind: 'work'
+      trade: 'plumbing'
+      title: 'L7 pressure test'
+      title_ar: 'اختبار ضغط الطابق السابع'
+      status: 'inspected'
+      outcome: 'pass'
+      requested_day: -3
+      scheduled_day: -1
+      requested_by: 'u-tomas'
+      inspector: 'u-salma'
+      company: 'dom-bluewren-plumbing'
+      work_package: 'wp-mep-first-fix'
+      floor: 'L7'
+      zone: 'Riser and toilets'
+      zone_ar: 'المنور ودورات المياه'
+      drawing: 'documents:doc-arc-sd-501'
+      checklist: 'chk-plumbing'
+      failed_items: []
+      comment: null
+      comment_ar: null
+      material: null
+      material_ar: null
+      supplier_company: null
+      delivery: null
+      delivery_note_no: null
+      quantity: null
+      unit: null
+      submittal: null
+    - id: 'wir-209'
+      number: 'WIR-LH-209'
+      kind: 'work'
+      trade: 'electrical'
+      title: 'L8 conduit first fix'
+      title_ar: 'التمديدات الأولى للمواسير في الطابق الثامن'
+      status: 'scheduled'
+      outcome: null
+      requested_day: -2
+      scheduled_day: 0
+      requested_by: 'u-tomas'
+      inspector: 'u-salma'
+      company: 'mep-palmcool'
+      work_package: 'wp-mep-first-fix'
+      floor: 'L8'
+      zone: 'Apartments, west wing'
+      zone_ar: 'شقق الجناح الغربي'
+      drawing: 'documents:doc-elv-cctv-301'
+      checklist: 'chk-electrical'
+      failed_items: []
+      comment: null
+      comment_ar: null
+      material: null
+      material_ar: null
+      supplier_company: null
+      delivery: null
+      delivery_note_no: null
+      quantity: null
+      unit: null
+      submittal: null
+    - id: 'wir-210'
+      number: 'WIR-LH-210'
+      kind: 'work'
+      trade: 'waterproofing'
+      title: 'Roof plant area membrane'
+      title_ar: 'غشاء منطقة معدات السطح'
+      status: 'scheduled'
+      outcome: null
+      requested_day: -2
+      scheduled_day: 0
+      requested_by: 'u-dina'
+      inspector: 'u-salma'
+      company: 'dom-tidemark-wp'
+      work_package: 'wp-blockwork'
+      floor: 'Roof'
+      zone: 'Roof plant area'
+      zone_ar: 'منطقة معدات السطح'
+      drawing: 'documents:doc-arc-sd-501'
+      checklist: 'chk-waterproofing'
+      failed_items: []
+      comment: null
+      comment_ar: null
+      material: null
+      material_ar: null
+      supplier_company: null
+      delivery: null
+      delivery_note_no: null
+      quantity: null
+      unit: null
+      submittal: null
+    - id: 'wir-211'
+      number: 'WIR-LH-211'
+      kind: 'work'
+      trade: 'facade'
+      title: 'L7 facade brackets, north'
+      title_ar: 'أقواس واجهة الطابق السابع الشمالية'
+      status: 'scheduled'
+      outcome: null
+      requested_day: -1
+      scheduled_day: 1
+      requested_by: 'u-dina'
+      inspector: 'u-salma'
+      company: 'dom-glasswing-facade'
+      work_package: 'wp-facade'
+      floor: 'L7'
+      zone: 'North elevation'
+      zone_ar: 'الواجهة الشمالية'
+      drawing: 'documents:doc-fac-401'
+      checklist: 'chk-facade'
+      failed_items: []
+      comment: null
+      comment_ar: null
+      material: null
+      material_ar: null
+      supplier_company: null
+      delivery: null
+      delivery_note_no: null
+      quantity: null
+      unit: null
+      submittal: null
+    - id: 'wir-212'
+      number: 'WIR-LH-212'
+      kind: 'work'
+      trade: 'tiling'
+      title: 'Mock-up apartment floor tiling'
+      title_ar: 'تبليط أرضية الشقة النموذجية'
+      status: 'scheduled'
+      outcome: null
+      requested_day: -1
+      scheduled_day: 3
+      requested_by: 'u-dina'
+      inspector: 'u-salma'
+      company: 'gc-ironbark'
+      work_package: 'wp-finishes'
+      floor: 'L3'
+      zone: 'Mock-up apartment'
+      zone_ar: 'الشقة النموذجية'
+      drawing: 'documents:doc-arc-sd-501'
+      checklist: 'chk-tiling'
+      failed_items: []
+      comment: null
+      comment_ar: null
+      material: null
+      material_ar: null
+      supplier_company: null
+      delivery: null
+      delivery_note_no: null
+      quantity: null
+      unit: null
+      submittal: null
+    - id: 'wir-213'
+      number: 'WIR-LH-213'
+      kind: 'work'
+      trade: 'duct'
+      title: 'L8 corridor ductwork'
+      title_ar: 'مجاري هواء ممر الطابق الثامن'
+      status: 'scheduled'
+      outcome: null
+      requested_day: -1
+      scheduled_day: 4
+      requested_by: 'u-tomas'
+      inspector: 'u-salma'
+      company: 'dom-quillon-hvac'
+      work_package: 'wp-mep-first-fix'
+      floor: 'L8'
+      zone: 'Corridor'
+      zone_ar: 'الممر'
+      drawing: 'documents:doc-mep-hvac-220'
+      checklist: 'chk-duct'
+      failed_items: []
+      comment: null
+      comment_ar: null
+      material: null
+      material_ar: null
+      supplier_company: null
+      delivery: null
+      delivery_note_no: null
+      quantity: null
+      unit: null
+      submittal: null
+    - id: 'wir-214'
+      number: 'WIR-LH-214'
+      kind: 'work'
+      trade: 'blockwork'
+      title: 'L10 apartment blockwork'
+      title_ar: 'طابوق شقق الطابق العاشر'
+      status: 'submitted'
+      outcome: null
+      requested_day: -1
+      scheduled_day: null
+      requested_by: 'u-dina'
+      inspector: 'u-salma'
+      company: 'gc-ironbark'
+      work_package: 'wp-blockwork'
+      floor: 'L10'
+      zone: 'Apartments'
+      zone_ar: 'الشقق'
+      drawing: 'documents:doc-arc-ga-101'
+      checklist: 'chk-blockwork'
+      failed_items: []
+      comment: null
+      comment_ar: null
+      material: null
+      material_ar: null
+      supplier_company: null
+      delivery: null
+      delivery_note_no: null
+      quantity: null
+      unit: null
+      submittal: null
+    - id: 'wir-215'
+      number: 'WIR-LH-215'
+      kind: 'work'
+      trade: 'plumbing'
+      title: 'L8 pressure test'
+      title_ar: 'اختبار ضغط الطابق الثامن'
+      status: 'submitted'
+      outcome: null
+      requested_day: -1
+      scheduled_day: null
+      requested_by: 'u-tomas'
+      inspector: 'u-salma'
+      company: 'dom-bluewren-plumbing'
+      work_package: 'wp-mep-first-fix'
+      floor: 'L8'
+      zone: 'Riser and toilets'
+      zone_ar: 'المنور ودورات المياه'
+      drawing: 'documents:doc-arc-sd-501'
+      checklist: 'chk-plumbing'
+      failed_items: []
+      comment: null
+      comment_ar: null
+      material: null
+      material_ar: null
+      supplier_company: null
+      delivery: null
+      delivery_note_no: null
+      quantity: null
+      unit: null
+      submittal: null
+    - id: 'mir-280'
+      number: 'MIR-LH-280'
+      kind: 'material'
+      trade: 'material'
+      title: 'Ready-mix concrete admixture delivery'
+      title_ar: 'توريد إضافات الخرسانة الجاهزة'
+      status: 'closed'
+      outcome: 'pass'
+      requested_day: -96
+      scheduled_day: -95
+      requested_by: 'u-dina'
+      inspector: 'u-salma'
+      company: 'gc-ironbark'
+      work_package: 'wp-superstructure'
+      floor: 'L1'
+      zone: 'Site store'
+      zone_ar: 'مخزن الموقع'
+      drawing: null
+      checklist: 'chk-material'
+      failed_items: []
+      comment: null
+      comment_ar: null
+      material: 'Ready-mix concrete admixture'
+      material_ar: 'إضافات الخرسانة الجاهزة'
+      supplier_company: 'sup-sandridge-steel'
+      delivery: null
+      delivery_note_no: 'DN-SS-0611'
+      quantity: 40
+      unit: 'drum'
+      submittal: null
+    - id: 'mir-281'
+      number: 'MIR-LH-281'
+      kind: 'material'
+      trade: 'material'
+      title: 'Concrete blocks, 200 mm delivery'
+      title_ar: 'توريد طابوق خرساني 200 مم'
+      status: 'closed'
+      outcome: 'pass'
+      requested_day: -64
+      scheduled_day: -63
+      requested_by: 'u-dina'
+      inspector: 'u-salma'
+      company: 'gc-ironbark'
+      work_package: 'wp-blockwork'
+      floor: 'L1'
+      zone: 'Site store'
+      zone_ar: 'مخزن الموقع'
+      drawing: null
+      checklist: 'chk-material'
+      failed_items: []
+      comment: null
+      comment_ar: null
+      material: 'Concrete blocks, 200 mm'
+      material_ar: 'طابوق خرساني 200 مم'
+      supplier_company: 'sup-sandridge-steel'
+      delivery: null
+      delivery_note_no: 'DN-SS-0644'
+      quantity: 8400
+      unit: 'nos'
+      submittal: null
+    - id: 'mir-282'
+      number: 'MIR-LH-282'
+      kind: 'material'
+      trade: 'material'
+      title: 'Reinforcement steel, B500B delivery'
+      title_ar: 'توريد حديد تسليح B500B'
+      status: 'closed'
+      outcome: 'pass'
+      requested_day: -62
+      scheduled_day: -61
+      requested_by: 'u-dina'
+      inspector: 'u-salma'
+      company: 'gc-ironbark'
+      work_package: 'wp-superstructure'
+      floor: 'L1'
+      zone: 'Site store'
+      zone_ar: 'مخزن الموقع'
+      drawing: null
+      checklist: 'chk-material'
+      failed_items: []
+      comment: null
+      comment_ar: null
+      material: 'Reinforcement steel, B500B'
+      material_ar: 'حديد تسليح B500B'
+      supplier_company: 'sup-sandridge-steel'
+      delivery: null
+      delivery_note_no: 'DN-SS-0702'
+      quantity: 18500
+      unit: 'kg'
+      submittal: 'submittals:sub-012'
+    - id: 'mir-283'
+      number: 'MIR-LH-283'
+      kind: 'material'
+      trade: 'material'
+      title: 'Waterproofing membrane rolls delivery'
+      title_ar: 'توريد لفائف غشاء العزل'
+      status: 'closed'
+      outcome: 'pass'
+      requested_day: -48
+      scheduled_day: -47
+      requested_by: 'u-dina'
+      inspector: 'u-salma'
+      company: 'gc-ironbark'
+      work_package: 'wp-blockwork'
+      floor: 'L1'
+      zone: 'Site store'
+      zone_ar: 'مخزن الموقع'
+      drawing: null
+      checklist: 'chk-material'
+      failed_items: []
+      comment: null
+      comment_ar: null
+      material: 'Waterproofing membrane rolls'
+      material_ar: 'لفائف غشاء العزل'
+      supplier_company: 'sup-coral-boards'
+      delivery: null
+      delivery_note_no: 'DN-CB-1180'
+      quantity: 120
+      unit: 'roll'
+      submittal: null
+    - id: 'mir-284'
+      number: 'MIR-LH-284'
+      kind: 'material'
+      trade: 'material'
+      title: 'PPR water pipes and fittings delivery'
+      title_ar: 'توريد أنابيب وقطع PPR للتغذية'
+      status: 'closed'
+      outcome: 'pass'
+      requested_day: -45
+      scheduled_day: -44
+      requested_by: 'u-tomas'
+      inspector: 'u-salma'
+      company: 'mep-palmcool'
+      work_package: 'wp-mep-first-fix'
+      floor: 'L1'
+      zone: 'Site store'
+      zone_ar: 'مخزن الموقع'
+      drawing: null
+      checklist: 'chk-material'
+      failed_items: []
+      comment: null
+      comment_ar: null
+      material: 'PPR water pipes and fittings'
+      material_ar: 'أنابيب وقطع PPR للتغذية'
+      supplier_company: 'sup-copperleaf-pipes'
+      delivery: null
+      delivery_note_no: 'DN-CP-1932'
+      quantity: 1600
+      unit: 'm'
+      submittal: null
+    - id: 'mir-285'
+      number: 'MIR-LH-285'
+      kind: 'material'
+      trade: 'material'
+      title: 'PVC conduit and boxes delivery'
+      title_ar: 'توريد مواسير وعلب PVC'
+      status: 'closed'
+      outcome: 'pass'
+      requested_day: -42
+      scheduled_day: -41
+      requested_by: 'u-tomas'
+      inspector: 'u-salma'
+      company: 'mep-palmcool'
+      work_package: 'wp-mep-first-fix'
+      floor: 'L1'
+      zone: 'Site store'
+      zone_ar: 'مخزن الموقع'
+      drawing: null
+      checklist: 'chk-material'
+      failed_items: []
+      comment: null
+      comment_ar: null
+      material: 'PVC conduit and boxes'
+      material_ar: 'مواسير وعلب PVC'
+      supplier_company: 'sup-tidewater-electrical'
+      delivery: null
+      delivery_note_no: 'DN-TE-3301'
+      quantity: 5200
+      unit: 'm'
+      submittal: null
+    - id: 'mir-286'
+      number: 'MIR-LH-286'
+      kind: 'material'
+      trade: 'material'
+      title: 'Galvanised duct sections delivery'
+      title_ar: 'توريد قطاعات مجاري مجلفنة'
+      status: 'inspected'
+      outcome: 'fail'
+      requested_day: -34
+      scheduled_day: -33
+      requested_by: 'u-tomas'
+      inspector: 'u-salma'
+      company: 'mep-palmcool'
+      work_package: 'wp-mep-first-fix'
+      floor: 'L1'
+      zone: 'Site store'
+      zone_ar: 'مخزن الموقع'
+      drawing: null
+      checklist: 'chk-material'
+      failed_items:
+        - 3
+      comment: 'Twelve sections dented in transport. Replace before fixing.'
+      comment_ar: 'اثنا عشر قطاعا متضررا من النقل ويجب استبدالها قبل التركيب.'
+      material: 'Galvanised duct sections'
+      material_ar: 'قطاعات مجاري مجلفنة'
+      supplier_company: 'sup-copperleaf-pipes'
+      delivery: null
+      delivery_note_no: 'DN-CP-1987'
+      quantity: 260
+      unit: 'm2'
+      submittal: null
+    - id: 'mir-287'
+      number: 'MIR-LH-287'
+      kind: 'material'
+      trade: 'material'
+      title: 'Curtain wall brackets, batch 1 delivery'
+      title_ar: 'توريد كتائف الحائط الستائري، الدفعة 1'
+      status: 'closed'
+      outcome: 'pass'
+      requested_day: -32
+      scheduled_day: -31
+      requested_by: 'u-dina'
+      inspector: 'u-salma'
+      company: 'gc-ironbark'
+      work_package: 'wp-facade'
+      floor: 'L1'
+      zone: 'Site store'
+      zone_ar: 'مخزن الموقع'
+      drawing: null
+      checklist: 'chk-material'
+      failed_items: []
+      comment: null
+      comment_ar: null
+      material: 'Curtain wall brackets, batch 1'
+      material_ar: 'كتائف الحائط الستائري، الدفعة 1'
+      supplier_company: 'sup-sandridge-steel'
+      delivery: null
+      delivery_note_no: 'DN-SS-0790'
+      quantity: 640
+      unit: 'nos'
+      submittal: 'submittals:sub-008'
+    - id: 'mir-288'
+      number: 'MIR-LH-288'
+      kind: 'material'
+      trade: 'material'
+      title: 'Glazed facade units delivery'
+      title_ar: 'توريد وحدات زجاج الواجهة'
+      status: 'inspected'
+      outcome: 'pass_with_comments'
+      requested_day: -26
+      scheduled_day: -25
+      requested_by: 'u-dina'
+      inspector: 'u-salma'
+      company: 'gc-ironbark'
+      work_package: 'wp-facade'
+      floor: 'L1'
+      zone: 'Site store'
+      zone_ar: 'مخزن الموقع'
+      drawing: null
+      checklist: 'chk-material'
+      failed_items:
+        - 4
+      comment: 'Store upright on padded frames.'
+      comment_ar: 'التخزين رأسيا على حوامل مبطنة.'
+      material: 'Glazed facade units'
+      material_ar: 'وحدات زجاج الواجهة'
+      supplier_company: 'sup-sandridge-steel'
+      delivery: null
+      delivery_note_no: 'DN-SS-0802'
+      quantity: 96
+      unit: 'nos'
+      submittal: null
+    - id: 'mir-289'
+      number: 'MIR-LH-289'
+      kind: 'material'
+      trade: 'material'
+      title: 'Acoustic plasterboard delivery'
+      title_ar: 'توريد ألواح جبس صوتية'
+      status: 'closed'
+      outcome: 'pass'
+      requested_day: -24
+      scheduled_day: -23
+      requested_by: 'u-dina'
+      inspector: 'u-salma'
+      company: 'gc-ironbark'
+      work_package: 'wp-ceilings'
+      floor: 'L1'
+      zone: 'Site store'
+      zone_ar: 'مخزن الموقع'
+      drawing: null
+      checklist: 'chk-material'
+      failed_items: []
+      comment: null
+      comment_ar: null
+      material: 'Acoustic plasterboard'
+      material_ar: 'ألواح جبس صوتية'
+      supplier_company: 'sup-coral-boards'
+      delivery: null
+      delivery_note_no: 'DN-CB-1302'
+      quantity: 900
+      unit: 'm2'
+      submittal: null
+    - id: 'mir-290'
+      number: 'MIR-LH-290'
+      kind: 'material'
+      trade: 'material'
+      title: 'Ceiling grid profiles delivery'
+      title_ar: 'توريد قطاعات شبكة السقف'
+      status: 'closed'
+      outcome: 'pass'
+      requested_day: -20
+      scheduled_day: -19
+      requested_by: 'u-dina'
+      inspector: 'u-salma'
+      company: 'gc-ironbark'
+      work_package: 'wp-ceilings'
+      floor: 'L1'
+      zone: 'Site store'
+      zone_ar: 'مخزن الموقع'
+      drawing: null
+      checklist: 'chk-material'
+      failed_items: []
+      comment: null
+      comment_ar: null
+      material: 'Ceiling grid profiles'
+      material_ar: 'قطاعات شبكة السقف'
+      supplier_company: 'sup-coral-boards'
+      delivery: null
+      delivery_note_no: 'DN-CB-1315'
+      quantity: 2400
+      unit: 'm'
+      submittal: null
+    - id: 'mir-291'
+      number: 'MIR-LH-291'
+      kind: 'material'
+      trade: 'material'
+      title: 'Bathroom wall tiles delivery'
+      title_ar: 'توريد بلاط جدران الحمامات'
+      status: 'inspected'
+      outcome: 'fail'
+      requested_day: -14
+      scheduled_day: -13
+      requested_by: 'u-dina'
+      inspector: 'u-salma'
+      company: 'gc-ironbark'
+      work_package: 'wp-finishes'
+      floor: 'L1'
+      zone: 'Site store'
+      zone_ar: 'مخزن الموقع'
+      drawing: null
+      checklist: 'chk-material'
+      failed_items:
+        - 1
+      comment: 'Shade differs from the approved sample.'
+      comment_ar: 'درجة اللون تختلف عن العينة المعتمدة.'
+      material: 'Bathroom wall tiles'
+      material_ar: 'بلاط جدران الحمامات'
+      supplier_company: 'sup-coral-boards'
+      delivery: null
+      delivery_note_no: 'DN-CB-1340'
+      quantity: 1100
+      unit: 'm2'
+      submittal: null
+    - id: 'mir-292'
+      number: 'MIR-LH-292'
+      kind: 'material'
+      trade: 'material'
+      title: 'Pipe insulation delivery'
+      title_ar: 'توريد عزل الأنابيب'
+      status: 'closed'
+      outcome: 'pass'
+      requested_day: -13
+      scheduled_day: -12
+      requested_by: 'u-tomas'
+      inspector: 'u-salma'
+      company: 'mep-palmcool'
+      work_package: 'wp-mep-first-fix'
+      floor: 'L1'
+      zone: 'Site store'
+      zone_ar: 'مخزن الموقع'
+      drawing: null
+      checklist: 'chk-material'
+      failed_items: []
+      comment: null
+      comment_ar: null
+      material: 'Pipe insulation'
+      material_ar: 'عزل الأنابيب'
+      supplier_company: 'sup-copperleaf-pipes'
+      delivery: null
+      delivery_note_no: 'DN-CP-2140'
+      quantity: 800
+      unit: 'm'
+      submittal: 'submittals:sub-005'
+    - id: 'mir-304'
+      number: 'MIR-LH-304'
+      kind: 'material'
+      trade: 'material'
+      title: 'Fire-rated cable trays delivery'
+      title_ar: 'توريد صواني كابلات مقاومة للحريق'
+      status: 'inspected'
+      outcome: 'pass'
+      requested_day: -7
+      scheduled_day: -6
+      requested_by: 'u-tomas'
+      inspector: 'u-salma'
+      company: 'mep-palmcool'
+      work_package: 'wp-mep-first-fix'
+      floor: 'L1'
+      zone: 'Site store'
+      zone_ar: 'مخزن الموقع'
+      drawing: null
+      checklist: 'chk-material'
+      failed_items: []
+      comment: null
+      comment_ar: null
+      material: 'Fire-rated cable trays'
+      material_ar: 'صواني كابلات مقاومة للحريق'
+      supplier_company: 'sup-tidewater-electrical'
+      delivery: null
+      delivery_note_no: 'DN-TE-3467'
+      quantity: 480
+      unit: 'm'
+      submittal: 'submittals:sub-002'
+    - id: 'mir-305'
+      number: 'MIR-LH-305'
+      kind: 'material'
+      trade: 'material'
+      title: 'Distribution boards, L2 to L5 delivery'
+      title_ar: 'توريد لوحات التوزيع للطوابق 2 إلى 5'
+      status: 'inspected'
+      outcome: 'pass_with_comments'
+      requested_day: -5
+      scheduled_day: -4
+      requested_by: 'u-tomas'
+      inspector: 'u-salma'
+      company: 'mep-palmcool'
+      work_package: 'wp-mep-first-fix'
+      floor: 'L1'
+      zone: 'Site store'
+      zone_ar: 'مخزن الموقع'
+      drawing: null
+      checklist: 'chk-material'
+      failed_items:
+        - 2
+      comment: 'Factory test certificate to follow for two boards.'
+      comment_ar: 'شهادة الفحص المصنعي للوحتين لم ترد بعد.'
+      material: 'Distribution boards, L2 to L5'
+      material_ar: 'لوحات التوزيع للطوابق 2 إلى 5'
+      supplier_company: 'sup-tidewater-electrical'
+      delivery: null
+      delivery_note_no: 'DN-TE-3490'
+      quantity: 16
+      unit: 'nos'
+      submittal: null
+    - id: 'mir-306'
+      number: 'MIR-LH-306'
+      kind: 'material'
+      trade: 'material'
+      title: 'Chilled water valves delivery'
+      title_ar: 'توريد محابس المياه المبردة'
+      status: 'scheduled'
+      outcome: null
+      requested_day: -1
+      scheduled_day: 0
+      requested_by: 'u-tomas'
+      inspector: 'u-salma'
+      company: 'mep-palmcool'
+      work_package: 'wp-mep-first-fix'
+      floor: 'L1'
+      zone: 'Site store'
+      zone_ar: 'مخزن الموقع'
+      drawing: null
+      checklist: 'chk-material'
+      failed_items: []
+      comment: null
+      comment_ar: null
+      material: 'Chilled water valves'
+      material_ar: 'محابس المياه المبردة'
+      supplier_company: 'sup-copperleaf-pipes'
+      delivery: null
+      delivery_note_no: 'DN-CP-2233'
+      quantity: 64
+      unit: 'nos'
+      submittal: null
+    - id: 'mir-307'
+      number: 'MIR-LH-307'
+      kind: 'material'
+      trade: 'material'
+      title: 'Acoustic ceiling tiles delivery'
+      title_ar: 'توريد بلاطات أسقف صوتية'
+      status: 'scheduled'
+      outcome: null
+      requested_day: -1
+      scheduled_day: 5
+      requested_by: 'u-dina'
+      inspector: 'u-salma'
+      company: 'gc-ironbark'
+      work_package: 'wp-ceilings'
+      floor: 'L1'
+      zone: 'Site store'
+      zone_ar: 'مخزن الموقع'
+      drawing: null
+      checklist: 'chk-material'
+      failed_items: []
+      comment: null
+      comment_ar: null
+      material: 'Acoustic ceiling tiles'
+      material_ar: 'بلاطات أسقف صوتية'
+      supplier_company: 'sup-coral-boards'
+      delivery: 'deliveries:dl-001'
+      delivery_note_no: null
+      quantity: 1200
+      unit: 'm2'
+      submittal: 'submittals:sub-015'
+  existing:
+    - inspection: 'wir-201'
+      trade: 'rebar'
+      title_ar: 'تسليح بلاطة معدات السطح'
+      company: 'gc-ironbark'
+      work_package: 'wp-superstructure'
+      requested_day: -8
+      floor: 'Roof'
+      zone: 'Roof plant slab'
+      zone_ar: 'بلاطة معدات السطح'
+      drawing: 'documents:doc-str-501'
+      checklist: 'chk-rebar'
+      failed_items: []
+      comment: null
+      comment_ar: null
+      material: null
+      material_ar: null
+      supplier_company: null
+      delivery: null
+      delivery_note_no: null
+      quantity: null
+      unit: null
+      submittal: null
+    - inspection: 'wir-202'
+      trade: 'blockwork'
+      title_ar: 'طابوق وأعتاب الطابق الثامن'
+      company: 'gc-ironbark'
+      work_package: 'wp-blockwork'
+      requested_day: -8
+      floor: 'L8'
+      zone: 'Apartments, east wing'
+      zone_ar: 'شقق الجناح الشرقي'
+      drawing: 'documents:doc-arc-ga-101'
+      checklist: 'chk-blockwork'
+      failed_items:
+        - 1
+      comment: 'One partition out of plumb at the kitchen.'
+      comment_ar: 'قاطع واحد غير رأسي عند المطبخ.'
+      material: null
+      material_ar: null
+      supplier_company: null
+      delivery: null
+      delivery_note_no: null
+      quantity: null
+      unit: null
+      submittal: null
+    - inspection: 'wir-203'
+      trade: 'waterproofing'
+      title_ar: 'عزل المناطق الرطبة في الطابق التاسع'
+      company: 'dom-tidemark-wp'
+      work_package: 'wp-blockwork'
+      requested_day: -7
+      floor: 'L9'
+      zone: 'Wet areas'
+      zone_ar: 'المناطق الرطبة'
+      drawing: 'documents:doc-arc-sd-501'
+      checklist: 'chk-waterproofing'
+      failed_items:
+        - 1
+        - 2
+      comment: 'Laps open at two corners and the upstand is below the specified height.'
+      comment_ar: 'تراكبات مفتوحة عند زاويتين والوزرة دون الارتفاع المحدد.'
+      material: null
+      material_ar: null
+      supplier_company: null
+      delivery: null
+      delivery_note_no: null
+      quantity: null
+      unit: null
+      submittal: null
+    - inspection: 'wir-204'
+      trade: 'ceiling'
+      title_ar: 'فراغ السقف للأعمال الكهروميكانيكية، الطوابق 7 إلى 9'
+      company: 'mep-palmcool'
+      work_package: 'wp-mep-first-fix'
+      requested_day: -3
+      floor: 'L7'
+      zone: 'Corridor ceiling voids, L7 to L9'
+      zone_ar: 'فراغات سقف الممرات من 7 إلى 9'
+      drawing: 'documents:doc-arc-rcp-210'
+      checklist: 'chk-ceiling'
+      failed_items: []
+      comment: null
+      comment_ar: null
+      material: null
+      material_ar: null
+      supplier_company: null
+      delivery: null
+      delivery_note_no: null
+      quantity: null
+      unit: null
+      submittal: null
+    - inspection: 'wir-205'
+      trade: 'electrical'
+      title_ar: 'التمديدات الأولى للكهرباء في الطابق العاشر'
+      company: 'mep-palmcool'
+      work_package: 'wp-mep-first-fix'
+      requested_day: -2
+      floor: 'L10'
+      zone: 'Apartments'
+      zone_ar: 'الشقق'
+      drawing: 'documents:doc-arc-ga-101'
+      checklist: 'chk-electrical'
+      failed_items: []
+      comment: null
+      comment_ar: null
+      material: null
+      material_ar: null
+      supplier_company: null
+      delivery: null
+      delivery_note_no: null
+      quantity: null
+      unit: null
+      submittal: null
+    - inspection: 'wir-206'
+      trade: 'rebar'
+      title_ar: 'تسليح الدروة وبيت المصعد'
+      company: 'gc-ironbark'
+      work_package: 'wp-superstructure'
+      requested_day: -1
+      floor: 'Roof'
+      zone: 'Parapet and lift overrun'
+      zone_ar: 'الدروة وبيت المصعد'
+      drawing: 'documents:doc-str-501'
+      checklist: 'chk-rebar'
+      failed_items: []
+      comment: null
+      comment_ar: null
+      material: null
+      material_ar: null
+      supplier_company: null
+      delivery: null
+      delivery_note_no: null
+      quantity: null
+      unit: null
+      submittal: null
+    - inspection: 'mir-301'
+      trade: 'material'
+      title_ar: 'توريد أنابيب المياه المبردة قطر 100 مم'
+      company: 'mep-palmcool'
+      work_package: 'wp-mep-first-fix'
+      requested_day: -8
+      floor: 'L1'
+      zone: 'Site store'
+      zone_ar: 'مخزن الموقع'
+      drawing: null
+      checklist: 'chk-material'
+      failed_items: []
+      comment: null
+      comment_ar: null
+      material: 'Chilled water pipe DN100'
+      material_ar: 'أنابيب المياه المبردة قطر 100 مم'
+      supplier_company: 'sup-copperleaf-pipes'
+      delivery: 'deliveries:dl-004'
+      delivery_note_no: 'DN-CP-2210'
+      quantity: 420
+      unit: 'm'
+      submittal: 'submittals:sub-014'
+    - inspection: 'mir-302'
+      trade: 'material'
+      title_ar: 'توريد إطارات أبواب الشقق'
+      company: 'gc-ironbark'
+      work_package: 'wp-finishes'
+      requested_day: -3
+      floor: 'L1'
+      zone: 'Site store'
+      zone_ar: 'مخزن الموقع'
+      drawing: null
+      checklist: 'chk-material'
+      failed_items:
+        - 1
+        - 3
+      comment: 'Frames differ from the approved section and several are bent.'
+      comment_ar: 'الإطارات تختلف عن المقطع المعتمد وعدد منها منحني.'
+      material: 'Steel apartment door frames'
+      material_ar: 'إطارات أبواب فولاذية للشقق'
+      supplier_company: 'sup-oakhurst-doors'
+      delivery: 'deliveries:dl-005'
+      delivery_note_no: 'DN-OD-1057'
+      quantity: 48
+      unit: 'nos'
+      submittal: 'submittals:sub-013'
+    - inspection: 'mir-303'
+      trade: 'material'
+      title_ar: 'توريد حديد التسليح'
+      company: 'gc-ironbark'
+      work_package: 'wp-superstructure'
+      requested_day: -8
+      floor: 'L1'
+      zone: 'Site store'
+      zone_ar: 'مخزن الموقع'
+      drawing: null
+      checklist: 'chk-material'
+      failed_items: []
+      comment: null
+      comment_ar: null
+      material: 'Reinforcement steel, grade B500B'
+      material_ar: 'حديد تسليح من الرتبة B500B'
+      supplier_company: 'sup-sandridge-steel'
+      delivery: 'deliveries:dl-006'
+      delivery_note_no: 'DN-SS-0876'
+      quantity: 12000
+      unit: 'kg'
+      submittal: 'submittals:sub-012'
+  ncr_details:
+    - ncr: 'ncr-301'
+      title: 'Wet area membrane failed, L9'
+      title_ar: 'فشل عزل المناطق الرطبة في الطابق التاسع'
+      description_ar: 'فشل غشاء المناطق الرطبة في الطابق التاسع: تراكبات مفتوحة عند زاويتين والوزرة دون الارتفاع المحدد.'
+      location_ar: 'المناطق الرطبة، الطابق التاسع'
+      cause: 'Corner pieces were cut on site and lapped without heat welding.'
+      cause_ar: 'قطعت قطع الزوايا في الموقع ورُكبت دون لحام حراري.'
+      correction: 'Corners replaced with preformed pieces and the upstand raised.'
+      correction_ar: 'استبدال الزوايا بقطع جاهزة ورفع الوزرة.'
+      prevention: 'Corner detail added to the toolbox talk for the crew.'
+      prevention_ar: 'إضافة تفصيل الزاوية إلى اجتماع السلامة والجودة للفريق.'
+      sketch: 'membrane'
+      drawing: 'documents:doc-arc-sd-501'
+    - ncr: 'ncr-302'
+      title: 'Ceiling hangers spaced too wide, L4'
+      title_ar: 'مسافات تعليق السقف واسعة في الطابق الرابع'
+      description_ar: 'مسافات حوامل شبكة السقف في الطابق الرابع أوسع مما يسمح به المخطط التنفيذي المعتمد.'
+      location_ar: 'ممر الطابق الرابع'
+      cause: 'The crew used the spacing of an earlier drawing revision.'
+      cause_ar: 'استخدم الفريق مسافات مراجعة سابقة للمخطط.'
+      correction: 'Added hangers to the approved spacing.'
+      correction_ar: 'إضافة حوامل حسب المسافة المعتمدة.'
+      prevention: 'Only the current revision is issued to the crew.'
+      prevention_ar: 'تسليم المراجعة الحالية فقط للفريق.'
+      sketch: 'ceiling'
+      drawing: 'documents:doc-arc-rcp-210'
+    - ncr: 'ncr-303'
+      title: 'Wrong washer on facade anchors, L5'
+      title_ar: 'وردة خاطئة في مثبتات واجهة الطابق الخامس'
+      description_ar: 'ركبت مثبتات أقواس الواجهة في الطابق الخامس بنوع وردة خاطئ وتم استبدالها في الموقع.'
+      location_ar: 'الواجهة الشرقية، الطابق الخامس'
+      cause: 'Two washer types were stored in one bin.'
+      cause_ar: 'خزن نوعان من الوردات في صندوق واحد.'
+      correction: 'All washers on the floor replaced and torque checked.'
+      correction_ar: 'استبدال كل وردات الطابق وفحص عزم الربط.'
+      prevention: 'Separate, labelled bins at the fixing point.'
+      prevention_ar: 'صناديق منفصلة وموسومة عند نقطة التركيب.'
+      sketch: 'facade'
+      drawing: 'documents:doc-fac-401'
+    - ncr: 'ncr-304'
+      title: 'Pipes delivered without end caps'
+      title_ar: 'أنابيب مستلمة دون أغطية طرفية'
+      description_ar: 'وصل نحو طول من كل عشرة من أنابيب المياه المبردة قطر 100 مم دون أغطية وبداخله أتربة.'
+      location_ar: 'مخزن الموقع، الطابق الأول'
+      cause: 'The supplier loaded pipes after storage in the open yard.'
+      cause_ar: 'حمل المورد الأنابيب بعد تخزينها في ساحة مكشوفة.'
+      correction: 'Open lengths to be flushed and capped before use.'
+      correction_ar: 'غسل الأطوال المفتوحة وتغطيتها قبل الاستخدام.'
+      prevention: 'Cap check added to the receiving checklist.'
+      prevention_ar: 'إضافة فحص الأغطية إلى قائمة الاستلام.'
+      sketch: 'pipe'
+      drawing: null
+    - ncr: 'ncr-305'
+      title: 'Honeycombing on L8 columns'
+      title_ar: 'تعشيش في أعمدة الطابق الثامن'
+      description_ar: 'تعشيش في قاعدة عمودين في الطابق الثامن مع ظهور التسليح في أحد الأوجه.'
+      location_ar: 'أعمدة الطابق الثامن'
+      cause: 'Congested bars at the lap and too little vibration.'
+      cause_ar: 'ازدحام القضبان عند التراكب ودمك غير كاف.'
+      correction: 'Loose concrete broken out and repaired with an approved repair mortar.'
+      correction_ar: 'إزالة الخرسانة المفككة وإصلاحها بمونة إصلاح معتمدة.'
+      prevention: 'Smaller aggregate mix at congested columns and a vibration check.'
+      prevention_ar: 'خلطة بركام أصغر للأعمدة المزدحمة وفحص للدمك.'
+      sketch: 'honeycomb'
+      drawing: 'documents:doc-str-301'
+    - ncr: 'ncr-306'
+      title: 'Leak in the L4 water supply'
+      title_ar: 'تسرب في تغذية الطابق الرابع'
+      description_ar: 'فقدت تغذية الطابق الرابع ضغطها أثناء الاختبار بسبب تسرب عند وصلة فوق المطبخ.'
+      location_ar: 'منور ومطابخ الطابق الرابع'
+      cause: 'The joint was heated for too short a time.'
+      cause_ar: 'لم تسخن الوصلة لمدة كافية.'
+      correction: 'Joint cut out, remade and the floor tested again.'
+      correction_ar: 'قطع الوصلة وإعادة لحامها واختبار الطابق من جديد.'
+      prevention: 'Welding times posted at the pipe bench.'
+      prevention_ar: 'تعليق أزمنة اللحام عند منضدة الأنابيب.'
+      sketch: 'pipe'
+      drawing: 'documents:doc-arc-sd-501'
+    - ncr: 'ncr-307'
+      title: 'Fire stop missing at the L6 slab edge'
+      title_ar: 'حاجز حريق مفقود عند حافة بلاطة الطابق السادس'
+      description_ar: 'حاجز الحريق عند حافة البلاطة مفقود لنحو ستة أمتار خلف واجهة الطابق السادس.'
+      location_ar: 'الواجهة الشرقية، الطابق السادس'
+      cause: 'Panels were closed before the fire stop crew reached the bay.'
+      cause_ar: 'أغلقت الألواح قبل وصول فريق حاجز الحريق.'
+      correction: 'Two panels to be opened and the fire stop fitted.'
+      correction_ar: 'فتح لوحين وتركيب حاجز الحريق.'
+      prevention: 'No panel is closed without a signed hold point.'
+      prevention_ar: 'لا يغلق أي لوح دون توقيع نقطة الإيقاف.'
+      sketch: 'facade'
+      drawing: 'documents:doc-fac-401'
+    - ncr: 'ncr-308'
+      title: 'Fire damper out of reach, L7'
+      title_ar: 'مخمد حريق لا يمكن الوصول إليه في الطابق السابع'
+      description_ar: 'لا يمكن الوصول إلى مخمد حريق في ممر الطابق السابع للصيانة بعد تثبيت صينية الكابلات أسفله.'
+      location_ar: 'ممر الطابق السابع'
+      cause: 'The tray route was changed on site without a coordination check.'
+      cause_ar: 'غير مسار الصينية في الموقع دون مراجعة التنسيق.'
+      correction: 'Tray to be moved and an access panel provided.'
+      correction_ar: 'نقل الصينية وتوفير باب كشف.'
+      prevention: 'Route changes go through the coordination drawing first.'
+      prevention_ar: 'أي تغيير في المسار يمر أولا بمخطط التنسيق.'
+      sketch: 'duct'
+      drawing: 'documents:doc-mep-hvac-220'
+    - ncr: 'ncr-309'
+      title: 'Planter membrane corner open'
+      title_ar: 'زاوية غشاء الحوض مفتوحة'
+      description_ar: 'في غشاء حوض الزراعة تراكب مفتوح عند إحدى الزوايا ووزرة قصيرة.'
+      location_ar: 'أحواض البوديوم'
+      cause: 'Work was stopped by rain and restarted on a damp surface.'
+      cause_ar: 'توقف العمل بسبب المطر واستؤنف على سطح رطب.'
+      correction: 'Area dried, lap remade and upstand extended.'
+      correction_ar: 'تجفيف المنطقة وإعادة التراكب ومد الوزرة.'
+      prevention: 'Moisture reading before restart.'
+      prevention_ar: 'قراءة الرطوبة قبل الاستئناف.'
+      sketch: 'membrane'
+      drawing: 'documents:doc-arc-sd-501'
+    - ncr: 'ncr-310'
+      title: 'Tile shade differs from the sample'
+      title_ar: 'لون البلاط يختلف عن العينة'
+      description_ar: 'يختلف لون بلاط الحمامات المستلم عن العينة المعتمدة والدفعة محجوزة في المخزن.'
+      location_ar: 'مخزن الموقع، الطابق الأول'
+      cause: 'A different production batch was dispatched.'
+      cause_ar: 'أرسلت دفعة إنتاج مختلفة.'
+      correction: 'Batch to be returned and replaced.'
+      correction_ar: 'إرجاع الدفعة واستبدالها.'
+      prevention: 'Batch number checked against the sample before dispatch.'
+      prevention_ar: 'مطابقة رقم الدفعة مع العينة قبل الإرسال.'
+      sketch: 'tiles'
+      drawing: 'documents:doc-arc-sd-501'
+    - ncr: 'ncr-311'
+      title: 'Cement stored on the ground'
+      title_ar: 'إسمنت مخزن على الأرض'
+      description_ar: 'أكياس إسمنت مخزنة على الأرض مباشرة بجانب الرافعة وبعضها متصلب.'
+      location_ar: 'منطقة الرافعة، الطابق الأرضي'
+      cause: 'No pallets at the drop point.'
+      cause_ar: 'لا توجد طبليات عند نقطة التنزيل.'
+      correction: 'Hardened bags removed, the rest moved onto pallets.'
+      correction_ar: 'إزالة الأكياس المتصلبة ونقل الباقي على طبليات.'
+      prevention: 'Pallets kept at the hoist.'
+      prevention_ar: 'إبقاء طبليات عند الرافعة.'
+      sketch: 'store'
+      drawing: null
+    - ncr: 'ncr-312'
+      title: 'Short lintel bearing, L7'
+      title_ar: 'ارتكاز أعتاب قصير في الطابق السابع'
+      description_ar: 'طول ارتكاز العتب في مدخلين بالطابق السابع أقصر مما يظهر في المخطط.'
+      location_ar: 'مداخل الجناح الغربي، الطابق السابع'
+      cause: 'Lintels cut to the wrong length in the yard.'
+      cause_ar: 'قطعت الأعتاب بطول خاطئ في الساحة.'
+      correction: 'Lintels replaced with the drawing length.'
+      correction_ar: 'استبدال الأعتاب بالطول الوارد في المخطط.'
+      prevention: 'Lintel schedule posted per floor.'
+      prevention_ar: 'تعليق جدول الأعتاب لكل طابق.'
+      sketch: 'blockwork'
+      drawing: 'documents:doc-arc-ga-101'
+  rooms:
+    - id: 'room-a1'
+      name: 'Apartment 01'
+      name_ar: 'الشقة 01'
+      x: 20
+      y: 20
+      w: 240
+      h: 210
+    - id: 'room-a2'
+      name: 'Apartment 02'
+      name_ar: 'الشقة 02'
+      x: 260
+      y: 20
+      w: 230
+      h: 210
+    - id: 'room-a3'
+      name: 'Apartment 03'
+      name_ar: 'الشقة 03'
+      x: 510
+      y: 20
+      w: 230
+      h: 210
+    - id: 'room-a4'
+      name: 'Apartment 04'
+      name_ar: 'الشقة 04'
+      x: 740
+      y: 20
+      w: 240
+      h: 210
+    - id: 'room-cor'
+      name: 'Corridor'
+      name_ar: 'الممر'
+      x: 20
+      y: 230
+      w: 960
+      h: 90
+    - id: 'room-a5'
+      name: 'Apartment 05'
+      name_ar: 'الشقة 05'
+      x: 20
+      y: 320
+      w: 240
+      h: 210
+    - id: 'room-a6'
+      name: 'Apartment 06'
+      name_ar: 'الشقة 06'
+      x: 260
+      y: 320
+      w: 180
+      h: 210
+    - id: 'room-core'
+      name: 'Lifts and stairs'
+      name_ar: 'المصاعد والدرج'
+      x: 440
+      y: 320
+      w: 200
+      h: 210
+    - id: 'room-a7'
+      name: 'Apartment 07'
+      name_ar: 'الشقة 07'
+      x: 640
+      y: 320
+      w: 160
+      h: 210
+    - id: 'room-a8'
+      name: 'Apartment 08'
+      name_ar: 'الشقة 08'
+      x: 800
+      y: 320
+      w: 180
+      h: 210
+  pours:
+    - id: 'cub-001'
+      ref: 'CUB-LH-001'
+      element: 'L6 slab'
+      element_ar: 'بلاطة الطابق السادس'
+      floor: 'L6'
+      grade: 'C40'
+      required_mpa: 40
+      cast_day: -88
+      volume_m3: 210
+      lab_company: 'lab-terra-check'
+      results_7:
+        - 35.3
+        - 35.3
+        - 37.7
+      results_28:
+        - 49.2
+        - 47.8
+        - 49.9
+      ncr: null
+    - id: 'cub-002'
+      ref: 'CUB-LH-002'
+      element: 'L6 columns'
+      element_ar: 'أعمدة الطابق السادس'
+      floor: 'L6'
+      grade: 'C50'
+      required_mpa: 50
+      cast_day: -84
+      volume_m3: 38
+      lab_company: 'lab-terra-check'
+      results_7:
+        - 44.1
+        - 43.8
+        - 42.5
+      results_28:
+        - 59.1
+        - 59.8
+        - 58.6
+      ncr: null
+    - id: 'cub-003'
+      ref: 'CUB-LH-003'
+      element: 'L7 slab'
+      element_ar: 'بلاطة الطابق السابع'
+      floor: 'L7'
+      grade: 'C40'
+      required_mpa: 40
+      cast_day: -76
+      volume_m3: 215
+      lab_company: 'lab-terra-check'
+      results_7:
+        - 36.2
+        - 35.4
+        - 34.7
+      results_28:
+        - 49.8
+        - 49.6
+        - 48.6
+      ncr: null
+    - id: 'cub-004'
+      ref: 'CUB-LH-004'
+      element: 'L7 columns'
+      element_ar: 'أعمدة الطابق السابع'
+      floor: 'L7'
+      grade: 'C50'
+      required_mpa: 50
+      cast_day: -72
+      volume_m3: 38
+      lab_company: 'lab-terra-check'
+      results_7:
+        - 44.0
+        - 42.9
+        - 44.4
+      results_28:
+        - 58.6
+        - 59.2
+        - 61.0
+      ncr: null
+    - id: 'cub-005'
+      ref: 'CUB-LH-005'
+      element: 'L8 columns'
+      element_ar: 'أعمدة الطابق الثامن'
+      floor: 'L8'
+      grade: 'C50'
+      required_mpa: 50
+      cast_day: -66
+      volume_m3: 38
+      lab_company: 'lab-terra-check'
+      results_7:
+        - 37.9
+        - 36.8
+        - 37.0
+      results_28:
+        - 48.0
+        - 49.3
+        - 47.9
+      ncr: 'ncr-305'
+    - id: 'cub-006'
+      ref: 'CUB-LH-006'
+      element: 'L8 slab'
+      element_ar: 'بلاطة الطابق الثامن'
+      floor: 'L8'
+      grade: 'C40'
+      required_mpa: 40
+      cast_day: -62
+      volume_m3: 212
+      lab_company: 'lab-terra-check'
+      results_7:
+        - 35.4
+        - 37.0
+        - 37.4
+      results_28:
+        - 50.5
+        - 48.9
+        - 50.5
+      ncr: null
+    - id: 'cub-007'
+      ref: 'CUB-LH-007'
+      element: 'L9 columns'
+      element_ar: 'أعمدة الطابق التاسع'
+      floor: 'L9'
+      grade: 'C50'
+      required_mpa: 50
+      cast_day: -57
+      volume_m3: 36
+      lab_company: 'lab-terra-check'
+      results_7:
+        - 42.4
+        - 42.6
+        - 41.8
+      results_28:
+        - 56.9
+        - 57.1
+        - 58.3
+      ncr: null
+    - id: 'cub-008'
+      ref: 'CUB-LH-008'
+      element: 'L9 slab'
+      element_ar: 'بلاطة الطابق التاسع'
+      floor: 'L9'
+      grade: 'C40'
+      required_mpa: 40
+      cast_day: -52
+      volume_m3: 214
+      lab_company: 'lab-terra-check'
+      results_7:
+        - 36.2
+        - 37.1
+        - 36.7
+      results_28:
+        - 48.8
+        - 50.6
+        - 49.4
+      ncr: null
+    - id: 'cub-009'
+      ref: 'CUB-LH-009'
+      element: 'L10 columns'
+      element_ar: 'أعمدة الطابق العاشر'
+      floor: 'L10'
+      grade: 'C50'
+      required_mpa: 50
+      cast_day: -45
+      volume_m3: 36
+      lab_company: 'lab-terra-check'
+      results_7:
+        - 41.6
+        - 43.3
+        - 41.0
+      results_28:
+        - 56.9
+        - 57.3
+        - 55.6
+      ncr: null
+    - id: 'cub-010'
+      ref: 'CUB-LH-010'
+      element: 'L10 slab'
+      element_ar: 'بلاطة الطابق العاشر'
+      floor: 'L10'
+      grade: 'C40'
+      required_mpa: 40
+      cast_day: -40
+      volume_m3: 214
+      lab_company: 'lab-terra-check'
+      results_7:
+        - 34.9
+        - 36.2
+        - 34.2
+      results_28:
+        - 45.7
+        - 45.6
+        - 47.3
+      ncr: null
+    - id: 'cub-011'
+      ref: 'CUB-LH-011'
+      element: 'Roof plant slab'
+      element_ar: 'بلاطة معدات السطح'
+      floor: 'Roof'
+      grade: 'C40'
+      required_mpa: 40
+      cast_day: -22
+      volume_m3: 96
+      lab_company: 'lab-terra-check'
+      results_7:
+        - 36.5
+        - 36.9
+        - 35.4
+      results_28: []
+      ncr: null
+    - id: 'cub-012'
+      ref: 'CUB-LH-012'
+      element: 'Lift overrun walls'
+      element_ar: 'جدران بيت المصعد'
+      floor: 'Roof'
+      grade: 'C50'
+      required_mpa: 50
+      cast_day: -12
+      volume_m3: 18
+      lab_company: 'lab-terra-check'
+      results_7:
+        - 41.9
+        - 43.1
+        - 43.1
+      results_28: []
+      ncr: null
+    - id: 'cub-013'
+      ref: 'CUB-LH-013'
+      element: 'Parapet, first bay'
+      element_ar: 'الدروة، القسم الأول'
+      floor: 'Roof'
+      grade: 'C40'
+      required_mpa: 40
+      cast_day: -4
+      volume_m3: 12
+      lab_company: 'lab-terra-check'
+      results_7: []
+      results_28: []
+      ncr: null
+  snags:
+    - id: 'snag-001'
+      ref: 'SNAG-LH-0001'
+      title: 'Grille opening not framed'
+      title_ar: 'فتحة الشبكة دون إطار'
+      trade: 'duct'
+      company: 'dom-quillon-hvac'
+      floor: 'L4'
+      room: 'room-core'
+      x: 535
+      y: 404
+      priority: 1
+      status: 'accepted'
+      logged_day: -34
+      due_day: -31
+      logged_by: 'u-salma'
+    - id: 'snag-002'
+      ref: 'SNAG-LH-0002'
+      title: 'Plaster crack above the door'
+      title_ar: 'شرخ في اللياسة فوق الباب'
+      trade: 'plaster'
+      company: 'gc-ironbark'
+      floor: 'L6'
+      room: 'room-cor'
+      x: 608
+      y: 277
+      priority: 2
+      status: 'accepted'
+      logged_day: -34
+      due_day: -27
+      logged_by: 'u-dina'
+    - id: 'snag-003'
+      ref: 'SNAG-LH-0003'
+      title: 'Ceiling hanger bent'
+      title_ar: 'حامل سقف منحني'
+      trade: 'ceiling'
+      company: 'dom-meadowlark-ceilings'
+      floor: 'L7'
+      room: 'room-a2'
+      x: 423
+      y: 95
+      priority: 2
+      status: 'accepted'
+      logged_day: -34
+      due_day: -27
+      logged_by: 'u-dina'
+    - id: 'snag-004'
+      ref: 'SNAG-LH-0004'
+      title: 'Gasket not seated at the mullion'
+      title_ar: 'حشوة غير مثبتة في العمود'
+      trade: 'facade'
+      company: 'dom-glasswing-facade'
+      floor: 'L2'
+      room: 'room-a2'
+      x: 287
+      y: 48
+      priority: 3
+      status: 'verified'
+      logged_day: -33
+      due_day: -19
+      logged_by: 'u-dina'
+    - id: 'snag-005'
+      ref: 'SNAG-LH-0005'
+      title: 'Upstand not dressed at the pipe'
+      title_ar: 'الوزرة غير ملبسة حول الأنبوب'
+      trade: 'waterproofing'
+      company: 'dom-tidemark-wp'
+      floor: 'L2'
+      room: 'room-a4'
+      x: 958
+      y: 90
+      priority: 1
+      status: 'accepted'
+      logged_day: -33
+      due_day: -30
+      logged_by: 'u-ibrahim'
+    - id: 'snag-006'
+      ref: 'SNAG-LH-0006'
+      title: 'Back box set below the line'
+      title_ar: 'علبة كهرباء أسفل الخط'
+      trade: 'electrical'
+      company: 'mep-palmcool'
+      floor: 'L5'
+      room: 'room-cor'
+      x: 669
+      y: 256
+      priority: 1
+      status: 'accepted'
+      logged_day: -32
+      due_day: -29
+      logged_by: 'u-salma'
+    - id: 'snag-007'
+      ref: 'SNAG-LH-0007'
+      title: 'Door frame not square'
+      title_ar: 'إطار باب غير متعامد'
+      trade: 'joinery'
+      company: 'gc-ironbark'
+      floor: 'L3'
+      room: 'room-a8'
+      x: 864
+      y: 371
+      priority: 1
+      status: 'accepted'
+      logged_day: -32
+      due_day: -29
+      logged_by: 'u-salma'
+    - id: 'snag-008'
+      ref: 'SNAG-LH-0008'
+      title: 'Water point out of position'
+      title_ar: 'نقطة مياه في موضع خاطئ'
+      trade: 'plumbing'
+      company: 'dom-bluewren-plumbing'
+      floor: 'L5'
+      room: 'room-a3'
+      x: 549
+      y: 109
+      priority: 1
+      status: 'accepted'
+      logged_day: -32
+      due_day: -29
+      logged_by: 'u-salma'
+    - id: 'snag-009'
+      ref: 'SNAG-LH-0009'
+      title: 'Uneven plaster at the corner bead'
+      title_ar: 'لياسة غير مستوية عند زاوية الحماية'
+      trade: 'plaster'
+      company: 'gc-ironbark'
+      floor: 'L3'
+      room: 'room-a6'
+      x: 406
+      y: 382
+      priority: 3
+      status: 'accepted'
+      logged_day: -31
+      due_day: -17
+      logged_by: 'u-salma'
+    - id: 'snag-010'
+      ref: 'SNAG-LH-0010'
+      title: 'Grid tee out of line'
+      title_ar: 'قطاع الشبكة خارج الخط'
+      trade: 'ceiling'
+      company: 'dom-meadowlark-ceilings'
+      floor: 'L4'
+      room: 'room-a7'
+      x: 772
+      y: 435
+      priority: 2
+      status: 'accepted'
+      logged_day: -30
+      due_day: -23
+      logged_by: 'u-ibrahim'
+    - id: 'snag-011'
+      ref: 'SNAG-LH-0011'
+      title: 'Scratched glazing pane'
+      title_ar: 'خدش في لوح الزجاج'
+      trade: 'facade'
+      company: 'dom-glasswing-facade'
+      floor: 'L5'
+      room: 'room-a4'
+      x: 779
+      y: 77
+      priority: 3
+      status: 'accepted'
+      logged_day: -30
+      due_day: -16
+      logged_by: 'u-salma'
+    - id: 'snag-012'
+      ref: 'SNAG-LH-0012'
+      title: 'Membrane punctured at the threshold'
+      title_ar: 'ثقب في الغشاء عند العتبة'
+      trade: 'waterproofing'
+      company: 'dom-tidemark-wp'
+      floor: 'L4'
+      room: 'room-a4'
+      x: 771
+      y: 92
+      priority: 2
+      status: 'accepted'
+      logged_day: -29
+      due_day: -22
+      logged_by: 'u-ibrahim'
+    - id: 'snag-013'
+      ref: 'SNAG-LH-0013'
+      title: 'Conduit left open without a cap'
+      title_ar: 'ماسورة مفتوحة دون غطاء'
+      trade: 'electrical'
+      company: 'mep-palmcool'
+      floor: 'L4'
+      room: 'room-a5'
+      x: 141
+      y: 420
+      priority: 2
+      status: 'accepted'
+      logged_day: -28
+      due_day: -21
+      logged_by: 'u-salma'
+    - id: 'snag-014'
+      ref: 'SNAG-LH-0014'
+      title: 'Door frame not square'
+      title_ar: 'إطار باب غير متعامد'
+      trade: 'joinery'
+      company: 'gc-ironbark'
+      floor: 'L5'
+      room: 'room-a5'
+      x: 119
+      y: 355
+      priority: 2
+      status: 'accepted'
+      logged_day: -28
+      due_day: -21
+      logged_by: 'u-dina'
+    - id: 'snag-015'
+      ref: 'SNAG-LH-0015'
+      title: 'Water point out of position'
+      title_ar: 'نقطة مياه في موضع خاطئ'
+      trade: 'plumbing'
+      company: 'dom-bluewren-plumbing'
+      floor: 'L6'
+      room: 'room-cor'
+      x: 868
+      y: 255
+      priority: 3
+      status: 'verified'
+      logged_day: -27
+      due_day: -13
+      logged_by: 'u-salma'
+    - id: 'snag-016'
+      ref: 'SNAG-LH-0016'
+      title: 'Missing wall tie at the column'
+      title_ar: 'رابط جدار مفقود عند العمود'
+      trade: 'blockwork'
+      company: 'gc-ironbark'
+      floor: 'L2'
+      room: 'room-a1'
+      x: 150
+      y: 51
+      priority: 2
+      status: 'accepted'
+      logged_day: -26
+      due_day: -19
+      logged_by: 'u-salma'
+    - id: 'snag-017'
+      ref: 'SNAG-LH-0017'
+      title: 'Grille opening not framed'
+      title_ar: 'فتحة الشبكة دون إطار'
+      trade: 'duct'
+      company: 'dom-quillon-hvac'
+      floor: 'L2'
+      room: 'room-core'
+      x: 525
+      y: 358
+      priority: 3
+      status: 'accepted'
+      logged_day: -26
+      due_day: -12
+      logged_by: 'u-salma'
+    - id: 'snag-018'
+      ref: 'SNAG-LH-0018'
+      title: 'Sealant gap at the sill'
+      title_ar: 'فجوة في مانع التسرب عند العتبة'
+      trade: 'facade'
+      company: 'dom-glasswing-facade'
+      floor: 'L5'
+      room: 'room-a3'
+      x: 598
+      y: 82
+      priority: 1
+      status: 'accepted'
+      logged_day: -26
+      due_day: -23
+      logged_by: 'u-salma'
+    - id: 'snag-019'
+      ref: 'SNAG-LH-0019'
+      title: 'Membrane punctured at the threshold'
+      title_ar: 'ثقب في الغشاء عند العتبة'
+      trade: 'waterproofing'
+      company: 'dom-tidemark-wp'
+      floor: 'L7'
+      room: 'room-a5'
+      x: 219
+      y: 347
+      priority: 1
+      status: 'accepted'
+      logged_day: -26
+      due_day: -23
+      logged_by: 'u-salma'
+    - id: 'snag-020'
+      ref: 'SNAG-LH-0020'
+      title: 'Back box set below the line'
+      title_ar: 'علبة كهرباء أسفل الخط'
+      trade: 'electrical'
+      company: 'mep-palmcool'
+      floor: 'L5'
+      room: 'room-a8'
+      x: 882
+      y: 402
+      priority: 3
+      status: 'verified'
+      logged_day: -25
+      due_day: -11
+      logged_by: 'u-dina'
+    - id: 'snag-021'
+      ref: 'SNAG-LH-0021'
+      title: 'Door frame not square'
+      title_ar: 'إطار باب غير متعامد'
+      trade: 'joinery'
+      company: 'gc-ironbark'
+      floor: 'L4'
+      room: 'room-a4'
+      x: 845
+      y: 78
+      priority: 2
+      status: 'accepted'
+      logged_day: -25
+      due_day: -18
+      logged_by: 'u-salma'
+    - id: 'snag-022'
+      ref: 'SNAG-LH-0022'
+      title: 'Pipe support missing'
+      title_ar: 'دعامة أنبوب مفقودة'
+      trade: 'plumbing'
+      company: 'dom-bluewren-plumbing'
+      floor: 'L6'
+      room: 'room-a7'
+      x: 695
+      y: 465
+      priority: 1
+      status: 'accepted'
+      logged_day: -24
+      due_day: -21
+      logged_by: 'u-salma'
+    - id: 'snag-023'
+      ref: 'SNAG-LH-0023'
+      title: 'Wall out of plumb beside the window'
+      title_ar: 'جدار غير رأسي بجانب النافذة'
+      trade: 'blockwork'
+      company: 'gc-ironbark'
+      floor: 'L4'
+      room: 'room-core'
+      x: 604
+      y: 379
+      priority: 2
+      status: 'verified'
+      logged_day: -24
+      due_day: -17
+      logged_by: 'u-dina'
+    - id: 'snag-024'
+      ref: 'SNAG-LH-0024'
+      title: 'Duct insulation torn'
+      title_ar: 'عزل المجرى ممزق'
+      trade: 'duct'
+      company: 'dom-quillon-hvac'
+      floor: 'L5'
+      room: 'room-a2'
+      x: 287
+      y: 183
+      priority: 1
+      status: 'assigned'
+      logged_day: -24
+      due_day: -21
+      logged_by: 'u-dina'
+    - id: 'snag-025'
+      ref: 'SNAG-LH-0025'
+      title: 'Uneven plaster at the corner bead'
+      title_ar: 'لياسة غير مستوية عند زاوية الحماية'
+      trade: 'plaster'
+      company: 'gc-ironbark'
+      floor: 'L4'
+      room: 'room-a7'
+      x: 687
+      y: 342
+      priority: 1
+      status: 'accepted'
+      logged_day: -24
+      due_day: -21
+      logged_by: 'u-salma'
+    - id: 'snag-026'
+      ref: 'SNAG-LH-0026'
+      title: 'Grid tee out of line'
+      title_ar: 'قطاع الشبكة خارج الخط'
+      trade: 'ceiling'
+      company: 'dom-meadowlark-ceilings'
+      floor: 'L7'
+      room: 'room-a6'
+      x: 361
+      y: 377
+      priority: 3
+      status: 'verified'
+      logged_day: -23
+      due_day: -9
+      logged_by: 'u-ibrahim'
+    - id: 'snag-027'
+      ref: 'SNAG-LH-0027'
+      title: 'Back box set below the line'
+      title_ar: 'علبة كهرباء أسفل الخط'
+      trade: 'electrical'
+      company: 'mep-palmcool'
+      floor: 'L5'
+      room: 'room-a4'
+      x: 908
+      y: 205
+      priority: 3
+      status: 'accepted'
+      logged_day: -23
+      due_day: -9
+      logged_by: 'u-ibrahim'
+    - id: 'snag-028'
+      ref: 'SNAG-LH-0028'
+      title: 'Door frame scratched'
+      title_ar: 'خدش في إطار الباب'
+      trade: 'joinery'
+      company: 'gc-ironbark'
+      floor: 'L5'
+      room: 'room-a3'
+      x: 658
+      y: 86
+      priority: 3
+      status: 'assigned'
+      logged_day: -23
+      due_day: -9
+      logged_by: 'u-salma'
+    - id: 'snag-029'
+      ref: 'SNAG-LH-0029'
+      title: 'Floor drain not sealed around'
+      title_ar: 'المصرف الأرضي غير محكم'
+      trade: 'plumbing'
+      company: 'dom-bluewren-plumbing'
+      floor: 'L6'
+      room: 'room-a2'
+      x: 448
+      y: 194
+      priority: 3
+      status: 'verified'
+      logged_day: -22
+      due_day: -8
+      logged_by: 'u-salma'
+    - id: 'snag-030'
+      ref: 'SNAG-LH-0030'
+      title: 'Open head joint under the beam'
+      title_ar: 'فاصل علوي مفتوح أسفل الجسر'
+      trade: 'blockwork'
+      company: 'gc-ironbark'
+      floor: 'L6'
+      room: 'room-cor'
+      x: 115
+      y: 271
+      priority: 3
+      status: 'accepted'
+      logged_day: -21
+      due_day: -7
+      logged_by: 'u-salma'
+    - id: 'snag-031'
+      ref: 'SNAG-LH-0031'
+      title: 'Duct insulation torn'
+      title_ar: 'عزل المجرى ممزق'
+      trade: 'duct'
+      company: 'dom-quillon-hvac'
+      floor: 'L6'
+      room: 'room-core'
+      x: 509
+      y: 431
+      priority: 1
+      status: 'verified'
+      logged_day: -20
+      due_day: -17
+      logged_by: 'u-salma'
+    - id: 'snag-032'
+      ref: 'SNAG-LH-0032'
+      title: 'Plaster crack above the door'
+      title_ar: 'شرخ في اللياسة فوق الباب'
+      trade: 'plaster'
+      company: 'gc-ironbark'
+      floor: 'L3'
+      room: 'room-a2'
+      x: 295
+      y: 101
+      priority: 2
+      status: 'assigned'
+      logged_day: -20
+      due_day: -13
+      logged_by: 'u-salma'
+    - id: 'snag-033'
+      ref: 'SNAG-LH-0033'
+      title: 'Grid tee out of line'
+      title_ar: 'قطاع الشبكة خارج الخط'
+      trade: 'ceiling'
+      company: 'dom-meadowlark-ceilings'
+      floor: 'L5'
+      room: 'room-a8'
+      x: 855
+      y: 499
+      priority: 2
+      status: 'assigned'
+      logged_day: -19
+      due_day: -12
+      logged_by: 'u-dina'
+    - id: 'snag-034'
+      ref: 'SNAG-LH-0034'
+      title: 'Gasket not seated at the mullion'
+      title_ar: 'حشوة غير مثبتة في العمود'
+      trade: 'facade'
+      company: 'dom-glasswing-facade'
+      floor: 'L5'
+      room: 'room-cor'
+      x: 709
+      y: 266
+      priority: 3
+      status: 'verified'
+      logged_day: -18
+      due_day: -4
+      logged_by: 'u-salma'
+    - id: 'snag-035'
+      ref: 'SNAG-LH-0035'
+      title: 'Membrane punctured at the threshold'
+      title_ar: 'ثقب في الغشاء عند العتبة'
+      trade: 'waterproofing'
+      company: 'dom-tidemark-wp'
+      floor: 'L2'
+      room: 'room-a1'
+      x: 49
+      y: 176
+      priority: 3
+      status: 'verified'
+      logged_day: -18
+      due_day: -4
+      logged_by: 'u-dina'
+    - id: 'snag-036'
+      ref: 'SNAG-LH-0036'
+      title: 'Floor drain not sealed around'
+      title_ar: 'المصرف الأرضي غير محكم'
+      trade: 'plumbing'
+      company: 'dom-bluewren-plumbing'
+      floor: 'L4'
+      room: 'room-a3'
+      x: 533
+      y: 132
+      priority: 2
+      status: 'rectified'
+      logged_day: -18
+      due_day: -11
+      logged_by: 'u-ibrahim'
+    - id: 'snag-037'
+      ref: 'SNAG-LH-0037'
+      title: 'Open head joint under the beam'
+      title_ar: 'فاصل علوي مفتوح أسفل الجسر'
+      trade: 'blockwork'
+      company: 'gc-ironbark'
+      floor: 'L5'
+      room: 'room-a8'
+      x: 940
+      y: 497
+      priority: 2
+      status: 'rectified'
+      logged_day: -17
+      due_day: -10
+      logged_by: 'u-salma'
+    - id: 'snag-038'
+      ref: 'SNAG-LH-0038'
+      title: 'Grille opening not framed'
+      title_ar: 'فتحة الشبكة دون إطار'
+      trade: 'duct'
+      company: 'dom-quillon-hvac'
+      floor: 'L5'
+      room: 'room-a6'
+      x: 378
+      y: 503
+      priority: 1
+      status: 'rectified'
+      logged_day: -16
+      due_day: -13
+      logged_by: 'u-dina'
+    - id: 'snag-039'
+      ref: 'SNAG-LH-0039'
+      title: 'Plaster crack above the door'
+      title_ar: 'شرخ في اللياسة فوق الباب'
+      trade: 'plaster'
+      company: 'gc-ironbark'
+      floor: 'L7'
+      room: 'room-a4'
+      x: 900
+      y: 163
+      priority: 2
+      status: 'assigned'
+      logged_day: -15
+      due_day: -8
+      logged_by: 'u-ibrahim'
+    - id: 'snag-040'
+      ref: 'SNAG-LH-0040'
+      title: 'Grid tee out of line'
+      title_ar: 'قطاع الشبكة خارج الخط'
+      trade: 'ceiling'
+      company: 'dom-meadowlark-ceilings'
+      floor: 'L5'
+      room: 'room-a8'
+      x: 872
+      y: 413
+      priority: 2
+      status: 'rectified'
+      logged_day: -15
+      due_day: -8
+      logged_by: 'u-dina'
+    - id: 'snag-041'
+      ref: 'SNAG-LH-0041'
+      title: 'Gasket not seated at the mullion'
+      title_ar: 'حشوة غير مثبتة في العمود'
+      trade: 'facade'
+      company: 'dom-glasswing-facade'
+      floor: 'L5'
+      room: 'room-a8'
+      x: 867
+      y: 364
+      priority: 3
+      status: 'assigned'
+      logged_day: -15
+      due_day: -1
+      logged_by: 'u-salma'
+    - id: 'snag-042'
+      ref: 'SNAG-LH-0042'
+      title: 'Upstand not dressed at the pipe'
+      title_ar: 'الوزرة غير ملبسة حول الأنبوب'
+      trade: 'waterproofing'
+      company: 'dom-tidemark-wp'
+      floor: 'L3'
+      room: 'room-a2'
+      x: 292
+      y: 69
+      priority: 3
+      status: 'verified'
+      logged_day: -14
+      due_day: 0
+      logged_by: 'u-salma'
+    - id: 'snag-043'
+      ref: 'SNAG-LH-0043'
+      title: 'Cable not labelled at the board'
+      title_ar: 'كابل غير مرقم عند اللوحة'
+      trade: 'electrical'
+      company: 'mep-palmcool'
+      floor: 'L4'
+      room: 'room-a6'
+      x: 406
+      y: 376
+      priority: 3
+      status: 'verified'
+      logged_day: -14
+      due_day: 0
+      logged_by: 'u-ibrahim'
+    - id: 'snag-044'
+      ref: 'SNAG-LH-0044'
+      title: 'Door frame scratched'
+      title_ar: 'خدش في إطار الباب'
+      trade: 'joinery'
+      company: 'gc-ironbark'
+      floor: 'L4'
+      room: 'room-a8'
+      x: 894
+      y: 453
+      priority: 3
+      status: 'rectified'
+      logged_day: -13
+      due_day: 1
+      logged_by: 'u-ibrahim'
+    - id: 'snag-045'
+      ref: 'SNAG-LH-0045'
+      title: 'Grille opening not framed'
+      title_ar: 'فتحة الشبكة دون إطار'
+      trade: 'duct'
+      company: 'dom-quillon-hvac'
+      floor: 'L4'
+      room: 'room-a3'
+      x: 582
+      y: 43
+      priority: 2
+      status: 'rectified'
+      logged_day: -13
+      due_day: -6
+      logged_by: 'u-ibrahim'
+    - id: 'snag-046'
+      ref: 'SNAG-LH-0046'
+      title: 'Plaster crack above the door'
+      title_ar: 'شرخ في اللياسة فوق الباب'
+      trade: 'plaster'
+      company: 'gc-ironbark'
+      floor: 'L7'
+      room: 'room-a5'
+      x: 149
+      y: 435
+      priority: 3
+      status: 'open'
+      logged_day: -12
+      due_day: 2
+      logged_by: 'u-salma'
+    - id: 'snag-047'
+      ref: 'SNAG-LH-0047'
+      title: 'Ceiling hanger bent'
+      title_ar: 'حامل سقف منحني'
+      trade: 'ceiling'
+      company: 'dom-meadowlark-ceilings'
+      floor: 'L5'
+      room: 'room-cor'
+      x: 888
+      y: 257
+      priority: 3
+      status: 'rectified'
+      logged_day: -12
+      due_day: 2
+      logged_by: 'u-ibrahim'
+    - id: 'snag-048'
+      ref: 'SNAG-LH-0048'
+      title: 'Gasket not seated at the mullion'
+      title_ar: 'حشوة غير مثبتة في العمود'
+      trade: 'facade'
+      company: 'dom-glasswing-facade'
+      floor: 'L4'
+      room: 'room-a5'
+      x: 101
+      y: 491
+      priority: 3
+      status: 'open'
+      logged_day: -11
+      due_day: 3
+      logged_by: 'u-ibrahim'
+    - id: 'snag-049'
+      ref: 'SNAG-LH-0049'
+      title: 'Membrane punctured at the threshold'
+      title_ar: 'ثقب في الغشاء عند العتبة'
+      trade: 'waterproofing'
+      company: 'dom-tidemark-wp'
+      floor: 'L3'
+      room: 'room-cor'
+      x: 245
+      y: 265
+      priority: 3
+      status: 'rectified'
+      logged_day: -10
+      due_day: 4
+      logged_by: 'u-ibrahim'
+    - id: 'snag-050'
+      ref: 'SNAG-LH-0050'
+      title: 'Cable not labelled at the board'
+      title_ar: 'كابل غير مرقم عند اللوحة'
+      trade: 'electrical'
+      company: 'mep-palmcool'
+      floor: 'L2'
+      room: 'room-core'
+      x: 553
+      y: 362
+      priority: 2
+      status: 'assigned'
+      logged_day: -10
+      due_day: -3
+      logged_by: 'u-salma'
+    - id: 'snag-051'
+      ref: 'SNAG-LH-0051'
+      title: 'Door frame scratched'
+      title_ar: 'خدش في إطار الباب'
+      trade: 'joinery'
+      company: 'gc-ironbark'
+      floor: 'L6'
+      room: 'room-a2'
+      x: 444
+      y: 46
+      priority: 1
+      status: 'assigned'
+      logged_day: -9
+      due_day: -6
+      logged_by: 'u-ibrahim'
+    - id: 'snag-052'
+      ref: 'SNAG-LH-0052'
+      title: 'Pipe support missing'
+      title_ar: 'دعامة أنبوب مفقودة'
+      trade: 'plumbing'
+      company: 'dom-bluewren-plumbing'
+      floor: 'L3'
+      room: 'room-a1'
+      x: 181
+      y: 142
+      priority: 2
+      status: 'assigned'
+      logged_day: -8
+      due_day: -1
+      logged_by: 'u-dina'
+    - id: 'snag-053'
+      ref: 'SNAG-LH-0053'
+      title: 'Missing wall tie at the column'
+      title_ar: 'رابط جدار مفقود عند العمود'
+      trade: 'blockwork'
+      company: 'gc-ironbark'
+      floor: 'L5'
+      room: 'room-a6'
+      x: 323
+      y: 426
+      priority: 2
+      status: 'rectified'
+      logged_day: -8
+      due_day: -1
+      logged_by: 'u-dina'
+    - id: 'snag-054'
+      ref: 'SNAG-LH-0054'
+      title: 'Grid tee out of line'
+      title_ar: 'قطاع الشبكة خارج الخط'
+      trade: 'ceiling'
+      company: 'dom-meadowlark-ceilings'
+      floor: 'L5'
+      room: 'room-core'
+      x: 616
+      y: 406
+      priority: 3
+      status: 'open'
+      logged_day: -7
+      due_day: 7
+      logged_by: 'u-salma'
+    - id: 'snag-055'
+      ref: 'SNAG-LH-0055'
+      title: 'Sealant gap at the sill'
+      title_ar: 'فجوة في مانع التسرب عند العتبة'
+      trade: 'facade'
+      company: 'dom-glasswing-facade'
+      floor: 'L5'
+      room: 'room-a7'
+      x: 774
+      y: 385
+      priority: 2
+      status: 'rectified'
+      logged_day: -6
+      due_day: 1
+      logged_by: 'u-salma'
+    - id: 'snag-056'
+      ref: 'SNAG-LH-0056'
+      title: 'Upstand not dressed at the pipe'
+      title_ar: 'الوزرة غير ملبسة حول الأنبوب'
+      trade: 'waterproofing'
+      company: 'dom-tidemark-wp'
+      floor: 'L3'
+      room: 'room-a3'
+      x: 685
+      y: 42
+      priority: 1
+      status: 'assigned'
+      logged_day: -6
+      due_day: -3
+      logged_by: 'u-ibrahim'
+    - id: 'snag-057'
+      ref: 'SNAG-LH-0057'
+      title: 'Back box set below the line'
+      title_ar: 'علبة كهرباء أسفل الخط'
+      trade: 'electrical'
+      company: 'mep-palmcool'
+      floor: 'L2'
+      room: 'room-a6'
+      x: 299
+      y: 395
+      priority: 2
+      status: 'assigned'
+      logged_day: -5
+      due_day: 2
+      logged_by: 'u-dina'
+    - id: 'snag-058'
+      ref: 'SNAG-LH-0058'
+      title: 'Door frame scratched'
+      title_ar: 'خدش في إطار الباب'
+      trade: 'joinery'
+      company: 'gc-ironbark'
+      floor: 'L5'
+      room: 'room-a8'
+      x: 892
+      y: 506
+      priority: 2
+      status: 'assigned'
+      logged_day: -5
+      due_day: 2
+      logged_by: 'u-ibrahim'
+    - id: 'snag-059'
+      ref: 'SNAG-LH-0059'
+      title: 'Pipe support missing'
+      title_ar: 'دعامة أنبوب مفقودة'
+      trade: 'plumbing'
+      company: 'dom-bluewren-plumbing'
+      floor: 'L6'
+      room: 'room-a5'
+      x: 166
+      y: 415
+      priority: 2
+      status: 'open'
+      logged_day: -3
+      due_day: 4
+      logged_by: 'u-salma'
+    - id: 'snag-060'
+      ref: 'SNAG-LH-0060'
+      title: 'Open head joint under the beam'
+      title_ar: 'فاصل علوي مفتوح أسفل الجسر'
+      trade: 'blockwork'
+      company: 'gc-ironbark'
+      floor: 'L6'
+      room: 'room-a6'
+      x: 285
+      y: 387
+      priority: 2
+      status: 'assigned'
+      logged_day: -2
+      due_day: 5
+      logged_by: 'u-salma'
+    - id: 'snag-061'
+      ref: 'SNAG-LH-0061'
+      title: 'Grille opening not framed'
+      title_ar: 'فتحة الشبكة دون إطار'
+      trade: 'duct'
+      company: 'dom-quillon-hvac'
+      floor: 'L5'
+      room: 'room-core'
+      x: 481
+      y: 388
+      priority: 1
+      status: 'assigned'
+      logged_day: -2
+      due_day: 1
+      logged_by: 'u-ibrahim'
+    - id: 'snag-062'
+      ref: 'SNAG-LH-0062'
+      title: 'Plaster crack above the door'
+      title_ar: 'شرخ في اللياسة فوق الباب'
+      trade: 'plaster'
+      company: 'gc-ironbark'
+      floor: 'L7'
+      room: 'room-a2'
+      x: 445
+      y: 121
+      priority: 2
+      status: 'open'
+      logged_day: -1
+      due_day: 6
+      logged_by: 'u-salma'
