@@ -136,7 +136,7 @@ Official pages for these emirates returned errors (503 or 404) or very little. E
 | ID | Item | Authority and portal | Stage | Applies | Inputs and output | Gates and validity | Source and status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | RAK-01 | Soil testing through accredited third-party laboratories | RAK Municipality | DS | UNVERIFIED | Laboratories need ILAC-recognised accreditation. Required for all buildings, by a laboratory the Municipality registers, accredited to ISO/IEC 17025 (official source named, `docs/research/rule-pack-sources.md` section 10, R2-13) | Gates the permit where required | [RAK laboratory registration requirements](https://mun.rak.ae/Documents/Building/2024/Laboratories%20Registration%20Requirements.pdf). PARTIAL (404 on fetch, search excerpt) |
-| RAK-02 | New building permit with utility NOCs | RAK Municipality; RAK Gas, FEWA, Public Services (wastewater), Etisalat | BC | UNVERIFIED | NOCs from each | Gates the permit. The utility is Etihad Water and Electricity, not FEWA. Silence means approval in Law 1 of 2009; the law gives 5 days for the permit and the service card 30: both are recorded and the question is open (`docs/research/rule-pack-sources.md` section 10, R2-14) | [RAK new building permit](https://stg.rak.ae/wps/portal/rak/e-services/govt/municipality/new-building-permit). PARTIAL (503 on fetch, search excerpt). [Dubizzle](https://www.dubizzle.com/blog/property/building-permit-rak/) industry source |
+| RAK-02 | New building permit with utility NOCs | RAK Municipality; RAK Gas, Etihad Water and Electricity, Public Services (wastewater), e& or du | BC | UNVERIFIED | NOCs from each | Gates the permit. Silence means approval in Law 1 of 2009; the law gives 5 days for the permit and the service card 30: both are recorded and the question is open (`docs/research/rule-pack-sources.md` section 10, R2-14) | [RAK new building permit](https://stg.rak.ae/wps/portal/rak/e-services/govt/municipality/new-building-permit). PARTIAL (503 on fetch, search excerpt). [Dubizzle](https://www.dubizzle.com/blog/property/building-permit-rak/) industry source |
 | RAK-03 | Completion certificate (service ZS06) | RAK Municipality, rakdigital.rak.ae with UAE PASS | CP | Project owner or developer | Approved preliminary handover from project parties, Barjeel green building materials compliance report and documents, Civil Defence achievement certificate for industrial, commercial, educational, investment and multi-storey buildings | 3 working days on the service card, 5 days in Law 1 of 2009 (`docs/research/rule-pack-sources.md` section 10, R2-14). AED 100 per building plus a site visit fee of AED 100 or 300 | [RAK service card ZS06](https://sanad.mun.rak.ae/docs/en/services-card-english-temp-21). VERIFIED |
 
 ### 5.3 Umm Al Quwain and Fujairah (lowest confidence)
@@ -318,20 +318,17 @@ Access date 2026-12-07 for all.
 | Dubai mainland plot, affection-plan and land documents needed before design | DM and Dubai Land Department pages, in a browser |
 | Who commissions and pays for the soil investigation in Dubai, and whether DM has a validity period for the report | DM publication 11-4-1 and the multi-storey procedure PDF |
 | Whether the soil report is submitted through DBPS for DM mainland projects | DBPS user guide on the DM site |
-| DM building permit validity of 2 years | Issued permit and DM building permit service page (spec 02 UR-11 also unverified) |
-| Three-month versus six-month rule for a permit with no work started | Current text of Local Order 3 of 1999 and any amending bylaw on dlp.dubai.gov.ae |
 | Dubai has no separate commencement notice | DBPS service list and DM procedure PDFs |
 | DEWA NOC validity period and the 30-day resubmission rule | DEWA 2024 NOC guidelines |
 | DCD design approval, installation inspection and completion steps, and who applies | DCD smart services portal and the current UAE Fire and Life Safety Code |
 | Lift and elevator inspection and certification in Dubai | DM and the lift regulator |
-| Green building (Al Safat) gating | DM green building page and DEWA customer guide |
 | Dubai free-zone procedures other than DDA (Trakhees, Dubai South, Meydan, JAFZA, Dubai Industrial City) | Each zone authority |
-| Abu Dhabi building permit validity, completion certificate document list, who applies, and soil investigation permit rules | TAMM service pages and the soil engineering guide text |
+| Abu Dhabi completion certificate document list and who applies | TAMM service pages |
 | Whether OSHAD-SF registration is mandatory per project, and its inspection schedule | OSHAD and DMT sector regulator pages |
 | Text and exact scope of Circular 9 of 2026 | Urban Planning and Permits Centre or the DMT website |
 | Sharjah: Civil Defence plans for a residential G+10, who applies for the building permit and the completion certificate in the city of Sharjah | Sharjah Municipality service directory and Sharjah Civil Defence |
 | Ajman, Ras Al Khaimah, Umm Al Quwain and Fujairah rows | Each municipality portal. Treat every row as lower confidence |
-| Law 7 of 2025 repeat-fine cap (200,000 versus 2,000,000) and its effective date | The law text on dlp.dubai.gov.ae |
+| Law 7 of 2025 repeat-fine cap (200,000 versus 2,000,000) | The law text on dlp.dubai.gov.ae |
 | Penalty schedule under Decree 19 of 2025 and any stop-work power | The implementing Executive Council resolution |
 | Law 3 of 2026 contractor and inspection provisions | The law text on dlp.dubai.gov.ae |
 | DM structural inspection turnaround and fees on mainland | DBPS service page for Request Site Structural Inspection (4190) |
