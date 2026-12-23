@@ -7,7 +7,9 @@ export const MAX_PDF_BYTES = 50 * 1024 * 1024;
 export const MAX_WORDS = 20_000;
 /** A longer run of text is not a title-block value. */
 export const MAX_TEXT = 500;
-/** More labels of one field than any sheet has: the field is then left empty. */
-export const MAX_LABELS = 50;
+/** More places for one field than any title block has: the field is then left empty. */
+export const MAX_LABELS = 20;
+/** How many files are read at a time. */
+export const READ_AT_ONCE = 2;
 export const READ_MS = 10_000;
 export const PDF_MS = 20_000;

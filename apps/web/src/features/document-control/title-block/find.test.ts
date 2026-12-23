@@ -167,3 +167,46 @@ describe('the words of a DXF', () => {
     }
   });
 });
+
+describe('the codes AutoCAD writes into a text', () => {
+  const read = (value: string) => readDxf(dxf(...text(value, 0))).words.map((w) => w.text);
+
+  it('are turned into what they stand for, or taken out', () => {
+    expect(read('%%UGROUND FLOOR %%OPLAN')).toEqual(['GROUND FLOOR PLAN']);
+    expect(read('%%c200 45%%d %%p0.00 100%%%')).toEqual(['⌀200 45° ±0.00 100%']);
+    expect(read('CAF\\U+00C9 \\U+0627')).toEqual(['CAFÉ ا']);
+  });
+});
+
+describe('values the file names itself', () => {
+  const tagged = (tag: string, value: string) => word(value, 0, 0, { tag });
+
+  it('are taken only where they look like their field', () => {
+    expect(
+      findTitleBlock([
+        tagged('DWG_NO', 'see the note on the other sheet about numbering '.repeat(20)),
+        tagged('TITLE', 'x'.repeat(100_000)),
+        tagged('REV', 'issued for construction'),
+        tagged('SCALE', 'A-101'),
+      ]),
+    ).toEqual({});
+  });
+});
+
+describe('a sheet with many places for one field', () => {
+  it('has that field left empty after twenty', () => {
+    const places = (count: number) =>
+      Array.from({ length: count }, (_, i) => [...block('A-101', i * 300)]).flat();
+
+    expect(findTitleBlock(places(20))).toEqual({ number: 'A-101' });
+    expect(findTitleBlock(places(21))).toEqual({});
+  });
+
+  it('is answered quickly when they are all table headings', () => {
+    const words = Array.from({ length: 20_000 }, (_, i) => word('REV', i * 3, i));
+    const before = performance.now();
+
+    expect(findTitleBlock(words)).toEqual({});
+    expect(performance.now() - before).toBeLessThan(1000);
+  });
+});

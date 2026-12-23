@@ -14,9 +14,22 @@ export interface DxfSheet {
   readonly paperMm?: readonly [number, number];
 }
 
-/** MTEXT carries its formatting in the text itself. */
+/** What AutoCAD writes for a sign, or for underlining and the like, which is left out. */
+const SIGNS: Readonly<Record<string, string>> = {
+  c: '⌀',
+  d: '°',
+  p: '±',
+  '%': '%',
+  u: '',
+  o: '',
+  k: '',
+};
+
+/** Text carries its codes and, in MTEXT, its formatting in itself. */
 const plain = (text: string): string =>
   text
+    .replace(/\\U\+([0-9a-f]{4})/gi, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)))
+    .replace(/%%([cdpuok%])/gi, (_, code: string) => SIGNS[code.toLowerCase()] ?? '')
     .replace(/\\P/g, ' ')
     .replace(/\\[ACcfFHQTWp][^;\\{}]{0,200};/g, '')
     .replace(/\\[LlOoKk]/g, '')
