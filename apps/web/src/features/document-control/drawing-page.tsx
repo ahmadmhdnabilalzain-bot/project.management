@@ -143,28 +143,38 @@ function Drawing({
         drawing={drawing}
         revision={revision}
       />
-      {conversion && (
-        <ConversionPanel
-          conversion={conversion}
-          confirm={confirm}
-          onCheckAgain={() => void refetch()}
-        />
-      )}
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
-        {revision && !isUnmade ? (
-          <SheetPanel
-            // A revision superseded while open starts afresh: its unmarked sheet must go.
-            key={`${revision.id}:${revision.container}`}
-            projectId={projectId}
-            drawing={drawing}
-            revision={revision}
-          />
-        ) : (
-          // One message, with who to ask, where the sheet would be.
-          <Statement>
-            {isUnmade ? t('conversion.noSheet') : (closedMessage ?? t('viewer.nothing'))}
-          </Statement>
+      {/* The PDF beside what is said of it, so the two are compared in one look. On a narrow
+          screen what is said comes first: it is not to be missed below the sheet. */}
+      <div
+        className={`grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start ${conversion ? 'lg:grid-rows-[auto_1fr]' : ''}`}
+      >
+        {conversion && (
+          <div className="min-w-0 lg:col-start-2 lg:row-start-1">
+            <ConversionPanel
+              conversion={conversion}
+              confirm={confirm}
+              onCheckAgain={() => void refetch()}
+            />
+          </div>
         )}
+        <div
+          className={`min-w-0 ${conversion ? 'lg:col-start-1 lg:row-span-2 lg:row-start-1' : ''}`}
+        >
+          {revision && !isUnmade ? (
+            <SheetPanel
+              // A revision superseded while open starts afresh: its unmarked sheet must go.
+              key={`${revision.id}:${revision.container}`}
+              projectId={projectId}
+              drawing={drawing}
+              revision={revision}
+            />
+          ) : (
+            // One message, with who to ask, where the sheet would be.
+            <Statement>
+              {isUnmade ? t('conversion.noSheet') : (closedMessage ?? t('viewer.nothing'))}
+            </Statement>
+          )}
+        </div>
         <div className="flex flex-col gap-4">
           {drawing.revisions.length > 0 && (
             <Revisions projectId={projectId} drawing={drawing} shownId={revision?.id} />
