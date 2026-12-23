@@ -1063,13 +1063,16 @@ These apply to a submittal revision or a drawing revision.
 
 `POST /rfis`, `GET /rfis`, `GET /rfis/{id}`, `PATCH /rfis/{id}`, `POST /rfis/{id}:issue`, `:answer` (through the engine step), `:request-clarification`, `:reply`, `:accept`, `:reject`, `:void`. Permissions as in section 3.6.
 
-**As built (M02-9a, API).** `rfis` and `rfi_entries` (the clarification, the reply and the answer), both reached by record grants: the company that asks from the draft on, the company asked from the sending on, and nobody else. Where the build differs from section 3.6:
+**As built (M02-9a, API).** `rfis` and `rfi_entries` (the clarification, the reply and the answer), both reached by record grants: the company that asks from the draft on, the company asked from the sending on. From the sending on, the client's side and the consultants who read submittals (ledger L-083) hold a `copy` grant: they read, write nothing and are not told the effect on time or cost. Where the build differs from section 3.6:
 
 - **The module keeps the states itself.** `02.rfi` is not on the approval engine, which has no clarification pause yet (ER-2). A database trigger holds which company may make each move and freezes what was sent.
 - The clock is 7 calendar days, or fewer if the sender says so, moved off a day off. A reply moves the due date by the calendar days the clock stood.
 - Routes: `POST /rfis`, `GET /rfis`, `GET /rfis/{id}`, `PATCH`, and `/issue`, `/request-clarification`, `/reply`, `/answer`, `/close`, `/void`.
 - Files are added by the company that asks, while the request is a draft.
-- Not built yet: reject and reopen of an answer, the deemed close after 5 working days, the overdue event and escalation, the client's or the consultant PM's view of overdue requests, files on an answer, a link to a blocker, drawing or activity.
+- A request names its place, drawing and specification section in words. `GET /rfi-parties` lists who may be asked and for whom; the register has "waiting for us" and "late".
+- Screens: the register, one request with its answer and a printed sheet (`apps/web/src/features/rfis`). Files open as on submittals: a picture is saved to be viewed, because the content policy shows no image from storage.
+- Not built yet: a search of the register, a location picker, a company that joins later is given no `copy` of what was sent before,
+- Also not built: reject and reopen of an answer, the deemed close after 5 working days, the overdue event and escalation, the client's or the consultant PM's view of overdue requests, files on an answer, a link to a blocker, drawing or activity.
 
 #### Correspondence
 

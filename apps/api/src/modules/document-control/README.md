@@ -22,7 +22,8 @@ route, navigation entry and locales are in `apps/web/src/features/document-contr
 In `rfis/`. A company asks another, which may ask back once and then answers; the company that asked
 closes, or withdraws while unanswered. The states and who may move between them are in
 `rfis/domain/rfi-rules.ts` and again in the trigger `rfi_keeps_its_course`. A notice and a My Work
-item follow each move (`rfi.notifications.ts`, `rfi.work.ts`). The demo records are
+item follow each move (`rfi.notifications.ts`, `rfi.work.ts`). The client's side and the consultants
+read what was sent under a `copy` grant. The demo records are
 `rfis/demo-seed.ts`; nothing runs it yet.
 
 | Symptom | Cause and fix |
