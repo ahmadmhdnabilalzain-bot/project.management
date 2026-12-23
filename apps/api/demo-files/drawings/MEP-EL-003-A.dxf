@@ -6813,7 +6813,7 @@ AcDbText
  40
 36.0
   1
-F6 400 A
+F6 630 A
   7
 NOTES
  41
@@ -7101,7 +7101,7 @@ AcDbText
  40
 36.0
   1
-F7 630 A
+F7 250 A
   7
 NOTES
  41
@@ -7193,7 +7193,7 @@ AcDbText
  40
 36.0
   1
-300 kVAr
+125 kVAr
   7
 NOTES
  41
@@ -7285,7 +7285,7 @@ AcDbText
  40
 36.0
   1
-12 x 25 kVAr
+5 x 25 kVAr
   7
 NOTES
  41
@@ -9093,7 +9093,7 @@ AcDbText
  40
 2.1
   1
-Rising busbar to floor boards, L2-L10
+Rising busbar to floor boards, L1-L10
   7
 NOTES
  41
@@ -9245,7 +9245,7 @@ AcDbText
  40
 2.1
   1
-454.6
+505.1
   7
 NOTES
  41
@@ -9283,7 +9283,7 @@ AcDbText
  40
 2.1
   1
-729
+810
   7
 NOTES
  41
@@ -10629,7 +10629,7 @@ AcDbText
  40
 2.1
   1
-400
+630
   7
 NOTES
  41
@@ -10667,7 +10667,7 @@ AcDbText
  40
 2.1
   1
-4C x 240 + E120 XLPE/SWA
+2 x 4C x 185 + E185 XLPE/SWA
   7
 NOTES
  41
@@ -10845,7 +10845,7 @@ AcDbText
  40
 2.1
   1
-Capacitor bank, 300 kVAr
+Capacitor bank, 125 kVAr
   7
 NOTES
  41
@@ -10921,7 +10921,7 @@ AcDbText
  40
 2.1
   1
-630
+250
   7
 NOTES
  41
@@ -10959,7 +10959,7 @@ AcDbText
  40
 2.1
   1
-2 x 4C x 185 XLPE
+4C x 150 XLPE
   7
 NOTES
  41
@@ -11581,7 +11581,7 @@ AcDbText
  40
 2.1
   1
-666.1
+716.6
   7
 NOTES
  41
@@ -11619,7 +11619,7 @@ AcDbText
  40
 2.1
   1
-1068
+1149
   7
 NOTES
  41
@@ -12203,7 +12203,7 @@ AcDbText
  40
 2.1
   1
-125
+250
   7
 NOTES
  41
@@ -12241,7 +12241,7 @@ AcDbText
  40
 2.1
   1
-4C x 50 FR
+4C x 120 FR
   7
 NOTES
  41
@@ -12279,7 +12279,7 @@ AcDbText
  40
 2.1
   1
-45
+75
   7
 NOTES
  41
@@ -13029,7 +13029,7 @@ AcDbText
  40
 2.1
   1
-Car park fans
+Car park jet and extract fans
   7
 NOTES
  41
@@ -13715,7 +13715,7 @@ AcDbText
  40
 2.1
   1
-400
+630
   7
 NOTES
  41
@@ -13791,7 +13791,7 @@ AcDbText
  40
 2.1
   1
-130.2
+160.2
   7
 NOTES
  41
@@ -18475,7 +18475,7 @@ AcDbText
  40
 1.7
   1
-08 APR 2026
+24 JUL 2026
   7
 NOTES
  41
@@ -20207,7 +20207,7 @@ AcDbText
  40
 2.4
   1
-08 APR 2026
+24 JUL 2026
   7
 BOLD
  41

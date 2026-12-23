@@ -5851,7 +5851,7 @@ AcDbText
  40
 72.0
   1
-GENERATOR SET 200 kVA
+GENERATOR SET 350 kVA
   7
 BOLD
  41
@@ -5961,7 +5961,7 @@ AcDbText
  40
 57.0
   1
-500 L
+1000 L
   7
 NOTES
  41
@@ -6033,7 +6033,7 @@ AcDbText
  40
 60.0
   1
-ATS 400 A
+ATS 630 A
   7
 NOTES
  41
@@ -8315,7 +8315,7 @@ AcDbText
  40
 1.8
   1
-400 A, 4P
+630 A, 4P
   7
 NOTES
  41
@@ -8509,7 +8509,7 @@ AcDbText
  40
 1.8
   1
-400 A, 4P
+630 A, 4P
   7
 NOTES
  41
@@ -8581,7 +8581,7 @@ AcDbText
  40
 2.0
   1
-ATS 400 A, 4 pole, mechanically interlocked
+ATS 630 A, 4 pole, mechanically interlocked
   7
 BOLD
  41
@@ -9929,7 +9929,7 @@ AcDbText
  40
 2.2
   1
-200 kVA, 400 V, 0.8 pf
+350 kVA, 400 V, 0.8 pf
   7
 NOTES
  41
@@ -10031,7 +10031,7 @@ AcDbText
  40
 2.2
   1
-130 kW
+160 kW
   7
 NOTES
  41

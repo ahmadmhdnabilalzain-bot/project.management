@@ -41,9 +41,9 @@ def build(revision: str) -> tuple[Sheet, Info]:
     _elevations(sheet)
     _schedules(sheet, revised)
     _drain_detail(sheet)
-    revisions = (("A", "02 DEC 2026", "Issued for consultant review"),)
+    revisions = (("A", "19 DEC 2026", "Issued for consultant review"),)
     if revised:
-        revisions += (("B", "17 DEC 2026", "D3 revised to 1000 sliding door, comments of rev A"),)
+        revisions += (("B", "23 DEC 2026", "D3 revised to 1000 sliding door, comments of rev A"),)
     info = Info(
         number=NUMBER,
         revision=revision,

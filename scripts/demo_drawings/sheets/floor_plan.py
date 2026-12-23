@@ -35,7 +35,7 @@ def build(revision: str) -> tuple[Sheet, Info]:
         v.tag((x, b.DEPTH + 700), "FT-A", "box", 1.7)
     v.line((24000, 9900), (24000, 9450), "A-ANNO-SYMB", 13)
     v.tag((24000, 9450), "W2", "hex", 1.6)
-    sheet.paper.title((40, 258), 1, "TYPICAL FLOOR PLAN - LEVELS 2 TO 9", "1:75", 120)
+    sheet.paper.title((40, 258), 1, "TYPICAL FLOOR PLAN - LEVELS 2 TO 9 (L1 AND L10 ALIKE)", "1:75", 120)
     _unit(sheet)
     _schedules(sheet)
     _levels(sheet)

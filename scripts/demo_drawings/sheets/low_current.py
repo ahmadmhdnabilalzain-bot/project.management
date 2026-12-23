@@ -9,7 +9,7 @@ from kit import ELV, FIRE, LEVELS, TYPICAL, Head, apartments, box, finish, floor
 
 
 # smoke, heat, call points and sounders where the plan of the typical floor does not apply
-LOWER_FLOORS = {"B1": (6, 24, 4, 6), "GF": (22, 2, 6, 6), "L1": (8, 20, 4, 6)}
+LOWER_FLOORS = {"B1": (6, 24, 4, 6), "GF": (22, 2, 6, 6)}
 
 
 def data_access(revision: str):
@@ -52,7 +52,7 @@ def data_access(revision: str):
         ("FDP", "Floor distribution point", "1", "48 core fibre"),
     ], row_h=7, size=2.1, title="DEVICE SCHEDULE")
     legend(c, 480, 195, ((key("DATA", "E-ELV-DEVC"), "Data and TV outlets"), (key("INTERCOM", "E-ELV-DEVC"), "Intercom monitor"), (key("READER", "E-ELV-DEVC"), "Card reader"), ("E-ELV-CABL", "Cable route")))
-    head = Head("ELV-DA-301", ("DATA, INTERCOM AND", "ACCESS CONTROL"), ELV, "ELV", "1:75 / NTS", "03 JUN 2026", (
+    head = Head("ELV-DA-301", ("DATA, INTERCOM AND", "ACCESS CONTROL"), ELV, "ELV", "1:75 / NTS", "23 AUG 2026", (
         "Fibre to each apartment, open to every licensed operator.",
         "Doors on the escape route unlock on a fire alarm.",
         "Card readers at 1100 mm above FFL.",
@@ -107,7 +107,7 @@ def fire_alarm(revision: str):
         ("Fault or removed head", "Panel only", "No action", "No action"),
     ], row_h=8, size=2.0, title="CAUSE AND EFFECT")
     legend(c, 500, 195, ((key("SMOKE", "E-ELV-DEVC"), "Smoke detector"), (key("HEAT", "E-ELV-DEVC"), "Heat detector"), (key("CALL-POINT", "E-ELV-DEVC"), "Manual call point"), (key("SOUNDER", "E-ELV-DEVC"), "Sounder with beacon"), ("E-ELV-CABL", "Fire resistant loop")))
-    head = Head("ELV-FA-301", ("FIRE DETECTION AND ALARM", "RISER AND LAYOUT"), FIRE, "ELV", "1:75 / NTS", "03 JUN 2026", (
+    head = Head("ELV-FA-301", ("FIRE DETECTION AND ALARM", "RISER AND LAYOUT"), FIRE, "ELV", "1:75 / NTS", "01 DEC 2026", (
         "Addressable analogue system to BS 5839-1.",
         "Cables fire resistant, red sheath, in their own conduit.",
         "Call points at 1400 mm, within 45 m travel.",

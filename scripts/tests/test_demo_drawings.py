@@ -103,6 +103,48 @@ class Consistent(unittest.TestCase):
         lighting = self.built["MEP-EL-101-A"][1].tables["LUMINAIRE SCHEDULE"]
         self.assertEqual(int(lighting[1][3]) + int(lighting[2][3]), self._inserts("MEP-EL-101-A")["LAMP"])
 
+    def test_the_fire_pump_and_tank_do_their_duty(self) -> None:
+        import loads
+
+        # hydraulic power at 70 % pump efficiency, and one hour of water at the duty flow
+        head_m = loads.FIRE_HEAD_BAR * 1e5 / 9810
+        shaft_kw = 9.81 * loads.FIRE_FLOW_LS * head_m / 1000 / 0.7
+        self.assertGreaterEqual(loads.FIRE_PUMP_KW, shaft_kw)
+        self.assertGreaterEqual(loads.fire_tank_m3(), loads.FIRE_FLOW_LS * 3.6)
+
+    def test_the_supplies_carry_their_loads(self) -> None:
+        import loads
+
+        amps = loads.amps
+        floor_boards = loads.FLOORS * loads.floor_kw() * 0.9
+        self.assertLessEqual(amps(floor_boards), 1000, "the rising busbar")
+        _, demand, essential = loads.totals()
+        self.assertLessEqual(demand / loads.PF, 0.85 * loads.TRANSFORMER_KVA)
+        self.assertLessEqual(essential, 0.8 * loads.GENERATOR_KVA)
+        self.assertLessEqual(amps(essential), 630, "the transfer switch")
+
+    def test_the_fresh_air_adds_up(self) -> None:
+        import loads
+
+        tables = self.built["MEP-AC-101-A"][1].tables
+        per_floor = int(dict(tables["AIR RATES"][1:])["Fresh air to the corridor, each floor"])
+        unit = next(row for row in tables["FANS"] if row[0].startswith("FAHU"))
+        self.assertEqual(int(unit[1].split()[0]), per_floor * loads.FLOORS)
+        labels = [
+            entity.dxf.text
+            for entity in self.built["MEP-AC-101-A"][1].doc.modelspace().query("TEXT")
+            if entity.dxf.text.startswith("SAG ")
+        ]
+        self.assertEqual(sum(int(label.split()[1]) for label in labels), per_floor)
+
+    def test_a_riser_fed_from_the_roof_never_grows_downwards(self) -> None:
+        import loads
+        from sheets import mechanical, plumbing
+
+        for size in (mechanical.chw_riser_dn, plumbing.water_riser_dn):
+            sizes = [size(index) for index in range(loads.FLOORS)]
+            self.assertEqual(sizes, sorted(sizes))
+
 
 if __name__ == "__main__":
     unittest.main()

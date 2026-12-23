@@ -4969,7 +4969,7 @@ AcDbText
  40
 1.8
   1
-floor boards, L2-L10
+floor boards, L1-L10
   7
 NOTES
  41
@@ -5009,7 +5009,7 @@ AcDbText
  40
 1.8
   1
-455 kW
+505 kW
   7
 NOTES
  41
@@ -7021,7 +7021,7 @@ AcDbText
  40
 1.8
   1
-400 A
+630 A
   7
 NOTES
  41
@@ -7085,7 +7085,7 @@ AcDbText
  40
 1.6
   1
-4C x 240 + E120 XLPE/SWA
+2 x 4C x 185 + E185 XLPE/SWA
  50
 90.0
   7
@@ -7475,7 +7475,7 @@ AcDbText
  40
 1.8
   1
-630 A
+250 A
   7
 NOTES
  41
@@ -7539,7 +7539,7 @@ AcDbText
  40
 1.6
   1
-2 x 4C x 185 XLPE
+4C x 150 XLPE
  50
 90.0
   7
@@ -7693,7 +7693,7 @@ AcDbText
  40
 1.8
   1
-300 kVAr
+125 kVAr
   7
 NOTES
  41
@@ -8287,7 +8287,7 @@ AcDbText
  40
 2.0
   1
-ATS 400 A, 4P
+ATS 630 A, 4P
   7
 BOLD
  41
@@ -8429,7 +8429,7 @@ AcDbText
  40
 2.0
   1
-Generator 200 kVA, 400 V
+Generator 350 kVA, 400 V
   7
 BOLD
  41
@@ -8719,7 +8719,7 @@ AcDbText
  40
 2.4
   1
-ESSENTIAL BOARD EMDB - 400 A, 25 kA
+ESSENTIAL BOARD EMDB - 630 A, 25 kA
   7
 BOLD
  41
@@ -8913,7 +8913,7 @@ AcDbText
  40
 1.8
   1
-125 A
+250 A
   7
 NOTES
  41
@@ -8977,7 +8977,7 @@ AcDbText
  40
 1.6
   1
-4C x 50 FR
+4C x 120 FR
  50
 90.0
   7
@@ -9171,7 +9171,7 @@ AcDbText
  40
 1.8
   1
-45 kW
+75 kW
   7
 NOTES
  41
@@ -10907,7 +10907,7 @@ AcDbText
  40
 1.8
   1
-Car park
+Car park jet
   7
 NOTES
  41
@@ -10947,7 +10947,7 @@ AcDbText
  40
 1.8
   1
-fans
+and extract fans
   7
 NOTES
  41
@@ -12109,7 +12109,7 @@ AcDbText
  40
 2.1
   1
-1127 kW
+1246 kW
   7
 NOTES
  41
@@ -12211,7 +12211,7 @@ AcDbText
  40
 2.1
   1
-666 kW
+717 kW
   7
 NOTES
  41
@@ -12313,7 +12313,7 @@ AcDbText
  40
 2.1
   1
-740 kVA
+796 kVA
   7
 NOTES
  41
@@ -12517,7 +12517,7 @@ AcDbText
  40
 2.1
   1
-74%
+80%
   7
 NOTES
  41
@@ -12619,7 +12619,7 @@ AcDbText
  40
 2.1
   1
-130 kW
+160 kW
   7
 NOTES
  41

@@ -11193,7 +11193,7 @@ AcDbText
  40
 1.9
   1
-120 m3
+175 m3
   7
 NOTES
  41
@@ -11991,7 +11991,7 @@ AcDbText
  40
 2.1
   1
-47 L/s at 9 bar
+47 L/s at 9.5 bar
   7
 NOTES
  41
@@ -12093,7 +12093,7 @@ AcDbText
  40
 2.1
   1
-45 kW, on the essential board
+75 kW, on the essential board
   7
 NOTES
  41
@@ -12297,7 +12297,7 @@ AcDbText
  40
 2.1
   1
-120 m3, 60 min
+175 m3, 60 min
   7
 NOTES
  41

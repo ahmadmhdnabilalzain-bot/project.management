@@ -3777,7 +3777,7 @@ AcDbText
  40
 2.6
   1
-220 kW cooling
+240 kW cooling
   7
 NOTES
  41
@@ -4069,7 +4069,7 @@ AcDbText
  40
 2.6
   1
-17 L/s, 25 m
+18 L/s, 25 m
   7
 NOTES
  41
@@ -6227,7 +6227,7 @@ AcDbText
  40
 2.6
   1
-72
+80
   7
 NOTES
  41
@@ -7459,7 +7459,7 @@ AcDbText
  40
 2.6
   1
-72 apartments at 5.3 kW
+80 apartments at 5.3 kW
   7
 NOTES
  41
@@ -7497,7 +7497,7 @@ AcDbText
  40
 2.6
   1
-382
+424
   7
 NOTES
  41
@@ -7701,7 +7701,7 @@ AcDbText
  40
 2.6
   1
-422
+464
   7
 NOTES
  41
@@ -7765,7 +7765,7 @@ AcDbText
  40
 2.6
   1
-Installed capacity, 2 x 220
+Installed capacity, 2 x 240
   7
 NOTES
  41
@@ -7803,7 +7803,7 @@ AcDbText
  40
 2.6
   1
-440
+480
   7
 NOTES
  41
@@ -7905,7 +7905,7 @@ AcDbText
  40
 2.6
   1
-4%
+3%
   7
 NOTES
  41

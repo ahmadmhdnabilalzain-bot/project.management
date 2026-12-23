@@ -30,7 +30,7 @@ SHEETS = (
     ("MEP-EL-001-B", electrical.sld, "B", _seed("Electrical single line diagram", ["doc-mep-el-001-b"])),
     ("MEP-EL-002-B", electrical.substation, "B", _seed("Substation and LV room, layout and section", ["doc-mep-el-002-b"])),
     ("MEP-EL-003-A", electrical.mdb, "A", _seed("Main distribution board, elevation and schedule", ["doc-mep-el-003-a"], "sub-034")),
-    ("MEP-EL-004-A", electrical.floor_board, "A", _seed("Floor distribution board schedule, L2 to L10", ["doc-mep-el-004-a"])),
+    ("MEP-EL-004-A", electrical.floor_board, "A", _seed("Floor distribution board schedule, L1 to L10", ["doc-mep-el-004-a"])),
     ("MEP-EL-005-A", electrical.generator, "A", _seed("Standby generator and transfer switch", ["doc-mep-el-005-a"])),
     ("MEP-EL-101-A", power_plans.lighting, "A", _seed("Lighting layout, typical floor", ["doc-mep-el-101-a"])),
     ("MEP-EL-102-A", power_plans.small_power, "A", _seed("Small power layout, typical floor", ["doc-mep-el-102-a"])),

@@ -3,15 +3,19 @@
 from __future__ import annotations
 
 import building as b
+import loads
 from kit import FIRE, MEP_DESIGN, MEP_SITE, LEVELS, TYPICAL, Head, apartments, box, check_valve, finish, floor_lines, key, legend, plan, pump, start, symbol, tank, valve
 
 # Cooling of the whole tower: apartments at 5.3 kW each plus the common areas.
-APARTMENT_KW, COMMON_KW = 72 * 5.3, 40.0
+APARTMENT_KW, COMMON_KW = loads.APARTMENTS * 5.3, 40.0
 COOLING_KW = APARTMENT_KW + COMMON_KW
-CHILLER_KW = 220
+CHILLER_KW = 240
 FLOW_LS = COOLING_KW / (4.19 * 6)  # chilled water at 6 K difference
 FLOORS = LEVELS
 CHWS, CHWR = "M-PIPE-CHWS", "M-PIPE-CHWR"
+
+
+DUTY = f"{loads.FIRE_FLOW_LS} L/s at {loads.FIRE_HEAD_BAR} bar"
 
 
 def _pipe_size(flow):
@@ -48,14 +52,14 @@ def extract(revision: str):
     for x in (3000, 13000, 27000, 36800):
         v.rect(x - 220, 8780, x + 220, 9220, "M-DUCT")
         v.line((x, 9350), (x, 9220), "M-DUCT")
-        v.text((x, 8500), "SAG 80 L/s", 1.5, "MC")
+        v.text((x, 8500), "SAG 20 L/s", 1.5, "MC")
     c = sheet.paper
     c.table((30, 190), (60, 40, 40, 50), [
         ("EXTRACT FAN, ROOF", "DUTY", "SERVES", "CONTROL"),
-        ("EF-1 toilets, lines 01-04", "900 L/s", "36 bathrooms", "Continuous"),
-        ("EF-2 toilets, lines 05-08", "900 L/s", "36 bathrooms", "Continuous"),
+        ("EF-1 toilets, lines 01-04", "1000 L/s", "40 bathrooms", "Continuous"),
+        ("EF-2 toilets, lines 05-08", "1000 L/s", "40 bathrooms", "Continuous"),
         ("EF-3 amenity toilets", "220 L/s", "Level 5 core", "Time clock"),
-        ("FAHU-1 fresh air unit", "800 L/s", "Corridors L2-L10", "Time clock"),
+        ("FAHU-1 fresh air unit", "800 L/s", "Corridors L1-L10", "Time clock"),
     ], row_h=7, size=2.1, title="FANS")
     c.table((250, 190), (100, 40), [
         ("AIR RATES", "L/s"),
@@ -63,7 +67,7 @@ def extract(revision: str):
         ("Kitchen hood, on demand", "60"),
         ("Fresh air to the corridor, each floor", "80"),
         ("Amenity toilet, per WC or urinal", "25"),
-    ], row_h=7, size=2.1)
+    ], row_h=7, size=2.1, title="AIR RATES")
     legend(c, 430, 195, (("M-DUCT", "Duct, galvanised steel"), (key("EXTRACT", "M-EQPM"), "Extract valve"), (lambda cv, at: cv.rect(at[0] - 3, at[1] - 3, at[0] + 3, at[1] + 3, "M-DUCT"), "Riser shaft or grille")))
     head = Head("MEP-AC-101", ("EXTRACT AND FRESH AIR", "DUCT LAYOUT"), MEP_DESIGN, "MEP", "1:75", "29 APR 2026", (
         "Fire damper wherever a duct enters a riser shaft.",
@@ -73,6 +77,12 @@ def extract(revision: str):
         "Balance to within 10 % of the rates shown.",
     ), ("MEP-HV-220  Chilled water and supply ducts", "MEP-AC-001  Chilled water riser"))
     return finish(sheet, head, revision)
+
+
+def chw_riser_dn(index: int) -> int:
+    """The riser just above the `index`th floor from the bottom. It is fed from the roof, so it
+    carries that floor and all below it."""
+    return _pipe_size(FLOW_LS / len(TYPICAL) * (index + 1))
 
 
 def chw_riser(revision: str):
@@ -92,12 +102,12 @@ def chw_riser(revision: str):
     c.line((335, roof + 22), (335, roof + 14), CHWS)
     box(c, 385, roof + 34, 34, 14, "EXPANSION", "AND DOSING", layer="M-EQPM", size=1.8)
     c.line((385, roof + 27), (385, roof + 6), CHWR)
-    c.line((400, roof + 14), (400, ys["L2"] + 24), CHWS)
-    c.line((430, roof + 6), (430, ys["L2"] + 14), CHWR)
-    per_floor = FLOW_LS / 9
+    c.line((400, roof + 14), (400, ys["L1"] + 24), CHWS)
+    c.line((430, roof + 6), (430, ys["L1"] + 14), CHWR)
+    per_floor = FLOW_LS / len(TYPICAL)
     for index, name in enumerate(TYPICAL):
         y = ys[name]
-        c.text((437, y + 30), f"RISER DN{_pipe_size(per_floor * (9 - index))}", 1.8)
+        c.text((437, y + 30), f"RISER DN{chw_riser_dn(index)}", 1.8)
         c.line((400, y + 24), (520, y + 24), CHWS)
         c.line((430, y + 14), (520, y + 14), CHWR)
         valve(c, (446, y + 24))
@@ -175,7 +185,7 @@ def roof_plant(revision: str):
         ("Walkway from the stair to each plant", "900"),
     ], row_h=7, size=2.1)
     legend(c, 400, 195, ((CHWS, "Chilled water flow"), (CHWR, "Chilled water return"), ("M-EQPM", "Plant"), ("A-HIDDEN", "Plinth, see STR-RF-501")))
-    head = Head("MEP-AC-002", ("ROOF PLANT LAYOUT",), MEP_SITE, "MEP", "1:75", "13 MAY 2026", (
+    head = Head("MEP-AC-002", ("ROOF PLANT LAYOUT",), MEP_SITE, "MEP", "1:75", "04 DEC 2026", (
         "Plant on the plinths of STR-RF-501, on anti-vibration mounts.",
         "Acoustic screen on the side facing neighbouring plots.",
         "Drip trays and drains under pumps and the fresh air unit.",
@@ -198,7 +208,7 @@ def equipment(revision: str):
         ("SPF-1, 2", "Stair pressurisation fan", "Roof", "5 m3/s, 50 Pa in stair", "5.5", "400 V 3 ph", "2"),
         ("JF-1 to 4", "Car park jet fan", "Basement", "50 N thrust", "1.5", "400 V 3 ph", "4"),
         ("CPF-1, 2", "Car park extract fan, 300 °C for 2 h", "Basement", "7 m3/s", "7.5", "400 V 3 ph", "2"),
-        ("FCU-A", "Fan coil unit, apartment", "Apartment ceilings", "5.3 kW, 300 L/s", "0.09", "230 V", "72"),
+        ("FCU-A", "Fan coil unit, apartment", "Apartment ceilings", "5.3 kW, 300 L/s", "0.09", "230 V", str(loads.APARTMENTS)),
         ("FCU-C", "Fan coil unit, common areas", "Corridor and lobby", "4.0 kW", "0.07", "230 V", "10"),
         ("ET-1", "Expansion tank and dosing pot", "Roof", "300 L, 6 bar", "-", "-", "1"),
         ("BT-1", "Buffer tank, insulated", "Roof", "1500 L", "-", "-", "1"),
@@ -206,7 +216,7 @@ def equipment(revision: str):
     c.table((30, 540), (40, 130, 90, 100, 44, 60, 24), rows, row_h=11, size=2.6, title="AIR CONDITIONING AND VENTILATION EQUIPMENT")
     c.table((30, 350), (100, 70), [
         ("COOLING LOAD", "kW"),
-        ("72 apartments at 5.3 kW", f"{APARTMENT_KW:.0f}"),
+        (f"{loads.APARTMENTS} apartments at 5.3 kW", f"{APARTMENT_KW:.0f}"),
         ("Corridors, lobbies and amenity", f"{COMMON_KW:.0f}"),
         ("Total", f"{COOLING_KW:.0f}"),
         (f"Installed capacity, 2 x {CHILLER_KW}", f"{2 * CHILLER_KW}"),
@@ -273,7 +283,7 @@ def sprinklers(revision: str):
         ("Minimum pressure at the far head", "0.7 bar"),
     ], row_h=7, size=2.2)
     legend(c, 220, 195, ((key("SPRINKLER-HEAD", "M-EQPM"), "Pendent sprinkler head"), ("M-PIPE-CHWS", "Sprinkler pipe"), (lambda cv, at: cv.rect(at[0] - 3, at[1] - 3, at[0] + 3, at[1] + 3, "M-EQPM"), "Riser")))
-    head = Head("MEP-FF-101", ("SPRINKLER LAYOUT", "TYPICAL FLOOR"), FIRE, "MEP", "1:75", "20 MAY 2026", (
+    head = Head("MEP-FF-101", ("SPRINKLER LAYOUT", "TYPICAL FLOOR"), FIRE, "MEP", "1:75", "08 DEC 2026", (
         "Design to NFPA 13 as adopted by the UAE fire code.",
         "Black steel to DN50 threaded, above grooved.",
         "Heads at least 100 mm from walls, 2300 mm apart or more.",
@@ -290,21 +300,21 @@ def wet_riser(revision: str):
     for x, label in ((250, "WET RISER 1, STAIR 1"), (420, "WET RISER 2, STAIR 2")):
         c.line((x, ys["B1"] + 14), (x, ys["RF"] + 24), "M-PIPE-CHWS", 80)
         c.text((x + 3, ys["RF"] + 28), label, 2.2, bold=True)
-        for name in ("B1", "GF", "L1") + TYPICAL:
+        for name in ("B1", "GF") + TYPICAL:
             y = ys[name] + 18
             c.line((x, y), (x + 22, y), "M-PIPE-CHWS")
             valve(c, (x + 10, y))
             box(c, x + 40, y, 36, 11, "LANDING VALVE", "+ HOSE REEL", layer="M-EQPM", size=1.5)
     c.line((520, ys["B1"] + 14), (520, ys["L10"] + 40), "M-PIPE-CHWR", 80)
     c.text((524, ys["L10"] + 37), "SPRINKLER RISER", 2.2, bold=True)
-    for name in ("B1", "GF", "L1") + TYPICAL:
+    for name in ("B1", "GF") + TYPICAL:
         y = ys[name] + 28
         c.line((520, y), (600, y), "M-PIPE-CHWR")
         valve(c, (532, y))
         box(c, 552, y, 18, 8, "FS", layer="M-EQPM", size=1.8)
         c.text((602, y), f"zone {name}", 1.8)
     c.line((110, ys["B1"] + 14), (520, ys["B1"] + 14), "M-PIPE-CHWS", 80)
-    tank(c, 60, ys["B1"] + 24, 110, ys["B1"] + 62, "FIRE TANK", "120 m3")
+    tank(c, 60, ys["B1"] + 24, 110, ys["B1"] + 62, "FIRE TANK", f"{loads.fire_tank_m3():.0f} m3")
     c.line((80, ys["B1"] + 24), (80, ys["B1"] + 14), "M-PIPE-CHWS")
     c.line((80, ys["B1"] + 14), (110, ys["B1"] + 14), "M-PIPE-CHWS")
     for x, tag in ((140, "ELECTRIC"), (172, "DIESEL"), (204, "JOCKEY")):
@@ -316,10 +326,10 @@ def wet_riser(revision: str):
     box(c, 362, ys["GF"] + 26, 40, 12, "FIRE BRIGADE", "BREECHING INLET", layer="M-EQPM", size=1.6)
     c.table((30, 98), (80, 80), [
         ("FIRE WATER", ""),
-        ("Pump duty", "47 L/s at 9 bar"),
-        ("Electric pump", "45 kW, on the essential board"),
+        ("Pump duty", DUTY),
+        ("Electric pump", f"{loads.FIRE_PUMP_KW} kW, on the essential board"),
         ("Diesel pump", "Standby, 6 h fuel"),
-        ("Storage, reserved for fire only", "120 m3, 60 min"),
+        ("Storage, reserved for fire only", f"{loads.fire_tank_m3():.0f} m3, 60 min"),
         ("Residual pressure at the top landing", "4.5 to 7 bar"),
     ], row_h=6.5, size=2.1)
     legend(c, 220, 96, (("M-PIPE-CHWS", "Wet riser and hose reels"), ("M-PIPE-CHWR", "Sprinkler riser"), (lambda cv, at: valve(cv, at), "Isolating valve"), (lambda cv, at: check_valve(cv, at), "Non-return valve"), (lambda cv, at: pump(cv, at, r=3), "Pump")), step=9)
@@ -336,46 +346,57 @@ def wet_riser(revision: str):
 def fire_pumps(revision: str):
     sheet = start()
     from symbols import door, wall
-    v = sheet.view(50, (30, 190, 440, 385), (5200, 3600))
-    wall(v, -200, -200, 10700, 0)
-    wall(v, -200, 0, 0, 7000)
-    wall(v, 10500, 0, 10700, 7000)
-    wall(v, -200, 7000, 800, 7200)
-    wall(v, 2000, 7000, 10700, 7200)
-    door(v, (800, 7200), 1200, 0, 90)
-    v.rect(7200, 300, 10200, 6700, "M-EQPM", 70)
-    v.line((7200, 300), (10200, 6700), "A-DETL-THIN")
-    v.text((8700, 4300), "FIRE TANK", 2.6, "MC", bold=True)
-    v.text((8700, 3900), "120 m3", 2.2, "MC")
-    for y, tag, length in ((900, "ELECTRIC 45 kW", 2200), (2900, "DIESEL", 2600), (5000, "JOCKEY 2.2 kW", 900)):
-        v.rect(1800, y, 1800 + length, y + 800, "M-EQPM", 50)
+    length, width, depth = loads.FIRE_TANK_MM
+    pumps_x, tank_x = 9000, 9400  # the pump room, the tank wall, then the tank
+    right = tank_x + length
+    v = sheet.view(50, (30, 190, 450, 385), (10700, 3000))
+    wall(v, -200, -200, right + 200, 0)
+    wall(v, -200, 0, 0, width)
+    wall(v, -200, width, 800, width + 200)
+    wall(v, 2000, width, right + 200, width + 200)
+    for x1, x2 in ((pumps_x, tank_x), (right, right + 200)):
+        v.area(x1, 0, x2, width, "CONC", "A-DETL-PATT")
+        v.rect(x1, 0, x2, width, "S-CONC")
+    door(v, (800, width + 200), 1200, 0, 90)
+    v.rect(tank_x, 0, right, width, "M-EQPM", 70)
+    v.line((tank_x, 0), (right, width), "A-DETL-THIN")
+    middle = (tank_x + right) / 2
+    v.text((middle, 3900), "FIRE TANK, CONCRETE, LINED", 2.6, "MC", bold=True)
+    v.text((middle, 3450), f"{loads.fire_tank_m3():.0f} m3 AT {depth} WATER DEPTH", 2.2, "MC")
+    v.rect(right - 1400, 600, right - 500, 1500, "A-HIDDEN")
+    v.text((right - 950, 1750), "ACCESS HATCH", 1.8, "MC")
+    for y, tag, size in ((600, f"ELECTRIC {loads.FIRE_PUMP_KW} kW", 2200), (2300, "DIESEL", 2600), (4200, "JOCKEY 2.2 kW", 900)):
+        v.rect(1800, y, 1800 + size, y + 800, "M-EQPM", 50)
         v.circle((2200, y + 400), 300, "M-EQPM")
-        v.text((1800 + length / 2 + 300, y + 1050), tag, 2.0, "MC", bold=True)
-        v.line((1800 + length, y + 400), (7200, y + 400), "M-PIPE-CHWS")
+        v.text((1800 + size / 2 + 300, y + 1050), tag, 2.0, "MC", bold=True)
+        v.line((1800 + size, y + 400), (8300, y + 400), "M-PIPE-CHWS")
         v.line((900, y + 400), (1800, y + 400), "M-PIPE-CHWS")
         for x in (5600, 6200):
             v.pline([(x - 130, y + 300), (x - 130, y + 500), (x + 130, y + 300), (x + 130, y + 500)], "M-EQPM", True)
-    v.line((900, 1300), (900, 6200), "M-PIPE-CHWS", 100)
-    v.text((750, 3900), "DISCHARGE HEADER DN150", 1.9, "MC", 90)
-    v.line((6800, 1300), (6800, 5400), "M-PIPE-CHWS", 100)
-    v.text((6950, 2300), "SUCTION DN200", 1.9, "MC", 90)
-    v.rect(3800, 6300, 5800, 6900, "E-CONT", 50)
-    v.text((4800, 6600), "PUMP PANELS", 1.9, "MC")
-    v.dims([0, 1800, 4400, 7200, 10500], 8000, "x", 7300)
-    v.dims([0, 900, 2900, 5000, 7000], -700, "y", -300)
-    sheet.paper.title((45, 196), 1, "FIRE PUMP ROOM - BASEMENT, GRIDS 5-6 / C-D", "1:50", 180)
+    v.line((900, 1000), (900, 4600), "M-PIPE-CHWS", 100)
+    v.text((750, 2800), "DISCHARGE HEADER DN150", 1.9, "MC", 90)
+    v.line((8300, 1000), (8300, 4600), "M-PIPE-CHWS", 100)
+    v.line((8300, 1000), (tank_x, 1000), "M-PIPE-CHWS", 100)
+    v.text((8150, 2000), "SUCTION DN200", 1.9, "MC", 90)
+    v.rect(4600, 4800, 6600, 5400, "E-CONT", 50)
+    v.text((5600, 5100), "PUMP PANELS", 1.9, "MC")
+    v.dims([0, pumps_x, tank_x, right], width + 900, "x", width + 200)
+    v.dims([0, 600, 2300, 4200, width], -700, "y", -300)
+    sheet.paper.title((45, 196), 1, "FIRE PUMP ROOM AND TANK - BASEMENT, GRIDS 3-6 / C-D", "1:50", 190)
     c = sheet.paper
     c.table((490, 560), (60, 122), [
         ("PUMP SET", ""),
-        ("Electric pump", "47 L/s at 9 bar, 45 kW"),
-        ("Diesel pump", "47 L/s at 9 bar, radiator cooled"),
-        ("Jockey pump", "1.5 L/s at 10 bar, 2.2 kW"),
-        ("Start, jockey", "8.5 bar, stop 10 bar"),
-        ("Start, electric", "7.5 bar, stop by hand"),
-        ("Start, diesel", "6.5 bar, stop by hand"),
+        ("Electric pump", f"{DUTY}, {loads.FIRE_PUMP_KW} kW"),
+        ("Diesel pump", f"{DUTY}, radiator cooled"),
+        ("Jockey pump", "1.5 L/s at 11 bar, 2.2 kW"),
+        ("Start, jockey", "10.5 bar, stop 11 bar"),
+        ("Start, electric", "9.5 bar, stop by hand"),
+        ("Start, diesel", "8.5 bar, stop by hand"),
         ("Test line", "Flow meter back to the tank"),
+        ("Tank inside", f"{length} x {width} x {depth} water"),
+        ("Tank holds / needs", f"{loads.fire_tank_m3():.0f} m3 / {loads.FIRE_FLOW_LS * 3.6:.0f} m3 for 60 min"),
     ], row_h=7, size=2.1)
-    c.table((490, 480), (60, 122), [
+    c.table((490, 465), (60, 122), [
         ("THE ROOM", ""),
         ("Enclosure", "2 hour fire rated"),
         ("Access", "Direct from stair 2 and the ramp"),
@@ -383,11 +404,11 @@ def fire_pumps(revision: str):
         ("Drainage", "Floor gully to sump"),
     ], row_h=7, size=2.1)
     legend(c, 30, 160, (("M-PIPE-CHWS", "Fire water pipe"), ("M-EQPM", "Pump, tank and valve"), ("E-CONT", "Control panel"), ("A-WALL", "Rated wall")))
-    head = Head("MEP-FF-002", ("FIRE PUMP ROOM",), FIRE, "MEP", "1:50", "22 APR 2026", (
+    head = Head("MEP-FF-002", ("FIRE PUMP ROOM",), FIRE, "MEP", "1:50", "04 JUN 2026", (
         "Listed pumps with flooded suction from the tank.",
         "Diesel tank in a bund, exhaust to outside.",
         "Pump running and fault signals to the fire alarm panel.",
         "Weekly start test from the pressure drop.",
         "Keep 1000 mm clear around every pump.",
-    ), ("MEP-FF-001  Wet riser diagram",), status="SHOP DRAWING", area=((32300, 12000, 39500, 17750),))
+    ), ("MEP-FF-001  Wet riser diagram",), status="SHOP DRAWING", area=((14400, 12000, 39500, 17750),))
     return finish(sheet, head, revision)

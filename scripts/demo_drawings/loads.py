@@ -3,7 +3,13 @@
 from __future__ import annotations
 
 APARTMENTS_PER_FLOOR = 8
-FLOORS = 9  # L2 to L10
+FLOORS = 10  # L1 to L10, the residential floors (G + 10)
+APARTMENTS = FLOORS * APARTMENTS_PER_FLOOR
+# Fire water: one duty for the pumps, the riser diagram and the tank.
+FIRE_FLOW_LS = 47
+FIRE_HEAD_BAR = 9.5
+FIRE_PUMP_KW = 75
+FIRE_TANK_MM = (12000, 5600, 2600)  # inside length, width and water depth
 # One apartment, connected load in kW.
 APARTMENT = (("Lighting", 0.6), ("Socket outlets", 3.0), ("Fan coil unit", 0.3),
              ("Water heater", 1.5), ("Cooker", 3.0), ("Washing machine", 2.0))
@@ -19,13 +25,14 @@ PLANT = (
     ("Chilled water pumps, duty and standby", 22.0, 0.5, False),
     ("Lifts 1 and 2", 22.0, 0.8, True), ("Domestic water pumps", 11.0, 0.5, True),
     ("Car park fans", 15.0, 0.5, True), ("Stair pressurisation fans", 11.0, 0.3, True),
-    ("Fire pump, electric", 45.0, 0.0, True), ("Jockey pump", 2.2, 0.0, True),
+    ("Fire pump, electric", float(FIRE_PUMP_KW), 0.0, True), ("Jockey pump", 2.2, 0.0, True),
     ("Common lighting and emergency lighting", 24.0, 0.9, True),
     ("Landlord small power", 20.0, 0.5, False),
 )
 PF = 0.9
 TRANSFORMER_KVA = 1000
-GENERATOR_KVA = 200
+GENERATOR_KVA = 350
+CAPACITOR_KVAR = 125
 
 
 def floor_circuits():
@@ -51,6 +58,11 @@ def floor_kw() -> float:
 
 def amps(kw: float) -> float:
     return kw * 1000 / (3**0.5 * 400 * PF)
+
+
+def fire_tank_m3() -> float:
+    length, width, depth = FIRE_TANK_MM
+    return length * width * depth / 1e9
 
 
 def totals():
