@@ -1,0 +1,51 @@
+{
+  "title": "Raise a blocker",
+  "description": "It is kept on this device as you write, and sent when there is a signal.",
+  "unavailable": "A blocker cannot be started yet: the page needs a signal once to get ready.",
+  "form": {
+    "title": "What is blocked",
+    "reason": "Why",
+    "impact": "How bad",
+    "neededBy": "Needed by",
+    "activity": "Activity",
+    "blocking": "Who holds it",
+    "blockingAuto": "Let the project decide",
+    "details": "Details",
+    "choose": "Choose",
+    "required": "Fill this in.",
+    "raise": "Raise",
+    "clear": "Start again",
+    "saved": "Kept on this device.",
+    "full": "No room for another draft on this device. Send or delete one first.",
+    "notKept": "This device did not keep the draft. Do not close the page before it is sent."
+  },
+  "waiting": {
+    "title": "Waiting to be sent",
+    "none": "Nothing is waiting.",
+    "queued": "Waiting for a signal",
+    "refused": "Refused by the server",
+    "unreadable": "This draft can no longer be read.",
+    "untitled": "No title",
+    "edit": "Correct it",
+    "delete": "Delete",
+    "confirmDelete": "Delete this draft? It has not been sent."
+  },
+  "reason": {
+    "preceding_work": "Work before it is not finished",
+    "information_missing": "Information is missing",
+    "approval_pending": "Waiting for an approval",
+    "inspection_pending": "Waiting for an inspection",
+    "permit_or_noc": "Waiting for a permit or NOC",
+    "material": "Material is not on site",
+    "manpower_or_equipment": "Workers or equipment are missing",
+    "third_party": "Another party outside the project",
+    "safety_hold": "Stopped for safety",
+    "other": "Something else"
+  },
+  "impact": {
+    "low": "Low",
+    "medium": "Medium",
+    "high": "High",
+    "stopped": "Work has stopped"
+  }
+}

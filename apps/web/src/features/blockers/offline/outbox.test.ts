@@ -16,7 +16,12 @@ beforeAll(async () => {
 });
 
 const refusal = (status: number | undefined, code: string) =>
-  new ApiError({ code, message: 'x', operation: 'raiseBlocker', status });
+  new ApiError({
+    code,
+    message: 'x',
+    operation: 'raiseBlocker',
+    ...(status === undefined ? {} : { status }),
+  });
 
 const outboxOf = (backend = memoryBackend(), owner = 'me', key = mine, now = () => 1_000) =>
   new Outbox<Content>(backend, { owner, key }, now);

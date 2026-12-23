@@ -16,6 +16,10 @@ import { RoutePending } from './route-pending';
 const ProjectOverview = lazy(async () => ({
   default: (await import('../features/overview/overview.lazy')).Overview,
 }));
+// Drafts written without a signal are sent while any page of a project is open.
+const DraftSender = lazy(async () => ({
+  default: (await import('../features/blockers/sender')).DraftSender,
+}));
 const ProjectFacts = lazy(async () => ({
   default: (await import('../features/overview/overview.lazy')).Facts,
 }));
@@ -37,6 +41,9 @@ export function ProjectLayout() {
           </p>
         )}
         <Outlet />
+        <Suspense fallback={null}>
+          <DraftSender />
+        </Suspense>
       </>
     );
   }
