@@ -127,9 +127,7 @@ export class SubmittalReviewRepository {
         attachmentId: grtDocumentRenderJobs.resultAttachmentId,
         filename: grtAttachments.originalFilename,
         stepKey: submittalReviewSteps.stepKey,
-        outcome: sql<string | null>`(
-          select s.outcome from workflow_step_all s
-           where s.id = ${submittalReviewSteps.workflowStepId})`,
+        stageIndex: submittalReviewSteps.stageIndex,
         organisationId: submittalReviewSteps.organisationId,
         organisationName: organisations.legalNameEn,
       })
@@ -155,6 +153,7 @@ export class SubmittalReviewRepository {
       )
       .orderBy(grtDocumentRenderJobs.createdAt, grtDocumentRenderJobs.id);
     const byId = new Map(revisions.map((revision) => [revision.id, revision]));
+    const rounds = await this.roundsOf(tx, [...new Set(rows.map((row) => row.revisionId))]);
     const sheets = rows.map(({ attachmentId, filename, ...row }) => {
       const revision = byId.get(row.revisionId);
       if (revision === undefined) throw new Error(`Sheet of an unread revision ${row.revisionId}.`);
@@ -162,6 +161,7 @@ export class SubmittalReviewRepository {
         ...row,
         revisionNo: revision.revisionNo,
         revisionState: revision.state,
+        round: rounds.get(row.revisionId) ?? [],
         file: attachmentId === null || filename === null ? null : { attachmentId, filename },
       };
     });

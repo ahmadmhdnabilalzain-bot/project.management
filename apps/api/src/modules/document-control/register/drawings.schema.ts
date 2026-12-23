@@ -147,6 +147,8 @@ export const drawingRevisions = pgTable(
   (table) => [
     unique('drawing_revisions_seq_uq').on(table.tenantId, table.drawingId, table.seq),
     unique('drawing_revisions_code_uq').on(table.tenantId, table.drawingId, table.code),
+    /** What a part of a revision hangs on (RULINGS §2): the notes on its file. */
+    unique('drawing_revisions_tenant_project_id_uq').on(table.tenantId, table.projectId, table.id),
     unique('drawing_revisions_drawing_id_uq').on(
       table.tenantId,
       table.projectId,

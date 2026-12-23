@@ -137,6 +137,13 @@ export {
   submittals,
 } from '../../../modules/document-control/submittals/submittal.schema.js';
 export {
+  markupAnnotations,
+  markupDrafts,
+  markupLayers,
+  reviewCommentDrafts,
+  reviewComments,
+} from '../../../modules/document-control/markup/markup.schema.js';
+export {
   drawingRevisions,
   drawings,
 } from '../../../modules/document-control/register/drawings.schema.js';
@@ -152,3 +159,7 @@ export {
   tenderParty,
   tenders,
 } from './tendering/tenders.js';
+export {
+  drawingNoteDrafts,
+  drawingNotes,
+} from '../../../modules/document-control/notes/drawing-notes.schema.js';

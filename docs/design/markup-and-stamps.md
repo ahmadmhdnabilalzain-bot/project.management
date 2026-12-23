@@ -58,6 +58,67 @@ The catalogue also has `markup:create` and `markup:view`. They are not used here
 out the project manager at the contractor check and the developer representative. Who may write
 follows from holding the open step, and who may read from reading the submittal.
 
+## 2a. Layers and comments as built (M02-3a)
+
+The contract is `packages/contracts/src/document-control/markup-api.ts`. The stamp routes and tables
+are not built: the stamp follows the decision.
+
+- **Who writes:** a candidate of the open step, of its organisation, with the step's permission, who
+  neither prepared nor sent the revision. The words of a comment are changed only by their author.
+  Any current writer of the same step and organisation may delete a colleague's draft (comment or
+  layer), with an audit entry, so that the draft of somebody who lost the role cannot block the
+  decision. The first save of a layer carries no `If-Match`; each later one does.
+- **Sealing:** a decision with an outcome seals, in its own transaction, the drafts of **every**
+  reviewer of the decided step, and never unseen: the request carries what its dialog showed
+  (`reviewDrafts`: number of marks, number of comments, a digest of the drafts' ids and versions, as
+  the read routes give them). If drafts exist and it is missing or differs, the answer is 409
+  `REVIEW_DRAFTS_CHANGED` and nothing is sealed. A signed decision asks this before the signature is
+  made. `requiresAction` left open becomes true for codes B and C. An approval is refused while a
+  comment asks for an action. A trigger stamps the step's `sealed_at`; sealed rows are accepted only
+  in that transaction and drafts only before it, for the organisation of the step.
+- **Who reads a sealed row** is the predicate of the outcome and comment of a step (`mayReadResult`,
+  RULINGS §26): its organisation; a later reviewer of the same round once its own step has opened;
+  everybody else when the round has ended (a withdrawal counts only when a step had sent the
+  submittal back); and never the contractor's internal check. Row security enforces it too.
+- **Races:** every write holds the submittal, then the step, so a save that meets a recall or a
+  decision waits and is refused.
+- **A cancelled step** (recall, withdrawal, hand-over): its drafts are never sealed. They stay
+  readable by their organisation, carry no row version and nobody can change them.
+- **Words:** annotation text and comment bodies take the rule of the decision comment, and pass the
+  money guard when a draft is saved.
+- **Pages:** the canonical copy job stores the number of pages, and a mark or an anchor beyond the
+  last one is refused at save. On a copy made before that, the flatten job must fail, not drop it.
+- **Marked copy** (not built; after the stored review sheet and the stamped file): one for each
+  round, composed when the round has ended, with the released layers only and without the
+  contractor's internal check. Everybody who reads the revision may then see all of it, so it is a
+  normal file of the revision. Before that there is none.
+- **Notes on a drawing outside a review:** §2b.
+
+## 2b. Notes on a drawing outside a review
+
+The contract is `packages/contracts/src/document-control/drawing-notes.ts`. Format and layer shape
+are those of §3, without a step.
+
+| Method and path | Permission | Notes |
+| --- | --- | --- |
+| `GET /drawings/{id}/revisions/{revisionId}/notes` | `drawing:view` | Shared copies, and the private layers of the caller's company |
+| `PUT .../notes/me` | `markup:create` | The caller's private layer; `If-Match` after the first save |
+| `DELETE .../notes/{layerId}` | `markup:create` | A private layer of the company |
+| `POST .../notes/me/share` | `markup:create` | `If-Match` and `Idempotency-Key` |
+
+- **Private** means the company that wrote it. Row security allows no other.
+- **Who writes.** `markup:create` today: document controller, resident engineer, inspector and the
+  consultant's design manager. A writing route answers 404 to a person without it.
+- **Share** copies the layer into a row that every company holding the revision reads and that no
+  role can change or remove, then clears the private layer.
+- **The published revision only.** A file in work can still be replaced, and a note shared on an
+  unissued revision would reach companies that are given it later. After the revision is superseded
+  or withdrawn its notes stay, nothing new is written, and a private layer can still be deleted.
+- **A note stays on its revision.** The next revision starts empty.
+- **The file** is the one the register shows, pinned by its hash on each row. There is no canonical
+  copy of a drawing, so the last page is not known and a mark is bounded by the schema only.
+- **Words** pass the money guard.
+
 ## 3. Annotation format
 
 One schema in `@pm/contracts` (`document-control/markup.ts`), read by the web canvas and the flatten
