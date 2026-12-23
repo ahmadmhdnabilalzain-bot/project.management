@@ -4,6 +4,8 @@ import { DataTable, type DataTableColumn, type SortState } from '../../../compon
 import { EmptyState } from '../../../components/ui/empty-state';
 import { Select } from '../../../components/ui/select';
 import { TextField } from '../../../components/ui/text-field';
+import { useMediaQuery } from '../../../components/ui/use-media-query';
+import { RecordList } from './record-list';
 import { useFormatters } from '../../../i18n/use-formatters';
 import {
   optionCounts,
@@ -13,6 +15,9 @@ import {
   type SortValue,
 } from './register-rows';
 import { useUrlState } from './url-state';
+
+/** Below this the columns do not fit beside the menu. */
+const NARROW_QUERY = '(max-width: 1199px)';
 
 export interface RegisterColumn<Row> extends Omit<DataTableColumn<Row>, 'isSortable'> {
   /** Makes the column sortable. */
@@ -47,6 +52,7 @@ export function Register<Row>({
 }: RegisterProps<Row>) {
   const { t } = useTranslation('showcase');
   const format = useFormatters();
+  const isNarrow = useMediaQuery(NARROW_QUERY);
   const [state, change] = useUrlState();
   const query: RegisterQuery = {
     text: state['q'] ?? '',
@@ -107,23 +113,27 @@ export function Register<Row>({
       <p role="status" className="text-sm text-text-muted">
         {t('shown', { shown: format.number(shown.length), total: format.number(rows.length) })}
       </p>
-      <DataTable
-        caption={caption}
-        isCaptionHidden
-        hasStickyFirstColumn
-        columns={columns.map(({ sortBy, cell, ...column }) => ({
-          ...column,
-          cell: (row: Row) => <bdi>{cell(row)}</bdi>,
-          isSortable: sortBy !== undefined,
-        }))}
-        rows={shown}
-        getRowId={getRowId}
-        sort={query.sort}
-        onSortChange={(next) => {
-          change({ sort: `${next.key}:${next.direction}` });
-        }}
-        emptyState={<EmptyState title={t('noMatch')} headingLevel={2} />}
-      />
+      {isNarrow && shown.length > 0 ? (
+        <RecordList caption={caption} columns={columns} rows={shown} getRowId={getRowId} />
+      ) : (
+        <DataTable
+          caption={caption}
+          isCaptionHidden
+          hasStickyFirstColumn
+          columns={columns.map(({ sortBy, cell, ...column }) => ({
+            ...column,
+            cell: (row: Row) => <bdi>{cell(row)}</bdi>,
+            isSortable: sortBy !== undefined,
+          }))}
+          rows={shown}
+          getRowId={getRowId}
+          sort={query.sort}
+          onSortChange={(next) => {
+            change({ sort: `${next.key}:${next.direction}` });
+          }}
+          emptyState={<EmptyState title={t('noMatch')} headingLevel={2} />}
+        />
+      )}
     </div>
   );
 }

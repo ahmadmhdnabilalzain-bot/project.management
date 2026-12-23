@@ -13,8 +13,8 @@ deliveries:
     delivered_qty: 900
     refused_qty: 0
     inspection: 'accepted'
-    inspection_no: 'MIR-LH-0201'
-    inspected_by: 'u-salma'
+    inspection_no: null
+    inspection_record: null
     remark: null
     remark_ar: null
     storage_place: 'Basement B1 store'
@@ -31,8 +31,8 @@ deliveries:
     delivered_qty: 880
     refused_qty: 20
     inspection: 'accepted_with_remarks'
-    inspection_no: 'MIR-LH-0202'
-    inspected_by: 'u-salma'
+    inspection_no: null
+    inspection_record: null
     remark: 'Twenty square metres with chipped edges returned.'
     remark_ar: 'أُعيد 20 مترًا مربعًا بحواف مكسورة.'
     storage_place: 'Basement B1 store'
@@ -50,7 +50,7 @@ deliveries:
     refused_qty: 0
     inspection: null
     inspection_no: null
-    inspected_by: null
+    inspection_record: null
     remark: null
     remark_ar: null
     storage_place: null
@@ -63,12 +63,12 @@ deliveries:
     due_day: -14
     received_day: -14
     unit: 'm2'
-    ordered_qty: 220
-    delivered_qty: 220
+    ordered_qty: 90
+    delivered_qty: 90
     refused_qty: 0
     inspection: 'accepted'
-    inspection_no: 'MIR-LH-0206'
-    inspected_by: 'u-salma'
+    inspection_no: null
+    inspection_record: null
     remark: null
     remark_ar: null
     storage_place: 'Basement B1 store'
@@ -81,12 +81,12 @@ deliveries:
     due_day: -2
     received_day: -2
     unit: 'm2'
-    ordered_qty: 180
-    delivered_qty: 180
+    ordered_qty: 60
+    delivered_qty: 60
     refused_qty: 0
     inspection: 'pending'
     inspection_no: null
-    inspected_by: null
+    inspection_record: null
     remark: null
     remark_ar: null
     storage_place: 'Basement B1 store'
@@ -103,8 +103,8 @@ deliveries:
     delivered_qty: 11600
     refused_qty: 400
     inspection: 'refused_partial'
-    inspection_no: 'MIR-LH-0220'
-    inspected_by: 'u-salma'
+    inspection_no: null
+    inspection_record: null
     remark: 'Four pallets cracked in transit.'
     remark_ar: 'تشققت أربع منصات أثناء النقل.'
     storage_place: 'Laydown yard A'
@@ -121,8 +121,8 @@ deliveries:
     delivered_qty: 9000
     refused_qty: 0
     inspection: 'accepted'
-    inspection_no: 'MIR-LH-0221'
-    inspected_by: 'u-salma'
+    inspection_no: null
+    inspection_record: null
     remark: null
     remark_ar: null
     storage_place: 'Laydown yard A'
@@ -140,7 +140,7 @@ deliveries:
     refused_qty: 0
     inspection: null
     inspection_no: null
-    inspected_by: null
+    inspection_record: null
     remark: null
     remark_ar: null
     storage_place: null
@@ -157,8 +157,8 @@ deliveries:
     delivered_qty: 180
     refused_qty: 0
     inspection: 'accepted'
-    inspection_no: 'MIR-LH-0223'
-    inspected_by: 'u-salma'
+    inspection_no: null
+    inspection_record: null
     remark: null
     remark_ar: null
     storage_place: null
@@ -175,8 +175,8 @@ deliveries:
     delivered_qty: 160
     refused_qty: 0
     inspection: 'accepted'
-    inspection_no: 'MIR-LH-0224'
-    inspected_by: null
+    inspection_no: null
+    inspection_record: null
     remark: null
     remark_ar: null
     storage_place: null
@@ -193,8 +193,8 @@ deliveries:
     delivered_qty: 210
     refused_qty: 0
     inspection: 'accepted'
-    inspection_no: 'MIR-LH-0225'
-    inspected_by: 'u-salma'
+    inspection_no: null
+    inspection_record: null
     remark: null
     remark_ar: null
     storage_place: null
@@ -204,15 +204,15 @@ deliveries:
     delivery_note_no: '999-DN-4426'
     supplier_company: 'sup-sandridge-steel'
     buyer_company: 'gc-ironbark'
-    due_day: -60
-    received_day: -60
+    due_day: -62
+    received_day: -62
     unit: 't'
     ordered_qty: 48
     delivered_qty: 48
     refused_qty: 0
     inspection: 'accepted'
-    inspection_no: 'MIR-LH-0226'
-    inspected_by: 'u-salma'
+    inspection_no: 'MIR-LH-282'
+    inspection_record: 'mir-282'
     remark: null
     remark_ar: null
     storage_place: 'Laydown yard A'
@@ -222,15 +222,15 @@ deliveries:
     delivery_note_no: '999-DN-4427'
     supplier_company: 'sup-sandridge-steel'
     buyer_company: 'gc-ironbark'
-    due_day: -47
-    received_day: -47
+    due_day: -7
+    received_day: -7
     unit: 't'
     ordered_qty: 36
     delivered_qty: 36
     refused_qty: 0
     inspection: 'accepted'
-    inspection_no: 'MIR-LH-0227'
-    inspected_by: 'u-salma'
+    inspection_no: 'MIR-LH-302'
+    inspection_record: 'mir-303'
     remark: null
     remark_ar: null
     storage_place: 'Laydown yard A'
@@ -247,8 +247,8 @@ deliveries:
     delivered_qty: 62
     refused_qty: 2
     inspection: 'accepted_with_remarks'
-    inspection_no: 'MIR-LH-0232'
-    inspected_by: 'u-salma'
+    inspection_no: null
+    inspection_record: null
     remark: 'Two units with scratched coating to be replaced.'
     remark_ar: 'تُستبدل وحدتان بطلاء مخدوش.'
     storage_place: 'Laydown yard B'
@@ -266,25 +266,25 @@ deliveries:
     refused_qty: 0
     inspection: null
     inspection_no: null
-    inspected_by: null
+    inspection_record: null
     remark: null
     remark_ar: null
     storage_place: null
     unit_price_aed: 2900
   - id: 'mdl-036'
     material: 'mat-035'
-    delivery_note_no: '999-DN-4436'
+    delivery_note_no: 'DN-CP-2210'
     supplier_company: 'sup-copperleaf-pipes'
     buyer_company: 'mep-palmcool'
-    due_day: -10
-    received_day: -10
+    due_day: 0
+    received_day: 0
     unit: 'm'
     ordered_qty: 420
     delivered_qty: 420
     refused_qty: 0
     inspection: 'pending'
-    inspection_no: null
-    inspected_by: null
+    inspection_no: 'MIR-LH-301'
+    inspection_record: 'mir-301'
     remark: null
     remark_ar: null
     storage_place: 'Container C3'
@@ -302,7 +302,7 @@ deliveries:
     refused_qty: 0
     inspection: null
     inspection_no: null
-    inspected_by: null
+    inspection_record: null
     remark: null
     remark_ar: null
     storage_place: null
@@ -319,8 +319,8 @@ deliveries:
     delivered_qty: 2200
     refused_qty: 0
     inspection: 'accepted'
-    inspection_no: 'MIR-LH-0238'
-    inspected_by: 'u-salma'
+    inspection_no: null
+    inspection_record: null
     remark: null
     remark_ar: null
     storage_place: 'Container C3'
@@ -338,7 +338,7 @@ deliveries:
     refused_qty: 0
     inspection: null
     inspection_no: null
-    inspected_by: null
+    inspection_record: null
     remark: null
     remark_ar: null
     storage_place: null
@@ -355,8 +355,8 @@ deliveries:
     delivered_qty: 400
     refused_qty: 0
     inspection: 'accepted'
-    inspection_no: 'MIR-LH-0241'
-    inspected_by: 'u-salma'
+    inspection_no: null
+    inspection_record: null
     remark: null
     remark_ar: null
     storage_place: 'Container C3'
@@ -374,7 +374,7 @@ deliveries:
     refused_qty: 0
     inspection: null
     inspection_no: null
-    inspected_by: null
+    inspection_record: null
     remark: null
     remark_ar: null
     storage_place: null
@@ -387,12 +387,12 @@ deliveries:
     due_day: -24
     received_day: -24
     unit: 'nos'
-    ordered_qty: 1800
-    delivered_qty: 1800
+    ordered_qty: 700
+    delivered_qty: 700
     refused_qty: 0
     inspection: 'accepted'
-    inspection_no: 'MIR-LH-0249'
-    inspected_by: 'u-salma'
+    inspection_no: null
+    inspection_record: null
     remark: null
     remark_ar: null
     storage_place: 'Container C4'
@@ -409,12 +409,66 @@ deliveries:
     delivered_qty: 600
     refused_qty: 600
     inspection: 'refused'
-    inspection_no: 'MIR-LH-0254'
-    inspected_by: 'u-salma'
+    inspection_no: null
+    inspection_record: null
     remark: 'Wrong pressure class delivered. Whole load refused and collected.'
     remark_ar: 'وُرِّدت فئة ضغط خاطئة. رُفضت الحمولة كاملة وسُحبت.'
     storage_place: 'Container C3'
     unit_price_aed: 9
+  - id: 'mdl-055'
+    material: 'mat-051'
+    delivery_note_no: '999-DN-4455'
+    supplier_company: 'sup-oakhurst-doors'
+    buyer_company: 'gc-ironbark'
+    due_day: -2
+    received_day: -2
+    unit: 'nos'
+    ordered_qty: 120
+    delivered_qty: 120
+    refused_qty: 24
+    inspection: 'refused_partial'
+    inspection_no: 'MIR-LH-303'
+    inspection_record: 'mir-302'
+    remark: 'Frames with damaged corners and coating refused.'
+    remark_ar: 'رُفضت إطارات بزوايا وطلاء متضررين.'
+    storage_place: 'Laydown yard B'
+    unit_price_aed: 240
+  - id: 'mdl-056'
+    material: 'mat-052'
+    delivery_note_no: null
+    supplier_company: 'sup-oakhurst-doors'
+    buyer_company: 'gc-ironbark'
+    due_day: 20
+    received_day: null
+    unit: 'set'
+    ordered_qty: 160
+    delivered_qty: null
+    refused_qty: 0
+    inspection: null
+    inspection_no: null
+    inspection_record: null
+    remark: null
+    remark_ar: null
+    storage_place: null
+    unit_price_aed: 310
+  - id: 'mdl-057'
+    material: 'mat-055'
+    delivery_note_no: null
+    supplier_company: 'sup-coral-boards'
+    buyer_company: 'gc-ironbark'
+    due_day: 9
+    received_day: null
+    unit: 'm2'
+    ordered_qty: 1500
+    delivered_qty: null
+    refused_qty: 0
+    inspection: null
+    inspection_no: null
+    inspection_record: null
+    remark: null
+    remark_ar: null
+    storage_place: null
+    unit_price_aed: 21
 stock:
   - id: 'stk-001'
     material: 'smp-001'
@@ -488,14 +542,14 @@ stock:
     minimum: 20
     used_per_week: 16
     storage_place: 'Laydown yard B'
-  - id: 'stk-019'
-    material: 'mat-026'
+  - id: 'stk-020'
+    material: 'mat-051'
     holder_company: 'gc-ironbark'
-    unit: 't'
-    on_hand: 6
-    minimum: 4
-    used_per_week: 2
-    storage_place: 'Laydown yard A'
+    unit: 'nos'
+    on_hand: 64
+    minimum: 40
+    used_per_week: 30
+    storage_place: 'Laydown yard B'
 long_lead:
   - id: 'll-01'
     name: 'Passenger lifts, 13 persons, 1000 kg'

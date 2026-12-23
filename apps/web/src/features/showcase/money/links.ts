@@ -1,13 +1,13 @@
 import type { RecordLink } from '../define-area';
 import type { Viewer } from '../viewer';
 import { claimViews, contractViews, ownMoney, variationViews } from './access';
-import { readMoney } from './data';
+import { loadMoney } from './data';
 
 const same = (text: string) => ({ en: text, ar: text });
 
 /** Claims to the variations in them; orders to their invoices, for their own company. */
-export function moneyLinks(viewer: Viewer): readonly RecordLink[] {
-  const data = readMoney();
+export async function moneyLinks(viewer: Viewer): Promise<readonly RecordLink[]> {
+  const data = await loadMoney(viewer);
   const variationTitle = (id: string) => {
     const found = data.variations.find((variation) => variation.id === id);
     return same(found ? `${found.number} ${found.title}` : id);
@@ -35,7 +35,18 @@ export function moneyLinks(viewer: Viewer): readonly RecordLink[] {
         })),
     ];
   });
+  // An order placed before its approval, and the variation that waits with it.
+  const early = orders
+    .filter((order) => order.before_approval)
+    .map((order) => ({
+      from: {
+        ref: `money/orders/${order.id}`,
+        title: same(`${order.number} ${order.description}`),
+      },
+      to: { ref: 'money/variations/var-002', title: variationTitle('var-002') },
+    }));
   return [
+    ...early,
     ...underContract,
     ...claimViews(viewer, data).flatMap((claim) =>
       claim.variations.map((id) => ({

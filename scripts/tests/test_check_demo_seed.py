@@ -2189,8 +2189,17 @@ class QualityRegisterTests(unittest.TestCase):
     def test_no_pour_of_the_frame_lies_after_topping_out(self) -> None:
         self.expect(lambda d: next(p for p in self.register(d)["pours"] if p["element"] == "L10 slab").update(cast_day=-30))
 
+    def test_no_slab_is_poured_after_topping_out(self) -> None:
+        self.expect(lambda d: next(p for p in self.register(d)["pours"] if p["element"] == "Roof plant plinths").update(element="Roof plant slab"))
+
     def test_a_booked_slot_has_its_hour(self) -> None:
         self.expect(lambda d: next(w for w in self.register(d)["inspections"] if w["status"] == "scheduled").update(booked_time=None))
+
+    def test_no_material_inspection_before_its_submittal_is_approved(self) -> None:
+        self.expect(lambda d: next(w for w in self.register(d)["inspections"] if w["submittal"] == "submittals:sub-019").update(requested_day=-99))
+
+    def test_no_material_inspection_of_a_submittal_without_approval(self) -> None:
+        self.expect(lambda d: next(w for w in self.register(d)["inspections"] if w["submittal"]).update(submittal="submittals:sub-025"))
 
     def test_a_snag_pin_lies_in_its_room(self) -> None:
         self.expect(lambda d: self.register(d)["snags"][0].update(x=0, y=0))
@@ -2236,6 +2245,14 @@ def registered(doc: dict) -> dict:
     """The first specified submission that the submittal register also holds."""
     numbers = {s["number"] for s in doc["submittals"]}
     return next(sub for system in doc[SYSTEMS] for sub in system["submissions"] if sub["number"] in numbers)
+
+
+class NamedProductTests(unittest.TestCase):
+    def test_a_maker_is_on_a_vendor_list_of_the_systems(self) -> None:
+        self.assertTrue(has(run(lambda d: d["provisional_material_samples"]["samples"][0].update(manufacturer="Nobody Works")), "PROV-PRODUCTS", "Nobody Works"))
+
+    def test_a_section_belongs_to_the_index_of_the_systems(self) -> None:
+        self.assertTrue(has(run(lambda d: d["provisional_material_samples"]["samples"][0].update(spec_section="99 00 00")), "PROV-PRODUCTS", "99 00"))
 
 
 class SpecifiedSystemTests(unittest.TestCase):

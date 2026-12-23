@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { withNamespace } from '../../../i18n/lazy-namespace';
 import { useFormatters } from '../../../i18n/use-formatters';
 import type { PageProps } from '../define-area';
@@ -18,7 +19,10 @@ export const moneyPage = (Page: (props: PageProps) => ReactNode) =>
 /** Amounts and dates as every money page writes them. */
 export function useMoneyFormat() {
   const formatters = useFormatters();
+  const { i18n } = useTranslation();
   return {
+    /** The data's own words, in the language read. */
+    pick: (en: string, ar: string) => (i18n.resolvedLanguage === 'ar' ? ar : en),
     locale: formatters.locale,
     number: (value: number) => formatters.number(value),
     date: (day: string) => formatters.date(asDate(day)),

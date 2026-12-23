@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { Skeleton } from '../../../components/ui/skeleton';
 import { Register, ShowcaseHeader, StatusPill, type BadgeTone } from '../ui';
 import { useViewer } from '../viewer';
 import { seesSecurity } from './access';
@@ -14,9 +15,9 @@ const tones: Record<Expiry, BadgeTone> = { expired: 'danger', soon: 'warning', v
 function Bonds() {
   const { t } = useTranslation('showcase-money');
   const format = useMoneyFormat();
-  const data = useMoney();
   const viewer = useViewer();
-  if (!viewer) return null;
+  const data = useMoney(viewer);
+  if (!viewer || !data) return <Skeleton />;
   const rows = data.securities.filter((security) => seesSecurity(viewer, security));
   return (
     <div className="flex flex-col gap-4">
@@ -60,7 +61,19 @@ function Bonds() {
             key: 'state',
             header: t('status'),
             cell: (s) => (
-              <StatusPill tone={tones[expiryOf(s)]}>{t(`expiry.${expiryOf(s)}`)}</StatusPill>
+              <span className="flex flex-col items-start gap-1">
+                <StatusPill tone={tones[expiryOf(s)]}>{t(`expiry.${expiryOf(s)}`)}</StatusPill>
+                {s.extension_asked_date && (
+                  <span className="text-xs text-text-muted">
+                    {t('extensionAsked', { date: format.date(s.extension_asked_date) })}
+                  </span>
+                )}
+                {s.renewal_asked_date && (
+                  <span className="text-xs text-text-muted">
+                    {t('renewalAsked', { date: format.date(s.renewal_asked_date) })}
+                  </span>
+                )}
+              </span>
             ),
           },
         ]}

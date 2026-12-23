@@ -3695,6 +3695,16 @@ def check_quality_register(doc: dict) -> list[Finding]:
             resolve(w["drawing"], "documents", f"{path}.drawing")
             resolve(w["delivery"], "deliveries", f"{path}.delivery")
             resolve(w["submittal"], "submittals", f"{path}.submittal")
+    # Material comes to site only once its submittal is approved (code A or B).
+    submittals = {f"submittals:{s['id']}": s for s in _items(doc, "submittals")}
+    for section, rows in (("inspections", register["inspections"]), ("existing", register["existing"])):
+        for i, w in enumerate(rows):
+            submittal = submittals.get(w["submittal"])
+            if submittal is None:
+                continue
+            approved = submittal.get("answered_day", submittal.get("submitted_day"))
+            need(submittal.get("review_code") in ("A", "B") and approved is not None and w["requested_day"] >= approved,
+                 f"{base}.{section}[{i}].submittal", "no material inspection before the approval of its submittal")
     for i, w in enumerate(register["inspections"]):
         path = f"{base}.inspections[{i}]"
         done = w["status"] in DONE_STATES
@@ -3718,7 +3728,7 @@ def check_quality_register(doc: dict) -> list[Finding]:
     for i, pour in enumerate(register["pours"]):
         path = f"{base}.pours[{i}]"
         need(pour["cast_day"] < 0 and pour["required_mpa"] > 0, path, "a pour is cast in the past")
-        need(not FRAME_ELEMENT.match(pour["element"]) or pour["cast_day"] <= TOPPING_OUT_DAY, f"{path}.cast_day", "no pour of the frame lies after topping out")
+        need(not (FRAME_ELEMENT.match(pour["element"]) or "slab" in pour["element"].lower()) or pour["cast_day"] <= TOPPING_OUT_DAY, f"{path}.cast_day", "no pour of the frame lies after topping out")
         need(pour["lab_company"] in companies, f"{path}.lab_company", "is a company of the project")
         need(len(pour["results_7"]) == (3 if pour["cast_day"] <= -7 else 0), f"{path}.results_7", "three cubes, once 7 days have passed")
         need(len(pour["results_28"]) == (3 if pour["cast_day"] <= -28 else 0), f"{path}.results_28", "three cubes, once 28 days have passed")
@@ -3905,10 +3915,42 @@ def check_systems(doc: dict) -> list[Finding]:
     return out
 
 
+SPEC_SECTION = re.compile(r"^\d\d \d\d \d\d$")
+
+
+def check_named_products(doc: dict) -> list[Finding]:
+    """A maker or a specification section named anywhere is one the specified systems (file 31) know."""
+    systems = doc.get("provisional_systems", [])
+    if not systems:
+        return []
+    makers = {m for s in systems for m in s["vendor_list"]["makers"]}
+    makers |= {r["maker"] for s in systems for sub in s["submissions"] for r in sub["revisions"]}
+    # A subsection (09 30 13) belongs to the section of the index (09 30 00).
+    groups = {s["section"][:5] for s in systems}
+    out: list[Finding] = []
+
+    def walk(value: object, path: str) -> None:
+        if isinstance(value, dict):
+            for key, item in value.items():
+                at = f"{path}.{key}" if path else key
+                if key in ("maker", "manufacturer") and isinstance(item, str) and item not in makers:
+                    out.append(Finding("PROV-PRODUCTS", at, f"no vendor list of file 31 has the maker {item}"))
+                if key in ("spec_section", "section") and isinstance(item, str) and SPEC_SECTION.match(item) and item[:5] not in groups:
+                    out.append(Finding("PROV-PRODUCTS", at, f"file 31 has no section {item[:5]}"))
+                walk(item, at)
+        elif isinstance(value, list):
+            for index, item in enumerate(value):
+                walk(item, f"{path}[{index}]")
+
+    walk(doc, "")
+    return out
+
+
 PROVISIONAL_RULES = (check_inspectors, check_trade_chain, check_order_of_events, check_raised_deviations, check_record_numbers,
                      check_text_of_records, check_sequence, check_work_timing, check_story_records, check_minutes, check_calendar, check_prov_names, check_prov_org, check_prov_docs, check_prov_approvals, check_prov_tender,
                      check_prov_variations, check_prov_assistant, *WAVE1_RULES,
-                     check_responsibility, check_quality_register, check_safety, check_emergency, check_document_exchange, check_pre_submission, check_deliveries, check_systems)
+                     check_responsibility, check_quality_register, check_safety, check_emergency, check_document_exchange, check_pre_submission, check_deliveries, check_systems,
+                     check_named_products)
 
 
 def check_seed(doc: dict, schema: dict, deny_names: list[str]) -> list[Finding]:

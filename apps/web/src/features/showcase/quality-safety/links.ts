@@ -4,6 +4,29 @@ import operations from 'demo-seed:04-operations.yaml';
 import type { LinkedRecord, RecordLink } from '../define-area';
 import { parseOperations, parseQuality } from './records';
 
+const DN100_DELIVERY: LinkedRecord = {
+  ref: 'materials/deliveries',
+  title: { en: 'Delivery DN-CP-2210, DN100 pipe', ar: 'التوريد DN-CP-2210، أنابيب قطر 100 مم' },
+};
+
+const OTHER_AREAS: readonly {
+  readonly from: readonly ['ncrs' | 'material-inspections', string];
+  readonly to: LinkedRecord;
+}[] = [
+  {
+    from: ['ncrs', 'ncr-314'],
+    to: {
+      ref: 'authority/inspections/ins-007',
+      title: {
+        en: 'Authority inspection: Level 3 slab before casting',
+        ar: 'فحص الجهة: بلاطة الطابق الثالث قبل الصب',
+      },
+    },
+  },
+  { from: ['ncrs', 'ncr-304'], to: DN100_DELIVERY },
+  { from: ['material-inspections', 'mir-301'], to: DN100_DELIVERY },
+];
+
 export function links(): readonly RecordLink[] {
   const { ncrs, register } = parseQuality(quality);
   const inspections = [...parseOperations(operations), ...register.inspections];
@@ -72,5 +95,21 @@ export function links(): readonly RecordLink[] {
     ];
   });
 
-  return [...fromInspections, ...fromPours, ...fromRemarks];
+  // The way to the records of the other areas that stand behind a report.
+  const elsewhere = OTHER_AREAS.flatMap(({ from, to }): RecordLink[] => {
+    const [slug, id] = from;
+    if (slug === 'ncrs') {
+      const record = ncrRecord(id);
+      return record ? [{ from: record, to }] : [];
+    }
+    const inspection = inspections.find((each) => each.id === id);
+    if (!inspection) return [];
+    const title = {
+      en: `${inspection.number} ${inspection.title}`,
+      ar: `${inspection.number} ${arabicTitle(id)}`,
+    };
+    return [{ from: { ref: `quality-safety/${slug}/${id}`, title }, to }];
+  });
+
+  return [...fromInspections, ...fromPours, ...fromRemarks, ...elsewhere];
 }

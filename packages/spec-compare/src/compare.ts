@@ -23,9 +23,32 @@ interface Outcome {
 const judge = (reason: JudgeReason): Outcome => ({ verdict: 'judge', reason });
 const met = (yes: boolean): Outcome => ({ verdict: yes ? 'complies' : 'deviates' });
 
-/** Case, spacing and the BS prefix of a European standard do not make another thing. */
+/** Arabic-Indic and Persian digits, and the Arabic decimal mark, read as the digits they are. */
+function westernDigits(text: string): string {
+  return text
+    .replaceAll(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replaceAll(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replaceAll('\u066B', '.');
+}
+
+/** Case, spacing, the digits used and the BS prefix of a European standard make no other thing. */
 function canonical(text: string): string {
-  return text.trim().replaceAll(/\s+/g, ' ').toUpperCase();
+  return westernDigits(text).trim().replaceAll(/\s+/g, ' ').toUpperCase();
+}
+
+/** `longer` says `shorter` and then more: a year, a part, a type. */
+function goesFurther(longer: string, shorter: string): boolean {
+  return longer.startsWith(shorter) && /^\s*[-:+/(,;]|^ /.test(longer.slice(shorter.length));
+}
+
+const LEGAL_FORM =
+  /[\s,]+(L\.?L\.?C\.?|FZ-?LLC|FZE|FZCO|LTD\.?|LIMITED|INC\.?|GMBH|PLC|P\.?J\.?S\.?C\.?|S\.?P\.?A\.?|CO\.?|CORP\.?|ذ\.?م\.?م\.?)$/;
+
+/** The maker's name without the legal form of the company. */
+function makerName(name: string): string {
+  let rest = canonical(name);
+  while (LEGAL_FORM.test(rest)) rest = rest.replace(LEGAL_FORM, '');
+  return rest;
 }
 
 function canonicalStandard(standard: string): string {
@@ -87,6 +110,40 @@ function compareNumber(requirement: NumberRequirement, offered: OfferedValue): O
   return { verdict: 'deviates' };
 }
 
+/** The two digits of an IP rating, as `IP65` or `65`. A digit may be `X`: not tested. */
+function ratingDigits(offered: OfferedValue): readonly [string, string] | undefined {
+  const written =
+    offered.number === undefined
+      ? canonical(offered.text ?? '')
+      : String(offered.number).padStart(2, '0');
+  const found = /^(?:IP ?)?([0-9X])([0-9X])$/.exec(written);
+  return found?.[1] === undefined || found[2] === undefined ? undefined : [found[1], found[2]];
+}
+
+/**
+ * The digits of an IP rating say two separate things, so each is compared with its own. Higher in
+ * one and lower in the other is neither better nor worse.
+ */
+function compareRating(requirement: NumberRequirement, offered: OfferedValue): Outcome {
+  if (requirement.kind === 'between') return judge('unit_not_comparable');
+  const given = ratingDigits(offered);
+  const asked = ratingDigits({ number: requirement.value });
+  if (given === undefined || asked === undefined) return judge('wrong_value_type');
+  if (given.includes('X')) return judge('qualified');
+  const [first, second] = [
+    Number(given[0]) - Number(asked[0]),
+    Number(given[1]) - Number(asked[1]),
+  ];
+  if (first === 0 && second === 0) return { verdict: 'complies' };
+  if (first >= 0 && second >= 0) {
+    return requirement.kind === 'at_least' ? { verdict: 'better' } : judge('rating_mixed');
+  }
+  if (first <= 0 && second <= 0) {
+    return requirement.kind === 'at_most' ? { verdict: 'better' } : { verdict: 'deviates' };
+  }
+  return judge('rating_mixed');
+}
+
 function compareStandards(
   requirement: Extract<Requirement, { kind: 'standard' }>,
   offered: OfferedValue,
@@ -97,6 +154,14 @@ function compareStandards(
   const found = requirement.standards.filter((s) => have.has(canonicalStandard(s))).length;
   const enough = requirement.match === 'all' ? found === requirement.standards.length : found > 0;
   if (enough) return { verdict: 'complies' };
+  const near = requirement.standards.some((standard) => {
+    const asked = canonicalStandard(standard);
+    return (
+      !have.has(asked) &&
+      [...have].some((given) => goesFurther(given, asked) || goesFurther(asked, given))
+    );
+  });
+  if (near) return judge('qualified');
   return offered.claimsEquivalence === true
     ? judge('equivalence_claimed')
     : { verdict: 'deviates' };
@@ -110,26 +175,32 @@ function compareClause(requirement: Requirement, offered: OfferedValue): Outcome
       return compareStandards(requirement, offered);
     case 'yes_no':
       if (offered.yes === undefined) return judge('wrong_value_type');
+      // A text beside the answer may deny or limit it, and only a person can tell.
+      if (offered.yes === requirement.expected && (offered.text ?? '').trim() !== '') {
+        return judge('qualified');
+      }
       return met(offered.yes === requirement.expected);
     case 'one_of': {
       if (offered.text === undefined) return judge('wrong_value_type');
       const value = canonical(offered.text);
-      if (requirement.options.some((option) => canonical(option) === value)) {
-        return { verdict: 'complies' };
-      }
+      const options = requirement.options.map(canonical);
+      if (options.includes(value)) return { verdict: 'complies' };
+      if (options.some((option) => goesFurther(value, option))) return judge('qualified');
       return offered.claimsEquivalence === true
         ? judge('equivalence_claimed')
         : { verdict: 'deviates' };
     }
     default:
-      return compareNumber(requirement, offered);
+      return requirement.unit === 'IP'
+        ? compareRating(requirement, offered)
+        : compareNumber(requirement, offered);
   }
 }
 
 export function makerStanding(vendorList: VendorList, maker: string | undefined): MakerStanding {
   if (maker === undefined || maker.trim() === '') return 'not_stated';
-  const name = canonical(maker);
-  if (vendorList.makers.some((listed) => canonical(listed) === name)) return 'listed';
+  const name = makerName(maker);
+  if (vendorList.makers.some((listed) => makerName(listed) === name)) return 'listed';
   return vendorList.orEqual ? 'equal_proposed' : 'not_listed';
 }
 

@@ -22,7 +22,8 @@ async function marksInBuild(isDemo: boolean): Promise<readonly string[]> {
       (await import('@vitejs/plugin-react')).default(),
       (await import('@tailwindcss/vite')).default(),
     ],
-    build: { write: false },
+    // Unminified, so that amounts stand in the files as they are written in the data.
+    build: { write: false, minify: false },
   });
   const text = [result]
     .flat()
