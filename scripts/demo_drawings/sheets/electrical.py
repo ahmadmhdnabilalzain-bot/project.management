@@ -14,20 +14,20 @@ def _plant(*names):
 
 
 FEEDERS = (
-    ("F1", "Rising busbar to floor boards, L2-L10", "MCCB", 1000, "1000 A busbar trunking", FLOORS_KW),
+    ("F1", "Rising busbar to floor boards, L1-L10", "MCCB", 1000, "1000 A busbar trunking", FLOORS_KW),
     ("F2", "Chiller 1", "MCCB", 160, "4C x 70 + E35 XLPE/SWA", _plant("Chiller 1")),
     ("F3", "Chiller 2", "MCCB", 160, "4C x 70 + E35 XLPE/SWA", _plant("Chiller 2")),
     ("F4", "Chilled water pumps (MCC-R)", "MCCB", 63, "4C x 16 + E16 XLPE/SWA", _plant("Chilled water pumps, duty and standby")),
     ("F5", "Landlord board, podium and GF", "MCCB", 63, "4C x 16 + E16 XLPE/SWA", _plant("Landlord small power")),
-    ("F6", "Essential board EMDB, through ATS", "MCCB", 400, "4C x 240 + E120 XLPE/SWA",
+    ("F6", "Essential board EMDB, through ATS", "MCCB", 630, "2 x 4C x 185 + E185 XLPE/SWA",
      sum(p[1] * p[2] for p in loads.PLANT if p[3])),
-    ("F7", "Capacitor bank, 300 kVAr", "MCCB", 630, "2 x 4C x 185 XLPE", 0.0),
+    ("F7", f"Capacitor bank, {loads.CAPACITOR_KVAR} kVAr", "MCCB", 250, "4C x 150 XLPE", 0.0),
     ("F8", "Spare", "MCCB", 400, "-", 0.0),
 )
 EMDB = (
-    ("E1", "Fire pump, electric", 125, "4C x 50 FR", 45.0), ("E2", "Jockey pump", 16, "4C x 4 FR", 2.2),
+    ("E1", "Fire pump, electric", 250, "4C x 120 FR", float(loads.FIRE_PUMP_KW)), ("E2", "Jockey pump", 16, "4C x 4 FR", 2.2),
     ("E3", "Lifts 1 and 2", 63, "4C x 16 FR", 22.0), ("E4", "Stair pressurisation", 40, "4C x 10 FR", 11.0),
-    ("E5", "Car park fans", 40, "4C x 10 FR", 15.0), ("E6", "Domestic water pumps", 32, "4C x 6", 11.0),
+    ("E5", "Car park jet and extract fans", 40, "4C x 10 FR", 15.0), ("E6", "Domestic water pumps", 32, "4C x 6", 11.0),
     ("E7", "Common and emergency lighting", 63, "4C x 16 FR", 24.0),
 )
 
@@ -80,7 +80,7 @@ def sld(revision: str):
     # essential board and generator
     x = 80 + 5 * step
     c.line((x, 306), (x, 252), "E-CONT")
-    box(c, x, 243, 44, 18, "ATS 400 A, 4P", "mains / generator")
+    box(c, x, 243, 44, 18, "ATS 630 A, 4P", "mains / generator")
     c.circle((x + 110, 243), 10, "E-CONT")
     c.text((x + 110, 243), "G", 5, "MC", bold=True)
     c.text((x + 110, 228), f"Generator {loads.GENERATOR_KVA} kVA, 400 V", 2.0, "MC", bold=True)
@@ -89,7 +89,7 @@ def sld(revision: str):
     breaker(c, (x + 61, 243 + 0.1))
     c.line((x, 234), (x, 196), "E-CONT")
     c.line((150, 196), (560, 196), "E-CONT", 100)
-    c.text((150, 200), "ESSENTIAL BOARD EMDB - 400 A, 25 kA", 2.4, bold=True)
+    c.text((150, 200), "ESSENTIAL BOARD EMDB - 630 A, 25 kA", 2.4, bold=True)
     for i, (ref, name, rating, cable, kw) in enumerate(EMDB):
         ex = 170 + i * 62
         c.line((ex, 196), (ex, 182), "E-CONT")
@@ -265,8 +265,8 @@ def mdb(revision: str):
     v = sheet.view(20, (30, 310, 380, 260), (3100, 1150))
     cubicles = (("INCOMER", 800, ["ACB 1600 A"]), ("BUSBAR RISER", 600, ["F1 1000 A"]),
                 ("OUTGOING 1", 700, ["F2 160 A", "F3 160 A", "F4 63 A", "F5 63 A"]),
-                ("OUTGOING 2", 700, ["F6 400 A", "F8 400 A spare"]),
-                ("CAPACITORS", 1200, ["F7 630 A", "300 kVAr", "12 x 25 kVAr"]))
+                ("OUTGOING 2", 700, ["F6 630 A", "F8 400 A spare"]),
+                ("CAPACITORS", 1200, ["F7 250 A", "125 kVAr", "5 x 25 kVAr"]))
     x = 0
     for name, width, items in cubicles:
         v.rect(x, 0, x + width, 2200, "E-CONT", 50)
@@ -298,7 +298,7 @@ def mdb(revision: str):
     rows = [("WAY", "ESSENTIAL CIRCUIT", "MCCB A", "CABLE", "CONNECTED kW")]
     for ref, name, rating, cable, kw in EMDB:
         rows.append((ref, name, str(rating), cable, f"{kw:g}"))
-    rows.append(("", "TOTAL", "400", "", f"{sum(r[4] for r in EMDB):g}"))
+    rows.append(("", "TOTAL", "630", "", f"{sum(r[4] for r in EMDB):g}"))
     c.table((30, 185), (14, 92, 20, 62, 26), rows, row_h=7, size=2.1, title="EMDB CIRCUIT SCHEDULE (fed from F6 through the ATS)")
     c.table((440, 560), (56, 170), [
         ("BOARD DATA", ""),
@@ -312,7 +312,7 @@ def mdb(revision: str):
         ("Metering", "Multifunction meter on incomer, kWh on F1-F6"),
     ], row_h=7, size=2.1)
     legend(c, 440, 470, (("E-CONT", "Compartment and device"), (lambda cv, at: cv.circle(at, 1.5, "E-CONT"), "Operating handle"), ("A-DETL", "Plinth, 100 mm")))
-    head = Head("MEP-EL-003", ("MAIN DISTRIBUTION BOARD", "ELEVATION AND SCHEDULE"), MEP_SITE, "MEP", "1:20", "08 APR 2026", (
+    head = Head("MEP-EL-003", ("MAIN DISTRIBUTION BOARD", "ELEVATION AND SCHEDULE"), MEP_SITE, "MEP", "1:20", "24 JUL 2026", (
         "Manufacturer's drawings to be approved before fabrication.",
         "Outgoing devices are fixed pattern MCCB; the incomer is a draw-out ACB.",
         "20 % spare space on the busbar, one spare way fitted.",
@@ -334,7 +334,7 @@ def floor_board(revision: str):
         rows.append((str(way), "Spare" if way < 17 else "Space", "-", "-", "-", "", "", ""))
     phases = loads.floor_phase_kw()
     rows.append(("", "TOTAL PER PHASE", "", "", "", *(f"{phases[p]:.2f}" for p in "RYB")))
-    c.table((30, 545), (16, 96, 46, 16, 34, 30, 30, 30), rows, row_h=9, size=2.4, title="PANEL SCHEDULE - SMDB-L5, TYPICAL FOR L2 TO L10")
+    c.table((30, 545), (16, 96, 46, 16, 34, 30, 30, 30), rows, row_h=9, size=2.4, title="PANEL SCHEDULE - SMDB-L5, TYPICAL FOR L1 TO L10")
     spread = (max(phases.values()) - min(phases.values())) / (loads.floor_kw() / 3)
     c.table((30, 340), (90, 50), [
         ("BOARD SUMMARY", ""),
@@ -342,7 +342,7 @@ def floor_board(revision: str):
         ("Current per phase, balanced", f"{loads.amps(loads.floor_kw()):.0f} A"),
         ("Unbalance between phases", f"{spread:.1%}"),
         ("Incoming device at the busbar tap-off", "125 A MCCB, 4P"),
-        ("Busbar of the board", "125 A, 10 kA"),
+        ("Busbar of the board", "125 A, 25 kA"),
     ], row_h=7, size=2.2)
     rows = [("APARTMENT CIRCUIT (type 1A and 1B)", "kW")]
     rows += [(name, f"{kw:.1f}") for name, kw in loads.APARTMENT]
@@ -364,7 +364,7 @@ def floor_board(revision: str):
         c.text((x + 74, y), f"{way}. {name}", 2.1)
         c.text((x + 215, y), phase, 2.4, "MC", bold=True)
     legend(c, 30, 270, (("E-CONT", "Busbar and circuit"), (lambda cv, at: cv.line((at[0] - 3, at[1]), (at[0] + 3, at[1] + 3), "E-CONT"), "Protective device")))
-    head = Head("MEP-EL-004", ("FLOOR DISTRIBUTION BOARD", "PANEL SCHEDULE, L2 TO L10"), MEP_DESIGN, "MEP", "NTS", "22 APR 2026", (
+    head = Head("MEP-EL-004", ("FLOOR DISTRIBUTION BOARD", "PANEL SCHEDULE, L1 TO L10"), MEP_DESIGN, "MEP", "NTS", "22 APR 2026", (
         "One board per residential floor, in the electrical riser.",
         "Loads shown are demand loads after diversity.",
         "Apartment meters by the utility in the floor meter cabinet.",
@@ -394,9 +394,9 @@ def generator(revision: str):
     v.text((3400, 1300), f"GENERATOR SET {loads.GENERATOR_KVA} kVA", 2.4, "MC", bold=True)
     v.rect(5900, 1700, 7300, 2800, "M-EQPM", 50)
     v.text((6600, 2250), "DAY TANK", 1.9, "MC")
-    v.text((6600, 2000), "500 L", 1.9, "MC")
+    v.text((6600, 2000), "1000 L", 1.9, "MC")
     v.rect(200, 3600, 1600, 4200, "E-CONT", 50)
-    v.text((900, 3900), "ATS 400 A", 2.0, "MC")
+    v.text((900, 3900), "ATS 630 A", 2.0, "MC")
     v.line((5000, 2250), (5900, 2250), "M-PIPE-CDRN")
     for x1 in (-200, 7600):
         for y in range(900, 3700, 300):
@@ -416,8 +416,8 @@ def generator(revision: str):
     box(c, x + 130, 535, 50, 16, "Generator", "control panel")
     for dx in (20, 130):
         c.line((x + dx, 527), (x + dx, 494), "E-CONT")
-        breaker(c, (x + dx, 510), "400 A, 4P")
-    box(c, x + 75, 485, 140, 18, "ATS 400 A, 4 pole, mechanically interlocked", "open transition")
+        breaker(c, (x + dx, 510), "630 A, 4P")
+    box(c, x + 75, 485, 140, 18, "ATS 630 A, 4 pole, mechanically interlocked", "open transition")
     c.line((x + 75, 476), (x + 75, 450), "E-CONT")
     box(c, x + 75, 441, 90, 18, "EMDB", "essential board")
     c.line((x + 130, 527), (x + 185, 527), "A-HIDDEN")

@@ -257,18 +257,18 @@ def doors_windows(revision: str):
         x += width + 1200
     sheet.paper.title((40, 232), 2, "WINDOW AND FACADE UNIT TYPES", "1:50", 130)
     c = sheet.paper
-    rows = [("MARK", "WIDTH", "HEIGHT", "LOCATION", "LEAF", "FIRE", "IRONMONGERY", "PER FLOOR", "L2-L10")]
+    rows = [("MARK", "WIDTH", "HEIGHT", "LOCATION", "LEAF", "FIRE", "IRONMONGERY", "PER FLOOR", "L1-L10")]
     total = 0
     for mark, width, height, use, leaf, rating, iron, count in DOORS:
-        rows.append((mark, str(width), str(height), use, leaf, rating, iron, str(count), str(count * 9)))
+        rows.append((mark, str(width), str(height), use, leaf, rating, iron, str(count), str(count * 10)))
         total += count
-    rows.append(("TOTAL", "", "", "", "", "", "", str(total), str(total * 9)))
+    rows.append(("TOTAL", "", "", "", "", "", "", str(total), str(total * 10)))
     c.table((30, 188), (18, 16, 16, 46, 50, 18, 56, 24, 18), rows, row_h=7, size=2.1, title="DOOR SCHEDULE - TYPICAL FLOOR")
     c.table((410, 355), (16, 20, 20, 70, 24, 18), [
-        ("MARK", "WIDTH", "HEIGHT", "GLASS AND FRAME", "PER FLOOR", "L2-L10"),
-        ("FT-A", "2400", "3600", "6 + 16 argon + 6, top hung vent, vision 2100", "8", "72"),
-        ("FT-B", "1800", "3600", "6 + 16 argon + 6, fixed, vision 1500", "8", "72"),
-        ("FT-C", "1500", "3600", "Obscured, fixed", "2", "18"),
+        ("MARK", "WIDTH", "HEIGHT", "GLASS AND FRAME", "PER FLOOR", "L1-L10"),
+        ("FT-A", "2400", "3600", "6 + 16 argon + 6, top hung vent, vision 2100", "8", "80"),
+        ("FT-B", "1800", "3600", "6 + 16 argon + 6, fixed, vision 1500", "8", "80"),
+        ("FT-C", "1500", "3600", "Obscured, fixed", "2", "20"),
     ], row_h=7, size=2.1, title="WINDOW SCHEDULE")
     legend(c, 460, 290, (("A-DOOR", "Door leaf"), ("A-DOOR-SWING", "Hinge side (point of the V)"), ("A-GLAZ", "Glazing")))
     head = Head("ARC-SC-601", ("DOOR AND WINDOW", "SCHEDULE"), CONSULTANT, "ARCHITECTURE", "1:25 / 1:50", "22 JUN 2026", (

@@ -128,6 +128,8 @@ def stamp_box(c, x, y) -> None:
     c.rect(x, y, x + 142, y + 82, "G-TTLB")
     c.line((x, y + 73), (x + 142, y + 73), "G-TTLB-THIN")
     c.text((x + 3, y + 77.5), "CONSULTANT'S REVIEW STAMP", 2.4, bold=True)
+    for i, line in enumerate(("The stamp of a review decision is added", "on a strip below this sheet.")):
+        c.text((x + 71, y + 40 - i * 4.5), line, 2.0, "MC")
     c.text((x + 3, y + 3.5), "Review does not relieve the contractor of its duties under the contract.", 1.6)
 
 
