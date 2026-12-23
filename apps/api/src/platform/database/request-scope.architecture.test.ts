@@ -173,6 +173,7 @@ const WITH_SCOPE_CALLERS = [
   // Drawing files: the scope the attachment policy passes, with the principal's organisation.
   'modules/document-control/register/drawing.attachments.ts',
   // The demo drawings: the holder of each sheet, derived from the participant rows.
+  'modules/document-control/pins/pins.controller.ts',
   'modules/document-control/register/demo-seed.ts',
   // Issues published drawings to a company that became active: one scope per originating company,
   // read from the drawings of the project the signed event names, and only while it is active.
@@ -311,6 +312,8 @@ const PARTY_BINDING_FILES = [
   // The drawing resolvers bind the principal's organisation to read the drawing they decide on.
   'modules/document-control/register/drawing.resource.ts',
   // The demo drawings: the holder of each sheet, derived from the participant rows.
+  'modules/document-control/pins/measure-sheets.consumer.ts',
+  'modules/document-control/pins/pins.controller.ts',
   'modules/document-control/register/demo-seed.ts',
   // The demo submittals: the company of each seeded person, from the provisioning caller.
   // Requests for information: each binds the company that acts or reads, under its grants.

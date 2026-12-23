@@ -1,4 +1,5 @@
 import { type AppConfig, APP_CONFIG } from '../../config/index.js';
+import type { ModuleSwitches } from '@pm/contracts';
 import { Inject, Module, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
@@ -36,6 +37,12 @@ import { RFI_CLOCK, RfiController } from './rfis/rfi.controller.js';
 import { RfiCommands } from './rfis/rfi.commands.js';
 import { RfiRepository } from './rfis/rfi.repository.js';
 import { RfiService } from './rfis/rfi.service.js';
+import { PinSources, PinSourcesModule } from '../../platform/pins/pin-sources.js';
+import { MODULE_SWITCHES } from '../../platform/modules/module-switches.token.js';
+import { pinHooks } from './pins/pin-hooks.js';
+import { PinController } from './pins/pins.controller.js';
+import { PinService } from './pins/pins.service.js';
+import { SHEET_SIZES, type SheetSizes, recordedSheets } from './pins/sheet-sizes.js';
 import { drawingRevisionAttachments } from './register/drawing.attachments.js';
 import { DrawingController } from './register/drawing.controller.js';
 import { setDrawingResourceDatabase } from './register/drawing.resource.js';
@@ -86,6 +93,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
     IdempotencyModule,
     MoneyGuardModule,
     ProjectStructureModule,
+    PinSourcesModule,
     SigningModule,
     WorkflowModule,
   ],
@@ -94,6 +102,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
     DrawingController,
     LocationController,
     MarkupController,
+    PinController,
     RfiController,
     SubcontractorSendController,
     SubmittalController,
@@ -101,15 +110,37 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
   ],
   providers: [
     { provide: DRAWING_APPROVAL, useValue: approvedSubmittalBehind },
+    { provide: SHEET_SIZES, useValue: recordedSheets },
+    {
+      provide: PinService,
+      inject: [PinSources, MODULE_SWITCHES, SHEET_SIZES, AuditWriter, CursorSigner],
+      useFactory: (
+        sources: PinSources,
+        switches: ModuleSwitches,
+        sizes: SheetSizes,
+        audit: AuditWriter,
+        cursors: CursorSigner,
+      ) => new PinService({ sources, switches, sizes, audit, cursors }),
+    },
     {
       provide: DrawingService,
-      inject: [Database, NumberingService, AuditWriter, RecordFileLinks, DRAWING_APPROVAL],
+      inject: [
+        Database,
+        NumberingService,
+        AuditWriter,
+        RecordFileLinks,
+        DRAWING_APPROVAL,
+        SHEET_SIZES,
+        Outbox,
+      ],
       useFactory: (
         database: Database,
         numbering: NumberingService,
         audit: AuditWriter,
         links: RecordFileLinks,
         approval: DrawingApproval,
+        sizes: SheetSizes,
+        outbox: Outbox,
       ) =>
         new DrawingService(
           database,
@@ -118,6 +149,7 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
           audit,
           links,
           approval,
+          pinHooks(sizes, outbox),
         ),
     },
     { provide: CLOCK, useValue: systemClock },

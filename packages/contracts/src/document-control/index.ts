@@ -8,3 +8,4 @@ export * from './submittal-work-packages.js';
 export * from './markup-api.js';
 export * from './points-api.js';
 export * from './rfis.js';
+export * from './pins.js';

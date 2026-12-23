@@ -19,6 +19,7 @@ export async function storeDrawingFile(
   admin: pg.Pool,
   file: StoredFile,
   status: StoredAs = 'clean',
+  contentSha256?: string,
 ): Promise<string> {
   const id = randomUUID();
   const owner = {
@@ -48,7 +49,7 @@ export async function storeDrawingFile(
   if (status === 'pending_upload') return id;
   await admin.query(
     `update grt_attachments set status = 'quarantined', sha256 = $2, storage_key = $3 where id = $1`,
-    [id, sha256Of(id), storedKeyFor(owner, id)],
+    [id, contentSha256 ?? sha256Of(id), storedKeyFor(owner, id)],
   );
   if (status !== 'quarantined') await setFileStatus(admin, id, status);
   return id;

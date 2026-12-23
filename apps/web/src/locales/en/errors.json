@@ -15,6 +15,8 @@
     "RESPONSIBLE_FIXED": "This work already has recorded progress, so its responsible company cannot change."
   },
   "code": {
+    "PIN_ALREADY_PLACED": "This record is already pinned on this drawing.",
+    "PIN_NOT_CURRENT_REVISION": "A pin goes on the current published revision of a drawing.",
     "FILES_UNCLASSIFIED": "Some files are not classified yet. Classify them and try again.",
     "CLASSIFICATION_LOCKED": "The classification can no longer be changed at this stage.",
     "REVIEW_STAMP_REQUIRED": "This decision needs your company stamp, and there is none.",
