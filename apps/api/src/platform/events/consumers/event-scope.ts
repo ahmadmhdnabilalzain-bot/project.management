@@ -52,6 +52,7 @@ export const EVENT_SCOPE_CLASSES: Readonly<Record<string, EventScopeClass>> = {
   // The register of companies and who may sign in: tenant-wide, no project.
   'company.administrator_invited.v1': 'TEN',
   'project_member.removed_by_host.v1': 'TEN',
+  'company.invitation_renewed.v1': 'TEN',
   'document.generated.v1': 'GRT',
   'document.render_again_requested.v1': 'GRT',
   'document.render_requested.v1': 'GRT',

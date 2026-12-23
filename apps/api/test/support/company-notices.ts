@@ -4,6 +4,7 @@ import { createRecordDescribers } from '../../src/modules/platform/notifications
 import { notificationPlanner } from '../../src/modules/platform/notifications/planner/notification-planner.js';
 import {
   companyAdministratorInvitedNotification,
+  companyInvitationRenewedNotification,
   describeCompanies,
   projectSeatRemovedByHostNotification,
 } from '../../src/modules/tenancy/tenancy.notifications.js';
@@ -34,7 +35,8 @@ export async function deliverCompanyNotices(
     `select id, tenant_id, event_type, aggregate_type, aggregate_id, payload, actor_id
        from outbox_event
       where payload->>'organisation_id' = $1
-        and event_type in ('company.administrator_invited.v1', 'project_member.removed_by_host.v1')`,
+        and event_type in ('company.administrator_invited.v1', 'company.invitation_renewed.v1',
+                           'project_member.removed_by_host.v1')`,
     [organisationId],
   );
   const keys = new InMemoryEventKeys();
@@ -43,6 +45,7 @@ export async function deliverCompanyNotices(
   const consumer = notificationPlanner({
     types: createNotificationTypeRegistry([
       companyAdministratorInvitedNotification,
+      companyInvitationRenewedNotification,
       projectSeatRemovedByHostNotification,
     ]),
     describers: createRecordDescribers(

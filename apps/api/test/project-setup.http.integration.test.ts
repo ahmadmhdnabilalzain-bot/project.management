@@ -480,7 +480,7 @@ describe('who seats whom (RULINGS 32)', () => {
   });
 
   it('gives a company administrator no say over their own roles or another administrator', async () => {
-    const second = await invited(hostAdmin, contractor, 'organisation_admin');
+    const second = await invited(contractorAdmin, contractor, 'organisation_admin');
     const [own] = await rows(
       'select id from project_members where user_id = $1 and deleted_at is null',
       [contractorAdmin.userId],
@@ -532,6 +532,50 @@ describe('who seats whom (RULINGS 32)', () => {
     expect([own.statusCode, host.statusCode]).toEqual([409, 200]);
   });
 
+  const surveyor = {
+    roleKey: 'quantity_surveyor',
+    abacConditions: { disciplines: 'all', locations: 'all' },
+  };
+
+  it('gives no money role to a person of another company through the host', async () => {
+    const head = await invited(rivalAdmin, rival, 'organisation_admin');
+    const refusedSeat = await post(hostAdmin, membersOf(rivalParticipant), {
+      userId: head.userId,
+      roles: [surveyor],
+    });
+    const seat = await made<{ projectMemberId: string }>(hostAdmin, membersOf(rivalParticipant), {
+      userId: head.userId,
+      roles: [{ roleKey: 'timekeeper_hr' }],
+    });
+    const roles = `${seatPath(seat.projectMemberId)}/roles`;
+
+    const byHost = await post(hostAdmin, roles, surveyor);
+    const byThemselves = await post(head, roles, surveyor);
+    const byColleague = await post(rivalAdmin, roles, surveyor);
+    // Anything else about an administrator stays with the host.
+    const other = await post(rivalAdmin, roles, engineer);
+
+    expect(
+      [refusedSeat, byHost, byThemselves, byColleague, other].map((answer) => answer.statusCode),
+    ).toEqual([403, 403, 403, 201, 403]);
+  });
+
+  it('takes no single role from the one person an open review step waits for', async () => {
+    const person = await seated(rivalAdmin, rival, rivalParticipant);
+    await admin.query(
+      `insert into work_item (tenant_id, project_id, owner_org_id, owner_user_id, instance_class,
+                              instance_id, step_id, step_key, record_type, record_id)
+       select tenant_id, project_id, $2, user_id, 'PRV', gen_random_uuid(), gen_random_uuid(),
+              'review', 'submittal', gen_random_uuid()
+         from project_members where id = $1`,
+      [person.seat, rival],
+    );
+
+    const response = await del(rivalAdmin, `${seatPath(person.seat)}/roles/timekeeper_hr`);
+
+    expect(response.statusCode, response.body).toBe(409);
+  });
+
   it('lets a suspended company take access away and give none', async () => {
     const person = await seated(rivalAdmin, rival, rivalParticipant);
     await admin.query(`update participants set status = 'suspended' where organisation_id = $1`, [
@@ -550,6 +594,11 @@ describe('who seats whom (RULINGS 32)', () => {
       userId: hostAdmin.userId,
       roles: [{ roleKey: 'developer_representative' }],
     };
+    const money = await post(hostAdmin, membersOf(hostParticipant), {
+      userId: hostAdmin.userId,
+      roles: [{ roleKey: 'developer_finance' }],
+    });
+    expect(money.statusCode, money.body).toBe(403);
     const seat = await made<{ projectMemberId: string }>(
       hostAdmin,
       membersOf(hostParticipant),

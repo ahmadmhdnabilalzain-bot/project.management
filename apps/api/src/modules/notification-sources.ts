@@ -14,6 +14,7 @@ import {
 import {
   companyAdministratorInvitedNotification,
   projectSeatRemovedByHostNotification,
+  companyInvitationRenewedNotification,
   describeCompanies,
 } from './tenancy/tenancy.notifications.js';
 import { returnedSubmittals } from './document-control/submittals/returned-work.js';
@@ -61,6 +62,7 @@ export function notificationSources(
       ...meetingNotifications(database, logger),
       companyAdministratorInvitedNotification,
       projectSeatRemovedByHostNotification,
+      companyInvitationRenewedNotification,
     ]),
     describers: createRecordDescribers(
       [...new Set(['blocker', 'meeting', 'meeting_series', 'organisation', ...onEngine])],
