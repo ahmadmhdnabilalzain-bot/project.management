@@ -363,7 +363,24 @@ class Up:
         if found is None:
             body = creation(service, self.project["owner"]["id"], self.environment, self.branch)
             found = self.ours("service", name, self.call("POST", "services", body)["service"])
+        else:
+            self.bring_commands_up_to_date(service, found)
         return found
+
+    def bring_commands_up_to_date(self, wanted: dict, found: dict) -> None:
+        """A part made by an earlier run keeps its commands until it is told the file's."""
+        details = found.get("serviceDetails") or {}
+        specific = details.get("envSpecificDetails") or {}
+        changed: dict = {}
+        if (specific.get("dockerCommand") or "") != wanted.get("dockerCommand", ""):
+            changed["envSpecificDetails"] = {"dockerCommand": wanted.get("dockerCommand", "")}
+        # Render reads the pre-deploy command beside the others, and takes it one level up.
+        before = specific.get("preDeployCommand") or details.get("preDeployCommand") or ""
+        if before != wanted.get("preDeployCommand", ""):
+            changed["preDeployCommand"] = wanted.get("preDeployCommand", "")
+        if changed:
+            self.call("PATCH", f"services/{found['id']}", {"serviceDetails": changed})
+            print(f"command of {wanted['name']} brought up to date")
 
     def by_price(self) -> list[dict]:
         """Cheapest first, one that builds nothing before the others: a wrong name costs least."""
@@ -546,13 +563,22 @@ class Plan(Up):
             item = {"id": f"<{body['name']}>", "name": body["name"], "slug": body["name"],
                     "environmentId": body["environmentId"],
                     "suspended": "not_suspended",
-                    "serviceDetails": {"url": f"https://{body['name']}.onrender.com"}}  # fmt: skip
+                    "serviceDetails": {
+                        "url": f"https://{body['name']}.onrender.com",
+                        **{key: value for key, value in body["serviceDetails"].items()
+                           if key in ("envSpecificDetails", "preDeployCommand")},
+                    }}  # fmt: skip
             self.made[body["name"]] = item
             return {"service": item}
         if route == "postgres":
             item = {"id": "<database>", "name": body["name"], "suspended": "not_suspended",
                     "environmentId": body["environmentId"]}  # fmt: skip
             self.made[body["name"]] = item
+            return item
+        if method == "PATCH":
+            item = next(i for i in self.made.values() if route == f"services/{i['id']}")
+            for key, value in body["serviceDetails"].items():
+                item["serviceDetails"][key] = value
             return item
         if route.endswith("/connection-info"):
             return {"internalConnectionString": "postgresql://owner:x@<database-host>/pm_demo"}

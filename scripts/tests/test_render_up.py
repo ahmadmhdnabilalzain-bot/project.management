@@ -92,6 +92,31 @@ class RenderUpTest(unittest.TestCase):
         self.assertNotIn(("POST", "postgres"), [(m, p) for m, p, _ in fake.asked])
         self.assertEqual(json.loads(self.state.read_text())["secrets"], first)
 
+    def test_a_second_run_gives_an_existing_part_the_command_of_the_file(self) -> None:
+        fake = Fake()
+        self.run_up(fake)
+        fake.asked = []
+        self.run_up(fake)
+        # Nothing differs: nothing is changed.
+        self.assertNotIn("PATCH", [method for method, _, _ in fake.asked])
+        old = """sh -c 'exec valkey-server --requirepass "$VALKEY_PASSWORD"'"""
+        fake.made["pm-demo-valkey"]["serviceDetails"]["envSpecificDetails"] = {"dockerCommand": old}
+        fake.asked = []
+        output = self.run_up(fake)
+        [(path, body)] = [(p, b) for m, p, b in fake.asked if m == "PATCH"]
+        self.assertEqual(path, "services/<pm-demo-valkey>")
+        wanted = next(s for s in up.blueprint()["services"] if s["name"] == "pm-demo-valkey")
+        self.assertEqual(body["serviceDetails"],
+                         {"envSpecificDetails": {"dockerCommand": wanted["dockerCommand"]}})
+        self.assertIn("command of pm-demo-valkey brought up to date", output)
+        order = [(m, p) for m, p, _ in fake.asked]
+        self.assertLess(order.index(("PATCH", path)),
+                        order.index(("POST", f"{path}/deploys")))
+
+    def test_the_running_api_is_started_without_the_migration_login(self) -> None:
+        [api] = [s for s in up.blueprint()["services"] if s["name"] == "pm-demo-api"]
+        self.assertTrue(api["dockerCommand"].startswith("env -u DATABASE_MIGRATION_URL node "))
+
     def test_no_password_or_key_is_ever_printed_and_the_file_is_the_owners_alone(self) -> None:
         output = self.run_up(Fake())
         kept = json.loads(self.state.read_text())["secrets"]
