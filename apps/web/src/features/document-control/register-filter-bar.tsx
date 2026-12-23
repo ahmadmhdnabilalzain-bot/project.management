@@ -1,12 +1,10 @@
 import { DRAWING_CONTAINERS, DRAWING_TYPES } from '@pm/contracts';
-import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Dialog, PHONE_QUERY, Select, TextField, useMediaQuery } from '../../components/ui';
+import { Button, Dialog, PHONE_QUERY, Select, useMediaQuery } from '../../components/ui';
 import { DISCIPLINE_CODES, disciplineOf, DISCIPLINES } from './disciplines';
-import { MAX_SEARCH_LENGTH, type RegisterFilters } from './register-filters';
-
-/** Long enough that typing does not send a request per letter. */
-const SEARCH_PAUSE_MS = 400;
+import type { RegisterFilters } from './register-filters';
+import { SearchField } from './search-field';
 
 interface FilterProps {
   readonly filters: RegisterFilters;
@@ -27,7 +25,13 @@ export function RegisterFilterBar({ filters, onChange }: FilterProps) {
 
   return (
     <div className="mb-4 flex flex-wrap items-center gap-2" data-testid="register-filters">
-      <Search filters={filters} onChange={onChange} />
+      <SearchField
+        label={t('filter.search')}
+        applied={filters.q ?? ''}
+        onApply={(q) => {
+          onChange({ ...filters, q });
+        }}
+      />
       {isPhone ? (
         <>
           <Button
@@ -51,55 +55,6 @@ export function RegisterFilterBar({ filters, onChange }: FilterProps) {
         <Selects filters={filters} onChange={onChange} isInline />
       )}
     </div>
-  );
-}
-
-function Search({ filters, onChange }: FilterProps) {
-  const { t } = useTranslation('document-control');
-  const applied = filters.q ?? '';
-  const [text, setText] = useState(applied);
-  const [seen, setSeen] = useState(applied);
-  // The address changed from elsewhere (back, "clear filters"): show what it says.
-  if (seen !== applied) {
-    setSeen(applied);
-    if (text.trim() !== applied) setText(applied);
-  }
-  const send = useRef<() => void>(() => undefined);
-  useEffect(() => {
-    send.current = () => {
-      if (text.trim() !== applied) onChange({ ...filters, q: text });
-    };
-  });
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      send.current();
-    }, SEARCH_PAUSE_MS);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [text]);
-
-  return (
-    <form
-      role="search"
-      className="min-w-48 flex-1"
-      onSubmit={(event: SyntheticEvent) => {
-        event.preventDefault();
-        send.current();
-      }}
-    >
-      <TextField
-        type="search"
-        label={t('filter.search')}
-        isLabelHidden
-        placeholder={t('filter.search')}
-        value={text}
-        maxLength={MAX_SEARCH_LENGTH}
-        onChange={(event) => {
-          setText(event.target.value);
-        }}
-      />
-    </form>
   );
 }
 

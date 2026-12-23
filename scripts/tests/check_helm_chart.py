@@ -786,9 +786,14 @@ class VerifiedTransport(unittest.TestCase):
             "DATABASE_ALLOW_PLAINTEXT",
             "VALKEY_ALLOW_PLAINTEXT",
             "SESSION_VALKEY_ALLOW_PLAINTEXT",
+            "S3_ALLOW_PLAINTEXT",
         },
         "-relay": {"DATABASE_ALLOW_PLAINTEXT", "VALKEY_ALLOW_PLAINTEXT"},
-        "-worker": {"DATABASE_ALLOW_PLAINTEXT", "VALKEY_ALLOW_PLAINTEXT"},
+        "-worker": {
+            "DATABASE_ALLOW_PLAINTEXT",
+            "VALKEY_ALLOW_PLAINTEXT",
+            "S3_ALLOW_PLAINTEXT",
+        },
         "-attachment-sweeper": {"DATABASE_ALLOW_PLAINTEXT"},
         "-migrate": {"DATABASE_ALLOW_PLAINTEXT"},
     }
@@ -796,6 +801,7 @@ class VerifiedTransport(unittest.TestCase):
         "database": {"allowPlaintext": True},
         "valkey": {"allowPlaintext": True},
         "session": {"valkeyAllowPlaintext": True},
+        "objectStorage": {"allowPlaintext": True},
     }
 
     def opt_outs(self, overrides: dict | None) -> dict[str, set[str]]:
@@ -809,6 +815,15 @@ class VerifiedTransport(unittest.TestCase):
             )
             found[suffix] = names
         return found
+
+    def test_a_storage_endpoint_in_clear_text_needs_the_opt_out(self) -> None:
+        plain = {"objectStorage": {"endpoint": "http://files.internal:9000"}}
+        refused = render(plain, check=False)
+        self.assertNotEqual(refused.returncode, 0)
+        # helm names the path as `objectStorage.endpoint` or `/objectStorage/endpoint`.
+        self.assertRegex(refused.stderr, r"objectStorage[./]endpoint")
+        plain["objectStorage"]["allowPlaintext"] = True
+        self.assertEqual(render(plain, check=False).returncode, 0)
 
     def test_no_process_opts_out_by_default(self) -> None:
         self.assertEqual(set().union(*self.opt_outs(None).values()), set())
@@ -1336,9 +1351,14 @@ class NetworkEgress(unittest.TestCase):
 
     def test_plain_http_s3_endpoint_uses_port_80(self) -> None:
         (rule,) = external_rules(
-            self.policies({"objectStorage": {"endpoint": "http://minio.example.test"}})[
-                "api"
-            ]
+            self.policies(
+                {
+                    "objectStorage": {
+                        "endpoint": "http://minio.example.test",
+                        "allowPlaintext": True,
+                    }
+                }
+            )["api"]
         )
         self.assertIn(("TCP", 80), egress_ports(rule))
 

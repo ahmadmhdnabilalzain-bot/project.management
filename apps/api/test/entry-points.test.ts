@@ -19,9 +19,10 @@ async function runEntry(
   file: string,
   env: Record<string, string>,
   stopAfter?: string,
+  args: readonly string[] = [],
 ): Promise<Outcome> {
   const printed: string[] = [];
-  const child = spawn(process.execPath, ['--import', 'tsx', file], {
+  const child = spawn(process.execPath, ['--import', 'tsx', file, ...args], {
     env: { PATH: process.env['PATH'] ?? '', ...TEST_INSTALLATION, ...env },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -70,6 +71,33 @@ describe('an entry point with a configuration it refuses', () => {
     expect(code).toBe(1);
     expect(lines).toEqual([expect.objectContaining({ ...stamp, service, code: 'CONFIG_INVALID' })]);
   });
+});
+
+describe('the republish command with a bad URL setting', () => {
+  it.each(['VALKEY_URL', 'EVENTS_RELAY_DATABASE_URL', 'DATABASE_URL'])(
+    'names %s and prints its value nowhere',
+    async (variable) => {
+      const { code, lines } = await runEntry(
+        'src/processes/republish.ts',
+        {
+          DEPLOYMENT_PROFILE: 'production',
+          TELEMETRY_MODE: 'off',
+          VALKEY_URL: 'rediss://:valkey-fixture-password@localhost:6379',
+          EVENTS_RELAY_DATABASE_URL:
+            'postgres://pm_relay:relay-fixture-password@localhost:5432/pm?sslmode=verify-full',
+          EVENTS_SIGNING_KEY_ID: 'k1',
+          EVENTS_SIGNING_PRIVATE_KEY: 'c2lnbmluZw==',
+          [variable]: 'postgres://[private-marker',
+        },
+        undefined,
+        ['--consumer', 'any', '--since', '2026-01-01T00:00:00Z'],
+      );
+
+      expect(code).toBe(1);
+      expect(JSON.stringify(lines)).toContain(variable);
+      expect(JSON.stringify(lines)).not.toContain('private-marker');
+    },
+  );
 });
 
 describe('the API', () => {

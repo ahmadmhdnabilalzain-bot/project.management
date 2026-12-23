@@ -7,6 +7,7 @@ import {
 import { AttachmentAccessPolicy } from '../src/modules/attachments/attachment.ports.js';
 import { AttachmentService } from '../src/modules/attachments/attachment.service.js';
 import {
+  as,
   base,
   BODY,
   closeApp,
@@ -234,6 +235,19 @@ describe('attachments HTTP API: confirming once per Idempotency-Key', () => {
     expect(retry.headers['idempotent-replayed']).toBe('true');
   });
 
+  it('refuses a replay once the caller can no longer see the file', async () => {
+    const { running, complete } = await uploaded();
+
+    const first = await complete();
+    vi.spyOn(running.app.get(AttachmentAccessPolicy), 'canView').mockResolvedValue(false);
+    const retry = await complete();
+
+    expect([first.statusCode, retry.statusCode]).toEqual([200, 404]);
+    expect(retry.json<{ code: string }>().code).toBe('NOT_FOUND');
+    expect(retry.headers['idempotent-replayed']).toBeUndefined();
+    expect(retry.body).not.toContain(first.json<{ filename: string }>().filename);
+  });
+
   it('refuses the key for another request', async () => {
     const { complete } = await uploaded();
 
@@ -401,5 +415,33 @@ describe('attachments HTTP API: the files of one record', () => {
     });
 
     expect(response.statusCode).toBe(404);
+  });
+});
+
+describe('attachments HTTP API: a cursor belongs to its list', () => {
+  const ofRecord = { recordType: BODY.recordType, recordId: BODY.recordId, limit: '1' };
+
+  it.each([
+    ['another project', PROJECT_2, {}],
+    ['another record', PROJECT_1, { recordId: MISSING_ID }],
+    ['another kind of record', PROJECT_1, { recordType: 'other' }],
+  ])('is refused under %s', async (_what, projectId, change) => {
+    const running = await start();
+    await createSlot(running);
+    await createSlot(running);
+    const list = (project: string, query: Record<string, string>) =>
+      running.app.inject({
+        method: 'GET',
+        url: `${base(project)}?${new URLSearchParams(query).toString()}`,
+        headers: as({ role: 'site_engineer', projectId: project }),
+      });
+    const { nextCursor } = (await list(PROJECT_1, ofRecord)).json<{ nextCursor: string }>();
+
+    const response = await list(projectId, { ...ofRecord, ...change, cursor: nextCursor });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toMatchObject({
+      errors: [{ path: 'cursor', message: 'CURSOR_INVALID' }],
+    });
   });
 });
