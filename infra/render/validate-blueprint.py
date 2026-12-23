@@ -33,8 +33,11 @@ SENSITIVE_NAME = re.compile(r"PASSWORD|SECRET|TOKEN|KEY|_URL", re.IGNORECASE)
 SUSPICIOUS_VALUE = re.compile(r"(://[^\s/:@]+:[^\s/@]+@|AKIA[0-9A-Z]{16}|-----BEGIN)")
 # Plain, non-secret literals are fine even under a sensitive-looking name when they
 # are not a credential: these exact keys carry public identifiers, not secrets.
-# (Keep this list empty unless a reviewed exception is needed.)
-ALLOWED_LITERAL_KEYS: frozenset = frozenset()
+# (Every entry is a reviewed exception.)
+ALLOWED_LITERAL_KEYS: frozenset = frozenset(
+    # The name of a key provider, not a key.
+    {"CRYPTO_KEY_PROVIDER"}
+)
 
 
 def validate(blueprint: dict, schema: dict) -> list:
