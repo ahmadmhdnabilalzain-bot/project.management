@@ -5,6 +5,12 @@ Status: built (P-HANDOVER). The host previews and removes through
 hands over and removes in one transaction. A company with no possible receiver is not suspended or
 changed: the whole request is refused and it stays active.
 
+A submittal that is still only in the leaving company's own internal check is taken back to draft in
+that transaction and handed over with the other drafts: no other company was given the revision, and
+nobody else could decide the step. Any other open approval step refuses the removal. The preview
+lists what is taken back, and warns about records that name the company for a later step and about
+blockers it holds or raised.
+
 Not built:
 
 - The people of a removed main contractor (see below).
