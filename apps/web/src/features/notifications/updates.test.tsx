@@ -247,6 +247,23 @@ describe('the updates of My Work', () => {
     expect(screen.queryByRole('button', { name: 'Show older updates' })).not.toBeInTheDocument();
   });
 
+  it('keeps_the_focus_when_there_is_nothing_older', async () => {
+    const user = userEvent.setup();
+    const updates = fakeUpdates([testUpdate(3), testUpdate(2), testUpdate(1)]);
+    updates.pageSize = 2;
+    await renderApp({ updates });
+    await rows();
+
+    await user.click(screen.getByRole('button', { name: 'Show older updates' }));
+
+    await waitFor(async () => {
+      expect(await rows()).toHaveLength(3);
+    });
+    const [, , third] = await rows();
+    if (third === undefined) throw new Error('No third row.');
+    expect(within(third).getByRole('link')).toHaveFocus();
+  });
+
   it('reads_on_past_a_page_whose_records_are_all_hidden', async () => {
     const updates = fakeUpdates([testUpdate(1)]);
     updates.pageSize = 2;

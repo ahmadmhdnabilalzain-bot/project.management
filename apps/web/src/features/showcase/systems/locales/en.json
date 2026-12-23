@@ -173,7 +173,7 @@
     "related": "Related submittals",
     "none": "None",
     "fixedAt": "Requirement fixed at",
-    "designStage": "Design stage, frozen into the contract at tender"
+    "designStage": "Design stage, fixed at tender"
   },
   "sheet": {
     "open": "Comparison sheet",

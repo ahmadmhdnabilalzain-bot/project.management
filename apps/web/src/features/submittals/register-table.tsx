@@ -13,7 +13,8 @@ import {
 import { useFormatters } from '../../i18n/use-formatters';
 import { RECORD_PATH } from './register-queue';
 import { SubmittalStateBadge, useHolder, useSubmittalTitle } from './submittal-text';
-import { waitingOf } from './timing';
+import { DaysLeft } from './review-due';
+import { isInOwnCheck, resubmissionDaysLeft, reviewDaysLeft, waitingOf } from './timing';
 
 interface ResultsProps {
   readonly projectId: string;
@@ -32,6 +33,25 @@ export function RegisterTable({ projectId, rows, isLoading, empty, footer }: Res
   const heldBy = useHolder();
   const now = new Date();
   const due = (row: SubmittalResponse) => {
+    if (isInOwnCheck(row)) return <span>{t('submittals.review.ownCheck')}</span>;
+    const left = reviewDaysLeft(row, now);
+    if (left !== undefined && row.reviewDueOn !== null) {
+      return (
+        <span className="flex flex-wrap items-center gap-x-2 whitespace-nowrap">
+          {format.date(new Date(row.reviewDueOn))}
+          <DaysLeft days={left} />
+        </span>
+      );
+    }
+    const again = resubmissionDaysLeft(row, now);
+    if (again !== undefined && row.resubmissionDueOn !== null) {
+      return (
+        <span className="flex flex-wrap items-center gap-x-2 whitespace-nowrap">
+          {format.date(new Date(row.resubmissionDueOn))}
+          <DaysLeft days={again} />
+        </span>
+      );
+    }
     const wait = waitingOf(row, now);
     if (!wait) return null;
     if (wait.lateDays > 0) {
