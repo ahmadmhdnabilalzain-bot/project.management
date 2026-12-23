@@ -41,8 +41,11 @@ import { InvitationJournal, type KnownInvitation } from './invitation-journal.js
 import { InvitationTokens } from './invitation-tokens.js';
 import { parseInput } from './parse-input.js';
 
-/** An invitation stays redeemable for seven days. */
-const INVITATION_TTL_SECONDS = 7 * 24 * 60 * 60;
+/** How long an invitation stays redeemable: seven days, and 72 hours for a first administrator. */
+const INVITATION_TTL_SECONDS = {
+  standard: 7 * 24 * 60 * 60,
+  firstAdministrator: 72 * 60 * 60,
+} as const;
 const IDENTITY_UNIQUE = 'users_tenant_id_identity_id_unique';
 const MEMBERSHIP_UNIQUE = 'memberships_user_organisation_unique';
 /** User or organisation deleted between the existence checks and the insert. */
@@ -70,6 +73,12 @@ interface LiveInvitation extends KnownInvitation {
 export interface IssuedInvitation {
   readonly token: string;
   readonly expiresInSeconds: number;
+}
+
+export interface InviteOptions {
+  readonly lifetime?: keyof typeof INVITATION_TTL_SECONDS;
+  /** Runs in the issuing transaction, so the caller's own audit entry stands or falls with it. */
+  readonly alsoRecord?: (tx: TenantTransaction) => Promise<unknown>;
 }
 
 /** Users (people who log in, never labourers: R-20) and their organisation memberships. */
@@ -110,7 +119,9 @@ export class UserService implements InvitationAcceptance {
     context: ActorContext,
     userId: string,
     input: unknown,
+    { lifetime = 'standard', alsoRecord }: InviteOptions = {},
   ): Promise<IssuedInvitation> {
+    const ttlSeconds = INVITATION_TTL_SECONDS[lifetime];
     const { organisationId, address } = parseInput(inviteUserSchema, input);
     const issued = this.tokens.issue(context.tenantId);
     const scope = { tenantId: context.tenantId, partyOrgId: organisationId };
@@ -135,7 +146,7 @@ export class UserService implements InvitationAcceptance {
           tenantId: context.tenantId,
           userId,
           tokenHash: issued.tokenHash,
-          ttlSeconds: INVITATION_TTL_SECONDS,
+          ttlSeconds,
           createdBy: context.actorUserId,
           organisationId,
           emailHash: hashInvitationAddress(dataKey, address),
@@ -147,6 +158,7 @@ export class UserService implements InvitationAcceptance {
           userId,
           organisationId,
         });
+        await alsoRecord?.(tx);
       } finally {
         wipe(dataKey);
       }
@@ -155,7 +167,7 @@ export class UserService implements InvitationAcceptance {
       { tenantId: context.tenantId, userId, actorUserId: context.actorUserId },
       'User invitation issued',
     );
-    return { token: issued.token, expiresInSeconds: INVITATION_TTL_SECONDS };
+    return { token: issued.token, expiresInSeconds: ttlSeconds };
   }
 
   /** The tenant and the secret's hash of a token. Refuses one that is not shaped like a token. */
