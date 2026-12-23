@@ -146,7 +146,23 @@ export type IssuedMinutesResponse = z.infer<typeof issuedMinutesSchema>;
 export const meetingMinutesSchema = z.object({
   meetingId: z.uuid(),
   /** Only for a person who may write the minutes of this meeting. */
-  draft: z.object({ rowVersion: z.int().min(1), items: z.array(minuteItemInputSchema) }).nullable(),
+  draft: z
+    .object({
+      rowVersion: z.int().min(1),
+      items: z.array(minuteItemInputSchema),
+      /** Who can be asked or tagged: the companies taking part now. */
+      companies: z.array(
+        z.object({
+          organisationId: z.uuid(),
+          name: meetingCompanyNameSchema,
+          /** False for a company the main contractor acts for. */
+          hasLogin: z.boolean(),
+        }),
+      ),
+      /** The people who attended, who an action may name. Issued minutes print the same names. */
+      people: z.array(z.object({ userId: z.uuid(), organisationId: z.uuid(), name: z.string() })),
+    })
+    .nullable(),
   issued: issuedMinutesSchema.nullable(),
   /** Actions of earlier meetings of the series that are not accepted yet, under their number. */
   carriedActions: z.array(meetingActionSchema),

@@ -1,0 +1,101 @@
+import {
+  getMeetingMinutesRoute,
+  giveMinutesCopyRoute,
+  issueMinutesRoute,
+  putMinutesDraftRoute,
+  startMinutesRoute,
+  type MeetingMinutesResponse,
+  type MinuteItemInput,
+} from '@pm/contracts';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { unexpectedAnswer, unlessRefused } from '../../api/answers';
+import { useApiClient } from '../../api/api-client-context';
+import { projectQueryKeys, type ProjectScope } from '../../api/query-keys';
+import { useOperationKey } from '../submittals/operation-key';
+
+/** Under the meetings' key, so a change to a meeting reads its minutes again. */
+const minutesKey = (scope: ProjectScope, projectId: string, meetingId: string) =>
+  [...projectQueryKeys.detail(scope, projectId), 'meetings', meetingId, 'minutes'] as const;
+
+export function useMinutes(scope: ProjectScope, projectId: string, meetingId: string) {
+  const client = useApiClient();
+  const query = useQuery({
+    queryKey: minutesKey(scope, projectId, meetingId),
+    queryFn: async ({ signal }): Promise<MeetingMinutesResponse> => {
+      const { data, status } = await client.call(getMeetingMinutesRoute, {
+        signal,
+        params: { projectId, meetingId },
+      });
+      if (!('actions' in data)) {
+        throw unexpectedAnswer(getMeetingMinutesRoute.operationId, status);
+      }
+      return data;
+    },
+  });
+  return { ...query, data: unlessRefused(query.data, query.error) };
+}
+
+export type MinutesChange =
+  | { readonly command: 'start' }
+  | { readonly command: 'save'; readonly version: number; readonly items: MinuteItemInput[] }
+  /** Saves what is on screen, then issues exactly that. */
+  | { readonly command: 'issue'; readonly version: number; readonly items: MinuteItemInput[] };
+
+export function useMinutesChange(scope: ProjectScope, projectId: string, meetingId: string) {
+  const client = useApiClient();
+  const queries = useQueryClient();
+  const keyFor = useOperationKey();
+  const params = { projectId, meetingId };
+  const save = async (version: number, items: MinuteItemInput[]): Promise<number> => {
+    const { data, status } = await client.call(putMinutesDraftRoute, {
+      params,
+      ifMatch: version,
+      body: { items },
+    });
+    if (!('draft' in data) || data.draft === null) {
+      throw unexpectedAnswer(putMinutesDraftRoute.operationId, status);
+    }
+    return data.draft.rowVersion;
+  };
+  return useMutation({
+    mutationFn: async (change: MinutesChange): Promise<void> => {
+      if (change.command === 'start') {
+        await client.call(startMinutesRoute, {
+          params,
+          idempotencyKey: keyFor(['start', meetingId]),
+        });
+        return;
+      }
+      const version = await save(change.version, change.items);
+      if (change.command === 'save') return;
+      await client.call(issueMinutesRoute, {
+        params,
+        ifMatch: version,
+        idempotencyKey: keyFor(['issue', meetingId, version]),
+      });
+    },
+    onSettled: () =>
+      queries.invalidateQueries({ queryKey: minutesKey(scope, projectId, meetingId) }),
+  });
+}
+
+export function useGiveCopy(scope: ProjectScope, projectId: string, meetingId: string) {
+  const client = useApiClient();
+  const queries = useQueryClient();
+  const keyFor = useOperationKey();
+  return useMutation({
+    mutationFn: async (input: {
+      readonly minutesId: string;
+      readonly organisationId: string;
+    }): Promise<void> => {
+      const { minutesId, organisationId } = input;
+      await client.call(giveMinutesCopyRoute, {
+        params: { projectId, minutesId },
+        body: { organisationId },
+        idempotencyKey: keyFor(['copy', minutesId, organisationId]),
+      });
+    },
+    onSettled: () =>
+      queries.invalidateQueries({ queryKey: minutesKey(scope, projectId, meetingId) }),
+  });
+}
