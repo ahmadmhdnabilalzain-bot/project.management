@@ -9,6 +9,7 @@ import {
 import { DataTable } from '../../../components/ui/data-table';
 import { dayFrom, uaeToday, asDate } from '../seed';
 import { Figures, RecordLink, Register, ShowcaseHeader, StatusPill } from '../ui';
+import { isWorkingDay, siteDaysUpTo } from './calendar';
 import { Section, StatePill } from './parts';
 import { usePeople, worstState } from './use-people';
 import { useWords } from './words';
@@ -57,11 +58,12 @@ export function WorkforcePage() {
   const weeks = summary.deployedByWeek.map((_, index) =>
     dayFrom(today, (index - (summary.deployedByWeek.length - 1)) * 7),
   );
+  const siteDays = siteDaysUpTo(today, summary.days.length);
   const line = (key: 'present' | 'absent' | 'late') => ({
     id: key,
     label: t(`attendance.${key}`),
     points: summary.days.map((day, index) => ({
-      x: dayFrom(today, index - (summary.days.length - 1)),
+      x: siteDays[index] ?? today,
       y: day[key],
     })),
   });
@@ -80,7 +82,9 @@ export function WorkforcePage() {
                 : { tone: 'success', label: t('workforce.onPlan') },
           },
           {
-            label: t('workforce.presentToday'),
+            label: t(
+              isWorkingDay(today, 'site') ? 'workforce.presentToday' : 'workforce.presentLastDay',
+            ),
             value: number(now.present),
             status: {
               tone: now.absent > 0 ? 'warning' : 'success',

@@ -33,7 +33,7 @@
     "blocked": "Stopped at the gate",
     "notYet": "Not yet on the project",
     "totals": "Present {{present}}, late {{late}}, absent {{absent}}, stopped at the gate {{blocked}}.",
-    "last30": "Attendance, last 30 days",
+    "last30": "Attendance, last 30 working days",
     "title": "Attendance today",
     "about": "Who is on site today, and who to follow up.",
     "followUp": "To follow up today",
@@ -44,7 +44,8 @@
       "L": "L",
       "A": "A",
       "X": "X"
-    }
+    },
+    "aboutOffDay": "The site is closed today. These are the figures of the last working day."
   },
   "chart": {
     "showTable": "Show as a table",
@@ -73,12 +74,13 @@
     "againstPlanAbout": "Planned and actual people on the project at the end of each of the last five weeks.",
     "weekTo": "Week to",
     "planned": "Planned",
-    "attendanceTrend": "Attendance, last 30 days",
-    "attendanceTrendAbout": "People present, late and absent on each of the last 30 days.",
+    "attendanceTrend": "Attendance, last 30 working days",
+    "attendanceTrendAbout": "People present, late and absent on each of the last 30 working days.",
     "byTrade": "By trade",
     "people": "People",
     "companiesWithTrade": "Companies",
-    "companyPapers": "Company papers"
+    "companyPapers": "Company papers",
+    "presentLastDay": "Present, last working day"
   },
   "category": {
     "rightToWork": "Right to work",

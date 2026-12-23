@@ -1,10 +1,10 @@
 [
   {
     "id": "pos-str-lead",
-    "nationality": "PH",
-    "startDay": -311,
-    "inductionDay": -311,
-    "attendance": "PPPPPPAPPPAPPPPPPAPPPPPPPPPPPA",
+    "nationality": "GB",
+    "startDay": -159,
+    "inductionDay": -159,
+    "attendance": "PPLPPPAPLPPPPPPPPPPPPPPPPPPPPP",
     "documents": [
       {
         "type": "P-PASSPORT",
@@ -40,10 +40,10 @@
   },
   {
     "id": "pos-str-dc",
-    "nationality": "GB",
-    "startDay": -300,
-    "inductionDay": -300,
-    "attendance": "PPPPPPPPPPPLPPPPPPPPPPPPPPPPLP",
+    "nationality": "AE",
+    "startDay": -210,
+    "inductionDay": -210,
+    "attendance": "PPPPPLPPPPPPPLPPPLPPPPPPPPPPLP",
     "documents": [
       {
         "type": "P-PASSPORT",

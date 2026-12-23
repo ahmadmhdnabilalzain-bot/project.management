@@ -1,10 +1,10 @@
 [
   {
     "id": "pos-amberfield-boards-pm",
-    "nationality": "IN",
-    "startDay": -374,
-    "inductionDay": -374,
-    "attendance": "PPPPPPPPPPPPPPPPPPPAPPPPPPPPPP",
+    "nationality": "JO",
+    "startDay": -275,
+    "inductionDay": -275,
+    "attendance": "PPPPPPAPPPPPLPPLPPPPPPPPPPPPPP",
     "documents": [
       {
         "type": "P-PASSPORT",
@@ -40,10 +40,10 @@
   },
   {
     "id": "pos-amberfield-boards-foreman",
-    "nationality": "LB",
-    "startDay": -173,
-    "inductionDay": -173,
-    "attendance": "PPPPAPPPPPPPPAPPPPPPPPPPPLPLLA",
+    "nationality": "AE",
+    "startDay": -281,
+    "inductionDay": -281,
+    "attendance": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPL",
     "documents": [
       {
         "type": "P-PASSPORT",

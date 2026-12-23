@@ -42,8 +42,8 @@ export function TeamPage({ recordId }: PageProps) {
         attendance={person.attendance}
         facts={[
           { label: t('person.department'), value: person.department },
-          { label: t('person.start'), value: day(person.startDay) },
-          { label: t('person.induction'), value: day(person.inductionDay) },
+          { label: t('person.start'), value: day(person.startDay, 'office') },
+          { label: t('person.induction'), value: day(person.inductionDay, 'office') },
         ]}
       />
     );
