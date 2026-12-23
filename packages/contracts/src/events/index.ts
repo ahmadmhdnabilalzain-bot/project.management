@@ -12,6 +12,8 @@ import { participantActivatedV1 } from './tenancy/participant-activated.v1.js';
 import { companyAdministratorInvitedV1 } from './tenancy/company-administrator-invited.v1.js';
 import { projectSeatRemovedByHostV1 } from './tenancy/project-seat-removed-by-host.v1.js';
 import { companyInvitationRenewedV1 } from './tenancy/company-invitation-renewed.v1.js';
+import { paymentClaimReminderDueV1 } from './payment-claims/payment-claim-reminder-due.v1.js';
+import { paymentClaimSteppedV1 } from './payment-claims/payment-claim-stepped.v1.js';
 import { contractCommercialChangedV1 } from './contract/contract-commercial-changed.v1.js';
 import { contractCreatedV1 } from './contract/contract-created.v1.js';
 import { contractDateAdjustedV1 } from './contract/contract-date-adjusted.v1.js';
@@ -60,6 +62,8 @@ export { participantActivatedV1 } from './tenancy/participant-activated.v1.js';
 export { companyAdministratorInvitedV1 } from './tenancy/company-administrator-invited.v1.js';
 export { projectSeatRemovedByHostV1 } from './tenancy/project-seat-removed-by-host.v1.js';
 export { companyInvitationRenewedV1 } from './tenancy/company-invitation-renewed.v1.js';
+export { paymentClaimReminderDueV1 } from './payment-claims/payment-claim-reminder-due.v1.js';
+export { paymentClaimSteppedV1 } from './payment-claims/payment-claim-stepped.v1.js';
 export { blockerRaisedV1 } from './blockers/blocker-raised.v1.js';
 export { blockerStatusChangedV1 } from './blockers/blocker-status-changed.v1.js';
 export { MEETING_CHANGES, meetingChangedV1 } from './site/meeting-changed.v1.js';
@@ -98,6 +102,8 @@ export const EVENT_CONTRACTS: readonly EventContract[] = [
   documentRenderRequestedV1,
   documentSendRequestedV1,
   participantActivatedV1,
+  paymentClaimReminderDueV1,
+  paymentClaimSteppedV1,
   meetingChangedV1,
   meetingSeriesEndedV1,
   meetingSeriesInvitedV1,

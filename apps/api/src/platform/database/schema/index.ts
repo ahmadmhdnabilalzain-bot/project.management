@@ -181,3 +181,9 @@ export {
   inspectionSlots,
   wirCommentActions,
 } from './inspections.js';
+export {
+  paymentClaim,
+  paymentClaimAmount,
+  paymentClaimNotice,
+  paymentClaimStep,
+} from '../../../modules/payment-claims/persistence/schema.js';

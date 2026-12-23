@@ -20,6 +20,8 @@ import {
 import { describeRfis } from './document-control/rfis/rfi.describe.js';
 import { rfiNotifications } from './document-control/rfis/rfi.notifications.js';
 import { rfiWork } from './document-control/rfis/rfi.work.js';
+import { describePaymentClaims } from './payment-claims/payment-claim.describe-record.js';
+import { paymentClaimNotifications } from './payment-claims/payment-claim.notifications.js';
 import { returnedSubmittals } from './document-control/submittals/returned-work.js';
 import { describeSubmittals } from './document-control/submittals/submittal.describe.js';
 import { describeInspections } from './quality/inspections/inspection.describe.js';
@@ -68,14 +70,26 @@ export function notificationSources(
       projectSeatRemovedByHostNotification,
       companyInvitationRenewedNotification,
       ...rfiNotifications(database),
+      ...paymentClaimNotifications(database, logger),
     ]),
     describers: createRecordDescribers(
-      [...new Set(['blocker', 'meeting', 'meeting_series', 'organisation', 'rfi', ...onEngine])],
+      [
+        ...new Set([
+          'blocker',
+          'meeting',
+          'meeting_series',
+          'organisation',
+          'payment_claim',
+          'rfi',
+          ...onEngine,
+        ]),
+      ],
       [
         ['blocker', describeBlockers(database, logger)],
         ['organisation', describeCompanies(database)],
         ['submittal', describeSubmittals(database, logger)],
         ['wir', describeInspections(database, logger)],
+        ['payment_claim', describePaymentClaims(database, logger)],
         ['meeting', describeMeetings(database, logger)],
         ['meeting_series', describeMeetingSeries(database, logger)],
         ['rfi', describeRfis(database, logger)],

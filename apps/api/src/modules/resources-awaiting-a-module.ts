@@ -67,7 +67,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   incident_action
   incident_cost
   insurance_policy
-  ipc
   journal
   jv_venture
   labtest

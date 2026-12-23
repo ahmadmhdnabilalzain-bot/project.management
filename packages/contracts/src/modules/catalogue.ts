@@ -116,6 +116,17 @@ export const PRODUCT_MODULES = {
     resources: ['notification'],
   },
   openapi: core('The published description of the API.'),
+  'payment-claims': {
+    kind: 'switchable',
+    requires: [
+      {
+        module: 'contracts',
+        because: 'a claim is raised under a main contract of the register (spec 05 section 5.0)',
+      },
+    ],
+    resources: ['ipc'],
+    recordTypes: ['payment_claim'],
+  },
   progress: {
     kind: 'switchable',
     requires: [],

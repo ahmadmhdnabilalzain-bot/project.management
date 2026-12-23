@@ -10,6 +10,8 @@ import {
   workflowStepOpenedV1,
   meetingChangedV1,
   rfiChangedV1,
+  paymentClaimReminderDueV1,
+  paymentClaimSteppedV1,
   meetingSeriesEndedV1,
   meetingSeriesInvitedV1,
 } from '@pm/contracts';
@@ -44,6 +46,8 @@ describe('registeredConsumers', () => {
       projectSeatRemovedByHostV1.type,
       companyInvitationRenewedV1.type,
       rfiChangedV1.type,
+      paymentClaimSteppedV1.type,
+      paymentClaimReminderDueV1.type,
     ]);
   });
 

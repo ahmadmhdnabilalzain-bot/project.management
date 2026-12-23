@@ -64,6 +64,9 @@ export const EVENT_SCOPE_CLASSES: Readonly<Record<string, EventScopeClass>> = {
   'document_send.requested.v1': 'PRV',
   // A company's place on a project: ids only.
   'participant.activated.v1': 'WSH',
+  // Payment claims are reached by record grants. Neither carries an amount.
+  'payment_claim.reminder_due.v1': 'GRT',
+  'payment_claim.stepped.v1': 'GRT',
   'workflow.closed.v1': 'WSH',
   // Workflow events are emitted for WSH and GRT instances only. The engine emits nothing for a CON
   // instance in slice 1 (R9), so no workflow event type is CON until slice 2 adds `.con` types.
