@@ -76,6 +76,7 @@ export const GRANT_DEFINER_PRIVILEGES: Readonly<Record<string, readonly string[]
     'SELECT(device_seq)',
     'SELECT(holder_org_id)',
     'SELECT(device_owner_org_id)',
+    'SELECT(acting_org_id)',
   ],
   'public.attendance_ingest': [
     'SELECT(tenant_id)',
@@ -99,6 +100,9 @@ export const GRANT_DEFINER_PRIVILEGES: Readonly<Record<string, readonly string[]
     'SELECT(id)',
     'SELECT(owner_org_id)',
     'SELECT(mode)',
+    // Whether a missing list state counts, and who stands in for a record-only owner.
+    'SELECT(credential_class)',
+    'SELECT(enrolled_by_org_id)',
   ],
   'public.worker': ['SELECT(tenant_id)', 'SELECT(id)', 'SELECT(owner_org_id)'],
   'public.project_person': [

@@ -259,6 +259,23 @@ describe('ParticipantService lifecycle (spec 01 section 5.5)', () => {
     });
   });
 
+  it('says in a sentence why a sole originator cannot be removed (GR015)', async () => {
+    const refusal = new Error('Failed query', {
+      cause: Object.assign(new Error('hand its records over first'), { code: 'GR015' }),
+    });
+    const service = setup({
+      findById: () => Promise.resolve(participantFixture({ status: 'suspended' })),
+      transition: () => Promise.reject(refusal),
+    });
+
+    await expect(service.remove(context, ID_3)).rejects.toMatchObject({
+      rule: 'RECORDS_TO_HAND_OVER',
+      code: 'CONFLICT',
+      status: HTTP_CONFLICT,
+      message: expect.stringContaining('Hand them over') as unknown,
+    });
+  });
+
   it('reports an unknown participant as not found', async () => {
     const service = setup({ findById: () => Promise.resolve(undefined) });
 

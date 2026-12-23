@@ -19,3 +19,13 @@ describe('the attendance event cursor', () => {
     },
   );
 });
+
+describe('a cursor before any attendance', () => {
+  it('is refused, never handed to the database', () => {
+    const cursor = Buffer.from(
+      'v1|0000-01-01T00:00:00.000Z|00000000-0000-4000-8000-000000000001',
+    ).toString('base64url');
+
+    expect(() => decodeEventCursor(cursor)).toThrow(RequestValidationError);
+  });
+});

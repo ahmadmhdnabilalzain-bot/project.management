@@ -44,13 +44,19 @@ writes those people as its own (§14), and nobody else does.
 ## 3. The granted tables
 
 An attendance event is granted to the **holder of the worker** as originator, and to the
-company acting for the device as addressee. The acting company is the device owner, or the
-main contractor when the owner is record-only. The database refuses the wrong grantee when
+company acting for the device as addressee. The acting company is the device owner while it
+takes part with a login. For a record-only or removed owner it is the company that enrolled
+the device (active or suspended, with a login), else the main contractor when exactly one
+takes part, else nobody, and the event stores why. No choice is ever made by the order of
+IDs. Such a stand-in never brings a second main contractor to the worker of one. A removed
+company gets no new grant, so a worker whose holder has left is nobody on the project. The
+database refuses the wrong grantee when
 the grant is written: a trigger on `record_party_grant` rejects a named-person record type
 for a developer or consultant **unless that company holds the worker**. An event of nobody
 on the project has no worker, and goes to the company acting for the device; it shows the
 reference and the device, never a guess at a person. The trigger runs with the writer's
-rights, is not a definer, and refuses what it cannot justify (SQLSTATE GR015).
+rights, is not a definer, ignores removed appointments, and refuses what it cannot justify
+(SQLSTATE GR018).
 
 ## 4. Counts without rows
 
@@ -142,7 +148,7 @@ M10-2a created `attendance_event` and the grant guard of section 3. The presence
 still to come (the third slice of M10-2a).
 
 The roster (M11-4a) created `worker` and `project_person` with the policies of §2; the other
-tables of §1 marked "no" do not exist yet.  M11-4b added the deployed counts and their route (section 4).
+tables of §1 marked "no" do not exist yet. M11-4b added the deployed counts and their route (section 4).
 
 The attendance table with named workers gives no running process
 `SELECT` on a person column; it can insert, and it can compare the stored payload hash.

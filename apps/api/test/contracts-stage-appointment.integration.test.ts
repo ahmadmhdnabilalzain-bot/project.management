@@ -166,10 +166,10 @@ describe('ending an appointment', () => {
     });
     // Its own employer passes that rule and meets the hand-over one.
     await expect(remove(PARTY.subConsultant, USER.mainContractor)).rejects.toMatchObject({
-      cause: {
-        code: 'GR015',
-        message: expect.stringContaining('hand its records over') as unknown,
-      },
+      rule: 'RECORDS_TO_HAND_OVER',
+      code: 'CONFLICT',
+      message: expect.stringContaining('Hand them over') as unknown,
+      cause: { cause: { code: 'GR015' } },
     });
     expect(await statusOf(PARTY.subConsultant)).toBe('active');
   });

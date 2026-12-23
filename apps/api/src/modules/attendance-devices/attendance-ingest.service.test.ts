@@ -753,10 +753,12 @@ describe('hardening: a device clock can never fail the whole batch', () => {
     const r = await rig();
     const body = batch([
       event(1),
-      event(2, { deviceTime: '1950-01-01T00:00:00Z' }),
+      event(2, { deviceTime: '2000-01-01T00:00:00Z' }),
       event(3, { deviceTime: '2099-01-01T00:00:00Z' }),
       event(4, { deviceTime: '0000-01-01T00:00:00Z' }),
       event(5, { deviceTime: '2026-02-30T08:00:00Z' }),
+      // A clock that was never set: before any attendance.
+      event(6, { deviceTime: '1999-12-31T23:59:59.999Z' }),
     ]);
 
     const response = await r.send(r.sign(body));
@@ -767,10 +769,10 @@ describe('hardening: a device clock can never fail the whole batch', () => {
       { deviceSeq: 3, status: 'accepted', flags: ['CLOCK_SKEW'] },
       { deviceSeq: 4, status: 'rejected', code: 'DEVICE_TIME_UNREPRESENTABLE', flags: [] },
       { deviceSeq: 5, status: 'rejected', code: 'DEVICE_TIME_UNREPRESENTABLE', flags: [] },
+      { deviceSeq: 6, status: 'rejected', code: 'DEVICE_TIME_UNREPRESENTABLE', flags: [] },
     ]);
     const stored = (seq: number) => r.repository.ingest.get(`${r.deviceId}:${String(seq)}`);
-    expect(stored(2)?.skewSeconds).toBe(-2_147_483_648);
-    expect(stored(2)?.deviceTime.toISOString()).toBe('1950-01-01T00:00:00.000Z');
+    expect(stored(2)?.deviceTime.toISOString()).toBe('2000-01-01T00:00:00.000Z');
     expect(stored(3)?.skewSeconds).toBe(2_147_483_647);
     expect(r.repository.ingest.size).toBe(3);
     expect(r.repository.lastSeq.get(r.deviceId)).toBe(3);

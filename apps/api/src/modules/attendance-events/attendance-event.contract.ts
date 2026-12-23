@@ -1,5 +1,6 @@
 import { defineRoute, PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '@pm/contracts';
 import { z } from 'zod';
+import { EARLIEST_ATTENDANCE_YEAR } from '../../platform/database/schema/index.js';
 import { UNVERIFIED_REASONS, VERIFICATION_STATES } from './vocabulary.js';
 
 export const EVENTS_PATH = '/v1/projects/{projectId}/attendance/events';
@@ -8,7 +9,10 @@ export const listEventsQuerySchema = z.strictObject({
   limit: z.coerce.number().int().min(1).max(100).default(50),
   cursor: z.string().max(200).optional(),
   /** A project day on the UAE calendar. Without it the newest events come first, of any day. */
-  day: z.iso.date().optional(),
+  day: z.iso
+    .date()
+    .refine((day) => Number(day.slice(0, 4)) >= EARLIEST_ATTENDANCE_YEAR, 'before any attendance')
+    .optional(),
 });
 export type ListEventsQuery = z.infer<typeof listEventsQuerySchema>;
 

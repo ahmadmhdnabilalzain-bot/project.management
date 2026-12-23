@@ -11,15 +11,21 @@
 -- device is the addressee when it is another company and neither developer nor consultant. An
 -- event of nobody on the project goes to the company acting for the device. A trigger on
 -- record_party_grant (named-people-privacy.md section 3) refuses a developer or consultant
--- everything else, whoever writes the grant.
+-- everything else, whoever writes the grant (GR018).
+--
+-- The company acting for a device is its owner while the owner takes part with a login. For a
+-- record-only or removed owner it is the company that enrolled the device, else the one main
+-- contractor of the project, else nobody: never a choice by ID order (RULINGS section 29). A
+-- removed company gets no new grant; a removed holder's worker counts as nobody on the project.
 --
 -- A removed company that is the only originator of an event cannot be taken off the project until
 -- the record is handed over (0035), as for every GRT record.
 --
 -- Data: inbox rows stored before this migration get no event (no production installation).
+-- attendance_devices.enrolled_by_org_id stays null for devices enrolled before it.
 -- Rollback: DROP the two functions and the trigger on record_party_grant, DROP TABLE
--- attendance_event (and delete its grants), drop the four attendance_definer_read policies and
--- revoke the column grants below. The inbox is not touched.
+-- attendance_event (and delete its grants), drop the four attendance_definer_read policies,
+-- revoke the column grants below and drop attendance_devices.enrolled_by_org_id. The inbox is not touched.
 
 CREATE TABLE "attendance_event" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
@@ -28,6 +34,8 @@ CREATE TABLE "attendance_event" (
 	"device_id" uuid NOT NULL,
 	"device_seq" bigint NOT NULL,
 	"device_owner_org_id" uuid NOT NULL,
+	"acting_org_id" uuid,
+	"no_stand_in_reason" text,
 	"worker_ref" text NOT NULL,
 	"worker_id" uuid,
 	"holder_org_id" uuid,
@@ -48,13 +56,19 @@ CREATE TABLE "attendance_event" (
 	CONSTRAINT "attendance_event_verification_valid" CHECK ("attendance_event"."verification" in ('verified', 'unverified')),
 	CONSTRAINT "attendance_event_reason_valid" CHECK ("attendance_event"."unverified_reason" in ('WORKER_UNMAPPED', 'WORKER_NOT_DEPLOYED', 'MANUAL_PENDING_COSIGN', 'LIST_STALE', 'LATE_FROM_REVOKED_DEVICE', 'CLOCK_SKEW', 'SEQ_GAP', 'EMPLOYER_INACTIVE')),
 	CONSTRAINT "attendance_event_reason_matches_state" CHECK (("attendance_event"."verification" = 'verified') = ("attendance_event"."unverified_reason" is null)),
+	CONSTRAINT "attendance_event_stand_in_reason_valid" CHECK ("attendance_event"."no_stand_in_reason" in ('NO_MAIN_CONTRACTOR', 'SEVERAL_MAIN_CONTRACTORS', 'OTHER_MAIN_CONTRACTOR')),
 	CONSTRAINT "attendance_event_person_together" CHECK (num_nulls("attendance_event"."worker_id", "attendance_event"."holder_org_id", "attendance_event"."employer_org_id") in (0, 3))
 );
 --> statement-breakpoint
 ALTER TABLE "attendance_event" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "attendance_event" ADD CONSTRAINT "attendance_event_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "attendance_event" ADD CONSTRAINT "attendance_event_device_fk" FOREIGN KEY ("tenant_id","project_id","device_id") REFERENCES "public"."attendance_devices"("tenant_id","project_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-CREATE INDEX "attendance_event_time_idx" ON "attendance_event" USING btree ("tenant_id","project_id","device_time");--> statement-breakpoint
+CREATE INDEX "attendance_event_time_idx" ON "attendance_event" USING btree ("tenant_id","project_id","device_time","id");--> statement-breakpoint
+-- The company of the person who enrolled a device: it stands in for a record-only owner. Taken
+-- from the acting organisation of the enrolling transaction, and never updated by pm_app.
+ALTER TABLE "attendance_devices" ADD COLUMN "enrolled_by_org_id" uuid DEFAULT nullif(current_setting('app.party_org_id', true), '')::uuid;--> statement-breakpoint
+ALTER TABLE "attendance_devices" ADD CONSTRAINT "attendance_devices_enrolled_by_org_fk" FOREIGN KEY ("tenant_id","enrolled_by_org_id") REFERENCES "public"."organisations"("tenant_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "attendance_devices_enrolled_by_org_idx" ON "attendance_devices" USING btree ("tenant_id","enrolled_by_org_id");--> statement-breakpoint
 -- The tables that gain a read policy for the definer, named so that the schema check leaves them
 -- to this draft (RULINGS section 11). Each already forces row security: nothing changes here.
 ALTER TABLE "attendance_devices" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
@@ -85,15 +99,16 @@ ALTER TABLE "attendance_event" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 SELECT public.grt_declare_table('attendance_event'::regclass, 'attendance_event');--> statement-breakpoint
 GRANT SELECT ON "attendance_event" TO "pm_app";--> statement-breakpoint
 GRANT INSERT ON "attendance_event" TO "pm_grant_definer";--> statement-breakpoint
-GRANT SELECT ("device_id", "device_seq", "holder_org_id", "device_owner_org_id") ON "attendance_event" TO "pm_grant_definer";--> statement-breakpoint
+GRANT SELECT ("device_id", "device_seq", "holder_org_id", "device_owner_org_id", "acting_org_id") ON "attendance_event" TO "pm_grant_definer";--> statement-breakpoint
 GRANT SELECT ("tenant_id", "project_id", "device_id", "device_seq", "worker_ref", "device_time", "received_at", "direction", "verification_method", "skew_seconds", "skew_flagged", "list_state", "quarantined", "employer_inactive") ON "attendance_ingest" TO "pm_grant_definer";--> statement-breakpoint
-GRANT SELECT ("tenant_id", "project_id", "id", "owner_org_id", "mode") ON "attendance_devices" TO "pm_grant_definer";--> statement-breakpoint
+GRANT SELECT ("tenant_id", "project_id", "id", "owner_org_id", "mode", "credential_class", "enrolled_by_org_id") ON "attendance_devices" TO "pm_grant_definer";--> statement-breakpoint
 GRANT SELECT ("tenant_id", "id", "owner_org_id") ON "worker" TO "pm_grant_definer";--> statement-breakpoint
 GRANT SELECT ("tenant_id", "project_id", "owner_org_id", "employer_org_id", "worker_id", "status", "from_date", "to_date") ON "project_person" TO "pm_grant_definer";--> statement-breakpoint
 GRANT SELECT ("party_type", "party_class") ON "participants" TO "pm_grant_definer";--> statement-breakpoint
 SET LOCAL ROLE pm_grant_definer;--> statement-breakpoint
 -- Runs with the writer's rights and is not a definer. A grant it cannot justify from what it can
--- read is refused, so it fails closed.
+-- read is refused, so it fails closed. An ended appointment says nothing about what a company is
+-- now: a removed or deleted participant row does not make it a developer or consultant.
 CREATE FUNCTION "pm_grants"."guard_named_person_grant"() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
@@ -101,14 +116,16 @@ BEGIN
 		SELECT 1 FROM public.participants p
 		WHERE p.tenant_id = NEW.tenant_id AND p.project_id = NEW.project_id
 			AND p.organisation_id = NEW.org_id AND p.party_class IN ('developer', 'consultant')
+			AND p.status <> 'removed' AND p.deleted_at IS NULL
 	) AND NOT EXISTS (
 		SELECT 1 FROM public.attendance_event e
 		WHERE e.tenant_id = NEW.tenant_id AND e.project_id = NEW.project_id AND e.id = NEW.record_id
 			AND (e.holder_org_id = NEW.org_id
-				OR (e.holder_org_id IS NULL AND e.device_owner_org_id = NEW.org_id))
+				OR (e.holder_org_id IS NULL
+					AND NEW.org_id = coalesce(e.acting_org_id, e.device_owner_org_id)))
 	) THEN
 		RAISE EXCEPTION 'a developer or consultant may be granted a % record only for its own people', NEW.record_type
-			USING ERRCODE = 'GR015';
+			USING ERRCODE = 'GR018';
 	END IF;
 	RETURN NEW;
 END;
@@ -121,11 +138,17 @@ DECLARE
 	v_project uuid := nullif(current_setting('app.project_id', true), '')::uuid;
 	v_row record;
 	v_device record;
-	v_person record;
+	v_worker uuid;
+	v_holder uuid;
+	v_employer uuid;
+	v_holder_present boolean;
+	v_deployed boolean;
 	v_reason text;
 	v_event uuid;
+	v_owner_acts boolean;
 	v_actor uuid;
-	v_actor_eligible boolean;
+	v_mains uuid[];
+	v_no_stand_in text;
 	v_originator uuid;
 BEGIN
 	IF v_tenant IS NULL OR v_project IS NULL THEN
@@ -142,17 +165,23 @@ BEGIN
 	IF NOT FOUND THEN
 		RAISE EXCEPTION 'record_attendance_event: no inbox row %/%', p_device_id, p_device_seq USING ERRCODE = 'GR004';
 	END IF;
-	SELECT d.owner_org_id, d.mode INTO STRICT v_device FROM public.attendance_devices d
+	SELECT d.owner_org_id, d.mode, d.credential_class, d.enrolled_by_org_id INTO STRICT v_device
+	FROM public.attendance_devices d
 	WHERE d.tenant_id = v_tenant AND d.project_id = v_project AND d.id = p_device_id;
 	-- Shared with grant and revoke, exclusive in a removal (RULINGS section 20).
 	PERFORM pg_advisory_xact_lock_shared(hashtextextended('pm.grants.project:' || v_tenant::text || ':' || v_project::text, 0));
 
 	-- The reference is a worker id of this project's roster, or it is nobody. The assignment that
 	-- covers the day of the event wins over any other.
-	SELECT w.id AS worker_id, w.owner_org_id AS holder, a.employer_org_id AS employer,
+	SELECT w.id, w.owner_org_id, a.employer_org_id,
 		a.status <> 'planned' AND a.from_date <= day.value
-			AND (a.to_date IS NULL OR a.to_date >= day.value) AS deployed
-	INTO v_person
+			AND (a.to_date IS NULL OR a.to_date >= day.value),
+		EXISTS (
+			SELECT 1 FROM public.participants p
+			WHERE p.tenant_id = v_tenant AND p.project_id = v_project AND p.organisation_id = w.owner_org_id
+				AND p.status <> 'removed' AND p.deleted_at IS NULL
+		)
+	INTO v_worker, v_holder, v_employer, v_deployed, v_holder_present
 	FROM public.worker w
 	JOIN public.project_person a ON a.tenant_id = w.tenant_id AND a.worker_id = w.id
 		AND a.owner_org_id = w.owner_org_id AND a.project_id = v_project
@@ -160,14 +189,17 @@ BEGIN
 	WHERE w.tenant_id = v_tenant AND w.id = CASE
 		WHEN v_row.worker_ref ~ '^[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$' THEN v_row.worker_ref::uuid
 	END
-	ORDER BY deployed DESC, a.from_date DESC
+	ORDER BY 4 DESC, a.from_date DESC
 	LIMIT 1;
 
 	v_reason := CASE
-		WHEN v_person.worker_id IS NULL THEN 'WORKER_UNMAPPED'
-		WHEN NOT v_person.deployed THEN 'WORKER_NOT_DEPLOYED'
+		WHEN v_worker IS NULL THEN 'WORKER_UNMAPPED'
+		WHEN NOT v_deployed OR NOT v_holder_present THEN 'WORKER_NOT_DEPLOYED'
 		WHEN v_row.verification_method = 'manual' THEN 'MANUAL_PENDING_COSIGN'
-		WHEN v_row.list_state IS DISTINCT FROM 'fresh' THEN 'LIST_STALE'
+		-- Only a managed device keeps an authorisation list: from it, no state is not fresh.
+		WHEN v_row.list_state = 'stale'
+			OR (v_row.list_state IS NULL AND v_device.credential_class IN ('managed', 'managed_web'))
+			THEN 'LIST_STALE'
 		WHEN v_row.quarantined THEN 'LATE_FROM_REVOKED_DEVICE'
 		WHEN v_row.skew_flagged THEN 'CLOCK_SKEW'
 		WHEN p_device_seq > 1 AND NOT EXISTS (
@@ -177,13 +209,54 @@ BEGIN
 		) THEN 'SEQ_GAP'
 		WHEN v_row.employer_inactive THEN 'EMPLOYER_INACTIVE'
 	END;
+	-- A company that left the project gets nothing new: its worker is nobody on the project, and the
+	-- company acting for the device takes the event, with the reference only.
+	IF NOT coalesce(v_holder_present, false) THEN
+		v_worker := NULL;
+		v_holder := NULL;
+		v_employer := NULL;
+	END IF;
+
+	-- The company acting for the device (see the head of this file).
+	v_owner_acts := EXISTS (
+		SELECT 1 FROM public.participants p
+		WHERE p.tenant_id = v_tenant AND p.project_id = v_project AND p.organisation_id = v_device.owner_org_id
+			AND p.status <> 'removed' AND p.access_mode = 'user' AND p.deleted_at IS NULL
+	);
+	IF v_owner_acts THEN
+		v_actor := v_device.owner_org_id;
+	ELSIF EXISTS (
+		SELECT 1 FROM public.participants p
+		WHERE p.tenant_id = v_tenant AND p.project_id = v_project AND p.organisation_id = v_device.enrolled_by_org_id
+			AND p.status IN ('active', 'suspended') AND p.access_mode = 'user' AND p.deleted_at IS NULL
+	) THEN
+		v_actor := v_device.enrolled_by_org_id;
+	ELSE
+		SELECT array_agg(DISTINCT p.organisation_id) INTO v_mains FROM public.participants p
+		WHERE p.tenant_id = v_tenant AND p.project_id = v_project AND p.party_type = 'main_contractor'
+			AND p.status IN ('active', 'suspended') AND p.access_mode = 'user' AND p.deleted_at IS NULL;
+		IF cardinality(v_mains) = 1 THEN
+			v_actor := v_mains[1];
+		ELSE
+			v_no_stand_in := CASE WHEN v_mains IS NULL THEN 'NO_MAIN_CONTRACTOR' ELSE 'SEVERAL_MAIN_CONTRACTORS' END;
+		END IF;
+	END IF;
+	-- A stand-in never brings a second main contractor to the worker of one.
+	IF NOT v_owner_acts AND v_actor <> v_holder AND (
+		SELECT count(DISTINCT p.organisation_id) FROM public.participants p
+		WHERE p.tenant_id = v_tenant AND p.project_id = v_project AND p.organisation_id IN (v_actor, v_holder)
+			AND p.party_type = 'main_contractor' AND p.status <> 'removed' AND p.deleted_at IS NULL
+	) = 2 THEN
+		v_actor := NULL;
+		v_no_stand_in := 'OTHER_MAIN_CONTRACTOR';
+	END IF;
 
 	INSERT INTO public.attendance_event (tenant_id, project_id, device_id, device_seq,
-		device_owner_org_id, worker_ref, worker_id, holder_org_id, employer_org_id, direction,
-		verification_method, assurance, device_time, received_at, skew_seconds, verification,
-		unverified_reason)
-	VALUES (v_tenant, v_project, p_device_id, p_device_seq, v_device.owner_org_id, v_row.worker_ref,
-		v_person.worker_id, v_person.holder, v_person.employer, v_row.direction,
+		device_owner_org_id, acting_org_id, no_stand_in_reason, worker_ref, worker_id, holder_org_id,
+		employer_org_id, direction, verification_method, assurance, device_time, received_at,
+		skew_seconds, verification, unverified_reason)
+	VALUES (v_tenant, v_project, p_device_id, p_device_seq, v_device.owner_org_id, v_actor,
+		v_no_stand_in, v_row.worker_ref, v_worker, v_holder, v_employer, v_row.direction,
 		v_row.verification_method,
 		CASE v_row.verification_method
 			WHEN 'device_verified' THEN 'device_verified'
@@ -198,39 +271,16 @@ BEGIN
 		RETURN NULL;
 	END IF;
 
-	-- The company acting for the device: its owner, or the main contractor for a record-only one.
-	v_actor := v_device.owner_org_id;
-	IF NOT EXISTS (
-		SELECT 1 FROM public.participants p
-		WHERE p.tenant_id = v_tenant AND p.project_id = v_project
-			AND p.organisation_id = v_actor AND p.access_mode = 'user'
-	) THEN
-		SELECT p.organisation_id INTO v_actor FROM public.participants p
-		WHERE p.tenant_id = v_tenant AND p.project_id = v_project AND p.party_type = 'main_contractor'
-			AND p.status = 'active' AND p.access_mode = 'user' AND p.deleted_at IS NULL
-		ORDER BY p.organisation_id LIMIT 1;
-		v_actor := coalesce(v_actor, v_device.owner_org_id);
-	END IF;
-	v_actor_eligible := EXISTS (
-		SELECT 1 FROM public.participants p
-		WHERE p.tenant_id = v_tenant AND p.project_id = v_project AND p.organisation_id = v_actor
-			AND p.status <> 'removed' AND p.access_mode = 'user' AND p.deleted_at IS NULL
-	);
-	-- An event is never dropped: with nobody able to read it now, it still gets an originator.
-	v_originator := coalesce(
-		(SELECT v_person.holder WHERE EXISTS (
-			SELECT 1 FROM public.participants p
-			WHERE p.tenant_id = v_tenant AND p.project_id = v_project AND p.organisation_id = v_person.holder
-				AND p.status <> 'removed' AND p.access_mode = 'user' AND p.deleted_at IS NULL
-		)),
-		v_person.holder,
-		v_actor);
+	-- An event is never dropped, and a record needs an originator. With no holder and nobody acting
+	-- it is the owner of the device, which then reads nothing: it has no login or has left.
+	v_originator := coalesce(v_holder, v_actor, v_device.owner_org_id);
 	INSERT INTO public.record_party_grant (tenant_id, project_id, record_type, record_id, org_id, grant_role, granted_by_org_id)
 	VALUES (v_tenant, v_project, 'attendance_event', v_event, v_originator, 'originator', v_originator);
-	IF v_actor <> v_originator AND v_actor_eligible AND NOT EXISTS (
+	IF v_actor <> v_originator AND NOT EXISTS (
 		SELECT 1 FROM public.participants p
 		WHERE p.tenant_id = v_tenant AND p.project_id = v_project
 			AND p.organisation_id = v_actor AND p.party_class IN ('developer', 'consultant')
+			AND p.status <> 'removed' AND p.deleted_at IS NULL
 	) THEN
 		INSERT INTO public.record_party_grant (tenant_id, project_id, record_type, record_id, org_id, grant_role, granted_by_org_id)
 		VALUES (v_tenant, v_project, 'attendance_event', v_event, v_actor, 'addressee', v_originator);

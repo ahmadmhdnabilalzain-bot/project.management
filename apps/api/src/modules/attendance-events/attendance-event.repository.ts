@@ -1,4 +1,4 @@
-import { and, desc, eq, lt, or, sql } from 'drizzle-orm';
+import { and, desc, eq, lt, lte, or, sql } from 'drizzle-orm';
 import { workers } from '../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { EventPosition } from './attendance-event.cursor.js';
@@ -50,14 +50,14 @@ export function listEventRows(
           : // A range on the column, so the time index serves it.
             sql`${attendanceEvents.deviceTime} >= (${day}::date::timestamp at time zone 'Asia/Dubai')
               and ${attendanceEvents.deviceTime} < ((${day}::date + 1)::timestamp at time zone 'Asia/Dubai')`,
+        // The keyset. The first condition is the one the time index starts from; the second drops
+        // the rows of that same instant that were already shown.
+        after === undefined ? undefined : lte(attendanceEvents.deviceTime, after.deviceTime),
         after === undefined
           ? undefined
           : or(
               lt(attendanceEvents.deviceTime, after.deviceTime),
-              and(
-                eq(attendanceEvents.deviceTime, after.deviceTime),
-                lt(attendanceEvents.id, after.id),
-              ),
+              lt(attendanceEvents.id, after.id),
             ),
       ),
     )

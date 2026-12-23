@@ -10,6 +10,7 @@ export {
 export { auditEvents } from './audit-events.js';
 export {
   ATTENDANCE_DIRECTIONS,
+  EARLIEST_ATTENDANCE_YEAR,
   attendanceDeviceCredentials,
   attendanceDevices,
   attendanceIngest,

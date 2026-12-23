@@ -12,11 +12,8 @@ import {
   startAttendanceScene,
   swipe,
 } from './support/attendance-events-scene.js';
-import {
-  PROJECT_A1,
-  TENANT_A,
-  type ProjectStructureFixture,
-} from './support/project-structure-fixture.js';
+import { readableBy, refusalFor, storedEvents } from './support/attendance-events-read.js';
+import type { ProjectStructureFixture } from './support/project-structure-fixture.js';
 
 /**
  * Attendance events against real PostgreSQL (M10-2a, rulings on #315): who is granted each event,
@@ -32,36 +29,10 @@ afterAll(async () => {
   await fixture.postgres.stop();
 });
 
-interface Stored {
-  readonly id: string;
-  readonly seq: number;
-  readonly worker: string | null;
-  readonly reason: string | null;
-  readonly grants: string[];
-}
-
-/** What the database holds for one device, with its grants as `org:role`. */
-async function stored(deviceId: string): Promise<Stored[]> {
-  const { rows } = await fixture.postgres.adminPool.query<Stored>(
-    `select e.id, e.device_seq::int as seq, e.worker_id as worker, e.unverified_reason as reason,
-       array(select g.org_id || ':' || g.grant_role from record_party_grant g
-             where g.record_type = 'attendance_event' and g.record_id = e.id order by g.grant_role) as grants
-     from attendance_event e where e.device_id = $1 order by e.device_seq`,
-    [deviceId],
-  );
-  return rows;
-}
-
-const readableBy = (orgId: string, deviceId: string) =>
-  fixture.database.withScope(
-    { tenantId: TENANT_A, projectId: PROJECT_A1, partyOrgId: orgId },
-    async (tx) => {
-      const found = await tx.execute<{ seq: number }>(
-        sql`select device_seq::int as seq from attendance_event where device_id = ${deviceId} order by 1`,
-      );
-      return found.rows.map((row) => row.seq);
-    },
-  );
+const stored = (deviceId: string) => storedEvents(fixture, deviceId);
+const readable = (orgId: string, deviceId: string) => readableBy(fixture, orgId, deviceId);
+const asParty = (orgId: string, statement: ReturnType<typeof sql>) =>
+  refusalFor(fixture, orgId, statement);
 
 describe('who is granted an event', () => {
   it('grants the holder of the worker, and nobody else when the holder runs the device', async () => {
@@ -84,7 +55,7 @@ describe('who is granted an event', () => {
       `${MAIN}:addressee`,
       `${CONSULTANT}:originator`,
     ]);
-    expect(await readableBy(CONSULTANT, device.id)).toEqual([1]);
+    expect(await readable(CONSULTANT, device.id)).toEqual([1]);
   });
 
   it('gives a consultant that runs a gate its own people and nobody else’s', async () => {
@@ -96,8 +67,8 @@ describe('who is granted an event', () => {
       swipe(3, 'BADGE-404'),
     ]);
 
-    expect(await readableBy(CONSULTANT, device.id)).toEqual([2, 3]);
-    expect(await readableBy(MAIN, device.id)).toEqual([1]);
+    expect(await readable(CONSULTANT, device.id)).toEqual([2, 3]);
+    expect(await readable(MAIN, device.id)).toEqual([1]);
     expect((await stored(device.id))[2]).toMatchObject({
       worker: null,
       reason: 'WORKER_UNMAPPED',
@@ -110,9 +81,9 @@ describe('who is granted an event', () => {
 
     await post(device, [swipe(1, WORKERS.specialist)]);
 
-    expect(await readableBy(SPECIALIST, device.id)).toEqual([]);
-    expect(await readableBy(CONSULTANT, device.id)).toEqual([]);
-    expect(await readableBy(MAIN, device.id)).toEqual([1]);
+    expect(await readable(SPECIALIST, device.id)).toEqual([]);
+    expect(await readable(CONSULTANT, device.id)).toEqual([]);
+    expect(await readable(MAIN, device.id)).toEqual([1]);
   });
 });
 
@@ -147,20 +118,6 @@ describe('when an event is not yet counted', () => {
 });
 
 describe('what the database refuses', () => {
-  /** The SQLSTATE of the refusal, or undefined when the statement ran. */
-  const asParty = async (orgId: string, statement: ReturnType<typeof sql>) => {
-    try {
-      await fixture.database.withScope(
-        { tenantId: TENANT_A, projectId: PROJECT_A1, partyOrgId: orgId },
-        (tx) => tx.execute(statement),
-      );
-      return undefined;
-    } catch (error) {
-      const failure = error as { code?: string; cause?: { code?: string } };
-      return failure.cause?.code ?? failure.code;
-    }
-  };
-
   it('refuses the consultant a grant on the contractor’s event, whoever asks', async () => {
     const device = await activeDevice();
     await post(device, [swipe(1, WORKERS.main)]);
@@ -171,8 +128,8 @@ describe('what the database refuses', () => {
       sql`select pm_grants.grant_record_access('attendance_event', ${eventId}::uuid, ${CONSULTANT}::uuid, 'copy')`,
     );
 
-    expect(refused).toBe('GR015');
-    expect(await readableBy(CONSULTANT, device.id)).toEqual([]);
+    expect(refused).toBe('GR018');
+    expect(await readable(CONSULTANT, device.id)).toEqual([]);
   });
 
   it.each([

@@ -22,7 +22,12 @@ import { inList, tenantIdColumn } from '../../platform/database/schema/common.js
 import { currentProjectId } from '../../platform/database/schema/current-scope.js';
 import { currentTenantId } from '../../platform/database/schema/current-tenant.js';
 import { grtPolicies } from '../../platform/grants/grt-table.js';
-import { ASSURANCE_LEVELS, UNVERIFIED_REASONS, VERIFICATION_STATES } from './vocabulary.js';
+import {
+  ASSURANCE_LEVELS,
+  NO_STAND_IN_REASONS,
+  UNVERIFIED_REASONS,
+  VERIFICATION_STATES,
+} from './vocabulary.js';
 
 const pmGrantDefiner = pgRole('pm_grant_definer').existing();
 
@@ -41,6 +46,9 @@ export const attendanceEvents = pgTable(
     deviceId: uuid('device_id').notNull(),
     deviceSeq: bigint('device_seq', { mode: 'number' }).notNull(),
     deviceOwnerOrgId: uuid('device_owner_org_id').notNull(),
+    /** The company acting for the device when the event was made; null when nobody did. */
+    actingOrgId: uuid('acting_org_id'),
+    noStandInReason: text('no_stand_in_reason'),
     workerRef: text('worker_ref').notNull(),
     /** Null, with holder and employer, when the reference is nobody on this project. */
     workerId: uuid('worker_id'),
@@ -67,7 +75,12 @@ export const attendanceEvents = pgTable(
         attendanceDevices.id,
       ],
     }).onDelete('restrict'),
-    index('attendance_event_time_idx').on(table.tenantId, table.projectId, table.deviceTime),
+    index('attendance_event_time_idx').on(
+      table.tenantId,
+      table.projectId,
+      table.deviceTime,
+      table.id,
+    ),
     check('attendance_event_direction_valid', inList(table.direction, ATTENDANCE_DIRECTIONS)),
     check('attendance_event_method_valid', inList(table.verificationMethod, VERIFICATION_METHODS)),
     check('attendance_event_assurance_valid', inList(table.assurance, ASSURANCE_LEVELS)),
@@ -76,6 +89,10 @@ export const attendanceEvents = pgTable(
     check(
       'attendance_event_reason_matches_state',
       sql`(${table.verification} = 'verified') = (${table.unverifiedReason} is null)`,
+    ),
+    check(
+      'attendance_event_stand_in_reason_valid',
+      inList(table.noStandInReason, NO_STAND_IN_REASONS),
     ),
     check(
       'attendance_event_person_together',

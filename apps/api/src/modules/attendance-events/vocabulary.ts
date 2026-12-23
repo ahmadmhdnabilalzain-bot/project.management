@@ -24,3 +24,14 @@ export const ASSURANCE_LEVELS = [
   'vendor_asserted',
 ] as const;
 export type Assurance = (typeof ASSURANCE_LEVELS)[number];
+
+/**
+ * Why nobody stands in for a device whose owner is record-only or has left: the event then goes to
+ * the holder of the worker alone, or is read by nobody.
+ */
+export const NO_STAND_IN_REASONS = [
+  'NO_MAIN_CONTRACTOR',
+  'SEVERAL_MAIN_CONTRACTORS',
+  'OTHER_MAIN_CONTRACTOR',
+] as const;
+export type NoStandInReason = (typeof NO_STAND_IN_REASONS)[number];

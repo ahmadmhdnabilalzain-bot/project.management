@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { vi } from 'vitest';
 import type { DeviceCaller } from '../../src/modules/attendance-devices/attendance-device.model.js';
+import type { EnrolDeviceRequest } from '../../src/modules/attendance-devices/attendance-device.contract.js';
 import { DrizzleAttendanceDeviceRepository } from '../../src/modules/attendance-devices/attendance-device.repository.js';
 import { AttendanceDeviceService } from '../../src/modules/attendance-devices/attendance-device.service.js';
 import { AttendanceIngestService } from '../../src/modules/attendance-devices/attendance-ingest.service.js';
@@ -53,7 +54,7 @@ let location: string;
 let counter = 0;
 const id = (): string => `00000000-0000-4000-8000-${String(++counter).padStart(12, '0')}`;
 
-async function company(
+export async function company(
   orgId: string,
   partyType: string,
   accessMode: 'user' | 'record_only' = 'user',
@@ -74,6 +75,7 @@ export async function onRoster(
   holder: string,
   employer: string,
   to: string | null,
+  status: 'planned' | 'active' | 'ended' = to === null ? 'active' : 'ended',
 ) {
   await fixture.adminExec(
     `insert into worker (id, tenant_id, owner_org_id, employer_org_id, full_name)
@@ -84,7 +86,7 @@ export async function onRoster(
     `insert into project_person (tenant_id, project_id, owner_org_id, employer_org_id, worker_id,
        trade_id, from_date, to_date, status)
      select $1, $2, $3, $4, $5, t.id, '2020-01-01', $6, $7 from trade t where t.tenant_id = $1 limit 1`,
-    [TENANT_A, PROJECT_A1, holder, employer, workerId, to, to === null ? 'active' : 'ended'],
+    [TENANT_A, PROJECT_A1, holder, employer, workerId, to, status],
   );
 }
 
@@ -134,7 +136,17 @@ export async function startAttendanceScene(): Promise<ProjectStructureFixture> {
   return fixture;
 }
 
-export async function activeDevice(caller = ENROLLER_CALLER, approver = APPROVER_CALLER) {
+/** The enroller and the approver of a device for another organisation than the main one. */
+export const callersOf = (orgId: string): [DeviceCaller, DeviceCaller] => [
+  { ...ENROLLER_CALLER, orgId },
+  { ...APPROVER_CALLER, orgId },
+];
+
+export async function activeDevice(
+  caller = ENROLLER_CALLER,
+  approver = APPROVER_CALLER,
+  overrides: Partial<EnrolDeviceRequest> = {},
+) {
   const enrolled = await devices.enrol(caller, PROJECT_A1, {
     clientId: id(),
     name: 'Gate turnstile',
@@ -142,6 +154,7 @@ export async function activeDevice(caller = ENROLLER_CALLER, approver = APPROVER
     locationId: location,
     mode: 'unattended',
     credentialClass: 'vendor_hmac',
+    ...overrides,
   });
   await devices.approve(approver, PROJECT_A1, enrolled.device.id, 1);
   return {
@@ -151,7 +164,20 @@ export async function activeDevice(caller = ENROLLER_CALLER, approver = APPROVER
   };
 }
 
-export function post(device: Awaited<ReturnType<typeof activeDevice>>, events: unknown[]) {
+type ScenarioDevice = Awaited<ReturnType<typeof activeDevice>>;
+
+/**
+ * Revokes a device that was activated by `activeDevice`, so that it posts to quarantine only. Not
+ * as lost or stolen, which retires its secret.
+ */
+export const revoke = (device: ScenarioDevice) =>
+  devices.revoke(APPROVER_CALLER, PROJECT_A1, device.id, 2, 'decommissioned');
+
+export function post(
+  device: ScenarioDevice,
+  events: unknown[],
+  route: 'ingest' | 'quarantine' = 'ingest',
+) {
   const body = { batchId: id(), sentAtDeviceTime: new Date().toISOString(), events };
   const timestamp = Math.floor(Date.now() / 1_000);
   const nonce = randomBytes(18).toString('base64url');
@@ -160,7 +186,7 @@ export function post(device: Awaited<ReturnType<typeof activeDevice>>, events: u
     signingString({ keyId: device.keyId, timestamp, nonce, body }),
   ).toString('base64url');
   return ingest.ingest({
-    route: 'ingest',
+    route,
     sourceAddress: '203.0.113.7',
     rawBody: Buffer.from(JSON.stringify(body), 'utf8'),
     headers: {
