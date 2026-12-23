@@ -30,7 +30,10 @@ export interface ApiClientOptions {
    * Told when an action needs a fresh sign-in. The session is not lost, so it is not told as one.
    * The call fails only once the returned promise settles.
    */
-  readonly onStepUpRequired?: (error: ApiError) => void | Promise<void>;
+  readonly onStepUpRequired?: (
+    error: ApiError,
+    call: Pick<CallOptions, 'keepsInput'>,
+  ) => void | Promise<void>;
   readonly fetchFn?: typeof fetch;
   readonly timeoutMs?: number;
   /** Creates the per-call timeout signal. Injected so tests control time. */
@@ -49,6 +52,8 @@ export interface CallOptions {
   readonly query?: Readonly<Record<string, string | undefined>>;
   /** Sent as JSON. */
   readonly body?: unknown;
+  /** The screen keeps what was typed across a sign-in, so the prompt need not warn of losing it. */
+  readonly keepsInput?: boolean;
   /** Asked by a timer, not by the person: it must not keep their session alive. */
   readonly isBackground?: boolean;
   /** The row version that was read, sent as `If-Match` (conventions section 5). */
@@ -119,7 +124,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
           durationMs: Math.round(performance.now() - startedAt),
           ...(apiError ? { code: apiError.code, status: apiError.status } : describeError(error)),
         });
-        if (apiError && needsStepUp) await options.onStepUpRequired?.(apiError);
+        if (apiError && needsStepUp) await options.onStepUpRequired?.(apiError, { keepsInput: callOptions.keepsInput === true });
         throw error;
       }
     },

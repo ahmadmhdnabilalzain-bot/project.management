@@ -145,7 +145,9 @@
     "CONTRACT_DATE_OUT_OF_RANGE": "A completion date must be between 2000 and 2100.",
     "CONTRACT_TERMINATED": "This contract is over.",
     "CONTRACT_VALUE_NOT_SHOWN": "The value of this contract is not shown to you or your company.",
-    "APPOINTMENT_HAS_FOREIGN_CONTRACT_ROLES": "This company still has a role on another employer's contract. Suspend it instead to close its access at once."
+    "APPOINTMENT_HAS_FOREIGN_CONTRACT_ROLES": "This company still has a role on another employer's contract. Suspend it instead to close its access at once.",
+    "SUBMITTAL_COPY_NOT_READY": "A file is still being prepared for review. Try again in a few minutes.",
+    "SUBMITTAL_COPY_REFUSED": "A file cannot be prepared for review. Replace it with another copy."
   },
   "copy": {
     "SOURCE_UNREADABLE": "The file is not a PDF that can be read. Export it again and upload it.",

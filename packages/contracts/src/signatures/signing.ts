@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
-import { defineRoute, type ResponseContract } from '../route-contract.js';
+import { defineRoute } from '../route-contract.js';
 import { decisionCommentSchema } from '../workflow/decision.js';
 import { WORKFLOW_DECISION_OUTCOMES } from '../workflow/vocabulary.js';
 import { sha256Schema } from './decision-signature.js';
@@ -66,7 +66,7 @@ export const signatureChallengeResponseSchema = z.object({
 });
 export type SignatureChallengeResponse = z.infer<typeof signatureChallengeResponseSchema>;
 
-const problemResponse = (description: string): ResponseContract => ({
+const problemResponse = (description: string) => ({
   description,
   schema: problemDetailsSchema,
   contentType: PROBLEM_CONTENT_TYPE,
