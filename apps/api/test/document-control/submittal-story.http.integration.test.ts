@@ -426,7 +426,23 @@ async function theDocumentsAreMadeAndReachTheContractor(id: string) {
   });
   // No claim of a signature, and nothing about going ahead with a returned record.
   expect(stamp?.indexHtml).toContain('Not an electronic signature');
+  expect(stamp?.indexHtml).not.toContain('Signed electronically');
   expect(stamp?.indexHtml).toContain('Work and ordering must not proceed.');
+  // The role of the reviewer's seat, and the date the record keeps, on both documents.
+  const sheetPage = renderer.requests.find((r) => r.bundle.template.id === 'review-sheet')?.bundle
+    .indexHtml;
+  const again = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'UTC' }).format(
+    new Date(`${back.resubmissionDueOn ?? ''}T00:00:00Z`),
+  );
+  for (const page of [stamp?.indexHtml, sheetPage]) {
+    expect(page).toContain('Resident engineer');
+    expect(page).not.toContain('Consultant reviewer');
+    expect(page).toContain('Send again by');
+    expect(page).toContain(again);
+  }
+  for (const label of ['Received for review', 'Review due', 'Answered']) {
+    expect(sheetPage).toContain(label);
+  }
 
   const ids = [sheet?.file?.attachmentId, stamped?.file?.attachmentId] as string[];
   const download = (who: Person, fileId: string) =>

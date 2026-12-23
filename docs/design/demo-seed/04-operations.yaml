@@ -290,16 +290,6 @@ meetings:
       - 'u-tomas'
       - 'u-anouk'
 actions:
-  - id: 'act-101'
-    code: 'ACT-LH-101'
-    title: 'Resolve ceiling height conflict at the L7 corridor (RFI-LH-029)'
-    title_ar: 'حل تعارض ارتفاع السقف في ممر الطابق 7 (RFI-LH-029)'
-    origin_meeting: 'mtg-014'
-    owner: 'u-anouk'
-    due_day: -1
-    priority: 'high'
-    status: 'open'
-    closed_day: null
   - id: 'act-102'
     code: 'ACT-LH-102'
     title: 'Complete the services in the L7 to L9 corridor ceiling voids and book the inspection'
@@ -321,16 +311,6 @@ actions:
     priority: 'medium'
     status: 'open'
     closed_day: null
-  - id: 'act-104'
-    code: 'ACT-LH-104'
-    title: 'Chase the late delivery of ELV conduit and trunking'
-    title_ar: 'متابعة تأخر توريد مواسير ومجاري التيار الخفيف'
-    origin_meeting: 'mtg-014'
-    owner: 'u-moussa'
-    due_day: 2
-    priority: 'high'
-    status: 'open'
-    closed_day: null
   - id: 'act-105'
     code: 'ACT-LH-105'
     title: 'Issue the revised facade programme'
@@ -339,8 +319,8 @@ actions:
     owner: 'u-omar'
     due_day: -3
     priority: 'medium'
-    status: 'closed'
-    closed_day: -3
+    status: 'open'
+    closed_day: null
   - id: 'act-106'
     code: 'ACT-LH-106'
     title: 'Chase the answer to RFI-LH-033'
@@ -501,26 +481,6 @@ actions:
     priority: 'medium'
     status: 'closed'
     closed_day: -12
-  - id: 'act-122'
-    code: 'ACT-LH-122'
-    title: 'Retag the north face scaffold'
-    title_ar: 'إعادة وسم سقالة الواجهة الشمالية'
-    origin_meeting: 'mtg-012'
-    owner: 'u-dina'
-    due_day: -14
-    priority: 'medium'
-    status: 'closed'
-    closed_day: -14
-  - id: 'act-123'
-    code: 'ACT-LH-123'
-    title: 'Check the facade embed tolerance on L3 to L6'
-    title_ar: 'فحص تفاوت تثبيت الواجهة من الطابق 3 إلى 6'
-    origin_meeting: 'mtg-012'
-    owner: 'u-dina'
-    due_day: -9
-    priority: 'high'
-    status: 'open'
-    closed_day: null
 inspections:
   - id: 'wir-201'
     number: 'WIR-LH-201'

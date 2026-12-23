@@ -30,9 +30,10 @@ def build(revision: str) -> tuple[Sheet, Info]:
     v.room((10000, 9050), "CORRIDOR", "C-01", 70.7, 2.2)
     v.spot_level((15600, 8950), "FFL +18.000")
     v.section_mark((27900, 19300), (27900, -1100), "B", "101", (1, 0))
-    for x in (3600, 35900):
-        v.tag((x, -900), "FT-A", "box", 1.7)
-        v.tag((x, b.DEPTH + 700), "FT-A", "box", 1.7)
+    for y in (-900, b.DEPTH + 700):
+        v.tag((b.BAYS[0] + 1900, y), "WL", "box", 1.7)
+        v.tag((b.BAYS[0] + 5400, y), "WB", "box", 1.7)
+    v.tag((15950, -900), "WS", "box", 1.7)
     v.line((24000, 9900), (24000, 9450), "A-ANNO-SYMB", 13)
     v.tag((24000, 9450), "W2", "hex", 1.6)
     sheet.paper.title((40, 258), 1, "TYPICAL FLOOR PLAN - LEVELS 2 TO 9 (L1 AND L10 ALIKE)", "1:75", 120)
@@ -124,6 +125,7 @@ def _schedules(sheet: Sheet) -> None:
         ("TAG", "WINDOW", "SIZE", "QTY", "GLAZING"),
         ("WL", "Living room", "2400 x 2100", "8", "Double glazed, low-e"),
         ("WB", "Bedroom", "1800 x 1500", "8", "Double glazed, low-e"),
+        ("WS", "Stair", "1500 x 2100", "2", "Obscured, low-e"),
     ], title="WINDOW SCHEDULE, PER FLOOR")
     c.table((450, 228), (20, 62, 30, 30), [
         ("UNIT", "TYPE", "NET m²", "BALCONY"),

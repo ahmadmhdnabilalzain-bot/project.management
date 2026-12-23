@@ -28,7 +28,7 @@ export interface RecordOfChat {
  * The submittals of the example data that the demo really enters into the register. Any other one
  * is named without a link, since a search would find nothing.
  */
-const ENTERED_SUBMITTALS = new Set(
+export const ENTERED_SUBMITTALS = new Set(
   ['002', '003', '005', '006', '007', '010', '011', '012', '013', '014', '015', '016'].map(
     (n) => `sub-${n}`,
   ),
@@ -85,6 +85,7 @@ export function recordOf(data: ChatData, reference: string): RecordOfChat | unde
           kind: 'meeting',
           number: row.number,
           title: row.title,
+          titleAr: row.title_ar,
           target: page(`communication/minutes/${row.id}`),
         }
       );
@@ -96,6 +97,7 @@ export function recordOf(data: ChatData, reference: string): RecordOfChat | unde
           kind: 'decision',
           number: row.ref,
           title: row.title,
+          titleAr: row.title_ar,
           target: page(`communication/decisions/${row.id}`),
         }
       );

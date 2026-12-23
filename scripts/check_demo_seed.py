@@ -2015,6 +2015,8 @@ def check_wave1_refs(doc: dict) -> list[Finding]:
     chat = _prov(doc, "provisional_chat")
     if chat:
         base = "$.provisional_chat"
+        # A card names its action by code: a row of the register, or one followed up from the minutes.
+        action_codes = {a["code"] for a in _items(doc, "actions")} | {a["code"] for a in doc.get("provisional_action_follow_up", [])}
         for i, c in enumerate(chat["channels"]):
             need(f"{base}.channels[{i}].started_by", c["started_by"], personas, "personas")
         for i, t in enumerate(chat["threads"]):
@@ -2024,14 +2026,14 @@ def check_wave1_refs(doc: dict) -> list[Finding]:
             for j, m in enumerate(t["messages"]):
                 need(f"{base}.threads[{i}].messages[{j}].author", m["author"], personas, "personas")
                 if "task" in m:
-                    need(f"{base}.threads[{i}].messages[{j}].task", m["task"], collections["actions"], "actions")
+                    need(f"{base}.threads[{i}].messages[{j}].task", m["task"], action_codes, "action codes")
         for i, c in enumerate(chat["channels"]):
             for j, member in enumerate(c["members"]):
                 need(f"{base}.channels[{i}].members[{j}]", member, personas, "personas")
             for j, m in enumerate(c["messages"]):
                 need(f"{base}.channels[{i}].messages[{j}].author", m["author"], personas, "personas")
                 if "task" in m:
-                    need(f"{base}.channels[{i}].messages[{j}].task", m["task"], collections["actions"], "actions")
+                    need(f"{base}.channels[{i}].messages[{j}].task", m["task"], action_codes, "action codes")
 
     quality = _prov(doc, "provisional_quality")
     for i, n in enumerate(quality.get("ncrs", [])):
@@ -3400,7 +3402,11 @@ def check_text_of_records(doc: dict) -> list[Finding]:
     """Floors exist, one project code is used, and no text a person reads speaks in seed day numbers."""
     out: list[Finding] = []
     floors = doc["project"]["floors"]
+    rfi_numbers = {r["number"] for r in doc.get("rfis", [])}
     for path, text in _walk_strings(doc):
+        # {due:RFI-...} is the due date of a request that exists, filled by the page that shows it.
+        for number in rfi_numbers:
+            text = text.replace("{due:" + number + "}", "")
         if any(int(n) > floors for n in FLOOR_RE.findall(text)):
             out.append(Finding("FLOORS", path, f"names a floor above L{floors}, the top floor of the building"))
         if DAY_TEXT_RE.search(text):
@@ -3801,6 +3807,16 @@ def check_safety(doc: dict) -> list[Finding]:
             need(start < 0, path, "a closed permit is of an earlier day")
         elif status == "requested":
             need(start >= 0, path, "a requested permit is not in the past")
+    # A working day's permits: three to seven in force at any hour, the dark ones lit.
+    today = []
+    for i, permit in enumerate(safety["permits"]):
+        if permit["status"] == "active" and permit["start_day"] == 0:
+            hours, minutes = permit["start_time"].split(":")
+            start = int(hours) * 60 + int(minutes)
+            today.append((start, start + permit["valid_hours"] * 60))
+            need(17 * 60 > start >= 6 * 60 or "ct-light" in permit["controls"], f"{base}.permits[{i}].controls", "work in the dark is lit")
+    thin = [m for m in range(0, 24 * 60, 15) if not 3 <= sum(a <= m < b for a, b in today) <= 7]
+    need(not thin, f"{base}.permits", "three to seven permits are in force at every hour of a day")
     for i, talk in enumerate(safety["toolbox_talks"]):
         path = f"{base}.toolbox_talks[{i}]"
         need(talk["day"] <= 0 and talk["attendees"] > 0 and talk["presenter"] in personas, path, "is past, attended and presented")

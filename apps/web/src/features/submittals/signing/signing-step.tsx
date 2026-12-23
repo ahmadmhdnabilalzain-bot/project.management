@@ -35,6 +35,8 @@ export interface SigningStepProps {
   readonly onBusy: (isBusy: boolean) => void;
   /** In the form the server stores, or undefined when none was written. */
   readonly comment: string | undefined;
+  /** The day by which it comes again, when the answer sends it back. */
+  readonly resubmissionDueOn: string | undefined;
   /** False while the decision is incomplete: the panel says why. */
   readonly onCheck: () => boolean;
   readonly mark: MarkDraft;
@@ -74,6 +76,9 @@ export function SigningStep(props: SigningStepProps) {
           intentCode: INTENTS[outcome],
           outcome,
           ...(comment === undefined ? {} : { comment }),
+          ...(props.resubmissionDueOn === undefined
+            ? {}
+            : { resubmissionDueOn: props.resubmissionDueOn }),
         },
       },
       {
@@ -104,6 +109,7 @@ export function SigningStep(props: SigningStepProps) {
       body = {
         outcome: decided,
         ...(given.comment === null ? {} : { comment: given.comment }),
+        ...(given.resubmissionDueOn === null ? {} : { resubmissionDueOn: given.resubmissionDueOn }),
         signature: {
           challengeId: given.challengeId,
           localeShown: i18n.resolvedLanguage === 'ar' ? 'ar' : 'en',

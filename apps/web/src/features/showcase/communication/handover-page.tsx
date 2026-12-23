@@ -1,6 +1,9 @@
 /** How ready the building is to be handed over, what blocks it, and every item of the closeout. */
 import { Card } from '../../../components/ui/card';
 import { withNamespace } from '../../../i18n/lazy-namespace';
+import { COMPLETION } from '../authority/readiness-page';
+import { requiredFor } from '../authority/rules';
+import { useAuthority } from '../authority/use-authority';
 import type { PageProps } from '../define-area';
 import { Figures, Register, ShowcaseHeader, StatusPill } from '../ui';
 import { useViewer } from '../viewer';
@@ -30,10 +33,16 @@ function Page(_props: PageProps) {
   const { t, day, company, pick, format } = useWords();
   const viewer = useViewer();
   const handover = useHandover();
-  const { provisional_commissioning: commissioning, provisional_authority_missing: missing } =
-    useOwn();
+  const { provisional_commissioning: commissioning } = useOwn();
+  // What the completion certificate needs is the authority register's list, counted here as there.
+  const { approvals, title } = useAuthority();
+  const needed = [
+    ...requiredFor(COMPLETION, approvals),
+    ...approvals.filter((each) => each.id === COMPLETION),
+  ];
+  const missing = needed.filter((each) => each.status !== 'obtained');
   const meter = handover.expected_meter;
-  const { quality, authority } = handover.meter_inputs;
+  const { quality } = handover.meter_inputs;
   const items = viewer ? handover.items.filter((i) => seesCloseout(viewer, i)) : [];
   const categories = [...new Set(items.map((i) => i.category))];
   const ofTotal = (met: number, total: number) =>
@@ -64,10 +73,10 @@ function Page(_props: PageProps) {
       <Card title={t('whatBlocks')}>
         <ul className="list-disc ps-5">
           <li>
-            {`${t('authorityItems')}: ${ofTotal(authority.met, authority.counted)}. ${t('stillMissing')}:`}
+            {`${t('authorityItems')}: ${ofTotal(needed.length - missing.length, needed.length)}. ${t('stillMissing')}:`}
             <ul className="list-[circle] ps-5">
               {missing.map((m) => (
-                <li key={m.name}>{pick(m.name, m.name_ar)}</li>
+                <li key={m.id}>{title(m)}</li>
               ))}
             </ul>
           </li>

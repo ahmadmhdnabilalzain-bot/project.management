@@ -32,10 +32,15 @@ def elevation(revision: str):
             for x, width, split, head in ((x0 + 700, 2400, 1200, 3000), (x0 + 4500, 1800, 900, 2400)):
                 v.rect(x, z + 900, x + width, z + head, "A-GLAZ")
                 v.line((x + split, z + 900), (x + split, z + head), "A-GLAZ", 13)
+                v.rect(x - 60, z + 820, x + width + 60, z + 900, "A-DETL")  # stone sill
         for x in (15200, 22800):
-            v.rect(x, z + 250, x + 1500, z + 3000, "A-GLAZ")
+            v.rect(x, z + 900, x + 1500, z + 3000, "A-GLAZ")
+            v.rect(x - 60, z + 820, x + 1560, z + 900, "A-DETL")
     for x in (14400, 17300, 22200, 25100):
         v.line((x, 0), (x, PARAPET), "A-DETL")
+    for x0, x1 in ((0, 500), (6700, 7700), (13900, 17500), (22000, 25600), (31800, 32800), (39000, b.WIDTH)):
+        for z in range(600, 3000, 600):  # coursing of the stone piers
+            v.line((x0, z), (x1, z), "A-DETL-THIN")
     for x0 in b.BAYS:
         v.rect(x0 + 500, 100, x0 + 6700, 3000, "A-GLAZ")
         for k in range(1, 5):
@@ -53,16 +58,19 @@ def elevation(revision: str):
         v.level((b.WIDTH + 800, z), f"{z / 1000:+.3f}", name, 2.0)
     v.dims([0, PARAPET], -2600, "y", -1200)
     v.dims([0, b.WIDTH], -3000, "x", -200)
+    v.tag((b.BAYS[0] + 1300, 10 * FLOOR + 1700), "WL", "box", 1.6)
+    v.tag((b.BAYS[0] + 4900, 10 * FLOOR + 1700), "WB", "box", 1.6)
+    v.tag((15950, 10 * FLOOR + 1700), "WS", "box", 1.6)
     for n, (at, text) in enumerate((((3000, TOP + 600), "1"), ((2000, 25000), "2"), ((19750, 27000), "3"), ((3000, 1500), "4"))):
         v.tag(at, text, "circle", 1.8)
     sheet.paper.title((60, 70), 1, "SOUTH ELEVATION (GRID A)", "1:100", 170)
     c = sheet.paper
     c.table((522, 560), (14, 122), [
         ("No.", "FINISH"),
-        ("1", "Parapet: aluminium composite panel, A2 core, champagne"),
-        ("2", "Curtain wall units FT-A and FT-B, see ARC-LH-401"),
-        ("3", "Core: rainscreen ceramic panel, warm grey"),
-        ("4", "Podium: full height shopfront, clear low-e glass"),
+        ("1", "Parapet: painted render, aluminium coping"),
+        ("2", "Windows WL, WB and WS: aluminium, see ARC-LH-401"),
+        ("3", "Walls: painted render on blockwork, warm white"),
+        ("4", "Ground floor: limestone cladding, glazed bays"),
     ], row_h=8, size=2.2, title="EXTERNAL FINISHES")
     c.table((522, 490), (50, 86), [
         ("BUILDING DATA", ""),
@@ -101,8 +109,8 @@ def section(revision: str):
     for x0, x1 in ((-100, 100), (d - 100, d + 100)):
         v.rect(x0, -4000, x1, -300, "S-CONC")
         for name, z in FLOORS:
-            v.rect(x0, z - 100, x1, z + 250, "A-WALL")
-            v.line(((x0 + x1) / 2, z + 250), ((x0 + x1) / 2, z + 3000), "A-GLAZ", 35)
+            v.rect(x0, z - 100, x1, z + 900, "A-WALL")
+            v.line(((x0 + x1) / 2, z + 900), ((x0 + x1) / 2, z + 3000), "A-GLAZ", 35)
             v.rect(x0, z + 3000, x1, z + 3280, "A-WALL")
         v.line(((x0 + x1) / 2, 0), ((x0 + x1) / 2, 3280), "A-GLAZ", 35)
         v.rect(x0, TOP, x1, PARAPET, "A-WALL")
@@ -152,7 +160,7 @@ def section(revision: str):
     head = Head("ARC-SE-202", ("BUILDING SECTION",), CONSULTANT, "ARCHITECTURE", "1:100 / 1:10", "18 MAY 2026", (
         "Structure to the structural engineer's drawings.",
         "Levels are finished floor levels unless noted.",
-        "Fire stop at every slab edge, 120 minutes.",
+        "External walls rendered blockwork, windows ARC-LH-401.",
         "Waterproofing of the basement continuous under the raft.",
     ), ("ARC-EL-201  South elevation", "STR-FD-101  Foundation plan", "STR-ST-402  Staircase"))
     return finish(sheet, head, revision)
@@ -249,15 +257,18 @@ def doors_windows(revision: str):
     sheet.paper.title((40, 390), 1, "DOOR ELEVATIONS", "1:25", 110)
     w = sheet.view(50, (25, 240, 330, 130), (5200, 1400))
     x = 0
-    for mark, width, height, split in (("FT-A", 2400, 3600, 1200), ("FT-B", 1800, 3600, 900), ("FT-C", 1500, 3600, 0)):
-        w.rect(x, 0, x + width, height, "A-GLAZ", 50)
-        w.rect(x + 60, 60, x + width - 60, height - 60, "A-GLAZ", 13)
+    for mark, width, height, split in (("WL", 2400, 2100, 1200), ("WB", 1800, 1500, 900), ("WS", 1500, 2100, 0)):
+        w.rect(x, 900, x + width, 900 + height, "A-GLAZ", 50)
+        w.rect(x + 60, 960, x + width - 60, 840 + height, "A-GLAZ", 13)
+        w.rect(x - 50, 840, x + width + 50, 900, "A-WALL", 35)
+        w.line((x - 300, 0), (x + width + 300, 0), "A-WALL", 70)
         if split:
-            w.line((x + split, 0), (x + split, height), "A-GLAZ", 35)
+            w.line((x + split, 900), (x + split, 900 + height), "A-GLAZ", 35)
+        w.dims([0, 900, 900 + height], x - 300, "y", x)
         w.dims([x, x + width], -300, "x", 0)
         w.text((x + width / 2, -900), mark, 2.8, "MC", bold=True)
         x += width + 1200
-    sheet.paper.title((40, 232), 2, "WINDOW AND FACADE UNIT TYPES", "1:50", 130)
+    sheet.paper.title((40, 232), 2, "WINDOW TYPES, SILL 900 ABOVE FLOOR", "1:50", 130)
     c = sheet.paper
     rows = [("MARK", "WIDTH", "HEIGHT", "LOCATION", "LEAF", "FIRE", "IRONMONGERY", "PER FLOOR", "L1-L10")]
     total = 0
@@ -266,11 +277,11 @@ def doors_windows(revision: str):
         total += count
     rows.append(("TOTAL", "", "", "", "", "", "", str(total), str(total * 10)))
     c.table((30, 188), (18, 16, 16, 46, 50, 18, 56, 24, 18), rows, row_h=7, size=2.1, title="DOOR SCHEDULE - TYPICAL FLOOR")
-    c.table((410, 355), (16, 20, 20, 70, 24, 18), [
-        ("MARK", "WIDTH", "HEIGHT", "GLASS AND FRAME", "PER FLOOR", "L1-L10"),
-        ("FT-A", "2400", "3600", "6 + 16 argon + 6, top hung vent, vision 2100", "8", "80"),
-        ("FT-B", "1800", "3600", "6 + 16 argon + 6, fixed, vision 1500", "8", "80"),
-        ("FT-C", "1500", "3600", "Obscured, fixed", "2", "20"),
+    c.table((410, 355), (15, 17, 17, 14, 64, 23, 18), [
+        ("MARK", "WIDTH", "HEIGHT", "SILL", "GLASS AND FRAME", "PER FLOOR", "L1-L10"),
+        ("WL", "2400", "2100", "900", "6 + 16 argon + 6, top hung vent", "8", "80"),
+        ("WB", "1800", "1500", "900", "6 + 16 argon + 6, top hung vent", "8", "80"),
+        ("WS", "1500", "2100", "900", "Obscured, fixed", "2", "20"),
     ], row_h=7, size=2.1, title="WINDOW SCHEDULE")
     legend(c, 460, 290, (("A-DOOR", "Door leaf"), ("A-DOOR-SWING", "Hinge side (point of the V)"), ("A-GLAZ", "Glazing")))
     head = Head("ARC-SC-601", ("DOOR AND WINDOW", "SCHEDULE"), CONSULTANT, "ARCHITECTURE", "1:25 / 1:50", "22 JUN 2026", (

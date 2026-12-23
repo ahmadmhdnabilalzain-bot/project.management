@@ -54,7 +54,13 @@ provisional_safety:
     - id: 'hz-fume'
       name: 'Fumes'
       name_ar: 'الأبخرة'
+    - id: 'hz-dark'
+      name: 'Poor light at night'
+      name_ar: 'ضعف الإنارة ليلاً'
   controls:
+    - id: 'ct-light'
+      name: 'Task lighting on the work area and the access to it'
+      name_ar: 'إنارة كافية لمنطقة العمل والطريق إليها'
     - id: 'ct-fire'
       name: 'Extinguisher and fire blanket at the point of work'
       name_ar: 'طفاية وبطانية حريق عند موقع العمل'
@@ -908,11 +914,13 @@ provisional_safety:
       issued_by: 'contractor_safety_officer'
       status: 'active'
       start_day: 0
-      start_time: '07:00'
+      start_time: '00:00'
       valid_hours: 24
       hazards:
+        - 'hz-dark'
         - 'hz-shock'
       controls:
+        - 'ct-light'
         - 'ct-loto'
         - 'ct-prove'
         - 'ct-ppe'
@@ -992,8 +1000,8 @@ provisional_safety:
     - id: 'ptw-028'
       ref: 'PTW-LH-WH-0008'
       type: 'work_at_height'
-      title: 'Parapet shuttering'
-      title_ar: 'قوالب الدروة'
+      title: 'Parapet shuttering, evening shift'
+      title_ar: 'تركيب شدة الحاجز العلوي، الوردية المسائية'
       floor: 'Roof'
       zone: 'Parapet'
       zone_ar: 'الدروة'
@@ -1002,13 +1010,15 @@ provisional_safety:
       issued_by: 'contractor_safety_officer'
       status: 'active'
       start_day: 0
-      start_time: '07:00'
-      valid_hours: 11
+      start_time: '17:00'
+      valid_hours: 5
       hazards:
+        - 'hz-dark'
         - 'hz-fall'
         - 'hz-drop'
         - 'hz-wind'
       controls:
+        - 'ct-light'
         - 'ct-harness'
         - 'ct-rail'
         - 'ct-barrier'
@@ -1249,6 +1259,171 @@ provisional_safety:
           count: 1
         - role: 'signaller'
           trade: 'rigger'
+          count: 1
+      note: null
+      note_ar: null
+    - id: 'ptw-036'
+      ref: 'PTW-LH-LF-0008'
+      type: 'lifting'
+      title: 'Early shift delivery lifts to the roof'
+      title_ar: 'رفع التوريدات إلى السطح، وردية الفجر'
+      floor: 'Roof'
+      zone: 'East loading bay'
+      zone_ar: 'منطقة التحميل الشرقية'
+      company: 'gc-ironbark'
+      requested_by: 'u-dina'
+      issued_by: 'contractor_safety_officer'
+      status: 'active'
+      start_day: 0
+      start_time: '00:00'
+      valid_hours: 7
+      hazards:
+        - 'hz-dark'
+        - 'hz-load'
+        - 'hz-plant'
+      controls:
+        - 'ct-light'
+        - 'ct-plan'
+        - 'ct-signal'
+        - 'ct-barrier'
+      team:
+        - role: 'crane_operator'
+          trade: 'plant'
+          count: 1
+        - role: 'team'
+          trade: 'general'
+          count: 3
+      note: null
+      note_ar: null
+    - id: 'ptw-037'
+      ref: 'PTW-LH-WH-0010'
+      type: 'work_at_height'
+      title: 'Roof plinth pour, early shift, by crane and skip'
+      title_ar: 'صب قواعد السطح، وردية الفجر، بالرافعة والقادوس'
+      floor: 'Roof'
+      zone: 'Roof plant plinths'
+      zone_ar: 'قواعد معدات السطح'
+      company: 'gc-ironbark'
+      requested_by: 'u-dina'
+      issued_by: 'contractor_safety_officer'
+      status: 'active'
+      start_day: 0
+      start_time: '00:00'
+      valid_hours: 7
+      hazards:
+        - 'hz-dark'
+        - 'hz-fall'
+        - 'hz-drop'
+      controls:
+        - 'ct-light'
+        - 'ct-rail'
+        - 'ct-harness'
+        - 'ct-barrier'
+      team:
+        - role: 'team'
+          trade: 'civil'
+          count: 6
+        - role: 'standby'
+          trade: 'general'
+          count: 1
+      note: null
+      note_ar: null
+    - id: 'ptw-038'
+      ref: 'PTW-LH-HW-0009'
+      type: 'hot_works'
+      title: 'Welding of roof handrail posts, evening shift'
+      title_ar: 'لحام قوائم درابزين السطح، الوردية المسائية'
+      floor: 'Roof'
+      zone: 'West edge'
+      zone_ar: 'الحافة الغربية'
+      company: 'gc-ironbark'
+      requested_by: 'u-dina'
+      issued_by: 'contractor_safety_officer'
+      status: 'active'
+      start_day: 0
+      start_time: '17:00'
+      valid_hours: 5
+      hazards:
+        - 'hz-dark'
+        - 'hz-fire'
+        - 'hz-fume'
+      controls:
+        - 'ct-light'
+        - 'ct-fire'
+        - 'ct-watch'
+        - 'ct-clear'
+      team:
+        - role: 'team'
+          trade: 'welder'
+          count: 2
+        - role: 'fire_watch'
+          trade: 'general'
+          count: 1
+      note: null
+      note_ar: null
+    - id: 'ptw-039'
+      ref: 'PTW-LH-LF-0009'
+      type: 'lifting'
+      title: 'Night delivery lifts to the roof'
+      title_ar: 'رفع التوريدات الليلية إلى السطح'
+      floor: 'Roof'
+      zone: 'East loading bay'
+      zone_ar: 'منطقة التحميل الشرقية'
+      company: 'gc-ironbark'
+      requested_by: 'u-dina'
+      issued_by: 'contractor_safety_officer'
+      status: 'active'
+      start_day: 0
+      start_time: '22:00'
+      valid_hours: 8
+      hazards:
+        - 'hz-dark'
+        - 'hz-load'
+        - 'hz-plant'
+      controls:
+        - 'ct-light'
+        - 'ct-plan'
+        - 'ct-signal'
+        - 'ct-barrier'
+      team:
+        - role: 'crane_operator'
+          trade: 'plant'
+          count: 1
+        - role: 'team'
+          trade: 'general'
+          count: 3
+      note: null
+      note_ar: null
+    - id: 'ptw-040'
+      ref: 'PTW-LH-WH-0011'
+      type: 'work_at_height'
+      title: 'Roof plinth pour, night shift, by crane and skip'
+      title_ar: 'صب قواعد السطح، الوردية الليلية، بالرافعة والقادوس'
+      floor: 'Roof'
+      zone: 'Roof plant plinths'
+      zone_ar: 'قواعد معدات السطح'
+      company: 'gc-ironbark'
+      requested_by: 'u-dina'
+      issued_by: 'contractor_safety_officer'
+      status: 'active'
+      start_day: 0
+      start_time: '22:00'
+      valid_hours: 8
+      hazards:
+        - 'hz-dark'
+        - 'hz-fall'
+        - 'hz-drop'
+      controls:
+        - 'ct-light'
+        - 'ct-rail'
+        - 'ct-harness'
+        - 'ct-barrier'
+      team:
+        - role: 'team'
+          trade: 'civil'
+          count: 6
+        - role: 'standby'
+          trade: 'general'
           count: 1
       note: null
       note_ar: null

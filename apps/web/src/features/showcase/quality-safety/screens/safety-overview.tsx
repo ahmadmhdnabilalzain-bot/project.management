@@ -1,7 +1,7 @@
 import { Card } from '../../../../components/ui/card';
 import { Figures, RecordLink, ShowcaseHeader } from '../../ui';
 import { useNames, useSafety } from '../data';
-import { daysWithoutLostTime, inSeason, permitClock, permitsToday } from '../model';
+import { daysWithoutLostTime, inSeason, permitClock, permitsInForce, permitsOfDay } from '../model';
 import { Pill, Section, useSiteMinute, useWords } from '../shared';
 import { uaeToday } from '../../seed';
 import { TodayPermits } from './permits';
@@ -11,10 +11,8 @@ export function SafetyOverviewScreen() {
   const names = useNames();
   const { records, permits, observations, incidents, toolbox_talks: talks } = useSafety();
   const { word, text, date, number } = words;
-  const today = permitsToday(permits);
+  const today = permitsOfDay(permits, uaeToday());
   const minute = useSiteMinute();
-  // Only a permit whose hours are running now counts as in force.
-  const running = today.filter((each) => permitClock(each, minute).state === 'running');
   // A suspension is news only until the permit's hours are over.
   const suspended = today.filter(
     (each) => each.status === 'suspended' && permitClock(each, minute).state !== 'ended',
@@ -45,7 +43,7 @@ export function SafetyOverviewScreen() {
           },
           {
             label: word('safety.permitsToday'),
-            value: number(running.filter((each) => each.status === 'active').length),
+            value: number(permitsInForce(permits, uaeToday(), minute).length),
             ...(suspended > 0 && {
               unit: word('safety.suspendedNote', { count: suspended, number: number(suspended) }),
             }),

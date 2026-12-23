@@ -140,14 +140,7 @@
       },
       "minItems": 1
     },
-    "provisional_authority_missing": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "required": ["name", "name_ar"]
-      },
-      "minItems": 1
-    },
+
     "provisional_systems": {
       "type": "array",
       "items": {
@@ -4224,7 +4217,7 @@
                       "minItems": 1
                     },
                     "task": {
-                      "$ref": "#/$defs/id"
+                      "$ref": "#/$defs/text"
                     }
                   },
                   "required": ["id", "author", "sent_day", "at", "body"],
@@ -4316,7 +4309,7 @@
                       "minItems": 1
                     },
                     "task": {
-                      "$ref": "#/$defs/id"
+                      "$ref": "#/$defs/text"
                     }
                   },
                   "required": ["id", "author", "sent_day", "at", "body"],

@@ -165,7 +165,7 @@
     "title": "Safety overview",
     "description": "Permits to work, talks, observations and incidents on the site.",
     "daysWithout": "Days without a lost-time injury",
-    "permitsToday": "Permits in force today",
+    "permitsToday": "Permits in force now",
     "openObservations": "Open observations",
     "talksWeek": "Toolbox talk attendances, last 7 days",
     "today": "Permits of today",
@@ -209,7 +209,9 @@
     },
     "endedAt": "Ended {{time}}",
     "from": "from {{time}}",
-    "safetyOfficer": "Safety officer of {{company}}"
+    "safetyOfficer": "Safety officer of {{company}}",
+    "leftMinutes": "{{minutes}} min left",
+    "dayOff": "The site is closed today: no permit is in force."
   },
   "talk": {
     "title": "Toolbox talks"

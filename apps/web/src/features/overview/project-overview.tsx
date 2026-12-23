@@ -1,4 +1,5 @@
 import type { ProjectDetail } from '@pm/contracts';
+import { ShowcaseMyTasks } from 'virtual:showcase';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ErrorState, Skeleton } from '../../components/ui';
@@ -276,6 +277,7 @@ export function ProjectOverview({
         )}
       </Hero>
       <Figures label={t('figures')} figures={tiles} exhibits={EXHIBITS[side]} />
+      <ShowcaseMyTasks />
       {failed.map((query) => (
         <ErrorState
           key={query.errorUpdatedAt}
