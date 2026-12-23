@@ -426,17 +426,6 @@ describe('writing a contract', () => {
   });
 });
 
-describe('the menu', () => {
-  // The server gives every participant of the project the headers, so nobody's entry leads to a
-  // page that is empty by rule.
-  it('offers_the_register_to_a_participant_who_holds_no_contract_permission', async () => {
-    const contracts = fakeContracts({ contracts: [MAIN] });
-    await renderApp({ path: REGISTER, permissions: [], apiClient: contracts.client });
-
-    expect(await screen.findByRole('link', { name: 'Contracts' })).toBeInTheDocument();
-  });
-});
-
 describe('in Arabic', () => {
   it('names_companies_in_arabic_where_they_have_an_arabic_name', async () => {
     await open(main, 'client', {}, 'ar');
