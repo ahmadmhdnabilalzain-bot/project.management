@@ -128,17 +128,17 @@ provisional_chat:
           author: 'u-anouk'
           sent_day: -1
           at: '11:42'
-          body: 'One point before the stamp: please check the door swing of the accessible cubicle against the clear turning space.'
+          body: 'Which tile size is the setting-out on this sheet based on? The sample at the site office is 600 by 600.'
         - id: 'msg-015'
           author: 'u-dina'
           sent_day: -1
           at: '14:18'
-          body: 'Checked. You are right, the swing enters the turning circle. We can reverse the door without moving the partition.'
+          body: '600 by 600, as the sample. The supplier can hold one batch for all the core toilets.'
         - id: 'msg-016'
           author: 'u-anouk'
           sent_day: 0
           at: '09:05'
-          body: 'Good. It will go back with that comment today.'
+          body: 'Good. Please send the batch certificate when you have it.'
     - id: 'thr-004'
       kind: 'record_thread'
       scope: 'shared'
@@ -301,14 +301,14 @@ provisional_chat:
           author: 'u-anouk'
           sent_day: -20
           at: '12:00'
-          body: 'The door hardware is approved technically. The finish is for the client to choose: satin stainless or matt black. Both samples are at the site office.'
+          body: 'The door hardware is approved technically. The finish is for the client to choose: brushed stainless steel, matt black or satin brass. Samples of all three are at the site office.'
           attachments:
             - 'Door hardware finish options.pdf'
         - id: 'msg-036'
           author: 'u-nadia'
           sent_day: -17
           at: '15:22'
-          body: 'We will view both on Thursday with the project director.'
+          body: 'We will view all three on Thursday with the project director.'
         - id: 'msg-037'
           author: 'u-faris'
           sent_day: -5
@@ -528,8 +528,8 @@ provisional_chat:
       kind: 'record_thread'
       scope: 'shared'
       record: 'permits:prm-003'
-      title: 'Civil defence NOC: conditions still open'
-      title_ar: 'شهادة عدم ممانعة الدفاع المدني: شروط لم تغلق'
+      title: 'Civil defence NOC: still pending'
+      title_ar: 'شهادة عدم ممانعة الدفاع المدني: لم تصدر بعد'
       members:
         - 'u-yusuf'
         - 'u-nadia'
@@ -540,7 +540,7 @@ provisional_chat:
           author: 'u-yusuf'
           sent_day: -11
           at: '10:25'
-          body: 'The NOC is on file. Two of its conditions close only at inspection: the panel location on L1 and the riser fire stopping.'
+          body: 'The NOC is still pending. Two conditions have to be met first: the panel location on L1 and the riser fire stopping.'
         - id: 'msg-065'
           author: 'u-mei'
           sent_day: -11

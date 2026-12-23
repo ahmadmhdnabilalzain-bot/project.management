@@ -23,6 +23,16 @@ export interface RecordOfChat {
   readonly target: Target | undefined;
 }
 
+/**
+ * The submittals of the example data that the demo really enters into the register. Any other one
+ * is named without a link, since a search would find nothing.
+ */
+const ENTERED_SUBMITTALS = new Set(
+  ['002', '003', '005', '006', '007', '010', '011', '012', '013', '014', '015', '016'].map(
+    (n) => `sub-${n}`,
+  ),
+);
+
 const page = (ref: string): Target => ({ screen: 'showcase', ref });
 
 export function recordOf(data: ChatData, reference: string): RecordOfChat | undefined {
@@ -38,7 +48,9 @@ export function recordOf(data: ChatData, reference: string): RecordOfChat | unde
           kind: 'submittal',
           number: row.number,
           title: row.title,
-          target: { screen: 'submittals', search: row.title },
+          target: ENTERED_SUBMITTALS.has(row.id)
+            ? { screen: 'submittals', search: row.title }
+            : undefined,
         }
       );
     }
@@ -95,15 +107,9 @@ export function recordOf(data: ChatData, reference: string): RecordOfChat | unde
       return row && { kind: 'blocker', number: undefined, title: row.title, target: undefined };
     }
     case 'permits': {
+      // The authority register holds approvals, not these permits: there is nothing to link to.
       const row = byId(data.money.permits);
-      return (
-        row && {
-          kind: 'permit',
-          number: row.number,
-          title: row.title,
-          target: page('authority/register'),
-        }
-      );
+      return row && { kind: 'permit', number: row.number, title: row.title, target: undefined };
     }
     case 'payments': {
       const row = byId(data.money.payments);
