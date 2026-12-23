@@ -1,0 +1,121 @@
+{
+  "title": "Materials",
+  "preview": "Preview",
+  "views": {
+    "label": "Materials views",
+    "samples": "Samples",
+    "register": "Register",
+    "deliveries": "Deliveries",
+    "stock": "Stock",
+    "longlead": "Long lead"
+  },
+  "category": {
+    "floors": "Floors",
+    "walls_ceilings": "Walls and ceilings",
+    "structure": "Structure",
+    "facade_roof": "Façade and roof",
+    "services": "Building services",
+    "fire": "Fire protection"
+  },
+  "status": {
+    "approved": "Approved",
+    "approved_with_comments": "Approved with comments",
+    "in_review": "In review",
+    "rejected": "Rejected",
+    "superseded": "Replaced"
+  },
+  "inspection": {
+    "accepted": "Accepted",
+    "accepted_with_remarks": "Accepted with remarks",
+    "refused_partial": "Partly refused",
+    "refused": "Refused",
+    "pending": "Waiting for inspection",
+    "expected": "Expected",
+    "late": "Late"
+  },
+  "stage": {
+    "ordered": "Ordered",
+    "factory_test": "Factory test",
+    "shipped": "Shipped",
+    "due_on_site": "Due on site"
+  },
+  "filter": {
+    "search": "Search",
+    "category": "Category",
+    "status": "Status",
+    "all": "All",
+    "clear": "Clear filters",
+    "none": "Nothing matches these filters"
+  },
+  "count_one": "{{count}} item",
+  "count_other": "{{count}} items",
+  "field": {
+    "ref": "Number",
+    "material": "Material",
+    "maker": "Maker",
+    "model": "Model",
+    "spec": "Specification section",
+    "used": "Where it is used",
+    "supplier": "Supplier",
+    "responsible": "Submitted by",
+    "reviewer": "Reviewed by",
+    "submittal": "Submittal",
+    "round": "revision {{round}}",
+    "submitted": "Submitted",
+    "decided": "Decided",
+    "decidedBy": "Decided by",
+    "note": "Comment",
+    "status": "Status",
+    "noteNo": "Delivery note",
+    "due": "Due",
+    "received": "Received",
+    "ordered": "Ordered",
+    "delivered": "Delivered",
+    "refused": "Refused",
+    "inspection": "Inspection",
+    "place": "Stored at",
+    "buyer": "Bought by",
+    "price": "Unit price (AED)",
+    "onHand": "On hand",
+    "minimum": "Minimum",
+    "cover": "Lasts",
+    "holder": "Held by",
+    "item": "Item",
+    "quantity": "Quantity",
+    "needed": "Needed on site",
+    "delay": "Delay"
+  },
+  "sample": {
+    "back": "All samples",
+    "properties": "Properties",
+    "certificates": "Test certificates",
+    "noCertificates": "No certificate is attached.",
+    "checks": "Approved and installed",
+    "approved": "Approved sample",
+    "installed": "Installed on site",
+    "matches": "Matches the sample",
+    "differs": "Differs from the sample",
+    "checkedBy": "Checked by {{name}} on {{date}}",
+    "noChecks": "Not yet checked on site.",
+    "deliveries": "Deliveries",
+    "noDeliveries": "No delivery yet.",
+    "replacedBy": "Replaced by {{name}}",
+    "passed": "Passed",
+    "lab": "Laboratory"
+  },
+  "stock": {
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "soon": "Runs out within two weeks",
+    "below": "Below minimum",
+    "ok": "In stock",
+    "noUse": "Not in use"
+  },
+  "longlead": {
+    "onTime": "In time",
+    "late_one": "{{count}} day late",
+    "late_other": "{{count}} days late",
+    "done": "done",
+    "planned": "planned"
+  }
+}

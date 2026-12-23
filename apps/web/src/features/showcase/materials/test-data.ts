@@ -1,0 +1,110 @@
+/** A few records that exercise every screen. */
+import type { AreaContext } from './context';
+import type { Material } from './model';
+
+const material = (id: string, name: string, status: Material['status']): Material => ({
+  id,
+  ref: `MAT-LH-${id}`,
+  name,
+  name_ar: name,
+  category: 'floors',
+  picture: 'porcelain-grey',
+  maker: 'Dunmore Ceramics',
+  model: 'DC-1',
+  spec_section: '09 30 13',
+  spec_title: 'Ceramic tiling',
+  used_in: 'Level 1',
+  supplier_company: 'sup-coral-boards',
+  responsible_company: 'gc-ironbark',
+  reviewer_company: 'lead-alder-finch',
+  status,
+  replaced_by: null,
+  submittal_no: `SUB-LH-MAS-${id}`,
+  round: 0,
+  submitted_day: -20,
+  decided_day: status === 'in_review' ? null : -10,
+  decided_by: status === 'in_review' ? null : 'u-anouk',
+  decision_note: null,
+  published: status === 'approved',
+  properties: [{ label: 'Size', value: '600 x 600' }],
+  certificates: [
+    {
+      title: 'Slip test',
+      number: '999-TC-1',
+      issued_day: -12,
+      lab_company: 'lab',
+      result: 'passed',
+    },
+  ],
+});
+
+export const area: Omit<AreaContext, 'viewer'> = {
+  today: new Date('2026-12-23T08:00:00Z'),
+  nameOf: (id) => id,
+  data: {
+    materials: [
+      material('001', 'Grey floor tile', 'approved'),
+      material('002', 'Feature panel', 'in_review'),
+    ],
+    checks: [
+      {
+        id: 'c1',
+        material: '001',
+        number: 'MCK-LH-0001',
+        location: 'Level 2',
+        checked_by: 'u-nadia',
+        checked_day: -1,
+        result: 'differs',
+        note: 'Seen on {date:-1}.',
+        installed_picture: 'porcelain-beige',
+      },
+    ],
+    deliveries: [
+      {
+        id: 'd1',
+        material: '001',
+        delivery_note_no: '999-DN-1',
+        supplier_company: 'sup-coral-boards',
+        buyer_company: 'gc-ironbark',
+        due_day: -5,
+        received_day: -5,
+        unit: 'm2',
+        ordered_qty: 900,
+        delivered_qty: 900,
+        refused_qty: 0,
+        inspection: 'accepted',
+        inspection_no: 'MIR-LH-0201',
+        inspected_by: 'u-salma',
+        remark: null,
+        storage_place: 'Store',
+        unit_price_aed: 68,
+      },
+    ],
+    stock: [
+      {
+        id: 's1',
+        material: '001',
+        holder_company: 'gc-ironbark',
+        unit: 'm2',
+        on_hand: 100,
+        minimum: 200,
+        used_per_week: 100,
+        storage_place: 'Store',
+      },
+    ],
+    longLead: [
+      {
+        id: 'l1',
+        name: 'Transformer',
+        name_ar: 'محول',
+        picture: 'transformer',
+        quantity: '2 units',
+        supplier_company: 'sup-tidewater-electrical',
+        responsible_company: 'gc-ironbark',
+        stages: [{ key: 'due_on_site', day: 38, done: false }],
+        needed_day: 31,
+        note: 'At risk.',
+      },
+    ],
+  },
+};

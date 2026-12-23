@@ -56,7 +56,10 @@ describe('deliveries and stock', () => {
 
 describe('a long-lead item', () => {
   const item = (due: number, needed: number) =>
-    ({ needed_day: needed, stages: [{ key: 'due_on_site', day: due, done: false }] }) as LongLead;
+    ({
+      needed_day: needed,
+      stages: [{ key: 'due_on_site', day: due, done: false }],
+    }) as unknown as LongLead;
 
   it('is late by the days it arrives after it is needed, and never early by a negative count', () => {
     expect(delayDays(item(38, 31))).toBe(7);
