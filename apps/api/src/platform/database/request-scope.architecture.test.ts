@@ -111,6 +111,10 @@ const WITH_SCOPE_CALLERS = [
   // read from the drawings of the project the signed event names, and only while it is active.
   'modules/document-control/register/issue-on-activation.consumer.ts',
   'modules/document-control/submittals/demo-seed.ts',
+  // An operator restarting one stuck copy: the scope of the company that asked for it, read from
+  // the outbox. Once that is purged the operator, who holds both database logins, names project and
+  // company; the job's row policy still lets only the file's own company restart it. Audited.
+  'processes/copy-restart.ts',
 ];
 
 const PARTY_BINDING_FILES = [
@@ -193,6 +197,8 @@ const PARTY_BINDING_FILES = [
   // Acts as each originating company, whose ID it reads from the drawings, never from the event:
   // only an originator may pass its record on.
   'modules/document-control/register/issue-on-activation.consumer.ts',
+  // The operator's copy restart: see the reason in the list of scoped transactions above.
+  'processes/copy-restart.ts',
 ];
 
 /**
