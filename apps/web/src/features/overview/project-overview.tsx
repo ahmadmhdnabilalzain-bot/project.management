@@ -254,7 +254,7 @@ export function ProjectOverview({ project }: { readonly project: ProjectDetail }
   ].filter(Boolean);
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-3">
       <Figures label={t('figures')} figures={tiles} />
       {failed.map((query) => (
         <ErrorState
@@ -271,7 +271,7 @@ export function ProjectOverview({ project }: { readonly project: ProjectDetail }
         </div>
       )}
       {(main.length > 0 || aside.length > 0) && (
-        <div className="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <div className="grid gap-3 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           {main.length > 0 && <div className={COLUMN}>{main}</div>}
           {aside.length > 0 && <div className={COLUMN}>{aside}</div>}
         </div>

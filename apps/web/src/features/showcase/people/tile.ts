@@ -32,10 +32,10 @@ export const tiles: readonly TileDef[] = [
       return {
         title: { en: 'Workers on site today', ar: 'العمال في الموقع اليوم' },
         value: sum((group) => group.today.present),
-        second: { value: data.deployed, label: { en: 'on the project', ar: 'على المشروع' } },
+        second: { value: blocked, label: { en: 'stopped at the gate', ar: 'موقوفون عند البوابة' } },
         line: {
-          en: `Absent: ${String(sum((group) => group.today.absent))} · stopped at the gate: ${String(blocked)}`,
-          ar: `الغائبون: ${String(sum((group) => group.today.absent))} · الموقوفون عند البوابة: ${String(blocked)}`,
+          en: `Absent: ${String(sum((group) => group.today.absent))} · on the project: ${String(data.deployed)}`,
+          ar: `الغائبون: ${String(sum((group) => group.today.absent))} · على المشروع: ${String(data.deployed)}`,
         },
         tone: blocked > 0 ? 'danger' : 'neutral',
       };
