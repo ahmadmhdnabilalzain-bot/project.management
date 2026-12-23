@@ -457,6 +457,14 @@ describe('what the database holds by itself', () => {
 
     expect(await places(cast.consultant.organisationId)).toBe(1);
     expect(await places(stranger.organisationId)).toBe(0);
+    const rows = (orgId: string) =>
+      database.withScope({ ...as('main'), partyOrgId: orgId }, async (tx) => {
+        const found = await tx.execute(sql`select id from drawing_pins where id = ${target.id}`);
+        return found.rows.length;
+      });
+    expect(await rows(cast.consultant.organisationId)).toBe(1);
+    // Not even which record is pinned, without a revision of the drawing.
+    expect(await rows(stranger.organisationId)).toBe(0);
     const forged = database.withScope(as('outsider'), (tx) =>
       tx.execute(sql`insert into drawing_pins
           (id, tenant_id, project_id, drawing_id, subject_type, subject_id, owner_org_id,
@@ -468,6 +476,45 @@ describe('what the database holds by itself', () => {
       cause: { message: expect.stringContaining('pin_owner_insert') as string },
     });
   });
+});
+
+describe('the register with the measuring job', () => {
+  it('shares a revision again after it was taken back to work in progress', async () => {
+    const response = await call('author', 'POST', `${API}/drawings`, {
+      body: { titleEn: 'Roof', disciplineCode: 'ARC', drawingType: 'shop_drawing' },
+    });
+    const drawingId = response.json<{ id: string }>().id;
+    const revisionId = await revise(drawingId);
+    const url = `${API}/drawings/${drawingId}/revisions/${revisionId}`;
+
+    const back = await call('author', 'POST', `${url}/withdraw-to-wip`, {
+      body: {},
+      ifMatch: 2,
+    });
+    const again = await call('author', 'POST', `${url}/share`, {
+      body: { recipientOrgIds: [cast.main.organisationId] },
+      ifMatch: 3,
+    });
+
+    expect(back.statusCode, back.body).toBe(200);
+    expect(again.statusCode, again.body).toBe(200);
+    expect(await measured(revisionId)).toBe('applied');
+  });
+
+  it.each([1e12, 0, Number.NaN])(
+    'ends the job for a page of an absurd size (%s), and keeps no size',
+    async (side) => {
+      const sheet = await publishedSheet();
+      const next = await revise(sheet.drawingId, [{ width: side, height: 100 }]);
+
+      expect(await measured(next)).toBe('applied');
+
+      const kept = await run(`select 1 from drawing_revision_sheets where revision_id = $1`, [
+        next,
+      ]);
+      expect(kept.rows).toHaveLength(0);
+    },
+  );
 });
 
 describe('placing and changing', () => {

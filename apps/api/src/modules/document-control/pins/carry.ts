@@ -17,6 +17,8 @@ export interface Shared {
   readonly drawingId: string;
   readonly revisionId: string;
   readonly userId: string;
+  /** The revision's row version after this share: it moves each time, so does the event's. */
+  readonly version: number;
 }
 
 /** What the register tells the pins, inside its own transaction. */

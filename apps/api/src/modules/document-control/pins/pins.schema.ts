@@ -82,6 +82,14 @@ export const drawingPins = pgTable(
       using: sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`,
       withCheck: sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`,
     }),
+    // Which record is pinned where is read only with a revision of the drawing: row security
+    // on the revisions decides what the inner query finds.
+    pgPolicy('pin_of_a_held_drawing', {
+      as: 'restrictive',
+      for: 'select',
+      to: 'pm_app',
+      using: sql`exists (select 1 from ${drawingRevisions} where ${drawingRevisions.tenantId} = ${table.tenantId} and ${drawingRevisions.drawingId} = ${table.drawingId})`,
+    }),
     // No company places a pin in another's name. Only the insert: a lock for update must still
     // find another company's pin, to answer "not yours".
     pgPolicy('pin_owner_insert', {

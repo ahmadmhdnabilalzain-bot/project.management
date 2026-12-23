@@ -334,7 +334,8 @@ export class DrawingService {
             },
             caller.userId,
           );
-          await this.pins.shared(tx, { ...caller, drawingId, revisionId });
+          const version = revision.version + 1;
+          await this.pins.shared(tx, { ...caller, drawingId, revisionId, version });
           break;
         }
         case 'withdraw-to-wip':

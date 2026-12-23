@@ -20,19 +20,23 @@ address answers 404.
 
 ## Data
 
-| Table | Class | Columns |
-| --- | --- | --- |
-| `drawing_pins` | WSH | `drawing_id`, `subject_type`, `subject_id`, `owner_org_id` (who placed it), `created_by`, `removed_at`, `row_version`. One live pin for a record on a drawing. No position, no text |
-| `drawing_pin_placements` | GRT, by the revision | `pin_id`, `revision_id`, `page_no`, `x`, `y`, `status` (`placed`, `carried`, `needs_review`), `placed_by`, `placed_at`. One per pin and revision |
-| `drawing_revision_sheets` | GRT, by the revision | `revision_id`, `file_sha256`, `page_no`, `width`, `height` in points. Insert only |
+| Table                     | Class                | Columns                                                                                                                                                                             |
+| ------------------------- | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `drawing_pins`            | WSH                  | `drawing_id`, `subject_type`, `subject_id`, `owner_org_id` (who placed it), `created_by`, `removed_at`, `row_version`. One live pin for a record on a drawing. No position, no text |
+| `drawing_pin_placements`  | GRT, by the revision | `pin_id`, `revision_id`, `page_no`, `x`, `y`, `status` (`placed`, `carried`, `needs_review`), `placed_by`, `placed_at`. One per pin and revision                                    |
+| `drawing_revision_sheets` | GRT, by the revision | `revision_id`, `file_sha256`, `page_no`, `width`, `height` in points. Insert only                                                                                                   |
 
 `x` and `y` are fractions of the page as displayed, origin top left, as for review marks
 (`markup-and-stamps.md` §3). The drawing file is never written. "Resolved" (design 02) is not
 stored: the record's module says whether it is closed, and closed pins are left out unless asked for.
 
 The database refuses a pin in another company's name. Who may move one is the application's rule.
-A pin row tells any company of the project which record ID is pinned on which drawing, so a record
-of class CON must never be pinned through this table: it would need a sibling table (R9).
+A pin row is read only by a company that holds some revision of its drawing. Such a company can
+read, below the application, the columns `subject_type`, `subject_id`, `drawing_id`, `owner_org_id`,
+`created_by`, the two dates of creation and removal and `removed_by`, also for a record it may not
+read: an ID, who pinned it and when, with no place and no text. That is accepted, because whether a
+record may be read is its own module's rule, which row security cannot ask. So a record of class CON
+must never be pinned through this table: it would need a sibling table (R9).
 
 ## The port
 
@@ -50,13 +54,13 @@ may pin it.
 
 ## Routes (under `/v1/projects/{projectId}`)
 
-| Route | Permission | Notes |
-| --- | --- | --- |
-| `GET /drawings/{drawingId}/revisions/{revisionId}/pins` | `drawing_pin:view` | Paged, `includeClosed` |
-| `GET /pins?recordType=&recordId=` | `drawing_pin:view` | Where a record is pinned, on revisions the caller holds |
-| `POST /drawings/{drawingId}/pins` | `drawing_pin:create` | On the current published revision only; `Idempotency-Key` |
-| `PUT /drawings/{drawingId}/pins/{pinId}/placement` | `drawing_pin:edit` | Moves, or confirms the place; `If-Match` |
-| `DELETE /drawings/{drawingId}/pins/{pinId}` | `drawing_pin:edit` | Removes; `If-Match` |
+| Route                                                   | Permission           | Notes                                                     |
+| ------------------------------------------------------- | -------------------- | --------------------------------------------------------- |
+| `GET /drawings/{drawingId}/revisions/{revisionId}/pins` | `drawing_pin:view`   | Paged, `includeClosed`                                    |
+| `GET /pins?recordType=&recordId=`                       | `drawing_pin:view`   | Where a record is pinned, on revisions the caller holds   |
+| `POST /drawings/{drawingId}/pins`                       | `drawing_pin:create` | On the current published revision only; `Idempotency-Key` |
+| `PUT /drawings/{drawingId}/pins/{pinId}/placement`      | `drawing_pin:edit`   | Moves, or confirms the place; `If-Match`                  |
+| `DELETE /drawings/{drawingId}/pins/{pinId}`             | `drawing_pin:edit`   | Removes; `If-Match`                                       |
 
 Editing is the placing company's, with the drawing's discipline and location (A3, A4). The role
 catalogue gives some site roles `drawing_pin:create` without `drawing_pin:edit` (a foreman): they

@@ -24,6 +24,12 @@ const TIMEOUT_MS = 150_000;
 const LEASE_MS = 180_000;
 /** Refusals that another try may not meet: the file is not the reason. */
 const RETRYABLE: ReadonlySet<string> = new Set(['INTERRUPTED', 'FAILED']);
+/** A side in points. The format's own page limit is 14,400; anything far beyond is not a sheet. */
+const MAX_SIDE = 100_000;
+
+/** Also false for a size that is no number. */
+const isSheet = ({ width, height }: Size) =>
+  [width, height].every((side) => side >= 1 && side <= MAX_SIDE);
 
 export interface MeasureSheetsDependencies {
   readonly compositor: Pick<OverlayCompositor, 'pageFrames'>;
@@ -80,7 +86,13 @@ async function measure(
       deps.logger.warn({ revisionId: file.revisionId }, 'Sheets not measured: the file changed');
       return undefined;
     }
-    return { ...file, pages: await deps.compositor.pageFrames(bytes, signal) };
+    const pages = await deps.compositor.pageFrames(bytes, signal);
+    if (!pages.every(isSheet)) {
+      const reason = 'PAGE_SIZE_OUT_OF_BOUNDS';
+      deps.logger.warn({ revisionId: file.revisionId, reason }, 'Sheets not measured');
+      return undefined;
+    }
+    return { ...file, pages };
   } catch (error) {
     if (error instanceof OverlayError && RETRYABLE.has(error.code)) {
       throw new EffectFailure(error.code, { retryable: true, cause: error });

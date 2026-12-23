@@ -93,6 +93,8 @@ CREATE POLICY "grt_writer_delete" ON "drawing_pin_placements" AS RESTRICTIVE FOR
 --> statement-breakpoint
 CREATE POLICY "tenant_project_scope" ON "drawing_pins" AS PERMISSIVE FOR ALL TO "pm_app" USING ("drawing_pins"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "drawing_pins"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("drawing_pins"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "drawing_pins"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
 --> statement-breakpoint
+CREATE POLICY "pin_of_a_held_drawing" ON "drawing_pins" AS RESTRICTIVE FOR SELECT TO "pm_app" USING (exists (select 1 from "drawing_revisions" where "drawing_revisions"."tenant_id" = "drawing_pins"."tenant_id" and "drawing_revisions"."drawing_id" = "drawing_pins"."drawing_id"));
+--> statement-breakpoint
 CREATE POLICY "pin_owner_insert" ON "drawing_pins" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ("drawing_pins"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);
 --> statement-breakpoint
 CREATE POLICY "grt_writer_insert" ON "drawing_pins" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ((select public.grt_caller_may_write()));
