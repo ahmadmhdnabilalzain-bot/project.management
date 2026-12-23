@@ -4,6 +4,7 @@
  * the claim's own scope, once for each claim, kind and date.
  */
 import { paymentClaimReminderDueV1 } from '@pm/contracts';
+import type { Pool } from 'pg';
 import { addDays, dubaiDateOf } from '../../platform/calendar/civil-date.js';
 import { systemClock, type Clock } from '../../platform/events/clock.js';
 import type { EventLogger } from '../../platform/events/observability/ports.js';
@@ -26,7 +27,7 @@ export interface DueClaim {
   readonly reminder: 'due_soon' | 'late';
 }
 
-/** $1 today, $2 the last date to remind of, $3 the batch. */
+/** $1 today, $2 the last date to remind of, $3 the batch, $4 and $5 the last one looked at. */
 export const DUE_CLAIMS_SQL = `
   select due.* from (
     select id, tenant_id, project_id, owner_org_id, due_on::text as due_on,
@@ -38,11 +39,17 @@ export const DUE_CLAIMS_SQL = `
      select 1 from payment_claim_notice n
       where n.tenant_id = due.tenant_id and n.claim_id = due.id
         and n.reminder = due.reminder and n.due_on = due.due_on::date)
+     and ($4::date is null or (due.due_on::date, due.id) > ($4::date, $5::uuid))
    order by due.due_on, due.id
    limit $3`;
 
 /** The claims that are owed a notice for their date and have not had it in an earlier run. */
-export type ListDue = (today: string, soon: string, limit: number) => Promise<readonly DueClaim[]>;
+export type ListDue = (
+  today: string,
+  soon: string,
+  limit: number,
+  after?: Pick<DueClaim, 'due_on' | 'id'>,
+) => Promise<readonly DueClaim[]>;
 
 export interface ReminderDependencies {
   readonly database: Pick<Database, 'withScope'>;
@@ -50,6 +57,7 @@ export interface ReminderDependencies {
   readonly outbox: Pick<Outbox, 'emit'>;
   readonly clock: Clock;
   readonly logger: Pick<EventLogger, 'error'>;
+  readonly batch?: number;
 }
 
 /** Writes the notice and its event once; `false` when it was written before. */
@@ -105,25 +113,40 @@ async function remind(deps: ReminderDependencies, claim: DueClaim): Promise<bool
 export function reminderRun(deps: ReminderDependencies): JobRun {
   return async ({ signal }) => {
     const today = dubaiDateOf(deps.clock.now());
-    const due = await deps.listDue(today, addDays(today, REMIND_DAYS_BEFORE), BATCH);
-    let sent = 0;
-    let failed = 0;
-    for (const claim of due) {
-      if (signal.aborted) break;
-      try {
-        if (await remind(deps, claim)) sent += 1;
-      } catch (error) {
-        // One claim that cannot be handled must not hold back the others; the next run retries.
-        failed += 1;
-        deps.logger.error(
-          { claimId: claim.id, reminder: claim.reminder, err: error },
-          'A claim notice could not be sent',
-        );
+    const soon = addDays(today, REMIND_DAYS_BEFORE);
+    const batch = deps.batch ?? BATCH;
+    const counts = { examined: 0, sent: 0, failed: 0 };
+    let due: readonly DueClaim[] = [];
+    // Page by page to the end: a claim nobody can act for must not hold up the ones behind it.
+    do {
+      due = await deps.listDue(today, soon, batch, due.at(-1));
+      for (const claim of due) {
+        if (signal.aborted) return counts;
+        counts.examined += 1;
+        try {
+          if (await remind(deps, claim)) counts.sent += 1;
+        } catch (error) {
+          // One claim that cannot be handled must not hold back the others; the next run retries.
+          counts.failed += 1;
+          deps.logger.error(
+            { claimId: claim.id, reminder: claim.reminder, err: error },
+            'A claim notice could not be sent',
+          );
+        }
       }
-    }
-    return { examined: due.length, sent, failed };
+    } while (due.length === batch);
+    return counts;
   };
 }
+
+/** The listing as `pm_timer` runs it. */
+export const listDueAs =
+  (pool: Pick<Pool, 'query'>): ListDue =>
+  async (today, soon, limit, after) => {
+    const at = [after?.due_on ?? null, after?.id ?? null];
+    const { rows } = await pool.query<DueClaim>(DUE_CLAIMS_SQL, [today, soon, limit, ...at]);
+    return rows;
+  };
 
 export const paymentClaimReminderJob = defineJob({
   name: 'payment-claims.reminders',
@@ -135,10 +158,7 @@ export const paymentClaimReminderJob = defineJob({
     if (timers === undefined || 'unavailable' in timers) {
       return { unavailable: timers?.unavailable ?? 'it was not handed the timer login' };
     }
-    const listDue: ListDue = async (today, soon, limit) => {
-      const { rows } = await timers.pool.query<DueClaim>(DUE_CLAIMS_SQL, [today, soon, limit]);
-      return rows;
-    };
+    const listDue = listDueAs(timers.pool);
     const outbox = new Outbox();
     return { run: reminderRun({ database, listDue, outbox, clock: systemClock, logger }) };
   },

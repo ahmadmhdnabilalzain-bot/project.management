@@ -13,11 +13,16 @@ amount happens outside the product.
 | `payment_claim_amount` | PRV, owner = claimant | amount in minor units, currency, its own row version | the claimant only |
 
 - A claim hangs under a `main` contract whose `contractor` is the claimant. Never a subcontract.
-- **Grants**, made with the claim: the claimant `originator`; the contract's `employer`
-  `addressee`; every other client-side company `addressee` and every consultant company
-  `reviewer`. A grant lets a company read; whether it may take a step is its place on the
-  contract, so a change of engineer needs no grant. A company that joins later is granted by a
-  consumer of `participant_activated`. No other contractor holds a grant.
+- **Grants.** The claimant is `originator` from the start, and **a draft stays inside the
+  contractor**. At the submit, the client-side companies are granted as `addressee` and the
+  consultants as `reviewer`. A grant lets a company read; whether it may take a step is its place
+  on the contract, so a change of engineer needs no grant. A consumer of `participant_activated`
+  grants the submitted claims to a company that joins later, and, when a contractor that was
+  suspended is active again, its claims to whoever joined meanwhile. No other contractor holds a
+  grant.
+- A step tells the person's name to their own company only; everybody else reads the company
+  (RULINGS §32).
+- The list holds 200, unpaid first, and says `truncated` when there are more.
 - Claim numbers count per contract. The claimant may name one, for a project already under way.
 
 ## 2. Steps and who may take them
@@ -56,6 +61,8 @@ A step needs the permission **and** the company's place on the contract.
   notice for that date. As `pm_timer` it reads only id, tenant, project, claimant, due date and
   stage, and which notices were sent; then it acts inside the claimant's own scope, or the
   employer's while the claimant is suspended and may write nothing. A moved date gives new notices.
+  It pages to the end, so a claim nobody can act for holds up none behind it. With
+  `WORKFLOW_TIMERS=off` no claim reminder is sent either.
 - Notices go to the people with `ipc:view`: a step to the company that must act next, the two due
   notices to every granted company. The title names no record; opening it shows the claim.
 

@@ -74,6 +74,7 @@ export async function describeClaimWithSteps(
   claim: StoredClaim,
   steps: Steps,
   now: Date,
+  viewerOrgId: string,
 ): Promise<PaymentClaim & { steps: PaymentClaimStep[] }> {
   const [described] = await describeClaims(tx, [claim], now);
   if (described === undefined) throw new Error(`Claim ${claim.id} cannot be described.`);
@@ -88,6 +89,7 @@ export async function describeClaimWithSteps(
       if (company === undefined) throw new Error(`Step ${String(step.seq)} has no company.`);
       return {
         ...step,
+        userName: actorOrgId === viewerOrgId ? step.userName : null,
         ...named(company),
         kind: kind as PaymentClaimStepKind,
         stageFrom: stageFrom as PaymentClaimStage | null,

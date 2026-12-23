@@ -88,7 +88,8 @@ export const paymentClaimStepSchema = company.extend({
   kind: z.enum(PAYMENT_CLAIM_STEP_KINDS),
   stageFrom: z.enum(PAYMENT_CLAIM_STAGES).nullable(),
   stageTo: z.enum(PAYMENT_CLAIM_STAGES),
-  userName: z.string(),
+  /** The person, told to their own company only; `null` for every other (RULINGS §32). */
+  userName: z.string().nullable(),
   note: z.string().nullable(),
   dueOn: z.iso.date().nullable(),
   /** The step a correction took back. */
@@ -106,5 +107,7 @@ export type PaymentClaimDetail = z.infer<typeof paymentClaimDetailSchema>;
 
 export const paymentClaimListSchema = z.strictObject({
   items: z.array(paymentClaimSchema).max(PAYMENT_CLAIM_LIST_MAX),
+  /** There are more claims than the list holds: the unpaid ones come first. */
+  truncated: z.boolean(),
 });
 export type PaymentClaimList = z.infer<typeof paymentClaimListSchema>;

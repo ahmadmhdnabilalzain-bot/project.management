@@ -78,7 +78,7 @@ export class PaymentClaimController {
     @Param('projectId', idPipe) projectId: string,
   ): Promise<PaymentClaimList> {
     const { caller, scope } = claimRequest(request, projectId);
-    return { items: await this.database.withScope(scope, (tx) => this.claims.list(tx, caller)) };
+    return this.database.withScope(scope, (tx) => this.claims.list(tx, caller));
   }
 
   @Route(createPaymentClaimRoute)

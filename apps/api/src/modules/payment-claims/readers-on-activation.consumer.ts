@@ -4,7 +4,7 @@
  * are granted in a transaction of its own scope.
  */
 import { participantActivatedV1 } from '@pm/contracts';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, exists } from 'drizzle-orm';
 import type { AuditWriter } from '../../platform/audit/audit-writer.js';
 import type { ScopedDatabase } from '../../platform/database/deferred-database.js';
 import { participants } from '../../platform/database/schema/participants.js';
@@ -14,7 +14,8 @@ import { defineOutsideEffectConsumer } from '../../platform/events/consumers/out
 import type { RecordGrantService } from '../../platform/grants/record-grant.service.js';
 import { contract, contractParty } from '../contracts/persistence/schema.js';
 import { grantReaders } from './payment-claim.readers.js';
-import { paymentClaim } from './persistence/schema.js';
+import { readersOfProject } from './payment-claim.repository.js';
+import { paymentClaim, paymentClaimStep } from './persistence/schema.js';
 
 export const CLAIM_READERS_CONSUMER = 'payment-claims.readers-on-activation';
 
@@ -93,18 +94,43 @@ export function claimReadersOnActivationConsumer(
                 eq(participants.organisationId, contractorOrgId),
               ),
             );
-          const reads = joined?.partyClass === 'developer' || joined?.partyClass === 'consultant';
           // Read now, not from the event: either company may have been suspended since.
-          if (!reads || joined.status !== 'active' || joined.accessMode !== 'user') return;
           if (own?.status !== 'active') return;
+          const reads = (party: typeof joined) =>
+            (party?.partyClass === 'developer' || party?.partyClass === 'consultant') &&
+            party.status === 'active' &&
+            party.accessMode === 'user';
+          // The contractor itself is back: whoever joined while it was suspended gets its claims.
+          // Anybody else who became active gets them if it is a reader.
+          const readers =
+            organisationId === contractorOrgId
+              ? await readersOfProject(tx, projectId)
+              : joined !== undefined && reads(joined)
+                ? [{ organisationId, partyClass: joined.partyClass }]
+                : [];
+          if (readers.length === 0) return;
+          // Only what has been submitted: a draft stays inside the contractor.
           const claims = await tx
             .select({ id: paymentClaim.id, ownerOrgId: paymentClaim.ownerOrgId })
             .from(paymentClaim)
-            .where(eq(paymentClaim.ownerOrgId, contractorOrgId));
+            .where(
+              and(
+                eq(paymentClaim.ownerOrgId, contractorOrgId),
+                exists(
+                  tx
+                    .select({ id: paymentClaimStep.id })
+                    .from(paymentClaimStep)
+                    .where(
+                      and(
+                        eq(paymentClaimStep.claimId, paymentClaim.id),
+                        eq(paymentClaimStep.kind, 'submit'),
+                      ),
+                    ),
+                ),
+              ),
+            );
           for (const claim of claims) {
-            await grantReaders(tx, deps.grants, 'system', claim, [
-              { organisationId, partyClass: joined.partyClass },
-            ]);
+            await grantReaders(tx, deps.grants, 'system', claim, readers);
           }
         });
       }

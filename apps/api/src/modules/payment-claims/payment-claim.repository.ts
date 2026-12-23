@@ -32,12 +32,17 @@ export async function findClaim(
   return found;
 }
 
-/** Newest period first; the bound is the list's. */
+/** Unpaid first, so that none drops off the end unseen; then the newest period first. */
 export function listClaims(tx: TenantTransaction, limit: number): Promise<StoredClaim[]> {
   return tx
     .select()
     .from(paymentClaim)
-    .orderBy(desc(paymentClaim.periodTo), asc(paymentClaim.contractId), desc(paymentClaim.claimNo))
+    .orderBy(
+      sql`(${paymentClaim.stage} = 'paid')`,
+      desc(paymentClaim.periodTo),
+      asc(paymentClaim.contractId),
+      desc(paymentClaim.claimNo),
+    )
     .limit(limit);
 }
 

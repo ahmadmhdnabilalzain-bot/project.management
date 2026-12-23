@@ -6,9 +6,9 @@
 import { randomUUID } from 'node:crypto';
 import type {
   CreatePaymentClaim,
-  PaymentClaim,
   PaymentClaimActionInput,
   PaymentClaimDetail,
+  PaymentClaimList,
   PaymentClaimStage,
 } from '@pm/contracts';
 import { PAYMENT_CLAIM_LIST_MAX, paymentClaimSteppedV1 } from '@pm/contracts';
@@ -56,10 +56,18 @@ type Steps = Awaited<ReturnType<typeof repository.stepsOf>>;
 export class PaymentClaimService {
   constructor(private readonly deps: PaymentClaimDependencies) {}
 
-  async list(tx: TenantTransaction, caller: ClaimCaller): Promise<PaymentClaim[]> {
+  async list(tx: TenantTransaction, caller: ClaimCaller): Promise<PaymentClaimList> {
     await this.deps.decisions.require(tx, caller, 'ipc:view');
-    const claims = await repository.listClaims(tx, PAYMENT_CLAIM_LIST_MAX);
-    return describeClaims(tx, claims, this.deps.clock.now());
+    // One more than the list holds, to say when it is cut.
+    const claims = await repository.listClaims(tx, PAYMENT_CLAIM_LIST_MAX + 1);
+    return {
+      items: await describeClaims(
+        tx,
+        claims.slice(0, PAYMENT_CLAIM_LIST_MAX),
+        this.deps.clock.now(),
+      ),
+      truncated: claims.length > PAYMENT_CLAIM_LIST_MAX,
+    };
   }
 
   async get(
@@ -109,8 +117,6 @@ export class PaymentClaimService {
       orgId,
       grantRole: 'originator',
     });
-    const readers = await repository.readersOfProject(tx, caller.projectId);
-    await grantReaders(tx, this.deps.grants, actor, { id, ownerOrgId: orgId }, readers);
     await writeStep(tx, caller, this.deps.clock.now(), id, 1, {
       kind: 'create',
       to: 'draft',
@@ -248,6 +254,11 @@ export class PaymentClaimService {
       .update(paymentClaim)
       .set({ stage: move.to, dueOn: move.dueOn, paidOn: move.paidOn })
       .where(eq(paymentClaim.id, claim.id));
+    // A draft stays inside the contractor: the others are given the claim when it is submitted.
+    if (move.kind === 'submit') {
+      const readers = await repository.readersOfProject(tx, caller.projectId);
+      await grantReaders(tx, this.deps.grants, { userId: caller.principal.userId }, claim, readers);
+    }
     const seq = (steps.at(-1)?.seq ?? 0) + 1;
     await writeStep(tx, caller, this.deps.clock.now(), claim.id, seq, move, claim.stage);
     await noteClaim(this.deps.audit, tx, caller, `payment_claim.${move.kind}`, claim.id);
@@ -276,7 +287,13 @@ export class PaymentClaimService {
     const contracts = await repository.contractsOf(tx, [claim.contractId]);
     const steps = await repository.stepsOf(tx, claim.id);
     return {
-      ...(await describeClaimWithSteps(tx, claim, steps, this.deps.clock.now())),
+      ...(await describeClaimWithSteps(
+        tx,
+        claim,
+        steps,
+        this.deps.clock.now(),
+        caller.principal.orgId,
+      )),
       actions: actionsFor(
         {
           orgId: caller.principal.orgId,

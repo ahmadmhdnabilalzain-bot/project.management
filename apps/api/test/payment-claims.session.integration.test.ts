@@ -9,8 +9,7 @@ import type { PaymentClaim, PaymentClaimDetail, PaymentClaimList } from '@pm/con
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { notificationSources } from '../src/modules/notification-sources.js';
 import {
-  DUE_CLAIMS_SQL,
-  type DueClaim,
+  listDueAs,
   reminderRun,
 } from '../src/modules/payment-claims/payment-claim.reminder.job.js';
 import { claimReadersOnActivationConsumer } from '../src/modules/payment-claims/readers-on-activation.consumer.js';
@@ -60,6 +59,8 @@ const who = {} as Record<
   Person
 >;
 const browsers = new Map<Person, Browser>();
+/** Every line the application logs. */
+const logLines: string[] = [];
 let contractId: string;
 let rivalContractId: string;
 
@@ -182,18 +183,58 @@ async function deliver(
 }
 
 /** The reminder job as the worker runs it, on a day this many days from today. */
-const remindOn = async (days: number) => {
+const remindOn = async (days: number, batch?: number) => {
   const logger = recordingLogger();
   const summary = await reminderRun({
     logger,
     database,
     outbox: new Outbox(),
     clock: { now: () => new Date(Date.now() + days * 86_400_000) },
-    listDue: async (today, soon, limit) =>
-      (await fixture.timerPool.query<DueClaim>(DUE_CLAIMS_SQL, [today, soon, limit])).rows,
+    listDue: listDueAs(fixture.timerPool),
+    ...(batch === undefined ? {} : { batch }),
   })({ signal: new AbortController().signal, state: {} as never });
   expect(summary['failed'], logger.lines.join('\n')).toBe(0);
 };
+
+const activate = async (person: Person) => {
+  await run(`update participants set status = 'active' where id = $1`, [person.participantId]);
+  await announceActivation(person);
+};
+
+const suspend = (person: Person) =>
+  run(`update participants set status = 'suspended' where id = $1`, [person.participantId]);
+
+/** The event of an activation, delivered to the consumer that grants claims. */
+async function announceActivation(person: Person): Promise<void> {
+  const eventId = randomUUID();
+  await run(
+    `insert into outbox_event (id, tenant_id, project_id, event_type, aggregate_type,
+       aggregate_id, aggregate_version, actor_type, actor_id, payload, occurred_at,
+       correlation_id)
+     values ($1, $2, $3, 'participant.activated.v1', 'participant', $4,
+       (select count(*) + 1 from outbox_event where aggregate_id = $4),
+       'organisation', $5, $6, now(), 'req-claims')`,
+    [
+      eventId,
+      TENANT,
+      PROJECT,
+      person.participantId,
+      person.organisationId,
+      JSON.stringify({
+        participant_id: person.participantId,
+        organisation_id: person.organisationId,
+      }),
+    ],
+  );
+  const keys = new InMemoryEventKeys();
+  keys.rotateTo('k1');
+  const audit = new AuditWriter();
+  await deliver(
+    claimReadersOnActivationConsumer({ database, grants: new RecordGrantService(audit), audit }),
+    keys,
+    `id = '${eventId}'`,
+  );
+}
 
 const titlesFor = async (person: Person, claimId: string): Promise<string[]> => {
   const { rows } = await run(
@@ -281,7 +322,11 @@ beforeAll(async () => {
   who.leaver = await colleague(who.surveyor, 'quantity_surveyor');
 
   database = fixture.createAppDatabase(6);
-  app = await startAuthApp({}, undefined, database);
+  app = await startAuthApp(
+    { LOG_LEVEL: 'trace' },
+    { write: (line) => logLines.push(line) },
+    database,
+  );
   contractId = await mainContract(who.surveyor, who.certifier, 'ORD-1');
   rivalContractId = await mainContract(who.rival, who.certifier, 'ORD-2');
 }, 240_000);
@@ -296,14 +341,13 @@ describe('a claim from raising to payment', () => {
     const raised = await raise(who.surveyor, contractId);
     expect(raised).toMatchObject({ claimNo: 1, stage: 'draft', dueOn: null, daysLate: 0 });
     expect(raised.actions).toEqual(['submit']);
-    // Before there is an amount, the client side and the consultant already see the claim.
+    const sent = await step(who.surveyor, raised.id, { action: 'submit', dueOn: daysOn(30) });
+    // Submitted, and still with no amount, the client side and the consultant see it.
     for (const person of [who.finance, who.representative, who.certifier, who.resident]) {
       const seen = await read(person, raised.id);
-      expect(seen.stage).toBe('draft');
-      expect(seen.actions).toEqual([]);
+      expect(seen.stage).toBe('submitted');
+      expect(seen.actions.includes('submit')).toBe(false);
     }
-
-    const sent = await step(who.surveyor, raised.id, { action: 'submit', dueOn: daysOn(30) });
     expect([sent.stage, holderOf(sent)]).toEqual(['submitted', 'engineer']);
     expect((await read(who.resident, raised.id)).actions).toEqual([]);
     const accepted = await step(who.certifier, raised.id, { action: 'accept' });
@@ -426,6 +470,11 @@ describe('the amount of a claim', () => {
 
   it('is refused to the client side and the consultant, on record, entered or not', async () => {
     const other = await raise(who.surveyor, contractId);
+    for (const claimId of [id, other.id]) {
+      if ((await read(who.surveyor, claimId)).stage === 'draft') {
+        await step(who.surveyor, claimId, { action: 'submit', dueOn: daysOn(30) });
+      }
+    }
     for (const person of [who.finance, who.representative, who.certifier, who.resident]) {
       for (const claimId of [id, other.id]) {
         const read403 = await call(person, 'GET', `${CLAIMS}/${claimId}/amount`);
@@ -623,36 +672,10 @@ describe('a company that joins the project', () => {
     const joiner = await people.seat(PROJECT);
     await company(joiner, 'supervision_consultant', 'resident_engineer', 'Latecomer');
     expect((await call(joiner, 'GET', CLAIMS)).json<PaymentClaimList>().items).toEqual([]);
+    const theirs = await raise(who.rival, rivalContractId);
+    await step(who.rival, theirs.id, { action: 'submit', dueOn: daysOn(30) });
 
-    await run(
-      `insert into outbox_event (id, tenant_id, project_id, event_type, aggregate_type,
-         aggregate_id, aggregate_version, actor_type, actor_id, payload, occurred_at,
-         correlation_id)
-       values (gen_random_uuid(), $1, $2, 'participant.activated.v1', 'participant', $3, 1,
-         'organisation', $4, $5, now(), 'req-claims')`,
-      [
-        TENANT,
-        PROJECT,
-        joiner.participantId,
-        joiner.organisationId,
-        JSON.stringify({
-          participant_id: joiner.participantId,
-          organisation_id: joiner.organisationId,
-        }),
-      ],
-    );
-    const keys = new InMemoryEventKeys();
-    keys.rotateTo('k1');
-    const audit = new AuditWriter();
-    await deliver(
-      claimReadersOnActivationConsumer({
-        database,
-        grants: new RecordGrantService(audit),
-        audit,
-      }),
-      keys,
-      `aggregate_id = '${joiner.participantId}'`,
-    );
+    await announceActivation(joiner);
 
     const { items } = (await call(joiner, 'GET', CLAIMS)).json<PaymentClaimList>();
     expect(new Set(items.map((claim) => claim.contractId))).toEqual(
@@ -661,5 +684,152 @@ describe('a company that joins the project', () => {
     expect((await call(joiner, 'GET', `${CLAIMS}/${items[0]?.id ?? ''}/amount`)).statusCode).toBe(
       403,
     );
+  });
+});
+
+describe('a draft', () => {
+  it('stays inside the contractor until it is submitted', async () => {
+    const { id } = await raise(who.surveyor, contractId);
+    for (const person of [who.representative, who.certifier, who.finance]) {
+      expect((await call(person, 'GET', `${CLAIMS}/${id}`)).statusCode).toBe(404);
+    }
+    await step(who.surveyor, id, { action: 'submit', dueOn: daysOn(30) });
+    expect((await read(who.representative, id)).stage).toBe('submitted');
+  });
+});
+
+describe('the words and names on a claim', () => {
+  const priced = 'They still owe AED 12,000 for it.';
+
+  it('takes no amount in the note of a step or of a new date', async () => {
+    const { id } = await raise(who.surveyor, contractId);
+    await step(who.surveyor, id, { action: 'submit', dueOn: daysOn(30) });
+    const { rowVersion } = await read(who.certifier, id);
+    const returned = await call(who.certifier, 'POST', `${CLAIMS}/${id}/steps`, {
+      body: { action: 'return', note: priced },
+      version: rowVersion,
+    });
+    const moved = await call(who.surveyor, 'PUT', `${CLAIMS}/${id}/due-date`, {
+      body: { dueOn: daysOn(40), note: priced },
+      version: rowVersion,
+    });
+    for (const response of [returned, moved]) {
+      expect(response.statusCode, response.body).toBe(422);
+      expect(response.json()).toMatchObject({ code: 'MONEY_IN_TEXT' });
+    }
+    expect((await read(who.certifier, id)).steps).toHaveLength(2);
+  });
+
+  it('name the person to their own company and only the company to everybody else', async () => {
+    const { id } = await raise(who.surveyor, contractId);
+    await step(who.surveyor, id, { action: 'submit', dueOn: daysOn(30) });
+    await step(who.certifier, id, { action: 'accept' });
+
+    const names = async (person: Person) =>
+      (await read(person, id)).steps.map((one) => [one.organisationName, one.userName]);
+    expect(await names(who.surveyor)).toEqual([
+      ['Ironbark', 'Person'],
+      ['Ironbark', 'Person'],
+      ['Keystone', null],
+    ]);
+    expect(await names(who.representative)).toEqual([
+      ['Ironbark', null],
+      ['Ironbark', null],
+      ['Keystone', null],
+    ]);
+    expect((await names(who.resident)).at(-1)).toEqual(['Keystone', 'Person']);
+  });
+});
+
+describe('a suspended contractor', () => {
+  it('has its late claim told by the employer, and passes its claims on when it is back', async () => {
+    const { id } = await raise(who.surveyor, contractId);
+    await step(who.surveyor, id, { action: 'submit', dueOn: daysOn(3) });
+    await suspend(who.surveyor);
+    const people = seatsOn(run, TENANT);
+    const joiner = await people.seat(PROJECT);
+    await company(joiner, 'supervision_consultant', 'resident_engineer', 'Arrived meanwhile');
+    await announceActivation(joiner);
+    expect((await call(joiner, 'GET', `${CLAIMS}/${id}`)).statusCode).toBe(404);
+
+    await remindOn(10);
+    await deliverNotices();
+    expect(await titlesFor(who.representative, id)).toContain('commercial.claim_late');
+
+    await activate(who.surveyor);
+    expect((await read(joiner, id)).stage).toBe('submitted');
+  });
+
+  it('holds up no claim behind one the job cannot act for', async () => {
+    const stuck = await raise(who.rival, rivalContractId);
+    await step(who.rival, stuck.id, { action: 'submit', dueOn: daysOn(1) });
+    const behind = await raise(who.surveyor, contractId);
+    await step(who.surveyor, behind.id, { action: 'submit', dueOn: daysOn(2) });
+    // Neither the claimant nor the employer can write for the first one.
+    await suspend(who.rival);
+    await suspend(who.finance);
+    await run(
+      `update payment_claim set stage = 'paid', paid_on = current_date where id not in ($1, $2)`,
+      [stuck.id, behind.id],
+    );
+    await suspend(who.surveyor);
+    await remindOn(10);
+    await activate(who.surveyor);
+    await remindOn(10, 1);
+    const { rows } = await run(
+      `select claim_id from payment_claim_notice where claim_id in ($1, $2)`,
+      [stuck.id, behind.id],
+    );
+    expect(rows).toEqual([{ claim_id: behind.id }]);
+    await activate(who.finance);
+    await activate(who.rival);
+  });
+});
+
+describe('a failure while the amount is written', () => {
+  it('says nothing of the amount, to the caller or to the log', async () => {
+    const { id } = await raise(who.surveyor, contractId);
+    await run(`create function refuse_amount() returns trigger language plpgsql as
+      $$ begin raise exception 'failing row holds %', new.amount_minor; end $$`);
+    await run(`create trigger refuse_amount before insert or update on payment_claim_amount
+      for each row execute function refuse_amount()`);
+    logLines.length = 0;
+    try {
+      const response = await setAmount(who.surveyor, id, AMOUNT);
+      expect(response.statusCode).toBe(500);
+      expect(response.body).not.toContain(String(AMOUNT));
+    } finally {
+      await run(`drop trigger refuse_amount on payment_claim_amount`);
+      await run(`drop function refuse_amount()`);
+    }
+    expect(logLines.join('')).toContain('could not be stored');
+    expect(logLines.join('')).not.toContain(String(AMOUNT));
+  });
+});
+
+describe('a list too long to show', () => {
+  it('puts the unpaid first and says that it is cut', async () => {
+    await run(`update payment_claim set stage = 'paid', paid_on = current_date`);
+    const { id } = await raise(who.surveyor, contractId);
+    await run(
+      `with made as (
+         insert into payment_claim (id, tenant_id, project_id, contract_id, owner_org_id, claim_no,
+           period_from, period_to, stage, paid_on, created_by)
+         select gen_random_uuid(), tenant_id, project_id, contract_id, owner_org_id, 1000 + n,
+           '2027-01-01', '2027-01-31', 'paid', current_date, created_by
+           from payment_claim, generate_series(1, 200) n where id = $1
+         returning id, tenant_id, project_id, owner_org_id)
+       insert into record_party_grant (tenant_id, project_id, record_type, record_id, org_id,
+         grant_role, granted_by_org_id)
+       select tenant_id, project_id, 'payment_claim', id, owner_org_id, 'originator', owner_org_id
+         from made`,
+      [id],
+    );
+
+    const list = (await call(who.surveyor, 'GET', CLAIMS)).json<PaymentClaimList>();
+    expect(list.items).toHaveLength(200);
+    expect(list.truncated).toBe(true);
+    // Its period is older than all the paid ones, and it is still the first.
+    expect(list.items[0]?.id).toBe(id);
   });
 });
