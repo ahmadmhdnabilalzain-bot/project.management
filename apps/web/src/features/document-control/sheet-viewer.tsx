@@ -20,7 +20,7 @@ const CLOSE_ZOOMS = [...ZOOMS, 6, 8] as const;
 const FALLBACK_WIDTH = 800;
 /** The height of the whole sheet at "fit", within what the window can show. */
 const fixedHeight = (width: number, aspect: number) => ({
-  height: `clamp(20rem, ${String(Math.ceil((width || FALLBACK_WIDTH) / aspect))}px, 70vh)`,
+  height: `clamp(20rem, ${String(Math.ceil((width || FALLBACK_WIDTH) / aspect))}px, max(70vh, 100dvh - 13rem))`,
 });
 
 interface SheetViewerProps {
@@ -288,7 +288,7 @@ export function SheetViewer(props: SheetViewerProps) {
           onKeyDown={onKeyDown}
           // A sheet with something left out must not look like a complete one.
           className={`overflow-auto bg-surface-2 [scrollbar-gutter:stable_both-edges] ${
-            isExpanded ? 'min-w-0 flex-1' : 'max-h-[70vh]'
+            isExpanded ? 'min-w-0 flex-1' : 'max-h-[max(70vh,calc(100dvh-13rem))]'
           } ${layer ? 'touch-none select-none' : ''} ${
             problem ? 'border-4 border-dashed border-critical-line' : ''
           }`}

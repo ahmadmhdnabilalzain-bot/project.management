@@ -53,7 +53,10 @@ export function MarkToolbar({ fileId }: { readonly fileId: string }) {
   ] as const;
 
   return (
-    <Toolbar label={t('markup.tools')} className="flex items-center gap-0.5">
+    <Toolbar
+      label={t('markup.tools')}
+      className="flex items-center gap-0.5 rounded-control border border-divider-strong bg-surface p-px shadow-elev-1"
+    >
       <span ref={mark} hidden />
       {inBar.map((tool) => (
         <Fragment key={tool}>

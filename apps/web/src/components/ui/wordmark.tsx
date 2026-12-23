@@ -1,4 +1,5 @@
-import { BRAND_ASSETS, PRODUCT_FAMILY } from '../../brand';
+import { BRAND_ASSETS, PRODUCT_DESCRIPTOR, PRODUCT_FAMILY } from '../../brand';
+import { useLanguage } from '../../i18n/use-language';
 import { cx } from './class-names';
 
 /**
@@ -24,5 +25,23 @@ export function Wordmark({ className = 'h-5' }: { readonly className?: string })
         className={cx('hidden w-auto dark:block', className)}
       />
     </>
+  );
+}
+
+/**
+ * The product lockup: the wordmark, a dash and the descriptor in the product's type, on one
+ * baseline. The type size is the only size to set (a `text-*` class): the wordmark is scaled so
+ * that its capitals (700 of the file's 795 units) match those of the type (0.698 em).
+ */
+export function Lockup({ className = 'text-2xl' }: { readonly className?: string }) {
+  const language = useLanguage();
+  return (
+    <span className={cx('flex items-baseline gap-[0.3em] leading-none', className)}>
+      <Wordmark className="h-[0.793em]" />
+      <span aria-hidden="true" className="text-text-muted">
+        –
+      </span>
+      <span className="whitespace-nowrap text-ink">{PRODUCT_DESCRIPTOR[language]}</span>
+    </span>
   );
 }
