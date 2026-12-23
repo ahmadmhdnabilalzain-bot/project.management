@@ -39,6 +39,11 @@ interface NavEntryBase {
   readonly to: string;
   /** Permission name from the catalogue in spec 01 §3.3, e.g. `rfi:read`. Omit for an entry everyone sees. */
   readonly requiredPermission?: string;
+  /**
+   * For a page of the chosen company itself: what its company roles must permit. A project
+   * permission never opens such a page, and the other way round.
+   */
+  readonly requiredCompanyPermission?: string;
   /** Lower numbers come first; ties sort by `id`. */
   readonly order: number;
   /** Match the route exactly for the current-page marker (needed for `/`). */

@@ -1,0 +1,97 @@
+{
+  "people": {
+    "title": "Staff papers",
+    "description": "The people your company holds papers for.",
+    "add": "Add a person",
+    "empty": "No people yet",
+    "emptyBody": "People added to a project's roster appear here.",
+    "name": "Name",
+    "company": "Company",
+    "job": "Job",
+    "papers": "Papers",
+    "noJob": "Job not entered yet",
+    "person": "Person"
+  },
+  "count": {
+    "onFile_one": "{{count}} paper on file",
+    "onFile_other": "{{count}} papers on file",
+    "none": "No papers on file",
+    "expired_one": "{{count}} expired",
+    "expired_other": "{{count}} expired",
+    "soon_one": "{{count}} due within 90 days",
+    "soon_other": "{{count}} due within 90 days"
+  },
+  "person": {
+    "back": "Staff papers",
+    "papers": "Papers",
+    "add": "Add a paper",
+    "none": "No papers on file",
+    "complete": "Enter job details",
+    "change": "Change job details",
+    "profile": "Emirate rules",
+    "regime": "Residency",
+    "profiles": {
+      "dubai": "Dubai",
+      "abu_dhabi": "Abu Dhabi",
+      "other": "Other emirates"
+    },
+    "regimes": {
+      "expatriate": "Expatriate",
+      "uae_national": "UAE national",
+      "gcc_national": "GCC national"
+    }
+  },
+  "company": {
+    "title": "Company papers",
+    "description": "Licences, insurances and certificates of your company, and of the subcontractors you hold them for.",
+    "add": "Add a company paper",
+    "none": "No papers on file",
+    "of": "Company",
+    "own": "{{name}} (your company)"
+  },
+  "paper": {
+    "type": "Type",
+    "number": "Number",
+    "reference": "Reference number",
+    "issuer": "Issued by",
+    "issued": "Issue date",
+    "expires": "Expiry date",
+    "state": "State",
+    "save": "Save and submit",
+    "saveDraft": "Save",
+    "submit": "Submit",
+    "renew": "Renew",
+    "renewTitle": "Renew: {{type}}",
+    "cancel": "Cancel",
+    "chooseType": "Choose a type",
+    "noScan": "Scanned copies cannot be attached yet.",
+    "actions": "Actions",
+    "submitNamed": "Submit {{type}}",
+    "renewNamed": "Renew {{type}}",
+    "states": {
+      "draft": "Draft",
+      "valid": "Valid",
+      "soon": "Due soon",
+      "expired": "Expired",
+      "superseded": "Renewed",
+      "archived": "Archived"
+    }
+  },
+  "expiry": {
+    "title": "Expiry and renewals",
+    "description": "Current papers that have expired or fall due in the next 90 days.",
+    "empty": "Nothing has expired or falls due in the next 90 days",
+    "expired": "Expired",
+    "d30": "Due within 30 days",
+    "d60": "Due in 31 to 60 days",
+    "d90": "Due in 61 to 90 days",
+    "whose": "Whose",
+    "open": "Open",
+    "openNamed": "Open the papers of {{name}}"
+  },
+  "more": "Show more",
+  "choose": "Choose one",
+  "required": "Fill in this field.",
+  "failed": "This could not be saved",
+  "loadFailed": "This could not be loaded"
+}

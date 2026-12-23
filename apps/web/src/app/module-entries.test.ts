@@ -24,7 +24,13 @@ describe('module of each page', () => {
   });
 
   it('puts a permission under the module that owns its resource', () => {
-    for (const { id, moduleId, requiredPermission } of navEntries) {
+    for (const {
+      id,
+      moduleId,
+      requiredPermission: project,
+      requiredCompanyPermission,
+    } of navEntries) {
+      const requiredPermission = project ?? requiredCompanyPermission;
       if (requiredPermission === undefined) continue;
       const owned: readonly string[] = PRODUCT_MODULES[moduleId].resources;
       expect(owned, id).toContain(requiredPermission.split(':')[0]);
