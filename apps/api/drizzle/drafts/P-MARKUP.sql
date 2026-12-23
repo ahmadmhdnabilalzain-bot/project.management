@@ -158,7 +158,7 @@ CREATE POLICY "grt_record_grant" ON "markup_annotations" AS RESTRICTIVE FOR ALL 
 CREATE POLICY "grt_writer_insert" ON "markup_annotations" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ((select public.grt_caller_may_write()));--> statement-breakpoint
 CREATE POLICY "grt_writer_update" ON "markup_annotations" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING (true) WITH CHECK ((select public.grt_caller_may_write()));--> statement-breakpoint
 CREATE POLICY "grt_writer_delete" ON "markup_annotations" AS RESTRICTIVE FOR DELETE TO "pm_app" USING ((select public.grt_caller_may_write()));--> statement-breakpoint
-CREATE POLICY "sealed_released" ON "markup_annotations" AS RESTRICTIVE FOR SELECT TO "pm_app" USING ("markup_annotations"."author_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid or exists (
+CREATE POLICY "sealed_released" ON "markup_annotations" AS RESTRICTIVE FOR SELECT TO "pm_app" USING (case when "markup_annotations"."author_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid then true else exists (
       select 1 from "submittal_review_steps"
         join "submittal_revisions"
           on "submittal_revisions"."tenant_id" = "submittal_review_steps"."tenant_id"
@@ -167,7 +167,7 @@ CREATE POLICY "sealed_released" ON "markup_annotations" AS RESTRICTIVE FOR SELEC
         and "submittal_review_steps"."workflow_step_id" = "markup_annotations"."workflow_step_id"
         and "submittal_review_steps"."step_key" not in ('contractorCheck')
         and "submittal_revisions"."state" in ('approved', 'approved_with_comments', 'returned', 'rejected', 'withdrawn')
-    ));--> statement-breakpoint
+    ) end);--> statement-breakpoint
 CREATE POLICY "sealed_own_org" ON "markup_annotations" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ("markup_annotations"."author_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "tenant_project_scope" ON "markup_drafts" AS PERMISSIVE FOR ALL TO "pm_app" USING ("markup_drafts"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "markup_drafts"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("markup_drafts"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "markup_drafts"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "prv_owner_org" ON "markup_drafts" AS RESTRICTIVE FOR ALL TO "pm_app" USING ("markup_drafts"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid) WITH CHECK ("markup_drafts"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);--> statement-breakpoint
@@ -197,7 +197,7 @@ CREATE POLICY "grt_record_grant" ON "markup_layers" AS RESTRICTIVE FOR ALL TO "p
 CREATE POLICY "grt_writer_insert" ON "markup_layers" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ((select public.grt_caller_may_write()));--> statement-breakpoint
 CREATE POLICY "grt_writer_update" ON "markup_layers" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING (true) WITH CHECK ((select public.grt_caller_may_write()));--> statement-breakpoint
 CREATE POLICY "grt_writer_delete" ON "markup_layers" AS RESTRICTIVE FOR DELETE TO "pm_app" USING ((select public.grt_caller_may_write()));--> statement-breakpoint
-CREATE POLICY "sealed_released" ON "markup_layers" AS RESTRICTIVE FOR SELECT TO "pm_app" USING ("markup_layers"."author_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid or exists (
+CREATE POLICY "sealed_released" ON "markup_layers" AS RESTRICTIVE FOR SELECT TO "pm_app" USING (case when "markup_layers"."author_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid then true else exists (
       select 1 from "submittal_review_steps"
         join "submittal_revisions"
           on "submittal_revisions"."tenant_id" = "submittal_review_steps"."tenant_id"
@@ -206,7 +206,7 @@ CREATE POLICY "sealed_released" ON "markup_layers" AS RESTRICTIVE FOR SELECT TO 
         and "submittal_review_steps"."workflow_step_id" = "markup_layers"."workflow_step_id"
         and "submittal_review_steps"."step_key" not in ('contractorCheck')
         and "submittal_revisions"."state" in ('approved', 'approved_with_comments', 'returned', 'rejected', 'withdrawn')
-    ));--> statement-breakpoint
+    ) end);--> statement-breakpoint
 CREATE POLICY "sealed_own_org" ON "markup_layers" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ("markup_layers"."author_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "tenant_project_scope" ON "review_comment_drafts" AS PERMISSIVE FOR ALL TO "pm_app" USING ("review_comment_drafts"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "review_comment_drafts"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("review_comment_drafts"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "review_comment_drafts"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "prv_owner_org" ON "review_comment_drafts" AS RESTRICTIVE FOR ALL TO "pm_app" USING ("review_comment_drafts"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid) WITH CHECK ("review_comment_drafts"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);--> statement-breakpoint
@@ -236,7 +236,7 @@ CREATE POLICY "grt_record_grant" ON "review_comments" AS RESTRICTIVE FOR ALL TO 
 CREATE POLICY "grt_writer_insert" ON "review_comments" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ((select public.grt_caller_may_write()));--> statement-breakpoint
 CREATE POLICY "grt_writer_update" ON "review_comments" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING (true) WITH CHECK ((select public.grt_caller_may_write()));--> statement-breakpoint
 CREATE POLICY "grt_writer_delete" ON "review_comments" AS RESTRICTIVE FOR DELETE TO "pm_app" USING ((select public.grt_caller_may_write()));--> statement-breakpoint
-CREATE POLICY "sealed_released" ON "review_comments" AS RESTRICTIVE FOR SELECT TO "pm_app" USING ("review_comments"."author_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid or exists (
+CREATE POLICY "sealed_released" ON "review_comments" AS RESTRICTIVE FOR SELECT TO "pm_app" USING (case when "review_comments"."author_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid then true else exists (
       select 1 from "submittal_review_steps"
         join "submittal_revisions"
           on "submittal_revisions"."tenant_id" = "submittal_review_steps"."tenant_id"
@@ -245,7 +245,7 @@ CREATE POLICY "sealed_released" ON "review_comments" AS RESTRICTIVE FOR SELECT T
         and "submittal_review_steps"."workflow_step_id" = "review_comments"."workflow_step_id"
         and "submittal_review_steps"."step_key" not in ('contractorCheck')
         and "submittal_revisions"."state" in ('approved', 'approved_with_comments', 'returned', 'rejected', 'withdrawn')
-    ));--> statement-breakpoint
+    ) end);--> statement-breakpoint
 CREATE POLICY "sealed_own_org" ON "review_comments" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ("review_comments"."author_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);
 --> statement-breakpoint
 ALTER TABLE "markup_drafts" FORCE ROW LEVEL SECURITY;

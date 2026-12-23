@@ -189,11 +189,7 @@ export class MarkupService {
   }
 
   /** The comment and its idempotency key commit together. */
-  async createComment(
-    request: MarkupRequest,
-    key: string,
-    body: CreateReviewCommentRequest,
-  ) {
+  async createComment(request: MarkupRequest, key: string, body: CreateReviewCommentRequest) {
     const { caller, scope, projectId, submittalId, revisionNo } = request;
     return this.dependencies.idempotency.execute(
       {

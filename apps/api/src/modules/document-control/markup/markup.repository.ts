@@ -84,8 +84,7 @@ export const anchorColumns = (anchor: CommentAnchor | null) => ({
   anchorY: anchor?.y ?? null,
 });
 
-const stepOfRow = (stepColumn: AnyPgColumn) =>
-  eq(submittalReviewSteps.workflowStepId, stepColumn);
+const stepOfRow = (stepColumn: AnyPgColumn) => eq(submittalReviewSteps.workflowStepId, stepColumn);
 
 /** Reads and writes of markup and comments. Every call runs inside `withScope`. */
 export class MarkupRepository {
@@ -149,7 +148,7 @@ export class MarkupRepository {
       .from(submittalReviewSteps)
       .where(eq(submittalReviewSteps.workflowStepId, stepId))
       .for('share');
-    return row !== undefined && row.sealedAt === null;
+    return row?.sealedAt === null;
   }
 
   async draftLayer(

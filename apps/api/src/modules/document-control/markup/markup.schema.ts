@@ -18,7 +18,10 @@ import {
 } from 'drizzle-orm/pg-core';
 import { grtAttachments } from '../../../platform/database/schema/attachments.js';
 import { inList } from '../../../platform/database/schema/common.js';
-import { currentPartyOrgId, currentProjectId } from '../../../platform/database/schema/current-scope.js';
+import {
+  currentPartyOrgId,
+  currentProjectId,
+} from '../../../platform/database/schema/current-scope.js';
 import { currentTenantId } from '../../../platform/database/schema/current-tenant.js';
 import { organisations } from '../../../platform/database/schema/organisations.js';
 import { tenants } from '../../../platform/database/schema/tenants.js';
@@ -144,7 +147,8 @@ function sealedPolicies(
     readonly authorOrgId: AnyPgColumn;
   },
 ) {
-  const released = sql`${table.authorOrgId} = ${currentPartyOrgId} or exists (
+  // `case`, because a policy never uses OR (R9): the author's company, or else a released round.
+  const released = sql`case when ${table.authorOrgId} = ${currentPartyOrgId} then true else exists (
       select 1 from ${submittalReviewSteps}
         join ${submittalRevisions}
           on ${submittalRevisions.tenantId} = ${submittalReviewSteps.tenantId}
@@ -153,13 +157,18 @@ function sealedPolicies(
         and ${submittalReviewSteps.workflowStepId} = ${table.workflowStepId}
         and ${submittalReviewSteps.stepKey} not in (${quoted(INTERNAL_STEP_KEYS)})
         and ${submittalRevisions.state} in (${quoted(ENDED_STATES)})
-    )`;
+    ) end`;
   return [
     ...grtChildPolicies(
       { ...table, parentId: table.submittalRevisionId },
       SUBMITTAL_REVISION_RECORD_TYPE,
     ),
-    pgPolicy('sealed_released', { as: 'restrictive', for: 'select', to: 'pm_app', using: released }),
+    pgPolicy('sealed_released', {
+      as: 'restrictive',
+      for: 'select',
+      to: 'pm_app',
+      using: released,
+    }),
     pgPolicy('sealed_own_org', {
       as: 'restrictive',
       for: 'insert',
@@ -296,15 +305,7 @@ export const markupAnnotations = pgTable(
     index('markup_annotations_revision_idx').on(table.tenantId, table.submittalRevisionId),
     check(
       'markup_annotations_kind_valid',
-      inList(table.kind, [
-        'pen',
-        'highlight',
-        'rectangle',
-        'cloud',
-        'arrow',
-        'text',
-        'callout',
-      ]),
+      inList(table.kind, ['pen', 'highlight', 'rectangle', 'cloud', 'arrow', 'text', 'callout']),
     ),
     check(
       'markup_annotations_page_valid',

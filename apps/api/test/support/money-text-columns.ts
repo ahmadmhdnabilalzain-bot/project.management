@@ -43,7 +43,6 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'markup_annotations.geometry': { notFreeText: 'Numbers the markup schema checks.' },
   'markup_annotations.kind': { notFreeText: 'A closed list the markup schema checks.' },
   'markup_annotations.text': { guardedBy: 'MarkupService.saveLayer: MoneyGuard.checkAll' },
-  'markup_drafts.document': { guardedBy: 'MarkupService.saveLayer: MoneyGuard.checkAll' },
   'markup_layers.canonical_sha256': { notFreeText: 'A hash the server computes.' },
   'markup_layers.colour_token': { notFreeText: 'A closed list the server picks from.' },
   'progress_entry.correction_reason': {
@@ -98,8 +97,6 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
     guardedBy: 'ResponsibilityService.retire: MoneyGuard.checkAll',
   },
   'responsibility_rows.status': { notFreeText: 'A closed list (CHECK constraint).' },
-  'review_comment_drafts.body': { guardedBy: 'MarkupService comments: MoneyGuard.checkAll' },
-  'review_comment_drafts.lang': { notFreeText: 'A closed list the request schema checks.' },
   'review_comments.body': { guardedBy: 'MarkupService comments: MoneyGuard.checkAll' },
   'review_comments.lang': { notFreeText: 'A closed list the request schema checks.' },
   'submittal_files.role': { notFreeText: 'A closed list (CHECK constraint).' },

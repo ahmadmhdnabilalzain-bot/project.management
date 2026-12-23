@@ -138,7 +138,9 @@ export class MarkupController {
     );
     reply
       .status(response.status)
-      .headers(replayed ? { ...response.headers, 'idempotent-replayed': 'true' } : response.headers);
+      .headers(
+        replayed ? { ...response.headers, 'idempotent-replayed': 'true' } : response.headers,
+      );
     return response.body as ReviewComment;
   }
 
