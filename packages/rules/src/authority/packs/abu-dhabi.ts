@@ -61,7 +61,7 @@ export const ABU_DHABI_AUTHORITY_PACK = candidatePack({
       stage: 'DS',
       gate: 'PA',
       by: 'lc',
-      when: [atLeast('floorAreaM2', 2000)],
+      q: 'Is it a new building of 2,000 square metres or more, a school or a place of worship?',
       note: 'At least one Pearl, two for government funding. Schools and places of worship of any size.',
     },
     auh_estidama_construction_audit: {
@@ -73,7 +73,7 @@ export const ABU_DHABI_AUTHORITY_PACK = candidatePack({
       stage: 'CP',
       gate: 'CR',
       by: 'mc',
-      when: [atLeast('floorAreaM2', 2000)],
+      q: 'Did the building need an Estidama design rating?',
     },
     auh_traffic_study_approval: {
       ref: 'AUH-SCT-001',
@@ -120,7 +120,7 @@ export const ABU_DHABI_AUTHORITY_PACK = candidatePack({
       stage: 'BC',
       gate: 'SS',
       by: 'mc',
-      when: [atLeast('floorAreaM2', 20000)],
+      q: 'Is it 20,000 square metres or more, a hotel or a mosque?',
       note: 'Also hotels and mosques of any size.',
     },
     auh_demolition_permit: {
