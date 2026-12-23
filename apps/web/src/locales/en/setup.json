@@ -151,10 +151,19 @@
     "roleTitle": "Give {{name}} a role",
     "person": "Person",
     "roles": "Roles",
-    "everywhere": "Roles marked * are given for all disciplines and all locations.",
+    "everywhere": "Roles marked * can be limited by discipline or place. Choose below what they cover.",
     "nothing": "There is no role you may give this person.",
     "nobody": "Everyone of this company is already on the project, or nobody has been invited.",
-    "missing": "Choose the person and at least one role."
+    "missing": "Choose the person and at least one role.",
+    "disciplines": "Disciplines",
+    "allDisciplines": "All disciplines",
+    "chosenDisciplines": "Only these disciplines",
+    "places": "Places",
+    "allPlaces": "All places",
+    "chosenPlaces": "Only these places",
+    "underIt": "A place includes everything under it.",
+    "noPlaces": "This project has no places yet.",
+    "limitMissing": "Choose at least one, or take all."
   },
   "takeOff": {
     "title": "Take {{name}} off the project?",
@@ -223,5 +232,18 @@
     "tender_evaluator": "Tender evaluator",
     "subcontract_tender_runner": "Subcontract tender administrator",
     "tender_employer_representative": "Employer's representative on tenders"
+  },
+  "discipline": {
+    "architecture": "Architecture",
+    "structure": "Structure",
+    "mep": "MEP",
+    "mechanical": "Mechanical",
+    "electrical": "Electrical",
+    "plumbing": "Plumbing",
+    "fire": "Fire protection",
+    "elv": "Extra-low voltage",
+    "civil": "Civil",
+    "landscape": "Landscape",
+    "interiors": "Interiors"
   }
 }

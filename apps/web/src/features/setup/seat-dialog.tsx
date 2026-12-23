@@ -3,8 +3,21 @@ import { useId, useState, type SyntheticEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Dialog, ErrorState, Select, Skeleton } from '../../components/ui';
 import { useSignedInUser } from '../auth/session-context';
-import { useAssignableRoles, useSeatChange } from './queries';
+import { DISCIPLINE_CODES, DISCIPLINES } from '../document-control/disciplines';
+import { LimitChoice } from './limit-choice';
+import { useAssignableRoles, useLocations, useSeatChange } from './queries';
 import { useRoleName } from './role-name';
+
+/**
+ * The codes a limit to these disciplines covers. A record under another code is outside it: the
+ * limit fails closed.
+ */
+function codesOf(chosen: readonly string[] | undefined): 'all' | string[] {
+  if (chosen === undefined) return 'all';
+  return DISCIPLINES.filter((key) => chosen.includes(key)).flatMap((key) =>
+    DISCIPLINE_CODES[key].map((code) => code.toUpperCase()),
+  );
+}
 
 /** Adding a person with their first roles, or giving a seated person one more (`seat`). */
 export function SeatDialog({
@@ -21,7 +34,9 @@ export function SeatDialog({
   readonly candidates: readonly Member[];
   readonly onClose: () => void;
 }) {
-  const { t } = useTranslation('setup');
+  const { t, i18n } = useTranslation('setup');
+  const placeName = (place: { nameEn: string; nameAr: string | null }) =>
+    (i18n.language === 'ar' ? place.nameAr : null) ?? place.nameEn;
   const form = useId();
   const user = useSignedInUser();
   const roleName = useRoleName();
@@ -33,16 +48,24 @@ export function SeatDialog({
   const [isAsked, setAsked] = useState(false);
   const picked = offered.data?.filter((role) => chosen.includes(role.roleKey)) ?? [];
   const isLimited = offered.data?.some((role) => role.needsDisciplines || role.needsLocations);
+  // `undefined` is all of them.
+  const [disciplines, setDisciplines] = useState<readonly string[]>();
+  const [places, setPlaces] = useState<readonly string[]>();
+  const asksDisciplines = picked.some((role) => role.needsDisciplines);
+  const asksPlaces = picked.some((role) => role.needsLocations);
+  const locations = useLocations(user, projectId, asksPlaces);
+  const isLimitMissing =
+    (asksDisciplines && disciplines?.length === 0) || (asksPlaces && places?.length === 0);
 
   const submit = (event: SyntheticEvent) => {
     event.preventDefault();
     setAsked(true);
-    if (userId === '' || picked.length === 0 || change.isPending) return;
+    if (userId === '' || picked.length === 0 || isLimitMissing || change.isPending) return;
     const roles: SeatCompany['roles'] = picked.map((role) => ({
       roleKey: role.roleKey,
       abacConditions: {
-        ...(role.needsDisciplines ? { disciplines: 'all' as const } : {}),
-        ...(role.needsLocations ? { locations: 'all' as const } : {}),
+        ...(role.needsDisciplines ? { disciplines: codesOf(disciplines) } : {}),
+        ...(role.needsLocations ? { locations: places ? [...places] : ('all' as const) } : {}),
       },
     }));
     change.mutate(seat ? { give: seat.projectMemberId, roles } : { seat: { userId, roles } }, {
@@ -123,6 +146,48 @@ export function SeatDialog({
               ))}
             </div>
           </fieldset>
+        )}
+        {asksDisciplines && (
+          <LimitChoice
+            title={t('seatForm.disciplines')}
+            allLabel={t('seatForm.allDisciplines')}
+            chosenLabel={t('seatForm.chosenDisciplines')}
+            options={DISCIPLINES.map((key) => ({ value: key, label: t(`discipline.${key}`) }))}
+            chosen={disciplines}
+            onChange={setDisciplines}
+          />
+        )}
+        {asksPlaces && (
+          <>
+            {locations.error && locations.data === undefined && (
+              <ErrorState error={locations.error} headingLevel={3} />
+            )}
+            {locations.data?.length === 0 && <p>{t('seatForm.noPlaces')}</p>}
+            {locations.data !== undefined && locations.data.length > 0 && (
+              <>
+                <LimitChoice
+                  title={t('seatForm.places')}
+                  allLabel={t('seatForm.allPlaces')}
+                  chosenLabel={t('seatForm.chosenPlaces')}
+                  options={locations.data.map((place) => ({
+                    value: place.id,
+                    label: `${place.code} · ${placeName(place)}`,
+                    level: place.level,
+                  }))}
+                  chosen={places}
+                  onChange={setPlaces}
+                />
+                {places !== undefined && (
+                  <p className="text-sm text-text-muted">{t('seatForm.underIt')}</p>
+                )}
+              </>
+            )}
+          </>
+        )}
+        {isAsked && isLimitMissing && (
+          <p role="alert" className="text-sm text-critical">
+            {t('seatForm.limitMissing')}
+          </p>
         )}
       </form>
     </Dialog>

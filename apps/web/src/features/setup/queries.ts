@@ -11,6 +11,7 @@ import {
   listInvitationsRoute,
   listParticipationsRoute,
   listRegisteredProjectsRoute,
+  listRegisterLocationsRoute,
   listSeatsRoute,
   removeMemberRoute,
   removeProjectRoleRoute,
@@ -26,6 +27,7 @@ import {
   type InviteMember,
   type IssuedInvitationAnswer,
   type ListedSeat,
+  type LocationChoice,
   type Member,
   type OpenInvitation,
   type Participation,
@@ -361,4 +363,25 @@ export function useSeatChange(scope: ProjectScope, projectId: string, participan
     },
     onSettled: refresh,
   });
+}
+
+export function useLocations(scope: ProjectScope, projectId: string, isWanted: boolean) {
+  const client = useApiClient();
+  const query = useQuery({
+    queryKey: [...setupKey(scope), 'projects', projectId, 'locations'],
+    enabled: isWanted,
+    queryFn: ({ signal }) =>
+      readAll<LocationChoice>(async (cursor) => {
+        const { data, status } = await client.call(listRegisterLocationsRoute, {
+          signal,
+          params: { projectId },
+          query: { limit: '500', cursor },
+        });
+        if (!('page' in data)) {
+          throw unexpectedAnswer(listRegisterLocationsRoute.operationId, status);
+        }
+        return data;
+      }),
+  });
+  return { ...query, data: unlessRefused(query.data, query.error) };
 }

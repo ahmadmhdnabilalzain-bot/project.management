@@ -139,6 +139,19 @@ export function fakeSetup(server: FakeSetup = {}) {
         return ok(page([PROJECT_RECORD]));
       case 'listProjectSeats':
         return ok(page(server.seats ?? []));
+      case 'listRegisterLocations':
+        return ok(
+          page([
+            {
+              id: '0190c7a1-0000-7000-8000-000000000a01',
+              code: 'B1',
+              nameEn: 'Building one',
+              nameAr: 'المبنى الأول',
+              parentId: null,
+              level: 1,
+            },
+          ]),
+        );
       case 'listAssignableRoles':
         return ok({ data: server.assignable ?? [] });
       case 'listProjectParticipants':

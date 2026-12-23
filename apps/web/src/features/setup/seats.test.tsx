@@ -24,7 +24,7 @@ const active = participation({ status: 'active', waitingFor: null });
 const engineer = { roleKey: 'site_engineer', needsDisciplines: true, needsLocations: true };
 
 describe('the people of a company on a project', () => {
-  it('adds a person with the roles the server offers, and says what "all" means', async () => {
+  it('adds a person with the roles the server offers, for everything unless told otherwise', async () => {
     const server = fakeSetup({
       participations: [active],
       members: [member()],
@@ -34,7 +34,7 @@ describe('the people of a company on a project', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Add a person' }));
     const dialog = screen.getByRole('dialog');
     await userEvent.selectOptions(within(dialog).getByLabelText(/Person/), member().userId);
-    expect(await within(dialog).findByText(/all disciplines and all locations/)).toBeVisible();
+    expect(await within(dialog).findByText(/can be limited/)).toBeVisible();
     await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Site engineer *' }));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
 
@@ -46,6 +46,42 @@ describe('the people of a company on a project', () => {
             {
               roleKey: 'site_engineer',
               abacConditions: { disciplines: 'all', locations: 'all' },
+            },
+          ],
+        },
+      },
+    ]);
+  });
+
+  it('gives a limited role for the disciplines and places chosen', async () => {
+    const server = fakeSetup({
+      participations: [active],
+      members: [member()],
+      assignable: [engineer],
+    });
+    await open(server);
+    await userEvent.click(await screen.findByRole('button', { name: 'Add a person' }));
+    const dialog = screen.getByRole('dialog');
+    await userEvent.selectOptions(within(dialog).getByLabelText(/Person/), member().userId);
+    await userEvent.click(await within(dialog).findByRole('checkbox', { name: 'Site engineer *' }));
+    await userEvent.click(within(dialog).getByRole('radio', { name: 'Only these disciplines' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(server.sent('seatPerson')).toEqual([]);
+
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Electrical' }));
+    await userEvent.click(within(dialog).getByRole('radio', { name: 'Only these places' }));
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: /B1/ }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+    expect(server.sent('seatPerson')).toMatchObject([
+      {
+        body: {
+          roles: [
+            {
+              abacConditions: {
+                disciplines: ['ELECTRICAL', 'EL', 'ELE'],
+                locations: ['0190c7a1-0000-7000-8000-000000000a01'],
+              },
             },
           ],
         },

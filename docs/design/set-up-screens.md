@@ -37,12 +37,13 @@ screen offers only what the signed-in person was told they may do.
   `GET /v1/project-register/{projectId}/participants/{participantId}/assignable-roles`, which asks the
   write's own rules. Each listed seat says whether a role may be given, which may be removed and
   whether the person may be taken off.
-- A role limited by discipline or location is given for all of both, and the dialog says so.
+- A role limited by discipline or location is given for all, or for the ones ticked. A place
+  includes what is under it. A discipline covers its usual codes; a record under another code is
+  outside the limit.
 
 ## What is not there yet
 
-1. Choosing disciplines or locations for a limited role (no route lists a project's locations).
-2. What may be done with one company or one invitation. Only what the company's members show is
+1. What may be done with one company or one invitation. Only what the company's members show is
    read; renewing to another address may still be refused, and the refusal says why.
-3. One company or one project by id. The screens read the list and find it.
-4. Removing a company from a project: it comes with the hand-over of records.
+2. One company or one project by id. The screens read the list and find it.
+3. Removing a company from a project: it comes with the hand-over of records.
