@@ -1,3 +1,4 @@
+import { attachmentRescanJob } from '../../modules/attachments/attachment.rescan.job.js';
 import { attachmentOrphanSweepJob } from '../../modules/attachments/attachment.orphan-sweep.job.js';
 import { workflowTimerSweepJob } from '../../modules/platform/workflow/timer-sweep.job.js';
 import { meetingGenerationJob } from '../../modules/site/meetings/meeting-generation.job.js';
@@ -11,6 +12,7 @@ import type { JobDefinition } from './define-job.js';
  */
 export const REGISTERED_JOBS: readonly JobDefinition[] = [
   attachmentOrphanSweepJob,
+  attachmentRescanJob,
   workflowTimerSweepJob,
   auditVerificationJob,
   idempotencyPurgeJob,

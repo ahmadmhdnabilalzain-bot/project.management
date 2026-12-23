@@ -30,7 +30,7 @@ export function AppShell({ children }: { readonly children: ReactNode }) {
         <main
           id={MAIN_CONTENT_ID}
           tabIndex={-1}
-          className="min-w-0 flex-1 p-4 focus:outline-none md:p-8"
+          className="min-w-0 flex-1 p-4 focus:outline-none md:px-6 md:py-6 lg:px-8"
         >
           <div className="mx-auto w-full max-w-(--container)">{children}</div>
         </main>

@@ -29,6 +29,20 @@
  *   hex, rgb, hsl or named colour outside tokens.css.
  */
 
+/*
+ * A projector or a large desk screen (1920 x 1080): the same layout one step larger, so that it
+ * reads from across a room and the page is not a narrow column in an empty one.
+ */
+@media (min-width: 1800px) and (min-height: 940px) {
+  html {
+    font-size: 112.5%;
+  }
+
+  :root {
+    --container: 80rem;
+  }
+}
+
 @layer base {
   html {
     background-color: var(--color-canvas);

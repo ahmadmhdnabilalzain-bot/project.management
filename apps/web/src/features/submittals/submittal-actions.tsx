@@ -1,5 +1,5 @@
 import type { SubmittalAction, SubmittalDetail } from '@pm/contracts';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Dialog, type ButtonVariant } from '../../components/ui';
 import { useSignedInUser } from '../auth/session-context';
@@ -42,12 +42,24 @@ export function SubmittalActions({
     command.reset();
   };
 
+  // Said before Submit is pressed; the server would refuse for the same reason.
+  const whyId = useId();
+  const states = submittal.files.map((file) => file.copyState);
+  const why = !submittal.actions.includes('submit')
+    ? undefined
+    : states.includes('refused')
+      ? t('submittals.submitWaits.refused')
+      : states.includes('pending')
+        ? t('submittals.submitWaits.pending')
+        : undefined;
+
   return (
     <>
       {BUTTONS.filter(([action]) => submittal.actions.includes(action)).map(([action, variant]) => (
         <Button
           key={action}
           variant={variant}
+          aria-describedby={action === 'submit' && why ? whyId : undefined}
           onClick={() => {
             if (action === 'edit') setEditing(true);
             else setAsking({ command: action, submittal });
@@ -56,6 +68,11 @@ export function SubmittalActions({
           {t(`submittals.action.${action}`)}
         </Button>
       ))}
+      {why && (
+        <p id={whyId} className="w-full text-sm text-attention">
+          {why}
+        </p>
+      )}
       <Dialog
         isOpen={asked !== undefined}
         title={asked ? t(`submittals.action.${asked}`) : ''}

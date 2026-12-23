@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Card, Select } from '../../components/ui';
 import { useSignedInUser } from '../auth/session-context';
-import { CommandError } from './command-error';
+import { CommandError, isOvertaken } from './command-error';
 import { useRecordAttendance } from './meeting-queries';
 import { useCompanyName } from './meeting-text';
 
@@ -23,7 +23,13 @@ export function InvitedCard({
   const user = useSignedInUser();
   const record = useRecordAttendance(user, projectId);
   const canRecord = meeting.actions.includes('recordAttendance');
-  const [chosen, setChosen] = useState<Readonly<Record<string, Attendance>>>({});
+  // The choices, with the meeting as it was on screen at the first of them. Its version is sent, so
+  // that a change that arrives before saving is refused instead of replaced.
+  const [draft, setDraft] = useState<{
+    readonly seen: MeetingPageResponse;
+    readonly chosen: Readonly<Record<string, Attendance>>;
+  }>();
+  const chosen = draft?.chosen ?? {};
   const entries = Object.entries(chosen).map(([attendeeId, attendance]) => ({
     attendeeId,
     attendance,
@@ -75,7 +81,12 @@ export function InvitedCard({
                     record.reset();
                     const next = event.target.value as Attendance | '';
                     const { [attendee.id]: _dropped, ...rest } = chosen;
-                    setChosen(next === '' ? rest : { ...rest, [attendee.id]: next });
+                    const after = next === '' ? rest : { ...rest, [attendee.id]: next };
+                    setDraft(
+                      Object.keys(after).length === 0
+                        ? undefined
+                        : { seen: draft?.seen ?? meeting, chosen: after },
+                    );
                   }}
                 />
               ) : (
@@ -89,17 +100,22 @@ export function InvitedCard({
       </ul>
       {canRecord && (
         <div className="mt-3 flex flex-col items-start gap-3">
-          {record.error && <CommandError error={record.error} />}
+          {record.error && <CommandError error={record.error} overtaken={t('invited.overtaken')} />}
           <Button
             variant="secondary"
             disabled={entries.length === 0}
             isLoading={record.isPending}
             onClick={() => {
+              if (draft === undefined) return;
               record.mutate(
-                { meeting, body: { entries } },
+                { meeting: draft.seen, body: { entries } },
                 {
                   onSuccess: () => {
-                    setChosen({});
+                    setDraft(undefined);
+                  },
+                  // Overtaken choices were made on what is no longer there: show what is.
+                  onError: (error) => {
+                    if (isOvertaken(error)) setDraft(undefined);
                   },
                 },
               );

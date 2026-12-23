@@ -80,6 +80,7 @@ are written again within a minute.
 | Job | Every | Time limit | What it does |
 | --- | --- | --- | --- |
 | `attachments.orphan-sweep` | 1 hour | 10 min | Removes upload objects older than 24 hours that nothing refers to |
+| `attachments.rescan` | 2 minutes | 15 min | Scans again the uploads an outage left waiting. Fails while [the virus scanner](virus-scanner.md) is down or has old signatures |
 | `workflow.timer-sweep` | 1 minute | 5 min | Fires due reminders, due dates, escalations and deemed outcomes |
 | `tenancy.audit-chain-verification` | 1 day | 1 to 12 hours, by the chain's length | Verifies the audit chain and anchors its head: [its own runbook](audit-chain-verification.md) |
 | `tenancy.idempotency-purge` | 1 hour | 5 min | Deletes expired idempotency keys and their stored responses |
@@ -87,8 +88,8 @@ are written again within a minute.
 
 Each run logs one line, `job run finished`, with `job`, `outcome`, `durationMs` and the job's
 counts, and records `pm.jobs.run.duration`. Alert A-16 (ADR-0018 O8): a scheduled job with no
-`succeeded` run for three times its period, so 3 hours for the orphan sweep and 3 minutes for
-the workflow timers. The rule files do not
+`succeeded` run for three times its period, so 3 hours for the orphan sweep, 6 minutes for the
+rescan and 3 minutes for the workflow timers. The rule files do not
 exist yet (ADR-0018 slice 8); until then, set this rule up in the client's alerting. A job that is
 switched off records nothing and must be left out.
 
@@ -208,6 +209,24 @@ The log line counts `companies`, `series`, `generated` and `failed`. Each failur
 `MEETING_GENERATION_FAILED` with the project, the series and the error class; the other series
 are not held up, and the next run tries again. A common cause is a project without a code.
 
+## Documents made for a record (review sheets and stamped drawings)
+
+The worker makes them (consumer `documents.render`) while the `document-control` module is on.
+
+- It needs the render instance: `RENDERER_URL`, `RENDERER_USERNAME` and `RENDERER_PASSWORD`, all
+  three or none. The production worker does not start without them while the module is on;
+  elsewhere it starts, logs `RENDERER_NOT_CONFIGURED`, and jobs stay `queued`. The Helm chart runs
+  one ([renderer](renderer.md)). Locally: `make dev-up`, then `http://localhost:3001` with the
+  development login of `infra/renderer/compose.yaml`.
+- It files the PDF with the document jobs' storage identity (below). A stamped drawing also needs
+  `qpdf` and the memory of the compositor, as a canonical copy does; the two run one at a time.
+- A job's state is in `grt_document_render_jobs`: `failure_code`, and for a content error
+  `failure_detail` (the field and code point, never the text). A job that stays `queued` after its
+  dead letter resumes when the dead letter is replayed. A `failed` job, or one still `queued` after
+  five minutes, is put back when somebody who may read the document asks again (consumer
+  `documents.render-again`; `requests` counts, six at most). Audit action:
+  `submittal.documents_asked_again`.
+
 ## The canonical copy of an uploaded PDF
 
 The worker makes it (consumer `documents.canonical-copy`) while the `document-control` module is on.
@@ -231,8 +250,10 @@ The worker makes it (consumer `documents.canonical-copy`) while the `document-co
 ## A record hook fails
 
 The code `WORKFLOW_HOOK_FAILED` means a record module refused or broke while the workflow engine told
-it about a step. The transition rolled back, so nothing was half done. The log line `A record hook
-failed` names the hook, record type, record, instance and step, with the cause's name and code.
+it about a step. The transition rolled back, so nothing was half done. The log line names the hook,
+record type, record, instance and step, with the cause's name and code. `A record hook refused`, at
+info level, is a module refusing a request: the caller got the reason and nothing needs doing. `A
+record hook failed`, at error level, is a fault.
 
 1. Find the line by instance id and read `causeName` and `causeCode`.
 2. A database code means a fault below the module: check the database first.

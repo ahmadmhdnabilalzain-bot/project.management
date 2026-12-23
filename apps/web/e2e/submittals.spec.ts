@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { ISSUED, sheetPdf } from './drawing-data';
+import type { SubmittalDetail } from '@pm/contracts';
 import { FILES, submittals } from './submittal-data';
 import { fakeServer, outsideTheViewport, PROJECT, seriousViolations } from './support';
 
@@ -7,14 +8,22 @@ import { fakeServer, outsideTheViewport, PROJECT, seriousViolations } from './su
 // SCREENSHOT_DIR set, the same run also writes the pictures used in the pull request.
 
 const SHEET_URL = '/e2e-sheet.pdf';
+const PACKAGES = [
+  {
+    id: '0190c7a1-0000-7000-8000-00000000b001',
+    code: 'AR-05',
+    nameEn: 'Level 5 finishes',
+    nameAr: 'تشطيبات الطابق الخامس',
+    parents: [{ code: 'AR', nameEn: 'Architecture', nameAr: 'الأعمال المعمارية' }],
+  },
+];
 let sheet: Buffer;
 
 test.beforeAll(async ({ browser }) => {
   sheet = await sheetPdf(browser, ISSUED);
 });
 
-async function serveSubmittals(page: Page, language: 'en' | 'ar') {
-  const records = submittals(language);
+async function serveSubmittals(page: Page, language: 'en' | 'ar', records = submittals(language)) {
   // The waits and due dates are counted from today, so today stands still for the pictures.
   await page.clock.setFixedTime('2026-12-23T06:00:00.000Z');
   await fakeServer(page, {
@@ -23,8 +32,8 @@ async function serveSubmittals(page: Page, language: 'en' | 'ar') {
     displayName: 'Mariam Haddad',
   });
   await page.route(
-    (url) => url.pathname.endsWith('/progress/nodes'),
-    (route) => route.fulfill({ json: { data: [], page: { limit: 200, nextCursor: null } } }),
+    (url) => url.pathname.endsWith('/submittal-work-packages'),
+    (route) => route.fulfill({ json: { data: PACKAGES, page: { limit: 200, nextCursor: null } } }),
   );
   await page.route(
     (url) => url.pathname === SHEET_URL,
@@ -177,15 +186,125 @@ for (const language of ['en', 'ar'] as const) {
           await picture(page, `submittal-reason-${language}-${scheme}-${size.name}`);
         });
 
+        if (size.name !== 'tablet') {
+          test('a draft says why it cannot be sent yet and names its package', async ({ page }) => {
+            await serveSubmittals(page, language);
+            await page.goto(screens[3].path);
+            const why = page.getByText(
+              language === 'ar' ? /ما زال أحد الملفات/ : /A file is still being prepared/,
+            );
+            await expect(why).toBeVisible();
+            await expect(
+              page.getByRole('button', { name: language === 'ar' ? 'تقديم' : 'Submit' }),
+            ).toHaveAccessibleDescription((await why.textContent()) ?? '');
+            await expect(
+              page.getByText(
+                language === 'ar' ? 'قيد الإعداد للمراجعة' : 'Being prepared for review',
+                { exact: true },
+              ),
+            ).toHaveCount(1);
+            await expect(
+              page.getByText(
+                language === 'ar' ? 'AR-05 · تشطيبات الطابق الخامس' : 'AR-05 · Level 5 finishes',
+              ),
+            ).toBeVisible();
+            await expectSound(page);
+            await picture(page, `submittal-waits-${language}-${scheme}-${size.name}`);
+          });
+        }
+
         test('the draft form: accessible and fits', async ({ page }) => {
           await serveSubmittals(page, language);
           await page.goto(register);
           await page.getByRole('button', { name: /^(New submittal|تقديم جديد)$/ }).click();
-          await expect(page.getByRole('dialog')).toBeVisible();
+          await page.getByRole('dialog').getByRole('combobox').first().selectOption('shop_drawing');
+          await expect(
+            page.getByRole('dialog').getByRole('option', { name: /AR-05/ }),
+          ).toBeAttached();
           await expectSound(page);
           await picture(page, `submittal-form-${language}-${scheme}-${size.name}`);
         });
       });
     }
   }
+}
+
+/** One submittal with the consultant under a review date, and one sent back with a date. */
+function dated(language: 'en' | 'ar'): readonly SubmittalDetail[] {
+  const byRef = (ref: string) => {
+    const found = submittals(language).find((record) => record.ref === ref);
+    if (!found) throw new Error(`The data holds ${ref}.`);
+    return found;
+  };
+  const waiting = byRef('MT-SHD-AR-021');
+  const reviewDueOn = '2026-12-28';
+  const resubmissionDueOn = '2027-01-04';
+  const sheet: SubmittalDetail = {
+    ...waiting,
+    reviewDueOn,
+    // One date: the step is due at the end of the day the record names.
+    reviewSteps: waiting.reviewSteps.map((step) =>
+      step.status === 'open' ? { ...step, dueAt: `${reviewDueOn}T19:59:59.000Z` } : step,
+    ),
+    revisions: waiting.revisions.map((revision) => ({ ...revision, reviewDueOn })),
+  };
+  const tile = byRef('MT-MAS-AR-014');
+  const back = { state: 'returned', outcome: 'revise_and_resubmit', outcomeCode: 'C' } as const;
+  const returned: SubmittalDetail = {
+    ...tile,
+    ...back,
+    resubmissionDueOn,
+    // What was sent has a file, as everything sent does.
+    revisionId: waiting.revisionId,
+    files: waiting.files,
+    reviewSteps: tile.reviewSteps.map((step) => ({
+      ...step,
+      status: 'decided',
+      outcome: step.outcome ?? back.outcome,
+      outcomeCode: step.outcomeCode ?? back.outcomeCode,
+      decidedAt: step.decidedAt ?? '2026-12-22T06:00:00.000Z',
+      choices: [],
+    })),
+    revisions: tile.revisions.map((revision) =>
+      revision.id === tile.revisionId
+        ? { ...revision, ...back, id: waiting.revisionId, resubmissionDueOn }
+        : revision,
+    ),
+  };
+  return [sheet, returned];
+}
+
+const DATES = {
+  en: { card: 'Dates', due: '28 Dec 2026', again: '4 Jan 2027' },
+  ar: { card: 'التواريخ', due: '28 ديسمبر 2026', again: '4 يناير 2027' },
+} as const;
+
+for (const language of ['en', 'ar'] as const) {
+  test.describe(`${language}, the two dates of a submittal`, () => {
+    test.use({ viewport: { width: 1440, height: 900 }, locale: language, deviceScaleFactor: 2 });
+
+    test('stand on the register and on the record', async ({ page }) => {
+      const records = dated(language);
+      const words = DATES[language];
+      await serveSubmittals(page, language, records);
+      await page.route(
+        (url) => url.pathname.endsWith('/signatures'),
+        (route) => route.fulfill({ json: { data: [] } }),
+      );
+      await page.goto(`${register}?view=all`);
+      const table = page.getByRole('table');
+      await expect(table).toContainText(words.due);
+      await expect(table).toContainText(words.again);
+      await expectSound(page);
+      await picture(page, `dates-register-${language}`);
+
+      for (const [index, date] of [words.due, words.again].entries()) {
+        await page.goto(`${register}/${records[index]?.id ?? ''}`);
+        await expect(page.getByRole('region', { name: words.card })).toContainText(date);
+        await sheetDrawn(page, 'desktop');
+        await expectSound(page);
+        await picture(page, `dates-record-${index === 0 ? 'review' : 'again'}-${language}`);
+      }
+    });
+  });
 }

@@ -9,7 +9,7 @@ import {
 } from '@cantoo/pdf-lib';
 import type { Stamped } from './annotations.js';
 import { frameOf } from './load.js';
-import { type Matrix, placementMatrix } from './placement.js';
+import { type Box, type Matrix, placementMatrix } from './placement.js';
 
 /**
  * The page's own drawing becomes a form, which has a graphics state of its own. The page's
@@ -32,12 +32,16 @@ async function isolateDrawing(document: PDFDocument, page: PDFPage): Promise<PDF
   return form.ref;
 }
 
-/** Replaces the page's content. `flattened` is drawn above the source, `overlay` above that. */
+/**
+ * Replaces the page's content. `flattened` is drawn above the source, `overlay` above that.
+ * `clip` keeps the source inside what was visible before the page grew.
+ */
 export async function redraw(
   document: PDFDocument,
   page: PDFPage,
   flattened: readonly Stamped[],
   overlay?: PDFEmbeddedPage,
+  clip?: Box,
 ): Promise<void> {
   const drawing = await isolateDrawing(document, page);
   const forms: Record<string, PDFRef> = {};
@@ -47,7 +51,11 @@ export async function redraw(
     const place = matrix === undefined ? '' : `${matrix.join(' ')} cm `;
     operators.push(`q ${place}/${key} Do Q\n`);
   };
+  if (clip !== undefined) {
+    operators.push(`q ${clip.x} ${clip.y} ${clip.width} ${clip.height} re W n\n`);
+  }
   if (drawing !== undefined) draw('PmSource', drawing);
+  if (clip !== undefined) operators.push('Q\n');
   flattened.forEach(({ form, matrix }, i) => {
     draw(`PmNote${String(i)}`, form, matrix);
   });

@@ -245,6 +245,25 @@ describe('GET meeting-choices', () => {
     expect(response.body).not.toContain('Invited Person');
   });
 
+  it('offers_no_company_that_is_only_invited_or_was_removed', async () => {
+    const asked = await people.seat(PROJECT);
+    const gone = await people.seat(PROJECT);
+    await nameOf(asked, 'Asked Person', 'Asked Contracting', 'المقاولات المطلوبة');
+    await nameOf(gone, 'Gone Person', 'Gone Contracting', 'المقاولات السابقة');
+    await run(`update participants set status = 'invited' where id = $1`, [asked.participantId]);
+    await run(`update participants set status = 'removed' where id = $1`, [gone.participantId]);
+
+    const response = await chairBrowser.request('GET', `${BASE}/meeting-choices`);
+    expect(response.statusCode, response.body).toBe(200);
+    const names = meetingChoicesSchema
+      .parse(response.json())
+      .companies.map((company) => company.nameEn);
+
+    expect(names).toContain('Invited Contracting');
+    expect(names).not.toContain('Asked Contracting');
+    expect(names).not.toContain('Gone Contracting');
+  });
+
   it('answers_404_on_a_project_the_company_is_not_on', async () => {
     const elsewhere = randomUUID();
     await run(`insert into projects (id, tenant_id, name, code) values ($1, $2, 'Mall', 'MLL')`, [

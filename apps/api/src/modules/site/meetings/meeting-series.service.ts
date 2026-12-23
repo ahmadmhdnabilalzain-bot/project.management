@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { meetingSeriesEndedV1, meetingSeriesInvitedV1 } from '@pm/contracts';
 import type {
   CreateMeetingSeriesRequest,
   EndMeetingSeriesRequest,
@@ -8,6 +9,7 @@ import type { Principal } from '@pm/policy';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import { civilDate } from '../../../platform/calendar/index.js';
 import { assertRowVersionMatches } from '../../../platform/concurrency/index.js';
+import { Outbox } from '../../../platform/events/outbox.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { assertMayWrite } from '../site-access.js';
 import { MeetingConflictError, MeetingStateError, ProjectNotFoundError } from '../site.errors.js';
@@ -45,6 +47,7 @@ export class MeetingSeriesService {
     private readonly settings: Pick<SiteSettingsRepository, 'find' | 'projectExists'>,
     private readonly audit: Pick<AuditWriter, 'record'>,
     private readonly now: () => Date = () => new Date(),
+    private readonly outbox: Pick<Outbox, 'emit'> = new Outbox(),
   ) {}
 
   /** The caller's organisation chairs the series. Its first meeting is created with it. */
@@ -132,6 +135,13 @@ export class MeetingSeriesService {
       recordId: id,
       after: series,
     });
+    await this.outbox.emit(tx, meetingSeriesInvitedV1, {
+      aggregateId: id,
+      aggregateVersion: series.rowVersion,
+      projectId,
+      actor: { type: 'user', id: userId },
+      payload: { series_id: id, acting_org_id: orgId },
+    });
     return meetingDetail(this.meetings, tx, projectId, meetingId);
   }
 
@@ -201,6 +211,13 @@ export class MeetingSeriesService {
       recordId: seriesId,
       before: series,
       after: { ...series, status: 'ended', endReason: reason, rowVersion },
+    });
+    await this.outbox.emit(tx, meetingSeriesEndedV1, {
+      aggregateId: seriesId,
+      aggregateVersion: rowVersion,
+      projectId,
+      actor: { type: 'user', id: userId },
+      payload: { series_id: seriesId, acting_org_id: principal.orgId },
     });
     return {
       id: seriesId,

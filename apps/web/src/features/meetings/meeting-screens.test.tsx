@@ -276,6 +276,51 @@ describe('one meeting', () => {
     });
   });
 
+  it('saves attendance at the version on screen when the person first chose', async () => {
+    const user = userEvent.setup();
+    let server = meetingPage({ status: 'in_progress', actions: ['recordAttendance'] });
+    const { sent, queryClient } = await open(ONE, { page: () => server });
+    await user.selectOptions(await screen.findByRole('combobox'), 'present');
+
+    // A colleague's change arrives before this person saves.
+    server = { ...server, rowVersion: 4, venueText: 'Site cabin' };
+    await queryClient.invalidateQueries();
+    await screen.findByText('Site cabin');
+    await user.click(screen.getByRole('button', { name: 'Save attendance' }));
+
+    await waitFor(() => {
+      expect(sent(recordAttendanceRoute)).toHaveLength(1);
+    });
+    expect(sent(recordAttendanceRoute)[0]?.ifMatch).toBe(3);
+  });
+
+  it('drops an overtaken choice, so the next one starts from what is there now', async () => {
+    const user = userEvent.setup();
+    let server = meetingPage({ status: 'in_progress', actions: ['recordAttendance'] });
+    const stale = refusal(412, 'STALE_VERSION', 'recordAttendance');
+    const { sent, queryClient } = await open(ONE, {
+      page: () => server,
+      commands: [stale, 'ok'],
+    });
+    await user.selectOptions(await screen.findByRole('combobox'), 'present');
+    server = { ...server, rowVersion: 4, venueText: 'Site cabin' };
+    await queryClient.invalidateQueries();
+    await user.click(screen.getByRole('button', { name: 'Save attendance' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('choose again');
+    await waitFor(() => {
+      expect(screen.getByRole<HTMLSelectElement>('combobox').value).toBe('');
+    });
+    await user.selectOptions(screen.getByRole('combobox'), 'present');
+    await user.click(screen.getByRole('button', { name: 'Save attendance' }));
+
+    await waitFor(() => {
+      expect(sent(recordAttendanceRoute)).toHaveLength(2);
+    });
+    expect(sent(recordAttendanceRoute)[1]?.ifMatch).toBe(4);
+  });
+
   it('looks like a missing page when the server hides it', async () => {
     await open(ONE, { page: refusal(404, 'NOT_FOUND', 'getMeeting') });
 

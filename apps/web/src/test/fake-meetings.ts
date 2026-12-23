@@ -91,13 +91,15 @@ export const CHOICES: MeetingChoicesResponse = {
 
 export interface FakeMeetings {
   readonly list?: Partial<MeetingListResponse> | Error;
-  readonly page?: MeetingPageResponse | Error;
+  /** A function is asked at every read, so a test can change the meeting on the server. */
+  readonly page?: MeetingPageResponse | Error | (() => MeetingPageResponse);
   /** Answers commands, in the order they arrive. An error is thrown. */
   readonly commands?: readonly (Error | 'ok')[];
 }
 
 export function fakeMeetings({ list = {}, page = meetingPage(), commands = [] }: FakeMeetings) {
   const answers = [...commands];
+  const read = () => (typeof page === 'function' ? page() : page);
   const call = vi.fn((route: RouteContract, _options: CallOptions = {}): Promise<unknown> => {
     const ok = (data: unknown) => Promise.resolve({ status: 200, data });
     switch (route.operationId) {
@@ -106,7 +108,7 @@ export function fakeMeetings({ list = {}, page = meetingPage(), commands = [] }:
           ? Promise.reject(list)
           : ok({ items: [meetingItem()], nextCursor: null, canCreate: true, ...list });
       case getMeetingRoute.operationId:
-        return page instanceof Error ? Promise.reject(page) : ok(page);
+        return page instanceof Error ? Promise.reject(page) : ok(read());
       case meetingChoicesRoute.operationId:
         return ok(CHOICES);
       case 'createMeetingSeries':
@@ -117,7 +119,7 @@ export function fakeMeetings({ list = {}, page = meetingPage(), commands = [] }:
       case 'recordAttendance':
       case 'issueAgenda': {
         const answer = answers.shift() ?? 'ok';
-        return answer === 'ok' ? ok(page instanceof Error ? {} : page) : Promise.reject(answer);
+        return answer === 'ok' ? ok(page instanceof Error ? {} : read()) : Promise.reject(answer);
       }
       default:
         return Promise.reject(refusal(404, 'NOT_FOUND', route.operationId));

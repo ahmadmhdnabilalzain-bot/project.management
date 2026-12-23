@@ -54,6 +54,7 @@
     "duration_other": "{{count}} minutes"
   },
   "invited": {
+    "overtaken": "The meeting changed meanwhile. Check what is shown now and choose again.",
     "title": "Invited",
     "wholeCompany": "Whole company",
     "namedPerson": "A named person",

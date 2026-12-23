@@ -125,7 +125,7 @@ function Meeting({
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="flex min-w-0 flex-col gap-4">
           <AgendaCard projectId={projectId} meeting={meeting} />
-          <InvitedCard projectId={projectId} meeting={meeting} />
+          <InvitedCard key={meeting.id} projectId={projectId} meeting={meeting} />
         </div>
         <div className="flex min-w-0 flex-col gap-4">
           {meeting.status !== 'cancelled' && (

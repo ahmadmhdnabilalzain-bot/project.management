@@ -1,12 +1,11 @@
 import { useTranslation } from 'react-i18next';
-import { EmptyState, PageHeader } from '../../components/ui';
+import { PageHeader } from '../../components/ui';
 import { useDocumentTitle } from '../../shell/use-document-title';
+import { UpdatesPanel } from '../notifications/updates-panel';
 import { useSession } from '../auth/use-session';
+import { WorkPanel } from './work-panel';
 
-/**
- * Home: the "My work" inbox (spec 01, U-04). The item sources (approvals, RFIs, submittals,
- * tasks) arrive with their modules; until then the inbox is empty.
- */
+/** Home: "My work" (spec 01, U-04): what waits for the person, and what happened. */
 export function MyWorkPage() {
   const { t } = useTranslation('dashboard');
   const { displayName } = useSession();
@@ -15,7 +14,11 @@ export function MyWorkPage() {
   return (
     <>
       <PageHeader title={t('myWork.title')} description={t('welcome', { name: displayName })} />
-      <EmptyState title={t('myWork.emptyTitle')} description={t('myWork.emptyBody')} />
+      {/* The work first, also on a phone and for a screen reader; the updates beside it when there is room. */}
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <WorkPanel />
+        <UpdatesPanel />
+      </div>
     </>
   );
 }

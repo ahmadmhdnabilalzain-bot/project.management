@@ -149,7 +149,11 @@ async function settleFailure(
   error: unknown,
 ): Promise<'duplicate'> {
   const verdict = classifyEffectFailure(error);
-  const end: JobEnd = { status: verdict.retryable ? 'queued' : 'failed', code: verdict.code };
+  const end: JobEnd = {
+    status: verdict.retryable ? 'queued' : 'failed',
+    code: verdict.code,
+    ...(verdict.detail === undefined ? {} : { detail: verdict.detail }),
+  };
   let held: boolean;
   try {
     held = await delivery.transaction((tx) => consumer.jobs.finish(tx, lease, end));

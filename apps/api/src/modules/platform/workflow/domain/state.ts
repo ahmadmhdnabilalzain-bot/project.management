@@ -136,7 +136,7 @@ export type WorkflowEffect =
       readonly added: readonly string[];
     }
   /** A maker-checker rule now bars someone who holds a work item of this open step. */
-  | { readonly type: 'assignees_changed'; readonly stepId: string }
+  | { readonly type: 'assignees_changed'; readonly stepId: string; readonly userId: string }
   | { readonly type: 'step_unassignable'; readonly stepId: string }
   | { readonly type: 'step_skipped'; readonly stepId: string }
   | { readonly type: 'step_cancelled'; readonly stepId: string }

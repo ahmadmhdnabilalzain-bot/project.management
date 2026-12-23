@@ -32,7 +32,8 @@ A step is signed only by the request that decides it (RULINGS §25):
 1. `POST /v1/projects/{projectId}/signatures/challenges` (`If-Match`: the record version) checks
    what the decision would be refused for (permission and `signature:create`, step open, outcome,
    intent, required comment, money in the comment), asks for a fresh sign-in, fixes what is signed
-   and returns what the signer is shown. Ten a minute for one person.
+   and returns what the signer is shown. Ten a minute for one person, counted
+   in the audit chain over the whole installation (429 with `Retry-After`).
 2. `POST /v1/projects/{projectId}/workflow/steps/{stepId}/decisions` with `signature` in the body.
    In one transaction: step-up check, the engine's locks (`lockForDecision`), `CommitService`, the
    decision, then `signature.created`. A replay of the same key signs nothing.
@@ -52,10 +53,17 @@ A record module injects `SignableRecords` and registers its `SignableRecordPort`
 `outcome` and `commentSha256` it is given into the snapshot and the outcome into `context.outcome`.
 Submittals register `signableSubmittal`: it loads by record and step, refuses a step of
 another submittal, holds the submittal row until the commit, and names a PDF by the hash of its
-canonical copy. While a copy is missing the submittal accepts no signature. **No record type asks
-for canonical copies of submittal files yet**, so until it does a submittal with a PDF cannot be
-signed. No default chain requires a signature. Without browser sessions the step-up check is
-`UNWIRED_STEP_UP`, which refuses every signature.
+canonical copy. While a copy is missing the submittal accepts no signature. The consultant's step of
+the default submittal chain asks for a signature. Without browser sessions the step-up check is
+`UNWIRED_STEP_UP`, which refuses every signature; without a key provider nothing can be sealed.
+
+## Reading signatures
+
+`SignatureHistory` lists the signatures of one record and verifies each from its stored rows as it
+is read: seal, chain, columns, the signed files (`SignableRecordPort.storedFiles`) and the
+`signature.created` audit event (`findAnchor`). The record's module says which steps the caller may
+see and serves the route (submittals: `GET .../submittals/{submittalId}/signatures`). A verdict
+other than `valid` is logged with its finding codes.
 
 | Refusal                       | Cause                                                                                  |
 | ----------------------------- | -------------------------------------------------------------------------------------- |
