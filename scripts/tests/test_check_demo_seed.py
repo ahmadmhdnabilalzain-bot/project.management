@@ -2235,6 +2235,18 @@ class SafetyTests(unittest.TestCase):
     def expect(self, mutate) -> None:
         self.assertIn("PROV-SAFETY", rules(run(mutate)))
 
+    def test_some_permits_are_in_force_at_every_hour_of_a_day(self) -> None:
+        def end_the_round_the_clock_one(doc: dict) -> None:
+            next(p for p in doc["provisional_safety"]["permits"] if p["id"] == "ptw-025").update(valid_hours=12)
+
+        self.expect(end_the_round_the_clock_one)
+
+    def test_work_in_the_dark_is_lit(self) -> None:
+        def unlit(doc: dict) -> None:
+            next(p for p in doc["provisional_safety"]["permits"] if p["id"] == "ptw-040")["controls"].remove("ct-light")
+
+        self.expect(unlit)
+
     def test_an_active_permit_is_valid_today(self) -> None:
         self.expect(lambda d: self.permit(d, "active").update(start_day=-9, valid_hours=10))
 

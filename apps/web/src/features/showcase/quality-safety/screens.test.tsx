@@ -1,5 +1,5 @@
 /** The screens in the real app: each opens, is free of serious faults, and keeps the party rules. */
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { physicalDirectionClasses, seriousViolations } from '../../../test/axe';
 import { TEST_PROJECT } from '../../../test/fake-api';
@@ -102,5 +102,45 @@ describe('what a party reads', () => {
     const table = await screen.findByRole('table', { name: 'People on the permit' }, WAIT);
     expect(table).toHaveTextContent('Fire watch');
     expect(table).not.toHaveTextContent(/Marbury|Quennell/);
+  });
+});
+
+describe('permits at the hour', () => {
+  // Dubai is four hours ahead of UTC.
+  it.each([
+    ['07:30', '2026-12-23T03:30:00Z', 6],
+    ['12:00', '2026-12-23T08:00:00Z', 7],
+    ['17:30', '2026-12-23T13:30:00Z', 6],
+    ['21:00', '2026-12-23T17:00:00Z', 3],
+    ['23:30', '2026-12-23T19:30:00Z', 3],
+    ['Sunday', '2026-12-27T08:00:00Z', 0],
+  ])('at_%s_the_overview_the_list_and_the_home_tile_agree', async (_, now, count) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(now));
+    try {
+      const { tiles } = await import('./tile');
+      const tile = await tiles
+        .find((each) => each.id === 'safety')
+        ?.load({ side: 'client', companyId: undefined } as never);
+      expect(tile?.value).toBe(count);
+
+      await renderApp({ path: `${base}/safety` });
+      await heading('Safety overview');
+      const label = await screen.findByText('Permits in force now', undefined, WAIT);
+      expect(label.parentElement).toHaveTextContent(new RegExp(`now\\s*${String(count)}`));
+      if (count === 0) {
+        expect(screen.getByText(/The site is closed today/)).toBeInTheDocument();
+      } else {
+        const rows = within(
+          screen.getByRole('table', { name: 'In force or asked for today' }),
+        ).getAllByRole('row');
+        expect(rows.filter((row) => /\d+ (h \d+ )?min left/.test(row.textContent))).toHaveLength(
+          count,
+        );
+        expect(document.body).not.toHaveTextContent(/(^|\D)0 h \d+ min left/);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
