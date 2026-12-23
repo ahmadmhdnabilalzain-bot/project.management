@@ -1,5 +1,5 @@
 import type { ResourceContext } from '@pm/policy';
-import type { WorkflowRecordClass, ReviewDrafts } from '@pm/contracts';
+import type { WorkflowRecordClass, ReviewDrafts, WorkflowDecisionOutcome } from '@pm/contracts';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type {
   AssigneeContext,
@@ -91,6 +91,14 @@ export interface DraftsSeenContext {
 }
 
 /** A cycle ended in a return: the record waits for its author. */
+export interface DecisionTerms {
+  readonly instanceId: string;
+  readonly cycle: number;
+  readonly stepKey: string;
+  readonly outcome: WorkflowDecisionOutcome;
+  readonly resubmissionDueOn: string | undefined;
+}
+
 export interface ReturnedEvent {
   readonly record: RecordRef;
   readonly instanceId: string;
@@ -155,6 +163,11 @@ export interface WorkflowModulePort {
   /** Nobody may take the step, so it did not open and no grant exists for it. */
   onUnassignable?(tx: TenantTransaction, context: StepHookContext): Promise<void>;
   onReturned?(tx: TenantTransaction, event: ReturnedEvent): Promise<void>;
+  /**
+   * What a person's decision fixes on the record besides its outcome, in the decision's
+   * transaction and after it. A module without it takes no date with a decision.
+   */
+  recordTerms?(tx: TenantTransaction, terms: DecisionTerms): Promise<void>;
   /**
    * Runs in the SAME transaction when the instance closes, so the record's own status and the
    * workflow close together or not at all. A throw rolls back the whole decision.

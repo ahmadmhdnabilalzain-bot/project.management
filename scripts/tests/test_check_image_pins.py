@@ -37,7 +37,7 @@ class ImagePinTest(unittest.TestCase):
         self.write("infra/renderer/compose.yaml", f"services:\n  renderer:\n    image: {GOTENBERG}\n")
         self.write("render.yaml", f"services:\n  - runtime: image\n    image:\n      url: {GOTENBERG}\n  - image:\n      url: {VALKEY}\n")
         self.write("infra/key-store/compose.yaml", f"services:\n  key-store:\n    image: {OPENBAO}\n")
-        self.write("infra/helm/pm-platform/values.yaml", f"keyStore:\n  deploy:\n    image: {OPENBAO}\nvirusScanner:\n  image: {CLAMAV}\n")
+        self.write("infra/helm/pm-platform/values.yaml", f"keyStore:\n  deploy:\n    image: {OPENBAO}\nvirusScanner:\n  image: {CLAMAV}\nrenderer:\n  image: {GOTENBERG}\n")
         self.write("apps/api/test/support/openbao.ts", f"const OPENBAO_IMAGE = '{OPENBAO}';\n")
 
     def write(self, relative: str, text: str) -> None:

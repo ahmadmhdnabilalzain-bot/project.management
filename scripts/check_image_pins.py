@@ -14,7 +14,7 @@ a tag can move, and these images are deployed.
   * Valkey:   infra/docker/docker-compose.yml, apps/api/test/support/infrastructure.ts, render.yaml
   * Caddy:    apps/web/Dockerfile, infra/render/auth-edge/Dockerfile,
               .github/workflows/ci.yml (job images)
-  * Gotenberg: infra/renderer/compose.yaml, render.yaml
+  * Gotenberg: infra/renderer/compose.yaml, the chart's values.yaml, render.yaml
   * OpenBao:   infra/key-store/compose.yaml, the chart's values.yaml,
                apps/api/test/support/openbao.ts
 
@@ -68,10 +68,11 @@ IMAGES = {
         "clamav/clamav",
         ("infra/docker/docker-compose.yml", "infra/helm/pm-platform/values.yaml"),
     ),
-    # One definition only: the dev stack extends it and the tests start what it says.
+    # The dev stack extends the compose file and the tests start what it says; the chart and the
+    # blueprint of the hosted demo run it.
     "gotenberg": (
         "gotenberg/gotenberg",
-        ("infra/renderer/compose.yaml", "render.yaml"),
+        ("infra/renderer/compose.yaml", "infra/helm/pm-platform/values.yaml", "render.yaml"),
     ),
 }
 # Where an unlisted pin would matter (anything that names an image to run or build).

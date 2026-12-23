@@ -1,8 +1,15 @@
 import type { WorkItemResponse } from '@pm/contracts';
-import { useId } from 'react';
+import { useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useReadOn } from '../../api/use-read-on';
-import { Button, Card, EmptyState, ErrorState, Skeleton } from '../../components/ui';
+import {
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  Skeleton,
+  useFocusAfterMore,
+} from '../../components/ui';
 import { useFormatters } from '../../i18n/use-formatters';
 import { useLanguage } from '../../i18n/use-language';
 import { useNow } from '../../i18n/use-now';
@@ -22,9 +29,19 @@ export function WorkPanel() {
   const headingId = useId();
   const items = work.data?.pages.flatMap((page) => page.data) ?? [];
   const readsOn = useReadOn(work, items.length === 0);
+  const sectionRef = useRef<HTMLElement>(null);
+  const askedForMore = useFocusAfterMore(
+    sectionRef,
+    items.map((item) => item.id),
+    work.hasNextPage,
+  );
 
   return (
-    <section aria-labelledby={headingId} className="@container flex flex-col gap-4">
+    <section
+      ref={sectionRef}
+      aria-labelledby={headingId}
+      className="@container flex flex-col gap-4"
+    >
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 id={headingId} className="text-lg">
           {t('work.title')}
@@ -66,7 +83,10 @@ export function WorkPanel() {
                 variant="secondary"
                 size="sm"
                 isLoading={work.isFetchingNextPage}
-                onClick={() => void work.fetchMore()}
+                onClick={() => {
+                  askedForMore();
+                  void work.fetchMore();
+                }}
               >
                 {t('work.more')}
               </Button>

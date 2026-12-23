@@ -34,7 +34,7 @@ type DetailStep = SubmittalDetail['reviewSteps'][number];
 export function reviewStep(changes: Partial<DetailStep> = {}): DetailStep {
   return {
     stepId: id('0e001'),
-    stepKey: 'consultant',
+    stepKey: 'consultantReview',
     stageIndex: 1,
     status: 'open',
     organisationId: id('0000b'),
@@ -76,6 +76,9 @@ export function submittal(changes: Partial<SubmittalDetail> = {}): SubmittalDeta
     ownerOrganisationId: id('0000a'),
     ownerOrganisationName: 'Gulf Build',
     handlerUserId: null,
+    reviewDueOn: null,
+    resubmissionDueOn: null,
+    proposedResubmissionOn: null,
     reviewSteps: [reviewStep()],
     actions: [],
     rowVersion: 4,
@@ -92,6 +95,8 @@ export function submittal(changes: Partial<SubmittalDetail> = {}): SubmittalDeta
         outcome: null,
         outcomeCode: null,
         submittedAt: '2026-12-12T06:00:00.000Z',
+        reviewDueOn: null,
+        resubmissionDueOn: null,
       },
     ],
     ...changes,
@@ -132,6 +137,7 @@ export function challenge(
     },
     outcome: 'approved',
     comment: null,
+    resubmissionDueOn: null,
     files: [
       {
         documentVersionId: id('0a001'),
@@ -206,7 +212,9 @@ export function fakeSubmittals(server: FakeSubmittals = {}) {
         const all =
           options.query?.['filter[waitingOn]'] === 'me'
             ? records.filter((entry) => entry.reviewSteps.some((step) => step.choices.length > 0))
-            : records;
+            : options.query?.['filter[review]'] === 'late'
+              ? records.filter((entry) => (entry.reviewDueOn ?? '9999') < '2026-01-01')
+              : records;
         const from = Number(options.query?.['cursor'] ?? 0);
         const to = from + (server.pageSize ?? all.length);
         const nextCursor = to < all.length ? String(to) : null;
