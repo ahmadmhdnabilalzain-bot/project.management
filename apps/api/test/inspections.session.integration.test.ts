@@ -33,8 +33,7 @@ let rival: Person;
 let activity: string;
 let place: string;
 
-const run = <T = Record<string, unknown>>(text: string, values: unknown[] = []) =>
-  fixture.adminPool.query(text, values) as unknown as Promise<{ rows: T[] }>;
+const run = (text: string, values: unknown[] = []) => fixture.adminPool.query(text, values);
 
 async function as(person: Person): Promise<Browser> {
   const browser = new Browser(app);
@@ -62,7 +61,7 @@ async function company(partyType: string, role: string, orgType = partyType): Pr
 }
 
 async function node(table: 'wbs_nodes' | 'location_nodes', type: string, code: string) {
-  const { rows } = await run<{ id: string }>(
+  const { rows } = await run(
     `insert into ${table} (tenant_id, project_id, node_type, code, name_en, path, depth,
        created_by, updated_by)
      values ($1, $2, $3, $4, $4, '/' || $4, 0, $5, $5) returning id`,

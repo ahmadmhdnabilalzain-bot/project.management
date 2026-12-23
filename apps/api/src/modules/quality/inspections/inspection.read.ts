@@ -51,7 +51,7 @@ export class InspectionReads {
     options: { readonly lock?: boolean } = {},
   ) {
     const request = await this.repository.find(tx, id, options);
-    if (request === null || request.projectId !== projectId) throw inspectionNotFound();
+    if (request?.projectId !== projectId) throw inspectionNotFound();
     const visibility = visibilityOf(principal, projectId, request);
     if (visibility === 'hidden') throw inspectionNotFound();
     return { request, isInvolved: visibility === 'full' };

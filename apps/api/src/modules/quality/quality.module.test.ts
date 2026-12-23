@@ -21,7 +21,10 @@ describe('QualityModule', () => {
   it('provides_the_numbering_port_backed_by_the_platform_service', async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [FakeNumberingModule, QualityModule],
-    }).compile();
+    })
+      // What the inspection providers need from the application; the numbering port stays real.
+      .useMocker(() => ({ setContext: () => undefined }))
+      .compile();
     const port = moduleRef.get(QualityNumbering);
     expect(port).toBeInstanceOf(PlatformQualityNumbering);
     await port.allocate(

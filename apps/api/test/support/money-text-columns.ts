@@ -120,6 +120,44 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'responsibility_rows.retired_reason': {
     guardedBy: 'ResponsibilityService.retire: MoneyGuard.checkAll',
   },
+  'inspection_attempts.lang': { notFreeText: 'A closed list (CHECK constraint).' },
+  'inspection_attempts.notes': {
+    guardedBy: 'InspectionService create and edit: MoneyGuard.checkAll',
+  },
+  'inspection_attempts.result': { notFreeText: 'A closed list (CHECK constraint).' },
+  'inspection_attempts.result_comment': {
+    guardedBy: 'WorkflowEngineService decision comment: MoneyGuard.checkAll',
+  },
+  'inspection_checklist_items.inspector_answer': {
+    notFreeText: 'A closed list (CHECK constraint).',
+  },
+  'inspection_checklist_items.inspector_comment': {
+    guardedBy: 'InspectionService checklist: MoneyGuard.checkAll',
+  },
+  'inspection_checklist_items.inspector_na_reason': {
+    guardedBy: 'InspectionService checklist: MoneyGuard.checkAll',
+  },
+  'inspection_checklist_items.item_key': { notFreeText: 'Copied from the checklist template.' },
+  'inspection_checklist_items.requester_answer': {
+    notFreeText: 'A closed list (CHECK constraint).',
+  },
+  'inspection_checklist_items.requester_na_reason': {
+    guardedBy: 'InspectionService checklist: MoneyGuard.checkAll',
+  },
+  'inspection_checklist_items.text_ar': { notFreeText: 'Copied from the checklist template.' },
+  'inspection_checklist_items.text_en': { notFreeText: 'Copied from the checklist template.' },
+  'inspection_requests.discipline_code': { notFreeText: 'A short code the request schema checks.' },
+  'inspection_requests.no_itp_reason': {
+    guardedBy: 'InspectionService create and edit: MoneyGuard.checkAll',
+  },
+  'inspection_requests.ref': { notFreeText: 'A number the numbering service made.' },
+  'inspection_requests.status': { notFreeText: 'A closed list (CHECK constraint).' },
+  'inspection_slots.kind': { notFreeText: 'A closed list (CHECK constraint).' },
+  'wir_comment_actions.lang': { notFreeText: 'A closed list (CHECK constraint).' },
+  'wir_comment_actions.status': { notFreeText: 'A closed list (CHECK constraint).' },
+  'wir_comment_actions.text': {
+    guardedBy: 'InspectionService comment actions: MoneyGuard.checkAll',
+  },
   'responsibility_rows.status': { notFreeText: 'A closed list (CHECK constraint).' },
   'review_comments.body': { guardedBy: 'MarkupService comments: MoneyGuard.checkAll' },
   'review_comments.lang': { notFreeText: 'A closed list the request schema checks.' },

@@ -129,7 +129,10 @@ export class InspectionController {
         route: { template: createInspectionRoute.path, params: {} },
         body,
         status: 201,
-        authorise: () => Promise.resolve(this.service.assertMayCreate(caller)),
+        authorise: () => {
+          this.service.assertMayCreate(caller);
+          return Promise.resolve();
+        },
         work: (tx) => this.service.create(tx, caller, body),
       }),
     );
