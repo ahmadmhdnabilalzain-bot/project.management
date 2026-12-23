@@ -239,7 +239,10 @@ export function createHarness(postgres: WorkflowPostgres, options: HarnessOption
     },
     outbox: new Outbox(),
     audit: new AuditWriter(() => clock.at),
-    logger: { error: (fields) => void logged.push(fields) },
+    logger: {
+      info: (fields) => void logged.push(fields),
+      error: (fields) => void logged.push(fields),
+    },
     clock,
     // A test steps through time, so the timers are judged by its clock, not the database's.
     timerTime: () => Promise.resolve(clock.at),

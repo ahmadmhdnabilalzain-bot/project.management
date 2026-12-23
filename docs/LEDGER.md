@@ -822,3 +822,11 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
   - Findings that are not fixed yet stay out of this public repository (L-008), as in L-058. The owner gets them in chat.
 - **Enforced in:** `docs/HANDOVER.md` (Active work).
 - **Status:** active
+
+### L-069 — 2026-12-23 — The handover every 30 minutes, again
+
+- **Source:** chat, session `session_01MHFn2pmJyvNikjPxyrMQCK`
+- **Verbatim:** "Update repo handover every 30 minutes"
+- **Interpretation:** confirms L-067. The leader keeps the handover and the chat history up to date every 30 minutes while it works. A second scheduled reminder now runs half an hour after the first, because one reminder can run only once an hour.
+- **Enforced in:** `docs/HANDOVER.md` (Active work).
+- **Status:** active

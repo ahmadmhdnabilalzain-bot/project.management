@@ -48,10 +48,14 @@ beforeAll(async () => {
     silent,
     { decisionsOf: () => Promise.resolve([]) },
   );
-  commands = new SubmittalCommands(drafts, new IdempotencyService(fixture.database, silent), {
-    submitIn: () => Promise.reject(new Error('Drafts are never sent here.')),
-    assertMaySubmit: () => Promise.reject(new Error('Drafts are never sent here.')),
-  });
+  const never = () => Promise.reject(new Error('Drafts are never sent here.'));
+  commands = new SubmittalCommands(
+    drafts,
+    new IdempotencyService(fixture.database, silent),
+    { submitIn: never, assertMaySubmit: never },
+    { assertMay: never, recallIn: never, withdrawIn: never, startRevisionIn: never },
+    { askAgain: never },
+  );
 });
 
 afterAll(async () => {
@@ -63,6 +67,7 @@ const everything: SubmittalAccess = {
   mayCreate: () => true,
   mayEdit: () => true,
   maySubmit: () => true,
+  mayClose: () => true,
   mayDecide: () => true,
 };
 const contractor: SubmittalCaller = {

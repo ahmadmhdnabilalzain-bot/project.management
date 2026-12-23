@@ -59,6 +59,11 @@ reference and the device, never a guess at a person. The trigger runs with the w
 rights, is not a definer, ignores removed appointments, and refuses what it cannot justify
 (SQLSTATE GR018).
 
+The grants of an attendance event are read by their own grantee only (the restrictive policy
+`grant_own_attendance` on `record_party_grant`). Other grants show a project's parties who holds
+a record; an attendance grant would also show, to a consultant or another contractor, which
+company had somebody at a gate and, through the record id, when.
+
 **An event with no holder and no acting company gets no grant at all.** It is kept, because
 attendance is evidence for pay, but nobody reads it and it blocks no removal. It is the one
 record that may exist without an originator: the condition of its originator trigger says so
