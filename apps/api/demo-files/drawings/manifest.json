@@ -268,5 +268,68 @@
     "title": "Roof drainage",
     "documents": [],
     "submittal": null
+  },
+  {
+    "file": "MEP-AC-101-A.pdf",
+    "cad": "MEP-AC-101-A.dxf",
+    "number": "MEP-AC-101",
+    "revision": "A",
+    "title": "Extract and fresh air duct layout",
+    "documents": [],
+    "submittal": null
+  },
+  {
+    "file": "MEP-AC-001-B.pdf",
+    "cad": "MEP-AC-001-B.dxf",
+    "number": "MEP-AC-001",
+    "revision": "B",
+    "title": "Chilled water riser diagram",
+    "documents": [],
+    "submittal": null
+  },
+  {
+    "file": "MEP-AC-002-A.pdf",
+    "cad": "MEP-AC-002-A.dxf",
+    "number": "MEP-AC-002",
+    "revision": "A",
+    "title": "Roof plant layout",
+    "documents": [],
+    "submittal": null
+  },
+  {
+    "file": "MEP-AC-601-A.pdf",
+    "cad": "MEP-AC-601-A.dxf",
+    "number": "MEP-AC-601",
+    "revision": "A",
+    "title": "Schedule of mechanical equipment",
+    "documents": [],
+    "submittal": null
+  },
+  {
+    "file": "MEP-FF-101-A.pdf",
+    "cad": "MEP-FF-101-A.dxf",
+    "number": "MEP-FF-101",
+    "revision": "A",
+    "title": "Sprinkler layout, typical floor",
+    "documents": [],
+    "submittal": null
+  },
+  {
+    "file": "MEP-FF-001-A.pdf",
+    "cad": "MEP-FF-001-A.dxf",
+    "number": "MEP-FF-001",
+    "revision": "A",
+    "title": "Wet riser and sprinkler riser diagram",
+    "documents": [],
+    "submittal": null
+  },
+  {
+    "file": "MEP-FF-002-A.pdf",
+    "cad": "MEP-FF-002-A.dxf",
+    "number": "MEP-FF-002",
+    "revision": "A",
+    "title": "Fire pump room",
+    "documents": [],
+    "submittal": null
   }
 ]

@@ -4,7 +4,7 @@
 ids in docs/design/demo-seed/03; a sheet with neither is one a presenter uploads by hand.
 """
 
-from sheets import plumbing, low_current, power_plans, electrical, cctv, ceiling, facade, floor_plan, hvac, roof, slab, toilet_core
+from sheets import mechanical, plumbing, low_current, power_plans, electrical, cctv, ceiling, facade, floor_plan, hvac, roof, slab, toilet_core
 
 
 def _seed(title, documents=(), submittal=None):
@@ -43,4 +43,11 @@ SHEETS = (
     ("MEP-PL-002-A", plumbing.pump_room, "A", _seed("Water pump room and ground tank")),
     ("MEP-PL-003-A", plumbing.drainage_riser, "A", _seed("Drainage riser diagram")),
     ("MEP-PL-201-A", plumbing.roof_drainage, "A", _seed("Roof drainage")),
+    ("MEP-AC-101-A", mechanical.extract, "A", _seed("Extract and fresh air duct layout")),
+    ("MEP-AC-001-B", mechanical.chw_riser, "B", _seed("Chilled water riser diagram")),
+    ("MEP-AC-002-A", mechanical.roof_plant, "A", _seed("Roof plant layout")),
+    ("MEP-AC-601-A", mechanical.equipment, "A", _seed("Schedule of mechanical equipment")),
+    ("MEP-FF-101-A", mechanical.sprinklers, "A", _seed("Sprinkler layout, typical floor")),
+    ("MEP-FF-001-A", mechanical.wet_riser, "A", _seed("Wet riser and sprinkler riser diagram")),
+    ("MEP-FF-002-A", mechanical.fire_pumps, "A", _seed("Fire pump room")),
 )
