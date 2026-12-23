@@ -140,7 +140,8 @@ owner is in `docs/CHAT_HISTORY.md`, and older history is in git and the ledger.
 - **Code: the first administrator** (#341, merged through the leader's branch, migration 0064): a command gives an empty installation its company and invites its first administrator. Runbook: `docs/runbooks/first-administrator.md`. Every installation runs the role script again before this migration.
 - **Code: meeting series** (#353, replaces #346, migration 0065): a meeting that was moved is not generated a second time, and a series can be ended with a reason.
 - **Code: safer operation** (#352, in #353): production refuses a database or Valkey address without verified TLS unless the operator opts out per server, the API gets no mail settings, and Dependabot covers npm and pip.
-- **Code: signed list cursors** (#340), used by the progress node list. The attendance list moves to the same signer.
+- **Code: signed list cursors** (#340), used by the progress node list and the attendance list.
+- **Code: attendance typed by hand** (#347, in #361, migration 0066): an entry with a reason, a second person who confirms it, a review queue and corrections, of which an event has at most one confirmed. A file on an entry is not possible yet: it needs an attachable record type of its own.
 - **Design: people screens** (#259): My Work, staff documents and attendance, `docs/design/people-web.md`.
 - **Design: site screens** (#221, #239): daily report, inspections, NCR, site registers and the offline conflict screen, with mock-ups.
 - **Code: a published drawing is given to a company that came later** (#335), API only: no screen and no notice to the recipient yet.
@@ -199,7 +200,7 @@ owner is in `docs/CHAT_HISTORY.md`, and older history is in git and the ledger.
 - **Docker works in cloud containers once it is started by hand:** `dockerd > /tmp/dockerd.log 2>&1 &`, wait 8 seconds. Build the packages first (`pnpm -r --filter './packages/*' run build`), then `npx vitest run test/<file>` in `apps/api` runs the Testcontainers tests. `turbo` cannot spawn, so run package checks one at a time.
 - Plugins ask for a set-up questionnaire when a session starts (Agent Archive, Socratic). Tell every worker to ignore it, or it waits for an answer.
 - Work that is not pushed is lost with its machine. Every worker pushes at least every 30 minutes.
-- Migrations are numbered in merge order, and the journal `when` must strictly increase (RULINGS §7). Main ends at **0065**. A PR keeps its migration in `apps/api/drizzle/drafts/` and gets its number at the merge with `scripts/renumber_migrations`.
+- Migrations are numbered in merge order, and the journal `when` must strictly increase (RULINGS §7). Main ends at **0066**. A PR keeps its migration in `apps/api/drizzle/drafts/` and gets its number at the merge with `scripts/renumber_migrations`.
 
 ### Sessions from the old accounts
 
@@ -322,7 +323,7 @@ Not started yet, in this order: the workflow tables (integrity rules, after `cla
 
 ### Order of the migration numbers
 
-Main ends at **0065**. The next number is 0066. A numbered migration is named after its slice (`0058_m02_4a`), because its tests look it up by that name.
+Main ends at **0066**. The next number is 0067. A numbered migration is named after its slice (`0058_m02_4a`), because its tests look it up by that name.
 
 How a number is taken, by the worker or by the leader:
 
@@ -350,7 +351,6 @@ Status words:
 
 | PR / branch | Slice | Status | What is left |
 | --- | --- | --- | --- |
-| #347 `claude/p4-attendance-by-hand` | M10-2a slice B: hand entries, co-signing, review queue | MERGE at `8a851ef7`, on green, then its number; migration `M10-2b`, session `session_01MHFn2tf449TScSx6xhrqhH` | Also moves the attendance list to the shared cursor signer (§28) and checks what `grant_live_reader` shows a consultant about the time of a swipe. |
 | Drawings for a company that joins, next | none | to do | A notice to the recipient, and the screen, which needs `actions` and a read of the companies that lack a revision. |
 | #325 `claude/pc-owner-decisions` | M02-12b, submittal screens | FIX (list sent 06:18), merges after #351 and #349, session `session_01MHFn2qqs6Eykhpq9iknZXM` | The accepted look and the corrections of the code review were lost and are made again: 1. Blocking: after a refused save, a second save undoes a colleague's change. 2. When a colleague decides first, the typed reason vanishes without a word. 3. No test that work packages stay within their project. 4. "Try again" after a failed upload can add the file twice. 5. A new file link on every change. The drawing sits beside the decision, and the list says what waits and what is late. A bucket that is already set up needs the CORS rule of `infra/storage/cors.template.json` applied again. |
 | #349 `claude/p4-submittals-after-answer` | M02-4b, submittals after the answer | REVIEW, session `session_01MHFn2qJuksBajxorkUkvid` | New revision of a returned submittal, recall, withdrawal, the drawing number and the canonical copy checked at submit, an expected refusal logged as information. |
@@ -367,7 +367,7 @@ Status words:
 | Contracts, screens | a fresh worker | to do | The seed test named above, then the plan of the contract screens. |
 | Meetings, second slice | Who runs a series after its chair, the nightly job, the minutes | to do, a fresh worker | Plan first, when a cloud place is free. |
 | Demo host | none | waits for the owner | The recurring jobs need a paid Render worker: ask the owner when the demo needs it. |
-| Merged this round | leader | #165, #197, #186, #162, #199, #185, #192, #195, #191, #202, #193, #194, #204, #203, #207, #200, #213, #154, #215, #198, #216, #217, #209, #212, #161, #205, #220, #222, #211, #219, #196, #229, #230, #223, #158, #231, #201, #232, #221, #234, #225, #236, #241, #238, #237, #242, #206, #239, #224, #247, #249, #251, #252, #233, #218, #255, #248, #214, #227, #260, #240, #257, #259, #265, #258, #256, #267, #269, #273, #226, #244, #270, #276, #274, #250, #278, #279, #261, #243, #235, #283, #287, #246, #272, #288, #254, #289, #290, #263, #284, #253, #271, #292, #291, #268, #286, #266, #281, #228, #298, #277, #262, #294, #300, #285, #302, #282, #293, #305, #307, #309 (replaces #295), #311, #312 (replaces #296, #301, #304, #275, #264), #314, #316, #318, #306, #280, #320 (replaces #310, #313, #303, #308), #321, #323, #327 (replaces #299 and #319), #324, #329, #336, #331, #335, #337 (replaces #326, #297, #322, #317, #334, #333, #330), #339 (replaces #315), #342 (replaces #338), #340, #343, #341 (through the leader's branch), #344, #353 (replaces #346 and #352) | Done. #122, #123, #208 and #210 are closed. |
+| Merged this round | leader | #165, #197, #186, #162, #199, #185, #192, #195, #191, #202, #193, #194, #204, #203, #207, #200, #213, #154, #215, #198, #216, #217, #209, #212, #161, #205, #220, #222, #211, #219, #196, #229, #230, #223, #158, #231, #201, #232, #221, #234, #225, #236, #241, #238, #237, #242, #206, #239, #224, #247, #249, #251, #252, #233, #218, #255, #248, #214, #227, #260, #240, #257, #259, #265, #258, #256, #267, #269, #273, #226, #244, #270, #276, #274, #250, #278, #279, #261, #243, #235, #283, #287, #246, #272, #288, #254, #289, #290, #263, #284, #253, #271, #292, #291, #268, #286, #266, #281, #228, #298, #277, #262, #294, #300, #285, #302, #282, #293, #305, #307, #309 (replaces #295), #311, #312 (replaces #296, #301, #304, #275, #264), #314, #316, #318, #306, #280, #320 (replaces #310, #313, #303, #308), #321, #323, #327 (replaces #299 and #319), #324, #329, #336, #331, #335, #337 (replaces #326, #297, #322, #317, #334, #333, #330), #339 (replaces #315), #342 (replaces #338), #340, #343, #341 (through the leader's branch), #344, #353 (replaces #346 and #352), #361 (carries #347) | Done. #122, #123, #208 and #210 are closed. |
 
 ## How to resume
 
