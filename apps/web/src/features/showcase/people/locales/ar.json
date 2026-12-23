@@ -19,7 +19,7 @@
     "valid": "سارية",
     "expiring": "تنتهي خلال 30 يومًا",
     "expired": "منتهية",
-    "registered": "مسجَّلة"
+    "registered": "بلا تاريخ انتهاء"
   },
   "standing": {
     "label": "الوضع",

@@ -1,13 +1,18 @@
+import safety from 'demo-seed:28-provisional-safety.yaml';
 import { describe, expect, it } from 'vitest';
 import {
   contactNameFor,
   ncrCostFor,
   permitClock,
-  permitsToday,
+  permitsInForce,
+  permitsOfDay,
+  minutesOfDay,
   pourState,
   tallySnags,
   isNcrOverdue,
 } from './model.js';
+import { parseSafety } from './records';
+import { safetyOnWorkingDays } from './working-days';
 import type { ContractParties, NcrCost, Permit, Pour, Snag } from './types.js';
 
 const contracts: ContractParties[] = [
@@ -95,12 +100,15 @@ describe('the clock of a permit', () => {
   });
 
   it('lists_today_what_is_in_force_suspended_or_asked_for_today', () => {
-    const today = permitsToday([
-      permit({ id: 'closed', status: 'closed' }),
-      permit({ id: 'tomorrow', status: 'requested', start_day: 1 }),
-      permit({ id: 'asked', status: 'requested' }),
-      permit({ id: 'stopped', status: 'suspended', valid_hours: 5 }),
-    ]);
+    const today = permitsOfDay(
+      [
+        permit({ id: 'closed', status: 'closed' }),
+        permit({ id: 'tomorrow', status: 'requested', start_day: 1 }),
+        permit({ id: 'asked', status: 'requested' }),
+        permit({ id: 'stopped', status: 'suspended', valid_hours: 5 }),
+      ],
+      '2026-12-23',
+    );
     expect(today.map((entry) => entry.id)).toEqual(['stopped', 'asked']);
   });
 });
@@ -136,5 +144,38 @@ describe('a late non-conformity', () => {
     expect(isNcrOverdue({ status: 'issued', due_day: 0 })).toBe(false);
     expect(isNcrOverdue({ status: 'rectified', due_day: -9 })).toBe(false);
     expect(isNcrOverdue({ status: 'closed', due_day: -9 })).toBe(false);
+  });
+});
+
+describe('the rota of permits', () => {
+  const week = (today: string) => safetyOnWorkingDays(parseSafety(safety), today).permits;
+
+  it('keeps_three_to_seven_in_force_at_every_quarter_hour_of_a_working_day', () => {
+    for (const today of ['2026-12-23', '2026-12-26', '2026-12-28']) {
+      for (let minute = 0; minute < 24 * 60; minute += 15) {
+        const count = permitsInForce(week(today), today, minute).length;
+        expect(count, `${today} ${String(minute)}`).toBeGreaterThanOrEqual(3);
+        expect(count, `${today} ${String(minute)}`).toBeLessThanOrEqual(7);
+      }
+    }
+  });
+
+  it('has_none_on_a_day_off', () => {
+    for (const today of ['2026-12-27', '2027-01-01']) {
+      expect(permitsOfDay(week(today), today)).toEqual([]);
+    }
+  });
+
+  it('lights_the_work_done_in_the_dark_and_watches_its_hot_work', () => {
+    const today = '2026-12-23';
+    for (const minute of [2 * 60, 19 * 60, 23 * 60]) {
+      for (const each of permitsInForce(week(today), today, minute)) {
+        const startsInTheDark = minutesOfDay(each.start_time) >= 17 * 60;
+        if (startsInTheDark || minute < 6 * 60) expect(each.controls).toContain('ct-light');
+        if (each.type === 'hot_works') {
+          expect(each.team.map((member) => member.role)).toContain('fire_watch');
+        }
+      }
+    }
   });
 });

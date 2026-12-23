@@ -46,7 +46,7 @@ export function RegisterPage() {
             key: 'name',
             header: t('field.material'),
             cell: (m) => (
-              <div className="min-w-48">
+              <div className="min-w-40">
                 <MaterialName id={m.id} records={records} />
               </div>
             ),

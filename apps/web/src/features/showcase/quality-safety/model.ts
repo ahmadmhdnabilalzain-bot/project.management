@@ -12,6 +12,8 @@ import type {
   Snag,
   SnagStatus,
 } from './types.js';
+import { DEFAULT_TIME_ZONE } from '../../../i18n/format';
+import { isDayOff } from '../working-days';
 
 /**
  * The cost record of an NCR, for the two companies of its contract only (L-055): the client and the
@@ -43,13 +45,27 @@ export const isNcrOverdue = (ncr: Pick<Ncr, 'status' | 'due_day'>): boolean =>
 
 const MINUTES_A_DAY = 24 * 60;
 
+/** What the clock needs of a permit. */
+export type TimedPermit = Pick<Permit, 'status' | 'start_day' | 'start_time' | 'valid_hours'>;
+
 export function minutesOfDay(time: string): number {
   const [hours = '0', minutes = '0'] = time.split(':');
   return Number(hours) * 60 + Number(minutes);
 }
 
+/** The minute of today on site. */
+export const siteMinute = (): number =>
+  minutesOfDay(
+    new Intl.DateTimeFormat('en-GB', {
+      timeZone: DEFAULT_TIME_ZONE,
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).format(new Date()),
+  );
+
 /** When the permit runs out, in minutes from the start of today. */
-export const permitEnd = (permit: Permit): number =>
+export const permitEnd = (permit: TimedPermit): number =>
   permit.start_day * MINUTES_A_DAY + minutesOfDay(permit.start_time) + permit.valid_hours * 60;
 
 export type PermitClock =
@@ -58,24 +74,37 @@ export type PermitClock =
   | { readonly state: 'ended' };
 
 /** The time left on an active or suspended permit, `now` being the minute of today on site. */
-export function permitClock(permit: Permit, now: number): PermitClock {
+export function permitClock(permit: TimedPermit, now: number): PermitClock {
   const start = permit.start_day * MINUTES_A_DAY + minutesOfDay(permit.start_time);
   if (now < start) return { state: 'not_started', minutes: start - now };
   const left = permitEnd(permit) - now;
   return left > 0 ? { state: 'running', minutes: left } : { state: 'ended' };
 }
 
-/** Permits that touch today: in force, suspended, or asked for today. */
-export function permitsToday(permits: readonly Permit[]): Permit[] {
+/**
+ * The permits of a day on site: those still standing that have begun, and those asked for it. On a
+ * day off there are none. The overview, the list and the home tile all count from here.
+ */
+export function permitsOfDay<T extends TimedPermit>(permits: readonly T[], today: string): T[] {
+  if (isDayOff(today, true)) return [];
   return permits
-    .filter(
-      (permit) =>
-        permit.status === 'active' ||
-        permit.status === 'suspended' ||
-        (permit.status === 'requested' && permit.start_day === 0),
+    .filter((permit) =>
+      permit.status === 'active' || permit.status === 'suspended'
+        ? permit.start_day <= 0 && permitEnd(permit) > 0
+        : permit.status === 'requested' && permit.start_day === 0,
     )
     .sort((a, b) => permitEnd(a) - permitEnd(b));
 }
+
+/** The permits whose hours are running at `minute` of today and that are not stopped. */
+export const permitsInForce = <T extends TimedPermit>(
+  permits: readonly T[],
+  today: string,
+  minute: number,
+): T[] =>
+  permitsOfDay(permits, today).filter(
+    (permit) => permit.status === 'active' && permitClock(permit, minute).state === 'running',
+  );
 
 export const teamSize = (permit: Permit): number =>
   permit.team.reduce((sum, member) => sum + member.count, 0);

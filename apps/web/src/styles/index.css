@@ -224,3 +224,75 @@
     transform: translateX(60%);
   }
 }
+
+/* Paper is white: a page printed from the dark theme takes dark words with it. */
+@media print {
+  :root[data-theme='dark'] {
+    color-scheme: light;
+    --color-canvas: white;
+    --color-surface: white;
+    --color-raised: white;
+    --color-on-accent: white;
+    --color-text: black;
+    --color-text-muted: black;
+    --color-text-faint: black;
+    --color-ink: black;
+    --color-accent: black;
+    --color-now-text: black;
+    --color-positive: black;
+    --color-attention: black;
+    --color-critical: black;
+    --color-info: black;
+  }
+}
+
+/* A table that does not fit: each row on its own lines, every value under its column's name. */
+.stack-rows,
+.stack-rows tbody,
+.stack-rows caption {
+  display: block;
+}
+
+.stack-rows thead {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.stack-rows tbody tr {
+  display: flex;
+  flex-wrap: wrap;
+  padding-block: 0.5rem;
+}
+
+.stack-rows tbody td {
+  flex: 1 1 9rem;
+  min-width: 0;
+  padding-block: 0.25rem;
+  text-align: start;
+}
+
+.stack-rows tbody td:first-child {
+  flex-basis: 100%;
+  font-weight: 500;
+}
+
+.stack-rows tbody td[data-label]:not(:first-child)::before {
+  content: attr(data-label);
+  display: block;
+  color: var(--color-text-faint);
+  font-size: var(--text-xs);
+}
+
+/* A wide matrix scrolls: a shadow at the edge says that there is more. */
+.scroll-edge {
+  background:
+    linear-gradient(to right, var(--color-canvas) 40%, transparent) left / 3rem 100% no-repeat local,
+    linear-gradient(to left, var(--color-canvas) 40%, transparent) right / 3rem 100% no-repeat local,
+    radial-gradient(farthest-side at left, var(--color-divider-strong), transparent) left / 1rem
+      100% no-repeat scroll,
+    radial-gradient(farthest-side at right, var(--color-divider-strong), transparent) right / 1rem
+      100% no-repeat scroll;
+}

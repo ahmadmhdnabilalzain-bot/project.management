@@ -62,7 +62,10 @@ export function EmergencyScreen() {
                     external?.phone ??
                     numbers.find((n) => n.code === external?.public_number_code)?.phone ??
                     '';
-                  return (
+                  // Only the public short numbers are real; no invented number is shown as one.
+                  return phone.startsWith('+') ? (
+                    <span>{word('emergency.siteNumber')}</span>
+                  ) : (
                     <span dir="ltr" className="whitespace-nowrap tabular-nums">
                       {phone}
                     </span>

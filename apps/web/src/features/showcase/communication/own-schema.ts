@@ -85,7 +85,6 @@ export const ownSchema = z.object({
       events: z.array(followEvent),
     }),
   ),
-  provisional_authority_missing: z.array(z.object({ name: text, name_ar: text })),
   provisional_subcontractor_sends: z.array(
     z.object({
       id: text,

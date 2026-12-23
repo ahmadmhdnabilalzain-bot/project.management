@@ -35,11 +35,11 @@ The look is "Daylight Gallery" (L-085), built for the PC first.
 
 ## 3. Elevation
 
-A card has no shadow. Only what floats lifts (menus, dialogs), and the one glass pane of a page.
+A card is a section of the ground under a hairline, with no fill and no shadow. Only what floats lifts (menus, dialogs), and the one glass pane of a page.
 
 ## 4. Radii, spacing and layout
 
-Controls 4 px, panels and cards 8 px, the glass pane 16 px. Table rows are 44 to 48 px.
+Controls 4 px, panels 8 px, the glass pane 16 px. Table rows are 44 to 48 px.
 The slab is 56 px high on a main page, a button 40 px in a register.
 
 ## 5. Typography

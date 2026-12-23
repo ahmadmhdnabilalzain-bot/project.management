@@ -20,6 +20,8 @@ export function statusOf(
   submittal: Pick<Submittal, 'status' | 'review_code'> | undefined,
 ): MaterialStatus {
   if (submittal === undefined || submittal.status === 'draft') return 'to_be_submitted';
+  // A code the developer has still to accept is not an approval yet.
+  if (submittal.status === 'developer_approval') return 'in_review';
   if (submittal.review_code) return BY_CODE[submittal.review_code];
   return submittal.status === 'returned_incomplete' ? 'returned' : 'in_review';
 }

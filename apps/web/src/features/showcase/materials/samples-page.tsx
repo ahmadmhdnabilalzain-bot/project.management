@@ -40,6 +40,7 @@ function Gallery({ records }: { readonly records: Records }) {
         <TextField
           type="search"
           label={t('filter.search')}
+          placeholder={t('filter.searchHint')}
           value={q}
           onChange={(event) => {
             change({ q: event.target.value });

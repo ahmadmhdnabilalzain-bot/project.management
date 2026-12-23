@@ -41,7 +41,7 @@ export function VendorCard({
   return (
     <Card title={t('maker.title')}>
       {round && comparison && (
-        <dl className="mb-3 grid gap-x-6 gap-y-2 sm:grid-cols-[max-content_1fr]">
+        <dl className="mb-3 grid gap-x-6 gap-y-2 sm:grid-cols-[minmax(0,max-content)_minmax(0,1fr)]">
           <dt className="text-sm text-text-muted">{t('maker.offered')}</dt>
           <dd className="flex flex-wrap items-center gap-2 font-medium">
             <bdi>{round.revision.maker}</bdi>
@@ -154,7 +154,7 @@ export function About({
 
   return (
     <Card>
-      <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-[max-content_1fr]">
+      <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-[minmax(0,max-content)_minmax(0,1fr)]">
         {rows.map(([term, value]) => (
           <div key={term} className="contents">
             <dt className="text-sm text-text-muted">{term}</dt>
@@ -173,6 +173,8 @@ function StageLink({ children }: { readonly children: string }) {
   return slug === undefined ? (
     <>{children}</>
   ) : (
-    <RecordLink to={`stages/${slug}`}>{children}</RecordLink>
+    <RecordLink to={`stages/${slug}`} isWrapping>
+      {children}
+    </RecordLink>
   );
 }

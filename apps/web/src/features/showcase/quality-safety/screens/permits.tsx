@@ -2,7 +2,8 @@ import { DataTable } from '../../../../components/ui/data-table';
 import type { PageProps } from '../../define-area';
 import { Facts, Register, RecordLink, ShowcaseHeader, StatusPill, Timeline } from '../../ui';
 import { useNames, useSafety } from '../data';
-import { permitClock, permitEnd, permitsToday, teamSize } from '../model';
+import { permitClock, permitEnd, permitsOfDay, teamSize } from '../model';
+import { uaeToday } from '../../seed';
 import { filterOf, Pill, Section, useSiteMinute, useWords, type Words } from '../shared';
 import type { Permit } from '../types';
 import { Missing, RecordHeader } from './common';
@@ -48,6 +49,7 @@ export function timeLeft(words: Words, permit: Permit, minute: number): string {
     return word('permit.endedAt', { time: timeOfDay(permitEnd(permit)) });
   if (permit.status === 'suspended') return word('permit.stopped');
   if (clock.state === 'not_started') return word('permit.from', { time: permit.start_time });
+  if (clock.minutes < 60) return word('permit.leftMinutes', { minutes: number(clock.minutes) });
   return word('permit.left', {
     hours: number(Math.floor(clock.minutes / 60)),
     minutes: number(clock.minutes % 60),
@@ -62,18 +64,29 @@ const permitLink = (permit: Permit) => (
   </RecordLink>
 );
 
-/** The permits of today, soonest to run out first. */
+/** In force first, then what is still to start or to be issued, then what has ended. */
+const orderNow = (permit: Permit, minute: number): number => {
+  const { state } = permitClock(permit, minute);
+  if (state === 'ended') return 2;
+  return state === 'running' && permit.status !== 'requested' ? 0 : 1;
+};
+
+/** The permits of today: those in force first, soonest to run out first. */
 export function TodayPermits({ permits }: { readonly permits: readonly Permit[] }) {
   const words = useWords();
   const names = useNames();
   const minute = useSiteMinute();
   const { word, text } = words;
+  const rows = permitsOfDay(permits, uaeToday()).sort(
+    (a, b) => orderNow(a, minute) - orderNow(b, minute),
+  );
+  if (rows.length === 0) return <p>{word('permit.dayOff')}</p>;
   return (
     <DataTable
       caption={word('permit.today')}
       isCaptionHidden
       hasStickyFirstColumn
-      rows={permitsToday(permits)}
+      rows={rows}
       getRowId={(permit) => permit.id}
       columns={[
         { key: 'ref', header: word('field.number'), cell: permitLink },
