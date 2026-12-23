@@ -12,7 +12,10 @@ import type { Admission } from './attachment.repository.js';
 @Injectable()
 export class CanonicalCopyOnClean {
   constructor(
-    @Inject(AttachableRecordRegistry) private readonly registry: AttachableRecordRegistry,
+    @Inject(AttachableRecordRegistry)
+    private readonly registry: {
+      get(recordType: string): { readonly canonicalCopy?: boolean } | undefined;
+    },
     @Inject(Outbox) private readonly outbox: Outbox,
   ) {}
 

@@ -35,6 +35,9 @@ const WITH_SCOPE_CALLERS = [
   // The attachment sweeper's own login: tenant and project of a storage key, to ask a definer
   // function for that file's status. No party binding, and the login reads no finished row.
   'modules/attachments/sweeper/orphan-lookup.store.ts',
+  // The rescan job: each project of the installation's one tenant in turn, and each of its
+  // companies for that company's own waiting files. It reads ids only.
+  'modules/attachments/attachment.waiting.ts',
   'modules/authority-approvals/refresh-requirements.job.ts',
   // The register binds the tenant and project of the route and the organisation of the principal.
   'modules/blockers/blocker.controller.ts',
@@ -187,6 +190,7 @@ const PARTY_BINDING_FILES = [
   'modules/attachments/attachment.controller.ts',
   'modules/attachments/attachment.repository.ts',
   'modules/attachments/attachment.service.ts',
+  'modules/attachments/attachment.waiting.ts',
   'modules/attachments/parent-record-access.policy.ts',
   // Puts the principal's organisation into the idempotency scope, never one from the request.
   'modules/site/meetings/meeting.commands.ts',
