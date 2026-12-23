@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, asc, eq, gt, isNull, or } from 'drizzle-orm';
+import { and, asc, eq, gt, isNull, or, sql } from 'drizzle-orm';
 import { StaleVersionError } from '../../platform/concurrency/index.js';
 import {
   contract,
@@ -7,6 +7,7 @@ import {
   participants,
   projectEarlyWorks,
   projects,
+  tenderParty,
   tenders,
 } from '../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
@@ -37,7 +38,7 @@ const columns = {
 
 /**
  * The only code that reads or writes `tenders`. Which tenders a caller sees is decided by the
- * database (`tender_membership`), so no read here adds a party filter of its own.
+ * database (`tender_membership`), so no read here adds a permission filter of its own.
  */
 export class TenderRepository {
   async findById(tx: TenantTransaction, projectId: string, id: string): Promise<Tender | null> {
@@ -48,18 +49,30 @@ export class TenderRepository {
     return (row as Tender | undefined) ?? null;
   }
 
-  /** One more row than asked, so that the caller knows whether another page follows. */
+  /**
+   * One more row than asked, so that the caller knows whether another page follows.
+   *
+   * It starts from the caller's own memberships and reaches the headers by their ids. Row
+   * security alone would give the same rows, but by reading every tender of the project and
+   * asking about each, so the time of an answer would tell how many others there are.
+   */
   async list(
     tx: TenantTransaction,
-    projectId: string,
+    { projectId, participantId }: { projectId: string; participantId: string },
     { after, limit }: { after?: TenderPosition | undefined; limit: number },
   ): Promise<readonly Tender[]> {
+    const own = tx
+      .select({ id: tenderParty.tenderId })
+      .from(tenderParty)
+      .where(eq(tenderParty.participantId, participantId));
     const rows = await tx
       .select(columns)
       .from(tenders)
       .where(
         and(
           eq(tenders.projectId, projectId),
+          // An array made once, not a join: the planner cannot then start from `tenders`.
+          sql`${tenders.id} = any(array(${own}))`,
           after === undefined
             ? undefined
             : or(

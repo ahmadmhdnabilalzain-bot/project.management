@@ -66,7 +66,6 @@ export const tenders = pgTable(
   },
   (table) => [
     unique('tenders_tenant_project_id_uq').on(table.tenantId, table.projectId, table.id),
-    index('tenders_list_idx').on(table.tenantId, table.projectId, table.createdAt, table.id),
     foreignKey({
       name: 'tenders_project_fk',
       columns: [table.tenantId, table.projectId],
@@ -125,6 +124,8 @@ export const tenderParty = pgTable(
       name: 'tender_party_pk',
       columns: [table.tenantId, table.tenderId, table.participantId, table.role],
     }),
+    // Where a list starts: the tenders of one participant.
+    index('tender_party_participant_idx').on(table.tenantId, table.participantId, table.tenderId),
     foreignKey({
       name: 'tender_party_tender_fk',
       columns: [table.tenantId, table.projectId, table.tenderId],

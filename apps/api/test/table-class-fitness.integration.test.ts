@@ -275,6 +275,39 @@ describe('table-class fitness: the rules fire on a bad table', () => {
   });
 });
 
+describe('table-class fitness: the membership policy of a TND table', () => {
+  const T = `${SCRATCH}.notes`;
+  // A stand-in: the rule reads the policy text, which has to name the membership function.
+  const member = `create function ${SCRATCH}.is_tender_member(p uuid) returns boolean
+    language sql as 'select false';`;
+  const asks = `${SCRATCH}.is_tender_member(tenant_id)`;
+  const found = async (policy: string) =>
+    rules(
+      await probe(
+        `${member} ${goodTable('notes')}
+         create policy tender_membership on ${T} as restrictive ${policy};`,
+        { [T]: 'TND' },
+      ),
+    );
+
+  it.each([
+    ['for select', `for select to pm_app using (${asks})`],
+    ['for all', `for all to pm_app using (${asks}) with check (${asks})`],
+    ['for all, checking as it reads', `for all to pm_app using (${asks})`],
+  ])('accepts one that asks %s', async (_label, policy) => {
+    expect(await found(policy)).toEqual([]);
+  });
+
+  it.each([
+    ['lets everybody through', `for all to pm_app using (true)`],
+    ['covers inserts only', `for insert to pm_app with check (${asks})`],
+    ['covers updates only', `for update to pm_app using (${asks})`],
+    ['writes without asking', `for all to pm_app using (${asks}) with check (true)`],
+  ])('refuses one that %s', async (_label, policy) => {
+    expect(await found(policy)).toEqual(['class-restrictive-policy-trivial']);
+  });
+});
+
 describe('table-class fitness: every table is classified', () => {
   const T = `${SCRATCH}.notes`;
   const plain = `create table ${T} (id int); alter table ${T} enable row level security;`;

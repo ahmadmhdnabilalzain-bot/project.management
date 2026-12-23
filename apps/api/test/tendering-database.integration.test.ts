@@ -2,7 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { TenantTransaction } from '../src/platform/database/tenant-transaction.js';
+import { TenderRepository } from '../src/modules/tendering/tendering.repository.js';
 import { closeAuthApps } from './support/auth-session-harness.js';
+import { addParty, insertHeader } from './support/contract-fixtures.js';
 import {
   draft,
   type Member,
@@ -146,6 +148,115 @@ describe('who the database shows a tender to', () => {
       );
     }
     expect((await visible(outsider))[0]).toBe(0);
+  });
+});
+
+/** A change that reads no column, so that the read policy takes no part: the write policy alone. */
+const writeBlind = async (participantId: string) =>
+  (await as(participantId, (tx) => tx.execute(sql`update tenders set scope_label = 'Direct'`)))
+    .rowCount;
+
+/**
+ * Puts a participant into a standing no route produces, to show what the database does with it.
+ * Replica mode sets aside the triggers and keys that would refuse the change, for this one update.
+ */
+async function withStanding(participantId: string, change: string, work: () => Promise<void>) {
+  const admin = await world.fixture.adminPool.connect();
+  const [before] = await world.run<{ party_type: string }>(
+    `select party_type from participants where id = $1`,
+    [participantId],
+  );
+  try {
+    await admin.query(`set session_replication_role = replica`);
+    await admin.query(`update participants set ${change} where id = $1`, [participantId]);
+    await work();
+  } finally {
+    await admin.query(
+      `update participants
+          set status = 'active', access_mode = 'user', deleted_at = null, party_type = $2
+        where id = $1`,
+      [participantId, before?.party_type],
+    );
+    await admin.query(`reset session_replication_role`);
+    admin.release();
+  }
+}
+
+// `supplier` is a type that may hold no login, which the type rule of `participants` asks for.
+const RECORD_ONLY = `access_mode = 'record_only', party_type = 'supplier'`;
+
+describe('a participant on a tender who may no longer act', () => {
+  it('writes while active, so the refusals below have a cause', async () => {
+    expect(await writeBlind(runner.participantId)).toBe(1);
+  });
+
+  it('reads but does not write while suspended', async () => {
+    await withStanding(runner.participantId, `status = 'suspended'`, async () => {
+      expect(await visible(runner.participantId)).toEqual([1, 2]);
+      expect(await writeBlind(runner.participantId)).toBe(0);
+    });
+  });
+
+  it.each([
+    ['without a login', RECORD_ONLY],
+    ['deleted', `deleted_at = now()`],
+  ])('neither reads nor writes once %s', async (_label, change) => {
+    await withStanding(runner.participantId, change, async () => {
+      expect(await visible(runner.participantId)).toEqual([0, 0]);
+      expect(await writeBlind(runner.participantId)).toBe(0);
+    });
+  });
+});
+
+describe('a main contractor who may no longer draft', () => {
+  it.each([
+    // The type rule would refuse a main contractor without a login, so it is set aside here.
+    ['without a login', `access_mode = 'record_only'`],
+    ['deleted', `deleted_at = now()`],
+  ])('is refused by the database once %s', async (label, change) => {
+    const { participantId, contractId } = world.members.otherContractor;
+    const rule = 'participants_access_mode_by_type';
+    const [{ definition } = { definition: '' }] = await world.run<{ definition: string }>(
+      `select pg_get_constraintdef(oid) as definition from pg_constraint where conname = $1`,
+      [rule],
+    );
+    if (label === 'without a login') {
+      await world.run(`alter table participants drop constraint ${rule}`);
+    }
+    try {
+      await withStanding(participantId, change, async () => {
+        expect(await refusal(as(participantId, insert(contractId)))).toMatch(
+          /only an active main contractor/,
+        );
+      });
+    } finally {
+      if (label === 'without a login') {
+        await world.run(`alter table participants add constraint ${rule} ${definition}`);
+      }
+    }
+  });
+});
+
+describe('the parent of a subcontract tender', () => {
+  it('is a main contract, not another one the caller is the contractor of', async () => {
+    const other = randomUUID();
+    const employer = world.members.developer.participantId;
+    await as(employer, async (tx) => {
+      await insertHeader(tx, other, { kind: 'other' });
+      await addParty(tx, other, employer, 'employer');
+      await addParty(tx, other, runner.participantId, 'contractor');
+    });
+
+    expect(await refusal(as(runner.participantId, insert(other)))).toMatch(
+      /main contract on which the caller is the contractor/,
+    );
+    const answers = await as(runner.participantId, async (tx) => {
+      const repository = new TenderRepository();
+      const ask = (id: string) =>
+        repository.isOwnMainContract(tx, PROJECT, id, runner.participantId);
+      return [await ask(other), await ask(runner.contractId)];
+    });
+    expect(answers).toEqual([false, true]);
   });
 });
 

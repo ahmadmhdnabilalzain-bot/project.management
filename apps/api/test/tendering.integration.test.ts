@@ -127,6 +127,15 @@ describe('the main contractor that runs a tender', () => {
     expect((await patch(runner, id, { titleEn: null }, '"1"')).statusCode).toBe(400);
   });
 
+  it.each(['titleEn', 'titleAr', 'scopeLabel'])('cannot put an amount into %s', async (field) => {
+    const id = await drafted();
+
+    const changed = await patch(runner, id, { [field]: 'Cladding AED 2,000,000' }, '"1"');
+
+    expect(changed.statusCode, changed.body).toBe(422);
+    expect(changed.json()).toMatchObject({ code: 'MONEY_IN_TEXT' });
+  });
+
   it.each([
     ['another company’s main contract', () => world.members.otherContractor.contractId],
     ['an unknown contract', () => randomUUID()],
@@ -256,6 +265,32 @@ describe('who may draft', () => {
   });
 });
 
+describe('a stored answer to a drafted tender', () => {
+  it('is not replayed once the caller has lost the role that may draft', async () => {
+    const member = world.members.otherContractor;
+    const key = randomUUID();
+    const body = subcontract(member, 'Replayed');
+    expect((await draft(member, body, key)).statusCode).toBe(201);
+    const role = (roleKey: string) =>
+      world.run(
+        `update project_member_roles r set role_key = $2
+           from project_members m
+          where m.id = r.project_member_id and m.participant_id = $1`,
+        [member.participantId, roleKey],
+      );
+
+    await role('tender_employer_representative');
+    try {
+      const replay = await draft(member, body, key);
+
+      expect(replay.statusCode, replay.body).toBe(403);
+      expect(replay.headers['idempotent-replayed']).toBeUndefined();
+    } finally {
+      await role('subcontract_tender_runner');
+    }
+  });
+});
+
 describe('a participant whose standing changes', () => {
   it('reads but no longer writes while suspended, and reaches nothing once removed', async () => {
     const member = world.members.otherContractor;
@@ -268,9 +303,8 @@ describe('a participant whose standing changes', () => {
 
     await set('suspended');
     expect((await member.browser.request('GET', one(id))).statusCode).toBe(200);
-    expect((await patch(member, id, { titleEn: 'No' }, '"1"')).statusCode).toBeGreaterThanOrEqual(
-      403,
-    );
+    const refused = await patch(member, id, { titleEn: 'No' }, '"1"');
+    expect(refused.statusCode, refused.body).toBe(403);
 
     await set('removed');
     expect((await member.browser.request('GET', one(id))).statusCode).toBe(404);

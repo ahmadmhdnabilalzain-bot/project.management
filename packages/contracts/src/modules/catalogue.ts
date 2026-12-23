@@ -178,7 +178,12 @@ export const PRODUCT_MODULES = {
   },
   tendering: {
     kind: 'switchable',
-    requires: [],
+    requires: [
+      {
+        module: 'contracts',
+        because: 'a tender sits under a main contract of the register (design tender 4.4)',
+      },
+    ],
     resources: [
       'tender_addendum',
       'tender_award',

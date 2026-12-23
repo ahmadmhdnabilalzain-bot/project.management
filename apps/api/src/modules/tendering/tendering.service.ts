@@ -41,7 +41,7 @@ export class TenderService {
     filter: { after?: TenderPosition | undefined; limit: number },
   ): Promise<TenderPage> {
     this.deps.access.require(caller, 'tender_package:view');
-    const rows = await this.deps.repository.list(tx, caller.projectId, filter);
+    const rows = await this.deps.repository.list(tx, caller, filter);
     const items = rows.slice(0, filter.limit);
     const last = items.at(-1);
     return {

@@ -48,7 +48,9 @@ ALTER TABLE "tenders" ADD CONSTRAINT "tenders_updated_by_fk" FOREIGN KEY ("tenan
 ALTER TABLE "tender_party" ADD CONSTRAINT "tender_party_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "tender_party" ADD CONSTRAINT "tender_party_tender_fk" FOREIGN KEY ("tenant_id","project_id","tender_id") REFERENCES "public"."tenders"("tenant_id","project_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "tender_party" ADD CONSTRAINT "tender_party_participant_fk" FOREIGN KEY ("tenant_id","project_id","participant_id") REFERENCES "public"."participants"("tenant_id","project_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-CREATE INDEX "tenders_list_idx" ON "tenders" USING btree ("tenant_id","project_id","created_at","id");--> statement-breakpoint
+-- A list starts from the caller's memberships. There is deliberately no index in list order on
+-- "tenders": it would invite a scan that asks about every other company's tender on the way.
+CREATE INDEX "tender_party_participant_idx" ON "tender_party" USING btree ("tenant_id","participant_id","tender_id");--> statement-breakpoint
 
 -- Membership, asked by the policies. SECURITY DEFINER so that the policy of tender_party does not
 -- ask itself. No tenant or participant argument: both come from the transaction.
