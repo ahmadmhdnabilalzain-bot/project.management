@@ -163,7 +163,7 @@ permits:
   - id: 'prm-001'
     authority_company: 'auth-building-control'
     kind: 'building_permit'
-    number: '999-PRM-0019'
+    number: '999-PRM-0018'
     title: 'Building permit'
     status: 'approved'
     expiry_day: 300
