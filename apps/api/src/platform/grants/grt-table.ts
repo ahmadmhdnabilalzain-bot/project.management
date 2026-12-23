@@ -4,6 +4,7 @@ import { currentPartyOrgId, currentProjectId } from '../database/schema/current-
 import { currentTenantId } from '../database/schema/current-tenant.js';
 import {
   APP_ROLE,
+  COPY_READS_ONLY_POLICY_NAMES,
   GRANT_DEFINER_ROLE,
   GRT_POLICY_NAMES,
   GRT_RECORD_TYPE_PATTERN,
@@ -71,6 +72,59 @@ export function grtWritePolicies(): PgPolicy[] {
       withCheck: callerMayWrite,
     }),
     pgPolicy(GRT_WRITE_POLICY_NAMES.delete, { ...policy, for: 'delete', using: callerMayWrite }),
+  ];
+}
+
+/** The record a row belongs to: its type (a literal or a column) and its id column. */
+export interface GrantedRecord {
+  readonly type: string | AnyPgColumn;
+  readonly id: AnyPgColumn;
+}
+
+function holdsNoCopy(
+  table: Omit<GrtTableColumns, 'id'>,
+  record: GrantedRecord,
+): SQL {
+  if (typeof record.type === 'string') assertRecordType(record.type);
+  const type = typeof record.type === 'string' ? sql.raw(`'${record.type}'`) : record.type;
+  return sql`not exists (
+    select 1 from ${recordPartyGrant}
+    where ${recordPartyGrant.tenantId} = ${table.tenantId}
+      and ${recordPartyGrant.projectId} = ${table.projectId}
+      and ${recordPartyGrant.recordType} = ${type}
+      and ${recordPartyGrant.recordId} = ${record.id}
+      and ${recordPartyGrant.orgId} = ${currentPartyOrgId}
+      and ${recordPartyGrant.grantRole} = 'copy'
+  )`;
+}
+
+/**
+ * A company whose grant on the record is `copy` reads the row and writes nothing: insert, update
+ * and delete. A company holds one grant on a record, so the other three roles pass. `onInsert` names
+ * the record to test for a new row, where the row's own record has no grant yet (a revision is
+ * tested on its submittal). UPDATE lets the row be found and refuses the new row, as
+ * `grtWritePolicies` does.
+ */
+export function grtCopyReadsOnlyPolicies(
+  table: Omit<GrtTableColumns, 'id'>,
+  record: GrantedRecord,
+  onInsert: GrantedRecord = record,
+): PgPolicy[] {
+  const policy = { as: 'restrictive', to: APP_ROLE } as const;
+  const writes = holdsNoCopy(table, record);
+  return [
+    pgPolicy(COPY_READS_ONLY_POLICY_NAMES.insert, {
+      ...policy,
+      for: 'insert',
+      withCheck: holdsNoCopy(table, onInsert),
+    }),
+    pgPolicy(COPY_READS_ONLY_POLICY_NAMES.update, {
+      ...policy,
+      for: 'update',
+      using: sql`true`,
+      withCheck: writes,
+    }),
+    pgPolicy(COPY_READS_ONLY_POLICY_NAMES.delete, { ...policy, for: 'delete', using: writes }),
   ];
 }
 

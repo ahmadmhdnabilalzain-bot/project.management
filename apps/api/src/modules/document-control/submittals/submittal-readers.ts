@@ -1,25 +1,55 @@
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
-import { participants } from '../../../platform/database/schema/index.js';
+import { and, eq, exists, inArray, isNull, or, sql } from 'drizzle-orm';
+import {
+  participants,
+  responsibilityRows,
+  trades,
+} from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { recordPartyGrant } from '../../../platform/grants/record-party-grant.schema.js';
 import type {
   GrantActor,
   RecordGrantService,
 } from '../../../platform/grants/record-grant.service.js';
-import { READER_CLASSES } from './domain/reader-rule.js';
+import { READS_EVERY_SUBMITTAL, READS_ITS_TRADES } from './domain/reader-rule.js';
 import { SUBMITTAL_RECORD_TYPE, SUBMITTAL_REVISION_RECORD_TYPE } from './submittal.schema.js';
 
 export type ReaderGrants = Pick<RecordGrantService, 'grant'>;
 
-/** The active companies of the project that read without a step, each once. */
-export async function readerCompanies(tx: TenantTransaction, projectId: string): Promise<string[]> {
+/**
+ * The active companies of the project that read a submittal of this discipline without a step of
+ * it, each once. A design office answers for a trade when an active responsibility row names one of
+ * its appointments for the trade whose code is the discipline's.
+ */
+export async function readerCompanies(
+  tx: TenantTransaction,
+  projectId: string,
+  disciplineCode: string | null,
+): Promise<string[]> {
+  const answersForTrade = exists(
+    tx
+      .select({ id: responsibilityRows.id })
+      .from(responsibilityRows)
+      .innerJoin(trades, eq(trades.id, responsibilityRows.tradeId))
+      .where(
+        and(
+          eq(responsibilityRows.projectId, participants.projectId),
+          eq(responsibilityRows.responsibleParticipantId, participants.id),
+          eq(responsibilityRows.status, 'active'),
+          isNull(responsibilityRows.deletedAt),
+          eq(trades.code, (disciplineCode ?? '').toLowerCase()),
+        ),
+      ),
+  );
   const rows = await tx
     .selectDistinct({ orgId: participants.organisationId })
     .from(participants)
     .where(
       and(
         eq(participants.projectId, projectId),
-        inArray(participants.partyClass, [...READER_CLASSES]),
+        or(
+          inArray(participants.partyType, [...READS_EVERY_SUBMITTAL]),
+          and(inArray(participants.partyType, [...READS_ITS_TRADES]), answersForTrade),
+        ),
         eq(participants.status, 'active'),
         eq(participants.accessMode, 'user'),
         isNull(participants.deletedAt),

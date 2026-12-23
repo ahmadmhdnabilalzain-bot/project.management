@@ -111,12 +111,8 @@ async function shareOne(
   // Read now, not from the event: either company may have been suspended or removed since.
   const active = await activeCompanies(tx, run.projectId);
   if (!active.includes(originator)) return;
-  const readers = await readerCompanies(tx, run.projectId);
-  const recipients =
-    originator === run.activatedOrgId ? readers : readers.filter((id) => id === run.activatedOrgId);
-  if (recipients.length === 0) return;
   const revisions = await tx
-    .select({ id: submittalRevisions.id })
+    .select({ id: submittalRevisions.id, disciplineCode: submittalRevisions.disciplineCode })
     .from(submittalRevisions)
     .where(
       and(
@@ -128,6 +124,12 @@ async function shareOne(
     )
     .orderBy(asc(submittalRevisions.revisionNo));
   for (const revision of revisions) {
+    const readers = await readerCompanies(tx, run.projectId, revision.disciplineCode);
+    const recipients =
+      originator === run.activatedOrgId
+        ? readers
+        : readers.filter((id) => id === run.activatedOrgId);
+    if (recipients.length === 0) continue;
     await shareWithReaders(
       tx,
       deps.grants,
@@ -171,8 +173,8 @@ async function shareEverything(
 }
 
 /**
- * Gives a company of the developer's side or a consultant office that became active the
- * submittals that have reached the consultant (ledger L-083). A company that sends submittals and
+ * Gives a company that reads without a step, when it becomes active, the submittals that have
+ * reached the consultant (ledger L-083). A company that sends submittals and
  * becomes active again shares its own with those that joined meanwhile. Only the originator may
  * pass a record on, so each is granted in a transaction scoped to it.
  */

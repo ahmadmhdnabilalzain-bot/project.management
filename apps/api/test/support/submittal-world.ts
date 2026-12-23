@@ -198,7 +198,8 @@ async function uploaded(revisionId: string): Promise<string> {
       IDS.contractor,
       userOf('engineer'),
       FILE_BYTES,
-      `test/protected-${id}`,
+      // The form a download signs a link for.
+      `t/${IDS.tenantA}/${IDS.projectA1}/stored/protected-${id}`,
     ],
   );
   await run(`update grt_attachments set status = 'quarantined', sha256 = $2 where id = $1`, [

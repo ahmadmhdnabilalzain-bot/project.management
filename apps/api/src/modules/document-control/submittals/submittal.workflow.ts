@@ -152,7 +152,7 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
         this.grants,
         context.cause.kind === 'person' ? { userId: context.cause.userId } : 'system',
         { submittalId: context.record.id, revisionId: current.revisionId },
-        await readerCompanies(tx, current.projectId),
+        await readerCompanies(tx, current.projectId, current.disciplineCode),
       );
     }
     // Every candidate of a step belongs to the one company the step is for.

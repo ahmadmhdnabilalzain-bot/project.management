@@ -32,6 +32,13 @@ export const GRT_WRITE_POLICY_NAMES = {
   delete: 'grt_writer_delete',
 } as const;
 
+/** The restrictive policies that keep a `copy` grant read only, on the tables that carry them. */
+export const COPY_READS_ONLY_POLICY_NAMES = {
+  insert: 'grt_copy_insert',
+  update: 'grt_copy_update',
+  delete: 'grt_copy_delete',
+} as const;
+
 /**
  * The jobs that write GRT rows for the system, not for a person, and so pass the write check
  * whatever the status of the party whose scope they run in. Adding a name is a review decision.

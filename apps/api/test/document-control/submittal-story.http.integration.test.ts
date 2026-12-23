@@ -35,12 +35,16 @@ import {
 } from '../support/auth-session-harness.js';
 import { makeCopy } from '../support/made-copies.js';
 
+const OTHER_CONTRACTOR = 'e8e8e8e8-e8e8-4e8e-8e8e-e8e8e8e8e8e8';
+
 const PEOPLE = {
   engineer: { org: IDS.contractor, role: 'site_engineer' },
   checker: { org: IDS.contractor, role: 'contractor_document_controller' },
   resident: { org: IDS.consultant, role: 'resident_engineer' },
   /** A company of the project that holds no grant on the submittal. */
   developer: { org: IDS.client, role: 'developer_representative' },
+  /** Another contractor on the project: it has no part in this submittal and reads none. */
+  rival: { org: OTHER_CONTRACTOR, role: 'contractor_document_controller' },
 } as const;
 type Person = keyof typeof PEOPLE;
 
@@ -102,6 +106,17 @@ beforeAll(async () => {
      values ($1, $2, 'appointment', 'construction', 'opening', 'On site', 'contract',
        gen_random_uuid())`,
     [IDS.tenantA, IDS.projectA1],
+  );
+  await run(
+    `insert into organisations (id, tenant_id, legal_name_en, party_types)
+     values ($1, $2, 'Rival Contracting', '{enabling_contractor}')`,
+    [OTHER_CONTRACTOR, IDS.tenantA],
+  );
+  await run(
+    `insert into participants (tenant_id, project_id, organisation_id, party_type, status,
+       access_mode)
+     values ($1, $2, $3, 'enabling_contractor', 'active', 'user')`,
+    [IDS.tenantA, IDS.projectA1, OTHER_CONTRACTOR],
   );
   await fixture.asParty(IDS.contractor, (tx) =>
     new TemplateRepository().publish(tx, {
@@ -375,6 +390,7 @@ async function documentsThatFailedAreAskedForAgain(id: string, stepId: string) {
       where status = 'queued'`,
     [],
   );
+  expect((await ask('rival')).statusCode).toBe(404);
   // The sheet and the stamped file.
   expect(await asked('engineer')).toBe(2);
   await askedAgain();
@@ -388,14 +404,24 @@ async function documentsThatFailedAreAskedForAgain(id: string, stepId: string) {
     [],
   );
   expect(await sheetOf()).toMatchObject({ state: 'preparing', isLate: true });
-  await run(`update grt_document_render_jobs set requests = 6 where status = 'queued'`, []);
+  // Each company has its own limit: the reader that has used up its own leaves the contractor's.
+  const usedUp = (who: Person) =>
+    run(
+      `update grt_document_render_jobs set asks_by_org = jsonb_build_object($1::text, 5)
+        where status = 'queued'`,
+      [PEOPLE[who].org],
+    );
+  await usedUp('developer');
+  expect((await ask('developer')).statusCode).toBe(422);
+  expect(await asked('engineer')).toBe(2);
+  await usedUp('engineer');
   expect((await ask('engineer')).statusCode).toBe(422);
-  await run(`update grt_document_render_jobs set requests = 2 where status = 'queued'`, []);
+  await run(`update grt_document_render_jobs set asks_by_org = '{}' where status = 'queued'`, []);
   const audited = await run(
     `select count(*)::int as n from audit_event where action = 'submittal.documents_asked_again'`,
     [],
   );
-  expect(audited.rows).toEqual([{ n: 1 }]);
+  expect(audited.rows).toEqual([{ n: 2 }]);
 }
 
 async function theDocumentsAreMadeAndReachTheContractor(id: string) {

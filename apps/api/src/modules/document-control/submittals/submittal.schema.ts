@@ -7,6 +7,7 @@ import {
   foreignKey,
   index,
   integer,
+  pgPolicy,
   pgTable,
   text,
   timestamp,
@@ -18,11 +19,18 @@ import { actorForeignKeys } from '../../../platform/database/schema/actor-keys.j
 import { grtAttachments } from '../../../platform/database/schema/attachments.js';
 import { actorColumns, inList, tenantIdColumn } from '../../../platform/database/schema/common.js';
 import { organisations } from '../../../platform/database/schema/organisations.js';
+import { currentPartyOrgId } from '../../../platform/database/schema/current-scope.js';
 import { locationNodes, wbsNodes } from '../../../platform/database/schema/project-structure.js';
 import { projects } from '../../../platform/database/schema/projects.js';
 import { tenants } from '../../../platform/database/schema/tenants.js';
 import { users } from '../../../platform/database/schema/users.js';
-import { grtChildPolicies, grtPolicies } from '../../../platform/grants/grt-table.js';
+import {
+  grtChildPolicies,
+  grtCopyReadsOnlyPolicies,
+  grtPolicies,
+} from '../../../platform/grants/grt-table.js';
+import { recordPartyGrant } from '../../../platform/grants/record-party-grant.schema.js';
+import { INTERNAL_STEP_KEYS } from './domain/review-chain.js';
 import { SUBMITTAL_KINDS } from './domain/submittal-requirements.js';
 import { SUBMITTAL_STATES } from './domain/submittal-state.js';
 
@@ -118,6 +126,7 @@ export const submittals = pgTable(
       sql`${table.deletedAt} is null or ${table.ref} is null`,
     ),
     ...grtPolicies(table, SUBMITTAL_RECORD_TYPE),
+    ...grtCopyReadsOnlyPolicies(table, { type: SUBMITTAL_RECORD_TYPE, id: table.id }),
   ],
 ).enableRLS();
 
@@ -220,6 +229,11 @@ export const submittalRevisions = pgTable(
       sql`(${table.workflowInstanceId} is null) = (${table.workflowCycle} is null)`,
     ),
     ...grtPolicies(table, SUBMITTAL_REVISION_RECORD_TYPE),
+    ...grtCopyReadsOnlyPolicies(
+      table,
+      { type: SUBMITTAL_REVISION_RECORD_TYPE, id: table.id },
+      { type: SUBMITTAL_RECORD_TYPE, id: table.submittalId },
+    ),
   ],
 ).enableRLS();
 
@@ -227,6 +241,33 @@ export const submittalRevisions = pgTable(
  * What each uploaded file of a revision is. A part of the revision: whoever reads the revision reads
  * it. The migration's trigger ties the file to the revision and freezes the row with it.
  */
+/**
+ * The row of a step inside the originator's own company (who checked, and the letter it gave) is
+ * read by the originator of the revision alone.
+ */
+function internalStepsPolicy(table: {
+  readonly tenantId: AnyPgColumn;
+  readonly projectId: AnyPgColumn;
+  readonly submittalRevisionId: AnyPgColumn;
+  readonly stepKey: AnyPgColumn;
+}) {
+  const internal = sql.raw([...INTERNAL_STEP_KEYS].map((key) => `'${key}'`).join(', '));
+  return pgPolicy('internal_step_originator_read', {
+    as: 'restrictive',
+    for: 'select',
+    to: 'pm_app',
+    using: sql`${table.stepKey} not in (${internal}) or exists (
+      select 1 from ${recordPartyGrant}
+      where ${recordPartyGrant.tenantId} = ${table.tenantId}
+        and ${recordPartyGrant.projectId} = ${table.projectId}
+        and ${recordPartyGrant.recordType} = ${sql.raw(`'${SUBMITTAL_REVISION_RECORD_TYPE}'`)}
+        and ${recordPartyGrant.recordId} = ${table.submittalRevisionId}
+        and ${recordPartyGrant.orgId} = ${currentPartyOrgId}
+        and ${recordPartyGrant.grantRole} = 'originator'
+    )`,
+  });
+}
+
 /**
  * Which company each opened step of a review waits for, and the code letter it gave. Status, times
  * and outcome stay on the engine's row (design 02 §2.4.1).
@@ -268,10 +309,15 @@ export const submittalReviewSteps = pgTable(
       foreignColumns: [organisations.tenantId, organisations.id],
     }),
     check('submittal_review_steps_code_valid', sql`${table.codeLetter} ~ '^[A-Z0-9]{1,3}$'`),
+    internalStepsPolicy(table),
     ...grtChildPolicies(
       { ...table, parentId: table.submittalRevisionId },
       SUBMITTAL_REVISION_RECORD_TYPE,
     ),
+    ...grtCopyReadsOnlyPolicies(table, {
+      type: SUBMITTAL_REVISION_RECORD_TYPE,
+      id: table.submittalRevisionId,
+    }),
   ],
 ).enableRLS();
 
@@ -314,5 +360,9 @@ export const submittalFiles = pgTable(
       { ...table, parentId: table.submittalRevisionId },
       SUBMITTAL_REVISION_RECORD_TYPE,
     ),
+    ...grtCopyReadsOnlyPolicies(table, {
+      type: SUBMITTAL_REVISION_RECORD_TYPE,
+      id: table.submittalRevisionId,
+    }),
   ],
 ).enableRLS();

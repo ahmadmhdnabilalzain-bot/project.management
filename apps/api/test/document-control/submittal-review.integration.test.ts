@@ -10,6 +10,7 @@ import { TemplateRepository } from '../../src/modules/platform/workflow/index.js
 import { toSubmittalDetail } from '../../src/modules/document-control/submittals/submittal.mapper.js';
 import {
   actors,
+  addRival,
   draft,
   everything,
   send,
@@ -129,6 +130,13 @@ describe('the review of a submittal', () => {
 
     // What the developer is told of its steps is the mapper's part: `submittal-readers`.
     await expect(review.get('developer', submittalId)).resolves.toMatchObject({ id: submittalId });
+  });
+
+  it('shows a company with no part in it nothing at all', async () => {
+    await addRival();
+    const submittalId = await forwarded();
+
+    await expect(review.get('rival', submittalId)).rejects.toMatchObject({ status: 404 });
   });
 
   it('keeps a recorded step unchanged, whoever writes', async () => {

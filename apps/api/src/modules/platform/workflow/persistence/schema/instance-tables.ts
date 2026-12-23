@@ -33,7 +33,11 @@ import {
   submitterDefinerPolicy,
   tenantProjectScope,
 } from './scope.js';
-import { grtDefinerPolicy, grtWritePolicies } from '../../../../../platform/grants/grt-table.js';
+import {
+  grtCopyReadsOnlyPolicies,
+  grtDefinerPolicy,
+  grtWritePolicies,
+} from '../../../../../platform/grants/grt-table.js';
 import { workflowTemplateVersion } from './template.js';
 
 /**
@@ -212,6 +216,7 @@ export const grtWorkflowInstance = pgTable('grt_workflow_instance', instanceColu
   grtDefinerPolicy(table),
   submitterDefinerPolicy(table),
   ...grtWritePolicies(),
+    ...grtCopyReadsOnlyPolicies(table, { type: table.recordType, id: table.recordId }),
 ]).enableRLS();
 
 export const conWorkflowInstance = pgTable(
@@ -343,6 +348,7 @@ export const grtWorkflowStep = pgTable(
     // pm_grants.grant_step_reviewer_access reads the open step and its organisation.
     grtDefinerPolicy(table),
     ...grtWritePolicies(),
+    ...grtCopyReadsOnlyPolicies(table, { type: table.recordType, id: table.recordId }),
   ],
 ).enableRLS();
 
@@ -461,6 +467,7 @@ export const grtWorkflowDecision = pgTable(
     // pm_grants.grant_step_reviewer_access reads the approval and who decided.
     grtDefinerPolicy(table),
     ...grtWritePolicies(),
+    ...grtCopyReadsOnlyPolicies(table, { type: table.recordType, id: table.recordId }),
   ],
 ).enableRLS();
 
