@@ -260,14 +260,16 @@ function HeldBack({
     onChange(isHeld);
   }, [isHeld, onChange]);
   return (
-    <ul role="status" className="flex flex-col gap-1">
-      {notClean.map((file) => (
-        <li key={file.id} className="break-all">
-          {t(isStillComing(file) ? 'rfi.fileComing' : 'rfi.fileRefusedRemove', {
-            name: file.filename,
-          })}
-        </li>
-      ))}
-    </ul>
+    <div role="status">
+      <ul className="flex flex-col gap-1">
+        {notClean.map((file) => (
+          <li key={file.id} className="break-words">
+            {t(isStillComing(file) ? 'rfi.fileComing' : 'rfi.fileRefusedRemove', {
+              name: file.filename,
+            })}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

@@ -38,6 +38,9 @@ export function DueIn({ rfi }: { readonly rfi: Pick<RfiDetail, 'state' | 'dueDat
 export const languageOf = (text: string): 'en' | 'ar' =>
   /\p{Script=Arabic}/u.test(text) ? 'ar' : 'en';
 
+/** An answer is due by the end of its day in the UAE, as the server counts it. */
+export const dueMoment = (date: string): Date => new Date(`${date}T23:59:59+04:00`);
+
 /** The attachment record type of the files of one answer. */
 export const ANSWER_RECORD_TYPE = 'rfi_answer';
 

@@ -19,7 +19,7 @@ import { DraftDialog } from './draft-dialog';
 import { RFI_PERMISSIONS } from './permissions';
 import { useRfiRegister } from './queries';
 import { readView, type RegisterView } from './register-view';
-import { DueIn, holderOf, RfiStateBadge } from './rfi-text';
+import { DueIn, holderOf, RfiStateBadge, dueMoment } from './rfi-text';
 
 export const RECORD_PATH = '/projects/$projectId/document-control/rfis/$rfiId';
 
@@ -80,7 +80,7 @@ export function RegisterPage() {
           '–'
         ) : (
           <span className="flex flex-wrap items-center gap-x-2">
-            {format.date(new Date(row.dueDate))}
+            {format.dateTime(dueMoment(row.dueDate))}
             <DueIn rfi={row} />
           </span>
         ),

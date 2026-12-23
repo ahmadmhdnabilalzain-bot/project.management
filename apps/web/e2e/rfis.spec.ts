@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import type { RfiDetail } from '@pm/contracts';
+import type { AttachmentResponse, RfiDetail } from '@pm/contracts';
 import {
   fakeServer,
   outsideTheViewport,
@@ -74,22 +74,40 @@ const ANSWERED = request({
       createdAt: '2026-12-18T06:00:00.000Z',
       costImpact: false,
       timeImpact: true,
-      filesRecordId: null,
+      filesRecordId: id('0f1a5'),
     },
   ],
+});
+
+const file = (status: AttachmentResponse['status']): AttachmentResponse => ({
+  id: id('0f11e'),
+  projectId: PROJECT.projectId,
+  recordType: 'rfi_answer',
+  recordId: id('0f1a5'),
+  filename: 'marked-ceiling-plan.pdf',
+  contentType: 'application/pdf',
+  sizeBytes: 2048,
+  status,
+  refusalReason: null,
+  createdAt: '2026-12-18T06:00:00.000Z',
 });
 
 interface Party {
   readonly record: RfiDetail;
   readonly permissions: readonly string[];
   readonly displayName: string;
+  /** What the file routes answer, asked each time, so that a check can finish. */
+  readonly files?: () => readonly AttachmentResponse[];
 }
+
+const SENT_FILE = () => [file('clean')];
 
 const PARTIES: Readonly<Record<'contractor' | 'consultant' | 'developer', Party>> = {
   contractor: {
-    record: { ...ANSWERED, actions: ['close'] },
+    record: { ...ANSWERED, actions: ['close', 'reopen'] },
     permissions: ['rfi:view', 'rfi:create'],
     displayName: 'Mariam Haddad',
+    files: SENT_FILE,
   },
   consultant: {
     record: request({ actions: ['requestClarification', 'answer'] }),
@@ -97,21 +115,27 @@ const PARTIES: Readonly<Record<'contractor' | 'consultant' | 'developer', Party>
     displayName: 'Omar Nasser',
   },
   developer: {
-    record: { ...ANSWERED, costImpact: null, timeImpact: null },
+    record: ANSWERED,
     permissions: ['rfi:view'],
     displayName: 'Huda Saleh',
+    files: SENT_FILE,
   },
 };
 
 const sent: { path: string; body: unknown; version: string | undefined }[] = [];
 
-async function serve(page: Page, { record, permissions, displayName }: Party) {
+async function serve(page: Page, { record, permissions, displayName, files }: Party) {
   await page.clock.setFixedTime('2026-12-23T06:00:00.000Z');
   await fakeServer(page, { signedIn: true, permissions, displayName });
   const base = `/api/v1/projects/${PROJECT.projectId}`;
   await page.route(
     (url) => url.pathname.startsWith(`${base}/attachments`),
-    (route) => route.fulfill({ json: { items: [], nextCursor: null } }),
+    (route) => {
+      // Only an answer has files here; the question has none.
+      const of = new URL(route.request().url()).searchParams.get('recordType');
+      const items = of === 'rfi_answer' ? (files?.() ?? []) : [];
+      return route.fulfill({ json: { items, nextCursor: null } });
+    },
   );
   await page.route(
     (url) => url.pathname === `${base}/rfi-parties`,
@@ -168,6 +192,9 @@ for (const [party, setup] of Object.entries(PARTIES)) {
       await sweep(page, `rfi-register-${party}`);
       await page.goto(one);
       await expect(page.getByRole('heading', { level: 1 })).toContainText('Ceiling height');
+      if (setup.record.state === 'open') {
+        await expect(page.getByText(/Answer due .*11:59:59/)).toBeVisible();
+      }
       await sweep(page, `rfi-${party}`);
       await switchToArabic(page);
       await expect(page.getByRole('heading', { level: 2, name: 'السؤال' })).toBeVisible();
@@ -176,18 +203,65 @@ for (const [party, setup] of Object.entries(PARTIES)) {
   });
 }
 
-test('the developer is offered nothing to do and told nothing of time or cost', async ({
+test('the developer reads the answer, its file and the time effect, and can do nothing', async ({
   page,
 }) => {
   await serve(page, PARTIES.developer);
   await page.goto(one);
 
   await expect(page.getByText('Keep the ceiling level')).toBeVisible();
+  await expect(page.getByText('marked-ceiling-plan.pdf')).toBeVisible();
+  await expect(page.getByText('Affects time', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Print' })).toBeVisible();
-  for (const name of ['Answer', 'Ask back', 'Close', 'Withdraw', 'Edit', 'Send']) {
+  for (const name of ['Answer', 'Ask back', 'Close', 'Send back', 'Withdraw', 'Edit', 'Send']) {
     await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
   }
-  await expect(page.getByText('Effect on time and cost')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Remove/ })).toHaveCount(0);
+});
+
+test('the contractor sends an answer back with its reason', async ({ page }) => {
+  await serve(page, PARTIES.contractor);
+  await page.goto(one);
+  await expect(page.getByText('marked-ceiling-plan.pdf')).toBeVisible();
+  sent.length = 0;
+
+  await page.getByRole('button', { name: 'Send back', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Send the answer back' });
+  await dialog.getByRole('textbox', { name: /Why it does not/ }).fill('No level is given.');
+  await sweep(page, 'rfi-send-back');
+  await dialog.getByRole('button', { name: 'Send back', exact: true }).click();
+
+  await expect(dialog).toBeHidden();
+  expect(sent).toEqual([
+    {
+      path: `/api/v1/projects/${PROJECT.projectId}/rfis/${request().id}/reopen`,
+      body: { body: 'No level is given.', lang: 'en' },
+      version: '"2"',
+    },
+  ]);
+});
+
+test('the answer waits while its file is checked, and goes on by itself', async ({ page }) => {
+  let status: AttachmentResponse['status'] = 'quarantined';
+  await serve(page, {
+    ...PARTIES.consultant,
+    record: request({ actions: ['answer'], answerFilesRecordId: id('0f1a5') }),
+    files: () => [file(status)],
+  });
+  await page.goto(one);
+  await expect(page.getByRole('heading', { level: 2, name: 'Files of your answer' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Answer', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Answer the request' });
+  const send = dialog.getByRole('button', { name: 'Send the answer' });
+  await expect(dialog.getByText(/marked-ceiling-plan\.pdf is still being/)).toBeVisible();
+  await expect(send).toBeDisabled();
+  await sweep(page, 'rfi-answer-waits');
+
+  status = 'clean';
+  // The list is read again every few seconds.
+  await expect(send).toBeEnabled({ timeout: 15_000 });
+  await expect(dialog.getByText(/is still being/)).toHaveCount(0);
 });
 
 test('the consultant answers with the keyboard alone', async ({ page }) => {

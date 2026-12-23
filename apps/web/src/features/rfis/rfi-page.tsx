@@ -21,7 +21,7 @@ import './print.css';
 import { useRfi } from './queries';
 import { RfiActions } from './rfi-actions';
 import { AnswerFiles, EntryFiles, RfiFiles } from './rfi-files';
-import { DueIn, holderOf, RfiStateBadge } from './rfi-text';
+import { DueIn, holderOf, RfiStateBadge, dueMoment } from './rfi-text';
 
 const REGISTER_PATH = '/projects/$projectId/document-control/rfis';
 
@@ -111,7 +111,7 @@ function Rfi({ projectId, rfi }: { readonly projectId: string; readonly rfi: Rfi
         )}
         {rfi.state === 'open' && !rfi.toBeSentAgain && rfi.dueDate !== null && (
           <span className="flex flex-wrap items-center gap-x-2">
-            {t('rfi.dueOn', { date: date(rfi.dueDate) })}
+            {t('rfi.dueOn', { date: format.dateTime(dueMoment(rfi.dueDate)) })}
             <DueIn rfi={rfi} />
           </span>
         )}

@@ -205,6 +205,12 @@ describe('one request', () => {
     expect(within(dialog).getByText('Required.')).toBeInTheDocument();
   });
 
+  it('says_the_day_and_the_time_an_answer_is_due', async () => {
+    await open(RECORD, { records: [rfi({ dueDate: '2026-12-19' })] });
+
+    expect(await screen.findByText(/Answer due .*19 Dec 2026, 11:59:59.PM/)).toBeInTheDocument();
+  });
+
   it('asks_before_it_sends_a_draft', async () => {
     const draft = rfi({
       state: 'draft',
