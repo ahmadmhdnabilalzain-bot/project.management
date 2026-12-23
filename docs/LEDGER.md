@@ -1187,3 +1187,14 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
 - **Interpretation:** the first update of the hosted demo is not deployed. Every sub session pushes its work, writes what is left into its pull request, and is closed. Every pull request that is approved and passes the checks goes to `main`; one that is unfinished, or whose review found a fault, stays open and is named in the handover with what it needs. The handover lists every build that remains. The checks every five minutes (L-093) end with the sessions they were for.
 - **Enforced in:** `docs/HANDOVER.md` and `docs/CHAT_HISTORY.md`.
 - **Status:** active
+
+### L-099 — 2026-12-23 — The handover carries the plan to continue every pending build
+
+- **Source:** chat, session `session_01MHFn2pmJyvNikjPxyrMQCK`, about 18:32 UTC, while the final handover was being written (L-098).
+- **Verbatim:**
+
+  > yea the handover should include the plan to continue all pending builts
+
+- **Interpretation:** a list of what is missing is not enough. The handover says in which order it is built: six steps for release 1, with lanes that run side by side, the order inside each lane, and when a step is done. Every pending slice has exactly one place in it. The later releases follow after that.
+- **Enforced in:** `docs/product/pending-builds.md` ("The plan to finish it") and `docs/HANDOVER.md` ("The plan to continue all pending builds").
+- **Status:** active
