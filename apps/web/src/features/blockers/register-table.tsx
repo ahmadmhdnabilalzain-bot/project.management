@@ -117,13 +117,51 @@ export function RegisterTable(props: RegisterTableProps) {
     );
   }
 
+  // On a tablet two columns cannot hold a sentence each: who holds up whom stands under what is
+  // held up, the promise under the date it is needed, and the status under the number.
   const columns: readonly DataTableColumn<BlockerResponse>[] = [
-    { key: 'ref', header: t('register.column.ref'), cell: reference },
-    { key: 'what', header: t('register.column.what'), cell: what },
-    { key: 'who', header: t('register.column.who'), cell: who },
+    {
+      key: 'ref',
+      header: t('register.column.ref'),
+      cell: (row) => (
+        <>
+          {reference(row)}
+          <span className="block xl:hidden">
+            <StatusBadge status={row.status} />
+          </span>
+        </>
+      ),
+    },
+    {
+      key: 'what',
+      header: t('register.column.what'),
+      cell: (row) => (
+        <>
+          {what(row)}
+          <div className="mt-2 lg:hidden">{who(row)}</div>
+        </>
+      ),
+    },
+    { key: 'who', header: t('register.column.who'), className: 'max-lg:hidden', cell: who },
     { key: 'since', header: t('register.column.since'), className: 'max-lg:hidden', cell: since },
-    { key: 'needed', header: t('register.column.needed'), cell: needed },
-    { key: 'promised', header: t('register.column.promised'), cell: promised },
+    {
+      key: 'needed',
+      header: t('register.column.needed'),
+      cell: (row) => (
+        <>
+          {needed(row)}
+          <span className="block text-xs text-text-muted lg:hidden">
+            {t('register.column.promised')}: {promised(row)}
+          </span>
+        </>
+      ),
+    },
+    {
+      key: 'promised',
+      header: t('register.column.promised'),
+      className: 'max-lg:hidden',
+      cell: promised,
+    },
     {
       key: 'status',
       header: t('register.column.status'),

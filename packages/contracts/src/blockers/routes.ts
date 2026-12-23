@@ -239,6 +239,8 @@ export const blockerDirectorySchema = z.object({
     }),
   ),
   activities: z.array(z.object(nodeName)),
+  /** The discipline codes of the blockers the caller can see. */
+  disciplines: z.array(z.string()),
   /** The project holds more places or activities than are listed here. */
   truncated: z.boolean(),
 });
