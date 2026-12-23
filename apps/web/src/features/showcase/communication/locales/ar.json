@@ -287,5 +287,7 @@
     "done_female": "أنجز",
     "accepted_female": "قبل"
   },
-  "sheetSketch": "رسم تخطيطي للوحة"
+  "sheetSketch": "رسم تخطيطي للوحة",
+  "fromMeetings": "من الاجتماعات",
+  "allActions": "سجل الإجراءات، مهامك: {{number}}"
 }

@@ -50,11 +50,12 @@ export function useWords() {
 }
 
 /** The example person who is looking: by name, else the first of the viewer's company. */
-export function usePersonaId(): string | undefined {
+export function usePersonaId(ofCompany?: string): string | undefined {
   const user = useSignedInUser();
   const viewer = useViewer();
+  const companyId = ofCompany ?? viewer?.companyId;
   const { personas } = useParties();
-  const colleagues = personas.filter((p) => p.company === viewer?.companyId);
+  const colleagues = personas.filter((p) => p.company === companyId);
   return (colleagues.find((p) => p.name === user.displayName) ?? colleagues[0])?.id;
 }
 

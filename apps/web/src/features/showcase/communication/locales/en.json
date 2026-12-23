@@ -279,5 +279,7 @@
     "done_female": "Done",
     "accepted_female": "Accepted"
   },
-  "sheetSketch": "A sketch of the sheet"
+  "sheetSketch": "A sketch of the sheet",
+  "fromMeetings": "From meetings",
+  "allActions": "Actions register, yours: {{number}}"
 }
