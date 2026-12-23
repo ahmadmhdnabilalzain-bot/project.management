@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { findTitleBlock, type Word } from './find';
 import { inWorker, type Reader } from './in-worker';
-import { runReadJob, type ReadJob } from './job';
+import { answerFor, runReadJob, type ReadJob } from './job';
 
 const job: ReadJob = { kind: 'words', words: [], paperMm: [841, 594] };
 const reader = (answer: (worker: Reader) => void): Reader => {
@@ -46,6 +46,24 @@ describe('the reader in its worker', () => {
 
     await expect(inWorker(() => worker, job, 20)).rejects.toThrow(said);
     expect(worker.terminate).toHaveBeenCalled();
+  });
+
+  it('says at once when the reading failed in the worker', async () => {
+    const worker = reader((w) => {
+      call(w, 'onmessage', { data: { failed: true } });
+    });
+
+    await expect(inWorker(() => worker, job, 60_000)).rejects.toThrow('could not be read');
+    expect(worker.terminate).toHaveBeenCalled();
+  });
+
+  it('turns a failure of the job into an answer, which an error alone would not give', async () => {
+    const broken = {
+      kind: 'dxf',
+      file: { size: 1, text: () => Promise.reject(new Error('gone')) },
+    } as unknown as ReadJob;
+
+    await expect(answerFor(broken)).resolves.toEqual({ failed: true });
   });
 
   it('reads a DXF from the file itself', async () => {

@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import { combine, untilStopped } from './read';
+import { combine, readTitleBlock, untilStopped } from './read';
+
+const close = vi.fn();
+// A PDF whose page never arrives, as the library may leave one.
+vi.mock('../sheet-renderer', () => ({
+  openChosenPdf: () =>
+    Promise.resolve({ document: { getPage: () => new Promise(() => undefined) }, close }),
+}));
 
 describe('what a DXF and a PDF of one drawing say together', () => {
   it('fills from either, and takes neither where they disagree', () => {
@@ -27,5 +34,21 @@ describe('a reading that does not end', () => {
 
     await expect(given).rejects.toThrow('too long');
     expect(close).toHaveBeenCalled();
+  });
+});
+
+describe('a PDF whose page never arrives', () => {
+  it('is given up when its time is up, and closed', async () => {
+    const stop = new AbortController();
+    vi.spyOn(AbortSignal, 'timeout').mockReturnValue(stop.signal);
+    const given = readTitleBlock([new File(['%PDF'], 'A-1.pdf')]);
+    // Once the reading waits for the page.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    stop.abort();
+
+    await expect(given).resolves.toBeNull();
+    expect(close).toHaveBeenCalled();
+    vi.restoreAllMocks();
   });
 });
