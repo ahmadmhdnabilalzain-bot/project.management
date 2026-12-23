@@ -38,7 +38,7 @@ export function ProjectSwitcher({
       <button
         ref={triggerRef}
         type="button"
-        className="flex min-h-11 max-w-full items-center gap-2 rounded-control px-3 py-1.5 text-sm font-medium text-text transition-colors duration-(--dur-fast) ease-out hover:bg-surface-2 md:min-h-9"
+        className="flex min-h-11 max-w-full items-center gap-2 rounded-control border border-divider-strong px-3 py-1.5 text-sm font-medium text-text transition-colors duration-(--dur-fast) ease-out hover:bg-surface-2 md:min-h-9"
         aria-expanded={isOpen}
         aria-controls={panelId}
         aria-label={t('projects.select')}
