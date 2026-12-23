@@ -149,6 +149,8 @@ export const paymentClaimNotice = pgTable(
       foreignColumns: [paymentClaim.tenantId, paymentClaim.projectId, paymentClaim.id],
     }).onDelete('restrict'),
     check('payment_claim_notice_reminder_valid', inList(table.reminder, ['due_soon', 'late'])),
+    // So that the job lists only what was not sent: ids, the kind and the date.
+    pgPolicy('claim_notice_for_tick', { for: 'select', to: 'pm_timer', using: sql`true` }),
     ...grtChildPolicies({ ...table, parentId: table.claimId }, PAYMENT_CLAIM_RECORD_TYPE),
   ],
 ).enableRLS();

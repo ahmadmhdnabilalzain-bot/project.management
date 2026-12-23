@@ -1,0 +1,126 @@
+/**
+ * Who hears of a claim, and in what words. A title names no record and no company, and nothing here
+ * has an amount to tell. A step is told to the company that must act next; the notices of a due
+ * date to every company granted the claim (L-061).
+ */
+import { paymentClaimReminderDueV1, paymentClaimSteppedV1 } from '@pm/contracts';
+import type { ScopedDatabase } from '../../platform/database/deferred-database.js';
+import type { ConsumedEvent } from '../../platform/events/consumers/handler.js';
+import type { EventLogger } from '../../platform/events/observability/ports.js';
+import { defineNotificationType } from '../platform/notifications/domain/notification-type.js';
+import type { RecipientResolver } from '../platform/notifications/ports.js';
+import { seatReader } from '../platform/notifications/seat-reader.js';
+import { HOLDER_OF } from './domain/claim-steps.js';
+import { mayView } from './payment-claim.describe-record.js';
+import * as repository from './payment-claim.repository.js';
+
+type Audience = 'holder' | 'everybody';
+
+/** The companies are read inside the claim's scope, the people and their seats after it. */
+function peopleOf(
+  database: ScopedDatabase,
+  logger: Pick<EventLogger, 'warn'>,
+  audience: Audience,
+): RecipientResolver {
+  const seatOf = seatReader(logger);
+
+  return async ({ tx, event }) => {
+    const { tenantId, projectId, actor } = event.envelope;
+    if (projectId === null) throw new Error('A claim event names no project.');
+    const { claim_id: claimId, contractor_org_id: contractorOrgId } = event.payload as {
+      readonly claim_id: string;
+      readonly contractor_org_id: string;
+    };
+    const scope = { tenantId, projectId, partyOrgId: contractorOrgId };
+    const companies = await database.withScope(scope, async (scoped) => {
+      const claim = await repository.findClaim(scoped, claimId);
+      if (claim === undefined) return [];
+      const onContract = (await repository.contractsOf(scoped, [claim.contractId])).get(
+        claim.contractId,
+      );
+      const place = HOLDER_OF[claim.stage as keyof typeof HOLDER_OF];
+      if (audience === 'holder' && place !== null) {
+        if (place === 'contractor') return [claim.ownerOrgId];
+        if (place === 'employer') {
+          return onContract?.employer ? [onContract.employer.organisationId] : [];
+        }
+        return (onContract?.engineers ?? []).map((engineer) => engineer.organisationId);
+      }
+      const readers = await repository.readersOfProject(scoped, projectId);
+      return [claim.ownerOrgId, ...readers.map((reader) => reader.organisationId)];
+    });
+    const told: { userId: string; organisationId: string }[] = [];
+    // In turn: the delivery holds one connection.
+    for (const organisationId of new Set(companies)) {
+      for (const userId of await repository.seatedUsers(tx, projectId, organisationId)) {
+        if (userId === actor.id) continue;
+        const seat = await seatOf(tx, { tenantId, userId, projectId });
+        if (seat?.principal.orgId !== organisationId) continue;
+        if (mayView(seat.principal, projectId)) told.push({ userId, organisationId });
+      }
+    }
+    return told;
+  };
+}
+
+const record = (claimId: string) => ({
+  record: { type: 'payment_claim', id: claimId },
+  params: {},
+});
+
+export function paymentClaimNotifications(
+  database: ScopedDatabase,
+  logger: Pick<EventLogger, 'warn'>,
+) {
+  const stepped = defineNotificationType({
+    typeKey: 'commercial.claim_moved',
+    class: 'assignment',
+    urgency: 'normal',
+    eventName: paymentClaimSteppedV1.type,
+    params: {},
+    messages: {
+      en: { title: 'A payment claim is waiting for your company' },
+      ar: { title: 'مطالبة دفع بانتظار شركتكم' },
+    },
+    reason: 'assignee',
+    recipients: peopleOf(database, logger, 'holder'),
+    content: (event: ConsumedEvent) =>
+      record(paymentClaimSteppedV1.payload.parse(event.payload).claim_id),
+  });
+
+  const reminder = (
+    kind: 'due_soon' | 'late',
+    typeKey: string,
+    titles: { readonly en: string; readonly ar: string },
+  ) => {
+    const people = peopleOf(database, logger, 'everybody');
+    return defineNotificationType({
+      typeKey,
+      class: 'outcome',
+      urgency: 'normal',
+      eventName: paymentClaimReminderDueV1.type,
+      params: {},
+      messages: { en: { title: titles.en }, ar: { title: titles.ar } },
+      reason: 'claim_party',
+      // One event, one kind of notice: the other type of this event tells nobody.
+      recipients: (input) =>
+        paymentClaimReminderDueV1.payload.parse(input.event.payload).reminder === kind
+          ? people(input)
+          : Promise.resolve([]),
+      content: (event: ConsumedEvent) =>
+        record(paymentClaimReminderDueV1.payload.parse(event.payload).claim_id),
+    });
+  };
+
+  return [
+    stepped,
+    reminder('due_soon', 'commercial.claim_due_soon', {
+      en: 'A payment claim falls due soon',
+      ar: 'مطالبة دفع يقترب موعد استحقاقها',
+    }),
+    reminder('late', 'commercial.claim_late', {
+      en: 'A payment claim is late',
+      ar: 'مطالبة دفع تأخر سدادها',
+    }),
+  ];
+}

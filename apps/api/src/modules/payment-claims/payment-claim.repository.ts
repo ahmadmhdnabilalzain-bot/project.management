@@ -3,6 +3,7 @@ import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { contract, contractParty } from '../contracts/persistence/schema.js';
 import { organisations } from '../../platform/database/schema/organisations.js';
 import { participants } from '../../platform/database/schema/participants.js';
+import { projectMembers } from '../../platform/database/schema/project-members.js';
 import { users } from '../../platform/database/schema/users.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { paymentClaim, paymentClaimStep } from './persistence/schema.js';
@@ -152,10 +153,41 @@ export async function readersOfProject(tx: TenantTransaction, projectId: string)
     .where(
       and(
         eq(participants.projectId, projectId),
-        inArray(participants.partyClass, ['client', 'consultant']),
+        inArray(participants.partyClass, ['developer', 'consultant']),
         eq(participants.status, 'active'),
         eq(participants.accessMode, 'user'),
         sql`${participants.deletedAt} is null`,
       ),
     );
+}
+
+export async function activeCompanies(
+  tx: TenantTransaction,
+  projectId: string,
+): Promise<readonly string[]> {
+  const rows = await tx
+    .select({ organisationId: participants.organisationId })
+    .from(participants)
+    .where(and(eq(participants.projectId, projectId), eq(participants.status, 'active')));
+  return rows.map((row) => row.organisationId);
+}
+
+/** The people seated on the project for one company. */
+export async function seatedUsers(
+  tx: TenantTransaction,
+  projectId: string,
+  organisationId: string,
+): Promise<readonly string[]> {
+  const rows = await tx
+    .select({ userId: projectMembers.userId })
+    .from(projectMembers)
+    .innerJoin(participants, eq(participants.id, projectMembers.participantId))
+    .where(
+      and(
+        eq(projectMembers.projectId, projectId),
+        eq(participants.organisationId, organisationId),
+        sql`${projectMembers.deletedAt} is null`,
+      ),
+    );
+  return rows.map((row) => row.userId);
 }

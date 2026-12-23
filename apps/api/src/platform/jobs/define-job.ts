@@ -95,7 +95,7 @@ export interface JobSpec {
   readonly module: ProductModuleId;
   readonly everyMs: number;
   readonly timeLimitMs: number;
-  /** The timer job alone. */
+  /** The jobs that list what is due across companies: workflow timers and claim reminders. */
   readonly usesTimerLogin?: true;
   /** The audit verification alone. */
   readonly usesAuditLogin?: true;

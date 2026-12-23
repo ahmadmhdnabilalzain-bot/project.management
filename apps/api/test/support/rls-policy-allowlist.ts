@@ -342,6 +342,12 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     reason:
       'Spec 05 section 5.0: the reminder job lists claims whose due date is coming, across companies. The role holds SELECT on the id, tenant, project, claimant, due date and stage columns only, never an amount (that is another table), and writes nothing. Tested in payment-claims.session.integration.test.ts.',
   },
+  'public.payment_claim_notice.claim_notice_for_tick': {
+    roles: ['pm_timer'],
+    command: 'SELECT',
+    reason:
+      'The reminder job leaves out what it has sent. SELECT on tenant, claim, kind and date only, and no write. Tested in payment-claims.session.integration.test.ts.',
+  },
   'public.notification.prv_owner_org': {
     roles: ['pm_app'],
     command: 'SELECT',

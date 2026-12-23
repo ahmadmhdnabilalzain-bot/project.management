@@ -183,3 +183,6 @@ GRANT UPDATE ("stage", "due_on", "paid_on") ON "payment_claim" TO "pm_app";--> s
 GRANT SELECT, INSERT ON "payment_claim_amount" TO "pm_app";--> statement-breakpoint
 GRANT UPDATE ("currency", "amount_minor", "updated_by", "updated_at") ON "payment_claim_amount" TO "pm_app";--> statement-breakpoint
 GRANT SELECT ("id", "tenant_id", "project_id", "owner_org_id", "due_on", "stage") ON "payment_claim" TO "pm_timer";
+--> statement-breakpoint
+CREATE POLICY "claim_notice_for_tick" ON "payment_claim_notice" AS PERMISSIVE FOR SELECT TO "pm_timer" USING (true);--> statement-breakpoint
+GRANT SELECT ("tenant_id", "claim_id", "reminder", "due_on") ON "payment_claim_notice" TO "pm_timer";

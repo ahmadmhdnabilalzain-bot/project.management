@@ -267,7 +267,12 @@ export class PaymentClaimService {
       aggregateVersion: after.rowVersion,
       projectId: caller.projectId,
       actor: { type: 'user', id: caller.principal.userId },
-      payload: { claim_id: claim.id, kind: move.kind, stage: move.to },
+      payload: {
+        claim_id: claim.id,
+        contractor_org_id: claim.ownerOrgId,
+        kind: move.kind,
+        stage: move.to,
+      },
     });
     return this.detail(tx, caller, after);
   }

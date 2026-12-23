@@ -8,6 +8,8 @@ export const paymentClaimSteppedV1 = defineEventContract({
   aggregateType: 'payment_claim',
   payload: z.strictObject({
     claim_id: z.uuid().meta({ sensitivity: 'S0' }),
+    /** The company that raised it: the claim is read in its scope. */
+    contractor_org_id: z.uuid().meta({ sensitivity: 'S0' }),
     kind: z.enum(PAYMENT_CLAIM_STEP_KINDS).meta({ sensitivity: 'S0' }),
     stage: z.enum(PAYMENT_CLAIM_STAGES).meta({ sensitivity: 'S0' }),
   }),
