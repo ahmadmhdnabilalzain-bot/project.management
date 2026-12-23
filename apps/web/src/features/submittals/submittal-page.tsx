@@ -20,6 +20,7 @@ import { DecisionArea } from './decision-panel';
 import { DocumentStage } from './document-stage';
 import { FilesCard } from './files-card';
 import { reviewStrip } from './review-steps';
+import { SentCard } from './send/sent-card';
 import { SignatureCard } from './signing/signature-card';
 import { StepStrip } from './step-strip';
 import { SubmittalActions } from './submittal-actions';
@@ -165,6 +166,7 @@ function Submittal({
             shownId={chosenId}
             onShow={show}
           />
+          <SentCard projectId={projectId} submittal={submittal} />
           <DatesCard submittal={submittal} />
           <Card>
             <Heading level={2} className="mb-3 text-lg">

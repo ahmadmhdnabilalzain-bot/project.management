@@ -100,4 +100,5 @@ ADR-0015 (text in the accepted design, 4.5), which the leader adds to the ADR; a
 ## 8. Slices
 
 1. API and worker: this page.
-2. Web: the button on the answer, the preview, the list of what was sent, and the contacts.
+2. Web: the button on the answer, the preview, the list of what was sent, and the contacts. The
+   contacts are looked after in the send dialog, for the subcontractor the revision names.
