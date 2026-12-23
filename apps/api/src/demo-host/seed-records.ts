@@ -30,6 +30,9 @@ async function main(): Promise<void> {
   if (!['demo', 'local'].includes(process.env['DEPLOYMENT_PROFILE'] ?? '')) {
     throw new Error('Not a demo deployment. Nothing was written.');
   }
+  // A job gets every variable of the API's service, and so the one the pre-deploy command
+  // migrates with, which the application refuses to hold.
+  delete process.env['DATABASE_MIGRATION_URL'];
   const config = loadConfig(process.env);
   // Nothing here signs anyone in, so the session store need not be reachable.
   const app = await NestFactory.createApplicationContext(
