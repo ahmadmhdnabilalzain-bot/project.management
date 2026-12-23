@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import datetime
 import importlib.util
 import io
 import sys
@@ -85,6 +86,33 @@ class DemoProgressTest(unittest.TestCase):
         total = len(progress.claims(ROWS)) + len(progress.blockers())
         total += sum(event["verify"] is not None for event in progress.claims(ROWS))
         self.assertEqual(len(days), total)
+
+    def test_a_blocker_that_is_there_is_left_alone_on_a_later_day(self) -> None:
+        row = progress.blockers()[0]
+        manager = mock.Mock()
+        manager.pages.return_value = [{"titleEn": row["title"]}]
+
+        progress.raise_blocker({"manager": manager}, row, datetime.date(2030, 1, 5))
+
+        manager.call.assert_not_called()
+
+    def test_only_meetings_before_today_are_held(self) -> None:
+        chair = mock.Mock()
+        chair.api.side_effect = lambda path: path
+        chair.get.return_value = {"items": []}
+
+        self.assertEqual(progress.hold_due_meetings({"consultant": chair}, datetime.date(2030, 1, 5)), 0)
+
+        chair.get.assert_called_once_with("/meetings?to=2030-01-04&limit=200")
+
+    def test_a_claim_that_is_not_the_events_own_is_never_certified(self) -> None:
+        consultant = mock.Mock()
+        event = {"package": "wp-facade", "bp": 4500}
+        newer = {"certifiedBp": 4180, "claimedBp": 4700, "claimedEntryId": "x", "rowVersion": 7}
+        with mock.patch.object(progress, "node_of", lambda *_: newer):
+            with self.assertRaises(progress.data.DataError):
+                progress.certify({"consultant": consultant}, event)
+        consultant.call.assert_not_called()
 
 
 if __name__ == "__main__":

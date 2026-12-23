@@ -237,12 +237,19 @@ def certify(people: dict, event: dict) -> None:
     node = node_of(consultant, event["package"])
     if (node["certifiedBp"] or 0) >= event["bp"]:
         return
+    # The decision is on the newest claim, which may be a later one than this step's.
+    if node["claimedBp"] != event["bp"]:
+        raise data.DataError(f"{event['package']}: the newest claim is not the one of this step.")
     path = consultant.api(f"/progress/entries/{node['claimedEntryId']}/verifications")
     consultant.call("POST", path, {"status": "accepted"}, node["rowVersion"])
 
 
 def raise_blocker(people: dict, row: dict, date: datetime.date) -> None:
     manager = people["manager"]
+    # The dates of a blocker count from the day it is raised, so a later run must not send it again:
+    # the same id with other content is refused.
+    if any(there.get("titleEn") == row["title"] for there in manager.pages("/blockers")):
+        return
     manager.call("POST", manager.api("/blockers"), {
         # One id for one blocker of the story: a repeat answers with the one already raised.
         "clientId": str(uuid.uuid5(uuid.NAMESPACE_URL, f"demo-blocker:{row['id']}")),
@@ -256,10 +263,11 @@ def raise_blocker(people: dict, row: dict, date: datetime.date) -> None:
 
 
 def hold_due_meetings(people: dict, today: datetime.date) -> int:
-    """Every weekly meeting whose day has come is held: agenda, attendance, closed."""
+    """Every meeting of an earlier day is held: agenda, attendance, closed. Today's may be ahead."""
     chair = people["consultant"]
     held = 0
-    listed = chair.get(chair.api(f"/meetings?to={today.isoformat()}&limit=200"))["items"]
+    yesterday = today - datetime.timedelta(days=1)
+    listed = chair.get(chair.api(f"/meetings?to={yesterday.isoformat()}&limit=200"))["items"]
     for meeting in listed:
         if meeting["status"] not in ("scheduled", "agenda_issued", "in_progress"):
             continue
