@@ -9,7 +9,6 @@ export const ABU_DHABI_AUTHORITY_PACK = candidatePack({
   jurisdiction: emirate('abu_dhabi'),
   requirements: {
     auh_building_permit: {
-      ref: 'AUH-BLD-002',
       law: PERMITS,
       art: 'Arts 10, 20, 23, 30',
       en: 'DMT building permit',
@@ -21,12 +20,13 @@ export const ABU_DHABI_AUTHORITY_PACK = candidatePack({
       stated: true,
       silence: 'refusal',
       renew: { max: 1 },
+      ref: 'AUH-BLD-002 AUH-BLD-001',
       time: [
-        answers(30, 'calendar_days'),
+        answers(30, 'days'),
         within(12, 'months', 'after', 'approval_issued'),
         within(6, 'months', 'after', 'permit_issued'),
       ],
-      note: 'Lapses if not drawn within 12 months, and is void if work has not started in 6 months.',
+      note: 'The approval lapses if the permit is not obtained within 12 months. The permit is void if work has not started in 6 months, and may be cancelled if work stops for 6 months.',
     },
     auh_minor_works_permit: {
       ref: 'AUH-BLD-004',
@@ -96,8 +96,8 @@ export const ABU_DHABI_AUTHORITY_PACK = candidatePack({
       gate: 'PA',
       by: 'dev',
       silence: 'refusal',
-      time: [answers(30, 'calendar_days')],
       q: 'Is this a large development or infrastructure project, or a heritage site?',
+      time: [answers(30, 'days')],
     },
     auh_environment_licence: {
       ref: 'AUH-G3-002',
@@ -109,7 +109,9 @@ export const ABU_DHABI_AUTHORITY_PACK = candidatePack({
       gate: 'SS',
       by: 'dev',
       q: 'Does the Environment Agency find that the project has an impact?',
-      time: [answers(30, 'working_days')],
+      time: [answers(30, 'days')],
+      months: 12,
+      note: 'The 30 days are for screening a complete file. The review of a study takes 30 working days more. Renewed yearly, applied for before expiry.',
     },
     auh_waste_noc: {
       ref: 'AUH-G3-006',
@@ -120,8 +122,8 @@ export const ABU_DHABI_AUTHORITY_PACK = candidatePack({
       stage: 'BC',
       gate: 'SS',
       by: 'mc',
-      q: 'Is it 20,000 square metres or more, a hotel or a mosque?',
-      note: 'Also hotels and mosques of any size.',
+      note: 'Asked of every project. From 20,000 square metres, and for hotels and mosques, a full waste plan; below that a short form.',
+      open: ['The reference could not confirm that this procedure is still in force.'],
     },
     auh_demolition_permit: {
       ref: 'AUH-BLD-002',
@@ -134,7 +136,7 @@ export const ABU_DHABI_AUTHORITY_PACK = candidatePack({
       gate: 'SS',
       by: 'mc',
       q: 'Is anything demolished?',
-      time: [answers(30, 'calendar_days')],
+      time: [answers(30, 'days'), { ...within(15, 'days', 'after', 'decision'), by: 'authority' }],
     },
     auh_gas_design_approval: {
       ref: 'AUH-GAS-001 AUH-GAS-002',
@@ -258,7 +260,8 @@ export const ABU_DHABI_AUTHORITY_PACK = candidatePack({
       stage: 'DS',
       gate: 'PA',
       by: 'lc',
-      when: [atLeast('floorAreaM2', 2000), { attr: 'buildingClass', eq: 'non_villa' }],
+      when: [atLeast('floorAreaM2', 2000)],
+      q: 'Is this anything other than a private villa, a sports club or a security building?',
     },
     auh_principal_contractor_registration: {
       ref: 'AUH-OSH-008',
@@ -281,6 +284,8 @@ export const ABU_DHABI_AUTHORITY_PACK = candidatePack({
       gate: null,
       by: 'mc',
       stated: true,
+      q: 'Does the employer’s risk class need an approved safety management system?',
+      note: 'The codes of practice bind every employer, with or without an approved system.',
     },
     auh_tower_crane_permit: {
       ref: 'AUH-HSE-001',
@@ -337,7 +342,7 @@ export const ABU_DHABI_AUTHORITY_PACK = candidatePack({
       stage: 'BC',
       gate: 'SS',
       by: 'mc',
-      q: 'Is excavated material taken off the plot?',
+      q: 'Is surplus excavation moved off the plot, other than for a citizen’s own home?',
     },
     auh_water_asset_noc: {
       ref: 'AUH-S2-006',
@@ -360,7 +365,7 @@ export const ABU_DHABI_AUTHORITY_PACK = candidatePack({
       gate: 'SS',
       by: 'mc',
       when: [area('kezad')],
-      time: [answers(10, 'calendar_days')],
+      time: [answers(10, 'days')],
     },
     auh_food_layout_approval: {
       ref: 'AUH-SCT-004',

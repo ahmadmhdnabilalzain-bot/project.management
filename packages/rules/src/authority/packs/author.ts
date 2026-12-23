@@ -70,12 +70,16 @@ export interface RequirementDraft extends Basis {
   readonly note?: string;
 }
 
-type Unit = Deadline['unit'];
+/** `days` is for a source that does not say which days it counts. */
+type Unit = Deadline['unit'] | 'days';
+
+const counted = (unit: Unit): Pick<Deadline, 'unit' | 'dayTypeStated'> =>
+  unit === 'days' ? { unit: 'calendar_days', dayTypeStated: false } : { unit };
 
 /** The time the authority takes to answer, from the submission. */
 export const answers = (amount: number, unit: Unit): Deadline => ({
   amount,
-  unit,
+  ...counted(unit),
   direction: 'after',
   from: 'application_submitted',
   by: 'authority',
@@ -87,7 +91,7 @@ export const within = (
   unit: Unit,
   direction: Deadline['direction'],
   from: Deadline['from'],
-): Deadline => ({ amount, unit, direction, from, by: 'applicant' });
+): Deadline => ({ amount, ...counted(unit), direction, from, by: 'applicant' });
 
 export const area = (code: string): Predicate => ({ attr: 'authorityArea', eq: code });
 export const use = (...uses: string[]): Predicate => ({ attr: 'buildingUse', in: uses });

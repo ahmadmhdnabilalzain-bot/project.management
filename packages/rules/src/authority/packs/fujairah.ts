@@ -40,6 +40,7 @@ export const FUJAIRAH_AUTHORITY_PACK = candidatePack({
       gate: 'SS',
       by: 'mc',
       when: [atLeast('floorAreaM2', 1000)],
+      q: 'Does the municipality still ask for this certificate before the foundation inspection?',
     },
     fuj_laboratory_noc: {
       ref: 'FUJ-G3-016',

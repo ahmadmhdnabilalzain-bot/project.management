@@ -40,7 +40,9 @@ export const AJMAN_AUTHORITY_PACK = candidatePack({
       gate: 'SS',
       by: 'lc',
       dep: ['ajm_soil_investigation_record'],
-      open: ['The validity of about 24 months is inferred from the renewal rule.'],
+      open: [
+        'The guide of 2021 states no validity for a new building permit; two years is given only for an addition.',
+      ],
     },
     ajm_piling_approval: {
       ref: 'AJM-WEB-014',
@@ -119,8 +121,8 @@ export const AJMAN_AUTHORITY_PACK = candidatePack({
       stage: 'CP',
       gate: 'HO',
       by: 'lc',
-      time: [answers(2, 'working_days')],
       dep: ['ajm_sewer_connection_certificate', 'ajm_police_camera_certificate'],
+      time: [answers(2, 'days')],
     },
     ajm_temporary_completion_certificate: {
       ref: 'AJM-G3-004',

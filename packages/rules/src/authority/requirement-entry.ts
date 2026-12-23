@@ -218,14 +218,21 @@ export const DEADLINE_EVENTS = [
   'death',
 ] as const;
 
-export const deadlineSchema = z.strictObject({
-  amount: z.number().int().positive(),
-  unit: z.enum(DEADLINE_UNITS),
-  direction: z.enum(['before', 'after']),
-  from: z.enum(DEADLINE_EVENTS),
-  /** `authority`: the time it takes to answer. `applicant`: a time the project must keep. */
-  by: z.enum(['authority', 'applicant']),
-});
+export const deadlineSchema = z
+  .strictObject({
+    amount: z.number().int().positive(),
+    unit: z.enum(DEADLINE_UNITS),
+    direction: z.enum(['before', 'after']),
+    from: z.enum(DEADLINE_EVENTS),
+    /** `authority`: the time it takes to answer. `applicant`: a time the project must keep. */
+    by: z.enum(['authority', 'applicant']),
+    /** The source says only "days": counted as calendar days, the safer reading. */
+    dayTypeStated: z.literal(false).optional(),
+  })
+  .refine((deadline) => deadline.dayTypeStated !== false || deadline.unit === 'calendar_days', {
+    error: 'a day type is only unstated for calendar days',
+    path: ['dayTypeStated'],
+  });
 export type Deadline = z.infer<typeof deadlineSchema>;
 
 const version1Schema = z.strictObject({

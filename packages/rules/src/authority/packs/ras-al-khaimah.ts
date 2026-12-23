@@ -17,7 +17,8 @@ export const RAS_AL_KHAIMAH_AUTHORITY_PACK = candidatePack({
       stage: 'DS',
       gate: 'PA',
       by: 'lc',
-      time: [answers(3, 'working_days')],
+      time: [answers(3, 'days')],
+      note: 'The service card gives one to three days.',
     },
     rak_soil_investigation_approval: {
       ref: 'RAK-STR-016',
@@ -40,7 +41,7 @@ export const RAS_AL_KHAIMAH_AUTHORITY_PACK = candidatePack({
       gate: 'SS',
       by: 'dev',
       q: 'Do enabling works such as piling start before the permit?',
-      time: [answers(30, 'calendar_days')],
+      time: [answers(30, 'days')],
     },
     rak_traffic_study_approval: {
       ref: 'RAK-GEN-007',
@@ -67,9 +68,11 @@ export const RAS_AL_KHAIMAH_AUTHORITY_PACK = candidatePack({
       stated: true,
       silence: 'approval',
       months: 12,
-      renew: { daysBefore: 30 },
       dep: ['rak_design_level_certificate'],
-      open: ['The law gives a permit decision in 5 days and the service card gives 30.'],
+      open: [
+        'The law gives a permit decision in 5 days and the service card gives 30.',
+        'The law gives renewal within 30 days of expiry; the service card allows it from six months after issue until one month after expiry.',
+      ],
     },
     rak_excavation_permit: {
       ref: 'RAK-PMT-004',
@@ -81,7 +84,7 @@ export const RAS_AL_KHAIMAH_AUTHORITY_PACK = candidatePack({
       gate: 'SS',
       by: 'mc',
       months: 12,
-      time: [answers(6, 'working_days')],
+      time: [answers(6, 'days')],
     },
     rak_demolition_permit: {
       ref: 'RAK-PMT-006 RAK-GEN-002',
@@ -94,7 +97,9 @@ export const RAS_AL_KHAIMAH_AUTHORITY_PACK = candidatePack({
       by: 'mc',
       q: 'Is anything demolished?',
       months: 3,
-      time: [answers(21, 'calendar_days')],
+      open: [
+        'The service card gives 21 days. Resolution 7 of 2024 gives 30 days from a complete file and reads silence as refusal, while Law 1 of 2009 reads no decision in time as approval.',
+      ],
     },
     rak_waste_permit: {
       ref: 'RAK-PSD-003',
@@ -115,7 +120,7 @@ export const RAS_AL_KHAIMAH_AUTHORITY_PACK = candidatePack({
       stage: 'DS',
       gate: 'PA',
       by: 'lc',
-      time: [answers(5, 'working_days')],
+      open: ['One edition of the manual gives 3 days and another 5 working days.'],
     },
     rak_sewerage_completion_certificate: {
       ref: 'RAK-PSD-002',
@@ -184,7 +189,7 @@ export const RAS_AL_KHAIMAH_AUTHORITY_PACK = candidatePack({
       gate: null,
       by: 'mc',
       q: 'Is work planned at night?',
-      time: [answers(2, 'working_days')],
+      time: [answers(2, 'days')],
     },
     rak_paving_record: {
       ref: 'RAK-ARC-026',
@@ -272,7 +277,6 @@ export const RAS_AL_KHAIMAH_AUTHORITY_PACK = candidatePack({
       stage: 'CP',
       gate: 'HO',
       by: 'dev',
-      stated: true,
       dep: ['rak_sewerage_completion_certificate', 'rak_paving_record'],
       open: ['The law gives a decision in 5 days and the service card gives 3.'],
     },
@@ -284,10 +288,7 @@ export const RAS_AL_KHAIMAH_AUTHORITY_PACK = candidatePack({
       en: 'RAKEZ accident notice and report',
       ar: 'إخطار وتقرير حوادث راكز',
       event: 'accident',
-      time: [
-        within(24, 'hours', 'after', 'incident'),
-        within(7, 'calendar_days', 'after', 'incident'),
-      ],
+      time: [within(24, 'hours', 'after', 'incident'), within(7, 'days', 'after', 'incident')],
       to: ['RAKEZ'],
       area: 'rakez',
     },

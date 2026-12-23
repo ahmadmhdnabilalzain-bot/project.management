@@ -1,5 +1,5 @@
 import { federal } from '../../jurisdiction.js';
-import { candidatePack, within } from './author.js';
+import { answers, candidatePack, within } from './author.js';
 
 /** Federal items. Every emirate reads them through the jurisdiction chain. */
 export const FEDERAL_AUTHORITY_PACK = candidatePack({
@@ -8,7 +8,6 @@ export const FEDERAL_AUTHORITY_PACK = candidatePack({
   jurisdiction: federal,
   requirements: {
     fed_fire_safety_certificate: {
-      ref: 'FED-FIRE-003 FED-FIRE-002',
       law: 'Cabinet Resolution 24 of 2012; Federal Decree-Law 8 of 2025',
       art: 'Arts 2-4; Art. 7(5)',
       en: 'Civil Defence fire safety certificate',
@@ -18,7 +17,8 @@ export const FEDERAL_AUTHORITY_PACK = candidatePack({
       gate: 'CR',
       by: 'mc',
       months: 12,
-      when: [{ attr: 'buildingClass', eq: 'non_villa' }],
+      ref: 'FED-FIRE-003 FED-FIRE-002 FED-FIRE-004',
+      q: 'Is this anything other than a stand-alone private house or villa?',
       note: 'Stand-alone private houses and villas are left out.',
     },
     fed_fire_plan_approval: {
@@ -31,7 +31,6 @@ export const FEDERAL_AUTHORITY_PACK = candidatePack({
       stage: 'DS',
       gate: 'PA',
       by: 'lc',
-      stated: true,
     },
     fed_home_smoke_detectors: {
       ref: 'FED-FIRE-010',
@@ -78,15 +77,8 @@ export const FEDERAL_AUTHORITY_PACK = candidatePack({
       gate: 'SS',
       by: 'dev',
       q: 'Is the project one of the types that needs an environmental impact assessment?',
-      time: [
-        {
-          amount: 1,
-          unit: 'months',
-          direction: 'after',
-          from: 'application_submitted',
-          by: 'authority',
-        },
-      ],
+      time: [answers(1, 'months')],
+      note: 'The authority may extend the month by one more.',
     },
     fed_archaeology_survey: {
       ref: 'FED-ENV-016',
@@ -112,7 +104,10 @@ export const FEDERAL_AUTHORITY_PACK = candidatePack({
       by: 'mc',
       q: 'Do any works take place in a federal road?',
       months: 6,
-      renew: { max: 3 },
+      time: [answers(7, 'working_days')],
+      open: [
+        'The reference gives renewals of three months up to three times, and also an entrance permit that cannot be renewed.',
+      ],
     },
     fed_railway_zone_approval: {
       ref: 'FED-INFRA-005',
@@ -124,6 +119,7 @@ export const FEDERAL_AUTHORITY_PACK = candidatePack({
       gate: 'PA',
       by: 'lc',
       q: 'Is the plot inside a railway protection zone?',
+      time: [answers(30, 'days')],
     },
     fed_network_works_permit: {
       ref: 'FED-UTIL-007',
@@ -150,7 +146,7 @@ export const FEDERAL_AUTHORITY_PACK = candidatePack({
       q: 'Is the project supplied by Etihad Water and Electricity?',
       time: [
         within(6, 'months', 'before', 'planned_completion'),
-        within(60, 'calendar_days', 'after', 'approval_issued'),
+        within(60, 'days', 'after', 'approval_issued'),
       ],
     },
     fed_solar_connection_approval: {
@@ -222,8 +218,10 @@ export const FEDERAL_AUTHORITY_PACK = candidatePack({
       stage: 'TC',
       gate: 'CR',
       by: 'mc',
-      months: 12,
       q: 'Does the building have lifts?',
+      open: [
+        'The reference gives an inspection at least once a year, reports a rule asking every six months, and gives no validity for the certificate.',
+      ],
     },
     fed_escalator_certificate: {
       ref: 'FED-PROD-013',
@@ -278,10 +276,9 @@ export const FEDERAL_AUTHORITY_PACK = candidatePack({
       art: 'Art. 12',
       en: 'Report of an antiquity found',
       ar: 'الإبلاغ عن العثور على أثر',
-      event: 'accident',
+      event: 'antiquity_find',
       time: [within(24, 'hours', 'after', 'incident')],
       to: ['Antiquities authority'],
-      open: ['The event is a find, not an accident: the clock list has no code of its own for it.'],
     },
   },
   recurring: {

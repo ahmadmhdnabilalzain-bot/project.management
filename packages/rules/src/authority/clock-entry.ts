@@ -33,6 +33,7 @@ export const CLOCK_EVENTS = [
   'application_submitted',
   'permit_issued',
   'work_stopped',
+  'antiquity_find',
   'expiry',
   'planned_completion',
   'completion_certificate',

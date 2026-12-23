@@ -191,7 +191,7 @@ One row per requirement of a project. The generator (below) writes it. A person 
 | `reference_required`, `needs_acceptance` | boolean | |
 | `validity_months` | integer NULL | From the entry |
 | `depends_on_keys` | text[] | |
-| `applicability` | text NOT NULL | `applies`, `not_applicable` or `unanswered`. A `required` entry starts `applies`. A `conditional` entry whose predicates hold starts `applies`, whose predicates fail starts `not_applicable` and whose attributes are empty starts `unanswered`. Person: the host or the obtaining party answers a `conditional` item, with a reason when the answer is `not_applicable` |
+| `applicability` | text NOT NULL | `applies`, `not_applicable` or `unanswered`. A `required` entry starts `applies`. A `conditional` entry whose predicates hold starts `applies`, whose predicates fail starts `not_applicable` and whose attributes are empty starts `unanswered`. In schema version 2, a `conditional` entry that also has a `question` stays `unanswered` when its predicates hold, and a building use that may contain the one a predicate asks for (mixed, other) is a question, never `not_applicable`. Person: the host or the obtaining party answers a `conditional` item, with a reason when the answer is `not_applicable` |
 | `applicability_reason`, `applicability_by` | text, uuid | |
 | `obtained_by_party_type` | text NOT NULL | The default of the entry |
 | `obtained_by_org_id` | uuid NULL | The organisation that obtains it (section "Who obtains"). Null means unassigned. Person: the host reassigns within `allowed` |

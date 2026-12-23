@@ -40,6 +40,8 @@ export const drawingCheckSchema = z
     references: z.array(referenceIdSchema).min(1),
     instrument: z.string().min(1),
     mark: z.enum(RULE_MARKS),
+    /** What a reviewer must still settle before relying on the limit. */
+    openQuestion: z.string().min(1).nullable().default(null),
   })
   .refine(
     (check) => check.references.every((id) => id.startsWith(`${PREFIXES[check.where] ?? ''}-`)),
@@ -575,6 +577,11 @@ const ROWS: readonly Row[] = [
   ],
 ];
 
+const OPEN_QUESTIONS: Readonly<Record<string, string>> = {
+  fed_fire_access_road:
+    'Abu Dhabi is reported to differ. Its values are not in the reference: ask before using this there.',
+};
+
 export const DRAWING_CHECKS: readonly DrawingCheck[] = ROWS.map(
   ([where, id, discipline, reference, instrument, lookFor, limit]) => ({
     id,
@@ -585,5 +592,6 @@ export const DRAWING_CHECKS: readonly DrawingCheck[] = ROWS.map(
     references: [reference],
     instrument,
     mark: 'official_source_named',
+    openQuestion: OPEN_QUESTIONS[id] ?? null,
   }),
 );

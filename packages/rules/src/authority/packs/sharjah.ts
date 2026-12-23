@@ -24,6 +24,7 @@ export const SHARJAH_AUTHORITY_PACK = candidatePack({
       open: [
         'The municipality list asks it of commercial and industrial buildings only; Civil Defence states it for buildings generally.',
       ],
+      q: 'Do the Civil Defence drawing rules apply to this building?',
     },
     shj_building_permit: {
       ref: 'SHJ-OMN-002',
@@ -59,7 +60,7 @@ export const SHARJAH_AUTHORITY_PACK = candidatePack({
       gate: 'SS',
       by: 'mc',
       when: [OTHER],
-      time: [answers(2, 'working_days')],
+      time: [answers(2, 'days')],
     },
     shj_tower_crane_permit: {
       ref: 'SHJ-OMN-004',
@@ -72,7 +73,7 @@ export const SHARJAH_AUTHORITY_PACK = candidatePack({
       by: 'mc',
       when: [OTHER],
       q: 'Is a tower crane used?',
-      time: [answers(2, 'working_days')],
+      time: [answers(2, 'days')],
     },
     shj_completion_certificate: {
       ref: 'SHJ-OMN-005',
@@ -84,8 +85,8 @@ export const SHARJAH_AUTHORITY_PACK = candidatePack({
       gate: 'HO',
       by: 'lc',
       when: [OTHER],
-      time: [answers(4, 'working_days')],
       dep: ['shj_civil_defence_completion_certificate'],
+      time: [answers(4, 'days')],
     },
     shj_civil_defence_completion_certificate: {
       ref: 'SHJ-G3-014',
@@ -106,6 +107,7 @@ export const SHARJAH_AUTHORITY_PACK = candidatePack({
       stage: 'BC',
       gate: 'SS',
       by: 'mc',
+      q: 'Are there works near the electricity or water network or its service corridor?',
     },
     shj_gas_line_approval: {
       ref: 'SHJ-SEWA-002',
@@ -166,8 +168,8 @@ export const SHARJAH_AUTHORITY_PACK = candidatePack({
       gate: 'PA',
       by: 'dev',
       silence: 'approval',
-      time: [answers(30, 'calendar_days')],
       q: 'Is the plot in or next to a cultural site?',
+      time: [answers(30, 'days')],
     },
     shj_safety_plan_record: {
       ref: 'SHJ-OHS-007',
@@ -207,8 +209,17 @@ export const SHARJAH_AUTHORITY_PACK = candidatePack({
     shj_injury_notice: {
       ref: 'SHJ-OHS-013',
       law: 'OSHJ-CoP-17, issue 3, May 2026',
-      en: 'Sharjah notice of a reportable injury or dangerous occurrence',
-      ar: 'إخطار إصابة أو واقعة خطرة في الشارقة',
+      en: 'Sharjah notice of a reportable injury',
+      ar: 'إخطار إصابة واجبة الإبلاغ في الشارقة',
+      event: 'work_injury',
+      time: [within(72, 'hours', 'after', 'incident')],
+      to: ['Sharjah Police'],
+    },
+    shj_dangerous_occurrence_notice: {
+      ref: 'SHJ-OHS-013',
+      law: 'OSHJ-CoP-17, issue 3, May 2026',
+      en: 'Sharjah notice of a dangerous occurrence',
+      ar: 'إخطار واقعة خطرة في الشارقة',
       event: 'dangerous_occurrence',
       time: [within(72, 'hours', 'after', 'incident')],
       to: ['Sharjah Police'],
@@ -219,7 +230,7 @@ export const SHARJAH_AUTHORITY_PACK = candidatePack({
       en: 'Sharjah notice of an occupational disease',
       ar: 'إخطار مرض مهني في الشارقة',
       event: 'occupational_disease',
-      time: [within(30, 'calendar_days', 'after', 'incident')],
+      time: [within(30, 'days', 'after', 'incident')],
       to: ['Sharjah Police'],
     },
   },
@@ -237,6 +248,13 @@ export const SHARJAH_AUTHORITY_PACK = candidatePack({
       en: 'Sharjah lifting equipment examination',
       ar: 'فحص معدات الرفع في الشارقة',
       every: { amount: 12, unit: 'months' },
+    },
+    shj_person_lifting_examination: {
+      ref: 'SHJ-OHS-014',
+      law: 'Sharjah codes of practice, May 2026',
+      en: 'Sharjah examination of equipment that lifts people and of lifting accessories',
+      ar: 'فحص معدات رفع الأشخاص وملحقات الرفع في الشارقة',
+      every: { amount: 6, unit: 'months' },
     },
     shj_lift_examination: {
       ref: 'SHJ-OHS-009',

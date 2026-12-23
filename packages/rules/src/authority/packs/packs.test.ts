@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { EMIRATE_CODES, type Jurisdiction } from '../../jurisdiction.js';
 import { createRuleRegistry } from '../../registry.js';
+import type { RecurringCertificateEntry } from '../clock-entry.js';
 import { loadRuleRequirements } from '../load-requirements.js';
-import { requirementEntrySchema } from '../requirement-entry.js';
+import { requirementEntrySchema, type RequirementEntryV2 } from '../requirement-entry.js';
 import { validateAuthorityPack } from '../validate-pack.js';
 import { AUTHORITY_CANDIDATE_PACKS, FEDERAL_AUTHORITY_PACK } from './index.js';
 import { REFERENCE_LINKS } from './reference-links.js';
@@ -103,5 +104,35 @@ describe('the candidate authority packs', () => {
     if (permit?.schema !== 2) return;
     expect(permit.deadlines.filter((deadline) => deadline.by === 'authority')).toEqual([]);
     expect(permit.openQuestions.join(' ')).toMatch(/5 days.*30/u);
+  });
+});
+
+describe('the values a reviewer watches', () => {
+  it('match_the_table_so_that_a_changed_value_is_seen_in_review', async () => {
+    const lines = AUTHORITY_CANDIDATE_PACKS.flatMap((pack) =>
+      pack.rules.map((rule) => {
+        const entry = (rule.value as { value: Record<string, unknown> }).value as Partial<
+          RequirementEntryV2 & RecurringCertificateEntry
+        >;
+        const times = (entry.deadlines ?? []).map(
+          (time) =>
+            `${String(time.amount)} ${time.unit}${time.dayTypeStated === false ? ' (day type not stated)' : ''} ${time.direction} ${time.from} by ${time.by}`,
+        );
+        const validity =
+          entry.every != null
+            ? `every ${String(entry.every.amount)} ${entry.every.unit}`
+            : entry.validityMonths != null
+              ? `${String(entry.validityMonths)} months`
+              : '-';
+        return [
+          rule.key.replace('authority.', ''),
+          `time: ${times.join('; ') || '-'}`,
+          `silence: ${entry.silence ?? '-'}`,
+          `valid: ${validity}`,
+          `source: ${(entry.basis?.references ?? []).join(' ')}`,
+        ].join(' | ');
+      }),
+    );
+    await expect(`${lines.join('\n')}\n`).toMatchFileSnapshot('./__snapshots__/values.txt');
   });
 });

@@ -43,6 +43,10 @@ export const REFERENCE_LINKS: Readonly<
   'AJM-WEB-011': { url: null, checked: true },
   'AJM-WEB-012': { url: null, checked: true },
   'AJM-WEB-014': { url: null, checked: true },
+  'AUH-BLD-001': {
+    url: 'https://dmtlegislationhub.dmt.gov.ae/legal-portal/api/documents/70fae1ef-9038-4317-a315-2165c7a58aa7',
+    checked: true,
+  },
   'AUH-BLD-002': {
     url: 'https://www.dmt.gov.ae/-/media/Project/DMT/DMT/E-Library/executive-regulations-of-the-building-works-law.pdf',
     checked: true,
@@ -159,6 +163,7 @@ export const REFERENCE_LINKS: Readonly<
     checked: true,
   },
   'DXB-B3-004': { url: null, checked: true },
+  'DXB-B3-007': { url: null, checked: true },
   'DXB-B3-012': { url: null, checked: true },
   'DXB-B3-013': { url: null, checked: true },
   'DXB-B3-014': { url: null, checked: true },
@@ -619,6 +624,10 @@ export const REFERENCE_LINKS: Readonly<
   'UAQ-CERT-001': { url: 'https://md.uaq.ae/service.php', checked: true },
   'UAQ-EWE-001': { url: null, checked: true },
   'UAQ-EWE-019': { url: null, checked: true },
+  'UAQ-PERM-001': {
+    url: 'https://md.uaq.ae/en/our-activities/service/issuing-a-building-addition-permits.html',
+    checked: true,
+  },
   'UAQ-PERM-002': { url: null, checked: true },
   'UAQ-S2-002': {
     url: 'https://fmd.uaq.ae/ar/our-activities/service/building-license.html',

@@ -46,8 +46,8 @@ export const DUBAI_AUTHORITY_PACK = candidatePack({
       by: 'lc',
       when: [DDA],
       months: 12,
-      time: [answers(5, 'working_days')],
       dep: ['dxb_dda_preliminary_design'],
+      time: [answers(5, 'days')],
     },
     dxb_dda_post_tension_approval: {
       ref: 'DXB-DDA-002',
@@ -60,7 +60,7 @@ export const DUBAI_AUTHORITY_PACK = candidatePack({
       by: 'lc',
       when: [DDA],
       q: 'Is the structure post-tensioned?',
-      time: [answers(3, 'working_days')],
+      time: [answers(3, 'days')],
     },
     dxb_traffic_study_approval: {
       ref: 'DXB-B3-012 DXB-B3-013',
@@ -184,7 +184,6 @@ export const DUBAI_AUTHORITY_PACK = candidatePack({
       note: 'The guide is informative.',
     },
     dxb_building_permit: {
-      ref: 'DXB-S2-092 DXB-DM-002',
       law: 'Local Order 3 of 1999',
       art: 'Arts 8, 9',
       en: 'Dubai Municipality building permit',
@@ -198,8 +197,9 @@ export const DUBAI_AUTHORITY_PACK = candidatePack({
       months: 6,
       renew: { max: 3 },
       time: [within(3, 'months', 'after', 'permit_issued')],
-      note: 'The permit lapses if work has not started in three months. A 2026 resolution extended some permits to 31 December 2026 (DXB-B3-007).',
-      open: ['Which running permits the 2026 extension covers.'],
+      ref: 'DXB-S2-092 DXB-DM-002 DXB-B3-007',
+      note: 'The permit may be cancelled if work does not start within three months or stops for more than three. Executive Council Resolution 40 of 2026 extends running permits, 1 April to 31 December 2026: new buildings and shoring by one year, additions, alterations and decor by six months, demolition by two months.',
+      open: ['Which permits count as running in that window.'],
     },
     dxb_dda_building_permit: {
       ref: 'DXB-DDA-003',
@@ -226,7 +226,7 @@ export const DUBAI_AUTHORITY_PACK = candidatePack({
       when: [DDA],
       q: 'Is shoring needed?',
       months: 48,
-      time: [answers(3, 'working_days')],
+      time: [answers(3, 'days')],
     },
     dxb_dda_geotechnical_peer_review: {
       ref: 'DXB-DDA-004',
@@ -252,7 +252,7 @@ export const DUBAI_AUTHORITY_PACK = candidatePack({
       when: [DDA],
       q: 'Is dewatering needed?',
       months: 6,
-      time: [answers(3, 'working_days')],
+      time: [answers(3, 'days')],
     },
     dxb_dda_demolition_permit: {
       ref: 'DXB-DDA-003',
@@ -265,7 +265,7 @@ export const DUBAI_AUTHORITY_PACK = candidatePack({
       by: 'mc',
       when: [DDA],
       q: 'Is anything demolished?',
-      time: [answers(5, 'working_days')],
+      time: [answers(5, 'days')],
     },
     dxb_dda_temporary_construction_permit: {
       ref: 'DXB-DDA-003',
@@ -279,6 +279,7 @@ export const DUBAI_AUTHORITY_PACK = candidatePack({
       when: [DDA],
       q: 'Are temporary structures erected?',
       months: 6,
+      time: [answers(4, 'days')],
     },
     dxb_night_work_permit: {
       ref: 'DXB-SAF-007 DXB-S2-100',
@@ -317,6 +318,7 @@ export const DUBAI_AUTHORITY_PACK = candidatePack({
       stated: true,
       months: 12,
       renew: { daysBefore: 30 },
+      open: ['Whether the 30 days to renew run before or after expiry.'],
     },
     dxb_subcontractor_approval: {
       ref: 'DXB-LAW-004',
@@ -400,7 +402,7 @@ export const DUBAI_AUTHORITY_PACK = candidatePack({
       by: 'mc',
       q: 'Is the plot in the rail protection zone?',
       months: 6,
-      time: [within(15, 'calendar_days', 'before', 'expiry')],
+      time: [within(15, 'days', 'before', 'expiry')],
     },
     dxb_civil_aviation_noc: {
       ref: 'DXB-GEN-003',
@@ -665,7 +667,7 @@ export const DUBAI_AUTHORITY_PACK = candidatePack({
       art: 'Art. 8',
       en: 'Stop work and report an antiquity',
       ar: 'وقف العمل والإبلاغ عن أثر',
-      event: 'work_stopped',
+      event: 'antiquity_find',
       immediately: true,
       time: [within(48, 'hours', 'after', 'incident')],
       to: ['Dubai Culture'],
@@ -696,6 +698,14 @@ export const DUBAI_AUTHORITY_PACK = candidatePack({
       every: null,
       area: 'dubai_municipality',
       open: ['The safety guide gives 6 months for hoists and guideline GU48 gives 12 months.'],
+    },
+    dxb_dm_scaffold: {
+      ref: 'DXB-S2-097',
+      law: SAFETY_GUIDE,
+      en: 'Scaffold and cradle inspection outside the development zones',
+      ar: 'فحص السقالات والمهد خارج مناطق التطوير',
+      every: { amount: 6, unit: 'months' },
+      area: 'dubai_municipality',
     },
     dxb_pressure_vessel_examination: {
       ref: 'DXB-S2-166',
