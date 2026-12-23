@@ -2241,6 +2241,14 @@ def registered(doc: dict) -> dict:
     return next(sub for system in doc[SYSTEMS] for sub in system["submissions"] if sub["number"] in numbers)
 
 
+class NamedProductTests(unittest.TestCase):
+    def test_a_maker_is_on_a_vendor_list_of_the_systems(self) -> None:
+        self.assertTrue(has(run(lambda d: d["provisional_material_samples"]["samples"][0].update(manufacturer="Nobody Works")), "PROV-PRODUCTS", "Nobody Works"))
+
+    def test_a_section_belongs_to_the_index_of_the_systems(self) -> None:
+        self.assertTrue(has(run(lambda d: d["provisional_material_samples"]["samples"][0].update(spec_section="99 00 00")), "PROV-PRODUCTS", "99 00"))
+
+
 class SpecifiedSystemTests(unittest.TestCase):
     def assert_finding(self, fragment: str, mutate) -> None:
         self.assertTrue(has(run(mutate), "PROV-SYSTEMS", fragment), fragment)
