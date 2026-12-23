@@ -29,16 +29,16 @@ def _drain(b):
     b.add_lwpolyline([(-53, 53), (53, -53)])
 
 
-def wc(canvas, at, rotation=0.0):
-    canvas.insert(canvas.sheet.block("WC-WALL-HUNG", _wc), at, rotation)
+def wc(canvas, at, rotation=0.0, layer="A-FLOR-FIXT"):
+    canvas.insert(canvas.sheet.block("WC-WALL-HUNG", _wc), at, rotation, layer=layer)
 
 
-def basin(canvas, at, rotation=0.0):
-    canvas.insert(canvas.sheet.block("BASIN-500", _basin), at, rotation)
+def basin(canvas, at, rotation=0.0, layer="A-FLOR-FIXT"):
+    canvas.insert(canvas.sheet.block("BASIN-500", _basin), at, rotation, layer=layer)
 
 
-def urinal(canvas, at, rotation=0.0):
-    canvas.insert(canvas.sheet.block("URINAL", _urinal), at, rotation)
+def urinal(canvas, at, rotation=0.0, layer="A-FLOR-FIXT"):
+    canvas.insert(canvas.sheet.block("URINAL", _urinal), at, rotation, layer=layer)
 
 
 def floor_drain(canvas, at):

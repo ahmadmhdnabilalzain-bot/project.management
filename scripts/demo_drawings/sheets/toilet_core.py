@@ -10,7 +10,8 @@ from __future__ import annotations
 
 from cad import Sheet
 from frame import Info, frame
-from symbols import basin, column, door, floor_drain, tiles, urinal, wall, wc
+from building import toilet_block
+from symbols import basin, door, floor_drain, tiles, wall, wc
 
 NUMBER = "ARC-SD-501"
 
@@ -63,73 +64,19 @@ def build(revision: str) -> tuple[Sheet, Info]:
 def _plan(sheet: Sheet, revised: bool) -> None:
     v = sheet.view(50, (22, 376, 326, 206), (5050, 3050))
     # floor finishes first, so everything else lies on them
-    tiles(v, 0, 0, 10500, 1800, 1200, 600)
+    # no joint line runs through a room name
+    names = [(1250, 2980, 2150, 3660), (4680, 2980, 5720, 3660), (7850, 2580, 8650, 3300),
+             (9500, 3050, 10300, 3700), (2100, 500, 3100, 1300), (4750, 320, 5750, 520)]
+    tiles(v, 0, 0, 10500, 1800, 1200, 600, behind=names)
     for x1, x2, y2 in ((0, 3400, 5550), (3500, 6900, 5550), (7000, 9200, 4500), (9300, 10500, 4500)):
-        tiles(v, x1, 1950, x2, y2, 600, 600)
-    # external walls; the west end of the corridor is open to the lift lobby
-    wall(v, -200, -200, 10700, 0)
-    wall(v, -200, 5550, 10700, 5750)
-    wall(v, -200, 1800, 0, 5550)
-    wall(v, -200, 0, 0, 200)
-    wall(v, -200, 1600, 0, 1800)
-    wall(v, 10500, 0, 10700, 5550)
-    # corridor wall, broken at the doors
+        tiles(v, x1, 1950, x2, y2, 600, 600, behind=names)
+    toilet_block(v, None, revised)
     d3 = (7300, 8300) if revised else (7350, 8150)
-    start = 0
-    for a, b in ((2100, 3000), (3900, 4800), d3, (9525, 10275)):
-        wall(v, start, 1800, a, 1950)
-        start = b
-    wall(v, start, 1800, 10500, 1950)
-    for x in (3400, 6900, 9200):
-        wall(v, x, 1950, x + 100, 5550)
-    wall(v, 7000, 4500, 9200, 4600)
-    wall(v, 9300, 4500, 10500, 4600)
-    for gx in (-100, 10600):
-        for gy in (-100, 5650):
-            column(v, (gx, gy), 400, 400)
-    # doors
-    door(v, (3000, 1950), 900, 180, -90)
-    door(v, (3900, 1950), 900, 0, 90)
-    door(v, (10275, 1800), 750, 180, 90)
-    if revised:
-        v.rect(8250, 1730, 9350, 1775, "A-DOOR")
-        v.line((7250, 1795), (9420, 1795), "A-DOOR-SWING")
-        v.rect(7300, 1730, 8300, 1775, "A-HIDDEN")
-        v.line((7600, 1680), (8150, 1680), "A-ANNO-SYMB")
-        v.solid([(8300, 1680), (8150, 1725), (8150, 1635)], "A-ANNO-SYMB")
-    else:
-        door(v, (7350, 1950), 800, 0, 90)
-    for x, y, tag in ((2550, 1650, "D1"), (4350, 1650, "D2"), (7800, 1250 if revised else 1650, "D3"), (9900, 870, "D4")):
+    for x, y, tag in ((2550, 1650, "D1"), (4350, 1650, "D2"), (7800, 1100, "D3"), (9900, 870, "D4")):
         v.tag((x, y), tag, "circle", 1.8)
-    # cubicles: male two, female three, 600 leaf opening in
-    for x1, x2 in ((0, 950), (975, 1925), (3500, 4625), (4650, 5750), (5775, 6900)):
-        left = x1 + 120
-        v.rect(x1, 3937, left, 3963, "A-DOOR")
-        v.rect(left + 600, 3937, x2, 3963, "A-DOOR")
-        door(v, (left, 3963), 600, 0, 90, 25)
-        wc(v, ((x1 + x2) / 2, 5550))
-    for x in (950, 1925, 4625, 5750):
-        v.rect(x, 3937, x + 25, 5550, "A-DOOR")
     v.tag((1450, 4250), "D5", "circle", 1.8)
-    # urinals with a screen
-    urinal(v, (3400, 4350), 270)
-    urinal(v, (3400, 5100), 270)
-    v.rect(2950, 4712, 3400, 4738, "A-DOOR")
-    # vanity counters
-    v.rect(0, 2150, 550, 3550, "A-FLOR-FIXT")
-    v.rect(6350, 2150, 6900, 3550, "A-FLOR-FIXT")
-    for y in (2500, 3200):
-        basin(v, (280, y), 90)
-        basin(v, (6620, y), 270)
-    # accessible toilet
-    wc(v, (8700, 4500))
-    basin(v, (7230, 3350), 90)
-    v.line((9140, 3450), (9140, 4400), "A-FLOR-FIXT", 50)
-    v.line((8320, 3800), (8320, 4480), "A-FLOR-FIXT", 50)
     v.circle((7850, 2900), 750, "A-HIDDEN")
-    # cleaner's store and risers
-    v.rect(9550, 3950, 10250, 4450, "A-FLOR-FIXT")
-    v.circle((9900, 4200), 160, "A-FLOR-FIXT")
+    # risers
     for x1, x2, name in ((7000, 9200, "SERVICES RISER"), (9300, 10500, "ELEC. RISER")):
         v.line((x1, 4600), (x2, 5550), "A-DETL-THIN")
         v.line((x1, 5550), (x2, 4600), "A-DETL-THIN")
@@ -147,13 +94,16 @@ def _plan(sheet: Sheet, revised: bool) -> None:
     v.room((5200, 3650), "FEMALE WC", "L5-02", 12.24, 2.2)
     v.room((8250, 3150), "ACC. WC", "L5-03", 5.61, 2.0)
     v.room((9900, 3550), "CLEANER", "L5-04", 3.06, 1.8)
-    v.room((5600, 1150), "CORRIDOR", "L5-05", 18.90, 2.2)
-    v.text((300, 900), "TO LIFT LOBBY", 1.8)
+    v.room((2600, 1150), "CORRIDOR", "L5-05", 18.90, 2.2)
+    v.text((5250, 420), "TO LIFT LOBBY", 1.8, "MC")
+    v.solid([(5250, 60), (5150, 250), (5350, 250)], "A-ANNO-SYMB")
     v.spot_level((1100, 700), "FFL +18.000")
     v.spot_level((900, 2450), "+17.990")
     v.spot_level((4250, 2450), "+17.990")
-    # wall tags
-    for at, tag in (((8200, 5650), "W1"), ((600, 1875), "W2"), ((3450, 3650), "W3")):
+    # wall tags, beside their walls
+    for tip, at, tag in (((7900, 5650), (7900, 6200), "W1"), ((900, 1875), (900, 1450), "W2"), ((3450, 3250), (2850, 3250), "W3")):
+        v.line(tip, at, "A-ANNO-SYMB", 13)
+        v.dot(tip, 35, "A-ANNO-SYMB")
         v.tag(at, tag, "hex", 1.6)
     # grids and dimension chains
     for label, x in (("3", -100), ("4", 10600)):
@@ -167,8 +117,8 @@ def _plan(sheet: Sheet, revised: bool) -> None:
     v.dims([0, 2100, 3000, 3900, 4800, d3[0], d3[1], 9525, 10275, 10500], -700, "x", -250)
     # section cut and detail mark
     v.section_mark((5450, 6150), (5450, -1000), "A", "501", (1, 0))
-    v.rect(6920, 1600, 9280, 4650, "A-ANNO-SYMB")
-    v.bubble((6750, 1480), "2", 3.0)
+    v.rect(6920, 1330, 9480, 4650, "A-ANNO-SYMB")
+    v.bubble((6780, 1200), "2", 3.0)
     if revised:
         v.cloud(7150, 1480, 9520, 2050, "B")
     sheet.paper.title((40, 368), 1, "PART PLAN - LEVEL 5", "1:50")
@@ -230,22 +180,21 @@ def _section(sheet: Sheet) -> None:
     v.line((200, -94), (1400, -94), "A-HIDDEN", 50)
     v.rect(215, -10, 1400, -18, "A-DETL-THIN")
     v.line((215, 0), (1400, 0), "A-DETL", 35)
-    v.area(0, -100, 200, 3400, "BLOCK", "A-DETL-PATT")
-    v.rect(0, -100, 200, 3400, "A-WALL")
-    v.line((-15, -100), (-15, 3400), "A-DETL-THIN")
+    v.area(0, -100, 200, 3350, "BLOCK", "A-DETL-PATT")
+    v.rect(0, -100, 200, 3350, "A-WALL")
+    v.line((-15, -100), (-15, 3350), "A-DETL-THIN")
     v.line((215, -10), (215, 2700), "A-DETL", 25)
     v.line((200, -94), (212, 300), "A-HIDDEN", 35)
     v.rect(215, 2700, 1400, 2713, "A-CLNG")
-    for x in (500, 900, 1300):
-        v.line((x, 2713), (x, 3400), "A-DETL-THIN")
-    v.area(-200, 3400, 1400, 3650, "CONC", "A-DETL-PATT")
-    v.rect(-200, 3400, 1400, 3650, "S-CONC")
+    for x in (400, 800):
+        v.line((x, 2713), (x, 3350), "A-DETL-THIN")
+    v.area(-200, 3350, 1400, 3600, "CONC", "A-DETL-PATT")
+    v.rect(-200, 3350, 1400, 3600, "S-CONC")
     # WC in elevation
     v.pline([(215, 450), (600, 450), (650, 400), (500, 180), (320, 150), (215, 150)], "A-FLOR-FIXT", True)
     v.rect(215, 900, 235, 1100, "A-FLOR-FIXT")
     for tip, text in (
-        ((100, 3000), ["200 BLOCKWORK"]),
-        ((-15, 2500), ["15 PLASTER", "OTHER FACE"]),
+        ((100, 3000), ["200 BLOCKWORK,", "15 PLASTER OUTSIDE"]),
         ((215, 1900), ["10 TILE ON", "ADHESIVE, ON", "RENDER"]),
         ((600, 2706), ["12.5 MR BOARD"]),
         ((420, -14), ["10 PORCELAIN TILE"]),
@@ -254,14 +203,14 @@ def _section(sheet: Sheet) -> None:
         ((700, -220), ["250 RC SLAB"]),
     ):
         elbow = {
-            (100, 3000): (550, 3150), (-15, 2500): (-150, 2500), (215, 1900): (500, 2000),
+            (100, 3000): (450, 3100), (215, 1900): (500, 2000),
             (600, 2706): (750, 2450), (420, -14): (550, 850), (700, -60): (780, 620),
             (950, -94): (1000, 390), (700, -220): (500, -420),
         }[tip]
         v.leader(tip, elbow, text, 1.7, "left" if elbow[0] < 0 else "right")
     v.level((1150, 0), "+18.000", "FFL", 1.7)
-    v.text((1350, 3320), "SOFFIT +21.350", 1.7, "MR")
-    v.dims([0, 2700, 3400], -450, "y", -200)
+    v.text((1350, 3220), "SOFFIT +21.350", 1.7, "MR")
+    v.dims([0, 2700, 3350], -450, "y", -200)
     sheet.paper.title((590, 368), "A", "SECTION A-A", "1:20", 60)
 
 
@@ -274,25 +223,23 @@ def _wall_grid(v, width, behind=()):
 
 def _elevations(sheet: Sheet) -> None:
     v = sheet.view(20, (22, 190, 180, 172), (1050, 1250))
-    _wall_grid(v, 2200, [(150, 1000, 650, 2000), (150, 700, 650, 850), (1500, 250, 1900, 490), (1580, 900, 1820, 1060), (1290, 250, 1350, 750)])
+    _wall_grid(v, 2200, [(0, 660, 420, 800), (1500, 250, 1900, 490), (1580, 900, 1820, 1060), (1290, 250, 1350, 750)])
     # WC, cistern plate and rails on the north wall of the accessible toilet
     v.pline([(1520, 450), (1880, 450), (1830, 250), (1570, 250)], "A-FLOR-FIXT", True)
     v.rect(1500, 450, 1900, 490, "A-FLOR-FIXT")
     v.rect(1580, 900, 1820, 1060, "A-FLOR-FIXT")
     v.rect(1290, 250, 1350, 750, "A-FLOR-FIXT")
     v.line((1900, 750), (2150, 750), "A-FLOR-FIXT", 60)
-    v.rect(150, 800, 650, 850, "A-FLOR-FIXT")
-    v.rect(150, 700, 650, 800, "A-FLOR-FIXT")
-    v.rect(150, 1000, 650, 2000, "A-GLAZ")
-    v.line((200, 1700), (450, 1950), "A-GLAZ", 13)
-    v.text((400, 2150), "MIRROR", 1.7, "MC")
+    v.pline([(0, 800), (420, 800), (420, 740), (250, 660), (0, 660)], "A-FLOR-FIXT", True)
+    v.rect(0, 1000, 30, 2000, "A-GLAZ")
+    v.leader((220, 780), (650, 1200), ["BASIN AND MIRROR", "ON THE WEST WALL"], 1.7)
     v.leader((1700, 1000), (1050, 1500), ["FLUSH PLATE"], 1.7, "left")
-    v.dims([0, 450, 750, 1000, 2000, 2700], -250, "y", 0)
-    v.dims([0, 400, 1700, 2200], -280, "x", 0)
+    v.dims([0, 450, 800, 1000, 2000, 2700], -250, "y", 0)
+    v.dims([0, 420, 1700, 2200], -280, "x", 0)
     sheet.paper.title((40, 184), 3, "ELEVATION - ACC. WC, NORTH WALL", "1:20", 80)
 
     v = sheet.view(20, (206, 190, 232, 172), (1700, 1250))
-    _wall_grid(v, 3600, [(250, 1150, 850, 2100), (950, 1150, 1550, 2100), (200, 600, 1600, 860), (1800, 900, 2050, 1400), (2500, 0, 3450, 2100)])
+    _wall_grid(v, 3600, [(250, 1150, 850, 2100), (950, 1150, 1550, 2100), (200, 600, 1600, 860), (1700, 900, 1920, 1400), (2000, 0, 3600, 2100)])
     v.rect(200, 820, 1600, 860, "A-FLOR-FIXT")
     v.rect(200, 600, 1600, 820, "A-FLOR-FIXT")
     for x in (550, 1250):
@@ -300,12 +247,12 @@ def _elevations(sheet: Sheet) -> None:
         v.line((x, 1040), (x, 1100), "A-FLOR-FIXT", 35)
         v.rect(x - 300, 1150, x + 300, 2100, "A-GLAZ")
         v.line((x - 250, 1800), (x, 2050), "A-GLAZ", 13)
-    v.rect(1800, 900, 2050, 1400, "A-FLOR-FIXT")
-    v.text((1925, 1500), "DISPENSER", 1.6, "MC")
-    v.rect(2500, 0, 3450, 2100, "A-DOOR")
-    v.text((2975, 1100), "CUBICLE", 1.7, "MC")
+    v.rect(1700, 900, 1920, 1400, "A-FLOR-FIXT")
+    v.text((1810, 1500), "DISPENSER", 1.6, "MC")
+    v.rect(2000, 0, 3600, 2100, "A-DOOR")
+    v.text((2800, 1100), "CUBICLE", 1.7, "MC")
     v.dims([0, 600, 860, 1150, 2100, 2700], -250, "y", 0)
-    v.dims([0, 200, 1600, 2500, 3450, 3600], -280, "x", 0)
+    v.dims([0, 200, 1600, 2000, 3600], -280, "x", 0)
     sheet.paper.title((235, 184), 4, "ELEVATION - MALE WC, VANITY WALL", "1:20", 90)
 
     v = sheet.view(20, (442, 190, 237, 172), (1700, 1250))
@@ -339,8 +286,7 @@ def _schedules(sheet: Sheet, revised: bool) -> None:
         ("D5", "Cubicles (5 No.)", "600 x 1950", "575", "HPL with indicator bolt"),
     ], title="DOOR SCHEDULE")
     if revised:
-        v_y = 158 - 3 * 4.6
-        c.cloud(24, v_y - 4.6, 156, v_y, "B")
+        c.delta((160.5, 158 - 3.5 * 4.6), "B", "A-ANNO-REVC")
     c.table((25, 112), (10, 62, 12, 46), [
         ("TAG", "SANITARY FITTING", "QTY", "REMARKS"),
         ("WC1", "Wall hung WC with concealed cistern, 6/3 L", "5", "Seat at 400"),
@@ -398,6 +344,12 @@ def _drain_detail(sheet: Sheet) -> None:
         v.rect(side * 80, -12, side * 400, -2 if side < 0 else -2, "A-DETL")
         v.area(min(side * 90, side * 52), -270, max(side * 90, side * 52), -100, "BLOCK-LIGHT", "A-DETL-PATT")
         v.pline([(side * 52, -270), (side * 52, -115), (side * 75, -100), (side * 75, 0)], "A-DETL", weight=35)
+    # bell trap: the bell dips 75 into the water that stands up to the lip of the inner pipe
+    v.pline([(-24, -270), (-24, -60), (24, -60), (24, -270)], "A-DETL", weight=35)
+    v.pline([(-40, -135), (-40, -40), (40, -40), (40, -135)], "A-DETL", weight=50)
+    v.line((0, -40), (0, -12), "A-DETL-THIN")
+    v.line((-52, -60), (-24, -60), "A-HIDDEN")
+    v.line((24, -60), (52, -60), "A-HIDDEN")
     v.rect(-75, -12, 75, -2, "A-DETL", 50)
     for x in range(-60, 61, 24):
         v.line((x, -12), (x, -2), "A-DETL-THIN")
@@ -406,7 +358,7 @@ def _drain_detail(sheet: Sheet) -> None:
         ((250, -7), (300, 40), ["PORCELAIN TILE ON ADHESIVE"]),
         ((250, -60), (420, -45), ["SCREED TO FALL 1:80"]),
         ((200, -97), (420, -110), ["WATERPROOFING, 2 COATS,", "DRESSED INTO THE TRAP"]),
-        ((70, -200), (420, -185), ["75 SEAL TRAP, SEALED", "WITH NON-SHRINK GROUT"]),
+        ((40, -110), (420, -185), ["BELL TRAP, 75 WATER SEAL,", "BODY SET IN NON-SHRINK GROUT"]),
         ((300, -240), (420, -250), ["RC SLAB"]),
     ):
         v.leader(tip, elbow, text, 1.8)

@@ -131,7 +131,7 @@ def _plan(sheet: Sheet) -> None:
         v.text((x + LEN_01 / 2, y + 90), f"T16-01-200 B1  (L = {LEN_01})", 2.0, "BC")
     _range(v, (1500, -EDGE_Y + COVER), (1500, b.DEPTH + EDGE_Y - COVER), (1380, 4000), f"{ROWS_01} No. T16-01 @ 200", 90)
     # B2: two lapped bars along y
-    for i, x in enumerate((4100, 4550)):
+    for i, x in enumerate((2950, 3400)):
         y = -EDGE_Y + COVER + i * (LEN_02 - 600)
         _bar(v, (x, y), (x, min(y + LEN_02, b.DEPTH + EDGE_Y - COVER)))
         v.text((x - 90, y + LEN_02 / 2), f"T12-02-200 B2  (L = {LEN_02})", 2.0, "BC", 90)
@@ -158,8 +158,8 @@ def _plan(sheet: Sheet) -> None:
             v.text((x + sign * 900, y - 650), "13 T16-06-150 T", 1.6, "BC")
     v.leader((10800, b.DEPTH + EDGE_Y - COVER), (11600, 16300), ["T12-07-200 U-BARS", "ALL ROUND THE EDGE"], 2.0)
     v.text((28700, 10900), f"SLAB {SLAB} THK", 3.0, "MC", bold=True)
-    v.text((28700, 10350), "T.O.C. +4.200", 2.2, "MC")
-    v.section_mark((24000, 12000), (26300, 12000), "1", "301", (0, 1))
+    v.text((28700, 10350), "T.O.C. +3.600", 2.2, "MC")
+    v.section_mark((24000, 12000), (26300, 12000), "1", "301", (0, -1))
     sheet.paper.title((40, 230), 1, "PODIUM SLAB REINFORCEMENT PLAN", "1:75", 130)
 
 
@@ -188,7 +188,7 @@ def _column_detail(sheet: Sheet) -> None:
     v.leader((100, -550), (500, -650), ["COLUMN 300 x 600", "LINKS T10-200"], 2.0)
     v.dims([0, SLAB], 2150, "y", 1950)
     v.dims([-1800, -150, 150, 1800], 900, "x", 450)
-    v.level((1350, SLAB), "+4.200", "", 1.8)
+    v.level((1350, SLAB), "+3.600", "", 1.8)
     sheet.paper.title((470, 26), 2, "SECTION 1 AT AN INTERNAL COLUMN", "1:20", 100)
 
 

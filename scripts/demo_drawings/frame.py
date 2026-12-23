@@ -136,7 +136,7 @@ def key_plan(c, x, y, number) -> None:
     c.text((x + 97 - 9.4, y + 40 + 2.2), "5", 1.6, "MC")
     for i, label in enumerate("ABC"):
         c.text((x - 3, y + 31.3 - i * 11.3), label, 1.6, "MC")
-    if number.startswith("ARC-SD"):
+    if number == "ARC-SD-501":
         c.solid([(core[0], core[1]), (core[2], core[1]), (core[2], core[1] + 8), (core[0], core[1] + 8)], "A-ANNO-SYMB")
     else:
         c.area(x + 3, y + 3, x + 97, y + 37, "BLOCK-LIGHT")

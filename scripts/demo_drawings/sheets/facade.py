@@ -56,7 +56,7 @@ def _elevations(sheet: Sheet) -> None:
     x = 0
     for name, width, mullions, vent, text, _ in TYPES:
         v.rect(x, 0, x + width, FLOOR, "A-GLAZ", 50)
-        for y in (900, 3000):  # transoms: spandrel, vision glass, head
+        for y in (900, 2400 if name == "FT-B" else 3000):  # sill and head of the glass
             v.line((x, y), (x + width, y), "A-GLAZ", 35)
             v.line((x, y + 60), (x + width, y + 60), "A-GLAZ", 13)
         for mx in mullions:
@@ -75,6 +75,8 @@ def _elevations(sheet: Sheet) -> None:
         v.text((x + width / 4, 560), "SPANDREL", 1.9, "MC")
         v.tag((x + width / 4, 1600), name, "box", 3.0)
         v.text((x + width / 2, -850), f"{name}: {text}", 2.0, "MC", bold=True)
+        if name == "FT-B":
+            v.dims([0, 900, 2400, 3600], x - 420, "y", x)
         points = [x] + [x + m for m in mullions] + [x + width]
         v.dims(points, -250, "x", 0)
         v.dims([x, x + width], -520, "x", 0)
@@ -133,21 +135,21 @@ def _jamb_detail(sheet: Sheet) -> None:
         outer = side * 34
         v.pline([(a, -90), (outer, -90), (outer, 60), (a, 60), (a, -90)], "A-DETL", True, 35)
         v.rect(min(a + side * 3, outer - side * 3), -87, max(a + side * 3, outer - side * 3), 57, "A-DETL-THIN")
-        for y in (60, 88):
+        for y in (60, 82):
             v.rect(min(side * 34, side * 135), y, max(side * 34, side * 135), y + 6, "A-GLAZ")
-        v.area(min(side * 34, side * 46), 66, max(side * 34, side * 46), 88, "SCREED", "A-DETL-PATT")
+        v.area(min(side * 34, side * 46), 66, max(side * 34, side * 46), 82, "SCREED", "A-DETL-PATT")
         v.rect(min(side * 34, side * 60), 46, max(side * 34, side * 60), 60, "A-DETL")
     for y in (-60, -10, 45):
         v.circle((0, y), 5, "A-DETL")
     for tip, elbow, text in (
-        ((70, 91), (95, 112), ["GLASS UNIT, STRUCTURALLY BONDED"]),
-        ((40, 77), (95, 40), ["WARM EDGE SPACER"]),
+        ((70, 85), (95, 112), ["GLASS UNIT, STRUCTURALLY BONDED"]),
+        ((40, 74), (95, 40), ["WARM EDGE SPACER"]),
         ((0, 45), (95, 15), ["EPDM GASKETS, 3 LINES"]),
         ((22, -40), (95, -40), ["SPLIT MULLION, ONE HALF", "ON EACH UNIT"]),
     ):
         v.leader(tip, elbow, text, 1.9)
     v.dims([-34, -4, 4, 34], -105, "x", -92)
-    v.dims([-90, 60, 94], -160, "y", -135)
+    v.dims([-90, 60, 88], -160, "y", -135)
     sheet.paper.title((400, 30), 2, "JOINT BETWEEN UNITS - PLAN", "1:2", 120)
 
 
