@@ -3,12 +3,15 @@
 -- 1. The step tables keep who reassigned a step, why, and from whom to whom. The audit chain holds
 --    only hashes, so this is where an auditor reads them. Append only.
 -- 2. A step is handed out again, so "one work item per step and person" holds for open items only.
--- 3. grant_step_reviewer_access lets the company of the step call it again for its own step. It
---    widens nothing: the caller already holds the record and the insert does nothing.
+-- 3. grant_step_reviewer_access may be called again when the step's company already holds the
+--    record. It widens nothing: the caller holds the record and the insert does nothing.
+-- 4. workflow_stuck_instances(): the operator's check for open approvals with no open step.
+--    Ids only, the transaction's tenant, nothing where a company is bound. It changes nothing.
 --
 -- Data: the new column is empty on every existing step. No row is changed.
 -- Rollback/restore: before the first reassignment, drop the triggers, the function
--- workflow_reassignments_append_only and the column, restore the two unique constraints and the
+-- workflow_reassignments_append_only, workflow_stuck_instances() with its definer_stuck_read
+-- policies and column grants, and the column, restore the two unique constraints and the
 -- function of 0037. After that, restore the pre-migration backup.
 
 ALTER TABLE "workflow_step" ADD COLUMN "reassignments" jsonb DEFAULT '[]'::jsonb NOT NULL;--> statement-breakpoint
@@ -35,6 +38,53 @@ ALTER TABLE "work_item" DROP CONSTRAINT "work_item_step_user_uq";--> statement-b
 CREATE UNIQUE INDEX "work_item_step_user_uq" ON "work_item" USING btree ("tenant_id","step_id","owner_user_id") WHERE "work_item"."status" = 'open';--> statement-breakpoint
 ALTER TABLE "con_work_item" DROP CONSTRAINT "con_work_item_step_user_uq";--> statement-breakpoint
 CREATE UNIQUE INDEX "con_work_item_step_user_uq" ON "con_work_item" USING btree ("tenant_id","step_id","owner_user_id") WHERE "con_work_item"."status" = 'open';--> statement-breakpoint
+CREATE POLICY "definer_stuck_read" ON "workflow_instance" AS PERMISSIVE FOR SELECT TO "pm_workflow_definer" USING ("workflow_instance"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid);--> statement-breakpoint
+CREATE POLICY "definer_stuck_read" ON "grt_workflow_instance" AS PERMISSIVE FOR SELECT TO "pm_workflow_definer" USING ("grt_workflow_instance"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid);--> statement-breakpoint
+CREATE POLICY "definer_stuck_read" ON "con_workflow_instance" AS PERMISSIVE FOR SELECT TO "pm_workflow_definer" USING ("con_workflow_instance"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid);--> statement-breakpoint
+CREATE POLICY "definer_stuck_read" ON "workflow_step" AS PERMISSIVE FOR SELECT TO "pm_workflow_definer" USING ("workflow_step"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid);--> statement-breakpoint
+CREATE POLICY "definer_stuck_read" ON "grt_workflow_step" AS PERMISSIVE FOR SELECT TO "pm_workflow_definer" USING ("grt_workflow_step"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid);--> statement-breakpoint
+CREATE POLICY "definer_stuck_read" ON "con_workflow_step" AS PERMISSIVE FOR SELECT TO "pm_workflow_definer" USING ("con_workflow_step"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid);--> statement-breakpoint
+GRANT SELECT ("tenant_id", "project_id", "id", "record_type", "record_id", "status", "cycle") ON "workflow_instance" TO "pm_workflow_definer";--> statement-breakpoint
+GRANT SELECT ("tenant_id", "project_id", "id", "record_type", "record_id", "status", "cycle") ON "grt_workflow_instance" TO "pm_workflow_definer";--> statement-breakpoint
+GRANT SELECT ("tenant_id", "project_id", "id", "record_type", "record_id", "status", "cycle") ON "con_workflow_instance" TO "pm_workflow_definer";--> statement-breakpoint
+GRANT SELECT ("tenant_id", "instance_id", "cycle", "status") ON "workflow_step" TO "pm_workflow_definer";--> statement-breakpoint
+GRANT SELECT ("tenant_id", "instance_id", "cycle", "status") ON "grt_workflow_step" TO "pm_workflow_definer";--> statement-breakpoint
+GRANT SELECT ("tenant_id", "instance_id", "cycle", "status") ON "con_workflow_step" TO "pm_workflow_definer";--> statement-breakpoint
+CREATE FUNCTION "workflow_stuck_instances"()
+RETURNS TABLE (instance_class text, instance_id uuid, project_id uuid, record_type text, record_id uuid, unassignable_steps integer)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+	SELECT 'wsh'::text, i.id, i.project_id, i.record_type, i.record_id,
+		(SELECT count(*)::integer FROM public.workflow_step s
+		  WHERE s.tenant_id = i.tenant_id AND s.instance_id = i.id AND s.cycle = i.cycle AND s.status = 'unassignable')
+	FROM public.workflow_instance i
+	WHERE i.tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid AND i.status = 'open'
+		AND nullif(current_setting('app.party_org_id', true), '') IS NULL
+		AND NOT EXISTS (SELECT 1 FROM public.workflow_step s
+		  WHERE s.tenant_id = i.tenant_id AND s.instance_id = i.id AND s.cycle = i.cycle AND s.status = 'open')
+	UNION ALL
+	SELECT 'grt'::text, i.id, i.project_id, i.record_type, i.record_id,
+		(SELECT count(*)::integer FROM public.grt_workflow_step s
+		  WHERE s.tenant_id = i.tenant_id AND s.instance_id = i.id AND s.cycle = i.cycle AND s.status = 'unassignable')
+	FROM public.grt_workflow_instance i
+	WHERE i.tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid AND i.status = 'open'
+		AND nullif(current_setting('app.party_org_id', true), '') IS NULL
+		AND NOT EXISTS (SELECT 1 FROM public.grt_workflow_step s
+		  WHERE s.tenant_id = i.tenant_id AND s.instance_id = i.id AND s.cycle = i.cycle AND s.status = 'open')
+	UNION ALL
+	SELECT 'con'::text, i.id, i.project_id, i.record_type, i.record_id,
+		(SELECT count(*)::integer FROM public.con_workflow_step s
+		  WHERE s.tenant_id = i.tenant_id AND s.instance_id = i.id AND s.cycle = i.cycle AND s.status = 'unassignable')
+	FROM public.con_workflow_instance i
+	WHERE i.tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid AND i.status = 'open'
+		AND nullif(current_setting('app.party_org_id', true), '') IS NULL
+		AND NOT EXISTS (SELECT 1 FROM public.con_workflow_step s
+		  WHERE s.tenant_id = i.tenant_id AND s.instance_id = i.id AND s.cycle = i.cycle AND s.status = 'open')
+$$;--> statement-breakpoint
+GRANT CREATE ON SCHEMA public TO "pm_workflow_definer";--> statement-breakpoint
+ALTER FUNCTION "workflow_stuck_instances"() OWNER TO "pm_workflow_definer";--> statement-breakpoint
+REVOKE CREATE ON SCHEMA public FROM "pm_workflow_definer";--> statement-breakpoint
+REVOKE ALL ON FUNCTION "workflow_stuck_instances"() FROM PUBLIC;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION "workflow_stuck_instances"() TO "pm_app";--> statement-breakpoint
 SET LOCAL ROLE pm_grant_definer;--> statement-breakpoint
 CREATE OR REPLACE FUNCTION "pm_grants"."grant_step_reviewer_access"(p_step_id uuid, p_record_type text, p_record_id uuid)
 RETURNS TABLE (o_org_id uuid, o_changed boolean)
@@ -128,9 +178,13 @@ BEGIN
 	FROM jsonb_array_elements(v_step.candidates) AS c;
 	-- The originator, or a company that really decided an earlier stage of this cycle. Being one of a
 	-- step's candidates is not deciding, and a sibling step is not an earlier one.
-	-- A company that is the step's own passes nothing on: it holds the record already (checked
-	-- above) and the insert below changes nothing. So its administrator can reassign its own step.
-	IF NOT v_originator AND (cardinality(v_orgs) = 1 AND v_orgs[1] = v_caller) IS NOT TRUE AND NOT EXISTS (
+	-- Nothing is passed on when the step's company holds the record already: the insert below then
+	-- changes nothing. So a step can be reassigned by its own company and by the host.
+	IF NOT v_originator AND NOT EXISTS (
+		SELECT 1 FROM public.record_party_grant g
+		WHERE g.tenant_id = v_tenant AND g.project_id = v_project AND g.record_type = p_record_type
+			AND g.record_id = p_record_id AND cardinality(v_orgs) = 1 AND g.org_id = v_orgs[1]
+	) AND NOT EXISTS (
 		SELECT 1 FROM public.grt_workflow_decision dc
 		JOIN public.grt_workflow_step d
 			ON d.tenant_id = dc.tenant_id AND d.project_id = dc.project_id AND d.id = dc.step_id

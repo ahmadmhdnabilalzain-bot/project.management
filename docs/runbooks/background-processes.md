@@ -214,6 +214,24 @@ failed` names the hook, record type, record, instance and step, with the cause's
 3. Otherwise fix the module or the record it refuses, then repeat the action. A timer retries by
    itself and is parked after its limit.
 
+## An approval nobody can decide
+
+A step whose people left is reassigned by its company's lead or administrator, or by the host's
+administrator (`POST /v1/projects/{projectId}/workflow/steps/{stepId}/reassign`). To look for
+approvals with no open step, run for the host's tenant, with the API's settings:
+
+```bash
+pnpm --filter @pm/api workflow:stuck <tenant-uuid>
+# in the image: node dist/modules/platform/workflow/cli/find-stuck.js <tenant-uuid>
+```
+
+It prints ids only, changes nothing, and exits 1 when it finds any.
+
+- `unassignableSteps` above 0: give somebody the role, then reassign the step.
+- `unassignableSteps` 0: nothing in the application reaches it, for example an `n_of_m` group left
+  open by a release before this check. There is no automatic repair: report it to the developers
+  with the instance id.
+
 ## Republish past events
 
 For a consumer added by a release, or after Valkey lost its data. It sends events still in the

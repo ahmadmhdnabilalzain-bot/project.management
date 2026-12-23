@@ -183,7 +183,11 @@ export class WorkflowEngineService {
         const transition = await reassignStep(
           loaded.state,
           template.definition,
-          { stepId: command.stepId, expectedStepRowVersion: command.expectedStepRowVersion },
+          {
+            stepId: command.stepId,
+            expectedStepRowVersion: command.expectedStepRowVersion,
+            neutral: command.neutral,
+          },
           deps,
         );
         const usersOf = (state: typeof loaded.state): string[] =>

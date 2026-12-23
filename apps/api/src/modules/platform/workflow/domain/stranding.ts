@@ -64,8 +64,7 @@ export function addsNothing(run: Run, step: StepState): boolean {
   }
   const siblings = openSiblings(run, step);
   return (
-    coverable(run.state, [...siblings, { entry, step }]).size <=
-    coverable(run.state, siblings).size
+    coverable(run.state, [...siblings, { entry, step }]).size <= coverable(run.state, siblings).size
   );
 }
 

@@ -163,6 +163,16 @@ export interface AssigneeResolver {
     step: StepDefinition,
     context: AssigneeContext,
   ): Promise<readonly Candidate[]>;
+  /**
+   * The company a step is for, also when nobody there holds its role. A module whose steps can
+   * stay `unassignable` implements it: without it such a step can be reassigned only by the host's
+   * administrator, because the company's own people cannot be told apart.
+   */
+  organisationOf?(
+    tx: TenantTransaction,
+    step: StepDefinition,
+    context: AssigneeContext,
+  ): Promise<string | null>;
 }
 
 /**

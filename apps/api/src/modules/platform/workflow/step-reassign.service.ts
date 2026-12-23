@@ -2,19 +2,30 @@ import { forbidden, notFound } from '../../../platform/authz/authz-errors.js';
 import type { readProjectStage } from '../../../platform/authz/project-stage-reader.js';
 import { assertStageAllows } from '../../../platform/authz/stage-check.js';
 import type { ModuleSwitches } from '@pm/contracts';
-import { decide, type Permission, type Principal } from '@pm/policy';
+import { companyRolesFor, decide, type Permission, type Principal } from '@pm/policy';
 import type { PinoLogger } from 'nestjs-pino';
+import type { ParticipationRepository } from '../../auth-session/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { DomainError } from '../../../platform/errors/domain-error.js';
 import { ModuleDisabledError } from '../../../platform/modules/module-disabled.error.js';
 import { WorkflowRuleError } from './domain/errors.js';
-import type { Candidate, StepState, WorkflowState } from './domain/state.js';
+import type { StepState, WorkflowState } from './domain/state.js';
 import type { InstanceRef, InstanceRepository } from './persistence/instance-repository.js';
 import type { TemplateRepository } from './persistence/template-repository.js';
 import type { ActorContext, AssigneeResolver, ModuleRegistry } from './ports.js';
 import type { WorkflowEngineService } from './workflow-engine.service.js';
 
 const PERMISSION: Permission = 'approval_step:reassign';
+
+/** The principal with the company role the host's administrator holds outside any seat. */
+const asHostAdmin = (principal: Principal): Principal => ({
+  ...principal,
+  hostTenant: true,
+  assignments: [
+    ...principal.assignments,
+    { roleId: 'tenant_admin', scope: { level: 'tenant' as const } },
+  ],
+});
 
 export interface StepReassignRequest {
   readonly principal: Principal;
@@ -33,22 +44,33 @@ export interface StepReassignDependencies {
   readonly templates: TemplateRepository;
   readonly modules: ModuleRegistry;
   readonly resolver: AssigneeResolver;
+  readonly companies: Pick<ParticipationRepository, 'findCompanyGrant'>;
   readonly switches: Pick<ModuleSwitches, 'isRecordTypeEnabled'>;
   readonly stageOf: typeof readProjectStage;
   readonly logger: Pick<PinoLogger, 'debug' | 'info' | 'error'>;
 }
 
+/** Who may reassign, as `assertMayReassign` found them. */
+export interface Reassigner {
+  readonly instanceId: string;
+  /** Not of the step's company: the host's administrator, who learns nothing about its staff. */
+  readonly outsider: boolean;
+}
+
 /**
- * Resolving a step's role again (ADR-0014 D2). The caller must see the record, hold
- * `approval_step:reassign`, and belong to the company of the step or to the company that submitted
- * the record. The permission's own-organisation limit is read against the step's company, because
- * the step is what is managed. The engine then checks the version and the rules under its locks.
+ * Resolving a step's role again (ADR-0014 D2). A step is reassigned only by its own company, by a
+ * holder of `approval_step:reassign`, or by the host's administrator, who restarts a stuck step and
+ * never for a record the host submitted. So the company whose record is under review never touches
+ * another company's step. The engine then checks the version and the rules under its locks.
  */
 export class StepReassignService {
   constructor(private readonly dependencies: StepReassignDependencies) {}
 
-  /** Also asked before a stored answer is replayed. Returns the instance that holds the step. */
-  async assertMayReassign(tx: TenantTransaction, request: StepReassignRequest): Promise<string> {
+  /** Also asked before a stored answer is replayed. */
+  async assertMayReassign(
+    tx: TenantTransaction,
+    request: StepReassignRequest,
+  ): Promise<Reassigner> {
     const { engine, instances, switches, modules, logger } = this.dependencies;
     const instanceId = await instances.findInstanceIdByStep(tx, request.projectId, request.stepId);
     const ref = instanceId === null ? null : await instances.findById(tx, instanceId);
@@ -71,12 +93,14 @@ export class StepReassignService {
     }
     const step = await this.findStep(tx, ref, state, request.stepId);
     const organisationId = await this.organisationOf(tx, state, step);
+    const hostAdmin = await this.isHostAdmin(tx, request, state);
     const { ownerOrgId: _submitting, ...attributes } = await module.policyResource(tx, record);
     const decision = decide({
-      principal: request.principal,
+      principal: hostAdmin ? asHostAdmin(request.principal) : request.principal,
       permission: PERMISSION,
       resource: {
         ...attributes,
+        // The own-organisation limit is read against the company of the step: it is what is managed.
         ...(organisationId === undefined ? {} : { ownerOrgId: organisationId }),
         tenantId: state.tenantId,
         projectId: state.projectId,
@@ -97,9 +121,9 @@ export class StepReassignService {
     if (decision.effect !== 'allow') {
       throw decision.visibility === 'hidden' ? notFound() : forbidden();
     }
-    const { organisationId: acting } = request.actor;
-    if (acting !== organisationId && acting !== state.submitterOrganisationId) {
-      this.logRefusal(request, 'NOT_A_COMPANY_OF_THE_STEP');
+    const outsider = request.actor.organisationId !== organisationId;
+    if (outsider && !hostAdmin) {
+      this.logRefusal(request, 'NOT_THE_COMPANY_OF_THE_STEP');
       throw forbidden();
     }
     await assertStageAllows({
@@ -110,11 +134,11 @@ export class StepReassignService {
         this.dependencies.stageOf(tx, { tenantId: state.tenantId, projectId }),
       logger,
     });
-    return ref.id;
+    return { instanceId: ref.id, outsider };
   }
 
   async reassign(tx: TenantTransaction, request: StepReassignRequest): Promise<StepState> {
-    const instanceId = await this.assertMayReassign(tx, request);
+    const { instanceId, outsider } = await this.assertMayReassign(tx, request);
     try {
       const { state } = await this.dependencies.engine.reassign(tx, {
         actor: request.actor,
@@ -122,6 +146,7 @@ export class StepReassignService {
         stepId: request.stepId,
         expectedStepRowVersion: request.expectedStepRowVersion,
         reason: request.reason,
+        neutral: outsider,
       });
       const step = state.steps.find((candidate) => candidate.id === request.stepId);
       if (step === undefined) throw notFound();
@@ -132,6 +157,23 @@ export class StepReassignService {
       }
       throw error;
     }
+  }
+
+  /**
+   * The `tenant_admin` of the host company, acting for it, on a record the host did not submit.
+   * A company role is held in the company and never on a seat, so it is read here.
+   */
+  private async isHostAdmin(
+    tx: TenantTransaction,
+    request: StepReassignRequest,
+    state: WorkflowState,
+  ): Promise<boolean> {
+    const { organisationId, userId } = request.actor;
+    if (organisationId === state.submitterOrganisationId) return false;
+    const grant = await this.dependencies.companies.findCompanyGrant(tx, userId, organisationId);
+    return companyRolesFor(grant?.tenantOwned === true, grant?.roleKeys ?? []).includes(
+      'tenant_admin',
+    );
   }
 
   private async findStep(
@@ -149,35 +191,41 @@ export class StepReassignService {
   }
 
   /**
-   * The one company the step is for, or undefined when there is none or more than one. A step
-   * that opened for nobody is asked of the module again.
+   * The one company the step is for, or undefined when it cannot be told. A step that opened for
+   * nobody is asked of the module again.
    */
   private async organisationOf(
     tx: TenantTransaction,
     state: WorkflowState,
     step: StepState,
   ): Promise<string | undefined> {
-    let candidates: readonly Candidate[] = step.candidates;
-    if (candidates.length === 0) {
-      const template = await this.dependencies.templates.load(
-        tx,
-        state.templateKey,
-        state.templateVersion,
-      );
-      const definition = template.definition.stages
-        .flatMap((stage) => ('step' in stage ? [stage.step] : stage.group.steps))
-        .find((candidate) => candidate.key === step.key);
-      if (definition === undefined) return undefined;
-      candidates = await this.dependencies.resolver.resolve(tx, definition, {
-        recordType: state.recordType,
-        instanceId: state.id,
-        projectId: state.projectId,
-        cycle: state.cycle,
-        factsPublic: state.factsPublic,
-      });
+    const organisations = new Set(step.candidates.map((candidate) => candidate.organisationId));
+    if (organisations.size > 0) {
+      return organisations.size === 1 ? [...organisations][0] : undefined;
     }
-    const organisations = new Set(candidates.map((candidate) => candidate.organisationId));
-    return organisations.size === 1 ? [...organisations][0] : undefined;
+    const template = await this.dependencies.templates.load(
+      tx,
+      state.templateKey,
+      state.templateVersion,
+    );
+    const definition = template.definition.stages
+      .flatMap((stage) => ('step' in stage ? [stage.step] : stage.group.steps))
+      .find((candidate) => candidate.key === step.key);
+    if (definition === undefined) return undefined;
+    const context = {
+      recordType: state.recordType,
+      instanceId: state.id,
+      projectId: state.projectId,
+      cycle: state.cycle,
+      factsPublic: state.factsPublic,
+    };
+    const { resolver } = this.dependencies;
+    const [candidate] = await resolver.resolve(tx, definition, context);
+    return (
+      candidate?.organisationId ??
+      (await resolver.organisationOf?.(tx, definition, context)) ??
+      undefined
+    );
   }
 
   private logRefusal(request: StepReassignRequest, reason: string): void {

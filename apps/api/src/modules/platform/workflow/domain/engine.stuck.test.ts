@@ -127,7 +127,10 @@ describe('a restart by somebody outside the company of the step', () => {
     const { state } = await start(chain, { candidates: { review: ['one'] } });
     const result = await restart(state, candidates);
     const after = stepOf(result.state, 'review');
-    expect(after).toMatchObject({ status: 'open', rowVersion: stepOf(state, 'review').rowVersion + 1 });
+    expect(after).toMatchObject({
+      status: 'open',
+      rowVersion: stepOf(state, 'review').rowVersion + 1,
+    });
     expect(after.candidates.map((c) => c.userId)).toEqual(
       candidates.length === 0 ? ['one'] : candidates,
     );

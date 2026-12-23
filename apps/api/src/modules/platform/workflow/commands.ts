@@ -70,6 +70,8 @@ export interface ReassignCommand {
   readonly expectedStepRowVersion?: number | undefined;
   /** Why the step is resolved again. Stored with the step; the audit chain carries its hash. */
   readonly reason: string;
+  /** The actor is not of the step's company: answer alike whatever its staff. */
+  readonly neutral?: boolean | undefined;
 }
 
 export interface InstanceCommand {

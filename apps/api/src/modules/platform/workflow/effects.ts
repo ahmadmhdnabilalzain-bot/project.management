@@ -67,8 +67,12 @@ export class EffectApplier {
           await this.workItems.close(tx, effect.stepId, 'cancelled');
         }
         const step = await this.handOut(tx, context, effect.stepId);
+        const added = effect.type === 'step_reassigned' ? effect.added : null;
+        // Nobody new on a reassigned step: nobody is told again that it waits.
+        if (added?.length === 0) return;
         await this.emitStep(tx, context, workflowStepOpenedV1, step.id, {
           due_at: step.dueAt === null ? null : step.dueAt.toISOString(),
+          ...(added === null ? {} : { new_user_ids: added }),
         });
         return;
       }

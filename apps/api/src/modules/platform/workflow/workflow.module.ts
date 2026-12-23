@@ -8,6 +8,7 @@ import { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import { CalendarService } from '../../../platform/calendar/calendar.service.js';
 import { IdempotencyModule } from '../../../platform/idempotency/idempotency.module.js';
 import { IdempotencyService } from '../../../platform/idempotency/idempotency.service.js';
+import { ParticipationRepository } from '../../auth-session/index.js';
 import { createWorkflowEngine } from './create-engine.js';
 import { missingSignatureVerifier } from './missing-ports.js';
 import { InstanceRepository } from './persistence/instance-repository.js';
@@ -131,6 +132,7 @@ const LOG_CONTEXT = 'Workflow';
           templates: new TemplateRepository(),
           modules,
           resolver,
+          companies: new ParticipationRepository(),
           switches,
           stageOf: readProjectStage,
           logger,

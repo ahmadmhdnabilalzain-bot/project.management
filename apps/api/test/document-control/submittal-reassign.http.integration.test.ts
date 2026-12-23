@@ -17,20 +17,27 @@ import {
   startAuthApp,
   type StartedAuthApp,
 } from '../support/auth-session-harness.js';
+import { makeCopy } from '../support/made-copies.js';
+
+const BASE = `/api/v1/projects/${IDS.projectA1}`;
+/** A second contractor on the project: no company of the step and not the submitter. */
+const RIVAL = 'c6c6c6c6-c6c6-4c6c-8c6c-c6c6c6c6c6c6';
+const FILE_BYTES = 2048;
 
 const PEOPLE = {
   engineer: { org: IDS.contractor, role: 'site_engineer' },
   checker: { org: IDS.contractor, role: 'contractor_document_controller' },
   resident: { org: IDS.consultant, role: 'resident_engineer' },
   controller: { org: IDS.consultant, role: 'consultant_document_controller' },
+  inspector: { org: IDS.consultant, role: 'inspector' },
+  manager: { org: IDS.contractor, role: 'project_manager' },
+  rival: { org: RIVAL, role: 'project_manager' },
+  admin: { org: IDS.client, role: 'developer_representative' },
 } as const;
 interface Seat {
   readonly org: string;
   readonly role: string;
 }
-
-const BASE = `/api/v1/projects/${IDS.projectA1}`;
-const FILE_BYTES = 2048;
 
 let fixture: GrantsFixture;
 let app: StartedAuthApp;
@@ -94,6 +101,17 @@ beforeAll(async () => {
       publishedBy: null,
     }),
   );
+  await run(
+    `insert into organisations (id, tenant_id, legal_name_en, party_types)
+     values ($1, $2, 'Rival', '{main_contractor}')`,
+    [RIVAL, IDS.tenantA],
+  );
+  await run(
+    `insert into participants (tenant_id, project_id, organisation_id, party_type, status, access_mode)
+     values ($1, $2, $3, 'main_contractor', 'active', 'user')`,
+    [IDS.tenantA, IDS.projectA1, RIVAL],
+  );
+  await hosts(IDS.client);
   app = await startAuthApp({}, undefined, fixture.database);
   for (const [name, who] of Object.entries(PEOPLE)) {
     await join(name, who);
@@ -166,10 +184,61 @@ async function uploaded(revisionId: string): Promise<string> {
     'a'.repeat(64),
   ]);
   await run(`update grt_attachments set status = 'clean' where id = $1`, [id]);
+  await makeCopy(fixture, { attachmentId: id, revisionId, userId: users.get('engineer') ?? '' });
   return id;
 }
 
 const REASON = 'The resident engineer has left the site.';
+
+/**
+ * Which company hosts. The database never moves the mark once set, so the test moves it as a
+ * superuser with triggers off.
+ */
+const hosts = async (organisationId: string) => {
+  const client = await fixture.postgres.adminPool.connect();
+  try {
+    await client.query(`set session_replication_role = replica`);
+    await client.query(`update organisations set tenant_owned = false where tenant_id = $1`, [
+      IDS.tenantA,
+    ]);
+    await client.query(`update organisations set tenant_owned = true where id = $1`, [
+      organisationId,
+    ]);
+  } finally {
+    await client.query(`set session_replication_role = origin`);
+    client.release();
+  }
+};
+
+const makeAdmin = (name: string) =>
+  run(
+    `insert into organisation_member_roles (tenant_id, membership_id, role_key)
+     select tenant_id, id, 'tenant_admin' from memberships where user_id = $1`,
+    [users.get(name)],
+  );
+
+/** A company that holds the record beside the chain, so that only the reassign rule stops it. */
+const shows = (organisationId: string, submittalId: string) =>
+  run(
+    `insert into record_party_grant
+       (tenant_id, project_id, record_type, record_id, org_id, grant_role, granted_by_org_id)
+     select tenant_id, project_id, record_type, record_id, $1, 'reviewer', org_id
+       from record_party_grant
+      where grant_role = 'originator'
+        and record_id in (select $2::uuid union
+                          select id from submittal_revisions where submittal_id = $2)`,
+    [organisationId, submittalId],
+  );
+
+const toldAnew = async (stepId: string): Promise<unknown[]> =>
+  (
+    await fixture.postgres.adminPool.query<{ added: unknown }>(
+      `select payload->'new_user_ids' as added from outbox_event
+        where event_type = 'workflow.step_opened.v1' and payload->>'step_id' = $1
+        order by occurred_at, id`,
+      [stepId],
+    )
+  ).rows.map((row) => row.added);
 
 /** A submittal the contractor has checked, so the consultant's step is open. */
 async function atTheConsultant(): Promise<{ id: string; stepId: string; rowVersion: number }> {
@@ -246,7 +315,7 @@ describe('the only reviewer leaves while the consultant step is open', () => {
     await decided('successor', step, 403);
 
     // Nobody without the right, and not another company's controller.
-    expect((await reassign('successor', step)).statusCode).toBe(403);
+    expect((await reassign('inspector', step)).statusCode).toBe(403);
     expect((await reassign('checker', step)).statusCode).toBe(403);
 
     const key = randomUUID();
@@ -307,6 +376,64 @@ describe('a colleague joins while the step is open', () => {
     expect(open.map((item) => item.userId).sort()).toEqual(
       [users.get('successor'), users.get('colleague')].sort(),
     );
+  });
+});
+
+describe('who may reassign a step', () => {
+  it('is never the company whose record is under review, nor a third one', async () => {
+    const step = await atTheConsultant();
+    await join('newcomer', { org: IDS.consultant, role: 'resident_engineer' });
+    await shows(RIVAL, step.id);
+    for (const who of ['manager', 'rival']) {
+      const response = await reassign(who, step);
+      expect(response.statusCode, `${who}: ${response.body}`).toBe(403);
+    }
+  });
+
+  it.each(['resident_engineer', 'lead_consultant_design_manager'])(
+    'is the lead of the reviewing company (%s), on its own steps alone',
+    async (role) => {
+      const step = await atTheConsultant();
+      await join(`lead-${role}`, { org: IDS.consultant, role });
+      await join(`joins-${role}`, { org: IDS.consultant, role: 'resident_engineer' });
+      const response = await reassign(`lead-${role}`, step);
+      expect(response.statusCode, response.body).toBe(200);
+      expect(await toldAnew(step.stepId)).toContainEqual(
+        expect.arrayContaining([users.get(`joins-${role}`)]),
+      );
+    },
+  );
+});
+
+describe("the host's administrator", () => {
+  it('restarts a step of another company and hears the same whatever happened', async () => {
+    await makeAdmin('admin');
+    const step = await atTheConsultant();
+    await shows(IDS.client, step.id);
+    await join('late', { org: IDS.consultant, role: 'resident_engineer' });
+
+    const changed = await reassign('admin', step);
+    expect(changed.statusCode, changed.body).toBe(200);
+    const events = await toldAnew(step.stepId);
+    expect(events.at(-1)).toEqual([users.get('late')]);
+    const unchanged = await reassign('admin', { ...step, rowVersion: step.rowVersion + 1 });
+    expect(unchanged.statusCode, unchanged.body).toBe(200);
+    expect(unchanged.json()).toEqual({
+      ...changed.json<object>(),
+      rowVersion: step.rowVersion + 2,
+    });
+    expect(await toldAnew(step.stepId)).toHaveLength(events.length);
+  });
+
+  it('may not when the host submitted the record', async () => {
+    const step = await atTheConsultant();
+    await hosts(IDS.contractor);
+    await makeAdmin('manager');
+    try {
+      expect((await reassign('manager', step)).statusCode).toBe(403);
+    } finally {
+      await hosts(IDS.client);
+    }
   });
 });
 

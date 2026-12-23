@@ -15,6 +15,7 @@ import {
   index,
   integer,
   jsonb,
+  pgPolicy,
   pgTable,
   text,
   timestamp,
@@ -23,8 +24,9 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { inList, tenantIdColumn } from '../../../../../platform/database/schema/common.js';
+import { currentTenantId } from '../../../../../platform/database/schema/current-tenant.js';
 import { projects } from '../../../../../platform/database/schema/projects.js';
-import { conClassPolicy, grtClassPolicy, tenantProjectScope } from './scope.js';
+import { conClassPolicy, grtClassPolicy, pmWorkflowDefiner, tenantProjectScope } from './scope.js';
 import { grtDefinerPolicy, grtWritePolicies } from '../../../../../platform/grants/grt-table.js';
 import { workflowTemplateVersion } from './template.js';
 
@@ -89,6 +91,15 @@ type Columns<T> = { readonly [K in keyof T]: AnyPgColumn };
 type InstanceColumns = Columns<ReturnType<typeof instanceColumns>>;
 
 /** Constraints every instance table shares. `prefix` keeps constraint names unique and under 63 characters. */
+/** For `workflow_stuck_instances()`: the operator's check reads one tenant, across its projects. */
+const stuckReadPolicy = (table: { readonly tenantId: AnyPgColumn }) =>
+  pgPolicy('definer_stuck_read', {
+    as: 'permissive',
+    for: 'select',
+    to: pmWorkflowDefiner,
+    using: sql`${table.tenantId} = ${currentTenantId}`,
+  });
+
 const instanceChecks = (prefix: string, table: InstanceColumns) => [
   check(`${prefix}_status_valid`, inList(table.status, WORKFLOW_INSTANCE_STATUSES)),
   check(
@@ -169,6 +180,7 @@ export const workflowInstance = pgTable('workflow_instance', instanceColumns(), 
   unique('workflow_instance_scope_uq').on(table.tenantId, table.id),
   ...instanceChecks('workflow_instance', table),
   tenantProjectScope(table),
+  stuckReadPolicy(table),
 ]).enableRLS();
 
 export const grtWorkflowInstance = pgTable('grt_workflow_instance', instanceColumns(), (table) => [
@@ -187,6 +199,7 @@ export const grtWorkflowInstance = pgTable('grt_workflow_instance', instanceColu
   ),
   ...instanceChecks('grt_workflow_instance', table),
   tenantProjectScope(table),
+  stuckReadPolicy(table),
   grtClassPolicy(table),
   // pm_grants.grant_step_reviewer_access reads the approval and who decided.
   grtDefinerPolicy(table),
@@ -214,6 +227,7 @@ export const conWorkflowInstance = pgTable(
     unique('con_workflow_instance_scope_uq').on(table.tenantId, table.id, table.contractId),
     ...instanceChecks('con_workflow_instance', table),
     tenantProjectScope(table),
+    stuckReadPolicy(table),
     conClassPolicy(table),
   ],
 ).enableRLS();
@@ -284,6 +298,7 @@ export const workflowStep = pgTable('workflow_step', stepColumns(), (table) => [
   }).onDelete('restrict'),
   ...stepChecks('workflow_step', table),
   tenantProjectScope(table),
+  stuckReadPolicy(table),
 ]).enableRLS();
 
 export const grtWorkflowStep = pgTable(
@@ -307,6 +322,7 @@ export const grtWorkflowStep = pgTable(
     }).onDelete('restrict'),
     ...stepChecks('grt_workflow_step', table),
     tenantProjectScope(table),
+    stuckReadPolicy(table),
     grtClassPolicy(table),
     // pm_grants.grant_step_reviewer_access reads the open step and its organisation.
     grtDefinerPolicy(table),
@@ -330,6 +346,7 @@ export const conWorkflowStep = pgTable(
     }).onDelete('restrict'),
     ...stepChecks('con_workflow_step', table),
     tenantProjectScope(table),
+    stuckReadPolicy(table),
     conClassPolicy(table),
   ],
 ).enableRLS();
