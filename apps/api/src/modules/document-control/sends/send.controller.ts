@@ -38,7 +38,6 @@ const idPipe = new ZodValidationPipe(z.uuid());
 const listPipe = new ZodValidationPipe(contactListQuerySchema);
 const createContactPipe = new ZodValidationPipe(createContactBodySchema);
 const confirmPipe = new ZodValidationPipe(confirmContactBodySchema);
-const outgoingPipe = new ZodValidationPipe(createSendBodySchema);
 
 function callerOf(request: FastifyRequest, projectId: string): SendCaller {
   const principal = getRequestPrincipal(request);
@@ -150,7 +149,7 @@ export class SubcontractorSendController {
     @Res({ passthrough: true }) reply: FastifyReply,
     @Param('projectId', idPipe) projectId: string,
     @Param('submittalId', idPipe) submittalId: string,
-    @Body(outgoingPipe) body: CreateSendBody,
+    @Body(new ZodValidationPipe(createSendBodySchema)) body: CreateSendBody,
     @Headers(IDEMPOTENCY_KEY_HEADER) keyHeader: string | undefined,
   ): Promise<Send> {
     const caller = callerOf(request, projectId);
