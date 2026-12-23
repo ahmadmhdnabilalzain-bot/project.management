@@ -687,6 +687,7 @@ half an hour after the first.
 - Leader, 17:33: the demo is live on Render, all eleven parts. Two faults came up on the way and are repaired: Render does not read quotes in a start command, and the file store answered 502 for some seconds after its start (#496). Next: the example data through the real app, the walk as three parties, then the link to the owner.
 - Owner, about 17:36: "why the text size for the word "projects" next to mubinflow look off" (L-097). Leader: right, it was another typeface and too small. It is drawn in the letters of the logo now, in the app, on the start page and in both brochures, which were sent again at 17:44. The live demo gets it with the first update.
 - Leader, 17:46: the live demo holds its data (104 records, no error), dated back and saved as the state to return to. Every menu page of the three parties opens (53, 55 and 60). The tester walks the main story on the real address; then the owner gets the link.
+- Leader, 17:50 to 18:05: told the owner that the link comes at about 23:00 UAE. The main story passed on the live demo. Before the link: the first update (the new logo, the photo-like building, the developer's home that said "0 waiting" while two variations waited, and large figures that touched on a tablet), then a short second round.
 
 ## Arabic wording that needs a native reader
 

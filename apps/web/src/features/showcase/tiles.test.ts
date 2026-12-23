@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AREAS } from './areas';
+import { variationViews } from './money/access';
+import { loadMoney } from './money/data';
 import { tilesFor, type LoadedTile } from './tiles';
 import { viewerFor } from './viewer';
 
@@ -29,6 +31,22 @@ describe('showcase tiles', () => {
     expect(claims?.path).toBe('preview/money/claims');
     expect(claims?.value).toBeGreaterThan(0);
     expect(words(tiles)).not.toMatch(/AED|درهم|\d{1,3},\d{3}/);
+  });
+
+  it('tells_only_the_developer_how_many_variations_wait_for_its_decision', async () => {
+    const decisions = (await read('developer')).find((tile) => tile.key === 'money.decisions');
+    expect(decisions?.path).toBe('preview/money/variations');
+    // The same number as on the page of the variations and in the budget.
+    const viewer = viewerFor('developer', undefined);
+    if (!viewer) throw new Error('No viewer');
+    const waiting = variationViews(viewer, await loadMoney(viewer)).filter(
+      (one) => one.status === 'awaiting_owner',
+    );
+    expect(decisions?.value).toBe(waiting.length);
+    expect(waiting).not.toEqual([]);
+    for (const seat of ['lead_consultant', 'main_contractor']) {
+      expect((await read(seat)).map((tile) => tile.key)).not.toContain('money.decisions');
+    }
   });
 
   it('leaves_out_a_tile_whose_page_is_not_there', async () => {
