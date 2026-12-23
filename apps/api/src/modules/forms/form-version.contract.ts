@@ -76,6 +76,7 @@ export const retireVersionRoute = defineRoute({
   path: '/v1/form-versions/{versionId}/retire',
   summary: 'Retire a published version, with a reason.',
   tags,
+  idempotency: 'required',
   responses: statusChange,
 });
 
@@ -85,5 +86,6 @@ export const revokeVersionRoute = defineRoute({
   path: '/v1/form-versions/{versionId}/revoke',
   summary: 'Revoke a version that is wrong, with a reason. Final.',
   tags,
+  idempotency: 'required',
   responses: statusChange,
 });
