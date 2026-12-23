@@ -3,6 +3,10 @@ import { PinoLogger } from 'nestjs-pino';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { Database } from '../../platform/database/database.js';
 import { type Clock, systemClock } from '../../platform/events/clock.js';
+import { MoneyGuard, MoneyGuardModule } from '../../platform/money-guard/index.js';
+import { MarkupController } from './markup/markup.controller.js';
+import { MarkupRepository } from './markup/markup.repository.js';
+import { MarkupService } from './markup/markup.service.js';
 import { Outbox } from '../../platform/events/outbox.js';
 import { RecordGrantService } from '../../platform/grants/record-grant.service.js';
 import { IdempotencyModule } from '../../platform/idempotency/idempotency.module.js';
@@ -55,8 +59,8 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
  * So far: the drawing register, and submittals with their review, recall and later revisions.
  */
 @Module({
-  imports: [AttachmentsModule, IdempotencyModule, SigningModule, WorkflowModule],
-  controllers: [DrawingController, SubmittalController, WorkPackageController],
+  imports: [AttachmentsModule, IdempotencyModule, MoneyGuardModule, SigningModule, WorkflowModule],
+  controllers: [DrawingController, MarkupController, SubmittalController, WorkPackageController],
   providers: [
     { provide: DRAWING_APPROVAL, useValue: approvedSubmittalBehind },
     {
@@ -86,6 +90,26 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
         new WorkPackageChoices(database, cursors),
     },
     { provide: SubmittalRepository, useFactory: () => new SubmittalRepository() },
+    {
+      provide: MarkupService,
+      inject: [Database, IdempotencyService, MoneyGuard, AuditWriter, CLOCK],
+      useFactory: (
+        database: Database,
+        idempotency: IdempotencyService,
+        moneyGuard: MoneyGuard,
+        audit: AuditWriter,
+        clock: Clock,
+      ) =>
+        new MarkupService({
+          database,
+          repository: new MarkupRepository(),
+          reviews: new SubmittalReviewRepository(),
+          idempotency,
+          moneyGuard,
+          audit,
+          clock,
+        }),
+    },
     {
       provide: SubmittalDraftService,
       inject: [

@@ -1,6 +1,8 @@
 import { z } from 'zod';
+import { reviewDraftsSchema } from '../workflow/decision.js';
 import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
 import { defineRoute } from '../route-contract.js';
+import { visibleTextSchema } from '../visible-text.js';
 import { MARKUP_LIMITS, MARKUP_UNIT, markupDocumentSchema } from './markup.js';
 
 /**
@@ -8,8 +10,8 @@ import { MARKUP_LIMITS, MARKUP_UNIT, markupDocumentSchema } from './markup.js';
  * section 2). Who sees what:
  * - a draft is read by the company that wrote it and by nobody else;
  * - a decision seals the drafts of its step; a sealed layer or comment never changes;
- * - a sealed one is read by its own company at once, and by the other companies of the revision
- *   only when the round has ended; what a contractor's internal check wrote, never.
+ * - a sealed one is read by its own company at once, by a later reviewer once its step opens, and
+ *   by the others when the round has ended; what a contractor's internal check wrote, never.
  * No answer says that something is hidden: there is no count of what was left out.
  */
 
@@ -40,7 +42,10 @@ export const markupLayerSchema = z.object({
   organisationId: z.uuid(),
   organisationName: z.string(),
   colour: z.enum(MARKUP_COLOURS),
-  /** `If-Match` of `PUT layers/me` for the caller's own open draft; null once sealed. */
+  /**
+   * The row version of a draft of the open step, the `If-Match` of its save or deletion; null once
+   * sealed, and on a draft whose step was cancelled.
+   */
   rowVersion: z.number().int().nullable(),
   /** When a draft was last saved, or when the layer was sealed. */
   savedAt: z.iso.datetime(),
@@ -62,6 +67,11 @@ export const markupLayersSchema = z.object({
    * `data` with `mine: true`.
    */
   myDraftLayerId: z.uuid().nullable(),
+  /**
+   * Every unfinished draft of the caller's company on the open step, over all files; a decision
+   * sends it back as `reviewDrafts`. Null for a caller who cannot write on an open step.
+   */
+  stepDrafts: reviewDraftsSchema.nullable(),
   data: z.array(markupLayerSchema),
 });
 export type MarkupLayersResponse = z.infer<typeof markupLayersSchema>;
@@ -69,19 +79,7 @@ export type MarkupLayersResponse = z.infer<typeof markupLayersSchema>;
 /** The body of `PUT layers/me`: the whole layer. `annotations: []` clears it. */
 export const putMarkupLayerRequestSchema = markupDocumentSchema;
 
-/** Several lines of visible text: no control or hidden characters but the line break. */
-const HIDDEN_IN_BODY =
-  /(?![\n\u200C\u200E\u200F\u061C\u0600-\u0605\u06DD\u0890\u0891\u08E2])[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}]/u;
-
-const commentBody = z
-  .string()
-  .overwrite((value) => value.replace(/\r\n?/g, '\n'))
-  .trim()
-  .min(1)
-  .max(REVIEW_COMMENT_LIMITS.bodyLength)
-  .refine((value) => !HIDDEN_IN_BODY.test(value), {
-    error: 'A comment holds visible text and line breaks, without hidden characters.',
-  });
+const commentBody = visibleTextSchema(REVIEW_COMMENT_LIMITS.bodyLength);
 
 const coordinate = z.number().int().min(0).max(MARKUP_UNIT);
 
@@ -109,7 +107,10 @@ export const reviewCommentSchema = z.object({
   anchor: commentAnchorSchema.nullable(),
   /** Null in a draft that leaves it to the code: true for B and C when sealed. */
   requiresAction: z.boolean().nullable(),
-  /** `If-Match` of the change and delete routes for a draft of the open step; null once sealed. */
+  /**
+   * `If-Match` of the change and delete routes; null once sealed, and on a draft whose step was
+   * cancelled.
+   */
   rowVersion: z.number().int().nullable(),
   createdAt: z.iso.datetime(),
 });
@@ -118,6 +119,8 @@ export type ReviewComment = z.infer<typeof reviewCommentSchema>;
 export const reviewCommentsSchema = z.object({
   /** The caller may add a comment now, and change or delete the drafts that are `mine`. */
   editable: z.boolean(),
+  /** As in the layers response. */
+  stepDrafts: reviewDraftsSchema.nullable(),
   data: z.array(reviewCommentSchema),
 });
 export type ReviewCommentsResponse = z.infer<typeof reviewCommentsSchema>;
@@ -232,10 +235,27 @@ export const deleteReviewCommentRoute = defineRoute({
   operationId: 'deleteReviewComment',
   method: 'delete',
   path: `${COMMENTS}/{commentId}`,
-  summary: 'Delete one’s own draft comment. Needs `If-Match`.',
+  summary:
+    'Delete a draft comment of the open step, one’s own or a colleague’s of the company. Needs `If-Match`.',
   tags,
   responses: {
     200: { description: 'Deleted', schema: z.object({ commentId: z.uuid() }) },
+    403: forbidden,
+    404: hidden,
+    409: problem('Changed since it was read'),
+    428: problem('`If-Match` is missing'),
+  },
+});
+
+export const deleteMarkupLayerRoute = defineRoute({
+  operationId: 'deleteMarkupLayer',
+  method: 'delete',
+  path: `${LAYERS}/{layerId}`,
+  summary:
+    'Delete a draft layer of the open step, one’s own or a colleague’s of the company. Needs `If-Match`.',
+  tags,
+  responses: {
+    200: { description: 'Deleted', schema: z.object({ layerId: z.uuid() }) },
     403: forbidden,
     404: hidden,
     409: problem('Changed since it was read'),

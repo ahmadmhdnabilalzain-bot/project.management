@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { visibleTextSchema } from '../visible-text.js';
 
 /**
  * Markup over one file, read by the web canvas and the flatten job (docs/design/markup-and-stamps.md
@@ -46,10 +47,7 @@ const rect = z
     'the rectangle leaves the page',
   );
 
-const text = z
-  .string()
-  .max(MARKUP_LIMITS.textLength)
-  .refine((value) => value.trim() !== '', 'blank text');
+const text = visibleTextSchema(MARKUP_LIMITS.textLength);
 
 const page = z.number().int().min(1).max(MARKUP_LIMITS.page);
 
