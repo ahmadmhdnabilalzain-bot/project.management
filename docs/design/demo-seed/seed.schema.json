@@ -46,7 +46,8 @@
     "provisional_calendar",
     "site_stock",
     "site_stock_ledger",
-    "provisional_site_weather"
+    "provisional_site_weather",
+    "provisional_daily_reports"
   ],
   "additionalProperties": false,
   "properties": {
@@ -2127,6 +2128,18 @@
               "id": {
                 "$ref": "#/$defs/id"
               },
+              "name_ar": { "$ref": "#/$defs/text" },
+              "floor": { "enum": ["B1", "GF", "P1", "L1", "L2", "L3", "L4", "L5", "L6", "L7", "L8", "L9", "L10", "RF", "ALL"] },
+              "trade": { "enum": ["enabling", "piling", "concrete", "waterproofing", "facade", "masonry", "plaster", "plumbing", "hvac", "electrical", "fire", "lifts", "ceilings", "elv", "tiling", "joinery", "painting", "external", "commissioning"] },
+              "predecessors": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["activity", "type", "lag_days"],
+                  "additionalProperties": false,
+                  "properties": { "activity": { "$ref": "#/$defs/id" }, "type": { "enum": ["FS", "SS", "FF"] }, "lag_days": { "type": "integer", "minimum": 0, "maximum": 400 } }
+                }
+              },
               "wbs_code": {
                 "type": "string",
                 "pattern": "^[A-Z]{3}\\.\\d{2}$"
@@ -2168,6 +2181,10 @@
             },
             "required": [
               "id",
+              "name_ar",
+              "floor",
+              "trade",
+              "predecessors",
               "wbs_code",
               "work_package",
               "name",
@@ -3458,6 +3475,7 @@
       "required": ["reach_rule", "threads", "channels"],
       "additionalProperties": false
     },
+    "provisional_daily_reports": {"type": "object", "required": ["site_hours", "equipment", "reports"], "additionalProperties": false, "properties": {"site_hours": {"type": "object", "required": ["start", "end"], "additionalProperties": false, "properties": {"start": {"type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"}, "end": {"type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"}}}, "equipment": {"type": "array", "items": {"type": "object", "required": ["id", "kind", "name", "name_ar", "tag", "owner_company", "certificate_number", "inspected_day", "certificate_expiry_day", "state"], "additionalProperties": false, "properties": {"id": {"$ref": "#/$defs/id"}, "kind": {"enum": ["tower_crane", "passenger_hoist", "mobile_crane", "concrete_pump", "generator", "mewp", "forklift", "dewatering_pump"]}, "name": {"$ref": "#/$defs/text"}, "name_ar": {"$ref": "#/$defs/text"}, "tag": {"$ref": "#/$defs/text"}, "owner_company": {"$ref": "#/$defs/id"}, "certificate_number": {"type": "string", "pattern": "^999-EQC-\\d{4}$"}, "inspected_day": {"$ref": "#/$defs/day"}, "certificate_expiry_day": {"$ref": "#/$defs/day"}, "state": {"enum": ["in_service", "stood_down"]}}}}, "reports": {"type": "array", "items": {"type": "object", "required": ["id", "number", "day", "status", "prepared_by", "decided_by", "return_note", "return_note_ar", "sketch", "safety_note", "safety_note_ar", "manpower", "equipment", "work", "deliveries", "visitors", "delays"], "additionalProperties": false, "properties": {"id": {"$ref": "#/$defs/id"}, "number": {"type": "string", "pattern": "^DSR-LH-\\d{4}$"}, "day": {"$ref": "#/$defs/day"}, "status": {"enum": ["submitted", "returned", "approved"]}, "prepared_by": {"$ref": "#/$defs/id"}, "decided_by": {"type": ["string", "null"]}, "return_note": {"type": ["string", "null"]}, "return_note_ar": {"type": ["string", "null"]}, "sketch": {"enum": ["slab", "facade", "masonry", "services", "ceiling", "sandstorm"]}, "safety_note": {"$ref": "#/$defs/text"}, "safety_note_ar": {"$ref": "#/$defs/text"}, "manpower": {"type": "array", "items": {"type": "object", "required": ["company", "trade", "count"], "additionalProperties": false, "properties": {"company": {"$ref": "#/$defs/id"}, "trade": {"$ref": "#/$defs/text"}, "count": {"type": "integer", "minimum": 0, "maximum": 500}}}}, "equipment": {"type": "array", "items": {"type": "object", "required": ["equipment", "state", "hours"], "additionalProperties": false, "properties": {"equipment": {"$ref": "#/$defs/id"}, "state": {"enum": ["worked", "stood_down"]}, "hours": {"type": "number", "minimum": 0, "maximum": 24}}}}, "work": {"type": "array", "items": {"type": "object", "required": ["activity", "floor", "note", "note_ar"], "additionalProperties": false, "properties": {"activity": {"$ref": "#/$defs/id"}, "floor": {"enum": ["B1", "GF", "P1", "L1", "L2", "L3", "L4", "L5", "L6", "L7", "L8", "L9", "L10", "RF", "ALL"]}, "note": {"$ref": "#/$defs/text"}, "note_ar": {"$ref": "#/$defs/text"}}}}, "deliveries": {"type": "array", "items": {"type": "object", "required": ["delivery", "note", "note_ar"], "additionalProperties": false, "properties": {"delivery": {"type": ["string", "null"]}, "note": {"$ref": "#/$defs/text"}, "note_ar": {"$ref": "#/$defs/text"}}}}, "visitors": {"type": "array", "items": {"type": "object", "required": ["company", "role", "role_ar", "purpose", "purpose_ar"], "additionalProperties": false, "properties": {"company": {"$ref": "#/$defs/id"}, "role": {"$ref": "#/$defs/text"}, "role_ar": {"$ref": "#/$defs/text"}, "purpose": {"$ref": "#/$defs/text"}, "purpose_ar": {"$ref": "#/$defs/text"}}}}, "delays": {"type": "array", "items": {"type": "object", "required": ["cause", "hours", "blocker", "note", "note_ar"], "additionalProperties": false, "properties": {"cause": {"enum": ["weather", "material", "inspection", "design", "access"]}, "hours": {"type": ["number", "null"]}, "blocker": {"type": ["string", "null"]}, "note": {"$ref": "#/$defs/text"}, "note_ar": {"$ref": "#/$defs/text"}}}}}}}}},
     "provisional_site_weather": {
       "type": "object",
       "required": [
