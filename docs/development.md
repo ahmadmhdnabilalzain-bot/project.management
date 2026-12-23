@@ -714,7 +714,8 @@ export DEPLOYMENT_PROFILE=local S3_ENDPOINT=http://localhost:9000 \
 ```
 
 For the worker, use `S3_ACCESS_KEY_ID=pm_sweep_dev S3_SECRET_ACCESS_KEY=minio_sweep_dev_password`
-and leave the upload pair unset.
+and leave the upload pair unset. The document jobs use
+`S3_DOCUMENT_ACCESS_KEY_ID=pm_document_dev S3_DOCUMENT_SECRET_ACCESS_KEY=minio_document_dev_password`.
 
 **Implementation notes** (decisions and deferrals):
 
@@ -1075,6 +1076,7 @@ process reads only its own settings:
 | `ATTACHMENT_ORPHAN_SWEEP`                               | worker  | `dry-run`      | `delete`, `dry-run` or `off`.                                                                       |
 | `S3_REGION`, `S3_BUCKET`                                | worker  | required       | The store, as for the API; also `S3_ENDPOINT`, `S3_FORCE_PATH_STYLE`. Not needed in `local`.        |
 | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`              | worker  | required       | The sweep identity (`infra/storage/sweep-policy.json`). The upload pair is refused.                 |
+| `S3_DOCUMENT_ACCESS_KEY_ID`, `..._SECRET_ACCESS_KEY`    | worker  | required       | The document jobs' identity (`infra/storage/document-policy.json`), while that module is on.        |
 
 Make a key pair for one installation (keep the private half in the platform's secret store):
 

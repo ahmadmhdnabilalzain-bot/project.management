@@ -1,5 +1,6 @@
 import { observePool } from '../platform/telemetry/metrics/db-pool-metrics.js';
 import type { WorkerConfig } from '../config/process-config.js';
+import type { DeferredDocumentJobs } from '../platform/documents/jobs/deferred-document-jobs.js';
 import { createPool } from '../platform/database/create-pool.js';
 import { Database } from '../platform/database/database.js';
 import { systemClock } from '../platform/events/clock.js';
@@ -54,12 +55,15 @@ export async function startWorkerProcess(
     companion = { isAlive: () => true, checks: {} },
     jobDefinitions = REGISTERED_JOBS,
     database: deferred,
+    documents,
   }: {
     /** The relay of `--with-relay`, whose health this process's routes report too. */
     readonly companion?: HealthProbes;
     readonly jobDefinitions?: readonly JobDefinition[];
     /** Receives this process's database, for consumers built before it existed. */
     readonly database?: { bind(database: Database): void };
+    /** Receives the document jobs' storage, when this process has an identity for it. */
+    readonly documents?: DeferredDocumentJobs;
   } = {},
 ): Promise<RunningWorker> {
   assertNoWorkForDisabledModules(consumers, config.moduleSwitches);
@@ -73,6 +77,9 @@ export async function startWorkerProcess(
   observePool(pool, 'worker');
   const database = new Database(pool, config.database.statementTimeoutMs, { logger });
   deferred?.bind(database);
+  if (config.documentStorage !== null) {
+    documents?.bind(new S3ObjectStorage(config.documentStorage), config.maxUploadBytes);
+  }
   // BullMQ workers block on Valkey and require unlimited retries; probes use their own connection.
   const queues = connectValkey(config.valkeyUrl, { maxRetriesPerRequest: null }, logger);
   const probe = connectValkey(config.valkeyUrl, { maxRetriesPerRequest: 1 }, logger);

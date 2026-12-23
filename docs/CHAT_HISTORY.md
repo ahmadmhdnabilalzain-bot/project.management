@@ -253,6 +253,27 @@ This page and the detailed handover are the answer.
   twice, so the leader has them made itself.
 - A rule is proposed for when the roles of a guest company end.
 
+**21:43 to 23:50, the leader** (the owner sleeps and has not written)
+
+- Three updates of the handover are missing, from 22:13 to 23:13. The leader's machine was restarted
+  twice, and two messages to a worker waited for an approval click until the next event. The leader
+  no longer sends such messages while the owner sleeps; the work is written down and done here.
+- On main since: the staff document lists for people who really sign in, the form templates, the job
+  that makes copies of uploaded drawings, and an audit record when a suspended company opens one.
+- Told the owner that a missed approval deadline goes unnoticed until the timers job runs. It is
+  built and waits for its review.
+- Sending a drawing for review, and the review itself, are built with a test that plays the story
+  from draft to "sent back with a comment". A second review runs.
+- The screens for it exist as a draft. The leader asked for file upload and the comment.
+- Under review: accepting an invitation by signing in, the first part of the subcontract tenders,
+  fifteen demo contracts and three site checklists.
+- Sent back after review: attendance events (with two main contractors, one of them could receive
+  the other's events) and the plan from programme dates (too slow on a large project). Neither is on
+  main.
+- Decided: the plan of a locked programme never moves when a holiday is added later. HR officer and
+  timekeeper become roles of a company, not of one project.
+- An installation now needs one more storage login, and one more database login once the timers run.
+
 ## Arabic wording that needs a native reader
 
 - "Superseded": the drafts say ملغاة and "ملغى بإصدار أحدث"; the proposal is مُستبدلة.

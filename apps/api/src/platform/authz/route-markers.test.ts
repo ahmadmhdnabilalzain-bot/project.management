@@ -1,13 +1,15 @@
 import { SetMetadata } from '@nestjs/common';
-import { IS_PUBLIC_KEY } from './public.decorator.js';
 import 'reflect-metadata';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { AuthorisedInService } from './authorised-in-service.decorator.js';
 import { CompanyRoute } from './company-route.decorator.js';
 import { Public } from './public.decorator.js';
+import { RequireOwnData } from './require-own-data.decorator.js';
 import { RequireReference } from './require-reference.decorator.js';
 import { RequirePermission, TakesACopy } from './require-permission.decorator.js';
-import { conflictingRouteMarkers } from './route-markers.js';
+import { conflictingRouteMarkers, ROUTE_MARKERS } from './route-markers.js';
+import { IS_PUBLIC_KEY, STEP_UP_KEY } from './public-or-step-up.js';
 
 class Routes {
   @AuthorisedInService()
@@ -59,6 +61,37 @@ class ClassLevel {
   }
 }
 
+class PublicWithOther {
+  @Public()
+  @RequireReference('document_type:view')
+  reference(): string {
+    return 'reference';
+  }
+
+  @Public()
+  @RequireOwnData('notification:view')
+  ownData(): string {
+    return 'ownData';
+  }
+
+  @Public()
+  @CompanyRoute()
+  company(): string {
+    return 'company';
+  }
+
+  @Public()
+  @TakesACopy()
+  copy(): string {
+    return 'copy';
+  }
+
+  @Public()
+  stepUp(): string {
+    return 'stepUp';
+  }
+}
+
 class PublicWithPermission {
   @Public()
   @RequirePermission('project:view', () => null as never)
@@ -69,6 +102,13 @@ class PublicWithPermission {
 
 const methodOf = (owner: { prototype: object }, name: string): object =>
   Object.getOwnPropertyDescriptor(owner.prototype, name)?.value as object;
+
+// The decorators refuse this pair when they are applied; a hand-written mark gets past them.
+Reflect.defineMetadata(
+  STEP_UP_KEY,
+  { minAcr: 'pm-mfa', maxAgeSeconds: 300 },
+  methodOf(PublicWithOther, 'stepUp'),
+);
 
 const conflictOf = (route: keyof Routes): string | null =>
   conflictingRouteMarkers(
@@ -106,5 +146,34 @@ describe('markers on the class and on public routes', () => {
     expect(conflictingRouteMarkers(methodOf(owner, name), owner)).toBe(
       'A public route also carries a permission.',
     );
+  });
+});
+
+describe('a public route with a marker the guard would never read', () => {
+  it.each([
+    ['reference', 'a reference permission'],
+    ['ownData', 'an own-data permission'],
+    ['company', 'a company marker'],
+    ['copy', 'a takes-a-copy marker'],
+    ['stepUp', 'a step-up'],
+  ])('%s is refused: it also carries %s', (name, other) => {
+    expect(conflictingRouteMarkers(methodOf(PublicWithOther, name), PublicWithOther)).toBe(
+      `A public route also carries ${other}.`,
+    );
+  });
+});
+
+describe('the list of route markers', () => {
+  it('holds every marker key declared beside the guard', () => {
+    const here = new URL('./', import.meta.url);
+    const declared = readdirSync(here)
+      .filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts'))
+      .flatMap((file) => [
+        ...readFileSync(new URL(file, here), 'utf8').matchAll(/export const \w+_KEY = '([^']+)'/g),
+      ])
+      .map((match) => match[1]);
+
+    expect(declared).toContain('authz:public');
+    expect(ROUTE_MARKERS.map(([key]) => key).sort()).toEqual(declared.sort());
   });
 });

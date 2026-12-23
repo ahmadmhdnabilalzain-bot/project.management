@@ -1,5 +1,5 @@
 import { type DynamicModule, Module } from '@nestjs/common';
-import { APP_FILTER } from '@nestjs/core';
+import { APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core';
 import { type AppConfig, ConfigModule } from './config/index.js';
 import { AuthSessionModule } from './modules/auth-session/index.js';
 import { NotificationSourcesModule } from './modules/notification-sources.js';
@@ -10,6 +10,7 @@ import { AuditModule } from './platform/audit/audit.module.js';
 import { CryptoModule } from './platform/crypto/crypto.module.js';
 import { DatabaseModule } from './platform/database/database.module.js';
 import { GrantsModule } from './platform/grants/grants.module.js';
+import { BodyDepthInterceptor } from './platform/http/body-depth.interceptor.js';
 import { ProblemDetailsFilter } from './platform/http/problem-details.filter.js';
 import { LoggingModule } from './platform/logging/logging.module.js';
 import { MoneyGuardModule } from './platform/money-guard/money-guard.module.js';
@@ -42,7 +43,10 @@ export class AppModule {
         // Only when the browser-session settings are configured (ADR-0011).
         ...(config.auth === null ? [] : [AuthSessionModule.register(config.auth)]),
       ],
-      providers: [{ provide: APP_FILTER, useClass: ProblemDetailsFilter }],
+      providers: [
+        { provide: APP_FILTER, useClass: ProblemDetailsFilter },
+        { provide: APP_INTERCEPTOR, useClass: BodyDepthInterceptor },
+      ],
     };
   }
 }
