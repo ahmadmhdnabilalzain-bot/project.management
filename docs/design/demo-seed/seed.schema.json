@@ -3397,7 +3397,16 @@
                 "minItems": 1
               }
             },
-            "required": ["id", "kind", "scope", "record", "title", "title_ar", "members", "messages"],
+            "required": [
+              "id",
+              "kind",
+              "scope",
+              "record",
+              "title",
+              "title_ar",
+              "members",
+              "messages"
+            ],
             "additionalProperties": false
           },
           "minItems": 1
@@ -3483,7 +3492,8 @@
             "required": [
               "id",
               "kind",
-              "name", "name_ar",
+              "name",
+              "name_ar",
               "started_by",
               "membership_rule",
               "members",

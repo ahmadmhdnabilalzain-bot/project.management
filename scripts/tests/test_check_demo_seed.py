@@ -1628,7 +1628,7 @@ class ConsistencyTests(unittest.TestCase):
         self.assert_broken(step("DS-17", 0, record="ncrs:ncr-302"), "STORY-RECORD", "not yet decided")
 
     def test_minutes_are_quoted_only_after_their_meeting(self) -> None:
-        self.assert_broken(lambda d: prov_item(d, CHAT, "channels", "chn-001")["messages"][0].update(sent_day=-3), "MINUTES", "before it was held")
+        self.assert_broken(lambda d: prov_item(d, CHAT, "channels", "chn-001")["messages"][-1].update(body="As agreed in meeting 15, we will."), "MINUTES", "before it was held")
 
 
 class QualityTests(unittest.TestCase):
