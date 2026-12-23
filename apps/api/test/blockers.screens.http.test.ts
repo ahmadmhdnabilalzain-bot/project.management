@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import type { BlockerDetail, BlockerDirectory } from '@pm/contracts';
 import type { Principal } from '@pm/policy';
+import { sql as dsql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AttachmentAccessPolicy } from '../src/modules/attachments/attachment.ports.js';
 import {
@@ -389,11 +390,33 @@ describe('editing an open blocker', () => {
 
     expect(late.statusCode).toBe(409);
     expect((await detailOf(id)).actions).not.toContain('edit');
-    // The database holds the same rule, whatever route is written next.
-    await expect(
-      f.db.adminExec(`update blockers set description = 'x' where id = $1`, [id]),
-    ).rejects.toThrow(/can no longer be edited/);
   });
+
+  // The database holds the same rule, whatever route is written next: asked as `pm_app`, by the
+  // raising company and by the client side, each under its own row security.
+  it.each(['acknowledged', 'cancelled'] as const)(
+    'is refused by the database itself once %s',
+    async (state) => {
+      const id = await raise();
+      asRole(state === 'cancelled' ? main : sub);
+      const moved =
+        state === 'cancelled'
+          ? await step(id, 'cancel', 1, { reason: 'Raised twice' })
+          : await step(id, 'acknowledge', 1);
+      expect(moved.statusCode).toBe(200);
+      const write = (who: Company) =>
+        f.db.database.withScope(
+          { tenantId: TENANT_A, projectId: PROJECT_A1, partyOrgId: who.orgId },
+          (tx) => tx.execute(dsql`update blockers set description = 'x' where id = ${id}`),
+        );
+
+      for (const who of [main, consultant]) {
+        await expect(write(who)).rejects.toMatchObject({
+          cause: { message: expect.stringContaining('can no longer be edited') as string },
+        });
+      }
+    },
+  );
 
   it('refuses a new place outside the places of the caller’s role', async () => {
     const id = await raise();
