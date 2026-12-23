@@ -2,11 +2,17 @@
 
 from __future__ import annotations
 
+from collections import Counter
+
 import building as b
 import loads
 from kit import MEP_DESIGN, MEP_SITE, Head, apartments, box, finish, key, legend, plan, start, symbol
 
 REFS = ("ARC-GA-101  General arrangement", "MEP-EL-004  Floor board schedule")
+
+
+EMERGENCY = ((2400, 9400), (9600, 9400), (19750, 8500), (30000, 9400), (15900, 4400), (23600, 4400))
+EXITS = ((15000, 5900), (24500, 5900), (19750, 8000))
 
 
 def lighting(revision: str):
@@ -33,13 +39,19 @@ def lighting(revision: str):
     v.text((10000, b.CORRIDOR[0] + 1200), "CIRCUIT L1, ON OCCUPANCY SENSORS", 1.8, "MC")
     for x, y in ((15900, 3000), (23600, 3000), (19750, 6200), (16200, 15100), (19700, 15100), (22600, 15100), (19750, 11000)):
         symbol(v, "LAMP", (x, y), "E-LITE")
+    for x, y in EMERGENCY:
+        symbol(v, "LAMP-EM", (x, y), "E-LITE")
+    for x, y in EXITS:
+        symbol(v, "EXIT", (x, y), "E-LITE")
+    drawn = Counter(e.dxf.name for e in v.space.query("INSERT"))
+    bathrooms = len(list(apartments()))
     c = sheet.paper
     c.table((30, 190), (20, 120, 26, 30), [
         ("REF", "LUMINAIRE", "LOAD", "PER FLOOR"),
-        ("L1", "Recessed LED downlight 12 W, 3000 K, IP20", "12 W", "62"),
-        ("L2", "Recessed LED downlight 12 W, IP44, bathrooms", "12 W", "8"),
-        ("EM", "Self-test emergency downlight, 3 h", "5 W", "6"),
-        ("EX", "Maintained exit sign", "3 W", "3"),
+        ("L1", "Recessed LED downlight 12 W, 3000 K, IP20", "12 W", str(drawn["LAMP"] - bathrooms)),
+        ("L2", "Recessed LED downlight 12 W, IP44, bathrooms", "12 W", str(bathrooms)),
+        ("EM", "Self-test emergency downlight, 3 h", "5 W", str(drawn["LAMP-EM"])),
+        ("EX", "Maintained exit sign", "3 W", str(drawn["EXIT"])),
     ], row_h=7, size=2.1, title="LUMINAIRE SCHEDULE")
     c.table((250, 190), (90, 40, 40), [
         ("AREA", "LUX, MAINTAINED", "CONTROL"),
@@ -49,7 +61,7 @@ def lighting(revision: str):
         ("Corridor and lobby", "100", "Sensor"),
         ("Stairs", "150", "Sensor, 20 % standby"),
     ], row_h=7, size=2.1, title="DESIGN LEVELS")
-    legend(c, 450, 195, ((key("LAMP", "E-LITE"), "Luminaire"), (key("SWITCH", "E-CONT"), "Switch"), (key("BOARD", "E-CONT"), "Apartment distribution board"), ("E-ELV-CABL", "Switched circuit, 3 x 1.5 mm2")))
+    legend(c, 450, 195, ((key("LAMP", "E-LITE"), "Luminaire L1 or L2"), (key("LAMP-EM", "E-LITE"), "Emergency EM"), (key("EXIT", "E-LITE"), "Exit sign EX"), (key("SWITCH", "E-CONT"), "Switch"), (key("BOARD", "E-CONT"), "Apartment distribution board"), ("E-ELV-CABL", "Switched circuit, 3 x 1.5 mm2")))
     head = Head("MEP-EL-101", ("LIGHTING LAYOUT", "TYPICAL FLOOR, L2 TO L10"), MEP_DESIGN, "MEP", "1:75", "06 MAY 2026", (
         "Switches at 1200 mm above FFL, on the latch side of doors.",
         "Lighting circuits 1.5 mm2 copper, 10 A protection.",

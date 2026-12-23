@@ -45,7 +45,7 @@ def build(revision: str) -> tuple[Sheet, Info]:
         title=("GENERAL ARRANGEMENT", "TYPICAL FLOOR, L2 TO L9"),
         originator="ALDER AND FINCH ARCHITECTS",
         discipline="ARCHITECTURE",
-        scale="1:75 / 1:50",
+        scale="1:75 / 1:50 / 1:300",
         date="24 OCT 2026",
         status="ISSUED FOR CONSTRUCTION",
         revisions=(

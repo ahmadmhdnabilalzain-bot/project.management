@@ -2,8 +2,14 @@
 
 from __future__ import annotations
 
+from collections import Counter
+
 import building as b
-from kit import ELV, FIRE, TYPICAL, Head, apartments, box, finish, floor_lines, key, legend, plan, start, symbol
+from kit import ELV, FIRE, LEVELS, TYPICAL, Head, apartments, box, finish, floor_lines, key, legend, plan, start, symbol
+
+
+# smoke, heat, call points and sounders where the plan of the typical floor does not apply
+LOWER_FLOORS = {"B1": (6, 24, 4, 6), "GF": (22, 2, 6, 6), "L1": (8, 20, 4, 6)}
 
 
 def data_access(revision: str):
@@ -28,10 +34,10 @@ def data_access(revision: str):
     v.leader((14000, 9150), (11000, 11200), ["ELV TRAY 150 x 50, SEE MEP-EL-103"], 1.9, "left")
     c = sheet.paper
     c.text((30, 212), "BACKBONE RISER", 2.8, bold=True)
-    ys = floor_lines(c, 35, 250, 30, 15, tuple(l for l in (("GF", 0.0), ("L2", 7.2), ("L3", 10.8), ("L4", 14.4), ("L5", 18.0), ("L6", 21.6), ("L7", 25.2), ("L8", 28.8), ("L9", 32.4), ("L10", 36.0))), size=1.9)
-    box(c, 90, 36, 44, 10, "MAIN DISTRIBUTOR", "telecom room, GF", size=1.7)
-    c.line((112, 36), (170, 36), "E-ELV-CABL")
-    c.line((170, 36), (170, ys["L10"] + 7), "E-ELV-CABL")
+    ys = floor_lines(c, 35, 250, 30, 13.6, LEVELS[:-1], size=1.9)
+    box(c, 90, ys["GF"] + 2, 44, 10, "MAIN DISTRIBUTOR", "telecom room, GF", size=1.7)
+    c.line((112, ys["GF"] + 7), (170, ys["GF"] + 7), "E-ELV-CABL")
+    c.line((170, ys["B1"] + 7), (170, ys["L10"] + 7), "E-ELV-CABL")
     for name in TYPICAL:
         y = ys[name] + 7
         box(c, 200, y, 34, 8, f"FDP-{name}", size=1.8)
@@ -76,19 +82,22 @@ def fire_alarm(revision: str):
     v.text((24400, 17175), "FA", 1.8, "MC", bold=True)
     c = sheet.paper
     c.text((30, 212), "LOOP RISER", 2.8, bold=True)
-    floors = (("GF", 0.0), ("L2", 7.2), ("L3", 10.8), ("L4", 14.4), ("L5", 18.0), ("L6", 21.6), ("L7", 25.2), ("L8", 28.8), ("L9", 32.4), ("L10", 36.0))
-    ys = floor_lines(c, 35, 260, 30, 15, floors, size=1.9)
-    box(c, 90, 36, 44, 10, "FIRE ALARM PANEL", "guard room, GF", size=1.7)
+    ys = floor_lines(c, 35, 260, 30, 13.6, LEVELS[:-1], size=1.9)
+    box(c, 90, ys["GF"] + 2, 44, 10, "FIRE ALARM PANEL", "guard room, GF", size=1.7)
+    panel = ys["GF"] + 7
     for x in (130, 250):
-        c.line((x, 36), (x, ys["L10"] + 7), "E-ELV-CABL")
-    c.line((112, 36), (130, 36), "E-ELV-CABL")
-    for index, (name, _) in enumerate(floors[1:]):
+        c.line((x, ys["B1"] + 7), (x, ys["L10"] + 7), "E-ELV-CABL")
+    c.line((112, panel), (130, panel), "E-ELV-CABL")
+    drawn = Counter(e.dxf.name for e in v.space.query("INSERT"))
+    blocks = ("SMOKE", "HEAT", "CALL-POINT", "SOUNDER")
+    for name, _ in LEVELS[:-1]:
         y = ys[name] + 7
         c.line((130, y), (250, y), "E-ELV-CABL")
-        for i, (block, label) in enumerate((("SMOKE", "37"), ("HEAT", "8"), ("CALL-POINT", "4"), ("SOUNDER", "3"))):
+        counts = [drawn[block] for block in blocks] if name in TYPICAL else LOWER_FLOORS[name]
+        for i, (block, count) in enumerate(zip(blocks, counts)):
             x = 150 + i * 26
             key(block, "E-ELV-DEVC")(c, (x, y))
-            c.text((x + 4.5, y + 2.5), label, 1.7)
+            c.text((x + 4.5, y + 2.5), str(count), 1.7)
     c.table((290, 195), (62, 40, 40, 40), [
         ("CAUSE", "SOUNDERS", "DOORS AND LIFTS", "FANS"),
         ("Detector in an apartment", "That apartment", "No action", "No action"),

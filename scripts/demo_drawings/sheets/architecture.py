@@ -29,10 +29,9 @@ def elevation(revision: str):
         v.line((0, z), (b.WIDTH, z), "A-DETL-THIN")
     for _, z in FLOORS:
         for x0 in b.BAYS:
-            for x, width, split, tag in ((x0 + 700, 2400, 1200, "FT-A"), (x0 + 4500, 1800, 900, "FT-B")):
-                v.rect(x, z + 250, x + width, z + 3000, "A-GLAZ")
-                v.line((x + split, z + 250), (x + split, z + 3000), "A-GLAZ", 13)
-                v.line((x, z + 900), (x + width, z + 900), "A-GLAZ", 13)
+            for x, width, split, head in ((x0 + 700, 2400, 1200, 3000), (x0 + 4500, 1800, 900, 2400)):
+                v.rect(x, z + 900, x + width, z + head, "A-GLAZ")
+                v.line((x + split, z + 900), (x + split, z + head), "A-GLAZ", 13)
         for x in (15200, 22800):
             v.rect(x, z + 250, x + 1500, z + 3000, "A-GLAZ")
     for x in (14400, 17300, 22200, 25100):
@@ -216,10 +215,11 @@ DOORS = (
     ("D10", 1000, 2100, "Apartment entrance", "Solid timber, veneered", "FD60S", "Lever, lock, closer, viewer", 8),
     ("D11", 900, 2100, "Bedroom", "Hollow core, laminate", "-", "Lever and latch", 8),
     ("D12", 800, 2100, "Bathroom", "Moisture resistant core", "-", "Lever, privacy lock", 8),
-    ("D20", 1100, 2100, "Stair", "Steel, vision panel", "FD120S", "Panic latch, closer", 2),
+    ("D20", 1100, 2100, "Stair", "Steel, vision panel", "FD90S", "Panic latch, closer", 2),
     ("D1 D2", 900, 2100, "Male and female WC", "Solid core, laminate", "-", "Push plate, closer", 2),
     ("D3", 1000, 2100, "Accessible WC, sliding", "Solid core, laminate", "-", "Large pull, privacy bolt", 1),
     ("D4", 750, 2100, "Cleaner", "Solid core", "-", "Lock", 1),
+    ("D5", 600, 1950, "WC cubicles", "HPL panel", "-", "Indicator bolt", 5),
 )
 
 
@@ -242,12 +242,12 @@ def doors_windows(revision: str):
         v.line((x - 200, 0), (x + width + 200, 0), "A-WALL", 70)
         v.dims([x, x + width], -200, "x", 0)
         v.text((x + width / 2, -550), mark, 2.8, "MC", bold=True)
-        x += width + 900
+        x += width + 700
     v.dims([0, 2100], -350, "y", 0)
     sheet.paper.title((40, 390), 1, "DOOR ELEVATIONS", "1:25", 110)
     w = sheet.view(50, (25, 240, 330, 130), (5200, 1400))
     x = 0
-    for mark, width, height, split in (("FT-A", 2400, 2750, 1200), ("FT-B", 1800, 2750, 900), ("FT-C", 1500, 2750, 0)):
+    for mark, width, height, split in (("FT-A", 2400, 3600, 1200), ("FT-B", 1800, 3600, 900), ("FT-C", 1500, 3600, 0)):
         w.rect(x, 0, x + width, height, "A-GLAZ", 50)
         w.rect(x + 60, 60, x + width - 60, height - 60, "A-GLAZ", 13)
         if split:
@@ -263,12 +263,12 @@ def doors_windows(revision: str):
         rows.append((mark, str(width), str(height), use, leaf, rating, iron, str(count), str(count * 9)))
         total += count
     rows.append(("TOTAL", "", "", "", "", "", "", str(total), str(total * 9)))
-    c.table((30, 185), (18, 16, 16, 46, 50, 18, 56, 24, 18), rows, row_h=7, size=2.1, title="DOOR SCHEDULE - TYPICAL FLOOR")
+    c.table((30, 188), (18, 16, 16, 46, 50, 18, 56, 24, 18), rows, row_h=7, size=2.1, title="DOOR SCHEDULE - TYPICAL FLOOR")
     c.table((410, 355), (16, 20, 20, 70, 24, 18), [
         ("MARK", "WIDTH", "HEIGHT", "GLASS AND FRAME", "PER FLOOR", "L2-L10"),
-        ("FT-A", "2400", "2750", "6 + 16 argon + 6, top hung vent", "8", "72"),
-        ("FT-B", "1800", "2750", "6 + 16 argon + 6, fixed", "8", "72"),
-        ("FT-C", "1500", "2750", "Obscured, fixed", "2", "18"),
+        ("FT-A", "2400", "3600", "6 + 16 argon + 6, top hung vent, vision 2100", "8", "72"),
+        ("FT-B", "1800", "3600", "6 + 16 argon + 6, fixed, vision 1500", "8", "72"),
+        ("FT-C", "1500", "3600", "Obscured, fixed", "2", "18"),
     ], row_h=7, size=2.1, title="WINDOW SCHEDULE")
     legend(c, 460, 290, (("A-DOOR", "Door leaf"), ("A-DOOR-SWING", "Hinge side (point of the V)"), ("A-GLAZ", "Glazing")))
     head = Head("ARC-SC-601", ("DOOR AND WINDOW", "SCHEDULE"), CONSULTANT, "ARCHITECTURE", "1:25 / 1:50", "22 JUN 2026", (
@@ -344,5 +344,5 @@ def lift_shaft(revision: str):
         "Confirm every dimension with the approved lift supplier.",
         "Nothing but lift services inside the shaft.",
         "Civil defence inspection before handover.",
-    ), ("STR-CW-401  Core wall",))
+    ), ("STR-CW-401  Core wall",), area=((17350, 200, 19650, 2800), (19850, 200, 22150, 2800)))
     return finish(sheet, head, revision)
