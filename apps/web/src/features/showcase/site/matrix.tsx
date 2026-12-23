@@ -15,7 +15,7 @@ export function Matrix({ site }: { readonly site: Site }) {
         tabIndex={0}
         role="region"
         aria-label={t('progress.matrix')}
-        className="overflow-x-auto rounded-card border border-card-line bg-surface shadow-elev-1"
+        className="relative overflow-x-auto rounded-card border border-card-line bg-surface shadow-elev-1"
       >
         <table className="w-full min-w-3xl border-collapse text-sm">
           <thead>

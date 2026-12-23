@@ -128,7 +128,8 @@
     "noDelay": "لا يوجد",
     "status_submitted": "مقدم، بانتظار المراجعة",
     "status_approved": "معتمد",
-    "status_returned": "معاد للتصحيح"
+    "status_returned": "معاد للتصحيح",
+    "separator": "، "
   },
   "report": {
     "title": "التقرير اليومي {{number}}",
@@ -209,7 +210,8 @@
     "rain": "مطر",
     "fog": "ضباب",
     "thunderstorm": "عاصفة رعدية",
-    "fair": "صافٍ"
+    "fair": "صافٍ",
+    "dailyHigh": "العظمى"
   },
   "package": {
     "wp-substructure": "الأساسات والخوازيق",

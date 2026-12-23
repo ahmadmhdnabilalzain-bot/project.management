@@ -51,7 +51,7 @@ export const WeatherPage = sitePage(() => {
             series={[
               {
                 id: 'temperature',
-                label: t('weather.maxTemp'),
+                label: t('weather.dailyHigh'),
                 points: days.map((d) => ({ x: site.isoDay(d.day), y: d.temperature })),
               },
             ]}
@@ -97,7 +97,9 @@ export const WeatherPage = sitePage(() => {
           {
             key: 'events',
             header: t('weather.events'),
-            cell: (d) => d.events.map((e) => t(`weather.${e}`)).join(', ') || t('weather.fair'),
+            cell: (d) =>
+              d.events.map((e) => t(`weather.${e}`)).join(t('reports.separator')) ||
+              t('weather.fair'),
           },
           {
             key: 'effect',
