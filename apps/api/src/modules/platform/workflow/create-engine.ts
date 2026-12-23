@@ -11,7 +11,7 @@ import { WorkflowEngineService } from './workflow-engine.service.js';
 /** What differs between the processes; the rest of the engine is the same everywhere. */
 export type WorkflowEngineDependencies = Pick<
   WorkflowEngineOptions,
-  'modules' | 'resolver' | 'audit' | 'signatures' | 'logger' | 'moneyGuard'
+  'modules' | 'resolver' | 'audit' | 'signatures' | 'logger' | 'moneyGuard' | 'deemedWithheldBefore'
 > & { readonly calendars: CalendarService };
 
 export function createWorkflowEngine({

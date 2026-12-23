@@ -25,6 +25,8 @@ export type TimerResources =
       readonly pool: pg.Pool;
       /** The same record modules as the API's, so a timer can call their hooks. */
       readonly registry: WorkflowRegistry;
+      /** `WORKFLOW_DEEMED_WITHHOLD_BEFORE`, when a restore set it. */
+      readonly deemedWithheldBefore?: Date;
     }
   | { readonly unavailable: string };
 
@@ -34,7 +36,8 @@ export interface JobResources {
   /** `null` when no object storage is configured (only possible in the `local` profile). */
   readonly storage: ObjectStorage | null;
   readonly orphanSweep: SweepMode;
-  readonly timers: TimerResources;
+  /** The `pm_timer` login: only for a job that declares `usesTimerLogin`. */
+  readonly timers?: TimerResources;
   readonly logger: EventLogger;
 }
 
@@ -68,6 +71,8 @@ export interface JobSpec {
   readonly module: ProductModuleId;
   readonly everyMs: number;
   readonly timeLimitMs: number;
+  /** The timer job alone. */
+  readonly usesTimerLogin?: true;
   readonly create: (resources: JobResources) => JobPlan;
 }
 

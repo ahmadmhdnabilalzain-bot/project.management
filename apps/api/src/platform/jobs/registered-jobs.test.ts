@@ -67,6 +67,12 @@ describe('recurring jobs', () => {
     expect(REGISTERED_JOBS.filter((job) => !declared.includes(job))).toEqual([]);
   });
 
+  it('gives the pm_timer login to the timer job alone', () => {
+    expect(REGISTERED_JOBS.filter((job) => job.usesTimerLogin).map((job) => job.name)).toEqual([
+      'workflow.timer-sweep',
+    ]);
+  });
+
   it('declares jobs only in *.job.ts files, where the rule above looks', () => {
     const elsewhere = sources.filter(
       (file) =>

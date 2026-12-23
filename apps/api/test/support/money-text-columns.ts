@@ -171,6 +171,7 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   },
   'grt_workflow_timer.kind': { notFreeText: 'One of a closed list, written by the engine.' },
   'grt_workflow_timer.record_type': { notFreeText: 'A record type a module registered in code.' },
+  'workflow_timer.record_type': { notFreeText: 'Copied from the instance by the database.' },
   'grt_workflow_timer.status': { notFreeText: 'One of a closed list, written by the engine.' },
   'workflow_timer_attempt.last_error_code': {
     notFreeText: 'One of a closed list, written by the engine.',

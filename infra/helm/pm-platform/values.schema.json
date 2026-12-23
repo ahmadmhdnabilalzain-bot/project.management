@@ -151,6 +151,10 @@
         "orphanSweep": { "type": "string", "enum": ["delete", "dry-run", "off"] },
         "documentJobs": { "type": "boolean" },
         "workflowTimers": { "type": "boolean" },
+        "deemedWithholdBefore": {
+          "type": "string",
+          "pattern": "^$|^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2}([.][0-9]+)?)?(Z|[+-][0-9]{2}:[0-9]{2})$"
+        },
         "tmpSizeLimit": { "type": "string", "pattern": "^[0-9]+(Mi|Gi)$" },
         "resources": { "$ref": "#/$defs/resources" },
         "topologySpreadConstraints": { "type": "array", "items": { "type": "object" } },

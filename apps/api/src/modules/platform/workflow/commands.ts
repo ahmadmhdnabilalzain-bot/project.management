@@ -1,6 +1,7 @@
 import type { MoneyGuard } from '../../../platform/money-guard/money-guard.service.js';
 import type { HookLogger } from './record-hooks.js';
 import type { WorkflowDecisionOutcome } from '@pm/contracts';
+import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { Clock } from '../../../platform/events/clock.js';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import type { Outbox } from '../../../platform/events/outbox.js';
@@ -97,5 +98,12 @@ export interface WorkflowEngineOptions {
   readonly outbox: Outbox;
   readonly audit: AuditWriter;
   readonly clock?: Clock;
+  /**
+   * The time a timer is judged and fired at: the database's, as the tick's queue uses, unless a
+   * test steps through time.
+   */
+  readonly timerTime?: (tx: TenantTransaction) => Promise<Date>;
+  /** No deemed outcome that fell due before this is granted: the go-live of a restored database. */
+  readonly deemedWithheldBefore?: Date | undefined;
   readonly newId?: () => string;
 }
