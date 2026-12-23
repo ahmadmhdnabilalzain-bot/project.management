@@ -4,10 +4,14 @@ import { Inject } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { type AppConfig, APP_CONFIG } from '../../config/index.js';
 import { AttendanceEventController } from '../attendance-events/attendance-event.controller.js';
+import { AttendanceEntryService } from '../attendance-events/attendance-entry.service.js';
+import { setEventDatabase } from '../attendance-events/attendance-event.resource.js';
 import { HeadcountController } from '../attendance-headcount/headcount.controller.js';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { SECRET_SEALER, type SecretSealer } from '../../platform/crypto/secret-sealer.js';
 import { Database } from '../../platform/database/database.js';
+import { RecordGrantService } from '../../platform/grants/record-grant.service.js';
+import { IdempotencyModule } from '../../platform/idempotency/idempotency.module.js';
 import { type Clock, systemClock } from '../../platform/events/clock.js';
 import { AttendanceDeviceController } from './attendance-device.controller.js';
 import {
@@ -36,6 +40,7 @@ const PRE_AUTH_REQUESTS_PER_MINUTE = 600;
  * Valkey-backed platform limiter.
  */
 @Module({
+  imports: [IdempotencyModule],
   // Headcount and events live in their own directories: neither is the devices' data.
   controllers: [
     AttendanceDeviceController,
@@ -44,6 +49,15 @@ const PRE_AUTH_REQUESTS_PER_MINUTE = 600;
     HeadcountController,
   ],
   providers: [
+    {
+      provide: AttendanceEntryService,
+      inject: [Database, AuditWriter],
+      useFactory: (database: Database, audit: AuditWriter): AttendanceEntryService => {
+        // The co-signing route's resolver reads the event it targets.
+        setEventDatabase(database);
+        return new AttendanceEntryService(database, new RecordGrantService(audit), audit);
+      },
+    },
     { provide: CLOCK, useValue: systemClock },
     attendanceSecretSealer,
     {

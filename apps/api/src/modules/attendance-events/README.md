@@ -1,8 +1,9 @@
 # Attendance events (M10-2a)
 
-One arrival or departure per inbox row, made by `pm_grants.record_attendance_event()` in the
-ingest transaction. No running role inserts, changes or deletes an event. Design:
-`docs/design/06-site-attendance.md` section 2.5 and `docs/design/named-people-privacy.md`.
+One arrival or departure. A device's is made from its inbox row by
+`pm_grants.record_attendance_event()` in the ingest transaction; one typed by hand has no device
+and is inserted by the holder of the worker. No running role changes or deletes an event. Design:
+`docs/design/06-site-attendance.md` sections 2.5 and 6, and `docs/design/named-people-privacy.md`.
 
 ## Who reads an event
 
@@ -30,6 +31,29 @@ and stops at the page.
 `GET /v1/projects/{projectId}/attendance/events` needs `attendance_event:view`, which only
 contractor-side roles hold, and row security then limits the rows.
 
+A company reads only its own attendance grants (`grant_own_attendance`): a grant names the
+company and, through the record id, the time of the swipe.
+
+## Entries typed by hand
+
+| Route                             | Permission                 | What it does                                        |
+| --------------------------------- | -------------------------- | --------------------------------------------------- |
+| `POST .../attendance/events`      | `attendance_event:create`  | The holder types an entry; it waits (`unverified`) |
+| `POST .../events/{id}/cosign`     | `attendance_event:approve` | A second person confirms or refuses it, once        |
+| `GET .../attendance/review-queue` | `attendance_review:view`   | The holder's waiting entries, oldest first          |
+
+- Reasons are closed lists (`vocabulary.ts`). `WRONG_RECORD` names the event it corrects, which
+  stays as it was. Whatever counts presence must skip an event once its correction is confirmed.
+- `effectiveState` is what counts: the stored `verification`, overridden by the decision.
+- Both writes need an `Idempotency-Key`; the stored answer holds no name.
+
+Not built yet:
+
+- Decisions on unverified events of a device, a swipe keyed by hand on a device included: who
+  keyed it is not recorded, so they stay unverified.
+- "Nobody co-signs an entry about themselves": nothing links a user to a worker.
+- Escalation and notifications of entries that wait.
+
 ## Troubleshooting
 
 | Symptom                                    | Cause and check                                                                                                                                                                                                                                                          |
@@ -44,4 +68,6 @@ contractor-side roles hold, and row security then limits the rows.
 | Ingest or a grant fails with `GR018`       | A developer or consultant was about to be granted an event of another company's person (`guard_named_person_grant`).                                                                                                                                                     |
 | A grant on an event fails with `GR004`     | The event does not exist, or it has no originator and takes no grant.                                                                                                                                                                                                    |
 | Removing a company is refused (`GR015`)    | It alone is responsible for some events (0035). There is no hand-over yet: suspend the company instead.                                                                                                                                                                  |
+| Typing answers `REFERENCE_INVALID`         | The company does not hold the worker, or no assignment covers that day; or the corrected event is not of this worker; or the file is not one the typist uploaded.                                                         |
+| Co-signing answers `FORBIDDEN`             | The caller typed the entry, lacks `attendance_event:approve`, or the event came from a device.                                                                                                                           |
 | A stored inbox row has no event            | It was stored before M10-2a. There is no backfill.                                                                                                                                                                                                                       |

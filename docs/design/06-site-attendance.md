@@ -148,9 +148,13 @@ and [named-people-privacy.md](named-people-privacy.md) section 3 win:
 - The event id starts with the device time (UUIDv7 layout), so the list walks the reader's own
   grants newest first.
 - The reference is the platform worker id. The vendor map is M10-4a.
+- M10-2a slice B: an entry typed by hand is an `attendance_event` with no device, inserted by
+  the holder of the worker. Its co-signing is `attendance_event_decision`, a part of the event
+  with no grants of its own, one per event. The queue holds hand entries only; decisions on a
+  device's unverified events are not built.
 - Not yet built: `ref`, `source`, `verification_hint`, `debounced`, `VELOCITY_FLAG`,
   `TIME_AFTER_SEND`, signatures, `confidence`, `batch_id`, `import_id`, `cosigned_by`, the
-  per-event audit line and the headcount refresh.
+  per-event audit line of a device's event and the headcount refresh.
 
 | Column | Notes |
 | --- | --- |
