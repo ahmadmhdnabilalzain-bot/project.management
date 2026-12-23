@@ -131,6 +131,19 @@ export class PersonDataKeys {
     if (current === null) {
       return { keyId: (await this.createCurrent(tx, tenantId, subject)).keyId };
     }
+    return { keyId: (await this.replaceCurrent(tx, tenantId, subject, current)).keyId };
+  }
+
+  /**
+   * Retires `current` for a new version. `made` is false when another transaction retired it first:
+   * the key id is then the one that transaction left current.
+   */
+  protected async replaceCurrent(
+    tx: TenantTransaction,
+    tenantId: string,
+    subject: string,
+    current: StoredDataKey,
+  ): Promise<{ readonly keyId: string; readonly made: boolean }> {
     if (current.wrapped === null) {
       throw destroyed(current.keyId);
     }
@@ -150,7 +163,7 @@ export class PersonDataKeys {
       if (winner.wrapped === null) {
         throw destroyed(winner.keyId);
       }
-      return { keyId: winner.keyId };
+      return { keyId: winner.keyId, made: false };
     }
     const created = await this.insertCurrent(tx, next);
     this.logger.info(
@@ -162,7 +175,7 @@ export class PersonDataKeys {
       },
       'Person data key rotated',
     );
-    return { keyId: created.keyId };
+    return { keyId: created.keyId, made: true };
   }
 
   /**
