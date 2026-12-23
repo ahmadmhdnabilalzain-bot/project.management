@@ -607,6 +607,33 @@ half an hour after the first.
 - Still owed to the owner: the exact price of the online demo, the converter options, and word when
   the story works from start to finish.
 
+**10:15 to 10:32, the leader** (three reports and one question, not answered yet)
+
+- Asked the owner: may the leader create the demo at Render and Neon once it is ready, spend up to
+  25 USD in total, and delete it after the showing? The figure was about 17 USD for three days and
+  about 163 USD if it were forgotten for a month. Nothing is created before a clear yes.
+- The owner was told: the first story passed from start to finish on the test server of GitHub, but
+  the stamp is not on the returned drawing yet, the signing screen has corrections open, and the
+  lists of the demo would still open empty.
+- Reviews: staff and company documents passed their security review. The bell, the marking tools and
+  the regulation library went back with lists. The example drawings and the picker of work packages
+  passed and joined #400.
+- #400 failed one check: a test of the audit anchors used a setting that the virus scanner had
+  removed. Corrected, and the whole check ran on the machine of the leader.
+- Promised: the demo goes online as soon as the pieces are in, early enough to rehearse.
+
+**10:32 to 10:48, the owner and the leader** (L-079)
+
+- The owner asked whether both Neon and Supabase are needed. Answer: no, one database, and Supabase
+  is not part of the plan.
+- The owner asked why the demo should be deleted, since more clients may follow, and prefers Render
+  alone if that is enough. Answer: it stays, paused between meetings. The leader checks whether the
+  database of Render allows our separate roles.
+- Decided by the leader: marks of a review reach the submitter only when the review has ended, and
+  the next reviewer when their turn comes; the person who decides is shown exactly what goes out.
+- The plan for CAD files is in: DXF and, if it holds up, DWG are converted with free tools; Revit files
+  are exported by the engineer; the paid licence for DWG would be 7,500 USD in the first year.
+
 ## Arabic wording that needs a native reader
 
 - "Superseded": the drafts say ملغاة and "ملغى بإصدار أحدث"; the proposal is مُستبدلة.

@@ -226,7 +226,8 @@
     },
     "formError": {
       "titleNeeded": "Give a title in English or Arabic.",
-      "invalid": "This value is not accepted."
+      "invalid": "This value is not accepted.",
+      "packageGone": "This work package can no longer be chosen. Choose another."
     },
     "files": {
       "role": "What the file is",
@@ -273,7 +274,12 @@
         "deleted": "Deleted"
       },
       "chooseFile": "Choose a file",
-      "noFileChosen": "No file chosen"
+      "noFileChosen": "No file chosen",
+      "copy": {
+        "pending": "Being prepared for review",
+        "ready": "Ready",
+        "refused": "Cannot be prepared for review"
+      }
     },
     "comments": "Comments from the review",
     "since": "since {{date}}",
@@ -296,11 +302,9 @@
     },
     "workPackage": {
       "none": "No work package",
-      "whole": "The whole package",
-      "partOf": "Part of {{name}}",
       "current": "The one already chosen",
       "loadFailed": "The work packages could not be loaded",
-      "refused": "Your role cannot list the work packages. A project manager or site engineer of your company can choose one on this draft."
+      "loading": "Loading work packages…"
     },
     "missing": {
       "file": "File: {{role}}",
@@ -328,6 +332,68 @@
     "refused": "The request was refused, so nothing changed.",
     "overtaken": "The record has changed since you opened this. Close it and look at the record again.",
     "unconfirmed": "We could not confirm it",
-    "unconfirmedBody": "The answer did not reach us, so it may or may not have been done. Check the record before you try again."
+    "unconfirmedBody": "The answer did not reach us, so it may or may not have been done. Check the record before you try again.",
+    "sign": {
+      "review": "Review and sign",
+      "title": "Sign your decision",
+      "what": "What you are signing",
+      "back": "Back",
+      "confirm": "Sign and record",
+      "again": "Show it again",
+      "mark": "Your mark",
+      "typed": "Type your name",
+      "drawn": "Draw it",
+      "name": "Your name",
+      "pad": "Signature drawing area",
+      "clear": "Clear drawing",
+      "markNote": "Your signature is proved by the sealed record of what you signed, not by this mark.",
+      "markNeeded": "Type your name, or draw your mark.",
+      "unnamedFile": "A file without a name",
+      "kept": "Your decision is kept. Continue to review and sign.",
+      "notSigned": "Nothing was signed",
+      "refusal": {
+        "expired": "This took too long, or you signed in again meanwhile. Show it again, check it, and sign.",
+        "signInAgain": "To sign, we need to confirm it’s you. Press Sign and record again to sign in.",
+        "decided": "This step was already decided. Go back to see the answer.",
+        "changed": "The record changed while you were signing. Go back, read it again, then sign.",
+        "tooMany": "Too many signing attempts. Wait a minute, then try again.",
+        "unavailable": "Signing is not available on this installation right now. Ask your administrator. Your decision is kept.",
+        "copyNotReady": "A file is still being prepared for review. Wait a few minutes, then try again.",
+        "copyRefused": "A file cannot be prepared for review. Ask the sender to replace it with another copy."
+      }
+    },
+    "role": {
+      "resident_engineer": "Resident engineer",
+      "lead_consultant_design_manager": "Lead consultant design manager",
+      "consultant_hse_adviser": "Consultant HSE adviser",
+      "developer_representative": "Developer representative",
+      "project_director": "Project director",
+      "other": "Reviewer"
+    },
+    "signatures": {
+      "title": "Signatures",
+      "noName": "Name not available",
+      "errorTitle": "The signatures could not be loaded",
+      "verdict": {
+        "valid": "Valid",
+        "invalid": "Does not check out",
+        "indeterminate": "Could not be checked",
+        "superseded": "Replaced",
+        "revoked": "Withdrawn"
+      },
+      "checkedAgainst": "Checked against the platform’s records."
+    },
+    "submitWaits": {
+      "pending": "A file is still being prepared for review. Submit works once it is ready.",
+      "refused": "A file cannot be prepared for review. Replace it before you submit."
+    },
+    "review": {
+      "late": "Late",
+      "noneLate": "No review is late",
+      "dueOn": "Review due {{date}}",
+      "today": "Due today",
+      "left_one": "{{count}} day left",
+      "left_other": "{{count}} days left"
+    }
   }
 }

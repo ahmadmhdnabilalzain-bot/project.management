@@ -42,6 +42,7 @@ async function readable(tx: TenantTransaction, projectId: string, ids: readonly 
       state: stateSeen(latest.state, latest.createdAt).mapWith(String),
       titleEn: latest.titleEn,
       titleAr: latest.titleAr,
+      reviewDueOn: latest.reviewDueOn,
       disciplineCode: latest.disciplineCode,
       locationPath: locationNodes.path,
       projectName: projects.name,
@@ -64,8 +65,8 @@ function presentation(row: Readable, projectId: string, locale: 'en' | 'ar'): Re
     projectName: row.projectName,
     title,
     status: row.state,
-    // No review due date yet: it arrives with its own slice.
-    dueDate: null,
+    // While it is in review, the day in the UAE by which it is due. A day, as the contract has it.
+    dueDate: row.state === 'in_review' ? row.reviewDueOn : null,
     deepLink: `/projects/${projectId}/document-control/submittals/${row.id}`,
   };
 }

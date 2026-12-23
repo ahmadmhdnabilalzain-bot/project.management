@@ -3,8 +3,9 @@
  * withdrawn. Real application, real sessions, real routes; only the identity provider, the uploaded
  * bytes and the copy job are stand-ins.
  */
-import { randomUUID } from 'node:crypto';
+import type { SubmittalDetail, SubmittalRevisionDetail } from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { seedWorkPackage } from '../support/work-package.js';
 import { DrawingService } from '../../src/modules/document-control/register/drawing.service.js';
 import { AuditWriter } from '../../src/platform/audit/audit-writer.js';
 import { NumberingService } from '../../src/platform/numbering/numbering.service.js';
@@ -284,13 +285,11 @@ describe('the copies a submit needs', () => {
 
 describe('the drawing number a shop drawing names', () => {
   it('has to be that of the sheet which answers to this revision', async () => {
-    const trade = randomUUID();
-    await run(
-      `insert into wbs_nodes (id, tenant_id, project_id, node_type, code, name_en, path, depth,
-         sort_order, created_by, updated_by)
-       values ($1, $2, $3, 'project', 'CEIL', 'Ceilings', '/CEIL', 0, 0, $4, $4)`,
-      [trade, IDS.tenantA, IDS.projectA1, userOf('engineer')],
-    );
+    const trade = await seedWorkPackage(run, {
+      tenantId: IDS.tenantA,
+      projectId: IDS.projectA1,
+      userId: userOf('engineer'),
+    });
     const id = await create({
       kind: 'shop_drawing',
       specSection: undefined,
@@ -330,5 +329,146 @@ describe('the drawing number a shop drawing names', () => {
       code: 'DRAWING_REFERENCE_MISMATCH',
       errors: [{ path: 'drawingRef' }],
     });
+  });
+});
+
+describe('the copy for review of each file, as a response says it', () => {
+  const states = (submittal: SubmittalDetail) =>
+    Object.fromEntries(
+      submittal.files.map((file) => [file.attachmentId, [file.copyState, file.copyFailureCode]]),
+    );
+
+  it('says of each file whether its copy is made, coming or refused', async () => {
+    const id = await create();
+    const made = await addFile(id, 'datasheet');
+    const coming = await addFile(id, 'compliance_statement', false);
+    const locked = await addFile(id, 'supporting', false);
+    const { revisionId } = await read('engineer', id);
+    await fixture.asParty(IDS.contractor, (tx) =>
+      askForCopy(tx, { attachmentId: locked, revisionId, userId: userOf('engineer') }),
+    );
+    await run(
+      `update grt_document_jobs set status = 'failed', failure_code = 'SOURCE_ENCRYPTED'
+        where attachment_id = $1`,
+      [locked],
+    );
+
+    expect(states(await read('engineer', id))).toEqual({
+      [made]: ['ready', null],
+      [coming]: ['pending', null],
+      [locked]: ['refused', 'SOURCE_ENCRYPTED'],
+    });
+  });
+
+  it('says so to the company that reviews, which holds the record', async () => {
+    const id = await sentForReview();
+    // The consultant is given the record once the contractor's own check has passed it.
+    await decided('checker', id, { outcome: 'approved' });
+
+    const seen = await read('resident', id);
+
+    expect(Object.values(states(seen))).toEqual([
+      ['ready', null],
+      ['ready', null],
+    ]);
+    const revision = await call(
+      'resident',
+      'GET',
+      `/submittals/${id}/revisions/${seen.revisionId}`,
+    );
+    expect(revision.statusCode, revision.body).toBe(200);
+    for (const file of [...seen.files, ...revision.json<SubmittalRevisionDetail>().files]) {
+      expect(Object.keys(file).sort()).toEqual([
+        'attachmentId',
+        'copyFailureCode',
+        'copyState',
+        'role',
+      ]);
+    }
+  });
+});
+
+describe('the work package a submittal names, as a response says it', () => {
+  it('carries its code and names to whoever may read the record', async () => {
+    const trade = await seedWorkPackage(
+      run,
+      { tenantId: IDS.tenantA, projectId: IDS.projectA1, userId: userOf('engineer') },
+      {
+        code: 'FLR',
+        nameEn: 'Flooring',
+        nameAr: 'الأرضيات',
+      },
+    );
+    const id = await create({ wbsNodeId: trade });
+    await addRequiredFiles(id);
+    await commanded('engineer', id, 'submit');
+    await decided('checker', id, { outcome: 'approved' });
+
+    expect((await read('resident', id)).workPackage).toEqual({
+      code: 'FLR',
+      nameEn: 'Flooring',
+      nameAr: 'الأرضيات',
+      parents: [],
+    });
+    expect((await read('engineer', await create())).workPackage).toBeNull();
+
+    // It stays named after it is archived, though it can no longer be chosen.
+    await run(`update wbs_nodes set deleted_at = now() where id = $1`, [trade]);
+    expect((await read('resident', id)).workPackage).toMatchObject({ code: 'FLR' });
+  });
+});
+
+describe('the date a review is due', () => {
+  const dubaiToday = () => new Date(Date.now() + 4 * 3_600_000).toISOString().slice(0, 10);
+  const later = (date: string, days: number) =>
+    new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
+
+  it('is fixed when the revision is sent, and every party reads it', async () => {
+    const id = await sentForReview();
+    const due = later(dubaiToday(), 14);
+    expect((await read('engineer', id)).reviewDueOn).toBe(due);
+    await decided('checker', id, { outcome: 'approved' });
+    expect((await read('resident', id)).reviewDueOn).toBe(due);
+    // The reminders of the consultant's step run to the end of that day, not to 14 days from now.
+    expect((await openStep('resident', id)).dueAt).toBe(`${due}T19:59:59.000Z`);
+  });
+
+  it('cannot be moved on a sent revision', async () => {
+    const id = await sentForReview();
+    const { revisionId } = await read('engineer', id);
+    await expect(
+      run(`update submittal_revisions set review_due_on = review_due_on + 1 where id = $1`, [
+        revisionId,
+      ]),
+    ).rejects.toThrow(/review due date/);
+  });
+
+  it('goes with a recalled round and is given again at the next submit', async () => {
+    const id = await sentForReview();
+    expect((await commanded('engineer', id, 'recall')).reviewDueOn).toBeNull();
+    expect((await commanded('engineer', id, 'submit')).reviewDueOn).toBe(later(dubaiToday(), 14));
+  });
+
+  it('lists the reviews that are late', async () => {
+    const id = await sentForReview();
+    const late = async () => {
+      const response = await call('engineer', 'GET', `/submittals?filter[review]=late&limit=100`);
+      expect(response.statusCode, response.body).toBe(200);
+      return response.json<{ data: { id: string }[] }>().data.map((entry) => entry.id);
+    };
+    expect(await late()).not.toContain(id);
+
+    // As it would stand three weeks on: only the database's owner can write an earlier date.
+    await run(`alter table submittal_revisions disable trigger submittal_review_due_is_kept`, []);
+    await run(`update submittal_revisions set review_due_on = $2 where submittal_id = $1`, [
+      id,
+      later(dubaiToday(), -2),
+    ]);
+    await run(`alter table submittal_revisions enable trigger submittal_review_due_is_kept`, []);
+    expect(await late()).toContain(id);
+
+    await decided('checker', id, { outcome: 'approved' });
+    await decided('resident', id, { outcome: 'approved' });
+    expect(await late()).not.toContain(id);
   });
 });

@@ -15,10 +15,12 @@ import { DecisionArea } from './decision-panel';
 import { DocumentStage } from './document-stage';
 import { FilesCard } from './files-card';
 import { reviewStrip } from './review-steps';
+import { SignatureCard } from './signing/signature-card';
 import { StepStrip } from './step-strip';
 import { SubmittalActions } from './submittal-actions';
-import { useSubmittal } from './submittal-queries';
+import { useSubmittal, useWatchCopies } from './submittal-queries';
 import { TurnLine } from './turn-line';
+import { useWorkPackageName } from './work-packages';
 import { SubmittalStateBadge, useSubmittalTitle } from './submittal-text';
 
 const REGISTER_PATH = '/projects/$projectId/document-control/submittals';
@@ -29,6 +31,7 @@ export function SubmittalPage() {
   const { submittalId = '' }: { submittalId?: string } = useParams({ strict: false });
   const user = useSignedInUser();
   const { data, error, refetch } = useSubmittal(user, projectId, submittalId);
+  useWatchCopies(user, projectId, data);
   const { t } = useTranslation('document-control');
 
   if (data) return <Submittal projectId={projectId} submittal={data} />;
@@ -56,6 +59,7 @@ function Submittal({
   const date = (iso: string) => format.date(new Date(iso));
   const title = useSubmittalTitle()(submittal);
   const { discipline } = useDrawingText();
+  const packageName = useWorkPackageName();
   useDocumentTitle(title);
   // Chosen from the list of files, and forgotten with the revision it belongs to.
   const [chosen, setChosen] = useState<{ revisionId: string; fileId: string }>();
@@ -87,6 +91,7 @@ function Submittal({
     [t('submittals.field.specSection'), submittal.specSection],
     [t('submittals.field.countryOfOrigin'), submittal.countryOfOrigin],
     [t('submittals.field.drawingRef'), submittal.drawingRef],
+    [t('submittals.field.wbsNodeId'), submittal.workPackage && packageName(submittal.workPackage)],
     // Who it came from; who has it now is the line at the top of the page.
     [
       t(submittal.state === 'draft' ? 'submittals.preparedBy' : 'submittals.submittedBy'),
@@ -120,8 +125,9 @@ function Submittal({
           <DocumentStage projectId={projectId} submittal={submittal} chosenId={chosenId} />
         </div>
         <div className="flex min-w-0 flex-col gap-4">
-          <DecisionArea projectId={projectId} steps={submittal.reviewSteps} />
+          <DecisionArea projectId={projectId} submittal={submittal} />
           <DecisionComments steps={submittal.reviewSteps} />
+          <SignatureCard projectId={projectId} submittal={submittal} />
           <FilesCard
             key={submittal.revisionId}
             projectId={projectId}

@@ -5,9 +5,10 @@
 import { randomUUID } from 'node:crypto';
 import type { SubmittalDetail, SubmittalRevisionDetail } from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { seedWorkPackage } from '../support/work-package.js';
 import { DrawingService } from '../../src/modules/document-control/register/drawing.service.js';
 import { describeSubmittals } from '../../src/modules/document-control/submittals/submittal.describe.js';
-import { DEFAULT_SUBMITTAL_CHAIN } from '../../src/modules/document-control/submittals/domain/review-chain.js';
+import { SUBMITTAL_CHAIN_WITHOUT_SIGNATURE } from '../../src/modules/document-control/submittals/domain/review-chain.js';
 import { TemplateRepository } from '../../src/modules/platform/workflow/index.js';
 import { AuditWriter } from '../../src/platform/audit/audit-writer.js';
 import { NumberingService } from '../../src/platform/numbering/numbering.service.js';
@@ -352,13 +353,11 @@ describe('a file uploaded before copies were made', () => {
 
 describe('a shop drawing that names its sheet in other letters and spaces', () => {
   it('is sent', async () => {
-    const trade = randomUUID();
-    await run(
-      `insert into wbs_nodes (id, tenant_id, project_id, node_type, code, name_en, path, depth,
-         sort_order, created_by, updated_by)
-       values ($1, $2, $3, 'project', 'GRID', 'Ceilings', '/GRID', 0, 0, $4, $4)`,
-      [trade, IDS.tenantA, IDS.projectA1, userOf('engineer')],
-    );
+    const trade = await seedWorkPackage(run, {
+      tenantId: IDS.tenantA,
+      projectId: IDS.projectA1,
+      userId: userOf('engineer'),
+    });
     const drawings = new DrawingService(
       fixture.database,
       new NumberingService({ debug: () => undefined }),
@@ -398,7 +397,7 @@ describe('a shop drawing that names its sheet in other letters and spaces', () =
 /** Last: it publishes a chain of its own, which later submits of this file would follow. */
 describe('a chain of the tenant that asks the consultant first', () => {
   beforeAll(async () => {
-    const [check, review] = DEFAULT_SUBMITTAL_CHAIN.stages;
+    const [check, review] = SUBMITTAL_CHAIN_WITHOUT_SIGNATURE.stages;
     await fixture.asParty(IDS.contractor, (tx) =>
       new TemplateRepository().publish(tx, {
         tenantId: IDS.tenantA,

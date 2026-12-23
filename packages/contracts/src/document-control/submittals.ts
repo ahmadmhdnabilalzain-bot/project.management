@@ -1,3 +1,4 @@
+import { namedWorkPackageSchema } from './submittal-work-packages.js';
 import { z } from 'zod';
 import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
 import { defineRoute, LIST_CURSOR_MAX } from '../route-contract.js';
@@ -127,6 +128,8 @@ export const listSubmittalsQuerySchema = z.strictObject({
   'filter[disciplineCode]': anyOf(editableFields.disciplineCode).optional(),
   /** `me`: a step of the caller's company is open. The register's "what waits for us". */
   'filter[waitingOn]': z.literal('me').optional(),
+  /** `late`: still in review after the day it was due. */
+  'filter[review]': z.literal('late').optional(),
 });
 export type ListSubmittalsQuery = z.infer<typeof listSubmittalsQuerySchema>;
 
@@ -144,6 +147,8 @@ export const submittalReviewStepSchema = z.object({
   openedAt: z.iso.datetime().nullable(),
   dueAt: z.iso.datetime().nullable(),
   decidedAt: z.iso.datetime().nullable(),
+  /** A decision on this step is refused unless the same request signs it. */
+  signatureRequired: z.boolean(),
   /** `If-Match` of the decision. */
   rowVersion: z.number().int(),
   /** The outcomes the caller may record on this step now; empty when they may not decide it. */
@@ -189,6 +194,7 @@ export const submittalSchema = z.object({
   ownerOrganisationName: z.string(),
   /** Set only for the company that holds the submittal. */
   handlerUserId: z.uuid().nullable(),
+  reviewDueOn: z.iso.date().nullable(),
   reviewSteps: z.array(submittalReviewStepSchema),
   actions: z.array(z.enum(SUBMITTAL_ACTIONS)),
   rowVersion: z.number().int(),
@@ -205,14 +211,25 @@ export const submittalRevisionSchema = z.object({
   outcome: z.enum(SUBMITTAL_OUTCOMES).nullable(),
   outcomeCode: outcomeCodeSchema.nullable(),
   submittedAt: z.iso.datetime().nullable(),
+  /** The last day of the review, a date in the UAE. Fixed when the revision was sent. */
+  reviewDueOn: z.iso.date().nullable(),
 });
 export type SubmittalRevision = z.infer<typeof submittalRevisionSchema>;
 
-/** One submittal with the revisions the caller's company may see, newest first. */
+export const SUBMITTAL_COPY_STATES = ['not_needed', 'pending', 'ready', 'refused'] as const;
+export type SubmittalCopyState = (typeof SUBMITTAL_COPY_STATES)[number];
+
 /** What one file of a revision is. The file itself is an attachment of the revision. */
 export const submittalFileSchema = z.object({
   attachmentId: z.uuid(),
   role: z.enum(SUBMITTAL_FILE_ROLES),
+  /**
+   * The copy a reviewer reads, stamps and signs: a PDF has one made after it passes its check,
+   * and it cannot be sent before. Anything else needs none.
+   */
+  copyState: z.enum(SUBMITTAL_COPY_STATES),
+  /** Why no copy can be made. Only the company that uploaded the file reads it. */
+  copyFailureCode: z.string().nullable(),
 });
 export type SubmittalFile = z.infer<typeof submittalFileSchema>;
 
@@ -221,7 +238,10 @@ export const setSubmittalFileRequestSchema = z.strictObject({
 });
 export type SetSubmittalFileRequest = z.infer<typeof setSubmittalFileRequestSchema>;
 
+/** One submittal with the revisions the caller's company may see, newest first. */
 export const submittalDetailSchema = submittalSchema.extend({
+  /** The work package of the revision shown, so that whoever reads the record sees its name. */
+  workPackage: namedWorkPackageSchema.nullable(),
   /** The files of the revision shown, each with what it is. */
   files: z.array(submittalFileSchema),
   revisions: z.array(submittalRevisionSchema),
@@ -259,6 +279,40 @@ export const submittalListSchema = z.object({
   page: z.object({ limit: z.number().int(), nextCursor: z.string().nullable() }),
 });
 export type SubmittalListResponse = z.infer<typeof submittalListSchema>;
+
+/** What a check of the stored evidence says, worst first (signatures design 5.4). */
+export const SIGNATURE_VERDICTS = [
+  'invalid',
+  'revoked',
+  'superseded',
+  'indeterminate',
+  'valid',
+] as const;
+export type SignatureVerdict = (typeof SIGNATURE_VERDICTS)[number];
+
+/**
+ * One signature on a submittal as another company may read it: who, in which role, for which
+ * company, when and what (RULINGS §19), and whether the stored evidence still holds. No device,
+ * network, session or login detail.
+ */
+export const submittalSignatureSchema = z.object({
+  signatureId: z.uuid(),
+  stepId: z.uuid(),
+  revisionNo: z.number().int(),
+  outcome: z.enum(SUBMITTAL_OUTCOMES),
+  signerName: z.string().nullable(),
+  roleKey: z.string(),
+  organisationId: z.uuid(),
+  organisationName: z.string(),
+  signedAt: z.iso.datetime(),
+  verdict: z.enum(SIGNATURE_VERDICTS),
+});
+export type SubmittalSignature = z.infer<typeof submittalSignatureSchema>;
+
+export const submittalSignatureListSchema = z.object({
+  data: z.array(submittalSignatureSchema),
+});
+export type SubmittalSignatureList = z.infer<typeof submittalSignatureListSchema>;
 
 const problem = (description: string) => ({
   description,
@@ -306,6 +360,19 @@ export const getSubmittalRoute = defineRoute({
   tags,
   responses: {
     200: { description: 'The submittal', schema: submittalDetailSchema },
+    403: forbidden,
+    404: hidden,
+  },
+});
+
+export const listSubmittalSignaturesRoute = defineRoute({
+  operationId: 'listSubmittalSignatures',
+  method: 'get',
+  path: `${ITEM}/signatures`,
+  summary: 'The signatures on the reviews the caller may read, each checked now.',
+  tags,
+  responses: {
+    200: { description: 'Oldest first', schema: submittalSignatureListSchema },
     403: forbidden,
     404: hidden,
   },

@@ -73,6 +73,15 @@ documents:
     status: 'shared'
     owner_company: 'nsc-sentinel-vision'
     issued_day: -9
+  - id: 'doc-arc-sd-501'
+    kind: 'drawing'
+    number: 'ARC-SD-501'
+    title: 'Level 5 toilet core, shop drawing'
+    discipline: 'architecture'
+    revision: 'A'
+    status: 'shared'
+    owner_company: 'gc-ironbark'
+    issued_day: -3
   - id: 'doc-spec-095100'
     kind: 'specification'
     number: '09 51 00'
@@ -350,6 +359,22 @@ submittals:
     reviewer_company: 'lead-alder-finch'
     submitted_day: -7
     required_on_site_day: -1
+    revision: 0
+    comment_actions: []
+    resubmission_blocked: false
+  # The first demo story: the consultant reviews this shop drawing and finds the door of the
+  # accessible toilet (apps/api/demo-files/drawings).
+  - id: 'sub-016'
+    number: 'SUB-LH-SD-008'
+    kind: 'shop_drawing'
+    title: 'Level 5 toilet core, shop drawing'
+    status: 'in_review'
+    review_code: null
+    contractor_company: 'gc-ironbark'
+    subcontractor_company: null
+    reviewer_company: 'lead-alder-finch'
+    submitted_day: -3
+    required_on_site_day: 40
     revision: 0
     comment_actions: []
     resubmission_blocked: false

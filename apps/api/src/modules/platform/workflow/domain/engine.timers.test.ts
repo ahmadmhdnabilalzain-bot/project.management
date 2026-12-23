@@ -33,6 +33,18 @@ describe('timers are created from the step SLA', () => {
     ]);
   });
 
+  it.each([
+    ['a date the record fixed', { day: '2026-12-21' }, new Date('2026-12-21T19:59:59Z')],
+    ['no date', {}, new Date(T0.getTime() + 10 * DAY_MS)],
+    ['something that is no date', { day: 'soon' }, new Date(T0.getTime() + 10 * DAY_MS)],
+  ])('is due by %s', async (_what, facts, due) => {
+    const sla = { due: { unit: 'calendar_days' as const, amount: 10 }, dueFact: 'day' };
+    const chain = definition(serial(timed({ sla: { ...sla, reminders: [], escalation: [] } })));
+    const { state } = await start(chain, { input: { factsPublic: facts } });
+    expect(stepOf(state, 'review').dueAt).toEqual(due);
+    expect(state.timers.map((t) => t.fireAt)).toEqual([due]);
+  });
+
   it('creates no timers for a step without an SLA', async () => {
     const { state } = await start(definition(serial(step('plain'))));
     expect(state.timers).toEqual([]);

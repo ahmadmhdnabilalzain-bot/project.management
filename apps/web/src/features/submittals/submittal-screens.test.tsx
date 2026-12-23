@@ -107,6 +107,38 @@ describe('submittal register', () => {
   });
 });
 
+describe('the date a review is due', () => {
+  // The fake clock stands still at a moment that is already the next day in the UAE.
+  const inDays = (days: number) =>
+    new Date(Date.now() + (days * 24 + 4) * 3_600_000).toISOString().slice(0, 10);
+
+  it.each([
+    [3, '3 days left'],
+    [0, 'Due today'],
+    [-2, 'Late by 2 days'],
+  ])('says_how_long_is_left_when_it_is_%s_days_away', async (days, words) => {
+    await open(`${REGISTER}?view=all`, {
+      records: [submittal({ reviewDueOn: inDays(days) })],
+    });
+    const table = await screen.findByRole('table', { name: 'Submittal register' });
+    const row = await within(table).findByRole('row', { name: /MT-MAS-AR-014/ });
+    expect(row).toHaveTextContent(words);
+  });
+
+  it('says_it_on_the_record_too', async () => {
+    await open(RECORD, { records: [submittal({ reviewDueOn: inDays(5) })] });
+    expect(await screen.findByText('5 days left')).toBeInTheDocument();
+    expect(screen.getByText(/^Review due /)).toBeInTheDocument();
+  });
+
+  it('asks_the_server_for_the_late_ones', async () => {
+    const { sent } = await open(REGISTER);
+    await userEvent.click(await screen.findByRole('link', { name: 'Late' }));
+    expect(await screen.findByText('No review is late')).toBeInTheDocument();
+    expect(sent(listSubmittalsRoute).at(-1)?.query).toMatchObject({ 'filter[review]': 'late' });
+  });
+});
+
 describe('one submittal', () => {
   it('offers_only_what_the_server_lists', async () => {
     await open(RECORD);

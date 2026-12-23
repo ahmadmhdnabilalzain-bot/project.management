@@ -328,6 +328,7 @@ describe('createApiClient when an action needs a step-up', () => {
 
     expect(onStepUpRequired).toHaveBeenCalledWith(
       expect.objectContaining({ code: 'STEP_UP_REQUIRED' }),
+      { keepsInput: false },
     );
     expect(onUnauthorized).not.toHaveBeenCalled();
   });

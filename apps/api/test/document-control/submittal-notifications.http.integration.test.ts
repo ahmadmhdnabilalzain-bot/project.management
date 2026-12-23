@@ -2,6 +2,7 @@
  * Who is told about a submittal, with the real application and the real planner: the reviewer when
  * a step waits for them, the submitter when it comes back or passes, and nobody else.
  */
+import { notificationListSchema } from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { describeSubmittals } from '../../src/modules/document-control/submittals/submittal.describe.js';
 import { recordingLogger } from '../events/support.js';
@@ -112,6 +113,17 @@ const moveToDisciplines = (who: Person, disciplines: 'all' | readonly string[]) 
   );
 
 describe('what a reader is shown of a submittal', () => {
+  it('names the day a review is due, as the contract of the feed takes a day', async () => {
+    const id = await sent();
+
+    const response = await call('checker', 'GET', '/api/v1/me/notifications?limit=50');
+
+    const feedAsTheWebReadsIt = notificationListSchema.parse(response.json());
+    expect(
+      feedAsTheWebReadsIt.data.find((n) => n.record.id === id)?.record.dueDate,
+    ).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
   it('links to the screen that opens it', async () => {
     const id = await sent();
 

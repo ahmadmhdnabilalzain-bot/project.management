@@ -13,7 +13,8 @@ import {
 import { useFormatters } from '../../i18n/use-formatters';
 import { RECORD_PATH } from './register-queue';
 import { SubmittalStateBadge, useHolder, useSubmittalTitle } from './submittal-text';
-import { waitingOf } from './timing';
+import { DaysLeft } from './review-due';
+import { reviewDaysLeft, waitingOf } from './timing';
 
 interface ResultsProps {
   readonly projectId: string;
@@ -32,6 +33,15 @@ export function RegisterTable({ projectId, rows, isLoading, empty, footer }: Res
   const heldBy = useHolder();
   const now = new Date();
   const due = (row: SubmittalResponse) => {
+    const left = reviewDaysLeft(row, now);
+    if (left !== undefined && row.reviewDueOn !== null) {
+      return (
+        <span className="flex flex-wrap items-center gap-x-2 whitespace-nowrap">
+          {format.date(new Date(row.reviewDueOn))}
+          <DaysLeft days={left} />
+        </span>
+      );
+    }
     const wait = waitingOf(row, now);
     if (!wait) return null;
     if (wait.lateDays > 0) {

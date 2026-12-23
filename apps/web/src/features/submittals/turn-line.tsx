@@ -4,7 +4,8 @@ import { Badge } from '../../components/ui';
 import { useFormatters } from '../../i18n/use-formatters';
 import { useSignedInUser } from '../auth/session-context';
 import { useNameList } from './submittal-text';
-import { waitingOf } from './timing';
+import { DaysLeft } from './review-due';
+import { reviewDaysLeft, waitingOf } from './timing';
 
 /** Whose turn it is, since when, and whether it is late: the first thing a reader asks. */
 export function TurnLine({ submittal }: { readonly submittal: SubmittalResponse }) {
@@ -16,6 +17,7 @@ export function TurnLine({ submittal }: { readonly submittal: SubmittalResponse 
   const ours = waitingOf(submittal, now, user.organisationId ?? 'none');
   const waiting = ours ?? waitingOf(submittal, now);
   if (!waiting) return null;
+  const left = reviewDaysLeft(submittal, now);
   const date = (iso: string) => format.date(new Date(iso));
   const name = list(
     submittal.reviewSteps
@@ -35,11 +37,23 @@ export function TurnLine({ submittal }: { readonly submittal: SubmittalResponse 
           : t('submittals.turn.theirs', { name, date: date(waiting.since) })}
       </p>
       <p className="text-sm">{t('submittals.days', { count: waiting.days })}</p>
-      {waiting.due && (
-        <p className="text-sm">{t('submittals.dueOn', { date: date(waiting.due) })}</p>
-      )}
-      {waiting.lateDays > 0 && (
-        <Badge tone="danger">{t('submittals.lateBy', { count: waiting.lateDays })}</Badge>
+      {left !== undefined && submittal.reviewDueOn !== null ? (
+        // The review has one date, fixed when it was sent, whoever holds it now.
+        <>
+          <p className="text-sm">
+            {t('submittals.review.dueOn', { date: date(submittal.reviewDueOn) })}
+          </p>
+          <DaysLeft days={left} />
+        </>
+      ) : (
+        <>
+          {waiting.due && (
+            <p className="text-sm">{t('submittals.dueOn', { date: date(waiting.due) })}</p>
+          )}
+          {waiting.lateDays > 0 && (
+            <Badge tone="danger">{t('submittals.lateBy', { count: waiting.lateDays })}</Badge>
+          )}
+        </>
       )}
     </div>
   );

@@ -59,7 +59,7 @@ const counts = (who: Person) => get<Counts>(who, `${BASE}/counts`);
 const itemFor = async (who: Person, submittalId: string) =>
   (await page(who, '?limit=100')).data.find((item) => item.record.id === submittalId);
 
-/** The engine gives no review due date yet, so a test sets one. */
+/** A step's own date, set here to order what the chain would date alike. */
 const dueAt = (submittalId: string, at: string | null) =>
   run('update work_item set due_at = $2 where record_id = $1', [submittalId, at]);
 
@@ -373,6 +373,31 @@ describe('a submittal sent back', () => {
     } finally {
       await standing('active');
     }
+  });
+});
+
+describe('the date a review is due', () => {
+  /** The last moment of the day, `days` from today in the UAE. */
+  const endOfDayIn = (days: number) => {
+    const today = new Date(Date.now() + 4 * 3_600_000).toISOString().slice(0, 10);
+    const day = new Date(Date.parse(`${today}T00:00:00Z`) + days * 86_400_000);
+    return `${day.toISOString().slice(0, 10)}T19:59:59.000000Z`;
+  };
+
+  it('dates the consultant’s step by the day fixed when it was sent', async () => {
+    await clearAll();
+    const id = await sent();
+    await decide('checker', id, { outcome: 'approved' });
+
+    expect(await itemFor('resident', id)).toMatchObject({
+      kind: 'consultantReview',
+      dueAt: endOfDayIn(14),
+      overdue: false,
+    });
+    const until = async (at: string) =>
+      (await page('resident', `?filter[dueAt.lte]=${at}`)).data.map((item) => item.record.id);
+    expect(await until(endOfDayIn(14).replace('.000000Z', 'Z'))).toEqual([id]);
+    expect(await until(endOfDayIn(13).replace('.000000Z', 'Z'))).toEqual([]);
   });
 });
 

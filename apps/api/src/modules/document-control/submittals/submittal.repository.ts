@@ -11,6 +11,7 @@ import {
   or,
   type SQL,
   sql,
+  lt,
 } from 'drizzle-orm';
 import {
   locationNodes,
@@ -33,6 +34,7 @@ import { SubmittalFileRepository } from './submittal-file.repository.js';
 import { SUBMITTAL_REVISION_RECORD_TYPE } from './submittal.schema.js';
 import type { Submittal, SubmittalRevisionRecord } from './submittal.model.js';
 import { literally, namableWorkPackages } from './work-package-rule.js';
+import { parentsOf } from './work-package-parents.js';
 
 /** Who can be named as doing the work of a submittal (party catalogue classes). */
 const WORKING_CLASSES: readonly PartyClass[] = ['contractor', 'subcontractor', 'supplier'];
@@ -72,6 +74,8 @@ export interface RegisterCriteria {
   readonly search?: string | undefined;
   /** A company with an open review step. */
   readonly waitingOn?: string | undefined;
+  /** Today in the UAE: only reviews that were due before it and are still open. */
+  readonly reviewLateOn?: string | undefined;
 }
 
 export interface RegisterFilter extends RegisterCriteria {
@@ -277,7 +281,7 @@ export class SubmittalRepository {
       )
       .orderBy(submittalRevisions.submittalId, desc(submittalRevisions.revisionNo))
       .as('latest');
-    const { kinds, states, disciplineCodes, search, waitingOn } = criteria;
+    const { kinds, states, disciplineCodes, search, waitingOn, reviewLateOn } = criteria;
     const pattern = search === undefined ? undefined : literally(search);
     // One revision asked for by its id keeps the state it reached.
     const state =
@@ -302,14 +306,22 @@ export class SubmittalRepository {
           rowVersion: latest.rowVersion,
           contributorIds: latest.contributorIds,
           updatedAt: latest.updatedAt,
+          reviewDueOn: latest.reviewDueOn,
         },
         locationPath: locationNodes.path,
         ownerOrgName: organisations.legalNameEn,
+        workPackage: {
+          code: wbsNodes.code,
+          nameEn: wbsNodes.nameEn,
+          nameAr: wbsNodes.nameAr,
+        },
       })
       .from(submittals)
       .innerJoin(organisations, eq(organisations.id, submittals.ownerOrgId))
       .innerJoin(latest, eq(latest.submittalId, submittals.id))
       .leftJoin(locationNodes, eq(locationNodes.id, latest.locationNodeId))
+      // Named also once archived: the record still points at it.
+      .leftJoin(wbsNodes, eq(wbsNodes.id, latest.wbsNodeId))
       .where(
         and(
           isNull(submittals.deletedAt),
@@ -317,6 +329,12 @@ export class SubmittalRepository {
           states && inArray(state, [...states]),
           disciplineCodes && inArray(latest.disciplineCode, [...disciplineCodes]),
           waitingOn === undefined ? undefined : waitingFor(latest.id, waitingOn),
+          reviewLateOn === undefined
+            ? undefined
+            : and(
+                lt(latest.reviewDueOn, reviewLateOn),
+                inArray(latest.state, ['submitted', 'in_review']),
+              ),
           pattern === undefined
             ? undefined
             : or(
@@ -345,6 +363,10 @@ export class SubmittalRepository {
       tx,
       rows.map((row) => row.revision.id),
     );
+    const parents = await parentsOf(
+      tx,
+      rows.flatMap((row) => (row.revision.wbsNodeId === null ? [] : [row.revision.wbsNodeId])),
+    );
     return rows.map(
       ({
         record,
@@ -352,9 +374,14 @@ export class SubmittalRepository {
         revision: { id: revisionId, state: stored, ...revision },
         locationPath,
         ownerOrgName,
+        workPackage,
       }) => ({
         ...revision,
         ownerOrgName,
+        workPackage: workPackage && {
+          ...workPackage,
+          parents: [...(parents.get(revision.wbsNodeId ?? '') ?? [])],
+        },
         revisions: revisions.get(record.id) ?? [],
         files: files.get(revisionId) ?? [],
         sharedOutside: shared.has(revisionId),
@@ -385,6 +412,7 @@ export class SubmittalRepository {
         revisionNo: submittalRevisions.revisionNo,
         state: submittalRevisions.state,
         submittedAt: submittalRevisions.submittedAt,
+        reviewDueOn: submittalRevisions.reviewDueOn,
       })
       .from(submittalRevisions)
       .where(

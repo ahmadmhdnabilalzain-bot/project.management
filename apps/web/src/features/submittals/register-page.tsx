@@ -27,7 +27,7 @@ export function RegisterPage() {
   const [isCreating, setCreating] = useState(false);
   const register = useSubmittalRegister(user, projectId, view);
   const rows = register.data?.pages.flatMap((page) => page.data) ?? [];
-  const isQueue = view.view !== 'all';
+  const isQueue = view.view === undefined;
   // The server lists newest first, so the oldest wait is known only once every page is read.
   const { hasNextPage, isFetchingNextPage, fetchNextPage, isFetchNextPageError } = register;
   const hasMoreToRead = isQueue && hasNextPage && !isFetchNextPageError;
@@ -42,6 +42,8 @@ export function RegisterPage() {
 
   const empty = view.q ? (
     <EmptyState headingLevel={2} title={t('register.noMatchTitle')} />
+  ) : view.view === 'late' ? (
+    <EmptyState headingLevel={2} title={t('submittals.review.noneLate')} />
   ) : view.view === 'all' ? (
     <EmptyState
       headingLevel={2}
@@ -176,8 +178,9 @@ function ViewTabs({ view }: { readonly view: RegisterView }) {
   const q = view.q === undefined ? {} : { q: view.q };
   return (
     <nav aria-label={t('submittals.views')} className="flex gap-1">
-      {tab(t('submittals.waiting'), q, view.view !== 'all')}
+      {tab(t('submittals.waiting'), q, view.view === undefined)}
       {tab(t('submittals.all'), { ...q, view: 'all' }, view.view === 'all')}
+      {tab(t('submittals.review.late'), { ...q, view: 'late' }, view.view === 'late')}
     </nav>
   );
 }
