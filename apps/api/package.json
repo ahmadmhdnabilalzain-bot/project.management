@@ -98,7 +98,7 @@
     "pixelmatch": "8.0.0",
     "pngjs": "7.0.0",
     "testcontainers": "12.2.2",
-    "tsx": "4.23.15",
+    "tsx": "4.23.16",
     "typescript": "6.0.3",
     "vitest": "5.1.2",
     "yaml": "2.9.1"
