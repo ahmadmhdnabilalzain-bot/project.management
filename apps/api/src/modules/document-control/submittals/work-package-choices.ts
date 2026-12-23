@@ -3,7 +3,7 @@ import type {
   SubmittalWorkPackage,
   SubmittalWorkPackagePage,
 } from '@pm/contracts';
-import { and, asc, gt, ilike, or } from 'drizzle-orm';
+import { and, asc, gt, ilike, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Database } from '../../../platform/database/database.js';
 import { wbsNodes } from '../../../platform/database/schema/index.js';
@@ -11,10 +11,18 @@ import type { CursorList, CursorSigner } from '../../../platform/http/cursor/sig
 import type { SubmittalCaller } from './submittal.model.js';
 import { literally, namableWorkPackages } from './work-package-rule.js';
 
-/** A path is unique among the live nodes of a project, so it alone gives a stable tree order. */
+/**
+ * Tree order: a parent directly followed by its children. The path as text does not give it, as
+ * `-` and `.` sort before `/`, so `ST-2` would come between `ST` and `ST/SL-1`. A space sorts
+ * before every character of a code. Paths are unique among the live nodes of a project, so this
+ * alone is a stable order.
+ */
+const TREE_ORDER = sql`replace(${wbsNodes.path}, '/', ' ') collate "C"`;
+const treeOrderOf = (path: string) => path.replaceAll('/', ' ');
+
 const WORK_PACKAGE_CURSOR: CursorList<{ readonly path: string }> = {
   name: 'submittal-work-packages',
-  sort: 'path',
+  sort: 'tree',
   position: z.strictObject({ path: z.string() }),
 };
 
@@ -49,7 +57,7 @@ export class WorkPackageChoices {
           .where(
             and(
               namableWorkPackages(projectId),
-              after === undefined ? undefined : gt(wbsNodes.path, after),
+              after === undefined ? undefined : gt(TREE_ORDER, treeOrderOf(after)),
               q === undefined
                 ? undefined
                 : or(
@@ -59,7 +67,7 @@ export class WorkPackageChoices {
                   ),
             ),
           )
-          .orderBy(asc(wbsNodes.path))
+          .orderBy(asc(TREE_ORDER))
           .limit(limit + 1),
     );
     const last = rows.length > limit ? rows[limit - 1] : undefined;

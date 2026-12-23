@@ -116,7 +116,7 @@ async function node(
 }
 
 let controller: SignedIn;
-let ids: Record<'root' | 'structure' | 'slabs' | 'archived' | 'elsewhere', string>;
+let ids: Record<'root' | 'sibling' | 'structure' | 'slabs' | 'archived' | 'elsewhere', string>;
 
 beforeAll(async () => {
   fixture = await startMigratedPostgres();
@@ -142,6 +142,13 @@ beforeAll(async () => {
 
   const author = controller.person.userId;
   const root = await node(PROJECT, author, { code: 'TWR', path: '/TWR', type: 'project' });
+  // Written out of tree order, so that only the query can put them in it.
+  const sibling = await node(PROJECT, author, {
+    code: 'ST-2',
+    path: '/TWR/ST-2',
+    type: 'package',
+    parent: root,
+  });
   const structure = await node(PROJECT, author, {
     code: 'ST',
     path: '/TWR/ST',
@@ -151,6 +158,7 @@ beforeAll(async () => {
   });
   ids = {
     root,
+    sibling,
     structure,
     slabs: await node(PROJECT, author, {
       code: 'SL-1',
@@ -187,6 +195,8 @@ describe('the work packages a submittal may name', () => {
         { id: ids.root, code: 'TWR', nameEn: 'Name TWR', nameAr: null },
         { id: ids.structure, code: 'ST', nameEn: 'Name ST', nameAr: 'الهيكل' },
         { id: ids.slabs, code: 'SL-1', nameEn: 'Name SL-1', nameAr: null },
+        // A sibling whose code starts like `ST` does not come between it and its children.
+        { id: ids.sibling, code: 'ST-2', nameEn: 'Name ST-2', nameAr: null },
       ]);
       expect(listed.page).toEqual({ limit: 50, nextCursor: null });
       expect((await who.browser.request('GET', `${base}/progress/nodes`)).statusCode).not.toBe(200);
@@ -209,7 +219,7 @@ describe('the work packages a submittal may name', () => {
   });
 
   it.each([
-    ['st', ['ST']],
+    ['st', ['ST', 'ST-2']],
     ['sl-1', ['SL-1']],
     ['name tw', ['TWR']],
     ['الهيك', ['ST']],
@@ -217,9 +227,7 @@ describe('the work packages a submittal may name', () => {
   ])('are found by code or name: %s', async (q, codes) => {
     const listed = await page(controller, `?q=${encodeURIComponent(q)}`);
 
-    expect(listed.data.map((item) => item.code)).toEqual(
-      q === 'st' ? expect.arrayContaining(codes) : codes,
-    );
+    expect(listed.data.map((item) => item.code)).toEqual(codes);
   });
 
   it('pages in one stable order behind a signed cursor that belongs to its search', async () => {
@@ -231,7 +239,7 @@ describe('the work packages a submittal may name', () => {
       seen.push(...next.data.map((item) => item.code));
       cursor = next.page.nextCursor;
     } while (cursor !== null);
-    expect(seen).toEqual(['TWR', 'ST', 'SL-1']);
+    expect(seen).toEqual(['TWR', 'ST', 'SL-1', 'ST-2']);
 
     const first = await controller.browser.request('GET', `${choices}?limit=1`);
     expect(first.headers.link).toContain('rel="next"');
@@ -265,6 +273,19 @@ describe('the work packages a submittal may name', () => {
 
     expect(response.statusCode, response.body).toBe(422);
     expect(response.json()).toMatchObject({ code: 'STAGE_GATE_CLOSED' });
+  });
+
+  it('are not for a suspended company', async () => {
+    const who = await signedIn('contractor_document_controller');
+    await run(`update participants set status = 'suspended' where id = $1`, [
+      who.person.participantId,
+    ]);
+
+    const response = await who.browser.request('GET', choices);
+
+    expect(response.statusCode, response.body).toBe(403);
+    expect(response.json()).toMatchObject({ code: 'FORBIDDEN' });
+    expect(response.body).not.toContain('Name ');
   });
 
   it('are not for a company of another project', async () => {

@@ -54,5 +54,6 @@ export const listSubmittalWorkPackagesRoute = defineRoute({
     400: problem('Invalid query or cursor'),
     403: problem('Not allowed'),
     404: problem('The project does not exist for the caller'),
+    422: problem('`STAGE_GATE_CLOSED`: at this stage of the project nothing can be submitted'),
   },
 });
