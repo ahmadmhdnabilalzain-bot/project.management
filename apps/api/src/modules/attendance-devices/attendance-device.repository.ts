@@ -164,6 +164,15 @@ export abstract class AttendanceDeviceRepository {
   abstract setLastSeq(tx: TenantTransaction, deviceId: string, lastSeq: number): Promise<void>;
   /** True when the event was stored, false when (device, seq) already existed. */
   abstract insertIngestEvent(tx: TenantTransaction, event: NewIngestEvent): Promise<boolean>;
+  /**
+   * Makes the attendance event of a stored inbox row, with its grants, in this transaction. False
+   * when the event is stored with no grant: no company may read it.
+   */
+  abstract recordEvent(
+    tx: TenantTransaction,
+    deviceId: string,
+    deviceSeq: number,
+  ): Promise<boolean>;
 }
 
 type DeviceRow = typeof attendanceDevices.$inferSelect & { readonly ownerActive: boolean };
@@ -440,5 +449,12 @@ export class DrizzleAttendanceDeviceRepository extends AttendanceDeviceRepositor
     // DO NOTHING is only a backstop on the primary key, the table's one unique constraint.
     const result = await tx.insert(attendanceIngest).values(event).onConflictDoNothing();
     return result.rowCount === 1;
+  }
+
+  async recordEvent(tx: TenantTransaction, deviceId: string, deviceSeq: number): Promise<boolean> {
+    const { rows } = await tx.execute<{ granted: boolean | null }>(
+      sql`select pm_grants.record_attendance_event(${deviceId}::uuid, ${deviceSeq}::bigint) as granted`,
+    );
+    return rows[0]?.granted !== false;
   }
 }

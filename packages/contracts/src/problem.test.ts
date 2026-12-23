@@ -28,6 +28,7 @@ describe('PROBLEM_CODES', () => {
     ['numberingNumberTaken', 'NUMBERING_NUMBER_TAKEN'],
     ['numberingValueMissing', 'NUMBERING_VALUE_MISSING'],
     ['recordOnlyParticipant', 'RECORD_ONLY_PARTICIPANT'],
+    ['recordsToHandOver', 'RECORDS_TO_HAND_OVER'],
     ['grantRoleConflict', 'GRANT_ROLE_CONFLICT'],
     ['lastOriginator', 'LAST_ORIGINATOR'],
     ['segregationOfDuties', 'SEGREGATION_OF_DUTIES'],

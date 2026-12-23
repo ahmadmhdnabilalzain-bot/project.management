@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   ATTENDANCE_DIRECTIONS,
+  EARLIEST_ATTENDANCE_YEAR,
   LIST_STATES,
   VERIFICATION_METHODS,
   WORKER_REF_REGEX,
@@ -78,13 +79,14 @@ export type IngestResponse = z.infer<typeof ingestResponseSchema>;
 export type IngestResult = z.infer<typeof ingestResultSchema>;
 
 /**
- * The instant a shape-valid `deviceTime` names, or null when it cannot be stored as written: year 0
- * (PostgreSQL has none) or a date that does not exist, which JavaScript would roll forward.
+ * The instant a shape-valid `deviceTime` names, or null when it cannot be stored as written: a date
+ * that does not exist, which JavaScript would roll forward, or one before attendance could happen
+ * (a clock that was never set). Such an event is rejected alone; the rest of its batch applies.
  */
 export function parseDeviceTime(text: string): Date | null {
   const time = new Date(text);
   const asWritten = time.toISOString().slice(0, 19) === text.slice(0, 19);
-  return asWritten && time.getUTCFullYear() >= 1 ? time : null;
+  return asWritten && time.getUTCFullYear() >= EARLIEST_ATTENDANCE_YEAR ? time : null;
 }
 
 /** The range of the `skew_seconds` column (int4). */

@@ -35,6 +35,8 @@ import { users } from './users.js';
  * `Database.withScope`), so a request with no project sees no row.
  */
 const pmApp = pgRole('pm_app').existing();
+/** Owns the function that makes attendance events from the inbox. It reads ids, never a name. */
+const pmGrantDefiner = pgRole('pm_grant_definer').existing();
 
 export const DEVICE_KINDS = [
   'kiosk',
@@ -77,6 +79,12 @@ export const DEVICE_REASONS = [
 ] as const;
 export type DeviceReason = (typeof DEVICE_REASONS)[number];
 
+/**
+ * No attendance happens before this year. An earlier device time is a broken clock, and an earlier
+ * day in a query is not a day: PostgreSQL has no year 0.
+ */
+export const EARLIEST_ATTENDANCE_YEAR = 2000;
+
 export const ATTENDANCE_DIRECTIONS = ['in', 'out'] as const;
 export const LIST_STATES = ['fresh', 'stale'] as const;
 export const VERIFICATION_METHODS = ['device_verified', 'card', 'qr', 'manual'] as const;
@@ -113,6 +121,12 @@ export const attendanceDevices = pgTable(
     /** SHA-256 of the enrol request: a repeated `clientId` with another body is refused. */
     enrolFingerprint: text('enrol_fingerprint').notNull(),
     enrolledBy: uuid('enrolled_by').notNull(),
+    /**
+     * The company the enrolling person acted for. A trigger fills it from the transaction,
+     * whatever the statement says. It stands in for a record-only owner when its events are
+     * granted. Null for devices enrolled before M10-2a.
+     */
+    enrolledByOrgId: uuid('enrolled_by_org_id'),
     approvedBy: uuid('approved_by'),
     approvedAt: timestamp('approved_at', { withTimezone: true }),
     suspendedBy: uuid('suspended_by'),
@@ -165,6 +179,12 @@ export const attendanceDevices = pgTable(
     index('attendance_devices_location_idx').on(table.tenantId, table.projectId, table.locationId),
     index('attendance_devices_owner_org_idx').on(table.tenantId, table.ownerOrgId),
     index('attendance_devices_enrolled_by_idx').on(table.tenantId, table.enrolledBy),
+    foreignKey({
+      name: 'attendance_devices_enrolled_by_org_fk',
+      columns: [table.tenantId, table.enrolledByOrgId],
+      foreignColumns: [organisations.tenantId, organisations.id],
+    }).onDelete('restrict'),
+    index('attendance_devices_enrolled_by_org_idx').on(table.tenantId, table.enrolledByOrgId),
     index('attendance_devices_approved_by_idx')
       .on(table.tenantId, table.approvedBy)
       .where(sql`${table.approvedBy} is not null`),
@@ -216,6 +236,11 @@ export const attendanceDevices = pgTable(
       to: pmApp,
       using: sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`,
       withCheck: sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`,
+    }),
+    pgPolicy('attendance_definer_read', {
+      for: 'select',
+      to: pmGrantDefiner,
+      using: sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`,
     }),
   ],
 ).enableRLS();
@@ -363,6 +388,11 @@ export const attendanceIngest = pgTable(
       to: pmApp,
       using: sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`,
       withCheck: sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`,
+    }),
+    pgPolicy('attendance_definer_read', {
+      for: 'select',
+      to: pmGrantDefiner,
+      using: sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`,
     }),
   ],
 ).enableRLS();

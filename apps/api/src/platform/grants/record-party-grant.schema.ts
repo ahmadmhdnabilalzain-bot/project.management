@@ -59,6 +59,11 @@ export const recordPartyGrant = pgTable(
         table.recordType,
         table.recordId,
       ),
+      // Attendance events are many per company: their list walks one company's grants newest
+      // first and stops at the page (their ids sort by device time).
+      index('record_party_grant_attendance_idx')
+        .on(table.tenantId, table.projectId, table.orgId, table.recordId)
+        .where(sql`${table.recordType} = 'attendance_event'`),
       foreignKey({
         name: 'record_party_grant_project_fk',
         columns: [table.tenantId, table.projectId],

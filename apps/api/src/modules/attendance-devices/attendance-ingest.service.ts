@@ -1,3 +1,4 @@
+import { metrics } from '@opentelemetry/api';
 import type { PinoLogger } from 'nestjs-pino';
 import type { AttendanceConfig } from '../../config/attendance-config.js';
 import type { AuditWriter } from '../../platform/audit/audit-writer.js';
@@ -7,6 +8,7 @@ import { HMAC_CREDENTIAL_CLASSES } from '../../platform/database/schema/index.js
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { Clock } from '../../platform/events/clock.js';
 import { securityEvent } from '../../platform/logging/security-event.js';
+import { createCounter, type TypedCounter } from '../../platform/telemetry/metrics/instruments.js';
 import {
   AttendanceDeviceError,
   DEVICE_ERROR_REASONS,
@@ -31,7 +33,7 @@ import { FAILED_SIGNATURES_PER_MINUTE } from './ingest-limits.js';
 import { openDeviceSecret } from './open-device-secret.js';
 import { tryParse, verifyNothing, verifyRequest } from './ingest-verifier.js';
 import { addressBucket } from './address-bucket.js';
-import { IngestBatchApplier, type IngestRoute } from './ingest-batch.js';
+import { type AppliedBatch, IngestBatchApplier, type IngestRoute } from './ingest-batch.js';
 import { INGEST_REJECTION_CODES, type IngestResponse, type IngestResult } from './ingest.schema.js';
 import { type FirstClaim, FixedWindowRateLimiter, ReplayCache } from './replay-guards.js';
 
@@ -58,7 +60,7 @@ interface RememberedAnswer {
 /** What the transaction decided. A refusal is thrown only after its audit row is committed. */
 type Outcome =
   | { readonly kind: 'unknown' }
-  | { readonly kind: 'accepted'; readonly response: IngestResponse }
+  | ({ readonly kind: 'accepted' } & AppliedBatch)
   | { readonly kind: 'replay'; readonly answer: Promise<RememberedAnswer> }
   | { readonly kind: 'rejected'; readonly error: Error };
 
@@ -127,6 +129,10 @@ export class AttendanceIngestService {
     config: Pick<AttendanceConfig, 'skewLimitSeconds' | 'maxEventsPerBatch'>,
     private readonly guards: IngestGuards,
     private readonly logger: Pick<PinoLogger, 'info' | 'warn' | 'error'>,
+    private readonly ungranted: TypedCounter<'pm.attendance.events.ungranted'> = createCounter(
+      metrics.getMeter('pm.attendance'),
+      'pm.attendance.events.ungranted',
+    ),
   ) {
     this.trail = new IngestAuditTrail(database, audit, clock, guards.auditThrottle, logger);
     this.batches = new IngestBatchApplier(repository, config, this.trail, logger);
@@ -170,6 +176,10 @@ export class AttendanceIngestService {
 
     switch (outcome.kind) {
       case 'accepted':
+        // Counted once the events are committed, without a company or a device.
+        if (outcome.withoutGrant > 0) {
+          this.ungranted.add(outcome.withoutGrant, {});
+        }
         attempt.claim?.settle(remember(outcome.response));
         return outcome.response;
       case 'replay':
@@ -263,14 +273,7 @@ export class AttendanceIngestService {
       }
       return {
         kind: 'accepted',
-        response: await this.batches.apply(
-          tx,
-          known,
-          secret,
-          request.route,
-          parsed.body,
-          receivedAt,
-        ),
+        ...(await this.batches.apply(tx, known, secret, request.route, parsed.body, receivedAt)),
       };
     } finally {
       secret.fill(0);

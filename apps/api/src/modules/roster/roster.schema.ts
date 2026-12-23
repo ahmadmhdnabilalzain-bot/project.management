@@ -40,6 +40,8 @@ import { ASSIGNMENT_STATUSES, TRADE_STATUSES, WORKER_STATUSES } from './vocabula
 const pmApp = pgRole('pm_app').existing();
 /** Owns the headcount function, which reads across holders and returns counts only. */
 const pmRosterDefiner = pgRole('pm_roster_definer').existing();
+/** Owns the function that makes attendance events; it reads who holds a worker, never a name. */
+const pmGrantDefiner = pgRole('pm_grant_definer').existing();
 
 const holderPolicy = (table: { readonly ownerOrgId: unknown }) =>
   pgPolicy('prv_owner_org', {
@@ -138,6 +140,11 @@ export const workers = pgTable(
       to: pmRosterDefiner,
       using: sql`${table.tenantId} = ${currentTenantId}`,
     }),
+    pgPolicy('attendance_definer_read', {
+      for: 'select',
+      to: pmGrantDefiner,
+      using: sql`${table.tenantId} = ${currentTenantId}`,
+    }),
   ],
 ).enableRLS();
 
@@ -199,6 +206,11 @@ export const projectPeople = pgTable(
     pgPolicy('roster_definer_read', {
       for: 'select',
       to: pmRosterDefiner,
+      using: sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`,
+    }),
+    pgPolicy('attendance_definer_read', {
+      for: 'select',
+      to: pmGrantDefiner,
       using: sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`,
     }),
   ],
