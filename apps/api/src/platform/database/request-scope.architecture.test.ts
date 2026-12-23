@@ -44,6 +44,9 @@ const WITH_SCOPE_CALLERS = [
   'modules/authority-approvals/refresh-requirements.job.ts',
   // The register binds the tenant and project of the route and the organisation of the principal.
   'modules/blockers/blocker.controller.ts',
+  // Files of a blocker: tenant and project of the record scope, and the company the attachment
+  // layer took from the principal. Reads only, to ask whether the blocker can be seen.
+  'modules/blockers/blocker.attachments.ts',
   // A notification reader's blockers, in the scope the seat factory built for that reader.
   'modules/blockers/blocker.describe.ts',
   // The path of the location a raise names, for the permission check: tenant and project only.
@@ -209,6 +212,9 @@ const PARTY_BINDING_FILES = [
   'modules/attendance-events/attendance-entry.service.ts',
   // Binds the organisation of the principal the factory built, never one from the request.
   'modules/blockers/blocker.controller.ts',
+  // Files of a blocker: the company the attachment layer took from the principal, never a
+  // request value.
+  'modules/blockers/blocker.attachments.ts',
   // Binds the organisation of the authenticated principal, nothing from the request: on reads
   // and edits directly, on create through the idempotency transaction.
   'modules/document-control/submittals/submittal-draft.service.ts',
