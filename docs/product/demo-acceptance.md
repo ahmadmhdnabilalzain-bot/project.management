@@ -1,6 +1,6 @@
 # Demo acceptance
 
-## Gate on `a5d2954c` (final head), written 16:40 UTC
+## Gate on `a5d2954c` (final head), written 16:43 UTC
 
 Own stand-in: `up`, `data`, `age`, sign-in by card. Worst first. The head has since moved to `9a702e7e`: I rebuilt its api and web on the same data and tested its change.
 
@@ -9,15 +9,21 @@ Own stand-in: `up`, `data`, `age`, sign-in by card. Worst first. The head has si
 | 1 | **On a tablet held upright the product name prints on top of the project switcher**, on every page, in English and Arabic: overlap 89 px at 768 wide, 69 at 834, 35 at 900; none from 1024 | Let the name keep its width and the switcher give way, or drop "– Projects" below 1024. Not in `9a702e7e` |
 | 2 | Code B could not be signed as the screen offered it (`422`) | **Fixed in `9a702e7e`, tested**: the box is "Comments for the contractor", required; left empty it says so without a request; filled, it signs |
 | 3 | Back, after "Sign out", can land on **"Sign-in failed. We could not sign you in. Check your connection"** (console: "Sign-in loop") | Send a signed-out visitor to the cards. **For the presenter: do not press Back after signing out** |
-| 4 | SUB-LH-0023 and SUB-LH-0029 are **due on 1 January**, a public holiday: the demo's set-up enters no holidays | Enter the holidays before `age`, or leave it |
 
 ### The five points of the gate
 
 1. **Story, passed** with code B and a typed comment: draft, two files, send, manager's check, two marks and a comment, signature, "Valid" for all three parties. Stamped drawing (A1, strip below) and review sheet saved, opened and looked at: both correct.
-2. **Due dates, passed**: 18 aged, 4 late, none on a weekend, the two stored dates never differ. Five waiting submittals carry the same date in the register, on the record and in "My work"; the updates panel agrees where it shows a date. A waiting submittal has no printed sheet. See row 4.
+2. **Due dates, passed**: 18 aged, 4 late, none on a weekend, the two stored dates never differ. Five waiting submittals carry the same date in the register, on the record and in "My work"; the updates panel agrees where it shows a date. A waiting submittal has no printed sheet. **Holidays:** my stand-in did not run `seed-records.js` (the story stack does not; only `render_up.py` does), so it had none. The due dates on 1 January are my stand-in's, not the hosted demo's: that row is withdrawn.
 3. **"Switch person", passed**: 10 of 10, each in under 1.5 s. Back never returned into an account. See row 3.
 4. **Arabic and 834**: home, "My work", both registers and one record, three parties: right to left, no page scrolls sideways; see row 1. Project name, company names and one drawing title (MEP-HV-220) stay English. **Links: passed** — no link in any party's pages leads to "not found", and all 74 register links of the contractor find their record.
 5. **Every page from the code** (64, three parties): no console error, no failed request. "Page not found" appears only by typing the address of a page that party may not see; no link leads there.
+
+### Repeated on `9a702e7e` (api and web images only), passed
+
+- Code B without a comment: the screen asks for it, nothing is sent.
+- Code B with two marks and a comment, signed (SUB-LH-0027): stamped drawing and review sheet saved as consultant, contractor and developer; the same file for all three, opened and looked at, correct; signature "Valid".
+- Code A once (SUB-LH-0029): the comment stays optional; signed, stamped drawing and sheet offered, signature "Valid".
+- No console error, no failed request.
 
 ## Rehearsal on the stand-in, 23 December
 
