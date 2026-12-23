@@ -61,9 +61,7 @@ export class WaitingFiles {
         .select(columnsOf(attachments))
         .from(attachments)
         .where(hasWork(attachments, filter)),
-      companies: await tx
-        .selectDistinct({ id: participants.organisationId })
-        .from(participants),
+      companies: await tx.selectDistinct({ id: participants.organisationId }).from(participants),
     }));
     const files: WaitingFile[] = shared.map((file) => ({ ...scope, ...file }));
     for (const { id: partyOrgId } of companies) {

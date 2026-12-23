@@ -89,26 +89,32 @@ describe('ClamavScanner', () => {
   it.each([
     ['stream: OK', 'clean'],
     ['stream: Eicar-Test-Signature FOUND', 'found'],
-  ])('judges %j sent before the whole file was in as %s or an error, never clean', async (early) => {
-    server = await startFakeClamd({ answerEarly: early });
-    // Slow enough for the answer to arrive while the file is still being read.
-    const storage = {
-      async *readStream() {
-        for (let piece = 0; piece < 3; piece += 1) {
-          yield Buffer.alloc(1_000, 7);
-          await new Promise((resolve) => setTimeout(resolve, 50));
-        }
-      },
-    };
-    const scanner = new ClamavScanner(storage, { ...limits, port: server.port });
-    const attempt = scanner.scan({ key: 'k', sizeBytes: 3_000 });
+  ])(
+    'judges %j sent before the whole file was in as %s or an error, never clean',
+    async (early) => {
+      server = await startFakeClamd({ answerEarly: early });
+      // Slow enough for the answer to arrive while the file is still being read.
+      const storage = {
+        async *readStream() {
+          for (let piece = 0; piece < 3; piece += 1) {
+            yield Buffer.alloc(1_000, 7);
+            await new Promise((resolve) => setTimeout(resolve, 50));
+          }
+        },
+      };
+      const scanner = new ClamavScanner(storage, { ...limits, port: server.port });
+      const attempt = scanner.scan({ key: 'k', sizeBytes: 3_000 });
 
-    if (early === 'stream: OK') {
-      await expect(failure(attempt)).resolves.toEqual({ reason: 'scanner_error', isOutage: false });
-    } else {
-      await expect(attempt).resolves.toMatchObject({ outcome: 'infected' });
-    }
-  });
+      if (early === 'stream: OK') {
+        await expect(failure(attempt)).resolves.toEqual({
+          reason: 'scanner_error',
+          isOutage: false,
+        });
+      } else {
+        await expect(attempt).resolves.toMatchObject({ outcome: 'infected' });
+      }
+    },
+  );
 
   it('reports the refusal of a stream that is too long', async () => {
     const { scanner, input } = await setup(2_000_000, { streamMaxLength: 1_000 });

@@ -652,7 +652,7 @@ draft file that never passed its scan (`quarantined`, `scan_failed` or `infected
 at once, because the sweeps keep the object of a removed file. A password-protected file is refused: `complete`
 answers `422 ATTACHMENT_ENCRYPTED` and the row keeps `refusalReason: encrypted`. The scan runs
 inline when the upload is confirmed; the worker's job `attachments.rescan` scans again what an
-outage left `quarantined`. `ATTACHMENT_SCANNER` selects what is bound:
+outage left `quarantined` or a cut-off scan left `scan_failed`, and retries a failed removal. `ATTACHMENT_SCANNER` selects what is bound:
 
 - `clamav` streams the file to ClamAV (`CLAMAV_HOST`). Production accepts nothing else. Locally: `docker compose -f infra/docker/docker-compose.yml --profile scanner up -d clamav`, then `ATTACHMENT_SCANNER=clamav CLAMAV_HOST=127.0.0.1`. See [the runbook](runbooks/virus-scanner.md).
 - `local-signature` recognises only the EICAR test string and calls everything else clean. It is **not an antivirus**, and it takes files up to 104857600 bytes. It is the default only in the `local` profile; the `demo` profile must opt in explicitly. A startup warning is logged whenever it is active.

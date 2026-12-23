@@ -78,9 +78,9 @@ describe('createVirusScanner', () => {
       S3_UPLOAD_SECRET_ACCESS_KEY: 'upload-secret-value',
     });
 
-    expect(() =>
-      createVirusScanner({ ...demo, deploymentProfile: 'production' }, storage),
-    ).toThrow(/needs the ClamAV scanner/);
+    expect(() => createVirusScanner({ ...demo, deploymentProfile: 'production' }, storage)).toThrow(
+      /needs the ClamAV scanner/,
+    );
   });
 
   it('binds ClamAV in production', () => {

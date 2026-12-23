@@ -239,6 +239,11 @@
       "confirming": "Sent. Confirming…",
       "failed": "The file was not added",
       "failedBody": "Your choice is kept. Try again.",
+      "refusedBody": "The refused file is listed under Files. Remove it before you submit.",
+      "scanFailedHint": "It is checked again shortly. If this does not change, remove it and upload it again.",
+      "refusal": {
+        "encrypted": "It is protected with a password, so it could not be checked. Remove it and upload a copy without a password."
+      },
       "none": "No files yet.",
       "others": "Uploaded, not part of this submittal",
       "othersHint": "Whoever can open this revision can open these too.",

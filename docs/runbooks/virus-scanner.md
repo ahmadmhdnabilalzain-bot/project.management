@@ -9,12 +9,20 @@ free signatures. It has no database or storage login. Its settings are
 | --- | --- |
 | `first-signatures` (init) | Copies the signatures of the image into the volume, so clamd starts even when the source is unreachable |
 | `clamd` | Scans what the API and the worker send it on port 3310, and keeps no file |
-| `signature-updates` | `freshclam`: asks `database.clamav.net` 12 times a day, and tells clamd to reload |
+| `signature-updates` | `freshclam`: asks `database.clamav.net` 12 times a day. clamd finds a new database at its next self-check, within 10 minutes |
 
 A file is served only after a plain "clean". The API scans as an upload is confirmed; the
-worker's job `attachments.rescan` scans again, every 2 minutes and 20 files a run, whatever an
-outage left waiting. A password-protected file is refused (`ATTACHMENT_ENCRYPTED`). The largest
-file is 2000 MiB.
+worker's job `attachments.rescan`, every 2 minutes and 20 files a run, scans again whatever an
+outage left waiting, tries again a scan that was cut off (no sooner than 10 minutes later), and
+removes again the object of an infected or refused file whose removal failed. A
+password-protected file is refused (`ATTACHMENT_ENCRYPTED`). The largest file is 2000 MiB.
+
+The stamped sheets and copies the platform draws itself are recorded as clean without a scan:
+its own renderer makes them from files that already passed one.
+
+clamd has no sign-in: whoever reaches port 3310 can stop it. The network policy lets only the API
+and the worker reach it. With `networkPolicy.enabled: false` the chart refuses to install until
+port 3310 is restricted by other means and `virusScanner.allowWithoutNetworkPolicy: true` says so.
 
 ## Is it working?
 
@@ -40,9 +48,13 @@ What to do:
 4. Restarting while it loads: loading takes about half a minute; the start-up probe allows 5.
 5. Running and ready but still refused: check the network policy and `CLAMAV_HOST`.
 
-Nothing has to be repeated afterwards: the waiting files are scanned by the next runs. A file the
-scanner failed on three times (`ATTACHMENT_SCAN_MAX_ATTEMPTS`) stays `scan_failed`; whoever added
-it uploads it again.
+Nothing has to be repeated afterwards: the waiting files are scanned by the next runs, and a scan
+that was cut off is tried again. A file the scanner failed on three times
+(`ATTACHMENT_SCAN_MAX_ATTEMPTS`) stays `scan_failed`; whoever added it removes it and uploads it
+again.
+
+A warning `Waiting files cannot be written` (once a day) names files of a company that may no
+longer write, for example a suspended one. They wait until it may, or until they are removed.
 
 ## Signs of old signatures
 

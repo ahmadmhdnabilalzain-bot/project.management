@@ -302,10 +302,7 @@ export class DrizzleAttachmentRepository extends AttachmentRepository {
     return withAddress(row, claim);
   }
 
-  async markObjectRemoved(
-    file: RowAddress & { readonly id: string },
-    now: Date,
-  ): Promise<void> {
+  async markObjectRemoved(file: RowAddress & { readonly id: string }, now: Date): Promise<void> {
     const files = tableOf(file);
     await this.database.withScope(scopeOfRow(file), (tx) =>
       tx

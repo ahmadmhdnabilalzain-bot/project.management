@@ -126,7 +126,10 @@ export async function rescanWaitingFiles(
     ),
   });
 
-  for (const file of inTurn(found.filter((f) => f.work === 'remove'), memory.remove)) {
+  for (const file of inTurn(
+    found.filter((f) => f.work === 'remove'),
+    memory.remove,
+  )) {
     if (signal.aborted) break;
     const outcome = await removeOne(dependencies, file);
     if (outcome !== undefined) counts[outcome] += 1;
