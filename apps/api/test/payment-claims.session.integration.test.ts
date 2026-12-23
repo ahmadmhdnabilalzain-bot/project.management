@@ -54,7 +54,9 @@ const who = {} as Record<
   | 'resident'
   | 'surveyor'
   | 'leaver'
-  | 'rival',
+  | 'rival'
+  | 'otherConsultant'
+  | 'manager',
   Person
 >;
 const browsers = new Map<Person, Browser>();
@@ -255,7 +257,12 @@ beforeAll(async () => {
   who.certifier = await people.seat(PROJECT);
   who.surveyor = await people.seat(PROJECT);
   who.rival = await people.seat(PROJECT);
+  who.otherConsultant = await people.seat(PROJECT);
+  who.manager = await people.seat(PROJECT);
   await company(who.finance, 'developer', 'developer_finance', 'Cedar Developments');
+  // Companies whose people may certify or approve, and that hold no such place on a contract.
+  await company(who.otherConsultant, 'mep_consultant', 'certifier', 'Other Consultant');
+  await company(who.manager, 'pmc', 'developer_finance', 'Manager');
   await company(who.certifier, 'lead_consultant', 'certifier', 'Keystone');
   await company(who.surveyor, 'main_contractor', 'quantity_surveyor', 'Ironbark');
   await company(who.rival, 'enabling_contractor', 'quantity_surveyor', 'Rival');
@@ -339,6 +346,17 @@ describe('a claim from raising to payment', () => {
     expect(await tries(who.certifier, 'certify')).toBe(422);
     // A return says why.
     expect(await tries(who.certifier, 'return')).toBe(422);
+    // The right role in a company that holds no such place on the contract is not enough.
+    expect(await tries(who.otherConsultant, 'accept')).toBe(403);
+    await step(who.certifier, id, { action: 'accept' });
+    await step(who.certifier, id, { action: 'certify' });
+    const certified = await read(who.manager, id);
+    expect(certified.actions).toEqual([]);
+    const approval = await call(who.manager, 'POST', `${CLAIMS}/${id}/steps`, {
+      body: { action: 'approve' },
+      version: certified.rowVersion,
+    });
+    expect(approval.statusCode, approval.body).toBe(403);
   });
 
   it('takes the last step back, by the company that took it and with a reason', async () => {
