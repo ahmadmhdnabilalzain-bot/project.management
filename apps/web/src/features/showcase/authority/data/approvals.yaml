@@ -1,0 +1,1288 @@
+# Demo showcase: authority approvals, permits and certificates. Invented data, written by scripts/generate_showcase_authority.mjs:
+# change the script, not this file. Every *_day is a whole number of days from today.
+authorities:
+  - id: 'auth-building-control'
+    name: 'Emirate Building Control Authority'
+    name_ar: 'هيئة الرقابة على البناء في الإمارة'
+  - id: 'auth-civil-defence'
+    name: 'Emirate Civil Defence Directorate'
+    name_ar: 'مديرية الدفاع المدني في الإمارة'
+  - id: 'auth-power-water'
+    name: 'Emirate Power and Water Utility'
+    name_ar: 'مرفق الكهرباء والمياه في الإمارة'
+  - id: 'auth-roads'
+    name: 'Emirate Roads and Transport Department'
+    name_ar: 'دائرة الطرق والنقل في الإمارة'
+  - id: 'auth-drainage'
+    name: 'Emirate Drainage and Sewerage Department'
+    name_ar: 'دائرة الصرف الصحي في الإمارة'
+  - id: 'auth-environment'
+    name: 'Emirate Environment Department'
+    name_ar: 'دائرة البيئة في الإمارة'
+  - id: 'auth-telecom'
+    name: 'Telecom Operator'
+    name_ar: 'مزوّد خدمات الهاتف والإنترنت'
+  - id: 'auth-aviation'
+    name: 'Civil Aviation Department'
+    name_ar: 'دائرة الطيران المدني'
+  - id: 'auth-conformity'
+    name: 'Product Conformity Body'
+    name_ar: 'جهة مطابقة المنتجات'
+  - id: 'auth-security'
+    name: 'Security Systems Regulator'
+    name_ar: 'الجهة المنظِّمة لأنظمة الأمن'
+  - id: 'auth-developer'
+    name: 'Master Developer of the district'
+    name_ar: 'المطوّر الرئيسي للمنطقة'
+approvals:
+  - id: 'apv-001'
+    category: 'planning'
+    stage: 'planning'
+    title: 'Affection plan and master developer NOC'
+    title_ar: 'مخطط الأرض وعدم ممانعة المطوّر الرئيسي'
+    authority: 'auth-developer'
+    obtained_by: 'lead-alder-finch'
+    status: 'obtained'
+    reference: '999-PLN-0001'
+    needed_day: -952
+    submitted_day: -975
+    decided_day: -952
+    valid_until_day: null
+    renewal: null
+    fee_status: 'paid'
+    fee_aed: 15000
+    fee_paid_by: 'dev-cedar-plateau'
+    needs: []
+    drawings:
+      - 'A-LH-000'
+    conditions: []
+    comments: []
+    source:
+      instrument: 'Developer practice'
+      article: null
+      register: 'DXB-DEV-001'
+      official: false
+  - id: 'apv-002'
+    category: 'planning'
+    stage: 'planning'
+    title: 'Plot survey with photographs before design'
+    title_ar: 'مسح القطعة بالصور قبل التصميم'
+    authority: 'auth-building-control'
+    obtained_by: 'lead-alder-finch'
+    status: 'obtained'
+    reference: '999-PLN-0002'
+    needed_day: -938
+    submitted_day: -945
+    decided_day: -938
+    valid_until_day: null
+    renewal: null
+    fee_status: 'paid'
+    fee_aed: null
+    fee_paid_by: 'lead-alder-finch'
+    needs:
+      - 'apv-001'
+    drawings: []
+    conditions: []
+    comments: []
+    source:
+      instrument: 'Municipal Circular 3-1-1'
+      article: null
+      register: 'DXB-DM-004'
+      official: true
+  - id: 'apv-003'
+    category: 'planning'
+    stage: 'planning'
+    title: 'Consultant registration on the project'
+    title_ar: 'تسجيل الاستشاري على المشروع'
+    authority: 'auth-building-control'
+    obtained_by: 'lead-alder-finch'
+    status: 'obtained'
+    reference: '999-PLN-0003'
+    needed_day: -936
+    submitted_day: -940
+    decided_day: -936
+    valid_until_day: 95
+    renewal:
+      en: 'Yearly. Start the renewal 30 days before it ends.'
+      ar: 'سنوياً. يبدأ التجديد قبل الانتهاء بثلاثين يوماً.'
+    fee_status: 'paid'
+    fee_aed: null
+    fee_paid_by: 'lead-alder-finch'
+    needs: []
+    drawings: []
+    conditions: []
+    comments: []
+    source:
+      instrument: 'Law 14 of 2025'
+      article: null
+      register: 'DXB-LAW-005'
+      official: true
+  - id: 'apv-004'
+    category: 'environment'
+    stage: 'planning'
+    title: 'Environmental clearance'
+    title_ar: 'الموافقة البيئية'
+    authority: 'auth-environment'
+    obtained_by: 'dev-cedar-plateau'
+    status: 'obtained'
+    reference: '999-PLN-0004'
+    needed_day: -880
+    submitted_day: -920
+    decided_day: -880
+    valid_until_day: null
+    renewal: null
+    fee_status: 'paid'
+    fee_aed: 8000
+    fee_paid_by: 'dev-cedar-plateau'
+    needs:
+      - 'apv-002'
+    drawings: []
+    conditions: []
+    comments: []
+    source:
+      instrument: 'Municipal environmental clearance guidance, May 2024'
+      article: null
+      register: 'DXB-ENV-006'
+      official: true
+  - id: 'apv-005'
+    category: 'building'
+    stage: 'design'
+    title: 'Preliminary (concept) design approval'
+    title_ar: 'اعتماد التصميم المبدئي'
+    authority: 'auth-building-control'
+    obtained_by: 'lead-alder-finch'
+    status: 'obtained'
+    reference: '999-DES-0005'
+    needed_day: -905
+    submitted_day: -930
+    decided_day: -905
+    valid_until_day: null
+    renewal: null
+    fee_status: 'paid'
+    fee_aed: null
+    fee_paid_by: 'lead-alder-finch'
+    needs:
+      - 'apv-002'
+    drawings:
+      - 'A-LH-101'
+    conditions: []
+    comments: []
+    source:
+      instrument: 'Development authority design service pages'
+      article: null
+      register: null
+      official: true
+  - id: 'apv-006'
+    category: 'civil_defence'
+    stage: 'design'
+    title: 'Civil defence final design approval (fire and life safety)'
+    title_ar: 'اعتماد الدفاع المدني النهائي للتصميم (الحريق وسلامة الأرواح)'
+    authority: 'auth-civil-defence'
+    obtained_by: 'lead-alder-finch'
+    status: 'obtained'
+    reference: '999-DES-0006'
+    needed_day: -846
+    submitted_day: -885
+    decided_day: -846
+    valid_until_day: null
+    renewal: null
+    fee_status: 'paid'
+    fee_aed: 22000
+    fee_paid_by: 'lead-alder-finch'
+    needs:
+      - 'apv-005'
+    drawings:
+      - 'FA-LH-101'
+      - 'FF-LH-101'
+    conditions:
+      - en: 'Any change to an exit, a stair or a fire door is submitted again before it is built.'
+        ar: 'أي تعديل على مخرج أو درج أو باب حريق يُقدَّم من جديد قبل تنفيذه.'
+    comments: []
+    source:
+      instrument: 'Ministerial Decision 213 of 2017'
+      article: null
+      register: 'FED-FIRE-004'
+      official: false
+  - id: 'apv-007'
+    category: 'power_water'
+    stage: 'design'
+    title: 'Utility building NOC (electricity and water)'
+    title_ar: 'عدم ممانعة المبنى للكهرباء والمياه'
+    authority: 'auth-power-water'
+    obtained_by: 'mepc-cobalt-grove'
+    status: 'obtained'
+    reference: '999-DES-0007'
+    needed_day: -852
+    submitted_day: -875
+    decided_day: -852
+    valid_until_day: null
+    renewal: null
+    fee_status: 'paid'
+    fee_aed: null
+    fee_paid_by: 'mepc-cobalt-grove'
+    needs:
+      - 'apv-005'
+    drawings: []
+    conditions:
+      - en: 'One substation room on the ground floor with access from the road.'
+        ar: 'غرفة محطة فرعية في الطابق الأرضي بمدخل من الطريق.'
+    comments: []
+    source: null
+  - id: 'apv-008'
+    category: 'building'
+    stage: 'design'
+    title: 'Final design approval (architecture, structure, mechanical)'
+    title_ar: 'اعتماد التصميم النهائي (المعماري والإنشائي والميكانيكي)'
+    authority: 'auth-building-control'
+    obtained_by: 'lead-alder-finch'
+    status: 'obtained'
+    reference: '999-DES-0008'
+    needed_day: -840
+    submitted_day: -845
+    decided_day: -840
+    valid_until_day: null
+    renewal: null
+    fee_status: 'paid'
+    fee_aed: null
+    fee_paid_by: 'lead-alder-finch'
+    needs:
+      - 'apv-005'
+      - 'apv-006'
+      - 'apv-007'
+    drawings:
+      - 'ARC-GA-101'
+      - 'STR-SL-301'
+      - 'STR-RF-501'
+    conditions: []
+    comments: []
+    source:
+      instrument: 'Development authority design service pages'
+      article: null
+      register: null
+      official: true
+  - id: 'apv-009'
+    category: 'structure'
+    stage: 'design'
+    title: 'Independent third-party structural review'
+    title_ar: 'المراجعة الإنشائية المستقلة من طرف ثالث'
+    authority: 'auth-building-control'
+    obtained_by: 'dev-cedar-plateau'
+    status: 'obtained'
+    reference: '999-DES-0009'
+    needed_day: -856
+    submitted_day: -880
+    decided_day: -856
+    valid_until_day: null
+    renewal: null
+    fee_status: 'paid'
+    fee_aed: 65000
+    fee_paid_by: 'dev-cedar-plateau'
+    needs:
+      - 'apv-005'
+    drawings:
+      - 'STR-RF-501'
+    conditions: []
+    comments: []
+    source:
+      instrument: 'Municipal Circular 13-1-1'
+      article: null
+      register: 'DXB-DM-053'
+      official: true
+  - id: 'apv-010'
+    category: 'structure'
+    stage: 'design'
+    title: 'Post-tension design approval, podium and tower slabs'
+    title_ar: 'اعتماد تصميم الشد اللاحق لبلاطات القاعدة والبرج'
+    authority: 'auth-building-control'
+    obtained_by: 'lead-alder-finch'
+    status: 'obtained'
+    reference: '999-DES-0010'
+    needed_day: -850
+    submitted_day: -862
+    decided_day: -850
+    valid_until_day: null
+    renewal: null
+    fee_status: 'paid'
+    fee_aed: null
+    fee_paid_by: 'lead-alder-finch'
+    needs:
+      - 'apv-009'
+    drawings:
+      - 'STR-SL-301'
+    conditions: []
+    comments: []
+    source:
+      instrument: 'Development authority design service pages'
+      article: null
+      register: null
+      official: true
+  - id: 'apv-011'
+    category: 'drainage'
+    stage: 'design'
+    title: 'Drainage design approval'
+    title_ar: 'اعتماد تصميم الصرف'
+    authority: 'auth-drainage'
+    obtained_by: 'mepc-cobalt-grove'
+    status: 'obtained'
+    reference: '999-DES-0011'
+    needed_day: -848
+    submitted_day: -870
+    decided_day: -848
+    valid_until_day: null
+    renewal: null
+    fee_status: 'paid'
+    fee_aed: null
+    fee_paid_by: 'mepc-cobalt-grove'
+    needs:
+      - 'apv-005'
+    drawings:
+      - 'P-LH-101'
+    conditions: []
+    comments: []
+    source: null
+  - id: 'apv-012'
+    category: 'telecom'
+    stage: 'design'
+    title: 'Telecom operator NOC on the design'
+    title_ar: 'عدم ممانعة مزوّد الهاتف والإنترنت على التصميم'
+    authority: 'auth-telecom'
+    obtained_by: 'mepc-cobalt-grove'
+    status: 'obtained'
+    reference: '999-DES-0012'
+    needed_day: -851
+    submitted_day: -868
+    decided_day: -851
+    valid_until_day: null
+    renewal: null
+    fee_status: 'paid'
+    fee_aed: null
+    fee_paid_by: 'mepc-cobalt-grove'
+    needs:
+      - 'apv-005'
+    drawings: []
+    conditions: []
+    comments: []
+    source:
+      instrument: 'Telecom regulator Building Telecommunications Network Specification Manual V3.0'
+      article: null
+      register: 'FED-G3-TEL-001'
+      official: true
+  - id: 'apv-013'
+    category: 'roads'
+    stage: 'design'
+    title: 'Traffic impact study and site access'
+    title_ar: 'دراسة التأثير المروري ومدخل الموقع'
+    authority: 'auth-roads'
+    obtained_by: 'lead-alder-finch'
+    status: 'obtained'
+    reference: '999-DES-0013'
+    needed_day: -858
+    submitted_day: -890
+    decided_day: -858
+    valid_until_day: null
+    renewal: null
+    fee_status: 'paid'
+    fee_aed: 12000
+    fee_paid_by: 'dev-cedar-plateau'
+    needs:
+      - 'apv-005'
+    drawings: []
+    conditions: []
+    comments: []
+    source:
+      instrument: 'Law 6 of 2006; Administrative Resolution 603 of 2021'
+      article: 'Law 6/2006 Art. 5'
+      register: 'DXB-B3-012'
+      official: true
+  - id: 'apv-014'
+    category: 'crane'
+    stage: 'design'
+    title: 'Civil aviation NOC for the building and cranes'
+    title_ar: 'عدم ممانعة الطيران المدني للمبنى والرافعات'
+    authority: 'auth-aviation'
+    obtained_by: 'lead-alder-finch'
+    status: 'obtained'
+    reference: '999-DES-0014'
+    needed_day: -849
+    submitted_day: -866
+    decided_day: -849
+    valid_until_day: 340
+    renewal: null
+    fee_status: 'paid'
+    fee_aed: null
+    fee_paid_by: 'lead-alder-finch'
+    needs:
+      - 'apv-005'
+    drawings: []
+    conditions:
+      - en: 'Crane jib ends carry a red warning light at night.'
+        ar: 'يُثبَّت ضوء تحذير أحمر على أطراف أذرع الرافعات ليلاً.'
+    comments: []
+    source:
+      instrument: 'Law 7 of 2015; Law 19 of 2010'
+      article: null
+      register: 'DXB-GEN-003'
+      official: false
+  - id: 'apv-015'
+    category: 'building'
+    stage: 'design'
+    title: 'Swimming pool plan approval'
+    title_ar: 'اعتماد مخططات حوض السباحة'
+    authority: 'auth-building-control'
+    obtained_by: 'lead-alder-finch'
+    status: 'obtained'
+    reference: '999-DES-0015'
+    needed_day: -843
+    submitted_day: -850
+    decided_day: -843
+    valid_until_day: null
+    renewal: null
+    fee_status: 'paid'
+    fee_aed: null
+    fee_paid_by: 'lead-alder-finch'
+    needs:
+      - 'apv-005'
+    drawings: []
+    conditions: []
+    comments: []
+    source:
+      instrument: 'Law 2 of 2026'
+      article: 'Art. 11'
+      register: 'DXB-LAW-003'
+      official: true
+  - id: 'apv-016'
+    category: 'building'
+    stage: 'design'
+    title: 'BIM model filed with the permit'
+    title_ar: 'إيداع نموذج معلومات البناء مع التصريح'
+    authority: 'auth-building-control'
+    obtained_by: 'lead-alder-finch'
+    status: 'obtained'
+    reference: '999-DES-0016'
+    needed_day: -841
+    submitted_day: -843
+    decided_day: -841
+    valid_until_day: null
+    renewal: null
+    fee_status: 'paid'
+    fee_aed: null
+    fee_paid_by: 'lead-alder-finch'
+    needs:
+      - 'apv-008'
+    drawings: []
+    conditions: []
+    comments: []
+    source:
+      instrument: 'Municipal Circular 9-1-3 of 2026'
+      article: null
+      register: 'DXB-DM-011'
+      official: true
+  - id: 'apv-017'
+    category: 'building'
+    stage: 'permit'
+    title: 'Contractor registration on the project'
+    title_ar: 'تسجيل المقاول على المشروع'
+    authority: 'auth-building-control'
+    obtained_by: 'gc-ironbark'
+    status: 'obtained'
+    reference: '999-PRM-0017'
+    needed_day: -578
+    submitted_day: -585
+    decided_day: -578
+    valid_until_day: 48
+    renewal:
+      en: 'Yearly. A lapsed registration stops new permits.'
+      ar: 'سنوياً. انتهاء التسجيل يوقف التصاريح الجديدة.'
+    fee_status: 'paid'
+    fee_aed: null
+    fee_paid_by: 'gc-ironbark'
+    needs: []
+    drawings: []
+    conditions: []
+    comments: []
+    source:
+      instrument: 'Law 7 of 2025'
+      article: 'Arts 5, 12'
+      register: 'DXB-LAW-004'
+      official: true
+  - id: 'apv-018'
+    category: 'building'
+    stage: 'permit'
+    title: 'Approval of the facade subcontractor'
+    title_ar: 'اعتماد مقاول الواجهات من الباطن'
+    authority: 'auth-building-control'
+    obtained_by: 'gc-ironbark'
+    status: 'obtained'
+    reference: '999-PRM-0018'
+    needed_day: -219
+    submitted_day: -240
+    decided_day: -219
+    valid_until_day: null
+    renewal: null
+    fee_status: 'paid'
+    fee_aed: null
+    fee_paid_by: 'gc-ironbark'
+    needs:
+      - 'apv-017'
+    drawings: []
+    conditions: []
+    comments: []
+    source:
+      instrument: 'Law 7 of 2025'
+      article: 'Arts 16-17'
+      register: 'DXB-LAW-004'
+      official: true
+  - id: 'apv-019'
+    category: 'building'
+    stage: 'permit'
+    title: 'Insurance policy linked to the building permit'
+    title_ar: 'وثيقة التأمين المرتبطة برخصة البناء'
+    authority: 'auth-building-control'
+    obtained_by: 'gc-ironbark'
+    status: 'obtained'
+    reference: '999-PRM-0019'
+    needed_day: -562
+    submitted_day: -566
+    decided_day: -562
+    valid_until_day: 27
+    renewal:
+      en: 'The permit is held if the policy lapses.'
+      ar: 'تُعلَّق الرخصة إذا انتهت الوثيقة.'
+    fee_status: 'paid'
+    fee_aed: null
+    fee_paid_by: 'gc-ironbark'
+    needs:
+      - 'apv-017'
+    drawings: []
+    conditions: []
+    comments: []
+    source:
+      instrument: 'Executive Council Resolution 28 of 2022'
+      article: null
+      register: 'DXB-DM-006'
+      official: true
+  - id: 'apv-020'
+    category: 'building'
+    stage: 'permit'
+    title: 'Building permit with demarcation certificate'
+    title_ar: 'رخصة البناء وشهادة تعيين الحدود'
+    authority: 'auth-building-control'
+    obtained_by: 'gc-ironbark'
+    status: 'obtained'
+    reference: '999-PRM-0020'
+    needed_day: -541
+    submitted_day: -560
+    decided_day: -541
+    valid_until_day: 300
+    renewal: null
+    fee_status: 'paid'
+    fee_aed: 186000
+    fee_paid_by: 'dev-cedar-plateau'
+    needs:
+      - 'apv-008'
+      - 'apv-006'
+    drawings:
+      - 'ARC-GA-101'
+      - 'ARC-LH-401'
+    conditions:
+      - en: 'The approved drawings are kept on site.'
+        ar: 'تُحفظ المخططات المعتمدة في الموقع.'
+      - en: 'The site board shows the permit number.'
+        ar: 'تُعرض لوحة الموقع رقم الرخصة.'
+    comments: []
+    source:
+      instrument: 'Local Order 3 of 1999'
+      article: 'Arts 8, 9'
+      register: 'DXB-S2-092'
+      official: true
+  - id: 'apv-021'
+    category: 'environment'
+    stage: 'permit'
+    title: 'Contractor safety plan approved by the engineer'
+    title_ar: 'خطة السلامة للمقاول المعتمدة من المهندس'
+    authority: 'auth-building-control'
+    obtained_by: 'gc-ironbark'
+    status: 'obtained'
+    reference: '999-PRM-0021'
+    needed_day: -505
+    submitted_day: -520
+    decided_day: -505
+    valid_until_day: null
+    renewal: null
+    fee_status: 'paid'
+    fee_aed: null
+    fee_paid_by: 'gc-ironbark'
+    needs:
+      - 'apv-020'
+    drawings: []
+    conditions: []
+    comments: []
+    source:
+      instrument: 'Municipal Safety Guide for Construction Works, July 2026'
+      article: null
+      register: 'DXB-SAF-001'
+      official: true
+  - id: 'apv-022'
+    category: 'structure'
+    stage: 'permit'
+    title: 'Site preparation and shoring permit'
+    title_ar: 'تصريح تجهيز الموقع وسند جوانب الحفر'
+    authority: 'auth-building-control'
+    obtained_by: 'gc-ironbark'
+    status: 'obtained'
+    reference: '999-PRM-0022'
+    needed_day: -387
+    submitted_day: -393
+    decided_day: -387
+    valid_until_day: null
+    renewal: null
+    fee_status: 'paid'
+    fee_aed: 9000
+    fee_paid_by: 'gc-ironbark'
+    needs:
+      - 'apv-020'
+    drawings:
+      - 'STR-SH-001'
+    conditions: []
+    comments: []
+    source: null
+  - id: 'apv-023'
+    category: 'environment'
+    stage: 'permit'
+    title: 'Dewatering NOC'
+    title_ar: 'عدم ممانعة نزح المياه الجوفية'
+    authority: 'auth-environment'
+    obtained_by: 'gc-ironbark'
+    status: 'obtained'
+    reference: '999-PRM-0023'
+    needed_day: -371
+    submitted_day: -380
+    decided_day: -371
+    valid_until_day: 12
+    renewal:
+      en: 'Every six months while pumping continues. The application is not yet made.'
+      ar: 'كل ستة أشهر ما دام الضخ مستمراً. لم يُقدَّم طلب التجديد بعد.'
+    fee_status: 'paid'
+    fee_aed: 3500
+    fee_paid_by: 'gc-ironbark'
+    needs:
+      - 'apv-022'
+    drawings: []
+    conditions: []
+    comments: []
+    source:
+      instrument: 'Development authority permits pages'
+      article: null
+      register: null
+      official: true
+  - id: 'apv-024'
+    category: 'roads'
+    stage: 'permit'
+    title: 'Right-of-way permit for hoarding and site access'
+    title_ar: 'تصريح حرم الطريق للسياج ومدخل الموقع'
+    authority: 'auth-roads'
+    obtained_by: 'gc-ironbark'
+    status: 'obtained'
+    reference: '999-PRM-0024'
+    needed_day: -356
+    submitted_day: -372
+    decided_day: -356
+    valid_until_day: 25
+    renewal:
+      en: 'Yearly. Renew before the hoarding permit ends.'
+      ar: 'سنوياً. يُجدَّد قبل انتهاء تصريح السياج.'
+    fee_status: 'paid'
+    fee_aed: 14000
+    fee_paid_by: 'gc-ironbark'
+    needs:
+      - 'apv-020'
+    drawings: []
+    conditions: []
+    comments: []
+    source:
+      instrument: 'Executive Council Resolution 54 of 2021; Administrative Resolution 273 of 2025'
+      article: null
+      register: null
+      official: true
+  - id: 'apv-025'
+    category: 'crane'
+    stage: 'permit'
+    title: 'Tower crane erection and operating permit'
+    title_ar: 'تصريح تركيب وتشغيل الرافعة البرجية'
+    authority: 'auth-building-control'
+    obtained_by: 'gc-ironbark'
+    status: 'obtained'
+    reference: '999-PRM-0025'
+    needed_day: -192
+    submitted_day: -205
+    decided_day: -192
+    valid_until_day: 18
+    renewal:
+      en: 'Needs a new third-party load test certificate.'
+      ar: 'يتطلب شهادة اختبار حمولة جديدة من طرف ثالث.'
+    fee_status: 'paid'
+    fee_aed: 6000
+    fee_paid_by: 'gc-ironbark'
+    needs:
+      - 'apv-014'
+      - 'apv-021'
+    drawings: []
+    conditions: []
+    comments: []
+    source: null
+  - id: 'apv-026'
+    category: 'night_work'
+    stage: 'permit'
+    title: 'Night work permit, slab pours'
+    title_ar: 'تصريح العمل الليلي لصبّ البلاطات'
+    authority: 'auth-building-control'
+    obtained_by: 'gc-ironbark'
+    status: 'obtained'
+    reference: '999-PRM-0026'
+    needed_day: -22
+    submitted_day: -25
+    decided_day: -22
+    valid_until_day: 6
+    renewal:
+      en: 'Issued month by month.'
+      ar: 'يصدر شهراً بشهر.'
+    fee_status: 'paid'
+    fee_aed: 1500
+    fee_paid_by: 'gc-ironbark'
+    needs:
+      - 'apv-021'
+    drawings: []
+    conditions:
+      - en: 'No concrete pump on the residential side after 22:00.'
+        ar: 'لا تعمل مضخة الخرسانة من جهة السكن بعد الساعة 22:00.'
+    comments: []
+    source:
+      instrument: 'Municipal Safety Guide for Construction Works, July 2026'
+      article: null
+      register: 'DXB-SAF-007'
+      official: true
+  - id: 'apv-027'
+    category: 'building'
+    stage: 'permit'
+    title: 'Scaffold certificates with inspection tags'
+    title_ar: 'شهادات السقالات مع بطاقات الفحص'
+    authority: 'auth-building-control'
+    obtained_by: 'gc-ironbark'
+    status: 'obtained'
+    reference: '999-PRM-0027'
+    needed_day: -38
+    submitted_day: -40
+    decided_day: -38
+    valid_until_day: 52
+    renewal: null
+    fee_status: 'paid'
+    fee_aed: null
+    fee_paid_by: 'gc-ironbark'
+    needs:
+      - 'apv-021'
+    drawings: []
+    conditions: []
+    comments: []
+    source:
+      instrument: 'Development authority Circular 656'
+      article: null
+      register: null
+      official: true
+  - id: 'apv-028'
+    category: 'building'
+    stage: 'permit'
+    title: 'Site guards, lighting and cameras'
+    title_ar: 'حراسة الموقع والإنارة والكاميرات'
+    authority: 'auth-security'
+    obtained_by: 'gc-ironbark'
+    status: 'obtained'
+    reference: '999-PRM-0028'
+    needed_day: -500
+    submitted_day: -510
+    decided_day: -500
+    valid_until_day: null
+    renewal: null
+    fee_status: 'paid'
+    fee_aed: null
+    fee_paid_by: 'gc-ironbark'
+    needs:
+      - 'apv-020'
+    drawings: []
+    conditions: []
+    comments: []
+    source:
+      instrument: 'Municipal Circulars 12-4-1, 12-7-1, 12-11-1'
+      article: null
+      register: null
+      official: true
+  - id: 'apv-029'
+    category: 'power_water'
+    stage: 'permit'
+    title: 'Permit to work near the electricity and water network'
+    title_ar: 'تصريح العمل قرب شبكة الكهرباء والمياه'
+    authority: 'auth-power-water'
+    obtained_by: 'gc-ironbark'
+    status: 'obtained'
+    reference: '999-PRM-0029'
+    needed_day: -84
+    submitted_day: -96
+    decided_day: -84
+    valid_until_day: 96
+    renewal: null
+    fee_status: 'paid'
+    fee_aed: null
+    fee_paid_by: 'gc-ironbark'
+    needs:
+      - 'apv-020'
+    drawings: []
+    conditions: []
+    comments: []
+    source:
+      instrument: 'Cabinet Resolution 58 of 2026'
+      article: 'Schedule 1'
+      register: 'FED-UTIL-007'
+      official: true
+  - id: 'apv-030'
+    category: 'power_water'
+    stage: 'permit'
+    title: 'Temporary site power and water'
+    title_ar: 'الكهرباء والمياه المؤقتة للموقع'
+    authority: 'auth-power-water'
+    obtained_by: 'gc-ironbark'
+    status: 'obtained'
+    reference: '999-PRM-0030'
+    needed_day: -508
+    submitted_day: -520
+    decided_day: -508
+    valid_until_day: 210
+    renewal: null
+    fee_status: 'paid'
+    fee_aed: 4200
+    fee_paid_by: 'gc-ironbark'
+    needs:
+      - 'apv-020'
+    drawings: []
+    conditions: []
+    comments: []
+    source: null
+  - id: 'apv-031'
+    category: 'roads'
+    stage: 'permit'
+    title: 'Road closure for the chiller delivery by mobile crane'
+    title_ar: 'إغلاق الطريق لتوريد المبرِّدات بالرافعة المتنقلة'
+    authority: 'auth-roads'
+    obtained_by: 'mep-palmcool'
+    status: 'returned'
+    reference: '999-PRM-0031'
+    needed_day: 16
+    submitted_day: -12
+    decided_day: null
+    valid_until_day: null
+    renewal: null
+    fee_status: 'due'
+    fee_aed: 2500
+    fee_paid_by: 'mep-palmcool'
+    needs:
+      - 'apv-024'
+    drawings: []
+    conditions: []
+    comments:
+      - en: 'Attach the traffic diversion plan with signs and a flagman at both ends.'
+        ar: 'أرفق مخطط تحويل السير مع اللافتات ومنظّم عند الطرفين.'
+        owner: 'mep-palmcool'
+        due_day: 2
+        status: 'open'
+      - en: 'The closure may not cover the school hours of the neighbouring plot.'
+        ar: 'لا يجوز أن يشمل الإغلاق ساعات مدرسة القطعة المجاورة.'
+        owner: 'mep-palmcool'
+        due_day: 2
+        status: 'open'
+    source: null
+  - id: 'apv-032'
+    category: 'structure'
+    stage: 'construction'
+    title: 'Foundation inspection and piling completion'
+    title_ar: 'فحص الأساسات وإتمام الخوازيق'
+    authority: 'auth-building-control'
+    obtained_by: 'gc-ironbark'
+    status: 'obtained'
+    reference: '999-CON-0032'
+    needed_day: -293
+    submitted_day: -295
+    decided_day: -293
+    valid_until_day: null
+    renewal: null
+    fee_status: 'paid'
+    fee_aed: null
+    fee_paid_by: 'gc-ironbark'
+    needs:
+      - 'apv-022'
+    drawings: []
+    conditions: []
+    comments: []
+    source:
+      instrument: 'Municipal multi-storey permit procedure, version 4'
+      article: null
+      register: 'DXB-DM-002'
+      official: true
+  - id: 'apv-033'
+    category: 'structure'
+    stage: 'construction'
+    title: 'Shoring inspections at each excavation level'
+    title_ar: 'فحوص سند الحفر في كل منسوب'
+    authority: 'auth-building-control'
+    obtained_by: 'gc-ironbark'
+    status: 'obtained'
+    reference: '999-CON-0033'
+    needed_day: -298
+    submitted_day: -340
+    decided_day: -298
+    valid_until_day: null
+    renewal: null
+    fee_status: 'paid'
+    fee_aed: null
+    fee_paid_by: 'gc-ironbark'
+    needs:
+      - 'apv-022'
+    drawings: []
+    conditions: []
+    comments: []
+    source:
+      instrument: 'Municipal Circular 11-4-1'
+      article: null
+      register: 'DXB-DM-040'
+      official: true
+  - id: 'apv-034'
+    category: 'building'
+    stage: 'construction'
+    title: 'Reinforcement steel conformity records'
+    title_ar: 'سجلات مطابقة حديد التسليح'
+    authority: 'auth-conformity'
+    obtained_by: 'gc-ironbark'
+    status: 'obtained'
+    reference: '999-CON-0034'
+    needed_day: -52
+    submitted_day: -60
+    decided_day: -52
+    valid_until_day: 130
+    renewal: null
+    fee_status: 'paid'
+    fee_aed: null
+    fee_paid_by: 'gc-ironbark'
+    needs: []
+    drawings: []
+    conditions: []
+    comments: []
+    source:
+      instrument: 'Cabinet Resolution 121 of 2023'
+      article: null
+      register: 'FED-PROD-010'
+      official: true
+  - id: 'apv-035'
+    category: 'civil_defence'
+    stage: 'construction'
+    title: 'Civil defence first-fix inspection, fire alarm and smoke control'
+    title_ar: 'فحص الدفاع المدني للتمديدات الأولى لإنذار الحريق والتحكم بالدخان'
+    authority: 'auth-civil-defence'
+    obtained_by: 'mep-palmcool'
+    status: 'returned'
+    reference: '999-CON-0035'
+    needed_day: 6
+    submitted_day: -9
+    decided_day: null
+    valid_until_day: null
+    renewal: null
+    fee_status: 'paid'
+    fee_aed: null
+    fee_paid_by: 'mep-palmcool'
+    needs:
+      - 'apv-006'
+    drawings:
+      - 'FA-LH-101'
+    conditions: []
+    comments:
+      - en: 'The fire alarm panel is not at the location shown on the approved fire alarm layout.'
+        ar: 'لوحة إنذار الحريق ليست في الموقع المبيَّن على مخطط الإنذار المعتمد.'
+        owner: 'mep-palmcool'
+        due_day: 6
+        status: 'open'
+      - en: 'Smoke damper access panels are missing in the L7 corridor services zone.'
+        ar: 'فتحات الوصول إلى مخمدات الدخان مفقودة في ممر الخدمات بالطابق السابع.'
+        owner: 'mep-palmcool'
+        due_day: 8
+        status: 'open'
+      - en: 'Fire stopping is missing at two riser penetrations on L8.'
+        ar: 'مانع انتشار الحريق مفقود عند فتحتين في المناور بالطابق الثامن.'
+        owner: 'gc-ironbark'
+        due_day: 10
+        status: 'open'
+    source: null
+  - id: 'apv-036'
+    category: 'power_water'
+    stage: 'construction'
+    title: 'Permanent water and electricity connection application'
+    title_ar: 'طلب التوصيل الدائم للكهرباء والمياه'
+    authority: 'auth-power-water'
+    obtained_by: 'mep-palmcool'
+    status: 'submitted'
+    reference: '999-CON-0036'
+    needed_day: 120
+    submitted_day: -21
+    decided_day: null
+    valid_until_day: null
+    renewal: null
+    fee_status: 'due'
+    fee_aed: 98000
+    fee_paid_by: 'dev-cedar-plateau'
+    needs:
+      - 'apv-007'
+    drawings: []
+    conditions: []
+    comments: []
+    source:
+      instrument: 'Federal utility services guide, third edition'
+      article: null
+      register: 'FED-UTIL-006'
+      official: true
+  - id: 'apv-037'
+    category: 'drainage'
+    stage: 'construction'
+    title: 'Drainage connection to the public sewer'
+    title_ar: 'ربط الصرف بالشبكة العامة'
+    authority: 'auth-drainage'
+    obtained_by: 'mep-palmcool'
+    status: 'submitted'
+    reference: '999-CON-0037'
+    needed_day: 150
+    submitted_day: -14
+    decided_day: null
+    valid_until_day: null
+    renewal: null
+    fee_status: 'paid'
+    fee_aed: 11000
+    fee_paid_by: 'mep-palmcool'
+    needs:
+      - 'apv-011'
+    drawings:
+      - 'P-LH-101'
+    conditions: []
+    comments: []
+    source: null
+  - id: 'apv-038'
+    category: 'lift'
+    stage: 'testing'
+    title: 'Lift conformity certificate, both passenger lifts'
+    title_ar: 'شهادة مطابقة المصعدين'
+    authority: 'auth-conformity'
+    obtained_by: 'gc-ironbark'
+    status: 'not_started'
+    reference: null
+    needed_day: 215
+    submitted_day: null
+    decided_day: null
+    valid_until_day: null
+    renewal: null
+    fee_status: 'not_due'
+    fee_aed: null
+    fee_paid_by: 'gc-ironbark'
+    needs:
+      - 'apv-036'
+    drawings: []
+    conditions: []
+    comments: []
+    source:
+      instrument: 'Cabinet Decision 31 of 2014'
+      article: 'Art. 13'
+      register: 'FED-PROD-011'
+      official: false
+  - id: 'apv-039'
+    category: 'building'
+    stage: 'testing'
+    title: 'Indoor air quality test before occupancy'
+    title_ar: 'اختبار جودة الهواء الداخلي قبل الإشغال'
+    authority: 'auth-environment'
+    obtained_by: 'gc-ironbark'
+    status: 'not_started'
+    reference: null
+    needed_day: 255
+    submitted_day: null
+    decided_day: null
+    valid_until_day: null
+    renewal: null
+    fee_status: 'not_due'
+    fee_aed: null
+    fee_paid_by: 'gc-ironbark'
+    needs: []
+    drawings: []
+    conditions: []
+    comments: []
+    source:
+      instrument: 'Emirate Building Code, part H'
+      article: null
+      register: 'DXB-DBC-112'
+      official: true
+  - id: 'apv-040'
+    category: 'telecom'
+    stage: 'completion'
+    title: 'Telecom operator acceptance certificate'
+    title_ar: 'شهادة قبول مزوّد الهاتف والإنترنت'
+    authority: 'auth-telecom'
+    obtained_by: 'mep-palmcool'
+    status: 'not_started'
+    reference: null
+    needed_day: 250
+    submitted_day: null
+    decided_day: null
+    valid_until_day: null
+    renewal: null
+    fee_status: 'not_due'
+    fee_aed: null
+    fee_paid_by: 'mep-palmcool'
+    needs:
+      - 'apv-012'
+    drawings: []
+    conditions: []
+    comments: []
+    source:
+      instrument: 'Telecom regulator Building Telecommunications Network Specification Manual V3.0'
+      article: null
+      register: 'FED-G3-TEL-001'
+      official: true
+  - id: 'apv-041'
+    category: 'civil_defence'
+    stage: 'completion'
+    title: 'Civil defence completion certificate'
+    title_ar: 'شهادة إنجاز الدفاع المدني'
+    authority: 'auth-civil-defence'
+    obtained_by: 'gc-ironbark'
+    status: 'not_started'
+    reference: null
+    needed_day: 262
+    submitted_day: null
+    decided_day: null
+    valid_until_day: null
+    renewal: null
+    fee_status: 'not_due'
+    fee_aed: null
+    fee_paid_by: 'gc-ironbark'
+    needs:
+      - 'apv-035'
+    drawings: []
+    conditions: []
+    comments: []
+    source:
+      instrument: 'Civil defence service pages'
+      article: null
+      register: 'DXB-DCD-002'
+      official: false
+  - id: 'apv-042'
+    category: 'civil_defence'
+    stage: 'completion'
+    title: 'Connected home smoke detectors in the apartments'
+    title_ar: 'كواشف الدخان المنزلية المتصلة في الشقق'
+    authority: 'auth-civil-defence'
+    obtained_by: 'gc-ironbark'
+    status: 'not_started'
+    reference: null
+    needed_day: 245
+    submitted_day: null
+    decided_day: null
+    valid_until_day: null
+    renewal: null
+    fee_status: 'not_due'
+    fee_aed: null
+    fee_paid_by: 'gc-ironbark'
+    needs: []
+    drawings: []
+    conditions: []
+    comments: []
+    source:
+      instrument: 'Cabinet Resolutions 61, 85 and 90 of 2020'
+      article: null
+      register: 'FED-FIRE-010'
+      official: true
+  - id: 'apv-043'
+    category: 'building'
+    stage: 'completion'
+    title: 'Accessibility compliance at completion'
+    title_ar: 'مطابقة متطلبات أصحاب الهمم عند الإنجاز'
+    authority: 'auth-building-control'
+    obtained_by: 'lead-alder-finch'
+    status: 'not_started'
+    reference: null
+    needed_day: 265
+    submitted_day: null
+    decided_day: null
+    valid_until_day: null
+    renewal: null
+    fee_status: 'not_due'
+    fee_aed: null
+    fee_paid_by: 'lead-alder-finch'
+    needs: []
+    drawings: []
+    conditions: []
+    comments: []
+    source:
+      instrument: 'Municipal Circular 11-8-1'
+      article: null
+      register: 'DXB-DM-014'
+      official: true
+  - id: 'apv-044'
+    category: 'environment'
+    stage: 'completion'
+    title: 'Green building rating certificate'
+    title_ar: 'شهادة تصنيف المباني الخضراء'
+    authority: 'auth-building-control'
+    obtained_by: 'lead-alder-finch'
+    status: 'not_started'
+    reference: null
+    needed_day: 272
+    submitted_day: null
+    decided_day: null
+    valid_until_day: null
+    renewal: null
+    fee_status: 'not_due'
+    fee_aed: null
+    fee_paid_by: 'lead-alder-finch'
+    needs: []
+    drawings: []
+    conditions: []
+    comments: []
+    source:
+      instrument: 'Green building system, second edition; Municipal Circular 10-1-1'
+      article: null
+      register: 'DXB-GRN-001'
+      official: true
+  - id: 'apv-045'
+    category: 'building'
+    stage: 'completion'
+    title: 'Building completion certificate'
+    title_ar: 'شهادة إنجاز البناء'
+    authority: 'auth-building-control'
+    obtained_by: 'lead-alder-finch'
+    status: 'not_started'
+    reference: null
+    needed_day: 280
+    submitted_day: null
+    decided_day: null
+    valid_until_day: null
+    renewal: null
+    fee_status: 'not_due'
+    fee_aed: null
+    fee_paid_by: 'lead-alder-finch'
+    needs:
+      - 'apv-038'
+      - 'apv-040'
+      - 'apv-041'
+      - 'apv-043'
+      - 'apv-044'
+      - 'apv-036'
+      - 'apv-037'
+    drawings: []
+    conditions: []
+    comments: []
+    source:
+      instrument: 'Local Order 3 of 1999'
+      article: 'Art. 25'
+      register: 'DXB-S2-092'
+      official: true
