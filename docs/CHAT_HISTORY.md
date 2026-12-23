@@ -274,6 +274,33 @@ This page and the detailed handover are the answer.
   timekeeper become roles of a company, not of one project.
 - An installation now needs one more storage login, and one more database login once the timers run.
 
+**23:50 to 00:20, the leader** (the owner sleeps and has not written)
+
+- The demo contracts are on main. Signed in as each party, the consultants are refused every amount
+  and the contractors see only their own contracts and those directly under them.
+- The job for approval deadlines passed every check and is under review. Each installation needs one
+  more database login for it.
+- Sent back by their reviews and being corrected here: accepting an invitation by signing in (nobody
+  can take over an account; six points on shared computers, old links and traceability), the
+  subcontract tenders (another main contractor could tell from the response time that tenders
+  exist), the site checklists (a withdrawn form came back, and safety checks were missing), and the
+  plan from programme dates.
+- Told the owner that a safety professional should confirm the site checklists before a real site
+  uses them.
+- The attendance corrections wait for room on the leader's machine, which was overloaded.
+
+**00:20 to 00:50, the leader** (the owner sleeps and has not written)
+
+- Sending a drawing for review is approved after its second review and three more corrections: a
+  suspended consultant no longer leaves a drawing stuck, nobody reviews what they prepared, and an
+  approval covers one drawing number.
+- Approved as well: the plan from programme dates (0.6 seconds instead of 7, and a locked plan never
+  moves), accepting an invitation, the subcontract tenders and the site checklists. All of them wait
+  in one pull request for the review of the approval-deadline job.
+- The submittal screens are being connected to the real server. The leader promised to look at the
+  pictures before they go to main. Placing the stamp on the drawing and signing the decision come
+  after that.
+
 ## Arabic wording that needs a native reader
 
 - "Superseded": the drafts say ملغاة and "ملغى بإصدار أحدث"; the proposal is مُستبدلة.
