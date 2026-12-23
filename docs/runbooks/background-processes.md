@@ -81,6 +81,7 @@ are written again within a minute.
 | --- | --- | --- | --- |
 | `attachments.orphan-sweep` | 1 hour | 10 min | Removes upload objects older than 24 hours that nothing refers to |
 | `workflow.timer-sweep` | 1 minute | 5 min | Fires due reminders, due dates, escalations and deemed outcomes |
+| `tenancy.audit-chain-verification` | 1 day | 1 hour | Verifies the audit chain and anchors its head: [its own runbook](audit-chain-verification.md) |
 
 Each run logs one line, `job run finished`, with `job`, `outcome`, `durationMs` and the job's
 counts, and records `pm.jobs.run.duration`. Alert A-16 (ADR-0018 O8): a scheduled job with no
@@ -183,7 +184,8 @@ The abandoned-upload sweeper logs in as `pm_attachment_sweeper`, which may chang
 of every tenant, so it stays its own CronJob. The worker runs handlers of every module; giving it
 that login would give each of them that reach. A job belongs here only when what it adds to the
 worker reaches no further than the job needs: the timer job alone is handed the `pm_timer` login,
-which writes nothing and reads only what "The workflow timers" lists.
+which writes nothing and reads only what "The workflow timers" lists, and the audit verification
+alone the `pm_auditor` login, which reads the audit log and writes nothing.
 
 ## The canonical copy of an uploaded PDF
 

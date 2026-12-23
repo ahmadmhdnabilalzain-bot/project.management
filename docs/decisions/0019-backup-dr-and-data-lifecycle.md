@@ -607,3 +607,20 @@ of the client's backup, and D5 still forbids the database backups' location.
   would bring erased people's keys back.
 - **Open, for the people slice:** a person whose current key is lost needs a way to start a new key
   version. Until then nothing new can be stored for them.
+
+## Amendment 3 (2026-12-23): daily verification and anchors of the audit chain
+
+- The worker verifies the chain once a day, page by page and outside one long transaction, as
+  `pm_auditor`: it reads the audit log and writes nothing.
+- A verified head is anchored once per UTC day, one object per day, locked in compliance mode for
+  13 years, by a storage identity that can delete nothing. The chain is compared with the newest
+  anchor first. A chain that fails gets no anchor and no repair.
+- The anchor bucket is the operator's to give. Without it the chain is still verified and the worker
+  says that nothing is anchored. **It is required before the first client goes live.** A production
+  profile does not yet refuse to start without it, because no installation has the bucket.
+- A configured bucket without object lock is never written to, and the job fails. The process still
+  starts, where ADR-0012 asks a production deployment to refuse.
+- The signed restore record of "Audit chain after a restore" is not built. Until it is, an operator
+  records the restore by hand and starts a new anchor bucket
+  (`docs/runbooks/audit-chain-verification.md`).
+- Anchors are not signed, and chat chains are not anchored yet.

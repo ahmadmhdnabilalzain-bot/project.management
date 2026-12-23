@@ -827,8 +827,8 @@ The body is `{ "batchId", "sentAtDeviceTime", "events": [ { "deviceSeq", "worker
 - **Chain:** one chain per tenant. `hash = SHA-256(prev_hash || canonical_json(event without hash))`, the first `prev_hash` is 64 zeros, and `seq` is gapless per tenant. A per-tenant `pg_advisory_xact_lock` keeps the chain linear under concurrency. The hashed body is pinned by golden vectors in `audit-hash.test.ts`: changing it breaks every stored hash, so add a new version instead.
 - **Canonical JSON** (`canonical-json.ts`): sorted keys (UTF-16 order), no whitespace, ECMAScript number output, dates as ISO 8601 UTC with milliseconds, `null` for absence. `undefined`, `NaN`, `bigint` and class instances throw.
 - **Privileges:** the migration gives `pm_app` SELECT and INSERT only and revokes UPDATE, DELETE and TRUNCATE. `actor_id` and `record_id` have no foreign key (the log outlives the rows it describes).
-- **Verify a tenant's chain:** `pnpm --filter @pm/api audit:verify <tenant-uuid> [fromSeq]` (needs `DATABASE_URL` for `pm_app`). It prints one JSON line and exits 0 (intact), 1 (broken, with `brokenAtSeq` and `reason`) or 2 (could not run). Compare `headSeq` and `headHash` with the latest anchor: deleting the newest rows cannot be seen from the table alone.
-- **Anchor:** `AuditAnchorStore.put({ tenantId, seq, headHash, anchoredAt })` is a port with no adapter. ADR-0012 picks the write-once store per deployment target. The daily job is a later slice.
+- **Verify a tenant's chain:** `pnpm --filter @pm/api audit:verify <tenant-uuid> [fromSeq | --anchors]` (needs `AUDIT_VERIFY_DATABASE_URL` for `pm_auditor`; in `local`, `postgres://pm_auditor:pm_auditor_dev@localhost:5432/pm`). It logs JSON lines and exits 0 (intact), 1 (broken, or not what was anchored) or 2 (could not run). Without `--anchors`, deleting the newest rows cannot be seen.
+- **Daily job and anchors:** the worker's `tenancy.audit-chain-verification` walks the chain page by page (`chain-check.ts`) and writes its head once a day to a bucket with object lock (`s3-audit-anchor-store.ts`, `infra/storage/anchor-policy.json`; `make dev-up` creates `pm-audit-anchors`). See [the runbook](runbooks/audit-chain-verification.md).
 
 ## Idempotency and optimistic concurrency
 
@@ -1074,6 +1074,8 @@ process reads only its own settings:
 | `EVENTS_VERIFY_PUBLIC_KEYS`                             | worker  | required       | `keyId:base64` SPKI DER public keys, comma separated: the active key and every one not yet retired. |
 | `WORKFLOW_TIMERS`                                       | worker  | `on`           | `off` fires no reminder, due date or escalation; use it after a database restore (runbook).         |
 | `WORKFLOW_TIMER_DATABASE_URL`                           | worker  | required       | Login `pm_timer`, only while the timers are on. In `local`, unset leaves the job unscheduled.       |
+| `AUDIT_VERIFY_DATABASE_URL`                             | worker  | required       | Login `pm_auditor`, for the daily audit verification. In `local`, unset leaves it unscheduled.      |
+| `AUDIT_ANCHOR_S3_*`                                     | worker  | unset          | `BUCKET` (with object lock), `ACCESS_KEY_ID`, `SECRET_ACCESS_KEY`: all or none (runbook).           |
 | `WORKFLOW_DEEMED_WITHHOLD_BEFORE`                       | worker  | unset          | ISO 8601 with offset. Deemed outcomes that fell due before it are withheld; set after a restore.    |
 | `EVENTS_RELAY_HEALTH_PORT`, `EVENTS_WORKER_HEALTH_PORT` | each    | `3001`, `3002` | `GET /healthz` and `GET /readyz`. No other route.                                                   |
 | `SHUTDOWN_TIMEOUT_MS`                                   | both    | `25000`        | Upper bound of a graceful stop on `SIGTERM`.                                                        |

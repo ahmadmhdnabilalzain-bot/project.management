@@ -62,6 +62,12 @@ database:
     secretRef:
       name: ""
       key: WORKFLOW_TIMER_DATABASE_URL
+  auditor:
+    # -- Login of the daily audit verification (role pm_auditor: it reads the audit log and writes
+    # nothing). Goes to the worker only. REQUIRED.
+    secretRef:
+      name: ""
+      key: AUDIT_VERIFY_DATABASE_URL
   # -- TCP port of the PostgreSQL server in the URLs above. Only the NetworkPolicy
   # reads it (egress to this port); the URLs themselves live in the Secrets.
   port: 5432
@@ -119,6 +125,16 @@ objectStorage:
     name: ""
     accessKeyIdKey: S3_DOCUMENT_ACCESS_KEY_ID
     secretAccessKeyKey: S3_DOCUMENT_SECRET_ACCESS_KEY
+  # -- Bucket the head of the audit chain is anchored in, once a day. Another bucket than `bucket`,
+  # created WITH object lock. REQUIRED before the first client goes live: without it a removal of
+  # the newest audit entries is not detected. Empty: the chain is verified and nothing is anchored.
+  auditAnchorBucket: ""
+  auditAnchorCredentialsSecretRef:
+    # -- Secret holding the access key pair of the anchors, used only with `auditAnchorBucket`. Give
+    # its identity infra/storage/anchor-policy.json: it may write and read anchors and delete nothing.
+    name: ""
+    accessKeyIdKey: AUDIT_ANCHOR_S3_ACCESS_KEY_ID
+    secretAccessKeyKey: AUDIT_ANCHOR_S3_SECRET_ACCESS_KEY
 
 oidc:
   # -- OIDC issuer URL, e.g. https://id.client.example/realms/pm. REQUIRED. The origin is
