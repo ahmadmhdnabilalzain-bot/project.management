@@ -123,7 +123,7 @@ ALTER ROLE pm_attachment_sweeper SET statement_timeout = '30s';
 ALTER ROLE pm_attachment_sweeper SET idle_in_transaction_session_timeout = '30s';
 ALTER ROLE pm_timer SET statement_timeout = '10s';
 ALTER ROLE pm_timer SET idle_in_transaction_session_timeout = '30s';
-ALTER ROLE pm_auditor SET statement_timeout = '30s';
+ALTER ROLE pm_auditor SET statement_timeout = '10s';
 ALTER ROLE pm_auditor SET idle_in_transaction_session_timeout = '30s';
 
 -- Changing an owner requires being able to SET ROLE to the new owner (PostgreSQL 16+).

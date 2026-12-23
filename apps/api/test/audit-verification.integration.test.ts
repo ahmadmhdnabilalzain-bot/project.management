@@ -1,4 +1,6 @@
+import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { promisify } from 'node:util';
 import {
   DeleteObjectCommand,
   ListObjectVersionsCommand,
@@ -218,6 +220,45 @@ describe('the anchor bucket', () => {
   });
 });
 
+describe('the manual command', () => {
+  const run = (args: readonly string[], endpoint = minio.anchors.endpoint ?? '') =>
+    promisify(execFile)(
+      process.execPath,
+      ['--import', 'tsx', 'src/platform/audit/cli/verify-chain.ts', ...args],
+      {
+        env: {
+          PATH: process.env['PATH'] ?? '',
+          NODE_ENV: 'test',
+          DEPLOYMENT_PROFILE: 'local',
+          AUDIT_VERIFY_DATABASE_URL: harness.auditorUrl,
+          S3_ENDPOINT: endpoint,
+          S3_REGION: minio.anchors.region,
+          S3_FORCE_PATH_STYLE: 'true',
+          AUDIT_ANCHOR_S3_BUCKET: minio.anchors.bucket,
+          AUDIT_ANCHOR_S3_ACCESS_KEY_ID: minio.anchors.accessKeyId,
+          AUDIT_ANCHOR_S3_SECRET_ACCESS_KEY: minio.anchors.secretAccessKey,
+        },
+      },
+    ).then(
+      () => 0,
+      (error: unknown) => (error as { code: number }).code,
+    );
+
+  it('compares with the anchors only when asked, and tells the outcomes apart', async () => {
+    const tenantId = await chainOf();
+    await anchorNow(tenantId);
+    expect(await run([tenantId, '--anchors'])).toBe(0);
+
+    await removeAbove(tenantId, 3);
+
+    expect(await run([tenantId])).toBe(0);
+    expect(await run([tenantId, '--anchors'])).toBe(1);
+    expect(await run([tenantId, '2'])).toBe(0);
+    expect(await run([tenantId, '--anchors'], 'http://127.0.0.1:1')).toBe(2);
+    expect(await run([tenantId, '2', '--anchors'])).toBe(2);
+  });
+});
+
 describe('the daily job', () => {
   const down = () => new S3AuditAnchorStore({ ...minio.anchors, endpoint: 'http://127.0.0.1:1' });
   const day = (date: string) => () => new Date(`${date}T02:00:00Z`);
@@ -267,6 +308,9 @@ describe('the daily job', () => {
   it('fails while the store is down, after walking the chain', async () => {
     const anchors = down();
 
+    await expect(check(await chainOf(1), anchors)).rejects.toMatchObject({
+      name: 'ObjectStorageError',
+    });
     await expect(run(anchors).result).rejects.toMatchObject({ name: 'ObjectStorageError' });
     anchors.close();
   });

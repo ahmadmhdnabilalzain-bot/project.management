@@ -1,10 +1,7 @@
 import { observePool } from '../platform/telemetry/metrics/db-pool-metrics.js';
-import { createGauge } from '../platform/telemetry/metrics/instruments.js';
+import { watchAnchorStore } from '../platform/audit/anchor-readiness.js';
 import { S3AuditAnchorStore } from '../platform/audit/s3-audit-anchor-store.js';
-import { errorClassName } from '../platform/events/consumers/error-sanitiser.js';
-import type { EventLogger } from '../platform/events/observability/ports.js';
 import type { WorkerConfig } from '../config/process-config.js';
-import { metrics } from '@opentelemetry/api';
 import type { DeferredDocumentJobs } from '../platform/documents/jobs/deferred-document-jobs.js';
 import { observeOldestDueTimer } from '../modules/platform/workflow/timer-backlog-gauge.js';
 import { DueTimerFinder } from '../modules/platform/workflow/timer-sweeper.js';
@@ -54,40 +51,6 @@ async function both(first: Promise<unknown>, second: Promise<unknown>): Promise<
 
 /** One page of the chain is read at a time. */
 const AUDIT_POOL_MAX = 2;
-/** A store that does not answer must not hold up the start. */
-const ANCHOR_CHECK_TIMEOUT_MS = 5_000;
-
-/**
- * Says at start what the anchors are worth, in the log, in the readiness output and as a metric.
- * Never stops the worker: the daily job checks again and fails while the bucket is not locked.
- */
-async function checkAnchorStore(
-  anchors: S3AuditAnchorStore | null,
-  logger: EventLogger,
-): Promise<() => 'up' | 'down'> {
-  let ready = false;
-  createGauge(metrics.getMeter('pm.audit'), 'pm.audit.anchor.ready', (result) => {
-    result.observe(ready ? 1 : 0, {});
-  });
-  if (anchors === null) {
-    logger.warn(
-      { code: 'AUDIT_ANCHOR_NOT_CONFIGURED' },
-      'no audit anchor bucket is set: a removal of the newest audit entries is not detected',
-    );
-  } else {
-    try {
-      await anchors.assertLocked(AbortSignal.timeout(ANCHOR_CHECK_TIMEOUT_MS));
-      ready = true;
-    } catch (error) {
-      logger.error(
-        { code: 'AUDIT_ANCHOR_UNUSABLE', cause: errorClassName(error) },
-        'the audit anchor bucket could not be confirmed as locked',
-      );
-    }
-  }
-  return () => (ready ? 'up' : 'down');
-}
-
 /** The timer job lists with one connection and needs a second only while a failure is counted. */
 const TIMER_POOL_MAX = 2;
 
@@ -176,7 +139,8 @@ export async function startWorkerProcess(
   if (auditPool !== null) {
     observePool(auditPool, 'audit');
   }
-  const anchors = anchorStorage === null ? null : new S3AuditAnchorStore(anchorStorage);
+  const anchorStore = anchorStorage === null ? null : new S3AuditAnchorStore(anchorStorage);
+  const { anchors, status: anchorStatus } = await watchAnchorStore(anchorStore, logger);
   const audit: AuditResources =
     auditPool === null
       ? { unavailable: 'AUDIT_VERIFY_DATABASE_URL is not set' }
@@ -220,7 +184,7 @@ export async function startWorkerProcess(
     [
       'audit anchor store',
       () => {
-        anchors?.close();
+        anchorStore?.close();
       },
     ],
   ] as const;
@@ -238,13 +202,10 @@ export async function startWorkerProcess(
 
   const assertAuditLogin =
     auditPool === null ? null : () => assertRestrictedRuntimeRole(auditPool, 'audit');
-  let anchorStatus: () => 'up' | 'down';
-
   try {
     await database.assertRestrictedRuntimeRole();
     await assertTimerLogin?.();
     await assertAuditLogin?.();
-    anchorStatus = await checkAnchorStore(anchors, logger);
     await installationCheck?.();
     await workers.start();
     scheduler.start();
