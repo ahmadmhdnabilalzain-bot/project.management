@@ -109,7 +109,7 @@ function ProjectSections() {
 
   return (
     <section aria-labelledby={headingId}>
-      <Heading level={2} id={headingId} className="mb-3 text-lg">
+      <Heading level={2} id={headingId} className="mb-2 text-sm text-text-muted">
         {t('project.sections')}
       </Heading>
       {sections.length === 0 ? (
@@ -120,12 +120,12 @@ function ProjectSections() {
             <li key={entry.id}>
               <Link
                 to={to}
-                className="flex h-full min-h-14 items-center gap-3 rounded-card border border-card-line bg-surface px-4 py-3 shadow-elev-1 transition-colors duration-(--dur-fast) ease-out hover:border-text hover:bg-surface-2"
+                className="flex h-full min-h-14 items-center gap-3 rounded-card border border-card-line bg-surface px-4 py-2 transition-colors duration-(--dur-fast) ease-out hover:border-border hover:bg-surface-2"
               >
                 <entry.icon className="size-5 shrink-0 text-text-muted" />
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="font-medium">{t(entry.labelKey)}</span>
-                  <span className="text-sm text-text-muted">{t(entry.descriptionKey)}</span>
+                  <span className="text-sm font-medium">{t(entry.labelKey)}</span>
+                  <span className="text-xs text-text-muted">{t(entry.descriptionKey)}</span>
                 </span>
                 <ChevronIcon className="size-5 shrink-0 text-text-muted rtl:-scale-x-100" />
               </Link>

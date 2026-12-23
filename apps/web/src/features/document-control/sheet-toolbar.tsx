@@ -22,6 +22,11 @@ interface SheetToolbarProps {
   readonly onFit: () => void;
 }
 
+/** Controls that act on one thing stand together, as on a drawing tool. */
+const GROUP =
+  'flex items-center rounded-control border border-divider-strong bg-surface p-px shadow-elev-1';
+const TOOL = 'min-w-9 px-2 max-md:min-w-11';
+
 /** Pages and zoom. On a phone they are one row, and fitting the width is under a menu button. */
 export function SheetToolbar(props: SheetToolbarProps) {
   const { page, pages, isSmallest, isLargest, onTurn, onZoom, onFit } = props;
@@ -30,20 +35,24 @@ export function SheetToolbar(props: SheetToolbarProps) {
   return (
     <Toolbar
       label={t('viewer.controls')}
-      className="flex items-center gap-1 border-b border-divider p-2 md:gap-2"
+      className="flex items-center gap-1 border-b border-divider bg-surface-2 p-1.5 md:gap-2"
       data-testid="sheet-toolbar"
     >
       {pages > 1 && (
-        <>
-          <IconButton
-            label={t('viewer.previous')}
-            icon={<ChevronIcon className="size-5 shrink-0 -scale-x-100 rtl:scale-x-100" />}
+        <span className={GROUP}>
+          <Button
+            variant="ghost"
+            size="sm"
+            className={TOOL}
+            aria-label={t('viewer.previous')}
             aria-disabled={page === 1}
             onClick={() => {
               onTurn(-1);
             }}
-          />
-          <span className="text-sm whitespace-nowrap">
+          >
+            <ChevronIcon className="size-5 shrink-0 -scale-x-100 rtl:scale-x-100" />
+          </Button>
+          <span className="px-1 text-sm whitespace-nowrap tabular-nums">
             {isPhone ? (
               <>
                 <span aria-hidden="true">{t('viewer.pageShort', { page, pages })}</span>
@@ -53,22 +62,27 @@ export function SheetToolbar(props: SheetToolbarProps) {
               t('viewer.page', { page, pages })
             )}
           </span>
-          <IconButton
-            label={t('viewer.next')}
-            icon={<ChevronIcon className="size-5 shrink-0 rtl:-scale-x-100" />}
+          <Button
+            variant="ghost"
+            size="sm"
+            className={TOOL}
+            aria-label={t('viewer.next')}
             aria-disabled={page === pages}
             onClick={() => {
               onTurn(1);
             }}
-          />
-        </>
+          >
+            <ChevronIcon className="size-5 shrink-0 rtl:-scale-x-100" />
+          </Button>
+        </span>
       )}
       {/* Placed by the page's direction; plus and minus themselves do not mirror. */}
       <span className="ms-auto">
-        <span className="flex items-center gap-1" dir="ltr" data-testid="sheet-zoom">
+        <span className={GROUP} dir="ltr" data-testid="sheet-zoom">
           <Button
             variant="ghost"
             size="sm"
+            className={TOOL}
             aria-label={t('viewer.zoomOut')}
             aria-disabled={isSmallest}
             onClick={() => {
@@ -78,13 +92,19 @@ export function SheetToolbar(props: SheetToolbarProps) {
             <MinusIcon />
           </Button>
           {!isPhone && (
-            <Button variant="ghost" size="sm" onClick={onFit}>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="border-x-divider whitespace-nowrap"
+              onClick={onFit}
+            >
               {t('viewer.fit')}
             </Button>
           )}
           <Button
             variant="ghost"
             size="sm"
+            className={TOOL}
             aria-label={t('viewer.zoomIn')}
             aria-disabled={isLargest}
             onClick={() => {

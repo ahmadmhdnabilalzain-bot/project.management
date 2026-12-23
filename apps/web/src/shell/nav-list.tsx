@@ -5,7 +5,7 @@ import { NAV_ORDER } from './nav-registry';
 import { useVisibleEntries } from './visible-entries';
 
 const linkClass =
-  'flex min-h-11 items-center gap-3 rounded-control px-3 py-2 font-medium text-text-muted transition-colors duration-(--dur-fast) ease-out hover:bg-surface-2 hover:text-text aria-[current=page]:bg-accent-soft aria-[current=page]:text-accent-text';
+  'flex min-h-11 items-center gap-3 rounded-control border-s-3 border-transparent px-2.5 py-2 font-medium aria-[current=page]:border-accent text-text-muted transition-colors duration-(--dur-fast) ease-out hover:bg-surface-2 hover:text-text aria-[current=page]:bg-accent-soft aria-[current=page]:text-accent-text';
 
 /** The size of every menu icon is set here and nowhere else; the icons bring one stroke width. */
 const ICON_CLASS = 'size-5 shrink-0';

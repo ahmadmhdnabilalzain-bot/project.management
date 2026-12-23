@@ -1,0 +1,228 @@
+/*
+ * The sign-in pages in the look of the app. The colours are copies of the app's tokens
+ * (apps/web/src/styles/tokens.css): Keycloak cannot read that file. Change them together.
+ */
+
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-weight: 400;
+  font-display: swap;
+  src: url('../fonts/ibm-plex-sans-latin-400-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122;
+}
+
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-weight: 500;
+  font-display: swap;
+  src: url('../fonts/ibm-plex-sans-latin-500-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122;
+}
+
+@font-face {
+  font-family: 'Alexandria';
+  font-weight: 400;
+  font-display: swap;
+  src: url('../fonts/alexandria-latin-400-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122;
+}
+
+@font-face {
+  font-family: 'Alexandria';
+  font-weight: 500;
+  font-display: swap;
+  src: url('../fonts/alexandria-latin-500-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122;
+}
+
+@font-face {
+  font-family: 'Alexandria';
+  font-weight: 400;
+  font-display: swap;
+  src: url('../fonts/alexandria-arabic-400-normal.woff2') format('woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200F, U+FB50-FDFF, U+FE70-FEFF;
+}
+
+@font-face {
+  font-family: 'Alexandria';
+  font-weight: 500;
+  font-display: swap;
+  src: url('../fonts/alexandria-arabic-500-normal.woff2') format('woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200F, U+FB50-FDFF, U+FE70-FEFF;
+}
+
+:root {
+  --mf-canvas: #f4f6f8;
+  --mf-surface: #ffffff;
+  --mf-line: #d0d5db;
+  --mf-border: #7c818a;
+  --mf-text: #14181e;
+  --mf-muted: #5b6068;
+  --mf-accent: #0b6b57;
+  --mf-accent-hover: #095446;
+  --mf-on-accent: #ffffff;
+  --mf-wordmark: url('../img/mubinflow-wordmark-ink.svg');
+  --pf-v5-global--FontFamily--text: 'IBM Plex Sans', 'Alexandria', system-ui, sans-serif;
+  --pf-v5-global--FontFamily--heading: 'IBM Plex Sans', 'Alexandria', system-ui, sans-serif;
+  --pf-v5-global--FontWeight--bold: 500;
+  --pf-v5-global--primary-color--100: var(--mf-accent);
+  --pf-v5-global--primary-color--200: var(--mf-accent-hover);
+  --pf-v5-global--link--Color: var(--mf-accent);
+  --pf-v5-global--link--Color--hover: var(--mf-accent-hover);
+  --pf-v5-global--active-color--100: var(--mf-accent);
+  --pf-v5-global--BorderRadius--sm: 0.5rem;
+}
+
+:root.pf-v5-theme-dark {
+  --mf-canvas: #0e1217;
+  --mf-surface: #171c24;
+  --mf-line: #343d49;
+  --mf-border: #7a818b;
+  --mf-text: #e9ecf0;
+  --mf-muted: #a7adb6;
+  --mf-accent: #46a487;
+  --mf-accent-hover: #7cc2aa;
+  --mf-on-accent: #06231d;
+  --mf-wordmark: url('../img/mubinflow-wordmark-paper.svg');
+}
+
+html.login-pf,
+.login-pf body {
+  background: var(--mf-canvas);
+  color: var(--mf-text);
+}
+
+.pf-v5-c-login,
+.pf-v5-c-login__container {
+  background: transparent;
+}
+
+.pf-v5-c-login__container {
+  display: block;
+  width: 100%;
+  max-width: 27rem;
+  margin-inline: auto;
+  padding: 2rem 1rem;
+}
+
+/* The product's name as its wordmark, and the realm's own name under it. */
+#kc-header {
+  padding: 0;
+}
+
+#kc-header-wrapper {
+  padding: 0 0 1.25rem;
+  /* The stock theme paints this white, for its picture background. */
+  color: var(--mf-muted) !important;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  letter-spacing: normal;
+  line-height: 1.25rem;
+  text-align: center;
+  text-transform: none;
+  white-space: normal;
+}
+
+#kc-header-wrapper::before {
+  content: '';
+  display: block;
+  height: 2rem;
+  margin-bottom: 0.75rem;
+  background: var(--mf-wordmark) center / contain no-repeat;
+}
+
+.pf-v5-c-login__main {
+  margin: 0;
+  background: var(--mf-surface);
+  border: 1px solid var(--mf-line);
+  border-radius: 0.875rem;
+  box-shadow: 0 1px 3px rgb(16 21 28 / 6%);
+}
+
+#kc-page-title {
+  font-size: 1.375rem;
+  font-weight: 500;
+  color: var(--mf-text);
+}
+
+.pf-v5-c-button.pf-m-primary {
+  background: var(--mf-accent);
+  color: var(--mf-on-accent);
+  border-radius: 0.5rem;
+  min-height: 2.75rem;
+  font-weight: 500;
+}
+
+.pf-v5-c-button.pf-m-primary:hover,
+.pf-v5-c-button.pf-m-primary:focus-visible {
+  background: var(--mf-accent-hover);
+}
+
+.pf-v5-c-form-control {
+  border-radius: 0.5rem;
+  min-height: 2.75rem;
+  align-items: center;
+}
+
+/* One plain box per field: the stock theme draws a blue line under the one in use. */
+.pf-v5-c-form-control {
+  --pf-v5-c-form-control--before--BorderTopColor: var(--mf-border);
+  --pf-v5-c-form-control--before--BorderRightColor: var(--mf-border);
+  --pf-v5-c-form-control--before--BorderBottomColor: var(--mf-border);
+  --pf-v5-c-form-control--before--BorderLeftColor: var(--mf-border);
+  --pf-v5-c-form-control--after--BorderBottomColor: var(--mf-border);
+  --pf-v5-c-form-control--hover--after--BorderBottomColor: var(--mf-border);
+  --pf-v5-c-form-control--focus-within--after--BorderBottomColor: var(--mf-accent);
+}
+
+.pf-v5-c-form-control::before,
+.pf-v5-c-form-control::after {
+  border-radius: 0.5rem;
+}
+
+.pf-v5-c-input-group {
+  border-radius: 0.5rem;
+}
+
+/* The language stands above the title, so a title in any language has the whole width. */
+.pf-v5-c-login__main-header {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  /* The stock theme draws a blue bar along the top of the card. */
+  border-top: 0;
+}
+
+.pf-v5-c-login__main-header-utilities {
+  order: -1;
+  align-self: flex-end;
+}
+
+/* The field in use has one ring round its whole box; the input inside draws none of its own. */
+.pf-v5-c-form-control:focus-within {
+  border-radius: 0.5rem;
+  box-shadow: 0 0 0 2px var(--mf-accent);
+}
+
+.pf-v5-c-form-control:focus-within::after {
+  border-bottom-color: var(--mf-accent);
+}
+
+.pf-v5-c-form-control > :is(input, select):focus-visible {
+  outline: none;
+}
+
+.pf-v5-c-input-group .pf-v5-c-button.pf-m-control {
+  border: 1px solid var(--mf-border);
+  border-radius: 0.5rem;
+  margin-inline-start: 0.25rem;
+}
+
+.pf-v5-c-input-group .pf-v5-c-button.pf-m-control::after {
+  display: none;
+}
+
+:is(a, button):focus-visible {
+  outline: 2px solid var(--mf-accent);
+  outline-offset: 2px;
+}

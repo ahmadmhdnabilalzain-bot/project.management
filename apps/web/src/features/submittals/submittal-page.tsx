@@ -115,11 +115,12 @@ function Submittal({
         <StepStrip steps={steps} />
       </div>
       {/* The document beside what is said and decided about it; on a narrow screen, above it. */}
-      <div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        <div ref={stage} className="min-w-0 lg:sticky lg:top-4">
+      <div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_21rem]">
+        <div ref={stage} className="min-w-0 lg:sticky lg:top-10">
           <DocumentStage projectId={projectId} submittal={submittal} chosenId={chosenId} />
         </div>
-        <div className="flex min-w-0 flex-col gap-4">
+        {/* Pinned with the drawing and scrolled by itself: the decision is first, and stays. */}
+        <div className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-10 lg:-m-1 lg:max-h-[calc(100dvh-3.5rem)] lg:overflow-y-auto lg:p-1">
           <DecisionArea projectId={projectId} steps={submittal.reviewSteps} />
           <DecisionComments steps={submittal.reviewSteps} />
           <FilesCard

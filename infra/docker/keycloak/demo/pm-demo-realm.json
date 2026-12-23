@@ -10,6 +10,7 @@
   "duplicateEmailsAllowed": false,
   "bruteForceProtected": true,
   "failureFactor": 5,
+  "loginTheme": "mubinflow",
   "internationalizationEnabled": true,
   "supportedLocales": ["en", "ar"],
   "defaultLocale": "en",

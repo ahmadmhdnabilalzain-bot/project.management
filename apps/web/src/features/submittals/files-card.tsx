@@ -4,6 +4,7 @@ import {
   Badge,
   Button,
   Card,
+  CheckIcon,
   ErrorState,
   Heading,
   Select,
@@ -166,10 +167,18 @@ function FileRow({
         <span className="text-sm break-all">
           {file ? <bdi>{file.filename}</bdi> : t('submittals.files.unavailable')}
         </span>
-        {file && (
-          <Badge tone={STATUS_TONE[file.status]}>
-            {t(`submittals.files.status.${file.status}`)}
-          </Badge>
+        {/* A file that passed is the ordinary case and says so quietly; the rest stand out. */}
+        {file?.status === 'clean' ? (
+          <span className="flex items-center gap-1 text-xs text-text-muted">
+            <CheckIcon className="size-3.5 shrink-0" />
+            {t('submittals.files.status.clean')}
+          </span>
+        ) : (
+          file && (
+            <Badge tone={STATUS_TONE[file.status]}>
+              {t(`submittals.files.status.${file.status}`)}
+            </Badge>
+          )
         )}
       </div>
       <div className="flex flex-wrap items-center gap-2">
