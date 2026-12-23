@@ -171,10 +171,23 @@ export const listInspectionsQuerySchema = z.strictObject({
 export type ListInspectionsQuery = z.infer<typeof listInspectionsQuerySchema>;
 
 export const inspectionDetailSchema = inspectionSummarySchema.extend({
-  noItpReason: z.string(),
+  /** `null` unless the caller's company is involved: the requester's own words. */
+  noItpReason: z.string().nullable(),
   notes: z.string().nullable(),
   lang,
   result: z.enum(['approved', 'approved_with_comments', 'rejected']).nullable(),
+  /**
+   * What each attempt came to and why, oldest first. Empty unless the caller's company is
+   * involved.
+   */
+  decisions: z.array(
+    z.object({
+      attemptNo: z.number().int(),
+      outcome: z.enum(['approved', 'approved_with_comments', 'rejected', 'returned']),
+      comment: z.string().nullable(),
+      at: instant,
+    }),
+  ),
   /** `false`: the caller sees the status and result only, so no booking and no checklist. */
   isInvolved: z.boolean(),
   checklist: z.array(
@@ -222,17 +235,6 @@ export const inspectionDetailSchema = inspectionSummarySchema.extend({
     .nullable(),
   counterpartName: named.nullable(),
   actions: z.array(z.enum(INSPECTION_ACTIONS)),
-  /** Attempts before the current one, oldest first; `result` is null where it was sent back. */
-  earlierAttempts: z.array(
-    z.object({
-      attemptNo: z.number().int(),
-      result: z.enum(['approved', 'approved_with_comments', 'rejected']).nullable(),
-      comment: z.string().nullable(),
-      inspectedAt: instant.nullable(),
-    }),
-  ),
-  /** The inspector's words with the result of the current attempt. */
-  resultComment: z.string().nullable(),
 });
 export type InspectionDetail = z.infer<typeof inspectionDetailSchema>;
 

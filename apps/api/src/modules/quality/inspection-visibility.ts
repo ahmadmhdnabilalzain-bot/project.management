@@ -11,6 +11,7 @@
  * - **The client side** (project director, developer representative) sees the status and the
  *   result of every WIR and MIR, because site status stays visible up the chain (ADR-0005
  *   Amendment 4a), but not the booking detail (proposed and counter-proposed slots).
+ *   The client side reads no draft and no request that was never sent (RULINGS §32).
  * - **Everyone else** sees nothing, a manager of an uninvolved organisation included.
  *
  * **This is a narrowing filter, never a grant.** Involvement is resolved at organisation level,
@@ -34,6 +35,8 @@ export interface InspectionInvolvement {
   readonly ownerOrgId: string;
   readonly counterpartOrgId: string | null;
   readonly packageOrgId: string | null;
+  /** A draft, or never sent: it stays with the companies involved (RULINGS §32). */
+  readonly unsent?: boolean;
 }
 
 export type InspectionVisibility = 'full' | 'status_and_result' | 'hidden';
@@ -65,7 +68,7 @@ export function inspectionVisibility(
     caller.organisationId,
   );
   if (involved) return 'full';
-  return caller.clientSide ? 'status_and_result' : 'hidden';
+  return caller.clientSide && row.unsent !== true ? 'status_and_result' : 'hidden';
 }
 
 /**

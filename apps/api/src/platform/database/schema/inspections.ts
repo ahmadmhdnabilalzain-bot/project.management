@@ -168,6 +168,9 @@ export const inspectionAttempts = pgTable(
     resultComment: text('result_comment'),
     inspectedBy: uuid('inspected_by'),
     inspectedAt: instant('inspected_at'),
+    /** Why an attempt went back incomplete, and when: a return is not a result. */
+    returnedReason: text('returned_reason'),
+    returnedAt: instant('returned_at'),
   },
   (table) => [
     unique('inspection_attempts_tenant_project_id_uq').on(

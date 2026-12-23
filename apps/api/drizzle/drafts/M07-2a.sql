@@ -15,6 +15,8 @@ CREATE TABLE "inspection_attempts" (
 	"result_comment" text,
 	"inspected_by" uuid,
 	"inspected_at" timestamp with time zone,
+	"returned_reason" text,
+	"returned_at" timestamp with time zone,
 	CONSTRAINT "inspection_attempts_tenant_project_id_uq" UNIQUE("tenant_id","project_id","id"),
 	CONSTRAINT "inspection_attempts_no_uq" UNIQUE("tenant_id","project_id","request_id","attempt_no"),
 	CONSTRAINT "inspection_attempts_lang_valid" CHECK ("inspection_attempts"."lang" in ('en', 'ar')),
@@ -175,11 +177,11 @@ $$;
 CREATE TRIGGER "inspection_attempts_not_own_work_creator" BEFORE INSERT OR UPDATE ON "inspection_attempts"
 	FOR EACH ROW EXECUTE FUNCTION "inspection_is_not_own_work"();
 --> statement-breakpoint
--- A result, once recorded, is not rewritten.
+-- A result or a return, once recorded, is not rewritten.
 CREATE FUNCTION "inspection_result_is_final"() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
-	IF OLD.result IS NOT NULL THEN
+	IF OLD.result IS NOT NULL OR OLD.returned_at IS NOT NULL THEN
 		RAISE EXCEPTION 'a recorded inspection result cannot change' USING ERRCODE = 'check_violation';
 	END IF;
 	RETURN NEW;
@@ -201,7 +203,7 @@ GRANT UPDATE ("counterpart_org_id", "wbs_node_id", "location_node_id", "no_itp_r
 --> statement-breakpoint
 GRANT SELECT, INSERT ON "inspection_attempts" TO "pm_app";
 --> statement-breakpoint
-GRANT UPDATE ("notes", "lang", "submitted_by", "submitted_at", "result", "result_comment", "inspected_by", "inspected_at") ON "inspection_attempts" TO "pm_app";
+GRANT UPDATE ("notes", "lang", "submitted_by", "submitted_at", "result", "result_comment", "inspected_by", "inspected_at", "returned_reason", "returned_at") ON "inspection_attempts" TO "pm_app";
 --> statement-breakpoint
 -- The booking history is append only.
 GRANT SELECT, INSERT ON "inspection_slots" TO "pm_app";

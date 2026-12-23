@@ -14,13 +14,15 @@ interface Acting extends Panel {
   readonly onRun: (command: Command) => void;
 }
 
+/** The inspector's words with the result, or the reason, of the current attempt. */
 export function ResultWords({ record }: Panel) {
   const { t } = useTranslation('quality');
-  if (!record.resultComment) return null;
+  const words = record.decisions.find((one) => one.attemptNo === record.attemptNo)?.comment;
+  if (!words) return null;
   return (
     <Card title={t('inspection.inspectorWords')}>
       <p>
-        <bdi>{record.resultComment}</bdi>
+        <bdi>{words}</bdi>
       </p>
     </Card>
   );
@@ -118,16 +120,19 @@ export function BookingCard({
 
 export function EarlierAttempts({ record }: Panel) {
   const { t } = useTranslation('quality');
-  if (record.earlierAttempts.length === 0) return null;
+  const earlier = record.decisions.filter((one) => one.attemptNo < record.attemptNo);
+  if (earlier.length === 0) return null;
   return (
     <Card title={t('inspection.earlier')}>
       <ul>
-        {record.earlierAttempts.map((attempt) => (
+        {earlier.map((attempt) => (
           <li key={attempt.attemptNo} className="py-1">
             <p className="font-medium">
               <bdi>{attemptRef(record.ref, attempt.attemptNo)}</bdi>
               {' · '}
-              {t(`inspection.outcome.${attempt.result ?? 'revise_and_resubmit'}`)}
+              {t(
+                `inspection.outcome.${attempt.outcome === 'returned' ? 'revise_and_resubmit' : attempt.outcome}`,
+              )}
             </p>
             {attempt.comment && (
               <p className="text-sm text-text-muted">

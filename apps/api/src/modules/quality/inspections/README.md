@@ -13,11 +13,16 @@ approval engine on the step named in `openStep`.
 | `approved_with_comments` | Becomes `approved` when the inspector has accepted every action |
 | `cancelled` | By the contractor, before any result |
 
+Who sees what: the contractor and the inspecting consultant see the request,
+and each attempt's result or reason for return (`decisions`). An attempt that
+was not sent stays inside the contractor. The client side sees the status and
+result of a sent request, none of its free text, and nothing while it is a
+draft, the new attempt after a rejection included.
+
 The screens offer only what the server names: `actions` on the request and on
 each comment action, and the results an open step takes. `GET
 .../inspection-choices` says whether the caller may raise a request and lists the
-places and work packages to name. A request sent back keeps the inspector's
-reason on its attempt, shown with the earlier attempts.
+places and work packages to name.
 
 Not built yet (second half): hold points and the plan-point link, the demo seed,
 events `wir.result_recorded` and `hold_point.released`, timers and the notice

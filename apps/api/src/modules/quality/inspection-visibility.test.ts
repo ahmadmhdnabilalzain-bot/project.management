@@ -43,6 +43,12 @@ describe('inspection visibility (the party matrix)', () => {
     expect(inspectionVisibility(caller(CONTRACTOR, true), request)).toBe('full');
   });
 
+  it('keeps_an_unsent_request_from_the_client_side_only', () => {
+    const unsent: InspectionInvolvement = { ...request, unsent: true };
+    expect(inspectionVisibility(caller(DEVELOPER, true), unsent)).toBe('hidden');
+    expect(inspectionVisibility(caller(CONSULTANT), unsent)).toBe('full');
+  });
+
   it('handles_a_request_with_no_counterpart_and_no_package', () => {
     const bare: InspectionInvolvement = {
       ownerOrgId: CONTRACTOR,

@@ -164,9 +164,11 @@ function Record({
         <Fact label={t('inspection.agreedTime')}>
           {record.scheduledFor ? slotTime(record.scheduledFor) : t('inspection.noTime')}
         </Fact>
-        <Fact label={t('inspection.reason')}>
-          <bdi>{record.noItpReason}</bdi>
-        </Fact>
+        {record.noItpReason && (
+          <Fact label={t('inspection.reason')}>
+            <bdi>{record.noItpReason}</bdi>
+          </Fact>
+        )}
         {record.notes && (
           <Fact label={t('inspection.notes')}>
             <bdi>{record.notes}</bdi>
@@ -211,7 +213,7 @@ function Record({
             disciplineCode: record.disciplineCode,
             wbsNodeId: record.wbsNodeId,
             locationNodeId: record.locationNodeId,
-            noItpReason: record.noItpReason,
+            noItpReason: record.noItpReason ?? '',
             notes: record.notes ?? '',
           }}
           isBusy={command.isPending}

@@ -78,8 +78,7 @@ export function inspection(changes: Partial<InspectionDetail> = {}): InspectionD
     commentActions: [],
     openStep: null,
     actions: [],
-    earlierAttempts: [],
-    resultComment: null,
+    decisions: [],
     ...changes,
   };
 }
@@ -95,7 +94,7 @@ export const SEEN_BY = {
       outcomes: ['approved', 'approved_with_comments', 'revise_and_resubmit', 'rejected'],
     },
   }),
-  client: inspection({ isInvolved: false, checklist: [], slots: [] }),
+  client: inspection({ isInvolved: false, checklist: [], slots: [], noItpReason: null }),
 };
 
 export const summary = (record: InspectionDetail): InspectionSummary => ({

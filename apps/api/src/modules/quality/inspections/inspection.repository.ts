@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, ne, notInArray, or, sql } from 'drizzle-orm';
 import {
   inspectionAttempts,
   inspectionChecklistItems,
@@ -13,6 +13,8 @@ import {
   type InstantPosition,
 } from '../../../platform/http/cursor/instant-position.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import { visibleInspections } from '../inspection-visibility.js';
+import type { InspectionReach } from './inspection.access.js';
 
 export type RequestRow = typeof inspectionRequests.$inferSelect;
 export type AttemptRow = typeof inspectionAttempts.$inferSelect;
@@ -24,6 +26,26 @@ export type ActionRow = typeof wirCommentActions.$inferSelect;
 export type StoredRequest = RequestRow & { readonly locationPath: string | null };
 
 const AGREED = ['accepted', 'confirmed'];
+
+/** `visibilityOf`, as a condition: the companies first, then the trade and the place. */
+function withinReach(reach: InspectionReach) {
+  const { ownerOrgId, counterpartOrgId, disciplineCode, locationNodeId, status } =
+    inspectionRequests;
+  const filter = visibleInspections(reach);
+  const company = or(
+    eq(ownerOrgId, filter.involvedOrgId),
+    eq(counterpartOrgId, filter.involvedOrgId),
+    filter.seesEveryRowStatus ? and(isNotNull(counterpartOrgId), ne(status, 'draft')) : undefined,
+  );
+  const at = (places: readonly string[]) =>
+    places.length === 0 ? sql`false` : inArray(locationNodeId, [...places]);
+  const codes = [...reach.own.keys()];
+  const scope = or(
+    ...[...reach.own].map(([code, places]) => and(eq(disciplineCode, code), at(places))),
+    codes.length === 0 ? at(reach.other) : and(notInArray(disciplineCode, codes), at(reach.other)),
+  );
+  return and(company, scope);
+}
 
 /** Every read and write of the inspection tables. Each call runs inside `withScope`. */
 export class InspectionRepository {
@@ -46,6 +68,7 @@ export class InspectionRepository {
   async list(
     tx: TenantTransaction,
     projectId: string,
+    reach: InspectionReach,
     filter: { readonly status?: string | undefined; readonly after?: InstantPosition | undefined },
     limit: number,
   ): Promise<(StoredRequest & { readonly position: InstantPosition })[]> {
@@ -54,6 +77,7 @@ export class InspectionRepository {
       .where(
         and(
           eq(inspectionRequests.projectId, projectId),
+          withinReach(reach),
           status === undefined ? undefined : eq(inspectionRequests.status, status),
           after === undefined
             ? undefined
@@ -96,6 +120,14 @@ export class InspectionRepository {
     return row?.path ?? null;
   }
 
+  /** Every place of the project, a removed one included: old requests still point at it. */
+  places(tx: TenantTransaction, projectId: string) {
+    return tx
+      .select({ id: locationNodes.id, path: locationNodes.path })
+      .from(locationNodes)
+      .where(eq(locationNodes.projectId, projectId));
+  }
+
   async isWbsNode(tx: TenantTransaction, projectId: string, id: string): Promise<boolean> {
     const rows = await tx
       .select({ id: wbsNodes.id })
@@ -125,15 +157,6 @@ export class InspectionRepository {
     await tx.update(inspectionRequests).set(changes).where(eq(inspectionRequests.id, id));
   }
 
-  /** Every attempt of one request, oldest first. */
-  async attempts(tx: TenantTransaction, requestId: string): Promise<AttemptRow[]> {
-    return tx
-      .select()
-      .from(inspectionAttempts)
-      .where(eq(inspectionAttempts.requestId, requestId))
-      .orderBy(asc(inspectionAttempts.attemptNo));
-  }
-
   async attempt(tx: TenantTransaction, request: RequestRow): Promise<AttemptRow> {
     const [row] = await tx
       .select()
@@ -146,6 +169,14 @@ export class InspectionRepository {
       );
     if (!row) throw new Error(`Request ${request.id} has no attempt ${request.currentAttemptNo}.`);
     return row;
+  }
+
+  attempts(tx: TenantTransaction, requestId: string): Promise<AttemptRow[]> {
+    return tx
+      .select()
+      .from(inspectionAttempts)
+      .where(eq(inspectionAttempts.requestId, requestId))
+      .orderBy(asc(inspectionAttempts.attemptNo));
   }
 
   async insertAttempt(
