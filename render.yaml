@@ -270,7 +270,7 @@ services:
     name: pm-demo-renderer
     runtime: docker
     region: frankfurt
-    plan: 1c-2g
+    plan: 0.5c-512mb
     dockerfilePath: ./infra/render/renderer/Dockerfile
     dockerContext: .
     autoDeployTrigger: 'off'
