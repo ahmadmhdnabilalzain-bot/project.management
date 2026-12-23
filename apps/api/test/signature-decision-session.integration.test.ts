@@ -302,7 +302,11 @@ describe('a consultant signs a review through the real session', () => {
 
     const early = await ask();
     expect(early.statusCode, early.body).toBe(401);
-    expect(early.json()).toMatchObject({ code: 'STEP_UP_REQUIRED', params: { acr: 'pm-mfa' } });
+    // The level a submittal review asks (design 2.3), which every realm can grant.
+    expect(early.json()).toMatchObject({
+      code: 'STEP_UP_REQUIRED',
+      params: { acr: 'pm-password' },
+    });
 
     await stepUp('resident');
     const issued = await ask();

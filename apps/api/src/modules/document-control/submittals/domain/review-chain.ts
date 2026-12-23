@@ -62,6 +62,9 @@ export const DEFAULT_SUBMITTAL_CHAIN = {
         constraints: { actorNot: ['instance.submitter'] },
         // The consultant's answer goes out signed; the contractor's own check is not (R-25).
         signatureRequired: true,
+        // Design `digital-signatures-basic.md` 2.3: a review signature asks no second factor. A step
+        // that says nothing is read as asking for one (RULINGS §25).
+        signatureMinAcr: 'pm-password',
         // Design 02 §3.3: A and B need the right to approve, C and D the right to reject.
         // Design 02 §4.2: 14 calendar days for materials and shop drawings. It reminds and marks
         // the step overdue; nothing is ever decided because a date passed.
@@ -87,8 +90,13 @@ export const DEFAULT_SUBMITTAL_CHAIN = {
  */
 export const SUBMITTAL_CHAIN_WITHOUT_SIGNATURE = {
   stages: DEFAULT_SUBMITTAL_CHAIN.stages.map(({ step }) => {
-    const { signatureRequired: _asked, ...unsigned } = step as typeof step & {
+    const {
+      signatureRequired: _asked,
+      signatureMinAcr: _level,
+      ...unsigned
+    } = step as typeof step & {
       readonly signatureRequired?: boolean;
+      readonly signatureMinAcr?: string;
     };
     return { step: unsigned };
   }),
