@@ -291,7 +291,7 @@ No business question is open.
 
 ## Active work
 
-**#377 is on main** since 08:58: seventeen reviewed changes with the migrations 0067 to 0075. The next bundle of the leader is on `claude/sleepy-shannon-e06a37`: the rulings of §32, the eight dependency updates, #378, #380, #381, #389 (0076) and the repair of a test of main that failed at random (a recall and a decision at the same moment).
+**#377 is on main** since 08:58: seventeen reviewed changes with the migrations 0067 to 0075. The next bundle of the leader is #393 on `claude/sleepy-shannon-e06a37`: the rulings of §32, the eight dependency updates, #378, #380, #381, #389 (0076) and the repair of a test of main that failed at random (a recall and a decision at the same moment).
 
 A branch that contains `28eb03df` takes main in two steps: `git merge -s ours c828b772` (the same tree as `28eb03df`), then `git merge origin/main`. Without the first step git reports conflicts that do not exist.
 
@@ -351,8 +351,8 @@ Status words:
 | #379 `claude/p4-install-catalogues`, #385 `-people`, #390 `-projects`, then `-structure`, `-demo-seed` | P-INSTALL: lists, companies and people, projects and roles, seed runner of a demo | #379: FIX not pushed yet. #385: FIX after its security review, given out at 08:37. #390: limits of the leader given out at 08:45 (RULINGS §32, "Who sets up a project"), then a security review. Session `session_01MHFn2qNgUf643k1c9FGPfc` | Five pull requests, in this order. `-structure` imports work packages and locations from a file. |
 | Invitations, next | a fresh worker | to do | Step 3 (demo logins, and the mark that an installation is a demo), replacing a lost administrator with a notice to the others, a sign-in test against a real Keycloak with a remembered session, a clear message when the invitation page is reloaded. |
 | Tenders, next | a fresh worker | to do | S-2 to S-4, plan in the text of #271. |
-| Planned progress, next | a fresh worker | to do | Parts 3 to 5 of M04-3a (part 2 is #340), rulings in §28. A `CHECK` on the dates of `planned_curve_override`: `infinity` still answers 500. Baselines locked before 0057 hold no calendar, which the S-curve must allow for. |
-| #332 `claude/pa-db-roles` | M11-2a, documents of people and companies | plan | Answers in §29. Steps 1 to 5 follow the company roles; the table of an earlier worker was never pushed. An independent security review on steps 2 and 4. |
+| `claude/p4-planned-progress-3`, `-4`, `-5` | Planned progress, parts 3 to 5 of M04-3a, rulings in §28 | being built since 09:01, session `session_01MHFn2sixB7oxnrXkaxBXsM` | A `CHECK` on the dates of `planned_curve_override`: `infinity` still answers 500. Baselines locked before 0057 hold no calendar, which the S-curve must allow for. |
+| #332 (plan), `claude/p4-company-documents`, then `-person-documents`, `-staff-document-routes` | M11-2a, documents of people and companies | being built since 09:01, session `session_01MHFn2pbJDom5y5KujYqyVz` | Answers in §29. Steps 1 to 3 now; the reveal of a full number and the scans later. An independent security review on step 2 and on the reveal. Close #332 when step 1 is open. |
 | Site checklists, next | a fresh worker | to do | Whatever sets up an installation calls the seeder, after the host organisation has its mark. A safety professional and a native Arabic reader confirm the content before a real site uses it. |
 | Project structure (P-STRUCT) | `claude/p4-install-structure` | given out at 08:23, after `-projects` | Nothing creates the work packages and the locations of a real project: only the demo data fills `wbs_nodes` and `location_nodes`. A real client cannot send a shop drawing without them. First a command or route that imports both from a file, with checks, after `claude/p4-install-projects`; then a screen. |
 | Contracts, screens | a fresh worker | to do | The seed test named above, then the plan of the contract screens. |

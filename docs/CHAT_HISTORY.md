@@ -547,6 +547,8 @@ half an hour after the first.
 - A test of main failed at random. The test was wrong, not the app; repaired in the next bundle.
 - The audit verification is approved after its corrections (#389). The main bundle (#377) reached
   the main version at 08:58.
+- The next bundle is #393. Two new workers: documents of people and companies (M11-2a), and the
+  rest of the planned progress (M04-3a).
 
 ## Arabic wording that needs a native reader
 
