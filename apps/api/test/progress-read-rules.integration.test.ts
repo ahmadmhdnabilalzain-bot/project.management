@@ -229,7 +229,10 @@ describe('the oversight of a company without a login', () => {
     await participant(organisationId, status);
     try {
       await expect(codes('engineer')).resolves.not.toContain('WP-CEILINGS');
-      expect((await claimCeilings()).statusCode).not.toBe(201);
+      const claim = await claimCeilings();
+      expect(claim.statusCode, claim.body).toBe(422);
+      // A node the caller cannot see, named in a body, is an invalid reference.
+      expect(claim.json()).toMatchObject({ code: 'REFERENCE_INVALID' });
     } finally {
       await participant(organisationId, 'active');
     }
@@ -254,7 +257,8 @@ describe('the whole-project view', () => {
   it('is not open to another contractor, which sees its own packages only', async () => {
     const whole = await harness.get('secondManager', 'overview');
 
-    expect(whole.statusCode, whole.body).not.toBe(200);
+    // A refused read answers as a missing one.
+    expect(whole.statusCode, whole.body).toBe(404);
     await expect(codes('secondManager')).resolves.toEqual(['WP-MEP-FIRST-FIX']);
   });
 });

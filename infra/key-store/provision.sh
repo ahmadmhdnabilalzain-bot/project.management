@@ -67,7 +67,7 @@ case "${1:-}" in
       bao delete "$mount/keys/pm-session-kek" >/dev/null
     fi
     create_master_key pm-session-kek
-    echo "Session master key replaced. Now run keys:rotate-session and restart the API."
+    echo "Session master key replaced. Now run, in the API image: node dist/modules/auth-session/cli/rotate-session-key.js <tenant uuid>, then restart the API."
     ;;
   snapshot)
     BAO_TOKEN="$(cat)"

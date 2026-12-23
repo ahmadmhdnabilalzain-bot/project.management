@@ -138,6 +138,7 @@ spec:
             - name: S3_ENDPOINT
               value: {{ . | quote }}
             {{- end }}
+            {{- include "pm.objectStorageTransportEnv" $ | nindent 12 }}
             - name: S3_REGION
               value: {{ $.Values.objectStorage.region | quote }}
             - name: S3_BUCKET

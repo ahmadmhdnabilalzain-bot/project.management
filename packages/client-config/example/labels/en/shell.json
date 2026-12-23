@@ -1,4 +1,4 @@
 {
-  "nav": { "dashboard": "Overview" },
+  "nav": { "home": "Overview" },
   "userMenu": { "label": "Your account, {{name}}" }
 }

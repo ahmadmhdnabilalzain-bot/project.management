@@ -114,7 +114,7 @@ ignored.
 - **UNVERIFIED:** Render's public documentation pages read for this change do not
   say that the load balancer appends the client address to `X-Forwarded-For` (they do
   not mention the header at all). If it does not, the API would read the load
-  balancer's address as the client. The check in [Smoke test](#step-5-smoke-test)
+  balancer's address as the client. The check in [Smoke test](#step-6-smoke-test)
   (step 6) settles it on the first deploy; if the logs show Render's edge address,
   set `TRUST_PROXY_HOPS=2` in `render.yaml` and redeploy `pm-demo-api`.
 
@@ -210,13 +210,13 @@ migrations use the direct host because Neon says to (schema migrations and
 The role names are `pm_migrator`, `pm_app`, `pm_relay` and `pm_identity`, not `app_migrator` and
 `app_runtime`: the migrations grant to `pm_app` and `pm_relay`, and the API's production
 guard already refuses `pm_migrator` as a runtime role. The script also creates the
-`pm_timer` login for the workflow timers, and eight roles that cannot log in: `pm_workflow_definer` for the workflow engine
+`pm_timer` login for the workflow timers, and nine roles that cannot log in: `pm_workflow_definer` for the workflow engine
 (ADR-0014), `pm_identity` for the sign-in lookup (ADR-0005), `pm_installation_definer`,
 which owns the functions that count tenants, `pm_grant_definer` for record grants (ADR-0005),
 `pm_notification_definer` for notifications (ADR-0015), `pm_contract_definer` for contract
-parties (ADR-0005), `pm_roster_definer` for the headcount and `pm_tender_party` for tender
-membership. With the `pm_attachment_sweeper` login
-(ADR-0007), all thirteen must exist **before the first migration run**; the migrations do not
+parties (ADR-0005), `pm_roster_definer` for the headcount, `pm_tender_party` for tender
+membership and `pm_provisioning_definer` for the first administrator. With the `pm_attachment_sweeper` login
+(ADR-0007), all fourteen must exist **before the first migration run**; the migrations do not
 create them. Using the same names as local
 development and the integration tests keeps one role model (ADR-0005).
 
@@ -275,7 +275,9 @@ before the migration that creates the `installation` table, which grants to
 `pm_installation_definer`, before the `attachments_slice2` migration, which grants to
 `pm_attachment_sweeper`, before the contracts migration, which grants to `pm_contract_definer`,
 before the migration that creates `roster_deployed_headcount`, which grants to
-`pm_roster_definer`, and before the tender migration, which grants to `pm_tender_party`: reuse the
+`pm_roster_definer`, before the tender migration, which grants to `pm_tender_party`, and before
+migration `0064_p_firstadm`, which grants to `pm_provisioning_definer` (it cannot log in, so it
+needs no new password): reuse the
 stored passwords and generate only `PM_ATTACHMENT_SWEEPER_PASSWORD`. A project set up before the
 workflow timer job needs it run again to give `pm_timer` its login: generate only
 `PM_TIMER_PASSWORD`. These runs need all the stored passwords. Run
@@ -453,6 +455,8 @@ Nothing below is stored in the repository.
 | `pm-demo-api` | `OIDC_ISSUER_URL` | `AUTH/realms/pm-demo` |
 | `pm-demo-api` | `OIDC_CLIENT_SECRET` | The `pm-web` client secret in the Keycloak realm |
 | `pm-demo-api` | `SESSION_LOCAL_KEK` | `openssl rand -base64 32`, kept in your password manager |
+| `pm-demo-api` | `CRYPTO_DEV_ROOT_KEY` | [Personal data root key](#personal-data-root-key) |
+| `pm-demo-web` | `STORAGE_PUBLIC_ORIGIN` | Step 2: `https://<ACCOUNT_ID>.r2.cloudflarestorage.com`. Without it the page blocks file links |
 | `pm-demo-keycloak` | `KC_HOSTNAME` | `AUTH`, the full URL the browser uses |
 | `pm-demo-keycloak` | `KC_DB_URL` | Step 1, JDBC, direct |
 | `pm-demo-keycloak` | `KC_DB_PASSWORD` | Step 1 |
@@ -464,8 +468,7 @@ back-channel logout to the API over the private network.
 
 Created by Render (`generateValue: true`; read them in the Dashboard under the
 service's **Environment** tab, never commit them): `KC_BOOTSTRAP_ADMIN_PASSWORD`,
-`DEMO_PASSWORD_DEVELOPER`, `DEMO_PASSWORD_CONSULTANT`, `DEMO_PASSWORD_CONTRACTOR`,
-`DEMO_PASSWORD_SUBCONTRACTOR`, and the API's `AUTH_IP_PEPPER`.
+`DEMO_PASSWORD_DEVELOPER`, `DEMO_PASSWORD_CONSULTANT`, `DEMO_PASSWORD_CONTRACTOR`, and the API's `AUTH_IP_PEPPER`.
 
 Wired by the Blueprint: `API_UPSTREAM` (private address of the API), `KEYCLOAK_UPSTREAM`
 (private address of Keycloak, for `pm-demo-auth`) and `VALKEY_URL` (connection string of
@@ -473,7 +476,7 @@ Wired by the Blueprint: `API_UPSTREAM` (private address of the API), `KEYCLOAK_U
 
 Fixed in the Blueprint: `NODE_ENV=production`, `DEPLOYMENT_PROFILE=demo`,
 `VITE_DEPLOYMENT_PROFILE=demo`, `TRUST_PROXY_HOPS=1`, `PORT`, `KC_HTTP_PORT`, pool and
-log settings, and `CLIENT_NAME=demo` with `APP_VERSION=0.0.0-demo`. Those two are on every
+log settings, `CRYPTO_KEY_PROVIDER=development`, and `CLIENT_NAME=demo` with `APP_VERSION=0.0.0-demo`. Those two are on every
 API log line; the commit is baked in from Render's `RENDER_GIT_COMMIT`.
 
 How the pieces use these values:
@@ -496,6 +499,21 @@ How the pieces use these values:
   names `hostname` and `proxy-headers` (environment `KC_HOSTNAME`, `KC_PROXY_HEADERS`)
   were confirmed there; with a full-URL hostname and `xforwarded`, the forwarded headers
   are only used to identify the request origin.
+
+### Personal data root key
+
+The demo encrypts personal data with keys derived from `CRYPTO_DEV_ROOT_KEY`. Without it the
+API does not start. Generate it on your own machine, paste it into the Render prompt, and keep a
+copy in your password manager:
+
+```bash
+openssl rand -base64 32
+```
+
+It must decode to exactly 32 bytes. **If it is lost or changed, stored personal data cannot be
+read again.** It is never stored in the repository. If the Blueprint already exists, Render does
+not prompt for a new `sync: false` variable: add it under `pm-demo-api` > **Environment**, then
+redeploy. This provider is for the demo only; the production profile refuses it.
 
 ### Attendance sealing key
 
@@ -542,7 +560,7 @@ starts:
   `26.8.4` image, pinned by digest, built with the PostgreSQL vendor and health
   endpoints, started with `start --optimized --import-realm`.
 - On the first start Keycloak imports `pm-demo-realm.json` (realm `pm-demo`, confidential
-  client `pm-web` (the API signs in with it), four party roles, four demo users). `${NAME}` placeholders in
+  client `pm-web` (the API signs in with it), three party roles, three demo users). `${NAME}` placeholders in
   the file are replaced from the container environment: the client's redirect URI
   (`WEB/api/auth/callback`) comes from `DEMO_WEB_ORIGIN`, its secret from
   `DEMO_OIDC_CLIENT_SECRET` and each user's password from its `DEMO_PASSWORD_*` variable
@@ -559,7 +577,10 @@ starts:
 | `demo.developer@example.com` | developer | `DEMO_PASSWORD_DEVELOPER` |
 | `demo.consultant@example.com` | consultant | `DEMO_PASSWORD_CONSULTANT` |
 | `demo.contractor@example.com` | contractor | `DEMO_PASSWORD_CONTRACTOR` |
-| `demo.subcontractor@example.com` | subcontractor | `DEMO_PASSWORD_SUBCONTRACTOR` |
+
+Subcontractors have no login (ledger L-061): a subcontractor company is a record only. A realm
+imported when the demo still had `demo.subcontractor@example.com` keeps that user: delete it in
+the admin console, or recreate the `keycloak` database.
 
 - Admin console: **not reachable from the internet.** Keycloak is a private service and
   the auth edge answers 404 for `/admin/*` and `/realms/master/*`, as Keycloak's
@@ -596,7 +617,29 @@ starts:
   rm /opt/keycloak/.keycloak/kcadm.config
   ```
 
-## Step 5: Smoke test
+## Step 5: First administrator
+
+A new demo database holds no company and no linked user, so every sign-in is refused. Run the
+[first-administrator command](../runbooks/first-administrator.md) once. Open a shell on
+`pm-demo-api` from the Render Dashboard. **UNVERIFIED:** this whole step (the Dashboard shell,
+the command and the first sign-in) was not tried on Render.
+The shell has the service's variables, so the command finds `DATABASE_MIGRATION_URL`,
+`CRYPTO_KEY_PROVIDER` and `CRYPTO_DEV_ROOT_KEY` there:
+
+```bash
+cd /app
+node dist/modules/tenancy/cli/install-first-admin.js \
+  --company "Demo Developer" --party-type developer \
+  --display-name "Demo Developer" --email demo.developer@example.com
+```
+
+The last line of the output is the invitation link. Open it and sign in as
+`demo.developer@example.com` with the generated password.
+
+The other demo users (`demo.consultant@example.com`, `demo.contractor@example.com`) are still
+refused after this: the step that links the demo logins is not built yet.
+
+## Step 6: Smoke test
 
 Replace `WEB` and `AUTH` with the real addresses.
 
@@ -670,7 +713,8 @@ Then sign in with a browser:
 
 1. Open `WEB`. You are redirected to Keycloak (`AUTH/realms/pm-demo/...`).
 2. Sign in as `demo.developer@example.com` with the generated password.
-3. You land on the dashboard. The amber banner "Demo: synthetic data only" is visible
+3. You land in the app. This needs Step 5: without the accepted invitation the sign-in is
+   refused. The administrator sees no project data until seated on a project. The amber banner "Demo: synthetic data only" is visible
    on every page and cannot be dismissed. Switch to Arabic: the banner and layout turn
    right-to-left.
 4. Open **System status**: both liveness and readiness are green.

@@ -246,7 +246,7 @@ describe('the host company of the installation', () => {
 
     await markHost(null);
 
-    expect(await adminRight(browser)).not.toBe(201);
+    expect(await adminRight(browser)).toBe(403);
     expect(await flags(browser)).toEqual([false, false]);
     expect((await sessionOf(browser)).companyPermissions).not.toContain('organisation:admin');
   });
@@ -264,7 +264,7 @@ describe('the host company of the installation', () => {
     await run(`alter table organisation_member_roles enable ${trigger}`, []);
     const browser = await signedIn(person);
 
-    expect(await adminRight(browser)).not.toBe(201);
+    expect(await adminRight(browser)).toBe(403);
     expect(await flags(browser)).toEqual([false, false]);
   });
 });

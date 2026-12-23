@@ -15,6 +15,7 @@ import {
 } from './attachment-filename.js';
 import { AttachmentScanService } from './attachment-scan.service.js';
 import { HashingSlots, underCompletionLease } from './attachment.completion-admission.js';
+import { readLinkSeconds } from './attachment-link-lifetime.js';
 import { isDownloadable } from './attachment-status.js';
 import {
   AttachmentContentTypeNotAllowedError,
@@ -270,7 +271,7 @@ export class AttachmentService {
     const download = await callStorage(() =>
       this.storage.presignGet({
         key: attachment.storageKey,
-        expiresInSeconds: this.config.attachments.urlTtlSeconds,
+        expiresInSeconds: readLinkSeconds(this.config.attachments.urlTtlSeconds),
         contentDisposition: attachmentContentDisposition(attachment.originalFilename),
         // Never echo the stored type: a browser must not render user content (T-19).
         responseContentType: 'application/octet-stream',

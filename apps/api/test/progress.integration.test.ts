@@ -308,8 +308,11 @@ describe('who may do what', () => {
 
   it('the client sees progress but may not enter or verify it', async () => {
     const entry = await claim('client', concrete(1000, '2026-02-08'));
+    const id = await entered('engineer', concrete(92_800, '2026-02-08'));
+    const verification = await decide('client', id, { status: 'accepted' });
 
     expect(entry.statusCode).toBe(403);
+    expect(verification.statusCode, verification.body).toBe(403);
   });
 
   it('a contractor may not verify', async () => {
