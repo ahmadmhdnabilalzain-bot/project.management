@@ -12,7 +12,7 @@ travel in an outbox payload (RULINGS §16).
 
 ## 1. Finding first: a session opens no business route yet
 
-`PolicyGuard` reads the request principal, and no production code sets it. ADR-0011 D8 (one guard, two credential paths) is not built. It is slice 2a, and every web screen depends on it.
+`PolicyGuard` reads the request principal, and no production code set it when this was written (the sign-in guard does now). ADR-0011 D8 (one guard, two credential paths) is not built. It is slice 2a, and every web screen depends on it.
 
 ## 2. Slices, in order
 

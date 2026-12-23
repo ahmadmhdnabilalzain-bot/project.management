@@ -184,4 +184,4 @@ Packaging is in `infra/key-store/` (Compose, provisioning, runbook) and the Helm
 Outstanding before the first client installation:
 
 - the rotation commands do not yet write an audit event, which ADR-0019 D5.3 requires;
-- the escrow-wrapped data key set of ADR-0019 D5.2, with its canary row, is not built.
+- the escrow-wrapped data key set of ADR-0019 D5.2, with its canary row, is not built. (Status, 2026-12-23: built since. It has not been run on a real server cluster.)
