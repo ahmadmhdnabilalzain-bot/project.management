@@ -88,6 +88,7 @@ import {
   markReadRoute,
   unreadCountRoute,
 } from '@pm/contracts';
+import { DOCUMENT_ROUTES } from './modules/staff-documents/documents.routes.js';
 import {
   approveDeviceRoute,
   enrolDeviceRoute,
@@ -200,6 +201,7 @@ import {
  * `route-authorisation.test.ts` compares this list with the controllers, both ways.
  */
 export const COMPANY_ROUTES: readonly RouteContract[] = [
+  ...DOCUMENT_ROUTES,
   createDocumentTypeRoute,
   patchDocumentTypeRoute,
   createRequirementRoute,
@@ -229,6 +231,7 @@ export const COMPANY_ROUTES: readonly RouteContract[] = [
  */
 export const API_ROUTES: readonly RouteContract[] = [
   ...ALL_ROUTES,
+  ...DOCUMENT_ROUTES,
   ...COMPANY_PEOPLE_ROUTES,
   ...PROJECT_SETUP_ROUTES,
   appointRoleRoute,

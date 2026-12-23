@@ -23,6 +23,16 @@ export const PROBLEM_CODES = {
   numberingPatternInvalid: 'NUMBERING_PATTERN_INVALID',
   /** 422: the document type does not apply to this subject or row (staff documents). */
   documentTypeNotApplicable: 'DOCUMENT_TYPE_NOT_APPLICABLE',
+  /** 422: the state of a staff or company document does not allow this. */
+  documentStateInvalid: 'DOCUMENT_STATE_INVALID',
+  /** 422: the document is not the current one, or its renewal is already open. */
+  documentAlreadySuperseded: 'DOCUMENT_ALREADY_SUPERSEDED',
+  /** 422: the dates do not fit: expiry before issue, or none where the type has one. */
+  documentDatesInvalid: 'DOCUMENT_DATES_INVALID',
+  /** 422: the type of document needs its number before it is submitted. */
+  documentNumberRequired: 'DOCUMENT_NUMBER_REQUIRED',
+  /** 422: nothing is added or changed for an offboarded person. */
+  personOffboarded: 'PERSON_OFFBOARDED',
   /** 422: a locked field of a document type, or deactivating a type a requirement still uses. */
   documentTypeLocked: 'DOCUMENT_TYPE_LOCKED',
   /** 422: the tenant already has a document type with this code. */
