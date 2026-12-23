@@ -99,6 +99,13 @@ spec:
         - port: 8200
           protocol: TCP
     {{- end }}
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- include "pm.selectorLabels" (dict "root" . "component" "virus-scanner") | nindent 14 }}
+      ports:
+        - port: 3310
+          protocol: TCP
     # PostgreSQL, Valkey, S3, the OIDC issuer, SMTP and an existing key store are outside.
     - to:
         {{- include "pm.externalCidrs" . | nindent 8 }}
@@ -131,7 +138,16 @@ spec:
         - port: {{ . }}
           protocol: TCP
         {{- end }}
-    # PostgreSQL, Valkey and, for the worker's sweep, the object store: all outside the cluster.
+    {{- if eq $component "worker" }}
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- include "pm.selectorLabels" (dict "root" $ "component" "virus-scanner") | nindent 14 }}
+      ports:
+        - port: 3310
+          protocol: TCP
+    {{- end }}
+    # PostgreSQL, Valkey and, for the worker, the object store: all outside the cluster.
     - to:
         {{- include "pm.externalCidrs" $ | nindent 8 }}
       ports:
@@ -139,7 +155,7 @@ spec:
           protocol: TCP
         - port: {{ $.Values.valkey.port }}
           protocol: TCP
-        {{- if and (eq $component "worker") (or (ne $.Values.worker.orphanSweep "off") $.Values.worker.documentJobs $.Values.objectStorage.auditAnchorBucket) }}
+        {{- if eq $component "worker" }}
         - port: {{ include "pm.storagePort" $ }}
           protocol: TCP
         {{- end }}
@@ -209,4 +225,57 @@ spec:
         - port: {{ include "pm.storagePort" . }}
           protocol: TCP
         {{- end }}
+---
+# The virus scanner: the API and the worker reach it, and it reaches its signature source only.
+# A NetworkPolicy cannot name a host, and the source has no fixed addresses: by default any public
+# address on 443 and no private one, so it cannot reach the database or an internal store.
+# virusScanner.signatureSourceCidrs narrows it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "pm.fullname" . }}-virus-scanner
+  labels:
+    {{- include "pm.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "pm.selectorLabels" (dict "root" . "component" "virus-scanner") | nindent 6 }}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "pm.selectorLabels" (dict "root" . "component" "api") | nindent 14 }}
+        - podSelector:
+            matchLabels:
+              {{- include "pm.selectorLabels" (dict "root" . "component" "worker") | nindent 14 }}
+      ports:
+        - port: 3310
+          protocol: TCP
+  egress:
+    - to:
+        - namespaceSelector: {}
+      ports:
+        {{- range $np.dnsPorts }}
+        - port: {{ . }}
+          protocol: UDP
+        - port: {{ . }}
+          protocol: TCP
+        {{- end }}
+    - to:
+        {{- if .Values.virusScanner.signatureSourceCidrs }}
+        {{- range .Values.virusScanner.signatureSourceCidrs }}
+        - ipBlock:
+            cidr: {{ . | quote }}
+        {{- end }}
+        {{- else }}
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16]
+        {{- end }}
+      ports:
+        - port: 443
+          protocol: TCP
 {{- end }}

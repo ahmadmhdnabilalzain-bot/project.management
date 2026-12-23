@@ -18,6 +18,7 @@
     "test:integration": "vitest run integration",
     "events:dead-letters": "node dist/processes/dead-letters.js",
     "install:first-admin": "tsx src/modules/tenancy/cli/install-first-admin.ts",
+    "install:lists": "tsx src/installation-setup/cli/install-lists.ts",
     "audit:verify": "tsx src/platform/audit/cli/verify-chain.ts",
     "calendar": "tsx src/platform/calendar/cli/manage-calendar.ts",
     "workflow:stuck": "tsx src/modules/platform/workflow/cli/find-stuck.ts",

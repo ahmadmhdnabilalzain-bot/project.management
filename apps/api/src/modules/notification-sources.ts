@@ -12,6 +12,8 @@ import {
   blockerRaisedNotification,
 } from './blockers/blocker.notifications.js';
 import { describeSubmittals } from './document-control/submittals/submittal.describe.js';
+import { describeMeetings, describeMeetingSeries } from './site/meetings/meeting.describe.js';
+import { meetingNotifications } from './site/meetings/meeting.notifications.js';
 import { createNotificationTypeRegistry } from './platform/notifications/domain/notification-type.js';
 import { createRecordDescribers } from './platform/notifications/domain/record-describers.js';
 import { notificationPlanner } from './platform/notifications/planner/notification-planner.js';
@@ -21,6 +23,7 @@ import {
 } from './platform/notifications/registration.js';
 import {
   workflowRecordClosed,
+  workflowRecordWithdrawn,
   workflowRecordReturned,
 } from './platform/notifications/types/workflow-record-answered.js';
 import { workflowStepAssigned } from './platform/notifications/types/workflow-step-assigned.js';
@@ -45,14 +48,18 @@ export function notificationSources(
       workflowStepAssigned,
       workflowRecordReturned,
       workflowRecordClosed,
+      workflowRecordWithdrawn,
       blockerRaisedNotification(logger),
       ...blockerChangeNotifications(logger),
+      ...meetingNotifications(database, logger),
     ]),
     describers: createRecordDescribers(
-      [...new Set(['blocker', ...onEngine])],
+      [...new Set(['blocker', 'meeting', 'meeting_series', ...onEngine])],
       [
         ['blocker', describeBlockers(database, logger)],
         ['submittal', describeSubmittals(database, logger)],
+        ['meeting', describeMeetings(database, logger)],
+        ['meeting_series', describeMeetingSeries(database, logger)],
       ],
     ),
   };
