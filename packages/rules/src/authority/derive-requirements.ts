@@ -157,12 +157,21 @@ function toRow(rule: RuleRequirement, input: DeriveInput): NewRequirement {
  * row that cites an older one), and the obtaining organisation unless a person assigned it. A waiver is a person's
  * decision about the whole row, so a waived row is left alone.
  */
-function recompute(current: ExistingRequirement, input: DeriveInput): RequirementChange | null {
+function recompute(
+  current: ExistingRequirement,
+  input: DeriveInput,
+  /** The entry of the same key in force, if any: a row does not store whether it asks a question. */
+  entry?: RequirementEntry,
+): RequirementChange | null {
   if (current.decision === 'waived') return null;
   const applicability =
     current.applicabilityBy === null
       ? deriveApplicability(
-          { status: current.ruleStatus, appliesWhen: current.appliesWhen },
+          {
+            status: current.ruleStatus,
+            appliesWhen: current.appliesWhen,
+            ...(entry === undefined ? {} : { schema: entry.schema, question: entry.question }),
+          },
           input.attributes,
         )
       : current.applicability;
@@ -209,7 +218,7 @@ export function deriveRequirementChanges(input: DeriveInput): readonly Requireme
       if (current.decision === 'withdrawn' || current.ruleWithdrawnOn !== null) {
         changes.push({ kind: 'reinstate', requirementKey: rule.slug });
       }
-      const update = recompute(current, input);
+      const update = recompute(current, input, rule.entry);
       if (update !== null) changes.push(update);
     }
   }
