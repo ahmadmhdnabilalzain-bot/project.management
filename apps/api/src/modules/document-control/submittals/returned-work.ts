@@ -39,7 +39,7 @@ function asActive({ suspended: _suspended, ...principal }: Principal): Principal
 
 /** The end of the day in the UAE, written as every due instant of My Work is. */
 const dueInstant = (day: string): string =>
-  endOfDubaiDay(day as CivilDate)
+  endOfDubaiDay(day)
     .toISOString()
     .replace('Z', '000Z');
 
