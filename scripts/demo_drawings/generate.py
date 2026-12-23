@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import sys
 from pathlib import Path
 
 from plot import FONT_DIR, plot
@@ -40,4 +42,7 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    # ezdxf writes some DXF objects in the order of a set, which changes with the hash seed.
+    if os.environ.get("PYTHONHASHSEED") != "0":
+        os.execve(sys.executable, sys.orig_argv, {**os.environ, "PYTHONHASHSEED": "0"})
     main()

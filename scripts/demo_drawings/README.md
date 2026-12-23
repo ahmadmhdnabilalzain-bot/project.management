@@ -12,8 +12,9 @@ python3 scripts/demo_drawings/generate.py            # all sheets
 python3 scripts/demo_drawings/generate.py STR-SL-301-B
 ```
 
-Needs the Liberation fonts (SIL Open Font License; `--fonts` names their directory). The same
-input gives the same bytes. `*.dxf` and `*.pdf` are stored as they are.
+Needs the Liberation fonts (SIL Open Font License; `--fonts` names their directory). Two runs
+in one environment give the same bytes (`scripts/tests/test_demo_drawings.py` checks it where
+ezdxf is installed); another Python, library or font version may give other bytes. `*.dxf` and `*.pdf` are stored as they are.
 
 ## How a sheet is built
 

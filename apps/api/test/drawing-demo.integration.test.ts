@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { sql } from 'drizzle-orm';
+import type { DemoSheet } from '../src/modules/document-control/demo-sheets.js';
 import { RecordFileLinks } from '../src/modules/attachments/record-file-links.js';
 import {
   DEMO_DRAWINGS,
@@ -66,12 +67,17 @@ afterAll(async () => {
   await fixture.stop();
 });
 
+/** The files the seed asked to put on revisions, in the order it asked. */
+const attached: string[] = [];
+
 /** Stands in for the upload and the scan, in the transaction that creates the revision. */
 async function attachSheet(
   tx: TenantTransaction,
   caller: { tenantId: string; projectId: string; userId: string; orgId: string },
   revisionId: string,
+  sheet: DemoSheet,
 ): Promise<void> {
+  attached.push(sheet.file);
   const id = crypto.randomUUID();
   const owner = {
     tenantId: caller.tenantId,
@@ -86,7 +92,7 @@ async function attachSheet(
     recordId: revisionId,
     uploadedBy: caller.userId,
     uploadedOrgId: caller.orgId,
-    originalFilename: 'sheet.pdf',
+    originalFilename: sheet.file,
     declaredContentType: 'application/pdf',
     sizeBytes: 2048,
     storageKey: pendingKeyFor(owner, id),
@@ -147,6 +153,19 @@ describe('the demo drawings', () => {
   it('are registered once, each revision in its state, by a company with a login', async () => {
     await seed();
     await seed();
+
+    // Each revision got its own sheet, and the second run attached nothing.
+    expect(attached).toEqual([
+      'ARC-GA-101-C.pdf',
+      'ARC-RCP-210-C.pdf',
+      'ARC-RCP-210-D.pdf',
+      'STR-SL-301-B.pdf',
+      'STR-RF-501-A.pdf',
+      'ARC-LH-401-B.pdf',
+      'MEP-HV-220-A.pdf',
+      'ELV-CC-301-B.pdf',
+      'ARC-SD-501-A.pdf',
+    ]);
 
     const { rows } = await fixture.postgres.adminPool.query<{
       owner_org_id: string;

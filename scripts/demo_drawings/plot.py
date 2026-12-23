@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import random
 from pathlib import Path
 
 import ezdxf
@@ -118,6 +119,7 @@ def _order(entity) -> int:
 
 
 def plot(dxf_path: Path, pdf_path: Path, title: str, font_dir: Path = FONT_DIR) -> None:
+    random.seed(0)  # ezdxf jitters the seed points of its hatch lines
     _register_fonts(font_dir)
     doc = ezdxf.readfile(dxf_path)
     pdf = pdfcanvas.Canvas(str(pdf_path), pagesize=(SHEET_W * mm, SHEET_H * mm), invariant=1,
