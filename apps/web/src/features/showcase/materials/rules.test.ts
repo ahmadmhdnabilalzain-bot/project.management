@@ -8,6 +8,7 @@ import {
   seesRecordsOf,
   visibleMaterials,
   statusOf,
+  workingDay,
 } from './rules';
 
 const all = (
@@ -89,5 +90,17 @@ describe('the state of a material', () => {
     [{ status: 'submitted', review_code: null }, 'in_review'],
   ] as const)('follows its submittal: %o', (submittal, expected) => {
     expect(statusOf(submittal)).toBe(expected);
+  });
+});
+
+describe('a delivery day', () => {
+  it.each([
+    ['2026-12-27', false, '2026-12-28'],
+    ['2026-12-27', true, '2026-12-26'],
+    ['2027-01-01', false, '2027-01-02'],
+    ['2027-01-01', true, '2026-12-31'],
+    ['2026-12-24', false, '2026-12-24'],
+  ])('is never a Sunday or 1 January: %s', (day, isPast, expected) => {
+    expect(workingDay(day, isPast)).toBe(expected);
   });
 });

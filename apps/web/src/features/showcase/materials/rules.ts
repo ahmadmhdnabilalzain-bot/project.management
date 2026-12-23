@@ -64,6 +64,19 @@ export function delayDays({
   return due === undefined ? 0 : Math.max(0, due.day - needed_day);
 }
 
+/**
+ * Nothing is delivered on a Sunday or on 1 January (`demo-tower-facts.md`): a day still to come
+ * moves forward to the next working day, a day gone by moves back.
+ */
+export function workingDay(date: string, isPast: boolean): string {
+  const at = new Date(`${date}T00:00:00Z`);
+  while (at.getUTCDay() === 0 || date.slice(5) === '01-01') {
+    at.setUTCDate(at.getUTCDate() + (isPast ? -1 : 1));
+    date = at.toISOString().slice(0, 10);
+  }
+  return date;
+}
+
 /** A delivery not yet received whose day has passed is late. */
 export const deliveryState = ({ inspection, due_day }: Pick<Delivery, 'inspection' | 'due_day'>) =>
   inspection ?? (due_day < 0 ? ('late' as const) : ('expected' as const));
