@@ -22,6 +22,7 @@ import {
   startAuthApp,
   type StartedAuthApp,
 } from '../support/auth-session-harness.js';
+import { makeCopy } from '../support/made-copies.js';
 import { switchesWithOff } from '../support/module-switches.js';
 
 const SECOND_CONTRACTOR = randomUUID();
@@ -82,6 +83,12 @@ async function seat(name: Person): Promise<void> {
      values ($1, $2, $3, $4)`,
     [IDS.tenantA, memberId, role, JSON.stringify({ disciplines, locations: 'all' })],
   );
+}
+
+function userOf(name: Person): string {
+  const id = users.get(name);
+  if (id === undefined) throw new Error(`${name} has no user`);
+  return id;
 }
 
 /** Another contractor with a login on the project and no part in the first one's submittals. */
@@ -169,7 +176,7 @@ async function uploaded(revisionId: string): Promise<string> {
       IDS.projectA1,
       revisionId,
       IDS.contractor,
-      users.get('engineer'),
+      userOf('engineer'),
       FILE_BYTES,
       `test/protected-${id}`,
     ],
@@ -179,6 +186,8 @@ async function uploaded(revisionId: string): Promise<string> {
     'a'.repeat(64),
   ]);
   await run(`update grt_attachments set status = 'clean' where id = $1`, [id]);
+  // A submit is refused until the worker has made the copy for review.
+  await makeCopy(fixture, { attachmentId: id, revisionId, userId: userOf('engineer') });
   return id;
 }
 
