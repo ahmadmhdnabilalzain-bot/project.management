@@ -303,7 +303,7 @@ No fault gives one company the data of another. The findings stay out of this re
 | #356 `claude/fix-attendance-devices` | Attendance devices | built, migration `P-ATTDEV`; in review |
 | #357 `claude/fix-numbering-and-calendar` | Number patterns, holidays | built, migration `P-CAL`; in review |
 | #351 `claude/fix-web-audit` | Web | FIX: an unattended browser must not sign itself in again; agent of the leader |
-| #354 `claude/fix-guards-and-keys` | Money guard, person keys, logs | built, migration `P-CANARYFK`; in review |
+| #354 `claude/fix-guards-and-keys` | Money guard, person keys, logs | FIX, migration `P-CANARYFK`: the money guard refused ordinary site wording in brackets, and six smaller points; agent of the leader |
 | `claude/fix-http-and-paging` | Lists, errors, route checks | agent of the leader |
 
 Not started yet, in this order: the workflow tables (integrity rules, after `claude/fix-workflow-stuck-steps`), **P-INSTALL** of the build plan, notices of meetings, clearing and handing on a blocker, scheduled verification of the audit chain.
