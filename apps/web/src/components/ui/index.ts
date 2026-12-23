@@ -41,6 +41,8 @@ export {
   PulseIcon,
   SheetIcon,
   SubmittalIcon,
+  SlidersIcon,
+  WeatherIcon,
   type IconComponent,
   type IconProps,
 } from './icons';

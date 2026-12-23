@@ -24,7 +24,10 @@
     "open": "Menu",
     "submittals": "Submittals",
     "meetings": "Meetings",
-    "contracts": "Contracts"
+    "contracts": "Contracts",
+    "blockers": "Blockers",
+    "siteWeather": "Site weather",
+    "siteSettings": "Site settings"
   },
   "projects": {
     "none": "No project selected",
@@ -52,7 +55,10 @@
     "quality": "Inspection requests and their results.",
     "submittals": "Materials and shop drawings sent for review.",
     "meetings": "Meetings, agendas and who attended.",
-    "contracts": "Who is engaged, under which contract, and until when."
+    "contracts": "Who is engaged, under which contract, and until when.",
+    "blockers": "Who holds up whom on site, and until when.",
+    "siteWeather": "The weather of each day, and the days that reached your limits.",
+    "siteSettings": "Reporting times and who reports."
   },
   "partyType": {
     "developer": "Developer",

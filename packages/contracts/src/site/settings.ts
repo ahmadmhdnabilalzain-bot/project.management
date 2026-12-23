@@ -56,6 +56,20 @@ export const updateSiteSettingsRequestSchema = z
   .refine((patch) => Object.keys(patch).length > 0, 'at least one setting is required');
 export type UpdateSiteSettingsRequest = z.infer<typeof updateSiteSettingsRequestSchema>;
 
+/** The names behind the companies of the settings and the typed weather. */
+export const siteCompanyListSchema = z.object({
+  items: z.array(
+    z.object({
+      organisationId: z.uuid(),
+      nameEn: z.string(),
+      nameAr: z.string().nullable(),
+      /** Takes part today with a login: only such a company can be set as a reporter. */
+      canReport: z.boolean(),
+    }),
+  ),
+});
+export type SiteCompanyListResponse = z.infer<typeof siteCompanyListSchema>;
+
 const problem = (description: string) => ({
   description,
   schema: problemDetailsSchema,
@@ -70,6 +84,18 @@ export const getSiteSettingsRoute = defineRoute({
   tags: ['site'],
   responses: {
     200: { description: 'The settings.', schema: siteSettingsSchema },
+    404: problem('No such project for this caller.'),
+  },
+});
+
+export const listSiteCompaniesRoute = defineRoute({
+  operationId: 'listSiteCompanies',
+  method: 'get',
+  path: '/v1/projects/{projectId}/site-companies',
+  summary: 'The companies of a project that type site facts, with their names',
+  tags: ['site'],
+  responses: {
+    200: { description: 'The companies, by name.', schema: siteCompanyListSchema },
     404: problem('No such project for this caller.'),
   },
 });

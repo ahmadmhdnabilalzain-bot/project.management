@@ -9,12 +9,18 @@ import type { MoneyGuard } from '../../platform/money-guard/index.js';
 import { BlockerAccess } from './blocker.access.js';
 import { blockerForbidden, blockerNotFound, notOpen, stateConflict } from './blocker.errors.js';
 import { emitStatusChanged } from './blocker.events.js';
-import { type BlockerStep, changesOf, onSide, STEP_RULES } from './blocker.lifecycle.rules.js';
+import {
+  type BlockerStep,
+  changesOf,
+  isTheirs,
+  stateAllows,
+  STEP_RULES,
+} from './blocker.lifecycle.rules.js';
 import type { Blocker, BlockerViewer } from './blocker.model.js';
 import { reassignmentOf } from './blocker.reassignment.js';
 import type { BlockerRepository } from './blocker.repository.js';
 import { dubaiDate } from './blocker.rules.js';
-import { type BlockerVisibility, may } from './blocker.visibility.js';
+import type { BlockerVisibility } from './blocker.visibility.js';
 
 export interface StepInput {
   readonly blockerId: string;
@@ -61,7 +67,7 @@ export class BlockerLifecycleService {
     const rule = STEP_RULES[step];
     const { blocker, visibility } = await this.authorised(tx, viewer, step, input.blockerId);
     assertRowVersionMatches(input.expectedRowVersion, blocker.rowVersion);
-    if (blocker.status !== rule.from || (step === 'acknowledge' && blocker.acknowledgedAt)) {
+    if (!stateAllows(step, blocker)) {
       throw rule.needsOpen ? notOpen(step) : stateConflict(step);
     }
     // Refused like a second acknowledgement: nothing would change, so nothing is announced.
@@ -104,16 +110,11 @@ export class BlockerLifecycleService {
     const { standing, visibility } = await this.access.authorise(tx, viewer);
     const blocker = await repository.lockVisible(tx, viewer.projectId, visibility, blockerId);
     if (blocker === null) throw blockerNotFound();
-    const { side, permission } = STEP_RULES[step];
     const locationPath =
       blocker.locationId === null
         ? null
         : await repository.placePath(tx, viewer.projectId, blocker.locationId);
-    const allowed =
-      standing.active &&
-      onSide(blocker, side, { orgId: viewer.principal.orgId, oversees: standing.oversees }) &&
-      may(viewer, permission, { locationPath, discipline: blocker.discipline });
-    if (!allowed) throw blockerForbidden();
+    if (!isTheirs(step, blocker, viewer, standing, locationPath)) throw blockerForbidden();
     return { blocker, visibility };
   }
 

@@ -11,7 +11,7 @@ import {
   sql,
 } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
-import { blockers } from '../../platform/database/schema/index.js';
+import { blockers, locationNodes } from '../../platform/database/schema/index.js';
 import type { BlockerFilter, SourceKey } from './blocker.repository.js';
 import type { BlockerVisibility, VisiblePlaces } from './blocker.visibility.js';
 
@@ -54,6 +54,18 @@ export function visible(projectId: string, visibility: BlockerVisibility): SQL |
   );
 }
 
+/**
+ * The place itself and every place under it, told by the stored path. Both are read in the scope
+ * of the blockers, so another project's place matches nothing.
+ */
+function atOrUnder(locationId: string): SQL {
+  return sql`${blockers.locationId} in (
+    select below.id from ${locationNodes} below
+    join ${locationNodes} top on top.id = ${locationId}
+      and below.project_id = top.project_id
+      and (below.path = top.path or starts_with(below.path, top.path || '/')))`;
+}
+
 export function matching(orgId: string, filter: BlockerFilter): SQL | undefined {
   const { after, role } = filter;
   const eqIf = (column: AnyPgColumn, value: string | undefined): SQL | undefined =>
@@ -68,7 +80,8 @@ export function matching(orgId: string, filter: BlockerFilter): SQL | undefined 
     eqIf(blockers.status, filter.status),
     eqIf(blockers.blockingOrgId, filter.blockingOrgId),
     eqIf(blockers.blockedOrgId, filter.blockedOrgId),
-    eqIf(blockers.locationId, filter.locationId),
+    filter.locationId === undefined ? undefined : atOrUnder(filter.locationId),
+    eqIf(blockers.discipline, filter.discipline),
     eqIf(blockers.wbsNodeId, filter.wbsNodeId),
     eqIf(blockers.sourceKind, filter.sourceKind),
     eqIf(blockers.causeClass, filter.causeClass),
