@@ -7,7 +7,8 @@ import { standingOf } from './blocker.visibility.js';
 /**
  * Photos of a blocker. A file is as private as its blocker: the company half of the visibility
  * contract is applied here, and the policy then decides on the location and the discipline. A role
- * limited to a discipline reads no files of a blocker that has none: it fails closed.
+ * limited to a discipline reads no files of a blocker that has none: it fails closed. Whoever
+ * raised a blocker adds and reads its photos even without the register permissions.
  */
 export function blockerFiles(
   database: Pick<Database, 'withScope'>,
@@ -18,6 +19,12 @@ export function blockerFiles(
     recordClass: 'WSH',
     parentViewPermission: 'blocker:view',
     parentWritePermission: 'blocker:edit',
+    // A foreman raises blockers and reads no register: the photos of their own are still theirs.
+    isAuthor: ({ tenantId, projectId }, recordId, userId) =>
+      database.withScope(
+        { tenantId, projectId },
+        async (tx) => (await repository.raisedBy(tx, projectId, recordId)) === userId,
+      ),
     resolve: ({ tenantId, projectId, partyOrgId }, recordId) => {
       if (partyOrgId === undefined) return undefined;
       return database.withScope(

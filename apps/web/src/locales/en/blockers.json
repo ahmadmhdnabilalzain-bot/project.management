@@ -7,6 +7,7 @@
     "reason": "Why",
     "impact": "How bad",
     "neededBy": "Needed by",
+    "place": "Place",
     "activity": "Activity",
     "blocking": "Who holds it",
     "blockingAuto": "Let the project decide",

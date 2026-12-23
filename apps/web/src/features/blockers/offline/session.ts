@@ -4,10 +4,11 @@
  */
 import { draftKeyRoute, raiseBlockerRoute, type RaiseBlockerRequest } from '@pm/contracts';
 import type { ApiClient } from '../../../api/client';
+import { ApiError } from '../../../api/errors';
 import { holdUnsent } from '../../../api/unsent-work';
 import { indexedDbBackend, memoryBackend, type DraftBackend } from './backend';
 import { uploadPhotos } from '../upload-photos';
-import { draftKey, Outbox } from './outbox';
+import { draftKey, isWriterChanged, Outbox, WriterChangedError } from './outbox';
 import { refusal } from './refusal';
 
 export interface BlockerDraft {
@@ -16,6 +17,7 @@ export interface BlockerDraft {
   readonly impactLevel: RaiseBlockerRequest['impactLevel'] | '';
   readonly neededBy: string;
   readonly wbsNodeId: string;
+  readonly locationId: string;
   /** Empty: the responsibility matrix names the company. */
   readonly blockingOrgId: string;
   readonly description: string;
@@ -83,26 +85,52 @@ export function raiseBody(clientId: string, draft: BlockerDraft): RaiseBlockerRe
     ...(lang === 'ar' ? { titleAr: draft.title } : { titleEn: draft.title }),
     ...(draft.description.trim() === '' ? {} : { description: draft.description }),
     lang,
-    wbsNodeId: draft.wbsNodeId,
+    ...(draft.wbsNodeId === '' ? {} : { wbsNodeId: draft.wbsNodeId }),
+    ...(draft.locationId === '' ? {} : { locationId: draft.locationId }),
     neededBy: draft.neededBy,
     impactLevel: draft.impactLevel || 'medium',
     source: { kind: 'manual' },
   };
 }
 
+/**
+ * Asked before each draft: a tab keeps the key it opened with, and the session may have passed to
+ * somebody else since. The server refuses on its own side too (`X-PM-Acting-As`).
+ */
+async function confirmWriter(client: ApiClient, owner: string): Promise<void> {
+  const answer = await client.call(draftKeyRoute).catch((error: unknown) => {
+    // No company chosen, or no more access: nobody to send as.
+    const gone = error instanceof ApiError && (error.status === 403 || error.status === 404);
+    throw gone ? new WriterChangedError() : error;
+  });
+  if (answer.status !== 200 || answer.data.owner !== owner) throw new WriterChangedError();
+}
+
 /** Sends every finished draft. The draft's id is the blocker's `clientId`, so it is made once. */
 export async function sendDrafts(client: ApiClient): Promise<void> {
   const outbox = await openOutbox(client);
+  const writer = { hasChanged: false };
   await outbox.send(async ({ clientId, projectId, content, photos, photoSent }) => {
-    const answer = await client.call(raiseBlockerRoute, {
-      params: { projectId },
-      body: raiseBody(clientId, content),
-    });
-    if (answer.status !== 200 && answer.status !== 201) {
-      throw refusal(raiseBlockerRoute.operationId, answer);
+    try {
+      await confirmWriter(client, outbox.owner);
+      const actingAs = `${outbox.owner.split(':')[0] ?? ''}:${content.blockedOrgId}`;
+      const answer = await client.call(raiseBlockerRoute, {
+        params: { projectId },
+        body: raiseBody(clientId, content),
+        actingAs,
+      });
+      if (answer.status !== 200 && answer.status !== 201) {
+        throw refusal(raiseBlockerRoute.operationId, answer);
+      }
+      const at = { projectId, blockerId: answer.data.blockerId, actingAs };
+      await uploadPhotos(client, at, photos, photoSent);
+    } catch (error) {
+      writer.hasChanged ||= isWriterChanged(error);
+      throw error;
     }
-    await uploadPhotos(client, projectId, answer.data.blockerId, photos, photoSent);
   });
+  // The key held is not the key of whoever is here now.
+  if (writer.hasChanged) current = undefined;
   draftsChanged();
 }
 

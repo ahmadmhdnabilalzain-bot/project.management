@@ -105,9 +105,7 @@ export class BlockerController {
     @Req() request: FastifyRequest,
     @Param('projectId', idPipe) projectId: string,
   ): Promise<BlockerChoices> {
-    return this.scoped(request, projectId, (tx, viewer) =>
-      blockerChoices(tx, projectId, viewer.principal.orgId),
-    );
+    return this.scoped(request, projectId, (tx, viewer) => blockerChoices(tx, viewer));
   }
 
   @Route(getBlockerRoute)

@@ -9,6 +9,7 @@ import type { Database } from '../src/platform/database/database.js';
 import {
   Browser,
   closeAuthApps,
+  ORIGIN,
   startAuthApp,
   type StartedAuthApp,
 } from './support/auth-session-harness.js';
@@ -25,6 +26,10 @@ let app: StartedAuthApp;
 let people: ReturnType<typeof seatsOn>;
 let engineer: Person;
 let stranger: Person;
+let tower: { id: string; path: string };
+let level: { id: string; path: string };
+let annex: { id: string; path: string };
+let flooring: string;
 
 const run = (text: string, values: unknown[] = []) => fixture.adminPool.query(text, values);
 const url = (projectId: string) => `/api/v1/projects/${projectId}/blocker-choices`;
@@ -70,6 +75,63 @@ async function company(name: string, status: string, projectId = PROJECT): Promi
   return id;
 }
 
+async function place(
+  code: string,
+  type: string,
+  parent?: { id: string; path: string },
+  gone = false,
+): Promise<{ id: string; path: string }> {
+  const path = `${parent?.path ?? ''}/${code}`;
+  const { rows } = await run(
+    `insert into location_nodes (tenant_id, project_id, parent_id, node_type, code, name_en, path,
+       depth, created_by, updated_by, deleted_at)
+     values ($1, $2, $3, $4, $5, $5 || ' name', $6, $7, $8, $8, $9) returning id`,
+    [
+      TENANT,
+      PROJECT,
+      parent?.id ?? null,
+      type,
+      code,
+      path,
+      parent ? 1 : 0,
+      engineer.userId,
+      gone ? new Date() : null,
+    ],
+  );
+  return { id: (rows[0] as { id: string }).id, path };
+}
+
+/** A foreman of the engineer's company whose seat names the places they answer for. */
+async function foremanAt(...locations: string[]): Promise<Person> {
+  const person = await people.colleague(PROJECT, engineer, 'foreman');
+  await run(
+    `update project_member_roles set abac_conditions = $1
+     where project_member_id in (select id from project_members where user_id = $2)`,
+    [JSON.stringify({ locations }), person.userId],
+  );
+  return person;
+}
+
+async function raise(person: Person, at: { locationId?: string }) {
+  return (await signedIn(person)).request(
+    'POST',
+    `/api/v1/projects/${PROJECT}/blockers`,
+    { 'x-pm-csrf': '1', origin: ORIGIN },
+    undefined,
+    {
+      clientId: randomUUID(),
+      blockedOrgId: person.organisationId,
+      blockingOrgId: flooring,
+      reasonCategory: 'preceding_work',
+      titleEn: 'No access',
+      neededBy: '2026-12-30',
+      impactLevel: 'high',
+      source: { kind: 'manual' },
+      ...at,
+    },
+  );
+}
+
 async function choices(person: Person): Promise<BlockerChoices> {
   const response = await (await signedIn(person)).request('GET', url(PROJECT));
   expect(response.statusCode, response.body).toBe(200);
@@ -81,7 +143,8 @@ beforeAll(async () => {
   database = fixture.createAppDatabase(4);
   await run(`insert into tenants (id, name) values ($1, 'Host')`, [TENANT]);
   await run(
-    `insert into projects (id, tenant_id, name) values ($1, $2, 'Tower'), ($3, $2, 'Mall')`,
+    `insert into projects (id, tenant_id, name, code) values ($1, $2, 'Tower', 'TWR'),
+       ($3, $2, 'Mall', 'MAL')`,
     [PROJECT, TENANT, OTHER_PROJECT],
   );
   await run(
@@ -102,7 +165,11 @@ beforeAll(async () => {
   await node(PROJECT, here, 'PKG', 'package');
   await node(PROJECT, here, 'GONE', 'activity', true);
   await node(OTHER_PROJECT, await root(OTHER_PROJECT), 'Z900', 'activity');
-  await company('Present Flooring', 'active');
+  tower = await place('T1', 'building');
+  level = await place('L01', 'floor', tower);
+  annex = await place('T2', 'building');
+  await place('T9', 'building', undefined, true);
+  flooring = await company('Present Flooring', 'active');
   await company('Removed Glazing', 'removed');
   await company('Elsewhere Lifts', 'active', OTHER_PROJECT);
 });
@@ -146,5 +213,31 @@ describe('what a new blocker can name', () => {
     await run(`update participants set status = 'suspended' where id = $1`, [person.participantId]);
 
     expect((await (await signedIn(person)).request('GET', url(PROJECT))).statusCode).toBe(403);
+  });
+});
+
+describe('the places a new blocker can name', () => {
+  it('are all of the live places for a person with no limit, who may name none', async () => {
+    const offered = await choices(engineer);
+
+    expect(offered.locations.map((each) => each.code)).toEqual(['T1', 'L01', 'T2']);
+    expect(offered.locationRequired).toBe(false);
+  });
+
+  it('are their own places alone for a foreman limited to some, who must name one', async () => {
+    const offered = await choices(await foremanAt(tower.id));
+
+    expect(offered.locations.map((each) => each.id)).toEqual([tower.id, level.id]);
+    expect(offered.locationRequired).toBe(true);
+  });
+
+  it('take the raise of that foreman, and none without a place or outside it', async () => {
+    const foreman = await foremanAt(tower.id);
+    const there = await raise(foreman, { locationId: level.id });
+    expect(there.statusCode, there.body).toBe(201);
+
+    // With no activity either, the request is not complete.
+    expect((await raise(foreman, {})).statusCode).toBeGreaterThanOrEqual(400);
+    expect([403, 404]).toContain((await raise(foreman, { locationId: annex.id })).statusCode);
   });
 });

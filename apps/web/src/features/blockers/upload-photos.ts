@@ -19,15 +19,23 @@ const EXTENSION: Readonly<Record<string, string>> = { 'image/png': 'png' };
 const nameOf = ({ photoId, type }: Photo): string =>
   `photo-${photoId.slice(0, 8)}.${EXTENSION[type] ?? 'jpg'}`;
 
+/** The blocker the photos go to, and whose they are. */
+export interface PhotoTarget {
+  readonly projectId: string;
+  readonly blockerId: string;
+  readonly actingAs: string;
+}
+
 export async function uploadPhotos(
   client: ApiClient,
-  projectId: string,
-  blockerId: string,
+  target: PhotoTarget,
   photos: readonly Photo[],
   photoSent: (photoId: string) => Promise<void>,
 ): Promise<void> {
   if (photos.length === 0) return;
+  const { projectId, blockerId, actingAs } = target;
   const listed = await client.call(listAttachmentsRoute, {
+    actingAs,
     params: { projectId },
     query: { recordType: 'blocker', recordId: blockerId, limit: '50' },
   });
@@ -39,20 +47,20 @@ export async function uploadPhotos(
   );
   for (const photo of photos) {
     const filename = nameOf(photo);
-    if (!there.has(filename)) await upload(client, projectId, blockerId, filename, photo);
+    if (!there.has(filename)) await upload(client, target, filename, photo);
     await photoSent(photo.photoId);
   }
 }
 
 async function upload(
   client: ApiClient,
-  projectId: string,
-  blockerId: string,
+  { projectId, blockerId, actingAs }: PhotoTarget,
   filename: string,
   photo: Photo,
 ): Promise<void> {
   const body = new File([photo.bytes], filename, { type: photo.type });
   const slot = await client.call(createAttachmentRoute, {
+    actingAs,
     params: { projectId },
     body: {
       recordType: 'blocker',
@@ -72,6 +80,7 @@ async function upload(
     onProgress: () => undefined,
   });
   const done = await client.call(completeAttachmentRoute, {
+    actingAs,
     params: { projectId, attachmentId: slot.data.attachment.id },
     body: { sha256: await sha256Of(body) },
     timeoutMs: COMPLETE_TIMEOUT_MS,

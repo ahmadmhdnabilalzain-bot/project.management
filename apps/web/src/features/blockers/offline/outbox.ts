@@ -1,3 +1,4 @@
+import { PROBLEM_CODES } from '@pm/contracts';
 import { ApiError } from '../../../api/errors';
 import type { DraftBackend, DraftState, KeptDraft } from './backend';
 
@@ -51,6 +52,18 @@ export function draftKey(base64: string): Promise<CryptoKey> {
   const bytes = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
   return crypto.subtle.importKey('raw', bytes, 'AES-GCM', false, ['encrypt', 'decrypt']);
 }
+
+/** The session is no longer the writer's: nothing more is sent, and nothing is marked refused. */
+export class WriterChangedError extends Error {
+  constructor() {
+    super('Signed in as somebody else.');
+    this.name = 'WriterChangedError';
+  }
+}
+
+export const isWriterChanged = (error: unknown): boolean =>
+  error instanceof WriterChangedError ||
+  (error instanceof ApiError && error.code === PROBLEM_CODES.actingAsChanged);
 
 /** No answer, a session to renew, a busy or failing server: the draft is as good as it was. */
 function mayWait(error: unknown): boolean {
@@ -160,6 +173,11 @@ export class Outbox<T> {
     await this.backend.delete(clientId);
   }
 
+  /** `userId:organisationId` of whose drafts these are. */
+  get owner(): string {
+    return this.holder.owner;
+  }
+
   /** Offers every finished draft, oldest first. A second call joins the one that runs. */
   send(deliver: (draft: Outgoing<T>) => Promise<void>): Promise<void> {
     this.sending ??= alone(() => this.sendEach(deliver)).finally(() => {
@@ -190,6 +208,7 @@ export class Outbox<T> {
         });
         await this.remove(draft.clientId);
       } catch (error) {
+        if (isWriterChanged(error)) return;
         if (mayWait(error)) continue;
         const kept = (await this.mine()).find((each) => each.clientId === draft.clientId);
         if (kept !== undefined) {

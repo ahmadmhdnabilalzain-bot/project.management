@@ -94,27 +94,28 @@ export class ParentRecordAccessPolicy extends AttachmentAccessPolicy {
     if (registration === undefined) {
       return false;
     }
-    const resource = await registration.resolve(
-      {
-        tenantId: caller.tenantId,
-        projectId: caller.projectId,
-        partyOrgId: caller.principal.orgId,
-      },
-      record.recordId,
-    );
+    const scope = {
+      tenantId: caller.tenantId,
+      projectId: caller.projectId,
+      partyOrgId: caller.principal.orgId,
+    };
+    const resource = await registration.resolve(scope, record.recordId);
     // Whatever the module returns, the record must belong to this request's tenant and project.
     if (resource?.tenantId !== caller.tenantId || resource.projectId !== caller.projectId) {
       return false;
     }
     const allowed = (wanted: Permission): boolean =>
       decide({ principal: caller.principal, permission: wanted, resource }).effect === 'allow';
-    if (!allowed(registration.parentViewPermission) || !allowed(permission)) {
+    if (!allowed(permission)) {
       return false;
     }
     // Spec 01 3.3.1: adding a file also needs a write or decision action on the parent record.
+    const onParent =
+      allowed(registration.parentViewPermission) &&
+      (!(needsParentWrite && requiresParentWriteAction(permission)) ||
+        allowed(registration.parentWritePermission));
     return (
-      !(needsParentWrite && requiresParentWriteAction(permission)) ||
-      allowed(registration.parentWritePermission)
+      onParent || ((await registration.isAuthor?.(scope, record.recordId, caller.userId)) ?? false)
     );
   }
 }

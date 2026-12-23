@@ -20,8 +20,10 @@ service worker) and the other records of U-57 (daily report, inspection, snag) c
 | The server decides; nothing is overwritten | A draft only ever creates. A refusal keeps the draft, with the reason |
 | A draft belongs to one person and one company on one installation | Encrypted (AES-GCM) with a key the server derives for that person and company. The key is held in memory only |
 | Nobody else on the device can read it | Another person gets another key. Someone else's drafts are never listed |
+| A draft is sent only as its writer | Before each draft the tab asks whose session it is, and every request of the send names the writer (`X-PM-Acting-As`). The server answers `409 ACTING_AS_CHANGED` to anybody else and does nothing |
+| A blocker names a place or an activity | A person limited to some places picks one of them. Without an activity, they also pick who holds it |
 | Signing out says what is unsent before it removes anything | Sends what it can, then asks, with the number. "Yes" removes them |
-| No money on the device | The form has no cost field. The choices kept are names and codes of activities and companies |
+| No money on the device | The form has no cost field. The choices kept are names and codes of places, activities and companies |
 | Size limit | 20 drafts, 8 photos each, 10 MB a photo, 60 MB together. Each says so in words |
 
 **A session that ran out, and another person signs in.** The first person's drafts stay on the
@@ -37,6 +39,7 @@ seconds while something waits.
 | --- | --- |
 | `200`, `201` | Its photos are attached to the blocker, one by one, then it is removed. A photo is named after its own id, so a repeat finds it and adds no second copy |
 | No answer, `429`, `5xx`, `401` | Waits |
+| `409 ACTING_AS_CHANGED`, or another writer signed in | Waits for its writer; the send stops |
 | Any other `4xx` | Kept as **refused**, with the reason. The person corrects it and sends again, or deletes it |
 
 ## 4. Server
@@ -44,7 +47,8 @@ seconds while something waits.
 - `GET /auth/draft-key`: 32 bytes, `HKDF-SHA-256` from a key the installation already holds
   (RULINGS §28, "no new key where one can be derived"), label `pm.device-draft.v1`, tenant, person and
   company. `no-store`. If that key is rotated, kept drafts cannot be read and are offered for removal.
-- `GET /v1/projects/{projectId}/blocker-choices` (`blocker:create`): the activities and the companies
-  of the project. Nothing lists them today.
+- `GET /v1/projects/{projectId}/blocker-choices` (`blocker:create`): the places at which the caller may raise,
+  the activities and the companies of the project.
 - Photos: the record type `blocker` becomes attachable (table class `WSH`), readable by who sees the
-  blocker.
+  blocker. Whoever raised a blocker adds and reads its photos even with no permission on the register
+  (a foreman has none).

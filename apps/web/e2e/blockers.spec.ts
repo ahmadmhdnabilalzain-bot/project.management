@@ -1,71 +1,12 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { PROJECT, fakeServer, seriousViolations } from './support';
+import { ACTIVITY, HOLDER, PLACE, newFake, server, type Fake } from './blockers-server';
+import { PROJECT, seriousViolations } from './support';
 
 /**
  * A blocker written where there is no signal (docs/design/offline-drafts.md): a real browser, the
  * network cut under it, and IndexedDB as it is on a phone.
  */
 const URL_PATH = `/projects/${PROJECT.projectId}/blockers`;
-const ACTIVITY = '0190c7a1-0000-7000-8000-0000000000a1';
-
-interface Fake {
-  isDown: boolean;
-  refuseWith: string | null;
-  readonly raised: Record<string, unknown>[];
-}
-
-async function server(page: Page, fake: Fake, userId = 'one') {
-  await fakeServer(page, {
-    signedIn: true,
-    permissions: ['blocker:create', 'blocker:view'],
-  });
-  const down = () => fake.isDown;
-  await page.route(
-    (url) => url.pathname.startsWith('/api/'),
-    async (route) => {
-      if (down()) return route.abort('internetdisconnected');
-      const path = new URL(route.request().url()).pathname.replace(/^\/api/, '');
-      if (path === '/auth/draft-key') {
-        return route.fulfill({
-          json: { owner: `${userId}:gulf`, key: Buffer.alloc(32, userId).toString('base64') },
-        });
-      }
-      if (path.endsWith('/blocker-choices')) {
-        return route.fulfill({
-          json: {
-            organisationId: '0190c7a1-0000-7000-8000-00000000000a',
-            activities: [{ id: ACTIVITY, code: 'A100', nameEn: 'Ground slab', nameAr: null }],
-            activitiesTruncated: false,
-            companies: [],
-          },
-        });
-      }
-      if (path.endsWith('/blockers') && route.request().method() === 'POST') {
-        if (fake.refuseWith !== null) {
-          return route.fulfill({
-            status: 422,
-            contentType: 'application/problem+json',
-            json: {
-              type: 'about:blank',
-              title: 'Refused',
-              status: 422,
-              code: fake.refuseWith,
-              requestId: 'req-e2e',
-            },
-          });
-        }
-        fake.raised.push(route.request().postDataJSON() as Record<string, unknown>);
-        return route.fulfill({
-          status: 201,
-          json: { blockerId: ACTIVITY, ref: 'BLK-1', created: true },
-        });
-      }
-      return route.fallback();
-    },
-  );
-}
-
-const newFake = (): Fake => ({ isDown: false, refuseWith: null, raised: [] });
 
 async function cut(context: BrowserContext, fake: Fake, isDown: boolean) {
   fake.isDown = isDown;
@@ -106,6 +47,33 @@ test('a blocker raised without a signal waits, and is sent once when it is back'
   await expect(waiting(page)).toContainText('Nothing is waiting.');
   expect(fake.raised).toHaveLength(1);
   expect(fake.raised[0]).toMatchObject({ titleEn: 'Slab not cast', wbsNodeId: ACTIVITY });
+  expect(fake.writers).toEqual(['one:0190c7a1-0000-7000-8000-00000000000a']);
+});
+
+test('a person limited to places names one, and who holds it where no activity says', async ({
+  page,
+}) => {
+  const fake = newFake();
+  fake.isPlaceRequired = true;
+  await server(page, fake);
+  await page.goto(URL_PATH);
+
+  await page.getByLabel('What is blocked').fill('No access to the level');
+  await page.getByLabel('Why').selectOption('third_party');
+  await page.getByLabel('How bad').selectOption('stopped');
+  await page.getByLabel('Needed by').fill('2026-12-30');
+  await raise(page);
+  // The place and the company are both asked for.
+  await expect(page.getByText('Fill this in.')).toHaveCount(2);
+  expect(fake.raised).toHaveLength(0);
+
+  await page.getByLabel('Place').selectOption(PLACE);
+  await page.getByLabel('Who holds it').selectOption(HOLDER);
+  await raise(page);
+
+  await expect.poll(() => fake.raised.length).toBe(1);
+  expect(fake.raised[0]).toMatchObject({ locationId: PLACE, blockingOrgId: HOLDER });
+  expect(fake.raised[0]).not.toHaveProperty('wbsNodeId');
 });
 
 test('what was being written is there again after the tab closed', async ({ page, context }) => {

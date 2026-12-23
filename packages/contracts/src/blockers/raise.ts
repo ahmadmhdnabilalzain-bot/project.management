@@ -122,6 +122,9 @@ export const raiseBlockerRoute = defineRoute({
 /** More activities than this are not offered; the answer says so. */
 export const BLOCKER_CHOICES_MAX_ACTIVITIES = 2000;
 
+/** The same for places. */
+export const BLOCKER_CHOICES_MAX_PLACES = 2000;
+
 export const blockerChoicesSchema = z.object({
   /** The caller's company: the one that is blocked, unless the form says otherwise. */
   organisationId: z.uuid(),
@@ -129,6 +132,13 @@ export const blockerChoicesSchema = z.object({
     z.object({ id: z.uuid(), code: z.string(), nameEn: z.string(), nameAr: z.string().nullable() }),
   ),
   activitiesTruncated: z.boolean(),
+  /** The places at which this person may raise, in the order of the tree. */
+  locations: z.array(
+    z.object({ id: z.uuid(), code: z.string(), nameEn: z.string(), nameAr: z.string().nullable() }),
+  ),
+  locationsTruncated: z.boolean(),
+  /** Whether this person may raise only when a place is named. */
+  locationRequired: z.boolean(),
   companies: z.array(
     z.object({ organisationId: z.uuid(), nameEn: z.string(), nameAr: z.string().nullable() }),
   ),
@@ -139,7 +149,7 @@ export const blockerChoicesRoute = defineRoute({
   operationId: 'getBlockerChoices',
   method: 'get',
   path: '/v1/projects/{projectId}/blocker-choices',
-  summary: 'The activities and companies a new blocker can name',
+  summary: 'The places, activities and companies a new blocker can name',
   tags: ['blockers'],
   responses: { 200: { description: 'The choices.', schema: blockerChoicesSchema }, ...refusals },
 });

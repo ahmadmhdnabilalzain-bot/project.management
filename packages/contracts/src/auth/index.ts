@@ -259,6 +259,13 @@ export const getProjectRoute = route({
   },
 });
 
+/**
+ * A request written by one person and sent later names them, as `userId:organisationId`. Under the
+ * session of anybody else it is refused (`409 ACTING_AS_CHANGED`) and nothing is done. It only
+ * ever narrows: a request without it is judged as before.
+ */
+export const ACTING_AS_HEADER = 'X-PM-Acting-As';
+
 export const draftKeyResponseSchema = z.object({
   /** Whose key it is: the person and the company. Kept beside a draft, never with the key. */
   owner: z.string(),

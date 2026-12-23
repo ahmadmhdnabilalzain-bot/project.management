@@ -8,6 +8,7 @@ import type { Database } from '../src/platform/database/database.js';
 import {
   Browser,
   closeAuthApps,
+  ORIGIN,
   startAuthApp,
   type StartedAuthApp,
 } from './support/auth-session-harness.js';
@@ -27,6 +28,8 @@ let contractor: Person;
 let blocked: Person;
 let other: Person;
 let blockerId: string;
+let activityId: string;
+let placeId: string;
 
 const run = (text: string, values: unknown[] = []) => fixture.adminPool.query(text, values);
 
@@ -47,17 +50,45 @@ async function enabler(): Promise<Person> {
   return person;
 }
 
-const photo = async (person: Person, recordId = blockerId) =>
-  (await signedIn(person)).csrfJson('POST', FILES, {
-    recordType: 'blocker',
-    recordId,
-    filename: 'slab.jpg',
-    contentType: 'image/jpeg',
-    sizeBytes: 1000,
-  });
+const PHOTO = { filename: 'slab.jpg', contentType: 'image/jpeg', sizeBytes: 1000 };
 
-const list = async (person: Person) =>
-  (await signedIn(person)).request('GET', `${FILES}?recordType=blocker&recordId=${blockerId}`);
+const photo = async (person: Person, recordId = blockerId) =>
+  (await signedIn(person)).csrfJson('POST', FILES, { recordType: 'blocker', recordId, ...PHOTO });
+
+const list = async (person: Person, recordId = blockerId) =>
+  (await signedIn(person)).request('GET', `${FILES}?recordType=blocker&recordId=${recordId}`);
+
+const raise = async (person: Person, headers: Record<string, string> = {}) =>
+  (await signedIn(person)).request(
+    'POST',
+    `/api/v1/projects/${PROJECT}/blockers`,
+    { 'x-pm-csrf': '1', origin: ORIGIN, ...headers },
+    undefined,
+    {
+      clientId: randomUUID(),
+      blockedOrgId: person.organisationId,
+      blockingOrgId: (person.organisationId === contractor.organisationId ? other : contractor)
+        .organisationId,
+      reasonCategory: 'preceding_work',
+      titleEn: 'No access',
+      wbsNodeId: activityId,
+      locationId: placeId,
+      neededBy: '2026-12-30',
+      impactLevel: 'high',
+      source: { kind: 'manual' },
+    },
+  );
+
+/** A foreman of that company, who answers for the one building. */
+async function foremanOf(manager: Person): Promise<Person> {
+  const person = await people.colleague(PROJECT, manager, 'foreman');
+  await run(
+    `update project_member_roles set abac_conditions = $1
+     where project_member_id in (select id from project_members where user_id = $2)`,
+    [JSON.stringify({ locations: [placeId] }), person.userId],
+  );
+  return person;
+}
 
 beforeAll(async () => {
   fixture = await startMigratedPostgres();
@@ -92,6 +123,14 @@ beforeAll(async () => {
      values ($1, $2, $3, 'activity', 'A1', 'Slab', '/P/A1', 1, $4, $4) returning id`,
     [TENANT, PROJECT, (root.rows[0] as { id: string }).id, contractor.userId],
   );
+  activityId = (activity.rows[0] as { id: string }).id;
+  const place = await run(
+    `insert into location_nodes (tenant_id, project_id, node_type, code, name_en, path, depth,
+       created_by, updated_by)
+     values ($1, $2, 'building', 'T1', 'Tower one', '/T1', 0, $3, $3) returning id`,
+    [TENANT, PROJECT, contractor.userId],
+  );
+  placeId = (place.rows[0] as { id: string }).id;
   const raised = await (
     await signedIn(contractor)
   ).csrfJson('POST', `/api/v1/projects/${PROJECT}/blockers`, {
@@ -100,7 +139,7 @@ beforeAll(async () => {
     blockingOrgId: contractor.organisationId,
     reasonCategory: 'preceding_work',
     titleEn: 'Slab not cast',
-    wbsNodeId: (activity.rows[0] as { id: string }).id,
+    wbsNodeId: activityId,
     neededBy: '2026-12-30',
     impactLevel: 'high',
     source: { kind: 'manual' },
@@ -150,5 +189,71 @@ describe('the photos of a blocker', () => {
 
     expect((await photo(person)).statusCode).toBe(403);
     expect((await list(person)).statusCode).toBe(200);
+  });
+});
+
+describe('the photos of a person who may raise but not read the register', () => {
+  it.each(['main contractor', 'enabling contractor'])(
+    'are added and listed by the foreman who raised the blocker (%s)',
+    async (company) => {
+      const manager = company === 'main contractor' ? contractor : blocked;
+      const foreman = await foremanOf(manager);
+      const colleague = await foremanOf(manager);
+      const raised = await raise(foreman);
+      expect(raised.statusCode, raised.body).toBe(201);
+      const own = raised.json<{ blockerId: string }>().blockerId;
+
+      const added = await photo(foreman, own);
+      expect(added.statusCode, added.body).toBe(201);
+      expect((await list(foreman, own)).statusCode).toBe(200);
+      // Another foreman of the company did not raise it.
+      expect((await photo(colleague, own)).statusCode).toBe(422);
+      expect((await list(colleague, own)).statusCode).toBe(404);
+      // Nor does raising one open the others at the same place.
+      const managers = (await raise(manager)).json<{ blockerId: string }>().blockerId;
+      expect((await photo(foreman, managers)).statusCode).toBe(422);
+      expect((await list(foreman, managers)).statusCode).toBe(404);
+
+      await run(`update project_members set deleted_at = now() where user_id = $1`, [
+        foreman.userId,
+      ]);
+      expect([403, 404]).toContain((await photo(foreman, own)).statusCode);
+      expect([403, 404]).toContain((await list(foreman, own)).statusCode);
+    },
+  );
+});
+
+describe('a request that names who it was written by', () => {
+  const actingAs = (person: Person) => ({
+    'x-pm-acting-as': `${person.userId}:${person.organisationId}`,
+  });
+  const blockersMade = async () =>
+    ((await run(`select count(*)::int as made from blockers`, [])).rows[0] as { made: number })
+      .made;
+
+  it('is answered for that person', async () => {
+    const answer = await raise(contractor, actingAs(contractor));
+    expect(answer.statusCode, answer.body).toBe(201);
+  });
+
+  it('is refused under the session of another person or company, and nothing is made', async () => {
+    const before = await blockersMade();
+    for (const writer of [await people.colleague(PROJECT, contractor), blocked]) {
+      const answer = await raise(contractor, actingAs(writer));
+      expect(answer.statusCode, answer.body).toBe(409);
+      expect(answer.json<{ code: string }>().code).toBe('ACTING_AS_CHANGED');
+    }
+    expect(await blockersMade()).toBe(before);
+
+    const added = await (
+      await signedIn(contractor)
+    ).request(
+      'POST',
+      FILES,
+      { 'x-pm-csrf': '1', origin: ORIGIN, ...actingAs(blocked) },
+      undefined,
+      { recordType: 'blocker', recordId: blockerId, ...PHOTO },
+    );
+    expect(added.statusCode, added.body).toBe(409);
   });
 });

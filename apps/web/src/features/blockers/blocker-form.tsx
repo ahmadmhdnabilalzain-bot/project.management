@@ -21,6 +21,7 @@ export const EMPTY_FIELDS: Fields = {
   impactLevel: '',
   neededBy: '',
   wbsNodeId: '',
+  locationId: '',
   blockingOrgId: '',
   description: '',
 };
@@ -30,7 +31,20 @@ function problemOf(failure: unknown) {
   return failure.limit === 'drafts' ? 'full' : failure.limit;
 }
 
-const REQUIRED = ['title', 'reasonCategory', 'impactLevel', 'neededBy', 'wbsNodeId'] as const;
+type FieldName = 'title' | 'reasonCategory' | 'impactLevel' | 'neededBy' | 'wbsNodeId';
+type Required = FieldName | 'locationId' | 'blockingOrgId';
+
+/**
+ * A blocker names a place or an activity, and a person limited to places names one. Without an
+ * activity the responsibility matrix has nothing to find the company by, so it is chosen.
+ */
+function missing(fields: Fields, locationRequired: boolean): ReadonlySet<Required> {
+  const wanted: Required[] = ['title', 'reasonCategory', 'impactLevel', 'neededBy'];
+  if (locationRequired) wanted.push('locationId');
+  else if (fields.locationId === '') wanted.push('wbsNodeId');
+  if (fields.wbsNodeId === '') wanted.push('blockingOrgId');
+  return new Set(wanted.filter((name) => fields[name].trim() === ''));
+}
 
 interface FormProps {
   readonly clientId: string;
@@ -115,7 +129,7 @@ export function BlockerForm({ clientId, projectId, initial, choices, outbox, don
   const raise = (event: { preventDefault: () => void }) => {
     event.preventDefault();
     setTried(true);
-    if (REQUIRED.some((name) => fields[name].trim() === '')) return;
+    if (missing(fields, choices.locationRequired).size > 0) return;
     keep(fields, 'waiting')
       .then(async () => {
         done();
@@ -128,8 +142,11 @@ export function BlockerForm({ clientId, projectId, initial, choices, outbox, don
       });
   };
 
-  const error = (name: (typeof REQUIRED)[number]) =>
-    wasTried && fields[name].trim() === '' ? t('form.required') : undefined;
+  const lacking = missing(fields, choices.locationRequired);
+  const error = (name: Required) =>
+    wasTried && lacking.has(name) ? t('form.required') : undefined;
+  const named = (node: { code: string; nameEn: string; nameAr: string | null }) =>
+    `${node.code} · ${isArabic ? (node.nameAr ?? node.nameEn) : node.nameEn}`;
 
   return (
     <Card>
@@ -143,15 +160,26 @@ export function BlockerForm({ clientId, projectId, initial, choices, outbox, don
           error={error('title')}
           onChange={change('title')}
         />
+        {choices.locations.length > 0 && (
+          <Select
+            label={t('form.place')}
+            required={choices.locationRequired}
+            value={fields.locationId}
+            placeholder={t('form.choose')}
+            error={error('locationId')}
+            options={choices.locations.map((place) => ({ value: place.id, label: named(place) }))}
+            onChange={change('locationId')}
+          />
+        )}
         <Select
           label={t('form.activity')}
-          required
+          required={!choices.locationRequired && fields.locationId === ''}
           value={fields.wbsNodeId}
           placeholder={t('form.choose')}
           error={error('wbsNodeId')}
           options={choices.activities.map((activity) => ({
             value: activity.id,
-            label: `${activity.code} · ${isArabic ? (activity.nameAr ?? activity.nameEn) : activity.nameEn}`,
+            label: named(activity),
           }))}
           onChange={change('wbsNodeId')}
         />
@@ -186,9 +214,14 @@ export function BlockerForm({ clientId, projectId, initial, choices, outbox, don
         />
         <Select
           label={t('form.blocking')}
+          required={fields.wbsNodeId === ''}
+          error={error('blockingOrgId')}
           value={fields.blockingOrgId}
           options={[
-            { value: '', label: t('form.blockingAuto') },
+            {
+              value: '',
+              label: t(fields.wbsNodeId === '' ? 'form.choose' : 'form.blockingAuto'),
+            },
             ...choices.companies
               .filter((company) => company.organisationId !== choices.organisationId)
               .map((company) => ({

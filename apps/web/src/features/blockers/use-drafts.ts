@@ -44,6 +44,10 @@ export function useDrafts(projectId: string) {
   useEffect(
     () =>
       onDraftsChanged(() => {
+        // The outbox too: it is opened again when the session passed to somebody else, and the
+        // choices with it, which name the company of whoever asked.
+        void queries.invalidateQueries({ queryKey: ['draft-outbox'] });
+        void queries.invalidateQueries({ queryKey: ['blocker-choices'] });
         void queries.invalidateQueries({ queryKey: ['drafts'] });
       }),
     [queries],

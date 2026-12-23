@@ -63,6 +63,12 @@ interface AttachableRecordBase {
    */
   readonly parentWritePermission: Permission;
   /**
+   * Set when whoever made a record may add files to it and read them without the two parent
+   * permissions above: a role may raise a record and not hold the register it goes into. The
+   * attachment permission and {@link resolve} still apply. Answers for one person, never a company.
+   */
+  readonly isAuthor?: (scope: RecordScope, recordId: string, userId: string) => Promise<boolean>;
+  /**
    * Set when a file of this record must not leave through the attachment download: the record's own
    * module decides which copy may be fetched, and serves it. The attachment routes then show a
    * file only to the company that uploaded it.
