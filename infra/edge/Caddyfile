@@ -50,72 +50,78 @@
 		-Server
 	}
 
-	# Cheap liveness for Render. Does not touch the API, so an API restart never
-	# makes Render restart the edge.
-	handle /healthz {
-		respond "ok" 200
-	}
-
-	# The API serves every route under /api itself, so the path is forwarded unchanged
-	# (`/api/health` reaches the API as `/api/health`). Do not use `handle_path`: it strips the prefix.
-	# Caddy forwards the client's cookies and every other header unchanged, keeps the
-	# trusted X-Forwarded-For and appends the peer address. Render terminates TLS and
-	# redirects plain HTTP, so every request that arrives here was https at the edge:
-	# say so explicitly. Response headers (CSP and friends) come from the API itself.
-	# The identity provider calls this on the API directly (ADR-0011 D6). Nothing from outside may.
-	handle /api/auth/backchannel-logout {
-		respond 404
-	}
-
-	handle /api/* {
-		# Cheap guard before the API's own body limits.
-		request_body {
-			max_size 1MB
+	# In the written order, so that the gate comes before everything it closes.
+	route {
+		# Cheap liveness for Render. Does not touch the API, so an API restart never
+		# makes Render restart the edge.
+		handle /healthz {
+			respond "ok" 200
 		}
-		reverse_proxy {$API_UPSTREAM} {
-			header_up X-Forwarded-Proto https
-			transport http {
-				dial_timeout 5s
-				response_header_timeout 35s
+
+		# Nothing in this folder but for the demo, whose gate closes everything below (gates/demo).
+		import /etc/caddy/gate/*.caddy
+
+		# The API serves every route under /api itself, so the path is forwarded unchanged
+		# (`/api/health` reaches the API as `/api/health`). Do not use `handle_path`: it strips the prefix.
+		# Caddy forwards the client's cookies and every other header unchanged, keeps the
+		# trusted X-Forwarded-For and appends the peer address. Render terminates TLS and
+		# redirects plain HTTP, so every request that arrives here was https at the edge:
+		# say so explicitly. Response headers (CSP and friends) come from the API itself.
+		# The identity provider calls this on the API directly (ADR-0011 D6). Nothing from outside may.
+		handle /api/auth/backchannel-logout {
+			respond 404
+		}
+
+		handle /api/* {
+			# Cheap guard before the API's own body limits.
+			request_body {
+				max_size 1MB
+			}
+			reverse_proxy {$API_UPSTREAM} {
+				header_up X-Forwarded-Proto https
+				transport http {
+					dial_timeout 5s
+					response_header_timeout 35s
+				}
 			}
 		}
-	}
 
-	handle {
-		header {
-			X-Content-Type-Options "nosniff"
-			X-Frame-Options "DENY"
-			Referrer-Policy "no-referrer"
-			Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
-			Cross-Origin-Opener-Policy "same-origin"
-			# Scripts only from this origin; the SPA talks to itself (/api) and reads files from storage.
-			Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' {$STORAGE_PUBLIC_ORIGIN}; form-action 'self'; base-uri 'self'; frame-ancestors 'none'"
-		}
+		handle {
+			header {
+				X-Content-Type-Options "nosniff"
+				X-Frame-Options "DENY"
+				Referrer-Policy "no-referrer"
+				Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+				Cross-Origin-Opener-Policy "same-origin"
+				# Scripts only from this origin; the SPA talks to itself (/api) and reads files from storage.
+				Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' {$STORAGE_PUBLIC_ORIGIN}; form-action 'self'; base-uri 'self'; frame-ancestors 'none'"
+			}
 
-		root * /srv
-		encode zstd gzip
+			root * /srv
+			encode zstd gzip
 
-		# Hashed build assets never change. A missing one (for example from a tab opened before
-		# a deploy) is a real 404 that nothing may cache: it must never be answered with the app
-		# shell, nor carry the long cache lifetime.
-		handle /assets/* {
-			@present file
-			handle @present {
-				header Cache-Control "public, max-age=31536000, immutable"
+			# Hashed build assets never change. A missing one (for example from a tab opened before
+			# a deploy) is a real 404 that nothing may cache: it must never be answered with the app
+			# shell, nor carry the long cache lifetime.
+			handle /assets/* {
+				@present file
+				handle @present {
+					header Cache-Control "public, max-age=31536000, immutable"
+					file_server
+				}
+				handle {
+					header Cache-Control "no-store"
+					respond "Not found" 404
+				}
+			}
+
+			# Client-side routing: any other path that is not a file gets index.html. The shell
+			# document must always be revalidated.
+			handle {
+				header Cache-Control "no-cache"
+				try_files {path} /index.html
 				file_server
 			}
-			handle {
-				header Cache-Control "no-store"
-				respond "Not found" 404
-			}
-		}
-
-		# Client-side routing: any other path that is not a file gets index.html. The shell
-		# document must always be revalidated.
-		handle {
-			header Cache-Control "no-cache"
-			try_files {path} /index.html
-			file_server
 		}
 	}
 }

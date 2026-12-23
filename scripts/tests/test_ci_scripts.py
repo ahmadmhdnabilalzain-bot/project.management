@@ -446,7 +446,7 @@ class ImageJobTests(unittest.TestCase):
         (job,) = weekly["jobs"].values()
         self.assertNotIn("if", job)
         self.assertNotIn("continue-on-error", job)
-        start_up_only = ("smoke_images.py", "caddy validate")
+        start_up_only = ("smoke_images.py", "caddy validate", "check_demo_gate.py")
         expected = [s for s in self.steps() if not any(word in s.get("run", "") for word in start_up_only)]
         self.assertEqual(job["steps"], expected)
 

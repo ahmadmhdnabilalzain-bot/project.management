@@ -65,6 +65,11 @@ class Vendor(BaseHTTPRequestHandler):
         else:
             self.answer({})
 
+    def do_PUT(self) -> None:  # noqa: N802
+        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        self.calls.append(("PUT", self.path, body))
+        self.answer({})
+
     def do_POST(self) -> None:  # noqa: N802
         length = int(self.headers.get("Content-Length") or 0)
         body = json.loads(self.rfile.read(length)) if length else None
@@ -176,6 +181,52 @@ class DemoCommandTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertEqual(Vendor.calls, [])
         self.assertIn("not touched", output)
+
+    def test_key_gives_both_edges_the_same_new_key_and_shows_the_link(self) -> None:
+        code, output = self.run_command("key")
+        self.assertEqual(code, 0, output)
+        puts = [(path, body["value"]) for method, path, body in Vendor.calls if method == "PUT"]
+        self.assertEqual(
+            [path for path, _ in puts],
+            [
+                "/render/services/srv-pm-demo-auth/env-vars/DEMO_ACCESS_KEY",
+                "/render/services/srv-pm-demo-web/env-vars/DEMO_ACCESS_KEY",
+            ],
+        )
+        key = puts[0][1]
+        self.assertEqual(puts[1][1], key)
+        self.assertGreaterEqual(len(key), 32)
+        self.assertRegex(key, r"^[A-Za-z0-9_-]+$")
+        self.assertEqual(
+            [path for method, path, _ in Vendor.calls if method == "POST"],
+            ["/render/services/srv-pm-demo-auth/deploys", "/render/services/srv-pm-demo-web/deploys"],
+        )
+        self.assertIn(f"/?key={key}", output)
+
+        Vendor.calls = []
+        self.assertNotIn(key, self.run_command("key")[1])
+
+    def test_check_sends_the_key_to_the_web_app_and_never_prints_it(self) -> None:
+        seen: list[str | None] = []
+        answer_as_usual = Vendor.do_GET
+
+        def do_get(handler: Vendor) -> None:
+            if handler.path == "/api/ready":
+                seen.append(handler.headers.get("Cookie"))
+            answer_as_usual(handler)
+
+        os.environ["DEMO_ACCESS_KEY"] = "a-test-value"
+        with mock.patch.object(Vendor, "do_GET", do_get):
+            code, output = self.run_command("check")
+        self.assertEqual(code, 0, output)
+        self.assertEqual(seen, ["pm_demo_key=a-test-value"])
+        self.assertNotIn("a-test-value", output)
+
+    def test_check_without_the_key_says_what_it_left_out(self) -> None:
+        os.environ.pop("DEMO_ACCESS_KEY", None)
+        code, output = self.run_command("check")
+        self.assertEqual(code, 0, output)
+        self.assertIn("API not checked", output)
 
     def test_a_missing_key_is_named_and_nothing_is_called(self) -> None:
         del os.environ["RENDER_API_KEY"]

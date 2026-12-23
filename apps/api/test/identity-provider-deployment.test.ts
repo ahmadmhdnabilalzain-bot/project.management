@@ -46,7 +46,7 @@ describe('demo blueprint', () => {
 describe('web edge', () => {
   it('does not forward the back-channel logout route', () => {
     expect(root('infra/edge/Caddyfile')).toMatch(
-      /\n\thandle \/api\/auth\/backchannel-logout \{\n\t\trespond 404\n\t\}\n/,
+      /\n(\t+)handle \/api\/auth\/backchannel-logout \{\n\1\trespond 404\n\1\}\n/,
     );
   });
 });

@@ -62,6 +62,15 @@ projects:
             # https://<pm-demo-files host>, the same value as S3_ENDPOINT on the API.
             - key: STORAGE_PUBLIC_ORIGIN
               sync: false
+            # The demo is behind a private link (infra/edge/gates/demo). `demo` builds the gate into
+            # this image; no other build of the web app sets it.
+            - key: EDGE_GATE
+              value: demo
+            # The key of the link, the same on pm-demo-auth. `demo.py key` sets a new one.
+            - key: DEMO_ACCESS_KEY
+              sync: false # python3 -c 'import secrets; print(secrets.token_urlsafe(32))'
+            - key: DEMO_AUTH_ORIGIN
+              sync: false # https://<pm-demo-auth host>, no trailing slash
 
         # ------------------------------------------------------------------- Private API
         - type: pserv
@@ -348,6 +357,12 @@ projects:
                 type: pserv
                 name: pm-demo-keycloak
                 property: hostport
+            # The login page holds the demo's passwords: nothing but the API's own calls passes
+            # without the key of the private link.
+            - key: DEMO_ACCESS_KEY
+              sync: false # the same value as on pm-demo-web
+            - key: DEMO_WEB_ORIGIN
+              sync: false # https://<web host>, no trailing slash
 
         # -------------------------------------------------------------------- Keycloak
         # PRIVATE: reachable only from pm-demo-auth on Render's private network. Plan 1c-2g:
