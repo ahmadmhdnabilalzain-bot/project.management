@@ -23,6 +23,7 @@ import type { OrganisationRepository } from '../repositories/organisation.reposi
 import type { ProjectStages } from '../../../platform/project-stages/project-stages.js';
 import type { ParticipantRepository } from '../repositories/participant.repository.js';
 import { ParticipantService } from './participant.service.js';
+import type { Outbox } from '../../../platform/events/outbox.js';
 
 function setup(
   participants: Parameters<typeof createStub<ParticipantRepository>>[0],
@@ -36,6 +37,7 @@ function setup(
     createStub<ParticipantRepository>(participants),
     createStub<OrganisationRepository>(organisations),
     createStub<ProjectStages>(stages),
+    createStub<Outbox>({ emit: () => Promise.resolve('event') }),
     logger,
   );
 }

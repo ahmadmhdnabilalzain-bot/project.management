@@ -95,6 +95,9 @@ const WITH_SCOPE_CALLERS = [
   'modules/document-control/register/drawing.attachments.ts',
   // The demo drawings: the holder of each sheet, derived from the participant rows.
   'modules/document-control/register/demo-seed.ts',
+  // Issues published drawings to a company that became active: one scope per originating company,
+  // read from the drawings of the project the signed event names, and only while it is active.
+  'modules/document-control/register/issue-on-activation.consumer.ts',
 ];
 
 const PARTY_BINDING_FILES = [
@@ -163,6 +166,9 @@ const PARTY_BINDING_FILES = [
   'platform/events/consumers/outside-effect.ts',
   // Acts as the company of its signed event, to copy a file that company added.
   'platform/documents/jobs/canonical-copy.consumer.ts',
+  // Acts as each originating company, whose ID it reads from the drawings, never from the event:
+  // only an originator may pass its record on.
+  'modules/document-control/register/issue-on-activation.consumer.ts',
 ];
 
 /**

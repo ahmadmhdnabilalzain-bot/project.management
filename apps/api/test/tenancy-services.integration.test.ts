@@ -1,3 +1,4 @@
+import { Outbox } from '../src/platform/events/outbox.js';
 import { realProjectStages } from './support/project-stages.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { OrganisationRepository } from '../src/modules/tenancy/repositories/organisation.repository.js';
@@ -160,6 +161,7 @@ describe('tenancy services against the real database', () => {
       participantRepository,
       organisationRepository,
       realProjectStages(),
+      new Outbox(),
       logger,
     );
   const membersService = () =>
@@ -281,7 +283,19 @@ describe('tenancy services against the real database', () => {
       membersService().addMember(contextA, { participantId: participant.id, userId: person.id }),
     ).rejects.toMatchObject({ rule: 'PARTICIPANT_NOT_ACTIVE' });
 
-    await participantsService().accept(contextA, participant.id);
+    const accepted = await participantsService().accept(contextA, participant.id);
+    const announced = await adminPool.query(
+      `select project_id, payload, aggregate_version from outbox_event
+       where event_type = 'participant.activated.v1' and aggregate_id = $1`,
+      [participant.id],
+    );
+    expect(announced.rows).toEqual([
+      {
+        project_id: A.project,
+        payload: { participant_id: participant.id, organisation_id: organisation.id },
+        aggregate_version: String(accepted.version),
+      },
+    ]);
     const member = await membersService().addMember(contextA, {
       participantId: participant.id,
       userId: person.id,

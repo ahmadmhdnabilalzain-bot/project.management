@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { Outbox } from '../../platform/events/outbox.js';
 import { OrganisationRepository } from './repositories/organisation.repository.js';
 import { ParticipantRepository } from './repositories/participant.repository.js';
 import { ProjectMemberRepository } from './repositories/project-member.repository.js';
@@ -26,6 +27,7 @@ import { UserService } from './services/user.service.js';
     ProjectMemberRepository,
     OrganisationService,
     UserService,
+    { provide: Outbox, useValue: new Outbox() },
     ParticipantService,
     ProjectMemberService,
   ],
