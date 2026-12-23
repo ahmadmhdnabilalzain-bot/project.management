@@ -5,6 +5,7 @@ import { grtAttachments } from '../../../platform/database/schema/attachments.js
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { canonicalCopyReadiness } from '../../../platform/documents/jobs/canonical-copy-readiness.js';
 import type { SignableRecord, SignableRecordPort } from '../../signatures/ports.js';
+import { copiesRefusal } from './submittal-submit.checks.js';
 import {
   SUBMITTAL_RECORD_TYPE,
   submittalFiles,
@@ -87,7 +88,12 @@ async function filesOf(tx: TenantTransaction, revisionId: string) {
     return signed ? [{ documentVersionId: attachmentId, sha256: signed, role }] : [];
   });
   const fileNames = new Map(rows.map((row) => [row.attachmentId, row.fileName]));
-  return { attachments, fileNames, ready: attachments.length === rows.length };
+  return {
+    attachments,
+    fileNames,
+    ready: attachments.length === rows.length,
+    unready: copiesRefusal(readiness),
+  };
 }
 
 /** A submittal as a reviewer signs it: the revision under review, its files and what is decided. */
@@ -98,7 +104,7 @@ export const signableSubmittal: SignableRecordPort = {
     const ref = await refOf(tx, recordId, forUpdate);
     const revision = await revisionOfStep(tx, recordId, stepId);
     if (ref === undefined || revision === undefined) return undefined;
-    const { attachments, fileNames, ready } = await filesOf(tx, revision.id);
+    const { attachments, fileNames, ready, unready } = await filesOf(tx, revision.id);
     const signed = {
       revisionNo: revision.revisionNo,
       titleEn: revision.titleEn,
@@ -124,6 +130,7 @@ export const signableSubmittal: SignableRecordPort = {
       snapshotSchemaVersion: 1,
       attachments,
       shown: { revisionNo: revision.revisionNo, fileNames },
+      ...(unready === undefined ? {} : { unready }),
       fullyVisible: true,
       context: {
         workflowInstanceId: revision.workflowInstanceId,

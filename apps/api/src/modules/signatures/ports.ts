@@ -6,6 +6,7 @@ import {
   type StepUpCheck,
   StepUpRequiredError,
 } from '../../platform/authz/step-up.js';
+import type { DomainError } from '../../platform/errors/domain-error.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 
 /** What the signatures module asks of other modules (design section 3). It writes none of theirs. */
@@ -34,6 +35,11 @@ export interface SignableRecord {
   };
   /** The acts this record accepts a signature for, now. */
   readonly intents: readonly IntentCode[];
+  /**
+   * Why the record cannot be signed yet, when it is a matter of its files. Thrown to the signer as
+   * it is, so that they learn what to wait for or put right.
+   */
+  readonly unready?: DomainError;
   /** What the signer is shown besides the hashes. Not part of what is signed. */
   readonly shown?: {
     readonly revisionNo: number | null;

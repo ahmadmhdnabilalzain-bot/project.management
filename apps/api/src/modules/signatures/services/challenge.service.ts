@@ -122,6 +122,7 @@ export class ChallengeService {
     if (record.rowVersion !== request.expectedVersion) {
       throw new SignatureRefusedError('staleVersion', 'The record changed since you opened it.');
     }
+    if (record.unready !== undefined) throw record.unready;
     if (!record.intents.includes(request.intentCode)) {
       throw new SignatureRefusedError(
         'referenceInvalid',
