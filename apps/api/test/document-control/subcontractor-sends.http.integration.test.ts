@@ -28,7 +28,7 @@ import {
   join,
   read,
   run,
-  startWorld,
+  startWorldWith,
   stepUp,
   stopWorld,
   userOf,
@@ -47,7 +47,7 @@ const keys = new InMemoryEventKeys();
 
 beforeAll(async () => {
   keys.rotateTo('k1');
-  await startWorld({ MAIL_ADDRESS_SEALING_KEY: SEALING_KEY });
+  await startWorldWith({ MAIL_ADDRESS_SEALING_KEY: SEALING_KEY });
   await join('manager');
   await run(
     `insert into organisations (id, tenant_id, legal_name_en, party_types)

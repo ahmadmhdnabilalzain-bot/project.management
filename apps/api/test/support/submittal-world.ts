@@ -112,7 +112,10 @@ async function addSecondContractor(): Promise<void> {
 /** Seated by the test that needs them: their roles would change who holds a step elsewhere. */
 const JOIN_LATER: ReadonlySet<Person> = new Set(['manager', 'controller', 'successor']);
 
-export async function startWorld(env: Record<string, string> = {}): Promise<void> {
+/** No parameter of its own: it is handed to `beforeAll` as it is. */
+export const startWorld = (): Promise<void> => startWorldWith({});
+
+export async function startWorldWith(env: Record<string, string>): Promise<void> {
   keys.rotateTo('k1');
   fixture = await startGrantsFixture({ poolMax: 6 });
   await addSecondContractor();
