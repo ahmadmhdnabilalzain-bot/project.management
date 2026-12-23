@@ -1,11 +1,16 @@
 import { randomUUID } from 'node:crypto';
-import type { CreateMeetingSeriesRequest } from '@pm/contracts';
+import type {
+  CreateMeetingSeriesRequest,
+  EndMeetingSeriesRequest,
+  MeetingSeriesResponse,
+} from '@pm/contracts';
 import type { Principal } from '@pm/policy';
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import { civilDate } from '../../../platform/calendar/index.js';
+import { assertRowVersionMatches } from '../../../platform/concurrency/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { assertMayWrite } from '../site-access.js';
-import { MeetingConflictError } from '../site.errors.js';
+import { MeetingConflictError, MeetingStateError, ProjectNotFoundError } from '../site.errors.js';
 import type { SiteSettingsRepository } from '../site-settings.repository.js';
 import { siteDate } from '../weather/weather-days.js';
 import { type MeetingGenerator, newNumberingPrefix } from './meeting-generator.js';
@@ -132,6 +137,75 @@ export class MeetingSeriesService {
   async assertMayCreate(tx: TenantTransaction, projectId: string, orgId: string): Promise<void> {
     await assertProject(this.settings, tx, projectId);
     await assertMayWrite(tx, projectId, orgId);
+  }
+
+  /**
+   * Whoever holds the originator grant runs the series: the chair, or after a hand-over the
+   * company it was handed to (RULINGS section 21). Everyone else learns nothing.
+   */
+  async assertMayEnd(
+    tx: TenantTransaction,
+    { orgId }: Principal,
+    projectId: string,
+    seriesId: string,
+  ): Promise<void> {
+    await assertProject(this.settings, tx, projectId);
+    await assertMayWrite(tx, projectId, orgId);
+    const series = await this.meetings.series(tx, seriesId);
+    if (series?.projectId !== projectId) throw new ProjectNotFoundError();
+    if (!(await this.meetings.originates(tx, seriesId, orgId))) throw new ProjectNotFoundError();
+  }
+
+  /**
+   * Ends the series for good: the meetings that have not started are cancelled with the same
+   * reason, and none is generated. One in progress is left to be closed (design 03 section 3.3).
+   */
+  async end(
+    tx: TenantTransaction,
+    principal: Principal,
+    projectId: string,
+    seriesId: string,
+    expectedVersion: number,
+    { reason }: EndMeetingSeriesRequest,
+  ): Promise<MeetingSeriesResponse> {
+    const { userId } = principal;
+    await this.assertMayEnd(tx, principal, projectId, seriesId);
+    // Before the meetings, the order every command on a meeting takes: one of two requests
+    // waits here and then sees what the other did.
+    const series = await this.meetings.series(tx, seriesId, { lock: true });
+    if (series === undefined) throw new ProjectNotFoundError();
+    if (series.status !== 'active') throw new MeetingStateError('The series has already ended.');
+    assertRowVersionMatches(expectedVersion, series.rowVersion);
+    const open = await this.meetings.notStarted(tx, seriesId);
+    const cancelled = { status: 'cancelled', cancelReason: reason, updatedBy: userId };
+    for (const meeting of open) {
+      await this.meetings.updateMeeting(tx, meeting.id, cancelled);
+      await this.audit.record(tx, {
+        actorType: 'user',
+        actorId: userId,
+        action: 'meeting.cancelled',
+        recordType: 'meeting',
+        recordId: meeting.id,
+        before: meeting,
+        after: { ...meeting, ...cancelled },
+      });
+    }
+    const rowVersion = await this.meetings.endSeries(tx, seriesId, reason, userId);
+    await this.audit.record(tx, {
+      actorType: 'user',
+      actorId: userId,
+      action: 'meeting_series.ended',
+      recordType: 'meeting_series',
+      recordId: seriesId,
+      before: series,
+      after: { ...series, status: 'ended', endReason: reason, rowVersion },
+    });
+    return {
+      id: seriesId,
+      status: 'ended',
+      rowVersion,
+      cancelledMeetingIds: open.map((meeting) => meeting.id),
+    };
   }
 
   /** The next occurrence, unless one already stands ahead or the series does not repeat. */

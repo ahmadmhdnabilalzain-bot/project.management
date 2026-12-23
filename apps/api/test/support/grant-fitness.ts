@@ -76,6 +76,16 @@ export const GRANT_DEFINER_PRIVILEGES: Readonly<Record<string, readonly string[]
     'SELECT(device_seq)',
     'SELECT(holder_org_id)',
     'SELECT(acting_org_id)',
+    // For `pm_grants.record_manual_attendance`: a correction names an event of the same worker.
+    'SELECT(worker_id)',
+  ],
+  // For `pm_grants.record_manual_attendance`: the typist is an active member of the holder.
+  'public.memberships': [
+    'SELECT(tenant_id)',
+    'SELECT(user_id)',
+    'SELECT(organisation_id)',
+    'SELECT(status)',
+    'SELECT(deleted_at)',
   ],
   'public.attendance_ingest': [
     'SELECT(tenant_id)',

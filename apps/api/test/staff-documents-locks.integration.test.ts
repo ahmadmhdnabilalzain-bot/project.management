@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { waitForLockWait } from './support/lock-wait.js';
 import {
   call,
   count,
@@ -23,8 +24,6 @@ beforeAll(startHarness);
 afterAll(stopHarness);
 beforeEach(resetSession);
 
-const PAUSE_MS = 500;
-
 /**
  * Starts `request` while `hold` is uncommitted, lets the holder do `then`, commits and returns the
  * answer: the request must have been waiting all along.
@@ -43,7 +42,7 @@ async function against(
       settled = true;
       return reply;
     });
-    await new Promise((resolve) => setTimeout(resolve, PAUSE_MS));
+    await waitForLockWait(postgres.adminPool, pending);
     expect(settled).toBe(false);
     await then(client);
     await client.query('commit');
@@ -53,8 +52,11 @@ async function against(
   }
 }
 
-const freshType = async () =>
-  (await post('/document-types', newType(`L-${randomUUID().slice(0, 8)}`))).body;
+async function freshType() {
+  const reply = await post('/document-types', newType(`L-${randomUUID().slice(0, 8)}`));
+  expect(reply.status, JSON.stringify(reply.body)).toBe(201);
+  return reply.body;
+}
 const requirement = async (documentTypeId: string) => ({
   staffRoleId: await roleId('rigger'),
   documentTypeId,
