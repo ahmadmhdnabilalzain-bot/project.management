@@ -117,10 +117,23 @@ describe('a changed quotation', () => {
   const quotations = all.flatMap((entry) =>
     segmentsOf(entry.statement, entry.id).map((text) => ({ entry, text })),
   );
+  /** Whether the text happens to be a real quotation of the entry: then it is no attack. */
+  const isRun = (id: string, text: string): boolean => {
+    const bare = (value: string): string => value.replace(/[.\s]+$/, '');
+    const segments = segmentsOf(must(corpus.entry(id), id).statement, id);
+    return segments.some((first, from) =>
+      [first, first.replace(/^\([^)]*\)\s*/, '')].some((start) =>
+        segments
+          .slice(from)
+          .some(
+            (_, more) =>
+              bare([start, ...segments.slice(from + 1, from + more + 1)].join(' ')) === bare(text),
+          ),
+      ),
+    );
+  };
   const refused = (id: string, text: string): boolean => {
     const entry = must(corpus.entry(id), id);
-    const same = segmentsOf(entry.statement, id).join(' ');
-    if (same.includes(text)) return true;
     return !checkAnswer(corpus, {
       answer: `${text} [${id}]`,
       suppliedIds: [id],
@@ -152,6 +165,7 @@ describe('a changed quotation', () => {
         const { index } = must(digits[at % digits.length]);
         const changed = String((Number(text[index]) + by) % 10);
         const attack = text.slice(0, index) + changed + text.slice(index + 1);
+        fc.pre(!isRun(entry.id, attack));
         expect(refused(entry.id, attack), attack).toBe(true);
       }),
       runs,
@@ -173,7 +187,9 @@ describe('a changed quotation', () => {
         const possible = swaps.filter(([from]) => from.test(text));
         fc.pre(possible.length > 0);
         const [from, to] = must(possible[at % possible.length]);
-        expect(refused(entry.id, text.replace(from, to))).toBe(true);
+        const attack = text.replace(from, to);
+        fc.pre(!isRun(entry.id, attack));
+        expect(refused(entry.id, attack), attack).toBe(true);
       }),
       runs,
     );
@@ -186,6 +202,21 @@ describe('a changed quotation', () => {
         fc.pre(words.length > 2);
         const gone = 1 + (at % (words.length - 2));
         const attack = words.filter((_, i) => i !== gone).join(' ');
+        fc.pre(!isRun(entry.id, attack));
+        expect(refused(entry.id, attack), attack).toBe(true);
+      }),
+      runs,
+    );
+  });
+
+  it('is_refused_when_a_sentence_is_cut_short', () => {
+    fc.assert(
+      fc.property(pick, fc.nat(), fc.boolean(), ({ entry, text }, at, fromTheEnd) => {
+        const words = text.split(' ');
+        fc.pre(words.length > 3);
+        const keep = 3 + (at % (words.length - 3));
+        const attack = (fromTheEnd ? words.slice(0, keep) : words.slice(-keep)).join(' ');
+        fc.pre(!isRun(entry.id, attack));
         expect(refused(entry.id, attack), attack).toBe(true);
       }),
       runs,
@@ -196,6 +227,7 @@ describe('a changed quotation', () => {
     fc.assert(
       fc.property(pick, pick, (one, other) => {
         fc.pre(one.entry.id !== other.entry.id);
+        fc.pre(!isRun(other.entry.id, one.text));
         expect(refused(other.entry.id, one.text)).toBe(true);
       }),
       runs,
@@ -206,7 +238,9 @@ describe('a changed quotation', () => {
     fc.assert(
       fc.property(pick, pick, (one, other) => {
         fc.pre(one.entry.id !== other.entry.id);
-        expect(refused(one.entry.id, `${one.text} ${other.text}`)).toBe(true);
+        const merged = `${one.text} ${other.text}`;
+        fc.pre(!isRun(one.entry.id, merged));
+        expect(refused(one.entry.id, merged)).toBe(true);
       }),
       runs,
     );
