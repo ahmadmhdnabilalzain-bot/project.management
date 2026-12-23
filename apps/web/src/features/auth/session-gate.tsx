@@ -2,6 +2,7 @@ import { useRouterState } from '@tanstack/react-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, ErrorState } from '../../components/ui';
+import { removeAllDrafts } from '../submittals/signing/signing-draft';
 import { describeError, logger } from '../../observability/logger';
 import { useIsStatusPage } from '../../shell/use-is-status-page';
 import { AuthScreen } from './auth-screen';
@@ -104,6 +105,11 @@ function SendToSignIn({
     revoked: '/signed-out?reason=revoked',
     ended: `/signed-out?reason=expired&return_to=${encodeURIComponent(returnTo)}`,
   }[reason];
+
+  useEffect(() => {
+    // A session ended on purpose takes what was typed and not sent with it, as signing out does.
+    if (reason === 'revoked') removeAllDrafts(storage);
+  }, [reason, storage]);
 
   useEffect(() => {
     if (reason === 'anonymous') {

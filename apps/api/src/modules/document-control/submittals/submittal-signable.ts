@@ -21,7 +21,7 @@ import {
 export const SUBMITTAL_INTENTS: Readonly<Record<WorkflowDecisionOutcome, readonly IntentCode[]>> = {
   approved: ['approve_record'],
   approved_with_comments: ['approve_record'],
-  revise_and_resubmit: ['reject_record'],
+  revise_and_resubmit: ['return_record'],
   rejected: ['reject_record'],
   for_information: [],
 };
@@ -133,7 +133,11 @@ export const signableSubmittal: SignableRecordPort = {
       snapshot: canonicalBytes(signed),
       snapshotSchemaVersion: 1,
       attachments,
-      shown: { revisionNo: revision.revisionNo, fileNames },
+      shown: {
+        revisionNo: revision.revisionNo,
+        title: { en: revision.titleEn, ar: revision.titleAr },
+        fileNames,
+      },
       ...(unready === undefined ? {} : { unready }),
       fullyVisible: true,
       context: {
