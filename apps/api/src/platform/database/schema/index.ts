@@ -148,6 +148,10 @@ export {
   drawings,
 } from '../../../modules/document-control/register/drawings.schema.js';
 export {
+  drawingPinPlacements,
+  drawingPins,
+} from '../../../modules/document-control/pins/pins.schema.js';
+export {
   RESPONSIBILITY_KINDS,
   RESPONSIBILITY_STATUSES,
   responsibilityRows,

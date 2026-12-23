@@ -45,6 +45,8 @@ import {
   revisionStateInvalid,
   saveNotPermitted,
 } from './drawing.errors.js';
+import { type CarryPins, carryPins as carryPinsBy } from '../pins/carry.js';
+import { unmeasuredSheets } from '../pins/sheet-sizes.js';
 import { grantCopies } from './grant-copies.js';
 import * as repository from './drawing.repository.js';
 import type { DrawingFilter, DrawingRecord, RevisionRow } from './drawing.repository.js';
@@ -91,6 +93,7 @@ export class DrawingService {
     private readonly audit: AuditWriter,
     private readonly links: RecordFileLinks,
     private readonly approval: DrawingApproval,
+    private readonly carryPins: CarryPins = carryPinsBy(unmeasuredSheets),
     private readonly shortCodes: Pick<PartyShortCodes, 'issue'> = new PartyShortCodes(),
   ) {}
 
@@ -467,6 +470,9 @@ export class DrawingService {
     for (const orgId of others.filter((id) => !held.includes(id))) {
       await this.grant(tx, caller, revision.id, orgId, 'copy');
     }
+    const { tenantId, projectId, userId } = caller;
+    const { drawingId, id: revisionId } = revision;
+    await this.carryPins(tx, { tenantId, projectId, drawingId, revisionId, userId });
   }
 
   private async requireMayPublish(

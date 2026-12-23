@@ -120,6 +120,11 @@ export async function lockDrawing(tx: TenantTransaction, id: string) {
   return rows[0];
 }
 
+/** Keeps the register row from changing under the caller, without keeping other readers out. */
+export async function holdDrawing(tx: TenantTransaction, id: string): Promise<void> {
+  await tx.select({ id: drawings.id }).from(drawings).where(eq(drawings.id, id)).for('share');
+}
+
 export async function insertDrawing(tx: TenantTransaction, row: DrawingInsert): Promise<void> {
   await tx.insert(drawings).values(row);
 }

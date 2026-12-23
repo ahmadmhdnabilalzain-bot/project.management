@@ -32,7 +32,7 @@ export const TYPES_WITHOUT_DIMENSIONS = {
     reason: 'One set of reporting times applies to the whole project.',
   },
   drawing_register: {
-    permissions: ['drawing:view'],
+    permissions: ['drawing:view', 'drawing_pin:view'],
     reason:
       'The register names every drawing to everyone on the project; a revision needs a grant.',
   },

@@ -11,7 +11,7 @@ gets exactly the answer for a pin that does not exist: it is not in a list, not 
 address answers 404.
 
 - The revision is judged by the database: a placement is a protected row of the revision
-  (`grt_drawing_pin_placements`), read only with a grant on it.
+  (`drawing_pin_placements`), read only with a grant on it.
 - The record is judged by its own module through a port. A list is filtered **before** it is paged,
   so a cursor or a page length says nothing about hidden pins.
 - A pin has **no number**. `PIN-<project>-<seq>` (design 02) would show by its gaps that hidden pins
@@ -23,7 +23,7 @@ address answers 404.
 | Table | Class | Columns |
 | --- | --- | --- |
 | `drawing_pins` | WSH | `drawing_id`, `record_type`, `record_id`, `owner_org_id` (who placed it), `created_by`, `removed_at`, `row_version`. One live pin for a record on a drawing. No position, no text |
-| `grt_drawing_pin_placements` | GRT, by the revision | `pin_id`, `revision_id`, `page_no`, `x`, `y`, `status` (`placed`, `carried`, `needs_review`), `placed_by`, `row_version`. One per pin and revision |
+| `drawing_pin_placements` | GRT, by the revision | `pin_id`, `revision_id`, `page_no`, `x`, `y`, `status` (`placed`, `carried`, `needs_review`), `placed_by`, `row_version`. One per pin and revision |
 
 `x` and `y` are fractions of the page as displayed, origin top left, as for review marks
 (`markup-and-stamps.md` §3). The drawing file is never written. "Resolved" (design 02) is not

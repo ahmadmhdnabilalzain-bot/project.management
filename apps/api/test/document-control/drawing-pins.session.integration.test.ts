@@ -1,0 +1,498 @@
+import { randomUUID } from 'node:crypto';
+import type { Pin, PinPage } from '@pm/contracts';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { RecordFileLinks } from '../../src/modules/attachments/record-file-links.js';
+import { carryPins } from '../../src/modules/document-control/pins/carry.js';
+import type { SheetSizes } from '../../src/modules/document-control/pins/sheet-sizes.js';
+import { DrawingService } from '../../src/modules/document-control/register/drawing.service.js';
+import { AuditWriter } from '../../src/platform/audit/audit-writer.js';
+import type { Database } from '../../src/platform/database/database.js';
+import { RecordGrantService } from '../../src/platform/grants/record-grant.service.js';
+import { NumberingService } from '../../src/platform/numbering/numbering.service.js';
+import { InMemoryObjectStorage } from '../../src/platform/storage/index.js';
+import {
+  Browser,
+  closeAuthApps,
+  ORIGIN,
+  startAuthApp,
+  type StartedAuthApp,
+} from '../support/auth-session-harness.js';
+import { createCapturingLogger } from '../support/capturing-logger.js';
+import { storeDrawingFile } from '../support/drawing-files.js';
+import { type MigratedPostgres, startMigratedPostgres } from '../support/migrated-postgres.js';
+import { type Person, seatsOn } from '../support/seats.js';
+
+/** Pins on drawings, per party, through real sessions, tables and row security. */
+let fixture: MigratedPostgres;
+let app: StartedAuthApp;
+let database: Database;
+
+const TENANT = randomUUID();
+const PROJECT = randomUUID();
+const LOCATION = randomUUID();
+const API = `/api/v1/projects/${PROJECT}`;
+
+const CAST = {
+  /** Draws the sheets. No part in any blocker, and not a party that oversees them all. */
+  author: ['enabling_contractor', 'contractor_document_controller'],
+  /** The main contractor on site: raises the blockers and pins them. */
+  main: ['main_contractor', 'site_engineer'],
+  /** The company that is asked to clear the first blocker. */
+  blocking: ['enabling_contractor', 'site_engineer'],
+  /** Another contractor, a party to nothing. */
+  outsider: ['enabling_contractor', 'site_engineer'],
+  consultant: ['supervision_consultant', 'resident_engineer'],
+} as const;
+type Who = keyof typeof CAST;
+
+interface Member extends Person {
+  readonly browser: Browser;
+}
+let cast: Record<Who, Member>;
+
+const run = (text: string, values: unknown[] = []) => fixture.adminPool.query(text, values);
+
+const call = (
+  who: Who | Member,
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+  url: string,
+  { body, ifMatch, key }: { body?: object; ifMatch?: number; key?: string } = {},
+) => {
+  const member = typeof who === 'string' ? cast[who] : who;
+  return member.browser.request(
+    method,
+    url,
+    method === 'GET'
+      ? {}
+      : {
+          'x-pm-csrf': '1',
+          origin: ORIGIN,
+          'idempotency-key': `"${key ?? randomUUID()}"`,
+          ...(ifMatch === undefined ? {} : { 'if-match': `"${String(ifMatch)}"` }),
+        },
+    undefined,
+    body,
+  );
+};
+
+async function join(who: Who, seat: ReturnType<typeof seatsOn>): Promise<Member> {
+  const [partyType, roleKey] = CAST[who];
+  const person = await seat.seat(PROJECT);
+  await run(`update participants set party_type = $2 where id = $1`, [
+    person.participantId,
+    partyType,
+  ]);
+  await run(
+    `update project_member_roles
+        set role_key = $2, abac_conditions = '{"disciplines":"all","locations":"all"}'
+      where project_member_id in
+       (select id from project_members where participant_id = $1)`,
+    [person.participantId, roleKey],
+  );
+  const browser = new Browser(app);
+  await browser.signIn(person.subject);
+  return { ...person, browser };
+}
+
+interface Sheet {
+  readonly drawingId: string;
+  readonly revisionId: string;
+}
+
+async function revise(drawingId: string): Promise<string> {
+  const response = await call('author', 'POST', `${API}/drawings/${drawingId}/revisions`, {
+    body: { reasonForIssue: 'Issue' },
+  });
+  expect(response.statusCode, response.body).toBe(201);
+  const { id } = response.json<{ id: string }>();
+  await storeDrawingFile(fixture.adminPool, {
+    tenantId: TENANT,
+    projectId: PROJECT,
+    userId: cast.author.userId,
+    orgId: cast.author.organisationId,
+    revisionId: id,
+  });
+  const shared = await call(
+    'author',
+    'POST',
+    `${API}/drawings/${drawingId}/revisions/${id}/share`,
+    { body: { recipientOrgIds: [cast.main.organisationId] }, ifMatch: 1 },
+  );
+  expect(shared.statusCode, shared.body).toBe(200);
+  return id;
+}
+
+/** Publishing a shop drawing waits for a submittal, so the service is told it is approved. */
+async function publish(sheet: Sheet, sizes?: SheetSizes): Promise<void> {
+  const audit = new AuditWriter();
+  const { logger } = createCapturingLogger();
+  const service = new DrawingService(
+    database,
+    new NumberingService(logger),
+    new RecordGrantService(audit),
+    audit,
+    new RecordFileLinks(new InMemoryObjectStorage(), 60),
+    { isApproved: () => Promise.resolve(true) },
+    ...(sizes === undefined ? [] : [carryPins(sizes)]),
+  );
+  const caller = {
+    tenantId: TENANT,
+    projectId: PROJECT,
+    userId: cast.author.userId,
+    orgId: cast.author.organisationId,
+  };
+  await service.move(caller, sheet.drawingId, sheet.revisionId, 'publish', 2, {});
+}
+
+async function publishedSheet(): Promise<Sheet> {
+  const response = await call('author', 'POST', `${API}/drawings`, {
+    body: { titleEn: 'Ground floor', disciplineCode: 'ARC', drawingType: 'shop_drawing' },
+  });
+  expect(response.statusCode, response.body).toBe(201);
+  const drawingId = response.json<{ id: string }>().id;
+  const sheet = { drawingId, revisionId: await revise(drawingId) };
+  await publish(sheet);
+  return sheet;
+}
+
+let blockers = 0;
+async function raise(
+  title: string,
+  { by, against }: { by: Who; against: Who } = { by: 'main', against: 'blocking' },
+): Promise<string> {
+  blockers += 1;
+  const response = await call(by, 'POST', `${API}/blockers`, {
+    body: {
+      clientId: randomUUID(),
+      blockedOrgId: cast[by].organisationId,
+      blockingOrgId: cast[against].organisationId,
+      reasonCategory: 'preceding_work',
+      titleEn: `${title} ${String(blockers)}`,
+      locationId: LOCATION,
+      impactLevel: 'high',
+      neededBy: '2099-01-01',
+      source: { kind: 'manual' },
+    },
+  });
+  expect(response.statusCode, response.body).toBe(201);
+  return response.json<{ blockerId: string }>().blockerId;
+}
+
+const pinBody = (sheet: Sheet, recordId: string, at = { x: 0.42, y: 0.31 }) => ({
+  revisionId: sheet.revisionId,
+  page: 1,
+  ...at,
+  recordType: 'blocker',
+  recordId,
+});
+
+const pin = (who: Who, sheet: Sheet, recordId: string) =>
+  call(who, 'POST', `${API}/drawings/${sheet.drawingId}/pins`, {
+    body: pinBody(sheet, recordId),
+  });
+
+async function pinned(sheet: Sheet, title = 'Scaffold'): Promise<Pin> {
+  const response = await pin('main', sheet, await raise(title));
+  expect(response.statusCode, response.body).toBe(201);
+  return response.json<Pin>();
+}
+
+const onSheet = (who: Who | Member, sheet: Sheet, query = '') =>
+  call(who, 'GET', `${API}/drawings/${sheet.drawingId}/revisions/${sheet.revisionId}/pins${query}`);
+
+const pinsOf = async (who: Who, sheet: Sheet, query = ''): Promise<readonly Pin[]> => {
+  const response = await onSheet(who, sheet, query);
+  expect(response.statusCode, response.body).toBe(200);
+  return response.json<PinPage>().data;
+};
+
+const ofRecord = (who: Who, recordId: string) =>
+  call(who, 'GET', `${API}/pins?recordType=blocker&recordId=${recordId}`);
+
+/** The answer without what differs on every request. */
+const answer = (response: { statusCode: number; body: string }) => {
+  const { requestId: _request, instance: _instance, ...rest } = JSON.parse(response.body) as Record<string, unknown>;
+  return { status: response.statusCode, ...rest };
+};
+
+beforeAll(async () => {
+  fixture = await startMigratedPostgres();
+  await run(`insert into tenants (id, name) values ($1, 'Host')`, [TENANT]);
+  await run(`insert into projects (id, tenant_id, name, code) values ($1, $2, 'Tower', 'TWR1')`, [
+    PROJECT,
+    TENANT,
+  ]);
+  await run(
+    `insert into project_stage_transitions
+       (tenant_id, project_id, from_stage, to_stage, reason_code, reason, evidence_kind,
+        evidence_id)
+     values ($1, $2, 'appointment', 'construction', 'opening', 'Work under way', 'contract',
+       gen_random_uuid())`,
+    [TENANT, PROJECT],
+  );
+  database = fixture.createAppDatabase(4);
+  app = await startAuthApp({}, undefined, database);
+  const seat = seatsOn(run, TENANT);
+  const members: Partial<Record<Who, Member>> = {};
+  for (const who of Object.keys(CAST) as Who[]) members[who] = await join(who, seat);
+  cast = members as Record<Who, Member>;
+  await run(
+    `insert into location_nodes
+       (id, tenant_id, project_id, node_type, code, name_en, path, depth, sort_order,
+        created_by, updated_by)
+     values ($1, $2, $3, 'plot', 'PLOT', 'Plot', '/PLOT', 0, 0, $4, $4)`,
+    [LOCATION, TENANT, PROJECT, cast.main.userId],
+  );
+}, 180_000);
+
+afterAll(async () => {
+  await closeAuthApps();
+  await fixture.stop();
+});
+
+describe('who sees a pin', () => {
+  let sheet: Sheet;
+  let shown: Pin;
+
+  beforeAll(async () => {
+    sheet = await publishedSheet();
+    shown = await pinned(sheet);
+  });
+
+  it('tells it to who may read the record, at the place it was put', async () => {
+    for (const who of ['main', 'blocking', 'consultant'] as const) {
+      const [first] = await pinsOf(who, sheet);
+      expect(first, who).toMatchObject({
+        id: shown.id,
+        x: 0.42,
+        y: 0.31,
+        page: 1,
+        status: 'placed',
+        record: { type: 'blocker', closed: false },
+      });
+      expect(first?.mayChange, who).toBe(who === 'main');
+      const list = await ofRecord(who, shown.record.id);
+      expect(list.json<PinPage>().data.map((row) => row.id)).toEqual([shown.id]);
+    }
+  });
+
+  it.each(['outsider', 'author'] as const)(
+    'gives %s, who may not read the record, the answer of a pin that does not exist',
+    async (who) => {
+      expect(await pinsOf(who, sheet)).toEqual([]);
+      const unknown = randomUUID();
+      const list = await ofRecord(who, shown.record.id);
+      expect(list.json()).toEqual((await ofRecord(who, unknown)).json());
+
+      const remove = (id: string) =>
+        call(who, 'DELETE', `${API}/drawings/${sheet.drawingId}/pins/${id}`, { ifMatch: 1 });
+      const move = (id: string) =>
+        call(who, 'PUT', `${API}/drawings/${sheet.drawingId}/pins/${id}/placement`, {
+          ifMatch: 1,
+          body: { revisionId: sheet.revisionId, page: 1, x: 0.1, y: 0.1 },
+        });
+      expect(answer(await remove(shown.id))).toEqual(answer(await remove(unknown)));
+      expect(answer(await move(shown.id))).toEqual(answer(await move(unknown)));
+    },
+  );
+
+  it('refuses a pin on a record the caller may not read as on one that does not exist', async () => {
+    const real = await pin('outsider', sheet, shown.record.id);
+    const unknown = await pin('outsider', sheet, randomUUID());
+
+    expect(answer(real)).toEqual(answer(unknown));
+    expect(real.json()).toMatchObject({ status: 422, code: 'REFERENCE_INVALID' });
+  });
+
+  it('cuts a page after hidden pins are gone, so a page says nothing of them', async () => {
+    const two = await publishedSheet();
+    await pinned(two, 'First');
+    await pinned(two, 'Second');
+
+    const theirs = (await onSheet('outsider', two, '?limit=1')).json<PinPage>();
+    expect(theirs).toEqual({ data: [], page: { limit: 1, nextCursor: null } });
+
+    const first = (await onSheet('main', two, '?limit=1')).json<PinPage>();
+    const rest = (
+      await onSheet('main', two, `?limit=1&cursor=${String(first.page.nextCursor)}`)
+    ).json<PinPage>();
+    expect(new Set([...first.data, ...rest.data].map((row) => row.id)).size).toBe(2);
+    expect(rest.page.nextCursor).toBeNull();
+  });
+
+  it('shows nothing of a sheet to a company that was not given the revision', async () => {
+    const late = await join('consultant', seatsOn(run, TENANT));
+
+    const list = await onSheet(late, sheet);
+    const of = await call(
+      late,
+      'GET',
+      `${API}/pins?recordType=blocker&recordId=${shown.record.id}`,
+    );
+
+    expect(list.statusCode, list.body).toBe(404);
+    expect(of.json<PinPage>().data).toEqual([]);
+  });
+
+  it('leaves out a closed record unless it is asked for', async () => {
+    const own = await publishedSheet();
+    const closed = await pinned(own, 'Done');
+    await run(
+      `update blockers set status = 'closed', closed_at = now(), closed_by = $2,
+         resolved_at = now(), resolved_by = $2, resolution_basis = 'blocking_org'
+       where id = $1`,
+      [closed.record.id, cast.main.userId],
+    );
+
+    expect(await pinsOf('main', own)).toEqual([]);
+    expect(await pinsOf('main', own, '?includeClosed=true')).toMatchObject([
+      { id: closed.id, record: { closed: true } },
+    ]);
+  });
+});
+
+describe('placing and changing', () => {
+  let sheet: Sheet;
+
+  beforeAll(async () => {
+    sheet = await publishedSheet();
+  });
+
+  const change = (who: Who, target: Pin, x: number, ifMatch: number) =>
+    call(who, 'PUT', `${API}/drawings/${sheet.drawingId}/pins/${target.id}/placement`, {
+      ifMatch,
+      body: { revisionId: sheet.revisionId, page: 1, x, y: 0.5 },
+    });
+
+  it('pins a record once on a drawing, and replays the same request', async () => {
+    const id = await raise('Once');
+    const key = randomUUID();
+    const send = () =>
+      call('main', 'POST', `${API}/drawings/${sheet.drawingId}/pins`, {
+        key,
+        body: pinBody(sheet, id),
+      });
+
+    const first = await send();
+    const replay = await send();
+    const again = await pin('main', sheet, id);
+
+    expect(first.statusCode, first.body).toBe(201);
+    expect(replay.headers['idempotent-replayed']).toBe('true');
+    expect(replay.json()).toEqual(first.json());
+    expect(again.json()).toMatchObject({ status: 422, code: 'PIN_ALREADY_PLACED' });
+  });
+
+  it('is moved by the company that placed it, at the version it read', async () => {
+    const target = await pinned(sheet, 'Move');
+
+    const other = await change('blocking', target, 0.2, 1);
+    const moved = await change('main', target, 0.2, 1);
+    const stale = await change('main', target, 0.3, 1);
+
+    expect(other.statusCode, other.body).toBe(403);
+    expect(moved.json()).toMatchObject({ x: 0.2, y: 0.5, rowVersion: 2, status: 'placed' });
+    expect(stale.json()).toMatchObject({ status: 409, code: 'STALE_VERSION' });
+  });
+
+  it('lets only a party to the blocker pin it, not who merely oversees it', async () => {
+    const theirs = await raise('Between others', { by: 'blocking', against: 'outsider' });
+
+    const main = await pin('main', sheet, theirs);
+
+    // The main contractor reads every blocker and may place pins, and is no party to this one.
+    expect(main.statusCode, main.body).toBe(403);
+  });
+
+  it('lets the company asked to clear the blocker pin it, and no consultant', async () => {
+    const id = await raise('Party');
+
+    const overseeing = await pin('consultant', sheet, id);
+    const party = await pin('blocking', sheet, id);
+
+    expect(overseeing.statusCode, overseeing.body).toBe(403);
+    expect(party.statusCode, party.body).toBe(201);
+  });
+
+  it('is removed, after which the record may be pinned again', async () => {
+    const target = await pinned(sheet, 'Gone');
+    const url = `${API}/drawings/${sheet.drawingId}/pins/${target.id}`;
+
+    const removed = await call('main', 'DELETE', url, { ifMatch: 1 });
+
+    expect(removed.statusCode, removed.body).toBe(200);
+    expect((await pinsOf('main', sheet)).map((row) => row.id)).not.toContain(target.id);
+    expect((await pin('main', sheet, target.record.id)).statusCode).toBe(201);
+  });
+
+  it('goes on the current published revision only', async () => {
+    const id = await raise('Old');
+    const next = await revise(sheet.drawingId);
+
+    const onDraft = await pin('main', { ...sheet, revisionId: next }, id);
+
+    // Shared with the main contractor for review, and not published yet.
+    expect(onDraft.json()).toMatchObject({ status: 422, code: 'PIN_NOT_CURRENT_REVISION' });
+  });
+});
+
+describe('a new revision', () => {
+  const sizes = (width: (revisionId: string) => number): SheetSizes => ({
+    of: (_tx, revisionId) =>
+      Promise.resolve(new Map([[1, { width: width(revisionId), height: 1684 }]])),
+  });
+
+  it('asks a person when nobody measured the sheets, and takes the answer', async () => {
+    const sheet = await publishedSheet();
+    const target = await pinned(sheet, 'Carry');
+    const next = { ...sheet, revisionId: await revise(sheet.drawingId) };
+
+    await publish(next);
+
+    const [carried] = await pinsOf('main', next);
+    expect(carried).toMatchObject({ id: target.id, x: 0.42, y: 0.31, status: 'needs_review' });
+    expect(await pinsOf('outsider', next)).toEqual([]);
+    // The revision before keeps its pin as it was.
+    expect(await pinsOf('main', sheet)).toMatchObject([{ status: 'placed' }]);
+
+    const confirmed = await call(
+      'main',
+      'PUT',
+      `${API}/drawings/${sheet.drawingId}/pins/${target.id}/placement`,
+      { ifMatch: 1, body: { revisionId: next.revisionId, page: 1, x: 0.42, y: 0.31 } },
+    );
+    expect(confirmed.json()).toMatchObject({ status: 'carried', rowVersion: 2 });
+  });
+
+  it('carries a pin when the sheet has the same size', async () => {
+    const sheet = await publishedSheet();
+    await pinned(sheet, 'Same');
+    const next = { ...sheet, revisionId: await revise(sheet.drawingId) };
+
+    await publish(
+      next,
+      sizes(() => 2384),
+    );
+
+    expect(await pinsOf('main', next)).toMatchObject([{ status: 'carried' }]);
+  });
+
+  it('does not carry on a sheet of another size, and keeps waiting after that', async () => {
+    const sheet = await publishedSheet();
+    await pinned(sheet, 'Larger');
+    const larger = { ...sheet, revisionId: await revise(sheet.drawingId) };
+    await publish(
+      larger,
+      sizes((id) => (id === larger.revisionId ? 3370 : 2384)),
+    );
+    expect(await pinsOf('main', larger)).toMatchObject([{ status: 'needs_review' }]);
+    const third = { ...sheet, revisionId: await revise(sheet.drawingId) };
+
+    await publish(
+      third,
+      sizes(() => 3370),
+    );
+
+    expect(await pinsOf('main', third)).toMatchObject([{ status: 'needs_review' }]);
+  });
+});

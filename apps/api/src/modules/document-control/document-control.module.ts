@@ -1,3 +1,4 @@
+import type { ModuleSwitches } from '@pm/contracts';
 import { Inject, Module, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
@@ -26,6 +27,12 @@ import {
 import { SignableRecords } from '../signatures/services/signable-records.js';
 import { SignatureHistory } from '../signatures/services/signature-history.js';
 import { SigningModule } from '../signatures/signing.module.js';
+import { PinSources, PinSourcesModule } from '../../platform/pins/pin-sources.js';
+import { MODULE_SWITCHES } from '../../platform/modules/module-switches.token.js';
+import { carryPins } from './pins/carry.js';
+import { PinController } from './pins/pins.controller.js';
+import { PinService } from './pins/pins.service.js';
+import { SHEET_SIZES, type SheetSizes, unmeasuredSheets } from './pins/sheet-sizes.js';
 import { drawingRevisionAttachments } from './register/drawing.attachments.js';
 import { DrawingController } from './register/drawing.controller.js';
 import { setDrawingResourceDatabase } from './register/drawing.resource.js';
@@ -64,19 +71,52 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
  * So far: the drawing register, and submittals with their review, recall and later revisions.
  */
 @Module({
-  imports: [AttachmentsModule, IdempotencyModule, MoneyGuardModule, SigningModule, WorkflowModule],
-  controllers: [DrawingController, MarkupController, SubmittalController, WorkPackageController],
+  imports: [
+    AttachmentsModule,
+    IdempotencyModule,
+    MoneyGuardModule,
+    PinSourcesModule,
+    SigningModule,
+    WorkflowModule,
+  ],
+  controllers: [
+    DrawingController,
+    MarkupController,
+    PinController,
+    SubmittalController,
+    WorkPackageController,
+  ],
   providers: [
     { provide: DRAWING_APPROVAL, useValue: approvedSubmittalBehind },
+    { provide: SHEET_SIZES, useValue: unmeasuredSheets },
+    {
+      provide: PinService,
+      inject: [PinSources, MODULE_SWITCHES, SHEET_SIZES, AuditWriter, CursorSigner],
+      useFactory: (
+        sources: PinSources,
+        switches: ModuleSwitches,
+        sizes: SheetSizes,
+        audit: AuditWriter,
+        cursors: CursorSigner,
+      ) => new PinService({ sources, switches, sizes, audit, cursors }),
+    },
     {
       provide: DrawingService,
-      inject: [Database, NumberingService, AuditWriter, RecordFileLinks, DRAWING_APPROVAL],
+      inject: [
+        Database,
+        NumberingService,
+        AuditWriter,
+        RecordFileLinks,
+        DRAWING_APPROVAL,
+        SHEET_SIZES,
+      ],
       useFactory: (
         database: Database,
         numbering: NumberingService,
         audit: AuditWriter,
         links: RecordFileLinks,
         approval: DrawingApproval,
+        sizes: SheetSizes,
       ) =>
         new DrawingService(
           database,
@@ -85,6 +125,7 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
           audit,
           links,
           approval,
+          carryPins(sizes),
         ),
     },
     { provide: CLOCK, useValue: systemClock },

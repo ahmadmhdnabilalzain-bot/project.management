@@ -29,6 +29,10 @@ export const DOCUMENT_CONTROL_PROBLEM_CODES = {
   submittalCopyNotReady: 'SUBMITTAL_COPY_NOT_READY',
   /** A file cannot be prepared for review. `errors[]` names each file and why. */
   submittalCopyRefused: 'SUBMITTAL_COPY_REFUSED',
+  /** The record already has a pin on this drawing. */
+  pinAlreadyPlaced: 'PIN_ALREADY_PLACED',
+  /** Pins are placed on the current published revision of a drawing only. */
+  pinNotCurrentRevision: 'PIN_NOT_CURRENT_REVISION',
 } as const;
 
 export type DocumentControlProblemCode =
@@ -44,6 +48,8 @@ export const DOCUMENT_CONTROL_PROBLEM_STATUS: Readonly<Record<DocumentControlPro
   SUBMITTAL_FILES_NOT_READY: 422,
   REVISION_IN_REVIEW: 422,
   SUBMITTAL_NO_REVIEWER: 422,
+  PIN_ALREADY_PLACED: 422,
+  PIN_NOT_CURRENT_REVISION: 422,
   SUBMITTAL_COPY_NOT_READY: 422,
   SUBMITTAL_COPY_REFUSED: 422,
 };

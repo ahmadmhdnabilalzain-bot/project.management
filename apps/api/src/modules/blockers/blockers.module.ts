@@ -10,7 +10,10 @@ import { MoneyGuard } from '../../platform/money-guard/index.js';
 import { NumberingService } from '../../platform/numbering/index.js';
 import { ResponsibilityModule } from '../platform/responsibility/responsibility.module.js';
 import { ResponsibilityResolver } from '../platform/responsibility/responsibility.port.js';
+import { PinSources, PinSourcesModule } from '../../platform/pins/pin-sources.js';
+import { BlockerAccess } from './blocker.access.js';
 import { BlockerCommands } from './blocker.commands.js';
+import { blockerPinSource } from './blocker.pins.js';
 import { BlockerController } from './blocker.controller.js';
 import { BlockerLifecycleService } from './blocker.lifecycle.service.js';
 import { BlockerRepository } from './blocker.repository.js';
@@ -24,7 +27,7 @@ import { Blockers, BlockerSources } from './blockers.port.js';
  * none touches the tables. Registered in `modules/registry.ts`.
  */
 @Module({
-  imports: [IdempotencyModule, ResponsibilityModule],
+  imports: [IdempotencyModule, PinSourcesModule, ResponsibilityModule],
   controllers: [BlockerController],
   providers: [
     { provide: BlockerRepository, useFactory: () => new BlockerRepository() },
@@ -100,9 +103,11 @@ export class BlockersModule implements OnModuleInit, OnModuleDestroy {
   constructor(
     @Inject(Database) private readonly database: Database,
     @Inject(BlockerRepository) private readonly repository: BlockerRepository,
+    @Inject(PinSources) private readonly pins: PinSources,
   ) {}
 
   onModuleInit(): void {
+    this.pins.register(blockerPinSource(this.repository, new BlockerAccess(this.repository)));
     setLocationLoader((tenantId, projectId, locationId) =>
       this.database.withScope({ tenantId, projectId }, (tx) =>
         this.repository.locationPath(tx, projectId, locationId),
