@@ -60,7 +60,7 @@ describe.each(CLOCKS)('opened on %s', (clock) => {
 
     expect(data?.value).toBe(contractDay(290, today));
     expect(dayFrom(today, Number(data?.value))).toBe(COMPLETION);
-    expect(data?.line?.en).toBe('9 October 2027');
+    expect(data?.line.en).toBe('9 October 2027');
   });
 
   it('calls_no_closed_day_today_for_the_workers_on_site', async () => {
