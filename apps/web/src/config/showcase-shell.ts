@@ -33,6 +33,8 @@ export interface ShowcaseShell {
   /** The entries of the areas, for the party looking; none until the project is known. */
   readonly useShowcaseEntries: () => readonly NavEntry[];
   readonly ShowcaseSubmittalPanel: ComponentType<SubmittalPanelProps>;
+  /** The actions of meetings that wait for the person, on the home and in My Work. */
+  readonly ShowcaseMyTasks: ComponentType;
   /** What the areas say on the project's front page, to a reader of this party. */
   readonly loadShowcaseTiles: (
     partyType: string,

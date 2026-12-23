@@ -15,13 +15,9 @@ import {
 } from './model';
 import followUpSeed from 'demo-seed:30-provisional-letters.yaml';
 import operationsSeed from 'demo-seed:04-operations.yaml';
-import partiesSeed from 'demo-seed:02-parties.yaml';
 import { asDate, dayFrom, resolveSeed } from '../seed';
 import { ownSchema } from './own-schema';
-import { operationsSchema, partiesSchema } from './schemas';
-import { worksSaturday } from '../working-days';
-
-const anyDay = () => true;
+import { operationsSchema } from './schemas';
 
 const WEDNESDAY = '2026-12-23';
 
@@ -66,17 +62,17 @@ describe('the check day', () => {
 
 describe('an action', () => {
   it('takes_its_state_from_what_has_happened', () => {
-    expect(followedAction(row, -14, WEDNESDAY, anyDay).state).toBe('flagged');
+    expect(followedAction(row, -14, WEDNESDAY).state).toBe('flagged');
   });
 
   it('knows_nothing_of_a_check_that_has_not_come', () => {
-    const action = followedAction(row, -1, WEDNESDAY, anyDay);
+    const action = followedAction(row, -1, WEDNESDAY);
     expect(action.state).toBe('open');
     expect(action.checked).toBeNull();
   });
 
   it('is_a_task_of_its_owner_and_of_its_checker_on_the_day', () => {
-    const today = followedAction({ ...row, check: 'today', events: [] }, -7, WEDNESDAY, anyDay);
+    const today = followedAction({ ...row, check: 'today', events: [] }, -7, WEDNESDAY);
     expect(tasksOfPerson('doer', [today])).toHaveLength(1);
     expect(tasksOfPerson('checker', [today])).toHaveLength(1);
     expect(tasksOfPerson('someone', [today])).toHaveLength(0);
@@ -87,7 +83,7 @@ describe('an action', () => {
       { id: 'mtg-1', held_day: -14, scheduled_day: -14 },
       { id: 'mtg-2', held_day: -7, scheduled_day: -7 },
     ];
-    const actions = allActions(meetings, [row], [], WEDNESDAY, anyDay);
+    const actions = allActions(meetings, [row], [], WEDNESDAY);
     expect(carriedOver(actions, meetings, 'mtg-2')).toEqual([{ action: actions[0], age: 7 }]);
     expect(carriedOver(actions, meetings, 'mtg-1')).toEqual([]);
   });
@@ -98,19 +94,10 @@ const OPENED_ON = Array.from({ length: 14 }, (_, n) => dayFrom('2026-12-21', n))
 
 describe.each(OPENED_ON)('the example actions, opened on %s', (today) => {
   const resolve = (value: unknown) => resolveSeed(value, today, String);
-  const { companies, personas } = partiesSchema.parse(resolve(partiesSeed));
   const { meetings, actions } = operationsSchema.parse(resolve(operationsSeed));
   const followUps = ownSchema.parse(resolve(followUpSeed)).provisional_action_follow_up;
-  const isOnSite = (personId: string) => {
-    const company = personas.find((p) => p.id === personId)?.company;
-    return worksSaturday(companies.find((c) => c.id === company)?.party_type);
-  };
-  const all = allActions(meetings, followUps, actions, today, isOnSite);
-  const isDayOff = (day: number, person: string) => {
-    const date = dayFrom(today, day);
-    const weekday = asDate(date).getUTCDay();
-    return weekday === 0 || (weekday === 6 && !isOnSite(person)) || date.endsWith('-01-01');
-  };
+  const all = allActions(meetings, followUps, actions, today);
+  const isWeekend = (day: number) => [0, 6].includes(asDate(dayFrom(today, day)).getUTCDay());
 
   it('holds_the_weekly_meetings_on_tuesdays_a_week_apart', () => {
     const weekly = meetings.filter((m) => m.number.startsWith('MOM-LH-WPM-'));
@@ -124,17 +111,34 @@ describe.each(OPENED_ON)('the example actions, opened on %s', (today) => {
     expect(sorted.slice(1).every((day, i) => [7, 14].includes(day - (sorted[i] ?? 0)))).toBe(true);
   });
 
-  it('has_no_due_day_check_or_later_step_on_a_day_off', () => {
-    const wrong = all.flatMap((a) => [
-      ...(isDayOff(a.dueDay, a.owner) ? [`${a.code} due`] : []),
-      ...(a.checker && a.checkDay !== null && isDayOff(a.checkDay, a.checker)
-        ? [`${a.code} check`]
-        : []),
-      ...a.steps
-        .filter((s) => !['said', 'assigned'].includes(s.kind) && isDayOff(s.day, s.by))
-        .map((s) => `${a.code} ${s.kind}`),
-    ]);
+  it('has_no_date_on_a_saturday_or_a_sunday', () => {
+    const wrong = all.flatMap((a) =>
+      [a.dueDay, a.saidDueDay, a.checkDay, a.newDueDay, a.nextCheckDay]
+        .concat(a.steps.filter((s) => !['said', 'assigned'].includes(s.kind)).map((s) => s.day))
+        .filter((day) => day !== null && isWeekend(day))
+        .map((day) => `${a.code} ${String(day)}`),
+    );
     expect(wrong).toEqual([]);
+  });
+
+  it('keeps_the_date_that_was_said_beside_the_new_one', () => {
+    for (const a of all.filter((x) => x.newDueDay !== null)) {
+      expect(a.dueDay).toBe(a.newDueDay);
+      expect(a.saidDueDay).toBeLessThan(a.dueDay);
+    }
+    expect(all.filter((x) => x.newDueDay !== null).length).toBeGreaterThan(0);
+  });
+
+  it('names_the_next_check_of_whatever_is_still_to_be_checked', () => {
+    for (const a of all.filter((x) => x.checker && x.state !== 'accepted')) {
+      expect(a.nextCheckDay).not.toBeNull();
+      expect(a.nextCheckDay).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  it('has_one_action_for_one_job', () => {
+    const titles = all.map((a) => a.title);
+    expect(new Set(titles).size).toBe(titles.length);
   });
 
   it('shows_no_tuesday_check_gone_by_without_its_record', () => {
@@ -169,6 +173,44 @@ describe.each(OPENED_ON)('the example actions, opened on %s', (today) => {
     const waiting = all.filter((a) => a.state === 'new_date');
     expect(waiting.length).toBeGreaterThan(0);
     for (const a of waiting) expect(a.dueDay).toBeGreaterThan(0);
+  });
+});
+
+/** Monday 21 to Sunday 27 December 2026. */
+const WEEK = Array.from({ length: 7 }, (_, n) => dayFrom('2026-12-21', n));
+
+describe.each(WEEK)('the dates of meetings and requests, opened on %s', (today) => {
+  const weekly = (held: number | null, scheduled: number, n: number) =>
+    resolveSeed(
+      { number: `MOM-LH-WPM-${String(n)}`, held_day: held, scheduled_day: scheduled },
+      today,
+      String,
+    ) as { held_day: number | null; scheduled_day: number; scheduled_date: string };
+
+  it('holds_the_last_weekly_meeting_on_the_last_tuesday_before_today', () => {
+    const last = weekly(-2, -2, 14);
+    const day = last.held_day ?? 0;
+    expect(asDate(dayFrom(today, day)).getUTCDay()).toBe(2);
+    expect(day).toBeLessThanOrEqual(-1);
+    expect(day).toBeGreaterThanOrEqual(-7);
+    expect(weekly(-9, -9, 13).held_day).toBe(day - 7);
+    const next = weekly(null, 5, 15).scheduled_day;
+    expect(next).toBeGreaterThanOrEqual(0);
+    expect(next).toBeLessThanOrEqual(6);
+    expect(weekly(null, 12, 17).scheduled_day).toBe(next + 7);
+  });
+
+  it('dates_a_request_for_information_on_working_days', () => {
+    for (let offset = -30; offset <= 10; offset += 1) {
+      const rfi = resolveSeed(
+        { number: 'RFI-LH-1', raised_day: offset, response_due_day: offset + 7 },
+        today,
+        String,
+      ) as { raised_date: string; response_due_date: string };
+      for (const date of [rfi.raised_date, rfi.response_due_date]) {
+        expect([0, 6]).not.toContain(asDate(date).getUTCDay());
+      }
+    }
   });
 });
 

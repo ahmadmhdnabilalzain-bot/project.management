@@ -8,10 +8,27 @@ import { useOperations, useOwn } from './data';
 import { communicationStrings } from './locales';
 import { carriedOver, type Action } from './model';
 
-/** Who, what, by when, checked when and by whom, the state and the evidence. */
+/** What has become of an action since the meeting, in the order it happened. */
+const SINCE = ['not_done', 'flagged', 'new_date', 'done', 'accepted'] as const;
+
+/** What was agreed, kept as it was said, and beside it what became of it. */
 function ActionLine({ action }: { readonly action: Action }) {
-  const { t, day, weekday, person, pick } = useWords();
+  const { t, when, person, pick, gender } = useWords();
   const picture = action.steps.some((s) => s.picture);
+  const isFlagged = action.steps.some((s) => s.kind === 'flagged');
+  const since = SINCE.flatMap((kind) => {
+    const step = action.steps.find((s) => s.kind === kind);
+    if (!step) return [];
+    if (kind === 'new_date' && action.newDueDay !== null) {
+      const date = when(action.newDueDay);
+      return [`${t('newDate')}: ${t('newDateWas', { date, was: when(action.saidDueDay) })}`];
+    }
+    const verb = `since.${kind}${gender(step.by)}` as `since.${typeof kind}`;
+    return [`${t(verb)} ${when(step.day)}`];
+  });
+  if (action.nextCheckDay !== null && since.length > 0) {
+    since.push(`${t('nextCheck')}: ${when(action.nextCheckDay)}`);
+  }
   return (
     <div className="flex flex-col gap-1 rounded-control border border-card-line bg-surface-2 px-3 py-2 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -19,16 +36,19 @@ function ActionLine({ action }: { readonly action: Action }) {
           <RecordLink to={`communication/actions/${action.code}`}>{action.code}</RecordLink>{' '}
           {pick(action.title, action.titleAr)}
         </span>
-        <ActionPill state={action.state} />
+        <span className="flex flex-wrap items-center gap-2">
+          {isFlagged && action.state !== 'flagged' && (
+            <StatusPill tone="danger">{t('wasFlagged')}</StatusPill>
+          )}
+          <ActionPill state={action.state} />
+        </span>
       </div>
       <p className="text-text-muted">
-        {`${t('owner')}: ${person(action.owner)} · ${t('due')}: ${weekday(action.dueDay)} ${day(action.dueDay)}`}
-        {action.checked
-          ? ` · ${t('checkedBy', { day: `${weekday(action.checked.day)} ${day(action.checked.day)}`, who: person(action.checked.by) })}`
-          : action.checker && action.checkDay !== null && action.checkDay >= 0
-            ? ` · ${t('toCheck', { day: `${weekday(action.checkDay)} ${day(action.checkDay)}` })}`
-            : ''}
+        {`${t('owner')}: ${person(action.owner)} · ${t('due')}: ${when(action.saidDueDay)}`}
+        {action.checkDay !== null &&
+          ` · ${t('checkOn')}: ${t('checkBy', { day: when(action.checkDay), who: person(action.checker) })}`}
       </p>
+      {since.length > 0 && <p>{`${t('sinceThen')}: ${since.join(' · ')}`}</p>}
       {picture && (
         <p>
           <RecordLink to={`communication/actions/${action.code}`}>{t('seeEvidence')}</RecordLink>

@@ -1,4 +1,5 @@
 import type { ProjectDetail } from '@pm/contracts';
+import { ShowcaseMyTasks } from 'virtual:showcase';
 import { useTranslation } from 'react-i18next';
 import { ErrorState, Skeleton } from '../../components/ui';
 import { ApiError } from '../../api/errors';
@@ -260,6 +261,7 @@ export function ProjectOverview({ project }: { readonly project: ProjectDetail }
   return (
     <div className="flex flex-col gap-3">
       <Figures label={t('figures')} figures={tiles} />
+      <ShowcaseMyTasks />
       {failed.map((query) => (
         <ErrorState
           key={query.errorUpdatedAt}

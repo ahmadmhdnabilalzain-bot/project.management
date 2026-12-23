@@ -55,10 +55,10 @@ provisional_chat:
           body: 'Received. The power supply schedule is acceptable. The mounting height is still open.'
         - id: 'msg-006'
           author: 'u-tomas'
-          sent_day: -2
+          sent_day: -1
           at: '15:40'
           body: 'As agreed in meeting 14, I will resubmit with the heights marked once the ceiling level is clarified.'
-          task: 'act-103'
+          task: 'ACT-LH-103'
     - id: 'thr-002'
       kind: 'record_thread'
       scope: 'shared'
@@ -86,9 +86,9 @@ provisional_chat:
           body: 'We are checking with the MEP consultant whether the duct can flatten over the lobby section.'
         - id: 'msg-009'
           author: 'u-faris'
-          sent_day: -4
+          sent_day: -3
           at: '09:10'
-          body: 'The answer was due today. The ceiling grid on L7 cannot be set out without it.'
+          body: 'The answer date on RFI-LH-029 is {due:RFI-LH-029}. The ceiling grid on L7 cannot be set out without it.'
         - id: 'msg-010'
           author: 'u-ibrahim'
           sent_day: -3
@@ -96,10 +96,10 @@ provisional_chat:
           body: 'I looked on site. A flattened duct solves 80 mm only; the ceiling would still have to drop at the lift lobby.'
         - id: 'msg-011'
           author: 'u-anouk'
-          sent_day: -2
+          sent_day: -1
           at: '16:55'
           body: 'As agreed at meeting 14, I will issue the resolved level.'
-          task: 'act-101'
+          task: 'ACT-LH-209'
         - id: 'msg-012'
           author: 'u-faris'
           sent_day: 0
@@ -196,10 +196,10 @@ provisional_chat:
           body: 'I will not inspect with the riser open. Please close it first and attach the photos to the request.'
         - id: 'msg-023'
           author: 'u-reema'
-          sent_day: -2
-          at: '17:02'
+          sent_day: -1
+          at: '12:00'
           body: 'We will complete the services in the voids and book the inspection, as minuted.'
-          task: 'act-102'
+          task: 'ACT-LH-102'
         - id: 'msg-024'
           author: 'u-dina'
           sent_day: -1
@@ -275,10 +275,10 @@ provisional_chat:
           body: 'Please record it as a blocker and tell us the new delivery date as soon as you have it.'
         - id: 'msg-033'
           author: 'u-moussa'
-          sent_day: -2
+          sent_day: -1
           at: '16:20'
-          body: 'I take the chasing as my action from meeting 14.'
-          task: 'act-104'
+          body: 'I will send the new delivery date. It is my action from meeting 14.'
+          task: 'ACT-LH-201'
         - id: 'msg-034'
           author: 'u-moussa'
           sent_day: 0
@@ -380,26 +380,26 @@ provisional_chat:
       messages:
         - id: 'msg-045'
           author: 'u-ibrahim'
-          sent_day: -2
-          at: '17:45'
+          sent_day: -1
+          at: '13:00'
           body: 'Minutes of meeting 14 are issued. Each action has an owner and a date.'
           attachments:
             - 'MOM-LH-WPM-014.pdf'
         - id: 'msg-046'
           author: 'u-faris'
           sent_day: -1
-          at: '08:20'
+          at: '14:20'
           body: 'We will bring the recovery plan for the enclosure this week.'
-          task: 'act-107'
+          task: 'ACT-LH-107'
         - id: 'msg-047'
           author: 'u-tariq'
           sent_day: -1
-          at: '10:00'
+          at: '15:00'
           body: 'Please send it two days before the next meeting, so that the client can read it first.'
         - id: 'msg-048'
           author: 'u-faris'
           sent_day: -1
-          at: '10:06'
+          at: '15:06'
           body: 'Will do.'
     - id: 'thr-011'
       kind: 'record_thread'

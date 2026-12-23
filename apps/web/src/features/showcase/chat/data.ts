@@ -5,8 +5,10 @@ import documents from 'demo-seed:03-documents-submittals-rfis.yaml';
 import operations from 'demo-seed:04-operations.yaml';
 import money from 'demo-seed:05-money-and-permits.yaml';
 import decisions from 'demo-seed:19-provisional-decisions.yaml';
+import { useMemo } from 'react';
 import { z } from 'zod';
-import { useSeed } from '../seed';
+import { useFormatters } from '../../../i18n/use-formatters';
+import { asDate, useSeed } from '../seed';
 
 const messageSchema = z.object({
   id: z.string(),
@@ -51,24 +53,19 @@ const documentsSchema = z.object({
     z.object({ id: z.string(), number: z.string().optional(), title: z.string() }),
   ),
   submittals: z.array(numbered.extend({ title_ar: z.string().optional() })),
-  rfis: z.array(z.object({ id: z.string(), number: z.string(), subject: z.string() })),
+  rfis: z.array(
+    z.object({
+      id: z.string(),
+      number: z.string(),
+      subject: z.string(),
+      response_due_date: z.string(),
+    }),
+  ),
 });
 const operationsSchema = z.object({
   inspections: z.array(numbered),
   blockers: z.array(z.object({ id: z.string(), title: z.string() })),
-  meetings: z.array(numbered),
-  actions: z.array(
-    z.object({
-      id: z.string(),
-      code: z.string(),
-      title: z.string(),
-      title_ar: z.string().optional(),
-      owner: z.string(),
-      due_day: z.number(),
-      due_date: z.string(),
-      status: z.string(),
-    }),
-  ),
+  meetings: z.array(numbered.extend({ title_ar: z.string().optional() })),
 });
 const moneySchema = z.object({
   permits: z.array(numbered),
@@ -76,7 +73,14 @@ const moneySchema = z.object({
 });
 const decisionsSchema = z.object({
   provisional_decisions: z.object({
-    decisions: z.array(z.object({ id: z.string(), ref: z.string(), title: z.string() })),
+    decisions: z.array(
+      z.object({
+        id: z.string(),
+        ref: z.string(),
+        title: z.string(),
+        title_ar: z.string().optional(),
+      }),
+    ),
   }),
 });
 
@@ -87,11 +91,39 @@ const parseOperations = (value: unknown) => operationsSchema.parse(value);
 const parseMoney = (value: unknown) => moneySchema.parse(value);
 const parseDecisions = (value: unknown) => decisionsSchema.parse(value).provisional_decisions;
 
+/** `{due:RFI-…}` in a message is that request's own due date, so the two cannot disagree. */
+function withDueDates(
+  data: ReturnType<typeof parseChat>,
+  rfis: ReturnType<typeof parseDocuments>['rfis'],
+  write: (day: string) => string,
+): ReturnType<typeof parseChat> {
+  const fill = (body: string) =>
+    body.replaceAll(/\{due:([^}]+)\}/g, (found, number: string) => {
+      const rfi = rfis.find((r) => r.number === number);
+      return rfi ? write(rfi.response_due_date) : found;
+    });
+  const filled = <
+    T extends { readonly messages: ReturnType<typeof parseChat>['threads'][number]['messages'] },
+  >(
+    conversation: T,
+  ): T => ({
+    ...conversation,
+    messages: conversation.messages.map((m) => ({ ...m, body: fill(m.body) })),
+  });
+  return { threads: data.threads.map(filled), channels: data.channels.map(filled) };
+}
+
 export function useChatData() {
+  const format = useFormatters();
+  const parsed = useSeed(chat, parseChat);
+  const records = useSeed(documents, parseDocuments);
   return {
-    chat: useSeed(chat, parseChat),
+    chat: useMemo(
+      () => withDueDates(parsed, records.rfis, (day) => format.date(asDate(day))),
+      [parsed, records, format],
+    ),
     parties: useSeed(parties, parseParties),
-    documents: useSeed(documents, parseDocuments),
+    documents: records,
     operations: useSeed(operations, parseOperations),
     money: useSeed(money, parseMoney),
     decisions: useSeed(decisions, parseDecisions),
