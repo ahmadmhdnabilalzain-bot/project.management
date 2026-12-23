@@ -50,7 +50,8 @@ names may change, but they are checked now so the demo cannot drift from the dat
 Wave 1 of the R1 gap closing (docs/product/r1-coverage.md, owner instruction L-052) adds nine more provisional models. Each
 recomputes what its design computes, so the story cannot drift from the data:
 
-  PROV-PROGRAMME     the baseline programme: weights, progress per package, and the late-activity flags of section 4.2 (U-52)
+  PROV-PROGRAMME     the baseline programme: weights, planned and actual progress per package, logic links, and the late-activity flags of section 4.2 (U-52)
+  PROV-DAILY         thirty daily site reports and the plant register: manpower within what is deployed, work under way that day
   PROV-APPROVED-SET  authority-approved drawing sets tied to their approvals, and a shop drawing that cites a set item (U-67)
   PROV-HANDOVER      the closeout package and the readiness meter, recomputed with exact fractions (U-68)
   PROV-DECISIONS     the client decisions, their blockers, and the counts in the Monday brief (U-73, U-70)
@@ -93,6 +94,7 @@ import re
 import sys
 import unicodedata
 from collections.abc import Callable
+from collections import Counter
 from dataclasses import dataclass
 from fractions import Fraction
 from functools import lru_cache
@@ -1934,6 +1936,8 @@ def check_wave1_refs(doc: dict) -> list[Finding]:
             need(f"{base}.activities[{i}].work_package", a["work_package"], collections["work_packages"], "work_packages")
             need(f"{base}.activities[{i}].responsible_company", a["responsible_company"], companies, "companies")
             need(f"{base}.activities[{i}].milestone", a["milestone"], collections["milestones"], "milestones")
+            for j, link in enumerate(a["predecessors"]):
+                need(f"{base}.activities[{i}].predecessors[{j}].activity", link["activity"], activity_ids, "activities")
         for i, a in enumerate(programme["alerts"]):
             need(f"{base}.alerts[{i}].activity", a["activity"], activity_ids, "activities")
             need(f"{base}.alerts[{i}].responsible_company", a["responsible_company"], companies, "companies")
@@ -2055,6 +2059,36 @@ def check_wave1_refs(doc: dict) -> list[Finding]:
     return out
 
 
+def _planned_share(activity: dict) -> float:
+    """Planned share at day 0: linear over the days from start to finish inclusive, as in @pm/progress."""
+    start, finish = activity["planned_start_day"], activity["planned_finish_day"]
+    if start > 0:
+        return 0.0
+    return 1.0 if finish <= 0 else (1 - start) / (finish - start + 1)
+
+
+def _check_programme_links(activities: list[dict], base: str) -> list[Finding]:
+    """The logic links agree with the planned dates and hold no loop, so float can be computed from them."""
+    out: list[Finding] = []
+    by_id = {a["id"]: a for a in activities}
+    for i, a in enumerate(activities):
+        for j, link in enumerate(a["predecessors"]):
+            before = by_id.get(link["activity"])
+            if before is None:
+                continue
+            mine, theirs = {"FS": ("planned_start_day", "planned_finish_day"), "SS": ("planned_start_day", "planned_start_day"),
+                            "FF": ("planned_finish_day", "planned_finish_day")}[link["type"]]
+            if a[mine] < before[theirs] + link["lag_days"] + (link["type"] == "FS"):
+                out.append(Finding("PROV-PROGRAMME", f"{base}.activities[{i}].predecessors[{j}]",
+                                   f"the {link['type']} link from {before['id']} contradicts the planned dates"))
+    waiting = {a["id"]: {link["activity"] for link in a["predecessors"] if link["activity"] in by_id} for a in activities}
+    while ready := {key for key, before in waiting.items() if not before}:
+        waiting = {key: before - ready for key, before in waiting.items() if key not in ready}
+    if waiting:
+        out.append(Finding("PROV-PROGRAMME", f"{base}.activities", f"the logic links form a loop through {sorted(waiting)}"))
+    return out
+
+
 def check_prov_programme(doc: dict) -> list[Finding]:
     """U-52: the baseline loads as activities, and the checker recomputes the late-activity flags of section 4.2."""
     out: list[Finding] = []
@@ -2103,8 +2137,14 @@ def check_prov_programme(doc: dict) -> list[Finding]:
                 out.append(Finding("PROV-PROGRAMME", path, "a package planned at 100% has no activity planned to finish later"))
             if package["planned_pct"] == 0 and a["planned_start_day"] <= 0:
                 out.append(Finding("PROV-PROGRAMME", path, "a package planned at 0% has no activity planned to start yet"))
+    out += _check_programme_links(activities, base)
+    planned: dict[str, float] = {}
+    for a in activities:
+        planned[a["work_package"]] = planned.get(a["work_package"], 0) + a["weight_pct"] * _planned_share(a)
     for package_id, package in packages.items():
         path = f"{base}.activities"
+        if package_id in planned and abs(planned[package_id] - package["planned_pct"]) > PCT_TOLERANCE:
+            out.append(Finding("PROV-PROGRAMME", path, f"{package_id} is planned at {package['planned_pct']}% but its activities' dates give {planned[package_id]:.2f}%"))
         if package_id not in weight:
             out.append(Finding("PROV-PROGRAMME", path, f"work package {package_id} has no activity"))
         elif abs(weight[package_id] - 100) > 1e-6:
@@ -2839,9 +2879,66 @@ def check_prov_letters(doc: dict) -> list[Finding]:
     return out
 
 
+def check_prov_daily(doc: dict) -> list[Finding]:
+    """The daily reports and the plant register: manpower within what is deployed, references and dates that hold."""
+    out: list[Finding] = []
+    daily = _prov(doc, "provisional_daily_reports")
+    base = "$.provisional_daily_reports"
+    if not daily:
+        return [Finding("PROV-DAILY", base, "the demo needs daily site reports")]
+
+    def need(condition: bool, path: str, message: str) -> None:
+        if not condition:
+            out.append(Finding("PROV-DAILY", path, message))
+
+    companies, personas = _companies(doc), _personas(doc)
+    activities = {a["id"]: a for a in _prov(doc, "provisional_programme").get("activities", [])}
+    deliveries = {d["id"]: d for d in _items(doc, "deliveries")}
+    blockers = {b["id"] for b in _items(doc, "blockers")}
+    plant = {e["id"] for e in daily["equipment"]}
+    workers = _prov(doc, "provisional_organisation").get("workers", [])
+    crews = Counter((w["company"], w["trade"]) for w in workers)
+    for i, e in enumerate(daily["equipment"]):
+        path = f"{base}.equipment[{i}]"
+        need(e["owner_company"] in companies, f"{path}.owner_company", "names no company")
+        need(e["inspected_day"] <= 0 < e["certificate_expiry_day"] - e["inspected_day"], path, "is inspected in the past, before its certificate ends")
+        need(e["certificate_expiry_day"] >= 0 or e["state"] == "stood_down", path, "plant with an expired certificate is stood down")
+    reports = daily["reports"]
+    need([r["day"] for r in reports] == list(range(-30, 0)), f"{base}.reports", "there is one report for each of the thirty days before today")
+    for i, report in enumerate(reports):
+        path = f"{base}.reports[{i}]"
+        need(report["prepared_by"] in personas, f"{path}.prepared_by", "names no persona")
+        need((report["decided_by"] is None) == (report["status"] == "submitted"), f"{path}.decided_by", "a report is decided exactly when it left submitted")
+        need(report["decided_by"] in (None, *personas), f"{path}.decided_by", "names no persona")
+        need((report["return_note"] is None) == (report["status"] != "returned"), f"{path}.return_note", "a returned report says why")
+        present = Counter()
+        for row in report["manpower"]:
+            present[(row["company"], row["trade"])] += row["count"]
+        need(all(count <= crews.get(key, 0) for key, count in present.items()), f"{path}.manpower", "shows more people of a trade than are deployed")
+        if report["day"] == -1:
+            need(all(present[key] == count for key, count in crews.items()), f"{path}.manpower", "the latest report shows everyone deployed")
+        for j, row in enumerate(report["equipment"]):
+            need(row["equipment"] in plant, f"{path}.equipment[{j}]", "names no equipment")
+            need(row["state"] == "worked" or row["hours"] == 0, f"{path}.equipment[{j}]", "stood-down plant works no hours")
+        for j, row in enumerate(report["work"]):
+            activity = activities.get(row["activity"])
+            need(activity is not None and activity["actual_start_day"] is not None and activity["actual_start_day"] <= report["day"]
+                 and (activity["actual_finish_day"] is None or activity["actual_finish_day"] >= report["day"]),
+                 f"{path}.work[{j}]", "names an activity that was not under way that day")
+        for j, row in enumerate(report["deliveries"]):
+            if row["delivery"] is not None:
+                delivery = deliveries.get(row["delivery"])
+                need(delivery is not None and delivery["received_day"] == report["day"], f"{path}.deliveries[{j}]", "a named delivery arrived that day")
+        for j, row in enumerate(report["visitors"]):
+            need(row["company"] in companies, f"{path}.visitors[{j}]", "names no company")
+        for j, row in enumerate(report["delays"]):
+            need(row["blocker"] in (None, *blockers), f"{path}.delays[{j}]", "names no blocker")
+    return out
+
+
 WAVE1_RULES = (check_prov_programme, check_prov_approved_sets, check_prov_handover, check_prov_decisions, check_prov_samples,
                check_prov_hints, check_prov_chat, check_prov_quality, check_prov_attendance,
-               check_prov_letters)
+               check_prov_letters, check_prov_daily)
 
 
 def _permissions_of(persona: dict) -> set[str]:

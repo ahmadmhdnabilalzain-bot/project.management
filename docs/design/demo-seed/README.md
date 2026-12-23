@@ -18,7 +18,7 @@ The synthetic "Larkspur Heights Tower" project that every demo sandbox is cloned
 | `12-provisional-responsibility.yaml` | **Provisional.** Who holds each work package (U-39) |
 | `13-provisional-emergency.yaml` | **Provisional.** The five emergency call lists (U-86) |
 | `15-provisional-material-samples.yaml` | **Provisional.** Approved samples with placeholder photos, two samples in review and one site check (U-100). Slot 14 is reserved for the MEP-package tender of `tender.md` |
-| `16-provisional-programme.yaml` | **Provisional.** The baseline programme with its late-activity flags (U-52) |
+| `16-provisional-programme.yaml` | **Provisional.** The baseline programme: 139 activities by floor and trade with logic links, and the late-activity flags (U-52) |
 | `17-provisional-authority-set.yaml` | **Provisional.** Authority-stamped drawing sets and a shop drawing that cites one (U-67) |
 | `18-provisional-handover.yaml` | **Provisional.** The 40 closeout package items, the meter inputs and the readiness figure (U-68) |
 | `19-provisional-decisions.yaml` | **Provisional.** Twelve client decisions and the owner Monday brief inputs (U-73, U-70) |
@@ -27,10 +27,11 @@ The synthetic "Larkspur Heights Tower" project that every demo sandbox is cloned
 | `22-provisional-quality.yaml` | **Provisional.** Twelve NCRs in every cost state and their cost rows (G-24), and the quality register of the showcase: inspections with checklists, the story of each NCR, concrete cube results and snags on a floor plan |
 | `24-provisional-document-exchange.yaml` | **Provisional.** Company and review stamps and the transmittals of the CCTV submittal and drawings (U-43, U-47) |
 | `25-provisional-pre-submission.yaml` | **Provisional.** The specification section index, one specification submittal, the check settings and a draft the checks block (U-48a, U-49a) |
-| `26-provisional-site-weather.yaml` | **Provisional.** Site reporting times and a week of invented weather, with two hot days and a sandstorm (slice M06-1a) |
+| `26-provisional-site-weather.yaml` | **Provisional.** Site reporting times and thirty days of invented weather, with two hot days and a sandstorm (slice M06-1a) |
 | `27-provisional-calendar.yaml` | **Provisional.** The coordination meeting and the main contractor's open subcontract tender behind the combined calendar (U-44). Slot 26 is left for the site weather records |
 | `30-provisional-letters.yaml` | **Provisional.** Minutes of the past meetings, the course of their actions, letters and notices, commissioning tests by system and the answers passed on to subcontractors |
 | `28-provisional-safety.yaml` | **Provisional.** Permits to work, toolbox talks, observations, incidents, the lost-time record and the summer midday break (designs `04-hse-core.md`, `04-hse-incidents.md`) |
+| `29-provisional-daily-reports.yaml` | **Provisional.** Thirty daily site reports and the plant register with inspection certificates. Slot 28 is left for the quality and safety records |
 | `seed.schema.json` | JSON Schema for the merged dataset. Its `party_type` enum must follow `docs/product/PARTIES.md` |
 | `deny-list.txt` | Real UAE firms and authorities that must never appear |
 
@@ -41,7 +42,7 @@ The synthetic "Larkspur Heights Tower" project that every demo sandbox is cloned
 - A text that a person reads never says "day -6". It writes the placeholder `{date:-6}`, and the seed runner replaces it with the date that many days from the clone day. No other placeholder exists (checker rule `DAY-TEXT`).
 - One project code, `LH`, in every record number (checker rule `RECORD-CODE`).
 - A story step that decides something names its record (`record: 'collection:id'`), and the record must still wait for that decision (checker rule `STORY-RECORD`).
-- Files `06` to `13`, `15` to `22`, `24`, `25`, `27` and `28` are **provisional**: their models are not designed yet, so field names may change. Every top-level key there starts with `provisional_`. When a design lands, rename the fields in the files, the schema and the checker together.
+- Files `06` to `13`, `15` to `22`, `24`, `25` and `27` to `30` are **provisional**: their models are not designed yet, so field names may change. Every top-level key there starts with `provisional_`. When a design lands, rename the fields in the files, the schema and the checker together.
 - Document, approval and officer numbers start with `999-`. Never use a realistic identifier: the checker refuses the Emirates ID layout and long digit runs.
 - Quote every free-text string. The files use a small YAML subset that `scripts/check_demo_seed.py` reads without PyYAML.
 - After any change run `python3 scripts/check_demo_seed.py` and `python3 -m unittest discover -s scripts/tests -p 'test_check_demo_seed.py'`.

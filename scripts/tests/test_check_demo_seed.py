@@ -1164,6 +1164,7 @@ PROG, APPSET, HAND, DEC, SMP, HINT, CHAT, QUAL, ATT = (
     "provisional_programme", "provisional_approved_sets", "provisional_handover", "provisional_decisions",
     "provisional_material_samples", "provisional_ai_hints", "provisional_chat", "provisional_quality", "provisional_attendance",
 )
+DAILY = "provisional_daily_reports"
 
 
 class ProgrammeTests(unittest.TestCase):
@@ -1217,9 +1218,58 @@ class ProgrammeTests(unittest.TestCase):
         found = run(lambda d: prov_item(d, PROG, "activities", "bla-023").update(planned_start_day=-5, planned_finish_day=0))
         self.assertTrue(has(found, "PROV-PROGRAMME", "planned at 0%"))
 
+    def test_planned_progress_follows_the_activity_dates(self) -> None:
+        found = run(lambda d: prov_item(d, PROG, "activities", "bla-021").update(planned_start_day=-9))
+        self.assertTrue(has(found, "PROV-PROGRAMME", "is planned at"))
+
+    def test_a_logic_link_cannot_contradict_the_planned_dates(self) -> None:
+        def backwards(d: dict) -> None:
+            prov_item(d, PROG, "activities", "bla-002")["predecessors"] = [{"activity": "bla-023", "type": "FS", "lag_days": 0}]
+        self.assertTrue(has(run(backwards), "PROV-PROGRAMME", "contradicts the planned dates"))
+
+    def test_logic_links_form_no_loop(self) -> None:
+        def loop(d: dict) -> None:
+            for one, other in (("bla-001", "bla-002"), ("bla-002", "bla-001")):
+                prov_item(d, PROG, "activities", one)["predecessors"] = [{"activity": other, "type": "SS", "lag_days": 0}]
+        self.assertTrue(has(run(loop), "PROV-PROGRAMME", "form a loop"))
+
     def test_references_must_resolve(self) -> None:
         found = run(lambda d: prov_item(d, PROG, "activities", "bla-001").update(milestone="ms-nope"))
         self.assertTrue(has(found, "REF", "milestone"))
+
+
+class DailyReportTests(unittest.TestCase):
+    def report(self, d: dict, day: int) -> dict:
+        return next(r for r in d[DAILY]["reports"] if r["day"] == day)
+
+    def broken(self, mutate, needle: str) -> None:
+        self.assertTrue(has(run(mutate), "PROV-DAILY", needle), needle)
+
+    def test_thirty_reports_one_for_each_day(self) -> None:
+        self.broken(lambda d: d[DAILY]["reports"].pop(), "one report for each")
+
+    def test_no_report_shows_more_people_than_are_deployed(self) -> None:
+        self.broken(lambda d: self.report(d, -9)["manpower"][0].update(count=99), "more people")
+
+    def test_the_latest_report_shows_everyone_deployed(self) -> None:
+        self.broken(lambda d: self.report(d, -1)["manpower"][0].update(count=0), "shows everyone")
+
+    def test_stood_down_plant_works_no_hours(self) -> None:
+        self.broken(lambda d: self.report(d, -1)["equipment"][0].update(state="stood_down", hours=3), "no hours")
+
+    def test_plant_with_an_expired_certificate_is_stood_down(self) -> None:
+        self.broken(lambda d: d[DAILY]["equipment"][0].update(certificate_expiry_day=-1), "stood down")
+
+    def test_work_names_an_activity_under_way_that_day(self) -> None:
+        self.broken(lambda d: self.report(d, -1)["work"][0].update(activity="bla-023"), "not under way")
+
+    def test_a_named_delivery_arrived_that_day(self) -> None:
+        def move(d: dict) -> None:
+            self.report(d, -10)["deliveries"][0]["delivery"] = "dl-006"
+        self.broken(move, "arrived that day")
+
+    def test_a_returned_report_says_why(self) -> None:
+        self.broken(lambda d: self.report(d, -6).update(return_note=None), "says why")
 
 
 class ApprovedSetTests(unittest.TestCase):

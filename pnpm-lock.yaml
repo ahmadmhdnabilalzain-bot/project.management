@@ -419,6 +419,9 @@ importers:
       '@pm/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@pm/progress':
+        specifier: workspace:*
+        version: link:../../packages/progress
       '@tanstack/react-query':
         specifier: 5.108.6
         version: 5.108.6(@types/react@19.3.3)(react@19.3.1)
