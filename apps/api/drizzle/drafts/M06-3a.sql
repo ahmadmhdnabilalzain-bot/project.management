@@ -10,14 +10,12 @@ CREATE TABLE "meeting_action_events" (
 	"tenant_id" uuid NOT NULL,
 	"project_id" uuid NOT NULL,
 	"owner_org_id" uuid NOT NULL,
-	"record_type" text DEFAULT 'meeting_action' NOT NULL,
-	"record_id" uuid NOT NULL,
+	"action_id" uuid NOT NULL,
 	"kind" text NOT NULL,
 	"note" text,
 	"by_org_id" uuid NOT NULL,
 	"by_user_id" uuid NOT NULL,
 	"at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "meeting_action_events_record_type" CHECK ("meeting_action_events"."record_type" = 'meeting_action'),
 	CONSTRAINT "meeting_action_events_kind_valid" CHECK ("meeting_action_events"."kind" in ('reported_done', 'accepted', 'sent_back', 'flagged')),
 	CONSTRAINT "meeting_action_events_note_length" CHECK (length("meeting_action_events"."note") <= 500)
 );
@@ -49,6 +47,7 @@ CREATE TABLE "meeting_actions" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"row_version" integer DEFAULT 1 NOT NULL,
 	CONSTRAINT "meeting_actions_ref_uq" UNIQUE("tenant_id","project_id","ref"),
+	CONSTRAINT "meeting_actions_project_uq" UNIQUE("tenant_id","project_id","id"),
 	CONSTRAINT "meeting_actions_owner_uq" UNIQUE("tenant_id","project_id","id","owner_org_id"),
 	CONSTRAINT "meeting_actions_status_valid" CHECK ("meeting_actions"."status" in ('open', 'reported_done', 'accepted', 'sent_back')),
 	CONSTRAINT "meeting_actions_check_day" CHECK ("meeting_actions"."check_on" >= "meeting_actions"."due_on"),
@@ -63,12 +62,10 @@ CREATE TABLE "meeting_minute_attendees" (
 	"tenant_id" uuid NOT NULL,
 	"project_id" uuid NOT NULL,
 	"owner_org_id" uuid NOT NULL,
-	"record_type" text DEFAULT 'meeting_minutes' NOT NULL,
-	"record_id" uuid NOT NULL,
+	"minutes_id" uuid NOT NULL,
 	"organisation_id" uuid NOT NULL,
 	"person_name" text,
 	"attendance" text NOT NULL,
-	CONSTRAINT "meeting_minute_attendees_record_type" CHECK ("meeting_minute_attendees"."record_type" = 'meeting_minutes'),
 	CONSTRAINT "meeting_minute_attendees_attendance" CHECK ("meeting_minute_attendees"."attendance" in ('present', 'absent_apologies', 'absent', 'partial', 'remote'))
 );
 --> statement-breakpoint
@@ -133,6 +130,7 @@ CREATE TABLE "meeting_minutes" (
 	"issued_by" uuid NOT NULL,
 	"issued_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "meeting_minutes_version_uq" UNIQUE("tenant_id","meeting_id","version_no"),
+	CONSTRAINT "meeting_minutes_project_uq" UNIQUE("tenant_id","project_id","id"),
 	CONSTRAINT "meeting_minutes_owner_uq" UNIQUE("tenant_id","project_id","id","owner_org_id"),
 	CONSTRAINT "meeting_minutes_status_valid" CHECK ("meeting_minutes"."status" in ('issued_for_comment'))
 );
@@ -143,7 +141,9 @@ ALTER TABLE "meetings" ADD CONSTRAINT "meetings_project_uq" UNIQUE("tenant_id","
 --> statement-breakpoint
 ALTER TABLE "meeting_action_events" ADD CONSTRAINT "meeting_action_events_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;
 --> statement-breakpoint
-ALTER TABLE "meeting_action_events" ADD CONSTRAINT "meeting_action_events_action_fk" FOREIGN KEY ("tenant_id","project_id","record_id","owner_org_id") REFERENCES "public"."meeting_actions"("tenant_id","project_id","id","owner_org_id") ON DELETE restrict ON UPDATE no action;
+ALTER TABLE "meeting_action_events" ADD CONSTRAINT "meeting_action_events_action_fk" FOREIGN KEY ("tenant_id","project_id","action_id","owner_org_id") REFERENCES "public"."meeting_actions"("tenant_id","project_id","id","owner_org_id") ON DELETE restrict ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "meeting_action_events" ADD CONSTRAINT "meeting_action_events_parent_fk" FOREIGN KEY ("tenant_id","project_id","action_id") REFERENCES "public"."meeting_actions"("tenant_id","project_id","id") ON DELETE restrict ON UPDATE no action;
 --> statement-breakpoint
 ALTER TABLE "meeting_actions" ADD CONSTRAINT "meeting_actions_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;
 --> statement-breakpoint
@@ -151,7 +151,9 @@ ALTER TABLE "meeting_actions" ADD CONSTRAINT "meeting_actions_meeting_fk" FOREIG
 --> statement-breakpoint
 ALTER TABLE "meeting_minute_attendees" ADD CONSTRAINT "meeting_minute_attendees_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;
 --> statement-breakpoint
-ALTER TABLE "meeting_minute_attendees" ADD CONSTRAINT "meeting_minute_attendees_minutes_fk" FOREIGN KEY ("tenant_id","project_id","record_id","owner_org_id") REFERENCES "public"."meeting_minutes"("tenant_id","project_id","id","owner_org_id") ON DELETE restrict ON UPDATE no action;
+ALTER TABLE "meeting_minute_attendees" ADD CONSTRAINT "meeting_minute_attendees_minutes_fk" FOREIGN KEY ("tenant_id","project_id","minutes_id","owner_org_id") REFERENCES "public"."meeting_minutes"("tenant_id","project_id","id","owner_org_id") ON DELETE restrict ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "meeting_minute_attendees" ADD CONSTRAINT "meeting_minute_attendees_parent_fk" FOREIGN KEY ("tenant_id","project_id","minutes_id") REFERENCES "public"."meeting_minutes"("tenant_id","project_id","id") ON DELETE restrict ON UPDATE no action;
 --> statement-breakpoint
 ALTER TABLE "meeting_minute_drafts" ADD CONSTRAINT "meeting_minute_drafts_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;
 --> statement-breakpoint
@@ -165,21 +167,39 @@ ALTER TABLE "meeting_minutes" ADD CONSTRAINT "meeting_minutes_tenant_id_tenants_
 --> statement-breakpoint
 ALTER TABLE "meeting_minutes" ADD CONSTRAINT "meeting_minutes_meeting_fk" FOREIGN KEY ("tenant_id","project_id","meeting_id") REFERENCES "public"."meetings"("tenant_id","project_id","id") ON DELETE restrict ON UPDATE no action;
 --> statement-breakpoint
-CREATE INDEX "meeting_action_events_record_idx" ON "meeting_action_events" USING btree ("tenant_id","record_id","at");
+CREATE INDEX "meeting_action_events_record_idx" ON "meeting_action_events" USING btree ("tenant_id","action_id","at");
 --> statement-breakpoint
 CREATE INDEX "meeting_actions_series_idx" ON "meeting_actions" USING btree ("tenant_id","project_id","series_id");
 --> statement-breakpoint
 CREATE POLICY "tenant_project_scope" ON "meeting_action_events" AS PERMISSIVE FOR ALL TO "pm_app" USING ("meeting_action_events"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "meeting_action_events"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("meeting_action_events"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "meeting_action_events"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
 --> statement-breakpoint
-CREATE POLICY "grt_record_grant" ON "meeting_action_events" AS RESTRICTIVE FOR ALL TO "pm_app" USING (exists (select 1 from record_party_grant g where g.tenant_id = "meeting_action_events"."tenant_id" and g.record_type = "meeting_action_events"."record_type" and g.record_id = "meeting_action_events"."record_id" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid)) WITH CHECK (exists (select 1 from record_party_grant g where g.tenant_id = "meeting_action_events"."tenant_id" and g.record_type = "meeting_action_events"."record_type" and g.record_id = "meeting_action_events"."record_id" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid));
---> statement-breakpoint
-CREATE POLICY "meeting_action_events_party_inserter" ON "meeting_action_events" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ("meeting_action_events"."by_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid and exists (select 1 from meeting_actions a where a.tenant_id = "meeting_action_events"."tenant_id" and a.id = "meeting_action_events"."record_id" and nullif(current_setting('app.party_org_id', true), '')::uuid in (a.owner_org_id, a.assignee_org_id, a.check_org_id)));
+CREATE POLICY "grt_record_grant" ON "meeting_action_events" AS RESTRICTIVE FOR ALL TO "pm_app" USING ("meeting_action_events"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
+    and "meeting_action_events"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid
+    and exists (
+      select 1 from "record_party_grant"
+      where "record_party_grant"."tenant_id" = "meeting_action_events"."tenant_id"
+        and "record_party_grant"."project_id" = "meeting_action_events"."project_id"
+        and "record_party_grant"."record_type" = 'meeting_action'
+        and "record_party_grant"."record_id" = "meeting_action_events"."action_id"
+        and "record_party_grant"."org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid
+    )) WITH CHECK ("meeting_action_events"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
+    and "meeting_action_events"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid
+    and exists (
+      select 1 from "record_party_grant"
+      where "record_party_grant"."tenant_id" = "meeting_action_events"."tenant_id"
+        and "record_party_grant"."project_id" = "meeting_action_events"."project_id"
+        and "record_party_grant"."record_type" = 'meeting_action'
+        and "record_party_grant"."record_id" = "meeting_action_events"."action_id"
+        and "record_party_grant"."org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid
+    ));
 --> statement-breakpoint
 CREATE POLICY "grt_writer_insert" ON "meeting_action_events" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ((select public.grt_caller_may_write()));
 --> statement-breakpoint
 CREATE POLICY "grt_writer_update" ON "meeting_action_events" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING (true) WITH CHECK ((select public.grt_caller_may_write()));
 --> statement-breakpoint
 CREATE POLICY "grt_writer_delete" ON "meeting_action_events" AS RESTRICTIVE FOR DELETE TO "pm_app" USING ((select public.grt_caller_may_write()));
+--> statement-breakpoint
+CREATE POLICY "meeting_action_events_party_inserter" ON "meeting_action_events" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ("meeting_action_events"."by_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid and exists (select 1 from meeting_actions a where a.tenant_id = "meeting_action_events"."tenant_id" and a.id = "meeting_action_events"."action_id" and nullif(current_setting('app.party_org_id', true), '')::uuid = any(array[a.owner_org_id, a.assignee_org_id, a.check_org_id])));
 --> statement-breakpoint
 CREATE POLICY "tenant_project_scope" ON "meeting_actions" AS PERMISSIVE FOR ALL TO "pm_app" USING ("meeting_actions"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "meeting_actions"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("meeting_actions"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "meeting_actions"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
 --> statement-breakpoint
@@ -204,15 +224,29 @@ CREATE POLICY "grt_writer_delete" ON "meeting_actions" AS RESTRICTIVE FOR DELETE
 --> statement-breakpoint
 CREATE POLICY "meeting_actions_raiser_inserter" ON "meeting_actions" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ("meeting_actions"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);
 --> statement-breakpoint
-CREATE POLICY "meeting_actions_party_updater" ON "meeting_actions" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING (nullif(current_setting('app.party_org_id', true), '')::uuid in ("meeting_actions"."owner_org_id", "meeting_actions"."assignee_org_id", "meeting_actions"."check_org_id"));
+CREATE POLICY "meeting_actions_party_updater" ON "meeting_actions" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING (nullif(current_setting('app.party_org_id', true), '')::uuid = any(array["meeting_actions"."owner_org_id", "meeting_actions"."assignee_org_id", "meeting_actions"."check_org_id"]));
 --> statement-breakpoint
 CREATE POLICY "tenant_project_scope" ON "meeting_minute_attendees" AS PERMISSIVE FOR ALL TO "pm_app" USING ("meeting_minute_attendees"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "meeting_minute_attendees"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("meeting_minute_attendees"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "meeting_minute_attendees"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
 --> statement-breakpoint
-CREATE POLICY "grt_record_grant" ON "meeting_minute_attendees" AS RESTRICTIVE FOR ALL TO "pm_app" USING (exists (select 1 from record_party_grant g where g.tenant_id = "meeting_minute_attendees"."tenant_id" and g.record_type = "meeting_minute_attendees"."record_type" and g.record_id = "meeting_minute_attendees"."record_id" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid)) WITH CHECK (exists (select 1 from record_party_grant g where g.tenant_id = "meeting_minute_attendees"."tenant_id" and g.record_type = "meeting_minute_attendees"."record_type" and g.record_id = "meeting_minute_attendees"."record_id" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid));
---> statement-breakpoint
-CREATE POLICY "meeting_minute_attendees_chair_inserter" ON "meeting_minute_attendees" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ("meeting_minute_attendees"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);
---> statement-breakpoint
-CREATE POLICY "meeting_minute_attendees_chair_updater" ON "meeting_minute_attendees" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING ("meeting_minute_attendees"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);
+CREATE POLICY "grt_record_grant" ON "meeting_minute_attendees" AS RESTRICTIVE FOR ALL TO "pm_app" USING ("meeting_minute_attendees"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
+    and "meeting_minute_attendees"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid
+    and exists (
+      select 1 from "record_party_grant"
+      where "record_party_grant"."tenant_id" = "meeting_minute_attendees"."tenant_id"
+        and "record_party_grant"."project_id" = "meeting_minute_attendees"."project_id"
+        and "record_party_grant"."record_type" = 'meeting_minutes'
+        and "record_party_grant"."record_id" = "meeting_minute_attendees"."minutes_id"
+        and "record_party_grant"."org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid
+    )) WITH CHECK ("meeting_minute_attendees"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
+    and "meeting_minute_attendees"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid
+    and exists (
+      select 1 from "record_party_grant"
+      where "record_party_grant"."tenant_id" = "meeting_minute_attendees"."tenant_id"
+        and "record_party_grant"."project_id" = "meeting_minute_attendees"."project_id"
+        and "record_party_grant"."record_type" = 'meeting_minutes'
+        and "record_party_grant"."record_id" = "meeting_minute_attendees"."minutes_id"
+        and "record_party_grant"."org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid
+    ));
 --> statement-breakpoint
 CREATE POLICY "grt_writer_insert" ON "meeting_minute_attendees" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ((select public.grt_caller_may_write()));
 --> statement-breakpoint
@@ -220,7 +254,9 @@ CREATE POLICY "grt_writer_update" ON "meeting_minute_attendees" AS RESTRICTIVE F
 --> statement-breakpoint
 CREATE POLICY "grt_writer_delete" ON "meeting_minute_attendees" AS RESTRICTIVE FOR DELETE TO "pm_app" USING ((select public.grt_caller_may_write()));
 --> statement-breakpoint
-CREATE POLICY "meeting_minute_attendees_chair_remover" ON "meeting_minute_attendees" AS RESTRICTIVE FOR DELETE TO "pm_app" USING ("meeting_minute_attendees"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);
+CREATE POLICY "meeting_minute_attendees_chair_inserter" ON "meeting_minute_attendees" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ("meeting_minute_attendees"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);
+--> statement-breakpoint
+CREATE POLICY "meeting_minute_attendees_chair_updater" ON "meeting_minute_attendees" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING ("meeting_minute_attendees"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);
 --> statement-breakpoint
 CREATE POLICY "tenant_project_scope" ON "meeting_minute_drafts" AS PERMISSIVE FOR ALL TO "pm_app" USING ("meeting_minute_drafts"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "meeting_minute_drafts"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("meeting_minute_drafts"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "meeting_minute_drafts"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
 --> statement-breakpoint
@@ -293,6 +329,8 @@ GRANT SELECT, INSERT ON "meeting_minutes" TO "pm_app";
 --> statement-breakpoint
 ALTER TABLE "meeting_minute_attendees" FORCE ROW LEVEL SECURITY;
 --> statement-breakpoint
+SELECT public.grt_declare_child_table('meeting_minute_attendees'::regclass, 'meeting_minutes', 'minutes_id');
+--> statement-breakpoint
 GRANT SELECT, INSERT ON "meeting_minute_attendees" TO "pm_app";
 --> statement-breakpoint
 ALTER TABLE "meeting_minute_items" FORCE ROW LEVEL SECURITY;
@@ -313,5 +351,7 @@ GRANT SELECT, INSERT ON "meeting_actions" TO "pm_app";
 GRANT UPDATE ("status", "flagged_at", "updated_at") ON "meeting_actions" TO "pm_app";
 --> statement-breakpoint
 ALTER TABLE "meeting_action_events" FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+SELECT public.grt_declare_child_table('meeting_action_events'::regclass, 'meeting_action', 'action_id');
 --> statement-breakpoint
 GRANT SELECT, INSERT ON "meeting_action_events" TO "pm_app";

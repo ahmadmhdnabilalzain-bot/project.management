@@ -25,11 +25,11 @@ import {
   MINUTE_VISIBILITIES,
   MINUTES_STATUSES,
 } from '@pm/contracts';
-import { grtPolicies, grtWritePolicies } from '../../grants/grt-table.js';
+import { grtChildPolicies, grtPolicies } from '../../grants/grt-table.js';
 import { inList, tenantIdColumn } from './common.js';
 import { currentPartyOrgId, currentProjectId } from './current-scope.js';
 import { currentTenantId } from './current-tenant.js';
-import { chairWrites, meetings, satellitePolicies } from './site-meetings.js';
+import { chairWrites, meetings } from './site-meetings.js';
 
 const textLimit = sql.raw(String(MAX_MEETING_TEXT_LENGTH));
 
@@ -102,6 +102,7 @@ export const meetingMinutes = pgTable(
       foreignColumns: [meetings.tenantId, meetings.projectId, meetings.id],
     }).onDelete('restrict'),
     unique('meeting_minutes_version_uq').on(table.tenantId, table.meetingId, table.versionNo),
+    unique('meeting_minutes_project_uq').on(table.tenantId, table.projectId, table.id),
     unique('meeting_minutes_owner_uq').on(
       table.tenantId,
       table.projectId,
@@ -119,8 +120,7 @@ export const meetingMinuteAttendees = pgTable(
   'meeting_minute_attendees',
   {
     ...keys(),
-    recordType: text('record_type').notNull().default('meeting_minutes'),
-    recordId: uuid('record_id').notNull(),
+    minutesId: uuid('minutes_id').notNull(),
     organisationId: uuid('organisation_id').notNull(),
     personName: text('person_name'),
     attendance: text('attendance').notNull(),
@@ -128,7 +128,7 @@ export const meetingMinuteAttendees = pgTable(
   (table) => [
     foreignKey({
       name: 'meeting_minute_attendees_minutes_fk',
-      columns: [table.tenantId, table.projectId, table.recordId, table.ownerOrgId],
+      columns: [table.tenantId, table.projectId, table.minutesId, table.ownerOrgId],
       foreignColumns: [
         meetingMinutes.tenantId,
         meetingMinutes.projectId,
@@ -136,9 +136,14 @@ export const meetingMinuteAttendees = pgTable(
         meetingMinutes.ownerOrgId,
       ],
     }).onDelete('restrict'),
-    check('meeting_minute_attendees_record_type', sql`${table.recordType} = 'meeting_minutes'`),
+    foreignKey({
+      name: 'meeting_minute_attendees_parent_fk',
+      columns: [table.tenantId, table.projectId, table.minutesId],
+      foreignColumns: [meetingMinutes.tenantId, meetingMinutes.projectId, meetingMinutes.id],
+    }).onDelete('restrict'),
     check('meeting_minute_attendees_attendance', inList(table.attendance, ATTENDANCE_VALUES)),
-    ...satellitePolicies(table, 'meeting_minute_attendees'),
+    ...grtChildPolicies({ ...table, parentId: table.minutesId }, 'meeting_minutes'),
+    ...chairWrites('meeting_minute_attendees', table.ownerOrgId),
   ],
 ).enableRLS();
 
@@ -224,6 +229,7 @@ export const meetingActions = pgTable(
       foreignColumns: [meetings.tenantId, meetings.projectId, meetings.id],
     }).onDelete('restrict'),
     unique('meeting_actions_ref_uq').on(table.tenantId, table.projectId, table.ref),
+    unique('meeting_actions_project_uq').on(table.tenantId, table.projectId, table.id),
     unique('meeting_actions_owner_uq').on(
       table.tenantId,
       table.projectId,
@@ -250,7 +256,7 @@ export const meetingActions = pgTable(
       as: 'restrictive',
       for: 'update',
       to: 'pm_app',
-      using: sql`${currentPartyOrgId} in (${table.ownerOrgId}, ${table.assigneeOrgId}, ${table.checkOrgId})`,
+      using: sql`${currentPartyOrgId} = any(array[${table.ownerOrgId}, ${table.assigneeOrgId}, ${table.checkOrgId}])`,
     }),
   ],
 ).enableRLS();
@@ -260,53 +266,39 @@ export const meetingActionEvents = pgTable(
   'meeting_action_events',
   {
     ...keys(),
-    recordType: text('record_type').notNull().default('meeting_action'),
-    recordId: uuid('record_id').notNull(),
+    actionId: uuid('action_id').notNull(),
     kind: text('kind').notNull(),
     note: text('note'),
     byOrgId: uuid('by_org_id').notNull(),
     byUserId: uuid('by_user_id').notNull(),
     at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => {
-    const scope = sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`;
-    const granted = sql`exists (select 1 from record_party_grant g where g.tenant_id = ${table.tenantId} and g.record_type = ${table.recordType} and g.record_id = ${table.recordId} and g.org_id = ${currentPartyOrgId})`;
-    return [
-      foreignKey({
-        name: 'meeting_action_events_action_fk',
-        columns: [table.tenantId, table.projectId, table.recordId, table.ownerOrgId],
-        foreignColumns: [
-          meetingActions.tenantId,
-          meetingActions.projectId,
-          meetingActions.id,
-          meetingActions.ownerOrgId,
-        ],
-      }).onDelete('restrict'),
-      check('meeting_action_events_record_type', sql`${table.recordType} = 'meeting_action'`),
-      check('meeting_action_events_kind_valid', inList(table.kind, MEETING_ACTION_EVENT_KINDS)),
-      check('meeting_action_events_note_length', sql`length(${table.note}) <= ${textLimit}`),
-      index('meeting_action_events_record_idx').on(table.tenantId, table.recordId, table.at),
-      pgPolicy('tenant_project_scope', {
-        for: 'all',
-        to: 'pm_app',
-        using: scope,
-        withCheck: scope,
-      }),
-      pgPolicy('grt_record_grant', {
-        as: 'restrictive',
-        for: 'all',
-        to: 'pm_app',
-        using: granted,
-        withCheck: granted,
-      }),
-      // Written in the name of the caller's own company, by one of the three parties.
-      pgPolicy('meeting_action_events_party_inserter', {
-        as: 'restrictive',
-        for: 'insert',
-        to: 'pm_app',
-        withCheck: sql`${table.byOrgId} = ${currentPartyOrgId} and exists (select 1 from meeting_actions a where a.tenant_id = ${table.tenantId} and a.id = ${table.recordId} and ${currentPartyOrgId} in (a.owner_org_id, a.assignee_org_id, a.check_org_id))`,
-      }),
-      ...grtWritePolicies(),
-    ];
-  },
+  (table) => [
+    foreignKey({
+      name: 'meeting_action_events_action_fk',
+      columns: [table.tenantId, table.projectId, table.actionId, table.ownerOrgId],
+      foreignColumns: [
+        meetingActions.tenantId,
+        meetingActions.projectId,
+        meetingActions.id,
+        meetingActions.ownerOrgId,
+      ],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'meeting_action_events_parent_fk',
+      columns: [table.tenantId, table.projectId, table.actionId],
+      foreignColumns: [meetingActions.tenantId, meetingActions.projectId, meetingActions.id],
+    }).onDelete('restrict'),
+    check('meeting_action_events_kind_valid', inList(table.kind, MEETING_ACTION_EVENT_KINDS)),
+    check('meeting_action_events_note_length', sql`length(${table.note}) <= ${textLimit}`),
+    index('meeting_action_events_record_idx').on(table.tenantId, table.actionId, table.at),
+    ...grtChildPolicies({ ...table, parentId: table.actionId }, 'meeting_action'),
+    // Written in the name of the caller's own company, by one of the three parties.
+    pgPolicy('meeting_action_events_party_inserter', {
+      as: 'restrictive',
+      for: 'insert',
+      to: 'pm_app',
+      withCheck: sql`${table.byOrgId} = ${currentPartyOrgId} and exists (select 1 from meeting_actions a where a.tenant_id = ${table.tenantId} and a.id = ${table.actionId} and ${currentPartyOrgId} = any(array[a.owner_org_id, a.assignee_org_id, a.check_org_id]))`,
+    }),
+  ],
 ).enableRLS();

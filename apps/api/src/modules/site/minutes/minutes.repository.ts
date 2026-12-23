@@ -98,7 +98,7 @@ export class MinutesRepository {
     return tx
       .select()
       .from(meetingMinuteAttendees)
-      .where(eq(meetingMinuteAttendees.recordId, minutesId))
+      .where(eq(meetingMinuteAttendees.minutesId, minutesId))
       .orderBy(asc(meetingMinuteAttendees.organisationId), asc(meetingMinuteAttendees.id));
   }
 

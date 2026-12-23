@@ -97,6 +97,26 @@ export class MinutesService {
     });
   }
 
+  private async numberActions(
+    tx: TenantTransaction,
+    projectId: string,
+    issuer: string,
+    series: SeriesRow,
+    count: number,
+  ): Promise<string[]> {
+    if (count === 0) return [];
+    const chairCode = await this.deps.shortCodes.issue(tx, { projectId, organisationId: issuer });
+    const numbers: string[] = [];
+    for (let at = 0; at < count; at += 1) {
+      const number = await this.deps.numbering.allocateNumber(tx, {
+        projectId,
+        series: actionPrefix(series),
+      });
+      numbers.push(actionRef(number.formatted, series, chairCode));
+    }
+    return numbers;
+  }
+
   /** Only the company that runs the series, while it may write, on a meeting it can see. */
   async assertMayChange(tx: TenantTransaction, target: MinutesTarget): Promise<Writable> {
     const { principal, projectId, meetingId } = target;
@@ -222,18 +242,8 @@ export class MinutesService {
     const audiences: MinutesCompanies = { issuer, invited, readers };
 
     // Numbers first: the numbering lock is taken before anything that audits.
-    const numbers: string[] = [];
-    if (items.some((item) => item.action !== null)) {
-      const chairCode = await this.deps.shortCodes.issue(tx, { projectId, organisationId: issuer });
-      for (const item of items) {
-        if (item.action === null) continue;
-        const number = await this.deps.numbering.allocateNumber(tx, {
-          projectId,
-          series: actionPrefix(series),
-        });
-        numbers.push(actionRef(number.formatted, series, chairCode));
-      }
-    }
+    const acting = items.filter((item) => item.action !== null).length;
+    const numbers = await this.numberActions(tx, projectId, issuer, series, acting);
 
     const keys = { tenantId: meeting.tenantId, projectId, ownerOrgId: issuer };
     const minutesId = randomUUID();
@@ -273,7 +283,7 @@ export class MinutesService {
       attendees.map((attendee) => ({
         ...keys,
         id: randomUUID(),
-        recordId: minutesId,
+        minutesId,
         organisationId: attendee.organisationId,
         personName: attendee.userId === null ? null : (names.get(attendee.userId) ?? null),
         attendance: attendee.attendance ?? 'absent',

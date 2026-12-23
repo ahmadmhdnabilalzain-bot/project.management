@@ -198,7 +198,7 @@ export const meetings = pgTable(
  * GRT satellite rows (agenda items, invitees, attendees): not records of their own, readable by whoever holds
  * a grant on the record they name, written by the chair organisation only.
  */
-export const satellitePolicies = (
+const satellitePolicies = (
   table: {
     readonly tenantId: AnyPgColumn;
     readonly projectId: AnyPgColumn;
