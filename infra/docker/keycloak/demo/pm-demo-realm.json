@@ -10,16 +10,12 @@
   "duplicateEmailsAllowed": false,
   "bruteForceProtected": true,
   "failureFactor": 5,
+  "loginTheme": "mubinflow-demo",
   "internationalizationEnabled": true,
-  "supportedLocales": [
-    "en",
-    "ar"
-  ],
+  "supportedLocales": ["en", "ar"],
   "defaultLocale": "en",
   "accessTokenLifespan": 300,
-  "attributes": {
-    "acr.loa.map": "{\"pm-password\":1,\"pm-mfa\":2}"
-  },
+  "attributes": { "acr.loa.map": "{\"pm-password\":1,\"pm-mfa\":2}" },
   "revokeRefreshToken": true,
   "refreshTokenMaxReuse": 0,
   "ssoSessionIdleTimeout": 1800,
@@ -30,10 +26,8 @@
         "name": "party-consultant",
         "description": "Demo party type: consultant (engineer or supervisor)"
       },
-      {
-        "name": "party-contractor",
-        "description": "Demo party type: main contractor"
-      }
+      { "name": "party-contractor", "description": "Demo party type: main contractor" },
+      { "name": "party-client", "description": "Demo party type: client" }
     ]
   },
   "clients": [
@@ -50,9 +44,7 @@
       "serviceAccountsEnabled": false,
       "rootUrl": "${DEMO_WEB_ORIGIN}",
       "baseUrl": "/",
-      "redirectUris": [
-        "${DEMO_WEB_ORIGIN}/api/auth/callback"
-      ],
+      "redirectUris": ["${DEMO_WEB_ORIGIN}/api/auth/callback"],
       "webOrigins": [],
       "attributes": {
         "pkce.code.challenge.method": "S256",
@@ -63,79 +55,55 @@
   ],
   "users": [
     {
-      "id": "70000000-0000-4000-8000-000000000001",
-      "username": "demo.consultant@example.com",
-      "enabled": true,
-      "emailVerified": true,
-      "firstName": "Mariam",
-      "lastName": "Saleh",
-      "email": "demo.consultant@example.com",
-      "realmRoles": [
-        "party-consultant"
-      ],
-      "credentials": [
-        {
-          "type": "password",
-          "value": "${DEMO_PASSWORD_CONSULTANT}",
-          "temporary": false
-        }
-      ]
-    },
-    {
       "id": "70000000-0000-4000-8000-000000000002",
-      "username": "demo.contractor@example.com",
+      "username": "anouk.farouk@alderfinch.example.com",
       "enabled": true,
       "emailVerified": true,
-      "firstName": "Sara",
-      "lastName": "Nasser",
-      "email": "demo.contractor@example.com",
-      "realmRoles": [
-        "party-contractor"
-      ],
+      "firstName": "Anouk",
+      "lastName": "Farouk",
+      "email": "anouk.farouk@alderfinch.example.com",
+      "realmRoles": ["party-consultant"],
       "credentials": [
-        {
-          "type": "password",
-          "value": "${DEMO_PASSWORD_CONTRACTOR}",
-          "temporary": false
-        }
+        { "type": "password", "value": "${DEMO_PASSWORD_CONSULTANT}", "temporary": false }
       ]
     },
     {
       "id": "70000000-0000-4000-8000-000000000003",
-      "username": "demo.manager@example.com",
+      "username": "dina.karlsson@ironbark.example.com",
       "enabled": true,
       "emailVerified": true,
-      "firstName": "Omar",
-      "lastName": "Haddad",
-      "email": "demo.manager@example.com",
-      "realmRoles": [
-        "party-contractor"
-      ],
+      "firstName": "Dina",
+      "lastName": "Karlsson",
+      "email": "dina.karlsson@ironbark.example.com",
+      "realmRoles": ["party-contractor"],
       "credentials": [
-        {
-          "type": "password",
-          "value": "${DEMO_PASSWORD_MANAGER}",
-          "temporary": false
-        }
+        { "type": "password", "value": "${DEMO_PASSWORD_CONTRACTOR}", "temporary": false }
+      ]
+    },
+    {
+      "id": "70000000-0000-4000-8000-000000000004",
+      "username": "faris.delacroix@ironbark.example.com",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Faris",
+      "lastName": "Delacroix",
+      "email": "faris.delacroix@ironbark.example.com",
+      "realmRoles": ["party-contractor"],
+      "credentials": [
+        { "type": "password", "value": "${DEMO_PASSWORD_MANAGER}", "temporary": false }
       ]
     },
     {
       "id": "70000000-0000-4000-8000-000000000005",
-      "username": "demo.mep@example.com",
+      "username": "nadia.voss@cedarplateau.example.com",
       "enabled": true,
       "emailVerified": true,
-      "firstName": "Lina",
-      "lastName": "Rahman",
-      "email": "demo.mep@example.com",
-      "realmRoles": [
-        "party-contractor"
-      ],
+      "firstName": "Nadia",
+      "lastName": "Voss",
+      "email": "nadia.voss@cedarplateau.example.com",
+      "realmRoles": ["party-client"],
       "credentials": [
-        {
-          "type": "password",
-          "value": "${DEMO_PASSWORD_MEP}",
-          "temporary": false
-        }
+        { "type": "password", "value": "${DEMO_PASSWORD_CLIENT}", "temporary": false }
       ]
     }
   ]

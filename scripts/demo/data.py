@@ -1,25 +1,33 @@
 #!/usr/bin/env python3
-"""Put the demo's drawings and submittals in, through the product's own API, as its people.
+"""Put the demo's drawings, submittals and meetings in, through the product's own API, as its people.
 
     python3 scripts/demo/data.py                 # against `scripts/story/run.py up --demo`
     DEMO_WEB_URL=https://... python3 scripts/demo/data.py
     python3 scripts/demo/data.py --sign-in       # only try one real sign-in (demo.py on)
+    python3 scripts/demo/data.py --plan          # only say what it would load
 
-Run it on a freshly seeded demo (infra/render/demo/seed.sql). It signs in as the demo people, so
-numbers, grants, the review chain, signatures and audit entries are those of real use; nothing is
-written to the database directly. A second run adds nothing: a record with the same title is left
-as it stands, and one that a failed run left half-way is taken on from there.
+What it loads is read, not written here: docs/design/demo-seed/03 says which drawings and
+submittals there are and where each one ends, and apps/api/demo-files/drawings/manifest.json says
+which sheet belongs to which. Add a record to the file and the next run adds it.
+
+Run it on a seeded demo (infra/render/demo/seed.sql). It signs in as the demo people, so numbers,
+grants, the review chain, signatures and audit entries are those of real use; nothing is written
+to the database directly. It can be stopped and started again: a record that is there is left
+alone, and one that was left half-way is taken on from there.
 
 Environment: DEMO_WEB_URL (default the laptop stack), DEMO_CA_FILE for a private certificate, and
-DEMO_PASSWORD_CONSULTANT, _CONTRACTOR, _MANAGER, _MEP (on the laptop stack all four
-are read from .story/env). Passwords are never printed. Standard library only.
+DEMO_PASSWORD_CONSULTANT, _CONTRACTOR, _MANAGER (on the laptop stack all three are read from
+.story/env); DEMO_ACCESS_KEY, the key of the private link, when the
+demo has one. Neither is ever printed. Standard library only.
 """
 
 from __future__ import annotations
 
+import datetime
 import hashlib
 import html
 import http.cookiejar
+import importlib.util
 import json
 import os
 import re
@@ -33,54 +41,54 @@ import uuid
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+SEED_FILE = ROOT / "docs" / "design" / "demo-seed" / "03-documents-submittals-rfis.yaml"
 SHEETS = ROOT / "apps" / "api" / "demo-files" / "drawings"
 LOCAL_WEB = "https://127.0.0.1:10443"
 PROJECT_NAME = "Larkspur Heights Tower"
 # The review copy of an upload is made by the worker; submitting waits for it.
 COPY_SECONDS = 180
+# How often one request is repeated when the server says "later" or does not answer.
+TRIES = 6
 
 PEOPLE = {
-    "consultant": "demo.consultant@example.com",
-    "contractor": "demo.contractor@example.com",
-    "manager": "demo.manager@example.com",
-    "mep": "demo.mep@example.com",
+    "consultant": "anouk.farouk@alderfinch.example.com",
+    "contractor": "dina.karlsson@ironbark.example.com",
+    "manager": "faris.delacroix@ironbark.example.com",
 }
 
-
-def organisation(number: int) -> str:
-    """The fixed ids of infra/render/demo/seed.sql."""
-    return f"30000000-0000-4000-8000-{number:012d}"
-
-
-IRONBARK, ALDER = organisation(1), organisation(2)
-MEADOWLARK, AMBERFIELD, QUILLON = organisation(7), organisation(8), organisation(9)
-STRUCTURE_PACKAGE = "40000000-0000-4000-8000-000000000003"
-CEILING_PACKAGE = "40000000-0000-4000-8000-000000000007"
-TOILET_PACKAGE = "40000000-0000-4000-8000-000000000009"
-
-# The lead consultant enters the structural sheets too: a design sub-consultant may not publish.
-# (sheet files oldest first, who enters it, title, Arabic, discipline, type, published)
-DRAWINGS = (
-    (["ARC-GA-101-C"], "consultant", "General arrangement, typical floor L2 to L9",
-     "المسقط العام للدور المتكرر من L2 إلى L9", "ARC", "ifc", True),
-    (["ARC-RCP-210-C", "ARC-RCP-210-D"], "consultant", "Reflected ceiling plan L7 to L9",
-     "مسقط السقف المعكوس من L7 إلى L9", "ARC", "ifc", True),
-    (["ARC-LH-401-B"], "consultant", "Facade unit types and fixings",
-     "أنواع وحدات الواجهة وتثبيتها", "ARC", "detailed_design", True),
-    (["STR-SL-301-B"], "consultant", "Podium slab reinforcement",
-     "تسليح بلاطة منصة المواقف", "STR", "ifc", True),
-    (["STR-RF-501-A"], "consultant", "Roof level framing", "الهيكل الإنشائي للسطح", "STR", "ifc",
-     True),
-    (["MEP-HV-220-A"], "mep", "HVAC ceiling void coordination, L7",
-     "تنسيق فراغ السقف لأعمال التكييف، L7", "MEP", "shop_drawing", False),
-    (["ELV-CC-301-B"], "contractor", "CCTV layout, L7 to L9 (shop drawing)",
-     "مخطط كاميرات المراقبة من L7 إلى L9", "ELV", "shop_drawing", False),
-    (["ARC-SD-501-A"], "contractor", "Level 5 toilet core, shop drawing",
-     "دورات مياه الطابق الخامس، مخطط تنفيذي", "ARC", "shop_drawing", False),
+# Company references of the seed files, in the order of their ids in infra/render/demo/seed.sql.
+COMPANIES = (
+    "gc-ironbark", "lead-alder-finch", "dev-cedar-plateau", "struct-ridgeline", "mep-palmcool",
+    "nsc-sentinel-vision", "dom-meadowlark-ceilings", "dom-amberfield-boards", "dom-quillon-hvac",
+    "pmc-northgate", "qs-brasswell", "sup-keystone", "mepc-cobalt-grove", "dom-emberline-fire",
+    "dom-bluewren-plumbing", "nsc-skyhollow-lifts", "dom-glasswing-facade", "dom-tidemark-wp",
+    "sup-tidewater-electrical", "sup-sandridge-steel", "sup-coral-boards", "lab-terra-check",
 )  # fmt: skip
 
-# Where each submittal ends: draft, check (the contractor's), review (the consultant's), or the
-# consultant's answer. The answered ones are signed.
+
+def organisation(reference: str) -> str:
+    return f"30000000-0000-4000-8000-{COMPANIES.index(reference) + 1:012d}"
+
+
+IRONBARK, ALDER = organisation("gc-ironbark"), organisation("lead-alder-finch")
+
+
+def package(number: int) -> str:
+    """A work package of infra/render/demo/seed.sql."""
+    return f"40000000-0000-4000-8000-{number:012d}"
+
+
+PACKAGES = {"STR": package(3), "FAC": package(4), "MEP": package(6), "CEI": package(7),
+            "ELV": package(8), "FIN": package(9)}  # fmt: skip
+
+# Where a submittal of the seed file ends here: draft, check (with the contractor's checker),
+# returned (by the checker), review (with the consultant), or the consultant's answer, signed.
+ENDS = {
+    "draft": "draft", "submitted": "check", "contractor_check": "check",
+    "returned_incomplete": "returned", "in_review": "review",
+    "review_a": "A", "developer_approval": "A", "closed_approved": "A",
+    "review_b": "B", "b_acknowledged": "B", "review_c": "C", "review_d": "D",
+}  # fmt: skip
 ANSWERS = {
     "A": "approved",
     "B": "approved_with_comments",
@@ -93,37 +101,125 @@ INTENTS = {
     "revise_and_resubmit": "reject_record",
     "rejected": "reject_record",
 }
+# The answer's words when the record carries none of its own (`comment`).
+COMMENTS = {
+    "returned": "The compliance statement is not signed. Complete it and send it again.",
+    "B": "Approved as noted. Confirm the fixing details on site before installation and record "
+    "them on the next shop drawing.",
+    "C": "Revise and resubmit. The submission does not match the specification and the "
+    "coordinated drawings.",
+    "D": "Rejected. The proposal is not equal to what is specified.",
+}
 
-# (title, Arabic, discipline, ends, extra fields, sheet of a shop drawing, comment)
-SUBMITTALS = (
-    ("Curtain wall gaskets and sealants", "حشوات ومواد إحكام الحوائط الستائرية", "ARC", "draft",
-     {}, None, None),
-    ("Fire-rated cable trays", "حوامل كابلات مقاومة للحريق", "MEP", "check",
-     {"subcontractorOrganisationId": AMBERFIELD}, None, None),
-    ("Ceiling grid layout, L5 and L6", "توزيع شبكة الأسقف المستعارة، L5 و L6", "ARC", "check",
-     {"subcontractorOrganisationId": MEADOWLARK, "wbsNodeId": CEILING_PACKAGE}, "ARC-SD-502-A",
-     None),
-    ("Chilled water pipe insulation", "عزل أنابيب المياه المبردة", "MEP", "review",
-     {"subcontractorOrganisationId": QUILLON}, None, None),
-    ("Acoustic ceiling tiles", "بلاطات أسقف عازلة للصوت", "ARC", "review",
-     {"subcontractorOrganisationId": MEADOWLARK}, None, None),
-    ("Level 5 toilet core, shop drawing", "دورات مياه الطابق الخامس، مخطط تنفيذي", "ARC", "review",
-     {"wbsNodeId": TOILET_PACKAGE}, "ARC-SD-501-A", None),
-    ("Apartment door hardware", "إكسسوارات أبواب الشقق", "ARC", "A", {}, None, None),
-    ("Reinforcement steel, grade and origin", "حديد التسليح: الرتبة وبلد المنشأ", "STR", "A", {},
-     None, None),
-    ("Apartment door frames, steel", "حلوق أبواب الشقق الفولاذية", "ARC", "A", {}, None, None),
-    ("Chilled water pipe DN100", "أنابيب المياه المبردة DN100", "MEP", "A", {}, None, None),
-    ("CCTV cameras and network video recorder", "كاميرات المراقبة وجهاز التسجيل الشبكي", "MEP",
-     "B", {}, None,
-     "Confirm the camera mounting height against ARC-RCP-210 revision D, and send the ceiling "
-     "void clearance and power supply details for the L7 to L9 corridors."),
-    ("Roof plant plinth and parapet reinforcement", "تسليح قواعد معدات السطح والدروة", "STR", "C",
-     {"wbsNodeId": STRUCTURE_PACKAGE}, "STR-SD-101-C",
-     "Lap lengths do not match the structural notes."),
-    ("Alternative waterproofing membrane", "غشاء عزل مائي بديل", "ARC", "D", {}, None,
-     "The alternative is not equal to the specified membrane."),
-)  # fmt: skip
+# Arabic titles of records that carry none of their own (`title_ar`).
+ARABIC = {
+    "General arrangement, typical floor L2 to L9": "المسقط العام للدور المتكرر من L2 إلى L9",
+    "Reflected ceiling plan L7 to L9": "مسقط السقف المعكوس من L7 إلى L9",
+    "Podium slab reinforcement": "تسليح بلاطة منصة المواقف",
+    "Roof level framing": "الهيكل الإنشائي للسطح",
+    "Facade unit types and fixings": "أنواع وحدات الواجهة وتثبيتها",
+    "Facade unit hoisting method statement": "طريقة رفع وحدات الواجهة",
+    "Fire-rated cable trays": "حوامل كابلات مقاومة للحريق",
+    "Ceiling grid layout, L5 and L6": "توزيع شبكة الأسقف المستعارة، L5 و L6",
+}
+
+
+def seed_reader():
+    """The YAML reader of the seed check: the files stay readable without a library."""
+    sys.path.insert(0, str(ROOT / "scripts"))
+    spec = importlib.util.spec_from_file_location(
+        "check_demo_seed", ROOT / "scripts" / "check_demo_seed.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def discipline_of(title: str, sheet: str | None, company: str | None) -> str:
+    if sheet:
+        return sheet.split("-", 1)[0]
+    if re.search(r"reinforcement|structural|concrete|piling|post-tension", title, re.I):
+        return "STR"
+    if (company or "").startswith("mep-") or re.search(
+        r"cable|camera|pipe|duct|pump|sprinkler|switchgear|panel board|lift|chiller|light",
+        title,
+        re.I,
+    ):
+        return "MEP"
+    return "ARC"
+
+
+def package_of(title: str, discipline: str) -> str:
+    for word, key in (("ceiling|partition", "CEI"), ("facade|curtain|glaz", "FAC")):
+        if re.search(word, title, re.I):
+            return PACKAGES[key]
+    return PACKAGES.get(discipline, PACKAGES["FIN"])
+
+
+def plan(seed: dict, manifest: list[dict]) -> tuple[list[dict], list[dict], list[str]]:
+    """What to load: drawings (revisions oldest first), submittals, and what cannot be loaded."""
+    skipped: list[str] = []
+    sheet_of = {(m["number"], m["revision"]): m["file"].removesuffix(".pdf") for m in manifest}
+    by_number: dict[str, list[dict]] = {}
+    for document in seed["documents"]:
+        if document["kind"] == "drawing":
+            by_number.setdefault(document["number"], []).append(document)
+        else:
+            skipped.append(f"{document['number']}: a {document['kind']}; the register takes drawings")
+    drawings = []
+    for number, revisions in by_number.items():
+        revisions.sort(key=lambda d: d["revision"])
+        sheets = [sheet_of[(number, d["revision"])] for d in revisions
+                  if (number, d["revision"]) in sheet_of]  # fmt: skip
+        if not sheets:
+            skipped.append(f"{number}: no sheet in the manifest")
+            continue
+        newest = revisions[-1]
+        # The contractor's side shares its drawings; only an approval publishes a shop drawing.
+        mine = not newest["owner_company"].startswith(("gc-", "mep-", "nsc-", "dom-", "sup-tide"))
+        publish = mine and newest["status"] in ("published", "archived")
+        drawings.append({
+            "number": number, "sheets": sheets, "title": newest["title"],
+            "title_ar": newest.get("title_ar") or ARABIC.get(newest["title"]),
+            "who": "consultant" if mine else "contractor",
+            "discipline": number.split("-", 1)[0], "publish": publish,
+            "type": "shop_drawing" if not mine else "ifc" if publish else "detailed_design",
+        })  # fmt: skip
+
+    submittals = []
+    for entry in seed["submittals"]:
+        kind = {"MAS": "mas", "shop_drawing": "shop_drawing"}.get(entry["kind"])
+        if kind is None:
+            skipped.append(f"{entry['number']}: a {entry['kind']}; the product takes materials "
+                           "and shop drawings")  # fmt: skip
+            continue
+        if entry["status"] not in ENDS:
+            skipped.append(f"{entry['number']}: unknown status {entry['status']}")
+            continue
+        sheet = next(
+            (m["file"].removesuffix(".pdf") for m in manifest if m["submittal"] == entry["id"]), None
+        )
+        subcontractor = entry.get("subcontractor_company")
+        discipline = entry.get("discipline_code") or discipline_of(
+            entry["title"], sheet, entry.get("contractor_company")
+        )
+        ends = ENDS[entry["status"]]
+        submittals.append({
+            "number": entry["number"], "title": entry["title"], "kind": kind, "ends": ends,
+            "title_ar": entry.get("title_ar") or ARABIC.get(entry["title"]),
+            "discipline": discipline, "sheet": sheet,
+            "subcontractor": organisation(subcontractor) if subcontractor in COMPANIES else None,
+            "comment": entry.get("comment") or COMMENTS.get(ends),
+        })  # fmt: skip
+    return drawings, submittals, skipped
+
+
+def read_plan() -> tuple[list[dict], list[dict], list[str]]:
+    reader = seed_reader()
+    seed = reader.parse_yaml(SEED_FILE.read_text(encoding="utf-8"), SEED_FILE.name)
+    manifest = json.loads((SHEETS / "manifest.json").read_text(encoding="utf-8"))
+    return plan(seed, manifest)
 
 
 class DataError(Exception):
@@ -178,6 +274,12 @@ class Person:
     def sign_in(self) -> None:
         """A fresh session: the web's sign-in route, then the identity provider's own form."""
         self.opener = self._opener()
+        key = os.environ.get("DEMO_ACCESS_KEY", "").strip()
+        if key:
+            # The hosted demo is behind a private link: it leaves a cookie on both hosts.
+            link = f"{self.web}/?{urllib.parse.urlencode({'key': key})}"
+            with self.opener.open(link, timeout=60) as page:
+                page.read()
         with self.opener.open(f"{self.web}/api/auth/login", timeout=60) as page:
             text = page.read().decode()
         form = re.search(r'<form[^>]+id="kc-form-login"[^>]+action="([^"]+)"', text) or re.search(
@@ -203,20 +305,36 @@ class Person:
             data = json.dumps(body).encode()
             headers["Content-Type"] = "application/json"
         if method == "POST":
+            # One key for every repeat: the server answers a request it already did.
             headers["Idempotency-Key"] = f'"{uuid.uuid4()}"'
         if version is not None:
             headers["If-Match"] = f'"{version}"'
-        call = urllib.request.Request(self.web + path, data=data, headers=headers, method=method)
-        try:
-            with self.opener.open(call, timeout=120) as answer:
-                text = answer.read()
-                return answer.status, json.loads(text) if text else None
-        except urllib.error.HTTPError as error:
-            text = error.read()
+        signed_in_again = False
+        for attempt in range(1, TRIES + 1):
+            call = urllib.request.Request(self.web + path, data=data, headers=headers, method=method)
             try:
-                return error.code, json.loads(text)
-            except ValueError:
-                return error.code, {"detail": text[:200].decode(errors="replace")}
+                with self.opener.open(call, timeout=120) as answer:
+                    text = answer.read()
+                    return answer.status, json.loads(text) if text else None
+            except urllib.error.HTTPError as error:
+                text = error.read()
+                if attempt < TRIES and error.code in (429, 502, 503, 504):
+                    wait = error.headers.get("Retry-After", "")
+                    time.sleep(min(int(wait), 120) if wait.isdigit() else 5 * attempt)
+                    continue
+                if error.code == 401 and not signed_in_again and self.signed_in_at:
+                    signed_in_again = True
+                    self.sign_in()
+                    continue
+                try:
+                    return error.code, json.loads(text)
+                except ValueError:
+                    return error.code, {"detail": text[:200].decode(errors="replace")}
+            except (urllib.error.URLError, TimeoutError, ConnectionError):
+                if attempt == TRIES:
+                    raise
+                time.sleep(5 * attempt)
+        raise DataError(f"{method} {path}: no answer")
 
     def call(self, method: str, path: str, body: object = None, version: int | None = None):
         status, answer = self.request(method, path, body, version)
@@ -236,7 +354,7 @@ class Person:
         while True:
             query = "?limit=50" + (f"&cursor={urllib.parse.quote(cursor)}" if cursor else "")
             page = self.get(self.api(path) + query)
-            items += page["data"]
+            items += page["data"] if "data" in page else page["items"]
             cursor = page.get("nextCursor") or (page.get("page") or {}).get("nextCursor")
             if not cursor:
                 return items
@@ -270,17 +388,22 @@ def when_copied(action, what: str):
         time.sleep(3)
 
 
-def add_drawing(people: dict[str, Person], row: tuple) -> None:
-    sheets, who, title, title_ar, discipline, drawing_type, publish = row
-    person = people[who]
-    drawings = [d for d in person.pages("/drawings") if d["titleEn"] == title]
-    drawing = drawings[0] if drawings else person.call("POST", person.api("/drawings"), {
-        "titleEn": title, "titleAr": title_ar, "disciplineCode": discipline,
-        "drawingType": drawing_type,
+def nth(records: list[dict], title: str, index: int) -> dict | None:
+    """The index-th record of this title, oldest first: two records may share a title."""
+    same = sorted((r for r in records if r["titleEn"] == title), key=lambda r: r["createdAt"])
+    return same[index] if index < len(same) else None
+
+
+def add_drawing(people: dict[str, Person], row: dict, found: dict | None) -> None:
+    person = people[row["who"]]
+    drawing = found or person.call("POST", person.api("/drawings"), {
+        "titleEn": row["title"], "disciplineCode": row["discipline"], "drawingType": row["type"],
+        **({"titleAr": row["title_ar"]} if row["title_ar"] else {}),
     })  # fmt: skip
     base = person.api(f"/drawings/{drawing['id']}")
-    recipient = IRONBARK if who == "consultant" else ALDER
-    for index, sheet in enumerate(sheets):
+    recipient = IRONBARK if row["who"] == "consultant" else ALDER
+    publish = row["publish"]
+    for index, sheet in enumerate(row["sheets"]):
         revisions = sorted(person.get(base)["revisions"], key=lambda r: r["seq"])
         if index < len(revisions):
             revision = revisions[index]
@@ -304,7 +427,6 @@ def add_drawing(people: dict[str, Person], row: tuple) -> None:
                                        current(person, base, revision["id"])),
                 f"publish {sheet}",
             )  # fmt: skip
-    print(f"drawing    {sheets[-1]}")
 
 
 def revision_of(person: Person, drawing: str, revision_id: str) -> dict:
@@ -319,35 +441,39 @@ def container_of(person: Person, drawing: str, revision_id: str) -> str:
     return revision_of(person, drawing, revision_id)["container"]
 
 
-def add_submittal(people: dict[str, Person], row: tuple) -> None:
-    title, title_ar, discipline, ends, extra, sheet, comment = row
+def add_submittal(people: dict[str, Person], row: dict, found: dict | None) -> None:
     contractor = people["contractor"]
-    found = [s for s in contractor.pages("/submittals") if s["titleEn"] == title]
-    if not found:
-        fields = {"titleEn": title, "titleAr": title_ar, "disciplineCode": discipline, **extra}
-        if sheet is None:
-            fields |= {"kind": "mas", "specSection": "See project specification",
-                       "countryOfOrigin": "AE"}  # fmt: skip
+    ends, sheet, title = row["ends"], row["sheet"], row["title"]
+    if found is None:
+        fields = {"titleEn": title, "disciplineCode": row["discipline"], "kind": row["kind"]}
+        if row["title_ar"]:
+            fields["titleAr"] = row["title_ar"]
+        if row["subcontractor"]:
+            fields["subcontractorOrganisationId"] = row["subcontractor"]
+        if row["kind"] == "shop_drawing":
+            fields["wbsNodeId"] = package_of(title, row["discipline"])
+            fields["drawingRef"] = sheet.rsplit("-", 1)[0] if sheet else row["number"]
         else:
-            fields |= {"kind": "shop_drawing", "drawingRef": sheet.rsplit("-", 1)[0]}
-        found = [contractor.call("POST", contractor.api("/submittals"), fields)]
-    base = contractor.api(f"/submittals/{found[0]['id']}")
+            fields |= {"specSection": "See project specification", "countryOfOrigin": "AE"}
+        found = contractor.call("POST", contractor.api("/submittals"), fields)
+    base = contractor.api(f"/submittals/{found['id']}")
     record = contractor.get(base)
-    if record["state"] == "draft":
+    # A record the checker sent back is not sent again: that is where the seed file leaves it.
+    if record["state"] == "draft" and not (ends == "returned" and record["revisionNo"] > 0):
         have = {f["role"] for f in record["files"]}
-        roles = ["primary"] if sheet else ["datasheet", "compliance_statement"]
+        roles = ["primary"] if row["kind"] == "shop_drawing" else ["datasheet", "compliance_statement"]
         for role in roles[:1] if ends == "draft" else roles:
             if role in have:
                 continue
             record = contractor.get(base)
-            revision = record["revisions"][-1]["id"] if "revisionId" not in record else record["revisionId"]
-            if sheet:
+            revision = record.get("revisionId") or record["revisions"][-1]["id"]
+            if role == "primary" and sheet:
                 name, content = f"{sheet}.pdf", (SHEETS / f"{sheet}.pdf").read_bytes()
             else:
                 name = f"{role.replace('_', '-')}.pdf"
                 content = simple_pdf([
                     title, "", role.replace("_", " ").title(), "",
-                    "Larkspur Heights Tower", "Demonstration document: every name is invented.",
+                    PROJECT_NAME, "Demonstration document: every name is invented.",
                 ])  # fmt: skip
             attachment = contractor.upload("submittal_revision", revision, name, content)
             when_copied(
@@ -361,11 +487,14 @@ def add_submittal(people: dict[str, Person], row: tuple) -> None:
                                            contractor.get(base)["rowVersion"]),
                 f"submit {title}",
             )  # fmt: skip
-    if ends not in ("draft", "check"):
-        decide(people["manager"], found[0]["id"], "approved", None)
+    if ends == "returned":
+        decide(people["manager"], found["id"], "revise_and_resubmit", row["comment"])
+    elif ends not in ("draft", "check"):
+        decide(people["manager"], found["id"], "approved", None)
     if ends in ANSWERS:
-        decide(people["consultant"], found[0]["id"], ANSWERS[ends], comment, sign=True)
-    print(f"submittal  {ends:6} {title}")
+        outcome = ANSWERS[ends]
+        comment = None if ends == "A" else row["comment"]
+        decide(people["consultant"], found["id"], outcome, comment, sign=True)
 
 
 def decide(person: Person, submittal: str, outcome: str, comment: str | None, sign: bool = False) -> None:
@@ -403,6 +532,80 @@ def decide(person: Person, submittal: str, outcome: str, comment: str | None, si
                 step["rowVersion"])  # fmt: skip
 
 
+# (code, type, title, Arabic, days from today of the first one, time, minutes, rule, place,
+# companies invited)
+MEETINGS = (
+    ("PRG", "weekly_progress", "Weekly progress meeting", "اجتماع سير العمل الأسبوعي", -20,
+     "10:00", 90, "FREQ=WEEKLY", "Site meeting room 1",
+     ("gc-ironbark", "lead-alder-finch", "dev-cedar-plateau", "mep-palmcool")),
+    ("TEC", "technical_coordination", "Design and services coordination",
+     "تنسيق التصميم والخدمات", -12, "14:00", 60, "FREQ=WEEKLY;INTERVAL=2", "Consultant site office",
+     ("gc-ironbark", "lead-alder-finch", "mep-palmcool", "mepc-cobalt-grove")),
+    ("HSE", "hse", "Health and safety committee", "لجنة الصحة والسلامة", -9, "08:00", 45,
+     "FREQ=MONTHLY", "Site meeting room 2", ("gc-ironbark", "lead-alder-finch", "mep-palmcool")),
+    ("CLT", "client_developer", "Client progress review", "مراجعة سير العمل مع المالك", 3, "11:00",
+     60, "FREQ=MONTHLY", "Developer head office",
+     ("dev-cedar-plateau", "lead-alder-finch", "gc-ironbark")),
+)  # fmt: skip
+
+
+def add_meeting(people: dict[str, Person], row: tuple, held: set[str]) -> bool:
+    code, kind, title, title_ar, first, at, minutes, rule, venue, invited = row
+    if title in held:
+        return False
+    person = people["consultant"]
+    day = datetime.date.today() + datetime.timedelta(days=first)
+    person.call("POST", person.api("/meeting-series"), {
+        "code": code, "type": kind, "titleEn": title, "titleAr": title_ar, "recurrenceRrule": rule,
+        "firstDate": day.isoformat(), "time": at, "durationMin": minutes, "venueText": venue,
+        "invitees": [{"organisationId": organisation(ref)} for ref in invited],
+    })  # fmt: skip
+    return True
+
+
+def load(people: dict[str, Person], drawings: list[dict], submittals: list[dict]) -> list[str]:
+    """Loads what is not there, one line for each record. Returns what failed."""
+    failed: list[str] = []
+    total = len(drawings) + len(submittals) + len(MEETINGS)
+    started = time.monotonic()
+    done = 0
+
+    def step(label: str, action) -> None:
+        nonlocal done
+        done += 1
+        try:
+            action()
+        except (DataError, urllib.error.URLError, TimeoutError, ConnectionError, KeyError) as error:
+            failed.append(f"{label}: {error}")
+            label = f"FAILED  {label}"
+        spent = time.monotonic() - started
+        left = spent / done * (total - done)
+        print(f"[{done:3}/{total}] {spent:5.0f} s, about {left:4.0f} s left  {label}", flush=True)
+
+    registers = {who: people[who].pages("/drawings") for who in ("consultant", "contractor")}
+    seen: dict[tuple[str, str], int] = {}
+    for row in drawings:
+        key = (row["who"], row["title"])
+        seen[key] = seen.get(key, -1) + 1
+        found = nth(registers[row["who"]], row["title"], seen[key])
+        step(f"drawing    {row['number']}", lambda: add_drawing(people, row, found))
+
+    records = people["contractor"].pages("/submittals")
+    titles: dict[str, int] = {}
+    for row in submittals:
+        titles[row["title"]] = titles.get(row["title"], -1) + 1
+        found = nth(records, row["title"], titles[row["title"]])
+        step(f"submittal  {row['ends']:8} {row['title']}",
+             lambda: add_submittal(people, row, found))  # fmt: skip
+
+    consultant = people["consultant"]
+    held = {m.get("titleEn") or (m.get("series") or {}).get("titleEn")
+            for m in consultant.pages("/meetings")}  # fmt: skip
+    for row in MEETINGS:
+        step(f"meetings   {row[2]}", lambda: add_meeting(people, row, held))
+    return failed
+
+
 def settings(who_is_needed=tuple(PEOPLE)) -> tuple[str, dict[str, str], ssl.SSLContext]:
     web = os.environ.get("DEMO_WEB_URL", LOCAL_WEB).rstrip("/")
     ca = os.environ.get("DEMO_CA_FILE")
@@ -433,16 +636,25 @@ def main(argv: list[str]) -> int:
         if argv == ["--sign-in"]:
             try_sign_in()
             return 0
+        drawings, submittals, skipped = read_plan()
+        print(f"{len(drawings)} drawings, {len(submittals)} submittals and {len(MEETINGS)} "
+              "meeting series.")  # fmt: skip
+        for line in skipped:
+            print(f"not loaded  {line}")
+        if argv == ["--plan"]:
+            return 0
         web, passwords, context = settings()
         people = {who: Person(web, login, passwords[who], context) for who, login in PEOPLE.items()}
         for person in people.values():
             person.sign_in()
-        for row in DRAWINGS:
-            add_drawing(people, row)
-        for row in SUBMITTALS:
-            add_submittal(people, row)
+        failed = load(people, drawings, submittals)
     except (DataError, urllib.error.URLError) as error:
         print(f"demo data: {error}", file=sys.stderr)
+        return 1
+    for line in failed:
+        print(f"demo data: {line}", file=sys.stderr)
+    if failed:
+        print(f"{len(failed)} records failed. Run it again to finish them.", file=sys.stderr)
         return 1
     print("Done.")
     return 0

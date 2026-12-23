@@ -16,30 +16,56 @@ SEED = (ROOT / "infra" / "render" / "demo" / "seed.sql").read_text(encoding="utf
 
 
 class DemoDataTest(unittest.TestCase):
-    def test_every_person_of_the_program_is_in_the_realm(self) -> None:
+    def test_every_person_is_in_the_realm_and_seeded(self) -> None:
         realm = json.loads(
             (ROOT / "infra/docker/keycloak/demo/pm-demo-realm.json").read_text(encoding="utf-8")
         )
         users = {user["username"]: user["id"] for user in realm["users"]}
-        self.assertEqual(set(users), set(data.PEOPLE.values()))
+        self.assertLessEqual(set(data.PEOPLE.values()), set(users))
         for login, subject in users.items():
             with self.subTest(login=login):
                 self.assertIn(f"'{subject}'", SEED)
 
-    def test_every_id_it_names_is_seeded(self) -> None:
-        for name in ("IRONBARK", "ALDER", "MEADOWLARK", "AMBERFIELD", "QUILLON",
-                     "STRUCTURE_PACKAGE", "CEILING_PACKAGE", "TOILET_PACKAGE"):  # fmt: skip
-            with self.subTest(name=name):
-                self.assertIn(f"'{getattr(data, name)}'", SEED)
+    def test_every_company_and_package_it_names_is_seeded(self) -> None:
+        for reference in data.COMPANIES:
+            with self.subTest(company=reference):
+                self.assertIn(f"'{data.organisation(reference)}'", SEED)
+        for code, node in data.PACKAGES.items():
+            with self.subTest(package=code):
+                self.assertIn(f"'{node}'", SEED)
         self.assertIn(f"'{data.PROJECT_NAME}'", SEED)
 
-    def test_every_sheet_it_uploads_is_in_the_repository(self) -> None:
-        sheets = [sheet for row in data.DRAWINGS for sheet in row[0]]
-        sheets += [row[5] for row in data.SUBMITTALS if row[5] is not None]
-        sheets.append("ARC-SD-501-B")  # the presenter's file
-        for sheet in sheets:
-            with self.subTest(sheet=sheet):
-                self.assertTrue((data.SHEETS / f"{sheet}.pdf").is_file())
+    def test_the_plan_is_what_the_seed_file_and_the_sheets_hold(self) -> None:
+        drawings, submittals, skipped = data.read_plan()
+        seed = data.seed_reader().parse_yaml(data.SEED_FILE.read_text(encoding="utf-8"))
+        self.assertEqual(
+            len(submittals) + sum(line.startswith("SUB-") for line in skipped),
+            len(seed["submittals"]),
+        )
+        for row in drawings:
+            for sheet in row["sheets"]:
+                self.assertTrue((data.SHEETS / f"{sheet}.pdf").is_file(), sheet)
+        for row in submittals:
+            with self.subTest(number=row["number"]):
+                self.assertIn(row["ends"], {"draft", "check", "returned", "review", *data.ANSWERS})
+                if row["ends"] in ("returned", "B", "C", "D"):
+                    self.assertTrue(row["comment"])
+                if row["sheet"]:
+                    self.assertTrue((data.SHEETS / f"{row['sheet']}.pdf").is_file())
+
+    def test_a_second_record_of_the_same_title_is_not_taken_for_the_first(self) -> None:
+        records = [
+            {"titleEn": "A", "createdAt": "2"},
+            {"titleEn": "A", "createdAt": "1"},
+        ]
+        self.assertEqual(data.nth(records, "A", 0)["createdAt"], "1")
+        self.assertEqual(data.nth(records, "A", 1)["createdAt"], "2")
+        self.assertIsNone(data.nth(records, "A", 2))
+
+    def test_meetings_invite_companies_of_the_project(self) -> None:
+        for row in data.MEETINGS:
+            for reference in row[9]:
+                self.assertIn(reference, data.COMPANIES)
 
     def test_the_text_document_it_makes_is_a_pdf_with_a_true_index(self) -> None:
         made = data.simple_pdf(["A (test) line", "سطر"])

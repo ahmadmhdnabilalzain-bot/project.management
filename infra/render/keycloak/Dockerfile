@@ -43,6 +43,9 @@ COPY --from=builder /opt/keycloak/ /opt/keycloak/
 # An existing realm is never overwritten, so changing the file later needs a new
 # database or a manual change in the admin console.
 COPY --chown=1000:0 infra/docker/keycloak/demo/pm-demo-realm.json /opt/keycloak/data/import/pm-demo-realm.json
+# The demo's login page: a card per person. It puts passwords into the page, so it exists in this
+# demo image only and the whole demo sits behind the private link (infra/render/demo/gate).
+COPY --chown=1000:0 infra/render/demo/theme/ /opt/keycloak/themes/
 
 ENV KC_DB=postgres \
     KC_HEALTH_ENABLED=true \

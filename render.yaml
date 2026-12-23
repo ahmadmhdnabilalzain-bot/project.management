@@ -395,7 +395,7 @@ projects:
             - key: DEMO_PASSWORD_MANAGER
               generateValue: true
             # Data only: the drawing of the MEP contractor is entered in its own name.
-            - key: DEMO_PASSWORD_MEP
+            - key: DEMO_PASSWORD_CLIENT
               generateValue: true
 
         # ------------------------------------------------------------------- File store

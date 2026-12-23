@@ -11,7 +11,7 @@ services:
       DEMO_PASSWORD_CONSULTANT: ${STORY_USER_PASSWORD:?}
       DEMO_PASSWORD_CONTRACTOR: ${STORY_USER_PASSWORD:?}
       DEMO_PASSWORD_MANAGER: ${STORY_USER_PASSWORD:?}
-      DEMO_PASSWORD_MEP: ${STORY_USER_PASSWORD:?}
+      DEMO_PASSWORD_CLIENT: ${STORY_USER_PASSWORD:?}
     volumes: !override
       - ../docker/keycloak/demo:/opt/keycloak/data/import:ro
 

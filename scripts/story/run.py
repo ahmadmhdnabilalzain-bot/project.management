@@ -177,7 +177,7 @@ def up() -> None:
     compose("up", "-d", "api", "relay", "worker", "web", "tls")
     wait_until_ready()
     print(f"The story stack is up at {WEB} after {time.monotonic() - started:.0f} s.")
-    who = "demo.contractor, demo.manager or demo.consultant" if SEED else (
+    who = "dina.karlsson@ironbark, faris.delacroix@ironbark or anouk.farouk@alderfinch (.example.com)" if SEED else (
         "story.controller, story.manager or story.engineer"
     )
     print(f"Sign in as {who}; the password is")
