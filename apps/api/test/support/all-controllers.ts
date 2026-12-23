@@ -1,25 +1,40 @@
 /** Every controller that can serve a request, for the rules that must hold for all routes. */
 import type { Type } from '@nestjs/common';
-import { AccountController } from '../../src/modules/auth-session/account.controller.js';
-import { AuthController } from '../../src/modules/auth-session/auth.controller.js';
-import { BackchannelLogoutController } from '../../src/modules/auth-session/backchannel-logout.controller.js';
-import { InvitationController } from '../../src/modules/auth-session/invitation.controller.js';
-import { MODULES, REGISTRY } from '../../src/modules/registry.js';
+import { ModulesContainer, NestFactory } from '@nestjs/core';
+import { AppModule } from '../../src/app.module.js';
+import { loadConfig } from '../../src/config/load-config.js';
+import { REGISTRY } from '../../src/modules/registry.js';
+import { authTestEnvironment } from '../../src/config/auth-test-environment.js';
+import { TEST_INSTALLATION } from './installation-identity.js';
 
-/** A dynamic module lists its controllers in `register()`, not in metadata, so they are named here. */
-const DYNAMIC_CONTROLLERS: readonly Type<unknown>[] = [
-  AccountController,
-  AuthController,
-  InvitationController,
-  BackchannelLogoutController,
-];
+/**
+ * The application as an installation with sign-in and every module boots it. Preview mode scans the
+ * whole module graph without creating a provider, so nothing here needs a database or a network.
+ */
+async function bootedControllers(): Promise<Type<unknown>[]> {
+  const config = loadConfig({
+    ...authTestEnvironment,
+    ...TEST_INSTALLATION,
+    DEPLOYMENT_PROFILE: 'local',
+    DATABASE_URL: 'postgres://pm_app:pw-fixture@localhost:5432/pm',
+    LOG_LEVEL: 'silent',
+  });
+  const context = await NestFactory.createApplicationContext(AppModule.register(config), {
+    preview: true,
+    logger: false,
+  });
+  const modules = context.get(ModulesContainer);
+  return [...modules.values()].flatMap((module) =>
+    [...module.controllers.values()].map(({ metatype }) => metatype as Type<unknown>),
+  );
+}
 
-// The stand-ins of switched-off modules serve real routes too.
-const offModules = REGISTRY.flatMap(({ whenOff }) => (whenOff ? [whenOff] : []));
+// A switched-off module serves real routes through its stand-in, which a full installation lacks.
+const offControllers = REGISTRY.flatMap(({ whenOff }) =>
+  whenOff ? (Reflect.getMetadata('controllers', whenOff) as Type<unknown>[]) : [],
+);
 
 export const allControllers: readonly Type<unknown>[] = [
-  ...[...MODULES, ...offModules].flatMap(
-    (module) => (Reflect.getMetadata('controllers', module) as Type<unknown>[] | undefined) ?? [],
-  ),
-  ...DYNAMIC_CONTROLLERS,
+  ...(await bootedControllers()),
+  ...offControllers,
 ];
