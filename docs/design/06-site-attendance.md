@@ -699,3 +699,8 @@ UNVERIFIED legal items stay as they are.
 | AQ-12 | The grant guard of `named-people-privacy.md` section 3 also refuses a consultant its own people | Refuse a developer or consultant unless it holds that worker |
 | AQ-13 | The stored `attendance_headcount` of section 2.6 | Compute presence counts on read, as for deployed: per company and total only, each number passing privacy section 5, `null` when it may not be shown |
 | AQ-14 | Live counts show that a person of a company arrived, and when | Accept it: a number, never a person |
+| AQ-15 | No vendor document read describes the HMAC batch signature of the generic push contract (2026-12-23, [research](../research/local-verification-2026-12.md), Part B) | Every vendor needs a gateway or the CSV import. Open until a client names its system |
+| AQ-16 | Vendor records carry their own ids, not our `device_seq`, and some times carry no time zone (BioTime samples) | The adapter keeps a stable sequence per device; a time zone is set per terminal. Status: from the vendor's public documents, not tried on a server |
+| AQ-17 | Direction is not shown in every vendor's events, and method codes differ | A direction rule (for example from the door) and a method map per vendor. Status: proposal |
+| AQ-18 | Vendor servers may hold biometric templates (BioTime and the Anviz cloud, per their own pages) | Tell the client; the platform never receives templates. A PDPL transfer check before a client uses a vendor cloud. Status: vendors' own statements |
+| AQ-19 | Hikvision and HID documents could not be read (HTTP 403) | Ask the vendor or the client's installer for the guides. Status: unknown |

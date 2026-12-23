@@ -29,7 +29,7 @@ No document read answers this for construction documents. Three things bear on i
 
 - PDPL does not apply to government data or to government authorities that hold personal data (Art. 2(2)), so it neither allows nor forbids this for them.
 - The UAE IA Regulation tells a government entity to check for rules "preventing certain types of information from being stored outside national borders". Contracts and classification decide.
-- One sector standard does forbid it: the Abu Dhabi healthcare standard (ADHICS V2) keeps health information inside the UAE. It does not cover construction documents as such.
+- One sector standard does forbid it for health information: the Abu Dhabi healthcare information and cyber security standard, control CM 4.2 (<https://www.doh.gov.ae/-/media/Feature/Aamen/Abu-Dhabi-healthcare-information-and-cyber-security-standard-ADHICS.ashx>, read 2026-12-23: the February 2019 edition, version 0.9). A healthcare entity is not to use cloud services for information that contains health information, and is to keep health information from leaving the UAE. The later V2 edition was not read, and the standard does not cover construction documents as such.
 
 The design needs: AI calls off by default for government installations, switched on only with the client's written agreement, and able to use a model hosted in the UAE.
 
@@ -142,7 +142,7 @@ service or job receives or pulls, maps and signs), `export only`, `unknown`.
 | --- | --- |
 | API | Webhooks push records; a REST call pulls them (<https://community.anviz.com/t/how-to-synchronize-the-time-attendance-data-to-the-third-party-systems/491>, <https://community.anviz.com/t/how-to-use-api-to-get-the-records-from-the-crosschex-cloud/726>) |
 | Documentation | Posts on the vendor's forum. API access is switched on per account by Anviz |
-| Authentication | Pull: `api_key` and `api_secret` give a token. Webhook: a fixed password sent in the header `HTTP_AUTHORIZE_SIGN`, not a signature over the body |
+| Authentication | Pull: `api_key` and `api_secret` give a token. Webhook: a fixed password sent in the header `HTTP_AUTHORIZE_SIGN` (the header name was not found again in the text of the cited pages), not a signature over the body |
 | Event fields | `check_time` (UTC), `check_type`, employee `workno`, device `serial_number`. Verification method: not stated |
 | Matching and templates | The cloud manual says the system uploads "employee's information and biometric template to the hardware devices", so the cloud holds templates |
 | Cloud and location | "based on Amazon Web Server (AWS)", worldwide (`us.`) and Asia-Pacific (`ap.`) servers (<https://www.anviz.com/crosschex-cloud-manual.html>). No UAE server named |
