@@ -179,6 +179,10 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'agenda_items.source': { notFreeText: 'A closed list (CHECK constraint).' },
   'meeting_attendees.attendance': { notFreeText: 'A closed list (CHECK constraint).' },
   'attendance_ingest_rejected.direction': { notFreeText: 'A closed list (CHECK constraint).' },
+  'attendance_ingest_rejected.list_state': { notFreeText: 'A closed list (CHECK constraint).' },
+  'attendance_ingest_rejected.verification_method': {
+    notFreeText: 'A closed list (CHECK constraint).',
+  },
   'attendance_ingest_rejected.rejection_code': { notFreeText: 'A closed list (CHECK constraint).' },
   'attendance_ingest_rejected.worker_ref': {
     notFreeText: 'An opaque worker reference a device reports (CHECK pattern, no spaces).',

@@ -25,6 +25,8 @@ CREATE TABLE "attendance_ingest_rejected" (
 	"worker_ref" text NOT NULL,
 	"device_time_as_sent" text NOT NULL,
 	"direction" text NOT NULL,
+	"verification_method" text NOT NULL,
+	"list_state" text,
 	"received_at" timestamp with time zone NOT NULL,
 	CONSTRAINT "attendance_ingest_rejected_pk" PRIMARY KEY("tenant_id","device_id","device_seq","payload_hash"),
 	CONSTRAINT "attendance_ingest_rejected_payload_hash_length" CHECK (octet_length("attendance_ingest_rejected"."payload_hash") = 32),
@@ -32,7 +34,9 @@ CREATE TABLE "attendance_ingest_rejected" (
 	CONSTRAINT "attendance_ingest_rejected_code_valid" CHECK ("attendance_ingest_rejected"."rejection_code" in ('SEQUENCE_REUSED', 'DEVICE_TIME_UNREPRESENTABLE')),
 	CONSTRAINT "attendance_ingest_rejected_worker_ref_valid" CHECK ("attendance_ingest_rejected"."worker_ref" ~ '^[A-Za-z0-9._:-]{1,64}$'),
 	CONSTRAINT "attendance_ingest_rejected_device_time_valid" CHECK ("attendance_ingest_rejected"."device_time_as_sent" ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]{1,3})?Z$'),
-	CONSTRAINT "attendance_ingest_rejected_direction_valid" CHECK ("attendance_ingest_rejected"."direction" in ('in', 'out'))
+	CONSTRAINT "attendance_ingest_rejected_direction_valid" CHECK ("attendance_ingest_rejected"."direction" in ('in', 'out')),
+	CONSTRAINT "attendance_ingest_rejected_method_valid" CHECK ("attendance_ingest_rejected"."verification_method" in ('device_verified', 'card', 'qr', 'manual')),
+	CONSTRAINT "attendance_ingest_rejected_list_state_valid" CHECK ("attendance_ingest_rejected"."list_state" is null or "attendance_ingest_rejected"."list_state" in ('fresh', 'stale'))
 );
 --> statement-breakpoint
 ALTER TABLE "attendance_ingest_rejected" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint

@@ -121,6 +121,8 @@ export interface NewRejectedScan {
   /** As the device wrote it: it may name a date that does not exist. */
   readonly deviceTimeAsSent: string;
   readonly direction: 'in' | 'out';
+  readonly verificationMethod: NewIngestEvent['verificationMethod'];
+  readonly listState: NewIngestEvent['listState'];
   readonly receivedAt: Date;
 }
 
@@ -176,6 +178,8 @@ export abstract class AttendanceDeviceRepository {
     deviceId: string,
   ): Promise<{ readonly lastSeq: number; readonly status: DeviceStatus } | null>;
   abstract countRejected(tx: TenantTransaction, deviceId: string): Promise<number>;
+  /** Whether this payload of (device, seq) is kept already. */
+  abstract hasRejected(tx: TenantTransaction, scan: NewRejectedScan): Promise<boolean>;
   /** True when stored, false when this payload of (device, seq) was kept before. */
   abstract insertRejected(tx: TenantTransaction, scan: NewRejectedScan): Promise<boolean>;
   /** The keyed hash stored for (device, seq), or null when that sequence number is unused. */
@@ -467,6 +471,20 @@ export class DrizzleAttendanceDeviceRepository extends AttendanceDeviceRepositor
       .from(attendanceIngestRejected)
       .where(eq(attendanceIngestRejected.deviceId, deviceId));
     return row?.count ?? 0;
+  }
+
+  async hasRejected(tx: TenantTransaction, scan: NewRejectedScan): Promise<boolean> {
+    const rows = await tx
+      .select({ deviceSeq: attendanceIngestRejected.deviceSeq })
+      .from(attendanceIngestRejected)
+      .where(
+        and(
+          eq(attendanceIngestRejected.deviceId, scan.deviceId),
+          eq(attendanceIngestRejected.deviceSeq, scan.deviceSeq),
+          eq(attendanceIngestRejected.payloadHash, scan.payloadHash),
+        ),
+      );
+    return rows.length > 0;
   }
 
   async insertRejected(tx: TenantTransaction, scan: NewRejectedScan): Promise<boolean> {

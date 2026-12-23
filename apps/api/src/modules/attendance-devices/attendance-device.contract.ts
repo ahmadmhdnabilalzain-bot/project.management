@@ -195,7 +195,9 @@ export const resumeDeviceRoute = defineRoute({
     403: problem('FORBIDDEN: the caller may see the device but not change it.'),
     404: problem('The device does not exist or is hidden from the caller.'),
     409: problem('STALE_VERSION: the If-Match rowVersion is no longer current.'),
-    422: problem('DEVICE_STATE_INVALID, SEGREGATION_OF_DUTIES (resumer is the suspender).'),
+    422: problem(
+      'DEVICE_STATE_INVALID (also after a suspension as lost, stolen or compromised), SEGREGATION_OF_DUTIES (resumer is the suspender).',
+    ),
     428: problem('PRECONDITION_REQUIRED: send If-Match.'),
   },
 });

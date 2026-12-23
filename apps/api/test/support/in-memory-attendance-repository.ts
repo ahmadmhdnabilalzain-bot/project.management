@@ -22,6 +22,9 @@ interface Snapshot {
   lastSeq: Map<string, number>;
 }
 
+const rejectedKey = (scan: NewRejectedScan): string =>
+  `${scan.deviceId}:${String(scan.deviceSeq)}:${scan.payloadHash.toString('hex')}`;
+
 /**
  * An in-memory `AttendanceDeviceRepository` for unit tests: same unique keys and the same
  * row-version rule as the database, so service tests exercise the real decisions. It ignores the
@@ -267,8 +270,12 @@ export class InMemoryAttendanceRepository extends AttendanceDeviceRepository {
     return Promise.resolve(kept.length);
   }
 
+  hasRejected(_tx: TenantTransaction, scan: NewRejectedScan): Promise<boolean> {
+    return Promise.resolve(this.rejectedScans.has(rejectedKey(scan)));
+  }
+
   insertRejected(_tx: TenantTransaction, scan: NewRejectedScan): Promise<boolean> {
-    const key = `${scan.deviceId}:${String(scan.deviceSeq)}:${scan.payloadHash.toString('hex')}`;
+    const key = rejectedKey(scan);
     if (this.rejectedScans.has(key)) {
       return Promise.resolve(false);
     }

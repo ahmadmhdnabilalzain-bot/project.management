@@ -427,6 +427,9 @@ export const attendanceIngestRejected = pgTable(
     /** Text, not a timestamp: the refused value may name a date that does not exist. */
     deviceTimeAsSent: text('device_time_as_sent').notNull(),
     direction: text('direction').notNull(),
+    /** With the list state, what a later slice needs to make an event of the scan. */
+    verificationMethod: text('verification_method').notNull(),
+    listState: text('list_state'),
     receivedAt: timestamp('received_at', { withTimezone: true }).notNull(),
   },
   (table) => [
@@ -468,6 +471,14 @@ export const attendanceIngestRejected = pgTable(
     check(
       'attendance_ingest_rejected_direction_valid',
       inList(table.direction, ATTENDANCE_DIRECTIONS),
+    ),
+    check(
+      'attendance_ingest_rejected_method_valid',
+      inList(table.verificationMethod, VERIFICATION_METHODS),
+    ),
+    check(
+      'attendance_ingest_rejected_list_state_valid',
+      sql`${table.listState} is null or ${inList(table.listState, LIST_STATES)}`,
     ),
     pgPolicy('tenant_project_scope', {
       as: 'permissive',

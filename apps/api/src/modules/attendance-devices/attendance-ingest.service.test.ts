@@ -75,6 +75,7 @@ interface Signed {
 }
 
 interface Rig {
+  readonly notKept: { add: ReturnType<typeof vi.fn> };
   readonly ingest: AttendanceIngestService;
   readonly registry: AttendanceDeviceService;
   readonly repository: InMemoryAttendanceRepository;
@@ -137,6 +138,7 @@ async function rig(options: RigOptions = {}): Promise<Rig> {
     auditThrottle: new FixedWindowRateLimiter(clock, 10),
   };
   const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+  const notKept = { add: vi.fn() };
   const ingest = new AttendanceIngestService(
     database,
     repository,
@@ -146,6 +148,8 @@ async function rig(options: RigOptions = {}): Promise<Rig> {
     { skewLimitSeconds: 300, maxEventsPerBatch: 100 },
     guards,
     logger,
+    { add: vi.fn() },
+    notKept,
   );
   const deviceId = enrolled.device.id;
   const keyId = enrolled.credential?.keyId ?? '';
@@ -189,6 +193,7 @@ async function rig(options: RigOptions = {}): Promise<Rig> {
     clock,
     guards,
     logger,
+    notKept,
     deviceId,
     keyId,
     secret,
@@ -1181,6 +1186,50 @@ describe('a device that changes state while its batch is being read', () => {
     expect(r.repository.ingest.size).toBe(0);
     expect(r.repository.recorded).toEqual([]);
     expect(auditActions(r)).toEqual(['attendance_ingest.rejected']);
+  });
+});
+
+describe('the rejected scans that are kept', () => {
+  const reused = (deviceTime: string) =>
+    batch([event(1, { deviceTime, listState: 'stale', verificationMethod: 'qr' })]);
+
+  it('keeps how the worker was verified and the state of the device list', async () => {
+    const r = await rig();
+    await r.send(r.sign(batch([event(1)])));
+
+    await r.send(r.sign(reused('2026-12-07T04:00:00Z')));
+
+    expect([...r.repository.rejectedScans.values()]).toEqual([
+      expect.objectContaining({ verificationMethod: 'qr', listState: 'stale' }),
+    ]);
+  });
+
+  it('counts a scan beyond the bound, and never a retry of one that is kept', async () => {
+    const r = await rig();
+    await r.send(r.sign(batch([event(1)])));
+    await r.send(r.sign(reused('2026-12-07T04:00:00Z')));
+    const [kept] = [...r.repository.rejectedScans.values()];
+    if (kept === undefined) throw new Error('nothing was kept');
+    for (let n = 2; n <= 10_000; n += 1) {
+      r.repository.rejectedScans.set(`filler-${String(n)}`, { ...kept, deviceSeq: n });
+    }
+
+    await r.send(r.sign(reused('2026-12-07T04:00:00Z')));
+
+    expect(r.notKept.add).not.toHaveBeenCalled();
+    expect(r.logger.warn).not.toHaveBeenCalledWith(
+      expect.anything(),
+      expect.stringContaining('bound'),
+    );
+
+    await r.send(r.sign(reused('2026-12-07T04:00:01Z')));
+
+    expect(r.notKept.add).toHaveBeenCalledWith(1, {});
+    expect(r.logger.warn).toHaveBeenCalledWith(
+      { deviceId: r.deviceId, notKept: 1 },
+      expect.stringContaining('bound'),
+    );
+    expect(r.repository.rejectedScans.size).toBe(10_000);
   });
 });
 

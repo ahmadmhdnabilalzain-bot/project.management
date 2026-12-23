@@ -36,6 +36,8 @@ export interface AppliedBatch {
   readonly response: IngestResponse;
   /** Events stored in this batch that no company may read. */
   readonly withoutGrant: number;
+  /** Rejected scans of this batch dropped because the device is at its bound. */
+  readonly rejectedNotKept: number;
 }
 
 interface RowContext {
@@ -113,6 +115,8 @@ function rejectedRow(
     workerRef: event.workerRef,
     deviceTimeAsSent: event.deviceTime,
     direction: event.direction,
+    verificationMethod: event.verificationMethod,
+    listState: event.listState ?? null,
     receivedAt,
   };
 }
@@ -218,7 +222,7 @@ export class IngestBatchApplier {
         flags: flagsOf(clockSkewed, timeAfterSend),
       });
     }
-    await this.keepRejected(tx, record.deviceId, refused);
+    const rejectedNotKept = await this.keepRejected(tx, record.deviceId, refused);
     if (highestSeq > device.lastSeq) {
       await this.repository.setLastSeq(tx, record.deviceId, highestSeq);
     }
@@ -247,28 +251,29 @@ export class IngestBatchApplier {
         results: batch.events.flatMap((event) => results.get(event.deviceSeq) ?? []),
       },
       withoutGrant,
+      rejectedNotKept,
     };
   }
 
   /**
    * A rejected scan is pay evidence: one row per distinct payload, up to a bound per device. The
-   * device row lock makes the count exact.
+   * device row lock makes the count exact. Returns how many new ones found no room.
    */
   private async keepRejected(
     tx: TenantTransaction,
     deviceId: string,
     scans: readonly NewRejectedScan[],
-  ): Promise<void> {
+  ): Promise<number> {
     if (scans.length === 0) {
-      return;
+      return 0;
     }
     let room = MAX_REJECTED_SCANS_PER_DEVICE - (await this.repository.countRejected(tx, deviceId));
     let notKept = 0;
     for (const scan of scans) {
-      if (room <= 0) {
+      if (room > 0) {
+        room -= (await this.repository.insertRejected(tx, scan)) ? 1 : 0;
+      } else if (!(await this.repository.hasRejected(tx, scan))) {
         notKept += 1;
-      } else if (await this.repository.insertRejected(tx, scan)) {
-        room -= 1;
       }
     }
     if (notKept > 0) {
@@ -277,6 +282,7 @@ export class IngestBatchApplier {
         'rejected attendance scans not kept: the device is at its bound',
       );
     }
+    return notKept;
   }
 
   /** Signed but malformed (or carrying a field we never accept) is a 400 the device can fix. */

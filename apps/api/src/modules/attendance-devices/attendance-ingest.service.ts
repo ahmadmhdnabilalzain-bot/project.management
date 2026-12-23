@@ -133,6 +133,10 @@ export class AttendanceIngestService {
       metrics.getMeter('pm.attendance'),
       'pm.attendance.events.ungranted',
     ),
+    private readonly notKept: TypedCounter<'pm.attendance.rejected_scans.not_kept'> = createCounter(
+      metrics.getMeter('pm.attendance'),
+      'pm.attendance.rejected_scans.not_kept',
+    ),
   ) {
     this.trail = new IngestAuditTrail(database, audit, clock, guards.auditThrottle, logger);
     this.batches = new IngestBatchApplier(repository, config, this.trail, logger);
@@ -179,6 +183,9 @@ export class AttendanceIngestService {
         // Counted once the events are committed, without a company or a device.
         if (outcome.withoutGrant > 0) {
           this.ungranted.add(outcome.withoutGrant, {});
+        }
+        if (outcome.rejectedNotKept > 0) {
+          this.notKept.add(outcome.rejectedNotKept, {});
         }
         attempt.claim?.settle(remember(outcome.response));
         return outcome.response;

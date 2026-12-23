@@ -29,6 +29,7 @@ import {
   hasNobodyToManage,
   isActiveOnProject,
   overseenOrgIds,
+  retiresCredential,
 } from './device-rules.js';
 
 export interface EnrolResult {
@@ -42,9 +43,6 @@ export interface DevicePage {
   readonly items: readonly AttendanceDevice[];
   readonly nextCursor: string | null;
 }
-
-/** Revoking for these reasons also retires the device secret (the device is not in friendly hands). */
-const CREDENTIAL_RETIRING_REASONS: readonly DeviceReason[] = ['lost', 'stolen', 'compromised'];
 
 interface TransitionStep {
   readonly check: (device: AttendanceDevice) => void;
@@ -233,6 +231,7 @@ export class AttendanceDeviceService {
         suspendedAt: now,
         suspendReason: reason,
       }),
+      afterUpdate: this.retireCredentialFor(reason, deviceId),
     });
   }
 
@@ -251,13 +250,22 @@ export class AttendanceDeviceService {
         revokedAt: now,
         revokeReason: reason,
       }),
-      // A device that is lost, stolen or compromised is not in friendly hands: retire its secret
-      // too, so it cannot even post to the quarantine route. Any other reason keeps the credential
-      // so a decommissioned or faulty device can still upload what it buffered.
-      afterUpdate: CREDENTIAL_RETIRING_REASONS.includes(reason)
-        ? (tx, now) => this.repository.revokeActiveCredential(tx, deviceId, now)
-        : undefined,
+      afterUpdate: this.retireCredentialFor(reason, deviceId),
     });
+  }
+
+  /**
+   * A device that is lost, stolen or compromised cannot post on any route, the quarantine route
+   * included. Any other reason keeps the credential, so the device can upload what it buffered
+   * once it is resumed, or to the quarantine route once it is revoked.
+   */
+  private retireCredentialFor(
+    reason: DeviceReason,
+    deviceId: string,
+  ): TransitionStep['afterUpdate'] {
+    return retiresCredential(reason)
+      ? (tx, now) => this.repository.revokeActiveCredential(tx, deviceId, now)
+      : undefined;
   }
 
   /**

@@ -323,6 +323,37 @@ describe('suspend and revoke', () => {
   });
 
   it.each(['lost', 'stolen', 'compromised'] as const)(
+    'suspending for %s retires the credential, and the device is never resumed',
+    async (reason) => {
+      const r = rig();
+      const id = await activeDevice(r);
+
+      await r.service.suspend(APPROVER, PROJECT, id, 2, reason);
+
+      expect([...r.repository.credentials.values()][0]?.state).toBe('revoked');
+      await expect(r.service.resume(ENROLLER, PROJECT, id, 3)).rejects.toMatchObject({
+        reason: DEVICE_ERROR_REASONS.stateInvalid,
+        message: expect.stringMatching(/revoke it and register the device again/) as string,
+      });
+      expect(r.repository.devices.get(id)?.status).toBe('suspended');
+    },
+  );
+
+  it.each(['decommissioned', 'faulty', 'investigation', 'other'] as const)(
+    'resumes a device suspended for %s, with the same credential',
+    async (reason) => {
+      const r = rig();
+      const id = await activeDevice(r);
+      await r.service.suspend(APPROVER, PROJECT, id, 2, reason);
+
+      const resumed = await r.service.resume(ENROLLER, PROJECT, id, 3);
+
+      expect(resumed.status).toBe('active');
+      expect([...r.repository.credentials.values()][0]?.state).toBe('active');
+    },
+  );
+
+  it.each(['lost', 'stolen', 'compromised'] as const)(
     'revoking for %s also retires the credential: it cannot even use the quarantine route',
     async (reason) => {
       const r = rig();

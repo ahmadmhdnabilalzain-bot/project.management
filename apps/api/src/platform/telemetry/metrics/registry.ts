@@ -247,6 +247,12 @@ export const METRIC_REGISTRY = {
     description: 'Attendance events stored with no grant, so that no company may read them',
     attributes: NO_ATTRIBUTES,
   },
+  'pm.attendance.rejected_scans.not_kept': {
+    kind: 'counter',
+    unit: '{scan}',
+    description: 'Rejected attendance scans not kept because their device is at its bound',
+    attributes: NO_ATTRIBUTES,
+  },
   'pm.jobs.run.duration': {
     kind: 'histogram',
     unit: 's',
