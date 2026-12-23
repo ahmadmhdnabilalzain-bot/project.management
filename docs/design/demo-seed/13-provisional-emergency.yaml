@@ -125,7 +125,7 @@ provisional_emergency:
       call_order: 2
       entry_kind: 'named_contact'
       role_label: 'First aider, tower'
-      role_label_ar: 'المسعف الأولي، البرج'
+      role_label_ar: 'مسؤول الإسعافات الأولية، البرج'
       employer: 'gc-ironbark'
       contact_name: 'Dario Quennell'
       phone: '+971 00 000 0112'

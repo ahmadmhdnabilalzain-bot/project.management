@@ -59,6 +59,13 @@ recomputes what its design computes, so the story cannot drift from the data:
   STAGE              the project's opening move: at construction, on the main contract, no later than day 0
   PROV-CHAT          the demo-only reach rule, a record thread and a channel (U-42)
   PROV-QUALITY       four NCRs in every cost state, and cost rows that agree with the NCR flags (G-24)
+  FLOORS             no text names a floor the building does not have
+  DAY-TEXT           no text says "day N": a date a person reads is written {date:N}
+  RECORD-CODE        one project code, and numbers that rise with the dates
+  INSPECTION-TIMING  a work inspection names an activity that was not finished before it
+  CLOSEOUT-TIMING    an as-built or commissioning item is past draft only when its activity is finished
+  STORY-RECORD       a story step that decides something names a record that waits for that decision
+  MINUTES            a message quotes a meeting only after it was held
   PROV-RESPONSIBILITY who holds each work package, and that seeded blockers agree with it (U-39)
   PROV-EMERGENCY      the five call lists and the demo phone rule, so that no seeded number can ring anyone (U-86)
   PROV-EXCHANGE      company and review stamps and the transmittals agree with the submittals they carry (U-43, U-47)
@@ -1311,6 +1318,7 @@ class _Ids:
         self.contracts = {c["id"] for c in _items(doc, "contracts")}
         self.variations = {v["id"] for v in var.get("variations", [])}
         self.collections = {c: {i["id"] for i in _items(doc, c)} for c in COLLECTIONS}
+        self.collections["sample_checks"] = {c["id"] for c in _prov(doc, "provisional_material_samples").get("checks", [])}
 
 
 def check_prov_refs(doc: dict) -> list[Finding]:
@@ -1839,7 +1847,9 @@ NCR_DECIDER_ROLES = {
     "main_contractor": ("qa_qc_manager", "qa_qc_engineer"),
 }
 MEP_SAMPLE_SYSTEMS = {"plumbing_sanitary", "electrical_lighting", "hvac", "fire_protection"}
-CHAT_LINKS = {"same_org", "contract", "appointment", "supervision", "client_channel"}  # ADR-0020 D4, rule 5
+# RULINGS section 8: who counts as the client side, and who as a consultant party, when a conversation is started.
+CLIENT_SIDE_TYPES = {"developer"}
+CONSULTANT_PARTY_TYPES = {"lead_consultant", "mep_consultant", "design_subconsultant", "supervision_consultant", "pmc", "cost_consultant"}
 HINT_CHECKS = {"R1-01", "R1-02", "R1-03", "R1-04", "R1-05", "R1-06", "R1-08"}  # class (a) checks 1 to 6 and 8
 HINT_LABEL = "General engineering practice, not a code citation"
 CODE_CLAIM_RE = re.compile(r"\b(?:NFPA|ISO|ASHRAE|IBC|BS EN|EN \d+|clause|code requires)\b", re.IGNORECASE)
@@ -1991,7 +2001,8 @@ def check_wave1_refs(doc: dict) -> list[Finding]:
     chat = _prov(doc, "provisional_chat")
     if chat:
         base = "$.provisional_chat"
-        need(f"{base}.reach_rule.set_by", chat["reach_rule"]["set_by"], personas, "personas")
+        for i, c in enumerate(chat["channels"]):
+            need(f"{base}.channels[{i}].started_by", c["started_by"], personas, "personas")
         for i, t in enumerate(chat["threads"]):
             need_ref(f"{base}.threads[{i}].record", t["record"])
             for j, m in enumerate(t["messages"]):
@@ -2347,7 +2358,7 @@ def check_prov_decisions(doc: dict) -> list[Finding]:
 
 
 def check_prov_samples(doc: dict) -> list[Finding]:
-    """U-100: approved samples are published with both photo sets, a sample in review is hidden, and a site check joins one."""
+    """U-100: approved samples are published with both photo sets, samples in review are hidden, and a site check joins one."""
     out: list[Finding] = []
     section = _prov(doc, "provisional_material_samples")
     if not section:
@@ -2355,8 +2366,8 @@ def check_prov_samples(doc: dict) -> list[Finding]:
     base, samples, companies, personas = "$.provisional_material_samples", section["samples"], _companies(doc), _personas(doc)
     approved = [s for s in samples if s["status"] == "approved"]
     reviewing = [s for s in samples if s["status"] == "in_review"]
-    if len(approved) != 3 or len(reviewing) != 1 or len(samples) != 4:
-        out.append(Finding("PROV-SAMPLES", f"{base}.samples", "needs three approved samples and one in review"))
+    if len(approved) != 3 or len(reviewing) != 2 or len(samples) != 5:
+        out.append(Finding("PROV-SAMPLES", f"{base}.samples", "needs three approved samples and two in review"))
     refs = [s["ref"] for s in samples if s["ref"] is not None]
     if len(refs) != len(set(refs)):
         out.append(Finding("PROV-SAMPLES", f"{base}.samples", "a sample reference is used once"))
@@ -2475,21 +2486,17 @@ def _record_viewers(doc: dict, ref: str) -> set[str] | None:
 
 
 def check_prov_chat(doc: dict) -> list[Finding]:
-    """U-42: the demo-only reach rule, one record thread and one channel, with no money and no side channel."""
+    """U-42: one record thread and one channel, under the reach rule of RULINGS section 8 (ADR-0020 Amendment 1), with no money."""
     out: list[Finding] = []
     chat = _prov(doc, "provisional_chat")
     if not chat:
         return [Finding("PROV-CHAT", "$.provisional_chat", "the demo needs a thread and a channel")]
-    base, rule = "$.provisional_chat", chat["reach_rule"]
+    base = "$.provisional_chat"
     companies, personas = _companies(doc), _personas(doc)
-    if rule["profile"] != "off" and not rule["demo_only"]:
-        out.append(Finding("PROV-CHAT", f"{base}.reach_rule", "a reach profile other than off is the demo's alone, so it is marked demo_only (owner question j is open)"))
-    if set(rule["links"]) != CHAT_LINKS or len(rule["links"]) != len(CHAT_LINKS):
-        out.append(Finding("PROV-CHAT", f"{base}.reach_rule.links", f"the links are exactly those of ADR-0020 D4: {sorted(CHAT_LINKS)}"))
-    if rule["sub_may_message_client"] or rule["sub_may_message_consultant"]:
-        out.append(Finding("PROV-CHAT", f"{base}.reach_rule", "a subcontractor reaches the client or the consultant only if its main contractor allows it, off by default"))
-    if PARTY_CATALOGUE.get(_persona_type(doc, rule["set_by"]) or "", ("",))[0] not in HOST_CLASSES:
-        out.append(Finding("PROV-CHAT", f"{base}.reach_rule.set_by", "a developer or consultant (a host class, L-043) sets the reach profile"))
+
+    def has_login(persona_id: str) -> bool:
+        company = companies.get(personas.get(persona_id, {}).get("company"), {})
+        return company.get("access_mode") == "user" and company.get("party_type") not in SUBCONTRACTOR_TYPES | {"supplier"}
 
     def messages_ok(path: str, messages: list[dict], allowed: set[str] | None, members: set[str] | None) -> None:
         days = [m["sent_day"] for m in messages]
@@ -2499,6 +2506,8 @@ def check_prov_chat(doc: dict) -> list[Finding]:
             author = personas.get(m["author"], {})
             if allowed is not None and author.get("company") not in allowed:
                 out.append(Finding("PROV-CHAT", f"{path}[{j}].author", "an author can see the record: a party that holds it"))
+            if not has_login(m["author"]):
+                out.append(Finding("PROV-CHAT", f"{path}[{j}].author", "a subcontractor or a supplier has no login, so writes no message (L-061)"))
             if members is not None and m["author"] not in members:
                 out.append(Finding("PROV-CHAT", f"{path}[{j}].author", "an author is a member of the channel"))
             if _money(m["body"]):
@@ -2520,8 +2529,13 @@ def check_prov_chat(doc: dict) -> list[Finding]:
         types = {_persona_type(doc, m) for m in members}
         if not types <= rule_types:
             out.append(Finding("PROV-CHAT", f"{path}.members", "every member satisfies the channel's membership rule"))
-        if types & SUBCONTRACTOR_TYPES and types & ({"developer", "pmc"} | CONSULTANT_TYPES):
-            out.append(Finding("PROV-CHAT", f"{path}.members", "a subcontractor shares no channel with the client or the consultant while the contract flags are off"))
+        if not all(has_login(m) for m in members):
+            out.append(Finding("PROV-CHAT", f"{path}.members", "a subcontractor or a supplier has no login, so is never a member (L-061)"))
+        if channel["started_by"] not in members:
+            out.append(Finding("PROV-CHAT", f"{path}.started_by", "the person who started the channel is a member of it"))
+        starter = _persona_type(doc, channel["started_by"])
+        if types & CLIENT_SIDE_TYPES and starter not in CLIENT_SIDE_TYPES | CONSULTANT_PARTY_TYPES:
+            out.append(Finding("PROV-CHAT", f"{path}.started_by", "only a consultant or the client side starts a conversation that includes the client side (RULINGS 8)"))
         messages_ok(f"{path}.messages", channel["messages"], None, members)
     return out
 
@@ -2969,6 +2983,8 @@ def check_deliveries(doc: dict) -> list[Finding]:
             lines[line["id"]] = (delivery, line)
             need((state == "expected") == (line["received_qty"] is None) == (received_on is None), path, "only an expected line is not yet received")
             need(line["submittal"] is None or line["submittal"] in submittals, path, "names an unknown submittal")
+            need(state == "expected" or line["submittal"] is None or submittals.get(line["submittal"], {}).get("review_code") in APPROVED_CODES,
+                 path, "a material is not received before its submittal is approved")
             need(line["submittal"] is not None or state in ("expected", "received", "inspected_unlinked"), path,
                  "without a material submittal nothing is inspected into stock")
             if state not in LINE_INSPECTIONS:
@@ -3142,7 +3158,139 @@ def check_calendar(doc: dict) -> list[Finding]:
     return out
 
 
-PROVISIONAL_RULES = (check_calendar, check_prov_names, check_prov_org, check_prov_docs, check_prov_approvals, check_prov_tender,
+# ---------------------------------------------------------------------------
+# Consistency between records: a site engineer reads every one of them.
+# ---------------------------------------------------------------------------
+
+FLOOR_RE = re.compile(r"\bL(\d{1,2})\b")
+DAY_TEXT_RE = re.compile(r"\bdays? [-+]?\d+\b", re.IGNORECASE)
+PLACEHOLDER_RE = re.compile(r"\{date:-?\d+\}")
+RECORD_CODE_RE = re.compile(r"(?<![-\w])(?:SUB|RFI|WIR|MIR|ACT|MOM|VAR|DEV|TMT|NCR|DEC|CLO|MCK|BP|NOC|IC)-(?!LH-)[A-Z0-9]")
+MEETING_RE = re.compile(r"\bmeeting (\d+)\b", re.IGNORECASE)
+FINISHED_WORK_CATEGORIES = {"as_built_drawing", "test_commissioning_certificate"}
+
+
+def check_text_of_records(doc: dict) -> list[Finding]:
+    """Floors exist, one project code is used, and no text a person reads speaks in seed day numbers."""
+    out: list[Finding] = []
+    floors = doc["project"]["floors"]
+    for path, text in _walk_strings(doc):
+        if any(int(n) > floors for n in FLOOR_RE.findall(text)):
+            out.append(Finding("FLOORS", path, f"names a floor above L{floors}, the top floor of the building"))
+        if DAY_TEXT_RE.search(text):
+            out.append(Finding("DAY-TEXT", path, "says 'day N': write {date:N}, which the seed runner turns into a date"))
+        if "{" in PLACEHOLDER_RE.sub("", text) or "}" in PLACEHOLDER_RE.sub("", text):
+            out.append(Finding("DAY-TEXT", path, "the only placeholder is {date:N}, with N a whole number of days"))
+        if RECORD_CODE_RE.search(text):
+            out.append(Finding("RECORD-CODE", path, "every record number carries the project code LH"))
+    return out
+
+
+def check_sequence(doc: dict) -> list[Finding]:
+    """Numbers rise with the dates they were given: RFIs, and submittals of one type that were never revised."""
+    out: list[Finding] = []
+
+    def rising(records: list[tuple[int, str]], path: str) -> None:
+        numbers = [number for _, number in sorted(records)]
+        if numbers != sorted(numbers):
+            out.append(Finding("RECORD-CODE", path, f"numbers must rise with the dates, in date order they are {numbers}"))
+
+    rising([(r["raised_day"], r["number"]) for r in _items(doc, "rfis")], "$.rfis")
+    by_type: dict[str, list[tuple[int, str]]] = {}
+    for s in _items(doc, "submittals"):
+        if s["revision"] == 0 and s["submitted_day"] is not None:
+            by_type.setdefault(s["number"].rsplit("-", 1)[0], []).append((s["submitted_day"], s["number"]))
+    for records in by_type.values():
+        rising(records, "$.submittals")
+    return out
+
+
+def check_work_timing(doc: dict) -> list[Finding]:
+    """No work is inspected after it finished, and nothing is certified or drawn as built before it finished."""
+    out: list[Finding] = []
+    activities = {a["id"]: a for a in _prov(doc, "provisional_programme").get("activities", [])}
+    for i, w in enumerate(_items(doc, "inspections")):
+        path = f"$.inspections[{i}].activity"
+        if not w["number"].startswith("WIR-"):
+            continue
+        activity = activities.get(w.get("activity", ""))
+        if activity is None:
+            out.append(Finding("INSPECTION-TIMING", path, "a work inspection names the programme activity it inspects"))
+            continue
+        finished = activity["actual_finish_day"]
+        if finished is not None and (w["scheduled_day"] is None or w["scheduled_day"] > finished):
+            out.append(Finding("INSPECTION-TIMING", path, f"inspects {activity['name']!r}, which was already finished"))
+    for i, item in enumerate(_prov(doc, "provisional_handover").get("items", [])):
+        path = f"$.provisional_handover.items[{i}]"
+        if item.get("activity") is not None and item["activity"] not in activities:
+            out.append(Finding("REF", f"{path}.activity", f"{item['activity']!r} is not a programme activity"))
+        if item["category"] in FINISHED_WORK_CATEGORIES and item["status"] not in ("draft", "not_applicable"):
+            activity = activities.get(item.get("activity", ""))
+            if activity is None or activity["actual_finish_day"] is None:
+                out.append(Finding("CLOSEOUT-TIMING", path, "an as-built or commissioning item is past draft only when its activity is finished"))
+    return out
+
+
+def check_story_records(doc: dict) -> list[Finding]:
+    """A story step that decides something names its record, and that record waits for exactly that decision."""
+    out: list[Finding] = []
+    personas = _personas(doc)
+    tender = _prov(doc, "provisional_tender").get("tender")
+    records = {
+        "material_samples": {r["id"]: r for r in _prov(doc, "provisional_material_samples").get("samples", [])},
+        "ncrs": {r["id"]: r for r in _prov(doc, "provisional_quality").get("ncrs", [])},
+        "tenders": {tender["id"]: tender} if tender else {},
+    }
+    evaluating = ("tenders", lambda r, p: r["stage"] == "evaluation", "a tender that is being evaluated")
+    needs = {
+        "submittal:approve": ("material_samples", lambda r, p: r["status"] == "in_review" and r["reviewer_company"] == p["company"],
+                              "a sample that waits for this person's company"),
+        "ncr:decide_cost": ("ncrs", lambda r, p: r["cost_state"] == "pending_decision", "an NCR whose cost is not yet decided"),
+        "tender_evaluation:score": evaluating,
+        "tender_award:recommend": evaluating,
+        "tender_award:approve": evaluating,
+    }
+    for i, story in enumerate(_items(doc, "demo_stories")):
+        for j, step in enumerate(story["steps"]):
+            path = f"$.demo_stories[{i}].steps[{j}]"
+            record = None
+            collection = None
+            if step.get("record") is not None:
+                collection, _, ident = step["record"].partition(":")
+                record = records.get(collection, {}).get(ident)
+                if record is None:
+                    out.append(Finding("STORY-RECORD", f"{path}.record", f"{step['record']!r} is not a record of the seed"))
+                    continue
+            need = needs.get(step["permission"])
+            if need is None:
+                continue
+            wanted, ready, words = need
+            if record is None or collection != wanted or not ready(record, personas[step["persona"]]):
+                out.append(Finding("STORY-RECORD", path, f"{step['permission']} needs {words}"))
+    return out
+
+
+def check_minutes(doc: dict) -> list[Finding]:
+    """A message quotes a meeting only after that meeting was held."""
+    out: list[Finding] = []
+    held = {}
+    for meeting in _items(doc, "meetings"):
+        number = re.search(r"no\. (\d+)", meeting["title"])
+        if number:
+            held[int(number.group(1))] = meeting["held_day"]
+    chat = _prov(doc, "provisional_chat")
+    for kind in ("threads", "channels"):
+        for i, conversation in enumerate(chat.get(kind, [])):
+            for j, message in enumerate(conversation["messages"]):
+                for number in MEETING_RE.findall(message["body"]):
+                    day = held.get(int(number))
+                    if day is None or message["sent_day"] < day:
+                        out.append(Finding("MINUTES", f"$.provisional_chat.{kind}[{i}].messages[{j}].body",
+                                           f"quotes meeting {number} before it was held"))
+    return out
+
+
+PROVISIONAL_RULES = (check_text_of_records, check_sequence, check_work_timing, check_story_records, check_minutes, check_calendar, check_prov_names, check_prov_org, check_prov_docs, check_prov_approvals, check_prov_tender,
                      check_prov_variations, check_prov_assistant, *WAVE1_RULES,
                      check_responsibility, check_emergency, check_document_exchange, check_pre_submission, check_deliveries)
 
