@@ -52,6 +52,8 @@ CREATE POLICY "grt_record_grant" ON "grt_conversion_jobs" AS RESTRICTIVE FOR ALL
 CREATE POLICY "grt_writer_insert" ON "grt_conversion_jobs" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ((select public.grt_caller_may_write()));--> statement-breakpoint
 CREATE POLICY "grt_writer_update" ON "grt_conversion_jobs" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING (true) WITH CHECK ((select public.grt_caller_may_write()));--> statement-breakpoint
 CREATE POLICY "grt_writer_delete" ON "grt_conversion_jobs" AS RESTRICTIVE FOR DELETE TO "pm_app" USING ((select public.grt_caller_may_write()));--> statement-breakpoint
+-- The owner of the table is held to the policies too.
+ALTER TABLE "grt_conversion_jobs" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE ON "grt_conversion_jobs" TO "pm_app";--> statement-breakpoint
 -- CJ001 a job names another file than the one stored, CJ002 a frozen column changed,
 -- CJ003 the result is not the PDF made for this job, CJ004 nothing to confirm.

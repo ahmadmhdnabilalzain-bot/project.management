@@ -34,7 +34,7 @@ import {
 // The sample records stand in for a type whose PDFs get a canonical copy (submittal revisions).
 vi.mock('../../src/modules/attachments/canonical-copy-record-types.js', async () => {
   const { SAMPLE_RECORD_TYPE: type } = await import('../grants/sample-grt-table.js');
-  return { CANONICAL_COPY_RECORD_TYPES: [type] };
+  return { CANONICAL_COPY_RECORD_TYPES: [type], DRAWING_CONVERSION_RECORD_TYPES: [] };
 });
 
 const SIZE = 2048;
