@@ -27,8 +27,8 @@ def main() -> None:
     for name, build, revision, seed in SHEETS:
         sheet, info = build(revision)
         manifest.append({
-            "file": f"{name}.pdf", "cad": f"{name}.dxf", "number": info.number,
-            "revision": info.revision, "title": seed["title"], **{k: v for k, v in seed.items() if k != "title"},
+            "file": f"{name}.pdf", "cad": f"{name}.dxf",
+            "number": info.number, "revision": info.revision, **seed,
         })
         if args.names and name not in args.names:
             continue
