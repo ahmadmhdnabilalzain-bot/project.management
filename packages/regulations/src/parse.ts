@@ -207,7 +207,7 @@ const titleOf = (line: string, id: string): string =>
     .replace(/^(#{1,6} |- )/, '')
     .replaceAll('**', '')
     .replace(id, '')
-    .replace(/\[[VSU]\b[^\]]*\]/g, '')
+    .replace(/\[[VSU]\b[^[\]]*\]/g, '')
     .replace(/^[\s:·—–-]+/, '')
     .slice(0, 200)
     .trim();
@@ -255,7 +255,7 @@ export function parseReference(
         topicCode: found.id.split('-').slice(1, -1).join('-'),
         authorities: authoritiesIn([...base.section, lines[found.first] ?? ''].join('\n')),
         mark: markOf(base.statement),
-        markNotes: [...new Set(base.statement.match(/\[[VSU]\b[^\]\n]+\]/g) ?? [])],
+        markNotes: [...new Set(base.statement.match(/\[[VSU]\b[^[\]\n]+\]/g) ?? [])],
         sources: own.length > 0 ? own : [...new Set(inherited)],
         sourceFrom: own.length > 0 ? 'entry' : inherited.length > 0 ? 'section' : 'none',
         readOn,

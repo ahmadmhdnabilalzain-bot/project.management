@@ -1,5 +1,6 @@
 /** How an entry is cut into the pieces that may be quoted. */
 import { latinDigits } from './quantities.js';
+import { withoutSourceLinks } from './source-links.js';
 
 const ABBREVIATION =
   /\b(?:arts?|cl|no|nos|vs|pp?|e\.g|i\.e|approx|incl|excl|min|max|ch|para|adm|res|exec|cab|dec|reg|sec|ref|sched)\.$/i;
@@ -22,10 +23,11 @@ export const plainClaim = (text: string): string => unmarked(text).replace(/^[-*
 
 /** A line of an entry without its mark tags, source links and list marker. */
 export function plain(text: string): string {
-  const withoutTokens = text
-    .replace(/\(\s*\[source[^\]]*\]\([^\s]*\)\s*\)/g, ' ')
-    .replace(/\[source[^\]]*\]\([^\s]*\)/g, ' ')
-    .replace(/\[[VSU]\]/g, ' ');
+  const withoutWrapped = withoutSourceLinks(text, { wrapped: true });
+  const withoutTokens = withoutSourceLinks(withoutWrapped, { wrapped: false }).replace(
+    /\[[VSU]\]/g,
+    ' ',
+  );
   return unmarked(withoutTokens).replace(LIST_MARKER, '').trim();
 }
 
