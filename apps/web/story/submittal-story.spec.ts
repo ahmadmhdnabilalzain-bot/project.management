@@ -91,7 +91,7 @@ async function openFromBell(page: Page, said: string) {
     .filter({ has: page.getByText('Unread') })
     .first();
   await expect(async () => {
-    await page.goto('/');
+    await page.goto('/my-work');
     await page.getByRole('link', { name: /^Updates, .*unread/ }).click({ timeout: 3_000 });
     await expect(notice).toBeVisible({ timeout: 3_000 });
   }).toPass({ timeout: 60_000 });
@@ -141,7 +141,7 @@ test('a consultant reviews, signs and returns, and the contractor sends a new re
 
   await test.step('the consultant finds it on My work', async () => {
     await expect(async () => {
-      await engineer.goto('/');
+      await engineer.goto('/my-work');
       await expect(
         engineer.getByRole('region', { name: 'Waiting for you' }).getByText(`Review: ${TITLE}`),
       ).toBeVisible({ timeout: 3_000 });

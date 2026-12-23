@@ -46,3 +46,9 @@ describe('a date with its time', () => {
     expect(shown).toContain('10:01');
   });
 });
+
+describe('a date stays on one line', () => {
+  it.each(['en', 'ar'] as const)('holds its parts together in %s', (language) => {
+    expect(createFormatters({ language }).date(Date.UTC(2026, 11, 29))).not.toMatch(/ /);
+  });
+});

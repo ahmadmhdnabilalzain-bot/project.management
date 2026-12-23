@@ -976,6 +976,7 @@ submittals:
     reviewer_company: 'lead-alder-finch'
     submitted_day: -16
     required_on_site_day: 90
+    answered_day: -6
     revision: 1
     comment_actions: []
     resubmission_blocked: false
@@ -1082,6 +1083,7 @@ submittals:
     reviewer_company: 'sup-keystone'
     submitted_day: -500
     required_on_site_day: -480
+    answered_day: -490
     revision: 0
     comment_actions: []
     resubmission_blocked: false
@@ -1097,6 +1099,7 @@ submittals:
     reviewer_company: 'lead-alder-finch'
     submitted_day: -18
     required_on_site_day: -3
+    answered_day: -10
     revision: 0
     comment_actions: []
     resubmission_blocked: false
@@ -1112,6 +1115,7 @@ submittals:
     reviewer_company: 'mepc-cobalt-grove'
     submitted_day: -17
     required_on_site_day: -10
+    answered_day: -12
     revision: 0
     comment_actions: []
     resubmission_blocked: false

@@ -70,8 +70,13 @@ export function SamplePage({
       <ShowcaseHeader
         title={nameIn(material)}
         subtitle={
-          <p>
+          <p className="flex flex-wrap items-center gap-2">
             <MaterialPill status={material.status} t={t} />
+            {material.open_choice && (
+              <span className="text-sm text-text-muted">
+                {pick(material.open_choice, material.open_choice_ar ?? material.open_choice)}
+              </span>
+            )}
           </p>
         }
         breadcrumbs={[

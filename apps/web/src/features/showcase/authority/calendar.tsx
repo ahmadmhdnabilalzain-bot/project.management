@@ -59,7 +59,7 @@ export function Calendar({ inspections }: { readonly inspections: readonly Inspe
           {monthName}
         </p>
       </div>
-      <div className="overflow-x-auto">
+      <div className="scroll-edge overflow-x-auto">
         <table className="w-full min-w-128 table-fixed border-collapse text-xs lg:text-sm">
           <caption className="sr-only">{t('calendarOf', { month: monthName })}</caption>
           <thead>

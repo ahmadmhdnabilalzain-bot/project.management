@@ -162,13 +162,31 @@ export const Stamp = (props: SectionProps): ReactElement => {
             <bdi>{code.label}</bdi>
           </h3>
           <Condition {...props} />
+          {review.resubmitBy !== undefined &&
+          (review.outcome === 'revise_and_resubmit' || review.outcome === 'rejected') ? (
+            <p className="again">
+              {t.sendAgainBy} <strong>{format.longDate(review.resubmitBy)}</strong>
+            </p>
+          ) : null}
           {review.resubmitForRecord ? <p className="condition">{t.resubmitForRecord}</p> : null}
           <dl>
             <dt>{t.reviewedBy}</dt>
             <dd>
               <bdi>{review.reviewerName}</bdi> · <bdi>{review.reviewerPosition}</bdi>
             </dd>
-            <dt>{t.reviewedOn}</dt>
+            {review.receivedOn === undefined ? null : (
+              <>
+                <dt>{t.receivedOn}</dt>
+                <dd>{format.date(review.receivedOn)}</dd>
+              </>
+            )}
+            {review.dueOn === undefined ? null : (
+              <>
+                <dt>{t.dueOn}</dt>
+                <dd>{format.date(review.dueOn)}</dd>
+              </>
+            )}
+            <dt>{review.receivedOn === undefined ? t.reviewedOn : t.answeredOn}</dt>
             <dd>{format.date(review.reviewedOn)}</dd>
           </dl>
         </div>

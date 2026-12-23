@@ -8,7 +8,7 @@
 It makes the database, the services and their variables, runs the database work as one-off jobs
 inside Render, and deploys: queues, database admin, API, sign-in, file store, renderer, worker,
 web. It can be run again: what is there is used, never made twice. It touches only the project
-`mubinflow-projects`, and stops at the first thing that fails.
+`mubinflow-project-management`, and stops at the first thing that fails.
 
 The passwords and keys of the demo are made here and kept in a file outside the repository, mode
 600 (DEMO_STATE_FILE, else ~/.config/mubinflow-demo/state.json). They are never printed. Keep the
@@ -277,6 +277,8 @@ class Up:
         self.wanted = blueprint()
         self.declared = {s["name"]: s for s in self.wanted["services"]}
         self.render = demo.Render()
+        # Names of the parts that are there: what a failed run leaves switched on.
+        self.standing: set[str] = set()
         self.project, self.environment = self.find_project()
 
     def call(self, method: str, path: str, body: object = None):
@@ -305,6 +307,13 @@ class Up:
             if entry[key]["name"] == name
         ]
         ours = [item for item in found if item["id"] in self.render.ours]
+        if len(ours) > 1:
+            raise demo.DemoError(
+                f"There are two parts called {name} in {demo.RENDER_PROJECT}. Delete the one that "
+                "is not the demo's in the Dashboard: none is chosen here."
+            )
+        if ours:
+            self.standing.add(name)
         if found and not ours:
             raise demo.DemoError(
                 f"{name} exists outside {demo.RENDER_PROJECT}: nothing is touched there."
@@ -319,6 +328,7 @@ class Up:
                 f"(it says {made.get('environmentId')}). Delete it in the Dashboard."
             )
         self.render.ours.add(made["id"])
+        self.standing.add(name)
         print(f"created {name}")
         return made
 
@@ -335,6 +345,9 @@ class Up:
                 "diskSizeGB": wanted["diskSizeGB"], "ipAllowList": wanted["ipAllowList"],
             })  # fmt: skip
             found = self.ours("database", wanted["name"], found)
+        if found.get("suspended") == "suspended":
+            # Paused by `off`: it never becomes available by itself.
+            self.call("POST", f"postgres/{found['id']}/resume")
         deadline = time.monotonic() + DEPLOY_SECONDS
         while self.call("GET", f"postgres/{found['id']}").get("status") != "available":
             if time.monotonic() > deadline:
@@ -410,6 +423,12 @@ class Up:
         # Kept before anything is made with them.
         demo.save_state(state)
 
+        # Looked at before anything is made or changed: a name that is there twice stops the run.
+        for service in self.wanted["services"]:
+            self.existing("services", service["name"])
+        for database in self.wanted["databases"]:
+            self.existing("postgres", database["name"])
+
         ordered = self.by_price()
         # The first thing made is the cheapest one; the database follows it.
         services = {ordered[0]["name"]: self.service(ordered[0])}
@@ -463,7 +482,23 @@ class Up:
     def finished(self, web: str) -> None:
         print(f"\nThe demo is up: {web}")
         print(f"Passwords and the key of the private link are in {demo.state_file()}.")
+        print(f"Copy {demo.state_file()} into a password manager now. It is the only copy of the "
+              "passwords, and the files of a cloud machine go with the machine.")  # fmt: skip
         print("Next: demo.py check, demo.py data, demo.py save. Schedule demo.py off.")
+
+    def left_on(self) -> str:
+        """What a run that stopped leaves on, what it costs, and how to switch it off."""
+        if not self.standing:
+            return ""
+        wanted = {
+            kind: [part for part in self.wanted[kind] if part["name"] in self.standing]
+            for kind in ("services", "databases")
+        }
+        *_, day = costs(wanted)
+        return (
+            f"Still there, on and billed: {', '.join(sorted(self.standing))}.\n"
+            f"That is about {day:.2f} USD a day. Switch it off: python3 scripts/demo/demo.py off"
+        )
 
     def storage(self, url: str, kept: dict[str, str]) -> None:
         environment = {
@@ -569,6 +604,7 @@ def main(argv: list[str]) -> int:
         return 2
     branch = os.environ.get("DEMO_BRANCH", BRANCH)
     rebuild = "--rebuild-data" in argv
+    run = None
     try:
         if "--plan" in argv:
             print(price_list(blueprint()))
@@ -580,9 +616,17 @@ def main(argv: list[str]) -> int:
                   f"a day, {paused:.2f} paused. Nothing was called. To go on: add --yes.")  # fmt: skip
             return 2
         else:
-            Up(branch).run(rebuild)
-    except demo.DemoError as error:
-        print(f"render_up: {error}", file=sys.stderr)
+            with demo.locked():
+                run = Up(branch)
+                run.run(rebuild)
+    except BaseException as error:
+        left = run.left_on() if run else ""
+        if isinstance(error, demo.DemoError):
+            print(f"render_up: {error}", file=sys.stderr)
+        if left:
+            print(left, file=sys.stderr)
+        if not isinstance(error, demo.DemoError):
+            raise
         return 1
     return 0
 

@@ -15,7 +15,9 @@
     display: none;
   }
 
+  .print-sheet,
   .print-sheet * {
+    color-scheme: light;
     color: black;
   }
 }

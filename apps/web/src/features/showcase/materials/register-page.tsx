@@ -6,7 +6,7 @@ import { useMaterials } from './use-materials';
 
 export function RegisterPage() {
   const records = useMaterials();
-  const { t, viewer, materials, nameOf, nameIn, date } = records;
+  const { t, viewer, materials, nameOf, nameIn, date, pick } = records;
   if (!viewer) return null;
   const rows = visibleMaterials(materials, viewer);
   return (
@@ -46,7 +46,7 @@ export function RegisterPage() {
             key: 'name',
             header: t('field.material'),
             cell: (m) => (
-              <div className="min-w-48">
+              <div className="min-w-40">
                 <MaterialName id={m.id} records={records} />
               </div>
             ),
@@ -62,7 +62,16 @@ export function RegisterPage() {
           {
             key: 'status',
             header: t('field.status'),
-            cell: (m) => <MaterialPill status={m.status} t={t} />,
+            cell: (m) => (
+              <span className="flex flex-col items-start gap-1">
+                <MaterialPill status={m.status} t={t} />
+                {m.open_choice && (
+                  <span className="text-xs text-text-muted">
+                    {pick(m.open_choice, m.open_choice_ar ?? m.open_choice)}
+                  </span>
+                )}
+              </span>
+            ),
           },
           {
             key: 'by',

@@ -15,6 +15,8 @@ type DecisionState = 'open' | 'late' | 'decided' | 'other';
 const TONE = { open: 'info', late: 'danger', decided: 'success', other: 'neutral' } as const;
 const STATES: readonly DecisionState[] = ['late', 'open', 'decided', 'other'];
 
+const isSettled = (d: { status: string }) => d.status === 'decided' || d.status === 'withdrawn';
+
 function stateOf(decision: Decision): DecisionState {
   if (decision.status === 'decided') return 'decided';
   if (decision.status !== 'open') return 'other';
@@ -36,7 +38,7 @@ function Swatch({ colour }: { readonly colour: string }) {
       className="w-full rounded-control border border-card-line"
     >
       <rect width="120" height="60" fill={colour} />
-      <path d="M0 45 120 25M0 58 120 38" className="stroke-on-accent" strokeOpacity="0.25" />
+      <path d="M0 45 120 25M0 58 120 38" stroke="white" strokeOpacity="0.25" />
     </svg>
   );
 }
@@ -103,7 +105,14 @@ function Page({ recordId }: PageProps) {
       <ShowcaseHeader title={t('decisions')} />
       <Register
         caption={t('decisions')}
-        rows={[...rows].sort((a, b) => a.due_day - b.due_day)}
+        // What waits comes first, soonest due first; what is settled follows, newest first.
+        rows={rows.toSorted(
+          (a, b) =>
+            Number(isSettled(a)) - Number(isSettled(b)) ||
+            (isSettled(a)
+              ? (b.decided_day ?? b.due_day) - (a.decided_day ?? a.due_day)
+              : a.due_day - b.due_day),
+        )}
         getRowId={(d) => d.id}
         searchText={(d) => `${d.ref} ${d.title} ${d.title_ar ?? ''}`}
         filters={[

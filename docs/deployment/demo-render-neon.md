@@ -24,7 +24,7 @@ pm-demo-admin  (sleeps; database work runs on it as one-off jobs)
 Only `pm-demo-web`, `pm-demo-auth` and `pm-demo-files` have a public address. The database takes
 no connection from outside Render (`ipAllowList: []`). The sizes are in `render.yaml`.
 
-Everything is inside the Render project `mubinflow-projects`. **The same account may hold other
+Everything is inside the Render project `mubinflow-project-management`. **The same account may hold other
 apps: do nothing outside that project.** The commands refuse anything outside it.
 
 ## Make the demo
@@ -355,10 +355,23 @@ cause is fixed: it repeats nothing that is there.
 ## Switch everything off
 
 `demo.py off` stops the compute charges. The disks of the database and the file store are billed
-for as long as they exist. To leave **no cost at all**, delete, in `mubinflow-projects` only:
+for as long as they exist. To leave **no cost at all**, delete, in `mubinflow-project-management` only:
 `pm-demo-web`, `pm-demo-auth`, `pm-demo-api`, `pm-demo-worker`, `pm-demo-renderer`,
 `pm-demo-keycloak`, `pm-demo-files`, `pm-demo-admin`, `pm-demo-valkey`,
 `pm-demo-session-valkey` and the database `pm-demo-db`. Keep the project.
+
+## When a run stops half way
+
+- `render_up.py` names what is there, on and billed, with its price a day. Switch it off with
+  `python3 scripts/demo/demo.py off`, or put the fault right and run it again: what is there is
+  used, not made twice.
+- `off` tries every part whatever one of them does, and names what still runs. Run it again.
+- One person, on one machine: `render_up.py --yes`, `save`, `reset`, `age` and `key` refuse to run
+  while another of them runs there. Nothing guards two machines.
+- Two parts of one name in the project stop a run. Delete the one that is not the demo's.
+- A message that variables are still on a service names them: delete them there, in the Dashboard.
+- The passwords are in the state file alone (`demo.py where`). Copy it into a password manager
+  after the first run.
 
 ## Verification status
 

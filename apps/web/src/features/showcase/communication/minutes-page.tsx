@@ -30,7 +30,7 @@ function ActionLine({ action }: { readonly action: Action }) {
     since.push(`${t('nextCheck')}: ${when(action.nextCheckDay)}`);
   }
   return (
-    <div className="flex flex-col gap-1 rounded-control border border-card-line bg-surface-2 px-3 py-2 text-sm">
+    <div className="flex flex-col gap-1 border-t border-divider py-2 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span>
           <RecordLink to={`communication/actions/${action.code}`}>{action.code}</RecordLink>{' '}
@@ -122,14 +122,22 @@ function Minutes({ meetingId }: { readonly meetingId: string }) {
       )}
       {carried.length > 0 && (
         <Card title={t('carriedOver')}>
-          <ul className="flex flex-col gap-2">
-            {carried.map(({ action, age }) => (
-              <li key={action.code} className="flex flex-col gap-1">
-                <span className="text-sm text-text-muted">{t('age', { count: age })}</span>
-                <ActionLine action={action} />
-              </li>
+          <div className="flex flex-col gap-4">
+            {[...new Set(carried.map(({ age }) => age))].map((age) => (
+              <section key={age} className="flex flex-col gap-2">
+                <h3 className="text-sm text-text-muted">{t('age', { count: age })}</h3>
+                <ul className="flex flex-col gap-2">
+                  {carried
+                    .filter((one) => one.age === age)
+                    .map(({ action }) => (
+                      <li key={action.code}>
+                        <ActionLine action={action} />
+                      </li>
+                    ))}
+                </ul>
+              </section>
             ))}
-          </ul>
+          </div>
         </Card>
       )}
     </div>
@@ -140,7 +148,12 @@ function MeetingList() {
   const { t, day, person, pick, format } = useWords();
   const { meetings } = useOperations();
   const actions = useActions();
-  const rows = [...meetings].sort((a, b) => b.scheduled_day - a.scheduled_day);
+  // The last held meeting comes first; the coming ones follow, soonest first.
+  const rows = meetings.toSorted(
+    (a, b) =>
+      Number(a.status !== 'held') - Number(b.status !== 'held') ||
+      (a.status === 'held' ? b.scheduled_day - a.scheduled_day : a.scheduled_day - b.scheduled_day),
+  );
   return (
     <div className="flex flex-col gap-4">
       <ShowcaseHeader title={t('minutes')} description={t('minutesHint')} />

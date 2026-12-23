@@ -17,12 +17,12 @@ export function Matrix({ site }: { readonly site: Site }) {
         tabIndex={0}
         role="region"
         aria-label={t('progress.matrix')}
-        className="relative overflow-x-auto rounded-card border border-card-line bg-surface shadow-elev-1"
+        className="scroll-edge relative overflow-x-auto"
       >
         <table className="w-full border-collapse text-xs lg:text-sm">
           <thead>
             <tr>
-              <th scope="col" className={cx(head, 'sticky start-0 bg-surface text-start')}>
+              <th scope="col" className={cx(head, 'sticky start-0 bg-canvas text-start')}>
                 {t('activity.floor')}
               </th>
               {TRADE_GROUP_IDS.map((group) => (
@@ -39,7 +39,7 @@ export function Matrix({ site }: { readonly site: Site }) {
               <tr key={row.floor} className="border-b border-divider last:border-b-0">
                 <th
                   scope="row"
-                  className="sticky start-0 whitespace-nowrap bg-surface px-1 py-1 text-start font-medium lg:px-2"
+                  className="sticky start-0 whitespace-nowrap bg-canvas px-1 py-1 text-start font-medium lg:px-2"
                 >
                   {t(`floor.${row.floor}`)}
                 </th>

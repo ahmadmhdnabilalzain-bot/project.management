@@ -3,6 +3,8 @@ import type { DocumentLocale } from '../../../core/types.js';
 
 export interface ReviewStampMessages {
   readonly reviewedBy: string;
+  /** Before the date by which a returned submittal comes again. */
+  readonly sendAgainBy: string;
   readonly reference: string;
   readonly revision: string;
   /** After the time of day. */
@@ -22,8 +24,9 @@ export interface ReviewStampMessages {
 
 const en: ReviewStampMessages = {
   reviewedBy: 'Reviewed by',
+  sendAgainBy: 'Send again by',
   reference: 'Ref.',
-  revision: 'Rev.',
+  revision: 'Submittal rev.',
   timeZone: 'GST',
   fingerprint: 'SHA-256 of the reviewed sheet',
   title: 'Consultant’s review',
@@ -52,8 +55,9 @@ const en: ReviewStampMessages = {
 // Arabic wording is a draft for a native reader, as that of the review sheet is.
 const ar: ReviewStampMessages = {
   reviewedBy: 'تمت المراجعة من',
+  sendAgainBy: 'يُعاد تقديمه في موعد أقصاه',
   reference: 'المرجع',
-  revision: 'الإصدار',
+  revision: 'إصدار التقديم',
   timeZone: 'بتوقيت الإمارات',
   fingerprint: 'بصمة SHA-256 للمخطط الذي تمت مراجعته',
   title: 'مراجعة الاستشاري',

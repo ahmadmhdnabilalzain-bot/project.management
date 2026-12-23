@@ -29,6 +29,17 @@ const pages = [
   ['calendar', 'Project calendar'],
 ] as const;
 
+describe('the calendar', () => {
+  it('links_each_inspection_and_delivery_to_its_record', async () => {
+    await renderApp({ path: `${base}/calendar`, projects: asParty('developer') });
+    await screen.findByRole('heading', { level: 1, name: 'Project calendar' });
+
+    const targets = (await screen.findAllByRole('link')).map((a) => a.getAttribute('href') ?? '');
+    expect(targets.some((href) => href.includes('quality-safety/inspections/'))).toBe(true);
+    expect(targets.some((href) => href.endsWith('materials/deliveries'))).toBe(true);
+  });
+});
+
 const records = [
   'minutes/mtg-013',
   'minutes/mtg-017',
@@ -68,12 +79,12 @@ describe('the records', () => {
     expect(document.body.textContent).not.toContain('example.com');
   });
 
-  it('lists_the_two_whole_courses_first', async () => {
+  it('lists_what_is_checked_today_first', async () => {
     await renderApp({ path: `${base}/actions` });
 
     await screen.findByRole('heading', { level: 1 });
     const links = screen.getAllByRole('link', { name: /^ACT-LH-/ });
-    expect(links.slice(0, 2).map((link) => link.textContent)).toEqual(['ACT-LH-208', 'ACT-LH-211']);
+    expect(links.slice(0, 2).map((link) => link.textContent)).toEqual(['ACT-LH-202', 'ACT-LH-210']);
   });
 
   it('names_the_consultant_and_the_reason_on_the_printed_answer', async () => {

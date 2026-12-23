@@ -55,42 +55,6 @@ deliveries:
     remark_ar: null
     storage_place: null
     unit_price_aed: 68
-  - id: 'mdl-006'
-    material: 'mat-004'
-    delivery_note_no: '999-DN-4406'
-    supplier_company: 'sup-coral-boards'
-    buyer_company: 'gc-ironbark'
-    due_day: -14
-    received_day: -14
-    unit: 'm2'
-    ordered_qty: 90
-    delivered_qty: 90
-    refused_qty: 0
-    inspection: 'accepted'
-    inspection_no: null
-    inspection_record: null
-    remark: null
-    remark_ar: null
-    storage_place: 'Basement B1 store'
-    unit_price_aed: 410
-  - id: 'mdl-007'
-    material: 'mat-004'
-    delivery_note_no: '999-DN-4407'
-    supplier_company: 'sup-coral-boards'
-    buyer_company: 'gc-ironbark'
-    due_day: -2
-    received_day: -2
-    unit: 'm2'
-    ordered_qty: 60
-    delivered_qty: 60
-    refused_qty: 0
-    inspection: 'pending'
-    inspection_no: null
-    inspection_record: null
-    remark: null
-    remark_ar: null
-    storage_place: 'Basement B1 store'
-    unit_price_aed: 410
   - id: 'mdl-020'
     material: 'mat-022'
     delivery_note_no: '999-DN-4420'
@@ -526,14 +490,6 @@ stock:
     minimum: 300
     used_per_week: 180
     storage_place: 'Container C4'
-  - id: 'stk-017'
-    material: 'mat-004'
-    holder_company: 'gc-ironbark'
-    unit: 'm2'
-    on_hand: 140
-    minimum: 80
-    used_per_week: 60
-    storage_place: 'Basement B1 store'
   - id: 'stk-018'
     material: 'mat-029'
     holder_company: 'gc-ironbark'
@@ -572,7 +528,7 @@ long_lead:
       - key: 'due_on_site'
         day: 24
         done: false
-    needed_day: 30
+    needed_day: 38
     note: 'Shafts must be handed over before the cars arrive.'
     note_ar: 'يجب تسليم آبار المصاعد قبل وصول المقصورات.'
   - id: 'll-02'
@@ -657,20 +613,20 @@ long_lead:
     responsible_company: 'gc-ironbark'
     stages:
       - key: 'ordered'
-        day: 4
-        done: false
+        day: -150
+        done: true
       - key: 'factory_test'
-        day: 14
-        done: false
+        day: -110
+        done: true
       - key: 'shipped'
-        day: 22
-        done: false
+        day: -6
+        done: true
       - key: 'due_on_site'
-        day: 32
+        day: 6
         done: false
     needed_day: 12
-    note: 'Submittal still to be submitted. It drives the building enclosure date.'
-    note_ar: 'طلب الاعتماد لم يُقدَّم بعد، وعليه يتوقف موعد إغلاق غلاف المبنى.'
+    note: 'Approved with code A; the earlier floors are installed. The last batch is on its way and drives the building enclosure date.'
+    note_ar: 'معتمدة بالرمز A، ورُكّبت دفعات الطوابق السابقة. الدفعة الأخيرة في الطريق وعليها يتوقف موعد إغلاق غلاف المبنى.'
   - id: 'll-06'
     name: 'Fresh air handling unit, 800 L/s'
     name_ar: 'وحدة مناولة الهواء النقي، 800 ل/ث'

@@ -48,7 +48,7 @@ export function SubmittalLink({ record }: { readonly record: Submittal }) {
   return (
     <Link
       to={`/projects/${encodeURIComponent(projectId)}/document-control/submittals`}
-      search={() => ({ q: record.title })}
+      search={() => ({ view: 'all', q: record.title })}
       className="whitespace-nowrap text-accent-text underline"
     >
       <bdi dir="ltr">{record.number}</bdi>

@@ -4,6 +4,7 @@ import { Select } from '../../../components/ui/select';
 import { Figures, Register, RecordLink, ShowcaseHeader, StatusPill } from '../ui';
 import { useUrlState } from '../ui/url-state';
 import { ActivityPage } from './activity-page';
+import { DateOutlook } from './date-outlook';
 import { Gantt } from './gantt';
 import type { Zoom } from './gantt-rows';
 import {
@@ -188,6 +189,7 @@ function Programme({ site }: { readonly site: Site }) {
     <div className="flex flex-col gap-4">
       <ShowcaseHeader title={t('programme.title')} description={t('programme.description')} />
       <ProgrammeFigures site={site} />
+      <DateOutlook site={site} />
       <div className="flex flex-wrap items-end gap-3">
         <ToggleGroup
           label={t('programme.view')}

@@ -16,17 +16,17 @@ provisional_handover:
   meter_inputs:
     authority:
       coverage: 'verified'
-      counted: 12
+      counted: 20
       met: 9
       waived: 0
     quality:
-      hold_points_total: 50
-      hold_points_released: 46
+      hold_points_total: 80
+      hold_points_released: 38
       critical_snags_total: 10
       critical_snags_accepted: 8
   expected_meter:
-    readiness_bp: 7050
-    blocking_count: 28
+    readiness_bp: 4383
+    blocking_count: 80
     waived_units: 1
     days_to_handover: 290
   toc:
@@ -117,7 +117,7 @@ provisional_handover:
       provider_company: 'gc-ironbark'
       via_company: null
       reviewer_company: 'lead-alder-finch'
-      status: 'accepted'
+      status: 'in_review'
       required: true
       due_day: -35
       last_change_day: -26
@@ -145,7 +145,7 @@ provisional_handover:
       provider_company: 'gc-ironbark'
       via_company: null
       reviewer_company: 'lead-alder-finch'
-      status: 'accepted'
+      status: 'in_review'
       required: true
       due_day: -21
       last_change_day: -36
@@ -159,7 +159,7 @@ provisional_handover:
       provider_company: 'gc-ironbark'
       via_company: null
       reviewer_company: 'lead-alder-finch'
-      status: 'accepted'
+      status: 'in_review'
       required: true
       due_day: -64
       last_change_day: -41
@@ -173,7 +173,7 @@ provisional_handover:
       provider_company: 'gc-ironbark'
       via_company: null
       reviewer_company: 'lead-alder-finch'
-      status: 'accepted'
+      status: 'in_review'
       required: true
       due_day: -57
       last_change_day: -46
@@ -187,7 +187,7 @@ provisional_handover:
       provider_company: 'gc-ironbark'
       via_company: null
       reviewer_company: 'lead-alder-finch'
-      status: 'accepted'
+      status: 'in_review'
       required: true
       due_day: -50
       last_change_day: -51
@@ -215,7 +215,7 @@ provisional_handover:
       provider_company: 'gc-ironbark'
       via_company: null
       reviewer_company: 'lead-alder-finch'
-      status: 'accepted'
+      status: 'in_review'
       required: true
       due_day: -36
       last_change_day: -6

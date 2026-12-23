@@ -140,14 +140,7 @@
       },
       "minItems": 1
     },
-    "provisional_authority_missing": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "required": ["name", "name_ar"]
-      },
-      "minItems": 1
-    },
+
     "provisional_systems": {
       "type": "array",
       "items": {
@@ -4210,6 +4203,7 @@
                     "sent_day": {
                       "$ref": "#/$defs/day"
                     },
+                    "body_ar": { "type": "string", "minLength": 1 },
                     "body": {
                       "$ref": "#/$defs/text"
                     },
@@ -4227,7 +4221,7 @@
                       "$ref": "#/$defs/text"
                     }
                   },
-                  "required": ["id", "author", "sent_day", "at", "body"],
+                  "required": ["id", "author", "sent_day", "at", "body", "body_ar"],
                   "additionalProperties": false
                 },
                 "minItems": 1
@@ -4302,6 +4296,7 @@
                     "sent_day": {
                       "$ref": "#/$defs/day"
                     },
+                    "body_ar": { "type": "string", "minLength": 1 },
                     "body": {
                       "$ref": "#/$defs/text"
                     },
@@ -4319,7 +4314,7 @@
                       "$ref": "#/$defs/text"
                     }
                   },
-                  "required": ["id", "author", "sent_day", "at", "body"],
+                  "required": ["id", "author", "sent_day", "at", "body", "body_ar"],
                   "additionalProperties": false
                 },
                 "minItems": 1

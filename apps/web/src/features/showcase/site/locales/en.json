@@ -306,5 +306,35 @@
     "owner": "Held by",
     "back": "Way back",
     "backText": "Recovery plan due {{date}}: bracket batch 2 on site, a second window fixing team from level 7, and the assembly details sent to the consultant."
+  },
+  "outlook": {
+    "title": "Will the date hold?",
+    "holds": "In the forecast, yes: handover on {{date}}, the programme date of {{baseline}}.",
+    "slips": "Not as planned: handover is forecast on {{date}}, {{days}} days after {{baseline}}.",
+    "noFloat": "No float is left on: {{names}}. A day lost on any of these moves the handover.",
+    "milestone": "Late: the building enclosure, {{days}} days, forecast {{date}}.",
+    "absorbed": "Float takes it up: every activity running late still has at least {{days}} days before it moves the handover.",
+    "recovery": "Recovery: {{code}} “{{title}}”, with {{owner}}, due {{due}}.",
+    "daysWon": "The days it wins are not stated yet.",
+    "open": "See the actions",
+    "extension": "{{company}} asks for {{days}} days with approved variations, not granted. The contract date stays {{date}}.",
+    "variations": "See the variations",
+    "and": ", "
+  },
+  "building": {
+    "title": "The building today",
+    "help": "Each floor is coloured by the furthest stage that is at least half done there, from the programme. Choose a floor to see its work.",
+    "floors": "Floors",
+    "legend": "Legend",
+    "work": "Work on this floor: {{floor}}",
+    "none": "No activity of its own in the programme.",
+    "stage": {
+      "notStarted": "Not started",
+      "frame": "Frame",
+      "blockwork": "Blockwork",
+      "windows": "Windows",
+      "services": "Services",
+      "finishes": "Finishes"
+    }
   }
 }

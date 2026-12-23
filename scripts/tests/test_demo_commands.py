@@ -87,6 +87,8 @@ class DemoCommandTest(unittest.TestCase):
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
         base = f"http://127.0.0.1:{server.server_address[1]}"
+        folder = tempfile.TemporaryDirectory()  # the run lock lies beside the state file
+        self.addCleanup(folder.cleanup)
         environment = {
             "RENDER_API_BASE": f"{base}/render",
             "RENDER_API_KEY": "render-test-value",
@@ -94,7 +96,7 @@ class DemoCommandTest(unittest.TestCase):
             "DEMO_AUTH_URL": base,
             "DEMO_FILES_URL": base,
             "NO_PROXY": "127.0.0.1",
-            "DEMO_STATE_FILE": str(ROOT / "no-such-state.json"),
+            "DEMO_STATE_FILE": str(Path(folder.name) / "no-such-state.json"),
         }
         absent = mock.patch.object(demo, "DATA_PROGRAM", ROOT / "no-such-program.py")
         absent.start()
@@ -118,6 +120,21 @@ class DemoCommandTest(unittest.TestCase):
         self.assertEqual(len(parts), len(demo.SERVICES) + 1)
         self.assertTrue(all(path.endswith("/suspend") for path in parts))
         self.assertEqual(parts[-1], "/render/postgres/dpg-ours/suspend")
+
+    def test_every_place_names_the_same_render_project(self) -> None:
+        root = Path(__file__).resolve().parents[2]
+        blueprint = (root / "render.yaml").read_text(encoding="utf-8")
+        listed = blueprint.split("\nprojects:\n", 1)[1].split("environments:", 1)[0]
+        self.assertEqual(re.findall(r"- name: (\S+)", listed), [demo.RENDER_PROJECT])
+        for place in (
+            "render.yaml",
+            "scripts/demo/render_up.py",
+            "docs/deployment/demo-render-neon.md",
+        ):
+            text = (root / place).read_text(encoding="utf-8")
+            named = set(re.findall(r"mubinflow-project[\w-]*", text))
+            with self.subTest(place=place):
+                self.assertEqual(named, {demo.RENDER_PROJECT})
 
     def test_a_service_outside_the_demo_project_is_never_touched(self) -> None:
         with mock.patch.object(demo, "SERVICES", (*demo.SERVICES, "another-app")):

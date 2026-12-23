@@ -28,10 +28,10 @@
 # Validated against Render's published JSON Schema (https://render.com/schema/render.yaml.json);
 # the exact command is in the runbook.
 
-# The project `mubinflow-projects` already exists. scripts/demo/render_up.py makes what this file
+# The project `mubinflow-project-management` already exists. scripts/demo/render_up.py makes what this file
 # describes through Render's API; no Blueprint has to be created in the Dashboard.
 projects:
-  - name: mubinflow-projects
+  - name: mubinflow-project-management
     environments:
       - name: demo
         # ------------------------------------------------------------------- Database

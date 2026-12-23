@@ -45,7 +45,9 @@ class DemoDataTest(unittest.TestCase):
             len(seed["submittals"]),
         )
         answered = [row["ends"] for row in submittals if row["ends"] in data.ANSWERS]
-        self.assertEqual(len(answered), data.ANSWERED)
+        # The spread, and those the preview areas name beside it.
+        self.assertGreaterEqual(len(answered), data.ANSWERED)
+        self.assertLessEqual(len(answered), data.ANSWERED + len(data.NAMED_BY_THE_AREAS))
         self.assertEqual(set(answered), set(data.ANSWERS))  # every answer is there
         for row in drawings:
             for sheet in row["sheets"]:
@@ -100,6 +102,35 @@ class DemoDataTest(unittest.TestCase):
             with self.subTest(today=today):
                 self.assertLess(due.weekday(), 5)
                 self.assertIn((due - today).days, (10, 11, 12))
+
+    def test_every_submittal_the_preview_areas_name_is_loaded(self) -> None:
+        showcase = ROOT / "apps/web/src/features/showcase"
+        files = [
+            path for path in showcase.rglob("*")
+            if path.suffix in (".ts", ".tsx", ".json", ".yaml") and ".test." not in path.name
+            and "_example" not in path.parts
+        ]  # fmt: skip
+        source = "\n".join(path.read_text(encoding="utf-8") for path in files)
+        seeds = set(re.findall(r"demo-seed:([0-9a-z-]+\.yaml)", source))
+        source += "".join(
+            (ROOT / "docs/design/demo-seed" / name).read_text(encoding="utf-8")
+            for name in seeds
+            if not name.startswith("03-")
+        )
+        seed = data.seed_reader().parse_yaml(data.SEED_FILE.read_text(encoding="utf-8"), "seed")
+        named = {
+            entry["number"]
+            for entry in seed["submittals"]
+            if re.search(rf"(submittals:|['\"]){re.escape(entry['id'])}(?![\w-])", source)
+            or re.search(rf"\b{re.escape(entry['number'])}\b", source)
+        }
+        loaded = {row["number"] for row in data.read_plan()[1]}
+        self.assertGreater(len(named), 20)
+        self.assertEqual(sorted(named - loaded), [])
+
+    def test_a_drawing_is_found_in_the_register_by_the_number_on_its_sheet(self) -> None:
+        for drawing in data.read_plan()[0]:
+            self.assertTrue(drawing["title"].startswith(f"{drawing['number']} "))
 
     def test_the_text_document_it_makes_is_a_pdf_with_a_true_index(self) -> None:
         made = data.simple_pdf(["A (test) line", "سطر"])

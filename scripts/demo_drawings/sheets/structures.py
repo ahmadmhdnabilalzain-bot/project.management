@@ -287,7 +287,7 @@ def staircase(revision: str):
     v.dims([0, width, 2600 - width, 2600], 5900, "x", 5600)
     v.dims([0, bottom, bottom + flight, 5600], -600, "y", -200)
     sheet.paper.title((45, 206), 1, "STAIR PLAN - TYPICAL FLOOR", "1:25", 110)
-    s = sheet.view(25, (220, 200, 300, 370), (2500, 2000))
+    s = sheet.view(25, (220, 200, 300, 370), (2750, 2000))
 
     def flight_profile(x0, z0, direction):
         points = [(x0, z0)]

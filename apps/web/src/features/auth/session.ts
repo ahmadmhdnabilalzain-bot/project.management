@@ -3,6 +3,7 @@ import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-quer
 import { useApiClient } from '../../api/api-client-context';
 import { ApiError } from '../../api/errors';
 import { dropPersonalCache } from '../../api/personal-cache';
+import { forgetOthers } from '../../api/unsent-work';
 import { sessionQueryKey } from '../../api/query-keys';
 
 export type SignedInUser = Extract<SessionResponse, { authenticated: true }>['user'];
@@ -18,13 +19,24 @@ export type SessionState =
 const FRESH_FOR_MS = 60_000;
 
 /**
+ * The apps whose person is signing out. Until the page leaves, a request still on its way comes
+ * back with a `401`, and "your session ran out" must not overtake the sign-out's own way out.
+ */
+const leaving = new WeakSet<QueryClient>();
+
+export function setLeaving(queryClient: QueryClient, isLeaving: boolean): void {
+  if (isLeaving) leaving.add(queryClient);
+  else leaving.delete(queryClient);
+}
+
+/**
  * The one reaction to a `401` from any call: ask the server again who this is. The gate then
  * acts on the answer. The session call itself is left out, because its `401` is already that
  * answer.
  */
 export function createSessionLossHandler(queryClient: QueryClient) {
   return (error: ApiError): void => {
-    if (error.operation === sessionRoute.operationId) return;
+    if (error.operation === sessionRoute.operationId || leaving.has(queryClient)) return;
     void queryClient.invalidateQueries({ queryKey: sessionQueryKey }, { cancelRefetch: false });
   };
 }
@@ -58,6 +70,9 @@ export function useSessionQuery() {
     refetchOnWindowFocus: 'always',
     networkMode: 'always',
     queryFn: async ({ signal }): Promise<SessionState> => {
+      // Asked again while signing out, on focus for one: what is shown stays until the page leaves.
+      const shown = queryClient.getQueryData<SessionState>(sessionQueryKey);
+      if (leaving.has(queryClient) && shown) return shown;
       try {
         const { data, status } = await client.call(sessionRoute, { signal });
         if (status !== 200 || !('authenticated' in data) || !data.authenticated) {
@@ -68,6 +83,7 @@ export function useSessionQuery() {
         if (isSomeoneElse(queryClient.getQueryData<SessionState>(sessionQueryKey), next)) {
           dropPersonalCache(queryClient);
         }
+        forgetOthers(data.user.identityId);
         return next;
       } catch (error) {
         if (error instanceof ApiError && error.status === 401) {

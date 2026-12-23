@@ -55,7 +55,7 @@ describe('without a session', () => {
   it('shows_an_error_with_a_retry_when_the_session_cannot_be_read', async () => {
     const user = refusal(503, 'SESSION_STORE_UNAVAILABLE', 'getSession');
 
-    const { assign, api } = await renderApp({ user });
+    const { assign, api } = await renderApp({ path: '/my-work', user });
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Sign-in is not available right now.',
@@ -154,6 +154,24 @@ describe('the company', () => {
 });
 
 describe('sign-out', () => {
+  it('is_not_overtaken_by_a_request_that_was_still_on_its_way', async () => {
+    const { api, assign, onUnauthorized, queryClient } = await renderApp({ user: testUser() });
+    await userEvent.click(await screen.findByRole('button', { name: /Account menu/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    await waitFor(() => {
+      expect(assign).toHaveBeenCalledWith('/signed-out');
+    });
+
+    // The page has not left yet, and a file it asked for comes back refused.
+    api.state.user = null;
+    onUnauthorized(refusal(401, 'SESSION_EXPIRED', 'downloadAttachment'));
+    await queryClient.invalidateQueries({ queryKey: sessionQueryKey });
+    // Time for the screen to act on an answer, if it took one.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    expect(assign.mock.calls).toEqual([['/signed-out']]);
+  });
+
   it('keeps_the_person_signed_in_and_says_so_when_it_fails', async () => {
     const { api, assign } = await renderApp();
     const answer = api.call.getMockImplementation();

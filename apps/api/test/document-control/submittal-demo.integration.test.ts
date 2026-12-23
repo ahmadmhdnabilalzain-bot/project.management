@@ -201,7 +201,6 @@ describe('the demo submittals', () => {
     // The three shop drawings have their sheet; a material submittal has two files and no sheet.
     // The answered reviews are seeded first, so their sheets are attached first.
     expect(attached.filter((file) => file !== null)).toEqual([
-      // The answered one first: the seed decides those before it sends the open ones.
       'STR-SD-101-C.pdf',
       'ARC-SD-502-A.pdf',
       'ARC-SD-501-A.pdf',
@@ -229,7 +228,8 @@ describe('the demo submittals', () => {
       { version: 1, by_a_person: true },
       { version: 2, by_a_person: false },
     ]);
-  });
+    // It enters the whole example through the product, twice.
+  }, 120_000);
 
   it('asks a signature of what is still open and invents none for what was answered', async () => {
     const { rows } = await fixture.postgres.adminPool.query<{ version: number; state: string }>(

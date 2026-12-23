@@ -48,6 +48,8 @@ export interface ClaimView {
   readonly due: string;
   readonly paid: string | undefined;
   readonly daysLate: number;
+  /** Days a paid claim was settled ahead of its due day. */
+  readonly daysEarly: number;
   readonly variations: readonly string[];
   /** Absent for anyone but the contractor that raised the claim (L-062). */
   readonly money?: ClaimMoney;
@@ -77,6 +79,7 @@ export function claimViews(viewer: Viewer, data: MoneyData): readonly ClaimView[
       due: claim.due_date,
       paid: claim.paid_date,
       daysLate: daysLate(claim.due_day, claim.paid_day),
+      daysEarly: claim.paid_day === null ? 0 : Math.max(0, claim.due_day - claim.paid_day),
       variations: claim.variations,
       ...(claim.amounts && isOwn(viewer, claim.contractor)
         ? {
@@ -195,6 +198,45 @@ export function developerMoney(viewer: Viewer, data: MoneyData) {
   };
 }
 
+/**
+ * What the building will cost the developer in the end, from the developer's file alone: what is
+ * committed, the variations approved and still open, and what the budget keeps for work not under
+ * a contract. No payment claim and no subcontract takes part.
+ */
+export function costForecast(viewer: Viewer, data: MoneyData) {
+  if (!isDeveloper(viewer)) return undefined;
+  const { budget } = developerMoney(viewer, data);
+  const total = (rows: typeof budget, of: (line: (typeof budget)[number]) => number) =>
+    rows.reduce((sum, line) => sum + of(line), 0);
+  const isContingency = (line: { heading: string }) => line.heading === 'Contingency';
+  const underContract = budget.filter((line) => line.contract);
+  const outside = budget.filter((line) => !line.contract && !isContingency(line));
+  const approved = data.contracts.reduce(
+    (sum, contract) => sum + (contract.sum?.approved_variations_aed ?? 0),
+    0,
+  );
+  const pending = variationViews(viewer, data)
+    .filter((v) => v.status === 'awaiting_owner' || v.status === 'under_assessment')
+    .reduce((sum, v) => sum + (v.money?.assessed ?? v.money?.quoted ?? 0), 0);
+  const contracts = total(underContract, (line) => line.committed);
+  const appointments = total(outside, (line) => line.committed);
+  const toSpend = total(outside, (line) => line.budget - line.committed);
+  const whole = total(budget, (line) => line.budget);
+  const final = contracts + appointments + approved + pending + toSpend;
+  return {
+    budget: whole,
+    contracts,
+    appointments,
+    approved,
+    pending,
+    toSpend,
+    final,
+    underBudget: whole - final,
+    contingencyLeft:
+      total(budget.filter(isContingency), (line) => line.budget) - approved - pending,
+  };
+}
+
 export const VAT_PCT = 5;
 
 export interface Terms {
@@ -215,8 +257,8 @@ export interface ContractView extends Pick<
 > {
   readonly start: string;
   readonly end: string;
-  readonly daysApproved: number;
-  readonly newEnd: string;
+  /** Asked with approved variations, never granted: `end` is the one completion date. */
+  readonly daysAsked: number;
   readonly retention: number;
   readonly retentionCapPct: number;
   readonly defectsMonths: number;
@@ -242,9 +284,6 @@ function termsOf(contract: Contract): Terms | undefined {
   };
 }
 
-const addDays = (day: string, days: number): string =>
-  new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
-
 /**
  * The developer's own contracts. The consultants and the rest of the client side follow the
  * works contracts and their own, without a sum; a contractor has its own.
@@ -255,7 +294,7 @@ export function contractViews(viewer: Viewer, data: MoneyData): readonly Contrac
     const isParty = contract.company === viewer.companyId;
     const follows = contract.kind === 'main_contract' && viewer.side !== 'contractor';
     if (!isDeveloper(viewer) && !isParty && !follows) return [];
-    const daysApproved = data.variations
+    const daysAsked = data.variations
       .filter((v) => v.contract === contract.id && v.status === 'approved')
       .reduce((total, v) => total + (v.days_assessed ?? 0), 0);
     const terms =
@@ -271,8 +310,7 @@ export function contractViews(viewer: Viewer, data: MoneyData): readonly Contrac
         kind: contract.kind,
         start: contract.start_date,
         end: contract.end_date,
-        daysApproved,
-        newEnd: addDays(contract.end_date, daysApproved),
+        daysAsked,
         retention: contract.retention_pct,
         retentionCapPct: contract.retention_cap_pct,
         defectsMonths: contract.defects_months,

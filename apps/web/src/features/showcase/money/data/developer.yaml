@@ -75,7 +75,7 @@ project_budget:
     heading: 'Main works'
     heading_ar: 'الأعمال الرئيسية'
     contract: 'con-main'
-    budget_aed: 86000000
+    budget_aed: 85400000
     other_committed_aed: 0
   - id: 'bud-02'
     heading: 'MEP works'
@@ -129,7 +129,7 @@ project_budget:
     heading: 'Contingency'
     heading_ar: 'الاحتياطي'
     contract: ''
-    budget_aed: 4150000
+    budget_aed: 4750000
     other_committed_aed: 0
 payment_plan:
   - month: 1

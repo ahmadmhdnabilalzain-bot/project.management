@@ -165,7 +165,7 @@
     "title": "Safety overview",
     "description": "Permits to work, talks, observations and incidents on the site.",
     "daysWithout": "Days without a lost-time injury",
-    "permitsToday": "Permits in force today",
+    "permitsToday": "Permits in force now",
     "openObservations": "Open observations",
     "talksWeek": "Toolbox talk attendances, last 7 days",
     "today": "Permits of today",
@@ -177,8 +177,8 @@
     "middayOff": "Out of season now; it applies again from {{start}}.",
     "middayExemptions_one": "{{count}} exemption.",
     "middayExemptions_other": "{{count}} exemptions.",
-    "hoursNote_one": "{{number}} hour worked since",
-    "hoursNote_other": "{{number}} hours worked since",
+    "hoursNote_one": "{{number}} hour worked since then",
+    "hoursNote_other": "{{number}} hours worked since then",
     "suspendedNote_one": "{{number}} suspended",
     "suspendedNote_other": "{{number}} suspended",
     "highNote_one": "{{number}} of high risk",
@@ -209,7 +209,9 @@
     },
     "endedAt": "Ended {{time}}",
     "from": "from {{time}}",
-    "safetyOfficer": "Safety officer of {{company}}"
+    "safetyOfficer": "Safety officer of {{company}}",
+    "leftMinutes": "{{minutes}} min left",
+    "dayOff": "The site is closed today: no permit is in force."
   },
   "talk": {
     "title": "Toolbox talks"
@@ -242,7 +244,8 @@
       "collapse": "Collapse",
       "utility_strike": "Damaged utility",
       "security": "Security"
-    }
+    },
+    "siteNumber": "Site number"
   },
   "sketch": {
     "found": "Drawn illustration of the fault: {{what}}",
