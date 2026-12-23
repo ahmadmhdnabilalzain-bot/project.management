@@ -91,10 +91,10 @@ documents:
     status: 'published'
     owner_company: 'lead-alder-finch'
     issued_day: -300
-  - id: 'doc-spec-085113'
+  - id: 'doc-spec-084400'
     kind: 'specification'
-    number: '08 51 13'
-    title: 'Section 08 51 13, Aluminium windows'
+    number: '08 44 00'
+    title: 'Section 08 44 00, Windows and glazed bays'
     discipline: 'architecture'
     revision: '1'
     status: 'published'
@@ -996,7 +996,7 @@ submittals:
   - id: 'sub-008'
     number: 'SUB-LH-SD-006'
     kind: 'shop_drawing'
-    title: 'Window frame fixings'
+    title: 'Glazed bay brackets'
     status: 'b_acknowledged'
     review_code: 'B'
     contractor_company: 'gc-ironbark'
@@ -1007,7 +1007,7 @@ submittals:
     revision: 1
     comment_actions:
       - id: 'sca-801'
-        text: 'Show the damp proof course and sealant at the sill'
+        text: 'Add fire stop detail at slab edge'
         status: 'closed'
     resubmission_blocked: false
   - id: 'sub-009'
@@ -1674,7 +1674,7 @@ submittals:
   - id: 'sub-041'
     number: 'SUB-LH-SD-ARC-003'
     kind: 'shop_drawing'
-    title: 'Aluminium window assembly details'
+    title: 'Glazed bay unit assembly details'
     status: 'contractor_check'
     review_code: null
     contractor_company: 'gc-ironbark'
@@ -1686,7 +1686,7 @@ submittals:
     comment_actions: []
     resubmission_blocked: false
     register_only: true
-    title_ar: 'تفاصيل تجميع وحدات الحائط الستائري'
+    title_ar: 'تفاصيل تجميع وحدات الواجهة الزجاجية'
     discipline: 'ARC'
     sheet: null
   - id: 'sub-042'
@@ -1886,7 +1886,7 @@ submittals:
   - id: 'sub-051'
     number: 'SUB-LH-MS-006'
     kind: 'MS'
-    title: 'Aluminium window installation'
+    title: 'Glazed bay installation'
     status: 'review_c'
     review_code: 'C'
     contractor_company: 'gc-ironbark'
@@ -1898,7 +1898,7 @@ submittals:
     comment_actions: []
     resubmission_blocked: false
     register_only: true
-    title_ar: 'طريقة تركيب الحائط الستائري'
+    title_ar: 'طريقة تركيب الواجهة الزجاجية'
     discipline: 'ARC'
     sheet: null
     answered_day: -7
@@ -2326,7 +2326,7 @@ submittals:
   - id: 'sub-117'
     number: 'SUB-LH-ARC-001'
     kind: 'MAS'
-    title: 'Aluminium windows and glass'
+    title: 'Window and glazed bay system'
     status: 'closed_approved'
     review_code: 'A'
     contractor_company: 'gc-ironbark'
@@ -2338,7 +2338,7 @@ submittals:
     comment_actions: []
     resubmission_blocked: false
     register_only: true
-    title_ar: 'نوافذ الألمنيوم والزجاج'
+    title_ar: 'النوافذ والواجهات الزجاجية'
     discipline: 'ARC'
     sheet: null
     answered_day: -163
