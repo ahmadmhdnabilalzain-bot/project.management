@@ -1,0 +1,136 @@
+-- P-HANDOVER: hand over the records a company alone is responsible for, so that it can leave a project
+-- (docs/design/party-hand-over.md). Two definers for the host organisation only:
+--
+--   pm_grants.records_held_alone(org)    what the company alone holds, per record type, as counts.
+--   pm_grants.hand_over_records(from, to) makes `to` the originator of each of those and drops every
+--                                         grant of `from` on the project. Same counts.
+--
+-- "Alone" is the test of the removal trigger (0035): no other originator that takes part as active or
+-- suspended with a login. The receiver is the host or a main contractor, active and with a login. The
+-- company that hands over is suspended first: it takes part, with no active appointment with a login.
+-- The hand-over takes the project's grant lock EXCLUSIVE, as a removal does (RULINGS §20), so no
+-- grant is given or taken back while it runs.
+--
+-- Attendance events (RULINGS §27, §30): the guard of 0063 still decides each new grant, so a developer
+-- or consultant cannot receive them (GR018). A receiver gets the events; the names stay in the roster,
+-- private to the company that holds the workers.
+--
+-- Errors: GR019 the caller is not the active host of the project; GR020 the receiving company may not
+-- receive records; GR021 the company cannot hand over (it is the host, or it is not suspended).
+--
+-- Rollback: DROP FUNCTION pm_grants.hand_over_records(uuid, uuid), records_held_alone(uuid),
+-- held_alone(uuid), require_host(); REVOKE SELECT (is_host) ON participants FROM pm_grant_definer.
+-- A hand-over already made stays: it is ordinary grant rows, and the audit log says which they were.
+
+GRANT SELECT ("is_host") ON "participants" TO "pm_grant_definer";--> statement-breakpoint
+SET LOCAL ROLE pm_grant_definer;--> statement-breakpoint
+-- The calling company, when it is the active host of the transaction's project. Not a definer.
+CREATE FUNCTION "pm_grants"."require_host"() RETURNS uuid
+LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+	v_tenant uuid := nullif(current_setting('app.tenant_id', true), '')::uuid;
+	v_project uuid := nullif(current_setting('app.project_id', true), '')::uuid;
+	v_caller uuid := nullif(current_setting('app.party_org_id', true), '')::uuid;
+BEGIN
+	IF v_tenant IS NULL OR v_project IS NULL OR v_caller IS NULL THEN
+		RAISE EXCEPTION 'a hand-over needs a tenant, project and party scoped transaction' USING ERRCODE = 'GR001';
+	END IF;
+	IF NOT EXISTS (
+		SELECT 1 FROM public.participants p
+		WHERE p.tenant_id = v_tenant AND p.project_id = v_project AND p.organisation_id = v_caller
+			AND p.is_host AND p.status = 'active' AND p.access_mode = 'user' AND p.deleted_at IS NULL
+	) THEN
+		RAISE EXCEPTION 'only the host organisation of the project hands records over' USING ERRCODE = 'GR019';
+	END IF;
+	RETURN v_caller;
+END;
+$$;--> statement-breakpoint
+-- The records whose only originator that can act is `p_org`. Not a definer.
+CREATE FUNCTION "pm_grants"."held_alone"(p_org uuid) RETURNS TABLE(record_type text, record_id uuid)
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
+	SELECT g.record_type, g.record_id FROM public.record_party_grant g
+	WHERE g.tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
+		AND g.project_id = nullif(current_setting('app.project_id', true), '')::uuid
+		AND g.org_id = p_org AND g.grant_role = 'originator'
+		AND NOT EXISTS (
+			SELECT 1 FROM public.record_party_grant other
+			WHERE other.tenant_id = g.tenant_id AND other.project_id = g.project_id
+				AND other.record_type = g.record_type AND other.record_id = g.record_id
+				AND other.org_id <> p_org AND other.grant_role = 'originator'
+				AND EXISTS (
+					SELECT 1 FROM public.participants p
+					WHERE p.tenant_id = other.tenant_id AND p.project_id = other.project_id
+						AND p.organisation_id = other.org_id
+						AND p.status IN ('active', 'suspended') AND p.access_mode = 'user' AND p.deleted_at IS NULL
+				)
+		)
+$$;--> statement-breakpoint
+CREATE FUNCTION "pm_grants"."records_held_alone"(p_org_id uuid)
+RETURNS TABLE(record_type text, records bigint)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+	PERFORM pm_grants.require_host();
+	RETURN QUERY SELECT h.record_type, count(*) FROM pm_grants.held_alone(p_org_id) h
+		GROUP BY h.record_type ORDER BY h.record_type;
+END;
+$$;--> statement-breakpoint
+CREATE FUNCTION "pm_grants"."hand_over_records"(p_from_org_id uuid, p_to_org_id uuid)
+RETURNS TABLE(record_type text, records bigint)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+	v_tenant uuid := nullif(current_setting('app.tenant_id', true), '')::uuid;
+	v_project uuid := nullif(current_setting('app.project_id', true), '')::uuid;
+	v_caller uuid;
+BEGIN
+	IF current_setting('transaction_isolation') <> 'read committed' THEN
+		RAISE EXCEPTION 'hand_over_records needs a read committed transaction' USING ERRCODE = 'GR013';
+	END IF;
+	-- Alone on the project, as a removal: grants and revokes hold it shared. Taken before any check,
+	-- so that each sees what was committed while this waited.
+	PERFORM pg_advisory_xact_lock(hashtextextended('pm.grants.project:' || coalesce(v_tenant::text, '') || ':' || coalesce(v_project::text, ''), 0));
+	v_caller := pm_grants.require_host();
+	IF p_from_org_id IS NULL OR p_to_org_id IS NULL THEN
+		RAISE EXCEPTION 'hand_over_records: invalid argument' USING ERRCODE = 'GR002';
+	END IF;
+	IF EXISTS (
+		SELECT 1 FROM public.participants p
+		WHERE p.tenant_id = v_tenant AND p.project_id = v_project AND p.organisation_id = p_from_org_id
+			AND p.deleted_at IS NULL AND p.status <> 'removed'
+			AND (p.is_host OR (p.status = 'active' AND p.access_mode = 'user'))
+	) OR NOT EXISTS (
+		SELECT 1 FROM public.participants p
+		WHERE p.tenant_id = v_tenant AND p.project_id = v_project AND p.organisation_id = p_from_org_id
+			AND p.status = 'suspended' AND p.access_mode = 'user' AND p.deleted_at IS NULL
+	) THEN
+		RAISE EXCEPTION 'hand_over_records: the company is not suspended on the project, or is its host' USING ERRCODE = 'GR021';
+	END IF;
+	IF p_to_org_id = p_from_org_id OR NOT EXISTS (
+		SELECT 1 FROM public.participants p
+		WHERE p.tenant_id = v_tenant AND p.project_id = v_project AND p.organisation_id = p_to_org_id
+			AND (p.is_host OR p.party_type = 'main_contractor')
+			AND p.status = 'active' AND p.access_mode = 'user' AND p.deleted_at IS NULL
+	) THEN
+		RAISE EXCEPTION 'hand_over_records: the receiver is not the host or an active main contractor' USING ERRCODE = 'GR020';
+	END IF;
+	-- Counted first: once the receiver is an originator nothing is held alone.
+	RETURN QUERY SELECT h.record_type, count(*) FROM pm_grants.held_alone(p_from_org_id) h
+		GROUP BY h.record_type ORDER BY h.record_type;
+	-- A receiver that already reads a record holds one row on it: it is replaced by the originator one.
+	DELETE FROM public.record_party_grant g
+	USING pm_grants.held_alone(p_from_org_id) h
+	WHERE g.tenant_id = v_tenant AND g.project_id = v_project AND g.org_id = p_to_org_id
+		AND g.record_type = h.record_type AND g.record_id = h.record_id;
+	INSERT INTO public.record_party_grant (tenant_id, project_id, record_type, record_id, org_id, grant_role, granted_by_org_id)
+	SELECT v_tenant, v_project, h.record_type, h.record_id, p_to_org_id, 'originator', v_caller
+	FROM pm_grants.held_alone(p_from_org_id) h;
+	DELETE FROM public.record_party_grant g
+	WHERE g.tenant_id = v_tenant AND g.project_id = v_project AND g.org_id = p_from_org_id;
+END;
+$$;--> statement-breakpoint
+REVOKE ALL ON FUNCTION "pm_grants"."require_host"() FROM PUBLIC;--> statement-breakpoint
+REVOKE ALL ON FUNCTION "pm_grants"."held_alone"(uuid) FROM PUBLIC;--> statement-breakpoint
+REVOKE ALL ON FUNCTION "pm_grants"."records_held_alone"(uuid) FROM PUBLIC;--> statement-breakpoint
+REVOKE ALL ON FUNCTION "pm_grants"."hand_over_records"(uuid, uuid) FROM PUBLIC;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION "pm_grants"."records_held_alone"(uuid) TO "pm_app", "pm_migrator";--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION "pm_grants"."hand_over_records"(uuid, uuid) TO "pm_app", "pm_migrator";--> statement-breakpoint
+RESET ROLE;

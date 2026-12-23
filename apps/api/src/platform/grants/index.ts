@@ -29,6 +29,8 @@ export {
   GRANT_AUDIT_ACTIONS,
   type GrantRecordAccessInput,
   type GrantResult,
+  type HandOverRecordsInput,
+  type HeldRecords,
   type OpenStepGrantInput,
   RecordGrantService,
   type RevokeRecordAccessInput,
