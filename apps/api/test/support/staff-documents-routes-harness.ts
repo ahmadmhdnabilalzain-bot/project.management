@@ -152,9 +152,10 @@ export const settingsColumn = (column: string) =>
     TENANT,
   ]);
 
+/** The name does not repeat the code: random hex can hold "aed", which the money guard refuses. */
 export const newType = (code: string, over: object = {}) => ({
   code,
-  nameEn: `Type ${code}`,
+  nameEn: 'A type of document',
   nameAr: 'نوع',
   subjectKind: 'person',
   domain: 'training',
@@ -174,6 +175,7 @@ export const newType = (code: string, over: object = {}) => ({
 /** A fresh tenant row for `crane_operator` with its own type, so tests do not share rows. */
 export async function craneRow(severity = 'advisory') {
   const type = await post('/document-types', newType(`T-${randomUUID().slice(0, 8)}`));
+  expect(type.status, JSON.stringify(type.body)).toBe(201);
   const staffRoleId = await roleId('crane_operator');
   const created = await post('/requirements', {
     staffRoleId,
@@ -182,7 +184,7 @@ export async function craneRow(severity = 'advisory') {
     emirateProfile: 'any',
     appliesToRegime: 'any',
   });
-  expect(created.status).toBe(201);
+  expect(created.status, JSON.stringify(created.body)).toBe(201);
   return { type: type.body, row: created.body };
 }
 

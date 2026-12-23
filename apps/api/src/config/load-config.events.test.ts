@@ -4,7 +4,7 @@ import { ConfigValidationError, loadConfig } from './load-config.js';
 import { TEST_INSTALLATION } from '../../test/support/installation-identity.js';
 
 const base = {
-  DATABASE_URL: 'postgres://pm_app:pw-fixture@localhost:5432/pm',
+  DATABASE_URL: 'postgres://pm_app:pw-fixture@localhost:5432/pm?sslmode=verify-full',
   DEPLOYMENT_PROFILE: 'local', // not production: no object storage needed here
 } as const;
 
@@ -41,13 +41,15 @@ describe('event transport configuration (ADR-0013)', () => {
   it('reads Valkey and the relay database from the environment', () => {
     const config = loadConfig({
       ...base,
-      VALKEY_URL: 'redis://localhost:6379',
-      EVENTS_RELAY_DATABASE_URL: 'postgres://pm_relay:pw@localhost:5432/pm',
+      VALKEY_URL: 'rediss://localhost:6379',
+      EVENTS_RELAY_DATABASE_URL: 'postgres://pm_relay:pw@localhost:5432/pm?sslmode=verify-full',
       EVENTS_RELAY_BATCH_SIZE: '50',
     });
 
-    expect(config.events.valkeyUrl).toBe('redis://localhost:6379');
-    expect(config.events.relayDatabaseUrl).toBe('postgres://pm_relay:pw@localhost:5432/pm');
+    expect(config.events.valkeyUrl).toBe('rediss://localhost:6379');
+    expect(config.events.relayDatabaseUrl).toBe(
+      'postgres://pm_relay:pw@localhost:5432/pm?sslmode=verify-full',
+    );
     expect(config.events.relay.batchSize).toBe(50);
   });
 
@@ -119,9 +121,9 @@ describe('event transport configuration (ADR-0013)', () => {
     } as const;
 
     for (const url of [
-      'postgres://pm_relay:pm_relay_dev@db:5432/pm',
-      'postgres://pm_migrator:real@db:5432/pm',
-      'postgres://pm_relay:generated@db:5432/pm',
+      'postgres://pm_relay:pm_relay_dev@db:5432/pm?sslmode=verify-full',
+      'postgres://pm_migrator:real@db:5432/pm?sslmode=verify-full',
+      'postgres://pm_relay:generated@db:5432/pm?sslmode=verify-full',
     ]) {
       expect(problems({ ...production, EVENTS_RELAY_DATABASE_URL: url })).toEqual([
         expect.stringContaining('EVENTS_RELAY_DATABASE_URL: must be unset'),
@@ -145,7 +147,7 @@ describe('event transport configuration (ADR-0013)', () => {
       S3_UPLOAD_ACCESS_KEY_ID: 'upload-key-id',
       S3_UPLOAD_SECRET_ACCESS_KEY: 'upload-secret-value',
     } as const;
-    const url = 'postgres://pm_timer:generated@db:5432/pm';
+    const url = 'postgres://pm_timer:generated@db:5432/pm?sslmode=verify-full';
 
     expect(problems({ ...production, WORKFLOW_TIMER_DATABASE_URL: url })).toEqual([
       expect.stringContaining('WORKFLOW_TIMER_DATABASE_URL: must be unset'),
