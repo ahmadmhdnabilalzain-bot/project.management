@@ -1,6 +1,7 @@
 import type { PinoLogger } from 'nestjs-pino';
 import type { AuditWriter } from '../../platform/audit/audit-writer.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
+import type { InstantPosition } from '../../platform/http/cursor/instant-position.js';
 import { RequestValidationError } from '../../platform/errors/request-validation.error.js';
 import type { Clock } from '../../platform/events/clock.js';
 import type { Outbox } from '../../platform/events/outbox.js';
@@ -27,7 +28,7 @@ const BLOCKER_SERIES = 'BLK';
 
 export interface BlockerPage {
   readonly items: readonly Blocker[];
-  readonly next: { readonly createdAt: Date; readonly id: string } | null;
+  readonly next: InstantPosition | null;
 }
 
 export interface BlockerServiceDependencies {
@@ -118,12 +119,10 @@ export class BlockerService extends Blockers {
       ...rest,
       lateOn: late === true ? dubaiDate(this.deps.clock.now()) : undefined,
     });
-    const items = rows.slice(0, filter.limit);
-    const last = items.at(-1);
+    const items = rows.slice(0, filter.limit).map(({ cursorAt: _, ...blocker }) => blocker);
+    const last = rows[items.length - 1];
     const next =
-      rows.length > filter.limit && last !== undefined
-        ? { createdAt: last.createdAt, id: last.id }
-        : null;
+      rows.length > filter.limit && last !== undefined ? { at: last.cursorAt, id: last.id } : null;
     return { items, next };
   }
 

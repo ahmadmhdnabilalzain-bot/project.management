@@ -9,6 +9,7 @@ import {
   participants,
   projects,
 } from '../../platform/database/schema/index.js';
+import { exactInstant, type InstantPosition } from '../../platform/http/cursor/instant-position.js';
 import type {
   CredentialClass,
   DeviceKind,
@@ -32,7 +33,7 @@ export interface NewDevice {
   readonly clientId: string;
   readonly enrolFingerprint: string;
   readonly enrolledBy: string;
-  /** Set by the service from its clock, in whole milliseconds, so keyset cursors round-trip exactly. */
+  /** Set by the service from its clock. */
   readonly createdAt: Date;
   readonly updatedAt: Date;
 }
@@ -58,12 +59,14 @@ export interface DeviceChanges {
   readonly revokeReason?: DeviceReason;
 }
 
+export type ListedDevice = AttendanceDevice & { readonly cursorAt: string };
+
 export interface DeviceListPage {
   /** Only devices of these organisations: hidden rows never reach a page or a cursor. */
   readonly ownerOrgIds: readonly string[];
   readonly limit: number;
   readonly status?: DeviceStatus;
-  readonly after?: { readonly createdAt: Date; readonly id: string };
+  readonly after?: InstantPosition | undefined;
 }
 
 /** What the ingest path needs to authenticate one request, read under the claimed tenant (RLS). */
@@ -140,7 +143,7 @@ export abstract class AttendanceDeviceRepository {
     tx: TenantTransaction,
     projectId: string,
     page: DeviceListPage,
-  ): Promise<AttendanceDevice[]>;
+  ): Promise<ListedDevice[]>;
   /** Applies `changes` only if the row is still at `expectedRowVersion`; null means it changed. */
   abstract updateDevice(
     tx: TenantTransaction,
@@ -310,7 +313,7 @@ export class DrizzleAttendanceDeviceRepository extends AttendanceDeviceRepositor
     tx: TenantTransaction,
     projectId: string,
     page: DeviceListPage,
-  ): Promise<AttendanceDevice[]> {
+  ): Promise<ListedDevice[]> {
     const conditions = [
       eq(attendanceDevices.projectId, projectId),
       inArray(attendanceDevices.ownerOrgId, [...page.ownerOrgIds]),
@@ -320,9 +323,9 @@ export class DrizzleAttendanceDeviceRepository extends AttendanceDeviceRepositor
     }
     if (page.after !== undefined) {
       const keyset = or(
-        lt(attendanceDevices.createdAt, page.after.createdAt),
+        sql`${attendanceDevices.createdAt} < ${page.after.at}::timestamptz`,
         and(
-          eq(attendanceDevices.createdAt, page.after.createdAt),
+          sql`${attendanceDevices.createdAt} = ${page.after.at}::timestamptz`,
           lt(attendanceDevices.id, page.after.id),
         ),
       );
@@ -331,12 +334,12 @@ export class DrizzleAttendanceDeviceRepository extends AttendanceDeviceRepositor
       }
     }
     const rows = await tx
-      .select(DEVICE_COLUMNS)
+      .select({ ...DEVICE_COLUMNS, cursorAt: exactInstant(attendanceDevices.createdAt) })
       .from(attendanceDevices)
       .where(and(...conditions))
       .orderBy(desc(attendanceDevices.createdAt), desc(attendanceDevices.id))
       .limit(page.limit);
-    return rows.map(toDevice);
+    return rows.map(({ cursorAt, ...row }) => ({ ...toDevice(row), cursorAt }));
   }
 
   async updateDevice(

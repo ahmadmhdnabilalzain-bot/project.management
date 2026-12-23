@@ -9,7 +9,8 @@ import {
   Req,
   Res,
 } from '@nestjs/common';
-import { decodeInstantCursor, encodeInstantCursor } from '../../platform/http/instant-cursor.js';
+import { instantList, listScope } from '../../platform/http/cursor/instant-position.js';
+import { CursorSigner } from '../../platform/http/cursor/signed-cursor.js';
 import { PROBLEM_CODES } from '@pm/contracts';
 import type { ResourceContext } from '@pm/policy';
 import { RequirePermission } from '../../platform/authz/require-permission.decorator.js';
@@ -22,6 +23,7 @@ import type { FastifyReply } from 'fastify';
 import {
   fingerprintRequest,
   IDEMPOTENCY_KEY_HEADER,
+  type IdempotentRequest,
   IdempotencyService,
   parseIdempotencyKey,
 } from '../../platform/idempotency/index.js';
@@ -53,11 +55,13 @@ import {
 } from './attachment.errors.js';
 import { toAttachmentResponse } from './attachment.mapper.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
+import { needsScan } from './attachment-status.js';
 import type { AttachmentCaller } from './attachment.model.js';
 import { AttachmentService } from './attachment.service.js';
 
 const idPipe = new ZodValidationPipe(attachmentIdParamSchema);
 const projectPipe = new ZodValidationPipe(projectIdParamSchema);
+const CURSOR = instantList('attachments', 'createdAt desc,id asc');
 
 /**
  * The attributes of "a record of the caller's own": the project from the path and the caller's
@@ -121,6 +125,7 @@ export class AttachmentController {
   constructor(
     @Inject(AttachmentService) private readonly service: AttachmentService,
     @Inject(IdempotencyService) private readonly idempotency: IdempotencyService,
+    @Inject(CursorSigner) private readonly cursors: CursorSigner,
   ) {}
 
   @Route(createAttachmentRoute)
@@ -181,14 +186,19 @@ export class AttachmentController {
     @Query(new ZodValidationPipe(listAttachmentsQuerySchema)) query: ListAttachmentsQuery,
   ): Promise<AttachmentListResponse> {
     const { recordType, recordId, limit, cursor } = query;
+    const caller = toCaller(request, projectId);
+    const scope = listScope(caller.tenantId, { projectId, recordType, recordId });
     const page = await this.service.listForRecord(
-      toCaller(request, projectId),
+      caller,
       { recordType, recordId },
-      { limit, after: cursor === undefined ? undefined : decodeInstantCursor(cursor) },
+      {
+        limit,
+        after: cursor === undefined ? undefined : this.cursors.decode(CURSOR, scope, cursor),
+      },
     );
     return {
       items: page.items.map(toAttachmentResponse),
-      nextCursor: page.next === null ? null : encodeInstantCursor(page.next),
+      nextCursor: page.next === null ? null : this.cursors.encode(CURSOR, scope, page.next),
     };
   }
 
@@ -200,14 +210,53 @@ export class AttachmentController {
     @Res({ passthrough: true }) reply: FastifyReply,
     @Param('projectId', projectPipe) projectId: string,
     @Param('attachmentId', idPipe) attachmentId: string,
+    @Headers(IDEMPOTENCY_KEY_HEADER) idempotencyHeader: string | undefined,
     @Body(new ZodValidationPipe(completeAttachmentRequestSchema)) body: CompleteAttachmentRequest,
   ): Promise<AttachmentResponse> {
     const caller = toCaller(request, projectId);
-    return toAttachmentResponse(
-      await answeringRetryAfter(reply, () =>
-        this.service.completeUpload(caller, attachmentId, body.sha256),
-      ),
+    const run = async (): Promise<AttachmentResponse> =>
+      toAttachmentResponse(
+        await answeringRetryAfter(reply, () =>
+          this.service.completeUpload(caller, attachmentId, body.sha256),
+        ),
+      );
+    const key = parseIdempotencyKey(idempotencyHeader, 'optional');
+    if (key === undefined) {
+      return run();
+    }
+    const keyed: IdempotentRequest = {
+      tenantId: caller.tenantId,
+      userId: caller.userId,
+      projectId,
+      scope: { tenantId: caller.tenantId, projectId, partyOrgId: caller.principal.orgId },
+      key,
+      fingerprint: fingerprintRequest({
+        method: 'POST',
+        routeTemplate: completeAttachmentRoute.path,
+        pathParams: { projectId, attachmentId },
+        body,
+      }),
+    };
+    // The upload is read and scanned outside any transaction, so the key is not claimed around it.
+    const stored = await this.idempotency.replay(keyed, () =>
+      this.service.getAttachment(caller, attachmentId),
     );
+    if (stored !== null) {
+      void reply.header('idempotent-replayed', 'true');
+      return stored.body as AttachmentResponse;
+    }
+    const response = await run();
+    // No verdict yet: nothing is kept, so the same request scans again.
+    if (!needsScan(response.status)) {
+      await this.idempotency.execute(keyed, () =>
+        Promise.resolve({
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+          body: response,
+        }),
+      );
+    }
+    return response;
   }
 
   @Route(getAttachmentRoute)

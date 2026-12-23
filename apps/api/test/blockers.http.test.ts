@@ -167,6 +167,35 @@ describe('blocker routes', () => {
     expect(seen).toEqual(all.map((item) => item.id));
   });
 
+  it('skips no row when several share one millisecond of the database clock', async () => {
+    asRole(main);
+    const made: string[] = [];
+    for (let i = 0; i < 4; i += 1) {
+      made.push((await post(body())).json<{ blockerId: string }>().blockerId);
+    }
+    // Rows of one transaction share the instant; others differ below the millisecond.
+    const instants = ['10:00:00.123456', '10:00:00.123456', '10:00:00.123455', '10:00:00.123999'];
+    for (const [i, id] of made.entries()) {
+      await f.db.postgres.adminPool.query('update blockers set created_at = $2 where id = $1', [
+        id,
+        `2026-01-05 ${instants[i] ?? ''}+00`,
+      ]);
+    }
+    const all = (await read(`${URL_BASE}?limit=100`)).json<{ items: { id: string }[] }>().items;
+
+    const seen: string[] = [];
+    let cursor: string | null = '';
+    while (cursor !== null && seen.length <= all.length) {
+      const page: { items: { id: string }[]; nextCursor: string | null } = (
+        await read(`${URL_BASE}?limit=1${cursor === '' ? '' : `&cursor=${cursor}`}`)
+      ).json();
+      seen.push(...page.items.map((item) => item.id));
+      cursor = page.nextCursor;
+    }
+
+    expect(seen).toEqual(all.map((item) => item.id));
+  });
+
   it('lets a location-limited user list', async () => {
     asRole(main, role('project_manager', { locationPrefixes: [f.towerAPath] }));
 
@@ -197,6 +226,11 @@ describe('blocker routes', () => {
     expect(money.statusCode).toBe(422);
     expect(money.json<{ code: string }>().code).toBe('MONEY_IN_TEXT');
     expect((await read(`${URL_BASE}?cursor=nonsense`)).statusCode).toBe(400);
+    // The unsigned form handed out before cursors were signed.
+    const before = Buffer.from(`2026-01-05T10:00:00.123Z|${randomUUID()}`).toString('base64url');
+    const old = await read(`${URL_BASE}?cursor=${before}`);
+    expect(old.statusCode).toBe(400);
+    expect(old.json()).toMatchObject({ errors: [{ path: 'cursor', message: 'CURSOR_INVALID' }] });
   });
 
   it('is absent when the module is switched off', async () => {

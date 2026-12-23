@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { PinoLogger } from 'nestjs-pino';
 import type { AuditWriter } from '../../platform/audit/audit-writer.js';
+import type { InstantPosition } from '../../platform/http/cursor/instant-position.js';
 import type { Database } from '../../platform/database/database.js';
 import {
   HMAC_CREDENTIAL_CLASSES,
@@ -39,7 +40,8 @@ export interface EnrolResult {
 
 export interface DevicePage {
   readonly items: readonly AttendanceDevice[];
-  readonly nextCursor: string | null;
+  /** Where the next page starts. */
+  readonly next: InstantPosition | null;
 }
 
 /** Revoking for these reasons also retires the device secret (the device is not in friendly hands). */
@@ -236,10 +238,10 @@ export class AttendanceDeviceService {
   async list(
     caller: DeviceCaller,
     projectId: string,
-    query: ListDevicesQuery,
+    query: Omit<ListDevicesQuery, 'cursor'> & { readonly after?: InstantPosition | undefined },
     mayView: DeviceViewPolicy,
   ): Promise<DevicePage> {
-    const after = query.cursor === undefined ? undefined : decodeCursor(query.cursor);
+    const { after } = query;
     return this.database.withScope({ tenantId: caller.tenantId, projectId }, async (tx) => {
       await this.assertProject(tx, projectId);
       const ownerOrgIds = await this.visibleOwners(tx, caller, projectId, mayView);
@@ -250,11 +252,14 @@ export class AttendanceDeviceService {
         ...(query.status === undefined ? {} : { status: query.status }),
         ...(after === undefined ? {} : { after }),
       });
-      const items = rows.slice(0, query.limit);
-      const last = items.at(-1);
+      const items = rows.slice(0, query.limit).map(({ cursorAt: _, ...device }) => device);
+      const last = rows[items.length - 1];
       return {
         items,
-        nextCursor: rows.length > query.limit && last !== undefined ? encodeCursor(last) : null,
+        next:
+          rows.length > query.limit && last !== undefined
+            ? { at: last.cursorAt, id: last.id }
+            : null,
       };
     });
   }
@@ -450,28 +455,4 @@ export class AttendanceDeviceService {
       },
     });
   }
-}
-
-const CURSOR_SEPARATOR = '|';
-
-export function encodeCursor(device: Pick<AttendanceDevice, 'createdAt' | 'id'>): string {
-  return Buffer.from(`${device.createdAt.toISOString()}${CURSOR_SEPARATOR}${device.id}`).toString(
-    'base64url',
-  );
-}
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-
-/** An invalid cursor is a client error (400), never a database error. */
-export function decodeCursor(cursor: string): { createdAt: Date; id: string } {
-  const text = Buffer.from(cursor, 'base64url').toString('utf8');
-  const [iso, id, ...rest] = text.split(CURSOR_SEPARATOR);
-  const createdAt = iso === undefined ? new Date(Number.NaN) : new Date(iso);
-  if (rest.length > 0 || id === undefined || !UUID.test(id) || Number.isNaN(createdAt.getTime())) {
-    throw new AttendanceDeviceError(
-      DEVICE_ERROR_REASONS.cursorInvalid,
-      'The cursor is not valid. Start again without it.',
-    );
-  }
-  return { createdAt, id };
 }

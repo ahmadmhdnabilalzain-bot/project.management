@@ -11,11 +11,7 @@ import {
 import type { Clock } from '../../platform/events/clock.js';
 import { AttendanceDeviceError, DEVICE_ERROR_REASONS } from './attendance-device.errors.js';
 import type { DeviceCaller } from './attendance-device.model.js';
-import {
-  AttendanceDeviceService,
-  decodeCursor,
-  encodeCursor,
-} from './attendance-device.service.js';
+import { AttendanceDeviceService } from './attendance-device.service.js';
 import { credentialAad, parseDeviceKeyId } from './device-credential.js';
 
 const TENANT = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -389,7 +385,7 @@ describe('list and get', () => {
       PROJECT,
       {
         limit: 2,
-        cursor: first.nextCursor ?? '',
+        after: first.next ?? undefined,
       },
       ANY,
     );
@@ -398,7 +394,7 @@ describe('list and get', () => {
       PROJECT,
       {
         limit: 2,
-        cursor: second.nextCursor ?? '',
+        after: second.next ?? undefined,
       },
       ANY,
     );
@@ -410,7 +406,7 @@ describe('list and get', () => {
       'Device 2',
       'Device 1',
     ]);
-    expect(third.nextCursor).toBeNull();
+    expect(third.next).toBeNull();
   });
 
   it('filters by status and 404s a device of another project', async () => {
@@ -426,29 +422,5 @@ describe('list and get', () => {
     expect(
       await reasonOf(r.service.get(ENROLLER, 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', device.id)),
     ).toBe(DEVICE_ERROR_REASONS.deviceNotFound);
-  });
-});
-
-describe('cursor', () => {
-  it('round-trips and rejects anything else as a client error', () => {
-    const cursor = encodeCursor({
-      createdAt: new Date('2026-12-07T05:00:00.123Z'),
-      id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
-    });
-
-    expect(decodeCursor(cursor)).toEqual({
-      createdAt: new Date('2026-12-07T05:00:00.123Z'),
-      id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
-    });
-    for (const bad of [
-      '',
-      '!!!',
-      Buffer.from('x|y').toString('base64url'),
-      Buffer.from('2026-12-07T05:00:00Z|cccccccc-cccc-4ccc-8ccc-cccccccccccc|extra').toString(
-        'base64url',
-      ),
-    ]) {
-      expect(() => decodeCursor(bad)).toThrow(AttendanceDeviceError);
-    }
   });
 });

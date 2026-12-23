@@ -158,6 +158,12 @@ import {
   markEarlyWorksRoute,
   openStageRoute,
 } from './platform/project-stages/project-stage.contract.js';
+import {
+  getSchemeRoute,
+  listSchemesRoute,
+  previewSchemeRoute,
+  setSchemeRoute,
+} from './platform/numbering/numbering-scheme.contract.js';
 
 /**
  * The routes that name no project and act for the chosen company (`@CompanyRoute`), one by one.
@@ -278,6 +284,10 @@ export const API_ROUTES: readonly RouteContract[] = [
   listProgressNodesRoute,
   getStageRoute,
   openStageRoute,
+  listSchemesRoute,
+  getSchemeRoute,
+  setSchemeRoute,
+  previewSchemeRoute,
   markEarlyWorksRoute,
   createSubmittalRoute,
   listSubmittalsRoute,

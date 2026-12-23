@@ -6,6 +6,7 @@ import {
   type DeviceChanges,
   type DeviceInsert,
   type DeviceListPage,
+  type ListedDevice,
   type NewCredential,
   type NewDevice,
   type NewIngestEvent,
@@ -126,7 +127,7 @@ export class InMemoryAttendanceRepository extends AttendanceDeviceRepository {
     _tx: TenantTransaction,
     projectId: string,
     page: DeviceListPage,
-  ): Promise<AttendanceDevice[]> {
+  ): Promise<ListedDevice[]> {
     const rows = [...this.devices.values()]
       .filter((device) => device.projectId === projectId)
       .filter((device) => page.ownerOrgIds.includes(device.ownerOrgId))
@@ -141,10 +142,15 @@ export class InMemoryAttendanceRepository extends AttendanceDeviceRepository {
           return true;
         }
         const t = device.createdAt.getTime();
-        const at = after.createdAt.getTime();
+        const at = new Date(after.at).getTime();
         return t < at || (t === at && device.id < after.id);
       });
-    return Promise.resolve(rows.slice(0, page.limit));
+    return Promise.resolve(
+      rows.slice(0, page.limit).map((device) => ({
+        ...device,
+        cursorAt: device.createdAt.toISOString().replace('Z', '000Z'),
+      })),
+    );
   }
 
   updateDevice(

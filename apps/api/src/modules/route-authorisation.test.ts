@@ -178,8 +178,8 @@ describe('company routes', () => {
 });
 
 describe('route authorisation', () => {
-  it('walks every controller file of the modules', () => {
-    const files = readdirSync(fileURLToPath(new URL('.', import.meta.url)), {
+  it('walks every controller file of the application', () => {
+    const files = readdirSync(fileURLToPath(new URL('..', import.meta.url)), {
       recursive: true,
       encoding: 'utf8',
     }).filter((file) => file.endsWith('.controller.ts'));

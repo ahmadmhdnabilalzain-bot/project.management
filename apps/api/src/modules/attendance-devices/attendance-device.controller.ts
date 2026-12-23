@@ -16,6 +16,8 @@ import {
   type RequestPrincipal,
 } from '../../platform/authz/index.js';
 import { DomainError } from '../../platform/errors/domain-error.js';
+import { instantList, listScope } from '../../platform/http/cursor/instant-position.js';
+import { CursorSigner } from '../../platform/http/cursor/signed-cursor.js';
 import { Route } from '../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
 import { PROBLEM_CODES } from '@pm/contracts';
@@ -46,6 +48,7 @@ import { parseIfMatch } from './device-rules.js';
 
 const projectPipe = new ZodValidationPipe(projectIdParamSchema);
 const devicePipe = new ZodValidationPipe(deviceIdParamSchema);
+const CURSOR = instantList('attendance.devices', 'createdAt desc,id desc');
 
 function principalOf(request: FastifyRequest): RequestPrincipal {
   const principal = getRequestPrincipal(request);
@@ -66,7 +69,10 @@ const etag = (rowVersion: number): string => `"${String(rowVersion)}"`;
 /** HTTP transport for the device registry: identify the caller, parse input, call the service, shape output. */
 @Controller()
 export class AttendanceDeviceController {
-  constructor(@Inject(AttendanceDeviceService) private readonly service: AttendanceDeviceService) {}
+  constructor(
+    @Inject(AttendanceDeviceService) private readonly service: AttendanceDeviceService,
+    @Inject(CursorSigner) private readonly cursors: CursorSigner,
+  ) {}
 
   /**
    * Named exception to R6 (leader ruling on #132): enrolment is idempotent by the client-chosen
@@ -94,13 +100,23 @@ export class AttendanceDeviceController {
     @Param('projectId', projectPipe) projectId: string,
     @Query(new ZodValidationPipe(listDevicesQuerySchema)) query: ListDevicesQuery,
   ): Promise<DeviceListResponse> {
+    const caller = callerOf(request);
+    const scope = listScope(caller.tenantId, { projectId, status: query.status });
+    const { cursor } = query;
     const page = await this.service.list(
-      callerOf(request),
+      caller,
       projectId,
-      { limit: query.limit, status: query.status, cursor: query.cursor },
+      {
+        limit: query.limit,
+        status: query.status,
+        after: cursor === undefined ? undefined : this.cursors.decode(CURSOR, scope, cursor),
+      },
       deviceViewPolicy(principalOf(request), projectId),
     );
-    return { items: page.items.map(toDeviceResponse), nextCursor: page.nextCursor };
+    return {
+      items: page.items.map(toDeviceResponse),
+      nextCursor: page.next === null ? null : this.cursors.encode(CURSOR, scope, page.next),
+    };
   }
 
   @Route(getDeviceRoute)
