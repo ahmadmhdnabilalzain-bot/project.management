@@ -123,6 +123,27 @@ describe('the answer of a submittal', () => {
     expect(screen.queryByRole('region', { name: /^Answer to/ })).not.toBeInTheDocument();
   });
 
+  it('is_not_the_contractors_own_check_after_a_withdrawal_during_the_review', async () => {
+    // Withdrawn while the consultant still had it: the round never ended.
+    const check = reviewStep({
+      ...decided,
+      stepKey: 'contractorCheck',
+      stageIndex: 0,
+      outcome: 'approved',
+      outcomeCode: 'A',
+    });
+    const undecided = reviewStep({ stepId: id('0e002'), status: 'cancelled' });
+    await open({
+      records: [submittal({ state: 'withdrawn', reviewSteps: [check, undecided] })],
+    });
+    expect(screen.queryByRole('region', { name: /^Answer to/ })).not.toBeInTheDocument();
+  });
+
+  it('stays_after_a_withdrawal_of_a_round_that_had_sent_it_back', async () => {
+    await open({ records: [returned({ state: 'withdrawn', outcome: null, outcomeCode: null })] });
+    expect(answer()).toBeInTheDocument();
+  });
+
   it('opens_the_stamped_drawing_first_with_the_original_and_the_sheet_one_click_away', async () => {
     await open({ records: [returned()] });
     expect(await screen.findByText(`viewer: File ${STAMPED.filename}`)).toBeInTheDocument();
