@@ -1,12 +1,14 @@
 import { type BlockerChoices } from '@pm/contracts';
 import { useParams } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useApiClient } from '../../api/api-client-context';
 import { ErrorState, PageHeader, Skeleton } from '../../components/ui';
 import { useDocumentTitle } from '../../shell/use-document-title';
 import { BlockerForm, EMPTY_FIELDS, type Fields } from './blocker-form';
 import type { Draft, Outbox } from './offline/outbox';
 import { draftsChanged, type BlockerDraft } from './offline/session';
+import { startSending } from './sender';
 import { useBlockerChoices, useDrafts } from './use-drafts';
 import { WaitingList } from './waiting-list';
 
@@ -17,6 +19,10 @@ export function BlockersPage() {
   useDocumentTitle(t('title'));
   const choices = useBlockerChoices(projectId);
   const { outbox, drafts, error } = useDrafts(projectId);
+  const client = useApiClient();
+  // Sent from the page's own code too: a part that failed to load without a signal stays failed
+  // until a reload, and whoever can write here must also be able to send.
+  useEffect(() => startSending(client), [client]);
 
   return (
     <>

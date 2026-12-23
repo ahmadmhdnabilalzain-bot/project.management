@@ -11,10 +11,17 @@ import { rememberProject } from '../api/last-project';
 import { useProjectId } from './use-project-id';
 import { UserMenu } from './user-menu';
 
-/** Its own chunk: the frame must not wait for it, and the initial bundle has no room to spare. */
-const NotificationBell = lazy(async () => ({
-  default: (await import('../features/notifications/notification-bell')).NotificationBell,
-}));
+/**
+ * Its own chunk: the frame must not wait for it, and the initial bundle has no room to spare.
+ * Without a signal it may not arrive; then the header has no bell until a reload, and the page,
+ * with whatever is being written on it, stays.
+ */
+const NotificationBell = lazy(() =>
+  import('../features/notifications/notification-bell').then(
+    (module) => ({ default: module.NotificationBell }),
+    () => ({ default: () => null }),
+  ),
+);
 
 export function TopBar() {
   const language = useLanguage();

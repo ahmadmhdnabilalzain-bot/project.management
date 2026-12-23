@@ -319,3 +319,15 @@ test('photos taken without a signal go with the blocker, each once, under neutra
   expect(new Set(store.names).size).toBe(2);
   for (const name of store.names) expect(name).toMatch(/^photo-[0-9a-f]{8}\.jpg$/);
 });
+
+test('a part of the frame that could not be fetched does not take the page with it', async ({
+  page,
+}) => {
+  const fake = newFake();
+  await server(page, fake);
+  // As when the signal drops before the header's bell has arrived.
+  await page.route(/notification-bell/, (route) => route.abort('internetdisconnected'));
+  await page.goto(URL_PATH);
+
+  await expect(page.getByLabel('What is blocked')).toBeVisible();
+});

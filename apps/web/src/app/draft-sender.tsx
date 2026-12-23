@@ -3,8 +3,8 @@ import { useApiClient } from '../api/api-client-context';
 
 /**
  * Sends the drafts written without a signal while any page of a project is open. The code comes
- * after the first download; without a signal that can fail, so it is asked for again when one is
- * back (a lazy component would stay failed).
+ * after the first download and may fail to arrive without a signal: the page is not harmed, and
+ * the drafts go from the blocker page, which carries the sender itself, or after a reload.
  */
 export function DraftSender() {
   const client = useApiClient();
@@ -14,18 +14,14 @@ export function DraftSender() {
     const start = () => {
       import('../features/blockers/sender').then(
         ({ startSending }) => {
-          if (isGone || stop) return;
-          window.removeEventListener('online', start);
-          stop = startSending(client);
+          if (!isGone) stop = startSending(client);
         },
         () => undefined,
       );
     };
-    window.addEventListener('online', start);
     start();
     return () => {
       isGone = true;
-      window.removeEventListener('online', start);
       stop?.();
     };
   }, [client]);
