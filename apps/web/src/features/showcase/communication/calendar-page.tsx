@@ -66,6 +66,7 @@ function useEntries(): readonly Entry[] {
               day: i.scheduled_day,
               kind: 'inspection' as const,
               title: `${i.number} · ${i.title}`,
+              to: `quality-safety/${i.id.startsWith('mir-') ? 'material-inspections' : 'inspections'}/${i.id}`,
             },
           ]
         : [],
@@ -77,6 +78,7 @@ function useEntries(): readonly Entry[] {
         day: d.expected_day,
         kind: 'delivery' as const,
         title: d.material,
+        to: 'materials/deliveries',
       })),
     ...decisions
       .filter((d) => d.status === 'open' && seesDecision(viewer, d))

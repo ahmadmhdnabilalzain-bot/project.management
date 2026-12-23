@@ -17,6 +17,7 @@ const messageSchema = z.object({
   sent_date: z.string(),
   at: z.string(),
   body: z.string(),
+  body_ar: z.string(),
   attachments: z.array(z.string()).optional(),
   task: z.string().optional(),
 });
@@ -108,7 +109,11 @@ function withDueDates(
     conversation: T,
   ): T => ({
     ...conversation,
-    messages: conversation.messages.map((m) => ({ ...m, body: fill(m.body) })),
+    messages: conversation.messages.map((m) => ({
+      ...m,
+      body: fill(m.body),
+      body_ar: fill(m.body_ar),
+    })),
   });
   return { threads: data.threads.map(filled), channels: data.channels.map(filled) };
 }

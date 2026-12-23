@@ -77,7 +77,8 @@ function ConversationList({
                       </span>
                       {last && (
                         <span dir="auto" className="truncate text-sm text-text-muted">
-                          {personOf(data, last.author)?.name}: {last.body}
+                          {personOf(data, last.author)?.name}:{' '}
+                          {language === 'ar' ? last.body_ar : last.body}
                         </span>
                       )}
                     </Link>
@@ -99,8 +100,9 @@ function Messages({
   readonly data: ChatData;
   readonly conversation: Conversation;
 }) {
-  const { t } = useTranslation('showcase-chat');
+  const { t, i18n } = useTranslation('showcase-chat');
   const format = useFormatters();
+  const arabic = i18n.resolvedLanguage === 'ar';
   const dayLabel = (day: number, date: string) =>
     day === 0 ? t('today') : day === -1 ? t('yesterday') : format.date(asDate(date));
   return (
@@ -126,7 +128,7 @@ function Messages({
                   </bdi>
                 </p>
                 <p dir="auto" className="w-fit max-w-prose break-words">
-                  {message.body}
+                  {arabic ? message.body_ar : message.body}
                 </p>
                 {message.attachments && (
                   <ul className="flex flex-wrap gap-2" aria-label={t('attachments')}>
