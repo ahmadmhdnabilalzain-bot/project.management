@@ -107,6 +107,8 @@ are those of §3, without a step.
 | `POST .../notes/me/share` | `markup:create` | `If-Match` and `Idempotency-Key` |
 
 - **Private** means the company that wrote it. Row security allows no other.
+- **Who writes.** `markup:create` today: document controller, resident engineer, inspector and the
+  consultant's design manager. A writing route answers 404 to a person without it.
 - **Share** copies the layer into a row that every company holding the revision reads and that no
   role can change or remove, then clears the private layer.
 - **The published revision only.** A file in work can still be replaced, and a note shared on an

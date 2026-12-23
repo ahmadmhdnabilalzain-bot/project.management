@@ -24,7 +24,10 @@ export const drawingNotesSchema = z.object({
    * revision's file route). Null when the revision has no PDF: nothing can then be drawn.
    */
   canvasFileId: z.uuid().nullable(),
-  /** The caller may save its own private layer now: the revision is the published one. */
+  /**
+   * The caller may save its own private layer now: the revision is the published one, its file is
+   * a PDF and the caller holds `markup:create` for the drawing. Offer no tools when false.
+   */
   editable: z.boolean(),
   /** The caller's own private layer, or null. The same value is in `data` with `mine: true`. */
   myDraftLayerId: z.uuid().nullable(),
@@ -65,7 +68,10 @@ export const putDrawingNoteRoute = defineRoute({
     'Save the caller’s private layer: the whole layer. The first save has no `If-Match`; later saves need it.',
   tags,
   responses: {
-    200: { description: 'The layer; the `ETag` is its row version', schema: drawingNoteLayerSchema },
+    200: {
+      description: 'The layer; the `ETag` is its row version',
+      schema: drawingNoteLayerSchema,
+    },
     400: problem('Invalid request'),
     403: forbidden,
     404: hidden,

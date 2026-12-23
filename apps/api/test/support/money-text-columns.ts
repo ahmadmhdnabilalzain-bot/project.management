@@ -40,6 +40,10 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'blockers.status': { notFreeText: 'CHECK list' },
   'blockers.title_ar': { guardedBy: 'BlockerService.raise: MoneyGuard.checkAll' },
   'blockers.title_en': { guardedBy: 'BlockerService.raise: MoneyGuard.checkAll' },
+  'drawing_notes.document': {
+    guardedBy: 'DrawingNotesService.save: MoneyGuard.checkAll; a share copies what was saved',
+  },
+  'drawing_notes.file_sha256': { notFreeText: 'A hash the server computes.' },
   'markup_annotations.geometry': { notFreeText: 'Numbers the markup schema checks.' },
   'markup_annotations.kind': { notFreeText: 'A closed list the markup schema checks.' },
   'markup_annotations.text': { guardedBy: 'MarkupService.saveLayer: MoneyGuard.checkAll' },

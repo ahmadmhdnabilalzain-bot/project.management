@@ -159,3 +159,7 @@ export {
   tenderParty,
   tenders,
 } from './tendering/tenders.js';
+export {
+  drawingNoteDrafts,
+  drawingNotes,
+} from '../../../modules/document-control/notes/drawing-notes.schema.js';

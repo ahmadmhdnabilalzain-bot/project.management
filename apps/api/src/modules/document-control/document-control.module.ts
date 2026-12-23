@@ -4,6 +4,9 @@ import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { Database } from '../../platform/database/database.js';
 import { type Clock, systemClock } from '../../platform/events/clock.js';
 import { MoneyGuard, MoneyGuardModule } from '../../platform/money-guard/index.js';
+import { DrawingNotesController } from './notes/drawing-notes.controller.js';
+import { DrawingNotesRepository } from './notes/drawing-notes.repository.js';
+import { DrawingNotesService } from './notes/drawing-notes.service.js';
 import { MarkupController } from './markup/markup.controller.js';
 import { MarkupRepository } from './markup/markup.repository.js';
 import { MarkupService } from './markup/markup.service.js';
@@ -64,7 +67,13 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
  */
 @Module({
   imports: [AttachmentsModule, IdempotencyModule, MoneyGuardModule, SigningModule, WorkflowModule],
-  controllers: [DrawingController, MarkupController, SubmittalController, WorkPackageController],
+  controllers: [
+    DrawingController,
+    DrawingNotesController,
+    MarkupController,
+    SubmittalController,
+    WorkPackageController,
+  ],
   providers: [
     { provide: DRAWING_APPROVAL, useValue: approvedSubmittalBehind },
     {
@@ -94,6 +103,25 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
         new WorkPackageChoices(database, cursors),
     },
     { provide: SubmittalRepository, useFactory: () => new SubmittalRepository() },
+    {
+      provide: DrawingNotesService,
+      inject: [Database, IdempotencyService, MoneyGuard, AuditWriter, CLOCK],
+      useFactory: (
+        database: Database,
+        idempotency: IdempotencyService,
+        moneyGuard: MoneyGuard,
+        audit: AuditWriter,
+        clock: Clock,
+      ) =>
+        new DrawingNotesService({
+          database,
+          repository: new DrawingNotesRepository(),
+          idempotency,
+          moneyGuard,
+          audit,
+          clock,
+        }),
+    },
     {
       provide: MarkupService,
       inject: [Database, IdempotencyService, MoneyGuard, AuditWriter, CLOCK],
