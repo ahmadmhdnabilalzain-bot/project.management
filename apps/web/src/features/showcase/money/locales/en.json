@@ -21,7 +21,11 @@
     "certified": "Awaiting payment",
     "paid": "Paid"
   },
-  "holders": { "consultant": "Consultant", "client": "Client", "none": "No one" },
+  "holders": {
+    "consultant": "Consultant",
+    "client": "Client",
+    "none": "No one"
+  },
   "awaitingCertification": "Awaiting certification",
   "awaitingPayment": "Awaiting payment",
   "overdue": "Overdue now",
@@ -64,8 +68,8 @@
   "approvedValue": "Approved variations, AED",
   "pendingValue": "Waiting for a decision, AED",
   "notYet": "Not yet",
-  "budget": "Budget and cash flow",
-  "budgetHint": "Your contract by work package, against what is committed and certified.",
+  "budget": "Budget and payment plan",
+  "budgetHint": "The project budget against what you have committed by contract.",
   "lines": "Cost lines",
   "package": "Work package",
   "item": "Item",
@@ -111,7 +115,11 @@
   "invoice": "Invoice",
   "received": "Received",
   "amount": "Amount",
-  "invoiceStatus": { "paid": "Paid", "due": "To pay", "overdue": "Overdue" },
+  "invoiceStatus": {
+    "paid": "Paid",
+    "due": "To pay",
+    "overdue": "Overdue"
+  },
   "bonds": "Bonds and insurance",
   "bondsHint": "Guarantees and policies, and when each one ends.",
   "kind": "Kind",
@@ -123,9 +131,87 @@
     "workmen": "Workmen's compensation"
   },
   "heldFor": "Held for",
-  "heldForValues": { "developer": "The developer", "subcontractor": "Us, from a subcontractor" },
+  "heldForValues": {
+    "developer": "The developer",
+    "subcontractor": "Us, from a subcontractor"
+  },
   "provider": "Issued by",
   "from": "From",
   "expires": "Expires",
-  "expiry": { "expired": "Expired", "soon": "Ends within 60 days", "valid": "Valid" }
+  "expiry": {
+    "expired": "Expired",
+    "soon": "Ends within 60 days",
+    "valid": "Valid"
+  },
+  "costs": "Cost and cash flow",
+  "costsHint": "Your contract by work package, against what is committed and certified.",
+  "noVariationPrices": "Commitments are contract sums. Variation prices are not part of this view.",
+  "heading": "Budget heading",
+  "projectBudget": "Project budget, AED",
+  "uncommitted": "Not committed, AED",
+  "contingency": "Contingency, AED",
+  "waitingForYou": "Waiting for you",
+  "claimsToPay": "Claims certified and not paid",
+  "lateBy": "{{number}} days late",
+  "paymentPlan": "Your payment plan",
+  "planCaption": "Planned payments, cumulative, in million AED",
+  "contracts": "Contracts",
+  "contractsHint": "The contracts of the project that concern you, and their dates.",
+  "contractsNoValues": "Contract sums are shown only to the parties that pay or are paid under them.",
+  "company": "Company",
+  "contractKind": "Kind",
+  "kindsOfContract": {
+    "main_contract": "Works contract",
+    "consultant_agreement": "Consultancy agreement"
+  },
+  "start": "Start",
+  "end": "Completion",
+  "retentionRate": "Retention",
+  "percent": "{{number}}%",
+  "defects": "Defects period",
+  "months": "{{number}} months",
+  "fines": "Fines",
+  "finesHint": "Fines by the authorities: the cause, who is responsible and by when.",
+  "finesNoAmounts": "Amounts of fines are not shown to consultants.",
+  "authority": "Authority",
+  "cause": "Cause",
+  "responsible": "Responsible",
+  "issued": "Issued",
+  "fineStatus": {
+    "to_pay": "To pay",
+    "paid": "Paid",
+    "appealed": "Under appeal"
+  },
+  "openFines": "To pay",
+  "appealedFines": "Under appeal",
+  "lateFines": "Overdue",
+  "finesAmount": "All fines, AED",
+  "quantities": "Quantities",
+  "quantitiesHint": "The quantities of the bills and how much is done. Rates are not part of this view.",
+  "unit": "Unit",
+  "units": {
+    "number": "No.",
+    "m": "m",
+    "m2": "m²",
+    "m3": "m³",
+    "t": "t"
+  },
+  "inContract": "In the contract",
+  "done": "Done",
+  "progress": "Progress",
+  "awaitingYou": "Awaiting your decision",
+  "approval": "Developer's approval",
+  "approvals": {
+    "given": "Approved",
+    "refused": "Refused",
+    "pending": "Not yet"
+  },
+  "causes": {
+    "weather": "Weather",
+    "owner_request": "Developer's request",
+    "design_change": "Design change",
+    "site_condition": "Site condition",
+    "authority_comment": "Authority comment",
+    "programme_recovery": "Programme recovery"
+  }
 }
