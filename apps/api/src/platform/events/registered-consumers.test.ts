@@ -6,6 +6,7 @@ import {
   workflowReturnedV1,
   workflowStepOpenedV1,
   meetingChangedV1,
+  rfiChangedV1,
   meetingSeriesEndedV1,
   meetingSeriesInvitedV1,
 } from '@pm/contracts';
@@ -36,6 +37,7 @@ describe('registeredConsumers', () => {
       meetingSeriesInvitedV1.type,
       meetingSeriesEndedV1.type,
       meetingChangedV1.type,
+      rfiChangedV1.type,
     ]);
   });
 

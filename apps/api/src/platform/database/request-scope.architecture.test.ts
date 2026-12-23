@@ -136,6 +136,12 @@ const WITH_SCOPE_CALLERS = [
   'modules/document-control/register/issue-on-activation.consumer.ts',
   // The demo submittals: the demo project and the company of each seeded person, both from the
   // provisioning caller, nothing from a request.
+  // Requests for information: each binds the company that acts or reads, under its grants.
+  'modules/document-control/rfis/demo-seed.ts',
+  'modules/document-control/rfis/rfi.attachments.ts',
+  'modules/document-control/rfis/rfi.describe.ts',
+  'modules/document-control/rfis/rfi.notifications.ts',
+  'modules/document-control/rfis/rfi.service.ts',
   'modules/document-control/submittals/demo-seed.ts',
   // An operator restarting one stuck copy: the scope of the company that asked for it, read from
   // the outbox. Once that is purged the operator, who holds both database logins, names project and
@@ -231,6 +237,11 @@ const PARTY_BINDING_FILES = [
   // The demo drawings: the holder of each sheet, derived from the participant rows.
   'modules/document-control/register/demo-seed.ts',
   // The demo submittals: the company of each seeded person, from the provisioning caller.
+  // Requests for information: each binds the company that acts or reads, under its grants.
+  'modules/document-control/rfis/demo-seed.ts',
+  'modules/document-control/rfis/rfi.attachments.ts',
+  'modules/document-control/rfis/rfi.notifications.ts',
+  'modules/document-control/rfis/rfi.service.ts',
   'modules/document-control/submittals/demo-seed.ts',
   // A job on rows protected by grants acts as the company its signed event names.
   'platform/events/consumers/outside-effect.ts',
