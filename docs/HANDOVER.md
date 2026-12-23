@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2026-12-23, 10:55 UTC. The leader is `session_01MHFn2pmJyvNikjPxyrMQCK`, on a new account. The audit (L-068) is read in full; its fixes run beside the interrupted work: see Active work. Everything you need is in the repository: this page, `docs/LEDGER.md` (L-001 to L-082), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §32), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9.
+**Last updated:** 2026-12-23, 10:55 UTC. The leader is `session_01MHFn2pmJyvNikjPxyrMQCK`, on a new account. The audit (L-068) is read in full; its fixes run beside the interrupted work: see Active work. Everything you need is in the repository: this page, `docs/LEDGER.md` (L-001 to L-083), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §32), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9.
 
 This page lets a fresh Claude account resume with no other context. It follows
 SBAR (Situation, Background, Assessment, Recommendation), the handoff format
@@ -324,6 +324,8 @@ No fault gives one company the data of another. The findings stay out of this re
 | `claude/p4-showcase-authority` | Authority permits and inspections | `session_01MHFn2qNgUf643k1c9FGPfc` |
 | `claude/p4-showcase-materials` | Pictures for all areas, samples, deliveries, stock | `session_01MHFn2qMdDoBkY2wWhjDio1` |
 | `claude/p4-demo-drawings-mep` | About 30 sheets of every building system, the drawings and submittals of seed file 03 | `session_01MHFn2tte7imLPxQEuHDC5q` |
+| `claude/p4-showcase-systems` | Specified against submitted for every building system, design stage, tender (L-083). The comparison is a real package | an agent in the session of the leader |
+| `claude/p4-dubai-gaps` | What is missing against how a project runs in Dubai, and the design of L-083 | an agent in the session of the leader |
 | `claude/p4-showcase-quality-safety`, `-site`, `-communication` | Quality and safety; programme, progress, daily reports; RFIs, letters, decisions, handover | agents in the session of the leader |
 
 Paused for it, with everything pushed: #348, #385, #390, `claude/p4-install-structure`, #396, #401, #413, #403, #405, #411, the printing and the conversion of #417. The sessions of #348, #396 and #403 are archived, because the cloud limit is about 11 at once: unarchive one to go on with it, and tell it first that its last message about the showcase is done by somebody else.
