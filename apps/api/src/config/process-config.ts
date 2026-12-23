@@ -93,6 +93,15 @@ const relayShape = {
   EVENTS_OUTBOX_RETENTION_DAYS: integerVariable(3, 90).default(14),
 };
 
+/** The operator command for failed events (`processes/dead-letters.ts`): both logins, no key. */
+const operatorSchema = z
+  .object({ ...commonShape, EVENTS_RELAY_DATABASE_URL: databaseUrl, DATABASE_URL: databaseUrl })
+  .superRefine((env, context) => {
+    checkCommon(env, context);
+    checkLogin(env, 'EVENTS_RELAY_DATABASE_URL', env.EVENTS_RELAY_DATABASE_URL, context);
+    checkLogin(env, 'DATABASE_URL', env.DATABASE_URL, context);
+  });
+
 /** `keyId:base64,keyId:base64`. The issue never echoes an entry. */
 const verifyKeys = requiredText.transform((value, context) => {
   const entries = value
@@ -304,6 +313,24 @@ function toProcess(
       statementTimeoutMs: env.DATABASE_STATEMENT_TIMEOUT_MS,
     },
   };
+}
+
+export interface OperatorConfig extends ProcessConfig {
+  /** The `pm_relay` login; `database` holds the application's. */
+  readonly relayDatabaseUrl: string;
+}
+
+export function loadOperatorConfig(environment: Environment): OperatorConfig {
+  const env = parse(operatorSchema, environment);
+  return {
+    ...toProcess(environment, env, env.DATABASE_URL, 0),
+    relayDatabaseUrl: env.EVENTS_RELAY_DATABASE_URL,
+  };
+}
+
+export function loadOperatorConfigFromProcess(): OperatorConfig {
+  registerSensitiveEnvironment(process.env);
+  return loadOperatorConfig(process.env);
 }
 
 export function loadRelayConfig(environment: Environment): RelayConfig {

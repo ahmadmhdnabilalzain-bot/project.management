@@ -28,6 +28,14 @@ export interface ClaimResult {
   readonly leaseRemainingMs: number;
 }
 
+export interface QuarantinedRow {
+  readonly eventId: string;
+  readonly eventType: string;
+  readonly tenantId: string;
+  readonly claimCount: number;
+  readonly quarantinedAt: Date;
+}
+
 export interface BacklogStats {
   /** Unpublished, not quarantined. */
   readonly unpublished: number;
@@ -170,6 +178,28 @@ export class PgRelayStore implements RelayStore {
       quarantined: Number(quarantined.rows[0]?.count ?? 0),
       oldestUnpublishedAgeSeconds: Number(unpublished.rows[0]?.oldest_age ?? 0),
     };
+  }
+
+  /** The quarantined rows, oldest first, by ids and codes only. For the operator command. */
+  async listQuarantined(limit: number): Promise<QuarantinedRow[]> {
+    const result = await this.pool.query<{
+      id: string;
+      event_type: string;
+      tenant_id: string;
+      claim_count: number;
+      quarantined_at: Date;
+    }>(
+      `select id, event_type, tenant_id, claim_count, quarantined_at from outbox_event
+        where quarantined_at is not null order by quarantined_at, seq limit $1`,
+      [limit],
+    );
+    return result.rows.map((row) => ({
+      eventId: row.id,
+      eventType: row.event_type,
+      tenantId: row.tenant_id,
+      claimCount: row.claim_count,
+      quarantinedAt: row.quarantined_at,
+    }));
   }
 
   async releaseQuarantine(eventId: string): Promise<boolean> {

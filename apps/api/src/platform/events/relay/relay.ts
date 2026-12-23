@@ -281,7 +281,7 @@ export class EventRelay {
    * is up to N times the setting. A long READONLY or OOM state (INFO works, publish
    * fails) can therefore quarantine a healthy row after about `maxRefundedFailures` plus
    * `maxClaims` failures (roughly 13 minutes at the 30 s backoff cap); an operator
-   * releases it with `releaseQuarantine` (no CLI yet).
+   * releases it with `processes/dead-letters.ts quarantine-release`.
    */
   private onPublishFailure(
     row: ClaimedRow,
