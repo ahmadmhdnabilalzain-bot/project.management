@@ -1,17 +1,9 @@
+import { BLOCKER_STEPS, type BlockerStep } from '@pm/contracts';
 import type { Permission } from '@pm/policy';
-import type { Blocker, BlockerStatus } from './blocker.model.js';
+import type { Blocker, BlockerStatus, BlockerViewer } from './blocker.model.js';
+import { may, type Standing } from './blocker.visibility.js';
 
-export const BLOCKER_STEPS = [
-  'acknowledge',
-  'resolve',
-  'confirm',
-  'reopen',
-  'escalate',
-  'redate',
-  'cancel',
-  'reassign',
-] as const;
-export type BlockerStep = (typeof BLOCKER_STEPS)[number];
+export { BLOCKER_STEPS, type BlockerStep };
 
 /**
  * Which organisation a step belongs to (design section 4). `oversight` is one that sees every
@@ -102,6 +94,41 @@ export const STEP_RULES: Readonly<Record<BlockerStep, StepRule>> = {
     needsOpen: true,
   },
 };
+
+/** Whether the blocker's state takes the step. A second acknowledgement would change nothing. */
+export function stateAllows(step: BlockerStep, blocker: Blocker): boolean {
+  return (
+    blocker.status === STEP_RULES[step].from &&
+    !(step === 'acknowledge' && blocker.acknowledgedAt !== null)
+  );
+}
+
+/** Whether the step is this caller's to take: their company's side, and their own permission. */
+export function isTheirs(
+  step: BlockerStep,
+  blocker: Blocker,
+  viewer: BlockerViewer,
+  standing: Standing,
+  locationPath: string | null,
+): boolean {
+  const { side, permission } = STEP_RULES[step];
+  return (
+    standing.active &&
+    onSide(blocker, side, { orgId: viewer.principal.orgId, oversees: standing.oversees }) &&
+    may(viewer, permission, { locationPath, discipline: blocker.discipline })
+  );
+}
+
+/** The steps a caller is offered, as `apply` would take them from this blocker. */
+export const stepsFor = (
+  blocker: Blocker,
+  viewer: BlockerViewer,
+  standing: Standing,
+  locationPath: string | null,
+): BlockerStep[] =>
+  BLOCKER_STEPS.filter(
+    (step) => stateAllows(step, blocker) && isTheirs(step, blocker, viewer, standing, locationPath),
+  );
 
 /** Whether the organisation is on the given side. A proxy acts for the party it stands in for. */
 export function onSide(

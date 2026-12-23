@@ -10,9 +10,13 @@ import { MoneyGuard } from '../../platform/money-guard/index.js';
 import { NumberingService } from '../../platform/numbering/index.js';
 import { ResponsibilityModule } from '../platform/responsibility/responsibility.module.js';
 import { ResponsibilityResolver } from '../platform/responsibility/responsibility.port.js';
+import { AttachableRecordRegistry } from '../attachments/attachable-record-registry.js';
+import { AttachmentsModule } from '../attachments/attachments.module.js';
+import { blockerAttachments } from './blocker.attachments.js';
 import { BlockerCommands } from './blocker.commands.js';
 import { BlockerController } from './blocker.controller.js';
 import { BlockerLifecycleService } from './blocker.lifecycle.service.js';
+import { BlockerReading } from './blocker.reading.js';
 import { BlockerRepository } from './blocker.repository.js';
 import { setLocationLoader } from './blocker.resource.js';
 import { BlockerService } from './blocker.service.js';
@@ -24,11 +28,16 @@ import { Blockers, BlockerSources } from './blockers.port.js';
  * none touches the tables. Registered in `modules/registry.ts`.
  */
 @Module({
-  imports: [IdempotencyModule, ResponsibilityModule],
+  imports: [AttachmentsModule, IdempotencyModule, ResponsibilityModule],
   controllers: [BlockerController],
   providers: [
     { provide: BlockerRepository, useFactory: () => new BlockerRepository() },
     { provide: BlockerSources, useFactory: () => new BlockerSources() },
+    {
+      provide: BlockerReading,
+      inject: [BlockerRepository],
+      useFactory: (repository: BlockerRepository): BlockerReading => new BlockerReading(repository),
+    },
     {
       provide: BlockerService,
       inject: [
@@ -100,9 +109,11 @@ export class BlockersModule implements OnModuleInit, OnModuleDestroy {
   constructor(
     @Inject(Database) private readonly database: Database,
     @Inject(BlockerRepository) private readonly repository: BlockerRepository,
+    @Inject(AttachableRecordRegistry) private readonly attachable: AttachableRecordRegistry,
   ) {}
 
   onModuleInit(): void {
+    this.attachable.register(blockerAttachments(this.database, this.repository));
     setLocationLoader((tenantId, projectId, locationId) =>
       this.database.withScope({ tenantId, projectId }, (tx) =>
         this.repository.locationPath(tx, projectId, locationId),

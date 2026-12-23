@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { Permission, ResourceContext } from '@pm/policy';
+import type { Permission, Principal, ResourceContext } from '@pm/policy';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { AttachmentRecordTypeNotRegisteredError } from './attachment.errors.js';
 
@@ -16,6 +16,11 @@ export interface RecordScope {
   readonly projectId: string;
   /** The caller's company: a resolver of a GRT record binds it, or the record is hidden. */
   readonly partyOrgId?: string;
+  /**
+   * The caller, when the request is one of theirs: for a record whose reach depends on the
+   * person, such as one a discipline-limited role sees only where it names no discipline.
+   */
+  readonly principal?: Principal;
 }
 
 /** A company asking to add a file to a record, both ids already resolved by the server. */

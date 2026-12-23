@@ -99,6 +99,7 @@ export class ParentRecordAccessPolicy extends AttachmentAccessPolicy {
         tenantId: caller.tenantId,
         projectId: caller.projectId,
         partyOrgId: caller.principal.orgId,
+        principal: caller.principal,
       },
       record.recordId,
     );

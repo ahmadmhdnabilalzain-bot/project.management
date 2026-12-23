@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, type SQL, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, type SQL, sql } from 'drizzle-orm';
 import { StaleVersionError } from '../../platform/concurrency/index.js';
 import { blockers, blockerUpdates, locationNodes } from '../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
@@ -11,6 +11,7 @@ import type { BlockerVisibility } from './blocker.visibility.js';
 export type { ProjectMember } from './blocker.project-reads.js';
 
 export type NewBlocker = typeof blockers.$inferInsert;
+export type BlockerUpdateRow = typeof blockerUpdates.$inferSelect;
 
 /** The columns a life cycle step may write: the ones `pm_app` holds UPDATE on. */
 export type BlockerChange = Partial<
@@ -312,6 +313,42 @@ export class BlockerRepository extends BlockerProjectReads {
       .where(and(eq(blockers.projectId, projectId), eq(blockers.id, id)));
     if (rows[0] === undefined) throw new Error('A blocker disappeared inside its transaction.');
     return rows[0].createdBy;
+  }
+
+  /**
+   * The place and discipline of a blocker within the company's reach, for the policy to decide
+   * on. `null` for a blocker that company has nothing to do with.
+   */
+  async placeOfReachable(
+    tx: TenantTransaction,
+    projectId: string,
+    id: string,
+    { orgId, oversees }: { readonly orgId: string; readonly oversees: boolean },
+  ): Promise<{ locationPath: string | null; discipline: string | null } | null> {
+    const rows = await tx
+      .select({ locationId: blockers.locationId, discipline: blockers.discipline })
+      .from(blockers)
+      .where(
+        and(eq(blockers.projectId, projectId), eq(blockers.id, id), partyReach(orgId, oversees)),
+      );
+    const found = rows[0];
+    if (found === undefined) return null;
+    const locationPath =
+      found.locationId === null ? null : await this.placePath(tx, projectId, found.locationId);
+    return { locationPath, discipline: found.discipline };
+  }
+
+  /** The history of a blocker the caller has already been shown, oldest first. */
+  async history(
+    tx: TenantTransaction,
+    projectId: string,
+    blockerId: string,
+  ): Promise<readonly BlockerUpdateRow[]> {
+    return tx
+      .select()
+      .from(blockerUpdates)
+      .where(and(eq(blockerUpdates.projectId, projectId), eq(blockerUpdates.blockerId, blockerId)))
+      .orderBy(asc(blockerUpdates.at), asc(blockerUpdates.id));
   }
 
   async recordUpdate(

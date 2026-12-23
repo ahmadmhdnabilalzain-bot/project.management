@@ -1,20 +1,17 @@
+import { z } from 'zod';
+import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
+import { defineRoute, LIST_CURSOR_MAX } from '../route-contract.js';
 import {
   BLOCKER_CAUSE_CLASSES,
+  BLOCKER_HISTORY_KINDS,
   BLOCKER_IMPACT_LEVELS,
   BLOCKER_REASON_CATEGORIES,
   BLOCKER_SOURCE_KINDS,
   BLOCKER_SOURCE_TYPES,
   BLOCKER_STATUSES,
+  BLOCKER_STEPS,
   type BlockerSourceType,
-  defineRoute,
-  LIST_CURSOR_MAX,
-  PROBLEM_CONTENT_TYPE,
-  problemDetailsSchema,
-} from '@pm/contracts';
-import { z } from 'zod';
-
-// TODO(P3-contracts): move these schemas and routes into `@pm/contracts` (and `ALL_ROUTES`) with
-// the other module contracts, so they appear in the published OpenAPI document.
+} from './constants.js';
 
 export const MAX_LIST_LIMIT = 100;
 export const DEFAULT_LIST_LIMIT = 50;
@@ -166,6 +163,66 @@ export const blockerSchema = z.object({
 });
 export type BlockerResponse = z.infer<typeof blockerSchema>;
 
+/** One row of the life of a blocker. A company is named, never a person. */
+export const blockerHistoryEntrySchema = z.object({
+  kind: z.enum(BLOCKER_HISTORY_KINDS),
+  at: z.iso.datetime(),
+  /** The company of whoever wrote the row; `null` when that cannot be told for certain. */
+  byOrgId: z.uuid().nullable(),
+  note: z.string().nullable(),
+  lang: z.string().nullable(),
+  clearDateBefore: z.iso.date().nullable(),
+  clearDateAfter: z.iso.date().nullable(),
+  blockingOrgBefore: z.uuid().nullable(),
+  blockingOrgAfter: z.uuid().nullable(),
+});
+export type BlockerHistoryEntry = z.infer<typeof blockerHistoryEntrySchema>;
+
+export const blockerDetailSchema = blockerSchema.extend({
+  /** Oldest first. */
+  history: z.array(blockerHistoryEntrySchema),
+  /** The steps this caller may take on the blocker as it now stands. The server decides again. */
+  actions: z.array(z.enum(BLOCKER_STEPS)),
+});
+export type BlockerDetail = z.infer<typeof blockerDetailSchema>;
+
+const nodeName = {
+  id: z.uuid(),
+  code: z.string(),
+  nameEn: z.string(),
+  nameAr: z.string().nullable(),
+};
+
+/** The names behind the ids of the register, and what a raise can choose from. */
+export const blockerDirectorySchema = z.object({
+  me: z.object({
+    /** Sees every blocker, raises for other companies and may hand one over. */
+    oversees: z.boolean(),
+    canRaise: z.boolean(),
+  }),
+  companies: z.array(
+    z.object({
+      organisationId: z.uuid(),
+      nameEn: z.string(),
+      nameAr: z.string().nullable(),
+      /** Takes part today: only such a company can be named on a new blocker. */
+      canBeNamed: z.boolean(),
+    }),
+  ),
+  locations: z.array(
+    z.object({
+      ...nodeName,
+      parentId: z.uuid().nullable(),
+      /** The caller may raise a blocker at this place. */
+      canRaise: z.boolean(),
+    }),
+  ),
+  activities: z.array(z.object(nodeName)),
+  /** The project holds more places or activities than are listed here. */
+  truncated: z.boolean(),
+});
+export type BlockerDirectory = z.infer<typeof blockerDirectorySchema>;
+
 export const blockerListSchema = z.object({
   items: z.array(blockerSchema),
   nextCursor: z.string().nullable(),
@@ -205,7 +262,16 @@ export const getBlockerRoute = defineRoute({
   path: '/v1/projects/{projectId}/blockers/{blockerId}',
   summary: 'One blocker',
   tags: ['blockers'],
-  responses: { 200: { description: 'The blocker.', schema: blockerSchema }, ...common },
+  responses: { 200: { description: 'The blocker.', schema: blockerDetailSchema }, ...common },
+});
+
+export const getBlockerDirectoryRoute = defineRoute({
+  operationId: 'getBlockerDirectory',
+  method: 'get',
+  path: '/v1/projects/{projectId}/blocker-directory',
+  summary: 'The companies, places and activities the register names',
+  tags: ['blockers'],
+  responses: { 200: { description: 'The names.', schema: blockerDirectorySchema }, ...common },
 });
 
 export const raiseBlockerRoute = defineRoute({
@@ -277,3 +343,18 @@ export const reassignBlockerRoute = stepRoute(
   'Hand it to another company',
   'BLOCKER_NOT_OPEN, BLOCKER_SOURCE_ALREADY_ASSIGNED, BLOCKER_PROXY_REQUIRED, REFERENCE_INVALID, MONEY_IN_TEXT, IDEMPOTENCY_KEY_REUSED or STAGE_GATE_CLOSED.',
 );
+
+export const BLOCKER_ROUTES = [
+  listBlockersRoute,
+  getBlockerRoute,
+  getBlockerDirectoryRoute,
+  raiseBlockerRoute,
+  acknowledgeBlockerRoute,
+  resolveBlockerRoute,
+  confirmBlockerRoute,
+  reopenBlockerRoute,
+  escalateBlockerRoute,
+  redateBlockerRoute,
+  cancelBlockerRoute,
+  reassignBlockerRoute,
+] as const;

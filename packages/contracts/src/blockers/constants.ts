@@ -31,6 +31,33 @@ export const BLOCKER_SOURCE_KINDS = [
   'manual',
 ] as const;
 
+/** The rows of a blocker's history. The database CHECK repeats them. */
+export const BLOCKER_HISTORY_KINDS = [
+  'raised',
+  'acknowledged',
+  'redated',
+  'reassigned',
+  'note',
+  'escalated',
+  'resolved',
+  'closed',
+  'reopened',
+  'cancelled',
+] as const;
+
+/** The life cycle steps of a raised blocker, each its own route. */
+export const BLOCKER_STEPS = [
+  'acknowledge',
+  'resolve',
+  'confirm',
+  'reopen',
+  'escalate',
+  'redate',
+  'cancel',
+  'reassign',
+] as const;
+export type BlockerStep = (typeof BLOCKER_STEPS)[number];
+
 /**
  * The record types a blocker may point at, each with the table class of the subject (section 2.2b).
  * No contract-class (CON) type is ever listed (leader ruling R7). A GRT subject needs

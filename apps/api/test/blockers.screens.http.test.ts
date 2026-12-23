@@ -1,0 +1,236 @@
+import { randomUUID } from 'node:crypto';
+import type { NestFastifyApplication } from '@nestjs/platform-fastify';
+import type { BlockerDetail, BlockerDirectory } from '@pm/contracts';
+import type { Principal } from '@pm/policy';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { AttachmentAccessPolicy } from '../src/modules/attachments/attachment.ports.js';
+import {
+  type BlockerFixture,
+  type Company,
+  principalOf,
+  provisionBlockerFixture,
+  role,
+} from './support/blocker-fixture.js';
+import { startBlockerApp } from './support/blocker-app.js';
+import { createNode, ctxA, PROJECT_A1, TENANT_A } from './support/project-structure-fixture.js';
+
+/** What the screens read besides the register: history, offered steps, names and files. */
+let f: BlockerFixture;
+let main: Company;
+let sub: Company;
+let consultant: Company;
+let stranger: Company;
+let gone: Company;
+let other: Company;
+let app: NestFastifyApplication;
+let caller: Principal | undefined;
+let activity: string;
+
+const BASE = `/api/v1/projects/${PROJECT_A1}`;
+
+const seat = async (company: Company): Promise<void> => {
+  await f.db.adminExec(
+    `insert into project_members (tenant_id, project_id, user_id, participant_id)
+     select tenant_id, project_id, $2, id from participants
+      where organisation_id = $1 and project_id = $3`,
+    [company.orgId, company.userId, PROJECT_A1],
+  );
+};
+
+beforeAll(async () => {
+  f = await provisionBlockerFixture();
+  main = await f.company('main_contractor');
+  sub = await f.company('enabling_contractor');
+  consultant = await f.company('lead_consultant');
+  stranger = await f.company('commissioning_agent');
+  gone = await f.company('supplier', { status: 'removed' });
+  other = await f.company('enabling_contractor');
+  for (const company of [main, sub, consultant]) await seat(company);
+  const wbs = f.db.wbs;
+  const root = await createNode(wbs, ctxA, PROJECT_A1, null, 'project', 'P');
+  const pack = await createNode(wbs, ctxA, PROJECT_A1, root.id, 'package', 'AR');
+  activity = (await createNode(wbs, ctxA, PROJECT_A1, pack.id, 'activity', 'AR10')).id;
+  app = await startBlockerApp(f, () => caller);
+});
+
+afterAll(async () => {
+  await app.close();
+  await f.db.postgres.stop();
+});
+
+const asRole = (company: Company, ...roles: Parameters<typeof principalOf>[1]) => {
+  caller = principalOf(company, roles.length > 0 ? roles : [role('project_manager')]);
+};
+
+async function raise(overrides: Record<string, unknown> = {}): Promise<string> {
+  asRole(main);
+  const response = await app.inject({
+    method: 'POST',
+    url: `${BASE}/blockers`,
+    payload: {
+      clientId: randomUUID(),
+      ...f.raiseInput(main, sub, { neededBy: '2099-01-01' }),
+      ...overrides,
+    },
+  });
+  expect(response.statusCode).toBe(201);
+  return response.json<{ blockerId: string }>().blockerId;
+}
+
+const step = (blockerId: string, name: string, version: number, payload: object = {}) =>
+  app.inject({
+    method: 'POST',
+    url: `${BASE}/blockers/${blockerId}/${name}`,
+    headers: { 'idempotency-key': `"${randomUUID()}"`, 'if-match': `"${String(version)}"` },
+    payload,
+  });
+
+const detailOf = async (blockerId: string): Promise<BlockerDetail> => {
+  const response = await app.inject({ method: 'GET', url: `${BASE}/blockers/${blockerId}` });
+  expect(response.statusCode).toBe(200);
+  return response.json<BlockerDetail>();
+};
+
+const directory = async (): Promise<BlockerDirectory> => {
+  const response = await app.inject({ method: 'GET', url: `${BASE}/blocker-directory` });
+  expect(response.statusCode).toBe(200);
+  return response.json<BlockerDirectory>();
+};
+
+describe('one blocker with its life', () => {
+  it('lists each step with its note, date and company, oldest first', async () => {
+    const id = await raise();
+    asRole(sub);
+    expect(
+      (await step(id, 'acknowledge', 1, { note: 'Crew booked', expectedClearDate: '2099-02-01' }))
+        .statusCode,
+    ).toBe(200);
+    expect((await step(id, 'resolve', 2, { note: 'Done' })).statusCode).toBe(200);
+
+    const { history } = await detailOf(id);
+
+    expect(history.map((row) => [row.kind, row.byOrgId, row.note, row.clearDateAfter])).toEqual([
+      ['raised', main.orgId, null, null],
+      ['acknowledged', sub.orgId, 'Crew booked', '2099-02-01'],
+      ['resolved', sub.orgId, 'Done', '2099-02-01'],
+    ]);
+  });
+
+  it('offers each side its own steps and nothing it would be refused', async () => {
+    const id = await raise();
+
+    asRole(sub);
+    const holder = await detailOf(id);
+    asRole(main);
+    const raiser = await detailOf(id);
+    asRole(main, role('quantity_surveyor'));
+    const reader = await detailOf(id);
+
+    expect(holder.actions).toEqual(['acknowledge', 'resolve', 'redate']);
+    expect(raiser.actions).toEqual(['escalate', 'cancel', 'reassign']);
+    expect(reader.actions).toEqual([]);
+    // Every offered step is taken by the server: the list is the server's own rule.
+    asRole(sub);
+    expect((await step(id, 'resolve', 1)).statusCode).toBe(200);
+    expect((await detailOf(id)).actions).toEqual([]);
+    asRole(main);
+    expect((await detailOf(id)).actions).toEqual(['confirm', 'reopen']);
+  });
+
+  it('does not offer a second acknowledgement', async () => {
+    const id = await raise();
+    asRole(sub);
+    await step(id, 'acknowledge', 1);
+
+    expect((await detailOf(id)).actions).toEqual(['resolve', 'redate']);
+  });
+});
+
+describe('the directory', () => {
+  it('names the companies, places and activities, and says who may raise where', async () => {
+    asRole(main);
+
+    const found = await directory();
+
+    expect(found.me).toEqual({ oversees: true, canRaise: true });
+    expect(found.truncated).toBe(false);
+    const names = new Map(found.companies.map((company) => [company.organisationId, company]));
+    expect(names.get(sub.orgId)).toMatchObject({ nameEn: `Org ${sub.orgId}`, canBeNamed: true });
+    expect(names.get(gone.orgId)).toMatchObject({ canBeNamed: false });
+    expect(found.locations.map((place) => [place.code, place.canRaise])).toEqual([
+      ['TA', true],
+      ['TB', true],
+    ]);
+    expect(found.activities).toEqual([
+      { id: activity, code: 'AR10', nameEn: expect.any(String) as string, nameAr: null },
+    ]);
+  });
+
+  it('leaves out the places a location-limited user may not see', async () => {
+    asRole(main, role('project_manager', { locationPrefixes: [f.towerAPath] }));
+
+    const found = await directory();
+
+    expect(found.locations.map((place) => place.code)).toEqual(['TA']);
+  });
+
+  it('says a reader cannot raise', async () => {
+    asRole(main, role('quantity_surveyor'));
+
+    const found = await directory();
+
+    expect(found.me.canRaise).toBe(false);
+    expect(found.locations.every((place) => !place.canRaise)).toBe(true);
+  });
+
+  it('is hidden without the view permission and from a company with no part', async () => {
+    // A foreman raises from site and holds no `blocker:view`.
+    asRole(main, role('foreman', { locationPrefixes: [f.towerAPath] }));
+    const unpermitted = await app.inject({ method: 'GET', url: `${BASE}/blocker-directory` });
+    caller = { ...principalOf(stranger, [role('project_manager')]), orgId: randomUUID() };
+    const outsider = await app.inject({ method: 'GET', url: `${BASE}/blocker-directory` });
+
+    expect(unpermitted.statusCode).toBe(404);
+    expect(outsider.statusCode).toBe(404);
+  });
+});
+
+describe('files of a blocker', () => {
+  const engineer = () =>
+    role('resident_engineer', { disciplines: ['MEP'], locationPrefixes: [f.towerAPath] });
+  const access = async (
+    company: Company,
+    id: string,
+    ...roles: Parameters<typeof principalOf>[1]
+  ) => {
+    const principal = principalOf(company, roles.length > 0 ? roles : [role('project_manager')]);
+    const policy = app.get(AttachmentAccessPolicy, { strict: false });
+    const who = { tenantId: TENANT_A, projectId: PROJECT_A1, userId: company.userId, principal };
+    const record = { recordType: 'blocker', recordId: id };
+    return {
+      add: await policy.canAttach(who, record),
+      view: await policy.canView(who, record),
+    };
+  };
+
+  it('are added and read by the two sides and the client side, and by nobody else', async () => {
+    const id = await raise();
+
+    expect(await access(main, id)).toEqual({ add: true, view: true });
+    expect(await access(sub, id)).toEqual({ add: true, view: true });
+    expect(await access(consultant, id, engineer())).toMatchObject({ view: true });
+    expect(await access(other, id)).toEqual({ add: false, view: false });
+    expect(await access(main, randomUUID())).toEqual({ add: false, view: false });
+  });
+
+  it('follow the reader’s place and trade like the blocker itself', async () => {
+    const id = await raise({ locationId: f.towerB });
+    const limited = role('project_manager', { locationPrefixes: [f.towerAPath] });
+    const unplaced = await raise();
+    const trade = role('project_manager', { disciplines: ['MEP'] });
+
+    expect(await access(main, id, limited)).toEqual({ add: false, view: false });
+    // A blocker without a discipline concerns a discipline-limited role too.
+    expect(await access(main, unplaced, trade)).toEqual({ add: true, view: true });
+  });
+});

@@ -43,7 +43,10 @@ import {
   raiseBlockerRequestSchema,
   type RaiseBlockerRequest,
   raiseBlockerRoute,
-} from './blocker.contract.js';
+  type BlockerDetail,
+  type BlockerDirectory,
+  getBlockerDirectoryRoute,
+} from '@pm/contracts';
 import {
   type BlockerCommandRequest,
   type BlockerCommandResult,
@@ -51,6 +54,7 @@ import {
   toResponse,
 } from './blocker.commands.js';
 import { blockerForbidden } from './blocker.errors.js';
+import { BlockerReading } from './blocker.reading.js';
 import type { BlockerViewer, RaisedBlocker } from './blocker.model.js';
 import type { BlockerStep } from './blocker.lifecycle.rules.js';
 import {
@@ -74,6 +78,7 @@ export class BlockerController {
     @Inject(Database) private readonly database: Database,
     @Inject(BlockerCommands) private readonly commands: BlockerCommands,
     @Inject(CursorSigner) private readonly cursors: CursorSigner,
+    @Inject(BlockerReading) private readonly reading: BlockerReading,
   ) {}
 
   @Route(listBlockersRoute)
@@ -102,12 +107,21 @@ export class BlockerController {
     @Res({ passthrough: true }) reply: FastifyReply,
     @Param('projectId', idPipe) projectId: string,
     @Param('blockerId', idPipe) blockerId: string,
-  ): Promise<BlockerResponse> {
+  ): Promise<BlockerDetail> {
     const blocker = await this.scoped(request, projectId, (tx, viewer) =>
-      this.service.get(tx, viewer, blockerId),
+      this.reading.detail(tx, viewer, blockerId),
     );
     reply.header('etag', formatRowVersionEtag(blocker.rowVersion));
-    return toResponse(blocker);
+    return blocker;
+  }
+
+  @Route(getBlockerDirectoryRoute)
+  @RequirePermission('blocker:view', readResource)
+  directory(
+    @Req() request: FastifyRequest,
+    @Param('projectId', idPipe) projectId: string,
+  ): Promise<BlockerDirectory> {
+    return this.scoped(request, projectId, (tx, viewer) => this.reading.directory(tx, viewer));
   }
 
   @Route(raiseBlockerRoute)
