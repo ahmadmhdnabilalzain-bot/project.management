@@ -67,7 +67,10 @@ export function actorOf(principal: Principal, scope: RequestScope): ActorContext
 }
 
 export interface StepDecisionCommandDependencies {
-  readonly decisions: Pick<StepDecisionService, 'assertMayDecide' | 'assertMaySign' | 'decide'>;
+  readonly decisions: Pick<
+    StepDecisionService,
+    'assertMayDecide' | 'assertMaySign' | 'assertDraftsSeen' | 'decide'
+  >;
   readonly engine: Pick<WorkflowEngineService, 'lockForDecision'>;
   readonly signing: DecisionSigning;
   readonly idempotency: Pick<IdempotencyService, 'execute'>;
@@ -96,8 +99,8 @@ export class StepDecisionCommands {
     }
     const actor = actorOf(principal, scope);
     const { decisions, idempotency, logger, signing } = this.dependencies;
-    const { outcome, comment, signature } = parsed.data;
-    const decision = { principal, actor, projectId, stepId, outcome, comment };
+    const { outcome, comment, signature, reviewDrafts } = parsed.data;
+    const decision = { principal, actor, projectId, stepId, outcome, comment, reviewDrafts };
     const expectedVersion = (): number => parseIfMatch(headers['if-match']);
     // Its own transaction, and a no-op once the tenant has a key: a replay signs nothing.
     if (signature !== undefined) await signing.prepare(principal.tenantId);
@@ -164,11 +167,13 @@ export class StepDecisionCommands {
     signature: DecisionSignature,
   ): Promise<CommittedSignature> {
     const { decisions, engine, signing } = this.dependencies;
-    const { instanceId, definition, permission } = await decisions.assertMaySign(tx, decision);
+    const decidable = await decisions.assertMaySign(tx, decision);
+    const { instanceId, definition, permission } = decidable;
     const minimumAcr = definition.signatureMinAcr ?? DEFAULT_SIGNING_ACR;
     const authentication = await signing.authenticate(request, minimumAcr);
     const { actor, stepId, outcome, comment } = decision;
     await engine.lockForDecision(tx, { instanceId, actor });
+    await decisions.assertDraftsSeen(tx, decision, decidable);
     return signing.commit(
       tx,
       {

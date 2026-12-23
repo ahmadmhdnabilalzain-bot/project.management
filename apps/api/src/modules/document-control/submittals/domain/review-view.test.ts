@@ -168,6 +168,13 @@ describe('the default review chain', () => {
 });
 
 describe('who is told of a review sheet', () => {
+  const decided = {
+    stepKey: 'consultantReview',
+    stageIndex: 1,
+    organisationId: 'consultant',
+    status: 'decided' as const,
+    outcome: 'approved',
+  };
   const sheet = {
     template: 'review-sheet',
     sourceAttachmentId: null,
@@ -175,7 +182,8 @@ describe('who is told of a review sheet', () => {
     revisionNo: 1,
     stepId: 'step',
     stepKey: 'consultantReview',
-    outcome: 'approved',
+    stageIndex: 1,
+    round: [decided],
     organisationId: 'consultant',
     organisationName: 'Consultant',
     jobStatus: 'succeeded' as const,
@@ -206,6 +214,23 @@ describe('who is told of a review sheet', () => {
     expect(listed('consultant', 'in_review')).toHaveLength(1);
   });
 
+  it.each([
+    ['open', 1],
+    ['decided', 1],
+    ['cancelled', 0],
+  ] as const)('is a later reviewer while its own step is %s', (status, sheets) => {
+    const own = {
+      stepKey: 'pmcReview',
+      stageIndex: 2,
+      organisationId: 'pmc',
+      status,
+      outcome: null,
+    };
+    const stored = { ...sheet, round: [decided, own], revisionState: 'in_review' as const };
+    expect(reviewSheetsFor([stored], 'pmc')).toHaveLength(sheets);
+    expect(reviewSheetsFor([stored], 'contractor')).toEqual([]);
+  });
+
   it('is nobody else while the round is open', () => {
     expect(listed('contractor', 'in_review')).toEqual([]);
   });
@@ -229,7 +254,8 @@ describe('who is told of a review sheet', () => {
 
   it('of a round withdrawn mid-review stays with who decided it', () => {
     expect(listed('contractor', 'withdrawn')).toEqual([]);
-    const sentBack = { ...sheet, outcome: 'rejected', revisionState: 'withdrawn' as const };
+    const round = [{ ...decided, outcome: 'rejected' }];
+    const sentBack = { ...sheet, round, revisionState: 'withdrawn' as const };
     expect(reviewSheetsFor([sentBack], 'contractor')).toHaveLength(1);
   });
 

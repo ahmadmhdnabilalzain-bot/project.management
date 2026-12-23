@@ -40,7 +40,7 @@ export class SubmittalSignatureService {
           const steps = rounds.get(revision.id) ?? [];
           const ended = hasEnded(revision.state, steps);
           return steps
-            .filter((step) => mayReadResult(step, caller.orgId, ended))
+            .filter((step) => mayReadResult(step, caller.orgId, ended, steps))
             .map((step) => [step.stepId, { step, revisionNo: revision.revisionNo }] as const);
         }),
       );
