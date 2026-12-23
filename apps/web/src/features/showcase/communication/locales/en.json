@@ -81,7 +81,11 @@
     "D": "Rejected"
   },
   "file": {
-    "stamped_drawing": "stamped drawing",
+    "stamped": {
+      "drawing": "stamped drawing",
+      "material": "stamped material submittal",
+      "method": "stamped method statement"
+    },
     "review_sheet": "review sheet"
   },
   "rfis": "Requests for information",
@@ -236,5 +240,18 @@
   "staffExpiring": "Staff documents expiring in this week: {{number}}",
   "clarifications": "Last day for tender questions: {{title}}",
   "bids": "Bids due: {{title}}",
-  "seeEvidence": "Picture of the finished work"
+  "seeEvidence": "Picture of the finished work",
+  "fullCourse": "Full follow-up",
+  "project": "Project",
+  "revisionNumber": "Revision",
+  "consultant": "Consultant",
+  "reviewerPosition": "Reviewer's position",
+  "answeredOn": "Answered on",
+  "seeReviewSheet": "The comments are on the attached review sheet.",
+  "stillMissing": "Still missing",
+  "position": {
+    "lead_consultant_design_manager": "Design manager of the lead consultant",
+    "resident_engineer": "Resident engineer",
+    "design_engineer": "Design engineer"
+  }
 }

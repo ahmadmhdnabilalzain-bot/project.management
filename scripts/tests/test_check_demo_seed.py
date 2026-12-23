@@ -630,6 +630,11 @@ class LetterTests(unittest.TestCase):
         found = run(lambda d: d["provisional_action_follow_up"][0].update(code="ACT-LH-101"))
         self.assertTrue(has(found, "PROV-LETTERS", "used once"))
 
+    def test_a_send_passes_on_the_answer_of_an_answered_submittal(self) -> None:
+        for change in ({"submittal": "sub-009"}, {"answer_code": "D"}, {"answered_day": -40}):
+            found = run(lambda d: d["provisional_subcontractor_sends"][0].update(change))
+            self.assertTrue(has(found, "PROV-LETTERS", "answer"), change)
+
     def test_a_send_goes_to_an_invented_address(self) -> None:
         found = run(lambda d: d["provisional_subcontractor_sends"][0].update(contact_email="a@real.test"))
         self.assertTrue(has(found, "PROV-LETTERS", "example.com"))

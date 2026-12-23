@@ -8,14 +8,14 @@
     "company": "شركتي",
     "today": "للفحص اليوم",
     "overdue": "المتأخرة",
-    "flagged": "المعلمة"
+    "flagged": "المتعثرة"
   },
   "state": {
     "open": "مفتوح",
     "check_today": "يفحص اليوم",
     "overdue": "متأخر",
     "not_done": "فحص ولم ينجز",
-    "flagged": "معلم",
+    "flagged": "متعثر",
     "new_date": "موعد جديد",
     "done": "أنجز وبانتظار القبول",
     "accepted": "مقبول"
@@ -24,7 +24,7 @@
     "said": "ذكر في الاجتماع من {{who}}",
     "assigned": "أصبح مهمة على {{owner}}",
     "not_done": "فحصه {{who}}: لم ينجز",
-    "flagged": "علمه {{who}}",
+    "flagged": "رفعه {{who}} كمتعثر",
     "new_date": "حدد {{who}} موعدا جديدا",
     "done": "أعلن {{who}} إنجازه",
     "accepted": "قبله {{who}}"
@@ -79,7 +79,11 @@
     "D": "مرفوض"
   },
   "file": {
-    "stamped_drawing": "الرسم المختوم",
+    "stamped": {
+      "drawing": "الرسم المختوم",
+      "material": "مستند المادة المختوم",
+      "method": "طريقة التنفيذ المختومة"
+    },
     "review_sheet": "ورقة المراجعة"
   },
   "rfis": "طلبات المعلومات",
@@ -244,5 +248,18 @@
   "days_few": "{{count}} أيام",
   "days_many": "{{count}} يوما",
   "days_other": "{{count}} يوم",
-  "seeEvidence": "صورة العمل المنجز"
+  "seeEvidence": "صورة العمل المنجز",
+  "fullCourse": "المتابعة كاملة",
+  "project": "المشروع",
+  "revisionNumber": "المراجعة",
+  "consultant": "الاستشاري",
+  "reviewerPosition": "صفة المراجع",
+  "answeredOn": "تاريخ الرد",
+  "seeReviewSheet": "الملاحظات في ورقة المراجعة المرفقة.",
+  "stillMissing": "ما زال ينقص",
+  "position": {
+    "lead_consultant_design_manager": "مدير التصميم لدى الاستشاري الرئيسي",
+    "resident_engineer": "المهندس المقيم",
+    "design_engineer": "مهندس التصميم"
+  }
 }

@@ -54,7 +54,8 @@
     "provisional_letters": {"type": "array", "items": {"type": "object", "required": ["id", "ref", "kind", "from_company", "to_company", "cc_companies", "sent_day", "reply_due_day", "replied_day", "subject", "subject_ar", "body", "body_ar", "related"]}, "minItems": 1},
     "provisional_commissioning": {"type": "array", "items": {"type": "object", "required": ["id", "system", "name", "name_ar", "company", "closeout_item", "tests"]}, "minItems": 1},
     "provisional_action_follow_up": {"type": "array", "items": {"type": "object", "required": ["id", "code", "meeting", "item", "group", "owner", "checker", "title", "title_ar", "check", "due_base", "due_plus", "new_due_plus", "events"]}, "minItems": 1},
-    "provisional_subcontractor_sends": {"type": "array", "items": {"type": "object", "required": ["id", "from_company", "sent_by", "subcontractor_company", "contact_name", "contact_email", "submittal", "answer_code", "day", "time", "work", "work_ar", "attachments"]}, "minItems": 1},
+    "provisional_subcontractor_sends": {"type": "array", "items": {"type": "object", "required": ["id", "from_company", "sent_by", "subcontractor_company", "contact_name", "contact_email", "submittal", "answer_code", "answered_day", "day", "time", "work", "work_ar", "attachments"]}, "minItems": 1},
+    "provisional_authority_missing": {"type": "array", "items": {"type": "object", "required": ["name", "name_ar"]}, "minItems": 1},
     "schema_version": {
       "const": 1
     },

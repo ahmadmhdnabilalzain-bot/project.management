@@ -30,7 +30,8 @@ function Page(_props: PageProps) {
   const { t, day, company, pick, format } = useWords();
   const viewer = useViewer();
   const handover = useHandover();
-  const commissioning = useOwn().provisional_commissioning;
+  const { provisional_commissioning: commissioning, provisional_authority_missing: missing } =
+    useOwn();
   const meter = handover.expected_meter;
   const { quality, authority } = handover.meter_inputs;
   const items = viewer ? handover.items.filter((i) => seesCloseout(viewer, i)) : [];
@@ -62,7 +63,14 @@ function Page(_props: PageProps) {
       />
       <Card title={t('whatBlocks')}>
         <ul className="list-disc ps-5">
-          <li>{`${t('authorityItems')}: ${ofTotal(authority.met, authority.counted)}`}</li>
+          <li>
+            {`${t('authorityItems')}: ${ofTotal(authority.met, authority.counted)}. ${t('stillMissing')}:`}
+            <ul className="list-[circle] ps-5">
+              {missing.map((m) => (
+                <li key={m.name}>{pick(m.name, m.name_ar)}</li>
+              ))}
+            </ul>
+          </li>
           <li>{`${t('holdPoints')}: ${ofTotal(quality.hold_points_released, quality.hold_points_total)}`}</li>
           <li>{`${t('snags')}: ${ofTotal(quality.critical_snags_accepted, quality.critical_snags_total)}`}</li>
           <li>

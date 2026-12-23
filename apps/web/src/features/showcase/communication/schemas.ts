@@ -7,8 +7,8 @@ const day = z.number();
 const noDay = z.number().nullable();
 
 export const partiesSchema = z.object({
-  companies: z.array(z.object({ id: text, name: text })),
-  personas: z.array(z.object({ id: text, name: text, company: text })),
+  companies: z.array(z.object({ id: text, name: text, party_type: text })),
+  personas: z.array(z.object({ id: text, name: text, company: text, role: text })),
 });
 
 export const recordsSchema = z.object({
@@ -18,6 +18,9 @@ export const recordsSchema = z.object({
       id: text,
       number: text,
       title: text,
+      kind: text,
+      revision: z.number(),
+      reviewer_company: maybe,
       review_code: maybe,
       comment_actions: z.array(z.object({ id: text, text })),
     }),
@@ -58,6 +61,8 @@ export const recordsSchema = z.object({
     }),
   ),
 });
+
+export const projectSchema = z.object({ project: z.object({ name: text }) });
 
 export const meetingSchema = z.object({
   id: text,
