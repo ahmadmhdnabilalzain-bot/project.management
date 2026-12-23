@@ -17,5 +17,19 @@
   "previous": "السابق",
   "next": "التالي",
   "position": "{{position}} من {{total}}",
-  "source": "المصدر: {{source}}"
+  "source": "المصدر: {{source}}",
+  "sitePicture": {
+    "level": "الدور {{level}}",
+    "roof": "السطح",
+    "caption": "رسم توضيحي: {{what}}. {{floor}}، {{date}}، {{record}}",
+    "source": "من رسمنا، وليس صورة فوتوغرافية",
+    "slabRebar": "حديد تسليح البلاطة قبل الصب",
+    "blockworkWall": "جدار طابوق مع العتب",
+    "corridorServices": "سقف الممر مع الخدمات",
+    "bathroomMembrane": "عزل الحمام ضد الماء",
+    "windowFitted": "نافذة مركبة",
+    "roofPlinths": "قواعد المبردات على السطح",
+    "riserPipes": "الأنابيب في المنور",
+    "mockupBathroom": "حمام الشقة النموذجية بعد التبليط"
+  }
 }
