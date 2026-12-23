@@ -34,10 +34,12 @@ export function WorkPackagePicker({
         label={t('submittals.field.wbsNodeId')}
         value={value}
         error={error}
-        placeholder={t('submittals.workPackage.none')}
+        disabled={packages.isPending}
+        placeholder={t(`submittals.workPackage.${packages.isPending ? 'loading' : 'none'}`)}
         options={[
           ...rows.map((row) => ({ value: row.id, label: name(row) })),
-          ...(isElsewhere
+          // While loading, only the words that say so are shown.
+          ...(isElsewhere && !packages.isPending
             ? [
                 {
                   value: kept,

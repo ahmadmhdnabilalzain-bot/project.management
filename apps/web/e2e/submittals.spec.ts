@@ -13,6 +13,7 @@ const PACKAGES = [
     code: 'AR-05',
     nameEn: 'Level 5 finishes',
     nameAr: 'تشطيبات الطابق الخامس',
+    parents: [{ code: 'AR', nameEn: 'Architecture', nameAr: 'الأعمال المعمارية' }],
   },
 ];
 let sheet: Buffer;

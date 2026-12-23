@@ -33,7 +33,7 @@ export const valuesOf = (submittal?: SubmittalResponse): DraftValues => ({
 export const fieldsOf = (kind: SubmittalKind): readonly DraftField[] =>
   DRAFT_FIELDS.filter((field) => field !== (kind === 'mas' ? 'drawingRef' : 'countryOfOrigin'));
 
-export type DraftErrors = Partial<Record<DraftField, 'titleNeeded' | 'invalid'>>;
+export type DraftErrors = Partial<Record<DraftField, 'titleNeeded' | 'invalid' | 'packageGone'>>;
 
 type Checked<T> = { readonly body: T } | { readonly errors: DraftErrors };
 

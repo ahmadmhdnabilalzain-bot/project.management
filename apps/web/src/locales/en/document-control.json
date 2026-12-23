@@ -225,6 +225,7 @@
       "title": "Title"
     },
     "formError": {
+      "packageGone": "This work package can no longer be chosen. Choose another.",
       "titleNeeded": "Give a title in English or Arabic.",
       "invalid": "This value is not accepted."
     },
@@ -295,6 +296,7 @@
       "theirs": "With {{name}} since {{date}}"
     },
     "workPackage": {
+      "loading": "Loading work packages…",
       "none": "No work package",
       "current": "The one already chosen",
       "loadFailed": "The work packages could not be loaded"

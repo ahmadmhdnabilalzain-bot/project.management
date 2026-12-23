@@ -70,7 +70,12 @@ export function submittals(language: 'en' | 'ar'): readonly SubmittalDetail[] {
     drawingRef: null,
     disciplineCode: 'AR',
     wbsNodeId: null,
-    workPackage: { code: 'AR-05', nameEn: 'Level 5 finishes', nameAr: 'تشطيبات الطابق الخامس' },
+    workPackage: {
+      code: 'AR-05',
+      nameEn: 'Level 5 finishes',
+      nameAr: 'تشطيبات الطابق الخامس',
+      parents: [{ code: 'AR', nameEn: 'Architecture', nameAr: 'الأعمال المعمارية' }],
+    },
     locationNodeId: null,
     subcontractorOrganisationId: null,
     ownerOrganisationId: id('0000a'),

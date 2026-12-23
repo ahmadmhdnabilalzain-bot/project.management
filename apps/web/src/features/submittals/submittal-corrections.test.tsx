@@ -201,6 +201,7 @@ describe('the work package of a shop drawing', () => {
     code,
     nameEn,
     nameAr: null,
+    parents: [],
   });
   const packages = {
     [TEST_PROJECT.projectId]: [choice('1', 'Tower structure')],
@@ -236,7 +237,7 @@ describe('the work package of a shop drawing', () => {
           kind: 'shop_drawing',
           files: [],
           wbsNodeId: kept,
-          workPackage: { code: 'OLD', nameEn: 'Old works', nameAr: null },
+          workPackage: { code: 'OLD', nameEn: 'Old works', nameAr: null, parents: [] },
         }),
       ],
       packages,

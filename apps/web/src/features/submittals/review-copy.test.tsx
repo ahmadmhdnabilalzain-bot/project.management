@@ -109,14 +109,32 @@ describe('while a copy is being made', () => {
     server.records = [draft({ copyState: 'ready' })];
     await act(() => vi.advanceTimersByTimeAsync(9_000));
     expect(await screen.findByText('Ready')).toBeVisible();
+    const card = await files();
+    expect(within(card).getByRole('status')).toHaveTextContent('Data sheet: Ready');
     const asked = sent(getSubmittalRoute).map((options) => options?.isBackground === true);
     // Once more, by the timer, and no more once the copy is made.
     expect(asked).toEqual([false, true]);
   });
 });
 
+describe('the change of a copy’s state', () => {
+  it('is_announced_when_the_copy_is_refused', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const server: FakeSubmittals = { records: [draft({ copyState: 'pending' })] };
+    await open(server);
+    await screen.findByText('Being prepared for review');
+    expect(within(await files()).getByRole('status')).toBeEmptyDOMElement();
+    server.records = [draft({ copyState: 'refused' })];
+    await act(() => vi.advanceTimersByTimeAsync(9_000));
+    await screen.findByText('Cannot be prepared for review');
+    expect(within(await files()).getByRole('status')).toHaveTextContent(
+      'Data sheet: Cannot be prepared for review',
+    );
+  });
+});
+
 describe('the work package on the record', () => {
-  const workPackage = { code: 'ST-2', nameEn: 'Structure', nameAr: 'الهيكل' };
+  const workPackage = { code: 'ST-2', nameEn: 'Structure', nameAr: 'الهيكل', parents: [] };
 
   it.each([
     ['en', 'Work package', 'ST-2 · Structure'],

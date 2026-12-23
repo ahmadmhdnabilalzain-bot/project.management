@@ -8,7 +8,7 @@ import { OTHER_PROJECT, TEST_PROJECT, testUser } from '../../test/fake-api';
 import { fakeSubmittals } from '../../test/fake-submittals';
 import { useWorkPackages } from './work-packages';
 
-const only = (nameEn: string) => [{ id: nameEn, code: '1', nameEn, nameAr: null }];
+const only = (nameEn: string) => [{ id: nameEn, code: '1', nameEn, nameAr: null, parents: [] }];
 
 describe('work packages of two projects', () => {
   it('never_answers_one_project_with_the_packages_of_another', async () => {

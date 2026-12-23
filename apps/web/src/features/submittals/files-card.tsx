@@ -1,4 +1,5 @@
 import type { AttachmentResponse, SubmittalDetail, SubmittalFileRole } from '@pm/contracts';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Badge,
@@ -36,6 +37,25 @@ interface Copy {
 
 const COPY_TONE = { pending: 'info', ready: 'success', refused: 'danger' } as const;
 
+const settledAs = ({ copyState }: NamedFile) => (copyState === 'refused' ? 'refused' : 'ready');
+
+/** The files whose copy was being made when last seen, and no longer is. */
+function useSettledCopies(files: readonly NamedFile[]): readonly NamedFile[] {
+  const [seen, setSeen] = useState(files);
+  const [settled, setSettled] = useState<readonly NamedFile[]>([]);
+  if (seen !== files) {
+    setSeen(files);
+    const waiting = new Set(
+      seen.filter((file) => file.copyState === 'pending').map((file) => file.attachmentId),
+    );
+    const done = files.filter(
+      (file) => waiting.has(file.attachmentId) && file.copyState !== 'pending',
+    );
+    if (done.length > 0) setSettled(done);
+  }
+  return settled;
+}
+
 /**
  * The files of the revision shown: those in the submittal, each with what it is, and any uploaded
  * to the revision without being part of it, which the reviewers can still reach.
@@ -56,6 +76,7 @@ export function FilesCard({
   const user = useSignedInUser();
   const files = useRevisionFiles(user, projectId, submittal.revisionId);
   const change = useFileRole(user, projectId, submittal);
+  const settled = useSettledCopies(submittal.files);
   // The server lists `edit` only for a draft of the caller's own company.
   const canChange = submittal.actions.includes('edit');
   const byId = new Map((files.data ?? []).map((file) => [file.id, file]));
@@ -148,6 +169,15 @@ export function FilesCard({
           )}
         </>
       )}
+      {/* Says politely that a copy is made or refused; it is there before there is news. */}
+      <p role="status" className="sr-only">
+        {settled
+          .map(
+            (file) =>
+              `${t(`submittals.files.roles.${file.role}`)}: ${t(`submittals.files.copy.${settledAs(file)}`)}`,
+          )
+          .join('. ')}
+      </p>
       {change.error && <CommandError error={change.error} />}
       {canChange && <UploadForm projectId={projectId} submittal={submittal} />}
     </Card>

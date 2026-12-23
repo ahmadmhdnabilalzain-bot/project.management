@@ -116,6 +116,10 @@ export interface FakeSubmittals {
   failOnce?: Record<string, Error[]>;
   /** The work packages a submittal may name, by project id. */
   packages?: Record<string, readonly SubmittalWorkPackage[]>;
+  /** How many packages one page holds; the next page is asked for with the cursor. */
+  packagePageSize?: number;
+  /** The list of work packages never arrives. */
+  arePackagesSlow?: boolean;
 }
 
 type NamedFile = SubmittalDetail['files'][number];
@@ -137,8 +141,12 @@ export function fakeSubmittals(server: FakeSubmittals = {}) {
     if (failure) return Promise.reject(failure);
     switch (route.operationId) {
       case listSubmittalWorkPackagesRoute.operationId: {
-        const data = server.packages?.[options.params?.['projectId'] ?? ''] ?? [];
-        return ok({ data, page: { limit: 200, nextCursor: null } });
+        if (server.arePackagesSlow) return new Promise(() => {});
+        const all = server.packages?.[options.params?.['projectId'] ?? ''] ?? [];
+        const size = server.packagePageSize ?? 200;
+        const from = Number(options.query?.['cursor'] ?? 0);
+        const nextCursor = from + size < all.length ? String(from + size) : null;
+        return ok({ data: all.slice(from, from + size), page: { limit: size, nextCursor } });
       }
       case downloadAttachmentRoute.operationId:
         return ok({
