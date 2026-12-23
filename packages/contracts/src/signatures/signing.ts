@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
-import { defineRoute, type ResponseContract } from '../route-contract.js';
+import { defineRoute } from '../route-contract.js';
 import { decisionCommentSchema } from '../workflow/decision.js';
 import { WORKFLOW_DECISION_OUTCOMES } from '../workflow/vocabulary.js';
 import { sha256Schema } from './decision-signature.js';
@@ -45,13 +45,28 @@ export const signatureChallengeResponseSchema = z.object({
   }),
   outcome: z.enum(WORKFLOW_DECISION_OUTCOMES),
   comment: z.string().nullable(),
-  files: z.array(z.object({ documentVersionId: z.uuid(), role: z.string(), sha256: sha256Schema })),
-  signer: z.object({ nameEn: z.string(), nameAr: z.string().nullable() }),
+  /** The revision signed, for a record that has revisions. */
+  revisionNo: z.int().nullable(),
+  files: z.array(
+    z.object({
+      documentVersionId: z.uuid(),
+      role: z.string(),
+      sha256: sha256Schema,
+      /** The name the file was uploaded under. */
+      fileName: z.string().nullable(),
+    }),
+  ),
+  signer: z.object({
+    nameEn: z.string(),
+    nameAr: z.string().nullable(),
+    /** The role the signature is made in. */
+    roleKey: z.string(),
+  }),
   expiresAt: z.iso.datetime(),
 });
 export type SignatureChallengeResponse = z.infer<typeof signatureChallengeResponseSchema>;
 
-const problemResponse = (description: string): ResponseContract => ({
+const problemResponse = (description: string) => ({
   description,
   schema: problemDetailsSchema,
   contentType: PROBLEM_CONTENT_TYPE,

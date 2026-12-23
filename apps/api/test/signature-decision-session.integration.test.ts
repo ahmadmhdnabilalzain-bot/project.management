@@ -5,7 +5,11 @@
  * their copies.
  */
 import { randomBytes, randomUUID } from 'node:crypto';
-import type { SignatureChallengeResponse, SubmittalDetail } from '@pm/contracts';
+import type {
+  SignatureChallengeResponse,
+  SubmittalDetail,
+  SubmittalSignatureList,
+} from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DEFAULT_SUBMITTAL_CHAIN } from '../src/modules/document-control/submittals/domain/review-chain.js';
 import { signableSubmittal } from '../src/modules/document-control/submittals/submittal-signable.js';
@@ -275,6 +279,13 @@ describe('a consultant signs a review through the real session', () => {
   it('asks for a fresh sign-in, then signs and decides, and the signature verifies', async () => {
     const { id } = await waitingForConsultant();
     const open = await openStep('resident', id);
+    expect(open.signatureRequired).toBe(true);
+    const unsigned = await call('resident', 'POST', `/workflow/steps/${open.stepId}/decisions`, {
+      body: { outcome: 'revise_and_resubmit', comment: COMMENT },
+      version: open.rowVersion,
+    });
+    expect(unsigned.statusCode, unsigned.body).toBe(422);
+    expect(unsigned.json()).toMatchObject({ code: 'SIGNATURE_REQUIRED' });
     const { rowVersion } = await read('resident', id);
     const ask = () =>
       call('resident', 'POST', '/signatures/challenges', {
@@ -291,7 +302,11 @@ describe('a consultant signs a review through the real session', () => {
 
     const early = await ask();
     expect(early.statusCode, early.body).toBe(401);
-    expect(early.json()).toMatchObject({ code: 'STEP_UP_REQUIRED', params: { acr: 'pm-mfa' } });
+    // The level a submittal review asks (design 2.3), which every realm can grant.
+    expect(early.json()).toMatchObject({
+      code: 'STEP_UP_REQUIRED',
+      params: { acr: 'pm-password' },
+    });
 
     await stepUp('resident');
     const issued = await ask();
@@ -300,8 +315,10 @@ describe('a consultant signs a review through the real session', () => {
     expect(challenge).toMatchObject({
       comment: COMMENT,
       outcome: 'revise_and_resubmit',
-      signer: { nameEn: 'resident' },
+      revisionNo: 1,
+      signer: { nameEn: 'resident', roleKey: 'resident_engineer' },
     });
+    expect(challenge.files.map((file) => file.fileName)).toEqual(['a.pdf', 'a.pdf']);
     expect(challenge.files.map((file) => file.sha256)).toEqual([COPY_SHA, COPY_SHA]);
 
     const key = randomUUID();
@@ -354,6 +371,39 @@ describe('a consultant signs a review through the real session', () => {
       });
     });
     expect(verdict.verdict, JSON.stringify(verdict)).toBe('valid');
+
+    // What each company reads afterwards: who, in what role, for whom, when, and whether it holds.
+    for (const who of ['resident', 'checker'] as const) {
+      const history = await call(who, 'GET', `/submittals/${id}/signatures`);
+      expect(history.statusCode, history.body).toBe(200);
+      expect(history.json<SubmittalSignatureList>().data).toEqual([
+        {
+          signatureId,
+          stepId: open.stepId,
+          revisionNo: 1,
+          outcome: 'revise_and_resubmit',
+          signerName: 'resident',
+          roleKey: 'resident_engineer',
+          organisationId: IDS.consultant,
+          organisationName: expect.any(String) as string,
+          signedAt: expect.any(String) as string,
+          verdict: 'valid',
+        },
+      ]);
+    }
+  });
+
+  it('does_not_call_a_signature_valid_once_the_audit_trail_no_longer_holds_it', async () => {
+    const { rows } = await run(`select record_id from grt_signature_event limit 1`, []);
+    const id = (rows[0] as { record_id: string }).record_id;
+    await run(`alter table audit_event disable trigger all`, []);
+    await run(
+      `update audit_event set after_hash = repeat('0', 64) where action = 'signature.created'`,
+      [],
+    );
+    await run(`alter table audit_event enable trigger all`, []);
+    const history = await call('checker', 'GET', `/submittals/${id}/signatures`);
+    expect(history.json<SubmittalSignatureList>().data[0]?.verdict).toBe('invalid');
   });
 });
 

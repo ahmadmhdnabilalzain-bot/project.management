@@ -22,6 +22,7 @@ const step = (
   dueAt: null,
   decidedAt: null,
   rowVersion: 1,
+  signatureRequired: false,
   choices: [],
   ...changes,
 });
