@@ -44,6 +44,7 @@ beforeAll(async () => {
   // Outside `local` the configuration refuses the development passwords.
   await postgres.adminPool.query(`alter role pm_app password '${PASSWORD}'`);
   await postgres.adminPool.query(`alter role pm_relay password '${PASSWORD}'`);
+  await postgres.adminPool.query(`alter role pm_auditor password '${PASSWORD}'`);
 });
 
 afterAll(async () => {
@@ -52,7 +53,7 @@ afterAll(async () => {
 
 beforeEach(reset);
 
-const urlAs = (role: 'pm_app' | 'pm_relay'): string =>
+const urlAs = (role: 'pm_app' | 'pm_relay' | 'pm_auditor'): string =>
   Object.assign(new URL(postgres.urlFor(role)), { password: PASSWORD }).toString();
 
 type Profile = 'local' | 'demo' | 'production';
@@ -102,6 +103,7 @@ const workerConfig = (profile: Profile) => {
       LOG_LEVEL: 'silent',
       VALKEY_URL: valkey.url,
       DATABASE_URL: urlAs('pm_app'),
+      AUDIT_VERIFY_DATABASE_URL: urlAs('pm_auditor'),
       EVENTS_WORKER_HEALTH_PORT: '0',
       // No store and no timers here: the sweep, the document jobs and the timers have their own tests.
       ATTACHMENT_ORPHAN_SWEEP: 'off',

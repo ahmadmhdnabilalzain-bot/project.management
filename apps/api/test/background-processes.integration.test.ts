@@ -53,7 +53,7 @@ interface Child {
 
 /** `demo-worker` runs `worker --with-relay`, which needs passwords that are not dev defaults. */
 const DEMO_PASSWORD = 'process-test-password';
-const demoUrl = (role: 'pm_app' | 'pm_relay' | 'pm_timer'): string => {
+const demoUrl = (role: 'pm_app' | 'pm_relay' | 'pm_timer' | 'pm_auditor'): string => {
   const url = new URL(fixture.postgres.urlFor(role));
   url.password = DEMO_PASSWORD;
   return url.href;
@@ -101,6 +101,7 @@ async function start(
       S3_DOCUMENT_SECRET_ACCESS_KEY: 'process-test-storage',
       DATABASE_URL: demoUrl('pm_app'),
       WORKFLOW_TIMER_DATABASE_URL: demoUrl('pm_timer'),
+      AUDIT_VERIFY_DATABASE_URL: demoUrl('pm_auditor'),
       EVENTS_RELAY_DATABASE_URL: demoUrl('pm_relay'),
       EVENTS_RELAY_POLL_INTERVAL_MS: '50',
       EVENTS_SIGNING_KEY_ID: 'k1',
@@ -266,7 +267,7 @@ describe('the relay and worker processes', () => {
 
   it('run as one demo process with --with-relay, whose one port reports both', async () => {
     const setPasswords = async (password: (role: string) => string): Promise<void> => {
-      for (const role of ['pm_app', 'pm_relay', 'pm_timer']) {
+      for (const role of ['pm_app', 'pm_relay', 'pm_timer', 'pm_auditor']) {
         await fixture.postgres.adminPool.query(`alter role ${role} password '${password(role)}'`);
       }
     };
@@ -279,6 +280,8 @@ describe('the relay and worker processes', () => {
       const ready = (await (await fetch(`${both.base}/readyz`)).json()) as { checks: object };
 
       expect(Object.keys(ready.checks).sort()).toEqual([
+        'auditAnchor',
+        'auditDatabase',
         'database',
         'relay',
         'relayDatabase',

@@ -23,6 +23,9 @@ export interface AuditHarness {
   readonly adminPool: pg.Pool;
   /** The runtime role `pm_app`. */
   readonly database: Database;
+  /** The role `pm_auditor`: what the daily verification and `audit:verify` connect as. */
+  readonly auditor: Database;
+  readonly auditorUrl: string;
   readonly writer: AuditWriter;
   appendEvents(tenantId: string, count: number): Promise<void>;
   verify(tenantId: string, fromSeq?: number): ReturnType<typeof verifyChain>;
@@ -77,24 +80,25 @@ export async function startAuditHarness(): Promise<AuditHarness> {
   const adminPool = shutdown.watch(
     new pg.Pool({ connectionString: container.getConnectionUri(), max: 2 }),
   );
-  const database = new Database(
-    createPool(
-      {
-        url: urlFor('pm_app', 'pm_app_dev'),
-        poolMax: POOL_SIZE,
-        connectTimeoutMs: 5_000,
-        statementTimeoutMs: 20_000,
-      },
-      shutdown.onIdleClientError,
-    ),
-    20_000,
-  );
+  const login = (url: string): Database =>
+    new Database(
+      createPool(
+        { url, poolMax: POOL_SIZE, connectTimeoutMs: 5_000, statementTimeoutMs: 20_000 },
+        shutdown.onIdleClientError,
+      ),
+      20_000,
+    );
+  const database = login(urlFor('pm_app', 'pm_app_dev'));
+  const auditorUrl = urlFor('pm_auditor', 'pm_auditor_dev');
+  const auditor = login(auditorUrl);
   const writer = new AuditWriter();
 
   return {
     ownerPool,
     adminPool,
     database,
+    auditor,
+    auditorUrl,
     writer,
     appendEvents: (tenantId, count) =>
       database.withTenant(tenantId, async (tx) => {
@@ -130,6 +134,7 @@ export async function startAuditHarness(): Promise<AuditHarness> {
     async stop() {
       shutdown.beginShutdown();
       await database.onApplicationShutdown();
+      await auditor.onApplicationShutdown();
       await ownerPool.end();
       await adminPool.end();
       await container.stop();
