@@ -4,10 +4,11 @@
  */
 import { draftKeyRoute, raiseBlockerRoute, type RaiseBlockerRequest } from '@pm/contracts';
 import type { ApiClient } from '../../../api/client';
-import { ApiError, API_CLIENT_ERROR } from '../../../api/errors';
 import { holdUnsent } from '../../../api/unsent-work';
 import { indexedDbBackend, memoryBackend, type DraftBackend } from './backend';
+import { uploadPhotos } from '../upload-photos';
 import { draftKey, Outbox } from './outbox';
+import { refusal } from './refusal';
 
 export interface BlockerDraft {
   readonly title: string;
@@ -89,21 +90,10 @@ export function raiseBody(clientId: string, draft: BlockerDraft): RaiseBlockerRe
   };
 }
 
-/** A declared refusal comes back as an answer; the outbox needs it as a failure. */
-function refusal(operation: string, answer: { status: number; data: unknown }): ApiError {
-  const { code } = (answer.data ?? {}) as { code?: string };
-  return new ApiError({
-    code: code ?? API_CLIENT_ERROR.unexpectedStatus,
-    message: `${operation} answered ${String(answer.status)}`,
-    operation,
-    status: answer.status,
-  });
-}
-
 /** Sends every finished draft. The draft's id is the blocker's `clientId`, so it is made once. */
 export async function sendDrafts(client: ApiClient): Promise<void> {
   const outbox = await openOutbox(client);
-  await outbox.send(async ({ clientId, projectId, content }) => {
+  await outbox.send(async ({ clientId, projectId, content, photos, photoSent }) => {
     const answer = await client.call(raiseBlockerRoute, {
       params: { projectId },
       body: raiseBody(clientId, content),
@@ -111,6 +101,7 @@ export async function sendDrafts(client: ApiClient): Promise<void> {
     if (answer.status !== 200 && answer.status !== 201) {
       throw refusal(raiseBlockerRoute.operationId, answer);
     }
+    await uploadPhotos(client, projectId, answer.data.blockerId, photos, photoSent);
   });
   draftsChanged();
 }

@@ -3,13 +3,14 @@ import {
   BLOCKER_REASON_CATEGORIES,
   type BlockerChoices,
 } from '@pm/contracts';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApiClient } from '../../api/api-client-context';
 import { Button, Card, Select, TextArea, TextField } from '../../components/ui';
 import { describeError, logger } from '../../observability/logger';
-import { OutboxFullError, type Outbox } from './offline/outbox';
+import { OutboxFullError, type Outbox, type Photo } from './offline/outbox';
 import { oneAfterAnother } from './one-after-another';
+import { PhotoField } from './photo-field';
 import { draftsChanged, sendDrafts, type BlockerDraft } from './offline/session';
 
 export type Fields = Omit<BlockerDraft, 'blockedOrgId'>;
@@ -23,6 +24,11 @@ export const EMPTY_FIELDS: Fields = {
   blockingOrgId: '',
   description: '',
 };
+
+function problemOf(failure: unknown) {
+  if (!(failure instanceof OutboxFullError)) return 'notKept';
+  return failure.limit === 'drafts' ? 'full' : failure.limit;
+}
 
 const REQUIRED = ['title', 'reasonCategory', 'impactLevel', 'neededBy', 'wbsNodeId'] as const;
 
@@ -39,9 +45,12 @@ export function BlockerForm({ clientId, projectId, initial, choices, outbox, don
   const { t, i18n } = useTranslation('blockers');
   const client = useApiClient();
   const [fields, setFields] = useState<Fields>(initial);
-  const [problem, setProblem] = useState<'full' | 'notKept'>();
+  const [problem, setProblem] = useState<
+    'full' | 'notKept' | 'photoCount' | 'photoSize' | 'bytes'
+  >();
   const [isKept, setKept] = useState(false);
   const [wasTried, setTried] = useState(false);
+  const [photos, setPhotos] = useState<readonly Photo[]>([]);
   const isArabic = i18n.language === 'ar';
 
   const [inTurn] = useState(oneAfterAnother);
@@ -58,10 +67,44 @@ export function BlockerForm({ clientId, projectId, initial, choices, outbox, don
         setKept(true);
       } catch (failure) {
         logger.warn('A draft was not kept.', describeError(failure));
-        setProblem(failure instanceof OutboxFullError ? 'full' : 'notKept');
+        setProblem(problemOf(failure));
         throw failure;
       }
     });
+
+  // What was kept with a draft that is open again.
+  useEffect(() => {
+    void outbox.photosOf(clientId).then(setPhotos);
+  }, [outbox, clientId]);
+
+  const addPhotos = (files: readonly File[]) => {
+    // The draft first, so that a photo never stands alone.
+    keep(fields, 'writing')
+      .then(() =>
+        inTurn(async () => {
+          try {
+            for (const file of files) {
+              await outbox.addPhoto(clientId, projectId, crypto.randomUUID(), {
+                type: file.type,
+                bytes: await file.arrayBuffer(),
+              });
+            }
+          } catch (failure) {
+            logger.warn('A photo was not kept.', describeError(failure));
+            setProblem(problemOf(failure));
+          }
+          setPhotos(await outbox.photosOf(clientId));
+        }),
+      )
+      .catch(() => undefined);
+  };
+
+  const removePhoto = (photoId: string) => {
+    void inTurn(async () => {
+      await outbox.remove(photoId);
+      setPhotos(await outbox.photosOf(clientId));
+    });
+  };
 
   const change = (name: keyof Fields) => (event: { target: { value: string } }) => {
     const next: Fields = { ...fields, [name]: event.target.value };
@@ -161,6 +204,7 @@ export function BlockerForm({ clientId, projectId, initial, choices, outbox, don
           maxLength={4000}
           onChange={change('description')}
         />
+        <PhotoField photos={photos} onAdd={addPhotos} onRemove={removePhoto} />
         <p role="status" className="text-sm text-text-muted">
           {problem ? t(`form.${problem}`) : isKept ? t('form.saved') : ''}
         </p>

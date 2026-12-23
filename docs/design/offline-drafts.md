@@ -35,7 +35,7 @@ seconds while something waits.
 
 | Answer | The draft |
 | --- | --- |
-| `200`, `201` | Removed; its photos are then attached to the blocker |
+| `200`, `201` | Its photos are attached to the blocker, one by one, then it is removed. A photo is named after its own id, so a repeat finds it and adds no second copy |
 | No answer, `429`, `5xx`, `401` | Waits |
 | Any other `4xx` | Kept as **refused**, with the reason. The person corrects it and sends again, or deletes it |
 

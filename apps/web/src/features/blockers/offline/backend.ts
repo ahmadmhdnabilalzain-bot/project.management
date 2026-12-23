@@ -6,6 +6,8 @@ export interface KeptDraft {
   /** The person and the company (from the server's key answer). Never the key itself. */
   readonly owner: string;
   readonly projectId: string;
+  /** Set on a photo: the draft it belongs to. */
+  readonly draftId?: string;
   readonly state: DraftState;
   readonly problemCode: string | null;
   readonly updatedAt: number;

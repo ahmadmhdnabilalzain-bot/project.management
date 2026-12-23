@@ -17,7 +17,13 @@
     "clear": "Start again",
     "saved": "Kept on this device.",
     "full": "No room for another draft on this device. Send or delete one first.",
-    "notKept": "This device did not keep the draft. Do not close the page before it is sent."
+    "notKept": "This device did not keep the draft. Do not close the page before it is sent.",
+    "photos": "Photos",
+    "photo": "Photo {{number}}",
+    "removePhoto": "Remove photo {{number}}",
+    "photoCount": "No more than 8 photos on one blocker.",
+    "photoSize": "This photo is too large. The limit is 10 MB.",
+    "bytes": "No room for more photos on this device. Send what waits first."
   },
   "waiting": {
     "title": "Waiting to be sent",

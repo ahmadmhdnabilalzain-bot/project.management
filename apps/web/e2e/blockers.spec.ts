@@ -229,3 +229,93 @@ test('signing out says what is unsent before anything is removed', async ({ page
   );
   expect(left).toBe(0);
 });
+
+/** The file store and the attachment routes; `failPuts` uploads are cut before they arrive. */
+async function files(page: Page, fake: Fake, store: { names: string[]; failPuts: number }) {
+  const attachment = (name: string) => ({
+    id: ACTIVITY,
+    projectId: PROJECT.projectId,
+    recordType: 'blocker',
+    recordId: ACTIVITY,
+    filename: name,
+    contentType: 'image/jpeg',
+    sizeBytes: 4,
+    status: 'quarantined',
+    refusalReason: null,
+    createdAt: '2026-12-23T08:00:00.000Z',
+  });
+  let slot = '';
+  await page.route('https://storage.test/**', async (route) => {
+    if (fake.isDown || store.failPuts > 0) {
+      store.failPuts -= 1;
+      return route.abort('internetdisconnected');
+    }
+    return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' } });
+  });
+  await page.route(
+    (url) => url.pathname.startsWith('/api/') && url.pathname.includes('/attachments'),
+    async (route) => {
+      if (fake.isDown) return route.abort('internetdisconnected');
+      const request = route.request();
+      if (request.method() === 'GET') {
+        return route.fulfill({
+          json: { items: store.names.map(attachment), nextCursor: null },
+        });
+      }
+      if (request.url().endsWith('/complete')) {
+        store.names.push(slot);
+        return route.fulfill({ json: attachment(slot) });
+      }
+      slot = (request.postDataJSON() as { filename: string }).filename;
+      return route.fulfill({
+        status: 201,
+        json: {
+          attachment: { ...attachment(slot), status: 'pending_upload' },
+          upload: {
+            url: `https://storage.test/${slot}`,
+            method: 'PUT',
+            headers: {},
+            expiresAt: '2026-12-23T08:15:00.000Z',
+          },
+        },
+      });
+    },
+  );
+}
+
+const picture = (name: string) => ({
+  name,
+  mimeType: 'image/jpeg',
+  buffer: Buffer.from([0xff, 0xd8, 0xff, 0xd9]),
+});
+
+test('photos taken without a signal go with the blocker, each once, under neutral names', async ({
+  page,
+  context,
+}) => {
+  const fake = newFake();
+  const store = { names: [] as string[], failPuts: 0 };
+  await server(page, fake);
+  await files(page, fake, store);
+  await page.goto(URL_PATH);
+  await expect(page.getByLabel('What is blocked')).toBeVisible();
+
+  await cut(context, fake, true);
+  await fill(page, 'Water in the pit');
+  await page.getByLabel('Photos').setInputFiles([picture('IMG Ahmed 1.jpg'), picture('two.jpg')]);
+  await expect(page.getByText('Photo 2', { exact: true })).toBeVisible();
+  await raise(page);
+  await expect(waiting(page)).toContainText('Water in the pit');
+
+  // The first upload of the first try is lost on the way.
+  store.failPuts = 1;
+  await cut(context, fake, false);
+  await expect.poll(() => store.failPuts).toBeLessThanOrEqual(0);
+  expect(store.names).toHaveLength(0);
+  await page.reload();
+
+  await expect.poll(() => store.names.length).toBe(2);
+  await expect(waiting(page)).toContainText('Nothing is waiting.');
+  expect(new Set(store.names).size).toBe(2);
+  for (const name of store.names) expect(name).toMatch(/^photo-[0-9a-f]{8}\.jpg$/);
+});

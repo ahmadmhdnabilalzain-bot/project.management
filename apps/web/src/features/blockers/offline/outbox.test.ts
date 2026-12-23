@@ -1,7 +1,15 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { ApiError } from '../../../api/errors';
 import { memoryBackend } from './backend';
-import { draftKey, MAX_DRAFTS, Outbox, OutboxFullError, STALE_AFTER_MS } from './outbox';
+import {
+  draftKey,
+  MAX_DRAFTS,
+  MAX_PHOTO_BYTES,
+  MAX_PHOTOS,
+  Outbox,
+  OutboxFullError,
+  STALE_AFTER_MS,
+} from './outbox';
 
 interface Content {
   readonly title: string;
@@ -140,5 +148,70 @@ describe('the drafts kept on a device', () => {
     await outboxOf(backend, 'me', mine, () => STALE_AFTER_MS + 1).prune();
 
     expect((await backend.all()).map((kept) => kept.clientId)).toEqual(['recent']);
+  });
+});
+
+describe('the photos of a draft', () => {
+  const jpeg = (size: number) => ({
+    type: 'image/jpeg',
+    bytes: new Uint8Array(size).fill(7).buffer,
+  });
+
+  async function withDraft(backend = memoryBackend()) {
+    const outbox = outboxOf(backend);
+    await outbox.save('d1', 'p1', { title: 'T' }, 'waiting');
+    return { backend, outbox };
+  }
+
+  it('are kept sealed with their draft, and go with it', async () => {
+    const { backend, outbox } = await withDraft();
+    await outbox.addPhoto('d1', 'p1', 'one', jpeg(64));
+
+    expect((await backend.all()).map((kept) => new Uint8Array(kept.sealed))).not.toContainEqual(
+      new Uint8Array(64).fill(7),
+    );
+    const [photo] = await outbox.photosOf('d1');
+    expect(photo).toMatchObject({ photoId: 'one', type: 'image/jpeg' });
+    expect(new Uint8Array(photo?.bytes ?? new ArrayBuffer(0))).toEqual(new Uint8Array(64).fill(7));
+    expect(await outbox.list()).toHaveLength(1);
+
+    await outbox.remove('d1');
+    expect(await backend.all()).toEqual([]);
+  });
+
+  it('are offered with the draft; one that arrived is not offered again', async () => {
+    const { outbox } = await withDraft();
+    await outbox.addPhoto('d1', 'p1', 'one', jpeg(8));
+    await outbox.addPhoto('d1', 'p1', 'two', jpeg(8));
+    const offered: string[][] = [];
+    let isCut = true;
+    const send = async (draft: {
+      photos: readonly { photoId: string }[];
+      photoSent: (id: string) => Promise<void>;
+    }) => {
+      offered.push(draft.photos.map((photo) => photo.photoId).sort());
+      await draft.photoSent('one');
+      if (isCut) throw new TypeError('the signal went');
+    };
+
+    await outbox.send(send);
+    isCut = false;
+    await outbox.send(send);
+
+    expect(offered).toEqual([['one', 'two'], ['two']]);
+    expect(await outbox.list()).toEqual([]);
+  });
+
+  it('have a limit in number and in size, each said on its own', async () => {
+    const { outbox } = await withDraft();
+    await expect(
+      outbox.addPhoto('d1', 'p1', 'big', jpeg(MAX_PHOTO_BYTES + 1)),
+    ).rejects.toMatchObject({ limit: 'photoSize' });
+    for (let i = 0; i < MAX_PHOTOS; i += 1) {
+      await outbox.addPhoto('d1', 'p1', `p${String(i)}`, jpeg(1));
+    }
+    await expect(outbox.addPhoto('d1', 'p1', 'more', jpeg(1))).rejects.toMatchObject({
+      limit: 'photoCount',
+    });
   });
 });

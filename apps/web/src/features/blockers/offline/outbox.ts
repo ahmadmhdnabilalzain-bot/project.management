@@ -5,12 +5,31 @@ export const MAX_DRAFTS = 20;
 /** Somebody else's drafts stay this long for their writer to come back. */
 export const STALE_AFTER_MS = 14 * 24 * 3_600_000;
 
+export const MAX_PHOTOS = 8;
+export const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
+/** Everything kept together: a phone has to have room for it. */
+export const MAX_KEPT_BYTES = 60 * 1024 * 1024;
+
 export class OutboxFullError extends Error {
-  constructor() {
-    super('No room for another draft on this device.');
+  constructor(readonly limit: 'drafts' | 'photoCount' | 'photoSize' | 'bytes' = 'drafts') {
+    super(`No room on this device: ${limit}.`);
     this.name = 'OutboxFullError';
   }
 }
+
+export interface Photo {
+  readonly photoId: string;
+  readonly type: string;
+  readonly bytes: ArrayBuffer;
+}
+
+/** A finished draft as it is offered to the server. */
+export type Outgoing<T> = Draft<T> & {
+  readonly content: T;
+  readonly photos: readonly Photo[];
+  /** The server has it: it is not offered again. */
+  readonly photoSent: (photoId: string) => Promise<void>;
+};
 
 export interface Draft<T> {
   readonly clientId: string;
@@ -77,30 +96,72 @@ export class Outbox<T> {
     if (mine.length >= MAX_DRAFTS && !mine.some((kept) => kept.clientId === clientId)) {
       throw new OutboxFullError();
     }
-    const iv = crypto.getRandomValues(new Uint8Array(12));
-    const sealed = await crypto.subtle.encrypt(
-      { name: 'AES-GCM', iv, additionalData: place(this.holder.owner, clientId) },
-      this.holder.key,
-      new TextEncoder().encode(JSON.stringify(content)),
-    );
     await this.backend.put({
       clientId,
-      owner: this.holder.owner,
       projectId,
       state,
       problemCode: null,
-      updatedAt: this.now(),
-      iv,
-      sealed,
+      ...(await this.seal(clientId, new TextEncoder().encode(JSON.stringify(content)))),
     });
   }
 
-  remove(clientId: string): Promise<void> {
-    return this.backend.delete(clientId);
+  async addPhoto(
+    draftId: string,
+    projectId: string,
+    photoId: string,
+    photo: { readonly type: string; readonly bytes: ArrayBuffer },
+  ): Promise<void> {
+    if (photo.bytes.byteLength > MAX_PHOTO_BYTES) throw new OutboxFullError('photoSize');
+    const all = await this.backend.all();
+    if (all.filter((kept) => kept.draftId === draftId).length >= MAX_PHOTOS) {
+      throw new OutboxFullError('photoCount');
+    }
+    const used = all.reduce((total, kept) => total + kept.sealed.byteLength, 0);
+    if (used + photo.bytes.byteLength > MAX_KEPT_BYTES) throw new OutboxFullError('bytes');
+    // The type, then the bytes: a photo is not turned into text to be sealed.
+    const head = new TextEncoder().encode(`${photo.type}\n`);
+    const clear = new Uint8Array(head.length + photo.bytes.byteLength);
+    clear.set(head);
+    clear.set(new Uint8Array(photo.bytes), head.length);
+    await this.backend.put({
+      clientId: photoId,
+      draftId,
+      projectId,
+      state: 'writing',
+      problemCode: null,
+      ...(await this.seal(photoId, clear)),
+    });
+  }
+
+  async photosOf(draftId: string): Promise<readonly Photo[]> {
+    const kept = (await this.owned()).filter((each) => each.draftId === draftId);
+    const photos = await Promise.all(
+      kept
+        .sort((a, b) => a.updatedAt - b.updatedAt)
+        .map(async (each) => {
+          const clear = await this.unseal(each);
+          if (clear === null) return null;
+          const end = clear.indexOf(10);
+          return {
+            photoId: each.clientId,
+            type: new TextDecoder().decode(clear.subarray(0, end)),
+            bytes: clear.slice(end + 1).buffer,
+          };
+        }),
+    );
+    return photos.filter((photo) => photo !== null);
+  }
+
+  /** A draft with its photos, or one photo. */
+  async remove(clientId: string): Promise<void> {
+    for (const kept of await this.backend.all()) {
+      if (kept.draftId === clientId) await this.backend.delete(kept.clientId);
+    }
+    await this.backend.delete(clientId);
   }
 
   /** Offers every finished draft, oldest first. A second call joins the one that runs. */
-  send(deliver: (draft: Draft<T> & { readonly content: T }) => Promise<void>): Promise<void> {
+  send(deliver: (draft: Outgoing<T>) => Promise<void>): Promise<void> {
     this.sending ??= alone(() => this.sendEach(deliver)).finally(() => {
       this.sending = undefined;
     });
@@ -116,15 +177,18 @@ export class Outbox<T> {
     }
   }
 
-  private async sendEach(
-    deliver: (draft: Draft<T> & { readonly content: T }) => Promise<void>,
-  ): Promise<void> {
+  private async sendEach(deliver: (draft: Outgoing<T>) => Promise<void>): Promise<void> {
     for (const draft of await this.list()) {
       const { content } = draft;
       if (draft.state !== 'waiting' || content === null) continue;
       try {
-        await deliver({ ...draft, content });
-        await this.backend.delete(draft.clientId);
+        await deliver({
+          ...draft,
+          content,
+          photos: await this.photosOf(draft.clientId),
+          photoSent: (photoId) => this.backend.delete(photoId),
+        });
+        await this.remove(draft.clientId);
       } catch (error) {
         if (mayWait(error)) continue;
         const kept = (await this.mine()).find((each) => each.clientId === draft.clientId);
@@ -139,21 +203,42 @@ export class Outbox<T> {
     }
   }
 
-  private async mine(): Promise<KeptDraft[]> {
+  /** Drafts and photos of this person. */
+  private async owned(): Promise<KeptDraft[]> {
     return (await this.backend.all()).filter((kept) => kept.owner === this.holder.owner);
   }
 
-  private async open(kept: KeptDraft): Promise<T | null> {
+  private async mine(): Promise<KeptDraft[]> {
+    return (await this.owned()).filter((kept) => kept.draftId === undefined);
+  }
+
+  private async seal(id: string, clear: Uint8Array<ArrayBuffer>) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const sealed = await crypto.subtle.encrypt(
+      { name: 'AES-GCM', iv, additionalData: place(this.holder.owner, id) },
+      this.holder.key,
+      clear,
+    );
+    return { owner: this.holder.owner, updatedAt: this.now(), iv, sealed };
+  }
+
+  private async unseal(kept: KeptDraft): Promise<Uint8Array<ArrayBuffer> | null> {
     try {
-      const clear = await crypto.subtle.decrypt(
-        { name: 'AES-GCM', iv: kept.iv, additionalData: place(kept.owner, kept.clientId) },
-        this.holder.key,
-        kept.sealed,
+      return new Uint8Array(
+        await crypto.subtle.decrypt(
+          { name: 'AES-GCM', iv: kept.iv, additionalData: place(kept.owner, kept.clientId) },
+          this.holder.key,
+          kept.sealed,
+        ),
       );
-      return JSON.parse(new TextDecoder().decode(clear)) as T;
     } catch {
       return null;
     }
+  }
+
+  private async open(kept: KeptDraft): Promise<T | null> {
+    const clear = await this.unseal(kept);
+    return clear === null ? null : (JSON.parse(new TextDecoder().decode(clear)) as T);
   }
 }
 

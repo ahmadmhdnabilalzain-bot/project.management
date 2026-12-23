@@ -10,15 +10,12 @@ import { NotFoundPage } from '../routes/not-found-page';
 import { useDocumentTitle } from '../shell/use-document-title';
 import { useVisibleEntries } from '../shell/visible-entries';
 import { useCurrentProject } from './current-project';
+import { DraftSender } from './draft-sender';
 import { RoutePending } from './route-pending';
 
 // The figures of the project travel apart from the frame: they are the heavier half of the page.
 const ProjectOverview = lazy(async () => ({
   default: (await import('../features/overview/overview.lazy')).Overview,
-}));
-// Drafts written without a signal are sent while any page of a project is open.
-const DraftSender = lazy(async () => ({
-  default: (await import('../features/blockers/sender')).DraftSender,
 }));
 const ProjectFacts = lazy(async () => ({
   default: (await import('../features/overview/overview.lazy')).Facts,
@@ -41,9 +38,7 @@ export function ProjectLayout() {
           </p>
         )}
         <Outlet />
-        <Suspense fallback={null}>
-          <DraftSender />
-        </Suspense>
+        <DraftSender />
       </>
     );
   }
