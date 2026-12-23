@@ -2326,14 +2326,14 @@ provisional_quality_register:
   existing:
     - inspection: 'wir-201'
       trade: 'rebar'
-      title_ar: 'تسليح بلاطة معدات السطح'
+      title_ar: 'تسليح قواعد معدات السطح'
       company: 'gc-ironbark'
       work_package: 'wp-superstructure'
       requested_day: -8
       booked_time: '10:30'
       floor: 'Roof'
-      zone: 'Roof plant slab'
-      zone_ar: 'بلاطة معدات السطح'
+      zone: 'Roof plant area'
+      zone_ar: 'منطقة معدات السطح'
       drawing: 'documents:doc-str-501'
       checklist: 'chk-rebar'
       failed_items: []
@@ -2983,13 +2983,13 @@ provisional_quality_register:
       ncr: null
     - id: 'cub-011'
       ref: 'CUB-LH-011'
-      element: 'Roof plant slab'
-      element_ar: 'بلاطة سطح المعدات'
+      element: 'Roof plant plinths'
+      element_ar: 'قواعد معدات السطح'
       floor: 'Roof'
       grade: 'C40'
       required_mpa: 40
       cast_day: -5
-      volume_m3: 96
+      volume_m3: 9
       lab_company: 'lab-terra-check'
       results_7: []
       results_28: []

@@ -273,7 +273,7 @@ deliveries:
     unit_price_aed: 2900
   - id: 'mdl-036'
     material: 'mat-035'
-    delivery_note_no: '999-DN-4436'
+    delivery_note_no: 'DN-CP-2210'
     supplier_company: 'sup-copperleaf-pipes'
     buyer_company: 'mep-palmcool'
     due_day: -10

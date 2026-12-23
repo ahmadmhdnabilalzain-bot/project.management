@@ -63,12 +63,9 @@
     "title": "Quality overview",
     "description": "Inspections, non-conformities, concrete results and snags of the project.",
     "openNcrs": "Open non-conformities",
-    "overdueNcrs": "{{number}} past their due date",
     "waiting": "Inspections waiting",
     "passRate": "Inspections passed",
-    "passNote": "of {{number}} completed",
     "unfixed": "Snags to fix",
-    "unfixedNote": "{{number}} waiting to be checked",
     "attention": "Open non-conformities by due date",
     "coming": "Inspections coming up",
     "failed": "Failed in the last 30 days",
@@ -78,7 +75,13 @@
     "toFix": "To fix",
     "checking": "Being checked",
     "accepted": "Accepted",
-    "none": "Nothing here now."
+    "none": "Nothing here now.",
+    "overdueNcrs_one": "{{number}} past its due date",
+    "overdueNcrs_other": "{{number}} past their due date",
+    "passNote_one": "of {{number}} completed",
+    "passNote_other": "of {{number}} completed",
+    "unfixedNote_one": "{{number}} waiting to be checked",
+    "unfixedNote_other": "{{number}} waiting to be checked"
   },
   "inspection": {
     "workTitle": "Work inspections",
@@ -162,13 +165,9 @@
     "title": "Safety overview",
     "description": "Permits to work, talks, observations and incidents on the site.",
     "daysWithout": "Days without a lost-time injury",
-    "hoursNote": "{{hours}} hours worked since",
     "permitsToday": "Permits in force today",
-    "suspendedNote": "{{number}} suspended",
     "openObservations": "Open observations",
-    "highNote": "{{number}} of high risk",
     "talksWeek": "Toolbox talk attendances, last 7 days",
-    "talksNote": "{{number}} talks",
     "today": "Permits of today",
     "midday": "Summer midday break",
     "middayRule": "No work in the sun from {{from}} to {{to}}, {{start}} to {{end}}.",
@@ -177,7 +176,15 @@
     "recentIncidents": "Incidents and near misses",
     "middayOff": "Out of season now; it applies again from {{start}}.",
     "middayExemptions_one": "{{count}} exemption.",
-    "middayExemptions_other": "{{count}} exemptions."
+    "middayExemptions_other": "{{count}} exemptions.",
+    "hoursNote_one": "{{number}} hour worked since",
+    "hoursNote_other": "{{number}} hours worked since",
+    "suspendedNote_one": "{{number}} suspended",
+    "suspendedNote_other": "{{number}} suspended",
+    "highNote_one": "{{number}} of high risk",
+    "highNote_other": "{{number}} of high risk",
+    "talksNote_one": "{{number}} talk",
+    "talksNote_other": "{{number}} talks"
   },
   "permit": {
     "title": "Permits to work",
@@ -241,7 +248,11 @@
     "found": "Drawn illustration of the fault: {{what}}",
     "done": "Drawn illustration of the work put right: {{what}}",
     "caption": "Illustration, not a photograph",
-    "title": "Illustrations"
+    "title": "Illustrations",
+    "library": "Library picture of the material, not of this delivery. Source: {{source}}",
+    "libraryLabel": "Library picture: {{what}}",
+    "ours": "drawn by us",
+    "picture": "Picture"
   },
   "inspectionStatus": {
     "submitted": "Requested",

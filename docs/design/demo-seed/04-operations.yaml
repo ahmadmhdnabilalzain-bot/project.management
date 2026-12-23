@@ -525,7 +525,7 @@ inspections:
   - id: 'wir-201'
     number: 'WIR-LH-201'
     activity: 'bla-005'
-    title: 'Roof plant slab reinforcement'
+    title: 'Roof plant plinth reinforcement'
     status: 'closed'
     requested_by: 'u-dina'
     inspector: 'u-salma'
