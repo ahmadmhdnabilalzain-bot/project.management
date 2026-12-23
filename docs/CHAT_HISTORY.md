@@ -473,7 +473,7 @@ half an hour after the first.
   reviewer runs three at most.
 - The stamped file and the stored review sheet of the first demo story have a worker.
 
-**07:16 to 07:27, the leader** (work in the same half hour)
+**07:16 to 07:26, the leader** (work in the same half hour)
 
 - On main: attendance typed by hand (#361) and submittals after the answer (#349).
 - Approved, together in the next bundle: numbers and holidays (#357) and the recovery of events (#368).
