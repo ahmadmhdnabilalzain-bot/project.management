@@ -1120,3 +1120,35 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
   - The owner hears of it when something was stuck, was decided, or changes a plan.
 - **Enforced in:** a five-minute job in the session of the leader. It lives in that session only: a new leader sets up its own (`docs/HANDOVER.md`).
 - **Status:** active
+
+### L-094 — 2026-12-23 — A brochure for clients, with everything shown as on
+
+- **Source:** chat, session `session_01MHFn2pmJyvNikjPxyrMQCK`.
+- **Verbatim:**
+
+  > create for me a pdf that i can share with any client showing the specs we have and features. include future builds as well in it
+  >
+  > something like this (with an uploaded sheet of another MubinFlow edition)
+  >
+  > 3 pages are fine
+  >
+  > omg did you really mention what works today and is the future? assume everything is working from now.
+  >
+  > cause by the time i sell this. the app will have literally all the upgrades done. so we mention that everything is on
+
+- **Interpretation:**
+  - Three pages in the family of the owner's other editions, describing the complete product, without labels for what is built and what is planned.
+  - Every module the sheet names, from releases 1 to 5, has to be done before it is sold.
+- **Enforced in:** the PDF sent in chat on 23 December. It is not in this repository.
+- **Status:** active
+
+### L-095 — 2026-12-23 — A realistic picture of the building
+
+- **Source:** chat, session `session_01MHFn2pmJyvNikjPxyrMQCK`.
+- **Verbatim:**
+
+  > i dont like the picture of the building. can you generate something more realistic
+
+- **Interpretation:** the drawn tower on the Progress page and in the brochure gives way to a photo-like picture. Floors can still be chosen in the app.
+- **Enforced in:** the brochure; the app after the first deployment, as an update.
+- **Status:** active
