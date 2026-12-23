@@ -29,6 +29,7 @@ const step = (change: Partial<ReviewStepRecord> = {}): ReviewStepRecord => ({
   rowVersion: 2,
   candidateUserIds: [REVIEWER],
   submitterIds: [],
+  submitterId: '0c000000-0000-4000-8000-00000000000b',
   outcomePermissions: new Map([
     ['approved', PERMISSION],
     ['rejected', PERMISSION],
