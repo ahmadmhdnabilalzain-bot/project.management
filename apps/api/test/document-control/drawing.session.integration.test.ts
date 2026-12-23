@@ -145,7 +145,7 @@ const suspendedReads = async () =>
 describe('a drawing file taken by a suspended company', () => {
   it('is recorded in the audit chain before the link is handed out', async () => {
     const author = await documentController();
-    const { at } = await drawingWithFile(author);
+    const { at, revisionId } = await drawingWithFile(author);
 
     const active = await author.browser.request('GET', `${at}/file`);
     expect(active.statusCode, active.body).toBe(200);
@@ -157,6 +157,12 @@ describe('a drawing file taken by a suspended company', () => {
 
     expect(suspended.statusCode, suspended.body).toBe(200);
     expect(await suspendedReads()).toBe(1);
+    const { rows } = await run(
+      `select record_type, record_id from audit_event
+       where tenant_id = $1 and action = 'auth.suspended.read'`,
+      [TENANT],
+    );
+    expect(rows).toEqual([{ record_type: 'drawing_revision', record_id: revisionId }]);
   });
 });
 

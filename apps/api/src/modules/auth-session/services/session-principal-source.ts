@@ -40,6 +40,33 @@ const notFound = (): DomainError =>
 /** The type demands a party class; with no assignment it is never consulted for a right. */
 const NO_PARTY: PartyType = 'other';
 
+/** Path parameters that say where the caller is, not which record was read. */
+const SCOPE_PARAMETERS: ReadonlySet<string> = new Set(['projectId', 'organisationId']);
+
+/**
+ * The record of a read, from the last record id of the route. It comes from the route parameters
+ * only, never from the body or the query. The type says what the id is: `attachmentId` is an
+ * `attachment`, and a `revisionId` is a revision of the permission's resource (`drawing_revision`).
+ */
+function recordTaken(
+  params: unknown,
+  permission: string,
+): { type: string; id: string } | undefined {
+  const last = Object.entries((params ?? {}) as Record<string, unknown>)
+    .filter(
+      ([name, value]) => !SCOPE_PARAMETERS.has(name) && projectIdSchema.safeParse(value).success,
+    )
+    .at(-1);
+  if (last === undefined) return undefined;
+  const [name, id] = last as [string, string];
+  const kind = name
+    .replace(/Id$/, '')
+    .replaceAll(/([a-z])([A-Z])/g, '$1_$2')
+    .toLowerCase();
+  const [resource] = permission.split(':');
+  return { type: kind === 'revision' ? `${resource}_revision` : kind, id };
+}
+
 function tenantOf(session: ActiveSession): string {
   const { activeTenantId } = session.record;
   if (activeTenantId === null) {
@@ -112,12 +139,14 @@ export class SessionPrincipalSource implements PrincipalSource {
   async recordSuspendedRead(request: PrincipalRequest, permission: string): Promise<void> {
     const { principal } = request;
     if (principal === undefined) return;
+    const record = recordTaken(request.params, permission);
     await this.deps.chain.record(principal.tenantId, {
       name: 'auth.suspended.read',
       tenantId: principal.tenantId,
       userId: principal.userId,
       ipHash: ipHashOf(request.ip, this.deps.ipPepper),
       requestId: request.id,
+      ...(record === undefined ? {} : { record }),
       detail: { permission, path: request.url.split('?')[0] ?? '' },
     });
   }
