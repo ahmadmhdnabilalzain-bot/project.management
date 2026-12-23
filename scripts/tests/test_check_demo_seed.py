@@ -1512,6 +1512,62 @@ class ChatTests(unittest.TestCase):
         self.assertTrue(has(found, "PROV-CHAT", "submittal or an RFI"))
 
 
+class AgreementTests(unittest.TestCase):
+    """Old faults that passed the checker when put back."""
+
+    def assert_broken(self, mutate, rule: str, message: str) -> None:
+        found = run(mutate)
+        self.assertTrue(has(found, rule, message), found)
+
+    def test_the_inspector_holds_the_right_to_inspect(self) -> None:
+        for ident, permission in (("wir-204", "wir:inspect"), ("mir-301", "mir:inspect")):
+            with self.subTest(ident):
+                self.assert_broken(lambda d, i=ident: by_id(d, "inspections", i).update(inspector="u-corin"), "INSPECTOR", permission)
+
+    def test_orders_and_deliveries_follow_the_appointment(self) -> None:
+        self.assert_broken(lambda d: by_id(d, "contracts", "con-tidewater").update(parties=["gc-ironbark", "sup-tidewater-electrical"]),
+                           "SUPPLY", "supply order")
+        self.assert_broken(lambda d: by_id(d, "deliveries", "dl-002").update(buyer_company="gc-ironbark"), "SUPPLY", "buyer")
+        self.assert_broken(lambda d: by_id(d, "deliveries", "dl-004").update(supplier_company="sup-tidewater-electrical"),
+                           "SUPPLY", "not electrical")
+        self.assert_broken(lambda d: prov_item(d, "provisional_responsibility", "rows", "rr-007").update(organisation="gc-ironbark"),
+                           "SUPPLY", "escalated")
+
+    def test_the_engineer_of_the_contract_reviews(self) -> None:
+        self.assert_broken(lambda d: by_id(d, "submittals", "sub-014").update(reviewer_company="sup-keystone"), "REVIEWER", "engineer")
+
+    def test_nothing_is_dated_before_what_it_depends_on(self) -> None:
+        def approval(ident, **change):
+            return lambda d: prov_item(d, "provisional_approvals", "approvals", ident).update(**change)
+
+        def ncr(ident, day):
+            return lambda d: prov_item(d, "provisional_quality", "ncrs", ident).update(raised_day=day)
+
+        self.assert_broken(approval("apr-004", submitted_day=-900), "EVENT-ORDER", "prerequisite")
+        self.assert_broken(approval("apr-007", submitted_day=-342), "EVENT-ORDER", "completion")
+        self.assert_broken(ncr("ncr-301", -6), "EVENT-ORDER", "inspection that failed")
+        self.assert_broken(ncr("ncr-304", -12), "EVENT-ORDER", "arrived")
+        self.assert_broken(lambda d: d["provisional_site_weather"]["manual_entries"][0].update(temperature_max_c=30.0), "EVENT-ORDER", "maximum")
+        self.assert_broken(lambda d: by_id(d, "actions", "act-102").update(due_day=3), "EVENT-ORDER", "books an inspection")
+        for ident, period in (("pay-001", "Month 17"), ("pay-003", "Month 4")):
+            with self.subTest(ident):
+                self.assert_broken(lambda d, i=ident, p=period: by_id(d, "payments", i).update(period=p), "EVENT-ORDER", "month")
+
+    def test_a_raised_deviation_exists(self) -> None:
+        def drop(d: dict) -> None:
+            section = d["provisional_variations"]
+            section["deviations"] = [v for v in section["deviations"] if v["id"] != "dev-002"]
+
+        self.assert_broken(drop, "DEVIATION-LINK", "none points")
+
+    def test_no_two_records_share_a_number(self) -> None:
+        for collection, first, second, field in (("submittals", "sub-001", "sub-002", "number"), ("inspections", "wir-201", "wir-202", "number"),
+                                                 ("actions", "act-101", "act-102", "code")):
+            with self.subTest(collection):
+                self.assert_broken(lambda d, c=collection, a=first, b=second, f=field: by_id(d, c, b).update({f: by_id(d, c, a)[f]}),
+                                   "RECORD-CODE", "already the number")
+
+
 class ConsistencyTests(unittest.TestCase):
     """Each case puts back data that the demo once held and that contradicted another record."""
 

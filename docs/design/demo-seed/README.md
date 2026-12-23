@@ -9,7 +9,7 @@ The synthetic "Larkspur Heights Tower" project that every demo sandbox is cloned
 | `03-documents-submittals-rfis.yaml` | Drawings, specifications, submittals in every state, RFIs |
 | `04-operations.yaml` | Meetings, actions, inspections, deliveries, stock, tasks, cross-party blockers |
 | `05-money-and-permits.yaml` | Contracts and payments (visibility per L-039), permit register |
-| `06-provisional-organisation.yaml` | **Provisional.** Key positions for the organisation chart (62) and worker records (40) |
+| `06-provisional-organisation.yaml` | **Provisional.** Key positions for the organisation chart (63) and worker records (40) |
 | `07-provisional-staff-documents.yaml` | **Provisional.** Staff and company documents with expiry spread, and one PRO case |
 | `08-provisional-approvals.yaml` | **Provisional.** The Dubai approval trail and two authority inspections |
 | `09-provisional-tender-and-variations.yaml` | **Provisional.** The completed tender, two variations with their money kept apart, and two deviations |

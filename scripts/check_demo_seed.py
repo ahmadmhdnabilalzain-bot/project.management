@@ -66,6 +66,10 @@ recomputes what its design computes, so the story cannot drift from the data:
   CLOSEOUT-TIMING    an as-built or commissioning item is past draft only when its activity is finished
   STORY-RECORD       a story step that decides something names a record that waits for that decision
   MINUTES            a message quotes a meeting only after it was held
+  INSPECTOR          the person named on a WIR or MIR holds the right to inspect it
+  SUPPLY, REVIEWER   orders, deliveries, escalation and review follow who appointed whom
+  EVENT-ORDER        nothing is dated before what it depends on; weather maxima and payment months agree
+  DEVIATION-LINK     a site check that says a deviation was raised has one
   PROV-RESPONSIBILITY who holds each work package, and that seeded blockers agree with it (U-39)
   PROV-EMERGENCY      the five call lists and the demo phone rule, so that no seeded number can ring anyone (U-86)
   PROV-EXCHANGE      company and review stamps and the transmittals agree with the submittals they carry (U-43, U-47)
@@ -3290,7 +3294,150 @@ def check_minutes(doc: dict) -> list[Finding]:
     return out
 
 
-PROVISIONAL_RULES = (check_text_of_records, check_sequence, check_work_timing, check_story_records, check_minutes, check_calendar, check_prov_names, check_prov_org, check_prov_docs, check_prov_approvals, check_prov_tender,
+def check_inspectors(doc: dict) -> list[Finding]:
+    """Whoever is named to inspect can record the result: WIR needs wir:inspect, MIR needs mir:inspect."""
+    out: list[Finding] = []
+    personas = _personas(doc)
+    for i, w in enumerate(_items(doc, "inspections")):
+        permission = f"{w['number'].split('-')[0].lower()}:inspect"
+        if w["inspector"] is not None and permission not in _permissions_of(personas[w["inspector"]]):
+            out.append(Finding("INSPECTOR", f"$.inspections[{i}].inspector", f"{w['inspector']} does not hold {permission}"))
+    return out
+
+
+ENGINEER_REVIEWED_SYSTEMS = {"hvac", "plumbing", "electrical_boards"}
+
+
+def check_trade_chain(doc: dict) -> list[Finding]:
+    """Orders, deliveries, escalation and review follow who appointed whom."""
+    out: list[Finding] = []
+    companies = _companies(doc)
+
+    def appointer(ident: str) -> str | None:
+        return companies.get(ident, {}).get("appointed_by")
+
+    contracts = _items(doc, "contracts")
+    for i, contract in enumerate(contracts):
+        if contract["kind"] == "supply_order" and contract["parties"][0] != appointer(contract["parties"][1]):
+            out.append(Finding("SUPPLY", f"$.contracts[{i}].parties", "a supply order is placed by the company that appointed the supplier"))
+    ordered = {c["parties"][1]: c["title"].split()[0] for c in contracts if c["kind"] == "supply_order"}
+    for i, delivery in enumerate(_items(doc, "deliveries")):
+        supplier = delivery["supplier_company"]
+        if delivery["buyer_company"] != appointer(supplier):
+            out.append(Finding("SUPPLY", f"$.deliveries[{i}].buyer_company", "the buyer is the company that appointed the supplier"))
+        if supplier in ordered and not delivery["material"].startswith(ordered[supplier]):
+            out.append(Finding("SUPPLY", f"$.deliveries[{i}].supplier_company",
+                               f"holds an {ordered[supplier].lower()} supply order, and this material is not {ordered[supplier].lower()}"))
+    packages = {p["id"]: p["company"] for p in _items(doc, "work_packages")}
+    for i, row in enumerate(_prov(doc, "provisional_responsibility").get("rows", [])):
+        company = packages.get(row.get("work_package"))
+        if row["kind"] == "escalation_contact" and companies.get(company, {}).get("party_type") in SUBCONTRACTOR_TYPES:
+            buyers = {c["parties"][0] for c in contracts if c["parties"][1] == company}
+            if row["organisation"] not in buyers:
+                out.append(Finding("SUPPLY", f"$.provisional_responsibility.rows[{i}].organisation",
+                                   "a subcontractor's work is escalated to the company that holds its contract"))
+    engineers = {c["parties"][1]: r["company"] for c in contracts if c["kind"] == "main_contract"
+                 and companies.get(c["parties"][1], {}).get("specialism") == "mep"
+                 for r in c["contract_roles"] if r["role"] == "engineer"}
+    for i, s in enumerate(_items(doc, "submittals")):
+        # The MEP engineer reviews the MEP contractor's own work and its air, water and power packages.
+        subcontractor = companies.get(s["subcontractor_company"], {})
+        if s["subcontractor_company"] and subcontractor.get("system") not in ENGINEER_REVIEWED_SYSTEMS:
+            continue
+        engineer = engineers.get(s["contractor_company"])
+        if engineer is not None and s["reviewer_company"] != engineer:
+            out.append(Finding("REVIEWER", f"$.submittals[{i}].reviewer_company", f"the engineer of that contract, {engineer}, reviews it"))
+    return out
+
+
+def check_order_of_events(doc: dict) -> list[Finding]:
+    """Nothing is dated before what it depends on."""
+    out: list[Finding] = []
+
+    def need(condition: bool, path: str, message: str) -> None:
+        if not condition:
+            out.append(Finding("EVENT-ORDER", path, message))
+
+    approvals = _prov(doc, "provisional_approvals").get("approvals", [])
+    decided = {a["id"]: a["decided_day"] for a in approvals}
+    activities = {a["id"]: a for a in _prov(doc, "provisional_programme").get("activities", [])}
+    for i, a in enumerate(approvals):
+        path = f"$.provisional_approvals.approvals[{i}].submitted_day"
+        for before in a["prerequisites"]:
+            need(a["submitted_day"] is None or (decided.get(before) is not None and a["submitted_day"] >= decided[before]),
+                 path, f"is submitted before its prerequisite {before} is decided")
+        if "completion" in a["title"].lower():
+            finished = activities.get(a.get("activity", ""), {}).get("actual_finish_day")
+            need(finished is not None and (a["submitted_day"] is None or a["submitted_day"] >= finished),
+                 path, "a completion is submitted after the activity it names has finished")
+    inspections = {w["id"]: w for w in _items(doc, "inspections")}
+    for i, ncr in enumerate(_prov(doc, "provisional_quality").get("ncrs", [])):
+        path = f"$.provisional_quality.ncrs[{i}].raised_day"
+        collection, _, ident = (ncr["source"] or "").partition(":")
+        if collection == "inspections":
+            need(ncr["raised_day"] >= inspections[ident]["scheduled_day"], path, "is raised before the inspection that failed")
+        if _companies(doc)[ncr["responsible_company"]]["party_type"] == "supplier":
+            arrived = [d["received_day"] for d in _items(doc, "deliveries")
+                       if d["supplier_company"] == ncr["responsible_company"] and d["received_day"] is not None]
+            need(bool(arrived) and ncr["raised_day"] >= min(arrived), path, "is raised before anything of that supplier arrived")
+    for i, action in enumerate(_items(doc, "actions")):
+        path = f"$.actions[{i}]"
+        if "book the inspection" in action["title"]:
+            inspection = inspections.get(action.get("inspection", ""))
+            need(bool(inspection) and action["due_day"] <= (inspection["scheduled_day"] or action["due_day"]), path,
+                 "an action that books an inspection names it and is due no later than it")
+    weather = _prov(doc, "provisional_site_weather")
+    for i, entry in enumerate(weather.get("manual_entries", [])):
+        readings = [r for r in weather.get("observations", []) if r["day"] == entry["day"]]
+        for maximum, reading in (("temperature_max_c", "temperature_c"), ("humidity_max_pct", "humidity_pct"),
+                                 ("wind_max_kmh", "wind_speed_kmh")):
+            need(all(entry[maximum] >= r[reading] for r in readings), f"$.provisional_site_weather.manual_entries[{i}].{maximum}",
+                 "a day's maximum is below a reading of that day")
+    contracts = {c["id"]: c for c in _items(doc, "contracts")}
+    for i, payment in enumerate(_items(doc, "payments")):
+        contract = contracts[payment["contract"]]
+        starts = [a["actual_start_day"] for a in activities.values()
+                  if a["responsible_company"] == contract["parties"][1] and a["actual_start_day"] is not None]
+        start = doc["project"]["start_day"] if contract["kind"] == "main_contract" or not starts else min(starts)
+        month = int(payment["period"].split()[-1])
+        need(month <= -start // 30 + 1, f"$.payments[{i}].period", f"the work of this contract is in month {-start // 30 + 1} at most")
+    return out
+
+
+def check_raised_deviations(doc: dict) -> list[Finding]:
+    """A site check that says a deviation was raised has one."""
+    deviations = _prov(doc, "provisional_variations").get("deviations", [])
+    sources = {d["source"] for d in deviations}
+    return [Finding("DEVIATION-LINK", f"$.provisional_material_samples.checks[{i}]", "says a deviation was raised, and none points at it")
+            for i, check in enumerate(_prov(doc, "provisional_material_samples").get("checks", []))
+            if check.get("deviation_status") and f"sample_checks:{check['id']}" not in sources]
+
+
+def _walk_numbers(value: Any, path: str = "$"):
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if key in ("number", "ref", "code") and isinstance(item, str) and "-LH-" in item:
+                yield f"{path}.{key}", item
+            else:
+                yield from _walk_numbers(item, f"{path}.{key}")
+    elif isinstance(value, list):
+        for i, item in enumerate(value):
+            yield from _walk_numbers(item, f"{path}[{i}]")
+
+
+def check_record_numbers(doc: dict) -> list[Finding]:
+    """No two records of one collection carry the same number. A meeting and its minutes share one on purpose."""
+    out, seen = [], {}
+    for path, number in _walk_numbers(doc):
+        key = (re.sub(r"\[\d+\]", "", path), number)
+        if key in seen:
+            out.append(Finding("RECORD-CODE", path, f"{number} is already the number of {seen[key]}"))
+        seen[key] = path
+    return out
+
+
+PROVISIONAL_RULES = (check_inspectors, check_trade_chain, check_order_of_events, check_raised_deviations, check_record_numbers,
+                     check_text_of_records, check_sequence, check_work_timing, check_story_records, check_minutes, check_calendar, check_prov_names, check_prov_org, check_prov_docs, check_prov_approvals, check_prov_tender,
                      check_prov_variations, check_prov_assistant, *WAVE1_RULES,
                      check_responsibility, check_emergency, check_document_exchange, check_pre_submission, check_deliveries)
 

@@ -65,7 +65,8 @@ actions:
     closed_day: null
   - id: 'act-102'
     code: 'ACT-LH-102'
-    title: 'Complete the MEP first fix in the L7 to L9 ceiling void and book the inspection'
+    title: 'Complete the services in the L7 to L9 corridor ceiling voids and book the inspection'
+    inspection: 'wir-204'
     origin_meeting: 'mtg-014'
     owner: 'u-reema'
     due_day: 1
@@ -151,7 +152,7 @@ inspections:
     title: 'MEP ceiling void, L7 to L9'
     status: 'scheduled'
     requested_by: 'u-dina'
-    inspector: 'u-corin'
+    inspector: 'u-salma'
     scheduled_day: 2
     outcome: null
   - id: 'wir-205'
@@ -160,7 +161,7 @@ inspections:
     title: 'L10 electrical first fix'
     status: 'scheduled'
     requested_by: 'u-dina'
-    inspector: 'u-corin'
+    inspector: 'u-salma'
     scheduled_day: 6
     outcome: null
   - id: 'wir-206'
@@ -177,7 +178,7 @@ inspections:
     title: 'Chilled water pipe DN100 delivery'
     status: 'scheduled'
     requested_by: 'u-dina'
-    inspector: 'u-corin'
+    inspector: 'u-salma'
     scheduled_day: 1
     outcome: null
   - id: 'mir-302'
@@ -431,7 +432,7 @@ tasks:
     linked_ref: 'submittals:sub-009'
   - id: 'tsk-006'
     title: 'Inspect the MEP ceiling void, L7 to L9'
-    assignee: 'u-corin'
+    assignee: 'u-salma'
     due_day: 2
     status: 'open'
     priority: 'high'

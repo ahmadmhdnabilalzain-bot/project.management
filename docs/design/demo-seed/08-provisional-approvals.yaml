@@ -111,6 +111,7 @@ provisional_approvals:
       uploaded_by: 'u-dina'
     - id: 'apr-007'
       register_id: 'DXB-26'
+      activity: 'bla-001'
       title: 'Piling inspection and completion'
       stage: 'construction'
       authority_company: 'auth-building-control'
