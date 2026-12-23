@@ -276,13 +276,22 @@ export const Comments = ({
  * nothing. The second half is the key to the codes, so that a reader never has to know them.
  */
 export const Closing = (props: SectionProps): ReactElement => {
-  const { submittal, review } = props.context.data;
+  const { submittal, review, signature } = props.context.data;
   const signed = codeOf(props, review.outcome);
   return (
     <div className="closing">
       {/* Restated here: this block can fall alone on the last page. */}
       <div className="signature-slot" data-slot="electronic-signature">
-        <p>{props.t.signatureSlot}</p>
+        {signature === undefined ? (
+          <p>{props.t.signatureSlot}</p>
+        ) : (
+          <p>
+            {props.t.signed.by} <bdi>{signature.signerName}</bdi>,{' '}
+            {props.context.format.date(signature.signedOn)}{' '}
+            <bdi dir="ltr">{signature.signedAt}</bdi> {props.t.timeZone}. {props.t.signed.kept}{' '}
+            {props.t.signed.code} <bdi dir="ltr">{signature.reference}</bdi>
+          </p>
+        )}
         <p>
           <Token>{`${submittal.number} · ${submittal.revision} · ${signed.letter}`}</Token>{' '}
           <bdi>{signed.label}</bdi>

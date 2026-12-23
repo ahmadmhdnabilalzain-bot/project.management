@@ -32,6 +32,7 @@ import {
 import { dubaiDate, dubaiTime, sheetLine, sheetParagraph } from './domain/review-sheet-text.js';
 import { isSubmittalOutcome } from './domain/review-view.js';
 import type { SubmittalKind } from './domain/submittal-requirements.js';
+import { findDecisionSignature } from '../../signatures/signature-read.repository.js';
 import { actionRequiredByDefault } from '../markup/domain/stamp-rules.js';
 import { NO_ORGANISATION_STAMPS, type OrganisationStamps } from './organisation-stamps.js';
 import type { SubmittalReviewRepository } from './submittal-review.repository.js';
@@ -118,6 +119,25 @@ async function reviewer(tx: TenantTransaction, userId: string, organisationId: s
   };
 }
 
+/** What a document may say about the signature of a decision: only what its stored row holds. */
+async function signatureOf(tx: TenantTransaction, signatureEventId: string | null) {
+  if (signatureEventId === null) return undefined;
+  const found = await findDecisionSignature(tx, signatureEventId);
+  if (found === undefined) return undefined;
+  const [signer] = await tx
+    .select({ name: users.displayName })
+    .from(users)
+    .where(eq(users.id, found.signerUserId));
+  const signerName = sheetLine(signer?.name, 120);
+  if (signerName === undefined) return undefined;
+  return {
+    signerName,
+    signedOn: dubaiDate(found.signedAt),
+    signedAt: dubaiTime(found.signedAt),
+    reference: found.evidenceSha256.slice(0, 12),
+  };
+}
+
 /** The files of the revision that were given a role, in the order they were added. */
 async function reviewedFiles(tx: TenantTransaction, revisionId: string) {
   return tx
@@ -177,6 +197,8 @@ export class SubmittalReviewSheets implements ReviewSheetRequests {
     const subcontractor = await organisationName(tx, revision.subcontractorOrgId);
     const specSection = sheetLine(revision.specSection, 80);
     const who = await reviewer(tx, decision.actorId, decision.actorOrganisationId);
+    const signed = await signatureOf(tx, decision.signatureEventId);
+    const signature = signed === undefined ? {} : { signature: signed };
     const data: ReviewSheetData = {
       project: { name: sheetLine(found.projectName, 160) ?? projectCode, code: projectCode },
       submittal: {
@@ -203,6 +225,7 @@ export class SubmittalReviewSheets implements ReviewSheetRequests {
           : [{ text: comment, requiresAction: actionRequiredByDefault(decision.outcome) }],
       // The company's own stamp image and seal are M03-5a; until then the sheet draws the words.
       stamp: { name: deciding },
+      ...signature,
     };
     const act = {
       projectId: revision.projectId,
@@ -230,6 +253,7 @@ export class SubmittalReviewSheets implements ReviewSheetRequests {
           reference: ref,
           revision: revisionLabel,
           chain,
+          ...signature,
         },
       },
     );
