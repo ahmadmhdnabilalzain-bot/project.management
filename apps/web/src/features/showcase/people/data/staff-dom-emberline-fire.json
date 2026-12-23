@@ -1,10 +1,10 @@
 [
   {
     "id": "pos-emberline-fire-pm",
-    "nationality": "AE",
-    "startDay": -128,
-    "inductionDay": -128,
-    "attendance": "PPPLPPAPPPPPPLPPPPPPPPPPPPPPPP",
+    "nationality": "LB",
+    "startDay": -75,
+    "inductionDay": -75,
+    "attendance": "PPPPPPLPPPPPPPPPLPPPPAPPPPPPPP",
     "documents": [
       {
         "type": "P-PASSPORT",
@@ -41,9 +41,9 @@
   {
     "id": "pos-emberline-fire-foreman",
     "nationality": "AE",
-    "startDay": -319,
-    "inductionDay": -319,
-    "attendance": "PPPPPPPPPAPPPPAPPAPPPPAPPPPPPP",
+    "startDay": -222,
+    "inductionDay": -222,
+    "attendance": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
     "documents": [
       {
         "type": "P-PASSPORT",

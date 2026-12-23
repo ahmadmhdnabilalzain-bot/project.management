@@ -81,6 +81,11 @@ export function ExpiryPage() {
                 </span>
               ),
             },
+            {
+              key: 'new',
+              header: t('expiry.newDate'),
+              cell: (row) => (row.new_day === undefined ? '—' : day(row.new_day)),
+            },
           ]}
         />
       </Section>

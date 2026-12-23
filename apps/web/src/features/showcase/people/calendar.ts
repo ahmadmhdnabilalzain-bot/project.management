@@ -3,14 +3,13 @@
  * to Saturday, the offices Monday to Friday, and nobody works on 1 January. Days are `YYYY-MM-DD`.
  */
 import { dayFrom } from '../seed';
+import { isDayOff } from '../working-days';
 
 export type Calendar = 'site' | 'office';
 
-export function isWorkingDay(day: string, calendar: Calendar): boolean {
-  const weekday = new Date(`${day}T00:00:00Z`).getUTCDay();
-  const weeklyOff = weekday === 0 || (calendar === 'office' && weekday === 6);
-  return !weeklyOff && !day.endsWith('-01-01');
-}
+/** The showcase's one rule for days off, asked from the other side. */
+export const isWorkingDay = (day: string, calendar: Calendar): boolean =>
+  !isDayOff(day, calendar === 'site');
 
 /** The day itself when it is a working one, otherwise the last working day before it. */
 export function onWorkingDay(day: string, calendar: Calendar): string {

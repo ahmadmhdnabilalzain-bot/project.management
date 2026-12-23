@@ -18,7 +18,8 @@
   "state": {
     "valid": "سارية",
     "expiring": "تنتهي خلال 30 يومًا",
-    "expired": "منتهية"
+    "expired": "منتهية",
+    "registered": "مسجَّلة"
   },
   "standing": {
     "label": "الوضع",
@@ -67,8 +68,6 @@
     "companiesToAct": "شركات تتطلب إجراءً",
     "ofCompanies": "من أصل {{number}}",
     "byCompany": "حسب الشركة",
-    "fourWeeksAgo": "قبل أربعة أسابيع",
-    "stoppedAtGate": "موقوفون عند البوابة",
     "documentsByKind": "الوثائق الشخصية حسب النوع (عدد الأشخاص)",
     "againstPlan": "العاملون مقارنةً بالخطة",
     "againstPlanAbout": "العدد المخطط والفعلي في نهاية كل أسبوع من الأسابيع الخمسة الأخيرة.",
@@ -80,7 +79,18 @@
     "people": "عدد العاملين",
     "companiesWithTrade": "الشركات",
     "companyPapers": "وثائق الشركة",
-    "presentLastDay": "الحاضرون في آخر يوم عمل"
+    "presentLastDay": "الحاضرون في آخر يوم عمل",
+    "wasBefore": "كان العدد {{number}}",
+    "absentCount": "غائبون: {{number}}",
+    "stoppedCount": "موقوفون: {{number}}",
+    "papers": "الوثائق",
+    "expiredCount": "منتهية: {{number}}",
+    "expiringCount": "قاربت الانتهاء: {{number}}",
+    "short": {
+      "valid": "سارية",
+      "expiring": "تنتهي قريبًا",
+      "expired": "منتهية"
+    }
   },
   "category": {
     "rightToWork": "الأهلية للعمل",
@@ -112,7 +122,7 @@
   },
   "card": {
     "title": "بطاقة هوية نموذجية لـ {{name}}",
-    "specimen": "نموذج",
+    "specimen": "عيّنة",
     "notADocument": "للعرض فقط. ليست وثيقة هوية."
   },
   "team": {
@@ -159,7 +169,8 @@
     "shared": "تاريخ الإرسال",
     "due": "مطلوب قبل",
     "late": "متأخر",
-    "when": "موعد الانتهاء"
+    "when": "موعد الانتهاء",
+    "newDate": "تاريخ الانتهاء الجديد"
   },
   "band": {
     "expired": "منتهية",
