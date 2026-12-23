@@ -188,6 +188,7 @@ describe('what each file of a revision is', () => {
       mayCreate: () => true,
       mayEdit: () => true,
       maySubmit: () => true,
+      mayClose: () => true,
       mayDecide: () => true,
     };
     const target = { id: rows[0]?.submittal_id ?? '', attachmentId: file, version: 1 };

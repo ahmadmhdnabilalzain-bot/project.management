@@ -62,6 +62,7 @@ spec:
                   value: {{ .Values.attachmentSweeper.pendingMaxAgeSeconds | quote }}
                 - name: ATTACHMENT_SWEEPER_BATCH_SIZE
                   value: {{ .Values.attachmentSweeper.batchSize | quote }}
+                {{- include "pm.databaseTransportEnv" . | nindent 16 }}
                 - name: ATTACHMENT_SWEEPER_DATABASE_URL
                   valueFrom:
                     secretKeyRef:

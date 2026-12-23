@@ -4,7 +4,7 @@ import { ConfigValidationError, loadConfig } from './index.js';
 import { TEST_INSTALLATION } from '../../test/support/installation-identity.js';
 
 const base = {
-  DATABASE_URL: 'postgres://pm_app:pw-fixture@localhost:5432/pm',
+  DATABASE_URL: 'postgres://pm_app:pw-fixture@localhost:5432/pm?sslmode=verify-full',
   NODE_ENV: 'test',
 } as const;
 const storage = {

@@ -15,7 +15,7 @@ const production = {
   DEPLOYMENT_PROFILE: 'production',
   ...TEST_INSTALLATION,
   TELEMETRY_MODE: 'off',
-  DATABASE_URL: 'postgres://pm_app:a-real-password@db.internal:5432/pm',
+  DATABASE_URL: 'postgres://pm_app:a-real-password@db.internal:5432/pm?sslmode=verify-full',
   S3_REGION: 'me-central-1',
   S3_BUCKET: 'pm',
   S3_ACCESS_KEY_ID: 'app',

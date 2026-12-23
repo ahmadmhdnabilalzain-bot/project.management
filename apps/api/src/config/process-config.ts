@@ -21,6 +21,14 @@ import {
   LOG_LEVELS,
   type ObjectStorageConfig,
 } from './app-config.js';
+import {
+  certificateCheckEnvShape,
+  checkCertificateVerification,
+  checkDatabaseTransport,
+  checkValkeyTransport,
+  databaseTransportEnvShape,
+  valkeyTransportEnvShape,
+} from './transport-security.js';
 import type { SweepMode } from '../platform/jobs/define-job.js';
 import {
   type InstallationIdentity,
@@ -62,6 +70,9 @@ const commonShape = {
   ...installationEnvShape,
   HOST: z.string().min(1).default('0.0.0.0'),
   VALKEY_URL: z.url({ protocol: /^rediss?$/ }),
+  ...databaseTransportEnvShape,
+  ...valkeyTransportEnvShape,
+  ...certificateCheckEnvShape,
   DATABASE_CONNECT_TIMEOUT_MS: integerVariable(100, 60_000).default(5_000),
   DATABASE_STATEMENT_TIMEOUT_MS: integerVariable(100, 300_000).default(10_000),
   DATABASE_POOL_MAX: integerVariable(1, 100).default(10),
@@ -140,11 +151,17 @@ function checkCommon(env: CommonEnv, context: z.core.$RefinementCtx): void {
   checkInstallationEnv(env, effectiveProfile(env), context);
   if (effectiveProfile(env) === 'production') {
     checkUrlPassword('VALKEY_URL', env.VALKEY_URL, context);
+    checkValkeyTransport(
+      { variable: 'VALKEY_URL', url: env.VALKEY_URL, allowPlaintext: env.VALKEY_ALLOW_PLAINTEXT },
+      'VALKEY_ALLOW_PLAINTEXT',
+      context,
+    );
+    checkCertificateVerification(env, context);
   }
 }
 
 /** The part of a process environment that decides how strictly a login is checked. */
-type ProfileEnv = Pick<CommonEnv, 'NODE_ENV' | 'DEPLOYMENT_PROFILE'>;
+type ProfileEnv = Pick<CommonEnv, 'NODE_ENV' | 'DEPLOYMENT_PROFILE' | 'DATABASE_ALLOW_PLAINTEXT'>;
 
 const isStrict = (env: ProfileEnv): boolean =>
   env.NODE_ENV === 'production' || effectiveProfile(env) !== 'local';
@@ -161,6 +178,10 @@ function checkLogin(
   }
   if (effectiveProfile(env) === 'production') {
     checkUrlPassword(variable, url, context);
+    checkDatabaseTransport(
+      { variable, url, allowPlaintext: env.DATABASE_ALLOW_PLAINTEXT },
+      context,
+    );
   }
 }
 
@@ -383,6 +404,8 @@ const sweeperSchema = z
     DEPLOYMENT_PROFILE: commonShape.DEPLOYMENT_PROFILE,
     LOG_LEVEL: commonShape.LOG_LEVEL,
     ...installationEnvShape,
+    ...databaseTransportEnvShape,
+    ...certificateCheckEnvShape,
     DATABASE_CONNECT_TIMEOUT_MS: commonShape.DATABASE_CONNECT_TIMEOUT_MS,
     DATABASE_STATEMENT_TIMEOUT_MS: commonShape.DATABASE_STATEMENT_TIMEOUT_MS,
     /** Connection of the sweeper's own database role (`pm_attachment_sweeper`). */
@@ -396,6 +419,9 @@ const sweeperSchema = z
   .superRefine((env, context) => {
     checkProductionProfile(env, context);
     checkInstallationEnv(env, effectiveProfile(env), context);
+    if (effectiveProfile(env) === 'production') {
+      checkCertificateVerification(env, context);
+    }
     checkLogin(
       env,
       'ATTACHMENT_SWEEPER_DATABASE_URL',

@@ -12,8 +12,8 @@ import {
 } from './process-config.js';
 import { TEST_INSTALLATION } from '../../test/support/installation-identity.js';
 
-const RELAY_URL = 'postgres://pm_relay:r3lay-pass@db:5432/pm';
-const APP_URL = 'postgres://pm_app:app-pass@db:5432/pm';
+const RELAY_URL = 'postgres://pm_relay:r3lay-pass@db:5432/pm?sslmode=verify-full';
+const APP_URL = 'postgres://pm_app:app-pass@db:5432/pm?sslmode=verify-full';
 const BASE = {
   NODE_ENV: 'production',
   DEPLOYMENT_PROFILE: 'production',
@@ -22,16 +22,16 @@ const BASE = {
 };
 const RELAY_ENV = {
   ...BASE,
-  VALKEY_URL: 'redis://valkey:6379',
+  VALKEY_URL: 'rediss://valkey:6379',
   EVENTS_RELAY_DATABASE_URL: RELAY_URL,
   EVENTS_SIGNING_KEY_ID: 'k1',
   EVENTS_SIGNING_PRIVATE_KEY: 'c2lnbmluZw==',
 };
 const WORKER_ENV = {
   ...BASE,
-  VALKEY_URL: 'redis://valkey:6379',
+  VALKEY_URL: 'rediss://valkey:6379',
   DATABASE_URL: APP_URL,
-  WORKFLOW_TIMER_DATABASE_URL: 'postgres://pm_timer:timer-pass@db:5432/pm?sslmode=require',
+  WORKFLOW_TIMER_DATABASE_URL: 'postgres://pm_timer:timer-pass@db:5432/pm?sslmode=verify-full',
   EVENTS_VERIFY_PUBLIC_KEYS: 'k1:cHVibGlj, k2:cHVibGlj',
   S3_REGION: 'me-central-1',
   S3_BUCKET: 'files',
@@ -95,7 +95,7 @@ describe('relay configuration', () => {
   it('refuses a development default password outside local', () => {
     const env = {
       ...RELAY_ENV,
-      EVENTS_RELAY_DATABASE_URL: 'postgres://pm_relay:pm_relay_dev@db/pm',
+      EVENTS_RELAY_DATABASE_URL: 'postgres://pm_relay:pm_relay_dev@db/pm?sslmode=verify-full',
     };
 
     expect(problems(() => loadRelayConfig(env))).toContain('EVENTS_RELAY_DATABASE_URL');
@@ -126,8 +126,12 @@ describe('relay configuration', () => {
 
 describe('a password too short to redact', () => {
   it.each([
-    ['the relay login', 'EVENTS_RELAY_DATABASE_URL', 'postgres://pm_relay:q79z@db/pm'],
-    ['Valkey', 'VALKEY_URL', 'redis://:q79z@valkey:6379'],
+    [
+      'the relay login',
+      'EVENTS_RELAY_DATABASE_URL',
+      'postgres://pm_relay:q79z@db/pm?sslmode=verify-full',
+    ],
+    ['Valkey', 'VALKEY_URL', 'rediss://:q79z@valkey:6379'],
   ])('is refused for %s in production', (_name, variable, value) => {
     expect(problems(() => loadRelayConfig({ ...RELAY_ENV, [variable]: value }))).toEqual([
       variable,
@@ -135,7 +139,7 @@ describe('a password too short to redact', () => {
   });
 
   it('is refused for the worker login in production', () => {
-    const env = { ...WORKER_ENV, DATABASE_URL: 'postgres://pm_app:q79z@db/pm' };
+    const env = { ...WORKER_ENV, DATABASE_URL: 'postgres://pm_app:q79z@db/pm?sslmode=verify-full' };
 
     expect(problems(() => loadWorkerConfig(env, { withRelay: false }))).toEqual(['DATABASE_URL']);
   });
@@ -220,7 +224,7 @@ describe('the deployment profile in a production build', () => {
 });
 
 describe('logins a process must not be handed', () => {
-  const owner = 'postgres://pm_migrator:x-strong@db:5432/app';
+  const owner = 'postgres://pm_migrator:x-strong@db:5432/app?sslmode=verify-full';
   const processes = [
     [
       'relay',
@@ -273,14 +277,14 @@ describe('logins a process must not be handed', () => {
 });
 
 describe('the abandoned-upload sweeper', () => {
-  const URL_OK = 'postgres://pm_attachment_sweeper:generated@db:5432/pm';
+  const URL_OK = 'postgres://pm_attachment_sweeper:generated@db:5432/pm?sslmode=verify-full';
   const env = { ...BASE, ATTACHMENT_SWEEPER_DATABASE_URL: URL_OK };
 
   it('registers its password for the log before the configuration is checked', () => {
     const password = 'sweeper-only-pw@1';
     vi.stubEnv(
       'ATTACHMENT_SWEEPER_DATABASE_URL',
-      `postgres://pm_attachment_sweeper:${encodeURIComponent(password)}@db:5432/pm`,
+      `postgres://pm_attachment_sweeper:${encodeURIComponent(password)}@db:5432/pm?sslmode=verify-full`,
     );
     vi.stubEnv('ATTACHMENT_SWEEPER_BATCH_SIZE', '0');
 
@@ -291,7 +295,7 @@ describe('the abandoned-upload sweeper', () => {
   });
 
   it('refuses a password too short to be kept out of the log', () => {
-    const url = 'postgres://pm_attachment_sweeper:abc@db:5432/pm';
+    const url = 'postgres://pm_attachment_sweeper:abc@db:5432/pm?sslmode=verify-full';
 
     expect(
       problems(() => loadSweeperConfig({ ...env, ATTACHMENT_SWEEPER_DATABASE_URL: url })),
@@ -353,10 +357,10 @@ describe('the abandoned-upload sweeper', () => {
   });
 
   it.each([
-    ['the migration owner', 'postgres://pm_migrator:real-password@db:5432/pm'],
+    ['the migration owner', 'postgres://pm_migrator:real-password@db:5432/pm?sslmode=verify-full'],
     [
       'a development password',
-      'postgres://pm_attachment_sweeper:pm_attachment_sweeper_dev@db:5432/pm',
+      'postgres://pm_attachment_sweeper:pm_attachment_sweeper_dev@db:5432/pm?sslmode=verify-full',
     ],
   ])('refuses %s in production', (_name, url) => {
     expect(

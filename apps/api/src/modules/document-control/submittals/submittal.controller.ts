@@ -8,9 +8,11 @@ import {
   listSubmittalsRoute,
   type ListSubmittalsQuery,
   PROBLEM_CODES,
+  recallSubmittalRoute,
   removeSubmittalFileRoute,
   setSubmittalFileRequestSchema,
   setSubmittalFileRoute,
+  startSubmittalRevisionRoute,
   submitSubmittalRoute,
   type SetSubmittalFileRequest,
   type SubmittalDetail,
@@ -18,6 +20,7 @@ import {
   updateSubmittalRequestSchema,
   updateSubmittalRoute,
   type UpdateSubmittalRequest,
+  withdrawSubmittalRoute,
 } from '@pm/contracts';
 import { z } from 'zod';
 import type { FastifyReply, FastifyRequest } from 'fastify';
@@ -33,7 +36,11 @@ import { Route } from '../../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../../platform/http/zod-validation.pipe.js';
 import { IDEMPOTENCY_KEY_HEADER } from '../../../platform/idempotency/index.js';
 import { submittalAccess } from './submittal.access.js';
-import { SubmittalCommands } from './submittal.commands.js';
+import {
+  type CommandRequest,
+  type CreatedSubmittal,
+  SubmittalCommands,
+} from './submittal.commands.js';
 import { SubmittalFileService } from './submittal-file.service.js';
 import { SubmittalDraftService } from './submittal-draft.service.js';
 import { toSubmittalDetail, toSubmittalResponse } from './submittal.mapper.js';
@@ -69,6 +76,22 @@ function contextOf(request: FastifyRequest, projectId: string) {
     orgId: principal.orgId,
   };
   return { caller, access: submittalAccess(principal, projectId) };
+}
+
+/** What the four commands on a submittal take from their request. */
+function commandOf(
+  request: FastifyRequest,
+  projectId: string,
+  named: Pick<CommandRequest, 'submittalId' | 'keyHeader' | 'ifMatch'>,
+): CommandRequest {
+  const scope = getRequestScope(request);
+  if (scope === undefined) throw new Error('A project route has no request scope.');
+  return { ...contextOf(request, projectId), ...named, scope, projectId };
+}
+
+function answer(reply: FastifyReply, result: CreatedSubmittal): SubmittalDetail {
+  reply.status(result.status).headers(result.headers);
+  return result.body;
 }
 
 @Controller()
@@ -199,17 +222,49 @@ export class SubmittalController {
     @Headers(IDEMPOTENCY_KEY_HEADER) keyHeader: string | undefined,
     @Headers('if-match') ifMatch: string | undefined,
   ): Promise<SubmittalDetail> {
-    const scope = getRequestScope(request);
-    if (scope === undefined) throw new Error('A project route has no request scope.');
-    const sent = await this.commands.submit({
-      ...contextOf(request, projectId),
-      scope,
-      projectId,
-      submittalId,
-      keyHeader,
-      ifMatch,
-    });
-    reply.status(sent.status).headers(sent.headers);
-    return sent.body;
+    const target = commandOf(request, projectId, { submittalId, keyHeader, ifMatch });
+    return answer(reply, await this.commands.submit(target));
+  }
+
+  @Route(recallSubmittalRoute)
+  @RequirePermission('submittal:submit', submittalRouteResource('submittal:submit'))
+  async recall(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', projectPipe) projectId: string,
+    @Param('submittalId', submittalPipe) submittalId: string,
+    @Headers(IDEMPOTENCY_KEY_HEADER) keyHeader: string | undefined,
+    @Headers('if-match') ifMatch: string | undefined,
+  ): Promise<SubmittalDetail> {
+    const target = commandOf(request, projectId, { submittalId, keyHeader, ifMatch });
+    return answer(reply, await this.commands.recall(target));
+  }
+
+  @Route(withdrawSubmittalRoute)
+  @RequirePermission('submittal:close', submittalRouteResource('submittal:close'))
+  async withdraw(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', projectPipe) projectId: string,
+    @Param('submittalId', submittalPipe) submittalId: string,
+    @Headers(IDEMPOTENCY_KEY_HEADER) keyHeader: string | undefined,
+    @Headers('if-match') ifMatch: string | undefined,
+  ): Promise<SubmittalDetail> {
+    const target = commandOf(request, projectId, { submittalId, keyHeader, ifMatch });
+    return answer(reply, await this.commands.withdraw(target));
+  }
+
+  @Route(startSubmittalRevisionRoute)
+  @RequirePermission('submittal:create', submittalRouteResource('submittal:create'))
+  async startRevision(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', projectPipe) projectId: string,
+    @Param('submittalId', submittalPipe) submittalId: string,
+    @Headers(IDEMPOTENCY_KEY_HEADER) keyHeader: string | undefined,
+    @Headers('if-match') ifMatch: string | undefined,
+  ): Promise<SubmittalDetail> {
+    const target = commandOf(request, projectId, { submittalId, keyHeader, ifMatch });
+    return answer(reply, await this.commands.startRevision(target));
   }
 }

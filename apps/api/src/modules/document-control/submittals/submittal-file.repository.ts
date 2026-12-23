@@ -97,6 +97,7 @@ export class SubmittalFileRepository {
           eq(grtAttachments.recordType, SUBMITTAL_REVISION_RECORD_TYPE),
           eq(grtAttachments.recordId, revision.id),
           eq(grtAttachments.uploadedOrgId, revision.ownerOrgId),
+          eq(grtAttachments.origin, 'uploaded'),
           ne(grtAttachments.status, 'deleted'),
         ),
       );

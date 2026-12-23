@@ -4,7 +4,7 @@ import { TEST_INSTALLATION } from '../../test/support/installation-identity.js';
 import { ConfigValidationError, loadConfig } from './index.js';
 
 const base = {
-  DATABASE_URL: 'postgres://pm_app:pw-fixture@localhost:5432/pm',
+  DATABASE_URL: 'postgres://pm_app:pw-fixture@localhost:5432/pm?sslmode=verify-full',
   NODE_ENV: 'test',
 } as const;
 // Random per run, so no key-looking literal is committed.
@@ -14,7 +14,7 @@ const auth = {
   OIDC_ISSUER_URL: 'http://localhost:8081/realms/pm',
   OIDC_CLIENT_ID: 'pm-web',
   OIDC_CLIENT_SECRET: 'pm-web-dev-client-secret',
-  SESSION_VALKEY_URL: 'redis://localhost:6379',
+  SESSION_VALKEY_URL: 'rediss://localhost:6379',
   SESSION_LOCAL_KEK: kek,
   AUTH_IP_PEPPER: 'a-pepper-of-sixteen-chars-or-more',
 };
@@ -124,7 +124,7 @@ describe('browser session configuration (ADR-0011)', () => {
         /SESSION_VALKEY_URL.*different Valkey instance/,
       );
       expect(() =>
-        loadConfig({ ...demo, VALKEY_URL: 'redis://queues.example.test:6379' }),
+        loadConfig({ ...demo, VALKEY_URL: 'rediss://queues.example.test:6379' }),
       ).not.toThrow();
     });
 
