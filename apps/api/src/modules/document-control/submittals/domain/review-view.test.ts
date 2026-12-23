@@ -189,7 +189,7 @@ describe('who is told of a review sheet', () => {
     jobStatus: 'succeeded' as const,
     jobId: 'job',
     requestedOrgId: 'consultant',
-    requests: 1,
+    asksByOrg: {},
     requestedAt: new Date('2026-12-23T08:00:00Z'),
     file: { attachmentId: 'file', filename: 'sheet.pdf' },
   };
