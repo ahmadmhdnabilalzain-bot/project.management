@@ -29,7 +29,7 @@ const en: ReviewStampMessages = {
   title: 'Consultant’s review',
   unsigned: 'Review stamp. Not an electronic signature.',
   signed: {
-    by: 'Signed electronically in MubinFlow by',
+    by: 'Signed electronically by',
     kept: 'The signature is kept with the record.',
     code: 'Signature ref.',
   },
@@ -59,7 +59,7 @@ const ar: ReviewStampMessages = {
   title: 'مراجعة الاستشاري',
   unsigned: 'ختم مراجعة وليس توقيعاً إلكترونياً.',
   signed: {
-    by: 'وُقّع إلكترونياً في MubinFlow من',
+    by: 'وُقّع إلكترونياً من',
     kept: 'يُحفظ التوقيع مع السجل.',
     code: 'مرجع التوقيع',
   },

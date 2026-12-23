@@ -287,7 +287,7 @@ export const Closing = (props: SectionProps): ReactElement => {
         ) : (
           <p>
             {props.t.signed.by} <bdi>{signature.signerName}</bdi>,{' '}
-            {props.context.format.date(signature.signedOn)}{' '}
+            <bdi>{signature.signerPosition}</bdi>, {props.context.format.date(signature.signedOn)}{' '}
             <bdi dir="ltr">{signature.signedAt}</bdi> {props.t.timeZone}. {props.t.signed.kept}{' '}
             {props.t.signed.code} <bdi dir="ltr">{signature.reference}</bdi>
           </p>

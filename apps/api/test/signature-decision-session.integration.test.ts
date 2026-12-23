@@ -410,6 +410,7 @@ describe('a consultant signs a review through the real session', () => {
     for (const { content, evidence_sha256: evidence } of snapshots) {
       expect(content.data.signature).toMatchObject({
         signerName: 'resident',
+        signerPosition: expect.any(String) as string,
         reference: evidence.slice(0, 12),
       });
     }

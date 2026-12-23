@@ -70,13 +70,14 @@ describe('the review stamp', () => {
   it.each(['en', 'ar'] as const)('says who signed, and when, once it was (%s)', (locale) => {
     const signature = {
       signerName: 'Sara Al Mansoori',
+      signerPosition: 'Resident Engineer',
       signedOn: '2026-12-23',
       signedAt: '14:06',
       reference: '9f2c4a7b1d8e',
     };
     const text = textOf({ signature }, locale);
 
-    expect(text).toContain(locale === 'en' ? 'Signed electronically in MubinFlow by' : 'وُقّع');
+    expect(text).toContain(locale === 'en' ? 'Signed electronically by' : 'وُقّع');
     expect(text).toContain('14:06');
     expect(text).toContain('9f2c4a7b1d8e');
     expect(text).not.toContain(locale === 'en' ? 'Not an electronic' : 'ليس توقيعاً');

@@ -83,7 +83,7 @@ const en: ReviewSheetMessages = {
   totalActions: 'Requiring action',
   signatureSlot: 'Reserved for the electronic signature record',
   signed: {
-    by: 'Signed electronically in MubinFlow by',
+    by: 'Signed electronically by',
     kept: 'The signature is kept with the record.',
     code: 'Signature ref.',
   },
@@ -156,7 +156,7 @@ const ar: ReviewSheetMessages = {
   totalActions: 'تتطلب إجراء',
   signatureSlot: 'مخصص لسجل التوقيع الإلكتروني',
   signed: {
-    by: 'وُقّع إلكترونياً في MubinFlow من',
+    by: 'وُقّع إلكترونياً من',
     kept: 'يُحفظ التوقيع مع السجل.',
     code: 'مرجع التوقيع',
   },

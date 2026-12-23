@@ -24,7 +24,9 @@ Real renders of the stamp template on the demo sheet `ARC-SD-501-A` (A1): the wh
 stamp, then the stamp for each of the four codes. The code A picture is of an unsigned decision, the
 others of a signed one.
 
-| Language | Picture |
+| What | Picture |
 | --- | --- |
 | English | `review-stamp-en.png` |
 | Arabic | `review-stamp-ar.png` |
+| A code B answer: the stamped sheet and the review sheet | `review-answer-approved.png` |
+| A returned answer (code C): the stamped sheet and the review sheet | `review-answer-returned.png` |

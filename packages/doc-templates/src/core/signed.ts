@@ -7,6 +7,7 @@ import { calendarDate, line, token } from './fields.js';
  */
 export const signedDecision = z.strictObject({
   signerName: line(120),
+  signerPosition: line(120),
   signedOn: calendarDate,
   /** Time of day in the Emirates, `HH:MM`. */
   signedAt: z.iso.time({ precision: -1 }),

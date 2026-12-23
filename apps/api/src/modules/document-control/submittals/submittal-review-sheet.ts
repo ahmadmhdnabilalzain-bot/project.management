@@ -120,7 +120,11 @@ async function reviewer(tx: TenantTransaction, userId: string, organisationId: s
 }
 
 /** What a document may say about the signature of a decision: only what its stored row holds. */
-async function signatureOf(tx: TenantTransaction, signatureEventId: string | null) {
+async function signatureOf(
+  tx: TenantTransaction,
+  signatureEventId: string | null,
+  signerPosition: string,
+) {
   if (signatureEventId === null) return undefined;
   const found = await findDecisionSignature(tx, signatureEventId);
   if (found === undefined) return undefined;
@@ -132,6 +136,7 @@ async function signatureOf(tx: TenantTransaction, signatureEventId: string | nul
   if (signerName === undefined) return undefined;
   return {
     signerName,
+    signerPosition,
     signedOn: dubaiDate(found.signedAt),
     signedAt: dubaiTime(found.signedAt),
     reference: found.evidenceSha256.slice(0, 12),
@@ -197,7 +202,8 @@ export class SubmittalReviewSheets implements ReviewSheetRequests {
     const subcontractor = await organisationName(tx, revision.subcontractorOrgId);
     const specSection = sheetLine(revision.specSection, 80);
     const who = await reviewer(tx, decision.actorId, decision.actorOrganisationId);
-    const signed = await signatureOf(tx, decision.signatureEventId);
+    // The engine takes only the decider's own signature, so the position is theirs.
+    const signed = await signatureOf(tx, decision.signatureEventId, who.reviewerPosition);
     const signature = signed === undefined ? {} : { signature: signed };
     const data: ReviewSheetData = {
       project: { name: sheetLine(found.projectName, 160) ?? projectCode, code: projectCode },

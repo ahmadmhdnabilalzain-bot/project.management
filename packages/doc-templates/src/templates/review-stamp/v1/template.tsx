@@ -25,7 +25,8 @@ function stripOf(data: ReviewStampModel, locale: DocumentLocale): number {
     statement:
       signature === undefined
         ? t.unsigned
-        : `${t.signed.by} ${signature.signerName}, 00 September 0000 00:00 ${t.timeZone}. ` +
+        : `${t.signed.by} ${signature.signerName}, ${signature.signerPosition}, ` +
+          `00 September 0000 00:00 ${t.timeZone}. ` +
           `${t.signed.kept} ${t.signed.code} ${signature.reference}`,
     disclaimer: t.disclaimer,
     sealed: data.seal !== undefined,
@@ -145,6 +146,7 @@ export const reviewStampV1 = defineTemplate({
                   ) : (
                     <>
                       {t.signed.by} <bdi>{data.signature.signerName}</bdi>,{' '}
+                      <bdi>{data.signature.signerPosition}</bdi>,{' '}
                       {format.date(data.signature.signedOn)}{' '}
                       <bdi dir="ltr">{data.signature.signedAt}</bdi> {t.timeZone}. {t.signed.kept}{' '}
                       {t.signed.code} <bdi dir="ltr">{data.signature.reference}</bdi>

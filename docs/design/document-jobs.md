@@ -184,7 +184,8 @@ adds the download to the submittal routes, with the end-to-end test of the demo 
   the reviewed copy.
 - **What it claims.** A signature only when the decision carries one: the signer, the time and the
   start of the hash of the sealed evidence are read from the signature row in the decision's
-  transaction, and the review sheet records the same in its signature place. Without one the stamp
+  transaction, with the signer's position, and the review sheet records the same in its signature
+  place. Without one the stamp
   says that it is not an electronic signature. The port `OrganisationStamps` gives the seal; the
   signatory list of M03-5a joins the same template.
 - **One compositor run at a time** in a worker, whichever job asks.
