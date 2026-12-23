@@ -13,7 +13,7 @@ export const decisionSignatureSchema = z.strictObject({
   mark: z
     .strictObject({ kind: z.enum(['drawn', 'typed', 'none']), sha256: sha256Schema.nullable() })
     .refine((mark) => (mark.kind === 'none') === (mark.sha256 === null), {
-      message: 'A drawn or typed mark has a hash, and no mark has none.',
+      error: 'A drawn or typed mark has a hash, and no mark has none.',
       path: ['sha256'],
     }),
   client: z.strictObject({

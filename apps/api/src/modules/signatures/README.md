@@ -1,6 +1,7 @@
 # Signatures
 
-Design: `docs/design/digital-signatures-basic.md`. This folder holds slice S2, the seal keys.
+Design: `docs/design/digital-signatures-basic.md`. This folder holds the seal keys (slice S2) and
+the signing of a step decision (M03-4a).
 
 ## Seal keys
 
@@ -26,19 +27,38 @@ can be sealed until the same command, or the scheduled run, makes it.
 
 ## Signing
 
-`ChallengeService` fixes what a person is about to sign. `CommitService` turns the challenge into
-a signature: in the signer's scope, one transaction writes the signed subject, the sealed event,
-the private row and the `signature.created` audit event, and uses up the challenge. Its caller
-passes what `StepUpCheck.require` returned for the request. `StepSignatureVerifier` is what the
-workflow engine asks before a decision carries a signature: the actor's own, made for the company
-they decide for, a signature (not an acknowledgement or a stamp) for that step, cycle and outcome
-with an intent that fits the outcome, at most five minutes old (else `REFERENCE_INVALID`). No route calls these yet, and no
-module registers a record to sign.
+A step is signed only by the request that decides it (RULINGS §25):
+
+1. `POST /v1/projects/{projectId}/signatures/challenges` (`If-Match`: the record version) checks
+   what the decision would be refused for (permission and `signature:create`, step open, outcome,
+   intent, required comment, money in the comment), asks for a fresh sign-in, fixes what is signed
+   and returns what the signer is shown. Ten a minute for one person.
+2. `POST /v1/projects/{projectId}/workflow/steps/{stepId}/decisions` with `signature` in the body.
+   In one transaction: step-up check, the engine's locks (`lockForDecision`), `CommitService`, the
+   decision, then `signature.created`. A replay of the same key signs nothing.
+
+The level is the template step's `signatureMinAcr`, or `pm-mfa`. `StepSignatureVerifier` is what the
+engine asks before a decision carries a signature: the actor's own, made for the company they decide
+for, a signature (not an acknowledgement or a stamp) for that step, cycle and outcome with an intent
+that fits the outcome, at most five minutes old (else `REFERENCE_INVALID`). A person signs a step
+once in a cycle.
+
+| Module             | Holds                                                                    |
+| ------------------ | ------------------------------------------------------------------------ |
+| `SigningModule`    | Services without routes. The workflow module imports it                  |
+| `SignaturesModule` | The challenge route. It imports the workflow module, so the two are two |
+
+A record module injects `SignableRecords` and registers its `SignableRecordPort`. The port puts the
+`outcome` and `commentSha256` it is given into the snapshot and the outcome into `context.outcome`.
+**No module registers one yet**, so every challenge answers `REFERENCE_INVALID` outside tests; the
+submittals port follows the canonical copies of their files. Without browser sessions the step-up
+check is `UNWIRED_STEP_UP`, which refuses every signature.
 
 | Refusal                       | Cause                                                                                  |
 | ----------------------------- | -------------------------------------------------------------------------------------- |
 | `NOT_FOUND`                   | No such challenge for this person, company, session and project, or the record is gone |
 | `STALE_VERSION` (409)         | The record changed since the challenge, or somebody else signed it at the same time    |
+| `RATE_LIMITED` (429)          | More than ten challenges by one person in a minute                                     |
 | `STEP_UP_REQUIRED`            | The sign-in is older than five minutes, too weak, or not in the tenant's audit chain   |
 | `SIGNATURE_CHALLENGE_USED`    | The challenge made a signature already                                                 |
 | `SIGNATURE_CHALLENGE_EXPIRED` | The challenge is older than five minutes                                               |
@@ -47,9 +67,10 @@ module registers a record to sign.
 A failure of the signer's person key answers with that module's own code, not
 `SIGNATURE_KEY_UNAVAILABLE`, and nothing is recorded either.
 
-**Lock order of a decision.** The workflow instance and the record first, then the challenge, and
-the tenant's audit lock last. So whoever calls `commit` for a step decision takes the engine's lock
-on the instance before it: otherwise a recall at the same time can deadlock with the signer.
+**Lock order of a decision.** The record and the workflow instance first, then the challenge, and
+the tenant's audit lock last. So whoever calls `commit` for a step decision calls
+`WorkflowEngineService.lockForDecision` before it, and `recordAudit` after the decision: otherwise a
+recall at the same time can deadlock with the signer.
 
 ## Troubleshooting
 
