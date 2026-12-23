@@ -117,7 +117,12 @@ export const PRODUCT_MODULES = {
     kind: 'switchable',
     requires: [],
     resources: ['baseline', 'progress', 'schedule'],
-    recordTypes: ['progress_entry', 'progress_verification', 'progress_weight_set'],
+    recordTypes: [
+      'baseline_import',
+      'progress_entry',
+      'progress_verification',
+      'progress_weight_set',
+    ],
   },
   'project-structure': {
     ...core('Locations and work breakdown that records hang on.', ['wbs']),

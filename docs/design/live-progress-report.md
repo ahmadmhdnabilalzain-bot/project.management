@@ -239,6 +239,8 @@ L-041 says the baseline programme and milestones are loaded when the project sta
 
 Unknown columns are ignored and listed in the import report, so a P6 export can be pasted in. Predecessors are not read in R1.
 
+As built: the client opens the import (`POST /baseline-imports` with `kind`), attaches the file to the record type `baseline_import`, then validates and commits. Only `schedule:import` reads the raw file, which may carry columns nobody else may see. A commit writes the WBS nodes, the leaf configuration, a draft weight set (declared weights where a whole group has them, else by man-hours, else equal) and a new draft baseline with its items; the file cannot define the steps of a `milestone_steps` leaf, and `milestone_code` is ignored until milestones exist (M04-5a). A weekly file goes into the newest baseline while it is a draft. The two weekly warnings (`BASELINE_HANDOVER_MISMATCH`, `BASELINE_WEEKLY_LEAF_MISMATCH`) are not given yet. A weekly curve is read linearly between its week endings, from zero a week before the first.
+
 The import runs in three steps, each its own request. **Upload** stores the file through the attachments pipeline (ADR-0007). **Validate** parses it, writes a report of mapped, ignored and invalid rows to `baseline_import.report`, and changes nothing else. **Commit** creates or updates the WBS nodes and `wbs_progress_config` through the project-structure module's public interface and builds a draft weight set. Commit fails closed on any invalid row (`BASELINE_IMPORT_INVALID`).
 
 ### 3.2 Locking the baseline
@@ -728,7 +730,8 @@ Every route sits under `/v1/projects/{projectId}` (ruling R5). JSON field names 
 | `PUT /progress/weight-sets/{id}/weights` | Replace weights in a draft | `wbs:edit` |
 | `POST /progress/weight-sets/{id}/normalise` | Rescale a draft by largest remainder | `wbs:edit` |
 | `POST /progress/weight-sets/{id}/activate` | Validate and activate | `wbs:edit` |
-| `POST /baseline-imports` | Register an uploaded CSV | `schedule:import` (see §11.2) |
+| `POST /baseline-imports` | Open an import; the CSV is then attached to it | `schedule:import` (see §11.2) |
+| `POST /baseline-imports/{id}/validate` | Read the attached file and report | `schedule:import` |
 | `GET /baseline-imports/{id}` | Import report | `schedule:import` |
 | `POST /baseline-imports/{id}/commit` | Apply a valid import | `schedule:import` |
 | `POST /baselines/{id}/lock` | Lock the baseline | `schedule:baseline` |

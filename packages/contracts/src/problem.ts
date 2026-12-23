@@ -199,6 +199,14 @@ export const PROBLEM_CODES = {
   progressWbsEmpty: 'PROGRESS_WBS_EMPTY',
   /** 422: the programme and its weights are the main contractor's, and the project has none. */
   progressNoMainContractor: 'PROGRESS_NO_MAIN_CONTRACTOR',
+  /** 422: the programme file has faults; the import report lists them. */
+  baselineImportInvalid: 'BASELINE_IMPORT_INVALID',
+  /** 422: the attached file is missing, not yet scanned, refused, too large or was replaced. */
+  baselineImportFileUnusable: 'BASELINE_IMPORT_FILE_UNUSABLE',
+  /** 422: the import is already committed. */
+  baselineImportCommitted: 'BASELINE_IMPORT_COMMITTED',
+  /** 422: a weekly curve goes into a draft baseline, and the project has none. */
+  baselineNoDraft: 'BASELINE_NO_DRAFT',
   methodNotAllowed: 'METHOD_NOT_ALLOWED',
   payloadTooLarge: 'PAYLOAD_TOO_LARGE',
   uriTooLong: 'URI_TOO_LONG',

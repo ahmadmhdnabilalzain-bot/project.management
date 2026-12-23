@@ -1,8 +1,9 @@
-import type { LeafPlan } from '@pm/progress';
+import type { CurvePoint, LeafPlan } from '@pm/progress';
 import { and, desc, eq, gt, isNotNull, isNull, lte, sql } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import {
   baselineProgramme,
+  baselineWeekPoint,
   baselineProgrammeItem,
   locationNodes,
   plannedCurveOverride,
@@ -45,6 +46,8 @@ export interface LockedBaseline {
    * the database refuses to lock programme dates without it.
    */
   readonly calendar: CalendarRules | null;
+  /** The weekly curve of the project root and of packages, by node (design §3.7). */
+  readonly weekly: ReadonlyMap<string, readonly CurvePoint[]>;
 }
 
 /**
@@ -53,6 +56,25 @@ export interface LockedBaseline {
  */
 /** Newest first with NULLS LAST, as the ledger indexes are built: plain DESC would sort again. */
 const newest = (column: AnyPgColumn) => sql`${column} desc nulls last`;
+
+/** At most 31 scopes of 520 weeks, by the import's limits. */
+async function weekCurves(
+  tx: TenantTransaction,
+  baselineId: string,
+): Promise<Map<string, CurvePoint[]>> {
+  const rows = await tx
+    .select()
+    .from(baselineWeekPoint)
+    .where(eq(baselineWeekPoint.baselineId, baselineId))
+    .orderBy(baselineWeekPoint.weekEnding);
+  const curves = new Map<string, CurvePoint[]>();
+  for (const row of rows) {
+    const curve = curves.get(row.scopeNodeId) ?? [];
+    curve.push({ date: row.weekEnding, ppm: row.plannedPpm });
+    curves.set(row.scopeNodeId, curve);
+  }
+  return curves;
+}
 
 /**
  * Of each node's curve only what fixes its value on `date`: the last point up to it and the first
@@ -202,7 +224,8 @@ export class ProgressReadRepository {
     }
     const plans = new Map<string, LeafPlan>(await programmeDates(tx, baseline.id, nodeIds));
     for (const [nodeId, points] of curves) plans.set(nodeId, { kind: 'override', points });
-    return { versionNo: baseline.versionNo, plans, calendar: storedCalendar(baseline) };
+    const weekly = await weekCurves(tx, baseline.id);
+    return { versionNo: baseline.versionNo, plans, calendar: storedCalendar(baseline), weekly };
   }
 
   /** The live values, from the derived row of each leaf (design DD-7). */

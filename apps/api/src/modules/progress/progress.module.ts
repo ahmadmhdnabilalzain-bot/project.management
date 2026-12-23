@@ -10,6 +10,15 @@ import { planPartiesLoader, setPlanLoader } from './plan.resource.js';
 import { WeightSetController } from './weight-set.controller.js';
 import { WeightSetRepository } from './weight-set.repository.js';
 import { WeightSetService } from './weight-set.service.js';
+import { AttachableRecordRegistry } from '../attachments/attachable-record-registry.js';
+import { AttachmentsModule } from '../attachments/attachments.module.js';
+import { ProjectStructureModule } from '../project-structure/project-structure.module.js';
+import { ProjectStructureService } from '../project-structure/project-structure.service.js';
+import { BaselineImportController } from './baseline/import.controller.js';
+import { baselineImportAttachments } from './baseline/import.files.js';
+import { BaselineImportRepository } from './baseline/import.repository.js';
+import { BaselineImportService } from './baseline/import.service.js';
+import { ProgrammeWriter } from './baseline/programme.writer.js';
 import { openProgressGate, PROGRESS_GATE, type ProgressGate } from './progress-gate.js';
 import { ProgressCommands } from './progress.commands.js';
 import { ProgressController } from './progress.controller.js';
@@ -26,8 +35,13 @@ const CLOCK = Symbol('PROGRESS_CLOCK');
 
 /** Progress claims, their verification and the live reads (design `live-progress-report.md`, slice M04-2a). */
 @Module({
-  imports: [IdempotencyModule],
-  controllers: [ProgressController, ProgressReadController, WeightSetController],
+  imports: [AttachmentsModule, IdempotencyModule, ProjectStructureModule],
+  controllers: [
+    ProgressController,
+    ProgressReadController,
+    WeightSetController,
+    BaselineImportController,
+  ],
   providers: [
     { provide: CLOCK, useValue: systemClock },
     { provide: PROGRESS_GATE, useValue: openProgressGate },
@@ -61,6 +75,30 @@ const CLOCK = Symbol('PROGRESS_CLOCK');
           outbox: new Outbox({ clock }),
           clock,
           cursors,
+        }),
+    },
+    { provide: BaselineImportRepository, useFactory: () => new BaselineImportRepository() },
+    {
+      provide: BaselineImportService,
+      inject: [
+        BaselineImportRepository,
+        ProgressRepository,
+        ProjectStructureService,
+        WeightSetService,
+        AuditWriter,
+      ],
+      useFactory: (
+        imports: BaselineImportRepository,
+        participants: ProgressRepository,
+        structure: ProjectStructureService,
+        weightSets: WeightSetService,
+        audit: AuditWriter,
+      ) =>
+        new BaselineImportService({
+          imports,
+          participants,
+          writer: new ProgrammeWriter(imports, structure.wbs, weightSets),
+          audit,
         }),
     },
     {
@@ -100,6 +138,8 @@ export class ProgressModule implements OnModuleInit, OnModuleDestroy {
     @Inject(Database) private readonly database: Database,
     @Inject(ProgressRepository) private readonly repository: ProgressRepository,
     @Inject(ProgressReadRepository) private readonly reads: ProgressReadRepository,
+    @Inject(BaselineImportRepository) private readonly imports: BaselineImportRepository,
+    @Inject(AttachableRecordRegistry) private readonly attachable: AttachableRecordRegistry,
   ) {}
 
   onModuleInit(): void {
@@ -108,6 +148,9 @@ export class ProgressModule implements OnModuleInit, OnModuleDestroy {
       leaves: progressLeavesLoader(this.database, this.repository, this.reads),
     });
     setPlanLoader(planPartiesLoader(this.database, this.repository));
+    this.attachable.register(
+      baselineImportAttachments(this.database, this.imports, this.repository),
+    );
   }
 
   onModuleDestroy(): void {

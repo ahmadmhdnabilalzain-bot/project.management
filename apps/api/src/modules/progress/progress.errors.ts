@@ -28,6 +28,10 @@ export const PROGRESS_REFUSALS = {
   wbsEmpty: { code: PROBLEM_CODES.progressWbsEmpty, status: UNPROCESSABLE },
   noMainContractor: { code: PROBLEM_CODES.progressNoMainContractor, status: UNPROCESSABLE },
   notFound: { code: PROBLEM_CODES.notFound, status: NOT_FOUND },
+  importInvalid: { code: PROBLEM_CODES.baselineImportInvalid, status: UNPROCESSABLE },
+  importFileUnusable: { code: PROBLEM_CODES.baselineImportFileUnusable, status: UNPROCESSABLE },
+  importCommitted: { code: PROBLEM_CODES.baselineImportCommitted, status: UNPROCESSABLE },
+  noDraftBaseline: { code: PROBLEM_CODES.baselineNoDraft, status: UNPROCESSABLE },
 } as const satisfies Record<string, { readonly code: ProblemCode; readonly status: number }>;
 
 export type ProgressRefusal = keyof typeof PROGRESS_REFUSALS;

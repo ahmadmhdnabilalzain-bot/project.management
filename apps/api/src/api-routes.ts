@@ -59,6 +59,10 @@ import {
   replaceWeightsRoute,
   normaliseWeightSetRoute,
   activateWeightSetRoute,
+  createBaselineImportRoute,
+  getBaselineImportRoute,
+  validateBaselineImportRoute,
+  commitBaselineImportRoute,
 } from '@pm/contracts';
 import {
   approveDeviceRoute,
@@ -304,6 +308,10 @@ export const API_ROUTES: readonly RouteContract[] = [
   replaceWeightsRoute,
   normaliseWeightSetRoute,
   activateWeightSetRoute,
+  createBaselineImportRoute,
+  getBaselineImportRoute,
+  validateBaselineImportRoute,
+  commitBaselineImportRoute,
   getStageRoute,
   openStageRoute,
   listSchemesRoute,

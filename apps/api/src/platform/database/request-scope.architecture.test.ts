@@ -93,6 +93,8 @@ const WITH_SCOPE_CALLERS = [
   // Progress: tenant and project of the route, no party binding (its tables are project scoped).
   // Reads the caller's participation and the leaf's attributes for the route guard, which has
   // therefore checked that the organisation takes part before the read service runs.
+  'modules/progress/baseline/import.controller.ts',
+  'modules/progress/baseline/import.files.ts',
   'modules/progress/plan.resource.ts',
   'modules/progress/progress-read.service.ts',
   'modules/progress/progress.scope-loader.ts',

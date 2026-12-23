@@ -24,6 +24,11 @@ export interface ViewInput {
   readonly certifiedPpm: ReadonlyMap<string, number>;
   /** Only the leaves the locked baseline has a plan for. */
   readonly plannedPpm: ReadonlyMap<string, number>;
+  /**
+   * Nodes with a planned value of their own, from a weekly curve. It takes the place of what the
+   * leaves under them roll up to (design §3.7 rule 1).
+   */
+  readonly scopePlannedPpm?: ReadonlyMap<string, number>;
 }
 
 export interface ProgressView {
@@ -72,8 +77,9 @@ export function progressView(input: ViewInput): ProgressView {
       if (certifiedPpm === null || certifiedPpm === undefined) return NO_FIGURES;
       if (claimedPpm === null || claimedPpm === undefined) return NO_FIGURES;
       const cover = covered.get(nodeId);
-      const plannedPpm =
+      const rolled =
         cover !== undefined && fullyPlanned(cover) ? (planned.get(nodeId)?.ppm ?? null) : null;
+      const plannedPpm = input.scopePlannedPpm?.get(nodeId) ?? rolled;
       const base = { certifiedBp: reportedBp(certifiedPpm), claimedBp: reportedBp(claimedPpm) };
       if (plannedPpm === null) {
         return { ...base, plannedBp: null, svPoints: null, adherenceBp: null, band: null };

@@ -286,12 +286,7 @@ describe('the locked baseline', () => {
 });
 
 describe('the runtime role', () => {
-  it.each([
-    'baseline_programme',
-    'planned_curve_override',
-    'baseline_programme_item',
-    'wbs_progress_config',
-  ])('cannot write %s', async (table) => {
+  it.each(['planned_curve_override'])('cannot write %s', async (table) => {
     const write = harness.database.withScope({ tenantId: TENANT, projectId: PROJECT }, (tx) =>
       tx.execute(sql.raw(`insert into ${table} default values`)),
     );
