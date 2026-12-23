@@ -1,10 +1,12 @@
 import { tableClasses as attachments } from '../../modules/attachments/attachments.table-classes.js';
 import { tableClasses as attendanceDevices } from '../../modules/attendance-devices/attendance-devices.table-classes.js';
+import { tableClasses as attendanceEvents } from '../../modules/attendance-events/attendance-events.table-classes.js';
 import { tableClasses as authz } from '../authz/authz.table-classes.js';
 import { tableClasses as authorityApprovals } from '../../modules/authority-approvals/authority-approvals.table-classes.js';
 import { tableClasses as blockers } from '../../modules/blockers/blockers.table-classes.js';
 import { tableClasses as calendar } from '../calendar/calendar.table-classes.js';
 import { tableClasses as contracts } from '../../modules/contracts/contracts.table-classes.js';
+import { tableClasses as tendering } from '../../modules/tendering/tendering.table-classes.js';
 import { tableClasses as documentControl } from '../../modules/document-control/document-control.table-classes.js';
 import { tableClasses as documentJobs } from '../documents/jobs/documents-jobs.table-classes.js';
 import { tableClasses as forms } from '../../modules/forms/forms.table-classes.js';
@@ -65,6 +67,7 @@ export function composeTableClasses(
 export const TABLE_CLASS_AREAS: readonly TableClassArea[] = [
   { area: 'attachments', tableClasses: attachments },
   { area: 'attendance-devices', tableClasses: attendanceDevices },
+  { area: 'attendance-events', tableClasses: attendanceEvents },
   { area: 'authority-approvals', tableClasses: authorityApprovals },
   { area: 'authz', tableClasses: authz },
   { area: 'blockers', tableClasses: blockers },
@@ -85,6 +88,7 @@ export const TABLE_CLASS_AREAS: readonly TableClassArea[] = [
   { area: 'signatures', tableClasses: signatures },
   { area: 'site', tableClasses: site },
   { area: 'staff-documents', tableClasses: staffDocuments },
+  { area: 'tendering', tableClasses: tendering },
   { area: 'workflow', tableClasses: workflow },
 ];
 

@@ -45,6 +45,12 @@ const claimsSchema = z.object({
   amr: z.array(z.string().max(64)).max(16).optional(),
   auth_time: z.number().optional(),
   azp: z.string().optional(),
+  /**
+   * Read only when an invitation is accepted, so an unusable one (over 254 characters, or not a
+   * string) counts as no address and never breaks an ordinary sign-in.
+   */
+  email: z.string().max(254).optional().catch(undefined),
+  email_verified: z.boolean().optional().catch(undefined),
 });
 export type VerifiedClaims = z.infer<typeof claimsSchema>;
 

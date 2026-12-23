@@ -1,3 +1,4 @@
+import { Outbox } from '../../src/platform/events/outbox.js';
 import { realProjectStages } from './project-stages.js';
 import { OrganisationRepository } from '../../src/modules/tenancy/repositories/organisation.repository.js';
 import { ParticipantRepository } from '../../src/modules/tenancy/repositories/participant.repository.js';
@@ -23,7 +24,14 @@ export const organisationsOn = (db: Database, repository = organisationRepositor
 export const usersOn = (db: Database) =>
   createUserService(db, logger, { users: userRepository, organisations: organisationRepository });
 export const participantsOn = (db: Database, repository = participantRepository) =>
-  new ParticipantService(db, repository, organisationRepository, realProjectStages(), logger);
+  new ParticipantService(
+    db,
+    repository,
+    organisationRepository,
+    realProjectStages(),
+    new Outbox(),
+    logger,
+  );
 export const membersOn = (db: Database) =>
   new ProjectMemberService(db, memberRepository, participantRepository, userRepository, logger);
 

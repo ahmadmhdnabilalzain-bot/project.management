@@ -4,16 +4,13 @@ import { DomainError } from './domain-error.js';
 
 /** The client sent input that does not match the contract (HTTP 400). */
 export class RequestValidationError extends DomainError {
-  readonly fieldErrors: readonly ProblemFieldError[];
+  declare readonly fieldErrors: readonly ProblemFieldError[];
 
   constructor(fieldErrors: readonly ProblemFieldError[], options?: { readonly cause?: unknown }) {
-    super(
-      PROBLEM_CODES.validationFailed,
-      400,
-      'The request does not match the API contract.',
-      options,
-    );
-    this.fieldErrors = fieldErrors;
+    super(PROBLEM_CODES.validationFailed, 400, 'The request does not match the API contract.', {
+      ...options,
+      fieldErrors,
+    });
   }
 
   static fromZod(error: ZodError): RequestValidationError {

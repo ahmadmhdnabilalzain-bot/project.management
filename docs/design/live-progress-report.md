@@ -254,7 +254,7 @@ The planner of the **preparing party** locks the baseline once the **approving p
 Spec 03 R-14 says `Planned%(t) = Σ W_i × planned_i(t)`. R1 has no schedule, so each leaf's `planned_i(t)` comes from one of two sources, in this order:
 
 1. **A planner-entered curve** (`planned_curve_override`), cumulative ppm at dated points, linear between points. Use it for activities that are visibly not linear (for example concrete pours).
-2. **Linear distribution over working days** between the leaf's baseline `planned_start` and `planned_finish`. Working days come from the project calendar (spec 01 `calendar`, UAE working week and holidays as data, not code).
+2. **Linear distribution over working days** between the leaf's baseline `planned_start` and `planned_finish`. Working days come from the calendar (spec 01 `calendar`, UAE working week and holidays as data, not code). R1 holds one calendar per tenant, so every project of an installation plans over the same one. Locking a baseline stores the weekend and the days off between its first and last date with it, frozen like its items, and the plan of a locked baseline is read from that copy only: a holiday announced later serves the next baseline, and the S-curve reads the same copy. The tenant's calendar serves a baseline that is not yet locked. The database refuses to lock programme dates without the copy.
 
 Linear rule: let `N` be the number of working days from start to finish inclusive, and `k` the number of working days from start to `t` inclusive. Then `planned_ppm(t) = 0` before the start, `roundHalfUpDiv(k × 10^6, N)` during the activity, and `10^6` from the finish on. A non-working day carries the previous value.
 
@@ -748,6 +748,10 @@ Every route sits under `/v1/projects/{projectId}` (ruling R5). JSON field names 
 | `POST /progress-reports/{id}/revisions` | Start a revision with a reason | `progress_report:submit` |
 | `POST /document-jobs` (the unified ADR-0017 route, with `templateId` `progress_report.<profileKey>` and `recordRef` of the report) | Request a document (`202`, job id). No bespoke route. | `progress_report:export` |
 | `POST /progress-reports/{id}/filings` | Record filing with an authority | `progress_report:record_submission` |
+
+**Cursors.** Every list cursor is to be the signed one of conventions §2.2, from `platform/http/cursor`: bound to its list, sort order, tenant and filters, valid for 24 hours. The signing key is derived by HKDF, under the label `pm.list-cursor.v1`, from `AUTH_IP_PEPPER`, so an installation sets nothing more; changing that value only restarts open lists. A refused cursor is `CURSOR_INVALID` for every cause, and the debug log names the cause.
+
+The node list uses it. **Follow-ups, still unsigned**, each for the owner of its module: the drawing register, the notification feed, the roster lists, the meetings list, staff documents, contracts, blockers, responsibilities, the attachment list (`platform/http/instant-cursor.ts`), submittals, tenders, form definitions and project forms (`forms/list-page.ts`), attendance devices and weather readings.
 
 Work items for the certification steps are produced by the approval engine (E-03), so they appear in My Work.
 

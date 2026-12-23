@@ -7,5 +7,7 @@ export const TIMER_ERROR_CODES = [
   'INSTANCE_BUSY',
   'DATABASE_ERROR',
   'UNEXPECTED',
+  /** Never counted: the timer waits a quarter of an hour and tries again. */
+  'MODULE_DISABLED',
 ] as const;
 export type TimerErrorCode = (typeof TIMER_ERROR_CODES)[number];

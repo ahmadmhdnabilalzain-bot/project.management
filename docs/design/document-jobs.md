@@ -31,7 +31,7 @@ one around the whole handler, and ADR-0013 forbids network calls there.
 3. A short transaction records the file, the hash, `succeeded`, the audit event and
    `document.generated`, only if the lease is still this delivery's.
 
-The job row gives idempotency, so these consumers write no inbox row. A crash leaves an expired
+The job row gives idempotency, so these consumers write no inbox row. (`document-control.issue-on-activation` is the exception: it has no job row, so its inbox row says that the run is finished.) A crash leaves an expired
 lease, which the next delivery takes. The finish must be safe when the outside effect happened but
 the finish did not: a render is repeated and the unrecorded object is left to the orphan sweep; an
 email may be sent twice, so P-NTF3 passes a stable message id. The lease is longer than the longest

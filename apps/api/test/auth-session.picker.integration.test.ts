@@ -220,6 +220,19 @@ describe('a person in two companies', () => {
     expect(response.statusCode).toBe(403);
     expect((await userOf(browser)).organisationId).not.toBe(second);
   });
+
+  it.each([
+    ['no company', {}],
+    ['an identifier that is none', { organisationId: 'second' }],
+    ['another field', { organisationId: TOWER, userId: TOWER }],
+  ])('answers 400 with the usual problem to %s', async (_case, body) => {
+    const { browser } = await twoCompanies();
+
+    const response = await browser.csrfJson('POST', '/api/auth/organisation', body);
+
+    expect(response.statusCode, response.body).toBe(400);
+    expect(response.json()).toMatchObject({ code: 'VALIDATION_FAILED' });
+  });
 });
 
 describe('a removed user', () => {

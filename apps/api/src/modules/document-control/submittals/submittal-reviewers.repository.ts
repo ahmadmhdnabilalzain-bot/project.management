@@ -1,0 +1,103 @@
+import { and, eq, isNotNull, isNull } from 'drizzle-orm';
+import {
+  organisations,
+  participants,
+  projectMembers,
+  users,
+} from '../../../platform/database/schema/index.js';
+import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import type { Permission, Principal } from '@pm/policy';
+import { principalFor, type ParticipationRepository } from '../../auth-session/index.js';
+import { submittalAccess } from './submittal.access.js';
+import type { SubmittalAttributes } from './submittal.model.js';
+
+export interface ReviewingParty {
+  readonly organisationId: string;
+  readonly name: string;
+}
+
+export interface ReviewerSearch {
+  readonly tenantId: string;
+  readonly projectId: string;
+  /** The company of the step. */
+  readonly organisationId: string;
+  /** Any one of these is enough: the person has at least one outcome they can record. */
+  readonly permissions: readonly Permission[];
+  /** What is to be decided on: the role's discipline and location have to reach it. */
+  readonly record: SubmittalAttributes;
+}
+
+/** Who on the project can take a review step. */
+export class SubmittalReviewersRepository {
+  constructor(
+    private readonly participations: Pick<ParticipationRepository, 'loadParticipation'>,
+  ) {}
+
+  /** The active party of this type that signs in, or null. The first appointed when several. */
+  async party(
+    tx: TenantTransaction,
+    projectId: string,
+    partyType: string,
+  ): Promise<ReviewingParty | null> {
+    const [row] = await tx
+      .select({ organisationId: participants.organisationId, name: organisations.legalNameEn })
+      .from(participants)
+      .innerJoin(organisations, eq(organisations.id, participants.organisationId))
+      .where(
+        and(
+          eq(participants.projectId, projectId),
+          eq(participants.partyType, partyType),
+          eq(participants.status, 'active'),
+          eq(participants.accessMode, 'user'),
+          isNull(participants.deletedAt),
+        ),
+      )
+      .orderBy(participants.createdAt, participants.id)
+      .limit(1);
+    return row ?? null;
+  }
+
+  /**
+   * The users of the company who could decide on the record if they signed in now: a seat becomes a
+   * principal by the session's own rule, and the policy answers as it would on the request. So a
+   * step never goes to somebody the request would refuse (RULINGS §26).
+   */
+  async eligible(tx: TenantTransaction, search: ReviewerSearch): Promise<string[]> {
+    const { tenantId, projectId, organisationId, permissions, record } = search;
+    const mayDecide = (principal: Principal) => {
+      const access = submittalAccess(principal, projectId);
+      return permissions.some((permission) => access.mayDecide(record, permission));
+    };
+    const seated = await tx
+      .select({ userId: projectMembers.userId })
+      .from(projectMembers)
+      .innerJoin(participants, eq(participants.id, projectMembers.participantId))
+      // Somebody without a sign-in cannot decide anything.
+      .innerJoin(users, eq(users.id, projectMembers.userId))
+      .where(
+        and(
+          eq(projectMembers.projectId, projectId),
+          eq(participants.organisationId, organisationId),
+          isNull(projectMembers.deletedAt),
+          isNull(users.deletedAt),
+          isNotNull(users.identityId),
+        ),
+      )
+      .orderBy(projectMembers.userId);
+    const eligible: string[] = [];
+    // A review team is a handful of people, so one read of each seat is cheap.
+    for (const { userId } of seated) {
+      const seat = await this.participations.loadParticipation(tx, tenantId, userId, projectId);
+      const principal = seat === null ? null : principalFor(seat)?.principal;
+      if (
+        principal &&
+        principal.suspended !== true &&
+        principal.orgId === organisationId &&
+        mayDecide(principal)
+      ) {
+        eligible.push(userId);
+      }
+    }
+    return eligible;
+  }
+}

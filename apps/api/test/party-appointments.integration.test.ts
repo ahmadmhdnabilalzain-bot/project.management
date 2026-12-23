@@ -1,3 +1,4 @@
+import { Outbox } from '../src/platform/events/outbox.js';
 import { realProjectStages } from './support/project-stages.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { OrganisationRepository } from '../src/modules/tenancy/repositories/organisation.repository.js';
@@ -41,6 +42,7 @@ describe('party appointments against the real database', () => {
       participantRepository,
       organisationRepository,
       realProjectStages(),
+      new Outbox(),
       logger,
     );
   const membersService = () =>

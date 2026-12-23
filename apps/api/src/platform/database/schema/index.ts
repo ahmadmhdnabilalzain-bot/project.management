@@ -10,6 +10,7 @@ export {
 export { auditEvents } from './audit-events.js';
 export {
   ATTENDANCE_DIRECTIONS,
+  EARLIEST_ATTENDANCE_YEAR,
   attendanceDeviceCredentials,
   attendanceDevices,
   attendanceIngest,
@@ -93,6 +94,7 @@ export {
   notifications,
   notificationUserSettings,
 } from '../../../modules/platform/notifications/persistence/notification.schema.js';
+export { attendanceEvents } from '../../../modules/attendance-events/attendance-event.schema.js';
 export { projectPeople, trades, workers } from '../../../modules/roster/roster.schema.js';
 export {
   contract,
@@ -116,6 +118,12 @@ export {
   staffRoles,
 } from '../../../modules/staff-documents/staff-documents.schema.js';
 export {
+  submittalFiles,
+  submittalReviewSteps,
+  submittalRevisions,
+  submittals,
+} from '../../../modules/document-control/submittals/submittal.schema.js';
+export {
   drawingRevisions,
   drawings,
 } from '../../../modules/document-control/register/drawings.schema.js';
@@ -124,3 +132,10 @@ export {
   RESPONSIBILITY_STATUSES,
   responsibilityRows,
 } from './responsibility.js';
+export {
+  TENDER_KINDS,
+  TENDER_PARTY_ROLES,
+  TENDER_STATUSES,
+  tenderParty,
+  tenders,
+} from './tendering/tenders.js';

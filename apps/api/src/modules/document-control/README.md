@@ -38,6 +38,30 @@ A subcontractor has no user (ledger L-061). The main contractor enters and submi
 names it on the record. No slice may add a route, grant or work item for a subcontractor. See design
 §1.3 and `docs/design/RULINGS.md` §14.
 
+## Drawings for a company that joins
+
+When a company becomes active on a project, the worker gives it the published drawings
+(`register/issue-on-activation.consumer.ts`, RULINGS §29).
+
+- **One drawing per transaction.** It locks the drawing, then writes the audit chain, the order of
+  every user action. It waits for a publish or a withdrawal that is under way.
+- **No transaction is held for the run.** It is an outside-effect consumer whose job store is the
+  inbox: the inbox row is written when the run ends. A run that stops is delivered again and passes
+  over what the company already holds. A run is retried after 10 minutes.
+- **Either company loses its place.** Nothing more is given once the joining company is not active,
+  and nothing of an originator that is not.
+
+What it does **not** do. The manual way for each is
+`POST .../drawings/{drawingId}/revisions/{revisionId}/issue` with `recipientOrgIds`, by the
+originating company:
+
+- Activations while document control is switched off are not replayed after it is switched on.
+- Drawings passed over because their originator was not active, or their file not clean, are not
+  given later.
+
+**For the hand-over slice:** the consumer takes a drawing's originator from `drawings.owner_org_id`.
+A slice that hands records to another company must move that column, or change this consumer.
+
 ## Run and test
 
 ```sh

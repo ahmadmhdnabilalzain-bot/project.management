@@ -99,7 +99,7 @@ Today an unlinked person ends at `IDENTITY_NOT_LINKED`, and `acceptInvitation` h
 1. The invitation link carries the token in the URL fragment, so no server or proxy logs it.
 2. `POST /auth/invitations/preview` `{token}` returns the tenant and organisation names, so the person sees who invites before signing in.
 3. `POST /auth/invitations/start` `{token}` (CSRF header and origin) stores the tenant id and the token hash in the login transaction and returns the authorisation URL.
-4. The callback, after verifying the ID token, runs one transaction: create the identity, consume the invitation, link the user, register the tenant. Any failure leaves nothing.
+4. The callback, after verifying the ID token, runs one transaction: lock the user, create the identity and consume the invitation (both inside `identity_for_invitation`), link the user, register the tenant. Any failure leaves nothing.
 
 **Ruled (leader): `identity_for_invitation`,** a definer under R10 owned by `pm_identity`:
 
@@ -129,7 +129,11 @@ The match is an extra condition on an invitation. It never finds or merges an id
 
 **Members without a seat** (the first administrator, HR, finance) may be invited, and see no project data. The installation's very first administrator comes from a one-time, audited operator command, never an open route. It refuses to run when an administrator exists.
 
-The token is a bearer secret bound to the invited address. It stays single-use and 14 days long.
+The token is a bearer secret bound to the invited address. It stays single-use and 7 days long (the first administrator's 72 hours, RULINGS §28, with 2c-2).
+
+**What acceptance does not do yet.** It creates the identity and links it to the user. The role, the membership and the seat that an invitation gives on acceptance, with `role_key`, come with 2c-1.
+
+**As built.** The invitation sign-in asks the provider to authenticate again (`prompt=login`, `max_age=0`, and an `auth_time` check), so a browser the provider remembers cannot accept for someone else. A dead invitation (used, replaced, expired, its user removed or its data key destroyed) gets the one refusal at preview, start and acceptance. Removing a user revokes the live invitation. The user's row is locked before the invitation, on issue, acceptance and removal.
 
 ## 5. One-tenant guard (RULINGS §13)
 

@@ -119,6 +119,12 @@ describe('module switches', () => {
     expect(findSwitchProblems(parseModuleList(value))).toEqual([expect.stringMatching(message)]);
   });
 
+  it('records that tendering cannot run without the contracts register', () => {
+    const { tendering } = PRODUCT_MODULES;
+
+    expect(tendering.requires.map(({ module }) => module)).toEqual(['contracts']);
+  });
+
   it('names only known modules in requirements', () => {
     for (const module of Object.values(PRODUCT_MODULES)) {
       if (module.kind !== 'switchable') continue;

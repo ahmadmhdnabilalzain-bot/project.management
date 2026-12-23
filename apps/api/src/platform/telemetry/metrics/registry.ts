@@ -186,6 +186,12 @@ export const METRIC_REGISTRY = {
     description: 'Workflow timers parked after repeated failures',
     attributes: NO_ATTRIBUTES,
   },
+  'pm.workflow.timers.oldest_due_seconds': {
+    kind: 'gauge',
+    unit: 's',
+    description: 'How long the first due workflow timer has waited for the job',
+    attributes: NO_ATTRIBUTES,
+  },
   events_consumer_failures_total: {
     kind: 'counter',
     unit: '{event}',
@@ -235,6 +241,12 @@ export const METRIC_REGISTRY = {
     description: 'Orphaned upload objects, by what the sweep did with them',
     attributes: ['pm.sweep.outcome'],
   },
+  'pm.attendance.events.ungranted': {
+    kind: 'counter',
+    unit: '{event}',
+    description: 'Attendance events stored with no grant, so that no company may read them',
+    attributes: NO_ATTRIBUTES,
+  },
   'pm.jobs.run.duration': {
     kind: 'histogram',
     unit: 's',
@@ -247,6 +259,12 @@ export const METRIC_REGISTRY = {
     unit: '{refresh}',
     description: 'Session refreshes against the identity provider, by result',
     attributes: ['pm.refresh.result'],
+  },
+  'pm.auth.invitation.refused': {
+    kind: 'counter',
+    unit: '{refusal}',
+    description: 'Refused invitations, by reason',
+    attributes: ['pm.invitation.refusal'],
   },
   'pm.auth.failures': {
     kind: 'counter',

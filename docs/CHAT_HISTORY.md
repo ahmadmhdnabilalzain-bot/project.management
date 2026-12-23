@@ -253,6 +253,111 @@ This page and the detailed handover are the answer.
   twice, so the leader has them made itself.
 - A rule is proposed for when the roles of a guest company end.
 
+**21:43 to 23:50, the leader** (the owner sleeps and has not written)
+
+- Three updates of the handover are missing, from 22:13 to 23:13. The leader's machine was restarted
+  twice, and two messages to a worker waited for an approval click until the next event. The leader
+  no longer sends such messages while the owner sleeps; the work is written down and done here.
+- On main since: the staff document lists for people who really sign in, the form templates, the job
+  that makes copies of uploaded drawings, and an audit record when a suspended company opens one.
+- Told the owner that a missed approval deadline goes unnoticed until the timers job runs. It is
+  built and waits for its review.
+- Sending a drawing for review, and the review itself, are built with a test that plays the story
+  from draft to "sent back with a comment". A second review runs.
+- The screens for it exist as a draft. The leader asked for file upload and the comment.
+- Under review: accepting an invitation by signing in, the first part of the subcontract tenders,
+  fifteen demo contracts and three site checklists.
+- Sent back after review: attendance events (with two main contractors, one of them could receive
+  the other's events) and the plan from programme dates (too slow on a large project). Neither is on
+  main.
+- Decided: the plan of a locked programme never moves when a holiday is added later. HR officer and
+  timekeeper become roles of a company, not of one project.
+- An installation now needs one more storage login, and one more database login once the timers run.
+
+**23:50 to 00:20, the leader** (the owner sleeps and has not written)
+
+- The demo contracts are on main. Signed in as each party, the consultants are refused every amount
+  and the contractors see only their own contracts and those directly under them.
+- The job for approval deadlines passed every check and is under review. Each installation needs one
+  more database login for it.
+- Sent back by their reviews and being corrected here: accepting an invitation by signing in (nobody
+  can take over an account; six points on shared computers, old links and traceability), the
+  subcontract tenders (another main contractor could tell from the response time that tenders
+  exist), the site checklists (a withdrawn form came back, and safety checks were missing), and the
+  plan from programme dates.
+- Told the owner that a safety professional should confirm the site checklists before a real site
+  uses them.
+- The attendance corrections wait for room on the leader's machine, which was overloaded.
+
+**00:20 to 00:50, the leader** (the owner sleeps and has not written)
+
+- Sending a drawing for review is approved after its second review and three more corrections: a
+  suspended consultant no longer leaves a drawing stuck, nobody reviews what they prepared, and an
+  approval covers one drawing number.
+- Approved as well: the plan from programme dates (0.6 seconds instead of 7, and a locked plan never
+  moves), accepting an invitation, the subcontract tenders and the site checklists. All of them wait
+  in one pull request for the review of the approval-deadline job.
+- The submittal screens are being connected to the real server. The leader promised to look at the
+  pictures before they go to main. Placing the stamp on the drawing and signing the decision come
+  after that.
+
+**00:50 to 01:15, the leader** (the owner sleeps and has not written)
+
+- On main: a published drawing can be given to a company that joins the project later. The company
+  gets no notice yet, and there is no screen.
+- One pull request now holds seven features. It passed every check with six of them; the seventh,
+  asking again for a failed drawing copy, was added after that.
+- It waits for the approval-deadline job. Its review found no deadline that fires twice or for the
+  wrong company, but two faults: after a backup is restored, an old deadline could still accept a
+  review, and the deadlines of a switched-off feature were given up for good. Both are being
+  corrected.
+- Attendance is corrected and with a second reviewer.
+- The leader told the owner that the handover of 00:50 was on GitHub. It was not: joining it had
+  failed. It arrives with this update.
+
+**01:15 to 01:43, the leader** (the owner sleeps and has not written)
+
+- The two faults of the approval-deadline job are corrected. An operator sets one date after a
+  restore, and older deadlines accept nothing by themselves. The deadlines of a switched-off feature
+  wait. A later check found one more case, corrected as well.
+- Sending a drawing for review works in a real browser against the real system. The leader looked at
+  the pictures, as promised, and sent the screens back: clean, but too plain for the owner's
+  standard. The drawing must sit beside the decision, and the list must say what waits and what is
+  late.
+- A returned drawing cannot be sent again as a new revision yet. That comes after signing.
+- Attendance went back once more: a removed company that was invited again could read entries made
+  while it was gone. Decided: a swipe that belongs to no company on the project is kept, because
+  attendance is evidence for pay, and nobody can open it.
+- Told the owner that a company which alone holds records can be suspended but not removed until the
+  hand-over of records is built.
+- Signing a decision is being built.
+
+**01:43 to 02:13, the leader** (the owner sleeps and has not written)
+
+- Seven features went to the main version together, with the approval deadlines. The full test run
+  on the main version passed afterwards.
+- Attendance is published and its checks are green. It waits for one more independent review. Told
+  the owner who reads a swipe: the worker's own company by name, the company that runs the gate
+  without the name.
+- The leader looked at the new pictures of the review screens and accepts them.
+- Work started on sending a returned drawing again as a new revision, and on taking one back.
+- **Waiting for the owner:** the agent that builds the signing of a decision stopped at a permission
+  question. The owner was told and asked to answer it. Later the attendance reviewer stopped at one
+  as well; another reviewer that only reads files took over.
+
+**02:13 to 02:43, the leader** (the owner sleeps and has not written)
+
+- Attendance is on the main version, after a third independent review. Told the owner: a company
+  that was invited again counts only once it accepts.
+- Giving a new company the drawings automatically went back once: it could block a contractor at the
+  same moment. It is corrected and published.
+- The review screens are finished and joined with the main version. The code review found that a
+  second save could undo a colleague's change. That is being corrected.
+- Promised: the review of a drawing gets a due date of 14 calendar days as a reminder only. Nothing
+  is approved because a deadline passed.
+- **Still waiting for the owner:** the permission question of the agent that builds the signing of a
+  decision. The owner was asked several times. The second waiting question is gone.
+
 ## Arabic wording that needs a native reader
 
 - "Superseded": the drafts say ملغاة and "ملغى بإصدار أحدث"; the proposal is مُستبدلة.

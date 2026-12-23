@@ -129,10 +129,11 @@ describe('a device with a broken clock, against the real database', () => {
 
     const response = await post(device, [
       event(1, new Date().toISOString()),
-      event(2, '1950-01-01T00:00:00Z'),
+      event(2, '2000-01-01T00:00:00Z'),
       event(3, '2099-01-01T00:00:00Z'),
       event(4, '9999-12-31T23:59:59Z'),
       event(5, '0000-01-01T00:00:00Z'),
+      event(6, '1999-12-31T23:59:59Z'),
     ]);
 
     expect(response.results.map((result) => result.status)).toEqual([
@@ -140,6 +141,7 @@ describe('a device with a broken clock, against the real database', () => {
       'accepted',
       'accepted',
       'accepted',
+      'rejected',
       'rejected',
     ]);
     const { rows } = await fixture.postgres.adminPool.query<{
@@ -151,7 +153,6 @@ describe('a device with a broken clock, against the real database', () => {
       [device.id],
     );
     expect(rows.map((row) => Number(row.device_seq))).toEqual([1, 2, 3, 4]);
-    expect(rows[1]?.skew_seconds).toBe(-2_147_483_648);
     expect(rows[2]?.device_time.toISOString()).toBe('2099-01-01T00:00:00.000Z');
     expect(rows[3]?.device_time.toISOString()).toBe('9999-12-31T23:59:59.000Z');
   });

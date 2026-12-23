@@ -5,13 +5,15 @@ import {
   PROBLEM_CODES,
 } from '@pm/contracts';
 import type { Principal } from '@pm/policy';
-import { overrideCurvePpm } from '@pm/progress';
+import { plannedPpmByNode, type WorkCalendar } from '@pm/progress';
+import { type CalendarRules, civilDate, WorkingCalendar } from '../../platform/calendar/index.js';
 import type { Database } from '../../platform/database/database.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { DomainError } from '../../platform/errors/domain-error.js';
 import { RequestValidationError } from '../../platform/errors/request-validation.error.js';
 import type { Clock } from '../../platform/events/clock.js';
-import { decodeNodeCursor, encodeNodeCursor, isAfterCursor } from './progress-cursor.js';
+import type { CursorScope, CursorSigner } from '../../platform/http/cursor/signed-cursor.js';
+import { isAfterCursor, NODE_CURSOR } from './progress-cursor.js';
 import type { LeafValue, ProgressReadRepository } from './progress-read.repository.js';
 import { siteDate } from './progress-rules.js';
 import {
@@ -27,6 +29,7 @@ export interface ProgressReadDependencies {
   readonly database: Pick<Database, 'withScope'>;
   readonly repository: ProgressReadRepository;
   readonly clock: Clock;
+  readonly cursors: CursorSigner;
 }
 
 interface Loaded {
@@ -80,11 +83,20 @@ export class ProgressReadService {
     const date = siteDate(this.deps.clock.now());
     return this.inProject(principal, projectId, async (tx) => {
       const loaded = await this.load(tx, projectId, date, false);
-      return this.page(loaded, visibleLeaves(loaded, mayView), query);
+      const scope = {
+        tenantId: principal.tenantId,
+        filters: { projectId, parentId: query.parentId },
+      };
+      return this.page(loaded, visibleLeaves(loaded, mayView), query, scope);
     });
   }
 
-  private page(loaded: Loaded, visible: ReadonlySet<string>, query: ProgressNodesQuery) {
+  private page(
+    loaded: Loaded,
+    visible: ReadonlySet<string>,
+    query: ProgressNodesQuery,
+    scope: CursorScope,
+  ) {
     const { view, nodes, values, weightBp } = loaded;
     if (view === null) {
       if (query.parentId !== undefined) throw notFound();
@@ -94,7 +106,9 @@ export class ProgressReadService {
     const parentId = query.parentId ?? view.tree.rootId;
     if (query.parentId !== undefined && !shown(parentId)) throw notFound();
 
-    const after = query.cursor === undefined ? undefined : decodeNodeCursor(query.cursor);
+    const { cursors } = this.deps;
+    const after =
+      query.cursor === undefined ? undefined : cursors.decode(NODE_CURSOR, scope, query.cursor);
     const children = (view.tree.children.get(parentId) ?? [])
       .filter(shown)
       .flatMap((id) => nodes.get(id) ?? [])
@@ -115,7 +129,9 @@ export class ProgressReadService {
     });
     const last = children[query.limit - 1];
     const nextCursor =
-      children.length > query.limit && last !== undefined ? encodeNodeCursor(last) : null;
+      children.length > query.limit && last !== undefined
+        ? cursors.encode(NODE_CURSOR, scope, { sortOrder: last.sortOrder, code: last.code })
+        : null;
     return { data: items, page: { limit: query.limit, nextCursor } };
   }
 
@@ -146,9 +162,10 @@ export class ProgressReadService {
       claimedPpm.set(id, value.claimedPpm);
       if (value.certifiedPpm !== null) certifiedPpm.set(id, value.certifiedPpm);
     }
-    const plannedPpm = new Map<string, number>(
-      [...(baseline?.curves ?? [])].map(([id, points]) => [id, overrideCurvePpm(points, date)]),
-    );
+    const plannedPpm =
+      baseline === null
+        ? new Map<string, number>()
+        : plannedPpmByNode(baseline.plans, workCalendar(baseline.calendar), date);
     return {
       view:
         nodes.length === 0
@@ -169,6 +186,22 @@ export class ProgressReadService {
   ): Promise<T> {
     return this.deps.database.withScope({ tenantId: principal.tenantId, projectId }, work);
   }
+}
+
+/**
+ * The calendar a locked baseline is planned with: the copy stored when it was locked, never the
+ * tenant's calendar of today (RULINGS §29).
+ */
+function workCalendar(stored: CalendarRules | null): WorkCalendar {
+  if (stored === null) {
+    return {
+      isWorkingDay: () => {
+        throw new Error('A locked baseline with programme dates has no stored calendar.');
+      },
+    };
+  }
+  const calendar = new WorkingCalendar(stored);
+  return { isWorkingDay: (day) => calendar.isWorkingDay(civilDate(day)) };
 }
 
 /** The leaves of the tree the caller may see. */

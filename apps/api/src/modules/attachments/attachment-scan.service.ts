@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { type AppConfig, APP_CONFIG } from '../../config/index.js';
 import { ObjectStorage } from '../../platform/storage/index.js';
+import { CanonicalCopyOnClean } from './attachment.canonical-copy.js';
 import { underCompletionLease } from './attachment.completion-admission.js';
 import { failureFields } from './attachment.log-fields.js';
 import type { AttachmentRecord } from './attachment.model.js';
@@ -36,6 +37,7 @@ export class AttachmentScanService {
     @Inject(AttachmentRuntime) private readonly runtime: AttachmentRuntime,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     @Inject(AttachmentRepository) private readonly repository: AttachmentRepository,
+    @Inject(CanonicalCopyOnClean) private readonly copies: CanonicalCopyOnClean,
     @InjectPinoLogger(AttachmentScanService.name) private readonly logger: ScanLogger,
   ) {}
 
@@ -83,8 +85,10 @@ export class AttachmentScanService {
     }
 
     if (verdict.outcome === 'clean') {
+      const after = this.copies.for(current);
       const clean = await this.transitions.moveTo(current, 'clean', {
         scannedAt: this.runtime.now(),
+        ...(after === undefined ? {} : { after }),
       });
       this.logger.info(
         { attachmentId: clean.id, engine: this.scanner.engine },

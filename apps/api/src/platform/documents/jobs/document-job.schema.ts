@@ -46,6 +46,9 @@ export const grtDocumentJobs = pgTable(
     /** Marks a viewer may show that the copy does not, for the same reason. */
     omittedMarks: integer('omitted_marks'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    /** How often the copy was asked for: the version of the event that asks. */
+    requests: integer('requests').notNull().default(1),
+    requestedAt: timestamp('requested_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => {
     const scope = sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`;
@@ -64,6 +67,7 @@ export const grtDocumentJobs = pgTable(
         foreignColumns: [projects.tenantId, projects.id],
       }).onDelete('restrict'),
       uniqueIndex('grt_document_jobs_attachment_uq').on(table.attachmentId),
+      check('grt_document_jobs_requests_positive', sql`${table.requests} > 0`),
       check(
         'grt_document_jobs_status_valid',
         sql`${table.status} in ('queued', 'running', 'succeeded', 'failed')`,

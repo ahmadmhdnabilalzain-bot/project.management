@@ -1,0 +1,104 @@
+# Submittals (M02-4a, design 02 DC-3)
+
+Material approval (MAS) and shop drawing submittals, their revisions and their review steps, on the
+chain `02.submittal_review`. This page is the plan of the slice; code follows it test by test.
+
+## Tables (class GRT, written inside `withScope`)
+
+| Table                    | Record type and grant                                                             | Holds                                                                                                                                                                                                                     |
+| ------------------------ | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `submittals`             | `submittal`, declared                                                             | What every holder may see at any time: number (`ref`, null until first submit), kind (`mas`, `shop_drawing`), owner, handler                                                                                              |
+| `submittal_revisions`    | `submittal_revision`, declared, so a draft revision is readable by its owner only | Everything a draft can change: state, titles, specification section, country of origin (MAS), drawing reference (shop drawing), discipline, work package, location, subcontractor, engine instance and cycle, row version |
+| `submittal_review_steps` | child of the revision (P-GRT2 `grt_declare_child_table`), not built yet           | Per step: key, organisation, state, code letter, due date, decided time                                                                                                                                                   |
+
+A company reads a submittal as the latest revision it holds: state, fields and `ETag` are that
+revision's, so a newer draft does not show to anyone else. No money column and no price field. The
+`boq` kind and `pricing` arrive with their own slice.
+
+The database keeps a revision with its submittal and owner, allows one draft per submittal, and
+freezes a revision's content once it leaves draft. A recall returns it to draft and clears the
+engine instance, cycle and time, so the next submit starts a new engine cycle. That no decision
+exists yet is checked by the engine, not by the database. Starting a new revision (not built) sets
+its row version above the previous one, so an old `ETag` never matches it.
+
+## Routes (under `/v1/projects/{projectId}`)
+
+| Route                             | Permission         | Who holds it                            | Extra rule                                                            |
+| --------------------------------- | ------------------ | --------------------------------------- | --------------------------------------------------------------------- |
+| `POST /submittals`                | `submittal:create` | Main contractor roles                   | Draft, private to the creator's company                               |
+| `GET /submittals`                 | `submittal:view`   | Contractor, consultant and client roles | Only rows the company holds a grant on; keyset pages, 50, at most 200 |
+| `GET /submittals/{id}`            | `submittal:view`   | Same                                    | 404 when hidden                                                       |
+| `PATCH /submittals/{id}`          | `submittal:edit`   | Contractor roles                        | Draft revision only, `If-Match`                                       |
+| `POST /submittals/{id}/revisions` | `submittal:create` | Contractor roles                        | After A, B, C or D                                                    |
+| `POST /submittals/{id}:submit`    | `submittal:submit` | Contractor roles                        | `If-Match`, idempotency key, guards below                             |
+| `POST /submittals/{id}:recall`    | `submittal:submit` | The submitter                           | No decision recorded yet                                              |
+| `POST /submittals/{id}:withdraw`  | `submittal:close`  | Contractor roles                        | Draft or returned or rejected                                         |
+
+Review decisions use the engine's decision route (P-ENG2 2a); this slice adds no route for them.
+
+Built so far: create, edit, read, the register, naming and removing files, and submit of a first
+revision. Revisions beyond the first, recall and withdraw are not served yet.
+
+## States
+
+`draft` → `submitted` → `in_review` → `approved` | `approved_with_comments` | `returned` (C) |
+`rejected` (D). `in_review` → `withdrawn` by recall. `returned`, `rejected` and both approved states
+→ `draft` by a new revision. `draft`, `returned`, `rejected` → `withdrawn`.
+
+While any step of the chain is open the state stays `in_review` and nothing says work may proceed.
+C and D need a comment.
+
+## Submit guards, in order
+
+The submittal row and its revision are locked before the draft is read, so nothing an edit or a
+file change does meanwhile goes to review unseen. Then: the fields of the kind (`400
+VALIDATION_FAILED`, each one in `errors[]`; a shop drawing has exactly one primary file,
+`files.primary`), all files scanned clean and named, and a reviewer for
+every step (`SUBMITTAL_NO_REVIEWER`). In the same transaction: the number (first submit), the engine,
+the step rows and grants, audit.
+
+## Who reviews
+
+- **Contractor check:** the submitting company itself, so an enabling contractor checks its own work
+  and the main contractor sees nothing of it.
+- **Consultant review:** the lead consultant, until discipline scopes exist. The responsibility
+  matrix is keyed by trade and zone, so it does not route submittals.
+- **A person counts only if they could decide when signed in:** `eligible` builds each seat into a
+  principal by the session's rule and asks the policy, with the revision's discipline and location.
+  They need the right of at least one outcome of the step: `submittal:check` at the contractor,
+  `submittal:approve` (A, B) or `submittal:reject` (C, D) at the consultant. `submittal:review` alone
+  is for comments and makes nobody a reviewer.
+- **Never whoever had a hand in it:** people who prepared, edited, uploaded or sent the revision are
+  not offered a step of it.
+- **A step nobody can take is never opened:** if the consultant is suspended or loses its last
+  reviewer while the contractor checks, the check is refused with `SUBMITTAL_NO_REVIEWER`, naming
+  the company and the right, and stays open. It can be decided once a reviewer is back.
+- **Chain:** `ensureReviewChain` publishes the default `02.submittal_review` at the first submit of
+  a tenant that has none. Project set-up should call it once that exists.
+
+## Ports (each with a fake, so M02-2a and M02-3a can run beside this slice)
+
+| Port                                             | Real owner                 | In this slice              |
+| ------------------------------------------------ | -------------------------- | -------------------------- |
+| `SubmittalFiles`                                 | attachments slice 2 (#226) | fake                       |
+| `ResubmissionGate`                               | M02-5a (actions)           | nothing open               |
+| `ReviewStamp`                                    | M02-3a                     | not required               |
+| `DrawingApproval` (publish gate of the register) | M02-4a                     | approved (code A) only     |
+| `WorkflowEngine`                                 | platform workflow          | the real service on `main` |
+
+This slice gives the engine its `WorkflowModulePort` for record type `submittal` and the assignee
+resolver for this chain.
+
+A drawing revision names the shop drawing submittal it answers (`sourceSubmittalRevisionId`, set
+at creation, the company's own only). The register publishes a shop or as-built sheet once that
+revision is approved, its primary file is the sheet's file byte for byte, and its drawing
+reference is the sheet's register number. The reference is typed text, compared without regard to
+letter case and surrounding spaces; a different number answers `DRAWING_REFERENCE_MISMATCH` with
+both numbers, and the sheet then needs a submittal that names it. Code B opens the gate when M02-5a can show that its actions are closed.
+
+## Seed
+
+`seedDemoSubmittals` raises 11 of the 15 submittals of the seed file through the use cases above,
+and `submittal-demo.integration.test.ts` compares the two. Left out until their features exist:
+the method statement, the incomplete return, the developer's approval and the acknowledgement of
+code B. Every record is a first revision and was sent when the seed ran.

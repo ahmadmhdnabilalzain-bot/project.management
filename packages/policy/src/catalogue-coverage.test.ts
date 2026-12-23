@@ -29,6 +29,10 @@ const UNHELD_ON_PURPOSE: Readonly<Record<string, string>> = {
   // The company PRO role needs the case-grant condition A10, which the engine does not model yet
   // (P-CAT open question 3). Without A10 the role would read every staff document of its organisation.
   'pro_case:process': 'company PRO role waits for condition A10 (staff documents design 9.3)',
+  'tender_package:issue':
+    'Tender slice S-2 gives it to the subcontract tender runner together with the issue route.',
+  'tender_package:cancel':
+    'Tender slice S-2 gives it to the subcontract tender runner together with the cancel route.',
 };
 
 const known = new Set<string>(PERMISSIONS);

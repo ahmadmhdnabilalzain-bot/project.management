@@ -466,3 +466,113 @@ describe('the pinned file of a published revision', () => {
     await expect(file()).rejects.toMatchObject({ status: 404 });
   });
 });
+
+describe('issuing the published revision to a company that does not have it', () => {
+  type At = Awaited<ReturnType<typeof withRevision>>;
+
+  /** A published revision the client was not given: it was suspended at the publish. */
+  async function publishedWithoutTheClient() {
+    const at = await withRevision();
+    const shared = await share(at);
+    await setParticipant(IDS.client, 'status', 'suspended');
+    try {
+      await move(contractor, { ...at, revision: shared }, 'publish');
+    } finally {
+      await setParticipant(IDS.client, 'status', 'active');
+    }
+    return at;
+  }
+  const issue = (at: At, recipientOrgIds: string[], caller = contractor) =>
+    service.issue(caller, at.drawing.id, at.revision.id, recipientOrgIds);
+  const issues = async (revisionId: string) =>
+    (
+      await fixture.postgres.adminPool.query<{ after_hash: string }>(
+        `select after_hash from audit_event
+         where action = 'drawing_revision.issued' and record_id = $1`,
+        [revisionId],
+      )
+    ).rows.length;
+  const seenByClient = async (at: At) =>
+    (await service.get(as(IDS.client), at.drawing.id)).revisions;
+
+  it('gives it a copy, and says so once in the audit chain', async () => {
+    const at = await publishedWithoutTheClient();
+    expect(await seenByClient(at)).toEqual([]);
+
+    const issued = await issue(at, [IDS.client]);
+
+    expect(issued).toMatchObject({ id: at.revision.id, container: 'published' });
+    expect(await seenByClient(at)).toMatchObject([{ code: 'P01', container: 'published' }]);
+    expect(await issues(at.revision.id)).toBe(1);
+  });
+
+  it('passes over a company that already holds it, with nothing to record', async () => {
+    const at = await publishedWithoutTheClient();
+    await issue(at, [IDS.client]);
+
+    await expect(issue(at, [IDS.client, IDS.consultant])).resolves.toMatchObject({
+      id: at.revision.id,
+    });
+
+    expect(await issues(at.revision.id)).toBe(1);
+  });
+
+  it.each(['invited', 'suspended', 'removed'])(
+    'refuses a company whose participation is %s, and gives nobody anything',
+    async (status) => {
+      const at = await publishedWithoutTheClient();
+      await setParticipant(IDS.client, 'status', status);
+      try {
+        await expect(issue(at, [IDS.client])).rejects.toMatchObject({
+          code: 'REFERENCE_INVALID',
+          status: 422,
+        });
+      } finally {
+        await setParticipant(IDS.client, 'status', 'active');
+      }
+      expect(await seenByClient(at)).toEqual([]);
+    },
+  );
+
+  it('refuses the company itself and one outside the project', async () => {
+    const at = await publishedWithoutTheClient();
+
+    for (const orgId of [IDS.contractor, IDS.outsider]) {
+      await expect(issue(at, [IDS.client, orgId])).rejects.toMatchObject({
+        code: 'REFERENCE_INVALID',
+      });
+    }
+    expect(await seenByClient(at)).toEqual([]);
+  });
+
+  it('is only for the company that originated the drawing', async () => {
+    const at = await publishedWithoutTheClient();
+
+    await expect(issue(at, [IDS.client], consultant)).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('is only for the current published revision', async () => {
+    const wip = await withRevision();
+    await expect(issue(wip, [IDS.client])).rejects.toMatchObject({
+      code: 'REVISION_STATE_INVALID',
+      status: 422,
+    });
+    const at = await publishedWithoutTheClient();
+    const [published] = (await service.get(contractor, at.drawing.id)).revisions;
+    if (published === undefined) throw new Error('The drawing has no revision.');
+    await move(contractor, { ...at, revision: published }, 'withdraw', { reason: 'Wrong sheet' });
+
+    await expect(issue(at, [IDS.client])).rejects.toMatchObject({
+      code: 'REVISION_STATE_INVALID',
+    });
+  });
+
+  it('is refused once the file is no longer clean', async () => {
+    const at = await publishedWithoutTheClient();
+    await setFileStatus(fixture.postgres.adminPool, at.fileId, 'deleted');
+
+    await expect(issue(at, [IDS.client])).rejects.toMatchObject({
+      code: 'REVISION_FILE_NOT_READY',
+    });
+  });
+});

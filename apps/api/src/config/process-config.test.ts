@@ -31,11 +31,14 @@ const WORKER_ENV = {
   ...BASE,
   VALKEY_URL: 'redis://valkey:6379',
   DATABASE_URL: APP_URL,
+  WORKFLOW_TIMER_DATABASE_URL: 'postgres://pm_timer:timer-pass@db:5432/pm?sslmode=require',
   EVENTS_VERIFY_PUBLIC_KEYS: 'k1:cHVibGlj, k2:cHVibGlj',
   S3_REGION: 'me-central-1',
   S3_BUCKET: 'files',
   S3_ACCESS_KEY_ID: 'sweeper',
   S3_SECRET_ACCESS_KEY: 'sweeper-secret',
+  S3_DOCUMENT_ACCESS_KEY_ID: 'documents',
+  S3_DOCUMENT_SECRET_ACCESS_KEY: 'documents-secret',
 };
 
 const problems = (load: () => unknown): string[] => {

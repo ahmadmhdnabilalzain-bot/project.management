@@ -36,9 +36,17 @@ export const TYPES_WITHOUT_DIMENSIONS = {
     reason:
       'The register names every drawing to everyone on the project; a revision needs a grant.',
   },
+  form_template: {
+    permissions: ['form_template:view'],
+    reason: 'A form template is a company library document: it belongs to no trade and no area.',
+  },
   responsibility_row: {
     permissions: ['responsibility:view', 'responsibility:edit'],
     reason: 'The matrix is one table for the whole project, kept across every trade and area.',
+  },
+  tender: {
+    permissions: ['tender_package:view', 'tender_package:create', 'tender_package:edit'],
+    reason: 'A tender is read by the participants on it, not by a discipline or place.',
   },
   attendance_headcount: {
     permissions: ['attendance_headcount:view'],

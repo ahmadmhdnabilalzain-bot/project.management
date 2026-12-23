@@ -90,6 +90,12 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     reason:
       'ADR-0011 D7 and ADR-0005 Amendment 1: an identity is global (one person, many tenants), so the table has no tenant column. Only the NOLOGIN definer role pm_identity, which owns the function identity_for_subject, is granted any access; pm_app has none.',
   },
+  'public.identity.identity_create': {
+    roles: ['pm_identity'],
+    command: 'INSERT',
+    reason:
+      'ADR-0011 D7: an identity is global, so there is no tenant predicate. Only the NOLOGIN definer role pm_identity may insert, and only identity_for_invitation, which checks a live invitation first, does.',
+  },
   'public.grt_workflow_instance.grt_record_grant': {
     roles: ['pm_app'],
     command: 'ALL',
@@ -149,6 +155,12 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     command: 'ALL',
     reason:
       'Leader ruling R10: the NOLOGIN owner of the two work-item SECURITY DEFINER functions reaches only the transaction tenant and project; it cannot connect and holds no other privilege. Mutation-tested in workflow-work-item.integration.test.ts.',
+  },
+  'public.tender_party.definer_scope': {
+    roles: ['pm_tender_party'],
+    command: 'ALL',
+    reason:
+      'RULINGS §3, tender design 4.2: the NOLOGIN owner of the tender membership functions reaches only the transaction tenant and project. Mutation-tested in tendering.integration.test.ts.',
   },
   'public.contract.definer_scope': {
     roles: ['pm_contract_definer'],
@@ -281,6 +293,36 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     command: 'SELECT',
     reason:
       'RULINGS §3: the NOLOGIN owner of notification_muted_recipients reads only the transaction tenant; it cannot connect and holds SELECT on five columns. Mutation-tested in notifications-rls.integration.test.ts.',
+  },
+  'public.attendance_event.attendance_definer_insert': {
+    roles: ['pm_grant_definer'],
+    command: 'INSERT',
+    reason:
+      'RULINGS §3: record_attendance_event is the only writer of events; inside the transaction tenant and project only.',
+  },
+  'public.attendance_ingest.attendance_definer_read': {
+    roles: ['pm_grant_definer'],
+    command: 'SELECT',
+    reason:
+      'RULINGS §3: record_attendance_event reads the inbox row it turns into an event, in the transaction project only.',
+  },
+  'public.attendance_devices.attendance_definer_read': {
+    roles: ['pm_grant_definer'],
+    command: 'SELECT',
+    reason:
+      'RULINGS §3: record_attendance_event reads the owner and mode of the device, in the transaction project only.',
+  },
+  'public.worker.attendance_definer_read': {
+    roles: ['pm_grant_definer'],
+    command: 'SELECT',
+    reason:
+      'RULINGS §3: record_attendance_event reads who holds a worker of the transaction tenant; three columns, none of them a name.',
+  },
+  'public.project_person.attendance_definer_read': {
+    roles: ['pm_grant_definer'],
+    command: 'SELECT',
+    reason:
+      'RULINGS §3: record_attendance_event reads the assignments of the transaction project, to resolve a reference.',
   },
   'public.project_person.roster_definer_read': {
     roles: ['pm_roster_definer'],

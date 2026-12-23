@@ -99,7 +99,7 @@ describe('the queue of due timers', () => {
 
     const { rows } = await postgres.timerPool.query<{ 'QUERY PLAN': string }>(
       `explain ${DUE_TIMERS_SQL}`,
-      [100],
+      [100, ['ncr']],
     );
     const plan = rows.map((row) => row['QUERY PLAN']).join('\n');
     if (process.env['SHOW_PLAN'] !== undefined) {
