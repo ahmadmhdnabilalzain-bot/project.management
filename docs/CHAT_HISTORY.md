@@ -533,6 +533,19 @@ half an hour after the first.
 - Given out: the last two fixes of the audit (integrity rules of the workflow tables, notices of
   meetings) and the import of work packages and locations.
 
+**08:30 to 09:00, the leader** (a status message to the owner at 08:34, no answer needed)
+
+- The owner was told: the audit is finished and every fix is built or with a worker; what the
+  reviews caught; that a Dubai government client needs a host certified by DESC, that Abu Dhabi and
+  the federal side must be asked in writing, and that RTA wants a trade licence of three years.
+- Approved: the regulation data and research (#378, #380, #381) and eight updates of outside
+  components. They wait on the machine of the leader for the next bundle.
+- Back to their workers: the virus scanner (#369), the hand-over of records (#348), the signing
+  screen (#386), companies and people (#385), the audit verification (#389).
+- Ruling: the client's administrator appoints companies and seats their administrators; every
+  company seats its own people, so that the client cannot reach the contractor's money (#390).
+- A test of main failed at random. The test was wrong, not the app; repaired in the next bundle.
+
 ## Arabic wording that needs a native reader
 
 - "Superseded": the drafts say ملغاة and "ملغى بإصدار أحدث"; the proposal is مُستبدلة.
