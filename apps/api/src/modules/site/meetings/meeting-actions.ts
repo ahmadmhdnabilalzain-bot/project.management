@@ -5,10 +5,8 @@ export interface MeetingPosition {
   readonly status: MeetingStatus;
   readonly seriesActive: boolean;
   readonly hasAgenda: boolean;
-  /** The caller's company chairs the meeting. */
-  readonly isChair: boolean;
-  /** The caller's company holds the originator grant on the series. */
-  readonly originatesSeries: boolean;
+  /** The caller's company holds the originator grant on the series: it chairs, or was handed it. */
+  readonly runsSeries: boolean;
   /** The company may write and the person holds `meeting:edit`. */
   readonly mayEdit: boolean;
 }
@@ -27,9 +25,10 @@ const FROM: Readonly<Record<Exclude<MeetingAction, 'endSeries'>, readonly Meetin
 /** The actions to offer. Each command checks again: this only decides what is shown. */
 export function meetingActions(position: MeetingPosition): MeetingAction[] {
   if (!position.mayEdit) return [];
+  if (!position.runsSeries) return [];
   return MEETING_ACTIONS.filter((action) => {
-    if (action === 'endSeries') return position.originatesSeries && position.seriesActive;
+    if (action === 'endSeries') return position.seriesActive;
     if (action === 'issueAgenda' && !position.hasAgenda) return false;
-    return position.isChair && FROM[action].includes(position.status);
+    return FROM[action].includes(position.status);
   });
 }

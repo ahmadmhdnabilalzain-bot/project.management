@@ -56,10 +56,8 @@ export class MeetingScreenService {
         tx,
         items.map((meeting) => meeting.seriesId),
       );
-      const companies = await this.screens.companyNames(
-        tx,
-        items.map((meeting) => meeting.ownerOrgId),
-      );
+      const runnerOf = await this.runnerOf(tx, items);
+      const companies = await this.screens.companyNames(tx, items.map(runnerOf));
       const isDayOff = await this.daysOff(tx);
       const { active } = await assertTakesPart(tx, projectId, principal.orgId);
       return {
@@ -67,7 +65,7 @@ export class MeetingScreenService {
           ...toMeeting(meeting),
           titleEn: titles.get(meeting.seriesId)?.titleEn ?? null,
           titleAr: titles.get(meeting.seriesId)?.titleAr ?? null,
-          chairName: nameIn(companies, meeting.ownerOrgId),
+          chairName: nameIn(companies, runnerOf(meeting)),
           nonWorkingDay: isDayOff(meeting),
         })),
         nextCursor,
@@ -113,8 +111,9 @@ export class MeetingScreenService {
 
   private async namesOf(tx: TenantTransaction, principal: Principal, detail: MeetingDetail) {
     const { meeting, attendees } = detail;
+    const runner = (await this.runnerOf(tx, [meeting]))(meeting);
     const companies = await this.screens.companyNames(tx, [
-      meeting.ownerOrgId,
+      runner,
       ...attendees.map((attendee) => attendee.organisationId),
     ]);
     // Names of people stay inside their own company (RULINGS section 14).
@@ -123,7 +122,7 @@ export class MeetingScreenService {
     );
     const people = await this.screens.names(tx, principal.orgId, own);
     return {
-      chairName: nameIn(companies, meeting.ownerOrgId),
+      chairName: nameIn(companies, runner),
       attendees: toDetail(detail).attendees.map((attendee) => {
         const isOwn = attendee.organisationId === principal.orgId;
         return {
@@ -144,10 +143,17 @@ export class MeetingScreenService {
       status: meeting.status as MeetingStatus,
       seriesActive: series.status === 'active',
       hasAgenda: agenda.length > 0,
-      isChair: meeting.ownerOrgId === orgId,
-      originatesSeries: await this.records.originates(tx, meeting.seriesId, orgId),
+      runsSeries: await this.records.originates(tx, meeting.seriesId, orgId),
       mayEdit: active && may(principal, meeting.projectId, 'meeting:edit'),
     });
+  }
+
+  private async runnerOf(tx: TenantTransaction, meetings: readonly MeetingRow[]) {
+    const runners = await this.screens.runners(
+      tx,
+      meetings.map((meeting) => meeting.seriesId),
+    );
+    return (meeting: MeetingRow): string => runners.get(meeting.seriesId) ?? meeting.ownerOrgId;
   }
 
   /** Whether a meeting's date is a weekend or holiday of the tenant's calendar. */

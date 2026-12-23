@@ -182,6 +182,28 @@ describe('GET meetings/{meetingId}', () => {
     expect(JSON.stringify(theirs)).not.toContain('Chair Person');
   });
 
+  it('names_and_serves_the_company_that_holds_the_originator_grant', async () => {
+    const id = await create('RUN');
+    const { seriesId } = await page(chairBrowser, id);
+    // As a hand-over leaves it: the records are run by another company than the one that made them.
+    await run(
+      `update record_party_grant set grant_role = case when org_id = $1 then 'originator' else 'copy' end
+        where record_id in ($2, $3)`,
+      [invited.organisationId, id, seriesId],
+    );
+
+    const theirs = await page(invitedBrowser, id);
+    const before = await page(chairBrowser, id);
+    const list = await invitedBrowser.request('GET', `${BASE}/meetings?limit=200`);
+
+    expect(theirs.chairName.nameEn).toBe('Invited Contracting');
+    expect(theirs.actions).toContain('reschedule');
+    expect(before.actions).toEqual([]);
+    expect(
+      meetingListSchema.parse(list.json()).items.find((item) => item.id === id)?.chairName.nameEn,
+    ).toBe('Invited Contracting');
+  });
+
   it('marks_a_weekend_as_a_day_off', async () => {
     const saturday = new Date(`${day(21)}T00:00:00Z`);
     saturday.setUTCDate(saturday.getUTCDate() + ((6 - saturday.getUTCDay() + 7) % 7));

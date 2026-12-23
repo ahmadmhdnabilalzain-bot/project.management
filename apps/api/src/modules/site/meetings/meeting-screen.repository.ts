@@ -5,6 +5,7 @@ import {
   organisations,
   participants,
   projectMembers,
+  recordPartyGrant,
   users,
 } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
@@ -47,6 +48,27 @@ export class MeetingScreenRepository {
       .from(organisations)
       .where(inArray(organisations.id, [...new Set(organisationIds)]));
     return new Map(rows.map(({ id, ...name }) => [id, name]));
+  }
+
+  /**
+   * The company that runs each series: the holder of the originator grant, which after a
+   * hand-over is not the company that made it (RULINGS section 21).
+   */
+  async runners(
+    tx: TenantTransaction,
+    seriesIds: readonly string[],
+  ): Promise<ReadonlyMap<string, string>> {
+    const rows = await tx
+      .select({ seriesId: recordPartyGrant.recordId, orgId: recordPartyGrant.orgId })
+      .from(recordPartyGrant)
+      .where(
+        and(
+          eq(recordPartyGrant.recordType, 'meeting_series'),
+          eq(recordPartyGrant.grantRole, 'originator'),
+          inArray(recordPartyGrant.recordId, [...new Set(seriesIds)]),
+        ),
+      );
+    return new Map(rows.map((row) => [row.seriesId, row.orgId]));
   }
 
   async seriesTitles(
