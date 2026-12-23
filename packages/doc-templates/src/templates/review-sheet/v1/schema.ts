@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { calendarDate, line, paragraph, token } from '../../../core/fields.js';
 import { wholePng } from '../../../core/png.js';
+import { signedDecision } from '../../../core/signed.js';
 import { projectReviewCodes, REVIEW_CODES } from '../../../core/review-codes.js';
 
 export const SUBMITTAL_KINDS = [
@@ -73,6 +74,8 @@ export const reviewSheetSchema = z
       ]),
     }),
     comments: z.array(comment).max(MAX_COMMENTS),
+    /** Present only when the decision was signed; the signature place then records it. */
+    signature: signedDecision.optional(),
     /** The reviewing organisation's review stamp: its name in the document's language. */
     stamp: z.strictObject({ name: line(160), image: wholePng.optional() }),
     reviewCodes: projectReviewCodes.optional(),
