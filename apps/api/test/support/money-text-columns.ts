@@ -92,6 +92,14 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'contract.contract_form': { notFreeText: 'one of a fixed set (contract_form_valid)' },
   'contract.pricing_basis': { notFreeText: 'one of a fixed set (contract_pricing_basis_valid)' },
   // P-CON-1 ships no route or writer of these two; the service that adds one (P-CON-2) runs the guard.
+  'payment_claim.stage': { notFreeText: 'CHECK list' },
+  'payment_claim_notice.reminder': { notFreeText: 'CHECK list' },
+  'payment_claim_step.kind': { notFreeText: 'CHECK list' },
+  'payment_claim_step.note': {
+    guardedBy: 'PaymentClaimService.act and changeDue: MoneyGuard.checkAll',
+  },
+  'payment_claim_step.stage_from': { notFreeText: 'a stage the service writes' },
+  'payment_claim_step.stage_to': { notFreeText: 'a stage the service writes' },
   'contract.reference': {
     guardedBy: 'createContractSchema and updateContractSchema (@pm/contracts)',
   },

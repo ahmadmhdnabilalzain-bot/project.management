@@ -76,6 +76,20 @@ const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
     'TenderService.assertMayCreate: tender_package:create and an active main contractor.',
   'TenderController.change':
     'TenderService.change: 404 unless on the tender, then tender_package:edit.',
+  'PaymentClaimController.list':
+    'PaymentClaimService.list: ipc:view; row security gives only claims the company holds.',
+  'PaymentClaimController.create':
+    'PaymentClaimService.create: ipc:create, and the contractor of that main contract.',
+  'PaymentClaimController.get':
+    'PaymentClaimService.get: ipc:view; 404 unless the company holds the claim.',
+  'PaymentClaimController.act':
+    'PaymentClaimService.act: the permission of the step and the place on the contract.',
+  'PaymentClaimController.changeDue':
+    'PaymentClaimService.changeDue: ipc:submit, and the contractor that raised the claim.',
+  'PaymentClaimController.amount':
+    'PaymentClaimAmountService.mayOpen: ipc:view_amount, and the company that raised the claim.',
+  'PaymentClaimController.setAmount':
+    'PaymentClaimAmountService.write: ipc:edit, and the company that raised the claim.',
   'ContractController.list':
     'contractRequest: any participant of the project reads headers, which hold no amount.',
   'ContractController.get':
