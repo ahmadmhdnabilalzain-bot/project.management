@@ -37,6 +37,12 @@ describe('the authority pages', () => {
     30_000,
   );
 
+  it('leads_from_a_failed_visit_to_the_report_it_raised', async () => {
+    await renderApp({ path: `${base}/inspections/ins-007`, projects: developer });
+
+    expect(await screen.findByRole('link', { name: /NCR-LH-0001/ })).toBeInTheDocument();
+  });
+
   it('reads_in_arabic', async () => {
     await renderApp({ path: `${base}/register/apv-020`, language: 'ar', projects: developer });
 

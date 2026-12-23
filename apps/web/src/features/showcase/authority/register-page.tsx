@@ -58,18 +58,14 @@ export function RegisterPage({ recordId }: PageProps) {
             key: 'title',
             header: t('approval'),
             cell: (each) => (
-              <RecordLink to={`authority/register/${each.id}`}>{title(each)}</RecordLink>
+              <span className="inline-block min-w-36 lg:min-w-44">
+                <RecordLink to={`authority/register/${each.id}`} isWrapping>
+                  {title(each)}
+                </RecordLink>
+              </span>
             ),
             sortBy: title,
           },
-          {
-            key: 'reference',
-            header: t('reference'),
-            cell: (each) => <bdi>{each.reference ?? '—'}</bdi>,
-            sortBy: (each) => each.reference ?? '',
-          },
-          { key: 'authority', header: t('authority'), cell: (each) => authority(each.authority) },
-          { key: 'by', header: t('obtainedBy'), cell: (each) => company(each.obtained_by) },
           {
             key: 'status',
             header: t('status'),
@@ -85,6 +81,14 @@ export function RegisterPage({ recordId }: PageProps) {
             cell: (each) => day(each.valid_until_date),
             sortBy: (each) => each.valid_until_day ?? Number.MAX_SAFE_INTEGER,
           },
+          {
+            key: 'reference',
+            header: t('reference'),
+            cell: (each) => <bdi>{each.reference ?? '—'}</bdi>,
+            sortBy: (each) => each.reference ?? '',
+          },
+          { key: 'authority', header: t('authority'), cell: (each) => authority(each.authority) },
+          { key: 'by', header: t('obtainedBy'), cell: (each) => company(each.obtained_by) },
         ]}
       />
     </div>

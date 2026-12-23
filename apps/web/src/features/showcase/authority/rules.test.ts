@@ -141,6 +141,12 @@ describe('the facts of the tower', () => {
     expect(day('apv-032')).toBeGreaterThanOrEqual(piling);
   });
 
+  it('needs_the_first_fix_no_earlier_than_its_second_visit', () => {
+    expect(byId('apv-035').needed_day).toBeGreaterThanOrEqual(
+      (visit('ins-013')?.scheduled_day ?? 0) + 3,
+    );
+  });
+
   it('asks_for_everything_before_completion', () => {
     expect(byId(COMPLETION).needs).toEqual(expect.arrayContaining(['apv-020', 'apv-039']));
     expect(byId('apv-041').needs).toContain('apv-042');
@@ -159,7 +165,8 @@ describe('the facts of the tower', () => {
           .filter((each) => each.reference?.includes(series))
           .map((each) => ({
             number: each.reference ?? '',
-            day: each.status === 'obtained' ? each.needed_day : (each.submitted_day ?? 0),
+            // The date a reader sees beside the number: when it was given, else when it was sent.
+            day: (each.status === 'obtained' ? each.decided_day : each.submitted_day) ?? 0,
           })),
       );
     }
@@ -195,10 +202,10 @@ describe('what follows from them', () => {
 
     expect(urgent.map((each) => each.id)).toEqual([
       'apv-026',
-      'apv-035',
       'apv-023',
       'apv-031',
       'apv-025',
+      'apv-035',
       'apv-024',
     ]);
     // The head of the list is a permit that truly runs out.

@@ -245,8 +245,8 @@ inspections:
       - 'cover'
     follow_up:
       kind: 'ncr'
-      en: 'NCR raised; pour held until re-inspection.'
-      ar: 'صدر تقرير عدم مطابقة وأُوقف الصب حتى إعادة الفحص.'
+      en: 'NCR-LH-0001 raised; pour held until re-inspection.'
+      ar: 'صدر تقرير عدم المطابقة NCR-LH-0001 وأُوقف الصب حتى إعادة الفحص.'
     certificate: null
   - id: 'ins-008'
     approval: null
