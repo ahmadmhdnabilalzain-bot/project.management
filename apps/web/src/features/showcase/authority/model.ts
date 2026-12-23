@@ -123,9 +123,31 @@ function onWorkingDay<T extends { scheduled_day: number; scheduled_date: string 
 }
 export type Inspection = z.infer<typeof inspection>;
 
+/** Nothing was sent or answered on a day off: it falls back to the working day before. */
+function pastWorkingDay<T extends { day: number | null; date: string | undefined }>(event: T): T {
+  let { day, date } = event;
+  while (day !== null && date !== undefined && isDayOff(date)) {
+    day -= 1;
+    date = dayFrom(date, -1);
+  }
+  return { ...event, day, date };
+}
+
+function onPastWorkingDays(record: Approval): Approval {
+  const sent = pastWorkingDay({ day: record.submitted_day, date: record.submitted_date });
+  const answered = pastWorkingDay({ day: record.decided_day, date: record.decided_date });
+  return {
+    ...record,
+    submitted_day: sent.day,
+    submitted_date: sent.date,
+    decided_day: answered.day,
+    decided_date: answered.date,
+  };
+}
+
 const approvalsFile = z.object({
   authorities: z.array(z.object({ id: z.string(), name: z.string(), name_ar: z.string() })),
-  approvals: z.array(approval),
+  approvals: z.array(approval.transform(onPastWorkingDays)),
 });
 const inspectionsFile = z.object({ inspections: z.array(inspection.transform(onWorkingDay)) });
 

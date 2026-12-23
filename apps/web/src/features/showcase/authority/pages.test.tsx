@@ -1,5 +1,5 @@
 /** Each authority page in the real app, in both languages. */
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { physicalDirectionClasses, seriousViolations } from '../../../test/axe';
 import { TEST_PROJECT } from '../../../test/fake-api';
@@ -27,6 +27,10 @@ describe('the authority pages', () => {
         await screen.findByRole('heading', { level: 1, name: heading }, { timeout: 10_000 }),
       ).toBeInTheDocument();
       expect(screen.getByText('Preview')).toBeInTheDocument();
+      // The tab's name is set just after the heading is drawn; axe reads both.
+      await waitFor(() => {
+        expect(document.title).toContain(heading);
+      });
       expect(await seriousViolations()).toEqual([]);
       expect(physicalDirectionClasses(document.body)).toEqual([]);
     },

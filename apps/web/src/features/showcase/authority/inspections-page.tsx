@@ -17,7 +17,8 @@ export function InspectionsPage({ recordId }: PageProps) {
   const data = useAuthority();
   const record = data.inspections.find((each) => each.id === recordId);
   if (record) return <Detail record={record} />;
-  const { inspections, title, day, authority } = data;
+  const { title, day, authority } = data;
+  const inspections = [...data.inspections].sort((a, b) => a.scheduled_day - b.scheduled_day);
   return (
     <div className="flex flex-col gap-5">
       <ShowcaseHeader title={t('inspections')} />
@@ -168,6 +169,7 @@ function Detail({ record }: { readonly record: Inspection }) {
         </Section>
       )}
       <LinkedRecords refId={`authority/inspections/${record.id}`} />
+      <p className="text-sm text-text-muted">{t('notConfirmed')}</p>
     </div>
   );
 }

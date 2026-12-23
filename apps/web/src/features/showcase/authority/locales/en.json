@@ -37,7 +37,7 @@
   "drawings": "Drawing set",
   "source": "Where the rule comes from",
   "sourceHint": "Taken from the product’s rule data, which a professional has not yet reviewed. No authority has confirmed this record.",
-  "noSource": "Project practice; the rule data names no instrument for it.",
+  "noSource": "Project practice.",
   "date": "Date",
   "resultLabel": "Result",
   "certificate": "Certificate",
@@ -121,5 +121,9 @@
   "needsAction": "Needs action now",
   "dueDate": "Date",
   "endsOn": "Ends {{date}}",
-  "neededOn": "Needed {{date}}"
+  "neededOn": "Needed {{date}}",
+  "notConfirmed": "No authority has confirmed this record.",
+  "listSeparator": "; ",
+  "missing_one": "{{total}} approval is still missing: {{names}}.",
+  "missing_other": "{{total}} approvals are still missing: {{names}}."
 }

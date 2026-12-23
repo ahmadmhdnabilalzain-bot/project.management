@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
+import { cx } from '../../../components/ui/class-names';
 import { useProjectId } from '../../../shell/use-project-id';
 
 export const showcaseHref = (projectId: string, ref: string): string =>
@@ -9,13 +10,19 @@ export const showcaseHref = (projectId: string, ref: string): string =>
 export function RecordLink({
   to,
   children,
+  isWrapping = false,
 }: {
   readonly to: string;
   readonly children: ReactNode;
+  /** For a calendar day or a narrow column, where a long name takes a second line. */
+  readonly isWrapping?: boolean;
 }) {
   const projectId = useProjectId() ?? '';
   return (
-    <Link to={showcaseHref(projectId, to)} className="whitespace-nowrap text-accent-text underline">
+    <Link
+      to={showcaseHref(projectId, to)}
+      className={cx('text-accent-text underline', !isWrapping && 'whitespace-nowrap')}
+    >
       {children}
     </Link>
   );

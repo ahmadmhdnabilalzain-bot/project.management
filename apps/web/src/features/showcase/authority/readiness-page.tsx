@@ -34,6 +34,15 @@ export function ReadinessPage() {
           { label: t('late'), value: format.number(open.filter(isLate).length) },
         ]}
       />
+      {open.length > 0 && (
+        <p>
+          {t('missing', {
+            count: open.length,
+            total: format.number(open.length),
+            names: open.map(title).join(t('listSeparator')),
+          })}
+        </p>
+      )}
       <DataTable
         caption={t('readiness')}
         isCaptionHidden
