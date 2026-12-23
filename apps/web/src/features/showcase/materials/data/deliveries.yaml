@@ -6,8 +6,8 @@ deliveries:
     delivery_note_no: '999-DN-4401'
     supplier_company: 'sup-coral-boards'
     buyer_company: 'gc-ironbark'
-    due_day: -30
-    received_day: -30
+    due_day: -5
+    received_day: -5
     unit: 'm2'
     ordered_qty: 900
     delivered_qty: 900
@@ -16,6 +16,7 @@ deliveries:
     inspection_no: 'MIR-LH-0201'
     inspected_by: 'u-salma'
     remark: null
+    remark_ar: null
     storage_place: 'Basement B1 store'
     unit_price_aed: 68
   - id: 'mdl-002'
@@ -23,8 +24,8 @@ deliveries:
     delivery_note_no: '999-DN-4402'
     supplier_company: 'sup-coral-boards'
     buyer_company: 'gc-ironbark'
-    due_day: -8
-    received_day: -8
+    due_day: -2
+    received_day: -2
     unit: 'm2'
     ordered_qty: 900
     delivered_qty: 880
@@ -33,6 +34,7 @@ deliveries:
     inspection_no: 'MIR-LH-0202'
     inspected_by: 'u-salma'
     remark: 'Twenty square metres with chipped edges returned.'
+    remark_ar: 'أُعيد 20 مترًا مربعًا بحواف مكسورة.'
     storage_place: 'Basement B1 store'
     unit_price_aed: 68
   - id: 'mdl-003'
@@ -50,42 +52,9 @@ deliveries:
     inspection_no: null
     inspected_by: null
     remark: null
+    remark_ar: null
     storage_place: null
     unit_price_aed: 68
-  - id: 'mdl-004'
-    material: 'mat-002'
-    delivery_note_no: '999-DN-4404'
-    supplier_company: 'sup-coral-boards'
-    buyer_company: 'gc-ironbark'
-    due_day: -19
-    received_day: -19
-    unit: 'm2'
-    ordered_qty: 450
-    delivered_qty: 450
-    refused_qty: 0
-    inspection: 'accepted'
-    inspection_no: 'MIR-LH-0204'
-    inspected_by: 'u-salma'
-    remark: null
-    storage_place: 'Basement B1 store'
-    unit_price_aed: 72
-  - id: 'mdl-005'
-    material: 'mat-002'
-    delivery_note_no: null
-    supplier_company: 'sup-coral-boards'
-    buyer_company: 'gc-ironbark'
-    due_day: 12
-    received_day: null
-    unit: 'm2'
-    ordered_qty: 450
-    delivered_qty: null
-    refused_qty: 0
-    inspection: null
-    inspection_no: null
-    inspected_by: null
-    remark: null
-    storage_place: null
-    unit_price_aed: 72
   - id: 'mdl-006'
     material: 'mat-004'
     delivery_note_no: '999-DN-4406'
@@ -101,6 +70,7 @@ deliveries:
     inspection_no: 'MIR-LH-0206'
     inspected_by: 'u-salma'
     remark: null
+    remark_ar: null
     storage_place: 'Basement B1 store'
     unit_price_aed: 410
   - id: 'mdl-007'
@@ -118,212 +88,9 @@ deliveries:
     inspection_no: null
     inspected_by: null
     remark: null
+    remark_ar: null
     storage_place: 'Basement B1 store'
     unit_price_aed: 410
-  - id: 'mdl-008'
-    material: 'mat-006'
-    delivery_note_no: '999-DN-4408'
-    supplier_company: 'sup-coral-boards'
-    buyer_company: 'gc-ironbark'
-    due_day: -12
-    received_day: -12
-    unit: 'm2'
-    ordered_qty: 600
-    delivered_qty: 600
-    refused_qty: 56
-    inspection: 'refused_partial'
-    inspection_no: 'MIR-LH-0208'
-    inspected_by: 'u-salma'
-    remark: 'One batch of a darker shade refused.'
-    storage_place: 'Basement B1 store'
-    unit_price_aed: 145
-  - id: 'mdl-009'
-    material: 'mat-006'
-    delivery_note_no: null
-    supplier_company: 'sup-coral-boards'
-    buyer_company: 'gc-ironbark'
-    due_day: 5
-    received_day: null
-    unit: 'm2'
-    ordered_qty: 600
-    delivered_qty: null
-    refused_qty: 0
-    inspection: null
-    inspection_no: null
-    inspected_by: null
-    remark: null
-    storage_place: null
-    unit_price_aed: 145
-  - id: 'mdl-010'
-    material: 'mat-008'
-    delivery_note_no: null
-    supplier_company: 'sup-oakhurst-doors'
-    buyer_company: 'gc-ironbark'
-    due_day: 6
-    received_day: null
-    unit: 'm2'
-    ordered_qty: 260
-    delivered_qty: null
-    refused_qty: 0
-    inspection: null
-    inspection_no: null
-    inspected_by: null
-    remark: null
-    storage_place: null
-    unit_price_aed: 230
-  - id: 'mdl-011'
-    material: 'mat-010'
-    delivery_note_no: '999-DN-4411'
-    supplier_company: 'sup-coral-boards'
-    buyer_company: 'gc-ironbark'
-    due_day: -9
-    received_day: -9
-    unit: 'm2'
-    ordered_qty: 180
-    delivered_qty: 180
-    refused_qty: 0
-    inspection: 'accepted'
-    inspection_no: 'MIR-LH-0211'
-    inspected_by: 'u-salma'
-    remark: null
-    storage_place: 'Basement B1 store'
-    unit_price_aed: 95
-  - id: 'mdl-012'
-    material: 'mat-012'
-    delivery_note_no: '999-DN-4412'
-    supplier_company: 'sup-coral-boards'
-    buyer_company: 'gc-ironbark'
-    due_day: -6
-    received_day: -6
-    unit: 'l'
-    ordered_qty: 1400
-    delivered_qty: 1400
-    refused_qty: 0
-    inspection: 'accepted'
-    inspection_no: 'MIR-LH-0212'
-    inspected_by: 'u-salma'
-    remark: null
-    storage_place: 'Basement B1 store'
-    unit_price_aed: 38
-  - id: 'mdl-013'
-    material: 'mat-012'
-    delivery_note_no: null
-    supplier_company: 'sup-coral-boards'
-    buyer_company: 'gc-ironbark'
-    due_day: 18
-    received_day: null
-    unit: 'l'
-    ordered_qty: 900
-    delivered_qty: null
-    refused_qty: 0
-    inspection: null
-    inspection_no: null
-    inspected_by: null
-    remark: null
-    storage_place: null
-    unit_price_aed: 38
-  - id: 'mdl-014'
-    material: 'mat-014'
-    delivery_note_no: null
-    supplier_company: 'sup-coral-boards'
-    buyer_company: 'gc-ironbark'
-    due_day: 3
-    received_day: null
-    unit: 'm'
-    ordered_qty: 140
-    delivered_qty: null
-    refused_qty: 0
-    inspection: null
-    inspection_no: null
-    inspected_by: null
-    remark: null
-    storage_place: null
-    unit_price_aed: 620
-  - id: 'mdl-015'
-    material: 'mat-015'
-    delivery_note_no: '999-DN-4415'
-    supplier_company: 'sup-sandridge-steel'
-    buyer_company: 'gc-ironbark'
-    due_day: -4
-    received_day: -4
-    unit: 'm2'
-    ordered_qty: 800
-    delivered_qty: 800
-    refused_qty: 0
-    inspection: 'accepted'
-    inspection_no: 'MIR-LH-0215'
-    inspected_by: 'u-salma'
-    remark: null
-    storage_place: 'Basement B1 store'
-    unit_price_aed: 58
-  - id: 'mdl-016'
-    material: 'mat-015'
-    delivery_note_no: '999-DN-4416'
-    supplier_company: 'sup-sandridge-steel'
-    buyer_company: 'gc-ironbark'
-    due_day: -20
-    received_day: -20
-    unit: 'm2'
-    ordered_qty: 800
-    delivered_qty: 800
-    refused_qty: 0
-    inspection: 'accepted'
-    inspection_no: 'MIR-LH-0216'
-    inspected_by: 'u-salma'
-    remark: null
-    storage_place: 'Basement B1 store'
-    unit_price_aed: 58
-  - id: 'mdl-017'
-    material: 'mat-017'
-    delivery_note_no: '999-DN-4417'
-    supplier_company: 'sup-coral-boards'
-    buyer_company: 'gc-ironbark'
-    due_day: -33
-    received_day: -33
-    unit: 'bag'
-    ordered_qty: 2400
-    delivered_qty: 2400
-    refused_qty: 0
-    inspection: 'accepted'
-    inspection_no: 'MIR-LH-0217'
-    inspected_by: 'u-salma'
-    remark: null
-    storage_place: 'Level 2 store'
-    unit_price_aed: 19
-  - id: 'mdl-018'
-    material: 'mat-017'
-    delivery_note_no: '999-DN-4418'
-    supplier_company: 'sup-coral-boards'
-    buyer_company: 'gc-ironbark'
-    due_day: -5
-    received_day: -5
-    unit: 'bag'
-    ordered_qty: 1800
-    delivered_qty: 1800
-    refused_qty: 0
-    inspection: 'accepted'
-    inspection_no: 'MIR-LH-0218'
-    inspected_by: 'u-salma'
-    remark: null
-    storage_place: 'Level 2 store'
-    unit_price_aed: 19
-  - id: 'mdl-019'
-    material: 'mat-017'
-    delivery_note_no: null
-    supplier_company: 'sup-coral-boards'
-    buyer_company: 'gc-ironbark'
-    due_day: 10
-    received_day: null
-    unit: 'bag'
-    ordered_qty: 2400
-    delivered_qty: null
-    refused_qty: 0
-    inspection: null
-    inspection_no: null
-    inspected_by: null
-    remark: null
-    storage_place: null
-    unit_price_aed: 19
   - id: 'mdl-020'
     material: 'mat-022'
     delivery_note_no: '999-DN-4420'
@@ -339,6 +106,7 @@ deliveries:
     inspection_no: 'MIR-LH-0220'
     inspected_by: 'u-salma'
     remark: 'Four pallets cracked in transit.'
+    remark_ar: 'تشققت أربع منصات أثناء النقل.'
     storage_place: 'Laydown yard A'
     unit_price_aed: 4
   - id: 'mdl-021'
@@ -356,6 +124,7 @@ deliveries:
     inspection_no: 'MIR-LH-0221'
     inspected_by: 'u-salma'
     remark: null
+    remark_ar: null
     storage_place: 'Laydown yard A'
     unit_price_aed: 4
   - id: 'mdl-022'
@@ -363,7 +132,7 @@ deliveries:
     delivery_note_no: null
     supplier_company: 'sup-sandridge-steel'
     buyer_company: 'gc-ironbark'
-    due_day: 8
+    due_day: -1
     received_day: null
     unit: 'nos'
     ordered_qty: 12000
@@ -373,6 +142,7 @@ deliveries:
     inspection_no: null
     inspected_by: null
     remark: null
+    remark_ar: null
     storage_place: null
     unit_price_aed: 4
   - id: 'mdl-023'
@@ -380,8 +150,8 @@ deliveries:
     delivery_note_no: '999-DN-4423'
     supplier_company: 'sup-sandridge-steel'
     buyer_company: 'gc-ironbark'
-    due_day: -4
-    received_day: -4
+    due_day: -44
+    received_day: -44
     unit: 'm3'
     ordered_qty: 180
     delivered_qty: 180
@@ -390,23 +160,25 @@ deliveries:
     inspection_no: 'MIR-LH-0223'
     inspected_by: 'u-salma'
     remark: null
-    storage_place: 'Laydown yard A'
+    remark_ar: null
+    storage_place: null
     unit_price_aed: 310
   - id: 'mdl-024'
     material: 'mat-024'
-    delivery_note_no: null
+    delivery_note_no: '999-DN-4424'
     supplier_company: 'sup-sandridge-steel'
     buyer_company: 'gc-ironbark'
-    due_day: 1
-    received_day: null
+    due_day: -38
+    received_day: -38
     unit: 'm3'
     ordered_qty: 160
-    delivered_qty: null
+    delivered_qty: 160
     refused_qty: 0
-    inspection: null
-    inspection_no: null
+    inspection: 'accepted'
+    inspection_no: 'MIR-LH-0224'
     inspected_by: null
     remark: null
+    remark_ar: null
     storage_place: null
     unit_price_aed: 310
   - id: 'mdl-025'
@@ -414,8 +186,8 @@ deliveries:
     delivery_note_no: '999-DN-4425'
     supplier_company: 'sup-sandridge-steel'
     buyer_company: 'gc-ironbark'
-    due_day: -11
-    received_day: -11
+    due_day: -52
+    received_day: -52
     unit: 'm3'
     ordered_qty: 210
     delivered_qty: 210
@@ -424,15 +196,16 @@ deliveries:
     inspection_no: 'MIR-LH-0225'
     inspected_by: 'u-salma'
     remark: null
-    storage_place: 'Laydown yard A'
+    remark_ar: null
+    storage_place: null
     unit_price_aed: 310
   - id: 'mdl-026'
     material: 'mat-026'
     delivery_note_no: '999-DN-4426'
     supplier_company: 'sup-sandridge-steel'
     buyer_company: 'gc-ironbark'
-    due_day: -22
-    received_day: -22
+    due_day: -60
+    received_day: -60
     unit: 't'
     ordered_qty: 48
     delivered_qty: 48
@@ -441,6 +214,7 @@ deliveries:
     inspection_no: 'MIR-LH-0226'
     inspected_by: 'u-salma'
     remark: null
+    remark_ar: null
     storage_place: 'Laydown yard A'
     unit_price_aed: 2450
   - id: 'mdl-027'
@@ -448,8 +222,8 @@ deliveries:
     delivery_note_no: '999-DN-4427'
     supplier_company: 'sup-sandridge-steel'
     buyer_company: 'gc-ironbark'
-    due_day: -7
-    received_day: -7
+    due_day: -47
+    received_day: -47
     unit: 't'
     ordered_qty: 36
     delivered_qty: 36
@@ -458,76 +232,9 @@ deliveries:
     inspection_no: 'MIR-LH-0227'
     inspected_by: 'u-salma'
     remark: null
+    remark_ar: null
     storage_place: 'Laydown yard A'
     unit_price_aed: 2450
-  - id: 'mdl-028'
-    material: 'mat-026'
-    delivery_note_no: null
-    supplier_company: 'sup-sandridge-steel'
-    buyer_company: 'gc-ironbark'
-    due_day: 7
-    received_day: null
-    unit: 't'
-    ordered_qty: 52
-    delivered_qty: null
-    refused_qty: 0
-    inspection: null
-    inspection_no: null
-    inspected_by: null
-    remark: null
-    storage_place: null
-    unit_price_aed: 2450
-  - id: 'mdl-029'
-    material: 'mat-027'
-    delivery_note_no: '999-DN-4429'
-    supplier_company: 'sup-coral-boards'
-    buyer_company: 'gc-ironbark'
-    due_day: -16
-    received_day: -16
-    unit: 'm2'
-    ordered_qty: 900
-    delivered_qty: 900
-    refused_qty: 0
-    inspection: 'accepted'
-    inspection_no: 'MIR-LH-0229'
-    inspected_by: 'u-salma'
-    remark: null
-    storage_place: 'Laydown yard B'
-    unit_price_aed: 41
-  - id: 'mdl-030'
-    material: 'mat-028'
-    delivery_note_no: '999-DN-4430'
-    supplier_company: 'sup-coral-boards'
-    buyer_company: 'gc-ironbark'
-    due_day: -10
-    received_day: -10
-    unit: 'm2'
-    ordered_qty: 1200
-    delivered_qty: 1200
-    refused_qty: 0
-    inspection: 'accepted'
-    inspection_no: 'MIR-LH-0230'
-    inspected_by: 'u-salma'
-    remark: null
-    storage_place: 'Laydown yard B'
-    unit_price_aed: 52
-  - id: 'mdl-031'
-    material: 'mat-028'
-    delivery_note_no: '999-DN-4431'
-    supplier_company: 'sup-coral-boards'
-    buyer_company: 'gc-ironbark'
-    due_day: -1
-    received_day: -1
-    unit: 'm2'
-    ordered_qty: 800
-    delivered_qty: 800
-    refused_qty: 800
-    inspection: 'refused'
-    inspection_no: 'MIR-LH-0231'
-    inspected_by: 'u-salma'
-    remark: 'Wrong grade delivered. Whole load refused and collected.'
-    storage_place: 'Laydown yard B'
-    unit_price_aed: 52
   - id: 'mdl-032'
     material: 'mat-029'
     delivery_note_no: '999-DN-4432'
@@ -543,6 +250,7 @@ deliveries:
     inspection_no: 'MIR-LH-0232'
     inspected_by: 'u-salma'
     remark: 'Two units with scratched coating to be replaced.'
+    remark_ar: 'تُستبدل وحدتان بطلاء مخدوش.'
     storage_place: 'Laydown yard B'
     unit_price_aed: 2900
   - id: 'mdl-033'
@@ -560,42 +268,9 @@ deliveries:
     inspection_no: null
     inspected_by: null
     remark: null
+    remark_ar: null
     storage_place: null
     unit_price_aed: 2900
-  - id: 'mdl-034'
-    material: 'mat-031'
-    delivery_note_no: '999-DN-4434'
-    supplier_company: 'sup-sandridge-steel'
-    buyer_company: 'gc-ironbark'
-    due_day: -13
-    received_day: -13
-    unit: 'm2'
-    ordered_qty: 300
-    delivered_qty: 300
-    refused_qty: 0
-    inspection: 'accepted'
-    inspection_no: 'MIR-LH-0234'
-    inspected_by: 'u-salma'
-    remark: null
-    storage_place: 'Laydown yard B'
-    unit_price_aed: 185
-  - id: 'mdl-035'
-    material: 'mat-032'
-    delivery_note_no: '999-DN-4435'
-    supplier_company: 'sup-sandridge-steel'
-    buyer_company: 'gc-ironbark'
-    due_day: -21
-    received_day: -21
-    unit: 'm'
-    ordered_qty: 420
-    delivered_qty: 420
-    refused_qty: 0
-    inspection: 'accepted'
-    inspection_no: 'MIR-LH-0235'
-    inspected_by: 'u-salma'
-    remark: null
-    storage_place: 'Laydown yard B'
-    unit_price_aed: 96
   - id: 'mdl-036'
     material: 'mat-035'
     delivery_note_no: '999-DN-4436'
@@ -611,6 +286,7 @@ deliveries:
     inspection_no: null
     inspected_by: null
     remark: null
+    remark_ar: null
     storage_place: 'Container C3'
     unit_price_aed: 128
   - id: 'mdl-037'
@@ -628,6 +304,7 @@ deliveries:
     inspection_no: null
     inspected_by: null
     remark: null
+    remark_ar: null
     storage_place: null
     unit_price_aed: 128
   - id: 'mdl-038'
@@ -635,8 +312,8 @@ deliveries:
     delivery_note_no: '999-DN-4438'
     supplier_company: 'sup-copperleaf-pipes'
     buyer_company: 'mep-palmcool'
-    due_day: -15
-    received_day: -15
+    due_day: -4
+    received_day: -4
     unit: 'm'
     ordered_qty: 2200
     delivered_qty: 2200
@@ -645,31 +322,15 @@ deliveries:
     inspection_no: 'MIR-LH-0238'
     inspected_by: 'u-salma'
     remark: null
+    remark_ar: null
     storage_place: 'Container C3'
     unit_price_aed: 9
-  - id: 'mdl-039'
-    material: 'mat-037'
-    delivery_note_no: '999-DN-4439'
-    supplier_company: 'sup-copperleaf-pipes'
-    buyer_company: 'mep-palmcool'
-    due_day: -6
-    received_day: -6
-    unit: 'nos'
-    ordered_qty: 24
-    delivered_qty: 24
-    refused_qty: 0
-    inspection: 'accepted'
-    inspection_no: 'MIR-LH-0239'
-    inspected_by: 'u-salma'
-    remark: null
-    storage_place: 'Container C3'
-    unit_price_aed: 890
   - id: 'mdl-040'
     material: 'smp-002'
     delivery_note_no: null
     supplier_company: 'sup-copperleaf-pipes'
     buyer_company: 'mep-palmcool'
-    due_day: 11
+    due_day: -1
     received_day: null
     unit: 'set'
     ordered_qty: 120
@@ -679,6 +340,7 @@ deliveries:
     inspection_no: null
     inspected_by: null
     remark: null
+    remark_ar: null
     storage_place: null
     unit_price_aed: 1150
   - id: 'mdl-041'
@@ -696,6 +358,7 @@ deliveries:
     inspection_no: 'MIR-LH-0241'
     inspected_by: 'u-salma'
     remark: null
+    remark_ar: null
     storage_place: 'Container C3'
     unit_price_aed: 74
   - id: 'mdl-042'
@@ -713,110 +376,9 @@ deliveries:
     inspection_no: null
     inspected_by: null
     remark: null
+    remark_ar: null
     storage_place: null
     unit_price_aed: 74
-  - id: 'mdl-043'
-    material: 'mat-041'
-    delivery_note_no: '999-DN-4443'
-    supplier_company: 'sup-tidewater-electrical'
-    buyer_company: 'mep-palmcool'
-    due_day: -8
-    received_day: -8
-    unit: 'nos'
-    ordered_qty: 260
-    delivered_qty: 260
-    refused_qty: 0
-    inspection: 'accepted'
-    inspection_no: 'MIR-LH-0243'
-    inspected_by: 'u-salma'
-    remark: null
-    storage_place: 'Container C3'
-    unit_price_aed: 168
-  - id: 'mdl-044'
-    material: 'mat-042'
-    delivery_note_no: '999-DN-4444'
-    supplier_company: 'sup-tidewater-electrical'
-    buyer_company: 'mep-palmcool'
-    due_day: -17
-    received_day: -17
-    unit: 'm'
-    ordered_qty: 5000
-    delivered_qty: 5000
-    refused_qty: 0
-    inspection: 'accepted'
-    inspection_no: 'MIR-LH-0244'
-    inspected_by: 'u-salma'
-    remark: null
-    storage_place: 'Container C3'
-    unit_price_aed: 14
-  - id: 'mdl-045'
-    material: 'mat-042'
-    delivery_note_no: null
-    supplier_company: 'sup-tidewater-electrical'
-    buyer_company: 'mep-palmcool'
-    due_day: 2
-    received_day: null
-    unit: 'm'
-    ordered_qty: 3500
-    delivered_qty: null
-    refused_qty: 0
-    inspection: null
-    inspection_no: null
-    inspected_by: null
-    remark: null
-    storage_place: null
-    unit_price_aed: 14
-  - id: 'mdl-046'
-    material: 'mat-043'
-    delivery_note_no: '999-DN-4446'
-    supplier_company: 'sup-tidewater-electrical'
-    buyer_company: 'mep-palmcool'
-    due_day: -9
-    received_day: -9
-    unit: 'nos'
-    ordered_qty: 40
-    delivered_qty: 40
-    refused_qty: 1
-    inspection: 'accepted_with_remarks'
-    inspection_no: 'MIR-LH-0246'
-    inspected_by: 'u-salma'
-    remark: 'One enclosure door bent.'
-    storage_place: 'Container C3'
-    unit_price_aed: 720
-  - id: 'mdl-047'
-    material: 'mat-044'
-    delivery_note_no: '999-DN-4447'
-    supplier_company: 'sup-sandridge-steel'
-    buyer_company: 'mep-palmcool'
-    due_day: -14
-    received_day: -14
-    unit: 'm2'
-    ordered_qty: 900
-    delivered_qty: 900
-    refused_qty: 0
-    inspection: 'accepted'
-    inspection_no: 'MIR-LH-0247'
-    inspected_by: 'u-salma'
-    remark: null
-    storage_place: 'Container C3'
-    unit_price_aed: 88
-  - id: 'mdl-048'
-    material: 'mat-044'
-    delivery_note_no: '999-DN-4448'
-    supplier_company: 'sup-sandridge-steel'
-    buyer_company: 'mep-palmcool'
-    due_day: -2
-    received_day: -2
-    unit: 'm2'
-    ordered_qty: 700
-    delivered_qty: 700
-    refused_qty: 0
-    inspection: 'accepted'
-    inspection_no: 'MIR-LH-0248'
-    inspected_by: 'u-salma'
-    remark: null
-    storage_place: 'Container C3'
-    unit_price_aed: 88
   - id: 'mdl-049'
     material: 'mat-046'
     delivery_note_no: '999-DN-4449'
@@ -832,76 +394,27 @@ deliveries:
     inspection_no: 'MIR-LH-0249'
     inspected_by: 'u-salma'
     remark: null
+    remark_ar: null
     storage_place: 'Container C4'
     unit_price_aed: 16
-  - id: 'mdl-050'
-    material: 'mat-047'
-    delivery_note_no: null
-    supplier_company: 'sup-tidewater-electrical'
-    buyer_company: 'mep-palmcool'
-    due_day: 5
-    received_day: null
-    unit: 'nos'
-    ordered_qty: 48
-    delivered_qty: null
-    refused_qty: 0
-    inspection: null
-    inspection_no: null
-    inspected_by: null
-    remark: null
-    storage_place: null
-    unit_price_aed: 310
-  - id: 'mdl-051'
-    material: 'mat-014'
-    delivery_note_no: null
-    supplier_company: 'sup-coral-boards'
-    buyer_company: 'gc-ironbark'
-    due_day: -6
-    received_day: null
-    unit: 'm'
-    ordered_qty: 110
-    delivered_qty: null
-    refused_qty: 0
-    inspection: null
-    inspection_no: null
-    inspected_by: null
-    remark: null
-    storage_place: null
-    unit_price_aed: 620
-  - id: 'mdl-052'
-    material: 'mat-010'
-    delivery_note_no: null
-    supplier_company: 'sup-coral-boards'
-    buyer_company: 'gc-ironbark'
-    due_day: -3
-    received_day: null
-    unit: 'm2'
-    ordered_qty: 140
-    delivered_qty: null
-    refused_qty: 0
-    inspection: null
-    inspection_no: null
-    inspected_by: null
-    remark: null
-    storage_place: null
-    unit_price_aed: 95
-  - id: 'mdl-053'
-    material: 'mat-041'
-    delivery_note_no: null
-    supplier_company: 'sup-tidewater-electrical'
+  - id: 'mdl-054'
+    material: 'mat-036'
+    delivery_note_no: '999-DN-4454'
+    supplier_company: 'sup-copperleaf-pipes'
     buyer_company: 'mep-palmcool'
     due_day: -2
-    received_day: null
-    unit: 'nos'
-    ordered_qty: 180
-    delivered_qty: null
-    refused_qty: 0
-    inspection: null
-    inspection_no: null
-    inspected_by: null
-    remark: null
-    storage_place: null
-    unit_price_aed: 168
+    received_day: -2
+    unit: 'm'
+    ordered_qty: 600
+    delivered_qty: 600
+    refused_qty: 600
+    inspection: 'refused'
+    inspection_no: 'MIR-LH-0254'
+    inspected_by: 'u-salma'
+    remark: 'Wrong pressure class delivered. Whole load refused and collected.'
+    remark_ar: 'وُرِّدت فئة ضغط خاطئة. رُفضت الحمولة كاملة وسُحبت.'
+    storage_place: 'Container C3'
+    unit_price_aed: 9
 stock:
   - id: 'stk-001'
     material: 'smp-001'
@@ -911,30 +424,6 @@ stock:
     minimum: 600
     used_per_week: 420
     storage_place: 'Basement B1 store'
-  - id: 'stk-002'
-    material: 'mat-002'
-    holder_company: 'gc-ironbark'
-    unit: 'm2'
-    on_hand: 310
-    minimum: 150
-    used_per_week: 90
-    storage_place: 'Basement B1 store'
-  - id: 'stk-003'
-    material: 'mat-006'
-    holder_company: 'gc-ironbark'
-    unit: 'm2'
-    on_hand: 140
-    minimum: 200
-    used_per_week: 160
-    storage_place: 'Level 2 store'
-  - id: 'stk-004'
-    material: 'mat-017'
-    holder_company: 'gc-ironbark'
-    unit: 'bag'
-    on_hand: 900
-    minimum: 1200
-    used_per_week: 800
-    storage_place: 'Level 2 store'
   - id: 'stk-005'
     material: 'mat-022'
     holder_company: 'gc-ironbark'
@@ -951,30 +440,6 @@ stock:
     minimum: 15
     used_per_week: 14
     storage_place: 'Laydown yard A'
-  - id: 'stk-007'
-    material: 'mat-027'
-    holder_company: 'gc-ironbark'
-    unit: 'm2'
-    on_hand: 420
-    minimum: 200
-    used_per_week: 120
-    storage_place: 'Laydown yard B'
-  - id: 'stk-008'
-    material: 'mat-028'
-    holder_company: 'gc-ironbark'
-    unit: 'm2'
-    on_hand: 260
-    minimum: 400
-    used_per_week: 300
-    storage_place: 'Laydown yard B'
-  - id: 'stk-009'
-    material: 'mat-012'
-    holder_company: 'gc-ironbark'
-    unit: 'l'
-    on_hand: 820
-    minimum: 300
-    used_per_week: 210
-    storage_place: 'Container C2'
   - id: 'stk-010'
     material: 'mat-035'
     holder_company: 'mep-palmcool'
@@ -999,22 +464,6 @@ stock:
     minimum: 150
     used_per_week: 120
     storage_place: 'Container C3'
-  - id: 'stk-013'
-    material: 'mat-042'
-    holder_company: 'mep-palmcool'
-    unit: 'm'
-    on_hand: 3900
-    minimum: 2000
-    used_per_week: 900
-    storage_place: 'Container C3'
-  - id: 'stk-014'
-    material: 'mat-044'
-    holder_company: 'mep-palmcool'
-    unit: 'm2'
-    on_hand: 310
-    minimum: 250
-    used_per_week: 260
-    storage_place: 'Level 2 store'
   - id: 'stk-015'
     material: 'mat-046'
     holder_company: 'mep-palmcool'
@@ -1023,25 +472,42 @@ stock:
     minimum: 300
     used_per_week: 180
     storage_place: 'Container C4'
-  - id: 'stk-016'
-    material: 'mat-041'
-    holder_company: 'mep-palmcool'
+  - id: 'stk-017'
+    material: 'mat-004'
+    holder_company: 'gc-ironbark'
+    unit: 'm2'
+    on_hand: 140
+    minimum: 80
+    used_per_week: 60
+    storage_place: 'Basement B1 store'
+  - id: 'stk-018'
+    material: 'mat-029'
+    holder_company: 'gc-ironbark'
     unit: 'nos'
-    on_hand: 44
-    minimum: 40
-    used_per_week: 30
-    storage_place: 'Container C3'
+    on_hand: 38
+    minimum: 20
+    used_per_week: 16
+    storage_place: 'Laydown yard B'
+  - id: 'stk-019'
+    material: 'mat-026'
+    holder_company: 'gc-ironbark'
+    unit: 't'
+    on_hand: 6
+    minimum: 4
+    used_per_week: 2
+    storage_place: 'Laydown yard A'
 long_lead:
   - id: 'll-01'
-    name: 'Passenger lifts, 13 persons'
-    name_ar: 'مصاعد ركاب 13 شخصًا'
+    name: 'Passenger lifts, 13 persons, 1000 kg'
+    name_ar: 'مصاعد ركاب، 13 شخصًا، 1000 كغ'
     picture: 'lift'
-    quantity: '3 lifts'
+    quantity: '2 lifts'
+    quantity_ar: 'مصعدان'
     supplier_company: 'nsc-skyhollow-lifts'
     responsible_company: 'gc-ironbark'
     stages:
       - key: 'ordered'
-        day: -140
+        day: -92
         done: true
       - key: 'factory_test'
         day: -35
@@ -1054,16 +520,18 @@ long_lead:
         done: false
     needed_day: 30
     note: 'Shafts must be handed over before the cars arrive.'
+    note_ar: 'يجب تسليم آبار المصاعد قبل وصول المقصورات.'
   - id: 'll-02'
-    name: 'Power transformer 1500 kVA'
-    name_ar: 'محول قدرة 1500 ك.ف.أ'
+    name: 'Cast resin transformer, 1000 kVA'
+    name_ar: 'محول جاف مصبوب بالراتنج، 1000 ك.ف.أ'
     picture: 'transformer'
-    quantity: '2 units'
+    quantity: '1 unit'
+    quantity_ar: 'وحدة واحدة'
     supplier_company: 'sup-tidewater-electrical'
     responsible_company: 'mep-palmcool'
     stages:
       - key: 'ordered'
-        day: -120
+        day: -80
         done: true
       - key: 'factory_test'
         day: -18
@@ -1075,39 +543,43 @@ long_lead:
         day: 38
         done: false
     needed_day: 31
-    note: 'Shipping slipped a week. Utility energisation date is at risk.'
+    note: 'Shipping slipped a week. The utility energisation date is at risk.'
+    note_ar: 'تأخر الشحن أسبوعًا، وموعد إيصال التيار من المرفق مهدد.'
   - id: 'll-03'
-    name: 'Air-cooled chillers 350 TR'
-    name_ar: 'مبردات هوائية 350 طن'
+    name: 'Air-cooled chillers, 240 kW each'
+    name_ar: 'مبردات مياه بتبريد الهواء، 240 ك.و لكل منها'
     picture: 'chiller'
-    quantity: '3 units'
+    quantity: '2 chillers'
+    quantity_ar: 'مبردان'
     supplier_company: 'sup-copperleaf-pipes'
     responsible_company: 'mep-palmcool'
     stages:
       - key: 'ordered'
-        day: -100
-        done: true
+        day: 10
+        done: false
       - key: 'factory_test'
-        day: 6
-        done: false
-      - key: 'shipped'
-        day: 20
-        done: false
-      - key: 'due_on_site'
         day: 48
         done: false
-    needed_day: 55
-    note: 'Factory test witnessed by the MEP consultant.'
+      - key: 'shipped'
+        day: 70
+        done: false
+      - key: 'due_on_site'
+        day: 96
+        done: false
+    needed_day: 120
+    note: 'Technical submittal to be submitted before the order.'
+    note_ar: 'يُقدَّم طلب الاعتماد الفني قبل إصدار الطلب.'
   - id: 'll-04'
-    name: 'Main LV panel boards'
-    name_ar: 'لوحات التوزيع الرئيسية'
+    name: 'Main LV distribution board'
+    name_ar: 'لوحة التوزيع الرئيسية للجهد المنخفض'
     picture: 'panel-board'
-    quantity: '4 panels'
+    quantity: '1 board, form 4b'
+    quantity_ar: 'لوحة واحدة، فئة 4b'
     supplier_company: 'sup-tidewater-electrical'
     responsible_company: 'mep-palmcool'
     stages:
       - key: 'ordered'
-        day: -85
+        day: -62
         done: true
       - key: 'factory_test'
         day: -9
@@ -1119,39 +591,43 @@ long_lead:
         day: 6
         done: false
     needed_day: 21
-    note: 'Room must be dust free before delivery.'
+    note: 'The LV room must be dust free before delivery.'
+    note_ar: 'يجب أن تكون غرفة الجهد المنخفض خالية من الغبار قبل التوريد.'
   - id: 'll-05'
-    name: 'Unitised facade units, L6 to L10'
-    name_ar: 'وحدات الواجهة المسبقة الصنع'
-    picture: 'glass-curtain-wall'
-    quantity: '320 units'
+    name: 'Punched aluminium windows'
+    name_ar: 'نوافذ ألمنيوم في فتحات الجدران'
+    picture: 'aluminium-brushed'
+    quantity: '1 set for 80 flats'
+    quantity_ar: 'مجموعة لثمانين شقة'
     supplier_company: 'sup-sandridge-steel'
     responsible_company: 'gc-ironbark'
     stages:
       - key: 'ordered'
-        day: -95
-        done: true
-      - key: 'factory_test'
-        day: -40
-        done: true
-      - key: 'shipped'
-        day: -20
-        done: true
-      - key: 'due_on_site'
         day: 4
         done: false
-    needed_day: -2
-    note: 'Second shipment is held at the port. Six days behind the need date.'
+      - key: 'factory_test'
+        day: 14
+        done: false
+      - key: 'shipped'
+        day: 22
+        done: false
+      - key: 'due_on_site'
+        day: 32
+        done: false
+    needed_day: 12
+    note: 'Submittal still to be submitted. It drives the building enclosure date.'
+    note_ar: 'طلب الاعتماد لم يُقدَّم بعد، وعليه يتوقف موعد إغلاق غلاف المبنى.'
   - id: 'll-06'
-    name: 'Fresh air handling units'
-    name_ar: 'وحدات الهواء النقي'
+    name: 'Fresh air handling unit, 800 L/s'
+    name_ar: 'وحدة مناولة الهواء النقي، 800 ل/ث'
     picture: 'ahu'
-    quantity: '2 units'
+    quantity: '1 unit'
+    quantity_ar: 'وحدة واحدة'
     supplier_company: 'sup-copperleaf-pipes'
     responsible_company: 'mep-palmcool'
     stages:
       - key: 'ordered'
-        day: -70
+        day: -30
         done: true
       - key: 'factory_test'
         day: 14
@@ -1163,4 +639,5 @@ long_lead:
         day: 52
         done: false
     needed_day: 60
-    note: 'Submittal approved with comments on access doors.'
+    note: 'Approved with comments on fan coil noise.'
+    note_ar: 'معتمدة بملاحظات على ضجيج وحدات الملف والمروحة.'

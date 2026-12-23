@@ -29,7 +29,7 @@ function Gallery({ records }: { readonly records: Records }) {
     (m) =>
       (category === '' || m.category === category) &&
       (status === '' || m.status === status) &&
-      [m.ref, m.maker, m.submittal_no, nameIn(m)].join(' ').toLocaleLowerCase().includes(needle),
+      [m.ref, m.maker, m.record?.number, nameIn(m)].join(' ').toLocaleLowerCase().includes(needle),
   );
   const present = new Set(visible.map((m) => m.status));
   const all = { value: '', label: t('filter.all') };

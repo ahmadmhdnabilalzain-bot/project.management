@@ -13,12 +13,15 @@ export const CATEGORIES = [
   'fire',
 ] as const;
 
+/** What a material's submittal says about it; without one it is still to be submitted. */
 export const MATERIAL_STATUSES = [
   'approved',
   'approved_with_comments',
   'in_review',
+  'returned',
+  'revise',
   'rejected',
-  'superseded',
+  'to_be_submitted',
 ] as const;
 
 export const INSPECTIONS = [
@@ -43,17 +46,14 @@ const materialSchema = z.object({
   spec_section: z.string(),
   spec_title: z.string(),
   used_in: z.string(),
+  used_in_ar: z.string(),
   supplier_company: z.string(),
   responsible_company: z.string(),
   reviewer_company: z.string(),
-  status: z.enum(MATERIAL_STATUSES),
-  replaced_by: z.string().nullable(),
-  submittal_no: z.string(),
-  round: z.number(),
-  submitted_date: z.string(),
-  decided_date: z.string().optional(),
-  decided_by: z.string().nullable(),
-  decision_note: z.string().nullable(),
+  /** The id of its submittal in the example data (file 03), which holds number, state and dates. */
+  submittal: z.string().nullable(),
+  note: z.string().nullable(),
+  note_ar: z.string().nullable(),
   properties: z.array(z.object({ label: z.string(), value: z.string() })),
   certificates: z.array(
     z.object({
@@ -69,10 +69,12 @@ const checkSchema = z.object({
   id: z.string(),
   material: z.string(),
   location: z.string(),
+  location_ar: z.string(),
   checked_by: z.string(),
   checked_date: z.string(),
   result: z.enum(['matches', 'differs']),
   note: z.string(),
+  note_ar: z.string(),
   installed_picture: z.string(),
 });
 
@@ -84,6 +86,7 @@ const deliverySchema = z.object({
   buyer_company: z.string(),
   due_day: z.number(),
   due_date: z.string(),
+  received_day: z.number().nullable(),
   unit: z.string(),
   ordered_qty: z.number(),
   delivered_qty: z.number().nullable(),
@@ -91,6 +94,7 @@ const deliverySchema = z.object({
   inspection: z.enum(INSPECTIONS).nullable(),
   inspection_no: z.string().nullable(),
   remark: z.string().nullable(),
+  remark_ar: z.string().nullable(),
   storage_place: z.string().nullable(),
   unit_price_aed: z.number(),
 });
@@ -112,6 +116,7 @@ const longLeadSchema = z.object({
   name_ar: z.string(),
   picture: z.string(),
   quantity: z.string(),
+  quantity_ar: z.string(),
   supplier_company: z.string(),
   responsible_company: z.string(),
   stages: z.array(
@@ -120,6 +125,23 @@ const longLeadSchema = z.object({
   needed_day: z.number(),
   needed_date: z.string(),
   note: z.string(),
+  note_ar: z.string(),
+});
+
+/** What this area reads of a submittal in file 03. */
+export const submittalsFileSchema = z.object({
+  submittals: z.array(
+    z.object({
+      id: z.string(),
+      number: z.string(),
+      title: z.string(),
+      revision: z.number(),
+      status: z.string(),
+      review_code: z.enum(['A', 'B', 'C', 'D']).nullish(),
+      submitted_date: z.string().optional(),
+      answered_date: z.string().optional(),
+    }),
+  ),
 });
 
 export const materialsFileSchema = z.object({
@@ -133,8 +155,12 @@ export const deliveriesFileSchema = z.object({
   long_lead: z.array(longLeadSchema),
 });
 
-export type Material = z.infer<typeof materialSchema>;
+export type Submittal = z.infer<typeof submittalsFileSchema>['submittals'][number];
+export type Material = z.infer<typeof materialSchema> & {
+  readonly status: (typeof MATERIAL_STATUSES)[number];
+  readonly record: Submittal | undefined;
+};
 export type Delivery = z.infer<typeof deliverySchema>;
 export type StockLine = z.infer<typeof stockSchema>;
 export type LongLead = z.infer<typeof longLeadSchema>;
-export type MaterialStatus = Material['status'];
+export type MaterialStatus = (typeof MATERIAL_STATUSES)[number];

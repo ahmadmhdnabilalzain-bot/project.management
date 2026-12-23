@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
 import { useProjectId } from '../../../shell/use-project-id';
-import { type Fact, Facts, LinkedRecords, RecordLink, ShowcaseHeader, StatusPill } from '../ui';
+import { type Fact, Facts, LinkedRecords, ShowcaseHeader, StatusPill } from '../ui';
 import { showcaseHref } from '../ui/record-link';
 import { DeliveryRegister } from './deliveries-page';
 import type { Material } from './model';
-import { MaterialPill, Picture } from './parts';
+import { MaterialPill, Picture, SubmittalLink } from './parts';
 import { seesRecordsOf } from './rules';
 import type { Records } from './use-materials';
 
@@ -24,13 +24,13 @@ export function SamplePage({
   readonly material: Material;
   readonly records: Records;
 }) {
-  const { t, viewer, materials, checks, deliveries, nameOf, nameIn, date } = records;
+  const { t, viewer, checks, deliveries, nameOf, nameIn, date, pick } = records;
+  const { record } = material;
   const projectId = useProjectId() ?? '';
   const own = checks.filter((check) => check.material === material.id);
   const came = deliveries.filter(
     (d) => d.material === material.id && viewer && seesRecordsOf(d.buyer_company, viewer),
   );
-  const next = materials.find((other) => other.id === material.replaced_by);
   const facts: Fact[] = [
     { label: t('field.ref'), value: <bdi>{material.ref}</bdi> },
     { label: t('field.maker'), value: <bdi>{material.maker}</bdi> },
@@ -39,28 +39,34 @@ export function SamplePage({
       label: t('field.spec'),
       value: <bdi>{`${material.spec_section} · ${material.spec_title}`}</bdi>,
     },
-    { label: t('field.used'), value: <bdi>{material.used_in}</bdi> },
+    { label: t('field.used'), value: <bdi>{pick(material.used_in, material.used_in_ar)}</bdi> },
     { label: t('field.supplier'), value: <bdi>{nameOf(material.supplier_company)}</bdi> },
     { label: t('field.responsible'), value: <bdi>{nameOf(material.responsible_company)}</bdi> },
     { label: t('field.reviewer'), value: <bdi>{nameOf(material.reviewer_company)}</bdi> },
     {
       label: t('field.submittal'),
-      value: (
+      value: record ? (
         <>
-          <bdi>{material.submittal_no}</bdi> · {t('field.round', { round: material.round })}
+          <SubmittalLink record={record} /> · {t('field.round', { round: record.revision })}
         </>
+      ) : (
+        t('status.to_be_submitted')
       ),
     },
-    { label: t('field.submitted'), value: date(material.submitted_date) },
-    ...(material.decided_date !== undefined && material.decided_by !== null
-      ? [
-          { label: t('field.decided'), value: date(material.decided_date) },
-          { label: t('field.decidedBy'), value: <bdi>{nameOf(material.decided_by)}</bdi> },
-        ]
-      : []),
-    ...(material.decision_note === null
+    ...(record?.submitted_date === undefined
       ? []
-      : [{ label: t('field.note'), value: <bdi>{material.decision_note}</bdi> }]),
+      : [{ label: t('field.submitted'), value: date(record.submitted_date) }]),
+    ...(record?.answered_date === undefined
+      ? []
+      : [{ label: t('field.decided'), value: date(record.answered_date) }]),
+    ...(material.note === null
+      ? []
+      : [
+          {
+            label: t('field.note'),
+            value: <bdi>{pick(material.note, material.note_ar ?? material.note)}</bdi>,
+          },
+        ]),
   ];
   return (
     <div className="flex flex-col gap-6">
@@ -76,13 +82,6 @@ export function SamplePage({
           { label: material.ref },
         ]}
       />
-      {next && (
-        <p>
-          <RecordLink to={`materials/samples/${next.id}`}>
-            {t('sample.replacedBy', { name: nameIn(next) })}
-          </RecordLink>
-        </p>
-      )}
       <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start">
         <Picture name={material.picture} alt={nameIn(material)} />
         <Facts facts={facts} />
@@ -114,7 +113,8 @@ export function SamplePage({
               {t(`sample.${check.result}`)}
             </StatusPill>
             <p className="text-sm">
-              <bdi>{check.location}</bdi> · <bdi>{check.note}</bdi>
+              <bdi>{pick(check.location, check.location_ar)}</bdi> ·{' '}
+              <bdi>{pick(check.note, check.note_ar)}</bdi>
             </p>
             <p className="text-sm text-text-muted">
               {t('sample.checkedBy', {

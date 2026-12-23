@@ -7,10 +7,11 @@ import {
   priceFor,
   seesRecordsOf,
   visibleMaterials,
+  statusOf,
 } from './rules';
 
 const all = (
-  ['approved', 'approved_with_comments', 'superseded', 'rejected', 'in_review'] as const
+  ['approved', 'approved_with_comments', 'revise', 'rejected', 'in_review'] as const
 ).map((status: MaterialStatus) => ({ status }) as Parameters<typeof visibleMaterials>[0][number]);
 
 const client = { companyId: 'dev-cedar-plateau', side: 'client' } as const;
@@ -20,11 +21,10 @@ const otherContractor = { companyId: 'mep-palmcool', side: 'contractor' } as con
 const delivery = { buyer_company: 'gc-ironbark', unit_price_aed: 68 };
 
 describe('who sees which material', () => {
-  it('shows the client side only what was approved, the replaced ones included', () => {
+  it('shows the client side only what was approved', () => {
     expect(visibleMaterials(all, client).map((m) => m.status)).toEqual([
       'approved',
       'approved_with_comments',
-      'superseded',
     ]);
   });
 
@@ -74,5 +74,20 @@ describe('a long-lead item', () => {
   it('is late by the days it arrives after it is needed, and never early by a negative count', () => {
     expect(delayDays(item(38))).toBe(7);
     expect(delayDays(item(20))).toBe(0);
+  });
+});
+
+describe('the state of a material', () => {
+  it.each([
+    [undefined, 'to_be_submitted'],
+    [{ status: 'draft', review_code: null }, 'to_be_submitted'],
+    [{ status: 'closed_approved', review_code: 'A' }, 'approved'],
+    [{ status: 'review_b', review_code: 'B' }, 'approved_with_comments'],
+    [{ status: 'review_c', review_code: 'C' }, 'revise'],
+    [{ status: 'review_d', review_code: 'D' }, 'rejected'],
+    [{ status: 'returned_incomplete', review_code: null }, 'returned'],
+    [{ status: 'submitted', review_code: null }, 'in_review'],
+  ] as const)('follows its submittal: %o', (submittal, expected) => {
+    expect(statusOf(submittal)).toBe(expected);
   });
 });

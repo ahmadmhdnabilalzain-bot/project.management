@@ -3,9 +3,8 @@ import { defineArea } from '../define-area';
 
 /** Long-lead items whose sample is in the gallery. */
 const LONG_LEAD_SAMPLES = [
-  ['mat-043', 'Main LV panel boards', 'لوحات التوزيع الرئيسية'],
-  ['mat-029', 'Unitised facade units', 'وحدات الواجهة المسبقة الصنع'],
-  ['mat-045', 'Fresh air handling units', 'وحدات الهواء النقي'],
+  ['mat-050', 'Main LV distribution board', 'لوحة التوزيع الرئيسية'],
+  ['mat-045', 'Fresh air handling unit', 'وحدة مناولة الهواء النقي'],
 ] as const;
 
 export const area = defineArea({
