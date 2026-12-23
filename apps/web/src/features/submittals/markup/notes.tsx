@@ -2,14 +2,16 @@
  * The marks and comments in words: what a screen reader gets of the sheet, and the way to any of
  * them. Each company's layer can be switched on and off.
  */
-import type { MarkupAnnotation, MarkupColour } from '@pm/contracts';
+import type { MarkupAnnotation, MarkupColour, MarkupLayer } from '@pm/contracts';
 import { useTranslation } from 'react-i18next';
 import { Button, Card, Heading, IconButton } from '../../../components/ui';
 import { CommandError } from '../command-error';
-import { centreOf, placeOf } from './geometry';
-import { PencilIcon, TOOL_ICONS, TrashIcon } from './icons';
+import { CommentEntry } from './comment-entry';
+import { centreOf } from './geometry';
+import { usePlace } from './use-place';
+import { TOOL_ICONS, TrashIcon } from './icons';
 import { markActions } from './mark-actions';
-import { useMarkup, type FileMarks, type NumberedComment } from './provider';
+import { useMarkup, type FileMarks } from './provider';
 import { COLOUR } from './shapes';
 
 const TOOL_OF = {
@@ -29,6 +31,8 @@ interface Layer {
   readonly marks: readonly MarkupAnnotation[];
   readonly isMine: boolean;
   readonly isSealed: boolean;
+  /** A colleague's unfinished layer, which the caller may delete. */
+  readonly draft?: MarkupLayer;
 }
 
 function layersOf(file: FileMarks, mine: string): Layer[] {
@@ -51,6 +55,7 @@ function layersOf(file: FileMarks, mine: string): Layer[] {
     marks: layer.document.annotations,
     isMine: false,
     isSealed: layer.state === 'sealed',
+    ...(layer.state === 'draft' && layer.rowVersion !== null && { draft: layer }),
   }));
   return [...own, ...others].filter((layer) => layer.marks.length > 0);
 }
@@ -89,7 +94,7 @@ export function ReviewNotes({ idPrefix = '' }: { readonly idPrefix?: string }) {
           </Heading>
           <ol className="flex flex-col gap-2">
             {markup.comments.map((comment) => (
-              <Comment key={comment.commentId} comment={comment} idPrefix={idPrefix} />
+              <CommentEntry key={comment.commentId} comment={comment} idPrefix={idPrefix} />
             ))}
           </ol>
           {markup.commands.remove.error && <CommandError error={markup.commands.remove.error} />}
@@ -124,6 +129,9 @@ export function ReviewNotes({ idPrefix = '' }: { readonly idPrefix?: string }) {
                   {!layer.isSealed && ` · ${t('markup.notSent')}`}
                 </span>
               </label>
+              {layer.draft && markup.canDraw(file.fileId) && (
+                <RemoveLayer fileId={file.fileId} layer={layer.draft} />
+              )}
               {isSeveralFiles && (
                 <p className="text-sm break-all text-text-muted">
                   <bdi>{file.filename}</bdi>
@@ -145,16 +153,34 @@ export function ReviewNotes({ idPrefix = '' }: { readonly idPrefix?: string }) {
               </ul>
             </div>
           ))}
+          {markup.commands.removeLayer.error && (
+            <CommandError error={markup.commands.removeLayer.error} />
+          )}
         </section>
       )}
     </Card>
   );
 }
 
-function usePlace() {
+function RemoveLayer({ fileId, layer }: { readonly fileId: string; readonly layer: MarkupLayer }) {
+  const markup = useMarkup();
   const { t } = useTranslation('document-control');
-  return (page: number, at: readonly [number, number]) =>
-    t('markup.place', { page, place: t(`markup.places.${placeOf(at)}`) });
+  if (!markup) return null;
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      className="self-start"
+      isLoading={markup.commands.removeLayer.isPending}
+      onClick={() => {
+        if (window.confirm(t('markup.confirmDeleteLayer'))) {
+          markup.commands.removeLayer.mutate({ fileId, layer });
+        }
+      }}
+    >
+      {t('markup.deleteLayer', { name: layer.organisationName })}
+    </Button>
+  );
 }
 
 function Mark({
@@ -211,79 +237,6 @@ function Mark({
           }}
         />
       )}
-    </li>
-  );
-}
-
-function Comment({
-  comment,
-  idPrefix,
-}: {
-  readonly comment: NumberedComment;
-  readonly idPrefix: string;
-}) {
-  const markup = useMarkup();
-  const { t } = useTranslation('document-control');
-  const place = usePlace();
-  if (!markup) return null;
-  const { anchor } = comment;
-  const isMine = comment.mine && comment.state === 'draft' && markup.canComment;
-  return (
-    <li
-      id={`${idPrefix}comment-${comment.commentId}`}
-      tabIndex={-1}
-      className="flex gap-2 rounded-control border border-divider p-2"
-    >
-      <span
-        className="flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-medium text-paper"
-        style={{ backgroundColor: COLOUR[comment.colour] }}
-      >
-        {comment.number}
-      </span>
-      <div className="min-w-0 flex-1">
-        <p dir="auto" className="break-words whitespace-pre-wrap">
-          {comment.body}
-        </p>
-        <p className="text-sm text-text-muted">
-          <bdi>{comment.organisationName}</bdi>
-          {anchor && ` · ${place(anchor.page, [anchor.x, anchor.y])}`}
-          {comment.state === 'draft' && ` · ${t('markup.notSent')}`}
-        </p>
-        <div className="flex flex-wrap items-center gap-1">
-          {anchor && markup.files.has(anchor.fileId) && (
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-label={t('markup.showNamed', { number: comment.number })}
-              onClick={() => {
-                markup.reveal(anchor.fileId, anchor.page, [anchor.x, anchor.y]);
-              }}
-            >
-              {t('markup.show')}
-            </Button>
-          )}
-          {isMine && anchor && (
-            <IconButton
-              label={t('markup.editNamed', { number: comment.number })}
-              icon={<PencilIcon />}
-              onClick={() => {
-                markup.reveal(anchor.fileId, anchor.page, [anchor.x, anchor.y]);
-                markup.note.open({ kind: 'comment', anchor, comment, value: comment.body });
-              }}
-            />
-          )}
-          {isMine && (
-            <IconButton
-              label={t('markup.deleteComment', { number: comment.number })}
-              icon={<TrashIcon />}
-              aria-disabled={markup.commands.remove.isPending}
-              onClick={() => {
-                markup.commands.remove.mutate(comment);
-              }}
-            />
-          )}
-        </div>
-      </div>
     </li>
   );
 }

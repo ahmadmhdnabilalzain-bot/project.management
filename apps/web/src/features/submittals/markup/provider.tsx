@@ -9,6 +9,7 @@ import {
   type MarkupColour,
   type MarkupLayer,
   type ReviewComment,
+  type ReviewDrafts,
   type SubmittalDetail,
 } from '@pm/contracts';
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
@@ -79,6 +80,11 @@ export interface Markup {
   readonly reveal: (fileId: string, page: number, at: readonly [number, number]) => void;
   /** Marks or notes that are still on their way to the server. */
   readonly isUnsaved: boolean;
+  /** What a decision recorded now would seal, as the server counts it. */
+  readonly stepDrafts: ReviewDrafts | undefined;
+  /** Sends what is unsent and reads again what a decision takes with it. */
+  readonly prepare: () => Promise<void>;
+  readonly isPreparing: boolean;
   readonly flush: () => Promise<void>;
 }
 
@@ -179,6 +185,10 @@ export function MarkupProvider(props: ProviderProps) {
     colour: comment.mine ? myColour : (colourOfCompany.get(comment.organisationId) ?? 'markup-2'),
   }));
 
+  const [isPreparing, setPreparing] = useState(false);
+  const flush = async () => {
+    await Promise.all(present.map((store) => store.flush()));
+  };
   const isUnsaved = present.some((store) => store.isDirty()) || writing !== undefined;
 
   const value: Markup = {
@@ -226,9 +236,18 @@ export function MarkupProvider(props: ProviderProps) {
       }));
     },
     isUnsaved,
-    flush: async () => {
-      await Promise.all(present.map((store) => store.flush()));
+    stepDrafts: comments.data?.stepDrafts ?? undefined,
+    isPreparing,
+    prepare: async () => {
+      setPreparing(true);
+      try {
+        await flush();
+        await comments.refetch();
+      } finally {
+        setPreparing(false);
+      }
     },
+    flush,
   };
   return <MarkupContext.Provider value={value}>{children}</MarkupContext.Provider>;
 }

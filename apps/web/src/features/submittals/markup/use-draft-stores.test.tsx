@@ -18,6 +18,7 @@ const layers = (editable: boolean): MarkupLayersResponse => ({
   canvasFileId: 'f',
   editable,
   myDraftLayerId: null,
+  stepDrafts: null,
   data: [],
 });
 

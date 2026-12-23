@@ -177,3 +177,35 @@ test('Record is off while a comment is still being typed', async ({ page }) => {
   const record = page.getByRole('dialog').getByRole('button', { name: /Record/ });
   await expect(record).toBeDisabled();
 });
+
+test('a decision sends what was shown, and shows it again when a colleague changed it', async ({
+  page,
+}) => {
+  const server = await serveMarkup(page, sheet);
+  await ready(page);
+  await pickTool(page, 'Rectangle');
+  await press(page, 0.1, 0.1, [0.3, 0.3]);
+  await pickTool(page, 'Comment');
+  await press(page, 0.5, 0.5);
+  await form(page).getByRole('textbox').fill('Move the drain');
+  await form(page).getByRole('button', { name: 'Add comment' }).click();
+  await expect(form(page)).toHaveCount(0);
+  await page.getByRole('radio').first().check();
+  await page.getByRole('textbox', { name: /^(Reason|Comment \(optional\))/ }).fill('See the marks');
+  await page.getByRole('button', { name: 'Record decision' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('1 mark and 1 comment');
+  await expect(dialog.getByRole('listitem')).toContainText('Move the drain');
+
+  server.colleagueChanges = 1;
+  await dialog.getByRole('button', { name: /Record/ }).click();
+  await expect(dialog.getByRole('alert')).toContainText('changed since you opened this');
+  await expect(dialog).toContainText('2 marks and 1 comment');
+  await expect(dialog).toContainText('See the marks');
+  await dialog.getByRole('button', { name: /Record/ }).click();
+  await expect(dialog).toHaveCount(0);
+  const [first, second] = server.decisions;
+  expect(first?.reviewDrafts).toMatchObject({ marks: 1, comments: 1 });
+  expect(second?.reviewDrafts).toMatchObject({ marks: 2, comments: 1 });
+  expect(second?.comment).toBe('See the marks');
+});

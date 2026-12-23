@@ -1,6 +1,7 @@
 import {
   DECISION_COMMENT_MAX_LENGTH,
   decisionCommentSchema,
+  PROBLEM_CODES,
   type StepDecisionBody,
   type SubmittalDetail,
   type SubmittalOutcome,
@@ -8,6 +9,8 @@ import {
 } from '@pm/contracts';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ApiError } from '../../api/errors';
+import { problemTextKey } from '../../api/problem-text';
 import { Button, Card, Dialog, Heading, TextArea } from '../../components/ui';
 import { useSignedInUser } from '../auth/session-context';
 import { CommandError } from './command-error';
@@ -66,6 +69,9 @@ function DecisionRecorded({ decision }: { readonly decision: string }) {
   );
 }
 
+const isDraftsChanged = (error: unknown): boolean =>
+  error instanceof ApiError && error.code === PROBLEM_CODES.reviewDraftsChanged;
+
 /**
  * The review codes the caller may record on an open step, with the reason in their words. The
  * reason is required where the server says so, and stays written if the request fails.
@@ -103,7 +109,7 @@ function DecisionPanel({
     if (written === undefined && isRequired) setProblem('needed');
     else if (written && !written.success) setProblem('invalid');
     else {
-      void markup?.flush();
+      void markup?.prepare();
       setAsking(true);
     }
   };
@@ -209,12 +215,13 @@ function DecisionPanel({
             </Button>
             <Button
               isLoading={decision.isPending}
-              disabled={markup?.isUnsaved === true}
+              disabled={markup?.isUnsaved === true || markup?.isPreparing === true}
               onClick={() => {
                 if (!chosen) return;
                 const body = {
                   outcome: chosen.outcome,
                   ...(written?.success ? { comment: written.data } : {}),
+                  ...(markup?.stepDrafts ? { reviewDrafts: markup.stepDrafts } : {}),
                 };
                 setSent(body);
                 decision.mutate(
@@ -223,6 +230,10 @@ function DecisionPanel({
                     onSuccess: () => {
                       close();
                       setAnswered(true);
+                    },
+                    onError: (error) => {
+                      // The drafts changed since they were shown: show them again, then decide.
+                      if (isDraftsChanged(error)) void markup?.prepare();
                     },
                   },
                 );
@@ -242,7 +253,14 @@ function DecisionPanel({
           </blockquote>
         )}
         <GoingOut />
-        {decision.error && <CommandError error={decision.error} />}
+        {decision.error &&
+          (isDraftsChanged(decision.error) ? (
+            <p role="alert" className="font-medium text-attention">
+              {t(problemTextKey(decision.error) ?? 'network', { ns: 'errors' })}
+            </p>
+          ) : (
+            <CommandError error={decision.error} />
+          ))}
       </Dialog>
     </Card>
   );

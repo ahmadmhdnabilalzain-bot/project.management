@@ -3,11 +3,14 @@ import {
   markupLayersSchema,
   putMarkupLayerRequestSchema,
   reviewCommentsSchema,
+  stepDecisionRequestSchema,
+  type StepDecisionBody,
   type MarkupDocument,
   type MarkupLayer,
   type ReviewComment,
 } from '@pm/contracts';
 import type { Page } from '@playwright/test';
+import { createHash } from 'node:crypto';
 import { FILES, submittals } from './submittal-data';
 import { COMPANY, fakeServer, PROJECT, SECOND_COMPANY } from './support';
 
@@ -34,6 +37,10 @@ export interface MarkupServer {
   /** How long a new comment takes to be answered, and whether it is then refused. */
   commentDelayMs: number;
   failComments: boolean;
+  /** Counts the changes a colleague makes, which change the digest of the drafts. */
+  colleagueChanges: number;
+  /** Every decision sent. */
+  readonly decisions: StepDecisionBody[];
 }
 
 export function sealedLayer(document: MarkupDocument, changes: Partial<MarkupLayer> = {}) {
@@ -68,6 +75,8 @@ export async function serveMarkup(
     failWith: undefined,
     commentDelayMs: 0,
     failComments: false,
+    colleagueChanges: 0,
+    decisions: [],
     ...initial,
   };
   const [underReview] = submittals(language);
@@ -87,6 +96,19 @@ export async function serveMarkup(
           })),
         }
       : underReview;
+
+  /** As the server summarises the company's drafts on the step. */
+  const stepDrafts = () => {
+    const drafts = server.comments.filter((entry) => entry.state === 'draft');
+    const versions = [server.version, drafts.length, server.colleagueChanges].join(':');
+    return server.isDecided
+      ? null
+      : {
+          marks: (server.draft?.annotations.length ?? 0) + server.colleagueChanges,
+          comments: drafts.length,
+          digest: createHash('sha256').update(versions).digest('hex'),
+        };
+  };
 
   await page.clock.setFixedTime(AT);
   await fakeServer(page, {
@@ -160,6 +182,7 @@ export async function serveMarkup(
             canvasFileId: FILE_ID,
             editable: !server.isDecided,
             myDraftLayerId: own[0]?.layerId ?? null,
+            stepDrafts: stepDrafts(),
             data: [...server.sealed, ...own],
           }),
         });
@@ -190,6 +213,7 @@ export async function serveMarkup(
         return route.fulfill({
           json: reviewCommentsSchema.parse({
             editable: !server.isDecided,
+            stepDrafts: stepDrafts(),
             data: server.comments,
           }),
         });
@@ -200,6 +224,28 @@ export async function serveMarkup(
         return route.fulfill({ json: { commentId: comment[1] } });
       }
       return route.fulfill({ json: record() });
+    },
+  );
+  await page.route(
+    (url) => url.pathname.startsWith(`${api}/workflow/steps`),
+    (route) => {
+      const body = stepDecisionRequestSchema.parse(route.request().postDataJSON());
+      server.decisions.push(body);
+      if (stepDrafts() && body.reviewDrafts?.digest !== stepDrafts()?.digest) {
+        return route.fulfill({
+          status: 409,
+          contentType: 'application/problem+json',
+          json: {
+            type: 'about:blank',
+            title: 'No',
+            status: 409,
+            code: 'REVIEW_DRAFTS_CHANGED',
+            requestId: 'req-e2e',
+          },
+        });
+      }
+      server.isDecided = true;
+      return route.fulfill({ json: {} });
     },
   );
   await page.goto(`/projects/${PROJECT.projectId}/document-control/submittals/${underReview.id}`);

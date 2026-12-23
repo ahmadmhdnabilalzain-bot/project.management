@@ -1,6 +1,7 @@
 /** The layers and comments of one revision, read from and written to the API. */
 import {
   createReviewCommentRoute,
+  deleteMarkupLayerRoute,
   deleteReviewCommentRoute,
   listMarkupLayersRoute,
   listReviewCommentsRoute,
@@ -166,5 +167,15 @@ export function useCommentCommands(client: ApiClient, scope: ProjectScope, revis
     },
     onSettled,
   });
-  return { add, change, remove };
+  /** A colleague's draft layer, so that nothing is sealed that the company does not stand by. */
+  const removeLayer = useMutation({
+    mutationFn: async ({ fileId, layer }: { fileId: string; layer: MarkupLayer }) => {
+      await client.call(deleteMarkupLayerRoute, {
+        params: { ...params(revision), fileId, layerId: layer.layerId },
+        ifMatch: layer.rowVersion ?? 0,
+      });
+    },
+    onSettled: () => queries.invalidateQueries({ queryKey: markupKey(scope, revision) }),
+  });
+  return { add, change, remove, removeLayer };
 }

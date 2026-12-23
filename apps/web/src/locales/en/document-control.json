@@ -190,11 +190,14 @@
     "goingOut": {
       "with": "Sent with this decision: {{what}}.",
       "and": " and ",
-      "unsaved": "Your marks or a comment are not saved yet. Finish them before recording."
+      "unsaved": "Your marks or a comment are not saved yet. Finish them before recording.",
+      "checking": "Checking what goes with this decision."
     },
     "toDecision": "Go to your decision",
     "full": "This file holds as many marks as it can. Delete some to draw more.",
-    "moreTools": "More drawing tools"
+    "moreTools": "More drawing tools",
+    "deleteLayer": "Delete the marks of {{name}}",
+    "confirmDeleteLayer": "Delete these marks? A colleague of your company drew them."
   },
   "steps": {
     "label": "Review steps",
