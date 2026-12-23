@@ -11,7 +11,7 @@ const cases = [
     switchProject: 'Switch project',
     toggle: 'Collapsible navigation',
     nav: 'Main navigation',
-    inbox: 'Nothing needs your action',
+    inbox: 'No updates yet',
     noProjects: 'No projects yet',
     home: 'Home',
     menu: 'Menu',
@@ -23,7 +23,7 @@ const cases = [
     switchProject: 'تبديل المشروع',
     toggle: 'قائمة التنقل القابلة للطي',
     nav: 'التنقل الرئيسي',
-    inbox: 'لا شيء يتطلب إجراءً منك',
+    inbox: 'لا توجد مستجدات بعد',
     noProjects: 'لا توجد مشاريع بعد',
     home: 'الرئيسية',
     menu: 'القائمة',
@@ -43,7 +43,7 @@ async function openFrame(
 
 for (const c of cases) {
   test.describe(`app frame (${c.language}, ${c.direction})`, () => {
-    test('shows the top bar, navigation and the empty My work inbox', async ({ page }) => {
+    test('shows the top bar, navigation and My work with no updates yet', async ({ page }) => {
       await openFrame(page, c.language, c.direction);
 
       await expect(page.getByRole('banner')).toBeVisible();

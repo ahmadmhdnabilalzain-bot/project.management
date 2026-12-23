@@ -1,5 +1,19 @@
 import { Body, Controller, HttpCode, Inject, Param, Query, Res } from '@nestjs/common';
-import { PROBLEM_CODES } from '@pm/contracts';
+import {
+  listNotificationsQuerySchema,
+  type ListNotificationsQuery,
+  listNotificationsRoute,
+  markAllReadRoute,
+  markReadRoute,
+  notificationIdSchema,
+  type NotificationListResponse,
+  type NotificationResponse,
+  PROBLEM_CODES,
+  readAllRequestSchema,
+  type ReadAllRequest,
+  type UnreadCountResponse,
+  unreadCountRoute,
+} from '@pm/contracts';
 import type { FastifyReply } from 'fastify';
 import { CurrentPrincipal } from '../../../../platform/authz/current-principal.decorator.js';
 import type { RequestPrincipal } from '../../../../platform/authz/request-principal.js';
@@ -10,20 +24,6 @@ import { ZodValidationPipe } from '../../../../platform/http/zod-validation.pipe
 import { type FeedItem } from '../feed/present.js';
 import { NotificationFeed } from '../feed/notification-feed.js';
 import { decodeFeedCursor, encodeFeedCursor } from './feed-cursor.js';
-import {
-  listNotificationsQuerySchema,
-  type ListNotificationsQuery,
-  listNotificationsRoute,
-  markAllReadRoute,
-  markReadRoute,
-  notificationIdSchema,
-  type NotificationListResponse,
-  type NotificationResponse,
-  readAllRequestSchema,
-  type ReadAllRequest,
-  type UnreadCountResponse,
-  unreadCountRoute,
-} from './notification.contract.js';
 import { nextLink } from '../../../../platform/http/next-link.js';
 
 const toResponse = (item: FeedItem): NotificationResponse => ({
@@ -48,16 +48,18 @@ export class NotificationController {
     @Res({ passthrough: true }) reply: FastifyReply,
     @Query(new ZodValidationPipe(listNotificationsQuerySchema)) query: ListNotificationsQuery,
   ): Promise<NotificationListResponse> {
-    const { limit, cursor } = query;
+    const { limit, cursor, language } = query;
     const before = cursor === undefined ? undefined : decodeFeedCursor(cursor);
-    const viewer = await this.feed.viewerFor(principal);
+    const reader = await this.feed.viewerFor(principal);
+    const viewer = language === undefined ? reader : { ...reader, locale: language };
     const page = await this.feed.list(viewer, {
       limit,
       ...(before === undefined ? {} : { before }),
     });
     const nextCursor = page.nextBefore === null ? null : encodeFeedCursor(page.nextBefore);
     if (nextCursor !== null) {
-      reply.header('link', nextLink(listNotificationsRoute.path, { limit, cursor: nextCursor }));
+      const next = { limit, cursor: nextCursor, ...(language === undefined ? {} : { language }) };
+      reply.header('link', nextLink(listNotificationsRoute.path, next));
     }
     return { data: page.items.map(toResponse), page: { limit, nextCursor } };
   }
