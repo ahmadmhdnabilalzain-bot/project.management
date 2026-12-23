@@ -2,6 +2,7 @@ import { and, desc, eq, inArray, type SQL, sql } from 'drizzle-orm';
 import { StaleVersionError } from '../../platform/concurrency/index.js';
 import { blockers, blockerUpdates, locationNodes } from '../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
+import { exactInstant, type InstantPosition } from '../../platform/http/cursor/instant-position.js';
 import type { Blocker, BlockerSourceKind, BlockerStatus } from './blocker.model.js';
 import { matching, openSource, partyReach, visible } from './blocker.queries.js';
 import { BlockerProjectReads } from './blocker.project-reads.js';
@@ -25,6 +26,11 @@ export type BlockerChange = Partial<
     | 'closedBy'
     | 'escalationLevel'
     | 'expectedClearDate'
+    | 'cancelReason'
+    | 'blockingOrgId'
+    | 'proxyOrgId'
+    | 'causeClass'
+    | 'causeAuthorityKind'
   >
 > &
   Pick<NewBlocker, 'updatedBy' | 'updatedAt'>;
@@ -40,6 +46,9 @@ export interface SourceKey {
   readonly blockingOrgId?: string | undefined;
 }
 
+/** A blocker as the list reads it, with the position its cursor would carry. */
+export type ListedBlocker = Blocker & { readonly cursorAt: string };
+
 export interface BlockerFilter {
   readonly role?: 'blocked' | 'blocking' | 'all' | undefined;
   readonly status?: BlockerStatus | undefined;
@@ -52,7 +61,7 @@ export interface BlockerFilter {
   readonly causeClass?: Blocker['causeClass'] | undefined;
   /** Open and needed before this date. */
   readonly lateOn?: string | undefined;
-  readonly after?: { readonly createdAt: Date; readonly id: string } | undefined;
+  readonly after?: InstantPosition | undefined;
   readonly limit: number;
 }
 
@@ -223,14 +232,14 @@ export class BlockerRepository extends BlockerProjectReads {
     projectId: string,
     visibility: BlockerVisibility,
     filter: BlockerFilter,
-  ): Promise<readonly Blocker[]> {
+  ): Promise<readonly ListedBlocker[]> {
     const rows = await tx
-      .select(columns)
+      .select({ ...columns, cursorAt: exactInstant(blockers.createdAt) })
       .from(blockers)
       .where(and(visible(projectId, visibility), matching(visibility.orgId, filter)))
       .orderBy(desc(blockers.createdAt), desc(blockers.id))
       .limit(filter.limit + 1);
-    return rows.map(toBlocker);
+    return rows.map(({ cursorAt, ...row }) => ({ ...toBlocker(row), cursorAt }));
   }
 
   async insert(tx: TenantTransaction, row: NewBlocker): Promise<string> {

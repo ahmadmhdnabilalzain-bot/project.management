@@ -108,7 +108,18 @@ const relayShape = {
   EVENTS_RELAY_MAX_CLAIMS: integerVariable(2, 100).default(10),
   EVENTS_RELAY_MAX_REFUNDED_FAILURES: integerVariable(1, 1_000).default(20),
   EVENTS_QUEUE_WAITING_LIMIT: integerVariable(100, 1_000_000).default(5_000),
+  /** How long a published event stays in the outbox. The database refuses less than 3 days. */
+  EVENTS_OUTBOX_RETENTION_DAYS: integerVariable(3, 90).default(14),
 };
+
+/** The operator command for failed events (`processes/dead-letters.ts`): both logins, no key. */
+const operatorSchema = z
+  .object({ ...commonShape, EVENTS_RELAY_DATABASE_URL: databaseUrl, DATABASE_URL: databaseUrl })
+  .superRefine((env, context) => {
+    checkCommon(env, context);
+    checkLogin(env, 'EVENTS_RELAY_DATABASE_URL', env.EVENTS_RELAY_DATABASE_URL, context);
+    checkLogin(env, 'DATABASE_URL', env.DATABASE_URL, context);
+  });
 
 /** `keyId:base64,keyId:base64`. The issue never echoes an entry. */
 const verifyKeys = requiredText.transform((value, context) => {
@@ -266,6 +277,7 @@ export interface ProcessConfig extends InstallationIdentity {
 export interface RelayConfig extends ProcessConfig {
   readonly serviceName: 'relay';
   readonly signing: { readonly keyId: string; readonly privateKey: string };
+  readonly outboxRetentionDays: number;
   readonly relay: {
     readonly batchSize: number;
     readonly leaseSeconds: number;
@@ -339,12 +351,31 @@ function toProcess(
   };
 }
 
+export interface OperatorConfig extends ProcessConfig {
+  /** The `pm_relay` login; `database` holds the application's. */
+  readonly relayDatabaseUrl: string;
+}
+
+export function loadOperatorConfig(environment: Environment): OperatorConfig {
+  const env = parse(operatorSchema, environment);
+  return {
+    ...toProcess(environment, env, env.DATABASE_URL, 0),
+    relayDatabaseUrl: env.EVENTS_RELAY_DATABASE_URL,
+  };
+}
+
+export function loadOperatorConfigFromProcess(): OperatorConfig {
+  registerSensitiveEnvironment(process.env);
+  return loadOperatorConfig(process.env);
+}
+
 export function loadRelayConfig(environment: Environment): RelayConfig {
   const env = parse(relaySchema, environment);
   return {
     ...toProcess(environment, env, env.EVENTS_RELAY_DATABASE_URL, env.EVENTS_RELAY_HEALTH_PORT),
     serviceName: 'relay',
     signing: { keyId: env.EVENTS_SIGNING_KEY_ID, privateKey: env.EVENTS_SIGNING_PRIVATE_KEY },
+    outboxRetentionDays: env.EVENTS_OUTBOX_RETENTION_DAYS,
     relay: {
       batchSize: env.EVENTS_RELAY_BATCH_SIZE,
       leaseSeconds: env.EVENTS_RELAY_LEASE_SECONDS,
@@ -432,6 +463,8 @@ const sweeperSchema = z
     ATTACHMENT_SWEEPER_BATCH_SIZE: integerVariable(1, 1_000).default(100),
     /** An upload never confirmed after this long is abandoned (ADR-0007 slice 2). */
     ATTACHMENT_PENDING_MAX_AGE_SECONDS: integerVariable(600, 2_592_000).default(86_400),
+    /** The orphan sweep of shared records' objects, with the worker's storage identity. */
+    ...workerStorageEnvShape,
   })
   .superRefine((env, context) => {
     checkProductionProfile(env, context);
@@ -445,9 +478,19 @@ const sweeperSchema = z
       env.ATTACHMENT_SWEEPER_DATABASE_URL,
       context,
     );
+    // Without any storage setting the sweeper only closes rows. With some, or told to delete, it
+    // is checked like the worker's: a half-configured store must not pass as "no store".
+    const names = [env.S3_BUCKET, env.S3_ACCESS_KEY_ID, env.S3_SECRET_ACCESS_KEY, env.S3_ENDPOINT];
+    if (env.ATTACHMENT_ORPHAN_SWEEP === 'delete' || names.some((value) => value !== undefined)) {
+      const production = effectiveProfile(env) === 'production';
+      checkWorkerStorage(env, { strict: isStrict(env), production, documentsOff: true }, context);
+    }
   });
 
-/** The abandoned-upload sweeper asks only for its own login: no API database, no object storage. */
+/**
+ * The attachment sweeper asks for its own login and, unless the orphan sweep is off, the storage
+ * identity that may list and delete. No API database.
+ */
 export interface SweeperConfig extends InstallationIdentity {
   readonly logLevel: CommonEnv['LOG_LEVEL'];
   readonly database: {
@@ -457,6 +500,9 @@ export interface SweeperConfig extends InstallationIdentity {
   };
   readonly pendingMaxAgeSeconds: number;
   readonly batchSize: number;
+  readonly orphanSweep: SweepMode;
+  /** Null when none is configured: then no object is looked at. */
+  readonly storage: ObjectStorageConfig | null;
 }
 
 export function loadSweeperConfig(environment: Environment): SweeperConfig {
@@ -472,6 +518,8 @@ export function loadSweeperConfig(environment: Environment): SweeperConfig {
     },
     pendingMaxAgeSeconds: env.ATTACHMENT_PENDING_MAX_AGE_SECONDS,
     batchSize: env.ATTACHMENT_SWEEPER_BATCH_SIZE,
+    orphanSweep: env.ATTACHMENT_ORPHAN_SWEEP,
+    storage: toWorkerStorage(env),
   };
 }
 

@@ -26,8 +26,7 @@
         "name": "party-consultant",
         "description": "Demo party type: consultant (engineer or supervisor)"
       },
-      { "name": "party-contractor", "description": "Demo party type: main contractor" },
-      { "name": "party-subcontractor", "description": "Demo party type: subcontractor" }
+      { "name": "party-contractor", "description": "Demo party type: main contractor" }
     ]
   },
   "clients": [
@@ -88,18 +87,6 @@
       "realmRoles": ["party-contractor"],
       "credentials": [
         { "type": "password", "value": "${DEMO_PASSWORD_CONTRACTOR}", "temporary": false }
-      ]
-    },
-    {
-      "username": "demo.subcontractor@example.com",
-      "enabled": true,
-      "emailVerified": true,
-      "firstName": "Demo",
-      "lastName": "Subcontractor",
-      "email": "demo.subcontractor@example.com",
-      "realmRoles": ["party-subcontractor"],
-      "credentials": [
-        { "type": "password", "value": "${DEMO_PASSWORD_SUBCONTRACTOR}", "temporary": false }
       ]
     }
   ]

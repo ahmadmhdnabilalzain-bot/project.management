@@ -10,7 +10,9 @@ import { ColumnEncryption } from '../column-encryption.js';
 import { loadEscrowSealer } from '../escrow.js';
 import { DrizzleKeyCanaryStore, KeyCanary } from '../key-canary.js';
 import { keyHolders, type KeyHolders } from '../key-holders.js';
+import type { KeyProof } from '../key-proof.js';
 import { createKeyPort } from '../key-port.factory.js';
+import { createKeyProof } from '../key-services.js';
 import { createKeyStore } from '../key-store/key-store.js';
 import type { TransitClient } from '../key-store/transit-client.js';
 import { DrizzlePersonDataKeyStore } from '../person-data-key-store.js';
@@ -25,6 +27,8 @@ export interface KeyCli {
   readonly client: TransitClient;
   readonly keys: PersonKeyUpkeep;
   readonly canary: KeyCanary;
+  /** The API's proof of the key store, for a command that makes a person key. */
+  readonly proof: KeyProof;
   readonly audit: AuditWriter;
   readonly inTenant: <Result>(run: (tx: TenantTransaction) => Promise<Result>) => Promise<Result>;
   /** Person keys are visible only in their holder's scope. */
@@ -58,12 +62,10 @@ export function runKeyCli(
       config.database.statementTimeoutMs,
     );
     try {
-      const keys = new PersonKeyUpkeep(
-        createKeyPort(config, { sessions: null, personData: client }),
-        new DrizzlePersonDataKeyStore(),
-        logger,
-        { escrow: loadEscrowSealer(config.crypto.escrowKeyFile) },
-      );
+      const keyPort = createKeyPort(config, { sessions: null, personData: client });
+      const keys = new PersonKeyUpkeep(keyPort, new DrizzlePersonDataKeyStore(), logger, {
+        escrow: loadEscrowSealer(config.crypto.escrowKeyFile),
+      });
       await command({
         logger,
         config,
@@ -71,6 +73,7 @@ export function runKeyCli(
         client,
         keys,
         canary: new KeyCanary(new ColumnEncryption(keys, logger), new DrizzleKeyCanaryStore()),
+        proof: createKeyProof(config, database, keyPort, logger),
         audit: new AuditWriter(),
         inTenant: (work) => database.withTenant(tenant.data, work),
         holders: keyHolders(database, tenant.data),

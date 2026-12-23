@@ -22,6 +22,7 @@ import {
 } from '@pm/policy';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { DomainError } from '../errors/domain-error.js';
+import { ALLOWED_WHILE_SUSPENDED_KEY } from './allowed-while-suspended.decorator.js';
 import { AUTHORISED_IN_SERVICE_KEY } from './authorised-in-service.decorator.js';
 import { PRINCIPAL_SOURCE, type PrincipalSource } from './principal-source.js';
 import { ModuleDisabledError } from '../modules/module-disabled.error.js';
@@ -128,8 +129,13 @@ export class PolicyGuard implements CanActivate {
         'Authentication is required.',
       );
     }
+    // Taking access away stays open to a suspended company; the decision below still applies.
+    const mayShed =
+      company &&
+      this.reflector.get<boolean | undefined>(ALLOWED_WHILE_SUSPENDED_KEY, context.getHandler()) ===
+        true;
     // The policy refuses write permissions too; this also covers a route whose permission reads.
-    if (principal.suspended === true && !SAFE_METHODS.has(request.method)) {
+    if (principal.suspended === true && !SAFE_METHODS.has(request.method) && !mayShed) {
       this.logger.info(
         { principalId: principal.userId, effect: 'deny', reason: 'PARTY_SUSPENDED' },
         'Authorization decision',
@@ -175,7 +181,7 @@ export class PolicyGuard implements CanActivate {
       throw notFound();
     }
     const decision = company
-      ? this.decideForCompany(request, requirement.permission, resource)
+      ? this.decideForCompany(request, requirement.permission, resource, mayShed)
       : decide({ principal, permission: requirement.permission, resource, options: this.options });
     this.logger[decision.effect === 'allow' ? 'debug' : 'info'](
       {
@@ -211,6 +217,8 @@ export class PolicyGuard implements CanActivate {
       request.actor = toActor(principal);
       return true;
     }
+    // A suspended caller's refused write is a 403 on every route, this one included.
+    if (mayShed && principal.suspended === true) throw forbidden();
     const visibility =
       visibleTo === undefined
         ? decision.visibility
@@ -243,12 +251,14 @@ export class PolicyGuard implements CanActivate {
     request: PrincipalRequest,
     permission: Permission,
     resource: ResourceContext,
+    mayShed: boolean,
   ): Decision {
     if (request.company === undefined) {
       this.logger.error({ permission }, 'No company was resolved for a company route');
       throw forbidden();
     }
-    return decideCompany(request.company, permission, resource);
+    const seat = mayShed ? { ...request.company, suspended: false } : request.company;
+    return decideCompany(seat, permission, resource);
   }
 
   /**

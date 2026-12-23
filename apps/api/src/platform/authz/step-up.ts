@@ -32,6 +32,8 @@ export interface SessionAuthentication {
    * `authTime`. Made by the server: a request id can be chosen by the caller.
    */
   readonly eventId: string;
+  /** Who the provider says this is: the issuer and subject of the ID token. */
+  readonly identity: { readonly issuer: string; readonly subject: string };
 }
 
 export interface StepUpCheck {

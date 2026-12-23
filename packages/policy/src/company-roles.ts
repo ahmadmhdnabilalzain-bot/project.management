@@ -1,16 +1,31 @@
 import { decide } from './decide.js';
+import { partyOk } from './decision-rules.js';
+import { ROLE_GRANTS, type RoleId } from './generated/role-grants.js';
 import { ReasonCode } from './model.js';
 import type { Decision, PartyType, Principal, ResourceContext } from './model.js';
 import type { Permission } from './generated/catalogue.js';
-import type { RoleId } from './generated/role-grants.js';
 import { heldAtCompany } from './held-permissions.js';
 
-/** The roles a person can hold in a company, outside any project (RULINGS 15). A closed list. */
-export const COMPANY_ROLE_IDS = [
+/** Held in a company and never on a project seat (RULINGS 15). */
+export const COMPANY_ONLY_ROLE_IDS = [
   'tenant_admin',
   'read_only_auditor',
   'organisation_admin',
 ] as const satisfies readonly RoleId[];
+
+/**
+ * The jobs with a company's private staff papers (RULINGS 29). Held in the company for the papers,
+ * which belong to no project. A project seat may hold one too, for that project's own work; the
+ * seat never opens the papers. The company's administrator appoints and removes these.
+ */
+export const COMPANY_STAFF_ROLE_IDS = [
+  'hr_officer',
+  'timekeeper_hr',
+] as const satisfies readonly RoleId[];
+export type CompanyStaffRoleId = (typeof COMPANY_STAFF_ROLE_IDS)[number];
+
+/** The roles a person can hold in a company, outside any project. A closed list. */
+export const COMPANY_ROLE_IDS = [...COMPANY_ONLY_ROLE_IDS, ...COMPANY_STAFF_ROLE_IDS] as const;
 export type CompanyRoleId = (typeof COMPANY_ROLE_IDS)[number];
 
 /** Held in the host company only. */
@@ -19,9 +34,33 @@ export const HOST_ONLY_COMPANY_ROLES = [
   'read_only_auditor',
 ] as const satisfies readonly CompanyRoleId[];
 
-/** True for a key that is held in a company, and so is never a role of a project seat. */
-export function isCompanyRole(key: string): key is CompanyRoleId {
-  return (COMPANY_ROLE_IDS as readonly string[]).includes(key);
+/** True for a key that is held in a company alone, and so is never a role of a project seat. */
+export function isCompanyOnlyRole(key: string): key is (typeof COMPANY_ONLY_ROLE_IDS)[number] {
+  return (COMPANY_ONLY_ROLE_IDS as readonly string[]).includes(key);
+}
+
+/**
+ * Whether the role can work in a company of these party types. A company route asks every party
+ * type, so a role that one of them refuses would be held and grant nothing.
+ */
+export function companyRoleFitsParty(
+  roleId: CompanyRoleId,
+  partyTypes: CompanySeat['partyTypes'],
+): boolean {
+  const role = ROLE_GRANTS[roleId];
+  return (
+    partyTypes.length > 0 &&
+    partyTypes.every((type) =>
+      partyOk(role, {
+        userId: '',
+        tenantId: '',
+        orgId: '',
+        partyType: type.class,
+        partyTypeId: type.id,
+        assignments: [],
+      }),
+    )
+  );
 }
 
 /** The company register: all a host administrator does on another company's record. */
@@ -41,6 +80,8 @@ export interface CompanySeat {
   /** The company's own party types that can sign in; record-only types are left out. */
   readonly partyTypes: readonly { readonly id: string; readonly class: PartyType }[];
   readonly roles: readonly CompanyRoleId[];
+  /** Every appointment of a guest company is suspended: it reads and changes nothing. */
+  readonly suspended?: boolean;
 }
 
 /** The role keys that count for this company: unknown keys and misplaced host roles are dropped. */
@@ -52,7 +93,7 @@ export function companyRolesFor(hostTenant: boolean, keys: readonly string[]): C
 }
 
 /** One principal for each party type of the company: the policy judges one type at a time. */
-function principals(seat: CompanySeat): Principal[] {
+export function companyPrincipals(seat: CompanySeat): Principal[] {
   const assignments = companyRolesFor(seat.hostTenant, seat.roles).map((roleId) => ({
     roleId,
     scope: { level: 'tenant' as const },
@@ -64,6 +105,7 @@ function principals(seat: CompanySeat): Principal[] {
     partyType: type.class,
     partyTypeId: type.id,
     ...(seat.hostTenant ? { hostTenant: true } : {}),
+    ...(seat.suspended === true ? { suspended: true } : {}),
     assignments,
   }));
 }
@@ -86,7 +128,7 @@ export function decideCompany(
   resource: ResourceContext,
 ): Decision {
   const ofProject = resource.projectId !== undefined;
-  const decisions = principals(ofProject ? { ...seat, roles: [] } : seat).map((principal) =>
+  const decisions = companyPrincipals(ofProject ? { ...seat, roles: [] } : seat).map((principal) =>
     decide({ principal, permission, resource }),
   );
   const refused = decisions.find((decision) => decision.effect !== 'allow');
@@ -102,6 +144,6 @@ export function decideCompany(
 
 /** For showing or hiding company screens. Never an authorisation. */
 export function heldCompanyPermissions(seat: CompanySeat): Permission[] {
-  const [first = [], ...others] = principals(seat).map(heldAtCompany);
+  const [first = [], ...others] = companyPrincipals(seat).map(heldAtCompany);
   return first.filter((permission) => others.every((held) => held.includes(permission)));
 }

@@ -48,7 +48,7 @@ documents:
     issued_day: -200
   - id: 'doc-fac-401'
     kind: 'drawing'
-    number: 'ARC-FC-401'
+    number: 'ARC-LH-401'
     title: 'Facade unit types and fixings'
     discipline: 'architecture'
     revision: 'B'
@@ -111,7 +111,7 @@ documents:
     issued_day: -480
   - id: 'doc-mom-014'
     kind: 'document'
-    number: 'MOM-WPM-014'
+    number: 'MOM-LH-WPM-014'
     title: 'Weekly progress meeting minutes, no. 14'
     discipline: 'management'
     revision: '1'
@@ -129,7 +129,7 @@ documents:
     issued_day: -12
 submittals:
   - id: 'sub-001'
-    number: 'SUB-FC-MS-001'
+    number: 'SUB-LH-MS-001'
     kind: 'MS'
     title: 'Facade unit hoisting method statement'
     status: 'draft'
@@ -143,7 +143,7 @@ submittals:
     comment_actions: []
     resubmission_blocked: false
   - id: 'sub-002'
-    number: 'SUB-FC-MAS-014'
+    number: 'SUB-LH-MAS-020'
     kind: 'MAS'
     title: 'Fire-rated cable trays'
     status: 'submitted'
@@ -157,7 +157,7 @@ submittals:
     comment_actions: []
     resubmission_blocked: false
   - id: 'sub-003'
-    number: 'SUB-FC-SD-009'
+    number: 'SUB-LH-SD-009'
     kind: 'shop_drawing'
     title: 'Ceiling grid layout, L5 and L6'
     status: 'contractor_check'
@@ -171,7 +171,7 @@ submittals:
     comment_actions: []
     resubmission_blocked: false
   - id: 'sub-004'
-    number: 'SUB-FC-MAS-011'
+    number: 'SUB-LH-MAS-019'
     kind: 'MAS'
     title: 'Acoustic plasterboard'
     status: 'returned_incomplete'
@@ -188,21 +188,21 @@ submittals:
         status: 'open'
     resubmission_blocked: false
   - id: 'sub-005'
-    number: 'SUB-FC-MAS-013'
+    number: 'SUB-LH-MAS-017'
     kind: 'MAS'
     title: 'Chilled water pipe insulation'
     status: 'in_review'
     review_code: null
     contractor_company: 'mep-palmcool'
     subcontractor_company: 'dom-quillon-hvac'
-    reviewer_company: 'sup-keystone'
+    reviewer_company: 'mepc-cobalt-grove'
     submitted_day: -8
     required_on_site_day: 30
     revision: 0
     comment_actions: []
     resubmission_blocked: false
   - id: 'sub-006'
-    number: 'SUB-FC-MAS-008'
+    number: 'SUB-LH-MAS-008'
     kind: 'MAS'
     title: 'Apartment door hardware'
     status: 'review_a'
@@ -216,7 +216,7 @@ submittals:
     comment_actions: []
     resubmission_blocked: false
   - id: 'sub-007'
-    number: 'SUB-FC-MAS-016'
+    number: 'SUB-LH-MAS-016'
     kind: 'MAS'
     title: 'CCTV cameras and network video recorder'
     status: 'review_b'
@@ -236,7 +236,7 @@ submittals:
         status: 'open'
     resubmission_blocked: true
   - id: 'sub-008'
-    number: 'SUB-FC-SD-006'
+    number: 'SUB-LH-SD-006'
     kind: 'shop_drawing'
     title: 'Curtain wall brackets'
     status: 'b_acknowledged'
@@ -253,7 +253,7 @@ submittals:
         status: 'closed'
     resubmission_blocked: false
   - id: 'sub-009'
-    number: 'SUB-FC-MAS-005'
+    number: 'SUB-LH-MAS-005'
     kind: 'MAS'
     title: 'Lobby stone cladding sample'
     status: 'developer_approval'
@@ -267,9 +267,9 @@ submittals:
     comment_actions: []
     resubmission_blocked: false
   - id: 'sub-010'
-    number: 'SUB-FC-SD-004'
+    number: 'SUB-LH-SD-004'
     kind: 'shop_drawing'
-    title: 'Transfer beam reinforcement, podium'
+    title: 'Roof plant plinth and parapet reinforcement'
     status: 'review_c'
     review_code: 'C'
     contractor_company: 'gc-ironbark'
@@ -284,7 +284,7 @@ submittals:
         status: 'open'
     resubmission_blocked: false
   - id: 'sub-011'
-    number: 'SUB-FC-MAS-003'
+    number: 'SUB-LH-MAS-003'
     kind: 'MAS'
     title: 'Alternative waterproofing membrane'
     status: 'review_d'
@@ -298,7 +298,7 @@ submittals:
     comment_actions: []
     resubmission_blocked: false
   - id: 'sub-012'
-    number: 'SUB-FC-MAS-001'
+    number: 'SUB-LH-MAS-001'
     kind: 'MAS'
     title: 'Reinforcement steel, grade and origin'
     status: 'closed_approved'
@@ -312,7 +312,7 @@ submittals:
     comment_actions: []
     resubmission_blocked: false
   - id: 'sub-013'
-    number: 'SUB-FC-MAS-006'
+    number: 'SUB-LH-MAS-006'
     kind: 'MAS'
     title: 'Apartment door frames, steel'
     status: 'closed_approved'
@@ -326,21 +326,21 @@ submittals:
     comment_actions: []
     resubmission_blocked: false
   - id: 'sub-014'
-    number: 'SUB-FC-MAS-007'
+    number: 'SUB-LH-MAS-007'
     kind: 'MAS'
     title: 'Chilled water pipe DN100'
     status: 'closed_approved'
     review_code: 'A'
     contractor_company: 'mep-palmcool'
     subcontractor_company: null
-    reviewer_company: 'sup-keystone'
+    reviewer_company: 'mepc-cobalt-grove'
     submitted_day: -17
     required_on_site_day: -10
     revision: 0
     comment_actions: []
     resubmission_blocked: false
   - id: 'sub-015'
-    number: 'SUB-FC-MAS-010'
+    number: 'SUB-LH-MAS-018'
     kind: 'MAS'
     title: 'Acoustic ceiling tiles'
     status: 'in_review'
@@ -355,7 +355,7 @@ submittals:
     resubmission_blocked: false
 rfis:
   - id: 'rfi-001'
-    number: 'RFI-FC-031'
+    number: 'RFI-LH-029'
     subject: 'Ceiling height conflict with HVAC duct, corridor L7'
     status: 'open'
     raised_by: 'u-dina'
@@ -367,7 +367,7 @@ rfis:
     cost_impact: false
     time_impact: true
   - id: 'rfi-002'
-    number: 'RFI-FC-036'
+    number: 'RFI-LH-036'
     subject: 'CCTV camera positions in lift lobbies'
     status: 'open'
     raised_by: 'u-priya'
@@ -379,7 +379,7 @@ rfis:
     cost_impact: false
     time_impact: false
   - id: 'rfi-003'
-    number: 'RFI-FC-029'
+    number: 'RFI-LH-031'
     subject: 'Fire damper access panel locations'
     status: 'answered'
     raised_by: 'u-priya'
@@ -391,7 +391,7 @@ rfis:
     cost_impact: false
     time_impact: false
   - id: 'rfi-004'
-    number: 'RFI-FC-017'
+    number: 'RFI-LH-017'
     subject: 'Podium slab penetration sizes'
     status: 'closed'
     raised_by: 'u-faris'
@@ -403,7 +403,7 @@ rfis:
     cost_impact: true
     time_impact: false
   - id: 'rfi-005'
-    number: 'RFI-FC-037'
+    number: 'RFI-LH-037'
     subject: 'Facade bracket embed tolerance'
     status: 'open'
     raised_by: 'u-dina'
@@ -415,7 +415,7 @@ rfis:
     cost_impact: false
     time_impact: false
   - id: 'rfi-006'
-    number: 'RFI-FC-033'
+    number: 'RFI-LH-033'
     subject: 'Civil defence panel location on L1'
     status: 'answered'
     raised_by: 'u-faris'

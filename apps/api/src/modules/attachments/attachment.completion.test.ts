@@ -136,10 +136,18 @@ describe('completeUpload when a step fails', () => {
     expect(context.memory.keys()).toEqual([]);
   });
 
-  it('never logs the hash', async () => {
+  it.each([
+    ['the right hash', UPLOADED_SHA256],
+    ['a wrong hash', '0'.repeat(64)],
+  ])('never logs the hash: %s', async (_what, declared) => {
     const { context, complete } = await ready();
-    await complete();
+    await complete(declared).catch(() => undefined);
 
-    expect(JSON.stringify(context.logger.info.mock.calls)).not.toContain(UPLOADED_SHA256);
+    const calls = Object.values(context.logger).flatMap((level) =>
+      vi.isMockFunction(level) ? level.mock.calls : [],
+    );
+    expect(calls).not.toEqual([]);
+    expect(JSON.stringify(calls)).not.toContain(UPLOADED_SHA256);
+    expect(JSON.stringify(calls)).not.toContain(declared);
   });
 });

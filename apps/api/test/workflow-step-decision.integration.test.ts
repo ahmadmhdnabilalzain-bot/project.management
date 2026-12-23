@@ -391,7 +391,7 @@ describe('deciding a step', () => {
           expectedStepRowVersion: 1,
         }),
       ),
-    ).resolves.toBe(instanceId);
+    ).resolves.toMatchObject({ instanceId });
   });
 });
 

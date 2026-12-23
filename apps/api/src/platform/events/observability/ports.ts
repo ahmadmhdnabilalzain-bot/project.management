@@ -9,6 +9,8 @@ export interface EventMetrics {
   increment(name: string, labels?: Readonly<Record<string, string>>, value?: number): void;
   /** Sets a gauge. */
   gauge(name: string, value: number, labels?: Readonly<Record<string, string>>): void;
+  /** Records one value of a histogram. */
+  histogram(name: string, value: number, labels?: Readonly<Record<string, string>>): void;
 }
 
 /** Metric names, exactly as documented in ADR-0013 D9. */
@@ -24,6 +26,10 @@ export const EVENT_METRICS = {
   relayBatchFailuresTotal: 'events_relay_batch_failures_total',
   consumerFailuresTotal: 'events_consumer_failures_total',
   consumerOutcomesTotal: 'events_consumer_outcomes_total',
+  consumerDurationSeconds: 'events_consumer_duration_seconds',
+  publishLatencySeconds: 'events_publish_latency_seconds',
+  queueJobCount: 'bullmq_job_count',
+  queueOldestWaitingAgeSeconds: 'events_queue_oldest_waiting_age_seconds',
 } as const;
 
 /** Structured log sink. A pino logger satisfies it. Fields never include payload content. */
@@ -36,6 +42,17 @@ export interface EventLogger {
 /** Metrics kept in memory: the default for tests, and a handy probe in integration tests. */
 export class InMemoryEventMetrics implements EventMetrics {
   private readonly values = new Map<string, number>();
+  private readonly recorded = new Map<string, number[]>();
+
+  histogram(name: string, value: number, labels: Readonly<Record<string, string>> = {}): void {
+    const key = keyOf(name, labels);
+    this.recorded.set(key, [...(this.recorded.get(key) ?? []), value]);
+  }
+
+  /** Every value recorded for a histogram series, oldest first. */
+  observations(name: string, labels: Readonly<Record<string, string>> = {}): readonly number[] {
+    return this.recorded.get(keyOf(name, labels)) ?? [];
+  }
 
   increment(name: string, labels: Readonly<Record<string, string>> = {}, value = 1): void {
     const key = keyOf(name, labels);

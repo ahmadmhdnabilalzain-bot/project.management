@@ -64,7 +64,7 @@ provisional_approvals:
       applicant_company: 'lead-alder-finch'
       applicant_role: 'consultant'
       status: 'approved'
-      submitted_day: -900
+      submitted_day: -845
       decided_day: -840
       reference: '999-DES-0004'
       valid_until_day: null
@@ -111,14 +111,15 @@ provisional_approvals:
       uploaded_by: 'u-dina'
     - id: 'apr-007'
       register_id: 'DXB-26'
+      activity: 'bla-001'
       title: 'Piling inspection and completion'
       stage: 'construction'
       authority_company: 'auth-building-control'
       applicant_company: 'gc-ironbark'
       applicant_role: 'contractor'
       status: 'approved'
-      submitted_day: -344
-      decided_day: -342
+      submitted_day: -295
+      decided_day: -293
       reference: '999-INS-0007'
       valid_until_day: null
       prerequisites:
@@ -136,10 +137,10 @@ provisional_approvals:
       applicant_company: 'gc-ironbark'
       applicant_role: 'contractor'
       status: 'approved'
-      submitted_day: -303
-      decided_day: -302
+      submitted_day: -290
+      decided_day: -289
       reference: '999-INS-0008'
-      valid_until_day: -297
+      valid_until_day: -284
       prerequisites:
         - 'apr-007'
       permit: null
@@ -220,7 +221,7 @@ provisional_approvals:
           due_day: 6
           status: 'open'
         - id: 'aic-002'
-          text: 'Smoke damper access panels are missing in the L7 corridor ceiling'
+          text: 'Smoke damper access panels are missing in the L7 corridor services zone'
           owner: 'u-tomas'
           due_day: 8
           status: 'open'

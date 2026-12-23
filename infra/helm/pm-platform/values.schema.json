@@ -7,6 +7,19 @@
   "allOf": [
     {
       "if": {
+        "required": ["objectStorage"],
+        "properties": {
+          "objectStorage": { "required": ["allowPlaintext"], "properties": { "allowPlaintext": { "const": true } } }
+        }
+      },
+      "else": {
+        "properties": {
+          "objectStorage": { "properties": { "endpoint": { "pattern": "^(https://[^\\s]+)?$" } } }
+        }
+      }
+    },
+    {
+      "if": {
         "required": ["worker"],
         "properties": {
           "worker": { "required": ["workflowTimers"], "properties": { "workflowTimers": { "const": false } } }
@@ -119,6 +132,7 @@
         "replicaCount": { "type": "integer", "minimum": 1 },
         "healthPort": { "$ref": "#/$defs/port" },
         "poolMax": { "type": "integer", "minimum": 1, "maximum": 100 },
+        "outboxRetentionDays": { "type": "integer", "minimum": 3, "maximum": 90 },
         "resources": { "$ref": "#/$defs/resources" },
         "topologySpreadConstraints": { "type": "array", "items": { "type": "object" } },
         "podAnnotations": { "type": "object", "additionalProperties": { "type": "string" } },
@@ -305,6 +319,7 @@
         "bucket": { "$ref": "#/$defs/nonEmpty" },
         "region": { "$ref": "#/$defs/nonEmpty" },
         "forcePathStyle": { "type": "boolean" },
+        "allowPlaintext": { "type": "boolean" },
         "acceptUnrestrictedUploadIdentity": { "type": "boolean" },
         "credentialsSecretRef": {
           "type": "object",
@@ -602,6 +617,15 @@
     "web": { "$ref": "#/$defs/workload" },
     "relay": { "$ref": "#/$defs/eventProcess" },
     "worker": { "$ref": "#/$defs/workerProcess" },
+    "deadLetters": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "args": { "type": "array", "items": { "type": "string" } },
+        "activeDeadlineSeconds": { "type": "integer", "minimum": 60 },
+        "resources": { "$ref": "#/$defs/resources" }
+      }
+    },
     "republish": {
       "type": "object",
       "additionalProperties": false,

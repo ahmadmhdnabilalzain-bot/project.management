@@ -11,8 +11,10 @@ import {
   certificateCheckEnvShape,
   checkCertificateVerification,
   checkDatabaseTransport,
+  checkObjectStorageTransport,
   checkValkeyTransport,
   databaseTransportEnvShape,
+  objectStorageTransportEnvShape,
   sessionValkeyTransportEnvShape,
   valkeyTransportEnvShape,
 } from './transport-security.js';
@@ -114,6 +116,7 @@ const baseEnvSchema = z.object({
   ...installationEnvShape,
   ...keyStoreEnvShape,
   ...databaseTransportEnvShape,
+  ...objectStorageTransportEnvShape,
   ...valkeyTransportEnvShape,
   ...sessionValkeyTransportEnvShape,
   ...certificateCheckEnvShape,
@@ -149,7 +152,10 @@ const baseEnvSchema = z.object({
   ATTACHMENT_ALLOWED_CONTENT_TYPES: commaSeparatedList.default(() => [
     ...DEFAULT_ATTACHMENT_CONTENT_TYPES.split(','),
   ]),
-  /** Lifetime of presigned upload and download URLs. Threat model T-18: 5 minutes at most. */
+  /**
+   * Lifetime of a presigned upload URL: 5 minutes at most (threat model T-18). A link that reads a
+   * file lives at most 60 seconds (ADR-0007), whatever this says; a lower value shortens it too.
+   */
   ATTACHMENT_URL_TTL_SECONDS: integerVariable(10, 300).default(300),
   /** Large files hashed at once in one process; each holds memory and a storage connection. */
   ATTACHMENT_MAX_CONCURRENT_COMPLETIONS: integerVariable(1, 64).default(4),
@@ -370,7 +376,29 @@ function checkTransport(env: Env, context: z.core.$RefinementCtx): void {
     'SESSION_VALKEY_ALLOW_PLAINTEXT',
     context,
   );
+  checkObjectStorageTransport(
+    { variable: 'S3_ENDPOINT', url: env.S3_ENDPOINT, allowPlaintext: env.S3_ALLOW_PLAINTEXT },
+    context,
+  );
   checkCertificateVerification(env, context);
+}
+
+const VALKEY_DEFAULT_PORT = '6379';
+
+/**
+ * Host and port, not the strings: another database number, password or scheme on one server
+ * still shares its memory and its eviction policy.
+ */
+function isSameValkeyServer(first: string, second: string): boolean {
+  if (!URL.canParse(first) || !URL.canParse(second)) {
+    return first === second;
+  }
+  const serverOf = (url: string): string => {
+    const { hostname, port } = new URL(url);
+    const host = hostname.toLowerCase().replace(/\.$/, '');
+    return `${host}:${port === '' ? VALKEY_DEFAULT_PORT : String(Number(port))}`;
+  };
+  return serverOf(first) === serverOf(second);
 }
 
 function checkAuthConfig(env: Env, context: z.core.$RefinementCtx): void {
@@ -396,7 +424,8 @@ function checkAuthConfig(env: Env, context: z.core.$RefinementCtx): void {
   if (
     authRequired &&
     env.SESSION_VALKEY_URL !== undefined &&
-    env.SESSION_VALKEY_URL === env.VALKEY_URL
+    env.VALKEY_URL !== undefined &&
+    isSameValkeyServer(env.SESSION_VALKEY_URL, env.VALKEY_URL)
   ) {
     context.addIssue({
       code: 'custom',
@@ -412,7 +441,8 @@ function checkAuthConfig(env: Env, context: z.core.$RefinementCtx): void {
       message: 'is required when SESSION_KEY_PROVIDER is "local"',
     });
   }
-  if (env.PUBLIC_ORIGIN !== undefined) {
+  // A value that is no URL has its issue from the schema already; `new URL` would throw over it.
+  if (env.PUBLIC_ORIGIN !== undefined && URL.canParse(env.PUBLIC_ORIGIN)) {
     const origin = new URL(env.PUBLIC_ORIGIN);
     if (origin.origin !== env.PUBLIC_ORIGIN) {
       context.addIssue({
@@ -434,6 +464,7 @@ function checkAuthConfig(env: Env, context: z.core.$RefinementCtx): void {
   if (
     env.PUBLIC_ORIGIN !== undefined &&
     env.OIDC_ISSUER_URL !== undefined &&
+    URL.canParse(env.OIDC_ISSUER_URL) &&
     new URL(env.OIDC_ISSUER_URL).protocol !== 'https:' &&
     effectiveProfile(env) !== 'local'
   ) {
@@ -615,6 +646,7 @@ export interface AttachmentConfig {
   readonly maxSizeBytes: number;
   /** Lower-case media types, without parameters. Anything else is refused. */
   readonly allowedContentTypes: readonly string[];
+  /** Upload links. Read links are capped at 60 seconds: see `attachment-link-lifetime.ts`. */
   readonly urlTtlSeconds: number;
   readonly maxConcurrentCompletions: number;
   readonly scan: ScanConfig;

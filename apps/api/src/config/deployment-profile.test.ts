@@ -110,7 +110,7 @@ describe('SECURITY_LOG_CLIENT_IP', () => {
     NODE_ENV: 'production',
     ...TEST_INSTALLATION,
     TELEMETRY_MODE: 'off',
-    S3_ENDPOINT: 'http://localhost:9000',
+    S3_ENDPOINT: 'https://localhost:9000',
     S3_REGION: 'us-east-1',
     S3_BUCKET: 'pm',
     S3_ACCESS_KEY_ID: 'k',

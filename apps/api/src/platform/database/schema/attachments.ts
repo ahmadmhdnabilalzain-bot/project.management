@@ -1,3 +1,9 @@
+import {
+  ATTACHMENT_REFUSAL_REASONS,
+  ATTACHMENT_STATUSES,
+  type AttachmentRefusalReason,
+  type AttachmentStatus,
+} from '@pm/contracts';
 import { sql } from 'drizzle-orm';
 import {
   bigint,
@@ -23,23 +29,12 @@ import { users } from './users.js';
  * Lifecycle of an attachment (ADR-0007). The allowed transitions live in
  * `modules/attachments/attachment-status.ts`; the CHECK below only guards the value set.
  */
-export const ATTACHMENT_STATUSES = [
-  'pending_upload',
-  'quarantined',
-  'clean',
-  'infected',
-  'scan_failed',
-  'rejected',
-  'deleted',
-] as const;
-export type AttachmentStatus = (typeof ATTACHMENT_STATUSES)[number];
-
-/**
- * Why the platform refused a file that a scan could not pass. Kept on the row, so that whoever
- * added the file learns why, also when the scan ran after an outage.
- */
-export const ATTACHMENT_REFUSAL_REASONS = ['encrypted'] as const;
-export type AttachmentRefusalReason = (typeof ATTACHMENT_REFUSAL_REASONS)[number];
+export {
+  ATTACHMENT_REFUSAL_REASONS,
+  ATTACHMENT_STATUSES,
+  type AttachmentRefusalReason,
+  type AttachmentStatus,
+};
 
 const refusalList = sql.raw(ATTACHMENT_REFUSAL_REASONS.map((reason) => `'${reason}'`).join(', '));
 

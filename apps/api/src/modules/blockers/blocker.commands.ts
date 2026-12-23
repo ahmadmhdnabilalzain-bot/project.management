@@ -9,16 +9,19 @@ import {
   type StoredResponse,
 } from '../../platform/idempotency/index.js';
 import {
-  type AcknowledgeRequest,
   acknowledgeBlockerRoute,
   type BlockerResponse,
   blockerSchema,
+  cancelBlockerRoute,
   confirmBlockerRoute,
   escalateBlockerRoute,
   type RaiseBlockerRequest,
   raiseBlockerRoute,
+  reassignBlockerRoute,
+  redateBlockerRoute,
   reopenBlockerRoute,
   resolveBlockerRoute,
+  type StepBody,
 } from './blocker.contract.js';
 import type { BlockerStep } from './blocker.lifecycle.rules.js';
 import type { BlockerLifecycleService } from './blocker.lifecycle.service.js';
@@ -34,6 +37,9 @@ const STEP_ROUTES = {
   confirm: confirmBlockerRoute,
   reopen: reopenBlockerRoute,
   escalate: escalateBlockerRoute,
+  redate: redateBlockerRoute,
+  cancel: cancelBlockerRoute,
+  reassign: reassignBlockerRoute,
 } as const satisfies Record<BlockerStep, { readonly path: string }>;
 
 /** Who calls, for which project, in which database scope, with which headers. */
@@ -112,7 +118,7 @@ export class BlockerCommands {
     request: BlockerCommandRequest,
     step: BlockerStep,
     blockerId: string,
-    body: AcknowledgeRequest,
+    body: StepBody,
   ): Promise<BlockerCommandResult<BlockerResponse>> {
     const { viewer, headers } = request;
     const key = parseIdempotencyKey(headers[IDEMPOTENCY_KEY_HEADER], 'required');

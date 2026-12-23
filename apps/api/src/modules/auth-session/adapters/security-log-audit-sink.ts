@@ -21,11 +21,13 @@ export class SecurityLogAuditSink implements AuthAuditSink {
   constructor(private readonly logger: AuditLogger) {}
 
   record(event: AuthAuditEvent): void {
+    // The whole session hash is for the audit chain; a log line carries `sidHash`, its prefix.
+    const { sessionHash: _chainOnly, ...logged } = event;
     const securityName = SECURITY_EVENT_OF[event.name];
     if (securityName !== undefined) {
-      securityEvent(this.logger, securityName, { audit: true, authEvent: event.name, ...event });
+      securityEvent(this.logger, securityName, { audit: true, authEvent: event.name, ...logged });
       return;
     }
-    this.logger.info({ audit: true, event: event.name, ...event }, event.name);
+    this.logger.info({ audit: true, event: event.name, ...logged }, event.name);
   }
 }

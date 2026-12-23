@@ -1,0 +1,277 @@
+import {
+  createSubmittalRoute,
+  decideWorkflowStepRoute,
+  listSubmittalsRoute,
+  submitSubmittalRoute,
+  updateSubmittalRoute,
+  type RouteContract,
+} from '@pm/contracts';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '../../api/errors';
+import { refusal, TEST_PROJECT } from '../../test/fake-api';
+import {
+  fakeSubmittals,
+  reviewStep,
+  submittal,
+  type FakeSubmittals,
+} from '../../test/fake-submittals';
+import { renderApp } from '../../test/render-app';
+
+// The viewer draws on a canvas with a worker; these tests are about everything round it.
+vi.mock('../document-control/sheet-viewer', () => ({ SheetViewer: () => null }));
+
+const REGISTER = `/projects/${TEST_PROJECT.projectId}/document-control/submittals`;
+const RECORD = `${REGISTER}/${submittal().id}`;
+const PERMISSIONS = ['submittal:view', 'submittal:create'];
+
+async function open(path: string, server: FakeSubmittals = {}, permissions = PERMISSIONS) {
+  const submittals = fakeSubmittals(server);
+  const app = await renderApp({ path, permissions, apiClient: submittals.client });
+  const sent = (route: RouteContract) =>
+    submittals.call.mock.calls
+      .filter(([called]) => called.operationId === route.operationId)
+      .map(([, options]) => options);
+  return { ...app, sent };
+}
+
+const DRAFT = submittal({
+  ref: null,
+  state: 'draft',
+  reviewSteps: [],
+  actions: ['edit', 'submit'],
+});
+
+const DECIDABLE = submittal({
+  reviewSteps: [
+    reviewStep({
+      choices: [
+        { outcome: 'approved', outcomeCode: 'A', commentRequired: false },
+        { outcome: 'revise_and_resubmit', outcomeCode: 'C', commentRequired: true },
+      ],
+    }),
+  ],
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('submittal register', () => {
+  it('opens_on_what_waits_for_the_callers_company', async () => {
+    const { sent } = await open(REGISTER);
+    expect(await screen.findByText('Nothing is waiting for your company')).toBeInTheDocument();
+    expect(sent(listSubmittalsRoute).at(-1)?.query).toMatchObject({ 'filter[waitingOn]': 'me' });
+    expect(screen.getByRole('link', { name: 'Waiting for us' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+  });
+
+  it('shows_all_with_who_holds_each_one', async () => {
+    const { sent } = await open(REGISTER);
+    await userEvent.click(await screen.findByRole('button', { name: 'Show all submittals' }));
+    const table = await screen.findByRole('table', { name: 'Submittal register' });
+    const row = await within(table).findByRole('row', { name: /MT-MAS-AR-014/ });
+    expect(row).toHaveTextContent('Porcelain floor tile');
+    expect(row).toHaveTextContent('In review');
+    expect(row).toHaveTextContent('Gulf Design');
+    expect(sent(listSubmittalsRoute).at(-1)?.query?.['filter[waitingOn]']).toBeUndefined();
+  });
+
+  it('offers_a_new_submittal_only_to_those_who_may_create_one', async () => {
+    await open(REGISTER, {}, ['submittal:view']);
+    await screen.findByText('Nothing is waiting for your company');
+    expect(screen.queryByRole('button', { name: 'New submittal' })).not.toBeInTheDocument();
+  });
+
+  it('asks_for_a_title_before_it_sends_a_new_draft', async () => {
+    const { sent } = await open(REGISTER);
+    await userEvent.click(await screen.findByRole('button', { name: 'New submittal' }));
+    const dialog = screen.getByRole('dialog', { name: 'New submittal' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(dialog).toHaveTextContent('Give a title in English or Arabic.');
+    expect(sent(createSubmittalRoute)).toHaveLength(0);
+
+    await userEvent.type(within(dialog).getByLabelText('Title in English'), 'Door ironmongery');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(sent(createSubmittalRoute)).toHaveLength(1);
+    });
+    expect(sent(createSubmittalRoute)[0]?.body).toEqual({
+      kind: 'mas',
+      titleEn: 'Door ironmongery',
+    });
+    expect(sent(createSubmittalRoute)[0]?.idempotencyKey).toBeTruthy();
+  });
+});
+
+describe('one submittal', () => {
+  it('offers_only_what_the_server_lists', async () => {
+    await open(RECORD);
+    await screen.findByRole('heading', { level: 1, name: 'Porcelain floor tile' });
+    for (const name of ['Submit', 'Edit', 'Recall', 'Withdraw']) {
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+    }
+  });
+
+  it('submits_against_the_version_read_and_keeps_the_key_when_asked_again', async () => {
+    const failure = new ApiError({
+      code: 'API_TIMEOUT',
+      operation: submitSubmittalRoute.operationId,
+      message: 'timed out',
+    });
+    const { sent } = await open(RECORD, { records: [DRAFT], refuseChanges: failure });
+    await userEvent.click(await screen.findByRole('button', { name: 'Submit' }));
+    const dialog = screen.getByRole('dialog', { name: 'Submit' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Submit' }));
+    await within(dialog).findByRole('alert');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Submit' }));
+    await waitFor(() => {
+      expect(sent(submitSubmittalRoute)).toHaveLength(2);
+    });
+    const [first, second] = sent(submitSubmittalRoute);
+    expect(first?.ifMatch).toBe(DRAFT.rowVersion);
+    expect(second?.idempotencyKey).toBe(first?.idempotencyKey);
+  });
+
+  it('lists_what_an_incomplete_draft_still_needs', async () => {
+    const failure = new ApiError({
+      code: 'VALIDATION_FAILED',
+      status: 400,
+      operation: submitSubmittalRoute.operationId,
+      message: 'incomplete',
+      problem: {
+        type: 'about:blank',
+        title: 'Incomplete',
+        status: 400,
+        code: 'VALIDATION_FAILED',
+        requestId: 'req-test',
+        errors: [
+          { path: 'title', message: 'required' },
+          { path: 'wbsNodeId', message: 'required' },
+          { path: 'files.primary', message: 'required' },
+          { path: 'files.0190c7a1-0000-7000-8000-00000000a009', message: 'required' },
+        ],
+      },
+    });
+    await open(RECORD, { records: [DRAFT], refuseChanges: failure });
+    await userEvent.click(await screen.findByRole('button', { name: 'Submit' }));
+    const dialog = screen.getByRole('dialog', { name: 'Submit' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Submit' }));
+    const items = await within(dialog).findAllByRole('listitem');
+    expect(items.map((item) => item.textContent)).toEqual([
+      'Title',
+      'Work package',
+      'File: Drawing',
+      'A file that has no role yet',
+    ]);
+  });
+
+  it('sends_only_the_fields_that_changed_and_clears_an_emptied_one', async () => {
+    const { sent } = await open(RECORD, { records: [DRAFT] });
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    const dialog = screen.getByRole('dialog', { name: 'Edit' });
+    await userEvent.clear(within(dialog).getByLabelText('Specification section'));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(sent(updateSubmittalRoute)).toHaveLength(1);
+    });
+    expect(sent(updateSubmittalRoute)[0]).toMatchObject({
+      body: { specSection: null },
+      ifMatch: DRAFT.rowVersion,
+    });
+  });
+
+  async function decide(radio: string, reason?: string) {
+    await userEvent.click(await screen.findByRole('radio', { name: radio }));
+    if (reason !== undefined) await userEvent.type(screen.getByRole('textbox'), reason);
+    await userEvent.click(screen.getByRole('button', { name: 'Record decision' }));
+  }
+  const confirm = () =>
+    userEvent.click(
+      within(screen.getByRole('dialog', { name: 'Record decision' })).getByRole('button', {
+        name: 'Record decision',
+      }),
+    );
+
+  it('records_a_decision_without_a_comment_where_none_is_needed', async () => {
+    const { sent } = await open(RECORD, { records: [DECIDABLE] });
+    expect(await screen.findByRole('button', { name: 'Record decision' })).toBeDisabled();
+    await decide('A · Approved');
+    await confirm();
+    await waitFor(() => {
+      expect(sent(decideWorkflowStepRoute)).toHaveLength(1);
+    });
+    expect(sent(decideWorkflowStepRoute)[0]?.body).toEqual({ outcome: 'approved' });
+    expect(sent(decideWorkflowStepRoute)[0]?.ifMatch).toBe(3);
+  });
+
+  it('asks_for_the_reason_before_a_code_that_needs_one', async () => {
+    const { sent } = await open(RECORD, { records: [DECIDABLE] });
+    await decide('C · Revise and resubmit', '   ');
+    expect(screen.getByText('Write the reason for this decision.')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Record decision' })).not.toBeInTheDocument();
+    expect(sent(decideWorkflowStepRoute)).toHaveLength(0);
+  });
+
+  it('keeps_the_reason_when_the_request_fails_and_sends_it_again', async () => {
+    const server: FakeSubmittals = {
+      records: [DECIDABLE],
+      refuseChanges: refusal(503, 'SERVICE_UNAVAILABLE', 'decideWorkflowStep'),
+    };
+    const { sent } = await open(RECORD, server);
+    await decide('C · Revise and resubmit', 'Grout colour is missing.');
+    await confirm();
+    expect(await screen.findByText('We could not confirm it')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByRole('textbox')).toHaveValue('Grout colour is missing.');
+
+    delete server.refuseChanges;
+    await userEvent.click(screen.getByRole('button', { name: 'Record decision' }));
+    await confirm();
+    await waitFor(() => {
+      expect(sent(decideWorkflowStepRoute)).toHaveLength(2);
+    });
+    expect(sent(decideWorkflowStepRoute)[1]?.body).toEqual({
+      outcome: 'revise_and_resubmit',
+      comment: 'Grout colour is missing.',
+    });
+    // The same operation asked again keeps its key.
+    expect(sent(decideWorkflowStepRoute)[1]?.idempotencyKey).toBe(
+      sent(decideWorkflowStepRoute)[0]?.idempotencyKey,
+    );
+  });
+
+  it('shows_why_a_record_came_back_without_opening_anything', async () => {
+    const returned = submittal({
+      reviewSteps: [
+        reviewStep({
+          status: 'decided',
+          outcome: 'revise_and_resubmit',
+          comment: 'Show the laps.',
+        }),
+      ],
+    });
+    await open(RECORD, { records: [returned] });
+    expect(await screen.findByText('Show the laps.')).toBeVisible();
+    expect(screen.getByText('Gulf Design · Revise and resubmit')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['sent', submittal(), 'Submitted by'],
+    ['still a draft', DRAFT, 'Prepared by'],
+  ])('names_the_company_behind_a_record_%s_and_not_as_its_holder', async (_, record, term) => {
+    await open(RECORD, { records: [record] });
+    expect((await screen.findByText(term)).nextElementSibling).toHaveTextContent('Gulf Build');
+    expect(screen.queryByText('Held by')).not.toBeInTheDocument();
+  });
+
+  it('shows_not_found_for_a_hidden_record', async () => {
+    await open(`${REGISTER}/0190c7a1-0000-7000-8000-00000000dead`, {
+      refuseChanges: refusal(404, 'NOT_FOUND', 'getSubmittal'),
+    });
+    expect(await screen.findByRole('heading', { name: /not found/i })).toBeInTheDocument();
+  });
+});
