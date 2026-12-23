@@ -34,7 +34,7 @@ export function FileView({
   return (
     <section aria-label={file.filename} className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Heading level={2} className="text-base font-semibold break-all">
+        <Heading level={2} className="text-base font-medium break-all">
           <bdi>{file.filename}</bdi>
         </Heading>
         <div className="flex gap-2">

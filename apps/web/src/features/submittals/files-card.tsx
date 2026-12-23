@@ -56,7 +56,7 @@ export function FilesCard({
   );
 
   return (
-    <Card className="flex flex-col gap-4">
+    <Card className="flex flex-col gap-3">
       <Heading level={2} className="text-lg">
         {t('submittals.field.files')}
       </Heading>
@@ -107,7 +107,7 @@ export function FilesCard({
           )}
           {others.length > 0 && (
             <div className="flex flex-col gap-1">
-              <Heading level={3} className="text-base font-semibold">
+              <Heading level={3} className="text-base font-medium">
                 {t('submittals.files.others')}
               </Heading>
               <p className="text-sm text-text-muted">{t('submittals.files.othersHint')}</p>
@@ -161,7 +161,7 @@ function FileRow({
 }) {
   const { t } = useTranslation('document-control');
   return (
-    <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
+    <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0">
       <div className="flex min-w-0 flex-col items-start gap-1">
         {role && <span className="font-medium">{t(`submittals.files.roles.${role}`)}</span>}
         <span className="text-sm break-all">

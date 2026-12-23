@@ -88,7 +88,21 @@ async function expectSound(page: Page) {
   );
   expect(overflow).toBeLessThanOrEqual(0);
   expect(await outsideTheViewport(page)).toEqual([]);
+  expect(await imitatedWeights(page)).toEqual([]);
 }
+
+/** Only 400 and 500 are bundled: a browser draws anything heavier by smearing the letters. */
+const imitatedWeights = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll('body *')]
+      .filter(
+        (element) =>
+          [...element.childNodes].some(
+            (child) => child.nodeType === Node.TEXT_NODE && (child.textContent ?? '').trim(),
+          ) && Number(getComputedStyle(element).fontWeight) > 500,
+      )
+      .map((element) => `${element.tagName}: ${element.textContent.trim()}`),
+  );
 
 /** On a phone the sheet is drawn when asked for; elsewhere it is there, beside the decision. */
 async function sheetDrawn(page: Page, size: string) {
@@ -144,6 +158,13 @@ for (const language of ['en', 'ar'] as const) {
             const [left, right] = language === 'ar' ? [decision, drawing] : [drawing, decision];
             expect(left.x).toBeLessThan(right.x);
             expect(decision.y).toBeLessThan(drawing.y + drawing.height);
+
+            // The first file follows its heading as closely as other cards' content follows theirs.
+            const heading = page.locator('main h2', { hasText: /^(Files|الملفات)$/ });
+            const first = heading.locator('~ ul li').first().locator('span').first();
+            const [above, below] = [await heading.boundingBox(), await first.boundingBox()];
+            if (!above || !below) throw new Error('The files card must show a file.');
+            expect(below.y - above.y - above.height).toBeLessThanOrEqual(16);
           });
         }
 

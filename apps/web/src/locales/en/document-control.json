@@ -314,6 +314,8 @@
       "none": "No file yet.",
       "notReady": "No file is ready to show. A file appears here once it has passed its check.",
       "show": "Show {{name}}"
-    }
+    },
+    "submittedBy": "Submitted by",
+    "preparedBy": "Prepared by"
   }
 }

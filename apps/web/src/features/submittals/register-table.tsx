@@ -53,7 +53,7 @@ export function RegisterTable({ projectId, rows, isLoading, empty, footer }: Res
     <Link
       to={RECORD_PATH}
       params={{ projectId, submittalId: row.id }}
-      className="inline-flex min-h-6 items-center font-semibold whitespace-nowrap text-accent-text hover:underline max-md:min-h-11 max-md:underline"
+      className="inline-flex min-h-6 items-center font-medium whitespace-nowrap text-accent-text hover:underline max-md:min-h-11 max-md:underline"
     >
       {row.ref === null ? t('submittals.noRef') : <bdi>{row.ref}</bdi>}
     </Link>

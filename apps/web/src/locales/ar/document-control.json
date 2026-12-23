@@ -334,6 +334,8 @@
     "lateBy_two": "متأخر يومين",
     "lateBy_few": "متأخر {{count}} أيام",
     "lateBy_many": "متأخر {{count}} يومًا",
-    "lateBy_other": "متأخر {{count}} يوم"
+    "lateBy_other": "متأخر {{count}} يوم",
+    "submittedBy": "مقدَّم من",
+    "preparedBy": "أعدّته"
   }
 }

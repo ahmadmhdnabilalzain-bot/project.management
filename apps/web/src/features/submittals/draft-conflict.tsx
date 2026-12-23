@@ -41,7 +41,7 @@ export function DraftConflict({
       className="flex flex-col gap-3 rounded-card border border-attention-line bg-attention-tint p-3"
     >
       <div role="alert">
-        <Heading level={3} className="text-base font-semibold">
+        <Heading level={3} className="text-base font-medium">
           {t('submittals.conflict.title')}
         </Heading>
         <p className="text-sm">

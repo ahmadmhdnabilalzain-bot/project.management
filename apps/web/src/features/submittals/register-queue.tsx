@@ -52,7 +52,7 @@ export function WaitingQueue({ projectId, rows, organisationId, now }: QueueProp
           >
             <dt className="text-sm text-text-muted">{figure.label}</dt>
             <dd
-              className={`text-xl font-semibold sm:text-2xl ${figure.isAlert ? 'text-critical' : 'text-ink'}`}
+              className={`text-xl font-medium sm:text-2xl ${figure.isAlert ? 'text-critical' : 'text-ink'}`}
             >
               {figure.value}
             </dd>
@@ -73,9 +73,7 @@ export function WaitingQueue({ projectId, rows, organisationId, now }: QueueProp
             <p className="row-span-2 flex flex-col items-start sm:row-span-1">
               {wait && (
                 <>
-                  <span className="text-2xl font-semibold text-ink">
-                    {format.number(wait.days)}
-                  </span>
+                  <span className="text-2xl font-medium text-ink">{format.number(wait.days)}</span>
                   <span className="text-xs text-text-muted">
                     {t('submittals.daysUnit', { count: wait.days })}
                   </span>
@@ -86,7 +84,7 @@ export function WaitingQueue({ projectId, rows, organisationId, now }: QueueProp
               <Link
                 to={RECORD_PATH}
                 params={{ projectId, submittalId: row.id }}
-                className="inline-flex min-h-6 items-center self-start font-semibold text-accent-text underline-offset-4 hover:underline max-md:min-h-11 max-md:underline"
+                className="inline-flex min-h-6 items-center self-start font-medium text-accent-text underline-offset-4 hover:underline max-md:min-h-11 max-md:underline"
               >
                 <bdi>{title(row)}</bdi>
               </Link>

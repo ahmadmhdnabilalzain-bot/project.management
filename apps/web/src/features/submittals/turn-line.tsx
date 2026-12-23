@@ -26,7 +26,7 @@ export function TurnLine({ submittal }: { readonly submittal: SubmittalResponse 
         ours ? 'border-accent-line bg-accent-soft' : 'border-card-line bg-surface'
       }`}
     >
-      <p className="font-semibold">
+      <p className="font-medium">
         {ours
           ? t('submittals.turn.ours', { date: date(waiting.since) })
           : t('submittals.turn.theirs', { name, date: date(waiting.since) })}

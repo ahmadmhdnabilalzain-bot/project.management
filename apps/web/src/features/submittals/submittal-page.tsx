@@ -87,7 +87,11 @@ function Submittal({
     [t('submittals.field.specSection'), submittal.specSection],
     [t('submittals.field.countryOfOrigin'), submittal.countryOfOrigin],
     [t('submittals.field.drawingRef'), submittal.drawingRef],
-    [t('submittals.column.heldBy'), submittal.ownerOrganisationName],
+    // Who it came from; who has it now is the line at the top of the page.
+    [
+      t(submittal.state === 'draft' ? 'submittals.preparedBy' : 'submittals.submittedBy'),
+      submittal.ownerOrganisationName,
+    ],
   ].filter((entry): entry is [string, string] => entry[1] !== null);
 
   return (

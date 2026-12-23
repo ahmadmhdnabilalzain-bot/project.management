@@ -259,6 +259,15 @@ describe('one submittal', () => {
     expect(screen.getByText('Gulf Design · Revise and resubmit')).toBeInTheDocument();
   });
 
+  it.each([
+    ['sent', submittal(), 'Submitted by'],
+    ['still a draft', DRAFT, 'Prepared by'],
+  ])('names_the_company_behind_a_record_%s_and_not_as_its_holder', async (_, record, term) => {
+    await open(RECORD, { records: [record] });
+    expect((await screen.findByText(term)).nextElementSibling).toHaveTextContent('Gulf Build');
+    expect(screen.queryByText('Held by')).not.toBeInTheDocument();
+  });
+
   it('shows_not_found_for_a_hidden_record', async () => {
     await open(`${REGISTER}/0190c7a1-0000-7000-8000-00000000dead`, {
       refuseChanges: refusal(404, 'NOT_FOUND', 'getSubmittal'),
