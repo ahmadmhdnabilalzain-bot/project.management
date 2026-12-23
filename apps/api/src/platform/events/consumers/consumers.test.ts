@@ -1,5 +1,5 @@
 import { createModuleSwitches } from '@pm/contracts';
-import { workflowClosedV1, type EventEnvelope } from '@pm/contracts';
+import type { EventEnvelope } from '@pm/contracts';
 import { describe, expect, it } from 'vitest';
 import { workflowClosedEnvelope } from '../../../../test/support/event-envelope.js';
 import { signEnvelope, type EnvelopeFields } from '../envelope.js';
@@ -215,13 +215,15 @@ describe('runConsumerDelivery refusals before the database is touched', () => {
 
   it('keeps the failed contract out of Valkey: the thrown error is only the code', async () => {
     const signed = await sign(fields({ payload: { ...fields().payload, note: CANARY } }));
-    try {
-      await runConsumerDelivery(runtime, consumer, signed);
-    } catch (error) {
-      expect(String((error as Error).stack)).not.toContain(CANARY);
-      expect((error as Error).cause).toBeUndefined();
-      expect((error as Error).message).toBe('EVENT_CONTRACT_INVALID');
-    }
-    expect(workflowClosedV1.type).toBe('workflow.closed.v1');
+    const error = await runConsumerDelivery(runtime, consumer, signed).then(
+      () => {
+        throw new Error('the delivery was accepted');
+      },
+      (refusal: unknown) => refusal as Error,
+    );
+
+    expect(error.message).toBe('EVENT_CONTRACT_INVALID');
+    expect(String(error.stack)).not.toContain(CANARY);
+    expect(error.cause).toBeUndefined();
   });
 });

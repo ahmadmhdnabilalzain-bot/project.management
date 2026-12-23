@@ -92,11 +92,10 @@ describe('a signature on a step decision', () => {
   });
 
   it('is refused once it is older than five minutes', async () => {
-    const check = await signedStep({ signedAt: new Date(Date.now() - 299_000) });
-    await expect(verify(check)).resolves.toBeUndefined();
+    const fresh = await signedStep({ signedAt: new Date(Date.now() - 290_000) });
+    await expect(verify(fresh)).resolves.toBeUndefined();
 
-    await new Promise((done) => setTimeout(done, 1_500));
-
-    await expect(verify(check)).rejects.toMatchObject(refused);
+    const stale = await signedStep({ signedAt: new Date(Date.now() - 301_000) });
+    await expect(verify(stale)).rejects.toMatchObject(refused);
   });
 });

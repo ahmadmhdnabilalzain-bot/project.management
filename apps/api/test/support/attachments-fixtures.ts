@@ -71,6 +71,10 @@ export function principalFor(
     hostTenant?: boolean;
   } = {},
 ): Principal {
+  // Test hooks cast header text to a role: a typo must not become a 500 that passes as a refusal.
+  if (!Object.hasOwn(ROLE_GRANTS, roleId)) {
+    throw new Error(`principalFor: unknown role "${roleId}"`);
+  }
   const abac: readonly string[] = ROLE_GRANTS[roleId].abac;
   const assignment: RoleAssignment = {
     roleId,

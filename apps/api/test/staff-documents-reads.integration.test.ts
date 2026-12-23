@@ -55,7 +55,7 @@ describe('who reads the reference lists', () => {
     },
   );
 
-  it('refuses a person whose membership is not active', async () => {
+  it('refuses a person with no membership', async () => {
     session.principal = { ...guest([]), userId: TENANT };
 
     expect((await call('GET', '/document-types')).status).toBe(403);

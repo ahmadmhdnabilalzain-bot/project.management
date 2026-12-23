@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { sha256Hex } from '../domain/ids.js';
 import { storeKeys } from '../domain/keys.js';
 import { SessionStoreUnavailableError } from '../ports/session-store.port.js';
@@ -100,11 +100,15 @@ describe('AuthFlowService.start', () => {
   });
 
   it('fails with 503 and releases its reservation when the store is down', async () => {
-    const h = buildFlowHarness();
-    h.store.failWith(new Error('down'));
-    await expect(
-      h.flow.start({ returnTo: undefined, transactionCookieCount: 0 }, caller),
-    ).rejects.toBeInstanceOf(SessionStoreUnavailableError);
+    const h = buildFlowHarness({ maxPendingLoginTransactions: 1 });
+    const start = () => h.flow.start({ returnTo: undefined, transactionCookieCount: 0 }, caller);
+    // Only the write that follows the reservation fails, so the reservation has been made.
+    vi.spyOn(h.store, 'put').mockRejectedValueOnce(new SessionStoreUnavailableError());
+
+    await expect(start()).rejects.toBeInstanceOf(SessionStoreUnavailableError);
+
+    // With room for one pending login, this is refused unless the reservation was given back.
+    await expect(start()).resolves.toBeDefined();
   });
 });
 
@@ -273,8 +277,13 @@ describe('AuthFlowService.callback', () => {
     const h = buildFlowHarness();
     h.identities.link('sub-6', [randomUUID()]);
     const begun = await beginLogin(h);
-    const code = h.idp.issueCode({ sub: 'sub-6', nonce: begun.nonce, challenge: begun.challenge });
-    await h.flow.callback(
+    const code = h.idp.issueCode({
+      sub: 'sub-6',
+      nonce: begun.nonce,
+      challenge: begun.challenge,
+      claims: { email: 'someone@example.test' },
+    });
+    const result = await h.flow.callback(
       {
         query: { code, state: begun.state },
         cookies: begun.cookies,
@@ -282,6 +291,13 @@ describe('AuthFlowService.callback', () => {
         userAgentLabel: label,
       },
       caller,
+    );
+    if (!result.ok) throw new Error('the sign-in was refused');
+    const resolved = await h.sessions.resolve(result.sessionId);
+    if (resolved.kind !== 'active') throw new Error('no session');
+    expect(resolved.record.sub).toBe('sub-6');
+    expect(resolved.record.identityId).toBe(
+      h.identities.identityBySubject.get('https://idp.example.test/realms/pm|sub-6'),
     );
     expect(JSON.stringify(h.events)).not.toMatch(/@/);
   });

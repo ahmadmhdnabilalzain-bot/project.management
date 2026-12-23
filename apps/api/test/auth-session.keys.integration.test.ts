@@ -72,7 +72,12 @@ describe('session_key table (ADR-0011 D2)', () => {
 
   it('rejects an empty wrapped key and an empty provider name', async () => {
     const repository = new SessionKeyRepository(database.client);
-    await expect(repository.insertActive(randomUUID(), Buffer.alloc(0), 'local')).rejects.toThrow();
+    await expect(
+      repository.insertActive(randomUUID(), Buffer.alloc(0), 'local'),
+    ).rejects.toMatchObject({ cause: { constraint: 'session_key_wrapped_not_empty' } });
+    await expect(repository.insertActive(randomUUID(), randomBytes(60), '')).rejects.toMatchObject({
+      cause: { constraint: 'session_key_provider_not_blank' },
+    });
   });
 });
 

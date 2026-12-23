@@ -389,8 +389,9 @@ describe('the drawing routes', () => {
   });
 
   it('refuse a role that may only look', async () => {
-    const response = await call('POST', base, `contractor_foreman|${IDS.contractor}`, drawing);
+    const response = await call('POST', base, `foreman|${IDS.contractor}`, drawing);
 
-    expect(response.statusCode).toBeGreaterThanOrEqual(403);
+    expect(response.statusCode, response.body).toBe(403);
+    expect(response.json()).toMatchObject({ code: 'PERMISSION_DENIED' });
   });
 });

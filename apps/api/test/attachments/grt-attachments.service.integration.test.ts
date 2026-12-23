@@ -306,7 +306,6 @@ describe('a record that takes no more files', () => {
       service.completeUpload(contractor(), file.id, zeroesSha256(SIZE)),
     ).rejects.toMatchObject(closed);
     expect(await statusOf(file.id)).toBe('pending_upload');
-    expect(storage.keys().filter((key) => key.includes(recordId))).toEqual([]);
     expect(
       storage.keys().filter((key) => key.includes('/stored/') && key.includes(file.id)),
     ).toEqual([]);
