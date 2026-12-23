@@ -23,6 +23,7 @@ import {
 } from './platform/notifications/registration.js';
 import {
   workflowRecordClosed,
+  workflowRecordWithdrawn,
   workflowRecordReturned,
 } from './platform/notifications/types/workflow-record-answered.js';
 import { workflowStepAssigned } from './platform/notifications/types/workflow-step-assigned.js';
@@ -47,6 +48,7 @@ export function notificationSources(
       workflowStepAssigned,
       workflowRecordReturned,
       workflowRecordClosed,
+      workflowRecordWithdrawn,
       blockerRaisedNotification(logger),
       ...blockerChangeNotifications(logger),
       ...meetingNotifications(database, logger),
