@@ -274,6 +274,21 @@ This page and the detailed handover are the answer.
   timekeeper become roles of a company, not of one project.
 - An installation now needs one more storage login, and one more database login once the timers run.
 
+**23:50 to 00:20, the leader** (the owner sleeps and has not written)
+
+- The demo contracts are on main. Signed in as each party, the consultants are refused every amount
+  and the contractors see only their own contracts and those directly under them.
+- The job for approval deadlines passed every check and is under review. Each installation needs one
+  more database login for it.
+- Sent back by their reviews and being corrected here: accepting an invitation by signing in (nobody
+  can take over an account; six points on shared computers, old links and traceability), the
+  subcontract tenders (another main contractor could tell from the response time that tenders
+  exist), the site checklists (a withdrawn form came back, and safety checks were missing), and the
+  plan from programme dates.
+- Told the owner that a safety professional should confirm the site checklists before a real site
+  uses them.
+- The attendance corrections wait for room on the leader's machine, which was overloaded.
+
 ## Arabic wording that needs a native reader
 
 - "Superseded": the drafts say ملغاة and "ملغى بإصدار أحدث"; the proposal is مُستبدلة.
