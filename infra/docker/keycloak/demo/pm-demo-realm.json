@@ -1,6 +1,6 @@
 {
   "realm": "pm-demo",
-  "displayName": "Project Management (demo, synthetic data only)",
+  "displayName": "MubinFlow - Projects (demo, synthetic data only)",
   "enabled": true,
   "sslRequired": "external",
   "registrationAllowed": false,
@@ -49,7 +49,7 @@
   "clients": [
     {
       "clientId": "pm-web",
-      "name": "Project Management web app (demo)",
+      "name": "MubinFlow - Projects web app (demo)",
       "enabled": true,
       "protocol": "openid-connect",
       "publicClient": false,

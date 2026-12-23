@@ -21,7 +21,8 @@ describe('a canonical copy job that runs out of time', () => {
     const put = vi.spyOn(storage, 'put');
     const consumer = canonicalCopyConsumer({
       compositor: {
-        canonicalize: () => Promise.resolve({ canonical: bytes, hiddenLayers: 0, omittedMarks: 0 }),
+        canonicalize: () =>
+          Promise.resolve({ canonical: bytes, hiddenLayers: 0, omittedMarks: 0, pageCount: 1 }),
       },
       storage,
       maxSourceBytes: 1024,
