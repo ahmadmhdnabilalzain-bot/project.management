@@ -647,7 +647,7 @@ private link**. Without the key in it, the web app, the API and the sign-in page
 | Sends the drawing | Dina Karlsson, document controller | Ironbark Contracting LLC | `DEMO_PASSWORD_CONTRACTOR` |
 | Checks it before it leaves | Faris Delacroix, project manager | Ironbark Contracting LLC | `DEMO_PASSWORD_MANAGER` |
 | Reviews and signs it | Anouk Farouk, resident engineer | Alder and Finch Architects | `DEMO_PASSWORD_CONSULTANT` |
-| Follows the result | Nadia Voss, developer representative | Cedar Plateau Developments LLC | `DEMO_PASSWORD_CLIENT` |
+| Follows the project | Nadia Voss, developer representative | Cedar Plateau Developments LLC | `DEMO_PASSWORD_CLIENT` |
 
 The cards are the login theme of `infra/render/demo/theme`, which the realm names and only this
 image holds. Its texts are in English and Arabic.

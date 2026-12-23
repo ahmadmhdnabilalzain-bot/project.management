@@ -11,7 +11,9 @@ const SHOTS = process.env['SCREENSHOT_DIR'];
 export const SIGN_IN_STALE_MS = 305_000;
 
 export async function picture(page: Page, name: string) {
-  if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png` });
+  if (!SHOTS) return;
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({ path: `${SHOTS}/${name}.png` });
 }
 
 /** A one-page PDF with a line of text: synthetic, and made by the same browser that will read it. */

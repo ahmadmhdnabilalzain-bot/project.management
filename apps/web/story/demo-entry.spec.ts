@@ -115,11 +115,14 @@ test('the link, a person, the other side, and a signature, with nothing typed to
     await expect(cards(page)).toBeVisible();
   });
 
-  await test.step('the client sees the result', async () => {
+  await test.step('the developer enters, on the start page of their own', async () => {
+    // The developer is given no submittal of a contractor, so none is looked for here.
     await choose(page, 'client');
-    await openFromRegisterAll(page);
-    await expect(page.getByText('C · Revise and resubmit').first()).toBeVisible();
-    await picture(page, 'demo-client');
+    expect(new URL(page.url()).pathname).toBe('/');
+    await expect(page.getByRole('button', { name: 'Switch project' })).toContainText(
+      'Larkspur Heights Tower',
+    );
+    await picture(page, 'demo-developer');
   });
 
   // The sign-in host was told the key on the way, by the redirect of the web edge.
