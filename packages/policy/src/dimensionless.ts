@@ -18,6 +18,10 @@ export const TYPES_WITHOUT_DIMENSIONS = {
     permissions: ['dsr:view'],
     reason: "A station's reading is for the whole site: it belongs to no trade and no area.",
   },
+  project_position: {
+    permissions: ['org_chart:view', 'position:create', 'position:edit', 'position:remove'],
+    reason: 'A seat on the organisation chart belongs to a company: no trade and no area.',
+  },
   meeting: {
     permissions: ['meeting:view', 'meeting:create', 'meeting:edit'],
     reason: 'A meeting is shared by the organisations granted on it, not by a discipline or place.',

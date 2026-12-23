@@ -21,7 +21,8 @@
     "documentControl": "Drawings",
     "quality": "Quality",
     "open": "Menu",
-    "submittals": "Submittals"
+    "submittals": "Submittals",
+    "orgChart": "Organisation"
   },
   "projects": {
     "none": "No project selected",
@@ -47,7 +48,8 @@
   "section": {
     "documentControl": "Drawings and their revisions.",
     "quality": "Inspection requests and their results.",
-    "submittals": "Materials and shop drawings sent for review."
+    "submittals": "Materials and shop drawings sent for review.",
+    "orgChart": "Companies, seats and who holds them."
   },
   "partyType": {
     "developer": "Developer",
