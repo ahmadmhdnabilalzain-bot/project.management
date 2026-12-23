@@ -1,5 +1,6 @@
 /** The screens in the real app: each opens, is free of serious faults, and keeps the party rules. */
 import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { physicalDirectionClasses, seriousViolations } from '../../../test/axe';
 import { TEST_PROJECT } from '../../../test/fake-api';
@@ -142,5 +143,58 @@ describe('permits at the hour', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('a long register on a narrow screen', () => {
+  /** Rows past the limit stay in the page, for print, and are hidden on a narrow screen. */
+  const HIDDEN = '[@media_screen_and_(max-width:1023px)]:hidden';
+  const open = async (language: 'en' | 'ar') => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(max-width: 1199px)',
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    await renderApp({ path: `${base}/snags`, language });
+    const title = (await heading('')).textContent;
+    await screen.findByRole('list', { name: title });
+    // Asked for each time: a search starts a new list.
+    const rows = () => within(screen.getByRole('list', { name: title })).getAllByRole('listitem');
+    return { rows, hidden: () => rows().filter((row) => row.classList.contains(HIDDEN)).length };
+  };
+
+  it('shows_twenty_rows_and_says_how_many_are_left', { timeout: 30_000 }, async () => {
+    const { rows, hidden } = await open('en');
+    const total = rows().length;
+    expect(total).toBeGreaterThan(25);
+    expect(hidden()).toBe(total - 20);
+
+    await userEvent.click(
+      screen.getByRole('button', { name: `Show more (${String(total - 20)} left)` }),
+    );
+    expect(hidden()).toBe(total - 40);
+    expect(rows()[20]).toHaveFocus();
+    expect(
+      screen.getByRole('button', { name: `Show more (${String(total - 40)} left)` }),
+    ).toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
+  it('looks_at_every_row_when_searched', { timeout: 30_000 }, async () => {
+    const { rows, hidden } = await open('en');
+    const last = rows().at(-1)?.querySelector('a')?.textContent ?? '';
+
+    await userEvent.type(screen.getByRole('searchbox'), last);
+    await screen.findByText(/^1 of /);
+    expect(rows()).toHaveLength(1);
+    expect(hidden()).toBe(0);
+    expect(screen.queryByRole('button', { name: /Show more/ })).toBeNull();
+    vi.unstubAllGlobals();
+  });
+
+  it('asks_in_arabic', { timeout: 30_000 }, async () => {
+    await open('ar');
+    expect(screen.getByRole('button', { name: /^عرض المزيد/ })).toBeInTheDocument();
+    vi.unstubAllGlobals();
   });
 });

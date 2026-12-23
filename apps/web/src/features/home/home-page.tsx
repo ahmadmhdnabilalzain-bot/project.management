@@ -1,25 +1,28 @@
 import { Link, Navigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import { lastProject } from '../../api/last-project';
 import { Card, ChevronIcon, ErrorState, PageHeader, Skeleton } from '../../components/ui';
 import { useProjects } from '../../shell/projects';
 import { useDocumentTitle } from '../../shell/use-document-title';
 
 /**
- * Home is a project's page. A person with one project is taken to it, one with several chooses,
- * and one with none has their own work to look at.
+ * Home is a project's page. A person with one project is taken to it, one with several to the
+ * one open last in this tab, or chooses; one with none has their own work to look at.
  */
 export function HomePage() {
   const { t } = useTranslation('dashboard');
-  const { projects, isLoading, error } = useProjects();
+  const { projects, isLoading, error, hasList, retry } = useProjects();
   useDocumentTitle(t('home.title'));
 
   if (isLoading) return <Skeleton />;
-  if (error) return <ErrorState title={t('home.failed')} error={error} headingLevel={1} />;
+  if (error && !hasList) {
+    return <ErrorState title={t('home.failed')} error={error} headingLevel={1} onRetry={retry} />;
+  }
   const [only, ...others] = projects;
   if (!only) return <Navigate to="/my-work" replace />;
-  if (others.length === 0) {
-    return <Navigate to="/projects/$projectId" params={{ projectId: only.id }} replace />;
-  }
+  const last = lastProject();
+  const open = others.length === 0 ? only : projects.find((project) => project.id === last);
+  if (open) return <Navigate to="/projects/$projectId" params={{ projectId: open.id }} replace />;
 
   return (
     <>

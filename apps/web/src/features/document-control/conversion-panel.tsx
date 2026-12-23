@@ -34,7 +34,7 @@ export function ConversionPanel({
 }) {
   const { t } = useTranslation('document-control');
   const format = useFormatters();
-  const { status, confirmedAt, mayConfirm, problems, fitted } = conversion;
+  const { fileId, status, confirmedAt, mayConfirm, problems, fitted } = conversion;
   return (
     <section
       aria-label={t('conversion.title')}
@@ -82,7 +82,7 @@ export function ConversionPanel({
             <Button
               isLoading={confirm.isPending}
               onClick={() => {
-                confirm.mutate();
+                confirm.mutate(fileId);
               }}
             >
               {t('conversion.confirm')}

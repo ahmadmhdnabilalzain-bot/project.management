@@ -20,6 +20,11 @@ _ARCH = {
 _LOAD, _EQUAL, _RETURN = 0x20, 0x15, 0x06
 _ALLOW, _KILL, _ERRNO_EPERM = 0x7FFF0000, 0x80000000, 0x00050001
 _PR_SET_NO_NEW_PRIVS, _PR_SET_SECCOMP, _MODE_FILTER = 38, 22, 2
+# io_uring_setup, _enter and _register, the same on both: a ring can open sockets on its own.
+_IO_URING = (425, 426, 427)
+# x86-64 takes a second set of call numbers from here up, which a list of the first does not name.
+_X32 = 0x40000000
+_AT_LEAST = 0x35
 # Landlock has the same numbers on both architectures.
 _CREATE_RULESET, _ADD_RULE, _RESTRICT_SELF = 444, 445, 446
 _ASK_VERSION, _PATH_BENEATH = 1, 1
@@ -84,11 +89,14 @@ def lock_down(read: Iterable[Path] = (), write: Iterable[Path] = ()) -> None:
     if machine not in _ARCH:
         raise OSError(f"no system call filter for {machine}")
     audit, denied = _ARCH[machine]
+    denied += _IO_URING
     program = [
         _instruction(_LOAD, 0, 0, 4),  # the architecture of the call
         _instruction(_EQUAL, 1, 0, audit),
         _instruction(_RETURN, 0, 0, _KILL),
         _instruction(_LOAD, 0, 0, 0),  # its number
+        _instruction(_AT_LEAST, 0, 1, _X32),
+        _instruction(_RETURN, 0, 0, _KILL),
     ]
     for index, number in enumerate(denied):
         program.append(_instruction(_EQUAL, len(denied) - index, 0, number))

@@ -42,7 +42,8 @@ describe('a DXF drawing made into a PDF', () => {
     const done = await run(python, ['-m', 'unittest', 'discover', '-s', 'tests'], { cwd: program });
 
     expect(done.stderr).toContain('OK');
-  });
+    // Among them are drawings that must be refused only once they have grown large.
+  }, 300_000);
 
   it('draws the paper layout at its size and names what is missing or replaced', async () => {
     const made = await convert()(await drawing('full'));

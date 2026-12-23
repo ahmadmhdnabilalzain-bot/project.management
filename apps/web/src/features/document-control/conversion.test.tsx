@@ -16,8 +16,10 @@ openSheet.mockResolvedValue({
 });
 
 const base = `/projects/${TEST_PROJECT.projectId}/document-control/drawings/${detail().id}`;
+const FILE = '0190c7a1-0000-7000-8000-00000000f11e';
 const READY = {
   status: 'ready' as const,
+  fileId: FILE,
   failureCode: null,
   problems: [{ kind: 'replaced-font', name: 'romans.shx', count: 3 }],
   fitted: true,
@@ -50,6 +52,36 @@ describe('a drawing that was converted', () => {
       expect(box).toHaveTextContent('confirmed on');
     });
     expect(within(box).queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('confirms the file it shows, and after a newer one, that one by a request of its own', async () => {
+    const server: Parameters<typeof fakeDrawings>[0] = { detail: detail(), conversion: READY };
+    const drawings = fakeDrawings(server);
+    await renderApp({ path: base, apiClient: drawings.client, permissions: ['drawing:view'] });
+    const box = await panel();
+    const newer = { ...READY, fileId: '0190c7a1-0000-7000-8000-00000000f22e' };
+    const button = () => within(box).getByRole('button', { name: /I compared/ });
+    const sent = () =>
+      drawings.call.mock.calls
+        .filter(([route]) => route.operationId === 'confirmDrawingConversion')
+        .map(([, options]) => options);
+
+    // A colleague replaced the drawing after this page was read.
+    server.conversion = newer;
+    await userEvent.click(button());
+    await waitFor(() => {
+      expect(box).toHaveTextContent('Not yet compared');
+    });
+    await userEvent.click(button());
+
+    await waitFor(() => {
+      expect(box).toHaveTextContent('confirmed on');
+    });
+    expect(sent().map((options) => options?.body)).toEqual([
+      { fileId: FILE },
+      { fileId: newer.fileId },
+    ]);
+    expect(new Set(sent().map((options) => options?.idempotencyKey)).size).toBe(2);
   });
 
   it('offers no confirmation to another company', async () => {

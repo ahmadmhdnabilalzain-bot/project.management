@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { PDFDocument, rgb } from '@cantoo/pdf-lib';
 import { documentDrawingConversionRequestedV1 } from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { DrawingService } from '../../src/modules/document-control/register/drawing.service.js';
 import { PRINT_COMPOSITOR } from '../../src/modules/document-control/register/print-compositor.js';
 import type { Database } from '../../src/platform/database/database.js';
 import { dxfConversionConsumer } from '../../src/platform/documents/jobs/dxf-conversion.consumer.js';
@@ -81,6 +82,23 @@ async function converted(): Promise<Uint8Array> {
   return document.save();
 }
 
+/** A scanned DXF, stored, as the newest file of the revision. */
+async function addDrawing(author: SignedIn, revisionId: string): Promise<string> {
+  const uploadId = await storeDrawingFile(fixture.adminPool, {
+    tenantId: TENANT,
+    projectId: PROJECT,
+    userId: author.person.userId,
+    orgId: author.person.organisationId,
+    revisionId,
+    contentType: 'image/vnd.dxf',
+    sha256: createHash('sha256').update(SOURCE).digest('hex'),
+  });
+  const { rows } = await run('select storage_key from grt_attachments where id = $1', [uploadId]);
+  const key = (rows[0] as { storage_key: string }).storage_key;
+  await storage.put({ key, contentType: 'image/vnd.dxf', body: SOURCE });
+  return uploadId;
+}
+
 interface Uploaded {
   readonly drawingId: string;
   readonly revisionId: string;
@@ -97,18 +115,7 @@ async function uploaded(author: SignedIn): Promise<Uploaded> {
   const created = await post(author, `${base}/${drawingId}/revisions`, { reasonForIssue: 'Issue' });
   expect(created.statusCode, created.body).toBe(201);
   const revisionId = created.json<{ id: string }>().id;
-  const uploadId = await storeDrawingFile(fixture.adminPool, {
-    tenantId: TENANT,
-    projectId: PROJECT,
-    userId: author.person.userId,
-    orgId: author.person.organisationId,
-    revisionId,
-    contentType: 'image/vnd.dxf',
-    sha256: createHash('sha256').update(SOURCE).digest('hex'),
-  });
-  const { rows } = await run('select storage_key from grt_attachments where id = $1', [uploadId]);
-  const key = (rows[0] as { storage_key: string }).storage_key;
-  await storage.put({ key, contentType: 'image/vnd.dxf', body: SOURCE });
+  const uploadId = await addDrawing(author, revisionId);
   return { drawingId, revisionId, uploadId, at: `${base}/${drawingId}/revisions/${revisionId}` };
 }
 
@@ -170,7 +177,12 @@ async function convert(author: SignedIn, file: Uploaded): Promise<void> {
 }
 
 const state = (who: SignedIn, at: string) => who.browser.request('GET', `${at}/conversion`);
-const confirm = (who: SignedIn, at: string) => post(who, `${at}/conversion/confirm`, {});
+/** What the page does: confirms the file it was told about. */
+async function confirm(who: SignedIn, at: string, fileId?: string) {
+  const shown = (await state(who, at)).json<{ conversion?: { fileId: string } | null }>();
+  const named = fileId ?? shown.conversion?.fileId ?? randomUUID();
+  return post(who, `${at}/conversion/confirm`, { fileId: named });
+}
 const share = (author: SignedIn, at: string, reviewer: SignedIn) =>
   post(
     author,
@@ -289,6 +301,51 @@ describe('a drawing uploaded as DXF', () => {
       [file.revisionId],
     );
     expect(rows).toEqual([{ confirmed_by: author.person.userId }]);
+  });
+
+  it('is not confirmed by a page that shows a file since replaced', async () => {
+    const author = await signedIn();
+    const file = await uploaded(author);
+    await convert(author, file);
+    // A colleague uploads a corrected drawing while the first PDF is being compared.
+    const second = await addDrawing(author, file.revisionId);
+    await convert(author, { ...file, uploadId: second });
+
+    const stale = await confirm(author, file.at, file.uploadId);
+    const { rows } = await run(
+      'select 1 from grt_conversion_jobs where confirmed_at is not null and record_id = $1',
+      [file.revisionId],
+    );
+    const current = await confirm(author, file.at, second);
+
+    expect([stale.statusCode, code(stale)]).toEqual([409, 'STALE_VERSION']);
+    expect(rows).toHaveLength(0);
+    expect(current.statusCode, current.body).toBe(200);
+  });
+
+  it('is confirmed by no other company, also one that may see the revision', async () => {
+    const author = await signedIn();
+    const reviewer = await signedIn();
+    const file = await uploaded(author);
+    await convert(author, file);
+    await confirm(author, file.at);
+    await share(author, file.at, reviewer);
+
+    // Past the route guard, which also refuses. Without the service's own rule this would end as
+    // a wrong revision state instead.
+    const asked = app.app.get(DrawingService).confirmConversion(
+      {
+        tenantId: TENANT,
+        projectId: PROJECT,
+        orgId: reviewer.person.organisationId,
+        userId: reviewer.person.userId,
+      },
+      file.drawingId,
+      file.revisionId,
+      file.uploadId,
+    );
+
+    await expect(asked).rejects.toMatchObject({ status: 403 });
   });
 
   it('is not confirmed by a person who lost their role', async () => {

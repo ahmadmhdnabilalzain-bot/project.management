@@ -29,6 +29,17 @@ const pages = [
   ['calendar', 'Project calendar'],
 ] as const;
 
+describe('the calendar', () => {
+  it('links_each_inspection_and_delivery_to_its_record', async () => {
+    await renderApp({ path: `${base}/calendar`, projects: asParty('developer') });
+    await screen.findByRole('heading', { level: 1, name: 'Project calendar' });
+
+    const targets = (await screen.findAllByRole('link')).map((a) => a.getAttribute('href') ?? '');
+    expect(targets.some((href) => href.includes('quality-safety/inspections/'))).toBe(true);
+    expect(targets.some((href) => href.endsWith('materials/deliveries'))).toBe(true);
+  });
+});
+
 const records = [
   'minutes/mtg-013',
   'minutes/mtg-017',

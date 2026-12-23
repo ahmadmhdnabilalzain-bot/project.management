@@ -17,7 +17,7 @@ import {
   DXF_CONTENT_TYPE,
   readDrawingConversion,
 } from '../../../platform/documents/jobs/request-drawing-conversion.js';
-import { assertRowVersionMatches } from '../../../platform/concurrency/index.js';
+import { assertRowVersionMatches, StaleVersionError } from '../../../platform/concurrency/index.js';
 import { findLocationPaths } from '../../../platform/database/location-paths.js';
 import type { Database } from '../../../platform/database/database.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
@@ -266,6 +266,7 @@ export class DrawingService {
     caller: DrawingCaller,
     drawingId: string,
     revisionId: string,
+    fileId: string,
     existing?: TenantTransaction,
   ): Promise<DrawingConversionState> {
     return this.inProject(caller, existing, async (tx) => {
@@ -274,6 +275,10 @@ export class DrawingService {
       if (revision.ownerOrgId !== caller.orgId) throw notTheOriginator();
       if (revision.container !== 'wip') throw revisionStateInvalid();
       const file = await this.drawingFile(tx, revision);
+      // Another file since the page was read: what was compared is not what would be confirmed.
+      if (file !== undefined && file.id !== fileId) {
+        throw new StaleVersionError(revision.version, revision.version);
+      }
       const job =
         file?.contentType === DXF_CONTENT_TYPE
           ? await readDrawingConversion(tx, file.id)
@@ -324,6 +329,7 @@ export class DrawingService {
     return {
       conversion: {
         status,
+        fileId: file.id,
         failureCode: status === 'failed' ? (job?.failureCode ?? null) : null,
         problems: job?.report?.problems ?? [],
         fitted: job?.report?.pages.some((page) => page.scale === 'fitted') ?? false,

@@ -14,6 +14,7 @@ import {
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import {
   confirmDrawingConversionRoute,
+  confirmDrawingConversionSchema,
   getDrawingConversionRoute,
   getDrawingOptionsRoute,
   getDrawingRevisionFileRoute,
@@ -244,7 +245,7 @@ export class DrawingController {
     @Param('drawingId', idPipe) drawingId: string,
     @Param('revisionId', idPipe) revisionId: string,
     @Headers(IDEMPOTENCY_KEY_HEADER) key: string | undefined,
-    @Body(new ZodValidationPipe(emptyRequestSchema)) body: unknown,
+    @Body(new ZodValidationPipe(confirmDrawingConversionSchema)) body: { fileId: string },
   ) {
     const caller = callerOf(request, projectId);
     return this.once(
@@ -254,7 +255,7 @@ export class DrawingController {
       key,
       { projectId, drawingId, revisionId },
       body,
-      (tx) => this.service.confirmConversion(caller, drawingId, revisionId, tx),
+      (tx) => this.service.confirmConversion(caller, drawingId, revisionId, body.fileId, tx),
     );
   }
 
