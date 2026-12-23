@@ -83,6 +83,8 @@ const WITH_SCOPE_CALLERS = [
   'modules/tenancy/services/user.service.ts',
   // One person's feed: binds the principal's organisation and own user key (see below).
   'modules/platform/notifications/feed/notification-feed.ts',
+  // My Work: the scope the seat factory built for the principal, one project at a time.
+  'modules/platform/notifications/my-work/my-work.service.ts',
   // Demo provisioning binds the demo project and the main contractor, nothing from a request.
   'modules/platform/responsibility/demo-seed.ts',
   // The matrix: tenant and project of the route and the organisation of the principal.
