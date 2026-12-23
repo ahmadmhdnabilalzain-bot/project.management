@@ -1,7 +1,7 @@
 import { Figures, Register, ShowcaseHeader, StatusPill } from '../ui';
 import type { StockLine } from './model';
 import { MaterialName } from './parts';
-import { COVER_WARNING_DAYS, daysOfCover, seesRecordsOf } from './rules';
+import { COVER_WARNING_DAYS, daysOfCover, receivedOf, seesRecordsOf } from './rules';
 import { useMaterials } from './use-materials';
 
 const runsOut = (line: StockLine) => {
@@ -13,7 +13,7 @@ const stateOf = (line: StockLine) => (runsOut(line) ? 'soon' : isBelow(line) ? '
 
 export function StockPage() {
   const records = useMaterials();
-  const { t, viewer, stock, materials, nameOf, nameIn, format, unit, place } = records;
+  const { t, viewer, stock, deliveries, materials, nameOf, nameIn, format, unit, place } = records;
   if (!viewer) return null;
   const rows = stock
     .filter((line) => seesRecordsOf(line.holder_company, viewer))
@@ -94,6 +94,18 @@ export function StockPage() {
             header: t('field.minimum'),
             align: 'end',
             cell: (s) => amount(s.minimum, s.unit),
+          },
+          {
+            key: 'received',
+            header: t('field.received'),
+            align: 'end',
+            cell: (s) => amount(receivedOf(s.material, deliveries), s.unit),
+          },
+          {
+            key: 'issued',
+            header: t('field.issued'),
+            align: 'end',
+            cell: (s) => amount(receivedOf(s.material, deliveries) - s.on_hand, s.unit),
           },
           {
             key: 'place',

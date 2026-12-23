@@ -245,3 +245,65 @@ describe('the whole comparison', () => {
     expect(() => compareOffer(spec(...bad), { values: {} })).toThrow(SpecCompareError);
   });
 });
+
+describe('what a rule would wrongly call a deviation is judged', () => {
+  const rating = { kind: 'at_least', value: 54, unit: 'IP' } as const;
+
+  it.each([
+    [{ number: 54, unit: 'IP' }, 'complies'],
+    [{ number: 65, unit: 'IP' }, 'better'],
+    [{ number: 55, unit: 'IP' }, 'better'],
+    [{ number: 44, unit: 'IP' }, 'deviates'],
+    // More against dust and less against water, or the other way round.
+    [{ number: 63, unit: 'IP' }, 'judge'],
+    [{ number: 48, unit: 'IP' }, 'judge'],
+    [{ text: 'IP X5' }, 'judge'],
+    [{ text: 'IPX5' }, 'judge'],
+    [{ text: 'IP6X' }, 'judge'],
+    [{ text: 'IP\u0666\u0665' }, 'better'],
+    [{ text: 'weatherproof' }, 'judge'],
+  ] as const)('reads an IP rating by its two digits: %o', (offered, expected) => {
+    expect(verdict(rating, offered)).toBe(expected);
+  });
+
+  const detector = { kind: 'standard', standards: ['EN 54-7'], match: 'all' } as const;
+
+  it.each([
+    ['EN 54-7', 'complies'],
+    ['BS EN 54-7', 'complies'],
+    ['EN 54-\u0667', 'complies'],
+    ['EN 54-7:2018', 'judge'],
+    ['EN 54', 'judge'],
+    ['EN 54-70', 'deviates'],
+    ['EN 54-5', 'deviates'],
+  ] as const)('takes a standard with a year or a part as %s: %s', (standard, expected) => {
+    expect(verdict(detector, { standards: [standard] })).toBe(expected);
+  });
+
+  const form = { kind: 'one_of', options: ['Form 4b', 'Form 4a'] } as const;
+
+  it.each([
+    ['Form 4b', 'complies'],
+    ['Form 4b, type 6', 'judge'],
+    ['Form 4b type 6', 'judge'],
+    ['Form 3b', 'deviates'],
+  ] as const)('takes "%s" as %s', (offered, expected) => {
+    expect(verdict(form, { text: offered })).toBe(expected);
+  });
+
+  it('never_takes_a_yes_with_a_text_beside_it_as_met', () => {
+    const required = { kind: 'yes_no', expected: true } as const;
+    expect(verdict(required, { yes: true, text: 'except in the car park' })).toBe('judge');
+    expect(verdict(required, { yes: true, text: ' ' })).toBe('complies');
+    expect(verdict(required, { yes: false, text: 'on request' })).toBe('deviates');
+  });
+
+  it.each([
+    'Aurelia Detection LLC',
+    'Aurelia Detection L.L.C.',
+    'aurelia detection, Co. Ltd.',
+    'Northpeak Safety FZ-LLC',
+  ])('knows the listed maker behind "%s"', (maker) => {
+    expect(makerStanding(vendorList, maker)).toBe('listed');
+  });
+});
