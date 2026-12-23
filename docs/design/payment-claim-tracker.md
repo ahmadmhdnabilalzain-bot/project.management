@@ -1,0 +1,81 @@
+# Payment claim tracker (L62-PAY-a)
+
+Spec 05 section 5.0 is the rule and prevails. R1 records steps and dates; certifying and paying an
+amount happens outside the product.
+
+## 1. Tables
+
+| Table | Class | Holds | Reads it |
+| --- | --- | --- | --- |
+| `payment_claim` | GRT `payment_claim` | contract, claimant company, claim number, period, stage, due date, date paid | the companies granted below |
+| `payment_claim_step` | GRT child | one row for each step: from, to, who, company, when, note | as its claim |
+| `payment_claim_notice` | GRT child | which notice was sent for which due date, so that it is sent once | as its claim |
+| `payment_claim_amount` | PRV, owner = claimant | amount in minor units, currency, its own row version | the claimant only |
+
+- A claim hangs under a `main` contract whose `contractor` is the claimant. Never a subcontract.
+- **Grants**, made with the claim: the claimant `originator`; the contract's `employer`
+  `addressee`; its `engineer` `reviewer`; every other client-side and consultant company on the
+  project `copy`, which reads and writes nothing. A company that joins later is granted by a
+  consumer of `participant_activated`. No other contractor holds a grant.
+- Claim numbers count per contract. The claimant may name one, for a project already under way.
+
+## 2. Steps and who may take them
+
+A step needs the permission **and** the company's place on the contract.
+
+| Action | From → to | Permission | Company |
+| --- | --- | --- | --- |
+| create | → `draft` | `ipc:create` | claimant |
+| submit (names the due date) | `draft` → `submitted` | `ipc:submit` | claimant |
+| accept | `submitted` → `under_review` | `ipc:certify` | engineer |
+| return (reason) | `submitted`, `under_review` → `returned` | `ipc:certify` | engineer |
+| certify | `under_review` → `certified` | `ipc:certify` | engineer |
+| approve | `certified` → `client_approved` | `ipc:approve` | employer |
+| query (reason) | `certified` → `client_query` | `ipc:approve` | employer |
+| answer | `client_query` → `under_review` | `ipc:certify` | engineer |
+| revise | `returned` → `draft` | `ipc:submit` | claimant |
+| record payment (date) | `certified`, `client_approved` → `paid` | `ipc:submit` | claimant |
+| correct (reason) | back to the stage before the last step | that step's | the company that took it |
+
+- **Holder:** claimant in `draft` and `returned`; engineer in `submitted`, `under_review`,
+  `client_query`; employer in `certified` and `client_approved`; nobody once `paid`.
+- **Correcting a wrong step** appends a `correct` row that names the step it undoes. Only the
+  latest step, only by the company that took it, and nothing is ever deleted. A correction cannot
+  be corrected: the step is taken again.
+- **Two people at once:** every command locks the claim row and compares the version the caller
+  saw (`If-Match`). The second is told `STALE_VERSION`.
+
+## 3. Due date and lateness
+
+- The contractor enters the date at submit and may correct it, with a reason, until paid
+  (spec 05: by hand in R1; the contract holds no payment term until R2).
+- A date on a day off moves to the next working day of the project's calendar.
+- `daysLate` = calendar days from the due date to today in the UAE, while not `paid`. Never stored.
+- A job asks each hour for claims that are due within 7 days, or a day past due, and have no
+  notice for that date. It reads only id, tenant, project, claimant, due date and stage, as
+  `pm_timer`, then acts inside the claimant's own scope. A moved date gives new notices.
+- Notices go to the people with `ipc:view` of every granted company, and name the claim number,
+  the step and the holder.
+
+## 4. No amount for anybody else
+
+The database holds the line: the amount is in a PRV row. The other ways it could leak are closed
+by construction.
+
+| Way out | Rule |
+| --- | --- |
+| The shared claim | Setting the amount never writes `payment_claim`: no version, time or flag moves |
+| Audit | The amount's entry has no before and after: the log keeps their hashes, and an amount can be guessed from a hash |
+| Idempotency store | The amount is set with `PUT` and a row version, answered `204`: nothing is stored |
+| Events and notices | Ids only. No event is sent for an amount |
+| Errors and logs | A refusal names the field, never the value. The body is not logged |
+| Free text on shared rows | Notes pass the money guard |
+| Lists | No sort, filter, total or count reads the amount table |
+| Files | A claim takes no file in this slice, so no name or size can tell anything |
+
+`ipc:view_amount` and the claimant's own company open the amount. A client that owns its
+contractor gets no exception (L-091 is open).
+
+## 5. Not in this slice
+
+Screens (L62-PAY-b), claim lines, files, certificates, export, a setting for the 7 days.
