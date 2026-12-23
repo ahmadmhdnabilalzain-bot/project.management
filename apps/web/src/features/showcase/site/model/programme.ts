@@ -168,21 +168,12 @@ export interface CurveDay {
   readonly day: number;
   readonly planned: number;
   readonly actual: number | null;
-  readonly forecast: number | null;
 }
 
 function actualShare(a: Activity, at: number): number {
   if (a.actual_start_day === null) return 0;
   const end = a.actual_finish_day ?? 0;
   return (a.progress_pct / 100) * elapsed(a.actual_start_day, end, at);
-}
-
-function forecastShare(a: Activity, at: number): number {
-  const done = a.progress_pct / 100;
-  if (done >= 1) return 1;
-  if (at >= a.finish) return 1;
-  const from = Math.max(1, a.start);
-  return at < from ? done : done + (1 - done) * elapsed(from, a.finish, at);
 }
 
 /** The S-curve, weekly from the start to the last forecast finish, always with today. */
@@ -200,7 +191,6 @@ export function curve(activities: readonly Activity[], project: ProjectSeed): Cu
       day,
       planned: sum((a) => elapsed(a.planned_start_day, a.planned_finish_day, day)),
       actual: day <= 0 ? sum((a) => actualShare(a, day)) : null,
-      forecast: day >= 0 ? sum((a) => forecastShare(a, day)) : null,
     }));
 }
 
@@ -225,7 +215,21 @@ export const groupOf = (trade: string): TradeGroup =>
 
 /** Top of the building first. */
 export const FLOORS = [
-  'RF', 'L10', 'L9', 'L8', 'L7', 'L6', 'L5', 'L4', 'L3', 'L2', 'L1', 'P1', 'GF', 'B1', 'ALL',
+  'RF',
+  'L10',
+  'L9',
+  'L8',
+  'L7',
+  'L6',
+  'L5',
+  'L4',
+  'L3',
+  'L2',
+  'L1',
+  'P1',
+  'GF',
+  'B1',
+  'ALL',
 ] as const;
 
 export function matrix(activities: readonly Activity[]) {

@@ -1687,7 +1687,7 @@ provisional_programme:
       trade: 'ceilings'
       weight_pct: 10.4
       planned_start_day: -10
-      planned_finish_day: 25
+      planned_finish_day: 24
       actual_start_day: null
       actual_finish_day: null
       progress_pct: 0

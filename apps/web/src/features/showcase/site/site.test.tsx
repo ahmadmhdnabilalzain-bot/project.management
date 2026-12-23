@@ -1,0 +1,59 @@
+/** The site pages in both languages: they open, they pass axe and they keep the showcase rules. */
+import workersSeed from 'demo-seed:06-provisional-organisation.yaml';
+import { screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { physicalDirectionClasses, seriousViolations } from '../../../test/axe';
+import { TEST_PROJECT } from '../../../test/fake-api';
+import { renderApp } from '../../../test/render-app';
+
+vi.mock('virtual:showcase', () => import('../shell'));
+
+const base = `/projects/${TEST_PROJECT.projectId}/preview/site`;
+const PAGES = [
+  ['programme', 'Programme'],
+  ['programme?view=table', 'Programme'],
+  ['programme/bla-009', 'Glazing and sealing, closing the enclosure'],
+  ['progress', 'Progress'],
+  ['reports', 'Daily site reports'],
+  ['reports/dsr-028', 'Daily site report DSR-LH-0377'],
+  ['plant', 'Plant and equipment'],
+  ['plant/eqp-005', undefined],
+  ['weather', 'Site weather'],
+] as const;
+
+const workerNames = (
+  workersSeed as { provisional_organisation: { workers: { person: string }[] } }
+).provisional_organisation.workers.map((w) => w.person);
+
+async function open(path: string, language: 'en' | 'ar' = 'en') {
+  await renderApp({
+    path: `${base}/${path}`,
+    language,
+    projects: [{ ...TEST_PROJECT, partyType: 'lead_consultant' }],
+  });
+  await screen.findByRole('heading', { level: 1 }, { timeout: 15_000 });
+}
+
+describe('the site area', () => {
+  // The whole Gantt chart is slow to check in jsdom.
+  it.each(PAGES)('opens_%s_and_passes_axe', { timeout: 40_000 }, async (path, heading) => {
+    await open(path);
+    if (heading) expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(heading);
+    expect(await seriousViolations()).toEqual([]);
+    expect(physicalDirectionClasses(document.body)).toEqual([]);
+    // Named workers are for their own company; the site pages count them only.
+    const text = document.body.textContent;
+    expect(workerNames.filter((name) => text.includes(name))).toEqual([]);
+    expect(text).not.toMatch(/AED|د\.إ/);
+  });
+
+  it.each(PAGES)('opens_%s_in_arabic', async (path) => {
+    await open(path, 'ar');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/[؀-ۿ]/);
+    // No key is shown in place of a missing word.
+    expect(document.body.textContent).not.toMatch(
+      /\b(programme|activity|report|plant|weather|progress|floor|group|package|milestone|blocker|worker|cause)\.[a-zA-Z_]/,
+    );
+    expect(physicalDirectionClasses(document.body)).toEqual([]);
+  });
+});

@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest';
 import type { ActivitySeed, ProjectSeed } from '../data';
 import { curve, lookAhead, matrix, progressOf, schedule } from './programme';
 
-const project = projectSeed as unknown as ProjectSeed;
-const { provisional_programme } = programmeSeed as unknown as {
+const project = projectSeed as ProjectSeed;
+const { provisional_programme } = programmeSeed as {
   provisional_programme: { activities: ActivitySeed[] };
 };
 const activities = schedule(provisional_programme.activities, project);
@@ -15,7 +15,7 @@ describe('the programme figures', () => {
   it('agree_with_the_project_as_a_whole_and_package_by_package', () => {
     const whole = progressOf(activities);
     expect(whole?.actual).toBeCloseTo(54.5, 1);
-    expect(Math.abs((whole?.planned ?? 0) - 60.9)).toBeLessThan(0.11);
+    expect(Math.abs((whole?.planned ?? 0) - 60.9)).toBeLessThan(0.05);
     for (const pkg of project.work_packages) {
       const figures = progressOf(activities.filter((a) => a.work_package === pkg.id));
       expect(Math.abs((figures?.actual ?? -1) - pkg.actual_pct)).toBeLessThan(0.11);
@@ -46,10 +46,8 @@ describe('the programme figures', () => {
     const days = curve(activities, project);
     const today = days.find((d) => d.day === 0);
     expect(today?.actual).toBeCloseTo(54.5, 1);
-    expect(today?.forecast).toBeCloseTo(54.5, 1);
-    expect(Math.abs((today?.planned ?? 0) - 60.9)).toBeLessThan(0.11);
+    expect(Math.abs((today?.planned ?? 0) - 60.9)).toBeLessThan(0.05);
     expect(days.at(-1)?.planned).toBeCloseTo(100, 1);
-    expect(days.at(-1)?.forecast).toBeCloseTo(100, 1);
   });
 
   it('sort_work_by_floor_and_trade_and_look_three_weeks_ahead', () => {

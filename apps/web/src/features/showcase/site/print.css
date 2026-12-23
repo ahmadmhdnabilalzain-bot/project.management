@@ -1,0 +1,19 @@
+/* Printing a daily report prints the sheet alone, without the app around it. */
+@media print {
+  body:has(.site-sheet) * {
+    visibility: hidden;
+  }
+
+  .site-sheet,
+  .site-sheet * {
+    visibility: visible;
+  }
+
+  .site-sheet {
+    position: absolute;
+    inset: 0 0 auto;
+    max-width: none;
+    border: 0;
+    box-shadow: none;
+  }
+}
