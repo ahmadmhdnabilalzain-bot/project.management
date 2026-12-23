@@ -3319,7 +3319,13 @@
               "enum": ["any_member"]
             }
           },
-          "required": ["decided_by_owner", "client_side_may_start_with", "may_start_with_client_side", "others_may_start_with", "replies"],
+          "required": [
+            "decided_by_owner",
+            "client_side_may_start_with",
+            "may_start_with_client_side",
+            "others_may_start_with",
+            "replies"
+          ],
           "additionalProperties": false
         },
         "threads": {
@@ -3433,7 +3439,15 @@
                 "minItems": 1
               }
             },
-            "required": ["id", "kind", "name", "started_by", "membership_rule", "members", "messages"],
+            "required": [
+              "id",
+              "kind",
+              "name",
+              "started_by",
+              "membership_rule",
+              "members",
+              "messages"
+            ],
             "additionalProperties": false
           },
           "minItems": 1
