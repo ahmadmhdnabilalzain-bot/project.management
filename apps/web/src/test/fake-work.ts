@@ -44,6 +44,7 @@ export interface FakeWork {
   items: WorkItemResponse[];
   failures: Partial<Record<string, Error>>;
   isListSilent?: boolean;
+  isCountSilent?: boolean;
   pageSize?: number;
 }
 
@@ -63,6 +64,7 @@ export function answerWork(
   const failure = work.failures[operationId];
   if (failure) return Promise.reject(failure);
   if (!isList) {
+    if (work.isCountSilent) return new Promise(() => undefined);
     const badge = (count: number) => ({ count: Math.min(count, 99), capped: count > 99 });
     return Promise.resolve({
       status: 200,

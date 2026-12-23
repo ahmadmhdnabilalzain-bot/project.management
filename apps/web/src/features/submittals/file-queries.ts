@@ -136,7 +136,10 @@ function isSpent(error: unknown): boolean {
   return (
     error instanceof ApiError &&
     (error.code === PROBLEM_CODES.uploadContentMismatch ||
-      error.code === PROBLEM_CODES.uploadIncomplete)
+      error.code === PROBLEM_CODES.uploadIncomplete ||
+      error.code === PROBLEM_CODES.attachmentEncrypted ||
+      // The unfinished file was removed from the list meanwhile.
+      error.code === PROBLEM_CODES.notFound)
   );
 }
 

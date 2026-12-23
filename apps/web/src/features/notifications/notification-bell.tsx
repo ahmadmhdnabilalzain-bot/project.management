@@ -44,19 +44,25 @@ export function NotificationBell() {
         )}
       </Link>
       <span aria-live="polite" aria-atomic="true" className="sr-only">
-        {arrived > 0 ? t('updates.arrived', { count: arrived }) : ''}
+        {/* A new node each time: the same words a second time would otherwise not be spoken. */}
+        {arrived.count > 0 && (
+          <span key={arrived.time}>{t('updates.arrived', { count: arrived.count })}</span>
+        )}
       </span>
     </>
   );
 }
 
-/** How many unread entries came since the last answer, for the same person in the same company. */
-function useArrivals(count: number | undefined): number {
+/**
+ * How many unread entries came since the last answer, for the same person in the same company,
+ * and which time this is.
+ */
+function useArrivals(count: number | undefined): { readonly count: number; readonly time: number } {
   const user = useSignedInUser();
   const queries = useQueryClient();
   const reader = `${user.identityId}:${user.organisationId ?? ''}`;
   const last = useRef<{ readonly reader: string; readonly count: number }>(undefined);
-  const [arrived, setArrived] = useState(0);
+  const [arrived, setArrived] = useState({ count: 0, time: 0 });
 
   useEffect(() => {
     if (count === undefined) return;
@@ -64,7 +70,7 @@ function useArrivals(count: number | undefined): number {
     last.current = { reader, count };
     if (before === count) return;
     const more = before === undefined ? 0 : count - before;
-    setArrived(Math.max(0, more));
+    setArrived(({ time }) => ({ count: Math.max(0, more), time: time + 1 }));
     if (more <= 0) return;
     void queries.invalidateQueries({ queryKey: updateListKey(user) });
     void queries.invalidateQueries({ queryKey: workKey(user) });

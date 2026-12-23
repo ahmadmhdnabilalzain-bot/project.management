@@ -30,6 +30,8 @@ export const PEOPLE = {
   checker: { org: IDS.contractor, role: 'contractor_document_controller', disciplines: 'all' },
   resident: { org: IDS.consultant, role: 'resident_engineer', disciplines: 'all' },
   mechanical: { org: IDS.consultant, role: 'resident_engineer', disciplines: ['MEP'] },
+  // Seated on request with `join`: a project manager could also take the contractor's check.
+  manager: { org: IDS.contractor, role: 'project_manager', disciplines: 'all' },
   rival: { org: SECOND_CONTRACTOR, role: 'contractor_document_controller', disciplines: 'all' },
   developer: { org: IDS.client, role: 'developer_representative', disciplines: 'all' },
 } as const;
@@ -127,11 +129,15 @@ export async function startWorld(): Promise<void> {
   );
   app = await startAuthApp({}, undefined, fixture.database);
   for (const name of Object.keys(PEOPLE) as Person[]) {
-    await seat(name);
-    const browser = new Browser(app);
-    await browser.signIn(name);
-    browsers.set(name, browser);
+    if (name !== 'manager') await join(name);
   }
+}
+
+export async function join(name: Person): Promise<void> {
+  await seat(name);
+  const browser = new Browser(app);
+  await browser.signIn(name);
+  browsers.set(name, browser);
 }
 
 export async function stopWorld(): Promise<void> {
@@ -256,6 +262,12 @@ export async function sent(): Promise<string> {
   });
   expect(created.statusCode, created.body).toBe(201);
   const { id, revisionId } = created.json<SubmittalDetail>();
+  await completeAndSend(id, revisionId);
+  await deliver();
+  return id;
+}
+
+async function completeAndSend(id: string, revisionId: string): Promise<void> {
   for (const role of ['datasheet', 'compliance_statement']) {
     const { rowVersion } = await read('engineer', id);
     const named = await call(
@@ -270,6 +282,13 @@ export async function sent(): Promise<string> {
     version: (await read('engineer', id)).rowVersion,
   });
   expect(response.statusCode, response.body).toBe(200);
-  await deliver();
-  return id;
+}
+
+export async function sendNextRevision(id: string): Promise<void> {
+  const { rowVersion } = await read('engineer', id);
+  const started = await call('engineer', 'POST', `${BASE}/submittals/${id}/revisions`, {
+    version: rowVersion,
+  });
+  expect(started.statusCode, started.body).toBe(201);
+  await completeAndSend(id, started.json<SubmittalDetail>().revisionId);
 }

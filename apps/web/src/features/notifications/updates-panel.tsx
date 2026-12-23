@@ -5,6 +5,7 @@ import { ApiError } from '../../api/errors';
 import { useReadOn } from '../../api/use-read-on';
 import { Button, Card, EmptyState, ErrorState, Skeleton } from '../../components/ui';
 import { useLanguage } from '../../i18n/use-language';
+import { useNow } from '../../i18n/use-now';
 import { useSignedInUser } from '../auth/session-context';
 import { UPDATES_ANCHOR } from './anchor';
 import { useOpensScreen } from './opens-screen';
@@ -23,9 +24,10 @@ export function UpdatesPanel() {
   const opensScreen = useOpensScreen();
   const headingId = useId();
   const headingRef = useArrivalFocus();
+  const now = useNow();
   const items = updates.data?.pages.flatMap((page) => page.data) ?? [];
   const newest = items[0]?.seq;
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } = updates;
+  const { hasNextPage, isFetchingNextPage, fetchOlder } = updates;
   const readsOn = useReadOn(updates, items.length === 0);
 
   const failure = markAllRead.error ?? markRead.error;
@@ -40,9 +42,8 @@ export function UpdatesPanel() {
           </h2>
           {(unread.data?.count ?? 0) > 0 && newest !== undefined && (
             <Button
-              variant="ghost"
+              variant="quiet"
               size="sm"
-              className="text-accent-text"
               isLoading={markAllRead.isPending}
               onClick={() => {
                 headingRef.current?.focus();
@@ -73,7 +74,7 @@ export function UpdatesPanel() {
               <ErrorState
                 title={t('updates.errorTitle')}
                 error={updates.error}
-                onRetry={() => void updates.refetch()}
+                onRetry={() => void updates.retry()}
                 headingLevel={3}
                 className="mt-2"
               />
@@ -86,7 +87,7 @@ export function UpdatesPanel() {
                     key={update.id}
                     update={update}
                     canOpen={opensScreen(update.record.deepLink)}
-                    now={new Date()}
+                    now={now}
                     onRead={(id) => {
                       markRead.mutate(id);
                     }}
@@ -107,7 +108,7 @@ export function UpdatesPanel() {
                   variant="secondary"
                   size="sm"
                   isLoading={isFetchingNextPage}
-                  onClick={() => void fetchNextPage()}
+                  onClick={() => void fetchOlder()}
                 >
                   {t('updates.older')}
                 </Button>

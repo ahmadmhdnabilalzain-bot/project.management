@@ -12,6 +12,7 @@ import type { SeatPrincipal } from '../../auth-session/index.js';
 import type { DescribeRecords, RecordPresentation } from '../../platform/notifications/ports.js';
 import { seatReader } from '../../platform/notifications/seat-reader.js';
 import { submittalAccess } from './submittal.access.js';
+import { stateSeen } from './submittal.repository.js';
 
 const TYPE_LABELS = { en: 'Submittal', ar: 'تقديم' } as const;
 
@@ -37,7 +38,8 @@ async function readable(tx: TenantTransaction, projectId: string, ids: readonly 
       reference: submittals.ref,
       ownerOrgId: submittals.ownerOrgId,
       createdBy: submittals.createdBy,
-      state: latest.state,
+      // As the register says it: a withdrawal reaches who holds only an older revision.
+      state: stateSeen(latest.state, latest.createdAt).mapWith(String),
       titleEn: latest.titleEn,
       titleAr: latest.titleAr,
       disciplineCode: latest.disciplineCode,

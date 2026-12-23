@@ -5,6 +5,7 @@ import { useReadOn } from '../../api/use-read-on';
 import { Button, Card, EmptyState, ErrorState, Skeleton } from '../../components/ui';
 import { useFormatters } from '../../i18n/use-formatters';
 import { useLanguage } from '../../i18n/use-language';
+import { useNow } from '../../i18n/use-now';
 import { useSignedInUser } from '../auth/session-context';
 import { useOpensScreen } from '../notifications/opens-screen';
 import { isForbidden } from '../notifications/queries';
@@ -44,7 +45,7 @@ export function WorkPanel() {
             <ErrorState
               title={t('work.errorTitle')}
               error={work.error}
-              onRetry={() => void work.refetch()}
+              onRetry={() => void work.retry()}
               headingLevel={3}
             />
           )}
@@ -65,7 +66,7 @@ export function WorkPanel() {
                 variant="secondary"
                 size="sm"
                 isLoading={work.isFetchingNextPage}
-                onClick={() => void work.fetchNextPage()}
+                onClick={() => void work.fetchMore()}
               >
                 {t('work.more')}
               </Button>
@@ -94,7 +95,8 @@ function WorkTotals() {
 
 function WorkGroups({ items }: { readonly items: readonly WorkItemResponse[] }) {
   const opensScreen = useOpensScreen();
-  const now = new Date();
+  // The day on site turns while the page is open.
+  const now = useNow();
   const grouped = Map.groupBy(items, (item) => groupOf(item, now));
   return WORK_GROUPS.map((group) => {
     const rows = grouped.get(group);

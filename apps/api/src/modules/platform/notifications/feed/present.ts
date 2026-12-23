@@ -102,7 +102,19 @@ export async function visibleRecords(
 /** By name, so that a field a port adds to its answer, such as an amount, never leaves (L-062). */
 export function presentationOf(answer: RecordPresentation): RecordPresentation {
   const { typeLabel, reference, projectName, title, status, dueDate, deepLink } = answer;
-  return { typeLabel, reference, projectName, title, status, dueDate, deepLink };
+  const { when, place, note } = answer;
+  return {
+    typeLabel,
+    reference,
+    projectName,
+    title,
+    status,
+    dueDate,
+    deepLink,
+    ...(when === undefined ? {} : { when }),
+    ...(place === undefined ? {} : { place }),
+    ...(note === undefined ? {} : { note }),
+  };
 }
 
 function titleOf(type: NotificationType, locale: 'en' | 'ar', params: unknown): string {

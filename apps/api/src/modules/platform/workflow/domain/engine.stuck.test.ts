@@ -235,7 +235,11 @@ describe('who is handed a work item', () => {
     const { state } = await start(chain, { candidates: { a: ['one', 'two'], b: ['one', 'two'] } });
     const result = await decide(state, chain, 'a', { actorId: 'one' });
     const b = stepOf(result.state, 'b');
-    expect(result.effects).toContainEqual({ type: 'assignees_changed', stepId: b.id });
+    expect(result.effects).toContainEqual({
+      type: 'assignees_changed',
+      stepId: b.id,
+      userId: 'one',
+    });
     expect(handedTo(result.state, chain, 'b')).toEqual(['two']);
   });
 });
