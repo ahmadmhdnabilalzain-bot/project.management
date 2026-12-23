@@ -378,7 +378,8 @@ function checkAuthConfig(env: Env, context: z.core.$RefinementCtx): void {
       message: 'is required when SESSION_KEY_PROVIDER is "local"',
     });
   }
-  if (env.PUBLIC_ORIGIN !== undefined) {
+  // A value that is no URL has its issue from the schema already; `new URL` would throw over it.
+  if (env.PUBLIC_ORIGIN !== undefined && URL.canParse(env.PUBLIC_ORIGIN)) {
     const origin = new URL(env.PUBLIC_ORIGIN);
     if (origin.origin !== env.PUBLIC_ORIGIN) {
       context.addIssue({
@@ -400,6 +401,7 @@ function checkAuthConfig(env: Env, context: z.core.$RefinementCtx): void {
   if (
     env.PUBLIC_ORIGIN !== undefined &&
     env.OIDC_ISSUER_URL !== undefined &&
+    URL.canParse(env.OIDC_ISSUER_URL) &&
     new URL(env.OIDC_ISSUER_URL).protocol !== 'https:' &&
     effectiveProfile(env) !== 'local'
   ) {
