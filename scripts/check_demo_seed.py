@@ -2069,7 +2069,7 @@ def _check_programme_links(activities: list[dict], base: str) -> list[Finding]:
                 continue
             mine, theirs = {"FS": ("planned_start_day", "planned_finish_day"), "SS": ("planned_start_day", "planned_start_day"),
                             "FF": ("planned_finish_day", "planned_finish_day")}[link["type"]]
-            if a[mine] < before[theirs] + link["lag_days"]:
+            if a[mine] < before[theirs] + link["lag_days"] + (link["type"] == "FS"):
                 out.append(Finding("PROV-PROGRAMME", f"{base}.activities[{i}].predecessors[{j}]",
                                    f"the {link['type']} link from {before['id']} contradicts the planned dates"))
     waiting = {a["id"]: {link["activity"] for link in a["predecessors"] if link["activity"] in by_id} for a in activities}
