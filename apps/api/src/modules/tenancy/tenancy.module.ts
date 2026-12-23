@@ -4,6 +4,7 @@ import { ParticipantRepository } from './repositories/participant.repository.js'
 import { ProjectMemberRepository } from './repositories/project-member.repository.js';
 import { UserInvitationRepository } from './repositories/user-invitation.repository.js';
 import { UserRepository } from './repositories/user.repository.js';
+import { InvitationJournal } from './services/invitation-journal.js';
 import { InvitationTokens } from './services/invitation-tokens.js';
 import { OrganisationService } from './services/organisation.service.js';
 import { ParticipantService } from './services/participant.service.js';
@@ -22,6 +23,7 @@ import { UserService } from './services/user.service.js';
     UserRepository,
     UserInvitationRepository,
     InvitationTokens,
+    InvitationJournal,
     ParticipantRepository,
     ProjectMemberRepository,
     OrganisationService,

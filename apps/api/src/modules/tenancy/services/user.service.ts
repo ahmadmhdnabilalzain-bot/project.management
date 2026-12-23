@@ -21,6 +21,8 @@ import type { VerifiedSignIn } from '../../../platform/auth/verified-sign-in.js'
 import { wipe } from '../../../platform/crypto/person-key-material.js';
 import { PersonDataKeys } from '../../../platform/crypto/person-data-keys.js';
 import { Database } from '../../../platform/database/database.js';
+import { CRYPTO_ERROR_REASONS, CryptoError } from '../../../platform/crypto/crypto.errors.js';
+import type { DataKey } from '../../../platform/crypto/person-key-material.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { hashInvitationAddress } from '../domain/invitation-address.js';
 import type { ActorContext } from '../domain/actor-context.js';
@@ -35,6 +37,7 @@ import { isForeignKeyViolation, isUniqueViolation } from '../../../platform/data
 import { OrganisationRepository } from '../repositories/organisation.repository.js';
 import { UserInvitationRepository } from '../repositories/user-invitation.repository.js';
 import { UserRepository } from '../repositories/user.repository.js';
+import { InvitationJournal, type KnownInvitation } from './invitation-journal.js';
 import { InvitationTokens } from './invitation-tokens.js';
 import { parseInput } from './parse-input.js';
 
@@ -48,6 +51,19 @@ const MEMBERSHIP_REFERENCE_FKS = ['memberships_user_fk', 'memberships_organisati
 /** The reason the database gave, or `no_answer` for one this code does not know. */
 function asRefusalReason(given: string): InvitationRefusalReason {
   return INVITATION_REFUSALS.find((reason) => reason === given) ?? 'no_answer';
+}
+
+/** A key in one of these states can never hash an address again, so its invitations are dead. */
+const DEAD_KEY_REASONS: readonly string[] = [
+  CRYPTO_ERROR_REASONS.dataKeyDestroyed,
+  CRYPTO_ERROR_REASONS.dataKeyLost,
+];
+
+/** An invitation that can still be accepted. */
+interface LiveInvitation extends KnownInvitation {
+  readonly userId: string;
+  readonly organisationId: string;
+  readonly emailKeyId: string;
 }
 
 /** What `inviteUser` hands back: the token (shown once) and how long it stays valid. */
@@ -66,6 +82,7 @@ export class UserService implements InvitationAcceptance {
     @Inject(UserInvitationRepository) private readonly invitations: UserInvitationRepository,
     @Inject(InvitationTokens) private readonly tokens: InvitationTokens,
     @Inject(PersonDataKeys) private readonly keys: PersonDataKeys,
+    @Inject(InvitationJournal) private readonly journal: InvitationJournal,
     @InjectPinoLogger(UserService.name) private readonly logger: PinoLogger,
   ) {}
 
@@ -98,7 +115,8 @@ export class UserService implements InvitationAcceptance {
     const issued = this.tokens.issue(context.tenantId);
     const scope = { tenantId: context.tenantId, partyOrgId: organisationId };
     await this.database.withScope(scope, async (tx) => {
-      // Row lock: two invitations of one user issued at once take turns.
+      // The user's row is locked before any invitation, here, on acceptance and on removal, so
+      // that they take turns and never deadlock.
       const current = await this.users.lockUserById(tx, userId);
       if (current === undefined) {
         throw new TenancyNotFoundError('User');
@@ -113,7 +131,7 @@ export class UserService implements InvitationAcceptance {
       const dataKey = await this.keys.forSubject(tx, userId);
       try {
         await this.invitations.revokeLive(tx, userId);
-        await this.invitations.insert(tx, {
+        const invitationId = await this.invitations.insert(tx, {
           tenantId: context.tenantId,
           userId,
           tokenHash: issued.tokenHash,
@@ -122,6 +140,12 @@ export class UserService implements InvitationAcceptance {
           organisationId,
           emailHash: hashInvitationAddress(dataKey, address),
           emailKeyId: dataKey.keyId,
+        });
+        await this.journal.issued(tx, {
+          invitationId,
+          actorUserId: context.actorUserId,
+          userId,
+          organisationId,
         });
       } finally {
         wipe(dataKey);
@@ -138,21 +162,38 @@ export class UserService implements InvitationAcceptance {
   invitationRef(invitationToken: string): InvitationRef {
     const parsed = invitationTokenSchema.safeParse(invitationToken);
     if (!parsed.success) {
-      throw this.refusedInvitation(null, 'malformed_token');
+      throw this.journal.refuseUnknown(null, 'malformed_token');
     }
     return this.tokens.parse(parsed.data);
   }
 
   /** Who invites, so a person sees it before signing in. Changes nothing. */
   async previewInvitation(invitationToken: string): Promise<InvitationPreview> {
-    const { tenantId, tokenHash } = this.invitationRef(invitationToken);
-    const preview = await this.database.withTenant(tenantId, (tx) =>
-      this.invitations.describeLive(tx, tokenHash),
+    const reference = this.invitationRef(invitationToken);
+    await this.liveInvitation(reference);
+    const preview = await this.database.withTenant(reference.tenantId, (tx) =>
+      this.invitations.describeLive(tx, reference.tokenHash),
     );
     if (preview === undefined) {
-      throw this.refusedInvitation(tenantId, 'no_live_invitation');
+      throw this.journal.refuseUnknown(reference.tenantId, 'no_live_invitation');
     }
     return preview;
+  }
+
+  /** A refusal the sign-in flow decides on, before anything is accepted. */
+  async refuseSignIn(
+    reference: InvitationRef,
+    reason: InvitationRefusalReason,
+  ): Promise<InvitationRefusedError> {
+    const found = await this.database.withTenant(reference.tenantId, (tx) =>
+      this.invitations.find(tx, reference.tokenHash),
+    );
+    return this.journal.refuse(
+      found === undefined
+        ? null
+        : { tenantId: reference.tenantId, invitationId: found.invitationId },
+      reason,
+    );
   }
 
   /**
@@ -160,62 +201,130 @@ export class UserService implements InvitationAcceptance {
    * address and redeems the invitation. In ONE transaction the identity is created if it is new,
    * the invitation is used up, `users.identity_id` is set and the identity enters the global login
    * index, so a failure leaves nothing behind. Every refusal is the same 422, whatever the reason;
-   * the reason is logged without the token or the address.
+   * the reason is audited and counted, without the token or the address.
    */
   async acceptInvitation(
     signIn: VerifiedSignIn,
     invitationToken: string | InvitationRef,
   ): Promise<User> {
-    const { tenantId, tokenHash } =
+    const reference =
       typeof invitationToken === 'string' ? this.invitationRef(invitationToken) : invitationToken;
+    const { tenantId, tokenHash } = reference;
+    const invitation = await this.liveInvitation(reference);
     const { verifiedAddress } = signIn;
     if (verifiedAddress === null) {
-      throw this.refusedInvitation(tenantId, 'no_verified_address');
-    }
-    const invitation = await this.database.withTenant(tenantId, (tx) =>
-      this.invitations.findLive(tx, tokenHash),
-    );
-    if (invitation === undefined) {
-      throw this.refusedInvitation(tenantId, 'no_live_invitation');
+      throw await this.journal.refuse(invitation, 'no_verified_address');
     }
     const scope = { tenantId, partyOrgId: invitation.organisationId };
+    let linked: User;
     try {
-      const linked = await this.database.withScope(scope, async (tx) => {
-        const dataKey = await this.keys.byKeyId(tx, invitation.emailKeyId, invitation.userId);
-        let emailHash: string;
-        try {
-          emailHash = hashInvitationAddress(dataKey, verifiedAddress);
-        } finally {
-          wipe(dataKey);
+      linked = await this.database.withScope(scope, async (tx) => {
+        // The user's row first, as `inviteUser` and `removeUser` take it.
+        if ((await this.users.lockUserById(tx, invitation.userId)) === undefined) {
+          throw new InvitationRefusedError('user_unavailable');
         }
-        const found = await this.invitations.identityFor(tx, {
-          issuer: signIn.issuer,
-          subject: signIn.subject,
-          tokenHash,
-          emailHash,
-        });
-        if ('refusal' in found) {
-          throw this.refusedInvitation(tenantId, asRefusalReason(found.refusal));
-        }
-        const userId = await this.invitations.consume(tx, tokenHash);
-        if (userId === undefined) {
-          throw this.refusedInvitation(tenantId, 'used_meanwhile');
-        }
+        const found = await this.redeem(tx, invitation, signIn, verifiedAddress, tokenHash);
+        const { userId } = found;
         const row = await this.users.linkIdentity(tx, userId, found.identityId);
         if (row === undefined) {
-          throw this.refusedInvitation(tenantId, 'user_unavailable');
+          throw new InvitationRefusedError('user_unavailable');
         }
         await this.users.registerIdentity(tx, found.identityId);
+        await this.journal.accepted(tx, {
+          invitationId: invitation.invitationId,
+          userId,
+          identityId: found.identityId,
+        });
         return row;
       });
-      this.logger.info(
-        { tenantId, userId: linked.id, actorUserId: linked.id },
-        'Login identity linked by invitation',
-      );
-      return linked;
     } catch (error) {
+      // Refused under the lock: rolled back first, then recorded in a transaction of its own.
+      if (error instanceof InvitationRefusedError) {
+        throw await this.journal.refuse(invitation, error.refusalReason);
+      }
       if (isUniqueViolation(error, IDENTITY_UNIQUE)) {
-        throw this.refusedInvitation(tenantId, 'identity_already_a_user', error);
+        throw await this.journal.refuse(invitation, 'identity_already_a_user', error);
+      }
+      throw error;
+    }
+    this.logger.info(
+      { tenantId, userId: linked.id, actorUserId: linked.id },
+      'Login identity linked by invitation',
+    );
+    return linked;
+  }
+
+  /** Uses the invitation up for the verified address, under the lock of the user's row. */
+  private async redeem(
+    tx: TenantTransaction,
+    invitation: LiveInvitation,
+    signIn: VerifiedSignIn,
+    verifiedAddress: string,
+    tokenHash: string,
+  ): Promise<{ readonly identityId: string; readonly userId: string }> {
+    const dataKey = await this.invitedKey(tx, invitation);
+    if (dataKey === undefined) {
+      throw new InvitationRefusedError('data_key_unavailable');
+    }
+    let emailHash: string;
+    try {
+      emailHash = hashInvitationAddress(dataKey, verifiedAddress);
+    } finally {
+      wipe(dataKey);
+    }
+    const found = await this.invitations.redeem(tx, {
+      issuer: signIn.issuer,
+      subject: signIn.subject,
+      tokenHash,
+      emailHash,
+    });
+    if ('refusal' in found) {
+      // Found live a moment ago: none now means another sign-in or a new invitation ended it.
+      throw new InvitationRefusedError(
+        found.refusal === 'no_live_invitation' ? 'used_meanwhile' : asRefusalReason(found.refusal),
+      );
+    }
+    return found;
+  }
+
+  /** The invitation a reference names, if it can still be accepted; otherwise the one refusal. */
+  private async liveInvitation({ tenantId, tokenHash }: InvitationRef): Promise<LiveInvitation> {
+    const found = await this.database.withTenant(tenantId, (tx) =>
+      this.invitations.find(tx, tokenHash),
+    );
+    if (found === undefined) {
+      throw this.journal.refuseUnknown(tenantId, 'no_live_invitation');
+    }
+    const known = { tenantId, invitationId: found.invitationId };
+    const { userId, organisationId, emailKeyId } = found;
+    if (found.dead !== null || organisationId === null || emailKeyId === null) {
+      throw await this.journal.refuse(known, found.dead ?? 'organisation_without_login');
+    }
+    const invitation = { ...known, userId, organisationId, emailKeyId };
+    const usable = await this.database.withScope(
+      { tenantId, partyOrgId: organisationId },
+      async (tx) => {
+        const dataKey = await this.invitedKey(tx, invitation);
+        if (dataKey !== undefined) wipe(dataKey);
+        return dataKey !== undefined;
+      },
+    );
+    if (!usable) {
+      throw await this.journal.refuse(known, 'data_key_unavailable');
+    }
+    return invitation;
+  }
+
+  /** The key the address was hashed with, or undefined once it is destroyed or lost. */
+  private async invitedKey(
+    tx: TenantTransaction,
+    { emailKeyId, userId }: LiveInvitation,
+  ): Promise<DataKey | undefined> {
+    try {
+      return await this.keys.byKeyId(tx, emailKeyId, userId);
+    } catch (error) {
+      if (error instanceof CryptoError && DEAD_KEY_REASONS.includes(error.reason)) {
+        return undefined;
       }
       throw error;
     }
@@ -241,19 +350,6 @@ export class UserService implements InvitationAcceptance {
     }
   }
 
-  /** One answer for the caller; the reason is for whoever reads the log. */
-  private refusedInvitation(
-    tenantId: string | null,
-    reason: InvitationRefusalReason,
-    cause?: unknown,
-  ): InvitationRefusedError {
-    this.logger.warn(
-      { tenantId, reason, ...(cause === undefined ? {} : { err: cause }) },
-      'Invitation refused',
-    );
-    return new InvitationRefusedError(reason);
-  }
-
   /** Removes a user (soft delete), clears its login identity and drops it from the global login index. */
   async removeUser(context: ActorContext, userId: string): Promise<void> {
     await this.database.withTenant(context.tenantId, async (tx) => {
@@ -265,6 +361,7 @@ export class UserService implements InvitationAcceptance {
       if ((await this.users.softDelete(tx, userId)) === undefined) {
         throw new TenancyNotFoundError('User');
       }
+      await this.invitations.revokeLive(tx, userId);
       if (current.identityId !== null) {
         await this.users.unregisterIdentity(tx, current.identityId);
       }

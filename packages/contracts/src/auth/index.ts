@@ -268,10 +268,10 @@ export const chooseOrganisationRoute = route({
   request: { body: chooseOrganisationBodySchema },
   responses: {
     200: { description: 'Chosen.', schema: chooseOrganisationBodySchema },
+    400: problem('The body is not valid.'),
     401: problem('Not signed in.'),
     403: problem('CSRF checks failed.'),
     404: problem('Not one of the caller companies.'),
-    422: problem('The body is not valid.'),
     429: problem('Too many requests.'),
     503: problem('The service is unavailable.'),
   },

@@ -312,7 +312,9 @@ describe('identity_for_invitation', () => {
       ),
     );
 
-    expect(result.rows).toEqual([{ v_identity: null, v_refusal: 'no_live_invitation' }]);
+    expect(result.rows).toEqual([
+      { v_identity: null, v_user: null, v_refusal: 'no_live_invitation' },
+    ]);
     expect(await rows('select subject from identity order by subject')).toEqual(before);
   });
 });

@@ -10,6 +10,7 @@ import {
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { z } from 'zod';
 import { Public } from '../../platform/authz/public.decorator.js';
+import { RequestValidationError } from '../../platform/errors/request-validation.error.js';
 import { Route } from '../../platform/http/route.decorator.js';
 import { AuthRequestChecks, noStore } from './auth-request-checks.js';
 import { parseCookieHeader, SESSION_COOKIE } from './domain/cookies.js';
@@ -62,7 +63,11 @@ export class AccountController {
   ): Promise<z.infer<typeof chooseOrganisationBodySchema>> {
     await this.checks.requireCsrf(request, this.checks.callerOf(request));
     const { session, caller } = await this.signedIn('organisation', request, reply);
-    const body = chooseOrganisationBodySchema.parse(request.body);
+    const parsed = chooseOrganisationBodySchema.safeParse(request.body);
+    if (!parsed.success) {
+      throw RequestValidationError.fromZod(parsed.error);
+    }
+    const body = parsed.data;
     await this.projects.chooseOrganisation(session, caller, body.organisationId);
     await this.audit.record({
       name: 'auth.organisation.chosen',

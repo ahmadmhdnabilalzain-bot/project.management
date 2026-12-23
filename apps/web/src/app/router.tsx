@@ -37,7 +37,9 @@ const PUBLIC_PAGES = [
 
 function RootLayout() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  if (PUBLIC_PAGES.some((page) => page.path === pathname)) return <Outlet />;
+  // `/invitation/` is the same page: treated as private, it would end up in `return_to`.
+  const page = pathname.replace(/(?<=.)\/+$/, '');
+  if (PUBLIC_PAGES.some((candidate) => candidate.path === page)) return <Outlet />;
   return (
     <SessionGate statusPage={<Outlet />}>
       <ModuleSwitchGate statusPage={<Outlet />}>
