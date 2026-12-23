@@ -38,7 +38,7 @@ export function ConversionPanel({
   return (
     <section
       aria-label={t('conversion.title')}
-      className="mb-4 flex flex-col items-start gap-2 rounded-card border border-info-line bg-info-tint p-4"
+      className="flex flex-col items-start gap-2 rounded-card border border-info-line bg-info-tint p-4"
     >
       <h2 className="font-semibold">{t('conversion.title')}</h2>
       {status === 'preparing' && (
@@ -64,7 +64,7 @@ export function ConversionPanel({
           </p>
           {fitted && <p>{t('conversion.fitted')}</p>}
           {problems.length > 0 && (
-            <ul className="list-disc ps-5">
+            <ul className="max-w-full list-disc ps-5 break-words">
               {problems.map((problem) => (
                 <li key={`${problem.kind}:${problem.name}`}>
                   {t(`conversion.problem.${oneOf(PROBLEMS, problem.kind) ?? 'other'}`)}

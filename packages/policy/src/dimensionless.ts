@@ -36,6 +36,11 @@ export const TYPES_WITHOUT_DIMENSIONS = {
     reason:
       'The register names every drawing to everyone on the project; a revision needs a grant.',
   },
+  drawing_options: {
+    permissions: ['drawing:create'],
+    reason:
+      'The choices of the add-drawing form name no drawing; the trade and area chosen are judged when it is created.',
+  },
   form_template: {
     permissions: ['form_template:view'],
     reason: 'A form template is a company library document: it belongs to no trade and no area.',

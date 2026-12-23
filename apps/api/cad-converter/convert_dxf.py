@@ -142,7 +142,8 @@ class ReportingFrontend(Frontend):
 
     def skip_entity(self, entity, msg: str) -> None:
         # Switched off or frozen is how the draughter wants it.
-        if msg != "invisible":
+        # What is never drawn is counted once, from the file itself.
+        if msg != "invisible" and entity.dxftype() not in NOT_DRAWN:
             self.problems.add("not-drawn", entity.dxftype())
 
     def log_message(self, message: str) -> None:
@@ -268,6 +269,12 @@ def use_fonts(directory: Path) -> None:
     shaping.install(shaping.Shaper(directory / ARABIC_FONT))
     mark_text()
     bound_patterns()
+
+
+def file_name(path: str) -> str:
+    """The last part of a path as the drawing holds it. A path from Windows uses backslashes, and
+    the folders before the name say things about the machine it was drawn on."""
+    return path.replace("\\", "/").rsplit("/", 1)[-1]
 
 
 def file_name(path: str) -> str:

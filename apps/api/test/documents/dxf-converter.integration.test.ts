@@ -18,7 +18,8 @@ const python = process.env['PM_CAD_PYTHON'] ?? join(program, '.venv/bin/python')
 const fontDirectory = fileURLToPath(FONT_DIRECTORY);
 let folder: string;
 
-const drawing = async (kind: 'full' | 'plain' | 'empty') => {
+type Kind = 'full' | 'plain' | 'empty' | 'fonts' | 'sheets' | 'solids' | 'far' | 'broken';
+const drawing = async (kind: Kind) => {
   const file = join(folder, `${kind}.dxf`);
   await run(python, [join(program, 'tests/make_sample.py'), kind, file]);
   return readFile(file);
@@ -100,6 +101,61 @@ describe('a DXF drawing made into a PDF', () => {
     const code = what.startsWith('a file') ? 'SOURCE_UNREADABLE' : 'NOTHING_TO_DRAW';
 
     await expect(convert()(await source())).rejects.toMatchObject({ code });
+  });
+
+  const named = (made: { problems: { kind: string; name: string }[] }) =>
+    made.problems.map((problem) => `${problem.kind} ${problem.name}`).sort();
+
+  it('names every font it does not have', async () => {
+    const made = await convert()(await drawing('fonts'));
+
+    expect(named(made)).toEqual(
+      expect.arrayContaining([
+        'replaced-font CorporateSans-Bold.ttf',
+        'replaced-font simplex.shx',
+        'replaced-font bigfont.shx',
+      ]),
+    );
+  });
+
+  it('makes a page of each paper layout at its own size', async () => {
+    const made = await convert()(await drawing('sheets'));
+
+    expect(made.pages.map((page) => [page.name, page.widthMm, page.heightMm])).toEqual([
+      ['Layout1', 594, 420],
+      ['Details', 297, 210],
+    ]);
+    expect((await PDFDocument.load(made.pdf)).getPageCount()).toBe(2);
+    expect(named(made)).toContain('missing-image facade.jpg');
+  });
+
+  it('names the 3D parts it could not draw', async () => {
+    const made = await convert()(await drawing('solids'));
+
+    expect(made.problems.filter((p) => p.kind === 'not-drawn')).toEqual([
+      { kind: 'not-drawn', name: '3DSOLID', count: 1 },
+      { kind: 'not-drawn', name: 'REGION', count: 1 },
+    ]);
+  });
+
+  it('draws a site plan far from the origin', async () => {
+    const made = await convert()(await drawing('far'));
+
+    expect(made.pages).toEqual([{ name: 'Model', widthMm: 841, heightMm: 594, scale: 'fitted' }]);
+    // Lines and letters, not an empty sheet.
+    expect(made.pdf.length).toBeGreaterThan(2_000);
+  });
+
+  it('refuses a file that was cut off, or says what it lost', async () => {
+    const outcome = await convert()(await drawing('broken')).then(
+      (made) => named(made),
+      (error: unknown) => (error as { code: string }).code,
+    );
+
+    // Never a silent success.
+    expect(typeof outcome === 'string' ? outcome : outcome.join(' ')).toMatch(
+      /SOURCE_UNREADABLE|NOTHING_TO_DRAW|damaged-entity/,
+    );
   });
 
   it('stops at its time limit', async () => {

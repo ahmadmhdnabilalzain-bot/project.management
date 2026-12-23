@@ -1,10 +1,7 @@
 import {
-  completeAttachmentRoute,
-  createAttachmentRoute,
   downloadAttachmentRoute,
   getSubmittalRoute,
   listAttachmentsRoute,
-  PROBLEM_CODES,
   removeSubmittalFileRoute,
   setSubmittalFileRoute,
   type AttachmentResponse,
@@ -17,17 +14,20 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { unexpectedAnswer, unlessRefused } from '../../api/answers';
 import { useApiClient } from '../../api/api-client-context';
 import type { ApiClient } from '../../api/client';
-import { ApiError } from '../../api/errors';
 import { projectQueryKeys, type ProjectScope } from '../../api/query-keys';
-import { contentTypeOf, sendFile, sha256Of, UploadFailedError } from './upload-transfer';
+import {
+  attemptFor,
+  isSpent,
+  uploadRecordFile,
+  type UploadAttempt,
+  type UploadStep,
+} from '../../api/upload-record-file';
 
 /** The attachment record type of a submittal: each revision keeps its own files. */
 export const REVISION_RECORD_TYPE = 'submittal_revision';
 
 /** A file being checked changes by itself, so the list is read again until it has. */
 const CHECK_POLL_MS = 4_000;
-/** The server reads the whole file back before it answers. */
-const COMPLETE_TIMEOUT_MS = 120_000;
 
 /** Under the project's submittals, so that a change to one reads both again. */
 const filesKey = (scope: ProjectScope, projectId: string) =>
@@ -125,39 +125,7 @@ function useRefresh(scope: ProjectScope, projectId: string) {
     });
 }
 
-export type UploadStep =
-  { readonly step: 'sending'; readonly sent: number } | { readonly step: 'checking' };
-
-interface Attempt {
-  /** Which file, on which revision. */
-  readonly of: string;
-  /** The server answers the same key with the same slot. */
-  readonly key: string;
-  /** The attachment whose bytes have arrived. */
-  sentAs?: string;
-  isConfirmed?: boolean;
-}
-
-function attemptFor(last: Attempt | undefined, revisionId: string, file: File): Attempt {
-  const of = JSON.stringify([revisionId, file.name, file.size, file.lastModified, file.type]);
-  return last?.of === of ? last : { of, key: crypto.randomUUID() };
-}
-
-/**
- * Whether the slot can no longer be used: storage refused the address (it expires), or the server
- * rejected or no longer knows the file. A lost answer leaves it usable.
- */
-function isSpent(error: unknown): boolean {
-  if (error instanceof UploadFailedError) return error.status >= 400 && error.status < 500;
-  return (
-    error instanceof ApiError &&
-    (error.code === PROBLEM_CODES.uploadContentMismatch ||
-      error.code === PROBLEM_CODES.uploadIncomplete ||
-      error.code === PROBLEM_CODES.attachmentEncrypted ||
-      // The unfinished file was removed from the list meanwhile.
-      error.code === PROBLEM_CODES.notFound)
-  );
-}
+export type { UploadStep };
 
 export interface UploadRequest {
   readonly file: File;
@@ -174,49 +142,21 @@ export function useRecordUpload<Request extends { readonly file: File }>(
   const client = useApiClient();
   const [progress, setProgress] = useState<UploadStep>();
   // How far the last attempt got, so that trying again goes on from there and adds no second file.
-  const last = useRef<Attempt>(undefined);
+  const last = useRef<UploadAttempt>(undefined);
   const upload = useMutation({
     mutationFn: async (request: Request): Promise<void> => {
       const { file } = request;
       const attempt = attemptFor(last.current, record.recordId, file);
       last.current = attempt;
       try {
-        if (attempt.sentAs === undefined) {
-          setProgress({ step: 'sending', sent: 0 });
-          const slot = await client.call(createAttachmentRoute, {
-            params: { projectId },
-            body: {
-              ...record,
-              filename: file.name,
-              contentType: contentTypeOf(file),
-              sizeBytes: file.size,
-            },
-            idempotencyKey: attempt.key,
-          });
-          if (!('upload' in slot.data)) {
-            throw unexpectedAnswer(createAttachmentRoute.operationId, slot.status);
-          }
-          await sendFile({
-            url: slot.data.upload.url,
-            headers: slot.data.upload.headers,
-            body: file,
-            onProgress: (sent) => {
-              setProgress({ step: 'sending', sent });
-            },
-          });
-          attempt.sentAs = slot.data.attachment.id;
-        }
-        const attachmentId = attempt.sentAs;
-        if (!attempt.isConfirmed) {
-          setProgress({ step: 'checking' });
-          await client.call(completeAttachmentRoute, {
-            params: { projectId, attachmentId },
-            body: { sha256: await sha256Of(file) },
-            timeoutMs: COMPLETE_TIMEOUT_MS,
-          });
-          attempt.isConfirmed = true;
-        }
-        await after(attachmentId, request);
+        const stored = await uploadRecordFile(
+          client,
+          { projectId, ...record },
+          file,
+          attempt,
+          setProgress,
+        );
+        await after(stored.id, request);
         last.current = undefined;
       } catch (error) {
         if (isSpent(error)) last.current = undefined;
