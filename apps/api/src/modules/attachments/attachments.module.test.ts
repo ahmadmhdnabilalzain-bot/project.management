@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { InMemoryObjectStorage } from '../../platform/storage/index.js';
+import { AttachableRecordRegistry } from './attachable-record-registry.js';
 import { AttachmentsModule } from './attachments.module.js';
 import { createVirusScanner } from './scan/create-virus-scanner.js';
 import { LocalSignatureScanner } from './scan/local-signature-scanner.js';
@@ -11,7 +12,7 @@ describe('AttachmentsModule startup', () => {
     const logger = { warn: vi.fn() };
     const scanner = new LocalSignatureScanner(new InMemoryObjectStorage(), 1024);
 
-    new AttachmentsModule(scanner, logger).onModuleInit();
+    new AttachmentsModule(scanner, logger, new AttachableRecordRegistry()).onModuleInit();
 
     expect(logger.warn).toHaveBeenCalledWith(
       { engine: 'local-signature' },
@@ -22,7 +23,11 @@ describe('AttachmentsModule startup', () => {
   it('warns that nothing will be served when no scanner is configured', () => {
     const logger = { warn: vi.fn() };
 
-    new AttachmentsModule(new ScannerNotConfigured(), logger).onModuleInit();
+    new AttachmentsModule(
+      new ScannerNotConfigured(),
+      logger,
+      new AttachableRecordRegistry(),
+    ).onModuleInit();
 
     expect(logger.warn).toHaveBeenCalledWith(
       { engine: 'none' },
@@ -33,7 +38,11 @@ describe('AttachmentsModule startup', () => {
   it('stays quiet for a real engine', () => {
     const logger = { warn: vi.fn() };
 
-    new AttachmentsModule(new ScriptedScanner(), logger).onModuleInit();
+    new AttachmentsModule(
+      new ScriptedScanner(),
+      logger,
+      new AttachableRecordRegistry(),
+    ).onModuleInit();
 
     expect(logger.warn).not.toHaveBeenCalled();
   });
@@ -42,16 +51,46 @@ describe('AttachmentsModule startup', () => {
 describe('createVirusScanner', () => {
   const storage = new InMemoryObjectStorage();
 
-  it('refuses to start a production profile while no real scanner exists', () => {
-    const config = testConfig({
-      DEPLOYMENT_PROFILE: 'production',
+  const production = {
+    DEPLOYMENT_PROFILE: 'production',
+    NODE_ENV: 'production',
+    TELEMETRY_MODE: 'off',
+    S3_UPLOAD_ACCESS_KEY_ID: 'upload-key-id',
+    S3_UPLOAD_SECRET_ACCESS_KEY: 'upload-secret-value',
+  };
+
+  it.each([undefined, 'none', 'local-signature'])(
+    'refuses a production configuration with the scanner %s',
+    (engine) => {
+      const env = engine === undefined ? production : { ...production, ATTACHMENT_SCANNER: engine };
+
+      expect(() => testConfig(env)).toThrow(/ATTACHMENT_SCANNER/);
+    },
+  );
+
+  // The configuration refuses this first; the factory must not depend on that.
+  it('binds no other scanner in a production profile, whatever the configuration says', () => {
+    const demo = testConfig({
+      DEPLOYMENT_PROFILE: 'demo',
       NODE_ENV: 'production',
-      TELEMETRY_MODE: 'off',
+      ATTACHMENT_SCANNER: 'local-signature',
       S3_UPLOAD_ACCESS_KEY_ID: 'upload-key-id',
       S3_UPLOAD_SECRET_ACCESS_KEY: 'upload-secret-value',
     });
 
-    expect(() => createVirusScanner(config, storage)).toThrow(/needs a real malware scanner/);
+    expect(() => createVirusScanner({ ...demo, deploymentProfile: 'production' }, storage)).toThrow(
+      /needs the ClamAV scanner/,
+    );
+  });
+
+  it('binds ClamAV in production', () => {
+    const config = testConfig({
+      ...production,
+      ATTACHMENT_SCANNER: 'clamav',
+      CLAMAV_HOST: 'clamav',
+    });
+
+    expect(createVirusScanner(config, storage).engine).toBe('clamav');
   });
 
   it('starts the demo profile with the opted-in signature scanner', () => {

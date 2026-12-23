@@ -1,7 +1,7 @@
 import { sealPack } from '../content-hash.js';
 import type { PackManifest } from '../manifest.js';
 import { assertValidAuthorityPack, DEMO_TITLE_PREFIX } from './validate-pack.js';
-import { REQUIREMENT_SCHEMA_VERSION, type RequirementEntry } from './requirement-entry.js';
+import { REQUIREMENT_SCHEMA_VERSION, type RequirementEntryV1 } from './requirement-entry.js';
 
 /**
  * The demo authority pack. **Synthetic.** Every authority, service and requirement in it is
@@ -12,9 +12,10 @@ import { REQUIREMENT_SCHEMA_VERSION, type RequirementEntry } from './requirement
  */
 
 type Identity = 'title' | 'kind' | 'evidenceKind' | 'authorityKey' | 'stage';
-type EntryOverrides = Pick<RequirementEntry, Identity> & Partial<Omit<RequirementEntry, Identity>>;
+type EntryOverrides = Pick<RequirementEntryV1, Identity> &
+  Partial<Omit<RequirementEntryV1, Identity>>;
 
-const BASE: Omit<RequirementEntry, Identity> = {
+const BASE: Omit<RequirementEntryV1, Identity> = {
   schema: REQUIREMENT_SCHEMA_VERSION,
   serviceKey: null,
   gate: null,
@@ -30,10 +31,10 @@ const BASE: Omit<RequirementEntry, Identity> = {
   note: 'DEMO: synthetic entry, not a real requirement.',
 };
 
-const entry = (overrides: EntryOverrides): RequirementEntry => ({ ...BASE, ...overrides });
-const title = (en: string): RequirementEntry['title'] => ({ en: `DEMO: ${en}`, ar: null });
+const entry = (overrides: EntryOverrides): RequirementEntryV1 => ({ ...BASE, ...overrides });
+const title = (en: string): RequirementEntryV1['title'] => ({ en: `DEMO: ${en}`, ar: null });
 
-const REQUIREMENTS: Readonly<Record<string, RequirementEntry>> = {
+const REQUIREMENTS: Readonly<Record<string, RequirementEntryV1>> = {
   demo_site_registration: entry({
     title: title('Site registration'),
     kind: 'record',

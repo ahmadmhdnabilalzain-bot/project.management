@@ -11,12 +11,14 @@ import {
   loadWorkerConfig,
 } from './process-config.js';
 import { TEST_INSTALLATION } from '../../test/support/installation-identity.js';
+import { TEST_SCANNER } from '../../test/support/scanner-environment.js';
 
 const RELAY_URL = 'postgres://pm_relay:r3lay-pass@db:5432/pm?sslmode=verify-full';
 const APP_URL = 'postgres://pm_app:app-pass@db:5432/pm?sslmode=verify-full';
 const BASE = {
   NODE_ENV: 'production',
   DEPLOYMENT_PROFILE: 'production',
+  ...TEST_SCANNER,
   ...TEST_INSTALLATION,
   TELEMETRY_MODE: 'off',
 };
@@ -32,6 +34,7 @@ const WORKER_ENV = {
   VALKEY_URL: 'rediss://valkey:6379',
   DATABASE_URL: APP_URL,
   WORKFLOW_TIMER_DATABASE_URL: 'postgres://pm_timer:timer-pass@db:5432/pm?sslmode=verify-full',
+  AUDIT_VERIFY_DATABASE_URL: 'postgres://pm_auditor:audit-pass@db:5432/pm?sslmode=verify-full',
   EVENTS_VERIFY_PUBLIC_KEYS: 'k1:cHVibGlj, k2:cHVibGlj',
   S3_REGION: 'me-central-1',
   S3_BUCKET: 'files',
@@ -39,6 +42,9 @@ const WORKER_ENV = {
   S3_SECRET_ACCESS_KEY: 'sweeper-secret',
   S3_DOCUMENT_ACCESS_KEY_ID: 'documents',
   S3_DOCUMENT_SECRET_ACCESS_KEY: 'documents-secret',
+  RENDERER_URL: 'http://renderer:3000',
+  RENDERER_USERNAME: 'worker',
+  RENDERER_PASSWORD: 'renderer-password',
 };
 
 const problems = (load: () => unknown): string[] => {
@@ -216,6 +222,31 @@ describe('worker configuration', () => {
 
     expect(() => loadWorkerConfig(env, { withRelay: false })).toThrow(/EVENTS_VERIFY_PUBLIC_KEYS/);
     expect(() => loadWorkerConfig(env, { withRelay: false })).not.toThrow(/nokeyid/);
+  });
+});
+
+describe('the renderer of the document jobs in production', () => {
+  const without = {
+    ...WORKER_ENV,
+    RENDERER_URL: undefined,
+    RENDERER_USERNAME: undefined,
+    RENDERER_PASSWORD: undefined,
+  };
+
+  it('is required while document control is on', () => {
+    expect(() => loadWorkerConfig(without, { withRelay: false })).toThrow(/RENDERER_URL/);
+  });
+
+  it('is not required outside the production profile', () => {
+    const demo = { ...without, DEPLOYMENT_PROFILE: 'demo' };
+
+    expect(loadWorkerConfig(demo, { withRelay: false }).renderer).toBeNull();
+  });
+
+  it('is not required when document control is off', () => {
+    const off = { ...without, MODULES_DISABLED: 'quality,document-control' };
+
+    expect(loadWorkerConfig(off, { withRelay: false }).renderer).toBeNull();
   });
 });
 

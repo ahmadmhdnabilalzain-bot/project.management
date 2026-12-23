@@ -1,8 +1,8 @@
 /**
  * Configuration of the background processes (ADR-0013 D11). Each process has its own schema, so it
  * asks only for what it uses and holds only its own secrets: the relay has the signing key and the
- * `pm_relay` login, the worker the verify keys, the `pm_app` login and the `pm_timer` login of its
- * timer job. Messages name the variable and the rule, never the value.
+ * `pm_relay` login, the worker the verify keys, the `pm_app` login, the `pm_timer` login of its
+ * timer job and the `pm_auditor` login of its audit verification. Messages name the variable and the rule, never the value.
  */
 import type { ModuleSwitches } from '@pm/contracts';
 import { loadClientSettings } from '@pm/client-config';
@@ -21,6 +21,7 @@ import {
   LOG_LEVELS,
   type ObjectStorageConfig,
 } from './app-config.js';
+import { anchorsConfigured, auditEnvShape, checkAudit, toAnchorStorage } from './audit-config.js';
 import {
   certificateCheckEnvShape,
   checkCertificateVerification,
@@ -42,8 +43,23 @@ import {
   readingClientFolder,
 } from './client-folder-config.js';
 import { moduleSwitchEnvShape } from './module-switch-config.js';
+import {
+  CLAMAV_MAX_SCAN_BYTES,
+  checkScannerEnv,
+  effectiveScanner,
+  type ScanConfig,
+  scannerEnvShape,
+  toScanConfig,
+} from './scanner-config.js';
 import { checkTelemetryEnv, telemetryEnvShape, toTelemetryConfig } from './telemetry-config.js';
 import { toDocumentStorage } from './worker-document-storage.js';
+import {
+  assertRendererSet,
+  checkWorkerRenderer,
+  type RendererConnection,
+  toWorkerRenderer,
+  workerRendererEnvShape,
+} from './worker-renderer-config.js';
 import {
   checkWorkerStorage,
   toWorkerStorage,
@@ -88,6 +104,7 @@ const relayShape = {
   /** Declared only to be refused: the worker's logins. */
   DATABASE_URL: z.string().optional(),
   WORKFLOW_TIMER_DATABASE_URL: z.string().optional(),
+  AUDIT_VERIFY_DATABASE_URL: z.string().optional(),
   ...commonShape,
   EVENTS_RELAY_HEALTH_PORT: integerVariable(0, 65535).default(3001),
   EVENTS_RELAY_DATABASE_URL: databaseUrl,
@@ -147,9 +164,13 @@ const workerShape = {
   DATABASE_URL: databaseUrl,
   EVENTS_VERIFY_PUBLIC_KEYS: verifyKeys,
   ...workerStorageEnvShape,
+  ...workerRendererEnvShape,
   /** The API's setting of the same name: what the document jobs may read into memory. */
-  ATTACHMENT_MAX_SIZE_BYTES: integerVariable(1, 5_368_709_120).default(104_857_600),
+  ATTACHMENT_MAX_SIZE_BYTES: integerVariable(1, CLAMAV_MAX_SCAN_BYTES).default(104_857_600),
+  /** The API's scanner settings: the worker scans again what waits. */
+  ...scannerEnvShape,
   ...workflowTimerEnvShape,
+  ...auditEnvShape,
 };
 
 type CommonEnv = z.infer<z.ZodObject<typeof commonShape>>;
@@ -216,6 +237,7 @@ const relaySchema = z.object(relayShape).superRefine((env, context) => {
   checkCommon(env, context);
   refuseLogin(env, 'DATABASE_URL', env.DATABASE_URL, context);
   refuseLogin(env, 'WORKFLOW_TIMER_DATABASE_URL', env.WORKFLOW_TIMER_DATABASE_URL, context);
+  refuseLogin(env, 'AUDIT_VERIFY_DATABASE_URL', env.AUDIT_VERIFY_DATABASE_URL, context);
   checkLogin(env, 'EVENTS_RELAY_DATABASE_URL', env.EVENTS_RELAY_DATABASE_URL, context);
   checkRelayLease(env, context);
 });
@@ -228,10 +250,29 @@ const workerSchema = z.object(workerShape).superRefine((env, context) => {
     {
       strict: isStrict(env),
       production: effectiveProfile(env) === 'production',
-      documentsOff: env.MODULES_DISABLED.includes('document-control'),
+      // The virus scan reads files with the same identity as the document jobs.
+      documentsOff:
+        env.MODULES_DISABLED.includes('document-control') &&
+        effectiveScanner(env, effectiveProfile(env)) !== 'clamav',
+      scans: effectiveScanner(env, effectiveProfile(env)) === 'clamav',
+      anchorsOn: anchorsConfigured(env),
     },
     context,
   );
+  checkWorkerRenderer(
+    env,
+    { strict: isStrict(env), production: effectiveProfile(env) === 'production' },
+    context,
+  );
+  checkAudit(
+    env,
+    { strict: isStrict(env), production: effectiveProfile(env) === 'production' },
+    context,
+  );
+  if (env.AUDIT_VERIFY_DATABASE_URL !== undefined) {
+    checkLogin(env, 'AUDIT_VERIFY_DATABASE_URL', env.AUDIT_VERIFY_DATABASE_URL, context);
+  }
+  checkScannerEnv(env, effectiveProfile(env), context);
   checkWorkflowTimers(env, isStrict(env), context);
   if (env.WORKFLOW_TIMERS === 'on' && env.WORKFLOW_TIMER_DATABASE_URL !== undefined) {
     checkLogin(env, 'WORKFLOW_TIMER_DATABASE_URL', env.WORKFLOW_TIMER_DATABASE_URL, context);
@@ -283,10 +324,17 @@ export interface WorkerConfig extends ProcessConfig {
   readonly storage: ObjectStorageConfig | null;
   /** For the document jobs; `null` when their module is off, or locally with none set. */
   readonly documentStorage: ObjectStorageConfig | null;
+  /** The render instance of the document jobs; `null` when none is set. */
+  readonly renderer: RendererConnection | null;
   /** The largest upload there can be. */
   readonly maxUploadBytes: number;
+  readonly scan: ScanConfig;
   readonly orphanSweep: SweepMode;
   readonly workflowTimers: WorkflowTimerConfig;
+  /** The `pm_auditor` login; `null` only in the `local` profile, which then verifies nothing. */
+  readonly auditDatabaseUrl: string | null;
+  /** `null` while no anchor bucket is set. */
+  readonly anchorStorage: ObjectStorageConfig | null;
   /** Set only with `--with-relay` (demo). */
   readonly relay: RelayConfig | null;
 }
@@ -413,17 +461,28 @@ export function loadWorkerConfig(
     documentStorage: toDocumentStorage(env, {
       strict: isStrict(env),
       production: effectiveProfile(env) === 'production',
-      enabled: base.moduleSwitches.isEnabled('document-control'),
+      // The virus scan reads files with this identity too.
+      enabled:
+        base.moduleSwitches.isEnabled('document-control') ||
+        effectiveScanner(env, effectiveProfile(env)) === 'clamav',
     }),
+    renderer: assertRendererSet(toWorkerRenderer(env), {
+      production: effectiveProfile(env) === 'production',
+      documentsOn: base.moduleSwitches.isEnabled('document-control'),
+    }),
+    scan: toScanConfig(env, effectiveProfile(env)),
     orphanSweep: env.ATTACHMENT_ORPHAN_SWEEP,
     maxUploadBytes: env.ATTACHMENT_MAX_SIZE_BYTES,
     workflowTimers: toWorkflowTimers(env),
+    auditDatabaseUrl: env.AUDIT_VERIFY_DATABASE_URL ?? null,
+    anchorStorage: toAnchorStorage(env),
     // One demo process holds every login: the relay's loader must not see the worker's.
     relay: withRelay
       ? loadRelayConfig({
           ...environment,
           DATABASE_URL: undefined,
           WORKFLOW_TIMER_DATABASE_URL: undefined,
+          AUDIT_VERIFY_DATABASE_URL: undefined,
         })
       : null,
   };
@@ -464,7 +523,11 @@ const sweeperSchema = z
     const names = [env.S3_BUCKET, env.S3_ACCESS_KEY_ID, env.S3_SECRET_ACCESS_KEY, env.S3_ENDPOINT];
     if (env.ATTACHMENT_ORPHAN_SWEEP === 'delete' || names.some((value) => value !== undefined)) {
       const production = effectiveProfile(env) === 'production';
-      checkWorkerStorage(env, { strict: isStrict(env), production, documentsOff: true }, context);
+      checkWorkerStorage(
+        env,
+        { strict: isStrict(env), production, documentsOff: true, anchorsOn: false, scans: false },
+        context,
+      );
     }
   });
 
@@ -502,6 +565,54 @@ export function loadSweeperConfig(environment: Environment): SweeperConfig {
     orphanSweep: env.ATTACHMENT_ORPHAN_SWEEP,
     storage: toWorkerStorage(env),
   };
+}
+
+const auditVerifySchema = z
+  .object({
+    NODE_ENV: commonShape.NODE_ENV,
+    DEPLOYMENT_PROFILE: commonShape.DEPLOYMENT_PROFILE,
+    ...databaseTransportEnvShape,
+    ...certificateCheckEnvShape,
+    DATABASE_CONNECT_TIMEOUT_MS: commonShape.DATABASE_CONNECT_TIMEOUT_MS,
+    DATABASE_STATEMENT_TIMEOUT_MS: commonShape.DATABASE_STATEMENT_TIMEOUT_MS,
+    ...workerStorageEnvShape,
+    ...auditEnvShape,
+    AUDIT_VERIFY_DATABASE_URL: databaseUrl,
+  })
+  .superRefine((env, context) => {
+    checkProductionProfile(env, context);
+    if (effectiveProfile(env) === 'production') {
+      checkCertificateVerification(env, context);
+    }
+    checkAudit(
+      env,
+      { strict: isStrict(env), production: effectiveProfile(env) === 'production' },
+      context,
+    );
+    checkLogin(env, 'AUDIT_VERIFY_DATABASE_URL', env.AUDIT_VERIFY_DATABASE_URL, context);
+  });
+
+/** What `audit:verify` asks for: the read-only audit login, and the anchor bucket if there is one. */
+export interface AuditVerifyConfig {
+  readonly database: SweeperConfig['database'];
+  readonly anchorStorage: ObjectStorageConfig | null;
+}
+
+export function loadAuditVerifyConfig(environment: Environment): AuditVerifyConfig {
+  const env = parse(auditVerifySchema, environment);
+  return {
+    database: {
+      url: env.AUDIT_VERIFY_DATABASE_URL,
+      connectTimeoutMs: env.DATABASE_CONNECT_TIMEOUT_MS,
+      statementTimeoutMs: env.DATABASE_STATEMENT_TIMEOUT_MS,
+    },
+    anchorStorage: toAnchorStorage(env),
+  };
+}
+
+export function loadAuditVerifyConfigFromProcess(): AuditVerifyConfig {
+  registerSensitiveEnvironment(process.env);
+  return loadAuditVerifyConfig(process.env);
 }
 
 export function loadSweeperConfigFromProcess(): SweeperConfig {
