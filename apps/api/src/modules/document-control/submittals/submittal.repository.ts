@@ -33,6 +33,7 @@ import { SubmittalFileRepository } from './submittal-file.repository.js';
 import { SUBMITTAL_REVISION_RECORD_TYPE } from './submittal.schema.js';
 import type { Submittal, SubmittalRevisionRecord } from './submittal.model.js';
 import { literally, namableWorkPackages } from './work-package-rule.js';
+import { parentsOf } from './work-package-parents.js';
 
 /** Who can be named as doing the work of a submittal (party catalogue classes). */
 const WORKING_CLASSES: readonly PartyClass[] = ['contractor', 'subcontractor', 'supplier'];
@@ -301,11 +302,18 @@ export class SubmittalRepository {
         },
         locationPath: locationNodes.path,
         ownerOrgName: organisations.legalNameEn,
+        workPackage: {
+          code: wbsNodes.code,
+          nameEn: wbsNodes.nameEn,
+          nameAr: wbsNodes.nameAr,
+        },
       })
       .from(submittals)
       .innerJoin(organisations, eq(organisations.id, submittals.ownerOrgId))
       .innerJoin(latest, eq(latest.submittalId, submittals.id))
       .leftJoin(locationNodes, eq(locationNodes.id, latest.locationNodeId))
+      // Named also once archived: the record still points at it.
+      .leftJoin(wbsNodes, eq(wbsNodes.id, latest.wbsNodeId))
       .where(
         and(
           isNull(submittals.deletedAt),
@@ -341,6 +349,10 @@ export class SubmittalRepository {
       tx,
       rows.map((row) => row.revision.id),
     );
+    const parents = await parentsOf(
+      tx,
+      rows.flatMap((row) => (row.revision.wbsNodeId === null ? [] : [row.revision.wbsNodeId])),
+    );
     return rows.map(
       ({
         record,
@@ -348,9 +360,14 @@ export class SubmittalRepository {
         revision: { id: revisionId, state: stored, ...revision },
         locationPath,
         ownerOrgName,
+        workPackage,
       }) => ({
         ...revision,
         ownerOrgName,
+        workPackage: workPackage && {
+          ...workPackage,
+          parents: [...(parents.get(revision.wbsNodeId ?? '') ?? [])],
+        },
         revisions: revisions.get(record.id) ?? [],
         files: files.get(revisionId) ?? [],
         sharedOutside: shared.has(revisionId),

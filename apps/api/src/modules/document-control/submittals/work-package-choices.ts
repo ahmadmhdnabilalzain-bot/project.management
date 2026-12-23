@@ -9,6 +9,7 @@ import type { Database } from '../../../platform/database/database.js';
 import { wbsNodes } from '../../../platform/database/schema/index.js';
 import type { CursorList, CursorSigner } from '../../../platform/http/cursor/signed-cursor.js';
 import type { SubmittalCaller } from './submittal.model.js';
+import { parentsOf } from './work-package-parents.js';
 import { literally, namableWorkPackages } from './work-package-rule.js';
 
 /**
@@ -42,10 +43,10 @@ export class WorkPackageChoices {
       cursor === undefined
         ? undefined
         : this.cursors.decode(WORK_PACKAGE_CURSOR, scope, cursor).path;
-    const rows = await this.database.withScope(
+    const { rows, parents } = await this.database.withScope(
       { tenantId: caller.tenantId, projectId, partyOrgId: caller.orgId },
-      (tx) =>
-        tx
+      async (tx) => {
+        const rows = await tx
           .select({
             id: wbsNodes.id,
             code: wbsNodes.code,
@@ -64,16 +65,24 @@ export class WorkPackageChoices {
                     ilike(wbsNodes.code, literally(q)),
                     ilike(wbsNodes.nameEn, literally(q)),
                     ilike(wbsNodes.nameAr, literally(q)),
+                    // The path without the project's own code, which every node has.
+                    ilike(sql`regexp_replace(${wbsNodes.path}, '^/[^/]+/', '')`, literally(q)),
                   ),
             ),
           )
           .orderBy(asc(TREE_ORDER))
-          .limit(limit + 1),
+          .limit(limit + 1);
+        const shown = rows.slice(0, limit).map((row) => row.id);
+        return { rows, parents: await parentsOf(tx, shown) };
+      },
     );
     const last = rows.length > limit ? rows[limit - 1] : undefined;
     const data: SubmittalWorkPackage[] = rows
       .slice(0, limit)
-      .map(({ path: _order, ...item }) => item);
+      .map(({ path: _order, ...item }) => ({
+        ...item,
+        parents: [...(parents.get(item.id) ?? [])],
+      }));
     const nextCursor =
       last === undefined
         ? null
