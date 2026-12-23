@@ -85,7 +85,20 @@ export function ProgressPanel({
     <Panel
       id={id}
       title={t('progressTitle')}
-      aside={<span className="text-sm text-text-muted">{t('asOf', { date: asOf })}</span>}
+      aside={
+        <span className="flex flex-wrap items-center justify-end gap-x-4">
+          <span className="text-sm text-text-muted">{t('asOf', { date: asOf })}</span>
+          <button
+            type="button"
+            className={PANEL_LINK}
+            onClick={() => {
+              setTable((shown) => !shown);
+            }}
+          >
+            {isTable ? t('chart.hideTable') : t('chart.showTable')}
+          </button>
+        </span>
+      }
     >
       <table className="w-full border-collapse text-sm">
         <caption className="sr-only">{t('chartCaption')}</caption>
@@ -119,10 +132,7 @@ export function ProgressPanel({
             >
               <th
                 scope="row"
-                className={cx(
-                  'px-4 py-1.5 text-start md:px-5',
-                  row.id !== 'total' && 'font-normal',
-                )}
+                className={cx('px-4 py-1 text-start md:px-5', row.id !== 'total' && 'font-normal')}
               >
                 <bdi>{row.name}</bdi>
               </th>
@@ -147,17 +157,6 @@ export function ProgressPanel({
           ))}
         </tbody>
       </table>
-      <div className="border-t border-divider px-4 md:px-5">
-        <button
-          type="button"
-          className={PANEL_LINK}
-          onClick={() => {
-            setTable((shown) => !shown);
-          }}
-        >
-          {isTable ? t('chart.hideTable') : t('chart.showTable')}
-        </button>
-      </div>
     </Panel>
   );
 }

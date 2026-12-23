@@ -10,6 +10,7 @@ export interface Figure {
   readonly note?: string;
   /** A second figure with its word, beside the first. */
   readonly aside?: string;
+  readonly isAsideAlert?: boolean;
   readonly isAlert?: boolean;
   /** The one figure the person acts on: it is given more room. */
   readonly isPrimary?: boolean;
@@ -19,7 +20,7 @@ export interface Figure {
 
 function Tile({ figure, children }: { readonly figure: Figure; readonly children: ReactNode }) {
   const className = cx(
-    'flex h-full min-h-24 flex-col rounded-card border px-4 py-3 shadow-elev-1 transition-colors duration-(--dur-fast) ease-out md:px-5 md:py-3',
+    'flex h-full flex-col rounded-card border px-4 py-2 shadow-elev-1 transition-colors duration-(--dur-fast) ease-out md:px-5',
     // What the person has to act on stands apart, in the tone of "your turn".
     figure.isPrimary
       ? 'border-accent-line bg-accent-soft hover:border-accent'
@@ -66,7 +67,7 @@ export function Figures({
     <ul
       aria-label={label}
       className={cx(
-        'gap-3 md:gap-4',
+        'gap-3',
         // A few stand in one row with the first given more room; more stand in equal ranks.
         figures.length > MOST_IN_A_ROW ? 'grid grid-cols-2 lg:grid-cols-4' : 'flex flex-wrap',
       )}
@@ -86,17 +87,27 @@ export function Figures({
             >
               {figure.label}
             </span>
-            <span className="mt-1 flex flex-wrap items-baseline gap-x-2">
+            <span className="flex flex-wrap items-baseline gap-x-2">
               <span
                 className={cx(
                   'font-medium tabular-nums',
                   isDense || !figure.isPrimary ? 'text-2xl' : 'text-[2.75rem] leading-12',
+                  isDense && 'leading-8',
                   figure.isAlert ? 'text-critical' : 'text-ink',
                 )}
               >
                 {figure.value}
               </span>
-              {figure.aside && <span className="text-sm text-text-muted">{figure.aside}</span>}
+              {figure.aside && (
+                <span
+                  className={cx(
+                    'text-sm',
+                    figure.isAsideAlert ? 'font-medium text-critical' : 'text-text-muted',
+                  )}
+                >
+                  {figure.aside}
+                </span>
+              )}
             </span>
             {figure.note && <span className="text-sm text-text-muted">{figure.note}</span>}
           </Tile>

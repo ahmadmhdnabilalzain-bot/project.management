@@ -77,7 +77,9 @@ export function useShowcaseFigures(project: ProjectDetail): readonly Figure[] {
         ? { aside: `${format.number(tile.second.value)} ${tile.second.label[language]}` }
         : {}),
       note: tile.line[language],
-      isAlert: tile.tone === 'danger',
+      // The count itself is a plain fact; what is wrong is the figure beside it.
+      isAlert: tile.tone === 'danger' && !tile.second,
+      isAsideAlert: tile.tone === 'danger' && tile.second !== undefined,
       to: {
         path: `/projects/${encodeURIComponent(projectId)}/${tile.path}`,
       },

@@ -10,7 +10,7 @@ interface Quality {
 }
 interface Safety {
   readonly provisional_safety: {
-    readonly observations: readonly { readonly closed_day?: number | null }[];
+    readonly observations: readonly { readonly status: string }[];
     readonly incidents: readonly { readonly day: number }[];
   };
 }
@@ -58,7 +58,7 @@ export const tiles: readonly TileDef[] = [
       if (!data) return undefined;
       const { observations, incidents } = data.provisional_safety;
       const recent = incidents.filter((one) => one.day >= -30).length;
-      const open = observations.filter((one) => one.closed_day === null).length;
+      const open = observations.filter((one) => one.status !== 'closed').length;
       return {
         title: { en: 'Incidents, last 30 days', ar: 'الحوادث خلال 30 يومًا' },
         value: recent,
