@@ -770,3 +770,5 @@ half an hour after the first.
 - Leader, 16:48: the demo is frozen at `853e0159`. The version before it passed all checks, the story of three parties and the crawl; two small faults on screen were repaired since. Left: the checks again, a short second test and the last review, then the deployment.
 - Owner, 16:53 to 17:01: asked whether the whole app has the new look (yes, checked on Home and 56 areas, pictures sent), then for a brochure (L-094) and a realistic building (L-095).
 - Leader, 17:01: brochure of three pages sent. It names every module of releases 1 to 5 as part of the product. The new building goes into the app after the first deployment, as an update.
+- Owner, 17:09: the PDF was a bit laggy. Leader, 17:13: sent again, each page as one flat picture with real text on top and regular font files, about three times faster to draw.
+- Leader, 17:11: every check of the demo version is green; the deployment to Render has started. It stays on tonight and through the meeting; the first pause is on 24 December in the evening.

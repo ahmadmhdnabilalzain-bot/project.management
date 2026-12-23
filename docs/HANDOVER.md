@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2026-12-23, 17:07 UTC. The leader is `session_01MHFn2pmJyvNikjPxyrMQCK`, on a new account. The audit (L-068) is read in full; its fixes run beside the interrupted work: see Active work. Everything you need is in the repository: this page, `docs/LEDGER.md` (L-001 to L-093), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §33), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9.
+**Last updated:** 2026-12-23, 17:13 UTC. The leader is `session_01MHFn2pmJyvNikjPxyrMQCK`, on a new account. The audit (L-068) is read in full; its fixes run beside the interrupted work: see Active work. Everything you need is in the repository: this page, `docs/LEDGER.md` (L-001 to L-093), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §33), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9.
 
 This page lets a fresh Claude account resume with no other context. It follows
 SBAR (Situation, Background, Assessment, Recommendation), the handoff format
@@ -303,6 +303,8 @@ No business question is open. A client that owns its main contractor gets the vi
    - the idempotency `Retry-After` and `params.currentRowVersion` items from #107.
 
 ## Active work
+
+**The deployment of `853e0159` started at 17:11** (every check green, rehearsal, tester and reviewer passed). It runs from the worktree `.claude/worktrees/deploy` of the leader; the steps are in the table of #454. The state file `~/.config/mubinflow-demo/state.json` lives only on the machine of the leader and is never committed. From now on the demo costs about 4.17 USD a day: a scheduled task pauses it on 24 December at 17:47. If the session of the leader is gone, pause it in the dashboard of Render, project `mubinflow-project-management` only.
 
 **The head of the showing is the newest commit of `claude/p4-demo-host-final`** (`853e0159`, frozen at 16:47). `9a702e7e` before it was green in all of CI and passed the whole gate, the story of three parties and the crawl of about 2,700 pages; on top come only repairs of the bar on a tablet and of Back after signing out. Before that: `9a702e7e` (16:27), on `claude/p4-demo-host-final` (#454). On top of `a5d2954c` it holds one commit: code B asks for its comments before it is signed, and the guard on scoped transactions knows `demo-host/seed-records.ts`. On `a5d2954c` the rehearsal passed `up`, `check`, `data`, `age`, `save`, `reset`, `off` and `on`; CI failed there in one shard (that guard). On `9a702e7e` run now: CI, a short repeat of the rehearsal, the signing by the tester (#483) and the last review. Open: two submittals due on 1 January in the stand-in of the tester; the host session checks it on the real set-up. New since `5ee880e8`: the progress figures (#475 at `7e5b43c7`, its corrections read by the leader), the product name on the sign-in pages, two sentences on Home, and two test files that failed in CI (`render-blueprint-config`, `submittal-demo`; the second had fallen back to an older version when `main` was joined, everything else was compared and nothing is lost). Running on it: CI, the rehearsal from an empty stack, the story by card for three parties (#483), the last review. The demo goes online when all four pass.
 
