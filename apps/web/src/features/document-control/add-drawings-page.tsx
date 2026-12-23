@@ -1,5 +1,5 @@
 import type { DrawingOptions, DrawingType } from '@pm/contracts';
-import { useId, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Button,
@@ -20,6 +20,8 @@ import { DISCIPLINE_CODES, DISCIPLINES, type Discipline } from './disciplines';
 import { addFiles, groupFiles, type Grouped } from './drawing-files';
 import { ChosenFiles, FilePicker } from './file-picker';
 import { JobStatus } from './job-status';
+import { TitleBlockOffer } from './title-block/suggestion';
+import { useTitleBlocks } from './title-block/use-title-blocks';
 import { useUploadDrawings, type NewDrawingFields, type UploadJob } from './use-upload-drawings';
 
 /** New drawings, several at once: what they share, then one title and one or two files each. */
@@ -76,7 +78,11 @@ function AddForm({
   const [titles, setTitles] = useState<Readonly<Record<string, string>>>({});
   const [isTried, setTried] = useState(false);
   const headingId = useId();
-  const grouped: Grouped = groupFiles(files, options.acceptsDxf);
+  const grouped: Grouped = useMemo(
+    () => groupFiles(files, options.acceptsDxf),
+    [files, options.acceptsDxf],
+  );
+  const blocks = useTitleBlocks(grouped.groups);
   const jobs: UploadJob[] = grouped.groups.map((group) => ({
     id: group.stem.toLowerCase(),
     title: (titles[group.stem.toLowerCase()] ?? group.stem).trim(),
@@ -202,6 +208,15 @@ function AddForm({
                   sent={sent}
                   isDisabled={isRunning}
                   onRemove={remove}
+                />
+                <TitleBlockOffer
+                  projectId={projectId}
+                  block={blocks[job.id]}
+                  title={titles[job.id] ?? job.title}
+                  isLocked={isRunning || isRegistered(job.id)}
+                  onUseTitle={(read) => {
+                    setTitles((current) => ({ ...current, [job.id]: read }));
+                  }}
                 />
                 <JobStatus
                   projectId={projectId}

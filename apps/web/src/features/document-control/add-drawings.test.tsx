@@ -18,6 +18,10 @@ import { TEST_PROJECT } from '../../test/fake-api';
 import { drawing, revision } from '../../test/fake-drawings';
 import { renderApp } from '../../test/render-app';
 
+// What a title block says is offered beside the form; reading it has tests of its own.
+const titleBlock = vi.hoisted(() => vi.fn(() => Promise.resolve(null as unknown)));
+vi.mock('./title-block/read', () => ({ readTitleBlock: titleBlock }));
+
 vi.mock('../../api/upload-transfer', async (load) => ({
   ...(await load<typeof Transfer>()),
   sendFile: vi.fn(() => Promise.resolve()),
@@ -41,7 +45,7 @@ const stored = (changes: object = {}) => ({
   ...changes,
 });
 
-function fakeServer(options: { dxf?: boolean; file?: object } = {}) {
+function fakeServer(options: { dxf?: boolean; file?: object; register?: object[] } = {}) {
   const calls: [string, CallOptions][] = [];
   const call = vi.fn((route: RouteContract, callOptions: CallOptions = {}) => {
     calls.push([route.operationId, callOptions]);
@@ -55,7 +59,7 @@ function fakeServer(options: { dxf?: boolean; file?: object } = {}) {
           acceptsDxf: options.dxf ?? true,
         });
       case listDrawingsRoute.operationId:
-        return ok({ data: [], page: { limit: 50, nextCursor: null } });
+        return ok({ data: options.register ?? [], page: { limit: 50, nextCursor: null } });
       case createDrawingRoute.operationId:
         return ok(drawing(), 201);
       case createRevisionRoute.operationId:
@@ -199,6 +203,64 @@ describe('adding drawings', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Remove B.dwg' }));
 
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  const block = (values: object) => ({ values, from: ['dxf'], paper: 'A1' });
+
+  it('offers the title of the title block, and takes it over only on a press', async () => {
+    titleBlock.mockResolvedValueOnce(
+      block({ title: 'LEVEL 5 PLAN', revision: 'B', scale: '1:50' }),
+    );
+    await open(fakeServer());
+    await userEvent.upload(await pick(), pdf);
+
+    const offer = await screen.findByRole('button', { name: 'Use as title' });
+    expect(screen.getByLabelText('Title')).toHaveValue('A-101');
+    expect(screen.getByText('1:50')).toBeInTheDocument();
+    expect(screen.getByText('A1')).toBeInTheDocument();
+    expect(await seriousViolations()).toEqual([]);
+    await userEvent.click(offer);
+
+    expect(screen.getByLabelText('Title')).toHaveValue('LEVEL 5 PLAN');
+    expect(screen.queryByRole('button', { name: 'Use as title' })).not.toBeInTheDocument();
+  });
+
+  it('shows what was read as text, never as markup', async () => {
+    const hostile = '<img src=x onerror=alert(1)>';
+    titleBlock.mockResolvedValueOnce(block({ title: hostile, scale: '<b>1:1</b>' }));
+    await open(fakeServer());
+    await userEvent.upload(await pick(), pdf);
+
+    expect(await screen.findByText(hostile)).toBeInTheDocument();
+    expect(document.querySelector('img[src="x"]')).toBeNull();
+    expect(screen.getByText('<b>1:1</b>')).toBeInTheDocument();
+  });
+
+  it('leaves a typed title alone', async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    titleBlock.mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    await open(fakeServer());
+    await userEvent.upload(await pick(), pdf);
+    await userEvent.clear(screen.getByLabelText('Title'));
+    await userEvent.type(screen.getByLabelText('Title'), 'My own words');
+
+    answer(block({ title: 'LEVEL 5 PLAN' }));
+
+    await screen.findByRole('button', { name: 'Use as title' });
+    expect(screen.getByLabelText('Title')).toHaveValue('My own words');
+  });
+
+  it('says before sending that the number is already in the register', async () => {
+    titleBlock.mockResolvedValueOnce(block({ number: drawing().ref.toLowerCase() }));
+    await open(fakeServer({ register: [drawing()] }));
+    await userEvent.upload(await pick(), pdf);
+
+    expect(await screen.findByText(/already in the register/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: `Open ${drawing().ref}` })).toBeInTheDocument();
   });
 
   it('says why a file was refused', async () => {
