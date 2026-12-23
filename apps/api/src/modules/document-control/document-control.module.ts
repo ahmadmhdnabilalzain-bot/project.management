@@ -91,7 +91,6 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
     SubmittalController,
     WorkPackageController,
   ],
-  ],
   providers: [
     { provide: DRAWING_APPROVAL, useValue: approvedSubmittalBehind },
     {
