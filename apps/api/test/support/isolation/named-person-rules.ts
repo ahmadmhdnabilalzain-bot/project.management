@@ -40,7 +40,7 @@ const HOLDER_PREDICATE =
   "(owner_org_id = (NULLIF(current_setting('app.party_org_id'::text, true), ''::text))::uuid)";
 
 /** The roles running processes log in as. */
-export const RUNNING_ROLES = ['pm_app', 'pm_relay', 'pm_timer'] as const;
+export const RUNNING_ROLES = ['pm_app', 'pm_relay', 'pm_timer', 'pm_auditor'] as const;
 
 export interface NamedPersonViolation {
   readonly table: string;

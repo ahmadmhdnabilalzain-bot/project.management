@@ -57,6 +57,18 @@ export const METRIC_REGISTRY = {
     derive: withRouteClass,
     discards: ['url.scheme', 'network.protocol.version', 'error.type'],
   },
+  'pm.audit.chain.checks': {
+    kind: 'counter',
+    unit: '{check}',
+    description: 'Verifications of the audit chain, by what they found',
+    attributes: ['pm.audit.outcome'],
+  },
+  'pm.audit.anchor.ready': {
+    kind: 'gauge',
+    unit: '1',
+    description: '1 while the audit anchor bucket is set and has object lock',
+    attributes: NO_ATTRIBUTES,
+  },
   'db.client.operation.duration': {
     kind: 'histogram',
     unit: 's',

@@ -1,8 +1,8 @@
 /**
  * Configuration of the background processes (ADR-0013 D11). Each process has its own schema, so it
  * asks only for what it uses and holds only its own secrets: the relay has the signing key and the
- * `pm_relay` login, the worker the verify keys, the `pm_app` login and the `pm_timer` login of its
- * timer job. Messages name the variable and the rule, never the value.
+ * `pm_relay` login, the worker the verify keys, the `pm_app` login, the `pm_timer` login of its
+ * timer job and the `pm_auditor` login of its audit verification. Messages name the variable and the rule, never the value.
  */
 import type { ModuleSwitches } from '@pm/contracts';
 import { loadClientSettings } from '@pm/client-config';
@@ -21,6 +21,7 @@ import {
   LOG_LEVELS,
   type ObjectStorageConfig,
 } from './app-config.js';
+import { anchorsConfigured, auditEnvShape, checkAudit, toAnchorStorage } from './audit-config.js';
 import {
   certificateCheckEnvShape,
   checkCertificateVerification,
@@ -88,6 +89,7 @@ const relayShape = {
   /** Declared only to be refused: the worker's logins. */
   DATABASE_URL: z.string().optional(),
   WORKFLOW_TIMER_DATABASE_URL: z.string().optional(),
+  AUDIT_VERIFY_DATABASE_URL: z.string().optional(),
   ...commonShape,
   EVENTS_RELAY_HEALTH_PORT: integerVariable(0, 65535).default(3001),
   EVENTS_RELAY_DATABASE_URL: databaseUrl,
@@ -139,6 +141,7 @@ const workerShape = {
   /** The API's setting of the same name: what the document jobs may read into memory. */
   ATTACHMENT_MAX_SIZE_BYTES: integerVariable(1, 5_368_709_120).default(104_857_600),
   ...workflowTimerEnvShape,
+  ...auditEnvShape,
 };
 
 type CommonEnv = z.infer<z.ZodObject<typeof commonShape>>;
@@ -205,6 +208,7 @@ const relaySchema = z.object(relayShape).superRefine((env, context) => {
   checkCommon(env, context);
   refuseLogin(env, 'DATABASE_URL', env.DATABASE_URL, context);
   refuseLogin(env, 'WORKFLOW_TIMER_DATABASE_URL', env.WORKFLOW_TIMER_DATABASE_URL, context);
+  refuseLogin(env, 'AUDIT_VERIFY_DATABASE_URL', env.AUDIT_VERIFY_DATABASE_URL, context);
   checkLogin(env, 'EVENTS_RELAY_DATABASE_URL', env.EVENTS_RELAY_DATABASE_URL, context);
   checkRelayLease(env, context);
 });
@@ -218,9 +222,18 @@ const workerSchema = z.object(workerShape).superRefine((env, context) => {
       strict: isStrict(env),
       production: effectiveProfile(env) === 'production',
       documentsOff: env.MODULES_DISABLED.includes('document-control'),
+      anchorsOn: anchorsConfigured(env),
     },
     context,
   );
+  checkAudit(
+    env,
+    { strict: isStrict(env), production: effectiveProfile(env) === 'production' },
+    context,
+  );
+  if (env.AUDIT_VERIFY_DATABASE_URL !== undefined) {
+    checkLogin(env, 'AUDIT_VERIFY_DATABASE_URL', env.AUDIT_VERIFY_DATABASE_URL, context);
+  }
   checkWorkflowTimers(env, isStrict(env), context);
   if (env.WORKFLOW_TIMERS === 'on' && env.WORKFLOW_TIMER_DATABASE_URL !== undefined) {
     checkLogin(env, 'WORKFLOW_TIMER_DATABASE_URL', env.WORKFLOW_TIMER_DATABASE_URL, context);
@@ -275,6 +288,10 @@ export interface WorkerConfig extends ProcessConfig {
   readonly maxUploadBytes: number;
   readonly orphanSweep: SweepMode;
   readonly workflowTimers: WorkflowTimerConfig;
+  /** The `pm_auditor` login; `null` only in the `local` profile, which then verifies nothing. */
+  readonly auditDatabaseUrl: string | null;
+  /** `null` while no anchor bucket is set. */
+  readonly anchorStorage: ObjectStorageConfig | null;
   /** Set only with `--with-relay` (demo). */
   readonly relay: RelayConfig | null;
 }
@@ -387,12 +404,15 @@ export function loadWorkerConfig(
     orphanSweep: env.ATTACHMENT_ORPHAN_SWEEP,
     maxUploadBytes: env.ATTACHMENT_MAX_SIZE_BYTES,
     workflowTimers: toWorkflowTimers(env),
+    auditDatabaseUrl: env.AUDIT_VERIFY_DATABASE_URL ?? null,
+    anchorStorage: toAnchorStorage(env),
     // One demo process holds every login: the relay's loader must not see the worker's.
     relay: withRelay
       ? loadRelayConfig({
           ...environment,
           DATABASE_URL: undefined,
           WORKFLOW_TIMER_DATABASE_URL: undefined,
+          AUDIT_VERIFY_DATABASE_URL: undefined,
         })
       : null,
   };
@@ -454,6 +474,54 @@ export function loadSweeperConfig(environment: Environment): SweeperConfig {
     pendingMaxAgeSeconds: env.ATTACHMENT_PENDING_MAX_AGE_SECONDS,
     batchSize: env.ATTACHMENT_SWEEPER_BATCH_SIZE,
   };
+}
+
+const auditVerifySchema = z
+  .object({
+    NODE_ENV: commonShape.NODE_ENV,
+    DEPLOYMENT_PROFILE: commonShape.DEPLOYMENT_PROFILE,
+    ...databaseTransportEnvShape,
+    ...certificateCheckEnvShape,
+    DATABASE_CONNECT_TIMEOUT_MS: commonShape.DATABASE_CONNECT_TIMEOUT_MS,
+    DATABASE_STATEMENT_TIMEOUT_MS: commonShape.DATABASE_STATEMENT_TIMEOUT_MS,
+    ...workerStorageEnvShape,
+    ...auditEnvShape,
+    AUDIT_VERIFY_DATABASE_URL: databaseUrl,
+  })
+  .superRefine((env, context) => {
+    checkProductionProfile(env, context);
+    if (effectiveProfile(env) === 'production') {
+      checkCertificateVerification(env, context);
+    }
+    checkAudit(
+      env,
+      { strict: isStrict(env), production: effectiveProfile(env) === 'production' },
+      context,
+    );
+    checkLogin(env, 'AUDIT_VERIFY_DATABASE_URL', env.AUDIT_VERIFY_DATABASE_URL, context);
+  });
+
+/** What `audit:verify` asks for: the read-only audit login, and the anchor bucket if there is one. */
+export interface AuditVerifyConfig {
+  readonly database: SweeperConfig['database'];
+  readonly anchorStorage: ObjectStorageConfig | null;
+}
+
+export function loadAuditVerifyConfig(environment: Environment): AuditVerifyConfig {
+  const env = parse(auditVerifySchema, environment);
+  return {
+    database: {
+      url: env.AUDIT_VERIFY_DATABASE_URL,
+      connectTimeoutMs: env.DATABASE_CONNECT_TIMEOUT_MS,
+      statementTimeoutMs: env.DATABASE_STATEMENT_TIMEOUT_MS,
+    },
+    anchorStorage: toAnchorStorage(env),
+  };
+}
+
+export function loadAuditVerifyConfigFromProcess(): AuditVerifyConfig {
+  registerSensitiveEnvironment(process.env);
+  return loadAuditVerifyConfig(process.env);
 }
 
 export function loadSweeperConfigFromProcess(): SweeperConfig {

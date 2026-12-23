@@ -44,11 +44,14 @@ export function checkWorkerStorage(
     strict,
     production,
     documentsOff,
+    anchorsOn,
   }: {
     readonly strict: boolean;
     readonly production: boolean;
     /** Whether `MODULES_DISABLED` switches the document jobs' module off. */
     readonly documentsOff: boolean;
+    /** Whether the audit anchor bucket is set; it shares the endpoint and region. */
+    readonly anchorsOn: boolean;
   },
   context: z.core.$RefinementCtx,
 ): void {
@@ -62,7 +65,7 @@ export function checkWorkerStorage(
     env.S3_DOCUMENT_ACCESS_KEY_ID !== undefined || env.S3_DOCUMENT_SECRET_ACCESS_KEY !== undefined;
   // The endpoint, region and bucket alone may be there for the document jobs.
   const forDocuments = documentKeys || (env.ATTACHMENT_ORPHAN_SWEEP === 'off' && !documentsOff);
-  const some = sweepKeys || (shared && !forDocuments);
+  const some = sweepKeys || (shared && !forDocuments && !anchorsOn);
   if (some || (strict && env.ATTACHMENT_ORPHAN_SWEEP !== 'off')) {
     REQUIRED.filter((key) => env[key] === undefined).forEach((key) => {
       refuse(key, 'is required by the orphan sweep (or set ATTACHMENT_ORPHAN_SWEEP=off)');

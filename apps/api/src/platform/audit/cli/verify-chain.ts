@@ -1,30 +1,34 @@
 import { pino } from 'pino';
-import { loadConfigFromProcess } from '../../../config/index.js';
+import { loadAuditVerifyConfigFromProcess } from '../../../config/process-config.js';
 import { createPool } from '../../database/create-pool.js';
 import { Database } from '../../database/database.js';
+import { assertRestrictedRuntimeRole } from '../../database/runtime-role.js';
+import { chainCheckFields, checkChain } from '../chain-check.js';
 import { verifyChain } from '../chain-verifier.js';
+import { S3AuditAnchorStore } from '../s3-audit-anchor-store.js';
 import { logFailure } from './log-failure.js';
 
 /**
- * `pnpm --filter @pm/api audit:verify <tenant-uuid> [fromSeq]`
+ * `audit:verify <tenant-uuid> [fromSeq]` or `audit:verify <tenant-uuid> --anchors`
  *
- * Verifies one tenant's audit chain as the runtime role (DATABASE_URL), so row-level
- * security applies. Prints one JSON line. Exit code 0: chain intact. 1: broken.
- * 2: bad usage or the database could not be read. Compare `headSeq` and `headHash`
- * with the latest anchor to detect a truncated tail (D-09).
+ * Verifies one tenant's audit chain as the read-only audit role (AUDIT_VERIFY_DATABASE_URL), with
+ * the code of the daily job; `--anchors` also compares it with the newest anchor, which is what
+ * shows a removed tail (D-09). It writes nothing. Exit code 0: intact. 1: broken, or not what was
+ * anchored. 2: bad usage, or the database or the anchor store could not be read.
  */
 const EXIT_OK = 0;
 const EXIT_BROKEN = 1;
 const EXIT_ERROR = 2;
-const ARG_TENANT = 2;
-const ARG_FROM_SEQ = 3;
+const FIRST_ARGUMENT = 2;
+const ANCHORS_FLAG = '--anchors';
 
 async function main(): Promise<number> {
   const logger = pino({ messageKey: 'message', base: { service: 'audit-verify' } });
-  const tenantId = process.argv[ARG_TENANT];
-  const fromSeqText = process.argv[ARG_FROM_SEQ];
-  if (tenantId === undefined) {
-    logger.error('Usage: audit:verify <tenant-uuid> [fromSeq]');
+  const args = process.argv.slice(FIRST_ARGUMENT);
+  const compare = args.includes(ANCHORS_FLAG);
+  const [tenantId, fromSeqText] = args.filter((argument) => argument !== ANCHORS_FLAG);
+  if (tenantId === undefined || (compare && fromSeqText !== undefined)) {
+    logger.error('Usage: audit:verify <tenant-uuid> [fromSeq | --anchors]');
     return EXIT_ERROR;
   }
   const fromSeq = fromSeqText === undefined ? undefined : Number(fromSeqText);
@@ -33,19 +37,38 @@ async function main(): Promise<number> {
     return EXIT_ERROR;
   }
 
-  const config = loadConfigFromProcess();
-  const database = new Database(
-    createPool(config.database, (error) => {
-      logFailure(logger, error, 'Idle database client error');
-    }),
-    config.database.statementTimeoutMs,
-  );
+  const config = loadAuditVerifyConfigFromProcess();
+  if (compare && config.anchorStorage === null) {
+    logger.error('--anchors needs the anchor bucket: set the AUDIT_ANCHOR_S3_* variables');
+    return EXIT_ERROR;
+  }
+  const pool = createPool({ ...config.database, poolMax: 1 }, (error) => {
+    logFailure(logger, error, 'Idle database client error');
+  });
+  const database = new Database(pool, config.database.statementTimeoutMs);
+  const anchors =
+    compare && config.anchorStorage !== null ? new S3AuditAnchorStore(config.anchorStorage) : null;
   try {
-    const result = await database.withTenant(tenantId, (transaction) =>
-      verifyChain(transaction, tenantId, { ...(fromSeq === undefined ? {} : { fromSeq }), logger }),
+    await assertRestrictedRuntimeRole(pool, 'audit');
+    if (fromSeq !== undefined) {
+      const result = await database.withTenant(tenantId, (transaction) =>
+        verifyChain(transaction, tenantId, { fromSeq, logger }),
+      );
+      return result.ok ? EXIT_OK : EXIT_BROKEN;
+    }
+    const check = await checkChain(database, tenantId, { anchors });
+    const intact = check.outcome === 'intact';
+    logger[intact ? 'info' : 'error'](
+      {
+        event: intact ? 'audit.chain.verified' : 'audit.chain.failed',
+        ...chainCheckFields(tenantId, check),
+        comparedWithAnchor: check.anchor !== undefined,
+      },
+      intact ? 'Audit chain verified' : 'Audit chain verification failed',
     );
-    return result.ok ? EXIT_OK : EXIT_BROKEN;
+    return intact ? EXIT_OK : EXIT_BROKEN;
   } finally {
+    anchors?.close();
     await database.onApplicationShutdown();
   }
 }

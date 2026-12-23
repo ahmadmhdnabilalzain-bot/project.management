@@ -162,6 +162,8 @@ const baseEnvSchema = z.object({
   EVENTS_RELAY_DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }).optional(),
   /** Declared only to be refused: the login of the worker's timer job. */
   WORKFLOW_TIMER_DATABASE_URL: z.string().optional(),
+  /** Declared only to be refused: the login of the worker's audit verification. */
+  AUDIT_VERIFY_DATABASE_URL: z.string().optional(),
   EVENTS_RELAY_BATCH_SIZE: integerVariable(1, 1_000).default(200),
   EVENTS_RELAY_LEASE_SECONDS: integerVariable(10, 300).default(30),
   EVENTS_RELAY_POLL_INTERVAL_MS: integerVariable(50, 10_000).default(500),
@@ -332,6 +334,14 @@ export const envSchema = baseEnvSchema.superRefine((env, context) => {
     context.addIssue({
       code: 'custom',
       path: ['WORKFLOW_TIMER_DATABASE_URL'],
+      message:
+        'must be unset when the API runs outside the local profile (only the worker holds it)',
+    });
+  }
+  if (env.AUDIT_VERIFY_DATABASE_URL !== undefined) {
+    context.addIssue({
+      code: 'custom',
+      path: ['AUDIT_VERIFY_DATABASE_URL'],
       message:
         'must be unset when the API runs outside the local profile (only the worker holds it)',
     });

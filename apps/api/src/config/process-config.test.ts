@@ -32,6 +32,7 @@ const WORKER_ENV = {
   VALKEY_URL: 'rediss://valkey:6379',
   DATABASE_URL: APP_URL,
   WORKFLOW_TIMER_DATABASE_URL: 'postgres://pm_timer:timer-pass@db:5432/pm?sslmode=verify-full',
+  AUDIT_VERIFY_DATABASE_URL: 'postgres://pm_auditor:audit-pass@db:5432/pm?sslmode=verify-full',
   EVENTS_VERIFY_PUBLIC_KEYS: 'k1:cHVibGlj, k2:cHVibGlj',
   S3_REGION: 'me-central-1',
   S3_BUCKET: 'files',

@@ -1,5 +1,10 @@
 import { observePool } from '../platform/telemetry/metrics/db-pool-metrics.js';
+import { createGauge } from '../platform/telemetry/metrics/instruments.js';
+import { S3AuditAnchorStore } from '../platform/audit/s3-audit-anchor-store.js';
+import { errorClassName } from '../platform/events/consumers/error-sanitiser.js';
+import type { EventLogger } from '../platform/events/observability/ports.js';
 import type { WorkerConfig } from '../config/process-config.js';
+import { metrics } from '@opentelemetry/api';
 import type { DeferredDocumentJobs } from '../platform/documents/jobs/deferred-document-jobs.js';
 import { observeOldestDueTimer } from '../modules/platform/workflow/timer-backlog-gauge.js';
 import { DueTimerFinder } from '../modules/platform/workflow/timer-sweeper.js';
@@ -23,7 +28,7 @@ import { createOtelEventMetrics } from '../platform/events/observability/otel-me
 import { BullmqEventTransport } from '../platform/events/relay/publisher.js';
 import { assertValkeyPolicy } from '../platform/events/relay/valkey.js';
 import { StaticVerifyKeys } from '../platform/events/static-key-port.js';
-import type { JobDefinition, TimerResources } from '../platform/jobs/define-job.js';
+import type { AuditResources, JobDefinition, TimerResources } from '../platform/jobs/define-job.js';
 import { JobScheduler } from '../platform/jobs/job-scheduler.js';
 import { planJobs } from '../platform/jobs/plan-jobs.js';
 import { REGISTERED_JOBS } from '../platform/jobs/registered-jobs.js';
@@ -45,6 +50,42 @@ async function both(first: Promise<unknown>, second: Promise<unknown>): Promise<
   if (failed !== undefined) {
     throw failed.reason;
   }
+}
+
+/** One page of the chain is read at a time. */
+const AUDIT_POOL_MAX = 2;
+/** A store that does not answer must not hold up the start. */
+const ANCHOR_CHECK_TIMEOUT_MS = 5_000;
+
+/**
+ * Says at start what the anchors are worth, in the log, in the readiness output and as a metric.
+ * Never stops the worker: the daily job checks again and fails while the bucket is not locked.
+ */
+async function checkAnchorStore(
+  anchors: S3AuditAnchorStore | null,
+  logger: EventLogger,
+): Promise<() => 'up' | 'down'> {
+  let ready = false;
+  createGauge(metrics.getMeter('pm.audit'), 'pm.audit.anchor.ready', (result) => {
+    result.observe(ready ? 1 : 0, {});
+  });
+  if (anchors === null) {
+    logger.warn(
+      { code: 'AUDIT_ANCHOR_NOT_CONFIGURED' },
+      'no audit anchor bucket is set: a removal of the newest audit entries is not detected',
+    );
+  } else {
+    try {
+      await anchors.assertLocked(AbortSignal.timeout(ANCHOR_CHECK_TIMEOUT_MS));
+      ready = true;
+    } catch (error) {
+      logger.error(
+        { code: 'AUDIT_ANCHOR_UNUSABLE', cause: errorClassName(error) },
+        'the audit anchor bucket could not be confirmed as locked',
+      );
+    }
+  }
+  return () => (ready ? 'up' : 'down');
 }
 
 /** The timer job lists with one connection and needs a second only while a failure is counted. */
@@ -122,6 +163,24 @@ export async function startWorkerProcess(
             mode === 'off' ? 'WORKFLOW_TIMERS is off' : 'WORKFLOW_TIMER_DATABASE_URL is not set',
         }
       : { pool: timerPool, registry, ...(deemedWithheldBefore && { deemedWithheldBefore }) };
+  const { auditDatabaseUrl, anchorStorage } = config;
+  const auditPool =
+    auditDatabaseUrl === null
+      ? null
+      : createPool(
+          { ...config.database, url: auditDatabaseUrl, poolMax: AUDIT_POOL_MAX },
+          (error) => {
+            logger.error({ err: error }, 'audit database connection error');
+          },
+        );
+  if (auditPool !== null) {
+    observePool(auditPool, 'audit');
+  }
+  const anchors = anchorStorage === null ? null : new S3AuditAnchorStore(anchorStorage);
+  const audit: AuditResources =
+    auditPool === null
+      ? { unavailable: 'AUDIT_VERIFY_DATABASE_URL is not set' }
+      : { database: new Database(auditPool, config.database.statementTimeoutMs), anchors };
   const jobs = planJobs(
     jobDefinitions,
     config.moduleSwitches,
@@ -132,6 +191,7 @@ export async function startWorkerProcess(
       logger,
     },
     timers,
+    audit,
   );
   const scheduler = new JobScheduler({
     jobs,
@@ -156,6 +216,13 @@ export async function startWorkerProcess(
     ],
     ['database', () => database.onApplicationShutdown()],
     ['timer database', () => timerPool?.end()],
+    ['audit database', () => auditPool?.end()],
+    [
+      'audit anchor store',
+      () => {
+        anchors?.close();
+      },
+    ],
   ] as const;
 
   const installation = isSingleTenantProfile(config.deploymentProfile)
@@ -169,9 +236,15 @@ export async function startWorkerProcess(
   const assertTimerLogin =
     timerPool === null ? null : () => assertRestrictedRuntimeRole(timerPool, 'timer');
 
+  const assertAuditLogin =
+    auditPool === null ? null : () => assertRestrictedRuntimeRole(auditPool, 'audit');
+  let anchorStatus: () => 'up' | 'down';
+
   try {
     await database.assertRestrictedRuntimeRole();
     await assertTimerLogin?.();
+    await assertAuditLogin?.();
+    anchorStatus = await checkAnchorStore(anchors, logger);
     await installationCheck?.();
     await workers.start();
     scheduler.start();
@@ -185,11 +258,12 @@ export async function startWorkerProcess(
     port: config.healthPort,
     timeoutMs: config.readinessTimeoutMs,
     isAlive: companion.isAlive,
-    ...(installationDetails && { details: installationDetails }),
+    details: { ...installationDetails, auditAnchor: anchorStatus },
     checks: {
       ...companion.checks,
       database: () => database.assertRestrictedRuntimeRole(),
       ...(assertTimerLogin && { timerDatabase: assertTimerLogin }),
+      ...(assertAuditLogin && { auditDatabase: assertAuditLogin }),
       valkey: async () => {
         assertValkeyPolicy(await inspector.memoryReport());
       },
