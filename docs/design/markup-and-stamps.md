@@ -92,8 +92,30 @@ are not built: the stamp follows the decision.
   round, composed when the round has ended, with the released layers only and without the
   contractor's internal check. Everybody who reads the revision may then see all of it, so it is a
   normal file of the revision. Before that there is none.
-- **Notes on a drawing outside a review** (not built): private to the company that writes them;
-  "share" makes an unchangeable copy for every holder of the drawing; a note stays on its revision.
+- **Notes on a drawing outside a review:** §2b.
+
+## 2b. Notes on a drawing outside a review
+
+The contract is `packages/contracts/src/document-control/drawing-notes.ts`. Format and layer shape
+are those of §3, without a step.
+
+| Method and path | Permission | Notes |
+| --- | --- | --- |
+| `GET /drawings/{id}/revisions/{revisionId}/notes` | `drawing:view` | Shared copies, and the private layers of the caller's company |
+| `PUT .../notes/me` | `markup:create` | The caller's private layer; `If-Match` after the first save |
+| `DELETE .../notes/{layerId}` | `markup:create` | A private layer of the company |
+| `POST .../notes/me/share` | `markup:create` | `If-Match` and `Idempotency-Key` |
+
+- **Private** means the company that wrote it. Row security allows no other.
+- **Share** copies the layer into a row that every company holding the revision reads and that no
+  role can change or remove, then clears the private layer.
+- **The published revision only.** A file in work can still be replaced, and a note shared on an
+  unissued revision would reach companies that are given it later. After the revision is superseded
+  or withdrawn its notes stay, nothing new is written, and a private layer can still be deleted.
+- **A note stays on its revision.** The next revision starts empty.
+- **The file** is the one the register shows, pinned by its hash on each row. There is no canonical
+  copy of a drawing, so the last page is not known and a mark is bounded by the schema only.
+- **Words** pass the money guard.
 
 ## 3. Annotation format
 
