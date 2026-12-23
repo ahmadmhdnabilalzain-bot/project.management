@@ -1011,7 +1011,7 @@ Retries and failures (`consumers/retry-policy.ts`, ADR-0013 D5):
 
 | Failure                                                                                                                                                                    | What happens                                                                                                            |
 | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Retryable (`HANDLER_RETRYABLE`, `DB_UNAVAILABLE`, `VALKEY_UNAVAILABLE`)                                                                                                    | Retried after 5 s, 10 s, 20 s ... (each wait random between 50 % and 100 % of that), up to the consumer's `maxAttempts` |
+| Retryable (`HANDLER_RETRYABLE`, `DB_UNAVAILABLE`, `VALKEY_UNAVAILABLE`, `UNKNOWN_EVENT_VERSION`) | Retried after 5 s, 10 s, 20 s ... (each wait random between 50 % and 100 % of that), up to the consumer's `maxAttempts` |
 | Non-retryable (`HANDLER_NON_RETRYABLE`, `EVENT_CONTRACT_INVALID`, `INVALID_ENVELOPE_SIGNATURE`, `ENVELOPE_CONSUMER_MISMATCH`, `ENVELOPE_TOO_OLD`) | No retry: the job goes straight to the failed set                                                                       |
 | Attempts used up                                                                                                                                                           | The job goes to the failed set with the last reason code                                                                |
 

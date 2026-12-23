@@ -67,6 +67,7 @@ export async function startRelayProcess(
     store: new PgRelayStore(pool),
     publisher: transport,
     inspector: transport,
+    queueStats: transport,
     signingKeys,
     subscriptions: createConsumerRegistry(consumers).subscriptions,
     clock: systemClock,
