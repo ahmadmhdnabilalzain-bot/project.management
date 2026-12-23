@@ -170,6 +170,8 @@ export const inspectionAttempts = pgTable(
     inspectedAt: instant('inspected_at'),
     /** Why an attempt went back incomplete, and when: a return is not a result. */
     returnedReason: text('returned_reason'),
+    /** The request's reason as it was sent: a redraft may reword it before anyone may know. */
+    sentNoItpReason: text('sent_no_itp_reason'),
     returnedAt: instant('returned_at'),
   },
   (table) => [

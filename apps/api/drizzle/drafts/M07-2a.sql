@@ -16,6 +16,7 @@ CREATE TABLE "inspection_attempts" (
 	"inspected_by" uuid,
 	"inspected_at" timestamp with time zone,
 	"returned_reason" text,
+	"sent_no_itp_reason" text,
 	"returned_at" timestamp with time zone,
 	CONSTRAINT "inspection_attempts_tenant_project_id_uq" UNIQUE("tenant_id","project_id","id"),
 	CONSTRAINT "inspection_attempts_no_uq" UNIQUE("tenant_id","project_id","request_id","attempt_no"),
@@ -203,7 +204,7 @@ GRANT UPDATE ("counterpart_org_id", "wbs_node_id", "location_node_id", "no_itp_r
 --> statement-breakpoint
 GRANT SELECT, INSERT ON "inspection_attempts" TO "pm_app";
 --> statement-breakpoint
-GRANT UPDATE ("notes", "lang", "submitted_by", "submitted_at", "result", "result_comment", "inspected_by", "inspected_at", "returned_reason", "returned_at") ON "inspection_attempts" TO "pm_app";
+GRANT UPDATE ("notes", "lang", "submitted_by", "submitted_at", "result", "result_comment", "inspected_by", "inspected_at", "returned_reason", "returned_at", "sent_no_itp_reason") ON "inspection_attempts" TO "pm_app";
 --> statement-breakpoint
 -- The booking history is append only.
 GRANT SELECT, INSERT ON "inspection_slots" TO "pm_app";

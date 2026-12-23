@@ -40,6 +40,8 @@ export interface InspectionInvolvement {
   readonly packageOrgId: string | null;
   /** A draft, or never sent: it stays with the companies involved (RULINGS §32). */
   readonly unsent?: boolean;
+  /** Sent before and a draft again: the client keeps reading what was last sent. */
+  readonly redraft?: boolean;
 }
 
 export type InspectionVisibility = 'full' | 'read_only' | 'status_and_result' | 'hidden';
@@ -72,6 +74,7 @@ export function inspectionVisibility(
 ): InspectionVisibility {
   if (row.ownerOrgId === caller.organisationId) return 'full';
   if (row.unsent === true) return 'hidden';
+  if (row.redraft === true) return caller.clientSide ? 'status_and_result' : 'hidden';
   if ([row.counterpartOrgId, row.packageOrgId].includes(caller.organisationId)) return 'full';
   if (caller.mainConsultant === true) return 'read_only';
   return caller.clientSide ? 'status_and_result' : 'hidden';

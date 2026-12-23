@@ -54,6 +54,12 @@ function decisionOf(attempt: AttemptRow, agreed: Date | undefined): InspectionDe
   return [];
 }
 
+/** What the client reads while a request is redrafted: the last send, no word of the redraft. */
+function asLastSent(request: StoredRequest, sent: AttemptRow): StoredRequest {
+  const status = sent.returnedAt === null ? (sent.result ?? request.status) : 'returned';
+  return { ...request, status, currentAttemptNo: sent.attemptNo, rowVersion: 1 };
+}
+
 export class InspectionReads {
   constructor(
     private readonly repository: InspectionRepository,
@@ -90,22 +96,45 @@ export class InspectionReads {
     const rows = await this.repository.list(tx, projectId, reach, filter, limit + 1);
     const shown = rows.slice(0, limit);
     const next = rows.length > limit ? (shown.at(-1)?.position ?? null) : null;
-    const times = await this.repository.scheduledTimes(
-      tx,
-      shown.map((row) => row.id),
-    );
-    return { items: shown.map((row) => summaryOf(row, times.get(row.id) ?? null)), next };
+    const client = principal.partyType === 'developer';
+    const items = await this.summaries(tx, shown, client);
+    return { items, next };
+  }
+
+  private async summaries(
+    tx: TenantTransaction,
+    requests: readonly StoredRequest[],
+    client: boolean,
+  ): Promise<InspectionSummary[]> {
+    const seen: StoredRequest[] = [];
+    for (const request of requests) {
+      const redraft = client && request.status === 'draft';
+      const sent = redraft ? await this.lastSent(tx, request.id) : undefined;
+      seen.push(sent ? asLastSent(request, sent) : request);
+    }
+    const times = await this.repository.scheduledTimes(tx, seen);
+    return seen.map((request) => summaryOf(request, times.get(request.id) ?? null));
+  }
+
+  private async lastSent(tx: TenantTransaction, requestId: string) {
+    const attempts = await this.repository.attempts(tx, requestId);
+    return attempts.findLast((attempt) => attempt.submittedAt !== null);
   }
 
   async detail(tx: TenantTransaction, caller: Caller, id: string): Promise<InspectionDetail> {
     const { request, isInvolved, readsDetail } = await this.visible(tx, caller, id);
     const { principal } = caller;
-    const attempt = await this.repository.attempt(tx, request);
-    const scheduled = await this.repository.scheduledTimes(tx, [request.id]);
+    const current = await this.repository.attempt(tx, request);
+    // Outside its writer, an attempt that was never sent is read as the one before it.
+    const unsent = principal.orgId !== request.ownerOrgId && current.submittedAt === null;
+    const sent = unsent ? await this.lastSent(tx, request.id) : undefined;
+    const hidesRedraft = sent !== undefined && request.status === 'draft';
+    const attempt = hidesRedraft ? sent : current;
+    const shown = hidesRedraft ? asLastSent(request, sent) : request;
+    const scheduled = await this.repository.scheduledTimes(tx, [shown]);
     const isInspector = principal.orgId === request.counterpartOrgId;
     // An attempt that was not sent stays inside the company that is writing it.
-    const readsAttempt =
-      readsDetail && (principal.orgId === request.ownerOrgId || attempt.submittedAt !== null);
+    const readsAttempt = readsDetail && (!unsent || hidesRedraft);
     const attempts = readsDetail ? await this.repository.attempts(tx, request.id) : [];
     const agreed = await this.repository.agreedTimes(
       tx,
@@ -121,10 +150,10 @@ export class InspectionReads {
         ? await this.openStepOf(tx, request.workflowInstanceId, principal.orgId, principal.userId)
         : null;
     return {
-      ...summaryOf(request, scheduled.get(request.id) ?? null),
-      noItpReason: readsDetail ? request.noItpReason : null,
+      ...summaryOf(shown, scheduled.get(request.id) ?? null),
+      noItpReason: readsDetail ? (sent ? sent.sentNoItpReason : request.noItpReason) : null,
       notes: readsAttempt ? attempt.notes : null,
-      lang: attempt.lang as InspectionDetail['lang'],
+      lang: (sent ?? attempt).lang as InspectionDetail['lang'],
       result: attempt.result as InspectionDetail['result'],
       decisions: attempts.flatMap((one) => decisionOf(one, agreed.get(one.id))),
       isInvolved,

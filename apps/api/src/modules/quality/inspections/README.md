@@ -21,6 +21,10 @@ and none of its free text. `decisions` gives each attempt's outcome and reason,
 with the time of the decision beside the agreed time: an inspector may come
 early.
 
+While a returned or rejected request is redrafted, the client goes on reading
+what was last sent and the consultants read nothing. The place and the work
+package are fixed once a request has been sent.
+
 Not built yet (second half): hold points and the plan-point link, the demo seed,
 events `wir.result_recorded` and `hold_point.released`, timers and the notice
 period, the drawing-revision and geotagged-photo checks, attachments, and the
