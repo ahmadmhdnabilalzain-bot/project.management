@@ -153,14 +153,14 @@ def floor_lines(c, x1, x2, y0, pitch, names_from_levels=LEVELS, size=2.2):
 # ---- layouts on the shared floor plate ------------------------------------------------------
 
 
-def plan(sheet: Sheet, caption: str, grey=True):
+def plan(sheet: Sheet, caption: str, grey=True, furniture=False):
     """The typical floor at 1:75 over a grey architectural background, in the usual place."""
     import building as b
 
     v = sheet.view(75, (25, 240, 652, 342), (19700, 9100))
     b.grids(v)
     if grey:
-        b.plate(v, layer="X-ARCH", furniture=False, labels=False)
+        b.plate(v, layer="X-ARCH", furniture=furniture, labels=False)
     sheet.paper.title((40, 232), 1, caption, "1:75", 170)
     return v
 

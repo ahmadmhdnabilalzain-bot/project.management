@@ -7,6 +7,7 @@ import type { ProductModuleId } from '@pm/contracts';
 import type { ComponentType } from 'react';
 import type { IconComponent } from '../../components/ui/icons';
 import type { Language } from '../../i18n/resources';
+import type { MenuIconName } from './menu-icons';
 import type { Party } from './party';
 import type { Viewer } from './viewer';
 
@@ -21,6 +22,8 @@ export interface AreaPage {
   /** The address: `/projects/<id>/preview/<area>/<slug>`. */
   readonly slug: string;
   readonly title: Words;
+  /** Its own in the group, by meaning; the area's icon when left out. */
+  readonly icon?: MenuIconName;
   /** Who may see the page; everyone when left out. */
   readonly isFor?: (party: Party) => boolean;
   /** `() => import('./claims-page').then((m) => m.ClaimsPage)`: each page is its own chunk. */

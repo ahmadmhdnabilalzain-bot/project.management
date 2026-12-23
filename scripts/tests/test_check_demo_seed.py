@@ -516,12 +516,19 @@ class RuleTests(unittest.TestCase):
         self.assertIn("STORY", rules(found))
 
     def test_story_requires_an_overdue_open_rfi(self) -> None:
-        found = run(lambda d: by_id(d, "rfis", "rfi-001").update(response_due_day=3))
+        def mutate(d):
+            for rfi in d["rfis"]:
+                if rfi["status"] == "open":
+                    rfi["response_due_day"] = 3
+        found = run(mutate)
         self.assertTrue(any(f.rule == "STORY" and "overdue" in f.message for f in found))
 
     def test_story_requires_an_upcoming_meeting_and_issued_minutes(self) -> None:
-        found = run(lambda d: by_id(d, "meetings", "mtg-015").update(status="held", held_day=-1, scheduled_day=-1, minutes_status="draft"))
-        self.assertIn("STORY", rules(found))
+        def mutate(d):
+            for meeting in d["meetings"]:
+                if meeting["status"] == "scheduled":
+                    meeting.update(status="held", held_day=-1, scheduled_day=-1, minutes_status="draft")
+        self.assertIn("STORY", rules(run(mutate)))
 
     def test_story_requires_a_booked_and_a_completed_inspection(self) -> None:
         def mutate(d):
@@ -608,6 +615,29 @@ ORG, DOCS, APPR, TENDER, VAR, ASSIST = (
     "provisional_organisation", "provisional_staff_documents", "provisional_approvals",
     "provisional_tender", "provisional_variations", "provisional_assistant",
 )
+
+
+class LetterTests(unittest.TestCase):
+    def test_a_letter_goes_between_different_companies(self) -> None:
+        found = run(lambda d: d["provisional_letters"][0].update(to_company=d["provisional_letters"][0]["from_company"]))
+        self.assertTrue(has(found, "PROV-LETTERS", "different companies"))
+
+    def test_an_action_comes_from_a_line_of_the_minutes(self) -> None:
+        found = run(lambda d: d["provisional_action_follow_up"][0].update(item=99))
+        self.assertTrue(has(found, "PROV-LETTERS", "line of the minutes"))
+
+    def test_an_action_number_is_used_once(self) -> None:
+        found = run(lambda d: d["provisional_action_follow_up"][0].update(code="ACT-LH-101"))
+        self.assertTrue(has(found, "PROV-LETTERS", "used once"))
+
+    def test_a_send_passes_on_the_answer_of_an_answered_submittal(self) -> None:
+        for change in ({"submittal": "sub-009"}, {"answer_code": "D"}, {"answered_day": -40}):
+            found = run(lambda d: d["provisional_subcontractor_sends"][0].update(change))
+            self.assertTrue(has(found, "PROV-LETTERS", "answer"), change)
+
+    def test_a_send_goes_to_an_invented_address(self) -> None:
+        found = run(lambda d: d["provisional_subcontractor_sends"][0].update(contact_email="a@real.test"))
+        self.assertTrue(has(found, "PROV-LETTERS", "example.com"))
 
 
 class ReferenceProjectTests(unittest.TestCase):
@@ -946,7 +976,11 @@ class CalendarTests(unittest.TestCase):
         self.assert_calendar(lambda d: self.meeting(d).update(chair="u-dina", attendees=["u-dina"]), "u-tomas attends")
 
     def test_the_viewer_keeps_an_upcoming_meeting(self) -> None:
-        self.assert_calendar(lambda d: by_id(d, "meetings", "mtg-015")["attendees"].remove("u-ibrahim"), "needs an upcoming meeting")
+        def mutate(d):
+            for meeting in d["meetings"]:
+                if meeting["status"] == "scheduled" and "u-ibrahim" in meeting["attendees"]:
+                    meeting["attendees"].remove("u-ibrahim")
+        self.assert_calendar(mutate, "needs an upcoming meeting")
 
     def test_the_inspections_of_the_month_view(self) -> None:
         self.assert_calendar(lambda d: by_id(d, "inspections", "wir-204").update(scheduled_day=-2), "upcoming day")
@@ -1135,6 +1169,7 @@ PROG, APPSET, HAND, DEC, SMP, HINT, CHAT, QUAL, ATT = (
     "provisional_programme", "provisional_approved_sets", "provisional_handover", "provisional_decisions",
     "provisional_material_samples", "provisional_ai_hints", "provisional_chat", "provisional_quality", "provisional_attendance",
 )
+DAILY = "provisional_daily_reports"
 
 
 class ProgrammeTests(unittest.TestCase):
@@ -1188,9 +1223,58 @@ class ProgrammeTests(unittest.TestCase):
         found = run(lambda d: prov_item(d, PROG, "activities", "bla-023").update(planned_start_day=-5, planned_finish_day=0))
         self.assertTrue(has(found, "PROV-PROGRAMME", "planned at 0%"))
 
+    def test_planned_progress_follows_the_activity_dates(self) -> None:
+        found = run(lambda d: prov_item(d, PROG, "activities", "bla-021").update(planned_start_day=-9))
+        self.assertTrue(has(found, "PROV-PROGRAMME", "is planned at"))
+
+    def test_a_logic_link_cannot_contradict_the_planned_dates(self) -> None:
+        def backwards(d: dict) -> None:
+            prov_item(d, PROG, "activities", "bla-002")["predecessors"] = [{"activity": "bla-023", "type": "FS", "lag_days": 0}]
+        self.assertTrue(has(run(backwards), "PROV-PROGRAMME", "contradicts the planned dates"))
+
+    def test_logic_links_form_no_loop(self) -> None:
+        def loop(d: dict) -> None:
+            for one, other in (("bla-001", "bla-002"), ("bla-002", "bla-001")):
+                prov_item(d, PROG, "activities", one)["predecessors"] = [{"activity": other, "type": "SS", "lag_days": 0}]
+        self.assertTrue(has(run(loop), "PROV-PROGRAMME", "form a loop"))
+
     def test_references_must_resolve(self) -> None:
         found = run(lambda d: prov_item(d, PROG, "activities", "bla-001").update(milestone="ms-nope"))
         self.assertTrue(has(found, "REF", "milestone"))
+
+
+class DailyReportTests(unittest.TestCase):
+    def report(self, d: dict, day: int) -> dict:
+        return next(r for r in d[DAILY]["reports"] if r["day"] == day)
+
+    def broken(self, mutate, needle: str) -> None:
+        self.assertTrue(has(run(mutate), "PROV-DAILY", needle), needle)
+
+    def test_thirty_reports_one_for_each_day(self) -> None:
+        self.broken(lambda d: d[DAILY]["reports"].pop(), "one report for each")
+
+    def test_no_report_shows_more_people_than_are_deployed(self) -> None:
+        self.broken(lambda d: self.report(d, -9)["manpower"][0].update(count=99), "more people")
+
+    def test_the_latest_report_shows_everyone_deployed(self) -> None:
+        self.broken(lambda d: self.report(d, -1)["manpower"][0].update(count=0), "shows everyone")
+
+    def test_stood_down_plant_works_no_hours(self) -> None:
+        self.broken(lambda d: self.report(d, -1)["equipment"][0].update(state="stood_down", hours=3), "no hours")
+
+    def test_plant_with_an_expired_certificate_is_stood_down(self) -> None:
+        self.broken(lambda d: d[DAILY]["equipment"][0].update(certificate_expiry_day=-1), "stood down")
+
+    def test_work_names_an_activity_under_way_that_day(self) -> None:
+        self.broken(lambda d: self.report(d, -1)["work"][0].update(activity="bla-023"), "not under way")
+
+    def test_a_named_delivery_arrived_that_day(self) -> None:
+        def move(d: dict) -> None:
+            self.report(d, -10)["deliveries"][0]["delivery"] = "dl-006"
+        self.broken(move, "arrived that day")
+
+    def test_a_returned_report_says_why(self) -> None:
+        self.broken(lambda d: self.report(d, -6).update(return_note=None), "says why")
 
 
 class ApprovedSetTests(unittest.TestCase):
@@ -1462,7 +1546,7 @@ class HintSheetTests(unittest.TestCase):
 class ChatTests(unittest.TestCase):
     def test_the_demo_has_a_thread_and_a_channel_under_the_owners_rule(self) -> None:
         self.assertEqual("L-055 j", DOC[CHAT]["reach_rule"]["decided_by_owner"])
-        self.assertEqual((1, 1), (len(DOC[CHAT]["threads"]), len(DOC[CHAT]["channels"])))
+        self.assertEqual((15, 5), (len(DOC[CHAT]["threads"]), len(DOC[CHAT]["channels"])))
 
     def test_the_reach_rule_is_the_one_of_rulings_8(self) -> None:
         found = run(lambda d: d[CHAT]["reach_rule"].update(may_start_with_client_side="anyone"))
@@ -1492,7 +1576,7 @@ class ChatTests(unittest.TestCase):
         self.assertTrue(has(found, "PROV-CHAT", "member of the channel"))
 
     def test_a_member_satisfies_the_membership_rule(self) -> None:
-        found = run(lambda d: prov_item(d, CHAT, "channels", "chn-001")["members"].append("u-anouk"))
+        found = run(lambda d: prov_item(d, CHAT, "channels", "chn-001")["members"].append("u-ines"))
         self.assertTrue(has(found, "PROV-CHAT", "membership rule"))
 
     def test_a_record_party_type_is_never_a_member_rule(self) -> None:
@@ -1508,8 +1592,16 @@ class ChatTests(unittest.TestCase):
         self.assertTrue(has(found, "PROV-CHAT", "oldest first"))
 
     def test_a_thread_is_on_a_supported_record(self) -> None:
-        found = run(lambda d: prov_item(d, CHAT, "threads", "thr-001").update(record="documents:doc-arc-ga-101"))
-        self.assertTrue(has(found, "PROV-CHAT", "submittal or an RFI"))
+        found = run(lambda d: prov_item(d, CHAT, "threads", "thr-001").update(record="contracts:con-main"))
+        self.assertTrue(has(found, "PROV-CHAT", "holders are known"))
+
+    def test_a_member_of_a_thread_can_see_the_record(self) -> None:
+        found = run(lambda d: prov_item(d, CHAT, "threads", "thr-001")["members"].append("u-dina"))
+        self.assertTrue(has(found, "PROV-CHAT", "can see the record"))
+
+    def test_a_contractor_does_not_start_a_thread_that_includes_the_client(self) -> None:
+        found = run(lambda d: prov_item(d, CHAT, "threads", "thr-008")["messages"][0].update(author="u-faris"))
+        self.assertTrue(has(found, "PROV-CHAT", "starts a conversation that includes the client side"))
 
 
 class AgreementTests(unittest.TestCase):
@@ -1620,7 +1712,7 @@ class ConsistencyTests(unittest.TestCase):
         self.assert_broken(step("DS-17", 0, record="ncrs:ncr-302"), "STORY-RECORD", "not yet decided")
 
     def test_minutes_are_quoted_only_after_their_meeting(self) -> None:
-        self.assert_broken(lambda d: prov_item(d, CHAT, "channels", "chn-001")["messages"][0].update(sent_day=-3), "MINUTES", "before it was held")
+        self.assert_broken(lambda d: prov_item(d, CHAT, "channels", "chn-001")["messages"][-1].update(body="As agreed in meeting 15, we will."), "MINUTES", "before it was held")
 
 
 class QualityTests(unittest.TestCase):
@@ -1849,8 +1941,8 @@ class DocumentExchangeTests(unittest.TestCase):
 
     def test_a_transmittal_number_is_well_formed_unique_and_dated_in_order(self) -> None:
         self.broken("transmittals", 0, "unique TMT", ref="TM-1")
-        self.broken("transmittals", 1, "unique TMT", ref="TMT-LH-0001")
-        self.broken("transmittals", 0, "numbers follow the issue date", ref="TMT-LH-0009")
+        self.broken("transmittals", 1, "unique TMT", ref="TMT-LH-0012")
+        self.broken("transmittals", 0, "numbers follow the issue date", ref="TMT-LH-0029")
 
     def test_a_transmittal_goes_between_companies_with_users(self) -> None:
         self.broken("transmittals", 1, "no transmittal to its own sender", to_companies=["mep-palmcool"])
@@ -2132,6 +2224,45 @@ class SafetyTests(unittest.TestCase):
 
     def test_an_incident_with_open_actions_is_not_closed(self) -> None:
         self.expect(lambda d: d["provisional_safety"]["incidents"][-1].update(status="closed"))
+
+
+SYSTEMS = "provisional_systems"
+
+
+def registered(doc: dict) -> dict:
+    """The first specified submission that the submittal register also holds."""
+    numbers = {s["number"] for s in doc["submittals"]}
+    return next(sub for system in doc[SYSTEMS] for sub in system["submissions"] if sub["number"] in numbers)
+
+
+class SpecifiedSystemTests(unittest.TestCase):
+    def assert_finding(self, fragment: str, mutate) -> None:
+        self.assertTrue(has(run(mutate), "PROV-SYSTEMS", fragment), fragment)
+
+    def test_a_submission_agrees_with_the_register(self) -> None:
+        self.assert_finding("in the register", lambda d: registered(d)["revisions"][-1].update(submitted_day=-2000, review_due_day=-1986))
+        self.assert_finding("in the register", lambda d: registered(d).update(title="Another title"))
+
+    def test_every_submittal_and_drawing_a_system_names_is_in_the_register(self) -> None:
+        self.assert_finding("not in the register", lambda d: d["submittals"].remove(next(s for s in d["submittals"] if s["number"] == registered(d)["number"])))
+        self.assert_finding("does not exist", lambda d: d[SYSTEMS][0]["links"]["drawings"].append("MEP-XX-999"))
+
+    def test_the_review_happens_in_order(self) -> None:
+        rev = lambda d: d[SYSTEMS][0]["submissions"][0]["revisions"][0]
+        self.assert_finding("before the submission", lambda d: rev(d).update(reviewed_day=rev(d)["submitted_day"] - 1))
+        self.assert_finding("does not fit", lambda d: rev(d).update(review_code="A"))
+        self.assert_finding("go together", lambda d: rev(d).update(stamped_day=None))
+        self.assert_finding("earlier revision", lambda d: d[SYSTEMS][0]["submissions"][0]["revisions"][1].update(submitted_day=-500))
+
+    def test_clauses_links_and_engineer_resolve(self) -> None:
+        self.assert_finding("does not have", lambda d: d[SYSTEMS][0]["submissions"][0]["revisions"][0]["values"][0].update(clause="9.9"))
+        self.assert_finding("does not exist", lambda d: d[SYSTEMS][0]["links"]["rfis"].append("rfi-999"))
+        self.assert_finding("reviewing company", lambda d: d[SYSTEMS][0].update(engineer="u-faris"))
+        self.assert_finding("used twice", lambda d: d[SYSTEMS][0]["requirements"][1].update(clause="2.1"))
+
+    def test_the_stages_come_before_the_work(self) -> None:
+        self.assert_finding("before the tender", lambda d: d["provisional_stages"]["design"]["packages"][0].update(approved_day=0))
+        self.assert_finding("tender period", lambda d: d["provisional_stages"]["tender"]["clarifications"][0].update(asked_day=0))
 
 
 if __name__ == "__main__":

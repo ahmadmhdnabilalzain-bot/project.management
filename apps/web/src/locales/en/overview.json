@@ -24,7 +24,8 @@
     "toCompletion": "Days to contract completion",
     "pastCompletion": "Days past contract completion",
     "behind": "{{value}} points behind plan",
-    "onPlan": "On or ahead of plan"
+    "onPlan": "On or ahead of plan",
+    "due": "Due this week"
   },
   "waitingTitle": {
     "developer": "Waiting for your decision",

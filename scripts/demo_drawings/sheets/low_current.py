@@ -12,6 +12,11 @@ from kit import ELV, FIRE, LEVELS, TYPICAL, Head, apartments, box, finish, floor
 LOWER_FLOORS = {"B1": (6, 24, 4, 6), "GF": (22, 2, 6, 6)}
 
 
+# the floors of each addressable loop of the fire alarm panel
+LOOPS = (("LOOP 1", ("B1", "GF")), ("LOOP 2", ("L1", "L2", "L3")), ("LOOP 3", ("L4", "L5", "L6")),
+         ("LOOP 4", ("L7", "L8", "L9", "L10")))
+
+
 def data_access(revision: str):
     sheet = start()
     v = plan(sheet, "DATA, INTERCOM AND ACCESS CONTROL - TYPICAL FLOOR")
@@ -81,23 +86,32 @@ def fire_alarm(revision: str):
     v.rect(23850, 16800, 24950, 17550, "E-ELV-DEVC")
     v.text((24400, 17175), "FA", 1.8, "MC", bold=True)
     c = sheet.paper
-    c.text((30, 212), "LOOP RISER", 2.8, bold=True)
-    ys = floor_lines(c, 35, 260, 30, 13.6, LEVELS[:-1], size=1.9)
+    c.text((30, 212), "LOOP RISER, 4 LOOPS WITH ISOLATORS", 2.8, bold=True)
+    ys = floor_lines(c, 35, 278, 30, 13.6, LEVELS[:-1], size=1.9)
     box(c, 90, ys["GF"] + 2, 44, 10, "FIRE ALARM PANEL", "guard room, GF", size=1.7)
     panel = ys["GF"] + 7
-    for x in (130, 250):
-        c.line((x, ys["B1"] + 7), (x, ys["L10"] + 7), "E-ELV-CABL")
-    c.line((112, panel), (130, panel), "E-ELV-CABL")
     drawn = Counter(e.dxf.name for e in v.space.query("INSERT"))
     blocks = ("SMOKE", "HEAT", "CALL-POINT", "SOUNDER")
+    counts_of = {
+        name: [drawn[block] for block in blocks] if name in TYPICAL else LOWER_FLOORS[name]
+        for name, _ in LEVELS[:-1]
+    }
+    for index, (label, floors) in enumerate(LOOPS):
+        x = 124 + index * 5
+        c.line((112, panel), (x, panel), "E-ELV-CABL")
+        c.line((x, min(panel, ys[floors[0]] + 7)), (x, max(panel, ys[floors[-1]] + 7)), "E-ELV-CABL")
+        for name in floors:
+            c.line((x, ys[name] + 7), (146, ys[name] + 7), "E-ELV-CABL")
+        total = sum(sum(counts_of[name]) for name in floors)
+        c.text((250, ys[floors[-1]] + 7), f"{label}: {total} devices", 1.7)
     for name, _ in LEVELS[:-1]:
         y = ys[name] + 7
-        c.line((130, y), (250, y), "E-ELV-CABL")
-        counts = [drawn[block] for block in blocks] if name in TYPICAL else LOWER_FLOORS[name]
-        for i, (block, count) in enumerate(zip(blocks, counts)):
+        c.line((146, y), (246, y), "E-ELV-CABL")
+        for i, (block, count) in enumerate(zip(blocks, counts_of[name])):
             x = 150 + i * 26
             key(block, "E-ELV-DEVC")(c, (x, y))
             c.text((x + 4.5, y + 2.5), str(count), 1.7)
+    sheet.loops = [sum(sum(counts_of[name]) for name in floors) for _, floors in LOOPS]
     c.table((290, 195), (62, 40, 40, 40), [
         ("CAUSE", "SOUNDERS", "DOORS AND LIFTS", "FANS"),
         ("Detector in an apartment", "That apartment", "No action", "No action"),

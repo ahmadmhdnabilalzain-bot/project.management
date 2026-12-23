@@ -8,6 +8,9 @@ export interface Figure {
   /** Already formatted. A figure that is not known is not in the list at all. */
   readonly value: string;
   readonly note?: string;
+  /** A second figure with its word, beside the first. */
+  readonly aside?: string;
+  readonly isAsideAlert?: boolean;
   readonly isAlert?: boolean;
   /** The one figure the person acts on: it is given more room. */
   readonly isPrimary?: boolean;
@@ -17,7 +20,7 @@ export interface Figure {
 
 function Tile({ figure, children }: { readonly figure: Figure; readonly children: ReactNode }) {
   const className = cx(
-    'flex h-full min-h-24 flex-col rounded-card border px-4 py-3 shadow-elev-1 transition-colors duration-(--dur-fast) ease-out md:px-5 md:py-3',
+    'flex h-full flex-col rounded-card border px-4 py-1.5 shadow-elev-1 transition-colors duration-(--dur-fast) ease-out md:px-5',
     // What the person has to act on stands apart, in the tone of "your turn".
     figure.isPrimary
       ? 'border-accent-line bg-accent-soft hover:border-accent'
@@ -48,6 +51,8 @@ function Tile({ figure, children }: { readonly figure: Figure; readonly children
   );
 }
 
+const MOST_IN_A_ROW = 5;
+
 /** The row of figures at the head of a project. Each opens the list it counts. */
 export function Figures({
   label,
@@ -57,14 +62,23 @@ export function Figures({
   readonly figures: readonly Figure[];
 }) {
   if (figures.length === 0) return null;
+  const isDense = figures.length > MOST_IN_A_ROW;
   return (
-    <ul aria-label={label} className="flex flex-wrap gap-3 md:gap-4">
+    <ul
+      aria-label={label}
+      className={cx(
+        'gap-3',
+        // A few stand in one row with the first given more room; more stand in equal ranks.
+        figures.length > MOST_IN_A_ROW ? 'grid grid-cols-2 lg:grid-cols-4' : 'flex flex-wrap',
+      )}
+    >
       {figures.map((figure) => (
         <li
           key={figure.id}
           className={cx(
             'min-w-0',
-            figure.isPrimary ? 'grow-[2] basis-full lg:basis-64' : 'grow basis-36',
+            figures.length <= MOST_IN_A_ROW &&
+              (figure.isPrimary ? 'grow-[2] basis-full lg:basis-64' : 'grow basis-36'),
           )}
         >
           <Tile figure={figure}>
@@ -73,14 +87,27 @@ export function Figures({
             >
               {figure.label}
             </span>
-            <span
-              className={cx(
-                'mt-1 font-medium tabular-nums',
-                figure.isPrimary ? 'text-[2.75rem] leading-12' : 'text-2xl',
-                figure.isAlert ? 'text-critical' : 'text-ink',
+            <span className="flex flex-wrap items-baseline gap-x-2">
+              <span
+                className={cx(
+                  'font-medium tabular-nums',
+                  isDense || !figure.isPrimary ? 'text-2xl' : 'text-[2.75rem] leading-12',
+                  isDense && 'leading-8',
+                  figure.isAlert ? 'text-critical' : 'text-ink',
+                )}
+              >
+                {figure.value}
+              </span>
+              {figure.aside && (
+                <span
+                  className={cx(
+                    'text-sm',
+                    figure.isAsideAlert ? 'font-medium text-critical' : 'text-text-muted',
+                  )}
+                >
+                  {figure.aside}
+                </span>
               )}
-            >
-              {figure.value}
             </span>
             {figure.note && <span className="text-sm text-text-muted">{figure.note}</span>}
           </Tile>

@@ -47,8 +47,10 @@ def elevation(revision: str):
     v.rect(27000, PARAPET, 36000, PARAPET + 1800, "A-HIDDEN")
     v.text((31500, PARAPET + 900), "PLANT SCREEN", 1.8, "MC")
     for label, x in b.GX.items():
-        v.grid(label, (x, -1800), (x, PARAPET + 2200), (False, True))
-    _levels(v, -1200, b.WIDTH + 600, LEVELS[1:])
+        v.grid(label, (x, PARAPET + 300), (x, PARAPET + 2200), (False, True))
+    for name, z in LEVELS[1:]:
+        v.line((b.WIDTH, z), (b.WIDTH + 600, z), "A-GRID")
+        v.level((b.WIDTH + 800, z), f"{z / 1000:+.3f}", name, 2.0)
     v.dims([0, PARAPET], -2600, "y", -1200)
     v.dims([0, b.WIDTH], -3000, "x", -200)
     for n, (at, text) in enumerate((((3000, TOP + 600), "1"), ((2000, 25000), "2"), ((19750, 27000), "3"), ((3000, 1500), "4"))):

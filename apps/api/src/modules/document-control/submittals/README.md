@@ -104,7 +104,9 @@ overdue. Nothing is decided by a date.
   reviewer while the contractor checks, the check is refused with `SUBMITTAL_NO_REVIEWER`, naming
   the company and the right, and stays open. It can be decided once a reviewer is back.
 - **Chain:** `ensureReviewChain` publishes the default `02.submittal_review` at the first submit of
-  a tenant that has none. Project set-up should call it once that exists.
+  a tenant that has none, and a new version when the product default changes. Project set-up should
+  call it once that exists. The consultant's step asks for a signature; the contractor's check does
+  not. A tenant's own published chain is left as it is.
 
 ## Ports (each with a fake, so M02-2a and M02-3a can run beside this slice)
 
@@ -131,7 +133,9 @@ both numbers, and the sheet then needs a submittal that names it. Code B opens t
 `seedDemoSubmittals` raises 12 of the 16 story submittals of the seed file through the use cases
 above (records marked `register_only` belong to the showcase loader), and `submittal-demo.integration.test.ts` compares the two. Left out until their features exist:
 the method statement, the incomplete return, the developer's approval and the acknowledgement of
-code B. Every record is a first revision and was sent when the seed ran.
+code B. Every record is a first revision and was sent when the seed ran. The answered reviews are
+decided under a chain that asks no signature, published by the person seeding, so that none is ever
+made up; the product's chain is published again before the open ones are sent.
 
 ## Changing the default review chain
 

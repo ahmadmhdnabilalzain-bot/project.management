@@ -1,4 +1,5 @@
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
+import { lazy, Suspense } from 'react';
 import { PRODUCT_NAME } from '../brand';
 import { Lockup } from '../components/ui';
 import { useLanguage } from '../i18n/use-language';
@@ -7,6 +8,11 @@ import { ProjectSwitcher } from './project-switcher';
 import { useProjects, useShownProject } from './projects';
 import { useProjectId } from './use-project-id';
 import { UserMenu } from './user-menu';
+
+/** Its own chunk: the frame must not wait for it, and the initial bundle has no room to spare. */
+const NotificationBell = lazy(async () => ({
+  default: (await import('../features/notifications/notification-bell')).NotificationBell,
+}));
 
 export function TopBar() {
   const language = useLanguage();
@@ -43,7 +49,13 @@ export function TopBar() {
           error={error}
         />
       </div>
-      <UserMenu />
+      <div className="flex shrink-0 items-center gap-1">
+        {/* The space is kept, so that nothing moves when the bell arrives. */}
+        <Suspense fallback={<span aria-hidden="true" className="size-11 md:size-9" />}>
+          <NotificationBell />
+        </Suspense>
+        <UserMenu />
+      </div>
     </header>
   );
 }

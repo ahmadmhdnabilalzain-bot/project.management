@@ -44,14 +44,106 @@
     "provisional_document_exchange",
     "provisional_pre_submission",
     "provisional_calendar",
+    "provisional_systems",
+    "provisional_stages",
     "site_stock",
     "site_stock_ledger",
     "provisional_site_weather",
     "provisional_quality_register",
-    "provisional_safety"
+    "provisional_safety",
+    "provisional_daily_reports"
   ],
   "additionalProperties": false,
   "properties": {
+    "provisional_minutes": {
+      "type": "array",
+      "items": { "type": "object", "required": ["id", "meeting", "place", "place_ar", "items"] },
+      "minItems": 1
+    },
+    "provisional_letters": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "ref",
+          "kind",
+          "from_company",
+          "to_company",
+          "cc_companies",
+          "sent_day",
+          "reply_due_day",
+          "replied_day",
+          "subject",
+          "subject_ar",
+          "body",
+          "body_ar",
+          "related"
+        ]
+      },
+      "minItems": 1
+    },
+    "provisional_commissioning": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "system", "name", "name_ar", "company", "closeout_item", "tests"]
+      },
+      "minItems": 1
+    },
+    "provisional_action_follow_up": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "meeting",
+          "item",
+          "group",
+          "owner",
+          "checker",
+          "title",
+          "title_ar",
+          "check",
+          "due_base",
+          "due_plus",
+          "new_due_plus",
+          "events"
+        ]
+      },
+      "minItems": 1
+    },
+    "provisional_subcontractor_sends": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "from_company",
+          "sent_by",
+          "subcontractor_company",
+          "contact_name",
+          "contact_email",
+          "submittal",
+          "answer_code",
+          "answered_day",
+          "day",
+          "time",
+          "work",
+          "work_ar",
+          "attachments"
+        ]
+      },
+      "minItems": 1
+    },
+    "provisional_authority_missing": {
+      "type": "array",
+      "items": { "type": "object", "required": ["name", "name_ar"] },
+      "minItems": 1
+    },
+    "provisional_systems": {"type": "array", "items": {"type": "object", "properties": {"id": {"$ref": "#/$defs/id"}, "section": {"$ref": "#/$defs/text"}, "title": {"$ref": "#/$defs/text"}, "title_ar": {"$ref": "#/$defs/text"}, "discipline": {"enum": ["fire", "electrical", "elv", "mechanical", "plumbing", "architecture", "facade", "vertical"]}, "engineer": {"$ref": "#/$defs/id"}, "contractor_company": {"$ref": "#/$defs/id"}, "subcontractor_company": {"$ref": "#/$defs/id_or_null"}, "reviewer_company": {"$ref": "#/$defs/id"}, "needed_by_day": {"$ref": "#/$defs/day_or_null"}, "vendor_list": {"type": "object", "properties": {"makers": {"type": "array", "items": {"$ref": "#/$defs/text"}}, "or_equal": {"type": "boolean"}}, "required": ["makers", "or_equal"], "additionalProperties": false}, "links": {"type": "object", "properties": {"drawings": {"type": "array", "items": {"$ref": "#/$defs/text"}}, "documents": {"type": "array", "items": {"$ref": "#/$defs/text"}}, "samples": {"type": "array", "items": {"$ref": "#/$defs/text"}}, "deliveries": {"type": "array", "items": {"$ref": "#/$defs/text"}}, "inspections": {"type": "array", "items": {"$ref": "#/$defs/text"}}, "rfis": {"type": "array", "items": {"$ref": "#/$defs/text"}}, "submittals": {"type": "array", "items": {"$ref": "#/$defs/text"}}}, "required": ["drawings", "documents", "samples", "deliveries", "inspections", "rfis", "submittals"], "additionalProperties": false}, "requirements": {"type": "array", "items": {"type": "object", "properties": {"clause": {"type": "string"}, "en": {"$ref": "#/$defs/text"}, "ar": {"$ref": "#/$defs/text"}, "mandatory": {"type": "boolean"}, "kind": {"enum": ["at_least", "at_most", "equal", "between", "one_of", "yes_no", "standard", "judged"]}, "value": {"type": "number"}, "unit": {"$ref": "#/$defs/text"}, "min": {"type": "number"}, "max": {"type": "number"}, "options": {"type": "array", "items": {"$ref": "#/$defs/text"}}, "expected": {"type": "boolean"}, "standards": {"type": "array", "items": {"$ref": "#/$defs/text"}}, "match": {"enum": ["all", "any"]}}, "required": ["clause", "en", "ar", "mandatory", "kind"], "additionalProperties": false}}, "submissions": {"type": "array", "items": {"type": "object", "properties": {"register_id": {"$ref": "#/$defs/id"}, "number": {"$ref": "#/$defs/text"}, "kind": {"enum": ["MAS"]}, "title": {"$ref": "#/$defs/text"}, "title_ar": {"$ref": "#/$defs/text"}, "required_on_site_day": {"$ref": "#/$defs/day"}, "subcontractor_company": {"$ref": "#/$defs/id_or_null"}, "revisions": {"type": "array", "items": {"type": "object", "properties": {"revision": {"type": "integer", "minimum": 0}, "status": {"enum": ["submitted", "returned_incomplete", "in_review", "review_a", "review_b", "developer_approval", "review_c", "review_d", "closed_approved"]}, "review_code": {"enum": ["A", "B", "C", "D", null]}, "submitted_day": {"$ref": "#/$defs/day"}, "review_due_day": {"$ref": "#/$defs/day"}, "reviewed_day": {"$ref": "#/$defs/day_or_null"}, "stamped_day": {"$ref": "#/$defs/day_or_null"}, "resubmission_due_day": {"$ref": "#/$defs/day_or_null"}, "maker": {"$ref": "#/$defs/text"}, "model": {"$ref": "#/$defs/text"}, "origin": {"$ref": "#/$defs/text"}, "values": {"type": "array", "items": {"type": "object", "properties": {"clause": {"type": "string"}, "number": {"type": "number"}, "unit": {"$ref": "#/$defs/text"}, "text": {"$ref": "#/$defs/text"}, "answer": {"type": "boolean"}, "standards": {"type": "array", "items": {"$ref": "#/$defs/text"}}, "page": {"type": "integer", "minimum": 1}}, "required": ["clause", "page"], "additionalProperties": false}}, "comments": {"type": "array", "items": {"type": "object", "properties": {"clause": {"type": "string"}, "en": {"$ref": "#/$defs/text"}, "ar": {"$ref": "#/$defs/text"}}, "required": ["clause", "en", "ar"], "additionalProperties": false}}, "deviation": {"type": ["object", "null"], "properties": {"number": {"$ref": "#/$defs/text"}, "status": {"enum": ["with_developer", "accepted", "refused"]}, "raised_day": {"$ref": "#/$defs/day"}, "en": {"$ref": "#/$defs/text"}, "ar": {"$ref": "#/$defs/text"}}, "required": ["number", "status", "raised_day", "en", "ar"], "additionalProperties": false}}, "required": ["revision", "status", "review_code", "submitted_day", "review_due_day", "reviewed_day", "stamped_day", "resubmission_due_day", "maker", "model", "origin", "values", "comments", "deviation"], "additionalProperties": false}}}, "required": ["register_id", "number", "kind", "title", "title_ar", "required_on_site_day", "subcontractor_company", "revisions"], "additionalProperties": false}}}, "required": ["id", "section", "title", "title_ar", "discipline", "engineer", "contractor_company", "subcontractor_company", "reviewer_company", "needed_by_day", "vendor_list", "links", "requirements", "submissions"], "additionalProperties": false}},
+    "provisional_stages": {"type": "object", "properties": {"design": {"type": "object", "properties": {"brief": {"type": "object", "properties": {"day": {"$ref": "#/$defs/day"}, "en": {"$ref": "#/$defs/text"}, "ar": {"$ref": "#/$defs/text"}}, "required": ["day", "en", "ar"], "additionalProperties": false}, "appointments": {"type": "array", "items": {"type": "object", "properties": {"company": {"$ref": "#/$defs/id"}, "day": {"$ref": "#/$defs/day"}, "role": {"$ref": "#/$defs/text"}, "role_ar": {"$ref": "#/$defs/text"}}, "required": ["company", "day", "role", "role_ar"], "additionalProperties": false}}, "packages": {"type": "array", "items": {"type": "object", "properties": {"id": {"$ref": "#/$defs/id"}, "title": {"$ref": "#/$defs/text"}, "title_ar": {"$ref": "#/$defs/text"}, "started_day": {"$ref": "#/$defs/day"}, "submitted_day": {"$ref": "#/$defs/day"}, "approved_day": {"$ref": "#/$defs/day"}, "outcome": {"enum": ["approved", "approved_with_comments"]}}, "required": ["id", "title", "title_ar", "started_day", "submitted_day", "approved_day", "outcome"], "additionalProperties": false}}}, "required": ["brief", "appointments", "packages"], "additionalProperties": false}, "tender": {"type": "object", "properties": {"clarifications": {"type": "array", "items": {"type": "object", "properties": {"number": {"$ref": "#/$defs/text"}, "asked_day": {"$ref": "#/$defs/day"}, "answered_day": {"$ref": "#/$defs/day"}, "question": {"$ref": "#/$defs/text"}, "question_ar": {"$ref": "#/$defs/text"}, "answer": {"$ref": "#/$defs/text"}, "answer_ar": {"$ref": "#/$defs/text"}}, "required": ["number", "asked_day", "answered_day", "question", "question_ar", "answer", "answer_ar"], "additionalProperties": false}}, "contract_set": {"type": "array", "items": {"type": "object", "properties": {"reference": {"$ref": "#/$defs/text"}, "title": {"$ref": "#/$defs/text"}, "title_ar": {"$ref": "#/$defs/text"}}, "required": ["reference", "title", "title_ar"], "additionalProperties": false}}, "frozen_note": {"$ref": "#/$defs/text"}, "frozen_note_ar": {"$ref": "#/$defs/text"}}, "required": ["clarifications", "contract_set", "frozen_note", "frozen_note_ar"], "additionalProperties": false}}, "required": ["design", "tender"], "additionalProperties": false},
     "schema_version": {
       "const": 1
     },
@@ -446,6 +538,9 @@
           "title": {
             "$ref": "#/$defs/text"
           },
+          "title_ar": {
+            "$ref": "#/$defs/text"
+          },
           "status": {
             "enum": [
               "draft",
@@ -578,6 +673,27 @@
       "items": {
         "type": "object",
         "properties": {
+          "discipline": {
+            "enum": [
+              "architecture",
+              "structure",
+              "mechanical",
+              "electrical",
+              "plumbing",
+              "fire",
+              "elv",
+              "facade",
+              "civil"
+            ]
+          },
+          "place": { "$ref": "#/$defs/text" },
+          "place_ar": { "$ref": "#/$defs/text" },
+          "drawing": { "type": ["string", "null"] },
+          "subject_ar": { "$ref": "#/$defs/text" },
+          "question": { "$ref": "#/$defs/text" },
+          "question_ar": { "$ref": "#/$defs/text" },
+          "answer": { "type": ["string", "null"], "maxLength": 300 },
+          "answer_ar": { "type": ["string", "null"], "maxLength": 300 },
           "id": {
             "$ref": "#/$defs/id"
           },
@@ -645,6 +761,7 @@
       "items": {
         "type": "object",
         "properties": {
+          "title_ar": { "$ref": "#/$defs/text" },
           "inspection": { "type": "string" },
           "id": {
             "$ref": "#/$defs/id"
@@ -2188,6 +2305,18 @@
               "id": {
                 "$ref": "#/$defs/id"
               },
+              "name_ar": { "$ref": "#/$defs/text" },
+              "floor": { "enum": ["B1", "GF", "P1", "L1", "L2", "L3", "L4", "L5", "L6", "L7", "L8", "L9", "L10", "RF", "ALL"] },
+              "trade": { "enum": ["enabling", "piling", "concrete", "waterproofing", "facade", "masonry", "plaster", "plumbing", "hvac", "electrical", "fire", "lifts", "ceilings", "elv", "tiling", "joinery", "painting", "external", "commissioning"] },
+              "predecessors": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["activity", "type", "lag_days"],
+                  "additionalProperties": false,
+                  "properties": { "activity": { "$ref": "#/$defs/id" }, "type": { "enum": ["FS", "SS", "FF"] }, "lag_days": { "type": "integer", "minimum": 0, "maximum": 400 } }
+                }
+              },
               "wbs_code": {
                 "type": "string",
                 "pattern": "^[A-Z]{3}\\.\\d{2}$"
@@ -2229,6 +2358,10 @@
             },
             "required": [
               "id",
+              "name_ar",
+              "floor",
+              "trade",
+              "predecessors",
               "wbs_code",
               "work_package",
               "name",
@@ -2605,6 +2738,7 @@
               "provider_company": {
                 "$ref": "#/$defs/id"
               },
+              "title_ar": { "type": "string" },
               "activity": {
                 "$ref": "#/$defs/id"
               },
@@ -2758,6 +2892,8 @@
               "late_effect_text": {
                 "$ref": "#/$defs/text"
               },
+              "title_ar": { "type": "string" },
+              "late_effect_text_ar": { "type": "string" },
               "overdue_since_day": {
                 "$ref": "#/$defs/day_or_null"
               },
@@ -2774,6 +2910,8 @@
                       "minimum": 1,
                       "maximum": 10
                     },
+                    "label_ar": { "type": "string" },
+                    "swatch": { "type": "string" },
                     "label": {
                       "$ref": "#/$defs/text"
                     },
@@ -3411,6 +3549,16 @@
               "title": {
                 "$ref": "#/$defs/text"
               },
+              "title_ar": {
+                "$ref": "#/$defs/text"
+              },
+              "members": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/id"
+                },
+                "minItems": 1
+              },
               "messages": {
                 "type": "array",
                 "items": {
@@ -3427,15 +3575,37 @@
                     },
                     "body": {
                       "$ref": "#/$defs/text"
+                    },
+                    "at": {
+                      "$ref": "#/$defs/text"
+                    },
+                    "attachments": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/text"
+                      },
+                      "minItems": 1
+                    },
+                    "task": {
+                      "$ref": "#/$defs/id"
                     }
                   },
-                  "required": ["id", "author", "sent_day", "body"],
+                  "required": ["id", "author", "sent_day", "at", "body"],
                   "additionalProperties": false
                 },
                 "minItems": 1
               }
             },
-            "required": ["id", "kind", "scope", "record", "title", "messages"],
+            "required": [
+              "id",
+              "kind",
+              "scope",
+              "record",
+              "title",
+              "title_ar",
+              "members",
+              "messages"
+            ],
             "additionalProperties": false
           },
           "minItems": 1
@@ -3452,6 +3622,9 @@
                 "enum": ["channel"]
               },
               "name": {
+                "$ref": "#/$defs/text"
+              },
+              "name_ar": {
                 "$ref": "#/$defs/text"
               },
               "started_by": {
@@ -3494,9 +3667,22 @@
                     },
                     "body": {
                       "$ref": "#/$defs/text"
+                    },
+                    "at": {
+                      "$ref": "#/$defs/text"
+                    },
+                    "attachments": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/text"
+                      },
+                      "minItems": 1
+                    },
+                    "task": {
+                      "$ref": "#/$defs/id"
                     }
                   },
-                  "required": ["id", "author", "sent_day", "body"],
+                  "required": ["id", "author", "sent_day", "at", "body"],
                   "additionalProperties": false
                 },
                 "minItems": 1
@@ -3506,6 +3692,7 @@
               "id",
               "kind",
               "name",
+              "name_ar",
               "started_by",
               "membership_rule",
               "members",
@@ -3519,6 +3706,7 @@
       "required": ["reach_rule", "threads", "channels"],
       "additionalProperties": false
     },
+    "provisional_daily_reports": {"type": "object", "required": ["site_hours", "equipment", "reports"], "additionalProperties": false, "properties": {"site_hours": {"type": "object", "required": ["start", "end"], "additionalProperties": false, "properties": {"start": {"type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"}, "end": {"type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"}}}, "equipment": {"type": "array", "items": {"type": "object", "required": ["id", "kind", "name", "name_ar", "tag", "owner_company", "certificate_number", "inspected_day", "certificate_expiry_day", "state"], "additionalProperties": false, "properties": {"id": {"$ref": "#/$defs/id"}, "kind": {"enum": ["tower_crane", "passenger_hoist", "mobile_crane", "concrete_pump", "generator", "mewp", "forklift", "dewatering_pump"]}, "name": {"$ref": "#/$defs/text"}, "name_ar": {"$ref": "#/$defs/text"}, "tag": {"$ref": "#/$defs/text"}, "owner_company": {"$ref": "#/$defs/id"}, "certificate_number": {"type": "string", "pattern": "^999-EQC-\\d{4}$"}, "inspected_day": {"$ref": "#/$defs/day"}, "certificate_expiry_day": {"$ref": "#/$defs/day"}, "state": {"enum": ["in_service", "stood_down"]}}}}, "reports": {"type": "array", "items": {"type": "object", "required": ["id", "number", "day", "status", "prepared_by", "decided_by", "return_note", "return_note_ar", "sketch", "safety_note", "safety_note_ar", "manpower", "equipment", "work", "deliveries", "visitors", "delays"], "additionalProperties": false, "properties": {"id": {"$ref": "#/$defs/id"}, "number": {"type": "string", "pattern": "^DSR-LH-\\d{4}$"}, "day": {"$ref": "#/$defs/day"}, "status": {"enum": ["submitted", "returned", "approved"]}, "prepared_by": {"$ref": "#/$defs/id"}, "decided_by": {"type": ["string", "null"]}, "return_note": {"type": ["string", "null"]}, "return_note_ar": {"type": ["string", "null"]}, "sketch": {"enum": ["slab", "facade", "masonry", "services", "ceiling", "sandstorm"]}, "safety_note": {"$ref": "#/$defs/text"}, "safety_note_ar": {"$ref": "#/$defs/text"}, "manpower": {"type": "array", "items": {"type": "object", "required": ["company", "trade", "count"], "additionalProperties": false, "properties": {"company": {"$ref": "#/$defs/id"}, "trade": {"$ref": "#/$defs/text"}, "count": {"type": "integer", "minimum": 0, "maximum": 500}}}}, "equipment": {"type": "array", "items": {"type": "object", "required": ["equipment", "state", "hours"], "additionalProperties": false, "properties": {"equipment": {"$ref": "#/$defs/id"}, "state": {"enum": ["worked", "stood_down"]}, "hours": {"type": "number", "minimum": 0, "maximum": 24}}}}, "work": {"type": "array", "items": {"type": "object", "required": ["activity", "floor", "note", "note_ar"], "additionalProperties": false, "properties": {"activity": {"$ref": "#/$defs/id"}, "floor": {"enum": ["B1", "GF", "P1", "L1", "L2", "L3", "L4", "L5", "L6", "L7", "L8", "L9", "L10", "RF", "ALL"]}, "note": {"$ref": "#/$defs/text"}, "note_ar": {"$ref": "#/$defs/text"}}}}, "deliveries": {"type": "array", "items": {"type": "object", "required": ["delivery", "note", "note_ar"], "additionalProperties": false, "properties": {"delivery": {"type": ["string", "null"]}, "note": {"$ref": "#/$defs/text"}, "note_ar": {"$ref": "#/$defs/text"}}}}, "visitors": {"type": "array", "items": {"type": "object", "required": ["company", "role", "role_ar", "purpose", "purpose_ar"], "additionalProperties": false, "properties": {"company": {"$ref": "#/$defs/id"}, "role": {"$ref": "#/$defs/text"}, "role_ar": {"$ref": "#/$defs/text"}, "purpose": {"$ref": "#/$defs/text"}, "purpose_ar": {"$ref": "#/$defs/text"}}}}, "delays": {"type": "array", "items": {"type": "object", "required": ["cause", "hours", "blocker", "note", "note_ar"], "additionalProperties": false, "properties": {"cause": {"enum": ["weather", "material", "inspection", "design", "access"]}, "hours": {"type": ["number", "null"]}, "blocker": {"type": ["string", "null"]}, "note": {"$ref": "#/$defs/text"}, "note_ar": {"$ref": "#/$defs/text"}}}}}}}}},
     "provisional_site_weather": {
       "type": "object",
       "required": [
@@ -3824,6 +4012,19 @@
       "required": ["rows"],
       "additionalProperties": false
     },
+    "provisional_showcase_people": {
+      "type": "object",
+      "properties": {
+        "camps": { "type": "array" },
+        "trades": { "type": "array" },
+        "workers": { "type": "array" },
+        "staff": { "type": "array" },
+        "trainings": { "type": "array" },
+        "pro_requests": { "type": "array" }
+      },
+      "required": ["camps", "trades", "workers", "staff", "trainings", "pro_requests"],
+      "additionalProperties": false
+    },
     "provisional_emergency": {
       "type": "object",
       "properties": {
@@ -4092,6 +4293,19 @@
           "items": {
             "type": "object",
             "properties": {
+              "receipts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "company": { "$ref": "#/$defs/id" },
+                    "received_by": { "$ref": "#/$defs/id_or_null" },
+                    "received_day": { "$ref": "#/$defs/day_or_null" }
+                  },
+                  "required": ["company", "received_by", "received_day"],
+                  "additionalProperties": false
+                }
+              },
               "id": {
                 "$ref": "#/$defs/id"
               },
@@ -6241,6 +6455,7 @@
     "meeting": {
       "type": "object",
       "properties": {
+        "title_ar": { "$ref": "#/$defs/text" },
         "id": {
           "$ref": "#/$defs/id"
         },
