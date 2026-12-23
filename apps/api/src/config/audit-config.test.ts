@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { TEST_SCANNER } from '../../test/support/scanner-environment.js';
 import {
   registerSensitiveEnvironment,
   removeRegisteredValues,
@@ -18,14 +19,32 @@ const BASE = {
   APP_COMMIT: '0123abc',
   VALKEY_URL: 'rediss://:valkey-pass@valkey:6379',
 };
+/** What the virus scan reads and removes files with: production always scans. */
+const FILES = {
+  S3_REGION: 'me-central-1',
+  S3_BUCKET: 'files',
+  S3_ACCESS_KEY_ID: 'sweep-key',
+  S3_SECRET_ACCESS_KEY: 'sweep-storage-value',
+  S3_DOCUMENT_ACCESS_KEY_ID: 'document-key',
+  S3_DOCUMENT_SECRET_ACCESS_KEY: 'document-storage-value',
+};
 const WORKER = {
   ...BASE,
+  ...TEST_SCANNER,
+  ...FILES,
   DATABASE_URL: 'postgres://pm_app:app-pass@db:5432/pm?sslmode=verify-full',
   AUDIT_VERIFY_DATABASE_URL: AUDIT_URL,
   EVENTS_VERIFY_PUBLIC_KEYS: 'k1:cHVibGlj',
   ATTACHMENT_ORPHAN_SWEEP: 'off',
   WORKFLOW_TIMERS: 'off',
   MODULES_DISABLED: 'quality,document-control',
+};
+/** No scan and no document jobs, as only a demo may run: nothing needs the file bucket. */
+const WITHOUT_FILES = {
+  ...WORKER,
+  ...Object.fromEntries(Object.keys(FILES).map((name) => [name, undefined])),
+  DEPLOYMENT_PROFILE: 'demo',
+  ATTACHMENT_SCANNER: 'none',
 };
 const ANCHORS = {
   S3_REGION: 'me-central-1',
@@ -63,8 +82,11 @@ describe('the audit verification settings of the worker', () => {
     expect(load(WORKER).anchorStorage).toBeNull();
   });
 
-  it('reads the anchor bucket and its own identity, beside switched-off storage jobs', () => {
-    expect(load({ ...WORKER, ...ANCHORS }).anchorStorage).toMatchObject({
+  it.each([
+    ['beside the virus scan', WORKER],
+    ['beside switched-off storage jobs', WITHOUT_FILES],
+  ])('reads the anchor bucket and its own identity, %s', (_case, env) => {
+    expect(load({ ...env, ...ANCHORS }).anchorStorage).toMatchObject({
       bucket: 'anchors',
       region: 'me-central-1',
       accessKeyId: 'anchor-key',
@@ -79,15 +101,8 @@ describe('the audit verification settings of the worker', () => {
 
   it.each([
     ['AUDIT_ANCHOR_S3_BUCKET', { S3_BUCKET: 'anchors' }],
-    [
-      'AUDIT_ANCHOR_S3_ACCESS_KEY_ID',
-      {
-        ATTACHMENT_ORPHAN_SWEEP: 'dry-run',
-        S3_BUCKET: 'files',
-        S3_ACCESS_KEY_ID: 'anchor-key',
-        S3_SECRET_ACCESS_KEY: 'sweep-value',
-      },
-    ],
+    ['AUDIT_ANCHOR_S3_ACCESS_KEY_ID', { S3_ACCESS_KEY_ID: 'anchor-key' }],
+    ['AUDIT_ANCHOR_S3_ACCESS_KEY_ID', { S3_DOCUMENT_ACCESS_KEY_ID: 'anchor-key' }],
     [
       'AUDIT_ANCHOR_S3_SECRET_ACCESS_KEY',
       { AUDIT_ANCHOR_S3_SECRET_ACCESS_KEY: 'minio_anchor_dev_password' },

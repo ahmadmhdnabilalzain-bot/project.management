@@ -1,6 +1,7 @@
 import { SUBMITTAL_FILE_ROLES } from '@pm/contracts';
 import { type SQL, sql } from 'drizzle-orm';
 import {
+  date,
   type AnyPgColumn,
   check,
   foreignKey,
@@ -89,6 +90,11 @@ export const submittals = pgTable(
     kind: text('kind').notNull(),
     /** The person on the submitting side who answers comment actions. */
     handlerUserId: uuid('handler_user_id').notNull(),
+    /**
+     * The last withdrawal. A revision made before it reads as withdrawn, so a company that holds
+     * only an older one is told too; a later revision shows its own state to whoever is given it.
+     */
+    withdrawnAt: timestamp('withdrawn_at', { withTimezone: true }),
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
   },
   (table) => [
@@ -134,6 +140,10 @@ export const submittalRevisions = pgTable(
     workflowInstanceId: uuid('workflow_instance_id'),
     workflowCycle: integer('workflow_cycle'),
     submittedAt: timestamp('submitted_at', { withTimezone: true }),
+    /** A date in the UAE, fixed when the revision is sent (trigger: it never moves afterwards). */
+    reviewDueOn: date('review_due_on'),
+    /** Fixed by the decision that sent the revision back (trigger: it never changes). */
+    resubmissionDueOn: date('resubmission_due_on'),
     /** Everyone who created or edited this draft. Written by a trigger alone; none may review it. */
     contributorIds: uuid('contributor_ids')
       .array()
@@ -236,6 +246,8 @@ export const submittalReviewSteps = pgTable(
     stageIndex: integer('stage_index').notNull(),
     organisationId: uuid('organisation_id').notNull(),
     codeLetter: text('code_letter'),
+    /** Set by a trigger when the letter is filled: the transaction that may seal the step's markup. */
+    sealedAt: timestamp('sealed_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [

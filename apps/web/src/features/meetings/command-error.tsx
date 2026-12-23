@@ -16,13 +16,24 @@ export const isOvertaken = (error: unknown): boolean =>
   error instanceof ApiError && error.code === PROBLEM_CODES.staleVersion;
 
 /** Why a change was refused, in the reader's words. */
-export function CommandError({ error }: { readonly error: unknown }) {
+export function CommandError({
+  error,
+  overtaken,
+}: {
+  readonly error: unknown;
+  /** What to do when the meeting moved on, where there is no dialog to close. */
+  readonly overtaken?: string;
+}) {
   const { t } = useTranslation('meetings');
   const refused = isRefused(error);
   return (
     <ErrorState
       title={t(refused ? 'commandFailed' : 'unconfirmed')}
-      description={t(!refused ? 'unconfirmedBody' : isOvertaken(error) ? 'overtaken' : 'refused')}
+      description={
+        refused && isOvertaken(error)
+          ? (overtaken ?? t('overtaken'))
+          : t(refused ? 'refused' : 'unconfirmedBody')
+      }
       error={error}
       headingLevel={3}
     />

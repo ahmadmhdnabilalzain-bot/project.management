@@ -14,7 +14,7 @@ const client = clientBrand as {
 
 /**
  * The product name, written here and nowhere else (src/brand.test.ts fails on a stray copy).
- * The product is called "MubinFlow - Project Management", after the owner's other product,
+ * The product is called "MubinFlow - Projects", after the owner's other product,
  * MubinFlow, whose look it shares (docs/design/brand-and-theme.md). The Latin wordmark stays in
  * the Arabic interface too, as it does in MubinFlow: only the descriptor is translated. No
  * trademark symbols are used anywhere. The repository, the `@pm/*` packages and code identifiers
@@ -24,10 +24,10 @@ export const PRODUCT_FAMILY: string = client.family ?? 'MubinFlow';
 
 /** The words after the family name, in each language. */
 export const PRODUCT_DESCRIPTOR: Readonly<Record<Language, string>> = Object.freeze(
-  client.descriptor ?? { en: 'Project Management', ar: 'إدارة المشاريع' },
+  client.descriptor ?? { en: 'Projects', ar: 'المشاريع' },
 );
 
-/** "MubinFlow - Project Management" / "MubinFlow - إدارة المشاريع". */
+/** "MubinFlow - Projects" / "MubinFlow - المشاريع". */
 export const PRODUCT_NAME: Readonly<Record<Language, string>> = Object.freeze({
   en: `${PRODUCT_FAMILY} - ${PRODUCT_DESCRIPTOR.en}`,
   ar: `${PRODUCT_FAMILY} - ${PRODUCT_DESCRIPTOR.ar}`,

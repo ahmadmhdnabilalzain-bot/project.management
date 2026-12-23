@@ -291,6 +291,20 @@ export async function seedWorld(postgres: WorkflowPostgres): Promise<void> {
       [IDS.tenantA, IDS.projectA2, who.organisationId],
     );
   }
+  // Every actor is a person with a seat on both projects: a work item is opened only for one.
+  for (const who of Object.values(actor)) {
+    await adminPool.query(
+      `insert into users (id, tenant_id, display_name) values ($1, $2, 'Workflow actor')
+       on conflict (id) do nothing`,
+      [who.userId, IDS.tenantA],
+    );
+    await adminPool.query(
+      `insert into project_members (tenant_id, project_id, user_id, participant_id)
+       select tenant_id, project_id, $1, id from participants
+        where organisation_id = $2 and project_id in ($3, $4)`,
+      [who.userId, who.organisationId, IDS.projectA1, IDS.projectA2],
+    );
+  }
 }
 
 /**
