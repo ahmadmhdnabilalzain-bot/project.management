@@ -17,28 +17,41 @@ export function SideNav() {
     <nav
       aria-label={t('nav.label')}
       className={cx(
-        'flex flex-col border-e border-divider bg-canvas p-3 max-md:hidden md:shrink-0',
-        isCollapsed ? 'md:w-16' : 'md:w-60',
+        'border-e border-divider bg-surface max-md:hidden md:shrink-0 print:hidden',
+        isCollapsed ? 'md:w-16' : 'md:w-56',
       )}
     >
-      <div className="mb-2 flex justify-end">
-        <IconButton
-          label={t('nav.toggle')}
-          icon={
-            isCollapsed ? (
-              <ChevronIcon className="size-5 shrink-0 rtl:-scale-x-100" />
-            ) : (
-              <MenuIcon />
-            )
-          }
-          aria-expanded={!isCollapsed}
-          aria-controls={listId}
-          onClick={() => {
-            setIsCollapsed((collapsed) => !collapsed);
-          }}
-        />
+      {/* Stays in reach on a long page; its top clears the demo notice, which is pinned too. */}
+      <div className="sticky top-10 flex h-[calc(100dvh-6.5rem)] flex-col gap-2 overflow-y-auto p-3">
+        <div
+          className={cx(
+            'flex items-center border-b border-divider pb-2',
+            isCollapsed ? 'justify-center' : 'justify-between ps-3',
+          )}
+        >
+          {!isCollapsed && (
+            <span aria-hidden="true" className="text-sm font-medium text-text-muted">
+              {t('nav.open')}
+            </span>
+          )}
+          <IconButton
+            label={t('nav.toggle')}
+            icon={
+              isCollapsed ? (
+                <ChevronIcon className="size-5 shrink-0 rtl:-scale-x-100" />
+              ) : (
+                <MenuIcon />
+              )
+            }
+            aria-expanded={!isCollapsed}
+            aria-controls={listId}
+            onClick={() => {
+              setIsCollapsed((collapsed) => !collapsed);
+            }}
+          />
+        </div>
+        <NavList id={listId} isCollapsed={isCollapsed} />
       </div>
-      <NavList id={listId} isCollapsed={isCollapsed} />
     </nav>
   );
 }
