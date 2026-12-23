@@ -3763,6 +3763,19 @@
       "required": ["rows"],
       "additionalProperties": false
     },
+    "provisional_showcase_people": {
+      "type": "object",
+      "properties": {
+        "camps": { "type": "array" },
+        "trades": { "type": "array" },
+        "workers": { "type": "array" },
+        "staff": { "type": "array" },
+        "trainings": { "type": "array" },
+        "pro_requests": { "type": "array" }
+      },
+      "required": ["camps", "trades", "workers", "staff", "trainings", "pro_requests"],
+      "additionalProperties": false
+    },
     "provisional_emergency": {
       "type": "object",
       "properties": {
