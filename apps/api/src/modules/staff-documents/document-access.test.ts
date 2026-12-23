@@ -40,4 +40,13 @@ describe('the permission a document asks for', () => {
       documentAccess(holding('person_document:view', 'person_document:edit'), passport, 'edit'),
     ).toBe('allowed');
   });
+
+  it.each(['create', 'edit'] as const)(
+    'hides a health document from %s without view_health',
+    (action) => {
+      const may = holding('person_document:view', 'person_document:create', 'person_document:edit');
+
+      expect(documentAccess(may, medical, action)).toBe('hidden');
+    },
+  );
 });

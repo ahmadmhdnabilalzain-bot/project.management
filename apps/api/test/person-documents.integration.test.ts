@@ -46,6 +46,11 @@ const create = (change = {}, personId = ALI) => fixture.createDocument(A, person
 const change = (id: string, set: object) => fixture.changeDocument(A, id, set);
 const submit = (id: string) => fixture.submitDocument(A, id);
 const submitted = async (values = {}, personId = ALI) => {
+  // One current document for each person and type: the one a test left before goes first.
+  await fixture.postgres.adminPool.query(
+    `update person_document set state = 'archived' where person_id = $1 and state = 'submitted'`,
+    [personId],
+  );
   const id = await create(values, personId);
   await submit(id);
   return id;
@@ -103,7 +108,7 @@ describe('two companies', () => {
   });
 
   it('writes no person and no document for another holder', async () => {
-    const workerId = await fixture.addWorker(A, A);
+    const workerId = await fixture.bareWorker(A);
     const person = fixture.insertPerson(B, fixture.personValues(A, A, { workerId }));
     expect(await refusal(person)).toBe(PERMISSION_DENIED);
 
@@ -127,7 +132,7 @@ describe('a person record', () => {
   });
 
   it('takes its holder and employer from the worker', async () => {
-    const workerId = await fixture.addWorker(A, A);
+    const workerId = await fixture.bareWorker(A);
     const sub = await fixture.company(SUB);
 
     const work = fixture.insertPerson(A, fixture.personValues(A, sub, { workerId }));
@@ -152,7 +157,7 @@ describe('a person record', () => {
   });
 
   it('is one per person and holder', async () => {
-    const workerId = await fixture.addWorker(A, A);
+    const workerId = await fixture.bareWorker(A);
     await fixture.insertPerson(A, fixture.personValues(A, A, { workerId }));
     const again = fixture.insertPerson(A, fixture.personValues(A, A, { workerId }));
     expect(await refusal(again)).toBe('person_record_worker_unique');
@@ -164,7 +169,7 @@ describe('a person record', () => {
   });
 
   it('starts active', async () => {
-    const workerId = await fixture.addWorker(A, A);
+    const workerId = await fixture.bareWorker(A);
     const work = fixture.insertPerson(
       A,
       fixture.personValues(
@@ -281,7 +286,7 @@ describe('the number', () => {
   });
 
   it('is needed to submit, when the type requires it', async () => {
-    const id = await create({ numberEnc: null, numberMask: null });
+    const id = await create({ numberEnc: null, numberMask: null }, await fixture.person(A));
 
     expect(await refusal(submit(id))).toBe('person_document_number_required');
   });
@@ -378,7 +383,7 @@ describe('the life cycle of a document', () => {
   });
 
   it('records when it was submitted by the database clock', async () => {
-    const id = await create();
+    const id = await create({}, await fixture.person(A));
     await change(id, {
       state: 'submitted',
       submittedBy: USER_ID,
@@ -389,7 +394,7 @@ describe('the life cycle of a document', () => {
   });
 
   it('needs an expiry date to be submitted, when the type has one', async () => {
-    const id = await create({ expiryDate: null });
+    const id = await create({ expiryDate: null }, await fixture.person(A));
 
     expect(await refusal(submit(id))).toBe('person_document_expiry_required');
   });

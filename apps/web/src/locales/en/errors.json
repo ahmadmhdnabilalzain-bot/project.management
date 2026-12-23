@@ -131,6 +131,7 @@
     "DOCUMENT_TYPE_LOCKED": "This document type cannot be changed this way: it is part of the standard list, or a requirement still uses it.",
     "DOCUMENT_STATE_INVALID": "This document can no longer be changed that way.",
     "DOCUMENT_ALREADY_SUPERSEDED": "This document is not the current one, or its renewal is already open.",
+    "DOCUMENT_ALREADY_CURRENT": "This person already has a current document of this type. Renew that one.",
     "DOCUMENT_DATES_INVALID": "Check the issue and expiry dates of this document.",
     "DOCUMENT_NUMBER_REQUIRED": "Enter the document number before you submit it.",
     "PERSON_OFFBOARDED": "This person has left the company.",

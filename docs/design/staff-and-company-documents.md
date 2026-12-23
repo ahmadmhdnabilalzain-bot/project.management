@@ -206,7 +206,7 @@ Mandatory positions per party type for the chart's gap display: `party_type`, `s
 
 Unique `(tenant_id, owner_org_id, user_id)` and `(tenant_id, owner_org_id, worker_id)` where not null. A person record for a `user` is created when the user's membership is activated and the organisation has the compliance feature on (default on). A person record for a `worker` is created with the worker. The record holds no name: the name comes from `user` or `worker`.
 
-As built (M11-2a): `number_blind_idx`, `ref` and `scan_document_id` are not there yet. There is no key for a blind index, so duplicate numbers are not checked (RULINGS §29).
+As built (M11-2a): `number_blind_idx`, `ref` and `scan_document_id` are not there yet. There is no key for a blind index, so duplicate numbers are not checked (RULINGS §29). The database makes the record with every new worker; `staff_role_id`, `emirate_profile` and `residency_regime` are null until the holder enters them, and such a person is not assessed. A person has one current (`submitted`) document of a type, except in the `competency` and `training` domains, which may have several.
 
 #### `person_document`
 
