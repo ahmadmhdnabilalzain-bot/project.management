@@ -216,6 +216,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: pipx run "zizmor==${ZIZMOR_VERSION}" --strict-collection .github/workflows/ .github/actions/
+      # Here because `main` requires this job: a change that opens the demo must not merge.
+      - name: Check the demo's private link
+        if: ${{ !cancelled() }}
+        env:
+          # Same pinned image as infra/render/auth-edge/Dockerfile (tag + manifest-list digest).
+          CADDY_IMAGE: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+        run: python3 scripts/ci/check_demo_gate.py
 
   # Helm chart for client production (ADR-0012). Not a required check yet: the
   # owner adds it to the ruleset once it is stable. Runs on pushes to main and
@@ -526,9 +533,6 @@ jobs:
             -e PORT=10000 -e KEYCLOAK_UPSTREAM=keycloak.invalid:8080 \
             -v "${PWD}/infra/edge/Caddyfile.auth:/etc/caddy/Caddyfile:ro" \
             "${CADDY_IMAGE}" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
-      - name: Check the demo's private link
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: python3 scripts/ci/check_demo_gate.py
       - name: Check the image-scan exceptions
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: python3 scripts/ci/check_trivyignore.py

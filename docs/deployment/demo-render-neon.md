@@ -666,6 +666,9 @@ the admin console, or recreate the `keycloak` database.
   Dashboard shell was not tried here).
 - A demo whose realm was imported before the web app moved to server-side sign-in still
   has the public browser client. Recreate its `keycloak` database (above).
+- One account serves every visitor, so the realm file switches off every change a person could make
+  to their own account. A realm imported without that keeps the old setting: recreate its
+  `keycloak` database.
 - A realm imported before step-up names no authentication levels, so a step-up there is
   always refused. Recreating the `keycloak` database fixes it; to keep the realm, sign in with
   `kcadm.sh` as below and run:

@@ -16,6 +16,23 @@ ROOT = Path(__file__).resolve().parents[2]
 THEME = "mubinflow-demo"
 THEME_DIR = ROOT / "infra/render/demo/theme" / THEME / "login"
 REALM = ROOT / "infra/docker/keycloak/demo/pm-demo-realm.json"
+# What the identity provider would otherwise let people change about their own account.
+ACCOUNT_ACTIONS = (
+    "CONFIGURE_RECOVERY_AUTHN_CODES",
+    "CONFIGURE_TOTP",
+    "TERMS_AND_CONDITIONS",
+    "UPDATE_EMAIL",
+    "UPDATE_PASSWORD",
+    "UPDATE_PROFILE",
+    "VERIFY_EMAIL",
+    "VERIFY_PROFILE",
+    "delete_account",
+    "delete_credential",
+    "idp_link",
+    "update_user_locale",
+    "webauthn-register",
+    "webauthn-register-passwordless",
+)
 # Where the demo is allowed to be spoken of.
 DEMO_PLACES = (
     "infra/render/",
@@ -111,6 +128,18 @@ class PasswordsTest(unittest.TestCase):
             self.assertRegex(keycloak, rf"key: {variable}\n\s+generateValue: true", variable)
         for edge in ("pm-demo-web", "pm-demo-auth"):
             self.assertRegex(service(edge), r"key: DEMO_ACCESS_KEY\n\s+sync: false", edge)
+
+    def test_the_people_cannot_change_their_own_account(self) -> None:
+        """One account serves every visitor, so it stays as the realm file made it."""
+        actions = json.loads(REALM.read_text()).get("requiredActions", [])
+        self.assertEqual(sorted(a["alias"] for a in actions), sorted(ACCOUNT_ACTIONS))
+        self.assertEqual([a["alias"] for a in actions if a["enabled"] or a["defaultAction"]], [])
+
+    def test_a_required_check_tries_the_doors_of_the_private_link(self) -> None:
+        ci = read(".github/workflows/ci.yml")
+        [job] = re.findall(r"\n  workflow-lint:\n(.*?)(?=\n  [\w-]+:\n|\n  #)", ci, re.DOTALL)
+        self.assertIn("run: python3 scripts/ci/check_demo_gate.py", job)
+        self.assertNotIn("continue-on-error", job)
 
     def test_wrong_passwords_still_lock_an_account(self) -> None:
         self.assertIs(json.loads(REALM.read_text())["bruteForceProtected"], True)
