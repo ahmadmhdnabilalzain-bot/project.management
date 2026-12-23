@@ -160,6 +160,7 @@ export {
   tenders,
 } from './tendering/tenders.js';
 export {
+  inspectionAttemptFiles,
   inspectionAttempts,
   inspectionChecklistItems,
   inspectionRequests,

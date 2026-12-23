@@ -114,7 +114,7 @@ export class ParentRecordAccessPolicy extends AttachmentAccessPolicy {
     // Spec 01 3.3.1: adding a file also needs a write or decision action on the parent record.
     return (
       !(needsParentWrite && requiresParentWriteAction(permission)) ||
-      allowed(registration.parentWritePermission)
+      [registration.parentWritePermission].flat().some(allowed)
     );
   }
 }

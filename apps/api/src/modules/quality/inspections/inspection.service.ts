@@ -25,6 +25,7 @@ import {
   notEditable,
   referenceInvalid,
 } from './inspection.errors.js';
+import type { InspectionFiles } from './inspection.files.js';
 import type { Caller, InspectionReads } from './inspection.read.js';
 import type { InspectionRepository, StoredRequest } from './inspection.repository.js';
 
@@ -36,6 +37,7 @@ export interface InspectionDependencies {
   readonly repository: InspectionRepository;
   readonly reads: InspectionReads;
   readonly numbering: QualityNumbering;
+  readonly files: Pick<InspectionFiles, 'open'>;
   readonly checklists: InspectionChecklists;
   readonly moneyGuard: Pick<MoneyGuard, 'checkAll'>;
   readonly audit: Pick<AuditWriter, 'record'>;
@@ -115,6 +117,7 @@ export class InspectionService {
       },
       template.map((item, position) => ({ ...owner, ...item, attemptId, position })),
     );
+    await this.deps.files.open(tx, principal, { ...owner, id: attemptId });
     await this.record(tx, caller, id, 'wir.created', { ref });
     return id;
   }
@@ -231,6 +234,7 @@ export class InspectionService {
         mandatory,
       })),
     );
+    await this.deps.files.open(tx, change.caller.principal, { ...owner, id: attemptId });
     await this.touch(tx, change.caller, request.id, {
       status: 'draft',
       currentAttemptNo: attemptNo,

@@ -44,12 +44,21 @@ function decisionOf(attempt: AttemptRow, agreed: Date | undefined): InspectionDe
   if (result !== null && inspectedAt !== null) {
     const outcome = result as InspectionDetail['decisions'][number]['outcome'];
     const comment = attempt.resultComment;
-    return [{ attemptNo, outcome, comment, at: inspectedAt.toISOString(), agreedFor }];
+    return [
+      {
+        attemptId: attempt.id,
+        attemptNo,
+        outcome,
+        comment,
+        at: inspectedAt.toISOString(),
+        agreedFor,
+      },
+    ];
   }
   if (returnedAt !== null) {
     const comment = attempt.returnedReason;
     const at = returnedAt.toISOString();
-    return [{ attemptNo, outcome: 'returned', comment, at, agreedFor }];
+    return [{ attemptId: attempt.id, attemptNo, outcome: 'returned', comment, at, agreedFor }];
   }
   return [];
 }
@@ -153,6 +162,7 @@ export class InspectionReads {
       ...summaryOf(shown, scheduled.get(request.id) ?? null),
       noItpReason: readsDetail ? (sent ? sent.sentNoItpReason : request.noItpReason) : null,
       notes: readsAttempt ? attempt.notes : null,
+      attemptId: attempt.id,
       lang: (sent ?? attempt).lang as InspectionDetail['lang'],
       result: attempt.result as InspectionDetail['result'],
       decisions: attempts.flatMap((one) => decisionOf(one, agreed.get(one.id))),
