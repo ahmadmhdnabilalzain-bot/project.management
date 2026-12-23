@@ -6,7 +6,8 @@ const TIMEOUT_MS = 10_000;
 /**
  * Resolves once PostgreSQL shows a session of this database waiting on a lock: the proof that
  * `pending` is blocked, not merely slow. Fails, saying what `pending` answered, if it finishes
- * first. `pool` must see other sessions' wait events (the admin pool).
+ * first. `pool` must see other sessions' wait events (the admin pool) and have a connection to
+ * spare: it cannot watch while it waits for one.
  */
 export async function waitForLockWait(
   pool: pg.Pool,
