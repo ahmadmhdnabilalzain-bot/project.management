@@ -550,6 +550,63 @@ half an hour after the first.
 - The next bundle is #393. Two new workers: documents of people and companies (M11-2a), and the
   rest of the planned progress (M04-3a).
 
+**09:00 to 09:14, the leader** (status messages to the owner, no answer needed)
+
+- The owner was told: what #377 brought, that the first demo story is not clickable yet and which
+  pieces it still needs.
+- Four reviews came back, none with a way for one company to see the data of another: submittals
+  after an answer approved (#383); workflow rules (#391), meeting notices (#392) and the signing
+  follow-ups (#388) sent back for small corrections.
+- Two gaps found. The server writes notices but the web shows none: a new worker builds the bell and
+  My Work. The Helm chart has no program that draws PDFs, so a real server would make no review
+  sheet and no stamped drawing: next task of the worker on the stamped file.
+- Outdated test runs at GitHub were cancelled so that #393 goes first.
+
+**09:21 to 09:33, the owner and the leader** (the target and the demo host)
+
+- Owner: "where did you reach so far?" Answered with the state of the audit, the first demo story and
+  the running work.
+- Owner: "6-8 weeks? my plan is tomorrow" (L-073). The leader corrected the estimate: work happened on
+  about four of the sixteen days, so the rest of Release 1 needs about two weeks of non-stop work.
+  Tomorrow is the first demo story, not the whole release. Asked what tomorrow is for; the
+  answer: "just for the sake of me showing a demo for a client" (L-075).
+- Owner: "you created a project on supabase?" No: checked in the account and in the log of the session.
+- Owner: a free project on Supabase and a new one on Render, then "leave supabase later. is render
+  enough?" (L-074). The Render project exists and is empty. The Supabase request was declined in the
+  account and nothing was created.
+- Promised: the exact monthly cost before anything is bought.
+
+**09:33 to 09:40, the owner and the leader** (what the demo must show)
+
+- Owner: "just for the sake of me showing a demo for a client" (L-075) and "visuals have to be
+  really professional though. i dont want a cheap interface" (L-076).
+- The leader opened the screens of `main` and looked. Clean: the register and the review page.
+  Not good enough: the project page and the home page are nearly empty, and the example drawing is
+  five boxes with room names.
+- Owner, six messages: detailed AutoCAD and Revit drawings, CAD to PDF, printing on site, marks and
+  notes on a drawing and on a submittal, and no extra tool for engineers (L-077). Then: the AI
+  assistant uses the regulations, and its hints must be "accurate 100%" (L-078).
+- Given out: demo visuals, example drawings, markup API, markup tools, CAD and printing, regulation
+  knowledge base.
+- Correction owed to the owner: the first story passed on the machine of the worker. Its automated
+  run on GitHub still fails at the first sign-in, because the test looks for the wrong menu entry.
+- Promised: no model is right every time, so a rule is shown only with its source, and what is not
+  in the reference is said to be missing. A paid licence, for DWG for example, is asked first.
+
+**09:42 to 10:15, the leader** (a table of what will and will not be ready for the showing, no answer needed)
+
+- The owner was told: the look, one detailed drawing and the first story come first; marks and notes
+  are aimed for without a promise; CAD to PDF, printing and the assistant are not for tomorrow. Paid
+  converter options come with their prices first.
+- The leader looked at the new pictures: the twelve example drawings hold up when enlarged, the
+  marking tools work on them, and the page with the answer of the consultant is clean.
+- #400 now holds six approved branches with four migrations. The joined code was tested: the settings
+  of the audit login and of the scanner had never met before.
+- Two workers of the first story had not read their correction lists, because they slept while they
+  waited for the checks of GitHub. Both were interrupted and got the lists again at 10:11.
+- Still owed to the owner: the exact price of the online demo, the converter options, and word when
+  the story works from start to finish.
+
 ## Arabic wording that needs a native reader
 
 - "Superseded": the drafts say ملغاة and "ملغى بإصدار أحدث"; the proposal is مُستبدلة.

@@ -180,6 +180,18 @@ describe('a new revision after a closed approval', () => {
        values ($1, $2, $3, $4, 'main_contractor', 'active')`,
       [foreignAuthor.participantId, IDS.tenantB, IDS.projectB1, foreignAuthor.organisationId],
     );
+    // Its own reviewer: a work item is opened only for a person seated in that project.
+    const foreignReviewer = { ...foreignAuthor, userId: randomUUID() };
+    await postgres.adminPool.query(
+      `insert into users (id, tenant_id, display_name) values ($1, $2, 'Other reviewer')`,
+      [foreignReviewer.userId, IDS.tenantB],
+    );
+    await postgres.adminPool.query(
+      `insert into project_members (tenant_id, project_id, user_id, participant_id)
+       values ($1, $2, $3, $4)`,
+      [IDS.tenantB, IDS.projectB1, foreignReviewer.userId, foreignAuthor.participantId],
+    );
+    harness.candidates.set('review', [foreignReviewer]);
     const foreign = await harness.database.withScope(
       scopeFor(foreignAuthor, IDS.projectB1, IDS.tenantB),
       (tx) =>
@@ -190,6 +202,7 @@ describe('a new revision after a closed approval', () => {
           factsPublic: {},
         }),
     );
+    harness.candidates.delete('review');
     expect(await codeOf(start(foreignId, foreign.state.id))).toBe('REFERENCE_INVALID');
   });
 
