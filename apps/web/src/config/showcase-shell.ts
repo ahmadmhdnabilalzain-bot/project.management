@@ -6,7 +6,8 @@ import type { NavEntry } from '../shell/nav-registry';
 /** The submittal whose review page is open: its number, when it has one, and its title. */
 export interface SubmittalPanelProps {
   readonly reference: string | null;
-  readonly title: string;
+  readonly titleEn: string | null;
+  readonly titleAr: string | null;
 }
 
 /** One figure an area offers to the project's front page. */

@@ -61,7 +61,7 @@
     "deviates": "{{number}} deviate",
     "missing": "{{number}} missing",
     "judge": "{{number}} to judge",
-    "allMet": "All measurable clauses met"
+    "allMet": "All met"
   },
   "maker": {
     "title": "Maker against the vendor list",

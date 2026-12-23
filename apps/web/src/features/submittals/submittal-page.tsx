@@ -137,7 +137,11 @@ function Submittal({
           <DecisionArea projectId={projectId} submittal={submittal} />
           <DecisionComments steps={submittal.reviewSteps} />
           <SignatureCard projectId={projectId} submittal={submittal} />
-          <ShowcaseSubmittalPanel reference={submittal.ref} title={title} />
+          <ShowcaseSubmittalPanel
+            reference={submittal.ref}
+            titleEn={submittal.titleEn}
+            titleAr={submittal.titleAr}
+          />
           <FilesCard
             key={submittal.revisionId}
             projectId={projectId}

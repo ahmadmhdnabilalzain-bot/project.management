@@ -2159,6 +2159,25 @@ submittals:
     title_ar: 'المولد الاحتياطي'
     discipline: 'MEP'
     sheet: null
+  - id: 'sub-108'
+    number: 'SUB-LH-MEP-009'
+    kind: 'MAS'
+    title: 'Apartment and corridor luminaires'
+    status: 'review_b'
+    review_code: 'B'
+    contractor_company: 'mep-palmcool'
+    subcontractor_company: null
+    reviewer_company: 'mepc-cobalt-grove'
+    submitted_day: -30
+    required_on_site_day: 50
+    revision: 0
+    comment_actions: []
+    resubmission_blocked: false
+    register_only: true
+    title_ar: 'وحدات إنارة الشقق والممرات'
+    discipline: 'MEP'
+    sheet: null
+    answered_day: -17
   - id: 'sub-109'
     number: 'SUB-LH-MEP-013'
     kind: 'MAS'
