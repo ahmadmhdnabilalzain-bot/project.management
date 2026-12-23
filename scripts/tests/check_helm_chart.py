@@ -733,6 +733,25 @@ class Renderer(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
 
 
+class AssignedUsers(unittest.TestCase):
+    """OpenShift assigns the user: `null` takes a fixed one away, which `{}` does not."""
+
+    def users(self, values: dict, suffix: str) -> set[str]:
+        (found,) = [
+            o
+            for o in objects(render(values).stdout)
+            if o["kind"] == "Deployment" and o["metadata"]["name"].endswith(suffix)
+        ]
+        context = found["spec"]["template"]["spec"]["securityContext"]
+        return {"runAsUser", "runAsGroup", "fsGroup"} & set(context)
+
+    def test_null_leaves_the_user_to_the_platform(self) -> None:
+        for value, suffix in (("renderer", "-renderer"), ("virusScanner", "-virus-scanner")):
+            with self.subTest(value):
+                self.assertEqual(self.users({value: {"podSecurityContext": None}}, suffix), set())
+                self.assertIn("runAsUser", self.users({value: {"podSecurityContext": {}}}, suffix))
+
+
 class WorkerDocumentStorage(unittest.TestCase):
     """The document jobs: a storage identity that reads stored files and writes copies."""
 

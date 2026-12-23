@@ -511,7 +511,7 @@ virusScanner:
   updaterResources:
     requests: {cpu: 10m, memory: 64Mi}
     limits: {cpu: 500m, memory: 256Mi}
-  # -- The image's `clamav` user. Set {} on OpenShift, which assigns a user itself.
+  # -- The image's `clamav` user. Set null on OpenShift, which assigns a user itself ({} keeps it).
   podSecurityContext: {runAsUser: 100, runAsGroup: 101, fsGroup: 101}
   # -- Room for the files being scanned: two of the largest at once.
   tmpSizeLimit: 5Gi
@@ -526,8 +526,8 @@ virusScanner:
   tolerations: []
   affinity: {}
 
-# The render instance (ADR-0017): it makes the review sheet and the stamp. Every installation with
-# document control runs it: without it the production worker does not start. 160 MiB at rest and
+# The render instance (ADR-0017): it makes the review sheet and the stamp. The chart always runs
+# it; the production worker does not start without it while document control is on. 160 MiB at rest and
 # 644 MiB with three documents at the page limit at once; see docs/runbooks/renderer.md.
 renderer:
   # -- The official image, unmodified, pinned by digest (the same as infra/renderer/compose.yaml).
@@ -540,7 +540,7 @@ renderer:
   resources:
     requests: {cpu: 100m, memory: 384Mi}
     limits: {cpu: "1", memory: 1536Mi}
-  # -- The image's `gotenberg` user. Set {} on OpenShift, which assigns a user itself.
+  # -- The image's `gotenberg` user. Set null on OpenShift, which assigns a user itself ({} keeps it).
   podSecurityContext: {runAsUser: 1001, runAsGroup: 1001}
   # -- Room for the files of the renders in hand.
   tmpSizeLimit: 1Gi

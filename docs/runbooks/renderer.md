@@ -11,7 +11,8 @@ login to anything, is reached by the worker alone and reaches nothing.
 Create the Secret named in `renderer.credentialsSecretRef` with your own tooling, with the keys
 `RENDERER_USERNAME` and `RENDERER_PASSWORD`: at least 6 random characters that only the worker and
 the renderer hold. The production worker does not start without the renderer's settings while the
-`document-control` module is on. On OpenShift set `renderer.podSecurityContext: {}`.
+`document-control` module is on; the chart runs it and asks for its Secret whatever modules are on.
+On OpenShift set `renderer.podSecurityContext: null` (`{}` changes nothing: Helm merges maps).
 
 To change the password, update the Secret and restart both Deployments. Renders that fail in
 between are retried.

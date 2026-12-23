@@ -237,6 +237,12 @@ describe('the renderer of the document jobs in production', () => {
     expect(() => loadWorkerConfig(without, { withRelay: false })).toThrow(/RENDERER_URL/);
   });
 
+  it('is not required outside the production profile', () => {
+    const demo = { ...without, DEPLOYMENT_PROFILE: 'demo' };
+
+    expect(loadWorkerConfig(demo, { withRelay: false }).renderer).toBeNull();
+  });
+
   it('is not required when document control is off', () => {
     const off = { ...without, MODULES_DISABLED: 'quality,document-control' };
 
