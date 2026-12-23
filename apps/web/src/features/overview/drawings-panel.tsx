@@ -6,7 +6,7 @@ import { useFormatters } from '../../i18n/use-formatters';
 import { Panel, PANEL_LINK } from './panel';
 
 export const DRAWINGS_PATH = '/projects/$projectId/document-control';
-const SHOWN = 5;
+const SHOWN = 4;
 
 /** The drawings that changed last, with the revision in force. */
 export function DrawingsPanel({
@@ -40,7 +40,7 @@ export function DrawingsPanel({
               <Link
                 to={`${DRAWINGS_PATH}/drawings/$drawingId`}
                 params={{ projectId, drawingId: drawing.id }}
-                className="flex min-h-14 items-center gap-3 px-4 py-2 transition-colors duration-(--dur-fast) hover:bg-surface-2 md:px-5"
+                className="flex min-h-13 items-center gap-3 px-4 py-1 transition-colors duration-(--dur-fast) hover:bg-surface-2 md:px-5"
               >
                 <SheetIcon className="size-5 shrink-0 text-text-muted" />
                 <span className="flex min-w-0 flex-1 flex-col">
