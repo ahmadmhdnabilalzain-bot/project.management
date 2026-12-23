@@ -11,6 +11,18 @@ export const area = defineArea({
   title: { en: 'Money', ar: 'المالية' },
   pages: [
     {
+      slug: 'budget',
+      title: { en: 'Budget and payment plan', ar: 'الميزانية وخطة الدفعات' },
+      isFor: (viewer) => viewer.partyType === 'developer',
+      load: () => import('./budget-page').then((m) => m.BudgetPage),
+    },
+    {
+      slug: 'contracts',
+      title: { en: 'Contracts', ar: 'العقود' },
+      isFor: (viewer) => isProjectParty(viewer.side),
+      load: () => import('./contracts-page').then((m) => m.ContractsPage),
+    },
+    {
       slug: 'claims',
       title: { en: 'Payment claims', ar: 'مطالبات الدفع' },
       isFor: (viewer) => isProjectParty(viewer.side),
@@ -23,10 +35,28 @@ export const area = defineArea({
       load: () => import('./variations-page').then((m) => m.VariationsPage),
     },
     {
-      slug: 'budget',
-      title: { en: 'Budget and cash flow', ar: 'الميزانية والتدفق النقدي' },
+      slug: 'bonds',
+      title: { en: 'Bonds and insurance', ar: 'الضمانات والتأمين' },
+      isFor: (viewer) => viewer.side === 'contractor' || viewer.partyType === 'developer',
+      load: () => import('./bonds-page').then((m) => m.BondsPage),
+    },
+    {
+      slug: 'fines',
+      title: { en: 'Fines', ar: 'الغرامات' },
+      isFor: (viewer) => isProjectParty(viewer.side),
+      load: () => import('./fines-page').then((m) => m.FinesPage),
+    },
+    {
+      slug: 'quantities',
+      title: { en: 'Quantities', ar: 'الكميات' },
+      isFor: (viewer) => isProjectParty(viewer.side),
+      load: () => import('./quantities-page').then((m) => m.QuantitiesPage),
+    },
+    {
+      slug: 'costs',
+      title: { en: 'Cost and cash flow', ar: 'التكلفة والتدفق النقدي' },
       isFor: (viewer) => viewer.side === 'contractor',
-      load: () => import('./budget-page').then((m) => m.BudgetPage),
+      load: () => import('./costs-page').then((m) => m.CostsPage),
     },
     {
       slug: 'subcontracts',
@@ -39,12 +69,6 @@ export const area = defineArea({
       title: { en: 'Purchase orders and invoices', ar: 'أوامر الشراء والفواتير' },
       isFor: (viewer) => viewer.side === 'contractor',
       load: () => import('./orders-page').then((m) => m.OrdersPage),
-    },
-    {
-      slug: 'bonds',
-      title: { en: 'Bonds and insurance', ar: 'الضمانات والتأمين' },
-      isFor: (viewer) => viewer.side === 'contractor' || viewer.partyType === 'developer',
-      load: () => import('./bonds-page').then((m) => m.BondsPage),
     },
   ],
   links: (viewer) => import('./links').then((m) => m.moneyLinks(viewer)),

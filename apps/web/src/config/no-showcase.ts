@@ -2,4 +2,4 @@
 import type { ShowcaseShell } from './showcase-shell';
 
 export const showcaseRouteEntries: ShowcaseShell['showcaseRouteEntries'] = [];
-export const ShowcaseMenu: ShowcaseShell['ShowcaseMenu'] = () => null;
+export const useShowcaseEntries: ShowcaseShell['useShowcaseEntries'] = () => [];

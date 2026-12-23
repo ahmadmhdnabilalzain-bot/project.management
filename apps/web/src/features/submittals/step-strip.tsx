@@ -30,24 +30,27 @@ function Step({ step }: { readonly step: ReviewStep }) {
   return (
     <li
       aria-current={step.state === 'current' ? 'step' : undefined}
-      className={`min-w-36 flex-1 px-3 py-2 text-sm max-sm:border-s-4 sm:border-t-4 ${TONE[step.state]}`}
+      className={`flex min-w-36 flex-1 flex-wrap content-start gap-x-2 px-3 py-2 text-sm max-sm:border-s-4 sm:border-t-4 ${TONE[step.state]}`}
     >
+      {/* Two lines a step: who, then how far. The strip stays low, so the drawing starts high. */}
       <p>{step.name}</p>
       {step.organisation && <p>{step.organisation}</p>}
-      {/* The state is said in words: colour alone does not tell it. */}
-      <p>{t(`steps.${step.state}`)}</p>
-      {step.code && (
-        <p>
-          {t('steps.code')} <bdi>{step.code}</bdi>
-        </p>
-      )}
-      {step.date && <p>{step.date}</p>}
-      {step.due && (
-        <p className={step.isOverdue ? 'text-critical' : undefined}>
-          {t('steps.due', { date: step.due })}
-          {step.isOverdue && ` · ${t('steps.overdue')}`}
-        </p>
-      )}
+      <p className="flex basis-full flex-wrap gap-x-2 text-text-muted">
+        {/* The state is said in words: colour alone does not tell it. */}
+        <span>{t(`steps.${step.state}`)}</span>
+        {step.code && (
+          <span>
+            {t('steps.code')} <bdi>{step.code}</bdi>
+          </span>
+        )}
+        {step.date && <span>{step.date}</span>}
+        {step.due && (
+          <span className={step.isOverdue ? 'text-critical' : undefined}>
+            {t('steps.due', { date: step.due })}
+            {step.isOverdue && ` · ${t('steps.overdue')}`}
+          </span>
+        )}
+      </p>
     </li>
   );
 }

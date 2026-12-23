@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { viewerFor } from '../viewer';
-import { claimViews, ownMoney, seesSecurity, variationViews } from './access';
+import {
+  claimViews,
+  contractViews,
+  developerMoney,
+  fineViews,
+  ownMoney,
+  quantityRows,
+  seesSecurity,
+  variationViews,
+} from './access';
 import { contractOf, contracts, readMoney } from './data';
 import { moneyLinks } from './links';
 
@@ -138,5 +147,73 @@ describe.each(CONTRACTORS)('what $id sees', ({ id }) => {
     expect(
       data.securities.filter((s) => seesSecurity(viewer, s)).every((s) => s.contractor === id),
     ).toBe(true);
+  });
+});
+
+describe('the_developers_money', () => {
+  const developer = viewerFor('developer', undefined);
+  if (!developer) throw new Error('no viewer');
+  const { budget, plan } = developerMoney(developer, data);
+  const committed = sum(budget, (line) => line.committed);
+
+  it('commits_each_contract_at_its_sum_and_stays_within_the_budget', () => {
+    for (const line of budget) {
+      if (line.contract) expect(line.committed).toBe(contractOf(line.contract)?.amount_aed);
+      expect(line.committed).toBeLessThanOrEqual(line.budget);
+    }
+  });
+
+  it('plans_to_pay_exactly_what_is_committed_month_by_month', () => {
+    expect(sum(plan, (month) => month.planned_aed)).toBe(committed);
+    let running = 0;
+    for (const month of plan) {
+      running += month.planned_aed;
+      expect(month.cumulative_aed).toBe(running);
+    }
+  });
+
+  it('has_nothing_made_from_a_claim_in_its_plan_or_budget (RULINGS 14)', () => {
+    const numbers = new Set([
+      ...plan.flatMap((m) => [m.planned_aed, m.cumulative_aed]),
+      ...budget.flatMap((l) => [l.budget, l.committed]),
+    ]);
+    const claimed = data.claims.flatMap((c) => [c.gross_aed, c.net_aed, c.previous_aed]);
+    expect(claimed.filter((amount) => numbers.has(amount))).toEqual([]);
+  });
+
+  it('sees_its_four_contracts_with_their_sums_and_every_fine_with_its_amount', () => {
+    expect(contractViews(developer, data).map((c) => c.value)).toEqual([
+      84_000_000, 36_000_000, 4_300_000, 1_150_000,
+    ]);
+    expect(fineViews(developer, data).every((f) => f.amount !== undefined)).toBe(true);
+  });
+});
+
+describe.each(['pmc', 'cost_consultant', 'lead_consultant', 'supervision_consultant'])(
+  'the_project_money_and_a_%s',
+  (partyType) => {
+    const viewer = viewerFor(partyType, undefined);
+    if (!viewer) throw new Error('no viewer');
+
+    it('is_not_shown: no budget, no plan, no contract sum, no fine amount', () => {
+      expect(developerMoney(viewer, data)).toEqual({ budget: [], plan: [] });
+      const contracts = contractViews(viewer, data);
+      expect(contracts.length).toBeGreaterThan(0);
+      expect(contracts.filter((c) => c.value !== undefined)).toEqual([]);
+      expect(fineViews(viewer, data)).toHaveLength(data.fines.length);
+      expect(fineViews(viewer, data).filter((f) => f.amount !== undefined)).toEqual([]);
+      expect(quantityRows(viewer, data)).toHaveLength(data.quantities.length);
+    });
+  },
+);
+
+describe.each(CONTRACTORS)('the_lists_of $id', ({ id, contract }) => {
+  const viewer = { side: 'contractor', partyType: 'main_contractor', companyId: id } as const;
+
+  it('hold_its_own_contract_fines_and_quantities_only', () => {
+    expect(developerMoney(viewer, data)).toEqual({ budget: [], plan: [] });
+    expect(contractViews(viewer, data).map((c) => c.id)).toEqual([contract]);
+    expect(fineViews(viewer, data).every((f) => f.responsible === id)).toBe(true);
+    expect(quantityRows(viewer, data).every((row) => row.contractor === id)).toBe(true);
   });
 });

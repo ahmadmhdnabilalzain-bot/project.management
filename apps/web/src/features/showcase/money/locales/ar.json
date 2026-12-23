@@ -16,8 +16,16 @@
   "daysLate": "أيام التأخير",
   "late": "متأخرة",
   "onTime": "في الموعد",
-  "stages": { "submitted": "بانتظار الاعتماد", "certified": "بانتظار السداد", "paid": "مسددة" },
-  "holders": { "consultant": "الاستشاري", "client": "العميل", "none": "لا أحد" },
+  "stages": {
+    "submitted": "بانتظار الاعتماد",
+    "certified": "بانتظار السداد",
+    "paid": "مسددة"
+  },
+  "holders": {
+    "consultant": "الاستشاري",
+    "client": "العميل",
+    "none": "لا أحد"
+  },
   "awaitingCertification": "بانتظار الاعتماد",
   "awaitingPayment": "بانتظار السداد",
   "overdue": "متأخرة الآن",
@@ -60,8 +68,8 @@
   "approvedValue": "أوامر التغيير المعتمدة، درهم",
   "pendingValue": "بانتظار القرار، درهم",
   "notYet": "لم يحدد بعد",
-  "budget": "الميزانية والتدفق النقدي",
-  "budgetHint": "عقدكم حسب حزم الأعمال، مقارنة بالملتزم به والمعتمد.",
+  "budget": "الميزانية وخطة الدفعات",
+  "budgetHint": "ميزانية المشروع مقارنة بما التزمتم به في العقود.",
   "lines": "بنود التكلفة",
   "package": "حزمة الأعمال",
   "item": "البند",
@@ -107,7 +115,11 @@
   "invoice": "الفاتورة",
   "received": "تاريخ الاستلام",
   "amount": "المبلغ",
-  "invoiceStatus": { "paid": "مسددة", "due": "مستحقة", "overdue": "متأخرة" },
+  "invoiceStatus": {
+    "paid": "مسددة",
+    "due": "مستحقة",
+    "overdue": "متأخرة"
+  },
   "bonds": "الضمانات والتأمين",
   "bondsHint": "خطابات الضمان ووثائق التأمين وتاريخ انتهاء كل منها.",
   "kind": "النوع",
@@ -119,9 +131,73 @@
     "workmen": "تأمين إصابات العمال"
   },
   "heldFor": "لصالح",
-  "heldForValues": { "developer": "المطور", "subcontractor": "لصالحنا من مقاول باطن" },
+  "heldForValues": {
+    "developer": "المطور",
+    "subcontractor": "لصالحنا من مقاول باطن"
+  },
   "provider": "الجهة المصدرة",
   "from": "من",
   "expires": "ينتهي في",
-  "expiry": { "expired": "منتهٍ", "soon": "ينتهي خلال 60 يومًا", "valid": "ساري" }
+  "expiry": {
+    "expired": "منتهٍ",
+    "soon": "ينتهي خلال 60 يومًا",
+    "valid": "ساري"
+  },
+  "costs": "التكلفة والتدفق النقدي",
+  "costsHint": "عقدكم حسب حزم الأعمال، مقارنة بالملتزم به والمعتمد.",
+  "noVariationPrices": "الالتزامات هي قيم العقود. أسعار أوامر التغيير ليست ضمن هذه الصفحة.",
+  "heading": "بند الميزانية",
+  "projectBudget": "ميزانية المشروع، درهم",
+  "uncommitted": "غير الملتزم به، درهم",
+  "contingency": "الاحتياطي، درهم",
+  "waitingForYou": "بانتظاركم",
+  "claimsToPay": "مطالبات معتمدة وغير مسددة",
+  "lateBy": "متأخرة {{number}} يومًا",
+  "paymentPlan": "خطة دفعاتكم",
+  "planCaption": "الدفعات المخططة، تراكميًا، بملايين الدراهم",
+  "contracts": "العقود",
+  "contractsHint": "عقود المشروع التي تخصكم وتواريخها.",
+  "contractsNoValues": "لا تظهر قيم العقود إلا للأطراف التي تدفع أو تقبض بموجبها.",
+  "company": "الشركة",
+  "contractKind": "النوع",
+  "kindsOfContract": {
+    "main_contract": "عقد أعمال",
+    "consultant_agreement": "اتفاقية استشارية"
+  },
+  "start": "البدء",
+  "end": "الإنجاز",
+  "retentionRate": "المحتجز",
+  "percent": "{{number}}٪",
+  "defects": "فترة الإصلاح",
+  "months": "{{number}} شهرًا",
+  "fines": "الغرامات",
+  "finesHint": "غرامات الجهات الحكومية: السبب والمسؤول والموعد.",
+  "finesNoAmounts": "لا تظهر مبالغ الغرامات للاستشاريين.",
+  "authority": "الجهة",
+  "cause": "السبب",
+  "responsible": "المسؤول",
+  "issued": "تاريخ الإصدار",
+  "fineStatus": {
+    "to_pay": "مستحقة",
+    "paid": "مسددة",
+    "appealed": "قيد الاعتراض"
+  },
+  "openFines": "مستحقة",
+  "appealedFines": "قيد الاعتراض",
+  "lateFines": "متأخرة",
+  "finesAmount": "مجموع الغرامات، درهم",
+  "quantities": "الكميات",
+  "quantitiesHint": "كميات جداول العقد وما أُنجز منها. الأسعار ليست ضمن هذه الصفحة.",
+  "unit": "الوحدة",
+  "units": {
+    "number": "عدد",
+    "m": "م",
+    "m2": "م²",
+    "m3": "م³",
+    "t": "طن"
+  },
+  "inContract": "في العقد",
+  "done": "المنجز",
+  "progress": "نسبة الإنجاز",
+  "awaitingYou": "بانتظار قراركم"
 }

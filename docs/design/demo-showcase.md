@@ -66,5 +66,8 @@ Copy `features/showcase/_example/`; it is a whole area.
 6. Tests: the rules of rule 3 for your area, and an axe test of each page (see
    `showcase.test.tsx`).
 
+Each area is one group of the side menu, and each of its pages one entry; the
+showcase registers them itself.
+
 Area order in the menu: people 20, authority 30, quality and safety 40,
 materials 50, site 60, communication 70, money 80.
