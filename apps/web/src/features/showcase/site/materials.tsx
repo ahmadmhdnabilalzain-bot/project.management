@@ -44,7 +44,7 @@ export function Materials({ site, report }: { readonly site: Site; readonly repo
               loading="lazy"
               className="aspect-4/3 w-full rounded-control border border-card-line object-cover"
             />
-            <p className="truncate text-xs text-text-muted">{work}</p>
+            <p className="text-xs text-text-muted">{work}</p>
           </li>
         ))}
       </ul>
