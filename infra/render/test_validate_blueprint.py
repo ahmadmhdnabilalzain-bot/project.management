@@ -99,6 +99,17 @@ class ValidateBlueprintTest(unittest.TestCase):
             any(p.startswith("schema:") for p in validator.validate(broken, SCHEMA))
         )
 
+    def test_a_start_command_with_a_quote_is_refused(self):
+        for field in ("dockerCommand", "preDeployCommand"):
+            for command in ("sh -c 'exec a b'", 'run "$X"', "run `date`"):
+                wanted = blueprint()
+                wanted["services"][0][field] = command
+                problems = validator.validate(wanted, SCHEMA)
+                self.assertTrue(
+                    any(f"{field}: holds a quote" in problem for problem in problems),
+                    (field, command, problems),
+                )
+
     def test_services_inside_a_project_are_checked_too(self):
         hidden = blueprint({"key": "API_TOKEN", "value": "typed-in"})
         nested = {"projects": [{"name": "p", "environments": [{"name": "demo", "services": hidden["services"]}]}]}
