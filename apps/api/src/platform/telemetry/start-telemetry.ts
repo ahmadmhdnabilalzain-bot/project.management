@@ -9,6 +9,7 @@ import { buildInstrumentations } from './instrumentations.js';
 import { createMetrics, type Metrics } from './metrics/meter-provider.js';
 import { buildResource, type TelemetryHost } from './resource.js';
 import { buildSampler } from './sampler.js';
+import { stopProvider } from './stop-provider.js';
 
 export interface TelemetryHandle {
   /** Flushes and stops the SDK. Safe to call more than once. */
@@ -46,9 +47,6 @@ export function createTraceExporter(
     },
   );
 }
-
-/** Bound on the final flush so a stuck backend cannot hold the process open (ADR-0018 O3). */
-const SHUTDOWN_TIMEOUT_MS = 5_000;
 
 /**
  * Starts the OpenTelemetry SDK for this process (ADR-0018 slice 2).
@@ -96,10 +94,8 @@ export function startTelemetry(
     shutdown: () => {
       unregister();
       stopped ??= Promise.all([
-        provider.forceFlush({ timeoutMillis: SHUTDOWN_TIMEOUT_MS }).then(() => provider.shutdown()),
-        meters.provider
-          .forceFlush({ timeoutMillis: SHUTDOWN_TIMEOUT_MS })
-          .then(() => meters.provider.shutdown()),
+        stopProvider('trace', provider, meters),
+        stopProvider('metric', meters.provider, meters),
       ]).then(() => undefined);
       return stopped;
     },
