@@ -1,3 +1,4 @@
+import { mayBeAskedAgain } from '../../../../platform/documents/jobs/render-again.js';
 /**
  * What each company sees of a review round, with no database. Who may read a submittal is row
  * security's question; this one is what that reader is told about each step (design 02 §3.3):
@@ -147,6 +148,11 @@ export interface ReviewSheetRecord {
   readonly organisationId: string;
   readonly organisationName: string;
   readonly jobStatus: 'queued' | 'running' | 'succeeded' | 'failed';
+  readonly jobId: string;
+  /** The company the job acts as. */
+  readonly requestedOrgId: string;
+  readonly requests: number;
+  readonly requestedAt: Date;
   readonly file: { readonly attachmentId: string; readonly filename: string } | null;
 }
 
@@ -158,17 +164,35 @@ const DOCUMENT_STATE = {
 } as const;
 
 /** A sheet says what the step's result says, so the same companies are told of it. */
+export function visibleSheets(
+  sheets: readonly ReviewSheetRecord[],
+  orgId: string,
+): readonly ReviewSheetRecord[] {
+  const ofRound = (revisionId: string) => sheets.filter((sheet) => sheet.revisionId === revisionId);
+  return sheets.filter((sheet) =>
+    mayReadResult(sheet, orgId, hasEnded(sheet.revisionState, ofRound(sheet.revisionId))),
+  );
+}
+
 export function reviewSheetsFor(
   sheets: readonly ReviewSheetRecord[],
   orgId: string,
+  now: Date = new Date(),
 ): SubmittalReviewSheet[] {
-  const ofRound = (revisionId: string) => sheets.filter((sheet) => sheet.revisionId === revisionId);
-  return sheets
-    .filter((sheet) =>
-      mayReadResult(sheet, orgId, hasEnded(sheet.revisionState, ofRound(sheet.revisionId))),
-    )
-    .map(({ revisionState: _state, stepKey: _key, outcome: _outcome, jobStatus, ...sheet }) => ({
-      ...sheet,
-      state: DOCUMENT_STATE[jobStatus],
-    }));
+  return visibleSheets(sheets, orgId).map((sheet) => {
+    const state = DOCUMENT_STATE[sheet.jobStatus];
+    const isLate =
+      state === 'preparing' &&
+      mayBeAskedAgain({ status: sheet.jobStatus, requestedAt: sheet.requestedAt }, now);
+    return {
+      revisionId: sheet.revisionId,
+      revisionNo: sheet.revisionNo,
+      stepId: sheet.stepId,
+      organisationId: sheet.organisationId,
+      organisationName: sheet.organisationName,
+      file: sheet.file,
+      state,
+      ...(isLate ? { isLate: true as const } : {}),
+    };
+  });
 }

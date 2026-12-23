@@ -237,6 +237,8 @@ export const submittalReviewSheetSchema = z.object({
   organisationId: z.uuid(),
   organisationName: z.string(),
   state: z.enum(SUBMITTAL_DOCUMENT_STATES),
+  /** Still being prepared after longer than it should take: it may be asked for again. */
+  isLate: z.literal(true).optional(),
   /** Set when `state` is `ready`. */
   file: z.object({ attachmentId: z.uuid(), filename: z.string() }).nullable(),
 });
@@ -447,3 +449,27 @@ export const startSubmittalRevisionRoute = command(
   'Start the next revision.',
   { status: 201, description: 'A new draft revision.' },
 );
+
+export const submittalDocumentsAskedSchema = z.object({
+  /** How many documents of the step were failed or late, and are asked for again. */
+  asked: z.number().int(),
+});
+export type SubmittalDocumentsAsked = z.infer<typeof submittalDocumentsAskedSchema>;
+
+export const askForSubmittalDocumentsAgainRoute = defineRoute({
+  operationId: 'askForSubmittalDocumentsAgain',
+  method: 'post',
+  path: `${ITEM}/steps/{stepId}/documents/ask-again`,
+  summary:
+    'Ask again for the documents of a decision that failed or are late, for whoever may read the ' +
+    'result. Needs `Idempotency-Key`.',
+  tags,
+  responses: {
+    202: { description: 'Asked for again', schema: submittalDocumentsAskedSchema },
+    400: problem('The request or a header is not valid'),
+    403: forbidden,
+    404: hidden,
+    409: problem('The same key is in progress'),
+    422: problem('The documents were asked for too often'),
+  },
+});

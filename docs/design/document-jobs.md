@@ -153,5 +153,11 @@ adds the download to the submittal routes, with the end-to-end test of the demo 
   data in the worker, and what it refuses ends the job as failed with its reason. A content error
   keeps its field and code points on the job, never the text.
 - **Record numbers.** Up to 160 characters, never cut. A number over 40 wraps, in the footer too.
+- **Ask again.** A document that failed, or is still being prepared five minutes after it was asked
+  for (`isLate`), may be asked for again by whoever may read it:
+  `POST .../submittals/{submittalId}/steps/{stepId}/documents/ask-again`. Only the company the job
+  acts as may write the job, so the route records the asking and emits an event, and the consumer
+  `documents.render-again` puts the job back as that company. Five times at most, audited. If that
+  company was suspended or removed, the job stays as it is.
 - **Not built.** The renderer in Helm (J5) and the sweeper for stuck jobs. Without the renderer's
   settings the worker starts, and the jobs stay queued.
