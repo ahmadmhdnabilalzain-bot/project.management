@@ -68,6 +68,8 @@ const WITH_SCOPE_CALLERS = [
   'modules/document-control/submittals/submittal-draft.service.ts',
   // A notification reader's submittals, in the scope the seat factory built for that reader.
   'modules/document-control/submittals/submittal.describe.ts',
+  // The work packages a submittal may name: tenant and project of the route, own organisation.
+  'modules/document-control/submittals/work-package-choices.ts',
   // Files on a revision: tenant and project of the record scope, and the principal's organisation.
   'modules/document-control/submittals/submittal-attachments.ts',
   // After a refused submit: asks again for queued copies, in the request's own scope.
@@ -85,6 +87,7 @@ const WITH_SCOPE_CALLERS = [
   'modules/platform/responsibility/demo-seed.ts',
   // The matrix: tenant and project of the route and the organisation of the principal.
   'modules/platform/responsibility/responsibility.controller.ts',
+  // Tenders: binds the scope the session built for the route's project, unchanged.
   'modules/tendering/tendering.controller.ts',
   'modules/platform/workflow/timer-sweeper.ts',
   // Progress: tenant and project of the route, no party binding (its tables are project scoped).
@@ -122,6 +125,8 @@ const WITH_SCOPE_CALLERS = [
   // Issues published drawings to a company that became active: one scope per originating company,
   // read from the drawings of the project the signed event names, and only while it is active.
   'modules/document-control/register/issue-on-activation.consumer.ts',
+  // The demo submittals: the demo project and the company of each seeded person, both from the
+  // provisioning caller, nothing from a request.
   'modules/document-control/submittals/demo-seed.ts',
   // An operator restarting one stuck copy: the scope of the company that asked for it, read from
   // the outbox. Once that is purged the operator, who holds both database logins, names project and
@@ -161,6 +166,8 @@ const PARTY_BINDING_FILES = [
   // and edits directly, on create through the idempotency transaction.
   'modules/document-control/submittals/submittal-draft.service.ts',
   'modules/document-control/submittals/submittal.commands.ts',
+  // Reads with the organisation of the authenticated principal.
+  'modules/document-control/submittals/work-package-choices.ts',
   // Passes on the company the attachment service took from the principal.
   'modules/document-control/submittals/submittal-attachments.ts',
   // The matrix binds the tenant and project of the route and the organisation of the principal.
@@ -212,6 +219,7 @@ const PARTY_BINDING_FILES = [
   'modules/document-control/register/drawing.resource.ts',
   // The demo drawings: the holder of each sheet, derived from the participant rows.
   'modules/document-control/register/demo-seed.ts',
+  // The demo submittals: the company of each seeded person, from the provisioning caller.
   'modules/document-control/submittals/demo-seed.ts',
   // A job on rows protected by grants acts as the company its signed event names.
   'platform/events/consumers/outside-effect.ts',

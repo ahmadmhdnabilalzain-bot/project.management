@@ -12,7 +12,7 @@
 --   (libpq reads the connection from the PG* variables and this script reads the five
 --   passwords from the environment, so no secret is ever a command-line argument.)
 --
--- Eleven roles, the same model as local dev (the scripts in infra/docker/postgres/init/),
+-- Fourteen roles, the same model as local dev (the scripts in infra/docker/postgres/init/),
 -- ADR-0005, ADR-0011 and ADR-0013. The names are the ones the migrations and the production
 -- configuration guard already know (`pm_migrator`, `pm_app`, `pm_relay`, `pm_timer`,
 -- `pm_attachment_sweeper`, `pm_workflow_definer`, `pm_grant_definer`, `pm_identity`, `pm_installation_definer`,

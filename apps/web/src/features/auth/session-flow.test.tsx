@@ -227,7 +227,7 @@ describe('the public pages', () => {
 
   it.each([
     ['en', 'IDENTITY_NOT_LINKED', 'Your account is not invited to this system.'],
-    ['ar', 'IDENTITY_NOT_LINKED', 'حسابك غير مدعو إلى هذا النظام.'],
+    ['ar', 'IDENTITY_NOT_LINKED', 'حسابكم غير مدعو إلى هذا النظام.'],
   ] as const)('login_failed_explains_the_code_in_%s', async (language, code, words) => {
     await renderApp({ path: `/login-failed?code=${code}`, language, user: null });
 

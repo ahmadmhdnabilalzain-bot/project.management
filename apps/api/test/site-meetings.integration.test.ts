@@ -289,7 +289,7 @@ describe('my meetings', () => {
         .concat(['titleAr', 'titleEn', 'venueText'])
         .sort(),
     );
-    expect((await get(`${P}/meetings/${meeting.id}`)).statusCode).not.toBe(200);
+    expect((await get(`${P}/meetings/${meeting.id}`)).statusCode).toBe(404);
   });
 
   it('shows_nothing_to_a_colleague_who_is_not_named_or_to_the_same_person_elsewhere', async () => {

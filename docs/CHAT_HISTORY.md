@@ -522,6 +522,17 @@ half an hour after the first.
 - Back to a worker: the corrections of tests and settings (#372). Twelve of the repaired tests fail.
 - The official pages and attendance brands are read (#381). The owner has nothing to paste.
 
+**08:17 to 08:30, the leader** (work, no message from the owner)
+
+- Approved: the submittal screens (#325), the follow-ups of the lists (#384) and the repaired tests
+  (#372). They joined the bundle (#377), whose checks had to start again: one file was missing from
+  the list of reviewed files. The leader found that with a full run of the tests on this machine.
+- Back to their workers: the stored review sheet (#375), where a long company name would have stopped
+  a decision; the set-up of an installation (#379), one wrong step in a runbook; submittals after the
+  answer (#383); the regulation data (#380), which said "not needed" where it had to ask.
+- Given out: the last two fixes of the audit (integrity rules of the workflow tables, notices of
+  meetings) and the import of work packages and locations.
+
 ## Arabic wording that needs a native reader
 
 - "Superseded": the drafts say ملغاة and "ملغى بإصدار أحدث"; the proposal is مُستبدلة.
