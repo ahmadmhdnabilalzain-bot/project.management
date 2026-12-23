@@ -629,6 +629,21 @@ def add_meeting(people: dict[str, Person], row: tuple) -> None:
         raise DataError(f"series {code}: {status} {json.dumps(answer)[:500]}")
 
 
+# A load of records fills every bell with dozens of notices of one minute: the newest stay unread.
+LEFT_UNREAD = 6
+
+
+def tidy_bell(person: Person) -> None:
+    """Marks all but the newest updates as read, as the person does with "mark all as read"."""
+    newest = person.get(f"/api/v1/me/notifications?limit={LEFT_UNREAD + 1}")["data"]
+    if len(newest) <= LEFT_UNREAD:
+        return
+    company = person.get("/api/auth/session")["user"]["organisationId"]
+    person.call("POST", "/api/v1/me/notifications/read-all", {
+        "upToSeq": newest[LEFT_UNREAD]["seq"], "organisationId": company,
+    })  # fmt: skip
+
+
 def load(people: dict[str, Person], drawings: list[dict], submittals: list[dict]) -> list[str]:
     """Loads what is not there, one line for each record. Returns what failed."""
     failed: list[str] = []
@@ -666,6 +681,11 @@ def load(people: dict[str, Person], drawings: list[dict], submittals: list[dict]
 
     for row in MEETINGS:
         step(f"meetings   {row[2]}", lambda: add_meeting(people, row))
+    for who, person in people.items():
+        try:
+            tidy_bell(person)
+        except (DataError, urllib.error.URLError, TimeoutError, ConnectionError, KeyError) as error:
+            failed.append(f"updates of the {who}: {error}")
     return failed
 
 

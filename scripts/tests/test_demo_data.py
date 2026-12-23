@@ -132,6 +132,27 @@ class DemoDataTest(unittest.TestCase):
         for drawing in data.read_plan()[0]:
             self.assertTrue(drawing["title"].startswith(f"{drawing['number']} "))
 
+    def test_the_newest_updates_stay_unread_and_the_older_ones_are_read(self) -> None:
+        class Bell:
+            def __init__(self, count: int) -> None:
+                self.seqs = list(range(count, 0, -1))
+                self.posted: list[tuple] = []
+
+            def get(self, path: str):
+                if path.endswith("/session"):
+                    return {"user": {"organisationId": "company"}}
+                return {"data": [{"seq": seq} for seq in self.seqs[: data.LEFT_UNREAD + 1]]}
+
+            def call(self, method: str, path: str, body: dict) -> None:
+                self.posted.append((method, path, body))
+
+        full, quiet = Bell(40), Bell(data.LEFT_UNREAD)
+        data.tidy_bell(full)
+        data.tidy_bell(quiet)
+        self.assertEqual(quiet.posted, [])
+        body = {"upToSeq": 40 - data.LEFT_UNREAD, "organisationId": "company"}
+        self.assertEqual(full.posted, [("POST", "/api/v1/me/notifications/read-all", body)])
+
     def test_the_text_document_it_makes_is_a_pdf_with_a_true_index(self) -> None:
         made = data.simple_pdf(["A (test) line", "سطر"])
         self.assertTrue(made.startswith(b"%PDF-"))
