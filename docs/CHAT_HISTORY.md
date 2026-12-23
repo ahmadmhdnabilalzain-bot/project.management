@@ -301,6 +301,20 @@ This page and the detailed handover are the answer.
   pictures before they go to main. Placing the stamp on the drawing and signing the decision come
   after that.
 
+**00:50 to 01:15, the leader** (the owner sleeps and has not written)
+
+- On main: a published drawing can be given to a company that joins the project later. The company
+  gets no notice yet, and there is no screen.
+- One pull request now holds seven features. It passed every check with six of them; the seventh,
+  asking again for a failed drawing copy, was added after that.
+- It waits for the approval-deadline job. Its review found no deadline that fires twice or for the
+  wrong company, but two faults: after a backup is restored, an old deadline could still accept a
+  review, and the deadlines of a switched-off feature were given up for good. Both are being
+  corrected.
+- Attendance is corrected and with a second reviewer.
+- The leader told the owner that the handover of 00:50 was on GitHub. It was not: joining it had
+  failed. It arrives with this update.
+
 ## Arabic wording that needs a native reader
 
 - "Superseded": the drafts say ملغاة and "ملغى بإصدار أحدث"; the proposal is مُستبدلة.
