@@ -14,7 +14,7 @@ import { useFormatters } from '../../i18n/use-formatters';
 import { RECORD_PATH } from './register-queue';
 import { SubmittalStateBadge, useHolder, useSubmittalTitle } from './submittal-text';
 import { DaysLeft } from './review-due';
-import { reviewDaysLeft, waitingOf } from './timing';
+import { resubmissionDaysLeft, reviewDaysLeft, waitingOf } from './timing';
 
 interface ResultsProps {
   readonly projectId: string;
@@ -39,6 +39,15 @@ export function RegisterTable({ projectId, rows, isLoading, empty, footer }: Res
         <span className="flex flex-wrap items-center gap-x-2 whitespace-nowrap">
           {format.date(new Date(row.reviewDueOn))}
           <DaysLeft days={left} />
+        </span>
+      );
+    }
+    const again = resubmissionDaysLeft(row, now);
+    if (again !== undefined && row.resubmissionDueOn !== null) {
+      return (
+        <span className="flex flex-wrap items-center gap-x-2 whitespace-nowrap">
+          {format.date(new Date(row.resubmissionDueOn))}
+          <DaysLeft days={again} />
         </span>
       );
     }

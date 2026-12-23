@@ -142,6 +142,8 @@ export const submittalRevisions = pgTable(
     submittedAt: timestamp('submitted_at', { withTimezone: true }),
     /** A date in the UAE, fixed when the revision is sent (trigger: it never moves afterwards). */
     reviewDueOn: date('review_due_on'),
+    /** Fixed by the decision that sent the revision back (trigger: it never changes). */
+    resubmissionDueOn: date('resubmission_due_on'),
     /** Everyone who created or edited this draft. Written by a trigger alone; none may review it. */
     contributorIds: uuid('contributor_ids')
       .array()

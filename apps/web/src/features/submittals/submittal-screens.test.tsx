@@ -269,6 +269,7 @@ describe('one submittal', () => {
     expect(sent(decideWorkflowStepRoute)[1]?.body).toEqual({
       outcome: 'revise_and_resubmit',
       comment: 'Grout colour is missing.',
+      resubmissionDueOn: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) as string,
     });
     // The same operation asked again keeps its key.
     expect(sent(decideWorkflowStepRoute)[1]?.idempotencyKey).toBe(

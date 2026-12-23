@@ -303,6 +303,7 @@ export class SubmittalRepository {
           contributorIds: latest.contributorIds,
           updatedAt: latest.updatedAt,
           reviewDueOn: latest.reviewDueOn,
+          resubmissionDueOn: latest.resubmissionDueOn,
         },
         locationPath: locationNodes.path,
         ownerOrgName: organisations.legalNameEn,
@@ -409,6 +410,7 @@ export class SubmittalRepository {
         state: submittalRevisions.state,
         submittedAt: submittalRevisions.submittedAt,
         reviewDueOn: submittalRevisions.reviewDueOn,
+        resubmissionDueOn: submittalRevisions.resubmissionDueOn,
       })
       .from(submittalRevisions)
       .where(

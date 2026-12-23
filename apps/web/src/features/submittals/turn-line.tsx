@@ -5,7 +5,7 @@ import { useFormatters } from '../../i18n/use-formatters';
 import { useSignedInUser } from '../auth/session-context';
 import { useNameList } from './submittal-text';
 import { DaysLeft } from './review-due';
-import { reviewDaysLeft, waitingOf } from './timing';
+import { resubmissionDaysLeft, reviewDaysLeft, waitingOf } from './timing';
 
 /** Whose turn it is, since when, and whether it is late: the first thing a reader asks. */
 export function TurnLine({ submittal }: { readonly submittal: SubmittalResponse }) {
@@ -16,6 +16,19 @@ export function TurnLine({ submittal }: { readonly submittal: SubmittalResponse 
   const now = new Date();
   const ours = waitingOf(submittal, now, user.organisationId ?? 'none');
   const waiting = ours ?? waitingOf(submittal, now);
+  const again = resubmissionDaysLeft(submittal, now);
+  if (again !== undefined && submittal.resubmissionDueOn !== null) {
+    return (
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-card border border-attention-line bg-surface px-4 py-3">
+        <p className="font-medium">
+          {t('submittals.review.sendAgainBy', {
+            date: format.date(new Date(submittal.resubmissionDueOn)),
+          })}
+        </p>
+        <DaysLeft days={again} />
+      </div>
+    );
+  }
   if (!waiting) return null;
   const left = reviewDaysLeft(submittal, now);
   const date = (iso: string) => format.date(new Date(iso));

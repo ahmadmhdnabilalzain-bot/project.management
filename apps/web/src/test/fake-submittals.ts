@@ -33,7 +33,7 @@ type DetailStep = SubmittalDetail['reviewSteps'][number];
 export function reviewStep(changes: Partial<DetailStep> = {}): DetailStep {
   return {
     stepId: id('0e001'),
-    stepKey: 'consultant',
+    stepKey: 'consultantReview',
     stageIndex: 1,
     status: 'open',
     organisationId: id('0000b'),
@@ -76,6 +76,7 @@ export function submittal(changes: Partial<SubmittalDetail> = {}): SubmittalDeta
     ownerOrganisationName: 'Gulf Build',
     handlerUserId: null,
     reviewDueOn: null,
+    resubmissionDueOn: null,
     reviewSteps: [reviewStep()],
     actions: [],
     rowVersion: 4,
@@ -91,6 +92,7 @@ export function submittal(changes: Partial<SubmittalDetail> = {}): SubmittalDeta
         outcomeCode: null,
         submittedAt: '2026-12-12T06:00:00.000Z',
         reviewDueOn: null,
+        resubmissionDueOn: null,
       },
     ],
     ...changes,
@@ -131,6 +133,7 @@ export function challenge(
     },
     outcome: 'approved',
     comment: null,
+    resubmissionDueOn: null,
     files: [
       {
         documentVersionId: id('0a001'),

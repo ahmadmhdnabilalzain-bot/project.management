@@ -55,6 +55,17 @@ export function reviewDaysLeft(
   return Math.round((Date.parse(reviewDueOn) - Date.parse(uaeDate.format(now))) / DAY_MS);
 }
 
+/** Days until what was sent back has to come again, negative once it is late. */
+export function resubmissionDaysLeft(
+  submittal: Pick<SubmittalResponse, 'state' | 'resubmissionDueOn'>,
+  now: Date,
+): number | undefined {
+  const { state, resubmissionDueOn } = submittal;
+  if (resubmissionDueOn === null || (state !== 'returned' && state !== 'rejected'))
+    return undefined;
+  return Math.round((Date.parse(resubmissionDueOn) - Date.parse(uaeDate.format(now))) / DAY_MS);
+}
+
 /** Longest waiting first; what has no open step goes last. */
 export function oldestFirst<T extends Pick<SubmittalResponse, 'reviewSteps'>>(
   rows: readonly T[],
