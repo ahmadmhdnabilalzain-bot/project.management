@@ -42,6 +42,16 @@ export async function boundSetting(tx: TenantTransaction, name: string): Promise
   return value;
 }
 
+/** The clock of the due query, so that a worker whose own clock is wrong decides nothing by it. */
+export async function databaseTime(tx: TenantTransaction): Promise<Date> {
+  const result = await tx.execute<{ now: string }>(sql`select now() as now`);
+  const now = result.rows[0]?.now;
+  if (now === undefined) {
+    throw new Error('The database did not tell the time.');
+  }
+  return new Date(now);
+}
+
 export interface TimerRow {
   readonly instanceId: string;
   readonly status: string;

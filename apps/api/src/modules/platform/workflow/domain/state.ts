@@ -123,6 +123,9 @@ export interface WorkflowState {
 }
 
 /** What a transition tells the outside world. The service turns these into events, audit entries, hooks and work items. */
+/** Why a deemed outcome was not granted and a person has to decide. */
+export type DeemedWithheldReason = 'access_lost' | 'restored' | 'late';
+
 export type WorkflowEffect =
   | { readonly type: 'step_opened'; readonly stepId: string }
   | { readonly type: 'step_unassignable'; readonly stepId: string }
@@ -131,7 +134,11 @@ export type WorkflowEffect =
   | { readonly type: 'step_decided'; readonly stepId: string; readonly decisionId: string }
   | { readonly type: 'reminder_due'; readonly stepId: string }
   | { readonly type: 'sla_breached'; readonly stepId: string; readonly level: number }
-  | { readonly type: 'deemed_withheld'; readonly stepId: string }
+  | {
+      readonly type: 'deemed_withheld';
+      readonly stepId: string;
+      readonly reason: DeemedWithheldReason;
+    }
   | { readonly type: 'returned'; readonly outcome: 'revise_and_resubmit' | 'rejected' }
   | { readonly type: 'closed' };
 

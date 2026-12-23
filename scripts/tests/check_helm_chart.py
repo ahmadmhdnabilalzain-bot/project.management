@@ -647,6 +647,19 @@ class WorkerTimers(unittest.TestCase):
             {"name": "pm-db-timer", "key": "WORKFLOW_TIMER_DATABASE_URL"},
         )
 
+    def test_the_restore_instant_reaches_the_worker_only_when_set(self) -> None:
+        name = "WORKFLOW_DEEMED_WITHHOLD_BEFORE"
+        self.assertNotIn(name, self.worker_env())
+        instant = "2027-03-01T08:30:00+04:00"
+        env = self.worker_env("--set-string", f"worker.deemedWithholdBefore={instant}")
+        self.assertEqual(env[name]["value"], instant)
+
+    def test_a_restore_instant_without_offset_is_rejected(self) -> None:
+        for value in ("2027-03-01T08:30:00", "2027-03-01", "now"):
+            with self.subTest(value):
+                override = ["--set-string", f"worker.deemedWithholdBefore={value}"]
+                self.assertNotEqual(render(extra_args=override, check=False).returncode, 0)
+
     def test_no_other_workload_gets_the_timer_login(self) -> None:
         for label, spec in pod_specs(objects(render().stdout)):
             text = yaml.safe_dump(spec)

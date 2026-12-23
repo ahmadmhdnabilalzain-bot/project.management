@@ -107,8 +107,12 @@ every hour, and fires within an hour of the grant or contract membership returni
 cannot even be written down, the running tick remembers it and still withholds a deemed outcome;
 restarting the tick while the database refuses that write forgets it.
 
-**A late deemed outcome is withheld** when it is more than 24 hours late for any reason, or was held
-back for lost access. The step stays open and overdue with `deemed_withheld_at` set
+A timer of a switched-off module is not listed (the due query leaves out its `record_type`, which the
+database copies from the instance) and `MODULE_DISABLED` never counts as a try.
+
+**A late deemed outcome is withheld** when it is more than 24 hours late for any reason (by the
+database clock), was held back for lost access, or fell due before
+`WORKFLOW_DEEMED_WITHHOLD_BEFORE`, set after a restore. The step stays open and overdue with `deemed_withheld_at` set
 (`workflow.deemed_withheld`), and a person decides it. A stalled tick therefore changes outcomes:
 alert on it.
 

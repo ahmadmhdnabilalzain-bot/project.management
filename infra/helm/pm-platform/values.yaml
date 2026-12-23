@@ -383,6 +383,9 @@ worker:
   # -- Fire the reminders, due dates and escalations of approval steps. Set false before the worker
   # starts on a database restored from a backup (runbook "The workflow timers").
   workflowTimers: true
+  # -- ISO 8601 with offset, quoted: no deemed outcome that fell due before this is granted. Set it
+  # to the go-live of a restored database, before the timers are switched on (same runbook).
+  deemedWithholdBefore: ""
   resources:
     requests:
       cpu: 250m

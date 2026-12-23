@@ -1073,6 +1073,7 @@ process reads only its own settings:
 | `EVENTS_VERIFY_PUBLIC_KEYS`                             | worker  | required       | `keyId:base64` SPKI DER public keys, comma separated: the active key and every one not yet retired. |
 | `WORKFLOW_TIMERS`                                       | worker  | `on`           | `off` fires no reminder, due date or escalation; use it after a database restore (runbook).         |
 | `WORKFLOW_TIMER_DATABASE_URL`                           | worker  | required       | Login `pm_timer`, only while the timers are on. In `local`, unset leaves the job unscheduled.       |
+| `WORKFLOW_DEEMED_WITHHOLD_BEFORE`                       | worker  | unset          | ISO 8601 with offset. Deemed outcomes that fell due before it are withheld; set after a restore.    |
 | `EVENTS_RELAY_HEALTH_PORT`, `EVENTS_WORKER_HEALTH_PORT` | each    | `3001`, `3002` | `GET /healthz` and `GET /readyz`. No other route.                                                   |
 | `SHUTDOWN_TIMEOUT_MS`                                   | both    | `25000`        | Upper bound of a graceful stop on `SIGTERM`.                                                        |
 | `ATTACHMENT_ORPHAN_SWEEP`                               | worker  | `dry-run`      | `delete`, `dry-run` or `off`.                                                                       |

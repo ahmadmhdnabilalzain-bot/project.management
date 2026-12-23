@@ -88,3 +88,36 @@ describe('the workflow timers of the worker', () => {
     expect(removeRegisteredValues('refused: timer-pass', '***')).toBe('refused: ***');
   });
 });
+
+describe('the instant before which no deemed outcome is granted', () => {
+  const timers = (value: string | undefined) =>
+    load({
+      ...WORKER,
+      WORKFLOW_TIMER_DATABASE_URL: TIMER_URL,
+      WORKFLOW_DEEMED_WITHHOLD_BEFORE: value,
+    }).workflowTimers.deemedWithheldBefore;
+  const inHours = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
+
+  it('is optional, and read with its offset', () => {
+    expect(timers(undefined)).toBeUndefined();
+    expect(timers('  ')).toBeUndefined();
+    expect(timers('2026-03-01T12:30:00+04:00')).toEqual(new Date('2026-03-01T08:30:00.000Z'));
+    expect(timers('2026-03-01T08:30:00Z')).toEqual(new Date('2026-03-01T08:30:00.000Z'));
+  });
+
+  it.each(['yesterday', '2026-03-01', '2026-03-01T08:30:00', '2026-13-01T08:30:00Z'])(
+    'refuses %s',
+    (value) => {
+      expect(refused(() => timers(value))).toEqual([
+        'WORKFLOW_DEEMED_WITHHOLD_BEFORE: must be an ISO 8601 time with its offset',
+      ]);
+    },
+  );
+
+  it('may be planned up to a day ahead, and no further: a wrong year would withhold for good', () => {
+    expect(timers(inHours(23))).toBeInstanceOf(Date);
+    expect(refused(() => timers(inHours(25)))).toEqual([
+      'WORKFLOW_DEEMED_WITHHOLD_BEFORE: must not be more than 24 hours ahead',
+    ]);
+  });
+});

@@ -14,6 +14,7 @@ import {
   withdrawBySystem,
   withdrawReturned,
 } from './domain/index.js';
+import type { DeemedWithheldReason } from './domain/state.js';
 import { WORKFLOW_RULES, WorkflowRuleError, WorkflowUsageError } from './domain/errors.js';
 import type {
   DecideCommand,
@@ -36,7 +37,14 @@ import {
 } from './persistence/instance-repository.js';
 import { assertClassKey } from './persistence/tables.js';
 import type { StoredTemplate } from './persistence/template-repository.js';
-import { boundSetting, engineDeps, readTimer, timerScope, userActor } from './service-support.js';
+import {
+  boundSetting,
+  databaseTime,
+  engineDeps,
+  readTimer,
+  timerScope,
+  userActor,
+} from './service-support.js';
 
 export type {
   DecideCommand,
@@ -285,6 +293,8 @@ export class WorkflowEngineService {
       readonly accessLost: boolean;
       /** Reads the mark again once the record is locked, so that a newer one is not missed. */
       readonly recheck?: () => Promise<boolean>;
+      /** Told why, when a deemed outcome is withheld. */
+      readonly onWithheld?: (reason: DeemedWithheldReason) => void;
     },
   ): Promise<TimerOutcome> {
     assertOutsideHook();
@@ -295,7 +305,7 @@ export class WorkflowEngineService {
     if (timer.status !== 'pending') {
       return 'not_pending';
     }
-    const now = this.clock.now();
+    const now = await (this.options.timerTime ?? databaseTime)(tx);
     if (timer.fireAt.getTime() > now.getTime()) {
       return 'not_due';
     }
@@ -329,9 +339,9 @@ export class WorkflowEngineService {
       template.definition,
       timerId,
       await engineDeps(tx, now, this.options, this.newId),
-      { accessLost },
+      { accessLost, withheldBefore: this.options.deemedWithheldBefore },
     );
-    const withheld = transition.effects.some((effect) => effect.type === 'deemed_withheld');
+    const withheld = transition.effects.find((effect) => effect.type === 'deemed_withheld');
     await this.options.instances.save(
       tx,
       loaded.key,
@@ -347,10 +357,14 @@ export class WorkflowEngineService {
       before: loaded.state,
       transition,
       actor: { type: 'system' },
-      action: withheld ? 'workflow.deemed_withheld' : 'workflow.timer_fired',
+      action: withheld === undefined ? 'workflow.timer_fired' : 'workflow.deemed_withheld',
       lateBySeconds: Math.floor((now.getTime() - timer.fireAt.getTime()) / 1000),
     });
-    return withheld ? 'deemed_withheld' : 'fired';
+    if (withheld === undefined) {
+      return 'fired';
+    }
+    held.onWithheld?.(withheld.reason);
+    return 'deemed_withheld';
   }
 
   /** The instance as the caller may see it (404 when hidden by RLS). */

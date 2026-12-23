@@ -186,6 +186,12 @@ export const METRIC_REGISTRY = {
     description: 'Workflow timers parked after repeated failures',
     attributes: NO_ATTRIBUTES,
   },
+  'pm.workflow.timers.oldest_due_seconds': {
+    kind: 'gauge',
+    unit: 's',
+    description: 'How long the first due workflow timer has waited for the job',
+    attributes: NO_ATTRIBUTES,
+  },
   events_consumer_failures_total: {
     kind: 'counter',
     unit: '{event}',

@@ -45,6 +45,8 @@ const timerColumns = () => ({
   tenantId: tenantIdColumn(),
   projectId: uuid('project_id').notNull(),
   instanceId: uuid('instance_id').notNull(),
+  /** The instance's, so the tick can leave out a switched-off module. Set by the database. */
+  recordType: text('record_type').notNull(),
   stepId: uuid('step_id').notNull(),
   kind: text('kind').notNull(),
   level: integer('level').notNull().default(0),
@@ -77,9 +79,9 @@ const timerConstraints = (prefix: string, table: TimerColumns, classKey: AnyPgCo
     table.kind,
     table.level,
   ),
-  // The tick's query: pending timers in fire order.
+  // The tick's query: pending timers in fire order, a switched-off record type left out.
   index(`${prefix}_due_idx`)
-    .on(table.fireAt)
+    .on(table.fireAt, table.recordType)
     .where(sql`${table.status} = 'pending'`),
   foreignKey({
     name: `${prefix}_project_fk`,
@@ -109,7 +111,6 @@ export const grtWorkflowTimer = pgTable(
   'grt_workflow_timer',
   {
     ...timerColumns(),
-    recordType: text('record_type').notNull(),
     recordId: uuid('record_id').notNull(),
   },
   (table) => [

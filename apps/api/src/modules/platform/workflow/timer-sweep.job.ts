@@ -22,9 +22,10 @@ export const workflowTimerSweepJob = defineJob({
   module: 'workflow',
   everyMs: 60_000,
   timeLimitMs: 300_000,
+  usesTimerLogin: true,
   create: ({ database, timers, logger }) => {
-    if ('unavailable' in timers) {
-      return { unavailable: timers.unavailable };
+    if (timers === undefined || 'unavailable' in timers) {
+      return { unavailable: timers?.unavailable ?? 'it was not handed the timer login' };
     }
     const engine = createWorkflowEngine({
       modules: timers.registry,
@@ -39,6 +40,7 @@ export const workflowTimerSweepJob = defineJob({
         },
       }),
       logger,
+      deemedWithheldBefore: timers.deemedWithheldBefore,
     });
     const meter = metrics.getMeter('pm.workflow');
     const alerts = loggingTimerAlerts(logger, {
@@ -46,7 +48,12 @@ export const workflowTimerSweepJob = defineJob({
       blocked: createCounter(meter, 'workflow_timers_blocked_total'),
     });
     // One sweeper for the life of the process: it remembers a lost access it could not write down.
-    const sweeper = new TimerSweeper(new DueTimerFinder(timers.pool), database, engine, alerts);
+    const sweeper = new TimerSweeper(
+      new DueTimerFinder(timers.pool, timers.registry.switchedOffRecordTypes()),
+      database,
+      engine,
+      alerts,
+    );
     return { run: timerSweepRun(sweeper) };
   },
 });
@@ -62,6 +69,8 @@ export function timerSweepRun(sweeper: Pick<TimerSweeper, 'sweep'>, batch = TIME
       fired: count('fired'),
       deemedWithheld: count('deemed_withheld'),
       noAccess: count('no_access'),
+      notDue: count('not_due'),
+      moduleOff: count('module_off'),
       busy: count('busy'),
       failed: results.filter((result) => 'error' in result).length,
       // A full batch means more may be waiting for the next run.

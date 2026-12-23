@@ -1,6 +1,8 @@
 import { observePool } from '../platform/telemetry/metrics/db-pool-metrics.js';
 import type { WorkerConfig } from '../config/process-config.js';
 import type { DeferredDocumentJobs } from '../platform/documents/jobs/deferred-document-jobs.js';
+import { observeOldestDueTimer } from '../modules/platform/workflow/timer-backlog-gauge.js';
+import { DueTimerFinder } from '../modules/platform/workflow/timer-sweeper.js';
 import { type BuildWorkflowRegistry, workflowRegistry } from '../modules/workflow-registrations.js';
 import { createPool } from '../platform/database/create-pool.js';
 import { Database } from '../platform/database/database.js';
@@ -98,7 +100,7 @@ export async function startWorkerProcess(
     inspector,
     logger,
   });
-  const { mode, databaseUrl } = config.workflowTimers;
+  const { mode, databaseUrl, deemedWithheldBefore } = config.workflowTimers;
   // Built before anything connects with the login, so a missing record module stops the start.
   const registry =
     databaseUrl === null ? null : buildWorkflowRegistry(config.moduleSwitches, database, logger);
@@ -108,8 +110,10 @@ export async function startWorkerProcess(
       : createPool({ ...config.database, url: databaseUrl, poolMax: TIMER_POOL_MAX }, (error) => {
           logger.error({ err: error }, 'timer database connection error');
         });
-  if (timerPool !== null) {
+  if (timerPool !== null && registry !== null) {
     observePool(timerPool, 'timer');
+    const finder = new DueTimerFinder(timerPool, registry.switchedOffRecordTypes());
+    observeOldestDueTimer(finder, () => timerPool.ending, logger);
   }
   const timers: TimerResources =
     timerPool === null || registry === null
@@ -117,14 +121,18 @@ export async function startWorkerProcess(
           unavailable:
             mode === 'off' ? 'WORKFLOW_TIMERS is off' : 'WORKFLOW_TIMER_DATABASE_URL is not set',
         }
-      : { pool: timerPool, registry };
-  const jobs = planJobs(jobDefinitions, config.moduleSwitches, {
-    database,
-    storage: config.storage === null ? null : new S3ObjectStorage(config.storage),
-    orphanSweep: config.orphanSweep,
+      : { pool: timerPool, registry, ...(deemedWithheldBefore && { deemedWithheldBefore }) };
+  const jobs = planJobs(
+    jobDefinitions,
+    config.moduleSwitches,
+    {
+      database,
+      storage: config.storage === null ? null : new S3ObjectStorage(config.storage),
+      orphanSweep: config.orphanSweep,
+      logger,
+    },
     timers,
-    logger,
-  });
+  );
   const scheduler = new JobScheduler({
     jobs,
     workerConnection: queues,
