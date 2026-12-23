@@ -6,10 +6,12 @@ import { addDays, dubaiDateOf } from '../../platform/calendar/civil-date.js';
 import type { WorkingCalendar } from '../../platform/calendar/working-calendar.js';
 import type { Database } from '../../platform/database/database.js';
 import { participants } from '../../platform/database/schema/participants.js';
+import { projects } from '../../platform/database/schema/projects.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { Outbox } from '../../platform/events/outbox.js';
 import type { RecordGrantService } from '../../platform/grants/record-grant.service.js';
 import type { MoneyGuard } from '../../platform/money-guard/index.js';
+import { demoContractReference } from '../contracts/demo-seed.js';
 import { contract, contractParty } from '../contracts/persistence/schema.js';
 import { DEMO_CLAIMS, type DemoClaim } from './demo-claims.js';
 import { PaymentClaimAmountService } from './payment-claim-amount.service.js';
@@ -46,8 +48,6 @@ const SEEDER: Pick<ClaimDecisions, 'require' | 'may'> = {
   require: () => Promise.resolve(),
   may: () => false,
 };
-
-const CONTRACT_REFERENCES = { 'con-main': 'CON-MAIN', 'con-mep': 'CON-MEP' } as const;
 
 interface Taken {
   readonly by: Place;
@@ -97,7 +97,7 @@ async function seedClaim(
 ): Promise<void> {
   const { tenantId, projectId } = context;
   const found = await services.database.withScope({ tenantId, projectId }, (tx) =>
-    contractAndCompanies(tx, projectId, CONTRACT_REFERENCES[claim.contract]),
+    contractAndCompanies(tx, projectId, claim.contract),
   );
   let now = context.today;
   const dayText = (day: number) => addDays(dubaiDateOf(context.today), day);
@@ -177,8 +177,14 @@ function callerFor(context: DemoClaimsContext, company: Company): ClaimCaller {
 async function contractAndCompanies(
   tx: TenantTransaction,
   projectId: string,
-  reference: string,
+  seedId: string,
 ): Promise<{ readonly id: string; readonly companies: Record<Place, Company> }> {
+  const [project] = await tx
+    .select({ code: projects.code })
+    .from(projects)
+    .where(eq(projects.id, projectId));
+  if (!project?.code) throw new Error('Demo claims: the project has no code.');
+  const reference = demoContractReference(project.code, seedId);
   const rows = await tx
     .select({
       id: contract.id,

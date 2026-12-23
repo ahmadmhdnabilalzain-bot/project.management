@@ -149,12 +149,14 @@ async function demoReferences(
   );
   const code = project?.code;
   if (!code) throw new Error('Demo contracts: the project has no code to number them with');
-  return new Map(
-    DEMO_CONTRACTS.map(({ id }, index) => [
-      id,
-      `CTR-${code}-${String(index + 1).padStart(4, '0')}`,
-    ]),
-  );
+  return new Map(DEMO_CONTRACTS.map(({ id }) => [id, demoContractReference(code, id)]));
+}
+
+/** The number of one demo contract, for the seeds that hang records on it. */
+export function demoContractReference(projectCode: string, seedId: string): string {
+  const position = DEMO_CONTRACTS.findIndex(({ id }) => id === seedId) + 1;
+  if (position === 0) throw new Error(`Demo contracts: "${seedId}" is not in the list`);
+  return `CTR-${projectCode}-${String(position).padStart(4, '0')}`;
 }
 
 async function contractId(
