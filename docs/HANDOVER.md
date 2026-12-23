@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2026-12-23, 18:53 UTC. The owner closed the day at 18:21 (L-098): nothing more is deployed, all sub sessions are closed, what was approved is merged, and this page says what is left. The leader was `session_01MHFn2pmJyvNikjPxyrMQCK`. Only the leader still works, on package 2 (see Active work).
+**Last updated:** 2026-12-23, 19:41 UTC. The owner closed the day at 18:21 (L-098): nothing more is deployed, all sub sessions are closed, what was approved is merged, and this page says what is left. The leader was `session_01MHFn2pmJyvNikjPxyrMQCK`. No session is working now.
 
 Everything you need is in the repository: this page, [the full list of pending builds](product/pending-builds.md), `docs/LEDGER.md` (L-001 to L-099), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §33), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9. What each merged pull request brought is in `docs/archive/handover-2026-12-23.md`.
 
@@ -175,17 +175,9 @@ Six steps finish release 1. The lanes of each step, the order of the slices in t
 
 ## Active work
 
-The leader joins package 2 and tests it; nobody else works. Package 1 is #508, which brings this page: #385, #390, #426, #396, #401, #413, #398, #402, #412, #403, #405, #395, #404, #464, #481, #479 and #507, with the first version of #482 and #489. #488 went in before it.
+Nothing runs. `main` holds packages 1 (#508) and 2 (the pull request that brings this page): every approved pull request of 23 December. All sub sessions are closed; each open pull request says at its top what is left.
 
 ### Open pull requests
-
-**Approved, being joined as package 2.** Merge them in this order, each at the commit named. When package 2 is on main this list is gone; if its machine was lost, join them again from here.
-
-- Site blockers and photos, last commits: #482 `7377f8bc`, #489 `566f473b`.
-- #504 `7e664529`, #499, #487, #423 (0094), #430, #451, #462, #483, #421, #484, #497, #419.
-- #493 (0095), #471 (0096), #477 `d4893b64` (0097), #480 `ab0d40cf` (0098).
-- DXF: #440 `19321387`, #473 `95c6b73c`, #422 `0de89ed8`, #478 `114b12b7`, #491 `b2551b63`, #498 `841b9e14`, then #486 `a293ae5e`.
-- #492 `a56702b2` (draft `M11-6a`), #485 `7fbc0adc`, and the updates of libraries #431 to #436 and #441.
 
 Read "Handover (closing)" at the top of each. "Draft" names the migration that still needs a number.
 
@@ -204,10 +196,12 @@ Read "Handover (closing)" at the top of each. "Draft" names the migration that s
 | 11 | #348 `claude/p4-party-hand-over` | Hand-over of the records of a company that leaves | Second review answered, last look missing | Merge main (it is far behind), include the record types that came since (minutes, actions, RFIs, claims, blockers' screens), keep `owner_org_id` and the `originator` grant on the same company, one look at the security decisions named in its text, draft `P-HANDOVER`. Until then such a company can be suspended but not removed |
 | 12 | #449 `claude/p4-drawing-notes` | Notes on a drawing outside a review | Built, no review | Type check and its session test again, the web tests, a review and a security review, draft `P-NOTES` |
 | 13 | #416 `claude/p4-regulation-knowledge` | The regulation reference as a knowledge base | FIX answered, look missing | A look at points 1 to 9, then its three rulings into RULINGS §33. Its routes stay behind a switch that is off until a lawyer has looked at ADR-0008 H1 |
+| 14 | #431 Dependabot | New versions of the scanner and the converter images | Left out | The pins in the compose files, the Helm chart and `render.yaml` must move together (`scripts/check_image_pins.py`) |
+| 15 | #432 Dependabot | NestJS 12.7.1 | Left out | It brings a second copy of `light-my-request`, and the type check fails. Update Fastify in the same step |
 
 ### Order of the migration numbers
 
-Main ends at **0093** with package 1; package 2 takes 0094 onwards. A numbered migration is named after its slice (`0058_m02_4a`), because its tests look it up by that name.
+Main ends at **0101**; the next free number is 0102. A numbered migration is named after its slice (`0058_m02_4a`), because its tests look it up by that name.
 
 How a number is taken, by the worker or by the leader:
 
