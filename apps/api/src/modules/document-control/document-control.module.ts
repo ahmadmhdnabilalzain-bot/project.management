@@ -28,6 +28,7 @@ import { ParticipationRepository } from '../auth-session/index.js';
 import { DRAWING_APPROVAL, type DrawingApproval } from './register/drawing-approval.js';
 import { approvedSubmittalBehind } from './submittals/drawing-approval.js';
 import { DrawingService } from './register/drawing.service.js';
+import { CursorSigner } from '../../platform/http/cursor/signed-cursor.js';
 import { submittalRevisionFiles } from './submittals/submittal-attachments.js';
 import { signableSubmittal } from './submittals/submittal-signable.js';
 import { SubmittalDraftService } from './submittals/submittal-draft.service.js';
@@ -43,6 +44,8 @@ import { SubmittalController } from './submittals/submittal.controller.js';
 import { SubmittalRepository } from './submittals/submittal.repository.js';
 import { submittalRegistration } from './submittals/submittal.registration.js';
 import { SubmittalWorkflow } from './submittals/submittal.workflow.js';
+import { WorkPackageChoices } from './submittals/work-package-choices.js';
+import { WorkPackageController } from './submittals/work-package.controller.js';
 
 const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
 
@@ -53,7 +56,7 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
  */
 @Module({
   imports: [AttachmentsModule, IdempotencyModule, SigningModule, WorkflowModule],
-  controllers: [DrawingController, SubmittalController],
+  controllers: [DrawingController, SubmittalController, WorkPackageController],
   providers: [
     { provide: DRAWING_APPROVAL, useValue: approvedSubmittalBehind },
     {
@@ -76,6 +79,12 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
         ),
     },
     { provide: CLOCK, useValue: systemClock },
+    {
+      provide: WorkPackageChoices,
+      inject: [Database, CursorSigner],
+      useFactory: (database: Database, cursors: CursorSigner) =>
+        new WorkPackageChoices(database, cursors),
+    },
     { provide: SubmittalRepository, useFactory: () => new SubmittalRepository() },
     {
       provide: SubmittalDraftService,

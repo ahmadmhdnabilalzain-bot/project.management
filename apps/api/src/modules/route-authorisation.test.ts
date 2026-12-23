@@ -313,6 +313,8 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   'SubmittalController.submit',
   'SubmittalController.update',
   'SubmittalController.withdraw',
+  // A read under `submittal:create`: at a stage that accepts no submittal there is none to prepare.
+  'WorkPackageController.list',
 ];
 
 describe('the stage gate over the routes', () => {
