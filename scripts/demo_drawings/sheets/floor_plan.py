@@ -35,7 +35,7 @@ def build(revision: str) -> tuple[Sheet, Info]:
         v.tag((x, b.DEPTH + 700), "FT-A", "box", 1.7)
     v.line((24000, 9900), (24000, 9450), "A-ANNO-SYMB", 13)
     v.tag((24000, 9450), "W2", "hex", 1.6)
-    sheet.paper.title((40, 258), 1, "TYPICAL FLOOR PLAN - LEVELS 2 TO 9", "1:75", 120)
+    sheet.paper.title((40, 258), 1, "TYPICAL FLOOR PLAN - LEVELS 2 TO 9 (L1 AND L10 ALIKE)", "1:75", 120)
     _unit(sheet)
     _schedules(sheet)
     _levels(sheet)
@@ -45,7 +45,7 @@ def build(revision: str) -> tuple[Sheet, Info]:
         title=("GENERAL ARRANGEMENT", "TYPICAL FLOOR, L2 TO L9"),
         originator="ALDER AND FINCH ARCHITECTS",
         discipline="ARCHITECTURE",
-        scale="1:75 / 1:50",
+        scale="1:75 / 1:50 / 1:300",
         date="24 OCT 2026",
         status="ISSUED FOR CONSTRUCTION",
         revisions=(

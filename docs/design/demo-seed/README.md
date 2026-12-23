@@ -33,6 +33,14 @@ The synthetic "Larkspur Heights Tower" project that every demo sandbox is cloned
 | `seed.schema.json` | JSON Schema for the merged dataset. Its `party_type` enum must follow `docs/product/PARTIES.md` |
 | `deny-list.txt` | Real UAE firms and authorities that must never appear |
 
+## Story records and the showcase register
+
+A drawing or submittal of file 03 marked `register_only: true` is not part of the story: the
+module seeds skip it, and the loader of the showcase puts it in through the API. It carries what
+that loader needs: `title_ar`, `sheet` (the file name in `apps/api/demo-files/drawings`, without
+`.pdf`; `null` for a superseded revision, which has no file), `drawing_type` on a drawing, and on
+a submittal `discipline`, `answered_day`, `review_comment` and `superseded_revisions`.
+
 ## Rules for editing
 
 - Everything is fictional. Emails are on `example.com` only. Phone numbers exist only in the emergency file: the three UAE public numbers, and fictional `+971 00 000 NNNN` numbers that cannot ring anyone (checker rule `PROV-EMERGENCY`).
