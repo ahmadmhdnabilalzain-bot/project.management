@@ -833,6 +833,14 @@ These were sent in worker messages before the L-056 handover. They are recorded 
 - Every record that one company sends to another on a project (submittals, requests for information, and what follows) is read by the client side and the main consultants through `copy` grants (L-083). They read no draft, no private note and no amount that L-062, L-086 or L-090 hides, and they never write.
 - The dates of a contract in the example data are fixed. What stands around "today" moves with the day the demo is opened.
 
+### Site blockers and pins, decided on 23 December
+
+- The words, the impact and the days of a blocker can be edited until the first acknowledgement, and never after it, also when a reassignment has cleared it. The database holds the rule.
+- The directory of a register names only the companies the reader's own company may name, and those on records it sees. Record-only and removed companies beyond that are not listed.
+- A file on a blocker shows the company and the date. A closed or cancelled blocker takes no new file.
+- A pin on a drawing is moved only by the company that placed it, and stands only on a published revision.
+- A role that can see any amount counts as a money role (§32, "Who sets up a project"), the project manager included.
+
 ### Removal of a company from a project
 
 - A removal needs `participant:hand_over` and `participant:remove`. The project director and the lead consultant's design manager hold both; the client's representative sees the preview only.
