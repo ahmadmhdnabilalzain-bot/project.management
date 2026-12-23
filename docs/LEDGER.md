@@ -1152,3 +1152,14 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
 - **Interpretation:** the drawn tower on the Progress page and in the brochure gives way to a photo-like picture. Floors can still be chosen in the app.
 - **Enforced in:** the brochure; the app after the first deployment, as an update.
 - **Status:** active
+
+### L-096 — 2026-12-23 — A detailed specification of ten pages
+
+- **Source:** chat, session `session_01MHFn2pmJyvNikjPxyrMQCK`.
+- **Verbatim:**
+
+  > now give a bigger pdf with 10 pages that is more detailed.
+
+- **Interpretation:** a second, longer document for clients beside the three-page one of L-094, with the same rule: every module is shown as part of the product.
+- **Enforced in:** the document itself, which is not in this repository; L-094 binds what it names.
+- **Status:** active

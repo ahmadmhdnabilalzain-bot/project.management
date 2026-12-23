@@ -682,6 +682,9 @@ half an hour after the first.
   itself off. The bill is checked the day after the first pause.
 - Said to the owner: the comparison of specified against submitted is built for 32 systems; marks on a
   drawing during a review are planned for the showing, notes outside a review are not promised for it.
+- Owner, about 17:17: "but i see many sub sessions waiting on you", and "now give a bigger pdf with 10 pages that is more detailed" (L-096). Leader, 17:27: the ten pages are sent.
+- Owner, 17:31: "are you sure all these sub sessions are done?" Leader: no, none was meant to be done. Twelve of the thirteen worked and one waited for its own test run. Four had waited for a review result between 17:20 and 17:28, while the leader made the document; all four were answered at 17:29. The other sessions in the owner's list belong to the marketing project.
+- Leader, 17:33: the demo is live on Render, all eleven parts. Two faults came up on the way and are repaired: Render does not read quotes in a start command, and the file store answered 502 for some seconds after its start (#496). Next: the example data through the real app, the walk as three parties, then the link to the owner.
 
 ## Arabic wording that needs a native reader
 
