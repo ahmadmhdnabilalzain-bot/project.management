@@ -157,6 +157,7 @@ export class MeetingGenerator {
       sequenceNo: number.value,
       ref: number.formatted,
       occurrenceDate: date,
+      slotDate: date,
       scheduledAt: siteInstant(date, series.defaultTime),
       needsMove: !calendar.isWorkingDay(civilDate(date)),
       venueText: series.venueText,

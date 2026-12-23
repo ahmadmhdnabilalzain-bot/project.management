@@ -218,9 +218,9 @@ describe('who can know a meeting exists', () => {
       'a meeting of the series',
       (orgId: string, m: MeetingDetailResponse): SQL =>
         sql`insert into meetings (id, tenant_id, project_id, owner_org_id, series_id, sequence_no,
-              ref, occurrence_date, scheduled_at, created_by, updated_by)
+              ref, occurrence_date, slot_date, scheduled_at, created_by, updated_by)
             values (gen_random_uuid(), ${TENANT_A}, ${PROJECT_A1}, ${orgId}, ${m.seriesId}, 99,
-              'X', '2099-01-01', now(), ${USERS[orgId]}, ${USERS[orgId]})`,
+              'X', '2099-01-01', '2099-01-01', now(), ${USERS[orgId]}, ${USERS[orgId]})`,
     ],
   ])('refuses_an_invited_company_that_writes_%s_as_its_own', async (_what, statement) => {
     // Past the API: the database alone must keep a meeting's rows with its chair.
