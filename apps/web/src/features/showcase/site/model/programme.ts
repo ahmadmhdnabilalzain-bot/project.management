@@ -250,3 +250,7 @@ export function lookAhead(activities: readonly Activity[], days = 21): Activity[
     .filter((a) => a.actual_finish_day === null && a.start <= days)
     .sort((a, b) => a.start - b.start || a.finish - b.finish);
 }
+
+/** Points between two percentages as they are shown: each is rounded to one decimal first. */
+export const pointsBetween = (from: number, to: number): number =>
+  (Math.round(to * 10) - Math.round(from * 10)) / 10;

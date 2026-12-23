@@ -2084,6 +2084,10 @@ def _check_programme_links(activities: list[dict], base: str) -> list[Finding]:
             if a[mine] < before[theirs] + link["lag_days"] + (link["type"] == "FS"):
                 out.append(Finding("PROV-PROGRAMME", f"{base}.activities[{i}].predecessors[{j}]",
                                    f"the {link['type']} link from {before['id']} contradicts the planned dates"))
+    followed = {link["activity"] for a in activities for link in a["predecessors"]}
+    for i, a in enumerate(activities):
+        if a["actual_finish_day"] is None and a["milestone"] != "ms-handover" and a["id"] not in followed:
+            out.append(Finding("PROV-PROGRAMME", f"{base}.activities[{i}]", f"{a['id']} is not finished and nothing follows it"))
     waiting = {a["id"]: {link["activity"] for link in a["predecessors"] if link["activity"] in by_id} for a in activities}
     while ready := {key for key, before in waiting.items() if not before}:
         waiting = {key: before - ready for key, before in waiting.items() if key not in ready}
@@ -2892,6 +2896,11 @@ def check_prov_letters(doc: dict) -> list[Finding]:
     return out
 
 
+def _earliest_site_day(day: int) -> int:
+    """The furthest back a report of `day` working days ago can fall: each Sunday between, and 1 January."""
+    return 0 if day == 0 else day - ((-day - 1) // 6 + 1) - 1
+
+
 def check_prov_daily(doc: dict) -> list[Finding]:
     """The daily reports and the plant register: manpower within what is deployed, references and dates that hold."""
     out: list[Finding] = []
@@ -2921,6 +2930,10 @@ def check_prov_daily(doc: dict) -> list[Finding]:
         need(e["owner_company"] in companies, f"{path}.owner_company", "names no company")
         need(e["inspected_day"] <= 0 < e["certificate_expiry_day"] - e["inspected_day"], path, "is inspected in the past, before its certificate ends")
         need(e["certificate_expiry_day"] >= 0 or e["state"] == "stood_down", path, "plant with an expired certificate is stood down")
+    talks = Counter()
+    for talk in _prov(doc, "provisional_safety").get("toolbox_talks", []):
+        talks[(talk["company"], talk["day"])] += talk["attendees"]
+    most_at_a_talk = {company: max(n for (c, _), n in talks.items() if c == company) for company, _ in talks}
     reports = daily["reports"]
     need([r["day"] for r in reports] == list(range(-30, 1)), f"{base}.reports", "there is one report for today and each of the thirty working days before it")
     for i, report in enumerate(reports):
@@ -2938,9 +2951,13 @@ def check_prov_daily(doc: dict) -> list[Finding]:
         for j, row in enumerate(report["equipment"]):
             need(row["equipment"] in plant, f"{path}.equipment[{j}]", "names no equipment")
             need(row["state"] == "worked" or row["hours"] == 0, f"{path}.equipment[{j}]", "stood-down plant works no hours")
+        for company, row in on_site.items():
+            attended = min(row["present"], most_at_a_talk.get(company, 0))
+            need(report["day"] == 0 or present[company] >= attended, f"{path}.manpower", f"shows fewer people of {company} than attended a toolbox talk")
         for j, row in enumerate(report["work"]):
             activity = activities.get(row["activity"])
-            need(activity is not None and activity["actual_start_day"] is not None and activity["actual_start_day"] <= report["day"]
+            need(activity is not None and activity["actual_start_day"] is not None
+                 and activity["actual_start_day"] <= _earliest_site_day(report["day"])
                  and (activity["actual_finish_day"] is None or activity["actual_finish_day"] >= report["day"]),
                  f"{path}.work[{j}]", "names an activity that was not under way that day")
         for j, row in enumerate(report["deliveries"]):

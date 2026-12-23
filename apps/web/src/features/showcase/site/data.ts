@@ -152,7 +152,10 @@ const partiesSchema = z.object({
 });
 
 const operationsSchema = z.object({
-  deliveries: z.array(z.object({ id: text, received_day: day.nullable() })),
+  deliveries: z.array(
+    z.object({ id: text, received_day: day.nullable(), expected_day: day, holder_company: text }),
+  ),
+  tasks: z.array(z.object({ id: text, due_day: day })),
   blockers: z.array(
     z.object({
       id: text,
@@ -196,8 +199,7 @@ export function useSiteData() {
   const operations = useSeed(operationsSeed, parseOperations);
   return useMemo(() => {
     const now = { today: uaeToday(), time: uaeTime() };
-    const started = new Map(programme.activities.map((a) => [a.id, a.actual_start_day]));
-    const reports = reportsAt(seed, now, started, operations.deliveries);
+    const reports = reportsAt(seed, now, operations.deliveries);
     return {
       project,
       programme,
@@ -205,6 +207,8 @@ export function useSiteData() {
       weather: weatherAt(observed, now),
       parties,
       blockers: operations.blockers,
+      deliveries: operations.deliveries,
+      tasks: operations.tasks,
     };
   }, [project, programme, seed, observed, parties, operations]);
 }

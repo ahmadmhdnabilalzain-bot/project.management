@@ -6,14 +6,21 @@ import { useUrlState } from '../ui/url-state';
 import { ActivityPage } from './activity-page';
 import { Gantt } from './gantt';
 import type { Zoom } from './gantt-rows';
-import { FLOORS, groupOf, progressOf, TRADE_GROUP_IDS, type Activity } from './model/programme';
+import {
+  FLOORS,
+  groupOf,
+  pointsBetween,
+  progressOf,
+  TRADE_GROUP_IDS,
+  type Activity,
+} from './model/programme';
 import { sitePage, useSite, type Site } from './page';
 import { stateOf, STATE_TONE } from './state';
 
 function ProgrammeFigures({ site }: { readonly site: Site }) {
   const { t, activities, percent, format, date } = site;
   const all = progressOf(activities);
-  const behind = (all?.planned ?? 0) - (all?.actual ?? 0);
+  const behind = pointsBetween(all?.actual ?? 0, all?.planned ?? 0);
   const enclosure = site.data.project.milestones.find((m) => m.id === 'ms-enclosure');
   const handover = Math.max(...activities.map((a) => a.finish));
   const slip = (enclosure?.forecast_day ?? 0) - (enclosure?.baseline_day ?? 0);
