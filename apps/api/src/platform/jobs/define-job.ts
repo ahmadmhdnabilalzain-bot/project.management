@@ -7,6 +7,7 @@ import type { ProductModuleId } from '@pm/contracts';
 import type pg from 'pg';
 import type { WorkflowRegistry } from '../../modules/platform/workflow/workflow-registry.js';
 import type { ObjectStorage } from '../storage/index.js';
+import type { AuditAnchorStore } from '../audit/audit-anchor-store.js';
 import type { Database } from '../database/database.js';
 import type { EventLogger } from '../events/observability/ports.js';
 import { recordJobName } from './job-names.js';
@@ -30,6 +31,16 @@ export type TimerResources =
     }
   | { readonly unavailable: string };
 
+/** What verifying the audit chain needs beyond the worker's own login, or why it cannot. */
+export type AuditResources =
+  | {
+      /** Connects as `pm_auditor`: it reads the audit log and writes nothing. */
+      readonly database: Database;
+      /** `null` without an anchor bucket: the chain is verified and its head not anchored. */
+      readonly anchors: AuditAnchorStore | null;
+    }
+  | { readonly unavailable: string };
+
 /** What the worker process offers to a job. */
 export interface JobResources {
   readonly database: Database;
@@ -38,6 +49,8 @@ export interface JobResources {
   readonly orphanSweep: SweepMode;
   /** The `pm_timer` login: only for a job that declares `usesTimerLogin`. */
   readonly timers?: TimerResources;
+  /** The `pm_auditor` login: only for a job that declares `usesAuditLogin`. */
+  readonly audit?: AuditResources;
   readonly logger: EventLogger;
 }
 
@@ -73,6 +86,8 @@ export interface JobSpec {
   readonly timeLimitMs: number;
   /** The timer job alone. */
   readonly usesTimerLogin?: true;
+  /** The audit verification alone. */
+  readonly usesAuditLogin?: true;
   readonly create: (resources: JobResources) => JobPlan;
 }
 
