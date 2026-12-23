@@ -45,6 +45,9 @@ spec:
           env:
             - name: NODE_ENV
               value: production
+            - name: DEPLOYMENT_PROFILE
+              value: production
+            {{- include "pm.databaseTransportEnv" . | nindent 12 }}
             - name: DATABASE_MIGRATION_URL
               valueFrom:
                 secretKeyRef:

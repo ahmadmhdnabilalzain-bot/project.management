@@ -57,6 +57,9 @@ const urlAs = (role: 'pm_app' | 'pm_relay'): string =>
 
 type Profile = 'local' | 'demo' | 'production';
 
+/** The containers speak no TLS, which the production profile takes only when told to. */
+const PLAINTEXT_SERVERS = { DATABASE_ALLOW_PLAINTEXT: 'true', VALKEY_ALLOW_PLAINTEXT: 'true' };
+
 /**
  * A configuration that loads, with only the profile replaced: `production` cannot be configured
  * yet (no managed session key provider exists), and the guard depends on the profile alone.
@@ -77,6 +80,7 @@ const relayConfig = (profile: Profile) =>
     NODE_ENV: 'test',
     DEPLOYMENT_PROFILE: profile,
     ...TEST_INSTALLATION,
+    ...PLAINTEXT_SERVERS,
     TELEMETRY_MODE: 'off',
     LOG_LEVEL: 'silent',
     VALKEY_URL: valkey.url,
@@ -93,6 +97,7 @@ const workerConfig = (profile: Profile) => {
       NODE_ENV: 'test',
       DEPLOYMENT_PROFILE: profile,
       ...TEST_INSTALLATION,
+      ...PLAINTEXT_SERVERS,
       TELEMETRY_MODE: 'off',
       LOG_LEVEL: 'silent',
       VALKEY_URL: valkey.url,
@@ -287,6 +292,7 @@ describe('a second tenant appearing while a process serves', () => {
           NODE_ENV: 'test',
           DEPLOYMENT_PROFILE: 'production',
           ...TEST_INSTALLATION,
+          ...PLAINTEXT_SERVERS,
           TELEMETRY_MODE: 'off',
           HOST: '127.0.0.1',
           VALKEY_URL: valkey.url,

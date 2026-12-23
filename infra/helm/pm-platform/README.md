@@ -59,27 +59,39 @@ Create these in the release namespace before installing. The chart only referenc
 
 | Secret (name is yours) | Keys | Goes to |
 | --- | --- | --- |
-| `database.app.secretRef` | `DATABASE_URL` | API, worker |
+| `database.app.secretRef` | `DATABASE_URL` | API, worker, republish Job |
 | `database.relay.secretRef` | `EVENTS_RELAY_DATABASE_URL` | relay only |
 | `database.timer.secretRef` | `WORKFLOW_TIMER_DATABASE_URL` (login `pm_timer`) | worker only; not needed with `worker.workflowTimers: false` |
 | `events.signingKey.secretRef` | `EVENTS_SIGNING_PRIVATE_KEY` | relay only |
 | `database.migrator.secretRef` | `DATABASE_MIGRATION_URL` | migration Job only |
 | `database.attachmentSweeper.secretRef` | `ATTACHMENT_SWEEPER_DATABASE_URL` | sweeper CronJob only |
-| `objectStorage.credentialsSecretRef` | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | API and sweeper CronJob |
-| `objectStorage.uploadCredentialsSecretRef` | `S3_UPLOAD_ACCESS_KEY_ID`, `S3_UPLOAD_SECRET_ACCESS_KEY` | API, to sign uploads; sweeper CronJob |
+| `objectStorage.credentialsSecretRef` | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | API |
+| `objectStorage.uploadCredentialsSecretRef` | `S3_UPLOAD_ACCESS_KEY_ID`, `S3_UPLOAD_SECRET_ACCESS_KEY` | API, to sign uploads |
 | `objectStorage.sweepCredentialsSecretRef` | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | worker, for the orphan sweep |
 | `objectStorage.documentCredentialsSecretRef` | `S3_DOCUMENT_ACCESS_KEY_ID`, `S3_DOCUMENT_SECRET_ACCESS_KEY` | worker, for the document jobs |
 | `oidc.clientSecretRef` | `OIDC_CLIENT_SECRET` | API |
 | `valkey.urlSecretRef` | `VALKEY_URL` | API, relay, worker |
 | `session.valkeyUrlSecretRef` | `SESSION_VALKEY_URL` (a separate Valkey; `session.valkeyMaxmemoryPolicy` must stay `noeviction`, the schema refuses any other value, and the API checks it at startup) | API |
-| `keyStore.caSecretRef` | `ca.crt` | API, as a file |
+| `keyStore.caSecretRef` | `ca.crt` | API and key guard, as a file |
 | `keyStore.sessionTokenSecretRef` | `token` (policy `pm-sessions`) | API, as a file |
 | `keyStore.guard.backupTokenSecretRef` | `token` (policy `pm-backup`) | Key guard, as a file |
 | `keyStore.escrowKeySecretRef` | `escrow.key` from the key ceremony | API, as a file |
 | `keyStore.dataTokenSecretRef` | `token` (policy `pm-person-data`) | API, as a file |
 | `session.ipPepperSecretRef` | `AUTH_IP_PEPPER` (16 or more characters) | API |
-| `smtp.authSecretRef` | `SMTP_USERNAME`, `SMTP_PASSWORD` | API |
+| `smtp.authSecretRef` | `SMTP_USERNAME`, `SMTP_PASSWORD` | Key guard |
 | `attendance.sealingKey.secretRef` (optional) | `ATTENDANCE_DEVICE_SECRET_SEALING_KEY` | API |
+
+### TLS to PostgreSQL and Valkey
+
+In the production profile every process refuses to start on a database or Valkey URL without verified TLS, and on `NODE_TLS_REJECT_UNAUTHORIZED=0`. The message names the setting, never the URL.
+
+| URL | Must have | Only for a server inside the same private cluster |
+| --- | --- | --- |
+| every database URL, the migration Job's included | `sslmode=verify-full`, once (`require` and the other modes are refused) | `database.allowPlaintext: true` (`DATABASE_ALLOW_PLAINTEXT`) |
+| `VALKEY_URL` | starts with `rediss://`, no `tls` parameter | `valkey.allowPlaintext: true` (`VALKEY_ALLOW_PLAINTEXT`) |
+| `SESSION_VALKEY_URL` | the same | `session.valkeyAllowPlaintext: true` (`SESSION_VALKEY_ALLOW_PLAINTEXT`) |
+
+An opt-out accepts any URL for that server, so the platform's network must protect the traffic. The certificate must match the host name and chain to a certificate authority that Node.js already trusts. **The chart cannot mount a private one yet**, which also covers providers that sign with their own authority.
 
 ### Object storage identities
 
@@ -136,6 +148,15 @@ What happens, in order:
 1. A `pre-install` hook creates a ServiceAccount, then the migration Job. The Job runs `node migrate.mjs` as `pm_migrator`. If it fails, the release is not installed.
 2. The API and web Deployments start. The API's readiness probe (`/api/ready`) stays red until PostgreSQL answers.
 3. The Ingress or Route publishes the **web edge only**. The API Service is `ClusterIP` and a NetworkPolicy lets only the web pods reach it.
+
+## Back-channel logout
+
+The identity provider ends a session here by calling `POST /api/auth/backchannel-logout` on the API ([ADR-0011](../../../docs/decisions/0011-browser-session-model-bff.md), D6). **With the default values that call cannot arrive.** The web edge answers 404 to the path on purpose ([`infra/edge/Caddyfile`](../../edge/Caddyfile)), the API Service is `ClusterIP`, and `networkPolicy.identityProviderFrom` is empty.
+
+- **Provider in the same cluster:** set `networkPolicy.identityProviderFrom` to its namespace or pods, and set the client's back-channel logout URL in the realm to `http://<api service>.<namespace>.svc:<api.port>/api/auth/backchannel-logout`, with "session required" on. The API Service is the one `kubectl get svc` lists with the suffix `-api`.
+- **Provider outside the cluster:** it needs a private route to the API for this one path. The chart creates none. Do not open the path on the web edge or a public ingress.
+
+Without the call, a session ended at the provider stays usable until the API next checks it with the provider: on the first request after the access token it was given has expired (the realm's access token lifespan).
 
 ## Security posture
 
@@ -195,6 +216,7 @@ Needs `helm` 3 and `kubeconform` on `PATH` (or `HELM_BIN` and `KUBECONFORM_BIN`)
 ## Known gaps
 
 - CI has no Docker here, so no job yet runs `docker run --user 12345:0` against the built images to prove they start under an arbitrary UID with a read-only root. Add it to the CI image-build job.
-- The API does not read the OIDC, Valkey and SMTP variables yet; the chart passes them so the contract is fixed. Until the auth-session and outbox modules land they have no effect.
+- The API is given `VALKEY_URL` and opens no connection with it: it only refuses a `SESSION_VALKEY_URL` equal to it. The relay and worker use it.
+- Only the key guard sends mail. Notifications are not sent by e-mail yet, so the `smtp` values reach no other process. The API's NetworkPolicy still allows egress to `smtp.port`.
 - No ServiceMonitor, no Prometheus rules and no log shipper: the client's platform provides them.
 - Disaster recovery of the external services is the client's, as ADR-0012 sets out.

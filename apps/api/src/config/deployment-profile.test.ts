@@ -29,7 +29,7 @@ function captureError(environment: Record<string, string | undefined>): ConfigVa
 
 describe('DEPLOYMENT_PROFILE in production', () => {
   const production = {
-    DATABASE_URL: 'postgres://pm_app:S3cure-pw@db.internal:5432/pm',
+    DATABASE_URL: 'postgres://pm_app:S3cure-pw@db.internal:5432/pm?sslmode=verify-full',
     NODE_ENV: 'production',
     ...TEST_INSTALLATION,
     TELEMETRY_MODE: 'off',
@@ -87,7 +87,7 @@ describe('DEPLOYMENT_PROFILE in production', () => {
   it('reports the missing profile together with other production problems', () => {
     const error = captureError({
       ...production,
-      DATABASE_URL: 'postgres://pm_migrator:S3cure-pw@db.internal:5432/pm',
+      DATABASE_URL: 'postgres://pm_migrator:S3cure-pw@db.internal:5432/pm?sslmode=verify-full',
     });
 
     expect(error.issues.map((issue) => issue.variable).sort()).toEqual([
@@ -98,7 +98,10 @@ describe('DEPLOYMENT_PROFILE in production', () => {
 });
 
 describe('SECURITY_LOG_CLIENT_IP', () => {
-  const base = { DATABASE_URL: 'postgres://pm_app:pw-fixture@localhost:5432/pm', NODE_ENV: 'test' };
+  const base = {
+    DATABASE_URL: 'postgres://pm_app:pw-fixture@localhost:5432/pm?sslmode=verify-full',
+    NODE_ENV: 'test',
+  };
   const production = {
     ...base,
     NODE_ENV: 'production',
@@ -139,16 +142,19 @@ describe('SECURITY_LOG_CLIENT_IP', () => {
 describe('production guards follow the effective profile, whatever NODE_ENV is', () => {
   const unsetNodeEnv = {
     ...TEST_INSTALLATION,
-    DATABASE_URL: 'postgres://pm_app:S3cure-pw@db.internal:5432/pm',
+    DATABASE_URL: 'postgres://pm_app:S3cure-pw@db.internal:5432/pm?sslmode=verify-full',
     TELEMETRY_MODE: 'off',
     ...storageEnvironment,
   } as const;
 
   it.each([
-    ['DATABASE_URL', 'postgres://pm_migrator:S3cure-pw@db.internal:5432/pm'],
-    ['DATABASE_URL', 'postgres://pm_app:pm_app_dev@db.internal:5432/pm'],
-    ['DATABASE_URL', 'postgres://pm_relay:S3cure-pw@db.internal:5432/pm'],
-    ['DATABASE_MIGRATION_URL', 'postgres://pm_migrator:S3cure-pw@db.internal:5432/pm'],
+    ['DATABASE_URL', 'postgres://pm_migrator:S3cure-pw@db.internal:5432/pm?sslmode=verify-full'],
+    ['DATABASE_URL', 'postgres://pm_app:pm_app_dev@db.internal:5432/pm?sslmode=verify-full'],
+    ['DATABASE_URL', 'postgres://pm_relay:S3cure-pw@db.internal:5432/pm?sslmode=verify-full'],
+    [
+      'DATABASE_MIGRATION_URL',
+      'postgres://pm_migrator:S3cure-pw@db.internal:5432/pm?sslmode=verify-full',
+    ],
     ['S3_SECRET_ACCESS_KEY', 'minio_dev_password'],
   ])('refuses an unsafe %s when only the profile says production', (variable, value) => {
     const error = captureError({
@@ -181,7 +187,7 @@ describe('production guards follow the effective profile, whatever NODE_ENV is',
     'keeps Swagger UI and the dev defaults in the local profile with NODE_ENV %s',
     (nodeEnv) => {
       const config = loadConfig({
-        DATABASE_URL: 'postgres://pm_app:pm_app_dev@localhost:5432/pm',
+        DATABASE_URL: 'postgres://pm_app:pm_app_dev@localhost:5432/pm?sslmode=verify-full',
         DEPLOYMENT_PROFILE: 'local',
         NODE_ENV: nodeEnv,
       });
@@ -193,7 +199,7 @@ describe('production guards follow the effective profile, whatever NODE_ENV is',
 
 describe('a database URL that cannot be read, outside the local profile', () => {
   const production = {
-    DATABASE_URL: 'postgres://pm_app:S3cure-pw@db.internal:5432/pm',
+    DATABASE_URL: 'postgres://pm_app:S3cure-pw@db.internal:5432/pm?sslmode=verify-full',
     NODE_ENV: 'production',
     DEPLOYMENT_PROFILE: 'production',
     ...TEST_INSTALLATION,

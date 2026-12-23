@@ -34,6 +34,9 @@ image:
 # ----------------------------------------------------------------------------
 
 database:
+  # -- The API, relay, worker, sweeper and migration Job refuse a database URL without
+  # sslmode=verify-full. Set true only for a server inside the same private cluster.
+  allowPlaintext: false
   # PostgreSQL 16 or newer with row-level security. Two different logins, two
   # different Secrets, so the migrator login can be given to the Job alone.
   app:
@@ -129,6 +132,9 @@ oidc:
     key: OIDC_CLIENT_SECRET
 
 valkey:
+  # -- The API, relay and worker refuse a Valkey URL that is not rediss://. Set true only for a
+  # server inside the same private cluster.
+  allowPlaintext: false
   # -- TCP port of Valkey in the URL below (NetworkPolicy egress only).
   port: 6379
   urlSecretRef:
@@ -156,6 +162,8 @@ session:
   # -- The one public origin of the web app and the API, e.g. https://pm.client.example (no path,
   # no trailing slash). REQUIRED. Cookies, CSRF checks and the OIDC redirect URI derive from it.
   publicOrigin: ""
+  # -- The same opt-out as valkey.allowPlaintext, for the session Valkey.
+  valkeyAllowPlaintext: false
   valkeyUrlSecretRef:
     # -- Secret holding the URL of the session Valkey (redis:// or rediss://). A separate instance
     # from `valkey` (maxmemory-policy noeviction, AOF on); it listens on `valkey.port`. REQUIRED.
@@ -516,7 +524,8 @@ networkPolicy:
       matchLabels:
         network.openshift.io/policy-group: ingress
   # -- The identity provider, when its calls arrive from inside the cluster: a namespaceSelector,
-  # podSelector or ipBlock allowed to reach the API pods for back-channel logout. Empty: none.
+  # podSelector or ipBlock allowed to reach the API pods for back-channel logout. Empty: none,
+  # and the provider then cannot end a session here: see "Back-channel logout" in the README.
   identityProviderFrom: {}
   # -- Ports of the cluster DNS service (53 on most clusters, 5353 on OpenShift).
   dnsPorts: [53, 5353]
