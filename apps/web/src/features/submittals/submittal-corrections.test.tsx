@@ -3,8 +3,8 @@ import {
   completeAttachmentRoute,
   decideWorkflowStepRoute,
   downloadAttachmentRoute,
-  listProgressNodesRoute,
   listSubmittalsRoute,
+  listSubmittalWorkPackagesRoute,
   removeSubmittalFileRoute,
   setSubmittalFileRoute,
   updateSubmittalRoute,
@@ -18,6 +18,7 @@ import { OTHER_PROJECT, refusal, TEST_ORGANISATION_ID, TEST_PROJECT } from '../.
 import {
   attachment,
   fakeSubmittals,
+  namedFile,
   reviewStep,
   submittal,
   type FakeSubmittals,
@@ -46,7 +47,7 @@ const draft = (changes = {}) =>
     ref: null,
     reviewSteps: [],
     actions: ['edit', 'submit'],
-    files: [{ attachmentId: SHEET.id, role: 'datasheet' }],
+    files: [namedFile(SHEET.id, 'datasheet')],
     ...changes,
   });
 
@@ -195,26 +196,28 @@ describe('a colleague decides first', () => {
 });
 
 describe('the work package of a shop drawing', () => {
-  const nodes = (code: string, name: string) => ({
-    '': [
-      { wbsNodeId: `0190c7a1-0000-7000-8000-00000000b00${code}`, code, name, hasChildren: false },
-    ],
+  const choice = (code: string, nameEn: string) => ({
+    id: `0190c7a1-0000-7000-8000-00000000b00${code}`,
+    code,
+    nameEn,
+    nameAr: null,
+    parents: [],
   });
-  const wbs = {
-    [TEST_PROJECT.projectId]: nodes('1', 'Tower structure'),
-    [OTHER_PROJECT.projectId]: nodes('2', 'Quay wall'),
+  const packages = {
+    [TEST_PROJECT.projectId]: [choice('1', 'Tower structure')],
+    [OTHER_PROJECT.projectId]: [choice('2', 'Quay wall')],
   };
 
   it('offers_only_the_packages_of_the_forms_own_project', async () => {
     const { sent } = await open(
-      { records: [draft({ kind: 'shop_drawing', countryOfOrigin: null, files: [] })], wbs },
+      { records: [draft({ kind: 'shop_drawing', countryOfOrigin: null, files: [] })], packages },
       RECORD,
     );
     await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
     const picker = await screen.findByLabelText('Work package');
     await within(picker).findByRole('option', { name: '1 · Tower structure' });
     expect(within(picker).queryByRole('option', { name: /Quay wall/ })).not.toBeInTheDocument();
-    for (const call of sent(listProgressNodesRoute)) {
+    for (const call of sent(listSubmittalWorkPackagesRoute)) {
       expect(call?.params).toEqual({ projectId: TEST_PROJECT.projectId });
     }
     await userEvent.selectOptions(picker, '1 · Tower structure');
@@ -225,20 +228,38 @@ describe('the work package of a shop drawing', () => {
       });
     });
   });
-});
 
-describe('a role that may not list the work packages', () => {
-  it('is_told_who_can_choose_one', async () => {
+  it('keeps_a_package_the_list_no_longer_offers', async () => {
+    const kept = '0190c7a1-0000-7000-8000-00000000b009';
     await open({
-      records: [draft({ kind: 'shop_drawing', countryOfOrigin: null, files: [] })],
+      records: [
+        draft({
+          kind: 'shop_drawing',
+          files: [],
+          wbsNodeId: kept,
+          workPackage: { code: 'OLD', nameEn: 'Old works', nameAr: null, parents: [] },
+        }),
+      ],
+      packages,
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    const picker = await screen.findByLabelText('Work package');
+    await within(picker).findByRole('option', { name: 'OLD · Old works' });
+    expect(picker).toHaveValue(kept);
+  });
+
+  it('says_when_the_list_cannot_be_loaded', async () => {
+    await open({
+      records: [draft({ kind: 'shop_drawing', files: [] })],
       failOnce: {
-        [listProgressNodesRoute.operationId]: [
-          refusal(403, 'FORBIDDEN', listProgressNodesRoute.operationId),
+        [listSubmittalWorkPackagesRoute.operationId]: [
+          refusal(403, 'FORBIDDEN', listSubmittalWorkPackagesRoute.operationId),
         ],
       },
     });
     await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
-    expect(await screen.findByText(/your role cannot list the work packages/i)).toBeVisible();
+    expect(await screen.findByText('The work packages could not be loaded')).toBeVisible();
+    expect(screen.queryByText(/your role cannot list/i)).not.toBeInTheDocument();
   });
 });
 
@@ -290,10 +311,7 @@ describe('the link to a file', () => {
     const server: FakeSubmittals = {
       records: [
         draft({
-          files: [
-            { attachmentId: SHEET.id, role: 'datasheet' },
-            { attachmentId: extra.id, role: 'sample_photo' },
-          ],
+          files: [namedFile(SHEET.id, 'datasheet'), namedFile(extra.id, 'sample_photo')],
         }),
       ],
       files: [SHEET, extra],
