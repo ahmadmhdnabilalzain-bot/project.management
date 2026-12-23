@@ -225,9 +225,9 @@
       "title": "Title"
     },
     "formError": {
-      "packageGone": "This work package can no longer be chosen. Choose another.",
       "titleNeeded": "Give a title in English or Arabic.",
-      "invalid": "This value is not accepted."
+      "invalid": "This value is not accepted.",
+      "packageGone": "This work package can no longer be chosen. Choose another."
     },
     "files": {
       "role": "What the file is",
@@ -301,10 +301,10 @@
       "theirs": "With {{name}} since {{date}}"
     },
     "workPackage": {
-      "loading": "Loading work packages…",
       "none": "No work package",
       "current": "The one already chosen",
-      "loadFailed": "The work packages could not be loaded"
+      "loadFailed": "The work packages could not be loaded",
+      "loading": "Loading work packages…"
     },
     "missing": {
       "file": "File: {{role}}",
@@ -333,10 +333,6 @@
     "overtaken": "The record has changed since you opened this. Close it and look at the record again.",
     "unconfirmed": "We could not confirm it",
     "unconfirmedBody": "The answer did not reach us, so it may or may not have been done. Check the record before you try again.",
-    "submitWaits": {
-      "pending": "A file is still being prepared for review. Submit works once it is ready.",
-      "refused": "A file cannot be prepared for review. Replace it before you submit."
-    },
     "sign": {
       "review": "Review and sign",
       "title": "Sign your decision",
@@ -386,6 +382,10 @@
         "revoked": "Withdrawn"
       },
       "checkedAgainst": "Checked against the platform’s records."
+    },
+    "submitWaits": {
+      "pending": "A file is still being prepared for review. Submit works once it is ready.",
+      "refused": "A file cannot be prepared for review. Replace it before you submit."
     }
   }
 }

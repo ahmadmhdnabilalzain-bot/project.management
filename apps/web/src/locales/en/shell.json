@@ -71,5 +71,14 @@
     "authority": "Authority",
     "master_developer": "Master developer",
     "fm_operator": "Facilities management operator"
+  },
+  "updates": {
+    "bell": "Updates",
+    "bellUnread_one": "Updates, {{count}} unread",
+    "bellUnread_other": "Updates, {{count}} unread",
+    "bellCapped_one": "Updates, more than {{count}} unread",
+    "bellCapped_other": "Updates, more than {{count}} unread",
+    "arrived_one": "{{count}} new update",
+    "arrived_other": "{{count}} new updates"
   }
 }

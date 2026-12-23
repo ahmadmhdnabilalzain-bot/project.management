@@ -200,8 +200,9 @@ describe('the demo submittals', () => {
     await seed();
     // The three shop drawings have their sheet; a material submittal has two files and no sheet.
     expect(attached.filter((file) => file !== null)).toEqual([
-      'ARC-SD-502-A.pdf',
+      // The answered one first: the seed decides those before it sends the open ones.
       'STR-SD-101-C.pdf',
+      'ARC-SD-502-A.pdf',
       'ARC-SD-501-A.pdf',
     ]);
     const materials = DEMO_SUBMITTALS.filter(({ kind }) => kind === 'mas').length;

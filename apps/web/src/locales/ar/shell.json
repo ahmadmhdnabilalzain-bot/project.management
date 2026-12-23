@@ -71,5 +71,26 @@
     "authority": "الجهة الحكومية",
     "master_developer": "المطوّر الرئيسي",
     "fm_operator": "مشغّل إدارة المرافق"
+  },
+  "updates": {
+    "bell": "المستجدات",
+    "bellUnread_zero": "المستجدات، لا شيء غير مقروء",
+    "bellUnread_one": "المستجدات، واحدة غير مقروءة",
+    "bellUnread_two": "المستجدات، اثنتان غير مقروءتين",
+    "bellUnread_few": "المستجدات، {{count}} غير مقروءة",
+    "bellUnread_many": "المستجدات، {{count}} غير مقروءة",
+    "bellUnread_other": "المستجدات، {{count}} غير مقروءة",
+    "bellCapped_zero": "المستجدات، أكثر من {{count}} غير مقروءة",
+    "bellCapped_one": "المستجدات، أكثر من واحدة غير مقروءة",
+    "bellCapped_two": "المستجدات، أكثر من اثنتين غير مقروءتين",
+    "bellCapped_few": "المستجدات، أكثر من {{count}} غير مقروءة",
+    "bellCapped_many": "المستجدات، أكثر من {{count}} غير مقروءة",
+    "bellCapped_other": "المستجدات، أكثر من {{count}} غير مقروءة",
+    "arrived_zero": "لا مستجدات جديدة",
+    "arrived_one": "مستجدة جديدة واحدة",
+    "arrived_two": "مستجدتان جديدتان",
+    "arrived_few": "{{count}} مستجدات جديدة",
+    "arrived_many": "{{count}} مستجدة جديدة",
+    "arrived_other": "{{count}} مستجدة جديدة"
   }
 }
