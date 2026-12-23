@@ -58,7 +58,7 @@ export const companyAdministratorInvitedNotification = defineNotificationType({
       companyAdministratorInvitedV1.payload.parse(event.payload);
     const actor = event.envelope.actor.id;
     const found = await administrators(tx, organisationId, {
-      not: actor === null || actor === undefined ? [invited] : [invited, actor],
+      not: actor === null ? [invited] : [invited, actor],
     });
     return found.map(({ userId }) => ({ userId, organisationId }));
   },
