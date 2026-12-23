@@ -1059,7 +1059,7 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
 
   > dont worry about my timing of meeting.
   > you do a trial whenever you want
-
+  >
   > just make sure its ready for the trial. so make sure things are running 100% prior trial cause it will be a direct deployment
 
 - **Interpretation:**
