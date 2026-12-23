@@ -7,6 +7,8 @@ export interface SubmittalPanelProps {
   readonly reference: string | null;
   readonly titleEn: string | null;
   readonly titleAr: string | null;
+  /** The revision that is open. The first one sent is 1. */
+  readonly revisionNo: number;
 }
 
 /** All the app knows of the showcase: its routes, its menu entries and its panel on a submittal. */

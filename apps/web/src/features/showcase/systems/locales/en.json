@@ -110,7 +110,8 @@
     "new_problem": "New problem",
     "still_open": "Still open",
     "changed": "Changed",
-    "unchanged": "No change"
+    "unchanged": "No change",
+    "answered": "Answered, to be judged"
   },
   "was": "Was: {{value}}",
   "comparison": "Specified and offered",
@@ -197,5 +198,7 @@
     "late": "{{number}} late",
     "none": "none late"
   },
-  "commentOn": "Comment on revision {{revision}}"
+  "commentOn": "Comment on revision {{revision}}",
+  "anotherProduct": "Another product than {{number}}: no comparison with it.",
+  "anotherProductShort": "Another product"
 }

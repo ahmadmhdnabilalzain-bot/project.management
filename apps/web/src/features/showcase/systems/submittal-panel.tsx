@@ -9,29 +9,38 @@ import { useProjectId } from '../../../shell/use-project-id';
 import { PreviewMark } from '../ui/preview-mark';
 import { showcaseHref } from '../ui/record-link';
 import { useViewer } from '../viewer';
-import { useSystemsData } from './data';
-import { comparisonOf, roundsOf } from './model';
+import { useSystemsData, type SpecifiedSystem } from './data';
+import { comparisonOf } from './model';
 import { MAKER_TONE, useWords } from './words';
 import { StatusPill } from '../ui';
 
-export function SubmittalPanel({ reference, titleEn, titleAr }: SubmittalPanelProps) {
+/**
+ * The example data of the revision that is open, and of no other: the submittal by its number, or
+ * else by its title, and its revision by its place, since the data counts from 0.
+ */
+function revisionOf(systems: readonly SpecifiedSystem[], open: SubmittalPanelProps) {
+  const all = systems.flatMap((system) =>
+    system.submissions.map((submission) => ({ system, submission })),
+  );
+  const match =
+    all.find(({ submission }) => submission.number === open.reference) ??
+    all.find(
+      ({ submission }) => submission.title === open.titleEn || submission.title_ar === open.titleAr,
+    );
+  const revision = match?.submission.revisions[open.revisionNo - 1];
+  return match && revision ? { system: match.system, revision } : undefined;
+}
+
+export function SubmittalPanel({ reference, titleEn, titleAr, revisionNo }: SubmittalPanelProps) {
   const words = useWords();
   const { t, number, pick } = words;
   const { systems } = useSystemsData();
   const projectId = useProjectId() ?? '';
   const viewer = useViewer();
-  const found = systems
-    .flatMap((system) => roundsOf(system).map((round) => ({ system, round })))
-    .filter(
-      ({ round }) =>
-        round.submission.number === reference ||
-        round.submission.title === titleEn ||
-        round.submission.title_ar === titleAr,
-    )
-    .at(-1);
+  const found = revisionOf(systems, { reference, titleEn, titleAr, revisionNo });
   if (!found || !viewer) return null;
-  const { system, round } = found;
-  const { summary, maker } = comparisonOf(system, round.revision);
+  const { system, revision } = found;
+  const { summary, maker } = comparisonOf(system, revision);
 
   return (
     <Card title={t('panel.title')} actions={<PreviewMark />}>
@@ -46,7 +55,7 @@ export function SubmittalPanel({ reference, titleEn, titleAr }: SubmittalPanelPr
           })}
         </p>
         <p className="flex flex-wrap items-center gap-2 text-sm">
-          <bdi>{round.revision.maker}</bdi>
+          <bdi>{revision.maker}</bdi>
           <StatusPill tone={MAKER_TONE[maker]}>{t(`maker.${maker}`)}</StatusPill>
         </p>
         <Link

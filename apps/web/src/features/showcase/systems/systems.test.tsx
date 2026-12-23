@@ -1,5 +1,5 @@
 /** The systems pages in the real app, on the example data, for each party. */
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { physicalDirectionClasses, seriousViolations } from '../../../test/axe';
@@ -23,6 +23,9 @@ describe('the list of systems', () => {
     const [, first] = within(screen.getByRole('table', { name: 'Systems' })).getAllByRole('row');
     expect(first).toHaveTextContent('Consultant (you)');
     expect(screen.getByText('Waiting for you')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(document.title).toContain('Systems');
+    });
     expect(await seriousViolations()).toEqual([]);
     expect(physicalDirectionClasses(document.body)).toEqual([]);
   }, 30_000);

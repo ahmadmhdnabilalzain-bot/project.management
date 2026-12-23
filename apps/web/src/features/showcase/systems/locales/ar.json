@@ -110,7 +110,8 @@
     "new_problem": "مشكلة جديدة",
     "still_open": "ما زال مفتوحاً",
     "changed": "تغيّر",
-    "unchanged": "دون تغيير"
+    "unchanged": "دون تغيير",
+    "answered": "أُجيب عنه ويحتاج تقديراً"
   },
   "was": "كان: {{value}}",
   "comparison": "المحدد والمعروض",
@@ -197,5 +198,7 @@
     "late": "المتأخر: {{number}}",
     "none": "لا تأخير"
   },
-  "commentOn": "ملاحظة على المراجعة {{revision}}"
+  "commentOn": "ملاحظة على المراجعة {{revision}}",
+  "anotherProduct": "منتج آخر غير المقدَّم في {{number}}: لا تجري المقارنة بينهما.",
+  "anotherProductShort": "منتج آخر"
 }
