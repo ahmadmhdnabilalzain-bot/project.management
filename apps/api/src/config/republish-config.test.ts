@@ -9,9 +9,10 @@ const environment = {
   CLIENT_NAME: 'acme-build',
   APP_VERSION: 'v1.4.2',
   APP_COMMIT: '0123abc',
-  VALKEY_URL: 'redis://:valkey-fixture-password@localhost:6379',
-  EVENTS_RELAY_DATABASE_URL: 'postgres://pm_relay:relay-fixture-password@localhost:5432/pm',
-  DATABASE_URL: 'postgres://pm_app:app-fixture-password@localhost:5432/pm',
+  VALKEY_URL: 'rediss://:valkey-fixture-password@localhost:6379',
+  EVENTS_RELAY_DATABASE_URL:
+    'postgres://pm_relay:relay-fixture-password@localhost:5432/pm?sslmode=verify-full',
+  DATABASE_URL: 'postgres://pm_app:app-fixture-password@localhost:5432/pm?sslmode=verify-full',
   EVENTS_SIGNING_KEY_ID: 'k1',
   EVENTS_SIGNING_PRIVATE_KEY: 'c2lnbmluZw==',
 };
@@ -42,19 +43,22 @@ describe('the configuration of the republish command', () => {
   });
 
   it.each(['demo', 'production'])('refuses the migration owner in the %s profile', (profile) => {
-    expect(problems('postgres://pm_migrator:a-long-fixture-password@db:5432/pm', profile)).toEqual([
-      expect.stringContaining('migration owner'),
-    ]);
+    expect(
+      problems(
+        'postgres://pm_migrator:a-long-fixture-password@db:5432/pm?sslmode=verify-full',
+        profile,
+      ),
+    ).toEqual([expect.stringContaining('migration owner')]);
   });
 
   it('refuses a development default password outside the local profile', () => {
-    expect(problems('postgres://pm_app:pm_app_dev@db:5432/pm', 'demo')).toEqual([
-      expect.stringContaining('default password'),
-    ]);
+    expect(problems('postgres://pm_app:pm_app_dev@db:5432/pm?sslmode=verify-full', 'demo')).toEqual(
+      [expect.stringContaining('default password')],
+    );
   });
 
   it('refuses a password too short to redact in production', () => {
-    expect(problems('postgres://pm_app:ab@db:5432/pm')).toEqual([
+    expect(problems('postgres://pm_app:ab@db:5432/pm?sslmode=verify-full')).toEqual([
       expect.stringMatching(/^DATABASE_URL: /),
     ]);
   });

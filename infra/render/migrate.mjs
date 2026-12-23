@@ -12,6 +12,10 @@
 // schema-owner role `pm_migrator`. Migrations take locks and may use session state,
 // which PgBouncer transaction pooling does not support. The URL is never logged.
 //
+// In the production profile the URL must use verified TLS (sslmode=verify-full), the same rule
+// as the API's (apps/api/src/config/transport-security.ts), with the same opt-out
+// DATABASE_ALLOW_PLAINTEXT=true for a server inside the same private cluster.
+//
 // Output is one JSON object per line, like the API's own logs. Exit code 0 means
 // every migration is applied; anything else makes Render abort the deploy and
 // keep the previous version running.
@@ -91,6 +95,26 @@ function log(level, message, fields = {}) {
   );
 }
 
+/** An unset profile is production in the image, which bakes in NODE_ENV=production. */
+function checkTransport(url) {
+  const profile = process.env.DEPLOYMENT_PROFILE?.trim() || undefined;
+  const isProduction =
+    profile === 'production' || (profile === undefined && process.env.NODE_ENV === 'production');
+  if (!isProduction) return;
+  if (process.env.NODE_TLS_REJECT_UNAUTHORIZED === '0') {
+    throw new Error('NODE_TLS_REJECT_UNAUTHORIZED must not be 0 in the production profile.');
+  }
+  const modes = url.searchParams.getAll('sslmode');
+  const isVerified = modes.length === 1 && modes[0] === 'verify-full';
+  if (!isVerified && process.env.DATABASE_ALLOW_PLAINTEXT !== 'true') {
+    throw new Error(
+      'DATABASE_MIGRATION_URL must use verified TLS in the production profile: add ' +
+        'sslmode=verify-full to the URL. Only for a server inside the same private cluster, set ' +
+        'DATABASE_ALLOW_PLAINTEXT=true instead.',
+    );
+  }
+}
+
 async function main() {
   const url = process.env.DATABASE_MIGRATION_URL;
   if (url === undefined || url.trim() === '') {
@@ -102,6 +126,8 @@ async function main() {
       'DATABASE_MIGRATION_URL points at a pooled (PgBouncer) endpoint; use the direct URL.',
     );
   }
+
+  checkTransport(parsed);
 
   // One connection: migrations run sequentially in a single session.
   const pool = new pg.Pool({
