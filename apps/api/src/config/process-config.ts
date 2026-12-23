@@ -54,6 +54,7 @@ import {
 import { checkTelemetryEnv, telemetryEnvShape, toTelemetryConfig } from './telemetry-config.js';
 import { toDocumentStorage } from './worker-document-storage.js';
 import {
+  assertRendererSet,
   checkWorkerRenderer,
   type RendererConnection,
   toWorkerRenderer,
@@ -465,7 +466,10 @@ export function loadWorkerConfig(
         base.moduleSwitches.isEnabled('document-control') ||
         effectiveScanner(env, effectiveProfile(env)) === 'clamav',
     }),
-    renderer: toWorkerRenderer(env),
+    renderer: assertRendererSet(toWorkerRenderer(env), {
+      production: effectiveProfile(env) === 'production',
+      documentsOn: base.moduleSwitches.isEnabled('document-control'),
+    }),
     scan: toScanConfig(env, effectiveProfile(env)),
     orphanSweep: env.ATTACHMENT_ORPHAN_SWEEP,
     maxUploadBytes: env.ATTACHMENT_MAX_SIZE_BYTES,

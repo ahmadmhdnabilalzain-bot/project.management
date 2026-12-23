@@ -15,7 +15,7 @@ import { RegisterTable } from './register-table';
 import { useNameList } from './submittal-text';
 import { readView, type RegisterView } from './register-view';
 import { useSubmittalRegister } from './submittal-queries';
-import { oldestFirst } from './timing';
+import { mostOverdueFirst, oldestFirst } from './timing';
 
 /** The submittal register. It opens on what waits for the caller's company. */
 export function RegisterPage() {
@@ -29,10 +29,12 @@ export function RegisterPage() {
   const [isCreating, setCreating] = useState(false);
   const register = useSubmittalRegister(user, projectId, view);
   const rows = register.data?.pages.flatMap((page) => page.data) ?? [];
-  const isQueue = view.view !== 'all';
-  // The server lists newest first, so the oldest wait is known only once every page is read.
+  const isQueue = view.view === undefined;
+  const isLate = view.view === 'late';
+  // The server lists newest first, so the oldest wait and the most overdue review are known only
+  // once every page is read.
   const { hasNextPage, isFetchingNextPage, fetchNextPage, isFetchNextPageError } = register;
-  const hasMoreToRead = isQueue && hasNextPage && !isFetchNextPageError;
+  const hasMoreToRead = (isQueue || isLate) && hasNextPage && !isFetchNextPageError;
   useEffect(() => {
     if (hasMoreToRead && !isFetchingNextPage) void fetchNextPage();
   }, [hasMoreToRead, isFetchingNextPage, fetchNextPage]);
@@ -44,6 +46,8 @@ export function RegisterPage() {
 
   const empty = view.q ? (
     <EmptyState headingLevel={2} title={t('register.noMatchTitle')} />
+  ) : view.view === 'late' ? (
+    <EmptyState headingLevel={2} title={t('submittals.review.noneLate')} />
   ) : view.view === 'all' ? (
     <EmptyState
       headingLevel={2}
@@ -120,8 +124,8 @@ export function RegisterPage() {
       {!isQueue && (!register.error || rows.length > 0) && (
         <RegisterTable
           projectId={projectId}
-          rows={rows}
-          isLoading={register.isPending}
+          rows={isLate ? mostOverdueFirst(rows) : rows}
+          isLoading={register.isPending || (isLate && hasMoreToRead)}
           empty={empty}
           footer={
             rows.length > 0 && (
@@ -202,8 +206,9 @@ function ViewTabs({ view }: { readonly view: RegisterView }) {
   const q = view.q === undefined ? {} : { q: view.q };
   return (
     <nav aria-label={t('submittals.views')} className="flex gap-1">
-      {tab(t('submittals.waiting'), q, view.view !== 'all')}
+      {tab(t('submittals.waiting'), q, view.view === undefined)}
       {tab(t('submittals.all'), { ...q, view: 'all' }, view.view === 'all')}
+      {tab(t('submittals.review.late'), { ...q, view: 'late' }, view.view === 'late')}
     </nav>
   );
 }

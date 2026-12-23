@@ -18,6 +18,9 @@ const WORKER = {
   EVENTS_VERIFY_PUBLIC_KEYS: 'k1:cHVibGlj',
   ATTACHMENT_ORPHAN_SWEEP: 'off',
   WORKFLOW_TIMERS: 'off',
+  RENDERER_URL: 'http://renderer:3000',
+  RENDERER_USERNAME: 'worker',
+  RENDERER_PASSWORD: 'renderer-password',
 };
 const BUCKET = { S3_REGION: 'me-central-1', S3_BUCKET: 'files' };
 const DOCUMENT = {

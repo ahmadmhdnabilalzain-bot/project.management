@@ -19,6 +19,8 @@ import { useMarkup } from './markup/provider';
 import { EMPTY_MARK } from './signing/mark';
 import { readDraft, removeDraft, writeDraft, type DraftOwner } from './signing/signing-draft';
 import { isDraftsChanged } from './signing/signing-error';
+import { asksResubmissionDate, RESUBMISSION_LIMIT_DAYS, uaeDateIn } from './resubmission';
+import { ResubmissionField } from './resubmission-field';
 import { SigningStep } from './signing/signing-step';
 import { useStepDecision } from './submittal-queries';
 
@@ -101,6 +103,11 @@ function DecisionPanel({
   const [isFixing, setFixing] = useState(false);
   const [comment, setComment] = useState(kept?.comment ?? '');
   const [mark, setMark] = useState(kept?.mark ?? EMPTY_MARK);
+  // The server's proposal skips weekends and the project's holidays.
+  const [sendAgainBy, setSendAgainBy] = useState(
+    () => kept?.resubmissionDueOn ?? submittal.proposedResubmissionOn ?? uaeDateIn(7),
+  );
+  const [dateProblem, setDateProblem] = useState<'sendAgainTooSoon' | 'sendAgainTooFar'>();
   const [problem, setProblem] = useState<'needed' | 'invalid'>();
   // What was last sent, kept so that a lost answer can be told from a colleague's decision.
   const [sent, setSent] = useState<StepDecisionBody>();
@@ -108,10 +115,15 @@ function DecisionPanel({
   const name = useId();
   const chosen = step.choices.find((choice) => choice.outcome === outcome);
   const isRequired = chosen?.commentRequired === true;
+  const isDated = asksResubmissionDate(step.stepKey, chosen?.outcome);
+  const terms = isDated ? { resubmissionDueOn: sendAgainBy } : {};
   // Blank is no comment; anything else is kept in the one form the server stores.
   const written = comment.trim() === '' ? undefined : decisionCommentSchema.safeParse(comment);
   const isComplete = (): boolean => {
-    if (written === undefined && isRequired) setProblem('needed');
+    if (isDated && sendAgainBy < uaeDateIn(1)) setDateProblem('sendAgainTooSoon');
+    else if (isDated && sendAgainBy > uaeDateIn(RESUBMISSION_LIMIT_DAYS))
+      setDateProblem('sendAgainTooFar');
+    else if (written === undefined && isRequired) setProblem('needed');
     else if (written && !written.success) setProblem('invalid');
     else return true;
     return false;
@@ -131,7 +143,7 @@ function DecisionPanel({
   useEffect(() => {
     if (!isSigned) return;
     if (isRecorded || outcome === undefined) removeDraft(storage, step.stepId);
-    else writeDraft(storage, step.stepId, { ...owner, outcome, comment, mark });
+    else writeDraft(storage, step.stepId, { ...owner, outcome, comment, mark, ...terms });
   });
   if (isRecorded) {
     return <DecisionRecorded decision={label(mine)} />;
@@ -217,6 +229,17 @@ function DecisionPanel({
           }}
         />
       )}
+      {isDated && (
+        <ResubmissionField
+          value={sendAgainBy}
+          problem={dateProblem}
+          isDisabled={isFixing}
+          onChange={(value) => {
+            setSendAgainBy(value);
+            setDateProblem(undefined);
+          }}
+        />
+      )}
       {isSigned && chosen ? (
         <SigningStep
           projectId={projectId}
@@ -229,6 +252,7 @@ function DecisionPanel({
           }}
           onBusy={setFixing}
           comment={written?.success ? written.data : undefined}
+          resubmissionDueOn={isDated ? sendAgainBy : undefined}
           onCheck={isComplete}
           mark={mark}
           onMark={setMark}
@@ -268,6 +292,7 @@ function DecisionPanel({
                 const body = {
                   outcome: chosen.outcome,
                   ...(written?.success ? { comment: written.data } : {}),
+                  ...terms,
                   ...(markup?.stepDrafts ? { reviewDrafts: markup.stepDrafts } : {}),
                 };
                 setSent(body);

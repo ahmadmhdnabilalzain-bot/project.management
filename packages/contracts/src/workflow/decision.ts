@@ -63,6 +63,11 @@ export const stepDecisionRequestSchema = z.strictObject({
   outcome: z.enum(WORKFLOW_DECISION_OUTCOMES),
   comment: decisionCommentSchema.optional(),
   signature: decisionSignatureSchema.optional(),
+  /**
+   * The date, in the UAE, by which what is sent back has to come again. Only for a step of a
+   * record that keeps one; it must be after today.
+   */
+  resubmissionDueOn: z.iso.date().optional(),
   reviewDrafts: reviewDraftsSchema.optional(),
 });
 export type StepDecisionBody = z.infer<typeof stepDecisionRequestSchema>;

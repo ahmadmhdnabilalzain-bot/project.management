@@ -15,6 +15,7 @@ import { AnswerCard } from './answer-card';
 import { ReadyDocuments } from './answer-documents';
 import { AnswerStage } from './answer-stage';
 import { DecisionComments } from './decision-comments';
+import { DatesCard } from './dates-card';
 import { DecisionArea } from './decision-panel';
 import { DocumentStage } from './document-stage';
 import { FilesCard } from './files-card';
@@ -175,6 +176,7 @@ function Submittal({
             shownId={chosenId}
             onShow={show}
           />
+          <DatesCard submittal={submittal} />
           <Card>
             <Heading level={2} className="mb-3 text-lg">
               {t('submittals.details')}

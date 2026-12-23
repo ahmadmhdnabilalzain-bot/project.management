@@ -303,7 +303,11 @@
       "closed": "لم تعد هذه الخطوة مفتوحة لقراركم. راجعوا مسار المراجعة أعلاه. احتُفظ بما كتبتموه هنا لنسخه.",
       "discard": "حذف النص",
       "yours": "ما كتبتموه",
-      "recorded": "سُجّل القرار: {{decision}}"
+      "recorded": "سُجّل القرار: {{decision}}",
+      "sendAgainBy": "تُعاد بحلول",
+      "sendAgainTooSoon": "اختاروا تاريخًا بعد اليوم.",
+      "sendAgainTooFar": "اختاروا تاريخًا خلال 180 يومًا.",
+      "sendAgainDayOff": "هذا يوم عطلة. يوم العمل التالي هو {{date}}."
     },
     "outcome": {
       "approved": "معتمد",
@@ -537,6 +541,33 @@
         "revoked": "مسحوب"
       },
       "checkedAgainst": "تم التحقق بالمقارنة مع سجلات المنصة."
+    },
+    "review": {
+      "late": "المتأخرة",
+      "ownCheck": "لدى المقاول لتدقيقه الداخلي",
+      "noneLate": "لا توجد مراجعة متأخرة",
+      "dueOn": "تستحق المراجعة في {{date}}",
+      "today": "تستحق اليوم",
+      "left_zero": "بقي {{count}} يوم",
+      "left_one": "بقي يوم واحد",
+      "left_two": "بقي يومان",
+      "left_few": "بقي {{count}} أيام",
+      "left_many": "بقي {{count}} يومًا",
+      "left_other": "بقي {{count}} يوم",
+      "sendAgainBy": "تُعاد بحلول {{date}}"
+    },
+    "dates": {
+      "title": "التواريخ",
+      "sent": "تاريخ التقديم",
+      "reviewDue": "تستحق المراجعة",
+      "answered": "تاريخ الرد",
+      "sendAgain": "تُعاد بحلول",
+      "after_zero": "بعد {{count}} يوم",
+      "after_one": "بعد يوم واحد",
+      "after_two": "بعد يومين",
+      "after_few": "بعد {{count}} أيام",
+      "after_many": "بعد {{count}} يومًا",
+      "after_other": "بعد {{count}} يوم"
     }
   }
 }

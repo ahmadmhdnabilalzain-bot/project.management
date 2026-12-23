@@ -287,7 +287,11 @@
       "closed": "This step is no longer open for your decision. Look at the review above. What you wrote is kept here to copy.",
       "discard": "Discard my text",
       "yours": "What you wrote",
-      "recorded": "Decision recorded: {{decision}}"
+      "recorded": "Decision recorded: {{decision}}",
+      "sendAgainBy": "Send again by",
+      "sendAgainTooSoon": "Choose a date after today.",
+      "sendAgainTooFar": "Choose a date within 180 days.",
+      "sendAgainDayOff": "That is a day off. The next working day is {{date}}."
     },
     "outcome": {
       "approved": "Approved",
@@ -509,6 +513,25 @@
         "revoked": "Withdrawn"
       },
       "checkedAgainst": "Checked against the platform’s records."
+    },
+    "review": {
+      "late": "Late",
+      "ownCheck": "With the contractor for its own check",
+      "noneLate": "No review is late",
+      "dueOn": "Review due {{date}}",
+      "today": "Due today",
+      "left_one": "{{count}} day left",
+      "left_other": "{{count}} days left",
+      "sendAgainBy": "Send again by {{date}}"
+    },
+    "dates": {
+      "title": "Dates",
+      "sent": "Submitted",
+      "reviewDue": "Review due",
+      "answered": "Answered",
+      "sendAgain": "Send again by",
+      "after_one": "after {{count}} day",
+      "after_other": "after {{count}} days"
     }
   }
 }
