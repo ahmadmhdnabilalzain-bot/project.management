@@ -13,7 +13,12 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { configureHttpApp, createFastifyAdapter } from '../src/bootstrap/configure-http-app.js';
 import { loadConfig } from '../src/config/index.js';
-import { definition, serial, step } from '../src/modules/platform/workflow/domain/fixtures.js';
+import {
+  definition,
+  group,
+  serial,
+  step,
+} from '../src/modules/platform/workflow/domain/fixtures.js';
 import {
   WORKFLOW_ASSIGNEE_RESOLVER,
   WORKFLOW_MODULE_REGISTRY,
@@ -84,13 +89,13 @@ const audit = new AuditWriter();
 
 /** The sign-in as the real check reports it, with its event in the tenant's chain. */
 const stepUp: StepUpPort = {
-  require: async (_request: PrincipalRequest, level) => {
+  require: async (request: PrincipalRequest, level) => {
     if (!signedInRecently) throw new StepUpRequiredError(level);
     const eventId = randomUUID();
     await harness.database.withTenant(IDS.tenantA, (tx) =>
       audit.record(tx, {
         actorType: 'user',
-        actorId: principal.userId,
+        actorId: request.principal?.userId ?? principal.userId,
         action: 'auth.stepup.reauthenticated',
         recordType: 'auth_event',
         recordId: eventId,
@@ -109,11 +114,17 @@ const stepUp: StepUpPort = {
   },
 };
 
-const post = (url: string, rowVersion: number, payload: object, key: string = randomUUID()) =>
+const post = (
+  url: string,
+  rowVersion: number,
+  payload: object,
+  key: string = randomUUID(),
+  extra: Record<string, string> = {},
+) =>
   app.inject({
     method: 'POST',
     url: `/api/v1/projects/${IDS.projectA1}${url}`,
-    headers: { 'idempotency-key': `"${key}"`, 'if-match': `"${String(rowVersion)}"` },
+    headers: { 'idempotency-key': `"${key}"`, 'if-match': `"${String(rowVersion)}"`, ...extra },
     payload,
   });
 
@@ -134,7 +145,7 @@ const testPort: SignableRecordPort = {
       attachments: [],
       fullyVisible: true,
       context: { workflowInstanceId: open, stepId, cycle: 1, outcome },
-      intents: ['approve_record', 'reject_record'],
+      intents: ['approve_record', 'reject_record', 'return_record'],
     });
   },
 };
@@ -150,7 +161,27 @@ beforeAll(async () => {
     [actor.reviewer.userId, IDS.tenantA],
   );
   harness = createHarness(postgres);
+  harness.candidates.set('wide', [actor.reviewer, actor.reviewer2]);
   await publishTemplate(harness, 'wf.sign', definition(serial(step('review'))));
+  await postgres.adminPool.query(
+    `insert into users (id, tenant_id, display_name) values ($1, $2, 'Second reviewer')`,
+    [actor.reviewer2.userId, IDS.tenantA],
+  );
+  await publishTemplate(harness, 'wf.pair', definition(serial(step('wide'))));
+  // Whoever prepared may not check.
+  await publishTemplate(
+    harness,
+    'wf.maker',
+    definition(
+      serial(step('prepare'), step('wide', { constraints: { actorNot: ['step:prepare.actor'] } })),
+    ),
+  );
+  // Two steps at once, and only the reviewer may take the second.
+  await publishTemplate(
+    harness,
+    'wf.strand',
+    definition([group('all', step('wide'), step('narrow'))]),
+  );
 
   const config = loadConfig({
     DATABASE_URL: 'postgres://pm_app:pw@localhost:5432/pm',
@@ -196,7 +227,11 @@ beforeAll(async () => {
     .getInstance()
     .addHook('onRequest', (request, _reply, done) => {
       const target = request as PrincipalRequest;
-      target.principal = principal;
+      // Two people at once: the second says who it is, since `principal` is one for the process.
+      target.principal =
+        request.headers['x-test-second'] === undefined
+          ? principal
+          : { ...principal, userId: actor.reviewer2.userId };
       target.scope = {
         tenantId: IDS.tenantA,
         projectId: IDS.projectA1,
@@ -216,31 +251,33 @@ afterAll(async () => {
 
 beforeEach(async () => {
   // Every test is the same person: their earlier requests leave the route's one minute window.
-  // The table refuses the change by trigger, so the superuser lifts it for this one statement.
+  // The limit counts challenges in the audit chain, which nobody may change: the superuser moves
+  // the earlier tests' out of the one minute window.
   await postgres.adminPool.query(
-    `alter table grt_signature_challenge disable trigger grt_signature_challenge_consume;
-     update grt_signature_challenge set created_at = created_at - interval '2 minutes'
-      where created_at > clock_timestamp() - interval '1 minute';
-     alter table grt_signature_challenge enable always trigger grt_signature_challenge_consume`,
+    `alter table audit_event disable trigger audit_event_no_update_delete;
+     update audit_event set occurred_at = occurred_at - interval '2 minutes'
+      where action = 'signature.challenge_created'
+        and occurred_at > clock_timestamp() - interval '1 minute';
+     alter table audit_event enable always trigger audit_event_no_update_delete`,
   );
   principal = reviewer;
   signedInRecently = true;
   sealGate = undefined;
 });
 
-async function openRecord() {
+async function openRecord(templateKey = 'wf.sign', stepKey = 'review') {
   const recordId = randomUUID();
   await grant(postgres, 'submittal', recordId, actor.reviewer.organisationId);
   const snapshot = await inScope(harness, actor.author, (tx) =>
     harness.engine.submit(tx, {
       actor: actor.author,
       record: { type: 'submittal', id: recordId },
-      templateKey: 'wf.sign',
+      templateKey,
       factsPublic: {},
     }),
   );
   records.set(recordId, snapshot.state.id);
-  return { recordId, instanceId: snapshot.state.id, step: stepByKey(snapshot.state, 'review') };
+  return { recordId, instanceId: snapshot.state.id, step: stepByKey(snapshot.state, stepKey) };
 }
 
 type Opened = Awaited<ReturnType<typeof openRecord>>;
@@ -487,7 +524,7 @@ describe('asking to sign', () => {
 
     const response = await ask(open, {
       outcome: 'revise_and_resubmit',
-      intentCode: 'reject_record',
+      intentCode: 'return_record',
     });
 
     expect(response.statusCode, response.body).toBe(422);
@@ -553,11 +590,143 @@ describe('asking to sign', () => {
     expect(missing.statusCode, missing.body).toBe(428);
   });
 
+  it('counts what the person asked in other companies and projects too', async () => {
+    const open = await openRecord();
+    // Challenges of this person whose rows this company cannot read, in the chain like any other.
+    for (let i = 0; i < 10; i += 1) {
+      await harness.database.withTenant(IDS.tenantA, (tx) =>
+        audit.record(tx, {
+          actorType: 'user',
+          actorId: actor.reviewer.userId,
+          action: 'signature.challenge_created',
+          recordType: 'submittal',
+          recordId: randomUUID(),
+        }),
+      );
+    }
+
+    const response = await ask(open);
+
+    expect(response.statusCode, response.body).toBe(429);
+  });
+
   it('takes ten requests a minute from a person, then refuses', async () => {
     const open = await openRecord();
     const statuses: number[] = [];
     for (let i = 0; i < 12; i += 1) statuses.push((await ask(open)).statusCode);
 
     expect(statuses).toEqual([...Array<number>(10).fill(201), 429, 429]);
+    const refused = await ask(open);
+    const wait = Number(refused.headers['retry-after']);
+    expect(wait).toBeGreaterThanOrEqual(1);
+    expect(wait).toBeLessThanOrEqual(60);
+  });
+});
+
+describe('asking to sign what the decision would refuse', () => {
+  it('refuses a maker who would check their own step, before any sign-in', async () => {
+    const open = await openRecord('wf.maker', 'prepare');
+    await inScope(harness, actor.reviewer, (tx) =>
+      harness.engine.decide(tx, {
+        actor: actor.reviewer,
+        instanceId: open.instanceId,
+        stepId: open.step.id,
+        outcome: 'approved',
+      }),
+    );
+    const { state } = await inScope(harness, actor.reviewer, (tx) =>
+      harness.engine.get(tx, open.instanceId),
+    );
+    signedInRecently = false;
+
+    const response = await ask({ ...open, step: stepByKey(state, 'wide') });
+
+    expect(response.statusCode, response.body).toBe(422);
+    expect(response.json()).toMatchObject({ code: PROBLEM_CODES.segregationOfDuties });
+  });
+
+  it('refuses a decision that would leave another step with nobody', async () => {
+    const open = await openRecord('wf.strand', 'wide');
+    signedInRecently = false;
+
+    const response = await ask(open);
+
+    expect(response.statusCode, response.body).toBe(422);
+    expect(response.json()).toMatchObject({ code: 'DECISION_WOULD_STRAND_STEP' });
+  });
+});
+
+describe('what changes between the challenge and the decision', () => {
+  it('refuses a step that was reassigned to somebody else, and signs nothing', async () => {
+    const open = await openRecord();
+    const challengeId = await challenged(open);
+    harness.candidates.set('review', [actor.reviewer2]);
+    try {
+      await inScope(harness, actor.author, (tx) =>
+        harness.engine.reassign(tx, {
+          actor: actor.author,
+          instanceId: open.instanceId,
+          stepId: open.step.id,
+          reason: 'Away on leave.',
+        }),
+      );
+    } finally {
+      harness.candidates.delete('review');
+    }
+
+    // As a client that read the step again: only the assignment can refuse it now.
+    const { state } = await inScope(harness, actor.reviewer, (tx) =>
+      harness.engine.get(tx, open.instanceId),
+    );
+    const response = await decide(open, challengeId, {}, stepByKey(state, 'review').rowVersion);
+
+    expect(response.statusCode, response.body).toBe(403);
+    await expectNothingSigned(open);
+  });
+
+  it('lets one of two people who sign the same step at once, and refuses the other', async () => {
+    const open = await openRecord('wf.pair', 'wide');
+    const mine = await challenged(open);
+    const second = { 'x-test-second': '1' };
+    const theirs = await post(
+      '/signatures/challenges',
+      1,
+      challengeBody(open),
+      randomUUID(),
+      second,
+    );
+    expect(theirs.statusCode, theirs.body).toBe(201);
+    const reached = Promise.withResolvers<undefined>();
+    const held = Promise.withResolvers<undefined>();
+    sealGate = {
+      entered: () => {
+        reached.resolve(undefined);
+      },
+      release: held.promise,
+    };
+
+    const first = decide(open, mine).then((response) => response);
+    await reached.promise;
+    const other = post(
+      `/workflow/steps/${open.step.id}/decisions`,
+      open.step.rowVersion,
+      {
+        outcome: 'approved',
+        signature: signature(theirs.json<SignatureChallengeResponse>().challengeId),
+      },
+      randomUUID(),
+      second,
+    ).then((response) => response);
+    await waitForALockWaiter();
+    held.resolve(undefined);
+    const [won, lost] = await Promise.all([first, other]);
+
+    expect(won.statusCode, won.body).toBe(200);
+    expect(lost.statusCode, lost.body).toBe(409);
+    expect(
+      await count('select count(*)::int as n from grt_signature_event where record_id = $1', [
+        open.recordId,
+      ]),
+    ).toBe(1);
   });
 });

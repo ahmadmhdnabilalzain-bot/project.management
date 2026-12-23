@@ -49,9 +49,10 @@ export function SignatureCard({
   return (
     <Card>
       <section aria-labelledby={heading}>
-        <Heading level={2} className="mb-3 text-lg" id={heading}>
+        <Heading level={2} className="mb-1 text-lg" id={heading}>
           {t('submittals.signatures.title')}
         </Heading>
+        <p className="mb-3 text-sm text-text-muted">{t('submittals.signatures.checkedAgainst')}</p>
         <ul className="flex flex-col divide-y divide-divider">
           {data.map((signature) => (
             <Signature key={signature.signatureId} signature={signature} />

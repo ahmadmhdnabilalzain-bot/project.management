@@ -107,6 +107,7 @@ function DecisionPanel({
   const [kept] = useState(() => readDraft(storage, owner, step.stepId));
   const [outcome, setOutcome] = useState<SubmittalOutcome | undefined>(kept?.outcome);
   const [isAsking, setAsking] = useState(false);
+  const [isFixing, setFixing] = useState(false);
   const [comment, setComment] = useState(kept?.comment ?? '');
   const [mark, setMark] = useState(kept?.mark ?? EMPTY_MARK);
   const [problem, setProblem] = useState<'needed' | 'invalid'>();
@@ -182,7 +183,7 @@ function DecisionPanel({
           {t('submittals.sign.kept')}
         </p>
       )}
-      <fieldset className="flex flex-col gap-2">
+      <fieldset className="flex flex-col gap-2" disabled={isFixing}>
         <legend className="mb-3">
           <Heading level={2} className="text-lg">
             {t('submittals.decision.title')}
@@ -217,6 +218,7 @@ function DecisionPanel({
           required={isRequired}
           maxLength={DECISION_COMMENT_MAX_LENGTH}
           value={comment}
+          disabled={isFixing}
           error={problem ? t(`submittals.decision.problem.${problem}`) : undefined}
           onChange={(event) => {
             setComment(event.target.value);
@@ -230,7 +232,11 @@ function DecisionPanel({
           submittal={submittal}
           step={step}
           outcome={chosen.outcome}
-          outcomeLabel={label(chosen)}
+          labelOf={(fixed) => {
+            const choice = step.choices.find((entry) => entry.outcome === fixed);
+            return choice ? label(choice) : t(`submittals.outcome.${fixed}`);
+          }}
+          onBusy={setFixing}
           comment={written?.success ? written.data : undefined}
           onCheck={isComplete}
           mark={mark}

@@ -14,10 +14,14 @@ import {
   submittals,
 } from './submittal.schema.js';
 
-const INTENTS: Readonly<Record<WorkflowDecisionOutcome, readonly IntentCode[]>> = {
+/**
+ * The act a signer confirms with each outcome. A submittal review offers the four codes of
+ * `SUBMITTAL_OUTCOMES` and never `for_information` (design `digital-signatures-basic.md` 4.3).
+ */
+export const SUBMITTAL_INTENTS: Readonly<Record<WorkflowDecisionOutcome, readonly IntentCode[]>> = {
   approved: ['approve_record'],
   approved_with_comments: ['approve_record'],
-  revise_and_resubmit: ['reject_record'],
+  revise_and_resubmit: ['return_record'],
   rejected: ['reject_record'],
   for_information: [],
 };
@@ -129,7 +133,11 @@ export const signableSubmittal: SignableRecordPort = {
       snapshot: canonicalBytes(signed),
       snapshotSchemaVersion: 1,
       attachments,
-      shown: { revisionNo: revision.revisionNo, fileNames },
+      shown: {
+        revisionNo: revision.revisionNo,
+        title: { en: revision.titleEn, ar: revision.titleAr },
+        fileNames,
+      },
       ...(unready === undefined ? {} : { unready }),
       fullyVisible: true,
       context: {
@@ -139,7 +147,7 @@ export const signableSubmittal: SignableRecordPort = {
         outcome,
       },
       // While a copy is missing the submittal accepts no signature at all.
-      intents: ready && outcome !== null ? INTENTS[outcome] : [],
+      intents: ready && outcome !== null ? SUBMITTAL_INTENTS[outcome] : [],
     } satisfies SignableRecord;
   },
   async storedFiles(tx, { recordId, stepId }) {

@@ -43,6 +43,8 @@ export interface SignableRecord {
   /** What the signer is shown besides the hashes. Not part of what is signed. */
   readonly shown?: {
     readonly revisionNo: number | null;
+    /** The record's title, as it is in what is signed. */
+    readonly title: { readonly en: string | null; readonly ar: string | null } | null;
     /** By `documentVersionId`: the name each file was uploaded under. */
     readonly fileNames: ReadonlyMap<string, string>;
   };

@@ -15,6 +15,7 @@ import { sha256Schema } from './decision-signature.js';
 export const DECISION_INTENT_CODES = [
   'approve_record',
   'reject_record',
+  'return_record',
   'certify',
   'countersign',
   'authorise_permit',
@@ -47,6 +48,8 @@ export const signatureChallengeResponseSchema = z.object({
   comment: z.string().nullable(),
   /** The revision signed, for a record that has revisions. */
   revisionNo: z.int().nullable(),
+  /** The record's title as signed, for a record that has one. */
+  title: z.object({ en: z.string().nullable(), ar: z.string().nullable() }).nullable(),
   files: z.array(
     z.object({
       documentVersionId: z.uuid(),
@@ -87,7 +90,9 @@ export const createSignatureChallengeRoute = defineRoute({
     409: problemResponse('The record changed since the caller read it.'),
     422: problemResponse('A rule refuses the signature.'),
     428: problemResponse('If-Match is missing.'),
-    429: problemResponse('More than ten signing requests by this person in a minute.'),
+    429: problemResponse(
+      'More than ten signing requests by this person in a minute; see Retry-After.',
+    ),
     503: problemResponse('Signing is not fully connected on this installation.'),
   },
 });

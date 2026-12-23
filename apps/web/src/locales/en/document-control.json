@@ -371,7 +371,8 @@
         "indeterminate": "Could not be checked",
         "superseded": "Replaced",
         "revoked": "Withdrawn"
-      }
+      },
+      "checkedAgainst": "Checked against the platform’s records."
     }
   }
 }
