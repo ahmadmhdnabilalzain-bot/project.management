@@ -56,7 +56,7 @@ Verdict: VERIFIED for all three authorities. Correction: MoHRE has a single rule
 ### MoHRE (federal)
 
 - Rule: the employer must inform MoHRE within 48 hours of an injury or death at the workplace. Source: <https://u.ae/en/information-and-services/jobs/workplace-regulations/health-and-safety-at-workplace>. The MoHRE PDF "Occupational Health and Safety System in the UAE" says the same for work injuries and suspected occupational disease: <https://mohre.gov.ae/assets/download/8f472c8e/Occupational%20Health%20and%20Safety%20System%20in%20the%20UAE%20-%20EN_638983811445415191.pdf.aspx>.
-- No separate tiers for fatal, serious or lost-time incidents. Police and the medical authority are also informed.
+- No separate tiers for fatal, serious or lost-time incidents. Police and the medical authority are also informed. A second pass names Cabinet Resolution No. 33 of 2022 for this, with accidents reported immediately (`docs/research/rule-pack-sources.md` section 10, R2-01).
 - The u.ae page cites Federal Decree-Law No. 33 of 2021 and Ministerial Resolution No. 657 of 2022 but gives no article for the 48 hours. The text of Resolution 657 of 2022 was not read from an official source. NOT FOUND (official text).
 - The MoHRE page <https://mohre.gov.ae/en/report-deaths-or-work-related-injuries.aspx> returned a 404 page.
 
@@ -73,7 +73,7 @@ Verdict: VERIFIED for all three authorities. Correction: MoHRE has a single rule
 - Source: <https://www.adphc.gov.ae/-/media/Project/ADPHC/ADPHC/PDF/OSHAD-SF/Mechanisms/11---Incident-Notification-Eng.pdf>. Framework naming: <https://www.adphc.gov.ae/en/Legislation/Mechanisms> and <https://dmt.gov.ae/en/adm/Environment-Healthy-Safty/About-EHS>.
 - Lost-time injuries that are not "serious" have no notification deadline in this text.
 
-Product implication: three timer families per project jurisdiction. Federal 48 hours on every injury. Dubai immediate alert plus 72-hour written report. Abu Dhabi 24 hours, 3 working days and 30 days. Working-day timers must read the tenant holiday table (item 8).
+Product implication (see also `docs/research/rule-pack-sources.md` section 10, R2-03 and R2-04: DDA and other Dubai zones and Sharjah have their own, so there are more than three): three timer families per project jurisdiction. Federal 48 hours on every injury. Dubai immediate alert plus 72-hour written report. Abu Dhabi 24 hours, 3 working days and 30 days. Working-day timers must read the tenant holiday table (item 8).
 
 ## 3. Corporate Tax Small Business Relief
 
