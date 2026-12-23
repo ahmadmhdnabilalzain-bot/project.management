@@ -68,6 +68,8 @@ const WITH_SCOPE_CALLERS = [
   'modules/document-control/submittals/submittal-draft.service.ts',
   // A notification reader's submittals, in the scope the seat factory built for that reader.
   'modules/document-control/submittals/submittal.describe.ts',
+  // The work packages a submittal may name: tenant and project of the route, own organisation.
+  'modules/document-control/submittals/work-package-choices.ts',
   // Files on a revision: tenant and project of the record scope, and the principal's organisation.
   'modules/document-control/submittals/submittal-attachments.ts',
   // After a refused submit: asks again for queued copies, in the request's own scope.
@@ -159,6 +161,8 @@ const PARTY_BINDING_FILES = [
   // and edits directly, on create through the idempotency transaction.
   'modules/document-control/submittals/submittal-draft.service.ts',
   'modules/document-control/submittals/submittal.commands.ts',
+  // Reads with the organisation of the authenticated principal.
+  'modules/document-control/submittals/work-package-choices.ts',
   // Passes on the company the attachment service took from the principal.
   'modules/document-control/submittals/submittal-attachments.ts',
   // The matrix binds the tenant and project of the route and the organisation of the principal.
