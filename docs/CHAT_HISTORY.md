@@ -458,7 +458,7 @@ half an hour after the first.
 - The rule for late bids in the tender design is changed: a bid received on time may be entered until
   the bids are opened, with the time of receipt, a reason and the original.
 
-**07:01 to 07:16, the leader and the owner**
+**07:01 to 07:16, the leader and the owner** (work in the same half hour)
 
 - **Owner:** the leader may create a free project in the connected Supabase and Render accounts
   (L-070). The leader looked at both, created nothing, and told the owner what is free and what is not.

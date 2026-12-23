@@ -837,7 +837,7 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
 - **Verbatim:**
 
   > And btw you are connected to supabase so you can create a free project for this app
-
+  >
   > The same applies for render
 
 - **Interpretation:** the leader may create a project for this app in the connected Supabase and Render accounts, as long as it is free. Anything that costs money is still asked first, with the amount. Only synthetic data goes there (L-008, L-031). Projects of the owner's other apps in those accounts are never touched.
