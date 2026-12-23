@@ -17,3 +17,5 @@ infra
 scripts
 # Written by a test (`toMatchFileSnapshot`), byte for byte.
 apps/web/src/features/showcase/people/data/summary.json
+# Written by scripts/generate_showcase_people.py; the seed checker reads one row per line.
+docs/design/demo-seed/30-provisional-showcase-people.yaml
