@@ -250,16 +250,61 @@ describe('table-class fitness: the rules fire on a bad table', () => {
     expect(rules(wrongRole)).toEqual(['class-extra-permissive-policy']);
   });
 
-  it('does not hold a TEN or TND table to the project scope policy', async () => {
+  it('does not hold a TEN table to the project scope policy', async () => {
     const violations = await probe(
       `create table ${SCRATCH}.cfg (tenant_id uuid not null);
-       alter table ${SCRATCH}.cfg enable row level security;
-       create table ${SCRATCH}.bids (tenant_id uuid not null);
-       alter table ${SCRATCH}.bids enable row level security;`,
-      { [`${SCRATCH}.cfg`]: 'TEN', [`${SCRATCH}.bids`]: 'TND' },
+       alter table ${SCRATCH}.cfg enable row level security;`,
+      { [`${SCRATCH}.cfg`]: 'TEN' },
     );
 
     expect(violations).toEqual([]);
+  });
+
+  it('holds a TND table to the project scope and to the membership policy', async () => {
+    const violations = await probe(
+      `create table ${SCRATCH}.bids (tenant_id uuid not null);
+       alter table ${SCRATCH}.bids enable row level security;`,
+      { [`${SCRATCH}.bids`]: 'TND' },
+    );
+
+    expect(rules(violations)).toEqual([
+      'class-column-missing',
+      'class-scope-policy-missing',
+      'class-restrictive-policy-missing',
+    ]);
+  });
+});
+
+describe('table-class fitness: the membership policy of a TND table', () => {
+  const T = `${SCRATCH}.notes`;
+  // A stand-in: the rule reads the policy text, which has to name the membership function.
+  const member = `create function ${SCRATCH}.is_tender_member(p uuid) returns boolean
+    language sql as 'select false';`;
+  const asks = `${SCRATCH}.is_tender_member(tenant_id)`;
+  const found = async (policy: string) =>
+    rules(
+      await probe(
+        `${member} ${goodTable('notes')}
+         create policy tender_membership on ${T} as restrictive ${policy};`,
+        { [T]: 'TND' },
+      ),
+    );
+
+  it.each([
+    ['for select', `for select to pm_app using (${asks})`],
+    ['for all', `for all to pm_app using (${asks}) with check (${asks})`],
+    ['for all, checking as it reads', `for all to pm_app using (${asks})`],
+  ])('accepts one that asks %s', async (_label, policy) => {
+    expect(await found(policy)).toEqual([]);
+  });
+
+  it.each([
+    ['lets everybody through', `for all to pm_app using (true)`],
+    ['covers inserts only', `for insert to pm_app with check (${asks})`],
+    ['covers updates only', `for update to pm_app using (${asks})`],
+    ['writes without asking', `for all to pm_app using (${asks}) with check (true)`],
+  ])('refuses one that %s', async (_label, policy) => {
+    expect(await found(policy)).toEqual(['class-restrictive-policy-trivial']);
   });
 });
 

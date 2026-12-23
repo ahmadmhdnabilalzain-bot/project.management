@@ -14,6 +14,7 @@ export const NO_LOGIN_ROLES = [
   'pm_notification_definer',
   'pm_contract_definer',
   'pm_roster_definer',
+  'pm_tender_party',
 ] as const;
 export const REQUIRED_ROLES = [...LOGIN_ROLES, ...NO_LOGIN_ROLES] as const;
 

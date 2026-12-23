@@ -56,6 +56,10 @@ const RUNTIME_ROLE_QUERY = `
     ) as is_roster_definer,
     exists (
       select 1 from logins l, pg_roles r
+      where r.rolname = 'pm_tender_party' and pg_has_role(l.name, r.oid, 'MEMBER')
+    ) as is_tender_party,
+    exists (
+      select 1 from logins l, pg_roles r
       where r.rolname = 'pm_app' and pg_has_role(l.name, r.oid, 'MEMBER')
     ) as is_app_runtime
 `;
@@ -72,6 +76,7 @@ interface RuntimeRoleRow {
   is_contract_role: boolean;
   is_identity_role: boolean;
   is_roster_definer: boolean;
+  is_tender_party: boolean;
   is_app_runtime: boolean;
 }
 
@@ -98,6 +103,7 @@ const NEVER_ALLOWED: readonly Rule[] = [
   [(row) => row.is_contract_role, 'is the contract definer role or a member of it'],
   [(row) => row.is_identity_role, 'is the identity lookup role or a member of it'],
   [(row) => row.is_roster_definer, 'is the roster definer role or a member of it'],
+  [(row) => row.is_tender_party, 'is the tender membership role or a member of it'],
 ];
 
 const LOGINS: Readonly<

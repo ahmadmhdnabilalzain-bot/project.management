@@ -156,6 +156,12 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     reason:
       'Leader ruling R10: the NOLOGIN owner of the two work-item SECURITY DEFINER functions reaches only the transaction tenant and project; it cannot connect and holds no other privilege. Mutation-tested in workflow-work-item.integration.test.ts.',
   },
+  'public.tender_party.definer_scope': {
+    roles: ['pm_tender_party'],
+    command: 'ALL',
+    reason:
+      'RULINGS §3, tender design 4.2: the NOLOGIN owner of the tender membership functions reaches only the transaction tenant and project. Mutation-tested in tendering.integration.test.ts.',
+  },
   'public.contract.definer_scope': {
     roles: ['pm_contract_definer'],
     command: 'ALL',

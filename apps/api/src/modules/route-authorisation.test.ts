@@ -65,6 +65,13 @@ const PUBLIC_ROUTES: Readonly<Record<string, string>> = {
 const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
   'WorkflowDecisionController.decide':
     'StepDecisionService.authorise: the permission of the step and outcome, 404 when hidden.',
+  'TenderController.list':
+    'TenderService.list: tender_package:view; the database shows members only.',
+  'TenderController.get': 'TenderService.get: 404 unless on the tender, then tender_package:view.',
+  'TenderController.create':
+    'TenderService.assertMayCreate: tender_package:create and an active main contractor.',
+  'TenderController.change':
+    'TenderService.change: 404 unless on the tender, then tender_package:edit.',
   'ContractController.list':
     'contractRequest: any participant of the project reads headers, which hold no amount.',
   'ContractController.get':

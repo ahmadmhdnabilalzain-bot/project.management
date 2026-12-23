@@ -130,3 +130,10 @@ export {
   RESPONSIBILITY_STATUSES,
   responsibilityRows,
 } from './responsibility.js';
+export {
+  TENDER_KINDS,
+  TENDER_PARTY_ROLES,
+  TENDER_STATUSES,
+  tenderParty,
+  tenders,
+} from './tendering/tenders.js';
