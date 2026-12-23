@@ -147,6 +147,11 @@ export {
   reviewComments,
 } from '../../../modules/document-control/markup/markup.schema.js';
 export {
+  submittalPointAnswers,
+  submittalPointVerdictDrafts,
+  submittalPointVerdicts,
+} from '../../../modules/document-control/closeout/closeout.schema.js';
+export {
   drawingRevisions,
   drawings,
 } from '../../../modules/document-control/register/drawings.schema.js';

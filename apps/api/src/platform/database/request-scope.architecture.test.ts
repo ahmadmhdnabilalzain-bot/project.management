@@ -96,6 +96,8 @@ const WITH_SCOPE_CALLERS = [
   'modules/document-control/sends/contact-erasure.ts',
   // The handover marker, in the scope of the company the send acts as.
   'modules/document-control/sends/send.consumer.ts',
+  // Closing out review points: the scope of the route, as markup takes it.
+  'modules/document-control/closeout/closeout.service.ts',
   // Markup and comments: the scope of the route and the organisation of the principal.
   'modules/document-control/markup/markup.service.ts',
   // Drawings: tenant and project of the route and the organisation of the principal.

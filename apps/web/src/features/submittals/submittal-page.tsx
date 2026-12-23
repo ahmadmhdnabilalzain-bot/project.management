@@ -30,6 +30,7 @@ import { SubmittalActions } from './submittal-actions';
 import { useSubmittal, useWatchCopies } from './submittal-queries';
 import { TurnLine } from './turn-line';
 import { useWorkPackageName } from './work-packages';
+import { PointsCard } from './points/points-card';
 import { SubmittalStateBadge, useSubmittalTitle } from './submittal-text';
 
 const REGISTER_PATH = '/projects/$projectId/document-control/submittals';
@@ -161,6 +162,7 @@ function Submittal({
           <div id="decision-area" className="contents">
             <DecisionArea projectId={projectId} submittal={submittal} />
           </div>
+          <PointsCard key={submittal.revisionId} projectId={projectId} submittal={submittal} />
           <ReviewNotes />
           {/* The words of the answer are at the top of the page. */}
           <DecisionComments

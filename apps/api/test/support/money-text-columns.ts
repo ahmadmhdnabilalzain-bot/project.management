@@ -141,6 +141,12 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'responsibility_rows.status': { notFreeText: 'A closed list (CHECK constraint).' },
   'review_comments.body': { guardedBy: 'MarkupService comments: MoneyGuard.checkAll' },
   'review_comments.lang': { notFreeText: 'A closed list the request schema checks.' },
+  'submittal_point_answers.body': { guardedBy: 'CloseoutService answers: MoneyGuard.checkAll' },
+  'submittal_point_answers.response': { notFreeText: 'A closed list (CHECK constraint).' },
+  'submittal_point_verdicts.note': {
+    notFreeText: 'Copied by the seal from the draft, which the guard has read.',
+  },
+  'submittal_point_verdicts.verdict': { notFreeText: 'A closed list (CHECK constraint).' },
   'submittal_files.role': { notFreeText: 'A closed list (CHECK constraint).' },
   'submittal_review_steps.code_letter': {
     notFreeText: 'One to three capitals or digits (CHECK constraint).',

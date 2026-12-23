@@ -5,6 +5,9 @@ import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { Database } from '../../platform/database/database.js';
 import { type Clock, systemClock } from '../../platform/events/clock.js';
 import { MoneyGuard, MoneyGuardModule } from '../../platform/money-guard/index.js';
+import { CloseoutController } from './closeout/closeout.controller.js';
+import { CloseoutRepository } from './closeout/closeout.repository.js';
+import { CloseoutService } from './closeout/closeout.service.js';
 import { MarkupController } from './markup/markup.controller.js';
 import { MarkupRepository } from './markup/markup.repository.js';
 import { MarkupService } from './markup/markup.service.js';
@@ -71,6 +74,7 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
 @Module({
   imports: [AttachmentsModule, IdempotencyModule, MoneyGuardModule, SigningModule, WorkflowModule],
   controllers: [
+    CloseoutController,
     DrawingController,
     MarkupController,
     SubcontractorSendController,
@@ -106,6 +110,19 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
         new WorkPackageChoices(database, cursors),
     },
     { provide: SubmittalRepository, useFactory: () => new SubmittalRepository() },
+    {
+      provide: CloseoutService,
+      inject: [Database, MoneyGuard, AuditWriter],
+      useFactory: (database: Database, moneyGuard: MoneyGuard, audit: AuditWriter) =>
+        new CloseoutService({
+          database,
+          repository: new CloseoutRepository(),
+          revisions: new MarkupRepository(),
+          reviews: new SubmittalReviewRepository(),
+          moneyGuard,
+          audit,
+        }),
+    },
     {
       provide: MarkupService,
       inject: [Database, IdempotencyService, MoneyGuard, AuditWriter, CLOCK],
