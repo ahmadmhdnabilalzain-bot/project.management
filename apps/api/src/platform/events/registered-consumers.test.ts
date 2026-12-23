@@ -67,6 +67,19 @@ describe('registeredConsumers', () => {
     expect(issuer('quality', 'document-control')).toBeUndefined();
   });
 
+  it('shares submittals with a company that joins, unless document control is off', () => {
+    const sharer = (...off: Parameters<typeof switchesWithOff>) =>
+      registeredConsumers(
+        logger,
+        switchesWithOff(...off),
+        deferredDatabase(),
+        deferredDocumentJobs(),
+      ).find(({ name }) => name === 'document-control.share-submittals-on-activation');
+
+    expect(sharer()?.subscribes).toEqual([participantActivatedV1.type]);
+    expect(sharer('quality', 'document-control')).toBeUndefined();
+  });
+
   it('fits the smallest pool a deployment uses', () => {
     expect(() => {
       assertPoolFits(

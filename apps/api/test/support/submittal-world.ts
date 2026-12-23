@@ -25,6 +25,8 @@ import { makeCopy } from './made-copies.js';
 import { switchesWithOff } from './module-switches.js';
 
 export const SECOND_CONTRACTOR = randomUUID();
+/** A second consultant office. A test that needs it adds the company, then `join`s. */
+export const SUPERVISOR = randomUUID();
 export const PEOPLE = {
   engineer: { org: IDS.contractor, role: 'site_engineer', disciplines: 'all' },
   checker: { org: IDS.contractor, role: 'contractor_document_controller', disciplines: 'all' },
@@ -36,6 +38,7 @@ export const PEOPLE = {
   successor: { org: IDS.consultant, role: 'resident_engineer', disciplines: 'all' },
   rival: { org: SECOND_CONTRACTOR, role: 'contractor_document_controller', disciplines: 'all' },
   developer: { org: IDS.client, role: 'developer_representative', disciplines: 'all' },
+  supervisor: { org: SUPERVISOR, role: 'resident_engineer', disciplines: 'all' },
 } as const;
 export type Person = keyof typeof PEOPLE;
 
@@ -110,7 +113,12 @@ async function addSecondContractor(): Promise<void> {
 }
 
 /** Seated by the test that needs them: their roles would change who holds a step elsewhere. */
-const JOIN_LATER: ReadonlySet<Person> = new Set(['manager', 'controller', 'successor']);
+const JOIN_LATER: ReadonlySet<Person> = new Set([
+  'manager',
+  'controller',
+  'successor',
+  'supervisor',
+]);
 
 export async function startWorld(): Promise<void> {
   keys.rotateTo('k1');
@@ -190,7 +198,8 @@ async function uploaded(revisionId: string): Promise<string> {
       IDS.contractor,
       userOf('engineer'),
       FILE_BYTES,
-      `test/protected-${id}`,
+      // The form a download signs a link for.
+      `t/${IDS.tenantA}/${IDS.projectA1}/stored/protected-${id}`,
     ],
   );
   await run(`update grt_attachments set status = 'quarantined', sha256 = $2 where id = $1`, [

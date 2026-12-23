@@ -57,6 +57,7 @@ export async function findDecisionSignature(tx: TenantTransaction, signatureId: 
   const [found] = await tx
     .select({
       signerUserId: grtSignatureEvent.signerUserId,
+      roleKey: grtSignatureEvent.roleKey,
       signedAt: grtSignatureEvent.signedAt,
       evidenceSha256: grtSignatureEvent.evidenceSha256,
     })

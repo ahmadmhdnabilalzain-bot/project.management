@@ -1,0 +1,128 @@
+[
+  {
+    "id": "pos-arc-principal",
+    "nationality": "IN",
+    "startDay": -338,
+    "inductionDay": -338,
+    "attendance": "PPPPPPPPPPPPPPPPPPPPPPLPPPPPPP",
+    "documents": [
+      {
+        "type": "P-PASSPORT",
+        "number": "999-PASSPORT-0061",
+        "day": -64
+      },
+      {
+        "type": "P-RESVISA",
+        "number": "999-RESVISA-0062",
+        "day": 377
+      },
+      {
+        "type": "P-EID",
+        "number": "999-EID-0063",
+        "day": 414
+      },
+      {
+        "type": "P-WORKPERMIT",
+        "number": "999-WORKPERMIT-0064",
+        "day": 451
+      }
+    ]
+  },
+  {
+    "id": "pos-arc-design",
+    "nationality": "GB",
+    "startDay": -171,
+    "inductionDay": -171,
+    "attendance": "PPPPPPPPPPPPPPLPPPPAPPPPPPPPAP",
+    "documents": [
+      {
+        "type": "P-PASSPORT",
+        "number": "999-PASSPORT-0065",
+        "day": 488
+      },
+      {
+        "type": "P-RESVISA",
+        "number": "999-RESVISA-0066",
+        "day": 525
+      },
+      {
+        "type": "P-EID",
+        "number": "999-EID-0067",
+        "day": 3
+      },
+      {
+        "type": "P-WORKPERMIT",
+        "number": "999-WORKPERMIT-0068",
+        "day": -75
+      },
+      {
+        "type": "C-SOE",
+        "number": "999-SOE-0069",
+        "day": 636
+      },
+      {
+        "type": "C-DM-ENG",
+        "number": "999-DM-ENG-0070",
+        "day": 673
+      }
+    ]
+  },
+  {
+    "id": "pos-arc-architect",
+    "nationality": "IN",
+    "startDay": -240,
+    "inductionDay": -240,
+    "attendance": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+    "documents": [
+      {
+        "type": "P-PASSPORT",
+        "number": "999-PASSPORT-0071",
+        "day": 240
+      },
+      {
+        "type": "P-RESVISA",
+        "number": "999-RESVISA-0072",
+        "day": 107
+      },
+      {
+        "type": "P-EID",
+        "number": "999-EID-0073",
+        "day": 144
+      },
+      {
+        "type": "P-WORKPERMIT",
+        "number": "999-WORKPERMIT-0074",
+        "day": 22
+      }
+    ]
+  },
+  {
+    "id": "pos-arc-dc",
+    "nationality": "IN",
+    "startDay": -203,
+    "inductionDay": -203,
+    "attendance": "PPPPLPPPPLPPPPPPPPPPPPPPPPLPPP",
+    "documents": [
+      {
+        "type": "P-PASSPORT",
+        "number": "999-PASSPORT-0075",
+        "day": 240
+      },
+      {
+        "type": "P-RESVISA",
+        "number": "999-RESVISA-0076",
+        "day": 255
+      },
+      {
+        "type": "P-EID",
+        "number": "999-EID-0077",
+        "day": 292
+      },
+      {
+        "type": "P-WORKPERMIT",
+        "number": "999-WORKPERMIT-0078",
+        "day": 8
+      }
+    ]
+  }
+]

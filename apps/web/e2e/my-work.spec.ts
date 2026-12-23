@@ -9,6 +9,7 @@ const WORK = [
 
 test('the work comes first, opens by keyboard, and stands beside the updates', async ({ page }) => {
   await signIn(page, { work: WORK, updates: [update(1, 'A step is waiting for you')] });
+  await page.goto('/my-work');
   const work = page.getByRole('region', { name: 'Waiting for you' });
   await expect(work.getByRole('heading', { level: 3 })).toHaveText([
     'Overdue',
@@ -28,6 +29,7 @@ test('the work comes first, opens by keyboard, and stands beside the updates', a
 
 test('a record sent back says what to do with it', async ({ page }) => {
   await signIn(page, { work: [workItem(1, null, { kind: 'resubmitReturned' })] });
+  await page.goto('/my-work');
   const work = page.getByRole('region', { name: 'Waiting for you' });
 
   await expect(
@@ -39,6 +41,7 @@ test('a record sent back says what to do with it', async ({ page }) => {
 test('on a phone the updates come below the work, right to left in Arabic', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page, { work: WORK });
+  await page.goto('/my-work');
   await switchToArabic(page);
 
   const work = page.getByRole('region', { name: 'بانتظاركم' });
