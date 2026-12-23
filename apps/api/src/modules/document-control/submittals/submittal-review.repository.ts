@@ -1,5 +1,4 @@
-import { type SQL, sql } from 'drizzle-orm';
-import type { AnyPgColumn } from 'drizzle-orm/pg-core';
+import { type AnyColumn, type SQL, sql } from 'drizzle-orm';
 import type { WorkflowStepStatus } from '@pm/contracts';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import {
@@ -46,7 +45,7 @@ interface RoundRow extends Record<string, unknown> {
 const dateOf = (value: string | null): Date | null => (value === null ? null : new Date(value));
 
 /** A company waits for a revision when one of its steps of it is open. */
-export const waitingOnCompany = (revisionId: AnyPgColumn | SQL, organisationId: string): SQL => sql`
+export const waitingOnCompany = (revisionId: AnyColumn | SQL, organisationId: string): SQL => sql`
   exists (
     select 1 from submittal_review_steps r
       join workflow_step_all s on s.id = r.workflow_step_id
