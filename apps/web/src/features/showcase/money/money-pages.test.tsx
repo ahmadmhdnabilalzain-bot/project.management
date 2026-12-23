@@ -138,3 +138,23 @@ describe('figures on the pages', () => {
     expect(figure('Approved variations, AED')).toBe('1,234,000');
   });
 });
+
+describe('the price of a variation, for each of the three parties (L-086)', () => {
+  it.each([
+    ['developer', true],
+    ['main_contractor', true],
+    ['lead_consultant', false],
+    ['pmc', false],
+    ['cost_consultant', false],
+  ])('is_on_the_register_and_the_record_of_a_%s: %s', async (partyType, sees) => {
+    const projects = [{ ...TEST_PROJECT, partyType }];
+    const first = await renderApp({ path: `${base}/variations`, projects });
+    await screen.findByRole('link', { name: '999-VAR-001' });
+    expect(screen.getByRole('main').textContent.includes('186,000')).toBe(sees);
+    first.unmount();
+
+    await renderApp({ path: `${base}/variations/var-001`, projects });
+    await screen.findByRole('heading', { level: 1 });
+    expect(screen.getByRole('main').textContent.includes('162,000')).toBe(sees);
+  });
+});

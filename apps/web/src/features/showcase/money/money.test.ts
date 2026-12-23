@@ -234,12 +234,25 @@ describe('the_developers_money', () => {
     expect(main?.daysApproved).toBe(11);
   });
 
-  it('reads_the_quoted_price_of_a_variation_it_has_to_decide_and_no_other', () => {
-    const priced = variationViews(developer, data).filter((v) => v.money);
-    expect(priced.map((v) => [v.id, v.money])).toEqual([
-      ['var-002', { quoted: 1_380_000 }],
-      ['var-012', { quoted: 480_000 }],
-    ]);
+  it('reads_the_price_of_every_variation_on_its_own_contracts (L-086)', async () => {
+    for (const given of [await loadMoney(developer, '2026-12-23'), data]) {
+      const views = variationViews(developer, given);
+      expect(views).toHaveLength(data.variations.length);
+      expect(views.filter((v) => !v.money)).toEqual([]);
+      expect(views.find((v) => v.id === 'var-001')?.money).toEqual({
+        quoted: 186_000,
+        assessed: 162_000,
+        approved: 162_000,
+      });
+    }
+  });
+
+  it('reads_no_price_of_a_variation_under_a_subcontract (L-055)', () => {
+    const below = {
+      ...data,
+      variations: data.variations.map((v) => ({ ...v, contract: 'con-glasswing' })),
+    };
+    expect(variationViews(developer, below).filter((v) => v.money)).toEqual([]);
   });
 
   it('sees_every_fine_with_its_amount', () => {

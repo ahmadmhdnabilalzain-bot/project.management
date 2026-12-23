@@ -14,13 +14,61 @@ contract_sums:
     sum_aed: 1150000
     approved_variations_aed: 0
 variation_prices:
+  - variation: 'var-001'
+    quoted_aed: 186000
+    assessed_aed: 162000
+    approved_aed: 162000
   - variation: 'var-002'
     quoted_aed: 1380000
     assessed_aed: 1260000
     approved_aed: null
+  - variation: 'var-003'
+    quoted_aed: 940000
+    assessed_aed: 812000
+    approved_aed: 812000
+  - variation: 'var-004'
+    quoted_aed: 415000
+    assessed_aed: 372000
+    approved_aed: 372000
+  - variation: 'var-005'
+    quoted_aed: 128000
+    assessed_aed: 119000
+    approved_aed: 119000
+  - variation: 'var-006'
+    quoted_aed: 690000
+    assessed_aed: 0
+    approved_aed: 0
+  - variation: 'var-007'
+    quoted_aed: 520000
+    assessed_aed: null
+    approved_aed: null
+  - variation: 'var-008'
+    quoted_aed: -240000
+    assessed_aed: -231000
+    approved_aed: -231000
+  - variation: 'var-009'
+    quoted_aed: 355000
+    assessed_aed: null
+    approved_aed: null
+  - variation: 'var-010'
+    quoted_aed: 275000
+    assessed_aed: 0
+    approved_aed: 0
+  - variation: 'var-011'
+    quoted_aed: 604000
+    assessed_aed: 566000
+    approved_aed: 566000
   - variation: 'var-012'
     quoted_aed: 480000
     assessed_aed: 447000
+    approved_aed: null
+  - variation: 'var-013'
+    quoted_aed: 198000
+    assessed_aed: 176000
+    approved_aed: 176000
+  - variation: 'var-014'
+    quoted_aed: 64000
+    assessed_aed: null
     approved_aed: null
 project_budget:
   - id: 'bud-01'
