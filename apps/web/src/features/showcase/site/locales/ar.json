@@ -129,7 +129,8 @@
     "status_submitted": "مقدم، بانتظار المراجعة",
     "status_approved": "معتمد",
     "status_returned": "معاد للتصحيح",
-    "separator": "، "
+    "separator": "، ",
+    "status_drafting": "قيد الإعداد"
   },
   "report": {
     "title": "التقرير اليومي {{number}}",
@@ -160,7 +161,9 @@
     "none": "لا يوجد تسجيل",
     "previous": "التقرير السابق",
     "next": "التقرير التالي",
-    "print": "طباعة التقرير"
+    "print": "طباعة التقرير",
+    "materials": "مواد أعمال اليوم",
+    "materialsNote": "صور مكتبية للمواد، لم تُلتقط في هذا الموقع"
   },
   "cause": {
     "weather": "الطقس",
@@ -198,8 +201,6 @@
     "events": "الأحداث",
     "effect": "الأثر على العمل",
     "noEffect": "لا يوجد",
-    "hotDays": "أيام بحرارة 44 °م أو أكثر",
-    "stormDays": "أيام العواصف الرملية",
     "hoursLost": "ساعات ضائعة بسبب الطقس",
     "chart": "أعلى درجة حرارة يومياً، درجة مئوية",
     "temperature": "الحرارة، °م",
@@ -211,7 +212,10 @@
     "fog": "ضباب",
     "thunderstorm": "عاصفة رعدية",
     "fair": "صافٍ",
-    "dailyHigh": "العظمى"
+    "dailyHigh": "العظمى",
+    "windDays": "أيام الرياح القوية",
+    "rainDays": "أيام المطر",
+    "windy": "رياح قوية"
   },
   "package": {
     "wp-substructure": "الأساسات والخوازيق",
@@ -287,6 +291,8 @@
     "Glazing installer": "فني زجاج",
     "MEWP operator": "مشغل رافعة أشخاص",
     "Waterproofing applicator": "فني عزل",
-    "Ceiling fixer": "فني أسقف"
+    "Ceiling fixer": "فني أسقف",
+    "Scaffolder": "فني سقالات",
+    "Welder": "لحّام"
   }
 }

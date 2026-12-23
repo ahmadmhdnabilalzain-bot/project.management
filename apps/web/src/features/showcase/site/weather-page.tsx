@@ -3,7 +3,7 @@ import { DataTable } from '../../../components/ui/data-table';
 import { ChartSuspense, LazyLineChart } from '../../../components/widgets/lazy-charts';
 import { Figures, RecordLink, ShowcaseHeader } from '../ui';
 import { useChartSetup } from './chart-setup';
-import { weatherDays } from './model/weather';
+import { conditions, weatherDays } from './model/weather';
 import { sitePage, useSite } from './page';
 
 export const WeatherPage = sitePage(() => {
@@ -15,6 +15,7 @@ export const WeatherPage = sitePage(() => {
   const effects = (day: number) =>
     reports.get(day)?.delays.filter((d) => d.cause === 'weather') ?? [];
   const lost = data.daily.reports
+    .filter((r) => r.status !== 'drafting')
     .flatMap((r) => r.delays)
     .filter((d) => d.cause === 'weather')
     .reduce((sum, d) => sum + (d.hours ?? 0), 0);
@@ -26,12 +27,12 @@ export const WeatherPage = sitePage(() => {
       <Figures
         tiles={[
           {
-            label: t('weather.hotDays'),
-            value: format.number(days.filter((d) => d.temperature >= 44).length),
+            label: t('weather.windDays'),
+            value: format.number(days.filter((d) => d.wind >= 40).length),
           },
           {
-            label: t('weather.stormDays'),
-            value: format.number(days.filter((d) => d.events.includes('sandstorm')).length),
+            label: t('weather.rainDays'),
+            value: format.number(days.filter((d) => d.events.includes('rain')).length),
           },
           { label: t('weather.hoursLost'), value: format.number(lost) },
           {
@@ -44,10 +45,20 @@ export const WeatherPage = sitePage(() => {
         <ChartSuspense loadingLabel={t('progress.loading')} aspectRatio={3.2}>
           <LazyLineChart
             {...chart}
+            // Day and month as figures: a month of daily labels would otherwise run together.
+            formatters={{
+              ...chart.formatters,
+              axisDate: (at: number) =>
+                new Intl.DateTimeFormat(format.locale, {
+                  day: 'numeric',
+                  month: 'numeric',
+                  timeZone: 'UTC',
+                }).format(at),
+            }}
             aspectRatio={3.2}
             caption={t('weather.chart')}
             yLabel={t('weather.temperature')}
-            yDomain={[0, 50]}
+            yDomain={[0, 35]}
             series={[
               {
                 id: 'temperature',
@@ -69,7 +80,7 @@ export const WeatherPage = sitePage(() => {
             header: t('reports.date'),
             cell: (d) => {
               const report = reports.get(d.day);
-              return report ? (
+              return report && report.status !== 'drafting' ? (
                 <RecordLink to={`site/reports/${report.id}`}>{date(d.day)}</RecordLink>
               ) : (
                 date(d.day)
@@ -98,8 +109,9 @@ export const WeatherPage = sitePage(() => {
             key: 'events',
             header: t('weather.events'),
             cell: (d) =>
-              d.events.map((e) => t(`weather.${e}`)).join(t('reports.separator')) ||
-              t('weather.fair'),
+              conditions(d)
+                .map((e) => t(`weather.${e}`))
+                .join(t('reports.separator')) || t('weather.fair'),
           },
           {
             key: 'effect',

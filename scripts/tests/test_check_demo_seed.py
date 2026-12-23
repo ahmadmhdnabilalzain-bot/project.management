@@ -1250,14 +1250,17 @@ class DailyReportTests(unittest.TestCase):
     def broken(self, mutate, needle: str) -> None:
         self.assertTrue(has(run(mutate), "PROV-DAILY", needle), needle)
 
-    def test_thirty_reports_one_for_each_day(self) -> None:
-        self.broken(lambda d: d[DAILY]["reports"].pop(), "one report for each")
+    def test_a_report_for_today_and_each_of_thirty_days(self) -> None:
+        self.broken(lambda d: d[DAILY]["reports"].pop(), "one report for today")
 
     def test_no_report_shows_more_people_than_are_deployed(self) -> None:
         self.broken(lambda d: self.report(d, -9)["manpower"][0].update(count=99), "more people")
 
-    def test_the_latest_report_shows_everyone_deployed(self) -> None:
-        self.broken(lambda d: self.report(d, -1)["manpower"][0].update(count=0), "shows everyone")
+    def test_the_people_on_site_are_within_those_deployed(self) -> None:
+        self.broken(lambda d: d[DAILY]["on_site"][0].update(present=400), "deployed people present")
+
+    def test_todays_report_shows_those_present(self) -> None:
+        self.broken(lambda d: self.report(d, 0)["manpower"][0].update(count=0), "those present")
 
     def test_stood_down_plant_works_no_hours(self) -> None:
         self.broken(lambda d: self.report(d, -1)["equipment"][0].update(state="stood_down", hours=3), "no hours")
@@ -1639,7 +1642,7 @@ class AgreementTests(unittest.TestCase):
         self.assert_broken(approval("apr-007", submitted_day=-342), "EVENT-ORDER", "completion")
         self.assert_broken(ncr("ncr-301", -6), "EVENT-ORDER", "inspection that failed")
         self.assert_broken(ncr("ncr-304", -12), "EVENT-ORDER", "arrived")
-        self.assert_broken(lambda d: d["provisional_site_weather"]["manual_entries"][0].update(temperature_max_c=30.0), "EVENT-ORDER", "maximum")
+        self.assert_broken(lambda d: d["provisional_site_weather"]["manual_entries"][0].update(temperature_max_c=10.0), "EVENT-ORDER", "maximum")
         self.assert_broken(lambda d: by_id(d, "actions", "act-102").update(due_day=3), "EVENT-ORDER", "books an inspection")
         for ident, period in (("pay-001", "Month 17"), ("pay-003", "Month 4")):
             with self.subTest(ident):
