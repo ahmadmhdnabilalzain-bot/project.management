@@ -1011,3 +1011,16 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
   - Each of the two sees only what the rules allow (L-055, L-061, L-062), so their own pages must be full without the contractor's internal data.
 - **Enforced in:** in progress: rule 11 of the showcase brief and `claude/p4-demo-entry`.
 - **Status:** active
+
+### L-085 — 2026-12-23 — The look of the app follows option B, "Daylight Gallery", worked out for the PC
+
+- **Source:** chat, session `session_01MHFn2pmJyvNikjPxyrMQCK`, with a design page of three directions for the phone (A "Orbit Glass", B "Daylight Gallery", C "The Machined Line").
+- **Verbatim:** "can the app have such visuals (option B)"
+- **Verbatim:** "i know its mobile view here only but you can have an idea about the direction and other stuff. and accordingly edit them to suit PC view"
+- **Interpretation:**
+  - Option B replaces the green theme of 21 December: ink on daylight, one yellow that means "now" or "waits for you", very large words and figures, metal-edged glass for the one thing that matters on a page, pictures hung like prints, hairlines in place of boxes. Dark and light are equals.
+  - It is worked out for a PC first. Registers and forms keep the look in a compact form, without glass and without movement, because an engineer works in them all day.
+  - Red, green and blue stay for statuses (rejected, approved, information), always with a word: an approval code must never depend on the brand colour.
+  - Latin text becomes Inter, which is free for commercial use. Alexandria stays the Arabic typeface (L-063): the design page shows another one, and the owner had chosen Alexandria over it.
+- **Enforced in:** in progress: `claude/p4-daylight`, `docs/design/brand-and-theme.md`.
+- **Status:** active
