@@ -38,6 +38,9 @@ export interface ReviewStepRecord {
   readonly submitterIds: readonly string[];
   /** Each outcome the pinned template allows here, with the permission it needs. */
   readonly outcomePermissions: ReadonlyMap<string, string>;
+  /** What the pinned template asks of a decision on this step. */
+  readonly signatureRequired: boolean;
+  readonly signatureMinAcr: 'pm-password' | 'pm-mfa' | undefined;
   /** Loaded for one submittal only; a register page carries none. */
   readonly comment: string | null;
 }
@@ -73,7 +76,7 @@ export function mayReadResult(
 }
 
 /** A withdrawn round had ended only if a step had sent it back: it may be withdrawn mid-review. */
-function hasEnded(state: SubmittalState, steps: readonly ReviewStepRecord[]): boolean {
+export function hasEnded(state: SubmittalState, steps: readonly ReviewStepRecord[]): boolean {
   if (state !== 'withdrawn') return ENDED.has(state);
   return steps.some(({ outcome }) => outcome === 'revise_and_resubmit' || outcome === 'rejected');
 }
@@ -125,6 +128,7 @@ export function reviewStepsFor(
       openedAt: step.openedAt?.toISOString() ?? null,
       dueAt: step.dueAt?.toISOString() ?? null,
       decidedAt: step.decidedAt?.toISOString() ?? null,
+      signatureRequired: step.signatureRequired,
       rowVersion: step.rowVersion,
       choices: choicesOf(step, viewer, round),
     };

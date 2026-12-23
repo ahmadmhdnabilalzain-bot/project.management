@@ -8,6 +8,7 @@ import { DEFAULT_SUBMITTAL_CHAIN } from './review-chain.js';
  */
 const PUBLISHED: Readonly<Record<number, string>> = {
   1: 'eb7ea85f37ea0ff7d815ac38e1293117cb05673366a6f2f6854d0be70df877de',
+  2: '3ede1d3b746e1d8e7db48424a0a71c3988c1839f6ff32ec03cf437f20bf29314',
 };
 
 describe('the default review chain', () => {
