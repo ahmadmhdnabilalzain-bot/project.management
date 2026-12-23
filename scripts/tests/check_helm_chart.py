@@ -550,12 +550,13 @@ class WorkerStorage(unittest.TestCase):
         self.assertIn(443, self.egress_ports(documents))
 
     def test_no_other_workload_gets_the_sweep_identity(self) -> None:
-        holders = [
-            d["metadata"]["name"]
+        holders = sorted(
+            (d["kind"], d["metadata"]["name"].rsplit("-", 1)[-1])
             for d in objects(render().stdout)
-            if d["kind"] in ("Deployment", "Job") and "pm-s3-sweep" in str(d)
-        ]
-        self.assertEqual(len(holders), 1, holders)
+            if d["kind"] in ("Deployment", "Job", "CronJob") and "pm-s3-sweep" in str(d)
+        )
+        # The worker's orphan sweep, and the sweeper's for the files of shared records.
+        self.assertEqual(holders, [("CronJob", "sweeper"), ("Deployment", "worker")])
 
     def test_off_gives_the_worker_no_storage_at_all(self) -> None:
         env, documents = self.worker(
@@ -776,6 +777,46 @@ class RepublishJob(unittest.TestCase):
         self.assertTrue(pod["containers"][0]["securityContext"]["readOnlyRootFilesystem"])
 
 
+class DeadLettersJob(unittest.TestCase):
+    """The command for failed events: never part of a release, and it holds no signing key."""
+
+    ASK = ("--set", "deadLetters.args={list}", "--show-only", "templates/dead-letters-job.yaml")
+
+    def job(self, *args: str) -> dict:
+        rendered = objects(render(extra_args=[*args, *self.ASK]).stdout)
+        return next(d for d in rendered if d["kind"] == "Job")
+
+    def test_passes_the_arguments_through_and_runs_once(self) -> None:
+        job = self.job()
+        self.assertEqual(job["spec"]["backoffLimit"], 0)
+        pod = job["spec"]["template"]["spec"]
+        self.assertFalse(pod["automountServiceAccountToken"])
+        container = pod["containers"][0]
+        self.assertEqual(container["command"], ["node", "dist/processes/dead-letters.js"])
+        self.assertEqual(container["args"], ["list"])
+        self.assertTrue(container["securityContext"]["readOnlyRootFilesystem"])
+
+    def test_holds_the_two_logins_and_no_signing_key(self) -> None:
+        env = {e["name"] for e in self.job()["spec"]["template"]["spec"]["containers"][0]["env"]}
+        self.assertIn("DATABASE_URL", env)
+        self.assertIn("EVENTS_RELAY_DATABASE_URL", env)
+        self.assertFalse({n for n in env if "SIGNING" in n or n == "DATABASE_MIGRATION_URL"})
+
+    def test_is_told_the_same_opt_outs_from_verified_tls(self) -> None:
+        outs = ("--set", "database.allowPlaintext=true", "--set", "valkey.allowPlaintext=true")
+        env = {e["name"] for e in self.job(*outs)["spec"]["template"]["spec"]["containers"][0]["env"]}
+        self.assertLessEqual({"DATABASE_ALLOW_PLAINTEXT", "VALKEY_ALLOW_PLAINTEXT"}, env)
+
+    def test_may_reach_the_database_and_valkey_only(self) -> None:
+        policy = next(
+            d
+            for d in objects(render().stdout)
+            if d["kind"] == "NetworkPolicy" and d["metadata"]["name"].endswith("-dead-letters")
+        )
+        ports = {p["port"] for rule in policy["spec"]["egress"] for p in rule["ports"]}
+        self.assertEqual(ports - {53, 5353}, {5432, 6379})
+
+
 class AttachmentSweeperJob(unittest.TestCase):
     def test_it_is_told_the_client_and_neither_the_release(self) -> None:
         for label, spec in pod_specs(objects(render().stdout)):
@@ -796,9 +837,14 @@ class VerifiedTransport(unittest.TestCase):
             "DATABASE_ALLOW_PLAINTEXT",
             "VALKEY_ALLOW_PLAINTEXT",
             "SESSION_VALKEY_ALLOW_PLAINTEXT",
+            "S3_ALLOW_PLAINTEXT",
         },
         "-relay": {"DATABASE_ALLOW_PLAINTEXT", "VALKEY_ALLOW_PLAINTEXT"},
-        "-worker": {"DATABASE_ALLOW_PLAINTEXT", "VALKEY_ALLOW_PLAINTEXT"},
+        "-worker": {
+            "DATABASE_ALLOW_PLAINTEXT",
+            "VALKEY_ALLOW_PLAINTEXT",
+            "S3_ALLOW_PLAINTEXT",
+        },
         "-attachment-sweeper": {"DATABASE_ALLOW_PLAINTEXT"},
         "-migrate": {"DATABASE_ALLOW_PLAINTEXT"},
     }
@@ -806,6 +852,7 @@ class VerifiedTransport(unittest.TestCase):
         "database": {"allowPlaintext": True},
         "valkey": {"allowPlaintext": True},
         "session": {"valkeyAllowPlaintext": True},
+        "objectStorage": {"allowPlaintext": True},
     }
 
     def opt_outs(self, overrides: dict | None) -> dict[str, set[str]]:
@@ -819,6 +866,15 @@ class VerifiedTransport(unittest.TestCase):
             )
             found[suffix] = names
         return found
+
+    def test_a_storage_endpoint_in_clear_text_needs_the_opt_out(self) -> None:
+        plain = {"objectStorage": {"endpoint": "http://files.internal:9000"}}
+        refused = render(plain, check=False)
+        self.assertNotEqual(refused.returncode, 0)
+        # helm names the path as `objectStorage.endpoint` or `/objectStorage/endpoint`.
+        self.assertRegex(refused.stderr, r"objectStorage[./]endpoint")
+        plain["objectStorage"]["allowPlaintext"] = True
+        self.assertEqual(render(plain, check=False).returncode, 0)
 
     def test_no_process_opts_out_by_default(self) -> None:
         self.assertEqual(set().union(*self.opt_outs(None).values()), set())
@@ -876,8 +932,9 @@ class Rendered(unittest.TestCase):
         self.assertEqual(len([k for k in kinds if k[0] == "Job"]), 1)
         self.assertIn("Ingress", {k[0] for k in kinds})
         self.assertEqual(len([k for k in kinds if k[0] == "CronJob"]), 1)
-        # default deny, web, api, relay, worker, key guard, sweeper, the republish and migration Jobs
-        self.assertEqual(len([k for k in kinds if k[0] == "NetworkPolicy"]), 9)
+        # default deny, web, api, relay, worker, key guard, sweeper, and the republish,
+        # dead-letters and migration Jobs
+        self.assertEqual(len([k for k in kinds if k[0] == "NetworkPolicy"]), 10)
 
     def test_restricted_v2_pod_specs(self) -> None:
         specs = pod_specs(self.objs)
@@ -994,10 +1051,30 @@ class Rendered(unittest.TestCase):
             if obj["kind"] not in ("Deployment", "Job"):
                 self.assertNotIn(migrator, yaml.safe_dump(obj))
 
-    def test_the_sweeper_holds_its_own_login_and_no_other_secret(self) -> None:
+    def test_the_sweeper_holds_its_own_login_and_the_list_and_delete_identity(
+        self,
+    ) -> None:
         (spec,) = [s for label, s in pod_specs(self.objs) if label.startswith("CronJob/")]
         (container,) = spec["containers"]
         secrets = [e["name"] for e in container["env"] if "valueFrom" in e]
+        self.assertEqual(
+            secrets,
+            [
+                "ATTACHMENT_SWEEPER_DATABASE_URL",
+                "S3_ACCESS_KEY_ID",
+                "S3_SECRET_ACCESS_KEY",
+            ],
+        )
+
+    def test_the_sweeper_holds_no_storage_identity_while_the_sweep_is_off(
+        self,
+    ) -> None:
+        documents = objects(render({"worker": {"orphanSweep": "off"}}).stdout)
+        (spec,) = [s for label, s in pod_specs(documents) if label.startswith("CronJob/")]
+        (container,) = spec["containers"]
+        env = {e["name"]: e for e in container["env"]}
+        self.assertEqual([name for name in env if name.startswith("S3_")], [])
+        secrets = [name for name, e in env.items() if "valueFrom" in e]
         self.assertEqual(secrets, ["ATTACHMENT_SWEEPER_DATABASE_URL"])
 
     def test_only_the_sweeper_cronjob_gets_the_sweeper_secret(self) -> None:
@@ -1278,18 +1355,61 @@ class NetworkEgress(unittest.TestCase):
         self.assertEqual(egress_ports(job_rule), {("TCP", 6432)})
 
     def test_sweeper_egress_is_the_database_only(self) -> None:
-        policies = policies_by_role(objects(render().stdout))
+        policies = self.policies({"worker": {"orphanSweep": "off"}})
         (rule,) = external_rules(policies["sweeper"])
         ports = sorted(p["port"] for p in rule["ports"])
-        # CI values: database.port 5432. The row sweeper never touches the object store.
+        # CI values: database.port 5432. Without the sweep's storage identity the sweeper
+        # only closes rows, and never touches the object store.
         self.assertEqual(ports, [5432])
         self.assertNotIn("ingress", policies["sweeper"]["spec"])
 
+    def test_sweeper_with_the_storage_identity_also_reaches_the_object_store(
+        self,
+    ) -> None:
+        for mode in ("dry-run", "delete"):
+            with self.subTest(mode):
+                policies = self.policies({"worker": {"orphanSweep": mode}})
+                (rule,) = external_rules(policies["sweeper"])
+                self.assertEqual(egress_ports(rule), {("TCP", 5432), ("TCP", 443)})
+                # The same address ranges as every workload that reaches the store.
+                self.assertEqual(rule["to"], [{"ipBlock": {"cidr": "10.0.0.0/8"}}])
+                self.assertEqual(len(policies["sweeper"]["spec"]["egress"]), 2)
+                self.assertNotIn("ingress", policies["sweeper"]["spec"])
+
+    def test_no_other_workload_gained_egress_for_the_sweeper(self) -> None:
+        without = self.policies({"worker": {"orphanSweep": "off"}})
+        policies = self.policies()
+        self.assertEqual(set(policies), set(without))
+        for role in sorted(set(policies) - {"sweeper"}):
+            with self.subTest(policy=role):
+                self.assertEqual(
+                    policies[role]["spec"].get("egress"),
+                    without[role]["spec"].get("egress"),
+                )
+        database, valkey = ("TCP", 5432), ("TCP", 6379)
+        expected = {
+            "api": {database, valkey, ("TCP", 443), ("TCP", 587), ("TCP", 8200)},
+            "relay": {database, valkey},
+            "worker": {database, valkey, ("TCP", 443)},
+            "republish": {database, valkey},
+            "migrate": {database},
+        }
+        for role, ports in expected.items():
+            with self.subTest(ports_of=role):
+                (rule,) = external_rules(policies[role])
+                self.assertEqual(egress_ports(rule), ports)
+        self.assertEqual(external_rules(policies["web"]), [])
+
     def test_plain_http_s3_endpoint_uses_port_80(self) -> None:
         (rule,) = external_rules(
-            self.policies({"objectStorage": {"endpoint": "http://minio.example.test"}})[
-                "api"
-            ]
+            self.policies(
+                {
+                    "objectStorage": {
+                        "endpoint": "http://minio.example.test",
+                        "allowPlaintext": True,
+                    }
+                }
+            )["api"]
         )
         self.assertIn(("TCP", 80), egress_ports(rule))
 

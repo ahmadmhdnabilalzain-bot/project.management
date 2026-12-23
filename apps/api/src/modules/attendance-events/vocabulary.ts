@@ -8,6 +8,7 @@ export const UNVERIFIED_REASONS = [
   'LIST_STALE',
   'LATE_FROM_REVOKED_DEVICE',
   'CLOCK_SKEW',
+  'TIME_AFTER_SEND',
   'SEQ_GAP',
   'EMPLOYER_INACTIVE',
 ] as const;

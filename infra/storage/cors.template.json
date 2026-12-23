@@ -5,10 +5,12 @@
         "__WEB_ORIGIN__"
       ],
       "AllowedMethods": [
-        "GET"
+        "GET",
+        "PUT"
       ],
       "AllowedHeaders": [
-        "Range"
+        "Range",
+        "Content-Type"
       ],
       "ExposeHeaders": [
         "Content-Range",

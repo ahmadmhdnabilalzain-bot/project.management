@@ -18,6 +18,18 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     reason:
       'L61-PEOPLE: a RESTRICTIVE policy that ANDs with tenant_isolation; a key is visible only to the organisation that holds the person. No OR. Mutation-tested in person-data-key-holder.integration.test.ts.',
   },
+  'public.workflow_instance.submitter_definer_read': {
+    roles: ['pm_workflow_definer'],
+    command: 'SELECT',
+    reason:
+      'ADR-0015 D5: workflow_instance_submitters reads who sent an instance as the NOLOGIN definer role pm_workflow_definer; SELECT only, tenant and project from the transaction, five id columns granted.',
+  },
+  'public.grt_workflow_instance.submitter_definer_read': {
+    roles: ['pm_workflow_definer'],
+    command: 'SELECT',
+    reason:
+      'ADR-0015 D5: workflow_instance_submitters reads who sent an instance as the NOLOGIN definer role pm_workflow_definer; SELECT only, tenant and project from the transaction, five id columns granted.',
+  },
   'public.record_party_grant.grant_definer_select': {
     roles: ['pm_grant_definer'],
     command: 'SELECT',
@@ -42,6 +54,42 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     reason:
       'Leader ruling section 3: grant_record_access and revoke_record_access check the participation of the caller and of the grantee. SELECT on six columns, tenant and project only.',
   },
+  'public.workflow_instance.definer_stuck_read': {
+    roles: ['pm_workflow_definer'],
+    command: 'SELECT',
+    reason:
+      'workflow_stuck_instances(): the NOLOGIN owner reads ids and states of one tenant, on the granted columns only.',
+  },
+  'public.grt_workflow_instance.definer_stuck_read': {
+    roles: ['pm_workflow_definer'],
+    command: 'SELECT',
+    reason:
+      'workflow_stuck_instances(): the NOLOGIN owner reads ids and states of one tenant, on the granted columns only.',
+  },
+  'public.con_workflow_instance.definer_stuck_read': {
+    roles: ['pm_workflow_definer'],
+    command: 'SELECT',
+    reason:
+      'workflow_stuck_instances(): the NOLOGIN owner reads ids and states of one tenant, on the granted columns only.',
+  },
+  'public.workflow_step.definer_stuck_read': {
+    roles: ['pm_workflow_definer'],
+    command: 'SELECT',
+    reason:
+      'workflow_stuck_instances(): the NOLOGIN owner reads ids and states of one tenant, on the granted columns only.',
+  },
+  'public.grt_workflow_step.definer_stuck_read': {
+    roles: ['pm_workflow_definer'],
+    command: 'SELECT',
+    reason:
+      'workflow_stuck_instances(): the NOLOGIN owner reads ids and states of one tenant, on the granted columns only.',
+  },
+  'public.con_workflow_step.definer_stuck_read': {
+    roles: ['pm_workflow_definer'],
+    command: 'SELECT',
+    reason:
+      'workflow_stuck_instances(): the NOLOGIN owner reads ids and states of one tenant, on the granted columns only.',
+  },
   'public.participants.workflow_definer_scope': {
     roles: ['pm_workflow_definer'],
     command: 'SELECT',
@@ -52,7 +100,25 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     roles: ['pm_relay'],
     command: 'SELECT',
     reason:
-      'ADR-0013 D2: the relay role pm_relay reads every tenant outbox row to publish it; it holds no privilege on any other table.',
+      'ADR-0013 D2: the relay role pm_relay reads every tenant outbox row to publish it; its only other table is inbox_event, for retention.',
+  },
+  'public.outbox_event.relay_purge': {
+    roles: ['pm_relay'],
+    command: 'DELETE',
+    reason:
+      'ADR-0013 D1 and D7: retention. The relay deletes rows of every tenant published more than 3 days ago, never an unpublished one.',
+  },
+  'public.inbox_event.relay_retention_select': {
+    roles: ['pm_relay'],
+    command: 'SELECT',
+    reason:
+      'ADR-0013 D4 and D7: retention. The relay sees only rows processed more than 35 days ago, in every tenant; a DELETE needs the SELECT.',
+  },
+  'public.inbox_event.relay_retention_delete': {
+    roles: ['pm_relay'],
+    command: 'DELETE',
+    reason:
+      'ADR-0013 D4 and D7: retention. The relay deletes only rows processed more than 35 days ago.',
   },
   'public.attachments.sweeper_select': {
     roles: ['pm_attachment_sweeper'],

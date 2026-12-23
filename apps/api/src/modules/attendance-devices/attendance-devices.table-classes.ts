@@ -5,4 +5,5 @@ export const tableClasses: AreaTableClasses = {
   attendance_device_credentials: 'WSH',
   attendance_devices: 'WSH',
   attendance_ingest: 'WSH',
+  attendance_ingest_rejected: 'WSH',
 };

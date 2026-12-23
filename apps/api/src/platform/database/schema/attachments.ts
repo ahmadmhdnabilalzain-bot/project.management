@@ -1,3 +1,4 @@
+import { ATTACHMENT_STATUSES, type AttachmentStatus } from '@pm/contracts';
 import { sql } from 'drizzle-orm';
 import {
   bigint,
@@ -23,16 +24,7 @@ import { users } from './users.js';
  * Lifecycle of an attachment (ADR-0007). The allowed transitions live in
  * `modules/attachments/attachment-status.ts`; the CHECK below only guards the value set.
  */
-export const ATTACHMENT_STATUSES = [
-  'pending_upload',
-  'quarantined',
-  'clean',
-  'infected',
-  'scan_failed',
-  'rejected',
-  'deleted',
-] as const;
-export type AttachmentStatus = (typeof ATTACHMENT_STATUSES)[number];
+export { ATTACHMENT_STATUSES, type AttachmentStatus };
 
 const statusList = sql.raw(ATTACHMENT_STATUSES.map((status) => `'${status}'`).join(', '));
 

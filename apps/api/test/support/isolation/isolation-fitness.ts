@@ -23,7 +23,7 @@ import type { DefinerEntry, IsolationViolation } from './types.js';
 export type { DefinerEntry, IsolationRule, IsolationViolation } from './types.js';
 
 /** The role that owns the schema and runs migrations; the application never connects as it. */
-const OWNER_ROLE = 'pm_migrator';
+export const OWNER_ROLE = 'pm_migrator';
 
 /** Logins the application uses. Any other non-superuser login in the cluster is checked too. */
 const RUNTIME_ROLES = ['pm_app', 'pm_relay', 'pm_timer', 'pm_auditor'];

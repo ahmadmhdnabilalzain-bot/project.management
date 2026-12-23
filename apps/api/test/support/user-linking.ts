@@ -7,6 +7,8 @@ import { UserRepository } from '../../src/modules/tenancy/repositories/user.repo
 import { InvitationJournal } from '../../src/modules/tenancy/services/invitation-journal.js';
 import { InvitationTokens } from '../../src/modules/tenancy/services/invitation-tokens.js';
 import { UserService } from '../../src/modules/tenancy/services/user.service.js';
+import { CompanyRoleRepository } from '../../src/modules/tenancy/repositories/company-role.repository.js';
+import { StaffRoleRemoval } from '../../src/modules/tenancy/services/staff-role-removal.js';
 import { AuditWriter } from '../../src/platform/audit/audit-writer.js';
 import { createVerifiedSignIn } from '../../src/platform/auth/verified-sign-in.js';
 import { DevelopmentKeyPort } from '../../src/platform/crypto/development-key-port.js';
@@ -45,6 +47,7 @@ export function createUserService(
     new InvitationTokens(),
     testPersonKeys(logger),
     new InvitationJournal(database, new AuditWriter(), logger),
+    new StaffRoleRemoval(new CompanyRoleRepository(), new AuditWriter()),
     logger,
   );
 }

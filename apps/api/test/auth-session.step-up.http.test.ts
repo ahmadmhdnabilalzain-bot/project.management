@@ -137,6 +137,8 @@ describe('a step-up that fails over HTTP', () => {
 const NAVIGATION = { 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'document' };
 
 describe('a refused page navigation', () => {
+  holdClockDuringEachTest();
+
   it('goes back to the page with the minutes to wait, not to raw JSON', async () => {
     const s = await startAuthApp();
     const browser = await signedInLongAgo(s);

@@ -60,7 +60,7 @@ export function checkKeyStoreEnv(
   if (users.some(([used]) => used) && env.KEY_STORE_URL === undefined) {
     issue('KEY_STORE_URL', 'is required by the key provider that uses the key store');
   }
-  if (env.KEY_STORE_URL !== undefined) {
+  if (env.KEY_STORE_URL !== undefined && URL.canParse(env.KEY_STORE_URL)) {
     const url = new URL(env.KEY_STORE_URL);
     if (url.origin !== env.KEY_STORE_URL.replace(/\/$/, '')) {
       issue('KEY_STORE_URL', 'must be an origin only: scheme, host and port');

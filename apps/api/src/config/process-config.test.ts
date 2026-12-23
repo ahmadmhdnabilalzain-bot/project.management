@@ -82,6 +82,17 @@ describe('relay configuration', () => {
     expect(config.healthPort).toBe(3001);
   });
 
+  it('keeps published events 14 days unless told otherwise, and never under 3', () => {
+    const load = (days: string) => () =>
+      loadRelayConfig({ ...RELAY_ENV, EVENTS_OUTBOX_RETENTION_DAYS: days });
+
+    expect(loadRelayConfig(RELAY_ENV).outboxRetentionDays).toBe(14);
+    expect(load('3')().outboxRetentionDays).toBe(3);
+    expect(load('90')().outboxRetentionDays).toBe(90);
+    expect(problems(load('2'))).toContain('EVENTS_OUTBOX_RETENTION_DAYS');
+    expect(problems(load('91'))).toContain('EVENTS_OUTBOX_RETENTION_DAYS');
+  });
+
   it('names every missing variable', () => {
     expect(problems(() => loadRelayConfig(BASE))).toEqual(
       expect.arrayContaining([
@@ -346,6 +357,15 @@ describe('the abandoned-upload sweeper', () => {
 
   it('requires its login', () => {
     expect(problems(() => loadSweeperConfig(BASE))).toEqual(['ATTACHMENT_SWEEPER_DATABASE_URL']);
+  });
+
+  it.each<[string, Record<string, string>]>([
+    ['is told to delete with no store', { ATTACHMENT_ORPHAN_SWEEP: 'delete' }],
+    ['has only half a store', { S3_BUCKET: 'pm-files' }],
+  ])('refuses to start when it %s', (_what, settings) => {
+    expect(problems(() => loadSweeperConfig({ ...env, ...settings }))).toContain(
+      'S3_ACCESS_KEY_ID',
+    );
   });
 
   it.each([

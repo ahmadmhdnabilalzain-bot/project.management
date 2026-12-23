@@ -12,6 +12,7 @@ export const SIGNATURE_REFUSALS = {
   challengeUsed: { code: PROBLEM_CODES.signatureChallengeUsed, status: UNPROCESSABLE },
   keyUnavailable: { code: PROBLEM_CODES.signatureKeyUnavailable, status: UNAVAILABLE },
   notFound: { code: PROBLEM_CODES.notFound, status: NOT_FOUND },
+  rateLimited: { code: PROBLEM_CODES.rateLimited, status: 429 },
   referenceInvalid: { code: PROBLEM_CODES.referenceInvalid, status: UNPROCESSABLE },
   staleVersion: { code: PROBLEM_CODES.staleVersion, status: CONFLICT },
   subjectNotVisible: { code: PROBLEM_CODES.signatureSubjectNotVisible, status: UNPROCESSABLE },

@@ -1,7 +1,9 @@
 import { sql } from 'drizzle-orm';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import {
+  definitionHash,
   TemplateRepository,
+  validateDefinition,
   WORKFLOW_RULES,
   WorkflowRuleError,
 } from '../../platform/workflow/index.js';
@@ -9,30 +11,38 @@ import { DEFAULT_SUBMITTAL_CHAIN, SUBMITTAL_TEMPLATE_KEY } from './domain/review
 
 const templates = new TemplateRepository();
 
-async function published(tx: TenantTransaction): Promise<boolean> {
-  return templates.load(tx, SUBMITTAL_TEMPLATE_KEY).then(
-    () => true,
-    (error: unknown) => {
-      if (error instanceof WorkflowRuleError && error.rule === WORKFLOW_RULES.notFound) {
-        return false;
-      }
-      throw error;
-    },
-  );
+/**
+ * The version of the product default this tenant has to publish: the first one, or a newer one when
+ * the latest version the product published is no longer what the code says. A chain the tenant
+ * published itself has its publisher's id, and is left alone.
+ */
+async function isDue(tx: TenantTransaction): Promise<boolean> {
+  try {
+    const latest = await templates.load(tx, SUBMITTAL_TEMPLATE_KEY);
+    return (
+      latest.publishedBy === null &&
+      definitionHash(latest.definition) !==
+        definitionHash(validateDefinition(DEFAULT_SUBMITTAL_CHAIN, {}))
+    );
+  } catch (error) {
+    if (error instanceof WorkflowRuleError && error.rule === WORKFLOW_RULES.notFound) return true;
+    throw error;
+  }
 }
 
 /**
- * A tenant with no review chain gets the default one, so a first submit never fails for lack of
- * set-up. A chain that is there, the default or the tenant's own, is left alone. Project set-up
- * should call this once it exists.
+ * A tenant gets the default review chain at its first submit, so that it never fails for lack of
+ * set-up, and a new version when the product default changes. A published version is never edited,
+ * and a review that is open stays on the version it started with. Project set-up should call this
+ * once it exists.
  */
 export async function ensureReviewChain(tx: TenantTransaction, tenantId: string): Promise<void> {
-  if (await published(tx)) return;
-  // The same lock `publish` takes: two first submits must not publish two versions.
+  if (!(await isDue(tx))) return;
+  // The same lock `publish` takes: two submits must not publish two versions.
   await tx.execute(
     sql`select pg_advisory_xact_lock(hashtextextended(${`workflow.template:${SUBMITTAL_TEMPLATE_KEY}`}, 0))`,
   );
-  if (await published(tx)) return;
+  if (!(await isDue(tx))) return;
   await templates.publish(tx, {
     tenantId,
     templateKey: SUBMITTAL_TEMPLATE_KEY,

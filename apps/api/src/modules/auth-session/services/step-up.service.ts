@@ -64,6 +64,7 @@ export class StepUpService implements StepUpCheck {
       issuerClass: 'platform',
       sidHash: hash,
       eventId: record.authEventId,
+      identity: { issuer: record.iss, subject: record.sub },
     };
   }
 }

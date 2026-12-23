@@ -91,6 +91,8 @@ spec:
             {{- if eq $component "relay" }}
             - name: EVENTS_RELAY_HEALTH_PORT
               value: {{ $cfg.healthPort | quote }}
+            - name: EVENTS_OUTBOX_RETENTION_DAYS
+              value: {{ $cfg.outboxRetentionDays | quote }}
             - name: EVENTS_RELAY_DATABASE_URL
               valueFrom:
                 secretKeyRef:
@@ -143,6 +145,7 @@ spec:
             - name: S3_ENDPOINT
               value: {{ . | quote }}
             {{- end }}
+            {{- include "pm.objectStorageTransportEnv" $ | nindent 12 }}
             - name: S3_REGION
               value: {{ $.Values.objectStorage.region | quote }}
             - name: S3_FORCE_PATH_STYLE

@@ -104,8 +104,7 @@ describe('attachments HTTP API: who may attach and see', () => {
       url: `${base(PROJECT_2)}/${attachment.id}`,
       headers: engineer,
     });
-    expect(otherProject.statusCode).not.toBe(200);
-    expect([403, 404]).toContain(otherProject.statusCode);
+    expect(otherProject.statusCode).toBe(404);
   });
 
   it('lets only the uploader confirm an upload', async () => {

@@ -1,36 +1,19 @@
 import 'reflect-metadata';
-import { RequestMethod, type Type } from '@nestjs/common';
+import { RequestMethod } from '@nestjs/common';
 import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants.js';
 import { buildOpenApiDocument } from '@pm/contracts';
 import { describe, expect, it } from 'vitest';
-import { AccountController } from './modules/auth-session/account.controller.js';
-import { AuthController } from './modules/auth-session/auth.controller.js';
-import { BackchannelLogoutController } from './modules/auth-session/backchannel-logout.controller.js';
-import { InvitationController } from './modules/auth-session/invitation.controller.js';
-import { DYNAMIC_MODULES, MODULES } from './modules/registry.js';
+import { allControllers } from '../test/support/all-controllers.js';
 import { API_ROUTES } from './api-routes.js';
-import { ProjectStageController } from './platform/project-stages/project-stage.controller.js';
 
 /** Routes served on purpose without a description, each with its reason. None today. */
 const UNDESCRIBED: Readonly<Record<string, string>> = {};
 
 const metadata = (key: string, target: object): unknown => Reflect.getMetadata(key, target);
 
-/** `GET /v1/things/{thingId}` for each handler of the controllers of the modules. */
+/** `GET /v1/things/{thingId}` for each handler of every controller of the booted application. */
 function registeredRoutes(): string[] {
-  const controllers = [
-    ...MODULES.flatMap(
-      (module) => (metadata('controllers', module) as Type<unknown>[] | undefined) ?? [],
-    ),
-    // A dynamic module carries its controllers in what `register` returns, so it is named here.
-    AccountController,
-    AuthController,
-    BackchannelLogoutController,
-    InvitationController,
-    // A platform module, so it is not in `MODULES`.
-    ProjectStageController,
-  ];
-  return controllers.flatMap((controller) => {
+  return allControllers.flatMap((controller) => {
     const base = (metadata(PATH_METADATA, controller) as string | undefined) ?? '';
     const prototype = controller.prototype as object;
     return Object.getOwnPropertyNames(prototype).flatMap((name) => {
@@ -50,11 +33,6 @@ function registeredRoutes(): string[] {
 const described = API_ROUTES.map((route) => `${route.method.toUpperCase()} ${route.path}`);
 
 describe('the API description', () => {
-  it('covers every dynamic module', () => {
-    // A new dynamic module has to add its controllers to `registeredRoutes` above.
-    expect(Object.keys(DYNAMIC_MODULES)).toEqual(['AuthSessionModule']);
-  });
-
   it('describes every registered route, apart from the reasoned exceptions', () => {
     const missing = registeredRoutes().filter(
       (route) => !described.includes(route) && !Object.hasOwn(UNDESCRIBED, route),

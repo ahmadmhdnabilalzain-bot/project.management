@@ -7,6 +7,7 @@ import io
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -116,6 +117,15 @@ class GenerateTests(unittest.TestCase):
         self.assertIn("'search:query'", pm)
         admin = self.roles.split("  platform_administrator: {")[1]
         self.assertNotIn("'search:query'", admin)
+
+    def test_a_role_may_be_left_without_one_baseline_permission(self) -> None:
+        excluded = {"Tenant admin": frozenset({"search:query"})}
+        with mock.patch.dict(gen.BASELINE_EXCLUSIONS, excluded, clear=True):
+            roles = gen.generate(self.root)[str(gen.OUT_DIR / gen.ROLES_OUT)]
+
+        admin = roles.split("  tenant_admin: {")[1].split("  platform_administrator: {")[0]
+        self.assertNotIn("'search:query'", admin)
+        self.assertIn("'search:query'", roles.split("  foreman: {")[0])
 
     def test_added_grants_reach_each_named_role_and_the_pm_only_qualifier_is_honoured(
         self,

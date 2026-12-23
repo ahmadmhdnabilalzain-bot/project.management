@@ -12,8 +12,8 @@ const SRC = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
 /** Periodic work the scheduler does not run, each with the reason. */
 const NOT_SCHEDULED: Readonly<Record<string, string>> = {
-  'platform/idempotency/idempotency-purge.ts':
-    'needs the list of tenants, which the application login cannot read yet',
+  'platform/events/retention/retention-purge.ts':
+    'runs in the relay, which alone may delete transport rows (ADR-0013 D7)',
   'modules/attachments/sweeper/attachment-sweeper.ts':
     'logs in as pm_attachment_sweeper, which reads every tenant, so it is its own CronJob',
   'modules/attachments/cli/sweep-attachments.ts':

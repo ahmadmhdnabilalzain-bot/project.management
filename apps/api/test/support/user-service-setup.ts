@@ -14,6 +14,7 @@ import type { UserRepository } from '../../src/modules/tenancy/repositories/user
 import { InvitationJournal } from '../../src/modules/tenancy/services/invitation-journal.js';
 import { InvitationTokens } from '../../src/modules/tenancy/services/invitation-tokens.js';
 import { UserService } from '../../src/modules/tenancy/services/user.service.js';
+import type { StaffRoleRemoval } from '../../src/modules/tenancy/services/staff-role-removal.js';
 import type { AuditWriter } from '../../src/platform/audit/audit-writer.js';
 import type { PersonDataKeys } from '../../src/platform/crypto/person-data-keys.js';
 
@@ -67,6 +68,7 @@ export function setup(
     tokens,
     fakePersonKeys(),
     new InvitationJournal(database, createStub<AuditWriter>({ record: audit }), logger),
+    createStub<StaffRoleRemoval>({ removeAllOf: () => Promise.resolve() }),
     logger,
   );
   return { service, info, warn, tokens, tenants, audit };

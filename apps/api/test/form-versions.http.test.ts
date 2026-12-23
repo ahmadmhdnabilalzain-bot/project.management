@@ -6,6 +6,7 @@ import {
   create,
   definition,
   DEFINITIONS,
+  nextKey,
   otherCompany,
   projectOnly,
   publish,
@@ -37,6 +38,37 @@ describe('retiring and revoking', () => {
     expect(body<{ status: string }>(revoked).status).toBe('revoked');
     expect([after.statusCode, codeOf(after)]).toEqual([422, 'FORM_VERSION_REVOKED']);
     expect(await count(`audit_event where record_id = $1`, [version])).toBe(3);
+  });
+
+  it('answers a repeat of one request with the first answer, and acts once', async () => {
+    const id = await create('quality.repeat');
+    const version = body<{ id: string }>(await publish(id, '"1"')).id;
+    for (const action of ['retire', 'revoke'] as const) {
+      const key = nextKey();
+      const run = () =>
+        send('POST', `${VERSIONS}/${version}/${action}`, {
+          key,
+          payload: { reason: 'Superseded' },
+        });
+      const first = await run();
+      const repeat = await run();
+
+      expect([first.statusCode, repeat.statusCode]).toEqual([200, 200]);
+      expect(body(repeat)).toEqual(body(first));
+      expect(repeat.headers['idempotent-replayed']).toBe('true');
+    }
+    expect(await count(`audit_event where record_id = $1`, [version])).toBe(3);
+  });
+
+  it('asks for an idempotency key', async () => {
+    const id = await create('quality.keyless');
+    const version = body<{ id: string }>(await publish(id, '"1"')).id;
+    const response = await send('POST', `${VERSIONS}/${version}/retire`, {
+      key: null,
+      payload: { reason: 'Superseded' },
+    });
+
+    expect([response.statusCode, codeOf(response)]).toEqual([400, 'IDEMPOTENCY_KEY_REQUIRED']);
   });
 
   it('wants a reason', async () => {
@@ -75,7 +107,8 @@ describe('who may reach a definition', () => {
       payload: { document: definition('quality.refused') },
     });
 
-    expect([403, 404]).toContain(response.statusCode);
+    // Neither may view templates here, and a refusal to such a caller is a 404.
+    expect(response.statusCode).toBe(404);
     expect(await count(`form_definition where key = 'quality.refused'`)).toBe(0);
   });
 });

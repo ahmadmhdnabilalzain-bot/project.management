@@ -56,6 +56,10 @@
     "project": {
       "type": "object",
       "properties": {
+        "floors": {
+          "type": "integer",
+          "minimum": 1
+        },
         "id": {
           "$ref": "#/$defs/id"
         },
@@ -125,6 +129,7 @@
         "name",
         "aliases",
         "description",
+        "floors",
         "city",
         "progress_pct",
         "planned_pct",
@@ -287,6 +292,9 @@
             "items": {
               "type": "object",
               "properties": {
+                "record": {
+                  "$ref": "#/$defs/ref"
+                },
                 "persona": {
                   "$ref": "#/$defs/id"
                 },
@@ -576,6 +584,7 @@
       "items": {
         "type": "object",
         "properties": {
+          "inspection": { "type": "string" },
           "id": {
             "$ref": "#/$defs/id"
           },
@@ -624,6 +633,9 @@
       "items": {
         "type": "object",
         "properties": {
+          "activity": {
+            "$ref": "#/$defs/id"
+          },
           "id": {
             "$ref": "#/$defs/id"
           },
@@ -1232,6 +1244,7 @@
           "items": {
             "type": "object",
             "properties": {
+              "activity": { "type": "string" },
               "id": {
                 "$ref": "#/$defs/id"
               },
@@ -2531,6 +2544,9 @@
               "provider_company": {
                 "$ref": "#/$defs/id"
               },
+              "activity": {
+                "$ref": "#/$defs/id"
+              },
               "via_company": {
                 "$ref": "#/$defs/id_or_null"
               },
@@ -3289,44 +3305,28 @@
         "reach_rule": {
           "type": "object",
           "properties": {
-            "profile": {
-              "enum": ["off", "linked"]
+            "decided_by_owner": {
+              "enum": ["L-055 j"]
             },
-            "demo_only": {
-              "type": "boolean"
+            "client_side_may_start_with": {
+              "enum": ["anyone"]
             },
-            "owner_question": {
-              "enum": ["j"]
+            "may_start_with_client_side": {
+              "enum": ["consultants_and_client_side"]
             },
-            "set_by": {
-              "$ref": "#/$defs/id"
+            "others_may_start_with": {
+              "enum": ["anyone"]
             },
-            "set_day": {
-              "$ref": "#/$defs/day"
-            },
-            "links": {
-              "type": "array",
-              "items": {
-                "enum": ["same_org", "contract", "appointment", "supervision", "client_channel"]
-              },
-              "minItems": 1
-            },
-            "sub_may_message_client": {
-              "type": "boolean"
-            },
-            "sub_may_message_consultant": {
-              "type": "boolean"
+            "replies": {
+              "enum": ["any_member"]
             }
           },
           "required": [
-            "profile",
-            "demo_only",
-            "owner_question",
-            "set_by",
-            "set_day",
-            "links",
-            "sub_may_message_client",
-            "sub_may_message_consultant"
+            "decided_by_owner",
+            "client_side_may_start_with",
+            "may_start_with_client_side",
+            "others_may_start_with",
+            "replies"
           ],
           "additionalProperties": false
         },
@@ -3393,6 +3393,9 @@
               "name": {
                 "$ref": "#/$defs/text"
               },
+              "started_by": {
+                "$ref": "#/$defs/id"
+              },
               "membership_rule": {
                 "type": "object",
                 "properties": {
@@ -3438,7 +3441,15 @@
                 "minItems": 1
               }
             },
-            "required": ["id", "kind", "name", "membership_rule", "members", "messages"],
+            "required": [
+              "id",
+              "kind",
+              "name",
+              "started_by",
+              "membership_rule",
+              "members",
+              "messages"
+            ],
             "additionalProperties": false
           },
           "minItems": 1

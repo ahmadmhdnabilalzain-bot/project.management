@@ -82,8 +82,11 @@ database:
       key: ATTACHMENT_SWEEPER_DATABASE_URL
 
 objectStorage:
-  # -- S3 API endpoint URL. Leave empty for AWS S3 (the SDK picks the regional endpoint).
+  # -- S3 API endpoint URL. Leave empty for AWS S3 (the SDK picks the regional endpoint). It must
+  # be https:// (see `allowPlaintext`).
   endpoint: ""
+  # -- Accepts an http:// endpoint. Only for a store inside the same private cluster.
+  allowPlaintext: false
   # -- The origin browsers use to read files, i.e. the origin of the signed links, for the web
   # app's content security policy: e.g. https://files.client.example. One origin, no wildcard, no
   # path. With virtual-hosted addressing it includes the bucket. Empty: no file opens in the app.
@@ -352,6 +355,8 @@ relay:
   healthPort: 3011
   # -- Connections in its database pool.
   poolMax: 5
+  # -- Days a published event stays in the outbox before the hourly purge (3 to 90).
+  outboxRetentionDays: 14
   resources:
     requests:
       cpu: 100m
@@ -369,6 +374,21 @@ relay:
   affinity: {}
   podDisruptionBudget:
     maxUnavailable: 1
+
+# The command for failed events (ADR-0013 D5), a one-off Job an operator creates by hand:
+# `helm template ... --set-json 'deadLetters.args=["list"]' --show-only
+# templates/dead-letters-job.yaml | kubectl create -f -` (runbook "Failed events"). Leave `args`
+# empty otherwise.
+deadLetters:
+  args: []
+  activeDeadlineSeconds: 600
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 512Mi
 
 # The republish command (ADR-0013 Amendment 3), a one-off Job an operator creates by hand:
 # `helm template ... --set republish.consumer=... --show-only templates/republish-job.yaml |

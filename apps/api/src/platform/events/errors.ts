@@ -30,14 +30,17 @@ export const EVENT_ERROR_CODES = {
 
 export type EventErrorCode = (typeof EVENT_ERROR_CODES)[keyof typeof EVENT_ERROR_CODES];
 
-/** Codes the consumer must not retry: the same input fails the same way (ADR-0013 D5). */
+/**
+ * Codes the consumer must not retry: the same input fails the same way (ADR-0013 D5).
+ * `UNKNOWN_EVENT_VERSION` is not one: during a rolling upgrade an old worker takes an event a
+ * newer one knows (ADR-0013 Amendment 4).
+ */
 const NON_RETRYABLE: ReadonlySet<EventErrorCode> = new Set([
   EVENT_ERROR_CODES.handlerNonRetryable,
   EVENT_ERROR_CODES.eventContractInvalid,
   EVENT_ERROR_CODES.invalidEnvelopeSignature,
   EVENT_ERROR_CODES.envelopeConsumerMismatch,
   EVENT_ERROR_CODES.envelopeTooOld,
-  EVENT_ERROR_CODES.unknownEventVersion,
 ]);
 
 export function isRetryableCode(code: EventErrorCode): boolean {
