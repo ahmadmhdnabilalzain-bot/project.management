@@ -108,7 +108,8 @@ cannot even be written down, the running tick remembers it and still withholds a
 restarting the tick while the database refuses that write forgets it.
 
 A timer of a switched-off module is not listed (the due query leaves out its `record_type`, which the
-database copies from the instance) and `MODULE_DISABLED` never counts as a try.
+database copies from the instance) and `MODULE_DISABLED` never counts as
+a try. A timer whose hook needs a module that is off waits 15 minutes and tries again.
 
 **A late deemed outcome is withheld** when it is more than 24 hours late for any reason (by the
 database clock), was held back for lost access, or fell due before

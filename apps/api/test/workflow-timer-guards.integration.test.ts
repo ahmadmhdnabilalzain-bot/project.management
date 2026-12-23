@@ -13,6 +13,8 @@ import {
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { loadWorkerConfig } from '../src/config/process-config.js';
+import { WorkflowHookError } from '../src/modules/platform/workflow/hook-error.js';
+import { ModuleDisabledError } from '../src/platform/modules/module-disabled.error.js';
 import { timerSweepRun } from '../src/modules/platform/workflow/timer-sweep.job.js';
 import { systemClock } from '../src/platform/events/clock.js';
 import { startWorkerProcess } from '../src/processes/worker-process.js';
@@ -150,6 +152,13 @@ async function attemptsOf(timerId: string): Promise<number> {
   return only(result.rows).attempts;
 }
 
+const passTheWait = (timerId: string) =>
+  postgres.adminPool.query(
+    `update workflow_timer_attempt set next_attempt_at = now() - interval '1 second'
+      where timer_id = $1 and next_attempt_at > now() + interval '10 minutes'`,
+    [timerId],
+  );
+
 async function overdueNcr() {
   harness.clock.at = new Date(Date.now() - 20 * DAY);
   const snapshot = await inScope(harness, actor.author, (tx) =>
@@ -207,19 +216,37 @@ describe('the timers of a switched-off module', () => {
     await expect(statusOf(other)).resolves.toBe('fired');
   });
 
-  it('count no attempt even when one reaches the engine', async () => {
+  it('step back without a try when one reaches the engine', async () => {
     const { timerId } = await overdue();
-    // The module is switched off between the list and the firing.
-    const registry = registryWithOff('submittal');
-    vi.spyOn(registry, 'switchedOffRecordTypes').mockReturnValue([]);
+    // Its own module is on, and a hook of the record needs one that is off.
+    harness.module.beforeLock = () =>
+      Promise.reject(
+        new WorkflowHookError(
+          {
+            hook: 'onStepDecided',
+            recordType: 'submittal',
+            recordId: randomUUID(),
+            instanceId: randomUUID(),
+            stepId: null,
+          },
+          new ModuleDisabledError(),
+        ),
+      );
     const logger = recordingLogger();
-    const run = jobRun(logger, { registry });
+    const run = jobRun(logger);
 
-    for (let attempt = 1; attempt <= 8; attempt += 1) {
+    for (let attempt = 1; attempt <= 9; attempt += 1) {
       await expect(run(context())).resolves.toMatchObject({ moduleOff: 1, failed: 0 });
+      // It leaves the head of the queue, so that the next batch holds others.
+      await expect(run(context())).resolves.toMatchObject({ examined: 0 });
+      await passTheWait(timerId);
     }
     await expect(attemptsOf(timerId)).resolves.toBe(0);
-    expect(logger.lines.join('\n')).not.toContain('workflow.timer_');
+    expect(logger.lines.join('\n')).not.toContain('workflow.timer_parked');
+    expect(logger.lines.join('\n')).toContain('MODULE_DISABLED');
+
+    harness.module.beforeLock = null;
+    await expect(run(context())).resolves.toMatchObject({ fired: 1 });
   });
 });
 

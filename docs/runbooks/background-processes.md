@@ -136,7 +136,9 @@ to start without the login, unless `WORKFLOW_TIMERS=off` (Helm: `worker.workflow
 
 Whether a timer is due, and how late it is, is judged by the database clock, not the worker's.
 The timers of a switched-off module are not listed and count no try; they fire when the module is
-on again, a deemed outcome more than 24 hours late being withheld.
+on again, a deemed outcome more than 24 hours late being withheld. `moduleOff` counts timers whose
+own module is on while a later step needs one that is off: each waits 15 minutes, without a try, and
+logs `MODULE_DISABLED`. Switch that module on, or decide the step by hand.
 
 A run fires at most 100 timers, one after the other. Its line counts `fired`, `deemedWithheld`,
 `noAccess`, `notDue`, `moduleOff`, `busy` and `failed`. `more: 1` means the batch was full: after an

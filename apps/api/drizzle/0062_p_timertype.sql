@@ -50,4 +50,62 @@ DROP INDEX "grt_workflow_timer_due_idx";--> statement-breakpoint
 DROP INDEX "con_workflow_timer_due_idx";--> statement-breakpoint
 CREATE INDEX "workflow_timer_due_idx" ON "workflow_timer" USING btree ("fire_at","record_type") WHERE "workflow_timer"."status" = 'pending';--> statement-breakpoint
 CREATE INDEX "grt_workflow_timer_due_idx" ON "grt_workflow_timer" USING btree ("fire_at","record_type") WHERE "grt_workflow_timer"."status" = 'pending';--> statement-breakpoint
-CREATE INDEX "con_workflow_timer_due_idx" ON "con_workflow_timer" USING btree ("fire_at","record_type") WHERE "con_workflow_timer"."status" = 'pending';
+CREATE INDEX "con_workflow_timer_due_idx" ON "con_workflow_timer" USING btree ("fire_at","record_type") WHERE "con_workflow_timer"."status" = 'pending';--> statement-breakpoint
+-- A timer whose own module is on can still need one that is off, through a hook of its record.
+ALTER TABLE "workflow_timer_attempt" DROP CONSTRAINT "workflow_timer_attempt_error_code_valid";--> statement-breakpoint
+ALTER TABLE "workflow_timer_attempt" ADD CONSTRAINT "workflow_timer_attempt_error_code_valid" CHECK ("workflow_timer_attempt"."last_error_code" is null or "workflow_timer_attempt"."last_error_code" in ('NO_ACCESS', 'INSTANCE_BUSY', 'DATABASE_ERROR', 'UNEXPECTED', 'MODULE_DISABLED'));--> statement-breakpoint
+CREATE OR REPLACE FUNCTION "workflow_timer_attempt_count"() RETURNS trigger
+  LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
+DECLARE
+  tries integer;
+BEGIN
+  IF current_user <> 'pm_app' THEN
+    RETURN NEW;
+  END IF;
+  IF NEW.last_error_code IS NULL THEN
+    IF OLD.parked_at IS NULL THEN
+      RETURN NULL;
+    END IF;
+    NEW.attempts := 0;
+    NEW.error_attempts := 0;
+    NEW.next_attempt_at := NULL;
+    NEW.parked_at := NULL;
+    NEW.limit_crossed_by := NULL;
+    RETURN NEW;
+  END IF;
+  IF OLD.parked_at IS NOT NULL THEN
+    -- Nothing more is counted, but a loss of access is still remembered: a deemed outcome that
+    -- was held back for it must stay withheld after a retry.
+    IF NEW.last_error_code = 'NO_ACCESS' AND OLD.access_lost_at IS NULL THEN
+      OLD.access_lost_at := now();
+      RETURN OLD;
+    END IF;
+    RETURN NULL;
+  END IF;
+  IF NEW.last_error_code = 'MODULE_DISABLED' THEN
+    -- Not a failure: a module this step needs is off. It steps back from the head of the queue,
+    -- so that others get their turn, and comes no closer to being parked.
+    NEW.next_attempt_at := now() + interval '15 minutes';
+    RETURN NEW;
+  END IF;
+  NEW.attempts := OLD.attempts + 1;
+  IF NEW.last_error_code = 'NO_ACCESS' THEN
+    tries := NEW.attempts - OLD.error_attempts;
+    NEW.access_lost_at := coalesce(OLD.access_lost_at, now());
+    IF tries = 8 THEN
+      NEW.limit_crossed_by := pg_current_xact_id()::text::bigint;
+    END IF;
+  ELSE
+    tries := OLD.error_attempts + 1;
+    NEW.error_attempts := tries;
+    IF tries >= 8 THEN
+      NEW.parked_at := now();
+      NEW.limit_crossed_by := pg_current_xact_id()::text::bigint;
+    END IF;
+  END IF;
+  -- The wait follows the count of this cause. The exponent is capped: doubling stops mattering,
+  -- and a blocked timer is retried for months.
+  NEW.next_attempt_at := now() + make_interval(secs => least(60 * power(2, least(tries - 1, 10)), 3600));
+  RETURN NEW;
+END;
+$$;

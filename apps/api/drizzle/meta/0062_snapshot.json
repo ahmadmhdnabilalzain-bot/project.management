@@ -25913,7 +25913,7 @@
         },
         "workflow_timer_attempt_error_code_valid": {
           "name": "workflow_timer_attempt_error_code_valid",
-          "value": "\"workflow_timer_attempt\".\"last_error_code\" is null or \"workflow_timer_attempt\".\"last_error_code\" in ('NO_ACCESS', 'INSTANCE_BUSY', 'DATABASE_ERROR', 'UNEXPECTED')"
+          "value": "\"workflow_timer_attempt\".\"last_error_code\" is null or \"workflow_timer_attempt\".\"last_error_code\" in ('NO_ACCESS', 'INSTANCE_BUSY', 'DATABASE_ERROR', 'UNEXPECTED', 'MODULE_DISABLED')"
         }
       },
       "isRLSEnabled": true

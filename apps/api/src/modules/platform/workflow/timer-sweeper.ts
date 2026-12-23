@@ -124,7 +124,7 @@ export interface ScopedRunner {
 
 export interface SweepResult {
   readonly timerId: string;
-  /** `module_off`: the module was switched off after the list was made; nothing was counted. */
+  /** `module_off`: a module the step needs is switched off. The timer waits, without a try. */
   readonly outcome: TimerOutcome | 'module_off';
 }
 
@@ -134,6 +134,7 @@ export interface FailedSweep {
 }
 
 const NO_ACCESS = 'NO_ACCESS';
+const MODULE_DISABLED: TimerErrorCode = 'MODULE_DISABLED';
 const SETTLING_OUTCOMES: ReadonlySet<TimerOutcome> = new Set([
   'fired',
   'deemed_withheld',
@@ -258,6 +259,8 @@ export class TimerSweeper {
       return { timerId, outcome };
     } catch (error) {
       if (isModuleOff(error)) {
+        // It steps back without a try, or a hundred of these would fill every batch.
+        await this.defer(timer, MODULE_DISABLED);
         return { timerId, outcome: 'module_off' };
       }
       if (refusal.seen) {
