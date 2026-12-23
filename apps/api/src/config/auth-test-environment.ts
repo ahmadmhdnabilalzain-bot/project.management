@@ -9,7 +9,7 @@ export const authTestEnvironment = {
   OIDC_ISSUER_URL: 'https://idp.example.test/realms/pm',
   OIDC_CLIENT_ID: 'pm-web',
   OIDC_CLIENT_SECRET: 'config-test-only-value',
-  SESSION_VALKEY_URL: 'redis://valkey.example.test:6379',
+  SESSION_VALKEY_URL: 'rediss://valkey.example.test:6379',
   // `managed` so production-profile configs validate (the `local` provider is refused there).
   SESSION_KEY_PROVIDER: 'managed',
   // Never contacted: loading a configuration reads neither the store nor the token file.
