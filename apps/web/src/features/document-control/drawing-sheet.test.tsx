@@ -105,6 +105,75 @@ describe('an open sheet', () => {
     expect(app.asked(getDrawingRoute.operationId)).toBeGreaterThan(before);
   });
 
+  it('marks_only_the_timed_question_as_asked_in_the_background', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const app = await open();
+    await ready();
+    const background = () =>
+      app.call.mock.calls
+        .filter(([route]) => route.operationId === getDrawingRoute.operationId)
+        .map(([, options]) => options?.isBackground === true);
+    expect(background()).toEqual([false]);
+
+    await act(() => vi.advanceTimersByTimeAsync(DETAIL_REFRESH_MS));
+    expect(background()).toEqual([false, true]);
+
+    await act(() => app.queryClient.invalidateQueries());
+    await waitFor(() => {
+      expect(background().at(-1)).toBe(false);
+    });
+  });
+
+  it('takes_the_sheet_off_the_screen_when_the_timed_question_is_refused', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const app = await open();
+    await ready();
+    app.server.failure = refusal(404, 'NOT_FOUND', getDrawingRoute.operationId);
+
+    await act(() => vi.advanceTimersByTimeAsync(DETAIL_REFRESH_MS));
+
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
+  });
+
+  it('leaves_the_browser_its_own_zoom_and_tab_keys', async () => {
+    await open();
+    await ready();
+    const sheet = screen.getByRole('region', { name: /Sheet of/ });
+    for (const key of ['+', '-', '0', 'PageDown', 'PageUp']) {
+      for (const modifier of ['ctrlKey', 'metaKey', 'altKey']) {
+        const event = new KeyboardEvent('keydown', {
+          key,
+          [modifier]: true,
+          bubbles: true,
+          cancelable: true,
+        });
+        act(() => {
+          sheet.dispatchEvent(event);
+        });
+        expect(event.defaultPrevented, `${modifier} ${key}`).toBe(false);
+      }
+    }
+    expect(screen.getByText('Page 1 of 2')).toBeInTheDocument();
+  });
+
+  it('leaves_page_keys_to_scrolling_on_a_sheet_of_one_page', async () => {
+    openSheet.mockImplementation(() => Promise.resolve({ ...SHEET, pageCount: 1 }));
+    await open();
+    await waitFor(() => {
+      expect(openSheet).toHaveBeenCalled();
+      expect(screen.queryByText('Loading the sheet')).not.toBeInTheDocument();
+    });
+    const event = new KeyboardEvent('keydown', {
+      key: 'PageDown',
+      bubbles: true,
+      cancelable: true,
+    });
+    act(() => {
+      screen.getByRole('region', { name: /Sheet of/ }).dispatchEvent(event);
+    });
+    expect(event.defaultPrevented).toBe(false);
+  });
+
   it('is_read_inline_by_a_role_that_may_view_and_not_download', async () => {
     const app = await open({ detail: detail() }, base, ['drawing:view']);
     await ready();
