@@ -47,10 +47,12 @@ a { color: var(--accent); text-underline-offset: 0.2em; }
   font-size: 0.875rem; font-weight: 500;
 }
 main { width: 100%; max-width: 62rem; margin: 0 auto; padding: 1rem 1.5rem 3rem; }
-.brand { display: flex; align-items: center; justify-content: center; gap: 0.5rem; margin-bottom: 2rem; }
-.brand img { height: 1.75rem; width: auto; }
-.brand .dash { color: var(--muted); font-size: 1.375rem; }
-.brand .product { font-size: 1.375rem; white-space: nowrap; }
+/* 1em is the em of the wordmark's letters: the logo and the words after it are one size. */
+.brand { display: flex; align-items: baseline; justify-content: center; gap: 0.257em; margin-bottom: 2rem; font-size: 2.2rem; line-height: 1; }
+.brand img, .brand svg { height: 0.795em; width: auto; flex: none; overflow: visible; }
+.brand .dash { color: var(--muted); }
+.brand span { font-family: 'Alexandria'; white-space: nowrap; }
+@media (max-width: 30rem) { .brand { font-size: 1.6rem; } }
 .brand .paper { display: none; }
 @media (prefers-color-scheme: dark) { .brand .paper { display: block; } .brand .ink { display: none; } }
 h1 { text-align: center; font-size: 3rem; line-height: 3.375rem; font-weight: 500; letter-spacing: -0.035em; text-wrap: balance; }
