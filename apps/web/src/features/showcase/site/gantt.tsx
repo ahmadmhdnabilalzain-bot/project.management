@@ -7,6 +7,7 @@ import { cx } from '../../../components/ui/class-names';
 import { ChevronDownIcon, ChevronIcon } from '../../../components/ui/icons';
 import { RecordLink } from '../ui';
 import { Bar } from './gantt-bar';
+import { floatCell, GanttHeader, nameCell } from './gantt-header';
 import { rowKey, ticks, type Row, type Zoom } from './gantt-rows';
 import type { Activity } from './model/programme';
 import type { Site } from './page';
@@ -41,7 +42,7 @@ export function Gantt({
     insetInlineStart: (start - from) * px,
     width: Math.max(px * (finish - start + 1), 3),
   });
-  const { months, weeks } = useMemo(() => ticks(site, from, to, zoom), [site, from, to, zoom]);
+  const { months } = useMemo(() => ticks(site, from, to, zoom), [site, from, to, zoom]);
 
   const rows = useMemo(() => {
     const list: Row[] = [];
@@ -106,9 +107,6 @@ export function Gantt({
 
   if (activities.length === 0) return <p className="text-text-muted">{t('programme.none')}</p>;
 
-  const nameCell =
-    'sticky start-0 z-10 flex w-60 shrink-0 items-center border-e border-divider bg-surface px-2 lg:w-96';
-  const floatCell = 'ms-auto w-12 shrink-0 text-end text-xs tabular-nums';
   const tab = (key: string) => (key === active ? 0 : -1);
 
   // The links between activities, drawn from a finish or a start to the start or finish.
@@ -166,47 +164,7 @@ export function Gantt({
           onKeyDown={onKeyDown}
           className="relative w-max"
         >
-          <div
-            role="row"
-            className="sticky top-0 z-20 flex h-11 border-b border-divider-strong bg-surface text-xs text-text-muted"
-          >
-            <div role="columnheader" className={cx(nameCell, 'z-30 gap-2 font-medium')}>
-              <span>{t('programme.activity')}</span>
-              <span className={floatCell}>{t('programme.float')}</span>
-            </div>
-            <div role="columnheader" className="relative" style={{ width }}>
-              <span className="sr-only">{t('programme.zoom')}</span>
-              <div aria-hidden="true">
-                {months.map((tick, index) => (
-                  <span
-                    key={tick.day}
-                    className="absolute top-1 overflow-hidden whitespace-nowrap border-s border-divider ps-1 font-medium text-text"
-                    style={{
-                      insetInlineStart: at(tick.day),
-                      width: at(months[index + 1]?.day ?? to) - at(tick.day),
-                    }}
-                  >
-                    {tick.label}
-                  </span>
-                ))}
-                {weeks.map((tick) => (
-                  <span
-                    key={tick.day}
-                    className="absolute bottom-1 border-s border-divider ps-1"
-                    style={{ insetInlineStart: at(tick.day) }}
-                  >
-                    {tick.label}
-                  </span>
-                ))}
-                <span
-                  className="absolute bottom-0 z-10 -translate-x-1/2 rounded-t-control bg-accent px-1.5 font-medium text-on-accent rtl:translate-x-1/2"
-                  style={{ insetInlineStart: at(0) }}
-                >
-                  {t('programme.today')}
-                </span>
-              </div>
-            </div>
-          </div>
+          <GanttHeader site={site} zoom={zoom} axis={{ from, to, px, width }} />
 
           <div className="relative">
             {/* Month lines and today, behind the bars and in step with the header. */}

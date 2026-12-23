@@ -212,7 +212,7 @@ export function ReportPage({ site, report }: { readonly site: Site; readonly rep
             </tbody>
           </table>
         </Section>
-        <div className="grid gap-5 md:grid-cols-2 print:grid-cols-2">
+        <div className="grid gap-5 lg:grid-cols-2 print:grid-cols-2">
           <Section title={t('report.manpower')}>
             <Manpower site={site} report={report} />
           </Section>
@@ -252,7 +252,7 @@ export function ReportPage({ site, report }: { readonly site: Site; readonly rep
             </table>
           </Section>
         </div>
-        <div className="grid gap-5 md:grid-cols-2 print:grid-cols-2">
+        <div className="grid gap-5 lg:grid-cols-2 print:grid-cols-2">
           <Section title={t('report.deliveries')}>
             {list(report.deliveries, (d) => d.note, noteIn)}
           </Section>

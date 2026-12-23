@@ -128,7 +128,8 @@
     "noDelay": "None",
     "status_submitted": "Submitted, waiting for review",
     "status_approved": "Approved",
-    "status_returned": "Returned"
+    "status_returned": "Returned",
+    "separator": ", "
   },
   "report": {
     "title": "Daily site report {{number}}",
@@ -209,7 +210,8 @@
     "rain": "Rain",
     "fog": "Fog",
     "thunderstorm": "Thunderstorm",
-    "fair": "Clear"
+    "fair": "Clear",
+    "dailyHigh": "Daily high"
   },
   "package": {
     "wp-substructure": "Substructure and piling",

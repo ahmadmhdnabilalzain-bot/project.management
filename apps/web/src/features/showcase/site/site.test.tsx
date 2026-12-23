@@ -1,6 +1,7 @@
 /** The site pages in both languages: they open, they pass axe and they keep the showcase rules. */
 import workersSeed from 'demo-seed:06-provisional-organisation.yaml';
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { physicalDirectionClasses, seriousViolations } from '../../../test/axe';
 import { TEST_PROJECT } from '../../../test/fake-api';
@@ -45,6 +46,20 @@ describe('the site area', () => {
     const text = document.body.textContent;
     expect(workerNames.filter((name) => text.includes(name))).toEqual([]);
     expect(text).not.toMatch(/AED|د\.إ/);
+  });
+
+  it('moves_through_the_chart_with_the_arrow_keys', { timeout: 40_000 }, async () => {
+    const user = userEvent.setup();
+    await open('programme');
+    const chart = screen.getByRole('treegrid');
+    const first = within(chart).getByRole('button', { name: /Milestones/ });
+    first.focus();
+
+    await user.keyboard('{Enter}');
+    expect(first.closest('[role="row"]')).toHaveAttribute('aria-expanded', 'false');
+
+    await user.keyboard('{ArrowDown}');
+    expect(document.activeElement).toHaveAccessibleName(/Substructure and piling/);
   });
 
   it.each(PAGES)('opens_%s_in_arabic', async (path) => {

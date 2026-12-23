@@ -14,7 +14,7 @@ export const peopleOn = (report: Report) => report.manpower.reduce((sum, m) => s
 
 export function weatherWords(site: Site, day: WeatherDay | undefined): string {
   if (!day) return '';
-  const events = day.events.map((e) => site.t(`weather.${e}`)).join(', ');
+  const events = day.events.map((e) => site.t(`weather.${e}`)).join(site.t('reports.separator'));
   return `${site.t('weather.celsius', { value: site.format.number(day.temperature) })} · ${events || site.t('weather.fair')}`;
 }
 
@@ -94,7 +94,9 @@ function Reports({ site }: { readonly site: Site }) {
             cell: (r) =>
               r.delays.length === 0
                 ? t('reports.noDelay')
-                : [...new Set(r.delays.map((d) => t(`cause.${d.cause}`)))].join(', '),
+                : [...new Set(r.delays.map((d) => t(`cause.${d.cause}`)))].join(
+                    t('reports.separator'),
+                  ),
           },
         ]}
       />
