@@ -245,7 +245,7 @@ async function deliver(): Promise<void> {
 
 interface Notice {
   readonly typeKey: string;
-  readonly record: { readonly id: string };
+  readonly record: { readonly id: string; readonly typeLabel: string; readonly deepLink: string };
   readonly title: string;
 }
 
@@ -381,6 +381,26 @@ const moveToDisciplines = (who: Person, disciplines: 'all' | readonly string[]) 
   );
 
 describe('what a reader is shown of a submittal', () => {
+  it('links to the screen that opens it', async () => {
+    const id = await sent();
+
+    expect(await feed('checker', id)).toMatchObject([
+      { record: { deepLink: `/projects/${IDS.projectA1}/document-control/submittals/${id}` } },
+    ]);
+  });
+
+  it('speaks the language the screen asks for, whatever the account is set to', async () => {
+    const id = await sent();
+
+    const response = await call('checker', 'GET', '/api/v1/me/notifications?language=ar');
+
+    expect(response.statusCode, response.body).toBe(200);
+    expect(response.json<{ data: Notice[] }>().data.find((n) => n.record.id === id)).toMatchObject({
+      title: 'خطوة بانتظارك',
+      record: { typeLabel: 'تقديم' },
+    });
+  });
+
   it('hides a planned notice once the reader’s own role no longer reaches its trade', async () => {
     const id = await sent();
     await decide('checker', id, { outcome: 'approved' });

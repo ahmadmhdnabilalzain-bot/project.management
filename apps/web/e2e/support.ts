@@ -31,8 +31,53 @@ export interface ServerOptions {
   readonly disabled?: readonly string[];
   readonly permissions?: readonly string[];
   readonly projects?: readonly (typeof PROJECT)[];
+  /** The notification feed, newest first. */
+  readonly updates?: readonly Update[];
+  /** `status`: the list answers with it. `silent`: it never answers. */
+  readonly updatesFailure?: 403 | 500 | 'silent';
   /** The signed-in person's name, for pictures. */
   readonly displayName?: string;
+}
+
+export interface Update {
+  readonly id: string;
+  readonly seq: number;
+  readonly title: string;
+  readonly record: Readonly<Record<string, unknown>>;
+  readAt: string | null;
+}
+
+/** One synthetic entry of the feed. */
+export function update(
+  seq: number,
+  title: string,
+  record: Readonly<Record<string, unknown>> = {},
+  changes: { readonly createdAt?: string; readonly readAt?: string | null } = {},
+) {
+  const id = `0190c7a1-0000-7000-8000-${String(seq).padStart(12, '0')}`;
+  return {
+    id,
+    seq,
+    typeKey: 'workflow.step_assigned',
+    class: 'assignment',
+    urgency: 'normal',
+    title,
+    reasons: ['assignee'],
+    createdAt: changes.createdAt ?? new Date().toISOString(),
+    readAt: changes.readAt ?? null,
+    record: {
+      type: 'submittal',
+      id,
+      typeLabel: 'Submittal',
+      reference: `MT1-MAS-${String(seq).padStart(4, '0')}`,
+      projectName: PROJECT.name,
+      title: 'Lobby floor stone',
+      status: 'in_review',
+      dueDate: null,
+      deepLink: `/projects/${PROJECT.projectId}/document-control/submittals/${id}`,
+      ...record,
+    },
+  };
 }
 
 export interface FakeServerState {
@@ -53,6 +98,8 @@ export async function fakeServer(page: Page, options: ServerOptions = {}) {
     changes: [],
   };
 
+  const updates = (options.updates ?? []).map((entry) => ({ ...entry }));
+
   // By path, not by glob: the dev server's own modules live under `/src/api/`.
   const isApi = (url: URL) => url.pathname.startsWith('/api/');
   await page.route(isApi, async (route: Route) => {
@@ -70,6 +117,37 @@ export async function fakeServer(page: Page, options: ServerOptions = {}) {
         status: 302,
         headers: { location: url.searchParams.get('return_to') ?? '/' },
       });
+    }
+    if (path.startsWith('/v1/me/notifications')) {
+      const failure = options.updatesFailure;
+      if (typeof failure === 'number') {
+        return route.fulfill({
+          status: failure,
+          contentType: 'application/problem+json',
+          json: {
+            type: 'about:blank',
+            title: 'Refused',
+            status: failure,
+            code: failure === 403 ? 'FORBIDDEN' : 'INTERNAL_ERROR',
+            requestId: 'req-e2e',
+          },
+        });
+      }
+      if (path === '/v1/me/notifications/unread-count') {
+        const count = updates.filter((entry) => entry.readAt === null).length;
+        return route.fulfill({ json: { count, capped: false } });
+      }
+      if (path === '/v1/me/notifications') {
+        if (failure === 'silent') return undefined;
+        return route.fulfill({
+          json: { data: updates, page: { limit: 50, nextCursor: null } },
+        });
+      }
+      const one = /notifications\/([^/]+)\/read$/.exec(path)?.[1];
+      for (const entry of updates) {
+        if (entry.id === one || path.endsWith('/read-all')) entry.readAt = new Date().toISOString();
+      }
+      return route.fulfill({ status: 204 });
     }
     if (path === '/modules') return route.fulfill({ json: { disabled: options.disabled ?? [] } });
     if (path === '/auth/session') {
