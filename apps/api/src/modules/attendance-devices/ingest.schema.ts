@@ -3,6 +3,7 @@ import {
   ATTENDANCE_DIRECTIONS,
   EARLIEST_ATTENDANCE_YEAR,
   LIST_STATES,
+  REJECTED_SCAN_CODES,
   VERIFICATION_METHODS,
   WORKER_REF_REGEX,
 } from '../../platform/database/schema/index.js';
@@ -60,15 +61,21 @@ export type IngestBatch = z.infer<typeof ingestBatchSchema>;
 export const INGEST_RESULT_STATUSES = ['accepted', 'duplicate', 'rejected'] as const;
 
 /** Why an event was rejected while the rest of the batch applied. */
-export const INGEST_REJECTION_CODES = ['SEQUENCE_REUSED', 'DEVICE_TIME_UNREPRESENTABLE'] as const;
+export const INGEST_REJECTION_CODES = REJECTED_SCAN_CODES;
+export type RejectionCode = (typeof INGEST_REJECTION_CODES)[number];
+
+export const INGEST_FLAGS = ['CLOCK_SKEW', 'TIME_AFTER_SEND'] as const;
 
 export const ingestResultSchema = z.object({
   deviceSeq: z.number().int(),
   status: z.enum(INGEST_RESULT_STATUSES),
   /** Present only on a rejected event. */
   code: z.enum(INGEST_REJECTION_CODES).optional(),
-  /** Present when the device clock differs from the server's by more than the limit. */
-  flags: z.array(z.enum(['CLOCK_SKEW'])),
+  /**
+   * `CLOCK_SKEW`: the device's send time differs from the server's receive time by more than the
+   * limit. `TIME_AFTER_SEND`: the event is later than the send time of its own batch.
+   */
+  flags: z.array(z.enum(INGEST_FLAGS)),
 });
 
 export const ingestResponseSchema = z.object({

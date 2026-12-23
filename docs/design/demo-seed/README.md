@@ -9,15 +9,15 @@ The synthetic "Larkspur Heights Tower" project that every demo sandbox is cloned
 | `03-documents-submittals-rfis.yaml` | Drawings, specifications, submittals in every state, RFIs |
 | `04-operations.yaml` | Meetings, actions, inspections, deliveries, stock, tasks, cross-party blockers |
 | `05-money-and-permits.yaml` | Contracts and payments (visibility per L-039), permit register |
-| `06-provisional-organisation.yaml` | **Provisional.** Key positions for the organisation chart (62) and worker records (40) |
+| `06-provisional-organisation.yaml` | **Provisional.** Key positions for the organisation chart (63) and worker records (40) |
 | `07-provisional-staff-documents.yaml` | **Provisional.** Staff and company documents with expiry spread, and one PRO case |
 | `08-provisional-approvals.yaml` | **Provisional.** The Dubai approval trail and two authority inspections |
-| `09-provisional-tender-and-variations.yaml` | **Provisional.** The completed tender, two variations with their money kept apart, and a deviation |
+| `09-provisional-tender-and-variations.yaml` | **Provisional.** The completed tender, two variations with their money kept apart, and two deviations |
 | `10-provisional-assistant.yaml` | **Provisional.** Five assistant questions, re-run by the checker |
 | `11-provisional-attendance.yaml` | **Provisional.** Attendance devices, the scripted workday and the simulator's fixed random seed (Item 36) |
 | `12-provisional-responsibility.yaml` | **Provisional.** Who holds each work package (U-39) |
 | `13-provisional-emergency.yaml` | **Provisional.** The five emergency call lists (U-86) |
-| `15-provisional-material-samples.yaml` | **Provisional.** Approved samples with placeholder photos, one sample in review and one site check (U-100). Slot 14 is reserved for the MEP-package tender of `tender.md` |
+| `15-provisional-material-samples.yaml` | **Provisional.** Approved samples with placeholder photos, two samples in review and one site check (U-100). Slot 14 is reserved for the MEP-package tender of `tender.md` |
 | `16-provisional-programme.yaml` | **Provisional.** The baseline programme with its late-activity flags (U-52) |
 | `17-provisional-authority-set.yaml` | **Provisional.** Authority-stamped drawing sets and a shop drawing that cites one (U-67) |
 | `18-provisional-handover.yaml` | **Provisional.** The 40 closeout package items, the meter inputs and the readiness figure (U-68) |
@@ -36,6 +36,9 @@ The synthetic "Larkspur Heights Tower" project that every demo sandbox is cloned
 
 - Everything is fictional. Emails are on `example.com` only. Phone numbers exist only in the emergency file: the three UAE public numbers, and fictional `+971 00 000 NNNN` numbers that cannot ring anyone (checker rule `PROV-EMERGENCY`).
 - Dates are whole-day offsets from the clone day (`*_day`), so the story stays current.
+- A text that a person reads never says "day -6". It writes the placeholder `{date:-6}`, and the seed runner replaces it with the date that many days from the clone day. No other placeholder exists (checker rule `DAY-TEXT`).
+- One project code, `LH`, in every record number (checker rule `RECORD-CODE`).
+- A story step that decides something names its record (`record: 'collection:id'`), and the record must still wait for that decision (checker rule `STORY-RECORD`).
 - Files `06` to `13`, `15` to `22`, `24`, `25` and `27` are **provisional**: their models are not designed yet, so field names may change. Every top-level key there starts with `provisional_`. When a design lands, rename the fields in the files, the schema and the checker together.
 - Document, approval and officer numbers start with `999-`. Never use a realistic identifier: the checker refuses the Emirates ID layout and long digit runs.
 - Quote every free-text string. The files use a small YAML subset that `scripts/check_demo_seed.py` reads without PyYAML.

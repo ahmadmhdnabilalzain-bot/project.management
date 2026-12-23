@@ -14,6 +14,7 @@ import { findLocationPaths } from '../../../platform/database/location-paths.js'
 import type { Database } from '../../../platform/database/database.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { RecordGrantService } from '../../../platform/grants/record-grant.service.js';
+import { PartyShortCodes } from '../../../platform/numbering/party-short-codes.js';
 import type { NumberingService } from '../../../platform/numbering/numbering.service.js';
 import { isViewable } from '../../attachments/attachment-filename.js';
 import type { LinkDisposition, RecordFileLinks } from '../../attachments/record-file-links.js';
@@ -90,6 +91,7 @@ export class DrawingService {
     private readonly audit: AuditWriter,
     private readonly links: RecordFileLinks,
     private readonly approval: DrawingApproval,
+    private readonly shortCodes: Pick<PartyShortCodes, 'issue'> = new PartyShortCodes(),
   ) {}
 
   async create(
@@ -105,10 +107,15 @@ export class DrawingService {
         if (!known.has(locationNodeId)) throw locationUnknown();
       }
       const disciplineToken = body.disciplineCode.toUpperCase();
+      const originatorCode = await this.shortCodes.issue(scoped, {
+        projectId: caller.projectId,
+        organisationId: caller.orgId,
+      });
       const number = await this.numbering.allocateNumber(scoped, {
         projectId: caller.projectId,
         series: seriesOf('drawing'),
         values: {
+          originatorCode,
           typeCode: TYPE_CODES[body.drawingType],
           ...(TOKEN_CODE.test(disciplineToken) ? { disciplineCode: disciplineToken } : {}),
         },

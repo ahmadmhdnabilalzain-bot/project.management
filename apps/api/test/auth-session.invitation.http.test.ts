@@ -8,6 +8,7 @@ import {
   closeAuthApps,
   startAuthApp,
 } from './support/auth-session-harness.js';
+import { holdClockDuringEachTest } from './support/hold-clock.js';
 
 afterEach(closeAuthApps);
 
@@ -101,15 +102,19 @@ describe('the invitation routes', () => {
     expect(browser.jar.get(SESSION_COOKIE)).toBeUndefined();
   });
 
-  it('limits how often one address may ask', async () => {
-    const s = await startAuthApp();
-    const browser = new Browser(s);
-    browser.jar.set(SESSION_COOKIE, 'one-client');
+  describe('within one minute', () => {
+    holdClockDuringEachTest();
 
-    const statuses = await Promise.all(
-      Array.from({ length: PREVIEW_PER_CLIENT_LIMIT + 1 }, () => post(browser, PREVIEW)),
-    );
+    it('limits how often one client may ask', async () => {
+      const s = await startAuthApp();
+      const browser = new Browser(s);
+      browser.jar.set(SESSION_COOKIE, 'one-client');
 
-    expect(statuses.filter((r) => r.statusCode === 429)).toHaveLength(1);
+      const statuses = await Promise.all(
+        Array.from({ length: PREVIEW_PER_CLIENT_LIMIT + 1 }, () => post(browser, PREVIEW)),
+      );
+
+      expect(statuses.filter((r) => r.statusCode === 429)).toHaveLength(1);
+    });
   });
 });

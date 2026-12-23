@@ -175,7 +175,7 @@ export const PRODUCT_MODULES = {
   },
   tenancy: {
     ...core('Organisations, users and project membership: nothing works without them.'),
-    resources: ['project'],
+    resources: ['project', 'role', 'user'],
   },
   tendering: {
     kind: 'switchable',

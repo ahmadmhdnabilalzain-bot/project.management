@@ -605,5 +605,6 @@ of the client's backup, and D5 still forbids the database backups' location.
 - **No command erases a person yet**, so there is nothing to apply again after a restore. The release
   that adds erasure adds the erasure ledger and its restore step (D7 step 5): without them a recovery
   would bring erased people's keys back.
-- **Open, for the people slice:** a person whose current key is lost needs a way to start a new key
-  version. Until then nothing new can be stored for them.
+- **A person whose current key is lost gets a new key version** (RULINGS §22) when an operator asks
+  for it with `mark-key-lost --new-version`, which writes an audit event. No request does it by
+  itself, and the command makes no key until the proof has succeeded.

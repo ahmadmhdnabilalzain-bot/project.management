@@ -82,6 +82,10 @@ def party_class_id(label: str) -> str:
     return re.sub(r"[^a-z0-9]+", "_", label.lower()).strip("_")
 # Roles that are not project roles and so do not receive the 3.3.1 baseline.
 NO_BASELINE_ROLES = {"Platform administrator"}
+# Baseline permissions that one role does not hold (the "Read-only auditor" row of 3.4.3).
+BASELINE_EXCLUSIONS = {
+    "Read-only auditor": frozenset({"attachment:add", "signature:create"}),
+}
 # Baseline permissions that a ceiling holds only where its own 3.4.1 row says so. Every role keeps
 # the string, so the row is what decides which party classes can use it.
 ROW_LIMITED_BASELINE = {"attendance_headcount:view"}
@@ -578,7 +582,7 @@ def render_roles(roles: list[Role], baseline: list[str], catalogue: set[str]) ->
     for role in roles:
         permissions = set(role.permissions)
         if role.name not in NO_BASELINE_ROLES:
-            permissions |= set(baseline)
+            permissions |= set(baseline) - BASELINE_EXCLUSIONS.get(role.name, frozenset())
         unknown = sorted(permissions - catalogue)
         if unknown:
             raise SpecError(

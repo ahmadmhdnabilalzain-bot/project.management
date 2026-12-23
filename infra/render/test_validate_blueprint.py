@@ -63,6 +63,13 @@ class ValidateBlueprintTest(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertTrue(self.problems({"key": name, "value": "x"}))
 
+    def test_the_name_of_the_key_provider_may_be_a_literal_and_its_key_may_not(self):
+        self.assertEqual(
+            self.problems({"key": "CRYPTO_KEY_PROVIDER", "value": "development"}), []
+        )
+        problems = self.problems({"key": "CRYPTO_DEV_ROOT_KEY", "value": "x"})
+        self.assertTrue(any("sensitive" in p for p in problems), problems)
+
     def test_url_with_embedded_credentials_fails_under_any_name(self):
         problems = self.problems(
             {"key": "UPSTREAM", "value": "https://user:pw@host/db"}

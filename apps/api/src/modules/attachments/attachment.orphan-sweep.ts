@@ -17,8 +17,9 @@
  * Any new table that stores an object key must be consulted here (`findByStorageKey`); the
  * storage-key test fails until it is.
  *
- * Grant-protected files are invisible to a sweep, which acts for no company. Their keys carry a
- * mark: without a {@link ProtectedFileLookup} such an object is always kept.
+ * Grant-protected files are invisible to the worker's sweep, which acts for no company. Their keys
+ * carry a mark: without a {@link ProtectedFileLookup} such an object is always kept, and the worker
+ * gives none. The attachment sweeper's own process removes them ({@link sweepProtectedOrphans}).
  */
 import { metrics } from '@opentelemetry/api';
 import type { ObjectStorage } from '../../platform/storage/index.js';
@@ -68,13 +69,23 @@ export interface ProtectedFileLookup {
   ): Promise<AttachmentStatus | undefined>;
 }
 
-export interface SweepDependencies {
-  readonly protectedFiles?: ProtectedFileLookup;
-  readonly repository: AttachmentRepository;
+interface SweepTools {
   readonly storage: ObjectStorage;
   readonly runtime: AttachmentRuntime;
   readonly logger: AttachmentLogger;
   readonly counter?: TypedCounter<'pm.attachments.orphan_sweep.objects'>;
+}
+
+export interface SweepDependencies extends SweepTools {
+  readonly protectedFiles?: ProtectedFileLookup;
+  readonly repository: AttachmentRepository;
+}
+
+export type SweepTenants = Pick<AttachmentRepository, 'tenantExists' | 'holdsAnyTenant'>;
+
+export interface ProtectedSweepDependencies extends SweepTools {
+  readonly protectedFiles: ProtectedFileLookup;
+  readonly tenants: SweepTenants;
 }
 
 export type SweepVerdict =
@@ -111,16 +122,54 @@ export type SweepReport = Readonly<Record<SweepVerdict | 'examined', number>> & 
   readonly nextCursor: string | undefined;
 };
 
-interface Sweep extends SweepDependencies {
+/** What one kind of sweep looks at, and how it judges an old object of a known tenant. */
+interface SweepKind {
+  readonly prefixes: readonly string[];
+  readonly known: SweepTenants;
+  readonly judgeKey: (scope: KeyScope, key: string) => Promise<Judgement>;
+}
+
+interface Sweep extends SweepTools, SweepKind {
   readonly dryRun: boolean;
   readonly cutoff: Date;
   /** One answer per tenant for the whole batch. */
   readonly tenants: Map<string, boolean>;
 }
 
-export async function sweepOrphanedUploads(
+export function sweepOrphanedUploads(
   dependencies: SweepDependencies,
   options: SweepOptions = {},
+): Promise<SweepReport> {
+  return sweepBatch(dependencies, options, {
+    prefixes: PREFIXES,
+    known: dependencies.repository,
+    judgeKey: (scope, key) => judgeByRow(dependencies, options, scope, key),
+  });
+}
+
+/**
+ * The stored objects of grant-protected files that no row names, or whose row says they were to
+ * go: an infected file whose delete failed, a copy that was never recorded. Nothing else is
+ * judged, and no row is changed. Pending objects are left to the bucket's lifecycle rule.
+ */
+export function sweepProtectedOrphans(
+  dependencies: ProtectedSweepDependencies,
+  options: SweepOptions = {},
+): Promise<SweepReport> {
+  return sweepBatch(dependencies, options, {
+    prefixes: [TENANT_PREFIX],
+    known: dependencies.tenants,
+    judgeKey: async (scope, key) =>
+      isProtectedKey(key)
+        ? judgeUnreadable(key, await dependencies.protectedFiles.statusOfKey(scope, key))
+        : KEEP,
+  });
+}
+
+async function sweepBatch(
+  dependencies: SweepTools,
+  options: SweepOptions,
+  kind: SweepKind,
 ): Promise<SweepReport> {
   const { dryRun = true, minAgeMs = DEFAULT_MIN_AGE_MS, limit = DEFAULT_BATCH } = options;
   if (!(minAgeMs >= MIN_SWEEP_AGE_MS)) {
@@ -130,7 +179,7 @@ export async function sweepOrphanedUploads(
     throw new RangeError(`limit must be between 1 and ${String(MAX_BATCH)}`);
   }
   const cutoff = new Date(dependencies.runtime.now().getTime() - minAgeMs);
-  const sweep: Sweep = { ...dependencies, dryRun, cutoff, tenants: new Map() };
+  const sweep: Sweep = { ...dependencies, ...kind, dryRun, cutoff, tenants: new Map() };
   const report = {
     examined: 0,
     deleted: 0,
@@ -149,6 +198,8 @@ export async function sweepOrphanedUploads(
   return finish(dependencies, report, nextCursor);
 }
 
+type KeyScope = NonNullable<ReturnType<typeof scopeOfKey>>;
+
 interface Batch {
   readonly planned: readonly { readonly key: string; readonly judgement: Judgement }[];
   readonly nextCursor: string | undefined;
@@ -158,7 +209,7 @@ interface Batch {
 async function judgeBatch(sweep: Sweep, limit: number, after: string | undefined): Promise<Batch> {
   const planned: Batch['planned'][number][] = [];
   let cursor = after;
-  for (const prefix of PREFIXES) {
+  for (const prefix of sweep.prefixes) {
     // A cursor in a later prefix means this one is finished.
     if (cursor !== undefined && !cursor.startsWith(prefix) && cursor > prefix) {
       continue;
@@ -184,7 +235,7 @@ async function judgeBatch(sweep: Sweep, limit: number, after: string | undefined
 }
 
 function finish(
-  { logger, counter }: SweepDependencies,
+  { logger, counter }: SweepTools,
   report: Record<SweepVerdict | 'examined', number>,
   nextCursor: string | undefined,
 ): SweepReport {
@@ -211,7 +262,11 @@ function finish(
  */
 type Judgement =
   | { readonly action: 'kept' | 'unrecognised' | 'unknownTenant' | 'remove' }
-  | { readonly action: 'closeThenRemove'; readonly row: AttachmentRecord };
+  | {
+      readonly action: 'closeThenRemove';
+      readonly row: AttachmentRecord;
+      readonly close: () => Promise<boolean>;
+    };
 
 const KEEP: Judgement = { action: 'kept' };
 const REMOVE: Judgement = { action: 'remove' };
@@ -231,27 +286,37 @@ async function judge(
     return KEEP;
   }
   // A failure here ends the batch: "no row" must never be guessed.
-  const row = await sweep.repository.findByStorageKey(scope, object.key);
+  return sweep.judgeKey(scope, object.key);
+}
+
+async function judgeByRow(
+  { repository, runtime, protectedFiles }: SweepDependencies,
+  { minAgeMs = DEFAULT_MIN_AGE_MS }: SweepOptions,
+  scope: KeyScope,
+  key: string,
+): Promise<Judgement> {
+  const row = await repository.findByStorageKey(scope, key);
   if (row === undefined) {
-    if (!isProtectedKey(object.key)) {
+    if (!isProtectedKey(key)) {
       return REMOVE;
     }
-    return sweep.protectedFiles === undefined
+    return protectedFiles === undefined
       ? KEEP
-      : judgeUnreadable(object.key, await sweep.protectedFiles.statusOfKey(scope, object.key));
+      : judgeUnreadable(key, await protectedFiles.statusOfKey(scope, key));
   }
   if (row.status === 'rejected' || row.status === 'deleted') {
     // A closed row's stored copy is its record; only what was never checked may go.
-    return object.key.includes('/stored/') ? KEEP : REMOVE;
+    return key.includes('/stored/') ? KEEP : REMOVE;
   }
   // Recorded as infected but still stored: the delete at scan time failed.
   if (row.status === 'infected') {
     return REMOVE;
   }
-  if (row.status !== 'pending_upload' || row.createdAt > sweep.cutoff) {
+  const cutoff = new Date(runtime.now().getTime() - minAgeMs);
+  if (row.status !== 'pending_upload' || row.createdAt > cutoff) {
     return KEEP;
   }
-  return { action: 'closeThenRemove', row };
+  return { action: 'closeThenRemove', row, close: () => closeAbandoned(repository, runtime, row) };
 }
 
 async function act(sweep: Sweep, key: string, judgement: Judgement): Promise<SweepVerdict> {
@@ -263,7 +328,7 @@ async function act(sweep: Sweep, key: string, judgement: Judgement): Promise<Swe
     const held = row.completionLeaseUntil != null && row.completionLeaseUntil > sweep.runtime.now();
     return held ? 'kept' : 'wouldDelete';
   }
-  return (await closeAbandoned(sweep, row)) ? remove(sweep, key) : 'kept';
+  return (await judgement.close()) ? remove(sweep, key) : 'kept';
 }
 
 /**
@@ -278,18 +343,22 @@ function judgeUnreadable(key: string, status: AttachmentStatus | undefined): Jud
 }
 
 async function isKnownTenant(sweep: Sweep, tenantId: string): Promise<boolean> {
-  const known = sweep.tenants.get(tenantId) ?? (await sweep.repository.tenantExists(tenantId));
+  const known = sweep.tenants.get(tenantId) ?? (await sweep.known.tenantExists(tenantId));
   sweep.tenants.set(tenantId, known);
-  if (!known && !(await sweep.repository.holdsAnyTenant())) {
+  if (!known && !(await sweep.known.holdsAnyTenant())) {
     throw new OrphanSweepRefusedError();
   }
   return known;
 }
 
 /** Takes the row's completion lease and closes it. False if a completion got there first. */
-async function closeAbandoned(sweep: Sweep, row: AttachmentRecord): Promise<boolean> {
-  const now = sweep.runtime.now();
-  const claimed = await sweep.repository.claimCompletion({
+async function closeAbandoned(
+  repository: AttachmentRepository,
+  runtime: AttachmentRuntime,
+  row: AttachmentRecord,
+): Promise<boolean> {
+  const now = runtime.now();
+  const claimed = await repository.claimCompletion({
     tenantId: row.tenantId,
     projectId: row.projectId,
     id: row.id,
@@ -300,7 +369,7 @@ async function closeAbandoned(sweep: Sweep, row: AttachmentRecord): Promise<bool
   if (claimed === undefined) {
     return false;
   }
-  const closed = await sweep.repository.transition(statusChange(claimed, 'deleted', now));
+  const closed = await repository.transition(statusChange(claimed, 'deleted', now));
   return closed !== undefined;
 }
 

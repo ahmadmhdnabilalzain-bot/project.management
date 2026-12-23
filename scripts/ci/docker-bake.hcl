@@ -40,6 +40,8 @@ target "api" {
   context    = "."
   dockerfile = "apps/api/Dockerfile"
   tags       = ["pm-api:ci"]
+  # qpdf is installed from the package archive: a cached layer never receives a newer fix.
+  no-cache-filter = ["runtime"]
   args = {
     APP_VERSION = APP_VERSION
     APP_COMMIT  = APP_COMMIT

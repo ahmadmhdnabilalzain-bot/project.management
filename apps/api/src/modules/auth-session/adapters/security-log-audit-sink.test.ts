@@ -35,4 +35,18 @@ describe('SecurityLogAuditSink', () => {
     expect(lines[0]).toMatchObject({ level: 'info', message: 'auth.logout' });
     expect(lines[0]?.fields).toMatchObject({ audit: true, event: 'auth.logout' });
   });
+
+  it('keeps the whole session hash out of the log: it is for the audit chain', () => {
+    const { lines, sink } = build();
+    const event = { ipHash: 'h', sidHash: 'abcd1234', sessionHash: 'f'.repeat(64) };
+
+    sink.record({ name: 'auth.logout', tenantId: null, userId: null, ...event });
+    sink.record({ name: 'auth.login.failure', ...event });
+
+    expect(lines).toHaveLength(2);
+    for (const line of lines) {
+      expect(line.fields).toMatchObject({ sidHash: 'abcd1234' });
+      expect(JSON.stringify(line.fields)).not.toContain('f'.repeat(64));
+    }
+  });
 });

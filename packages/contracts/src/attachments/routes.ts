@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { moneyFreeText } from '../money-guard/zod.js';
 import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
-import { defineRoute, type RouteContract } from '../route-contract.js';
+import { defineRoute, LIST_CURSOR_MAX, type RouteContract } from '../route-contract.js';
 
 /**
  * Files on a record (ADR-0007): the one contract the API serves and the clients call. The bytes go
@@ -49,7 +49,7 @@ export const listAttachmentsQuerySchema = z.strictObject({
   recordType: z.string().regex(RECORD_TYPE_PATTERN),
   recordId: z.uuid(),
   limit: z.coerce.number().int().min(1).max(MAX_PAGE).default(DEFAULT_PAGE),
-  cursor: z.string().max(200).optional(),
+  cursor: z.string().max(LIST_CURSOR_MAX).optional(),
 });
 export type ListAttachmentsQuery = z.infer<typeof listAttachmentsQuerySchema>;
 export const projectIdParamSchema = z.uuid();
@@ -135,6 +135,7 @@ export const completeAttachmentRoute = defineRoute({
   summary:
     'Confirm the upload; the file is scanned and is served only once it is clean. Calling it again retries a failed scan',
   tags: ['attachments'],
+  idempotency: 'optional',
   responses: {
     200: { description: 'Upload confirmed (or already confirmed).', schema: attachmentSchema },
     404: problem('No such attachment.'),

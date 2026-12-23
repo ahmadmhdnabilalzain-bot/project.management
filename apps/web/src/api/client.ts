@@ -54,12 +54,12 @@ export interface CallOptions {
   readonly body?: unknown;
   /** The screen keeps what was typed across a sign-in, so the prompt need not warn of losing it. */
   readonly keepsInput?: boolean;
-  /** Asked by a timer, not by the person: it must not keep their session alive. */
-  readonly isBackground?: boolean;
   /** The row version that was read, sent as `If-Match` (conventions section 5). */
   readonly ifMatch?: number;
   /** One per operation the person asks for, and the same one on its retries (section 4). */
   readonly idempotencyKey?: string;
+  /** Asked by a timer, not by the person: it must not keep their session alive. */
+  readonly isBackground?: boolean;
 }
 
 /** The static header the API requires on every change made with the session cookie (ADR-0011 D4). */
@@ -138,7 +138,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     path: string,
     requestId: string,
     timeout: AbortSignal,
-    { signal, body, isBackground, ifMatch, idempotencyKey }: CallOptions,
+    { signal, body, ifMatch, idempotencyKey, isBackground }: CallOptions,
   ): Promise<Response> {
     const method = route.method.toUpperCase();
     const headers = new Headers({ Accept: 'application/json', 'X-Request-Id': requestId });

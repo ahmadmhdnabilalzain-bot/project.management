@@ -79,8 +79,8 @@ export function matching(orgId: string, filter: BlockerFilter): SQL | undefined 
     after === undefined
       ? undefined
       : or(
-          lt(blockers.createdAt, after.createdAt),
-          and(eq(blockers.createdAt, after.createdAt), lt(blockers.id, after.id)),
+          sql`${blockers.createdAt} < ${after.at}::timestamptz`,
+          and(sql`${blockers.createdAt} = ${after.at}::timestamptz`, lt(blockers.id, after.id)),
         ),
   );
 }

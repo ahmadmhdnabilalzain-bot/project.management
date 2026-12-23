@@ -591,7 +591,7 @@ Acceptance criteria. AC-NC numbers are local to this design. Each is testable, a
 | `ncr-301` | **The G-24 story.** Raised from the failed `wir-203` (L9 waterproofing, wet areas) against `dom-tidemark-wp`, **open and `pending_decision`**. Dina Karlsson (`u-dina`, `gc-ironbark`, QA/QC engineer) records the decision live in the demo, and Ibrahim Novak (`u-ibrahim`, resident engineer) then closes it. He holds `ncr:close` (resident engineer role) and is neither the raiser nor the CAPA proposer, so the separation-of-duties check in close check 3 passes. Dina (`u-dina`) recorded the decision, so she is neither the raiser (`u-salma`) nor the closer (`u-ibrahim`) | `source: wir-203`, `raised_by: u-salma` (the inspector of `wir-203`, who holds `ncr:create` and `ncr:issue`), `responsible: dom-tidemark-wp`, `severity: major`, `status: rectified`, `reinspection: passed`, `cost_state: pending_decision`, `has_cost: false` |
 | `ncr-302` | A **closed** NCR with an estimate, so the closed state and `has_cost` show | `responsible: dom-meadowlark-ceilings`, `status: closed`, `cost_state: decided`, `has_cost: true`, `backcharge_decision: estimated`. Its cost row in `ncr_costs` holds an invented `estimated_cost_aed: 18500` |
 | `ncr-303` | A **closed** NCR with a no-back-charge decision | `responsible: dom-glasswing-facade`, `status: closed`, `cost_state: decided`, `has_cost: false`, `backcharge_decision: none_required`, `no_backcharge_basis: rework_at_own_cost` (its cost row in `ncr_costs` holds the decision and no amount) |
-| `ncr-304` | An NCR with **no contract** (a supplier) | `responsible: sup-coral-boards`, `status: issued`, `cost_state: none` |
+| `ncr-304` | An NCR with **no contract** (a supplier) | `responsible: sup-copperleaf-pipes`, `status: issued`, `cost_state: none` |
 
 The cost rows are in the `ncr_costs` list beside the NCRs, in the same file, until the money file (`05-money-and-permits.yaml`) takes that list. Their keys are:
 
@@ -890,7 +890,7 @@ Dependencies on other slices (from the handover recommendation): tenancy core, a
 | S7 Snag evidence and reports | R-44 rule, annotation overlay (in `documents` if absent), verify and accept, waive, burn-down read model, report inputs, search indexing (no CON content in the WSH index), P-06 provider, register jobs with `commercialScope: none` | `quality_snag_evidence` (and documents annotation table) | AC-29, annotation survives a re-render without touching the original (hash unchanged), burn-down correctness from history, search never returns a hidden record or a cost, an NCR register export contains no CON row |
 | W1 to W3 Web | Inspector queue and WIR screens; NCR screens; snag screens (floor plan, form, worklists) | none | Component tests, axe, keyboard pass, RTL and locale parity, one end-to-end journey per slice (request, inspect, raise NCR, snag round trip) |
 
-Test discipline for every slice: injected clock and ids, deterministic data, no sleeps (Std §6). Coverage at or above 80% on the domain and application layers. Integration tests run only in CI (no Docker in the worker container).
+Test discipline for every slice: injected clock and ids, deterministic data, no sleeps (Std §6). Coverage at or above 80% on the domain and application layers. Integration tests run in CI (in a cloud container, Docker runs only when started by hand).
 
 ## 9. Open questions, catalogue requests and event requests
 
