@@ -210,3 +210,51 @@ describe('mutating revoke_record_access', () => {
     );
   });
 });
+
+const HAND_OVER_FN = 'pm_grants.hand_over_records(uuid, uuid)';
+const REQUIRE_HOST_FN = 'pm_grants.require_host()';
+
+describe('mutating the hand-over', () => {
+  // Nobody of the fixture hosts, so every caller is one that is not the host.
+  const move = (caller: string) =>
+    fixture.asParty(caller, (tx) =>
+      tx.execute(
+        sql`select * from pm_grants.hand_over_records(${IDS.consultant}::uuid, ${IDS.contractor}::uuid)`,
+      ),
+    );
+
+  it('without the host check, any party could take a company its records', async () => {
+    const record = newId();
+    await fixture.createNote(IDS.consultant, record);
+    const status = (value: string) =>
+      fixture.postgres.adminPool.query(
+        `update participants set status = $1 where project_id = $2 and organisation_id = $3`,
+        [value, IDS.projectA1, IDS.consultant],
+      );
+    await status('suspended');
+    try {
+      await expect(move(IDS.contractor)).rejects.toMatchObject(sqlState('GR019'));
+      await withMutation(REQUIRE_HOST_FN, 'AND p.is_host ', '', async () => {
+        await expect(move(IDS.contractor)).resolves.toBeDefined();
+      });
+    } finally {
+      await status('active');
+    }
+  });
+
+  it('without the suspension check, an active company could lose its records', async () => {
+    const record = newId();
+    await fixture.createNote(IDS.consultant, record);
+    await withMutation(REQUIRE_HOST_FN, 'AND p.is_host ', '', async () => {
+      await expect(move(IDS.contractor)).rejects.toMatchObject(sqlState('GR021'));
+      await withMutation(
+        HAND_OVER_FN,
+        /IF EXISTS \([\s\S]*?USING ERRCODE = 'GR021';\n\tEND IF;/,
+        '',
+        async () => {
+          await expect(move(IDS.contractor)).resolves.toBeDefined();
+        },
+      );
+    });
+  });
+});

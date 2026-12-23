@@ -19,6 +19,8 @@ const MAY_DECLARE: Readonly<Record<string, string>> = {
     'The matrix covers every trade and area of the project.',
   'modules/site/site.resource.ts':
     'site settings and weather, read or typed, belong to the whole project',
+  'modules/tenancy/participant-removal.resource.ts':
+    'Removing a company is an act on the whole project; the host check stands beside it.',
   'modules/tendering/tendering.access.ts':
     'A tender is read by the participants on it: it has no discipline and no location.',
 };

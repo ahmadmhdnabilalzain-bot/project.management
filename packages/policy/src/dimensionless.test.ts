@@ -25,6 +25,7 @@ describe('the list of record types without dimensions', () => {
       'drawing_register',
       'form_template',
       'meeting',
+      'participant',
       'responsibility_row',
       'site_settings',
       'tender',
@@ -40,6 +41,8 @@ describe('the list of record types without dimensions', () => {
     site_settings: ['project:edit'],
     responsibility_row: ['responsibility:edit'],
     tender: ['tender_package:create', 'tender_package:edit'],
+    // Project-wide, and only for the host of the project.
+    participant: ['participant:hand_over'],
   };
 
   it.each(Object.entries(TYPES_WITHOUT_DIMENSIONS))(

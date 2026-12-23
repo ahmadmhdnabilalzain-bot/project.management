@@ -19,7 +19,7 @@ import type {
 import { TENANCY_RULES, TenancyNotFoundError, TenancyRuleError } from '../domain/tenancy.errors.js';
 import {
   type Appointment,
-  liveAppointments,
+  projectAppointments,
 } from '../repositories/participant-removal.repository.js';
 import { ParticipantService } from './participant.service.js';
 
@@ -140,7 +140,8 @@ export class ParticipantRemovalService {
     { principal, projectId }: RemovalCaller,
     participantId: string,
   ): Promise<Subject> {
-    const all = await liveAppointments(tx, projectId);
+    const rows = await projectAppointments(tx, projectId);
+    const all = rows.filter((each) => each.status !== 'removed');
     const hosts = all.some(
       (each) =>
         each.organisationId === principal.orgId &&
@@ -157,7 +158,13 @@ export class ParticipantRemovalService {
     }
     const appointment = all.find((each) => each.id === participantId);
     if (appointment === undefined) {
-      throw new TenancyNotFoundError('Participant');
+      if (!rows.some((each) => each.id === participantId)) {
+        throw new TenancyNotFoundError('Participant');
+      }
+      throw new TenancyRuleError(
+        TENANCY_RULES.illegalTransition,
+        'This participant has already been removed.',
+      );
     }
     const ofCompany = all.filter((each) => each.organisationId === appointment.organisationId);
     return {
@@ -204,8 +211,7 @@ function receiversOf(
   const byCompany = new Map(eligible.map((each) => [each.organisationId, each]));
   return [...byCompany.values()].map(({ organisationId, nameEn, nameAr }) => {
     const outside = all.some(
-      (each) =>
-        each.organisationId === organisationId && OUTSIDE_NAMES.includes(each.partyClass ?? ''),
+      (each) => each.organisationId === organisationId && OUTSIDE_NAMES.includes(each.partyClass),
     );
     return {
       organisationId,

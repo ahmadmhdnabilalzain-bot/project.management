@@ -1,11 +1,9 @@
 import { Body, Controller, Inject, Param, Req, Res } from '@nestjs/common';
-import type { ResourceContext } from '@pm/policy';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import {
   getRequestPrincipal,
   getRequestScope,
-  type PrincipalRequest,
   RequirePermission,
 } from '../../platform/authz/index.js';
 import { Database } from '../../platform/database/database.js';
@@ -25,18 +23,11 @@ import {
   type RemovalRequest,
   removeParticipantRoute,
 } from './participant-removal.contract.js';
+import { removalResource } from './participant-removal.resource.js';
 import { ParticipantRemovalService } from './services/participant-removal.service.js';
 import { translateRemovalError } from './services/participant.service.js';
 
 const idPipe = new ZodValidationPipe(z.uuid());
-
-const hostResource = (request: PrincipalRequest): ResourceContext | undefined => {
-  const principal = getRequestPrincipal(request);
-  const projectId = z.uuid().safeParse((request.params as { projectId?: unknown }).projectId);
-  return principal === undefined || !projectId.success
-    ? undefined
-    : { tenantId: principal.tenantId, projectId: projectId.data, ownerOrgId: principal.orgId };
-};
 
 /** HTTP transport of the removal: identify the caller, open the scope, call the service. */
 @Controller()
@@ -48,7 +39,7 @@ export class ParticipantRemovalController {
   ) {}
 
   @Route(getRemovalPreviewRoute)
-  @RequirePermission('participant:hand_over', hostResource)
+  @RequirePermission('participant:hand_over', removalResource)
   preview(
     @Req() request: FastifyRequest,
     @Param('projectId', idPipe) projectId: string,
@@ -59,7 +50,7 @@ export class ParticipantRemovalController {
   }
 
   @Route(removeParticipantRoute)
-  @RequirePermission('participant:hand_over', hostResource)
+  @RequirePermission('participant:hand_over', removalResource)
   async remove(
     @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,

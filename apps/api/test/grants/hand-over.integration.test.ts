@@ -106,10 +106,15 @@ describe('handing over', () => {
       { recordType: SAMPLE_RECORD_TYPE, records: 2 },
     ]);
 
-    const rows = grantHelpers(fixture).grantRows;
-    await expect(rows(alone)).resolves.toEqual([`${IDS.contractor}:originator`]);
-    await expect(rows(read)).resolves.toEqual([`${IDS.contractor}:originator`]);
-    await expect(rows(elsewhere)).resolves.toEqual([`${IDS.contractor}:originator`]);
+    await expect(grantHelpers(fixture).grantRows(alone)).resolves.toEqual([
+      `${IDS.contractor}:originator`,
+    ]);
+    await expect(grantHelpers(fixture).grantRows(read)).resolves.toEqual([
+      `${IDS.contractor}:originator`,
+    ]);
+    await expect(grantHelpers(fixture).grantRows(elsewhere)).resolves.toEqual([
+      `${IDS.contractor}:originator`,
+    ]);
     await expect(fixture.visibleNotes(IDS.consultant)).resolves.toEqual([]);
     await setStatus(IDS.consultant, 'removed');
     await expect(fixture.visibleNotes(IDS.consultant)).resolves.toEqual([]);
