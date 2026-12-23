@@ -1,11 +1,17 @@
 import { randomUUID } from 'node:crypto';
-import { documentCanonicalCopyRequestedV1 } from '@pm/contracts';
-import { and, eq, lte, or, sql } from 'drizzle-orm';
+import {
+  documentCanonicalCopyRequestedV1,
+  PROBLEM_CODES,
+  type CanonicalCopyFailureCode,
+} from '@pm/contracts';
+import { and, eq, gte, lt, lte, or, sql } from 'drizzle-orm';
 import { currentPartyOrgId } from '../../database/schema/current-scope.js';
 import { currentTenantId } from '../../database/schema/current-tenant.js';
+import { DomainError } from '../../errors/domain-error.js';
 import type { TenantTransaction } from '../../database/tenant-transaction.js';
 import type { Outbox } from '../../events/outbox.js';
 import type { JobStatus } from '../../events/consumers/leased-job-store.js';
+import { publicCopyFailure } from './copy-failure.js';
 import { grtDocumentJobs } from './document-job.schema.js';
 
 /** A scanned PDF on a grant-protected record, and the company that added it. */
@@ -21,7 +27,7 @@ export interface CanonicalCopyRequest {
 export interface CanonicalCopyState {
   readonly jobId: string;
   readonly status: JobStatus;
-  readonly failureCode: string | null;
+  readonly failureCode: CanonicalCopyFailureCode | null;
   readonly hiddenLayers: number | null;
   readonly omittedMarks: number | null;
   readonly resultAttachmentId: string | null;
@@ -67,11 +73,16 @@ export async function requestCanonicalCopy(
 
 /** A queued job is asked for again no sooner than this after the last time. */
 const ASK_AGAIN_AFTER = sql`interval '5 minutes'`;
+/** The first request and ten restarts. A file that needs more will not be made by another. */
+const MAX_REQUESTS = 11;
 
 /**
  * Sends the request again for a copy that stays queued: its deliveries ran out, or it met an
- * outage or a suspended company. In the caller's transaction, scoped to the company whose file it
- * is. A job that ended, is being made, or was asked for a moment ago is left alone; `false` says so.
+ * outage. In the caller's transaction, scoped to the company whose file it is. A job that ended,
+ * is being made, or was asked for a moment ago is left alone; `false` says so.
+ *
+ * A suspended company is refused with a `403` (row security lets it write nothing), and a file
+ * asked for ten times again with `CANONICAL_COPY_RESTART_LIMIT`. Both end the transaction.
  */
 export async function restartCanonicalCopy(
   tx: TenantTransaction,
@@ -79,29 +90,52 @@ export async function restartCanonicalCopy(
   attachmentId: string,
 ): Promise<boolean> {
   const { status, leaseUntil, requests, requestedAt, requestedOrgId } = grtDocumentJobs;
+  const waiting = and(
+    eq(grtDocumentJobs.attachmentId, attachmentId),
+    eq(requestedOrgId, currentPartyOrgId),
+    or(eq(status, 'queued'), and(eq(status, 'running'), lte(leaseUntil, sql`now()`))),
+    lte(requestedAt, sql`now() - ${ASK_AGAIN_AFTER}`),
+  );
   const [job] = await tx
     .update(grtDocumentJobs)
     .set({ requests: sql`${requests} + 1`, requestedAt: sql`now()` })
-    .where(
-      and(
-        eq(grtDocumentJobs.attachmentId, attachmentId),
-        eq(requestedOrgId, currentPartyOrgId),
-        or(eq(status, 'queued'), and(eq(status, 'running'), lte(leaseUntil, sql`now()`))),
-        lte(requestedAt, sql`now() - ${ASK_AGAIN_AFTER}`),
-      ),
-    )
+    .where(and(waiting, lt(requests, MAX_REQUESTS)))
     .returning({
       jobId: grtDocumentJobs.id,
       orgId: requestedOrgId,
       projectId: grtDocumentJobs.projectId,
       version: requests,
+    })
+    .catch((error: unknown) => {
+      throw refusedWrite(error) ? writeForbidden() : error;
     });
   if (job === undefined) {
+    const spent = await tx.$count(grtDocumentJobs, and(waiting, gte(requests, MAX_REQUESTS)));
+    if (spent > 0) throw restartLimitReached();
     return false;
   }
   await emitRequest(tx, outbox, { ...job, attachmentId });
   return true;
 }
+
+/** Row security's refusal of the company's write, which the driver's error wraps. */
+function refusedWrite(error: unknown): boolean {
+  for (let at: unknown = error; at instanceof Error; at = at.cause) {
+    const { code } = at as Error & { readonly code?: unknown };
+    if (code === '42501') return at.message.includes('"grt_writer_update"');
+  }
+  return false;
+}
+
+const writeForbidden = (): DomainError =>
+  new DomainError(PROBLEM_CODES.forbidden, 403, 'Your company may not change this file now.');
+
+const restartLimitReached = (): DomainError =>
+  new DomainError(
+    PROBLEM_CODES.canonicalCopyRestartLimit,
+    422,
+    'This file could not be prepared. Upload it again.',
+  );
 
 async function emitRequest(
   tx: TenantTransaction,
@@ -141,5 +175,10 @@ export async function readCanonicalCopy(
     })
     .from(grtDocumentJobs)
     .where(eq(grtDocumentJobs.attachmentId, attachmentId));
-  return job;
+  if (job === undefined) return undefined;
+  const { failureCode, status } = job;
+  return {
+    ...job,
+    failureCode: failureCode === null ? null : publicCopyFailure(failureCode, status === 'failed'),
+  };
 }

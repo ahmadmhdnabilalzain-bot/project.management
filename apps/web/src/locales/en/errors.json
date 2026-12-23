@@ -47,6 +47,7 @@
     "REVISION_IN_USE": "The drawing already has a revision in progress. Finish or withdraw it first.",
     "REVISION_FILE_REQUIRED": "Attach a file to this revision first.",
     "REVISION_FILE_NOT_READY": "The file has not passed the security check yet. Wait a moment, or upload it again.",
+    "CANONICAL_COPY_RESTART_LIMIT": "This file could not be prepared after several attempts. Upload it again.",
     "REVISION_STATE_INVALID": "This revision is not in the state that step needs. Reload and try again.",
     "RESUBMISSION_ACTIONS_OPEN": "An approved submittal with no open actions is needed before this can be published.",
     "GRANT_ROLE_CONFLICT": "This company already has another role on the record.",
@@ -157,6 +158,7 @@
     "NOT_CANONICAL": "A stamp was asked for on a file that was not prepared. Contact support.",
     "OVERLAY_UNUSABLE": "The markup layer could not be read. Contact support.",
     "PAGE_MISMATCH": "The markup does not match the pages of the file. Contact support.",
-    "FAILED": "The file could not be processed. Try again, then contact support."
+    "FAILED": "The file could not be processed. Try again, then contact support.",
+    "SERVICE_FAULT": "A fault on our side stopped the preparation of the file. It is tried again by itself."
   }
 }

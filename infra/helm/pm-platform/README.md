@@ -87,7 +87,9 @@ Create four storage identities (three with `worker.orphanSweep: off`, one fewer 
 | `credentialsSecretRef` | [`infra/storage/api-policy.json`](../../storage/api-policy.json) | list the bucket; read and delete objects; write under `t/` |
 | `uploadCredentialsSecretRef` | [`infra/storage/upload-policy.json`](../../storage/upload-policy.json) | `PutObject` under `pending/`, nothing else |
 | `sweepCredentialsSecretRef` | [`infra/storage/sweep-policy.json`](../../storage/sweep-policy.json) | list the bucket; delete objects under `pending/` and `t/`; read and write nothing |
-| `documentCredentialsSecretRef` | [`infra/storage/document-policy.json`](../../storage/document-policy.json) | read objects under `t/`; write under `t/…/stored/` |
+| `documentCredentialsSecretRef` | [`infra/storage/document-policy.json`](../../storage/document-policy.json) | read objects under `t/`; write, and so also overwrite, under `t/…/stored/` |
+
+**The upload limit.** The API and the worker both read `ATTACHMENT_MAX_SIZE_BYTES` (default 100 MiB). The chart does not set it. If you set it yourself, set it on the API and the worker alike: a worker with the lower limit ends an accepted upload as `SOURCE_TOO_LARGE`.
 
 **Reading files in the browser.** The app reads a drawing straight from storage over a signed link, in ranges. Set `objectStorage.publicOrigin` to the origin of those links, and give the bucket the CORS rule of [`infra/storage/cors.template.json`](../../storage/cors.template.json). No script applies it: the operator who installs the client's copy saves it as `cors.json`, replaces `__WEB_ORIGIN__` with the origin of that installation's web app (not of storage), and applies it (AWS: `aws s3api put-bucket-cors --bucket <bucket> --cors-configuration file://cors.json`). Without the first the browser blocks the request; without the second, or without `Content-Range` and `ETag` exposed, the sheet cannot be read.
 

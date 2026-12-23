@@ -1,7 +1,7 @@
 /**
- * The storage identity of the worker's document jobs (RULINGS §19). It may only read stored files
- * and write new ones under `stored/` (`infra/storage/document-policy.json`): it lists and deletes
- * nothing, signs nothing, and is neither the API's identity nor the sweep's.
+ * The storage identity of the worker's document jobs (RULINGS §19). It may only read objects under
+ * `t/` and write under `stored/`, where it can also overwrite
+ * (`infra/storage/document-policy.json`): it lists and deletes nothing, signs nothing, and is neither the API's identity nor the sweep's.
  */
 import { DEV_DEFAULT_STORAGE_SECRETS } from '../platform/redaction/development-defaults.js';
 import { MIN_REDACTABLE_LENGTH } from '../platform/redaction/registered-values.js';

@@ -98,6 +98,7 @@ const TITLES: Readonly<Record<TitledCode, string>> = {
   [PROBLEM_CODES.revisionFileRequired]: 'Revision File Required',
   [DOCUMENT_CONTROL_PROBLEM_CODES.resubmissionActionsOpen]: 'Approval Required',
   [PROBLEM_CODES.revisionFileNotReady]: 'Revision File Not Ready',
+  [PROBLEM_CODES.canonicalCopyRestartLimit]: 'Canonical Copy Restart Limit',
   [PROBLEM_CODES.revisionStateInvalid]: 'Revision State Invalid',
   [PROBLEM_CODES.staleVersion]: 'Stale Version',
   [PROBLEM_CODES.idempotencyInProgress]: 'Idempotency Request In Progress',

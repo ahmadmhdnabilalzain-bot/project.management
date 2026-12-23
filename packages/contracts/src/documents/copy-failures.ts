@@ -24,6 +24,8 @@ export const CANONICAL_COPY_FAILURE_CODES = [
   'OVERLAY_UNUSABLE',
   'PAGE_MISMATCH',
   'FAILED',
+  /** A fault of ours, not of the file: the job stays queued. */
+  'SERVICE_FAULT',
 ] as const;
 
 export type CanonicalCopyFailureCode = (typeof CANONICAL_COPY_FAILURE_CODES)[number];

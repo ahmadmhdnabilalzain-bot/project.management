@@ -66,6 +66,7 @@ describe('registered sensitive values', () => {
   it.each([
     'S3_SECRET_ACCESS_KEY',
     'S3_UPLOAD_SECRET_ACCESS_KEY',
+    'S3_DOCUMENT_SECRET_ACCESS_KEY',
     'OIDC_CLIENT_SECRET',
     'SESSION_LOCAL_KEK',
     'AUTH_IP_PEPPER',
