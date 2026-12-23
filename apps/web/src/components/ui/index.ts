@@ -38,6 +38,7 @@ export {
   PersonIcon,
   PulseIcon,
   SheetIcon,
+  RfiIcon,
   SubmittalIcon,
   type IconComponent,
   type IconProps,

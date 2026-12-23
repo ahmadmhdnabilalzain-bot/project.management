@@ -34,8 +34,14 @@ const filesKey = (scope: ProjectScope, projectId: string) =>
   [...projectQueryKeys.detail(scope, projectId), 'submittals', 'files'] as const;
 
 /** The files of one revision. Each part of the page that shows them shares one answer. */
-export function useRevisionFiles(scope: ProjectScope, projectId: string, revisionId: string) {
-  const { queryKey, ask } = useFileList(scope, projectId, revisionId);
+export function useRevisionFiles(
+  scope: ProjectScope,
+  projectId: string,
+  revisionId: string,
+  /** The record the files hang on; a submittal's revision unless said otherwise. */
+  recordType: string = REVISION_RECORD_TYPE,
+) {
+  const { queryKey, ask } = useFileList(scope, projectId, revisionId, recordType);
   const query = useQuery<AttachmentResponse[]>({ queryKey, queryFn: ask(false) });
   return { ...query, data: unlessRefused(query.data, query.error) };
 }
@@ -44,10 +50,15 @@ export function useRevisionFiles(scope: ProjectScope, projectId: string, revisio
  * Reads the list again while a file is being checked. Called once for a page, and marked as asked
  * by a timer: a screen nobody attends must not keep its session alive.
  */
-export function useWatchChecks(scope: ProjectScope, projectId: string, revisionId: string) {
+export function useWatchChecks(
+  scope: ProjectScope,
+  projectId: string,
+  revisionId: string,
+  recordType: string = REVISION_RECORD_TYPE,
+) {
   const queries = useQueryClient();
-  const { queryKey, ask } = useFileList(scope, projectId, revisionId);
-  const { data } = useRevisionFiles(scope, projectId, revisionId);
+  const { queryKey, ask } = useFileList(scope, projectId, revisionId, recordType);
+  const { data } = useRevisionFiles(scope, projectId, revisionId, recordType);
   const isChecking = data?.some((file) => file.status === 'quarantined') === true;
   const askAgain = useEffectEvent(() => {
     // A hidden tab asks nothing: coming back to it asks.
@@ -66,7 +77,12 @@ export function useWatchChecks(scope: ProjectScope, projectId: string, revisionI
   }, [isChecking, revisionId]);
 }
 
-function useFileList(scope: ProjectScope, projectId: string, revisionId: string) {
+function useFileList(
+  scope: ProjectScope,
+  projectId: string,
+  revisionId: string,
+  recordType: string = REVISION_RECORD_TYPE,
+) {
   const client = useApiClient();
   const ask =
     (isBackground: boolean) =>
@@ -74,7 +90,7 @@ function useFileList(scope: ProjectScope, projectId: string, revisionId: string)
       const { data, status } = await client.call(listAttachmentsRoute, {
         signal,
         params: { projectId },
-        query: { recordType: REVISION_RECORD_TYPE, recordId: revisionId, limit: '200' },
+        query: { recordType, recordId: revisionId, limit: '200' },
         isBackground,
       });
       if (status !== 200) throw unexpectedAnswer(listAttachmentsRoute.operationId, status);
@@ -148,16 +164,21 @@ export interface UploadRequest {
   readonly role: SubmittalFileRole;
 }
 
-/** Ask for a slot, send the bytes, confirm them, then say what the file is. */
-export function useUploadFile(scope: ProjectScope, projectId: string, submittal: SubmittalDetail) {
+/** Ask for a slot, send the bytes, confirm them; then `after` says what the file is. */
+export function useRecordUpload<Request extends { readonly file: File }>(
+  projectId: string,
+  record: { readonly recordType: string; readonly recordId: string },
+  after: (attachmentId: string, request: Request) => Promise<void>,
+  refresh: () => Promise<unknown>,
+) {
   const client = useApiClient();
-  const refresh = useRefresh(scope, projectId);
   const [progress, setProgress] = useState<UploadStep>();
   // How far the last attempt got, so that trying again goes on from there and adds no second file.
   const last = useRef<Attempt>(undefined);
   const upload = useMutation({
-    mutationFn: async ({ file, role }: UploadRequest): Promise<void> => {
-      const attempt = attemptFor(last.current, submittal.revisionId, file);
+    mutationFn: async (request: Request): Promise<void> => {
+      const { file } = request;
+      const attempt = attemptFor(last.current, record.recordId, file);
       last.current = attempt;
       try {
         if (attempt.sentAs === undefined) {
@@ -165,8 +186,7 @@ export function useUploadFile(scope: ProjectScope, projectId: string, submittal:
           const slot = await client.call(createAttachmentRoute, {
             params: { projectId },
             body: {
-              recordType: REVISION_RECORD_TYPE,
-              recordId: submittal.revisionId,
+              ...record,
               filename: file.name,
               contentType: contentTypeOf(file),
               sizeBytes: file.size,
@@ -196,7 +216,7 @@ export function useUploadFile(scope: ProjectScope, projectId: string, submittal:
           });
           attempt.isConfirmed = true;
         }
-        await nameFile(client, { projectId, submittalId: submittal.id }, attachmentId, role);
+        await after(attachmentId, request);
         last.current = undefined;
       } catch (error) {
         if (isSpent(error)) last.current = undefined;
@@ -209,6 +229,19 @@ export function useUploadFile(scope: ProjectScope, projectId: string, submittal:
     },
   });
   return { ...upload, progress };
+}
+
+/** A file of a submittal's draft: uploaded to the revision, then said what it is. */
+export function useUploadFile(scope: ProjectScope, projectId: string, submittal: SubmittalDetail) {
+  const client = useApiClient();
+  const refresh = useRefresh(scope, projectId);
+  return useRecordUpload<UploadRequest>(
+    projectId,
+    { recordType: REVISION_RECORD_TYPE, recordId: submittal.revisionId },
+    (attachmentId, { role }) =>
+      nameFile(client, { projectId, submittalId: submittal.id }, attachmentId, role),
+    refresh,
+  );
 }
 
 /** Gives an uploaded file a role, or takes its role off. The upload itself stays either way. */
