@@ -88,8 +88,19 @@ describe('submittal register', () => {
 
   it('offers_a_new_submittal_only_to_those_who_may_create_one', async () => {
     await open(REGISTER, {}, ['submittal:view']);
-    await screen.findByText('Nothing is waiting for your company');
+    await screen.findByRole('table', { name: 'Submittal register' });
     expect(screen.queryByRole('button', { name: 'New submittal' })).not.toBeInTheDocument();
+  });
+
+  it('opens_on_the_whole_register_for_a_company_that_only_reads', async () => {
+    await open(REGISTER, {}, ['submittal:view']);
+    const table = await screen.findByRole('table', { name: 'Submittal register' });
+    expect(await within(table).findByRole('row', { name: /MT-MAS-AR-014/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'All' })).toHaveAttribute('aria-current', 'page');
+
+    // The queue stays one click away, and is not left again by itself.
+    await userEvent.click(screen.getByRole('link', { name: 'Waiting for us' }));
+    expect(await screen.findByText('Nothing is waiting for your company')).toBeInTheDocument();
   });
 
   it('asks_for_a_title_before_it_sends_a_new_draft', async () => {

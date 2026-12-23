@@ -6,6 +6,7 @@ import { permitsInForce, siteMinute, type TimedPermit } from './model';
 interface Quality {
   readonly provisional_quality_register: {
     readonly inspections: readonly {
+      readonly id: string;
       readonly status: string;
       readonly scheduled_day: number | null;
     }[];
@@ -54,6 +55,7 @@ export const tiles: readonly TileDef[] = [
       const open = [...earlier, ...inspections].filter(
         (one) => one.status === 'submitted' || one.status === 'scheduled',
       );
+      const material = open.filter((one) => one.id.startsWith('mir-')).length;
       const unbooked = open.filter((one) => one.status === 'submitted').length;
       return {
         title: { en: 'Inspections asked for', ar: 'طلبات الفحص' },
@@ -62,9 +64,10 @@ export const tiles: readonly TileDef[] = [
           value: open.filter((one) => one.scheduled_day === 0).length,
           label: { en: 'today', ar: 'اليوم' },
         },
+        // The two lists these are read in: work inspections and material inspections.
         line: {
-          en: `Waiting for you to book: ${String(unbooked)}`,
-          ar: `بانتظار تحديد موعدها من طرفكم: ${String(unbooked)}`,
+          en: `Work: ${String(open.length - material)} · material: ${String(material)} · to book: ${String(unbooked)}`,
+          ar: `أعمال: ${String(open.length - material)} · مواد: ${String(material)} · بانتظار تحديد موعدها: ${String(unbooked)}`,
         },
         tone: 'neutral',
       };

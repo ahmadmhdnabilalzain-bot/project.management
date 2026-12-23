@@ -20,6 +20,8 @@ import { DatesCard } from './dates-card';
 import { DecisionArea } from './decision-panel';
 import { DocumentStage } from './document-stage';
 import { FilesCard } from './files-card';
+import { ReviewNotes } from './markup/notes';
+import { MarkupProvider } from './markup/provider';
 import { reviewStrip } from './review-steps';
 import { SignatureCard } from './signing/signature-card';
 import { StepStrip } from './step-strip';
@@ -114,7 +116,13 @@ function Submittal({
   const details = rows.filter((row): row is Detail<string> => row[1] !== null);
 
   return (
-    <>
+    <MarkupProvider
+      key={submittal.revisionId}
+      projectId={projectId}
+      submittal={submittal}
+      chosenId={chosenId}
+      onShowFile={show}
+    >
       <PageHeader
         title={title}
         breadcrumbs={[
@@ -135,7 +143,7 @@ function Submittal({
       </div>
       {/* The document beside what is said and decided about it; on a narrow screen, above it. */}
       <div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_21rem]">
-        <div ref={stage} className="min-w-0 lg:sticky lg:top-10">
+        <div ref={stage} className="min-w-0 has-data-expanded:z-50 lg:sticky lg:top-10">
           <AnswerStage
             projectId={projectId}
             submittal={submittal}
@@ -149,7 +157,10 @@ function Submittal({
         </div>
         {/* Pinned with the drawing and scrolled by itself: the decision is first, and stays. */}
         <div className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-10 lg:-m-1 lg:max-h-[calc(100dvh-3.5rem)] lg:overflow-y-auto lg:p-1">
-          <DecisionArea projectId={projectId} submittal={submittal} />
+          <div id="decision-area" className="contents">
+            <DecisionArea projectId={projectId} submittal={submittal} />
+          </div>
+          <ReviewNotes />
           {/* The words of the answer are at the top of the page. */}
           <DecisionComments
             steps={submittal.reviewSteps.filter((step) => step.stepId !== answer?.stepId)}
@@ -223,6 +234,6 @@ function Submittal({
           <StepStrip steps={steps} />
         </div>
       )}
-    </>
+    </MarkupProvider>
   );
 }

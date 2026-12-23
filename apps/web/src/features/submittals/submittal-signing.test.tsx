@@ -11,7 +11,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../api/errors';
 import { seriousViolations } from '../../test/axe';
-import { refusal, TEST_PROJECT } from '../../test/fake-api';
+import { refusal, TEST_ORGANISATION_ID, TEST_PROJECT } from '../../test/fake-api';
 import {
   challenge,
   fakeSubmittals,
@@ -148,6 +148,28 @@ describe('signing a decision', () => {
       },
     });
     expect(Object.keys(sessionStorage).filter((key) => key.startsWith('pm.signing.'))).toEqual([]);
+  });
+
+  it('signs_with_the_marks_shown_and_sends_their_digest', async () => {
+    const stepDrafts = { marks: 2, comments: 0, digest: 'a'.repeat(64) };
+    const { sent } = await open({ signing: RETURNED, stepDrafts });
+    await prepareReturn();
+    const dialog = await signingDialog();
+    expect(dialog).toHaveTextContent('Sent with this decision: 2 marks');
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Your name' }), 'L. Haddad');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Sign and record' }));
+    await screen.findByText(/Decision recorded/);
+    expect(sent(decideWorkflowStepRoute)[0]?.body).toMatchObject({ reviewDrafts: stepDrafts });
+  });
+
+  it('asks_for_nothing_to_sign_while_a_note_is_only_on_this_computer', async () => {
+    const person = `0190c7a1-0000-7000-8000-000000000001:${TEST_ORGANISATION_ID}`;
+    const key = `pm.markup-note:${person}:${TO_SIGN.revisionId}`;
+    sessionStorage.setItem(key, JSON.stringify({ kind: 'comment', value: 'Typed', anchor: {} }));
+    const { sent } = await open({ signing: RETURNED });
+    await prepareReturn();
+    expect(await screen.findByText(/are not saved yet/)).toBeVisible();
+    expect(sent(createSignatureChallengeRoute)).toHaveLength(0);
   });
 
   it('does_not_sign_without_a_mark', async () => {

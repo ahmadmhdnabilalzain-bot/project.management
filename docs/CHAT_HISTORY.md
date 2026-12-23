@@ -741,3 +741,21 @@ half an hour after the first.
 - Owner: "so in total 40 of the 180 features are built only?" Leader: about 40 of 179 planned pieces by a rough count, but these are building blocks. Working for real: sign-in, drawings, submittals, signed and stamped review, deadlines, My Work, notifications. System built, real screens to come: meetings, contracts, blockers, progress, attendance, workers, staff documents, weather, stages, form templates. Example pages for now: quality, safety, permits, materials, tender, claims, variations, decisions, handover, chat. Estimate given: two to three weeks of building, then a trial on a real project.
 - Owner: "any sub session stalling or waiting on you?" Leader: two had just finished and got new work; nobody waits.
 - Owner: "what are the easy stuff to add from those 179". Leader: first what is written and waits for a review or a merge (staff and company documents, contracts, meetings, planned progress, set-up of companies and projects, printing and DXF to PDF); then RFIs, blocker screens, site settings and weather screens, the organisation chart, the status of payment claims, the consultant's comments before a resubmission. About 20 pieces. **Promise:** these come right after the showing, before the hard ones. A review and the RFIs started at once.
+- Owner, 14:08, in the session of the worker on the answers: the client's cost consultant does not see the prices of variations or the cost forecast, "Keep it developer only" (L-090).
+- Owner, about 14:25: four links (CMiC, Odoo, Zoho FSM, Fieldwire), "do these guys offer something we dont?" Leader, from their public pages: yes: an offline phone app, a 3D model viewer, tasks pinned on drawings, readers that list the submittals of a specification and take drawing numbers from the title block, full accounting. Advice: pins, the phone app and both readers come earlier, right after the showing; accounting by connection only.
+- Owner, about 14:33: nobody should need another tool, and some clients own the main contractor (L-091). The advice on accounting is withdrawn. Asked: does a client that owns its contractor see the contractor's money?
+
+**14:15 to 14:45** (the leader, beside the answers above)
+
+- The marks on submittals and the readers of submittals passed their reviews and are in the bundle. The scan of the images found a fault published today in the sign-in image; it is repaired and the image was started and scanned here.
+- An interrupted walk: the worker on the host was looking at an old version for twenty minutes; it now joins the newest one first.
+- Still open at the owner: does a client that owns its contractor see the contractor's money (L-091)?
+
+**14:45 to 15:00** (the leader)
+
+- The first walk over every link of the demo found that nearly all links into the drawings and submittals led to an empty list (127 of 133). Three causes, repaired; the walk is repeated on the newest version.
+- The checks of the bundle failed twice: a test that looked for a page title too early, and the walk of the story, which opened My Work at its old address. Both were faults of the tests. The log of the second one showed a real one: a person who clicks quickly reached the limit of 60 project reads a minute. It is 180 now.
+- Owner, 14:59: "yea when client own the contractor we will program that specially for that client" (L-092). Nothing is built for it in the master.
+- To ask the owner after the showing: about 20 real AutoCAD drawings, to try the free converter on. They never go into the repository.
+- Owner, about 15:01: "so have you made a list of gaps from those competitors?" Leader: not as a list until then, only a summary in the chat. It is written now: `docs/product/competitor-gaps.md`, 20 gaps with a decision on each. New finds: writing the programme in the app, measuring on drawings (both needed for L-091), patterns in daily reports, reading bills.
+- Owner, 15:05: "any sub session waiting on you?" Leader: yes, seven had finished and waited for a decision or the next task; all were answered at 15:08.

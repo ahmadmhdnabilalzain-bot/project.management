@@ -1,7 +1,8 @@
-import { useId, type ReactNode } from 'react';
+import { useId, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cx } from './class-names';
 import { keepTight } from './tight';
+import { useStacked } from './use-stacked';
 import { EmptyState } from './empty-state';
 import { SortIcon } from './icons';
 import { Skeleton } from './skeleton';
@@ -73,6 +74,8 @@ export function DataTable<Row>({
   const captionId = useId();
   // A register of many columns gives up a little room between them before it cuts one off.
   const pad = columns.length > 7 ? 'px-2' : 'px-3';
+  const region = useRef<HTMLDivElement>(null);
+  const isStacked = useStacked(region);
   const alignClass = (column: DataTableColumn<Row>): string =>
     column.align === 'end' ? 'text-end' : 'text-start';
   const stickyClass = (index: number, surface: string): string | false =>
@@ -81,12 +84,16 @@ export function DataTable<Row>({
   return (
     // A scrollable region must be keyboard-focusable (WCAG 2.1.1), and it is named by the caption.
     <div
+      ref={region}
       role="region"
       aria-labelledby={captionId}
       tabIndex={0}
       className="overflow-x-auto border-b border-divider-strong text-text"
     >
-      <table className="w-full border-collapse text-sm" aria-busy={isLoading ? true : undefined}>
+      <table
+        className={cx('w-full border-collapse text-sm', isStacked && 'stack-rows')}
+        aria-busy={isLoading ? true : undefined}
+      >
         <caption
           id={captionId}
           className={cx('text-start text-lg font-medium', isCaptionHidden ? 'sr-only' : 'p-3')}
@@ -153,6 +160,7 @@ export function DataTable<Row>({
                   <td
                     key={column.key}
                     ref={keepTight}
+                    data-label={column.header}
                     className={cx(
                       pad,
                       'py-3',

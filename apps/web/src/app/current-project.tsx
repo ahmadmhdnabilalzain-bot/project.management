@@ -42,7 +42,9 @@ export function CurrentProjectProvider({ children }: { readonly children: ReactN
 
   return (
     <CurrentProjectContext.Provider value={value}>
-      <PermissionsProvider can={can}>{children}</PermissionsProvider>
+      <PermissionsProvider can={can} projectId={data?.projectId}>
+        {children}
+      </PermissionsProvider>
     </CurrentProjectContext.Provider>
   );
 }

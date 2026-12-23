@@ -30,10 +30,12 @@ import {
 import { sendsBack } from './domain/resubmission-due.js';
 import { keepTerms, proposedTerms } from './resubmission-terms.js';
 import { MarkupSealing } from '../markup/markup.sealing.js';
+import { isSharedKind, reachesReaders } from './domain/reader-rule.js';
 import { isReviewStepKey, REVIEW_STEPS } from './domain/review-chain.js';
 import type { SubmittalState } from './domain/submittal-state.js';
 import { stateAfterEngine } from './domain/submittal-state.js';
 import { isSubmittalOutcome } from './domain/review-view.js';
+import { actsAsOriginator, readerCompanies, shareWithReaders } from './submittal-readers.js';
 import type { SubmittalReviewRepository } from './submittal-review.repository.js';
 import type { ReviewSheetRequests } from './submittal-review-sheet.js';
 import { noReviewer, notFound, ownWork } from './submittal.errors.js';
@@ -48,7 +50,7 @@ import { SUBMITTAL_RECORD_TYPE, SUBMITTAL_REVISION_RECORD_TYPE } from './submitt
  */
 export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
   constructor(
-    private readonly grants: Pick<RecordGrantService, 'grantToOpenStep'>,
+    private readonly grants: Pick<RecordGrantService, 'grantToOpenStep' | 'grant'>,
     private readonly reviewers: Pick<SubmittalReviewersRepository, 'eligible'>,
     private readonly reviews: Pick<
       SubmittalReviewRepository,
@@ -119,7 +121,12 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
       .map((userId) => ({ userId, organisationId }));
   }
 
-  /** The company of an open step is shown the submittal and the revision under review. */
+  /**
+   * The company of an open step is shown the submittal and the revision under review. From the
+   * first step outside the contractor, so are the developer's side and every consultant office
+   * (ledger L-083), in the same transaction: the contractor acts at that moment and passes it on.
+   * A later opening by another company (a reassignment) has nothing to pass on.
+   */
   async onStepOpened(tx: TenantTransaction, context: StepHookContext): Promise<void> {
     const current = await this.current(tx, context.record.id);
     const actor =
@@ -135,6 +142,19 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
         recordType,
         recordId,
       });
+    }
+    if (
+      reachesReaders(context.step.key) &&
+      isSharedKind(current.kind) &&
+      (await actsAsOriginator(tx, context.record.id))
+    ) {
+      await shareWithReaders(
+        tx,
+        this.grants,
+        context.cause.kind === 'person' ? { userId: context.cause.userId } : 'system',
+        { submittalId: context.record.id, revisionId: current.revisionId },
+        await readerCompanies(tx, current.projectId, current.disciplineCode),
+      );
     }
     // Every candidate of a step belongs to the one company the step is for.
     const [candidate] = context.step.candidates;
@@ -325,6 +345,7 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
     const [row] = await tx
       .select({
         revisionId: submittalRevisions.id,
+        kind: submittals.kind,
         ownerOrgId: submittalRevisions.ownerOrgId,
         tenantId: submittalRevisions.tenantId,
         projectId: submittalRevisions.projectId,
@@ -333,6 +354,7 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
         locationPath: locationNodes.path,
       })
       .from(submittalRevisions)
+      .innerJoin(submittals, eq(submittals.id, submittalRevisions.submittalId))
       .leftJoin(locationNodes, eq(locationNodes.id, submittalRevisions.locationNodeId))
       .where(
         and(

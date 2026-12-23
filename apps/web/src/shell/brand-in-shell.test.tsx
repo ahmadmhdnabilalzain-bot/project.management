@@ -5,7 +5,7 @@ import { renderApp } from '../test/render-app';
 /** The product name and wordmark where people meet them: the top bar and the browser tab. */
 describe('brand in the shell', () => {
   it('shows the wordmark (ink for light, paper for dark) and the English descriptor in the top bar', async () => {
-    await renderApp();
+    await renderApp({ path: '/my-work' });
     const home = await screen.findByRole('link', { name: 'MubinFlow - Projects' });
     const logos = within(home).getAllByAltText('MubinFlow');
     expect(logos.map((logo) => logo.getAttribute('src'))).toEqual([
@@ -23,14 +23,14 @@ describe('brand in the shell', () => {
   });
 
   it('keeps the Latin wordmark in the Arabic interface and translates only the descriptor', async () => {
-    await renderApp({ language: 'ar' });
+    await renderApp({ path: '/my-work', language: 'ar' });
     const home = await screen.findByRole('link', { name: 'MubinFlow - المشاريع' });
     expect(within(home).getAllByAltText('MubinFlow')).toHaveLength(2);
     expect(within(home).getByText('المشاريع')).toBeInTheDocument();
   });
 
   it('puts the page first and a short suffix in the tab title', async () => {
-    await renderApp();
+    await renderApp({ path: '/my-work' });
     await screen.findByRole('main');
     await waitFor(() => {
       expect(document.title).toBe('My work · MubinFlow');
