@@ -627,7 +627,7 @@ class LetterTests(unittest.TestCase):
         self.assertTrue(has(found, "PROV-LETTERS", "line of the minutes"))
 
     def test_an_action_number_is_used_once(self) -> None:
-        found = run(lambda d: d["provisional_action_follow_up"][0].update(code="ACT-LH-101"))
+        found = run(lambda d: d["provisional_action_follow_up"][1].update(code="ACT-LH-103"))
         self.assertTrue(has(found, "PROV-LETTERS", "used once"))
 
     def test_a_send_passes_on_the_answer_of_an_answered_submittal(self) -> None:
@@ -1679,7 +1679,7 @@ class AgreementTests(unittest.TestCase):
 
     def test_no_two_records_share_a_number(self) -> None:
         for collection, first, second, field in (("submittals", "sub-001", "sub-002", "number"), ("inspections", "wir-201", "wir-202", "number"),
-                                                 ("actions", "act-103", "act-102", "code")):
+                                                 ("actions", "act-105", "act-106", "code")):
             with self.subTest(collection):
                 self.assert_broken(lambda d, c=collection, a=first, b=second, f=field: by_id(d, c, b).update({f: by_id(d, c, a)[f]}),
                                    "RECORD-CODE", "already the number")
