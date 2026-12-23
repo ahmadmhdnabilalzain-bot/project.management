@@ -1,3 +1,4 @@
+import { forgetProject } from './last-project';
 import { DRAFT_PREFIX, removeAllDrafts } from '../features/submittals/signing/draft-storage';
 
 /**
@@ -46,6 +47,7 @@ function forgetHere(): void {
     window.sessionStorage.removeItem(key);
   });
   removeAllDrafts(window.sessionStorage);
+  forgetProject();
 }
 
 // Session storage belongs to one tab: the others are told to forget their own copies.

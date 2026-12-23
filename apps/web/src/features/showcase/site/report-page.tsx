@@ -203,7 +203,7 @@ export function ReportPage({ site, report }: { readonly site: Site; readonly rep
                     <td className={cell}>{noteIn(row)}</td>
                     <td className={cell}>
                       {activity && (
-                        <RecordLink to={`site/programme/${activity.id}`}>
+                        <RecordLink to={`site/programme/${activity.id}`} isWrapping>
                           {nameIn(activity)}
                         </RecordLink>
                       )}

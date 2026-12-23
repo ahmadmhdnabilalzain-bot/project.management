@@ -32,6 +32,7 @@ function chatAt(now: Date, ...messages: readonly [string, number, string][]): Ch
           sent_date: dayFrom(today, sent_day),
           at,
           body: at,
+          body_ar: at,
         })),
       },
     ],
