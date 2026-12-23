@@ -135,7 +135,7 @@ export function SamplePage({
             {material.certificates.map((certificate) => (
               <li key={certificate.number} className="flex flex-wrap items-center gap-3">
                 <span className="font-medium">
-                  <bdi>{certificate.title}</bdi>
+                  <bdi>{pick(certificate.title, certificate.title_ar)}</bdi>
                 </span>
                 <bdi>{certificate.number}</bdi>
                 <bdi dir="ltr" className="text-text-muted">
