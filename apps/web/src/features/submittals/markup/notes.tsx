@@ -69,9 +69,8 @@ export function ReviewNotes({ idPrefix = '' }: { readonly idPrefix?: string }) {
     layersOf(file, t('markup.mine')).map((layer) => ({ file, layer })),
   );
   const canAct = markup.canComment || files.some((file) => markup.canDraw(file.fileId));
-  if (!canAct && layers.length === 0 && markup.comments.length === 0 && !markup.commentsFailed) {
-    return null;
-  }
+  const isQuiet = layers.length === 0 && markup.comments.length === 0 && !markup.commentsFailed;
+  if (!canAct && isQuiet && !markup.note.elsewhere) return null;
   const isSeveralFiles = files.length > 1;
 
   return (
@@ -79,6 +78,7 @@ export function ReviewNotes({ idPrefix = '' }: { readonly idPrefix?: string }) {
       <Heading level={2} className="text-lg">
         {t('markup.title')}
       </Heading>
+      <WaitingNote />
       {markup.commentsFailed && (
         <p role="alert" className="text-sm font-medium text-critical">
           {t('markup.commentsFailed')}
@@ -159,6 +159,35 @@ export function ReviewNotes({ idPrefix = '' }: { readonly idPrefix?: string }) {
         </section>
       )}
     </Card>
+  );
+}
+
+/** Typed words whose place is not on the screen: said, with the way to them. */
+function WaitingNote() {
+  const markup = useMarkup();
+  const { t } = useTranslation('document-control');
+  const note = markup?.note.elsewhere;
+  if (!markup || !note) return null;
+  const page = note.kind === 'comment' ? note.anchor.page : note.page;
+  return (
+    <div
+      role="group"
+      aria-label={t('markup.waiting.title')}
+      className="flex flex-col gap-1 rounded-control border border-attention-line p-2"
+    >
+      <p className="font-medium text-attention">{t(`markup.waiting.${note.kind}`, { page })}</p>
+      <p dir="auto" className="line-clamp-2 text-sm break-words">
+        {note.value}
+      </p>
+      <div className="flex gap-1">
+        <Button variant="secondary" size="sm" onClick={markup.note.goTo}>
+          {t('markup.waiting.goTo')}
+        </Button>
+        <Button variant="ghost" size="sm" onClick={markup.note.discard}>
+          {t('markup.discard')}
+        </Button>
+      </div>
+    </div>
   );
 }
 

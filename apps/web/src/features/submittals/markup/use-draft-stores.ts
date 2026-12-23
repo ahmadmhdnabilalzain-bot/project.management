@@ -56,7 +56,9 @@ export function useDraftStores({ client, revision, revisionId, person, files }: 
       if (!data) continue;
       const key = keyOf(fileId);
       const store = stores.get(key);
-      if (!store && data.editable) {
+      // Marks that never reached the server stay readable after the step has been taken away.
+      const isLeft = !data.editable && window.sessionStorage.getItem(key) !== null;
+      if (!store && (data.editable || isLeft)) {
         const io = draftIo(client, revision, fileId);
         const write: typeof io.write = async (document, rowVersion) => {
           const saved = await io.write(document, rowVersion);
@@ -64,7 +66,9 @@ export function useDraftStores({ client, revision, revisionId, person, files }: 
           return saved;
         };
         const options = { server: ownDraft(data), write, read: io.read, key };
-        stores.set(key, new DraftStore({ ...options, storage: window.sessionStorage }));
+        const made = new DraftStore({ ...options, storage: window.sessionStorage });
+        if (isLeft) made.close();
+        stores.set(key, made);
         hasChanged = true;
       } else if (store && data.editable) {
         store.adopt(ownDraft(data));

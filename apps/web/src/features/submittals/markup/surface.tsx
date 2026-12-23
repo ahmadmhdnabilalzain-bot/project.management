@@ -172,6 +172,7 @@ export function MarkSurface({
       rect: mark.geometry.rect,
       aspect: page.aspect,
       index,
+      was: mark.text,
       value: mark.text,
     });
   };

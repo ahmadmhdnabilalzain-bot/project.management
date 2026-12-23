@@ -12,7 +12,16 @@ export function GoingOut() {
   if (markup.isUnsaved || markup.isPreparing) {
     return (
       <p role="status" className="font-medium text-attention">
-        {t(markup.isPreparing ? 'markup.goingOut.checking' : 'markup.goingOut.unsaved')}
+        {markup.isPreparing
+          ? t('markup.goingOut.checking')
+          : markup.note.elsewhere
+            ? `${t(`markup.waiting.${markup.note.elsewhere.kind}`, {
+                page:
+                  markup.note.elsewhere.kind === 'comment'
+                    ? markup.note.elsewhere.anchor.page
+                    : markup.note.elsewhere.page,
+              })} ${t('markup.waiting.where')}`
+            : t('markup.goingOut.unsaved')}
       </p>
     );
   }

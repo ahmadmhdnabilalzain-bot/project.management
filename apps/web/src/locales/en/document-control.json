@@ -184,7 +184,7 @@
       "refused": "Not saved.",
       "closed": "This step is no longer yours. These marks were not sent."
     },
-    "keepMine": "Keep what is on this screen",
+    "keepMine": "Keep only this screen",
     "takeTheirs": "Use the other version",
     "saveNow": "Try now",
     "goingOut": {
@@ -197,7 +197,22 @@
     "full": "This file holds as many marks as it can. Delete some to draw more.",
     "moreTools": "More drawing tools",
     "deleteLayer": "Delete the marks of {{name}}",
-    "confirmDeleteLayer": "Delete these marks? A colleague of your company drew them."
+    "confirmDeleteLayer": "Delete these marks? A colleague of your company drew them.",
+    "keepBoth": "Keep both",
+    "copy": "Copy as text",
+    "copied": "Copied",
+    "discard": "Discard",
+    "confirmDiscard": "Discard the marks that were not sent?",
+    "tooMuchForBoth": "Both versions together are more than one file can hold. Choose one of them.",
+    "confirmKeepMine_one": "This deletes {{count}} mark of the other version. Continue?",
+    "confirmKeepMine_other": "This deletes {{count}} marks of the other version. Continue?",
+    "waiting": {
+      "title": "Not sent yet",
+      "comment": "A comment on sheet {{page}} is not sent.",
+      "text": "A note on sheet {{page}} is not placed.",
+      "goTo": "Go to it",
+      "where": "Go to it or discard it in the list of marks."
+    }
   },
   "steps": {
     "label": "Review steps",

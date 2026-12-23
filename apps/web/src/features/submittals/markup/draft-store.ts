@@ -58,6 +58,12 @@ const toDocument = (annotations: readonly MarkupAnnotation[]): MarkupDocument =>
 const same = (a: readonly MarkupAnnotation[], b: readonly MarkupAnnotation[]) =>
   JSON.stringify(a) === JSON.stringify(b);
 
+/** The marks of `some` that `all` does not hold. */
+function missingFrom(all: readonly MarkupAnnotation[], some: readonly MarkupAnnotation[]) {
+  const held = new Set(all.map((mark) => JSON.stringify(mark)));
+  return some.filter((mark) => !held.has(JSON.stringify(mark)));
+}
+
 function stateOf(error: unknown): SaveState {
   const status = error instanceof ApiError ? error.status : undefined;
   if (status === 401) return 'signedOut';
@@ -169,16 +175,57 @@ export class DraftStore {
     if (this.isDirty() && this.state !== 'conflict' && this.state !== 'closed') await this.send();
   }
 
-  /** After a conflict: these marks replace the ones saved in the meantime. */
-  async keepMine(): Promise<void> {
+  /**
+   * After a conflict: the marks saved in the meantime stay, and those of this screen are added.
+   * False when the two together are more than a layer may hold.
+   */
+  async keepBoth(): Promise<boolean> {
+    const theirs = await this.theirs();
+    if (!theirs) return true;
+    const added = missingFrom(theirs.annotations, this.annotations);
+    const both = [...theirs.annotations, ...added];
+    if (!markupDocumentSchema.safeParse(toDocument(both)).success) return false;
+    this.past = [...this.past, this.annotations];
+    this.future = [];
+    this.annotations = both;
+    await this.sendOver(theirs);
+    return true;
+  }
+
+  /**
+   * After a conflict: these marks replace the ones saved in the meantime. `agree` is told how many
+   * of those would be deleted, and nothing happens unless it says yes.
+   */
+  async keepOnlyMine(agree: (lost: number) => boolean): Promise<void> {
+    const theirs = await this.theirs();
+    if (!theirs) return;
+    const lost = missingFrom(this.annotations, theirs.annotations).length;
+    if (lost > 0 && !agree(lost)) return;
+    await this.sendOver(theirs);
+  }
+
+  /** Once the step is gone: what was never sent is let go of. */
+  discard(): void {
+    this.annotations = this.stored;
+    this.past = [];
+    this.future = [];
+    this.options.storage.removeItem(this.options.key);
+    this.set(this.state);
+  }
+
+  private async theirs(): Promise<Saved | undefined> {
     try {
-      const theirs = await this.options.read();
-      this.rowVersion = theirs.rowVersion;
-      this.stored = theirs.annotations;
+      return await this.options.read();
     } catch (error) {
       this.fail(error);
-      return;
+      return undefined;
     }
+  }
+
+  private async sendOver(theirs: Saved): Promise<void> {
+    this.rowVersion = theirs.rowVersion;
+    this.stored = theirs.annotations;
+    this.keep();
     this.set('unsaved');
     await this.flush();
   }

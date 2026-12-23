@@ -11,12 +11,16 @@ export type NewWriting =
       readonly aspect: number;
       /** The mark being rewritten; absent for a new one. */
       readonly index?: number;
+      /** The words the mark held when it was opened. */
+      readonly was?: string;
       readonly value: string;
     }
   | {
       readonly kind: 'comment';
       readonly anchor: CommentAnchor;
       readonly comment?: ReviewComment;
+      /** The last try to send it: the same words go again under the same key. */
+      readonly attempt?: { readonly key: string; readonly body: string };
       readonly value: string;
     };
 

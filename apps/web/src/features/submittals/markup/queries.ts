@@ -18,7 +18,6 @@ import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/rea
 import { unexpectedAnswer, unlessRefused } from '../../../api/answers';
 import type { ApiClient } from '../../../api/client';
 import { projectQueryKeys, type ProjectScope } from '../../../api/query-keys';
-import { useOperationKey } from '../operation-key';
 import type { Saved } from './draft-store';
 
 export interface Revision {
@@ -124,21 +123,29 @@ export function useComments(
 
 export function useCommentCommands(client: ApiClient, scope: ProjectScope, revision: Revision) {
   const queries = useQueryClient();
-  const keyFor = useOperationKey();
   const onSettled = () =>
     queries.invalidateQueries({ queryKey: [...markupKey(scope, revision), 'comments'] });
 
   const add = useMutation({
-    mutationFn: async (body: {
+    mutationFn: async ({
+      key,
+      accepted,
+      ...body
+    }: {
       body: string;
       lang: 'en' | 'ar';
       anchor: CommentAnchor;
+      /** Belongs to the comment, so that sending it again makes no second one. */
+      key: string;
+      /** Runs even when the page has been left in the meantime. */
+      accepted: () => void;
     }): Promise<void> => {
       await client.call(createReviewCommentRoute, {
         params: params(revision),
         body,
-        idempotencyKey: keyFor(['comment', body]),
+        idempotencyKey: key,
       });
+      accepted();
     },
     onSettled,
   });

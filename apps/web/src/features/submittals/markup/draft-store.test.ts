@@ -118,9 +118,36 @@ describe('a draft', () => {
     draft.change([mark(1), mark(2)]);
     await pause();
     expect(write).toHaveBeenCalledTimes(1);
-    await draft.keepMine();
-    expect(write).toHaveBeenLastCalledWith({ schema: 1, annotations: [mark(1), mark(2)] }, 4);
-    expect(draft.getSnapshot().state).toBe('saved');
+    await draft.keepBoth();
+    const both = [mark(7), mark(1), mark(2)];
+    expect(write).toHaveBeenLastCalledWith({ schema: 1, annotations: both }, 4);
+    expect(draft.getSnapshot()).toMatchObject({ state: 'saved', annotations: both });
+  });
+
+  it('counts what only this screen would delete, and deletes it only when agreed', async () => {
+    const { draft, write, bump } = store();
+    bump();
+    draft.change([mark(1)]);
+    await pause();
+    const agree = vi.fn(() => false);
+    await draft.keepOnlyMine(agree);
+    expect(agree).toHaveBeenCalledWith(1);
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(draft.getSnapshot()).toMatchObject({ state: 'conflict', annotations: [mark(1)] });
+    agree.mockReturnValue(true);
+    await draft.keepOnlyMine(agree);
+    expect(write).toHaveBeenLastCalledWith({ schema: 1, annotations: [mark(1)] }, 4);
+  });
+
+  it('lets go of what was never sent once the step is gone, when told to', async () => {
+    const { draft, write } = store({ rowVersion: 3, annotations: [mark(5)] });
+    write.mockRejectedValue(refused(404));
+    draft.change([mark(5), mark(1)]);
+    await pause();
+    draft.discard();
+    expect(draft.getSnapshot()).toMatchObject({ state: 'closed', annotations: [mark(5)] });
+    expect(draft.isDirty()).toBe(false);
+    expect(sessionStorage.getItem(KEY)).toBeNull();
   });
 
   it('takes the other marks when told to, and undo brings mine back', async () => {

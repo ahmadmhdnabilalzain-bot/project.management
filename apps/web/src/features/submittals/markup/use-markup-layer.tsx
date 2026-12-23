@@ -25,15 +25,17 @@ export function useMarkupLayer(fileId: string, aspectOf: () => number): SheetLay
   const onKeyDown = (event: KeyboardEvent, centre: SheetPlace): boolean => {
     const canDraw = markup.canDraw(fileId);
     const key = event.key.toLowerCase();
+    // By the place of the key, not the letter on it: an Arabic keyboard types other letters.
+    const letter = /^Key([A-Z])$/.exec(event.code)?.[1]?.toLowerCase();
     if (event.ctrlKey || event.metaKey) {
-      if (!canDraw || (key !== 'z' && key !== 'y')) return false;
+      if (!canDraw || (letter !== 'z' && letter !== 'y')) return false;
       markup.select(undefined);
-      if (key === 'y' || event.shiftKey) file.store?.redo();
+      if (letter === 'y' || event.shiftKey) file.store?.redo();
       else file.store?.undo();
       return true;
     }
     if (event.altKey) return false;
-    const chosen = TOOLS.find((entry) => entry.key === key);
+    const chosen = TOOLS.find((entry) => entry.key === letter);
     if (chosen) {
       const isOffered =
         chosen.tool === 'pan' || (chosen.tool === 'comment' ? markup.canComment : canDraw);

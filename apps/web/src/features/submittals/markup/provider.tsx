@@ -166,10 +166,21 @@ export function MarkupProvider(props: ProviderProps) {
   const [selected, select] = useState<Selected>();
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   const [focus, setFocus] = useState<Focus>();
+  const reveal: Markup['reveal'] = (fileId, page, [x, y]) => {
+    onShowFile(fileId);
+    setFocus((now) => ({
+      fileId,
+      page,
+      x: x / MARKUP_UNIT,
+      y: y / MARKUP_UNIT,
+      nonce: (now?.nonce ?? 0) + 1,
+    }));
+  };
   const note = useWriting({
     owner: `${user.identityId}:${user.organisationId ?? ''}:${submittal.revisionId}`,
     storeOf,
     commands,
+    reveal,
   });
   const { writing } = note;
 
@@ -228,16 +239,7 @@ export function MarkupProvider(props: ProviderProps) {
       });
     },
     focus,
-    reveal: (fileId, page, [x, y]) => {
-      onShowFile(fileId);
-      setFocus((now) => ({
-        fileId,
-        page,
-        x: x / MARKUP_UNIT,
-        y: y / MARKUP_UNIT,
-        nonce: (now?.nonce ?? 0) + 1,
-      }));
-    },
+    reveal,
     isUnsaved,
     stepDrafts: comments.data?.stepDrafts ?? undefined,
     isPreparing,

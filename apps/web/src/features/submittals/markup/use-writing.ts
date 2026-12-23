@@ -5,7 +5,7 @@ import { fitNote } from './geometry';
  * never replaced or thrown away by something else.
  */
 import { MARKUP_LIMITS, type MarkupAnnotation } from '@pm/contracts';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { UNSENT_PREFIX } from '../../../api/unsent-work';
 import type { DraftStore } from './draft-store';
 import type { useCommentCommands } from './queries';
@@ -16,11 +16,19 @@ interface Typed {
   readonly owner: string;
   readonly storeOf: (fileId: string) => DraftStore | undefined;
   readonly commands: ReturnType<typeof useCommentCommands>;
+  /** Brings the place of a note into view, on whatever file and page it is. */
+  readonly reveal: (fileId: string, page: number, at: readonly [number, number]) => void;
 }
 
-export function useWriting({ owner, storeOf, commands }: Typed) {
+/** Words that exist only here. */
+const isUnsent = (note: Writing | undefined): note is Writing =>
+  note !== undefined &&
+  note.value.trim() !== '' &&
+  !(note.kind === 'text' && note.value === note.was);
+
+export function useWriting({ owner, storeOf, commands, reveal }: Typed) {
   const noteKey = `${UNSENT_PREFIX}-note:${owner}`;
-  // A comment typed before a lost session is offered again.
+  // Words typed before the page was left or the session lost are offered again.
   const [writing, setWriting] = useState<Writing | undefined>(() => {
     const kept = window.sessionStorage.getItem(noteKey);
     if (kept === null) return undefined;
@@ -42,9 +50,40 @@ export function useWriting({ owner, storeOf, commands }: Typed) {
   const write = (next: Writing | undefined) => {
     latest.current = next;
     setWriting(next);
-    if (next?.kind === 'comment' && next.value !== '') {
+    if (isUnsent(next)) {
       window.sessionStorage.setItem(noteKey, JSON.stringify(next));
     } else window.sessionStorage.removeItem(noteKey);
+  };
+
+  // The browser asks before the page closes over typed words.
+  const isAtRisk = isUnsent(writing);
+  useEffect(() => {
+    if (!isAtRisk) return;
+    const warn = (event: Event) => {
+      event.preventDefault();
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => {
+      window.removeEventListener('beforeunload', warn);
+    };
+  }, [isAtRisk]);
+
+  // How many forms show the note: none when its file or page is not on the screen.
+  const [shown, setShown] = useState(0);
+  const hold = useCallback(() => {
+    setShown((count) => count + 1);
+    return () => {
+      setShown((count) => count - 1);
+    };
+  }, []);
+  const elsewhere = isAtRisk && shown === 0 ? writing : undefined;
+
+  const goTo = () => {
+    if (!writing) return;
+    if (writing.kind === 'comment') {
+      const { fileId, page, x, y } = writing.anchor;
+      reveal(fileId, page, [x, y]);
+    } else reveal(writing.fileId, writing.page, [writing.rect[0], writing.rect[1]]);
   };
 
   const discard = () => {
@@ -66,12 +105,15 @@ export function useWriting({ owner, storeOf, commands }: Typed) {
       text: words,
     };
     const isBlank = note.value.trim() === '';
-    if (!isBlank || note.index !== undefined) {
+    // The mark that was being rewritten, unless others have changed the layer since.
+    const old = note.index === undefined ? undefined : marks[note.index];
+    const index = old && 'text' in old && old.text === note.was ? note.index : undefined;
+    if (!isBlank || index !== undefined) {
       const next = isBlank
-        ? marks.filter((_, i) => i !== note.index)
-        : note.index === undefined
+        ? marks.filter((_, i) => i !== index)
+        : index === undefined
           ? [...marks, mark]
-          : marks.map((old, i) => (i === note.index ? mark : old));
+          : marks.map((kept, i) => (i === index ? mark : kept));
       if (!store.change(next)) return false;
     }
     discard();
@@ -81,6 +123,11 @@ export function useWriting({ owner, storeOf, commands }: Typed) {
   /** Keeps what was written. False when it could not be taken. */
   const finish = (): boolean => {
     if (!writing) return true;
+    // Nothing is sent from a place the person cannot see.
+    if (elsewhere) {
+      goTo();
+      return false;
+    }
     if (writing.kind === 'text') return placeNote(writing);
     const value = writing.value.trim();
     if (value === '') {
@@ -101,7 +148,17 @@ export function useWriting({ owner, storeOf, commands }: Typed) {
     if (writing.comment) commands.change.mutate({ comment: writing.comment, body: value }, done);
     else {
       const lang = /\p{Script=Arabic}/u.test(value) ? 'ar' : 'en';
-      commands.add.mutate({ body: value, lang, anchor: writing.anchor }, done);
+      const attempt =
+        writing.attempt?.body === value
+          ? writing.attempt
+          : { key: crypto.randomUUID(), body: value };
+      write({ ...writing, attempt });
+      const accepted = () => {
+        const kept = window.sessionStorage.getItem(noteKey);
+        if (kept?.includes(attempt.key)) window.sessionStorage.removeItem(noteKey);
+      };
+      const comment = { body: value, lang, anchor: writing.anchor } as const;
+      commands.add.mutate({ ...comment, key: attempt.key, accepted }, done);
     }
     return true;
   };
@@ -117,5 +174,5 @@ export function useWriting({ owner, storeOf, commands }: Typed) {
     write({ ...next, id: opened.current });
   };
 
-  return { writing, open, write, finish, discard, isSending };
+  return { writing, open, write, finish, discard, isSending, hold, elsewhere, goTo };
 }

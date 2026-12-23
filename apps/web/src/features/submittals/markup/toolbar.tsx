@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Button, IconButton, MoreIcon, Toolbar, useDismissible } from '../../../components/ui';
 import { problemTextKey } from '../../../api/problem-text';
 import { RedoIcon, TOOL_ICONS, TrashIcon, UndoIcon } from './icons';
+import { Conflict, LeftBehind } from './save-trouble';
 import { markActions } from './mark-actions';
 import { useSubmittalTitle } from '../submittal-text';
 import { fitTools, useBarWidth } from './fit-tools';
@@ -291,15 +292,9 @@ export function SaveState({ file }: { readonly file: FileMarks }) {
         {t(`markup.save.${state}`)}
         {state === 'refused' && why && ` ${t(why, { ns: 'errors' })}`}
       </p>
-      {state === 'conflict' && (
-        <>
-          <Button size="sm" onClick={() => void store.keepMine()}>
-            {t('markup.keepMine')}
-          </Button>
-          <Button size="sm" variant="secondary" onClick={() => void store.takeTheirs()}>
-            {t('markup.takeTheirs')}
-          </Button>
-        </>
+      {state === 'conflict' && <Conflict store={store} />}
+      {state === 'closed' && store.isDirty() && (
+        <LeftBehind store={store} marks={draft.annotations} />
       )}
       {(state === 'offline' || state === 'signedOut') && (
         <Button size="sm" variant="secondary" onClick={() => void store.flush()}>

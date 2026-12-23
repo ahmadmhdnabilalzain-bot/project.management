@@ -24,6 +24,9 @@ export function OnSheetForm({
     form.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [isOnThisPage]);
 
+  const hold = markup?.note.hold;
+  useEffect(() => (isOnThisPage ? hold?.() : undefined), [isOnThisPage, hold]);
+
   if (!markup?.note.writing || !isOnThisPage) return null;
   const { commands } = markup;
   const { writing, write, finish, discard: close, isSending } = markup.note;
