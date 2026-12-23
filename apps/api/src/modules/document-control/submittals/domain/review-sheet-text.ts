@@ -53,3 +53,12 @@ export const dubaiDate = (at: Date): string =>
     month: '2-digit',
     day: '2-digit',
   }).format(at);
+
+/** `HH:MM` of an instant, on the clock of the Emirates. */
+export const dubaiTime = (at: Date): string =>
+  new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Dubai',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(at);

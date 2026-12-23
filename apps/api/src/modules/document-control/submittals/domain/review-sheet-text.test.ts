@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dubaiDate, sheetLine, sheetParagraph } from './review-sheet-text.js';
+import { dubaiDate, dubaiTime, sheetLine, sheetParagraph } from './review-sheet-text.js';
 
 describe('text of a review sheet', () => {
   it('takes out the characters that only steer the layout, and keeps Arabic marks', () => {
@@ -25,5 +25,9 @@ describe('text of a review sheet', () => {
 
   it('dates an instant as the Emirates do', () => {
     expect(dubaiDate(new Date('2026-12-31T21:00:00Z'))).toBe('2027-01-01');
+  });
+
+  it('tells the time as the Emirates do', () => {
+    expect(dubaiTime(new Date('2026-12-31T20:05:00Z'))).toBe('00:05');
   });
 });

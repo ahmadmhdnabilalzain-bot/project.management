@@ -185,7 +185,7 @@ that login would give each of them that reach. A job belongs here only when what
 worker reaches no further than the job needs: the timer job alone is handed the `pm_timer` login,
 which writes nothing and reads only what "The workflow timers" lists.
 
-## Documents made for a record (review sheets)
+## Documents made for a record (review sheets and stamped drawings)
 
 The worker makes them (consumer `documents.render`) while the `document-control` module is on.
 
@@ -193,7 +193,8 @@ The worker makes them (consumer `documents.render`) while the `document-control`
   three or none. Without them the worker starts, logs `RENDERER_NOT_CONFIGURED`, and jobs stay
   `queued`. Locally: `make dev-up`, then `http://localhost:3001` with the development login of
   `infra/renderer/compose.yaml`. **The Helm chart does not ship a renderer yet.**
-- It files the PDF with the document jobs' storage identity (below).
+- It files the PDF with the document jobs' storage identity (below). A stamped drawing also needs
+  `qpdf` and the memory of the compositor, as a canonical copy does; the two run one at a time.
 - A job's state is in `grt_document_render_jobs`: `failure_code`, and for a content error
   `failure_detail` (the field and code point, never the text). A job that stays `queued` after its
   dead letter resumes when the dead letter is replayed. A `failed` job stays failed.

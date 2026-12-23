@@ -11,6 +11,7 @@ import {
   type SubmittalOutcome,
   type SubmittalReviewSheet,
   type SubmittalReviewStep,
+  type SubmittalStampedFile,
   type SubmittalState,
   type WorkflowStepStatus,
 } from '@pm/contracts';
@@ -127,8 +128,11 @@ export function reviewStepsFor(
   });
 }
 
-/** A sheet as stored, with the step it reports. */
+/** A document of a decision as stored (a sheet or a stamped file), with the step it reports. */
 export interface ReviewSheetRecord {
+  readonly template: string;
+  /** For a stamped file, the upload whose canonical copy it is drawn on. */
+  readonly sourceAttachmentId: string | null;
   readonly revisionId: string;
   readonly revisionNo: number;
   readonly revisionState: SubmittalState;
@@ -147,15 +151,39 @@ const DOCUMENT_STATE = {
   failed: 'failed',
 } as const;
 
-/** A sheet says what the step's result says, so the same companies are told of it. */
+/** A document of a decision says what its result says, so the same companies are told of it. */
+function told(records: readonly ReviewSheetRecord[], orgId: string, template: string) {
+  return records
+    .filter(
+      (record) =>
+        record.template === template && mayReadResult(record, orgId, record.revisionState),
+    )
+    .map((record) => ({
+      revisionId: record.revisionId,
+      revisionNo: record.revisionNo,
+      stepId: record.stepId,
+      organisationId: record.organisationId,
+      organisationName: record.organisationName,
+      state: DOCUMENT_STATE[record.jobStatus],
+      file: record.file,
+      sourceAttachmentId: record.sourceAttachmentId,
+    }));
+}
+
 export function reviewSheetsFor(
-  sheets: readonly ReviewSheetRecord[],
+  records: readonly ReviewSheetRecord[],
   orgId: string,
 ): SubmittalReviewSheet[] {
-  return sheets
-    .filter((sheet) => mayReadResult(sheet, orgId, sheet.revisionState))
-    .map(({ revisionState: _state, stepKey: _key, jobStatus, ...sheet }) => ({
-      ...sheet,
-      state: DOCUMENT_STATE[jobStatus],
-    }));
+  return told(records, orgId, 'review-sheet').map(
+    ({ sourceAttachmentId: _none, ...sheet }) => sheet,
+  );
+}
+
+export function stampedFilesFor(
+  records: readonly ReviewSheetRecord[],
+  orgId: string,
+): SubmittalStampedFile[] {
+  return told(records, orgId, 'review-stamp').flatMap(({ sourceAttachmentId, ...file }) =>
+    sourceAttachmentId === null ? [] : [{ ...file, sourceAttachmentId }],
+  );
 }

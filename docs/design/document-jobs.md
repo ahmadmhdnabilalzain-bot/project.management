@@ -152,3 +152,20 @@ adds the download to the submittal routes, with the end-to-end test of the demo 
 - **Failure.** A content error keeps its field and code points on the job, never the text.
 - **Not built.** The renderer in Helm (J5) and the sweeper for stuck jobs. Without the renderer's
   settings the worker starts, and the jobs stay queued.
+
+## 6. The stamped file as built
+
+- **Which files.** The drawings (`primary`) of the revision, or the data sheet of a material
+  submittal, which has no drawing. Only a PDF with a canonical copy. One job for each.
+- **How it is drawn.** The `review-stamp` template prints one transparent page the size of the
+  first sheet, and the compositor lays it over a copy of the canonical copy. The upload and the
+  canonical copy are not changed. The stamped file is generated, has its own hash and belongs to
+  the revision. Only the first page is stamped (design 02 §2.4.4).
+- **Where on the sheet.** Bottom right, 250 points wide on A4 and larger by the square root of the
+  sheet's size, so twice on A0. A title block in that corner is partly covered until a company's
+  stamp definition gives a position (M03-5a).
+- **What it claims.** No signature, in words. The port `OrganisationStamps` gives the seal; the
+  signatory list and the signature of M03-5a join the same template.
+- **One compositor run at a time** in a worker, whichever job asks.
+- **Not built.** `submittal_stamp_events` and the separate stamp step before the decision
+  (design 02 §2.4.4a): the stamp is made after the decision, from the decision.
