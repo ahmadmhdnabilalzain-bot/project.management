@@ -336,6 +336,7 @@ describe('the place and trade filters', () => {
     expect(tower).toContain(inside);
     expect(tower).not.toContain(elsewhere);
     expect(await listed('discipline=MEP')).toEqual([inside]);
+    expect((await directory()).disciplines).toEqual(['MEP']);
     expect(await listed(`locationId=${randomUUID()}`)).toEqual([]);
   });
 });

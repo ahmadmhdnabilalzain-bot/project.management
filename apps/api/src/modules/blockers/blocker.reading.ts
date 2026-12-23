@@ -44,7 +44,8 @@ export class BlockerReading {
 
   async directory(tx: TenantTransaction, viewer: BlockerViewer): Promise<BlockerDirectory> {
     const { projectId } = viewer;
-    const standing = await this.access.requireStanding(tx, viewer);
+    const { standing, visibility } = await this.access.authorise(tx, viewer);
+    const disciplines = await this.repository.disciplines(tx, projectId, visibility);
     const companies = await this.repository.companies(tx, projectId);
     const places = await this.repository.locations(tx, projectId, DIRECTORY_LIMIT + 1);
     const activities = await this.repository.activities(tx, projectId, DIRECTORY_LIMIT + 1);
@@ -60,6 +61,7 @@ export class BlockerReading {
           canRaise: canRaise && isLive && may(viewer, 'blocker:create', { locationPath: path }),
         })),
       activities: activities.slice(0, DIRECTORY_LIMIT),
+      disciplines: [...disciplines],
       truncated: places.length > DIRECTORY_LIMIT || activities.length > DIRECTORY_LIMIT,
     };
   }

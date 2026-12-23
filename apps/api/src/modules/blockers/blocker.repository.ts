@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, type SQL, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNotNull, inArray, type SQL, sql } from 'drizzle-orm';
 import { StaleVersionError } from '../../platform/concurrency/index.js';
 import { blockers, blockerUpdates, locationNodes } from '../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
@@ -323,6 +323,20 @@ export class BlockerRepository extends BlockerProjectReads {
       .where(and(eq(blockers.projectId, projectId), eq(blockers.id, id)));
     if (rows[0] === undefined) throw new Error('A blocker disappeared inside its transaction.');
     return rows[0].createdBy;
+  }
+
+  /** The discipline codes among the visible blockers, for the register's trade filter. */
+  async disciplines(
+    tx: TenantTransaction,
+    projectId: string,
+    visibility: BlockerVisibility,
+  ): Promise<readonly string[]> {
+    const rows = await tx
+      .selectDistinct({ discipline: blockers.discipline })
+      .from(blockers)
+      .where(and(visible(projectId, visibility), isNotNull(blockers.discipline)))
+      .orderBy(asc(blockers.discipline));
+    return rows.flatMap((row) => row.discipline ?? []);
   }
 
   /**

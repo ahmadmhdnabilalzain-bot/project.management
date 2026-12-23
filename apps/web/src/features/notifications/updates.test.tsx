@@ -135,13 +135,24 @@ describe('the updates of My Work', () => {
   });
 
   it('says_what_a_record_without_a_screen_is_and_offers_no_dead_link', async () => {
-    await renderApp({ updates: fakeUpdates([blockerUpdate()]) });
+    const meeting = blockerUpdate();
+    const deepLink = `/projects/${TEST_PROJECT.projectId}/meetings/0190c7a1-0000-7000-8000-0000000000b1`;
+    await renderApp({
+      updates: fakeUpdates([{ ...meeting, record: { ...meeting.record, deepLink } }]),
+    });
 
     const row = await firstRow();
     expect(within(row).queryByRole('link')).not.toBeInTheDocument();
     expect(row).toHaveTextContent('A blocker is waiting for your company');
     expect(row).toHaveTextContent('MT1-BLK-0001');
     expect(row).toHaveTextContent('No power on level 6');
+  });
+
+  it('opens_a_blocker_from_its_notice', async () => {
+    await renderApp({ updates: fakeUpdates([blockerUpdate()]) });
+
+    const link = within(await firstRow()).getByRole('link');
+    expect(link).toHaveAttribute('href', blockerUpdate().record.deepLink);
   });
 
   it('shows_when_where_why_and_by_when_if_the_record_says', async () => {
