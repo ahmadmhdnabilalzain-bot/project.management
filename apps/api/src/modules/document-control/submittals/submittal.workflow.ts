@@ -216,6 +216,7 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
       .set({
         state: 'draft',
         submittedAt: null,
+        reviewDueOn: null,
         workflowInstanceId: null,
         workflowCycle: null,
         updatedAt: new Date(),

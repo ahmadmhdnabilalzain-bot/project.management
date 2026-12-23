@@ -39,6 +39,22 @@ export function waitingOf(
   };
 }
 
+/** The date in the UAE, where every review date of the product is counted. */
+const uaeDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' });
+
+/**
+ * Days until the review is due, negative once it is late. `undefined` when there is no review to
+ * be late: not sent yet, already answered, or sent before dates were kept.
+ */
+export function reviewDaysLeft(
+  submittal: Pick<SubmittalResponse, 'state' | 'reviewDueOn'>,
+  now: Date,
+): number | undefined {
+  const { state, reviewDueOn } = submittal;
+  if (reviewDueOn === null || (state !== 'in_review' && state !== 'submitted')) return undefined;
+  return Math.round((Date.parse(reviewDueOn) - Date.parse(uaeDate.format(now))) / DAY_MS);
+}
+
 /** Longest waiting first; what has no open step goes last. */
 export function oldestFirst<T extends Pick<SubmittalResponse, 'reviewSteps'>>(
   rows: readonly T[],

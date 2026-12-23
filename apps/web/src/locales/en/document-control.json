@@ -386,6 +386,14 @@
     "submitWaits": {
       "pending": "A file is still being prepared for review. Submit works once it is ready.",
       "refused": "A file cannot be prepared for review. Replace it before you submit."
+    },
+    "review": {
+      "late": "Late",
+      "noneLate": "No review is late",
+      "dueOn": "Review due {{date}}",
+      "today": "Due today",
+      "left_one": "{{count}} day left",
+      "left_other": "{{count}} days left"
     }
   }
 }

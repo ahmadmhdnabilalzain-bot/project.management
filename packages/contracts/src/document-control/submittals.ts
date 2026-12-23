@@ -128,6 +128,8 @@ export const listSubmittalsQuerySchema = z.strictObject({
   'filter[disciplineCode]': anyOf(editableFields.disciplineCode).optional(),
   /** `me`: a step of the caller's company is open. The register's "what waits for us". */
   'filter[waitingOn]': z.literal('me').optional(),
+  /** `late`: still in review after the day it was due. */
+  'filter[review]': z.literal('late').optional(),
 });
 export type ListSubmittalsQuery = z.infer<typeof listSubmittalsQuerySchema>;
 
@@ -192,6 +194,7 @@ export const submittalSchema = z.object({
   ownerOrganisationName: z.string(),
   /** Set only for the company that holds the submittal. */
   handlerUserId: z.uuid().nullable(),
+  reviewDueOn: z.iso.date().nullable(),
   reviewSteps: z.array(submittalReviewStepSchema),
   actions: z.array(z.enum(SUBMITTAL_ACTIONS)),
   rowVersion: z.number().int(),
@@ -208,6 +211,8 @@ export const submittalRevisionSchema = z.object({
   outcome: z.enum(SUBMITTAL_OUTCOMES).nullable(),
   outcomeCode: outcomeCodeSchema.nullable(),
   submittedAt: z.iso.datetime().nullable(),
+  /** The last day of the review, a date in the UAE. Fixed when the revision was sent. */
+  reviewDueOn: z.iso.date().nullable(),
 });
 export type SubmittalRevision = z.infer<typeof submittalRevisionSchema>;
 

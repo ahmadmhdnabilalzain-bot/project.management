@@ -17,6 +17,7 @@ import type {
   WorkflowSnapshot,
 } from '../../platform/workflow/index.js';
 import { seriesOf } from '../document-control.numbering.js';
+import { reviewDueOn } from './domain/review-due.js';
 import { REVIEW_CONSTRAINTS, REVIEW_STEPS, SUBMITTAL_TEMPLATE_KEY } from './domain/review-chain.js';
 import { missingFields } from './domain/submittal-requirements.js';
 import { checkCommand, stateAfterEngine } from './domain/submittal-state.js';
@@ -133,13 +134,18 @@ export class SubmittalSubmitService {
     await ensureReviewChain(tx, caller.tenantId);
     const facts = await this.chooseReviewers(tx, caller.tenantId, draft, makers);
     await this.number(tx, projectId, draft);
-    const snapshot = await this.startRound(tx, actor, draft, facts);
     const at = clock.now();
+    const due = reviewDueOn(draft.kind, at);
+    const snapshot = await this.startRound(tx, actor, draft, {
+      ...facts,
+      reviewDueOn: due,
+    });
     const updated = await tx
       .update(submittalRevisions)
       .set({
         state: stateAfterEngine(snapshot.state),
         submittedAt: at,
+        reviewDueOn: due,
         workflowInstanceId: snapshot.state.id,
         workflowCycle: snapshot.state.cycle,
         updatedBy: caller.userId,

@@ -19,7 +19,7 @@ export function scheduleTimers(
     return;
   }
   const opened = deps.now;
-  const due = deps.calendar.addBusinessTime(opened, sla.due);
+  const due = fixedDue(state, sla.dueFact) ?? deps.calendar.addBusinessTime(opened, sla.due);
   step.dueAt = due;
   const add = (kind: TimerState['kind'], level: number, fireAt: Date): void => {
     state.timers.push({
@@ -42,6 +42,14 @@ export function scheduleTimers(
   if (definition.allowDeemed && sla.deemedAfter !== undefined) {
     add('deemed', 0, deps.calendar.addBusinessTime(due, sla.deemedAfter));
   }
+}
+
+function fixedDue(state: MutableState, fact: string | undefined): Date | undefined {
+  const value = fact === undefined ? undefined : state.factsPublic[fact];
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
+  // The end of that day in the UAE, which keeps no daylight saving.
+  const at = Date.parse(`${value}T23:59:59+04:00`);
+  return Number.isNaN(at) ? undefined : new Date(at);
 }
 
 /** A step stopped being open: its pending timers must not fire. */

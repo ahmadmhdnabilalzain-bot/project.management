@@ -11,6 +11,7 @@ import {
   or,
   type SQL,
   sql,
+  lt,
 } from 'drizzle-orm';
 import {
   locationNodes,
@@ -73,6 +74,8 @@ export interface RegisterCriteria {
   readonly search?: string | undefined;
   /** A company with an open review step. */
   readonly waitingOn?: string | undefined;
+  /** Today in the UAE: only reviews that were due before it and are still open. */
+  readonly reviewLateOn?: string | undefined;
 }
 
 export interface RegisterFilter extends RegisterCriteria {
@@ -274,7 +277,7 @@ export class SubmittalRepository {
       )
       .orderBy(submittalRevisions.submittalId, desc(submittalRevisions.revisionNo))
       .as('latest');
-    const { kinds, states, disciplineCodes, search, waitingOn } = criteria;
+    const { kinds, states, disciplineCodes, search, waitingOn, reviewLateOn } = criteria;
     const pattern = search === undefined ? undefined : literally(search);
     // One revision asked for by its id keeps the state it reached.
     const state =
@@ -299,6 +302,7 @@ export class SubmittalRepository {
           rowVersion: latest.rowVersion,
           contributorIds: latest.contributorIds,
           updatedAt: latest.updatedAt,
+          reviewDueOn: latest.reviewDueOn,
         },
         locationPath: locationNodes.path,
         ownerOrgName: organisations.legalNameEn,
@@ -321,6 +325,12 @@ export class SubmittalRepository {
           states && inArray(state, [...states]),
           disciplineCodes && inArray(latest.disciplineCode, [...disciplineCodes]),
           waitingOn === undefined ? undefined : waitingFor(latest.id, waitingOn),
+          reviewLateOn === undefined
+            ? undefined
+            : and(
+                lt(latest.reviewDueOn, reviewLateOn),
+                inArray(latest.state, ['submitted', 'in_review']),
+              ),
           pattern === undefined
             ? undefined
             : or(
@@ -398,6 +408,7 @@ export class SubmittalRepository {
         revisionNo: submittalRevisions.revisionNo,
         state: submittalRevisions.state,
         submittedAt: submittalRevisions.submittedAt,
+        reviewDueOn: submittalRevisions.reviewDueOn,
       })
       .from(submittalRevisions)
       .where(

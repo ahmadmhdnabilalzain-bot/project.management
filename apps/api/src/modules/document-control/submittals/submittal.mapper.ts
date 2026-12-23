@@ -80,6 +80,7 @@ export function toSubmittalResponse(
     ownerOrganisationId: submittal.ownerOrgId,
     ownerOrganisationName: submittal.ownerOrgName,
     handlerUserId: submittal.ownerOrgId === viewer.caller.orgId ? submittal.handlerUserId : null,
+    reviewDueOn: submittal.reviewDueOn,
     reviewSteps: reviewOf(submittal, viewer).map(({ comment: _detailOnly, ...step }) => step),
     actions: actionsOf(submittal, viewer),
     rowVersion: submittal.rowVersion,
@@ -111,6 +112,7 @@ export function toSubmittalDetail(submittal: Submittal, viewer: SubmittalViewer)
       state: revision.state,
       ...outcomeOf(revision.state),
       submittedAt: revision.submittedAt?.toISOString() ?? null,
+      reviewDueOn: revision.reviewDueOn,
     })),
   };
 }
@@ -130,6 +132,7 @@ export function toRevisionDetail(
       submittal.revisions
         .find((revision) => revision.id === submittal.revisionId)
         ?.submittedAt?.toISOString() ?? null,
+    reviewDueOn: submittal.reviewDueOn,
     titleEn: submittal.titleEn,
     titleAr: submittal.titleAr,
     specSection: submittal.specSection,

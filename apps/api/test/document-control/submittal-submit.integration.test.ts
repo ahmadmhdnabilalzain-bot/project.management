@@ -63,6 +63,7 @@ describe('sending a submittal for review', () => {
       [revisionId],
     );
     expect(facts.rows[0]?.facts_public).toEqual({
+      reviewDueOn: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) as string,
       submittalId,
       contractorOrg: IDS.contractor,
       consultantOrg: IDS.consultant,

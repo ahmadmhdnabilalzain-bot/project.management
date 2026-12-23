@@ -1,4 +1,5 @@
 import { and, desc, eq, inArray, isNull, ne } from 'drizzle-orm';
+import type { CivilDate } from '../../../platform/calendar/civil-date.js';
 import type { ScopedDatabase } from '../../../platform/database/deferred-database.js';
 import {
   locationNodes,
@@ -11,6 +12,7 @@ import type { EventLogger } from '../../../platform/events/observability/ports.j
 import type { SeatPrincipal } from '../../auth-session/index.js';
 import type { DescribeRecords, RecordPresentation } from '../../platform/notifications/ports.js';
 import { seatReader } from '../../platform/notifications/seat-reader.js';
+import { endOfDubaiDay } from './domain/review-due.js';
 import { submittalAccess } from './submittal.access.js';
 import { stateSeen } from './submittal.repository.js';
 
@@ -42,6 +44,7 @@ async function readable(tx: TenantTransaction, projectId: string, ids: readonly 
       state: stateSeen(latest.state, latest.createdAt).mapWith(String),
       titleEn: latest.titleEn,
       titleAr: latest.titleAr,
+      reviewDueOn: latest.reviewDueOn,
       disciplineCode: latest.disciplineCode,
       locationPath: locationNodes.path,
       projectName: projects.name,
@@ -64,8 +67,11 @@ function presentation(row: Readable, projectId: string, locale: 'en' | 'ar'): Re
     projectName: row.projectName,
     title,
     status: row.state,
-    // No review due date yet: it arrives with its own slice.
-    dueDate: null,
+    // While it is in review, the end of the day the review is due.
+    dueDate:
+      row.state === 'in_review' && row.reviewDueOn !== null
+        ? endOfDubaiDay(row.reviewDueOn as CivilDate).toISOString()
+        : null,
     deepLink: `/projects/${projectId}/submittals/${row.id}`,
   };
 }
