@@ -31,6 +31,7 @@ import {
   tuesday,
   USERS,
 } from './support/meeting-fixture.js';
+import { grantLockWhenAuditing } from './support/lock-order.js';
 
 // Slice M06-2a: a chair runs a meeting series over HTTP, and an organisation that was not invited
 // cannot tell that it exists.
@@ -73,6 +74,20 @@ describe('a chair runs a weekly meeting', () => {
     expect(audit.rows.map((row) => row.action)).toEqual(
       expect.arrayContaining(['meeting.generated', 'meeting.held', 'attendance.recorded']),
     );
+  });
+
+  // The next meeting of the series is granted while the command runs: grant lock, then audit, the
+  // order of a removal, so the two cannot deadlock.
+  it('takes_the_grant_lock_before_the_audit_chain_when_it_ends_a_meeting', async () => {
+    const meeting = await createSeries('LCK');
+
+    const mode = await grantLockWhenAuditing(
+      postgres.adminPool,
+      { tenantId: TENANT_A, projectId: PROJECT_A1 },
+      () => run(meeting, 'cancel', { reason: 'Site closed for the day' }),
+    );
+
+    expect(mode).toBe('ShareLock');
   });
 
   it('keeps_the_number_of_a_cancelled_meeting_and_makes_the_next', async () => {

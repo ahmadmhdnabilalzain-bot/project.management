@@ -15,6 +15,7 @@ import {
   startRemovalOfStepHolder,
   submittalId,
 } from './support/removal-steps.js';
+import { grantLockWhenAuditing } from './support/lock-order.js';
 
 beforeAll(startRemovalOfStepHolder);
 
@@ -92,6 +93,25 @@ describe("a submittal in the leaving company's own internal check", () => {
         throw rollBack;
       }),
     ).rejects.toBe(rollBack);
+  });
+
+  it('takes the grant lock before its first audit entry, as every grant does', async () => {
+    const participantId = await participantOf(IDS.contractor);
+    const rollBack = new Error('roll back');
+
+    const mode = await grantLockWhenAuditing(
+      fixture.postgres.adminPool,
+      { tenantId: IDS.tenantA, projectId: IDS.projectA1 },
+      () =>
+        expect(
+          asHost(async (tx) => {
+            await removals.remove(tx, caller, participantId, request);
+            throw rollBack;
+          }),
+        ).rejects.toBe(rollBack),
+    );
+
+    expect(mode).toBe('ExclusiveLock');
   });
 
   // Last: it commits. The host suspended the contractor first, so the contractor itself can no
