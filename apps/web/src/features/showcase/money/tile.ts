@@ -21,8 +21,8 @@ export const tiles: readonly TileDef[] = [
         value: open.length,
         second: { value: late.length, label: { en: 'overdue', ar: 'متأخرة' } },
         line: {
-          en: `To certify, consultant: ${String(at('consultant'))} · to pay, you: ${String(at('client'))}`,
-          ar: `للتصديق لدى الاستشاري: ${String(at('consultant'))} · للدفع لديكم: ${String(at('client'))}`,
+          en: `To certify, consultant: ${String(at('consultant'))} · to pay, you: ${String(at('developer'))}`,
+          ar: `للتصديق لدى الاستشاري: ${String(at('consultant'))} · للدفع لديكم: ${String(at('developer'))}`,
         },
         tone: late.length > 0 ? 'danger' : 'neutral',
       };

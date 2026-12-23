@@ -627,7 +627,7 @@ class LetterTests(unittest.TestCase):
         self.assertTrue(has(found, "PROV-LETTERS", "line of the minutes"))
 
     def test_an_action_number_is_used_once(self) -> None:
-        found = run(lambda d: d["provisional_action_follow_up"][0].update(code="ACT-LH-101"))
+        found = run(lambda d: d["provisional_action_follow_up"][1].update(code="ACT-LH-103"))
         self.assertTrue(has(found, "PROV-LETTERS", "used once"))
 
     def test_a_send_passes_on_the_answer_of_an_answered_submittal(self) -> None:
@@ -1339,14 +1339,14 @@ class ApprovedSetTests(unittest.TestCase):
 
 
 class HandoverTests(unittest.TestCase):
-    def test_the_meter_reads_70_50_percent_with_28_blockers(self) -> None:
-        self.assertEqual(7050, DOC[HAND]["expected_meter"]["readiness_bp"])
-        self.assertEqual(28, DOC[HAND]["expected_meter"]["blocking_count"])
+    def test_the_meter_reads_43_83_percent_with_80_blockers(self) -> None:
+        self.assertEqual(4383, DOC[HAND]["expected_meter"]["readiness_bp"])
+        self.assertEqual(80, DOC[HAND]["expected_meter"]["blocking_count"])
         self.assertEqual(40, len(DOC[HAND]["items"]))
 
     def test_the_meter_is_recomputed_with_exact_fractions(self) -> None:
         meter = cds._meter(DOC[HAND], 290)
-        self.assertEqual({"readiness_bp": 7050, "blocking_count": 28, "waived_units": 1, "days_to_handover": 290}, meter)
+        self.assertEqual({"readiness_bp": 4383, "blocking_count": 80, "waived_units": 1, "days_to_handover": 290}, meter)
 
     def test_an_item_that_changes_state_moves_the_meter(self) -> None:
         found = run(lambda d: prov_item(d, HAND, "items", "clo-005").update(status="returned"))
@@ -1356,8 +1356,8 @@ class HandoverTests(unittest.TestCase):
         handover = copy.deepcopy(DOC[HAND])
         for item in handover["items"]:
             item["status"], item["note"] = "accepted", None
-        handover["meter_inputs"]["authority"].update(met=12)
-        handover["meter_inputs"]["quality"].update(hold_points_released=50, critical_snags_accepted=10)
+        handover["meter_inputs"]["authority"].update(met=20)
+        handover["meter_inputs"]["quality"].update(hold_points_released=80, critical_snags_accepted=10)
         meter = cds._meter(handover, 290)
         self.assertEqual((10000, 0), (meter["readiness_bp"], meter["blocking_count"]))
         handover["items"][0]["status"] = "in_review"
@@ -1366,13 +1366,13 @@ class HandoverTests(unittest.TestCase):
     def test_an_unverified_authority_list_adds_a_blocking_unit(self) -> None:
         handover = copy.deepcopy(DOC[HAND])
         handover["meter_inputs"]["authority"].update(coverage="partial")
-        self.assertEqual(29, cds._meter(handover, 290)["blocking_count"])
+        self.assertEqual(81, cds._meter(handover, 290)["blocking_count"])
 
     def test_a_scope_with_no_quality_units_renormalises(self) -> None:
         handover = copy.deepcopy(DOC[HAND])
         handover["meter_inputs"]["quality"].update(hold_points_total=0, hold_points_released=0, critical_snags_total=0, critical_snags_accepted=0)
-        # authority 9/12 and package 21/40, weights 3000 and 4000: floor(10000 * (2250 + 2100) / 7000) = 6214
-        self.assertEqual(6214, cds._meter(handover, 290)["readiness_bp"])
+        # authority 9/20 and package 15/40, weights 3000 and 4000, renormalised over 7000
+        self.assertEqual(4071, cds._meter(handover, 290)["readiness_bp"])
 
     def test_the_weights_sum_to_10000(self) -> None:
         found = run(lambda d: d[HAND]["settings"]["weights_bp"].update(package=3000))
@@ -1679,7 +1679,7 @@ class AgreementTests(unittest.TestCase):
 
     def test_no_two_records_share_a_number(self) -> None:
         for collection, first, second, field in (("submittals", "sub-001", "sub-002", "number"), ("inspections", "wir-201", "wir-202", "number"),
-                                                 ("actions", "act-103", "act-102", "code")):
+                                                 ("actions", "act-105", "act-106", "code")):
             with self.subTest(collection):
                 self.assert_broken(lambda d, c=collection, a=first, b=second, f=field: by_id(d, c, b).update({f: by_id(d, c, a)[f]}),
                                    "RECORD-CODE", "already the number")

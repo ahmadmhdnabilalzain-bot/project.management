@@ -107,6 +107,7 @@ export class ChallengeService {
       stepId: request.stepId,
       outcome: request.outcome,
       commentSha256: request.commentSha256,
+      resubmissionDueOn: request.resubmissionDueOn,
       forUpdate: false,
     });
     // One answer for a record that does not exist and one the caller may not see.

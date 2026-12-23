@@ -111,9 +111,12 @@ def unit_labels(v: Canvas, floor: str, size=2.0) -> None:
 
 
 def _external(v: Canvas, layer) -> None:
-    """The facade wall with a window to each living room and bedroom."""
+    """The facade wall with a window to each living room and bedroom, and to the two stairs."""
     for y0, y1 in ((-100, 100), (DEPTH - 100, DEPTH + 100)):
-        openings = sorted((x0 + a, x0 + b) for x0 in BAYS for a, b in ((700, 3100), (4500, 6300)))
+        openings = [(x0 + a, x0 + b) for x0 in BAYS for a, b in ((700, 3100), (4500, 6300))]
+        if y0 < 0:  # the stairs are on the south face
+            openings += [(15200, 16700), (22800, 24300)]
+        openings.sort()
         start = -100
         for a, b in openings:
             _solid_wall(v, start, y0, a, y1, layer)

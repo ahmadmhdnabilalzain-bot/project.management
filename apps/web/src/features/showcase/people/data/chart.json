@@ -24,8 +24,8 @@
   {
     "id": "pos-dev-pm",
     "companyId": "dev-cedar-plateau",
-    "title": "Client project manager",
-    "titleAr": "مدير المشروع لدى المالك",
+    "title": "Developer representative",
+    "titleAr": "ممثل المطوّر",
     "department": "Project management",
     "departmentAr": "إدارة المشروع",
     "name": "Nadia Voss",
@@ -156,8 +156,8 @@
   {
     "id": "pos-arc-design",
     "companyId": "lead-alder-finch",
-    "title": "Design manager",
-    "titleAr": "مدير التصميم",
+    "title": "Design manager and resident engineer",
+    "titleAr": "مدير التصميم والمهندس المقيم",
     "department": "Design",
     "departmentAr": "التصميم",
     "name": "Anouk Farouk",
@@ -354,8 +354,8 @@
   {
     "id": "pos-gc-qaqc",
     "companyId": "gc-ironbark",
-    "title": "QA/QC engineer",
-    "titleAr": "مهندس ضبط الجودة",
+    "title": "Document controller, QA/QC",
+    "titleAr": "مسؤول ضبط الوثائق والجودة",
     "department": "Quality",
     "departmentAr": "الجودة",
     "name": "Dina Karlsson",

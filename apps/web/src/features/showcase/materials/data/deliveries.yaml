@@ -55,42 +55,6 @@ deliveries:
     remark_ar: null
     storage_place: null
     unit_price_aed: 68
-  - id: 'mdl-006'
-    material: 'mat-004'
-    delivery_note_no: '999-DN-4406'
-    supplier_company: 'sup-coral-boards'
-    buyer_company: 'gc-ironbark'
-    due_day: -14
-    received_day: -14
-    unit: 'm2'
-    ordered_qty: 90
-    delivered_qty: 90
-    refused_qty: 0
-    inspection: 'accepted'
-    inspection_no: null
-    inspection_record: null
-    remark: null
-    remark_ar: null
-    storage_place: 'Basement B1 store'
-    unit_price_aed: 410
-  - id: 'mdl-007'
-    material: 'mat-004'
-    delivery_note_no: '999-DN-4407'
-    supplier_company: 'sup-coral-boards'
-    buyer_company: 'gc-ironbark'
-    due_day: -2
-    received_day: -2
-    unit: 'm2'
-    ordered_qty: 60
-    delivered_qty: 60
-    refused_qty: 0
-    inspection: 'pending'
-    inspection_no: null
-    inspection_record: null
-    remark: null
-    remark_ar: null
-    storage_place: 'Basement B1 store'
-    unit_price_aed: 410
   - id: 'mdl-020'
     material: 'mat-022'
     delivery_note_no: '999-DN-4420'
@@ -526,14 +490,6 @@ stock:
     minimum: 300
     used_per_week: 180
     storage_place: 'Container C4'
-  - id: 'stk-017'
-    material: 'mat-004'
-    holder_company: 'gc-ironbark'
-    unit: 'm2'
-    on_hand: 140
-    minimum: 80
-    used_per_week: 60
-    storage_place: 'Basement B1 store'
   - id: 'stk-018'
     material: 'mat-029'
     holder_company: 'gc-ironbark'

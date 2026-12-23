@@ -33,7 +33,7 @@ export function CompaniesPage() {
     <div className="flex flex-col gap-4">
       <ShowcaseHeader title={t('companies.title')} description={t('companies.about')} />
       <Figures
-        tiles={STATES.map((state) => ({
+        tiles={FILTERS.map((state) => ({
           label: t(`state.${state}`),
           value: number(rows.filter((row) => row.state === state).length),
         }))}

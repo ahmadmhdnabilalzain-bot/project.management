@@ -62,8 +62,35 @@ describe('the review stamp', () => {
     expect(text.replaceAll(/\s/g, '')).toContain(DATA.sourceSha256);
   });
 
-  it.each(REVIEW_CODES)('claims no signature, whatever the code (%s)', (outcome) => {
+  it.each(REVIEW_CODES)('claims no signature it was not given (%s)', (outcome) => {
     expect(textOf({ outcome })).toContain('Not an electronic signature');
+    expect(textOf({ outcome })).not.toContain('Signed electronically');
+  });
+
+  it.each(['en', 'ar'] as const)('says who signed, and when, once it was (%s)', (locale) => {
+    const signature = {
+      signerName: 'Sara Al Mansoori',
+      signerPosition: 'Resident Engineer',
+      signedOn: '2026-12-23',
+      signedAt: '14:06',
+      reference: '9f2c4a7b1d8e',
+    };
+    const text = textOf({ signature }, locale);
+
+    expect(text).toContain(locale === 'en' ? 'Signed electronically by' : 'وُقّع');
+    expect(text).toContain('14:06');
+    expect(text).toContain('9f2c4a7b1d8e');
+    expect(text).not.toContain(locale === 'en' ? 'Not an electronic' : 'ليس توقيعاً');
+  });
+
+  it('lists every code and marks the one decided', () => {
+    const { indexHtml } = compose({ outcome: 'rejected' });
+
+    for (const label of ['Approved', 'Approved with comments', 'Revise and resubmit']) {
+      expect(pageText(indexHtml)).toContain(label);
+    }
+    expect(indexHtml.match(/code chosen/g)).toHaveLength(1);
+    expect(indexHtml).toMatch(/code chosen"><p class="letter"><bdi dir="ltr">D</);
   });
 
   it.each(['approved', 'approved_with_comments'] as const)(

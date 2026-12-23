@@ -20,11 +20,25 @@ export const listWorkItemsQuerySchema = z.strictObject({
 });
 export type ListWorkItemsQuery = z.infer<typeof listWorkItemsQuerySchema>;
 
+/**
+ * What a work item asks of the person. A closed list, so that a screen has words for each: a new
+ * source of work, such as the actions of a meeting, adds its kinds here.
+ */
+export const WORK_KINDS = [
+  'contractorCheck',
+  'consultantReview',
+  /** A step of an approval chain that has no kind of its own. */
+  'step',
+  /** Their own company's record came back: revise it, or it was rejected. */
+  'resubmitReturned',
+  'resubmitRejected',
+] as const;
+export type WorkKind = (typeof WORK_KINDS)[number];
+
 export const workItemSchema = z.object({
   id: z.uuid(),
   projectId: z.uuid(),
-  /** The step of the approval that waits, as the chain names it. */
-  stepKey: z.string(),
+  kind: z.enum(WORK_KINDS),
   dueAt: z.iso.datetime({ precision: 6 }).nullable(),
   overdue: z.boolean(),
   /** When it reached the person. */

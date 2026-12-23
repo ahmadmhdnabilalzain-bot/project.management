@@ -26,6 +26,16 @@ test('the work comes first, opens by keyboard, and stands beside the updates', a
   await expect(page).toHaveURL(/\/document-control\/submittals\//);
 });
 
+test('a record sent back says what to do with it', async ({ page }) => {
+  await signIn(page, { work: [workItem(1, null, { kind: 'resubmitReturned' })] });
+  const work = page.getByRole('region', { name: 'Waiting for you' });
+
+  await expect(
+    work.getByRole('link', { name: 'Revise and resubmit: Lobby floor stone' }),
+  ).toBeVisible();
+  expect(await seriousViolations(page)).toEqual([]);
+});
+
 test('on a phone the updates come below the work, right to left in Arabic', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page, { work: WORK });

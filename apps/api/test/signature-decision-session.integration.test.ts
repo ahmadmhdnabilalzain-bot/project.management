@@ -43,6 +43,13 @@ type Person = keyof typeof PEOPLE;
 
 const BASE = `/api/v1/projects/${IDS.projectA1}`;
 const COMMENT = 'Add the slip resistance test report and resubmit.';
+/** A date this many days on, moved past a weekend. */
+const daysOn = (days: number): string => {
+  const at = new Date(Date.now() + days * 86_400_000);
+  return [0, 6].includes(at.getUTCDay()) ? daysOn(days + 1) : at.toISOString().slice(0, 10);
+};
+const DUE = daysOn(9);
+const LATER = daysOn(20);
 
 let fixture: GrantsFixture;
 let app: StartedAuthApp;
@@ -316,9 +323,24 @@ describe('a consultant signs a review through the real session', () => {
           intentCode: 'return_record',
           outcome: 'revise_and_resubmit',
           comment: COMMENT,
+          resubmissionDueOn: DUE,
         },
         version: rowVersion,
       });
+
+    const undated = await call('resident', 'POST', '/signatures/challenges', {
+      body: {
+        recordType: 'submittal',
+        recordId: id,
+        stepId: open.stepId,
+        intentCode: 'return_record',
+        outcome: 'revise_and_resubmit',
+        comment: COMMENT,
+      },
+      version: rowVersion,
+    });
+    // The level is asked before the record is read, so this is refused for the sign-in first.
+    expect(undated.statusCode, undated.body).toBe(401);
 
     const early = await ask();
     expect(early.statusCode, early.body).toBe(401);
@@ -332,6 +354,7 @@ describe('a consultant signs a review through the real session', () => {
     const issued = await ask();
     expect(issued.statusCode, issued.body).toBe(201);
     const challenge = issued.json<SignatureChallengeResponse>();
+    expect(challenge.resubmissionDueOn).toBe(DUE);
     expect(challenge).toMatchObject({
       comment: COMMENT,
       outcome: 'revise_and_resubmit',
@@ -348,11 +371,25 @@ describe('a consultant signs a review through the real session', () => {
         body: {
           outcome: 'revise_and_resubmit',
           comment: COMMENT,
+          resubmissionDueOn: DUE,
           signature,
         },
         version: open.rowVersion,
         key,
       });
+    // Another date than the one signed is not what the person confirmed.
+    const changed = await call('resident', 'POST', `/workflow/steps/${open.stepId}/decisions`, {
+      body: {
+        outcome: 'revise_and_resubmit',
+        comment: COMMENT,
+        resubmissionDueOn: LATER,
+        signature,
+      },
+      version: open.rowVersion,
+    });
+    expect(changed.statusCode, changed.body).toBe(409);
+    expect(changed.json()).toMatchObject({ code: 'STALE_VERSION' });
+
     const decided = await decide();
     expect(decided.statusCode, decided.body).toBe(200);
     const again = await decide();
@@ -391,6 +428,29 @@ describe('a consultant signs a review through the real session', () => {
       });
     });
     expect(verdict.verdict, JSON.stringify(verdict)).toBe('valid');
+
+    // The sheet and the stamp are made from the signature row, and say no more than it holds.
+    const { rows: asked } = await run(
+      `select j.template, s.content, e.evidence_sha256
+         from grt_document_render_jobs j
+         join grt_document_render_snapshots s on s.job_id = j.id
+         join grt_signature_event e on e.id = $1
+        where j.requested_by = e.signer_user_id`,
+      [signatureId],
+    );
+    const snapshots = asked as {
+      template: string;
+      evidence_sha256: string;
+      content: { data: { signature?: { signerName: string; reference: string } } };
+    }[];
+    expect(snapshots.map((row) => row.template)).toContain('review-sheet');
+    for (const { content, evidence_sha256: evidence } of snapshots) {
+      expect(content.data.signature).toMatchObject({
+        signerName: 'resident',
+        signerPosition: expect.any(String) as string,
+        reference: evidence.slice(0, 12),
+      });
+    }
 
     // What each company reads afterwards: who, in what role, for whom, when, and whether it holds.
     for (const who of ['resident', 'checker'] as const) {
@@ -451,13 +511,19 @@ async function signAndDecide(
       intentCode,
       outcome,
       comment: COMMENT,
+      ...(who === 'resident' ? { resubmissionDueOn: DUE } : {}),
     },
     version: (await read(who, id)).rowVersion,
   });
   expect(issued.statusCode, issued.body).toBe(201);
   const { challengeId } = issued.json<SignatureChallengeResponse>();
   const decided = await call(who, 'POST', `/workflow/steps/${open.stepId}/decisions`, {
-    body: { outcome, comment: COMMENT, signature: signatureBody(challengeId) },
+    body: {
+      outcome,
+      comment: COMMENT,
+      signature: signatureBody(challengeId),
+      ...(who === 'resident' ? { resubmissionDueOn: DUE } : {}),
+    },
     version: open.rowVersion,
   });
   expect(decided.statusCode, decided.body).toBe(200);
