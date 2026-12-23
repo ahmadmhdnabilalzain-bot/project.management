@@ -270,6 +270,42 @@ describe('an earlier revision', () => {
   });
 });
 
+describe('a revision read', () => {
+  it('is hidden from a reader whose role does not reach its discipline, grant or not', async () => {
+    const id = await sentBack();
+    const { revisionId } = await read('engineer', id);
+    const disciplines = (value: string) =>
+      run(
+        `update project_member_roles r set abac_conditions = $2 from project_members m
+          where r.project_member_id = m.id and m.user_id = $1`,
+        [userOf('resident'), `{"disciplines": ${value}, "locations": "all"}`],
+      );
+    await disciplines('["MEP"]');
+    try {
+      expect((await revisionOf('resident', id, revisionId)).statusCode).toBe(404);
+    } finally {
+      await disciplines('"all"');
+    }
+    expect((await revisionOf('resident', id, revisionId)).statusCode).toBe(200);
+  });
+
+  it('still shows the code of a revision sent back before the withdrawal', async () => {
+    const id = await sentBack();
+    const { revisionId } = await read('engineer', id);
+
+    const gone = await commanded('manager', id, 'withdraw');
+
+    expect(gone).toMatchObject({ state: 'withdrawn' });
+    for (const who of ['engineer', 'resident'] as const) {
+      const response = await revisionOf(who, id, revisionId);
+      expect(response.json<SubmittalRevisionDetail>()).toMatchObject({
+        state: 'returned',
+        outcomeCode: 'C',
+      });
+    }
+  });
+});
+
 describe('a returned submittal', () => {
   it('waits for its contractor until a new revision is sent', async () => {
     const id = await sentBack();

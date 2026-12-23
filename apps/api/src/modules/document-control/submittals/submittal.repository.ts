@@ -91,7 +91,7 @@ export const stateSeen = (state: AnyColumn | SQL, madeAt: AnyColumn | SQL) => sq
  * the last revision it sent is sent back: until a new one is sent or the record is withdrawn.
  */
 const waitingFor = (revisionId: AnyColumn | SQL, organisationId: string): SQL => sql`(
-  ${waitingOnCompany(revisionId as never, organisationId)}
+  ${waitingOnCompany(revisionId, organisationId)}
   or (${submittals.ownerOrgId} = ${organisationId} and exists (
     select 1 from (
       select r.state, r.created_at from submittal_revisions r
