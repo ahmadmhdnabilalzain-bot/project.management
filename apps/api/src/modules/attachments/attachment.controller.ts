@@ -11,7 +11,6 @@ import {
 } from '@nestjs/common';
 import { instantList, listScope } from '../../platform/http/cursor/instant-position.js';
 import { CursorSigner } from '../../platform/http/cursor/signed-cursor.js';
-import { PROBLEM_CODES } from '@pm/contracts';
 import type { ResourceContext } from '@pm/policy';
 import { RequirePermission } from '../../platform/authz/require-permission.decorator.js';
 import {
@@ -48,7 +47,8 @@ import {
   listAttachmentsRoute,
   projectIdParamSchema,
   type UploadSlotResponse,
-} from './attachment.contract.js';
+  PROBLEM_CODES,
+} from '@pm/contracts';
 import {
   AttachmentCompletionBusyError,
   AttachmentCompletionCapacityError,

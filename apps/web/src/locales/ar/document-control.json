@@ -119,5 +119,230 @@
     "tryAgain": "إعادة المحاولة",
     "more": "المزيد",
     "pageShort": "{{page}} من {{pages}}"
+  },
+  "steps": {
+    "label": "خطوات المراجعة",
+    "summary": "خطوات المراجعة: الآن عند {{name}}",
+    "done": "منجزة",
+    "current": "أنتم هنا",
+    "waiting": "بالانتظار",
+    "code": "الرمز",
+    "due": "الاستحقاق {{date}}",
+    "overdue": "متأخرة",
+    "closed": "مغلق",
+    "unassigned": "لا توجد شركة بعد"
+  },
+  "submittals": {
+    "title": "التقديمات",
+    "views": "عرض",
+    "waiting": "بانتظارنا",
+    "all": "الكل",
+    "new": "تقديم جديد",
+    "tableCaption": "سجل التقديمات",
+    "emptyTitle": "لا توجد تقديمات بعد",
+    "emptyBody": "تظهر المواد والمخططات التنفيذية هنا عندما تكون لدى شركتكم.",
+    "nothingWaitingTitle": "لا شيء بانتظار شركتكم",
+    "showAll": "عرض كل التقديمات",
+    "errorTitle": "تعذّر تحميل التقديمات",
+    "searchLabel": "ابحث بالمرجع أو العنوان",
+    "count_zero": "لا تقديمات",
+    "count_one": "تقديم واحد",
+    "count_two": "تقديمان",
+    "count_few": "{{count}} تقديمات",
+    "count_many": "{{count}} تقديمًا",
+    "count_other": "{{count}} تقديم",
+    "showing": "المعروض {{count}}",
+    "loadMore": "تحميل المزيد",
+    "noRef": "لم يُرقّم بعد",
+    "column": {
+      "ref": "المرجع",
+      "title": "العنوان",
+      "kind": "النوع",
+      "state": "الحالة",
+      "heldBy": "لدى",
+      "updated": "آخر تحديث",
+      "due": "الاستحقاق"
+    },
+    "kind": {
+      "mas": "مادة",
+      "shop_drawing": "مخطط تنفيذي"
+    },
+    "state": {
+      "draft": "مسودة",
+      "submitted": "مقدَّم",
+      "in_review": "قيد المراجعة",
+      "returned": "معاد",
+      "rejected": "مرفوض",
+      "approved": "معتمد",
+      "approved_with_comments": "معتمد مع ملاحظات",
+      "withdrawn": "مسحوب"
+    },
+    "commandFailed": "لم يتم ذلك",
+    "cancel": "إلغاء",
+    "save": "حفظ",
+    "details": "التفاصيل",
+    "revisions": "الإصدارات",
+    "revisionNo": "الإصدار {{number}}",
+    "sentOn": "أُرسل في {{date}}",
+    "noDiscipline": "غير محدد",
+    "countryHint": "حرفان لاتينيان، مثل AE",
+    "action": {
+      "submit": "تقديم",
+      "edit": "تعديل",
+      "recall": "استرجاع",
+      "withdraw": "سحب",
+      "startRevision": "بدء إصدار جديد"
+    },
+    "confirm": {
+      "submit": "يُرسل إلى المراجع الأول. لا يمكنكم تعديله أثناء المراجعة.",
+      "recall": "يعود إليكم لتعديله. ولا يتم ذلك إلا قبل أن يصدر أي قرار.",
+      "withdraw": "يُغلق دون نتيجة. لا يمكن التراجع عن ذلك.",
+      "startRevision": "تُنشأ مسودة إصدار جديد من هذا الإصدار. لا تُنسخ الملفات: ارفعوها من جديد."
+    },
+    "decision": {
+      "title": "قراركم",
+      "record": "تسجيل القرار",
+      "confirm": "أنتم تسجلون «{{decision}}». لا يمكن التراجع عن ذلك.",
+      "reason": "السبب",
+      "reasonOptional": "ملاحظة (اختيارية)",
+      "problem": {
+        "needed": "اكتبوا سبب هذا القرار.",
+        "invalid": "لا يمكن حفظ هذا النص. أزيلوا المحارف المخفية أو محارف التحكم."
+      },
+      "closed": "لم تعد هذه الخطوة مفتوحة لقراركم. راجعوا مسار المراجعة أعلاه. احتُفظ بما كتبتموه هنا لنسخه.",
+      "discard": "حذف النص",
+      "yours": "ما كتبتموه",
+      "recorded": "سُجّل القرار: {{decision}}"
+    },
+    "outcome": {
+      "approved": "معتمد",
+      "approved_with_comments": "معتمد مع ملاحظات",
+      "revise_and_resubmit": "يُعدّل ويُعاد تقديمه",
+      "rejected": "مرفوض"
+    },
+    "field": {
+      "kind": "النوع",
+      "titleEn": "العنوان بالإنجليزية",
+      "titleAr": "العنوان بالعربية",
+      "disciplineCode": "التخصص",
+      "specSection": "قسم المواصفات",
+      "countryOfOrigin": "بلد المنشأ",
+      "drawingRef": "مرجع المخطط",
+      "files": "الملفات",
+      "wbsNodeId": "حزمة العمل",
+      "title": "العنوان"
+    },
+    "formError": {
+      "titleNeeded": "أدخلوا عنوانًا بالإنجليزية أو العربية.",
+      "invalid": "هذه القيمة غير مقبولة."
+    },
+    "files": {
+      "role": "نوع الملف",
+      "chooseRole": "اختاروا نوع الملف",
+      "roleNeeded": "اختاروا نوع الملف.",
+      "fileNeeded": "اختاروا ملفًا.",
+      "upload": "رفع",
+      "progress": "تقدّم الرفع",
+      "sending": "جارٍ الإرسال: {{percent}}٪",
+      "confirming": "أُرسل الملف. جارٍ التأكيد…",
+      "failed": "لم يُضَف الملف",
+      "failedBody": "اختياركم محفوظ. حاولوا مرة أخرى.",
+      "none": "لا توجد ملفات بعد.",
+      "others": "ملفات مرفوعة ليست ضمن هذا التقديم",
+      "othersHint": "من يستطيع فتح هذه المراجعة يستطيع فتحها أيضًا.",
+      "addAs": "إضافة بصفته…",
+      "open": "فتح",
+      "save": "حفظ",
+      "remove": "إزالة",
+      "unavailable": "هذا الملف غير متاح.",
+      "notOpen": "الملفات غير متاحة لدوركم.",
+      "loadFailed": "تعذّر تحميل الملفات",
+      "viewerLabel": "الملف {{name}}",
+      "roles": {
+        "primary": "الرسم",
+        "datasheet": "ورقة البيانات الفنية",
+        "compliance_statement": "بيان المطابقة",
+        "test_report": "تقرير الاختبار",
+        "sample_photo": "صورة العينة",
+        "supporting": "مستند داعم"
+      },
+      "status": {
+        "pending_upload": "لم يكتمل الرفع",
+        "quarantined": "قيد الفحص",
+        "clean": "اجتاز فحص السلامة",
+        "infected": "مرفوض: لم يجتز فحص الأمان",
+        "scan_failed": "تعذّر الفحص حتى الآن",
+        "rejected": "مرفوض",
+        "deleted": "محذوف"
+      },
+      "chooseFile": "اختيار ملف",
+      "noFileChosen": "لم يُختر ملف"
+    },
+    "comments": "ملاحظات المراجعة",
+    "since": "منذ {{date}}",
+    "waitingSince": "بانتظاركم منذ {{date}}",
+    "dueOn": "مستحق في {{date}}",
+    "summary": {
+      "waiting": "بانتظارنا",
+      "late": "متأخر",
+      "oldest": "أطول انتظار"
+    },
+    "turn": {
+      "ours": "دوركم: لدى شركتكم منذ {{date}}",
+      "theirs": "لدى {{name}} منذ {{date}}"
+    },
+    "workPackage": {
+      "none": "دون حزمة عمل",
+      "whole": "الحزمة بكاملها",
+      "partOf": "جزء من {{name}}",
+      "current": "الحزمة المختارة سابقًا",
+      "loadFailed": "تعذّر تحميل حزم العمل",
+      "refused": "لا يتيح دوركم عرض حزم العمل. يمكن لمدير المشروع أو مهندس الموقع في شركتكم اختيارها في هذه المسودة."
+    },
+    "missing": {
+      "file": "ملف: {{role}}",
+      "unnamed": "ملف لم يُحدَّد نوعه بعد",
+      "unnamedFile": "{{name}}: لم يُحدَّد نوعه بعد"
+    },
+    "conflict": {
+      "title": "عدّل شخص آخر هذا السجل أثناء تعديلكم",
+      "intro": "لم يُحفظ شيء من تعديلاتكم. راجعوا النسخة الأحدث ثم احفظوا من جديد.",
+      "closed": "لم يعد هذا مسودة يمكنكم تعديلها. ما كتبتموه ما زال في النموذج لنسخه.",
+      "keepTheirs": "الإبقاء على تعديلهم: {{value}}",
+      "useMine": "استخدام تعديلي: {{value}}",
+      "continue": "المتابعة بالنسخة الأحدث",
+      "discard": "تجاهل تعديلاتي",
+      "empty": "(فارغ)",
+      "otherPackage": "حزمة عمل أخرى"
+    },
+    "stage": {
+      "none": "لا يوجد ملف بعد.",
+      "notReady": "لا يوجد ملف جاهز للعرض. يظهر الملف هنا بعد اجتيازه الفحص.",
+      "show": "عرض {{name}}"
+    },
+    "days_zero": "{{count}} يوم",
+    "days_one": "يوم واحد",
+    "days_two": "يومان",
+    "days_few": "{{count}} أيام",
+    "days_many": "{{count}} يومًا",
+    "days_other": "{{count}} يوم",
+    "daysUnit_zero": "يوم انتظار",
+    "daysUnit_one": "يوم انتظار",
+    "daysUnit_two": "يوما انتظار",
+    "daysUnit_few": "أيام انتظار",
+    "daysUnit_many": "يوم انتظار",
+    "daysUnit_other": "يوم انتظار",
+    "lateBy_zero": "متأخر {{count}} يوم",
+    "lateBy_one": "متأخر يومًا واحدًا",
+    "lateBy_two": "متأخر يومين",
+    "lateBy_few": "متأخر {{count}} أيام",
+    "lateBy_many": "متأخر {{count}} يومًا",
+    "lateBy_other": "متأخر {{count}} يوم",
+    "submittedBy": "مقدَّم من",
+    "preparedBy": "أعدّته",
+    "refused": "رُفض الطلب، فلم يتغيّر شيء.",
+    "overtaken": "تغيّر السجل منذ فتحتم هذه النافذة. أغلقوها وراجعوا السجل من جديد.",
+    "unconfirmed": "تعذّر التأكد من إتمام العملية",
+    "unconfirmedBody": "لم يصلنا الرد، فقد تكون العملية تمت وقد لا تكون. راجعوا السجل قبل إعادة المحاولة."
   }
 }

@@ -1,0 +1,118 @@
+import {
+  DOCUMENT_CONTROL_PROBLEM_CODES,
+  PROBLEM_CODES,
+  SUBMITTAL_FILE_ROLES,
+  type AttachmentResponse,
+  type SubmittalFileRole,
+} from '@pm/contracts';
+import { useTranslation } from 'react-i18next';
+import { copyFailureTextKey } from '../../api/copy-failure-text';
+import { ApiError } from '../../api/errors';
+import { isTransient } from '../../api/query-client';
+import { ErrorState } from '../../components/ui';
+
+/** The fields the server may name, with the label each has on the form. */
+const FIELDS = [
+  'title',
+  'titleEn',
+  'titleAr',
+  'disciplineCode',
+  'wbsNodeId',
+  'specSection',
+  'countryOfOrigin',
+  'drawingRef',
+] as const;
+type Field = (typeof FIELDS)[number];
+const isField = (path: string): path is Field => (FIELDS as readonly string[]).includes(path);
+const isRole = (name: string): name is SubmittalFileRole =>
+  (SUBMITTAL_FILE_ROLES as readonly string[]).includes(name);
+
+interface Named {
+  readonly key: string;
+  readonly label: string;
+}
+
+/**
+ * The fields and files a refused submit names, in the reader's words; a path this build does not
+ * know is left out. The server's own messages are English and are not shown, but for a file whose
+ * copy was refused the message is a code, which has words of its own.
+ */
+function useNamed(error: unknown, files: readonly AttachmentResponse[]): readonly Named[] {
+  const { t } = useTranslation(['document-control', 'errors']);
+  if (!(error instanceof ApiError)) return [];
+  const isRefusedCopy = error.code === DOCUMENT_CONTROL_PROBLEM_CODES.submittalCopyRefused;
+  const isCopy =
+    isRefusedCopy || error.code === DOCUMENT_CONTROL_PROBLEM_CODES.submittalCopyNotReady;
+  if (!isCopy && error.code !== PROBLEM_CODES.validationFailed) return [];
+
+  const label = (path: string, message: string): string | undefined => {
+    if (isField(path)) return t(`submittals.field.${path}`);
+    if (!path.startsWith('files.')) return undefined;
+    const rest = path.slice('files.'.length);
+    if (isRole(rest)) {
+      return t('submittals.missing.file', { role: t(`submittals.files.roles.${rest}`) });
+    }
+    // Otherwise the path names a file by its id.
+    const name = files.find((file) => file.id === rest)?.filename;
+    if (!isCopy) {
+      return name === undefined
+        ? t('submittals.missing.unnamed')
+        : t('submittals.missing.unnamedFile', { name });
+    }
+    const shown = name ?? t('submittals.files.unavailable');
+    return isRefusedCopy ? `${shown}: ${t(copyFailureTextKey(message), { ns: 'errors' })}` : shown;
+  };
+  return (error.problem?.errors ?? []).flatMap(({ path, message }) => {
+    const words = label(path, message);
+    return words === undefined ? [] : [{ key: path, label: words }];
+  });
+}
+
+/**
+ * Whether the server said no. Anything else (no answer, a failure on its side, an answer that
+ * cannot be read, the first request still running) leaves open whether the change was made.
+ */
+function isRefused(error: unknown): boolean {
+  if (!(error instanceof ApiError) || isTransient(error)) return false;
+  if (error.code === PROBLEM_CODES.idempotencyInProgress) return false;
+  return error.status !== undefined && error.status >= 400;
+}
+
+/** The record moved on: what was asked no longer fits it, so asking again cannot succeed. */
+export const isOvertaken = (error: unknown): boolean =>
+  isRefused(error) && error instanceof ApiError && (error.status === 409 || error.status === 412);
+
+/**
+ * Why a change was refused, in the reader's words. An incomplete draft also lists what is missing;
+ * the server's own field messages are English and are not shown.
+ */
+export function CommandError({
+  error,
+  files = [],
+}: {
+  readonly error: unknown;
+  /** The files of the revision, so that one the server names by id is shown by its name. */
+  readonly files?: readonly AttachmentResponse[];
+}) {
+  const { t } = useTranslation('document-control');
+  const named = useNamed(error, files);
+  const words = !isRefused(error)
+    ? { title: t('submittals.unconfirmed'), body: t('submittals.unconfirmedBody') }
+    : {
+        title: t('submittals.commandFailed'),
+        body: t(isOvertaken(error) ? 'submittals.overtaken' : 'submittals.refused'),
+      };
+  return (
+    <ErrorState title={words.title} description={words.body} error={error} headingLevel={3}>
+      {named.length > 0 && (
+        <ul className="list-disc ps-5 text-sm">
+          {named.map(({ key, label }) => (
+            <li key={key}>
+              <bdi>{label}</bdi>
+            </li>
+          ))}
+        </ul>
+      )}
+    </ErrorState>
+  );
+}
