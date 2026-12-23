@@ -12,6 +12,13 @@ export const referenceInvalid = (): DomainError =>
     'Choose one or more other companies that take part in this project.',
   );
 
+export const recipientNotActive = (): DomainError =>
+  new DomainError(
+    PROBLEM_CODES.referenceInvalid,
+    422,
+    'Choose one or more other companies that are active on this project.',
+  );
+
 export const revisionInUse = (): DomainError =>
   new DomainError(
     PROBLEM_CODES.revisionInUse,

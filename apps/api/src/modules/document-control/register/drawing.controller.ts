@@ -49,6 +49,9 @@ import {
   createRevisionRoute,
   emptyRequestSchema,
   idParamSchema,
+  issueRequestSchema,
+  type IssueRequest,
+  issueRevisionRoute,
   projectIdParamSchema,
   publishRevisionRoute,
   shareRequestSchema,
@@ -279,6 +282,30 @@ export class DrawingController {
       [projectId, drawingId, revisionId],
       { ifMatch, key },
       body,
+    );
+  }
+
+  @Route(issueRevisionRoute)
+  @RequirePermission('drawing:publish', drawingResource)
+  @HttpCode(200)
+  async issue(
+    @Req() request: PrincipalRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', projectPipe) projectId: string,
+    @Param('drawingId', idPipe) drawingId: string,
+    @Param('revisionId', idPipe) revisionId: string,
+    @Headers(IDEMPOTENCY_KEY_HEADER) key: string | undefined,
+    @Body(new ZodValidationPipe(issueRequestSchema)) body: IssueRequest,
+  ) {
+    const caller = callerOf(request, projectId);
+    return this.once(
+      { route: issueRevisionRoute, status: 200 },
+      caller,
+      reply,
+      key,
+      { projectId, drawingId, revisionId },
+      body,
+      (tx) => this.service.issue(caller, drawingId, revisionId, body.recipientOrgIds, tx),
     );
   }
 
