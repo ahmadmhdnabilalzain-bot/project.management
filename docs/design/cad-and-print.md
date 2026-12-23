@@ -77,6 +77,28 @@ drawing that silently lacks a wall is worse than no conversion. No paid licence 
 
 The port is the same for both: input file, output PDF, and a list of what could not be drawn.
 
+**Measured, 23 December, LibreDWG 0.15** (the GNU release, signature verified, built from source)
+over the 142 DWG files of its own tests, then our converter:
+
+| Result | Files |
+| --- | --- |
+| A PDF, and every object of the DWG found in the DXF | 123 |
+| A PDF, with objects lost between DWG and DXF | 10 |
+| No PDF | 9 (a helix or an old block only, and one file of a newer object) |
+| Crash or timeout | 0 |
+
+- Lost without a word from LibreDWG: helixes, custom objects (25 in one file of a Chinese
+  architecture add-on), and single lines in files older than AutoCAD 12. So the product must compare
+  what the DWG lists with what the DXF holds, and name the difference.
+- These are small sample files, not building drawings, and nothing independent says how they should
+  look. **It does not answer whether it holds up.** Real drawings do:
+  `apps/api/cad-converter/tools/check_dwg.py` runs a folder of them and says what each lost.
+- **Read at the source:** GPL version 3 or later. The release notes of 0.15 list many memory faults
+  fixed in that release, so it is run confined, as the DXF converter is, and kept current.
+- **With a client:** an image that holds it holds a GPL program. We must give the source of exactly
+  that version, with how it is built, or a written offer of it. A lawyer confirms this before the
+  first client gets it.
+
 ### 3.3 RVT
 
 No free or open program reads Revit files. The two routes are Autodesk's cloud and the Alliance's
@@ -153,7 +175,7 @@ printing.
 
 | Point | Who |
 | --- | --- |
-| LibreDWG on real files (§3.2); a paid licence would be the owner's yes | Leader |
+| LibreDWG on real files (§3.2) with `check_dwg.py`, then the build; a paid licence would be the owner's yes | Leader |
 | 20 real client drawings to test DWG and DXF fidelity | Owner |
 | Ask the Alliance whether our web product needs Sustaining | Leader or owner |
 | Controlled print of a superseded revision needs its file, which the register does not open today | Built with the print: the print is the marked copy that R-19 asks for |

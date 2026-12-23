@@ -28,3 +28,15 @@ pnpm --filter @pm/api exec vitest run dxf-converter  # uses .venv, or PM_CAD_PYT
 - AutoCAD's SHX fonts are not shipped: the text is drawn in our font, and the font is named.
 - External drawings, pictures and underlays are not in a DXF: each is named, none is drawn.
 - Plot style tables (`.ctb`, `.stb`) are not in the file: named, colours come from the layers.
+
+## Before DWG: the check on real drawings
+
+DWG is not part of the product. `tools/check_dwg.py` answers whether the free LibreDWG is good enough
+to build on (`docs/design/cad-and-print.md` §3.2). Build LibreDWG's `dwg2dxf` and `dwgread` from the
+[GNU release](https://ftp.gnu.org/gnu/libredwg/), check its signature, then:
+
+```sh
+.venv/bin/python tools/check_dwg.py path/to/libredwg/programs path/to/drawings path/to/output
+```
+
+Open each PDF in `output` beside its drawing. A client's drawings never go into this repository.
