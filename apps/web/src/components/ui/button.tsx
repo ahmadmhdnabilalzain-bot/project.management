@@ -22,7 +22,7 @@ const variants: Record<ButtonVariant, string> = {
   ghost: 'border-transparent text-text hover:bg-accent-soft active:bg-accent-tint',
   // A small action inside a list: no box, the underline says that it can be pressed.
   quiet:
-    'border-transparent text-accent-text underline decoration-1 underline-offset-4 hover:bg-accent-soft active:bg-accent-tint',
+    'border-transparent text-text underline decoration-1 underline-offset-4 hover:bg-accent-soft active:bg-accent-tint',
 };
 
 const sizes: Record<ButtonSize, string> = {
