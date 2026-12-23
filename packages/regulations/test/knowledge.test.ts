@@ -114,6 +114,10 @@ describe('the knowledge base', () => {
     }
   });
 
+  it('holds_the_numbers_of_an_entry_with_their_units', () => {
+    expect(entry('DXB-DBC-018').quantities).toContainEqual({ value: 3, unit: 'm', bound: 'max' });
+  });
+
   it('names_the_authorities_and_the_topic_of_an_entry', () => {
     expect(entry('AUH-VIL-001').authorities).toContain('DMT');
     expect(entry('SHJ-SEWA-003').authorities).toContain('SEWA');

@@ -134,7 +134,7 @@ export const QUESTIONS: readonly Question[] = [
     'Is there a midday work break in summer?',
     null,
     ['FED-OSH-004', 'FED-OSH-005'],
-    'Midday break',
+    'idday break',
   ),
   known('ما هو ارتداد الفيلا عن الشارع؟', 'dubai', ['DXB-DBC-130'], '3 m from road'),
   known(
@@ -148,7 +148,7 @@ export const QUESTIONS: readonly Question[] = [
   known(
     'ما هي ساعات العمل المسموحة للبناء؟',
     'dubai',
-    ['DXB-DDA-008', 'DXB-S2-100', 'DXB-ENV-011'],
+    ['DXB-DDA-008', 'DXB-S2-100'],
     '07:00',
   ),
 

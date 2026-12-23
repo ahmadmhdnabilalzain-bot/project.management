@@ -1,10 +1,13 @@
 import { createHash } from 'node:crypto';
 import { REFERENCE_FILES } from './files.js';
 import { type Block, link, type ParsedEntry, parseReference } from './parse.js';
+import { type Quantity, quantitiesIn } from './quantities.js';
 
 export interface KnowledgeEntry extends ParsedEntry {
   /** SHA-256 of the statement, so that what was shown can be checked later. */
   readonly hash: string;
+  /** The numbers of the statement, with their unit and bound where the text gives them. */
+  readonly quantities: readonly Quantity[];
 }
 
 export interface Knowledge {
@@ -22,7 +25,11 @@ export function buildKnowledge(read: (name: string) => string): Knowledge {
       parseReference(name, jurisdiction, read(name)),
     ),
   );
-  const entries = parsed.entries.map((entry) => ({ ...entry, hash: sha256(entry.statement) }));
+  const entries = parsed.entries.map((entry) => ({
+    ...entry,
+    hash: sha256(entry.statement),
+    quantities: quantitiesIn(entry.statement),
+  }));
   return {
     version: `sha256:${sha256(JSON.stringify([entries, parsed.notes]))}`,
     entries,
