@@ -27,6 +27,17 @@ export function RequirePermission(
   return SetMetadata(REQUIRE_PERMISSION_KEY, requirement);
 }
 
+export const ALSO_REQUIRE_KEY = 'authz:also-require-permission';
+
+/**
+ * For a route that needs two permissions: `permission` is asked on the resource `RequirePermission`
+ * resolved, after its own, by the same guard. So both are decided, logged and checked against the
+ * stage before anything of the route runs, a replay of a stored answer included.
+ */
+export function AlsoRequirePermission(permission: Permission): MethodDecorator {
+  return SetMetadata(ALSO_REQUIRE_KEY, permission);
+}
+
 export const TAKES_A_COPY_KEY = 'authz:takes-a-copy';
 
 /**

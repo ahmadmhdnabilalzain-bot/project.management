@@ -19,7 +19,11 @@ import { PolicyGuard } from './policy.guard.js';
 import { PROJECT_STAGE_READER, type ProjectStageReader } from './project-stage-reader.js';
 import { PRINCIPAL_SOURCE, type PrincipalSource } from './principal-source.js';
 import { Public } from './public.decorator.js';
-import { RequirePermission, TakesACopy } from './require-permission.decorator.js';
+import {
+  AlsoRequirePermission,
+  RequirePermission,
+  TakesACopy,
+} from './require-permission.decorator.js';
 import { RequireStepUp, STEP_UP_CHECK, type StepUpCheck, StepUpRequiredError } from './step-up.js';
 import { getRequestActor, type PrincipalRequest } from './request-principal.js';
 
@@ -56,6 +60,27 @@ class RfiController {
   @Get(':id/create')
   @RequirePermission('rfi:create', resolveRfi)
   create(): { ok: true } {
+    return { ok: true };
+  }
+
+  @Get(':id/view-and-create')
+  @RequirePermission('rfi:view', resolveRfi)
+  @AlsoRequirePermission('rfi:create')
+  viewAndCreate(): { ok: true } {
+    return { ok: true };
+  }
+
+  @Get(':id/view-twice')
+  @RequirePermission('rfi:view', resolveRfi)
+  @AlsoRequirePermission('rfi:view')
+  viewTwice(): { ok: true } {
+    return { ok: true };
+  }
+
+  @Get(':id/also-alone')
+  @AuthorisedInService()
+  @AlsoRequirePermission('rfi:view')
+  alsoAlone(): { ok: true } {
     return { ok: true };
   }
 
@@ -224,6 +249,30 @@ describe('PolicyGuard over HTTP', () => {
     const response = await server.inject({ method: 'GET', url: '/rfis/rfi-1' });
     expect(response.statusCode).toBe(HTTP.ok);
     expect(response.json()).toEqual({ ok: true });
+  });
+
+  it('asks a route with two permissions for both, and refuses when either is missing', async () => {
+    const server = await start(auditor);
+    const both = await server.inject({ method: 'GET', url: '/rfis/rfi-1/view-twice' });
+    const oneShort = await server.inject({ method: 'GET', url: '/rfis/rfi-1/view-and-create' });
+    const hidden = await server.inject({
+      method: 'GET',
+      url: '/rfis/rfi-other-project/view-and-create',
+    });
+
+    expect(both.statusCode).toBe(HTTP.ok);
+    expect(oneShort.statusCode).toBe(HTTP.forbidden);
+    expect(hidden.statusCode).toBe(HTTP.notFound);
+    expect(logs.info).toHaveBeenCalledWith(
+      expect.objectContaining({ permission: 'rfi:create', effect: 'deny' }),
+      'Authorization decision',
+    );
+  });
+
+  it('refuses a second permission on a route without a first', async () => {
+    const server = await start(auditor);
+    const response = await server.inject({ method: 'GET', url: '/rfis/rfi-1/also-alone' });
+    expect(response.statusCode).toBe(HTTP.forbidden);
   });
 
   it('hands the service layer an ActorContext only after an allow', async () => {

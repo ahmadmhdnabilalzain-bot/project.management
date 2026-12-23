@@ -37,9 +37,33 @@ export interface DepartureTakeBack {
   takeBack(transaction: TenantTransaction, command: TakeBack): Promise<void>;
 }
 
+/** Something of the leaving company that a removal leaves in place: how many, for the host. */
+export type LeftBehindCount = (
+  transaction: TenantTransaction,
+  projectId: string,
+  orgId: string,
+) => Promise<number>;
+
+export type LeftBehindKind = 'openBlockers';
+
 @Injectable()
 export class DepartureTakeBacks {
+  private readonly counts = new Map<LeftBehindKind, LeftBehindCount>();
   private readonly handlers = new Map<string, DepartureTakeBack>();
+
+  countAs(kind: LeftBehindKind, count: LeftBehindCount): void {
+    this.counts.set(kind, count);
+  }
+
+  /** Asked in the host's own scope. Zero when no module counts that kind. */
+  async leftBehind(
+    kind: LeftBehindKind,
+    tx: TenantTransaction,
+    projectId: string,
+    orgId: string,
+  ): Promise<number> {
+    return (await this.counts.get(kind)?.(tx, projectId, orgId)) ?? 0;
+  }
 
   register(handler: DepartureTakeBack): void {
     this.handlers.set(handler.recordType, handler);

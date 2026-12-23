@@ -39,6 +39,7 @@ import {
 import { OWN_DATA_KEY } from './require-own-data.decorator.js';
 import { REFERENCE_KEY } from './require-reference.decorator.js';
 import {
+  ALSO_REQUIRE_KEY,
   type PermissionRequirement,
   REQUIRE_PERMISSION_KEY,
   TAKES_A_COPY_KEY,
@@ -151,11 +152,13 @@ export class PolicyGuard implements CanActivate {
       request.actor = toActor(principal);
       return true;
     }
+    const also = this.reflector.get<Permission | undefined>(ALSO_REQUIRE_KEY, context.getHandler());
     const declared = [requirement, ownData, reference].filter((value) => value !== undefined);
     if (
       declared.length !== 1 ||
       (reference !== undefined && !SAFE_METHODS.has(request.method)) ||
-      (company && requirement === undefined)
+      (company && requirement === undefined) ||
+      (also !== undefined && requirement === undefined)
     ) {
       throw this.misconfigured(context);
     }
@@ -166,7 +169,10 @@ export class PolicyGuard implements CanActivate {
       return this.allowByMembership(context, request, principal, reference, decideReference);
     }
     if (requirement === undefined) throw forbidden();
-    this.assertModuleOn(principal, requirement.permission);
+    const wanted = [requirement.permission, ...(also === undefined ? [] : [also])];
+    wanted.forEach((permission) => {
+      this.assertModuleOn(principal, permission);
+    });
     const resource = await requirement.resolve(request);
     if (resource === undefined) {
       this.logger.info(
@@ -180,50 +186,51 @@ export class PolicyGuard implements CanActivate {
       );
       throw notFound();
     }
-    const decision = company
-      ? this.decideForCompany(request, requirement.permission, resource, mayShed)
-      : decide({ principal, permission: requirement.permission, resource, options: this.options });
-    this.logger[decision.effect === 'allow' ? 'debug' : 'info'](
-      {
-        principalId: principal.userId,
-        permission: requirement.permission,
-        resourceType: requirement.permission.split(':')[0],
-        resourceId: resource.id,
-        effect: decision.effect,
-        visibility: decision.visibility,
-        reason: decision.reason,
-      },
-      'Authorization decision',
-    );
-    if (decision.effect === 'allow') {
+    for (const permission of wanted) {
+      const decision = company
+        ? this.decideForCompany(request, permission, resource, mayShed)
+        : decide({ principal, permission, resource, options: this.options });
+      this.logger[decision.effect === 'allow' ? 'debug' : 'info'](
+        {
+          principalId: principal.userId,
+          permission,
+          resourceType: permission.split(':')[0],
+          resourceId: resource.id,
+          effect: decision.effect,
+          visibility: decision.visibility,
+          reason: decision.reason,
+        },
+        'Authorization decision',
+      );
+      if (decision.effect !== 'allow') {
+        // Whoever passed the first permission is shown the record: the second is refused openly.
+        if (permission !== requirement.permission) throw forbidden();
+        // A suspended caller's refused write is a 403 on every route, this one included.
+        if (mayShed && principal.suspended === true) throw forbidden();
+        const visibility =
+          visibleTo === undefined
+            ? decision.visibility
+            : await this.visibilityByList(request, principal, visibleTo);
+        throw visibility === 'hidden' ? notFound() : forbidden();
+      }
       const { stages } = this;
       await assertStageAllows({
         principalId: principal.userId,
-        permission: requirement.permission,
+        permission,
         resource,
         readStage:
           stages && ((projectId) => stages.stateOf({ tenantId: principal.tenantId, projectId })),
         logger: this.logger,
       });
-      // Written before the copy leaves: if it cannot be written, nothing is handed out.
-      const marked = this.reflector.get<boolean | undefined>(
-        TAKES_A_COPY_KEY,
-        context.getHandler(),
-      );
-      if (principal.suspended === true && (marked === true || takesACopy(requirement.permission))) {
-        await this.source?.recordSuspendedRead(request, requirement.permission);
-      }
-      await this.assertSteppedUp(context, request);
-      request.actor = toActor(principal);
-      return true;
     }
-    // A suspended caller's refused write is a 403 on every route, this one included.
-    if (mayShed && principal.suspended === true) throw forbidden();
-    const visibility =
-      visibleTo === undefined
-        ? decision.visibility
-        : await this.visibilityByList(request, principal, visibleTo);
-    throw visibility === 'hidden' ? notFound() : forbidden();
+    // Written before the copy leaves: if it cannot be written, nothing is handed out.
+    const marked = this.reflector.get<boolean | undefined>(TAKES_A_COPY_KEY, context.getHandler());
+    if (principal.suspended === true && (marked === true || wanted.some(takesACopy))) {
+      await this.source?.recordSuspendedRead(request, requirement.permission);
+    }
+    await this.assertSteppedUp(context, request);
+    request.actor = toActor(principal);
+    return true;
   }
 
   /** Whoever may read the list sees what is in it: the read's own decision, asked again. */

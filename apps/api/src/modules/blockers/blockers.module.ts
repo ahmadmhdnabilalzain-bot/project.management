@@ -2,6 +2,10 @@ import { Inject, Module, type OnModuleDestroy, type OnModuleInit } from '@nestjs
 import { PinoLogger } from 'nestjs-pino';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { Database } from '../../platform/database/database.js';
+import {
+  DepartureTakeBacks,
+  DepartureTakeBacksModule,
+} from '../../platform/grants/departure-take-back.js';
 import { systemClock } from '../../platform/events/clock.js';
 import { Outbox } from '../../platform/events/outbox.js';
 import { IdempotencyModule } from '../../platform/idempotency/idempotency.module.js';
@@ -24,7 +28,7 @@ import { Blockers, BlockerSources } from './blockers.port.js';
  * none touches the tables. Registered in `modules/registry.ts`.
  */
 @Module({
-  imports: [IdempotencyModule, ResponsibilityModule],
+  imports: [DepartureTakeBacksModule, IdempotencyModule, ResponsibilityModule],
   controllers: [BlockerController],
   providers: [
     { provide: BlockerRepository, useFactory: () => new BlockerRepository() },
@@ -100,9 +104,13 @@ export class BlockersModule implements OnModuleInit, OnModuleDestroy {
   constructor(
     @Inject(Database) private readonly database: Database,
     @Inject(BlockerRepository) private readonly repository: BlockerRepository,
+    @Inject(DepartureTakeBacks) private readonly departures: DepartureTakeBacks,
   ) {}
 
   onModuleInit(): void {
+    this.departures.countAs('openBlockers', (tx, projectId, orgId) =>
+      this.repository.countOpenOf(tx, projectId, orgId),
+    );
     setLocationLoader((tenantId, projectId, locationId) =>
       this.database.withScope({ tenantId, projectId }, (tx) =>
         this.repository.locationPath(tx, projectId, locationId),

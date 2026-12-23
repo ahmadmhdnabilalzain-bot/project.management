@@ -11,7 +11,6 @@ import type { TenantTransaction } from '../../../platform/database/tenant-transa
 import { DomainError } from '../../../platform/errors/domain-error.js';
 import { DepartureTakeBacks } from '../../../platform/grants/departure-take-back.js';
 import { type HeldRecords, RecordGrantService } from '../../../platform/grants/index.js';
-import { countOpenBlockersOf } from '../../blockers/index.js';
 import { assertAppointmentCanEnd, ContractError } from '../../contracts/index.js';
 import { noticesFor } from '../domain/removal-notices.js';
 import type {
@@ -84,7 +83,12 @@ export class ParticipantRemovalService {
     const openSteps = open - takeBack.length;
     const openBlockers = stays
       ? 0
-      : await countOpenBlockersOf(tx, caller.projectId, appointment.organisationId);
+      : await this.takeBacks.leftBehind(
+          'openBlockers',
+          tx,
+          caller.projectId,
+          appointment.organisationId,
+        );
     if (openSteps > 0) blockers.push('OPEN_STEPS');
     return {
       participantId,

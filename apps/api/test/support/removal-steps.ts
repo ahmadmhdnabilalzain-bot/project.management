@@ -11,6 +11,7 @@ import { DepartureTakeBacks } from '../../src/platform/grants/departure-take-bac
 import { InstanceRepository } from '../../src/modules/platform/workflow/index.js';
 import { submittalDeparture } from '../../src/modules/document-control/submittals/submittal-departure.js';
 import { SubmittalRepository } from '../../src/modules/document-control/submittals/submittal.repository.js';
+import { BlockerRepository } from '../../src/modules/blockers/blocker.repository.js';
 import { createStub } from './create-stub.js';
 import {
   draft,
@@ -75,6 +76,9 @@ export async function startRemovalOfStepHolder(): Promise<void> {
     [IDS.tenantA, IDS.projectA1, IDS.client],
   );
   const takeBacks = new DepartureTakeBacks();
+  takeBacks.countAs('openBlockers', (tx, projectId, orgId) =>
+    new BlockerRepository().countOpenOf(tx, projectId, orgId),
+  );
   takeBacks.register(
     submittalDeparture({
       repository: new SubmittalRepository(),
