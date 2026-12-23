@@ -83,6 +83,15 @@ describe('the site area', () => {
     expect(document.querySelectorAll('[data-level][data-stage]')).toHaveLength(14);
   });
 
+  it('shows_the_picture_of_a_daily_report_with_its_floor_and_number', async () => {
+    await open('reports/dsr-021');
+    expect(
+      screen.getByRole('button', {
+        name: /Illustration: corridor ceiling with the services\. Level 7, .*DSR-LH-0370/,
+      }),
+    ).toBeVisible();
+  });
+
   it.each(PAGES)('opens_%s_in_arabic', async (path) => {
     await open(path, 'ar');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/[؀-ۿ]/);

@@ -16,5 +16,19 @@
   "previous": "Previous",
   "next": "Next",
   "position": "{{position}} of {{total}}",
-  "source": "Source: {{source}}"
+  "source": "Source: {{source}}",
+  "sitePicture": {
+    "level": "Level {{level}}",
+    "roof": "Roof",
+    "caption": "Illustration: {{what}}. {{floor}}, {{date}}, {{record}}",
+    "source": "drawn by us, not a photograph",
+    "slabRebar": "slab reinforcement before the pour",
+    "blockworkWall": "blockwork wall with its lintel",
+    "corridorServices": "corridor ceiling with the services",
+    "bathroomMembrane": "bathroom waterproofing",
+    "windowFitted": "window fitted",
+    "roofPlinths": "chiller plinths on the roof",
+    "riserPipes": "pipes in the riser",
+    "mockupBathroom": "tiled bathroom of the mock-up apartment"
+  }
 }
