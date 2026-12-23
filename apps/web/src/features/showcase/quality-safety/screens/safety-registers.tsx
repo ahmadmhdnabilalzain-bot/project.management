@@ -1,19 +1,10 @@
-/** Toolbox talks, observations and incidents: a register and a record page for each. */
-import { Card } from '../../../../components/ui/card';
+/** Toolbox talks and observations: a register and a record page for each. */
 import type { PageProps } from '../../define-area';
-import { Facts, Register, RecordLink, ShowcaseHeader, Timeline } from '../../ui';
+import { Facts, Register, ShowcaseHeader } from '../../ui';
 import { useNames, useSafety } from '../data';
 import { filterOf, Pill, Section, useWords } from '../shared';
 import { isSketchKind, Sketch } from '../sketch';
-import { Missing, RecordHeader } from './common';
-
-const reference = (to: string, ref: string) => (
-  <RecordLink to={to}>
-    <span dir="ltr" className="whitespace-nowrap">
-      {ref}
-    </span>
-  </RecordLink>
-);
+import { Missing, RecordHeader, reference } from './common';
 
 export function TalksScreen({ recordId }: PageProps) {
   const words = useWords();
@@ -36,7 +27,10 @@ export function TalksScreen({ recordId }: PageProps) {
         <Facts
           facts={[
             { label: word('field.date'), value: date(record.day) },
-            { label: word('field.location'), value: `${record.floor}, ${text(record, 'zone')}` },
+            {
+              label: word('field.location'),
+              value: words.place(record.floor, text(record, 'zone')),
+            },
             { label: word('field.presenter'), value: names.person(record.presenter) },
             { label: word('field.company'), value: names.company(record.company) },
             { label: word('field.language'), value: word(`talkLanguage.${record.language}`) },
@@ -64,7 +58,15 @@ export function TalksScreen({ recordId }: PageProps) {
             (e) => e.language,
             'talkLanguage',
           ),
-          filterOf(words, 'floor', word('field.floor'), rows, (each) => each.floor),
+          filterOf(
+            words,
+            'floor',
+            word('field.floor'),
+            rows,
+            (e) => e.floor,
+            undefined,
+            words.floor,
+          ),
         ]}
         columns={[
           {
@@ -83,7 +85,7 @@ export function TalksScreen({ recordId }: PageProps) {
           {
             key: 'location',
             header: word('field.location'),
-            cell: (each) => `${each.floor}, ${text(each, 'zone')}`,
+            cell: (each) => words.place(each.floor, text(each, 'zone')),
           },
           {
             key: 'presenter',
@@ -132,7 +134,10 @@ export function ObservationsScreen({ recordId }: PageProps) {
         <Facts
           facts={[
             { label: word('field.type'), value: word(`observationType.${record.type}`) },
-            { label: word('field.location'), value: `${record.floor}, ${text(record, 'zone')}` },
+            {
+              label: word('field.location'),
+              value: words.place(record.floor, text(record, 'zone')),
+            },
             { label: word('field.raisedBy'), value: names.person(record.raised_by) },
             { label: word('field.assignee'), value: names.company(record.assignee) },
             { label: word('field.raised'), value: date(record.raised_day) },
@@ -208,7 +213,7 @@ export function ObservationsScreen({ recordId }: PageProps) {
           {
             key: 'location',
             header: word('field.location'),
-            cell: (each) => `${each.floor}, ${text(each, 'zone')}`,
+            cell: (each) => words.place(each.floor, text(each, 'zone')),
           },
           {
             key: 'raised',
@@ -223,80 +228,6 @@ export function ObservationsScreen({ recordId }: PageProps) {
           },
         ]}
       />
-    </div>
-  );
-}
-
-export function IncidentsScreen({ recordId }: PageProps) {
-  const words = useWords();
-  const names = useNames();
-  const { incidents } = useSafety();
-  const { word, text, date } = words;
-  const pageTitle = word('incident.title');
-  const record = incidents.find((each) => each.id === recordId);
-
-  if (recordId !== undefined && !record) return <Missing />;
-  if (record) {
-    return (
-      <div className="flex flex-col gap-5">
-        <RecordHeader
-          page="incidents"
-          pageTitle={pageTitle}
-          title={text(record, 'title')}
-          reference={record.ref}
-          pills={
-            <>
-              <Pill group="incidentClass" value={record.class} tone="warning" />
-              <Pill group="incidentStatus" value={record.status} />
-            </>
-          }
-        />
-        <Facts
-          facts={[
-            { label: word('field.date'), value: date(record.day) },
-            { label: word('field.time'), value: <span dir="ltr">{record.time}</span> },
-            { label: word('field.location'), value: `${record.floor}, ${text(record, 'zone')}` },
-            { label: word('field.company'), value: names.company(record.company) },
-            {
-              label: word('field.potential'),
-              value: word(`severity.${record.potential_severity}`),
-            },
-          ]}
-        />
-        <Section title={word('incident.summary')}>
-          <p className="max-w-prose">{text(record, 'summary')}</p>
-        </Section>
-        <Section title={word('incident.actions')}>
-          <Timeline
-            steps={record.actions.map((action, index) => ({
-              id: String(index),
-              when:
-                action.done_day === null
-                  ? word('incident.dueOn', { date: date(action.due_day) })
-                  : word('incident.done', { date: date(action.done_day) }),
-              title: text(action, 'text'),
-              note: `${word(`actionType.${action.type}`)} · ${names.company(action.owner)}`,
-            }))}
-          />
-        </Section>
-      </div>
-    );
-  }
-  return (
-    <div className="flex flex-col gap-4">
-      <ShowcaseHeader title={pageTitle} description={word('incident.description')} />
-      {incidents.map((each) => (
-        <Card key={each.id}>
-          <div className="flex flex-wrap items-center gap-2">
-            {reference(`quality-safety/incidents/${each.id}`, each.ref)}
-            <Pill group="incidentClass" value={each.class} tone="warning" />
-            <Pill group="incidentStatus" value={each.status} />
-            <span className="text-sm text-text-muted">{date(each.day)}</span>
-          </div>
-          <p className="mt-2 font-medium">{text(each, 'title')}</p>
-          <p className="max-w-prose text-text-muted">{text(each, 'summary')}</p>
-        </Card>
-      ))}
     </div>
   );
 }

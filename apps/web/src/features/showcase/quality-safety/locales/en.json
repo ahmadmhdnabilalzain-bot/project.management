@@ -379,5 +379,9 @@
     "en": "English",
     "ar": "Arabic"
   },
-  "missing": "This record is not here."
+  "missing": "This record is not here.",
+  "floor": {
+    "Roof": "Roof",
+    "Ground": "Ground"
+  }
 }

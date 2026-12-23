@@ -4,7 +4,7 @@ import { Select } from '../../../../components/ui/select';
 import type { PageProps } from '../../define-area';
 import { Facts, Register, RecordLink, ShowcaseHeader } from '../../ui';
 import { useNames, useQuality } from '../data';
-import { FloorPlan } from '../floor-plan';
+import { FloorPlan, PinMark } from '../floor-plan';
 import { tallySnags } from '../model';
 import { filterOf, Pill, Section, useWords } from '../shared';
 import type { Snag } from '../types';
@@ -48,7 +48,7 @@ export function SnagsScreen({ recordId }: PageProps) {
       rooms={rooms}
       snags={shown}
       language={words.language}
-      label={word('snags.planLabel', { floor: onFloor })}
+      label={word('snags.planLabel', { floor: words.floor(onFloor) })}
       pinLabel={pinLabel}
       selectedId={chosen}
       {...(recordId === undefined
@@ -61,16 +61,21 @@ export function SnagsScreen({ recordId }: PageProps) {
     />
   );
   const legend = (
-    <ul className="flex flex-wrap gap-3 text-sm">
-      <li>
-        <Pill group="snags" value="toFix" tone="danger" />
-      </li>
-      <li>
-        <Pill group="snags" value="checking" tone="warning" />
-      </li>
-      <li>
-        <Pill group="snags" value="accepted" tone="success" />
-      </li>
+    <ul className="flex flex-wrap gap-4 text-sm">
+      {(
+        [
+          ['toFix', 'open'],
+          ['checking', 'rectified'],
+          ['accepted', 'accepted'],
+        ] as const
+      ).map(([key, sample]) => (
+        <li key={key} className="flex items-center gap-1.5">
+          <svg aria-hidden="true" viewBox="-12 -12 24 24" className="size-4">
+            <PinMark status={sample} />
+          </svg>
+          {word(`snags.${key}`)}
+        </li>
+      ))}
     </ul>
   );
 
@@ -87,7 +92,7 @@ export function SnagsScreen({ recordId }: PageProps) {
         />
         <Facts
           facts={[
-            { label: word('field.floor'), value: record.floor },
+            { label: word('field.floor'), value: words.floor(record.floor) },
             { label: word('field.room'), value: roomName(record.room) },
             { label: word('field.trade'), value: word(`trade.${record.trade}`) },
             { label: word('field.company'), value: names.company(record.company) },
@@ -118,7 +123,7 @@ export function SnagsScreen({ recordId }: PageProps) {
           className="w-52"
           options={floors.map((each) => ({
             value: each.key,
-            label: `${each.key} (${number(each.total)})`,
+            label: `${words.floor(each.key)} (${number(each.total)})`,
           }))}
         />
         {legend}
@@ -151,7 +156,15 @@ export function SnagsScreen({ recordId }: PageProps) {
           `${each.ref} ${each.title} ${each.title_ar} ${names.company(each.company)}`
         }
         filters={[
-          filterOf(words, 'floor', word('field.floor'), rows, (each) => each.floor),
+          filterOf(
+            words,
+            'floor',
+            word('field.floor'),
+            rows,
+            (e) => e.floor,
+            undefined,
+            words.floor,
+          ),
           filterOf(words, 'trade', word('field.trade'), rows, (each) => each.trade, 'trade'),
           filterOf(words, 'status', word('field.status'), rows, (e) => e.status, 'snagStatus'),
         ]}
@@ -172,7 +185,7 @@ export function SnagsScreen({ recordId }: PageProps) {
           {
             key: 'location',
             header: word('field.location'),
-            cell: (each) => `${each.floor}, ${roomName(each.room)}`,
+            cell: (each) => words.place(each.floor, roomName(each.room)),
           },
           {
             key: 'trade',

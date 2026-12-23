@@ -2,7 +2,7 @@
 import type { ReactNode } from 'react';
 import { EmptyState } from '../../../../components/ui/empty-state';
 import { useProjectId } from '../../../../shell/use-project-id';
-import { ShowcaseHeader } from '../../ui';
+import { RecordLink, ShowcaseHeader } from '../../ui';
 import { showcaseHref } from '../../ui/record-link';
 import { useWords } from '../shared';
 
@@ -43,3 +43,12 @@ export function Missing() {
   const { word } = useWords();
   return <EmptyState title={word('missing')} headingLevel={2} />;
 }
+
+/** A record's number as the link to it; numbers read from the left in every language. */
+export const reference = (to: string, ref: string) => (
+  <RecordLink to={to}>
+    <span dir="ltr" className="whitespace-nowrap">
+      {ref}
+    </span>
+  </RecordLink>
+);

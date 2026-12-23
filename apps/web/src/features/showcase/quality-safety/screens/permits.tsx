@@ -57,7 +57,7 @@ export function TodayPermits({ permits }: { readonly permits: readonly Permit[] 
             <span>
               {text(permit, 'title')}
               <span className="block text-sm text-text-muted">
-                {permit.floor}, {text(permit, 'zone')} · {names.company(permit.company)}
+                {words.place(permit.floor, text(permit, 'zone'))} · {names.company(permit.company)}
               </span>
             </span>
           ),
@@ -113,7 +113,10 @@ export function PermitsScreen({ recordId }: PageProps) {
         <Facts
           facts={[
             { label: word('field.type'), value: word(`permitType.${record.type}`) },
-            { label: word('field.location'), value: `${record.floor}, ${text(record, 'zone')}` },
+            {
+              label: word('field.location'),
+              value: words.place(record.floor, text(record, 'zone')),
+            },
             { label: word('field.company'), value: names.company(record.company) },
             { label: word('field.requestedBy'), value: names.person(record.requested_by) },
             {
@@ -208,7 +211,15 @@ export function PermitsScreen({ recordId }: PageProps) {
           filters={[
             filterOf(words, 'type', word('field.type'), rows, (each) => each.type, 'permitType'),
             filterOf(words, 'status', word('field.status'), rows, (e) => e.status, 'permitStatus'),
-            filterOf(words, 'floor', word('field.floor'), rows, (each) => each.floor),
+            filterOf(
+              words,
+              'floor',
+              word('field.floor'),
+              rows,
+              (e) => e.floor,
+              undefined,
+              words.floor,
+            ),
           ]}
           columns={[
             {
@@ -223,7 +234,7 @@ export function PermitsScreen({ recordId }: PageProps) {
               cell: (each) => word(`permitType.${each.type}`),
             },
             { key: 'title', header: word('field.title'), cell: (each) => text(each, 'title') },
-            { key: 'floor', header: word('field.floor'), cell: (each) => each.floor },
+            { key: 'floor', header: word('field.floor'), cell: (each) => words.floor(each.floor) },
             {
               key: 'company',
               header: word('field.company'),

@@ -112,14 +112,18 @@
     "costNone": "لا تحميل للتكلفة: {{basis}}",
     "costEstimate": "التكلفة المقدرة للتحميل: {{amount}}",
     "costPrivate": "لا يرى هذا إلا هاتان الشركتان.",
-    "delayDays_one": "يوم واحد ({{count}})",
-    "delayDays_other": "{{count}} أيام",
     "noDelay": "لا يوجد",
     "history": {
       "raised": "رفعت",
       "due": "استحقاق التصحيح",
       "closed": "أغلقت"
-    }
+    },
+    "delayDays_zero": "لا يوجد",
+    "delayDays_one": "يوم واحد",
+    "delayDays_two": "يومان",
+    "delayDays_few": "{{count}} أيام",
+    "delayDays_many": "{{count}} يوما",
+    "delayDays_other": "{{count}} يوم"
   },
   "cubes": {
     "title": "نتائج مكعبات الخرسانة",
@@ -150,12 +154,16 @@
     "toFix": "للإصلاح",
     "checking": "أصلحت وقيد التحقق",
     "accepted": "مقبولة",
-    "onFloor_one": "ملاحظة واحدة في هذا الطابق ({{count}})",
-    "onFloor_other": "{{count}} ملاحظات في هذا الطابق",
     "where": "موقعها",
     "due": "الإصلاح قبل",
     "select": "اختر علامة لقراءة الملاحظة.",
-    "open": "فتح هذه الملاحظة"
+    "open": "فتح هذه الملاحظة",
+    "onFloor_zero": "لا ملاحظات في هذا الطابق",
+    "onFloor_one": "ملاحظة واحدة في هذا الطابق",
+    "onFloor_two": "ملاحظتان في هذا الطابق",
+    "onFloor_few": "{{count}} ملاحظات في هذا الطابق",
+    "onFloor_many": "{{count}} ملاحظة في هذا الطابق",
+    "onFloor_other": "{{count}} ملاحظة في هذا الطابق"
   },
   "safety": {
     "title": "نظرة عامة على السلامة",
@@ -184,8 +192,6 @@
     "ended": "انتهت الصلاحية، بانتظار الإغلاق",
     "stopped": "العمل متوقف",
     "notIssued": "لم يصدر بعد",
-    "hours_one": "ساعة ({{count}})",
-    "hours_other": "{{count}} ساعة",
     "hazards": "المخاطر",
     "controls": "إجراءات التحكم",
     "team": "العاملون على التصريح",
@@ -197,7 +203,13 @@
     "history": {
       "asked": "بدء العمل",
       "ends": "انتهاء الصلاحية"
-    }
+    },
+    "hours_zero": "{{count}} ساعة",
+    "hours_one": "ساعة واحدة",
+    "hours_two": "ساعتان",
+    "hours_few": "{{count}} ساعات",
+    "hours_many": "{{count}} ساعة",
+    "hours_other": "{{count}} ساعة"
   },
   "talk": {
     "title": "اجتماعات السلامة اليومية"
@@ -379,5 +391,9 @@
     "en": "الإنجليزية",
     "ar": "العربية"
   },
-  "missing": "هذا السجل غير موجود."
+  "missing": "هذا السجل غير موجود.",
+  "floor": {
+    "Roof": "السطح",
+    "Ground": "الأرضي"
+  }
 }

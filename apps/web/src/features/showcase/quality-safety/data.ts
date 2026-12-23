@@ -58,7 +58,8 @@ export function useNames() {
       workPackage: (id: string) => packages.get(id) ?? id,
       /** `documents:<id>` as its number and title. */
       drawing: (ref: string) => sheets.get(ref.replace('documents:', '')) ?? ref,
-      submittal: (id: string) => submittals.get(id) ?? id,
+      /** `submittals:<id>` as its number and title. */
+      submittal: (ref: string) => submittals.get(ref.replace('submittals:', '')) ?? ref,
     };
   }, [who, work, drawings]);
 }
