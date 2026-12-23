@@ -4,6 +4,7 @@ import type { Database } from '../../../platform/database/database.js';
 import { participants } from '../../../platform/database/schema/participants.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { ActorContext, WorkflowEngineService } from '../../platform/workflow/index.js';
+import { type DemoSheet, demoSubmittalSheet } from '../demo-sheets.js';
 import {
   DEMO_SUBMITTALS,
   type DemoSubmittal,
@@ -39,11 +40,13 @@ export interface DemoSubmittalsContext {
   /**
    * Puts a scanned file on the revision, as the preparer's upload would, with its canonical copy
    * made: without it the submit is refused. Returns the file's id.
+   * `sheet` is the example drawing behind a shop drawing; a material submittal has none yet.
    */
   readonly attachFile: (
     tx: TenantTransaction,
     person: DemoPerson,
     revisionId: string,
+    sheet: DemoSheet | undefined,
   ) => Promise<string>;
 }
 
@@ -107,7 +110,7 @@ async function seedOne(
     for (const role of FILES[demo.kind]) {
       if (record.files.some((file) => file.role === role)) continue;
       const attachmentId = await inScope(services, context, preparer, (tx) =>
-        context.attachFile(tx, preparer, record.revisionId),
+        context.attachFile(tx, preparer, record.revisionId, demoSubmittalSheet(demo.key)),
       );
       record = await services.files.setFile(
         callerOf(context, preparer),
@@ -231,7 +234,10 @@ async function raise(
       ...(subcontractorOrgId === undefined ? {} : { subcontractorOrgId }),
       ...(demo.kind === 'mas'
         ? { specSection: 'See project specification', countryOfOrigin: 'AE' }
-        : { wbsNodeId: context.wbsNodeId, drawingRef: demo.key.toUpperCase() }),
+        : {
+            wbsNodeId: context.wbsNodeId,
+            drawingRef: demoSubmittalSheet(demo.key)?.number ?? demo.key.toUpperCase(),
+          }),
     }),
   );
 }
