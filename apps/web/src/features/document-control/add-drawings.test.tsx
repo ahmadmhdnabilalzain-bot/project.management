@@ -225,6 +225,17 @@ describe('adding drawings', () => {
     expect(screen.queryByRole('button', { name: 'Use as title' })).not.toBeInTheDocument();
   });
 
+  it('shows what was read as text, never as markup', async () => {
+    const hostile = '<img src=x onerror=alert(1)>';
+    titleBlock.mockResolvedValueOnce(block({ title: hostile, scale: '<b>1:1</b>' }));
+    await open(fakeServer());
+    await userEvent.upload(await pick(), pdf);
+
+    expect(await screen.findByText(hostile)).toBeInTheDocument();
+    expect(document.querySelector('img[src="x"]')).toBeNull();
+    expect(screen.getByText('<b>1:1</b>')).toBeInTheDocument();
+  });
+
   it('leaves a typed title alone', async () => {
     let answer: (value: unknown) => void = () => undefined;
     titleBlock.mockReturnValueOnce(

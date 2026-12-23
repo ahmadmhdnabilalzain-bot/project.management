@@ -1,3 +1,4 @@
+import { MAX_LABELS, MAX_TEXT, MAX_WORDS } from './limits';
 /**
  * Finds a title block's values among the words of a sheet and their places. A value is taken only
  * from beside or below its label; where two places disagree, none is taken.
@@ -45,7 +46,7 @@ const TAGS: Readonly<Record<Field, RegExp>> = {
 /** The heading of a table of revisions is not the label of the sheet's own revision. */
 const TABLE_HEADING = /^(?:date|description|by|التاريخ|الوصف)$/i;
 
-const clean = (text: string) => text.replace(/\s+/g, ' ').trim();
+const clean = (text: string) => text.slice(0, MAX_TEXT).replace(/\s+/g, ' ').trim();
 
 /** The words as they read once their text is upright. */
 function upright(words: readonly Word[], turn: number): Word[] {
@@ -132,7 +133,8 @@ function isHeading(label: Word, words: readonly Word[]): boolean {
 const only = (values: readonly string[]): string | undefined =>
   new Set(values).size === 1 ? values[0] : undefined;
 
-export function findTitleBlock(words: readonly Word[]): Found {
+export function findTitleBlock(all: readonly Word[]): Found {
+  const words = all.slice(0, MAX_WORDS);
   const found: Found = {};
   for (const field of FIELDS) {
     const tagged = words
@@ -154,10 +156,12 @@ export function findTitleBlock(words: readonly Word[]): Found {
     } else {
       values = [0, 1, 2, 3].flatMap((turn) => {
         const level = upright(words, turn);
-        return level
+        const labels = level
           .filter((word) => LABELS[field].test(word.text))
-          .filter((label) => field !== 'revision' || !isHeading(label, level))
-          .flatMap((label) => valueAt(field, label, level) ?? []);
+          .filter((label) => field !== 'revision' || !isHeading(label, level));
+        // Each label is looked round for its value, so their number is bounded.
+        if (labels.length > MAX_LABELS) return [];
+        return labels.flatMap((label) => valueAt(field, label, level) ?? []);
       });
     }
     const value = only(values);
