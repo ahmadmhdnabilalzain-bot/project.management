@@ -30,3 +30,13 @@ others of a signed one.
 | Arabic | `review-stamp-ar.png` |
 | Approved (code A): the stamped sheet and the review sheet, English and Arabic | `review-answer-approved.png`, `review-answer-approved-ar.png` |
 | Returned (code C): the same, with the date to send it again | `review-answer-returned.png`, `review-answer-returned-ar.png` |
+
+## The two dates
+
+Taken by `apps/web/e2e/submittals.spec.ts` with `SCREENSHOT_DIR` set.
+
+| Screen | Pictures |
+| --- | --- |
+| Register: the date a review is due, and the date to send again | `dates-register-en.png`, `dates-register-ar.png` |
+| The record under review | `dates-record-review-en.png`, `dates-record-review-ar.png` |
+| The record sent back | `dates-record-again-en.png`, `dates-record-again-ar.png` |

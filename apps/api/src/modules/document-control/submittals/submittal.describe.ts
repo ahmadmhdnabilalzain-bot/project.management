@@ -11,7 +11,6 @@ import type { EventLogger } from '../../../platform/events/observability/ports.j
 import type { SeatPrincipal } from '../../auth-session/index.js';
 import type { DescribeRecords, RecordPresentation } from '../../platform/notifications/ports.js';
 import { seatReader } from '../../platform/notifications/seat-reader.js';
-import { endOfDubaiDay } from './domain/review-due.js';
 import { submittalAccess } from './submittal.access.js';
 import { stateSeen } from './submittal.repository.js';
 
@@ -58,12 +57,13 @@ async function readable(tx: TenantTransaction, projectId: string, ids: readonly 
 
 type Readable = Awaited<ReturnType<typeof readable>>[number];
 
-/** While in review the day the review is due; once sent back, the day to send it again. */
+/**
+ * While it is in review, the day in the UAE by which the review is due; once sent back, the day by
+ * which it has to come again. A day, as the contract has it.
+ */
 function dueOf(row: Readable): string | null {
-  const sentBack = row.state === 'returned' || row.state === 'rejected';
-  const review = row.state === 'in_review' ? row.reviewDueOn : null;
-  const day = sentBack ? row.resubmissionDueOn : review;
-  return day === null ? null : endOfDubaiDay(day).toISOString();
+  if (row.state === 'in_review') return row.reviewDueOn;
+  return row.state === 'returned' || row.state === 'rejected' ? row.resubmissionDueOn : null;
 }
 
 function presentation(row: Readable, projectId: string, locale: 'en' | 'ar'): RecordPresentation {

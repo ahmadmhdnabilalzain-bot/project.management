@@ -511,7 +511,7 @@ virusScanner:
   updaterResources:
     requests: {cpu: 10m, memory: 64Mi}
     limits: {cpu: 500m, memory: 256Mi}
-  # -- The image's `clamav` user. Set {} on OpenShift, which assigns a user itself.
+  # -- The image's `clamav` user. Set null on OpenShift, which assigns a user itself ({} keeps it).
   podSecurityContext: {runAsUser: 100, runAsGroup: 101, fsGroup: 101}
   # -- Room for the files being scanned: two of the largest at once.
   tmpSizeLimit: 5Gi
@@ -521,6 +521,29 @@ virusScanner:
   # -- clamd has no sign-in. With networkPolicy.enabled=false the chart refuses to install unless
   # this says that port 3310 is restricted by other means.
   allowWithoutNetworkPolicy: false
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+# The render instance (ADR-0017): it makes the review sheet and the stamp. The chart always runs
+# it; the production worker does not start without it while document control is on. 160 MiB at rest and
+# 644 MiB with three documents at the page limit at once; see docs/runbooks/renderer.md.
+renderer:
+  # -- The official image, unmodified, pinned by digest (the same as infra/renderer/compose.yaml).
+  image: gotenberg/gotenberg:9.14.0@sha256:8edd96f0388e01c5f6b1ea84fe53d5f98abcd68a444030260004551f84433cf9
+  # -- A Secret with the login the worker sends and the renderer asks for. REQUIRED.
+  credentialsSecretRef:
+    name: ""
+    usernameKey: RENDERER_USERNAME
+    passwordKey: RENDERER_PASSWORD
+  resources:
+    requests: {cpu: 100m, memory: 384Mi}
+    limits: {cpu: "1", memory: 1536Mi}
+  # -- The image's `gotenberg` user. Set null on OpenShift, which assigns a user itself ({} keeps it).
+  podSecurityContext: {runAsUser: 1001, runAsGroup: 1001}
+  # -- Room for the files of the renders in hand.
+  tmpSizeLimit: 1Gi
   podAnnotations: {}
   nodeSelector: {}
   tolerations: []

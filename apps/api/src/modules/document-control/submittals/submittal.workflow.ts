@@ -27,7 +27,8 @@ import {
   type Candidate,
   type StepDefinition,
 } from '../../platform/workflow/index.js';
-import { proposedResubmission, resubmissionDue, sendsBack } from './domain/resubmission-due.js';
+import { sendsBack } from './domain/resubmission-due.js';
+import { keepTerms, proposedTerms } from './resubmission-terms.js';
 import { MarkupSealing } from '../markup/markup.sealing.js';
 import { isReviewStepKey, REVIEW_STEPS } from './domain/review-chain.js';
 import type { SubmittalState } from './domain/submittal-state.js';
@@ -214,40 +215,20 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
     if (revision.contributorIds.includes(context.cause.userId)) throw ownWork();
     if (isSubmittalOutcome(outcome)) await this.markup.seal(tx, context.step.id, outcome);
     // In the decision's transaction: the sheet is asked for if and only if the decision stands.
-    await this.sheets.request(tx, context, await this.resubmissionDateOf(tx, context));
+    // Only the consultant's answer that sends the submittal back keeps a date (`recordTerms`).
+    const kept = context.step.key === 'consultantReview' && sendsBack(context.step.outcome);
+    await this.sheets.request(tx, context, kept ? context.cause.resubmissionDueOn : undefined);
   }
 
-  /** The date `recordTerms` is about to keep, for the documents of the same decision. */
-  private async resubmissionDateOf(
+  proposeResubmissionDate(
     tx: TenantTransaction,
-    { step, cause }: StepHookContext,
+    decision: { readonly stepKey: string; readonly outcome: string },
   ): Promise<string | undefined> {
-    if (cause.kind !== 'person' || step.key !== 'consultantReview' || !sendsBack(step.outcome)) {
-      return undefined;
-    }
-    return (
-      cause.resubmissionDueOn ?? proposedResubmission(await this.days.calendar(tx), this.days.now())
-    );
+    return proposedTerms(tx, this.days, decision);
   }
 
-  /** The date a sent-back submittal has to come again, on the revision that was answered. */
-  async recordTerms(tx: TenantTransaction, terms: DecisionTerms): Promise<void> {
-    const due = resubmissionDue(terms, terms.resubmissionDueOn, {
-      calendar: await this.days.calendar(tx),
-      now: this.days.now(),
-    });
-    if (due === null) return;
-    const updated = await tx
-      .update(submittalRevisions)
-      .set({ resubmissionDueOn: due })
-      .where(
-        and(
-          eq(submittalRevisions.workflowInstanceId, terms.instanceId),
-          eq(submittalRevisions.workflowCycle, terms.cycle),
-        ),
-      )
-      .returning({ id: submittalRevisions.id });
-    if (updated.length !== 1) throw new Error(`No revision runs on instance ${terms.instanceId}.`);
+  recordTerms(tx: TenantTransaction, terms: DecisionTerms): Promise<void> {
+    return keepTerms(tx, this.days, terms);
   }
 
   async onReturned(tx: TenantTransaction, event: ReturnedEvent): Promise<void> {

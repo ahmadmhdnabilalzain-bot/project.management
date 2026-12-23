@@ -175,6 +175,14 @@ export interface WorkflowModulePort {
    */
   recordTerms?(tx: TenantTransaction, terms: DecisionTerms): Promise<void>;
   /**
+   * The date a decision that names none fixes, asked once before it is made: the hooks and
+   * `recordTerms` are then told the same one.
+   */
+  proposeResubmissionDate?(
+    tx: TenantTransaction,
+    decision: { readonly stepKey: string; readonly outcome: string },
+  ): Promise<string | undefined>;
+  /**
    * Runs in the SAME transaction when the instance closes, so the record's own status and the
    * workflow close together or not at all. A throw rolls back the whole decision.
    * It may return a `followOn` (ER-10). Slice 1 does not start it: a returned `followOn` is refused
