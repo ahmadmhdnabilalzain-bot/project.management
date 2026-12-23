@@ -487,6 +487,11 @@ The **configured issuer** rule, written out: the caller's `party_org_id` equals 
 | Approve | Engine decision `approved` at step `approve`: `minutes:approve` (A1, A2, A6 assigned step). Which organisation is the series' approver rule | All comments resolved (`MINUTES_COMMENTS_OPEN`, proposed). With `requires_external_approver`, the approver's organisation differs from the issuer's (the module passes the constraint through `extraConstraints`, which can only tighten the template) | Sets `approved`, `approved_at`, `approval_basis = 'approver'`, `is_current`, publishes E-26. A signature is recorded (`signature:create`, U-14 basic) |
 | Deemed acceptance | Engine outcome `deemed_accepted` (system) at the end of the window | Only when `auto_approve` is true, no comment is open and the series is not `requires_external_approver` (the deemed guard, request ER-1) | Same as approve, with `approval_basis = 'deemed_accepted'` and the window dates stored, so the audit shows why (spec §5.2). Never `approved` |
 
+**What this design assumes and the code does not have yet (checked 2026-12-23).** The workflow
+engine has no deemed guard (request ER-1) and no `users_from_facts` assignee rule (ER-2). There is
+no transmittals module for the distribution of section 3.7. `meeting_series` has no minutes issuer
+or approver columns. Slice S6 has to add each of these or ship without the behaviour that needs it.
+
 ### 3.6 Comment cycle
 
 The comment window is `comment_window_wd` working days from issue. An item or a general comment can be raised until the window closes. The issuer resolves every comment: accept (and apply it in the next version) or reject with a reason. Approval is refused while a comment is open. A deemed acceptance is allowed only when none is open. Non-acknowledgement never blocks the next meeting (spec §5.2).

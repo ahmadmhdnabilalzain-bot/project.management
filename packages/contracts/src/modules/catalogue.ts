@@ -147,11 +147,14 @@ export const PRODUCT_MODULES = {
   site: {
     kind: 'switchable',
     requires: [],
-    resources: ['dsr', 'meeting'],
+    resources: ['dsr', 'meeting', 'minutes', 'meeting_action'],
     recordTypes: [
       'meeting',
       'meeting_series',
       'agenda_item',
+      'meeting_minutes',
+      'minutes_item',
+      'meeting_action',
       'site_project_settings',
       'site_weather_entry',
     ],
