@@ -12,6 +12,8 @@ export const installation = pgTable(
     singleton: boolean('singleton').primaryKey().default(true),
     /** Off everywhere. Only `local`, `demo` and test databases may turn it on. */
     multipleTenantsAllowed: boolean('multiple_tenants_allowed').notNull().default(false),
+    /** Whether demo records may be written. Set only while the installation is empty. */
+    demo: boolean('demo').notNull().default(false),
   },
   (table) => [check('installation_single_row', sql`${table.singleton}`)],
 );

@@ -43,6 +43,9 @@ const WITH_SCOPE_CALLERS = [
   'modules/contracts/contract-date.controller.ts',
   'modules/contracts/contract-money.controller.ts',
   'modules/contracts/contract.controller.ts',
+  // The demo project of an installation marked as a demo: binds the project the runner made or
+  // found by its code, no party, nothing from a request.
+  'installation-setup/demo/demo-world.ts',
   // Provisioning of the demo contracts: binds the demo project and each contract's employer, both
   // read from the participant rows, never anything from a request.
   'modules/contracts/demo-seed.ts',

@@ -55,6 +55,9 @@ After accepting, the person holds `tenant_admin` and `organisation_admin`, and s
 until they are seated on a project. The audit chain records the invitation and the acceptance,
 without the name or the address.
 
+For a demo installation, add `--demo` and follow [a demo installation](demo-installation.md). The
+mark can only be set while the installation is empty.
+
 ## Fill the lists
 
 An installation also needs its site trades, its staff-document catalogue and its site checklists.
@@ -112,6 +115,7 @@ the earlier one. The address may differ.
 | `ADMIN_EXISTS` | an administrator already has a login: invite further people from the product |
 | `REQUEST_DIFFERS` | an earlier run used another company or person name: use those, or `--correct-names` |
 | `COMPANY_TYPE_DIFFERS` | the company of that name is recorded as another kind: use its `--party-type` |
+| `NOT_EMPTY` | `--demo` on an installation that already holds a company |
 | `ADMIN_REMOVED` | the only administrator was removed, and the command cannot bring one back |
 | `MANY_TENANTS` | the database is not a one-client installation |
 

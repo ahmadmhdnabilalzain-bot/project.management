@@ -18,6 +18,10 @@ const REFUSALS = {
     'An administrator with a login exists. Invite further people from the product.',
   ],
   provisioning_many_tenants: ['MANY_TENANTS', 'This database holds more than one tenant.'],
+  installation_demo_only_when_empty: [
+    'NOT_EMPTY',
+    'This installation already holds a company, so it cannot be marked a demo.',
+  ],
   provisioning_admin_removed: [
     'ADMIN_REMOVED',
     'The only administrator was removed, and this command cannot bring one back.',
@@ -54,6 +58,8 @@ export interface FirstAdminRequest {
   readonly address: string;
   /** Replaces mistyped names with these ones, while nobody has signed in yet. */
   readonly correctNames?: boolean;
+  /** Marks a demo installation; possible only while it is empty. */
+  readonly demo?: boolean;
 }
 
 export interface FirstAdminInvitation {
@@ -113,6 +119,10 @@ async function makeRecords(owner: Database, request: FirstAdminRequest, audit: A
   const corrected = request.correctNames === true ? await installationId(owner) : undefined;
   try {
     return await owner.withTenant(corrected ?? NO_TENANT_YET, async (tx) => {
+      // Before the company exists: the database refuses the mark afterwards. A repeat of a demo
+      // run matches no row.
+      if (request.demo === true)
+        await tx.execute(sql`update installation set demo = true where not demo`);
       // In the same transaction, so a run that is then refused corrects nothing.
       if (corrected !== undefined) await correctNames(tx, corrected, request, audit);
       const result = await tx.execute<{

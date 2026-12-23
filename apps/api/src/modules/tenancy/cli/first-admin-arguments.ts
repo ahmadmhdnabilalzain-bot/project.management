@@ -6,7 +6,7 @@ import { HOST_PARTY_TYPES } from '../../../platform/database/schema/tenancy-enum
 import type { FirstAdminRequest } from '../provisioning/first-administrator.js';
 
 export const USAGE =
-  'install-first-admin --company <name> --party-type <type> --display-name <name> --email <address> [--correct-names]';
+  'install-first-admin --company <name> --party-type <type> --display-name <name> --email <address> [--correct-names] [--demo]';
 
 export class UsageError extends Error {
   constructor(message: string) {
@@ -30,6 +30,7 @@ const flags = z.object({
   'display-name': name,
   email: inviteUserSchema.shape.address,
   'correct-names': z.boolean().default(false),
+  demo: z.boolean().default(false),
 });
 
 export function firstAdminArguments(args: readonly string[]): FirstAdminRequest {
@@ -45,6 +46,7 @@ export function firstAdminArguments(args: readonly string[]): FirstAdminRequest 
     displayName: read.data['display-name'],
     address: read.data.email,
     correctNames: read.data['correct-names'],
+    demo: read.data.demo,
   };
 }
 
@@ -59,6 +61,7 @@ function flagValues(args: readonly string[]): unknown {
         'display-name': { type: 'string' },
         email: { type: 'string' },
         'correct-names': { type: 'boolean' },
+        demo: { type: 'boolean' },
       },
     }).values;
   } catch (error) {

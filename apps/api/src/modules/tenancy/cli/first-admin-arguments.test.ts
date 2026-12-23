@@ -25,6 +25,7 @@ describe('the arguments of the first-administrator command', () => {
       displayName: 'First Admin',
       address: 'first.admin@example.test',
       correctNames: false,
+      demo: false,
     };
 
     expect(firstAdminArguments(GIVEN)).toEqual(expected);
@@ -33,6 +34,10 @@ describe('the arguments of the first-administrator command', () => {
 
   it('ask for mistyped names to be corrected only when told to', () => {
     expect(firstAdminArguments([...GIVEN, '--correct-names']).correctNames).toBe(true);
+  });
+
+  it('mark a demo installation only when told to', () => {
+    expect(firstAdminArguments([...GIVEN, '--demo']).demo).toBe(true);
   });
 
   it.each([
