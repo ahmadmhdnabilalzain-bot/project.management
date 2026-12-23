@@ -146,7 +146,7 @@ beforeAll(async () => {
   postgres = await startWorkflowPostgres();
   await seedWorld(postgres);
   await postgres.adminPool.query(
-    `insert into users (id, tenant_id, display_name) values ($1, $2, 'Reviewer')`,
+    `insert into users (id, tenant_id, display_name) values ($1, $2, 'Reviewer') on conflict (id) do nothing`,
     [actor.reviewer.userId, IDS.tenantA],
   );
   harness = createHarness(postgres);

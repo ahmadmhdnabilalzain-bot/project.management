@@ -77,8 +77,8 @@ export class EffectApplier {
         return;
       }
       case 'assignees_changed':
-        await this.workItems.close(tx, effect.stepId, 'cancelled');
-        await this.handOut(tx, context, effect.stepId);
+        // Only this person's item: the others keep theirs, whatever became of them since.
+        await this.workItems.close(tx, effect.stepId, 'cancelled', effect.userId);
         return;
       case 'step_decided': {
         const step = stepOf(after, effect.stepId);

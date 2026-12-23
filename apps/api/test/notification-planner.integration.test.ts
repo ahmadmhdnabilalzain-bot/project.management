@@ -144,7 +144,7 @@ beforeAll(async () => {
     [IDS.orgConsultant, IDS.tenantA],
   );
   await adminPool.query(
-    `insert into users (id, tenant_id, display_name, locale) values ($1, $3, 'R1', 'ar'), ($2, $3, 'R2', 'en')`,
+    `insert into users (id, tenant_id, display_name, locale) values ($1, $3, 'R1', 'ar'), ($2, $3, 'R2', 'en') on conflict (id) do update set locale = excluded.locale`,
     [IDS.userReviewer, IDS.userReviewer2, IDS.tenantA],
   );
   harness = createHarness(postgres);

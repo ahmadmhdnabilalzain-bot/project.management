@@ -62,15 +62,16 @@ export class WorkItemGateway {
     );
   }
 
-  /** Closes every open item of a step; returns how many changed. */
+  /** Closes every open item of a step, or one person's; returns how many changed. */
   async close(
     tx: TenantTransaction,
     stepId: string,
     status: 'closed' | 'cancelled',
+    ownerUserId: string | null = null,
   ): Promise<number> {
     const result = await namingNoAccess(stepId, () =>
       tx.execute<{ closed: number }>(
-        sql`select workflow_work_item_close(${stepId}::uuid, ${status}) as closed`,
+        sql`select workflow_work_item_close(${stepId}::uuid, ${status}, ${ownerUserId}::uuid) as closed`,
       ),
     );
     return result.rows[0]?.closed ?? 0;
