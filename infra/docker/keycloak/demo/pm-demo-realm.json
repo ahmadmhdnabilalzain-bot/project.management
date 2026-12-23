@@ -10,6 +10,7 @@
   "duplicateEmailsAllowed": false,
   "bruteForceProtected": true,
   "failureFactor": 5,
+  "loginTheme": "mubinflow-demo",
   "internationalizationEnabled": true,
   "supportedLocales": ["en", "ar"],
   "defaultLocale": "en",
@@ -25,7 +26,8 @@
         "name": "party-consultant",
         "description": "Demo party type: consultant (engineer or supervisor)"
       },
-      { "name": "party-contractor", "description": "Demo party type: main contractor" }
+      { "name": "party-contractor", "description": "Demo party type: main contractor" },
+      { "name": "party-client", "description": "Demo party type: client" }
     ]
   },
   "clients": [
@@ -54,12 +56,12 @@
   "users": [
     {
       "id": "70000000-0000-4000-8000-000000000002",
-      "username": "demo.consultant@example.com",
+      "username": "anouk.farouk@alderfinch.example.com",
       "enabled": true,
       "emailVerified": true,
-      "firstName": "Demo",
-      "lastName": "Consultant",
-      "email": "demo.consultant@example.com",
+      "firstName": "Anouk",
+      "lastName": "Farouk",
+      "email": "anouk.farouk@alderfinch.example.com",
       "realmRoles": ["party-consultant"],
       "credentials": [
         { "type": "password", "value": "${DEMO_PASSWORD_CONSULTANT}", "temporary": false }
@@ -67,12 +69,12 @@
     },
     {
       "id": "70000000-0000-4000-8000-000000000003",
-      "username": "demo.contractor@example.com",
+      "username": "dina.karlsson@ironbark.example.com",
       "enabled": true,
       "emailVerified": true,
-      "firstName": "Demo",
-      "lastName": "Contractor",
-      "email": "demo.contractor@example.com",
+      "firstName": "Dina",
+      "lastName": "Karlsson",
+      "email": "dina.karlsson@ironbark.example.com",
       "realmRoles": ["party-contractor"],
       "credentials": [
         { "type": "password", "value": "${DEMO_PASSWORD_CONTRACTOR}", "temporary": false }
@@ -80,15 +82,28 @@
     },
     {
       "id": "70000000-0000-4000-8000-000000000004",
-      "username": "demo.manager@example.com",
+      "username": "faris.delacroix@ironbark.example.com",
       "enabled": true,
       "emailVerified": true,
-      "firstName": "Demo",
-      "lastName": "Manager",
-      "email": "demo.manager@example.com",
+      "firstName": "Faris",
+      "lastName": "Delacroix",
+      "email": "faris.delacroix@ironbark.example.com",
       "realmRoles": ["party-contractor"],
       "credentials": [
         { "type": "password", "value": "${DEMO_PASSWORD_MANAGER}", "temporary": false }
+      ]
+    },
+    {
+      "id": "70000000-0000-4000-8000-000000000005",
+      "username": "nadia.voss@cedarplateau.example.com",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Nadia",
+      "lastName": "Voss",
+      "email": "nadia.voss@cedarplateau.example.com",
+      "realmRoles": ["party-client"],
+      "credentials": [
+        { "type": "password", "value": "${DEMO_PASSWORD_CLIENT}", "temporary": false }
       ]
     }
   ]

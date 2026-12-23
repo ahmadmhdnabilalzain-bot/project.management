@@ -400,6 +400,8 @@ projects:
               generateValue: true
             - key: DEMO_PASSWORD_MANAGER
               generateValue: true
+            - key: DEMO_PASSWORD_CLIENT
+              generateValue: true
 
         # ------------------------------------------------------------------- File store
         # MinIO, the store our tests use, on a disk. PUBLIC, because a browser follows signed links to
