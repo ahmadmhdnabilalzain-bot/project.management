@@ -128,7 +128,14 @@ export const projectListSchema = z.object({ data: z.array(projectSchema), page }
 export type ProjectList = z.infer<typeof projectListSchema>;
 export const participationListSchema = z.object({ data: z.array(participationSchema), page });
 export type ParticipationList = z.infer<typeof participationListSchema>;
-export const seatListSchema = z.object({ data: z.array(seatSchema), page });
+/** A seat as listed, with what the caller may do to it. */
+export const listedSeatSchema = seatSchema.extend({
+  mayGiveRole: z.boolean(),
+  removableRoles: z.array(z.string()),
+  mayUnseat: z.boolean(),
+});
+export type ListedSeat = z.infer<typeof listedSeatSchema>;
+export const seatListSchema = z.object({ data: z.array(listedSeatSchema), page });
 export type SeatList = z.infer<typeof seatListSchema>;
 
 const problem = (description: string) => ({

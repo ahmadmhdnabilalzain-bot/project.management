@@ -32,6 +32,7 @@ import {
 import type {
   AppointCompany,
   AssignableRoles,
+  ListedSeat,
   AssignSeatRole,
   CreateProject,
   Participation,
@@ -271,7 +272,7 @@ export class ProjectSetupService {
     participantId: string,
     query: ListQuery,
   ): Promise<SeatList> {
-    return readPage<Seat>(
+    return readPage<ListedSeat>(
       this,
       {
         cursor: SEATS,
@@ -288,14 +289,86 @@ export class ProjectSetupService {
           tx,
           seats.map((seat) => seat.projectMemberId),
         );
-        return seats.map((seat) => ({
-          ...seat,
-          roles: roles
+        const listed: ListedSeat[] = [];
+        for (const seat of seats) {
+          const held = roles
             .filter((role) => role.projectMemberId === seat.projectMemberId)
-            .map((role) => role.roleKey),
-        }));
+            .map((role) => role.roleKey);
+          const subject = {
+            organisationId: participant.organisationId,
+            participantId,
+            userId: seat.userId,
+          };
+          listed.push({
+            ...seat,
+            roles: held,
+            ...(await this.allowedOn(tx, actor, subject, held)),
+          });
+        }
+        return listed;
       },
     );
+  }
+
+  private async allowedOn(
+    tx: TenantTransaction,
+    actor: PeopleActor,
+    subject: {
+      readonly organisationId: string;
+      readonly participantId: string;
+      readonly userId: string;
+    },
+    held: readonly string[],
+  ): Promise<Pick<ListedSeat, 'mayGiveRole' | 'removableRoles' | 'mayUnseat'>> {
+    const removableRoles: string[] = [];
+    for (const roleKey of held) {
+      if (await this.isAllowed(tx, actor, subject, 'take', [roleKey])) removableRoles.push(roleKey);
+    }
+    return {
+      mayGiveRole: (await this.givableRoles(tx, actor, subject)).length > 0,
+      removableRoles,
+      mayUnseat: await this.isAllowed(tx, actor, subject, 'unseat'),
+    };
+  }
+
+  /** The write's own rule, asked as a question. */
+  private async isAllowed(
+    tx: TenantTransaction,
+    actor: PeopleActor,
+    subject: { readonly organisationId: string; readonly userId: string },
+    act: SeatAct,
+    roleKeys: readonly string[] = [],
+  ): Promise<boolean> {
+    try {
+      await this.requireMayAct(tx, actor, subject, act, roleKeys);
+      return true;
+    } catch (error) {
+      if (error instanceof DomainError && error.status === 403) return false;
+      throw error;
+    }
+  }
+
+  private async givableRoles(
+    tx: TenantTransaction,
+    actor: PeopleActor,
+    subject: {
+      readonly organisationId: string;
+      readonly participantId: string;
+      readonly userId: string;
+    },
+  ): Promise<RoleId[]> {
+    const { isSeated, roles } = await this.members.openRolesIn(
+      tx,
+      subject.participantId,
+      subject.userId,
+    );
+    const givable: RoleId[] = [];
+    for (const role of roles) {
+      if (await this.isAllowed(tx, actor, subject, isSeated ? 'give' : 'seat', [role])) {
+        givable.push(role);
+      }
+    }
+    return givable;
   }
 
   /**
@@ -311,19 +384,9 @@ export class ProjectSetupService {
     return this.database.withTenant(actor.tenantId, async (tx) => {
       const participant = await this.requireParticipant(tx, projectId, participantId);
       requireOwnCompany(actor, participant.organisationId, 'Participant');
-      const { isSeated, roles } = await this.members.openRolesIn(tx, participantId, userId);
-      const subject = { organisationId: participant.organisationId, userId };
-      const data: AssignableRoles['data'] = [];
-      for (const roleKey of roles) {
-        try {
-          await this.requireMayAct(tx, actor, subject, isSeated ? 'give' : 'seat', [roleKey]);
-        } catch (error) {
-          if (error instanceof DomainError && error.status === 403) continue;
-          throw error;
-        }
-        data.push({ roleKey, ...roleConditions(roleKey) });
-      }
-      return { data };
+      const subject = { organisationId: participant.organisationId, participantId, userId };
+      const givable = await this.givableRoles(tx, actor, subject);
+      return { data: givable.map((roleKey) => ({ roleKey, ...roleConditions(roleKey) })) };
     });
   }
 

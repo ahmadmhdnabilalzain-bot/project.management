@@ -622,6 +622,28 @@ describe('who seats whom (RULINGS 32)', () => {
     expect(await offered(rivalAdmin, rivalAdmin.userId)).toEqual([]);
   });
 
+  it('says on each seat what the caller may do to it', async () => {
+    const person = await seated(rivalAdmin, rival, rivalParticipant);
+    const seenBy = async (by: Signed) => {
+      const answer = await get(by, membersOf(rivalParticipant));
+      expect(answer.statusCode, answer.body).toBe(200);
+      return answer
+        .json<{ data: { projectMemberId: string }[] }>()
+        .data.find((row) => row.projectMemberId === person.seat);
+    };
+
+    expect(await seenBy(rivalAdmin)).toMatchObject({
+      mayGiveRole: true,
+      removableRoles: ['timekeeper_hr'],
+      mayUnseat: true,
+    });
+    expect(await seenBy(hostAdmin)).toMatchObject({
+      mayGiveRole: false,
+      removableRoles: [],
+      mayUnseat: true,
+    });
+  });
+
   it('tells nothing about another company through the list of roles', async () => {
     const answers = [
       await get(contractorAdmin, assignable(rivalParticipant, rivalAdmin.userId)),
