@@ -398,6 +398,63 @@ describe('the record port of submittals', () => {
   });
 });
 
+describe('a signer who loses access between the challenge and the decision', () => {
+  const RESIDENT = () => [users.get('resident')];
+  const PARTICIPANT = `update participants set status = $2 where organisation_id = $1`;
+
+  it.each([
+    [
+      'whose company is suspended',
+      () => run(PARTICIPANT, [IDS.consultant, 'suspended']),
+      () => run(PARTICIPANT, [IDS.consultant, 'active']),
+    ],
+    [
+      'whose membership ends',
+      () => run(`update memberships set status = 'inactive' where user_id = $1`, RESIDENT()),
+      () => run(`update memberships set status = 'active' where user_id = $1`, RESIDENT()),
+    ],
+    [
+      'who is taken off the project',
+      () => run(`update project_members set deleted_at = now() where user_id = $1`, RESIDENT()),
+      () => run(`update project_members set deleted_at = null where user_id = $1`, RESIDENT()),
+    ],
+  ])('refuses a person %s, and signs nothing', async (_who, takeAway, giveBack) => {
+    const { id } = await waitingForConsultant();
+    const open = await openStep('resident', id);
+    const { rowVersion } = await read('resident', id);
+    await stepUp('resident');
+    const issued = await call('resident', 'POST', '/signatures/challenges', {
+      body: {
+        recordType: 'submittal',
+        recordId: id,
+        stepId: open.stepId,
+        intentCode: 'approve_record',
+        outcome: 'approved',
+      },
+      version: rowVersion,
+    });
+    expect(issued.statusCode, issued.body).toBe(201);
+    const before = await count('select count(*)::int as n from grt_signature_event', []);
+
+    await takeAway();
+    try {
+      const response = await call('resident', 'POST', `/workflow/steps/${open.stepId}/decisions`, {
+        body: {
+          outcome: 'approved',
+          signature: signatureBody(issued.json<SignatureChallengeResponse>().challengeId),
+        },
+        version: open.rowVersion,
+      });
+
+      expect(response.statusCode, response.body).toBeGreaterThanOrEqual(401);
+      expect(response.statusCode, response.body).toBeLessThan(500);
+      expect(await count('select count(*)::int as n from grt_signature_event', [])).toBe(before);
+    } finally {
+      await giveBack();
+    }
+  });
+});
+
 /**
  * Both routes ask how the person signed in while a transaction is open. A refusal is written to the
  * security log only (`auth.stepup.requested` is not a tenant chain event), so it needs no second

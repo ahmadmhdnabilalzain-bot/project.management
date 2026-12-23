@@ -89,13 +89,13 @@ const audit = new AuditWriter();
 
 /** The sign-in as the real check reports it, with its event in the tenant's chain. */
 const stepUp: StepUpPort = {
-  require: async (_request: PrincipalRequest, level) => {
+  require: async (request: PrincipalRequest, level) => {
     if (!signedInRecently) throw new StepUpRequiredError(level);
     const eventId = randomUUID();
     await harness.database.withTenant(IDS.tenantA, (tx) =>
       audit.record(tx, {
         actorType: 'user',
-        actorId: principal.userId,
+        actorId: request.principal?.userId ?? principal.userId,
         action: 'auth.stepup.reauthenticated',
         recordType: 'auth_event',
         recordId: eventId,
@@ -114,11 +114,17 @@ const stepUp: StepUpPort = {
   },
 };
 
-const post = (url: string, rowVersion: number, payload: object, key: string = randomUUID()) =>
+const post = (
+  url: string,
+  rowVersion: number,
+  payload: object,
+  key: string = randomUUID(),
+  extra: Record<string, string> = {},
+) =>
   app.inject({
     method: 'POST',
     url: `/api/v1/projects/${IDS.projectA1}${url}`,
-    headers: { 'idempotency-key': `"${key}"`, 'if-match': `"${String(rowVersion)}"` },
+    headers: { 'idempotency-key': `"${key}"`, 'if-match': `"${String(rowVersion)}"`, ...extra },
     payload,
   });
 
@@ -157,6 +163,11 @@ beforeAll(async () => {
   harness = createHarness(postgres);
   harness.candidates.set('wide', [actor.reviewer, actor.reviewer2]);
   await publishTemplate(harness, 'wf.sign', definition(serial(step('review'))));
+  await postgres.adminPool.query(
+    `insert into users (id, tenant_id, display_name) values ($1, $2, 'Second reviewer')`,
+    [actor.reviewer2.userId, IDS.tenantA],
+  );
+  await publishTemplate(harness, 'wf.pair', definition(serial(step('wide'))));
   // Whoever prepared may not check.
   await publishTemplate(
     harness,
@@ -216,7 +227,11 @@ beforeAll(async () => {
     .getInstance()
     .addHook('onRequest', (request, _reply, done) => {
       const target = request as PrincipalRequest;
-      target.principal = principal;
+      // Two people at once: the second says who it is, since `principal` is one for the process.
+      target.principal =
+        request.headers['x-test-second'] === undefined
+          ? principal
+          : { ...principal, userId: actor.reviewer2.userId };
       target.scope = {
         tenantId: IDS.tenantA,
         projectId: IDS.projectA1,
@@ -638,5 +653,76 @@ describe('asking to sign what the decision would refuse', () => {
 
     expect(response.statusCode, response.body).toBe(422);
     expect(response.json()).toMatchObject({ code: 'DECISION_WOULD_STRAND_STEP' });
+  });
+});
+
+describe('what changes between the challenge and the decision', () => {
+  it('refuses a step that was reassigned to somebody else, and signs nothing', async () => {
+    const open = await openRecord();
+    const challengeId = await challenged(open);
+    harness.candidates.set('review', [actor.reviewer2]);
+    try {
+      await inScope(harness, actor.author, (tx) =>
+        harness.engine.reassign(tx, {
+          actor: actor.author,
+          instanceId: open.instanceId,
+          stepId: open.step.id,
+          reason: 'Away on leave.',
+        }),
+      );
+    } finally {
+      harness.candidates.delete('review');
+    }
+
+    const response = await decide(open, challengeId);
+
+    expect([403, 409], response.body).toContain(response.statusCode);
+    await expectNothingSigned(open);
+  });
+
+  it('lets one of two people who sign the same step at once, and refuses the other', async () => {
+    const open = await openRecord('wf.pair', 'wide');
+    const mine = await challenged(open);
+    const second = { 'x-test-second': '1' };
+    const theirs = await post(
+      '/signatures/challenges',
+      1,
+      challengeBody(open),
+      randomUUID(),
+      second,
+    );
+    expect(theirs.statusCode, theirs.body).toBe(201);
+    const reached = Promise.withResolvers<undefined>();
+    const held = Promise.withResolvers<undefined>();
+    sealGate = {
+      entered: () => {
+        reached.resolve(undefined);
+      },
+      release: held.promise,
+    };
+
+    const first = decide(open, mine).then((response) => response);
+    await reached.promise;
+    const other = post(
+      `/workflow/steps/${open.step.id}/decisions`,
+      open.step.rowVersion,
+      {
+        outcome: 'approved',
+        signature: signature(theirs.json<SignatureChallengeResponse>().challengeId),
+      },
+      randomUUID(),
+      second,
+    ).then((response) => response);
+    await waitForALockWaiter();
+    held.resolve(undefined);
+    const [won, lost] = await Promise.all([first, other]);
+
+    expect(won.statusCode, won.body).toBe(200);
+    expect(lost.statusCode, lost.body).toBe(409);
+    expect(
+      await count('select count(*)::int as n from grt_signature_event where record_id = $1', [
+        open.recordId,
+      ]),
+    ).toBe(1);
   });
 });
