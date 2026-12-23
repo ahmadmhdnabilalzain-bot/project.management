@@ -148,9 +148,13 @@ and [named-people-privacy.md](named-people-privacy.md) section 3 win:
 - The event id starts with the device time (UUIDv7 layout), so the list walks the reader's own
   grants newest first.
 - The reference is the platform worker id. The vendor map is M10-4a.
+- M10-2a slice B: an entry typed by hand is an `attendance_event` with no device, inserted by
+  the holder of the worker. Its co-signing is `attendance_event_decision`, a part of the event
+  with no grants of its own, one per event. The queue holds hand entries only; decisions on a
+  device's unverified events are not built.
 - Not yet built: `ref`, `source`, `verification_hint`, `debounced`, `VELOCITY_FLAG`,
   `TIME_AFTER_SEND`, signatures, `confidence`, `batch_id`, `import_id`, `cosigned_by`, the
-  per-event audit line and the headcount refresh.
+  per-event audit line of a device's event and the headcount refresh.
 
 | Column | Notes |
 | --- | --- |
@@ -388,15 +392,15 @@ The ingest body is `{ batchId, sentAtDeviceTime, events: [NormalisedEvent...] }`
 | `GET /attendance/manpower` | `attendance_event:view` | 200 headcount by trade for a date (section 9.5) | `VALIDATION_FAILED` |
 | `GET /attendance/review-queue` | `attendance_review:view` | 200 | |
 | `POST /attendance/review-queue/decisions` | `attendance_review:decide` | 200 with the decisions | `FORBIDDEN` (the supervisor rule), `ATTENDANCE_BULK_NOT_ALLOWED` **(new)**, `REFERENCE_INVALID` |
-| `POST /attendance/events` | `attendance_event:create` | 201 a manual event, `unverified` until co-signed | `REFERENCE_INVALID`, `VALIDATION_FAILED`, `ATTENDANCE_EVENT_IN_FUTURE` **(new)** |
-| `POST /attendance/events/{eventId}/cosign` | `attendance_event:approve` | 200 | `FORBIDDEN` (creator), `NOT_FOUND` |
+| `POST /attendance/events` | `attendance_event:create` | 201 a manual event, `unverified` until co-signed | `REFERENCE_INVALID`, `VALIDATION_FAILED` (also a time ahead of the server, 422), `FORBIDDEN` |
+| `POST /attendance/events/{eventId}/cosign` | `attendance_event:approve` | 200 | `FORBIDDEN` (creator, or a device's event), `NOT_FOUND`, `CONFLICT` (decided, or the corrected event has a confirmed correction), `VALIDATION_FAILED` (422, not a hand entry) |
 | `POST /attendance/imports` | `attendance_event:create` | 201 `pending_cosign` | `IMPORT_MAPPING_INVALID`, `IMPORT_DUPLICATE_FILE`, `VALIDATION_FAILED` |
 | `POST /attendance/imports/{importId}/cosign`, `.../reject` | `attendance_event:approve` | 200 | `FORBIDDEN` (uploader), `NOT_FOUND` |
 | `POST /attendance/muster/export` | `attendance_event:view` | 202 with a document job (ADR-0017) | `RATE_LIMITED` |
 
 ### 7.4 Error codes
 
-All new codes use the `SCREAMING_SNAKE_CASE` form and each has one owner, this module (`docs/api/conventions.md` §6.3): `ENROLMENT_CODE_INVALID` (422), `DEVICE_NOT_ENROLLED` (422), `DEVICE_STATE_INVALID` (422), `DEVICE_KIND_UNSUPPORTED` (422), `DEVICE_REVOKED` (403), `IMPORT_MAPPING_INVALID` (422), `IMPORT_DUPLICATE_FILE` (422), `ATTENDANCE_BULK_NOT_ALLOWED` (422), `ATTENDANCE_EVENT_IN_FUTURE` (422). None is a 409. `SEQUENCE_REUSED`, `EVENT_SIGNATURE_INVALID` and the unverified reasons are per-event result reasons, not HTTP errors.
+All new codes use the `SCREAMING_SNAKE_CASE` form and each has one owner, this module (`docs/api/conventions.md` §6.3): `ENROLMENT_CODE_INVALID` (422), `DEVICE_NOT_ENROLLED` (422), `DEVICE_STATE_INVALID` (422), `DEVICE_KIND_UNSUPPORTED` (422), `DEVICE_REVOKED` (403), `IMPORT_MAPPING_INVALID` (422), `IMPORT_DUPLICATE_FILE` (422), `ATTENDANCE_BULK_NOT_ALLOWED` (422). None is a 409. `SEQUENCE_REUSED`, `EVENT_SIGNATURE_INVALID` and the unverified reasons are per-event result reasons, not HTTP errors.
 
 ## 8. The R1 kiosk: an installable web route
 
@@ -493,7 +497,7 @@ Inputs to the dashboards design: "on site now" and "present today" (headcount ro
 
 ### 10.1 Audit events
 
-One vocabulary from ADR-0010 D5, written to `audit_event` with identifiers and hashes only: `device.enrol_requested`, `device.enrol_approved`, `device.activated`, `device.key_rotated`, `device.secret_rotated`, `device.revoked`, `device.lost_reported`, `device.wipe_acked`, `device.auth_failed` (sampled over a rate), `device.heartbeat_missed`, `device.heartbeat_recovered`, `attendance.event_accepted`, `attendance.event_unverified`, `attendance.event_rejected`, `attendance.review_decided`, `attendance.import_created`, `attendance.import_cosigned`, `kiosk.tbt_signed`, `kiosk.induction_signed`, `kiosk.lookup_denied`. Every entry carries `request_id`, `tenant_id`, `project_id`, `actor_kind` (`user`, `device`, `adapter`, `worker_via_device`), `device_id`, an opaque `worker_ref` (never a name), `outcome`, `reason_code`, `server_ts` and `device_ts`. A refused separation-of-duties check is audited with both user ids.
+One vocabulary from ADR-0010 D5, written to `audit_event` with identifiers and hashes only: `device.enrol_requested`, `device.enrol_approved`, `device.activated`, `device.key_rotated`, `device.secret_rotated`, `device.revoked`, `device.lost_reported`, `device.wipe_acked`, `device.auth_failed` (sampled over a rate), `device.heartbeat_missed`, `device.heartbeat_recovered`, `attendance.event_accepted`, `attendance.event_unverified`, `attendance.event_rejected`, `attendance.entry_typed`, `attendance.review_decided`, `attendance.import_created`, `attendance.import_cosigned`, `kiosk.tbt_signed`, `kiosk.induction_signed`, `kiosk.lookup_denied`. Every entry carries `request_id`, `tenant_id`, `project_id`, `actor_kind` (`user`, `device`, `adapter`, `worker_via_device`), `device_id`, an opaque `worker_ref` (never a name), `outcome`, `reason_code`, `server_ts` and `device_ts`. A refused separation-of-duties check is audited with both user ids.
 
 ### 10.2 Metrics with explicit attribute keys (ADR-0018)
 

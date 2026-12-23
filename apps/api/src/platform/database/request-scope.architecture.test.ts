@@ -25,6 +25,10 @@ const WITH_SCOPE_CALLERS = [
   'modules/attendance-devices/ingest-audit.ts',
   // The events granted to the principal's organisation on the route's project.
   'modules/attendance-events/attendance-event.list.ts',
+  // The event a co-signing targets, and the person put back on a stored answer: both as the
+  // principal's organisation.
+  'modules/attendance-events/attendance-event.resource.ts',
+  'modules/attendance-events/attendance-entry.service.ts',
   // Files are class WSH: tenant and project of the route (the orphan sweep takes them from the
   // storage key). No party binding: the parent record's permissions decide who reaches a file.
   'modules/attachments/attachment.repository.ts',
@@ -61,6 +65,8 @@ const WITH_SCOPE_CALLERS = [
   'modules/document-control/submittals/submittal-draft.service.ts',
   // Files on a revision: tenant and project of the record scope, and the principal's organisation.
   'modules/document-control/submittals/submittal-attachments.ts',
+  // After a refused submit: asks again for queued copies, in the request's own scope.
+  'modules/document-control/submittals/submittal-copy-requests.ts',
   // Drawings: tenant and project of the route and the organisation of the principal.
   'modules/document-control/register/drawing.service.ts',
   // Invitations: the organisation an invitation is for (checked to be a login organisation of the
@@ -131,6 +137,9 @@ const PARTY_BINDING_FILES = [
   'modules/attendance-devices/attendance-device.controller.ts',
   // The reader of attendance events: the principal's organisation.
   'modules/attendance-events/attendance-event.list.ts',
+  // Entries typed by hand and their co-signing: the principal's organisation, never a request value.
+  'modules/attendance-events/attendance-event.resource.ts',
+  'modules/attendance-events/attendance-entry.service.ts',
   // Binds the organisation of the principal the factory built, never one from the request.
   'modules/blockers/blocker.controller.ts',
   // Binds the organisation of the authenticated principal, nothing from the request: on reads

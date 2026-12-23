@@ -36,3 +36,24 @@ export const NO_STAND_IN_REASONS = [
   'OTHER_MAIN_CONTRACTOR',
 ] as const;
 export type NoStandInReason = (typeof NO_STAND_IN_REASONS)[number];
+
+/** Why a company typed an entry by hand. No free text: it could name a person. */
+export const ENTRY_REASONS = [
+  'DEVICE_UNAVAILABLE',
+  'FORGOT_TO_SWIPE',
+  'CREDENTIAL_PROBLEM',
+  /** The only reason that names an earlier event, which the new row corrects. */
+  'WRONG_RECORD',
+] as const;
+export type EntryReason = (typeof ENTRY_REASONS)[number];
+
+export const DECISIONS = ['confirmed', 'rejected'] as const;
+export type DecisionKind = (typeof DECISIONS)[number];
+
+export const REJECTION_REASONS = [
+  'NOT_ON_SITE',
+  'WRONG_TIME',
+  'WRONG_WORKER',
+  'DUPLICATE',
+] as const;
+export type RejectionReason = (typeof REJECTION_REASONS)[number];
