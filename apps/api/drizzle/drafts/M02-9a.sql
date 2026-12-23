@@ -184,31 +184,37 @@ CREATE TRIGGER "rfis_bump_row_version" BEFORE UPDATE ON "rfis"
 FOR EACH ROW EXECUTE FUNCTION "bump_row_version"();--> statement-breakpoint
 -- Both companies hold the record and may write its row, so the database says who may move it on:
 -- the company asked answers and asks back; the company that asks sends, replies, closes and
--- withdraws. What was sent never changes, and closed or withdrawn is the end.
+-- withdraws. What a move records changes with that move alone, what was sent never changes, and
+-- closed or withdrawn is the end.
 CREATE FUNCTION "rfi_keeps_its_course"() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
 	v_party uuid := nullif(current_setting('app.party_org_id', true), '')::uuid;
+	v_move text := 'none';
 BEGIN
 	IF TG_OP = 'INSERT' THEN
 		IF NEW.state <> 'draft' OR NEW.owner_org_id IS DISTINCT FROM v_party THEN
 			RAISE EXCEPTION 'a request begins as a draft of the company that asks' USING ERRCODE = 'check_violation';
+		END IF;
+		IF NEW.clarification_asked_at IS NOT NULL OR NEW.paused_days <> 0 OR NEW.cost_impact IS NOT NULL
+			OR NEW.time_impact IS NOT NULL OR NEW.answered_at IS NOT NULL OR NEW.closed_at IS NOT NULL
+			OR NEW.void_reason IS NOT NULL THEN
+			RAISE EXCEPTION 'a draft has nothing of what happens after it is sent' USING ERRCODE = 'check_violation';
 		END IF;
 		RETURN NEW;
 	END IF;
 	IF OLD.state IN ('closed', 'voided') THEN
 		RAISE EXCEPTION 'a closed or withdrawn request cannot change' USING ERRCODE = 'check_violation';
 	END IF;
-	IF NEW.owner_org_id IS DISTINCT FROM OLD.owner_org_id THEN
-		RAISE EXCEPTION 'a request stays with the company that asks' USING ERRCODE = 'check_violation';
+	IF ROW(NEW.owner_org_id, NEW.created_by, NEW.created_at)
+		IS DISTINCT FROM ROW(OLD.owner_org_id, OLD.created_by, OLD.created_at) THEN
+		RAISE EXCEPTION 'who made a request, and when, cannot change' USING ERRCODE = 'check_violation';
 	END IF;
 	IF OLD.state = 'draft' THEN
 		IF v_party IS DISTINCT FROM OLD.owner_org_id OR NEW.state NOT IN ('draft', 'open') THEN
 			RAISE EXCEPTION 'only its owner changes or sends a draft' USING ERRCODE = 'check_violation';
 		END IF;
-		RETURN NEW;
-	END IF;
-	IF ROW(NEW.ref, NEW.subject, NEW.question, NEW.lang, NEW.discipline_code, NEW.location_node_id,
+	ELSIF ROW(NEW.ref, NEW.subject, NEW.question, NEW.lang, NEW.discipline_code, NEW.location_node_id,
 			NEW.addressed_org_id, NEW.subcontractor_org_id, NEW.place, NEW.drawing_ref, NEW.spec_section,
 			NEW.answer_days, NEW.sent_at,
 			NEW.critical_path, NEW.blocked_description, NEW.blocked_from)
@@ -219,31 +225,59 @@ BEGIN
 		RAISE EXCEPTION 'what was sent cannot change' USING ERRCODE = 'check_violation';
 	END IF;
 	IF NEW.state IS DISTINCT FROM OLD.state THEN
-		IF NOT (CASE
-			WHEN NEW.state IN ('clarification_requested', 'answered')
-				THEN OLD.state = 'open' AND v_party = OLD.addressed_org_id
-			WHEN NEW.state = 'open'
-				THEN OLD.state = 'clarification_requested' AND v_party = OLD.owner_org_id
-			WHEN NEW.state = 'closed'
-				THEN OLD.state = 'answered' AND v_party = OLD.owner_org_id
-			WHEN NEW.state = 'voided'
-				THEN OLD.state IN ('open', 'clarification_requested') AND v_party = OLD.owner_org_id
-			ELSE false
-		END) THEN
+		v_move := CASE
+			WHEN OLD.state = 'draft' THEN 'send'
+			WHEN OLD.state = 'open' AND NEW.state = 'clarification_requested'
+				AND v_party = OLD.addressed_org_id THEN 'ask'
+			WHEN OLD.state = 'open' AND NEW.state = 'answered'
+				AND v_party = OLD.addressed_org_id THEN 'answer'
+			WHEN OLD.state = 'clarification_requested' AND NEW.state = 'open'
+				AND v_party = OLD.owner_org_id THEN 'reply'
+			WHEN OLD.state = 'answered' AND NEW.state = 'closed'
+				AND v_party = OLD.owner_org_id THEN 'close'
+			WHEN OLD.state IN ('open', 'clarification_requested') AND NEW.state = 'voided'
+				AND v_party = OLD.owner_org_id THEN 'void'
+		END;
+		IF v_move IS NULL THEN
 			RAISE EXCEPTION 'a request cannot go from % to % for this company', OLD.state, NEW.state USING ERRCODE = 'check_violation';
 		END IF;
+	END IF;
+	IF (v_move NOT IN ('send', 'reply') AND NEW.due_on IS DISTINCT FROM OLD.due_on)
+		OR (v_move <> 'reply' AND NEW.paused_days IS DISTINCT FROM OLD.paused_days)
+		OR (v_move <> 'ask' AND NEW.clarification_asked_at IS DISTINCT FROM OLD.clarification_asked_at)
+		OR (v_move <> 'answer' AND ROW(NEW.cost_impact, NEW.time_impact, NEW.answered_at)
+			IS DISTINCT FROM ROW(OLD.cost_impact, OLD.time_impact, OLD.answered_at))
+		OR (v_move <> 'close' AND NEW.closed_at IS DISTINCT FROM OLD.closed_at)
+		OR (v_move <> 'void' AND NEW.void_reason IS DISTINCT FROM OLD.void_reason) THEN
+		RAISE EXCEPTION 'this is recorded only by the step it belongs to' USING ERRCODE = 'check_violation';
 	END IF;
 	RETURN NEW;
 END;
 $$;--> statement-breakpoint
 CREATE TRIGGER "rfis_course" BEFORE INSERT OR UPDATE ON "rfis"
 FOR EACH ROW EXECUTE FUNCTION "rfi_keeps_its_course"();--> statement-breakpoint
+-- An entry is written by the company whose turn it is: the company asked while the request is open,
+-- the company that asks while a clarification is awaited. The row is held while it is checked.
 CREATE FUNCTION "rfi_entry_is_of_the_writer"() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+	v_party uuid := nullif(current_setting('app.party_org_id', true), '')::uuid;
+	v_rfi record;
 BEGIN
-	IF NEW.org_id IS DISTINCT FROM nullif(current_setting('app.party_org_id', true), '')::uuid THEN
+	IF NEW.org_id IS DISTINCT FROM v_party THEN
 		RAISE EXCEPTION 'an entry is written in the name of its own company' USING ERRCODE = 'check_violation';
 	END IF;
+	SELECT state, owner_org_id, addressed_org_id INTO v_rfi
+		FROM public.rfis WHERE id = NEW.rfi_id FOR SHARE;
+	IF NOT coalesce(CASE
+		WHEN NEW.kind IN ('answer', 'clarification')
+			THEN v_rfi.state = 'open' AND v_party = v_rfi.addressed_org_id
+		WHEN NEW.kind = 'reply'
+			THEN v_rfi.state = 'clarification_requested' AND v_party = v_rfi.owner_org_id
+	END, false) THEN
+		RAISE EXCEPTION 'this company cannot write that on the request now' USING ERRCODE = 'check_violation';
+	END IF;
+	NEW.created_at := now();
 	RETURN NEW;
 END;
 $$;--> statement-breakpoint

@@ -294,7 +294,6 @@ export class RfiService {
         lang: step.entry.input.lang,
         orgId: caller.orgId,
         createdBy: caller.userId,
-        createdAt: this.dependencies.clock.now(),
       });
     }
     await this.write(tx, caller, id, step.set);

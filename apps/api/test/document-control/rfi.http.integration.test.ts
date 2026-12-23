@@ -4,10 +4,12 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { RfiDetail, RfiListResponse, RfiParties } from '@pm/contracts';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { IDS } from '../grants/grants-fixture.js';
+import { backdate } from '../support/backdate.js';
 import {
   call,
+  DAY_MS,
   fixture,
   run,
   startStory,
@@ -249,7 +251,7 @@ describe('a request that is sent', () => {
       [IDS.consultant, `subject = 'Rewritten'`],
       [IDS.consultant, `state = 'closed'`],
       [IDS.contractor, `state = 'answered'`],
-      [IDS.contractor, `due_on = null`],
+      [IDS.contractor, `due_on = due_on + 1`],
     ] as const) {
       await expect(
         fixture.asParty(party, (tx) => tx.execute(`update rfis set ${set} where id = '${id}'`)),
@@ -265,7 +267,8 @@ describe('a clarification', () => {
     const before = await read('engineer', id);
 
     const asked = await done('resident', id, 'request-clarification');
-    await run(
+    await backdate(
+      fixture.postgres.adminPool,
       `update rfis set clarification_asked_at = now() - interval '3 days',
          due_on = current_date - 1 where id = $1`,
       [id],
@@ -357,6 +360,38 @@ describe('an answer', () => {
     expect((await read('resident', id)).entries.length).toBe(both[0].statusCode === 200 ? 1 : 0);
   });
 
+  it('given twice at the same moment is recorded once', async () => {
+    const id = await sent();
+    const { rowVersion } = await read('resident', id);
+    // The row is held from outside until both requests wait for it, so they truly run together.
+    const holder = await fixture.postgres.adminPool.connect();
+    let both: ReturnType<typeof command>[];
+    try {
+      await holder.query('begin');
+      await holder.query('select 1 from rfis where id = $1 for update', [id]);
+      both = [1, 2].map(() => command('resident', id, 'answer', { version: rowVersion }));
+      await vi.waitFor(
+        async () => {
+          const waiting = await run(
+            `select 1 from pg_stat_activity where wait_event_type = 'Lock'
+               and datname = current_database()`,
+            [],
+          );
+          expect(waiting.rowCount).toBeGreaterThanOrEqual(2);
+        },
+        { timeout: 10_000 },
+      );
+      await holder.query('commit');
+    } finally {
+      holder.release();
+    }
+
+    const statuses = (await Promise.all(both)).map((response) => response.statusCode);
+
+    expect(statuses.sort()).toEqual([200, 409]);
+    expect((await read('resident', id)).entries).toHaveLength(1);
+  });
+
   it('is replayed, not repeated, for one key', async () => {
     const id = await sent();
     const { rowVersion } = await read('resident', id);
@@ -423,11 +458,116 @@ describe('an unanswered request', () => {
   it('is overdue once its day has passed, and the log can show only those', async () => {
     const late = await sent();
     const fine = await sent();
-    await run(`update rfis set due_on = current_date - 2 where id = $1`, [late]);
+    await backdate(
+      fixture.postgres.adminPool,
+      `update rfis set due_on = current_date - 2 where id = $1`,
+      [late],
+    );
 
     expect((await read('resident', late)).overdue).toBe(true);
     const overdue = await listed('resident', '?filter%5Boverdue%5D=true');
     expect(overdue).toContain(late);
     expect(overdue).not.toContain(fine);
+  });
+});
+
+/** What a company can do to a request with its own database scope, past every route. */
+describe('the database, past the routes', () => {
+  const as = (party: string, text: string) => fixture.asParty(party, (tx) => tx.execute(text));
+  const refused = (party: string, text: string, label = text) =>
+    expect(as(party, text), label).rejects.toMatchObject({ cause: { code: '23514' } });
+  const set = (party: string, id: string, columns: string) =>
+    refused(party, `update rfis set ${columns} where id = '${id}'`, `${party}: ${columns}`);
+  const insertEntry = (id: string, kind: string, party: string, more = ['', '']) =>
+    `insert into rfi_entries (tenant_id, project_id, rfi_id, kind, body, lang, org_id, created_by${more[0]})
+     select tenant_id, project_id, id, '${kind}', 'Words.', 'en', '${party}', created_by${more[1]}
+       from rfis where id = '${id}'`;
+
+  const OF_A_MOVE = [
+    `due_on = due_on + 7`,
+    `paused_days = 5`,
+    `clarification_asked_at = now()`,
+    `cost_impact = true`,
+    `time_impact = true`,
+    `void_reason = 'Raised twice.'`,
+    `answered_at = now()`,
+    `closed_at = now()`,
+  ];
+  const NEVER = [`created_by = '${randomUUID()}'`, `created_at = now() - interval '9 days'`];
+
+  it('keeps what only a move may change, from both companies', async () => {
+    const id = await sent();
+
+    for (const party of [IDS.consultant, IDS.contractor]) {
+      for (const columns of [...OF_A_MOVE, ...NEVER]) await set(party, id, columns);
+    }
+  });
+
+  it('keeps the same on a draft', async () => {
+    const id = await create();
+
+    for (const columns of [...OF_A_MOVE.slice(1), ...NEVER]) await set(IDS.contractor, id, columns);
+  });
+
+  it('lets a move change what belongs to it, and nothing that belongs to another', async () => {
+    const id = await sent();
+    const answer = `state = 'answered', answered_at = now(), cost_impact = false, time_impact = false`;
+    for (const extra of [`due_on = due_on + 7`, `closed_at = now()`, `void_reason = 'x'`]) {
+      await set(IDS.consultant, id, `${answer}, ${extra}`);
+    }
+    await set(
+      IDS.consultant,
+      id,
+      `state = 'clarification_requested',
+      clarification_asked_at = now(), due_on = due_on + 7`,
+    );
+    await set(IDS.contractor, id, `state = 'voided', void_reason = 'x', time_impact = true`);
+
+    await done('resident', id, 'answer');
+    await set(IDS.contractor, id, `state = 'closed', closed_at = now(), cost_impact = true`);
+    await set(IDS.consultant, id, `cost_impact = true`);
+  });
+
+  it('takes an entry only from the company whose turn it is', async () => {
+    const id = await sent();
+    const wrong = async (party: string, kind: string) =>
+      refused(party, insertEntry(id, kind, party), `${kind} by ${party}`);
+
+    await wrong(IDS.contractor, 'answer');
+    await wrong(IDS.contractor, 'clarification');
+    await wrong(IDS.contractor, 'reply');
+    await wrong(IDS.consultant, 'reply');
+
+    await done('resident', id, 'request-clarification');
+    await wrong(IDS.consultant, 'answer');
+    await wrong(IDS.consultant, 'clarification');
+    await wrong(IDS.consultant, 'reply');
+    await wrong(IDS.contractor, 'answer');
+  });
+
+  it.each(['draft', 'answered', 'closed', 'voided'])('takes no entry while %s', async (state) => {
+    const id = state === 'draft' ? await create() : await sent();
+    if (state === 'voided') await done('manager', id, 'void');
+    if (state === 'answered' || state === 'closed') await done('resident', id, 'answer');
+    if (state === 'closed') await done('manager', id, 'close');
+
+    for (const party of state === 'draft' ? [IDS.contractor] : [IDS.contractor, IDS.consultant]) {
+      for (const kind of ['clarification', 'reply', 'answer']) {
+        await refused(party, insertEntry(id, kind, party), `${kind} by ${party}`);
+      }
+    }
+  });
+
+  it('dates an entry itself', async () => {
+    const id = await sent();
+
+    await as(
+      IDS.consultant,
+      insertEntry(id, 'answer', IDS.consultant, [', created_at', `, '2000-01-01'`]),
+    );
+
+    const stored = await run(`select created_at from rfi_entries where rfi_id = $1`, [id]);
+    const [row] = stored.rows as { created_at: Date }[];
+    expect(Math.abs(Date.now() - (row?.created_at.getTime() ?? 0))).toBeLessThan(DAY_MS);
   });
 });

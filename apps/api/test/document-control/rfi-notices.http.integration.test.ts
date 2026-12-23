@@ -5,10 +5,12 @@
 import type { RfiDetail, WorkItemListResponse } from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { IDS } from '../grants/grants-fixture.js';
+import { backdate } from '../support/backdate.js';
 import {
   BASE,
   call,
   deliver,
+  fixture,
   join,
   run,
   startWorld,
@@ -113,7 +115,11 @@ describe('a request for information', () => {
     await waitsOnlyFor(id, { resident: 'rfiAnswer' });
     expect(await work('resident', id)).toEqual([{ kind: 'rfiAnswer', overdue: false, due: true }]);
 
-    await run(`update rfis set due_on = current_date - 2 where id = $1`, [id]);
+    await backdate(
+      fixture.postgres.adminPool,
+      `update rfis set due_on = current_date - 2 where id = $1`,
+      [id],
+    );
     expect(await work('resident', id)).toEqual([{ kind: 'rfiAnswer', overdue: true, due: true }]);
   });
 
