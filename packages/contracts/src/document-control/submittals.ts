@@ -1,3 +1,4 @@
+import { namedWorkPackageSchema } from './submittal-work-packages.js';
 import { z } from 'zod';
 import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
 import { defineRoute, LIST_CURSOR_MAX } from '../route-contract.js';
@@ -208,11 +209,20 @@ export const submittalRevisionSchema = z.object({
 });
 export type SubmittalRevision = z.infer<typeof submittalRevisionSchema>;
 
-/** One submittal with the revisions the caller's company may see, newest first. */
+export const SUBMITTAL_COPY_STATES = ['not_needed', 'pending', 'ready', 'refused'] as const;
+export type SubmittalCopyState = (typeof SUBMITTAL_COPY_STATES)[number];
+
 /** What one file of a revision is. The file itself is an attachment of the revision. */
 export const submittalFileSchema = z.object({
   attachmentId: z.uuid(),
   role: z.enum(SUBMITTAL_FILE_ROLES),
+  /**
+   * The copy a reviewer reads, stamps and signs: a PDF has one made after it passes its check,
+   * and it cannot be sent before. Anything else needs none.
+   */
+  copyState: z.enum(SUBMITTAL_COPY_STATES),
+  /** Why no copy can be made. Only the company that uploaded the file reads it. */
+  copyFailureCode: z.string().nullable(),
 });
 export type SubmittalFile = z.infer<typeof submittalFileSchema>;
 
@@ -221,7 +231,10 @@ export const setSubmittalFileRequestSchema = z.strictObject({
 });
 export type SetSubmittalFileRequest = z.infer<typeof setSubmittalFileRequestSchema>;
 
+/** One submittal with the revisions the caller's company may see, newest first. */
 export const submittalDetailSchema = submittalSchema.extend({
+  /** The work package of the revision shown, so that whoever reads the record sees its name. */
+  workPackage: namedWorkPackageSchema.nullable(),
   /** The files of the revision shown, each with what it is. */
   files: z.array(submittalFileSchema),
   revisions: z.array(submittalRevisionSchema),
@@ -232,6 +245,27 @@ export const submittalDetailSchema = submittalSchema.extend({
   reviewSteps: z.array(submittalReviewStepSchema.extend({ comment: z.string().nullable() })),
 });
 export type SubmittalDetail = z.infer<typeof submittalDetailSchema>;
+
+/**
+ * One revision as it was sent and answered, for whoever was given it. Its `state` is its own, so a
+ * later withdrawal of the submittal does not rewrite it. Its files are downloaded through the
+ * attachment routes.
+ */
+export const submittalRevisionDetailSchema = submittalRevisionSchema.extend({
+  submittalId: z.uuid(),
+  titleEn: z.string().nullable(),
+  titleAr: z.string().nullable(),
+  specSection: z.string().nullable(),
+  countryOfOrigin: z.string().nullable(),
+  drawingRef: z.string().nullable(),
+  disciplineCode: z.string().nullable(),
+  wbsNodeId: z.uuid().nullable(),
+  locationNodeId: z.uuid().nullable(),
+  subcontractorOrganisationId: z.uuid().nullable(),
+  files: z.array(submittalFileSchema),
+  reviewSteps: z.array(submittalReviewStepSchema.extend({ comment: z.string().nullable() })),
+});
+export type SubmittalRevisionDetail = z.infer<typeof submittalRevisionDetailSchema>;
 
 export const submittalListSchema = z.object({
   data: z.array(submittalSchema),
@@ -338,6 +372,19 @@ export const removeSubmittalFileRoute = defineRoute({
   responses: {
     200: { description: 'The draft without the file’s role', schema: submittalDetailSchema },
     ...fileFailures,
+  },
+});
+
+export const getSubmittalRevisionRoute = defineRoute({
+  operationId: 'getSubmittalRevision',
+  method: 'get',
+  path: `${ITEM}/revisions/{revisionId}`,
+  summary: 'One revision with its files, its decisions and their comments.',
+  tags,
+  responses: {
+    200: { description: 'The revision', schema: submittalRevisionDetailSchema },
+    403: forbidden,
+    404: hidden,
   },
 });
 

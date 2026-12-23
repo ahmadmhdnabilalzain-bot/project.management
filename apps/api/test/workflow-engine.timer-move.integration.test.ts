@@ -88,13 +88,38 @@ async function databaseWithInstances(lastIndex: 11 | 14) {
     extra: Record<string, unknown> = {},
     instanceId: string = instances[recordClass],
   ): Promise<string> => {
+    const stepId = randomUUID();
+    // The step the timer counts down, as the engine wrote it. An unknown instance has none.
+    if (instanceId === instances[recordClass]) {
+      const step: Record<string, unknown> = {
+        id: stepId,
+        tenant_id: tenant,
+        project_id: project,
+        instance_id: instanceId,
+        step_key: stepId,
+        stage_index: 0,
+        cycle: 1,
+        status: 'open',
+        candidates: '[]',
+        ...(recordClass === 'grt' ? { record_type: 'submittal', record_id: record } : {}),
+        ...(recordClass === 'con' ? { contract_id: CONTRACT } : {}),
+      };
+      const table = FAMILIES[recordClass].replace('instance', 'step');
+      await database.admin.query(
+        `insert into ${table} (${Object.keys(step).join(', ')})
+         values (${Object.keys(step)
+           .map((_, index) => `$${String(index + 1)}`)
+           .join(', ')})`,
+        Object.values(step),
+      );
+    }
     const row = {
       id: randomUUID(),
       tenant_id: tenant,
       project_id: project,
       instance_class: recordClass,
       instance_id: instanceId,
-      step_id: randomUUID(),
+      step_id: stepId,
       kind: 'breach',
       level: 0,
       fire_at: '2030-01-01T00:00:00Z',
