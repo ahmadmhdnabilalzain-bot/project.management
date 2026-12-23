@@ -291,8 +291,6 @@ describe('the runtime role', () => {
     'planned_curve_override',
     'baseline_programme_item',
     'wbs_progress_config',
-    'progress_weight_set',
-    'progress_weight',
   ])('cannot write %s', async (table) => {
     const write = harness.database.withScope({ tenantId: TENANT, projectId: PROJECT }, (tx) =>
       tx.execute(sql.raw(`insert into ${table} default values`)),

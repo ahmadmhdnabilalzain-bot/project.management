@@ -17,7 +17,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   back_charge
   ball_in_court
   bank_profile
-  baseline
   bid_decision
   bim_link
   bond
@@ -122,7 +121,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   rfq
   risk
   rulepack
-  schedule
   search
   shipment
   site_certified_item
@@ -149,7 +147,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   vendorinvoice
   warranty
   waste
-  wbs
   weather_hold
   weather_observation
   weather_rule

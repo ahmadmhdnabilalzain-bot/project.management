@@ -723,7 +723,8 @@ Every route sits under `/v1/projects/{projectId}` (ruling R5). JSON field names 
 | `POST /progress/entries` | Record a claim for a leaf | `progress:edit` (A1, A2, A3, A4). A contractor other than the main contractor records on its own packages only; another leaf is `REFERENCE_INVALID` |
 | `POST /progress/entries/{id}/verifications` | Accept, adjust or reject | `progress:verify` (A1, A4) |
 | `GET /progress/s-curve?scope=&from=&to=` | Series from the read model | `progress:view` |
-| `POST /progress/weight-sets` | Create a draft (basis `equal`, `manual`, `effort`, `manual_declared`) | `wbs:edit` |
+| `GET /progress/weight-sets`, `GET /progress/weight-sets/{id}`, `GET /progress/weight-sets/{id}/weights` | The sets newest first, one set with what stands between a draft and activation, and the tree with its weights | `schedule:view`; a draft is shown to contractors only |
+| `POST /progress/weight-sets` | Create a draft (basis `equal`, `manual`, `manual_declared`; an `effort` set comes from the baseline import) | `wbs:edit` |
 | `PUT /progress/weight-sets/{id}/weights` | Replace weights in a draft | `wbs:edit` |
 | `POST /progress/weight-sets/{id}/normalise` | Rescale a draft by largest remainder | `wbs:edit` |
 | `POST /progress/weight-sets/{id}/activate` | Validate and activate | `wbs:edit` |
@@ -748,6 +749,8 @@ Every route sits under `/v1/projects/{projectId}` (ruling R5). JSON field names 
 | `POST /progress-reports/{id}/revisions` | Start a revision with a reason | `progress_report:submit` |
 | `POST /document-jobs` (the unified ADR-0017 route, with `templateId` `progress_report.<profileKey>` and `recordRef` of the report) | Request a document (`202`, job id). No bespoke route. | `progress_report:export` |
 | `POST /progress-reports/{id}/filings` | Record filing with an authority | `progress_report:record_submission` |
+
+**Whose they are.** The weights and the baseline programme are the main contractor's (RULINGS §28): the resolver names its participant company as the owner, and `wbs:edit` and `schedule:*` of the project manager and the planner carry "A2 outside the main contractor". A project with two main contractors lets each of them act; a project with none answers `PROGRESS_NO_MAIN_CONTRACTOR`. A suspended main contractor reads and does not write. `manual` and `manual_declared` drafts start from the weights in force, group by group, and from the equal split where a group changed.
 
 **Cursors.** Every list cursor is to be the signed one of conventions §2.2, from `platform/http/cursor`: bound to its list, sort order, tenant and filters, valid for 24 hours. The signing key is derived by HKDF, under the label `pm.list-cursor.v1`, from `AUTH_IP_PEPPER`, so an installation sets nothing more; changing that value only restarts open lists. A refused cursor is `CURSOR_INVALID` for every cause, and the debug log names the cause.
 

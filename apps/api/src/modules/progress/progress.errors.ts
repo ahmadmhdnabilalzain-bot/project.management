@@ -3,6 +3,7 @@ import { ProgressError } from '@pm/progress';
 import { DomainError } from '../../platform/errors/domain-error.js';
 
 const FORBIDDEN = 403;
+const NOT_FOUND = 404;
 const UNPROCESSABLE = 422;
 
 /** Reasons the progress commands refuse a request, each with its one problem code. */
@@ -20,6 +21,13 @@ export const PROGRESS_REFUSALS = {
   claimReplaced: { code: PROBLEM_CODES.progressClaimSuperseded, status: UNPROCESSABLE },
   ownEntry: { code: PROBLEM_CODES.segregationOfDuties, status: UNPROCESSABLE },
   readOnlyParty: { code: PROBLEM_CODES.forbidden, status: FORBIDDEN },
+  weightIncomplete: { code: PROBLEM_CODES.progressWeightIncomplete, status: UNPROCESSABLE },
+  weightNotPositive: { code: PROBLEM_CODES.progressWeightNotPositive, status: UNPROCESSABLE },
+  weightSumInvalid: { code: PROBLEM_CODES.progressWeightSumInvalid, status: UNPROCESSABLE },
+  weightSetNotDraft: { code: PROBLEM_CODES.progressWeightSetNotDraft, status: UNPROCESSABLE },
+  wbsEmpty: { code: PROBLEM_CODES.progressWbsEmpty, status: UNPROCESSABLE },
+  noMainContractor: { code: PROBLEM_CODES.progressNoMainContractor, status: UNPROCESSABLE },
+  notFound: { code: PROBLEM_CODES.notFound, status: NOT_FOUND },
 } as const satisfies Record<string, { readonly code: ProblemCode; readonly status: number }>;
 
 export type ProgressRefusal = keyof typeof PROGRESS_REFUSALS;

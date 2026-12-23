@@ -6,6 +6,10 @@ import { type Clock, systemClock } from '../../platform/events/clock.js';
 import { Outbox } from '../../platform/events/outbox.js';
 import { IdempotencyModule } from '../../platform/idempotency/idempotency.module.js';
 import { IdempotencyService } from '../../platform/idempotency/index.js';
+import { planPartiesLoader, setPlanLoader } from './plan.resource.js';
+import { WeightSetController } from './weight-set.controller.js';
+import { WeightSetRepository } from './weight-set.repository.js';
+import { WeightSetService } from './weight-set.service.js';
 import { openProgressGate, PROGRESS_GATE, type ProgressGate } from './progress-gate.js';
 import { ProgressCommands } from './progress.commands.js';
 import { ProgressController } from './progress.controller.js';
@@ -23,7 +27,7 @@ const CLOCK = Symbol('PROGRESS_CLOCK');
 /** Progress claims, their verification and the live reads (design `live-progress-report.md`, slice M04-2a). */
 @Module({
   imports: [IdempotencyModule],
-  controllers: [ProgressController, ProgressReadController],
+  controllers: [ProgressController, ProgressReadController, WeightSetController],
   providers: [
     { provide: CLOCK, useValue: systemClock },
     { provide: PROGRESS_GATE, useValue: openProgressGate },
@@ -38,6 +42,26 @@ const CLOCK = Symbol('PROGRESS_CLOCK');
         clock: Clock,
         cursors: CursorSigner,
       ) => new ProgressReadService({ database, repository, clock, cursors }),
+    },
+    { provide: WeightSetRepository, useFactory: () => new WeightSetRepository() },
+    {
+      provide: WeightSetService,
+      inject: [WeightSetRepository, ProgressRepository, AuditWriter, CLOCK, CursorSigner],
+      useFactory: (
+        repository: WeightSetRepository,
+        participants: ProgressRepository,
+        audit: AuditWriter,
+        clock: Clock,
+        cursors: CursorSigner,
+      ) =>
+        new WeightSetService({
+          repository,
+          participants,
+          audit,
+          outbox: new Outbox({ clock }),
+          clock,
+          cursors,
+        }),
     },
     {
       provide: ProgressCommands,
@@ -83,9 +107,11 @@ export class ProgressModule implements OnModuleInit, OnModuleDestroy {
       scope: progressScopeLoader(this.database, this.repository),
       leaves: progressLeavesLoader(this.database, this.repository, this.reads),
     });
+    setPlanLoader(planPartiesLoader(this.database, this.repository));
   }
 
   onModuleDestroy(): void {
     setScopeLoaders(undefined);
+    setPlanLoader(undefined);
   }
 }

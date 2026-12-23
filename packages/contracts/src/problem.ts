@@ -187,6 +187,18 @@ export const PROBLEM_CODES = {
   progressVerificationCommentRequired: 'PROGRESS_VERIFICATION_COMMENT_REQUIRED',
   /** 422: a hold point is not released. `params` names it and the releasing party. */
   progressHoldPointBlocked: 'PROGRESS_HOLD_POINT_BLOCKED',
+  /** 422: a parent lacks weights for some of its children. */
+  progressWeightIncomplete: 'PROGRESS_WEIGHT_INCOMPLETE',
+  /** 422: a weight is outside 1 to 10,000. */
+  progressWeightNotPositive: 'PROGRESS_WEIGHT_NOT_POSITIVE',
+  /** 422: the weights of a sibling group do not sum to 10,000. */
+  progressWeightSumInvalid: 'PROGRESS_WEIGHT_SUM_INVALID',
+  /** 422: the weight set is active or superseded and no longer changes. */
+  progressWeightSetNotDraft: 'PROGRESS_WEIGHT_SET_NOT_DRAFT',
+  /** 422: the project has no work breakdown to weigh or to plan. */
+  progressWbsEmpty: 'PROGRESS_WBS_EMPTY',
+  /** 422: the programme and its weights are the main contractor's, and the project has none. */
+  progressNoMainContractor: 'PROGRESS_NO_MAIN_CONTRACTOR',
   methodNotAllowed: 'METHOD_NOT_ALLOWED',
   payloadTooLarge: 'PAYLOAD_TOO_LARGE',
   uriTooLong: 'URI_TOO_LONG',

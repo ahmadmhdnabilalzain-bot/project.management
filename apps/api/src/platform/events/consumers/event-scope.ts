@@ -40,6 +40,7 @@ export const EVENT_SCOPE_CLASSES: Readonly<Record<string, EventScopeClass>> = {
   'compliance.requirement_changed.v1': 'TEN',
   'progress.entry_recorded.v1': 'WSH',
   'progress.node_certified.v1': 'WSH',
+  'progress.weight_set_activated.v1': 'WSH',
   'blocker.raised.v1': 'WSH',
   'blocker.status_changed.v1': 'WSH',
   'weather.observed.v1': 'WSH',

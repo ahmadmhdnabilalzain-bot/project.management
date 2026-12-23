@@ -9,6 +9,7 @@ import { contractCreatedV1 } from './contract/contract-created.v1.js';
 import { contractDateAdjustedV1 } from './contract/contract-date-adjusted.v1.js';
 import { contractPartyChangedV1 } from './contract/contract-party-changed.v1.js';
 import { progressEntryRecordedV1 } from './progress/progress-entry-recorded.v1.js';
+import { progressWeightSetActivatedV1 } from './progress/progress-weight-set-activated.v1.js';
 import { progressNodeCertifiedV1 } from './progress/progress-node-certified.v1.js';
 import { weatherObservedV1 } from './site/weather-observed.v1.js';
 import { formVersionPublishedV1 } from './forms/form-version-published.v1.js';
@@ -34,6 +35,7 @@ export {
   type RequirementChangeKind,
 } from './compliance/requirement-changed.v1.js';
 export { progressEntryRecordedV1 } from './progress/progress-entry-recorded.v1.js';
+export { progressWeightSetActivatedV1 } from './progress/progress-weight-set-activated.v1.js';
 export { progressNodeCertifiedV1 } from './progress/progress-node-certified.v1.js';
 export { documentCanonicalCopyRequestedV1 } from './documents/document-canonical-copy-requested.v1.js';
 export { participantActivatedV1 } from './tenancy/participant-activated.v1.js';
@@ -60,6 +62,7 @@ export const EVENT_CONTRACTS: readonly EventContract[] = [
   contractPartyChangedV1,
   complianceRequirementChangedV1,
   progressEntryRecordedV1,
+  progressWeightSetActivatedV1,
   progressNodeCertifiedV1,
   blockerRaisedV1,
   blockerStatusChangedV1,
