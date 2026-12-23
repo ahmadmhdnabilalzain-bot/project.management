@@ -91,5 +91,36 @@ export function seatsOn(run: Run, tenantId: string) {
     return organisationId;
   };
 
-  return { organisation, seat, alsoSeat, secondCompany };
+  /** Another project manager of the same company, on the same seat of the project. */
+  const colleague = async (projectId: string, of: Person): Promise<Person> => {
+    const identityId = randomUUID();
+    const userId = randomUUID();
+    const subject = randomUUID();
+    const memberId = randomUUID();
+    await run(`insert into identity (identity_id, issuer, subject) values ($1, $2, $3)`, [
+      identityId,
+      ISSUER,
+      subject,
+    ]);
+    await run(
+      `insert into users (id, tenant_id, identity_id, display_name, locale) values ($1, $2, $3, 'Colleague', 'en')`,
+      [userId, tenantId, identityId],
+    );
+    await run(`insert into identity_tenant (identity_id, tenant_id) values ($1, $2)`, [
+      identityId,
+      tenantId,
+    ]);
+    await join(userId, of.organisationId);
+    await run(
+      `insert into project_members (id, tenant_id, project_id, user_id, participant_id) values ($1, $2, $3, $4, $5)`,
+      [memberId, tenantId, projectId, userId, of.participantId],
+    );
+    await run(
+      `insert into project_member_roles (tenant_id, project_member_id, role_key) values ($1, $2, 'project_manager')`,
+      [tenantId, memberId],
+    );
+    return { ...of, userId, identityId, subject };
+  };
+
+  return { organisation, seat, colleague, alsoSeat, secondCompany };
 }
