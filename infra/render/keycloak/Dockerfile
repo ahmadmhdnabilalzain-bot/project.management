@@ -38,6 +38,9 @@ COPY --from=os-fixes /rootfs/usr/lib64/libsqlite3.so.0.8.6 /usr/lib64/
 COPY --from=os-fixes /rootfs/var/lib/rpm/ /var/lib/rpm/
 COPY --from=builder /opt/keycloak/ /opt/keycloak/
 
+# The sign-in pages in the look of the app; the realm names the theme.
+COPY --chown=1000:0 infra/docker/keycloak/themes/mubinflow /opt/keycloak/themes/mubinflow
+
 # `--import-realm` reads *.json from this folder on first start; `${NAME}` placeholders
 # in the file are resolved from the container environment (docs/deployment/demo-render-neon.md).
 # An existing realm is never overwritten, so changing the file later needs a new

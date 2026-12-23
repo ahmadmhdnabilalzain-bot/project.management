@@ -192,7 +192,7 @@ export function SheetViewer({ url, label, renewUrl, refusal, canSave }: SheetVie
         dir="ltr"
         onKeyDown={onKeyDown}
         // A sheet with something left out must not look like a complete one.
-        className={`max-h-[70vh] overflow-auto bg-surface-2 [scrollbar-gutter:stable_both-edges] ${
+        className={`max-h-[max(70vh,calc(100dvh-13rem))] overflow-auto bg-surface-2 [scrollbar-gutter:stable_both-edges] ${
           problem ? 'border-4 border-dashed border-critical-line' : ''
         }`}
       >
