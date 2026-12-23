@@ -15,9 +15,7 @@ import { seriousViolations } from '../../test/axe';
 import { refusal, TEST_PROJECT } from '../../test/fake-api';
 import { fakeSubmittals, submittal, type FakeSubmittals } from '../../test/fake-submittals';
 import { renderApp } from '../../test/render-app';
-import { renderUi } from '../../test/render-ui';
 import { ApiError } from '../../api/errors';
-import { CommandError } from './command-error';
 
 vi.mock('../document-control/sheet-viewer', () => ({ SheetViewer: () => null }));
 
@@ -189,12 +187,20 @@ describe('the points of the last review', () => {
         title: 'refused',
         status: 422,
         code: 'RESUBMISSION_ACTIONS_OPEN',
+        requestId: 'r1',
         params: { openCount: 3 },
       },
     });
-    await renderUi(<CommandError error={refused} />);
+    await open({
+      records: [{ ...DRAFT, actions: ['submit'] }],
+      points: points(),
+      failOnce: { submitSubmittal: [refused] },
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await userEvent.click(dialog.getByRole('button', { name: 'Submit' }));
 
-    expect(await screen.findByText('3 points to answer before this is sent')).toBeVisible();
+    expect(await dialog.findByText('3 points to answer before this is sent')).toBeVisible();
   });
 
   it('reads_in_arabic', async () => {
