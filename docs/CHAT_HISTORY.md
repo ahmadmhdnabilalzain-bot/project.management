@@ -384,6 +384,17 @@ handover; use as many sub-sessions as possible. In full in the ledger, L-068.
   (L-064), without which a production installation refuses to start, and the set-up of a new
   installation up to its first project.
 
+**05:00 to 06:05, the leader** (the owner has not written since)
+
+- On `main`: the command that gives a new installation its first administrator (#344), and the fix of
+  the meeting series (#353), which passed its review.
+- The look of the submittal screens is accepted. Three small corrections went back: the word "Held
+  by", the imitated bold type and a gap in the files card.
+- Seven pull requests are finished and each has its own independent reviewer: #345, #347, #348,
+  #349, #350, #351 and #352.
+- Still being built: signing a decision (#328), notices of a review step, and the fixes for drafts,
+  attendance devices, numbering, guards and keys, and lists.
+
 ## Arabic wording that needs a native reader
 
 - "Superseded": the drafts say ملغاة and "ملغى بإصدار أحدث"; the proposal is مُستبدلة.
