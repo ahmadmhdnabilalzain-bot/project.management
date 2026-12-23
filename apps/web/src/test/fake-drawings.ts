@@ -1,6 +1,7 @@
 import {
   getDrawingRevisionFileRoute,
   getDrawingRoute,
+  printDrawingRevisionRoute,
   listDrawingsRoute,
   type Drawing,
   type DrawingDetail,
@@ -8,7 +9,7 @@ import {
   type RouteContract,
 } from '@pm/contracts';
 import { vi } from 'vitest';
-import type { ApiClient, CallOptions } from '../api/client';
+import type { ApiClient, CallOptions, FileAnswer } from '../api/client';
 import { refusal } from './fake-api';
 
 /** Synthetic drawings only. */
@@ -91,6 +92,10 @@ export interface FakeDrawings {
   /** One entry per page the server gives, in order. */
   pages?: readonly (readonly Drawing[])[];
   detail?: DrawingDetail;
+  /** Makes only the print route fail. */
+  printFailure?: Error;
+  /** Headers of the print answer. */
+  printHeaders?: Record<string, string>;
   /** Makes only the file route fail. */
   fileFailure?: Error;
   /** Set it to make every drawing route fail from now on. */
@@ -127,5 +132,19 @@ export function fakeDrawings(server: FakeDrawings = {}) {
         return Promise.reject(new Error(`Not faked: ${route.operationId}`));
     }
   });
-  return { client: { call } as unknown as ApiClient, call };
+  const file = vi.fn((route: RouteContract): Promise<FileAnswer> => {
+    if (route.operationId !== printDrawingRevisionRoute.operationId) {
+      return Promise.reject(new Error(`Not faked: ${route.operationId}`));
+    }
+    if (server.printFailure) return Promise.reject(server.printFailure);
+    return Promise.resolve({
+      blob: new Blob(['%PDF'], { type: 'application/pdf' }),
+      headers: new Headers({
+        'x-pm-print-sheet-mm': '841x594',
+        'x-pm-print-strip-pages': '0',
+        ...server.printHeaders,
+      }),
+    });
+  });
+  return { client: { call, file } as unknown as ApiClient, call, file };
 }

@@ -122,6 +122,7 @@ const WITH_SCOPE_CALLERS = [
   'modules/document-control/register/drawing.attachments.ts',
   // The demo drawings: the holder of each sheet, derived from the participant rows.
   'modules/document-control/register/demo-seed.ts',
+  'modules/document-control/register/drawing-print.service.ts',
   // Issues published drawings to a company that became active: one scope per originating company,
   // read from the drawings of the project the signed event names, and only while it is active.
   'modules/document-control/register/issue-on-activation.consumer.ts',
@@ -214,6 +215,7 @@ const PARTY_BINDING_FILES = [
   'modules/document-control/register/drawing.resource.ts',
   // The demo drawings: the holder of each sheet, derived from the participant rows.
   'modules/document-control/register/demo-seed.ts',
+  'modules/document-control/register/drawing-print.service.ts',
   // The demo submittals: the company of each seeded person, from the provisioning caller.
   'modules/document-control/submittals/demo-seed.ts',
   // A job on rows protected by grants acts as the company its signed event names.

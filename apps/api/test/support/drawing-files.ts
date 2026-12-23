@@ -10,6 +10,8 @@ export interface StoredFile {
   readonly userId: string;
   readonly orgId: string;
   readonly revisionId: string;
+  /** Set when a test stores the bytes too, so that their hash has to match. */
+  readonly sha256?: string;
 }
 
 export const sha256Of = (id: string): string => id.replaceAll('-', '').padEnd(64, '0');
@@ -48,7 +50,7 @@ export async function storeDrawingFile(
   if (status === 'pending_upload') return id;
   await admin.query(
     `update grt_attachments set status = 'quarantined', sha256 = $2, storage_key = $3 where id = $1`,
-    [id, sha256Of(id), storedKeyFor(owner, id)],
+    [id, file.sha256 ?? sha256Of(id), storedKeyFor(owner, id)],
   );
   if (status !== 'quarantined') await setFileStatus(admin, id, status);
   return id;

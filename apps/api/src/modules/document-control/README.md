@@ -62,6 +62,23 @@ originating company:
 **For the hand-over slice:** the consumer takes a drawing's originator from `drawings.owner_org_id`.
 A slice that hands records to another company must move that column, or change this consumer.
 
+## Controlled print of a drawing
+
+`GET .../drawings/{drawingId}/revisions/{revisionId}/print` (`drawing:download`) returns a PDF made
+for one person at one moment (`docs/design/cad-and-print.md` §5.2). It is stored nowhere. Each one is
+a `drawing.printed` audit entry.
+
+It is made from the **canonical copy** of the revision's file, in a compositor process of the API
+(384 MiB, 30 s), one at a time and three waiting. The copy itself is made by the worker, so an
+installation without `canonicalCopy` cannot print. A revision published before copies were made has
+none: the issuing company's first print asks for it.
+
+| Answer | Meaning |
+| --- | --- |
+| `409 DRAWING_PRINT_NOT_READY` | The worker has not made the copy yet. If it stays, see the canonical copy job in `docs/runbooks/background-processes.md`. |
+| `422 DRAWING_PRINT_UNAVAILABLE` | Not a PDF, the copy failed, or the drawing is too large. The detail says which. |
+| `503 DRAWING_PRINT_BUSY` | Too many at once. |
+
 ## Run and test
 
 ```sh

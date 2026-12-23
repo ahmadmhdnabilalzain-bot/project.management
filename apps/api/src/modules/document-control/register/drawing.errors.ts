@@ -78,3 +78,30 @@ export const revisionFileNotReady = (): DomainError =>
 
 export const saveNotPermitted = (): DomainError =>
   new DomainError(PROBLEM_CODES.forbidden, 403, 'You may open this file on screen, not save it.');
+
+export const notIssued = (): DomainError =>
+  new DomainError(
+    PROBLEM_CODES.revisionStateInvalid,
+    422,
+    'Only a published or archived revision can be printed.',
+  );
+
+export const changedWhilePrinting = (): DomainError =>
+  new DomainError(PROBLEM_CODES.conflict, 409, 'The revision changed just now. Print it again.');
+
+export const printNotReady = (): DomainError =>
+  new DomainError(
+    PROBLEM_CODES.drawingPrintNotReady,
+    409,
+    'The print copy of this file is being prepared. Try again in a minute.',
+  );
+
+export const printUnavailable = (why: string): DomainError =>
+  new DomainError(PROBLEM_CODES.drawingPrintUnavailable, 422, why);
+
+export const printBusy = (): DomainError =>
+  new DomainError(
+    PROBLEM_CODES.drawingPrintBusy,
+    503,
+    'Other copies are being made. Try again in a moment.',
+  );

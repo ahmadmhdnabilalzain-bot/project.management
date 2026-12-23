@@ -118,6 +118,12 @@ export const PROBLEM_CODES = {
   revisionFileRequired: 'REVISION_FILE_REQUIRED',
   /** 422: the newest file of the revision has not passed the scan. */
   revisionFileNotReady: 'REVISION_FILE_NOT_READY',
+  /** 409: the copy that printing works on is still being made. Ask again shortly. */
+  drawingPrintNotReady: 'DRAWING_PRINT_NOT_READY',
+  /** 422: this file cannot be printed with a control mark; the detail says why. */
+  drawingPrintUnavailable: 'DRAWING_PRINT_UNAVAILABLE',
+  /** 503: too many print copies are being made at once. */
+  drawingPrintBusy: 'DRAWING_PRINT_BUSY',
   /** 422: the canonical copy of a file was asked for too often; it has to be uploaded again. */
   canonicalCopyRestartLimit: 'CANONICAL_COPY_RESTART_LIMIT',
   /** 422: the revision's container does not allow this action. */

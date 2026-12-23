@@ -1,4 +1,5 @@
 import type { DrawingDetail, DrawingRevision } from '@pm/contracts';
+import { Fragment } from 'react';
 import { Link, useParams, useSearch } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../api/errors';
@@ -10,6 +11,7 @@ import { useProjectId } from '../../shell/use-project-id';
 import { useSignedInUser } from '../auth/session-context';
 import { useDrawing, useDrawingFile } from './drawing-queries';
 import { Details, Revisions } from './drawing-side';
+import { PrintAction } from './print-action';
 import { useDrawingText } from './drawing-text';
 import { revisionState, revisionTone } from './revision-state';
 import { DOWNLOAD_PERMISSION, isRefusal, refusalKey, saveFile } from './file-access';
@@ -56,6 +58,7 @@ function Drawing({
   readonly drawing: DrawingDetail;
 }) {
   const { t } = useTranslation('document-control');
+  const can = useCan();
   const text = useDrawingText();
   const search: { rev?: unknown } = useSearch({ strict: false });
   const revision = shownRevision(drawing, search.rev);
@@ -104,12 +107,12 @@ function Drawing({
           : {
               actions: (
                 // What one revision's download said is not said of another.
-                <Download
-                  key={revision.id}
-                  projectId={projectId}
-                  drawingId={drawing.id}
-                  revision={revision}
-                />
+                <Fragment key={revision.id}>
+                  <Download projectId={projectId} drawingId={drawing.id} revision={revision} />
+                  {can(DOWNLOAD_PERMISSION) && (
+                    <PrintAction projectId={projectId} drawingId={drawing.id} revision={revision} />
+                  )}
+                </Fragment>
               ),
             })}
       />

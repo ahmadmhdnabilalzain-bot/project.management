@@ -17,6 +17,8 @@ export function drawingRevisionAttachments(
     parentViewPermission: 'drawing:view',
     parentWritePermission: 'drawing:create',
     generalDownload: 'refused',
+    // Printing marks the canonical copy, never the upload.
+    canonicalCopy: true,
     resolve: (scope, id) => database.withScope(scope, (tx) => revisionContext(tx, scope, id)),
     // Locked, so that a share and an upload cannot pass each other.
     admitFile: async (tx, { recordId }) => {

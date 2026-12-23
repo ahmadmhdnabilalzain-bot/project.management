@@ -189,3 +189,35 @@ export const getDrawingRevisionFileRoute = defineRoute({
     404: hidden,
   },
 });
+
+const problem = (description: string) => ({
+  description,
+  schema: problemDetailsSchema,
+  contentType: PROBLEM_CONTENT_TYPE,
+});
+
+/**
+ * A controlled print copy (design 02 R-20): the drawing with its number, revision, the time, the
+ * person, a QR code and "uncontrolled when printed". Made for one person at one moment, recorded
+ * in the audit log, and stored nowhere. Needs `drawing:download`.
+ */
+export const printDrawingRevisionRoute = defineRoute({
+  operationId: 'printDrawingRevision',
+  method: 'get',
+  path: `${BASE}/{drawingId}/revisions/{revisionId}/print`,
+  summary: 'A controlled print copy of a published or archived revision, as a PDF',
+  tags,
+  responses: {
+    200: {
+      description:
+        'The PDF. `x-pm-print-sheet-mm` is the first sheet, `x-pm-print-strip-pages` counts the pages that grew by a strip.',
+      schema: z.string().meta({ format: 'binary' }),
+      contentType: 'application/pdf',
+    },
+    403: problem('You may open this drawing, not take a copy of it (`FORBIDDEN`).'),
+    404: hidden,
+    409: problem('The copy is still being prepared (`DRAWING_PRINT_NOT_READY`).'),
+    422: problem('Not issued, or no print copy can be made of the file.'),
+    503: problem('Too many copies at once (`DRAWING_PRINT_BUSY`).'),
+  },
+});
