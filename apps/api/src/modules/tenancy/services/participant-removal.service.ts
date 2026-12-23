@@ -9,6 +9,7 @@ import type { Principal } from '@pm/policy';
 import { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { DomainError } from '../../../platform/errors/domain-error.js';
+import { DepartureTakeBacks } from '../../../platform/grants/departure-take-back.js';
 import { type HeldRecords, RecordGrantService } from '../../../platform/grants/index.js';
 import { assertAppointmentCanEnd, ContractError } from '../../contracts/index.js';
 import { noticesFor } from '../domain/removal-notices.js';
@@ -52,6 +53,7 @@ export class ParticipantRemovalService {
     @Inject(ParticipantService) private readonly participants: ParticipantService,
     @Inject(RecordGrantService) private readonly grants: RecordGrantService,
     @Inject(AuditWriter) private readonly audit: AuditWriter,
+    @Inject(DepartureTakeBacks) private readonly takeBacks: DepartureTakeBacks,
   ) {}
 
   async preview(
@@ -71,8 +73,13 @@ export class ParticipantRemovalService {
     const blockers: RemovalPreview['blockers'] = [];
     if (isHost) blockers.push('HOST');
     if (await this.holdsContractRole(tx, caller, participantId)) blockers.push('CONTRACT_ROLE');
+    const leaves = !staysThroughAnother && !isHost && live(appointment);
+    const takeBack = leaves ? await this.takeBacks.list(tx, bindingOf(appointment)) : [];
+    // A record that is taken back holds one open step, the company's own: not a blocker.
     const openSteps =
-      staysThroughAnother || isHost ? 0 : await openStepsOf(tx, appointment.organisationId);
+      staysThroughAnother || isHost
+        ? 0
+        : (await openStepsOf(tx, appointment.organisationId)) - takeBack.length;
     if (openSteps > 0) blockers.push('OPEN_STEPS');
     return {
       participantId,
@@ -80,6 +87,7 @@ export class ParticipantRemovalService {
       records,
       receivers: receiversOf(all, appointment.organisationId, records),
       notices: noticesFor(records.map((held) => held.recordType)),
+      takeBack,
       openSteps,
       blockers,
     };
@@ -112,9 +120,22 @@ export class ParticipantRemovalService {
       participantId,
       actorUserId: principal.userId,
     });
-    let handedOver: HeldRecords[] = [];
     // An invited company holds nothing alone, and a record-only one holds no grant.
-    if (!staysThroughAnother && appointment.status !== 'invited' && live(appointment)) {
+    const leaves = !staysThroughAnother && appointment.status !== 'invited' && live(appointment);
+    const leaving = bindingOf(appointment);
+    const takeBack =
+      leaves && request.handOverTo !== undefined ? await this.takeBacks.list(tx, leaving) : [];
+    // Record locks, then the project's grant lock, then the first audit entry: the order of a
+    // decision and of every grant.
+    await this.takeBacks.lock(tx, leaving, takeBack);
+    await this.grants.lockProject(tx);
+    // While the company is still as the host found it, before it is suspended for the hand-over.
+    await this.takeBacks.takeBack(tx, leaving, takeBack, {
+      projectId,
+      actorUserId: principal.userId,
+    });
+    let handedOver: HeldRecords[] = [];
+    if (leaves) {
       if (request.handOverTo === undefined) {
         const held = await this.grants.heldAlone(tx, appointment.organisationId);
         if (held.length > 0) throw recordsStillHeld(held);
@@ -135,7 +156,7 @@ export class ParticipantRemovalService {
     if (openSteps > 0) {
       throw new TenancyRuleError(
         TENANCY_RULES.openSteps,
-        `This company still has ${openSteps} approval step(s) to decide. Reassign them first.`,
+        'This company still has approval steps open. It can be removed once they are decided, or the company that submitted the record recalls it.',
       );
     }
     await this.audit.record(tx, {
@@ -147,7 +168,7 @@ export class ParticipantRemovalService {
       before: { orgId: appointment.organisationId, status: appointment.status },
       after: { status: 'removed', reason: request.reason },
     });
-    return { participantId, status: 'removed', handedOver };
+    return { participantId, status: 'removed', handedOver, takenBack: takeBack };
   }
 
   /** The appointment to be ended, for the host only. `404` for one of another project. */
@@ -209,6 +230,11 @@ export class ParticipantRemovalService {
     }
   }
 }
+
+const bindingOf = ({ organisationId, id }: Appointment) => ({
+  partyOrgId: organisationId,
+  participantId: id,
+});
 
 /** The host or an active main contractor with a login, other than the leaving company (rule 4). */
 function receiversOf(

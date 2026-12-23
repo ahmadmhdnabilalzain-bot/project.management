@@ -139,6 +139,13 @@ const WITH_SCOPE_CALLERS = [
 const PARTY_BINDING_FILES = [
   'modules/auth-session/domain/participation.ts', // the factory
   'platform/database/scope-transaction.ts',
+  // Rebinds the party inside a transaction. Who imports it is the list `PARTY_REBINDERS`.
+  'platform/database/party-binding.ts',
+  // Acts as the company a host is removing, to take back what only that company could decide.
+  // The company and appointment are the rows the host check read, never a request value.
+  'platform/grants/departure-take-back.ts',
+  // Builds that binding from the appointment being removed.
+  'modules/tenancy/services/participant-removal.service.ts',
   // Puts the principal's organisation into the idempotency scope, never one from the request.
   'modules/forms/idempotent-create.ts',
   // Gives the idempotency service the principal's organisation, never one from the request.
@@ -229,6 +236,9 @@ const PARTY_BINDING_FILES = [
   'processes/copy-restart.ts',
 ];
 
+/** Who may act as another company than the caller's inside a transaction. */
+const PARTY_REBINDERS = ['platform/grants/departure-take-back.ts'];
+
 /**
  * `set_config` whose setting name is not a literal outside `app.`, or a `SET app.*` statement:
  * only `platform/database` binds request settings (RULINGS §2).
@@ -251,6 +261,13 @@ function filesMatching(pattern: RegExp): string[] {
 describe('who may bind a request scope', () => {
   it('only reviewed files open a scoped transaction', () => {
     expect(filesMatching(/\bwithScope(<[^(]*)?\(/)).toEqual([...WITH_SCOPE_CALLERS].sort());
+  });
+
+  // Acting as another company is rarer still than opening a scope.
+  it('only reviewed files rebind the party of a transaction', () => {
+    expect(filesMatching(/(?:from|import\()\s*'[^']*\/party-binding(?:\.js)?'/)).toEqual(
+      PARTY_REBINDERS,
+    );
   });
 
   // The list of writers, and the worker's job that files a generated file.

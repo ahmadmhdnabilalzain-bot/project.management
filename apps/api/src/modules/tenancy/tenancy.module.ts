@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { Outbox } from '../../platform/events/outbox.js';
+import { DepartureTakeBacksModule } from '../../platform/grants/departure-take-back.js';
 import { IdempotencyModule } from '../../platform/idempotency/index.js';
 import { CompanyRoleController } from './company-role.controller.js';
 import { ParticipantRemovalController } from './participant-removal.controller.js';
@@ -27,7 +28,7 @@ import { UserService } from './services/user.service.js';
  * `ActorContext`. `Database` comes from the global `DatabaseModule`.
  */
 @Module({
-  imports: [IdempotencyModule],
+  imports: [DepartureTakeBacksModule, IdempotencyModule],
   controllers: [CompanyRoleController, ParticipantRemovalController],
   providers: [
     CompanyRoleRepository,

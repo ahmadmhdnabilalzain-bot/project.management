@@ -18,6 +18,9 @@
 -- or consultant cannot receive them (GR018). A receiver gets the events; the names stay in the roster,
 -- private to the company that holds the workers.
 --
+-- The draft also replaces public.grt_caller_may_write() (0025) so that the removal can close a step of
+-- a suspended company; rollback restores the 0025 body.
+--
 -- Errors: GR019 the caller is not the active host of the project; GR020 the receiving company may not
 -- receive records; GR021 the company cannot hand over (it is the host, or it is not suspended);
 -- GR022 it holds a record type that is not on the list of types a hand-over moves.
@@ -220,3 +223,21 @@ SET LOCAL ROLE pm_workflow_definer;--> statement-breakpoint
 REVOKE ALL ON FUNCTION "public"."workflow_open_steps_of"(uuid) FROM PUBLIC;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION "public"."workflow_open_steps_of"(uuid) TO "pm_app", "pm_migrator";--> statement-breakpoint
 RESET ROLE;
+--> statement-breakpoint
+-- The removal of a company returns what it left in its own internal check to draft. A company that
+-- was suspended earlier writes no shared record, so the removal names itself; the name is honoured
+-- only while the company in scope takes part as suspended. Otherwise the function is that of 0025.
+CREATE OR REPLACE FUNCTION "public"."grt_caller_may_write"() RETURNS boolean
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
+	SELECT coalesce(nullif(current_setting('app.system_writer', true), '') = 'workflow_timer', false)
+		OR EXISTS (
+			SELECT 1 FROM public.participants p
+			WHERE p.tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
+				AND p.project_id = nullif(current_setting('app.project_id', true), '')::uuid
+				AND p.organisation_id = nullif(current_setting('app.party_org_id', true), '')::uuid
+				AND p.access_mode = 'user' AND p.deleted_at IS NULL
+				AND (p.status = 'active'
+					OR (p.status = 'suspended'
+						AND coalesce(current_setting('app.system_writer', true), '') = 'participant_removal'))
+		)
+$$;

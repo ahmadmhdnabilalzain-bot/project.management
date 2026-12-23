@@ -29,7 +29,7 @@
     "SEGREGATION_OF_DUTIES": "One person cannot do both steps. Ask someone else to do this one.",
     "RECORD_ONLY_PARTICIPANT": "This company is on record only and has no users.",
     "RECORDS_TO_HAND_OVER": "This company cannot be removed: it alone is responsible for some records of this project. Its records have to be handed over to another company first.",
-    "OPEN_STEPS": "This company cannot be removed yet: it still has approval steps to decide. Reassign them first.",
+    "OPEN_STEPS": "This company still has approval steps open. It can be removed once they are decided, or the company that submitted the record recalls it.",
     "CLIENT_ID_REUSED": "This entry was already sent with different content.",
     "RECORD_STATE_INVALID": "This record is not at a stage that allows this.",
     "REVISION_IN_REVIEW": "This revision is being reviewed and cannot be changed.",

@@ -19,6 +19,12 @@ export const REMOVAL_NOTICE_CODES = [
   'SUBMITTALS_READ_ONLY',
 ] as const;
 
+const takeBackSchema = z.object({
+  recordType: z.string(),
+  recordId: z.uuid(),
+  reference: z.string().nullable(),
+});
+
 export const removalPreviewSchema = z.object({
   participantId: z.uuid(),
   organisationId: z.uuid(),
@@ -36,6 +42,11 @@ export const removalPreviewSchema = z.object({
   ),
   /** What the host should know before it confirms, in words to show as they are. */
   notices: z.array(z.object({ code: z.enum(REMOVAL_NOTICE_CODES), message: z.string() })),
+  /**
+   * Records still only in the company's own internal check. The removal returns them to draft and
+   * hands them over with the other drafts. Their open steps are not counted in `openSteps`.
+   */
+  takeBack: z.array(takeBackSchema),
   /** Approval steps the company still has to decide. */
   openSteps: z.number().int(),
   /** Why this appointment cannot be ended at all, whoever receives the records. */
@@ -47,6 +58,7 @@ export const removalResultSchema = z.object({
   participantId: z.uuid(),
   status: z.literal('removed'),
   handedOver: z.array(heldRecordsSchema),
+  takenBack: z.array(takeBackSchema),
 });
 export type RemovalResult = z.infer<typeof removalResultSchema>;
 

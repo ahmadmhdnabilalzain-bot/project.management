@@ -185,6 +185,18 @@ export class RecordGrantService {
     return moved;
   }
 
+  /**
+   * The project's grant lock, alone: what a removal holds to the end of its transaction. A command
+   * that removes a company takes it before its first audit entry, because every grant holds the
+   * same lock shared and audits after it: the same order in both, so they cannot deadlock.
+   */
+  async lockProject(transaction: TenantTransaction): Promise<void> {
+    await transaction.execute(sql`
+      select pg_advisory_xact_lock(hashtextextended('pm.grants.project:'
+        || current_setting('app.tenant_id')::uuid::text || ':'
+        || current_setting('app.project_id')::uuid::text, 0))`);
+  }
+
   async revoke(
     transaction: TenantTransaction,
     actor: GrantActor,

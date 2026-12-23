@@ -121,6 +121,7 @@ describe('removing a company that alone holds records', () => {
       participantId: leaving.participantId,
       status: 'removed',
       handedOver: [{ recordType: 'attendance_event', records: 3 }],
+      takenBack: [],
     });
 
     // Nothing of the evidence is lost, and the company that left holds none of it.
