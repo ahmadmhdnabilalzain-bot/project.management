@@ -23,7 +23,11 @@ describe('AttachmentsModule startup', () => {
   it('warns that nothing will be served when no scanner is configured', () => {
     const logger = { warn: vi.fn() };
 
-    new AttachmentsModule(new ScannerNotConfigured(), logger, new AttachableRecordRegistry()).onModuleInit();
+    new AttachmentsModule(
+      new ScannerNotConfigured(),
+      logger,
+      new AttachableRecordRegistry(),
+    ).onModuleInit();
 
     expect(logger.warn).toHaveBeenCalledWith(
       { engine: 'none' },
@@ -34,7 +38,11 @@ describe('AttachmentsModule startup', () => {
   it('stays quiet for a real engine', () => {
     const logger = { warn: vi.fn() };
 
-    new AttachmentsModule(new ScriptedScanner(), logger, new AttachableRecordRegistry()).onModuleInit();
+    new AttachmentsModule(
+      new ScriptedScanner(),
+      logger,
+      new AttachableRecordRegistry(),
+    ).onModuleInit();
 
     expect(logger.warn).not.toHaveBeenCalled();
   });

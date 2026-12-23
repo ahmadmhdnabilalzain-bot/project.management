@@ -17,7 +17,7 @@ import { Outbox } from '../../src/platform/events/outbox.js';
 import type { JobContext } from '../../src/platform/jobs/define-job.js';
 import { InMemoryObjectStorage } from '../../src/platform/storage/index.js';
 import { IDS, newId, startGrantsFixture, type GrantsFixture } from '../grants/grants-fixture.js';
-import { SAMPLE_RECORD_TYPE, SAMPLE_TABLE } from '../grants/sample-grt-table.js';
+import { SAMPLE_RECORD_TYPE } from '../grants/sample-grt-table.js';
 import {
   ALL_MODULES_ON,
   callerFor,
@@ -30,6 +30,12 @@ import {
 
 // The rescan job against the real database, with the application's own login: what it can find,
 // what it can write, and what it leaves alone.
+
+// The sample records stand in for a type whose PDFs get a canonical copy (submittal revisions).
+vi.mock('../../src/modules/attachments/canonical-copy-record-types.js', async () => {
+  const { SAMPLE_RECORD_TYPE: type } = await import('../grants/sample-grt-table.js');
+  return { CANONICAL_COPY_RECORD_TYPES: [type] };
+});
 
 const SIZE = 2048;
 let fixture: GrantsFixture;
@@ -107,6 +113,7 @@ beforeEach(async () => {
   scanner.next = 'clean';
   cursor = undefined;
   logger.warn.mockClear();
+  await fixture.postgres.adminPool.query('delete from grt_document_jobs');
   await fixture.postgres.adminPool.query('delete from grt_attachments');
   await fixture.postgres.adminPool.query('delete from attachments');
 });
@@ -172,7 +179,9 @@ async function rowOf(table: 'attachments' | 'grt_attachments', id: string) {
     refusal_reason: string | null;
     storage_key: string;
   }>(`select status, scan_attempts, refusal_reason, storage_key from ${table} where id = $1`, [id]);
-  return rows[0]!;
+  const [row] = rows;
+  if (row === undefined) throw new Error(`No ${table} row ${id}.`);
+  return row;
 }
 
 function run() {
@@ -198,6 +207,23 @@ describe('the rescan of waiting files', () => {
 
     for (const id of ids) expect((await rowOf('grt_attachments', id)).status).toBe('clean');
     for (const id of shared) expect((await rowOf('attachments', id)).status).toBe('clean');
+  });
+
+  it('asks for the canonical copy a PDF would have got, had it been scanned at once', async () => {
+    const id = await waitingProtected();
+
+    await run();
+
+    const { rows } = await fixture.postgres.adminPool.query(
+      `select status, requested_org_id from grt_document_jobs where attachment_id = $1`,
+      [id],
+    );
+    expect(rows).toEqual([{ status: 'queued', requested_org_id: IDS.contractor }]);
+    const events = await fixture.postgres.adminPool.query(
+      `select 1 from outbox_event where payload->>'attachment_id' = $1`,
+      [id],
+    );
+    expect(events.rowCount).toBe(1);
   });
 
   it('removes a detection and refuses a password-protected file with its reason', async () => {
@@ -243,7 +269,7 @@ describe('the rescan of waiting files', () => {
     expect(scanner.calls).toHaveLength(ids.length);
     expect((first['errors'] ?? 0) + (second['errors'] ?? 0)).toBe(0);
     for (const id of ids.slice(0, 2)) expect((await rowOf('attachments', id)).status).toBe('clean');
-    expect((await rowOf('grt_attachments', ids[2]!)).status).toBe('clean');
+    expect((await rowOf('grt_attachments', ids[2] ?? '')).status).toBe('clean');
   });
 
   it('spends no attempt on an outage, and stops after three in a row', async () => {

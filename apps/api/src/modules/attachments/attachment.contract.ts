@@ -5,7 +5,10 @@ import {
   problemDetailsSchema,
 } from '@pm/contracts';
 import { z } from 'zod';
-import { ATTACHMENT_REFUSAL_REASONS, ATTACHMENT_STATUSES } from '../../platform/database/schema/index.js';
+import {
+  ATTACHMENT_REFUSAL_REASONS,
+  ATTACHMENT_STATUSES,
+} from '../../platform/database/schema/index.js';
 
 // TODO(P3-contracts): move these schemas and routes into `@pm/contracts` (and `ALL_ROUTES`) so
 // they appear in the published OpenAPI document. They live here because this slice may not

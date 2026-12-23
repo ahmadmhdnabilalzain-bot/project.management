@@ -5,7 +5,10 @@
  */
 import type { EventLogger } from '../../platform/events/observability/ports.js';
 import type { AttachmentScanService } from './attachment-scan.service.js';
-import { AttachmentCompletionBusyError, AttachmentConcurrentChangeError } from './attachment.errors.js';
+import {
+  AttachmentCompletionBusyError,
+  AttachmentConcurrentChangeError,
+} from './attachment.errors.js';
 import { failureFields } from './attachment.log-fields.js';
 import type { AttachmentRecord } from './attachment.model.js';
 import type { AttachmentRuntime } from './attachment.ports.js';
@@ -73,7 +76,8 @@ export async function rescanWaitingFiles(
     ...counts,
     waiting: files.length,
     oldestWaitingSeconds: files.reduce(
-      (oldest, file) => Math.max(oldest, Math.round((now.getTime() - file.createdAt.getTime()) / 1_000)),
+      (oldest, file) =>
+        Math.max(oldest, Math.round((now.getTime() - file.createdAt.getTime()) / 1_000)),
       0,
     ),
   });

@@ -9,7 +9,12 @@
 import { type ObjectStorage, ObjectStorageError } from '../../../platform/storage/index.js';
 import { completionLeaseMs } from '../attachment.completion-admission.js';
 import { ClamdConnection, type ClamdLimits } from './clamd-connection.js';
-import { ScanFailedError, type ScanInput, type ScanVerdict, VirusScanner } from './virus-scanner.js';
+import {
+  ScanFailedError,
+  type ScanInput,
+  type ScanVerdict,
+  VirusScanner,
+} from './virus-scanner.js';
 
 export interface ClamavLimits extends ClamdLimits {
   /** For one whole scan, from the first byte sent to the verdict. */
@@ -38,10 +43,7 @@ export class ClamavScanner extends VirusScanner {
       throw new ScanFailedError('too_large');
     }
     const deadline = AbortSignal.timeout(
-      Math.min(
-        this.limits.scanTimeoutMs,
-        completionLeaseMs(input.sizeBytes) - LEASE_HEADROOM_MS,
-      ),
+      Math.min(this.limits.scanTimeoutMs, completionLeaseMs(input.sizeBytes) - LEASE_HEADROOM_MS),
     );
     const connection = await ClamdConnection.open(this.limits, deadline);
     try {

@@ -68,7 +68,9 @@ export class InMemoryObjectStorage extends ObjectStorage {
   async *readStream(key: string): AsyncIterable<Uint8Array> {
     const found = this.objects.get(key);
     if (found === undefined) {
-      throw new ObjectStorageError('readStream', { cause: new Error('The object does not exist.') });
+      throw new ObjectStorageError('readStream', {
+        cause: new Error('The object does not exist.'),
+      });
     }
     const piece = 64 * 1024;
     for (let start = 0; start < found.body.length; start += piece) {

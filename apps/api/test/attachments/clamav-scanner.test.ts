@@ -77,7 +77,7 @@ describe('ClamavScanner', () => {
     ['Heuristics.Limits.Exceeded.MaxFileSize FOUND', 'limit_exceeded'],
     ['Heuristics.Limits.Exceeded.MaxScanSize FOUND', 'limit_exceeded'],
     ['Heuristics.Limits.Exceeded.MaxRecursion FOUND', 'limit_exceeded'],
-    ['Can\'t allocate memory ERROR', 'scanner_error'],
+    ["Can't allocate memory ERROR", 'scanner_error'],
     ['OK, mostly', 'scanner_error'],
     ['', 'scanner_error'],
   ])('never calls the answer %j clean', async (text, reason) => {
@@ -113,9 +113,13 @@ describe('ClamavScanner', () => {
   });
 
   it('spends no attempt when the scanner takes nothing in', async () => {
-    const { scanner, input } = await setup(32 * 1024 * 1024, { stopReading: true }, {
-      scanTimeoutMs: 10_000,
-    });
+    const { scanner, input } = await setup(
+      32 * 1024 * 1024,
+      { stopReading: true },
+      {
+        scanTimeoutMs: 10_000,
+      },
+    );
 
     await expect(failure(scanner.scan(input))).resolves.toEqual({
       reason: 'scanner_stalled',
