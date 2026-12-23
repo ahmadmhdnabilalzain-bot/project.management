@@ -13,7 +13,7 @@ import { assertMayWrite } from '../site-access.js';
 import { MeetingConflictError, MeetingStateError, ProjectNotFoundError } from '../site.errors.js';
 import type { SiteSettingsRepository } from '../site-settings.repository.js';
 import { siteDate } from '../weather/weather-days.js';
-import { type MeetingGenerator, newNumberingPrefix } from './meeting-generator.js';
+import { type MadeBy, type MeetingGenerator, newNumberingPrefix } from './meeting-generator.js';
 import {
   assertProject,
   invalid,
@@ -23,6 +23,8 @@ import {
 } from './meeting-reader.js';
 import type { MeetingRepository, MeetingRow } from './meeting.repository.js';
 import { nextOccurrence, parseRecurrence } from './recurrence.js';
+
+type SeriesOfProject = Pick<MeetingRow, 'seriesId' | 'projectId'>;
 
 interface Invitee {
   readonly organisationId: string;
@@ -208,14 +210,17 @@ export class MeetingSeriesService {
     };
   }
 
-  /** The next occurrence, unless one already stands ahead or the series does not repeat. */
-  async generateNext(tx: TenantTransaction, userId: string, ended: MeetingRow): Promise<void> {
+  /**
+   * The next occurrence, unless one already stands ahead or the series does not repeat. `ended`
+   * names the series. Answers whether a meeting was made.
+   */
+  async generateNext(tx: TenantTransaction, by: MadeBy, ended: SeriesOfProject): Promise<boolean> {
     const series = await this.meetings.series(tx, ended.seriesId, { lock: true });
     if (series === undefined) throw new Error('A meeting has no series.');
-    if (series.recurrenceRrule === null || series.status !== 'active') return;
+    if (series.recurrenceRrule === null || series.status !== 'active') return false;
     const { timeZone } = await this.settings.find(tx, ended.projectId);
     const today = siteDate(this.now(), timeZone);
-    if (await this.meetings.hasUpcoming(tx, series.id, today)) return;
+    if (await this.meetings.hasUpcoming(tx, series.id, today)) return false;
     const last = (await this.meetings.lastDate(tx, series.id)) ?? series.firstDate;
     const yesterday = new Date(Date.parse(today) - 86_400_000).toISOString().slice(0, 10);
     const date = nextOccurrence(
@@ -225,7 +230,8 @@ export class MeetingSeriesService {
     );
     const number = await this.generator.allocate(tx, series.projectId, series);
     const { invitees, participants } = await this.inviteesOf(tx, ended);
-    await this.generator.create(tx, userId, series, date, number, invitees, participants);
+    await this.generator.create(tx, by, series, date, number, invitees, participants);
+    return true;
   }
 
   /** The first invitee naming a person who is not a member of the organisation, or -1. */
@@ -237,7 +243,7 @@ export class MeetingSeriesService {
     return invitees.findIndex((invitee) => !isMember(members, invitee));
   }
 
-  async inviteesOf(tx: TenantTransaction, meeting: MeetingRow) {
+  async inviteesOf(tx: TenantTransaction, meeting: SeriesOfProject) {
     const invitees = await this.meetings.invitees(tx, meeting.seriesId);
     const participants = await this.meetings.participantsOf(
       tx,

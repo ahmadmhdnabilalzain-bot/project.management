@@ -83,6 +83,7 @@ are written again within a minute.
 | `workflow.timer-sweep` | 1 minute | 5 min | Fires due reminders, due dates, escalations and deemed outcomes |
 | `tenancy.audit-chain-verification` | 1 day | 1 to 12 hours, by the chain's length | Verifies the audit chain and anchors its head: [its own runbook](audit-chain-verification.md) |
 | `tenancy.idempotency-purge` | 1 hour | 5 min | Deletes expired idempotency keys and their stored responses |
+| `site.meeting-generation` | 1 day | 10 min | Makes the next meeting of a recurring series that has none ahead: [below](#meeting-series) |
 
 Each run logs one line, `job run finished`, with `job`, `outcome`, `durationMs` and the job's
 counts, and records `pm.jobs.run.duration`. Alert A-16 (ADR-0018 O8): a scheduled job with no
@@ -196,6 +197,16 @@ that login would give each of them that reach. A job belongs here only when what
 worker reaches no further than the job needs: the timer job alone is handed the `pm_timer` login,
 which writes nothing and reads only what "The workflow timers" lists, and the audit verification
 alone the `pm_auditor` login, which reads the audit log and writes nothing.
+
+### Meeting series
+
+A meeting that is closed or cancelled makes the next one at once. This job catches the series
+whose meetings nobody closed. It works as the company that runs the series, so a company that is
+suspended or removed is not visited.
+
+The log line counts `companies`, `series`, `generated` and `failed`. Each failure also logs
+`MEETING_GENERATION_FAILED` with the project, the series and the error class; the other series
+are not held up, and the next run tries again. A common cause is a project without a code.
 
 ## The canonical copy of an uploaded PDF
 

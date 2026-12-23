@@ -139,7 +139,11 @@ const generate = (now: Date, cursor?: string, signal = new AbortController().sig
       return Promise.resolve();
     },
   };
-  return meetingGenerationRun(database, logger, () => now)({ signal, state }).then((summary) => ({
+  return meetingGenerationRun(
+    database,
+    logger,
+    () => now,
+  )({ signal, state }).then((summary) => ({
     ...summary,
     cursor: kept,
   }));
@@ -154,9 +158,12 @@ describe('the nightly generation of meetings', () => {
 
     expect(summary).toMatchObject({ generated: 1, failed: 0 });
     const invitedSees = await meetingsOf(await signedIn(here.invited.subject), here.base);
-    expect(invitedSees.map((meeting) => meeting.date)).toEqual([first.date, plusDays(first.date, 7)]);
+    expect(invitedSees.map((meeting) => meeting.date)).toEqual([
+      first.date,
+      plusDays(first.date, 7),
+    ]);
     const audit = await run(
-      `select actor_type, actor_id from audit_events
+      `select actor_type, actor_id from audit_event
         where action = 'meeting.generated' and record_id = $1`,
       [invitedSees[1]?.id],
     );
