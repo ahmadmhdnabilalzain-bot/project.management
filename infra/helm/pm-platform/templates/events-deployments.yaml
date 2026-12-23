@@ -131,7 +131,8 @@ spec:
             # The worker's recurring jobs. Its storage identity may only list and delete.
             - name: ATTACHMENT_ORPHAN_SWEEP
               value: {{ $cfg.orphanSweep | quote }}
-            {{- if or (ne $cfg.orphanSweep "off") $cfg.documentJobs }}
+            # Always: the rescan of waiting files reads them with the document identity.
+            {{- include "pm.scannerEnv" $ | nindent 12 }}
             {{- with $.Values.objectStorage.endpoint }}
             - name: S3_ENDPOINT
               value: {{ . | quote }}
@@ -142,7 +143,6 @@ spec:
               value: {{ $.Values.objectStorage.bucket | quote }}
             - name: S3_FORCE_PATH_STYLE
               value: {{ $.Values.objectStorage.forcePathStyle | quote }}
-            {{- end }}
             {{- if ne $cfg.orphanSweep "off" }}
             - name: S3_ACCESS_KEY_ID
               valueFrom:
@@ -155,8 +155,8 @@ spec:
                   name: {{ $.Values.objectStorage.sweepCredentialsSecretRef.name }}
                   key: {{ $.Values.objectStorage.sweepCredentialsSecretRef.secretAccessKeyKey }}
             {{- end }}
-            # The document jobs: a storage identity that reads stored files and writes copies.
-            {{- if $cfg.documentJobs }}
+            # The document jobs and the virus scan: a storage identity that reads stored files and
+            # writes copies.
             - name: S3_DOCUMENT_ACCESS_KEY_ID
               valueFrom:
                 secretKeyRef:
@@ -167,7 +167,6 @@ spec:
                 secretKeyRef:
                   name: {{ $.Values.objectStorage.documentCredentialsSecretRef.name }}
                   key: {{ $.Values.objectStorage.documentCredentialsSecretRef.secretAccessKeyKey }}
-            {{- end }}
             {{- end }}
           # The process only, as liveness: an outage at start-up must restart nothing.
           startupProbe:

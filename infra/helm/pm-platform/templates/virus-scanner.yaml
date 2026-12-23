@@ -1,0 +1,167 @@
+{{- include "pm.validate" . -}}
+# ClamAV, the free virus scanner of every installation (L-064, RULINGS section 15): the official
+# image, unmodified, with its own memory limit, no database or storage login and no service account
+# token. The API and the worker send it the files (INSTREAM); it keeps none. The first signatures
+# are the image's own; the second container updates them from the signature source, which is the
+# only place outside the pod this workload may reach (networkpolicy.yaml).
+{{- $scanner := .Values.virusScanner }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "pm.fullname" . }}-virus-scanner
+  labels:
+    {{- include "pm.labels" . | nindent 4 }}
+    app.kubernetes.io/component: virus-scanner
+data:
+  clamd.conf: |
+    {{- required "files/clamav/clamd.conf is missing or empty in this chart" (.Files.Get "files/clamav/clamd.conf") | nindent 4 }}
+  freshclam.conf: |
+    {{- required "files/clamav/freshclam.conf is missing or empty in this chart" (.Files.Get "files/clamav/freshclam.conf") | nindent 4 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "pm.fullname" . }}-virus-scanner
+  labels:
+    {{- include "pm.labels" . | nindent 4 }}
+    app.kubernetes.io/component: virus-scanner
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "pm.selectorLabels" (dict "root" . "component" "virus-scanner") | nindent 4 }}
+  ports:
+    - name: clamd
+      port: 3310
+      targetPort: clamd
+      protocol: TCP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "pm.fullname" . }}-virus-scanner
+  labels:
+    {{- include "pm.labels" . | nindent 4 }}
+    app.kubernetes.io/component: virus-scanner
+spec:
+  replicas: 1
+  revisionHistoryLimit: 5
+  # Never two at once: each holds a whole signature database in memory.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "pm.selectorLabels" (dict "root" . "component" "virus-scanner") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "pm.labels" . | nindent 8 }}
+        app.kubernetes.io/component: virus-scanner
+      annotations:
+        checksum/config: {{ printf "%s%s" (.Files.Get "files/clamav/clamd.conf") (.Files.Get "files/clamav/freshclam.conf") | sha256sum }}
+        {{- with $scanner.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      serviceAccountName: {{ include "pm.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      securityContext:
+        {{- include "pm.podSecurityContext" . | nindent 8 }}
+        {{- /* The image starts as root unless told otherwise: its own `clamav` user, by number. */}}
+        {{- with $scanner.podSecurityContext }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      terminationGracePeriodSeconds: 30
+      initContainers:
+        # A volume hides the image's signatures, so they are copied into it once: clamd can start
+        # while the signature source is unreachable.
+        - name: first-signatures
+          image: {{ $scanner.image | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["/bin/sh", "-c", "[ -n \"$(ls -A /signatures)\" ] || cp /var/lib/clamav/*.cvd /signatures/"]
+          securityContext:
+            {{- include "pm.containerSecurityContext" . | nindent 12 }}
+          resources:
+            {{- toYaml $scanner.updaterResources | nindent 12 }}
+          volumeMounts:
+            - name: signatures
+              mountPath: /signatures
+      containers:
+        - name: clamd
+          image: {{ $scanner.image | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["clamd", "--foreground"]
+          securityContext:
+            {{- include "pm.containerSecurityContext" . | nindent 12 }}
+          ports:
+            - name: clamd
+              containerPort: 3310
+              protocol: TCP
+          # Loading the signatures takes about half a minute.
+          startupProbe:
+            exec: {command: ["clamdcheck.sh"]}
+            periodSeconds: 10
+            timeoutSeconds: 10
+            failureThreshold: 30
+          readinessProbe:
+            exec: {command: ["clamdcheck.sh"]}
+            periodSeconds: 15
+            timeoutSeconds: 10
+            failureThreshold: 2
+          # Patient: a reload of the signatures answers nothing until it is done.
+          livenessProbe:
+            exec: {command: ["clamdcheck.sh"]}
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 10
+          resources:
+            {{- toYaml $scanner.resources | nindent 12 }}
+          volumeMounts:
+            - name: config
+              mountPath: /etc/clamav
+              readOnly: true
+            - name: signatures
+              mountPath: /var/lib/clamav
+            - name: tmp
+              mountPath: /tmp
+        - name: signature-updates
+          image: {{ $scanner.image | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["freshclam", "--daemon", "--foreground", "--stdout", "--config-file=/etc/clamav/freshclam.conf"]
+          securityContext:
+            {{- include "pm.containerSecurityContext" . | nindent 12 }}
+          resources:
+            {{- toYaml $scanner.updaterResources | nindent 12 }}
+          volumeMounts:
+            - name: config
+              mountPath: /etc/clamav
+              readOnly: true
+            - name: signatures
+              mountPath: /var/lib/clamav
+            - name: updates-tmp
+              mountPath: /tmp
+      volumes:
+        - name: config
+          configMap:
+            name: {{ include "pm.fullname" . }}-virus-scanner
+        - name: signatures
+          emptyDir:
+            sizeLimit: 1Gi
+        # The files being scanned: room for two of the largest.
+        - name: tmp
+          emptyDir:
+            sizeLimit: {{ $scanner.tmpSizeLimit }}
+        - name: updates-tmp
+          emptyDir:
+            sizeLimit: 512Mi
+      {{- with $scanner.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $scanner.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $scanner.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

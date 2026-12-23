@@ -111,8 +111,8 @@ objectStorage:
     accessKeyIdKey: S3_ACCESS_KEY_ID
     secretAccessKeyKey: S3_SECRET_ACCESS_KEY
   documentCredentialsSecretRef:
-    # -- Secret holding a FOURTH access key pair, the worker's, for the document jobs. REQUIRED
-    # unless worker.documentJobs is false. Give its identity infra/storage/document-policy.json: it
+    # -- Secret holding a FOURTH access key pair, the worker's, for the document jobs and the
+    # virus scan. REQUIRED. Give its identity infra/storage/document-policy.json: it
     # may only read stored files and write under `stored/`, where it can also overwrite. The upload
     # limit, ATTACHMENT_MAX_SIZE_BYTES, is not set by this chart (default 100 MiB); if you set it,
     # set it on the API and the worker alike.
@@ -387,9 +387,6 @@ worker:
   # `off` schedules nothing. Read the dry run's counts before `delete`, and keep it off `delete`
   # after restoring the database from a backup (runbook "Recurring jobs").
   orphanSweep: dry-run
-  # -- Makes the copies of uploaded drawings. Set false only for a client copy with the
-  # document-control module switched off.
-  documentJobs: true
   # -- Room in /tmp: the copy of one file is made there.
   tmpSizeLimit: 512Mi
   # -- Fire the reminders, due dates and escalations of approval steps. Set false before the worker
@@ -460,6 +457,31 @@ migration:
     limits:
       cpu: 500m
       memory: 384Mi
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+# The free virus scanner (ClamAV, L-064). Every installation runs it: without it the API does not
+# start. About 1 GiB of memory at rest; see docs/runbooks/virus-scanner.md for what was measured.
+virusScanner:
+  # -- The official image, unmodified, pinned by digest (ClamAV 1.4 LTS).
+  image: clamav/clamav:1.4.7@sha256:e52e6f2993b54546561fc1f574e5ceba98c05f1b09fc74471f54297cabb3f89b
+  # -- The limit is hard. Two files of 2 GB scanned at once passed under 2 GiB; 1.5 GiB did not.
+  resources:
+    requests: {cpu: 100m, memory: 1Gi}
+    limits: {cpu: "2", memory: 2560Mi}
+  # -- The signature updates, and the one-off copy of the image's signatures.
+  updaterResources:
+    requests: {cpu: 10m, memory: 64Mi}
+    limits: {cpu: 500m, memory: 256Mi}
+  # -- The image's `clamav` user. Set {} on OpenShift, which assigns a user itself.
+  podSecurityContext: {runAsUser: 100, runAsGroup: 101, fsGroup: 101}
+  # -- Room for the files being scanned: two of the largest at once.
+  tmpSizeLimit: 5Gi
+  # -- Where the signature updates may connect, on port 443. Empty: any public address, never a
+  # private one, because the source (database.clamav.net) has no fixed addresses.
+  signatureSourceCidrs: []
   podAnnotations: {}
   nodeSelector: {}
   tolerations: []

@@ -95,16 +95,18 @@ An opt-out accepts any URL for that server, so the platform's network must prote
 
 ### Object storage identities
 
-Create four storage identities (three with `worker.orphanSweep: off`, one fewer again with `worker.documentJobs: false`), each with its own access key, and attach to each the policy document from the repository with `__BUCKET__` replaced by your bucket name. The API refuses to start if the upload identity is missing or equals the first one.
+Create four storage identities (three with `worker.orphanSweep: off`), each with its own access key, and attach to each the policy document from the repository with `__BUCKET__` replaced by your bucket name. The API refuses to start if the upload identity is missing or equals the first one.
 
 | Identity | Policy | What it may do |
 | --- | --- | --- |
 | `credentialsSecretRef` | [`infra/storage/api-policy.json`](../../storage/api-policy.json) | list the bucket; read and delete objects; write under `t/` |
 | `uploadCredentialsSecretRef` | [`infra/storage/upload-policy.json`](../../storage/upload-policy.json) | `PutObject` under `pending/`, nothing else |
 | `sweepCredentialsSecretRef` | [`infra/storage/sweep-policy.json`](../../storage/sweep-policy.json) | list the bucket; delete objects under `pending/` and `t/`; read and write nothing |
-| `documentCredentialsSecretRef` | [`infra/storage/document-policy.json`](../../storage/document-policy.json) | read objects under `t/`; write, and so also overwrite, under `t/…/stored/` |
+| `documentCredentialsSecretRef` | [`infra/storage/document-policy.json`](../../storage/document-policy.json) | read objects under `t/`; write, and so also overwrite, under `t/…/stored/`. The worker reads files with it for the document jobs and the virus scan |
 
-**The upload limit.** The API and the worker both read `ATTACHMENT_MAX_SIZE_BYTES` (default 100 MiB). The chart does not set it. If you set it yourself, set it on the API and the worker alike: a worker with the lower limit ends an accepted upload as `SOURCE_TOO_LARGE`.
+**The virus scanner.** Every installation runs ClamAV in its own pod (`virusScanner`), and the API does not start without it. It needs about 1 GiB of memory at rest and has a hard limit of 2.5 GiB; it reaches its signature source on port 443 and nothing else. On OpenShift set `virusScanner.podSecurityContext: {}`. See [the runbook](../../../docs/runbooks/virus-scanner.md).
+
+**The upload limit.** The API and the worker both read `ATTACHMENT_MAX_SIZE_BYTES` (default 100 MiB; at most 2000 MiB, the largest file the scanner takes). The chart does not set it. If you set it yourself, set it on the API and the worker alike: a worker with the lower limit ends an accepted upload as `SOURCE_TOO_LARGE`.
 
 **Reading files in the browser.** The app reads a drawing straight from storage over a signed link, in ranges. Set `objectStorage.publicOrigin` to the origin of those links, and give the bucket the CORS rule of [`infra/storage/cors.template.json`](../../storage/cors.template.json). No script applies it: the operator who installs the client's copy saves it as `cors.json`, replaces `__WEB_ORIGIN__` with the origin of that installation's web app (not of storage), and applies it (AWS: `aws s3api put-bucket-cors --bucket <bucket> --cors-configuration file://cors.json`). Without the first the browser blocks the request; without the second, or without `Content-Range` and `ETag` exposed, the sheet cannot be read.
 
@@ -112,7 +114,7 @@ Also apply [`infra/storage/lifecycle.json`](../../storage/lifecycle.json), which
 
 The attendance sealing key is 32 random bytes in base64 (`openssl rand -base64 32`). Create the Secret with your own secret tooling and keep a copy of the key in your secret store. `attendance.sealingKey.id` (default `v1`) names it and is stored with every sealed device secret. The API holds one key at a time, so devices enrolled under a previous key must be enrolled again; give a replacement key a new id. Without the reference the API runs and device enrolment answers 503.
 
-The `attachmentSweeper` CronJob (ADR-0007) removes uploads that were started and never confirmed, every 30 minutes by default. Its login is a role with column-level grants on the `attachments` table and no access to anything else; the `attachments_slice2` migration grants to it and fails if the role does not exist. Production has no malware engine adapter yet, so a production API refuses to start until one is added; `ATTACHMENT_SCANNER` is deliberately not exposed here.
+The `attachmentSweeper` CronJob (ADR-0007) removes uploads that were started and never confirmed, every 30 minutes by default. Its login is a role with column-level grants on the `attachments` table and no access to anything else; the `attachments_slice2` migration grants to it and fails if the role does not exist.
 
 Keep the migrator Secret separate from the runtime one so the API's service account, the namespace's other users and your secret-store policy can never see the schema owner's login. The API refuses to start if `DATABASE_MIGRATION_URL` reaches it, and the migration runner refuses any login other than `pm_migrator` or a pooled endpoint.
 

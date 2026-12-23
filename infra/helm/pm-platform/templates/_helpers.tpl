@@ -159,6 +159,14 @@ Call with a dict: root, component, constraints. */}}
 {{- required (printf "%s is missing or empty in this chart" $path) (.root.Files.Get $path) -}}
 {{- end -}}
 
+{{/* What the API and the worker are told about the virus scanner; production takes no other. */}}
+{{- define "pm.scannerEnv" }}
+- name: ATTACHMENT_SCANNER
+  value: clamav
+- name: CLAMAV_HOST
+  value: {{ include "pm.fullname" . }}-virus-scanner
+{{- end -}}
+
 {{/* The opt-outs from verified TLS, rendered only when switched on. */}}
 {{- define "pm.databaseTransportEnv" -}}
 {{- if (.Values.database).allowPlaintext }}
