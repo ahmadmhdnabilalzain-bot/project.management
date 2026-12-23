@@ -517,6 +517,17 @@ describe('the database, whatever the route says', () => {
     }
   });
 
+  it('types through the function for the company in scope and its own workers only', async () => {
+    const call = (orgId: string) =>
+      asCompany(orgId, (execute) =>
+        execute(sql`select pm_grants.record_manual_attendance(${first.workerId}::uuid, now(),
+          'in', 'FORGOT_TO_SWIPE', ${first.timekeeper.userId}::uuid, null, null)`),
+      );
+
+    await expect(refusedBy(call(second.orgId))).resolves.toBe('attendance_hand_worker');
+    await expect(refusedBy(call(first.orgId))).resolves.toBeUndefined();
+  });
+
   it('lets the application add no event of a device, nor one already verified', async () => {
     const gate = await activeDevice();
     const insert = (deviceId: string | null, verification: string, reason: string | null) => {

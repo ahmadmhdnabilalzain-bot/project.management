@@ -10,7 +10,6 @@ import { HeadcountController } from '../attendance-headcount/headcount.controlle
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { SECRET_SEALER, type SecretSealer } from '../../platform/crypto/secret-sealer.js';
 import { Database } from '../../platform/database/database.js';
-import { RecordGrantService } from '../../platform/grants/record-grant.service.js';
 import { IdempotencyModule } from '../../platform/idempotency/idempotency.module.js';
 import { type Clock, systemClock } from '../../platform/events/clock.js';
 import { AttendanceDeviceController } from './attendance-device.controller.js';
@@ -55,7 +54,7 @@ const PRE_AUTH_REQUESTS_PER_MINUTE = 600;
       useFactory: (database: Database, audit: AuditWriter): AttendanceEntryService => {
         // The co-signing route's resolver reads the event it targets.
         setEventDatabase(database);
-        return new AttendanceEntryService(database, new RecordGrantService(audit), audit);
+        return new AttendanceEntryService(database, audit);
       },
     },
     { provide: CLOCK, useValue: systemClock },

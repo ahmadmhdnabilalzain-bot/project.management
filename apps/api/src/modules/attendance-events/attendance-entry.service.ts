@@ -1,11 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { AuditWriter } from '../../platform/audit/audit-writer.js';
 import type { Database } from '../../platform/database/database.js';
 import type { RequestScope } from '../../platform/database/scope-transaction.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
-import type { RecordGrantService } from '../../platform/grants/record-grant.service.js';
-import { projectPeople } from '../roster/roster.schema.js';
+import { attachments } from '../../platform/database/schema/index.js';
 import type {
   AttendanceEvent,
   CosignRequest,
@@ -16,10 +15,9 @@ import {
   AttendanceError,
   refusedAsAttendanceError,
 } from './attendance-event.errors.js';
-import { attendanceEventId } from './attendance-event.id.js';
 import { toEvent } from './attendance-event.list.js';
 import { findEventRow } from './attendance-event.repository.js';
-import { attendanceEventDecisions, attendanceEvents } from './attendance-event.schema.js';
+import { attendanceEventDecisions } from './attendance-event.schema.js';
 
 export interface EntryCaller {
   readonly tenantId: string;
@@ -39,13 +37,12 @@ const RECORD_TYPE = 'attendance_event';
 
 /**
  * Attendance typed by hand and its co-signing. Both run inside the caller's idempotent transaction,
- * in `entryScope`. Row security and two triggers hold the rules; no name reaches a log or an audit
+ * in `entryScope`. The database function and the decision's trigger hold the rules; no name reaches a log or an audit
  * event.
  */
 export class AttendanceEntryService {
   constructor(
     private readonly database: Pick<Database, 'withScope'>,
-    private readonly grants: Pick<RecordGrantService, 'grant'>,
     private readonly audit: Pick<AuditWriter, 'record'>,
   ) {}
 
@@ -55,38 +52,16 @@ export class AttendanceEntryService {
     projectId: string,
     input: RecordEntryRequest,
   ): Promise<AttendanceEvent> {
-    const occurredAt = new Date(input.occurredAt);
-    const employerOrgId = await this.requireEmployer(tx, caller, projectId, input, occurredAt);
-    const id = attendanceEventId(occurredAt);
-    // No RETURNING: the row is hidden from its own writer until the originator grant exists.
-    await refusedAsAttendanceError(() =>
-      tx.insert(attendanceEvents).values({
-        id,
-        tenantId: caller.tenantId,
-        projectId,
-        workerRef: input.workerId,
-        workerId: input.workerId,
-        holderOrgId: caller.orgId,
-        employerOrgId,
-        direction: input.direction,
-        verificationMethod: 'manual',
-        deviceTime: occurredAt,
-        // Both are set by the database.
-        receivedAt: occurredAt,
-        skewSeconds: 0,
-        verification: 'unverified',
-        unverifiedReason: 'MANUAL_PENDING_COSIGN',
-        entryReason: input.reason,
-        enteredBy: caller.userId,
-        correctsEventId: input.correctsEventId ?? null,
-        attachmentId: input.attachmentId ?? null,
-      }),
-    );
-    await this.grants.grant(
-      tx,
-      { userId: caller.userId },
-      { recordType: RECORD_TYPE, recordId: id, orgId: caller.orgId, grantRole: 'originator' },
-    );
+    await this.requireOwnUpload(tx, caller, projectId, input.attachmentId);
+    const id = await refusedAsAttendanceError(async () => {
+      // The database takes the company from the scope, and writes the entry and its grant.
+      const result = await tx.execute<{ id: string }>(
+        sql`select pm_grants.record_manual_attendance(${input.workerId}::uuid, ${input.occurredAt}::timestamptz,
+          ${input.direction}::text, ${input.reason}::text, ${caller.userId}::uuid,
+          ${input.correctsEventId ?? null}::uuid, ${input.attachmentId ?? null}::uuid) as id`,
+      );
+      return result.rows[0]?.id ?? '';
+    });
     await this.audit.record(tx, {
       actorType: 'user',
       actorId: caller.userId,
@@ -143,33 +118,28 @@ export class AttendanceEntryService {
     return { ...stored, person: current === undefined ? null : toEvent(current).person };
   }
 
-  /** The employer on the assignment that covers the day; the trigger checks it again. */
-  private async requireEmployer(
+  /** The file must be one the typist uploaded to this project. */
+  private async requireOwnUpload(
     tx: TenantTransaction,
     caller: EntryCaller,
     projectId: string,
-    { workerId }: RecordEntryRequest,
-    occurredAt: Date,
-  ): Promise<string> {
-    const day = sql`(${occurredAt.toISOString()}::timestamptz at time zone 'Asia/Dubai')::date`;
-    const [assignment] = await tx
-      .select({ employerOrgId: projectPeople.employerOrgId })
-      .from(projectPeople)
+    attachmentId: string | undefined,
+  ): Promise<void> {
+    if (attachmentId === undefined) return;
+    const [file] = await tx
+      .select({ id: attachments.id })
+      .from(attachments)
       .where(
         and(
-          eq(projectPeople.projectId, projectId),
-          eq(projectPeople.ownerOrgId, caller.orgId),
-          eq(projectPeople.workerId, workerId),
-          sql`${projectPeople.status} <> 'planned' and ${projectPeople.fromDate} <= ${day}
-            and (${projectPeople.toDate} is null or ${projectPeople.toDate} >= ${day})`,
+          eq(attachments.id, attachmentId),
+          eq(attachments.projectId, projectId),
+          eq(attachments.uploadedBy, caller.userId),
+          inArray(attachments.status, ['quarantined', 'clean']),
         ),
-      )
-      .orderBy(desc(projectPeople.fromDate))
-      .limit(1);
-    if (assignment === undefined) {
-      throw new AttendanceError(ATTENDANCE_ERROR_REASONS.workerUnknown);
+      );
+    if (file === undefined) {
+      throw new AttendanceError(ATTENDANCE_ERROR_REASONS.attachmentUnknown);
     }
-    return assignment.employerOrgId;
   }
 
   private async requireEvent(

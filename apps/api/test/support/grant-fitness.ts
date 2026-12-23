@@ -76,6 +76,8 @@ export const GRANT_DEFINER_PRIVILEGES: Readonly<Record<string, readonly string[]
     'SELECT(device_seq)',
     'SELECT(holder_org_id)',
     'SELECT(acting_org_id)',
+    // For `pm_grants.record_manual_attendance`: a correction names an event of the same worker.
+    'SELECT(worker_id)',
   ],
   'public.attendance_ingest': [
     'SELECT(tenant_id)',

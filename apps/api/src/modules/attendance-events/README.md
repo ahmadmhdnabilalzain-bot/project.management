@@ -2,7 +2,8 @@
 
 One arrival or departure. A device's is made from its inbox row by
 `pm_grants.record_attendance_event()` in the ingest transaction; one typed by hand has no device
-and is inserted by the holder of the worker. No running role changes or deletes an event. Design:
+and is made by `pm_grants.record_manual_attendance()` for the holder of the worker. No running role
+inserts, changes or deletes an event. Design:
 `docs/design/06-site-attendance.md` sections 2.5 and 6, and `docs/design/named-people-privacy.md`.
 
 ## Who reads an event

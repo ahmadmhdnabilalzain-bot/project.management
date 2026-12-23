@@ -19,13 +19,9 @@ import {
   VERIFICATION_METHODS,
 } from '../../platform/database/schema/attendance-devices.js';
 import { inList, tenantIdColumn } from '../../platform/database/schema/common.js';
-import {
-  currentPartyOrgId,
-  currentProjectId,
-} from '../../platform/database/schema/current-scope.js';
+import { currentProjectId } from '../../platform/database/schema/current-scope.js';
 import { currentTenantId } from '../../platform/database/schema/current-tenant.js';
 import { users } from '../../platform/database/schema/users.js';
-import { APP_ROLE } from '../../platform/grants/grant-roles.js';
 import { grtChildPolicies, grtPolicies } from '../../platform/grants/grt-table.js';
 import {
   ASSURANCE_LEVELS,
@@ -41,9 +37,9 @@ const pmGrantDefiner = pgRole('pm_grant_definer').existing();
 
 /**
  * One arrival or departure. A device's is made from one inbox row by
- * `pm_grants.record_attendance_event` in the ingest transaction; one typed by hand (no device) is
- * inserted by the holder of the worker, and limited by `attendance_hand_insert` and a trigger.
- * Append-only: no running role may change or delete a row. It names no person: `worker_ref` is
+ * `pm_grants.record_attendance_event` in the ingest transaction; one typed by hand (no device) by
+ * `pm_grants.record_manual_attendance`, for the holder of the worker. Append-only: no running role
+ * may insert, change or delete a row. It names no person: `worker_ref` is
  * what the device sent, or the worker's id, and only the holder of the worker can read the name
  * (`docs/design/named-people-privacy.md`).
  */
@@ -139,12 +135,6 @@ export const attendanceEvents = pgTable(
     index('attendance_event_hand_queue_idx')
       .on(table.tenantId, table.projectId, table.holderOrgId, table.receivedAt, table.id)
       .where(sql`${table.deviceId} is null`),
-    pgPolicy('attendance_hand_insert', {
-      as: 'restrictive',
-      for: 'insert',
-      to: APP_ROLE,
-      withCheck: sql`${table.deviceId} is null and ${table.holderOrgId} = ${currentPartyOrgId} and ${table.verification} = 'unverified' and ${table.unverifiedReason} = 'MANUAL_PENDING_COSIGN'`,
-    }),
     check(
       'attendance_event_person_together',
       sql`num_nulls(${table.workerId}, ${table.holderOrgId}, ${table.employerOrgId}) in (0, 3)`,

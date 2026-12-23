@@ -178,10 +178,9 @@ describe('an event of nobody at a gate nobody acts for', () => {
 
     const { rows } = await fixture.postgres.adminPool.query<{ privilege: string }>(
       `select privilege_type as privilege from information_schema.table_privileges
-        where grantee = 'pm_app' and table_name = 'attendance_event' order by 1`,
+        where grantee = 'pm_app' and table_name = 'attendance_event'`,
     );
-    // INSERT is for entries typed by hand, which have a holder: `attendance_hand_insert`.
-    expect(rows).toEqual([{ privilege: 'INSERT' }, { privilege: 'SELECT' }]);
+    expect(rows).toEqual([{ privilege: 'SELECT' }]);
   });
 });
 

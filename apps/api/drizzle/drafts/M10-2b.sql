@@ -1,11 +1,11 @@
 -- M10-2a, slice B: attendance typed by hand, its co-signing and the review queue (design
 -- docs/design/06-site-attendance.md sections 6 and 7, RULINGS sections 27 and 29).
 --
--- A hand entry is an `attendance_event` with no device. The holder of the worker inserts it as
--- pm_app and takes the originator grant through grant_record_access. `attendance_hand_insert` and
--- the trigger attendance_event_hand_guard limit what pm_app may add: no device event, nothing
--- already verified, only its own worker on a day of the assignment, typed by a member of the
--- company. A correction is a new row naming the earlier one, which nobody can change.
+-- A hand entry is an `attendance_event` with no device, made with its originator grant by
+-- pm_grants.record_manual_attendance(), as a device's is made by record_attendance_event(). No
+-- running role writes the table (named-people privacy: a grant-guarded table). The company comes
+-- from the request setting, never an argument, and must hold the worker on the day. A correction
+-- is a new row naming the earlier one, which nobody can change. The API checks the file.
 --
 -- `attendance_event_decision` is a part of the event (no grants of its own), one per event,
 -- insert-only. Its trigger lets only a second member of the holder write it. It cannot tell whether
@@ -15,11 +15,11 @@
 -- grants of the project, and an attendance grant says which company had somebody at a gate and,
 -- in its record id, when.
 --
--- Constraint names of the two triggers are the API's refusal reasons (check_violation).
+-- Constraint names raised here are the API's refusal reasons (check_violation).
 -- Data: no row is changed. Rows of 0063 satisfy the new constraints.
--- Rollback: only while no hand entry or decision exists: DROP TABLE attendance_event_decision, the
--- two triggers and their functions, policies attendance_hand_insert and grant_own_attendance,
--- revoke INSERT on attendance_event from pm_app, drop the new constraints, index and columns and
+-- Rollback: only while no hand entry or decision exists: DROP TABLE attendance_event_decision, its
+-- trigger function, pm_grants.record_manual_attendance and policy grant_own_attendance, revoke
+-- SELECT (worker_id) from pm_grant_definer, drop the new constraints, index and columns and
 -- set the three device columns NOT NULL again. Afterwards restore the pre-migration backup.
 
 ALTER TABLE "record_party_grant" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
@@ -60,7 +60,6 @@ ALTER TABLE "attendance_event" ADD CONSTRAINT "attendance_event_hand_entry" CHEC
 ALTER TABLE "attendance_event" ADD CONSTRAINT "attendance_event_entry_reason_valid" CHECK ("attendance_event"."entry_reason" in ('DEVICE_UNAVAILABLE', 'FORGOT_TO_SWIPE', 'CREDENTIAL_PROBLEM', 'WRONG_RECORD'));--> statement-breakpoint
 ALTER TABLE "attendance_event" ADD CONSTRAINT "attendance_event_correction_named" CHECK (("attendance_event"."entry_reason" is not distinct from 'WRONG_RECORD') = ("attendance_event"."corrects_event_id" is not null));--> statement-breakpoint
 ALTER TABLE "attendance_event" ADD CONSTRAINT "attendance_event_stand_in_matches_actor" CHECK (case when "attendance_event"."device_id" is null then num_nonnulls("attendance_event"."acting_org_id", "attendance_event"."no_stand_in_reason") = 0 else ("attendance_event"."acting_org_id" is null) = ("attendance_event"."no_stand_in_reason" is not null) end);--> statement-breakpoint
-CREATE POLICY "attendance_hand_insert" ON "attendance_event" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ("attendance_event"."device_id" is null and "attendance_event"."holder_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid and "attendance_event"."verification" = 'unverified' and "attendance_event"."unverified_reason" = 'MANUAL_PENDING_COSIGN');--> statement-breakpoint
 CREATE POLICY "grant_own_attendance" ON "record_party_grant" AS RESTRICTIVE FOR SELECT TO "pm_app" USING (case when "record_party_grant"."record_type" = 'attendance_event' then "record_party_grant"."org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid else true end);--> statement-breakpoint
 CREATE POLICY "tenant_project_scope" ON "attendance_event_decision" AS PERMISSIVE FOR ALL TO "pm_app" USING ("attendance_event_decision"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "attendance_event_decision"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("attendance_event_decision"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "attendance_event_decision"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "grt_record_grant" ON "attendance_event_decision" AS RESTRICTIVE FOR ALL TO "pm_app" USING ("attendance_event_decision"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
@@ -86,53 +85,6 @@ CREATE POLICY "grt_writer_insert" ON "attendance_event_decision" AS RESTRICTIVE 
 CREATE POLICY "grt_writer_update" ON "attendance_event_decision" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING (true) WITH CHECK ((select public.grt_caller_may_write()));--> statement-breakpoint
 CREATE POLICY "grt_writer_delete" ON "attendance_event_decision" AS RESTRICTIVE FOR DELETE TO "pm_app" USING ((select public.grt_caller_may_write()));
 --> statement-breakpoint
-CREATE FUNCTION "public"."attendance_event_hand_guard"() RETURNS trigger
-LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
-DECLARE
-	v_day date := (NEW.device_time AT TIME ZONE 'Asia/Dubai')::date;
-BEGIN
-	NEW.received_at := date_trunc('milliseconds', now());
-	NEW.created_at := now();
-	NEW.skew_seconds := 0;
-	IF NEW.device_time > now() + interval '5 minutes' THEN
-		RAISE EXCEPTION 'an attendance entry cannot lie ahead' USING ERRCODE = 'check_violation', CONSTRAINT = 'attendance_hand_in_future';
-	END IF;
-	IF NEW.worker_ref IS DISTINCT FROM NEW.worker_id::text OR NOT EXISTS (
-		SELECT 1 FROM public.project_person a
-		WHERE a.tenant_id = NEW.tenant_id AND a.project_id = NEW.project_id
-			AND a.owner_org_id = NEW.holder_org_id AND a.worker_id = NEW.worker_id
-			AND a.employer_org_id = NEW.employer_org_id AND a.status <> 'planned'
-			AND a.from_date <= v_day AND (a.to_date IS NULL OR a.to_date >= v_day)
-	) THEN
-		RAISE EXCEPTION 'the company holds no such worker deployed on that day' USING ERRCODE = 'check_violation', CONSTRAINT = 'attendance_hand_worker';
-	END IF;
-	IF NOT EXISTS (
-		SELECT 1 FROM public.memberships m
-		WHERE m.tenant_id = NEW.tenant_id AND m.user_id = NEW.entered_by
-			AND m.organisation_id = NEW.holder_org_id AND m.status = 'active' AND m.deleted_at IS NULL
-	) THEN
-		RAISE EXCEPTION 'an entry is typed by a member of the holder' USING ERRCODE = 'check_violation', CONSTRAINT = 'attendance_hand_outsider';
-	END IF;
-	IF NEW.corrects_event_id IS NOT NULL AND NOT EXISTS (
-		SELECT 1 FROM public.attendance_event e
-		WHERE e.tenant_id = NEW.tenant_id AND e.project_id = NEW.project_id AND e.id = NEW.corrects_event_id
-			AND e.holder_org_id = NEW.holder_org_id AND e.worker_id = NEW.worker_id
-	) THEN
-		RAISE EXCEPTION 'a correction names an event of the same worker' USING ERRCODE = 'check_violation', CONSTRAINT = 'attendance_hand_correction';
-	END IF;
-	IF NEW.attachment_id IS NOT NULL AND NOT EXISTS (
-		SELECT 1 FROM public.attachments f
-		WHERE f.tenant_id = NEW.tenant_id AND f.project_id = NEW.project_id AND f.id = NEW.attachment_id
-			AND f.uploaded_by = NEW.entered_by AND f.status IN ('quarantined', 'clean')
-	) THEN
-		RAISE EXCEPTION 'the file is not one the person uploaded to this project' USING ERRCODE = 'check_violation', CONSTRAINT = 'attendance_hand_attachment';
-	END IF;
-	RETURN NEW;
-END;
-$$;--> statement-breakpoint
-REVOKE ALL ON FUNCTION "public"."attendance_event_hand_guard"() FROM PUBLIC;--> statement-breakpoint
-CREATE TRIGGER "attendance_event_hand_guard" BEFORE INSERT ON "attendance_event"
-FOR EACH ROW WHEN (NEW.device_id IS NULL) EXECUTE FUNCTION "public"."attendance_event_hand_guard"();--> statement-breakpoint
 CREATE FUNCTION "public"."attendance_decision_guard"() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -164,5 +116,72 @@ CREATE TRIGGER "attendance_decision_guard" BEFORE INSERT ON "attendance_event_de
 FOR EACH ROW EXECUTE FUNCTION "public"."attendance_decision_guard"();--> statement-breakpoint
 ALTER TABLE "attendance_event_decision" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 SELECT public.grt_declare_child_table('attendance_event_decision'::regclass, 'attendance_event', 'event_id');--> statement-breakpoint
-GRANT INSERT ON "attendance_event" TO "pm_app";--> statement-breakpoint
-GRANT SELECT, INSERT ON "attendance_event_decision" TO "pm_app";
+GRANT SELECT, INSERT ON "attendance_event_decision" TO "pm_app";--> statement-breakpoint
+GRANT SELECT ("worker_id") ON "attendance_event" TO "pm_grant_definer";--> statement-breakpoint
+SET LOCAL ROLE pm_grant_definer;--> statement-breakpoint
+CREATE FUNCTION "pm_grants"."record_manual_attendance"(p_worker_id uuid, p_time timestamptz,
+	p_direction text, p_reason text, p_entered_by uuid, p_corrects uuid, p_attachment uuid)
+RETURNS uuid
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+	v_tenant uuid := nullif(current_setting('app.tenant_id', true), '')::uuid;
+	v_project uuid := nullif(current_setting('app.project_id', true), '')::uuid;
+	v_caller uuid := nullif(current_setting('app.party_org_id', true), '')::uuid;
+	v_time timestamptz := date_trunc('milliseconds', p_time);
+	v_day date := (p_time AT TIME ZONE 'Asia/Dubai')::date;
+	v_employer uuid;
+	v_event uuid;
+BEGIN
+	IF v_tenant IS NULL OR v_project IS NULL OR v_caller IS NULL THEN
+		RAISE EXCEPTION 'record_manual_attendance needs a tenant, project and party scoped transaction' USING ERRCODE = 'GR001';
+	END IF;
+	IF current_setting('transaction_isolation') <> 'read committed' THEN
+		RAISE EXCEPTION 'record_manual_attendance needs a read committed transaction' USING ERRCODE = 'GR013';
+	END IF;
+	-- Shared with grant and revoke, exclusive in a removal. Taken before the participation check.
+	PERFORM pg_advisory_xact_lock_shared(hashtextextended('pm.grants.project:' || v_tenant::text || ':' || v_project::text, 0));
+	IF NOT EXISTS (
+		SELECT 1 FROM public.participants p
+		WHERE p.tenant_id = v_tenant AND p.project_id = v_project AND p.organisation_id = v_caller
+			AND p.status = 'active' AND p.access_mode = 'user' AND p.deleted_at IS NULL
+	) THEN
+		RAISE EXCEPTION 'record_manual_attendance: the calling organisation has no active participation with a login' USING ERRCODE = 'GR014';
+	END IF;
+	IF v_time > now() + interval '5 minutes' THEN
+		RAISE EXCEPTION 'an attendance entry cannot lie ahead' USING ERRCODE = 'check_violation', CONSTRAINT = 'attendance_hand_in_future';
+	END IF;
+	SELECT a.employer_org_id INTO v_employer FROM public.project_person a
+	WHERE a.tenant_id = v_tenant AND a.project_id = v_project AND a.owner_org_id = v_caller
+		AND a.worker_id = p_worker_id AND a.status <> 'planned'
+		AND a.from_date <= v_day AND (a.to_date IS NULL OR a.to_date >= v_day)
+	ORDER BY a.from_date DESC
+	LIMIT 1;
+	IF v_employer IS NULL THEN
+		RAISE EXCEPTION 'the company holds no such worker deployed on that day' USING ERRCODE = 'check_violation', CONSTRAINT = 'attendance_hand_worker';
+	END IF;
+	IF p_corrects IS NOT NULL AND NOT EXISTS (
+		SELECT 1 FROM public.attendance_event e
+		WHERE e.tenant_id = v_tenant AND e.project_id = v_project AND e.id = p_corrects
+			AND e.holder_org_id = v_caller AND e.worker_id = p_worker_id
+	) THEN
+		RAISE EXCEPTION 'a correction names an event of the same worker' USING ERRCODE = 'check_violation', CONSTRAINT = 'attendance_hand_correction';
+	END IF;
+	v_event := pm_grants.attendance_event_id(v_time);
+	INSERT INTO public.attendance_event (id, tenant_id, project_id, worker_ref, worker_id,
+		holder_org_id, employer_org_id, direction, verification_method, device_time, received_at,
+		skew_seconds, verification, unverified_reason, entry_reason, entered_by, corrects_event_id,
+		attachment_id)
+	VALUES (v_event, v_tenant, v_project, p_worker_id::text, p_worker_id, v_caller, v_employer,
+		p_direction, 'manual', v_time, date_trunc('milliseconds', now()), 0, 'unverified',
+		'MANUAL_PENDING_COSIGN', p_reason, p_entered_by, p_corrects, p_attachment);
+	INSERT INTO public.record_party_grant (tenant_id, project_id, record_type, record_id, org_id, grant_role, granted_by_org_id)
+	VALUES (v_tenant, v_project, 'attendance_event', v_event, v_caller, 'originator', v_caller);
+	-- As in record_attendance_event: the deferred check must run where the grant is readable.
+	SET CONSTRAINTS public.grt_originator_required IMMEDIATE;
+	SET CONSTRAINTS public.grt_originator_required DEFERRED;
+	RETURN v_event;
+END;
+$$;--> statement-breakpoint
+REVOKE ALL ON FUNCTION "pm_grants"."record_manual_attendance"(uuid, timestamptz, text, text, uuid, uuid, uuid) FROM PUBLIC;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION "pm_grants"."record_manual_attendance"(uuid, timestamptz, text, text, uuid, uuid, uuid) TO "pm_app", "pm_migrator";--> statement-breakpoint
+RESET ROLE;
