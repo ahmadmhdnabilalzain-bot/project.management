@@ -43,6 +43,8 @@ export const assigneeRuleSchema = z.discriminatedUnion('kind', [
 
 const slaSchema = z.strictObject({
   due: durationSchema,
+  /** The due moment is the end of its day in the UAE, moved on past weekends and holidays. */
+  dueOnWorkingDay: z.boolean().optional(),
   /** Each reminder fires when this share of the time to the due moment has passed. */
   reminders: z
     .array(z.strictObject({ fraction: z.number().gt(0).lt(1) }))
