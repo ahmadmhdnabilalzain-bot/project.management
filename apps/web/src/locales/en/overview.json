@@ -2,7 +2,7 @@
   "figures": "Project figures",
   "figure": {
     "waiting": {
-      "developer": "Waiting for your decision",
+      "developer": "Submittals for your decision",
       "consultant": "Waiting for your review",
       "contractor": "Waiting for your company"
     },
@@ -27,7 +27,7 @@
     "plannedBehind": "Planned {{planned}}, {{value}} points behind"
   },
   "waitingTitle": {
-    "developer": "Waiting for your decision",
+    "developer": "Submittals for your decision",
     "consultant": "Waiting for your review",
     "contractor": "Waiting for your company"
   },
