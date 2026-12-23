@@ -25,6 +25,7 @@ import { projects } from '../../../platform/database/schema/projects.js';
 import { grtPolicies, grtWritePolicies } from '../../../platform/grants/grt-table.js';
 import { DRAWING_TYPES } from '@pm/contracts';
 import { CONTAINERS, REVISION_PHASES } from './drawing-rules.js';
+import { submittalRevisions } from '../submittals/submittal.schema.js';
 
 export const DRAWING_REVISION_RECORD_TYPE = 'drawing_revision';
 
@@ -130,6 +131,8 @@ export const drawingRevisions = pgTable(
     statusCode: text('status_code'),
     reasonForIssue: text('reason_for_issue').notNull(),
     attachmentId: uuid('attachment_id'),
+    /** The submittal revision a shop or as-built sheet answers. Set at creation only. */
+    sourceSubmittalRevisionId: uuid('source_submittal_revision_id'),
     fileSha256: text('file_sha256'),
     archiveReason: text('archive_reason', { enum: ARCHIVE_REASONS }),
     supersededByRevisionId: uuid('superseded_by_revision_id'),
@@ -158,6 +161,16 @@ export const drawingRevisions = pgTable(
       name: 'drawing_revisions_drawing_fk',
       columns: [table.tenantId, table.projectId, table.drawingId, table.ownerOrgId],
       foreignColumns: [drawings.tenantId, drawings.projectId, drawings.id, drawings.ownerOrgId],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'drawing_revisions_source_submittal_fk',
+      columns: [table.tenantId, table.projectId, table.ownerOrgId, table.sourceSubmittalRevisionId],
+      foreignColumns: [
+        submittalRevisions.tenantId,
+        submittalRevisions.projectId,
+        submittalRevisions.ownerOrgId,
+        submittalRevisions.id,
+      ],
     }).onDelete('restrict'),
     check('drawing_revisions_container_valid', inList(table.container, CONTAINERS)),
     check('drawing_revisions_seq_positive', sql`${table.seq} > 0`),

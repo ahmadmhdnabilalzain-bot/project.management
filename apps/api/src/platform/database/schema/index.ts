@@ -116,6 +116,12 @@ export {
   staffRoles,
 } from '../../../modules/staff-documents/staff-documents.schema.js';
 export {
+  submittalFiles,
+  submittalReviewSteps,
+  submittalRevisions,
+  submittals,
+} from '../../../modules/document-control/submittals/submittal.schema.js';
+export {
   drawingRevisions,
   drawings,
 } from '../../../modules/document-control/register/drawings.schema.js';

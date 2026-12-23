@@ -9,6 +9,13 @@ const MODULE_DIR = dirname(fileURLToPath(import.meta.url));
 /** The only files that may write a `ref`. A slice that stores a number adds its file here. */
 const ALLOWED = new Set([
   'document-control.numbering.ts',
+  // Stores what `NumberingService.allocateNumber` returned, at the first submit.
+  'submittals/submittal-submit.service.ts',
+  // Declares the column; it holds no logic that could write one.
+  'submittals/submittal.schema.ts',
+  // These copy the stored value out to the response and never write one.
+  'submittals/submittal.mapper.ts',
+  'submittals/submittal.repository.ts',
   // Declares the column; it writes nothing.
   'register/drawings.schema.ts',
   // Stores the number NumberingService allocated, and copies it into the response.

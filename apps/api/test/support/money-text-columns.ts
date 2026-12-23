@@ -90,6 +90,26 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
     guardedBy: 'ResponsibilityService.retire: MoneyGuard.checkAll',
   },
   'responsibility_rows.status': { notFreeText: 'A closed list (CHECK constraint).' },
+  'submittal_files.role': { notFreeText: 'A closed list (CHECK constraint).' },
+  'submittal_review_steps.code_letter': {
+    notFreeText: 'One to three capitals or digits (CHECK constraint).',
+  },
+  'submittal_review_steps.step_key': {
+    notFreeText: 'A step key of the pinned template, written by the engine hook.',
+  },
+  'submittal_revisions.country_of_origin': {
+    notFreeText: 'Two capital letters (CHECK constraint).',
+  },
+  'submittal_revisions.discipline_code': {
+    notFreeText: 'A short code of capitals and digits (CHECK constraint).',
+  },
+  'submittal_revisions.drawing_ref': { guardedBy: 'createSubmittalRequestSchema.drawingRef' },
+  'submittal_revisions.spec_section': { guardedBy: 'createSubmittalRequestSchema.specSection' },
+  'submittal_revisions.state': { notFreeText: 'A closed list (CHECK constraint).' },
+  'submittal_revisions.title_ar': { guardedBy: 'createSubmittalRequestSchema.titleAr' },
+  'submittal_revisions.title_en': { guardedBy: 'createSubmittalRequestSchema.titleEn' },
+  'submittals.kind': { notFreeText: 'A closed list (CHECK constraint).' },
+  'submittals.ref': { notFreeText: 'Formatted by the numbering service, then write-once.' },
   'record_number_counter.scope_key': {
     notFreeText: 'Built by the numbering service from validated codes.',
   },
