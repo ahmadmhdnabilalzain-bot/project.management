@@ -1,30 +1,22 @@
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type KeyboardEvent,
-} from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCan } from '../../shell/permissions';
 import { DOWNLOAD_PERMISSION } from './file-access';
 import { Button, ErrorState, Skeleton } from '../../components/ui';
 import { useSheetGestures } from './sheet-gestures';
-import type { SheetLayer, SheetPlace } from './sheet-layer';
+import type { SheetLayer } from './sheet-layer';
 import type { DrawnPage } from './sheet-renderer';
 import { Statement } from './sheet-statement';
 import { SheetToolbar } from './sheet-toolbar';
 import { useSheet } from './use-sheet';
 import { useSheetDetail } from './use-sheet-detail';
+import { useSheetZoom } from './use-sheet-zoom';
 import { BOUNCE_MS, followWidth, settleWidth, type FrameWidth } from './sheet-width';
 
 /** Multiples of "fit the width". A sheet that is drawn on goes closer. */
 const ZOOMS = [1, 1.5, 2, 3, 4] as const;
 const CLOSE_ZOOMS = [...ZOOMS, 6, 8] as const;
 const FALLBACK_WIDTH = 800;
-/** A wheel or a pinch changes the size at once, and the page is drawn again when it rests. */
-const ZOOM_REST_MS = 160;
 
 interface SheetViewerProps {
   readonly url: string;
@@ -49,18 +41,12 @@ export function SheetViewer(props: SheetViewerProps) {
   const canDownload = canSave ?? mayDownloadDrawings;
   const { sheet, failure, problem, report, reopen } = useSheet(url, renewUrl);
   const [asked, setPage] = useState(1);
-  const [scale, setScale] = useState(1);
-  // What the page is drawn at; behind `scale` while a wheel or pinch is still moving.
-  const [drawScale, setDrawScale] = useState(1);
   const [isExpanded, setExpanded] = useState(false);
   const [box, setBox] = useState<{ page: number; aspect: number }>();
   const [focused, setFocused] = useState(layer?.focus?.nonce);
   // Nothing is announced until the reader changes the page or the zoom.
   const [hasMoved, setMoved] = useState(false);
   const [width, setWidth] = useState(0);
-  const frame = useRef<HTMLDivElement>(null);
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const detail = useRef<HTMLCanvasElement>(null);
   const [drawn, setDrawn] = useState<DrawnPage>();
   // Something on another page was asked for.
   if (layer?.focus && layer.focus.nonce !== focused) {
@@ -72,6 +58,16 @@ export function SheetViewer(props: SheetViewerProps) {
   const page = sheet ? Math.min(asked, sheet.pageCount) : asked;
   const zooms = layer ? CLOSE_ZOOMS : ZOOMS;
   const largest = zooms[zooms.length - 1] ?? 1;
+
+  const zoom = useSheetZoom({
+    width: width || FALLBACK_WIDTH,
+    largest,
+    onZoom: () => {
+      setMoved(true);
+    },
+  });
+  const { frame, canvas, detail, scale, drawScale, scaleNow, zoomAt, zoomTo } = zoom;
+  const { bringIntoView } = zoom;
 
   useEffect(() => {
     const element = frame.current;
@@ -93,7 +89,7 @@ export function SheetViewer(props: SheetViewerProps) {
       clearTimeout(settling);
       observer.disconnect();
     };
-  }, [failure, isExpanded]);
+  }, [failure, isExpanded, frame]);
 
   useEffect(() => {
     if (!sheet || !canvas.current) return undefined;
@@ -114,56 +110,9 @@ export function SheetViewer(props: SheetViewerProps) {
       isStale = true;
       rendering.cancel();
     };
-  }, [sheet, page, drawScale, width, report]);
+  }, [sheet, page, drawScale, width, report, canvas]);
 
-  /** The point of the page to hold still under the pointer while the size changes. */
-  const anchor = useRef<{ fx: number; fy: number; x: number; y: number }>(undefined);
-  const rest = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const scaleNow = useRef(scale);
-  useEffect(
-    () => () => {
-      clearTimeout(rest.current);
-    },
-    [],
-  );
-
-  useLayoutEffect(() => {
-    scaleNow.current = scale;
-    const held = anchor.current;
-    const scroller = frame.current;
-    const element = canvas.current;
-    anchor.current = undefined;
-    if (!held || !scroller || !element) return;
-    // The drawn picture is stretched at once; the drawing that replaces it follows.
-    element.style.width = `${String((width || FALLBACK_WIDTH) * scale)}px`;
-    if (detail.current) detail.current.hidden = true;
-    const after = element.getBoundingClientRect();
-    scroller.scrollLeft += after.left + held.fx * after.width - held.x;
-    scroller.scrollTop += after.top + held.fy * after.height - held.y;
-  }, [scale, width]);
-
-  const zoomAt = useCallback(
-    (next: number, client: { x: number; y: number }) => {
-      const to = Math.min(largest, Math.max(1, next));
-      const element = canvas.current;
-      if (!element || to === scaleNow.current) return;
-      const before = element.getBoundingClientRect();
-      anchor.current = {
-        fx: (client.x - before.left) / before.width,
-        fy: (client.y - before.top) / before.height,
-        x: client.x,
-        y: client.y,
-      };
-      scaleNow.current = to;
-      setScale(to);
-      setMoved(true);
-      clearTimeout(rest.current);
-      rest.current = setTimeout(() => {
-        setDrawScale(to);
-      }, ZOOM_REST_MS);
-    },
-    [largest],
-  );
+  useSheetDetail(sheet, page, drawn, frame, detail, report);
 
   useSheetGestures(frame, {
     isEnabled: layer !== undefined,
@@ -176,57 +125,19 @@ export function SheetViewer(props: SheetViewerProps) {
   // Brings the place asked for into the middle once its page has a size.
   const shownFocus = useRef(layer?.focus?.nonce);
   const focus = layer?.focus;
+  const bring = useRef(bringIntoView);
   useEffect(() => {
-    const scroller = frame.current;
-    const element = canvas.current;
-    if (!focus || focus.nonce === shownFocus.current || focus.page !== page) return;
-    if (!drawn || !scroller || !element) return;
+    bring.current = bringIntoView;
+  });
+  useEffect(() => {
+    if (!focus || focus.nonce === shownFocus.current || focus.page !== page || !drawn) return;
     shownFocus.current = focus.nonce;
-    const sheetBox = element.getBoundingClientRect();
-    const view = scroller.getBoundingClientRect();
-    scroller.scrollLeft += sheetBox.left + focus.x * sheetBox.width - view.left - view.width / 2;
-    scroller.scrollTop += sheetBox.top + focus.y * sheetBox.height - view.top - view.height / 2;
+    bring.current(focus.x, focus.y);
   }, [focus, page, drawn]);
-
-  /** The middle of what is in view, as fractions of the page. */
-  const centre = (): SheetPlace => {
-    const view = frame.current?.getBoundingClientRect();
-    const sheetBox = canvas.current?.getBoundingClientRect();
-    const within = (from: number, to: number, start: number, size: number) => {
-      const middle = (Math.max(from, start) + Math.min(to, start + size)) / 2;
-      return size > 0 ? Math.min(1, Math.max(0, (middle - start) / size)) : 0.5;
-    };
-    return {
-      page,
-      x: view && sheetBox ? within(view.left, view.right, sheetBox.left, sheetBox.width) : 0.5,
-      y: view && sheetBox ? within(view.top, view.bottom, sheetBox.top, sheetBox.height) : 0.5,
-    };
-  };
-
-  useSheetDetail(sheet, page, drawn, frame, detail, report);
 
   if (failure === 'refused') return <Statement>{refusal}</Statement>;
 
   const pages = sheet?.pageCount ?? 1;
-  const zoomTo = (next: number) => {
-    clearTimeout(rest.current);
-    const view = frame.current?.getBoundingClientRect();
-    const sheetBox = canvas.current?.getBoundingClientRect();
-    // The middle of the view stays where it is.
-    if (view && sheetBox && sheetBox.width > 0 && next !== scale) {
-      const x = view.left + view.width / 2;
-      const y = view.top + view.height / 2;
-      anchor.current = {
-        fx: (x - sheetBox.left) / sheetBox.width,
-        fy: (y - sheetBox.top) / sheetBox.height,
-        x,
-        y,
-      };
-    }
-    setScale(next);
-    setDrawScale(next);
-    setMoved(true);
-  };
   const zoomBy = (step: number) => {
     const next =
       step > 0 ? zooms.find((z) => z > scale + 0.001) : zooms.findLast((z) => z < scale - 0.001);
@@ -243,7 +154,7 @@ export function SheetViewer(props: SheetViewerProps) {
   const onKeyDown = (event: KeyboardEvent) => {
     // A key in a note being written on the sheet is a letter of the note.
     if (event.target instanceof Element && event.target.closest('[data-sheet-form]')) return;
-    if (layer?.onKeyDown(event, centre())) {
+    if (layer?.onKeyDown(event, { page, ...zoom.centre() })) {
       event.preventDefault();
       return;
     }

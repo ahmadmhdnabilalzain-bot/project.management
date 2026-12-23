@@ -5,10 +5,8 @@
  */
 import { useEffect, useRef, type RefObject } from 'react';
 
-export interface ZoomAt {
-  /** `scale` as a multiple of "fit the width", keeping the point under `client` where it is. */
-  (scale: number, client: { readonly x: number; readonly y: number }): void;
-}
+/** `scale` as a multiple of "fit the width", keeping the point under `client` where it is. */
+export type ZoomAt = (scale: number, client: { readonly x: number; readonly y: number }) => void;
 
 interface Gestures {
   readonly isEnabled: boolean;

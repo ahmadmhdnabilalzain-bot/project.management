@@ -11,6 +11,8 @@ import { useTranslation } from 'react-i18next';
 import { Button, Card, Dialog, Heading, TextArea } from '../../components/ui';
 import { useSignedInUser } from '../auth/session-context';
 import { CommandError } from './command-error';
+import { GoingOut } from './markup/going-out';
+import { useMarkup } from './markup/provider';
 import { useStepDecision } from './submittal-queries';
 
 /**
@@ -83,6 +85,8 @@ function DecisionPanel({
   const { t } = useTranslation('document-control');
   const user = useSignedInUser();
   const decision = useStepDecision(user, projectId);
+  // A decision seals what the server has, so it waits for what is still on the way there.
+  const markup = useMarkup();
   const [outcome, setOutcome] = useState<SubmittalOutcome>();
   const [isAsking, setAsking] = useState(false);
   const [comment, setComment] = useState('');
@@ -98,7 +102,10 @@ function DecisionPanel({
   const ask = () => {
     if (written === undefined && isRequired) setProblem('needed');
     else if (written && !written.success) setProblem('invalid');
-    else setAsking(true);
+    else {
+      void markup?.flush();
+      setAsking(true);
+    }
   };
   const label = (choice: SubmittalReviewStep['choices'][number]) =>
     `${choice.outcomeCode} · ${t(`submittals.outcome.${choice.outcome}`)}`;
@@ -202,6 +209,7 @@ function DecisionPanel({
             </Button>
             <Button
               isLoading={decision.isPending}
+              disabled={markup?.isUnsaved === true}
               onClick={() => {
                 if (!chosen) return;
                 const body = {
@@ -233,6 +241,7 @@ function DecisionPanel({
             {written.data}
           </blockquote>
         )}
+        <GoingOut />
         {decision.error && <CommandError error={decision.error} />}
       </Dialog>
     </Card>

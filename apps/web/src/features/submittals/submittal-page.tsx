@@ -14,6 +14,8 @@ import { DecisionComments } from './decision-comments';
 import { DecisionArea } from './decision-panel';
 import { DocumentStage } from './document-stage';
 import { FilesCard } from './files-card';
+import { ReviewNotes } from './markup/notes';
+import { MarkupProvider } from './markup/provider';
 import { reviewStrip } from './review-steps';
 import { StepStrip } from './step-strip';
 import { SubmittalActions } from './submittal-actions';
@@ -95,7 +97,13 @@ function Submittal({
   ].filter((entry): entry is [string, string] => entry[1] !== null);
 
   return (
-    <>
+    <MarkupProvider
+      key={submittal.revisionId}
+      projectId={projectId}
+      submittal={submittal}
+      chosenId={chosenId}
+      onShowFile={show}
+    >
       <PageHeader
         title={title}
         breadcrumbs={[
@@ -121,6 +129,7 @@ function Submittal({
         </div>
         <div className="flex min-w-0 flex-col gap-4">
           <DecisionArea projectId={projectId} steps={submittal.reviewSteps} />
+          <ReviewNotes />
           <DecisionComments steps={submittal.reviewSteps} />
           <FilesCard
             key={submittal.revisionId}
@@ -166,6 +175,6 @@ function Submittal({
           </Card>
         </div>
       </div>
-    </>
+    </MarkupProvider>
   );
 }

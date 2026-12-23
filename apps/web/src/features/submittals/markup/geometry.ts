@@ -56,6 +56,13 @@ export function rectBetween(a: Point, b: Point): Rect {
   return [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])];
 }
 
+/** An item that the caller knows is there. */
+function item<T>(list: readonly T[], index: number): T {
+  const found = list[index];
+  if (found === undefined) throw new RangeError(`No item ${String(index)}.`);
+  return found;
+}
+
 /** Distance from a point to a line segment. */
 function fromSegment(p: Point, a: Point, b: Point): number {
   const dx = b[0] - a[0];
@@ -72,7 +79,7 @@ function fromSegment(p: Point, a: Point, b: Point): number {
 export function simplify(points: readonly Point[], tolerance: number, most: number): Point[] {
   const distinct = points.filter((point, i) => {
     const before = points[i - 1];
-    return !before || before[0] !== point[0] || before[1] !== point[1];
+    return before?.[0] !== point[0] || before[1] !== point[1];
   });
   return withoutStraight(evenly(distinct, most), tolerance);
 }
@@ -81,7 +88,7 @@ export function simplify(points: readonly Point[], tolerance: number, most: numb
 function evenly(points: readonly Point[], most: number): Point[] {
   if (points.length <= most) return [...points];
   const step = (points.length - 1) / (most - 1);
-  return Array.from({ length: most }, (_, i) => points[Math.round(i * step)] as Point);
+  return Array.from({ length: most }, (_, i) => item(points, Math.round(i * step)));
 }
 
 function withoutStraight(distinct: Point[], tolerance: number): Point[] {
@@ -95,11 +102,7 @@ function withoutStraight(distinct: Point[], tolerance: number): Point[] {
     let farthest = 0;
     let at = -1;
     for (let i = first + 1; i < last; i += 1) {
-      const distance = fromSegment(
-        distinct[i] as Point,
-        distinct[first] as Point,
-        distinct[last] as Point,
-      );
+      const distance = fromSegment(item(distinct, i), item(distinct, first), item(distinct, last));
       if (distance > farthest) {
         farthest = distance;
         at = i;
@@ -166,7 +169,7 @@ export function moved(mark: MarkupAnnotation, dx: number, dy: number): MarkupAnn
 export function isOn(mark: MarkupAnnotation, at: Point, size: SheetSize, reach: number): boolean {
   if (mark.kind === 'pen' || mark.kind === 'arrow') {
     const line = pointsOf(mark).map((point) => toSheet(point, size));
-    return line.some((point, i) => i > 0 && fromSegment(at, line[i - 1] as Point, point) <= reach);
+    return line.some((point, i) => i > 0 && fromSegment(at, item(line, i - 1), point) <= reach);
   }
   const [x, y, width, height] = rectToSheet(mark.geometry.rect, size);
   const isInside =
@@ -193,7 +196,7 @@ export function markAt(
   reach: number,
 ): number | undefined {
   for (let i = marks.length - 1; i >= 0; i -= 1) {
-    const mark = marks[i] as MarkupAnnotation;
+    const mark = item(marks, i);
     if (mark.page === page && isOn(mark, at, size, reach)) return i;
   }
   return undefined;
@@ -210,7 +213,7 @@ export function cloudPath([x, y, width, height]: Rect, radius: number): string {
   const n = (value: number) => String(Math.round(value * 100) / 100);
   let path = `M ${n(x)} ${n(y)}`;
   corners.forEach((from, side) => {
-    const to = corners[(side + 1) % 4] as Point;
+    const to = item(corners, (side + 1) % 4);
     const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
     const arcs = Math.max(1, Math.round(length / (radius * 2)));
     for (let i = 1; i <= arcs; i += 1) {
