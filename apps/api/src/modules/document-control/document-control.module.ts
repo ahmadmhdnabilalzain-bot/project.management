@@ -59,13 +59,7 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
  * So far: the drawing register, and submittals with their review, recall and later revisions.
  */
 @Module({
-  imports: [
-    AttachmentsModule,
-    IdempotencyModule,
-    MoneyGuardModule,
-    SigningModule,
-    WorkflowModule,
-  ],
+  imports: [AttachmentsModule, IdempotencyModule, MoneyGuardModule, SigningModule, WorkflowModule],
   controllers: [DrawingController, MarkupController, SubmittalController, WorkPackageController],
   providers: [
     { provide: DRAWING_APPROVAL, useValue: approvedSubmittalBehind },

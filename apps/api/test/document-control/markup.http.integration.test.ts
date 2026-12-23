@@ -351,6 +351,17 @@ describe('markup of a review, in real sessions', () => {
         jsonb_build_object('id', gen_random_uuid()))).* from ${table} t ${where} limit 1`;
       await expect(run(copy)).rejects.toThrow(/sealed only by the decision/);
     }
+    // Nor can a draft be slipped in behind the decision.
+    await expect(
+      run(
+        `insert into markup_drafts (tenant_id, project_id, submittal_revision_id, workflow_step_id,
+           owner_org_id, author_user_id, attachment_id, document, updated_at)
+         select tenant_id, project_id, submittal_revision_id, workflow_step_id, author_org_id,
+           author_user_id, attachment_id, '{"schema": 1, "annotations": []}', now()
+           from markup_layers where submittal_revision_id = $1 limit 1`,
+        [s.revisionId],
+      ),
+    ).rejects.toThrow(/has been decided/);
   });
 
   it('refuses an approval while a comment asks for an action, and seals nothing', async () => {

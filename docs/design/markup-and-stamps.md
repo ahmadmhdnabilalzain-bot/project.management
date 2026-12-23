@@ -58,6 +58,27 @@ The catalogue also has `markup:create` and `markup:view`. They are not used here
 out the project manager at the contractor check and the developer representative. Who may write
 follows from holding the open step, and who may read from reading the submittal.
 
+## 2a. Layers and comments as built (M02-3a)
+
+The contract is `packages/contracts/src/document-control/markup-api.ts`. The stamp routes and tables
+are not built: the stamp follows the decision.
+
+- **Who writes:** a candidate of the open step, of its organisation, with the step's permission, who
+  neither prepared nor sent the revision. A comment is changed only by its author. The first save of a
+  layer carries no `If-Match`; each later one does.
+- **Sealing:** a decision with an outcome seals, in its own transaction, the drafts of **every**
+  reviewer of the decided step, so no mark is left unseen. `requiresAction` left open becomes true for
+  codes B and C. An approval is refused while a comment asks for an action. A trigger stamps the
+  step's `sealed_at`; sealed rows are accepted only in that transaction and drafts only before it.
+- **Who reads a sealed row:** its organisation; others once the review round has ended, and never
+  the contractor's internal check. This is narrower than design 02, which shows an earlier step's
+  layers at once. Row security enforces it.
+- **A cancelled step** (recall, withdrawal, hand-over): its drafts are never sealed. They stay
+  readable by their organisation and nobody can change them.
+- **Money:** annotation text and comment bodies pass the money guard when a draft is saved.
+- **Pages:** the server does not know a file's page count at save, so the flatten job must fail, not
+  drop, an annotation beyond the last page.
+
 ## 3. Annotation format
 
 One schema in `@pm/contracts` (`document-control/markup.ts`), read by the web canvas and the flatten
