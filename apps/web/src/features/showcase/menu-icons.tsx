@@ -1,7 +1,6 @@
 /** The icons of the areas' menu items. Loaded with the menu, after the first screen. */
 import type { ReactNode } from 'react';
 import type { IconComponent, IconProps } from '../../components/ui/icons';
-
 function icon(children: ReactNode): IconComponent {
   return function MenuItemIcon({ className = 'size-5 shrink-0' }: IconProps) {
     return (
@@ -300,5 +299,4 @@ export const MENU_ICONS = {
     </>,
   ),
 } as const;
-
 export type MenuIconName = keyof typeof MENU_ICONS;

@@ -5,9 +5,12 @@ interface Daily {
     readonly reports: readonly {
       readonly day: number;
       readonly status: string;
-      readonly manpower: readonly { readonly count: number }[];
+      readonly manpower: readonly { readonly company: string; readonly count: number }[];
     }[];
   };
+}
+interface Attendance {
+  readonly groups: readonly { readonly today: { readonly present: number } }[];
 }
 interface Operations {
   readonly blockers: readonly {
@@ -20,6 +23,7 @@ interface Parties {
   readonly companies: readonly { readonly id: string; readonly name: string }[];
 }
 
+const SUMMARY = import.meta.glob('../people/data/summary.json');
 const DAILY = import.meta.glob(
   '../../../../../../docs/design/demo-seed/29-provisional-daily-reports.yaml',
 );
@@ -32,18 +36,32 @@ export const tiles: readonly TileDef[] = [
     page: 'reports',
     sides: ['consultant'],
     load: async () => {
-      const data = await seed<Daily>(DAILY);
+      const [data, attendance] = await Promise.all([seed<Daily>(DAILY), seed<Attendance>(SUMMARY)]);
       const [last] = [...(data?.provisional_daily_reports.reports ?? [])].sort(
         (a, b) => b.day - a.day,
       );
       if (!last) return undefined;
+      // A report lists the companies it covers, not the site: the gate's count stands beside it.
+      const gate = attendance?.groups.reduce((total, group) => total + group.today.present, 0);
       const isApproved = last.status === 'approved';
+      const state = isApproved
+        ? { en: 'Approved', ar: 'معتمد' }
+        : { en: 'For your approval', ar: 'بانتظار اعتمادكم' };
+      const companies = new Set(last.manpower.map((line) => line.company)).size;
       return {
-        title: { en: 'Latest site report: workers', ar: 'آخر تقرير موقع: العمال' },
+        title: { en: 'Workers in the last daily report', ar: 'العمال في آخر تقرير يومي' },
         value: last.manpower.reduce((total, line) => total + line.count, 0),
-        line: isApproved
-          ? { en: 'Approved', ar: 'معتمد' }
-          : { en: 'Waiting for your approval', ar: 'بانتظار اعتمادكم' },
+        second: {
+          value: companies,
+          label: { en: 'companies listed', ar: 'شركات مدرجة' },
+        },
+        line:
+          gate === undefined
+            ? state
+            : {
+                en: `${state.en} · gate count today, all companies: ${String(gate)}`,
+                ar: `${state.ar} · عدّ البوابة اليوم لكل الشركات: ${String(gate)}`,
+              },
         tone: 'neutral',
       };
     },
