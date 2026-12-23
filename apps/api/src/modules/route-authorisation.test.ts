@@ -328,6 +328,21 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   // Progress is a site record: from construction, or from early works.
   'ProgressController.record',
   'ProgressController.verify',
+  // Requests for information are submissions too.
+  'RfiController.answer',
+  'RfiController.close',
+  'RfiController.create',
+  'RfiController.issue',
+  // A read under `rfi:create`: at a stage that accepts no request there is nobody to pick.
+  'RfiController.openAnswerFiles',
+  'RfiController.parties',
+  'RfiController.redirect',
+  'RfiController.removeAnswerFile',
+  'RfiController.reopen',
+  'RfiController.reply',
+  'RfiController.requestClarification',
+  'RfiController.update',
+  'RfiController.void',
   // Its permission (`dsr:edit`) is gated, but it writes typed weather only, which the gate exempts
   // by record type. `site-weather-entries.integration.test.ts` writes at `appointment`.
   'SiteController.putEntry',

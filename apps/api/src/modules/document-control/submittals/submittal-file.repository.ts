@@ -1,5 +1,6 @@
 import type { SubmittalFile, SubmittalFileRole } from '@pm/contracts';
-import { and, eq, inArray, ne, sql } from 'drizzle-orm';
+import { and, eq, inArray, ne } from 'drizzle-orm';
+import { retireUpload } from '../../attachments/retire-upload.js';
 import type { UncheckedObject } from '../../attachments/retired-objects.js';
 import { copyStateOf } from '../../../platform/documents/jobs/canonical-copy-readiness.js';
 import { grtDocumentJobs } from '../../../platform/documents/jobs/document-job.schema.js';
@@ -7,9 +8,6 @@ import { grtAttachments, submittalFiles } from '../../../platform/database/schem
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { SubmittalFileRecord } from './submittal.model.js';
 import { SUBMITTAL_REVISION_RECORD_TYPE } from './submittal.schema.js';
-
-/** A stored file in one of these states was never proven clean. */
-const UNCHECKED: ReadonlySet<string> = new Set(['quarantined', 'scan_failed', 'infected']);
 
 /** Reads and writes of what each file of a revision is. Every call runs inside `withScope`. */
 export class SubmittalFileRepository {
@@ -52,36 +50,9 @@ export class SubmittalFileRepository {
     return removed.length > 0;
   }
 
-  /**
-   * Closes the upload from any state, and the copies made of it: a copy left behind could still be
-   * fetched by its id. The new row version makes a confirmation or a scan that is still running
-   * miss the row, so neither brings the file back. Returns the object to delete if the upload
-   * never passed its scan.
-   */
-  async retireUpload(tx: TenantTransaction, attachmentId: string): Promise<UncheckedObject[]> {
-    // Locked first: a copy job that is recording holds the source, so its copy is found below.
-    const [source] = await tx
-      .select({ status: grtAttachments.status, storageKey: grtAttachments.storageKey })
-      .from(grtAttachments)
-      .where(eq(grtAttachments.id, attachmentId))
-      .for('update');
-    const copies = await tx
-      .select({ id: grtDocumentJobs.resultAttachmentId })
-      .from(grtDocumentJobs)
-      .where(eq(grtDocumentJobs.attachmentId, attachmentId));
-    const ids = [attachmentId, ...copies.flatMap(({ id }) => (id === null ? [] : [id]))];
-    await tx
-      .update(grtAttachments)
-      .set({
-        status: 'deleted',
-        completionLeaseUntil: null,
-        updatedAt: sql`now()`,
-        rowVersion: sql`${grtAttachments.rowVersion} + 1`,
-      })
-      .where(and(inArray(grtAttachments.id, ids), ne(grtAttachments.status, 'deleted')));
-    return source !== undefined && UNCHECKED.has(source.status)
-      ? [{ attachmentId, storageKey: source.storageKey }]
-      : [];
+  /** Retires the upload and its copies (`retire-upload.ts`). */
+  retireUpload(tx: TenantTransaction, attachmentId: string): Promise<UncheckedObject[]> {
+    return retireUpload(tx, attachmentId);
   }
 
   /** True when this is an upload of the revision, by its own company, that was not deleted. */

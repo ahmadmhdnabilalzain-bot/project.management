@@ -9,6 +9,7 @@ import {
   workflowReturnedV1,
   workflowStepOpenedV1,
   meetingChangedV1,
+  rfiChangedV1,
   meetingSeriesEndedV1,
   meetingSeriesInvitedV1,
 } from '@pm/contracts';
@@ -42,6 +43,7 @@ describe('registeredConsumers', () => {
       companyAdministratorInvitedV1.type,
       projectSeatRemovedByHostV1.type,
       companyInvitationRenewedV1.type,
+      rfiChangedV1.type,
     ]);
   });
 
@@ -79,6 +81,19 @@ describe('registeredConsumers', () => {
         deferredDatabase(),
         deferredDocumentJobs(),
       ).find(({ name }) => name === 'document-control.share-submittals-on-activation');
+
+    expect(sharer()?.subscribes).toEqual([participantActivatedV1.type]);
+    expect(sharer('quality', 'document-control')).toBeUndefined();
+  });
+
+  it('shares requests with a company that joins, unless document control is off', () => {
+    const sharer = (...off: Parameters<typeof switchesWithOff>) =>
+      registeredConsumers(
+        logger,
+        switchesWithOff(...off),
+        deferredDatabase(),
+        deferredDocumentJobs(),
+      ).find(({ name }) => name === 'document-control.share-rfis-on-activation');
 
     expect(sharer()?.subscribes).toEqual([participantActivatedV1.type]);
     expect(sharer('quality', 'document-control')).toBeUndefined();

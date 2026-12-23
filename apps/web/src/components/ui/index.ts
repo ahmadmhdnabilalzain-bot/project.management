@@ -40,6 +40,7 @@ export {
   PersonIcon,
   PulseIcon,
   SheetIcon,
+  RfiIcon,
   SubmittalIcon,
   SlidersIcon,
   WeatherIcon,

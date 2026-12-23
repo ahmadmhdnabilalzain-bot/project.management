@@ -843,6 +843,7 @@ export const ROLE_GRANTS: Grants = {
       'review_action:close',
       'rfi:create',
       'rfi:edit',
+      'rfi:reopen',
       'rfi:submit',
       'rfi:view',
       'schedule:view',
@@ -1420,6 +1421,7 @@ export const ROLE_GRANTS: Grants = {
       'review_action:close',
       'rfi:create',
       'rfi:edit',
+      'rfi:reopen',
       'rfi:submit',
       'rfi:view',
       'search:query',
@@ -1943,6 +1945,7 @@ export const ROLE_GRANTS: Grants = {
       'review_action:reject_closure',
       'review_action:verify',
       'rfi:close',
+      'rfi:reopen',
       'rfi:respond',
       'rfi:view',
       'schedule:view',
@@ -1985,6 +1988,7 @@ export const ROLE_GRANTS: Grants = {
     ] as readonly Permission[],
     conditions: {
       'approval_step:reassign': ['A2'],
+      'rfi:reopen': ['A2'],
     },
   },
   inspector: {
@@ -2173,6 +2177,7 @@ export const ROLE_GRANTS: Grants = {
       'review_action:reject_closure',
       'review_action:verify',
       'rfi:close',
+      'rfi:reopen',
       'rfi:respond',
       'rfi:view',
       'schedule:view',
@@ -2194,6 +2199,7 @@ export const ROLE_GRANTS: Grants = {
     ] as readonly Permission[],
     conditions: {
       'approval_step:reassign': ['A2'],
+      'rfi:reopen': ['A2'],
     },
   },
   subcontractor_pm: {
@@ -2354,6 +2360,7 @@ export const ROLE_GRANTS: Grants = {
       'review_action:close',
       'rfi:create',
       'rfi:edit',
+      'rfi:reopen',
       'rfi:submit',
       'rfi:view',
       'rfq:submit',

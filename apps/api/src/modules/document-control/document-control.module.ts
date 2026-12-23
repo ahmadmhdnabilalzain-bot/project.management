@@ -2,6 +2,7 @@ import { type AppConfig, APP_CONFIG } from '../../config/index.js';
 import { Inject, Module, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
+import { CalendarService, DrizzleCalendarSettings } from '../../platform/calendar/index.js';
 import { Database } from '../../platform/database/database.js';
 import { type Clock, systemClock } from '../../platform/events/clock.js';
 import { MoneyGuard, MoneyGuardModule } from '../../platform/money-guard/index.js';
@@ -30,6 +31,11 @@ import {
 import { SignableRecords } from '../signatures/services/signable-records.js';
 import { SignatureHistory } from '../signatures/services/signature-history.js';
 import { SigningModule } from '../signatures/signing.module.js';
+import { rfiAnswerFiles, rfiFiles } from './rfis/rfi.attachments.js';
+import { RFI_CLOCK, RfiController } from './rfis/rfi.controller.js';
+import { RfiCommands } from './rfis/rfi.commands.js';
+import { RfiRepository } from './rfis/rfi.repository.js';
+import { RfiService } from './rfis/rfi.service.js';
 import { drawingRevisionAttachments } from './register/drawing.attachments.js';
 import { DrawingController } from './register/drawing.controller.js';
 import { setDrawingResourceDatabase } from './register/drawing.resource.js';
@@ -67,6 +73,7 @@ import { ProjectStructureModule } from '../project-structure/project-structure.m
 import { WorkPackageController } from './submittals/work-package.controller.js';
 
 const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
+const calendars = new CalendarService(new DrizzleCalendarSettings());
 
 /**
  * Document control (spec 02, design `docs/design/02-document-control.md`). Each slice adds its
@@ -87,6 +94,7 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
     DrawingController,
     LocationController,
     MarkupController,
+    RfiController,
     SubcontractorSendController,
     SubmittalController,
     WorkPackageController,
@@ -113,6 +121,47 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
         ),
     },
     { provide: CLOCK, useValue: systemClock },
+    { provide: RFI_CLOCK, useExisting: CLOCK },
+    {
+      provide: RfiService,
+      inject: [
+        Database,
+        RecordGrantService,
+        NumberingService,
+        AuditWriter,
+        Outbox,
+        CLOCK,
+        PinoLogger,
+      ],
+      useFactory: (
+        database: Database,
+        grants: RecordGrantService,
+        numbering: NumberingService,
+        audit: AuditWriter,
+        outbox: Outbox,
+        clock: Clock,
+        logger: PinoLogger,
+      ) => {
+        logger.setContext(RfiService.name);
+        return new RfiService({
+          database,
+          repository: new RfiRepository(),
+          grants,
+          numbering,
+          audit,
+          outbox,
+          calendar: (tx) => calendars.forTenant(tx),
+          clock,
+          logger,
+        });
+      },
+    },
+    {
+      provide: RfiCommands,
+      inject: [RfiService, IdempotencyService, CLOCK],
+      useFactory: (rfis: RfiService, idempotency: IdempotencyService, clock: Clock) =>
+        new RfiCommands(rfis, idempotency, clock),
+    },
     {
       provide: WorkPackageChoices,
       inject: [Database, CursorSigner],
@@ -424,6 +473,8 @@ export class DocumentControlModule implements OnModuleInit, OnModuleDestroy {
     setDrawingResourceDatabase(this.database);
     this.attachable.register(drawingRevisionAttachments(this.database));
     this.attachable.register(submittalRevisionFiles(this.database));
+    this.attachable.register(rfiFiles(this.database));
+    this.attachable.register(rfiAnswerFiles(this.database));
     this.workflows.register(submittalRegistration(this.submittalWorkflow));
     this.signable.register(signableSubmittalWith(submittalDays(this.clock)));
   }
