@@ -34,6 +34,7 @@ CREATE TABLE "meeting_actions" (
 	"text_en" text,
 	"text_ar" text,
 	"assignee_org_id" uuid NOT NULL,
+	"for_org_id" uuid,
 	"assignee_user_id" uuid,
 	"assignee_name" text,
 	"due_on" date NOT NULL,
@@ -103,6 +104,7 @@ CREATE TABLE "meeting_minute_items" (
 	"contractual_flag" boolean NOT NULL,
 	"visibility" text NOT NULL,
 	"has_cost" boolean NOT NULL,
+	"tagged_org_ids" uuid[] NOT NULL,
 	"action_id" uuid,
 	CONSTRAINT "meeting_minute_items_key_uq" UNIQUE("tenant_id","minutes_id","item_key"),
 	CONSTRAINT "meeting_minute_items_kind_valid" CHECK ("meeting_minute_items"."kind" in ('note', 'decision', 'action')),
@@ -114,6 +116,22 @@ CREATE TABLE "meeting_minute_items" (
 );
 --> statement-breakpoint
 ALTER TABLE "meeting_minute_items" ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+CREATE TABLE "meeting_minute_no_copies" (
+	"id" uuid PRIMARY KEY NOT NULL,
+	"tenant_id" uuid NOT NULL,
+	"project_id" uuid NOT NULL,
+	"owner_org_id" uuid NOT NULL,
+	"minutes_id" uuid NOT NULL,
+	"organisation_id" uuid NOT NULL,
+	"reason" text NOT NULL,
+	"given_at" timestamp with time zone,
+	"given_by" uuid,
+	CONSTRAINT "meeting_minute_no_copies_uq" UNIQUE("tenant_id","minutes_id","organisation_id"),
+	CONSTRAINT "meeting_minute_no_copies_reason" CHECK ("meeting_minute_no_copies"."reason" in ('suspended', 'left', 'not_joined'))
+);
+--> statement-breakpoint
+ALTER TABLE "meeting_minute_no_copies" ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
 CREATE TABLE "meeting_minutes" (
 	"id" uuid PRIMARY KEY NOT NULL,
@@ -162,6 +180,12 @@ ALTER TABLE "meeting_minute_drafts" ADD CONSTRAINT "meeting_minute_drafts_meetin
 ALTER TABLE "meeting_minute_items" ADD CONSTRAINT "meeting_minute_items_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;
 --> statement-breakpoint
 ALTER TABLE "meeting_minute_items" ADD CONSTRAINT "meeting_minute_items_minutes_fk" FOREIGN KEY ("tenant_id","project_id","minutes_id","owner_org_id") REFERENCES "public"."meeting_minutes"("tenant_id","project_id","id","owner_org_id") ON DELETE restrict ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "meeting_minute_no_copies" ADD CONSTRAINT "meeting_minute_no_copies_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "meeting_minute_no_copies" ADD CONSTRAINT "meeting_minute_no_copies_minutes_fk" FOREIGN KEY ("tenant_id","project_id","minutes_id","owner_org_id") REFERENCES "public"."meeting_minutes"("tenant_id","project_id","id","owner_org_id") ON DELETE restrict ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "meeting_minute_no_copies" ADD CONSTRAINT "meeting_minute_no_copies_parent_fk" FOREIGN KEY ("tenant_id","project_id","minutes_id") REFERENCES "public"."meeting_minutes"("tenant_id","project_id","id") ON DELETE restrict ON UPDATE no action;
 --> statement-breakpoint
 ALTER TABLE "meeting_minutes" ADD CONSTRAINT "meeting_minutes_tenant_id_tenants_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenants"("id") ON DELETE restrict ON UPDATE no action;
 --> statement-breakpoint
@@ -287,6 +311,38 @@ CREATE POLICY "meeting_minute_items_chair_inserter" ON "meeting_minute_items" AS
 --> statement-breakpoint
 CREATE POLICY "meeting_minute_items_chair_updater" ON "meeting_minute_items" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING ("meeting_minute_items"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);
 --> statement-breakpoint
+CREATE POLICY "tenant_project_scope" ON "meeting_minute_no_copies" AS PERMISSIVE FOR ALL TO "pm_app" USING ("meeting_minute_no_copies"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "meeting_minute_no_copies"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("meeting_minute_no_copies"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "meeting_minute_no_copies"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
+--> statement-breakpoint
+CREATE POLICY "grt_record_grant" ON "meeting_minute_no_copies" AS RESTRICTIVE FOR ALL TO "pm_app" USING ("meeting_minute_no_copies"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
+    and "meeting_minute_no_copies"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid
+    and exists (
+      select 1 from "record_party_grant"
+      where "record_party_grant"."tenant_id" = "meeting_minute_no_copies"."tenant_id"
+        and "record_party_grant"."project_id" = "meeting_minute_no_copies"."project_id"
+        and "record_party_grant"."record_type" = 'meeting_minutes'
+        and "record_party_grant"."record_id" = "meeting_minute_no_copies"."minutes_id"
+        and "record_party_grant"."org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid
+    )) WITH CHECK ("meeting_minute_no_copies"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
+    and "meeting_minute_no_copies"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid
+    and exists (
+      select 1 from "record_party_grant"
+      where "record_party_grant"."tenant_id" = "meeting_minute_no_copies"."tenant_id"
+        and "record_party_grant"."project_id" = "meeting_minute_no_copies"."project_id"
+        and "record_party_grant"."record_type" = 'meeting_minutes'
+        and "record_party_grant"."record_id" = "meeting_minute_no_copies"."minutes_id"
+        and "record_party_grant"."org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid
+    ));
+--> statement-breakpoint
+CREATE POLICY "grt_writer_insert" ON "meeting_minute_no_copies" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ((select public.grt_caller_may_write()));
+--> statement-breakpoint
+CREATE POLICY "grt_writer_update" ON "meeting_minute_no_copies" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING (true) WITH CHECK ((select public.grt_caller_may_write()));
+--> statement-breakpoint
+CREATE POLICY "grt_writer_delete" ON "meeting_minute_no_copies" AS RESTRICTIVE FOR DELETE TO "pm_app" USING ((select public.grt_caller_may_write()));
+--> statement-breakpoint
+CREATE POLICY "meeting_minute_no_copies_chair_inserter" ON "meeting_minute_no_copies" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ("meeting_minute_no_copies"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);
+--> statement-breakpoint
+CREATE POLICY "meeting_minute_no_copies_chair_updater" ON "meeting_minute_no_copies" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING ("meeting_minute_no_copies"."owner_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);
+--> statement-breakpoint
 CREATE POLICY "tenant_project_scope" ON "meeting_minutes" AS PERMISSIVE FOR ALL TO "pm_app" USING ("meeting_minutes"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "meeting_minutes"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("meeting_minutes"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "meeting_minutes"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);
 --> statement-breakpoint
 CREATE POLICY "grt_record_grant" ON "meeting_minutes" AS RESTRICTIVE FOR ALL TO "pm_app" USING ("meeting_minutes"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
@@ -332,6 +388,14 @@ ALTER TABLE "meeting_minute_attendees" FORCE ROW LEVEL SECURITY;
 SELECT public.grt_declare_child_table('meeting_minute_attendees'::regclass, 'meeting_minutes', 'minutes_id');
 --> statement-breakpoint
 GRANT SELECT, INSERT ON "meeting_minute_attendees" TO "pm_app";
+--> statement-breakpoint
+ALTER TABLE "meeting_minute_no_copies" FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+SELECT public.grt_declare_child_table('meeting_minute_no_copies'::regclass, 'meeting_minutes', 'minutes_id');
+--> statement-breakpoint
+GRANT SELECT, INSERT ON "meeting_minute_no_copies" TO "pm_app";
+--> statement-breakpoint
+GRANT UPDATE ("given_at", "given_by") ON "meeting_minute_no_copies" TO "pm_app";
 --> statement-breakpoint
 ALTER TABLE "meeting_minute_items" FORCE ROW LEVEL SECURITY;
 --> statement-breakpoint

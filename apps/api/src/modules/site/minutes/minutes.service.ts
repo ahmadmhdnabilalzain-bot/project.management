@@ -28,7 +28,8 @@ import { assertProject } from '../meetings/meeting-reader.js';
 import type { MeetingRepository, MeetingRow, SeriesRow } from '../meetings/meeting.repository.js';
 import { mayIssueMinutes, mayWriteMinutes } from './minutes.access.js';
 import { MinutesIssue } from './minutes.issue.js';
-import type { MinutesRepository } from './minutes.repository.js';
+import { companiesOf } from './domain/standing.js';
+import type { MinutesRepository, MinutesRow } from './minutes.repository.js';
 import { presentMinutes } from './minutes.view.js';
 
 export interface MinutesDependencies {
@@ -77,7 +78,7 @@ export class MinutesService {
   }
 
   async byId(
-    caller: SiteCaller,
+    caller: Principal,
     projectId: string,
     minutesId: string,
   ): Promise<IssuedMinutesResponse> {
@@ -87,7 +88,7 @@ export class MinutesService {
       await assertTakesPart(tx, projectId, caller.orgId);
       const row = await this.deps.minutes.issued(tx, projectId, { minutesId });
       if (row === undefined) throw new ProjectNotFoundError();
-      return presentMinutes(this.deps.minutes, tx, row, await this.today(tx, projectId));
+      return this.present(tx, caller, projectId, row);
     });
   }
 
@@ -146,8 +147,9 @@ export class MinutesService {
     const scope = { tenantId: principal.tenantId, projectId, partyOrgId: principal.orgId };
     return this.deps.database.withScope(scope, async (tx) => {
       const { meeting } = await this.assertMayChange(tx, target);
-      await this.assertNotIssued(tx, target);
       const draft = await this.deps.minutes.draft(tx, meeting.id, { lock: true });
+      // Read after the lock: a save that waited for an issue now sees it.
+      await this.assertNotIssued(tx, target);
       if (draft === undefined) throw new ProjectNotFoundError();
       assertRowVersionMatches(expectedVersion, draft.rowVersion);
       await this.deps.minutes.saveDraft(tx, draft.id, items, principal.userId);
@@ -190,6 +192,80 @@ export class MinutesService {
     return this.read(tx, target);
   }
 
+  /** Only the company that runs the series, while it may write, on minutes it issued. */
+  async assertMayGiveCopy(
+    tx: TenantTransaction,
+    principal: Principal,
+    projectId: string,
+    minutesId: string,
+  ): Promise<MinutesRow> {
+    await assertProject(this.deps.settings, tx, projectId);
+    await assertMayWrite(tx, projectId, principal.orgId);
+    const row = await this.deps.minutes.issued(tx, projectId, { minutesId });
+    if (row === undefined) throw new ProjectNotFoundError();
+    if (!(await this.runsSeriesOf(tx, projectId, row, principal.orgId))) {
+      throw new NotMinutesIssuerError();
+    }
+    return row;
+  }
+
+  async giveCopy(
+    tx: TenantTransaction,
+    principal: Principal,
+    projectId: string,
+    minutesId: string,
+    organisationId: string,
+  ): Promise<IssuedMinutesResponse> {
+    const row = await this.assertMayGiveCopy(tx, principal, projectId, minutesId);
+    const waiting = (await this.deps.minutes.noCopies(tx, row.id)).find(
+      (entry) => entry.organisationId === organisationId,
+    );
+    if (waiting === undefined) throw new MeetingConflictError('That company waits for no copy.');
+    const company = companiesOf(await this.deps.minutes.places(tx, projectId)).get(organisationId);
+    if (company?.standing !== 'active') {
+      throw new MeetingStateError('The company is not active on the project.');
+    }
+    if (!(await this.deps.minutes.markGiven(tx, waiting.id, principal.userId))) {
+      throw new MeetingConflictError('That company waits for no copy.');
+    }
+    await this.issuer.giveCopy(tx, principal, row.id, company);
+    await this.deps.audit.record(tx, {
+      actorType: 'user',
+      actorId: principal.userId,
+      action: 'minutes.copy_given',
+      recordType: 'meeting_minutes',
+      recordId: row.id,
+      after: { organisationId },
+    });
+    return this.present(tx, principal, projectId, row);
+  }
+
+  private async runsSeriesOf(
+    tx: TenantTransaction,
+    projectId: string,
+    row: MinutesRow,
+    orgId: string,
+  ): Promise<boolean> {
+    const meeting = await this.deps.meetings.meeting(tx, projectId, row.meetingId);
+    if (meeting === undefined) return false;
+    return this.deps.meetings.originates(tx, meeting.seriesId, orgId);
+  }
+
+  private async present(
+    tx: TenantTransaction,
+    principal: Principal,
+    projectId: string,
+    row: MinutesRow,
+  ): Promise<IssuedMinutesResponse> {
+    const mayGive =
+      mayIssueMinutes(principal, projectId) &&
+      (await this.runsSeriesOf(tx, projectId, row, principal.orgId));
+    return presentMinutes(this.deps.minutes, tx, row, {
+      today: await this.today(tx, projectId),
+      mayGive,
+    });
+  }
+
   private async today(tx: TenantTransaction, projectId: string): Promise<string> {
     const { timeZone } = await this.deps.settings.find(tx, projectId);
     return siteDate(this.deps.now(), timeZone);
@@ -221,7 +297,11 @@ export class MinutesService {
     const carried = await this.deps.actions.carried(tx, principal.orgId, meeting);
     const names = await this.deps.minutes.companyNames(
       tx,
-      carried.flatMap((action) => [action.assigneeOrgId, action.checkOrgId]),
+      carried.flatMap((action) => [
+        action.assigneeOrgId,
+        action.checkOrgId,
+        ...(action.forOrgId ? [action.forOrgId] : []),
+      ]),
     );
     const actions: MinutesCommand[] = [];
     if (writes && taking.active && row === undefined && isWritableIn(meeting.status)) {
@@ -233,7 +313,7 @@ export class MinutesService {
     return {
       meetingId,
       draft: draft === undefined ? null : { rowVersion: draft.rowVersion, items: draft.items },
-      issued: row === undefined ? null : await presentMinutes(this.deps.minutes, tx, row, today),
+      issued: row === undefined ? null : await this.present(tx, principal, projectId, row),
       carriedActions: carried.map((action) => toAction(action, names, today)),
       actions,
     };

@@ -2,6 +2,9 @@ import { Body, Controller, Headers, Inject, Param, Req, Res } from '@nestjs/comm
 import {
   getMeetingMinutesRoute,
   getMinutesRoute,
+  type GiveMinutesCopyRequest,
+  giveMinutesCopyRequestSchema,
+  giveMinutesCopyRoute,
   issueMinutesRoute,
   type IssuedMinutesResponse,
   type MeetingMinutesResponse,
@@ -17,7 +20,7 @@ import { formatRowVersionEtag, parseIfMatch } from '../../../platform/concurrenc
 import { Route } from '../../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../../platform/http/zod-validation.pipe.js';
 import { MeetingCommands } from '../meetings/meeting.commands.js';
-import { callerOf, principalOf } from '../site-request.js';
+import { principalOf } from '../site-request.js';
 import { meetingResource } from '../site.resource.js';
 import { MinutesService } from './minutes.service.js';
 
@@ -55,7 +58,7 @@ export class MinutesController {
     @Param('projectId', idPipe) projectId: string,
     @Param('minutesId', idPipe) minutesId: string,
   ): Promise<IssuedMinutesResponse> {
-    return this.minutes.byId(callerOf(request), projectId, minutesId);
+    return this.minutes.byId(principalOf(request), projectId, minutesId);
   }
 
   @Route(startMinutesRoute)
@@ -99,6 +102,34 @@ export class MinutesController {
     const page = await this.minutes.put(target, parseIfMatch(ifMatch), body);
     tag(reply, page);
     return page;
+  }
+
+  @Route(giveMinutesCopyRoute)
+  @RequirePermission('minutes:issue', meetingResource)
+  async giveCopy(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('minutesId', idPipe) minutesId: string,
+    @Body(new ZodValidationPipe(giveMinutesCopyRequestSchema)) body: GiveMinutesCopyRequest,
+  ): Promise<IssuedMinutesResponse> {
+    const principal = principalOf(request);
+    const response = await this.commands.runOnCopy(
+      {
+        principal,
+        projectId,
+        routeTemplate: giveMinutesCopyRoute.path,
+        pathParams: { projectId, minutesId },
+        headers: request.headers,
+        body,
+        status: 200,
+        committed: 'Copy of minutes given',
+      },
+      (tx) => this.minutes.giveCopy(tx, principal, projectId, minutesId, body.organisationId),
+      (tx) => this.minutes.assertMayGiveCopy(tx, principal, projectId, minutesId),
+    );
+    void reply.status(response.status).headers(response.headers);
+    return response.body;
   }
 
   @Route(issueMinutesRoute)

@@ -43,6 +43,8 @@ Days count from the day the demo is opened (day 0). They come from `01-project.y
 | Handover | 290 |
 | Progress | 54.5 % actual, 60.9 % planned |
 
+The frame is topped out on day -36 with the roof slab. The plinths of the roof plant, the lift overrun walls and the parapets are secondary concrete and may be cast later.
+
 An inspection of a slab lies just before its pour, and no pour of the frame lies after day -36. A cube result comes 7 and 28 days after the pour.
 
 ## Days and hours

@@ -305,7 +305,7 @@ describe('demo story from the demo seed', () => {
     );
   });
 
-  it('sets_the_reporting_times_then_reads_the_week_and_finds_the_hot_days_and_the_storm', async () => {
+  it('sets_the_reporting_times_then_reads_nine_days_and_finds_the_rain_and_the_strong_wind', async () => {
     const current = await get(`${P}/site-settings`);
     const saved = await patch(
       {
@@ -316,23 +316,24 @@ describe('demo story from the demo seed', () => {
     );
     expect(saved.statusCode).toBe(200);
 
-    const period = { from: siteDay(-7), to: siteDay(-1) };
+    const period = { from: siteDay(-9), to: siteDay(-1) };
+    const inPeriod = seed.observations.filter(({ day }) => day >= -9 && day <= -1);
     const list = weatherObservationListSchema.parse(
       (await get(`${P}/weather-observations?from=${period.from}&to=${period.to}`)).json(),
     );
-    expect(list.items).toHaveLength(seed.observations.length);
+    expect(inPeriod.length).toBeGreaterThan(0);
+    expect(list.items).toHaveLength(inPeriod.length);
     expect(list.daysWithoutReadings).toEqual([]);
 
     const days = await app
       .get(WeatherService)
       .days({ tenantId: TENANT_A, userId: USER, orgId: ORG_A }, PROJECT_A1, period, {
-        temperatureAtLeastC: 45,
-        events: ['sandstorm'],
+        windSpeedAtLeastKmh: 50,
+        events: ['rain'],
       });
     expect(days.crossed.map((day) => [day.date, day.crossed])).toEqual([
-      [siteDay(-5), ['temperature']],
-      [siteDay(-4), ['temperature']],
-      [siteDay(-3), ['sandstorm']],
+      [siteDay(-8), ['rain']],
+      [siteDay(-3), ['windSpeed']],
     ]);
   });
 });

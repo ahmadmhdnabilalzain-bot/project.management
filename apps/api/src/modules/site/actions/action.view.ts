@@ -20,6 +20,7 @@ export const toAction = (
     textAr: found.textAr,
     organisationId: found.assigneeOrgId,
     organisationName: companyOf(names, found.assigneeOrgId),
+    forOrganisationName: found.forOrgId === null ? null : companyOf(names, found.forOrgId),
     personName: found.assigneeName,
     dueOn: found.dueOn,
     checkOrganisationId: found.checkOrgId,

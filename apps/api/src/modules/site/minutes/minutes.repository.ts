@@ -5,6 +5,7 @@ import {
   meetingMinuteAttendees,
   meetingMinuteDrafts,
   meetingMinuteItems,
+  meetingMinuteNoCopies,
   meetingMinutes,
   organisations,
   participants,
@@ -13,6 +14,7 @@ import {
   users,
 } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import type { Place } from './domain/standing.js';
 
 export type DraftRow = Omit<typeof meetingMinuteDrafts.$inferSelect, 'items'> & {
   readonly items: MinuteItemInput[];
@@ -20,19 +22,13 @@ export type DraftRow = Omit<typeof meetingMinuteDrafts.$inferSelect, 'items'> & 
 export type MinutesRow = typeof meetingMinutes.$inferSelect;
 export type MinuteItemRow = typeof meetingMinuteItems.$inferSelect;
 export type ActionRow = typeof meetingActions.$inferSelect;
+export type NoCopyRow = typeof meetingMinuteNoCopies.$inferSelect;
 export type MinuteAttendeeRow = typeof meetingMinuteAttendees.$inferSelect;
 
 export type CompanyNames = ReadonlyMap<
   string,
   { readonly nameEn: string; readonly nameAr: string | null }
 >;
-
-export interface ProjectCompany {
-  readonly organisationId: string;
-  readonly partyType: string;
-  readonly active: boolean;
-  readonly hasLogin: boolean;
-}
 
 /** Runs inside a `withScope` transaction: what the company was not given does not exist here. */
 export class MinutesRepository {
@@ -117,21 +113,45 @@ export class MinutesRepository {
       .where(inArray(meetingActions.id, [...ids]));
   }
 
-  async companies(tx: TenantTransaction, projectId: string): Promise<readonly ProjectCompany[]> {
+  /** Every place every company has or had on the project. */
+  async places(tx: TenantTransaction, projectId: string): Promise<readonly Place[]> {
     const rows = await tx
       .select({
         organisationId: participants.organisationId,
         partyType: participants.partyType,
         status: participants.status,
         accessMode: participants.accessMode,
+        deletedAt: participants.deletedAt,
       })
       .from(participants)
-      .where(and(eq(participants.projectId, projectId), isNull(participants.deletedAt)));
-    return rows.map(({ status, accessMode, ...row }) => ({
-      ...row,
-      active: status === 'active',
-      hasLogin: accessMode === 'user',
-    }));
+      .where(eq(participants.projectId, projectId));
+    return rows.map(({ deletedAt, ...row }) => ({ ...row, deleted: deletedAt !== null }));
+  }
+
+  async noCopies(tx: TenantTransaction, minutesId: string): Promise<readonly NoCopyRow[]> {
+    return tx
+      .select()
+      .from(meetingMinuteNoCopies)
+      .where(
+        and(eq(meetingMinuteNoCopies.minutesId, minutesId), isNull(meetingMinuteNoCopies.givenAt)),
+      )
+      .orderBy(asc(meetingMinuteNoCopies.organisationId));
+  }
+
+  async insertNoCopies(
+    tx: TenantTransaction,
+    values: (typeof meetingMinuteNoCopies.$inferInsert)[],
+  ) {
+    if (values.length > 0) await tx.insert(meetingMinuteNoCopies).values(values);
+  }
+
+  /** False when another request gave it first. */
+  async markGiven(tx: TenantTransaction, id: string, givenBy: string): Promise<boolean> {
+    const result = await tx
+      .update(meetingMinuteNoCopies)
+      .set({ givenAt: sql`now()`, givenBy })
+      .where(and(eq(meetingMinuteNoCopies.id, id), isNull(meetingMinuteNoCopies.givenAt)));
+    return result.rowCount === 1;
   }
 
   /** Companies of the project with a seat in one of the roles. */

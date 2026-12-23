@@ -103,7 +103,7 @@ def _height(v, at, text):
 def _plan(sheet: Sheet, revised: bool, height: str, title: str = "REFLECTED CEILING PLAN - LEVELS 7 TO 9") -> None:
     v = sheet.view(75, (25, 240, 652, 342), (19700, 9100))
     b.grids(v)
-    b.plate(v, layer="X-ARCH", furniture=False, labels=False)
+    b.plate(v, layer="X-ARCH", furniture=False, labels=False, toilets=height == "2500" and "5 AND 6" in title)
     y0, y1 = b.CORRIDOR
     for x in range(700, b.WIDTH - 100, 600):
         v.line((x, y0), (x, y1), "A-CLNG-GRID", 13)

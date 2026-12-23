@@ -33,4 +33,8 @@ export type MinutesCommand = (typeof MINUTES_COMMANDS)[number];
 export const MEETING_ACTION_COMMANDS = ['reportDone', 'accept', 'sendBack', 'flag'] as const;
 export type MeetingActionCommand = (typeof MEETING_ACTION_COMMANDS)[number];
 
+/** Why a company that was to have a copy of issued minutes has none. */
+export const NO_COPY_REASONS = ['suspended', 'left', 'not_joined'] as const;
+export type NoCopyReason = (typeof NO_COPY_REASONS)[number];
+
 export const MAX_MINUTE_ITEMS = 100;

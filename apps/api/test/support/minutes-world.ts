@@ -4,7 +4,7 @@ import {
   meetingMinutesSchema,
   type MeetingMinutesResponse,
 } from '@pm/contracts';
-import { afterAll, beforeAll, expect } from 'vitest';
+import { afterAll, beforeAll, expect, vi } from 'vitest';
 import {
   Browser,
   closeAuthApps,
@@ -40,6 +40,57 @@ export const deliverNotices = async (): Promise<void> => {
   await meetingNoticeDelivery(fixture, database, TENANT, PROJECT)();
 };
 
+/** Another signed-in company on the project, for a test that changes how it stands. */
+export let party: (partyType: string, role: string) => Promise<Party>;
+
+/** A company on the project with no login, which the main contractor acts for (L-061). */
+export const recordOnly = async (name: string): Promise<string> => {
+  const id = randomUUID();
+  await fixtureRun(
+    `insert into organisations (id, tenant_id, legal_name_en, party_types)
+     values ($1, $2, $3, '{domestic_subcontractor}')`,
+    [id, TENANT, name],
+  );
+  await fixtureRun(
+    `insert into participants (id, tenant_id, project_id, organisation_id, party_type, status, access_mode)
+     values ($1, $2, $3, $4, 'domestic_subcontractor', 'active', 'record_only')`,
+    [randomUUID(), TENANT, PROJECT, id],
+  );
+  return id;
+};
+
+export const setStanding = async (who: Party, status: 'active' | 'suspended' | 'removed') => {
+  await fixtureRun(`update participants set status = $2 where id = $1`, [
+    who.person.participantId,
+    status,
+  ]);
+};
+
+/** A transaction of the administrator that holds a row, so that requests queue behind it. */
+export const holding = async (text: string, values: unknown[]) => {
+  const client = await fixture.adminPool.connect();
+  await client.query('begin');
+  await client.query(text, values);
+  return {
+    /** Resolves once that many other sessions wait for a lock. */
+    waiters: async (count: number) => {
+      await vi.waitFor(
+        async () => {
+          const { rows } = await fixture.adminPool.query<{ n: string }>(
+            `select count(*) as n from pg_stat_activity where wait_event_type = 'Lock'`,
+          );
+          expect(Number(rows[0]?.n)).toBeGreaterThanOrEqual(count);
+        },
+        { timeout: 15_000, interval: 50 },
+      );
+    },
+    release: async () => {
+      await client.query('commit');
+      client.release();
+    },
+  };
+};
+
 /** For a test that has to move a stored date into the past. */
 export const fixtureRun = (text: string, values: unknown[]) =>
   fixture.adminPool.query(text, values);
@@ -59,7 +110,7 @@ beforeAll(async () => {
   const people = seatsOn(run, TENANT);
   database = fixture.createAppDatabase(2);
   app = await startAuthApp({}, undefined, fixture.createAppDatabase(4));
-  const party = async (partyType: string, role: string): Promise<Party> => {
+  party = async (partyType, role) => {
     const person = await people.seat(PROJECT, { partyType, role });
     const browser = new Browser(app);
     await browser.signIn(person.subject);
@@ -106,7 +157,10 @@ export const write = (
 export const read = (who: Party, url: string) => who.browser.request('GET', url, {});
 
 /** A meeting of the consultant with the contractor invited, run to the state `held`. */
-export async function meeting(code: string, { close = true } = {}) {
+export async function meeting(
+  code: string,
+  { close = true, alsoInvite = [] as readonly Party[] } = {},
+) {
   const post = async (url: string, payload: object, version?: number) => {
     const answer = await write(consultant, 'POST', url, payload, version);
     expect([200, 201], answer.body).toContain(answer.statusCode);
@@ -122,6 +176,10 @@ export async function meeting(code: string, { close = true } = {}) {
     durationMin: 60,
     invitees: [
       { organisationId: contractor.person.organisationId, userId: contractor.person.userId },
+      ...alsoInvite.map(({ person }) => ({
+        organisationId: person.organisationId,
+        userId: person.userId,
+      })),
     ],
   });
   if (!close) return found;

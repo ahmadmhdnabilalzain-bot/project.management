@@ -1,0 +1,70 @@
+[
+  {
+    "id": "pos-quillon-hvac-pm",
+    "nationality": "GB",
+    "startDay": -379,
+    "inductionDay": -379,
+    "attendance": "PPPPPPPPPPPPPPPPPPPAAPPPLPPPPL",
+    "documents": [
+      {
+        "type": "P-PASSPORT",
+        "number": "999-PASSPORT-0258",
+        "day": 589
+      },
+      {
+        "type": "P-RESVISA",
+        "number": "999-RESVISA-0259",
+        "day": 626
+      },
+      {
+        "type": "P-EID",
+        "number": "999-EID-0260",
+        "day": 663
+      },
+      {
+        "type": "P-WORKPERMIT",
+        "number": "999-WORKPERMIT-0261",
+        "day": 60
+      },
+      {
+        "type": "C-SOE",
+        "number": "999-SOE-0262",
+        "day": 2
+      },
+      {
+        "type": "C-DM-ENG",
+        "number": "999-DM-ENG-0263",
+        "day": 134
+      }
+    ]
+  },
+  {
+    "id": "pos-quillon-hvac-foreman",
+    "nationality": "IN",
+    "startDay": -330,
+    "inductionDay": -330,
+    "attendance": "PPPPPPPPPPPPPPPPPPPLPPPPAPPPPP",
+    "documents": [
+      {
+        "type": "P-PASSPORT",
+        "number": "999-PASSPORT-0264",
+        "day": 240
+      },
+      {
+        "type": "P-RESVISA",
+        "number": "999-RESVISA-0265",
+        "day": 208
+      },
+      {
+        "type": "P-EID",
+        "number": "999-EID-0266",
+        "day": 245
+      },
+      {
+        "type": "P-WORKPERMIT",
+        "number": "999-WORKPERMIT-0267",
+        "day": 28
+      }
+    ]
+  }
+]

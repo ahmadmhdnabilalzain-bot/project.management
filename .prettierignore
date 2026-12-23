@@ -16,3 +16,11 @@ apps/api/drizzle
 infra
 scripts
 .story/
+# Written by a test (`toMatchFileSnapshot`), byte for byte.
+apps/web/src/features/showcase/people/data/summary.json
+# Long rows: the seed checker reads one row per line, and Prettier would break them.
+docs/design/demo-seed/29-provisional-daily-reports.yaml
+docs/design/demo-seed/30-provisional-letters.yaml
+docs/design/demo-seed/31-provisional-systems.yaml
+# Written by scripts/generate_showcase_people.py.
+docs/design/demo-seed/32-provisional-showcase-people.yaml

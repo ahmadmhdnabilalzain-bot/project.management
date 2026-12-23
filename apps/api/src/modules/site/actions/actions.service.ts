@@ -230,7 +230,11 @@ export class ActionsService {
   ) {
     return this.deps.names.companyNames(tx, [
       ...also,
-      ...rows.flatMap((row) => [row.assigneeOrgId, row.checkOrgId]),
+      ...rows.flatMap((row) => [
+        row.assigneeOrgId,
+        row.checkOrgId,
+        ...(row.forOrgId ? [row.forOrgId] : []),
+      ]),
     ]);
   }
 
