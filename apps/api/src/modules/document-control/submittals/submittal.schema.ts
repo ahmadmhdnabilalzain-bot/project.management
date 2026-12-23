@@ -256,7 +256,7 @@ function internalStepsPolicy(table: {
     as: 'restrictive',
     for: 'select',
     to: 'pm_app',
-    using: sql`${table.stepKey} not in (${internal}) or exists (
+    using: sql`not (${table.stepKey} in (${internal}) and not exists (
       select 1 from ${recordPartyGrant}
       where ${recordPartyGrant.tenantId} = ${table.tenantId}
         and ${recordPartyGrant.projectId} = ${table.projectId}
@@ -264,7 +264,7 @@ function internalStepsPolicy(table: {
         and ${recordPartyGrant.recordId} = ${table.submittalRevisionId}
         and ${recordPartyGrant.orgId} = ${currentPartyOrgId}
         and ${recordPartyGrant.grantRole} = 'originator'
-    )`,
+    ))`,
   });
 }
 

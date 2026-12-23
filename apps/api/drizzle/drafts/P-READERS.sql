@@ -157,7 +157,7 @@ CREATE POLICY "grt_copy_delete" ON "submittal_files" AS RESTRICTIVE FOR DELETE T
       and "record_party_grant"."grant_role" = 'copy'
   ));
 --> statement-breakpoint
-CREATE POLICY "internal_step_originator_read" ON "submittal_review_steps" AS RESTRICTIVE FOR SELECT TO "pm_app" USING ("submittal_review_steps"."step_key" not in ('contractorCheck') or exists (
+CREATE POLICY "internal_step_originator_read" ON "submittal_review_steps" AS RESTRICTIVE FOR SELECT TO "pm_app" USING (not ("submittal_review_steps"."step_key" in ('contractorCheck') and not exists (
       select 1 from "record_party_grant"
       where "record_party_grant"."tenant_id" = "submittal_review_steps"."tenant_id"
         and "record_party_grant"."project_id" = "submittal_review_steps"."project_id"
@@ -165,8 +165,7 @@ CREATE POLICY "internal_step_originator_read" ON "submittal_review_steps" AS RES
         and "record_party_grant"."record_id" = "submittal_review_steps"."submittal_revision_id"
         and "record_party_grant"."org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid
         and "record_party_grant"."grant_role" = 'originator'
-    ));
---> statement-breakpoint
+    )));--> statement-breakpoint
 CREATE POLICY "grt_copy_insert" ON "submittal_review_steps" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK (not exists (
     select 1 from "record_party_grant"
     where "record_party_grant"."tenant_id" = "submittal_review_steps"."tenant_id"
@@ -377,6 +376,15 @@ CREATE POLICY "grt_copy_delete" ON "grt_workflow_timer" AS RESTRICTIVE FOR DELET
       and "record_party_grant"."grant_role" = 'copy'
   ));
 --> statement-breakpoint
+CREATE POLICY "internal_decision_read" ON "grt_workflow_decision" AS RESTRICTIVE FOR SELECT TO "pm_app" USING (not ("grt_workflow_decision"."step_key" in ('contractorCheck') and not not exists (
+    select 1 from "record_party_grant"
+    where "record_party_grant"."tenant_id" = "grt_workflow_decision"."tenant_id"
+      and "record_party_grant"."project_id" = "grt_workflow_decision"."project_id"
+      and "record_party_grant"."record_type" = "grt_workflow_decision"."record_type"
+      and "record_party_grant"."record_id" = "grt_workflow_decision"."record_id"
+      and "record_party_grant"."org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid
+      and "record_party_grant"."grant_role" = 'copy'
+  )));--> statement-breakpoint
 SET LOCAL ROLE pm_grant_definer;--> statement-breakpoint
 CREATE OR REPLACE FUNCTION "pm_grants"."grant_step_reviewer_access"(p_step_id uuid, p_record_type text, p_record_id uuid)
 RETURNS TABLE (o_org_id uuid, o_changed boolean)

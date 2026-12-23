@@ -4,6 +4,7 @@ import { currentPartyOrgId, currentProjectId } from '../database/schema/current-
 import { currentTenantId } from '../database/schema/current-tenant.js';
 import {
   APP_ROLE,
+  COPY_HIDDEN_STEP_KEYS,
   COPY_READS_ONLY_POLICY_NAMES,
   GRANT_DEFINER_ROLE,
   GRT_POLICY_NAMES,
@@ -123,6 +124,23 @@ export function grtCopyReadsOnlyPolicies(
     }),
     pgPolicy(COPY_READS_ONLY_POLICY_NAMES.delete, { ...policy, for: 'delete', using: writes }),
   ];
+}
+
+/**
+ * A company whose grant on the record is `copy` does not read the decision of a step in
+ * `COPY_HIDDEN_STEP_KEYS`, comment included. Every other company reads as before.
+ */
+export function grtInternalDecisionPolicy(
+  table: Omit<GrtTableColumns, 'id'> & { readonly stepKey: AnyPgColumn },
+  record: GrantedRecord,
+): PgPolicy {
+  const hidden = sql.raw(COPY_HIDDEN_STEP_KEYS.map((key) => `'${key}'`).join(', '));
+  return pgPolicy('internal_decision_read', {
+    as: 'restrictive',
+    for: 'select',
+    to: APP_ROLE,
+    using: sql`not (${table.stepKey} in (${hidden}) and not ${holdsNoCopy(table, record)})`,
+  });
 }
 
 /** `grt_definer_scope`: lets the grant functions read a row by tenant and project only. */

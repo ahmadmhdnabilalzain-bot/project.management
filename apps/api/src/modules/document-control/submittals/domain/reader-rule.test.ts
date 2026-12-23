@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { COPY_HIDDEN_STEP_KEYS } from '../../../../platform/grants/grant-roles.js';
+import { INTERNAL_STEP_KEYS } from './review-chain.js';
 import {
   isSharedKind,
   reachesReaders,
@@ -30,5 +32,11 @@ describe('who reads a submittal without a step of it', () => {
   it('covers the kinds without prices, and no kind it has not been told about', () => {
     expect(SUBMITTAL_KINDS.every(isSharedKind)).toBe(true);
     expect(isSharedKind('boq')).toBe(false);
+  });
+});
+
+describe('the decisions a reader does not see', () => {
+  it('are those of the steps that stay with the contractor', () => {
+    expect(new Set<string>(COPY_HIDDEN_STEP_KEYS)).toEqual(INTERNAL_STEP_KEYS);
   });
 });

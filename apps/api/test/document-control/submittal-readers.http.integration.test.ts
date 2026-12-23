@@ -517,6 +517,23 @@ describe('what a company may do to the rows themselves', () => {
     expect(await stepsOf(SECOND_CONTRACTOR)).toEqual([]);
   });
 
+  it('gives the decision of that check to no company that only holds a copy', async () => {
+    const id = await reachedConsultant();
+    const decisionsOf = (orgId: string) =>
+      fixture.asParty(orgId, async (tx) => {
+        const { rows } = await tx.execute<{ step_key: string }>(
+          sql`select step_key from grt_workflow_decision where record_id = ${id}`,
+        );
+        return rows.map((row) => row.step_key);
+      });
+
+    expect(await decisionsOf(IDS.contractor)).toEqual(['contractorCheck']);
+    expect(await decisionsOf(IDS.consultant)).toEqual(['contractorCheck']);
+    for (const orgId of [IDS.client, SUPERVISOR]) {
+      expect(await decisionsOf(orgId)).toEqual([]);
+    }
+  });
+
   it('holds for every table that hangs on a submittal, and for its approval', async () => {
     const { rows } = await run<{ relname: string; policies: string }>(
       `select c.relname, count(p.polname) filter (where p.polname like 'grt_copy_%'

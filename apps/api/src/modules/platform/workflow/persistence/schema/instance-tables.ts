@@ -36,6 +36,7 @@ import {
 import {
   grtCopyReadsOnlyPolicies,
   grtDefinerPolicy,
+  grtInternalDecisionPolicy,
   grtWritePolicies,
 } from '../../../../../platform/grants/grt-table.js';
 import { workflowTemplateVersion } from './template.js';
@@ -468,6 +469,7 @@ export const grtWorkflowDecision = pgTable(
     grtDefinerPolicy(table),
     ...grtWritePolicies(),
     ...grtCopyReadsOnlyPolicies(table, { type: table.recordType, id: table.recordId }),
+    grtInternalDecisionPolicy(table, { type: table.recordType, id: table.recordId }),
   ],
 ).enableRLS();
 

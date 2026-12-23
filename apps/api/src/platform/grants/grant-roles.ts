@@ -50,3 +50,9 @@ export const SYSTEM_WRITERS = [
 ] as const;
 export type SystemWriter = (typeof SYSTEM_WRITERS)[number];
 export const GRT_TRIGGER_NAME = 'grt_originator_required';
+
+/**
+ * The approval steps whose decision a company holding `copy` does not read: the originator's own
+ * check before the record leaves it. The module that names its internal steps holds the same list.
+ */
+export const COPY_HIDDEN_STEP_KEYS = ['contractorCheck'] as const;
