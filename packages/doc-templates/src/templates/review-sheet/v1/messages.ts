@@ -36,6 +36,9 @@ export interface ReviewSheetMessages {
   readonly totalComments: string;
   readonly totalActions: string;
   readonly signatureSlot: string;
+  /** The signed statement, around the signer's name, the date and the time. */
+  readonly signed: { readonly by: string; readonly kept: string; readonly code: string };
+  readonly timeZone: string;
   readonly legend: string;
   readonly page: string;
   readonly pageOf: string;
@@ -79,6 +82,12 @@ const en: ReviewSheetMessages = {
   totalComments: 'Comments',
   totalActions: 'Requiring action',
   signatureSlot: 'Reserved for the electronic signature record',
+  signed: {
+    by: 'Signed electronically by',
+    kept: 'The signature is kept with the record.',
+    code: 'Signature ref.',
+  },
+  timeZone: 'GST',
   legend: 'Review codes',
   page: 'Page',
   pageOf: 'of',
@@ -146,6 +155,12 @@ const ar: ReviewSheetMessages = {
   totalComments: 'عدد الملاحظات',
   totalActions: 'تتطلب إجراء',
   signatureSlot: 'مخصص لسجل التوقيع الإلكتروني',
+  signed: {
+    by: 'وُقّع إلكترونياً من',
+    kept: 'يُحفظ التوقيع مع السجل.',
+    code: 'مرجع التوقيع',
+  },
+  timeZone: 'بتوقيت الإمارات',
   legend: 'رموز المراجعة',
   page: 'صفحة',
   pageOf: 'من',

@@ -1,0 +1,89 @@
+{
+  "realm": "pm-story",
+  "displayName": "Project Management (story stack, synthetic data)",
+  "enabled": true,
+  "registrationAllowed": false,
+  "resetPasswordAllowed": false,
+  "loginWithEmailAllowed": true,
+  "internationalizationEnabled": true,
+  "supportedLocales": [
+    "en",
+    "ar"
+  ],
+  "defaultLocale": "en",
+  "accessTokenLifespan": 300,
+  "attributes": {
+    "acr.loa.map": "{\"pm-password\":1,\"pm-mfa\":2}"
+  },
+  "revokeRefreshToken": true,
+  "refreshTokenMaxReuse": 0,
+  "clients": [
+    {
+      "clientId": "pm-web",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "${STORY_OIDC_CLIENT_KEY}",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "https://127.0.0.1:10443/api/auth/callback"
+      ],
+      "webOrigins": [],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      }
+    }
+  ],
+  "users": [
+    {
+      "id": "70000000-0000-4000-8000-000000000001",
+      "username": "story.controller",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Sara",
+      "lastName": "Nasser",
+      "email": "story.controller@example.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${STORY_USER_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "70000000-0000-4000-8000-000000000002",
+      "username": "story.manager",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Omar",
+      "lastName": "Haddad",
+      "email": "story.manager@example.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${STORY_USER_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "70000000-0000-4000-8000-000000000003",
+      "username": "story.engineer",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Mariam",
+      "lastName": "Saleh",
+      "email": "story.engineer@example.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${STORY_USER_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}

@@ -131,6 +131,7 @@ services:
     volumes:
       - keycloak_data:/opt/keycloak/data
       - ./keycloak/import:/opt/keycloak/data/import:ro
+      - ./keycloak/themes/mubinflow:/opt/keycloak/themes/mubinflow:ro
     healthcheck:
       # The image has no curl; probe the management port (9000) with bash.
       test:

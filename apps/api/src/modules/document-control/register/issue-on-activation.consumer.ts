@@ -3,12 +3,12 @@ import type { ScopedDatabase } from '../../../platform/database/deferred-databas
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { ConsumerDefinition } from '../../../platform/events/consumers/define-consumer.js';
 import { defineOutsideEffectConsumer } from '../../../platform/events/consumers/outside-effect.js';
+import { inboxJobStore, markHandled } from '../../../platform/events/consumers/inbox-job-store.js';
 import type { EventLogger } from '../../../platform/events/observability/ports.js';
 import { findRecordFiles } from '../../attachments/record-files.js';
 import * as repository from './drawing.repository.js';
 import { DRAWING_REVISION_RECORD_TYPE } from './drawings.schema.js';
 import { type CopyWriters, grantCopies } from './grant-copies.js';
-import { inboxJobStore, markHandled } from './issue-on-activation.jobs.js';
 
 export const ISSUE_ON_ACTIVATION_CONSUMER = 'document-control.issue-on-activation';
 

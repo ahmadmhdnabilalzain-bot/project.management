@@ -1,13 +1,13 @@
 import type { EventEnvelope } from '@pm/contracts';
 import { and, eq } from 'drizzle-orm';
-import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
-import type { LeasedJobStore } from '../../../platform/events/consumers/leased-job-store.js';
-import { inboxEvent } from '../../../platform/events/inbox.schema.js';
+import type { TenantTransaction } from '../../database/tenant-transaction.js';
+import type { LeasedJobStore } from './leased-job-store.js';
+import { inboxEvent } from '../inbox.schema.js';
 
 /**
  * The job store of a run whose job is the event itself: it is finished once the inbox holds it.
- * There is no lease to take. Two deliveries of one event may run side by side: each drawing is
- * granted under its own lock, and a company that holds it is passed over.
+ * There is no lease to take, so two deliveries of one event may run side by side: what such a
+ * consumer does has to hold when it is done twice.
  */
 export function inboxJobStore(consumer: string): LeasedJobStore {
   return {

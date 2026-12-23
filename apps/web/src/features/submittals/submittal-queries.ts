@@ -1,7 +1,9 @@
 import {
+  createSignatureChallengeRoute,
   createSubmittalRoute,
   decideWorkflowStepRoute,
   getSubmittalRoute,
+  listSubmittalSignaturesRoute,
   listSubmittalsRoute,
   recallSubmittalRoute,
   startSubmittalRevisionRoute,
@@ -9,9 +11,12 @@ import {
   updateSubmittalRoute,
   withdrawSubmittalRoute,
   type CreateSubmittalRequest,
+  type SignatureChallengeRequest,
+  type SignatureChallengeResponse,
   type StepDecisionBody,
   type SubmittalDetail,
   type SubmittalListResponse,
+  type SubmittalSignature,
   type UpdateSubmittalRequest,
 } from '@pm/contracts';
 import {
@@ -34,7 +39,7 @@ import type { RegisterView } from './register-view';
 const COPY_POLL_MS = 4_000;
 
 /** Under the project's key, so it is dropped with the project's own answers. */
-const submittalsKey = (scope: ProjectScope, projectId: string) =>
+export const submittalsKey = (scope: ProjectScope, projectId: string) =>
   [...projectQueryKeys.detail(scope, projectId), 'submittals'] as const;
 
 export function useSubmittalRegister(scope: ProjectScope, projectId: string, view: RegisterView) {
@@ -47,7 +52,9 @@ export function useSubmittalRegister(scope: ProjectScope, projectId: string, vie
         signal,
         params: { projectId },
         query: {
-          'filter[waitingOn]': view.view === 'all' ? undefined : 'me',
+          'filter[waitingOn]': view.view === undefined ? 'me' : undefined,
+          'filter[state]': view.view === 'all' ? view.state : undefined,
+          'filter[review]': view.view === 'late' ? 'late' : undefined,
           q: view.q !== undefined && view.q.length >= MIN_SEARCH_LENGTH ? view.q : undefined,
           cursor: pageParam,
         },
@@ -218,8 +225,66 @@ export function useStepDecision(scope: ProjectScope, projectId: string) {
         body,
         ifMatch: rowVersion,
         idempotencyKey: keyFor([stepId, rowVersion, body]),
+        // A signed decision is typed once: the screen keeps it across a sign-in.
+        keepsInput: body.signature !== undefined,
       });
     },
     onSettled: refresh,
   });
+}
+
+/** Asks the server to fix what is about to be signed; the answer is what the signer is shown. */
+export function useSigningChallenge(projectId: string) {
+  const client = useApiClient();
+  return useMutation({
+    mutationFn: async ({
+      body,
+      rowVersion,
+    }: {
+      readonly body: SignatureChallengeRequest;
+      /** The version of the record the person was looking at. */
+      readonly rowVersion: number;
+    }): Promise<SignatureChallengeResponse> => {
+      const { data, status } = await client.call(createSignatureChallengeRoute, {
+        params: { projectId },
+        body,
+        ifMatch: rowVersion,
+        keepsInput: true,
+      });
+      if (!('challengeId' in data)) {
+        throw unexpectedAnswer(createSignatureChallengeRoute.operationId, status);
+      }
+      return data;
+    },
+  });
+}
+
+/** Each signature with the verdict of a check made as it was read. */
+export function useSubmittalSignatures(
+  scope: ProjectScope,
+  projectId: string,
+  submittal: Pick<SubmittalDetail, 'id' | 'rowVersion'>,
+  isDue: boolean,
+) {
+  const client = useApiClient();
+  const query = useQuery({
+    queryKey: [
+      ...submittalsKey(scope, projectId),
+      submittal.id,
+      'signatures',
+      submittal.rowVersion,
+    ],
+    enabled: isDue,
+    queryFn: async ({ signal }): Promise<readonly SubmittalSignature[]> => {
+      const { data, status } = await client.call(listSubmittalSignaturesRoute, {
+        signal,
+        params: { projectId, submittalId: submittal.id },
+      });
+      if (!('data' in data)) {
+        throw unexpectedAnswer(listSubmittalSignaturesRoute.operationId, status);
+      }
+      return data.data;
+    },
+  });
+  return { ...query, data: unlessRefused(query.data, query.error) };
 }
