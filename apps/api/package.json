@@ -64,6 +64,7 @@
     "@pm/forms": "workspace:*",
     "@pm/policy": "workspace:*",
     "@pm/progress": "workspace:*",
+    "@pm/regulations": "workspace:*",
     "@pm/rules": "workspace:*",
     "@pm/signature-core": "workspace:*",
     "bullmq": "6.7.10",

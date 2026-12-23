@@ -90,6 +90,7 @@ describe('module switches', () => {
       'notifications',
       'openapi',
       'project-structure',
+      'regulations',
       'responsibility',
       'roster',
       'signatures',

@@ -32,6 +32,8 @@ apps/web/playwright-report
 
 # Not needed to build or run any image
 docs
+# The knowledge base is built from it (packages/regulations).
+!docs/product/source/regulations
 scripts
 infra/docker/docker-compose.yml
 infra/docker/postgres

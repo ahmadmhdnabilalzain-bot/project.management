@@ -63,6 +63,9 @@ export const PRODUCT_MODULES = {
     ...core('Parties, their roles and contract-restricted approvals hang on the register.'),
     resources: ['contract'],
   },
+  regulations: core('Every role may read the rules that apply to its project (ADR-0008 H1).', [
+    'code_basis',
+  ]),
   blockers: {
     kind: 'switchable',
     requires: [],
