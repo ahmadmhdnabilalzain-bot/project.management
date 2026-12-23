@@ -717,7 +717,9 @@ The reset between two showings puts the database back to a copy taken now.
 
 1. Do all of Steps 1 to 5 on the project's first branch, `main`, and enter the example data
    through the product.
-2. In the Neon console, create a branch `showing` from `main`, with its own compute.
+2. In the Neon console, create a branch `showing` from `main`, with its own compute. Set both
+   computes to 0.25 CU at most, so that the free hours last
+   ([demo-cost.md](demo-cost.md#why-these-choices)).
 3. Change the host in the database addresses of `pm-demo-api` and `pm-demo-worker` (five
    variables, and `DATABASE_MIGRATION_URL`) to the hosts of `showing`, and deploy both. The
    role passwords are the same on a branch. Keycloak stays on `main`, so a reset never touches
@@ -908,8 +910,8 @@ For a person who has the accounts. The waiting times of the vendors were not mea
 
 ## Keep it cheap between demos
 
-Suspend `pm-demo-worker` when nobody is showing the demo: it is what keeps the free database
-awake. Before a demo, resume it and give it two minutes.
+Run `python3 scripts/demo/demo.py off` when nobody is showing the demo: the running worker is
+what keeps the free database awake. Before a demo, `demo.py on`.
 
 ## Switch everything off
 

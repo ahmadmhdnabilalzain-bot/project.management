@@ -39,8 +39,10 @@ deploy builds five images; repeated deploys can use up the minutes (then 5 USD p
 
 **Database: Neon Free.** PostgreSQL 18, the version our tests run on. It has 100 compute hours
 a month and 1 GB. The worker asks for new events all the time, so the database does not sleep
-while the worker runs: at the smallest size that is about 16 days a month. Suspend the worker
-when nobody is showing the demo. Render's own PostgreSQL has a free plan that ends after 30 days
+while the worker runs. The [reset](demo-render-neon.md#step-6-keep-the-prepared-state) needs two
+computes, one for the sign-in server and one for the product, so at the smallest size the free
+hours last about **8 days** of running a month. A three-day showing is well inside that. Run
+`demo.py off` when nobody is showing the demo. Render's own PostgreSQL has a free plan that ends after 30 days
 and paid plans from 6 USD; we have not confirmed that its user may create our roles.
 
 **Files: MinIO on Render, the file store our tests use.** Render has no object storage.
