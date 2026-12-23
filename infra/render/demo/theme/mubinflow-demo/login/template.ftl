@@ -7,7 +7,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
-  <title>MubinFlow · ${msg("demoProduct")}</title>
+  <title>MubinFlow – ${msg("demoProduct")}</title>
   <link rel="icon" href="${url.resourcesPath}/img/favicon.svg" type="image/svg+xml">
   <#if properties.styles?has_content>
     <#list properties.styles?split(" ") as style><link rel="stylesheet" href="${url.resourcesPath}/${style}"></#list>
@@ -30,7 +30,8 @@
     <div class="brand">
       <img class="ink" src="${url.resourcesPath}/img/mubinflow-wordmark-ink.svg" alt="MubinFlow">
       <img class="paper" src="${url.resourcesPath}/img/mubinflow-wordmark-paper.svg" alt="MubinFlow">
-      <span>${msg("demoProduct")}</span>
+      <span class="dash" aria-hidden="true">–</span>
+      <span class="product">${msg("demoProduct")}</span>
     </div>
     <h1><#nested "header"></h1>
     <#if displayMessage && message?has_content && (message.type != "warning" || !isAppInitiatedAction??)>

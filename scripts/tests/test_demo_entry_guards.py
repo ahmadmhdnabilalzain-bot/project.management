@@ -147,5 +147,15 @@ class PasswordsTest(unittest.TestCase):
         self.assertIs(json.loads(REALM.read_text())["bruteForceProtected"], True)
 
 
+    def test_the_old_product_name_is_nowhere_a_visitor_can_read(self) -> None:
+        old = re.compile(r"project management|إدارة المشاريع", re.IGNORECASE)
+        places = [ROOT / "infra/render/demo", ROOT / "infra/docker/keycloak", ROOT / "infra/story/realm"]
+        for place in places:
+            for path in place.rglob("*"):
+                if path.suffix in (".ftl", ".properties", ".json", ".html"):
+                    with self.subTest(file=str(path.relative_to(ROOT))):
+                        self.assertIsNone(old.search(path.read_text(encoding="utf-8")))
+
+
 if __name__ == "__main__":
     unittest.main()

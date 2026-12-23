@@ -1,6 +1,6 @@
 {
   "realm": "pm-story",
-  "displayName": "Project Management (story stack, synthetic data)",
+  "displayName": "MubinFlow - Projects (story stack, synthetic data)",
   "enabled": true,
   "registrationAllowed": false,
   "resetPasswordAllowed": false,
