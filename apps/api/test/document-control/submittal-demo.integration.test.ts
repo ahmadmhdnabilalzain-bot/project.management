@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { makeCopyIn } from '../support/made-copies.js';
 import { readFileSync } from 'node:fs';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -92,6 +93,7 @@ async function attachFile(
         where id = ${id}`,
   );
   await tx.execute(sql`update grt_attachments set status = 'clean' where id = ${id}`);
+  await makeCopyIn(tx, { attachmentId: id, revisionId, userId: person.userId });
   return id;
 }
 

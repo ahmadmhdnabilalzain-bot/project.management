@@ -177,7 +177,7 @@ export function build(
 
   const engine = new WorkflowEngineService({
     moneyGuard: new MoneyGuard({ warn: () => undefined }),
-    logger: { error: () => undefined },
+    logger: { info: () => undefined, error: () => undefined },
     instances,
     templates,
     workItems,
