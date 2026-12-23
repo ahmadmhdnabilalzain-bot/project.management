@@ -8,7 +8,7 @@ import type {
   ListStaffRolesQuery,
   StaffRoleListResponse,
   StaffRoleResponse,
-} from './staff-documents.contract.js';
+} from '@pm/contracts';
 import { staffRoles } from './staff-documents.schema.js';
 
 const cursorKey = z.tuple([cursorSortOrder, cursorCode]);

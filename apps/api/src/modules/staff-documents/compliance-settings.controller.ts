@@ -10,9 +10,9 @@ import {
   type PutSettings,
   putSettingsSchema,
   type SettingsResponse,
-} from './staff-documents.contract.js';
+} from '@pm/contracts';
 import { readReference, writeTenantSettings } from './staff-documents.resources.js';
-import { getSettingsRoute, putSettingsRoute } from './staff-documents.routes.js';
+import { getSettingsRoute, putSettingsRoute } from '@pm/contracts';
 
 /** HTTP transport for the tenant's alert defaults. */
 @Controller()

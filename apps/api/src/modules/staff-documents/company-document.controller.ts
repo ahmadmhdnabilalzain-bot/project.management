@@ -23,9 +23,9 @@ import {
   recordParamSchema,
   type RenewCompanyDocument,
   renewCompanyDocumentSchema,
-} from './documents.contract.js';
+} from '@pm/contracts';
 import { companyPapers } from './documents.resources.js';
-import { companyDocumentRoutes as routes } from './documents.routes.js';
+import { companyDocumentRoutes as routes } from '@pm/contracts';
 
 const organisation = new ZodValidationPipe(organisationParamSchema);
 const record = new ZodValidationPipe(recordParamSchema);

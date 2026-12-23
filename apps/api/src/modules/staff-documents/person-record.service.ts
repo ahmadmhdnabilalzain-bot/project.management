@@ -17,7 +17,7 @@ import {
   type PersonRecordList,
   type PersonRecordResponse,
   recordParamSchema,
-} from './documents.contract.js';
+} from '@pm/contracts';
 import { personRecords } from './person.schema.js';
 import { notFound } from './staff-documents.errors.js';
 

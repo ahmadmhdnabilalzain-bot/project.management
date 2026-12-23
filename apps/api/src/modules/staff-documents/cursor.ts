@@ -1,3 +1,4 @@
+import { CODE_PATTERN } from '@pm/contracts';
 import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { RequestValidationError } from '../../platform/errors/request-validation.error.js';
@@ -27,7 +28,6 @@ export function decodeCursor<T>(cursor: string, shape: z.ZodType<T>): T {
 }
 
 /** A cursor is the caller's text: every part of it is held to what the column can take. */
-export const CODE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 export const cursorCode = z.string().regex(CODE_PATTERN);
 export const cursorSortOrder = z.int().min(0).max(2_147_483_647);
 

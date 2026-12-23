@@ -29,5 +29,6 @@ export * from './project-structure/index.js';
 export * from './quality/index.js';
 export * from './signatures/index.js';
 export * from './site/index.js';
+export * from './staff-documents/index.js';
 export * from './tenancy/index.js';
 export * from './workflow/index.js';

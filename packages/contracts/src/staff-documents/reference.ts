@@ -1,6 +1,6 @@
-import { moneyFreeText } from '@pm/contracts';
+import { moneyFreeText } from '../money-guard/zod.js';
 import { z } from 'zod';
-import { CODE_PATTERN } from './cursor.js';
+import { CODE_PATTERN } from './codes.js';
 import {
   ALERT_AUDIENCES,
   DOCUMENT_DOMAINS,

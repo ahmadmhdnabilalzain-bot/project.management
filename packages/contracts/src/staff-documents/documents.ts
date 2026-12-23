@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT } from './staff-documents.contract.js';
+import { DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT } from './reference.js';
 import {
   DOCUMENT_DOMAINS,
   DOCUMENT_STATES,

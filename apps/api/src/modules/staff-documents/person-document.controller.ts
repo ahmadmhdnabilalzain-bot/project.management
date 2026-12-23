@@ -22,9 +22,9 @@ import {
   recordParamSchema,
   type RenewPersonDocument,
   renewPersonDocumentSchema,
-} from './documents.contract.js';
+} from '@pm/contracts';
 import { companyPapers } from './documents.resources.js';
-import { personDocumentRoutes as routes } from './documents.routes.js';
+import { personDocumentRoutes as routes } from '@pm/contracts';
 import { maskDocumentNumber } from './person-document-number.js';
 import { PersonDocumentService } from './person-document.service.js';
 

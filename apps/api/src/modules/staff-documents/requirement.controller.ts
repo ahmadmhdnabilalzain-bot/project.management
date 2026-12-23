@@ -18,14 +18,14 @@ import {
   patchRequirementSchema,
   type RequirementListResponse,
   type RequirementWriteResponse,
-} from './staff-documents.contract.js';
+} from '@pm/contracts';
 import { readReference } from './staff-documents.resources.js';
 import {
   createRequirementRoute,
   deleteRequirementRoute,
   listRequirementsRoute,
   patchRequirementRoute,
-} from './staff-documents.routes.js';
+} from '@pm/contracts';
 
 const requirementId = new ZodValidationPipe(idParamSchema);
 

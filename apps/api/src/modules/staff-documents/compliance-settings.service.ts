@@ -5,7 +5,7 @@ import { assertRowVersionMatches } from '../../platform/concurrency/index.js';
 import { Database } from '../../platform/database/database.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { Caller } from './caller.js';
-import type { PutSettings, SettingsResponse } from './staff-documents.contract.js';
+import type { PutSettings, SettingsResponse } from '@pm/contracts';
 import {
   complianceSettings,
   DEFAULT_ALERT_OFFSETS_DAYS,

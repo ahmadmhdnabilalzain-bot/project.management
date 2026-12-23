@@ -1,5 +1,5 @@
 import type { RequirementChangeKind } from '@pm/contracts';
-import type { PatchRequirement } from './staff-documents.contract.js';
+import type { PatchRequirement } from '@pm/contracts';
 import type { documentRequirements } from './staff-documents.schema.js';
 
 type RequirementRow = typeof documentRequirements.$inferSelect;

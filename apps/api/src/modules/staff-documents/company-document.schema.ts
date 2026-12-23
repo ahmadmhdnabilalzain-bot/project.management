@@ -21,7 +21,7 @@ import { currentTenantId } from '../../platform/database/schema/current-tenant.j
 import { organisations } from '../../platform/database/schema/organisations.js';
 import { projects } from '../../platform/database/schema/projects.js';
 import { documentTypes } from './staff-documents.schema.js';
-import { COMPANY_EXPIRY_SOURCES, DOCUMENT_STATES } from './vocabulary.js';
+import { COMPANY_EXPIRY_SOURCES, DOCUMENT_STATES } from '@pm/contracts';
 
 /**
  * A company's own documents (design `docs/design/staff-and-company-documents.md` sections 2.4 and

@@ -29,7 +29,7 @@ import {
   PERSON_STATUSES,
   PERSON_SUBJECT_KINDS,
   RESIDENCY_REGIMES,
-} from './vocabulary.js';
+} from '@pm/contracts';
 
 /**
  * A person's compliance record and documents (design `docs/design/staff-and-company-documents.md`
