@@ -14,6 +14,7 @@ import { FormVersionController } from './form-version.controller.js';
 import { FormVersionService } from './form-version.service.js';
 import { ProjectFormController } from './project-form.controller.js';
 import { ProjectFormService } from './project-form.service.js';
+import { SystemFormSeeder } from './seed/system-form-seeder.js';
 
 /**
  * The forms builder (design `docs/design/forms-builder.md`): form definitions, their drafts and
@@ -49,6 +50,20 @@ import { ProjectFormService } from './project-form.service.js';
       ): FormPublishService => {
         logger.setContext(FormPublishService.name);
         return new FormPublishService(repository, audit, new Outbox(), logger);
+      },
+    },
+    {
+      // No route calls it: whoever installs or upgrades a client's copy does.
+      provide: SystemFormSeeder,
+      inject: [Database, FormTemplateRepository, AuditWriter, PinoLogger],
+      useFactory: (
+        database: Database,
+        repository: FormTemplateRepository,
+        audit: AuditWriter,
+        logger: PinoLogger,
+      ): SystemFormSeeder => {
+        logger.setContext(SystemFormSeeder.name);
+        return new SystemFormSeeder(database, repository, audit, new Outbox(), logger);
       },
     },
     {

@@ -7,6 +7,7 @@ import { recordPartyGrant } from '../../../platform/grants/record-party-grant.sc
 import { drawingRevisions, drawings } from './drawings.schema.js';
 import type { DrawingPosition } from './drawing-cursor.js';
 import type { Container } from './drawing-rules.js';
+import { submittalRevisions, submittals } from '../submittals/submittal.schema.js';
 
 /**
  * The register's queries. Every method runs in the caller's `withScope` transaction, so row
@@ -175,6 +176,27 @@ export async function lockRevision(tx: TenantTransaction, id: string): Promise<v
 /** No `RETURNING`: the row is hidden from its own inserter until the originator grant exists. */
 export async function insertRevision(tx: TenantTransaction, row: RevisionInsert): Promise<void> {
   await tx.insert(drawingRevisions).values(row);
+}
+
+/** Whether the id names a shop drawing submittal revision that the company owns. */
+export async function isShopDrawingSubmittal(
+  tx: TenantTransaction,
+  owner: { readonly projectId: string; readonly orgId: string },
+  submittalRevisionId: string,
+): Promise<boolean> {
+  const rows = await tx
+    .select({ id: submittalRevisions.id })
+    .from(submittalRevisions)
+    .innerJoin(submittals, eq(submittals.id, submittalRevisions.submittalId))
+    .where(
+      and(
+        eq(submittalRevisions.projectId, owner.projectId),
+        eq(submittalRevisions.ownerOrgId, owner.orgId),
+        eq(submittalRevisions.id, submittalRevisionId),
+        eq(submittals.kind, 'shop_drawing'),
+      ),
+    );
+  return rows.length > 0;
 }
 
 export async function updateRevision(

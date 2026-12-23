@@ -35,16 +35,18 @@ const activeParticipant = () => activeParticipantOn(serial);
 describe('uniques ignore soft-deleted rows', () => {
   it('a soft-deleted user frees the login identity', async () => {
     const identity = 'd1d1d1d1-0000-4000-8000-000000000001';
-    const first = await createLinkedUser(usersOn(serial), contextA, unique('U'), identity);
-    await expect(
-      createLinkedUser(usersOn(serial), contextA, unique('U'), identity),
-    ).rejects.toMatchObject({ rule: 'DUPLICATE' });
+    const linked = () =>
+      createLinkedUser(usersOn(serial), contextA, {
+        displayName: unique('U'),
+        subject: identity,
+        organisationId: A.organisation,
+      });
+    const first = await linked();
+    await expect(linked()).rejects.toMatchObject({ rule: 'INVITATION_INVALID' });
 
     await adminPool.query('update users set deleted_at = now() where id = $1', [first.id]);
 
-    await expect(
-      createLinkedUser(usersOn(serial), contextA, unique('U'), identity),
-    ).resolves.toBeDefined();
+    await expect(linked()).resolves.toBeDefined();
   });
 
   it('a soft-deleted membership and a soft-deleted seat can be created again', async () => {

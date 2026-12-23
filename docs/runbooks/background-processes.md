@@ -26,6 +26,7 @@ one, so a release that cannot publish leaves events waiting in PostgreSQL: roll 
 | --- | --- | --- |
 | `database` | Is PostgreSQL reachable? Did the role of this process change? | The relay accepts only `pm_relay`; neither process may hold a superuser, `BYPASSRLS`, table-owner or engine role. |
 | `valkey` | Reachability, `maxmemory-policy`, `maxmemory` | Restore `noeviction` with a memory limit. Nothing is lost while it is down. |
+| `timerDatabase` | The worker's `WORKFLOW_TIMER_DATABASE_URL` | It accepts only `pm_timer`, with no other role. |
 | `relayDatabase` | With `--with-relay` only: the relay's own login, next to the worker's `database` | As for `database`, for `EVENTS_RELAY_DATABASE_URL`. |
 | `relay` | `relay tick failed`, `lease too short` or `VALKEY_POLICY_INVALID` in the log | No cycle that made progress for 30 seconds: fix the database or Valkey error the log names, then restart if it stays. |
 
@@ -79,10 +80,12 @@ are written again within a minute.
 | Job | Every | Time limit | What it does |
 | --- | --- | --- | --- |
 | `attachments.orphan-sweep` | 1 hour | 10 min | Removes upload objects older than 24 hours that nothing refers to |
+| `workflow.timer-sweep` | 1 minute | 5 min | Fires due reminders, due dates, escalations and deemed outcomes |
 
 Each run logs one line, `job run finished`, with `job`, `outcome`, `durationMs` and the job's
 counts, and records `pm.jobs.run.duration`. Alert A-16 (ADR-0018 O8): a scheduled job with no
-`succeeded` run for three times its period, so 3 hours for the orphan sweep. The rule files do not
+`succeeded` run for three times its period, so 3 hours for the orphan sweep and 3 minutes for
+the workflow timers. The rule files do not
 exist yet (ADR-0018 slice 8); until then, set this rule up in the client's alerting. A job that is
 switched off records nothing and must be left out.
 
@@ -120,26 +123,85 @@ A job missing from `jobs` in the `worker started` line has a `job not scheduled`
   own bucket, or set `off`.
 - Its storage identity (`infra/storage/sweep-policy.json`) may list and delete, never read or write.
 
+### The workflow timers
+
+The worker logs in a second time, as `pm_timer` (`WORKFLOW_TIMER_DATABASE_URL`; Helm:
+`database.timer.secretRef`). That login writes nothing and reads two things, across tenants: whole
+rows of the three timer tables whose timer is pending and due (the ids of tenant, project, instance,
+step, organisation and participant, the record type, the GRT record or CON contract id, kind, level
+and time), and every row of `workflow_timer_attempt` (the same ids with the retry counts, times and
+error code). It reaches no other table. Each listed timer then fires as `pm_app`, under the access
+of the organisation whose step it is. Outside `local` the worker refuses
+to start without the login, unless `WORKFLOW_TIMERS=off` (Helm: `worker.workflowTimers: false`).
+
+Whether a timer is due, and how late it is, is judged by the database clock, not the worker's.
+The timers of a switched-off module are not listed and count no try; they fire when the module is
+on again, a deemed outcome more than 24 hours late being withheld. `moduleOff` counts timers whose
+own module is on while a later step needs one that is off: each waits 15 minutes, without a try, and
+logs `MODULE_DISABLED`. Switch that module on, or decide the step by hand.
+
+A run fires at most 100 timers, one after the other. Its line counts `fired`, `deemedWithheld`,
+`noAccess`, `notDue`, `moduleOff`, `busy` and `failed`. `more: 1` means the batch was full: after an
+outage the backlog is worked off at 100 a minute. `more: 1` on every run for an hour means the job does not keep up.
+
+| Log line (`event`) | Meaning | Do |
+| --- | --- | --- |
+| `workflow.timer_failed` | A try failed. It is tried again later, up to 8 times. | Nothing, unless it repeats; `errorCode` says what failed. |
+| `workflow.timer_parked` | **The deadline action did not happen** and is not tried again (`workflow_timers_parked_total`). | Fix the cause, then put the timer back: "Timers that fail" in the [workflow README](../../apps/api/src/modules/platform/workflow/README.md). |
+| `workflow.timer_blocked` | The company cannot see the record any more (`workflow_timers_blocked_total`). Tried hourly. | As above: fix the grant or contract membership. |
+| `workflow.deemed_withheld` | A deemed outcome was not granted: `reason` is `late`, `access_lost` or `restored`. | A person decides the step. |
+| `workflow.timer_gauge_failed` | The age of the oldest due timer could not be read. | Check the `pm_timer` login and the database. |
+
+The lines carry the timer, tenant and project ids only.
+
+The gauge `pm.workflow.timers.oldest_due_seconds` says how long the first due timer has waited. The
+worker reads it at each export, apart from the job, so it keeps rising when the job, its schedule or
+Valkey stands still. Alert when it is above 600 for 5 minutes, or when a worker with the timers on
+exports no value.
+
+**After restoring the database from a backup: set `WORKFLOW_TIMERS=off` before the worker starts**
+(Helm: `worker.workflowTimers: false`). The restored database still holds as pending every timer
+that fell due after the restore point, also those that had already fired. Then:
+
+1. Reconcile the side effects of the lost range (ADR-0019 D7 step 8).
+2. Set `WORKFLOW_DEEMED_WITHHOLD_BEFORE` (Helm: `worker.deemedWithholdBefore`) to the moment the
+   restored installation goes live, as ISO 8601 with offset, for example
+   `2027-03-01T08:30:00+04:00`. In a Compose set-up it belongs in the worker's environment file. A
+   value more than 24 hours ahead is refused.
+3. Only then switch the timers on. Every overdue reminder and due date fires. A deemed outcome that
+   fell due before that moment is withheld (`reason: restored`) and a person decides: a decision
+   taken after the restore point is gone, and silence must not overrule it.
+
+This cannot protect a step whose deemed time lies after go-live: the reviewers must enter their lost
+decisions again before then. Keep the value until the next restore replaces it. A copy of a
+production database (a rehearsed restore, staging) also needs `off`, unless it may act on its own
+deadlines.
+
+### What the worker does not run, and why
+
+The abandoned-upload sweeper logs in as `pm_attachment_sweeper`, which may change pending uploads
+of every tenant, so it stays its own CronJob. The worker runs handlers of every module; giving it
+that login would give each of them that reach. A job belongs here only when what it adds to the
+worker reaches no further than the job needs: the timer job alone is handed the `pm_timer` login,
+which writes nothing and reads only what "The workflow timers" lists.
+
 ## The canonical copy of an uploaded PDF
 
 The worker makes it (consumer `documents.canonical-copy`) while the `document-control` module is on.
 
 - It needs its own storage identity, `S3_DOCUMENT_ACCESS_KEY_ID` and
   `S3_DOCUMENT_SECRET_ACCESS_KEY` (Helm: `objectStorage.documentCredentialsSecretRef`), with
-  `infra/storage/document-policy.json`: it reads stored files and writes new ones under `stored/`,
-  and lists and deletes nothing. Outside `local` the worker does not start without it.
+  `infra/storage/document-policy.json`: it reads stored files and writes under `stored/`, where it
+  can also overwrite a file that is there, and lists and deletes nothing. Outside `local` the worker does not start without it.
+- `ATTACHMENT_MAX_SIZE_BYTES` (default 100 MiB) is read by the API and the worker: set it on both
+  alike. A worker with the lower limit ends an accepted upload as `SOURCE_TOO_LARGE`.
 - One file at a time per worker. Its child process may take 768 MiB, and `/tmp` holds the file and
   its copy.
 - A job's state and refusal code are in `grt_document_jobs`. A file that stays `queued` after its
-  deliveries ran out is in the dead-letter queue; fix the cause, then replay it.
+  deliveries ran out is in the dead-letter queue; fix the cause, then replay it. The record's module
+  can also ask again (`restartCanonicalCopy`), at most once in five minutes and ten times per
+  file; after that the file has to be uploaded again.
 - Switching `document-control` off leaves queued jobs as they are.
-
-### What the worker does not run, and why
-
-The abandoned-upload sweeper logs in as `pm_attachment_sweeper`, which reads pending uploads of
-every tenant, so it stays its own CronJob. The worker runs handlers of every module; giving it
-that login would give each of them that reach. The same holds for the workflow timer tick and
-`pm_timer`. A job belongs here only when the worker's own login and storage identity are enough.
 
 ## A record hook fails
 

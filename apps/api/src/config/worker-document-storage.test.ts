@@ -13,6 +13,7 @@ const WORKER = {
   DATABASE_URL: 'postgres://pm_app:app-pass@db:5432/pm',
   EVENTS_VERIFY_PUBLIC_KEYS: 'k1:cHVibGlj',
   ATTACHMENT_ORPHAN_SWEEP: 'off',
+  WORKFLOW_TIMERS: 'off',
 };
 const BUCKET = { S3_REGION: 'me-central-1', S3_BUCKET: 'files' };
 const DOCUMENT = {

@@ -19,9 +19,16 @@ export function unmetStepUp(
     return 'the company account is no longer theirs';
   }
   if (!acrSatisfies(claims.acr, asked.acr)) return 'the level is below the one asked';
+  return isNewAuthentication(claims, started) ? null : 'the authentication is not new';
+}
+
+/** True when the person authenticated after this sign-in started, not before it. */
+export function isNewAuthentication(
+  claims: IdentityClaims,
+  started: { readonly startedAtMs: number; readonly leewaySeconds: number },
+): boolean {
   // `auth_time` counts whole seconds, and the two clocks may differ by the leeway.
-  const earliest = started.startedAtMs - started.leewaySeconds * 1000;
-  return claims.authTimeSeconds * 1000 < earliest ? 'the authentication is not new' : null;
+  return claims.authTimeSeconds * 1000 >= started.startedAtMs - started.leewaySeconds * 1000;
 }
 
 /** What the user had chosen in the session being raised stays chosen. */

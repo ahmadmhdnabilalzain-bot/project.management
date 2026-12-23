@@ -37,6 +37,21 @@ const screens: readonly {
     },
   },
   {
+    name: 'invitation',
+    open: async (page) => {
+      await fakeServer(page);
+      await page.route('**/api/auth/invitations/preview', (route) =>
+        route.fulfill({
+          json: { tenantName: 'Falcon Developments', organisationName: COMPANY.name },
+        }),
+      );
+      await page.goto('/invitation#0190c7a1-0000-7000-8000-000000000002.synthetic');
+      await expect(
+        page.getByRole('button', { name: /Sign in to accept|قبول الدعوة/ }),
+      ).toBeVisible();
+    },
+  },
+  {
     name: 'company-chooser',
     open: async (page) => {
       await fakeServer(page, {

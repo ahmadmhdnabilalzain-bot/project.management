@@ -37,6 +37,10 @@ const PUBLIC_ROUTES: Readonly<Record<string, string>> = {
     "Raises the caller's own session; requires an active one itself; rate limited.",
   'AuthController.callback':
     'The identity provider returns here; checked against the single-use login transaction.',
+  'InvitationController.preview':
+    'No principal yet: the invitation token is the proof; CSRF and rate limited.',
+  'InvitationController.start':
+    'No principal yet: the invitation token is the proof; CSRF and rate limited.',
   'AuthController.getSession': "Reports the caller's own session; checks the cookie itself.",
   'AuthController.logout': "Ends the caller's own session; checks cookie and CSRF itself.",
   'AuthController.listSessions': "The caller's own sessions only; checks the cookie itself.",
@@ -61,6 +65,13 @@ const PUBLIC_ROUTES: Readonly<Record<string, string>> = {
 const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
   'WorkflowDecisionController.decide':
     'StepDecisionService.authorise: the permission of the step and outcome, 404 when hidden.',
+  'TenderController.list':
+    'TenderService.list: tender_package:view; the database shows members only.',
+  'TenderController.get': 'TenderService.get: 404 unless on the tender, then tender_package:view.',
+  'TenderController.create':
+    'TenderService.assertMayCreate: tender_package:create and an active main contractor.',
+  'TenderController.change':
+    'TenderService.change: 404 unless on the tender, then tender_package:edit.',
   'ContractController.list':
     'contractRequest: any participant of the project reads headers, which hold no amount.',
   'ContractController.get':
@@ -289,6 +300,12 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   // Its permission (`dsr:edit`) is gated, but it writes typed weather only, which the gate exempts
   // by record type. `site-weather-entries.integration.test.ts` writes at `appointment`.
   'SiteController.putEntry',
+  // Submittals are submissions: from award, or from design with early works (tender design 2.2).
+  'SubmittalController.create',
+  'SubmittalController.removeFile',
+  'SubmittalController.setFile',
+  'SubmittalController.submit',
+  'SubmittalController.update',
 ];
 
 describe('the stage gate over the routes', () => {

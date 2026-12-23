@@ -73,7 +73,8 @@ describe('which rows the figures come from', () => {
       from next n, planned_curve_override p
       where p.baseline_id = (select id from baseline_programme where version_no = 1)`);
     await admin(`update baseline_programme set locked_at = now(),
-                 locked_by = '${PEOPLE.manager.userId}' where version_no = 3`);
+                 locked_by = '${PEOPLE.manager.userId}', weekend_days = '{6,7}', days_off = '{}'
+                 where version_no = 3`);
 
     await expect(overview()).resolves.toMatchObject({ baselineVersion: 3, plannedBp: 3043 });
   });

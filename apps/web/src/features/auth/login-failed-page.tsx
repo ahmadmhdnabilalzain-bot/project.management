@@ -26,15 +26,18 @@ export function LoginFailedPage() {
       <h1 className="text-2xl">{t('error.title')}</h1>
       <p role="alert">{t(`failed.${code}`, { count: minutesToWait(query) })}</p>
       <p className="text-sm text-text-muted">{t('failed.reference', { code })}</p>
-      <Button
-        className="self-start"
-        onClick={() => {
-          clearSignInMark(storage);
-          assign(loginUrl(apiBasePath, '/'));
-        }}
-      >
-        {t('error.retry')}
-      </Button>
+      {/* An ordinary sign-in cannot help a person who is not linked yet: the link can. */}
+      {code !== 'INVITATION_INVALID' && (
+        <Button
+          className="self-start"
+          onClick={() => {
+            clearSignInMark(storage);
+            assign(loginUrl(apiBasePath, '/'));
+          }}
+        >
+          {t('error.retry')}
+        </Button>
+      )}
     </AuthScreen>
   );
 }

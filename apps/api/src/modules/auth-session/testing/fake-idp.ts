@@ -23,6 +23,7 @@ interface IssuedCode {
   readonly authTime: number | 'omit' | undefined;
   readonly acr?: string | undefined;
   readonly amr?: readonly string[] | undefined;
+  readonly claims?: Readonly<Record<string, unknown>> | undefined;
 }
 
 /**
@@ -71,6 +72,8 @@ export class FakeIdp {
     authTime?: number | 'omit';
     acr?: string;
     amr?: readonly string[];
+    /** More claims of the ID token, such as `email`. */
+    claims?: Readonly<Record<string, unknown>>;
   }): string {
     const code = `code-${randomUUID()}`;
     this.codes.set(code, {
@@ -81,6 +84,7 @@ export class FakeIdp {
       authTime: input.authTime,
       acr: input.acr,
       amr: input.amr,
+      claims: input.claims,
     });
     return code;
   }
@@ -229,6 +233,7 @@ export class FakeIdp {
             overrides: {
               ...(issued.amr === undefined ? {} : { amr: issued.amr }),
               ...(issued.authTime === 'omit' ? { auth_time: undefined } : {}),
+              ...issued.claims,
             },
           }),
           refresh_token: refreshToken,

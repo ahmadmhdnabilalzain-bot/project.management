@@ -165,6 +165,9 @@ export async function stopFormsApi(): Promise<void> {
   await postgres.stop();
 }
 
+/** A provider of the running application, for work that has no route. */
+export const provider = <T>(token: new (...args: never[]) => T): T => app.get(token);
+
 /** Who the next injected request without `x-test-user` is from, as `send` sets it. */
 export const actAs = (caller: Principal): void => {
   principal = caller;

@@ -12,6 +12,13 @@ export const referenceInvalid = (): DomainError =>
     'Choose one or more other companies that take part in this project.',
   );
 
+export const submittalUnknown = (): DomainError =>
+  new DomainError(
+    PROBLEM_CODES.referenceInvalid,
+    422,
+    'Choose a shop drawing submittal of your company, for a shop or as-built drawing.',
+  );
+
 export const recipientNotActive = (): DomainError =>
   new DomainError(
     PROBLEM_CODES.referenceInvalid,
@@ -39,6 +46,14 @@ export const approvalRequired = (): DomainError =>
     DOCUMENT_CONTROL_PROBLEM_CODES.resubmissionActionsOpen as ProblemCode,
     422,
     'This drawing needs an approved submittal with no open actions before it is published.',
+  );
+
+/** The submittal behind the sheet is approved, but it names another drawing. */
+export const drawingReferenceMismatch = (named: string, sheet: string): DomainError =>
+  new DomainError(
+    DOCUMENT_CONTROL_PROBLEM_CODES.drawingReferenceMismatch as ProblemCode,
+    422,
+    `The approved submittal is for drawing "${named}", and this sheet is ${sheet}. Send this sheet in a shop drawing submittal that names ${sheet}.`,
   );
 
 export const designByConsultantOnly = (): DomainError =>

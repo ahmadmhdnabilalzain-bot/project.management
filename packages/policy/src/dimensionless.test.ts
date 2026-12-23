@@ -27,6 +27,7 @@ describe('the list of record types without dimensions', () => {
       'meeting',
       'responsibility_row',
       'site_settings',
+      'tender',
       'weather_entry',
       'weather_observation',
     ]);
@@ -38,6 +39,7 @@ describe('the list of record types without dimensions', () => {
     weather_entry: ['dsr:edit'],
     site_settings: ['project:edit'],
     responsibility_row: ['responsibility:edit'],
+    tender: ['tender_package:create', 'tender_package:edit'],
   };
 
   it.each(Object.entries(TYPES_WITHOUT_DIMENSIONS))(

@@ -46,6 +46,8 @@ export const createRevisionRequestSchema = z.strictObject({
   reasonForIssue: text(1000),
   /** The suitability code, for example `IFC`. */
   statusCode: moneyFreeText(z.string().max(32).regex(CODE)).optional(),
+  /** Shop and as-built drawings: the shop-drawing submittal revision this sheet answers. */
+  sourceSubmittalRevisionId: z.uuid().optional(),
 });
 export type CreateRevisionRequest = z.infer<typeof createRevisionRequestSchema>;
 

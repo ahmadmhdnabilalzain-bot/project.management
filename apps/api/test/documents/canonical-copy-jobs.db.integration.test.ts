@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   readCanonicalCopy,
   requestCanonicalCopy,
+  restartCanonicalCopy,
   type CanonicalCopyRequest,
 } from '../../src/platform/documents/jobs/request-canonical-copy.js';
 import { Outbox } from '../../src/platform/events/outbox.js';
@@ -136,6 +137,131 @@ describe('asking for a canonical copy', () => {
         ),
       ),
     ).rejects.toThrow();
+  });
+});
+
+describe('asking again for a copy that stays queued', () => {
+  const askedLongAgo = (jobId: string) =>
+    fixture.postgres.adminPool.query(
+      `update grt_document_jobs set requested_at = now() - interval '6 minutes' where id = $1`,
+      [jobId],
+    );
+  const restart = (attachmentId: string, as: string = IDS.contractor) =>
+    fixture.asParty(as, (tx) => restartCanonicalCopy(tx, outbox, attachmentId));
+
+  it('sends the event again, and no sooner than five minutes after the last one', async () => {
+    const request = await cleanPdf();
+    const { jobId } = await ask(request);
+
+    expect(await restart(request.attachmentId)).toBe(false);
+    await askedLongAgo(jobId);
+    expect(await restart(request.attachmentId)).toBe(true);
+    expect(await restart(request.attachmentId)).toBe(false);
+
+    expect(await eventsFor(jobId)).toHaveLength(2);
+  });
+
+  it.each(['failed', 'running'])('leaves a job alone that is %s', async (status) => {
+    const request = await cleanPdf();
+    const { jobId } = await ask(request);
+    await fixture.postgres.adminPool.query(
+      `update grt_document_jobs set status = $2, lease_until = now() + interval '1 minute'
+        where id = $1`,
+      [jobId, status],
+    );
+    await askedLongAgo(jobId);
+
+    expect(await restart(request.attachmentId)).toBe(false);
+    expect(await eventsFor(jobId)).toHaveLength(1);
+  });
+
+  const set = (jobId: string, assignment: string) =>
+    fixture.postgres.adminPool.query(`update grt_document_jobs set ${assignment} where id = $1`, [
+      jobId,
+    ]);
+
+  it('sends it again for a job whose worker died, once the lease has run out', async () => {
+    const request = await cleanPdf();
+    const { jobId } = await ask(request);
+    await set(jobId, `status = 'running', lease_until = now() - interval '1 second'`);
+    await askedLongAgo(jobId);
+
+    expect(await restart(request.attachmentId)).toBe(true);
+    expect(await eventsFor(jobId)).toHaveLength(2);
+  });
+
+  it('is refused after ten times, and says to upload the file again', async () => {
+    const request = await cleanPdf();
+    const { jobId } = await ask(request);
+    await set(jobId, 'requests = 10');
+    await askedLongAgo(jobId);
+
+    expect(await restart(request.attachmentId)).toBe(true);
+    // Just asked: left alone like any other job, and not yet refused.
+    expect(await restart(request.attachmentId)).toBe(false);
+    await askedLongAgo(jobId);
+    await expect(restart(request.attachmentId)).rejects.toMatchObject({
+      code: 'CANONICAL_COPY_RESTART_LIMIT',
+      status: 422,
+      message: expect.stringContaining('Upload it again') as string,
+    });
+    expect(await eventsFor(jobId)).toHaveLength(2);
+  });
+
+  it('never counts down', async () => {
+    const request = await cleanPdf();
+    const { jobId } = await ask(request);
+    await set(jobId, 'requests = 3');
+
+    expect(
+      await sqlStateOf(
+        fixture.asParty(IDS.contractor, (tx) =>
+          tx.execute(sql`update grt_document_jobs set requests = 2 where id = ${jobId}`),
+        ),
+      ),
+    ).toBe('DJ005');
+  });
+
+  it('is refused to a suspended company with a 403', async () => {
+    const request = await cleanPdf();
+    const { jobId } = await ask(request);
+    await askedLongAgo(jobId);
+    const participation = (status: string) =>
+      fixture.postgres.adminPool.query(
+        `update participants set status = $3 where project_id = $1 and organisation_id = $2`,
+        [IDS.projectA1, IDS.contractor, status],
+      );
+    await participation('suspended');
+
+    try {
+      await expect(restart(request.attachmentId)).rejects.toMatchObject({
+        code: 'FORBIDDEN',
+        status: 403,
+      });
+    } finally {
+      await participation('active');
+    }
+    expect(await eventsFor(jobId)).toHaveLength(1);
+  });
+
+  it('is for the company whose file it is', async () => {
+    const request = await cleanPdf();
+    const { jobId } = await ask(request);
+    await fixture.asParty(IDS.contractor, (tx) =>
+      fixture.grants.grant(
+        tx,
+        { userId: IDS.user },
+        {
+          recordType: SAMPLE_RECORD_TYPE,
+          recordId: request.recordId,
+          orgId: IDS.consultant,
+          grantRole: 'reviewer',
+        },
+      ),
+    );
+    await askedLongAgo(jobId);
+
+    expect(await restart(request.attachmentId, IDS.consultant)).toBe(false);
   });
 });
 

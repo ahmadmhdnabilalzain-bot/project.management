@@ -1,7 +1,13 @@
 import type { WorkflowDefinition } from './definition.js';
 import { advanceAfterDecision } from './lifecycle.js';
 import { entryFor, newRun } from './stage.js';
-import { type EngineDeps, type Transition, type WorkflowState, draft } from './state.js';
+import {
+  type DeemedWithheldReason,
+  type EngineDeps,
+  type Transition,
+  type WorkflowState,
+  draft,
+} from './state.js';
 import { cancelTimers } from './timers.js';
 
 /**
@@ -28,19 +34,33 @@ function deemedAllowed(
   );
 }
 
+/** What keeps a deemed timer from granting anything, besides its lateness. */
+export interface HeldBack {
+  readonly accessLost: boolean;
+  /** A decision taken after the restore point is lost, and must not be overruled by silence. */
+  readonly withheldBefore?: Date | undefined;
+}
+
+function withheldReason(fireAt: Date, now: Date, held: HeldBack): DeemedWithheldReason | null {
+  if (held.accessLost) return 'access_lost';
+  if (held.withheldBefore !== undefined && fireAt < held.withheldBefore) return 'restored';
+  return now.getTime() - fireAt.getTime() > DEEMED_MAX_LATENESS_MS ? 'late' : null;
+}
+
 /**
  * Fires one due timer (ADR-0014 D4, D5). Firing is idempotent: a timer that is no longer pending,
  * or whose step is no longer open, changes nothing. Escalation never approves and never changes
  * the assignee; only a `deemed` timer decides, as the system, and only where deemed approval is provided.
  * A deemed timer grants nothing when it is more than `DEEMED_MAX_LATENESS_MS` late, or was held back
- * because the parties lost sight of the step: the step stays open and overdue for a person to decide.
+ * because the parties lost sight of the step, or that fell due before `withheldBefore`, the moment a
+ * restored database went live: the step stays open and overdue for a person to decide.
  */
 export async function fireTimer(
   current: WorkflowState,
   definition: WorkflowDefinition,
   timerId: string,
   deps: EngineDeps,
-  held: { readonly accessLost: boolean } = { accessLost: false },
+  held: HeldBack = { accessLost: false },
 ): Promise<Transition> {
   const timer = current.timers.find((candidate) => candidate.id === timerId);
   if (timer?.status !== 'pending') {
@@ -68,39 +88,39 @@ export async function fireTimer(
     run.effects.push({ type: 'sla_breached', stepId: step.id, level: timer.level });
   } else if (!deemedAllowed(definition, state, step.key)) {
     return { state, effects: run.effects };
-  } else if (
-    held.accessLost ||
-    deps.now.getTime() - timer.fireAt.getTime() > DEEMED_MAX_LATENESS_MS
-  ) {
-    target.status = 'cancelled';
-    step.deemedWithheldAt = deps.now;
-    step.breachLevel = Math.max(step.breachLevel, 1);
-    step.rowVersion += 1;
-    run.effects.push({ type: 'deemed_withheld', stepId: step.id });
   } else {
-    const stepEntry = entryFor(run, step.key);
-    step.status = 'decided';
-    step.outcome = 'deemed_accepted';
-    step.decidedBy = null;
-    step.decidedAt = deps.now;
-    step.rowVersion += 1;
-    cancelTimers(state, step.id);
-    const decisionId = deps.newId();
-    state.decisions.push({
-      id: decisionId,
-      stepId: step.id,
-      stepKey: step.key,
-      cycle: state.cycle,
-      actorId: null,
-      actorOrganisationId: null,
-      outcome: 'deemed_accepted',
-      signatureEventId: null,
-      comment: null,
-      hasText: false,
-      decidedAt: deps.now,
-    });
-    run.effects.push({ type: 'step_decided', stepId: step.id, decisionId });
-    await advanceAfterDecision(run, stepEntry.stageIndex, 'system');
+    const reason = withheldReason(timer.fireAt, deps.now, held);
+    if (reason !== null) {
+      target.status = 'cancelled';
+      step.deemedWithheldAt = deps.now;
+      step.breachLevel = Math.max(step.breachLevel, 1);
+      step.rowVersion += 1;
+      run.effects.push({ type: 'deemed_withheld', stepId: step.id, reason });
+    } else {
+      const stepEntry = entryFor(run, step.key);
+      step.status = 'decided';
+      step.outcome = 'deemed_accepted';
+      step.decidedBy = null;
+      step.decidedAt = deps.now;
+      step.rowVersion += 1;
+      cancelTimers(state, step.id);
+      const decisionId = deps.newId();
+      state.decisions.push({
+        id: decisionId,
+        stepId: step.id,
+        stepKey: step.key,
+        cycle: state.cycle,
+        actorId: null,
+        actorOrganisationId: null,
+        outcome: 'deemed_accepted',
+        signatureEventId: null,
+        comment: null,
+        hasText: false,
+        decidedAt: deps.now,
+      });
+      run.effects.push({ type: 'step_decided', stepId: step.id, decisionId });
+      await advanceAfterDecision(run, stepEntry.stageIndex, 'system');
+    }
   }
   return { state, effects: run.effects };
 }

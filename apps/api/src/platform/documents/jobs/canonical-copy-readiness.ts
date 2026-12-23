@@ -1,6 +1,8 @@
+import type { CanonicalCopyFailureCode } from '@pm/contracts';
 import { eq, inArray } from 'drizzle-orm';
 import { grtAttachments } from '../../database/schema/attachments.js';
 import type { TenantTransaction } from '../../database/tenant-transaction.js';
+import { publicCopyFailure } from './copy-failure.js';
 import { grtDocumentJobs } from './document-job.schema.js';
 
 export interface MadeCopy {
@@ -16,12 +18,17 @@ export interface MadeCopy {
 
 export interface RefusedCopy {
   readonly attachmentId: string;
-  readonly failureCode: string;
+  readonly failureCode: CanonicalCopyFailureCode;
 }
 
 export type CanonicalCopyReadiness =
   | { readonly answer: 'made'; readonly copies: readonly MadeCopy[] }
-  | { readonly answer: 'working'; readonly attachmentIds: readonly string[] }
+  | {
+      readonly answer: 'working';
+      readonly attachmentIds: readonly string[];
+      /** Why the last attempt did not make a copy, for those that had one; a retry may. */
+      readonly lastFailures?: readonly RefusedCopy[];
+    }
   | { readonly answer: 'refused'; readonly refused: readonly RefusedCopy[] };
 
 type FileAndJob = Awaited<ReturnType<typeof readFiles>>[number];
@@ -29,11 +36,15 @@ type FileAndJob = Awaited<ReturnType<typeof readFiles>>[number];
 type Outcome =
   | { readonly kind: 'none' }
   | { readonly kind: 'made'; readonly copy: MadeCopy }
-  | { readonly kind: 'working'; readonly attachmentId: string }
+  | {
+      readonly kind: 'working';
+      readonly attachmentId: string;
+      readonly lastFailure?: CanonicalCopyFailureCode;
+    }
   | { readonly kind: 'refused'; readonly refusal: RefusedCopy };
 
 /** Upload states that end a file's chance of a copy. */
-const REFUSED_BY_UPLOAD: Partial<Record<string, string>> = {
+export const REFUSED_BY_UPLOAD: Partial<Record<string, CanonicalCopyFailureCode>> = {
   infected: 'SOURCE_INFECTED',
   rejected: 'SOURCE_REJECTED',
 };
@@ -56,7 +67,8 @@ function outcomeOf({ attachmentId, origin, contentType, status, job }: FileAndJo
     return { kind: 'none' };
   }
   const refusedUpload = REFUSED_BY_UPLOAD[status];
-  const failed = job?.status === 'failed' ? (job.failureCode ?? 'FAILED') : undefined;
+  const failed =
+    job?.status === 'failed' ? publicCopyFailure(job.failureCode ?? 'FAILED', true) : undefined;
   const failureCode = refusedUpload ?? failed;
   if (failureCode !== undefined) {
     return { kind: 'refused', refusal: { attachmentId, failureCode } };
@@ -67,7 +79,9 @@ function outcomeOf({ attachmentId, origin, contentType, status, job }: FileAndJo
     job.resultAttachmentId === null ||
     job.resultSha256 === null
   ) {
-    return { kind: 'working', attachmentId };
+    const code = job?.failureCode ?? undefined;
+    const lastFailure = code === undefined ? undefined : publicCopyFailure(code, false);
+    return { kind: 'working', attachmentId, ...(lastFailure !== undefined && { lastFailure }) };
   }
   return {
     kind: 'made',
@@ -108,9 +122,16 @@ export async function canonicalCopyReadiness(
   if (refused.length > 0) {
     return { answer: 'refused', refused };
   }
-  const working = outcomes.flatMap((o) => (o.kind === 'working' ? [o.attachmentId] : []));
+  const working = outcomes.flatMap((o) => (o.kind === 'working' ? [o] : []));
   if (working.length > 0) {
-    return { answer: 'working', attachmentIds: working };
+    const lastFailures = working.flatMap(({ attachmentId, lastFailure }) =>
+      lastFailure === undefined ? [] : [{ attachmentId, failureCode: lastFailure }],
+    );
+    return {
+      answer: 'working',
+      attachmentIds: working.map((o) => o.attachmentId),
+      ...(lastFailures.length > 0 && { lastFailures }),
+    };
   }
   return { answer: 'made', copies: outcomes.flatMap((o) => (o.kind === 'made' ? [o.copy] : [])) };
 }

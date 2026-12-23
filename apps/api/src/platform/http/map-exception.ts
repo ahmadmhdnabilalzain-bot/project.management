@@ -27,7 +27,8 @@ export interface MappedProblem {
 type TitledCode =
   | ProblemCode
   | ContractProblemCode
-  | (typeof DOCUMENT_CONTROL_PROBLEM_CODES)['resubmissionActionsOpen'];
+  | (typeof DOCUMENT_CONTROL_PROBLEM_CODES)['resubmissionActionsOpen']
+  | (typeof DOCUMENT_CONTROL_PROBLEM_CODES)['drawingReferenceMismatch'];
 
 const TITLES: Readonly<Record<TitledCode, string>> = {
   [CONTRACT_PROBLEM_CODES.contractRoleInvalid]: 'Contract Role Invalid',
@@ -68,6 +69,7 @@ const TITLES: Readonly<Record<TitledCode, string>> = {
   [PROBLEM_CODES.decisionCommentRequired]: 'Decision Comment Required',
   [PROBLEM_CODES.clientIdReused]: 'Client Id Reused',
   [PROBLEM_CODES.deviceStateInvalid]: 'Device State Invalid',
+  [PROBLEM_CODES.recordStateInvalid]: 'Record State Invalid',
   [PROBLEM_CODES.deviceRevoked]: 'Device Revoked',
   [PROBLEM_CODES.blockerProxyRequired]: 'Blocker Proxy Required',
   [PROBLEM_CODES.blockerHolderUnresolved]: 'Blocker Holder Unresolved',
@@ -97,7 +99,9 @@ const TITLES: Readonly<Record<TitledCode, string>> = {
   [PROBLEM_CODES.revisionInUse]: 'Revision In Use',
   [PROBLEM_CODES.revisionFileRequired]: 'Revision File Required',
   [DOCUMENT_CONTROL_PROBLEM_CODES.resubmissionActionsOpen]: 'Approval Required',
+  [DOCUMENT_CONTROL_PROBLEM_CODES.drawingReferenceMismatch]: 'Drawing Number Mismatch',
   [PROBLEM_CODES.revisionFileNotReady]: 'Revision File Not Ready',
+  [PROBLEM_CODES.canonicalCopyRestartLimit]: 'Canonical Copy Restart Limit',
   [PROBLEM_CODES.revisionStateInvalid]: 'Revision State Invalid',
   [PROBLEM_CODES.staleVersion]: 'Stale Version',
   [PROBLEM_CODES.idempotencyInProgress]: 'Idempotency Request In Progress',

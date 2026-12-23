@@ -8,7 +8,10 @@ import { type MigratedPostgres, startMigratedPostgres } from './support/migrated
 import { findRlsViolations, REVIEWED_RLS_OPTIONS } from './support/rls-fitness.js';
 
 const ISSUER = 'https://idp.example.test/realms/pm';
-const FUNCTIONS = ['identity_for_subject(text, text)'] as const;
+const FUNCTIONS = [
+  'identity_for_subject(text, text)',
+  'identity_for_invitation(text, text, text, text)',
+] as const;
 
 let fixture: MigratedPostgres;
 let database: Database;
@@ -46,7 +49,7 @@ describe('the identity table is closed to the runtime role', () => {
     );
   });
 
-  it('is owned by the migrator, and pm_identity holds only SELECT', async () => {
+  it('is owned by the migrator, and pm_identity can only read it and add to it', async () => {
     const owner = await fixture.adminPool.query<{ owner: string }>(
       `select pg_get_userbyid(relowner) as owner from pg_class where relname = 'identity' and relkind = 'r'`,
     );
@@ -55,7 +58,14 @@ describe('the identity table is closed to the runtime role', () => {
       `select privilege_type from information_schema.role_table_grants
         where grantee = 'pm_identity' and table_name = 'identity' order by privilege_type`,
     );
+    // INSERT is granted on two columns only, so it shows in the column grants, not here.
     expect(grants.rows.map((r) => r.privilege_type)).toEqual(['SELECT']);
+    const inserts = await fixture.adminPool.query<{ column_name: string }>(
+      `select column_name from information_schema.column_privileges
+        where grantee = 'pm_identity' and table_name = 'identity' and privilege_type = 'INSERT'
+        order by column_name`,
+    );
+    expect(inserts.rows.map((r) => r.column_name)).toEqual(['issuer', 'subject']);
     const appGrants = await fixture.adminPool.query(
       `select 1 from information_schema.role_table_grants where grantee = 'pm_app' and table_name = 'identity'`,
     );

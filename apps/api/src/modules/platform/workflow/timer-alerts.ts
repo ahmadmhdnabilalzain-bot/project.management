@@ -1,3 +1,4 @@
+import type { DeemedWithheldReason } from './domain/state.js';
 import type { TypedCounter } from '../../../platform/telemetry/metrics/instruments.js';
 
 /** How the tick makes a failure visible: an SLA breach or a deemed acceptance is never lost silently. */
@@ -18,10 +19,14 @@ export interface TimerAlerts {
   /** Raised once: the scope cannot see the instance. It is tried hourly until it can or the step closes. */
   blocked(alert: TimerAlert): void;
   /**
-   * A deemed outcome was not granted: it was reached more than a day late, for any reason, or its
-   * step had been out of sight. A person has to decide.
+   * A deemed outcome was not granted: it was reached more than a day late, for any reason, its step
+   * had been out of sight, or it fell due before a restore. A person has to decide.
    */
-  deemedWithheld(alert: Pick<TimerAlert, 'timerId' | 'tenantId' | 'projectId'>): void;
+  deemedWithheld(
+    alert: Pick<TimerAlert, 'timerId' | 'tenantId' | 'projectId'> & {
+      readonly reason: DeemedWithheldReason;
+    },
+  ): void;
 }
 
 export interface AlertLogger {
