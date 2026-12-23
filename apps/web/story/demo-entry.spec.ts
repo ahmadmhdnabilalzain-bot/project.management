@@ -122,6 +122,9 @@ test('the link, a person, the other side, and a signature, with nothing typed to
     await expect(page.getByRole('button', { name: 'Switch project' })).toContainText(
       'Larkspur Heights Tower',
     );
+    // The page is filled: a picture of its placeholders would prove nothing.
+    await expect(page.getByText('Stage: Construction')).toBeVisible();
+    await expect(page.locator('main .animate-pulse')).toHaveCount(0);
     await picture(page, 'demo-developer');
   });
 
