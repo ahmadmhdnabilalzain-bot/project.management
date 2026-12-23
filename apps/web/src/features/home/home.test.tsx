@@ -1,6 +1,7 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import { projectQueryKeys } from '../../api/query-keys';
 import { forgetUnsent } from '../../api/unsent-work';
 import { refusal } from '../../test/fake-api';
 import { OTHER_PROJECT, TEST_ORGANISATION_ID, TEST_PROJECT, testUser } from '../../test/fake-api';
@@ -173,5 +174,70 @@ describe('Home after a project was open in this tab', () => {
 
     expect(await screen.findByRole('heading', { name: 'Choose a project' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/');
+  });
+});
+
+describe('Home after a project was lost', () => {
+  async function loseTheOpenProject() {
+    const app = await renderApp({ path: PROJECT, user: testUser() });
+    await screen.findByRole('heading', { level: 1, name: TEST_PROJECT.name });
+    app.api.state.projectFailure = refusal(404, 'NOT_FOUND', 'getSessionProject');
+    return app;
+  }
+  // Only the project itself is read again, as when the person returns to its page.
+  const readProjectAgain = (app: Awaited<ReturnType<typeof renderApp>>) =>
+    app.queryClient.invalidateQueries({
+      queryKey: projectQueryKeys.detail(testUser(), TEST_PROJECT.projectId),
+    });
+
+  it('reads_the_list_anew_and_does_not_lead_back_to_it', async () => {
+    const app = await loseTheOpenProject();
+    app.api.state.projects = [];
+    await readProjectAgain(app);
+    await screen.findByRole('heading', { name: 'Page not found' });
+
+    await userEvent.click(menu('en').getByRole('link', { name: 'Home' }));
+
+    await waitFor(() => {
+      expect(app.router.state.location.pathname).toBe('/my-work');
+    });
+  });
+
+  it('does_not_lead_on_while_the_list_is_being_read', async () => {
+    const app = await loseTheOpenProject();
+    app.api.state.listPending = true;
+    void readProjectAgain(app);
+    await screen.findByRole('heading', { name: 'Page not found' });
+
+    await userEvent.click(menu('en').getByRole('link', { name: 'Home' }));
+
+    expect(app.router.state.location.pathname).toBe('/');
+  });
+});
+
+describe('Home for the next person in the tab', () => {
+  const both = [TEST_PROJECT, SECOND];
+  const next = testUser({ identityId: '0190c7a1-0000-7000-8000-0000000000b2' });
+
+  async function leaveAProjectOpenAndSignInAs(user: ReturnType<typeof testUser>) {
+    await renderApp({ path: `/projects/${SECOND.projectId}`, projects: both, user: testUser() });
+    await screen.findByRole('heading', { level: 1, name: SECOND.name });
+    // The session ends without a sign-out: the tab and what it holds stay.
+    cleanup();
+    return renderApp({ path: '/', projects: both, user });
+  }
+
+  it('offers_the_choice_to_another_person', async () => {
+    await leaveAProjectOpenAndSignInAs(next);
+
+    expect(await screen.findByRole('heading', { name: 'Choose a project' })).toBeInTheDocument();
+  });
+
+  it('leads_the_same_person_back', async () => {
+    const { router } = await leaveAProjectOpenAndSignInAs(testUser());
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe(`/projects/${SECOND.projectId}`);
+    });
   });
 });
