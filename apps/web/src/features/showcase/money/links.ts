@@ -10,11 +10,16 @@ export async function moneyLinks(viewer: Viewer): Promise<readonly RecordLink[]>
   const data = await loadMoney(viewer);
   const variationTitle = (id: string) => {
     const found = data.variations.find((variation) => variation.id === id);
-    return same(found ? `${found.number} ${found.title}` : id);
+    return found
+      ? { en: `${found.number} ${found.title}`, ar: `${found.number} ${found.title_ar}` }
+      : same(id);
   };
   const { orders, invoices } = ownMoney(viewer, data);
   const underContract = contractViews(viewer, data).flatMap((contract) => {
-    const from = { ref: `money/contracts/${contract.id}`, title: same(contract.title) };
+    const from = {
+      ref: `money/contracts/${contract.id}`,
+      title: { en: contract.title, ar: contract.title_ar },
+    };
     const ids = new Set(
       [...data.claims, ...data.variations]
         .filter((record) => record.contract === contract.id)
