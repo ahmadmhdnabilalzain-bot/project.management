@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2026-12-23, 01:15 UTC. The leader is `session_01VEtrwmD8H1mTM4H1yxdRJH`. It audited the whole repository, and **batch A**, the ten fix sessions that followed (L-058), is complete and merged. The next round is running: see Active work. Everything you need is in the repository: this page, `docs/LEDGER.md` (L-001 to L-067), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §29), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9.
+**Last updated:** 2026-12-23, 01:43 UTC. The leader is `session_01VEtrwmD8H1mTM4H1yxdRJH`. It audited the whole repository, and **batch A**, the ten fix sessions that followed (L-058), is complete and merged. The next round is running: see Active work. Everything you need is in the repository: this page, `docs/LEDGER.md` (L-001 to L-067), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §29), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9.
 
 This page lets a fresh Claude account resume with no other context. It follows
 SBAR (Situation, Background, Assessment, Recommendation), the handoff format
@@ -230,10 +230,10 @@ No business question is open.
 | --- | --- |
 | Drawing register, API and screens | on main |
 | Submittals: send for review, then the review | approved, in #337 |
-| Submittal screens (M02-12b) | #325, being connected to the real API |
+| Submittal screens (M02-12b) | they work against the real API in a browser; a design round runs before they go to main |
 | Canonical copy, then the stamped file | the copy is on main and runs; placing the stamp on it at a decision is not started |
-| Signing a decision | the service is on main; the route is planned in #328 |
-| Stored review sheet, timers job | timers: in #337, two corrections running; review sheet: not started |
+| Signing a decision | the service is on main; the route is being built |
+| Stored review sheet, timers job | timers: in #337; review sheet: not started |
 
 1. **Clear the PR queue** in the table below, one migration at a time. The order and the steps are in "Order of the migration numbers".
 2. **Finish the owner decisions in code.** The designs are done (#186, #193). What is left: the demo seed (its row), and the record-only slice L61-RECORD in the build plan. Before the money modules (R2) are planned, ask the owner one question: may the client's own cost consultant see the contract total? Until then no consultant sees it.
@@ -285,7 +285,7 @@ The sessions below are cloud sessions. Most may push only to the branch they sta
 
 ### Order of the migration numbers
 
-Main ends at **0056**; #337 holds 0057 to 0061, and the record type of the timers will be 0062. #315 follows after its verdict, then slice B of attendance. A numbered migration is named after its slice (`0058_m02_4a`), because its tests look it up by that name.
+Main ends at **0056**; #337 holds 0057 to 0062. #315 follows after its verdict, then slice B of attendance. A numbered migration is named after its slice (`0058_m02_4a`), because its tests look it up by that name.
 
 How a number is taken, by the worker or by the leader:
 
@@ -313,14 +313,15 @@ Status words:
 
 | PR / branch | Slice | Status | What is left |
 | --- | --- | --- | --- |
-| #337 `claude/nifty-galileo-ulmd49` (leader) | Seven slices in one pull request: the timers job; planned progress (replaces #326, migration 0057); submittals, revisions and review (replaces #297, 0058); accepting an invitation by signing in (replaces #322, 0059); subcontract tender S-1 (replaces #317, 0060); the site checklists (replaces #334); words for copy failures and asking again (replaces #333, 0061) | six slices approved, the timers job in FIX | CI was all green at 0483f44b8. The timers fire once, for the right company and in order; the fix list is below. Then number the timers' migration 0062, push, merge on green, and close the replaced pull requests and #330 with a comment. Tell every worker not to number. Every installation runs the role script again before migrating: `pm_timer` gets a login and `pm_tender_party` is new. |
+| #337 `claude/nifty-galileo-ulmd49` (leader) | Seven slices in one pull request: the timers job (migration 0062); planned progress (replaces #326, 0057); submittals, revisions and review (replaces #297, 0058); accepting an invitation by signing in (replaces #322, 0059); subcontract tender S-1 (replaces #317, 0060); the site checklists (replaces #334); words for copy failures and asking again (replaces #333, 0061) | MERGE on green | All slices are approved and the findings on the timers job are closed. After the merge close the replaced pull requests and #330 with a comment. Tell every worker not to number. Every installation runs the role script again before migrating: `pm_timer` gets a login and `pm_tender_party` is new. |
 | Drawing sharing, next | none | to do | The automatic run for a company that joins later (§29), a notice to the recipient, and the screen. The screen needs `actions` to offer it and a read of which companies lack the revision. |
-| #325 `claude/pc-owner-decisions` | M02-12b, submittal screens | being connected to the real API by an agent of the leader | The agent works on #337 plus 2f8d6239: one contract for both sides, the real routes instead of the fake server, an end-to-end test, the design in English and Arabic. The leader looks at the pictures before the merge. A bucket that is already set up needs the CORS rule of `infra/storage/cors.template.json` applied again. |
-| Submittals, next | sessions `session_01VEtrwnVfxnSCbKbNrHJkXL` (built #297) or a fresh worker | to do | The canonical copy check at submit, as its own commit, with `restartCanonicalCopy`, which nothing calls yet: ten restarts per file, then upload again. Check the typed drawing number against the register at submit, because a wrong one is noticed only at publishing and then needs a new submittal. An expected refusal in a record hook is logged as an error: log it as information. Recall, withdraw and new revision. |
-| #328 `claude/p4-authority-rules` | Challenge, step-up, signature and decision in one transaction | plan approved, to be built | The plan in the pull request is complete and is the brief. Its session `session_01VEtrwoDYPRN3DGujx3hLGU` is out of context: build it with a fresh worker, after #297. |
+| #325 `claude/pc-owner-decisions` | M02-12b, submittal screens | connected, design round by an agent of the leader | Local commit 9ea1e16cc (branch `screens-325` on the leader's machine, not on GitHub). The story from draft to "sent back with a comment" passes in a real browser against the real API (`pnpm --filter @pm/api test:browser`, needs Docker and Chromium, no CI job yet). The leader looked at the pictures and sent them back: the drawing beside the decision, a register that says what waits and what is late, the consultant's answer first on a returned record, and details. After it: one review of the code, and the leader looks again. A bucket that is already set up needs the CORS rule of `infra/storage/cors.template.json` applied again. |
+| Submittals, next | sessions `session_01VEtrwnVfxnSCbKbNrHJkXL` (built #297) or a fresh worker | to do | The canonical copy check at submit, as its own commit, with `restartCanonicalCopy`, which nothing calls yet: ten restarts per file, then upload again. Check the typed drawing number against the register at submit, because a wrong one is noticed only at publishing and then needs a new submittal. An expected refusal in a record hook is logged as an error: log it as information. Recall, withdraw and new revision: without the last, a returned submittal is a dead end. A route that lists locations, for the picker. Real files behind the demo submittals. |
+| Hand-over of records (`docs/design/party-hand-over.md`) | none | to do, soon | A company that alone holds records cannot be removed (`GR015`). Every company whose workers swipe will be in that position once attendance is on main. Until then: suspend it. |
+| #328 `claude/p4-authority-rules` | M03-4a, route: challenge, step-up, signature and decision in one transaction | being built by an agent of the leader since 01:17 | Built on dcf948cb8 from the plan in the pull request. Then one independent security review. |
 | Invitations, next | `session_01VEtrwn466G23Fyoq83k1cS` or a fresh worker | to do | Step 2 (first administrator command), step 3 (demo logins), the rule for guest companies (§29), a sign-in test against a real Keycloak with a remembered session, a clear message when the invitation page is reloaded. |
 | Tenders, next | `session_01VEtrwoHfgXRMepaaJaHqi6` or a fresh worker | to do | S-2 to S-4, plan in the text of #271. |
-| #315 `claude/pd-one-tenant-guard` | M10-2a slice A, attendance events, draft migration | corrected, second REVIEW at the local commit 7ddb4ca10 | The commit is only on the leader's machine (branch `attendance-315`); the branch on GitHub still ends at 415265e4. If that machine is gone, correct 415265e4 again from the list below. Slice B (hand entries, co-signing, hand-over) is on a local commit of the session `session_01VEtrwjZjhiELqqYA4A8yPV`, b2b8d4f1, not pushed. |
+| #315 `claude/pd-one-tenant-guard` | M10-2a slice A, attendance events, draft migration | FIX at the local commit 7ddb4ca10, being corrected by an agent of the leader | The second review is answered in the list below. The commit is only on the leader's machine (branch `attendance-315`); the branch on GitHub ends at 415265e4. Slice B (hand entries, co-signing, hand-over) is on a local commit of the session `session_01VEtrwjZjhiELqqYA4A8yPV`, b2b8d4f1, not pushed. |
 | Planned progress, next | `session_01VEtrwkpZTzDgtmYqjELSG9` or a fresh worker | to do | Parts 2 to 5 of M04-3a, rulings in §28. A `CHECK` on the dates of `planned_curve_override`: `infinity` still answers 500. Baselines locked before 0057 hold no calendar, which the S-curve must allow for. |
 | #332 `claude/pa-db-roles` | M11-2a, documents of people and companies | plan, session `session_01VEtrwkzw4BDa1dwhKXpwui` | Answers in §29: HR and timekeeper become company roles first, as a small slice; the duplicate check comes later with its key; holder and employer are both stored. An independent security review on steps 2 and 4. |
 | Site checklists, next | `session_01VEtrwoQnZvfrc6eiJr8qDR` or a fresh worker | to do | Whatever sets up an installation calls the seeder, after the host organisation has its mark. A safety professional and a native Arabic reader confirm the content before a real site uses it. |
@@ -334,13 +335,13 @@ Status words:
 
 From 22:50 UTC the leader's messages to other sessions waited for an approval click while the owner slept, and each one held the leader up for half an hour. So the leader stopped sending, and its own agents do this work. A worker or a new leader finds the open lists here.
 
-**The timers job at 0483f44b8** (an agent of the leader works on it):
+**#315 at 7ddb4ca10, second review** (an agent of the leader works on it):
 
-1. Blocking: after a database restore, a deemed decision that fell due before the restore still fires. An operator sets `WORKFLOW_DEEMED_WITHHOLD_BEFORE`; such a timer goes to `deemed_withheld`.
-2. Blocking: a timer of a switched-off module counts as failed and is parked after eight tries. A `record_type` on the timer (migration) lets the due query leave it out; `MODULE_DISABLED` never counts as a try.
-3. "Not due" and the 24-hour lateness use the clock of the database, as the due query does.
-4. A gauge of the oldest due timer, read outside the job.
-5. Only the timer job gets the timer pool. The runbook says what `pm_timer` reads.
+1. Blocking: an event with no holder and no acting company gave the device's owner an originator grant even after its removal. Invited back, it read the event; a record-only owner could never be removed. Ruling: such an event is stored without any grant, it is counted in the log and a metric, and nobody reads it.
+2. An owner that is only invited does not act for its gate.
+3. The cost of a page told how many events were hidden. Start from the caller's own grants, and bound the page by day.
+4. The sentence for `RECORDS_TO_HAND_OVER` asked for a step that does not exist. It says: suspend the company.
+5. The database alone fills `enrolled_by_org_id`.
 
 **#315 at 415265e4** (all eight are corrected in 7ddb4ca10):
 

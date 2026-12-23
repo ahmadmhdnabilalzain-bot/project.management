@@ -315,6 +315,23 @@ This page and the detailed handover are the answer.
 - The leader told the owner that the handover of 00:50 was on GitHub. It was not: joining it had
   failed. It arrives with this update.
 
+**01:15 to 01:43, the leader** (the owner sleeps and has not written)
+
+- The two faults of the approval-deadline job are corrected. An operator sets one date after a
+  restore, and older deadlines accept nothing by themselves. The deadlines of a switched-off feature
+  wait. A later check found one more case, corrected as well.
+- Sending a drawing for review works in a real browser against the real system. The leader looked at
+  the pictures, as promised, and sent the screens back: clean, but too plain for the owner's
+  standard. The drawing must sit beside the decision, and the list must say what waits and what is
+  late.
+- A returned drawing cannot be sent again as a new revision yet. That comes after signing.
+- Attendance went back once more: a removed company that was invited again could read entries made
+  while it was gone. Decided: a swipe that belongs to no company on the project is kept, because
+  attendance is evidence for pay, and nobody can open it.
+- Told the owner that a company which alone holds records can be suspended but not removed until the
+  hand-over of records is built.
+- Signing a decision is being built.
+
 ## Arabic wording that needs a native reader
 
 - "Superseded": the drafts say ملغاة and "ملغى بإصدار أحدث"; the proposal is مُستبدلة.
