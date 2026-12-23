@@ -7,6 +7,7 @@ import {
   type CanonicalCopyRequest,
 } from '../../src/platform/documents/jobs/request-canonical-copy.js';
 import { Outbox } from '../../src/platform/events/outbox.js';
+import { restartCopy } from '../../src/processes/copy-restart.js';
 import { IDS, newId, startGrantsFixture, type GrantsFixture } from '../grants/grants-fixture.js';
 import { SAMPLE_RECORD_TYPE } from '../grants/sample-grt-table.js';
 import { sqlStateOf } from './sql-state.js';
@@ -274,6 +275,58 @@ const write = (request: CanonicalCopyRequest, as: string, status = 'queued') =>
       values (${newId()}, ${status}, ${IDS.tenantA}, ${request.projectId}, ${request.recordType},
         ${request.recordId}, ${request.attachmentId}, ${request.orgId}, ${request.sourceSha256})`),
   );
+
+describe('an operator restarting a copy by its file id', () => {
+  const run = (attachmentId: string, execute: boolean, flags = {}) =>
+    restartCopy(
+      {
+        outboxReader: fixture.postgres.adminPool,
+        database: fixture.database,
+        outbox,
+        installationTenantId: () => Promise.resolve(IDS.tenantA),
+      },
+      { attachmentId, execute, ...flags },
+    );
+  const stuck = async () => {
+    const request = await cleanPdf();
+    const { jobId } = await ask(request);
+    await fixture.postgres.adminPool.query(
+      `update grt_document_jobs set requested_at = now() - interval '6 minutes' where id = $1`,
+      [jobId],
+    );
+    return { ...request, jobId };
+  };
+
+  it('changes nothing without execute, then asks again and audits it', async () => {
+    const { attachmentId, jobId } = await stuck();
+
+    await expect(run(attachmentId, false)).resolves.toMatchObject({
+      executed: false,
+      restarted: false,
+      status: 'queued',
+    });
+    expect(await eventsFor(jobId)).toHaveLength(1);
+    await expect(run(attachmentId, true)).resolves.toMatchObject({ restarted: true });
+
+    expect(await eventsFor(jobId)).toHaveLength(2);
+    const audit = await fixture.postgres.adminPool.query(
+      `select 1 from audit_event where action = 'events.operator.canonical_copy_restart'`,
+    );
+    expect(audit.rowCount).toBe(1);
+  });
+
+  it('asks for the project and company once the outbox has purged the request', async () => {
+    const { attachmentId, jobId, projectId, orgId } = await stuck();
+    await fixture.postgres.adminPool.query('delete from outbox_event where aggregate_id = $1', [
+      jobId,
+    ]);
+
+    await expect(run(attachmentId, true)).rejects.toThrow(/--project and --company/);
+    await expect(run(attachmentId, true, { projectId, companyId: orgId })).resolves.toMatchObject({
+      restarted: true,
+    });
+  });
+});
 
 describe('the guard of a new job', () => {
   it('accepts the row as the request writes it', async () => {

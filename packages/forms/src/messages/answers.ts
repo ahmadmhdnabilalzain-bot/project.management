@@ -31,7 +31,7 @@ export const ANSWER_MESSAGES: Readonly<Record<AnswerCode, BilingualText>> = {
   },
   FIELD_REQUIRED: { en: 'This field is required.', ar: 'هذا الحقل مطلوب.' },
   FIELD_NOTE_REQUIRED: { en: 'Add a note.', ar: 'أضف ملاحظة.' },
-  FIELD_HIDDEN: { en: 'A hidden field has a value.', ar: 'يوجد قيمة في حقل مخفي.' },
+  FIELD_HIDDEN: { en: 'A hidden field has a value.', ar: 'توجد قيمة في حقل مخفي.' },
   FIELD_EXPRESSION: { en: 'This value could not be calculated.', ar: 'تعذّر حساب هذه القيمة.' },
   BIDI_CONTROL: {
     en: 'The text contains a hidden direction control character.',

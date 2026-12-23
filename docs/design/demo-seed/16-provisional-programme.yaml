@@ -240,7 +240,7 @@ provisional_programme:
     - id: 'bla-019'
       wbs_code: 'ELV.10'
       work_package: 'wp-security-elv'
-      name: 'CCTV first fix, L7 to L9'
+      name: 'CCTV camera installation (second fix), L7 to L9'
       weight_pct: 60
       planned_start_day: -4
       planned_finish_day: 30

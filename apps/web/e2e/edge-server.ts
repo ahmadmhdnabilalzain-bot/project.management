@@ -10,6 +10,7 @@ import { promisify } from 'node:util';
 // policy of infra/edge/Caddyfile, and object storage, which serves a file over signed links.
 
 const CADDYFILE = join(process.cwd(), '../../infra/edge/Caddyfile');
+const CORS_TEMPLATE = join(process.cwd(), '../../infra/storage/cors.template.json');
 
 const TYPES: Readonly<Record<string, string>> = {
   '.html': 'text/html; charset=utf-8',
@@ -94,24 +95,49 @@ export interface Storage extends Server {
   token: string;
   /** The tokens of the reads that were served, in order. */
   readonly served: string[];
+  /** The size of each file the browser uploaded. */
+  readonly uploaded: number[];
 }
 
-/** Serves one file with ranges and the CORS rule of infra/storage/cors.template.json. */
+interface CorsRule {
+  readonly AllowedMethods: readonly string[];
+  readonly AllowedHeaders: readonly string[];
+  readonly ExposeHeaders: readonly string[];
+}
+
+/**
+ * Serves one file with ranges, and takes uploads, under the CORS rule an installation gives its
+ * bucket (infra/storage/cors.template.json), so that a browser refuses here what it would there.
+ */
 export async function startStorage(file: () => Buffer): Promise<Storage> {
-  const storage = { token: '1', served: [] as string[] };
+  const storage = { token: '1', served: [] as string[], uploaded: [] as number[] };
+  const template = JSON.parse(await readFile(CORS_TEMPLATE, 'utf8')) as { CORSRules: CorsRule[] };
+  const [rule] = template.CORSRules;
+  if (!rule) throw new Error(`No CORS rule in ${CORS_TEMPLATE}`);
   const server = await listen((request, response) => {
     const headers = {
       'access-control-allow-origin': request.headers.origin ?? '',
-      'access-control-expose-headers': 'Content-Range, Accept-Ranges, Content-Length, ETag',
+      'access-control-expose-headers': rule.ExposeHeaders.join(', '),
     };
     if (request.method === 'OPTIONS') {
       response
         .writeHead(204, {
           ...headers,
-          'access-control-allow-methods': 'GET',
-          'access-control-allow-headers': 'Range',
+          'access-control-allow-methods': rule.AllowedMethods.join(', '),
+          'access-control-allow-headers': rule.AllowedHeaders.join(', '),
         })
         .end();
+      return;
+    }
+    if (request.method === 'PUT') {
+      let size = 0;
+      request.on('data', (chunk: Buffer) => {
+        size += chunk.length;
+      });
+      request.on('end', () => {
+        storage.uploaded.push(size);
+        response.writeHead(200, headers).end();
+      });
       return;
     }
     const token = new URL(request.url ?? '/', 'http://storage').searchParams.get('t') ?? '';

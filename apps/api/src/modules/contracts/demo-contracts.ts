@@ -164,8 +164,8 @@ export const DEMO_CONTRACTS: readonly DemoContract[] = [
     kind: 'supply',
     title: 'Electrical supplies order',
     amountAed: 1_400_000,
-    parent: 'con-main',
-    employer: 'gc-ironbark',
+    parent: 'con-mep',
+    employer: 'mep-palmcool',
     contractor: 'sup-tidewater-electrical',
   },
 ];

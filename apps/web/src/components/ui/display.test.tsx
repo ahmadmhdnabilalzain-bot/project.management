@@ -156,7 +156,7 @@ describe('ErrorState', () => {
       language: 'ar',
     });
     expect(screen.getByRole('heading', { name: 'حدث خطأ ما' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'حاول مرة أخرى' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'حاولوا مرة أخرى' })).toBeInTheDocument();
   });
 });
 

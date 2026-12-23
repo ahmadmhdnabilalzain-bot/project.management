@@ -18,7 +18,6 @@ export const DEVICE_ERROR_REASONS = {
   stateInvalid: 'DEVICE_STATE_INVALID',
   preconditionRequired: 'PRECONDITION_REQUIRED',
   ifMatchInvalid: 'IF_MATCH_INVALID',
-  cursorInvalid: 'CURSOR_INVALID',
   batchInvalid: 'BATCH_INVALID',
   staleVersion: 'STALE_VERSION',
   sealingUnavailable: 'SEALING_UNAVAILABLE',
@@ -51,7 +50,6 @@ const PROBLEMS: Readonly<
     status: 428,
   },
   [DEVICE_ERROR_REASONS.ifMatchInvalid]: { code: PROBLEM_CODES.validationFailed, status: 400 },
-  [DEVICE_ERROR_REASONS.cursorInvalid]: { code: PROBLEM_CODES.validationFailed, status: 400 },
   [DEVICE_ERROR_REASONS.batchInvalid]: { code: PROBLEM_CODES.validationFailed, status: 400 },
   [DEVICE_ERROR_REASONS.staleVersion]: { code: PROBLEM_CODES.staleVersion, status: 409 },
   [DEVICE_ERROR_REASONS.sealingUnavailable]: {

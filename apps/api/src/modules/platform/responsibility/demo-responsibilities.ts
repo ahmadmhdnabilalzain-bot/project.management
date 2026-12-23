@@ -16,7 +16,7 @@ export const DEMO_RESPONSIBILITIES: readonly (readonly [
   ['blocker_holder', 'wp-facade', 'dom-glasswing-facade', 'active'],
   ['blocker_holder', 'wp-blockwork', 'gc-ironbark', 'active'],
   ['escalation_contact', 'wp-ceilings', 'gc-ironbark', 'active'],
-  ['escalation_contact', 'wp-security-elv', 'gc-ironbark', 'active'],
+  ['escalation_contact', 'wp-security-elv', 'mep-palmcool', 'active'],
   ['default_reviewer', 'wp-ceilings', 'sup-keystone', 'active'],
   ['blocker_holder', 'wp-ceilings', 'dom-meadowlark-ceilings', 'retired'],
 ];

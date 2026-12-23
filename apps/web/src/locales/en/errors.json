@@ -12,6 +12,9 @@
     "503": "The service is not available right now. Try again shortly."
   },
   "code": {
+    "FILES_UNCLASSIFIED": "Some files are not classified yet. Classify them and try again.",
+    "CLASSIFICATION_LOCKED": "The classification can no longer be changed at this stage.",
+    "REVIEW_STAMP_REQUIRED": "This decision needs your company stamp, and there is none.",
     "BAD_REQUEST": "The request could not be read.",
     "VALIDATION_FAILED": "Some values are not accepted. Check them and try again.",
     "IDEMPOTENCY_KEY_REQUIRED": "This request could not be sent safely. Reload the page and try again.",
@@ -39,6 +42,8 @@
     "BLOCKER_PROXY_REQUIRED": "This company has no login and nobody is on record to act for it. Add the main contractor first.",
     "BLOCKER_HOLDER_UNRESOLVED": "No company is on record for this work. Choose who holds the blocker.",
     "BLOCKER_HOLDER_AMBIGUOUS": "More than one company is on record for this work. Choose who holds the blocker.",
+    "BLOCKER_NOT_OPEN": "This blocker is no longer open. Refresh and check it again.",
+    "BLOCKER_SOURCE_ALREADY_ASSIGNED": "That company already has an open blocker for the same record.",
     "RESPONSIBILITY_SCOPE_TAKEN": "A company is already on record for this work and place. Change that entry instead.",
     "RESPONSIBILITY_ROW_RETIRED": "This entry has been retired and can no longer be changed.",
     "UNAUTHORIZED": "You need to sign in.",
@@ -56,7 +61,7 @@
     "CANONICAL_COPY_RESTART_LIMIT": "This file could not be prepared after several attempts. Upload it again.",
     "REVISION_STATE_INVALID": "This revision is not in the state that step needs. Reload and try again.",
     "RESUBMISSION_ACTIONS_OPEN": "An approved submittal with no open actions is needed before this can be published.",
-    "DRAWING_REFERENCE_MISMATCH": "The approved submittal names a different drawing number. Send this sheet in a shop drawing submittal that names its number.",
+    "DRAWING_REFERENCE_MISMATCH": "The drawing numbers do not match: the submittal and the sheet it is for must name the same number.",
     "GRANT_ROLE_CONFLICT": "This company already has another role on the record.",
     "LAST_ORIGINATOR": "A record must keep at least one originator.",
     "MONEY_IN_TEXT": "Remove amounts of money from the text.",
@@ -78,6 +83,9 @@
     "SIGNATURE_CHALLENGE_USED": "This signing request was already used.",
     "SIGNATURE_KEY_UNAVAILABLE": "Signing is not available right now. Nothing was recorded.",
     "DECISION_COMMENT_REQUIRED": "This decision needs a reason. Write a comment and send it again.",
+    "DECISION_WOULD_STRAND_STEP": "Someone else has to take this step. Your decision would leave another step with nobody.",
+    "NO_ELIGIBLE_ASSIGNEE": "Nobody who holds the role can take this step.",
+    "ASSIGNEES_UNCHANGED": "The role still resolves to the same people.",
     "RECALL_NOT_ALLOWED": "This can no longer be recalled.",
     "TEMPLATE_INVALID": "The workflow template is not valid.",
     "NO_APPLICABLE_STEP": "No step of the workflow applies here.",
@@ -142,7 +150,9 @@
     "CONTRACT_DATE_OUT_OF_RANGE": "A completion date must be between 2000 and 2100.",
     "CONTRACT_TERMINATED": "This contract is over.",
     "CONTRACT_VALUE_NOT_SHOWN": "The value of this contract is not shown to you or your company.",
-    "APPOINTMENT_HAS_FOREIGN_CONTRACT_ROLES": "This company still has a role on another employer's contract. Suspend it instead to close its access at once."
+    "APPOINTMENT_HAS_FOREIGN_CONTRACT_ROLES": "This company still has a role on another employer's contract. Suspend it instead to close its access at once.",
+    "SUBMITTAL_COPY_NOT_READY": "A file is still being prepared for review. Try again in a few minutes.",
+    "SUBMITTAL_COPY_REFUSED": "A file cannot be prepared for review. Replace it with another copy."
   },
   "copy": {
     "SOURCE_UNREADABLE": "The file is not a PDF that can be read. Export it again and upload it.",

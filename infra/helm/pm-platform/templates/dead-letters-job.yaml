@@ -1,0 +1,92 @@
+{{- /*
+The command for failed events (ADR-0013 D5): dead letters, quarantined rows, canonical copies left
+queued. A one-off Job, never part of a release: it renders only when an operator gives it
+arguments, and is created with
+  helm template <release> <chart> -f <values> --set-json 'deadLetters.args=["list"]' \
+    --show-only templates/dead-letters-job.yaml | kubectl create -f -
+The command reads by default and changes something only with `--execute`. It holds the relay's and
+the application's login, and no signing key.
+*/}}
+{{- if .Values.deadLetters.args }}
+{{- $cfg := .Values.deadLetters }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  generateName: {{ include "pm.fullname" . }}-dead-letters-
+  labels:
+    {{- include "pm.labels" . | nindent 4 }}
+    app.kubernetes.io/component: dead-letters
+spec:
+  # A failed run is read by a person, who runs it again.
+  backoffLimit: 0
+  activeDeadlineSeconds: {{ $cfg.activeDeadlineSeconds }}
+  # The pod's log is the record of what was done: it stays for a week.
+  ttlSecondsAfterFinished: 604800
+  template:
+    metadata:
+      labels:
+        {{- include "pm.labels" . | nindent 8 }}
+        app.kubernetes.io/component: dead-letters
+    spec:
+      restartPolicy: Never
+      serviceAccountName: {{ include "pm.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      {{- with .Values.image.pullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- include "pm.podSecurityContext" . | nindent 8 }}
+      containers:
+        - name: dead-letters
+          image: {{ include "pm.image" (dict "root" . "image" .Values.image.api) | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command:
+            - node
+            - dist/processes/dead-letters.js
+          args:
+            {{- toYaml $cfg.args | nindent 12 }}
+          securityContext:
+            {{- include "pm.containerSecurityContext" . | nindent 12 }}
+          env:
+            - name: NODE_ENV
+              value: production
+            - name: DEPLOYMENT_PROFILE
+              value: production
+            # APP_VERSION and APP_COMMIT are baked into the image: do not set them here.
+            - name: CLIENT_NAME
+              value: {{ .Values.config.clientName | quote }}
+            # Always info: what this command prints is the operator's answer and the record of the run.
+            - name: LOG_LEVEL
+              value: "info"
+            - name: TELEMETRY_MODE
+              value: "off"
+            - name: DATABASE_POOL_MAX
+              value: "2"
+            {{- include "pm.databaseTransportEnv" . | nindent 12 }}
+            {{- include "pm.valkeyTransportEnv" . | nindent 12 }}
+            - name: VALKEY_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.valkey.urlSecretRef.name }}
+                  key: {{ .Values.valkey.urlSecretRef.key }}
+            - name: EVENTS_RELAY_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.database.relay.secretRef.name }}
+                  key: {{ .Values.database.relay.secretRef.key }}
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.database.app.secretRef.name }}
+                  key: {{ .Values.database.app.secretRef.key }}
+          resources:
+            {{- toYaml $cfg.resources | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+{{- end }}

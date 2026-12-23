@@ -21,5 +21,7 @@ export const workflowStepOpenedV1 = defineEventContract({
     step_key: workflowStepKeyField,
     cycle: workflowCycleField,
     due_at: z.iso.datetime().nullable().meta({ sensitivity: 'S0' }),
+    /** Set for a reassigned step: only these are told, the others were told already. */
+    new_user_ids: z.array(z.uuid()).min(1).optional().meta({ sensitivity: 'S1' }),
   }),
 });

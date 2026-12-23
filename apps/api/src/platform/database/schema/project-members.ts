@@ -1,4 +1,4 @@
-import { COMPANY_ROLE_IDS } from '@pm/policy';
+import { COMPANY_ONLY_ROLE_IDS } from '@pm/policy';
 import { sql } from 'drizzle-orm';
 import {
   check,
@@ -110,10 +110,10 @@ export const projectMemberRoles = pgTable(
       foreignColumns: [users.tenantId, users.id],
     }),
     check('project_member_roles_role_key_format', sql`${table.roleKey} ~ '^[a-z][a-z0-9_]*$'`),
-    // A company role is held in `organisation_member_roles` alone (RULINGS 15).
+    // Held in `organisation_member_roles` alone (RULINGS 15). The staff roles may be in both.
     check(
       'project_member_roles_not_company_role',
-      sql`not (${inList(table.roleKey, COMPANY_ROLE_IDS)})`,
+      sql`not (${inList(table.roleKey, COMPANY_ONLY_ROLE_IDS)})`,
     ),
     check(
       'project_member_roles_abac_is_object',

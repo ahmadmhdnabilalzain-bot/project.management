@@ -22,13 +22,16 @@ interface SheetViewerProps {
   readonly renewUrl: () => Promise<string>;
   /** What to say when the file is refused. */
   readonly refusal: string;
+  /** Whether the reader may save this file; left out, the right to download drawings decides. */
+  readonly canSave?: boolean;
 }
 
 /** One sheet, read only: fit, zoom and pages. Scrolls in both directions when zoomed. */
-export function SheetViewer({ url, label, renewUrl, refusal }: SheetViewerProps) {
+export function SheetViewer({ url, label, renewUrl, refusal, canSave }: SheetViewerProps) {
   const { t } = useTranslation('document-control');
   // A reader who may not download is not told to.
-  const canDownload = useCan()(DOWNLOAD_PERMISSION);
+  const mayDownloadDrawings = useCan()(DOWNLOAD_PERMISSION);
+  const canDownload = canSave ?? mayDownloadDrawings;
   const { sheet, failure, problem, report, reopen } = useSheet(url, renewUrl);
   const [asked, setPage] = useState(1);
   const [zoom, setZoom] = useState(0);

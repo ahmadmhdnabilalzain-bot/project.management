@@ -20,7 +20,7 @@ Keywords: **MUST** = blocks merge. **SHOULD** = follow unless the PR explains wh
 - **MUST** respect dependency direction: UI/transport → application/service → domain → infrastructure adapters (DB, HTTP clients, queues). Inner layers never import outer ones. Rationale: domain logic stays testable without a framework.
 - **MUST** keep the domain layer free of framework, ORM, and I/O imports. Adapters implement interfaces the domain/application layer defines.
 - **MUST** expose each module through a single entry point (e.g. `index.ts`, `__init__.py`). Other modules import only from it, never from internals.
-- **MUST NOT** introduce circular dependencies. Enforce in CI (e.g. `dependency-cruiser`, `madge`, `import-linter`).
+- **MUST NOT** introduce circular dependencies. Enforce in CI (e.g. `dependency-cruiser`, `madge`, `import-linter`). Not enforced yet: a follow-up.
 - **MUST NOT** create catch-all modules (`utils`, `helpers`, `common`, `misc`). Name the concept or put the code with its only caller.
 - **SHOULD** keep functions to one job and about 40 lines or fewer; split files over about 300 lines. Over-limit code needs a reason in the PR.
 - **SHOULD** keep nesting to 3 levels or fewer; use early returns and guard clauses.
@@ -60,7 +60,7 @@ The owner's standing requirement: any failure can be diagnosed from logs, IDs, a
 - **MUST NOT** bind personal data (S3 or S4 fields) to child loggers: pino applies its bindings formatter to the root logger only, so redaction there is partial.
 - **MUST** generate or accept a correlation ID at the edge, propagate it through every layer and outbound call, and return it to the client (e.g. `X-Request-Id`, and in Problem Details `requestId`).
 - **MUST** use a stable error-code catalog (e.g. `PROJECT_NOT_FOUND`) documented in one place; the same condition always yields the same code.
-- **MUST** expose liveness and readiness endpoints for every deployed service (`/healthz`, `/readyz`); readiness checks real dependencies.
+- **MUST** expose liveness and readiness endpoints for every deployed service (the API: `/api/health`, `/api/ready`; the event relay and the worker: `/healthz`, `/readyz`; the web server: `/healthz`); readiness checks real dependencies.
 - **MUST** instrument RED metrics (rate, errors, duration) per endpoint/job once services exist, and distributed tracing via OpenTelemetry across service/DB/outbound calls.
 - **SHOULD** make failures reproducible: error logs carry enough identifiers to build a failing test, and `README`s document how to run locally with verbose logging.
 - **MUST** start every bug fix with a failing test that reproduces it; the fix PR shows the test failing before and passing after.
@@ -74,7 +74,7 @@ The owner's standing requirement: any failure can be diagnosed from logs, IDs, a
   - **E2E:** only critical user journeys (e.g. sign up, create project, invite member), run in CI against a production-like build.
 - **MUST** use TDD for business logic: failing test first, then the minimum code, then refactor.
 - **MUST** keep tests deterministic: no `sleep`/real timers, injected fixed clocks, seeded randomness, isolated data per test, no order dependence.
-- **MUST** hold coverage at or above 80% line coverage on domain and application layers, measured per layer in CI. Do not chase a global vanity number; coverage without assertions does not count.
+- **MUST** hold coverage at or above 80% line coverage on domain and application layers, measured per layer in CI. Not enforced yet in `apps/api` and `apps/web`: a follow-up. Do not chase a global vanity number; coverage without assertions does not count.
 - **MUST NOT** weaken, skip, `.only`, comment out, or delete a test to get green. A failing test means the code or the test is wrong: fix the right one, and say which in the PR.
 - **MUST** name tests by behavior (`rejects_invite_when_project_is_archived`), one behavior per test, arranged Arrange/Act/Assert.
 - **MUST** quarantine a flaky test within one day with a ticket; flaky tests are bugs.
@@ -82,7 +82,7 @@ The owner's standing requirement: any failure can be diagnosed from logs, IDs, a
 
 ## 7. Security
 
-Public repo: assume attackers read the code. Baseline is **OWASP ASVS 5.0.0** at **Level 2** for the whole app. The Level 3 requirements apply to authentication, access control and tenant isolation, session management, audit logging, and approval and signature integrity. Approval and signature integrity includes financial approvals and payment release (IPC certification, WPS payroll, escrow drawdown). This matches spec 01 §7. The chapter mapping is in `docs/security/threat-model.md` §4.2 (decision D-01).
+Public repo: assume attackers read the code. Baseline is **OWASP ASVS 5.0.0** at **Level 2** for the whole app. The Level 3 requirements apply to authentication, access control and tenant isolation, session management, audit logging, and approval and signature integrity. Approval and signature integrity includes financial approvals and payment release (IPC certification, WPS payroll). This matches spec 01 §7. The chapter mapping is in `docs/security/threat-model.md` §4.2 (decision D-01).
 
 - **MUST** check authentication and authorization server-side on every request. Deny by default; routes opt in to access, never opt out.
 - **MUST** perform object-level authorization on every resource access (prevent IDOR): verify the caller may access *this* record/tenant, not merely that they are logged in.

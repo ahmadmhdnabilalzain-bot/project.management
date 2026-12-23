@@ -2,7 +2,7 @@ import { forbidden, notFound } from '../../../platform/authz/authz-errors.js';
 import type { readProjectStage } from '../../../platform/authz/project-stage-reader.js';
 import { assertStageAllows } from '../../../platform/authz/stage-check.js';
 import type { ModuleSwitches } from '@pm/contracts';
-import { decide, type Permission, type Principal } from '@pm/policy';
+import { decide, type Permission, type Principal, type ResourceContext } from '@pm/policy';
 import type { PinoLogger } from 'nestjs-pino';
 import { ModuleDisabledError } from '../../../platform/modules/module-disabled.error.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
@@ -13,7 +13,7 @@ import { WorkflowRuleError } from './domain/errors.js';
 import type { StepState, WorkflowState } from './domain/state.js';
 import type { InstanceRef, InstanceRepository } from './persistence/instance-repository.js';
 import type { TemplateRepository } from './persistence/template-repository.js';
-import type { ActorContext, ModuleRegistry } from './ports.js';
+import type { ActorContext, ModuleRegistry, RecordRef } from './ports.js';
 import type { WorkflowEngineService } from './workflow-engine.service.js';
 
 export interface StepDecisionRequest {
@@ -27,6 +27,17 @@ export interface StepDecisionRequest {
   /** `If-Match`: the step `row_version` the caller last saw. */
   readonly expectedStepRowVersion: number;
   readonly signatureEventId?: string | undefined;
+}
+
+/** A step this caller may decide with this outcome, and what the policy read to say so. */
+export interface DecidableStep {
+  readonly instanceId: string;
+  readonly record: RecordRef;
+  readonly step: StepState;
+  readonly definition: StepDefinition;
+  /** The permission the outcome needs. */
+  readonly permission: Permission;
+  readonly resource: ResourceContext;
 }
 
 export interface StepDecisionDependencies {
@@ -52,9 +63,11 @@ export class StepDecisionService {
   /**
    * Whether this caller may see the step and record this outcome on it. Also asked before a stored
    * answer is replayed, so a key outlives no role; a replayed step may belong to an earlier cycle.
-   * Returns the instance that holds the step.
    */
-  async assertMayDecide(tx: TenantTransaction, request: StepDecisionRequest): Promise<string> {
+  async assertMayDecide(
+    tx: TenantTransaction,
+    request: StepDecisionRequest,
+  ): Promise<DecidableStep> {
     const { engine, instances } = this.dependencies;
     const instanceId = await instances.findInstanceIdByStep(tx, request.projectId, request.stepId);
     const ref = instanceId === null ? null : await instances.findById(tx, instanceId);
@@ -63,12 +76,29 @@ export class StepDecisionService {
       throw notFound();
     }
     const { state } = await engine.get(tx, ref.id);
-    await this.authorise(tx, request, ref, state);
-    return ref.id;
+    return this.authorise(tx, request, ref, state);
+  }
+
+  /**
+   * As `assertMayDecide`, and the caller may sign this decision too: `signature:create` on the same
+   * step. The decision permission is the write action on the record that rule asks for.
+   */
+  async assertMaySign(tx: TenantTransaction, request: StepDecisionRequest): Promise<DecidableStep> {
+    const decidable = await this.assertMayDecide(tx, request);
+    const signing = decide({
+      principal: request.principal,
+      permission: 'signature:create',
+      resource: decidable.resource,
+    });
+    this.logDecision(request, 'signature:create', decidable.step.id, signing);
+    if (signing.effect !== 'allow') {
+      throw signing.visibility === 'hidden' ? notFound() : forbidden();
+    }
+    return decidable;
   }
 
   async decide(tx: TenantTransaction, request: StepDecisionRequest): Promise<StepState> {
-    const instanceId = await this.assertMayDecide(tx, request);
+    const { instanceId } = await this.assertMayDecide(tx, request);
     try {
       const decided = await this.dependencies.engine.decide(tx, {
         actor: request.actor,
@@ -93,7 +123,7 @@ export class StepDecisionService {
     request: StepDecisionRequest,
     ref: InstanceRef,
     state: WorkflowState,
-  ): Promise<void> {
+  ): Promise<DecidableStep> {
     // Before the module is looked up: a switched-off module is not loaded and cannot be asked.
     if (!this.dependencies.switches.isRecordTypeEnabled(state.recordType)) {
       this.logRefusal(request, 'MODULE_DISABLED');
@@ -118,40 +148,27 @@ export class StepDecisionService {
     // The engine refuses an outcome the step does not allow; the step's own permission guards that answer.
     const permission = (stepOutcomePermissions(definition).get(request.outcome) ??
       definition.permission) as Permission;
-    const decision = decide({
-      principal: request.principal,
-      permission,
-      resource: {
-        ...(await module.policyResource(tx, record)),
-        tenantId: state.tenantId,
-        projectId: state.projectId,
-        id: step.id,
-        makerUserIds: state.submitterIds,
-        workflow: {
-          openStep: {
-            // A person is assigned for one company, and may hold seats in others.
-            assigneeUserIds: step.candidates
-              .filter((candidate) => candidate.organisationId === request.actor.organisationId)
-              .map((candidate) => candidate.userId),
-            assigneeRoleIds: [],
-          },
+    const resource: ResourceContext = {
+      ...(await module.policyResource(tx, record)),
+      tenantId: state.tenantId,
+      projectId: state.projectId,
+      id: step.id,
+      makerUserIds: state.submitterIds,
+      workflow: {
+        openStep: {
+          // A person is assigned for one company, and may hold seats in others.
+          assigneeUserIds: step.candidates
+            .filter((candidate) => candidate.organisationId === request.actor.organisationId)
+            .map((candidate) => candidate.userId),
+          assigneeRoleIds: [],
         },
       },
-    });
-    const fields = {
-      principalId: request.principal.userId,
-      permission,
-      resourceType: permission.split(':')[0],
-      resourceId: step.id,
-      effect: decision.effect,
-      visibility: decision.visibility,
-      reason: decision.reason,
     };
+    const decision = decide({ principal: request.principal, permission, resource });
+    this.logDecision(request, permission, step.id, decision);
     const { logger } = this.dependencies;
-    const hidden = decision.effect !== 'allow' && decision.visibility === 'hidden';
-    logger[decision.effect === 'allow' ? 'debug' : 'info'](fields, 'Authorization decision');
     if (decision.effect !== 'allow') {
-      throw hidden ? notFound() : forbidden();
+      throw decision.visibility === 'hidden' ? notFound() : forbidden();
     }
     // Only now: a caller who may not decide learns nothing about the stage.
     await assertStageAllows({
@@ -162,6 +179,34 @@ export class StepDecisionService {
         this.dependencies.stageOf(tx, { tenantId: state.tenantId, projectId }),
       logger,
     });
+    return {
+      instanceId: ref.id,
+      record,
+      step,
+      definition,
+      permission,
+      resource,
+    };
+  }
+
+  private logDecision(
+    request: StepDecisionRequest,
+    permission: Permission,
+    stepId: string,
+    decision: ReturnType<typeof decide>,
+  ): void {
+    this.dependencies.logger[decision.effect === 'allow' ? 'debug' : 'info'](
+      {
+        principalId: request.principal.userId,
+        permission,
+        resourceType: permission.split(':')[0],
+        resourceId: stepId,
+        effect: decision.effect,
+        visibility: decision.visibility,
+        reason: decision.reason,
+      },
+      'Authorization decision',
+    );
   }
 
   /** A refusal that no policy decision produced, in the same shape as one that did. */

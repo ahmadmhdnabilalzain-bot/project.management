@@ -20,6 +20,8 @@ import { TenderingModule } from './tendering/tendering.module.js';
 import { QualityModule } from './quality/quality.module.js';
 import { WorkflowModule } from './platform/workflow/workflow.module.js';
 import { RosterModule } from './roster/roster.module.js';
+import { SignaturesModule } from './signatures/signatures.module.js';
+import { SigningModule } from './signatures/signing.module.js';
 import { SiteModule } from './site/site.module.js';
 import { StaffDocumentsModule } from './staff-documents/staff-documents.module.js';
 import { TenancyModule } from './tenancy/tenancy.module.js';
@@ -62,6 +64,8 @@ export const REGISTRY: readonly RegisteredModule[] = [
   { id: 'quality', module: QualityModule },
   { id: 'responsibility', module: ResponsibilityModule },
   { id: 'roster', module: RosterModule },
+  { id: 'signatures', module: SignaturesModule },
+  { id: 'signatures', module: SigningModule },
   { id: 'site', module: SiteModule },
   { id: 'staff-documents', module: StaffDocumentsModule },
   { id: 'tenancy', module: TenancyModule },

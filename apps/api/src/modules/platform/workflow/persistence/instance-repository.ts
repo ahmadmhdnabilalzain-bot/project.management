@@ -46,6 +46,17 @@ export interface LoadedInstance {
   readonly state: WorkflowState;
 }
 
+/** One reassignment of a step, as the step keeps it. */
+export interface ReassignmentEntry {
+  readonly at: string;
+  readonly by: string;
+  readonly organisationId: string;
+  /** Free text: never in a log, an event or an audit payload. */
+  readonly reason: string;
+  readonly from: readonly string[];
+  readonly to: readonly string[];
+}
+
 /** The instance row is locked by another transaction and the caller asked not to wait (the timer tick). */
 export class InstanceBusyError extends Error {
   constructor(options?: { readonly cause?: unknown }) {
@@ -184,6 +195,22 @@ export class InstanceRepository {
     return row === undefined
       ? null
       : { step: toStep(row), templateVersion: Number(row['template_version']) };
+  }
+
+  /** Adds to the step's own history. The row is already locked through its instance. */
+  async appendReassignment(
+    tx: TenantTransaction,
+    key: ClassKey,
+    stepId: string,
+    entry: ReassignmentEntry,
+  ): Promise<void> {
+    const family = TABLE_FAMILIES[key.recordClass];
+    const result = await tx.execute(sql`
+      update ${sql.identifier(family.step)}
+         set reassignments = reassignments || ${jsonb([entry])}
+       where id = ${stepId}
+    `);
+    assertChanged((result.rowCount ?? 0) === 1, 'step');
   }
 
   /** A consistent read without locks, for queries that do not change the instance. */

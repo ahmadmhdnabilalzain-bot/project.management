@@ -5,7 +5,7 @@ import { issue, type LintIssue, type LintRule } from './types.js';
 
 /**
  * Design §2.4.1: a field key is its identity across versions. A later version may add, hide
- * or relabel fields but may not change a key's type or shape, and an option may only be
+ * or relabel fields but may not change a key's type, unit or shape, and an option may only be
  * retired, never removed. The caller passes every earlier version, retired ones included.
  */
 export const lineageRule: LintRule = ({ definition, options }) => {
@@ -36,7 +36,7 @@ interface Shape {
   readonly optionKeys: ReadonlySet<string>;
 }
 
-/** What identifies a key's answer shape: field type, multiplicity, result type and repetition. */
+/** What identifies a key's answer shape: field type, unit, multiplicity, result type and repetition. */
 function shapes(definition: FormDefinition): Map<string, Shape> {
   const out = new Map<string, Shape>();
   definition.sections.forEach((section, sectionIndex) => {
@@ -53,6 +53,8 @@ function shapes(definition: FormDefinition): Map<string, Shape> {
     let signature = `${field.type}${repeat}`;
     if (field.type === 'choice') signature += field.multiple === true ? ':multiple' : ':single';
     if (field.type === 'computed') signature += `:${field.result}`;
+    // Reports add one key up across versions, so metres must not turn into millimetres under it.
+    if (field.type === 'number' && field.unit !== undefined) signature += `[${field.unit}]`;
     const optionKeys = new Set(
       field.type === 'choice' ? field.options.map((option) => option.key) : [],
     );

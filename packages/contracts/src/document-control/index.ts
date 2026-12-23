@@ -3,3 +3,4 @@ export * from './permissions.js';
 export * from './problem-codes.js';
 export * from './drawings.js';
 export * from './submittals.js';
+export * from './submittal-work-packages.js';

@@ -5,8 +5,9 @@ import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { type Signer, subjectDigest } from '../domain/commit-checks.js';
 import { assertCanBeSigned } from '../domain/signable-record-limits.js';
-import type { SignableRecord } from '../ports.js';
+import type { DecisionToSign, SignableRecord } from '../ports.js';
 import { insertChallenge } from '../signature-challenge.repository.js';
+import { hasSignedStep } from '../signature-commit.repository.js';
 import { SignatureRefusedError } from '../signature.errors.js';
 import type { SignableRecords } from './signable-records.js';
 
@@ -19,7 +20,7 @@ export interface SigningScope {
   readonly signer: Signer;
 }
 
-export interface ChallengeRequest {
+export interface ChallengeRequest extends DecisionToSign {
   readonly recordType: string;
   readonly recordId: string;
   readonly stepId: string | null;
@@ -33,6 +34,7 @@ export interface IssuedChallenge {
   readonly ref: string;
   readonly subjectSha256: string;
   readonly intent: IntentText;
+  readonly attachments: SignableRecord['attachments'];
   readonly expiresAt: Date;
 }
 
@@ -51,13 +53,13 @@ export class ChallengeService {
     scope: SigningScope,
     request: ChallengeRequest,
   ): Promise<IssuedChallenge> {
+    const { projectId, signer } = scope;
     const record = await this.signable(tx, scope, request);
     assertCanBeSigned(record);
     const intent = latestIntentText(request.intentCode);
 
     const challengeId = randomUUID();
     const subjectSha256 = subjectDigest(record, intent.code);
-    const { projectId, signer } = scope;
     const expiresAt = await insertChallenge(
       tx,
       {
@@ -89,7 +91,8 @@ export class ChallengeService {
       { challengeId, recordType: record.recordType, recordId: record.recordId },
       'Signature challenge created',
     );
-    return { challengeId, ref: record.ref, subjectSha256, intent, expiresAt };
+    const { ref, attachments } = record;
+    return { challengeId, ref, subjectSha256, intent, attachments, expiresAt };
   }
 
   private async signable(
@@ -101,6 +104,8 @@ export class ChallengeService {
     const record = await port?.load(tx, {
       recordId: request.recordId,
       stepId: request.stepId,
+      outcome: request.outcome,
+      commentSha256: request.commentSha256,
       forUpdate: false,
     });
     // One answer for a record that does not exist and one the caller may not see.
@@ -121,6 +126,9 @@ export class ChallengeService {
         'referenceInvalid',
         'This record does not accept that signature now.',
       );
+    }
+    if (await hasSignedStep(tx, record, scope.signer.userId, record.context)) {
+      throw new SignatureRefusedError('referenceInvalid', 'You have signed this step already.');
     }
     return record;
   }

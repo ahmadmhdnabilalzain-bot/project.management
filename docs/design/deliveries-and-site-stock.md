@@ -259,7 +259,7 @@ The seed is `docs/design/demo-seed/04-operations.yaml`. This design does not edi
 | --- | --- |
 | Change `dl-001` to `dl-005` | Add `package_ref` (a `work_packages:` id), `holder_company`, `delivery_note_no`, and `lines` with `description`, `uom`, `expected_qty`, `received_qty`, `submittal` (a `submittals:` id or null), `line_state`. |
 | New submittals in `03-documents-submittals-rfis.yaml` | Three MAS records, because no seeded submittal matches these materials: `sub-013` "Apartment door frames, steel" (`closed_approved`, code A, `gc-ironbark`), `sub-014` "Chilled water pipe DN100" (`closed_approved`, code A, `mep-palmcool`), `sub-015` "Acoustic ceiling tiles" (`in_review`, `dom-meadowlark-ceilings`). |
-| `dl-001` (acoustic ceiling tiles) | Holder `dom-meadowlark-ceilings`, submittal `sub-015` (awaiting approval), received day `-1`, line state `received`. Shows the warning "awaiting approval" and no stock. |
+| `dl-001` (acoustic ceiling tiles) | Holder `dom-meadowlark-ceilings`, submittal `sub-015` (awaiting approval), expected day `+4`, not received, line state `expected`. Shows the warning "awaiting approval". A material is not received before its submittal is approved. |
 | `dl-002` (ELV conduit, late) | Package `work_packages:wp-security-elv`, holder `nsc-sentinel-vision` (change from `gc-ironbark`), expected day `-6`, no received day, submittal `null`, line state `expected`. Shows late and "no approved submittal". It is the blocking record of `blk-004`. |
 | `dl-003` (curtain wall brackets, expected) | Submittal `null` (the seeded `sub-008` is a shop drawing, not a MAS), line state `expected`. |
 | `dl-004` (chilled water pipe) | Holder `mep-palmcool`, submittal `sub-014`, received day `-10`, line state `awaiting_inspection`, MIR `inspections:mir-301`. |
@@ -270,7 +270,7 @@ The seed is `docs/design/demo-seed/04-operations.yaml`. This design does not edi
 | New `site_stock_ledger` | Four rows on that balance: `receipt +12000` (day `-8`, `dl-006`), `issue -2500` to `wp-structure` (day `-5`), `issue -400` to `wp-structure` (day `-2`), `adjustment +100` (day `-1`, kind `count_correction`, reason "Recount after the weighbridge ticket"). On hand is 12000 - 2500 - 400 + 100 = 9200. |
 | Checker rules | Every delivery line with a null submittal has `line_state` in `expected`, `received` or `inspected_unlinked`. Every ledger sum equals its balance. No key named like a price or value. A subcontractor-only delivery has a holder that is that subcontractor. |
 
-Demo story: Moussa opens the delivery log and sees 6 deliveries: one late (`dl-002`, which blocks the CCTV first fix), one quarantined (`dl-005`), one awaiting inspection (`dl-004`), one awaiting approval (`dl-001`), one expected (`dl-003`), and the steel with its stock balance (`dl-006`). All three approval states show: approved, awaiting and none. Tomas (`u-tomas`) narrows the log to the CCTV subcontractor and sees only `dl-002`.
+Demo story: Moussa opens the delivery log and sees 6 deliveries: one late (`dl-002`, which blocks the CCTV first fix), one quarantined (`dl-005`), one awaiting inspection (`dl-004`), two expected (`dl-001`, which waits for its submittal, and `dl-003`), and the steel with its stock balance (`dl-006`). All three approval states show: approved, awaiting and none. Tomas (`u-tomas`) narrows the log to the CCTV subcontractor and sees only `dl-002`.
 
 ### 9.2 Path to R3
 
