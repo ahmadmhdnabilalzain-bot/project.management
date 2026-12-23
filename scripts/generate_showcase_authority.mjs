@@ -685,7 +685,7 @@ approval(
   {
     submitted: -9,
     decided: -1,
-    needed: 6,
+    needed: 18,
     needs: ['apv-006'],
     drawings: ['MEP-HV-220'],
     comments: [
@@ -1019,8 +1019,8 @@ inspection(
     sketches: ['rebar', 'cover'],
     followUp: {
       kind: 'ncr',
-      en: 'NCR raised; pour held until re-inspection.',
-      ar: 'صدر تقرير عدم مطابقة وأُوقف الصب حتى إعادة الفحص.',
+      en: 'NCR-LH-0001 raised; pour held until re-inspection.',
+      ar: 'صدر تقرير عدم المطابقة NCR-LH-0001 وأُوقف الصب حتى إعادة الفحص.',
     },
   },
 );
@@ -1390,7 +1390,7 @@ for (const prefix of ['PLN', 'DES', 'PRM', 'CON']) {
   numberByDate(
     approvals.filter((each) => each.reference?.startsWith(`999-${prefix}-`)),
     'reference',
-    (each) => (each.status === 'obtained' ? each.needed_day : each.submitted_day),
+    (each) => (each.status === 'obtained' ? each.decided_day : each.submitted_day),
   );
 }
 numberByDate(

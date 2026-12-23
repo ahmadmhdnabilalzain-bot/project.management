@@ -60,24 +60,34 @@ export function BoardPage() {
       );
     },
   };
+  const until: DataTableColumn<Approval> = {
+    key: 'until',
+    header: t('validUntil'),
+    cell: (each) => day(each.valid_until_date),
+  };
+  // Status and validity come first, so that a tablet shows them without scrolling.
   const complete: readonly DataTableColumn<Approval>[] = [
     name,
+    state,
+    until,
+    { key: 'given', header: t('given'), cell: (each) => day(each.decided_date) },
     {
       key: 'reference',
       header: t('reference'),
       cell: (each) => <bdi>{each.reference ?? '—'}</bdi>,
     },
     { key: 'authority', header: t('authority'), cell: (each) => authority(each.authority) },
-    { key: 'given', header: t('given'), cell: (each) => day(each.decided_date) },
-    state,
   ];
+  const related = (items: readonly Approval[]) => (
+    <span className="inline-block min-w-48">{list(items)}</span>
+  );
   const open: readonly DataTableColumn<Approval>[] = [
     name,
     state,
-    next,
     due,
-    { key: 'waits', header: t('waitsFor'), cell: (each) => list(waitingOn(each, approvals)) },
-    { key: 'blocks', header: t('holdsBack'), cell: (each) => list(blockedBy(each, approvals)) },
+    next,
+    { key: 'waits', header: t('waitsFor'), cell: (each) => related(waitingOn(each, approvals)) },
+    { key: 'blocks', header: t('holdsBack'), cell: (each) => related(blockedBy(each, approvals)) },
   ];
   /** A column that would hold only dashes is left out, so that the others have the room. */
   const openFor = (rows: readonly Approval[]) =>
@@ -127,7 +137,7 @@ export function BoardPage() {
       />
       {urgent.length > 0 && (
         <Section title={t('needsAction')}>
-          {table(t('needsAction'), urgent, [name, state, next, due])}
+          {table(t('needsAction'), urgent, [name, state, due, next])}
         </Section>
       )}
       {STAGES.map((stage) => {
