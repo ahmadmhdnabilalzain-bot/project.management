@@ -407,10 +407,10 @@ importers:
 
   apps/web:
     dependencies:
-      '@fontsource/alexandria':
+      '@fontsource-variable/inter':
         specifier: 5.3.0
         version: 5.3.0
-      '@fontsource/ibm-plex-sans':
+      '@fontsource/alexandria':
         specifier: 5.3.0
         version: 5.3.0
       '@pm/charts':
@@ -419,6 +419,12 @@ importers:
       '@pm/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@pm/progress':
+        specifier: workspace:*
+        version: link:../../packages/progress
+      '@pm/spec-compare':
+        specifier: workspace:*
+        version: link:../../packages/spec-compare
       '@tanstack/react-query':
         specifier: 5.108.6
         version: 5.108.6(@types/react@19.3.3)(react@19.3.1)
@@ -510,6 +516,9 @@ importers:
       vitest:
         specifier: 5.1.2
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(jsdom@31.0.1)(vite@8.4.4(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+      yaml:
+        specifier: 2.9.1
+        version: 2.9.1
 
   packages/charts:
     dependencies:
@@ -812,6 +821,30 @@ importers:
       '@types/node':
         specifier: 26.6.11
         version: 26.6.11
+      eslint:
+        specifier: 10.16.0
+        version: 10.16.0(jiti@2.7.0)
+      fast-check:
+        specifier: 4.11.0
+        version: 4.11.0
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(jsdom@31.0.1)(vite@8.4.4(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+
+  packages/spec-compare:
+    devDependencies:
+      '@pm/config':
+        specifier: workspace:*
+        version: link:../config
+      '@types/node':
+        specifier: 26.6.11
+        version: 26.6.11
+      '@vitest/coverage-v8':
+        specifier: 5.1.2
+        version: 5.1.2(vitest@5.1.2)
       eslint:
         specifier: 10.16.0
         version: 10.16.0(jiti@2.7.0)
@@ -1429,11 +1462,11 @@ packages:
   '@fastify/swagger@9.9.5':
     resolution: {integrity: sha512-2X/MXoTv3Jhxegju9DwjOTKcDT86q0SDPIuuZDx9DHfRsHzpVfxVIXzP73X+qcEA1j7N+k7Cm95h9esGy/oBgA==}
 
+  '@fontsource-variable/inter@5.3.0':
+    resolution: {integrity: sha512-OupL48va4JNofb97w6NYeF9S7W/kHNKM0Er8Dem5nqi4jeOLrVJDoE8tZEpnMJmtkvNbB1EIPPwHcdkF6b1oUA==}
+
   '@fontsource/alexandria@5.3.0':
     resolution: {integrity: sha512-it7vTsYG4pB0G00g49z5bwdMtf41EacTIZQFSxcDRajlV4xrCAz9+0/FMoWo3GD50Ifu5+t6ta22xsmnX5Akwg==}
-
-  '@fontsource/ibm-plex-sans@5.3.0':
-    resolution: {integrity: sha512-CbE4CbbEEZJX860XyUiRpsksXIQR8Rp2XDva2VO53NJox9tVNtusrysd2x5YkUEY3ErQ66W1IiiQL8/wihhw5w==}
 
   '@grpc/grpc-js@1.14.7':
     resolution: {integrity: sha512-W4W/fcBMGRVtG6dW2c7cw2mnpS3hvbBd+oQXjh2iYFTZDk1JJmcNqkM5KSaPubQpamlUUurrlb7G1s9NJeERmQ==}
@@ -4817,9 +4850,9 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@fontsource/alexandria@5.3.0': {}
+  '@fontsource-variable/inter@5.3.0': {}
 
-  '@fontsource/ibm-plex-sans@5.3.0': {}
+  '@fontsource/alexandria@5.3.0': {}
 
   '@grpc/grpc-js@1.14.7':
     dependencies:

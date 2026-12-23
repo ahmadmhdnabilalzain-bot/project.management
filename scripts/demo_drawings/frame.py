@@ -30,6 +30,8 @@ class Info:
     checked: str = "M.S."
     references: tuple[str, ...] = field(default_factory=tuple)
     key_plan: bool = True
+    #: (x1, y1, x2, y2) on the plate, for each part the sheet shows; empty for the whole floor
+    area: tuple[tuple[float, float, float, float], ...] = ()
 
 
 def frame(sheet: Sheet, info: Info) -> None:
@@ -74,7 +76,7 @@ def frame(sheet: Sheet, info: Info) -> None:
     rule(248)
     if info.key_plan:
         c.text((x, 244), "KEY PLAN - LEVEL PLATE", 2.2, bold=True)
-        key_plan(c, x + 12, 196, info.number)
+        key_plan(c, x + 12, 196, info.area)
     else:
         c.text((mid, 219), "SCHEMATIC", 4.0, "MC", bold=True)
         c.text((mid, 210), "Not to scale. Sizes and ratings govern.", 2.2, "MC")
@@ -126,25 +128,32 @@ def stamp_box(c, x, y) -> None:
     c.rect(x, y, x + 142, y + 82, "G-TTLB")
     c.line((x, y + 73), (x + 142, y + 73), "G-TTLB-THIN")
     c.text((x + 3, y + 77.5), "CONSULTANT'S REVIEW STAMP", 2.4, bold=True)
+    for i, line in enumerate(("The stamp of a review decision is added", "on a strip below this sheet.")):
+        c.text((x + 71, y + 40 - i * 4.5), line, 2.0, "MC")
     c.text((x + 3, y + 3.5), "Review does not relieve the contractor of its duties under the contract.", 1.6)
 
 
-def key_plan(c, x, y, number) -> None:
-    """The tower plate with the core; the part a sheet shows is filled."""
+def key_plan(c, x, y, area) -> None:
+    """The level plate on its grids, with the part the sheet shows filled; all of it by default."""
+    import building as plate
+
+    sx, sy = 94 / plate.WIDTH, 34 / plate.DEPTH
+
+    def at(px, py):
+        return x + 3 + px * sx, y + 3 + py * sy
+
     c.rect(x, y, x + 100, y + 40, "G-TTLB-THIN")
-    c.rect(x + 3, y + 3, x + 97, y + 37, "A-DETL")
-    core = (x + 40, y + 13, x + 62, y + 28)
-    c.rect(*core, "A-DETL")
-    for i in range(1, 5):
-        c.line((x + 3 + i * 18.8, y + 3), (x + 3 + i * 18.8, y + 37), "G-TTLB-THIN")
-        c.text((x + 3 + i * 18.8 - 9.4, y + 40 + 2.2), str(i), 1.6, "MC")
-    c.text((x + 97 - 9.4, y + 40 + 2.2), "5", 1.6, "MC")
-    for i, label in enumerate("ABC"):
-        c.text((x - 3, y + 31.3 - i * 11.3), label, 1.6, "MC")
-    if number == "ARC-SD-501":
-        c.solid([(core[0], core[1]), (core[2], core[1]), (core[2], core[1] + 8), (core[0], core[1] + 8)], "A-ANNO-SYMB")
-    else:
-        c.area(x + 3, y + 3, x + 97, y + 37, "BLOCK-LIGHT")
+    for x1, y1, x2, y2 in area or ((0, 0, plate.WIDTH, plate.DEPTH),):
+        c.area(*at(x1, y1), *at(x2, y2), "BLOCK-LIGHT")
+        c.rect(*at(x1, y1), *at(x2, y2), "A-DETL", 50)
+    c.rect(*at(0, 0), *at(plate.WIDTH, plate.DEPTH), "A-DETL")
+    c.rect(*at(14400, 0), *at(25100, 5600), "A-DETL")
+    for label, gx in plate.GX.items():
+        c.line(at(gx, 0), at(gx, plate.DEPTH), "G-TTLB-THIN")
+        c.text((at(gx, 0)[0], y + 42.2), label, 1.6, "MC")
+    for label, gy in plate.GY.items():
+        c.line(at(0, gy), at(plate.WIDTH, gy), "G-TTLB-THIN")
+        c.text((x - 3, at(0, gy)[1]), label, 1.6, "MC")
     c.line((x + 112, y + 12), (x + 112, y + 28), "A-ANNO-SYMB")
     c.solid([(x + 112, y + 30), (x + 109.5, y + 23), (x + 112, y + 25)], "A-ANNO-SYMB")
     c.text((x + 112, y + 34), "N", 3, "MC", bold=True)

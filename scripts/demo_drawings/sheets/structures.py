@@ -17,6 +17,11 @@ def _mass(dia, number, length):
     return dia * dia / 162.2 * number * length / 1000
 
 
+def _cap(x, y) -> tuple[float, float]:
+    """Half the size of the pile cap under a column, where a tie beam starts."""
+    return (1450, 1300) if (x, y) in INNER else (1300, 550)
+
+
 def foundations(revision: str):
     sheet = start()
     v = plan(sheet, "FOUNDATION AND PILE PLAN", grey=False)
@@ -44,8 +49,15 @@ def foundations(revision: str):
     for y in (b.GY["A"], b.GY["D"]):
         for x0, x1 in zip(list(b.GX.values()), list(b.GX.values())[1:]):
             if not (x0 == b.GX["3"] and y == 0):
-                v.line((x0 + 1300, y), (x1 - 1300, y), "S-CONC-HIDN")
+                for side in (-200, 200):
+                    v.line((x0 + _cap(x0, y)[0], y + side), (x1 - _cap(x1, y)[0], y + side), "S-CONC-HIDN")
                 v.text(((x0 + x1) / 2, y + 200), "TB1 400x800", 1.6, "BC")
+    # a pair of piles has no strength across its line: every column line is tied the other way too
+    for x in b.GX.values():
+        for y0, y1 in zip(list(b.GY.values()), list(b.GY.values())[1:]):
+            if not (x in (b.GX["3"], b.GX["4"]) and y0 == 0):
+                for side in (-200, 200):
+                    v.line((x + side, y0 + _cap(x, y0)[1]), (x + side, y1 - _cap(x, y1)[1]), "S-CONC-HIDN")
     c = sheet.paper
     c.table((30, 190), (22, 66, 30, 26), [
         ("TYPE", "DESCRIPTION", "THICKNESS", "PILES"),
@@ -65,7 +77,7 @@ def foundations(revision: str):
         ("Concrete", "C40/50, sulphate resisting"),
     ], row_h=7, size=2.1)
     legend(c, 360, 195, (("S-CONC", "Pile cap, raft and pile"), ("S-CONC-HIDN", "Tie beam"), (lambda cv, at: cv.circle(at, 2.5, "S-CONC"), "Bored pile 600")))
-    head = Head("STR-FD-101", ("FOUNDATION AND", "PILE PLAN"), STRUCTURE, "STRUCTURE", "1:75", "10 NOV 2025", (
+    head = Head("STR-FD-101", ("FOUNDATION AND", "PILE PLAN"), STRUCTURE, "STRUCTURE", "1:75", "15 JAN 2026", (
         "Read with the site investigation report.",
         "Pile positions within 75 mm, verticality 1 in 75.",
         "Cover to caps and raft 75 mm.",
@@ -118,13 +130,13 @@ def column_schedule(revision: str):
         "Concrete grade steps down as shown; do not mix on one pour.",
         "Fire resistance 2 hours.",
         "Cube results to the engineer at 7 and 28 days.",
-    ), ("STR-FD-101  Foundation and pile plan",), schematic=True)
+    ), ("STR-FD-101  Foundation and pile plan",))
     return finish(sheet, head, revision)
 
 
 def typical_slab(revision: str):
     sheet = start()
-    v = plan(sheet, "TYPICAL FLOOR SLAB REINFORCEMENT, L2 TO L10", grey=False)
+    v = plan(sheet, "TYPICAL FLOOR SLAB REINFORCEMENT, L1 TO L10", grey=False)
     v.rect(-150, -300, b.WIDTH + 150, b.DEPTH + 300, "S-CONC")
     for x, y in COLUMNS:
         column(v, (x, y), 300, 600)
@@ -164,7 +176,7 @@ def typical_slab(revision: str):
         kg = _mass(dia, number, length)
         total += kg
         rows.append((mark, f"T{dia}", str(number), str(length), f"{kg:,.0f}", where))
-    rows.append(("", "", "", "TOTAL", f"{total:,.0f}", f"{total / 1000:.1f} t a floor, {9 * total / 1000:.0f} t for nine floors"))
+    rows.append(("", "", "", "TOTAL", f"{total:,.0f}", f"{total / 1000:.1f} t a floor, {10 * total / 1000:.0f} t for ten floors"))
     c.table((30, 190), (16, 16, 20, 24, 36, 120), rows, row_h=7, size=2.1, title="BAR BENDING SCHEDULE - TYPICAL SLAB")
     c.table((300, 190), (50, 70), [
         ("SLAB DATA", ""),
@@ -249,7 +261,7 @@ def core_wall(revision: str):
         "Construction joints roughened and cleaned before the next pour.",
         "Coupling beams over doors reinforced diagonally where noted.",
         "Survey verticality at every third floor.",
-    ), ("STR-FD-101  Foundation and pile plan", "STR-ST-402  Staircase"))
+    ), ("STR-FD-101  Foundation and pile plan", "STR-ST-402  Staircase"), area=((14400, 0, 25100, 5600),))
     return finish(sheet, head, revision)
 
 
@@ -331,5 +343,5 @@ def staircase(revision: str):
         "Cover 25 mm, fire resistance 2 hours.",
         "Cast after the core walls, on starter bars from kickers.",
         "Nosings with a contrasting anti-slip strip.",
-    ), ("STR-CW-401  Core wall", "ARC-SE-202  Building section"))
+    ), ("STR-CW-401  Core wall", "ARC-SE-202  Building section"), area=((14600, 200, 17200, 5600), (22300, 200, 24900, 5600)))
     return finish(sheet, head, revision)

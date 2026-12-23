@@ -11,11 +11,12 @@ import { useVisibleEntries, type VisibleEntry } from './visible-entries';
 
 const OPEN_GROUPS_KEY = 'pm.menu-groups';
 
+/** The current item is ink with a short line before it: no box. */
 const linkClass =
-  'flex items-center gap-3 rounded-control px-3 py-2 font-medium text-text-muted transition-colors duration-(--dur-fast) ease-out hover:bg-surface-2 hover:text-text aria-[current=page]:bg-accent-soft aria-[current=page]:text-accent-text';
+  'relative flex items-center gap-3 rounded-control px-3 py-1.5 text-text-muted transition-colors duration-(--dur-fast) ease-out hover:text-ink aria-[current=page]:font-medium aria-[current=page]:text-ink aria-[current=page]:before:absolute aria-[current=page]:before:start-0 aria-[current=page]:before:inset-y-2.5 aria-[current=page]:before:w-0.5 aria-[current=page]:before:bg-ink';
 
-/** The size of every menu icon is set here and nowhere else; the icons bring one stroke width. */
-const ICON_CLASS = 'size-5 shrink-0';
+/** The size and the thin line of every menu icon are set here and nowhere else. */
+const ICON_CLASS = 'size-5 shrink-0 stroke-[1.4]';
 
 export interface NavListProps {
   readonly id?: string;
@@ -117,7 +118,7 @@ export function NavList({ id, isCollapsed = false, onNavigate }: NavListProps) {
             {!isCollapsed && (
               <button
                 type="button"
-                className="flex min-h-10 w-full items-center justify-between gap-2 rounded-control px-3 text-start text-sm font-medium text-text-muted transition-colors duration-(--dur-fast) hover:bg-surface-2 hover:text-text data-current:text-accent-text"
+                className="relative flex min-h-10 w-full items-center gap-3 rounded-control px-3 text-start text-text-muted transition-colors duration-(--dur-fast) hover:text-ink data-current:font-medium data-current:text-ink data-current:before:absolute data-current:before:start-0 data-current:before:inset-y-2.5 data-current:before:w-0.5 data-current:before:bg-ink"
                 aria-expanded={isOpen}
                 aria-controls={membersId}
                 data-current={isCurrent || undefined}
@@ -125,7 +126,8 @@ export function NavList({ id, isCollapsed = false, onNavigate }: NavListProps) {
                   setOpen(group.id, !isOpen);
                 }}
               >
-                {name}
+                {group.icon && <group.icon className={ICON_CLASS} />}
+                <span className="min-w-0 flex-1">{name}</span>
                 <ChevronIcon
                   className={cx(
                     'size-4 shrink-0 transition-transform duration-(--dur-fast)',

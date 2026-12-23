@@ -3,6 +3,7 @@
   "skipToContent": "Skip to main content",
   "language": {
     "switchTo": "Switch language to {{language}}",
+    "name": "English",
     "targetName": "العربية"
   },
   "userMenu": {
@@ -10,8 +11,7 @@
     "signOut": "Sign out",
     "company": "Company",
     "companyFailed": "The company could not be changed. Try again.",
-    "theme": "Theme",
-    "language": "Language"
+    "theme": "Theme"
   },
   "nav": {
     "label": "Main navigation",
@@ -41,7 +41,8 @@
     "company": "Your company",
     "role": "Role on this project",
     "sections": "Sections",
-    "noSections": "No section of this project is open to you yet."
+    "noSections": "No section of this project is open to you yet.",
+    "hello": "Welcome, {{name}}"
   },
   "section": {
     "documentControl": "Drawings and their revisions.",

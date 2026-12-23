@@ -208,7 +208,8 @@
       "sendAgainBy": "Send again by",
       "sendAgainTooSoon": "Choose a date after today.",
       "sendAgainTooFar": "Choose a date within 180 days.",
-      "sendAgainDayOff": "That is a day off. The next working day is {{date}}."
+      "sendAgainDayOff": "That is a day off. The next working day is {{date}}.",
+      "chooseFirst": "Choose a code above first."
     },
     "outcome": {
       "approved": "Approved",
