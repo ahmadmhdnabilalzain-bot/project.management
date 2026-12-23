@@ -1,0 +1,138 @@
+[
+  {
+    "id": "pos-pmc-director",
+    "nationality": "JO",
+    "startDay": -234,
+    "inductionDay": -234,
+    "attendance": "PPPPPPPPPPPAPPPPAPPPPPPPPPPPPP",
+    "documents": [
+      {
+        "type": "P-PASSPORT",
+        "number": "999-PASSPORT-0033",
+        "day": 584
+      },
+      {
+        "type": "P-RESVISA",
+        "number": "999-RESVISA-0034",
+        "day": -33
+      },
+      {
+        "type": "P-EID",
+        "number": "999-EID-0035",
+        "day": 658
+      },
+      {
+        "type": "P-WORKPERMIT",
+        "number": "999-WORKPERMIT-0036",
+        "day": 55
+      },
+      {
+        "type": "C-SOE",
+        "number": "999-SOE-0037",
+        "day": 92
+      },
+      {
+        "type": "C-DM-ENG",
+        "number": "999-DM-ENG-0038",
+        "day": 129
+      }
+    ]
+  },
+  {
+    "id": "pos-pmc-pm",
+    "nationality": "AE",
+    "startDay": -275,
+    "inductionDay": -275,
+    "attendance": "PPPPAPPAPPPPPPPPPPPPPPPPPPAPPP",
+    "documents": [
+      {
+        "type": "P-PASSPORT",
+        "number": "999-PASSPORT-0039",
+        "day": 240
+      },
+      {
+        "type": "P-RESVISA",
+        "number": "999-RESVISA-0040",
+        "day": 203
+      },
+      {
+        "type": "P-EID",
+        "number": "999-EID-0041",
+        "day": -44
+      },
+      {
+        "type": "P-WORKPERMIT",
+        "number": "999-WORKPERMIT-0042",
+        "day": 277
+      },
+      {
+        "type": "C-SOE",
+        "number": "999-SOE-0043",
+        "day": 314
+      },
+      {
+        "type": "C-DM-ENG",
+        "number": "999-DM-ENG-0044",
+        "day": 351
+      }
+    ]
+  },
+  {
+    "id": "pos-pmc-planner",
+    "nationality": "IN",
+    "startDay": -220,
+    "inductionDay": -220,
+    "attendance": "PLPPPAPPPPPAPPLPPPPPLPPPPPPPLP",
+    "documents": [
+      {
+        "type": "P-PASSPORT",
+        "number": "999-PASSPORT-0045",
+        "day": 388
+      },
+      {
+        "type": "P-RESVISA",
+        "number": "999-RESVISA-0046",
+        "day": 425
+      },
+      {
+        "type": "P-EID",
+        "number": "999-EID-0047",
+        "day": 15
+      },
+      {
+        "type": "P-WORKPERMIT",
+        "number": "999-WORKPERMIT-0048",
+        "day": -55
+      }
+    ]
+  },
+  {
+    "id": "pos-pmc-cost",
+    "nationality": "JO",
+    "startDay": -231,
+    "inductionDay": -231,
+    "attendance": "PPPPPPPALAPPPPPLAPPPPPPPPPPPPP",
+    "documents": [
+      {
+        "type": "P-PASSPORT",
+        "number": "999-PASSPORT-0049",
+        "day": 536
+      },
+      {
+        "type": "P-RESVISA",
+        "number": "999-RESVISA-0050",
+        "day": 573
+      },
+      {
+        "type": "P-EID",
+        "number": "999-EID-0051",
+        "day": 610
+      },
+      {
+        "type": "P-WORKPERMIT",
+        "number": "999-WORKPERMIT-0052",
+        "day": 12
+      }
+    ]
+  }
+]

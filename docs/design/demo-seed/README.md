@@ -32,6 +32,7 @@ The synthetic "Larkspur Heights Tower" project that every demo sandbox is cloned
 | `30-provisional-letters.yaml` | **Provisional.** Minutes of the past meetings, the course of their actions, letters and notices, commissioning tests by system and the answers passed on to subcontractors |
 | `28-provisional-safety.yaml` | **Provisional.** Permits to work, toolbox talks, observations, incidents, the lost-time record and the summer midday break (designs `04-hse-core.md`, `04-hse-incidents.md`) |
 | `29-provisional-daily-reports.yaml` | **Provisional.** Thirty daily site reports and the plant register with inspection certificates. Slot 28 is left for the quality and safety records |
+| `31-provisional-showcase-people.yaml` | **Provisional.** What the showcase screens show about 180 labourers and the staff: trades, camps, documents, 30 days of attendance, trainings, PRO requests. Written by `scripts/generate_showcase_people.py` |
 | `seed.schema.json` | JSON Schema for the merged dataset. Its `party_type` enum must follow `docs/product/PARTIES.md` |
 | `deny-list.txt` | Real UAE firms and authorities that must never appear |
 
@@ -43,6 +44,7 @@ The synthetic "Larkspur Heights Tower" project that every demo sandbox is cloned
 - One project code, `LH`, in every record number (checker rule `RECORD-CODE`).
 - A story step that decides something names its record (`record: 'collection:id'`), and the record must still wait for that decision (checker rule `STORY-RECORD`).
 - Files `06` to `13`, `15` to `22`, `24`, `25` and `27` to `30` are **provisional**: their models are not designed yet, so field names may change. Every top-level key there starts with `provisional_`. When a design lands, rename the fields in the files, the schema and the checker together.
+- Files `06` to `13`, `15` to `22`, `24`, `25`, `27` and `30` are **provisional**: their models are not designed yet, so field names may change. Every top-level key there starts with `provisional_`. When a design lands, rename the fields in the files, the schema and the checker together.
 - Document, approval and officer numbers start with `999-`. Never use a realistic identifier: the checker refuses the Emirates ID layout and long digit runs.
 - Quote every free-text string. The files use a small YAML subset that `scripts/check_demo_seed.py` reads without PyYAML.
 - After any change run `python3 scripts/check_demo_seed.py` and `python3 -m unittest discover -s scripts/tests -p 'test_check_demo_seed.py'`.

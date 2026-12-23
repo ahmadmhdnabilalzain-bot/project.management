@@ -1,0 +1,70 @@
+[
+  {
+    "id": "pos-skyhollow-lifts-pm",
+    "nationality": "AE",
+    "startDay": -243,
+    "inductionDay": -243,
+    "attendance": "PPPPPPPPPPPPPPPLPPPPPPPLALPPPP",
+    "documents": [
+      {
+        "type": "P-PASSPORT",
+        "number": "999-PASSPORT-0288",
+        "day": 419
+      },
+      {
+        "type": "P-RESVISA",
+        "number": "999-RESVISA-0289",
+        "day": 9
+      },
+      {
+        "type": "P-EID",
+        "number": "999-EID-0290",
+        "day": 493
+      },
+      {
+        "type": "P-WORKPERMIT",
+        "number": "999-WORKPERMIT-0291",
+        "day": 530
+      },
+      {
+        "type": "C-SOE",
+        "number": "999-SOE-0292",
+        "day": 567
+      },
+      {
+        "type": "C-DM-ENG",
+        "number": "999-DM-ENG-0293",
+        "day": 604
+      }
+    ]
+  },
+  {
+    "id": "pos-skyhollow-lifts-foreman",
+    "nationality": "IN",
+    "startDay": -267,
+    "inductionDay": -267,
+    "attendance": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+    "documents": [
+      {
+        "type": "P-PASSPORT",
+        "number": "999-PASSPORT-0294",
+        "day": 641
+      },
+      {
+        "type": "P-RESVISA",
+        "number": "999-RESVISA-0295",
+        "day": 678
+      },
+      {
+        "type": "P-EID",
+        "number": "999-EID-0296",
+        "day": -79
+      },
+      {
+        "type": "P-WORKPERMIT",
+        "number": "999-WORKPERMIT-0297",
+        "day": 112
+      }
+    ]
+  }
+]
