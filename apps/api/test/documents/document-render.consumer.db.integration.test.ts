@@ -371,6 +371,22 @@ describe('who reaches a job and its snapshot', () => {
     expect(await change(sql`status = 'succeeded'`)).toBe('DR004');
   });
 
+  it('takes no file of another record to draw on', async () => {
+    const other = await requested();
+    await deliver(other);
+    const recordId = newId();
+    await fixture.createNote(IDS.consultant, recordId);
+
+    await expect(
+      fixture.asParty(IDS.consultant, (tx) =>
+        requestDocumentRender(tx, new Outbox(), {
+          ...request(recordId, newId()),
+          sourceAttachmentId: other.jobId,
+        }),
+      ),
+    ).rejects.toThrow();
+  });
+
   it('takes no snapshot but that of the job just asked for', async () => {
     const { jobId, recordId } = await requested();
     await deliver({ jobId });

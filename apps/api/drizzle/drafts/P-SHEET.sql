@@ -17,6 +17,7 @@ CREATE TABLE "grt_document_render_jobs" (
 	"template" text NOT NULL,
 	"template_version" integer NOT NULL,
 	"cause_id" uuid NOT NULL,
+	"source_attachment_id" uuid,
 	"cause_step_id" uuid NOT NULL,
 	"requested_org_id" uuid NOT NULL,
 	"requested_by" uuid NOT NULL,
@@ -50,7 +51,8 @@ ALTER TABLE "grt_document_render_jobs" ADD CONSTRAINT "grt_document_render_jobs_
 ALTER TABLE "grt_document_render_snapshots" ADD CONSTRAINT "grt_document_render_snapshots_job_id_grt_document_render_jobs_id_fk" FOREIGN KEY ("job_id") REFERENCES "public"."grt_document_render_jobs"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "grt_document_render_snapshots" ADD CONSTRAINT "grt_document_render_snapshots_project_fk" FOREIGN KEY ("tenant_id","project_id") REFERENCES "public"."projects"("tenant_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "grt_document_render_jobs" ADD CONSTRAINT "grt_document_render_jobs_requested_by_fk" FOREIGN KEY ("tenant_id","requested_by") REFERENCES "public"."users"("tenant_id","id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-CREATE UNIQUE INDEX "grt_document_render_jobs_cause_uq" ON "grt_document_render_jobs" USING btree ("tenant_id","template","record_id","cause_id");--> statement-breakpoint
+ALTER TABLE "grt_document_render_jobs" ADD CONSTRAINT "grt_document_render_jobs_source_attachment_id_grt_attachments_id_fk" FOREIGN KEY ("source_attachment_id") REFERENCES "public"."grt_attachments"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "grt_document_render_jobs" ADD CONSTRAINT "grt_document_render_jobs_cause_uq" UNIQUE NULLS NOT DISTINCT("tenant_id","template","record_id","cause_id","source_attachment_id");--> statement-breakpoint
 CREATE POLICY "tenant_project_scope" ON "grt_document_render_jobs" AS PERMISSIVE FOR ALL TO "pm_app" USING ("grt_document_render_jobs"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "grt_document_render_jobs"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("grt_document_render_jobs"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "grt_document_render_jobs"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "grt_record_grant" ON "grt_document_render_jobs" AS RESTRICTIVE FOR ALL TO "pm_app" USING (exists (select 1 from record_party_grant g where g.tenant_id = "grt_document_render_jobs"."tenant_id" and g.record_type = "grt_document_render_jobs"."record_type" and g.record_id = "grt_document_render_jobs"."record_id" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid)) WITH CHECK (exists (select 1 from record_party_grant g where g.tenant_id = "grt_document_render_jobs"."tenant_id" and g.record_type = "grt_document_render_jobs"."record_type" and g.record_id = "grt_document_render_jobs"."record_id" and g.org_id = nullif(current_setting('app.party_org_id', true), '')::uuid) and "grt_document_render_jobs"."requested_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "grt_writer_insert" ON "grt_document_render_jobs" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ((select public.grt_caller_may_write()));--> statement-breakpoint
@@ -74,18 +76,24 @@ BEGIN
 	IF TG_OP = 'INSERT' THEN
 		IF NEW.status = 'queued'
 			AND (NEW.result_attachment_id, NEW.result_sha256, NEW.page_count, NEW.failure_code,
-				NEW.failure_detail) IS NOT DISTINCT FROM (NULL, NULL, NULL, NULL, NULL) THEN
+				NEW.failure_detail) IS NOT DISTINCT FROM (NULL, NULL, NULL, NULL, NULL)
+			-- A file it is drawn on is a scanned file of the same record.
+			AND (NEW.source_attachment_id IS NULL OR EXISTS (
+				SELECT 1 FROM public.grt_attachments a
+				WHERE a.id = NEW.source_attachment_id AND a.tenant_id = NEW.tenant_id
+					AND a.project_id = NEW.project_id AND a.record_type = NEW.record_type
+					AND a.record_id = NEW.record_id AND a.status = 'clean')) THEN
 			RETURN NEW;
 		END IF;
-		RAISE EXCEPTION 'grt_document_render_jobs: a job starts queued and without a result'
+		RAISE EXCEPTION 'grt_document_render_jobs: a job starts queued, on a file of its record'
 			USING ERRCODE = 'DR001';
 	END IF;
 	IF (NEW.id, NEW.tenant_id, NEW.project_id, NEW.record_type, NEW.record_id, NEW.template,
-			NEW.template_version, NEW.cause_id, NEW.cause_step_id, NEW.requested_org_id, NEW.requested_by, NEW.locale,
+			NEW.template_version, NEW.cause_id, NEW.source_attachment_id, NEW.cause_step_id, NEW.requested_org_id, NEW.requested_by, NEW.locale,
 			NEW.created_at)
 		IS DISTINCT FROM
 		(OLD.id, OLD.tenant_id, OLD.project_id, OLD.record_type, OLD.record_id, OLD.template,
-			OLD.template_version, OLD.cause_id, OLD.cause_step_id, OLD.requested_org_id, OLD.requested_by, OLD.locale,
+			OLD.template_version, OLD.cause_id, OLD.source_attachment_id, OLD.cause_step_id, OLD.requested_org_id, OLD.requested_by, OLD.locale,
 			OLD.created_at)
 		-- A recorded result is what was checked and hashed: it is set once.
 		OR (OLD.result_sha256 IS NOT NULL AND (NEW.result_attachment_id, NEW.result_sha256,

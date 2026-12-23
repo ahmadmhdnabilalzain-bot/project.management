@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { documentRenderRequestedV1 } from '@pm/contracts';
 import type { DocumentLocale, DocumentTemplate, DocumentTheme } from '@pm/doc-templates';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { currentTenantId } from '../../database/schema/current-tenant.js';
 import type { TenantTransaction } from '../../database/tenant-transaction.js';
 import type { Outbox } from '../../events/outbox.js';
@@ -16,6 +16,8 @@ export interface DocumentRenderRequest {
   /** What it follows from. Asking twice for one cause gives one job. */
   readonly causeId: string;
   readonly causeStepId: string;
+  /** The file of the record the document is drawn on; one job for each. */
+  readonly sourceAttachmentId?: string;
   /** The company that acts, which the transaction is scoped to. */
   readonly orgId: string;
   readonly userId: string;
@@ -50,6 +52,7 @@ export async function requestDocumentRender(
       templateVersion: template.manifest.version,
       causeId,
       causeStepId: request.causeStepId,
+      sourceAttachmentId: request.sourceAttachmentId ?? null,
       requestedOrgId: orgId,
       requestedBy: request.userId,
       locale,
@@ -60,6 +63,7 @@ export async function requestDocumentRender(
         grtDocumentRenderJobs.template,
         grtDocumentRenderJobs.recordId,
         grtDocumentRenderJobs.causeId,
+        grtDocumentRenderJobs.sourceAttachmentId,
       ],
     })
     .returning({ id: grtDocumentRenderJobs.id });
@@ -72,6 +76,9 @@ export async function requestDocumentRender(
           eq(grtDocumentRenderJobs.template, template.manifest.id),
           eq(grtDocumentRenderJobs.recordId, recordId),
           eq(grtDocumentRenderJobs.causeId, causeId),
+          request.sourceAttachmentId === undefined
+            ? isNull(grtDocumentRenderJobs.sourceAttachmentId)
+            : eq(grtDocumentRenderJobs.sourceAttachmentId, request.sourceAttachmentId),
         ),
       );
     if (existing === undefined) {

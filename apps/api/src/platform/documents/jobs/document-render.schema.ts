@@ -10,7 +10,7 @@ import {
   pgTable,
   text,
   timestamp,
-  uniqueIndex,
+  unique,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { grtAttachments } from '../../database/schema/attachments.js';
@@ -72,6 +72,10 @@ export const grtDocumentRenderJobs = pgTable(
     templateVersion: integer('template_version').notNull(),
     /** What the document follows from, such as a decision. */
     causeId: uuid('cause_id').notNull(),
+    /** The file the document is drawn on, when it is made of one: one job for each. */
+    sourceAttachmentId: uuid('source_attachment_id').references(() => grtAttachments.id, {
+      onDelete: 'restrict',
+    }),
     /** The step of an approval the cause belongs to: who may be told follows from it. */
     causeStepId: uuid('cause_step_id').notNull(),
     requestedOrgId: uuid('requested_org_id').notNull(),
@@ -96,12 +100,9 @@ export const grtDocumentRenderJobs = pgTable(
       columns: [table.tenantId, table.requestedBy],
       foreignColumns: [users.tenantId, users.id],
     }).onDelete('restrict'),
-    uniqueIndex('grt_document_render_jobs_cause_uq').on(
-      table.tenantId,
-      table.template,
-      table.recordId,
-      table.causeId,
-    ),
+    unique('grt_document_render_jobs_cause_uq')
+      .on(table.tenantId, table.template, table.recordId, table.causeId, table.sourceAttachmentId)
+      .nullsNotDistinct(),
     check(
       'grt_document_render_jobs_status_valid',
       sql`${table.status} in ('queued', 'running', 'succeeded', 'failed')`,
