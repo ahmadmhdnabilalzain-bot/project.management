@@ -126,7 +126,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   schedule
   search
   shipment
-  signature
   site_certified_item
   site_stock
   soil_investigation

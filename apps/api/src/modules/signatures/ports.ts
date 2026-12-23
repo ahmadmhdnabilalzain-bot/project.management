@@ -1,3 +1,5 @@
+import type { WorkflowDecisionOutcome } from '@pm/contracts';
+import type { Permission } from '@pm/policy';
 import type { Attachment, IntentCode } from '@pm/signature-core';
 import {
   type SessionAuthentication,
@@ -34,13 +36,23 @@ export interface SignableRecord {
   readonly intents: readonly IntentCode[];
 }
 
+/** What the signer is about to decide on a step, which is part of what they sign. */
+export interface DecisionToSign {
+  /** Null for a signature outside a step decision. */
+  readonly outcome: WorkflowDecisionOutcome | null;
+  /** SHA-256 of the comment in the one form that is stored (`decisionComment`), or null. */
+  readonly commentSha256: string | null;
+}
+
 /**
  * Registered per record type by the module that owns the record.
  *
  * The owner guarantees that the snapshot covers everything the signature stands for. For a review
  * that is the submitted fields and also the outcome code, the reviewer's comment text and the hash
  * of the markup and stamp set, so that none of them can change between the challenge and the
- * commit. `expectReviewSnapshotCovers` in the test support checks a port for it.
+ * commit. `expectReviewSnapshotCovers` in the test support checks a port for it. The port puts
+ * the `outcome` and `commentSha256` it is asked with into the snapshot, and the outcome into
+ * `context.outcome`.
  */
 export interface SignableRecordPort {
   readonly recordType: string;
@@ -51,7 +63,7 @@ export interface SignableRecordPort {
    */
   load(
     tx: TenantTransaction,
-    request: {
+    request: DecisionToSign & {
       readonly recordId: string;
       readonly stepId: string | null;
       readonly forUpdate: boolean;
@@ -95,9 +107,14 @@ export interface SignerDirectory {
   describe(
     tx: TenantTransaction,
     signer: {
+      readonly tenantId: string;
       readonly userId: string;
       readonly organisationId: string;
       readonly projectId: string;
+      /** The sign-in behind the signature: who the identity provider says this is. */
+      readonly identity: Authentication['identity'];
+      /** The permission the signer acts with, which picks the role they sign as. */
+      readonly permission: Permission;
     },
   ): Promise<SignerDescription>;
 }

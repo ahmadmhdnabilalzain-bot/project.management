@@ -145,6 +145,24 @@ export class WorkflowEngineService {
     return { recordClass: key.recordClass, state: transition.state };
   }
 
+  /**
+   * Takes the locks a decision takes, in the engine's order: the record, then the instance. For a
+   * caller that must lock something of its own for the same decision, such as a signature
+   * challenge, so that it locks after these and a recall cannot deadlock with it.
+   */
+  async lockForDecision(
+    tx: TenantTransaction,
+    command: Pick<InstanceCommand, 'instanceId' | 'actor'>,
+  ): Promise<void> {
+    assertOutsideHook();
+    const ref = await this.requireRef(tx, command.instanceId);
+    const module = this.options.modules.forRecordType(ref.recordType);
+    const record = { type: ref.recordType, id: ref.recordId };
+    await module.lockRecord(tx, record);
+    await module.assertCanRead(tx, record, command.actor);
+    await this.options.instances.loadForUpdate(tx, ref, { wait: true });
+  }
+
   async decide(tx: TenantTransaction, command: DecideCommand): Promise<WorkflowSnapshot> {
     const comment = this.checkedComment(command.comment);
     return this.mutate(tx, command, 'workflow.decide', (loaded, template, deps) =>

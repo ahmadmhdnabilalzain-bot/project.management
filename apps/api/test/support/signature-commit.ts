@@ -123,6 +123,8 @@ export const challengeFor = (record: SignableRecord, from: SignableRecords = rec
       stepId: null,
       intentCode: 'approve_record',
       expectedVersion: record.rowVersion,
+      outcome: null,
+      commentSha256: null,
     }),
   );
 
@@ -155,6 +157,7 @@ export async function signedIn(
     issuerClass: 'platform',
     sidHash: signer.sidHash,
     eventId,
+    identity: { issuer: 'https://idp.example.test/realms/pm', subject: 'subject-0001' },
   };
 }
 
@@ -174,7 +177,8 @@ export async function commit(
   const authentication = options.authentication ?? (await signedIn());
   return inScope(harness, actor.reviewer, async (tx) => {
     if (options.openFor) await tx.execute(sql`select pg_sleep(${options.openFor})`);
-    return new CommitService(dependencies(options.change)).commit(
+    const service = new CommitService(dependencies(options.change));
+    const signature = await service.commit(
       tx,
       {
         projectId: options.projectId ?? scope.projectId,
@@ -185,6 +189,10 @@ export async function commit(
         localeShown: 'en',
         mark: { kind: 'none', sha256: null },
         minimumAcr: options.minimumAcr ?? 'pm-password',
+        stepId: null,
+        outcome: null,
+        commentSha256: null,
+        permission: 'submittal:approve',
         client: {
           channel: options.channel ?? 'web_bff',
           appVersion: '1.0.0',
@@ -199,6 +207,8 @@ export async function commit(
       },
       authentication,
     );
+    await service.recordAudit(tx, signer.userId, signature);
+    return signature;
   });
 }
 

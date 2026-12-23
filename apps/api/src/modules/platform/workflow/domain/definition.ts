@@ -70,6 +70,8 @@ export const stepSchema = z.strictObject({
   distinctActors: z.boolean().default(true),
   sla: slaSchema.optional(),
   signatureRequired: z.boolean().default(false),
+  /** The weakest sign-in that may sign this step. Without it a signature needs `pm-mfa`. */
+  signatureMinAcr: z.enum(['pm-password', 'pm-mfa']).optional(),
   stepUp: z.boolean().default(false),
   allowDeemed: z.boolean().default(false),
 });

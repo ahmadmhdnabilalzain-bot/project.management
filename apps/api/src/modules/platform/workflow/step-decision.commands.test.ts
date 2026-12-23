@@ -6,6 +6,9 @@ import {
   fakeDatabaseOver,
 } from '../../../../test/support/fake-idempotency.js';
 import { createStub } from '../../../../test/support/create-stub.js';
+import type { PrincipalRequest } from '../../../platform/authz/request-principal.js';
+import type { DecisionSigning } from '../../signatures/services/decision-signing.js';
+import type { DecidableStep } from './step-decision.service.js';
 import { IdempotencyService } from '../../../platform/idempotency/index.js';
 import type { RequestHeaders } from './step-decision.commands.js';
 import { StepDecisionCommands } from './step-decision.commands.js';
@@ -41,7 +44,46 @@ const decidedStep = createStub<StepState>({
 const headers: RequestHeaders = { 'idempotency-key': `"${'k'.repeat(16)}"`, 'if-match': '"2"' };
 
 const decide = vi.fn(() => Promise.resolve(decidedStep));
-const assertMayDecide = vi.fn(() => Promise.resolve('instance'));
+const decidable = createStub<DecidableStep>({
+  instanceId: 'instance',
+  definition: createStub<DecidableStep['definition']>({ signatureMinAcr: undefined }),
+  permission: 'submittal:approve',
+});
+const assertMayDecide = vi.fn(() => Promise.resolve(decidable));
+const assertMaySign = vi.fn(() => Promise.resolve(decidable));
+const request = createStub<PrincipalRequest>({ ip: '203.0.113.77' });
+const calls: string[] = [];
+const committed = {
+  id: '77777777-7777-4777-8777-777777777777',
+  evidenceSha256: 'a'.repeat(64),
+  signedAt: new Date(),
+  recordType: 'submittal',
+  recordId: STEP,
+  challengeId: STEP,
+};
+const signing = createStub<DecisionSigning>({
+  prepare: vi.fn(() => Promise.resolve()),
+  authenticate: vi.fn(() => {
+    calls.push('authenticate');
+    return Promise.resolve(
+      createStub<Awaited<ReturnType<DecisionSigning['authenticate']>>>({ sidHash: 'f'.repeat(64) }),
+    );
+  }),
+  commit: vi.fn(() => {
+    calls.push('commit');
+    return Promise.resolve(committed);
+  }),
+  recordAudit: vi.fn(() => {
+    calls.push('audit');
+    return Promise.resolve();
+  }),
+});
+const engine = {
+  lockForDecision: vi.fn(() => {
+    calls.push('lock');
+    return Promise.resolve();
+  }),
+};
 let database: ReturnType<typeof fakeDatabaseOver>;
 let commands: StepDecisionCommands;
 
@@ -50,13 +92,26 @@ beforeEach(() => {
   const store = new FakeIdempotencyStore();
   database = fakeDatabaseOver(store);
   const idempotency = new IdempotencyService(database, { info: vi.fn(), warn: vi.fn() }, store);
-  commands = new StepDecisionCommands({ assertMayDecide, decide }, idempotency, {
-    info: vi.fn(),
+  calls.length = 0;
+  commands = new StepDecisionCommands({
+    decisions: { assertMayDecide, assertMaySign, decide },
+    engine,
+    signing,
+    idempotency,
+    logger: { info: vi.fn() },
   });
 });
 
 const send = (body: unknown = { outcome: 'approved' }, sent: RequestHeaders = headers) =>
-  commands.decide({ principal, scope, projectId: PROJECT, stepId: STEP, headers: sent, body });
+  commands.decide({
+    principal,
+    scope,
+    projectId: PROJECT,
+    stepId: STEP,
+    headers: sent,
+    body,
+    request,
+  });
 
 describe('the step decision command', () => {
   it('decides with the version from If-Match and answers with the step and its new ETag', async () => {
@@ -104,6 +159,7 @@ describe('the step decision command', () => {
         stepId: STEP,
         headers,
         body: { outcome: 'approved' },
+        request,
       }),
     ).rejects.toThrow('seat');
     expect(decide).not.toHaveBeenCalled();
