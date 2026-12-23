@@ -87,6 +87,23 @@ describe('the records', () => {
     expect(sheet).not.toContain('No comments');
   });
 
+  it('links_the_files_that_were_sent_not_only_their_names', async () => {
+    await renderApp({ path: `${base}/sent/sms-006` });
+
+    const sheet = await screen.findByRole('link', { name: /review sheet\.pdf/i });
+    expect(sheet.getAttribute('href')).toContain('/communication/sent/sms-006/review-sheet');
+    expect(screen.getByRole('link', { name: /SUB-LH-MAS-007 ·/ })).toBeInTheDocument();
+  });
+
+  it('shows_the_actions_of_the_meetings_on_the_project_home', async () => {
+    await renderApp({
+      path: `/projects/${TEST_PROJECT.projectId}`,
+      projects: asParty('lead_consultant'),
+    });
+
+    expect(await screen.findByRole('heading', { name: 'From meetings' })).toBeInTheDocument();
+  });
+
   it('names_the_authority_requirements_still_missing', async () => {
     await renderApp({ path: `${base}/handover` });
 

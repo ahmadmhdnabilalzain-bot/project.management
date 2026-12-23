@@ -115,10 +115,15 @@ function ActionsRegister() {
       </div>
       <Register
         caption={t('actions')}
-        // The whole courses come first, to be found at once.
+        // The whole courses come first, then what is still to be checked, soonest first.
         rows={actions
           .filter(inView[view])
-          .toSorted((a, b) => Number(b.featured) - Number(a.featured))}
+          .toSorted(
+            (a, b) =>
+              Number(b.featured) - Number(a.featured) ||
+              (a.nextCheckDay ?? Number.MAX_SAFE_INTEGER) -
+                (b.nextCheckDay ?? Number.MAX_SAFE_INTEGER),
+          )}
         getRowId={(a) => a.code}
         searchText={(a) => `${a.code} ${a.title} ${a.titleAr} ${person(a.owner)}`}
         columns={[
