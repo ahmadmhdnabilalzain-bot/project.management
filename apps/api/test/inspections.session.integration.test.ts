@@ -336,6 +336,9 @@ describe('a work inspection, from draft to result', () => {
     ]);
     const gone = await (await as(developer)).request('GET', `${BASE}/inspection-requests/${id}`);
     expect([403, 404]).toContain(gone.statusCode);
+    await run(`update project_members set deleted_at = null where user_id = $1`, [
+      developer.userId,
+    ]);
   });
 
   it('pages the list, replays a key and takes one of two acceptances', async () => {
@@ -379,5 +382,155 @@ describe('a work inspection, from draft to result', () => {
       ),
     );
     expect(both.map((r) => r.statusCode).sort()).toEqual([200, 409]);
+  });
+
+  it('shows no draft and none of the contractor’s words to the client', async () => {
+    const statusFor = async (id: string) =>
+      (await (await as(developer)).request('GET', `${BASE}/inspection-requests/${id}`)).statusCode;
+    const listed = async () =>
+      (await (await as(developer)).request('GET', `${BASE}/inspection-requests?limit=100`))
+        .json<{ items: { id: string }[] }>()
+        .items.map((item) => item.id);
+
+    const id = await draft({ notes: 'Between us.' });
+    expect(await statusFor(id)).toBe(404);
+    expect(await listed()).not.toContain(id);
+    await ok(act(engineer, id, '/checklist', answers('yes'), 'PUT'));
+    await ok(act(engineer, id, '/submit', SLOT));
+    expect(await read(developer, id)).toMatchObject({
+      noItpReason: null,
+      notes: null,
+      decisions: [],
+    });
+    await ok(decide(id, 'revise_and_resubmit', 'Drawings missing.'));
+    expect((await read(developer, id)).decisions).toEqual([]);
+    // The next attempt is a draft again: inside the contractor until it is sent.
+    await ok(act(engineer, id, '/attempts'));
+    expect(await statusFor(id)).toBe(404);
+    expect(await listed()).not.toContain(id);
+    const toInspector = await read(inspector, id);
+    expect(toInspector).toMatchObject({ notes: null, checklist: [] });
+    // Never sent, then cancelled: still never the client's.
+    const unsent = await draft();
+    await ok(act(engineer, unsent, '/cancel', { reason: 'Raised twice.' }));
+    expect(await statusFor(unsent)).toBe(404);
+    expect(await listed()).not.toContain(unsent);
+  });
+
+  it('keeps why each attempt was returned or rejected, for the companies involved', async () => {
+    const id = await scheduled();
+    await ok(decide(id, 'rejected', 'The cover is short.'));
+    expect((await read(engineer, id)).decisions).toMatchObject([
+      { attemptNo: 1, outcome: 'rejected', comment: 'The cover is short.' },
+    ]);
+    await ok(act(engineer, id, '/attempts'));
+    await ok(act(engineer, id, '/checklist', answers('yes'), 'PUT'));
+    await ok(act(engineer, id, '/submit', SLOT));
+    await ok(decide(id, 'revise_and_resubmit', 'Drawings missing.'));
+    for (const person of [engineer, inspector]) {
+      expect((await read(person, id)).decisions).toMatchObject([
+        { attemptNo: 1, outcome: 'rejected', comment: 'The cover is short.' },
+        { attemptNo: 2, outcome: 'returned', comment: 'Drawings missing.' },
+      ]);
+    }
+    await expect(
+      run(`update inspection_attempts set returned_reason = 'x' where returned_at is not null`),
+    ).rejects.toThrow(/cannot change/);
+  });
+
+  it('lists only the trade and places a person is limited to, in full pages', async () => {
+    const tower = await node('location_nodes', 'building', 'B7');
+    const inScope = await draft({ locationNodeId: tower, disciplineCode: 'MEP' });
+    await draft({ locationNodeId: tower });
+    await draft({ disciplineCode: 'MEP' });
+    const second = await draft({ locationNodeId: tower, disciplineCode: 'MEP' });
+    const limited = await seatsOn(run, TENANT).colleague(PROJECT, engineer, 'site_engineer');
+    await run(
+      `update project_member_roles
+         set abac_conditions = jsonb_build_object('disciplines', array['MEP'],
+           'locations', array[$2::text])
+         where project_member_id in (select id from project_members where user_id = $1)`,
+      [limited.userId, tower],
+    );
+    const browser = await as(limited);
+    const page = async (cursor?: string) =>
+      (
+        await browser.request(
+          'GET',
+          `${BASE}/inspection-requests?limit=1${cursor ? `&cursor=${cursor}` : ''}`,
+        )
+      ).json<{ items: { id: string }[]; nextCursor: string | null }>();
+    const one = await page();
+    expect(one.items.map((item) => item.id)).toEqual([second]);
+    const two = await page(one.nextCursor ?? '');
+    expect(two.items.map((item) => item.id)).toEqual([inScope]);
+    expect(two.nextCursor).toBeNull();
+  });
+
+  it('never lets one person both make and judge, even where the records say they could', async () => {
+    const rows = (column: 'created_by' | 'submitted_by', id: string) =>
+      column === 'created_by'
+        ? run(`update inspection_requests set created_by = $2 where id = $1`, [
+            id,
+            inspector.userId,
+          ])
+        : run(`update inspection_attempts set submitted_by = $2 where request_id = $1`, [
+            id,
+            inspector.userId,
+          ]);
+
+    // Nobody else can inspect what the only inspector created: the request is not sent.
+    const own = await draft();
+    await ok(act(engineer, own, '/checklist', answers('yes'), 'PUT'));
+    await rows('created_by', own);
+    await ok(act(engineer, own, '/submit', SLOT), 422);
+
+    // The same fault found only at the decision: refused in words.
+    const late = await scheduled();
+    await ok(act(inspector, late, '/checklist', answers('yes'), 'PUT'));
+    const { openStep } = await read(inspector, late);
+    await rows('created_by', late);
+    const browser = await as(inspector);
+    const refused = await browser.request(
+      'POST',
+      `${BASE}/workflow/steps/${openStep?.stepId ?? ''}/decisions`,
+      headersOf(openStep?.rowVersion, randomUUID()),
+      undefined,
+      { outcome: 'approved' },
+    );
+    expect(refused.statusCode, refused.body).toBe(403);
+
+    // Whoever sent it does not agree its time.
+    const sent = await draft();
+    await ok(act(engineer, sent, '/checklist', answers('yes'), 'PUT'));
+    await ok(act(engineer, sent, '/submit', SLOT));
+    await rows('submitted_by', sent);
+    await ok(act(inspector, sent, '/slots', { action: 'accept' }), 403);
+
+    // Whoever reported an action done does not accept it.
+    const place2 = await node('location_nodes', 'building', 'B8');
+    const id = await draft({ locationNodeId: place2 });
+    await ok(act(engineer, id, '/checklist', answers('yes'), 'PUT'));
+    await ok(act(engineer, id, '/submit', SLOT));
+    await ok(act(inspector, id, '/slots', { action: 'accept' }));
+    await ok(act(inspector, id, '/checklist', answers('yes'), 'PUT'));
+    await ok(
+      act(
+        inspector,
+        id,
+        '/comment-actions',
+        { actions: [{ text: 'Seal it.', lang: 'en', dueOn: '2099-02-01' }] },
+        'PUT',
+      ),
+    );
+    await ok(decide(id, 'approved_with_comments', 'See the action.'));
+    const [action] = (await read(engineer, id)).commentActions;
+    const path = `/comment-actions/${action?.id ?? ''}`;
+    await ok(act(engineer, id, `${path}/done`));
+    await run(`update wir_comment_actions set done_by = $2 where id = $1`, [
+      action?.id,
+      inspector.userId,
+    ]);
+    await ok(act(inspector, id, `${path}/accept`), 403);
   });
 });

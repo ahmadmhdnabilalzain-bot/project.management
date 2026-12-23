@@ -128,6 +128,9 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'inspection_attempts.result_comment': {
     guardedBy: 'WorkflowEngineService decision comment: MoneyGuard.checkAll',
   },
+  'inspection_attempts.returned_reason': {
+    guardedBy: 'WorkflowEngineService decision comment: MoneyGuard.checkAll',
+  },
   'inspection_checklist_items.inspector_answer': {
     notFreeText: 'A closed list (CHECK constraint).',
   },

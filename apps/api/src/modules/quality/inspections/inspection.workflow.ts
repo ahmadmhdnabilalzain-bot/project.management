@@ -85,9 +85,8 @@ export class InspectionWorkflow implements WorkflowModulePort, AssigneeResolver 
       organisationId,
       record: request,
     });
-    return users
-      .filter((userId) => userId !== request.createdBy)
-      .map((userId) => ({ userId, organisationId }));
+    // The policy already leaves out whoever created the request (maker-checker, R-54).
+    return users.map((userId) => ({ userId, organisationId }));
   }
 
   /** A step nobody can take would never open: the submit is refused instead. */
@@ -128,14 +127,14 @@ export class InspectionWorkflow implements WorkflowModulePort, AssigneeResolver 
     } else if (drafted.length > 0) {
       await this.repository.replaceDraftActions(tx, attempt.id, []);
     }
-    if (status !== 'returned') {
-      await this.repository.updateAttempt(tx, attempt.id, {
-        result: status,
-        resultComment: context.decisions.at(-1)?.comment ?? null,
-        inspectedBy: userId,
-        inspectedAt: at,
-      });
-    }
+    const comment = context.decisions.at(-1)?.comment ?? null;
+    await this.repository.updateAttempt(
+      tx,
+      attempt.id,
+      status === 'returned'
+        ? { returnedReason: comment, returnedAt: at }
+        : { result: status, resultComment: comment, inspectedBy: userId, inspectedAt: at },
+    );
     await this.repository.update(tx, request.id, { status, updatedBy: userId, updatedAt: at });
   }
 

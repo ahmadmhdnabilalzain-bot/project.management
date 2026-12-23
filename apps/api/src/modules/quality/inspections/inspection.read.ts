@@ -3,9 +3,9 @@ import type { InspectionDetail, InspectionList, InspectionSummary } from '@pm/co
 import type { Principal } from '@pm/policy';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { InstantPosition } from '../../../platform/http/cursor/instant-position.js';
-import { may, visibilityOf } from './inspection.access.js';
+import { may, reachOf, visibilityOf } from './inspection.access.js';
 import { inspectionNotFound } from './inspection.errors.js';
-import type { InspectionRepository, StoredRequest } from './inspection.repository.js';
+import type { AttemptRow, InspectionRepository, StoredRequest } from './inspection.repository.js';
 
 export interface Caller {
   readonly principal: Principal;
@@ -37,6 +37,20 @@ export const summaryOf = (
   rowVersion: request.rowVersion,
 });
 
+/** What one attempt came to, if anything yet. */
+function decisionOf(attempt: AttemptRow): InspectionDetail['decisions'] {
+  const { attemptNo, result, inspectedAt, returnedAt } = attempt;
+  if (result !== null && inspectedAt !== null) {
+    const outcome = result as InspectionDetail['decisions'][number]['outcome'];
+    return [{ attemptNo, outcome, comment: attempt.resultComment, at: inspectedAt.toISOString() }];
+  }
+  if (returnedAt !== null) {
+    const comment = attempt.returnedReason;
+    return [{ attemptNo, outcome: 'returned', comment, at: returnedAt.toISOString() }];
+  }
+  return [];
+}
+
 export class InspectionReads {
   constructor(
     private readonly repository: InspectionRepository,
@@ -57,34 +71,18 @@ export class InspectionReads {
     return { request, isInvolved: visibility === 'full' };
   }
 
-  /**
-   * A page of what the caller may see. Rows the caller may not see are skipped here, so further
-   * pages are read until the page is full or the list ends.
-   */
+  /** A page of what the caller may see. The query holds the filter: hidden rows are not read. */
   async list(
     tx: TenantTransaction,
     { principal, projectId }: Caller,
     filter: { readonly status?: string | undefined; readonly after?: InstantPosition | undefined },
     limit: number,
   ): Promise<{ items: InspectionList['items']; next: InstantPosition | null }> {
-    const shown: StoredRequest[] = [];
-    let after = filter.after;
-    let next: InstantPosition | null = null;
-    let lastShown: InstantPosition | null = null;
-    for (;;) {
-      const rows = await this.repository.list(tx, projectId, { ...filter, after }, limit + 1);
-      for (const row of rows) {
-        if (visibilityOf(principal, projectId, row) === 'hidden') continue;
-        if (shown.length === limit) {
-          next = lastShown;
-          break;
-        }
-        shown.push(row);
-        lastShown = row.position;
-      }
-      if (next !== null || rows.length <= limit) break;
-      after = rows.at(-1)?.position;
-    }
+    const places = await this.repository.places(tx, projectId);
+    const reach = reachOf(principal, projectId, places);
+    const rows = await this.repository.list(tx, projectId, reach, filter, limit + 1);
+    const shown = rows.slice(0, limit);
+    const next = rows.length > limit ? (shown.at(-1)?.position ?? null) : null;
     const times = await this.repository.scheduledTimes(
       tx,
       shown.map((row) => row.id),
@@ -98,7 +96,11 @@ export class InspectionReads {
     const attempt = await this.repository.attempt(tx, request);
     const scheduled = await this.repository.scheduledTimes(tx, [request.id]);
     const isInspector = principal.orgId === request.counterpartOrgId;
-    const items = isInvolved ? await this.repository.items(tx, attempt.id) : [];
+    // An attempt that was not sent stays inside the company that is writing it.
+    const readsAttempt =
+      isInvolved && (principal.orgId === request.ownerOrgId || attempt.submittedAt !== null);
+    const decisions = isInvolved ? await this.repository.attempts(tx, request.id) : [];
+    const items = readsAttempt ? await this.repository.items(tx, attempt.id) : [];
     const slots = isInvolved ? await this.repository.slots(tx, attempt.id) : [];
     const actions = isInvolved ? await this.repository.actions(tx, attempt.id) : [];
     const openStep =
@@ -109,10 +111,11 @@ export class InspectionReads {
         : null;
     return {
       ...summaryOf(request, scheduled.get(request.id) ?? null),
-      noItpReason: request.noItpReason,
-      notes: isInvolved ? attempt.notes : null,
+      noItpReason: isInvolved ? request.noItpReason : null,
+      notes: readsAttempt ? attempt.notes : null,
       lang: attempt.lang as InspectionDetail['lang'],
       result: attempt.result as InspectionDetail['result'],
+      decisions: decisions.flatMap(decisionOf),
       isInvolved,
       checklist: items.map((item) => ({
         itemKey: item.itemKey,

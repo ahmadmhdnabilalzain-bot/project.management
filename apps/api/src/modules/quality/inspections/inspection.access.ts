@@ -7,6 +7,7 @@ export interface InspectionAttributes {
   readonly counterpartOrgId: string | null;
   readonly disciplineCode: string;
   readonly locationPath: string | null;
+  readonly status?: string;
   /** Who created it: `wir:inspect` is maker-checker (R-54) and fails closed without makers. */
   readonly createdBy?: string;
 }
@@ -43,6 +44,10 @@ export const may = (
   decide({ principal, permission, resource: inspectionResource(principal, projectId, record) })
     .effect === 'allow';
 
+/** Never sent has no inspecting company; a new attempt is a draft again. */
+export const isUnsent = (record: InspectionAttributes): boolean =>
+  record.counterpartOrgId === null || record.status === 'draft';
+
 export function visibilityOf(
   principal: Principal,
   projectId: string,
@@ -56,6 +61,7 @@ export function visibilityOf(
       ownerOrgId: record.ownerOrgId,
       counterpartOrgId: record.counterpartOrgId,
       packageOrgId: null,
+      unsent: isUnsent(record),
     },
   );
 }
@@ -87,4 +93,44 @@ export function anywhereResource(
     (resource) => decide({ principal, permission, resource }).effect === 'allow',
   );
   return allowed ?? base;
+}
+
+/** A code no role can hold: it stands for "a trade the caller has no limit to". */
+const ANOTHER_DISCIPLINE = 'another discipline';
+
+/** The places at which requests of each trade are inside the caller's scope. */
+export interface InspectionReach {
+  readonly organisationId: string;
+  readonly clientSide: boolean;
+  /** Per trade the caller's roles name, the places they reach. */
+  readonly own: ReadonlyMap<string, readonly string[]>;
+  /** The places they reach for every other trade. */
+  readonly other: readonly string[];
+}
+
+/** The single-record check (`wir:view`), applied to every place and trade a row can have. */
+export function reachOf(
+  principal: Principal,
+  projectId: string,
+  places: readonly { readonly id: string; readonly path: string }[],
+): InspectionReach {
+  const at = (disciplineCode: string): readonly string[] =>
+    places
+      .filter(({ path }) =>
+        may(principal, projectId, 'wir:view', {
+          ownerOrgId: principal.orgId,
+          disciplineCode,
+          locationPath: path,
+        }),
+      )
+      .map((place) => place.id);
+  const codes = new Set(
+    principal.assignments.flatMap((a) => (a.disciplines === 'all' ? [] : (a.disciplines ?? []))),
+  );
+  return {
+    organisationId: principal.orgId,
+    clientSide: principal.partyType === 'developer',
+    own: new Map([...codes].map((code) => [code, at(code)])),
+    other: at(ANOTHER_DISCIPLINE),
+  };
 }
