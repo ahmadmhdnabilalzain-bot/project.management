@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2026-12-23, 06:20 UTC. The leader is `session_01MHFn2pmJyvNikjPxyrMQCK`, on a new account. The audit of the whole repository (L-068) is finished; its fixes run beside the interrupted work: see Active work. Everything you need is in the repository: this page, `docs/LEDGER.md` (L-001 to L-068), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §30), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9.
+**Last updated:** 2026-12-23, 06:35 UTC. The leader is `session_01MHFn2pmJyvNikjPxyrMQCK`, on a new account. The first pass of the audit (L-068) is done and a second pass reads what it left out; the fixes run beside the interrupted work: see Active work. Everything you need is in the repository: this page, `docs/LEDGER.md` (L-001 to L-069), `docs/CHAT_HISTORY.md` (what the owner and the leader said, with every promise), `docs/design/RULINGS.md` (§1 to §30), `docs/product/r1-build-plan.md` and `docs/AGENT_PLAYBOOK.md` §9.
 
 This page lets a fresh Claude account resume with no other context. It follows
 SBAR (Situation, Background, Assessment, Recommendation), the handoff format
@@ -282,19 +282,33 @@ No business question is open.
 
 ## Active work
 
-This page and `docs/CHAT_HISTORY.md` are updated every 30 minutes (L-067).
+This page and `docs/CHAT_HISTORY.md` are updated every 30 minutes (L-067, L-069). Two hourly scheduled tasks, at minute 13 and minute 43, remind the leader. They belong to the session of this leader: a new leader sets up its own.
 
-**The audit (L-068) is finished.** Thirteen Sonnet agents read `main` at 70164799, one area each. No fault gives one company the data of another. The findings stay out of this repository until they are fixed (L-008); each fix pull request says what it corrects. If a fix branch below has no pull request and its session is gone, audit that area again.
+**The audit (L-068) is not finished.** An earlier version of this page said it was. That was wrong.
+
+- **First pass, done.** Thirteen Sonnet agents read the production code of `main` at 70164799, one area each. No fault gives one company the data of another. Most tests, some operations files, parts of some migrations and most documents were not read.
+- **Second pass, running since 06:27** on `main` at b38552ec. Each agent has an exact list of files and logs each file it has read in full. The leader compares every log with the text the agent was really shown.
+
+| Part of the second pass | Files | State |
+| --- | --- | --- |
+| Integration tests of the API, two parts | 440 | read, log checked |
+| Unit tests of the API | 368 | read, log checked |
+| Tests of the web and the packages, demo data | 249 | read, log checked |
+| Scripts, infrastructure, workflows, partly read migrations | 123 | being read |
+| Product files that were only skimmed | 107 | being read |
+| Documents, three parts | 151 | being read |
+
+The audit is done when all six rows say "read, log checked". The findings stay out of this repository until they are fixed (L-008), and the lists live on the machine of the leader: if that session is gone, repeat the rows that have no fix pull request. The corrections to the tests go together into one pull request once the second pass ends.
 
 | Fix branch | Area | Where it runs |
 | --- | --- | --- |
 | #355 `claude/fix-review-notifications` | Notices of a review step | built, migration `P-NTFSUB`; in review |
 | #350 `claude/fix-workflow-stuck-steps` | Workflow steps | built, migration `P-REASSIGN`; in review |
-| `claude/fix-event-retention-and-recovery` | Events, jobs, metrics, retention | cloud, `session_01MHFn2pZEweZZjQSvTxUjDV`; asked again at 06:02, check that it started |
+| `claude/fix-event-retention-and-recovery` | Events, jobs, metrics, retention | cloud, `session_01MHFn2pZEweZZjQSvTxUjDV`; being built since 06:01 |
 | `claude/fix-draft-files` | Files of drafts, attachments | agent of the leader |
 | #356 `claude/fix-attendance-devices` | Attendance devices | built, migration `P-ATTDEV`; in review |
 | #357 `claude/fix-numbering-and-calendar` | Number patterns, holidays | built, migration `P-CAL`; in review |
-| #351 `claude/fix-web-audit` | Web | built; in review |
+| #351 `claude/fix-web-audit` | Web | FIX: an unattended browser must not sign itself in again; agent of the leader |
 | #354 `claude/fix-guards-and-keys` | Money guard, person keys, logs | built, migration `P-CANARYFK`; in review |
 | `claude/fix-http-and-paging` | Lists, errors, route checks | agent of the leader |
 
@@ -330,9 +344,9 @@ Status words:
 
 | PR / branch | Slice | Status | What is left |
 | --- | --- | --- | --- |
-| #347 `claude/p4-attendance-by-hand` | M10-2a slice B: hand entries, co-signing, review queue | FIX (list sent 06:13), migration `M10-2b`, session `session_01MHFn2tf449TScSx6xhrqhH` | Also moves the attendance list to the shared cursor signer (§28) and checks what `grant_live_reader` shows a consultant about the time of a swipe. |
+| #347 `claude/p4-attendance-by-hand` | M10-2a slice B: hand entries, co-signing, review queue | corrected at `8a851ef7`, the leader reads the corrected items; migration `M10-2b`, session `session_01MHFn2tf449TScSx6xhrqhH` | Also moves the attendance list to the shared cursor signer (§28) and checks what `grant_live_reader` shows a consultant about the time of a swipe. |
 | Drawings for a company that joins, next | none | to do | A notice to the recipient, and the screen, which needs `actions` and a read of the companies that lack a revision. |
-| #325 `claude/pc-owner-decisions` | M02-12b, submittal screens | REVIEW, built at `3b85b044`, session `session_01MHFn2qqs6Eykhpq9iknZXM` | The accepted look and the corrections of the code review were lost and are made again: 1. Blocking: after a refused save, a second save undoes a colleague's change. 2. When a colleague decides first, the typed reason vanishes without a word. 3. No test that work packages stay within their project. 4. "Try again" after a failed upload can add the file twice. 5. A new file link on every change. The drawing sits beside the decision, and the list says what waits and what is late. A bucket that is already set up needs the CORS rule of `infra/storage/cors.template.json` applied again. |
+| #325 `claude/pc-owner-decisions` | M02-12b, submittal screens | FIX (list sent 06:18), merges after #351 and #349, session `session_01MHFn2qqs6Eykhpq9iknZXM` | The accepted look and the corrections of the code review were lost and are made again: 1. Blocking: after a refused save, a second save undoes a colleague's change. 2. When a colleague decides first, the typed reason vanishes without a word. 3. No test that work packages stay within their project. 4. "Try again" after a failed upload can add the file twice. 5. A new file link on every change. The drawing sits beside the decision, and the list says what waits and what is late. A bucket that is already set up needs the CORS rule of `infra/storage/cors.template.json` applied again. |
 | #349 `claude/p4-submittals-after-answer` | M02-4b, submittals after the answer | REVIEW, session `session_01MHFn2qJuksBajxorkUkvid` | New revision of a returned submittal, recall, withdrawal, the drawing number and the canonical copy checked at submit, an expected refusal logged as information. |
 | Submittals, later | none | to do | A due date for the review: 14 calendar days for materials and shop drawings, 7 for method statements (design 02). It reminds and escalates; it never accepts by itself. A returned record in "Waiting for us" of the contractor. An audit entry for each opening of a submittal file, as for drawings. Company names in Arabic. A CI job for the browser story. A route that lists locations, for the picker. Real files behind the demo submittals. |
 | #348 `claude/p4-party-hand-over` | Hand-over of records (`docs/design/party-hand-over.md`) | REVIEW, migration `P-HANDOVER`, session `session_01MHFn2sZYNvT2PJpsApao5b` | Until it is on main, a company that alone holds records can be suspended but not removed (`GR015`). |
