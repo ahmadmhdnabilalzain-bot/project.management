@@ -15,3 +15,4 @@ apps/api/drizzle
 .markdownlint-cli2.jsonc
 infra
 scripts
+.story/

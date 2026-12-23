@@ -66,6 +66,11 @@ export function NavList({ id, isCollapsed = false, onNavigate }: NavListProps) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const [open, setOpen] = useOpenGroups();
   const listId = useId();
+  // One module's address can sit inside another's. On the inner module's pages the outer one is
+  // not the current page, so it matches its own address only.
+  const isWithin = (address: string) => pathname === address || pathname.startsWith(`${address}/`);
+  const holdsTheCurrentEntry = (outer: string) =>
+    entries.some(({ to }) => to.startsWith(`${outer}/`) && isWithin(to));
 
   const item = ({ entry, to }: VisibleEntry, isNested: boolean) => {
     const label = entry.label ? entry.label[language] : t(entry.labelKey);
@@ -74,7 +79,7 @@ export function NavList({ id, isCollapsed = false, onNavigate }: NavListProps) {
       <Link
         to={to}
         className={cx(linkClass, isNested ? 'min-h-10' : 'min-h-11')}
-        activeOptions={{ exact: entry.isExact ?? false }}
+        activeOptions={{ exact: (entry.isExact ?? false) || holdsTheCurrentEntry(to) }}
         title={isCollapsed ? label : undefined}
         onClick={onNavigate}
       >
@@ -99,9 +104,7 @@ export function NavList({ id, isCollapsed = false, onNavigate }: NavListProps) {
       ))}
       {groups.map((group) => {
         const members = entries.filter(({ entry }) => entry.group?.id === group.id);
-        const isCurrent = members.some(
-          ({ to }) => pathname === to || pathname.startsWith(`${to}/`),
-        );
+        const isCurrent = members.some(({ to }) => isWithin(to));
         const isOpen =
           isCollapsed ||
           (typeof open[group.id] === 'boolean' ? open[group.id] === true : isCurrent);
