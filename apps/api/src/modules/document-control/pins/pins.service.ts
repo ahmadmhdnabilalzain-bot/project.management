@@ -326,7 +326,7 @@ export class PinService {
       actorType: 'user',
       actorId: caller.principal.userId,
       action,
-      recordType: 'drawing_pin',
+      recordType: 'pin',
       recordId: pinId,
       after: { projectId: caller.projectId, ...after },
     });
