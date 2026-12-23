@@ -93,7 +93,7 @@ export function workItem(
   return {
     id: `0190c7a1-0000-7000-8000-${String(seq).padStart(12, '0')}`,
     projectId: PROJECT.projectId,
-    stepKey: 'consultantReview',
+    kind: 'consultantReview',
     dueAt,
     overdue: dueAt !== null && Date.parse(dueAt) < Date.now(),
     since: new Date().toISOString(),

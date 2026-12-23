@@ -3,7 +3,14 @@ import { useEffect, useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../api/errors';
 import { useReadOn } from '../../api/use-read-on';
-import { Button, Card, EmptyState, ErrorState, Skeleton } from '../../components/ui';
+import {
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  Skeleton,
+  useFocusAfterMore,
+} from '../../components/ui';
 import { useLanguage } from '../../i18n/use-language';
 import { useNow } from '../../i18n/use-now';
 import { useSignedInUser } from '../auth/session-context';
@@ -27,6 +34,12 @@ export function UpdatesPanel() {
   const now = useNow();
   const items = updates.data?.pages.flatMap((page) => page.data) ?? [];
   const newest = items[0]?.seq;
+  const sectionRef = useRef<HTMLElement>(null);
+  const askedForOlder = useFocusAfterMore(
+    sectionRef,
+    items.map((item) => item.id),
+    updates.hasNextPage,
+  );
   const { hasNextPage, isFetchingNextPage, fetchOlder } = updates;
   const readsOn = useReadOn(updates, items.length === 0);
 
@@ -34,7 +47,12 @@ export function UpdatesPanel() {
   const isConflict = failure instanceof ApiError && failure.status === 409;
 
   return (
-    <section id={UPDATES_ANCHOR} aria-labelledby={headingId} className="@container">
+    <section
+      ref={sectionRef}
+      id={UPDATES_ANCHOR}
+      aria-labelledby={headingId}
+      className="@container"
+    >
       <Card>
         <div className="flex min-h-11 flex-wrap items-center justify-between gap-2">
           <h2 id={headingId} ref={headingRef} tabIndex={-1} className="rounded-control text-lg">
@@ -108,7 +126,10 @@ export function UpdatesPanel() {
                   variant="secondary"
                   size="sm"
                   isLoading={isFetchingNextPage}
-                  onClick={() => void fetchOlder()}
+                  onClick={() => {
+                    askedForOlder();
+                    void fetchOlder();
+                  }}
                 >
                   {t('updates.older')}
                 </Button>
