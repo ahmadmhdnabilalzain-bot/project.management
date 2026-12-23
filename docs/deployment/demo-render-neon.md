@@ -620,7 +620,8 @@ the admin console, or recreate the `keycloak` database.
 
 A new demo database holds no company and no linked user, so every sign-in is refused. Run the
 [first-administrator command](../runbooks/first-administrator.md) once. Open a shell on
-`pm-demo-api` from the Render Dashboard (UNVERIFIED: the Dashboard shell was not tried here).
+`pm-demo-api` from the Render Dashboard. **UNVERIFIED:** this whole step (the Dashboard shell,
+the command and the first sign-in) was not tried on Render.
 The shell has the service's variables, so the command finds `DATABASE_MIGRATION_URL`,
 `CRYPTO_KEY_PROVIDER` and `CRYPTO_DEV_ROOT_KEY` there:
 

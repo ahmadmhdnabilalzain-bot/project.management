@@ -182,7 +182,8 @@ describe('the node list', () => {
   it('refuses the overview to a role limited to a discipline', async () => {
     const response = await harness.get('engineer', 'overview');
 
-    expect(response.statusCode).toBe(403);
+    // A refused read answers as a missing one.
+    expect(response.statusCode).toBe(404);
   });
 
   it('query_parent_id_hidden_returns_not_found', async () => {

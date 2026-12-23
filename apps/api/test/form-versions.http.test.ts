@@ -75,7 +75,8 @@ describe('who may reach a definition', () => {
       payload: { document: definition('quality.refused') },
     });
 
-    expect(response.statusCode).toBe(403);
+    // Neither may view templates here, and a refusal to such a caller is a 404.
+    expect(response.statusCode).toBe(404);
     expect(await count(`form_definition where key = 'quality.refused'`)).toBe(0);
   });
 });

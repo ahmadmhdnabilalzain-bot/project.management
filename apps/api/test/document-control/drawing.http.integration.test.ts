@@ -389,9 +389,10 @@ describe('the drawing routes', () => {
   });
 
   it('refuse a role that may only look', async () => {
-    const response = await call('POST', base, `foreman|${IDS.contractor}`, drawing);
+    // Sees the register of the whole project: the foreman, limited to an area, would not.
+    const response = await call('POST', base, `permits_liaison|${IDS.contractor}`, drawing);
 
     expect(response.statusCode, response.body).toBe(403);
-    expect(response.json()).toMatchObject({ code: 'PERMISSION_DENIED' });
+    expect(response.json()).toMatchObject({ code: 'FORBIDDEN' });
   });
 });

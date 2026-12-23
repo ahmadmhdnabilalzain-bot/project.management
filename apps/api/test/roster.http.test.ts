@@ -190,8 +190,9 @@ describe('the roster HTTP API', () => {
       expect((bodyOf(list) as { data: object[] }).data).toEqual([]);
       expect(change.statusCode).toBe(404);
     } else {
-      expect(list.statusCode).toBe(403);
-      expect(change.statusCode).toBe(403);
+      // No right to view the roster: the list and the change answer as if nothing were there.
+      expect(list.statusCode).toBe(404);
+      expect(change.statusCode).toBe(404);
     }
   });
 
@@ -433,7 +434,7 @@ describe('the roster HTTP API', () => {
     expect(codes).toHaveLength(17);
     expect(codes).toEqual([...codes].sort());
     expect(second.headers.link).toBeUndefined();
-    expect((await as(consultant).get(trades)).statusCode).toBe(403);
+    expect((await as(consultant).get(trades)).statusCode).toBe(404);
     expect((await as(contractor).get(`${trades}?cursor=nonsense`)).body).toContain(
       'CURSOR_INVALID',
     );
