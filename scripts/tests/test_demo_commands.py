@@ -121,6 +121,21 @@ class DemoCommandTest(unittest.TestCase):
         self.assertTrue(all(path.endswith("/suspend") for path in parts))
         self.assertEqual(parts[-1], "/render/postgres/dpg-ours/suspend")
 
+    def test_every_place_names_the_same_render_project(self) -> None:
+        root = Path(__file__).resolve().parents[2]
+        blueprint = (root / "render.yaml").read_text(encoding="utf-8")
+        listed = blueprint.split("\nprojects:\n", 1)[1].split("environments:", 1)[0]
+        self.assertEqual(re.findall(r"- name: (\S+)", listed), [demo.RENDER_PROJECT])
+        for place in (
+            "render.yaml",
+            "scripts/demo/render_up.py",
+            "docs/deployment/demo-render-neon.md",
+        ):
+            text = (root / place).read_text(encoding="utf-8")
+            named = set(re.findall(r"mubinflow-project[\w-]*", text))
+            with self.subTest(place=place):
+                self.assertEqual(named, {demo.RENDER_PROJECT})
+
     def test_a_service_outside_the_demo_project_is_never_touched(self) -> None:
         with mock.patch.object(demo, "SERVICES", (*demo.SERVICES, "another-app")):
             with mock.patch.object(Vendor, "do_GET", self.project_without_another_app()):
