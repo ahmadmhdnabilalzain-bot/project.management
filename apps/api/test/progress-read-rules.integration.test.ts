@@ -229,7 +229,7 @@ describe('the oversight of a company without a login', () => {
     await participant(organisationId, status);
     try {
       await expect(codes('engineer')).resolves.not.toContain('WP-CEILINGS');
-      expect((await claimCeilings()).statusCode).not.toBe(201);
+      expect((await claimCeilings()).statusCode).toBe(404);
     } finally {
       await participant(organisationId, 'active');
     }
@@ -254,7 +254,7 @@ describe('the whole-project view', () => {
   it('is not open to another contractor, which sees its own packages only', async () => {
     const whole = await harness.get('secondManager', 'overview');
 
-    expect(whole.statusCode, whole.body).not.toBe(200);
+    expect(whole.statusCode, whole.body).toBe(403);
     await expect(codes('secondManager')).resolves.toEqual(['WP-MEP-FIRST-FIX']);
   });
 });

@@ -190,8 +190,8 @@ describe('the roster HTTP API', () => {
       expect((bodyOf(list) as { data: object[] }).data).toEqual([]);
       expect(change.statusCode).toBe(404);
     } else {
-      expect([403, 404]).toContain(list.statusCode);
-      expect([403, 404]).toContain(change.statusCode);
+      expect(list.statusCode).toBe(403);
+      expect(change.statusCode).toBe(403);
     }
   });
 
@@ -357,7 +357,7 @@ describe('the roster HTTP API', () => {
     const byStart = await as(contractor).change(entry.id, { fromDate: '2099-01-01' }, '"1"');
     const planned = await as(contractor).change(entry.id, { toDate: '2099-01-01' }, '"1"');
 
-    expect([403, 404]).toContain(byRoute.statusCode);
+    expect(byRoute.statusCode).toBe(403);
     expect([byStatus.statusCode, byDate.statusCode]).toEqual([400, 422]);
     expect([codeOf(byReplanning), codeOf(byStart)]).toEqual([
       'VALIDATION_FAILED',
@@ -433,7 +433,7 @@ describe('the roster HTTP API', () => {
     expect(codes).toHaveLength(17);
     expect(codes).toEqual([...codes].sort());
     expect(second.headers.link).toBeUndefined();
-    expect((await as(consultant).get(trades)).statusCode).not.toBe(200);
+    expect((await as(consultant).get(trades)).statusCode).toBe(403);
     expect((await as(contractor).get(`${trades}?cursor=nonsense`)).body).toContain(
       'CURSOR_INVALID',
     );

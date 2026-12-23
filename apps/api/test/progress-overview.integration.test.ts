@@ -182,7 +182,7 @@ describe('the node list', () => {
   it('refuses the overview to a role limited to a discipline', async () => {
     const response = await harness.get('engineer', 'overview');
 
-    expect([403, 404]).toContain(response.statusCode);
+    expect(response.statusCode).toBe(403);
   });
 
   it('query_parent_id_hidden_returns_not_found', async () => {

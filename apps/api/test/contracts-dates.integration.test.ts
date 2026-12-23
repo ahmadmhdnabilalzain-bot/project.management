@@ -277,8 +277,7 @@ describe('recording and correcting the completion date', () => {
     const id = await recorded();
     const payload = { ...correction('2027-07-10'), reason: 'Penalty of AED 5,000,000 agreed' };
     const response = await append(id, payload);
-    expect(response.statusCode, response.body).toBeGreaterThanOrEqual(400);
-    expect(response.statusCode).toBeLessThan(500);
+    expect(response.statusCode, response.body).toBe(422);
     expect((await read(id)).adjustments).toHaveLength(1);
   });
 

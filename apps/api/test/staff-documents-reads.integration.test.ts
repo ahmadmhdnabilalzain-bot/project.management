@@ -42,7 +42,7 @@ describe('who reads the reference lists', () => {
     expect((await call('GET', '/document-types')).status).toBe(200);
     expect((await call('GET', '/requirements')).status).toBe(403);
     expect((await call('GET', '/staff-roles')).status).toBe(403);
-    expect((await call('GET', '/settings')).status).not.toBe(200);
+    expect((await call('GET', '/settings')).status).toBe(403);
   });
 
   it.each(['project_manager', 'hse_manager', 'hr_officer'] as const)(

@@ -75,7 +75,7 @@ describe('who may reach a definition', () => {
       payload: { document: definition('quality.refused') },
     });
 
-    expect([403, 404]).toContain(response.statusCode);
+    expect(response.statusCode).toBe(403);
     expect(await count(`form_definition where key = 'quality.refused'`)).toBe(0);
   });
 });
