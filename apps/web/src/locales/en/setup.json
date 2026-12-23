@@ -87,5 +87,51 @@
     "title": "Remove {{name}}?",
     "body": "They lose access to this company at once, with every seat on every project through it. What they recorded stays."
   },
-  "failed": "The change was not made"
+  "failed": "The change was not made",
+  "tabs": {
+    "label": "Set-up",
+    "companies": "Companies",
+    "projects": "Projects"
+  },
+  "projects": {
+    "title": "Projects",
+    "add": "Create a project",
+    "caption": "Projects",
+    "name": "Project",
+    "code": "Code",
+    "empty": "No projects yet"
+  },
+  "projectForm": {
+    "title": "Create a project",
+    "name": "Project name",
+    "code": "Project code",
+    "codeHint": "2 to 16 capital letters and digits. It is printed in record numbers and cannot be shared by two projects.",
+    "hostAs": "What your company is on this project",
+    "nameMissing": "Enter the name.",
+    "codeWrong": "Use 2 to 16 capital letters and digits."
+  },
+  "project": {
+    "companies": "Companies on the project",
+    "caption": "Companies on this project",
+    "part": "Their part",
+    "status": "Status",
+    "appoint": "Appoint a company",
+    "activate": "Activate",
+    "notFound": "There is no such project, or you cannot see it.",
+    "noCompanies": "No companies yet",
+    "statusInvited": "Invited",
+    "statusActive": "Active",
+    "statusSuspended": "Suspended",
+    "statusRemoved": "Removed",
+    "waitingAcceptance": "Waiting for their administrator to sign in",
+    "waitingActivation": "Ready to activate"
+  },
+  "appoint": {
+    "title": "Appoint a company",
+    "company": "Company",
+    "part": "Their part on the project",
+    "contract": "Contract reference (optional)",
+    "choose": "Choose…",
+    "missing": "Choose the company and their part."
+  }
 }

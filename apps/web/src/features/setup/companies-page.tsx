@@ -17,6 +17,7 @@ import { useSignedInUser } from '../auth/session-context';
 import { CompanyDialog } from './company-dialog';
 import { useCompanyName } from './company-name';
 import { useCompanies } from './queries';
+import { SetupTabs } from './setup-tabs';
 
 export function CompaniesPage() {
   const { t } = useTranslation(['setup', 'shell']);
@@ -53,6 +54,7 @@ export function CompaniesPage() {
 
   return (
     <>
+      <SetupTabs />
       <PageHeader
         title={t('companies.title')}
         isMain

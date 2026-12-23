@@ -39,8 +39,29 @@ const PERMISSIONS = [
   'user:suspend',
   'invitation:view',
   'invitation:revoke',
+  'project:create',
+  'participant:view',
+  'participant:invite',
+  'participant:edit',
 ];
 const page1 = (data: readonly unknown[]) => ({ data, page: { limit: 100, nextCursor: null } });
+
+const PROJECT_RECORD = {
+  id: '0190c7a1-0000-7000-8000-0000000000e1',
+  name: 'Creek Tower Residences Phase Two',
+  code: 'CT02',
+  stage: 'design',
+};
+const PARTICIPATION = {
+  participantId: '0190c7a1-0000-7000-8000-0000000000e2',
+  organisationId: GUEST.id,
+  organisationName: GUEST.legalNameEn,
+  partyType: 'main_contractor',
+  status: 'invited',
+  isHost: false,
+  shortCode: 'EC',
+  waitingFor: 'activation',
+};
 
 async function open(page: Page) {
   await signIn(page, { companyPermissions: PERMISSIONS });
@@ -51,6 +72,15 @@ async function open(page: Page) {
       if (path.endsWith('/companies')) return route.fulfill({ json: page1([HOST, GUEST]) });
       if (path.endsWith('/members')) return route.fulfill({ json: page1([]) });
       return route.fulfill({ json: page1([INVITATION]) });
+    },
+  );
+  await page.route(
+    (url) => url.pathname.startsWith('/api/v1/project-register'),
+    (route) => {
+      const path = new URL(route.request().url()).pathname;
+      return route.fulfill({
+        json: page1(path.endsWith('/participants') ? [PARTICIPATION] : [PROJECT_RECORD]),
+      });
     },
   );
 }
@@ -77,6 +107,12 @@ for (const width of [834, 1440]) {
       await expect(page.getByRole('dialog')).toBeVisible();
       expect(await seriousViolations(page)).toEqual([]);
       await shot(page, `invite-${String(width)}-${language}`);
+
+      await page.goto(`/set-up/projects/${PROJECT_RECORD.id}`);
+      await expect(page.getByRole('button', { name: /Activate|تفعيل/ })).toBeVisible();
+      expect(await seriousViolations(page)).toEqual([]);
+      expect(await outsideTheViewport(page)).toEqual([]);
+      await shot(page, `project-${String(width)}-${language}`);
     });
   }
 }

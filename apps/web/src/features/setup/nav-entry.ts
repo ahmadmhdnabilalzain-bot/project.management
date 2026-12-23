@@ -6,7 +6,7 @@ export const navEntry: NavEntry = {
   moduleId: 'tenancy',
   labelKey: 'nav.setUp',
   icon: BuildingIcon,
-  to: '/set-up/companies',
+  to: '/set-up',
   scope: 'app',
   companyPermission: 'organisation:view',
   order: NAV_ORDER.system - 1,

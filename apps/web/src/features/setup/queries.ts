@@ -1,18 +1,27 @@
 import {
+  activateParticipantRoute,
+  appointCompanyRoute,
   createCompanyRoute,
+  createProjectRoute,
   inviteMemberRoute,
   listCompaniesRoute,
   listCompanyMembersRoute,
   listInvitationsRoute,
+  listParticipationsRoute,
+  listRegisteredProjectsRoute,
   removeMemberRoute,
   renewInvitationRoute,
   withdrawInvitationRoute,
+  type AppointCompany,
   type Company,
   type CreateCompany,
+  type CreateProject,
   type InviteMember,
   type IssuedInvitationAnswer,
   type Member,
   type OpenInvitation,
+  type Participation,
+  type Project,
 } from '@pm/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { unexpectedAnswer, unlessRefused } from '../../api/answers';
@@ -166,6 +175,89 @@ export function useTakeAway(scope: ProjectScope, companyId: string) {
       }
       await client.call(removeMemberRoute, {
         params: { companyId, membershipId: asked.remove },
+      });
+    },
+    onSettled: refresh,
+  });
+}
+
+export function useRegisteredProjects(scope: ProjectScope) {
+  const client = useApiClient();
+  const query = useQuery({
+    queryKey: [...setupKey(scope), 'projects'],
+    queryFn: ({ signal }) =>
+      readAll<Project>(async (cursor) => {
+        const { data, status } = await client.call(listRegisteredProjectsRoute, {
+          signal,
+          query: { limit: PAGE, cursor },
+        });
+        if (!('page' in data)) {
+          throw unexpectedAnswer(listRegisteredProjectsRoute.operationId, status);
+        }
+        return data;
+      }),
+  });
+  return { ...query, data: unlessRefused(query.data, query.error) };
+}
+
+export function useParticipations(scope: ProjectScope, projectId: string) {
+  const client = useApiClient();
+  const query = useQuery({
+    queryKey: [...setupKey(scope), 'projects', projectId, 'participants'],
+    queryFn: ({ signal }) =>
+      readAll<Participation>(async (cursor) => {
+        const { data, status } = await client.call(listParticipationsRoute, {
+          signal,
+          params: { projectId },
+          query: { limit: PAGE, cursor },
+        });
+        if (!('page' in data)) {
+          throw unexpectedAnswer(listParticipationsRoute.operationId, status);
+        }
+        return data;
+      }),
+  });
+  return { ...query, data: unlessRefused(query.data, query.error) };
+}
+
+export function useCreateProject(scope: ProjectScope) {
+  const client = useApiClient();
+  const keyFor = useOperationKey();
+  const refresh = useRefresh(scope);
+  return useMutation({
+    mutationFn: async (body: CreateProject): Promise<Project> => {
+      const { data, status } = await client.call(createProjectRoute, {
+        body,
+        idempotencyKey: keyFor(['project', body]),
+      });
+      if (!('stage' in data)) throw unexpectedAnswer(createProjectRoute.operationId, status);
+      return data;
+    },
+    onSettled: refresh,
+  });
+}
+
+/** An appointment, or bringing one into force. */
+export function useAppointment(scope: ProjectScope, projectId: string) {
+  const client = useApiClient();
+  const keyFor = useOperationKey();
+  const refresh = useRefresh(scope);
+  return useMutation({
+    mutationFn: async (
+      asked: { appoint: AppointCompany } | { activate: string },
+    ): Promise<void> => {
+      const idempotencyKey = keyFor(['appointment', projectId, asked]);
+      if ('appoint' in asked) {
+        await client.call(appointCompanyRoute, {
+          params: { projectId },
+          body: asked.appoint,
+          idempotencyKey,
+        });
+        return;
+      }
+      await client.call(activateParticipantRoute, {
+        params: { projectId, participantId: asked.activate },
+        idempotencyKey,
       });
     },
     onSettled: refresh,

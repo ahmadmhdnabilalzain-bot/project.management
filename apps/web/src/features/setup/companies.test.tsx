@@ -44,6 +44,18 @@ describe('the register of companies', () => {
   });
 });
 
+describe('the menu', () => {
+  it('leads to the companies and stays marked on every set-up page', async () => {
+    await open('/set-up');
+    expect(await screen.findByRole('link', { name: 'Gulf Build' })).toBeInTheDocument();
+    const nav = screen.getByRole('navigation', { name: 'Main navigation' });
+    expect(within(nav).getByRole('link', { name: 'Set-up' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+  });
+});
+
 describe('one company', () => {
   it("makes another company's first administrator, and shows the link once", async () => {
     const server = fakeSetup();

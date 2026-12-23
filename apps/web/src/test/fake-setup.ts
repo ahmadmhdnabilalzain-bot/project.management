@@ -2,6 +2,8 @@ import type {
   Company,
   Member,
   OpenInvitation,
+  Participation,
+  Project,
   RouteContract,
   SessionResponse,
 } from '@pm/contracts';
@@ -23,6 +25,10 @@ export const HOST_ADMINISTRATOR: SessionUser = testUser({
     'user:suspend',
     'invitation:view',
     'invitation:revoke',
+    'project:create',
+    'participant:view',
+    'participant:invite',
+    'participant:edit',
   ],
 });
 
@@ -72,7 +78,27 @@ export const invitation = (changes: Partial<OpenInvitation> = {}): OpenInvitatio
   ...changes,
 });
 
+export const PROJECT_RECORD: Project = {
+  id: '0190c7a1-0000-7000-8000-0000000000e1',
+  name: 'Creek Tower',
+  code: 'CT01',
+  stage: 'design',
+};
+
+export const participation = (changes: Partial<Participation> = {}): Participation => ({
+  participantId: '0190c7a1-0000-7000-8000-0000000000e2',
+  organisationId: GUEST_ID,
+  organisationName: 'Gulf Build',
+  partyType: 'main_contractor',
+  status: 'invited',
+  isHost: false,
+  shortCode: 'GB',
+  waitingFor: 'activation',
+  ...changes,
+});
+
 export interface FakeSetup {
+  readonly participations?: readonly Participation[];
   readonly companies?: readonly Company[];
   readonly members?: readonly Member[];
   readonly invitations?: readonly OpenInvitation[];
@@ -92,6 +118,10 @@ export function fakeSetup(server: FakeSetup = {}) {
         return ok(page(server.members ?? []));
       case 'listCompanyInvitations':
         return ok(page(server.invitations ?? []));
+      case 'listRegisteredProjects':
+        return ok(page([PROJECT_RECORD]));
+      case 'listProjectParticipants':
+        return ok(page(server.participations ?? []));
     }
     if (server.refusal) return Promise.reject(server.refusal);
     switch (route.operationId) {
@@ -105,6 +135,11 @@ export function fakeSetup(server: FakeSetup = {}) {
           expiresAt: invitation().expiresAt,
           link: 'https://example.test/invitation#one-time',
         });
+      case 'createProject':
+        return ok(PROJECT_RECORD);
+      case 'appointCompany':
+      case 'activateParticipant':
+        return ok(participation({ status: 'active', waitingFor: null }));
       case 'withdrawCompanyInvitation':
       case 'removeCompanyMember':
         return ok({});
