@@ -25,6 +25,7 @@ import {
   join,
   read,
   run,
+  SECOND_CONTRACTOR,
   sendNextRevision,
   sent,
   startWorld,
@@ -315,6 +316,16 @@ describe('a company that joins later', () => {
     expect(await holds(checking, orgId)).toBeUndefined();
   });
 
+  it('is given what was sent when the sending company becomes active again', async () => {
+    const id = await reachedConsultant();
+    const orgId = randomUUID();
+    await addCompany(orgId, 'Missed', 'cost_consultant');
+
+    await activated(IDS.contractor, randomUUID());
+
+    expect(await holds(id, orgId)).toBe('copy');
+  });
+
   it('is run twice without harm', async () => {
     const id = await reachedConsultant();
     const orgId = randomUUID();
@@ -378,6 +389,7 @@ describe('the submittals that exist when this is installed', () => {
       expect(await holds(revisionId, orgId)).toBe('copy');
       expect(await holds(checking, orgId)).toBeUndefined();
     }
+    expect(await holds(reached, SECOND_CONTRACTOR)).toBeUndefined();
     expect((await read('developer', reached)).id).toBe(reached);
     const forced = await run<{ n: string }>(
       `select count(*) as n from pg_class where relrowsecurity and not relforcerowsecurity
