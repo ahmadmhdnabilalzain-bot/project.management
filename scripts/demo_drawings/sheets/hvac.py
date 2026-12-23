@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import building as b
 from cad import Sheet
 from frame import Info, frame
@@ -44,6 +46,7 @@ def build(revision: str) -> tuple[Sheet, Info]:
         references=("ARC-GA-101  General arrangement", "ARC-RCP-210 Reflected ceiling plan", "ELV-CC-301  CCTV layout"),
         drawn="S.A.", checked="M.R.",
     )
+    info = replace(info, area=((100, 8100, 39400, 9900),))
     frame(sheet, info)
     return sheet, info
 
