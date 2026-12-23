@@ -48,6 +48,8 @@ export interface ClaimView {
   readonly due: string;
   readonly paid: string | undefined;
   readonly daysLate: number;
+  /** Days a paid claim was settled ahead of its due day. */
+  readonly daysEarly: number;
   readonly variations: readonly string[];
   /** Absent for anyone but the contractor that raised the claim (L-062). */
   readonly money?: ClaimMoney;
@@ -77,6 +79,7 @@ export function claimViews(viewer: Viewer, data: MoneyData): readonly ClaimView[
       due: claim.due_date,
       paid: claim.paid_date,
       daysLate: daysLate(claim.due_day, claim.paid_day),
+      daysEarly: claim.paid_day === null ? 0 : Math.max(0, claim.due_day - claim.paid_day),
       variations: claim.variations,
       ...(claim.amounts && isOwn(viewer, claim.contractor)
         ? {

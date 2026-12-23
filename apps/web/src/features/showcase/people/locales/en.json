@@ -19,7 +19,7 @@
     "valid": "Valid",
     "expiring": "Expiring within 30 days",
     "expired": "Expired",
-    "registered": "Registered"
+    "registered": "No expiry date"
   },
   "standing": {
     "label": "Standing",
