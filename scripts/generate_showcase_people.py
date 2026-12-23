@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes docs/design/demo-seed/31-provisional-showcase-people.yaml for the showcase screens.
+"""Writes docs/design/demo-seed/32-provisional-showcase-people.yaml for the showcase screens.
 
 Deterministic: the same seed gives the same file. Every name is invented. The 40 workers of file 06
 and the staff positions keep their ids and names; this adds what the screens show about them and
@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_demo_seed as seed_check  # noqa: E402
 
 SEED_DIR = Path(__file__).resolve().parents[1] / "docs" / "design" / "demo-seed"
-OUTPUT = SEED_DIR / "31-provisional-showcase-people.yaml"
+OUTPUT = SEED_DIR / "32-provisional-showcase-people.yaml"
 # What the screens load, one file for each kind of viewer, so that names never reach a party that
 # may only read counts. Written from the same data; run prettier on it afterwards.
 VIEWS = Path(__file__).resolve().parents[1] / "apps" / "web" / "src" / "features" / "showcase" / "people" / "data"

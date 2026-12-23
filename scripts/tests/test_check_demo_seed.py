@@ -2209,5 +2209,40 @@ class SafetyTests(unittest.TestCase):
         self.expect(lambda d: d["provisional_safety"]["incidents"][-1].update(status="closed"))
 
 
+SYSTEMS = "provisional_systems"
+
+
+def registered(doc: dict) -> dict:
+    """The first specified submission that the submittal register also holds."""
+    numbers = {s["number"] for s in doc["submittals"]}
+    return next(sub for system in doc[SYSTEMS] for sub in system["submissions"] if sub["number"] in numbers)
+
+
+class SpecifiedSystemTests(unittest.TestCase):
+    def assert_finding(self, fragment: str, mutate) -> None:
+        self.assertTrue(has(run(mutate), "PROV-SYSTEMS", fragment), fragment)
+
+    def test_a_submission_agrees_with_the_register(self) -> None:
+        self.assert_finding("in the register", lambda d: registered(d)["revisions"][-1].update(submitted_day=-2000, review_due_day=-1986))
+        self.assert_finding("in the register", lambda d: registered(d).update(title="Another title"))
+
+    def test_the_review_happens_in_order(self) -> None:
+        rev = lambda d: d[SYSTEMS][0]["submissions"][0]["revisions"][0]
+        self.assert_finding("before the submission", lambda d: rev(d).update(reviewed_day=rev(d)["submitted_day"] - 1))
+        self.assert_finding("does not fit", lambda d: rev(d).update(review_code="A"))
+        self.assert_finding("go together", lambda d: rev(d).update(stamped_day=None))
+        self.assert_finding("earlier revision", lambda d: d[SYSTEMS][0]["submissions"][0]["revisions"][1].update(submitted_day=-500))
+
+    def test_clauses_links_and_engineer_resolve(self) -> None:
+        self.assert_finding("does not have", lambda d: d[SYSTEMS][0]["submissions"][0]["revisions"][0]["values"][0].update(clause="9.9"))
+        self.assert_finding("does not exist", lambda d: d[SYSTEMS][0]["links"]["rfis"].append("rfi-999"))
+        self.assert_finding("reviewing company", lambda d: d[SYSTEMS][0].update(engineer="u-faris"))
+        self.assert_finding("used twice", lambda d: d[SYSTEMS][0]["requirements"][1].update(clause="2.1"))
+
+    def test_the_stages_come_before_the_work(self) -> None:
+        self.assert_finding("before the tender", lambda d: d["provisional_stages"]["design"]["packages"][0].update(approved_day=0))
+        self.assert_finding("tender period", lambda d: d["provisional_stages"]["tender"]["clarifications"][0].update(asked_day=0))
+
+
 if __name__ == "__main__":
     unittest.main()

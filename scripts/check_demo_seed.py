@@ -81,6 +81,8 @@ recomputes what its design computes, so the story cannot drift from the data:
   PROV-ATTENDANCE    the devices, the scripted workday and the headcounts from the 40 workers (Item 36)
   PROV-CALENDAR      the records behind the combined calendar and its privacy story: days, the unshared
                      meeting and the open tender (U-44, dashboards-and-reports.md section 11.8)
+  PROV-SYSTEMS      the specified systems, offers and reviews of the showcase, their agreement with the submittal register, and
+                    the design and tender stages
 
 The meetings of ``provisional_calendar`` join ``meetings`` before the other rules run, so they are
 held to the same rules.
@@ -3769,10 +3771,113 @@ def check_safety(doc: dict) -> list[Finding]:
     return out
 
 
+# Which review code each state of a submission carries.
+SYSTEM_STATE_CODES = {"submitted": None, "in_review": None, "returned_incomplete": None, "review_a": "A", "closed_approved": "A",
+                      "developer_approval": "A", "review_b": "B", "review_c": "C", "review_d": "D"}
+# The fields a submittal of the register and its latest revision of a specified system must agree on.
+SYSTEM_REVISION_FIELDS = ("status", "review_code", "revision", "submitted_day")
+SYSTEM_COMPANY_FIELDS = ("contractor_company", "subcontractor_company", "reviewer_company")
+
+
+def check_systems(doc: dict) -> list[Finding]:
+    """Specified systems (PROV-SYSTEMS): references, clauses, the course of each review and the register."""
+    out: list[Finding] = []
+    systems = doc.get("provisional_systems", [])
+    companies = {c["id"] for c in _items(doc, "companies")}
+    personas = {p["id"]: p for p in _items(doc, "personas")}
+    register = {s["number"]: s for s in _items(doc, "submittals")}
+    register_ids = {s["id"]: s["number"] for s in _items(doc, "submittals")}
+    targets = {
+        "documents": {d["id"] for d in _items(doc, "documents")},
+        "samples": {s["id"] for s in _prov(doc, "provisional_material_samples").get("samples", [])},
+        "deliveries": {d["id"] for d in _items(doc, "deliveries")},
+        "inspections": {d["id"] for d in _items(doc, "inspections")},
+        "rfis": {d["id"] for d in _items(doc, "rfis")},
+        "submittals": set(register) | {sub["number"] for s in systems for sub in s["submissions"]},
+    }
+    numbers: set[str] = set()
+    firsts: dict[str, list[tuple[int, str]]] = {}
+    for i, system in enumerate(systems):
+        base = f"$.provisional_systems[{i}]"
+
+        def need(ok: bool, path: str, message: str, base: str = base) -> None:
+            if not ok:
+                out.append(Finding("PROV-SYSTEMS", f"{base}.{path}", message))
+
+        for field in SYSTEM_COMPANY_FIELDS:
+            need(system[field] is None or system[field] in companies, field, "names an unknown company")
+        engineer = personas.get(system["engineer"])
+        need(engineer is not None and engineer["company"] == system["reviewer_company"], "engineer", "is not a persona of the reviewing company")
+        for name, known in targets.items():
+            for ref in system["links"][name]:
+                need(ref in known, f"links.{name}", f"{ref!r} does not exist")
+        clauses = [r["clause"] for r in system["requirements"]]
+        need(len(clauses) == len(set(clauses)), "requirements", "a clause number is used twice")
+        need(bool(system["vendor_list"]["makers"]), "vendor_list.makers", "is empty")
+        need(bool(system["submissions"]) or system["needed_by_day"] is not None, "needed_by_day", "a system with nothing submitted says when it is needed")
+        for j, sub in enumerate(system["submissions"]):
+            path = f"submissions[{j}]"
+            need(sub["number"] not in numbers, f"{path}.number", "is used by another submission")
+            numbers.add(sub["number"])
+            need([r["revision"] for r in sub["revisions"]] == list(range(sub["revisions"][0]["revision"], sub["revisions"][0]["revision"] + len(sub["revisions"]))),
+                 f"{path}.revisions", "revision numbers follow one another")
+            previous = None
+            for k, rev in enumerate(sub["revisions"]):
+                at = f"{path}.revisions[{k}]"
+                submitted, reviewed, stamped = rev["submitted_day"], rev["reviewed_day"], rev["stamped_day"]
+                need(rev["review_code"] == SYSTEM_STATE_CODES[rev["status"]], f"{at}.review_code", "does not fit the state")
+                need(submitted <= 0 and submitted < rev["review_due_day"], f"{at}.submitted_day", "is in the future or after the review is due")
+                need(reviewed is None or submitted <= reviewed <= 0, f"{at}.reviewed_day", "is before the submission or in the future")
+                need((stamped is None) == (rev["review_code"] is None), f"{at}.stamped_day", "a stamp and a review code go together")
+                need(stamped is None or (reviewed is not None and reviewed <= stamped <= 0), f"{at}.stamped_day", "is before the review or in the future")
+                need(rev["resubmission_due_day"] is None or (rev["review_code"] in ("B", "C", "D") and reviewed is not None and rev["resubmission_due_day"] > reviewed),
+                     f"{at}.resubmission_due_day", "needs a returned review before it")
+                need(previous is None or (previous["reviewed_day"] is not None and previous["reviewed_day"] <= submitted),
+                     f"{at}.submitted_day", "is before the earlier revision was answered")
+                for part in ("values", "comments"):
+                    used = [row["clause"] for row in rev[part]]
+                    need(all(c in clauses for c in used), f"{at}.{part}", "names a clause the system does not have")
+                previous = rev
+            need(sub["subcontractor_company"] is None or sub["subcontractor_company"] in companies, f"{path}.subcontractor_company", "names an unknown company")
+            listed_makers = {fold(maker) for maker in system["vendor_list"]["makers"]}
+            for k, rev in enumerate(sub["revisions"]):
+                unlisted = fold(rev["maker"]) not in listed_makers
+                need(rev["deviation"] is None or unlisted, f"{path}.revisions[{k}].deviation", "is raised for a maker that is on the list")
+                need(not (unlisted and rev["review_code"] in ("A", "B")) or rev["deviation"] is not None,
+                     f"{path}.revisions[{k}].deviation", "approving a maker that is not on the list raises a deviation")
+            latest = sub["revisions"][-1]
+            listed = register.get(sub["number"])
+            need(register_ids.get(sub["register_id"], sub["number"]) == sub["number"], f"{path}.register_id", "belongs to another submittal of the register")
+            if listed is not None:
+                need(listed["id"] == sub["register_id"] and listed["title"] == sub["title"] and listed["required_on_site_day"] == sub["required_on_site_day"],
+                     path, f"id, title or required day differ from {sub['number']} in the register")
+                need(all(listed[f] == latest[f] for f in SYSTEM_REVISION_FIELDS), path, f"state, code, revision or day differ from {sub['number']} in the register")
+                companies_of = {**system, "subcontractor_company": sub["subcontractor_company"]}
+                need(all(listed[f] == companies_of[f] for f in SYSTEM_COMPANY_FIELDS), path, f"companies differ from {sub['number']} in the register")
+            prefix = sub["number"].rsplit("-", 1)[0]
+            if prefix.rsplit("-", 1)[1] in ("MEP", "ARC"):
+                firsts.setdefault(prefix, []).append((sub["revisions"][0]["submitted_day"], sub["number"]))
+    for prefix, rows in firsts.items():
+        ordered = [number for _, number in sorted(rows)]
+        if ordered != sorted(ordered):
+            out.append(Finding("PROV-SYSTEMS", "$.provisional_systems", f"{prefix} numbers must rise with the first submission: {ordered}"))
+    issued = _prov(doc, "provisional_tender").get("tender", {}).get("issued_day")
+    deadline = _prov(doc, "provisional_tender").get("tender", {}).get("clarification_deadline_day")
+    stages = doc.get("provisional_stages")
+    if stages:
+        for i, package in enumerate(stages["design"]["packages"]):
+            if not (package["started_day"] < package["submitted_day"] <= package["approved_day"] < issued):
+                out.append(Finding("PROV-SYSTEMS", f"$.provisional_stages.design.packages[{i}]", "is not designed, submitted and approved before the tender"))
+        for i, question in enumerate(stages["tender"]["clarifications"]):
+            if not (issued <= question["asked_day"] <= question["answered_day"] <= deadline):
+                out.append(Finding("PROV-SYSTEMS", f"$.provisional_stages.tender.clarifications[{i}]", "falls outside the tender period"))
+    return out
+
+
 PROVISIONAL_RULES = (check_inspectors, check_trade_chain, check_order_of_events, check_raised_deviations, check_record_numbers,
                      check_text_of_records, check_sequence, check_work_timing, check_story_records, check_minutes, check_calendar, check_prov_names, check_prov_org, check_prov_docs, check_prov_approvals, check_prov_tender,
                      check_prov_variations, check_prov_assistant, *WAVE1_RULES,
-                     check_responsibility, check_quality_register, check_safety, check_emergency, check_document_exchange, check_pre_submission, check_deliveries)
+                     check_responsibility, check_quality_register, check_safety, check_emergency, check_document_exchange, check_pre_submission, check_deliveries, check_systems)
 
 
 def check_seed(doc: dict, schema: dict, deny_names: list[str]) -> list[Finding]:
