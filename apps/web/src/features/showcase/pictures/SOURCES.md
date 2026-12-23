@@ -1,6 +1,7 @@
 # Pictures of the demo showcase
 
-Only the demo build imports this folder. Every file is 800 x 600 WebP. CC0 1.0 means no rights reserved:
+Only the demo build imports this folder. Every file is 800 x 600 WebP, but for the
+building of the Progress page (`tower.webp`, 1400 x 933). CC0 1.0 means no rights reserved:
 <https://creativecommons.org/publicdomain/zero/1.0/>. Sources read 2026-12-23.
 
 | File                          | Source                                             | Licence | What was done            |
@@ -82,6 +83,7 @@ Only the demo build imports this folder. Every file is 800 x 600 WebP. CC0 1.0 m
 | `timber-oak.webp`             | <https://ambientcg.com/view?id=WoodFloor051>       | CC0 1.0 | colour map, cropped      |
 | `timber-pine.webp`            | <https://ambientcg.com/view?id=Wood096>            | CC0 1.0 | colour map, cropped      |
 | `timber-walnut.webp`          | drawn by us                                        | our own | drawn from noise         |
+| `tower.webp`                  | drawn by us; scans from <https://ambientcg.com>    | our own | 3D model and rendering   |
 | `transformer.webp`            | drawn by us                                        | our own | 3D model and rendering   |
 | `travertine-dark.webp`        | <https://ambientcg.com/view?id=Travertine005>      | CC0 1.0 | colour map, cropped      |
 | `travertine-light.webp`       | <https://ambientcg.com/view?id=Travertine009>      | CC0 1.0 | colour map, cropped      |
