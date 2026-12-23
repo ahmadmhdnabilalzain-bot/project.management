@@ -1,0 +1,219 @@
+import type { ListedSeat, Participation } from '@pm/contracts';
+import { useParams } from '@tanstack/react-router';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import {
+  Button,
+  DataTable,
+  EmptyState,
+  ErrorState,
+  PageHeader,
+  Skeleton,
+  type DataTableColumn,
+} from '../../components/ui';
+import { useCompanyCan } from '../../shell/company-permissions';
+import { useDocumentTitle } from '../../shell/use-document-title';
+import { useSignedInUser } from '../auth/session-context';
+import { ConfirmDialog } from './confirm-dialog';
+import {
+  useMembers,
+  useParticipations,
+  useRegisteredProjects,
+  useSeatChange,
+  useSeats,
+} from './queries';
+import { useRoleName } from './role-name';
+import { SeatDialog } from './seat-dialog';
+
+export function ParticipantPage() {
+  const { t } = useTranslation('setup');
+  const { projectId = '', participantId = '' }: { projectId?: string; participantId?: string } =
+    useParams({ strict: false });
+  const user = useSignedInUser();
+  const projects = useRegisteredProjects(user);
+  const participations = useParticipations(user, projectId);
+  const project = projects.data?.find((one) => one.id === projectId);
+  const participation = participations.data?.find((one) => one.participantId === participantId);
+  const title = participation?.organisationName ?? t('projects.title');
+  useDocumentTitle(title);
+  const breadcrumbs = [
+    { label: t('projects.title'), to: '/set-up/projects' },
+    { label: project?.name ?? '', to: `/set-up/projects/${projectId}` },
+    { label: title },
+  ];
+
+  if (participations.isPending || projects.isPending) return <Skeleton />;
+  if (participations.error && participations.data === undefined) {
+    return (
+      <ErrorState error={participations.error} onRetry={() => void participations.refetch()} />
+    );
+  }
+  return (
+    <>
+      <PageHeader title={title} breadcrumbs={breadcrumbs} />
+      {participation ? (
+        <Seats key={participantId} projectId={projectId} participation={participation} />
+      ) : (
+        <EmptyState title={t('seats.notFound')} headingLevel={2} />
+      )}
+    </>
+  );
+}
+
+type Confirming =
+  { readonly takeOff: ListedSeat } | { readonly takeRole: ListedSeat; readonly roleKey: string };
+
+function Seats({
+  projectId,
+  participation,
+}: {
+  readonly projectId: string;
+  readonly participation: Participation;
+}) {
+  const { t } = useTranslation('setup');
+  const user = useSignedInUser();
+  const can = useCompanyCan();
+  const roleName = useRoleName();
+  const { participantId, organisationId } = participation;
+  const seats = useSeats(user, projectId, participantId, can('role:view'));
+  const members = useMembers(user, organisationId, can('user:view'));
+  const change = useSeatChange(user, projectId, participantId);
+  const [adding, setAdding] = useState<{ readonly seat?: ListedSeat }>();
+  const [confirming, setConfirming] = useState<Confirming>();
+  const seated = new Set(seats.data?.map((seat) => seat.userId));
+  const candidates = members.data?.filter(
+    (one) => one.status === 'active' && !seated.has(one.userId),
+  );
+  const close = () => {
+    setConfirming(undefined);
+    change.reset();
+  };
+
+  const columns: readonly DataTableColumn<ListedSeat>[] = [
+    { key: 'name', header: t('seats.person'), cell: (seat) => <bdi>{seat.displayName}</bdi> },
+    {
+      key: 'roles',
+      header: t('seats.roles'),
+      cell: (seat) => (
+        <ul className="flex flex-col gap-1">
+          {seat.roles.map((roleKey) => (
+            <li key={roleKey} className="flex flex-wrap items-center gap-2">
+              {roleName(roleKey)}
+              {seat.removableRoles.includes(roleKey) && (
+                <Button
+                  variant="quiet"
+                  size="sm"
+                  aria-label={t('seats.removeRole', { role: roleName(roleKey) })}
+                  onClick={() => {
+                    setConfirming({ takeRole: seat, roleKey });
+                  }}
+                >
+                  {t('actions.remove')}
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      ),
+    },
+    {
+      key: 'actions',
+      header: '',
+      align: 'end',
+      cell: (seat) => (
+        <span className="flex flex-wrap justify-end gap-2">
+          {seat.mayGiveRole && (
+            <Button
+              variant="quiet"
+              size="sm"
+              onClick={() => {
+                setAdding({ seat });
+              }}
+            >
+              {t('seats.giveRole')}
+            </Button>
+          )}
+          {seat.mayUnseat && (
+            <Button
+              variant="quiet"
+              size="sm"
+              onClick={() => {
+                setConfirming({ takeOff: seat });
+              }}
+            >
+              {t('seats.takeOff')}
+            </Button>
+          )}
+        </span>
+      ),
+    },
+  ];
+
+  const confirmed =
+    confirming && ('takeOff' in confirming ? confirming.takeOff : confirming.takeRole);
+
+  return (
+    <div className="flex flex-col gap-4">
+      {can('role:assign') && participation.status === 'active' && (
+        <div>
+          <Button
+            disabled={candidates === undefined}
+            onClick={() => {
+              setAdding({});
+            }}
+          >
+            {t('seats.add')}
+          </Button>
+        </div>
+      )}
+      {seats.error && seats.data === undefined ? (
+        <ErrorState error={seats.error} onRetry={() => void seats.refetch()} />
+      ) : (
+        <DataTable
+          caption={t('seats.caption')}
+          isCaptionHidden
+          columns={columns}
+          rows={seats.data ?? []}
+          getRowId={(seat) => seat.projectMemberId}
+          isLoading={seats.isPending}
+          emptyState={<EmptyState title={t('seats.none')} headingLevel={2} />}
+        />
+      )}
+      {adding && (
+        <SeatDialog
+          projectId={projectId}
+          participantId={participantId}
+          {...(adding.seat ? { seat: adding.seat } : {})}
+          candidates={candidates ?? []}
+          onClose={() => {
+            setAdding(undefined);
+          }}
+        />
+      )}
+      {confirming && confirmed && (
+        <ConfirmDialog
+          title={t('takeOff' in confirming ? 'takeOff.title' : 'removeRole.title', {
+            name: confirmed.displayName,
+          })}
+          body={
+            'takeOff' in confirming
+              ? t('takeOff.body')
+              : t('removeRole.body', { role: roleName(confirming.roleKey) })
+          }
+          verb={t('takeOff' in confirming ? 'seats.takeOff' : 'actions.remove')}
+          error={change.error}
+          isPending={change.isPending}
+          onClose={close}
+          onConfirm={() => {
+            change.mutate(
+              'takeOff' in confirming
+                ? { takeOff: confirming.takeOff.projectMemberId }
+                : { takeRole: confirming.roleKey, from: confirming.takeRole.projectMemberId },
+              { onSuccess: close },
+            );
+          }}
+        />
+      )}
+    </div>
+  );
+}

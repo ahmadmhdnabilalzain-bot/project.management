@@ -1,5 +1,5 @@
 import type { Participation } from '@pm/contracts';
-import { useParams } from '@tanstack/react-router';
+import { Link, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -65,7 +65,17 @@ function Participants({ projectId }: { readonly projectId: string }) {
     {
       key: 'name',
       header: t('companies.name'),
-      cell: (row) => <bdi>{row.organisationName}</bdi>,
+      cell: (row) =>
+        can('role:view') ? (
+          <Link
+            to={`/set-up/projects/${projectId}/companies/${row.participantId}`}
+            className="underline"
+          >
+            <bdi>{row.organisationName}</bdi>
+          </Link>
+        ) : (
+          <bdi>{row.organisationName}</bdi>
+        ),
     },
     {
       key: 'part',

@@ -1,5 +1,7 @@
 import type {
   Company,
+  AssignableRoles,
+  ListedSeat,
   Member,
   OpenInvitation,
   Participation,
@@ -29,6 +31,8 @@ export const HOST_ADMINISTRATOR: SessionUser = testUser({
     'participant:view',
     'participant:invite',
     'participant:edit',
+    'role:view',
+    'role:assign',
   ],
 });
 
@@ -97,7 +101,20 @@ export const participation = (changes: Partial<Participation> = {}): Participati
   ...changes,
 });
 
+export const seat = (changes: Partial<ListedSeat> = {}): ListedSeat => ({
+  projectMemberId: '0190c7a1-0000-7000-8000-0000000000f7',
+  userId: member().userId,
+  displayName: 'Amal Haddad',
+  roles: ['site_engineer'],
+  mayGiveRole: true,
+  removableRoles: ['site_engineer'],
+  mayUnseat: true,
+  ...changes,
+});
+
 export interface FakeSetup {
+  readonly seats?: readonly ListedSeat[];
+  readonly assignable?: AssignableRoles['data'];
   readonly participations?: readonly Participation[];
   readonly companies?: readonly Company[];
   readonly members?: readonly Member[];
@@ -120,6 +137,10 @@ export function fakeSetup(server: FakeSetup = {}) {
         return ok(page(server.invitations ?? []));
       case 'listRegisteredProjects':
         return ok(page([PROJECT_RECORD]));
+      case 'listProjectSeats':
+        return ok(page(server.seats ?? []));
+      case 'listAssignableRoles':
+        return ok({ data: server.assignable ?? [] });
       case 'listProjectParticipants':
         return ok(page(server.participations ?? []));
     }
@@ -140,6 +161,11 @@ export function fakeSetup(server: FakeSetup = {}) {
       case 'appointCompany':
       case 'activateParticipant':
         return ok(participation({ status: 'active', waitingFor: null }));
+      case 'seatPerson':
+      case 'assignProjectRole':
+      case 'removeProjectRole':
+      case 'removeProjectSeat':
+        return ok(seat());
       case 'withdrawCompanyInvitation':
       case 'removeCompanyMember':
         return ok({});

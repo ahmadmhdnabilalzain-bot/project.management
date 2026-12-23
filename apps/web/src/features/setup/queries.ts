@@ -1,27 +1,36 @@
 import {
   activateParticipantRoute,
   appointCompanyRoute,
+  assignProjectRoleRoute,
   createCompanyRoute,
   createProjectRoute,
   inviteMemberRoute,
   listCompaniesRoute,
+  listAssignableRolesRoute,
   listCompanyMembersRoute,
   listInvitationsRoute,
   listParticipationsRoute,
   listRegisteredProjectsRoute,
+  listSeatsRoute,
   removeMemberRoute,
+  removeProjectRoleRoute,
+  removeSeatRoute,
   renewInvitationRoute,
+  seatPersonRoute,
   withdrawInvitationRoute,
   type AppointCompany,
+  type AssignableRoles,
   type Company,
   type CreateCompany,
   type CreateProject,
   type InviteMember,
   type IssuedInvitationAnswer,
+  type ListedSeat,
   type Member,
   type OpenInvitation,
   type Participation,
   type Project,
+  type SeatCompany,
 } from '@pm/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { unexpectedAnswer, unlessRefused } from '../../api/answers';
@@ -259,6 +268,96 @@ export function useAppointment(scope: ProjectScope, projectId: string) {
         params: { projectId, participantId: asked.activate },
         idempotencyKey,
       });
+    },
+    onSettled: refresh,
+  });
+}
+
+export function useSeats(
+  scope: ProjectScope,
+  projectId: string,
+  participantId: string,
+  isAllowed: boolean,
+) {
+  const client = useApiClient();
+  const query = useQuery({
+    queryKey: [...setupKey(scope), 'projects', projectId, 'seats', participantId],
+    enabled: isAllowed,
+    queryFn: ({ signal }) =>
+      readAll<ListedSeat>(async (cursor) => {
+        const { data, status } = await client.call(listSeatsRoute, {
+          signal,
+          params: { projectId, participantId },
+          query: { limit: PAGE, cursor },
+        });
+        if (!('page' in data)) throw unexpectedAnswer(listSeatsRoute.operationId, status);
+        return data;
+      }),
+  });
+  return { ...query, data: unlessRefused(query.data, query.error) };
+}
+
+export function useAssignableRoles(
+  scope: ProjectScope,
+  projectId: string,
+  participantId: string,
+  userId: string,
+) {
+  const client = useApiClient();
+  const query = useQuery({
+    queryKey: [...setupKey(scope), 'projects', projectId, 'assignable', participantId, userId],
+    enabled: userId !== '',
+    queryFn: async ({ signal }): Promise<AssignableRoles['data']> => {
+      const { data, status } = await client.call(listAssignableRolesRoute, {
+        signal,
+        params: { projectId, participantId },
+        query: { userId },
+      });
+      if (!('data' in data)) {
+        throw unexpectedAnswer(listAssignableRolesRoute.operationId, status);
+      }
+      return data.data;
+    },
+  });
+  return { ...query, data: unlessRefused(query.data, query.error) };
+}
+
+export type SeatChange =
+  | { readonly seat: SeatCompany }
+  | { readonly give: string; readonly roles: SeatCompany['roles'] }
+  | { readonly takeRole: string; readonly from: string }
+  | { readonly takeOff: string };
+
+export function useSeatChange(scope: ProjectScope, projectId: string, participantId: string) {
+  const client = useApiClient();
+  const keyFor = useOperationKey();
+  const refresh = useRefresh(scope);
+  return useMutation({
+    mutationFn: async (change: SeatChange): Promise<void> => {
+      if ('seat' in change) {
+        await client.call(seatPersonRoute, {
+          params: { projectId, participantId },
+          body: change.seat,
+          idempotencyKey: keyFor(['seat', participantId, change]),
+        });
+      } else if ('give' in change) {
+        // One request a role; a repeat of the same choice sends the same keys.
+        for (const role of change.roles) {
+          await client.call(assignProjectRoleRoute, {
+            params: { projectId, projectMemberId: change.give },
+            body: role,
+            idempotencyKey: keyFor(['role', change.give, role]),
+          });
+        }
+      } else if ('takeRole' in change) {
+        await client.call(removeProjectRoleRoute, {
+          params: { projectId, projectMemberId: change.from, roleKey: change.takeRole },
+        });
+      } else {
+        await client.call(removeSeatRoute, {
+          params: { projectId, projectMemberId: change.takeOff },
+        });
+      }
     },
     onSettled: refresh,
   });

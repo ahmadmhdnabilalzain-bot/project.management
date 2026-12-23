@@ -95,6 +95,7 @@ describe('route entries', () => {
       'set-up',
       'set-up-companies',
       'set-up-company',
+      'set-up-participant',
       'set-up-project',
       'set-up-projects',
       'status',

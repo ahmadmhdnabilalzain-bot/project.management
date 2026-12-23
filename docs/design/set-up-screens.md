@@ -31,14 +31,18 @@ screen offers only what the signed-in person was told they may do.
 - English and Arabic; Arabic addresses people in the plural. Widths 834 and 1440.
 - Colours, type and spacing come from the tokens of the current look, by name.
 
-## What the server does not yet say
+## Roles
 
-Listed rather than worked around. Until then the screen shows the server's refusal.
+- The roles offered for a person come from
+  `GET /v1/project-register/{projectId}/participants/{participantId}/assignable-roles`, which asks the
+  write's own rules. Each listed seat says whether a role may be given, which may be removed and
+  whether the person may be taken off.
+- A role limited by discipline or location is given for all of both, and the dialog says so.
 
-1. Which roles a company may give on an appointment. Without it no screen can offer a role list, so
-   seating a person and giving a role wait for it.
-2. What may be done with one company or one invitation (renew to another address, invite an
-   administrator). Only the company's own case is read from its members.
+## What is not there yet
+
+1. Choosing disciplines or locations for a limited role (no route lists a project's locations).
+2. What may be done with one company or one invitation. Only what the company's members show is
+   read; renewing to another address may still be refused, and the refusal says why.
 3. One company or one project by id. The screens read the list and find it.
-4. A reason code for each refusal of these routes: most arrive as `FORBIDDEN` or `CONFLICT`.
-5. Removing a company from a project (no route).
+4. Removing a company from a project: it comes with the hand-over of records.

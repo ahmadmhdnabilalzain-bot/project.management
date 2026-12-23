@@ -43,6 +43,8 @@ const PERMISSIONS = [
   'participant:view',
   'participant:invite',
   'participant:edit',
+  'role:view',
+  'role:assign',
 ];
 const page1 = (data: readonly unknown[]) => ({ data, page: { limit: 100, nextCursor: null } });
 
@@ -63,6 +65,16 @@ const PARTICIPATION = {
   waitingFor: 'activation',
 };
 
+const SEAT = {
+  projectMemberId: '0190c7a1-0000-7000-8000-0000000000f7',
+  userId: '0190c7a1-0000-7000-8000-0000000000b2',
+  displayName: 'Amal Haddad',
+  roles: ['project_manager', 'lifting_supervisor_or_appointed_person'],
+  mayGiveRole: true,
+  removableRoles: ['project_manager', 'lifting_supervisor_or_appointed_person'],
+  mayUnseat: true,
+};
+
 async function open(page: Page) {
   await signIn(page, { companyPermissions: PERMISSIONS });
   await page.route(
@@ -78,6 +90,7 @@ async function open(page: Page) {
     (url) => url.pathname.startsWith('/api/v1/project-register'),
     (route) => {
       const path = new URL(route.request().url()).pathname;
+      if (path.endsWith('/members')) return route.fulfill({ json: page1([SEAT]) });
       return route.fulfill({
         json: page1(path.endsWith('/participants') ? [PARTICIPATION] : [PROJECT_RECORD]),
       });
@@ -113,6 +126,14 @@ for (const width of [834, 1440]) {
       expect(await seriousViolations(page)).toEqual([]);
       expect(await outsideTheViewport(page)).toEqual([]);
       await shot(page, `project-${String(width)}-${language}`);
+
+      await page.goto(
+        `/set-up/projects/${PROJECT_RECORD.id}/companies/${PARTICIPATION.participantId}`,
+      );
+      await expect(page.getByText('Amal Haddad')).toBeVisible();
+      expect(await seriousViolations(page)).toEqual([]);
+      expect(await outsideTheViewport(page)).toEqual([]);
+      await shot(page, `seats-${String(width)}-${language}`);
     });
   }
 }
