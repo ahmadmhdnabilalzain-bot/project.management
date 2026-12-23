@@ -27,3 +27,10 @@ export const STAFF_TIERS = ['management', 'engineer', 'supervisor', 'trade', 'la
 export const SEVERITIES = ['blocking', 'conditional', 'advisory'] as const;
 export const REGIMES = ['expatriate', 'uae_national', 'gcc_national', 'any'] as const;
 export const ROW_ORIGINS = ['system', 'tenant'] as const;
+
+/** The life of a company or person document (design section 3.5). `purged` joins with the purge job. */
+export const DOCUMENT_STATES = ['draft', 'submitted', 'superseded', 'archived'] as const;
+export type DocumentState = (typeof DOCUMENT_STATES)[number];
+
+/** Who owns the expiry date of a company document: the row itself, or the company's licence. */
+export const COMPANY_EXPIRY_SOURCES = ['own', 'organisation_licence'] as const;

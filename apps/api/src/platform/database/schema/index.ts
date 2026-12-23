@@ -118,6 +118,7 @@ export {
   formVersionCounter,
   formVersionDraft,
 } from '../../../modules/forms/persistence/schema/form-templates.schema.js';
+export { companyDocuments } from '../../../modules/staff-documents/company-document.schema.js';
 export {
   complianceSettings,
   documentRequirements,

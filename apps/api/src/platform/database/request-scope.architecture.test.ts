@@ -56,6 +56,9 @@ const WITH_SCOPE_CALLERS = [
   'modules/roster/roster.headcount.ts',
   // The holder's own roster: the principal's organisation on the route's project.
   'modules/roster/roster.service.ts',
+  // Provisioning of the demo company documents: binds the holder it derived from the participant
+  // rows, never anything from a request.
+  'modules/staff-documents/demo-seed.ts',
   // The stage gate: tenant and project of a resource `decide` has already allowed, reads only, no
   // party binding.
   'platform/authz/project-stage-reader.ts',
@@ -205,6 +208,8 @@ const PARTY_BINDING_FILES = [
   'modules/contracts/demo-seed.ts',
   // The demo roster: the holder of each demo company, derived from its participant rows.
   'modules/roster/demo-seed.ts',
+  // The demo company documents: the holder of each, derived from its participant rows.
+  'modules/staff-documents/demo-seed.ts',
   // Binds the organisation of the authenticated principal, never one from the request. The
   // controller hands the same scope to the idempotency service.
   'modules/roster/roster.service.ts',
