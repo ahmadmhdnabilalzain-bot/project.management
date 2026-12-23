@@ -339,6 +339,8 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'drawing_revisions.container': { notFreeText: 'A closed list (CHECK constraint).' },
   'drawing_revisions.file_sha256': { notFreeText: 'Copied from the stored attachment.' },
   'drawing_revisions.reason_for_issue': { guardedBy: 'createRevisionRequestSchema.reasonForIssue' },
+  'drawing_revisions.sheet_number': { guardedBy: 'createRevisionRequestSchema.sheetNumber' },
+  'drawing_revisions.sheet_revision': { guardedBy: 'createRevisionRequestSchema.sheetRevision' },
   'drawing_revisions.status_code': { guardedBy: 'createRevisionRequestSchema.statusCode' },
 };
 

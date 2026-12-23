@@ -17,6 +17,8 @@ export function toRevisionView(row: RevisionRow, callerOrgId: string): DrawingRe
     container: row.container,
     statusCode: row.statusCode,
     reasonForIssue: row.reasonForIssue,
+    sheetNumber: row.sheetNumber,
+    sheetRevision: row.sheetRevision,
     issuedAt: iso(row.issuedAt),
     publishedAt: iso(row.publishedAt),
     archivedAt: iso(row.archivedAt),

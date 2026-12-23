@@ -394,6 +394,8 @@ export class DrawingService {
         seq,
         code: revisionCode(drawing.revisionPhase, seq),
         reasonForIssue: body.reasonForIssue,
+        sheetNumber: body.sheetNumber ?? null,
+        sheetRevision: body.sheetRevision ?? null,
         statusCode: body.statusCode ?? null,
         supersedesRevisionId: drawing.currentPublishedRevisionId,
         sourceSubmittalRevisionId: source ?? null,
@@ -693,6 +695,7 @@ export class DrawingService {
       originatorOrgId: drawing.ownerOrgId,
       originatorName: row.originatorName,
       status: drawing.status,
+      sheetNumber: row.sheetNumber,
       currentRevision:
         row.current === null
           ? null
