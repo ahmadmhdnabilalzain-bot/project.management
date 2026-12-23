@@ -100,6 +100,14 @@ export const recordPartyGrant = pgTable(
         to: APP_ROLE,
         using: sql`exists (select 1 from participants p where p.tenant_id = ${currentTenantId} and p.project_id = ${currentProjectId} and p.organisation_id = ${currentPartyOrgId} and p.status in ('active', 'suspended') and p.access_mode = 'user' and p.deleted_at is null)`,
       }),
+      // An attendance grant says which company had somebody at a gate, and its record id starts
+      // with the time of the swipe: only the grantee itself reads it (named-people privacy section 4).
+      pgPolicy('grant_own_attendance', {
+        as: 'restrictive',
+        for: 'select',
+        to: APP_ROLE,
+        using: sql`case when ${table.recordType} = 'attendance_event' then ${table.orgId} = ${currentPartyOrgId} else true end`,
+      }),
       pgPolicy('grant_definer_select', {
         for: 'select',
         to: GRANT_DEFINER_ROLE,
