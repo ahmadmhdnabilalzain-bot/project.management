@@ -299,7 +299,7 @@ No business question is open.
 
 ## Active work
 
-**#400 is on main** since 11:05 as `02314959`: installation lists (0077), the virus scanner (0078), integrity rules of the workflow tables (0079), notices of meetings, submittals after the answer (0080), follow-ups of the signing route, the picker of work packages and twelve example drawings. #393 before it carried 0076. The next bundle is on `claude/sleepy-shannon-e06a37`: #386, #410, #375 (0081), #414, #418, the last commits of #394, and #417. It merges on green; then close those seven. The queue of GitHub is the bottleneck: the leader stops the CI runs of branches that are not in the bundle, and they need a new run after they took the branch of the leader.
+**#400 is on main** since 11:05 as `02314959`: installation lists (0077), the virus scanner (0078), integrity rules of the workflow tables (0079), notices of meetings, submittals after the answer (0080), follow-ups of the signing route, the picker of work packages and twelve example drawings. #393 before it carried 0076. The next bundle is on `claude/sleepy-shannon-e06a37`: #386, #410, #375 (0081), #387, #414, #418, the last commits of #394, and #417. It merges on green; then close those eight. The queue of GitHub is the bottleneck: the leader stops the CI runs of branches that are not in the bundle, and they need a new run after they took the branch of the leader.
 
 A branch that contains `28eb03df` takes main in two steps: `git merge -s ours c828b772` (the same tree as `28eb03df`), then `git merge origin/main`. Without the first step git reports conflicts that do not exist.
 
