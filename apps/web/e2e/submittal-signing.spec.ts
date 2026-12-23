@@ -42,6 +42,7 @@ const challenge = (language: 'en' | 'ar'): SignatureChallengeResponse => ({
     language === 'ar'
       ? 'حرّك باب دورة المياه لذوي الإعاقة بحيث يفتح إلى الخارج.'
       : 'Move the accessible cubicle door so that it opens outwards.',
+  resubmissionDueOn: '2026-12-21',
   files: [
     {
       documentVersionId: '0190c7a1-0000-7000-8000-00000000a010',

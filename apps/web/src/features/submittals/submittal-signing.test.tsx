@@ -6,7 +6,7 @@ import {
   type SignatureChallengeResponse,
   type SubmittalSignature,
 } from '@pm/contracts';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../api/errors';
@@ -355,6 +355,50 @@ describe('what is shown is what is signed', () => {
     await waitFor(() => {
       expect(sent(createSignatureChallengeRoute)).toHaveLength(2);
     });
+  });
+});
+
+describe('the date to send it again', () => {
+  it('is_offered_seven_days_on_with_an_answer_that_sends_back_and_is_what_gets_asked', async () => {
+    const { sent } = await open({
+      signing: challenge({ ...RETURNED, resubmissionDueOn: '2027-05-03' }),
+    });
+    await userEvent.click(screen.getByRole('radio', { name: /C · Revise and resubmit/ }));
+    const field = screen.getByLabelText(/Send again by/);
+    expect(field).toHaveValue(
+      new Date(Date.now() + (7 * 24 + 4) * 3_600_000).toISOString().slice(0, 10),
+    );
+    fireEvent.change(field, { target: { value: '2027-05-03' } });
+    await userEvent.type(screen.getByRole('textbox', { name: /Reason/ }), 'Add it.');
+    await userEvent.click(screen.getByRole('button', { name: 'Review and sign' }));
+    const dialog = await signingDialog();
+    expect(sent(createSignatureChallengeRoute)[0]?.body).toMatchObject({
+      resubmissionDueOn: '2027-05-03',
+    });
+    expect(dialog).toHaveTextContent('Send again by 3 May 2027');
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Your name' }), 'L. Haddad');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Sign and record' }));
+    await waitFor(() => {
+      expect(sent(decideWorkflowStepRoute)[0]?.body).toMatchObject({
+        resubmissionDueOn: '2027-05-03',
+      });
+    });
+  });
+
+  it('is_not_asked_with_an_approval', async () => {
+    await open();
+    await userEvent.click(screen.getByRole('radio', { name: /A · Approved/ }));
+    expect(screen.queryByLabelText(/Send again by/)).not.toBeInTheDocument();
+  });
+
+  it('must_be_after_today', async () => {
+    const { sent } = await open();
+    await userEvent.click(screen.getByRole('radio', { name: /C · Revise and resubmit/ }));
+    fireEvent.change(screen.getByLabelText(/Send again by/), { target: { value: '2020-01-01' } });
+    await userEvent.type(screen.getByRole('textbox', { name: /Reason/ }), 'Add it.');
+    await userEvent.click(screen.getByRole('button', { name: 'Review and sign' }));
+    expect(await screen.findByText('Choose a date after today.')).toBeVisible();
+    expect(sent(createSignatureChallengeRoute)).toHaveLength(0);
   });
 });
 
