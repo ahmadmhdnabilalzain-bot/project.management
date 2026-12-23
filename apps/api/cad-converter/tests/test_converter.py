@@ -1,5 +1,6 @@
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -46,6 +47,36 @@ class Network(unittest.TestCase):
             [sys.executable, "-c", script], cwd=HERE, capture_output=True, text=True, check=True
         )
         self.assertEqual(done.stdout.split(), ["refused", "refused"])
+
+
+class Files(unittest.TestCase):
+    def test_after_lock_down_only_what_was_given_can_be_read_or_written(self):
+        # The process that starts the converter keeps its settings in its environment, which the
+        # kernel would otherwise let a child of the same user read.
+        script = (
+            "import os, sys\n"
+            "from pathlib import Path\n"
+            "from sandbox import lock_down\n"
+            "work, other = Path(sys.argv[1]), Path(sys.argv[2])\n"
+            "lock_down(write=[work])\n"
+            "(work / 'made').write_text('x')\n"
+            "print((work / 'made').read_text())\n"
+            "import json, decimal  # the interpreter's own files stay readable\n"
+            "for path in (Path(f'/proc/{os.getppid()}/environ'), other, Path('/etc/passwd')):\n"
+            "    try:\n"
+            "        path.read_bytes()\n"
+            "    except PermissionError:\n"
+            "        print('refused')\n"
+        )
+        with tempfile.TemporaryDirectory() as work, tempfile.NamedTemporaryFile() as other:
+            done = subprocess.run(
+                [sys.executable, "-c", script, work, other.name],
+                cwd=HERE,
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+        self.assertEqual(done.stdout.split(), ["x", "refused", "refused", "refused"])
 
 
 if __name__ == "__main__":
