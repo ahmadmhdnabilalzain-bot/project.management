@@ -84,6 +84,11 @@ export interface OidcClient {
     readonly askAddress?: boolean | undefined;
     /** Step-up: authenticate again, at this level, whatever the provider still remembers. */
     readonly reauthenticate?: { readonly acr: string } | undefined;
+    /**
+     * Show the sign-in form even to a browser the provider remembers, so that a person accepting an
+     * invitation on a shared computer is not signed in as whoever was there before.
+     */
+    readonly forceLogin?: boolean | undefined;
   }): string;
   /** One attempt, explicit timeout, no retry: authorization codes are single use. */
   exchangeCode(input: {

@@ -1,11 +1,20 @@
 import { vi } from 'vitest';
 import { createStub } from './create-stub.js';
-import { createFakeDatabase, createFakeLogger, organisationFixture } from './tenancy-fakes.js';
+import {
+  createFakeDatabase,
+  createFakeLogger,
+  ID_1,
+  ID_2,
+  organisationFixture,
+  userFixture,
+} from './tenancy-fakes.js';
 import type { OrganisationRepository } from '../../src/modules/tenancy/repositories/organisation.repository.js';
 import type { UserInvitationRepository } from '../../src/modules/tenancy/repositories/user-invitation.repository.js';
 import type { UserRepository } from '../../src/modules/tenancy/repositories/user.repository.js';
+import { InvitationJournal } from '../../src/modules/tenancy/services/invitation-journal.js';
 import { InvitationTokens } from '../../src/modules/tenancy/services/invitation-tokens.js';
 import { UserService } from '../../src/modules/tenancy/services/user.service.js';
+import type { AuditWriter } from '../../src/platform/audit/audit-writer.js';
 import type { PersonDataKeys } from '../../src/platform/crypto/person-data-keys.js';
 
 const DATA_KEY_BYTES = 32;
@@ -30,25 +39,37 @@ export function setup(
   const { database, tenants } = createFakeDatabase();
   const { logger, info, warn } = createFakeLogger();
   const tokens = new InvitationTokens();
+  const audit = vi.fn(() => Promise.resolve({ seq: 1, hash: 'hash' }));
   const service = new UserService(
     database,
-    createStub<UserRepository>(users),
+    createStub<UserRepository>({
+      lockUserById: () => Promise.resolve(userFixture()),
+      ...users,
+    }),
     createStub<OrganisationRepository>({
       findByIdLocked: () => Promise.resolve(organisationFixture()),
       ...organisations,
     }),
     createStub<UserInvitationRepository>({
       revokeLive: () => Promise.resolve(),
-      findLive: () =>
-        Promise.resolve({ userId: 'user', organisationId: 'organisation', emailKeyId: 'key-1' }),
-      identityFor: () => Promise.resolve({ identityId: IDENTITY }),
+      insert: () => Promise.resolve('invitation'),
+      find: () =>
+        Promise.resolve({
+          invitationId: 'invitation',
+          userId: ID_2,
+          organisationId: ID_1,
+          emailKeyId: 'key-1',
+          dead: null,
+        }),
+      redeem: () => Promise.resolve({ identityId: IDENTITY, userId: ID_2 }),
       ...invitations,
     }),
     tokens,
     fakePersonKeys(),
+    new InvitationJournal(database, createStub<AuditWriter>({ record: audit }), logger),
     logger,
   );
-  return { service, info, warn, tokens, tenants };
+  return { service, info, warn, tokens, tenants, audit };
 }
 
 export const IDENTITY = 'aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa';

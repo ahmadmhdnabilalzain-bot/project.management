@@ -49,6 +49,28 @@ describe('planJobs', () => {
     ]);
   });
 
+  it('hands the timer login to the job that declares it and to no other', () => {
+    const { value } = resources();
+    const timers = { unavailable: 'the login' };
+    const seen: unknown[] = [];
+    const spy = (name: string, usesTimerLogin?: true) =>
+      defineJob({
+        name,
+        module: 'quality',
+        everyMs: 1_000,
+        timeLimitMs: 500,
+        ...(usesTimerLogin && { usesTimerLogin }),
+        create: (given) => {
+          seen.push(given.timers);
+          return { run };
+        },
+      });
+
+    planJobs([spy('quality.a', true), spy('quality.b')], switchesWithOff(), value, timers);
+
+    expect(seen).toEqual([timers, undefined]);
+  });
+
   it('refuses two jobs of one name', () => {
     const { value } = resources();
     expect(() => planJobs([job('quality.a'), job('quality.a')], switchesWithOff(), value)).toThrow(

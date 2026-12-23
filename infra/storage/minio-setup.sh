@@ -1,10 +1,10 @@
 #!/bin/bash
-# Local development only: makes the bucket, the three application identities with the same policy
+# Local development only: makes the bucket, the four application identities with the same policy
 # documents deployments use, and the lifecycle rule. Safe to run again. Run by `make dev-up`.
 set -euo pipefail
 
 : "${BUCKET:?}" "${API_KEY:?}" "${API_SECRET:?}" "${UPLOAD_KEY:?}" "${UPLOAD_SECRET:?}"
-: "${SWEEP_KEY:?}" "${SWEEP_SECRET:?}"
+: "${SWEEP_KEY:?}" "${SWEEP_SECRET:?}" "${DOCUMENT_KEY:?}" "${DOCUMENT_SECRET:?}"
 
 mc alias set dev http://minio:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" >/dev/null
 mc mb --ignore-existing "dev/$BUCKET"
@@ -26,5 +26,6 @@ identity() { # name key secret
 identity api "$API_KEY" "$API_SECRET"
 identity upload "$UPLOAD_KEY" "$UPLOAD_SECRET"
 identity sweep "$SWEEP_KEY" "$SWEEP_SECRET"
+identity document "$DOCUMENT_KEY" "$DOCUMENT_SECRET"
 mc ilm rule import "dev/$BUCKET" </storage/lifecycle.json
 echo "bucket $BUCKET ready"

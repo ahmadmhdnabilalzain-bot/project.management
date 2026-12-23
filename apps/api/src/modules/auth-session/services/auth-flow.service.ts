@@ -43,7 +43,7 @@ import { RateLimitedError } from './rate-limiter.js';
 import type { ActiveSession } from './session-access.service.js';
 import type { SessionService } from './session.service.js';
 import { raiseSession, type RaiseOutcome } from './session-raise.js';
-import { keptAcrossStepUp, unmetStepUp } from './step-up-rules.js';
+import { isNewAuthentication, keptAcrossStepUp, unmetStepUp } from './step-up-rules.js';
 
 /**
  * Pending-login cap per address (ADR-0011 D11). A site office of about 100 people shares one
@@ -198,6 +198,7 @@ export class AuthFlowService {
         redirectUri: this.redirectUri,
         askAddress: input.invitation !== undefined,
         reauthenticate: input.stepUp === undefined ? undefined : { acr: input.stepUp.acr },
+        forceLogin: input.invitation !== undefined,
       }),
       txCookie: { name: txCookieName(sha256Hex(state)), value: txId },
     };
@@ -380,6 +381,12 @@ export class AuthFlowService {
 
       const { invitation } = tx.data;
       if (invitation !== undefined) {
+        const leeway = this.deps.config.clockLeewaySeconds;
+        const started = { startedAtMs: tx.data.createdAt, leewaySeconds: leeway };
+        // Asked for with `prompt=login`: a remembered session must not accept for someone else.
+        if (!isNewAuthentication(claims, started)) {
+          throw await this.deps.invitations.refuseSignIn(invitation, 'authentication_not_new');
+        }
         const signIn = createVerifiedSignIn({
           issuer: claims.iss,
           subject: claims.sub,

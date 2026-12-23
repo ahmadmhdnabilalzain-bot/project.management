@@ -97,8 +97,9 @@ proves it against Postgres (25 decide-versus-recall races, exactly one winner, n
 The tick counts a failed try (an error, or a scope that lost sight of the instance), then waits 1
 minute, doubling up to 1 hour. Lost access and other errors are counted apart (`error_attempts` holds
 the errors; the rest of `attempts` are refusals). At 8 errors the timer is parked: **its reminder, breach, escalation or
-deemed acceptance has not happened.** `TimerAlerts.parked` logs `workflow.timer_parked` as an error;
-wire `loggingTimerAlerts` where the tick is scheduled.
+deemed acceptance has not happened.** `TimerAlerts.parked` logs `workflow.timer_parked` as an error.
+The tick is the worker's job `workflow.timer-sweep` (`timer-sweep.job.ts`); operators follow
+"The workflow timers" in the background processes runbook.
 
 **Lost access never parks a timer** (`NO_ACCESS`). At 8 tries `TimerAlerts.blocked` logs
 `workflow.timer_blocked` once and counts `workflow_timers_blocked_total`; the timer is then tried
@@ -106,8 +107,13 @@ every hour, and fires within an hour of the grant or contract membership returni
 cannot even be written down, the running tick remembers it and still withholds a deemed outcome;
 restarting the tick while the database refuses that write forgets it.
 
-**A late deemed outcome is withheld** when it is more than 24 hours late for any reason, or was held
-back for lost access. The step stays open and overdue with `deemed_withheld_at` set
+A timer of a switched-off module is not listed (the due query leaves out its `record_type`, which the
+database copies from the instance) and `MODULE_DISABLED` never counts as
+a try. A timer whose hook needs a module that is off waits 15 minutes and tries again.
+
+**A late deemed outcome is withheld** when it is more than 24 hours late for any reason (by the
+database clock), was held back for lost access, or fell due before
+`WORKFLOW_DEEMED_WITHHOLD_BEFORE`, set after a restore. The step stays open and overdue with `deemed_withheld_at` set
 (`workflow.deemed_withheld`), and a person decides it. A stalled tick therefore changes outcomes:
 alert on it.
 
@@ -154,7 +160,7 @@ No module runs on the engine yet, so a decision answers `503 SERVICE_UNAVAILABLE
 1. add its record type to `WORKFLOW_ENGINE_RECORD_TYPES` (`@pm/contracts`);
 2. import `WorkflowModule`, inject `WorkflowRegistry` and call `register({ recordType, module, resolver })` in `onModuleInit`. `module` is the `WorkflowModulePort` (the record lock, the policy attributes and the hooks); `resolver` says who may act on a step.
 
-The API does not start when a declared type has no registration, when a type is registered twice, or when an undeclared type is registered. The process that fires timers must build its engine with the same registrations, or the timer path cannot call the hooks.
+The API does not start when a declared type has no registration, when a type is registered twice, or when an undeclared type is registered. The worker fires the timers, so add the same registration to `modules/workflow-registrations.ts`; the worker does not start without it.
 
 ## Record hooks
 

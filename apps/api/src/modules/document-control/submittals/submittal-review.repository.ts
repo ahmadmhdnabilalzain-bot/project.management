@@ -1,0 +1,163 @@
+import { type SQL, sql } from 'drizzle-orm';
+import type { AnyPgColumn } from 'drizzle-orm/pg-core';
+import type { WorkflowStepStatus } from '@pm/contracts';
+import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import {
+  flattenSteps,
+  stepOutcomePermissions,
+  TemplateRepository,
+  type StepDefinition,
+} from '../../platform/workflow/index.js';
+import type { ReviewStepRecord } from './domain/review-view.js';
+import { submittalReviewSteps } from './submittal.schema.js';
+
+export interface OpenedReviewStep {
+  readonly tenantId: string;
+  readonly projectId: string;
+  readonly revisionId: string;
+  readonly stepId: string;
+  readonly stepKey: string;
+  readonly stageIndex: number;
+  readonly organisationId: string;
+}
+
+interface RoundRow extends Record<string, unknown> {
+  readonly revision_id: string;
+  readonly step_id: string;
+  readonly instance_id: string;
+  readonly step_key: string;
+  readonly stage_index: number;
+  readonly status: WorkflowStepStatus;
+  readonly organisation_id: string;
+  readonly organisation_name: string;
+  readonly outcome: string | null;
+  readonly code_letter: string | null;
+  readonly opened_at: string | null;
+  readonly due_at: string | null;
+  readonly decided_at: string | null;
+  readonly row_version: string;
+  readonly candidates: readonly { readonly userId: string }[];
+  readonly submitter_ids: readonly string[];
+  readonly template_key: string;
+  readonly template_version: number;
+}
+
+const dateOf = (value: string | null): Date | null => (value === null ? null : new Date(value));
+
+/** A company waits for a revision when one of its steps of it is open. */
+export const waitingOnCompany = (revisionId: AnyPgColumn | SQL, organisationId: string): SQL => sql`
+  exists (
+    select 1 from submittal_review_steps r
+      join workflow_step_all s on s.id = r.workflow_step_id
+     where r.submittal_revision_id = ${revisionId}
+       and r.organisation_id = ${organisationId}
+       and s.status = 'open'
+  )`;
+
+/**
+ * The review round of a revision. The row kept here names the step and the company it waits for;
+ * status, times and outcome are always read from the engine's own row, so they cannot disagree.
+ */
+export class SubmittalReviewRepository {
+  constructor(
+    private readonly templates: Pick<TemplateRepository, 'load'> = new TemplateRepository(),
+  ) {}
+
+  async stepOpened(tx: TenantTransaction, step: OpenedReviewStep): Promise<void> {
+    const { revisionId, stepId, ...row } = step;
+    await tx
+      .insert(submittalReviewSteps)
+      .values({ ...row, submittalRevisionId: revisionId, workflowStepId: stepId })
+      .onConflictDoNothing();
+  }
+
+  /** The name of the company the instance keeps for a step, active or not. */
+  async companyOfStep(
+    tx: TenantTransaction,
+    instanceId: string,
+    fact: string,
+  ): Promise<string | null> {
+    const { rows } = await tx.execute<{ name: string }>(sql`
+      select o.legal_name_en as name
+        from workflow_instance_all i
+        join organisations o on o.id = (i.facts_public ->> ${fact})::uuid
+       where i.id = ${instanceId}`);
+    return rows[0]?.name ?? null;
+  }
+
+  /** The letter is kept as it was on the day of the decision. */
+  async stepDecided(tx: TenantTransaction, stepId: string, codeLetter: string): Promise<void> {
+    const updated = await tx
+      .update(submittalReviewSteps)
+      .set({ codeLetter })
+      .where(sql`${submittalReviewSteps.workflowStepId} = ${stepId}`)
+      .returning({ id: submittalReviewSteps.id });
+    if (updated.length !== 1) throw new Error(`No review step of a submittal for step ${stepId}.`);
+  }
+
+  /** The opened steps of each revision's current round, in the order of the chain. */
+  async roundsOf(tx: TenantTransaction, revisionIds: readonly string[]) {
+    const rounds = new Map<string, ReviewStepRecord[]>();
+    if (revisionIds.length === 0) return rounds;
+    const { rows } = await tx.execute<RoundRow>(sql`
+      select r.submittal_revision_id as revision_id, s.id as step_id, s.instance_id,
+             r.step_key, r.stage_index, s.status, r.organisation_id,
+             o.legal_name_en as organisation_name, s.outcome, r.code_letter, s.opened_at,
+             s.due_at, s.decided_at, s.row_version, s.candidates, i.submitter_ids,
+             i.template_key, i.template_version
+        from submittal_review_steps r
+        join submittal_revisions v on v.id = r.submittal_revision_id
+        join workflow_step_all s on s.id = r.workflow_step_id and s.cycle = v.workflow_cycle
+        join workflow_instance_all i on i.id = s.instance_id
+        join organisations o on o.id = r.organisation_id
+       where r.submittal_revision_id in ${revisionIds}
+       order by r.stage_index, r.step_key`);
+    const stepsOf = this.stepReader(tx);
+    for (const row of rows) {
+      const step = await stepsOf(row);
+      const round = rounds.get(row.revision_id) ?? [];
+      rounds.set(row.revision_id, round);
+      round.push({
+        stepId: row.step_id,
+        instanceId: row.instance_id,
+        stepKey: row.step_key,
+        stageIndex: row.stage_index,
+        status: row.status,
+        organisationId: row.organisation_id,
+        organisationName: row.organisation_name,
+        outcome: row.outcome,
+        codeLetter: row.code_letter,
+        openedAt: dateOf(row.opened_at),
+        dueAt: dateOf(row.due_at),
+        decidedAt: dateOf(row.decided_at),
+        rowVersion: Number(row.row_version),
+        candidateUserIds: row.candidates.map((candidate) => candidate.userId),
+        submitterIds: row.submitter_ids,
+        outcomePermissions: stepOutcomePermissions(step),
+        comment: null,
+      });
+    }
+    return rounds;
+  }
+
+  /** The step as the template version the instance is pinned to defines it; each version read once. */
+  private stepReader(tx: TenantTransaction) {
+    const versions = new Map<string, ReadonlyMap<string, StepDefinition>>();
+    return async (row: RoundRow): Promise<StepDefinition> => {
+      const key = `${row.template_key}@${String(row.template_version)}`;
+      let steps = versions.get(key);
+      if (steps === undefined) {
+        const { definition } = await this.templates.load(
+          tx,
+          row.template_key,
+          row.template_version,
+        );
+        steps = new Map(flattenSteps(definition).map(({ step }) => [step.key, step]));
+        versions.set(key, steps);
+      }
+      const step = steps.get(row.step_key);
+      if (step === undefined) throw new Error(`Step ${row.step_key} is not in template ${key}.`);
+      return step;
+    };
+  }
+}

@@ -329,6 +329,16 @@ describe('who may do what', () => {
     expect(await count('progress_entry')).toBe(before);
   });
 
+  // The same answer as for a site engineer: a leaf outside the caller's own company is not there.
+  it('the project manager of another contractor cannot claim on the main contractor’s package', async () => {
+    const before = await count('progress_entry');
+
+    const response = await claim('secondManager', concrete(95_000, '2026-02-09'));
+
+    expect(response.json()).toMatchObject({ status: 422, code: 'REFERENCE_INVALID' });
+    expect(await count('progress_entry')).toBe(before);
+  });
+
   it('the main contractor acts for a record-only subcontractor, and nobody else does', async () => {
     const payload = { wbsNodeId: LEAVES.subcontracted.id, asOfDate: '2026-02-09', manualBp: 2500 };
 

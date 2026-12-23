@@ -4,7 +4,12 @@ import type { VerifiedSignIn } from './verified-sign-in.js';
 export const INVITATION_REFUSALS = [
   'malformed_token',
   'no_verified_address',
+  'authentication_not_new',
   'no_live_invitation',
+  'used',
+  'revoked',
+  'expired',
+  'data_key_unavailable',
   'address_mismatch',
   'user_unavailable',
   'organisation_without_login',
@@ -37,6 +42,11 @@ export interface InvitationAcceptance {
   invitationRef(token: string): InvitationRef;
   /** Throws an {@link InvitationRefusal} unless the invitation can still be accepted. */
   previewInvitation(token: string): Promise<InvitationPreview>;
+  /** Records a refusal the sign-in flow decided on and returns the error that says it. */
+  refuseSignIn(
+    invitation: InvitationRef,
+    reason: InvitationRefusalReason,
+  ): Promise<InvitationRefusal>;
   /** Links the signed-in person, or throws an {@link InvitationRefusal}. */
   acceptInvitation(signIn: VerifiedSignIn, invitation: InvitationRef): Promise<unknown>;
 }

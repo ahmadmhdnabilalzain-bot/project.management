@@ -35,10 +35,12 @@ import {
   designByConsultantOnly,
   locationUnknown,
   notFound,
+  recipientNotActive,
   referenceInvalid,
   revisionFileNotReady,
   revisionFileRequired,
   revisionInUse,
+  submittalUnknown,
   revisionStateInvalid,
   saveNotPermitted,
 } from './drawing.errors.js';
@@ -237,6 +239,13 @@ export class DrawingService {
       if (revisions.some((row) => row.container === 'wip' || row.container === 'shared')) {
         throw revisionInUse();
       }
+      const source = body.sourceSubmittalRevisionId;
+      if (source !== undefined) {
+        const fits =
+          needsApproval(drawing.drawingType) &&
+          (await repository.isShopDrawingSubmittal(scoped, caller, source));
+        if (!fits) throw submittalUnknown();
+      }
       const id = randomUUID();
       const seq = (revisions[0]?.seq ?? 0) + 1;
       await repository.insertRevision(scoped, {
@@ -250,6 +259,7 @@ export class DrawingService {
         reasonForIssue: body.reasonForIssue,
         statusCode: body.statusCode ?? null,
         supersedesRevisionId: drawing.currentPublishedRevisionId,
+        sourceSubmittalRevisionId: source ?? null,
         createdBy: caller.userId,
         updatedBy: caller.userId,
       });
@@ -263,6 +273,7 @@ export class DrawingService {
         {
           drawingId,
           seq,
+          ...(source === undefined ? {} : { sourceSubmittalRevisionId: source }),
         },
       );
       return this.revisionView(scoped, caller, drawingId, id);
@@ -343,6 +354,49 @@ export class DrawingService {
         },
       );
       return this.revisionView(tx, caller, drawingId, revisionId);
+    });
+  }
+
+  /**
+   * Gives the current published revision to companies that were not on the project, or not active,
+   * when it was published. A company that already holds it is passed over, so a repeat changes and
+   * records nothing.
+   */
+  async issue(
+    caller: DrawingCaller,
+    drawingId: string,
+    revisionId: string,
+    recipientOrgIds: readonly string[],
+    existing?: TenantTransaction,
+  ): Promise<DrawingRevision> {
+    return this.inProject(caller, existing, async (tx) => {
+      const drawing = await this.lockOwn(tx, caller, drawingId);
+      const revisions = await repository.listRevisions(tx, drawingId);
+      const revision = revisions.find((row) => row.id === revisionId);
+      if (revision === undefined) throw notFound();
+      if (drawing.currentPublishedRevisionId !== revision.id) throw revisionStateInvalid();
+      await this.requireStillClean(tx, revision);
+
+      const active = await repository.companiesWithLogin(tx, caller.projectId, ['active']);
+      if (recipientOrgIds.some((id) => id === caller.orgId || !active.includes(id))) {
+        throw recipientNotActive();
+      }
+      const held = await repository.holders(tx, DRAWING_REVISION_RECORD_TYPE, revision.id);
+      const added = [...new Set(recipientOrgIds)].filter((id) => !held.includes(id));
+      for (const orgId of added) {
+        await this.grant(tx, caller, revision.id, orgId, 'copy');
+      }
+      if (added.length > 0) {
+        await this.record(
+          tx,
+          caller,
+          'drawing_revision.issued',
+          DRAWING_REVISION_RECORD_TYPE,
+          revision.id,
+          { drawingId, orgIds: added.join(',') },
+        );
+      }
+      return toRevisionView(revision, caller.orgId);
     });
   }
 

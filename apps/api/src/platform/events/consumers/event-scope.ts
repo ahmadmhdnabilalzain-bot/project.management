@@ -43,6 +43,7 @@ export const EVENT_SCOPE_CLASSES: Readonly<Record<string, EventScopeClass>> = {
   'blocker.raised.v1': 'WSH',
   'blocker.status_changed.v1': 'WSH',
   'weather.observed.v1': 'WSH',
+  'form_version.published.v1': 'TEN',
   'document.canonical_copy_requested.v1': 'GRT',
   'workflow.closed.v1': 'WSH',
   // Workflow events are emitted for WSH and GRT instances only. The engine emits nothing for a CON

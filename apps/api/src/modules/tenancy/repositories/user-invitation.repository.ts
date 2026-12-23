@@ -3,11 +3,20 @@ import { sql } from 'drizzle-orm';
 import type { InvitationPreview } from '../../../platform/auth/invitation.js';
 import { userInvitations } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import { requireRow } from './require-row.js';
 
-export interface LiveInvitation {
+/** Why an invitation the database holds can no longer be accepted. */
+export type DeadInvitation =
+  'used' | 'revoked' | 'expired' | 'user_unavailable' | 'organisation_without_login';
+
+export interface FoundInvitation {
+  readonly invitationId: string;
   readonly userId: string;
-  readonly organisationId: string;
-  readonly emailKeyId: string;
+  /** Null, with the key, for a row issued before invitations held an address. */
+  readonly organisationId: string | null;
+  readonly emailKeyId: string | null;
+  /** Null while it can still be accepted, as far as these tables tell. */
+  readonly dead: DeadInvitation | null;
 }
 
 /** Single-use invitations to link a login identity to a user. Every method runs in the caller's tenant transaction. */
@@ -26,17 +35,21 @@ export class UserInvitationRepository {
       readonly emailKeyId: string;
       readonly createdBy: string | null;
     },
-  ): Promise<void> {
-    await tx.insert(userInvitations).values({
-      tenantId: fields.tenantId,
-      userId: fields.userId,
-      tokenHash: fields.tokenHash,
-      expiresAt: sql`now() + make_interval(secs => ${fields.ttlSeconds})`,
-      createdBy: fields.createdBy,
-      organisationId: fields.organisationId,
-      emailHash: fields.emailHash,
-      emailKeyId: fields.emailKeyId,
-    });
+  ): Promise<string> {
+    const [row] = await tx
+      .insert(userInvitations)
+      .values({
+        tenantId: fields.tenantId,
+        userId: fields.userId,
+        tokenHash: fields.tokenHash,
+        expiresAt: sql`now() + make_interval(secs => ${fields.ttlSeconds})`,
+        createdBy: fields.createdBy,
+        organisationId: fields.organisationId,
+        emailHash: fields.emailHash,
+        emailKeyId: fields.emailKeyId,
+      })
+      .returning({ id: userInvitations.id });
+    return requireRow(row).id;
   }
 
   /** Ends every invitation of the user that could still be used. */
@@ -47,24 +60,38 @@ export class UserInvitationRepository {
     );
   }
 
-  /** What acceptance needs before it can hash an address, or undefined for no live invitation. */
-  async findLive(tx: TenantTransaction, tokenHash: string): Promise<LiveInvitation | undefined> {
+  /** The invitation a token names, whatever its state, or undefined for an unknown token. */
+  async find(tx: TenantTransaction, tokenHash: string): Promise<FoundInvitation | undefined> {
     const result = await tx.execute<{
+      id: string;
       user_id: string;
-      organisation_id: string;
-      email_key_id: string;
+      organisation_id: string | null;
+      email_key_id: string | null;
+      dead: DeadInvitation | null;
     }>(
-      sql`select user_id, organisation_id, email_key_id from user_invitations
-          where token_hash = ${tokenHash} and used_at is null and revoked_at is null
-            and expires_at > now() and email_key_id is not null`,
+      sql`select i.id, i.user_id, i.organisation_id, i.email_key_id,
+            case
+              when i.used_at is not null then 'used'
+              when i.revoked_at is not null then 'revoked'
+              when i.expires_at <= now() then 'expired'
+              when u.deleted_at is not null or u.identity_id is not null then 'user_unavailable'
+              when o.id is null or o.deleted_at is not null
+                or organisation_is_record_only(o.party_types) then 'organisation_without_login'
+            end as dead
+            from user_invitations i
+            join users u on u.tenant_id = i.tenant_id and u.id = i.user_id
+            left join organisations o on o.tenant_id = i.tenant_id and o.id = i.organisation_id
+           where i.token_hash = ${tokenHash}`,
     );
     const row = result.rows[0];
     return row === undefined
       ? undefined
       : {
+          invitationId: row.id,
           userId: row.user_id,
           organisationId: row.organisation_id,
           emailKeyId: row.email_key_id,
+          dead: row.dead,
         };
   }
 
@@ -87,8 +114,11 @@ export class UserInvitationRepository {
       : { tenantName: row.tenant_name, organisationName: row.organisation_name };
   }
 
-  /** The identity that may redeem this invitation, or why none may (`identity_for_invitation`). */
-  async identityFor(
+  /**
+   * Uses the invitation up and gives the identity that redeems it, or says why none may
+   * (`identity_for_invitation`). The caller holds the lock of the invited user's row.
+   */
+  async redeem(
     tx: TenantTransaction,
     fields: {
       readonly issuer: string;
@@ -96,32 +126,21 @@ export class UserInvitationRepository {
       readonly tokenHash: string;
       readonly emailHash: string;
     },
-  ): Promise<{ readonly identityId: string } | { readonly refusal: string }> {
-    const result = await tx.execute<{ v_identity: string | null; v_refusal: string | null }>(
+  ): Promise<
+    { readonly identityId: string; readonly userId: string } | { readonly refusal: string }
+  > {
+    const result = await tx.execute<{
+      v_identity: string | null;
+      v_user: string | null;
+      v_refusal: string | null;
+    }>(
       sql`select * from identity_for_invitation(${fields.issuer}, ${fields.subject},
             ${fields.tokenHash}, ${fields.emailHash})`,
     );
-    const identityId = result.rows[0]?.v_identity;
-    return identityId === null || identityId === undefined
+    const identityId = result.rows[0]?.v_identity ?? null;
+    const userId = result.rows[0]?.v_user ?? null;
+    return identityId === null || userId === null
       ? { refusal: result.rows[0]?.v_refusal ?? 'no_answer' }
-      : { identityId };
-  }
-
-  /**
-   * Redeems an invitation: one atomic statement that only matches a row that is
-   * unused and unexpired, and marks it used. Returns the invited user id, or
-   * undefined for an unknown, used, expired or other-tenant token (row-level
-   * security hides other tenants' rows). Two concurrent redemptions cannot both
-   * match: the second waits for the first's row lock, then sees `used_at` set.
-   */
-  async consume(tx: TenantTransaction, tokenHash: string): Promise<string | undefined> {
-    const result = await tx.execute<{ user_id: string }>(
-      sql`update user_invitations
-          set used_at = now()
-          where token_hash = ${tokenHash} and used_at is null and revoked_at is null
-            and expires_at > now()
-          returning user_id`,
-    );
-    return result.rows[0]?.user_id;
+      : { identityId, userId };
   }
 }

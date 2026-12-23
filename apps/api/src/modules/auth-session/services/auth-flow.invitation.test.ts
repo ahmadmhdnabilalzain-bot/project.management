@@ -26,13 +26,19 @@ async function begin(h: FlowHarness, invited: boolean) {
   };
 }
 
-async function accept(h: FlowHarness, claims: Record<string, unknown>, invited = true) {
+async function accept(
+  h: FlowHarness,
+  claims: Record<string, unknown>,
+  invited = true,
+  authTime?: number,
+) {
   const begun = await begin(h, invited);
   const code = h.idp.issueCode({
     sub: 'new-person',
     nonce: begun.nonce,
     challenge: begun.challenge,
     claims,
+    ...(authTime === undefined ? {} : { authTime }),
   });
   return h.flow.callback(
     {
@@ -51,6 +57,46 @@ describe('sign-in that accepts an invitation', () => {
 
     expect((await begin(h, true)).url.searchParams.get('scope')).toBe('openid email');
     expect((await begin(h, false)).url.searchParams.get('scope')).toBe('openid');
+  });
+
+  it('asks the provider to authenticate again, whatever the browser is remembered as', async () => {
+    const h = buildFlowHarness();
+
+    const invited = (await begin(h, true)).url.searchParams;
+    const ordinary = (await begin(h, false)).url.searchParams;
+
+    expect([invited.get('prompt'), invited.get('max_age')]).toEqual(['login', '0']);
+    expect([ordinary.get('prompt'), ordinary.get('max_age')]).toEqual([null, null]);
+  });
+
+  it('accepts nothing with an authentication from before this sign-in started', async () => {
+    const h = buildFlowHarness();
+    const anHourAgo = Math.floor(h.clock.nowMs / 1000) - 3600;
+
+    const result = await accept(h, { email: ADDRESS, email_verified: true }, true, anHourAgo);
+
+    expect(result).toMatchObject({ ok: false, code: 'INVITATION_INVALID' });
+    expect(h.invitations.refusedSignIns).toEqual(['authentication_not_new']);
+    expect(h.invitations.accepted).toEqual([]);
+    expect(h.idp.endedRefreshTokens).toHaveLength(1);
+  });
+
+  it('signs a linked person in although the address claim is over 254 characters', async () => {
+    const h = buildFlowHarness();
+    h.identities.link('new-person', [TENANT]);
+    const long = `${'a'.repeat(250)}@example.test`;
+
+    const result = await accept(h, { email: long, email_verified: true }, false);
+
+    expect(result).toMatchObject({ ok: true });
+  });
+
+  it('reads an address over 254 characters as no address', async () => {
+    const h = buildFlowHarness();
+
+    await accept(h, { email: `${'a'.repeat(250)}@example.test`, email_verified: true });
+
+    expect(h.invitations.accepted[0]?.signIn.verifiedAddress).toBeNull();
   });
 
   it('keeps the tenant and the hash of the token in the login transaction, not the token', async () => {

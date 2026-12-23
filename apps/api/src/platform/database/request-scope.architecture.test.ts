@@ -37,6 +37,9 @@ const WITH_SCOPE_CALLERS = [
   'modules/contracts/contract-date.controller.ts',
   'modules/contracts/contract-money.controller.ts',
   'modules/contracts/contract.controller.ts',
+  // Provisioning of the demo contracts: binds the demo project and each contract's employer, both
+  // read from the participant rows, never anything from a request.
+  'modules/contracts/demo-seed.ts',
   // Provisioning of the demo roster: binds the demo project and the holder it derived from the
   // participant rows, never anything from a request.
   'modules/roster/demo-seed.ts',
@@ -52,6 +55,10 @@ const WITH_SCOPE_CALLERS = [
   'modules/tenancy/services/participant.service.ts',
   // The project-stage routes: tenant and project of the route the guard allowed, no party binding.
   'platform/project-stages/project-stage.service.ts',
+  // Submittals, class GRT: tenant and project of the route, and the principal's organisation.
+  'modules/document-control/submittals/submittal-draft.service.ts',
+  // Files on a revision: tenant and project of the record scope, and the principal's organisation.
+  'modules/document-control/submittals/submittal-attachments.ts',
   // Drawings: tenant and project of the route and the organisation of the principal.
   'modules/document-control/register/drawing.service.ts',
   // Invitations: the organisation an invitation is for (checked to be a login organisation of the
@@ -65,6 +72,7 @@ const WITH_SCOPE_CALLERS = [
   'modules/platform/responsibility/demo-seed.ts',
   // The matrix: tenant and project of the route and the organisation of the principal.
   'modules/platform/responsibility/responsibility.controller.ts',
+  'modules/tendering/tendering.controller.ts',
   'modules/platform/workflow/timer-sweeper.ts',
   // Progress: tenant and project of the route, no party binding (its tables are project scoped).
   // Reads the caller's participation and the leaf's attributes for the route guard, which has
@@ -97,11 +105,14 @@ const WITH_SCOPE_CALLERS = [
   'modules/document-control/register/drawing.attachments.ts',
   // The demo drawings: the holder of each sheet, derived from the participant rows.
   'modules/document-control/register/demo-seed.ts',
+  'modules/document-control/submittals/demo-seed.ts',
 ];
 
 const PARTY_BINDING_FILES = [
   'modules/auth-session/domain/participation.ts', // the factory
   'platform/database/scope-transaction.ts',
+  // Puts the principal's organisation into the idempotency scope, never one from the request.
+  'modules/forms/idempotent-create.ts',
   // Gives the idempotency service the principal's organisation, never one from the request.
   'modules/document-control/register/drawing.controller.ts',
   // Binds the organisation of the principal, never one from the request.
@@ -112,6 +123,12 @@ const PARTY_BINDING_FILES = [
   'modules/attendance-devices/attendance-device.service.ts',
   // Binds the organisation of the principal the factory built, never one from the request.
   'modules/blockers/blocker.controller.ts',
+  // Binds the organisation of the authenticated principal, nothing from the request: on reads
+  // and edits directly, on create through the idempotency transaction.
+  'modules/document-control/submittals/submittal-draft.service.ts',
+  'modules/document-control/submittals/submittal.commands.ts',
+  // Passes on the company the attachment service took from the principal.
+  'modules/document-control/submittals/submittal-attachments.ts',
   // The matrix binds the tenant and project of the route and the organisation of the principal.
   'modules/platform/responsibility/responsibility.controller.ts',
   // Binds the demo main contractor the provisioning caller names.
@@ -148,6 +165,8 @@ const PARTY_BINDING_FILES = [
   // policies decide which entries it reads and writes. Nothing comes from the request.
   'modules/site/weather/weather-entry.service.ts',
   'modules/site/weather/weather.service.ts',
+  // The demo contracts: the employer of each contract, derived from its participant rows.
+  'modules/contracts/demo-seed.ts',
   // The demo roster: the holder of each demo company, derived from its participant rows.
   'modules/roster/demo-seed.ts',
   // Binds the organisation of the authenticated principal, never one from the request. The
@@ -159,6 +178,7 @@ const PARTY_BINDING_FILES = [
   'modules/document-control/register/drawing.resource.ts',
   // The demo drawings: the holder of each sheet, derived from the participant rows.
   'modules/document-control/register/demo-seed.ts',
+  'modules/document-control/submittals/demo-seed.ts',
   // A job on rows protected by grants acts as the company its signed event names.
   'platform/events/consumers/outside-effect.ts',
   // Acts as the company of its signed event, to copy a file that company added.

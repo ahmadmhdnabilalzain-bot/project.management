@@ -53,6 +53,12 @@ database:
     secretRef:
       name: ""
       key: EVENTS_RELAY_DATABASE_URL
+  timer:
+    # -- Login of the workflow timer job (role pm_timer: it lists due timers and nothing else).
+    # Goes to the worker only. REQUIRED unless worker.workflowTimers is false.
+    secretRef:
+      name: ""
+      key: WORKFLOW_TIMER_DATABASE_URL
   # -- TCP port of the PostgreSQL server in the URLs above. Only the NetworkPolicy
   # reads it (egress to this port); the URLs themselves live in the Secrets.
   port: 5432
@@ -101,6 +107,15 @@ objectStorage:
     name: ""
     accessKeyIdKey: S3_ACCESS_KEY_ID
     secretAccessKeyKey: S3_SECRET_ACCESS_KEY
+  documentCredentialsSecretRef:
+    # -- Secret holding a FOURTH access key pair, the worker's, for the document jobs. REQUIRED
+    # unless worker.documentJobs is false. Give its identity infra/storage/document-policy.json: it
+    # may only read stored files and write under `stored/`, where it can also overwrite. The upload
+    # limit, ATTACHMENT_MAX_SIZE_BYTES, is not set by this chart (default 100 MiB); if you set it,
+    # set it on the API and the worker alike.
+    name: ""
+    accessKeyIdKey: S3_DOCUMENT_ACCESS_KEY_ID
+    secretAccessKeyKey: S3_DOCUMENT_SECRET_ACCESS_KEY
 
 oidc:
   # -- OIDC issuer URL, e.g. https://id.client.example/realms/pm. REQUIRED. The origin is
@@ -362,13 +377,25 @@ worker:
   # `off` schedules nothing. Read the dry run's counts before `delete`, and keep it off `delete`
   # after restoring the database from a backup (runbook "Recurring jobs").
   orphanSweep: dry-run
+  # -- Makes the copies of uploaded drawings. Set false only for a client copy with the
+  # document-control module switched off.
+  documentJobs: true
+  # -- Room in /tmp: the copy of one file is made there.
+  tmpSizeLimit: 512Mi
+  # -- Fire the reminders, due dates and escalations of approval steps. Set false before the worker
+  # starts on a database restored from a backup (runbook "The workflow timers").
+  workflowTimers: true
+  # -- ISO 8601 with offset, quoted: no deemed outcome that fell due before this is granted. Set it
+  # to the go-live of a restored database, before the timers are switched on (same runbook).
+  deemedWithholdBefore: ""
   resources:
     requests:
       cpu: 250m
       memory: 256Mi
     limits:
       cpu: "1"
-      memory: 768Mi
+      # One file is read into memory, and its copy made in a child of up to 768 MiB.
+      memory: 1280Mi
   topologySpreadConstraints:
     - maxSkew: 1
       topologyKey: kubernetes.io/hostname

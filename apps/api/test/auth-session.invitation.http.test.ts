@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { InvitationRefusedError } from '../src/modules/tenancy/domain/tenancy.errors.js';
 import { SESSION_COOKIE } from '../src/modules/auth-session/domain/cookies.js';
 import {
   Browser,
@@ -63,6 +64,18 @@ describe('the invitation routes', () => {
     });
 
     expect(response.statusCode).toBe(400);
+  });
+
+  it('starts no sign-in for a dead token', async () => {
+    const s = await startAuthApp();
+    s.invitations.previewFailure = new InvitationRefusedError('expired');
+    const browser = new Browser(s);
+
+    const response = await post(browser, START);
+
+    expect(response.statusCode).toBe(422);
+    expect(response.headers['set-cookie']).toBeUndefined();
+    expect(response.json()).not.toHaveProperty('authorizationUrl');
   });
 
   it('signs an invited person in to the tenant that invited them', async () => {

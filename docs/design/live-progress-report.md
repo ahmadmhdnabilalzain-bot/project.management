@@ -254,7 +254,7 @@ The planner of the **preparing party** locks the baseline once the **approving p
 Spec 03 R-14 says `Planned%(t) = Σ W_i × planned_i(t)`. R1 has no schedule, so each leaf's `planned_i(t)` comes from one of two sources, in this order:
 
 1. **A planner-entered curve** (`planned_curve_override`), cumulative ppm at dated points, linear between points. Use it for activities that are visibly not linear (for example concrete pours).
-2. **Linear distribution over working days** between the leaf's baseline `planned_start` and `planned_finish`. Working days come from the project calendar (spec 01 `calendar`, UAE working week and holidays as data, not code).
+2. **Linear distribution over working days** between the leaf's baseline `planned_start` and `planned_finish`. Working days come from the calendar (spec 01 `calendar`, UAE working week and holidays as data, not code). R1 holds one calendar per tenant, so every project of an installation plans over the same one. Locking a baseline stores the weekend and the days off between its first and last date with it, frozen like its items, and the plan of a locked baseline is read from that copy only: a holiday announced later serves the next baseline, and the S-curve reads the same copy. The tenant's calendar serves a baseline that is not yet locked. The database refuses to lock programme dates without the copy.
 
 Linear rule: let `N` be the number of working days from start to finish inclusive, and `k` the number of working days from start to `t` inclusive. Then `planned_ppm(t) = 0` before the start, `roundHalfUpDiv(k × 10^6, N)` during the activity, and `10^6` from the finish on. A non-working day carries the previous value.
 
@@ -720,7 +720,7 @@ Every route sits under `/v1/projects/{projectId}` (ruling R5). JSON field names 
 | --- | --- | --- |
 | `GET /progress/overview?asOf=` | Live overall and package values: planned, claimed, certified, SV, band, forecast, countdown. `asOf` runs from 2000-01-01 to today (Asia/Dubai); a later date is 400, since nothing is certified in the future. A planned value for a future date is read from the series `GET /progress/s-curve`, built on the plan of M04-3a, never from this route | `progress:view` (A1, A2). A contractor other than the main contractor gets no whole-project view (spec 01 3.4) |
 | `GET /progress/nodes?parentId=&cursor=` | Tree page with weights and values | `progress:view` (A1, A2, A3, A4) |
-| `POST /progress/entries` | Record a claim for a leaf | `progress:edit` (A1, A2, A3, A4) |
+| `POST /progress/entries` | Record a claim for a leaf | `progress:edit` (A1, A2, A3, A4). A contractor other than the main contractor records on its own packages only; another leaf is `REFERENCE_INVALID` |
 | `POST /progress/entries/{id}/verifications` | Accept, adjust or reject | `progress:verify` (A1, A4) |
 | `GET /progress/s-curve?scope=&from=&to=` | Series from the read model | `progress:view` |
 | `POST /progress/weight-sets` | Create a draft (basis `equal`, `manual`, `effort`, `manual_declared`) | `wbs:edit` |

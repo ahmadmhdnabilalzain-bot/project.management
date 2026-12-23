@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { documentCanonicalCopyRequestedV1 } from '@pm/contracts';
+import { documentCanonicalCopyRequestedV1, type CanonicalCopyFailureCode } from '@pm/contracts';
 import { and, eq } from 'drizzle-orm';
 import { storedKeyFor } from '../../../modules/attachments/attachment.storage.js';
 import { grtAttachments } from '../../database/schema/attachments.js';
@@ -26,9 +26,19 @@ const LEASE_MS = 180_000;
 const RETRYABLE: ReadonlySet<OverlayErrorCode> = new Set(['INTERRUPTED', 'FAILED']);
 const PDF = 'application/pdf';
 
+/** What the job itself ends a file with, beside the compositor's refusals. */
+export const SOURCE_FAILURES = [
+  'SOURCE_GONE',
+  'SOURCE_TOO_LARGE',
+  'SOURCE_CHANGED',
+] as const satisfies readonly CanonicalCopyFailureCode[];
+
+const sourceFailure = (code: (typeof SOURCE_FAILURES)[number], cause?: unknown): EffectFailure =>
+  new EffectFailure(code, { retryable: false, cause });
+
 export interface CanonicalCopyDependencies {
   readonly compositor: Pick<OverlayCompositor, 'canonicalize'>;
-  readonly storage: ObjectStorage;
+  readonly storage: Pick<ObjectStorage, 'readBytes' | 'put'>;
   /** The largest upload that is read into memory. */
   readonly maxSourceBytes: number;
 }
@@ -60,23 +70,27 @@ async function readJob(tx: TenantTransaction, jobId: string) {
     .innerJoin(grtAttachments, eq(grtAttachments.id, grtDocumentJobs.attachmentId))
     .where(and(eq(grtDocumentJobs.id, jobId), eq(grtAttachments.status, 'clean')));
   if (found === undefined) {
-    throw new EffectFailure('SOURCE_GONE', { retryable: false });
+    throw sourceFailure('SOURCE_GONE');
   }
   return found;
 }
 
-async function readSource(deps: CanonicalCopyDependencies, source: Source): Promise<Uint8Array> {
+async function readSource(
+  deps: CanonicalCopyDependencies,
+  source: Source,
+  signal: AbortSignal,
+): Promise<Uint8Array> {
   let bytes: Uint8Array;
   try {
-    bytes = await deps.storage.readBytes(source.storageKey, deps.maxSourceBytes);
+    bytes = await deps.storage.readBytes(source.storageKey, deps.maxSourceBytes, signal);
   } catch (error) {
     if (error instanceof ObjectTooLargeError) {
-      throw new EffectFailure('SOURCE_TOO_LARGE', { retryable: false, cause: error });
+      throw sourceFailure('SOURCE_TOO_LARGE', error);
     }
     throw error;
   }
   if (sha256Of(bytes) !== source.sha256) {
-    throw new EffectFailure('SOURCE_CHANGED', { retryable: false });
+    throw sourceFailure('SOURCE_CHANGED');
   }
   return bytes;
 }
@@ -86,7 +100,7 @@ async function makeCopy(
   source: Source,
   signal: AbortSignal,
 ): Promise<Copy> {
-  const bytes = await readSource(deps, source);
+  const bytes = await readSource(deps, source, signal);
   const made = await deps.compositor.canonicalize(bytes, signal).catch((error: unknown) => {
     if (error instanceof OverlayError) {
       throw new EffectFailure(error.code, { retryable: RETRYABLE.has(error.code), cause: error });
@@ -95,7 +109,7 @@ async function makeCopy(
   });
   // The job's id names the copy, so a run that repeats writes the same object.
   const storageKey = storedKeyFor({ ...source, protectedFor: source.recordType }, source.jobId);
-  await deps.storage.put({ key: storageKey, contentType: PDF, body: made.canonical });
+  await deps.storage.put({ key: storageKey, contentType: PDF, body: made.canonical, signal });
   return {
     storageKey,
     sizeBytes: made.canonical.length,

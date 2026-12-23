@@ -2,6 +2,7 @@ import { WORKFLOW_HOOK_FAILED, WorkflowHookError } from './hook-error.js';
 import type pg from 'pg';
 import type { RequestScope } from '../../../platform/database/scope-transaction.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import { ModuleDisabledError } from '../../../platform/modules/module-disabled.error.js';
 import { markSystemWriter } from '../../../platform/grants/system-writer.js';
 import { DUE_TIMERS_SQL } from './persistence/due-timers.js';
 import {
@@ -10,6 +11,7 @@ import {
   retryParkedTimer,
 } from './persistence/timer-attempts.js';
 import { TIMER_ERROR_CODES, type TimerErrorCode } from './persistence/timer-error-codes.js';
+import type { DeemedWithheldReason } from './domain/state.js';
 import type { TimerAlerts } from './timer-alerts.js';
 import type { TimerOutcome, WorkflowEngineService } from './workflow-engine.service.js';
 
@@ -21,6 +23,12 @@ export interface DueTimer {
   readonly accessLost: boolean;
 }
 
+/** A timer as the queue lists it. */
+export interface ListedTimer extends DueTimer {
+  /** Since it came due, or since its retry came due, by the database clock. */
+  readonly overdueSeconds: number;
+}
+
 /**
  * Finds due timers across tenants with the dedicated read-only role `pm_timer` (ADR-0014 D4). The
  * pool must connect as that role: it sees only pending timers whose time has come and the retry
@@ -29,9 +37,13 @@ export interface DueTimer {
  * own scope. Two ticks may list the same timer: the engine's record lock lets one of them fire it.
  */
 export class DueTimerFinder {
-  constructor(private readonly timerPool: pg.Pool) {}
+  constructor(
+    private readonly timerPool: pg.Pool,
+    /** The record types of switched-off modules: their timers wait until the module is on. */
+    private readonly offRecordTypes: readonly string[] = [],
+  ) {}
 
-  async findDue(limit: number): Promise<readonly DueTimer[]> {
+  async findDue(limit: number): Promise<readonly ListedTimer[]> {
     if (!Number.isInteger(limit) || limit <= 0) {
       throw new RangeError('findDue needs a positive whole limit.');
     }
@@ -42,7 +54,8 @@ export class DueTimerFinder {
       party_org_id: string;
       participant_id: string;
       access_lost: boolean;
-    }>(DUE_TIMERS_SQL, [limit]);
+      overdue_seconds: number;
+    }>(DUE_TIMERS_SQL, [limit, this.offRecordTypes]);
     return result.rows.map((row) => ({
       timerId: row.id,
       scope: {
@@ -52,7 +65,17 @@ export class DueTimerFinder {
         participantId: row.participant_id,
       },
       accessLost: row.access_lost,
+      overdueSeconds: row.overdue_seconds,
     }));
+  }
+
+  /**
+   * How long the first timer of the queue has been waiting for the job; 0 when none is due. A
+   * parked or backing-off timer is not waiting, and neither is one of a switched-off module.
+   */
+  async oldestDueSeconds(): Promise<number> {
+    const [first] = await this.findDue(1);
+    return first?.overdueSeconds ?? 0;
   }
 
   /** What the database counted for a timer. Only `pm_timer` can read it. */
@@ -101,7 +124,8 @@ export interface ScopedRunner {
 
 export interface SweepResult {
   readonly timerId: string;
-  readonly outcome: TimerOutcome;
+  /** `module_off`: a module the step needs is switched off. The timer waits, without a try. */
+  readonly outcome: TimerOutcome | 'module_off';
 }
 
 export interface FailedSweep {
@@ -110,6 +134,7 @@ export interface FailedSweep {
 }
 
 const NO_ACCESS = 'NO_ACCESS';
+const MODULE_DISABLED: TimerErrorCode = 'MODULE_DISABLED';
 const SETTLING_OUTCOMES: ReadonlySet<TimerOutcome> = new Set([
   'fired',
   'deemed_withheld',
@@ -118,6 +143,11 @@ const SETTLING_OUTCOMES: ReadonlySet<TimerOutcome> = new Set([
 const CODE = /^[A-Z0-9_]{1,64}$/;
 /** The standard classes start with a digit; PL/pgSQL, internal and wrapper errors do not. */
 const SQLSTATE = /^(?:[0-9][0-9A-Z]|F0|HV|P0|XX)[0-9A-Z]{3}$/;
+
+/** Refused because the record's module, or one its hook needs, is switched off: not a failure. */
+const isModuleOff = (error: unknown): boolean =>
+  error instanceof ModuleDisabledError ||
+  (error instanceof Error && error.cause instanceof ModuleDisabledError);
 
 /** A short code for the alert. Messages can carry data, so they never leave the result. */
 function errorCodeOf(error: unknown): string {
@@ -164,10 +194,17 @@ export class TimerSweeper {
     private readonly alerts: TimerAlerts,
   ) {}
 
-  async sweep(limit: number): Promise<readonly (SweepResult | FailedSweep)[]> {
+  /** An aborted `signal` ends the pass between two timers; the rest stay due. */
+  async sweep(
+    limit: number,
+    signal?: AbortSignal,
+  ): Promise<readonly (SweepResult | FailedSweep)[]> {
     const due = await this.finder.findDue(limit);
     const results: (SweepResult | FailedSweep)[] = [];
     for (const timer of due) {
+      if (signal?.aborted === true) {
+        break;
+      }
       results.push(await this.fire(timer));
     }
     return results;
@@ -193,10 +230,14 @@ export class TimerSweeper {
     const { timerId, scope } = timer;
     const accessLost = timer.accessLost || this.unrecordedLosses.has(timerId);
     const refusal = { seen: false };
+    let reason: DeemedWithheldReason = 'late';
     try {
       const { outcome, counted } = await this.runAsTimer(scope, async (tx) => {
         const outcome = await this.engine.fireTimer(tx, timerId, {
           accessLost,
+          onWithheld: (why) => {
+            reason = why;
+          },
           // Another tick may have recorded a loss since this one listed the timer.
           recheck: async () => (await this.finder.attemptState(timer)).accessLost,
         });
@@ -213,10 +254,15 @@ export class TimerSweeper {
       }
       if (outcome === 'deemed_withheld') {
         const { tenantId, projectId } = scope;
-        this.alerts.deemedWithheld({ timerId, tenantId, projectId });
+        this.alerts.deemedWithheld({ timerId, tenantId, projectId, reason });
       }
       return { timerId, outcome };
     } catch (error) {
+      if (isModuleOff(error)) {
+        // It steps back without a try, or a hundred of these would fill every batch.
+        await this.defer(timer, MODULE_DISABLED);
+        return { timerId, outcome: 'module_off' };
+      }
       if (refusal.seen) {
         this.unrecordedLosses.add(timerId);
       }

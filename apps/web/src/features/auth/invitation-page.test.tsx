@@ -1,5 +1,5 @@
 import { previewInvitationRoute, startInvitationRoute } from '@pm/contracts';
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { ApiClient } from '../../api/client';
@@ -7,6 +7,7 @@ import { refusal } from '../../test/fake-api';
 import { renderApp } from '../../test/render-app';
 
 const TOKEN = '0190c7a1-0000-7000-8000-000000000002.a-secret-part';
+const OTHER_TOKEN = '0190c7a1-0000-7000-8000-000000000003.another-secret-part';
 const PROVIDER = 'https://idp.example.test/auth';
 
 /** Answers the two invitation routes; `preview` may be a failure. */
@@ -37,6 +38,59 @@ describe('an invitation link', () => {
     expect(await screen.findByText('Gulf Build')).toBeInTheDocument();
     expect(screen.getByText('Falcon Developments')).toBeInTheDocument();
     expect(api.call).toHaveBeenCalledWith(previewInvitationRoute, { body: { token: TOKEN } });
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  it('takes the token out of the address bar and the history once it has read it', async () => {
+    const api = invitationApi();
+
+    const { router } = await open(api.client);
+    await screen.findByText('Gulf Build');
+
+    await waitFor(() => {
+      expect(router.history.location.href).toBe('/invitation');
+    });
+    expect(screen.getByText('Gulf Build')).toBeInTheDocument();
+  });
+
+  it('never shows the names of an earlier invitation for a later one in the same tab', async () => {
+    const api = invitationApi();
+    const { router, queryClient } = await open(api.client);
+    await screen.findByText('Gulf Build');
+
+    api.call.mockImplementation(() =>
+      Promise.resolve({
+        status: 200,
+        data: { tenantName: 'Harbour Estates', organisationName: 'Delta Consult' },
+      }),
+    );
+    act(() => {
+      router.history.push(`/invitation#${OTHER_TOKEN}`);
+    });
+
+    expect(await screen.findByText('Delta Consult')).toBeInTheDocument();
+    expect(screen.queryByText('Gulf Build')).not.toBeInTheDocument();
+    expect(api.call).toHaveBeenLastCalledWith(previewInvitationRoute, {
+      body: { token: OTHER_TOKEN },
+    });
+    const keys = JSON.stringify(
+      queryClient
+        .getQueryCache()
+        .getAll()
+        .map((q) => q.queryKey),
+    );
+    expect(keys).not.toContain('secret-part');
+  });
+
+  it.each([
+    [`/invitation/#${TOKEN}`, 'You are invited to join:'],
+    ['/invitation/', 'This invitation cannot be used.'],
+  ])('treats %s as the same page, never a return address', async (path, words) => {
+    const api = invitationApi();
+
+    const { assign } = await open(api.client, path);
+
+    expect(await screen.findByText(words, { exact: false })).toBeInTheDocument();
     expect(assign).not.toHaveBeenCalled();
   });
 

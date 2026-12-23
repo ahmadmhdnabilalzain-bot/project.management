@@ -5,7 +5,8 @@ import {
   PROBLEM_CODES,
 } from '@pm/contracts';
 import type { Principal } from '@pm/policy';
-import { overrideCurvePpm } from '@pm/progress';
+import { plannedPpmByNode, type WorkCalendar } from '@pm/progress';
+import { type CalendarRules, civilDate, WorkingCalendar } from '../../platform/calendar/index.js';
 import type { Database } from '../../platform/database/database.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { DomainError } from '../../platform/errors/domain-error.js';
@@ -146,9 +147,10 @@ export class ProgressReadService {
       claimedPpm.set(id, value.claimedPpm);
       if (value.certifiedPpm !== null) certifiedPpm.set(id, value.certifiedPpm);
     }
-    const plannedPpm = new Map<string, number>(
-      [...(baseline?.curves ?? [])].map(([id, points]) => [id, overrideCurvePpm(points, date)]),
-    );
+    const plannedPpm =
+      baseline === null
+        ? new Map<string, number>()
+        : plannedPpmByNode(baseline.plans, workCalendar(baseline.calendar), date);
     return {
       view:
         nodes.length === 0
@@ -169,6 +171,22 @@ export class ProgressReadService {
   ): Promise<T> {
     return this.deps.database.withScope({ tenantId: principal.tenantId, projectId }, work);
   }
+}
+
+/**
+ * The calendar a locked baseline is planned with: the copy stored when it was locked, never the
+ * tenant's calendar of today (RULINGS §29).
+ */
+function workCalendar(stored: CalendarRules | null): WorkCalendar {
+  if (stored === null) {
+    return {
+      isWorkingDay: () => {
+        throw new Error('A locked baseline with programme dates has no stored calendar.');
+      },
+    };
+  }
+  const calendar = new WorkingCalendar(stored);
+  return { isWorkingDay: (day) => calendar.isWorkingDay(civilDate(day)) };
 }
 
 /** The leaves of the tree the caller may see. */

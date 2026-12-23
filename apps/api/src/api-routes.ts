@@ -35,6 +35,13 @@ import {
   recordProgressEntryRoute,
   type RouteContract,
   verifyProgressEntryRoute,
+  createSubmittalRoute,
+  getSubmittalRoute,
+  listSubmittalsRoute,
+  updateSubmittalRoute,
+  setSubmittalFileRoute,
+  removeSubmittalFileRoute,
+  submitSubmittalRoute,
   getDrawingRevisionFileRoute,
   getDrawingRoute,
   listDrawingsRoute,
@@ -68,10 +75,29 @@ import {
   reopenBlockerRoute,
   escalateBlockerRoute,
 } from './modules/blockers/blocker.contract.js';
+import {
+  createDefinitionRoute,
+  getDefinitionRoute,
+  getDraftRoute,
+  lintDraftRoute,
+  listDefinitionsRoute,
+  publishDraftRoute,
+  saveDraftRoute,
+} from './modules/forms/form-definition.contract.js';
+import {
+  getVersionRoute,
+  retireVersionRoute,
+  revokeVersionRoute,
+} from './modules/forms/form-version.contract.js';
+import {
+  getProjectFormRoute,
+  listProjectFormsRoute,
+} from './modules/forms/project-form.contract.js';
 
 import {
   createDrawingRoute,
   createRevisionRoute,
+  issueRevisionRoute,
   publishRevisionRoute,
   shareRevisionRoute,
   withdrawRevisionRoute,
@@ -110,6 +136,12 @@ import {
   resolveResponsibilityRoute,
   retireResponsibilityRoute,
 } from './modules/platform/responsibility/responsibility.contract.js';
+import {
+  changeTenderRoute,
+  createTenderRoute,
+  getTenderRoute,
+  listTendersRoute,
+} from './modules/tendering/tendering.contract.js';
 import { headcountRoute } from './modules/attendance-headcount/headcount.contract.js';
 import {
   getStageRoute,
@@ -121,7 +153,25 @@ import {
  * The routes that name no project and act for the chosen company (`@CompanyRoute`), one by one.
  * `route-authorisation.test.ts` compares this list with the controllers, both ways.
  */
-export const COMPANY_ROUTES: readonly RouteContract[] = [];
+export const COMPANY_ROUTES: readonly RouteContract[] = [
+  createDocumentTypeRoute,
+  patchDocumentTypeRoute,
+  createRequirementRoute,
+  patchRequirementRoute,
+  deleteRequirementRoute,
+  getSettingsRoute,
+  putSettingsRoute,
+  listDefinitionsRoute,
+  createDefinitionRoute,
+  getDefinitionRoute,
+  getDraftRoute,
+  saveDraftRoute,
+  lintDraftRoute,
+  publishDraftRoute,
+  getVersionRoute,
+  retireVersionRoute,
+  revokeVersionRoute,
+];
 
 /**
  * Every route the API serves, for the OpenAPI document. `api-routes.test.ts` compares this list
@@ -134,6 +184,7 @@ export const API_ROUTES: readonly RouteContract[] = [
   getDrawingRevisionFileRoute,
   getDrawingRoute,
   createRevisionRoute,
+  issueRevisionRoute,
   shareRevisionRoute,
   withdrawToWipRoute,
   publishRevisionRoute,
@@ -202,6 +253,10 @@ export const API_ROUTES: readonly RouteContract[] = [
   createResponsibilityRoute,
   changeResponsibilityRoute,
   retireResponsibilityRoute,
+  listTendersRoute,
+  getTenderRoute,
+  createTenderRoute,
+  changeTenderRoute,
   recordProgressEntryRoute,
   verifyProgressEntryRoute,
   getProgressOverviewRoute,
@@ -209,6 +264,25 @@ export const API_ROUTES: readonly RouteContract[] = [
   getStageRoute,
   openStageRoute,
   markEarlyWorksRoute,
+  createSubmittalRoute,
+  listSubmittalsRoute,
+  getSubmittalRoute,
+  updateSubmittalRoute,
+  setSubmittalFileRoute,
+  removeSubmittalFileRoute,
+  submitSubmittalRoute,
+  listDefinitionsRoute,
+  createDefinitionRoute,
+  getDefinitionRoute,
+  getDraftRoute,
+  saveDraftRoute,
+  lintDraftRoute,
+  publishDraftRoute,
+  getVersionRoute,
+  retireVersionRoute,
+  revokeVersionRoute,
+  listProjectFormsRoute,
+  getProjectFormRoute,
   listContractsRoute,
   getContractRoute,
   listContractPartiesRoute,

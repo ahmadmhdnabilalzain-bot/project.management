@@ -749,6 +749,16 @@ Classes, all produced by the planner from the events above: `tender.invitation` 
 
 Written in the same transaction (R-37): `tender.issued`, `tender.item_added`, `tender.invited`, `tender.addendum_issued`, `tender.qa_published`, `bid.submitted` (hash of the ciphertext, no content), `bid.withdrawn`, `tender.opening_confirmed`, `tender.envelope_opened` (per bid, ids only), `bid.disposition`, `tender.recommended`, `tender.awarded`, `tender.cancelled`, `stage.changed`. The audit log keeps ids and hashes only (D-14).
 
+**Titles and scope labels** of a tender never go into an audit entry or a log line. An entry names
+the fields that changed, never their text.
+
+**Open for the slice that builds the audit read route.** The client's tenant administrator and
+read-only auditor hold `audit_log:view` over the whole tenant, and neither the client, the PMC nor a
+consultant may learn that a subcontract tender exists (RULINGS section 18). That route must leave out
+every `tender.*` entry, and every entry whose record is a tender, for a caller who is not on the
+tender. Membership is asked in the database (`public.is_tender_member`), and the route needs a test
+with the host company's auditor.
+
 ### 8.5 Attachments, signatures, documents, search
 
 - **Attachments (L-016).** Tender items, Q&A, addenda and meeting minutes accept ADR-0007 attachments. Bid files are sealed (section 4.5).

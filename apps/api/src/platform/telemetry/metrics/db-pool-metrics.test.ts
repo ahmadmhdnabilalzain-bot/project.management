@@ -129,7 +129,7 @@ describe('every pool of a long-running process is observed', () => {
       'processes/worker-process.ts',
     ]);
     for (const { file, text } of sites) {
-      expect(count(text, /observePool\(/g), file).toBe(count(text, /createPool\(config/g));
+      expect(count(text, /observePool\(/g), file).toBe(count(text, /createPool\(/g));
     }
   });
 });

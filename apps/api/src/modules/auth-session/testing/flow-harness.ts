@@ -64,6 +64,10 @@ export class FakeInvitations implements InvitationAcceptance {
   readonly accepted: { signIn: VerifiedSignIn; invitation: InvitationRef }[] = [];
   /** Set to make every acceptance refused, with this reason. */
   refusal: InvitationRefusalReason | null = null;
+  /** Set to make the preview of every token fail with this. */
+  previewFailure: Error | null = null;
+  /** Refusals the sign-in flow decided on itself. */
+  readonly refusedSignIns: InvitationRefusalReason[] = [];
   /** Tenants the person already belongs to besides the inviting one. */
   alsoBelongsTo: string[] = [];
 
@@ -74,7 +78,13 @@ export class FakeInvitations implements InvitationAcceptance {
     return { tenantId, tokenHash: createHash('sha256').update(secret).digest('hex') };
   }
 
+  refuseSignIn(_invitation: InvitationRef, reason: InvitationRefusalReason) {
+    this.refusedSignIns.push(reason);
+    return Promise.resolve(Object.assign(new Error('refused'), { refusalReason: reason }));
+  }
+
   previewInvitation(): Promise<InvitationPreview> {
+    if (this.previewFailure !== null) return Promise.reject(this.previewFailure);
     return Promise.resolve({ tenantName: 'Tenant', organisationName: 'Organisation' });
   }
 

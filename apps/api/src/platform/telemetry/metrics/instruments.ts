@@ -60,19 +60,22 @@ export function createCounter<N extends MetricNameOfKind<'counter'>>(
   };
 }
 
-/** An observable gauge: `collect` is called at each export and reports every current value. */
+/**
+ * An observable gauge: `collect` is called at each export and reports every current value. One that
+ * returns a promise is awaited by the export.
+ */
 export function createGauge<N extends MetricNameOfKind<'gauge'>>(
   meter: Meter,
   name: N,
-  collect: (result: TypedGaugeResult<N>) => void,
+  collect: (result: TypedGaugeResult<N>) => void | Promise<void>,
 ): ObservableGauge {
   const gauge = meter.createObservableGauge(name, options(name));
-  gauge.addCallback((result: ObservableResult) => {
+  gauge.addCallback((result: ObservableResult) =>
     collect({
       observe: (value, attributes) => {
         result.observe(value, { ...attributes });
       },
-    });
-  });
+    }),
+  );
   return gauge;
 }
