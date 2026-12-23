@@ -1,35 +1,81 @@
 /** What the viewer is given, in the language on screen. */
 import type { ReactNode } from 'react';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import bids from 'demo-seed:09-provisional-tender-and-variations.yaml';
 import parties from 'demo-seed:02-parties.yaml';
 import { z } from 'zod';
 import { useFormatters } from '../../../i18n/use-formatters';
 import { AREAS } from '../areas';
-import { asDate, useSeed } from '../seed';
+import { asDate, resolveSeed, uaeToday, useSeed } from '../seed';
 import { RecordLink } from '../ui';
 import { useViewer } from '../viewer';
 import raw from './data/stages.yaml';
-import { bidsSchema, stagesSchema } from './model';
-import { viewOf } from './view';
+import { estimateSchema, evaluationSchema, priceSchema, stagesSchema } from './model';
+import { filesFor, viewOf } from './view';
 
 const companies = z
   .object({ companies: z.array(z.object({ id: z.string(), name: z.string() })) })
   .parse(parties).companies;
 
 const parseStages = (value: unknown) => stagesSchema.parse(value);
-const parseBids = (value: unknown) => bidsSchema.parse(value).provisional_tender.tender;
+
+// Each is a download of its own, fetched only for a viewer `filesFor` names.
+const loadPrice = () => import('./data/tender-price.yaml');
+const loadEvaluation = () => import('./data/tender-evaluation.yaml');
+const loadEstimate = () => import('./data/tender-estimate.yaml');
+const parsePrice = (value: unknown) => priceSchema.parse(value).price_aed;
+const parseEvaluation = (value: unknown) => evaluationSchema.parse(value);
+const parseEstimate = (value: unknown) => estimateSchema.parse(value);
+
+/** A guarded file, or nothing while it is not wanted or not yet here. */
+function useGuarded<T>(
+  isWanted: boolean,
+  load: () => Promise<{ default: unknown }>,
+  parse: (resolved: unknown) => T,
+): T | undefined {
+  const formatters = useFormatters();
+  const [file, setFile] = useState<unknown>();
+  const [failure, setFailure] = useState<Error>();
+  useEffect(() => {
+    if (!isWanted) return;
+    load().then(
+      (module) => {
+        setFile(module.default);
+      },
+      (error: unknown) => {
+        setFailure(new Error('A part of this page did not load.', { cause: error }));
+      },
+    );
+  }, [isWanted, load]);
+  // To the error boundary of the page, as a lazy page that fails to load does.
+  if (failure) throw failure;
+  return useMemo(
+    () =>
+      isWanted && file !== undefined
+        ? parse(resolveSeed(file, uaeToday(), (day) => formatters.date(asDate(day))))
+        : undefined,
+    [isWanted, file, parse, formatters],
+  );
+}
 
 export function useStages() {
   const { i18n } = useTranslation();
   const format = useFormatters();
   const viewer = useViewer();
   const data = useSeed(raw, parseStages);
-  const tender = useSeed(bids, parseBids);
+  const may = viewer ? filesFor(viewer, data.award) : undefined;
+  const price = useGuarded(may?.price ?? false, loadPrice, parsePrice);
+  const evaluation = useGuarded(may?.evaluation ?? false, loadEvaluation, parseEvaluation);
+  const estimate = useGuarded(may?.estimate ?? false, loadEstimate, parseEstimate);
+  const isWaiting = [
+    may?.price === true && price === undefined,
+    may?.evaluation === true && evaluation === undefined,
+    may?.estimate === true && estimate === undefined,
+  ].includes(true);
   const view = useMemo(
-    () => (viewer ? viewOf(data, tender, viewer) : undefined),
-    [data, tender, viewer],
+    () =>
+      viewer && !isWaiting ? viewOf(data, viewer, { price, evaluation, estimate }) : undefined,
+    [data, viewer, isWaiting, price, evaluation, estimate],
   );
   const isArabic = i18n.resolvedLanguage === 'ar';
   return {

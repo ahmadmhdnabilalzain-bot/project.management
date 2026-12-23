@@ -1,9 +1,10 @@
 /**
- * What one party is given of the project's stages. Everything a page shows comes out of this, so
- * what a party may not see never reaches its page (L-049, L-062).
+ * What one party is given of the project's stages (L-049, L-062). `filesFor` says which of the
+ * guarded files a viewer's page may load at all, and `viewOf` builds the page from them: a figure
+ * a party may not see is in neither its download nor its page.
  */
 import type { Viewer } from '../viewer';
-import type { StagesData, Tender } from './model';
+import type { Estimate, EvaluationData, StagesData } from './model';
 
 /**
  * `evaluation`: the client side and the consultant who ran the tender. `awarded`: the company that
@@ -11,60 +12,63 @@ import type { StagesData, Tender } from './model';
  */
 export type TenderAccess = 'evaluation' | 'awarded' | 'outcome';
 
-export function accessOf(viewer: Viewer, tender: Tender): TenderAccess {
+export interface Guarded {
+  readonly price?: number | undefined;
+  readonly evaluation?: EvaluationData | undefined;
+  readonly estimate?: Estimate | undefined;
+}
+
+type Award = Pick<StagesData['award'], 'run_by_company' | 'winner_company'>;
+
+export function accessOf(viewer: Viewer, award: Award): TenderAccess {
   if (viewer.side === 'client') return 'evaluation';
-  if (viewer.side === 'consultant' && viewer.companyId === tender.run_by_company) {
+  if (viewer.side === 'consultant' && viewer.companyId === award.run_by_company) {
     return 'evaluation';
   }
-  if (viewer.side === 'contractor' && viewer.companyId === tender.award.company) return 'awarded';
+  if (viewer.side === 'contractor' && viewer.companyId === award.winner_company) return 'awarded';
   return 'outcome';
 }
 
-export function viewOf(data: StagesData, tender: Tender, viewer: Viewer) {
-  const access = accessOf(viewer, tender);
-  const evaluates = access === 'evaluation';
-  const takesPart = access !== 'outcome';
-  const winner = tender.bidders.find((bid) => bid.id === tender.award.bidder);
+export function filesFor(viewer: Viewer, award: Award) {
+  const access = accessOf(viewer, award);
+  return {
+    price: access !== 'outcome',
+    evaluation: access === 'evaluation',
+    /** The developer's own estimate: the client side alone. */
+    estimate: viewer.side === 'client',
+  };
+}
+
+export function viewOf(data: StagesData, viewer: Viewer, guarded: Guarded) {
+  const access = accessOf(viewer, data.award);
+  const may = filesFor(viewer, data.award);
+  // Every consultant reviews what is submitted against the contract set; prices stay with `may`.
+  const worksFromContract = access !== 'outcome' || viewer.side === 'consultant';
   return {
     access,
     stages: data.stages,
     design: data.design,
-    specifications: data.specifications,
     construction: data.construction,
-    /** The developer's own estimate: the client side alone. */
-    estimate: viewer.side === 'client' ? data.estimate : null,
+    estimate: (may.estimate ? guarded.estimate : undefined) ?? null,
     tender: {
-      title: tender.title,
-      runBy: tender.run_by_company,
-      issuedDate: tender.issued_date,
-      deadlineDate: tender.bid_deadline_date,
-      openedDate: tender.bids_opened_date,
-      addenda: tender.addenda,
-      documents: data.tender.documents,
+      title: data.award.title,
+      titleAr: data.award.title_ar,
+      issuedDate: data.award.issued_date,
+      deadlineDate: data.award.deadline_date,
+      openedDate: data.award.opened_date,
+      addenda: data.award.addenda,
+      documents: data.documents,
       // Questions went to every bidder without saying who asked.
-      clarifications: takesPart ? data.tender.clarifications : [],
+      clarifications: worksFromContract ? data.clarifications : [],
       award: {
-        winner: winner?.name ?? tender.award.company,
-        date: tender.award.date,
-        approvedDate: tender.owner_decision.date,
-        price: takesPart ? tender.award.price_aed : null,
+        winner: data.award.winner,
+        date: data.award.award_date,
+        approvedDate: data.award.approved_date,
+        price: (may.price ? guarded.price : undefined) ?? null,
       },
-      evaluation: evaluates
-        ? {
-            invited: data.tender.invited,
-            opening: data.tender.opening,
-            bidders: tender.bidders,
-            criteria: data.tender.criteria,
-            bill: data.tender.bill,
-            weights: {
-              technical: tender.technical_weight,
-              commercial: tender.commercial_weight,
-            },
-            recommendation: tender.recommendation,
-          }
-        : null,
+      evaluation: (may.evaluation ? guarded.evaluation : undefined) ?? null,
     },
-    contractSet: takesPart ? data.contract_set : [],
+    contractSet: worksFromContract ? data.contract_set : [],
   };
 }
 export type StagesView = ReturnType<typeof viewOf>;

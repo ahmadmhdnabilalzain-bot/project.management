@@ -851,8 +851,8 @@ provisional_systems:
             reviewed_day: -10
             stamped_day: -10
             resubmission_due_day: 4
-            maker: 'Gatewell Security'
-            model: 'GW-200'
+            maker: 'Portwarden Controls'
+            model: 'PW-200'
             origin: 'China'
             values:
               - { clause: '2.1', standards: ['IEC 60839-11-1'], page: 2 }
@@ -1355,8 +1355,8 @@ provisional_systems:
             comments: []
   - id: 'sys-facade'
     section: '08 44 00'
-    title: 'Curtain walling and glazing'
-    title_ar: 'الحوائط الستارية والزجاج'
+    title: 'Windows and glazed bays'
+    title_ar: 'النوافذ والواجهات الزجاجية'
     discipline: 'facade'
     engineer: 'u-anouk'
     contractor_company: 'gc-ironbark'
@@ -1366,7 +1366,7 @@ provisional_systems:
     vendor_list: { makers: ['Lumenpane Glass', 'Vantage Facade Profiles', 'Alcombe Systems'], or_equal: true }
     links: { drawings: ['ARC-LH-401', 'ARC-EL-201'], documents: [], samples: [], deliveries: [], inspections: [], rfis: ['rfi-005'], submittals: ['SUB-LH-SD-006'] }
     requirements:
-      - { clause: '2.1', en: 'Curtain wall tested as a system to the standard', ar: 'الحائط الستاري مختبر كنظام وفق المعيار', mandatory: true, kind: 'standard', standards: ['EN 13830'], match: 'all' }
+      - { clause: '2.1', en: 'Window and glazed bay system tested to the standard', ar: 'الواجهة الزجاجية مختبر كنظام وفق المعيار', mandatory: true, kind: 'standard', standards: ['EN 13830'], match: 'all' }
       - { clause: '2.2', en: 'Thermal transmittance of the vision unit', ar: 'الانتقال الحراري لوحدة الرؤية', mandatory: true, kind: 'at_most', value: 1.9, unit: 'W/m2K' }
       - { clause: '2.3', en: 'Solar heat gain coefficient of the glass', ar: 'معامل اكتساب الحرارة الشمسية', mandatory: true, kind: 'at_most', value: 0.25, unit: 'SHGC' }
       - { clause: '2.4', en: 'Visible light transmission', ar: 'نفاذية الضوء المرئي', mandatory: true, kind: 'at_least', value: 40, unit: '%' }
@@ -1381,8 +1381,8 @@ provisional_systems:
       - register_id: 'sub-117'
         number: 'SUB-LH-ARC-001'
         kind: 'MAS'
-        title: 'Curtain wall system and glass'
-        title_ar: 'نظام الحائط الستاري والزجاج'
+        title: 'Window and glazed bay system'
+        title_ar: 'نظام النوافذ والواجهات الزجاجية'
         required_on_site_day: -12
         subcontractor_company: 'dom-glasswing-facade'
         revisions:

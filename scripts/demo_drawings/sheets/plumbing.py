@@ -6,7 +6,7 @@ import math
 
 import building as b
 import loads
-from kit import MEP_DESIGN, PLUMBING, LEVELS, TYPICAL, Head, box, check_valve, finish, floor_lines, key, legend, plan, pump, start, tank, valve
+from kit import MEP_DESIGN, PLUMBING, LEVELS, TYPICAL, Head, box, check_valve, finish, floor_lines, key, legend, parallel_pumps, plan, pump, start, tank, valve
 
 PEOPLE = loads.APARTMENTS * 2.5  # residents: apartments times persons each
 LITRES = 200  # per person per day
@@ -29,22 +29,19 @@ def water_riser(revision: str):
     c.line((40, ys["GF"] + 12), (80, ys["GF"] + 12), CW)
     c.line((80, ys["GF"] + 12), (80, ys["B1"] + 30), CW)
     box(c, 45, ys["GF"] + 20, 26, 9, "UTILITY METER", size=1.7)
-    for i, x in enumerate((190, 215)):
-        pump(c, (x, ys["B1"] + 14), f"TP-{i + 1}")
-        c.line((160, ys["B1"] + 14), (x - 5, ys["B1"] + 14), CW)
-        c.line((x, ys["B1"] + 19), (x, ys["B1"] + 27), CW)
-    check_valve(c, (232, ys["B1"] + 27))
-    c.line((190, ys["B1"] + 27), (250, ys["B1"] + 27), CW)
+    parallel_pumps(c, 172, 232, (("TP-1 duty", ys["B1"] + 9), ("TP-2 standby", ys["B1"] + 22)), CW, 3.0)
+    c.line((160, ys["B1"] + 14), (172, ys["B1"] + 14), CW)
+    c.line((232, ys["B1"] + 22), (232, ys["B1"] + 27), CW)
+    c.line((232, ys["B1"] + 27), (250, ys["B1"] + 27), CW)
     c.line((250, ys["B1"] + 27), (250, ys["RF"] + 40), CW)
     c.line((250, ys["RF"] + 40), (290, ys["RF"] + 40), CW)
     c.text((253, ys["L5"] + 20), "DN65 TRANSFER MAIN", 2.0, rotation=90)
     tank(c, 290, ys["RF"] + 6, 370, ys["RF"] + 46, "ROOF TANK", f"{DAILY_M3 / 2:.0f} m3, insulated GRP")
-    for i, x in enumerate((400, 425)):
-        pump(c, (x, ys["RF"] + 14), f"BP-{i + 1}")
-    c.line((370, ys["RF"] + 14), (395, ys["RF"] + 14), CW)
-    c.line((400, ys["RF"] + 19), (470, ys["RF"] + 19), CW)
-    box(c, 450, ys["RF"] + 34, 30, 12, "PRESSURE", "VESSEL 300 L", size=1.7)
-    c.line((450, ys["RF"] + 28), (450, ys["RF"] + 19), CW)
+    parallel_pumps(c, 382, 442, (("BP-1 duty", ys["RF"] + 14), ("BP-2 standby", ys["RF"] + 28)), CW, 3.0)
+    c.line((370, ys["RF"] + 14), (382, ys["RF"] + 14), CW)
+    c.line((442, ys["RF"] + 19), (470, ys["RF"] + 19), CW)
+    box(c, 462, ys["RF"] + 36, 30, 12, "PRESSURE", "VESSEL 300 L", size=1.7)
+    c.line((462, ys["RF"] + 30), (462, ys["RF"] + 19), CW)
     riser_x = 470
     c.line((riser_x, ys["RF"] + 19), (riser_x, ys["L1"] + 20), CW)
     for index, name in enumerate(TYPICAL):
@@ -141,27 +138,48 @@ def bathroom(revision: str):
     v.text((1600, 1800), "WC", 2.2, "MC", bold=True)
     sheet.paper.title((45, 250), 1, "PLAN - TYPICAL BATHROOM", "1:20", 110)
     c = sheet.paper
-    c.text((330, 560), "ISOMETRIC OF THE PIPEWORK", 3.0, bold=True)
-    for p, q in (((0, 0, 0), (2150, 0, 0)), ((0, 0, 0), (0, 2300, 0)), ((2150, 0, 0), (2150, 2300, 0)), ((0, 2300, 0), (2150, 2300, 0)),
-                 ((0, 0, 0), (0, 0, 2400)), ((0, 2300, 0), (0, 2300, 2400)), ((2150, 2300, 0), (2150, 2300, 2400))):
-        c.line(_iso(*p), _iso(*q), "A-DETL-THIN")
+    def iso(dx, x, y, z):
+        px, py = _iso(x, y, z)
+        return px + dx, py
 
-    def run(layer, *points):
-        c.pline([_iso(*p) for p in points], layer, weight=50)
+    def room(dx):
+        floor = ((0, 0), (2150, 0), (2150, 2300), (0, 2300))
+        for (ax, ay), (bx, by) in zip(floor, floor[1:] + floor[:1]):
+            c.line(iso(dx, ax, ay, 0), iso(dx, bx, by, 0), "A-DETL-THIN")
+        c.line(iso(dx, 0, 2300, 0), iso(dx, 0, 2300, 2400), "A-DETL-THIN")
 
-    run(CW, (0, 2000, 2200), (0, 1200, 2200), (0, 1200, 1100), (0, 400, 1100), (450, 0, 1100), (450, 0, 600))
-    run(HW, (0, 2000, 2350), (0, 1100, 2350), (0, 1100, 1250), (0, 300, 1250), (550, 0, 1250), (550, 0, 600))
-    run(CW, (0, 2000, 2200), (2150, 2000, 2200), (2150, 1800, 1000), (2150, 1800, 400))
-    run(HW, (0, 2000, 2350), (1600, 2000, 2350), (1600, 0, 2100), (1600, 0, 1100))
-    run(SOIL, (2150, 1800, 200), (1900, 1800, 0), (1900, 2300, -150), (1900, 2300, -900))
-    run(WASTE, (450, 0, 450), (450, 0, -80), (700, 1500, -120), (1900, 2000, -150))
-    run(WASTE, (1600, 550, -60), (700, 1500, -120))
-    run(VENT, (1900, 2300, -150), (1900, 2300, 2900))
-    for point, label in (((450, 0, 600), "Basin CW / HW DN15"), ((2150, 1800, 400), "WC cistern DN15"), ((1600, 0, 1100), "Shower mixer DN15"),
-                         ((0, 2000, 2350), "From water heater and meter DN20"), ((1900, 2300, 2900), "Vent Ø50 to roof"), ((1900, 2300, -900), "Soil stack Ø110")):
-        x, y = _iso(*point)
+    def run(dx, layer, *points):
+        c.pline([iso(dx, *p) for p in points], layer, weight=50)
+
+    def end(dx, point, label, side=1, up=0.0):
+        x, y = iso(dx, *point)
         c.circle((x, y), 0.9, "E-CONT")
-        c.text((x + 2.5, y + 1.5), label, 2.0)
+        c.text((x + 3 * side, y + up), label, 2.0, "ML" if side > 0 else "MR")
+
+    c.text((330, 560), "ISOMETRIC: WATER SUPPLY", 3.0, bold=True)
+    room(-190)
+    run(-190, CW, (0, 2300, 2200), (0, 1900, 2200), (0, 1900, 800))
+    run(-190, CW, (0, 1900, 2200), (0, 300, 2200), (450, 0, 2200), (450, 0, 600))
+    run(-190, CW, (450, 0, 2200), (2150, 0, 2200), (2150, 1800, 2200), (2150, 1800, 1000))
+    end(-190, (0, 1900, 800), "Shower mixer DN15", -1)
+    end(-190, (450, 0, 600), "Basin DN15", 1)
+    end(-190, (2150, 1800, 1000), "WC cistern DN15", 1)
+    end(-190, (0, 2300, 2200), "From meter DN20", 1, 4)
+    run(-190, HW, (0, 2300, 2450), (0, 1700, 2450), (0, 1700, 800))
+    run(-190, HW, (0, 1700, 2450), (0, 300, 2450), (550, 0, 2450), (550, 0, 600))
+    end(-190, (550, 0, 600), "Basin hot", 1, -4)
+    end(-190, (0, 2300, 2450), "From water heater", -1, 2)
+    c.text((520, 560), "ISOMETRIC: DRAINAGE", 3.0, bold=True)
+    room(20)
+    run(20, SOIL, (2150, 1800, 200), (1900, 1800, 0), (1900, 2300, -150), (1900, 2300, -900))
+    run(20, WASTE, (450, 0, 450), (450, 0, -80), (700, 1500, -150), (1900, 2000, -250), (1900, 2300, -300))
+    run(20, WASTE, (1600, 550, 0), (700, 1500, -150))
+    run(20, VENT, (1900, 2300, -150), (1900, 2300, 2700))
+    end(20, (2150, 1800, 200), "WC Ø110", 1)
+    end(20, (450, 0, 450), "Basin Ø32", -1)
+    end(20, (1600, 550, 0), "Shower trap Ø50", 1)
+    end(20, (1900, 2300, 2700), "Vent Ø50 to roof", 1)
+    end(20, (1900, 2300, -900), "Soil stack Ø110", 1)
     c.table((30, 215), (60, 26, 26, 26), [
         ("APPLIANCE", "COLD", "HOT", "WASTE"),
         ("Wash basin", "DN15", "DN15", "Ø32"),
@@ -184,7 +202,7 @@ def bathroom(revision: str):
         "Isolating valve on cold and hot at the bathroom entry.",
         "No joint in pipe buried in the floor screed.",
         "Floor drains with 75 mm water seal.",
-    ), ("ARC-GA-101  General arrangement", "MEP-PL-002  Drainage riser"), status="SHOP DRAWING", area=BATHROOMS)
+    ), ("ARC-GA-101  General arrangement", "MEP-PL-003  Drainage riser"), status="SHOP DRAWING", area=BATHROOMS)
     return finish(sheet, head, revision)
 
 
@@ -284,8 +302,9 @@ def drainage_riser(revision: str):
             c.line((x + 34, y + 4), (x + 18, y), WASTE)
             c.circle((x - 15, y + 5), 1.6, "M-EQPM")
             c.circle((x + 35, y + 5), 1.6, "M-EQPM")
-        c.line((x, ys["GF"] - 12), (x + 40, ys["GF"] - 16), SOIL)
-    c.line((110, ys["GF"] - 20), (620, ys["GF"] - 24), SOIL, 90)
+        # the foot of the stack drops onto the main drain below the ground floor
+        c.line((x, ys["GF"] - 12), (x, ys["GF"] - 20 - 4 * (x - 110) / 510), SOIL, 70)
+    c.line((110, ys["GF"] - 20), (625, ys["GF"] - 24.04), SOIL, 90)
     for x in (200, 340, 480, 620):
         c.rect(x - 5, ys["GF"] - 28, x + 5, ys["GF"] - 18, "M-EQPM")
         c.text((x, ys["GF"] - 32), f"MH{(x - 60) // 140}", 2.0, "MC", bold=True)

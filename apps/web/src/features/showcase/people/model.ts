@@ -183,7 +183,10 @@ export function expiryBoard(
   workers: readonly Worker[],
 ): { readonly band: ExpiryBand; readonly items: readonly ExpiryItem[] }[] {
   const items = workers.flatMap((worker) =>
-    Object.entries(worker.documents).map(([kind, day]) => ({ workerId: worker.id, kind, day })),
+    // The access card runs out with the visa it was issued on, so it is not a second thing to do.
+    Object.entries(worker.documents)
+      .filter(([kind]) => kind !== 'access')
+      .map(([kind, day]) => ({ workerId: worker.id, kind, day })),
   );
   return (['expired', 'in30', 'in60', 'in90'] as const).map((band) => ({
     band,

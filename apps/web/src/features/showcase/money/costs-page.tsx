@@ -1,5 +1,6 @@
 import { createChartFormatters } from '@pm/charts';
 import { useTranslation } from 'react-i18next';
+import { Skeleton } from '../../../components/ui/skeleton';
 import { ChartSuspense, LazyLineChart } from '../../../components/widgets/lazy-charts';
 import { Figures, Register, ShowcaseHeader } from '../ui';
 import { useViewer } from '../viewer';
@@ -13,9 +14,9 @@ export const committed = (line: CostLine): number =>
 function Costs() {
   const { t, i18n } = useTranslation('showcase-money');
   const format = useMoneyFormat();
-  const data = useMoney();
   const viewer = useViewer();
-  if (!viewer) return null;
+  const data = useMoney(viewer);
+  if (!viewer || !data) return <Skeleton />;
   const { costLines, cashFlow } = ownMoney(viewer, data);
   const total = (of: (line: CostLine) => number) => costLines.reduce((sum, l) => sum + of(l), 0);
   const budget = total((l) => l.budget_aed);
@@ -78,21 +79,32 @@ function Costs() {
         caption={t('lines')}
         rows={costLines}
         getRowId={(line) => line.id}
-        searchText={(line) => `${line.package} ${line.item}`}
+        searchText={(line) => `${line.package} ${line.item} ${line.package_ar} ${line.item_ar}`}
         filters={[
           {
             key: 'package',
             label: t('package'),
-            options: packages.map((value) => ({ value, label: value })),
+            options: packages.map((value) => ({
+              value,
+              label: format.pick(
+                value,
+                costLines.find((l) => l.package === value)?.package_ar ?? value,
+              ),
+            })),
             valueOf: (line) => line.package,
           },
         ]}
         columns={[
-          { key: 'item', header: t('item'), cell: (l) => l.item, sortBy: (l) => l.item },
+          {
+            key: 'item',
+            header: t('item'),
+            cell: (l) => format.pick(l.item, l.item_ar),
+            sortBy: (l) => l.item,
+          },
           {
             key: 'package',
             header: t('package'),
-            cell: (l) => l.package,
+            cell: (l) => format.pick(l.package, l.package_ar),
             sortBy: (l) => l.package,
           },
           amount('budget', t('budgetColumn'), (l) => l.budget_aed),

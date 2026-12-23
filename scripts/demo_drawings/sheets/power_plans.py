@@ -6,7 +6,7 @@ from collections import Counter
 
 import building as b
 import loads
-from kit import MEP_DESIGN, MEP_SITE, Head, apartments, box, finish, key, legend, plan, start, symbol
+from kit import corridor_section, MEP_DESIGN, MEP_SITE, Head, apartments, box, finish, key, legend, plan, start, symbol
 
 REFS = ("ARC-GA-101  General arrangement", "MEP-EL-004  Floor board schedule")
 
@@ -36,7 +36,7 @@ def lighting(revision: str):
     for x in range(1600, b.WIDTH - 900, 2400):
         symbol(v, "LAMP", (x, b.CORRIDOR[0] + 900), "E-LITE")
     v.line((1600, b.CORRIDOR[0] + 900), (37000, b.CORRIDOR[0] + 900), "E-ELV-CABL")
-    v.text((10000, b.CORRIDOR[0] + 1200), "CIRCUIT L1, ON OCCUPANCY SENSORS", 1.8, "MC")
+    v.text((11000, b.CORRIDOR[0] + 320), "LIGHTING CIRCUIT 1, ON OCCUPANCY SENSORS", 1.8, "MC")
     for x, y in ((15900, 3000), (23600, 3000), (19750, 6200), (16200, 15100), (19700, 15100), (22600, 15100), (19750, 11000)):
         symbol(v, "LAMP", (x, y), "E-LITE")
     for x, y in EMERGENCY:
@@ -82,7 +82,7 @@ def small_power(revision: str):
                   ((4000, depth - 250), down), ((6850, depth - 250), down), ((2600, 2400), 90)]
         for point, angle in points:
             symbol(v, "SOCKET", m(*point), "E-CONT", angle)
-        for point, label in (((400, 900), "CK 32A"), ((400, 2100), "SINK"), ((2100, 250), "WM 16A"), ((6900, 2250), "WH 20A"), ((5200, 2250), "SH")):
+        for point, label in (((400, 1000), "CK 32A"), ((400, 2750), "SINK"), ((2100, 250), "WM 16A"), ((6500, 2800), "WH 20A"), ((5200, 2800), "SH")):
             x, y = m(*point)
             v.rect(x - 160, y - 160, x + 160, y + 160, "E-CONT")
             v.text((x + 250, y), label, 1.6)
@@ -139,24 +139,7 @@ def containment(revision: str):
         symbol(v, "BOARD", (x, y), "E-CONT")
         v.text(m(4400, 650), "2 x 32 CONDUIT", 1.5, "MC")
     v.section_mark((11000, 10900), (11000, 7200), "1", "103", (1, 0))
-    s = sheet.view(10, (30, 20, 300, 190), (900, 2900))
-    s.area(-250, 3350, 2050, 3600, "CONC", "A-DETL-PATT")
-    s.rect(-250, 3350, 2050, 3600, "S-CONC")
-    for x1, x2 in ((-200, 0), (1800, 2000)):
-        s.area(x1, 2300, x2, 3350, "BLOCK", "A-DETL-PATT")
-        s.rect(x1, 2300, x2, 3350, "A-WALL")
-    s.line((0, 2500), (1800, 2500), "A-CLNG", 50)
-    for x1, x2, y, name in ((150, 450, 2900, "POWER 300x50"), (750, 900, 2900, "ELV 150x50")):
-        s.pline([(x1, y + 50), (x1, y), (x2, y), (x2, y + 50)], "E-CONT")
-        for x in (x1, x2):
-            s.line((x, y + 50), (x, 3350), "A-DETL-THIN")
-        s.text(((x1 + x2) / 2, y - 80), name, 1.8, "MC")
-    s.circle((1300, 2900), 90, "A-HIDDEN")
-    s.circle((1550, 2900), 90, "A-HIDDEN")
-    s.text((1425, 2720), "CHW, BY MEP-HV-220", 1.6, "MC")
-    s.dims([0, 150, 450, 750, 900, 1800], 2350, "x", 2480)
-    s.dims([2500, 2900, 3350], -350, "y", -220)
-    sheet.paper.title((45, 16), 1, "SECTION 1 - CORRIDOR CEILING", "1:10", 100)
+    corridor_section(sheet, (25, 30, 300, 190), (45, 22), "103")
     c = sheet.paper
     c.table((350, 190), (60, 60, 60), [
         ("ROUTE", "CONTAINMENT", "CABLES"),
@@ -173,6 +156,7 @@ def containment(revision: str):
         "Fire stop every penetration of a rated wall or slab.",
         "Keep 250 mm clear of chilled water pipes.",
         "Trays filled to not more than 40 %.",
+        "Power, data and fire alarm are boxed off from each other in the electrical riser.",
     ), ("MEP-EL-101  Lighting layout", "MEP-HV-220  HVAC ceiling void"), status="SHOP DRAWING")
     return finish(sheet, head, revision)
 

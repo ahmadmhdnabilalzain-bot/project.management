@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 import building as b
+from kit import corridor_section
 from cad import Sheet
 from frame import Info, frame
 
@@ -30,7 +31,7 @@ SIZES = ("DN65", "DN50", "DN40", "DN32")
 def build(revision: str) -> tuple[Sheet, Info]:
     sheet = Sheet()
     _plan(sheet)
-    _corridor_section(sheet)
+    corridor_section(sheet, (25, 30, 300, 190), (45, 22), "220")
     _schedules(sheet)
     info = Info(
         number="MEP-HV-220",
@@ -95,8 +96,8 @@ def _plan(sheet: Sheet) -> None:
     # fresh air
     _duct(v, [(23300, 16750), (23300, 8380), (3300, 8380)], 300)
     _duct(v, [(23450, 8380), (36200, 8380)], 300)
-    v.leader((16000, 8230), (18200, 6900), ["FRESH AIR 300 x 200, 320 l/s"], 1.9)
-    v.leader((27000, 8230), (24200, 6200), ["FRESH AIR 300 x 150, 160 l/s"], 1.9, "left")
+    v.leader((16000, 8230), (18200, 6900), ["FRESH AIR 300 x 200, 40 l/s"], 1.9)
+    v.leader((27000, 8230), (24200, 6200), ["FRESH AIR 300 x 200, 40 l/s"], 1.9, "left")
     for x0, face, side, depth, number in b.units():
         m = lambda x, y: (x0 + x, face + side * y)  # noqa: E731
         fx, fy = m(3300, 1900)
@@ -120,42 +121,6 @@ def _plan(sheet: Sheet) -> None:
         v.text((bx + 300, m(0, 3300)[1]), "250x200", 1.5)
     v.section_mark((12500, 10700), (12500, 7300), "1", "220", (1, 0))
     sheet.paper.title((40, 230), 1, "LEVEL 7 - CHILLED WATER, DRAINAGE AND DUCT LAYOUT", "1:75", 170)
-
-
-def _corridor_section(sheet: Sheet) -> None:
-    """Across the corridor at section 1: who sits where in the ceiling void."""
-    v = sheet.view(10, (25, 30, 300, 190), (880, 2740))
-    v.area(-250, 3350, 2050, 3600, "CONC", "A-DETL-PATT")
-    v.rect(-250, 3350, 2050, 3600, "S-CONC")
-    for x1, x2 in ((-200, 0), (1800, 2000)):
-        v.area(x1, 1900, x2, 3350, "BLOCK", "A-DETL-PATT")
-        v.rect(x1, 1900, x2, 3350, "A-WALL")
-    v.line((0, 2500), (1800, 2500), "A-CLNG", 50)
-    v.line((0, 2515), (1800, 2515), "A-CLNG")
-    v.rect(80, 2600, 380, 2800, "M-DUCT")
-    v.rect(55, 2575, 405, 2825, "A-HIDDEN")
-    v.text((230, 2700), "FA 300x200", 1.8, "MC")
-    for x, r, name, y in ((720, 63, "CHWS", 2900), (960, 63, "CHWR", 2900), (1180, 20, "CD", 2620)):
-        v.circle((x, y), r, "M-PIPE-CHWS")
-        if name != "CD":
-            v.circle((x, y), r + 30, "A-HIDDEN")
-        v.text((x, y - 150), name, 1.8, "MC")
-    v.line((650, 2805), (1040, 2805), "A-DETL", 50)
-    for x in (680, 1010):
-        v.line((x, 2805), (x, 3350), "A-DETL-THIN")
-    v.rect(1350, 2950, 1700, 3000, "E-ELV-DEVC")
-    v.text((1525, 3060), "CABLE TRAY", 1.8, "MC")
-    for x in (1370, 1680):
-        v.line((x, 3000), (x, 3350), "A-DETL-THIN")
-    v.circle((900, 3200), 25, "M-EQPM")
-    v.line((900, 3175), (900, 2500), "A-DETL-THIN")
-    v.text((900, 3285), "SPRINKLER DN32", 1.8, "MC")
-    v.dims([0, 80, 380, 720, 960, 1350, 1700, 1800], 2250, "x", 2480)
-    v.dims([0, 1800], 2100, "x", 2480)
-    v.dims([2500, 2600, 2800, 3350], -420, "y", -220)
-    v.level((2080, 2500), "+2.500", "CLG", 1.8)
-    v.level((2080, 3350), "+3.350", "SOFFIT", 1.8)
-    sheet.paper.title((45, 22), 1, "SECTION THROUGH THE CORRIDOR CEILING", "1:10", 110)
 
 
 def _schedules(sheet: Sheet) -> None:

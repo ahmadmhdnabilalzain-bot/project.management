@@ -1,13 +1,32 @@
 import { useTranslation } from 'react-i18next';
+import { Skeleton } from '../../../components/ui/skeleton';
 import type { PageProps } from '../define-area';
 import { Facts, LinkedRecords, RecordLink, Register, ShowcaseHeader, Timeline } from '../ui';
 import { useViewer } from '../viewer';
-import { contractViews, type ContractView } from './access';
+import { contractViews, type ContractView, type Terms } from './access';
 import { companyName, useMoney } from './data';
 import { moneyPage, useMoneyFormat } from './strings';
 
-const kindKey = (kind: string) =>
-  kind === 'consultant_agreement' ? 'consultant_agreement' : 'main_contract';
+/** Sum, what changed it and what secures it; VAT stands apart from the sum. */
+function moneyTerms(
+  terms: Terms,
+  t: ReturnType<typeof useTranslation<'showcase-money'>>['t'],
+  format: ReturnType<typeof useMoneyFormat>,
+) {
+  const amount = (label: string, value: number | null) =>
+    value === null ? [] : [{ label, value: format.number(value) }];
+  return [
+    ...amount(t('contractSum'), terms.sum),
+    ...amount(t('approvedValue'), terms.approved),
+    ...amount(t('revisedSum'), terms.revised),
+    ...amount(t('advance'), terms.advance),
+    ...amount(t('performanceBond'), terms.bond),
+    ...amount(t('retentionCapAmount'), terms.retentionCap),
+    ...amount(t('damagesPerDay'), terms.damagesPerDay),
+    ...amount(t('damagesCap'), terms.damagesCap),
+    ...amount(t('vat'), terms.vat),
+  ];
+}
 
 function ContractDetail({ contract }: { readonly contract: ContractView }) {
   const { t } = useTranslation('showcase-money');
@@ -15,27 +34,38 @@ function ContractDetail({ contract }: { readonly contract: ContractView }) {
   return (
     <div className="flex flex-col gap-4">
       <ShowcaseHeader
-        title={contract.title}
-        breadcrumbs={[{ label: t('contracts'), to: 'money/contracts' }, { label: contract.title }]}
+        title={format.pick(contract.title, contract.title_ar)}
+        breadcrumbs={[
+          { label: t('contracts'), to: 'money/contracts' },
+          { label: format.pick(contract.title, contract.title_ar) },
+        ]}
       />
       <Facts
         facts={[
           { label: t('company'), value: companyName(contract.company) },
-          { label: t('contractKind'), value: t(`kindsOfContract.${kindKey(contract.kind)}`) },
-          ...(contract.value === undefined
-            ? []
-            : [{ label: t('contractSum'), value: format.number(contract.value) }]),
+          { label: t('contractKind'), value: t(`kindsOfContract.${contract.kind}`) },
           {
             label: t('retentionRate'),
-            value: t('percent', { number: format.number(contract.retention) }),
+            value: t('retentionCapped', {
+              number: format.number(contract.retention),
+              cap: format.number(contract.retentionCapPct),
+            }),
           },
           {
             label: t('defects'),
             value: t('months', { number: format.number(contract.defectsMonths) }),
           },
+          { label: t('daysApproved'), value: format.number(contract.daysApproved) },
+          { label: t('newEnd'), value: format.date(contract.newEnd) },
         ]}
       />
-      {contract.value === undefined && (
+      {contract.terms ? (
+        <section className="flex flex-col gap-2">
+          <h2 className="text-lg font-medium">{t('termsOfContract')}</h2>
+          <Facts facts={moneyTerms(contract.terms, t, format)} />
+          <p className="text-sm text-text-muted">{t('amounts')}</p>
+        </section>
+      ) : (
         <p className="text-sm text-text-muted">{t('contractsNoValues')}</p>
       )}
       <Timeline
@@ -52,13 +82,13 @@ function ContractDetail({ contract }: { readonly contract: ContractView }) {
 function Contracts({ recordId }: PageProps) {
   const { t } = useTranslation('showcase-money');
   const format = useMoneyFormat();
-  const data = useMoney();
   const viewer = useViewer();
-  if (!viewer) return null;
+  const data = useMoney(viewer);
+  if (!viewer || !data) return <Skeleton />;
   const contracts = contractViews(viewer, data);
   const record = contracts.find((contract) => contract.id === recordId);
   if (record) return <ContractDetail contract={record} />;
-  const showsValues = contracts.some((c) => c.value !== undefined);
+  const showsValues = contracts.some((c) => c.terms !== undefined);
 
   return (
     <div className="flex flex-col gap-4">
@@ -70,12 +100,16 @@ function Contracts({ recordId }: PageProps) {
         caption={t('contracts')}
         rows={contracts}
         getRowId={(c) => c.id}
-        searchText={(c) => `${c.title} ${companyName(c.company)}`}
+        searchText={(c) => `${c.title} ${c.title_ar} ${companyName(c.company)}`}
         columns={[
           {
             key: 'title',
             header: t('title'),
-            cell: (c) => <RecordLink to={`money/contracts/${c.id}`}>{c.title}</RecordLink>,
+            cell: (c) => (
+              <RecordLink to={`money/contracts/${c.id}`}>
+                {format.pick(c.title, c.title_ar)}
+              </RecordLink>
+            ),
           },
           { key: 'company', header: t('company'), cell: (c) => companyName(c.company) },
           {
@@ -90,8 +124,8 @@ function Contracts({ recordId }: PageProps) {
                   key: 'value',
                   header: t('value'),
                   align: 'end' as const,
-                  cell: (c: ContractView) => (c.value === undefined ? '' : format.number(c.value)),
-                  sortBy: (c: ContractView) => c.value ?? 0,
+                  cell: (c: ContractView) => (c.terms ? format.number(c.terms.sum) : ''),
+                  sortBy: (c: ContractView) => c.terms?.sum ?? 0,
                 },
               ]
             : []),

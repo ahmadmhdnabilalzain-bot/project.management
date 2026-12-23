@@ -62,6 +62,8 @@ TRADES = {
     "Glazing installer": ("فني زجاج وواجهات", "", True),
     "MEWP operator": ("مشغّل منصة رفع", "C-MEWP", True),
     "Waterproofing applicator": ("فني عزل مائي", "", True),
+    "Electrical foreman": ("مراقب أعمال الكهرباء", "C-ELEC", False),
+    "Electrician's helper": ("مساعد كهربائي", "", False),
     "Ceiling fixer": ("فني أسقف معلّقة", "", True),
 }
 
@@ -72,7 +74,7 @@ COMPANIES = {
     "dom-emberline-fire": (12, ["Fire systems technician"] * 3 + ["Pipefitter", "Welder"]),
     "dom-quillon-hvac": (14, ["HVAC technician"] * 3 + ["Duct fabricator", "General labourer"]),
     "dom-bluewren-plumbing": (13, ["Plumber"] * 3 + ["Pipefitter", "General labourer"]),
-    "dom-amberfield-boards": (11, ["Ceiling fixer"] * 3 + ["General labourer"]),
+    "dom-amberfield-boards": (11, ["Electrical foreman", "Electrician's helper"] + ["Electrician"] * 6),
     "nsc-skyhollow-lifts": (7, ["Lift installer"] * 3 + ["Electrician"]),
     "dom-glasswing-facade": (13, ["Glazing installer"] * 3 + ["MEWP operator", "Scaffolder", "General labourer"]),
     "dom-tidemark-wp": (10, ["Waterproofing applicator"] * 3 + ["General labourer"]),
@@ -176,6 +178,18 @@ def arabic_of(name: str) -> str:
 def expiry(rng: random.Random, state: str) -> int:
     return {"expired": rng.randint(-25, -2), "soon": rng.randint(3, 29), "later": rng.randint(31, 90),
             "valid": rng.randint(95, 700)}[state]
+
+
+# The papers of one two-year cycle: they are issued together and run out together.
+CYCLE = ("eid", "visa", "permit", "medical")
+# What stops a person at the gate once it has run out. The one rule: `model.ts` holds the same list.
+GATE = (*CYCLE, "insurance", "induction_valid", "access")
+
+
+def stopped_from(documents: dict) -> int | None:
+    """The first day a gate paper ran out, if one has."""
+    lapsed = [documents[key] for key in GATE if documents.get(key, 0) < 0]
+    return min(lapsed) if lapsed else None
 
 
 def attendance(rng: random.Random, start_day: int, blocked_from: int | None) -> str:
@@ -322,17 +336,25 @@ def write_views(parts: dict, showcase: dict) -> None:
     # when), never its number or file; the number is in the view of the company that holds it.
     # Where the showcase tells another story than 07: Ironbark's workmen's compensation ran out (as on
     # the bonds page), and its renewal was asked for. The client should see the app catch it.
-    moved = {("gc-ironbark", "O-INS-WORKER"): {"expiry_day": -15, "renewal_asked_day": -18}}
+    # The developer's own trade licence is in date; a contractor's (Palmcool's) is the one that ran out.
+    moved = {("gc-ironbark", "O-INS-WORKER"): {"expiry_day": -15, "renewal_asked_day": -18},
+             ("dev-cedar-plateau", "O-TRADE"): {"expiry_day": 212}}
     company_documents = [{**d, **moved.get((d["company"], d["type"]), {})}
                          for d in documents["company_documents"]]
-    flags = [{"companyId": d["company"], "type": d["type"], "day": d["expiry_day"],
-              **({"renewalAskedDay": d["renewal_asked_day"]} if "renewal_asked_day" in d else {})}
+    # A UAE VAT registration does not run out: it has no day, and its number is on every tax invoice.
+    def dated(d: dict) -> dict:
+        if d["type"] == "O-VAT":
+            return {}
+        asked = {"renewalAskedDay": d["renewal_asked_day"]} if "renewal_asked_day" in d else {}
+        return {"day": d["expiry_day"], **asked}
+
+    flags = [{"companyId": d["company"], "type": d["type"], **dated(d),
+              **({"number": d["number"]} if d["type"] == "O-VAT" else {})}
              for d in company_documents]
     held_documents = {}
     for d in company_documents:
         held_documents.setdefault(holder[d["company"]], []).append(
-            {"id": d["id"], "companyId": d["company"], "type": d["type"], "number": d["number"],
-             "day": d["expiry_day"]})
+            {"id": d["id"], "companyId": d["company"], "type": d["type"], "number": d["number"], **dated(d)})
 
     VIEWS.mkdir(parents=True, exist_ok=True)
     write = lambda name, value: (VIEWS / name).write_text(
@@ -403,32 +425,42 @@ def main() -> int:
               for name, (ar, cert, high) in TRADES.items()]
 
     lines.append("  workers:")
-    renewal = None
+    # Who the PRO renews for: the paper that is running out, or has; and one renewal already done.
+    renewable: dict[str, tuple[str, int]] = {}
+    lapsed: dict[str, tuple[str, int]] = {}
+    renewed_worker = next(i for i in order[50:] if i not in first_aiders)
     for worker_id, company, trade, english, arabic, nationality in people:
         start_day = rng.randint(-330, -35) if rng.random() > 0.08 else rng.randint(-20, -2)
         _, certificate, high = TRADES[trade]
         state = "expired" if worker_id in expired else "soon" if worker_id in soon else "later" if worker_id in later else "valid"
-        documents = {key: rng.randint(95, 700) for key in ("eid", "passport", "visa", "permit", "medical", "insurance")}
-        documents["induction_valid"] = start_day + 365
+        cycle_end = rng.randint(95, 725)
+        documents = {"insurance": rng.randint(95, 365), "induction_valid": start_day + 365}
         if certificate:
             documents["certificate"] = rng.randint(95, 700)
         if high:
             documents["height"] = rng.randint(95, 700)
-        blocked_from = None
         if state != "valid":
-            key = rng.choice([k for k in documents if k not in ("passport", "induction_valid")])
-            documents[key] = expiry(rng, state)
-            if state == "expired":
-                blocked_from = documents[key]
-            elif renewal is None and state == "soon":
-                renewal = (worker_id, key)
-        documents["access"] = min(documents["visa"], documents["permit"])
+            lapsing = rng.choice(["cycle"] * 4 + [k for k in ("insurance", "certificate", "height") if k in documents])
+            day = expiry(rng, state)
+            if lapsing == "cycle":
+                cycle_end = day
+            else:
+                documents[lapsing] = day
+            if state == "soon" and lapsing in ("cycle", "insurance"):
+                renewable[worker_id] = (rng.choice(CYCLE) if lapsing == "cycle" else lapsing, day)
+            if state == "expired" and lapsing in ("cycle", "insurance"):
+                lapsed[worker_id] = (rng.choice(CYCLE) if lapsing == "cycle" else lapsing, day)
+        elif worker_id == renewed_worker:
+            cycle_end = 724
+        documents.update({key: cycle_end for key in CYCLE})
+        documents["access"] = cycle_end
+        documents["passport"] = max(cycle_end, 0) + rng.randint(190, 1800)
         row = {"worker": worker_id, "company": company, "trade": trade, "name": english, "name_ar": arabic,
                "nationality": nationality, "camp": rng.choice(CAMPS)[0], "start_day": start_day,
                "induction_day": start_day,
                "supervisor": rng.choice(supervisors.get(company) or supervisors["gc-ironbark"]),
                **documents, "first_aider": "yes" if worker_id in first_aiders else "no",
-               "attendance": attendance(rng, start_day, blocked_from)}
+               "attendance": attendance(rng, start_day, stopped_from(documents))}
         lines.append(f"    - {inline(row)}")
 
     lines.append("  staff:")
@@ -456,14 +488,22 @@ def main() -> int:
         lines.append(f"    - {inline({'id': training_id, 'title': title, 'title_ar': title_ar, 'day': day, 'trainer': trainer, 'attendees': attendees})}")
 
     lines.append("  pro_requests:")
-    requests = [("proq-001", renewal[0], renewal[1], "in_progress", -4, 6)]
-    waiting = [w for w in sorted(soon) if w != renewal[0]]
-    for index, (status, shared, due) in enumerate(
-            [("new", -1, 12), ("submitted", -9, 3), ("new", 0, 14), ("completed", -20, -6), ("blocked", -11, -1)], start=2):
-        worker = waiting[index - 2]
-        requests.append((f"proq-{index:03d}", worker, rng.choice(["eid", "visa", "permit", "medical"]), status, shared, due))
-    for request_id, worker, document, status, shared, due in requests:
-        lines.append(f"    - {inline({'id': request_id, 'worker': worker, 'document': document, 'status': status, 'shared_day': shared, 'due_day': due})}")
+    waiting = sorted(renewable)
+    assert len(waiting) >= 4 and lapsed, "the PRO needs papers that are running out"
+    requests = []
+    for number_, (status, shared) in enumerate([("in_progress", -4), ("new", -1), ("submitted", -9), ("new", 0)]):
+        worker = waiting[number_]
+        paper, ends = renewable[worker]
+        requests.append({"id": f"proq-{number_ + 1:03d}", "worker": worker, "document": paper, "status": status,
+                         "shared_day": shared, "due_day": max(ends - 1, shared + 1)})
+    requests.append({"id": "proq-005", "worker": renewed_worker, "document": "visa", "status": "completed",
+                     "shared_day": -20, "due_day": -6, "new_day": 724})
+    worker = sorted(lapsed)[0]
+    paper, ends = lapsed[worker]
+    requests.append({"id": "proq-006", "worker": worker, "document": paper, "status": "blocked",
+                     "shared_day": min(ends - 9, -11), "due_day": min(ends, -1)})
+    for request in requests:
+        lines.append(f"    - {inline(request)}")
 
     OUTPUT.write_text("\n".join(lines) + "\n", encoding="utf-8")
     write_views(parts, seed_check.parse_yaml(OUTPUT.read_text(encoding="utf-8"), OUTPUT.name))

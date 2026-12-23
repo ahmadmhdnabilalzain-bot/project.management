@@ -9,10 +9,8 @@
   "openApproval": "اطّلع على موافقة الجهة",
   "steps": "الخطوات والقرارات",
   "approvedByDeveloper": "اعتمدها المطوّر",
-  "specifications": "أقسام المواصفات وقائمة المورّدين",
+  "specifications": "الأنظمة المحددة والمصنّعون المعتمدون",
   "section": "القسم",
-  "systems": "الأنظمة",
-  "designedBy": "من إعداد",
   "vendors": "المصنّعون المعتمدون",
   "estimate": "التقدير المقدَّم للمطوّر",
   "estimateCount": "{{number}} أجزاء من الأعمال.",
@@ -70,13 +68,13 @@
   },
   "bidStatus": {
     "awarded": "رُسي عليه",
-    "evaluated": "جرى تقييمه",
-    "rejected_non_compliant": "غير مستوفٍ"
+    "evaluated": "جرى تقييمه"
   },
   "answer": {
     "bid": "قدّم عطاءً",
     "declined": "اعتذر",
-    "no_answer": "لم يرد"
+    "no_answer": "لم يرد",
+    "not_qualified": "لم يجتز التأهيل المسبق: تصنيفه لا يسمح بمبنى بهذا الارتفاع، ولم يُسعَّر له عطاء."
   },
   "decisions": "ما ثُبّت، ومن قرّر",
   "fixedWhat": "ما ثُبّت",
@@ -105,5 +103,16 @@
     "consultant": "الاستشاري",
     "authority": "الجهة الحكومية",
     "contractor": "المقاول"
-  }
+  },
+  "today": "الوضع اليوم",
+  "reviewedBy": "يراجعه",
+  "standing": {
+    "complies": "مطابق",
+    "deviates": "مخالف",
+    "waiting": "بالانتظار",
+    "not_submitted": "لم يُقدَّم"
+  },
+  "sinceAward": "من الترسية إلى اليوم",
+  "seeSubmitted": "اطّلع على ما قُدِّم مقابل هذه المستندات",
+  "commercialFormula": "الدرجة المالية = أدنى سعر مطابق ÷ سعر العطاء × 100."
 }

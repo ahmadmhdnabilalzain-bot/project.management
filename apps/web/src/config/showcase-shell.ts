@@ -8,6 +8,8 @@ export interface SubmittalPanelProps {
   readonly reference: string | null;
   readonly titleEn: string | null;
   readonly titleAr: string | null;
+  /** The revision that is open. The first one sent is 1. */
+  readonly revisionNo: number;
 }
 
 /** One figure an area offers to the project's front page. */

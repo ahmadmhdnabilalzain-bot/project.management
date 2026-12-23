@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { Skeleton } from '../../../components/ui/skeleton';
 import type { PageProps } from '../define-area';
 import {
   Facts,
@@ -36,9 +37,9 @@ const invoiceTones: Record<InvoiceState, BadgeTone> = {
 function Orders({ recordId }: PageProps) {
   const { t } = useTranslation('showcase-money');
   const format = useMoneyFormat();
-  const data = useMoney();
   const viewer = useViewer();
-  if (!viewer) return null;
+  const data = useMoney(viewer);
+  if (!viewer || !data) return <Skeleton />;
   const { orders, invoices } = ownMoney(viewer, data);
   const order = orders.find((each) => each.id === recordId);
   const invoice = invoices.find((each) => each.id === recordId);
@@ -52,12 +53,17 @@ function Orders({ recordId }: PageProps) {
     return (
       <div className="flex flex-col gap-4">
         <ShowcaseHeader
-          title={order.description}
+          title={format.pick(order.description, order.description_ar)}
           breadcrumbs={[{ label: t('orders'), to: 'money/orders' }, { label: order.number }]}
           subtitle={
-            <StatusPill tone={orderTones[order.status]}>
-              {t(`orderStatus.${order.status}`)}
-            </StatusPill>
+            <span className="flex flex-wrap gap-2">
+              <StatusPill tone={orderTones[order.status]}>
+                {t(`orderStatus.${order.status}`)}
+              </StatusPill>
+              {order.before_approval && (
+                <StatusPill tone="warning">{t('beforeApproval')}</StatusPill>
+              )}
+            </span>
           }
         />
         <Facts
@@ -68,6 +74,7 @@ function Orders({ recordId }: PageProps) {
             { label: t('value'), value: format.number(order.value_aed) },
           ]}
         />
+        {order.before_approval && <p>{t('beforeApprovalWhy')}</p>}
         <Timeline
           steps={[
             { id: 'ordered', when: format.date(order.ordered_date), title: t('timeline.ordered') },
@@ -125,7 +132,7 @@ function Orders({ recordId }: PageProps) {
         caption={t('orders')}
         rows={orders}
         getRowId={(o) => o.id}
-        searchText={(o) => `${o.number} ${o.supplier} ${o.description}`}
+        searchText={(o) => `${o.number} ${o.supplier} ${o.description} ${o.description_ar}`}
         filters={[
           {
             key: 'status',
@@ -147,7 +154,11 @@ function Orders({ recordId }: PageProps) {
             cell: (o) => o.supplier,
             sortBy: (o) => o.supplier,
           },
-          { key: 'description', header: t('description'), cell: (o) => o.description },
+          {
+            key: 'description',
+            header: t('description'),
+            cell: (o) => format.pick(o.description, o.description_ar),
+          },
           {
             key: 'delivery',
             header: t('delivery'),
@@ -158,7 +169,10 @@ function Orders({ recordId }: PageProps) {
             key: 'status',
             header: t('status'),
             cell: (o) => (
-              <StatusPill tone={orderTones[o.status]}>{t(`orderStatus.${o.status}`)}</StatusPill>
+              <span className="flex flex-wrap gap-1">
+                <StatusPill tone={orderTones[o.status]}>{t(`orderStatus.${o.status}`)}</StatusPill>
+                {o.before_approval && <StatusPill tone="warning">{t('beforeApproval')}</StatusPill>}
+              </span>
             ),
           },
           {

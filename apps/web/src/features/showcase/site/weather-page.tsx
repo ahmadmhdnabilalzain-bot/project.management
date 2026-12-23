@@ -45,6 +45,7 @@ export const WeatherPage = sitePage(() => {
         <ChartSuspense loadingLabel={t('progress.loading')} aspectRatio={3.2}>
           <LazyLineChart
             {...chart}
+            labels={{ ...chart.labels, xAxis: t('weather.date') }}
             // Day and month as figures: a month of daily labels would otherwise run together.
             formatters={{
               ...chart.formatters,
