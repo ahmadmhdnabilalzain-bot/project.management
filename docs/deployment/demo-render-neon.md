@@ -581,7 +581,6 @@ Subcontractors have no login (ledger L-061): a subcontractor company is a record
 imported when the demo still had `demo.subcontractor@example.com` keeps that user: delete it in
 the admin console, or recreate the `keycloak` database.
 
-
 - Admin console: **not reachable from the internet.** Keycloak is a private service and
   the auth edge answers 404 for `/admin/*` and `/realms/master/*`, as Keycloak's
   reverse-proxy guide recommends. The bootstrap admin (`demo-admin`, password
