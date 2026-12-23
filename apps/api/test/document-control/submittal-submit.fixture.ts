@@ -25,6 +25,7 @@ import { MoneyGuard } from '../../src/platform/money-guard/index.js';
 import { Outbox } from '../../src/platform/events/outbox.js';
 import { NumberingService } from '../../src/platform/numbering/numbering.service.js';
 import { type GrantsFixture, IDS, startGrantsFixture } from '../grants/grants-fixture.js';
+import { makeCopy } from '../support/made-copies.js';
 
 /** The people of the story: who prepares, who checks for the contractor, who reviews. */
 const PEOPLE = {
@@ -56,6 +57,7 @@ export const everything: SubmittalAccess = {
   mayCreate: () => true,
   mayEdit: () => true,
   maySubmit: () => true,
+  mayClose: () => true,
   mayDecide: () => true,
 };
 
@@ -161,6 +163,7 @@ async function start(publishChain: boolean): Promise<void> {
     reviewers,
     workflow,
     engine,
+    instances: new InstanceRepository(),
     numbering: new NumberingService(silent),
     audit: new AuditWriter(),
     clock: { now: () => new Date() },
@@ -250,6 +253,9 @@ export async function draft(
       ],
     );
     await move(id, status);
+    if (status === 'clean') {
+      await makeCopy(fixture, { attachmentId: id, revisionId, userId: users[uploadedBy] });
+    }
     if (role !== null) {
       await admin.query(
         `insert into submittal_files (tenant_id, project_id, submittal_revision_id, attachment_id,
