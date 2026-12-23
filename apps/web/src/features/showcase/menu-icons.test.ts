@@ -24,3 +24,12 @@ describe('showcase menu icons', () => {
     }
   });
 });
+
+describe('the headings of the menu', () => {
+  it('gives every area an icon of its own', () => {
+    const entries = navEntriesFor('developer');
+    const groups = new Map(entries.map((entry) => [entry.group?.id, entry.group?.icon]));
+    expect(groups.size).toBeGreaterThan(5);
+    expect(new Set(groups.values()).size).toBe(groups.size);
+  });
+});

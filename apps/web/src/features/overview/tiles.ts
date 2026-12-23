@@ -54,8 +54,19 @@ const TILES: Readonly<Record<Side, readonly string[]>> = {
 };
 /** More than this is a wall of numbers, not a front page. */
 const MOST_TILES = 8;
-export const chosenTiles = (side: Side, figures: readonly Figure[]): readonly Figure[] =>
-  TILES[side].flatMap((id) => figures.filter((figure) => figure.id === id)).slice(0, MOST_TILES);
+/** The figures that matter most to each side: they stand large, where they are known. */
+export const EXHIBITS: Readonly<Record<Side, readonly string[]>> = {
+  developer: ['progress', 'late', 'handover'],
+  consultant: ['waiting', 'progress', 'late'],
+  contractor: ['returned', 'due', 'progress'],
+};
+export const chosenTiles = (side: Side, figures: readonly Figure[]): readonly Figure[] => {
+  const large = EXHIBITS[side].flatMap((id) => figures.filter((figure) => figure.id === id));
+  const rows = TILES[side]
+    .filter((id) => !EXHIBITS[side].includes(id))
+    .flatMap((id) => figures.filter((figure) => figure.id === id));
+  return [...large, ...rows.slice(0, MOST_TILES)];
+};
 
 /** The showcase's figures; loaded after the page is up, and none outside the demo build. */
 export function useShowcaseFigures(project: ProjectDetail): readonly Figure[] {

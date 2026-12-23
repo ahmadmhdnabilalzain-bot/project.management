@@ -14,9 +14,13 @@ const VIEWS = ['all', 'mine', 'company', 'today', 'overdue', 'flagged'] as const
 
 function Course({ action }: { readonly action: Action }) {
   const words = useWords();
-  const { t, day, weekday, person, pick } = words;
+  const { t, when, person, pick, gender } = words;
   const meeting = useOperations().meetings.find((m) => m.id === action.meeting);
-  const finished = action.state === 'done' || action.state === 'accepted';
+  const newDate =
+    action.newDueDay === null
+      ? undefined
+      : t('newDateWas', { date: when(action.newDueDay), was: when(action.saidDueDay) });
+  const isMoved = action.checked !== null || action.newDueDay !== null;
   return (
     <div className="flex flex-col gap-5">
       <ShowcaseHeader
@@ -36,31 +40,36 @@ function Course({ action }: { readonly action: Action }) {
           },
           { label: t('owner'), value: person(action.owner) },
           { label: t('checker'), value: person(action.checker) },
-          { label: t('due'), value: `${weekday(action.dueDay)} ${day(action.dueDay)}` },
-          action.checked || action.checkDay === null || action.checkDay < 0 || finished
-            ? {
-                label: t('checkedOn'),
-                value: action.checked
-                  ? `${weekday(action.checked.day)} ${day(action.checked.day)}`
-                  : '—',
-              }
-            : {
-                label: t('checkOn'),
-                value: `${weekday(action.checkDay)} ${day(action.checkDay)}`,
-              },
+          { label: t('due'), value: when(action.saidDueDay) },
+          {
+            label: t('checkOn'),
+            value:
+              action.checkDay === null
+                ? '—'
+                : t('checkBy', { day: when(action.checkDay), who: person(action.checker) }),
+          },
+          ...(newDate ? [{ label: t('newDate'), value: newDate }] : []),
+          ...(action.checked ? [{ label: t('checkedOn'), value: when(action.checked.day) }] : []),
+          ...(isMoved && action.nextCheckDay !== null
+            ? [{ label: t('nextCheck'), value: when(action.nextCheckDay) }]
+            : []),
         ]}
       />
       {action.steps.length > 0 && (
         <Timeline
           steps={action.steps.map((step, index) => ({
             id: `${step.kind}-${String(index)}`,
-            when: `${weekday(step.day)} ${day(step.day)}`,
-            title: t(`step.${step.kind}`, {
+            when: when(step.day),
+            // A woman's step has its own Arabic verb, under the same key with `_female`.
+            title: t(`step.${step.kind}${gender(step.by)}` as `step.${typeof step.kind}`, {
               who: person(step.by),
               owner: person(action.owner),
             }),
-            note: (step.note ?? step.picture) && (
+            note: (step.note ?? step.picture ?? (step.kind === 'new_date' ? newDate : null)) && (
               <span className="flex flex-col gap-2">
+                {step.kind === 'new_date' && newDate && (
+                  <span>{`${t('newDate')}: ${newDate}`}</span>
+                )}
                 {step.note && <span>{pick(step.note, step.note_ar)}</span>}
                 {step.picture && <SitePicture />}
               </span>
@@ -73,7 +82,7 @@ function Course({ action }: { readonly action: Action }) {
 }
 
 function ActionsRegister() {
-  const { t, day, person, pick, companyOfPerson } = useWords();
+  const { t, day, when, person, pick, companyOfPerson } = useWords();
   const actions = useActions();
   const me = usePersonaId();
   const companyId = useViewer()?.companyId;
@@ -106,10 +115,15 @@ function ActionsRegister() {
       </div>
       <Register
         caption={t('actions')}
-        // The whole courses come first, to be found at once.
+        // The whole courses come first, then what is still to be checked, soonest first.
         rows={actions
           .filter(inView[view])
-          .toSorted((a, b) => Number(b.featured) - Number(a.featured))}
+          .toSorted(
+            (a, b) =>
+              Number(b.featured) - Number(a.featured) ||
+              (a.nextCheckDay ?? Number.MAX_SAFE_INTEGER) -
+                (b.nextCheckDay ?? Number.MAX_SAFE_INTEGER),
+          )}
         getRowId={(a) => a.code}
         searchText={(a) => `${a.code} ${a.title} ${a.titleAr} ${person(a.owner)}`}
         columns={[
@@ -135,11 +149,43 @@ function ActionsRegister() {
             cell: (a) => person(a.owner),
             sortBy: (a) => person(a.owner),
           },
-          { key: 'due', header: t('due'), cell: (a) => day(a.dueDay), sortBy: (a) => a.dueDay },
+          {
+            key: 'due',
+            header: t('byWhen'),
+            cell: (a) => (
+              <span className="flex flex-col">
+                <span className="whitespace-nowrap">{day(a.dueDay)}</span>
+                {a.newDueDay !== null && (
+                  <span className="text-xs text-text-muted">
+                    {t('was', { date: day(a.saidDueDay) })}
+                  </span>
+                )}
+              </span>
+            ),
+            sortBy: (a) => a.dueDay,
+          },
+          {
+            key: 'check',
+            header: t('checkOn'),
+            cell: (a) =>
+              a.nextCheckDay === null ? (
+                '—'
+              ) : (
+                <span className="flex flex-col">
+                  <span className="whitespace-nowrap">{when(a.nextCheckDay)}</span>
+                  <span className="text-xs text-text-muted">{person(a.checker)}</span>
+                </span>
+              ),
+            sortBy: (a) => a.nextCheckDay ?? Number.MAX_SAFE_INTEGER,
+          },
           {
             key: 'state',
             header: t('status'),
-            cell: (a) => <ActionPill state={a.state} />,
+            cell: (a) => (
+              <span className="whitespace-nowrap">
+                <ActionPill state={a.state} />
+              </span>
+            ),
             sortBy: (a) => a.state,
           },
         ]}

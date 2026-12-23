@@ -1,6 +1,5 @@
 import { days, seed, type TileDef } from '../define-tile';
 import { resolveSeed, uaeToday } from '../seed';
-import { worksSaturday } from '../working-days';
 import { allActions, type Action } from './model';
 
 const DOCS = import.meta.glob(
@@ -20,37 +19,22 @@ interface FollowUps {
 }
 interface Parties {
   readonly personas: readonly { readonly id: string; readonly company: string }[];
-  readonly companies: readonly { readonly id: string; readonly party_type: string }[];
 }
 interface Rfis {
   readonly rfis: readonly { readonly status: string; readonly response_due_day: number }[];
 }
 
-/** The meetings on the days the pages show them: the weekly one is moved to its Tuesday. */
-async function operations(): Promise<Operations | undefined> {
-  const data = await seed<Operations>(OPERATIONS);
-  return data && (resolveSeed(data, uaeToday(), String) as Operations);
+/** The data with the dates the pages use: meetings on their Tuesdays. */
+async function dated<T>(files: Parameters<typeof seed>[0]): Promise<T | undefined> {
+  const data = await seed<T>(files);
+  return data && (resolveSeed(data, uaeToday(), String) as T);
 }
 
 /** The same list, with the same states, as the actions page: the two must never disagree. */
 async function actions(): Promise<readonly Action[] | undefined> {
-  const [own, data, parties] = await Promise.all([
-    seed<FollowUps>(OWN),
-    operations(),
-    seed<Parties>(PARTIES),
-  ]);
-  if (!own || !data || !parties) return undefined;
-  const isOnSite = (personId: string) => {
-    const company = parties.personas.find((p) => p.id === personId)?.company;
-    return worksSaturday(parties.companies.find((c) => c.id === company)?.party_type);
-  };
-  return allActions(
-    data.meetings,
-    own.provisional_action_follow_up,
-    data.actions,
-    uaeToday(),
-    isOnSite,
-  );
+  const [own, data] = await Promise.all([dated<FollowUps>(OWN), dated<Operations>(OPERATIONS)]);
+  if (!own || !data) return undefined;
+  return allActions(data.meetings, own.provisional_action_follow_up, data.actions, uaeToday());
 }
 const open = (all: readonly Action[]) => all.filter((one) => one.state !== 'accepted');
 const overdue = (all: readonly Action[]) => all.filter((one) => one.isOverdue).length;
@@ -61,7 +45,7 @@ export const tiles: readonly TileDef[] = [
     page: 'minutes',
     sides: ['client'],
     load: async () => {
-      const [data, all] = await Promise.all([operations(), actions()]);
+      const [data, all] = await Promise.all([dated<Operations>(OPERATIONS), actions()]);
       const held = (data?.meetings ?? []).flatMap((one) =>
         one.held_day !== null && one.held_day <= 0 ? [{ ...one, held_day: one.held_day }] : [],
       );
@@ -102,7 +86,7 @@ export const tiles: readonly TileDef[] = [
     page: 'rfis',
     sides: ['consultant'],
     load: async () => {
-      const data = await seed<Rfis>(DOCS);
+      const data = await dated<Rfis>(DOCS);
       if (!data) return undefined;
       const open = data.rfis.filter((one) => one.status === 'open');
       const late = open.filter((one) => one.response_due_day < 0).length;

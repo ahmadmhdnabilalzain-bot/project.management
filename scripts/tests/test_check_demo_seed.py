@@ -1679,7 +1679,7 @@ class AgreementTests(unittest.TestCase):
 
     def test_no_two_records_share_a_number(self) -> None:
         for collection, first, second, field in (("submittals", "sub-001", "sub-002", "number"), ("inspections", "wir-201", "wir-202", "number"),
-                                                 ("actions", "act-101", "act-102", "code")):
+                                                 ("actions", "act-103", "act-102", "code")):
             with self.subTest(collection):
                 self.assert_broken(lambda d, c=collection, a=first, b=second, f=field: by_id(d, c, b).update({f: by_id(d, c, a)[f]}),
                                    "RECORD-CODE", "already the number")

@@ -2,6 +2,7 @@
 import type { ShowcaseShell } from '../../config/showcase-shell';
 import { useShowcaseEntries as useEntries } from './use-entries';
 import { LazySubmittalPanel } from './lazy-submittal-panel';
+import { LazyMyTasks } from './lazy-my-tasks';
 
 export const showcaseRouteEntries: ShowcaseShell['showcaseRouteEntries'] = [
   {
@@ -17,6 +18,8 @@ export const showcaseRouteEntries: ShowcaseShell['showcaseRouteEntries'] = [
 export const useShowcaseEntries: ShowcaseShell['useShowcaseEntries'] = useEntries;
 
 export const ShowcaseSubmittalPanel: ShowcaseShell['ShowcaseSubmittalPanel'] = LazySubmittalPanel;
+
+export const ShowcaseMyTasks: ShowcaseShell['ShowcaseMyTasks'] = LazyMyTasks;
 
 export const loadShowcaseTiles: ShowcaseShell['loadShowcaseTiles'] = async (...reader) =>
   (await import('./tiles')).loadTiles(...reader);

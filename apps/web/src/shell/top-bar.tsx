@@ -3,6 +3,7 @@ import { lazy, Suspense } from 'react';
 import { PRODUCT_NAME } from '../brand';
 import { Lockup } from '../components/ui';
 import { useLanguage } from '../i18n/use-language';
+import { LanguageSwitch } from './language-switch';
 import { MobileNav } from './mobile-nav';
 import { ProjectSwitcher } from './project-switcher';
 import { useProjects, useShownProject } from './projects';
@@ -30,7 +31,7 @@ export function TopBar() {
   }
 
   return (
-    <header className="flex items-center justify-between gap-2 border-b border-divider bg-surface px-4 py-2 text-text md:gap-4">
+    <header className="flex items-center justify-between gap-2 border-b border-divider bg-canvas px-4 py-2 text-text md:gap-4">
       <div className="flex min-w-0 items-center gap-1 md:gap-4">
         <MobileNav />
         <Link
@@ -49,7 +50,8 @@ export function TopBar() {
           error={error}
         />
       </div>
-      <div className="flex shrink-0 items-center gap-1">
+      <div className="flex shrink-0 items-center gap-1 md:gap-3">
+        <LanguageSwitch />
         {/* The space is kept, so that nothing moves when the bell arrives. */}
         <Suspense fallback={<span aria-hidden="true" className="size-11 md:size-9" />}>
           <NotificationBell />
