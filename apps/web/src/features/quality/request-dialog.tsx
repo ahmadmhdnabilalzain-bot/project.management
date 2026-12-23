@@ -1,0 +1,129 @@
+import type { CreateInspectionRequest, InspectionChoices } from '@pm/contracts';
+import { useId, useState, type SyntheticEvent } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Button, Dialog, Select, TextArea } from '../../components/ui';
+import { DISCIPLINE_CODES, DISCIPLINES, disciplineOf } from '../document-control/disciplines';
+import { CommandError } from './command-error';
+import { useNames } from './names';
+
+export interface RequestValues {
+  readonly disciplineCode: string;
+  readonly wbsNodeId: string;
+  readonly locationNodeId: string;
+  readonly noItpReason: string;
+  readonly notes: string;
+}
+
+const EMPTY: RequestValues = {
+  disciplineCode: '',
+  wbsNodeId: '',
+  locationNodeId: '',
+  noItpReason: '',
+  notes: '',
+};
+
+/** A new request, or a draft being changed: the discipline of a request is fixed once made. */
+export function RequestDialog({
+  choices,
+  initial,
+  isBusy,
+  error,
+  onClose,
+  onSave,
+}: {
+  readonly choices: InspectionChoices;
+  readonly initial?: RequestValues;
+  readonly isBusy: boolean;
+  readonly error: unknown;
+  readonly onClose: () => void;
+  readonly onSave: (body: CreateInspectionRequest) => void;
+}) {
+  const { t, i18n } = useTranslation(['quality', 'document-control']);
+  const { path } = useNames();
+  const form = useId();
+  const [values, setValues] = useState(initial ?? EMPTY);
+  const [isTried, setTried] = useState(false);
+  const set = (field: keyof RequestValues) => (event: { target: { value: string } }) => {
+    setValues((now) => ({ ...now, [field]: event.target.value }));
+  };
+  const missing = (field: keyof RequestValues) =>
+    isTried && values[field].trim() === '' ? t('inspection.required') : undefined;
+
+  const save = (event: SyntheticEvent) => {
+    event.preventDefault();
+    setTried(true);
+    const { disciplineCode, wbsNodeId, locationNodeId, noItpReason, notes } = values;
+    if ([disciplineCode, wbsNodeId, locationNodeId, noItpReason.trim()].includes('')) return;
+    onSave({
+      disciplineCode,
+      wbsNodeId,
+      locationNodeId,
+      noItpReason: noItpReason.trim(),
+      ...(notes.trim() === '' ? {} : { notes: notes.trim() }),
+      lang: i18n.resolvedLanguage === 'ar' ? 'ar' : 'en',
+    });
+  };
+
+  const nodes = (list: InspectionChoices['locations']) =>
+    list.map((node) => ({ value: node.id, label: path(node) }));
+  const known = disciplineOf(values.disciplineCode);
+
+  return (
+    <Dialog
+      isOpen
+      onClose={onClose}
+      title={t(initial ? 'inspection.editTitle' : 'inspection.newTitle')}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            {t('inspection.close')}
+          </Button>
+          <Button type="submit" form={form} disabled={isBusy}>
+            {t('inspection.saveDraft')}
+          </Button>
+        </>
+      }
+    >
+      <form id={form} onSubmit={save} className="flex flex-col gap-3" noValidate>
+        {initial === undefined && (
+          <Select
+            label={t('inspection.discipline')}
+            value={values.disciplineCode}
+            error={missing('disciplineCode')}
+            placeholder={t('inspection.choose')}
+            options={DISCIPLINES.map((key) => ({
+              value: known === key ? values.disciplineCode : DISCIPLINE_CODES[key][0],
+              label: t(`document-control:discipline.${key}`),
+            }))}
+            onChange={set('disciplineCode')}
+          />
+        )}
+        <Select
+          label={t('inspection.workPackage')}
+          value={values.wbsNodeId}
+          error={missing('wbsNodeId')}
+          placeholder={t('inspection.choose')}
+          options={nodes(choices.workPackages)}
+          onChange={set('wbsNodeId')}
+        />
+        <Select
+          label={t('inspection.place')}
+          value={values.locationNodeId}
+          error={missing('locationNodeId')}
+          placeholder={t('inspection.choose')}
+          options={nodes(choices.locations)}
+          onChange={set('locationNodeId')}
+        />
+        <TextArea
+          label={t('inspection.reason')}
+          hint={t('inspection.reasonHint')}
+          value={values.noItpReason}
+          error={missing('noItpReason')}
+          onChange={set('noItpReason')}
+        />
+        <TextArea label={t('inspection.notes')} value={values.notes} onChange={set('notes')} />
+      </form>
+      <CommandError error={error} />
+    </Dialog>
+  );
+}

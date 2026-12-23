@@ -128,14 +128,13 @@ export class InspectionWorkflow implements WorkflowModulePort, AssigneeResolver 
     } else if (drafted.length > 0) {
       await this.repository.replaceDraftActions(tx, attempt.id, []);
     }
-    if (status !== 'returned') {
-      await this.repository.updateAttempt(tx, attempt.id, {
-        result: status,
-        resultComment: context.decisions.at(-1)?.comment ?? null,
-        inspectedBy: userId,
-        inspectedAt: at,
-      });
-    }
+    // A return keeps its reason too: the requester reads why before the next attempt.
+    await this.repository.updateAttempt(tx, attempt.id, {
+      ...(status === 'returned' ? {} : { result: status }),
+      resultComment: context.decisions.at(-1)?.comment ?? null,
+      inspectedBy: userId,
+      inspectedAt: at,
+    });
     await this.repository.update(tx, request.id, { status, updatedBy: userId, updatedAt: at });
   }
 

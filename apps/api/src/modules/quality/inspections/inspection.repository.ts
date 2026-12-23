@@ -125,6 +125,15 @@ export class InspectionRepository {
     await tx.update(inspectionRequests).set(changes).where(eq(inspectionRequests.id, id));
   }
 
+  /** Every attempt of one request, oldest first. */
+  async attempts(tx: TenantTransaction, requestId: string): Promise<AttemptRow[]> {
+    return tx
+      .select()
+      .from(inspectionAttempts)
+      .where(eq(inspectionAttempts.requestId, requestId))
+      .orderBy(asc(inspectionAttempts.attemptNo));
+  }
+
   async attempt(tx: TenantTransaction, request: RequestRow): Promise<AttemptRow> {
     const [row] = await tx
       .select()

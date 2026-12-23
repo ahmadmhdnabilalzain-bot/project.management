@@ -13,6 +13,12 @@ approval engine on the step named in `openStep`.
 | `approved_with_comments` | Becomes `approved` when the inspector has accepted every action |
 | `cancelled` | By the contractor, before any result |
 
+The screens offer only what the server names: `actions` on the request and on
+each comment action, and the results an open step takes. `GET
+.../inspection-choices` says whether the caller may raise a request and lists the
+places and work packages to name. A request sent back keeps the inspector's
+reason on its attempt, shown with the earlier attempts.
+
 Not built yet (second half): hold points and the plan-point link, the demo seed,
 events `wir.result_recorded` and `hold_point.released`, timers and the notice
 period, the drawing-revision and geotagged-photo checks, attachments, and the

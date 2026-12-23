@@ -1,17 +1,144 @@
-import { screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import {
+  inspectionChoicesSchema,
+  inspectionDetailSchema,
+  type InspectionDetail,
+  type RouteContract,
+} from '@pm/contracts';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import type { ApiClient } from '../../api/client';
 import { TEST_PROJECT } from '../../test/fake-api';
+import { CHOICES, inspection, SEEN_BY, summary } from '../../test/fake-inspections';
 import { renderApp } from '../../test/render-app';
 
-describe('quality inspections page', () => {
-  it('renders_the_empty_list_under_the_project_route_group', async () => {
-    await renderApp({ path: `/projects/${TEST_PROJECT.projectId}/quality` });
-    expect(await screen.findByRole('heading', { level: 1, name: 'Quality' })).toBeInTheDocument();
-    expect(screen.getByText('No inspections yet')).toBeInTheDocument();
+const LIST = `/projects/${TEST_PROJECT.projectId}/quality`;
+
+function server(record: InspectionDetail, rows = [summary(record)], canCreate = true) {
+  const call = vi.fn((route: RouteContract, _options?: unknown) => {
+    const answers: Readonly<Record<string, unknown>> = {
+      listInspectionRequests: { items: rows, nextCursor: null },
+      getInspectionChoices: canCreate ? CHOICES : { canCreate, locations: [], workPackages: [] },
+      getInspectionRequest: record,
+    };
+    return Promise.resolve({ status: 200, data: answers[route.operationId] ?? record });
+  });
+  return { client: { call } as unknown as ApiClient, call };
+}
+
+const sent = (call: ReturnType<typeof server>['call'], operation: string) =>
+  call.mock.calls
+    .filter(([route]) => route.operationId === operation)
+    .map(([, options]) => options);
+
+describe('the fake records', () => {
+  it('are_what_the_contract_says', () => {
+    for (const record of Object.values(SEEN_BY)) inspectionDetailSchema.strict().parse(record);
+    inspectionChoicesSchema.strict().parse(CHOICES);
+  });
+});
+
+describe('the inspection requests', () => {
+  it('says_there_is_none_and_offers_a_new_one', async () => {
+    await renderApp({ path: LIST, apiClient: server(inspection(), []).client });
+    expect(await screen.findByText('No inspection requests')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'New request' })).toBeInTheDocument();
   });
 
-  it('renders_in_arabic', async () => {
-    await renderApp({ path: `/projects/${TEST_PROJECT.projectId}/quality`, language: 'ar' });
-    expect(await screen.findByRole('heading', { level: 1, name: 'الجودة' })).toBeInTheDocument();
+  it('offers_no_new_request_where_the_server_says_so', async () => {
+    await renderApp({ path: LIST, apiClient: server(inspection(), undefined, false).client });
+    expect(await screen.findByRole('link', { name: 'MT1-WIR-ST-0012' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'New request' })).not.toBeInTheDocument();
+  });
+
+  it('lists_place_company_and_state_in_arabic', async () => {
+    await renderApp({ path: LIST, language: 'ar', apiClient: server(inspection()).client });
+    expect(await screen.findByText('B1 · البرج / L05 · الطابق الخامس')).toBeInTheDocument();
+    expect(screen.getByText('الخليج للبناء')).toBeInTheDocument();
+  });
+
+  it('creates_a_draft_only_once_everything_needed_is_given', async () => {
+    const user = userEvent.setup();
+    const { client, call } = server(inspection({ status: 'draft' }), []);
+    await renderApp({ path: LIST, apiClient: client });
+    await user.click(await screen.findByRole('button', { name: 'New request' }));
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Save draft' }));
+    expect(sent(call, 'createInspectionRequest')).toHaveLength(0);
+    const pick = async (label: string, index = 1) => {
+      const select = within(dialog).getByLabelText(label);
+      await user.selectOptions(select, within(select).getAllByRole('option')[index] ?? '');
+    };
+    await pick('Discipline', 2);
+    await pick('Work package');
+    await pick('Place');
+    await user.type(within(dialog).getByLabelText('What is to be inspected, and why'), 'Pour.');
+    await user.click(within(dialog).getByRole('button', { name: 'Save draft' }));
+    await waitFor(() => {
+      expect(sent(call, 'createInspectionRequest')[0]).toMatchObject({
+        body: { disciplineCode: 'structure', noItpReason: 'Pour.', lang: 'en' },
+      });
+    });
+  });
+});
+
+describe('one inspection request', () => {
+  const open = (record: InspectionDetail) => {
+    const fake = server(record);
+    return renderApp({ path: `${LIST}/inspections/${record.id}`, apiClient: fake.client }).then(
+      () => fake,
+    );
+  };
+
+  it('shows_the_client_the_status_and_nothing_to_do', async () => {
+    await open(SEEN_BY.client);
+    expect(await screen.findByText(/sees the status and the result/)).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Checklist' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cancel request' })).not.toBeInTheDocument();
+  });
+
+  it('offers_the_contractor_only_what_the_server_names', async () => {
+    await open(SEEN_BY.contractor);
+    expect(await screen.findByRole('button', { name: 'Cancel request' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Record the result' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+  });
+
+  it('saves_the_actions_and_then_the_decision_of_an_approval_with_comments', async () => {
+    const user = userEvent.setup();
+    const { call } = await open(SEEN_BY.consultant);
+    await user.selectOptions(await screen.findByLabelText('Result'), 'approved_with_comments');
+    await user.click(screen.getByRole('button', { name: 'Record result' }));
+    expect(sent(call, 'putInspectionCommentActions')).toHaveLength(0);
+    const form = screen.getByRole('heading', { name: 'Record the result' }).closest('section');
+    const result = within(form ?? document.body);
+    await user.type(result.getByLabelText('Comment'), 'Seal it.');
+    await user.type(result.getByLabelText('Action 1'), 'Seal the joint');
+    await user.type(result.getByLabelText('Due on'), '2027-02-01');
+    await user.click(result.getByRole('button', { name: 'Record result' }));
+    await waitFor(() => {
+      expect(sent(call, 'decideWorkflowStep')[0]).toMatchObject({
+        ifMatch: 1,
+        body: { outcome: 'approved_with_comments', comment: 'Seal it.' },
+      });
+    });
+    expect(sent(call, 'putInspectionCommentActions')[0]).toMatchObject({
+      ifMatch: 4,
+      body: { actions: [{ text: 'Seal the joint', dueOn: '2027-02-01', lang: 'en' }] },
+    });
+  });
+
+  it('answers_a_proposed_time', async () => {
+    const user = userEvent.setup();
+    const { call } = await open(
+      inspection({ status: 'submitted', actions: ['confirm', 'request'] }),
+    );
+    await user.click(await screen.findByRole('button', { name: 'Confirm this time' }));
+    await waitFor(() => {
+      expect(sent(call, 'bookInspectionSlot')[0]).toMatchObject({
+        ifMatch: 4,
+        body: { action: 'confirm' },
+      });
+    });
   });
 });

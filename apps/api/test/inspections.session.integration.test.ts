@@ -3,7 +3,11 @@
  * who raises, who books, who records the result, what each company sees, and what the database
  * refuses.
  */
-import { inspectionDetailSchema, type InspectionDetail } from '@pm/contracts';
+import {
+  inspectionChoicesSchema,
+  inspectionDetailSchema,
+  type InspectionDetail,
+} from '@pm/contracts';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../src/platform/database/database.js';
@@ -272,6 +276,58 @@ describe('a work inspection, from draft to result', () => {
     expect(await read(engineer, id)).toMatchObject({ status: 'returned', result: null });
     await ok(act(engineer, id, '/cancel', { reason: 'Not needed now.' }));
     expect((await read(engineer, id)).status).toBe('cancelled');
+  });
+
+  it('tells each caller what they may do, and keeps why a request came back', async () => {
+    const choicesOf = async (person: Person) =>
+      inspectionChoicesSchema
+        .strict()
+        .parse((await (await as(person)).request('GET', `${BASE}/inspection-choices`)).json());
+    const choices = await choicesOf(engineer);
+    expect(choices.canCreate).toBe(true);
+    expect(choices.locations.map((one) => one.id)).toContain(place);
+    // The project's own root is not a work package.
+    expect(choices.workPackages.map((one) => one.id)).not.toContain(activity);
+    expect(await choicesOf(inspector)).toEqual({
+      canCreate: false,
+      locations: [],
+      workPackages: [],
+    });
+
+    const id = await draft();
+    const made = await read(engineer, id);
+    expect(made.actions).toEqual(['edit', 'answer', 'submit', 'cancel']);
+    expect(made.location.nameEn).toBe('B1');
+    expect(made.ownerName.nameEn).not.toBe('');
+    expect((await read(developer, id)).actions).toEqual([]);
+
+    await ok(act(engineer, id, '/checklist', answers('yes'), 'PUT'));
+    await ok(act(engineer, id, '/submit', SLOT));
+    expect((await read(engineer, id)).actions).toEqual(['cancel']);
+    const asked = await read(inspector, id);
+    expect(asked.actions).toEqual(['accept', 'propose']);
+    expect(asked.counterpartName?.nameEn).not.toBe('');
+    await ok(act(inspector, id, '/slots', { action: 'propose', ...LATER }));
+    expect((await read(engineer, id)).actions).toEqual(['confirm', 'request', 'cancel']);
+    await ok(act(engineer, id, '/slots', { action: 'confirm' }));
+    const booked = await read(inspector, id);
+    expect(booked.actions).toEqual(['answer', 'draftActions']);
+    expect(booked.openStep?.outcomes).toEqual([
+      'approved',
+      'approved_with_comments',
+      'revise_and_resubmit',
+      'rejected',
+    ]);
+
+    await ok(decide(id, 'revise_and_resubmit', 'Drawings missing.'));
+    const back = await read(engineer, id);
+    expect(back).toMatchObject({ result: null, resultComment: 'Drawings missing.' });
+    expect(back.actions).toEqual(['cancel', 'newAttempt']);
+    await ok(act(engineer, id, '/attempts'));
+    expect(await read(engineer, id)).toMatchObject({
+      resultComment: null,
+      earlierAttempts: [{ attemptNo: 1, result: null, comment: 'Drawings missing.' }],
+    });
   });
 
   it('keeps the actions of an approval with comments open until the inspector accepts them', async () => {

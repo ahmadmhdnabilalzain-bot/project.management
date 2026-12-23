@@ -1,10 +1,18 @@
 /** What a caller is shown of a request (design 04 §2.2): everything, the status only, or nothing. */
-import type { InspectionDetail, InspectionList, InspectionSummary } from '@pm/contracts';
-import type { Principal } from '@pm/policy';
+import {
+  INSPECTION_LIMITS,
+  type InspectionChoices,
+  type InspectionDetail,
+  type InspectionList,
+  type InspectionSummary,
+} from '@pm/contracts';
+import { decide, type Permission, type Principal } from '@pm/policy';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type { InstantPosition } from '../../../platform/http/cursor/instant-position.js';
-import { may, visibilityOf } from './inspection.access.js';
+import { actionsFor, outcomesFor } from './inspection.actions.js';
+import { anywhereResource, may, visibilityOf } from './inspection.access.js';
 import { inspectionNotFound } from './inspection.errors.js';
+import { companyNames, lookup, projectNodes } from './inspection.names.js';
 import type { InspectionRepository, StoredRequest } from './inspection.repository.js';
 
 export interface Caller {
@@ -20,22 +28,38 @@ export type OpenStepOf = (
   userId: string,
 ) => Promise<{ readonly stepId: string; readonly rowVersion: number } | null>;
 
-export const summaryOf = (
-  request: StoredRequest,
-  scheduledFor: Date | null,
-): InspectionSummary => ({
-  id: request.id,
-  ref: request.ref,
-  status: request.status as InspectionSummary['status'],
-  disciplineCode: request.disciplineCode,
-  wbsNodeId: request.wbsNodeId,
-  locationNodeId: request.locationNodeId,
-  ownerOrgId: request.ownerOrgId,
-  counterpartOrgId: request.counterpartOrgId,
-  attemptNo: request.currentAttemptNo,
-  scheduledFor: scheduledFor?.toISOString() ?? null,
-  rowVersion: request.rowVersion,
-});
+/** The summaries of a set of requests, with the names a screen shows. */
+async function summaries(
+  tx: TenantTransaction,
+  projectId: string,
+  requests: readonly StoredRequest[],
+  times: ReadonlyMap<string, Date>,
+) {
+  const nodes = await projectNodes(tx, projectId);
+  const location = lookup(nodes.locations);
+  const workPackage = lookup(nodes.workPackages);
+  const company = await companyNames(
+    tx,
+    requests.flatMap((one) => [one.ownerOrgId, one.counterpartOrgId ?? one.ownerOrgId]),
+  );
+  const of = (request: StoredRequest): InspectionSummary => ({
+    id: request.id,
+    ref: request.ref,
+    status: request.status as InspectionSummary['status'],
+    disciplineCode: request.disciplineCode,
+    wbsNodeId: request.wbsNodeId,
+    locationNodeId: request.locationNodeId,
+    location: location(request.locationNodeId),
+    workPackage: workPackage(request.wbsNodeId),
+    ownerOrgId: request.ownerOrgId,
+    ownerName: company(request.ownerOrgId),
+    counterpartOrgId: request.counterpartOrgId,
+    attemptNo: request.currentAttemptNo,
+    scheduledFor: times.get(request.id)?.toISOString() ?? null,
+    rowVersion: request.rowVersion,
+  });
+  return { of, company };
+}
 
 export class InspectionReads {
   constructor(
@@ -89,7 +113,37 @@ export class InspectionReads {
       tx,
       shown.map((row) => row.id),
     );
-    return { items: shown.map((row) => summaryOf(row, times.get(row.id) ?? null)), next };
+    const { of } = await summaries(tx, projectId, shown, times);
+    return { items: shown.map(of), next };
+  }
+
+  /** What a new request may name, for whoever raises one. */
+  async choices(tx: TenantTransaction, caller: Caller): Promise<InspectionChoices> {
+    const { principal, projectId } = caller;
+    const raises = principal.partyType === 'contractor' || principal.partyType === 'subcontractor';
+    const resource = anywhereResource(principal, projectId, 'wir:create');
+    const canCreate =
+      raises && decide({ principal, permission: 'wir:create', resource }).effect === 'allow';
+    if (!canCreate) return { canCreate, locations: [], workPackages: [] };
+    const nodes = await projectNodes(tx, projectId);
+    // Only places the caller's own trade and area reach; the write checks the trade again.
+    const mayRaiseAt = (path: string) => {
+      const at = anywhereResource(principal, projectId, 'wir:create');
+      return (
+        decide({
+          principal,
+          permission: 'wir:create',
+          resource: { ...at, locationPath: path },
+        }).effect === 'allow'
+      );
+    };
+    const namable = (list: typeof nodes.locations) =>
+      list.filter((one) => one.isNamable).slice(0, INSPECTION_LIMITS.choices);
+    return {
+      canCreate,
+      locations: namable(nodes.locations.filter((one) => mayRaiseAt(one.path))).map((x) => x.node),
+      workPackages: namable(nodes.workPackages).map((one) => one.node),
+    };
   }
 
   async detail(tx: TenantTransaction, caller: Caller, id: string): Promise<InspectionDetail> {
@@ -97,7 +151,17 @@ export class InspectionReads {
     const { principal } = caller;
     const attempt = await this.repository.attempt(tx, request);
     const scheduled = await this.repository.scheduledTimes(tx, [request.id]);
+    const { of, company } = await summaries(tx, caller.projectId, [request], scheduled);
     const isInspector = principal.orgId === request.counterpartOrgId;
+    const isRequester = principal.orgId === request.ownerOrgId;
+    const status = request.status as InspectionDetail['status'];
+    const allows = (permission: Permission) =>
+      may(principal, caller.projectId, permission, request);
+    const earlier = isInvolved
+      ? (await this.repository.attempts(tx, request.id)).filter(
+          (one) => one.attemptNo < request.currentAttemptNo,
+        )
+      : [];
     const items = isInvolved ? await this.repository.items(tx, attempt.id) : [];
     const slots = isInvolved ? await this.repository.slots(tx, attempt.id) : [];
     const actions = isInvolved ? await this.repository.actions(tx, attempt.id) : [];
@@ -107,8 +171,31 @@ export class InspectionReads {
       may(principal, caller.projectId, 'wir:inspect', request)
         ? await this.openStepOf(tx, request.workflowInstanceId, principal.orgId, principal.userId)
         : null;
+    const latest = slots.at(-1);
     return {
-      ...summaryOf(request, scheduled.get(request.id) ?? null),
+      ...of(request),
+      counterpartName: request.counterpartOrgId === null ? null : company(request.counterpartOrgId),
+      actions: isInvolved
+        ? actionsFor({
+            status,
+            isRequester,
+            isInspector,
+            isSender: attempt.submittedBy === principal.userId,
+            latestSlot: latest && {
+              kind: latest.kind as InspectionDetail['slots'][number]['kind'],
+              startsAt: latest.startsAt,
+              endsAt: latest.endsAt,
+            },
+            may: allows,
+          })
+        : [],
+      earlierAttempts: earlier.map((one) => ({
+        attemptNo: one.attemptNo,
+        result: one.result as InspectionDetail['result'],
+        comment: one.resultComment,
+        inspectedAt: one.inspectedAt?.toISOString() ?? null,
+      })),
+      resultComment: isInvolved ? attempt.resultComment : null,
       noItpReason: request.noItpReason,
       notes: isInvolved ? attempt.notes : null,
       lang: attempt.lang as InspectionDetail['lang'],
@@ -146,8 +233,22 @@ export class InspectionReads {
           status: action.status as InspectionDetail['commentActions'][number]['status'],
           isIssued: action.issuedAt !== null,
           rowVersion: action.rowVersion,
+          actions: [
+            ...(action.status === 'open' &&
+            action.issuedAt !== null &&
+            isRequester &&
+            allows('wir:edit')
+              ? (['done'] as const)
+              : []),
+            ...(action.status === 'done' &&
+            isInspector &&
+            action.doneBy !== principal.userId &&
+            allows('wir:approve')
+              ? (['accept'] as const)
+              : []),
+          ],
         })),
-      openStep,
+      openStep: openStep && { ...openStep, outcomes: outcomesFor(status) },
     };
   }
 }
