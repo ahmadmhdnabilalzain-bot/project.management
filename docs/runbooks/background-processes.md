@@ -206,8 +206,10 @@ The worker makes it (consumer `documents.canonical-copy`) while the `document-co
 ## A record hook fails
 
 The code `WORKFLOW_HOOK_FAILED` means a record module refused or broke while the workflow engine told
-it about a step. The transition rolled back, so nothing was half done. The log line `A record hook
-failed` names the hook, record type, record, instance and step, with the cause's name and code.
+it about a step. The transition rolled back, so nothing was half done. The log line names the hook,
+record type, record, instance and step, with the cause's name and code. `A record hook refused`, at
+info level, is a module refusing a request: the caller got the reason and nothing needs doing. `A
+record hook failed`, at error level, is a fault.
 
 1. Find the line by instance id and read `causeName` and `causeCode`.
 2. A database code means a fault below the module: check the database first.

@@ -24,11 +24,11 @@ export function copyRequests(database: Pick<Database, 'withScope'>, outbox: Outb
             await restartCanonicalCopy(tx, outbox, file.attachmentId);
             continue;
           }
-          const { orgId, sourceSha256 } = file;
-          if (orgId === null || sourceSha256 === null) {
+          const { sourceSha256 } = file;
+          if (sourceSha256 === null) {
             throw new Error(`Attachment ${file.attachmentId} was scanned but has no hash.`);
           }
-          await requestCanonicalCopy(tx, outbox, { ...file, orgId, sourceSha256 });
+          await requestCanonicalCopy(tx, outbox, { ...file, sourceSha256 });
         }
       }),
   };
