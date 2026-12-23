@@ -41,20 +41,21 @@ def build(revision: str) -> tuple[Sheet, Info]:
     _elevations(sheet)
     _schedules(sheet, revised)
     _drain_detail(sheet)
-    revisions = (("A", "02 DEC 2026", "Issued for consultant review"),)
+    revisions = (("A", "19 DEC 2026", "Issued for consultant review"),)
     if revised:
-        revisions += (("B", "17 DEC 2026", "D3 revised to 1000 sliding door, comments of rev A"),)
+        revisions += (("B", "23 DEC 2026", "D3 revised to 1000 sliding door, comments of rev A"),)
     info = Info(
         number=NUMBER,
         revision=revision,
         title=("LEVEL 5 TOILET CORE", "PLAN, ELEVATIONS AND DETAILS"),
         originator="IRONBARK CONTRACTING LLC",
         discipline="ARCHITECTURE",
-        scale="1:50 / 1:20",
+        scale="1:50 / 1:20 / 1:5",
         date=revisions[-1][1],
         status="SHOP DRAWING",
         revisions=revisions,
         notes=NOTES,
+        area=((14400, 12000, 25100, 17750),),
         references=("ARC-GA-101  General arrangement, typical floor", "ARC-RCP-210 Reflected ceiling plan"),
     )
     frame(sheet, info)
@@ -174,22 +175,22 @@ def _section(sheet: Sheet) -> None:
     """Section through the north wall of the female toilet, floor to soffit."""
     v = sheet.view(20, (565, 378, 114, 204), (520, 1605))
     # slab below, build-up, slab above
-    v.area(-200, -350, 1400, -100, "CONC", "A-DETL-PATT")
-    v.rect(-200, -350, 1400, -100, "S-CONC")
+    v.area(-200, -320, 1400, -100, "CONC", "A-DETL-PATT")
+    v.rect(-200, -320, 1400, -100, "S-CONC")
     v.area(200, -100, 1400, -28, "SCREED", "A-DETL-PATT")
     v.line((200, -94), (1400, -94), "A-HIDDEN", 50)
     v.rect(215, -10, 1400, -18, "A-DETL-THIN")
     v.line((215, 0), (1400, 0), "A-DETL", 35)
-    v.area(0, -100, 200, 3350, "BLOCK", "A-DETL-PATT")
-    v.rect(0, -100, 200, 3350, "A-WALL")
-    v.line((-15, -100), (-15, 3350), "A-DETL-THIN")
+    v.area(0, -100, 200, 3280, "BLOCK", "A-DETL-PATT")
+    v.rect(0, -100, 200, 3280, "A-WALL")
+    v.line((-15, -100), (-15, 3280), "A-DETL-THIN")
     v.line((215, -10), (215, 2700), "A-DETL", 25)
     v.line((200, -94), (212, 300), "A-HIDDEN", 35)
     v.rect(215, 2700, 1400, 2713, "A-CLNG")
     for x in (400, 800):
-        v.line((x, 2713), (x, 3350), "A-DETL-THIN")
-    v.area(-200, 3350, 1400, 3600, "CONC", "A-DETL-PATT")
-    v.rect(-200, 3350, 1400, 3600, "S-CONC")
+        v.line((x, 2713), (x, 3280), "A-DETL-THIN")
+    v.area(-200, 3280, 1400, 3500, "CONC", "A-DETL-PATT")
+    v.rect(-200, 3280, 1400, 3500, "S-CONC")
     # WC in elevation
     v.pline([(215, 450), (600, 450), (650, 400), (500, 180), (320, 150), (215, 150)], "A-FLOR-FIXT", True)
     v.rect(215, 900, 235, 1100, "A-FLOR-FIXT")
@@ -200,7 +201,7 @@ def _section(sheet: Sheet) -> None:
         ((420, -14), ["10 PORCELAIN TILE"]),
         ((700, -60), ["SCREED TO FALLS"]),
         ((950, -94), ["2 COATS", "WATERPROOFING"]),
-        ((700, -220), ["250 RC SLAB"]),
+        ((700, -220), ["220 RC SLAB"]),
     ):
         elbow = {
             (100, 3000): (450, 3100), (215, 1900): (500, 2000),
@@ -209,8 +210,8 @@ def _section(sheet: Sheet) -> None:
         }[tip]
         v.leader(tip, elbow, text, 1.7, "left" if elbow[0] < 0 else "right")
     v.level((1150, 0), "+18.000", "FFL", 1.7)
-    v.text((1350, 3220), "SOFFIT +21.350", 1.7, "MR")
-    v.dims([0, 2700, 3350], -450, "y", -200)
+    v.text((1350, 3150), "SOFFIT +21.280", 1.7, "MR")
+    v.dims([0, 2700, 3280], -450, "y", -200)
     sheet.paper.title((590, 368), "A", "SECTION A-A", "1:20", 60)
 
 

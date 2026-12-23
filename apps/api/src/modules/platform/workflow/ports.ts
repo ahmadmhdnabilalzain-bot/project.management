@@ -58,7 +58,13 @@ export interface GroupProgress {
  * among `step.candidates`.
  */
 export type HookCause =
-  | { readonly kind: 'person'; readonly userId: string; readonly organisationId: string }
+  | {
+      readonly kind: 'person';
+      readonly userId: string;
+      readonly organisationId: string;
+      /** The date the decision names for sending the record again, if it names one. */
+      readonly resubmissionDueOn?: string | undefined;
+    }
   | { readonly kind: 'system'; readonly scopedOrganisationId: string };
 
 /**
@@ -168,6 +174,14 @@ export interface WorkflowModulePort {
    * transaction and after it. A module without it takes no date with a decision.
    */
   recordTerms?(tx: TenantTransaction, terms: DecisionTerms): Promise<void>;
+  /**
+   * The date a decision that names none fixes, asked once before it is made: the hooks and
+   * `recordTerms` are then told the same one.
+   */
+  proposeResubmissionDate?(
+    tx: TenantTransaction,
+    decision: { readonly stepKey: string; readonly outcome: string },
+  ): Promise<string | undefined>;
   /**
    * Runs in the SAME transaction when the instance closes, so the record's own status and the
    * workflow close together or not at all. A throw rolls back the whole decision.

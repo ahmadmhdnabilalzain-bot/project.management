@@ -1,0 +1,70 @@
+[
+  {
+    "id": "pos-emberline-fire-pm",
+    "nationality": "LB",
+    "startDay": -75,
+    "inductionDay": -75,
+    "attendance": "PPPPPPLPPPPPPPPPLPPPPAPPPPPPPP",
+    "documents": [
+      {
+        "type": "P-PASSPORT",
+        "number": "999-PASSPORT-0248",
+        "day": 240
+      },
+      {
+        "type": "P-RESVISA",
+        "number": "999-RESVISA-0249",
+        "day": -28
+      },
+      {
+        "type": "P-EID",
+        "number": "999-EID-0250",
+        "day": 293
+      },
+      {
+        "type": "P-WORKPERMIT",
+        "number": "999-WORKPERMIT-0251",
+        "day": 330
+      },
+      {
+        "type": "C-SOE",
+        "number": "999-SOE-0252",
+        "day": 367
+      },
+      {
+        "type": "C-DM-ENG",
+        "number": "999-DM-ENG-0253",
+        "day": 404
+      }
+    ]
+  },
+  {
+    "id": "pos-emberline-fire-foreman",
+    "nationality": "AE",
+    "startDay": -222,
+    "inductionDay": -222,
+    "attendance": "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+    "documents": [
+      {
+        "type": "P-PASSPORT",
+        "number": "999-PASSPORT-0254",
+        "day": 441
+      },
+      {
+        "type": "P-RESVISA",
+        "number": "999-RESVISA-0255",
+        "day": 478
+      },
+      {
+        "type": "P-EID",
+        "number": "999-EID-0256",
+        "day": -39
+      },
+      {
+        "type": "P-WORKPERMIT",
+        "number": "999-WORKPERMIT-0257",
+        "day": 552
+      }
+    ]
+  }
+]
