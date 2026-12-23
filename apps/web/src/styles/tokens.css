@@ -17,6 +17,18 @@
 @theme static {
   --color-*: initial;
 
+  /*
+   * Markup on a sheet. The paper stays white in both themes, so these do not change with the theme.
+   * One colour for each company that marks, readable on white (at least 4.5:1).
+   */
+  --color-paper: #ffffff;
+  --color-markup-1: #1d4ed8;
+  --color-markup-2: #0e7490;
+  --color-markup-3: #15803d;
+  --color-markup-4: #8a5300;
+  --color-markup-5: #2b3a4f;
+  --color-markup-6: #c02617;
+
   /* Surfaces and lines */
   --color-canvas: #f4f6f8;
   --color-surface: #f9fafb;
@@ -189,6 +201,18 @@
  * the light set.
  */
 :root[data-theme='dark'] {
+  /*
+   * Markup on a sheet. The paper stays white in both themes, so these do not change with the theme.
+   * One colour for each company that marks, readable on white (at least 4.5:1).
+   */
+  --color-paper: #ffffff;
+  --color-markup-1: #1d4ed8;
+  --color-markup-2: #0e7490;
+  --color-markup-3: #15803d;
+  --color-markup-4: #8a5300;
+  --color-markup-5: #2b3a4f;
+  --color-markup-6: #c02617;
+
   --color-canvas: #10151c;
   --color-surface: #161c25;
   --color-surface-2: #1d242f;
