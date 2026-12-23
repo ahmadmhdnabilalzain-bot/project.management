@@ -11,21 +11,25 @@ export const area = defineArea({
   pages: [
     {
       slug: 'board',
+      icon: 'board',
       title: { en: 'Approvals by stage', ar: 'الموافقات حسب المرحلة' },
       load: () => import('./pages').then((m) => m.board),
     },
     {
       slug: 'register',
+      icon: 'list',
       title: { en: 'Register', ar: 'السجل' },
       load: () => import('./pages').then((m) => m.register),
     },
     {
       slug: 'inspections',
+      icon: 'inspect',
       title: { en: 'Inspections', ar: 'الفحوصات' },
       load: () => import('./pages').then((m) => m.inspections),
     },
     {
       slug: 'readiness',
+      icon: 'flag',
       title: { en: 'Before handover', ar: 'قبل التسليم' },
       load: () => import('./pages').then((m) => m.readiness),
     },
