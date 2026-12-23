@@ -23,9 +23,8 @@
     "returnedNote": "To revise and send again",
     "toCompletion": "Days to contract completion",
     "pastCompletion": "Days past contract completion",
-    "behind": "{{value}} points behind plan",
-    "onPlan": "On or ahead of plan",
-    "due": "Due this week"
+    "due": "Due this week",
+    "plannedBehind": "Planned {{planned}}, {{value}} points behind"
   },
   "waitingTitle": {
     "developer": "Waiting for your decision",

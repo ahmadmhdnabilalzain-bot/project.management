@@ -16,7 +16,10 @@ export function SideNav() {
   return (
     <nav
       aria-label={t('nav.label')}
-      className={cx('max-md:hidden md:shrink-0 print:hidden', isCollapsed ? 'md:w-16' : 'md:w-64')}
+      className={cx(
+        'max-md:hidden md:shrink-0 print:hidden',
+        isCollapsed ? 'md:w-16' : 'md:w-56 lg:w-64',
+      )}
     >
       {/* Stays in reach on a long page; its top clears the demo notice, which is pinned too. */}
       <div className="sticky top-10 flex h-[calc(100dvh-6.5rem)] flex-col gap-2 overflow-y-auto p-3">

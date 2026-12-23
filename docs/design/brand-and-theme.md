@@ -91,7 +91,7 @@ light on the glass, transform and opacity, none with reduced motion.
 | `border` and `focus` against `canvas`, `surface`, `surface-2` and `raised`; `accent` fill against `canvas`, `surface`, `surface-2` | 3:1 (non-text, 1.4.11) |
 | Chart series 1 to 6 against `surface` and `canvas`; `disabled-text` on `disabled-bg` | 3:1 |
 
-The same test also holds the design rules: the accent's hue stays in the green-blue band, status hues stay in their bands, nothing is purple, greys are neutral, every dark token that must differ does, dark shadows are hairlines, and the default palette is gone.
+The same test also holds the design rules: the action colours stay ink, the yellow stays one colour and reads as words, status hues stay in their bands, nothing is purple, greys are neutral, every dark token that must differ does, dark shadows are hairlines, and the default palette is gone.
 
 ## 9. Right-to-left
 

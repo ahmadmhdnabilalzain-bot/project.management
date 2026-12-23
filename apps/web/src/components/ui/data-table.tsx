@@ -20,6 +20,8 @@ export interface DataTableColumn<Row> {
   readonly isSortable?: boolean;
   /** `end` is for numbers and money; it mirrors in RTL. */
   readonly align?: 'start' | 'end';
+  /** Classes of the header and every cell, such as one that hides the column on a narrow screen. */
+  readonly className?: string;
 }
 
 export interface DataTableProps<Row> {
@@ -100,6 +102,7 @@ export function DataTable<Row>({
                   className={cx(
                     'px-3 py-2 text-xs font-medium text-text-faint',
                     alignClass(column),
+                    column.className,
                     stickyClass(index, 'bg-canvas'),
                   )}
                 >
@@ -133,7 +136,7 @@ export function DataTable<Row>({
             Array.from({ length: loadingRowCount }, (_, rowIndex) => (
               <tr key={`loading-${String(rowIndex)}`} className="border-t border-divider">
                 {columns.map((column) => (
-                  <td key={column.key} className="px-3 py-3">
+                  <td key={column.key} className={cx('px-3 py-3', column.className)}>
                     <Skeleton />
                   </td>
                 ))}
@@ -145,7 +148,12 @@ export function DataTable<Row>({
                 {columns.map((column, index) => (
                   <td
                     key={column.key}
-                    className={cx('px-3 py-3', alignClass(column), stickyClass(index, 'bg-canvas'))}
+                    className={cx(
+                      'px-3 py-3',
+                      alignClass(column),
+                      column.className,
+                      stickyClass(index, 'bg-canvas'),
+                    )}
                   >
                     {column.cell(row)}
                   </td>

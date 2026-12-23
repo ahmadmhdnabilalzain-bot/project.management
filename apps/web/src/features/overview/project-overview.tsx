@@ -161,20 +161,11 @@ export function ProjectOverview({
   figures.push(...showcase);
   if (side === 'developer' && completion.data && showsProgress) {
     const left = Math.round((Date.parse(completion.data) - Date.parse(today(now))) / DAY_MS);
-    const { certifiedBp = null, plannedBp = null } = progress.data ?? {};
-    const behind = certifiedBp === null || plannedBp === null ? null : plannedBp - certifiedBp;
     figures.push({
       id: 'handover',
       label: t(left < 0 ? 'figure.pastCompletion' : 'figure.toCompletion'),
       value: format.number(Math.abs(left)),
-      ...(behind === null
-        ? {}
-        : {
-            note:
-              behind > 0
-                ? t('figure.behind', { value: format.number(behind / 100) })
-                : t('figure.onPlan'),
-          }),
+      note: format.date(new Date(`${completion.data}T00:00:00.000Z`)),
       isAlert: left < 0,
       to: { anchor: PARTS.progress },
     });
@@ -194,11 +185,21 @@ export function ProjectOverview({
   const certified = progress.data?.certifiedBp;
   if (certified !== undefined && certified !== null) {
     const planned = progress.data?.plannedBp ?? null;
+    const behind = planned === null ? 0 : planned - certified;
+    const note =
+      planned === null
+        ? undefined
+        : behind > 0
+          ? t('figure.plannedBehind', {
+              planned: percent(planned),
+              value: format.number(behind / 100),
+            })
+          : t('figure.planned', { value: percent(planned) });
     figures.push({
       id: 'progress',
       label: t('figure.progress'),
       value: percent(certified),
-      ...(planned === null ? {} : { note: t('figure.planned', { value: percent(planned) }) }),
+      ...(note === undefined ? {} : { note }),
       to: { anchor: PARTS.progress },
     });
   }

@@ -35,9 +35,8 @@
     "returnedNote": "للتعديل وإعادة الإرسال",
     "toCompletion": "الأيام حتى إنجاز العقد",
     "pastCompletion": "أيام بعد موعد إنجاز العقد",
-    "behind": "تأخر {{value}} نقطة عن الخطة",
-    "onPlan": "وفق الخطة أو متقدم عليها",
-    "due": "مستحق هذا الأسبوع"
+    "due": "مستحق هذا الأسبوع",
+    "plannedBehind": "المخطط له {{planned}}، تأخر {{value}} نقطة"
   },
   "waitingTitle": {
     "developer": "بانتظار قراركم",

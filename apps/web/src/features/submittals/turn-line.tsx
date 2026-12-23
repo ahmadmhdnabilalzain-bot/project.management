@@ -25,7 +25,7 @@ export function TurnLine({ submittal }: { readonly submittal: SubmittalResponse 
 
   return (
     <div
-      className={`flex flex-wrap content-center items-center gap-x-3 border-s-4 py-1 ps-3 xl:max-w-sm ${
+      className={`flex flex-wrap content-center items-center gap-x-3 border-s-4 ps-3 ${
         ours ? 'border-now' : 'border-divider-strong'
       }`}
     >
