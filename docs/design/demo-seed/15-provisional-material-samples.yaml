@@ -1,8 +1,8 @@
 # PROVISIONAL: the material samples model belongs to docs/design/material-samples.md (sections 2, 3 and 10), so field names may change.
-# U-100: three approved and published samples and one still in review (the design's file is moved to slot 15, because slots 06, 12 and 13 are taken).
+# U-100: three approved and published samples and two still in review (the design's file is moved to slot 15, because slots 06, 12 and 13 are taken).
 # Approved samples carry photos as submitted and photos as approved (synthetic placeholder references, never real product photos,
-# no brand logos and no price). The client sees only the approved samples, in the approved gallery. The sample in review is not
-# published, so it is absent from the register and invisible to the client personas. The tile is reviewed by the lead consultant.
+# no brand logos and no price). The client sees only the approved samples, in the approved gallery. A sample in review is not
+# published, so it is absent from the register and invisible to the client personas. The tiles are reviewed by the lead consultant.
 # The plumbing and lighting samples are MEP items, so they are reviewed by the MEP consultant, which follows the routing rule of
 # docs/design/02-document-control.md section 2.13.3 (the design file names the lead consultant for all three, a deviation).
 # One check by the client on a walk found a mismatch with the approved lighting sample (design 10, material_checks).
@@ -28,7 +28,7 @@ provisional_material_samples:
       conditions_text: null
       seal_tag_ref: 'AF-RE-0412'
       areas:
-        - 'L12 to L20 apartments, wet areas'
+        - 'L1 to L10 apartments, wet areas'
       custody:
         place_kind: 'sample_room'
         place_text: 'Sample room SR-1, shelf B2'
@@ -63,7 +63,7 @@ provisional_material_samples:
       conditions_text: 'Concealed cistern access panel to be 300 mm square, as agreed on site.'
       seal_tag_ref: 'CG-RE-0431'
       areas:
-        - 'L12 to L20 apartments, bathrooms'
+        - 'L1 to L10 apartments, bathrooms'
       custody:
         place_kind: 'sample_board'
         place_text: 'Sanitary board, site office, panel 3'
@@ -96,7 +96,7 @@ provisional_material_samples:
       conditions_text: null
       seal_tag_ref: 'CG-RE-0447'
       areas:
-        - 'L12 to L14 corridors'
+        - 'L1 to L3 corridors'
       custody:
         place_kind: 'sample_board'
         place_text: 'Lighting board, site office, panel 1'
@@ -129,7 +129,7 @@ provisional_material_samples:
       conditions_text: null
       seal_tag_ref: null
       areas:
-        - 'L12 to L20 apartments, bathrooms'
+        - 'L1 to L10 apartments, bathrooms'
       custody:
         place_kind: 'sample_board'
         place_text: 'Sanitary board, site office, panel 3'
@@ -138,11 +138,42 @@ provisional_material_samples:
       photos:
         - kind: 'as_submitted'
           file_ref: 'placeholder:smp-004:submitted:1'
+    - id: 'smp-005'
+      ref: null
+      title: 'Porcelain wall tile 300x600, white satin'
+      category: 'tiles'
+      system: 'architectural_finishes'
+      manufacturer: 'Dunmore Ceramics'
+      supplier_company: 'sup-coral-boards'
+      model_ref: 'DC-W36-WS'
+      spec_section: '09 30 13'
+      boq_item_ref: 'B-9.3.2'
+      responsible_company: 'gc-ironbark'
+      submitted_by: 'u-dina'
+      status: 'in_review'
+      submitted_day: -4
+      reviewer_company: 'lead-alder-finch'
+      approved_day: null
+      review_code: null
+      conditions_text: null
+      seal_tag_ref: null
+      areas:
+        - 'L1 to L10 apartments, bathroom walls'
+      custody:
+        place_kind: 'sample_room'
+        place_text: 'Sample room SR-1, shelf B3'
+        holder_company: 'gc-ironbark'
+      published: false
+      photos:
+        - kind: 'as_submitted'
+          file_ref: 'placeholder:smp-005:submitted:1'
+        - kind: 'as_submitted'
+          file_ref: 'placeholder:smp-005:submitted:2'
   checks:
     - id: 'mck-001'
       number: 'MCK-LH-0001'
       sample: 'smp-003'
-      location: 'L12 corridor, east end'
+      location: 'L2 corridor, east end'
       checked_by: 'u-nadia'
       checked_day: -1
       result: 'differs'

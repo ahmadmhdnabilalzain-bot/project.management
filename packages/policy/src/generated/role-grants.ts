@@ -1780,6 +1780,7 @@ export const ROLE_GRANTS: Grants = {
       'ai_hint:view',
       'approval_step:approve',
       'approval_step:delegate',
+      'approval_step:reassign',
       'approval_step:reject',
       'approval_step:review',
       'approved_sample:edit',
@@ -1969,7 +1970,9 @@ export const ROLE_GRANTS: Grants = {
       'wir:view',
       'wir_comment_action:close',
     ] as readonly Permission[],
-    conditions: {},
+    conditions: {
+      'approval_step:reassign': ['A2'],
+    },
   },
   inspector: {
     id: 'inspector',
@@ -2077,6 +2080,7 @@ export const ROLE_GRANTS: Grants = {
       'ai_hint:view',
       'approval_step:approve',
       'approval_step:delegate',
+      'approval_step:reassign',
       'approval_step:reject',
       'approval_step:review',
       'approved_sample:edit',
@@ -2174,7 +2178,9 @@ export const ROLE_GRANTS: Grants = {
       'toc:review',
       'toc:view',
     ] as readonly Permission[],
-    conditions: {},
+    conditions: {
+      'approval_step:reassign': ['A2'],
+    },
   },
   subcontractor_pm: {
     id: 'subcontractor_pm',
@@ -2490,6 +2496,7 @@ export const ROLE_GRANTS: Grants = {
       'api_key:create',
       'api_key:revoke',
       'api_key:view',
+      'approval_step:reassign',
       'approved_sample:view',
       'attachment:add',
       'attachment:remove',
@@ -2607,7 +2614,6 @@ export const ROLE_GRANTS: Grants = {
     permissions: [
       'ai_assistant:use',
       'approved_sample:view',
-      'attachment:add',
       'attachment:view',
       'attendance_headcount:view',
       'audit_log:export',
@@ -2660,7 +2666,6 @@ export const ROLE_GRANTS: Grants = {
       'responsibility:view',
       'rfi:view',
       'search:query',
-      'signature:create',
       'signature:verify',
       'site_certified_item:view',
       'snag:view',

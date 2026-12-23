@@ -56,6 +56,8 @@ const DOCUMENTED_VALUES: Readonly<Record<string, string>> = {
   OIDC_CLIENT_SECRET: 'example-value',
   SESSION_VALKEY_URL: 'redis://pm-demo-session-valkey:6379',
   SESSION_LOCAL_KEK: randomBytes(32).toString('base64'),
+  // `openssl rand -base64 32`, generated per run.
+  CRYPTO_DEV_ROOT_KEY: randomBytes(32).toString('base64'),
   // Render generates it (`generateValue`), so the runbook asks nothing of the operator.
   AUTH_IP_PEPPER: 'example-pepper-of-sixteen-or-more',
 };
@@ -70,6 +72,7 @@ const MANDATORY = [
   'S3_SECRET_ACCESS_KEY',
   'S3_UPLOAD_ACCESS_KEY_ID',
   'S3_UPLOAD_SECRET_ACCESS_KEY',
+  'CRYPTO_DEV_ROOT_KEY',
 ] as const;
 
 /** The environment of the running API process: the image's ENV, then the Blueprint. */
@@ -116,6 +119,18 @@ describe('render.yaml configuration of the demo API', () => {
       client: 'demo',
       version: '0.0.0-demo',
     });
+  });
+
+  it('gives the demo a key provider, so that people can be invited', () => {
+    expect(loadConfig(documentedEnvironment()).crypto.provider).toBe('development');
+  });
+
+  it('asks for the root key in the dashboard and never stores it', () => {
+    const variable = apiService().envVars.find(
+      (candidate) => candidate.key === 'CRYPTO_DEV_ROOT_KEY',
+    );
+
+    expect(variable).toEqual({ key: 'CRYPTO_DEV_ROOT_KEY', sync: false });
   });
 
   it('removes the migration URL before the API process starts', () => {

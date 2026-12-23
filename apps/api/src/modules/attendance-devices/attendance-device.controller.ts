@@ -16,9 +16,17 @@ import {
   type RequestPrincipal,
 } from '../../platform/authz/index.js';
 import { DomainError } from '../../platform/errors/domain-error.js';
+import { instantList, listScope } from '../../platform/http/cursor/instant-position.js';
+import { CursorSigner } from '../../platform/http/cursor/signed-cursor.js';
 import { Route } from '../../platform/http/route.decorator.js';
 import { ZodValidationPipe } from '../../platform/http/zod-validation.pipe.js';
 import { PROBLEM_CODES } from '@pm/contracts';
+import {
+  fingerprintRequest,
+  IDEMPOTENCY_KEY_HEADER,
+  IdempotencyService,
+  parseIdempotencyKey,
+} from '../../platform/idempotency/index.js';
 import {
   type AttendanceDeviceResponse,
   approveDeviceRoute,
@@ -35,17 +43,19 @@ import {
   projectIdParamSchema,
   reasonRequestSchema,
   type ReasonRequest,
+  resumeDeviceRoute,
   revokeDeviceRoute,
   suspendDeviceRoute,
 } from './attendance-device.contract.js';
 import { toDeviceResponse } from './attendance-device.mapper.js';
-import type { DeviceCaller } from './attendance-device.model.js';
+import type { AttendanceDevice, DeviceCaller } from './attendance-device.model.js';
 import { deviceResource, deviceViewPolicy, projectResource } from './attendance-device.resource.js';
 import { AttendanceDeviceService } from './attendance-device.service.js';
 import { parseIfMatch } from './device-rules.js';
 
 const projectPipe = new ZodValidationPipe(projectIdParamSchema);
 const devicePipe = new ZodValidationPipe(deviceIdParamSchema);
+const CURSOR = instantList('attendance.devices', 'createdAt desc,id desc');
 
 function principalOf(request: FastifyRequest): RequestPrincipal {
   const principal = getRequestPrincipal(request);
@@ -66,7 +76,11 @@ const etag = (rowVersion: number): string => `"${String(rowVersion)}"`;
 /** HTTP transport for the device registry: identify the caller, parse input, call the service, shape output. */
 @Controller()
 export class AttendanceDeviceController {
-  constructor(@Inject(AttendanceDeviceService) private readonly service: AttendanceDeviceService) {}
+  constructor(
+    @Inject(AttendanceDeviceService) private readonly service: AttendanceDeviceService,
+    @Inject(CursorSigner) private readonly cursors: CursorSigner,
+    @Inject(IdempotencyService) private readonly idempotency: IdempotencyService,
+  ) {}
 
   /**
    * Named exception to R6 (leader ruling on #132): enrolment is idempotent by the client-chosen
@@ -94,13 +108,23 @@ export class AttendanceDeviceController {
     @Param('projectId', projectPipe) projectId: string,
     @Query(new ZodValidationPipe(listDevicesQuerySchema)) query: ListDevicesQuery,
   ): Promise<DeviceListResponse> {
+    const caller = callerOf(request);
+    const scope = listScope(caller.tenantId, { projectId, status: query.status });
+    const { cursor } = query;
     const page = await this.service.list(
-      callerOf(request),
+      caller,
       projectId,
-      { limit: query.limit, status: query.status, cursor: query.cursor },
+      {
+        limit: query.limit,
+        status: query.status,
+        after: cursor === undefined ? undefined : this.cursors.decode(CURSOR, scope, cursor),
+      },
       deviceViewPolicy(principalOf(request), projectId),
     );
-    return { items: page.items.map(toDeviceResponse), nextCursor: page.nextCursor };
+    return {
+      items: page.items.map(toDeviceResponse),
+      nextCursor: page.next === null ? null : this.cursors.encode(CURSOR, scope, page.next),
+    };
   }
 
   @Route(getDeviceRoute)
@@ -161,6 +185,52 @@ export class AttendanceDeviceController {
     );
     reply.header('etag', etag(device.rowVersion));
     return toDeviceResponse(device);
+  }
+
+  @Route(resumeDeviceRoute)
+  @HttpCode(200)
+  @RequirePermission('attendance_device:approve', deviceResource)
+  async resume(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', projectPipe) projectId: string,
+    @Param('deviceId', devicePipe) deviceId: string,
+    @Headers('if-match') ifMatch: string | undefined,
+  ): Promise<AttendanceDeviceResponse> {
+    const caller = callerOf(request);
+    const key = parseIdempotencyKey(request.headers[IDEMPOTENCY_KEY_HEADER], 'required');
+    if (key === undefined) throw new Error('A required idempotency key is never undefined.');
+    const rowVersion = parseIfMatch(ifMatch);
+    let resumed: AttendanceDevice | undefined;
+    const { response } = await this.idempotency.execute(
+      {
+        tenantId: caller.tenantId,
+        userId: caller.userId,
+        key,
+        fingerprint: fingerprintRequest({
+          method: 'POST',
+          routeTemplate: resumeDeviceRoute.path,
+          pathParams: { projectId, deviceId },
+          body: request.body,
+        }),
+        projectId,
+        scope: { tenantId: caller.tenantId, projectId, partyOrgId: caller.orgId },
+      },
+      async (tx) => {
+        resumed = await this.service.resumeIn(tx, caller, projectId, deviceId, rowVersion);
+        return {
+          status: 200,
+          headers: { etag: etag(resumed.rowVersion), 'content-type': 'application/json' },
+          body: toDeviceResponse(resumed),
+        };
+      },
+    );
+    if (resumed !== undefined) {
+      this.service.logChanged(projectId, 'device.resumed', resumed);
+    }
+    const device = response.body as AttendanceDeviceResponse;
+    reply.header('etag', etag(device.rowVersion));
+    return device;
   }
 
   @Route(revokeDeviceRoute)

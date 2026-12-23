@@ -25,6 +25,7 @@ import { everyDayCalendar } from '../../src/modules/platform/workflow/domain/tes
 import { AuditWriter } from '../../src/platform/audit/audit-writer.js';
 import { MoneyGuard } from '../../src/platform/money-guard/index.js';
 import { NumberingService } from '../../src/platform/numbering/numbering.service.js';
+import { PartyShortCodes } from '../../src/platform/numbering/party-short-codes.js';
 import { type GrantsFixture, IDS, startGrantsFixture } from '../grants/grants-fixture.js';
 import { makeCopy } from '../support/made-copies.js';
 
@@ -172,6 +173,7 @@ async function start(publishChain: boolean): Promise<void> {
     engine,
     instances: new InstanceRepository(),
     numbering: new NumberingService(silent),
+    shortCodes: new PartyShortCodes(),
     audit: new AuditWriter(),
     clock: { now: () => new Date() },
     logger: silent,

@@ -1,0 +1,213 @@
+import type { AttachmentResponse, SubmittalDetail, SubmittalFileRole } from '@pm/contracts';
+import { useTranslation } from 'react-i18next';
+import {
+  Badge,
+  Button,
+  Card,
+  ErrorState,
+  Heading,
+  Select,
+  Skeleton,
+  type BadgeTone,
+} from '../../components/ui';
+import { useSignedInUser } from '../auth/session-context';
+import { CommandError } from './command-error';
+import { isRefusal } from '../document-control/file-access';
+import { useFileRole, useRevisionFiles } from './file-queries';
+import { FILE_ROLES_OF_KIND } from './file-roles';
+import { UploadForm } from './upload-form';
+
+const STATUS_TONE: Readonly<Record<AttachmentResponse['status'], BadgeTone>> = {
+  pending_upload: 'neutral',
+  quarantined: 'info',
+  clean: 'success',
+  infected: 'danger',
+  scan_failed: 'warning',
+  rejected: 'danger',
+  deleted: 'neutral',
+};
+
+/**
+ * The files of the revision shown: those in the submittal, each with what it is, and any uploaded
+ * to the revision without being part of it, which the reviewers can still reach.
+ */
+export function FilesCard({
+  projectId,
+  submittal,
+  shownId,
+  onShow,
+}: {
+  readonly projectId: string;
+  readonly submittal: SubmittalDetail;
+  /** The file the person asked to see. */
+  readonly shownId: string | undefined;
+  readonly onShow: (attachmentId: string) => void;
+}) {
+  const { t } = useTranslation('document-control');
+  const user = useSignedInUser();
+  const files = useRevisionFiles(user, projectId, submittal.revisionId);
+  const change = useFileRole(user, projectId, submittal);
+  // The server lists `edit` only for a draft of the caller's own company.
+  const canChange = submittal.actions.includes('edit');
+  const byId = new Map((files.data ?? []).map((file) => [file.id, file]));
+  const named = new Set(submittal.files.map((entry) => entry.attachmentId));
+  // An upload that never finished and was never named is nothing to show.
+  const others = (files.data ?? []).filter(
+    (file) => !named.has(file.id) && file.status !== 'pending_upload',
+  );
+
+  return (
+    <Card className="flex flex-col gap-3">
+      <Heading level={2} className="text-lg">
+        {t('submittals.field.files')}
+      </Heading>
+      {files.error && !files.data ? (
+        isRefusal(files.error) ? (
+          <p className="text-text-muted">{t('submittals.files.notOpen')}</p>
+        ) : (
+          <ErrorState
+            title={t('submittals.files.loadFailed')}
+            error={files.error}
+            onRetry={() => void files.refetch()}
+            headingLevel={3}
+          />
+        )
+      ) : !files.data ? (
+        <Skeleton />
+      ) : (
+        <>
+          {submittal.files.length === 0 ? (
+            <p className="text-text-muted">{t('submittals.files.none')}</p>
+          ) : (
+            <ul className="flex flex-col divide-y divide-divider">
+              {submittal.files.map(({ attachmentId, role }) => (
+                <FileRow
+                  key={attachmentId}
+                  role={role}
+                  file={byId.get(attachmentId)}
+                  isShown={shownId === attachmentId}
+                  onShow={() => {
+                    onShow(attachmentId);
+                  }}
+                >
+                  {canChange && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={change.isPending}
+                      onClick={() => {
+                        change.mutate({ attachmentId });
+                      }}
+                    >
+                      {t('submittals.files.remove')}
+                    </Button>
+                  )}
+                </FileRow>
+              ))}
+            </ul>
+          )}
+          {others.length > 0 && (
+            <div className="flex flex-col gap-1">
+              <Heading level={3} className="text-base font-medium">
+                {t('submittals.files.others')}
+              </Heading>
+              <p className="text-sm text-text-muted">{t('submittals.files.othersHint')}</p>
+              <ul className="flex flex-col divide-y divide-divider">
+                {others.map((file) => (
+                  <FileRow
+                    key={file.id}
+                    file={file}
+                    isShown={shownId === file.id}
+                    onShow={() => {
+                      onShow(file.id);
+                    }}
+                  >
+                    {canChange && (file.status === 'clean' || file.status === 'quarantined') && (
+                      <AddAs
+                        submittal={submittal}
+                        isBusy={change.isPending}
+                        onAdd={(role) => {
+                          change.mutate({ attachmentId: file.id, role });
+                        }}
+                      />
+                    )}
+                  </FileRow>
+                ))}
+              </ul>
+            </div>
+          )}
+        </>
+      )}
+      {change.error && <CommandError error={change.error} />}
+      {canChange && <UploadForm projectId={projectId} submittal={submittal} />}
+    </Card>
+  );
+}
+
+function FileRow({
+  role,
+  file,
+  isShown,
+  onShow,
+  children,
+}: {
+  readonly role?: SubmittalFileRole;
+  /** Absent when the file the submittal names is no longer listed. */
+  readonly file: AttachmentResponse | undefined;
+  readonly isShown: boolean;
+  readonly onShow: () => void;
+  readonly children?: React.ReactNode;
+}) {
+  const { t } = useTranslation('document-control');
+  return (
+    <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0">
+      <div className="flex min-w-0 flex-col items-start gap-1">
+        {role && <span className="font-medium">{t(`submittals.files.roles.${role}`)}</span>}
+        <span className="text-sm break-all">
+          {file ? <bdi>{file.filename}</bdi> : t('submittals.files.unavailable')}
+        </span>
+        {file && (
+          <Badge tone={STATUS_TONE[file.status]}>
+            {t(`submittals.files.status.${file.status}`)}
+          </Badge>
+        )}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {file?.status === 'clean' && (
+          <Button variant="secondary" size="sm" aria-pressed={isShown} onClick={onShow}>
+            {t('submittals.files.open')}
+          </Button>
+        )}
+        {children}
+      </div>
+    </li>
+  );
+}
+
+/** For an uploaded file that is not part of the submittal: say what it is, and it becomes part. */
+function AddAs({
+  submittal,
+  isBusy,
+  onAdd,
+}: {
+  readonly submittal: SubmittalDetail;
+  readonly isBusy: boolean;
+  readonly onAdd: (role: SubmittalFileRole) => void;
+}) {
+  const { t } = useTranslation('document-control');
+  const roles = FILE_ROLES_OF_KIND[submittal.kind];
+  return (
+    <Select
+      label={t('submittals.files.addAs')}
+      isLabelHidden
+      placeholder={t('submittals.files.addAs')}
+      options={roles.map((value) => ({ value, label: t(`submittals.files.roles.${value}`) }))}
+      value=""
+      disabled={isBusy}
+      onChange={(event) => {
+        const role = roles.find((value) => value === event.target.value);
+        if (role) onAdd(role);
+      }}
+    />
+  );
+}

@@ -384,7 +384,7 @@ interface BlockingItem {
 
 Weights 3000, 4000, 3000 in every example unless stated. Unless stated, the authority list is verified and non-empty and the package has required items, so no synthetic unit applies.
 
-**Example 1, a normal day.** Authority gate: 12 counted requirements, 9 met or waived. Package: 40 required items, 30 accepted or waived. Quality: 50 hold points on active ITPs with 46 released, and 10 critical snags with 8 accepted. So `quality_total = 60` and `quality_met = 54`.
+**Example 1, a project close to handover.** Authority gate: 12 counted requirements, 9 met or waived. Package: 40 required items, 30 accepted or waived. Quality: 50 hold points on active ITPs with 46 released, and 10 critical snags with 8 accepted. So `quality_total = 60` and `quality_met = 54`.
 
 ```text
 p_authority = 9/12  = 0.75      p_package = 30/40 = 0.75      p_quality = 54/60 = 0.90
@@ -903,7 +903,7 @@ Each slice is one PR of under 400 changed lines of non-generated code where poss
 
 ### Demo seed for the G+10 reference project (L-041)
 
-The seed file is **specified here and not added** (PR #96 follows the same rule, because the seed checker must accept it first). It holds: a settings row with sectional handover off, about 40 package items across all categories with three providers (the main contractor, the MEP contractor and two subcontractors), 30 accepted, 6 in review, 2 returned, 1 waived and 1 reopened; a draft TOC; and the numbers of Example 1 so the owner's meter shows 79.50% with 19 blockers and a countdown. Synthetic names only, no price, and `fm_operator` as a record-only recipient.
+The seed file is **specified here and not added** (PR #96 follows the same rule, because the seed checker must accept it first). It holds: a settings row with sectional handover off, about 40 package items across all categories with three providers (the main contractor, the MEP contractor and two subcontractors), statuses that are true of a tower about half built; a draft TOC; and a countdown. Only what can exist now is accepted (draft manuals, training plans, register templates, sample warranties), and as-built sets and commissioning certificates of work not done are drafts. The seed therefore reads 70.50% with 28 blockers. Example 1 is the arithmetic of a project close to handover and is not the seed. Synthetic names only, no price, and `fm_operator` as a record-only recipient.
 
 ## 13. Requests in other documents
 

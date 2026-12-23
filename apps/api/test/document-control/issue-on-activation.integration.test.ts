@@ -247,6 +247,26 @@ describe('a company that becomes active', () => {
     expect(logger.lines.join('\n')).toContain(IDS.consultant);
   });
 
+  it('gets the drawings of an originator that was suspended, once that one is active again', async () => {
+    const ofConsultant = await publishedWithoutTheClient(IDS.consultant, IDS.contractor);
+    await setStatus(IDS.consultant, 'suspended');
+    try {
+      await activated(IDS.client);
+      expect(await clientSees(ofConsultant.drawingId)).toEqual([]);
+    } finally {
+      await setStatus(IDS.consultant, 'active');
+    }
+
+    const resumed = await activation(IDS.consultant);
+    await expect(deliver(resumed)).resolves.toBe('applied');
+    // And once more, as a second activation would.
+    await activated(IDS.consultant);
+
+    expect(await clientSees(ofConsultant.drawingId)).toEqual([ofConsultant.revisionId]);
+    // The publish gave it to the contractor; the client is the only one added, once.
+    expect(await issuedEntries(ofConsultant.revisionId)).toHaveLength(1);
+  });
+
   it('is left out when its file is no longer clean', async () => {
     const drawing = await publishedWithoutTheClient(IDS.contractor, IDS.consultant);
     await setFileStatus(fixture.postgres.adminPool, drawing.fileId, 'deleted');

@@ -866,7 +866,6 @@ def smoke(stack: Stack, images: argparse.Namespace) -> list[str]:
             "DEMO_PASSWORD_DEVELOPER": password["demo_user"],
             "DEMO_PASSWORD_CONSULTANT": password["demo_user"],
             "DEMO_PASSWORD_CONTRACTOR": password["demo_user"],
-            "DEMO_PASSWORD_SUBCONTRACTOR": password["demo_user"],
         },
     )
 

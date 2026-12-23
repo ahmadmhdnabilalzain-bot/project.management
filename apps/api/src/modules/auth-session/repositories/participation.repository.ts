@@ -71,7 +71,10 @@ export interface StoredCompanyGrant {
   readonly tenantOwned: boolean;
   /** The company's own party types that can sign in. */
   readonly partyTypes: readonly string[];
+  /** Empty for a guest company that has no appointment in force (RULINGS 29). */
   readonly roleKeys: readonly string[];
+  /** A guest company whose every appointment in force is suspended: it reads and changes nothing. */
+  readonly suspended: boolean;
 }
 
 /** Reads the caller's seat under row-level security. Run inside `withTenant`. */
@@ -215,11 +218,36 @@ export class ParticipationRepository {
     const [first] = rows;
     if (first === undefined) return null;
     const recordOnly: readonly string[] = RECORD_ONLY_TYPES;
+    // The host company needs no appointment to run its own installation.
+    const appointments = first.tenantOwned
+      ? []
+      : await this.appointmentStatuses(tx, organisationId);
+    const counts = first.tenantOwned || appointments.length > 0;
     return {
       tenantOwned: first.tenantOwned,
       partyTypes: first.partyTypes.filter((type) => !recordOnly.includes(type)),
-      roleKeys: rows.flatMap((row) => (row.roleKey === null ? [] : [row.roleKey])),
+      roleKeys: counts ? rows.flatMap((row) => (row.roleKey === null ? [] : [row.roleKey])) : [],
+      suspended: appointments.length > 0 && appointments.every((status) => status === 'suspended'),
     };
+  }
+
+  /** The company's appointments in force on any project: active or suspended, with a login. */
+  private async appointmentStatuses(
+    tx: TenantTransaction,
+    organisationId: string,
+  ): Promise<string[]> {
+    const rows = await tx
+      .select({ status: participants.status })
+      .from(participants)
+      .where(
+        and(
+          eq(participants.organisationId, organisationId),
+          inArray(participants.status, ['active', 'suspended']),
+          eq(participants.accessMode, 'user'),
+          isNull(participants.deletedAt),
+        ),
+      );
+    return rows.map((row) => row.status);
   }
 
   /** The user's own name, language and active company memberships, or `null` once removed. */

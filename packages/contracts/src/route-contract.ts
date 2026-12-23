@@ -2,6 +2,9 @@ import type { ZodType } from 'zod';
 
 export type HttpMethod = 'get' | 'post' | 'put' | 'patch' | 'delete';
 
+/** The longest list cursor a query accepts. A signed cursor (conventions 2.2) is some 400 characters. */
+export const LIST_CURSOR_MAX = 2048;
+
 export interface ResponseContract {
   readonly description: string;
   readonly schema: ZodType;

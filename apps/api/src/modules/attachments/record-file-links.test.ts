@@ -39,9 +39,10 @@ async function signed(disposition: 'inline' | 'attachment', configuredTtl = 300)
 }
 
 describe('the link to the file of a record', () => {
-  it('saves a file under a neutral type', async () => {
+  it('saves a file under a neutral type, by a link that lives a minute at most', async () => {
+    expect((await signed('attachment', 30))?.expiresInSeconds).toBe(30);
     expect(await signed('attachment')).toMatchObject({
-      expiresInSeconds: 300,
+      expiresInSeconds: 60,
       responseContentType: 'application/octet-stream',
       contentDisposition: expect.stringMatching(/^attachment; filename="sheet A.pdf"/) as string,
     });

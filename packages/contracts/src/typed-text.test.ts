@@ -39,6 +39,22 @@ describe('a typed title', () => {
     expect(title.parse(typed)).toBe(typed);
   });
 
+  // Unicode counts these as format characters, but each one is drawn.
+  it.each([
+    ['the number sign', '\u0600'],
+    ['the year sign', '\u0601'],
+    ['the footnote marker', '\u0602'],
+    ['the page sign', '\u0603'],
+    ['the samvat sign', '\u0604'],
+    ['the number mark above', '\u0605'],
+    ['the end of ayah', '\u06dd'],
+    ['the pound mark above', '\u0890'],
+    ['the piastre mark above', '\u0891'],
+    ['the disputed end of ayah', '\u08e2'],
+  ])('keeps %s', (_name, sign) => {
+    expect(title.parse(`رقم ${sign}١٢`)).toBe(`رقم ${sign}١٢`);
+  });
+
   it('refuses a title of marks only, which shows nothing', () => {
     expect(title.safeParse('\u200f\u200c').success).toBe(false);
   });

@@ -54,7 +54,12 @@ describe('reasonCodeOf', () => {
 describe('isFinalFailure', () => {
   it('is final at once for a non-retryable reason', () => {
     expect(isFinalFailure('HANDLER_NON_RETRYABLE', 1, 8)).toBe(true);
-    expect(isFinalFailure('UNKNOWN_EVENT_VERSION', 1, 8)).toBe(true);
+    expect(isFinalFailure('EVENT_CONTRACT_INVALID', 1, 8)).toBe(true);
+  });
+
+  it('retries an unknown event version: a newer worker may know it (rolling upgrade)', () => {
+    expect(isFinalFailure('UNKNOWN_EVENT_VERSION', 1, 8)).toBe(false);
+    expect(isFinalFailure('UNKNOWN_EVENT_VERSION', 8, 8)).toBe(true);
   });
 
   it('is final on the last attempt of the consumer, never later than the ceiling', () => {

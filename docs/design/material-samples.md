@@ -581,7 +581,7 @@ Named mutation checks for the independent reviewer: remove the publication port 
 The demo project is the synthetic "Larkspur Heights Tower" of `docs/design/demo-seed/` (on PR #82, until it merges). This design adds one file, `15-provisional-material-samples.yaml` (slots 06, 12 and 13 belong to the organisation, responsibility and emergency files), and asks for the schema and the checker to learn two new top-level keys (`material_samples`, `material_checks`) in slice MS-7. Everything is fictional, dates are whole-day offsets from the clone day, and no price appears (L-039). The deviation belongs to PR #83's seed (`deviations`), and the check refers to it by id. The `ref` is the submittal's own reference, with the type code of document control.
 
 ```yaml
-# Material samples (kind material_sample): three approved and published, one in review.
+# Material samples (kind material_sample): three approved and published, two in review.
 material_samples:
   - id: 'smp-001'
     ref: 'SUB-LH-SMP-0001'
@@ -600,7 +600,7 @@ material_samples:
     approved_day: -48
     review_code: 'A'
     seal_tag_ref: 'AF-RE-0412'
-    areas: ['L12 to L20 apartments, wet areas']
+    areas: ['L1 to L10 apartments, wet areas']
     custody:
       place_kind: 'sample_room'
       place_text: 'Sample room SR-1, shelf B2'
@@ -623,7 +623,7 @@ material_samples:
     review_code: 'B'
     conditions_text: 'Concealed cistern access panel to be 300 mm square, as agreed on site.'
     seal_tag_ref: 'AF-RE-0431'
-    areas: ['L12 to L20 apartments, bathrooms']
+    areas: ['L1 to L10 apartments, bathrooms']
     custody:
       place_kind: 'sample_board'
       place_text: 'Sanitary board, site office, panel 3'
@@ -645,7 +645,7 @@ material_samples:
     approved_day: -22
     review_code: 'A'
     seal_tag_ref: 'AF-RE-0447'
-    areas: ['L12 to L14 corridors']
+    areas: ['L1 to L3 corridors']
     custody:
       place_kind: 'sample_board'
       place_text: 'Lighting board, site office, panel 1'
@@ -665,13 +665,27 @@ material_samples:
     status: 'in_review'
     submitted_day: -3
     note: 'Not published. Invisible to the client personas and absent from the register until approved.'
+  - id: 'smp-005'
+    ref: null
+    title: 'Porcelain wall tile 300x600, white satin'
+    category: 'tiles'
+    system: 'architectural_finishes'
+    manufacturer: 'Dunmore Ceramics'
+    model_ref: 'DC-W36-WS'
+    spec_section: '09 30 13'
+    boq_item_ref: 'B-9.3.2'
+    responsible_company: 'gc-ironbark'
+    submitted_by: 'u-dina'
+    status: 'in_review'
+    submitted_day: -4
+    note: 'The tile the lead consultant approves in demo story DS-4.'
 # One mismatch found by the client on a walk. The deviation is PR 83's record.
 material_checks:
   - id: 'mck-001'
     number: 'MCK-LH-0001'
     sample: 'smp-003'
     approved_version: 1
-    location: 'L12 corridor, east end'
+    location: 'L2 corridor, east end'
     checked_by: 'u-nadia'
     checked_day: -1
     result: 'differs'
@@ -683,7 +697,7 @@ material_checks:
       severity: 'major'
 ```
 
-The seed gives the register three systems (finishes, plumbing, lighting). The plumbing set was approved with comments (code B) with a published condition, so it shows the conditions text and, on the chain side, the comment actions of document control. The fourth sample is still in review and is not in the register, so the client personas cannot see it. The mismatch is one the client persona `u-nadia` found on a walk, and its deviation waits for the consultant `u-ibrahim` to assess on PR #83's screen. Demo photos are generated placeholder images, never real product photos, with no brand logos and no price anywhere.
+The seed gives the register three systems (finishes, plumbing, lighting). The plumbing set was approved with comments (code B) with a published condition, so it shows the conditions text and, on the chain side, the comment actions of document control. Two samples are still in review and are not in the register, so the client personas cannot see them. The wall tile is the one the lead consultant approves in demo story DS-4. The mismatch is one the client persona `u-nadia` found on a walk, and its deviation waits for the consultant `u-ibrahim` to assess on PR #83's screen. Demo photos are generated placeholder images, never real product photos, with no brand logos and no price anywhere.
 
 ## 11. Slice plan
 

@@ -8,15 +8,19 @@ import { RecordGrantService } from '../../platform/grants/record-grant.service.j
 import { IdempotencyModule } from '../../platform/idempotency/idempotency.module.js';
 import { IdempotencyService } from '../../platform/idempotency/index.js';
 import { NumberingService } from '../../platform/numbering/numbering.service.js';
+import { PartyShortCodes } from '../../platform/numbering/party-short-codes.js';
 import { AttachableRecordRegistry } from '../attachments/attachable-record-registry.js';
 import { AttachmentsModule } from '../attachments/attachments.module.js';
 import { RecordFileLinks } from '../attachments/record-file-links.js';
+import { RetiredObjects } from '../attachments/retired-objects.js';
 import {
   InstanceRepository,
   WorkflowEngineService,
   WorkflowModule,
   WorkflowRegistry,
 } from '../platform/workflow/index.js';
+import { SignableRecords } from '../signatures/services/signable-records.js';
+import { SigningModule } from '../signatures/signing.module.js';
 import { drawingRevisionAttachments } from './register/drawing.attachments.js';
 import { DrawingController } from './register/drawing.controller.js';
 import { setDrawingResourceDatabase } from './register/drawing.resource.js';
@@ -24,7 +28,9 @@ import { ParticipationRepository } from '../auth-session/index.js';
 import { DRAWING_APPROVAL, type DrawingApproval } from './register/drawing-approval.js';
 import { approvedSubmittalBehind } from './submittals/drawing-approval.js';
 import { DrawingService } from './register/drawing.service.js';
+import { CursorSigner } from '../../platform/http/cursor/signed-cursor.js';
 import { submittalRevisionFiles } from './submittals/submittal-attachments.js';
+import { signableSubmittal } from './submittals/submittal-signable.js';
 import { SubmittalDraftService } from './submittals/submittal-draft.service.js';
 import { SubmittalFileRepository } from './submittals/submittal-file.repository.js';
 import { SubmittalFileService } from './submittals/submittal-file.service.js';
@@ -39,6 +45,8 @@ import { SubmittalController } from './submittals/submittal.controller.js';
 import { SubmittalRepository } from './submittals/submittal.repository.js';
 import { submittalRegistration } from './submittals/submittal.registration.js';
 import { SubmittalWorkflow } from './submittals/submittal.workflow.js';
+import { WorkPackageChoices } from './submittals/work-package-choices.js';
+import { WorkPackageController } from './submittals/work-package.controller.js';
 
 const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
 
@@ -48,8 +56,8 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
  * So far: the drawing register, and submittals with their review, recall and later revisions.
  */
 @Module({
-  imports: [AttachmentsModule, IdempotencyModule, WorkflowModule],
-  controllers: [DrawingController, SubmittalController],
+  imports: [AttachmentsModule, IdempotencyModule, SigningModule, WorkflowModule],
+  controllers: [DrawingController, SubmittalController, WorkPackageController],
   providers: [
     { provide: DRAWING_APPROVAL, useValue: approvedSubmittalBehind },
     {
@@ -72,7 +80,12 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
         ),
     },
     { provide: CLOCK, useValue: systemClock },
-    Outbox,
+    {
+      provide: WorkPackageChoices,
+      inject: [Database, CursorSigner],
+      useFactory: (database: Database, cursors: CursorSigner) =>
+        new WorkPackageChoices(database, cursors),
+    },
     { provide: SubmittalRepository, useFactory: () => new SubmittalRepository() },
     {
       provide: SubmittalDraftService,
@@ -108,9 +121,9 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
     },
     {
       provide: SubmittalFileService,
-      inject: [SubmittalDraftService],
-      useFactory: (drafts: SubmittalDraftService) =>
-        new SubmittalFileService(drafts, new SubmittalFileRepository()),
+      inject: [SubmittalDraftService, RetiredObjects],
+      useFactory: (drafts: SubmittalDraftService, objects: RetiredObjects) =>
+        new SubmittalFileService(drafts, new SubmittalFileRepository(), objects),
     },
     {
       provide: SubmittalReviewersRepository,
@@ -164,6 +177,42 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
           workflow,
           engine,
           numbering,
+          shortCodes: new PartyShortCodes(),
+          audit,
+          clock,
+          logger,
+        }),
+    },
+    { provide: InstanceRepository, useFactory: () => new InstanceRepository() },
+    Outbox,
+    {
+      provide: SubmittalLifecycleService,
+      inject: [
+        SubmittalRepository,
+        SubmittalWorkflow,
+        WorkflowEngineService,
+        InstanceRepository,
+        RecordGrantService,
+        AuditWriter,
+        CLOCK,
+        PinoLogger,
+      ],
+      useFactory: (
+        repository: SubmittalRepository,
+        workflow: SubmittalWorkflow,
+        engine: WorkflowEngineService,
+        instances: InstanceRepository,
+        grants: RecordGrantService,
+        audit: AuditWriter,
+        clock: Clock,
+        logger: PinoLogger,
+      ) =>
+        new SubmittalLifecycleService({
+          repository,
+          workflow,
+          engine,
+          instances,
+          grants,
           audit,
           clock,
           logger,
@@ -238,6 +287,7 @@ export class DocumentControlModule implements OnModuleInit, OnModuleDestroy {
     @Inject(AttachableRecordRegistry) private readonly attachable: AttachableRecordRegistry,
     @Inject(WorkflowRegistry) private readonly workflows: WorkflowRegistry,
     @Inject(SubmittalWorkflow) private readonly submittalWorkflow: SubmittalWorkflow,
+    @Inject(SignableRecords) private readonly signable: SignableRecords,
   ) {}
 
   onModuleInit(): void {
@@ -245,6 +295,7 @@ export class DocumentControlModule implements OnModuleInit, OnModuleDestroy {
     this.attachable.register(drawingRevisionAttachments(this.database));
     this.attachable.register(submittalRevisionFiles(this.database));
     this.workflows.register(submittalRegistration(this.submittalWorkflow));
+    this.signable.register(signableSubmittal);
   }
 
   onModuleDestroy(): void {

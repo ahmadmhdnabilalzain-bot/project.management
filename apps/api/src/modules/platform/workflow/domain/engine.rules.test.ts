@@ -289,7 +289,8 @@ describe('parallel groups', () => {
 
   it('distinct actors: one user cannot decide two steps of the same stage', async () => {
     const chain = group('all');
-    const shared = { consultant: ['x'], hse: ['x'], client: ['k'], final: ['f'] };
+    // `hse` needs a second person, or x's first decision would strand it and be refused.
+    const shared = { consultant: ['x'], hse: ['x', 'y'], client: ['k'], final: ['f'] };
     let { state } = await start(chain, { candidates: shared });
     ({ state } = await decide(state, chain, 'consultant', { actorId: 'x' }));
     await expect(decide(state, chain, 'hse', { actorId: 'x' })).rejects.toMatchObject({

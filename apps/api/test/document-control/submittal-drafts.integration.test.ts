@@ -2,6 +2,7 @@ import type { CreateSubmittalRequest, ListSubmittalsQuery } from '@pm/contracts'
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { InstantPosition } from '../../src/platform/http/cursor/instant-position.js';
 import { SubmittalDraftService } from '../../src/modules/document-control/submittals/submittal-draft.service.js';
 import { SubmittalCommands } from '../../src/modules/document-control/submittals/submittal.commands.js';
 import type { SubmittalAccess } from '../../src/modules/document-control/submittals/submittal.model.js';
@@ -90,8 +91,8 @@ const create = (
     body: { kind: 'mas', titleEn, ...extra },
   });
 
-const list = (caller: SubmittalCaller, limit = 50, cursor?: string, access = everything) =>
-  drafts.list(caller, IDS.projectA1, access, { limit, ...(cursor ? { cursor } : {}) });
+const list = (caller: SubmittalCaller, limit = 50, after?: InstantPosition, access = everything) =>
+  drafts.list(caller, IDS.projectA1, access, { limit }, after);
 
 describe('submittal drafts', () => {
   it('creates a draft once for one key, without a number, held by the creator alone', async () => {
@@ -156,15 +157,33 @@ describe('submittal drafts', () => {
     };
 
     const seen: string[] = [];
-    let cursor: string | undefined;
+    let cursor: InstantPosition | undefined;
     do {
       const page = await list(contractor, 1, cursor, some);
       seen.push(...page.items.map((item) => item.id));
-      cursor = page.nextCursor ?? undefined;
+      cursor = page.next ?? undefined;
     } while (cursor !== undefined);
 
     expect(all.length).toBeGreaterThanOrEqual(3);
     expect(seen).toEqual(all.filter((id) => id !== hidden));
+  });
+
+  it('skips no submittal when several share one millisecond of the database clock', async () => {
+    for (const title of ['Instant one', 'Instant two', 'Instant three']) await create(title);
+    await fixture.postgres.adminPool.query(
+      `update submittals set created_at = '2026-01-05 10:00:00.123456+00'`,
+    );
+    const all = (await list(contractor, 200)).items.map((item) => item.id);
+
+    const seen: string[] = [];
+    let cursor: InstantPosition | undefined;
+    do {
+      const page = await list(contractor, 1, cursor);
+      seen.push(...page.items.map((item) => item.id));
+      cursor = page.next ?? undefined;
+    } while (cursor !== undefined && seen.length <= all.length);
+
+    expect(seen).toEqual(all);
   });
 
   /** Grants the consultant the submittal and, unless told otherwise, its first revision. */
@@ -270,9 +289,9 @@ describe('submittal drafts', () => {
     // The hidden record is newer, so it is read first; neither a page nor a cursor may show it.
     await expect(search('Probe')).resolves.toMatchObject({
       items: [{ id: shown.body.id }],
-      nextCursor: null,
+      next: null,
     });
-    await expect(search('Probe hidden')).resolves.toEqual({ items: [], nextCursor: null });
+    await expect(search('Probe hidden')).resolves.toEqual({ items: [], next: null });
   });
 
   it('answers "waiting on us" with nothing while no chain has started', async () => {
@@ -283,7 +302,7 @@ describe('submittal drafts', () => {
         limit: 50,
         'filter[waitingOn]': 'me',
       }),
-    ).resolves.toEqual({ items: [], nextCursor: null });
+    ).resolves.toEqual({ items: [], next: null });
   });
 
   it('pages past records with no readable revision, in the middle and at the end', async () => {
@@ -295,12 +314,12 @@ describe('submittal drafts', () => {
     }
 
     const seen: string[] = [];
-    let cursor: string | undefined;
+    let cursor: InstantPosition | undefined;
     do {
       const page = await list(consultant, 1, cursor);
       expect(page.items).toHaveLength(1);
       seen.push(...page.items.map((item) => item.id));
-      cursor = page.nextCursor ?? undefined;
+      cursor = page.next ?? undefined;
     } while (cursor !== undefined);
 
     expect(seen).toEqual(expect.arrayContaining([ids[0], ids[2]]));
@@ -357,7 +376,7 @@ describe('submittal drafts', () => {
 
     await expect(
       drafts.list(contractor, IDS.projectA1, only, { limit: 1, q: 'Deep' }),
-    ).resolves.toMatchObject({ items: [{ id: oldest.body.id }], nextCursor: null });
+    ).resolves.toMatchObject({ items: [{ id: oldest.body.id }], next: null });
     expect(oneRowBatches.mock.calls.length).toBeGreaterThanOrEqual(4);
     oneRowBatches.mockRestore();
   });

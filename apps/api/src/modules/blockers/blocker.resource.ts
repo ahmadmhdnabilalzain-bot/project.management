@@ -39,6 +39,7 @@ const projectResource =
 export const readResource = projectResource('blocker:view');
 export const editResource = projectResource('blocker:edit');
 export const closeResource = projectResource('blocker:close');
+export const assignResource = projectResource('blocker:assign');
 
 /** A raise is decided at the location it names. */
 export const raiseResource: ResourceResolver = async (request) => {

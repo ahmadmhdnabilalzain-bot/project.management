@@ -16,6 +16,8 @@ export interface StoredTemplate {
   readonly templateKey: string;
   readonly version: number;
   readonly definition: WorkflowDefinition;
+  /** Null for a definition the product published itself. */
+  readonly publishedBy: string | null;
 }
 
 type Row = Record<string, unknown>;
@@ -67,7 +69,12 @@ export class TemplateRepository {
       definition_hash: definitionHash(definition),
       published_by: input.publishedBy,
     });
-    return { templateKey: input.templateKey, version, definition };
+    return {
+      templateKey: input.templateKey,
+      version,
+      definition,
+      publishedBy: input.publishedBy,
+    };
   }
 
   /** The given version, or the latest when `version` is omitted. */
@@ -78,9 +85,9 @@ export class TemplateRepository {
   ): Promise<StoredTemplate> {
     const result = await tx.execute<Row>(
       version === undefined
-        ? sql`select version, definition, definition_hash from workflow_template_version
+        ? sql`select version, definition, definition_hash, published_by from workflow_template_version
                where template_key = ${templateKey} order by version desc limit 1`
-        : sql`select version, definition, definition_hash from workflow_template_version
+        : sql`select version, definition, definition_hash, published_by from workflow_template_version
                where template_key = ${templateKey} and version = ${version}`,
     );
     const row = result.rows[0];
@@ -95,6 +102,7 @@ export class TemplateRepository {
         `Workflow template ${templateKey} v${String(row['version'])} does not match its stored hash.`,
       );
     }
-    return { templateKey, version: Number(row['version']), definition };
+    const publishedBy = row['published_by'] as string | null;
+    return { templateKey, version: Number(row['version']), definition, publishedBy };
   }
 }
