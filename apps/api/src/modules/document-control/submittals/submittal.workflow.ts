@@ -31,6 +31,7 @@ import type { SubmittalState } from './domain/submittal-state.js';
 import { stateAfterEngine } from './domain/submittal-state.js';
 import { isSubmittalOutcome } from './domain/review-view.js';
 import type { SubmittalReviewRepository } from './submittal-review.repository.js';
+import type { ReviewSheetRequests } from './submittal-review-sheet.js';
 import { noReviewer, notFound, ownWork } from './submittal.errors.js';
 import type { SubmittalReviewersRepository } from './submittal-reviewers.repository.js';
 import { SUBMITTAL_RECORD_TYPE, SUBMITTAL_REVISION_RECORD_TYPE } from './submittal.schema.js';
@@ -48,6 +49,7 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
       SubmittalReviewRepository,
       'stepOpened' | 'stepDecided' | 'companyOfStep'
     >,
+    private readonly sheets: ReviewSheetRequests,
     private readonly markup: Pick<MarkupSealing, 'seal' | 'assertSeen'> = new MarkupSealing(),
   ) {}
 
@@ -182,6 +184,8 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
     if (revision === undefined) throw notFound();
     if (revision.contributorIds.includes(context.cause.userId)) throw ownWork();
     if (isSubmittalOutcome(outcome)) await this.markup.seal(tx, context.step.id, outcome);
+    // In the decision's transaction: the sheet is asked for if and only if the decision stands.
+    await this.sheets.request(tx, context);
   }
 
   async onReturned(tx: TenantTransaction, event: ReturnedEvent): Promise<void> {

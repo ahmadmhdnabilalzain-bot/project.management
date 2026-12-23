@@ -46,6 +46,7 @@ import {
   setSubmittalFileRoute,
   removeSubmittalFileRoute,
   submitSubmittalRoute,
+  askForSubmittalDocumentsAgainRoute,
   recallSubmittalRoute,
   withdrawSubmittalRoute,
   startSubmittalRevisionRoute,
@@ -61,6 +62,12 @@ import {
   listDrawingsRoute,
   getProgressOverviewRoute,
   listProgressNodesRoute,
+  countWorkItemsRoute,
+  listNotificationsRoute,
+  listWorkItemsRoute,
+  markAllReadRoute,
+  markReadRoute,
+  unreadCountRoute,
 } from '@pm/contracts';
 import {
   approveDeviceRoute,
@@ -114,12 +121,6 @@ import {
   withdrawRevisionRoute,
   withdrawToWipRoute,
 } from './modules/document-control/register/drawing.contract.js';
-import {
-  listNotificationsRoute,
-  markAllReadRoute,
-  markReadRoute,
-  unreadCountRoute,
-} from './modules/platform/notifications/http/notification.contract.js';
 import {
   createDocumentTypeRoute,
   createRequirementRoute,
@@ -264,6 +265,8 @@ export const API_ROUTES: readonly RouteContract[] = [
   reassignBlockerRoute,
   listNotificationsRoute,
   unreadCountRoute,
+  listWorkItemsRoute,
+  countWorkItemsRoute,
   markReadRoute,
   markAllReadRoute,
   listDocumentTypesRoute,
@@ -316,6 +319,7 @@ export const API_ROUTES: readonly RouteContract[] = [
   setSubmittalFileRoute,
   removeSubmittalFileRoute,
   submitSubmittalRoute,
+  askForSubmittalDocumentsAgainRoute,
   recallSubmittalRoute,
   withdrawSubmittalRoute,
   startSubmittalRevisionRoute,

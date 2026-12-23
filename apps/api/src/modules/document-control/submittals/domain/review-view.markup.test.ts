@@ -5,6 +5,7 @@ const step = (stepKey: string, stageIndex: number, organisationId: string) => ({
   stepKey,
   stageIndex,
   organisationId,
+  outcome: null,
 });
 const check = step('contractorCheck', 0, 'contractor');
 const consultant = step('consultantReview', 1, 'consultant');

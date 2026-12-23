@@ -20,7 +20,7 @@ const step: ReviewStepRecord = {
   submitterId: 'engineer',
   submitterIds: ['engineer'],
   outcomePermissions: new Map(),
-  signatureRequired: false,
+  signatureRequired: true,
   signatureMinAcr: 'pm-password',
   comment: null,
 };

@@ -1,8 +1,47 @@
 {
   "welcome": "Welcome, {{name}}",
   "myWork": {
-    "title": "My work",
-    "emptyTitle": "Nothing needs your action",
-    "emptyBody": "Approvals, reviews and tasks assigned to you will appear here."
+    "title": "My work"
+  },
+  "updates": {
+    "title": "Updates",
+    "unread": "Unread",
+    "markRead": "Mark as read",
+    "markAllRead": "Mark all as read",
+    "older": "Show older updates",
+    "due": "Due {{date}}",
+    "loading": "Loading updates…",
+    "emptyTitle": "No updates yet",
+    "emptyBody": "What happens to records that concern you will appear here.",
+    "errorTitle": "The updates could not be loaded",
+    "notMarkedTitle": "The update could not be marked as read",
+    "otherCompany": "You now act for another company. Reload the page and try again.",
+    "forbiddenTitle": "You cannot see updates",
+    "forbiddenBody": "Your account does not include updates. Ask your company administrator."
+  },
+  "work": {
+    "title": "Waiting for you",
+    "totals": "{{open}} waiting, {{overdue}} overdue",
+    "group": {
+      "overdue": "Overdue",
+      "today": "Today",
+      "upcoming": "Coming up",
+      "undated": "No due date"
+    },
+    "verb": {
+      "contractorCheck": "Check and forward: {{title}}",
+      "consultantReview": "Review: {{title}}",
+      "other": "Act on your step: {{title}}"
+    },
+    "overdue": "Overdue · {{date}}",
+    "dueToday": "Due today",
+    "noDueDate": "No due date",
+    "more": "Show more work",
+    "loading": "Loading your work…",
+    "emptyTitle": "Nothing waits for you",
+    "emptyBody": "New work appears here when a record reaches you.",
+    "errorTitle": "Your work could not be loaded",
+    "forbiddenTitle": "You cannot see a work list",
+    "forbiddenBody": "Your account does not include it. Ask your company administrator."
   }
 }

@@ -111,6 +111,8 @@ export function submittals(language: 'en' | 'ar'): readonly SubmittalDetail[] {
     createdAt: '2026-12-01T06:00:00.000Z',
     updatedAt: '2026-12-13T06:00:00.000Z',
     files: [],
+    reviewSheets: [],
+    stampedFiles: [],
     revisions: [
       {
         id: id('0f102'),
@@ -155,6 +157,8 @@ export function submittals(language: 'en' | 'ar'): readonly SubmittalDetail[] {
         copyFailureCode: null,
       },
     ],
+    reviewSheets: [],
+    stampedFiles: [],
     revisions: [
       {
         id: id('0f201'),
@@ -206,6 +210,8 @@ export function submittals(language: 'en' | 'ar'): readonly SubmittalDetail[] {
     files: [
       { attachmentId: id('0a010'), role: 'primary', copyState: 'ready', copyFailureCode: null },
     ],
+    reviewSheets: [],
+    stampedFiles: [],
     revisions: [
       {
         id: id('0f302'),

@@ -5,7 +5,14 @@ import {
   stepOutcomePermissions,
 } from '../../../platform/workflow/domain/definition.js';
 import { DEFAULT_SUBMITTAL_CHAIN, REVIEW_STEPS, type ReviewStepKey } from './review-chain.js';
-import { reviewStepsFor, type ReviewStepRecord, type ReviewViewer } from './review-view.js';
+import {
+  reviewSheetsFor,
+  stampedFilesFor,
+  reviewStepsFor,
+  type ReviewStepRecord,
+  type ReviewViewer,
+} from './review-view.js';
+import type { SubmittalState } from './submittal-state.js';
 
 const CONTRACTOR = '0c000000-0000-4000-8000-000000000001';
 const CONSULTANT = '0c000000-0000-4000-8000-000000000002';
@@ -157,5 +164,121 @@ describe('the default review chain', () => {
     );
 
     expect(seen[0]?.choices).toEqual([]);
+  });
+});
+
+describe('who is told of a review sheet', () => {
+  const decided = {
+    stepKey: 'consultantReview',
+    stageIndex: 1,
+    organisationId: 'consultant',
+    status: 'decided' as const,
+    outcome: 'approved',
+  };
+  const sheet = {
+    template: 'review-sheet',
+    sourceAttachmentId: null,
+    revisionId: 'revision',
+    revisionNo: 1,
+    stepId: 'step',
+    stepKey: 'consultantReview',
+    stageIndex: 1,
+    round: [decided],
+    organisationId: 'consultant',
+    organisationName: 'Consultant',
+    jobStatus: 'succeeded' as const,
+    jobId: 'job',
+    requestedOrgId: 'consultant',
+    requests: 1,
+    requestedAt: new Date('2026-12-23T08:00:00Z'),
+    file: { attachmentId: 'file', filename: 'sheet.pdf' },
+  };
+  const listed = (orgId: string, revisionState: SubmittalState) =>
+    reviewSheetsFor([{ ...sheet, revisionState }], orgId);
+
+  it('keeps sheets and stamped files apart, each with the same readers', () => {
+    const stamped = {
+      ...sheet,
+      template: 'review-stamp',
+      sourceAttachmentId: 'drawing',
+      revisionState: 'approved' as const,
+    };
+    expect(reviewSheetsFor([stamped], 'contractor')).toEqual([]);
+    expect(stampedFilesFor([stamped], 'contractor')).toEqual([
+      expect.objectContaining({ sourceAttachmentId: 'drawing', state: 'ready' }),
+    ]);
+    expect(stampedFilesFor([{ ...stamped, revisionState: 'in_review' }], 'contractor')).toEqual([]);
+  });
+
+  it('is the company that decided, at once', () => {
+    expect(listed('consultant', 'in_review')).toHaveLength(1);
+  });
+
+  it.each([
+    ['open', 1],
+    ['decided', 1],
+    ['cancelled', 0],
+  ] as const)('is a later reviewer while its own step is %s', (status, sheets) => {
+    const own = {
+      stepKey: 'pmcReview',
+      stageIndex: 2,
+      organisationId: 'pmc',
+      status,
+      outcome: null,
+    };
+    const stored = { ...sheet, round: [decided, own], revisionState: 'in_review' as const };
+    expect(reviewSheetsFor([stored], 'pmc')).toHaveLength(sheets);
+    expect(reviewSheetsFor([stored], 'contractor')).toEqual([]);
+  });
+
+  it('is nobody else while the round is open', () => {
+    expect(listed('contractor', 'in_review')).toEqual([]);
+  });
+
+  it.each(['approved', 'approved_with_comments', 'returned', 'rejected'] as const)(
+    'is every holder once the round ended as %s',
+    (state) => {
+      expect(listed('contractor', state)).toEqual([
+        {
+          revisionId: 'revision',
+          revisionNo: 1,
+          stepId: 'step',
+          organisationId: 'consultant',
+          organisationName: 'Consultant',
+          state: 'ready',
+          file: sheet.file,
+        },
+      ]);
+    },
+  );
+
+  it('of a round withdrawn mid-review stays with who decided it', () => {
+    expect(listed('contractor', 'withdrawn')).toEqual([]);
+    const round = [{ ...decided, outcome: 'rejected' }];
+    const sentBack = { ...sheet, round, revisionState: 'withdrawn' as const };
+    expect(reviewSheetsFor([sentBack], 'contractor')).toHaveLength(1);
+  });
+
+  it.each([
+    ['queued', 'preparing'],
+    ['running', 'preparing'],
+    ['failed', 'failed'],
+  ] as const)('says a %s job is %s', (jobStatus, state) => {
+    const [told] = reviewSheetsFor(
+      [{ ...sheet, jobStatus, file: null, revisionState: 'approved' }],
+      'contractor',
+    );
+    expect(told?.state).toBe(state);
+  });
+
+  it('says a document is late once it has been in preparation too long, and only then', () => {
+    const at = (minutes: number) => new Date(sheet.requestedAt.getTime() + minutes * 60_000);
+    const stored = { ...sheet, revisionState: 'approved' as const, file: null };
+    const told = (jobStatus: 'queued' | 'failed', minutes: number) =>
+      reviewSheetsFor([{ ...stored, jobStatus }], 'consultant', at(minutes))[0];
+
+    expect(told('queued', 4)).not.toHaveProperty('isLate');
+    expect(told('queued', 6)).toMatchObject({ state: 'preparing', isLate: true });
+    expect(told('failed', 6)).not.toHaveProperty('isLate');
   });
 });

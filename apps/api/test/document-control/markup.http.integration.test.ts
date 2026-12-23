@@ -113,8 +113,8 @@ beforeAll(async () => {
     new TemplateRepository().publish(tx, {
       tenantId: IDS.tenantA,
       templateKey: '02.submittal_review',
-      // The tenant's own chain without a signature: these sessions are about the marks, and
-      // signing has its own story (`signature-decision-session`).
+      // The tenant's own chain without a signature, which the product leaves alone: signing has its
+      // own story (`signature-decision-session`).
       definition: SUBMITTAL_CHAIN_WITHOUT_SIGNATURE,
       publishedBy: randomUUID(),
     }),

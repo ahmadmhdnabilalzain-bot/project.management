@@ -11,6 +11,8 @@ export interface CopiedUpload {
   readonly attachmentId: string;
   readonly revisionId: string;
   readonly userId: string;
+  /** The hash of the copy's bytes, for a test that goes on to read them. */
+  readonly copySha256?: string;
 }
 
 /** The request for the copy, as the scan's clean verdict writes it. Returns the job's id. */
@@ -32,6 +34,7 @@ export async function askForCopy(tx: TenantTransaction, upload: CopiedUpload): P
 /** In a transaction of the company whose file it is. */
 export async function makeCopyIn(tx: TenantTransaction, upload: CopiedUpload): Promise<void> {
   const jobId = await askForCopy(tx, upload);
+  const sha256 = upload.copySha256 ?? COPY_SHA;
   await tx.execute(sql`select set_config('app.system_writer', 'file_generator', true)`);
   await tx.execute(sql`
     insert into grt_attachments (id, tenant_id, project_id, record_type, record_id, uploaded_by,
@@ -39,10 +42,10 @@ export async function makeCopyIn(tx: TenantTransaction, upload: CopiedUpload): P
       sha256, storage_key)
     values (${jobId}, ${IDS.tenantA}, ${IDS.projectA1}, 'submittal_revision',
       ${upload.revisionId}, ${upload.userId}, ${IDS.contractor}, 'generated', 'clean',
-      'copy.pdf', 'application/pdf', 10, ${COPY_SHA},
+      'copy.pdf', 'application/pdf', 10, ${sha256},
       ${`t/${IDS.tenantA}/${IDS.projectA1}/stored/protected-${jobId}`})`);
   await tx.execute(sql`update grt_document_jobs set status = 'succeeded',
-    result_attachment_id = ${jobId}, result_sha256 = ${COPY_SHA}, hidden_layers = 0,
+    result_attachment_id = ${jobId}, result_sha256 = ${sha256}, hidden_layers = 0,
     omitted_marks = 0, page_count = 2 where id = ${jobId}`);
   await tx.execute(sql`select set_config('app.system_writer', '', true)`);
 }
