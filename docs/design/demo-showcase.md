@@ -38,6 +38,8 @@ that the demo shows a whole project (ledger L-081). Demo builds only
   `demo-seed:<file>.yaml`), or a file of your own beside the page. `day` and
   `*_day` gain `date` and `*_date` counted from today in the UAE, and `{date:N}`
   in a text is written out.
+- `docs/design/demo-tower-facts.md` wins where areas disagree. For its working
+  days, pass your records through `onWorkingDays` before `resolveSeed`.
 - Which side is looking comes from the person's party type on the project
   (`useViewer`). It is presentation, not a security boundary: all of the data is
   invented and reaches the browser.

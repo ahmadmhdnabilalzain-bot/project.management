@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayFrom, resolveSeed, uaeToday } from './seed';
+import { dayFrom, onWorkingDays, resolveSeed, uaeToday } from './seed';
 
 describe('dates of the example data', () => {
   it('takes_today_from_the_UAE_clock', () => {
@@ -24,5 +24,26 @@ describe('dates of the example data', () => {
       steps: [{ due_day: 5, due_date: '2026-12-28', note: 'seen on 2026-12-22' }],
       holiday: 'Friday',
     });
+  });
+});
+
+describe('working days', () => {
+  // 2026-12-23 is a Wednesday.
+  it('moves_the_past_back_and_the_future_on_past_a_weekend', () => {
+    expect(onWorkingDays([{ day: -3 }, { due_day: 3 }], '2026-12-23', 'office')).toEqual([
+      { day: -5 },
+      { due_day: 5 },
+    ]);
+  });
+
+  it('keeps_saturday_for_the_site', () => {
+    expect(onWorkingDays({ day: -4, due_day: 3 }, '2026-12-23', 'site')).toEqual({
+      day: -4,
+      due_day: 3,
+    });
+  });
+
+  it('skips_new_year', () => {
+    expect(onWorkingDays({ day: 9 }, '2026-12-23', 'office')).toEqual({ day: 12 });
   });
 });
