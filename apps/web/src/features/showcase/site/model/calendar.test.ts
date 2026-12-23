@@ -5,7 +5,7 @@ import type { DailySeed } from '../data';
 import { isSiteDay, reportsAt, siteDayOffset } from './calendar';
 
 const seed = (dailySeed as { provisional_daily_reports: DailySeed }).provisional_daily_reports;
-const reports = (today: string, time: string) => reportsAt(seed, { today, time }, new Map(), []);
+const reports = (today: string, time: string) => reportsAt(seed, { today, time }, []);
 
 describe('the site calendar', () => {
   it('never_dates_a_report_on_a_Sunday_or_on_1_January_whatever_day_the_demo_opens', () => {

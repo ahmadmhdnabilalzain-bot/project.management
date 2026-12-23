@@ -206,10 +206,7 @@ function materialSubmittals(): string[] {
     .map((m) => `materials: ${m.id} names a submittal that the register lacks`);
 }
 
-const KNOWN: readonly string[] = [
-  // People and site areas: the daily reports still count the 40 workers of the older example.
-  'people and site: 180 deployed, the last daily report has 40',
-];
+const KNOWN: readonly string[] = [];
 
 describe('the areas tell one story', () => {
   it('has_no_contradiction_that_is_not_written_down', () => {

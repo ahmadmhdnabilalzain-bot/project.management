@@ -215,7 +215,8 @@
     "dailyHigh": "Daily high",
     "windDays": "Days of strong wind",
     "rainDays": "Days of rain",
-    "windy": "Strong wind"
+    "windy": "Strong wind",
+    "date": "Date"
   },
   "package": {
     "wp-substructure": "Substructure and piling",
@@ -294,5 +295,16 @@
     "Ceiling fixer": "Ceiling fixer",
     "Scaffolder": "Scaffolder",
     "Welder": "Welder"
+  },
+  "enclosure": {
+    "title": "Why the building enclosure is late",
+    "cause": "Cause",
+    "causeText": "The brackets for the windows and glazed bays. Their shop drawing (SUB-LH-SD-006) needed a second revision before it was approved with comments, and batch 2 of the brackets is not yet on site (expected {{date}}). The unit assembly details (SUB-LH-SD-ARC-003) are still being checked.",
+    "days": "Delay",
+    "daysText_one": "{{days}} day against the baseline",
+    "daysText_other": "{{days}} days against the baseline",
+    "owner": "Held by",
+    "back": "Way back",
+    "backText": "Recovery plan due {{date}}: bracket batch 2 on site, a second window fixing team from level 7, and the assembly details sent to the consultant."
   }
 }

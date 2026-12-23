@@ -37,7 +37,6 @@ function onSiteDay(today: string, offset: number): number {
 export function reportsAt(
   seed: DailySeed,
   now: Now,
-  started: ReadonlyMap<string, number | null>,
   deliveries: readonly DeliverySeed[],
 ): Report[] {
   const { today, time } = now;
@@ -56,10 +55,6 @@ export function reportsAt(
         day,
         date: dayFrom(today, day),
         status: report.day === 0 && time < seed.site_hours.end ? 'drafting' : report.status,
-        work: report.work.filter((w) => {
-          const start = started.get(w.activity);
-          return start !== null && start !== undefined && start <= day;
-        }),
         deliveries: [
           ...linked.filter((d) => received.get(d.delivery ?? '') === day),
           ...report.deliveries.filter((d) => d.delivery === null),

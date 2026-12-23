@@ -151,10 +151,10 @@ provisional_daily_reports:
         - {company: 'dom-quillon-hvac', trade: 'HVAC technician', count: 7}
         - {company: 'dom-tidemark-wp', trade: 'General labourer', count: 1}
         - {company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', count: 8}
-        - {company: 'gc-ironbark', trade: 'Carpenter', count: 10}
-        - {company: 'gc-ironbark', trade: 'General labourer', count: 11}
-        - {company: 'gc-ironbark', trade: 'Mason', count: 10}
-        - {company: 'gc-ironbark', trade: 'Rigger', count: 3}
+        - {company: 'gc-ironbark', trade: 'Carpenter', count: 11}
+        - {company: 'gc-ironbark', trade: 'General labourer', count: 14}
+        - {company: 'gc-ironbark', trade: 'Mason', count: 11}
+        - {company: 'gc-ironbark', trade: 'Rigger', count: 4}
         - {company: 'gc-ironbark', trade: 'Scaffolder', count: 5}
         - {company: 'gc-ironbark', trade: 'Steel fixer', count: 9}
         - {company: 'gc-ironbark', trade: 'Tower crane operator', count: 3}
@@ -186,10 +186,9 @@ provisional_daily_reports:
         - {activity: 'bla-103', floor: 'L4', note: 'Ceiling framing and partitions', note_ar: 'هياكل الأسقف والقواطع'}
         - {activity: 'bla-014', floor: 'L6', note: 'Conduit, trays and wiring', note_ar: 'المواسير والحوامل والأسلاك'}
         - {activity: 'bla-090', floor: 'ALL', note: 'Guide rails and landing doors', note_ar: 'سكك المصاعد وأبواب الطوابق'}
-        - {activity: 'bla-092', floor: 'L7', note: 'Ductwork and pipe insulation', note_ar: 'مجاري الهواء وعزل المواسير'}
       deliveries:
         - {delivery: null, note: 'Gypsum boards and metal studs', note_ar: 'ألواح جبس وقوائم معدنية'}
-        - {delivery: null, note: 'Facade units for one floor, unloaded by mobile crane', note_ar: 'وحدات واجهة لدور واحد، أُنزلت بالرافعة المتنقلة'}
+        - {delivery: null, note: 'Window and glazed bay frames for one floor, unloaded by mobile crane', note_ar: 'إطارات النوافذ والفتحات الزجاجية لدور واحد، أُنزلت بالرافعة المتنقلة'}
       visitors:
         - {company: 'sup-keystone', role: 'Resident engineer', role_ar: 'المهندس المقيم', purpose: 'Daily walk-down and inspections', purpose_ar: 'جولة يومية وفحوصات'}
         - {company: 'lab-terra-check', role: 'Materials testing technician', role_ar: 'فني اختبار المواد', purpose: 'Concrete cube collection', purpose_ar: 'استلام مكعبات الخرسانة'}
@@ -226,10 +225,10 @@ provisional_daily_reports:
         - {company: 'dom-quillon-hvac', trade: 'HVAC technician', count: 7}
         - {company: 'dom-tidemark-wp', trade: 'General labourer', count: 1}
         - {company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', count: 8}
-        - {company: 'gc-ironbark', trade: 'Carpenter', count: 10}
-        - {company: 'gc-ironbark', trade: 'General labourer', count: 11}
-        - {company: 'gc-ironbark', trade: 'Mason', count: 10}
-        - {company: 'gc-ironbark', trade: 'Rigger', count: 3}
+        - {company: 'gc-ironbark', trade: 'Carpenter', count: 11}
+        - {company: 'gc-ironbark', trade: 'General labourer', count: 14}
+        - {company: 'gc-ironbark', trade: 'Mason', count: 11}
+        - {company: 'gc-ironbark', trade: 'Rigger', count: 4}
         - {company: 'gc-ironbark', trade: 'Scaffolder', count: 5}
         - {company: 'gc-ironbark', trade: 'Steel fixer', count: 9}
         - {company: 'gc-ironbark', trade: 'Tower crane operator', count: 3}
@@ -261,7 +260,6 @@ provisional_daily_reports:
         - {activity: 'bla-014', floor: 'L6', note: 'Conduit, trays and wiring', note_ar: 'المواسير والحوامل والأسلاك'}
         - {activity: 'bla-090', floor: 'ALL', note: 'Guide rails and landing doors', note_ar: 'سكك المصاعد وأبواب الطوابق'}
         - {activity: 'bla-091', floor: 'L8', note: 'Ductwork and pipe insulation', note_ar: 'مجاري الهواء وعزل المواسير'}
-        - {activity: 'bla-092', floor: 'L7', note: 'Ductwork and pipe insulation', note_ar: 'مجاري الهواء وعزل المواسير'}
       deliveries: []
       visitors:
         - {company: 'sup-keystone', role: 'Resident engineer', role_ar: 'المهندس المقيم', purpose: 'Daily walk-down and inspections', purpose_ar: 'جولة يومية وفحوصات'}
@@ -299,16 +297,16 @@ provisional_daily_reports:
         - {company: 'dom-quillon-hvac', trade: 'HVAC technician', count: 7}
         - {company: 'dom-tidemark-wp', trade: 'General labourer', count: 0}
         - {company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', count: 9}
-        - {company: 'gc-ironbark', trade: 'Carpenter', count: 10}
-        - {company: 'gc-ironbark', trade: 'General labourer', count: 11}
-        - {company: 'gc-ironbark', trade: 'Mason', count: 9}
-        - {company: 'gc-ironbark', trade: 'Rigger', count: 3}
+        - {company: 'gc-ironbark', trade: 'Carpenter', count: 11}
+        - {company: 'gc-ironbark', trade: 'General labourer', count: 14}
+        - {company: 'gc-ironbark', trade: 'Mason', count: 11}
+        - {company: 'gc-ironbark', trade: 'Rigger', count: 4}
         - {company: 'gc-ironbark', trade: 'Scaffolder', count: 4}
         - {company: 'gc-ironbark', trade: 'Steel fixer', count: 10}
         - {company: 'gc-ironbark', trade: 'Tower crane operator', count: 3}
         - {company: 'gc-ironbark', trade: 'Welder', count: 2}
         - {company: 'mep-palmcool', trade: 'Duct fabricator', count: 2}
-        - {company: 'mep-palmcool', trade: 'Electrician', count: 8}
+        - {company: 'mep-palmcool', trade: 'Electrician', count: 9}
         - {company: 'mep-palmcool', trade: 'General labourer', count: 4}
         - {company: 'mep-palmcool', trade: 'HVAC technician', count: 6}
         - {company: 'mep-palmcool', trade: 'Pipefitter', count: 3}
@@ -334,7 +332,6 @@ provisional_daily_reports:
         - {activity: 'bla-014', floor: 'L6', note: 'Conduit, trays and wiring', note_ar: 'المواسير والحوامل والأسلاك'}
         - {activity: 'bla-090', floor: 'ALL', note: 'Guide rails and landing doors', note_ar: 'سكك المصاعد وأبواب الطوابق'}
         - {activity: 'bla-091', floor: 'L8', note: 'Ductwork and pipe insulation', note_ar: 'مجاري الهواء وعزل المواسير'}
-        - {activity: 'bla-092', floor: 'L7', note: 'Ductwork and pipe insulation', note_ar: 'مجاري الهواء وعزل المواسير'}
       deliveries:
         - {delivery: null, note: 'Plaster mortar, one silo load', note_ar: 'مونة لياسة، حمولة صومعة واحدة'}
       visitors:
@@ -372,16 +369,16 @@ provisional_daily_reports:
         - {company: 'dom-quillon-hvac', trade: 'HVAC technician', count: 7}
         - {company: 'dom-tidemark-wp', trade: 'General labourer', count: 1}
         - {company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', count: 9}
-        - {company: 'gc-ironbark', trade: 'Carpenter', count: 10}
-        - {company: 'gc-ironbark', trade: 'General labourer', count: 11}
-        - {company: 'gc-ironbark', trade: 'Mason', count: 10}
-        - {company: 'gc-ironbark', trade: 'Rigger', count: 2}
+        - {company: 'gc-ironbark', trade: 'Carpenter', count: 11}
+        - {company: 'gc-ironbark', trade: 'General labourer', count: 14}
+        - {company: 'gc-ironbark', trade: 'Mason', count: 11}
+        - {company: 'gc-ironbark', trade: 'Rigger', count: 4}
         - {company: 'gc-ironbark', trade: 'Scaffolder', count: 4}
         - {company: 'gc-ironbark', trade: 'Steel fixer', count: 11}
         - {company: 'gc-ironbark', trade: 'Tower crane operator', count: 2}
         - {company: 'gc-ironbark', trade: 'Welder', count: 2}
-        - {company: 'mep-palmcool', trade: 'Duct fabricator', count: 1}
-        - {company: 'mep-palmcool', trade: 'Electrician', count: 9}
+        - {company: 'mep-palmcool', trade: 'Duct fabricator', count: 2}
+        - {company: 'mep-palmcool', trade: 'Electrician', count: 10}
         - {company: 'mep-palmcool', trade: 'General labourer', count: 4}
         - {company: 'mep-palmcool', trade: 'HVAC technician', count: 6}
         - {company: 'mep-palmcool', trade: 'Pipefitter', count: 2}
@@ -446,8 +443,8 @@ provisional_daily_reports:
         - {company: 'dom-quillon-hvac', trade: 'HVAC technician', count: 6}
         - {company: 'dom-tidemark-wp', trade: 'General labourer', count: 1}
         - {company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', count: 8}
-        - {company: 'gc-ironbark', trade: 'Carpenter', count: 10}
-        - {company: 'gc-ironbark', trade: 'General labourer', count: 10}
+        - {company: 'gc-ironbark', trade: 'Carpenter', count: 11}
+        - {company: 'gc-ironbark', trade: 'General labourer', count: 14}
         - {company: 'gc-ironbark', trade: 'Mason', count: 10}
         - {company: 'gc-ironbark', trade: 'Rigger', count: 3}
         - {company: 'gc-ironbark', trade: 'Scaffolder', count: 5}
@@ -480,8 +477,6 @@ provisional_daily_reports:
         - {activity: 'bla-014', floor: 'L6', note: 'Conduit, trays and wiring', note_ar: 'المواسير والحوامل والأسلاك'}
         - {activity: 'bla-090', floor: 'ALL', note: 'Guide rails and landing doors', note_ar: 'سكك المصاعد وأبواب الطوابق'}
         - {activity: 'bla-091', floor: 'L8', note: 'Ductwork and pipe insulation', note_ar: 'مجاري الهواء وعزل المواسير'}
-        - {activity: 'bla-092', floor: 'L7', note: 'Ductwork and pipe insulation', note_ar: 'مجاري الهواء وعزل المواسير'}
-        - {activity: 'bla-093', floor: 'L9', note: 'Pipe runs and pressure tests', note_ar: 'مد المواسير واختبارات الضغط'}
       deliveries:
         - {delivery: null, note: 'Gypsum boards and metal studs', note_ar: 'ألواح جبس وقوائم معدنية'}
         - {delivery: null, note: 'Sprinkler pipe lengths and fittings', note_ar: 'مواسير رشاشات ووصلاتها'}
@@ -521,9 +516,9 @@ provisional_daily_reports:
         - {company: 'dom-quillon-hvac', trade: 'HVAC technician', count: 6}
         - {company: 'dom-tidemark-wp', trade: 'General labourer', count: 1}
         - {company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', count: 9}
-        - {company: 'gc-ironbark', trade: 'Carpenter', count: 10}
-        - {company: 'gc-ironbark', trade: 'General labourer', count: 10}
-        - {company: 'gc-ironbark', trade: 'Mason', count: 10}
+        - {company: 'gc-ironbark', trade: 'Carpenter', count: 11}
+        - {company: 'gc-ironbark', trade: 'General labourer', count: 14}
+        - {company: 'gc-ironbark', trade: 'Mason', count: 11}
         - {company: 'gc-ironbark', trade: 'Rigger', count: 3}
         - {company: 'gc-ironbark', trade: 'Scaffolder', count: 5}
         - {company: 'gc-ironbark', trade: 'Steel fixer', count: 10}
@@ -555,8 +550,6 @@ provisional_daily_reports:
         - {activity: 'bla-103', floor: 'L4', note: 'Ceiling framing and partitions', note_ar: 'هياكل الأسقف والقواطع'}
         - {activity: 'bla-014', floor: 'L6', note: 'Conduit, trays and wiring', note_ar: 'المواسير والحوامل والأسلاك'}
         - {activity: 'bla-091', floor: 'L8', note: 'Ductwork and pipe insulation', note_ar: 'مجاري الهواء وعزل المواسير'}
-        - {activity: 'bla-092', floor: 'L7', note: 'Ductwork and pipe insulation', note_ar: 'مجاري الهواء وعزل المواسير'}
-        - {activity: 'bla-093', floor: 'L9', note: 'Pipe runs and pressure tests', note_ar: 'مد المواسير واختبارات الضغط'}
       deliveries:
         - {delivery: null, note: 'Cement and block delivery, two loads', note_ar: 'توريد أسمنت وطابوق، حمولتان'}
       visitors:
@@ -596,8 +589,8 @@ provisional_daily_reports:
         - {company: 'dom-quillon-hvac', trade: 'HVAC technician', count: 6}
         - {company: 'dom-tidemark-wp', trade: 'General labourer', count: 1}
         - {company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', count: 9}
-        - {company: 'gc-ironbark', trade: 'Carpenter', count: 9}
-        - {company: 'gc-ironbark', trade: 'General labourer', count: 11}
+        - {company: 'gc-ironbark', trade: 'Carpenter', count: 11}
+        - {company: 'gc-ironbark', trade: 'General labourer', count: 14}
         - {company: 'gc-ironbark', trade: 'Mason', count: 10}
         - {company: 'gc-ironbark', trade: 'Rigger', count: 3}
         - {company: 'gc-ironbark', trade: 'Scaffolder', count: 5}
@@ -631,7 +624,6 @@ provisional_daily_reports:
         - {activity: 'bla-090', floor: 'ALL', note: 'Guide rails and landing doors', note_ar: 'سكك المصاعد وأبواب الطوابق'}
         - {activity: 'bla-091', floor: 'L8', note: 'Ductwork and pipe insulation', note_ar: 'مجاري الهواء وعزل المواسير'}
         - {activity: 'bla-092', floor: 'L7', note: 'Ductwork and pipe insulation', note_ar: 'مجاري الهواء وعزل المواسير'}
-        - {activity: 'bla-093', floor: 'L9', note: 'Pipe runs and pressure tests', note_ar: 'مد المواسير واختبارات الضغط'}
       deliveries:
         - {delivery: null, note: 'Sprinkler pipe lengths and fittings', note_ar: 'مواسير رشاشات ووصلاتها'}
       visitors:
@@ -670,9 +662,9 @@ provisional_daily_reports:
         - {company: 'dom-quillon-hvac', trade: 'HVAC technician', count: 7}
         - {company: 'dom-tidemark-wp', trade: 'General labourer', count: 1}
         - {company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', count: 9}
-        - {company: 'gc-ironbark', trade: 'Carpenter', count: 10}
-        - {company: 'gc-ironbark', trade: 'General labourer', count: 10}
-        - {company: 'gc-ironbark', trade: 'Mason', count: 7}
+        - {company: 'gc-ironbark', trade: 'Carpenter', count: 11}
+        - {company: 'gc-ironbark', trade: 'General labourer', count: 14}
+        - {company: 'gc-ironbark', trade: 'Mason', count: 10}
         - {company: 'gc-ironbark', trade: 'Rigger', count: 3}
         - {company: 'gc-ironbark', trade: 'Scaffolder', count: 5}
         - {company: 'gc-ironbark', trade: 'Steel fixer', count: 11}
@@ -680,7 +672,7 @@ provisional_daily_reports:
         - {company: 'gc-ironbark', trade: 'Welder', count: 2}
         - {company: 'mep-palmcool', trade: 'Duct fabricator', count: 2}
         - {company: 'mep-palmcool', trade: 'Electrician', count: 10}
-        - {company: 'mep-palmcool', trade: 'General labourer', count: 2}
+        - {company: 'mep-palmcool', trade: 'General labourer', count: 4}
         - {company: 'mep-palmcool', trade: 'HVAC technician', count: 6}
         - {company: 'mep-palmcool', trade: 'Pipefitter', count: 2}
         - {company: 'mep-palmcool', trade: 'Plumber', count: 1}
@@ -743,8 +735,8 @@ provisional_daily_reports:
         - {company: 'dom-quillon-hvac', trade: 'HVAC technician', count: 7}
         - {company: 'dom-tidemark-wp', trade: 'General labourer', count: 1}
         - {company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', count: 9}
-        - {company: 'gc-ironbark', trade: 'Carpenter', count: 9}
-        - {company: 'gc-ironbark', trade: 'General labourer', count: 11}
+        - {company: 'gc-ironbark', trade: 'Carpenter', count: 11}
+        - {company: 'gc-ironbark', trade: 'General labourer', count: 14}
         - {company: 'gc-ironbark', trade: 'Mason', count: 10}
         - {company: 'gc-ironbark', trade: 'Rigger', count: 3}
         - {company: 'gc-ironbark', trade: 'Scaffolder', count: 5}
@@ -753,9 +745,9 @@ provisional_daily_reports:
         - {company: 'gc-ironbark', trade: 'Welder', count: 2}
         - {company: 'mep-palmcool', trade: 'Duct fabricator', count: 2}
         - {company: 'mep-palmcool', trade: 'Electrician', count: 10}
-        - {company: 'mep-palmcool', trade: 'General labourer', count: 2}
-        - {company: 'mep-palmcool', trade: 'HVAC technician', count: 5}
-        - {company: 'mep-palmcool', trade: 'Pipefitter', count: 2}
+        - {company: 'mep-palmcool', trade: 'General labourer', count: 4}
+        - {company: 'mep-palmcool', trade: 'HVAC technician', count: 6}
+        - {company: 'mep-palmcool', trade: 'Pipefitter', count: 3}
         - {company: 'mep-palmcool', trade: 'Plumber', count: 0}
         - {company: 'mep-palmcool', trade: 'Welder', count: 1}
         - {company: 'nsc-skyhollow-lifts', trade: 'Electrician', count: 0}
@@ -781,7 +773,7 @@ provisional_daily_reports:
         - {activity: 'bla-092', floor: 'L7', note: 'Ductwork and pipe insulation', note_ar: 'مجاري الهواء وعزل المواسير'}
       deliveries:
         - {delivery: null, note: 'Sealant and gaskets for glazing', note_ar: 'سيليكون وجوانات للزجاج'}
-        - {delivery: null, note: 'Facade units for one floor, unloaded by mobile crane', note_ar: 'وحدات واجهة لدور واحد، أُنزلت بالرافعة المتنقلة'}
+        - {delivery: null, note: 'Window and glazed bay frames for one floor, unloaded by mobile crane', note_ar: 'إطارات النوافذ والفتحات الزجاجية لدور واحد، أُنزلت بالرافعة المتنقلة'}
       visitors:
         - {company: 'sup-keystone', role: 'Resident engineer', role_ar: 'المهندس المقيم', purpose: 'Daily walk-down and inspections', purpose_ar: 'جولة يومية وفحوصات'}
       delays: []
@@ -817,8 +809,8 @@ provisional_daily_reports:
         - {company: 'dom-quillon-hvac', trade: 'HVAC technician', count: 6}
         - {company: 'dom-tidemark-wp', trade: 'General labourer', count: 1}
         - {company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', count: 9}
-        - {company: 'gc-ironbark', trade: 'Carpenter', count: 10}
-        - {company: 'gc-ironbark', trade: 'General labourer', count: 11}
+        - {company: 'gc-ironbark', trade: 'Carpenter', count: 11}
+        - {company: 'gc-ironbark', trade: 'General labourer', count: 14}
         - {company: 'gc-ironbark', trade: 'Mason', count: 10}
         - {company: 'gc-ironbark', trade: 'Rigger', count: 3}
         - {company: 'gc-ironbark', trade: 'Scaffolder', count: 5}
@@ -827,7 +819,7 @@ provisional_daily_reports:
         - {company: 'gc-ironbark', trade: 'Welder', count: 2}
         - {company: 'mep-palmcool', trade: 'Duct fabricator', count: 2}
         - {company: 'mep-palmcool', trade: 'Electrician', count: 10}
-        - {company: 'mep-palmcool', trade: 'General labourer', count: 1}
+        - {company: 'mep-palmcool', trade: 'General labourer', count: 3}
         - {company: 'mep-palmcool', trade: 'HVAC technician', count: 6}
         - {company: 'mep-palmcool', trade: 'Pipefitter', count: 3}
         - {company: 'mep-palmcool', trade: 'Plumber', count: 1}
@@ -859,7 +851,7 @@ provisional_daily_reports:
         - {company: 'sup-keystone', role: 'Resident engineer', role_ar: 'المهندس المقيم', purpose: 'Daily walk-down and inspections', purpose_ar: 'جولة يومية وفحوصات'}
         - {company: 'qs-brasswell', role: 'Quantity surveyor', role_ar: 'مساح الكميات', purpose: 'Measurement for the monthly valuation', purpose_ar: 'قياس الكميات للتقييم الشهري'}
       delays:
-        - {cause: 'material', hours: 3, blocker: null, note: 'Facade bracket shortage on L7; fixing team moved to L6.', note_ar: 'نقص كتائف الواجهة في الدور 7؛ انتقل فريق التثبيت إلى الدور 6.'}
+        - {cause: 'material', hours: 3, blocker: null, note: 'Bracket batch short: window fixing on L6 could not start.', note_ar: 'نقص دفعة الكتائف: تعذر بدء تثبيت النوافذ في الدور 6.'}
     - id: 'dsr-011'
       number: 'DSR-LH-0360'
       day: -20
@@ -892,17 +884,17 @@ provisional_daily_reports:
         - {company: 'dom-quillon-hvac', trade: 'HVAC technician', count: 7}
         - {company: 'dom-tidemark-wp', trade: 'General labourer', count: 1}
         - {company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', count: 9}
-        - {company: 'gc-ironbark', trade: 'Carpenter', count: 10}
-        - {company: 'gc-ironbark', trade: 'General labourer', count: 11}
-        - {company: 'gc-ironbark', trade: 'Mason', count: 9}
-        - {company: 'gc-ironbark', trade: 'Rigger', count: 3}
+        - {company: 'gc-ironbark', trade: 'Carpenter', count: 11}
+        - {company: 'gc-ironbark', trade: 'General labourer', count: 14}
+        - {company: 'gc-ironbark', trade: 'Mason', count: 11}
+        - {company: 'gc-ironbark', trade: 'Rigger', count: 4}
         - {company: 'gc-ironbark', trade: 'Scaffolder', count: 4}
         - {company: 'gc-ironbark', trade: 'Steel fixer', count: 10}
         - {company: 'gc-ironbark', trade: 'Tower crane operator', count: 3}
         - {company: 'gc-ironbark', trade: 'Welder', count: 2}
         - {company: 'mep-palmcool', trade: 'Duct fabricator', count: 2}
         - {company: 'mep-palmcool', trade: 'Electrician', count: 10}
-        - {company: 'mep-palmcool', trade: 'General labourer', count: 2}
+        - {company: 'mep-palmcool', trade: 'General labourer', count: 3}
         - {company: 'mep-palmcool', trade: 'HVAC technician', count: 6}
         - {company: 'mep-palmcool', trade: 'Pipefitter', count: 3}
         - {company: 'mep-palmcool', trade: 'Plumber', count: 1}
@@ -934,7 +926,7 @@ provisional_daily_reports:
         - {company: 'sup-keystone', role: 'Resident engineer', role_ar: 'المهندس المقيم', purpose: 'Daily walk-down and inspections', purpose_ar: 'جولة يومية وفحوصات'}
         - {company: 'pmc-northgate', role: 'Project controls team', role_ar: 'فريق ضبط المشروع', purpose: 'Progress verification walk', purpose_ar: 'جولة التحقق من التقدم'}
       delays:
-        - {cause: 'material', hours: 3, blocker: null, note: 'Facade bracket shortage on L7; fixing team moved to L6.', note_ar: 'نقص كتائف الواجهة في الدور 7؛ انتقل فريق التثبيت إلى الدور 6.'}
+        - {cause: 'material', hours: 3, blocker: null, note: 'Bracket batch short: window fixing on L6 could not start.', note_ar: 'نقص دفعة الكتائف: تعذر بدء تثبيت النوافذ في الدور 6.'}
     - id: 'dsr-012'
       number: 'DSR-LH-0361'
       day: -19
@@ -967,18 +959,18 @@ provisional_daily_reports:
         - {company: 'dom-quillon-hvac', trade: 'HVAC technician', count: 6}
         - {company: 'dom-tidemark-wp', trade: 'General labourer', count: 1}
         - {company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', count: 8}
-        - {company: 'gc-ironbark', trade: 'Carpenter', count: 10}
-        - {company: 'gc-ironbark', trade: 'General labourer', count: 11}
-        - {company: 'gc-ironbark', trade: 'Mason', count: 10}
-        - {company: 'gc-ironbark', trade: 'Rigger', count: 3}
+        - {company: 'gc-ironbark', trade: 'Carpenter', count: 11}
+        - {company: 'gc-ironbark', trade: 'General labourer', count: 14}
+        - {company: 'gc-ironbark', trade: 'Mason', count: 11}
+        - {company: 'gc-ironbark', trade: 'Rigger', count: 4}
         - {company: 'gc-ironbark', trade: 'Scaffolder', count: 5}
         - {company: 'gc-ironbark', trade: 'Steel fixer', count: 9}
         - {company: 'gc-ironbark', trade: 'Tower crane operator', count: 3}
         - {company: 'gc-ironbark', trade: 'Welder', count: 2}
         - {company: 'mep-palmcool', trade: 'Duct fabricator', count: 2}
         - {company: 'mep-palmcool', trade: 'Electrician', count: 10}
-        - {company: 'mep-palmcool', trade: 'General labourer', count: 2}
-        - {company: 'mep-palmcool', trade: 'HVAC technician', count: 5}
+        - {company: 'mep-palmcool', trade: 'General labourer', count: 4}
+        - {company: 'mep-palmcool', trade: 'HVAC technician', count: 6}
         - {company: 'mep-palmcool', trade: 'Pipefitter', count: 2}
         - {company: 'mep-palmcool', trade: 'Plumber', count: 1}
         - {company: 'mep-palmcool', trade: 'Welder', count: 1}
@@ -997,14 +989,11 @@ provisional_daily_reports:
         - {equipment: 'eqp-010', state: 'worked', hours: 8.5}
       work:
         - {activity: 'bla-068', floor: 'L7', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
-        - {activity: 'bla-072', floor: 'L9', note: 'Membrane application and flood test', note_ar: 'تطبيق العزل واختبار الغمر'}
         - {activity: 'bla-016', floor: 'L4', note: 'Ceiling framing and partitions', note_ar: 'هياكل الأسقف والقواطع'}
-        - {activity: 'bla-008', floor: 'L6', note: 'Unit lifting, fixing and sealing', note_ar: 'رفع وحدات الواجهة وتثبيتها وعزلها'}
         - {activity: 'bla-090', floor: 'ALL', note: 'Guide rails and landing doors', note_ar: 'سكك المصاعد وأبواب الطوابق'}
         - {activity: 'bla-091', floor: 'L8', note: 'Ductwork and pipe insulation', note_ar: 'مجاري الهواء وعزل المواسير'}
-        - {activity: 'bla-094', floor: 'L8', note: 'Sprinkler pipes and heads', note_ar: 'مواسير ورؤوس الرشاشات'}
       deliveries:
-        - {delivery: null, note: 'Facade units for one floor, unloaded by mobile crane', note_ar: 'وحدات واجهة لدور واحد، أُنزلت بالرافعة المتنقلة'}
+        - {delivery: null, note: 'Window and glazed bay frames for one floor, unloaded by mobile crane', note_ar: 'إطارات النوافذ والفتحات الزجاجية لدور واحد، أُنزلت بالرافعة المتنقلة'}
         - {delivery: null, note: 'Sealant and gaskets for glazing', note_ar: 'سيليكون وجوانات للزجاج'}
       visitors:
         - {company: 'sup-keystone', role: 'Resident engineer', role_ar: 'المهندس المقيم', purpose: 'Daily walk-down and inspections', purpose_ar: 'جولة يومية وفحوصات'}
@@ -1043,7 +1032,7 @@ provisional_daily_reports:
         - {company: 'dom-tidemark-wp', trade: 'General labourer', count: 1}
         - {company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', count: 9}
         - {company: 'gc-ironbark', trade: 'Carpenter', count: 11}
-        - {company: 'gc-ironbark', trade: 'General labourer', count: 11}
+        - {company: 'gc-ironbark', trade: 'General labourer', count: 14}
         - {company: 'gc-ironbark', trade: 'Mason', count: 10}
         - {company: 'gc-ironbark', trade: 'Rigger', count: 3}
         - {company: 'gc-ironbark', trade: 'Scaffolder', count: 5}
@@ -1052,7 +1041,7 @@ provisional_daily_reports:
         - {company: 'gc-ironbark', trade: 'Welder', count: 2}
         - {company: 'mep-palmcool', trade: 'Duct fabricator', count: 2}
         - {company: 'mep-palmcool', trade: 'Electrician', count: 10}
-        - {company: 'mep-palmcool', trade: 'General labourer', count: 2}
+        - {company: 'mep-palmcool', trade: 'General labourer', count: 3}
         - {company: 'mep-palmcool', trade: 'HVAC technician', count: 5}
         - {company: 'mep-palmcool', trade: 'Pipefitter', count: 4}
         - {company: 'mep-palmcool', trade: 'Plumber', count: 1}
@@ -1072,12 +1061,9 @@ provisional_daily_reports:
         - {equipment: 'eqp-010', state: 'worked', hours: 6}
       work:
         - {activity: 'bla-011', floor: 'L8', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
-        - {activity: 'bla-072', floor: 'L9', note: 'Membrane application and flood test', note_ar: 'تطبيق العزل واختبار الغمر'}
         - {activity: 'bla-103', floor: 'L4', note: 'Ceiling framing and partitions', note_ar: 'هياكل الأسقف والقواطع'}
-        - {activity: 'bla-008', floor: 'L6', note: 'Unit lifting, fixing and sealing', note_ar: 'رفع وحدات الواجهة وتثبيتها وعزلها'}
         - {activity: 'bla-014', floor: 'L6', note: 'Conduit, trays and wiring', note_ar: 'المواسير والحوامل والأسلاك'}
         - {activity: 'bla-092', floor: 'L7', note: 'Ductwork and pipe insulation', note_ar: 'مجاري الهواء وعزل المواسير'}
-        - {activity: 'bla-094', floor: 'L8', note: 'Sprinkler pipes and heads', note_ar: 'مواسير ورؤوس الرشاشات'}
       deliveries:
         - {delivery: null, note: 'Sealant and gaskets for glazing', note_ar: 'سيليكون وجوانات للزجاج'}
       visitors:
@@ -1117,16 +1103,16 @@ provisional_daily_reports:
         - {company: 'dom-tidemark-wp', trade: 'General labourer', count: 1}
         - {company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', count: 7}
         - {company: 'gc-ironbark', trade: 'Carpenter', count: 11}
-        - {company: 'gc-ironbark', trade: 'General labourer', count: 13}
-        - {company: 'gc-ironbark', trade: 'Mason', count: 7}
-        - {company: 'gc-ironbark', trade: 'Rigger', count: 3}
-        - {company: 'gc-ironbark', trade: 'Scaffolder', count: 4}
+        - {company: 'gc-ironbark', trade: 'General labourer', count: 14}
+        - {company: 'gc-ironbark', trade: 'Mason', count: 11}
+        - {company: 'gc-ironbark', trade: 'Rigger', count: 4}
+        - {company: 'gc-ironbark', trade: 'Scaffolder', count: 6}
         - {company: 'gc-ironbark', trade: 'Steel fixer', count: 8}
         - {company: 'gc-ironbark', trade: 'Tower crane operator', count: 3}
         - {company: 'gc-ironbark', trade: 'Welder', count: 2}
-        - {company: 'mep-palmcool', trade: 'Duct fabricator', count: 1}
-        - {company: 'mep-palmcool', trade: 'Electrician', count: 8}
-        - {company: 'mep-palmcool', trade: 'General labourer', count: 2}
+        - {company: 'mep-palmcool', trade: 'Duct fabricator', count: 2}
+        - {company: 'mep-palmcool', trade: 'Electrician', count: 10}
+        - {company: 'mep-palmcool', trade: 'General labourer', count: 3}
         - {company: 'mep-palmcool', trade: 'HVAC technician', count: 5}
         - {company: 'mep-palmcool', trade: 'Pipefitter', count: 4}
         - {company: 'mep-palmcool', trade: 'Plumber', count: 1}
@@ -1146,15 +1132,12 @@ provisional_daily_reports:
         - {equipment: 'eqp-010', state: 'worked', hours: 7}
       work:
         - {activity: 'bla-068', floor: 'L7', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
-        - {activity: 'bla-072', floor: 'L9', note: 'Membrane application and flood test', note_ar: 'تطبيق العزل واختبار الغمر'}
-        - {activity: 'bla-008', floor: 'L6', note: 'Unit lifting, fixing and sealing', note_ar: 'رفع وحدات الواجهة وتثبيتها وعزلها'}
         - {activity: 'bla-014', floor: 'L6', note: 'Conduit, trays and wiring', note_ar: 'المواسير والحوامل والأسلاك'}
         - {activity: 'bla-091', floor: 'L8', note: 'Ductwork and pipe insulation', note_ar: 'مجاري الهواء وعزل المواسير'}
         - {activity: 'bla-093', floor: 'L9', note: 'Pipe runs and pressure tests', note_ar: 'مد المواسير واختبارات الضغط'}
-        - {activity: 'bla-094', floor: 'L8', note: 'Sprinkler pipes and heads', note_ar: 'مواسير ورؤوس الرشاشات'}
       deliveries:
         - {delivery: null, note: 'Sealant and gaskets for glazing', note_ar: 'سيليكون وجوانات للزجاج'}
-        - {delivery: null, note: 'Facade units for one floor, unloaded by mobile crane', note_ar: 'وحدات واجهة لدور واحد، أُنزلت بالرافعة المتنقلة'}
+        - {delivery: null, note: 'Window and glazed bay frames for one floor, unloaded by mobile crane', note_ar: 'إطارات النوافذ والفتحات الزجاجية لدور واحد، أُنزلت بالرافعة المتنقلة'}
       visitors:
         - {company: 'sup-keystone', role: 'Resident engineer', role_ar: 'المهندس المقيم', purpose: 'Daily walk-down and inspections', purpose_ar: 'جولة يومية وفحوصات'}
         - {company: 'pmc-northgate', role: 'Project controls team', role_ar: 'فريق ضبط المشروع', purpose: 'Progress verification walk', purpose_ar: 'جولة التحقق من التقدم'}
@@ -1192,16 +1175,16 @@ provisional_daily_reports:
         - {company: 'dom-tidemark-wp', trade: 'General labourer', count: 1}
         - {company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', count: 9}
         - {company: 'gc-ironbark', trade: 'Carpenter', count: 11}
-        - {company: 'gc-ironbark', trade: 'General labourer', count: 13}
-        - {company: 'gc-ironbark', trade: 'Mason', count: 10}
+        - {company: 'gc-ironbark', trade: 'General labourer', count: 14}
+        - {company: 'gc-ironbark', trade: 'Mason', count: 11}
         - {company: 'gc-ironbark', trade: 'Rigger', count: 3}
         - {company: 'gc-ironbark', trade: 'Scaffolder', count: 5}
         - {company: 'gc-ironbark', trade: 'Steel fixer', count: 10}
         - {company: 'gc-ironbark', trade: 'Tower crane operator', count: 3}
         - {company: 'gc-ironbark', trade: 'Welder', count: 2}
         - {company: 'mep-palmcool', trade: 'Duct fabricator', count: 2}
-        - {company: 'mep-palmcool', trade: 'Electrician', count: 9}
-        - {company: 'mep-palmcool', trade: 'General labourer', count: 2}
+        - {company: 'mep-palmcool', trade: 'Electrician', count: 10}
+        - {company: 'mep-palmcool', trade: 'General labourer', count: 3}
         - {company: 'mep-palmcool', trade: 'HVAC technician', count: 5}
         - {company: 'mep-palmcool', trade: 'Pipefitter', count: 4}
         - {company: 'mep-palmcool', trade: 'Plumber', count: 1}
@@ -1223,7 +1206,7 @@ provisional_daily_reports:
         - {activity: 'bla-068', floor: 'L7', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
         - {activity: 'bla-016', floor: 'L4', note: 'Ceiling framing and partitions', note_ar: 'هياكل الأسقف والقواطع'}
         - {activity: 'bla-103', floor: 'L4', note: 'Ceiling framing and partitions', note_ar: 'هياكل الأسقف والقواطع'}
-        - {activity: 'bla-008', floor: 'L6', note: 'Unit lifting, fixing and sealing', note_ar: 'رفع وحدات الواجهة وتثبيتها وعزلها'}
+        - {activity: 'bla-008', floor: 'L6', note: 'Frame fixing, glazing and sealing', note_ar: 'تثبيت الإطارات وتركيب الزجاج والعزل'}
         - {activity: 'bla-090', floor: 'ALL', note: 'Guide rails and landing doors', note_ar: 'سكك المصاعد وأبواب الطوابق'}
         - {activity: 'bla-091', floor: 'L8', note: 'Ductwork and pipe insulation', note_ar: 'مجاري الهواء وعزل المواسير'}
         - {activity: 'bla-092', floor: 'L7', note: 'Ductwork and pipe insulation', note_ar: 'مجاري الهواء وعزل المواسير'}
@@ -1265,8 +1248,8 @@ provisional_daily_reports:
         - {company: 'dom-tidemark-wp', trade: 'General labourer', count: 1}
         - {company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', count: 9}
         - {company: 'gc-ironbark', trade: 'Carpenter', count: 11}
-        - {company: 'gc-ironbark', trade: 'General labourer', count: 12}
-        - {company: 'gc-ironbark', trade: 'Mason', count: 10}
+        - {company: 'gc-ironbark', trade: 'General labourer', count: 14}
+        - {company: 'gc-ironbark', trade: 'Mason', count: 11}
         - {company: 'gc-ironbark', trade: 'Rigger', count: 3}
         - {company: 'gc-ironbark', trade: 'Scaffolder', count: 4}
         - {company: 'gc-ironbark', trade: 'Steel fixer', count: 11}
@@ -1274,7 +1257,7 @@ provisional_daily_reports:
         - {company: 'gc-ironbark', trade: 'Welder', count: 2}
         - {company: 'mep-palmcool', trade: 'Duct fabricator', count: 2}
         - {company: 'mep-palmcool', trade: 'Electrician', count: 10}
-        - {company: 'mep-palmcool', trade: 'General labourer', count: 2}
+        - {company: 'mep-palmcool', trade: 'General labourer', count: 4}
         - {company: 'mep-palmcool', trade: 'HVAC technician', count: 4}
         - {company: 'mep-palmcool', trade: 'Pipefitter', count: 4}
         - {company: 'mep-palmcool', trade: 'Plumber', count: 1}
@@ -1294,9 +1277,8 @@ provisional_daily_reports:
         - {equipment: 'eqp-010', state: 'worked', hours: 7}
       work:
         - {activity: 'bla-011', floor: 'L8', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
-        - {activity: 'bla-069', floor: 'L10', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
         - {activity: 'bla-016', floor: 'L4', note: 'Ceiling framing and partitions', note_ar: 'هياكل الأسقف والقواطع'}
-        - {activity: 'bla-008', floor: 'L6', note: 'Unit lifting, fixing and sealing', note_ar: 'رفع وحدات الواجهة وتثبيتها وعزلها'}
+        - {activity: 'bla-008', floor: 'L6', note: 'Frame fixing, glazing and sealing', note_ar: 'تثبيت الإطارات وتركيب الزجاج والعزل'}
         - {activity: 'bla-090', floor: 'ALL', note: 'Guide rails and landing doors', note_ar: 'سكك المصاعد وأبواب الطوابق'}
         - {activity: 'bla-093', floor: 'L9', note: 'Pipe runs and pressure tests', note_ar: 'مد المواسير واختبارات الضغط'}
         - {activity: 'bla-094', floor: 'L8', note: 'Sprinkler pipes and heads', note_ar: 'مواسير ورؤوس الرشاشات'}
@@ -1337,7 +1319,7 @@ provisional_daily_reports:
         - {company: 'dom-quillon-hvac', trade: 'HVAC technician', count: 8}
         - {company: 'dom-tidemark-wp', trade: 'General labourer', count: 1}
         - {company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', count: 9}
-        - {company: 'gc-ironbark', trade: 'Carpenter', count: 8}
+        - {company: 'gc-ironbark', trade: 'Carpenter', count: 11}
         - {company: 'gc-ironbark', trade: 'General labourer', count: 13}
         - {company: 'gc-ironbark', trade: 'Mason', count: 10}
         - {company: 'gc-ironbark', trade: 'Rigger', count: 3}
@@ -1346,7 +1328,7 @@ provisional_daily_reports:
         - {company: 'gc-ironbark', trade: 'Tower crane operator', count: 3}
         - {company: 'gc-ironbark', trade: 'Welder', count: 2}
         - {company: 'mep-palmcool', trade: 'Duct fabricator', count: 2}
-        - {company: 'mep-palmcool', trade: 'Electrician', count: 9}
+        - {company: 'mep-palmcool', trade: 'Electrician', count: 10}
         - {company: 'mep-palmcool', trade: 'General labourer', count: 2}
         - {company: 'mep-palmcool', trade: 'HVAC technician', count: 6}
         - {company: 'mep-palmcool', trade: 'Pipefitter', count: 4}
@@ -1368,14 +1350,12 @@ provisional_daily_reports:
       work:
         - {activity: 'bla-068', floor: 'L7', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
         - {activity: 'bla-072', floor: 'L9', note: 'Membrane application and flood test', note_ar: 'تطبيق العزل واختبار الغمر'}
-        - {activity: 'bla-069', floor: 'L10', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
         - {activity: 'bla-103', floor: 'L4', note: 'Ceiling framing and partitions', note_ar: 'هياكل الأسقف والقواطع'}
         - {activity: 'bla-091', floor: 'L8', note: 'Ductwork and pipe insulation', note_ar: 'مجاري الهواء وعزل المواسير'}
         - {activity: 'bla-093', floor: 'L9', note: 'Pipe runs and pressure tests', note_ar: 'مد المواسير واختبارات الضغط'}
-        - {activity: 'bla-015', floor: 'L9', note: 'Conduit, trays and wiring', note_ar: 'المواسير والحوامل والأسلاك'}
       deliveries:
         - {delivery: null, note: 'Electrical conduit and cable drums', note_ar: 'مواسير كهربائية وبكرات كابلات'}
-        - {delivery: null, note: 'Facade units for one floor, unloaded by mobile crane', note_ar: 'وحدات واجهة لدور واحد، أُنزلت بالرافعة المتنقلة'}
+        - {delivery: null, note: 'Window and glazed bay frames for one floor, unloaded by mobile crane', note_ar: 'إطارات النوافذ والفتحات الزجاجية لدور واحد، أُنزلت بالرافعة المتنقلة'}
       visitors:
         - {company: 'sup-keystone', role: 'Resident engineer', role_ar: 'المهندس المقيم', purpose: 'Daily walk-down and inspections', purpose_ar: 'جولة يومية وفحوصات'}
         - {company: 'auth-civil-defence', role: 'Inspecting officer', role_ar: 'ضابط التفتيش', purpose: 'Visit to check the fire access route', purpose_ar: 'زيارة لمعاينة مسار وصول الإطفاء'}
@@ -1412,8 +1392,8 @@ provisional_daily_reports:
         - {company: 'dom-quillon-hvac', trade: 'HVAC technician', count: 8}
         - {company: 'dom-tidemark-wp', trade: 'General labourer', count: 1}
         - {company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', count: 8}
-        - {company: 'gc-ironbark', trade: 'Carpenter', count: 10}
-        - {company: 'gc-ironbark', trade: 'General labourer', count: 12}
+        - {company: 'gc-ironbark', trade: 'Carpenter', count: 11}
+        - {company: 'gc-ironbark', trade: 'General labourer', count: 14}
         - {company: 'gc-ironbark', trade: 'Mason', count: 11}
         - {company: 'gc-ironbark', trade: 'Rigger', count: 3}
         - {company: 'gc-ironbark', trade: 'Scaffolder', count: 5}
@@ -1421,8 +1401,8 @@ provisional_daily_reports:
         - {company: 'gc-ironbark', trade: 'Tower crane operator', count: 3}
         - {company: 'gc-ironbark', trade: 'Welder', count: 2}
         - {company: 'mep-palmcool', trade: 'Duct fabricator', count: 2}
-        - {company: 'mep-palmcool', trade: 'Electrician', count: 9}
-        - {company: 'mep-palmcool', trade: 'General labourer', count: 2}
+        - {company: 'mep-palmcool', trade: 'Electrician', count: 10}
+        - {company: 'mep-palmcool', trade: 'General labourer', count: 3}
         - {company: 'mep-palmcool', trade: 'HVAC technician', count: 5}
         - {company: 'mep-palmcool', trade: 'Pipefitter', count: 4}
         - {company: 'mep-palmcool', trade: 'Plumber', count: 1}
@@ -1445,7 +1425,7 @@ provisional_daily_reports:
         - {activity: 'bla-072', floor: 'L9', note: 'Membrane application and flood test', note_ar: 'تطبيق العزل واختبار الغمر'}
         - {activity: 'bla-016', floor: 'L4', note: 'Ceiling framing and partitions', note_ar: 'هياكل الأسقف والقواطع'}
         - {activity: 'bla-103', floor: 'L4', note: 'Ceiling framing and partitions', note_ar: 'هياكل الأسقف والقواطع'}
-        - {activity: 'bla-008', floor: 'L6', note: 'Unit lifting, fixing and sealing', note_ar: 'رفع وحدات الواجهة وتثبيتها وعزلها'}
+        - {activity: 'bla-008', floor: 'L6', note: 'Frame fixing, glazing and sealing', note_ar: 'تثبيت الإطارات وتركيب الزجاج والعزل'}
         - {activity: 'bla-093', floor: 'L9', note: 'Pipe runs and pressure tests', note_ar: 'مد المواسير واختبارات الضغط'}
         - {activity: 'bla-094', floor: 'L8', note: 'Sprinkler pipes and heads', note_ar: 'مواسير ورؤوس الرشاشات'}
       deliveries:
@@ -1485,17 +1465,17 @@ provisional_daily_reports:
         - {company: 'dom-quillon-hvac', trade: 'HVAC technician', count: 7}
         - {company: 'dom-tidemark-wp', trade: 'General labourer', count: 1}
         - {company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', count: 8}
-        - {company: 'gc-ironbark', trade: 'Carpenter', count: 10}
-        - {company: 'gc-ironbark', trade: 'General labourer', count: 12}
-        - {company: 'gc-ironbark', trade: 'Mason', count: 10}
+        - {company: 'gc-ironbark', trade: 'Carpenter', count: 11}
+        - {company: 'gc-ironbark', trade: 'General labourer', count: 14}
+        - {company: 'gc-ironbark', trade: 'Mason', count: 11}
         - {company: 'gc-ironbark', trade: 'Rigger', count: 3}
         - {company: 'gc-ironbark', trade: 'Scaffolder', count: 6}
         - {company: 'gc-ironbark', trade: 'Steel fixer', count: 11}
         - {company: 'gc-ironbark', trade: 'Tower crane operator', count: 1}
         - {company: 'gc-ironbark', trade: 'Welder', count: 2}
         - {company: 'mep-palmcool', trade: 'Duct fabricator', count: 2}
-        - {company: 'mep-palmcool', trade: 'Electrician', count: 9}
-        - {company: 'mep-palmcool', trade: 'General labourer', count: 2}
+        - {company: 'mep-palmcool', trade: 'Electrician', count: 10}
+        - {company: 'mep-palmcool', trade: 'General labourer', count: 3}
         - {company: 'mep-palmcool', trade: 'HVAC technician', count: 6}
         - {company: 'mep-palmcool', trade: 'Pipefitter', count: 3}
         - {company: 'mep-palmcool', trade: 'Plumber', count: 1}
@@ -1558,17 +1538,17 @@ provisional_daily_reports:
         - {company: 'dom-quillon-hvac', trade: 'HVAC technician', count: 7}
         - {company: 'dom-tidemark-wp', trade: 'General labourer', count: 1}
         - {company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', count: 8}
-        - {company: 'gc-ironbark', trade: 'Carpenter', count: 10}
-        - {company: 'gc-ironbark', trade: 'General labourer', count: 13}
-        - {company: 'gc-ironbark', trade: 'Mason', count: 10}
+        - {company: 'gc-ironbark', trade: 'Carpenter', count: 11}
+        - {company: 'gc-ironbark', trade: 'General labourer', count: 14}
+        - {company: 'gc-ironbark', trade: 'Mason', count: 11}
         - {company: 'gc-ironbark', trade: 'Rigger', count: 2}
         - {company: 'gc-ironbark', trade: 'Scaffolder', count: 6}
         - {company: 'gc-ironbark', trade: 'Steel fixer', count: 11}
         - {company: 'gc-ironbark', trade: 'Tower crane operator', count: 2}
         - {company: 'gc-ironbark', trade: 'Welder', count: 2}
         - {company: 'mep-palmcool', trade: 'Duct fabricator', count: 2}
-        - {company: 'mep-palmcool', trade: 'Electrician', count: 9}
-        - {company: 'mep-palmcool', trade: 'General labourer', count: 2}
+        - {company: 'mep-palmcool', trade: 'Electrician', count: 10}
+        - {company: 'mep-palmcool', trade: 'General labourer', count: 3}
         - {company: 'mep-palmcool', trade: 'HVAC technician', count: 6}
         - {company: 'mep-palmcool', trade: 'Pipefitter', count: 3}
         - {company: 'mep-palmcool', trade: 'Plumber', count: 1}
@@ -1633,8 +1613,8 @@ provisional_daily_reports:
         - {company: 'dom-quillon-hvac', trade: 'HVAC technician', count: 8}
         - {company: 'dom-tidemark-wp', trade: 'General labourer', count: 1}
         - {company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', count: 9}
-        - {company: 'gc-ironbark', trade: 'Carpenter', count: 9}
-        - {company: 'gc-ironbark', trade: 'General labourer', count: 11}
+        - {company: 'gc-ironbark', trade: 'Carpenter', count: 11}
+        - {company: 'gc-ironbark', trade: 'General labourer', count: 12}
         - {company: 'gc-ironbark', trade: 'Mason', count: 11}
         - {company: 'gc-ironbark', trade: 'Rigger', count: 3}
         - {company: 'gc-ironbark', trade: 'Scaffolder', count: 6}
@@ -1642,7 +1622,7 @@ provisional_daily_reports:
         - {company: 'gc-ironbark', trade: 'Tower crane operator', count: 3}
         - {company: 'gc-ironbark', trade: 'Welder', count: 2}
         - {company: 'mep-palmcool', trade: 'Duct fabricator', count: 2}
-        - {company: 'mep-palmcool', trade: 'Electrician', count: 9}
+        - {company: 'mep-palmcool', trade: 'Electrician', count: 10}
         - {company: 'mep-palmcool', trade: 'General labourer', count: 2}
         - {company: 'mep-palmcool', trade: 'HVAC technician', count: 6}
         - {company: 'mep-palmcool', trade: 'Pipefitter', count: 4}
@@ -1665,7 +1645,6 @@ provisional_daily_reports:
         - {activity: 'bla-068', floor: 'L7', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
         - {activity: 'bla-011', floor: 'L8', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
         - {activity: 'bla-069', floor: 'L10', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
-        - {activity: 'bla-056', floor: 'L7', note: 'Unit lifting, fixing and sealing', note_ar: 'رفع وحدات الواجهة وتثبيتها وعزلها'}
         - {activity: 'bla-091', floor: 'L8', note: 'Ductwork and pipe insulation', note_ar: 'مجاري الهواء وعزل المواسير'}
         - {activity: 'bla-092', floor: 'L7', note: 'Ductwork and pipe insulation', note_ar: 'مجاري الهواء وعزل المواسير'}
         - {activity: 'bla-093', floor: 'L9', note: 'Pipe runs and pressure tests', note_ar: 'مد المواسير واختبارات الضغط'}
@@ -1708,7 +1687,7 @@ provisional_daily_reports:
         - {company: 'dom-tidemark-wp', trade: 'General labourer', count: 1}
         - {company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', count: 9}
         - {company: 'gc-ironbark', trade: 'Carpenter', count: 11}
-        - {company: 'gc-ironbark', trade: 'General labourer', count: 13}
+        - {company: 'gc-ironbark', trade: 'General labourer', count: 14}
         - {company: 'gc-ironbark', trade: 'Mason', count: 11}
         - {company: 'gc-ironbark', trade: 'Rigger', count: 4}
         - {company: 'gc-ironbark', trade: 'Scaffolder', count: 5}
@@ -1716,7 +1695,7 @@ provisional_daily_reports:
         - {company: 'gc-ironbark', trade: 'Tower crane operator', count: 2}
         - {company: 'gc-ironbark', trade: 'Welder', count: 2}
         - {company: 'mep-palmcool', trade: 'Duct fabricator', count: 2}
-        - {company: 'mep-palmcool', trade: 'Electrician', count: 9}
+        - {company: 'mep-palmcool', trade: 'Electrician', count: 10}
         - {company: 'mep-palmcool', trade: 'General labourer', count: 2}
         - {company: 'mep-palmcool', trade: 'HVAC technician', count: 6}
         - {company: 'mep-palmcool', trade: 'Pipefitter', count: 4}
@@ -1740,7 +1719,6 @@ provisional_daily_reports:
         - {activity: 'bla-011', floor: 'L8', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
         - {activity: 'bla-069', floor: 'L10', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
         - {activity: 'bla-103', floor: 'L4', note: 'Ceiling framing and partitions', note_ar: 'هياكل الأسقف والقواطع'}
-        - {activity: 'bla-056', floor: 'L7', note: 'Unit lifting, fixing and sealing', note_ar: 'رفع وحدات الواجهة وتثبيتها وعزلها'}
         - {activity: 'bla-091', floor: 'L8', note: 'Ductwork and pipe insulation', note_ar: 'مجاري الهواء وعزل المواسير'}
         - {activity: 'bla-015', floor: 'L9', note: 'Conduit, trays and wiring', note_ar: 'المواسير والحوامل والأسلاك'}
       deliveries:
@@ -1781,8 +1759,8 @@ provisional_daily_reports:
         - {company: 'dom-quillon-hvac', trade: 'HVAC technician', count: 7}
         - {company: 'dom-tidemark-wp', trade: 'General labourer', count: 1}
         - {company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', count: 9}
-        - {company: 'gc-ironbark', trade: 'Carpenter', count: 10}
-        - {company: 'gc-ironbark', trade: 'General labourer', count: 12}
+        - {company: 'gc-ironbark', trade: 'Carpenter', count: 11}
+        - {company: 'gc-ironbark', trade: 'General labourer', count: 13}
         - {company: 'gc-ironbark', trade: 'Mason', count: 10}
         - {company: 'gc-ironbark', trade: 'Rigger', count: 4}
         - {company: 'gc-ironbark', trade: 'Scaffolder', count: 6}
@@ -1791,7 +1769,7 @@ provisional_daily_reports:
         - {company: 'gc-ironbark', trade: 'Welder', count: 2}
         - {company: 'mep-palmcool', trade: 'Duct fabricator', count: 2}
         - {company: 'mep-palmcool', trade: 'Electrician', count: 10}
-        - {company: 'mep-palmcool', trade: 'General labourer', count: 2}
+        - {company: 'mep-palmcool', trade: 'General labourer', count: 4}
         - {company: 'mep-palmcool', trade: 'HVAC technician', count: 5}
         - {company: 'mep-palmcool', trade: 'Pipefitter', count: 4}
         - {company: 'mep-palmcool', trade: 'Plumber', count: 1}
@@ -1854,7 +1832,7 @@ provisional_daily_reports:
         - {company: 'dom-tidemark-wp', trade: 'General labourer', count: 1}
         - {company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', count: 9}
         - {company: 'gc-ironbark', trade: 'Carpenter', count: 11}
-        - {company: 'gc-ironbark', trade: 'General labourer', count: 12}
+        - {company: 'gc-ironbark', trade: 'General labourer', count: 14}
         - {company: 'gc-ironbark', trade: 'Mason', count: 10}
         - {company: 'gc-ironbark', trade: 'Rigger', count: 4}
         - {company: 'gc-ironbark', trade: 'Scaffolder', count: 5}
@@ -1885,10 +1863,9 @@ provisional_daily_reports:
         - {activity: 'bla-069', floor: 'L10', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
         - {activity: 'bla-016', floor: 'L4', note: 'Ceiling framing and partitions', note_ar: 'هياكل الأسقف والقواطع'}
         - {activity: 'bla-103', floor: 'L4', note: 'Ceiling framing and partitions', note_ar: 'هياكل الأسقف والقواطع'}
-        - {activity: 'bla-008', floor: 'L6', note: 'Unit lifting, fixing and sealing', note_ar: 'رفع وحدات الواجهة وتثبيتها وعزلها'}
+        - {activity: 'bla-008', floor: 'L6', note: 'Frame fixing, glazing and sealing', note_ar: 'تثبيت الإطارات وتركيب الزجاج والعزل'}
         - {activity: 'bla-091', floor: 'L8', note: 'Ductwork and pipe insulation', note_ar: 'مجاري الهواء وعزل المواسير'}
         - {activity: 'bla-015', floor: 'L9', note: 'Conduit, trays and wiring', note_ar: 'المواسير والحوامل والأسلاك'}
-        - {activity: 'bla-097', floor: 'ALL', note: 'Sprinkler pipes and heads', note_ar: 'مواسير ورؤوس الرشاشات'}
       deliveries:
         - {delivery: null, note: 'Cement and block delivery, two loads', note_ar: 'توريد أسمنت وطابوق، حمولتان'}
       visitors:
@@ -1930,7 +1907,7 @@ provisional_daily_reports:
         - {company: 'dom-tidemark-wp', trade: 'General labourer', count: 1}
         - {company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', count: 8}
         - {company: 'gc-ironbark', trade: 'Carpenter', count: 11}
-        - {company: 'gc-ironbark', trade: 'General labourer', count: 10}
+        - {company: 'gc-ironbark', trade: 'General labourer', count: 14}
         - {company: 'gc-ironbark', trade: 'Mason', count: 10}
         - {company: 'gc-ironbark', trade: 'Rigger', count: 4}
         - {company: 'gc-ironbark', trade: 'Scaffolder', count: 5}
@@ -1961,12 +1938,12 @@ provisional_daily_reports:
         - {activity: 'bla-072', floor: 'L9', note: 'Membrane application and flood test', note_ar: 'تطبيق العزل واختبار الغمر'}
         - {activity: 'bla-069', floor: 'L10', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
         - {activity: 'bla-016', floor: 'L4', note: 'Ceiling framing and partitions', note_ar: 'هياكل الأسقف والقواطع'}
-        - {activity: 'bla-008', floor: 'L6', note: 'Unit lifting, fixing and sealing', note_ar: 'رفع وحدات الواجهة وتثبيتها وعزلها'}
+        - {activity: 'bla-008', floor: 'L6', note: 'Frame fixing, glazing and sealing', note_ar: 'تثبيت الإطارات وتركيب الزجاج والعزل'}
         - {activity: 'bla-092', floor: 'L7', note: 'Ductwork and pipe insulation', note_ar: 'مجاري الهواء وعزل المواسير'}
         - {activity: 'bla-093', floor: 'L9', note: 'Pipe runs and pressure tests', note_ar: 'مد المواسير واختبارات الضغط'}
         - {activity: 'bla-095', floor: 'L7', note: 'Conduit, trays and wiring', note_ar: 'المواسير والحوامل والأسلاك'}
       deliveries:
-        - {delivery: null, note: 'Facade units for one floor, unloaded by mobile crane', note_ar: 'وحدات واجهة لدور واحد، أُنزلت بالرافعة المتنقلة'}
+        - {delivery: null, note: 'Window and glazed bay frames for one floor, unloaded by mobile crane', note_ar: 'إطارات النوافذ والفتحات الزجاجية لدور واحد، أُنزلت بالرافعة المتنقلة'}
       visitors:
         - {company: 'sup-keystone', role: 'Resident engineer', role_ar: 'المهندس المقيم', purpose: 'Daily walk-down and inspections', purpose_ar: 'جولة يومية وفحوصات'}
         - {company: 'qs-brasswell', role: 'Quantity surveyor', role_ar: 'مساح الكميات', purpose: 'Measurement for the monthly valuation', purpose_ar: 'قياس الكميات للتقييم الشهري'}
@@ -2013,9 +1990,9 @@ provisional_daily_reports:
         - {company: 'gc-ironbark', trade: 'Steel fixer', count: 11}
         - {company: 'gc-ironbark', trade: 'Tower crane operator', count: 3}
         - {company: 'gc-ironbark', trade: 'Welder', count: 2}
-        - {company: 'mep-palmcool', trade: 'Duct fabricator', count: 1}
+        - {company: 'mep-palmcool', trade: 'Duct fabricator', count: 2}
         - {company: 'mep-palmcool', trade: 'Electrician', count: 10}
-        - {company: 'mep-palmcool', trade: 'General labourer', count: 1}
+        - {company: 'mep-palmcool', trade: 'General labourer', count: 4}
         - {company: 'mep-palmcool', trade: 'HVAC technician', count: 5}
         - {company: 'mep-palmcool', trade: 'Pipefitter', count: 3}
         - {company: 'mep-palmcool', trade: 'Plumber', count: 1}
@@ -2038,7 +2015,6 @@ provisional_daily_reports:
         - {activity: 'bla-072', floor: 'L9', note: 'Membrane application and flood test', note_ar: 'تطبيق العزل واختبار الغمر'}
         - {activity: 'bla-016', floor: 'L4', note: 'Ceiling framing and partitions', note_ar: 'هياكل الأسقف والقواطع'}
         - {activity: 'bla-103', floor: 'L4', note: 'Ceiling framing and partitions', note_ar: 'هياكل الأسقف والقواطع'}
-        - {activity: 'bla-057', floor: 'L8', note: 'Unit lifting, fixing and sealing', note_ar: 'رفع وحدات الواجهة وتثبيتها وعزلها'}
         - {activity: 'bla-015', floor: 'L9', note: 'Conduit, trays and wiring', note_ar: 'المواسير والحوامل والأسلاك'}
         - {activity: 'bla-097', floor: 'ALL', note: 'Sprinkler pipes and heads', note_ar: 'مواسير ورؤوس الرشاشات'}
       deliveries:
@@ -2091,7 +2067,7 @@ provisional_daily_reports:
         - {company: 'gc-ironbark', trade: 'Welder', count: 2}
         - {company: 'mep-palmcool', trade: 'Duct fabricator', count: 2}
         - {company: 'mep-palmcool', trade: 'Electrician', count: 10}
-        - {company: 'mep-palmcool', trade: 'General labourer', count: 2}
+        - {company: 'mep-palmcool', trade: 'General labourer', count: 3}
         - {company: 'mep-palmcool', trade: 'HVAC technician', count: 4}
         - {company: 'mep-palmcool', trade: 'Pipefitter', count: 4}
         - {company: 'mep-palmcool', trade: 'Plumber', count: 2}
@@ -2114,7 +2090,6 @@ provisional_daily_reports:
         - {activity: 'bla-011', floor: 'L8', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
         - {activity: 'bla-069', floor: 'L10', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
         - {activity: 'bla-016', floor: 'L4', note: 'Ceiling framing and partitions', note_ar: 'هياكل الأسقف والقواطع'}
-        - {activity: 'bla-057', floor: 'L8', note: 'Unit lifting, fixing and sealing', note_ar: 'رفع وحدات الواجهة وتثبيتها وعزلها'}
         - {activity: 'bla-090', floor: 'ALL', note: 'Guide rails and landing doors', note_ar: 'سكك المصاعد وأبواب الطوابق'}
         - {activity: 'bla-097', floor: 'ALL', note: 'Sprinkler pipes and heads', note_ar: 'مواسير ورؤوس الرشاشات'}
       deliveries: []
@@ -2157,9 +2132,9 @@ provisional_daily_reports:
         - {company: 'dom-quillon-hvac', trade: 'HVAC technician', count: 8}
         - {company: 'dom-tidemark-wp', trade: 'General labourer', count: 1}
         - {company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', count: 9}
-        - {company: 'gc-ironbark', trade: 'Carpenter', count: 10}
-        - {company: 'gc-ironbark', trade: 'General labourer', count: 13}
-        - {company: 'gc-ironbark', trade: 'Mason', count: 9}
+        - {company: 'gc-ironbark', trade: 'Carpenter', count: 11}
+        - {company: 'gc-ironbark', trade: 'General labourer', count: 14}
+        - {company: 'gc-ironbark', trade: 'Mason', count: 10}
         - {company: 'gc-ironbark', trade: 'Rigger', count: 4}
         - {company: 'gc-ironbark', trade: 'Scaffolder', count: 5}
         - {company: 'gc-ironbark', trade: 'Steel fixer', count: 10}
@@ -2167,7 +2142,7 @@ provisional_daily_reports:
         - {company: 'gc-ironbark', trade: 'Welder', count: 2}
         - {company: 'mep-palmcool', trade: 'Duct fabricator', count: 2}
         - {company: 'mep-palmcool', trade: 'Electrician', count: 10}
-        - {company: 'mep-palmcool', trade: 'General labourer', count: 1}
+        - {company: 'mep-palmcool', trade: 'General labourer', count: 2}
         - {company: 'mep-palmcool', trade: 'HVAC technician', count: 5}
         - {company: 'mep-palmcool', trade: 'Pipefitter', count: 4}
         - {company: 'mep-palmcool', trade: 'Plumber', count: 2}
@@ -2231,9 +2206,9 @@ provisional_daily_reports:
         - {company: 'dom-quillon-hvac', trade: 'HVAC technician', count: 7}
         - {company: 'dom-tidemark-wp', trade: 'General labourer', count: 1}
         - {company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', count: 8}
-        - {company: 'gc-ironbark', trade: 'Carpenter', count: 10}
-        - {company: 'gc-ironbark', trade: 'General labourer', count: 13}
-        - {company: 'gc-ironbark', trade: 'Mason', count: 9}
+        - {company: 'gc-ironbark', trade: 'Carpenter', count: 11}
+        - {company: 'gc-ironbark', trade: 'General labourer', count: 14}
+        - {company: 'gc-ironbark', trade: 'Mason', count: 10}
         - {company: 'gc-ironbark', trade: 'Rigger', count: 4}
         - {company: 'gc-ironbark', trade: 'Scaffolder', count: 6}
         - {company: 'gc-ironbark', trade: 'Steel fixer', count: 9}
@@ -2260,9 +2235,8 @@ provisional_daily_reports:
         - {equipment: 'eqp-009', state: 'worked', hours: 5}
         - {equipment: 'eqp-010', state: 'worked', hours: 7.5}
       work:
-        - {activity: 'bla-076', floor: 'L5', note: 'Plaster application', note_ar: 'تطبيق اللياسة'}
         - {activity: 'bla-103', floor: 'L4', note: 'Ceiling framing and partitions', note_ar: 'هياكل الأسقف والقواطع'}
-        - {activity: 'bla-008', floor: 'L6', note: 'Unit lifting, fixing and sealing', note_ar: 'رفع وحدات الواجهة وتثبيتها وعزلها'}
+        - {activity: 'bla-008', floor: 'L6', note: 'Frame fixing, glazing and sealing', note_ar: 'تثبيت الإطارات وتركيب الزجاج والعزل'}
         - {activity: 'bla-093', floor: 'L9', note: 'Pipe runs and pressure tests', note_ar: 'مد المواسير واختبارات الضغط'}
         - {activity: 'bla-015', floor: 'L9', note: 'Conduit, trays and wiring', note_ar: 'المواسير والحوامل والأسلاك'}
         - {activity: 'bla-095', floor: 'L7', note: 'Conduit, trays and wiring', note_ar: 'المواسير والحوامل والأسلاك'}
@@ -2310,7 +2284,7 @@ provisional_daily_reports:
         - {company: 'dom-quillon-hvac', trade: 'HVAC technician', count: 6}
         - {company: 'dom-tidemark-wp', trade: 'General labourer', count: 1}
         - {company: 'dom-tidemark-wp', trade: 'Waterproofing applicator', count: 8}
-        - {company: 'gc-ironbark', trade: 'Carpenter', count: 7}
+        - {company: 'gc-ironbark', trade: 'Carpenter', count: 10}
         - {company: 'gc-ironbark', trade: 'General labourer', count: 13}
         - {company: 'gc-ironbark', trade: 'Mason', count: 10}
         - {company: 'gc-ironbark', trade: 'Rigger', count: 4}
@@ -2342,7 +2316,7 @@ provisional_daily_reports:
         - {activity: 'bla-068', floor: 'L7', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
         - {activity: 'bla-069', floor: 'L10', note: 'Blockwork and lintels', note_ar: 'أعمال الطابوق والأعتاب'}
         - {activity: 'bla-016', floor: 'L4', note: 'Ceiling framing and partitions', note_ar: 'هياكل الأسقف والقواطع'}
-        - {activity: 'bla-057', floor: 'L8', note: 'Unit lifting, fixing and sealing', note_ar: 'رفع وحدات الواجهة وتثبيتها وعزلها'}
+        - {activity: 'bla-057', floor: 'L8', note: 'Frame fixing, glazing and sealing', note_ar: 'تثبيت الإطارات وتركيب الزجاج والعزل'}
         - {activity: 'bla-093', floor: 'L9', note: 'Pipe runs and pressure tests', note_ar: 'مد المواسير واختبارات الضغط'}
         - {activity: 'bla-015', floor: 'L9', note: 'Conduit, trays and wiring', note_ar: 'المواسير والحوامل والأسلاك'}
         - {activity: 'bla-095', floor: 'L7', note: 'Conduit, trays and wiring', note_ar: 'المواسير والحوامل والأسلاك'}

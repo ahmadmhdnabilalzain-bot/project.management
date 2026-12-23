@@ -1243,6 +1243,14 @@ class ProgrammeTests(unittest.TestCase):
         self.assertTrue(has(found, "REF", "milestone"))
 
 
+class ProgrammeSuccessorTests(unittest.TestCase):
+    def test_every_unfinished_activity_leads_on_to_another(self) -> None:
+        def cut(d: dict) -> None:
+            for activity in d["provisional_programme"]["activities"]:
+                activity["predecessors"] = [p for p in activity["predecessors"] if p["activity"] != "bla-059"]
+        self.assertTrue(has(run(cut), "PROV-PROGRAMME", "nothing follows"))
+
+
 class DailyReportTests(unittest.TestCase):
     def report(self, d: dict, day: int) -> dict:
         return next(r for r in d[DAILY]["reports"] if r["day"] == day)
@@ -1270,6 +1278,17 @@ class DailyReportTests(unittest.TestCase):
 
     def test_work_names_an_activity_under_way_that_day(self) -> None:
         self.broken(lambda d: self.report(d, -1)["work"][0].update(activity="bla-023"), "not under way")
+
+    def test_work_does_not_start_before_the_activity_did(self) -> None:
+        def early(d: dict) -> None:
+            self.report(d, -30)["work"][0].update(activity="bla-057")
+        self.broken(early, "not under way")
+
+    def test_a_report_shows_at_least_those_at_a_toolbox_talk(self) -> None:
+        def fewer(d: dict) -> None:
+            for row in self.report(d, -9)["manpower"]:
+                row["count"] = 0
+        self.broken(fewer, "toolbox talk")
 
     def test_a_named_delivery_arrived_that_day(self) -> None:
         def move(d: dict) -> None:
