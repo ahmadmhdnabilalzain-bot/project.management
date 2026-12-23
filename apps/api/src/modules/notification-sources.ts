@@ -1,5 +1,5 @@
 import { Global, Module } from '@nestjs/common';
-import type { ModuleSwitches } from '@pm/contracts';
+import { type ModuleSwitches, WORKFLOW_ENGINE_RECORD_TYPES } from '@pm/contracts';
 import { PinoLogger } from 'nestjs-pino';
 import type { DeferredDatabase, ScopedDatabase } from '../platform/database/deferred-database.js';
 import { Database } from '../platform/database/database.js';
@@ -8,6 +8,7 @@ import type { EventLogger } from '../platform/events/observability/ports.js';
 import { MODULE_SWITCHES } from '../platform/modules/module-switches.token.js';
 import { describeBlockers } from './blockers/blocker.describe.js';
 import { blockerRaisedNotification } from './blockers/blocker.notifications.js';
+import { describeSubmittals } from './document-control/submittals/submittal.describe.js';
 import { createNotificationTypeRegistry } from './platform/notifications/domain/notification-type.js';
 import { createRecordDescribers } from './platform/notifications/domain/record-describers.js';
 import { notificationPlanner } from './platform/notifications/planner/notification-planner.js';
@@ -15,27 +16,40 @@ import {
   NOTIFICATION_SOURCES,
   type NotificationSources,
 } from './platform/notifications/registration.js';
+import {
+  workflowRecordClosed,
+  workflowRecordReturned,
+} from './platform/notifications/types/workflow-record-answered.js';
 import { workflowStepAssigned } from './platform/notifications/types/workflow-step-assigned.js';
 
 /**
  * Wiring, like `registry.ts`: the one place that names every module's notification types and
- * content ports. A module adds its record type and its port here; a type without a port stops
- * start-up. What a switched-off module contributes is skipped by the planner and the feed.
+ * content ports. A module adds its record type and its port here. A type named here without a port
+ * stops start-up, and so does a switched-on record type of the approval engine: its events name it,
+ * and without a port nobody would be told (RULINGS §16). What a switched-off module contributes is
+ * skipped by the planner and the feed.
  */
 export function notificationSources(
   switches: ModuleSwitches,
   database: ScopedDatabase,
   logger: Pick<EventLogger, 'warn'>,
+  engineRecordTypes: readonly string[] = WORKFLOW_ENGINE_RECORD_TYPES,
 ): NotificationSources {
+  const onEngine = engineRecordTypes.filter((type) => switches.isRecordTypeEnabled(type));
   return {
     switches,
     types: createNotificationTypeRegistry([
       workflowStepAssigned,
+      workflowRecordReturned,
+      workflowRecordClosed,
       blockerRaisedNotification(logger),
     ]),
     describers: createRecordDescribers(
-      ['blocker'],
-      [['blocker', describeBlockers(database, logger)]],
+      [...new Set(['blocker', ...onEngine])],
+      [
+        ['blocker', describeBlockers(database, logger)],
+        ['submittal', describeSubmittals(database, logger)],
+      ],
     ),
   };
 }

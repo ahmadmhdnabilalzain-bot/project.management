@@ -2,8 +2,8 @@
 
 The in-app notifications of ADR-0015: the type registry, the tables, the planner that writes them
 the feed that reads them and its HTTP routes (P-NTF1). The planner is registered with the worker
-through `registration.ts`, which also gives the feed its types and record sources. No module
-registers a record type yet, so nothing is planned or shown.
+through `registration.ts`, which also gives the feed its types and record sources. Blockers and submittals
+register theirs in `modules/notification-sources.ts`.
 
 ## What is here
 
@@ -14,7 +14,8 @@ registers a record type yet, so nothing is planned or shown.
 | `ports.ts`                           | What a registering module supplies: its recipients and `describe`.           |
 | `persistence/notification.schema.ts` | The tables and their row security.                                           |
 | `planner/notification-planner.ts`    | The consumer: one event, at most one row per person.                         |
-| `types/`                             | The declared types. So far `workflow.step_assigned`.                         |
+| `types/`                             | The types of the approval engine: a step assigned, a record returned/closed. |
+| `seat-reader.ts`                     | What a person may do on a project, for a `describe` port.                    |
 | `feed/notification-feed.ts`          | List, unread count, mark one and mark all as read.                           |
 
 ## Rules a type must keep
@@ -31,7 +32,13 @@ registers a record type yet, so nothing is planned or shown.
 For each event it asks every type of that event for its recipients, then drops a person who was
 removed, muted that optional class, or may not see the record (`describe` of the record type,
 registered by the owning module; no port means nobody). Build the ports with
-`createRecordDescribers(recordTypes, ports)`: a registered record type with no port stops start-up.
+`createRecordDescribers(recordTypes, ports)`: a named record type with no port stops start-up, and
+so does a switched-on record type of the approval engine (RULINGS §16).
+
+A returned or closed record is told to whoever sent it, which the planner reads with
+`workflow_instance_submitters` (it binds no organisation, so it cannot read the instance). A
+withdrawal tells nobody. Review reminders, breaches and escalations have no type yet: a submittal
+has no review due date.
 An event for a type it does not know is counted (`no_describer`) and logged by type only. Two types for one person make one row, of
 the stronger class. If `describe` fails, the delivery fails and is retried.
 
