@@ -14,22 +14,28 @@ export const lostKeyInput = z.object({
   reason: z.string().trim().min(1).max(LOST_REASON_MAX),
   /** No newer snapshot holds the master key version of this key, for example after a recovery. */
   versionGone: z.boolean().default(false),
+  /** Also start a new key version for the person, when the lost key is their current one. */
+  newVersion: z.boolean().default(false),
 });
 
 /**
  * Marks the named key as lost, with its audit event in the same transaction. A wrong store opens
  * nothing, so every key would look lost to it: the canary must open first. The canary's own key is
  * never marked; it is planted again instead.
+ *
+ * With `newVersion` the person also gets a new current key, so that new values can be stored for
+ * them (RULINGS §22). It runs after the mark has committed, so a failure there leaves the key marked
+ * and the same command can be run again. Returns whether anything changed.
  */
 export async function markKeyLost(
   holders: KeyHolders,
-  keys: Pick<PersonKeyUpkeep, 'markLost'>,
+  keys: Pick<PersonKeyUpkeep, 'markLost' | 'replaceLost'>,
   canary: Pick<KeyCanary, 'check'>,
   audit: Pick<AuditWriter, 'record'>,
   input: z.infer<typeof lostKeyInput>,
 ): Promise<boolean> {
   await requireOwnStore(holders, canary);
-  return inHolderOfKey(holders, async (tx) => {
+  const marked = await inHolderOfKey(holders, async (tx) => {
     const { keyId, reason, versionGone } = input;
     if (!(await keys.markLost(tx, keyId, reason, { versionGone }))) return false;
     await audit.record(tx, {
@@ -41,6 +47,20 @@ export async function markKeyLost(
     });
     return true;
   });
+  if (!input.newVersion) return marked;
+  const replaced = await inHolderOfKey(holders, async (tx) => {
+    const newKeyId = await keys.replaceLost(tx, input.keyId);
+    if (newKeyId === null) return false;
+    await audit.record(tx, {
+      actorType: 'system',
+      action: KEY_AUDIT_ACTIONS.lostKeyReplaced,
+      recordType: 'person_data_key',
+      recordId: input.keyId,
+      after: { newKeyId },
+    });
+    return true;
+  });
+  return marked || replaced;
 }
 
 /** Takes the lost mark off a key that opens, with its audit event. Needs no custodian. */

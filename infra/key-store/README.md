@@ -437,6 +437,20 @@ also the case after a recovery, add `--no-newer-snapshot` after the reason. It w
 lost key stops blocking the start-up proof, which logs how many there are. Its row and wrapped bytes
 stay. Reading that person's data answers `DATA_KEY_LOST`, which is not an erasure.
 
+**A new key for the person.** While the key that is marked lost is a person's current one, nothing
+new can be stored for them: every such request answers `DATA_KEY_LOST`. When you do not expect to
+find a good copy soon, run the same command again with `--new-version` (or add it the first time):
+
+```sh
+docker compose run --rm <api service> \
+  node dist/platform/crypto/cli/mark-key-lost.js <tenant uuid> <key uuid> "<reason, no names>" \
+  --new-version
+```
+
+The person gets a new current key and the command writes an audit event. The lost row stays, so what
+it sealed still answers `DATA_KEY_LOST` and can still be recovered; a recovered key opens its old
+values again and the new key stays current. The command does nothing for an earlier version.
+
 A mark comes off in one of two ways, neither needing anything from a person's data. When a good copy
 of the escrow column is found, recover again with `--even-if-canary-opens`. When the key opens under
 the current store (its row was restored), no custodian is needed:
@@ -490,6 +504,6 @@ too.
 | `RECOVERY_NOT_NEEDED` | The store already opens this database | Nothing to do; after a partial recovery add `--even-if-canary-opens` |
 | `RECOVERY_NOT_CONFIRMED` | `--into-store` missing or not this store | Check which store `KEY_STORE_URL` names, then pass its Cluster ID |
 | `KEY_STORE_NOT_PROVEN` (503 on new person data) | No proof has succeeded since the API started | Unseal the store or issue new tokens; the next readiness check proves it |
-| `DATA_KEY_LOST` | A key an operator marked lost | Find a good copy of its row, then recover (section 8) |
+| `DATA_KEY_LOST` | A key an operator marked lost | Find a good copy of its row, then recover (section 8). To store new values for the person, `mark-key-lost` with `--new-version` |
 | Recovery fails on the canary alone | The canary's own copy is damaged | As the database owner, delete the canary's rows (`key_canary`, and `person_data_key` of the reserved id), then `plant` and recover again |
 | `CANARY_MISSING` | Never planted, or the database is from before it | `key-canary plant` on a new installation only |

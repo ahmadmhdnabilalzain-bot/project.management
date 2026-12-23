@@ -82,3 +82,21 @@ describe('a text above the maximum length', () => {
     expect(scanForMoney('a'.repeat(MONEY_GUARD_MAX_LENGTH))).toEqual({ clean: true });
   });
 });
+
+describe('near misses beside nationality words and bracketed text', () => {
+  it.each([
+    'US 500 series',
+    '500 American oak doors',
+    'Saudi 500 mm pipe',
+    'Indian 500 grade granite',
+    'UAE 5 year warranty',
+    'BUS 500 duct',
+    '500 (five hundred) doors',
+    '500 (east wing) sockets',
+    '5,000 (five thousand) kg',
+    'AED (station) by gate',
+    'عدد 500 سعودي',
+  ])('passes %s', (text) => {
+    expect(scanForMoney(text)).toEqual({ clean: true });
+  });
+});

@@ -72,6 +72,13 @@ const approximation = (dot: string): string =>
 const IN_WORD = `(?<![A-Za-z])${hideable(anyCase('in'))}(?![A-Za-z])`;
 
 /**
+ * One bracketed run of letters between a number and its token, the usual contract style:
+ * "5,000 (five thousand) dirhams", "AED (five thousand) 5,000". Bounded, and it cannot hold a
+ * bracket or a digit, so each opening bracket matches one way only.
+ */
+const BRACKETED_WORDS = `[(\\[{][A-Za-z\\u00C0-\\u024F\\u0621-\\u064A\\u0671-\\u06D3 \\u0001,\\-]{1,160}[)\\]}]`;
+
+/**
  * The gap between a token and its number. When a glued dash is part of a code, the gap may not
  * START with code punctuation; after a space or a mark it may hold anything.
  */
@@ -168,14 +175,16 @@ function compileRow(row: GuardRow, magnitudes: readonly MagnitudeRow[]): RegExp 
   const magnitude =
     magnitudes.length === 0 ? undefined : `(?:${magnitudes.map(magnitudeSource).join('|')})`;
   const number = row.amount ?? NUMBER;
-  const separator = `${separatorSource(row)}(?:\\.(?=\\d))?`;
+  const afterBracket = `[${MARKS}${LONG_SIGNS}]{0,${String(MAX_GAP)}}`;
+  const separator = `${separatorSource(row)}(?:${BRACKETED_WORDS}${afterBracket})?(?:\\.(?=\\d))?`;
   const tokenThenNumber = `${token}${separator}${number}`;
   // An opening bracket counts only when it closes round the token: "500 (AED)", not "2 (AED station)".
   const inside = `[ *_"'\`]{0,4}`;
   const closed = `(?:[(\\[{]${inside}${token}${inside}[)\\]}]|${token})`;
   const gap = gapSource(row);
+  const words = `(?:${BRACKETED_WORDS}${gap})?`;
   const anyDigit = row.amount === undefined ? '|\\d' : '';
-  const numberThenToken = `(?:(?<![\\d.,])${number}${anyDigit})${gap}${magnitude === undefined ? '' : `(?:${magnitude}${gap}){0,${String(MAX_MAGNITUDES)}}`}${closed}`;
+  const numberThenToken = `(?:(?<![\\d.,])${number}${anyDigit})${gap}${magnitude === undefined ? '' : `(?:${magnitude}${gap}){0,${String(MAX_MAGNITUDES)}}`}${words}${closed}`;
   const scaled =
     row.amount === undefined ? [] : scaledShapes(token, separator, closed, gap, magnitudes);
   return new RegExp(

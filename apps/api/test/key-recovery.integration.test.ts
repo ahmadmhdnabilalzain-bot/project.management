@@ -204,11 +204,17 @@ const sealed = () => new CryptoError(CRYPTO_ERROR_REASONS.keyStoreSealed, 'seale
 const proveHeld = (services: ReturnType<typeof on>) => proveHeldKeys(holders, services.keys);
 
 const audit = new AuditWriter();
-const mark = (services: ReturnType<typeof on>, keyId: string, versionGone = true) =>
+const mark = (
+  services: ReturnType<typeof on>,
+  keyId: string,
+  versionGone = true,
+  newVersion = false,
+) =>
   markKeyLost(holders, services.keys, services.canary, audit, {
     keyId,
     reason: 'escrow copy damaged',
     versionGone,
+    newVersion,
   });
 
 describe('a key that cannot be recovered', () => {
@@ -244,6 +250,33 @@ describe('a key that cannot be recovered', () => {
       },
     ]);
     await expect(mark(after, damaged.keyId)).resolves.toBe(false);
+  });
+
+  it('is replaced by a new key version only when the operator asks, once, and audited', async () => {
+    const { after, damaged, copy } = await partlyRecovered();
+    await mark(after, damaged.keyId);
+
+    await expect(mark(after, damaged.keyId, true, true)).resolves.toBe(true);
+    await expect(mark(after, damaged.keyId, true, true)).resolves.toBe(false);
+
+    const next = await firstKey(after, HOLDER_A, PERSON_1);
+    expect(next.keyId).not.toBe(damaged.keyId);
+    const read = () =>
+      holders.run(HOLDER_A, (tx) => after.keys.byKeyId(tx, damaged.keyId, PERSON_1));
+    await expect(read()).rejects.toMatchObject({ reason: CRYPTO_ERROR_REASONS.dataKeyLost });
+    const { rows } = await postgres.adminPool.query(
+      `select record_id from audit_event where action = 'keys.person_data_key_replaced'`,
+    );
+    expect(rows).toEqual([{ record_id: damaged.keyId }]);
+
+    // A copy found later still opens what the old version sealed; the new version stays current.
+    await postgres.adminPool.query(
+      'update person_data_key set escrow_wrapped_key = $2 where key_id = $1',
+      [damaged.keyId, copy],
+    );
+    await recoverFromEscrow(holders, after.keys, after.canary, privateKey, AGAIN);
+    await expect(read()).resolves.toEqual(damaged);
+    await expect(firstKey(after, HOLDER_A, PERSON_1)).resolves.toEqual(next);
   });
 
   it('comes back when its copy is found', async () => {

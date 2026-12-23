@@ -52,6 +52,11 @@ describe('cost of hostile input of the maximum length', () => {
     ],
     ['approx with full stops', `AED ${repeatTo('approx.. ')}x1`],
     ['full stops round site terms', repeatTo('1 approx.......... thousand....... in AED room ')],
+    ['bracketed words before a number', `AED ${repeatTo('(approx)')}x1`],
+    ['unclosed brackets of words', repeatTo(`AED (${'five '.repeat(30)}`) + ' 1'],
+    ['bracketed words after many numbers', repeatTo(`5 (${'five '.repeat(20)}) `)],
+    ['bracketed words and every token', repeatTo(`${ALL_TOKENS}5 (five thousand) 0" `)],
+    ['nationality words without a currency', repeatTo('500 US 500 Saudi U.S. dolla 1 ')],
     ['many near site terms', repeatTo('1 | AED station in AED room DB/AED/1 AED-01 ')],
   ])('stays within the bound on %s', (_label, text) => {
     const hostile = text.slice(0, MONEY_GUARD_MAX_LENGTH);

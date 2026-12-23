@@ -41,6 +41,8 @@ interface AuthAuditEventFields {
   readonly sessionHash?: string;
   /** Names this event: evidence points to it, and the chain entry can be looked up by it. */
   readonly eventId?: string;
+  /** The record the event is about, for the chain entry: what a suspended company took. */
+  readonly record?: { readonly type: string; readonly id: string };
   readonly iss?: string;
   readonly sub?: string;
   readonly identityId?: string;

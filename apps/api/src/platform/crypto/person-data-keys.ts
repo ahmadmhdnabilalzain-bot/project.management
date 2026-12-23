@@ -16,7 +16,6 @@ import {
   boundScope,
   type DataKey,
   destroyed,
-  lost,
   parseSubjectId,
   unwrapStored,
   wipe,
@@ -120,6 +119,10 @@ export class PersonDataKeys {
    * Data-key rotation: the current key becomes an earlier version and a new current key is created.
    * Returns the new current key id. A person with no key yet just gets their first one. Refuses an
    * erased person. Two concurrent rotations end with one new key, not two.
+   *
+   * A current key marked lost is retired like any other (RULINGS §22): its row stays, and what it
+   * sealed still answers `DATA_KEY_LOST`. The key command that asks for this writes the audit
+   * event (`markKeyLost`); `forSubject` never replaces a lost key by itself.
    */
   async rotate(tx: TenantTransaction, subjectId: string): Promise<{ readonly keyId: string }> {
     const subject = parseSubjectId(subjectId);
@@ -127,9 +130,6 @@ export class PersonDataKeys {
     const current = await this.store.findCurrent(tx, subject);
     if (current === null) {
       return { keyId: (await this.createCurrent(tx, tenantId, subject)).keyId };
-    }
-    if (current.lostAt !== null) {
-      throw lost(current.keyId);
     }
     if (current.wrapped === null) {
       throw destroyed(current.keyId);
@@ -154,7 +154,12 @@ export class PersonDataKeys {
     }
     const created = await this.insertCurrent(tx, next);
     this.logger.info(
-      { subjectId: subject, retiredKeyId: retired.keyId, keyId: created.keyId },
+      {
+        subjectId: subject,
+        retiredKeyId: retired.keyId,
+        keyId: created.keyId,
+        ...(retired.lostAt !== null && { retiredAsLost: true }),
+      },
       'Person data key rotated',
     );
     return { keyId: created.keyId };
