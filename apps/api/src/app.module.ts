@@ -5,6 +5,7 @@ import { AuthSessionModule } from './modules/auth-session/index.js';
 import { NotificationSourcesModule } from './modules/notification-sources.js';
 import { modulesFor } from './modules/registry.js';
 import { AuthzModule } from './platform/authz/authz.module.js';
+import { CursorModule } from './platform/http/cursor/cursor.module.js';
 import { CalendarModule } from './platform/calendar/calendar.module.js';
 import { AuditModule } from './platform/audit/audit.module.js';
 import { CryptoModule } from './platform/crypto/crypto.module.js';
@@ -35,6 +36,7 @@ export class AppModule {
         ProjectStagesModule,
         MoneyGuardModule,
         CalendarModule,
+        CursorModule,
         CryptoModule,
         GrantsModule,
         AuthzModule,
