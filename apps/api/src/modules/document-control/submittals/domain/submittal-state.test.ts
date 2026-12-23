@@ -23,8 +23,8 @@ const ALLOWED: Readonly<Record<SubmittalCommand, readonly SubmittalState[]>> = {
   edit: ['draft'],
   submit: ['draft'],
   recall: ['submitted', 'in_review'],
-  withdraw: ['draft', 'returned', 'rejected'],
-  startRevision: ['returned', 'rejected', 'approved', 'approved_with_comments'],
+  withdraw: ['draft', 'submitted', 'in_review', 'returned', 'rejected'],
+  startRevision: ['returned', 'rejected', 'approved', 'approved_with_comments', 'withdrawn'],
 };
 
 describe('checkCommand', () => {

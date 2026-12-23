@@ -43,6 +43,10 @@ export const EVENT_SCOPE_CLASSES: Readonly<Record<string, EventScopeClass>> = {
   'blocker.raised.v1': 'WSH',
   'blocker.status_changed.v1': 'WSH',
   'weather.observed.v1': 'WSH',
+  // Meetings are reached by record grants.
+  'meeting.changed.v1': 'GRT',
+  'meeting_series.ended.v1': 'GRT',
+  'meeting_series.invited.v1': 'GRT',
   'form_version.published.v1': 'TEN',
   'document.canonical_copy_requested.v1': 'GRT',
   // The register of companies and who may sign in: tenant-wide, no project.

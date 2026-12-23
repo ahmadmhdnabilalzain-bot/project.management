@@ -14,13 +14,24 @@ import {
   type SubmittalListResponse,
   type UpdateSubmittalRequest,
 } from '@pm/contracts';
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  focusManager,
+  noop,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+import { useEffect, useEffectEvent } from 'react';
 import { unexpectedAnswer, unlessRefused } from '../../api/answers';
 import { useApiClient } from '../../api/api-client-context';
 import { projectQueryKeys, type ProjectScope } from '../../api/query-keys';
 import { MIN_SEARCH_LENGTH } from '../document-control/register-filters';
 import { useOperationKey } from './operation-key';
 import type { RegisterView } from './register-view';
+
+/** How often the record is read while a copy is being made. */
+const COPY_POLL_MS = 4_000;
 
 /** Under the project's key, so it is dropped with the project's own answers. */
 const submittalsKey = (scope: ProjectScope, projectId: string) =>
@@ -50,21 +61,56 @@ export function useSubmittalRegister(scope: ProjectScope, projectId: string, vie
 }
 
 export function useSubmittal(scope: ProjectScope, projectId: string, submittalId: string) {
+  const { queryKey, ask } = useRecord(scope, projectId, submittalId);
+  const query = useQuery({ queryKey, queryFn: ask(false) });
+  return { ...query, data: unlessRefused(query.data, query.error) };
+}
+
+/**
+ * Reads the record again while a file's copy for review is being made. Marked as asked by a
+ * timer: a screen nobody attends must not keep its session alive.
+ */
+export function useWatchCopies(
+  scope: ProjectScope,
+  projectId: string,
+  submittal: SubmittalDetail | undefined,
+) {
+  const queries = useQueryClient();
+  const { queryKey, ask } = useRecord(scope, projectId, submittal?.id ?? '');
+  const isMaking = submittal?.files.some((file) => file.copyState === 'pending') === true;
+  const askAgain = useEffectEvent(() => {
+    // A hidden tab asks nothing: coming back to it asks.
+    if (!focusManager.isFocused()) return;
+    // The failure, if any, lands in the query's state like any other.
+    void queries.query({ queryKey, queryFn: ask(true), staleTime: 0 }).catch(noop);
+  });
+  useEffect(() => {
+    if (!isMaking) return undefined;
+    const timer = setInterval(() => {
+      askAgain();
+    }, COPY_POLL_MS);
+    return () => {
+      clearInterval(timer);
+    };
+  }, [isMaking, submittal?.id]);
+}
+
+function useRecord(scope: ProjectScope, projectId: string, submittalId: string) {
   const client = useApiClient();
-  const query = useQuery({
-    queryKey: [...submittalsKey(scope, projectId), submittalId],
-    queryFn: async ({ signal }): Promise<SubmittalDetail> => {
+  const ask =
+    (isBackground: boolean) =>
+    async ({ signal }: { readonly signal: AbortSignal }): Promise<SubmittalDetail> => {
       const { data, status } = await client.call(getSubmittalRoute, {
         signal,
         params: { projectId, submittalId },
+        isBackground,
       });
       if (!('revisions' in data)) {
         throw unexpectedAnswer(getSubmittalRoute.operationId, status);
       }
       return data;
-    },
-  });
-  return { ...query, data: unlessRefused(query.data, query.error) };
+    };
+  return { queryKey: [...submittalsKey(scope, projectId), submittalId], ask };
 }
 
 /**

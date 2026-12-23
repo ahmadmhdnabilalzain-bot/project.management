@@ -59,7 +59,10 @@ export async function requestCanonicalCopy(
       sourceSha256: request.sourceSha256,
     })
     .onConflictDoNothing({ target: grtDocumentJobs.attachmentId })
-    .returning({ id: grtDocumentJobs.id });
+    .returning({ id: grtDocumentJobs.id })
+    .catch((error: unknown) => {
+      throw refusedWrite(error) ? writeForbidden() : error;
+    });
   if (inserted.length === 0) {
     const existing = await readCanonicalCopy(tx, attachmentId);
     if (existing === undefined) {
@@ -122,7 +125,7 @@ export async function restartCanonicalCopy(
 function refusedWrite(error: unknown): boolean {
   for (let at: unknown = error; at instanceof Error; at = at.cause) {
     const { code } = at as Error & { readonly code?: unknown };
-    if (code === '42501') return at.message.includes('"grt_writer_update"');
+    if (code === '42501') return /"grt_writer_(insert|update)"/.test(at.message);
   }
   return false;
 }
