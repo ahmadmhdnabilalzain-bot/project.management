@@ -175,6 +175,7 @@ const WITH_SCOPE_CALLERS = [
   // The demo drawings: the holder of each sheet, derived from the participant rows.
   'modules/document-control/pins/pins.controller.ts',
   'modules/document-control/register/demo-seed.ts',
+  'modules/document-control/register/drawing-print.service.ts',
   // Issues published drawings to a company that became active: one scope per originating company,
   // read from the drawings of the project the signed event names, and only while it is active.
   'modules/document-control/register/issue-on-activation.consumer.ts',
@@ -315,6 +316,7 @@ const PARTY_BINDING_FILES = [
   'modules/document-control/pins/measure-sheets.consumer.ts',
   'modules/document-control/pins/pins.controller.ts',
   'modules/document-control/register/demo-seed.ts',
+  'modules/document-control/register/drawing-print.service.ts',
   // The demo submittals: the company of each seeded person, from the provisioning caller.
   // Requests for information: each binds the company that acts or reads, under its grants.
   'modules/document-control/rfis/demo-seed.ts',
@@ -334,6 +336,8 @@ const PARTY_BINDING_FILES = [
   'platform/events/consumers/outside-effect.ts',
   // Acts as the company of its signed event, to copy a file that company added.
   'platform/documents/jobs/canonical-copy.consumer.ts',
+  // Acts as the company of its signed event, to make the PDF of a drawing that company added.
+  'platform/documents/jobs/dxf-conversion.consumer.ts',
   // Acts as the company of its signed event, which asked for the document in its own act.
   'platform/documents/jobs/document-render.consumer.ts',
   // Acts as the company the job was made for, and can only put that job back in the queue, a few
@@ -386,6 +390,7 @@ describe('who may bind a request scope', () => {
     expect(filesMatching(/file_generator/)).toEqual([
       'platform/documents/jobs/canonical-copy.consumer.ts',
       'platform/documents/jobs/document-render.consumer.ts',
+      'platform/documents/jobs/dxf-conversion.consumer.ts',
       'platform/grants/grant-roles.ts',
     ]);
   });

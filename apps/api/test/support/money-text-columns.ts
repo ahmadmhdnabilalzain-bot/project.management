@@ -77,6 +77,15 @@ export const TEXT_COLUMN_DECLARATIONS: Readonly<Record<string, TextColumnDeclara
   'drawing_pin_placements.status': { notFreeText: 'one of three, enforced by a check' },
   'drawing_pins.subject_type': { notFreeText: 'a registered record type key' },
   'drawing_revision_sheets.file_sha256': { notFreeText: 'a hash the server computed' },
+  'grt_conversion_jobs.failure_code': { notFreeText: 'a code, its shape enforced by a check' },
+  'grt_conversion_jobs.record_type': { notFreeText: 'a registered record type key' },
+  'grt_conversion_jobs.report': {
+    notFreeText:
+      'written by the worker only: page sizes, and names of fonts, references and object kinds read from the drawing file, which is itself on the record',
+  },
+  'grt_conversion_jobs.result_sha256': { notFreeText: '64 hex characters, enforced by a check' },
+  'grt_conversion_jobs.source_sha256': { notFreeText: '64 hex characters, enforced by a check' },
+  'grt_conversion_jobs.status': { notFreeText: 'set by the lease statements, enforced by a check' },
   'grt_document_jobs.failure_code': { notFreeText: 'a code, its shape enforced by a check' },
   'grt_document_jobs.record_type': { notFreeText: 'a registered record type key' },
   'grt_document_jobs.result_sha256': { notFreeText: '64 hex characters, enforced by a check' },

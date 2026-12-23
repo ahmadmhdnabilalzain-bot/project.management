@@ -25,7 +25,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { unexpectedAnswer, unlessRefused } from '../../api/answers';
 import { useApiClient } from '../../api/api-client-context';
 import { projectQueryKeys, type ProjectScope } from '../../api/query-keys';
-import { useOperationKey } from '../submittals/operation-key';
+import { useOperationKey } from '../../api/use-operation-key';
 import type { RegisterView } from './register-view';
 
 /** Under the project's key, so it is dropped with the project's own answers. */

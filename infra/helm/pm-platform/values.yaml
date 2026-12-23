@@ -454,7 +454,8 @@ worker:
       memory: 256Mi
     limits:
       cpu: "1"
-      # One file is read into memory, and its copy made in a child of up to 768 MiB.
+      # One file is read into memory, and its copy made in a child of up to 768 MiB. Set 2Gi where
+      # DXF drawings are converted (DRAWING_CONVERSION_ENABLED): that child takes up to 1 GiB.
       memory: 1280Mi
   topologySpreadConstraints:
     - maxSkew: 1

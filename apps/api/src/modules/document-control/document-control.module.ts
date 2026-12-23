@@ -1,4 +1,3 @@
-import { type AppConfig, APP_CONFIG } from '../../config/index.js';
 import type { ModuleSwitches } from '@pm/contracts';
 import { Inject, Module, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
@@ -43,6 +42,16 @@ import { pinHooks } from './pins/pin-hooks.js';
 import { PinController } from './pins/pins.controller.js';
 import { PinService } from './pins/pins.service.js';
 import { SHEET_SIZES, type SheetSizes, recordedSheets } from './pins/sheet-sizes.js';
+import { APP_CONFIG, type AppConfig } from '../../config/index.js';
+import {
+  createOverlayCompositor,
+  type PrintCompositor,
+} from '../../platform/documents/overlay/sandbox.js';
+import { ObjectStorage } from '../../platform/storage/index.js';
+import { DrawingPrintService } from './register/drawing-print.service.js';
+import { PRINT_COMPOSITOR } from './register/print-compositor.js';
+import { printFonts } from './register/print-fonts.js';
+import { printSlots } from './register/print-slots.js';
 import { drawingRevisionAttachments } from './register/drawing.attachments.js';
 import { DrawingController } from './register/drawing.controller.js';
 import { setDrawingResourceDatabase } from './register/drawing.resource.js';
@@ -193,6 +202,38 @@ const calendars = new CalendarService(new DrizzleCalendarSettings());
       inject: [RfiService, IdempotencyService, CLOCK],
       useFactory: (rfis: RfiService, idempotency: IdempotencyService, clock: Clock) =>
         new RfiCommands(rfis, idempotency, clock),
+    },
+    {
+      // Less memory than a background job: this runs beside the API.
+      provide: PRINT_COMPOSITOR,
+      useFactory: () =>
+        createOverlayCompositor({
+          limits: { timeoutMs: 30_000, maxMemoryBytes: 384 * 1024 * 1024 },
+        }),
+    },
+    {
+      provide: DrawingPrintService,
+      inject: [Database, ObjectStorage, PRINT_COMPOSITOR, AuditWriter, Outbox, CLOCK, APP_CONFIG],
+      useFactory: (
+        database: Database,
+        storage: ObjectStorage,
+        compositor: PrintCompositor,
+        audit: AuditWriter,
+        outbox: Outbox,
+        clock: Clock,
+        config: AppConfig,
+      ) =>
+        new DrawingPrintService({
+          database,
+          storage,
+          compositor,
+          fonts: printFonts(),
+          audit,
+          outbox,
+          slots: printSlots(3),
+          clock,
+          webOrigin: config.auth?.publicOrigin,
+        }),
     },
     {
       provide: WorkPackageChoices,

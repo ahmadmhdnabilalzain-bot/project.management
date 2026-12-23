@@ -15,7 +15,7 @@ import { useEffect, useEffectEvent, useState } from 'react';
 import { unexpectedAnswer, unlessRefused } from '../../../api/answers';
 import { useApiClient } from '../../../api/api-client-context';
 import type { ProjectScope } from '../../../api/query-keys';
-import { useOperationKey } from '../operation-key';
+import { useOperationKey } from '../../../api/use-operation-key';
 import { submittalsKey } from '../submittal-queries';
 
 const contactsKey = (scope: ProjectScope, projectId: string, organisationId: string) =>

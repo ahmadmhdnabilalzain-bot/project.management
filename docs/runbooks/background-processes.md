@@ -227,6 +227,28 @@ The worker makes them (consumer `documents.render`) while the `document-control`
   `documents.render-again`; `requests` counts, six at most). Audit action:
   `submittal.documents_asked_again`.
 
+## The PDF of a DXF drawing
+
+The worker makes it (consumer `documents.dxf-conversion`). It is **off** unless the installation
+asks for it:
+
+- Build the API image with `--build-arg DRAWING_CONVERTER=true`: it adds Python and the pinned
+  libraries under `/opt/pm-cad`. The default image has neither.
+- Set `DRAWING_CONVERSION_ENABLED=true` on the API **and** the worker. The API then accepts
+  `image/vnd.dxf` uploads; the worker converts them after they pass the virus scan.
+- **Give the worker 2 GiB of memory** (Helm: `worker.resources.limits.memory: 2Gi`): the converter
+  runs beside the compositor and the other jobs.
+- The server needs Linux 5.13 or later with Landlock enabled. Without it every conversion ends
+  `FAILED` and is tried again.
+- One file at a time per worker, in a process of its own with no network: two minutes, 1 GiB of
+  address space, 300,000 drawn entities (every copy of a block counts) and 1,000,000 strokes
+  (every dash and hatch line). A larger drawing is refused as `TOO_LARGE`; 120,000 separate lines
+  fit. The uploader splits the drawing or uploads a PDF.
+- A job's state, failure code and the list of what could not be drawn are in
+  `grt_conversion_jobs`. A `failed` file is not tried again: the company uploads a PDF, or a
+  corrected DXF. Audit action of the uploader's check: `drawing.conversion_confirmed`.
+- Switching it off again keeps the PDFs already made. A job still queued stays queued.
+
 ## The canonical copy of an uploaded PDF
 
 The worker makes it (consumer `documents.canonical-copy`) while the `document-control` module is on.
