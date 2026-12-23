@@ -37,6 +37,7 @@ let admin: pg.Pool;
 let example: string;
 let projectId: string;
 let engineer: Browser;
+let hostBrowser: Browser;
 
 const rows = async (text: string, values: unknown[] = []): Promise<Record<string, unknown>[]> =>
   (await admin.query<Record<string, unknown>>(text, values)).rows;
@@ -106,6 +107,7 @@ beforeAll(async () => {
     installation.app,
   );
   const host = (await signIn(first.token, email)).browser;
+  hostBrowser = host;
   projectId = (await made<{ id: string }>(host, '/project-register', { name: 'Tower', code: 'T1' }))
     .id;
   const contractor = (
@@ -470,5 +472,54 @@ describe('import-structure', () => {
     } finally {
       await fresh.close();
     }
+  });
+});
+
+describe('the list of locations', () => {
+  interface Listed {
+    data: { code: string; level: number; parentId: string | null; id: string }[];
+    page: { nextCursor: string | null };
+  }
+  const get = (who: Browser, path: string) => who.request('GET', `/api/v1${path}`);
+  const route = (id: string) => `/projects/${id}/locations`;
+
+  it('gives a person on the project its locations in tree order, a page at a time', async () => {
+    const first = (await get(engineer, `${route(projectId)}?limit=3`)).json<Listed>();
+    const rest = (
+      await get(engineer, `${route(projectId)}?limit=100&cursor=${String(first.page.nextCursor)}`)
+    ).json<Listed>();
+
+    const all = [...first.data, ...rest.data];
+    expect(all.map((row) => `${row.code}:${String(row.level)}`)).toEqual([
+      'P1:1',
+      'B1:2',
+      'L01:3',
+      'L02:3',
+      'L03:3',
+    ]);
+    expect(all[1]?.parentId).toBe(all[0]?.id);
+    expect(rest.page.nextCursor).toBeNull();
+  });
+
+  it('gives the host the same list at set-up, without a seat', async () => {
+    const answer = await get(hostBrowser, `/project-register/${projectId}/locations`);
+
+    expect(answer.statusCode, answer.body).toBe(200);
+    expect(answer.json<Listed>().data).toHaveLength(5);
+  });
+
+  it('never shows the locations of another project', async () => {
+    const other = (
+      await made<{ id: string }>(hostBrowser, '/project-register', { name: 'Other', code: 'OT' })
+    ).id;
+    await run(`${HEADER}\nZZ,,Elsewhere,,plot,`, true, 'OT');
+
+    const mine = (await get(engineer, route(projectId))).json<Listed>().data;
+    const theirs = (await get(hostBrowser, `/project-register/${other}/locations`)).json<Listed>();
+    const asStranger = await get(engineer, route(other));
+
+    expect(mine.map((row) => row.code)).not.toContain('ZZ');
+    expect(theirs.data.map((row) => row.code)).toEqual(['ZZ']);
+    expect([403, 404]).toContain(asStranger.statusCode);
   });
 });

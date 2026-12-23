@@ -109,6 +109,9 @@ const WITH_SCOPE_CALLERS = [
   // Progress: tenant and project of the route, no party binding (its tables are project scoped).
   // Reads the caller's participation and the leaf's attributes for the route guard, which has
   // therefore checked that the organisation takes part before the read service runs.
+  // Location names: tenant and project of the route, after the route's permission or, at set-up,
+  // the check that the caller's company sees the project. No party, so nothing owned is read.
+  'modules/project-structure/location-list.ts',
   'modules/progress/progress-read.service.ts',
   'modules/progress/progress.scope-loader.ts',
   // Site: tenant and project of the route. Weather and manual entries add the acting organisation
