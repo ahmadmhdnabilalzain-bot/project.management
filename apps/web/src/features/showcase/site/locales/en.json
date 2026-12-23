@@ -306,5 +306,21 @@
     "owner": "Held by",
     "back": "Way back",
     "backText": "Recovery plan due {{date}}: bracket batch 2 on site, a second window fixing team from level 7, and the assembly details sent to the consultant."
+  },
+  "building": {
+    "title": "The building today",
+    "help": "Each floor is coloured by the furthest stage that is at least half done there, from the programme. Choose a floor to see its work.",
+    "floors": "Floors",
+    "legend": "Legend",
+    "work": "Work on this floor: {{floor}}",
+    "none": "No activity of its own in the programme.",
+    "stage": {
+      "notStarted": "Not started",
+      "frame": "Frame",
+      "blockwork": "Blockwork",
+      "windows": "Windows",
+      "services": "Services",
+      "finishes": "Finishes"
+    }
   }
 }
