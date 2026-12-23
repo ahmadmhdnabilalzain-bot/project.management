@@ -2,23 +2,32 @@
 
 ## Rehearsal on the stand-in, 23 December
 
-Still running; worst first.
+`claude/p4-demo-host-final` at `d402992c`, after `up`, `data` and `age`, with the card sign-in, 1440, English. Finished 15:53 UTC. The branch has moved on since, to `5ee880e8`.
 
-### Urgent for the showing: waiting submittals contradict themselves
+### Worst first
 
-On a stand-in of `claude/p4-demo-host-final` (`d402992c`) after `data` and `age`: the Level 5 toilet core (SUB-LH-0014) says **"Review due 6 Jan 2027, 14 days left"** at the top and **"Due 18 Dec 2026, Overdue"** just below; the register says "Late by 5 days". Every aged submittal does this (checked in the database for 0014, 0031, 0041).
+| # | What a client would see | State | Fix |
+| --- | --- | --- | --- |
+| 1 | **The first screen says "MubinFlow · Project Management"** (and the browser tab; in Arabic "إدارة المشاريع"). The name is "MubinFlow - Projects" (L-082); the app behind it is right | **Open at `5ee880e8`** | `demoProduct` in `infra/render/demo/theme/mubinflow-demo/login/messages/`: `Projects` and `المشاريع` |
+| 2 | Aged submittals say "Review due 6 Jan, 14 days left" above "Due 18 Dec, Overdue", on screen and on the printed review sheet; some are due on 2 and 3 January, a weekend | Changed on the host branch (`dfbe6a10`, `cc3aa5ad`): **read, not run again** | The hosted demo needs the new `age.sql` on fresh data: `reset`, then `age`. Open one aged submittal afterwards |
+| 3 | The developer's home says "Nothing waits for you" beside "Offers that deviate, waiting for your decision: 2" (preview data) | Open | Make one of the two agree |
+| 4 | The preview "Spec vs submitted" tells the consultant 8 wait; the real register said 13 | Open | Leave the count off the preview, or match it |
+| 5 | The drawings register says revision P01, updated 23 December; the sheet's title block says Rev A | Open | One of the two, in the demo data |
 
-**Cause:** `infra/render/admin/age.sql` moves the step's `due_at` but not `submittal_revisions.review_due_on` (added by migration `0083_p_due`, whose trigger `submittal_review_due_is_kept` also forbids the change).
+Smaller: the material register links two submittals that are still inside the contractor, so the consultant lands on an empty register (`48bc1734` says these are now plain text; not run again); "My work" shows preview meeting actions above the real queue, the menu there is only Home and My work (Home brings the project back), and 41 unread updates run far down the page; after an answer the step chain moves to the bottom; the stamped drawing shows a progress bar for about 4 seconds.
 
-**Fix for the author of the host branch** (I did not push to it): after the steps are moved, also
+### What worked, with no console error or failed request
 
-```sql
-UPDATE submittal_revisions t SET review_due_on = (t.review_due_on - w.age)::date
-  FROM demo_waiting w WHERE t.id = w.revision;
-```
+- The first clicks of all four cards: home, submittal register, drawings register, a drawing, "My work".
+- A new submittal: draft, two files, submit, the manager's check, then in the consultant's "My work" and on their screen with the decision ready.
+- A code C answer signed, without marks and with 2 marks and a comment: the stamped drawing, review sheet, valid signature and "send again by 30 December" reach contractor and developer.
+- The saved stamped drawing and review sheet, opened and looked at: correct but for the date in row 2.
+- 47 links from the example areas into the registers, as consultant: 45 reach their record; the other 2 are the ones above.
+- "Switch person" and "Sign out" both lead back to the cards, and Back does not return into the account.
 
-and add `submittal_review_due_is_kept` to the guards the file switches off for its transaction. Deploy `age.sql`, then `reset` and run `age` again (a second `age` on aged data finds nothing).
+**Not tested:** tomorrow's clock (the stand-in's server time cannot be set), Arabic and 834 on the real server, and the links as contractor.
 
+## The walk before it, with a faked server
 
 Last walk: `claude/sleepy-shannon-e06a37` at `095e39f3`, 23 December, by a tester who built none of the pages. A demo build in Chromium as developer (Cedar Plateau), lead consultant (Alder and Finch) and main contractor (Ironbark): 1440 and 834 in English, 1440 in Arabic, and the clock set to 24 December 09:00, 13:00 and 20:00 in Dubai, 25 December, 3 and 20 January.
 
