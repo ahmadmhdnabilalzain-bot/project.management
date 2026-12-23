@@ -1,0 +1,231 @@
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import { seriousViolations } from '../../test/axe';
+import { testUser } from '../../test/fake-api';
+import {
+  fakePapers,
+  HOLDER_PERMISSIONS,
+  licence,
+  paperId,
+  passport,
+  person,
+  SUB_ID,
+  type FakePapers,
+} from '../../test/fake-papers';
+import { TEST_ORGANISATION_ID } from '../../test/fake-ids';
+import { renderApp } from '../../test/render-app';
+
+const PERSON = `/company/people/${person().id}`;
+
+interface Options {
+  readonly companyPermissions?: readonly string[];
+  readonly language?: 'en' | 'ar';
+}
+
+async function open(
+  path: string,
+  server: FakePapers = {},
+  { companyPermissions = HOLDER_PERMISSIONS, language = 'en' }: Options = {},
+) {
+  const papers = fakePapers(server);
+  await renderApp({
+    path,
+    language,
+    apiClient: papers.client,
+    user: testUser({ companyPermissions: [...companyPermissions] }),
+  });
+  return papers;
+}
+const heading = (name: string | RegExp) => screen.findByRole('heading', { level: 1, name });
+
+describe('staff papers', () => {
+  it('lists_people_with_their_company_job_and_the_state_of_their_papers', async () => {
+    await open('/company/people', {
+      people: [
+        person(),
+        person({
+          id: paperId('0b002'),
+          fullName: 'Ravi Nair',
+          staffRoleId: null,
+          papers: { onFile: 0, expired: 0, expiringSoon: 0 },
+        }),
+      ],
+    });
+
+    const rowOf = (link: HTMLElement) => within(link.closest('tr') ?? document.body);
+    const imran = rowOf(await screen.findByRole('link', { name: 'Imran Qureshi' }));
+    expect(await imran.findByText('Delta Steel')).toBeVisible();
+    expect(imran.getByText('Site engineer')).toBeVisible();
+    expect(imran.getByText('3 papers on file')).toBeVisible();
+    expect(imran.getByText('1 expired')).toBeVisible();
+    expect(imran.getByText('1 due within 90 days')).toBeVisible();
+    const ravi = rowOf(screen.getByRole('link', { name: 'Ravi Nair' }));
+    expect(ravi.getByText('Job not entered yet')).toBeVisible();
+    expect(ravi.getByText('No papers on file')).toBeVisible();
+    expect(await seriousViolations()).toEqual([]);
+  });
+
+  it('adds_a_person_for_a_subcontractor_it_holds', async () => {
+    const server = await open('/company/people');
+    await userEvent.click(await screen.findByRole('button', { name: 'Add a person' }));
+    const dialog = within(screen.getByRole('dialog'));
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+    expect(server.sent('createPersonRecord')).toHaveLength(0);
+
+    await userEvent.type(dialog.getByRole('textbox', { name: /Name/ }), 'Sami Haddad');
+    await userEvent.selectOptions(dialog.getByRole('combobox', { name: 'Company' }), SUB_ID);
+    await userEvent.selectOptions(dialog.getByRole('combobox', { name: /Job/ }), 'Site engineer');
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+
+    expect(server.sent('createPersonRecord')[0]?.body).toMatchObject({
+      fullName: 'Sami Haddad',
+      employerOrganisationId: SUB_ID,
+      emirateProfile: 'dubai',
+      residencyRegime: 'expatriate',
+    });
+  });
+
+  it('shows_one_person_with_each_paper_and_only_the_mask_of_its_number', async () => {
+    await open(PERSON, {
+      papers: [passport(), passport({ id: paperId('0c002'), state: 'draft', expiryDate: null })],
+    });
+
+    expect(await heading('Imran Qureshi')).toBeVisible();
+    const table = await screen.findByRole('table', { name: 'Papers' });
+    expect(await within(table).findAllByText('Passport')).toHaveLength(2);
+    expect(within(table).getAllByText('••••1905')).toHaveLength(2);
+    expect(within(table).getByText('Expired')).toBeVisible();
+    expect(within(table).getByRole('button', { name: 'Renew Passport' })).toBeVisible();
+    expect(within(table).getByRole('button', { name: 'Submit Passport' })).toBeVisible();
+    expect(await seriousViolations()).toEqual([]);
+  });
+
+  it('renews_a_paper_with_the_new_expiry_date_and_submits_it', async () => {
+    const server = await open(PERSON);
+    await userEvent.click(await screen.findByRole('button', { name: 'Renew Passport' }));
+    const dialog = within(screen.getByRole('dialog'));
+    await userEvent.click(dialog.getByRole('button', { name: 'Save and submit' }));
+    expect(server.sent('renewPersonDocument')).toHaveLength(0);
+
+    await userEvent.type(dialog.getByRole('textbox', { name: /Number/ }), 'Y1234567');
+    await userEvent.type(dialog.getByLabelText(/Expiry date/), '2031-05-01');
+    await userEvent.click(dialog.getByRole('button', { name: 'Save and submit' }));
+
+    expect(server.sent('renewPersonDocument')[0]?.body).toMatchObject({
+      number: 'Y1234567',
+      expiryDate: '2031-05-01',
+    });
+    expect(server.sent('submitPersonDocument')[0]?.ifMatch).toBe(1);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('keeps_what_was_typed_beside_a_refusal', async () => {
+    await open(PERSON, {
+      refuses: {
+        operationId: 'renewPersonDocument',
+        status: 422,
+        code: 'DOCUMENT_ALREADY_SUPERSEDED',
+      },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Renew Passport' }));
+    const dialog = within(screen.getByRole('dialog'));
+    await userEvent.type(dialog.getByRole('textbox', { name: /Number/ }), 'Y1234567');
+    await userEvent.type(dialog.getByLabelText(/Expiry date/), '2031-05-01');
+    await userEvent.click(dialog.getByRole('button', { name: 'Save and submit' }));
+
+    expect(await dialog.findByText(/renewal is already open/)).toBeVisible();
+    expect(dialog.getByRole('textbox', { name: /Number/ })).toHaveValue('Y1234567');
+  });
+
+  it('offers_no_change_to_somebody_who_may_only_read', async () => {
+    await open(PERSON, {}, { companyPermissions: ['worker:view', 'person_document:view'] });
+
+    expect(await screen.findByRole('table', { name: 'Papers' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: /Renew|Add a paper|job details/ })).toBeNull();
+  });
+});
+
+describe('company papers', () => {
+  it('shows_the_companys_own_and_those_of_a_subcontractor_it_holds', async () => {
+    const server = await open('/company/papers', {
+      company: [
+        licence(),
+        licence({ id: paperId('0f002'), companyOrganisationId: SUB_ID, referenceNo: 'DED-2002' }),
+      ],
+    });
+
+    expect(await screen.findByText('DED-1001')).toBeVisible();
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Company' }), SUB_ID);
+    expect(await screen.findByText('DED-2002')).toBeVisible();
+    expect(screen.queryByText('DED-1001')).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Add a company paper' }));
+    const dialog = within(screen.getByRole('dialog'));
+    await userEvent.selectOptions(dialog.getByRole('combobox', { name: /Type/ }), 'Trade licence');
+    await userEvent.type(dialog.getByLabelText(/Expiry date/), '2031-05-01');
+    await userEvent.click(dialog.getByRole('button', { name: 'Save and submit' }));
+    expect(server.sent('createCompanyDocument')[0]?.body).toMatchObject({
+      companyOrganisationId: SUB_ID,
+      expiryDate: '2031-05-01',
+    });
+    expect(await seriousViolations()).toEqual([]);
+  });
+});
+
+describe('what expires', () => {
+  const item = (tail: string, days: number, personName: string | null) => ({
+    kind: personName === null ? ('company' as const) : ('person' as const),
+    documentId: paperId(tail),
+    typeCode: personName === null ? 'O-TRADE' : 'P-PASSPORT',
+    expiryDate: new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10),
+    companyOrganisationId: TEST_ORGANISATION_ID,
+    personId: personName === null ? null : paperId('0b001'),
+    personName,
+  });
+
+  it('groups_by_the_days_left_and_links_to_whose_it_is', async () => {
+    await open('/company/expiry', {
+      expiry: [
+        item('0c001', -5, 'Imran Qureshi'),
+        item('0f001', 20, null),
+        item('0c003', 75, 'Ravi Nair'),
+      ],
+    });
+
+    const expired = within(await screen.findByRole('table', { name: 'Expired' }));
+    expect(expired.getByRole('link', { name: 'Imran Qureshi' })).toHaveAttribute('href', PERSON);
+    const month = within(screen.getByRole('table', { name: 'Due within 30 days' }));
+    expect(await month.findByRole('link', { name: 'Gulf Build' })).toBeVisible();
+    expect(screen.getByRole('table', { name: 'Due in 61 to 90 days' })).toBeVisible();
+    expect(screen.queryByRole('table', { name: 'Due in 31 to 60 days' })).toBeNull();
+    expect(await seriousViolations()).toEqual([]);
+  });
+});
+
+describe('who sees these pages', () => {
+  it.each(['/company/people', PERSON, '/company/papers', '/company/expiry'])(
+    'is_not_there_without_a_company_role: %s',
+    async (path) => {
+      const server = await open(path, {}, { companyPermissions: [] });
+
+      expect(await heading(/not found|not here/i)).toBeVisible();
+      expect(server.sent('listPersonRecords')).toHaveLength(0);
+      expect(screen.queryByRole('link', { name: 'Staff papers' })).toBeNull();
+    },
+  );
+
+  it('puts_them_in_the_menu_for_the_holder_in_arabic', async () => {
+    await open('/company/people', {}, { language: 'ar' });
+
+    expect(await heading('وثائق العاملين')).toBeVisible();
+    expect(await screen.findByText('3 وثائق')).toBeVisible();
+    expect(screen.getByText('دلتا للحديد')).toBeVisible();
+    const menu = within(screen.getByRole('navigation', { name: 'التنقل الرئيسي' }));
+    expect(menu.getByRole('link', { name: 'وثائق الشركات' })).toHaveAttribute(
+      'href',
+      '/company/papers',
+    );
+    expect(await seriousViolations()).toEqual([]);
+  });
+});

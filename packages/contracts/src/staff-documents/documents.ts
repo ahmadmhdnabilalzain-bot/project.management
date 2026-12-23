@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT } from './staff-documents.contract.js';
+import { DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT } from './reference.js';
 import {
   DOCUMENT_DOMAINS,
   DOCUMENT_STATES,
@@ -133,6 +133,8 @@ export const personRecordSchema = z.object({
   residencyRegime: z.enum(RESIDENCY_REGIMES).nullable().optional(),
   status: z.enum(PERSON_STATUSES),
   rowVersion: z.int(),
+  /** Current papers the caller may read; absent on the answer of a create. */
+  papers: z.object({ onFile: z.int(), expired: z.int(), expiringSoon: z.int() }).optional(),
 });
 export type PersonRecordResponse = z.infer<typeof personRecordSchema>;
 export const personRecordListSchema = z.object({ data: z.array(personRecordSchema), page });

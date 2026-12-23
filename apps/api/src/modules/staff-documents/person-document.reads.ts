@@ -3,7 +3,7 @@ import { forbidden } from '../../platform/authz/authz-errors.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { type CompanyActor, mayCompany } from './company-actor.js';
 import { type DocumentAction, documentAccess, type DocumentKind } from './document-access.js';
-import type { PersonDocumentResponse } from './documents.contract.js';
+import type { PersonDocumentResponse } from '@pm/contracts';
 import { personDocuments } from './person.schema.js';
 import { notFound } from './staff-documents.errors.js';
 import { documentTypes } from './staff-documents.schema.js';

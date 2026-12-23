@@ -1,0 +1,181 @@
+import {
+  type CompanyDocumentResponse,
+  type ExpiryItem,
+  type PersonDocumentResponse,
+  type PersonRecordResponse,
+} from '@pm/contracts';
+import { vi } from 'vitest';
+import type { ApiClient, CallOptions } from '../api/client';
+import { refusal } from './fake-api';
+import { TEST_ORGANISATION_ID } from './fake-ids';
+
+/** Synthetic people and companies only. */
+export const paperId = (tail: string) => `0190c7a1-0000-7000-8000-0000000${tail}`;
+export const SUB_ID = paperId('0aaaa');
+export const PASSPORT_TYPE = paperId('0d001');
+export const LICENCE_TYPE = paperId('0d002');
+export const ENGINEER_ROLE = paperId('0e001');
+
+export const HOLDER_PERMISSIONS = [
+  'worker:view',
+  'worker:create',
+  'worker:edit',
+  'person_document:view',
+  'person_document:create',
+  'person_document:edit',
+  'company_document:view',
+  'company_document:create',
+  'company_document:edit',
+  'expiry_watch:view',
+];
+
+export const person = (changes: Partial<PersonRecordResponse> = {}): PersonRecordResponse => ({
+  id: paperId('0b001'),
+  fullName: 'Imran Qureshi',
+  subjectKind: 'worker',
+  employerOrganisationId: SUB_ID,
+  staffRoleId: ENGINEER_ROLE,
+  emirateProfile: 'dubai',
+  status: 'active',
+  rowVersion: 2,
+  papers: { onFile: 3, expired: 1, expiringSoon: 1 },
+  ...changes,
+});
+
+export const passport = (
+  changes: Partial<PersonDocumentResponse> = {},
+): PersonDocumentResponse => ({
+  id: paperId('0c001'),
+  personId: paperId('0b001'),
+  documentTypeId: PASSPORT_TYPE,
+  typeCode: 'P-PASSPORT',
+  domain: 'identity',
+  state: 'submitted',
+  supersedesId: null,
+  numberMask: '••••1905',
+  issuingBody: 'ICP',
+  issueDate: '2020-01-01',
+  expiryDate: '2020-06-01',
+  submittedAt: '2026-01-01T06:00:00.000Z',
+  rowVersion: 3,
+  ...changes,
+});
+
+export const licence = (
+  changes: Partial<CompanyDocumentResponse> = {},
+): CompanyDocumentResponse => ({
+  id: paperId('0f001'),
+  companyOrganisationId: TEST_ORGANISATION_ID,
+  documentTypeId: LICENCE_TYPE,
+  typeCode: 'O-TRADE',
+  state: 'submitted',
+  supersedesId: null,
+  projectId: null,
+  referenceNo: 'DED-1001',
+  issuer: 'DED',
+  issueDate: '2026-01-01',
+  expiryDate: '2040-01-01',
+  submittedAt: '2026-01-01T06:00:00.000Z',
+  rowVersion: 2,
+  ...changes,
+});
+
+export interface FakePapers {
+  readonly people?: readonly PersonRecordResponse[];
+  readonly papers?: readonly PersonDocumentResponse[];
+  readonly company?: readonly CompanyDocumentResponse[];
+  readonly expiry?: readonly ExpiryItem[];
+  /** Refuses the call of this operation. */
+  readonly refuses?: {
+    readonly operationId: string;
+    readonly status: number;
+    readonly code: string;
+  };
+}
+
+const page = <T>(data: readonly T[]) => ({ data, page: { limit: 50, nextCursor: null } });
+const type = (id: string, code: string, nameEn: string, nameAr: string, subjectKind: string) => ({
+  id,
+  code,
+  nameEn,
+  nameAr,
+  subjectKind,
+  active: true,
+  hasNumber: true,
+  numberRequired: subjectKind === 'person',
+  hasExpiry: true,
+});
+
+/** The server of the company's papers, at the client's edge. */
+export function fakePapers(server: FakePapers = {}) {
+  const people = server.people ?? [person()];
+  const call = vi.fn((route: { operationId: string }, options: CallOptions = {}) => {
+    const { operationId } = route;
+    if (server.refuses?.operationId === operationId) {
+      return Promise.reject(refusal(server.refuses.status, server.refuses.code, operationId));
+    }
+    const answer = (status: number, data: unknown) => Promise.resolve({ status, data });
+    switch (operationId) {
+      case 'listPersonRecords':
+        return answer(200, page(people));
+      case 'getPersonRecord':
+        return answer(
+          200,
+          people.find((p) => p.id === options.params?.['personId']),
+        );
+      case 'updatePersonRecord':
+        return answer(200, people[0]);
+      case 'createPersonRecord':
+        return answer(201, person());
+      case 'listPersonDocuments':
+        return answer(200, page(server.papers ?? [passport()]));
+      case 'listCompanyDocuments':
+        return answer(
+          200,
+          page(
+            (server.company ?? [licence()]).filter(
+              (p) => p.companyOrganisationId === options.query?.['companyOrganisationId'],
+            ),
+          ),
+        );
+      case 'getCompanyExpiryWatch':
+        return answer(200, page(server.expiry ?? []));
+      case 'listHeldCompanies':
+        return answer(200, {
+          data: [
+            { organisationId: TEST_ORGANISATION_ID, name: 'Gulf Build', nameAr: null, own: true },
+            { organisationId: SUB_ID, name: 'Delta Steel', nameAr: 'دلتا للحديد', own: false },
+          ],
+        });
+      case 'listDocumentTypes':
+        return answer(
+          200,
+          page([
+            type(PASSPORT_TYPE, 'P-PASSPORT', 'Passport', 'جواز السفر', 'person'),
+            type(LICENCE_TYPE, 'O-TRADE', 'Trade licence', 'رخصة تجارية', 'company'),
+          ]),
+        );
+      case 'listStaffRoles':
+        return answer(
+          200,
+          page([{ id: ENGINEER_ROLE, nameEn: 'Site engineer', nameAr: 'مهندس موقع' }]),
+        );
+      case 'createPersonDocument':
+      case 'renewPersonDocument':
+        return answer(201, passport({ state: 'draft', rowVersion: 1 }));
+      case 'createCompanyDocument':
+        return answer(201, licence({ state: 'draft', rowVersion: 1 }));
+      case 'submitPersonDocument':
+      case 'submitCompanyDocument':
+        return answer(200, passport());
+      default:
+        return Promise.reject(new Error(`No fake for ${operationId}`));
+    }
+  });
+  const client: ApiClient = { call: call as unknown as ApiClient['call'] };
+  const sent = (operationId: string) =>
+    call.mock.calls
+      .filter(([route]) => route.operationId === operationId)
+      .map(([, options]) => options);
+  return { client, sent };
+}

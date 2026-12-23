@@ -19,9 +19,9 @@ import {
   type PersonRecordList,
   type PersonRecordResponse,
   recordParamSchema,
-} from './documents.contract.js';
+} from '@pm/contracts';
 import { companyPapers } from './documents.resources.js';
-import { personRecordRoutes as routes } from './documents.routes.js';
+import { personRecordRoutes as routes } from '@pm/contracts';
 import { PersonRecordService } from './person-record.service.js';
 
 const organisation = new ZodValidationPipe(organisationParamSchema);

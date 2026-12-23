@@ -15,7 +15,7 @@ import {
   STAFF_TIERS,
   STATUS_CATEGORIES,
   SUBJECT_KINDS,
-} from './vocabulary.js';
+} from '@pm/contracts';
 
 /**
  * The seed catalogue (design `docs/design/staff-and-company-documents.md` section 2.3, research

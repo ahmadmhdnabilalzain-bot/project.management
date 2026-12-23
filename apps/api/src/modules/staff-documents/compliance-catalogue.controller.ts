@@ -21,7 +21,7 @@ import {
   type PatchDocumentType,
   patchDocumentTypeSchema,
   type StaffRoleListResponse,
-} from './staff-documents.contract.js';
+} from '@pm/contracts';
 import { readReference } from './staff-documents.resources.js';
 import { StaffRoleService } from './staff-role.service.js';
 import {
@@ -29,7 +29,7 @@ import {
   listDocumentTypesRoute,
   listStaffRolesRoute,
   patchDocumentTypeRoute,
-} from './staff-documents.routes.js';
+} from '@pm/contracts';
 
 /** HTTP transport for the document types and staff roles. */
 @Controller()

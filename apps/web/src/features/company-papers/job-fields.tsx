@@ -1,0 +1,82 @@
+import {
+  PERSON_EMIRATE_PROFILES,
+  RESIDENCY_REGIMES,
+  type PersonRecordResponse,
+} from '@pm/contracts';
+import { useTranslation } from 'react-i18next';
+import { Select } from '../../components/ui';
+import { usePaperWords } from './words';
+
+export interface Job {
+  readonly staffRoleId: string;
+  readonly emirateProfile: NonNullable<PersonRecordResponse['emirateProfile']>;
+  readonly residencyRegime: NonNullable<PersonRecordResponse['residencyRegime']>;
+}
+
+export const isComplete = (job: Job) => job.staffRoleId !== '';
+
+/** What only the holder knows of a person: the job, and the rules that follow from it. */
+export function JobFields({
+  job,
+  onChange,
+  isMissing,
+  employer,
+}: {
+  readonly job: Job;
+  readonly onChange: (job: Job) => void;
+  readonly isMissing: boolean;
+  readonly employer?: { readonly value: string; readonly onChange: (id: string) => void };
+}) {
+  const { t } = useTranslation('company-papers');
+  const words = usePaperWords();
+  return (
+    <>
+      {employer && words.companies.length > 1 && (
+        <Select
+          label={t('people.company')}
+          value={employer.value}
+          options={words.companies.map((company) => ({
+            value: company.organisationId,
+            label: words.companyName(company.organisationId),
+          }))}
+          onChange={(event) => {
+            employer.onChange(event.target.value);
+          }}
+        />
+      )}
+      <Select
+        label={t('people.job')}
+        required
+        placeholder={t('choose')}
+        value={job.staffRoleId}
+        error={isMissing && job.staffRoleId === '' ? t('required') : undefined}
+        options={words.roles.map((role) => ({ value: role.id, label: words.named(role) }))}
+        onChange={(event) => {
+          onChange({ ...job, staffRoleId: event.target.value });
+        }}
+      />
+      <Select
+        label={t('person.profile')}
+        value={job.emirateProfile}
+        options={PERSON_EMIRATE_PROFILES.map((value) => ({
+          value,
+          label: t(`person.profiles.${value}`),
+        }))}
+        onChange={(event) => {
+          onChange({ ...job, emirateProfile: event.target.value as Job['emirateProfile'] });
+        }}
+      />
+      <Select
+        label={t('person.regime')}
+        value={job.residencyRegime}
+        options={RESIDENCY_REGIMES.map((value) => ({
+          value,
+          label: t(`person.regimes.${value}`),
+        }))}
+        onChange={(event) => {
+          onChange({ ...job, residencyRegime: event.target.value as Job['residencyRegime'] });
+        }}
+      />
+    </>
+  );
+}

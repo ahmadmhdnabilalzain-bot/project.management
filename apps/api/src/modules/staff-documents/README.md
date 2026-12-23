@@ -26,6 +26,10 @@ A document route is opened by `worker:view`; the service then decides on the rec
 `person_document:*`, and a health document `person_document:view_health` as well. Every answer
 carries the number's mask only. The idempotency fingerprint covers the mask, not the number.
 
+For the screens, `company-watch.*` adds `expiry-watch` and `held-companies`, and `paper-counts.ts`
+puts each person's counts on the people routes. `viewable-types.ts` narrows every list and count to
+the types the reader may open.
+
 There is no route yet to reveal a number, to attach a scan, to offboard or to delete a draft.
 
 ## People and their documents

@@ -61,6 +61,8 @@ const WITH_SCOPE_CALLERS = [
   'modules/roster/roster.service.ts',
   // A company's own papers: each binds the organisation of the company route the guard allowed.
   'modules/staff-documents/company-document.service.ts',
+  // Reads across one company's papers, in that company's scope from the company guard.
+  'modules/staff-documents/company-watch.service.ts',
   'modules/staff-documents/person-document.service.ts',
   'modules/staff-documents/person-record.service.ts',
   // Provisioning of the demo company documents: binds the holder it derived from the participant

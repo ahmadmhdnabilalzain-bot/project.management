@@ -358,6 +358,153 @@ describe('the documents of a person', () => {
   });
 });
 
+describe('what the screens read across a company’s papers', () => {
+  const inDays = (days: number) =>
+    new Date(Date.now() + days * 86_400_000 + 4 * 3_600_000).toISOString().slice(0, 10);
+
+  interface Item {
+    readonly kind: string;
+    readonly documentId: string;
+    readonly typeCode: string;
+    readonly expiryDate: string;
+    readonly companyOrganisationId: string;
+    readonly personId: string | null;
+    readonly personName: string | null;
+  }
+  const items = (body: Body) => body.data as unknown as readonly Item[];
+
+  async function submittedPaper(company: Company, base: string, values: object): Promise<string> {
+    const created = await company.post(base, values);
+    expect(created.status, created.text).toBe(201);
+    const done = await company.command(`${base}/${created.body.id}/submit`, 1);
+    expect(done.status, done.text).toBe(200);
+    return created.body.id;
+  }
+
+  /** A company with one worker holding an expired, a soon-due and a far paper, and a health one. */
+  async function company() {
+    const holder = await signedIn(['hr_officer']);
+    const person = await newPerson(holder);
+    const base = `people/${person.id}/documents`;
+    const paper = async (code: string, days: number) =>
+      submittedPaper(holder, base, {
+        documentTypeId: await typeId(code),
+        number: NUMBER,
+        issueDate: '2020-01-01',
+        expiryDate: inDays(days),
+      });
+    const expired = await paper('P-PASSPORT', -3);
+    const soon = await paper('P-EID', 20);
+    const far = await paper('P-RESVISA', 400);
+    const licence = await submittedPaper(holder, 'company-documents', {
+      ...(await classification()),
+      expiryDate: inDays(45),
+    });
+    return { holder, person, base, expired, soon, far, licence };
+  }
+
+  it('lists what is expired or due, oldest first, with whose it is', async () => {
+    const s = await company();
+
+    const watch = await s.holder.get('expiry-watch?withinDays=90');
+
+    expect(watch.status, watch.text).toBe(200);
+    expect(items(watch.body).map((one) => [one.kind, one.documentId, one.personName])).toEqual([
+      ['person', s.expired, NAME],
+      ['person', s.soon, NAME],
+      ['company', s.licence, null],
+    ]);
+    expect(watch.text).not.toContain(NUMBER);
+    const thirty = await s.holder.get('expiry-watch?withinDays=30');
+    expect(items(thirty.body).map((one) => one.documentId)).toEqual([s.expired, s.soon]);
+
+    const first = await s.holder.get('expiry-watch?limit=2');
+    const next = /<([^>]+)>/.exec(String(first.headers.link))?.[1] ?? '';
+    const rest = await s.holder.call('GET', next);
+    expect([...items(first.body), ...items(rest.body)].map((one) => one.documentId)).toEqual([
+      s.expired,
+      s.soon,
+      s.licence,
+    ]);
+    expect((await s.holder.get('expiry-watch?withinDays=91')).status).toBe(400);
+  });
+
+  it('counts no draft, and nothing of somebody who has left', async () => {
+    const s = await company();
+    const draft = await s.holder.post('company-documents', {
+      ...(await classification()),
+      expiryDate: inDays(5),
+    });
+    const person = await s.holder.post(s.base, {
+      documentTypeId: await typeId('P-DRVLIC'),
+      number: NUMBER,
+      expiryDate: inDays(5),
+    });
+    const shown = (await s.holder.get('expiry-watch')).text;
+    expect(shown).not.toContain(draft.body.id);
+    expect(shown).not.toContain(person.body.id);
+
+    await run(
+      `update person_record set status = 'offboarded', offboarded_at = now(),
+         end_of_service_at = current_date where id = $1`,
+      [s.person.id],
+    );
+
+    const after = items((await s.holder.get('expiry-watch')).body);
+    expect(after.map((one) => one.documentId)).toEqual([s.licence]);
+  });
+
+  it('counts each person’s current papers, expired and due', async () => {
+    const s = await company();
+
+    const listed = await s.holder.get('people?limit=100');
+    const one = (listed.body.data as unknown as { id: string; papers: object }[]).find(
+      (row) => row.id === s.person.id,
+    );
+
+    expect(one?.papers).toEqual({ onFile: 3, expired: 1, expiringSoon: 1 });
+  });
+
+  it('gives another company nothing, on its own path or the holder’s', async () => {
+    const s = await company();
+
+    const theirs = await other.get('expiry-watch');
+    expect(theirs.text).not.toContain(s.expired);
+    expect(theirs.text).not.toContain(s.licence);
+    for (const rest of ['expiry-watch', 'held-companies']) {
+      const foreign = await other.call('GET', other.path(rest, s.holder.who.organisationId));
+      expect([rest, foreign.status]).toEqual([rest, 404]);
+    }
+    const manager = await signedIn([]);
+    for (const rest of ['expiry-watch', 'held-companies']) {
+      expect([rest, (await manager.get(rest)).status]).toEqual([rest, 404]);
+    }
+  });
+
+  it('names the companies whose papers it holds: itself and its record-only subcontractors', async () => {
+    const holder = await signedIn(['hr_officer']);
+    await run(`update participants set party_type = 'main_contractor' where id = $1`, [
+      holder.who.participantId,
+    ]);
+    const sub = await recordOnlySubcontractor();
+
+    const listed = await holder.get('held-companies');
+
+    expect(listed.status, listed.text).toBe(200);
+    const held = listed.body.data as unknown as { organisationId: string; own: boolean }[];
+    expect(held[0]).toMatchObject({ organisationId: holder.who.organisationId, own: true });
+    expect(held.map((row) => row.organisationId)).toContain(sub);
+    expect(held.map((row) => row.organisationId)).not.toContain(other.who.organisationId);
+    // Only a main contractor holds another company's papers.
+    const enabling = await signedIn(['hr_officer']);
+    await run(`update participants set party_type = 'enabling_contractor' where id = $1`, [
+      enabling.who.participantId,
+    ]);
+    const plain = (await enabling.get('held-companies')).body.data as unknown as { own: boolean }[];
+    expect(plain.map((row) => row.own)).toEqual([true]);
+  });
+});
+
 describe('company documents', () => {
   it('are added, changed, submitted, renewed and archived', async () => {
     const created = await hr.post('company-documents', await classification());

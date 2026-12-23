@@ -17,10 +17,10 @@ import {
   type PatchCompanyDocument,
   type RenewCompanyDocument,
   recordParamSchema,
-} from './documents.contract.js';
+} from '@pm/contracts';
 import { notFound, referenceInvalid, typeNotApplicable } from './staff-documents.errors.js';
 import { documentTypes } from './staff-documents.schema.js';
-import type { DocumentState } from './vocabulary.js';
+import type { DocumentState } from '@pm/contracts';
 
 type Row = typeof companyDocuments.$inferSelect;
 interface Found {

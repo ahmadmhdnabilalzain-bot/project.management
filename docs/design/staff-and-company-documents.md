@@ -913,6 +913,16 @@ All routes follow `docs/api/conventions.md` and the leader rulings. JSON is came
 
 As built (M11-2a): list, create, read, change, `submit`, `renewals` and `POST .../{documentId}/archive` for both kinds of document, and list, create, read and change for people. Not built yet: `reveal`, `share-with-pro`, `DELETE`, `offboard`, `check-notes`, `compliance` and the scan upload, and the list filters `projectId`, `hasExpiring` and `validity`.
 
+As built for the screens, both company routes under the same private rows:
+
+| Method and path | Permission | Answers |
+| --- | --- | --- |
+| `GET /v1/organisations/{organisationId}/expiry-watch` | `expiry_watch:view` | Current papers of people and companies that expired or fall due within `withinDays` (90 at most), soonest first. Read from the document tables until the watchtower has its own view |
+| `GET /v1/organisations/{organisationId}/held-companies` | `worker:view` | The company itself and, for a main contractor, its record-only companies |
+
+A person's answer carries `papers` (current, expired, due within 90 days). Lists and counts leave
+out every type the reader may not open, health included.
+
 Company documents mirror this shape: `GET`, `POST /v1/organisations/{organisationId}/company-documents`, `GET`, `PATCH .../{documentId}`, `submit`, `renewals`, `share-with-pro`, `DELETE`, with `company_document:*` permissions. A company document has no `reveal` (its file is S1) and its `GET` returns the reference number unmasked to holders of `company_document:view`.
 
 ### 8.4 Status for other parties (project level)

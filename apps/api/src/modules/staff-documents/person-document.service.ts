@@ -26,13 +26,13 @@ import {
   type PersonDocumentResponse,
   recordParamSchema,
   type RenewPersonDocument,
-} from './documents.contract.js';
+} from '@pm/contracts';
 import { sealDocumentNumber } from './person-document-number.js';
 import { PersonRecordService } from './person-record.service.js';
 import { personDocuments } from './person.schema.js';
 import { notFound, referenceInvalid, typeNotApplicable } from './staff-documents.errors.js';
 import { documentTypes } from './staff-documents.schema.js';
-import { DOCUMENT_DOMAINS } from './vocabulary.js';
+import { DOCUMENT_DOMAINS } from '@pm/contracts';
 
 const cursorShape = recordParamSchema.array().length(1);
 
