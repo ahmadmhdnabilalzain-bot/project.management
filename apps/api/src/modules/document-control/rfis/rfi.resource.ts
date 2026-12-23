@@ -24,6 +24,13 @@ function candidates(principal: Principal, projectId: string): ResourceContext[] 
   });
 }
 
+/** Whether the person may answer any request of the project at all. */
+export const mayAnswerSomething = (principal: Principal, projectId: string): boolean =>
+  principal.suspended !== true &&
+  candidates(principal, projectId).some(
+    (resource) => decide({ principal, permission: 'rfi:respond', resource }).effect === 'allow',
+  );
+
 /**
  * The guard's question on every RFI route: does the caller hold this permission on some request of
  * the project at all. Which records it reaches is decided by the service once it has read one.

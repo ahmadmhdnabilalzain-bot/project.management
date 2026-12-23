@@ -6,7 +6,7 @@ import { DEMO_RFIS, seedDemoRfis } from '../../src/modules/document-control/rfis
 import { RfiRepository } from '../../src/modules/document-control/rfis/rfi.repository.js';
 import { RfiService } from '../../src/modules/document-control/rfis/rfi.service.js';
 import { AuditWriter } from '../../src/platform/audit/audit-writer.js';
-import { addDays, dubaiDateOf } from '../../src/platform/calendar/civil-date.js';
+import { dubaiDateOf } from '../../src/platform/calendar/civil-date.js';
 import { defaultWorkingCalendar } from '../../src/platform/calendar/working-calendar.js';
 import { Outbox } from '../../src/platform/events/outbox.js';
 import { NumberingService } from '../../src/platform/numbering/numbering.service.js';
@@ -21,9 +21,14 @@ import {
 interface YamlRfi {
   id: string;
   subject: string;
+  question: string;
   status: string;
   addressed_company: string;
   critical_path: boolean;
+  raised_day: number;
+  response_due_day: number;
+  place: string;
+  answer: string | null;
 }
 
 const yaml = parse(
@@ -87,25 +92,34 @@ const stored = async () => {
   return rows;
 };
 
-const STATE_OF: Record<string, string> = { open: 'open', answered: 'answered', closed: 'closed' };
 
 describe('the demo requests for information', () => {
   it('are those of the seed file', () => {
     expect(
-      DEMO_RFIS.map(({ key, subject, state, addressedCompany, blocked }) => ({
-        id: key,
-        subject,
-        status: state,
-        addressed_company: addressedCompany,
-        critical_path: blocked !== undefined,
+      DEMO_RFIS.map((rfi) => ({
+        id: rfi.key,
+        subject: rfi.subject,
+        question: rfi.question,
+        status: rfi.state,
+        addressed_company: rfi.addressedCompany,
+        critical_path: rfi.criticalPath === true,
+        raised_day: rfi.raisedDay,
+        response_due_day: rfi.dueDay,
+        place: rfi.place,
+        answer: rfi.answer ?? null,
       })),
     ).toEqual(
-      yaml.rfis.map(({ id, subject, status, addressed_company, critical_path }) => ({
-        id,
-        subject,
-        status,
-        addressed_company,
-        critical_path,
+      yaml.rfis.map((rfi) => ({
+        id: rfi.id,
+        subject: rfi.subject,
+        question: rfi.question,
+        status: rfi.status,
+        addressed_company: rfi.addressed_company,
+        critical_path: rfi.critical_path,
+        raised_day: rfi.raised_day,
+        response_due_day: rfi.response_due_day,
+        place: rfi.place,
+        answer: rfi.status === 'open' ? null : rfi.answer,
       })),
     );
   });
@@ -116,33 +130,40 @@ describe('the demo requests for information', () => {
     await seed();
 
     expect(await stored()).toEqual(first);
+    const bySubject = (a: { subject: string }, b: { subject: string }) =>
+      a.subject < b.subject ? -1 : 1;
     expect(
-      first.map(({ subject, state, critical_path, answers }) => ({
-        subject,
-        state,
-        critical_path,
-        answers,
-      })),
+      first
+        .map(({ subject, state, critical_path, answers }) => ({
+          subject,
+          state,
+          critical_path,
+          answers,
+        }))
+        .sort(bySubject),
     ).toEqual(
-      [...yaml.rfis]
-        .sort((a, b) => a.subject.localeCompare(b.subject))
+      yaml.rfis
         .map((rfi) => ({
           subject: rfi.subject,
-          state: STATE_OF[rfi.status],
+          state: rfi.status,
           critical_path: rfi.critical_path,
           answers: rfi.status === 'open' ? 0 : 1,
-        })),
+        }))
+        .sort(bySubject),
     );
   });
 
-  it('have one that is already late, as the day it was raised says', async () => {
-    const late = (await stored()).filter(
-      (rfi) => rfi.state === 'open' && rfi.due_on < dubaiDateOf(today),
-    );
+  it('have the late ones late, and the others still in time', async () => {
+    const open = (await stored()).filter((rfi) => rfi.state === 'open');
+    const late = open.filter((rfi) => rfi.due_on < dubaiDateOf(today)).map((rfi) => rfi.subject);
+    const inFile = (test: (day: number) => boolean) =>
+      yaml.rfis
+        .filter((rfi) => rfi.status === 'open' && test(rfi.response_due_day))
+        .map((rfi) => rfi.subject);
 
-    expect(late.map((rfi) => rfi.subject)).toEqual([
-      'Ceiling height conflict with HVAC duct, corridor L7',
-    ]);
-    expect((late[0]?.due_on ?? '') >= addDays(dubaiDateOf(today), -15)).toBe(true);
+    // A day either side of today may move over a weekend, so those are not held to either.
+    for (const subject of inFile((day) => day < -2)) expect(late).toContain(subject);
+    for (const subject of inFile((day) => day > 0)) expect(late).not.toContain(subject);
+    expect(late.length).toBeGreaterThan(0);
   });
 });

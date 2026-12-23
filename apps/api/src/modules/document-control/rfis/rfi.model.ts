@@ -8,6 +8,9 @@ export type RfiRow = Omit<typeof rfis.$inferSelect, 'state' | 'lang'> & {
 
 export interface Rfi extends RfiRow {
   readonly locationPath: string | null;
+  readonly ownerOrgName: string;
+  readonly addressedOrgName: string;
+  readonly subcontractorOrgName: string | null;
 }
 
 export interface RfiEntry {

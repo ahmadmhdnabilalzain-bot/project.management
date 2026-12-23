@@ -309,6 +309,8 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   'RfiController.close',
   'RfiController.create',
   'RfiController.issue',
+  // A read under `rfi:create`: at a stage that accepts no request there is nobody to pick.
+  'RfiController.parties',
   'RfiController.reply',
   'RfiController.requestClarification',
   'RfiController.update',

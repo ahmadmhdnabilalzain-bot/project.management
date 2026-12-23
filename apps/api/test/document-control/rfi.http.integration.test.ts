@@ -3,7 +3,7 @@
  * answers, and the client and a second contractor see nothing at all.
  */
 import { randomUUID } from 'node:crypto';
-import type { RfiDetail, RfiListResponse } from '@pm/contracts';
+import type { RfiDetail, RfiListResponse, RfiParties } from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { IDS } from '../grants/grants-fixture.js';
 import {
@@ -169,17 +169,51 @@ describe('a request that is sent', () => {
     expect(rfi.actions).toEqual(['requestClarification', 'answer']);
   });
 
-  it('is read by the two companies and by nobody else', async () => {
+  it('is read by the two companies and the client’s side, and by no other contractor', async () => {
     const id = await sent();
 
-    for (const who of ['engineer', 'manager', 'resident'] as const) {
+    for (const who of ['engineer', 'manager', 'resident', 'developer'] as const) {
       expect(await statusOf(who, id), who).toBe(200);
       expect(await listed(who), who).toContain(id);
     }
-    for (const who of ['developer', 'stranger'] as const) {
-      expect(await statusOf(who, id), who).toBe(404);
-      expect(await listed(who), who).not.toContain(id);
+    expect(await statusOf('stranger', id)).toBe(404);
+    expect(await listed('stranger')).not.toContain(id);
+  });
+
+  it('gives a reader nothing to do, nothing to write and no word of time or cost', async () => {
+    const id = await sent();
+    await done('resident', id, 'answer');
+
+    const read_ = await read('developer', id);
+
+    expect(read_).toMatchObject({ actions: [], costImpact: null, timeImpact: null });
+    expect(read_.entries).toHaveLength(1);
+    expect((await read('engineer', id)).timeImpact).toBe(true);
+    for (const set of [`due_on = null`, `updated_at = now()`, `state = 'closed'`]) {
+      await expect(
+        fixture.asParty(IDS.client, (tx) =>
+          tx.execute(`update rfis set ${set} where id = '${id}'`),
+        ),
+        set,
+      ).rejects.toThrow();
     }
+  });
+
+  it('names its companies and keeps where the question is', async () => {
+    const id = await sent({
+      place: 'L7 corridor, grid B-3',
+      drawingRef: 'ARC-RCP-210 D',
+      specSection: '09 51 00',
+    });
+
+    expect(await read('resident', id)).toMatchObject({
+      ownerOrganisationName: expect.stringMatching(/./),
+      addressedOrganisationName: expect.stringMatching(/./),
+      subcontractorOrganisationName: null,
+      place: 'L7 corridor, grid B-3',
+      drawingRef: 'ARC-RCP-210 D',
+      specSection: '09 51 00',
+    });
   });
 
   it('may be asked to come sooner, never later', async () => {
@@ -334,6 +368,45 @@ describe('an answer', () => {
     expect(again.statusCode, again.body).toBe(200);
     expect(again.headers['idempotent-replayed']).toBe('true');
     expect((await read('resident', id)).entries).toHaveLength(1);
+  });
+});
+
+describe('what waits for a company', () => {
+  const waiting = (who: Person) => listed(who, '?filter%5BwaitingOn%5D=me');
+
+  it('moves from the company asked to the company that asked', async () => {
+    const id = await sent();
+    expect(await waiting('resident')).toContain(id);
+    expect(await waiting('engineer')).not.toContain(id);
+
+    await done('resident', id, 'answer');
+
+    expect(await waiting('resident')).not.toContain(id);
+    expect(await waiting('engineer')).toContain(id);
+    expect(await waiting('developer')).toEqual([]);
+  });
+});
+
+describe('the companies a request can name', () => {
+  const parties = async (who: Person) => {
+    const response = await call(who, 'GET', '/rfi-parties');
+    return { status: response.statusCode, body: response.json<RfiParties>() };
+  };
+
+  it('are those one may ask and those one may ask for, for the company that asks', async () => {
+    const { status, body } = await parties('engineer');
+
+    expect(status).toBe(200);
+    const asked = body.addressees.map((party) => party.organisationId);
+    expect(asked).toContain(IDS.consultant);
+    expect(asked).not.toContain(IDS.contractor);
+    expect(body.subcontractors.map((party) => party.organisationId)).toContain(IDS.subcontractor);
+  });
+
+  it('are not listed for one who cannot raise a request', async () => {
+    for (const who of ['resident', 'developer'] as const) {
+      expect((await parties(who)).status, who).toBe(403);
+    }
   });
 });
 

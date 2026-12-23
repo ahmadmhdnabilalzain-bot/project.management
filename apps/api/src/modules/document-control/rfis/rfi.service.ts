@@ -4,6 +4,7 @@ import {
   type CreateRfiRequest,
   type ListRfisQuery,
   RFI_ANSWER_DAYS,
+  type RfiParties,
   type RfiAction,
   rfiChangedV1,
   type RfiEntryKind,
@@ -26,7 +27,9 @@ import type { InstantPosition } from '../../../platform/http/cursor/instant-posi
 import type { NumberingService } from '../../../platform/numbering/numbering.service.js';
 import { seriesOf } from '../document-control.numbering.js';
 import { dueAfter, resumed, RFI_RULES, stateAllows } from './domain/rfi-rules.js';
+import { readerCompanies } from '../submittals/submittal-readers.js';
 import { rfiAccess } from './rfi.access.js';
+import { mayAnswerSomething } from './rfi.resource.js';
 import {
   badReference,
   criticalPathIncomplete,
@@ -165,6 +168,32 @@ export class RfiService {
     });
   }
 
+  /** Who a request of this company can be addressed to, and asked for. */
+  async parties(caller: RfiCaller, projectId: string): Promise<RfiParties> {
+    const { repository } = this.dependencies;
+    return this.inScope(caller, projectId, async (tx) => {
+      const others = await repository.otherParties(tx, projectId, caller.orgId);
+      const named = ({ organisationId, name }: (typeof others)[number]) => ({
+        organisationId,
+        name,
+      });
+      const addressees: RfiParties['addressees'] = [];
+      // In turn: one connection, and a project has a handful of companies.
+      for (const party of others.filter((other) => other.accessMode === 'user')) {
+        const people = await peopleOfCompany(tx, {
+          tenantId: caller.tenantId,
+          projectId,
+          organisationId: party.organisationId,
+        });
+        if (people.some((person) => mayAnswerSomething(person, projectId))) {
+          addressees.push(named(party));
+        }
+      }
+      const onRecord = others.filter((other) => other.accessMode === 'record_only');
+      return { addressees, subcontractors: onRecord.map(named) };
+    });
+  }
+
   /** Rows the policy hides are skipped, so a page is short only when the log ends. */
   async list(
     caller: RfiCaller,
@@ -182,6 +211,7 @@ export class RfiService {
         const page = await repository.page(tx, projectId, {
           states: query['filter[state]'],
           overdueOn: query['filter[overdue]'] === 'true' ? dubaiDateOf(clock.now()) : undefined,
+          waitingOn: query['filter[waitingOn]'] === 'me' ? caller.orgId : undefined,
           after,
           limit: BATCH,
         });
@@ -365,6 +395,17 @@ export class RfiService {
         grantRole: 'addressee',
       },
     );
+    // The client's side and the consultants read what was sent (ledger L-083): a `copy` grant,
+    // which writes nothing. The two companies of the request hold their own already.
+    const readers = await readerCompanies(tx, projectId, rfi.disciplineCode);
+    for (const orgId of readers) {
+      if (orgId === rfi.ownerOrgId || orgId === rfi.addressedOrgId) continue;
+      await grants.grant(
+        tx,
+        { userId: caller.userId },
+        { recordType: RFI_RECORD_TYPE, recordId: rfi.id, orgId, grantRole: 'copy' },
+      );
+    }
     return {
       state: 'open',
       ref: formatted,

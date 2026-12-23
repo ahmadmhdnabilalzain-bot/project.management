@@ -1,3 +1,4 @@
+import { RFI_ANSWER_DAYS } from '@pm/contracts';
 import { and, eq } from 'drizzle-orm';
 import type { Database } from '../../../platform/database/database.js';
 import { participants, rfis } from '../../../platform/database/schema/index.js';
@@ -6,88 +7,9 @@ import type { RfiAccess, RfiCaller } from './rfi.model.js';
 import type { RfiRepository } from './rfi.repository.js';
 import type { RfiCommand, RfiService, RfiWithEntries } from './rfi.service.js';
 
-/** The requests of `docs/design/demo-seed/03`; `*Day` counts from the day the seed runs. */
-export interface DemoRfi {
-  readonly key: string;
-  readonly subject: string;
-  readonly question: string;
-  readonly disciplineCode: string;
-  readonly addressedCompany: string;
-  readonly state: 'open' | 'answered' | 'closed';
-  readonly raisedDay: number;
-  readonly answeredDay?: number;
-  readonly answer?: string;
-  readonly costImpact?: boolean;
-  readonly timeImpact?: boolean;
-  /** Set for a request on the critical path: what is blocked. */
-  readonly blocked?: string;
-}
+import { DEMO_RFIS, type DemoRfi } from './demo-rfis.js';
 
-export const DEMO_RFIS: readonly DemoRfi[] = [
-  {
-    key: 'rfi-001',
-    subject: 'Ceiling height conflict with HVAC duct, corridor L7',
-    question: 'The ceiling is drawn below the duct it has to hide. Which level governs?',
-    disciplineCode: 'ARC',
-    addressedCompany: 'lead-alder-finch',
-    state: 'open',
-    raisedDay: -18,
-    timeImpact: true,
-    blocked: 'Ceiling framing of the level 7 corridor',
-  },
-  {
-    key: 'rfi-002',
-    subject: 'CCTV camera positions in lift lobbies',
-    question: 'The camera positions clash with the lobby lighting. Please confirm the positions.',
-    disciplineCode: 'ELE',
-    addressedCompany: 'lead-alder-finch',
-    state: 'open',
-    raisedDay: -5,
-  },
-  {
-    key: 'rfi-003',
-    subject: 'Fire damper access panel locations',
-    question: 'Where are the access panels of the fire dampers to be placed?',
-    disciplineCode: 'MEP',
-    addressedCompany: 'lead-alder-finch',
-    state: 'answered',
-    raisedDay: -15,
-    answeredDay: -9,
-    answer: 'Place each panel in the ceiling below its damper, clear of the lighting.',
-  },
-  {
-    key: 'rfi-004',
-    subject: 'Podium slab penetration sizes',
-    question: 'Please confirm the opening sizes of the podium slab before casting.',
-    disciplineCode: 'STR',
-    addressedCompany: 'struct-ridgeline',
-    state: 'closed',
-    raisedDay: -210,
-    answeredDay: -205,
-    answer: 'Use the sizes of the structural sketch issued with this answer.',
-    costImpact: true,
-  },
-  {
-    key: 'rfi-005',
-    subject: 'Facade bracket embed tolerance',
-    question: 'What tolerance applies to the embeds of the facade brackets?',
-    disciplineCode: 'STR',
-    addressedCompany: 'struct-ridgeline',
-    state: 'open',
-    raisedDay: -3,
-  },
-  {
-    key: 'rfi-006',
-    subject: 'Civil defence panel location on L1',
-    question: 'The panel is shown behind a door swing. Please confirm its location.',
-    disciplineCode: 'ELE',
-    addressedCompany: 'lead-alder-finch',
-    state: 'answered',
-    raisedDay: -12,
-    answeredDay: -6,
-    answer: 'Move the panel to the wall beside the main entrance.',
-  },
-];
+export { DEMO_RFIS, type DemoRfi };
 
 export interface DemoRfiPerson {
   readonly userId: string;
@@ -137,6 +59,12 @@ export async function seedDemoRfis(
 
 const DAY_MS = 86_400_000;
 
+/** A request is asked to come sooner than the usual days where the seed file says so. */
+const answerDaysOf = ({ raisedDay, dueDay }: DemoRfi) => {
+  const days = dueDay - raisedDay;
+  return days >= 1 && days < RFI_ANSWER_DAYS ? { answerDays: days } : {};
+};
+
 async function seedOne(
   services: DemoRfisServices,
   context: DemoRfisContext,
@@ -163,13 +91,16 @@ async function seedOne(
         lang: 'en',
         disciplineCode: demo.disciplineCode,
         addressedOrganisationId: responder.organisationId,
-        ...(demo.blocked === undefined
-          ? {}
-          : {
+        place: demo.place,
+        ...(demo.drawingRef === undefined ? {} : { drawingRef: demo.drawingRef }),
+        ...answerDaysOf(demo),
+        ...(demo.criticalPath === true
+          ? {
               criticalPath: true,
-              blockedDescription: demo.blocked,
+              blockedDescription: demo.place,
               blockedFrom: at(demo.raisedDay).toISOString().slice(0, 10),
-            }),
+            }
+          : {}),
       });
       return rfi;
     }));

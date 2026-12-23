@@ -8,6 +8,7 @@ import {
   type CreateRfiRequest,
   getRfiRoute,
   issueRfiRoute,
+  listRfiPartiesRoute,
   listRfisQuerySchema,
   listRfisRoute,
   type ListRfisQuery,
@@ -16,6 +17,7 @@ import {
   requestRfiClarificationRoute,
   type RfiDetail,
   type RfiListResponse,
+  type RfiParties,
   rfiTextRequestSchema,
   updateRfiRequestSchema,
   updateRfiRoute,
@@ -123,11 +125,21 @@ export class RfiController {
     const page = await this.rfis.list(caller, projectId, access, query, after);
     const nextCursor = page.next === null ? null : this.cursors.encode(CURSOR, scope, page.next);
     if (nextCursor !== null) reply.header('link', nextLink(projectId, query, nextCursor));
-    const viewer = { access, now: this.clock.now() };
+    const viewer = { access, orgId: caller.orgId, now: this.clock.now() };
     return {
       data: page.items.map((rfi) => toRfiResponse(rfi, viewer)),
       page: { limit: query.limit, nextCursor },
     };
+  }
+
+  @Route(listRfiPartiesRoute)
+  @RequirePermission('rfi:create', rfiRouteResource('rfi:create'))
+  async parties(
+    @Req() request: FastifyRequest,
+    @Param('projectId', idPipe) projectId: string,
+  ): Promise<RfiParties> {
+    const { caller } = contextOf(request, projectId);
+    return this.rfis.parties(caller, projectId);
   }
 
   @Route(getRfiRoute)
@@ -141,7 +153,7 @@ export class RfiController {
     const context = contextOf(request, projectId);
     const { rfi, entries } = await this.rfis.get({ ...context, id });
     reply.header('etag', formatRowVersionEtag(rfi.rowVersion));
-    return toRfiDetail(rfi, entries, { access: context.access, now: this.clock.now() });
+    return toRfiDetail(rfi, entries, this.viewerOf(context));
   }
 
   @Route(updateRfiRoute)
@@ -161,7 +173,7 @@ export class RfiController {
       body,
     );
     reply.header('etag', formatRowVersionEtag(rfi.rowVersion));
-    return toRfiDetail(rfi, entries, { access: context.access, now: this.clock.now() });
+    return toRfiDetail(rfi, entries, this.viewerOf(context));
   }
 
   @Route(issueRfiRoute)
@@ -233,6 +245,10 @@ export class RfiController {
     @Body(new ZodValidationPipe(voidRfiRequestSchema)) input: VoidRfiRequest,
   ): Promise<RfiDetail> {
     return this.command(request, reply, { projectId, id }, { action: 'void', input });
+  }
+
+  private viewerOf({ access, caller }: ReturnType<typeof contextOf>) {
+    return { access, orgId: caller.orgId, now: this.clock.now() };
   }
 
   private async command(

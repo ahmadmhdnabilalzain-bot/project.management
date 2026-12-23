@@ -110,13 +110,14 @@ export class RfiCommands {
       },
       async (tx) => {
         const { rfi, entries } = await write.work(tx);
+        const viewer = { access: write.access, orgId: caller.orgId, now: this.clock.now() };
         return {
           status: write.status,
           headers: {
             etag: formatRowVersionEtag(rfi.rowVersion),
             'content-type': 'application/json',
           },
-          body: toRfiDetail(rfi, entries, { access: write.access, now: this.clock.now() }),
+          body: toRfiDetail(rfi, entries, viewer),
         };
       },
       async (tx) => {

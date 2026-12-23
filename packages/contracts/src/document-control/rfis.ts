@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { moneyFreeText } from '../money-guard/zod.js';
 import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
 import { defineRoute, LIST_CURSOR_MAX } from '../route-contract.js';
+import { typedLine } from '../typed-line.js';
 import { typedTitle } from '../typed-text.js';
 
 /**
@@ -53,6 +54,10 @@ const editableFields = {
   locationNodeId: z.uuid().nullable(),
   /** A record-only subcontractor the question is raised for (L-061). */
   subcontractorOrganisationId: z.uuid().nullable(),
+  /** Where the question arises, and on which drawing or specification section. */
+  place: typedLine(200).nullable(),
+  drawingRef: typedLine(100).nullable(),
+  specSection: typedLine(60).nullable(),
   answerDays: z.number().int().min(1).max(RFI_ANSWER_DAYS),
   criticalPath: z.boolean(),
   blockedDescription: moneyFreeText(z.string().trim().min(1).max(500)).nullable(),
@@ -67,6 +72,9 @@ export const createRfiRequestSchema = z.strictObject({
   addressedOrganisationId: editableFields.addressedOrganisationId,
   locationNodeId: editableFields.locationNodeId.optional(),
   subcontractorOrganisationId: editableFields.subcontractorOrganisationId.optional(),
+  place: editableFields.place.optional(),
+  drawingRef: editableFields.drawingRef.optional(),
+  specSection: editableFields.specSection.optional(),
   answerDays: editableFields.answerDays.optional(),
   criticalPath: editableFields.criticalPath.optional(),
   blockedDescription: editableFields.blockedDescription.optional(),
@@ -109,6 +117,12 @@ export const rfiSchema = z.object({
   ownerOrganisationId: z.uuid(),
   addressedOrganisationId: z.uuid(),
   subcontractorOrganisationId: z.uuid().nullable(),
+  ownerOrganisationName: z.string(),
+  addressedOrganisationName: z.string(),
+  subcontractorOrganisationName: z.string().nullable(),
+  place: z.string().nullable(),
+  drawingRef: z.string().nullable(),
+  specSection: z.string().nullable(),
   answerDays: z.number().int(),
   /** The day in the UAE by which the answer is due; null until it is sent. */
   dueDate: z.iso.date().nullable(),
@@ -119,6 +133,7 @@ export const rfiSchema = z.object({
   criticalPath: z.boolean(),
   blockedDescription: z.string().nullable(),
   blockedFrom: z.iso.date().nullable(),
+  /** Null until answered, and for a company that only reads the request. */
   costImpact: z.boolean().nullable(),
   timeImpact: z.boolean().nullable(),
   sentAt: z.iso.datetime().nullable(),
@@ -163,8 +178,21 @@ export const listRfisQuerySchema = z.strictObject({
     .pipe(z.array(z.enum(RFI_STATES)).min(1).max(RFI_STATES.length))
     .optional(),
   'filter[overdue]': z.literal('true').optional(),
+  /** What waits for the caller's company: to answer, or to reply or close. */
+  'filter[waitingOn]': z.literal('me').optional(),
 });
 export type ListRfisQuery = z.infer<typeof listRfisQuerySchema>;
+
+const partySchema = z.object({ organisationId: z.uuid(), name: z.string() });
+
+/** The companies a request of the caller's can name. */
+export const rfiPartiesSchema = z.object({
+  /** Companies with somebody who may answer a request. */
+  addressees: z.array(partySchema),
+  /** Companies on record only, for whom the caller may ask (L-061). */
+  subcontractors: z.array(partySchema),
+});
+export type RfiParties = z.infer<typeof rfiPartiesSchema>;
 
 const problem = (description: string) => ({
   description,
@@ -200,6 +228,18 @@ export const listRfisRoute = defineRoute({
   responses: {
     200: { description: 'A page', schema: rfiListSchema },
     400: problem('Invalid query or cursor'),
+    403: forbidden,
+  },
+});
+
+export const listRfiPartiesRoute = defineRoute({
+  operationId: 'listRfiParties',
+  method: 'get',
+  path: '/v1/projects/{projectId}/rfi-parties',
+  summary: 'The companies a request can be addressed to, and asked for.',
+  tags,
+  responses: {
+    200: { description: 'The companies', schema: rfiPartiesSchema },
     403: forbidden,
   },
 });

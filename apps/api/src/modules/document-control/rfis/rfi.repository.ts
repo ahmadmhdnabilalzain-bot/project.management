@@ -1,7 +1,9 @@
 import type { RfiEntryKind, RfiState } from '@pm/contracts';
-import { and, asc, desc, eq, inArray, lt, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, lt, ne, or, sql, type SQL } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import {
   locationNodes,
+  organisations,
   participants,
   rfiEntries,
   rfis,
@@ -17,29 +19,37 @@ export interface RfiCriteria {
   readonly states?: readonly RfiState[] | undefined;
   /** Open requests due before this day. */
   readonly overdueOn?: string | undefined;
+  /** What waits for this company. */
+  readonly waitingOn?: string | undefined;
   readonly after?: InstantPosition | undefined;
   readonly limit: number;
 }
 
 export type RfiListRow = Rfi & { readonly cursorAt: string };
 
+const owner = alias(organisations, 'rfi_owner');
+const addressed = alias(organisations, 'rfi_addressed');
+const subcontractor = alias(organisations, 'rfi_subcontractor');
+
 const selection = {
   row: rfis,
   locationPath: locationNodes.path,
+  ownerOrgName: owner.legalNameEn,
+  addressedOrgName: addressed.legalNameEn,
+  subcontractorOrgName: subcontractor.legalNameEn,
   cursorAt: exactInstant(rfis.createdAt),
 };
 
 interface Selected {
   readonly row: typeof rfis.$inferSelect;
   readonly locationPath: string | null;
+  readonly ownerOrgName: string;
+  readonly addressedOrgName: string;
+  readonly subcontractorOrgName: string | null;
   readonly cursorAt: string;
 }
 
-const toRfi = ({ row, locationPath, cursorAt }: Selected): RfiListRow => ({
-  ...(row as Rfi),
-  locationPath,
-  cursorAt,
-});
+const toRfi = ({ row, ...joined }: Selected): RfiListRow => ({ ...(row as Rfi), ...joined });
 
 /** Reads and writes of the two tables. Row security decides what each company gets back. */
 export class RfiRepository {
@@ -47,6 +57,9 @@ export class RfiRepository {
     return tx
       .select(selection)
       .from(rfis)
+      .innerJoin(owner, eq(owner.id, rfis.ownerOrgId))
+      .innerJoin(addressed, eq(addressed.id, rfis.addressedOrgId))
+      .leftJoin(subcontractor, eq(subcontractor.id, rfis.subcontractorOrgId))
       .leftJoin(locationNodes, eq(locationNodes.id, rfis.locationNodeId));
   }
 
@@ -64,7 +77,7 @@ export class RfiRepository {
   async page(
     tx: TenantTransaction,
     projectId: string,
-    { states, overdueOn, after, limit }: RfiCriteria,
+    { states, overdueOn, waitingOn, after, limit }: RfiCriteria,
   ): Promise<readonly RfiListRow[]> {
     const older: SQL | undefined =
       after === undefined
@@ -81,6 +94,15 @@ export class RfiRepository {
           overdueOn === undefined
             ? undefined
             : and(eq(rfis.state, 'open'), lt(rfis.dueOn, overdueOn)),
+          waitingOn === undefined
+            ? undefined
+            : or(
+                and(eq(rfis.state, 'open'), eq(rfis.addressedOrgId, waitingOn)),
+                and(
+                  inArray(rfis.state, ['clarification_requested', 'answered']),
+                  eq(rfis.ownerOrgId, waitingOn),
+                ),
+              ),
           older,
         ),
       )
@@ -103,6 +125,27 @@ export class RfiRepository {
       orgId: row.orgId,
       createdAt: row.createdAt,
     }));
+  }
+
+  /** The other companies now taking part, by name: who signs in, and who is on record only. */
+  async otherParties(tx: TenantTransaction, projectId: string, ownOrgId: string) {
+    return tx
+      .selectDistinct({
+        organisationId: participants.organisationId,
+        name: organisations.legalNameEn,
+        accessMode: participants.accessMode,
+      })
+      .from(participants)
+      .innerJoin(organisations, eq(organisations.id, participants.organisationId))
+      .where(
+        and(
+          eq(participants.projectId, projectId),
+          ne(participants.organisationId, ownOrgId),
+          eq(participants.status, 'active'),
+          sql`${participants.deletedAt} is null`,
+        ),
+      )
+      .orderBy(organisations.legalNameEn, participants.organisationId);
   }
 
   /** A company on the project that works through the platform. */

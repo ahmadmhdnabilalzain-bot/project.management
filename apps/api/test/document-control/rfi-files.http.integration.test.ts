@@ -55,8 +55,9 @@ describe('a file on a request', () => {
     expect((await attach('engineer', id)).statusCode).toBeGreaterThanOrEqual(403);
     expect((await attach('resident', id)).statusCode).toBeGreaterThanOrEqual(403);
     expect(await listed('resident', id)).toBe(200);
-    for (const who of ['developer', 'stranger'] as const) {
-      expect(await listed(who, id), who).toBe(404);
-    }
+    // The client's side reads what was sent, and adds nothing to it.
+    expect(await listed('developer', id)).toBe(200);
+    expect((await attach('developer', id)).statusCode).toBeGreaterThanOrEqual(403);
+    expect(await listed('stranger', id)).toBe(404);
   });
 });

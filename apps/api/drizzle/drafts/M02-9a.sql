@@ -32,6 +32,9 @@ CREATE TABLE "rfis" (
 	"question" text NOT NULL,
 	"lang" text NOT NULL,
 	"discipline_code" text NOT NULL,
+	"place" text,
+	"drawing_ref" text,
+	"spec_section" text,
 	"location_node_id" uuid,
 	"addressed_org_id" uuid NOT NULL,
 	"subcontractor_org_id" uuid,
@@ -103,6 +106,33 @@ CREATE POLICY "grt_record_grant" ON "rfi_entries" AS RESTRICTIVE FOR ALL TO "pm_
 CREATE POLICY "grt_writer_insert" ON "rfi_entries" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ((select public.grt_caller_may_write()));--> statement-breakpoint
 CREATE POLICY "grt_writer_update" ON "rfi_entries" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING (true) WITH CHECK ((select public.grt_caller_may_write()));--> statement-breakpoint
 CREATE POLICY "grt_writer_delete" ON "rfi_entries" AS RESTRICTIVE FOR DELETE TO "pm_app" USING ((select public.grt_caller_may_write()));--> statement-breakpoint
+CREATE POLICY "grt_copy_insert" ON "rfi_entries" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK (not exists (
+    select 1 from "record_party_grant"
+    where "record_party_grant"."tenant_id" = "rfi_entries"."tenant_id"
+      and "record_party_grant"."project_id" = "rfi_entries"."project_id"
+      and "record_party_grant"."record_type" = 'rfi'
+      and "record_party_grant"."record_id" = "rfi_entries"."rfi_id"
+      and "record_party_grant"."org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid
+      and "record_party_grant"."grant_role" = 'copy'
+  ));--> statement-breakpoint
+CREATE POLICY "grt_copy_update" ON "rfi_entries" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING (true) WITH CHECK (not exists (
+    select 1 from "record_party_grant"
+    where "record_party_grant"."tenant_id" = "rfi_entries"."tenant_id"
+      and "record_party_grant"."project_id" = "rfi_entries"."project_id"
+      and "record_party_grant"."record_type" = 'rfi'
+      and "record_party_grant"."record_id" = "rfi_entries"."rfi_id"
+      and "record_party_grant"."org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid
+      and "record_party_grant"."grant_role" = 'copy'
+  ));--> statement-breakpoint
+CREATE POLICY "grt_copy_delete" ON "rfi_entries" AS RESTRICTIVE FOR DELETE TO "pm_app" USING (not exists (
+    select 1 from "record_party_grant"
+    where "record_party_grant"."tenant_id" = "rfi_entries"."tenant_id"
+      and "record_party_grant"."project_id" = "rfi_entries"."project_id"
+      and "record_party_grant"."record_type" = 'rfi'
+      and "record_party_grant"."record_id" = "rfi_entries"."rfi_id"
+      and "record_party_grant"."org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid
+      and "record_party_grant"."grant_role" = 'copy'
+  ));--> statement-breakpoint
 CREATE POLICY "tenant_project_scope" ON "rfis" AS PERMISSIVE FOR ALL TO "pm_app" USING ("rfis"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "rfis"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("rfis"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "rfis"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "grt_record_grant" ON "rfis" AS RESTRICTIVE FOR ALL TO "pm_app" USING ("rfis"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid
     and "rfis"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid
@@ -117,7 +147,34 @@ CREATE POLICY "grt_record_grant" ON "rfis" AS RESTRICTIVE FOR ALL TO "pm_app" US
 CREATE POLICY "grt_definer_scope" ON "rfis" AS PERMISSIVE FOR SELECT TO "pm_grant_definer" USING ("rfis"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "rfis"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "grt_writer_insert" ON "rfis" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ((select public.grt_caller_may_write()));--> statement-breakpoint
 CREATE POLICY "grt_writer_update" ON "rfis" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING (true) WITH CHECK ((select public.grt_caller_may_write()));--> statement-breakpoint
-CREATE POLICY "grt_writer_delete" ON "rfis" AS RESTRICTIVE FOR DELETE TO "pm_app" USING ((select public.grt_caller_may_write()));
+CREATE POLICY "grt_writer_delete" ON "rfis" AS RESTRICTIVE FOR DELETE TO "pm_app" USING ((select public.grt_caller_may_write()));--> statement-breakpoint
+CREATE POLICY "grt_copy_insert" ON "rfis" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK (not exists (
+    select 1 from "record_party_grant"
+    where "record_party_grant"."tenant_id" = "rfis"."tenant_id"
+      and "record_party_grant"."project_id" = "rfis"."project_id"
+      and "record_party_grant"."record_type" = 'rfi'
+      and "record_party_grant"."record_id" = "rfis"."id"
+      and "record_party_grant"."org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid
+      and "record_party_grant"."grant_role" = 'copy'
+  ));--> statement-breakpoint
+CREATE POLICY "grt_copy_update" ON "rfis" AS RESTRICTIVE FOR UPDATE TO "pm_app" USING (true) WITH CHECK (not exists (
+    select 1 from "record_party_grant"
+    where "record_party_grant"."tenant_id" = "rfis"."tenant_id"
+      and "record_party_grant"."project_id" = "rfis"."project_id"
+      and "record_party_grant"."record_type" = 'rfi'
+      and "record_party_grant"."record_id" = "rfis"."id"
+      and "record_party_grant"."org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid
+      and "record_party_grant"."grant_role" = 'copy'
+  ));--> statement-breakpoint
+CREATE POLICY "grt_copy_delete" ON "rfis" AS RESTRICTIVE FOR DELETE TO "pm_app" USING (not exists (
+    select 1 from "record_party_grant"
+    where "record_party_grant"."tenant_id" = "rfis"."tenant_id"
+      and "record_party_grant"."project_id" = "rfis"."project_id"
+      and "record_party_grant"."record_type" = 'rfi'
+      and "record_party_grant"."record_id" = "rfis"."id"
+      and "record_party_grant"."org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid
+      and "record_party_grant"."grant_role" = 'copy'
+  ));
 --> statement-breakpoint
 ALTER TABLE "rfis" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 SELECT public.grt_declare_table('rfis'::regclass, 'rfi');--> statement-breakpoint
@@ -152,10 +209,12 @@ BEGIN
 		RETURN NEW;
 	END IF;
 	IF ROW(NEW.ref, NEW.subject, NEW.question, NEW.lang, NEW.discipline_code, NEW.location_node_id,
-			NEW.addressed_org_id, NEW.subcontractor_org_id, NEW.answer_days, NEW.sent_at,
+			NEW.addressed_org_id, NEW.subcontractor_org_id, NEW.place, NEW.drawing_ref, NEW.spec_section,
+			NEW.answer_days, NEW.sent_at,
 			NEW.critical_path, NEW.blocked_description, NEW.blocked_from)
 		IS DISTINCT FROM ROW(OLD.ref, OLD.subject, OLD.question, OLD.lang, OLD.discipline_code,
-			OLD.location_node_id, OLD.addressed_org_id, OLD.subcontractor_org_id, OLD.answer_days,
+			OLD.location_node_id, OLD.addressed_org_id, OLD.subcontractor_org_id, OLD.place,
+			OLD.drawing_ref, OLD.spec_section, OLD.answer_days,
 			OLD.sent_at, OLD.critical_path, OLD.blocked_description, OLD.blocked_from) THEN
 		RAISE EXCEPTION 'what was sent cannot change' USING ERRCODE = 'check_violation';
 	END IF;

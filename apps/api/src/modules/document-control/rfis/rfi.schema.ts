@@ -21,7 +21,11 @@ import { locationNodes } from '../../../platform/database/schema/project-structu
 import { projects } from '../../../platform/database/schema/projects.js';
 import { tenants } from '../../../platform/database/schema/tenants.js';
 import { users } from '../../../platform/database/schema/users.js';
-import { grtChildPolicies, grtPolicies } from '../../../platform/grants/grt-table.js';
+import {
+  grtChildPolicies,
+  grtCopyReadsOnlyPolicies,
+  grtPolicies,
+} from '../../../platform/grants/grt-table.js';
 
 /**
  * Requests for information (design 02 §2.6), class GRT: the company that asks holds the record from
@@ -48,6 +52,10 @@ export const rfis = pgTable(
     question: text('question').notNull(),
     lang: text('lang').notNull(),
     disciplineCode: text('discipline_code').notNull(),
+    /** Where the question arises, in words, and on which drawing or specification section. */
+    place: text('place'),
+    drawingRef: text('drawing_ref'),
+    specSection: text('spec_section'),
     locationNodeId: uuid('location_node_id'),
     addressedOrgId: uuid('addressed_org_id').notNull(),
     subcontractorOrgId: uuid('subcontractor_org_id'),
@@ -119,6 +127,7 @@ export const rfis = pgTable(
         or (${table.blockedDescription} is not null and ${table.blockedFrom} is not null)`,
     ),
     ...grtPolicies(table, RFI_RECORD_TYPE),
+    ...grtCopyReadsOnlyPolicies(table, { type: RFI_RECORD_TYPE, id: table.id }),
   ],
 ).enableRLS();
 
@@ -159,5 +168,6 @@ export const rfiEntries = pgTable(
     check('rfi_entries_kind_valid', inList(table.kind, RFI_ENTRY_KINDS)),
     check('rfi_entries_lang_valid', sql`${table.lang} in ('en', 'ar')`),
     ...grtChildPolicies({ ...table, parentId: table.rfiId }, RFI_RECORD_TYPE),
+    ...grtCopyReadsOnlyPolicies(table, { type: RFI_RECORD_TYPE, id: table.rfiId }),
   ],
 ).enableRLS();
