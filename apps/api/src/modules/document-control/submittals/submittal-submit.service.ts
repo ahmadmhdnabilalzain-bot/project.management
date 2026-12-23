@@ -236,7 +236,7 @@ export class SubmittalSubmitService {
     if (files.some((file) => file.status !== 'clean')) {
       throw new SubmittalError(
         SUBMITTAL_ERROR_REASONS.filesNotReady,
-        'A file is still being checked, or did not pass. Wait, or delete it and upload it again.',
+        'A file is still being checked, or did not pass. Wait, or remove it and upload it again.',
       );
     }
     const ready = new Set(files.map((file) => file.id));

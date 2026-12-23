@@ -197,10 +197,16 @@ spec:
         - port: {{ . }}
           protocol: TCP
         {{- end }}
-    # PostgreSQL, outside the cluster.
+    # PostgreSQL, outside the cluster. While the orphan sweep is on, the sweeper holds its storage
+    # identity and also reaches the object store, limited as the worker's and the API's is: by port
+    # and by the external address ranges, the narrowest the chart knows the store by.
     - to:
         {{- include "pm.externalCidrs" . | nindent 8 }}
       ports:
         - port: {{ .Values.database.port }}
           protocol: TCP
+        {{- if ne .Values.worker.orphanSweep "off" }}
+        - port: {{ include "pm.storagePort" . }}
+          protocol: TCP
+        {{- end }}
 {{- end }}

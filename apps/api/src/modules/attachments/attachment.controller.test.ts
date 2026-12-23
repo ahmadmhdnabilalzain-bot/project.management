@@ -33,8 +33,9 @@ describe('AttachmentController idempotency', () => {
         return Promise.resolve({ replayed: false, response: { status: 201, headers: {} } });
       },
     } as unknown as IdempotencyService;
+    const service = { prepareUpload: () => Promise.resolve(() => Promise.reject(new Error())) };
     const controller = new AttachmentController(
-      {} as unknown as AttachmentService,
+      service as unknown as AttachmentService,
       idempotency,
       createStub<CursorSigner>({}),
     );

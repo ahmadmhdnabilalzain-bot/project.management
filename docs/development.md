@@ -647,7 +647,7 @@ the database also CHECKs the value set. Only `clean` is ever served.
 `ScanFailedError` when it cannot decide (error, too large): the file then stays `scan_failed`,
 unserved, and is retried up to `ATTACHMENT_SCAN_MAX_ATTEMPTS`. When the scanner or the storage is
 unavailable the file waits as `quarantined` and no attempt is counted. An infected row is marked
-first, then its object is deleted; if that fails, the orphan sweep removes it. The scan runs inline when the upload is confirmed, because
+first, then its object is deleted; if that fails, the orphan sweep removes it. Removing a draft file that never passed its scan (`quarantined`, `scan_failed` or `infected`) deletes its object at once, because the sweeps keep the object of a removed file. The scan runs inline when the upload is confirmed, because
 the event-consumer runtime that would run it as a job is not on main yet. **No real engine adapter
 exists.** `ATTACHMENT_SCANNER` selects what is bound:
 
@@ -657,7 +657,9 @@ exists.** `ATTACHMENT_SCANNER` selects what is bound:
 **Sweeper.** A presigned slot that is never confirmed leaves a `pending_upload` row and possibly an
 object. `pnpm --filter @pm/api sweep:attachments` (built: `node dist/modules/attachments/cli/sweep-attachments.js`)
 closes rows older than `ATTACHMENT_PENDING_MAX_AGE_SECONDS` (marks them `deleted`) and exits
-non-zero if any row failed. It never touches storage: the orphan sweep removes the objects. The Helm
+non-zero if any row or object failed. Unless `ATTACHMENT_ORPHAN_SWEEP` is `off` or no storage is set,
+it then removes the orphaned objects of shared records (dry-run by default; see
+`docs/runbooks/background-processes.md`). It refuses any other database login. The Helm
 chart runs it as a CronJob; the demo does not run it until the worker's scheduler does. It needs
 only its own login and connects as its own role, **`pm_attachment_sweeper`**
 (`ATTACHMENT_SWEEPER_DATABASE_URL`), never as the API: the role is not BYPASSRLS, reads pending

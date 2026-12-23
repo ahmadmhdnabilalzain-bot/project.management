@@ -444,6 +444,8 @@ const sweeperSchema = z
     ATTACHMENT_SWEEPER_BATCH_SIZE: integerVariable(1, 1_000).default(100),
     /** An upload never confirmed after this long is abandoned (ADR-0007 slice 2). */
     ATTACHMENT_PENDING_MAX_AGE_SECONDS: integerVariable(600, 2_592_000).default(86_400),
+    /** The orphan sweep of shared records' objects, with the worker's storage identity. */
+    ...workerStorageEnvShape,
   })
   .superRefine((env, context) => {
     checkProductionProfile(env, context);
@@ -457,9 +459,19 @@ const sweeperSchema = z
       env.ATTACHMENT_SWEEPER_DATABASE_URL,
       context,
     );
+    // Without any storage setting the sweeper only closes rows. With some, or told to delete, it
+    // is checked like the worker's: a half-configured store must not pass as "no store".
+    const names = [env.S3_BUCKET, env.S3_ACCESS_KEY_ID, env.S3_SECRET_ACCESS_KEY, env.S3_ENDPOINT];
+    if (env.ATTACHMENT_ORPHAN_SWEEP === 'delete' || names.some((value) => value !== undefined)) {
+      const production = effectiveProfile(env) === 'production';
+      checkWorkerStorage(env, { strict: isStrict(env), production, documentsOff: true }, context);
+    }
   });
 
-/** The abandoned-upload sweeper asks only for its own login: no API database, no object storage. */
+/**
+ * The attachment sweeper asks for its own login and, unless the orphan sweep is off, the storage
+ * identity that may list and delete. No API database.
+ */
 export interface SweeperConfig extends InstallationIdentity {
   readonly logLevel: CommonEnv['LOG_LEVEL'];
   readonly database: {
@@ -469,6 +481,9 @@ export interface SweeperConfig extends InstallationIdentity {
   };
   readonly pendingMaxAgeSeconds: number;
   readonly batchSize: number;
+  readonly orphanSweep: SweepMode;
+  /** Null when none is configured: then no object is looked at. */
+  readonly storage: ObjectStorageConfig | null;
 }
 
 export function loadSweeperConfig(environment: Environment): SweeperConfig {
@@ -484,6 +499,8 @@ export function loadSweeperConfig(environment: Environment): SweeperConfig {
     },
     pendingMaxAgeSeconds: env.ATTACHMENT_PENDING_MAX_AGE_SECONDS,
     batchSize: env.ATTACHMENT_SWEEPER_BATCH_SIZE,
+    orphanSweep: env.ATTACHMENT_ORPHAN_SWEEP,
+    storage: toWorkerStorage(env),
   };
 }
 

@@ -24,6 +24,10 @@ import { InMemoryObjectStorage } from '../../src/platform/storage/index.js';
 import { IDS, newId, startGrantsFixture, type GrantsFixture } from '../grants/grants-fixture.js';
 import { SAMPLE_RECORD_TYPE } from '../grants/sample-grt-table.js';
 import { sqlStateOf } from './sql-state.js';
+import { sweepProtectedOrphans } from '../../src/modules/attachments/attachment.orphan-sweep.js';
+import { SystemAttachmentRuntime } from '../../src/modules/attachments/attachment.runtime.js';
+import { SubmittalFileRepository } from '../../src/modules/document-control/submittals/submittal-file.repository.js';
+import type { TenantTransaction } from '../../src/platform/database/tenant-transaction.js';
 
 // The worker's job: read the stored upload, make its canonical copy, file it on the same record.
 // The compositor is a stand-in here; its own tests run the real one.
@@ -89,7 +93,19 @@ async function requested(stored: Uint8Array = SOURCE) {
     });
     return asked.jobId;
   });
-  return { jobId, attachmentId, recordId, copyKey: `${prefix}/stored/protected-${jobId}` };
+  const before = new Set(storage.keys());
+  return { jobId, attachmentId, recordId, before };
+}
+
+/** The objects written since the job was asked for. */
+const written = (job: { before: ReadonlySet<string> }) =>
+  storage.keys().filter((key) => !job.before.has(key));
+
+/** A sweep that runs when every object of the test is old. */
+class NextWeek extends SystemAttachmentRuntime {
+  override now(): Date {
+    return new Date(Date.now() + 7 * 86_400_000);
+  }
 }
 
 /** Delivers the job's event as the relay would, signed. */
@@ -152,18 +168,20 @@ describe('the canonical copy job', () => {
       resultAttachmentId: job.jobId,
       resultSha256: sha(COPY),
     });
+    const [copyKey = ''] = written(job);
+    expect(copyKey).toMatch(/\/stored\/protected-[0-9a-f-]{36}$/);
     expect(await filesOf(job.recordId)).toEqual([
       {
         origin: 'generated',
         status: 'clean',
         sha256: sha(COPY),
-        storage_key: job.copyKey,
+        storage_key: copyKey,
         uploaded_org_id: IDS.contractor,
         size: COPY.length,
       },
       expect.objectContaining({ origin: 'uploaded', sha256: sha(SOURCE) }),
     ]);
-    expect(storage.read(job.copyKey)).toEqual(COPY);
+    expect(storage.read(copyKey)).toEqual(COPY);
     expect(await deliver(job)).toBe('duplicate');
   });
 
@@ -180,7 +198,7 @@ describe('the canonical copy job', () => {
         failureCode: code,
       });
       expect(await filesOf(job.recordId)).toHaveLength(1);
-      expect(storage.read(job.copyKey)).toBeUndefined();
+      expect(written(job)).toEqual([]);
     },
   );
 
@@ -244,7 +262,103 @@ describe('the canonical copy job', () => {
       [job.jobId],
     );
     expect(state.rows).toEqual([{ status: 'failed', failure_code: 'SOURCE_GONE' }]);
-    expect(storage.read(job.copyKey)).toBeUndefined();
+    expect(written(job)).toEqual([]);
+  });
+
+  /** Makes the next write store its object and then fail, so nothing records it. */
+  function loseTheNextAnswer() {
+    const put = storage.put.bind(storage);
+    const spy = vi.spyOn(storage, 'put').mockImplementationOnce(async (input) => {
+      spy.mockRestore();
+      await put(input);
+      throw new Error('the answer was lost');
+    });
+  }
+
+  const recordedKey = async (recordId: string) =>
+    (await filesOf(recordId)).find((file) => file['origin'] === 'generated')?.['storage_key'];
+
+  it('writes an object of its own at each attempt', async () => {
+    const job = await requested();
+    loseTheNextAnswer();
+    await expect(deliver(job)).rejects.toThrow();
+    const [first] = written(job);
+
+    expect(await deliver(job)).toBe('applied');
+
+    expect(written(job)).toHaveLength(2);
+    expect(await recordedKey(job.recordId)).not.toBe(first);
+  });
+
+  it('keeps the recorded copy when a sweep had already judged an earlier object', async () => {
+    const job = await requested();
+    loseTheNextAnswer();
+    await expect(deliver(job)).rejects.toThrow();
+    const [orphan = ''] = written(job);
+    let retried = false;
+
+    // The listing is taken; the retry records its copy before the sweep deletes.
+    await sweepProtectedOrphans(
+      {
+        tenants: {
+          tenantExists: () => Promise.resolve(true),
+          holdsAnyTenant: () => Promise.resolve(true),
+        },
+        protectedFiles: {
+          statusOfKey: async (_scope, key) => {
+            if (key !== orphan) return 'clean';
+            expect(await deliver(job)).toBe('applied');
+            retried = true;
+            return undefined;
+          },
+        },
+        storage,
+        runtime: new NextWeek(),
+        logger: { info: () => undefined, warn: () => undefined },
+      },
+      { dryRun: false },
+    );
+
+    expect(retried).toBe(true);
+    expect(storage.read(orphan)).toBeUndefined();
+    expect(storage.read(String(await recordedKey(job.recordId)))).toEqual(COPY);
+  });
+
+  const retire = (tx: TenantTransaction, attachmentId: string) =>
+    new SubmittalFileRepository().retireUpload(tx, attachmentId);
+
+  it('loses its copy together with the upload it was made of', async () => {
+    const job = await requested();
+    await deliver(job);
+
+    const unchecked = await fixture.asParty(IDS.contractor, (tx) => retire(tx, job.attachmentId));
+
+    expect(unchecked).toEqual([]);
+    expect((await filesOf(job.recordId)).map((file) => file['status'])).toEqual([
+      'deleted',
+      'deleted',
+    ]);
+  });
+
+  it('records no copy of an upload that is being removed at that moment', async () => {
+    const job = await requested();
+    let removal: Promise<unknown> = Promise.resolve();
+    compose = async () => {
+      // The removal holds its transaction open while the job comes to record.
+      await new Promise<void>((retired) => {
+        removal = fixture.asParty(IDS.contractor, async (tx) => {
+          await retire(tx, job.attachmentId);
+          retired();
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+        });
+      });
+      return { canonical: COPY, hiddenLayers: 0, omittedMarks: 0 };
+    };
+
+    await expect(deliver(job)).rejects.toThrow();
+    await removal;
+
+    expect((await filesOf(job.recordId)).map((file) => file['status'])).toEqual(['deleted']);
   });
 
   it('keeps the count of marks that the copy leaves out', async () => {

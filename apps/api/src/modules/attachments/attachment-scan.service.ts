@@ -111,7 +111,7 @@ export class AttachmentScanService {
     } catch (error) {
       this.logger.warn(
         { ...fields, ...failureFields(error) },
-        'Could not remove an infected object; the orphan sweep will',
+        'Could not remove an infected object; an orphan sweep removes it once deletion is on',
       );
       return;
     }

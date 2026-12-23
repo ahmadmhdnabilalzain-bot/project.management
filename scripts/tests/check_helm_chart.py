@@ -550,12 +550,13 @@ class WorkerStorage(unittest.TestCase):
         self.assertIn(443, self.egress_ports(documents))
 
     def test_no_other_workload_gets_the_sweep_identity(self) -> None:
-        holders = [
-            d["metadata"]["name"]
+        holders = sorted(
+            (d["kind"], d["metadata"]["name"].rsplit("-", 1)[-1])
             for d in objects(render().stdout)
-            if d["kind"] in ("Deployment", "Job") and "pm-s3-sweep" in str(d)
-        ]
-        self.assertEqual(len(holders), 1, holders)
+            if d["kind"] in ("Deployment", "Job", "CronJob") and "pm-s3-sweep" in str(d)
+        )
+        # The worker's orphan sweep, and the sweeper's for the files of shared records.
+        self.assertEqual(holders, [("CronJob", "sweeper"), ("Deployment", "worker")])
 
     def test_off_gives_the_worker_no_storage_at_all(self) -> None:
         env, documents = self.worker(
@@ -984,10 +985,30 @@ class Rendered(unittest.TestCase):
             if obj["kind"] not in ("Deployment", "Job"):
                 self.assertNotIn(migrator, yaml.safe_dump(obj))
 
-    def test_the_sweeper_holds_its_own_login_and_no_other_secret(self) -> None:
+    def test_the_sweeper_holds_its_own_login_and_the_list_and_delete_identity(
+        self,
+    ) -> None:
         (spec,) = [s for label, s in pod_specs(self.objs) if label.startswith("CronJob/")]
         (container,) = spec["containers"]
         secrets = [e["name"] for e in container["env"] if "valueFrom" in e]
+        self.assertEqual(
+            secrets,
+            [
+                "ATTACHMENT_SWEEPER_DATABASE_URL",
+                "S3_ACCESS_KEY_ID",
+                "S3_SECRET_ACCESS_KEY",
+            ],
+        )
+
+    def test_the_sweeper_holds_no_storage_identity_while_the_sweep_is_off(
+        self,
+    ) -> None:
+        documents = objects(render({"worker": {"orphanSweep": "off"}}).stdout)
+        (spec,) = [s for label, s in pod_specs(documents) if label.startswith("CronJob/")]
+        (container,) = spec["containers"]
+        env = {e["name"]: e for e in container["env"]}
+        self.assertEqual([name for name in env if name.startswith("S3_")], [])
+        secrets = [name for name, e in env.items() if "valueFrom" in e]
         self.assertEqual(secrets, ["ATTACHMENT_SWEEPER_DATABASE_URL"])
 
     def test_only_the_sweeper_cronjob_gets_the_sweeper_secret(self) -> None:
@@ -1268,12 +1289,50 @@ class NetworkEgress(unittest.TestCase):
         self.assertEqual(egress_ports(job_rule), {("TCP", 6432)})
 
     def test_sweeper_egress_is_the_database_only(self) -> None:
-        policies = policies_by_role(objects(render().stdout))
+        policies = self.policies({"worker": {"orphanSweep": "off"}})
         (rule,) = external_rules(policies["sweeper"])
         ports = sorted(p["port"] for p in rule["ports"])
-        # CI values: database.port 5432. The row sweeper never touches the object store.
+        # CI values: database.port 5432. Without the sweep's storage identity the sweeper
+        # only closes rows, and never touches the object store.
         self.assertEqual(ports, [5432])
         self.assertNotIn("ingress", policies["sweeper"]["spec"])
+
+    def test_sweeper_with_the_storage_identity_also_reaches_the_object_store(
+        self,
+    ) -> None:
+        for mode in ("dry-run", "delete"):
+            with self.subTest(mode):
+                policies = self.policies({"worker": {"orphanSweep": mode}})
+                (rule,) = external_rules(policies["sweeper"])
+                self.assertEqual(egress_ports(rule), {("TCP", 5432), ("TCP", 443)})
+                # The same address ranges as every workload that reaches the store.
+                self.assertEqual(rule["to"], [{"ipBlock": {"cidr": "10.0.0.0/8"}}])
+                self.assertEqual(len(policies["sweeper"]["spec"]["egress"]), 2)
+                self.assertNotIn("ingress", policies["sweeper"]["spec"])
+
+    def test_no_other_workload_gained_egress_for_the_sweeper(self) -> None:
+        without = self.policies({"worker": {"orphanSweep": "off"}})
+        policies = self.policies()
+        self.assertEqual(set(policies), set(without))
+        for role in sorted(set(policies) - {"sweeper"}):
+            with self.subTest(policy=role):
+                self.assertEqual(
+                    policies[role]["spec"].get("egress"),
+                    without[role]["spec"].get("egress"),
+                )
+        database, valkey = ("TCP", 5432), ("TCP", 6379)
+        expected = {
+            "api": {database, valkey, ("TCP", 443), ("TCP", 587), ("TCP", 8200)},
+            "relay": {database, valkey},
+            "worker": {database, valkey, ("TCP", 443)},
+            "republish": {database, valkey},
+            "migrate": {database},
+        }
+        for role, ports in expected.items():
+            with self.subTest(ports_of=role):
+                (rule,) = external_rules(policies[role])
+                self.assertEqual(egress_ports(rule), ports)
+        self.assertEqual(external_rules(policies["web"]), [])
 
     def test_plain_http_s3_endpoint_uses_port_80(self) -> None:
         (rule,) = external_rules(

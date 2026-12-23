@@ -358,6 +358,15 @@ describe('the abandoned-upload sweeper', () => {
     expect(problems(() => loadSweeperConfig(BASE))).toEqual(['ATTACHMENT_SWEEPER_DATABASE_URL']);
   });
 
+  it.each<[string, Record<string, string>]>([
+    ['is told to delete with no store', { ATTACHMENT_ORPHAN_SWEEP: 'delete' }],
+    ['has only half a store', { S3_BUCKET: 'pm-files' }],
+  ])('refuses to start when it %s', (_what, settings) => {
+    expect(problems(() => loadSweeperConfig({ ...env, ...settings }))).toContain(
+      'S3_ACCESS_KEY_ID',
+    );
+  });
+
   it.each([
     ['the migration owner', 'postgres://pm_migrator:real-password@db:5432/pm?sslmode=verify-full'],
     [

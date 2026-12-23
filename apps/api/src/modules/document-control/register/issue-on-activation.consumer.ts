@@ -30,7 +30,8 @@ export interface IssueOnActivationDependencies extends CopyWriters {
 interface Run {
   readonly tenantId: string;
   readonly projectId: string;
-  readonly recipientOrgId: string;
+  /** The company the event names. */
+  readonly activatedOrgId: string;
   readonly eventId: string;
 }
 
@@ -41,9 +42,10 @@ interface RunInput extends Run {
 type Step = 'next' | 'originator-inactive' | 'recipient-inactive';
 
 /**
- * Gives a company that became active the published drawings of the project (RULINGS 29). Only an
- * originating company may pass its record on, so each drawing is granted in a transaction scoped
- * to it. One drawing per transaction: it is locked before the audit chain, the order of every
+ * Gives a company that became active the published drawings of the project (RULINGS 29), and
+ * gives its own published drawings to every active company with a login: one that joined while the
+ * originator was suspended was passed over then. Only an originating company may pass its record
+ * on, so each drawing is granted in a transaction scoped to it. One drawing per transaction: it is locked before the audit chain, the order of every
  * user action, and each commits on its own.
  *
  * It is an outside-effect consumer because that kind holds no transaction open while it works:
@@ -66,13 +68,11 @@ export function issueOnActivationConsumer(deps: IssueOnActivationDependencies): 
     prepare: async ({ tx, event }) => {
       const { tenantId, projectId, eventId } = event.envelope;
       if (projectId === null) throw new Error('A project-bound event always names its project.');
-      const { organisation_id: recipientOrgId } = participantActivatedV1.payload.parse(
+      const { organisation_id: activatedOrgId } = participantActivatedV1.payload.parse(
         event.payload,
       );
-      const originators = (await repository.drawingOriginators(tx)).filter(
-        (id) => id !== recipientOrgId,
-      );
-      return { tenantId, projectId, recipientOrgId, eventId, originators };
+      const originators = await repository.drawingOriginators(tx);
+      return { tenantId, projectId, activatedOrgId, eventId, originators };
     },
     effect: async ({ input, signal }) => {
       await issueEverything(deps, input, signal);
@@ -82,13 +82,22 @@ export function issueOnActivationConsumer(deps: IssueOnActivationDependencies): 
   });
 }
 
+/** Whose published drawings are given, and to whom. */
+interface Pass {
+  readonly originator: string;
+  /** Absent: every active company with a login. */
+  readonly recipient?: string;
+}
+
 async function issueEverything(
   deps: IssueOnActivationDependencies,
   { originators, ...run }: RunInput,
   signal: AbortSignal,
 ): Promise<void> {
-  for (const originator of originators) {
-    const step = await issueFrom(deps, run, originator, signal);
+  const { activatedOrgId } = run;
+  const others = originators.filter((id) => id !== activatedOrgId);
+  for (const originator of others) {
+    const step = await issueFrom(deps, run, { originator, recipient: activatedOrgId }, signal);
     if (step === 'recipient-inactive') {
       deps.logger.info({ ...run }, 'Nothing more issued: the company is not active with a login');
       return;
@@ -100,15 +109,20 @@ async function issueEverything(
       );
     }
   }
+  if (!originators.includes(activatedOrgId)) return;
+  if ((await issueFrom(deps, run, { originator: activatedOrgId }, signal)) !== 'next') {
+    deps.logger.info({ ...run }, 'Own drawings not issued: the company is not active with a login');
+  }
 }
 
 /** Every drawing of one originator, until either company is found to have lost its place. */
 async function issueFrom(
   deps: IssueOnActivationDependencies,
   run: Run,
-  originator: string,
+  pass: Pass,
   signal: AbortSignal,
 ): Promise<Step> {
+  const { originator } = pass;
   const scope = { tenantId: run.tenantId, projectId: run.projectId, partyOrgId: originator };
   const batchSize = deps.batchSize ?? BATCH_SIZE;
   let after: string | undefined;
@@ -119,7 +133,7 @@ async function issueFrom(
     for (const drawingId of ids) {
       signal.throwIfAborted();
       const step = await deps.database.withScope(scope, (tx) =>
-        issueOne(deps, tx, run, originator, drawingId),
+        issueOne(deps, tx, run, pass, drawingId),
       );
       if (step !== 'next') return step;
     }
@@ -132,14 +146,14 @@ async function issueOne(
   deps: IssueOnActivationDependencies,
   tx: TenantTransaction,
   run: Run,
-  originator: string,
+  { originator, recipient }: Pass,
   drawingId: string,
 ): Promise<Step> {
   // Locked first: a publish or a withdrawal under way is waited for, and none starts meanwhile.
   const drawing = await repository.lockDrawing(tx, drawingId);
   // Read now, not from the event: either company may have been suspended or removed since.
   const active = await repository.companiesWithLogin(tx, run.projectId, ['active']);
-  if (!active.includes(run.recipientOrgId)) return 'recipient-inactive';
+  if (recipient !== undefined && !active.includes(recipient)) return 'recipient-inactive';
   if (!active.includes(originator)) return 'originator-inactive';
   const revisions = await repository.listRevisions(tx, drawingId);
   const revision = revisions.find((row) => row.id === drawing?.currentPublishedRevisionId);
@@ -152,6 +166,8 @@ async function issueOne(
     );
     return 'next';
   }
-  await grantCopies(tx, deps, 'system', revision, [run.recipientOrgId]);
+  const recipients =
+    recipient === undefined ? active.filter((id) => id !== originator) : [recipient];
+  await grantCopies(tx, deps, 'system', revision, recipients);
   return 'next';
 }

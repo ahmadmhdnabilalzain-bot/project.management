@@ -112,8 +112,23 @@ export const DEFINER_REGISTRY: readonly DefinerEntry[] = [
     signature: 'public.installation_tenant_state()',
     owner: 'pm_installation_definer',
     // pm_migrator is a member of the owner, so that later migrations can change the function.
-    callers: ['pm_app', 'pm_migrator', 'pm_provisioning_definer', 'pm_relay'],
-    reason: 'L-059 startup guard: says none, one or many, never an id or a name.',
+    callers: [
+      'pm_app',
+      'pm_attachment_sweeper',
+      'pm_migrator',
+      'pm_provisioning_definer',
+      'pm_relay',
+    ],
+    reason:
+      'L-059 startup guard, and the orphan sweep of the attachment sweeper, which deletes nothing for a database with no tenant: says none, one or many, never an id or a name.',
+  },
+  {
+    signature: 'public.installation_has_tenant()',
+    owner: 'pm_installation_definer',
+    // pm_migrator is a member of the owner, so that later migrations can change the function.
+    callers: ['pm_attachment_sweeper', 'pm_migrator'],
+    reason:
+      'The orphan sweep of the attachment sweeper judges only the files of a tenant of its own database: says whether the tenant of the transaction is one, never an id or a name.',
   },
   {
     signature: 'public.installation_tenant_id()',

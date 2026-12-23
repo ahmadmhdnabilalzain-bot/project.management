@@ -32,6 +32,9 @@ const WITH_SCOPE_CALLERS = [
   // Files are class WSH: tenant and project of the route (the orphan sweep takes them from the
   // storage key). No party binding: the parent record's permissions decide who reaches a file.
   'modules/attachments/attachment.repository.ts',
+  // The attachment sweeper's own login: tenant and project of a storage key, to ask a definer
+  // function for that file's status. No party binding, and the login reads no finished row.
+  'modules/attachments/sweeper/orphan-lookup.store.ts',
   'modules/authority-approvals/refresh-requirements.job.ts',
   // The register binds the tenant and project of the route and the organisation of the principal.
   'modules/blockers/blocker.controller.ts',
