@@ -9,6 +9,7 @@
     python3 scripts/demo/demo.py reset    # the prepared state again, between two showings
     python3 scripts/demo/demo.py off      # pause every part, the database included
     python3 scripts/demo/demo.py key      # a new private link; the old one stops working
+    python3 scripts/demo/demo.py where    # the file with the demo's passwords: keep a copy
 
 The demo is made by render_up.py, which keeps its addresses and passwords in a file of its own
 (DEMO_STATE_FILE, else ~/.config/mubinflow-demo/state.json); these commands read them there, and
@@ -100,6 +101,19 @@ def load_state() -> dict:
         return json.loads(state_file().read_text(encoding="utf-8"))
     except FileNotFoundError:
         return {}
+    except (OSError, ValueError) as error:
+        raise DemoError(f"{state_file()} cannot be read: {type(error).__name__}.") from error
+
+
+def save_state(state: dict) -> None:
+    """Whole or not at all, and the owner's alone."""
+    path = state_file()
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    fresh = path.with_name(path.name + ".new")
+    with open(os.open(fresh, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as file:
+        json.dump(state, file, indent=1)
+    fresh.chmod(0o600)
+    fresh.replace(path)
 
 
 def use_state() -> None:
@@ -262,11 +276,41 @@ def switch_on() -> None:
 
 
 def switch_off() -> None:
+    """Switches off whatever of the demo exists. One part that fails does not keep the others on.
+
+    It needs no state file: only the account's key, so that any session can do it.
+    """
     render = Render()
-    for path, name, suspended in reversed(render.parts()):
-        if not suspended:
-            render.act(path, "suspend")
-            print(f"suspended {name}")
+    failed: list[str] = []
+    # The services in reverse of their start, the database last.
+    parts = [("services", "service", name) for name in reversed(SERVICES)]
+    for kind, key, name in [*parts, ("postgres", "postgres", DATABASE)]:
+        try:
+            query = urllib.parse.urlencode({"name": name, "limit": 20})
+            named = [
+                entry[key]
+                for entry in request("GET", f"{render.base}/{kind}?{query}", render.key)
+                if entry[key]["name"] == name
+            ]
+        except DemoError as error:
+            failed.append(f"{name}: {error}")
+            continue
+        found = [item for item in named if item["id"] in render.ours]
+        if named and not found:
+            failed.append(f"{name}: outside {RENDER_PROJECT}. Nothing is touched outside it.")
+        elif not found:
+            print(f"not there {name}")
+        for item in found:
+            if item.get("suspended") == "suspended":
+                continue
+            try:
+                render.act(f"{kind}/{item['id']}", "suspend")
+                print(f"suspended {name}")
+            except DemoError as error:
+                failed.append(f"{name}: {error}")
+    if failed:
+        lines = "\n  ".join(failed)
+        raise DemoError(f"Still running and billed:\n  {lines}\nRun `demo.py off` again.")
     print("The demo is paused. The disks are still billed (docs/deployment/demo-cost.md).")
 
 
@@ -348,6 +392,12 @@ def data_program(*arguments: str) -> None:
         raise DemoError("The data program failed: its message is above.")
 
 
+def where() -> None:
+    path = state_file()
+    print(f"{path}  ({'there' if path.is_file() else 'not there'})")
+    print("It holds the demo's passwords and keys: keep a copy in a password manager.")
+
+
 def data() -> None:
     if not (DATA_PROGRAM.is_file() and passwords_set()):
         raise DemoError("No data program, or no DEMO_PASSWORD_* and no state file here.")
@@ -373,6 +423,15 @@ def new_key() -> None:
     for _, service_id in edges:
         url = f"{render.base}/services/{service_id}/env-vars/DEMO_ACCESS_KEY"
         request("PUT", url, render.key, {"value": key})
+    state = load_state()
+    if state:
+        # The next run of render_up.py would otherwise put the old key back.
+        for part in ("secrets", "people"):
+            state.setdefault(part, {})["DEMO_ACCESS_KEY"] = key
+        save_state(state)
+        print(f"kept in {state_file()}")
+    else:
+        print(f"No state file at {state_file()}: put the key into the one you keep.")
     for name, service_id in edges:
         request("POST", f"{render.base}/services/{service_id}/deploys", render.key, {})
         print(f"deploying {name}")
@@ -387,6 +446,7 @@ COMMANDS = {
     "off": switch_off,
     "check": check,
     "data": data,
+    "where": where,
     "save": save,
     "reset": reset,
     "key": new_key,
@@ -398,7 +458,9 @@ def main(argv: list[str]) -> int:
         print(__doc__, file=sys.stderr)
         return 2
     try:
-        use_state()
+        # `off` and `where` must work whatever the file is like.
+        if argv[0] not in ("off", "where"):
+            use_state()
         COMMANDS[argv[0]]()
     except DemoError as error:
         print(f"demo: {error}", file=sys.stderr)

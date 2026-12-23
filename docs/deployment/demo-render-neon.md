@@ -30,19 +30,22 @@ apps: do nothing outside that project.** The commands refuse anything outside it
 ## Make the demo
 
 Needs, where the commands run: Python 3 with PyYAML, `openssl`, Docker (for the file store's
-identities only), and the Render API key (`RENDER_API_KEY`; leave it out where a proxy adds it).
+identities only; behind a proxy it uses the host's network and the proxy's certificate), and the Render API key (`RENDER_API_KEY`; leave it out where a proxy adds it).
 Render builds the branch `claude/p4-demo-host-final` (`DEMO_BRANCH` names another) from the
 public repository. A payment method is on the Render workspace.
 
 ```bash
 python3 scripts/demo/render_up.py --plan   # every request, without values; calls nothing
-python3 scripts/demo/render_up.py          # makes and deploys; safe to run again
+python3 scripts/demo/render_up.py --yes    # makes and deploys; safe to run again
 python3 scripts/demo/demo.py check         # web, API, sign-in and file store answer
 python3 scripts/demo/demo.py data          # drawings, submittals and meetings, through the product
 python3 scripts/demo/demo.py save          # this is the prepared state
 ```
 
-The order matters: deploy, seed (part of `render_up.py`), `data`, then `save`.
+The order matters: deploy, seed (part of `render_up.py`), `data`, then `save`. Without `--yes`
+the script shows what each part costs, with the totals, and calls nothing. The first thing it
+makes is the cheapest part, so that a request Render refuses costs as little as it can. It stops
+if Render says it made something outside our environment.
 
 `render_up.py` does this, and stops at the first failure:
 
@@ -54,6 +57,10 @@ The order matters: deploy, seed (part of `render_up.py`), `data`, then `save`.
 5. Jobs: `seed.sql` (project, companies, people), then `node dist/demo-host/seed-records.js` on
    the API (calendar, contracts, responsibility matrix).
 6. Deploys sign-in and the file store, makes the store's identities, then renderer, worker, web.
+
+**Keep a copy of the state file.** `python3 scripts/demo/demo.py where` says where it is. When
+parts of the demo exist and the file holds no passwords, `render_up.py` stops rather than make
+new ones over a living demo.
 
 **Passwords and keys** are made by the script and kept in `~/.config/mubinflow-demo/state.json`
 (`DEMO_STATE_FILE`), mode 600, never printed, never in the repository. Keep a copy of it in a
@@ -184,6 +191,10 @@ python3 scripts/demo/demo.py off      # pauses every part, the database included
 python3 scripts/demo/demo.py status
 ```
 
+`off` needs only the account's key, not the state file, so it works from any session that reaches
+Render. It goes on past a part that is missing or refuses, names what is still running, and then
+exits with 1: run it again.
+
 **Schedule `demo.py off` for every evening the demo is on.** Nothing inside Render switches it
 off: that would need the account's key in there.
 
@@ -203,7 +214,7 @@ Files uploaded during a showing stay in the store and are no longer listed.
 ## A new release
 
 1. `python3 scripts/demo/demo.py on`
-2. `python3 scripts/demo/render_up.py`: redeploys everything; the API first migrates.
+2. `python3 scripts/demo/render_up.py --yes`: redeploys everything; the API first migrates.
 3. `python3 scripts/demo/demo.py save` once the data is as wanted: the old prepared state has
    the old schema.
 
@@ -211,7 +222,7 @@ Files uploaded during a showing stay in the store and are no longer listed.
 the demo was filled and got its number later, or a changed seed):
 
 ```bash
-python3 scripts/demo/render_up.py --rebuild-data   # drops app and the prepared state, fills anew
+python3 scripts/demo/render_up.py --rebuild-data --yes   # drops app and the prepared state
 python3 scripts/demo/demo.py data
 python3 scripts/demo/demo.py save
 ```

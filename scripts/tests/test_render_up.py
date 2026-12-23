@@ -36,6 +36,10 @@ class Fake(up.Plan):
             return {"id": "<id>", "status": self.deploy_status}
         return answer
 
+    def created_first(self) -> str:
+        return next(body["name"] for method, path, body in self.asked
+                    if method == "POST" and path in ("services", "postgres"))  # fmt: skip
+
     def made_services(self) -> list[str]:
         return [body["name"] for method, path, body in self.asked
                 if method == "POST" and path == "services"]  # fmt: skip
@@ -61,7 +65,8 @@ class RenderUpTest(unittest.TestCase):
     def test_it_makes_every_service_of_the_file_inside_the_project(self) -> None:
         fake = Fake()
         self.run_up(fake)
-        self.assertEqual(fake.made_services(), [s["name"] for s in up.blueprint()["services"]])
+        self.assertEqual(sorted(fake.made_services()),
+                         sorted(s["name"] for s in up.blueprint()["services"]))  # fmt: skip
         for method, path, body in fake.asked:
             if method == "POST" and path in ("services", "postgres"):
                 self.assertEqual(body["environmentId"], "<environment>", body["name"])
@@ -94,6 +99,74 @@ class RenderUpTest(unittest.TestCase):
             if name != "EVENTS_PUBLIC":
                 self.assertNotIn(value, output, name)
         self.assertEqual(stat.S_IMODE(self.state.stat().st_mode), 0o600)
+
+    def test_the_first_thing_made_is_the_cheapest(self) -> None:
+        fake = Fake()
+        self.run_up(fake)
+        first = next(s for s in up.blueprint()["services"] if s["name"] == fake.created_first())
+        self.assertEqual(up.PRICES[first["plan"]], min(up.PRICES.values()))
+        self.assertIn("image", first)
+
+    def test_something_made_outside_our_environment_stops_the_run(self) -> None:
+        class Elsewhere(Fake):
+            def answer(self, method: str, url: str, key: str, body: object = None):
+                answer = super().answer(method, url, key, body)
+                if method == "POST" and url.endswith("/services"):
+                    answer["service"]["environmentId"] = "somewhere-else"
+                return answer
+
+        fake = Elsewhere()
+        with self.assertRaisesRegex(demo.DemoError, "outside our environment"):
+            self.run_up(fake)
+        self.assertEqual(len(fake.made_services()), 1)
+
+    def test_a_deploy_that_answers_without_a_body_is_followed_in_the_list(self) -> None:
+        class Accepted(Fake):
+            newest = 0
+
+            def answer(self, method: str, url: str, key: str, body: object = None):
+                answer = super().answer(method, url, key, body)
+                if "/deploys" not in url:
+                    return answer
+                if method == "POST":
+                    self.newest += 1
+                    return None
+                if url.endswith("?limit=1"):
+                    return [{"deploy": {"id": f"dep-{self.newest}"}}] if self.newest else []
+                return answer
+
+        fake = Accepted()
+        self.run_up(fake)
+        followed = [p for m, p, _ in fake.asked if m == "GET" and "/deploys/dep-" in p]
+        self.assertEqual(len(followed), len([p for m, p, _ in fake.asked
+                                             if m == "POST" and p.endswith("/deploys")]))  # fmt: skip
+
+    def test_a_living_demo_is_never_given_new_passwords(self) -> None:
+        fake = Fake()
+        self.run_up(fake)
+        self.state.unlink()
+        fake.asked = []
+        with self.assertRaisesRegex(demo.DemoError, "holds no passwords"):
+            self.run_up(fake)
+        self.assertEqual([m for m, _, _ in fake.asked if m != "GET"], [])
+        self.assertFalse(self.state.exists())
+
+    def test_nothing_is_made_without_yes_and_the_price_is_said(self) -> None:
+        def never(*args: object, **kwargs: object) -> None:
+            raise AssertionError("called out")
+
+        output = io.StringIO()
+        with mock.patch("urllib.request.urlopen", never), contextlib.redirect_stdout(output):
+            self.assertEqual(up.main([]), 2)
+        self.assertIn("about 127 USD a month", output.getvalue())
+        self.assertIn("add --yes", output.getvalue())
+        self.assertFalse(self.state.exists())
+
+    def test_the_cost_page_says_what_the_script_says(self) -> None:
+        _, on, paused, day = up.costs(up.blueprint())
+        page = (ROOT / "docs/deployment/demo-cost.md").read_text(encoding="utf-8")
+        for figure in (f"about {on:.0f}", f"about {paused:.2f}", f"about {day:.1f}0"):
+            self.assertIn(figure, page)
 
     def test_a_job_variable_is_removed_again(self) -> None:
         fake = Fake()

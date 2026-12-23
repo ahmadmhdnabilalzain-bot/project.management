@@ -35,5 +35,17 @@ names=(MINIO_URL MINIO_ROOT_USER MINIO_ROOT_PASSWORD BUCKET ANCHOR_BUCKET API_KE
   UPLOAD_KEY UPLOAD_SECRET SWEEP_KEY SWEEP_SECRET DOCUMENT_KEY DOCUMENT_SECRET ANCHOR_KEY ANCHOR_SECRET)
 flags=()
 for name in "${names[@]}"; do flags+=(-e "$name"); done
+# Where the way out is a proxy of this machine (a cloud session), a container cannot reach it on a
+# network of its own, and it must trust the proxy's certificate: the host's network, and the CA
+# bundle where Go, which `mc` is, is told to read it.
+if [[ -z "${DOCKER_NETWORK:-}" && -n "${HTTPS_PROXY:-}" ]]; then
+  DOCKER_NETWORK=host
+  flags+=(-e HTTPS_PROXY)
+  bundle="${SSL_CERT_FILE:-/root/.ccr/ca-bundle.crt}"
+  if [[ -f "$bundle" ]]; then
+    flags+=(-v "$bundle:/tmp/proxy-ca.crt:ro" -e SSL_CERT_FILE=/tmp/proxy-ca.crt)
+  fi
+fi
+
 docker run --rm ${DOCKER_NETWORK:+--network "$DOCKER_NETWORK"} "${flags[@]}" \
   -v "$root/infra/storage:/storage:ro" --entrypoint /bin/bash "$image" /storage/minio-setup.sh

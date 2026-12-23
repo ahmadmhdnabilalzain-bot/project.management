@@ -2,7 +2,7 @@
 """Make the hosted demo from render.yaml through Render's API, inside the existing project.
 
     python3 scripts/demo/render_up.py --plan   # print every request, without values; call nothing
-    python3 scripts/demo/render_up.py          # create what is missing, then deploy in order
+    python3 scripts/demo/render_up.py --yes    # create what is missing, then deploy in order
     python3 scripts/demo/render_up.py --rebuild-data   # new product data for a later release
 
 It makes the database, the services and their variables, runs the database work as one-off jobs
@@ -60,6 +60,10 @@ ROLE_PASSWORDS = (
     "KEYCLOAK_DB_PASSWORD",
 )
 PEOPLE = ("CONSULTANT", "CONTRACTOR", "MANAGER", "CLIENT")
+# USD a month while running, from Render's pricing page, read 2026-12-23.
+PRICES = {"0.5c-512mb": 7.0, "1c-2g": 25.0, "0.5c-1g": 19.0}
+SERVICE_DISK_GB = 0.25
+DATABASE_DISK_GB = 0.30
 
 
 def blueprint() -> dict:
@@ -104,16 +108,6 @@ def make_secrets(kept: dict[str, str]) -> dict[str, str]:
     if "EVENTS_PRIVATE" not in made:
         made["EVENTS_PRIVATE"], made["EVENTS_PUBLIC"] = event_key_pair()
     return made
-
-
-def save_state(state: dict) -> None:
-    path = demo.state_file()
-    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    fresh = path.with_name(path.name + ".new")
-    with open(os.open(fresh, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as file:
-        json.dump(state, file, indent=1)
-    fresh.chmod(0o600)
-    fresh.replace(path)
 
 
 def variables(kept: dict[str, str], urls: dict[str, str], hosts: dict[str, str],
@@ -206,6 +200,42 @@ def environment_of(service: dict, typed: dict[str, dict[str, str]], hosts: dict[
     return resolved
 
 
+def costs(wanted: dict) -> tuple[list[tuple[str, str, float, float]], float, float, float]:
+    """(part, size, running, paused) a month for each part, and the totals: on, paused, a day."""
+
+    def price(name: str, plan: str) -> float:
+        if plan not in PRICES:
+            raise demo.DemoError(f"No price known for {name}, plan {plan}: add it here first.")
+        return PRICES[plan]
+
+    rows = []
+    for service in wanted["services"]:
+        rows.append((service["name"], service["plan"], price(service["name"], service["plan"]), 0.0))
+        if "disk" in service:
+            size = service["disk"]["sizeGB"]
+            disk = size * SERVICE_DISK_GB
+            rows.append((f"{service['name']} disk", f"{size} GB", disk, disk))
+    for database in wanted["databases"]:
+        rows.append((database["name"], database["plan"], price(database["name"], database["plan"]), 0.0))
+        size = database["diskSizeGB"]
+        disk = size * DATABASE_DISK_GB
+        rows.append((f"{database['name']} disk", f"{size} GB", disk, disk))
+    on = sum(row[2] for row in rows)
+    paused = sum(row[3] for row in rows)
+    return rows, on, paused, on * 24 / 730
+
+
+def price_list(wanted: dict) -> str:
+    rows, on, paused, day = costs(wanted)
+    lines = [f"  {name:30} {size:12} {running:7.2f} USD a month" for name, size, running, _ in rows]
+    lines += [
+        f"  Running all month: about {on:.0f} USD. Switched on: about {day:.2f} USD a day.",
+        f"  Paused: about {paused:.2f} USD a month, the disks. That a suspended database costs "
+        "nothing else is assumed, not verified.",
+    ]
+    return "\n".join(lines)
+
+
 def creation(service: dict, owner: str, environment: str, branch: str) -> dict:
     """The request that makes one service of render.yaml. Its variables follow."""
     image = service.get("image")
@@ -281,6 +311,17 @@ class Up:
             )
         return ours[0] if ours else None
 
+    def ours(self, kind: str, name: str, made: dict) -> dict:
+        """What Render says it made must be in our environment, or the run stops at once."""
+        if made.get("environmentId") != self.environment:
+            raise demo.DemoError(
+                f"Render made the {kind} {name} outside our environment "
+                f"(it says {made.get('environmentId')}). Delete it in the Dashboard."
+            )
+        self.render.ours.add(made["id"])
+        print(f"created {name}")
+        return made
+
     def database(self) -> str:
         """Makes the database if it is not there, and returns its private address."""
         [wanted] = self.wanted["databases"]
@@ -293,8 +334,7 @@ class Up:
                 "databaseName": wanted["databaseName"], "databaseUser": wanted["user"],
                 "diskSizeGB": wanted["diskSizeGB"], "ipAllowList": wanted["ipAllowList"],
             })  # fmt: skip
-            self.render.ours.add(found["id"])
-            print(f"created database {wanted['name']}")
+            found = self.ours("database", wanted["name"], found)
         deadline = time.monotonic() + DEPLOY_SECONDS
         while self.call("GET", f"postgres/{found['id']}").get("status") != "available":
             if time.monotonic() > deadline:
@@ -304,26 +344,37 @@ class Up:
         address = urllib.parse.urlsplit(connection["internalConnectionString"])
         return address.netloc.rsplit("@", 1)[1]
 
-    def services(self) -> dict[str, dict]:
-        made = {}
-        for service in self.wanted["services"]:
-            name = service["name"]
-            found = self.existing("services", name)
-            if found is None:
-                body = creation(service, self.project["owner"]["id"], self.environment, self.branch)
-                found = self.call("POST", "services", body)["service"]
-                self.render.ours.add(found["id"])
-                print(f"created {name}")
-            made[name] = found
-        return made
+    def service(self, service: dict) -> dict:
+        name = service["name"]
+        found = self.existing("services", name)
+        if found is None:
+            body = creation(service, self.project["owner"]["id"], self.environment, self.branch)
+            found = self.ours("service", name, self.call("POST", "services", body)["service"])
+        return found
+
+    def by_price(self) -> list[dict]:
+        """Cheapest first, one that builds nothing before the others: a wrong name costs least."""
+        return sorted(
+            self.wanted["services"], key=lambda s: (PRICES.get(s["plan"], 1e9), "image" not in s)
+        )
 
     def deploy(self, services: dict[str, dict], name: str) -> None:
         item = services[name]
         if item.get("suspended") == "suspended":
             self.render.act(f"services/{item['id']}", "resume")
         path = f"services/{item['id']}/deploys"
+        before = self.newest_deploy(path)
         started = self.call("POST", path, {})
         deadline = time.monotonic() + DEPLOY_SECONDS
+        # "Accepted" comes without a body: follow the deploy that appears in the list.
+        while not (started and started.get("id")):
+            newest = self.newest_deploy(path)
+            if newest and newest != before:
+                started = {"id": newest}
+            elif time.monotonic() > deadline:
+                raise demo.DemoError(f"{name}: no deploy appeared. See the Dashboard.")
+            else:
+                time.sleep(demo.PAUSE_SECONDS)
         while True:
             status = self.call("GET", f"{path}/{started['id']}").get("status", "")
             if status == "live":
@@ -334,15 +385,36 @@ class Up:
                 raise demo.DemoError(f"{name}: deploy {status or 'timed out'}. See its log.")
             time.sleep(demo.PAUSE_SECONDS)
 
+    def newest_deploy(self, path: str) -> str | None:
+        found = self.call("GET", f"{path}?limit=1")
+        return found[0]["deploy"]["id"] if found else None
+
+    def refuse_to_lose_the_passwords(self) -> None:
+        [database] = self.wanted["databases"]
+        there = [s["name"] for s in self.wanted["services"] if self.existing("services", s["name"])]
+        if self.existing("postgres", database["name"]):
+            there.append(database["name"])
+        if there:
+            raise demo.DemoError(
+                f"The demo is there ({', '.join(there[:3])}...), and {demo.state_file()} holds no "
+                "passwords. New ones would not fit its data. Bring back your copy of the file, or "
+                "delete the demo's parts in the Dashboard and start afresh."
+            )
+
     def run(self, rebuild: bool = False) -> None:
         state = demo.load_state()
+        if not state.get("secrets"):
+            self.refuse_to_lose_the_passwords()
         kept = make_secrets(state.get("secrets", {}))
         state["secrets"] = kept
         # Kept before anything is made with them.
-        save_state(state)
+        demo.save_state(state)
 
+        ordered = self.by_price()
+        # The first thing made is the cheapest one; the database follows it.
+        services = {ordered[0]["name"]: self.service(ordered[0])}
         database = self.database()
-        services = self.services()
+        services |= {s["name"]: self.service(s) for s in ordered[1:]}
         hosts = {name: f"{services[name]['slug']}:{port}" for name, port in PORTS.items()}
         urls = {
             name: services[name]["serviceDetails"]["url"].rstrip("/")
@@ -364,7 +436,7 @@ class Up:
             name: kept[name]
             for name in ("DEMO_ACCESS_KEY", *(f"DEMO_PASSWORD_{who}" for who in PEOPLE))
         }
-        save_state(state)
+        demo.save_state(state)
 
         for name in ("pm-demo-valkey", "pm-demo-session-valkey", "pm-demo-admin"):
             self.deploy(services, name)
@@ -437,16 +509,20 @@ class Plan(Up):
             return [{"service" if route == "services" else "postgres": item}] if item else []
         if route == "services":
             item = {"id": f"<{body['name']}>", "name": body["name"], "slug": body["name"],
+                    "environmentId": body["environmentId"],
                     "suspended": "not_suspended",
                     "serviceDetails": {"url": f"https://{body['name']}.onrender.com"}}  # fmt: skip
             self.made[body["name"]] = item
             return {"service": item}
         if route == "postgres":
-            item = {"id": "<database>", "name": body["name"], "suspended": "not_suspended"}
+            item = {"id": "<database>", "name": body["name"], "suspended": "not_suspended",
+                    "environmentId": body["environmentId"]}  # fmt: skip
             self.made[body["name"]] = item
             return item
         if route.endswith("/connection-info"):
             return {"internalConnectionString": "postgresql://owner:x@<database-host>/pm_demo"}
+        if route.endswith("/deploys") and method == "GET":
+            return []
         return {"id": "<id>", "status": "succeeded" if "/jobs" in route else
                 "available" if route.startswith("postgres/") else "live"}  # fmt: skip
 
@@ -471,15 +547,15 @@ def describe(body: object) -> str:
 def plan(branch: str, rebuild: bool) -> None:
     """Prints the requests of a first run. Nothing is called, made or written."""
     os.environ.setdefault("RENDER_API_KEY", "not-used")
-    saved, real_save = os.environ.get("DEMO_STATE_FILE"), save_state
+    saved, real_save = os.environ.get("DEMO_STATE_FILE"), demo.save_state
     os.environ["DEMO_STATE_FILE"] = os.devnull + ".none"
-    globals()["save_state"] = lambda state: None
+    demo.save_state = lambda state: None
     run = Plan(branch)
     try:
         run.run(rebuild)
     finally:
         demo.request = run.real
-        globals()["save_state"] = real_save
+        demo.save_state = real_save
         if saved is None:
             del os.environ["DEMO_STATE_FILE"]
         else:
@@ -487,14 +563,22 @@ def plan(branch: str, rebuild: bool) -> None:
 
 
 def main(argv: list[str]) -> int:
-    if argv not in ([], ["--plan"], ["--rebuild-data"], ["--plan", "--rebuild-data"]):
+    wanted_words = {"--plan", "--yes", "--rebuild-data"}
+    if set(argv) - wanted_words or len(argv) != len(set(argv)):
         print(__doc__, file=sys.stderr)
         return 2
     branch = os.environ.get("DEMO_BRANCH", BRANCH)
     rebuild = "--rebuild-data" in argv
     try:
         if "--plan" in argv:
+            print(price_list(blueprint()))
             plan(branch, rebuild)
+        elif "--yes" not in argv:
+            _, on, paused, day = costs(blueprint())
+            print(price_list(blueprint()))
+            print(f"\nThis makes parts that cost about {on:.0f} USD a month while running, {day:.2f} "
+                  f"a day, {paused:.2f} paused. Nothing was called. To go on: add --yes.")  # fmt: skip
+            return 2
         else:
             Up(branch).run(rebuild)
     except demo.DemoError as error:

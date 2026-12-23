@@ -125,7 +125,8 @@ class DemoCommandTest(unittest.TestCase):
                 code, output = self.run_command("off")
         self.assertEqual(code, 1)
         self.assertIn("Nothing is touched outside it", output)
-        self.assertEqual(Vendor.calls, [])
+        self.assertFalse([p for p in self.posted() if "another-app" in p])
+        self.assertEqual(len(self.posted()), len(demo.SERVICES) + 1)  # every part of ours
 
     def project_without_another_app(self):
         answer_as_usual = Vendor.do_GET
@@ -139,6 +140,50 @@ class DemoCommandTest(unittest.TestCase):
                 answer_as_usual(handler)
 
         return do_get
+
+    def test_off_goes_on_past_a_missing_part_and_a_refusal_and_then_fails(self) -> None:
+        answer_get, answer_post = Vendor.do_GET, Vendor.do_POST
+
+        def do_get(handler: Vendor) -> None:
+            if "name=pm-demo-worker" in handler.path:
+                handler.answer([])
+            else:
+                answer_get(handler)
+
+        def do_post(handler: Vendor) -> None:
+            if handler.path.endswith("srv-pm-demo-api/suspend"):
+                handler.answer({"message": "refused"}, 500)
+            else:
+                answer_post(handler)
+
+        with mock.patch.object(Vendor, "do_GET", do_get), mock.patch.object(Vendor, "do_POST", do_post):
+            code, output = self.run_command("off")
+        self.assertEqual(code, 1, output)
+        self.assertIn("not there pm-demo-worker", output)
+        self.assertIn("Still running and billed", output)
+        self.assertIn("pm-demo-api", output)
+        self.assertIn("/render/postgres/dpg-ours/suspend", self.posted())
+        self.assertEqual(len(self.posted()), len(demo.SERVICES) - 1)  # all but the two
+
+    def test_off_needs_no_state_file_and_no_readable_one(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            broken = Path(folder) / "state.json"
+            broken.write_text("{not json")
+            with mock.patch.dict(os.environ, {"DEMO_STATE_FILE": str(broken)}):
+                code, output = self.run_command("off")
+        self.assertEqual(code, 0, output)
+
+    def test_a_new_key_is_kept_in_the_state_file(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "state.json"
+            path.write_text(json.dumps({"secrets": {"DEMO_ACCESS_KEY": "old"}, "people": {}}))
+            with mock.patch.dict(os.environ, {"DEMO_STATE_FILE": str(path)}):
+                code, output = self.run_command("key")
+            kept = json.loads(path.read_text())
+        self.assertEqual(code, 0, output)
+        [new] = {body["value"] for method, _, body in Vendor.calls if method == "PUT"}
+        self.assertEqual(kept["secrets"]["DEMO_ACCESS_KEY"], new)
+        self.assertEqual(kept["people"]["DEMO_ACCESS_KEY"], new)
 
     def test_a_database_outside_the_demo_project_is_never_touched(self) -> None:
         answer_as_usual = Vendor.do_GET
@@ -155,7 +200,7 @@ class DemoCommandTest(unittest.TestCase):
                 code, output = self.run_command(command)
                 self.assertEqual(code, 1, output)
                 self.assertIn("Nothing is touched outside it", output)
-        self.assertEqual(Vendor.calls, [])
+        self.assertFalse([path for path in self.posted() if "dpg-another" in path or "/jobs" in path])
 
     def test_on_resumes_only_what_is_off_the_database_first(self) -> None:
         Vendor.suspended = {"pm-demo-worker", "pm-demo-db"}
