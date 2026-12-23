@@ -24,8 +24,10 @@ on standard output, and whoever reads it can become the administrator until it i
 in a running API container. On a cluster, for example:
 
 ```sh
-kubectl exec -it deploy/<api deployment> -- sh
+kubectl exec -it deploy/<api deployment> -- bash
 ```
+
+Use `bash`: the image's `sh` cannot read without echo.
 
 Type the owner's connection string so that it stays out of the shell history and the process list:
 
@@ -68,10 +70,12 @@ node dist/installation-setup/cli/install-lists.js --execute
 
 In a checkout: `pnpm --filter @pm/api install:lists -- --execute`.
 
-It needs no link to be accepted first. It only adds, so run it again after an upgrade: it adds what
-the new release ships and leaves every row the company has changed. A run that adds something is in
-the audit chain as `installation.lists_filled`. A warning that names codes means the company already
-uses them for rows of its own, so the shipped rows were left out.
+It needs no link to be accepted first. Run it again after an upgrade: it adds what the new release
+ships. It leaves the rows the company has changed, with one exception: a staff-document requirement
+that states a law is taken over, and a document type the company had switched off is switched on
+again where a law needs it. A run that changes something is in the audit chain as
+`installation.lists_filled`. A warning that names codes means the company already uses them for rows
+of its own, or for a trade under other names, so the shipped rows were left out.
 
 | Exit code | Meaning |
 | --- | --- |
