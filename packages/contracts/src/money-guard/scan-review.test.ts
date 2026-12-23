@@ -128,6 +128,15 @@ describe('a bracketed remark joins a figure and a currency only when it holds a 
     expect(scanForMoney(text)).toEqual({ clean: true });
   });
 
+  // Figures in a bracket are not the amount written again: beside a currency they are caught
+  // by the plain rules, and elsewhere they are a count or a reference.
+  it.each(['Panel 5 (one of 2 sets) AED cabinet', 'AED (one of 2 sets) 5'])(
+    'passes a bracket that holds figures: %s',
+    (text) => {
+      expect(scanForMoney(text)).toEqual({ clean: true });
+    },
+  );
+
   it.each([
     '5,000 (five thousand) dirhams',
     'AED (five thousand) 5,000',
