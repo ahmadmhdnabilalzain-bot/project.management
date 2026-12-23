@@ -62,6 +62,11 @@ export const reviewSheetSchema = z
       reviewerName: line(120),
       reviewerPosition: line(120),
       reviewedOn: calendarDate,
+      /** The days the reviewer's turn began and was due, where the record holds them. */
+      receivedOn: calendarDate.optional(),
+      dueOn: calendarDate.optional(),
+      /** The date a returned submittal has to come again. */
+      resubmitBy: calendarDate.optional(),
       /** Contracts that ask for a clean copy after a "with comments" code (module 02 §5.3). */
       resubmitForRecord: z.boolean().default(false),
       /**
