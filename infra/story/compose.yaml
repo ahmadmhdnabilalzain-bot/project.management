@@ -104,6 +104,8 @@ services:
         CRYPTO_DEV_ROOT_KEY: ${STORY_DATA_ROOT:?}
         VALKEY_URL: redis://127.0.0.1:6379
         NODE_EXTRA_CA_CERTS: /tls/ca.pem
+        # As the demo blueprint: this recognises a test string only. Synthetic files here.
+        ATTACHMENT_SCANNER: local-signature
       PORT: "3000"
       TRUST_PROXY_HOPS: "2"
       DATABASE_URL: postgres://pm_app:${STORY_DB_APP_KEY:?}@127.0.0.1:5432/pm
@@ -118,8 +120,6 @@ services:
       S3_SECRET_ACCESS_KEY: ${STORY_S3_API_KEY:?}
       S3_UPLOAD_ACCESS_KEY_ID: pm_upload_dev
       S3_UPLOAD_SECRET_ACCESS_KEY: ${STORY_S3_UPLOAD_KEY:?}
-      # As the demo blueprint: this recognises a test string only. Synthetic files here.
-      ATTACHMENT_SCANNER: local-signature
     volumes: &trust
       - ${STORY_TLS_DIR:?}/ca.pem:/tls/ca.pem:ro
 
