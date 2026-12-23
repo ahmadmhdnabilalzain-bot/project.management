@@ -68,6 +68,8 @@ export interface SubmittalAccess {
   mayCreate(record: SubmittalAttributes): boolean;
   mayEdit(record: SubmittalAttributes): boolean;
   maySubmit(record: SubmittalAttributes): boolean;
+  /** Withdraw the record for good. */
+  mayClose(record: SubmittalAttributes): boolean;
   /** Whether the caller holds the permission one outcome of a step needs. */
   mayDecide(record: SubmittalAttributes, permission: string): boolean;
 }

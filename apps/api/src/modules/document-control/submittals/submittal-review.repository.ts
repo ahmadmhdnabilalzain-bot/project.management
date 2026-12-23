@@ -45,6 +45,7 @@ interface RoundRow extends Record<string, unknown> {
   readonly row_version: string;
   readonly candidates: readonly { readonly userId: string }[];
   readonly submitter_ids: readonly string[];
+  readonly submitter_id: string;
   readonly template_key: string;
   readonly template_version: number;
 }
@@ -163,11 +164,13 @@ export class SubmittalReviewRepository {
       select r.submittal_revision_id as revision_id, s.id as step_id, s.instance_id,
              r.step_key, r.stage_index, s.status, r.organisation_id,
              o.legal_name_en as organisation_name, s.outcome, r.code_letter, s.opened_at,
-             s.due_at, s.decided_at, s.row_version, s.candidates, i.submitter_ids,
+             s.due_at, s.decided_at, s.row_version, s.candidates, i.submitter_ids, i.submitter_id,
              i.template_key, i.template_version
         from submittal_review_steps r
         join submittal_revisions v on v.id = r.submittal_revision_id
-        join workflow_step_all s on s.id = r.workflow_step_id and s.cycle = v.workflow_cycle
+        join workflow_step_all s on s.id = r.workflow_step_id
+         -- A recalled revision is sent again on a new instance, whose cycles start over.
+         and s.instance_id = v.workflow_instance_id and s.cycle = v.workflow_cycle
         join workflow_instance_all i on i.id = s.instance_id
         join organisations o on o.id = r.organisation_id
        where r.submittal_revision_id in ${revisionIds}
@@ -193,6 +196,7 @@ export class SubmittalReviewRepository {
         rowVersion: Number(row.row_version),
         candidateUserIds: row.candidates.map((candidate) => candidate.userId),
         submitterIds: row.submitter_ids,
+        submitterId: row.submitter_id,
         outcomePermissions: stepOutcomePermissions(step),
         comment: null,
       });

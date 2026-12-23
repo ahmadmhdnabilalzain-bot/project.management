@@ -3,6 +3,7 @@ import { PinoLogger } from 'nestjs-pino';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { Database } from '../../platform/database/database.js';
 import { type Clock, systemClock } from '../../platform/events/clock.js';
+import { Outbox } from '../../platform/events/outbox.js';
 import { RecordGrantService } from '../../platform/grants/record-grant.service.js';
 import { IdempotencyModule } from '../../platform/idempotency/idempotency.module.js';
 import { IdempotencyService } from '../../platform/idempotency/index.js';
@@ -11,6 +12,7 @@ import { AttachableRecordRegistry } from '../attachments/attachable-record-regis
 import { AttachmentsModule } from '../attachments/attachments.module.js';
 import { RecordFileLinks } from '../attachments/record-file-links.js';
 import {
+  InstanceRepository,
   WorkflowEngineService,
   WorkflowModule,
   WorkflowRegistry,
@@ -26,9 +28,10 @@ import { submittalRevisionFiles } from './submittals/submittal-attachments.js';
 import { SubmittalDraftService } from './submittals/submittal-draft.service.js';
 import { SubmittalFileRepository } from './submittals/submittal-file.repository.js';
 import { SubmittalFileService } from './submittals/submittal-file.service.js';
+import { copyRequests } from './submittals/submittal-copy-requests.js';
+import { SubmittalLifecycleService } from './submittals/submittal-lifecycle.service.js';
 import { SubmittalReviewRepository } from './submittals/submittal-review.repository.js';
 import { SubmittalReviewSheets } from './submittals/submittal-review-sheet.js';
-import { Outbox } from '../../platform/events/outbox.js';
 import { SubmittalReviewersRepository } from './submittals/submittal-reviewers.repository.js';
 import { SubmittalSubmitService } from './submittals/submittal-submit.service.js';
 import { SubmittalCommands } from './submittals/submittal.commands.js';
@@ -42,7 +45,7 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
 /**
  * Document control (spec 02, design `docs/design/02-document-control.md`). Each slice adds its
  * directory and wires it here; a table adds its class to `document-control.table-classes.ts`.
- * So far: the drawing register, and submittals up to being sent for review.
+ * So far: the drawing register, and submittals with their review, recall and later revisions.
  */
 @Module({
   imports: [AttachmentsModule, IdempotencyModule, WorkflowModule],
@@ -141,6 +144,7 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
         CLOCK,
         PinoLogger,
         NumberingService,
+        InstanceRepository,
       ],
       useFactory: (
         repository: SubmittalRepository,
@@ -151,8 +155,10 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
         clock: Clock,
         logger: PinoLogger,
         numbering: NumberingService,
+        instances: InstanceRepository,
       ) =>
         new SubmittalSubmitService({
+          instances,
           repository,
           reviewers,
           workflow,
@@ -163,14 +169,66 @@ const CLOCK = Symbol('DOCUMENT_CONTROL_CLOCK');
           logger,
         }),
     },
+    { provide: InstanceRepository, useFactory: () => new InstanceRepository() },
+    Outbox,
+    {
+      provide: SubmittalLifecycleService,
+      inject: [
+        SubmittalRepository,
+        SubmittalWorkflow,
+        WorkflowEngineService,
+        InstanceRepository,
+        RecordGrantService,
+        AuditWriter,
+        CLOCK,
+        PinoLogger,
+      ],
+      useFactory: (
+        repository: SubmittalRepository,
+        workflow: SubmittalWorkflow,
+        engine: WorkflowEngineService,
+        instances: InstanceRepository,
+        grants: RecordGrantService,
+        audit: AuditWriter,
+        clock: Clock,
+        logger: PinoLogger,
+      ) =>
+        new SubmittalLifecycleService({
+          repository,
+          workflow,
+          engine,
+          instances,
+          grants,
+          audit,
+          clock,
+          logger,
+        }),
+    },
     {
       provide: SubmittalCommands,
-      inject: [SubmittalDraftService, IdempotencyService, SubmittalSubmitService],
+      inject: [
+        SubmittalDraftService,
+        IdempotencyService,
+        SubmittalSubmitService,
+        SubmittalLifecycleService,
+        Database,
+        Outbox,
+      ],
       useFactory: (
         drafts: SubmittalDraftService,
         idempotency: IdempotencyService,
         sending: SubmittalSubmitService,
-      ) => new SubmittalCommands(drafts, idempotency, sending),
+        lifecycle: SubmittalLifecycleService,
+        database: Database,
+        outbox: Outbox,
+      ) =>
+        new SubmittalCommands(
+          drafts,
+          idempotency,
+          sending,
+          lifecycle,
+          copyRequests(database, outbox),
+        ),
     },
   ],
 })

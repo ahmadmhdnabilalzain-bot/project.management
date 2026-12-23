@@ -33,6 +33,8 @@ export interface ReviewStepRecord {
   readonly decidedAt: Date | null;
   readonly rowVersion: number;
   readonly candidateUserIds: readonly string[];
+  /** Who sent the round: the one person who may recall it. */
+  readonly submitterId: string;
   /** Who sent it or prepared it, as the engine knows them. */
   readonly submitterIds: readonly string[];
   /** Each outcome the pinned template allows here, with the permission it needs. */

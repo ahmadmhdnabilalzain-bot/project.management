@@ -1,6 +1,6 @@
 import { DEFAULT_SUBMITTAL_OUTCOME_CODES } from '@pm/contracts';
 import type { Permission } from '@pm/policy';
-import { and, desc, eq, isNull, ne } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, ne } from 'drizzle-orm';
 import {
   locationNodes,
   submittalRevisions,
@@ -193,6 +193,7 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
   }
 
   async onClosed(tx: TenantTransaction, event: ClosedEvent): Promise<undefined> {
+    if (event.outcome === 'withdrawn' && (await this.backToAuthor(tx, event))) return;
     await this.settle(
       tx,
       event,
@@ -202,6 +203,34 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
         decisiveOutcome: event.decisiveOutcome,
       }),
     );
+  }
+
+  /**
+   * A chain withdrawn while its revision is under review is a recall: the revision is a draft of
+   * its author again, and the next submit starts a new instance that follows this one.
+   */
+  private async backToAuthor(
+    tx: TenantTransaction,
+    at: { readonly instanceId: string; readonly cycle: number },
+  ): Promise<boolean> {
+    const updated = await tx
+      .update(submittalRevisions)
+      .set({
+        state: 'draft',
+        submittedAt: null,
+        workflowInstanceId: null,
+        workflowCycle: null,
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(submittalRevisions.workflowInstanceId, at.instanceId),
+          eq(submittalRevisions.workflowCycle, at.cycle),
+          inArray(submittalRevisions.state, ['submitted', 'in_review']),
+        ),
+      )
+      .returning({ id: submittalRevisions.id });
+    return updated.length === 1;
   }
 
   /** The revision on this instance and cycle takes the state the chain ended in. */

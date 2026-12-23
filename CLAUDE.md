@@ -41,7 +41,7 @@ Workers:
 - **Branches:** short-lived branches off `main`. Use `claude/<slug>` for the leader and `claude/p<phase>-<slug>` for worker sessions. Never force-push `main`.
 - **Commits:** [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `docs:`, `chore:`, `ci:`, `test:`, `refactor:`).
 - **PRs:** open as a draft, fill in `.github/pull_request_template.md` with verification evidence, get CI green, squash-merge, then delete the branch.
-- **CI jobs (required on `main`):** `markdown-lint`, `governance`, `secret-scan`, `workflow-lint`. Code jobs are added in Phase 2.
+- **CI jobs (required on `main`):** `markdown-lint`, `governance`, `secret-scan`, `workflow-lint`, `lint`, `typecheck`, `test`, `build`.
 - **Local check before pushing:** `make check`.
 - **Never:** merge with red CI, weaken or skip a test to get green, swallow an error, or leave a temporary fallback in place.
 

@@ -74,6 +74,8 @@ export function submittalRevisionFiles(database: Database): AttachableRecordType
     recordClass: 'GRT',
     parentViewPermission: 'submittal:view',
     parentWritePermission: 'submittal:edit',
+    // What is reviewed, stamped and signed is the copy, not the upload (RULINGS §19).
+    canonicalCopy: true,
     resolve: async ({ tenantId, projectId, partyOrgId }: RecordScope, revisionId) => {
       if (partyOrgId === undefined) return undefined;
       return database.withScope({ tenantId, projectId, partyOrgId }, async (tx) => {
