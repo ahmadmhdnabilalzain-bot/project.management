@@ -43,10 +43,20 @@ describe('inspection visibility (the party matrix)', () => {
     expect(inspectionVisibility(caller(CONTRACTOR, true), request)).toBe('full');
   });
 
-  it('keeps_an_unsent_request_from_the_client_side_only', () => {
+  it('keeps_an_unsent_request_with_the_company_that_writes_it', () => {
     const unsent: InspectionInvolvement = { ...request, unsent: true };
-    expect(inspectionVisibility(caller(DEVELOPER, true), unsent)).toBe('hidden');
-    expect(inspectionVisibility(caller(CONSULTANT), unsent)).toBe('full');
+    expect(inspectionVisibility(caller(CONTRACTOR), unsent)).toBe('full');
+    for (const who of [caller(CONSULTANT), caller(SUBCONTRACTOR), caller(DEVELOPER, true)]) {
+      expect(inspectionVisibility(who, unsent)).toBe('hidden');
+    }
+    expect(inspectionVisibility({ ...caller(OTHER_SUB), mainConsultant: true }, unsent)).toBe(
+      'hidden',
+    );
+  });
+
+  it('lets_another_main_consultant_read_a_sent_request', () => {
+    const reader = { ...caller(OTHER_SUB), mainConsultant: true };
+    expect(inspectionVisibility(reader, request)).toBe('read_only');
   });
 
   it('handles_a_request_with_no_counterpart_and_no_package', () => {

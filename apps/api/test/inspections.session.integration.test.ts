@@ -408,8 +408,15 @@ describe('a work inspection, from draft to result', () => {
     await ok(act(engineer, id, '/attempts'));
     expect(await statusFor(id)).toBe(404);
     expect(await listed()).not.toContain(id);
-    const toInspector = await read(inspector, id);
-    expect(toInspector).toMatchObject({ notes: null, checklist: [] });
+    // The consultant who inspected the first attempt wrote none of this one either.
+    const seenByInspector = await (
+      await as(inspector)
+    ).request('GET', `${BASE}/inspection-requests/${id}`);
+    expect(seenByInspector.statusCode).toBe(404);
+    const toInspector = (
+      await (await as(inspector)).request('GET', `${BASE}/inspection-requests?limit=100`)
+    ).json<{ items: { id: string }[] }>();
+    expect(toInspector.items.map((item) => item.id)).not.toContain(id);
     // Never sent, then cancelled: still never the client's.
     const unsent = await draft();
     await ok(act(engineer, unsent, '/cancel', { reason: 'Raised twice.' }));
@@ -420,9 +427,15 @@ describe('a work inspection, from draft to result', () => {
   it('keeps why each attempt was returned or rejected, for the companies involved', async () => {
     const id = await scheduled();
     await ok(decide(id, 'rejected', 'The cover is short.'));
-    expect((await read(engineer, id)).decisions).toMatchObject([
-      { attemptNo: 1, outcome: 'rejected', comment: 'The cover is short.' },
-    ]);
+    const [first] = (await read(engineer, id)).decisions;
+    expect(first).toMatchObject({
+      attemptNo: 1,
+      outcome: 'rejected',
+      comment: 'The cover is short.',
+      agreedFor: SLOT.startsAt,
+    });
+    // An inspector may come early: the real time stands beside the agreed one.
+    expect(first && first.at < SLOT.startsAt).toBe(true);
     await ok(act(engineer, id, '/attempts'));
     await ok(act(engineer, id, '/checklist', answers('yes'), 'PUT'));
     await ok(act(engineer, id, '/submit', SLOT));
@@ -430,12 +443,51 @@ describe('a work inspection, from draft to result', () => {
     for (const person of [engineer, inspector]) {
       expect((await read(person, id)).decisions).toMatchObject([
         { attemptNo: 1, outcome: 'rejected', comment: 'The cover is short.' },
-        { attemptNo: 2, outcome: 'returned', comment: 'Drawings missing.' },
+        { attemptNo: 2, outcome: 'returned', comment: 'Drawings missing.', agreedFor: null },
       ]);
     }
     await expect(
       run(`update inspection_attempts set returned_reason = 'x' where returned_at is not null`),
     ).rejects.toThrow(/cannot change/);
+  });
+
+  it('is read by the other main consultants once sent, who decide nothing', async () => {
+    const supervisor = await company('supervision_consultant', 'resident_engineer');
+    const designer = await company('mep_consultant', 'resident_engineer');
+    const statusFor = async (person: Person, id: string) =>
+      (await (await as(person)).request('GET', `${BASE}/inspection-requests/${id}`)).statusCode;
+    const listOf = async (person: Person) =>
+      (await (await as(person)).request('GET', `${BASE}/inspection-requests?limit=100`))
+        .json<{ items: { id: string }[] }>()
+        .items.map((item) => item.id);
+
+    const id = await draft({ notes: 'Slab at level two.' });
+    expect(await statusFor(supervisor, id)).toBe(404);
+    expect(await listOf(supervisor)).not.toContain(id);
+    await ok(act(engineer, id, '/checklist', answers('yes'), 'PUT'));
+    await ok(act(engineer, id, '/submit', SLOT));
+    expect(await listOf(supervisor)).toContain(id);
+    expect(await read(supervisor, id)).toMatchObject({
+      isInvolved: false,
+      notes: 'Slab at level two.',
+      noItpReason: 'No plan point covers this pour.',
+      slots: [{ kind: 'requested' }],
+      openStep: null,
+    });
+    expect((await read(supervisor, id)).checklist).toHaveLength(4);
+    expect(await statusFor(designer, id)).toBe(404);
+    const version = (await read(supervisor, id)).rowVersion;
+    for (const [path, body, method] of [
+      ['/slots', { action: 'accept' }, 'POST'],
+      ['/checklist', answers('yes'), 'PUT'],
+      ['/cancel', { reason: 'x' }, 'POST'],
+    ] as const) {
+      await ok(send(supervisor, method, `/inspection-requests/${id}${path}`, body, version), 403);
+    }
+    await ok(decide(id, 'revise_and_resubmit', 'Drawings missing.'));
+    expect((await read(supervisor, id)).decisions).toMatchObject([
+      { outcome: 'returned', comment: 'Drawings missing.' },
+    ]);
   });
 
   it('lists only the trade and places a person is limited to, in full pages', async () => {

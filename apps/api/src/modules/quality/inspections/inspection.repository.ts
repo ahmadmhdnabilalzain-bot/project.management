@@ -32,11 +32,12 @@ function withinReach(reach: InspectionReach) {
   const { ownerOrgId, counterpartOrgId, disciplineCode, locationNodeId, status } =
     inspectionRequests;
   const filter = visibleInspections(reach);
-  const company = or(
-    eq(ownerOrgId, filter.involvedOrgId),
-    eq(counterpartOrgId, filter.involvedOrgId),
-    filter.seesEveryRowStatus ? and(isNotNull(counterpartOrgId), ne(status, 'draft')) : undefined,
+  const sent = and(
+    isNotNull(counterpartOrgId),
+    ne(status, 'draft'),
+    filter.seesEveryRowStatus ? undefined : eq(counterpartOrgId, filter.involvedOrgId),
   );
+  const company = or(eq(ownerOrgId, filter.involvedOrgId), sent);
   const at = (places: readonly string[]) =>
     places.length === 0 ? sql`false` : inArray(locationNodeId, [...places]);
   const codes = [...reach.own.keys()];
@@ -248,6 +249,24 @@ export class InspectionRepository {
         and(inArray(inspectionRequests.id, [...requestIds]), inArray(inspectionSlots.kind, AGREED)),
       );
     return new Map(rows.map((row) => [row.requestId, row.startsAt]));
+  }
+
+  /** The agreed start of each of these attempts. */
+  async agreedTimes(
+    tx: TenantTransaction,
+    attemptIds: readonly string[],
+  ): Promise<ReadonlyMap<string, Date>> {
+    if (attemptIds.length === 0) return new Map();
+    const rows = await tx
+      .select({ attemptId: inspectionSlots.attemptId, startsAt: inspectionSlots.startsAt })
+      .from(inspectionSlots)
+      .where(
+        and(
+          inArray(inspectionSlots.attemptId, [...attemptIds]),
+          inArray(inspectionSlots.kind, AGREED),
+        ),
+      );
+    return new Map(rows.map((row) => [row.attemptId, row.startsAt]));
   }
 
   actions(tx: TenantTransaction, attemptId: string): Promise<ActionRow[]> {

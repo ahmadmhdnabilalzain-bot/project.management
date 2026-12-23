@@ -38,15 +38,18 @@ export const summaryOf = (
 });
 
 /** What one attempt came to, if anything yet. */
-function decisionOf(attempt: AttemptRow): InspectionDetail['decisions'] {
+function decisionOf(attempt: AttemptRow, agreed: Date | undefined): InspectionDetail['decisions'] {
   const { attemptNo, result, inspectedAt, returnedAt } = attempt;
+  const agreedFor = agreed?.toISOString() ?? null;
   if (result !== null && inspectedAt !== null) {
     const outcome = result as InspectionDetail['decisions'][number]['outcome'];
-    return [{ attemptNo, outcome, comment: attempt.resultComment, at: inspectedAt.toISOString() }];
+    const comment = attempt.resultComment;
+    return [{ attemptNo, outcome, comment, at: inspectedAt.toISOString(), agreedFor }];
   }
   if (returnedAt !== null) {
     const comment = attempt.returnedReason;
-    return [{ attemptNo, outcome: 'returned', comment, at: returnedAt.toISOString() }];
+    const at = returnedAt.toISOString();
+    return [{ attemptNo, outcome: 'returned', comment, at, agreedFor }];
   }
   return [];
 }
@@ -68,7 +71,11 @@ export class InspectionReads {
     if (request?.projectId !== projectId) throw inspectionNotFound();
     const visibility = visibilityOf(principal, projectId, request);
     if (visibility === 'hidden') throw inspectionNotFound();
-    return { request, isInvolved: visibility === 'full' };
+    return {
+      request,
+      isInvolved: visibility === 'full',
+      readsDetail: visibility === 'full' || visibility === 'read_only',
+    };
   }
 
   /** A page of what the caller may see. The query holds the filter: hidden rows are not read. */
@@ -91,18 +98,22 @@ export class InspectionReads {
   }
 
   async detail(tx: TenantTransaction, caller: Caller, id: string): Promise<InspectionDetail> {
-    const { request, isInvolved } = await this.visible(tx, caller, id);
+    const { request, isInvolved, readsDetail } = await this.visible(tx, caller, id);
     const { principal } = caller;
     const attempt = await this.repository.attempt(tx, request);
     const scheduled = await this.repository.scheduledTimes(tx, [request.id]);
     const isInspector = principal.orgId === request.counterpartOrgId;
     // An attempt that was not sent stays inside the company that is writing it.
     const readsAttempt =
-      isInvolved && (principal.orgId === request.ownerOrgId || attempt.submittedAt !== null);
-    const decisions = isInvolved ? await this.repository.attempts(tx, request.id) : [];
+      readsDetail && (principal.orgId === request.ownerOrgId || attempt.submittedAt !== null);
+    const attempts = readsDetail ? await this.repository.attempts(tx, request.id) : [];
+    const agreed = await this.repository.agreedTimes(
+      tx,
+      attempts.map((one) => one.id),
+    );
     const items = readsAttempt ? await this.repository.items(tx, attempt.id) : [];
-    const slots = isInvolved ? await this.repository.slots(tx, attempt.id) : [];
-    const actions = isInvolved ? await this.repository.actions(tx, attempt.id) : [];
+    const slots = readsDetail ? await this.repository.slots(tx, attempt.id) : [];
+    const actions = readsDetail ? await this.repository.actions(tx, attempt.id) : [];
     const openStep =
       isInspector &&
       request.workflowInstanceId !== null &&
@@ -111,11 +122,11 @@ export class InspectionReads {
         : null;
     return {
       ...summaryOf(request, scheduled.get(request.id) ?? null),
-      noItpReason: isInvolved ? request.noItpReason : null,
+      noItpReason: readsDetail ? request.noItpReason : null,
       notes: readsAttempt ? attempt.notes : null,
       lang: attempt.lang as InspectionDetail['lang'],
       result: attempt.result as InspectionDetail['result'],
-      decisions: decisions.flatMap(decisionOf),
+      decisions: attempts.flatMap((one) => decisionOf(one, agreed.get(one.id))),
       isInvolved,
       checklist: items.map((item) => ({
         itemKey: item.itemKey,

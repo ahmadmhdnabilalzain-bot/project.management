@@ -48,22 +48,30 @@ export const may = (
 export const isUnsent = (record: InspectionAttributes): boolean =>
   record.counterpartOrgId === null || record.status === 'draft';
 
+/** The consultants that read every sent request of the project (RULINGS §32). */
+const MAIN_CONSULTANTS: ReadonlySet<string> = new Set([
+  'lead_consultant',
+  'supervision_consultant',
+]);
+
+const callerOf = (principal: Principal) => ({
+  organisationId: principal.orgId,
+  clientSide: principal.partyType === 'developer',
+  mainConsultant: MAIN_CONSULTANTS.has(principal.partyTypeId ?? ''),
+});
+
 export function visibilityOf(
   principal: Principal,
   projectId: string,
   record: InspectionAttributes,
 ): InspectionVisibility {
   const canView = may(principal, projectId, 'wir:view', record);
-  return inspectionVisibilityWithin(
-    { canView, inScope: canView },
-    { organisationId: principal.orgId, clientSide: principal.partyType === 'developer' },
-    {
-      ownerOrgId: record.ownerOrgId,
-      counterpartOrgId: record.counterpartOrgId,
-      packageOrgId: null,
-      unsent: isUnsent(record),
-    },
-  );
+  return inspectionVisibilityWithin({ canView, inScope: canView }, callerOf(principal), {
+    ownerOrgId: record.ownerOrgId,
+    counterpartOrgId: record.counterpartOrgId,
+    packageOrgId: null,
+    unsent: isUnsent(record),
+  });
 }
 
 /** For a route that names no record: may the caller do this anywhere in the project. */
@@ -102,6 +110,7 @@ const ANOTHER_DISCIPLINE = 'another discipline';
 export interface InspectionReach {
   readonly organisationId: string;
   readonly clientSide: boolean;
+  readonly mainConsultant: boolean;
   /** Per trade the caller's roles name, the places they reach. */
   readonly own: ReadonlyMap<string, readonly string[]>;
   /** The places they reach for every other trade. */
@@ -128,8 +137,7 @@ export function reachOf(
     principal.assignments.flatMap((a) => (a.disciplines === 'all' ? [] : (a.disciplines ?? []))),
   );
   return {
-    organisationId: principal.orgId,
-    clientSide: principal.partyType === 'developer',
+    ...callerOf(principal),
     own: new Map([...codes].map((code) => [code, at(code)])),
     other: at(ANOTHER_DISCIPLINE),
   };
