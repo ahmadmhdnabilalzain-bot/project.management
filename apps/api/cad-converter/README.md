@@ -8,7 +8,7 @@ One DXF file to one PDF, with a list of everything that could not be drawn as it
 | --- | --- |
 | `convert_dxf.py` | The program: reads, draws each paper layout, reports. |
 | `shaping.py` | Arabic: HarfBuzz shaping and right-to-left order, which `ezdxf` lacks. |
-| `sandbox.py` | Refuses sockets and new programs to the process before the file is read. |
+| `sandbox.py` | Before the file is read, takes sockets, new programs and all other files from the process. |
 
 Libraries: `ezdxf` (MIT), Matplotlib (PSF), `uharfbuzz` (Apache-2.0). Fonts: those of
 `@pm/doc-templates`, no other.
