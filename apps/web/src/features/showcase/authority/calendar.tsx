@@ -60,7 +60,7 @@ export function Calendar({ inspections }: { readonly inspections: readonly Inspe
         </p>
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-176 table-fixed border-collapse text-sm">
+        <table className="w-full min-w-128 table-fixed border-collapse text-xs lg:text-sm">
           <caption className="sr-only">{t('calendarOf', { month: monthName })}</caption>
           <thead>
             <tr>
@@ -77,7 +77,7 @@ export function Calendar({ inspections }: { readonly inspections: readonly Inspe
                 {week.map((date) => (
                   <td
                     key={date}
-                    className="h-20 border border-divider p-1 align-top"
+                    className="h-20 border border-divider p-1 align-top break-words"
                     aria-current={date === today ? 'date' : undefined}
                   >
                     <span
