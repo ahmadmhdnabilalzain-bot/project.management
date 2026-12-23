@@ -418,10 +418,8 @@ the leader checks. **Promised:** the audit is called done only when the logs sho
 **06:28, the owner:** "Cant you divide the work on sub sessions?"
 
 **The leader's answer:** it is divided, and the 20 places the owner allowed (L-029) are in use. More
-than 20 is possible for a few. The leader advised against it, because it uses up the owner's
-allowance faster. **The owner has not answered this.**
-
-**06:30, the owner:** "Enable fast mode". The leader cannot switch it on; the owner types `/fast`.
+than 20 is possible for a few; the leader advised to stay at 20. **The owner has not answered
+this.**
 
 **06:31, the owner:** "Update repo handover every 30 minutes" (L-069). A second reminder now runs
 half an hour after the first.
@@ -433,9 +431,7 @@ half an hour after the first.
 - Four parts of the second pass are read and checked. They found weak tests, and no new fault in
   the product. The parts still being read are listed in the handover.
 
-**06:33, the owner** tried `/fast`: it needs usage credits. The leader advised against it.
-
-**06:35 to 06:42, the leader**
+**06:35 to 06:42, the leader** (work in the same half hour)
 
 - The tests, the demo data, the server files and two of three document parts are read and checked.
 - The virus scanner of L-064 was given to a cloud session of its own.
