@@ -6,10 +6,12 @@ import { randomUUID } from 'node:crypto';
 import type { SubmittalDetail, SubmittalRevisionDetail } from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DrawingService } from '../../src/modules/document-control/register/drawing.service.js';
+import { describeSubmittals } from '../../src/modules/document-control/submittals/submittal.describe.js';
 import { DEFAULT_SUBMITTAL_CHAIN } from '../../src/modules/document-control/submittals/domain/review-chain.js';
 import { TemplateRepository } from '../../src/modules/platform/workflow/index.js';
 import { AuditWriter } from '../../src/platform/audit/audit-writer.js';
 import { NumberingService } from '../../src/platform/numbering/numbering.service.js';
+import { recordingLogger } from '../events/support.js';
 import { IDS } from '../grants/grants-fixture.js';
 import { waitForLockWait } from '../support/lock-wait.js';
 import {
@@ -162,6 +164,86 @@ describe('a withdrawal', () => {
   );
 });
 
+describe('what a notice of a withdrawn submittal says', () => {
+  const statusFor = async (
+    who: 'engineer' | 'resident',
+    organisationId: string,
+    id: string,
+  ): Promise<string | undefined> => {
+    const describeFor = describeSubmittals(fixture.database, recordingLogger());
+    const shown = await describeFor(
+      { tenantId: IDS.tenantA, userId: userOf(who), organisationId, locale: 'en' },
+      [{ type: 'submittal', id, projectId: IDS.projectA1 }],
+    );
+    return shown.get(id)?.status;
+  };
+
+  it('is what the register says to a consultant who holds an older answered revision', async () => {
+    const id = await sentBack();
+    await revised(id);
+    await decided('checker', id, { outcome: 'revise_and_resubmit', comment: 'Wrong grid.' });
+    await commanded('manager', id, 'withdraw');
+
+    expect(await statusFor('resident', IDS.consultant, id)).toBe('withdrawn');
+  });
+
+  it('is what the register says to the contractor, after a recalled revision', async () => {
+    const id = await sentBack();
+    await revised(id);
+    await commanded('engineer', id, 'recall');
+    await commanded('manager', id, 'withdraw');
+
+    expect(await statusFor('engineer', IDS.contractor, id)).toBe('withdrawn');
+  });
+});
+
+describe('a withdrawal and a decision at the same moment', () => {
+  const answered = async (withdrawalFirst: boolean) => {
+    const id = await withTheConsultant();
+    const { rowVersion } = await read('manager', id);
+    const open = (await read('resident', id)).reviewSteps.find((step) => step.status === 'open');
+    const withdrawal = () => command('manager', id, 'withdraw', { version: rowVersion });
+    const decision = () =>
+      call('resident', 'POST', `/workflow/steps/${open?.stepId ?? ''}/decisions`, {
+        body: { outcome: 'approved' },
+        version: open?.rowVersion ?? 0,
+      });
+    const [start, then] = withdrawalFirst ? [withdrawal, decision] : [decision, withdrawal];
+    const holder = await fixture.postgres.adminPool.connect();
+    try {
+      await holder.query('begin');
+      await holder.query(`select 1 from submittals where id = $1 for update`, [id]);
+      const first = start();
+      await waitForLockWait(fixture.postgres.adminPool, first);
+      const second = then();
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      await holder.query('commit');
+      const [winner, loser] = await Promise.all([first, second]);
+      return { winner, loser, state: (await read('engineer', id)).state };
+    } finally {
+      holder.release();
+    }
+  };
+
+  it('keeps the withdrawal that came first and tells the reviewer the step changed', async () => {
+    const { winner, loser, state } = await answered(true);
+
+    expect(winner.statusCode, winner.body).toBe(200);
+    expect(loser.statusCode, loser.body).toBe(409);
+    expect(loser.json(), loser.body).toMatchObject({ code: 'STALE_VERSION' });
+    expect(state).toBe('withdrawn');
+  });
+
+  it('keeps the approval that came first and refuses the withdrawal', async () => {
+    const { winner, loser, state } = await answered(false);
+
+    expect(winner.statusCode, winner.body).toBe(200);
+    expect(loser.statusCode, loser.body).toBe(409);
+    expect(loser.json()).toMatchObject({ code: 'STALE_VERSION' });
+    expect(state).toBe('approved');
+  });
+});
+
 describe('an earlier revision', () => {
   it('stays readable with its files and comment by whoever was given it', async () => {
     const id = await sentBack();
@@ -286,7 +368,8 @@ describe('a chain of the tenant that asks the consultant first', () => {
         tenantId: IDS.tenantA,
         templateKey: '02.submittal_review',
         definition: { stages: [review, check] },
-        publishedBy: null,
+        // A chain of the tenant's own: one with no publisher is replaced by the default at submit.
+        publishedBy: userOf('manager'),
       }),
     );
   });
@@ -301,5 +384,22 @@ describe('a chain of the tenant that asks the consultant first', () => {
     expect(refused.statusCode, refused.body).toBe(422);
     expect(refused.json()).toMatchObject({ code: 'RECALL_NOT_ALLOWED' });
     expect((await read('resident', id)).state).toBe('in_review');
+  });
+
+  it('tells the contractor nothing of an answer that a withdrawal cut off', async () => {
+    const id = await sentForReview();
+    await decided('resident', id, { outcome: 'approved_with_comments', comment: 'Seal joints.' });
+    expect((await read('engineer', id)).state).toBe('in_review');
+
+    await commanded('manager', id, 'withdraw');
+
+    const [review] = (await read('engineer', id)).reviewSteps;
+    expect(review).toMatchObject({
+      stepKey: 'consultantReview',
+      outcome: null,
+      outcomeCode: null,
+      comment: null,
+    });
+    expect((await read('resident', id)).reviewSteps[0]?.outcomeCode).toBe('B');
   });
 });

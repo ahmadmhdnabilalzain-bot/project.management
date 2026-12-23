@@ -83,7 +83,7 @@ export interface RegisterFilter extends RegisterCriteria {
 export type RegisterRow = Submittal & { readonly cursorAt: string };
 
 /** The revision's state, unless the submittal was withdrawn after that revision was made. */
-const stateSeen = (state: AnyColumn | SQL, madeAt: AnyColumn | SQL) => sql<string>`
+export const stateSeen = (state: AnyColumn | SQL, madeAt: AnyColumn | SQL) => sql<string>`
   case when ${submittals.withdrawnAt} >= ${madeAt} then 'withdrawn' else ${state} end`;
 
 /**

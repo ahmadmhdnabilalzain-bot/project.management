@@ -1034,6 +1034,10 @@ These apply to a submittal revision or a drawing revision.
 | `POST /submittals/{id}:submit` | `submittal:submit` | `If-Match`. Runs the gate, stamps and engine start or resubmit. 422 `RESUBMISSION_ACTIONS_OPEN` |
 | `POST /submittals/{id}:recall`, `:withdraw` | `submittal:submit`, `submittal:close` | |
 | `GET /submittals/{id}/revisions/{revisionId}` | `submittal:view` | One revision the caller's company was given: files, decisions and comments, with the state that revision reached |
+
+**For M02-5a.** A withdrawal is read from `submittals.withdrawn_at`: every revision made before it reads as withdrawn. That is right only because an approved submittal cannot be withdrawn and cannot yet be revised. Once a revision after A or B exists, check what a company holding only the approved revision is told when a later revision is withdrawn.
+
+**Notice of a withdrawal.** The people who held an open step are told that what waited for them was withdrawn, unless a newer round has reached them. No reason is captured by the command, so the notice carries none.
 | `POST /review-actions/{id}:close` | `submittal:edit` | `If-Match`. Body `{justification, justificationLang, changeRef?}` |
 | `POST /review-actions/{id}:verify` | `submittal:review` | `If-Match`. Body `{}`. Marks the closure verified |
 | `POST /review-actions/{id}:reject-closure` | `submittal:reject` (interim, CR-11) | `If-Match`. Body `{reason}`. Reopens the action and adds a carry-forward comment. Its own permission, so a reviewer who may only comment cannot reopen work |
