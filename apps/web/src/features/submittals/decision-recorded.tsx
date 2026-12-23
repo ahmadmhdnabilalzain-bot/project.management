@@ -10,7 +10,7 @@ export function DecisionRecorded({ decision }: { readonly decision: string }) {
     said.current?.focus();
   }, []);
   return (
-    <Card className="border-t-4 border-t-positive-line">
+    <Card className="border-positive-line">
       <div ref={said} role="status" tabIndex={-1} className="font-medium">
         {t('submittals.decision.recorded', { decision })}
       </div>

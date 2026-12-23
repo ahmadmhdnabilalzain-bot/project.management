@@ -205,6 +205,7 @@
       "discard": "Discard my text",
       "yours": "What you wrote",
       "recorded": "Decision recorded: {{decision}}",
+      "chooseFirst": "Choose a code above first.",
       "sendAgainBy": "Send again by",
       "sendAgainTooSoon": "Choose a date after today.",
       "sendAgainTooFar": "Choose a date within 180 days.",

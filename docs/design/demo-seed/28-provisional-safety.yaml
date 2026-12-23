@@ -1,0 +1,1851 @@
+# Safety for the showcase: permits to work, toolbox talks, observations, incidents, the lost-time record and the summer midday
+# break (design 04-hse-core.md and 04-hse-incidents.md). Teams are roles and counts: no worker is named. No incident names a
+# person. All invented. The Arabic texts are drafts for a native reader.
+provisional_safety:
+  records:
+    last_lost_time_day: -214
+    hours_since_lost_time: 486300
+    hours_this_month: 58200
+    midday:
+      window_start: '06-15'
+      window_end: '09-15'
+      ban_start: '12:30'
+      ban_end: '15:00'
+      season_year_offset: 0
+      days_checked: 93
+      alerts: 2
+      exemptions: 1
+      exemption_reason: 'One continuous concrete pour, with shade, water and shortened shifts.'
+      exemption_reason_ar: 'صبة خرسانية متصلة مع ظل وماء ونوبات قصيرة.'
+  hazards:
+    - id: 'hz-fire'
+      name: 'Sparks and hot surfaces'
+      name_ar: 'شرر وأسطح ساخنة'
+    - id: 'hz-fall'
+      name: 'Fall from height'
+      name_ar: 'السقوط من ارتفاع'
+    - id: 'hz-drop'
+      name: 'Falling objects'
+      name_ar: 'سقوط أشياء'
+    - id: 'hz-air'
+      name: 'Poor or unsafe air'
+      name_ar: 'هواء رديء أو خطر'
+    - id: 'hz-entrap'
+      name: 'Entrapment'
+      name_ar: 'الانحباس'
+    - id: 'hz-collapse'
+      name: 'Collapse of the sides'
+      name_ar: 'انهيار الجوانب'
+    - id: 'hz-services'
+      name: 'Buried services'
+      name_ar: 'خدمات مدفونة'
+    - id: 'hz-load'
+      name: 'Swinging or dropped load'
+      name_ar: 'تأرجح أو سقوط الحمل'
+    - id: 'hz-wind'
+      name: 'Wind'
+      name_ar: 'الرياح'
+    - id: 'hz-shock'
+      name: 'Electric shock and arc'
+      name_ar: 'الصعقة والقوس الكهربائي'
+    - id: 'hz-plant'
+      name: 'Moving plant'
+      name_ar: 'حركة المعدات'
+    - id: 'hz-fume'
+      name: 'Fumes'
+      name_ar: 'الأبخرة'
+  controls:
+    - id: 'ct-fire'
+      name: 'Extinguisher and fire blanket at the point of work'
+      name_ar: 'طفاية وبطانية حريق عند موقع العمل'
+    - id: 'ct-watch'
+      name: 'Fire watch during the work and 60 minutes after'
+      name_ar: 'مراقب حريق أثناء العمل وبعده بستين دقيقة'
+    - id: 'ct-clear'
+      name: 'Combustibles removed or covered'
+      name_ar: 'إزالة المواد القابلة للاشتعال أو تغطيتها'
+    - id: 'ct-harness'
+      name: 'Full harness tied to a rated anchor'
+      name_ar: 'حزام كامل مربوط بنقطة تثبيت مصنفة'
+    - id: 'ct-rail'
+      name: 'Guard rails and toe boards checked'
+      name_ar: 'فحص الدرابزين وألواح الحماية'
+    - id: 'ct-barrier'
+      name: 'Area below barricaded with signs'
+      name_ar: 'تطويق المنطقة أسفل العمل ووضع لافتات'
+    - id: 'ct-gas'
+      name: 'Gas test before entry, then continuous monitoring'
+      name_ar: 'فحص الغازات قبل الدخول ثم مراقبة مستمرة'
+    - id: 'ct-standby'
+      name: 'Standby person at the entry'
+      name_ar: 'شخص مناوب عند المدخل'
+    - id: 'ct-rescue'
+      name: 'Rescue plan and tripod ready'
+      name_ar: 'خطة إنقاذ وحامل رفع جاهزان'
+    - id: 'ct-vent'
+      name: 'Forced ventilation'
+      name_ar: 'تهوية قسرية'
+    - id: 'ct-scan'
+      name: 'Ground scanned and services marked'
+      name_ar: 'مسح الأرض وتحديد الخدمات'
+    - id: 'ct-shore'
+      name: 'Shoring inspected daily'
+      name_ar: 'فحص دعم الحفر يوميا'
+    - id: 'ct-ladder'
+      name: 'Access ladder and edge protection'
+      name_ar: 'سلم دخول وحماية الحافة'
+    - id: 'ct-plan'
+      name: 'Lifting plan and load chart reviewed'
+      name_ar: 'مراجعة خطة الرفع وجدول الأحمال'
+    - id: 'ct-signal'
+      name: 'One appointed signaller'
+      name_ar: 'مؤشر رفع معين واحد'
+    - id: 'ct-windmon'
+      name: 'Wind speed watched, stop at the set limit'
+      name_ar: 'مراقبة سرعة الرياح والتوقف عند الحد المقرر'
+    - id: 'ct-loto'
+      name: 'Isolated, locked and tagged'
+      name_ar: 'عزل وقفل ووسم'
+    - id: 'ct-prove'
+      name: 'Proved dead before work'
+      name_ar: 'التأكد من انعدام الجهد قبل العمل'
+    - id: 'ct-ppe'
+      name: 'Arc-rated gloves and face shield'
+      name_ar: 'قفازات وواقي وجه مقاومان للقوس الكهربائي'
+  permits:
+    - id: 'ptw-001'
+      ref: 'PTW-LH-HW-0001'
+      type: 'hot_works'
+      title: 'Welding of facade bracket plates'
+      title_ar: 'لحام صفائح أقواس الواجهة'
+      floor: 'L7'
+      zone: 'East elevation'
+      zone_ar: 'الواجهة الشرقية'
+      company: 'gc-ironbark'
+      requested_by: 'u-dina'
+      issued_by: 'contractor_safety_officer'
+      status: 'closed'
+      start_day: -21
+      start_time: '07:00'
+      valid_hours: 10
+      hazards:
+        - 'hz-fire'
+        - 'hz-fume'
+      controls:
+        - 'ct-fire'
+        - 'ct-watch'
+        - 'ct-clear'
+      team:
+        - role: 'team'
+          trade: 'welder'
+          count: 1
+        - role: 'fire_watch'
+          trade: 'general'
+          count: 1
+      note: null
+      note_ar: null
+    - id: 'ptw-002'
+      ref: 'PTW-LH-WH-0001'
+      type: 'work_at_height'
+      title: 'Facade panel installation from mast climber'
+      title_ar: 'تركيب ألواح الواجهة من منصة صاعدة'
+      floor: 'L5'
+      zone: 'East elevation'
+      zone_ar: 'الواجهة الشرقية'
+      company: 'gc-ironbark'
+      requested_by: 'u-dina'
+      issued_by: 'contractor_safety_officer'
+      status: 'closed'
+      start_day: -19
+      start_time: '07:00'
+      valid_hours: 10
+      hazards:
+        - 'hz-fall'
+        - 'hz-drop'
+        - 'hz-wind'
+      controls:
+        - 'ct-harness'
+        - 'ct-rail'
+        - 'ct-barrier'
+      team:
+        - role: 'team'
+          trade: 'facade'
+          count: 4
+        - role: 'standby'
+          trade: 'general'
+          count: 1
+      note: null
+      note_ar: null
+    - id: 'ptw-003'
+      ref: 'PTW-LH-LF-0001'
+      type: 'lifting'
+      title: 'Lift of glazed units to L6'
+      title_ar: 'رفع وحدات الزجاج إلى الطابق السادس'
+      floor: 'L6'
+      zone: 'East loading bay'
+      zone_ar: 'منطقة التحميل الشرقية'
+      company: 'gc-ironbark'
+      requested_by: 'u-dina'
+      issued_by: 'contractor_safety_officer'
+      status: 'closed'
+      start_day: -18
+      start_time: '06:30'
+      valid_hours: 10
+      hazards:
+        - 'hz-load'
+        - 'hz-wind'
+        - 'hz-plant'
+      controls:
+        - 'ct-plan'
+        - 'ct-signal'
+        - 'ct-barrier'
+        - 'ct-windmon'
+      team:
+        - role: 'crane_operator'
+          trade: 'plant'
+          count: 2
+        - role: 'rigger'
+          trade: 'rigger'
+          count: 1
+        - role: 'signaller'
+          trade: 'rigger'
+          count: 1
+      note: null
+      note_ar: null
+    - id: 'ptw-004'
+      ref: 'PTW-LH-CS-0001'
+      type: 'confined_space'
+      title: 'Cleaning of the ground water tank'
+      title_ar: 'تنظيف خزان المياه الأرضي'
+      floor: 'B1'
+      zone: 'Water tank'
+      zone_ar: 'خزان المياه'
+      company: 'mep-palmcool'
+      requested_by: 'u-tomas'
+      issued_by: 'contractor_safety_officer'
+      status: 'closed'
+      start_day: -16
+      start_time: '08:00'
+      valid_hours: 8
+      hazards:
+        - 'hz-air'
+        - 'hz-entrap'
+      controls:
+        - 'ct-gas'
+        - 'ct-standby'
+        - 'ct-rescue'
+        - 'ct-vent'
+      team:
+        - role: 'entrant'
+          trade: 'plumber'
+          count: 2
+        - role: 'standby'
+          trade: 'general'
+          count: 1
+      note: null
+      note_ar: null
+    - id: 'ptw-005'
+      ref: 'PTW-LH-EX-0001'
+      type: 'deep_excavation'
+      title: 'Trench for the incoming water main'
+      title_ar: 'خندق خط المياه الرئيسي'
+      floor: 'Ground'
+      zone: 'North boundary'
+      zone_ar: 'الحد الشمالي'
+      company: 'gc-ironbark'
+      requested_by: 'u-dina'
+      issued_by: 'contractor_safety_officer'
+      status: 'closed'
+      start_day: -30
+      start_time: '07:00'
+      valid_hours: 10
+      hazards:
+        - 'hz-collapse'
+        - 'hz-services'
+        - 'hz-plant'
+      controls:
+        - 'ct-scan'
+        - 'ct-shore'
+        - 'ct-ladder'
+        - 'ct-barrier'
+      team:
+        - role: 'team'
+          trade: 'civil'
+          count: 5
+        - role: 'standby'
+          trade: 'general'
+          count: 1
+      note: null
+      note_ar: null
+    - id: 'ptw-006'
+      ref: 'PTW-LH-EI-0001'
+      type: 'live_electrical'
+      title: 'Isolation of the temporary board at L3'
+      title_ar: 'عزل لوحة الطابق الثالث المؤقتة'
+      floor: 'L3'
+      zone: 'Electrical riser'
+      zone_ar: 'منور الكهرباء'
+      company: 'mep-palmcool'
+      requested_by: 'u-tomas'
+      issued_by: 'contractor_safety_officer'
+      status: 'closed'
+      start_day: -14
+      start_time: '09:00'
+      valid_hours: 8
+      hazards:
+        - 'hz-shock'
+      controls:
+        - 'ct-loto'
+        - 'ct-prove'
+        - 'ct-ppe'
+        - 'ct-barrier'
+      team:
+        - role: 'team'
+          trade: 'electrician'
+          count: 1
+        - role: 'standby'
+          trade: 'electrician'
+          count: 1
+      note: null
+      note_ar: null
+    - id: 'ptw-007'
+      ref: 'PTW-LH-HW-0002'
+      type: 'hot_works'
+      title: 'Cutting of embedded steel at the lift shaft'
+      title_ar: 'قطع حديد مدفون في بئر المصعد'
+      floor: 'L8'
+      zone: 'Lift shaft'
+      zone_ar: 'بئر المصعد'
+      company: 'gc-ironbark'
+      requested_by: 'u-dina'
+      issued_by: 'contractor_safety_officer'
+      status: 'closed'
+      start_day: -12
+      start_time: '07:00'
+      valid_hours: 10
+      hazards:
+        - 'hz-fire'
+        - 'hz-fume'
+      controls:
+        - 'ct-fire'
+        - 'ct-watch'
+        - 'ct-clear'
+      team:
+        - role: 'team'
+          trade: 'welder'
+          count: 2
+        - role: 'fire_watch'
+          trade: 'general'
+          count: 1
+      note: null
+      note_ar: null
+    - id: 'ptw-008'
+      ref: 'PTW-LH-WH-0002'
+      type: 'work_at_height'
+      title: 'Scaffold erection at the podium'
+      title_ar: 'تركيب سقالة البوديوم'
+      floor: 'P1'
+      zone: 'South elevation'
+      zone_ar: 'الواجهة الجنوبية'
+      company: 'gc-ironbark'
+      requested_by: 'u-dina'
+      issued_by: 'contractor_safety_officer'
+      status: 'closed'
+      start_day: -11
+      start_time: '07:00'
+      valid_hours: 10
+      hazards:
+        - 'hz-fall'
+        - 'hz-drop'
+        - 'hz-wind'
+      controls:
+        - 'ct-harness'
+        - 'ct-rail'
+        - 'ct-barrier'
+      team:
+        - role: 'team'
+          trade: 'facade'
+          count: 5
+        - role: 'standby'
+          trade: 'general'
+          count: 1
+      note: null
+      note_ar: null
+    - id: 'ptw-009'
+      ref: 'PTW-LH-LF-0002'
+      type: 'lifting'
+      title: 'Lift of switchgear to the basement'
+      title_ar: 'إنزال لوحات التوزيع إلى السرداب'
+      floor: 'B1'
+      zone: 'Main switch room'
+      zone_ar: 'غرفة التوزيع الرئيسية'
+      company: 'mep-palmcool'
+      requested_by: 'u-tomas'
+      issued_by: 'contractor_safety_officer'
+      status: 'closed'
+      start_day: -10
+      start_time: '07:30'
+      valid_hours: 10
+      hazards:
+        - 'hz-load'
+        - 'hz-wind'
+        - 'hz-plant'
+      controls:
+        - 'ct-plan'
+        - 'ct-signal'
+        - 'ct-barrier'
+        - 'ct-windmon'
+      team:
+        - role: 'crane_operator'
+          trade: 'plant'
+          count: 3
+        - role: 'rigger'
+          trade: 'rigger'
+          count: 1
+        - role: 'signaller'
+          trade: 'rigger'
+          count: 1
+      note: null
+      note_ar: null
+    - id: 'ptw-010'
+      ref: 'PTW-LH-CS-0002'
+      type: 'confined_space'
+      title: 'Inspection inside the sewage holding tank'
+      title_ar: 'فحص داخل خزان الصرف'
+      floor: 'B1'
+      zone: 'Holding tank'
+      zone_ar: 'خزان التجميع'
+      company: 'mep-palmcool'
+      requested_by: 'u-tomas'
+      issued_by: null
+      status: 'rejected'
+      start_day: -8
+      start_time: '08:00'
+      valid_hours: 8
+      hazards:
+        - 'hz-air'
+        - 'hz-entrap'
+      controls:
+        - 'ct-gas'
+        - 'ct-standby'
+        - 'ct-rescue'
+        - 'ct-vent'
+      team:
+        - role: 'entrant'
+          trade: 'plumber'
+          count: 1
+        - role: 'standby'
+          trade: 'general'
+          count: 1
+      note: 'Refused: no rescue plan attached and the gas detector certificate had lapsed. Resubmit with both.'
+      note_ar: 'مرفوض: لا توجد خطة إنقاذ وشهادة كاشف الغاز منتهية. يعاد التقديم مع الاثنين.'
+    - id: 'ptw-011'
+      ref: 'PTW-LH-HW-0003'
+      type: 'hot_works'
+      title: 'Brazing of refrigerant pipes'
+      title_ar: 'لحام أنابيب التبريد بالنحاس'
+      floor: 'L4'
+      zone: 'Corridor'
+      zone_ar: 'الممر'
+      company: 'mep-palmcool'
+      requested_by: 'u-tomas'
+      issued_by: 'contractor_safety_officer'
+      status: 'closed'
+      start_day: -7
+      start_time: '07:00'
+      valid_hours: 10
+      hazards:
+        - 'hz-fire'
+        - 'hz-fume'
+      controls:
+        - 'ct-fire'
+        - 'ct-watch'
+        - 'ct-clear'
+      team:
+        - role: 'team'
+          trade: 'welder'
+          count: 1
+        - role: 'fire_watch'
+          trade: 'general'
+          count: 1
+      note: null
+      note_ar: null
+    - id: 'ptw-012'
+      ref: 'PTW-LH-WH-0003'
+      type: 'work_at_height'
+      title: 'Ductwork fixing from mobile towers'
+      title_ar: 'تثبيت مجاري الهواء من أبراج متنقلة'
+      floor: 'L7'
+      zone: 'Corridor'
+      zone_ar: 'الممر'
+      company: 'mep-palmcool'
+      requested_by: 'u-tomas'
+      issued_by: 'contractor_safety_officer'
+      status: 'closed'
+      start_day: -6
+      start_time: '07:00'
+      valid_hours: 10
+      hazards:
+        - 'hz-fall'
+        - 'hz-drop'
+        - 'hz-wind'
+      controls:
+        - 'ct-harness'
+        - 'ct-rail'
+        - 'ct-barrier'
+      team:
+        - role: 'team'
+          trade: 'facade'
+          count: 3
+        - role: 'standby'
+          trade: 'general'
+          count: 1
+      note: null
+      note_ar: null
+    - id: 'ptw-013'
+      ref: 'PTW-LH-LF-0003'
+      type: 'lifting'
+      title: 'Lift of rebar bundles to the roof'
+      title_ar: 'رفع حزم الحديد إلى السطح'
+      floor: 'Roof'
+      zone: 'Roof plant area'
+      zone_ar: 'منطقة معدات السطح'
+      company: 'gc-ironbark'
+      requested_by: 'u-dina'
+      issued_by: 'contractor_safety_officer'
+      status: 'closed'
+      start_day: -5
+      start_time: '06:30'
+      valid_hours: 10
+      hazards:
+        - 'hz-load'
+        - 'hz-wind'
+        - 'hz-plant'
+      controls:
+        - 'ct-plan'
+        - 'ct-signal'
+        - 'ct-barrier'
+        - 'ct-windmon'
+      team:
+        - role: 'crane_operator'
+          trade: 'plant'
+          count: 2
+        - role: 'rigger'
+          trade: 'rigger'
+          count: 1
+        - role: 'signaller'
+          trade: 'rigger'
+          count: 1
+      note: null
+      note_ar: null
+    - id: 'ptw-014'
+      ref: 'PTW-LH-WH-0004'
+      type: 'work_at_height'
+      title: 'Blockwork from podium scaffold'
+      title_ar: 'أعمال طابوق من سقالة'
+      floor: 'L10'
+      zone: 'Core and lobby'
+      zone_ar: 'القلب والردهة'
+      company: 'gc-ironbark'
+      requested_by: 'u-dina'
+      issued_by: 'contractor_safety_officer'
+      status: 'closed'
+      start_day: -4
+      start_time: '07:00'
+      valid_hours: 10
+      hazards:
+        - 'hz-fall'
+        - 'hz-drop'
+        - 'hz-wind'
+      controls:
+        - 'ct-harness'
+        - 'ct-rail'
+        - 'ct-barrier'
+      team:
+        - role: 'team'
+          trade: 'facade'
+          count: 4
+        - role: 'standby'
+          trade: 'general'
+          count: 1
+      note: null
+      note_ar: null
+    - id: 'ptw-015'
+      ref: 'PTW-LH-HW-0004'
+      type: 'hot_works'
+      title: 'Welding of pipe supports in the plant room'
+      title_ar: 'لحام دعامات الأنابيب في غرفة المعدات'
+      floor: 'Roof'
+      zone: 'Pump room'
+      zone_ar: 'غرفة المضخات'
+      company: 'mep-palmcool'
+      requested_by: 'u-tomas'
+      issued_by: 'contractor_safety_officer'
+      status: 'closed'
+      start_day: -3
+      start_time: '07:00'
+      valid_hours: 10
+      hazards:
+        - 'hz-fire'
+        - 'hz-fume'
+      controls:
+        - 'ct-fire'
+        - 'ct-watch'
+        - 'ct-clear'
+      team:
+        - role: 'team'
+          trade: 'welder'
+          count: 2
+        - role: 'fire_watch'
+          trade: 'general'
+          count: 1
+      note: null
+      note_ar: null
+    - id: 'ptw-016'
+      ref: 'PTW-LH-EI-0002'
+      type: 'live_electrical'
+      title: 'Energisation test of the L2 board'
+      title_ar: 'اختبار تشغيل لوحة الطابق الثاني'
+      floor: 'L2'
+      zone: 'Electrical room'
+      zone_ar: 'غرفة الكهرباء'
+      company: 'mep-palmcool'
+      requested_by: 'u-tomas'
+      issued_by: 'contractor_safety_officer'
+      status: 'closed'
+      start_day: -2
+      start_time: '09:00'
+      valid_hours: 8
+      hazards:
+        - 'hz-shock'
+      controls:
+        - 'ct-loto'
+        - 'ct-prove'
+        - 'ct-ppe'
+        - 'ct-barrier'
+      team:
+        - role: 'team'
+          trade: 'electrician'
+          count: 1
+        - role: 'standby'
+          trade: 'electrician'
+          count: 1
+      note: null
+      note_ar: null
+    - id: 'ptw-017'
+      ref: 'PTW-LH-WH-0005'
+      type: 'work_at_height'
+      title: 'External plaster from the gondola'
+      title_ar: 'لياسة خارجية من الجندول'
+      floor: 'L8'
+      zone: 'North elevation'
+      zone_ar: 'الواجهة الشمالية'
+      company: 'gc-ironbark'
+      requested_by: 'u-dina'
+      issued_by: 'contractor_safety_officer'
+      status: 'closed'
+      start_day: -2
+      start_time: '07:00'
+      valid_hours: 10
+      hazards:
+        - 'hz-fall'
+        - 'hz-drop'
+        - 'hz-wind'
+      controls:
+        - 'ct-harness'
+        - 'ct-rail'
+        - 'ct-barrier'
+      team:
+        - role: 'team'
+          trade: 'facade'
+          count: 3
+        - role: 'standby'
+          trade: 'general'
+          count: 1
+      note: null
+      note_ar: null
+    - id: 'ptw-018'
+      ref: 'PTW-LH-LF-0004'
+      type: 'lifting'
+      title: 'Lift of facade frames'
+      title_ar: 'رفع إطارات الواجهة'
+      floor: 'L7'
+      zone: 'East loading bay'
+      zone_ar: 'منطقة التحميل الشرقية'
+      company: 'gc-ironbark'
+      requested_by: 'u-dina'
+      issued_by: 'contractor_safety_officer'
+      status: 'closed'
+      start_day: -1
+      start_time: '06:30'
+      valid_hours: 10
+      hazards:
+        - 'hz-load'
+        - 'hz-wind'
+        - 'hz-plant'
+      controls:
+        - 'ct-plan'
+        - 'ct-signal'
+        - 'ct-barrier'
+        - 'ct-windmon'
+      team:
+        - role: 'crane_operator'
+          trade: 'plant'
+          count: 2
+        - role: 'rigger'
+          trade: 'rigger'
+          count: 1
+        - role: 'signaller'
+          trade: 'rigger'
+          count: 1
+      note: null
+      note_ar: null
+    - id: 'ptw-019'
+      ref: 'PTW-LH-HW-0005'
+      type: 'hot_works'
+      title: 'Welding of handrail posts at the roof'
+      title_ar: 'لحام قوائم الدرابزين في السطح'
+      floor: 'Roof'
+      zone: 'Parapet'
+      zone_ar: 'الدروة'
+      company: 'gc-ironbark'
+      requested_by: 'u-dina'
+      issued_by: 'contractor_safety_officer'
+      status: 'closed'
+      start_day: -1
+      start_time: '07:00'
+      valid_hours: 10
+      hazards:
+        - 'hz-fire'
+        - 'hz-fume'
+      controls:
+        - 'ct-fire'
+        - 'ct-watch'
+        - 'ct-clear'
+      team:
+        - role: 'team'
+          trade: 'welder'
+          count: 1
+        - role: 'fire_watch'
+          trade: 'general'
+          count: 1
+      note: null
+      note_ar: null
+    - id: 'ptw-020'
+      ref: 'PTW-LH-WH-0006'
+      type: 'work_at_height'
+      title: 'Facade bracket fixing from mast climber'
+      title_ar: 'تثبيت أقواس الواجهة من منصة صاعدة'
+      floor: 'L7'
+      zone: 'North elevation'
+      zone_ar: 'الواجهة الشمالية'
+      company: 'gc-ironbark'
+      requested_by: 'u-dina'
+      issued_by: 'contractor_safety_officer'
+      status: 'active'
+      start_day: 0
+      start_time: '07:00'
+      valid_hours: 11
+      hazards:
+        - 'hz-fall'
+        - 'hz-drop'
+        - 'hz-wind'
+      controls:
+        - 'ct-harness'
+        - 'ct-rail'
+        - 'ct-barrier'
+      team:
+        - role: 'team'
+          trade: 'facade'
+          count: 4
+        - role: 'standby'
+          trade: 'general'
+          count: 1
+      note: null
+      note_ar: null
+    - id: 'ptw-021'
+      ref: 'PTW-LH-HW-0006'
+      type: 'hot_works'
+      title: 'Welding of facade bracket plates'
+      title_ar: 'لحام صفائح أقواس الواجهة'
+      floor: 'L7'
+      zone: 'North elevation'
+      zone_ar: 'الواجهة الشمالية'
+      company: 'gc-ironbark'
+      requested_by: 'u-dina'
+      issued_by: 'contractor_safety_officer'
+      status: 'suspended'
+      start_day: 0
+      start_time: '07:00'
+      valid_hours: 10
+      hazards:
+        - 'hz-fire'
+        - 'hz-fume'
+      controls:
+        - 'ct-fire'
+        - 'ct-watch'
+        - 'ct-clear'
+      team:
+        - role: 'team'
+          trade: 'welder'
+          count: 1
+        - role: 'fire_watch'
+          trade: 'general'
+          count: 1
+      note: 'Suspended: the fire watch left the point of work. Restart only after the issuer visits.'
+      note_ar: 'موقوف: غادر مراقب الحريق موقع العمل. لا يستأنف إلا بعد زيارة مصدر التصريح.'
+    - id: 'ptw-022'
+      ref: 'PTW-LH-LF-0005'
+      type: 'lifting'
+      title: 'Lift of glazed units by tower crane'
+      title_ar: 'رفع وحدات الزجاج بالرافعة البرجية'
+      floor: 'L6'
+      zone: 'East loading bay'
+      zone_ar: 'منطقة التحميل الشرقية'
+      company: 'gc-ironbark'
+      requested_by: 'u-dina'
+      issued_by: 'contractor_safety_officer'
+      status: 'active'
+      start_day: 0
+      start_time: '06:30'
+      valid_hours: 12
+      hazards:
+        - 'hz-load'
+        - 'hz-wind'
+        - 'hz-plant'
+      controls:
+        - 'ct-plan'
+        - 'ct-signal'
+        - 'ct-barrier'
+        - 'ct-windmon'
+      team:
+        - role: 'crane_operator'
+          trade: 'plant'
+          count: 2
+        - role: 'rigger'
+          trade: 'rigger'
+          count: 1
+        - role: 'signaller'
+          trade: 'rigger'
+          count: 1
+      note: null
+      note_ar: null
+    - id: 'ptw-023'
+      ref: 'PTW-LH-CS-0003'
+      type: 'confined_space'
+      title: 'Work inside the lift pit'
+      title_ar: 'العمل داخل حفرة المصعد'
+      floor: 'B1'
+      zone: 'Lift pit 2'
+      zone_ar: 'حفرة المصعد 2'
+      company: 'gc-ironbark'
+      requested_by: 'u-dina'
+      issued_by: 'contractor_safety_officer'
+      status: 'active'
+      start_day: 0
+      start_time: '08:00'
+      valid_hours: 9
+      hazards:
+        - 'hz-air'
+        - 'hz-entrap'
+      controls:
+        - 'ct-gas'
+        - 'ct-standby'
+        - 'ct-rescue'
+        - 'ct-vent'
+      team:
+        - role: 'entrant'
+          trade: 'plumber'
+          count: 2
+        - role: 'standby'
+          trade: 'general'
+          count: 1
+      note: null
+      note_ar: null
+    - id: 'ptw-024'
+      ref: 'PTW-LH-EX-0002'
+      type: 'deep_excavation'
+      title: 'Trench for the drainage connection'
+      title_ar: 'خندق وصلة الصرف'
+      floor: 'Ground'
+      zone: 'East boundary'
+      zone_ar: 'الحد الشرقي'
+      company: 'gc-ironbark'
+      requested_by: 'u-dina'
+      issued_by: 'contractor_safety_officer'
+      status: 'active'
+      start_day: 0
+      start_time: '07:00'
+      valid_hours: 10
+      hazards:
+        - 'hz-collapse'
+        - 'hz-services'
+        - 'hz-plant'
+      controls:
+        - 'ct-scan'
+        - 'ct-shore'
+        - 'ct-ladder'
+        - 'ct-barrier'
+      team:
+        - role: 'team'
+          trade: 'civil'
+          count: 5
+        - role: 'standby'
+          trade: 'general'
+          count: 1
+      note: null
+      note_ar: null
+    - id: 'ptw-025'
+      ref: 'PTW-LH-EI-0003'
+      type: 'live_electrical'
+      title: 'Isolation of the riser feeder for jointing'
+      title_ar: 'عزل مغذي المنور لعمل الوصلات'
+      floor: 'L5'
+      zone: 'Electrical riser'
+      zone_ar: 'منور الكهرباء'
+      company: 'mep-palmcool'
+      requested_by: 'u-tomas'
+      issued_by: 'contractor_safety_officer'
+      status: 'active'
+      start_day: 0
+      start_time: '07:00'
+      valid_hours: 24
+      hazards:
+        - 'hz-shock'
+      controls:
+        - 'ct-loto'
+        - 'ct-prove'
+        - 'ct-ppe'
+        - 'ct-barrier'
+      team:
+        - role: 'team'
+          trade: 'electrician'
+          count: 1
+        - role: 'standby'
+          trade: 'electrician'
+          count: 1
+      note: null
+      note_ar: null
+    - id: 'ptw-026'
+      ref: 'PTW-LH-WH-0007'
+      type: 'work_at_height'
+      title: 'Ceiling void first fix from mobile towers'
+      title_ar: 'تمديدات فراغ السقف من أبراج متنقلة'
+      floor: 'L8'
+      zone: 'Corridor'
+      zone_ar: 'الممر'
+      company: 'mep-palmcool'
+      requested_by: 'u-tomas'
+      issued_by: 'contractor_safety_officer'
+      status: 'active'
+      start_day: 0
+      start_time: '07:00'
+      valid_hours: 11
+      hazards:
+        - 'hz-fall'
+        - 'hz-drop'
+        - 'hz-wind'
+      controls:
+        - 'ct-harness'
+        - 'ct-rail'
+        - 'ct-barrier'
+      team:
+        - role: 'team'
+          trade: 'facade'
+          count: 5
+        - role: 'standby'
+          trade: 'general'
+          count: 1
+      note: null
+      note_ar: null
+    - id: 'ptw-027'
+      ref: 'PTW-LH-HW-0007'
+      type: 'hot_works'
+      title: 'Torch applied membrane at the roof'
+      title_ar: 'تركيب غشاء العزل باللهب في السطح'
+      floor: 'Roof'
+      zone: 'Roof plant area'
+      zone_ar: 'منطقة معدات السطح'
+      company: 'gc-ironbark'
+      requested_by: 'u-dina'
+      issued_by: 'contractor_safety_officer'
+      status: 'active'
+      start_day: 0
+      start_time: '07:30'
+      valid_hours: 10
+      hazards:
+        - 'hz-fire'
+        - 'hz-fume'
+      controls:
+        - 'ct-fire'
+        - 'ct-watch'
+        - 'ct-clear'
+      team:
+        - role: 'team'
+          trade: 'welder'
+          count: 2
+        - role: 'fire_watch'
+          trade: 'general'
+          count: 1
+      note: null
+      note_ar: null
+    - id: 'ptw-028'
+      ref: 'PTW-LH-WH-0008'
+      type: 'work_at_height'
+      title: 'Parapet shuttering'
+      title_ar: 'قوالب الدروة'
+      floor: 'Roof'
+      zone: 'Parapet'
+      zone_ar: 'الدروة'
+      company: 'gc-ironbark'
+      requested_by: 'u-dina'
+      issued_by: 'contractor_safety_officer'
+      status: 'active'
+      start_day: 0
+      start_time: '07:00'
+      valid_hours: 11
+      hazards:
+        - 'hz-fall'
+        - 'hz-drop'
+        - 'hz-wind'
+      controls:
+        - 'ct-harness'
+        - 'ct-rail'
+        - 'ct-barrier'
+      team:
+        - role: 'team'
+          trade: 'facade'
+          count: 3
+        - role: 'standby'
+          trade: 'general'
+          count: 1
+      note: null
+      note_ar: null
+    - id: 'ptw-029'
+      ref: 'PTW-LH-LF-0006'
+      type: 'lifting'
+      title: 'Lift of chilled water pipes to L9'
+      title_ar: 'رفع أنابيب المياه المبردة إلى الطابق التاسع'
+      floor: 'L9'
+      zone: 'East loading bay'
+      zone_ar: 'منطقة التحميل الشرقية'
+      company: 'mep-palmcool'
+      requested_by: 'u-tomas'
+      issued_by: null
+      status: 'requested'
+      start_day: 1
+      start_time: '06:30'
+      valid_hours: 10
+      hazards:
+        - 'hz-load'
+        - 'hz-wind'
+        - 'hz-plant'
+      controls:
+        - 'ct-plan'
+        - 'ct-signal'
+        - 'ct-barrier'
+        - 'ct-windmon'
+      team:
+        - role: 'crane_operator'
+          trade: 'plant'
+          count: 2
+        - role: 'rigger'
+          trade: 'rigger'
+          count: 1
+        - role: 'signaller'
+          trade: 'rigger'
+          count: 1
+      note: null
+      note_ar: null
+    - id: 'ptw-030'
+      ref: 'PTW-LH-CS-0004'
+      type: 'confined_space'
+      title: 'Cleaning of the roof water tank'
+      title_ar: 'تنظيف خزان مياه السطح'
+      floor: 'Roof'
+      zone: 'Water tank'
+      zone_ar: 'خزان المياه'
+      company: 'mep-palmcool'
+      requested_by: 'u-tomas'
+      issued_by: null
+      status: 'requested'
+      start_day: 1
+      start_time: '08:00'
+      valid_hours: 8
+      hazards:
+        - 'hz-air'
+        - 'hz-entrap'
+      controls:
+        - 'ct-gas'
+        - 'ct-standby'
+        - 'ct-rescue'
+        - 'ct-vent'
+      team:
+        - role: 'entrant'
+          trade: 'plumber'
+          count: 2
+        - role: 'standby'
+          trade: 'general'
+          count: 1
+      note: null
+      note_ar: null
+    - id: 'ptw-031'
+      ref: 'PTW-LH-HW-0008'
+      type: 'hot_works'
+      title: 'Welding of duct supports'
+      title_ar: 'لحام دعامات المجاري'
+      floor: 'L9'
+      zone: 'Corridor'
+      zone_ar: 'الممر'
+      company: 'mep-palmcool'
+      requested_by: 'u-tomas'
+      issued_by: null
+      status: 'requested'
+      start_day: 1
+      start_time: '07:00'
+      valid_hours: 10
+      hazards:
+        - 'hz-fire'
+        - 'hz-fume'
+      controls:
+        - 'ct-fire'
+        - 'ct-watch'
+        - 'ct-clear'
+      team:
+        - role: 'team'
+          trade: 'welder'
+          count: 1
+        - role: 'fire_watch'
+          trade: 'general'
+          count: 1
+      note: null
+      note_ar: null
+    - id: 'ptw-032'
+      ref: 'PTW-LH-WH-0009'
+      type: 'work_at_height'
+      title: 'Facade panel installation'
+      title_ar: 'تركيب ألواح الواجهة'
+      floor: 'L6'
+      zone: 'South elevation'
+      zone_ar: 'الواجهة الجنوبية'
+      company: 'gc-ironbark'
+      requested_by: 'u-dina'
+      issued_by: null
+      status: 'requested'
+      start_day: 1
+      start_time: '07:00'
+      valid_hours: 10
+      hazards:
+        - 'hz-fall'
+        - 'hz-drop'
+        - 'hz-wind'
+      controls:
+        - 'ct-harness'
+        - 'ct-rail'
+        - 'ct-barrier'
+      team:
+        - role: 'team'
+          trade: 'facade'
+          count: 4
+        - role: 'standby'
+          trade: 'general'
+          count: 1
+      note: null
+      note_ar: null
+    - id: 'ptw-033'
+      ref: 'PTW-LH-EX-0003'
+      type: 'deep_excavation'
+      title: 'Trench for the telecom duct'
+      title_ar: 'خندق مجرى خطوط الهاتف'
+      floor: 'Ground'
+      zone: 'West boundary'
+      zone_ar: 'الحد الغربي'
+      company: 'gc-ironbark'
+      requested_by: 'u-dina'
+      issued_by: null
+      status: 'requested'
+      start_day: 2
+      start_time: '07:00'
+      valid_hours: 10
+      hazards:
+        - 'hz-collapse'
+        - 'hz-services'
+        - 'hz-plant'
+      controls:
+        - 'ct-scan'
+        - 'ct-shore'
+        - 'ct-ladder'
+        - 'ct-barrier'
+      team:
+        - role: 'team'
+          trade: 'civil'
+          count: 4
+        - role: 'standby'
+          trade: 'general'
+          count: 1
+      note: null
+      note_ar: null
+    - id: 'ptw-034'
+      ref: 'PTW-LH-EI-0004'
+      type: 'live_electrical'
+      title: 'Connection to the main distribution board'
+      title_ar: 'توصيل لوحة التوزيع الرئيسية'
+      floor: 'B1'
+      zone: 'Main switch room'
+      zone_ar: 'غرفة التوزيع الرئيسية'
+      company: 'mep-palmcool'
+      requested_by: 'u-tomas'
+      issued_by: null
+      status: 'requested'
+      start_day: 3
+      start_time: '09:00'
+      valid_hours: 24
+      hazards:
+        - 'hz-shock'
+      controls:
+        - 'ct-loto'
+        - 'ct-prove'
+        - 'ct-ppe'
+        - 'ct-barrier'
+      team:
+        - role: 'team'
+          trade: 'electrician'
+          count: 2
+        - role: 'standby'
+          trade: 'electrician'
+          count: 1
+      note: null
+      note_ar: null
+    - id: 'ptw-035'
+      ref: 'PTW-LH-LF-0007'
+      type: 'lifting'
+      title: 'Lift of the roof chiller sections'
+      title_ar: 'رفع أقسام مبرد السطح'
+      floor: 'Roof'
+      zone: 'Roof plant area'
+      zone_ar: 'منطقة معدات السطح'
+      company: 'mep-palmcool'
+      requested_by: 'u-tomas'
+      issued_by: null
+      status: 'requested'
+      start_day: 5
+      start_time: '06:00'
+      valid_hours: 10
+      hazards:
+        - 'hz-load'
+        - 'hz-wind'
+        - 'hz-plant'
+      controls:
+        - 'ct-plan'
+        - 'ct-signal'
+        - 'ct-barrier'
+        - 'ct-windmon'
+      team:
+        - role: 'crane_operator'
+          trade: 'plant'
+          count: 4
+        - role: 'rigger'
+          trade: 'rigger'
+          count: 1
+        - role: 'signaller'
+          trade: 'rigger'
+          count: 1
+      note: null
+      note_ar: null
+  toolbox_talks:
+    - id: 'tbt-001'
+      ref: 'TBT-LH-0001'
+      topic: 'Housekeeping and trip hazards'
+      topic_ar: 'النظافة ومخاطر التعثر'
+      day: -24
+      floor: 'B1'
+      zone: 'Plant room'
+      zone_ar: 'غرفة المعدات'
+      presenter: 'u-dina'
+      company: 'gc-ironbark'
+      language: 'en'
+      attendees: 41
+    - id: 'tbt-002'
+      ref: 'TBT-LH-0002'
+      topic: 'Confined space entry'
+      topic_ar: 'دخول الأماكن المحصورة'
+      day: -23
+      floor: 'L10'
+      zone: 'Core and lobby'
+      zone_ar: 'القلب والردهة'
+      presenter: 'u-dina'
+      company: 'gc-ironbark'
+      language: 'en'
+      attendees: 16
+    - id: 'tbt-003'
+      ref: 'TBT-LH-0003'
+      topic: 'Excavation edges'
+      topic_ar: 'حواف الحفر'
+      day: -21
+      floor: 'Ground'
+      zone: 'Assembly point'
+      zone_ar: 'نقطة التجمع'
+      presenter: 'u-tomas'
+      company: 'mep-palmcool'
+      language: 'en'
+      attendees: 16
+    - id: 'tbt-004'
+      ref: 'TBT-LH-0004'
+      topic: 'Lifting zone discipline'
+      topic_ar: 'الالتزام بمنطقة الرفع'
+      day: -19
+      floor: 'L8'
+      zone: 'Corridor'
+      zone_ar: 'الممر'
+      presenter: 'u-dina'
+      company: 'gc-ironbark'
+      language: 'ar'
+      attendees: 55
+    - id: 'tbt-005'
+      ref: 'TBT-LH-0005'
+      topic: 'Manual handling'
+      topic_ar: 'المناولة اليدوية'
+      day: -18
+      floor: 'Roof'
+      zone: 'Roof plant area'
+      zone_ar: 'منطقة معدات السطح'
+      presenter: 'u-dina'
+      company: 'gc-ironbark'
+      language: 'en'
+      attendees: 51
+    - id: 'tbt-006'
+      ref: 'TBT-LH-0006'
+      topic: 'Emergency assembly and call list'
+      topic_ar: 'نقطة التجمع وقائمة الاتصال'
+      day: -17
+      floor: 'L7'
+      zone: 'East elevation'
+      zone_ar: 'الواجهة الشرقية'
+      presenter: 'u-tomas'
+      company: 'mep-palmcool'
+      language: 'en'
+      attendees: 16
+    - id: 'tbt-007'
+      ref: 'TBT-LH-0007'
+      topic: 'Hot work and fire watch'
+      topic_ar: 'العمل الساخن ومراقبة الحريق'
+      day: -16
+      floor: 'B1'
+      zone: 'Plant room'
+      zone_ar: 'غرفة المعدات'
+      presenter: 'u-dina'
+      company: 'gc-ironbark'
+      language: 'en'
+      attendees: 46
+    - id: 'tbt-008'
+      ref: 'TBT-LH-0008'
+      topic: 'Electrical safety and temporary supply'
+      topic_ar: 'السلامة الكهربائية والتغذية المؤقتة'
+      day: -14
+      floor: 'L10'
+      zone: 'Core and lobby'
+      zone_ar: 'القلب والردهة'
+      presenter: 'u-dina'
+      company: 'gc-ironbark'
+      language: 'ar'
+      attendees: 32
+    - id: 'tbt-009'
+      ref: 'TBT-LH-0009'
+      topic: 'Dust and respiratory protection'
+      topic_ar: 'الغبار وحماية التنفس'
+      day: -13
+      floor: 'Ground'
+      zone: 'Assembly point'
+      zone_ar: 'نقطة التجمع'
+      presenter: 'u-tomas'
+      company: 'mep-palmcool'
+      language: 'en'
+      attendees: 20
+    - id: 'tbt-010'
+      ref: 'TBT-LH-0010'
+      topic: 'Working at height and harness checks'
+      topic_ar: 'العمل على ارتفاع وفحص الحزام'
+      day: -12
+      floor: 'L8'
+      zone: 'Corridor'
+      zone_ar: 'الممر'
+      presenter: 'u-dina'
+      company: 'gc-ironbark'
+      language: 'en'
+      attendees: 27
+    - id: 'tbt-011'
+      ref: 'TBT-LH-0011'
+      topic: 'Housekeeping and trip hazards'
+      topic_ar: 'النظافة ومخاطر التعثر'
+      day: -11
+      floor: 'Roof'
+      zone: 'Roof plant area'
+      zone_ar: 'منطقة معدات السطح'
+      presenter: 'u-dina'
+      company: 'gc-ironbark'
+      language: 'en'
+      attendees: 56
+    - id: 'tbt-012'
+      ref: 'TBT-LH-0012'
+      topic: 'Confined space entry'
+      topic_ar: 'دخول الأماكن المحصورة'
+      day: -10
+      floor: 'L7'
+      zone: 'East elevation'
+      zone_ar: 'الواجهة الشرقية'
+      presenter: 'u-tomas'
+      company: 'mep-palmcool'
+      language: 'ar'
+      attendees: 14
+    - id: 'tbt-013'
+      ref: 'TBT-LH-0013'
+      topic: 'Excavation edges'
+      topic_ar: 'حواف الحفر'
+      day: -9
+      floor: 'B1'
+      zone: 'Plant room'
+      zone_ar: 'غرفة المعدات'
+      presenter: 'u-dina'
+      company: 'gc-ironbark'
+      language: 'en'
+      attendees: 59
+    - id: 'tbt-014'
+      ref: 'TBT-LH-0014'
+      topic: 'Lifting zone discipline'
+      topic_ar: 'الالتزام بمنطقة الرفع'
+      day: -7
+      floor: 'L10'
+      zone: 'Core and lobby'
+      zone_ar: 'القلب والردهة'
+      presenter: 'u-dina'
+      company: 'gc-ironbark'
+      language: 'en'
+      attendees: 43
+    - id: 'tbt-015'
+      ref: 'TBT-LH-0015'
+      topic: 'Manual handling'
+      topic_ar: 'المناولة اليدوية'
+      day: -6
+      floor: 'Ground'
+      zone: 'Assembly point'
+      zone_ar: 'نقطة التجمع'
+      presenter: 'u-tomas'
+      company: 'mep-palmcool'
+      language: 'en'
+      attendees: 20
+    - id: 'tbt-016'
+      ref: 'TBT-LH-0016'
+      topic: 'Emergency assembly and call list'
+      topic_ar: 'نقطة التجمع وقائمة الاتصال'
+      day: -5
+      floor: 'L8'
+      zone: 'Corridor'
+      zone_ar: 'الممر'
+      presenter: 'u-dina'
+      company: 'gc-ironbark'
+      language: 'ar'
+      attendees: 25
+    - id: 'tbt-017'
+      ref: 'TBT-LH-0017'
+      topic: 'Hot work and fire watch'
+      topic_ar: 'العمل الساخن ومراقبة الحريق'
+      day: -4
+      floor: 'Roof'
+      zone: 'Roof plant area'
+      zone_ar: 'منطقة معدات السطح'
+      presenter: 'u-dina'
+      company: 'gc-ironbark'
+      language: 'en'
+      attendees: 26
+    - id: 'tbt-018'
+      ref: 'TBT-LH-0018'
+      topic: 'Electrical safety and temporary supply'
+      topic_ar: 'السلامة الكهربائية والتغذية المؤقتة'
+      day: -3
+      floor: 'L7'
+      zone: 'East elevation'
+      zone_ar: 'الواجهة الشرقية'
+      presenter: 'u-tomas'
+      company: 'mep-palmcool'
+      language: 'en'
+      attendees: 12
+    - id: 'tbt-019'
+      ref: 'TBT-LH-0019'
+      topic: 'Dust and respiratory protection'
+      topic_ar: 'الغبار وحماية التنفس'
+      day: -2
+      floor: 'B1'
+      zone: 'Plant room'
+      zone_ar: 'غرفة المعدات'
+      presenter: 'u-dina'
+      company: 'gc-ironbark'
+      language: 'en'
+      attendees: 29
+    - id: 'tbt-020'
+      ref: 'TBT-LH-0020'
+      topic: 'Working at height and harness checks'
+      topic_ar: 'العمل على ارتفاع وفحص الحزام'
+      day: -2
+      floor: 'L10'
+      zone: 'Core and lobby'
+      zone_ar: 'القلب والردهة'
+      presenter: 'u-dina'
+      company: 'gc-ironbark'
+      language: 'ar'
+      attendees: 29
+    - id: 'tbt-021'
+      ref: 'TBT-LH-0021'
+      topic: 'Housekeeping and trip hazards'
+      topic_ar: 'النظافة ومخاطر التعثر'
+      day: -1
+      floor: 'Ground'
+      zone: 'Assembly point'
+      zone_ar: 'نقطة التجمع'
+      presenter: 'u-tomas'
+      company: 'mep-palmcool'
+      language: 'en'
+      attendees: 22
+    - id: 'tbt-022'
+      ref: 'TBT-LH-0022'
+      topic: 'Confined space entry'
+      topic_ar: 'دخول الأماكن المحصورة'
+      day: -1
+      floor: 'L8'
+      zone: 'Corridor'
+      zone_ar: 'الممر'
+      presenter: 'u-dina'
+      company: 'gc-ironbark'
+      language: 'en'
+      attendees: 57
+    - id: 'tbt-023'
+      ref: 'TBT-LH-0023'
+      topic: 'Excavation edges'
+      topic_ar: 'حواف الحفر'
+      day: 0
+      floor: 'Roof'
+      zone: 'Roof plant area'
+      zone_ar: 'منطقة معدات السطح'
+      presenter: 'u-dina'
+      company: 'gc-ironbark'
+      language: 'en'
+      attendees: 17
+    - id: 'tbt-024'
+      ref: 'TBT-LH-0024'
+      topic: 'Lifting zone discipline'
+      topic_ar: 'الالتزام بمنطقة الرفع'
+      day: 0
+      floor: 'L7'
+      zone: 'East elevation'
+      zone_ar: 'الواجهة الشرقية'
+      presenter: 'u-tomas'
+      company: 'mep-palmcool'
+      language: 'ar'
+      attendees: 25
+  observations:
+    - id: 'obs-001'
+      ref: 'OBS-LH-0001'
+      type: 'unsafe_condition'
+      risk: 'high'
+      title: 'Edge protection removed at the lift lobby opening'
+      title_ar: 'إزالة حماية الحافة عند فتحة ردهة المصعد'
+      floor: 'L10'
+      zone: 'Lift lobby'
+      zone_ar: 'ردهة المصعد'
+      raised_by: 'u-dina'
+      assignee: 'gc-ironbark'
+      raised_day: -13
+      due_day: -13
+      status: 'closed'
+      action: 'Guard rail refixed and the opening covered.'
+      action_ar: 'إعادة تركيب الدرابزين وتغطية الفتحة.'
+      sketch: 'edge'
+    - id: 'obs-002'
+      ref: 'OBS-LH-0002'
+      type: 'unsafe_act'
+      risk: 'medium'
+      title: 'Grinding without a face shield'
+      title_ar: 'استخدام الصاروخ دون واقي وجه'
+      floor: 'L7'
+      zone: 'East elevation'
+      zone_ar: 'الواجهة الشرقية'
+      raised_by: 'u-ibrahim'
+      assignee: 'gc-ironbark'
+      raised_day: -12
+      due_day: -12
+      status: 'closed'
+      action: 'Work stopped, shield issued and crew briefed.'
+      action_ar: 'إيقاف العمل وتسليم الواقي وتوعية الفريق.'
+      sketch: null
+    - id: 'obs-003'
+      ref: 'OBS-LH-0003'
+      type: 'good_practice'
+      risk: null
+      title: 'Fire watch stayed for the full cooling time'
+      title_ar: 'بقي مراقب الحريق طوال فترة التبريد'
+      floor: 'L4'
+      zone: 'Corridor'
+      zone_ar: 'الممر'
+      raised_by: 'u-salma'
+      assignee: 'mep-palmcool'
+      raised_day: -7
+      due_day: -7
+      status: 'closed'
+      action: 'Crew recognised at the morning talk.'
+      action_ar: 'تكريم الفريق في اجتماع الصباح.'
+      sketch: null
+    - id: 'obs-004'
+      ref: 'OBS-LH-0004'
+      type: 'unsafe_condition'
+      risk: 'medium'
+      title: 'Cables across the stair landing'
+      title_ar: 'كابلات ممدودة على بسطة الدرج'
+      floor: 'L5'
+      zone: 'Stair B'
+      zone_ar: 'الدرج ب'
+      raised_by: 'u-dina'
+      assignee: 'mep-palmcool'
+      raised_day: -6
+      due_day: -5
+      status: 'closed'
+      action: 'Cables lifted to hooks.'
+      action_ar: 'رفع الكابلات على خطافات.'
+      sketch: 'cables'
+    - id: 'obs-005'
+      ref: 'OBS-LH-0005'
+      type: 'unsafe_condition'
+      risk: 'high'
+      title: 'Mobile tower with one wheel not locked'
+      title_ar: 'برج متنقل بعجلة غير مقفلة'
+      floor: 'L7'
+      zone: 'Corridor'
+      zone_ar: 'الممر'
+      raised_by: 'u-ibrahim'
+      assignee: 'mep-palmcool'
+      raised_day: -4
+      due_day: -4
+      status: 'closed'
+      action: 'Wheel replaced and the tower tagged after inspection.'
+      action_ar: 'استبدال العجلة ووسم البرج بعد الفحص.'
+      sketch: null
+    - id: 'obs-006'
+      ref: 'OBS-LH-0006'
+      type: 'unsafe_condition'
+      risk: 'low'
+      title: 'Offcuts and timber left in the corridor'
+      title_ar: 'مخلفات خشب وقطع في الممر'
+      floor: 'L8'
+      zone: 'Corridor'
+      zone_ar: 'الممر'
+      raised_by: 'u-salma'
+      assignee: 'gc-ironbark'
+      raised_day: -3
+      due_day: -1
+      status: 'assigned'
+      action: 'Clear to the skip and keep the route open.'
+      action_ar: 'نقل المخلفات وإبقاء الممر مفتوحا.'
+      sketch: 'housekeeping'
+    - id: 'obs-007'
+      ref: 'OBS-LH-0007'
+      type: 'unsafe_act'
+      risk: 'high'
+      title: 'Worker stepped outside the harness anchor zone'
+      title_ar: 'خروج عامل من نطاق نقطة تثبيت الحزام'
+      floor: 'Roof'
+      zone: 'Parapet'
+      zone_ar: 'الدروة'
+      raised_by: 'u-dina'
+      assignee: 'gc-ironbark'
+      raised_day: -2
+      due_day: -2
+      status: 'closed'
+      action: 'Lifeline extended along the parapet bay.'
+      action_ar: 'تمديد خط الحياة على طول قسم الدروة.'
+      sketch: 'edge'
+    - id: 'obs-008'
+      ref: 'OBS-LH-0008'
+      type: 'unsafe_condition'
+      risk: 'medium'
+      title: 'Extinguisher missing at the generator'
+      title_ar: 'طفاية مفقودة عند المولد'
+      floor: 'Ground'
+      zone: 'Generator yard'
+      zone_ar: 'ساحة المولد'
+      raised_by: 'u-ibrahim'
+      assignee: 'gc-ironbark'
+      raised_day: -2
+      due_day: 0
+      status: 'assigned'
+      action: 'Fit a 9 kg extinguisher and add to the weekly check.'
+      action_ar: 'تركيب طفاية 9 كغم وإضافتها للفحص الأسبوعي.'
+      sketch: null
+    - id: 'obs-009'
+      ref: 'OBS-LH-0009'
+      type: 'good_practice'
+      risk: null
+      title: 'Lifting zone barricaded before the first lift'
+      title_ar: 'تطويق منطقة الرفع قبل أول رفعة'
+      floor: 'L6'
+      zone: 'East loading bay'
+      zone_ar: 'منطقة التحميل الشرقية'
+      raised_by: 'u-salma'
+      assignee: 'gc-ironbark'
+      raised_day: -1
+      due_day: -1
+      status: 'closed'
+      action: 'Shared with the other crews.'
+      action_ar: 'تعميم الممارسة على الفرق الأخرى.'
+      sketch: null
+    - id: 'obs-010'
+      ref: 'OBS-LH-0010'
+      type: 'unsafe_condition'
+      risk: 'medium'
+      title: 'Temporary board door left open'
+      title_ar: 'باب لوحة مؤقتة مفتوح'
+      floor: 'L3'
+      zone: 'Electrical riser'
+      zone_ar: 'منور الكهرباء'
+      raised_by: 'u-dina'
+      assignee: 'mep-palmcool'
+      raised_day: -1
+      due_day: 0
+      status: 'open'
+      action: 'Close, lock and label the board.'
+      action_ar: 'إغلاق اللوحة وقفلها ووسمها.'
+      sketch: 'board'
+    - id: 'obs-011'
+      ref: 'OBS-LH-0011'
+      type: 'unsafe_condition'
+      risk: 'high'
+      title: 'Trench edge without a barrier near the walkway'
+      title_ar: 'حافة خندق دون حاجز قرب الممشى'
+      floor: 'Ground'
+      zone: 'East boundary'
+      zone_ar: 'الحد الشرقي'
+      raised_by: 'u-ibrahim'
+      assignee: 'gc-ironbark'
+      raised_day: 0
+      due_day: 1
+      status: 'open'
+      action: 'Barrier and warning signs along the full length.'
+      action_ar: 'حاجز ولافتات تحذير على كامل الطول.'
+      sketch: 'edge'
+    - id: 'obs-012'
+      ref: 'OBS-LH-0012'
+      type: 'unsafe_act'
+      risk: 'low'
+      title: 'Drinking water station left empty'
+      title_ar: 'محطة مياه الشرب فارغة'
+      floor: 'L9'
+      zone: 'Corridor'
+      zone_ar: 'الممر'
+      raised_by: 'u-salma'
+      assignee: 'gc-ironbark'
+      raised_day: 0
+      due_day: 0
+      status: 'open'
+      action: 'Refill and assign the round to the storekeeper.'
+      action_ar: 'إعادة التعبئة وتكليف أمين المخزن.'
+      sketch: null
+  incidents:
+    - id: 'inc-001'
+      ref: 'INC-LH-0001'
+      class: 'first_aid'
+      potential_severity: 'minor'
+      title: 'Cut to the hand while handling duct sections'
+      title_ar: 'جرح في اليد أثناء مناولة قطاعات المجاري'
+      day: -33
+      time: '10:20'
+      floor: 'L5'
+      zone: 'Corridor'
+      zone_ar: 'الممر'
+      company: 'mep-palmcool'
+      summary: 'A sharp duct edge cut a hand through a light glove. First aid was given on site and work continued.'
+      summary_ar: 'حافة حادة لمجرى هواء جرحت يدا عبر قفاز خفيف. قدم الإسعاف الأولي في الموقع واستمر العمل.'
+      status: 'closed'
+      actions:
+        - type: 'immediate'
+          text: 'Wound cleaned and dressed.'
+          text_ar: 'تنظيف الجرح وتضميده.'
+          owner: 'mep-palmcool'
+          due_day: -33
+          done_day: -33
+        - type: 'corrective'
+          text: 'Cut-resistant gloves issued to the duct crew.'
+          text_ar: 'تسليم قفازات مقاومة للقطع لفريق المجاري.'
+          owner: 'mep-palmcool'
+          due_day: -28
+          done_day: -30
+        - type: 'preventive'
+          text: 'Raw duct edges to be capped in the store.'
+          text_ar: 'تغطية الحواف الخام للمجاري في المخزن.'
+          owner: 'mep-palmcool'
+          due_day: -20
+          done_day: -22
+    - id: 'inc-002'
+      ref: 'INC-LH-0002'
+      class: 'near_miss'
+      potential_severity: 'major'
+      title: 'A clamp fell from the ceiling grid level'
+      title_ar: 'سقوط ملزمة من مستوى شبكة السقف'
+      day: -12
+      time: '14:05'
+      floor: 'L4'
+      zone: 'Lift lobby'
+      zone_ar: 'ردهة المصعد'
+      company: 'dom-meadowlark-ceilings'
+      summary: 'A steel clamp fell about three metres into a walkway. Nobody was below. The area was barricaded at once.'
+      summary_ar: 'سقطت ملزمة حديدية من ارتفاع نحو ثلاثة أمتار في ممر للمشاة. لم يكن أحد أسفلها وطوقت المنطقة فورا.'
+      status: 'closed'
+      actions:
+        - type: 'immediate'
+          text: 'Area below barricaded and the tool recovered.'
+          text_ar: 'تطويق المنطقة واستعادة الأداة.'
+          owner: 'dom-meadowlark-ceilings'
+          due_day: -12
+          done_day: -12
+        - type: 'corrective'
+          text: 'Tool lanyards issued to the ceiling crew.'
+          text_ar: 'تسليم حبال تثبيت الأدوات لفريق السقف.'
+          owner: 'dom-meadowlark-ceilings'
+          due_day: -8
+          done_day: -9
+        - type: 'preventive'
+          text: 'Walkway closed while work is overhead, added to the permit checks.'
+          text_ar: 'إغلاق الممر أثناء العمل العلوي وإضافته لفحوص التصريح.'
+          owner: 'gc-ironbark'
+          due_day: -4
+          done_day: -5
+    - id: 'inc-003'
+      ref: 'INC-LH-0003'
+      class: 'first_aid'
+      potential_severity: 'minor'
+      title: 'Dust in the eye during chasing'
+      title_ar: 'غبار في العين أثناء فتح المجاري في الجدار'
+      day: -5
+      time: '09:40'
+      floor: 'L8'
+      zone: 'Apartments, west wing'
+      zone_ar: 'شقق الجناح الغربي'
+      company: 'mep-palmcool'
+      summary: 'Dust entered an eye while a wall was being chased. The eye was washed at the first aid point and work continued.'
+      summary_ar: 'دخل غبار في العين أثناء فتح مجرى في الجدار. غسلت العين في نقطة الإسعاف واستمر العمل.'
+      status: 'actions_open'
+      actions:
+        - type: 'immediate'
+          text: 'Eye washed at the first aid point.'
+          text_ar: 'غسل العين في نقطة الإسعاف.'
+          owner: 'mep-palmcool'
+          due_day: -5
+          done_day: -5
+        - type: 'corrective'
+          text: 'Sealed goggles for all chasing work.'
+          text_ar: 'نظارات محكمة لكل أعمال فتح الجدران.'
+          owner: 'mep-palmcool'
+          due_day: -1
+          done_day: null
+        - type: 'preventive'
+          text: 'Wall chaser with dust extraction to be hired.'
+          text_ar: 'استئجار أداة فتح جدران مزودة بشفط الغبار.'
+          owner: 'mep-palmcool'
+          due_day: 6
+          done_day: null

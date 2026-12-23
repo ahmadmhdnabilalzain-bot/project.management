@@ -57,7 +57,7 @@ describe('keyboard and focus', () => {
     await renderApp();
     await screen.findByRole('main');
     const order: string[] = [];
-    for (let i = 0; i < 7; i += 1) {
+    for (let i = 0; i < 8; i += 1) {
       await userEvent.tab();
       const element = document.activeElement;
       order.push(element?.getAttribute('aria-label') ?? element?.textContent.trim() ?? '');
@@ -68,6 +68,7 @@ describe('keyboard and focus', () => {
       'Menu',
       'MubinFlow - Projects',
       'Switch project',
+      'Switch language to العربية',
       'Updates',
       'Account menu for Dev User',
       'Collapsible navigation',
@@ -78,8 +79,9 @@ describe('keyboard and focus', () => {
 describe('language switch', () => {
   it('flips_to_arabic_rtl_updates_the_text_and_persists_the_choice', async () => {
     await renderApp();
-    await userEvent.click(await screen.findByRole('button', { name: /Account menu/ }));
-    await userEvent.click(screen.getByRole('button', { name: /Switch language to العربية/ }));
+    await userEvent.click(
+      await screen.findByRole('button', { name: /Switch language to العربية/ }),
+    );
 
     await waitFor(() => {
       expect(document.documentElement.dir).toBe('rtl');
@@ -118,14 +120,13 @@ describe('phone menu', () => {
 });
 
 describe('user menu', () => {
-  it('holds_the_theme_and_language_controls', async () => {
+  it('holds_the_theme_and_the_header_holds_the_language', async () => {
     await renderApp();
     await userEvent.click(await screen.findByRole('button', { name: /Account menu/ }));
 
     expect(screen.getByRole('group', { name: 'Colour theme' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Switch language to/ })).toBeInTheDocument();
     expect(screen.getByText('Theme')).toBeInTheDocument();
-    expect(screen.getByText('Language')).toBeInTheDocument();
   });
 
   it('opens_closes_with_escape_returning_focus_and_signs_out', async () => {

@@ -1,13 +1,19 @@
 @import 'tailwindcss';
-/* Self-hosted (OFL-licensed, bundled by Vite): no runtime font CDN (residency, CSP). Only the
- * Latin and Arabic subsets at the two weights the interface uses (400 and 500).
- * Their licence texts ship in public/licences (src/theme/font-licences.test.ts checks them). */
-@import '@fontsource/ibm-plex-sans/latin-400.css';
-@import '@fontsource/ibm-plex-sans/latin-500.css';
+/* Self-hosted (OFL-licensed, bundled by Vite): no runtime font CDN (residency, CSP). Inter is one
+ * variable file of the Latin subset with its optical-size axis; Alexandria the Arabic subset at 400
+ * and 500. Their licence texts ship in public/licences (src/theme/font-licences.test.ts). */
 @import '@fontsource/alexandria/arabic-400.css';
 @import '@fontsource/alexandria/arabic-500.css';
 /* The one place colours, radii, type and shadows are written. Reference: docs/design/brand-and-theme.md */
 @import './tokens.css';
+
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('@fontsource-variable/inter/files/inter-latin-opsz-normal.woff2') format('woff2');
+}
 
 /*
  * Theme: `<html data-theme="light|dark">` is set before the first paint by public/theme-boot.js and
@@ -81,6 +87,24 @@
     text-wrap: balance;
   }
 
+  h1 {
+    letter-spacing: -0.035em;
+  }
+
+  h2,
+  h3 {
+    letter-spacing: -0.015em;
+  }
+
+  /* Arabic letters join: they are never tracked tighter, and large words get more room. */
+  :lang(ar) :is(h1, h2, h3, h4, p, span, a, button, li, dt, dd) {
+    letter-spacing: 0;
+  }
+
+  :lang(ar) :is(h1, h2) {
+    line-height: 1.35;
+  }
+
   p {
     text-wrap: pretty;
   }
@@ -120,5 +144,83 @@
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
     }
+  }
+}
+
+/* The notice of a demo takes its own strip: the page below it still ends at the screen. */
+:root:has([data-demo-banner]) {
+  --banner-block: 2rem;
+}
+
+/* The daylight behind the top of a main page: one soft slanting shaft, never behind a table. */
+.daylight {
+  position: relative;
+  isolation: isolate;
+}
+
+.daylight::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    166deg,
+    transparent 12%,
+    var(--daylight) 30%,
+    var(--daylight) 46%,
+    transparent 56%,
+    var(--daylight) 68%,
+    transparent 86%
+  );
+  /* Gone before it reaches any side of its box: a shaft of light has no edge. */
+  mask: radial-gradient(closest-side, var(--color-ink) 30%, transparent);
+}
+
+/* A frame of metal: the edge of a glass pane and of a print. */
+.metal-edge {
+  position: relative;
+}
+
+.metal-edge::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  padding: 1.5px;
+  pointer-events: none;
+  background: var(--metal);
+  mask:
+    linear-gradient(var(--color-ink) 0 0) content-box,
+    linear-gradient(var(--color-ink) 0 0);
+  mask-composite: exclude;
+}
+
+.glass {
+  background: var(--glass);
+  backdrop-filter: blur(18px) saturate(1.2);
+  box-shadow:
+    0 2px 4px var(--lift),
+    0 16px 32px var(--lift),
+    0 40px 64px var(--lift);
+}
+
+/* Movement: the light that glides across the glass and the slab. Off with reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .glide::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(112deg, transparent 36%, var(--daylight) 50%, transparent 66%);
+    transform: translateX(-60%);
+    animation: glide 9s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes glide {
+  to {
+    transform: translateX(60%);
   }
 }

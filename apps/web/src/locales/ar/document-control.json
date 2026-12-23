@@ -213,6 +213,7 @@
       "discard": "حذف النص",
       "yours": "ما كتبتموه",
       "recorded": "سُجّل القرار: {{decision}}",
+      "chooseFirst": "اختاروا رمزًا من الأعلى أولًا.",
       "sendAgainBy": "تُعاد بحلول",
       "sendAgainTooSoon": "اختاروا تاريخًا بعد اليوم.",
       "sendAgainTooFar": "اختاروا تاريخًا خلال 180 يومًا.",

@@ -107,6 +107,7 @@ function DecisionPanel({
   const [sent, setSent] = useState<StepDecisionBody>();
   const [isAnswered, setAnswered] = useState(false);
   const name = useId();
+  const hintId = useId();
   const chosen = step.choices.find((choice) => choice.outcome === outcome);
   const isRequired = chosen?.commentRequired === true;
   const isDated = asksResubmissionDate(step.stepKey, chosen?.outcome);
@@ -174,7 +175,7 @@ function DecisionPanel({
   }
 
   return (
-    <Card className="border-t-4 border-t-accent">
+    <Card className="border-accent-line">
       {kept && (
         <p role="status" className="mb-3 text-sm font-medium">
           {t('submittals.sign.kept')}
@@ -259,12 +260,18 @@ function DecisionPanel({
         <Button
           className="mt-3 w-full"
           disabled={!chosen}
+          aria-describedby={chosen ? undefined : hintId}
           onClick={() => {
             if (isComplete()) setAsking(true);
           }}
         >
           {t(isSigned ? 'submittals.sign.review' : 'submittals.decision.record')}
         </Button>
+      )}
+      {!chosen && (
+        <p id={hintId} className="mt-2 text-sm text-text-muted">
+          {t('submittals.decision.chooseFirst')}
+        </p>
       )}
       <Dialog
         isOpen={isAsking}
