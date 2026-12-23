@@ -1,6 +1,7 @@
 /** Who is who on the project: each company's seats, each under the seat it reports to. */
 import { Skeleton } from '../../../components/ui/skeleton';
-import { sideOf } from '../viewer';
+import { sideOf } from '../party';
+import type { PartyType } from '@pm/contracts';
 import { ShowcaseHeader } from '../ui';
 import { Section } from './parts';
 import { usePeople } from './use-people';
@@ -46,7 +47,7 @@ export function OrganisationPage() {
     <div className="flex flex-col gap-6">
       <ShowcaseHeader title={t('organisation.title')} description={t('organisation.about')} />
       {SIDES.map((side) => {
-        const here = companies.filter((company) => sideOf(company.partyType as never) === side);
+        const here = companies.filter((company) => sideOf(company.partyType as PartyType) === side);
         if (here.length === 0) return null;
         return (
           <Section key={side} title={t(`side.${side}`)}>

@@ -36,7 +36,7 @@ export function TeamPage({ recordId }: PageProps) {
       <PersonDetail
         name={person.name}
         subtitle={person.title}
-        back={{ to: 'people/team', label: t('team.back') }}
+        list={{ to: 'people/team', label: t('team.title') }}
         nationality={person.nationality}
         documents={person.documents}
         attendance={person.attendance}

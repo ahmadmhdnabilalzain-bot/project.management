@@ -1,7 +1,7 @@
 /** One person the viewing company holds: facts, specimen card, documents and attendance. */
 import type { ReactNode } from 'react';
 import { DataTable } from '../../../components/ui/data-table';
-import { Facts, RecordLink, ShowcaseHeader, type Fact } from '../ui';
+import { Facts, ShowcaseHeader, type Fact } from '../ui';
 import { documentState } from './model';
 import { AttendanceStrip, Section, StatePill } from './parts';
 import { SpecimenCard } from './specimen-card';
@@ -17,7 +17,7 @@ export interface PersonDocumentRow {
 export function PersonDetail({
   name,
   subtitle,
-  back,
+  list,
   facts,
   nationality,
   documents,
@@ -26,7 +26,8 @@ export function PersonDetail({
 }: {
   readonly name: string;
   readonly subtitle: string;
-  readonly back: { readonly to: string; readonly label: string };
+  /** The register this person was opened from. */
+  readonly list: { readonly to: string; readonly label: string };
   readonly facts: readonly Fact[];
   readonly nationality: string;
   readonly documents: readonly PersonDocumentRow[];
@@ -38,10 +39,11 @@ export function PersonDetail({
   const card = documents.find((d) => d.type === 'P-EID') ?? documents[0];
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-sm">
-        <RecordLink to={back.to}>{back.label}</RecordLink>
-      </p>
-      <ShowcaseHeader title={name} subtitle={subtitle} />
+      <ShowcaseHeader
+        title={name}
+        subtitle={subtitle}
+        breadcrumbs={[{ label: list.label, to: list.to }, { label: name }]}
+      />
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]">
         <Facts
           facts={[...facts, { label: t('person.nationality'), value: country(nationality) }]}

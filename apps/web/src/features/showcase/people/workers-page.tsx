@@ -28,7 +28,7 @@ export function WorkersPage({ recordId }: PageProps) {
       <PersonDetail
         name={pick(worker.name, worker.nameAr)}
         subtitle={`${trade(facts, worker.trade)} · ${companyName(facts, worker.companyId)}`}
-        back={{ to: 'people/workers', label: t('workers.back') }}
+        list={{ to: 'people/workers', label: t('workers.title') }}
         nationality={worker.nationality}
         documents={documentsOf(facts, worker)}
         attendance={worker.attendance}

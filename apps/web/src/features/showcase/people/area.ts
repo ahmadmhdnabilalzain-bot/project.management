@@ -4,13 +4,13 @@
  * that holds them.
  */
 import { createElement } from 'react';
-import { PersonIcon } from '../../../components/ui/icons';
 import { withNamespace } from '../../../i18n/lazy-namespace';
 import { defineArea, type AreaPage, type PageProps } from '../define-area';
-import type { Viewer } from '../viewer';
+import type { Party } from '../party';
+import { PeopleIcon } from './people-icon';
 import type { ComponentType } from 'react';
 
-const holdsWorkers = (viewer: Viewer) => viewer.side === 'contractor';
+const holdsWorkers = (party: Party) => party.side === 'contractor';
 
 /** Each page brings the area's words with it, so they travel in the page's chunk. */
 function page(
@@ -35,7 +35,7 @@ export const area = defineArea({
   id: 'people',
   order: 20,
   moduleId: 'roster',
-  icon: PersonIcon,
+  icon: PeopleIcon,
   title: { en: 'People', ar: 'الأفراد' },
   pages: [
     page('workforce', { en: 'Workforce', ar: 'القوى العاملة' }, () =>

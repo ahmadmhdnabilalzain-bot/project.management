@@ -115,7 +115,6 @@
   "team": {
     "title": "Our staff",
     "about": "The people of your company on this project, with their papers.",
-    "back": "Back to our staff",
     "none": "Your company has no staff on this project",
     "nextExpiry": "Next expiry"
   },
@@ -147,7 +146,6 @@
   "workers": {
     "title": "Workers",
     "about": "Everyone your company holds on this project, with their papers and attendance.",
-    "back": "Back to the workers",
     "none": "Your company holds no workers on this project"
   },
   "expiry": {
