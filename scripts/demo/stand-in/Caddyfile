@@ -1,0 +1,19 @@
+{
+	admin off
+	auto_https off
+}
+(front) {
+	tls /tls/cert.pem /tls/key.pem
+}
+https://web.demo.test {
+	import front
+	reverse_proxy pm-demo-web:10000
+}
+https://auth.demo.test {
+	import front
+	reverse_proxy pm-demo-auth:10000
+}
+https://files.demo.test {
+	import front
+	reverse_proxy pm-demo-files:10000
+}
