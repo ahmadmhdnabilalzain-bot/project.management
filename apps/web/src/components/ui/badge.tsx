@@ -26,7 +26,7 @@ export function Badge({
     <span
       data-tone={tone}
       className={cx(
-        'inline-flex min-h-6 max-w-full items-center gap-2 text-sm font-medium whitespace-nowrap text-ink',
+        'inline-flex min-h-6 max-w-full items-center gap-2 text-sm font-medium text-ink md:whitespace-nowrap',
         className,
       )}
     >
