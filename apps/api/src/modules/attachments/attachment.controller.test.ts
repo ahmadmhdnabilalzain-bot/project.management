@@ -31,7 +31,11 @@ describe('AttachmentController idempotency', () => {
         return Promise.resolve({ replayed: false, response: { status: 201, headers: {} } });
       },
     } as unknown as IdempotencyService;
-    const controller = new AttachmentController({} as unknown as AttachmentService, idempotency);
+    const service = { prepareUpload: () => Promise.resolve(() => Promise.reject(new Error())) };
+    const controller = new AttachmentController(
+      service as unknown as AttachmentService,
+      idempotency,
+    );
     const principal = principalFor('site_engineer', {
       tenantId: TENANT,
       projectId: PROJECT,

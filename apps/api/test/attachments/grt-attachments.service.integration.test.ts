@@ -1,3 +1,4 @@
+import type { FastifyReply } from 'fastify';
 import { sql } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { storedKeyFor } from '../../src/modules/attachments/attachment.storage.js';
@@ -10,6 +11,9 @@ import { CanonicalCopyOnClean } from '../../src/modules/attachments/attachment.c
 import type { AttachmentCaller } from '../../src/modules/attachments/attachment.model.js';
 import { DrizzleAttachmentRepository } from '../../src/modules/attachments/attachment.repository.js';
 import { AttachmentService } from '../../src/modules/attachments/attachment.service.js';
+import { AttachmentController } from '../../src/modules/attachments/attachment.controller.js';
+import type { PrincipalRequest } from '../../src/platform/authz/request-principal.js';
+import { IdempotencyService } from '../../src/platform/idempotency/index.js';
 import { ParentRecordAccessPolicy } from '../../src/modules/attachments/parent-record-access.policy.js';
 import { Outbox } from '../../src/platform/events/outbox.js';
 import { InMemoryObjectStorage } from '../../src/platform/storage/index.js';
@@ -38,6 +42,8 @@ let service: AttachmentService;
 let storage: InMemoryObjectStorage;
 /** Whether the parent type asks for canonical copies; off unless a test turns it on. */
 let wantsCopy = false;
+/** Set to make the parent type serve its own files, as a drawing does. */
+let servesItsOwnFiles = false;
 const outbox = new Outbox();
 
 beforeAll(async () => {
@@ -55,6 +61,9 @@ beforeAll(async () => {
   registry.register({
     recordType: SAMPLE_RECORD_TYPE,
     recordClass: 'GRT',
+    get generalDownload() {
+      return servesItsOwnFiles ? ('refused' as const) : undefined;
+    },
     get canonicalCopy() {
       return wantsCopy;
     },
@@ -426,6 +435,66 @@ describe('the files of one record', () => {
     await expect(
       service.listForRecord(consultant(), recordOf(recordId), { limit: 50 }),
     ).rejects.toMatchObject(notFound);
+  });
+});
+
+describe('a record whose files are served by its own module', () => {
+  afterEach(() => {
+    servesItsOwnFiles = false;
+  });
+
+  it('shows a company that did not upload no file of it', async () => {
+    const recordId = await note();
+    const first = await upload(recordId);
+    const second = await upload(recordId);
+    await share(recordId);
+    servesItsOwnFiles = true;
+
+    const page = await service.listForRecord(consultant(), recordOf(recordId), { limit: 50 });
+
+    expect(page).toEqual({ items: [], next: null });
+    for (const file of [first, second]) {
+      await expect(service.getAttachment(consultant(), file.id)).rejects.toMatchObject(notFound);
+      await expect(service.requestDownload(consultant(), file.id)).rejects.toMatchObject(notFound);
+    }
+  });
+
+  it('still shows the uploading company its own files', async () => {
+    const recordId = await note();
+    const file = await upload(recordId);
+    servesItsOwnFiles = true;
+
+    const page = await service.listForRecord(contractor(), recordOf(recordId), { limit: 50 });
+
+    expect(page.items.map(({ id }) => id)).toEqual([file.id]);
+    await expect(service.getAttachment(contractor(), file.id)).resolves.toMatchObject({
+      id: file.id,
+    });
+    await expect(service.requestDownload(contractor(), file.id)).rejects.toMatchObject(forbidden);
+  });
+});
+
+describe('keyed upload requests', () => {
+  it('both succeed with no more connections than requests', async () => {
+    const recordId = await note();
+    const controller = new AttachmentController(
+      service,
+      new IdempotencyService(fixture.database, { info: vi.fn(), warn: vi.fn() }),
+    );
+    const request = { principal: contractor().principal } as unknown as PrincipalRequest;
+    const reply = { header: vi.fn() } as unknown as FastifyReply;
+    const create = () =>
+      controller.create(request, reply, IDS.projectA1, `"${newId()}"`, {
+        ...recordOf(recordId),
+        filename: 'plan.pdf',
+        contentType: 'application/pdf',
+        sizeBytes: SIZE,
+      });
+
+    // The pool of this fixture holds 2 connections.
+    const outcomes = await Promise.allSettled([create(), create()]);
+
+    expect(outcomes.map((outcome) => outcome.status)).toEqual(['fulfilled', 'fulfilled']);
   });
 });
 

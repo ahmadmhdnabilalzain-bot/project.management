@@ -1,5 +1,5 @@
 import type { SubmittalFile, SubmittalFileRole } from '@pm/contracts';
-import { and, eq, inArray, ne } from 'drizzle-orm';
+import { and, eq, inArray, ne, sql } from 'drizzle-orm';
 import { grtAttachments, submittalFiles } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { SUBMITTAL_REVISION_RECORD_TYPE } from './submittal.schema.js';
@@ -33,16 +33,30 @@ export class SubmittalFileRepository {
   }
 
   async removeFile(tx: TenantTransaction, revisionId: string, attachmentId: string) {
-    const removed = await tx
+    await tx
       .delete(submittalFiles)
       .where(
         and(
           eq(submittalFiles.submittalRevisionId, revisionId),
           eq(submittalFiles.attachmentId, attachmentId),
         ),
-      )
-      .returning({ id: submittalFiles.id });
-    return removed.length > 0;
+      );
+  }
+
+  /**
+   * Closes the upload from any state. The new row version makes a confirmation or a scan that is
+   * still running miss the row, so neither brings the file back.
+   */
+  async retireUpload(tx: TenantTransaction, attachmentId: string): Promise<void> {
+    await tx
+      .update(grtAttachments)
+      .set({
+        status: 'deleted',
+        completionLeaseUntil: null,
+        updatedAt: sql`now()`,
+        rowVersion: sql`${grtAttachments.rowVersion} + 1`,
+      })
+      .where(eq(grtAttachments.id, attachmentId));
   }
 
   /** True when this is an upload of the revision, by its own company, that was not deleted. */

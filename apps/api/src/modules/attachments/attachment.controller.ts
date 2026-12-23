@@ -133,8 +133,10 @@ export class AttachmentController {
     @Body(new ZodValidationPipe(createAttachmentRequestSchema)) body: CreateAttachmentRequest,
   ): Promise<UploadSlotResponse> {
     const caller = toCaller(request, projectId);
+    // Authorised here, before the idempotency transaction holds a connection.
+    const issue = await this.service.prepareUpload(caller, body);
     const toResponse = async (tx?: TenantTransaction): Promise<UploadSlotResponse> => {
-      const slot = await this.service.requestUpload(caller, body, tx);
+      const slot = await issue(tx);
       return {
         attachment: toAttachmentResponse(slot.attachment),
         upload: { ...slot.upload, expiresAt: slot.upload.expiresAt.toISOString() },

@@ -14,7 +14,7 @@ export interface FileTarget extends DraftTarget {
   readonly attachmentId: string;
 }
 
-/** What each uploaded file of a draft is. The upload itself is the attachment module's. */
+/** What each uploaded file of a draft is. Uploading is the attachment module's. */
 export class SubmittalFileService {
   constructor(
     private readonly drafts: Pick<SubmittalDraftService, 'changeDraft'>,
@@ -50,7 +50,11 @@ export class SubmittalFileService {
     });
   }
 
-  /** Takes the role off a file of the draft. The upload itself stays. */
+  /**
+   * Takes a file off the draft for good, whether or not it has a role: the role goes and the
+   * upload is retired. An upload kept without a role would hold up the submit, and one kept at all
+   * could be read by the reviewer through the attachment routes.
+   */
   async removeFile(
     caller: SubmittalCaller,
     projectId: string,
@@ -58,9 +62,12 @@ export class SubmittalFileService {
     target: FileTarget,
   ): Promise<Submittal> {
     return this.drafts.changeDraft(caller, projectId, access, target, async (tx, draft) => {
-      if (!(await this.files.removeFile(tx, draft.revisionId, target.attachmentId))) {
+      const revision = { id: draft.revisionId, ownerOrgId: draft.ownerOrgId };
+      if (!(await this.files.isFileOf(tx, revision, target.attachmentId))) {
         throw notFound();
       }
+      await this.files.removeFile(tx, draft.revisionId, target.attachmentId);
+      await this.files.retireUpload(tx, target.attachmentId);
     });
   }
 }

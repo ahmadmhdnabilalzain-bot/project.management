@@ -28,6 +28,8 @@ export interface RecordPage {
   readonly limit: number;
   /** The last row of the page before. */
   readonly after?: InstantPosition | undefined;
+  /** Only the files this company uploaded. Grant-protected rows alone record a company. */
+  readonly uploadedOrgId?: string | undefined;
 }
 
 /** What a later statement about this row has to carry. */
@@ -171,7 +173,7 @@ export class DrizzleAttachmentRepository extends AttachmentRepository {
   async listByRecord(
     address: RowAddress,
     { recordType, recordId }: { readonly recordType: string; readonly recordId: string },
-    { limit, after }: RecordPage,
+    { limit, after, uploadedOrgId }: RecordPage,
   ): Promise<AttachmentRecord[]> {
     const files = tableOf(address);
     const rows = await this.database.withScope(scopeOfRow(address), (tx) =>
@@ -185,6 +187,9 @@ export class DrizzleAttachmentRepository extends AttachmentRepository {
             notInArray(files.status, ['rejected', 'deleted']),
             // Only this table holds what the platform makes of a file.
             address.protectedFor === undefined ? undefined : addedByPeople,
+            uploadedOrgId === undefined
+              ? undefined
+              : eq(grtAttachments.uploadedOrgId, uploadedOrgId),
             after === undefined
               ? undefined
               : or(
