@@ -162,13 +162,31 @@ export const Stamp = (props: SectionProps): ReactElement => {
             <bdi>{code.label}</bdi>
           </h3>
           <Condition {...props} />
+          {review.resubmitBy !== undefined &&
+          (review.outcome === 'revise_and_resubmit' || review.outcome === 'rejected') ? (
+            <p className="again">
+              {t.sendAgainBy} <strong>{format.longDate(review.resubmitBy)}</strong>
+            </p>
+          ) : null}
           {review.resubmitForRecord ? <p className="condition">{t.resubmitForRecord}</p> : null}
           <dl>
             <dt>{t.reviewedBy}</dt>
             <dd>
               <bdi>{review.reviewerName}</bdi> · <bdi>{review.reviewerPosition}</bdi>
             </dd>
-            <dt>{t.reviewedOn}</dt>
+            {review.receivedOn === undefined ? null : (
+              <>
+                <dt>{t.receivedOn}</dt>
+                <dd>{format.date(review.receivedOn)}</dd>
+              </>
+            )}
+            {review.dueOn === undefined ? null : (
+              <>
+                <dt>{t.dueOn}</dt>
+                <dd>{format.date(review.dueOn)}</dd>
+              </>
+            )}
+            <dt>{review.receivedOn === undefined ? t.reviewedOn : t.answeredOn}</dt>
             <dd>{format.date(review.reviewedOn)}</dd>
           </dl>
         </div>
@@ -276,13 +294,22 @@ export const Comments = ({
  * nothing. The second half is the key to the codes, so that a reader never has to know them.
  */
 export const Closing = (props: SectionProps): ReactElement => {
-  const { submittal, review } = props.context.data;
+  const { submittal, review, signature } = props.context.data;
   const signed = codeOf(props, review.outcome);
   return (
     <div className="closing">
       {/* Restated here: this block can fall alone on the last page. */}
       <div className="signature-slot" data-slot="electronic-signature">
-        <p>{props.t.signatureSlot}</p>
+        {signature === undefined ? (
+          <p>{props.t.signatureSlot}</p>
+        ) : (
+          <p>
+            {props.t.signed.by} <bdi>{signature.signerName}</bdi>,{' '}
+            <bdi>{signature.signerPosition}</bdi>, {props.context.format.date(signature.signedOn)}{' '}
+            <bdi dir="ltr">{signature.signedAt}</bdi> {props.t.timeZone}. {props.t.signed.kept}{' '}
+            {props.t.signed.code} <bdi dir="ltr">{signature.reference}</bdi>
+          </p>
+        )}
         <p>
           <Token>{`${submittal.number} · ${submittal.revision} · ${signed.letter}`}</Token>{' '}
           <bdi>{signed.label}</bdi>

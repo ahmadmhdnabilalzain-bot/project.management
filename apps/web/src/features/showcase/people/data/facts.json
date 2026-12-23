@@ -1,0 +1,340 @@
+{
+  "mainContractorId": "gc-ironbark",
+  "companies": [
+    {
+      "id": "dev-cedar-plateau",
+      "name": "Cedar Plateau Developments LLC",
+      "partyType": "developer",
+      "hasLogin": true,
+      "isMainContractor": false
+    },
+    {
+      "id": "pmc-northgate",
+      "name": "Northgate Project Controls LLC",
+      "partyType": "pmc",
+      "hasLogin": true,
+      "isMainContractor": false
+    },
+    {
+      "id": "qs-brasswell",
+      "name": "Brasswell Cost Consultants",
+      "partyType": "cost_consultant",
+      "hasLogin": true,
+      "isMainContractor": false
+    },
+    {
+      "id": "lead-alder-finch",
+      "name": "Alder and Finch Architects",
+      "partyType": "lead_consultant",
+      "hasLogin": true,
+      "isMainContractor": false
+    },
+    {
+      "id": "struct-ridgeline",
+      "name": "Ridgeline Structural Engineers",
+      "partyType": "design_subconsultant",
+      "hasLogin": true,
+      "isMainContractor": false
+    },
+    {
+      "id": "sup-keystone",
+      "name": "Keystone Site Supervision",
+      "partyType": "supervision_consultant",
+      "hasLogin": true,
+      "isMainContractor": false
+    },
+    {
+      "id": "gc-ironbark",
+      "name": "Ironbark Contracting LLC",
+      "partyType": "main_contractor",
+      "hasLogin": true,
+      "isMainContractor": true
+    },
+    {
+      "id": "nsc-sentinel-vision",
+      "name": "Sentinel Vision Security Systems LLC",
+      "partyType": "nominated_subcontractor",
+      "hasLogin": false,
+      "isMainContractor": false
+    },
+    {
+      "id": "dom-meadowlark-ceilings",
+      "name": "Meadowlark Ceilings and Partitions LLC",
+      "partyType": "domestic_subcontractor",
+      "hasLogin": false,
+      "isMainContractor": false
+    },
+    {
+      "id": "mep-palmcool",
+      "name": "Palmcool Building Services LLC",
+      "partyType": "main_contractor",
+      "hasLogin": true,
+      "isMainContractor": true
+    },
+    {
+      "id": "mepc-cobalt-grove",
+      "name": "Cobalt Grove Engineering Consultants",
+      "partyType": "mep_consultant",
+      "hasLogin": true,
+      "isMainContractor": false
+    },
+    {
+      "id": "dom-emberline-fire",
+      "name": "Emberline Fire Protection LLC",
+      "partyType": "domestic_subcontractor",
+      "hasLogin": false,
+      "isMainContractor": false
+    },
+    {
+      "id": "dom-quillon-hvac",
+      "name": "Quillon Climate Systems LLC",
+      "partyType": "domestic_subcontractor",
+      "hasLogin": false,
+      "isMainContractor": false
+    },
+    {
+      "id": "dom-bluewren-plumbing",
+      "name": "Bluewren Plumbing and Drainage LLC",
+      "partyType": "domestic_subcontractor",
+      "hasLogin": false,
+      "isMainContractor": false
+    },
+    {
+      "id": "dom-amberfield-boards",
+      "name": "Amberfield Switchgear and Panels LLC",
+      "partyType": "domestic_subcontractor",
+      "hasLogin": false,
+      "isMainContractor": false
+    },
+    {
+      "id": "nsc-skyhollow-lifts",
+      "name": "Skyhollow Vertical Transport LLC",
+      "partyType": "nominated_subcontractor",
+      "hasLogin": false,
+      "isMainContractor": false
+    },
+    {
+      "id": "dom-glasswing-facade",
+      "name": "Glasswing Facade Systems LLC",
+      "partyType": "domestic_subcontractor",
+      "hasLogin": false,
+      "isMainContractor": false
+    },
+    {
+      "id": "dom-tidemark-wp",
+      "name": "Tidemark Waterproofing LLC",
+      "partyType": "domestic_subcontractor",
+      "hasLogin": false,
+      "isMainContractor": false
+    },
+    {
+      "id": "sup-tidewater-electrical",
+      "name": "Tidewater Electrical Supplies",
+      "partyType": "supplier",
+      "hasLogin": false,
+      "isMainContractor": false
+    },
+    {
+      "id": "sup-sandridge-steel",
+      "name": "Sandridge Steel Trading",
+      "partyType": "supplier",
+      "hasLogin": false,
+      "isMainContractor": false
+    },
+    {
+      "id": "sup-coral-boards",
+      "name": "Coral Boards and Tiles Trading",
+      "partyType": "supplier",
+      "hasLogin": false,
+      "isMainContractor": false
+    },
+    {
+      "id": "sup-copperleaf-pipes",
+      "name": "Copperleaf Pipe and Valve Trading",
+      "partyType": "supplier",
+      "hasLogin": false,
+      "isMainContractor": false
+    },
+    {
+      "id": "sup-oakhurst-doors",
+      "name": "Oakhurst Doors and Frames Trading",
+      "partyType": "supplier",
+      "hasLogin": false,
+      "isMainContractor": false
+    },
+    {
+      "id": "lab-terra-check",
+      "name": "Terra Check Materials Testing",
+      "partyType": "testing_lab",
+      "hasLogin": false,
+      "isMainContractor": false
+    },
+    {
+      "id": "auth-building-control",
+      "name": "Emirate Building Control Authority",
+      "partyType": "authority",
+      "hasLogin": false,
+      "isMainContractor": false
+    },
+    {
+      "id": "auth-civil-defence",
+      "name": "Emirate Civil Defence Directorate",
+      "partyType": "authority",
+      "hasLogin": false,
+      "isMainContractor": false
+    },
+    {
+      "id": "auth-power-water",
+      "name": "Emirate Power and Water Utility",
+      "partyType": "authority",
+      "hasLogin": false,
+      "isMainContractor": false
+    }
+  ],
+  "camps": [
+    {
+      "id": "camp-a",
+      "name": "Camp A, north blocks",
+      "name_ar": "السكن العمالي أ، المباني الشمالية"
+    },
+    {
+      "id": "camp-b",
+      "name": "Camp B, central blocks",
+      "name_ar": "السكن العمالي ب، المباني الوسطى"
+    },
+    {
+      "id": "camp-c",
+      "name": "Camp C, south blocks",
+      "name_ar": "السكن العمالي ج، المباني الجنوبية"
+    }
+  ],
+  "trades": [
+    {
+      "name": "General labourer",
+      "name_ar": "عامل عام",
+      "certificate": "none",
+      "height": "no"
+    },
+    {
+      "name": "Mason",
+      "name_ar": "بنّاء",
+      "certificate": "none",
+      "height": "yes"
+    },
+    {
+      "name": "Carpenter",
+      "name_ar": "نجار",
+      "certificate": "none",
+      "height": "yes"
+    },
+    {
+      "name": "Steel fixer",
+      "name_ar": "حدّاد تسليح",
+      "certificate": "none",
+      "height": "yes"
+    },
+    {
+      "name": "Scaffolder",
+      "name_ar": "عامل سقالات",
+      "certificate": "C-SCAFFOLD",
+      "height": "yes"
+    },
+    {
+      "name": "Tower crane operator",
+      "name_ar": "مشغّل رافعة برجية",
+      "certificate": "C-CRANE",
+      "height": "yes"
+    },
+    {
+      "name": "Rigger",
+      "name_ar": "عامل ربط الأحمال",
+      "certificate": "C-RIGGER",
+      "height": "yes"
+    },
+    {
+      "name": "Welder",
+      "name_ar": "لحّام",
+      "certificate": "C-WELDER",
+      "height": "no"
+    },
+    {
+      "name": "Electrician",
+      "name_ar": "كهربائي",
+      "certificate": "C-ELEC",
+      "height": "no"
+    },
+    {
+      "name": "Plumber",
+      "name_ar": "سبّاك",
+      "certificate": "none",
+      "height": "no"
+    },
+    {
+      "name": "Pipefitter",
+      "name_ar": "فني تركيب أنابيب",
+      "certificate": "none",
+      "height": "no"
+    },
+    {
+      "name": "HVAC technician",
+      "name_ar": "فني تكييف",
+      "certificate": "none",
+      "height": "no"
+    },
+    {
+      "name": "Duct fabricator",
+      "name_ar": "فني مجاري هواء",
+      "certificate": "none",
+      "height": "no"
+    },
+    {
+      "name": "Fire systems technician",
+      "name_ar": "فني أنظمة حريق",
+      "certificate": "C-FIRE",
+      "height": "no"
+    },
+    {
+      "name": "Lift installer",
+      "name_ar": "فني مصاعد",
+      "certificate": "none",
+      "height": "yes"
+    },
+    {
+      "name": "Glazing installer",
+      "name_ar": "فني زجاج وواجهات",
+      "certificate": "none",
+      "height": "yes"
+    },
+    {
+      "name": "MEWP operator",
+      "name_ar": "مشغّل منصة رفع",
+      "certificate": "C-MEWP",
+      "height": "yes"
+    },
+    {
+      "name": "Waterproofing applicator",
+      "name_ar": "فني عزل مائي",
+      "certificate": "none",
+      "height": "yes"
+    },
+    {
+      "name": "Electrical foreman",
+      "name_ar": "مراقب أعمال الكهرباء",
+      "certificate": "C-ELEC",
+      "height": "no"
+    },
+    {
+      "name": "Electrician's helper",
+      "name_ar": "مساعد كهربائي",
+      "certificate": "none",
+      "height": "no"
+    },
+    {
+      "name": "Ceiling fixer",
+      "name_ar": "فني أسقف معلّقة",
+      "certificate": "none",
+      "height": "yes"
+    }
+  ],
+  "plannedByWeek": [168, 176, 184, 190, 196]
+}

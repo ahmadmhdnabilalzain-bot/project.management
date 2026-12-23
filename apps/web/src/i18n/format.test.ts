@@ -36,3 +36,19 @@ describe('createFormatters', () => {
     expect(createFormatters({ language: 'en' }).locale).toBe('en-AE-u-nu-latn');
   });
 });
+
+describe('a date with its time', () => {
+  it('spells_the_month_out_in_arabic_as_a_date_alone_does', () => {
+    const shown = createFormatters({ language: 'ar' }).dateTime(
+      new Date('2026-12-23T06:01:00.000Z'),
+    );
+    expect(shown).toContain('ديسمبر');
+    expect(shown).toContain('10:01');
+  });
+});
+
+describe('a date stays on one line', () => {
+  it.each(['en', 'ar'] as const)('holds its parts together in %s', (language) => {
+    expect(createFormatters({ language }).date(Date.UTC(2026, 11, 29))).not.toMatch(/ /);
+  });
+});

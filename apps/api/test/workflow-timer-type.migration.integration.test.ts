@@ -54,6 +54,9 @@ async function copyToTenantB(table: string, ids: Record<string, string>): Promis
                    || jsonb_build_object('id', md5(source.id::text)::uuid)
                    || case when to_jsonb(source) ? 'instance_id'
                         then jsonb_build_object('instance_id', md5(to_jsonb(source) ->> 'instance_id')::uuid)
+                        else '{}'::jsonb end
+                   || case when to_jsonb(source) ? 'step_id'
+                        then jsonb_build_object('step_id', md5(to_jsonb(source) ->> 'step_id')::uuid)
                         else '{}'::jsonb end)).*
          from ${table} source`,
       [JSON.stringify(ids)],
@@ -101,6 +104,8 @@ beforeAll(async () => {
   for (const table of [
     'workflow_instance',
     'con_workflow_instance',
+    'workflow_step',
+    'con_workflow_step',
     'workflow_timer',
     'con_workflow_timer',
   ]) {

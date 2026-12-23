@@ -249,7 +249,7 @@ These were sent in worker messages before the L-056 handover. They are recorded 
 - **Subcontractors are record-only.** The classes `subcontractor` and `supplier` have no users. Every flow that began with a subcontractor starts with the main contractor, which names the subcontractor on the record. The subcontractor's stamp is part of the uploaded file. `docs/product/PARTIES.md`, the review chain, the blocker flow, U-40 and the demo personas change to match. Roles of these classes are removed from the catalogue in their own slice. Nominated subcontractors follow the same rule. For every record-only employer the main contractor acts as the owner: it enters, holds and sees the workers' documents, and it manages the devices. The record-only slice moves these rights in the same PR that removes the logins, so no record is left without a manager. L-061 names only subcontractors and labourers. Keeping suppliers without a login is the leader's decision, because they had none in R1 anyway.
 - **Bidders** are possible main contractors, so the limited tender login (L-049) stays.
 - **Payment status in R1.** A light tracker joins R1: for each payment claim that a contractor raises to the client under its own contract (never a subcontract claim, L-039), its stage, the due date, the days late and who holds it. The amount, and any attached document that shows it, is readable only by the contractor that raised it (L-062). It sits in a separate row that only the contractor can read, so the database enforces the rule. No value derived from the claim amount appears in any total, percentage, export, search result, notification or assistant answer that another party can read. It notifies the client, the consultant and the contractor 7 days before the due date and on the first day late. The 7 days is a project setting. A tax invoice for a claim shows its amount, so it follows the same rule: `taxinvoice` is limited to the own organisation, and the client's finance staff enter a received invoice in their own books. The R2 certificate workflow in spec 05 is redesigned to match: the consultant and the client confirm steps and dates in the product, never amounts.
-- **Payment claims, details.** The contractor records that a claim was paid. No event carries a claim amount: a consumer reads the private row under its own access. Consultant roles see bill of quantities items and quantities without rates, until the owner decides otherwise when R2 is planned. Variations carry no money in R1.
+- **Payment claims, details.** The contractor records that a claim was paid. No event carries a claim amount: a consumer reads the private row under its own access. Consultant roles see bill of quantities items and quantities without rates, until the owner decides otherwise when R2 is planned. The client sees the price of a variation on its own contract (L-086, 23 December, which replaces "variations carry no money in R1"). The price lives in a CON row. Consultants learn that a price exists, never the amount, and a subcontract variation stays private to its two parties. Whether a project manager or cost consultant who acts for the client sees it, is asked when M13 is built: until then they do not.
 - **Table classes.** `payment_claim` is GRT: the client side, the consultant and the raising contractor read it, no other contractor does. Its amount, its lines and every ledger derived from it (advance, retention, materials on site) are private to the contractor. Approval routing for the client and the consultant never depends on the value. A fine's amount is a GRT row for the client side and the main contractor. This supersedes §2 R7 in two cases. The claim amount, its lines and its ledgers are PRV, owned by the raising contractor, and never CON, because CON would let the client read them. A fine is not contract money, so its amount may sit in a `grt_` sibling row of its own.
 - **Same sender and recipient.** When the main contractor submits for a record-only subcontractor, no transmittal to itself is created.
 - **Authority visit window.** `authority_inspections` gains a window with a start and an end date beside the exact time. A booking needs one of the two. All three parties are notified at the booking, when the window opens and 3 days before it ends. The 3 days is a project setting. A held visit stays open as an overdue item until its report is attached.
@@ -823,6 +823,15 @@ These were sent in worker messages before the L-056 handover. They are recorded 
 - The host's administrator seats the host's own people and the administrators of the other companies. Every other person is seated by the administrator of their own company, within the roles its class may hold, so that the client cannot place someone in the contractor's money roles (L-062). The host may always take a seat away; that company's administrators are told.
 - Nobody gives or takes their own role. One exception: the host's administrator may seat themselves while they are its only active administrator, and the audit entry says so.
 - The rule "give only what you hold" does not bind these two administrators within the limits above.
+- Once a guest company has an administrator who has signed in, only administrators of that company invite or name further ones. The host does so only while there is none, or through the command that replaces a lost administrator, which tells the others.
+- An invitation is renewed or sent to a new address by the company it belongs to. That company is told of every renewal.
+- A money role is given by another administrator of the person's own company, never by the host for a guest company and never to oneself.
+- Taking a single role away runs the same check of open steps as ending a seat.
+
+### Who reads the records of a project
+
+- Every record that one company sends to another on a project (submittals, requests for information, and what follows) is read by the client side and the main consultants through `copy` grants (L-083). They read no draft, no private note and no amount that L-062, L-086 or L-090 hides, and they never write.
+- The dates of a contract in the example data are fixed. What stands around "today" moves with the day the demo is opened.
 
 ### Removal of a company from a project
 
@@ -842,3 +851,36 @@ These were sent in worker messages before the L-056 handover. They are recorded 
 
 - When our facts are coarser than a rule, the answer is a question to the host, never "not needed". An entry that has a question is not settled before it is answered.
 - A period whose source says only "days" is recorded as such and counted in calendar days.
+
+## 33. Rulings from the nineteenth review round
+
+### Marks and notes of a review (#406)
+
+- Sealed marks and comments are read by the rule that governs the outcome and the comment of a step (§26). They are read by the company of the step, by a later reviewer of the same round once its own step is open or done, and by everybody else when the round has ended. A withdrawn round counts as ended only when a step had sent it back. The contractor's internal check never leaves the contractor. Review sheets, stamped files and signatures follow the same rule.
+- A decision seals every draft of its company on the step, and never unseen. The request carries the number of marks, the number of comments and a digest of the drafts. When one is missing or different the answer is 409 and nothing is sealed. A signed decision is checked before the signature is made.
+- Any current writer of the same step and company may delete a colleague's draft, with an audit entry.
+- The marked copy is one per round, made when the round has ended, from released layers only and without the contractor's internal check.
+- A page beyond the last one is refused when the marks are saved.
+
+### Notes on a drawing outside a review (L-077)
+
+- A note is not an official act. It has a permission of its own, `drawing_note:create`, for every role that works with drawings, on all sides, and not for a role that only reads.
+- A note is private to its author's company. Sharing makes a copy that nobody can change, for everybody who holds the drawing. A note stays on its revision.
+
+### Dates of a submittal (L-083)
+
+- The days of the consultant begin when the submittal reaches it, not when it is sent. The contractor's own check does not use them up.
+- A due date on a day off moves to the next working day of the project's calendar. The date for a resubmission lies within 180 days, is signed with the decision and does not change afterwards.
+- A submittal never gets an answer because time has passed. A date reminds and escalates, nothing else.
+
+### Documents and email (L-083)
+
+- A document leaves by email only when a person sends it to the recorded contact of a subcontractor, and never with a priced file. The sending is logged.
+
+### Containers
+
+- The renderer runs as uid and gid 1001 by number, a second exception beside the virus scanner, because its image names its user. An installation on OpenShift sets both `podSecurityContext` values to `null`: an empty map does not work, because Helm merges maps.
+
+### The demo
+
+- What a party must not see is not in a file that its pages load, not only absent from the screen.

@@ -30,7 +30,10 @@ export interface ApiClientOptions {
    * Told when an action needs a fresh sign-in. The session is not lost, so it is not told as one.
    * The call fails only once the returned promise settles.
    */
-  readonly onStepUpRequired?: (error: ApiError) => void | Promise<void>;
+  readonly onStepUpRequired?: (
+    error: ApiError,
+    call: Pick<CallOptions, 'keepsInput'>,
+  ) => void | Promise<void>;
   readonly fetchFn?: typeof fetch;
   readonly timeoutMs?: number;
   /** Creates the per-call timeout signal. Injected so tests control time. */
@@ -49,6 +52,8 @@ export interface CallOptions {
   readonly query?: Readonly<Record<string, string | undefined>>;
   /** Sent as JSON. */
   readonly body?: unknown;
+  /** The screen keeps what was typed across a sign-in, so the prompt need not warn of losing it. */
+  readonly keepsInput?: boolean;
   /** The row version that was read, sent as `If-Match` (conventions section 5). */
   readonly ifMatch?: number;
   /** One per operation the person asks for, and the same one on its retries (section 4). */
@@ -119,7 +124,10 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
           durationMs: Math.round(performance.now() - startedAt),
           ...(apiError ? { code: apiError.code, status: apiError.status } : describeError(error)),
         });
-        if (apiError && needsStepUp) await options.onStepUpRequired?.(apiError);
+        if (apiError && needsStepUp)
+          await options.onStepUpRequired?.(apiError, {
+            keepsInput: callOptions.keepsInput === true,
+          });
         throw error;
       }
     },
@@ -200,6 +208,10 @@ function readResponse<T extends RouteContract>(
 ): RouteResult<T> {
   const requestId = response.headers.get('x-request-id') ?? clientRequestId;
   const declared = route.responses[response.status];
+  // `204 No Content` has no body by definition, so there is nothing for a schema to read.
+  if (declared && response.status === 204) {
+    return { status: response.status, data: undefined } as RouteResult<T>;
+  }
   // A declared status must carry valid JSON. An undeclared one (a gateway's HTML 502,
   // say) is leniently read so it can still be reported as a status problem.
   const isRequired = declared !== undefined;

@@ -10,12 +10,21 @@ import { defineRoute } from '../route-contract.js';
 export const DEFAULT_WORK_PACKAGE_LIST_LIMIT = 50;
 export const MAX_WORK_PACKAGE_LIST_LIMIT = 200;
 
-export const submittalWorkPackageSchema = z.strictObject({
-  id: z.uuid(),
+export const workPackageNameSchema = z.strictObject({
   code: z.string(),
   nameEn: z.string(),
   nameAr: z.string().nullable(),
 });
+export type WorkPackageName = z.infer<typeof workPackageNameSchema>;
+
+/** A package by name, with what it is part of: codes are unique only by path. */
+export const namedWorkPackageSchema = workPackageNameSchema.extend({
+  /** Outermost first, without the project itself. */
+  parents: z.array(workPackageNameSchema),
+});
+export type NamedWorkPackage = z.infer<typeof namedWorkPackageSchema>;
+
+export const submittalWorkPackageSchema = namedWorkPackageSchema.extend({ id: z.uuid() });
 export type SubmittalWorkPackage = z.infer<typeof submittalWorkPackageSchema>;
 
 export const listSubmittalWorkPackagesQuerySchema = z.strictObject({
@@ -26,7 +35,7 @@ export const listSubmittalWorkPackagesQuerySchema = z.strictObject({
     .max(MAX_WORK_PACKAGE_LIST_LIMIT)
     .default(DEFAULT_WORK_PACKAGE_LIST_LIMIT),
   cursor: z.string().min(1).max(2048).optional(),
-  /** Part of the code or of either name. */
+  /** Part of the code, of either name, or of the codes down to the package (`ST/L1`). */
   q: z.string().trim().min(2).max(100).optional(),
 });
 export type ListSubmittalWorkPackagesQuery = z.infer<typeof listSubmittalWorkPackagesQuerySchema>;

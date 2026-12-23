@@ -12,6 +12,7 @@ import { StaleVersionError } from '../../../platform/concurrency/index.js';
 import type { Database } from '../../../platform/database/database.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { RequestValidationError } from '../../../platform/errors/request-validation.error.js';
+import { dubaiDateOf } from '../../../platform/calendar/civil-date.js';
 import type { Clock } from '../../../platform/events/clock.js';
 import type { RecordGrantService } from '../../../platform/grants/record-grant.service.js';
 import type { WorkflowEngineService } from '../../platform/workflow/index.js';
@@ -125,6 +126,21 @@ export class SubmittalDraftService {
     );
   }
 
+  /** One revision this company was given, with its files, decisions and comments. */
+  async getRevision(
+    caller: SubmittalCaller,
+    projectId: string,
+    access: SubmittalAccess,
+    target: { readonly id: string; readonly revisionId: string },
+  ): Promise<Submittal> {
+    return this.inScope(caller, projectId, async (tx) => {
+      const { id, revisionId } = target;
+      const found = await this.repository.findRevision(tx, projectId, id, revisionId);
+      if (found === null || !access.mayView(found)) throw notFound();
+      return withDecisionComments(tx, this.decisions, found);
+    });
+  }
+
   /**
    * One page of the register. Rows the policy hides (another discipline or zone) are skipped, so
    * a page is short only when the register ends, and nothing in the answer comes from a hidden row.
@@ -143,6 +159,7 @@ export class SubmittalDraftService {
       disciplineCodes: query['filter[disciplineCode]'],
       search: query.q,
       waitingOn: query['filter[waitingOn]'] === 'me' ? caller.orgId : undefined,
+      reviewLateOn: query['filter[review]'] === 'late' ? dubaiDateOf(this.clock.now()) : undefined,
     };
     let after = from;
     return this.inScope(caller, projectId, async (tx) => {

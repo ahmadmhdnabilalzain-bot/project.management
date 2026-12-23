@@ -1,20 +1,31 @@
 import {
+  askForSubmittalDocumentsAgainRoute,
   completeAttachmentRoute,
+  createSignatureChallengeRoute,
   createAttachmentRoute,
   createSubmittalRoute,
   decideWorkflowStepRoute,
   downloadAttachmentRoute,
   getSubmittalRoute,
   listAttachmentsRoute,
-  listProgressNodesRoute,
+  listMarkupLayersRoute,
+  listReviewCommentsRoute,
+  listSubmittalSignaturesRoute,
   listSubmittalsRoute,
+  listSubmittalWorkPackagesRoute,
   removeSubmittalFileRoute,
   setSubmittalFileRoute,
   submitSubmittalRoute,
   updateSubmittalRoute,
   type AttachmentResponse,
   type RouteContract,
+  type ReviewCommentsResponse,
+  type SignatureChallengeResponse,
+  type SubmittalSignature,
   type SubmittalDetail,
+  type SubmittalWorkPackage,
+  type MarkupAnnotation,
+  type MarkupLayer,
 } from '@pm/contracts';
 import { vi } from 'vitest';
 import type { ApiClient, CallOptions } from '../api/client';
@@ -28,7 +39,7 @@ type DetailStep = SubmittalDetail['reviewSteps'][number];
 export function reviewStep(changes: Partial<DetailStep> = {}): DetailStep {
   return {
     stepId: id('0e001'),
-    stepKey: 'consultant',
+    stepKey: 'consultantReview',
     stageIndex: 1,
     status: 'open',
     organisationId: id('0000b'),
@@ -40,6 +51,7 @@ export function reviewStep(changes: Partial<DetailStep> = {}): DetailStep {
     dueAt: '2026-12-30T06:00:00.000Z',
     decidedAt: null,
     rowVersion: 3,
+    signatureRequired: false,
     choices: [],
     ...changes,
   };
@@ -63,17 +75,23 @@ export function submittal(changes: Partial<SubmittalDetail> = {}): SubmittalDeta
     drawingRef: null,
     disciplineCode: 'AR',
     wbsNodeId: null,
+    workPackage: null,
     locationNodeId: null,
     subcontractorOrganisationId: null,
     ownerOrganisationId: id('0000a'),
     ownerOrganisationName: 'Gulf Build',
     handlerUserId: null,
+    reviewDueOn: null,
+    resubmissionDueOn: null,
+    proposedResubmissionOn: null,
     reviewSteps: [reviewStep()],
     actions: [],
     rowVersion: 4,
     createdAt: '2026-12-10T06:00:00.000Z',
     updatedAt: '2026-12-12T06:00:00.000Z',
     files: [],
+    reviewSheets: [],
+    stampedFiles: [],
     revisions: [
       {
         id: id('0f101'),
@@ -82,6 +100,8 @@ export function submittal(changes: Partial<SubmittalDetail> = {}): SubmittalDeta
         outcome: null,
         outcomeCode: null,
         submittedAt: '2026-12-12T06:00:00.000Z',
+        reviewDueOn: null,
+        resubmissionDueOn: null,
       },
     ],
     ...changes,
@@ -98,13 +118,73 @@ export function attachment(changes: Partial<AttachmentResponse> = {}): Attachmen
     contentType: 'application/pdf',
     sizeBytes: 1200,
     status: 'clean',
+    refusalReason: null,
     createdAt: '2026-12-11T06:00:00.000Z',
     ...changes,
   };
 }
 
+/** What the server answers to a request to sign; every word differs from what a screen holds. */
+export function challenge(
+  changes: Partial<SignatureChallengeResponse> = {},
+): SignatureChallengeResponse {
+  return {
+    challengeId: id('0c001'),
+    ref: 'MT-MAS-AR-014',
+    revisionNo: 1,
+    title: { en: 'Porcelain floor tile', ar: null },
+    subjectSha256: 'a'.repeat(64),
+    intent: {
+      code: 'approve_record',
+      version: 1,
+      textEn: 'I approve this record on behalf of my organisation.',
+      textAr: 'أوافق على هذا السجل نيابةً عن جهتي.',
+    },
+    outcome: 'approved',
+    comment: null,
+    resubmissionDueOn: null,
+    files: [
+      {
+        documentVersionId: id('0a001'),
+        role: 'datasheet',
+        sha256: 'b'.repeat(64),
+        fileName: 'tile-data-sheet.pdf',
+      },
+    ],
+    signer: { nameEn: 'Layla Haddad', nameAr: null, roleKey: 'resident_engineer' },
+    expiresAt: '2026-12-22T12:05:00.000Z',
+    ...changes,
+  };
+}
+
+export const sealedLayer = (
+  fileId: string,
+  annotations: readonly MarkupAnnotation[],
+): NonNullable<FakeSubmittals['sealed']>[number] => ({
+  fileId,
+  layer: {
+    layerId: '0190c7a1-0000-7000-8000-00000000c001',
+    stepId: '0190c7a1-0000-7000-8000-00000000e001',
+    stepKey: 'consultant',
+    state: 'sealed',
+    mine: false,
+    organisationId: '0190c7a1-0000-7000-8000-00000000000b',
+    organisationName: 'Gulf Design',
+    colour: 'markup-2',
+    rowVersion: null,
+    savedAt: '2026-12-20T06:00:00.000Z',
+    document: { schema: 1, annotations: [...annotations] },
+  },
+});
+
 export interface FakeSubmittals {
+  signing?: SignatureChallengeResponse;
+  signatures?: readonly SubmittalSignature[];
+  /** The company's unfinished markup on the open step; none unless given. */
+  stepDrafts?: ReviewCommentsResponse['stepDrafts'];
   files?: readonly AttachmentResponse[];
+  /** Sealed markup, each entry on the file it names. */
+  sealed?: readonly { readonly fileId: string; readonly layer: MarkupLayer }[];
   records?: readonly SubmittalDetail[];
   /** Makes every change fail; reading still works. */
   refuseChanges?: Error;
@@ -112,29 +192,24 @@ export interface FakeSubmittals {
   pageSize?: number;
   /** Errors answered once each, in order, by the named operation; after them it works. */
   failOnce?: Record<string, Error[]>;
-  /** The WBS of each project, by project id: top nodes under `''`, children under their parent. */
-  wbs?: Record<string, Record<string, readonly WbsNode[]>>;
+  /** The work packages a submittal may name, by project id. */
+  packages?: Record<string, readonly SubmittalWorkPackage[]>;
+  /** How many packages one page holds; the next page is asked for with the cursor. */
+  packagePageSize?: number;
+  /** The list of work packages never arrives. */
+  arePackagesSlow?: boolean;
+  /** How many documents "ask again" says it asked for; 1 unless said otherwise. */
+  asked?: number;
 }
 
-export interface WbsNode {
-  readonly wbsNodeId: string;
-  readonly code: string;
-  readonly name: string;
-  readonly hasChildren: boolean;
-}
+type NamedFile = SubmittalDetail['files'][number];
 
-const node = (node: WbsNode) => ({
-  ...node,
-  weightBp: 1000,
-  certifiedBp: null,
-  claimedBp: null,
-  plannedBp: null,
-  svPoints: null,
-  adherenceBp: null,
-  band: null,
-  claimedEntryId: null,
-  rowVersion: null,
-});
+/** A named file of a submittal; its copy for review is made unless said otherwise. */
+export const namedFile = (
+  attachmentId: string,
+  role: NamedFile['role'],
+  copy: Partial<Pick<NamedFile, 'copyState' | 'copyFailureCode'>> = {},
+): NamedFile => ({ attachmentId, role, copyState: 'ready', copyFailureCode: null, ...copy });
 
 /** The submittal routes at the client's edge, following the contracts of `@pm/contracts`. */
 export function fakeSubmittals(server: FakeSubmittals = {}) {
@@ -145,10 +220,14 @@ export function fakeSubmittals(server: FakeSubmittals = {}) {
     const failure = server.failOnce?.[route.operationId]?.shift();
     if (failure) return Promise.reject(failure);
     switch (route.operationId) {
-      case listProgressNodesRoute.operationId: {
-        const tree = server.wbs?.[options.params?.['projectId'] ?? ''] ?? {};
-        const parent = options.query?.['parentId'] ?? '';
-        return ok({ data: (tree[parent] ?? []).map(node), page: { limit: 200, nextCursor: null } });
+      case listSubmittalWorkPackagesRoute.operationId: {
+        // Never settles: there is nothing to resolve it with.
+        if (server.arePackagesSlow) return new Promise(() => undefined);
+        const all = server.packages?.[options.params?.['projectId'] ?? ''] ?? [];
+        const size = server.packagePageSize ?? 200;
+        const from = Number(options.query?.['cursor'] ?? 0);
+        const nextCursor = from + size < all.length ? String(from + size) : null;
+        return ok({ data: all.slice(from, from + size), page: { limit: size, nextCursor } });
       }
       case downloadAttachmentRoute.operationId:
         return ok({
@@ -162,7 +241,9 @@ export function fakeSubmittals(server: FakeSubmittals = {}) {
         const all =
           options.query?.['filter[waitingOn]'] === 'me'
             ? records.filter((entry) => entry.reviewSteps.some((step) => step.choices.length > 0))
-            : records;
+            : options.query?.['filter[review]'] === 'late'
+              ? records.filter((entry) => (entry.reviewDueOn ?? '9999') < '2026-01-01')
+              : records;
         const from = Number(options.query?.['cursor'] ?? 0);
         const to = from + (server.pageSize ?? all.length);
         const nextCursor = to < all.length ? String(to) : null;
@@ -172,6 +253,31 @@ export function fakeSubmittals(server: FakeSubmittals = {}) {
         const found = record();
         return found ? ok(found) : Promise.reject(refusal(404, 'NOT_FOUND', route.operationId));
       }
+      case askForSubmittalDocumentsAgainRoute.operationId:
+        return Promise.resolve({ status: 202, data: { asked: server.asked ?? 1 } });
+      case createSignatureChallengeRoute.operationId:
+        return Promise.resolve({ status: 201, data: server.signing ?? challenge() });
+      case listSubmittalSignaturesRoute.operationId:
+        return ok({ data: server.signatures ?? [] });
+      case listMarkupLayersRoute.operationId: {
+        if (!server.sealed) return Promise.reject(new Error(`Not faked: ${route.operationId}`));
+        const fileId = options.params?.['fileId'] ?? '';
+        return ok({
+          fileId,
+          canvasFileId: fileId,
+          editable: false,
+          myDraftLayerId: null,
+          stepDrafts: null,
+          data: server.sealed.flatMap((entry) => (entry.fileId === fileId ? [entry.layer] : [])),
+        });
+      }
+      case listReviewCommentsRoute.operationId:
+        if (server.sealed && !server.stepDrafts) {
+          return ok({ editable: false, stepDrafts: null, data: [] });
+        }
+        return server.stepDrafts
+          ? ok({ editable: true, stepDrafts: server.stepDrafts, data: [] })
+          : Promise.reject(new Error(`Not faked: ${route.operationId}`));
       case listAttachmentsRoute.operationId:
         return ok({ items: server.files ?? [], nextCursor: null });
       case createAttachmentRoute.operationId:
