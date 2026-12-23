@@ -6,6 +6,7 @@ import {
   ATTENDANCE_VALUES,
   MAX_MEETING_TEXT_LENGTH,
   MAX_MEETING_TITLE_LENGTH,
+  MEETING_SERIES_STATUSES,
   MEETING_SERIES_TYPES,
   MEETING_STATUSES,
   SERIES_CODE_PATTERN,
@@ -32,7 +33,7 @@ const link = moneyFreeText(
 )
   .nullable()
   .default(null);
-const paging = {
+export const paging = {
   limit: z.coerce.number().int().min(1).max(200).default(50),
   cursor: z.string().max(200).optional(),
 };
@@ -101,6 +102,20 @@ export const rescheduleMeetingRequestSchema = z.strictObject({
 });
 export type RescheduleMeetingRequest = z.infer<typeof rescheduleMeetingRequestSchema>;
 
+export const endMeetingSeriesRequestSchema = z.strictObject({
+  reason: text(MAX_MEETING_TEXT_LENGTH),
+});
+export type EndMeetingSeriesRequest = z.infer<typeof endMeetingSeriesRequestSchema>;
+
+export const meetingSeriesSchema = z.object({
+  id: z.uuid(),
+  status: z.enum(MEETING_SERIES_STATUSES),
+  rowVersion: z.int().min(1),
+  /** The meetings that had not started, cancelled by this command. */
+  cancelledMeetingIds: z.array(z.uuid()),
+});
+export type MeetingSeriesResponse = z.infer<typeof meetingSeriesSchema>;
+
 export const recordAttendanceRequestSchema = z.strictObject({
   entries: z
     .array(z.strictObject({ attendeeId: z.uuid(), attendance: z.enum(ATTENDANCE_VALUES) }))
@@ -130,6 +145,9 @@ export type MeetingResponse = z.infer<typeof meetingSchema>;
 export const meetingDetailSchema = meetingSchema.extend({
   titleEn: z.string().nullable(),
   titleAr: z.string().nullable(),
+  seriesStatus: z.enum(MEETING_SERIES_STATUSES),
+  /** The version `If-Match` takes on a command on the series. */
+  seriesRowVersion: z.int().min(1),
   agenda: z.array(
     z.object({
       id: z.uuid(),
@@ -228,43 +246,6 @@ export const meetingInvitationRoute = defineRoute({
     404: NOT_FOUND,
   },
 });
-/** A window of at most a year, so one answer stays bounded. */
-export const myMeetingsQuerySchema = z
-  .strictObject({ from: z.iso.date(), to: z.iso.date(), ...paging })
-  .refine(({ from, to }) => to >= from && Date.parse(to) - Date.parse(from) <= 366 * 86_400_000, {
-    error: '`to` must be on or after `from` and at most 366 days later',
-    path: ['to'],
-  });
-export type MyMeetingsQuery = z.infer<typeof myMeetingsQuerySchema>;
-
-/** Only what an invitation says: never the agenda, the minutes or who else was invited. */
-export const myMeetingSchema = z.strictObject({
-  meetingId: z.uuid(),
-  projectId: z.uuid(),
-  projectName: z.string(),
-  titleEn: z.string().nullable(),
-  titleAr: z.string().nullable(),
-  scheduledAt: z.iso.datetime(),
-  durationMin: z.int(),
-  venueText: z.string().nullable(),
-  status: z.enum(MEETING_STATUSES),
-});
-export type MyMeeting = z.infer<typeof myMeetingSchema>;
-export const myMeetingsSchema = z.object({
-  items: z.array(myMeetingSchema),
-  nextCursor: z.string().nullable(),
-});
-export type MyMeetingsResponse = z.infer<typeof myMeetingsSchema>;
-
-export const myMeetingsRoute = defineRoute({
-  operationId: 'listMyMeetings',
-  method: 'get',
-  path: '/v1/me/meetings',
-  summary: 'Meetings that name the caller as an attendee, across the projects of their company',
-  tags: ['site'],
-  responses: { 200: { description: 'Oldest first.', schema: myMeetingsSchema } },
-});
-
 const command = <const P extends string>(
   operationId: string,
   method: 'post' | 'put',
@@ -279,6 +260,23 @@ const command = <const P extends string>(
     tags: ['site'],
     responses: { ...meetingResult, ...COMMAND_ERRORS },
   });
+export const endMeetingSeriesRoute = defineRoute({
+  operationId: 'endMeetingSeries',
+  method: 'post',
+  path: `${BASE}/meeting-series/{seriesId}/end`,
+  summary:
+    'End a series and cancel its meetings that have not started (Idempotency-Key and If-Match required)',
+  tags: ['site'],
+  responses: {
+    200: { description: 'The ended series.', schema: meetingSeriesSchema },
+    400: problem('The body or the `Idempotency-Key` is missing or not valid.'),
+    403: problem('Your organisation may only read this project.'),
+    404: problem('No such project or series for this caller.'),
+    409: problem('STALE_VERSION: the series changed since it was read, or the key is in progress.'),
+    422: problem('MEETING_STATE_INVALID, MONEY_IN_TEXT, or the key was reused.'),
+    428: problem('A change needs `If-Match`.'),
+  },
+});
 export const addAgendaItemRoute = command(
   'addAgendaItem',
   'post',

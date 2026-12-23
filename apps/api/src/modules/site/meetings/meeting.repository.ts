@@ -9,6 +9,7 @@ import {
   meetingSeriesInvitees,
   memberships,
   participants,
+  recordPartyGrant,
 } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 
@@ -133,6 +134,53 @@ export class MeetingRepository {
     return row;
   }
 
+  /** The meetings of the series that have not started, locked until the transaction ends. */
+  async notStarted(tx: TenantTransaction, seriesId: string): Promise<readonly MeetingRow[]> {
+    return tx
+      .select()
+      .from(meetings)
+      .where(
+        and(
+          eq(meetings.seriesId, seriesId),
+          inArray(meetings.status, ['scheduled', 'agenda_issued']),
+        ),
+      )
+      .orderBy(asc(meetings.sequenceNo))
+      .for('update');
+  }
+
+  /** Whether the organisation controls the series: its chair, or who it was handed over to. */
+  async originates(tx: TenantTransaction, seriesId: string, orgId: string): Promise<boolean> {
+    const rows = await tx
+      .select({ orgId: recordPartyGrant.orgId })
+      .from(recordPartyGrant)
+      .where(
+        and(
+          eq(recordPartyGrant.recordType, 'meeting_series'),
+          eq(recordPartyGrant.recordId, seriesId),
+          eq(recordPartyGrant.orgId, orgId),
+          eq(recordPartyGrant.grantRole, 'originator'),
+        ),
+      )
+      .limit(1);
+    return rows.length > 0;
+  }
+
+  async endSeries(
+    tx: TenantTransaction,
+    seriesId: string,
+    endReason: string,
+    updatedBy: string,
+  ): Promise<number> {
+    const [row] = await tx
+      .update(meetingSeries)
+      .set({ status: 'ended', endReason, updatedBy, updatedAt: sql`now()` })
+      .where(eq(meetingSeries.id, seriesId))
+      .returning({ rowVersion: meetingSeries.rowVersion });
+    if (row === undefined) throw new Error('The locked series was not updated.');
+    return row.rowVersion;
+  }
+
   async invitees(tx: TenantTransaction, seriesId: string): Promise<readonly InviteeRow[]> {
     return tx
       .select()
@@ -195,10 +243,17 @@ export class MeetingRepository {
     return rows.length > 0;
   }
 
-  /** The latest date the series ever used, cancelled meetings included. */
+  /**
+   * The latest date the series ever used, cancelled meetings included: the slot of the rule or
+   * the date held, whichever is later. A meeting moved earlier still uses up its slot.
+   */
   async lastDate(tx: TenantTransaction, seriesId: string): Promise<string | undefined> {
     const [row] = await tx
-      .select({ date: sql<string | null>`max(${meetings.occurrenceDate})::text` })
+      .select({
+        date: sql<
+          string | null
+        >`greatest(max(${meetings.slotDate}), max(${meetings.occurrenceDate}))::text`,
+      })
       .from(meetings)
       .where(eq(meetings.seriesId, seriesId));
     return row?.date ?? undefined;
