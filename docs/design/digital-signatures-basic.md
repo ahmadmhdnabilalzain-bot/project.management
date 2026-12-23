@@ -610,7 +610,7 @@ All endpoints are tenant-scoped, return RFC 9457 problems, and accept or require
 
 All project-owned routes sit under `/v1/projects/{projectId}/` (R5). Optimistic concurrency uses the `row_version` column through `If-Match`, and a mismatch is `409 STALE_VERSION` (R2). A missing or hidden path id is `404 NOT_FOUND` (R4).
 
-Rate limits: challenge creation 10 per user per minute, commits 5 per user per minute (a signing flow is human-paced), verification 30 per user per minute. Every endpoint has at least one audit event.
+Rate limits: challenge creation 10 per user per minute, over every company and project of the installation, answered 429 with `Retry-After` (a signing flow is human-paced). A commit has no limit of its own: each uses up a challenge. Verification 30 per user per minute. Every endpoint has at least one audit event.
 
 ### 11.2 Permissions (exact strings from spec 01 section 3.3)
 

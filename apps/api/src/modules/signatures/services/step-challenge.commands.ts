@@ -17,8 +17,8 @@ import type {
 } from '../../platform/workflow/step-decision.service.js';
 import type { WorkflowEngineService } from '../../platform/workflow/workflow-engine.service.js';
 import type { SignerDirectory } from '../ports.js';
-import { countRecentChallenges } from '../signature-challenge.repository.js';
-import { SignatureRefusedError } from '../signature.errors.js';
+import { recentChallenges } from '../signature-challenge.repository.js';
+import { SignatureRefusedError, SigningRateLimitedError } from '../signature.errors.js';
 import type { ChallengeService } from './challenge.service.js';
 import { DEFAULT_SIGNING_ACR, type DecisionSigning } from './decision-signing.js';
 import { INTENTS_FOR } from './step-signature-verifier.js';
@@ -79,11 +79,9 @@ export class StepChallengeCommands {
       });
       const minimumAcr = decidable.definition.signatureMinAcr ?? DEFAULT_SIGNING_ACR;
       const authentication = await this.dependencies.signing.authenticate(request, minimumAcr);
-      if ((await countRecentChallenges(tx, actor.userId)) >= CHALLENGES_PER_MINUTE) {
-        throw new SignatureRefusedError(
-          'rateLimited',
-          'Too many signing requests. Try again in a minute.',
-        );
+      const recent = await recentChallenges(tx, actor.userId);
+      if (recent.made >= CHALLENGES_PER_MINUTE) {
+        throw new SigningRateLimitedError(recent.oldestLeavesInSeconds);
       }
       const signer = {
         tenantId: principal.tenantId,

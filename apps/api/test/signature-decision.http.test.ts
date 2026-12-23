@@ -236,12 +236,14 @@ afterAll(async () => {
 
 beforeEach(async () => {
   // Every test is the same person: their earlier requests leave the route's one minute window.
-  // The table refuses the change by trigger, so the superuser lifts it for this one statement.
+  // The limit counts challenges in the audit chain, which nobody may change: the superuser moves
+  // the earlier tests' out of the one minute window.
   await postgres.adminPool.query(
-    `alter table grt_signature_challenge disable trigger grt_signature_challenge_consume;
-     update grt_signature_challenge set created_at = created_at - interval '2 minutes'
-      where created_at > clock_timestamp() - interval '1 minute';
-     alter table grt_signature_challenge enable always trigger grt_signature_challenge_consume`,
+    `alter table audit_event disable trigger audit_event_no_update_delete;
+     update audit_event set occurred_at = occurred_at - interval '2 minutes'
+      where action = 'signature.challenge_created'
+        and occurred_at > clock_timestamp() - interval '1 minute';
+     alter table audit_event enable always trigger audit_event_no_update_delete`,
   );
   principal = reviewer;
   signedInRecently = true;
@@ -573,12 +575,36 @@ describe('asking to sign', () => {
     expect(missing.statusCode, missing.body).toBe(428);
   });
 
+  it('counts what the person asked in other companies and projects too', async () => {
+    const open = await openRecord();
+    // Challenges of this person whose rows this company cannot read, in the chain like any other.
+    for (let i = 0; i < 10; i += 1) {
+      await harness.database.withTenant(IDS.tenantA, (tx) =>
+        audit.record(tx, {
+          actorType: 'user',
+          actorId: actor.reviewer.userId,
+          action: 'signature.challenge_created',
+          recordType: 'submittal',
+          recordId: randomUUID(),
+        }),
+      );
+    }
+
+    const response = await ask(open);
+
+    expect(response.statusCode, response.body).toBe(429);
+  });
+
   it('takes ten requests a minute from a person, then refuses', async () => {
     const open = await openRecord();
     const statuses: number[] = [];
     for (let i = 0; i < 12; i += 1) statuses.push((await ask(open)).statusCode);
 
     expect(statuses).toEqual([...Array<number>(10).fill(201), 429, 429]);
+    const refused = await ask(open);
+    const wait = Number(refused.headers['retry-after']);
+    expect(wait).toBeGreaterThanOrEqual(1);
+    expect(wait).toBeLessThanOrEqual(60);
   });
 });
 

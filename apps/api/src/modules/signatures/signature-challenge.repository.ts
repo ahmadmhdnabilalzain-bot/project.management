@@ -1,4 +1,5 @@
-import { and, count, eq, gt, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
+import { auditEvents } from '../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { grtSignatureChallenge } from './signature-evidence.schema.js';
 
@@ -25,24 +26,26 @@ export async function insertChallenge(
 }
 
 /**
- * How many challenges this person made in the last minute, held under a lock on the person so that
- * requests made together are counted one after the other. The database clock counts.
+ * The challenges this person made in the last minute, in every company and project of the
+ * installation: counted in the audit chain, which the tenant reads as a whole, where the challenge
+ * rows are private to a company. Held under a lock on the person, so that requests made together
+ * are counted one after the other. `oldestLeavesInSeconds` is when the next one is free.
  */
-export async function countRecentChallenges(
+export async function recentChallenges(
   tx: TenantTransaction,
   userId: string,
-): Promise<number> {
+): Promise<{ readonly made: number; readonly oldestLeavesInSeconds: number }> {
   await tx.execute(
     sql`select pg_advisory_xact_lock(hashtextextended(${`signature:${userId}`}, 0))`,
   );
-  const [row] = await tx
-    .select({ made: count() })
-    .from(grtSignatureChallenge)
-    .where(
-      and(
-        eq(grtSignatureChallenge.userId, userId),
-        gt(grtSignatureChallenge.createdAt, sql`clock_timestamp() - interval '1 minute'`),
-      ),
-    );
-  return row?.made ?? 0;
+  const { rows } = await tx.execute<{ made: number; wait: number | null }>(sql`
+    select count(*)::int as made,
+           ceil(extract(epoch from
+             min(${auditEvents.occurredAt}) + interval '1 minute' - clock_timestamp()))::int as wait
+      from ${auditEvents}
+     where ${auditEvents.occurredAt} > clock_timestamp() - interval '1 minute'
+       and ${auditEvents.actorId} = ${userId}
+       and ${auditEvents.action} = 'signature.challenge_created'`);
+  // Never zero or less: the two clocks, the application's and the database's, may differ a little.
+  return { made: rows[0]?.made ?? 0, oldestLeavesInSeconds: Math.max(1, rows[0]?.wait ?? 1) };
 }
