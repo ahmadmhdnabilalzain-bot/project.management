@@ -6,7 +6,10 @@
 import {
   CONTRACT_PROBLEM_CODES,
   type Contract,
+  type ContractListItem,
   type ContractParty,
+  type ContractPartyChoice,
+  type ContractPartyView,
   type CreateContract,
   type UpdateContract,
 } from '@pm/contracts';
@@ -30,6 +33,7 @@ import { lockAppointment } from './contract-lock.js';
 import type { ContractRecords } from './contract-records.js';
 import { assertStageAllowsKind } from './contract-stage.js';
 import type { ContractRole } from './contract-values.js';
+import { companiesOn, partyChoices } from './contract-companies.repository.js';
 import {
   contractParties,
   type ContractFilter,
@@ -49,7 +53,7 @@ export interface ContractRegisterDependencies {
 }
 
 export interface ContractPage {
-  readonly items: readonly Contract[];
+  readonly items: readonly ContractListItem[];
   /** The last reference of a full page. */
   readonly next: string | null;
 }
@@ -84,8 +88,13 @@ export class ContractRegisterService {
     filter: ContractFilter & { readonly limit: number },
   ): Promise<ContractPage> {
     const rows = await listContracts(tx, { ...filter, limit: filter.limit + 1 });
-    const items = rows.slice(0, filter.limit);
-    const next = rows.length > filter.limit ? (items.at(-1)?.reference ?? null) : null;
+    const headers = rows.slice(0, filter.limit);
+    const next = rows.length > filter.limit ? (headers.at(-1)?.reference ?? null) : null;
+    const parties = await companiesOn(
+      tx,
+      headers.map(({ id }) => id),
+    );
+    const items = headers.map((header) => ({ ...header, parties: parties.get(header.id) ?? [] }));
     return { items, next };
   }
 
@@ -95,10 +104,21 @@ export class ContractRegisterService {
     return header;
   }
 
-  async parties(tx: TenantTransaction, contractId: string): Promise<ContractParty[]> {
+  async parties(tx: TenantTransaction, contractId: string): Promise<ContractPartyView[]> {
     await this.get(tx, contractId);
-    const rows = await contractParties(tx, contractId);
-    return rows.map(({ participantId, role }) => ({ participantId, role }));
+    return (await companiesOn(tx, [contractId])).get(contractId) ?? [];
+  }
+
+  /** `403` unless the caller writes contracts: the list serves the create and party forms only. */
+  async partyChoices(
+    tx: TenantTransaction,
+    caller: ContractCaller,
+  ): Promise<ContractPartyChoice[]> {
+    const { decisions } = this.deps;
+    if (!decisions.may(caller, 'contract:create') && !decisions.may(caller, 'contract:edit')) {
+      throw decisions.refuse(caller, 'contract:create', 'NOT_PERMITTED');
+    }
+    return partyChoices(tx, caller.projectId);
   }
 
   /** Header and parties: all of the contract or none of it. The value is the money service's. */

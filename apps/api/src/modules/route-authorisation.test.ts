@@ -82,6 +82,8 @@ const SERVICE_AUTHORISED_ROUTES: Readonly<Record<string, string>> = {
     'contractRequest: any participant of the project reads headers, which hold no amount.',
   'ContractController.parties':
     'contractRequest: any participant of the project reads headers, which hold no amount.',
+  'ContractController.partyChoices':
+    'register.partyChoices: decisions.may(contract:create or contract:edit), else 403',
   'ContractController.create':
     'ContractCommands.create: contract:create, then the register: whose employer, which stage.',
   'ContractController.update':

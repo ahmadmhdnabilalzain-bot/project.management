@@ -4,6 +4,7 @@ import { contractDatesSchema } from './dates.js';
 import {
   contractAuthorityListSchema,
   contractListSchema,
+  contractPartyChoiceListSchema,
   contractPartyListSchema,
   contractPartySchema,
   contractSchema,
@@ -66,6 +67,19 @@ export const listContractPartiesRoute = defineRoute({
   tags,
   responses: {
     200: { description: 'The parties.', schema: contractPartyListSchema },
+    ...readProblems,
+  },
+});
+
+export const listContractPartyChoicesRoute = defineRoute({
+  operationId: 'listContractPartyChoices',
+  method: 'get',
+  path: '/v1/projects/{projectId}/contract-party-choices',
+  summary: 'The companies of the project a contract may name, for whoever writes contracts',
+  tags,
+  responses: {
+    200: { description: 'The companies.', schema: contractPartyChoiceListSchema },
+    403: problem('The caller writes no contract.'),
     ...readProblems,
   },
 });
