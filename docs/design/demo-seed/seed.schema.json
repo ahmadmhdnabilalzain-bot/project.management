@@ -140,14 +140,7 @@
       },
       "minItems": 1
     },
-    "provisional_authority_missing": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "required": ["name", "name_ar"]
-      },
-      "minItems": 1
-    },
+
     "provisional_systems": {
       "type": "array",
       "items": {
