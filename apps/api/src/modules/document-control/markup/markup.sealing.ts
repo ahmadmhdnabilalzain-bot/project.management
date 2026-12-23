@@ -1,4 +1,4 @@
-import type { MarkupDocument, WorkflowDecisionOutcome } from '@pm/contracts';
+import type { MarkupDocument, ReviewDrafts, WorkflowDecisionOutcome } from '@pm/contracts';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import {
   markupAnnotations,
@@ -6,13 +6,15 @@ import {
   markupLayers,
   reviewCommentDrafts,
   reviewComments,
+  submittalReviewSteps,
 } from '../../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import { canonicalCopyReadiness } from '../../../platform/documents/jobs/canonical-copy-readiness.js';
 import { colourOf } from './domain/colour.js';
 import { layerToSeal } from './domain/sealing-rules.js';
 import { actionRequiredByDefault, commentRefusal } from './domain/stamp-rules.js';
-import { actionWithApproval } from './markup.errors.js';
+import { summariseDrafts } from './draft-summary.js';
+import { actionWithApproval, draftsChanged } from './markup.errors.js';
 
 /**
  * Seals the drafts of a decided step, in the decision's transaction and the decider's scope, so row
@@ -21,6 +23,30 @@ import { actionWithApproval } from './markup.errors.js';
  * withdrawal, hand-over) is not touched; it stays with its company and is never sealed.
  */
 export class MarkupSealing {
+  /**
+   * Refuses a decision whose maker did not see exactly the drafts it would seal. Holds the step
+   * first: a draft being saved at this moment commits before the count, or waits and is refused.
+   */
+  async assertSeen(
+    tx: TenantTransaction,
+    stepId: string,
+    seen: ReviewDrafts | undefined,
+  ): Promise<void> {
+    const [step] = await tx
+      .select({ sealedAt: submittalReviewSteps.sealedAt })
+      .from(submittalReviewSteps)
+      .where(eq(submittalReviewSteps.workflowStepId, stepId))
+      .for('update');
+    // Decided already, or not a step of a submittal: the engine answers.
+    if (step === undefined || step.sealedAt !== null) return;
+    const now = await summariseDrafts(tx, stepId);
+    const unchanged =
+      seen === undefined
+        ? now.marks + now.comments === 0
+        : seen.digest === now.digest && seen.marks === now.marks && seen.comments === now.comments;
+    if (!unchanged) throw draftsChanged();
+  }
+
   async seal(
     tx: TenantTransaction,
     stepId: string,

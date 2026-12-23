@@ -30,9 +30,17 @@ import type { SubmittalReviewRepository } from '../submittals/submittal-review.r
 import { notFound } from '../submittals/submittal.errors.js';
 import type { SubmittalAccess, SubmittalCaller } from '../submittals/submittal.model.js';
 import { SUBMITTAL_REVISION_RECORD_TYPE } from '../submittals/submittal.schema.js';
+import { mayReadResult } from '../submittals/domain/review-view.js';
 import { colourOf } from './domain/colour.js';
+import { summariseDrafts } from './draft-summary.js';
 import { writableStep } from './domain/writable-step.js';
-import { notMarkable, notTheReviewer, othersComment, tooManyComments } from './markup.errors.js';
+import {
+  beyondLastPage,
+  notMarkable,
+  notTheReviewer,
+  othersComment,
+  tooManyComments,
+} from './markup.errors.js';
 import {
   anchorColumns,
   type DraftCommentRow,
@@ -77,7 +85,7 @@ const toLayer = (layer: StoredLayer, caller: SubmittalCaller): MarkupLayer => ({
 });
 
 const toComment = (comment: StoredComment, caller: SubmittalCaller): ReviewComment => {
-  const { authorUserId, createdAt, lang, ...shown } = comment;
+  const { authorUserId, createdAt, lang, stageIndex: _stage, ...shown } = comment;
   return {
     ...shown,
     lang: lang as ReviewComment['lang'],
@@ -94,8 +102,8 @@ export class MarkupService {
     const { caller } = request;
     return this.inScope(request, async (tx) => {
       const revision = await this.visible(tx, request);
-      const canvasFileId = await this.canvasOf(tx, revision, fileId);
-      const step = await this.stepFor(tx, request, revision);
+      const canvasFileId = (await this.canvasOf(tx, revision, fileId))?.id ?? null;
+      const { step, released } = await this.roundFor(tx, request, revision);
       const layers = await this.dependencies.repository.layers(tx, fileId);
       const own = layers.find(
         (layer) =>
@@ -108,7 +116,8 @@ export class MarkupService {
         canvasFileId,
         editable: step !== undefined && canvasFileId !== null,
         myDraftLayerId: own?.layerId ?? null,
-        data: layers.map((layer) => toLayer(layer, caller)),
+        stepDrafts: step === undefined ? null : await summariseDrafts(tx, step.stepId),
+        data: layers.filter(released).map((layer) => toLayer(layer, caller)),
       };
     });
   }
@@ -123,9 +132,13 @@ export class MarkupService {
     const { repository, clock, moneyGuard } = this.dependencies;
     return this.inScope(request, async (tx) => {
       const revision = await this.visible(tx, request);
-      const canvasFileId = await this.canvasOf(tx, revision, fileId);
       const step = await this.holdWritableStep(tx, request, revision);
-      if (canvasFileId === null) throw notMarkable();
+      await this.assertPlaceable(
+        tx,
+        revision,
+        fileId,
+        document.annotations.map((annotation) => annotation.page),
+      );
       moneyGuard.checkAll(
         Object.fromEntries(
           document.annotations.map((annotation, index) => [
@@ -179,11 +192,12 @@ export class MarkupService {
   async comments(request: MarkupRequest): Promise<ReviewCommentsResponse> {
     return this.inScope(request, async (tx) => {
       const revision = await this.visible(tx, request);
-      const step = await this.stepFor(tx, request, revision);
+      const { step, released } = await this.roundFor(tx, request, revision);
       const comments = await this.dependencies.repository.comments(tx, revision.id);
       return {
         editable: step !== undefined,
-        data: comments.map((comment) => toComment(comment, request.caller)),
+        stepDrafts: step === undefined ? null : await summariseDrafts(tx, step.stepId),
+        data: comments.filter(released).map((comment) => toComment(comment, request.caller)),
       };
     });
   }
@@ -233,9 +247,7 @@ export class MarkupService {
     const step = await this.holdWritableStep(tx, request, revision);
     moneyGuard.checkAll({ body: input.body });
     const anchor = input.anchor ?? null;
-    if (anchor !== null && (await this.canvasOf(tx, revision, anchor.fileId)) === null) {
-      throw notMarkable();
-    }
+    if (anchor !== null) await this.assertPlaceable(tx, revision, anchor.fileId, [anchor.page]);
     const written = await repository.countDraftComments(tx, caller.userId, step.stepId);
     if (written >= REVIEW_COMMENT_LIMITS.perStepAndAuthor) throw tooManyComments();
     const id = randomUUID();
@@ -270,8 +282,8 @@ export class MarkupService {
       const { revision, draft } = await this.ownDraft(tx, request, commentId, expectedRowVersion);
       moneyGuard.checkAll({ body: input.body });
       const { anchor, body, lang, requiresAction } = input;
-      if (anchor != null && (await this.canvasOf(tx, revision, anchor.fileId)) === null) {
-        throw notMarkable();
+      if (anchor != null) {
+        await this.assertPlaceable(tx, revision, anchor.fileId, [anchor.page]);
       }
       await repository.updateDraftComment(tx, draft.id, {
         ...(body === undefined ? {} : { body }),
@@ -350,23 +362,44 @@ export class MarkupService {
     tx: TenantTransaction,
     revision: MarkedRevision,
     fileId: string,
-  ): Promise<string | null> {
+  ): Promise<{ readonly id: string; readonly pageCount: number | null } | null> {
     if (!(await this.dependencies.repository.isFile(tx, revision.id, fileId))) throw notFound();
     const readiness = await canonicalCopyReadiness(tx, [fileId]);
-    return readiness.answer === 'made' ? (readiness.copies[0]?.copyAttachmentId ?? null) : null;
+    const copy = readiness.answer === 'made' ? readiness.copies[0] : undefined;
+    return copy === undefined ? null : { id: copy.copyAttachmentId, pageCount: copy.pageCount };
   }
 
-  private async stepFor(
+  /** Refuses a mark that has no copy to lie on, or no page of it. */
+  private async assertPlaceable(
+    tx: TenantTransaction,
+    revision: MarkedRevision,
+    fileId: string,
+    pages: readonly number[],
+  ): Promise<void> {
+    const canvas = await this.canvasOf(tx, revision, fileId);
+    if (canvas === null) throw notMarkable();
+    const { pageCount } = canvas;
+    if (pageCount !== null && pages.some((page) => page > pageCount)) {
+      throw beyondLastPage(pageCount);
+    }
+  }
+
+  /** The step the caller may write on, and which sealed rows of the round it is told. */
+  private async roundFor(
     tx: TenantTransaction,
     { caller, access }: MarkupRequest,
     revision: MarkedRevision,
   ) {
     const rounds = await this.dependencies.reviews.roundsOf(tx, [revision.id]);
-    return writableStep(rounds.get(revision.id) ?? [], revision.contributorIds, {
+    const round = rounds.get(revision.id) ?? [];
+    const step = writableStep(round, revision.contributorIds, {
       userId: caller.userId,
       orgId: caller.orgId,
       may: (permission) => access.mayDecide({ ...revision, id: revision.submittalId }, permission),
     });
+    const released = (row: StoredLayer | StoredComment) =>
+      mayReadResult(row, caller.orgId, revision.state, round);
+    return { step, released };
   }
 
   private async holdWritableStep(
@@ -374,7 +407,7 @@ export class MarkupService {
     request: MarkupRequest,
     revision: MarkedRevision,
   ) {
-    const step = await this.stepFor(tx, request, revision);
+    const { step } = await this.roundFor(tx, request, revision);
     if (step === undefined || !(await this.dependencies.repository.holdStep(tx, step.stepId))) {
       throw notTheReviewer();
     }

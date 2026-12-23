@@ -43,7 +43,7 @@ export async function makeCopyIn(tx: TenantTransaction, upload: CopiedUpload): P
       ${`t/${IDS.tenantA}/${IDS.projectA1}/stored/protected-${jobId}`})`);
   await tx.execute(sql`update grt_document_jobs set status = 'succeeded',
     result_attachment_id = ${jobId}, result_sha256 = ${COPY_SHA}, hidden_layers = 0,
-    omitted_marks = 0 where id = ${jobId}`);
+    omitted_marks = 0, page_count = 2 where id = ${jobId}`);
   await tx.execute(sql`select set_config('app.system_writer', '', true)`);
 }
 

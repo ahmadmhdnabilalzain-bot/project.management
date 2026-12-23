@@ -4,6 +4,7 @@
  * uploaded bytes are stand-ins.
  */
 import { randomUUID } from 'node:crypto';
+import { sql } from 'drizzle-orm';
 import type {
   MarkupDocument,
   MarkupLayersResponse,
@@ -232,11 +233,17 @@ async function submitted() {
   };
 }
 
-async function decision(who: Person, id: string, body: object) {
+/** What a dialog would show: the drafts of the caller's company on the open step. */
+const shownTo = async (who: Person, id: string) =>
+  (await commentsOf(who, `/submittals/${id}/revisions/1/comments`)).stepDrafts;
+
+/** As the screen does it: reads what is unfinished, and sends that back with the decision. */
+async function decision(who: Person, id: string, body: object, shown?: object | null) {
   const open = (await read(who, id)).reviewSteps.find((step) => step.status === 'open');
   if (open === undefined) throw new Error('No open step to decide.');
+  const reviewDrafts = shown === undefined ? await shownTo(who, id) : shown;
   return call(who, 'POST', `/workflow/steps/${open.stepId}/decisions`, {
-    body,
+    body: { ...body, ...(reviewDrafts === null ? {} : { reviewDrafts }) },
     version: open.rowVersion,
   });
 }
@@ -329,6 +336,71 @@ describe('markup of a review, in real sessions', () => {
     expect((await layersOf('engineer', s.layers)).data).toHaveLength(1);
   });
 
+  it('is not sealed unless its decider was shown exactly what it holds', async () => {
+    const s = await submitted();
+    await decide('checker', s.id, { outcome: 'approved' });
+    const none = await shownTo('resident', s.id);
+    expect(none).toMatchObject({ marks: 0, comments: 0 });
+    await ok(comment('resident', s.comments), 201);
+
+    const seen = await shownTo('resident', s.id);
+    expect(seen).toMatchObject({ marks: 0, comments: 1 });
+    // A colleague draws between the dialog and the decision.
+    await ok(save('colleague', s.layers));
+    expect((await commentsOf('resident', s.comments)).stepDrafts).toMatchObject({
+      marks: 2,
+      comments: 1,
+    });
+    expect((await layersOf('resident', s.layers)).data).toMatchObject([{ mine: false }]);
+
+    for (const shown of [null, none, seen]) {
+      const refused = await decision('resident', s.id, { outcome: 'approved' }, shown);
+      expect(refused.statusCode, refused.body).toBe(409);
+      expect(refused.json()).toMatchObject({ code: 'REVIEW_DRAFTS_CHANGED' });
+    }
+    expect(await count('markup_layers', s.revisionId)).toBe(0);
+    expect((await read('resident', s.id)).state).toBe('in_review');
+
+    // A change of the same size is seen too.
+    const shown = await shownTo('resident', s.id);
+    await ok(save('colleague', s.layers, cloud, 1));
+    expect((await decision('resident', s.id, { outcome: 'approved' }, shown)).statusCode).toBe(409);
+    await decide('resident', s.id, { outcome: 'approved' });
+    expect(await count('markup_layers', s.revisionId)).toBe(1);
+  });
+
+  it('waits for a mark that is being saved while the decision arrives', async () => {
+    const s = await submitted();
+    await decide('checker', s.id, { outcome: 'approved' });
+    await ok(save('colleague', s.layers));
+    const shown = await shownTo('resident', s.id);
+    const writer = await fixture.postgres.adminPool.connect();
+    try {
+      // A save in progress: it holds the step, and has not committed its mark yet.
+      await writer.query('begin');
+      const { rows } = await writer.query<{ workflow_step_id: string }>(
+        `select s.workflow_step_id from submittal_review_steps s
+          where s.submittal_revision_id = $1 and s.sealed_at is null for share`,
+        [s.revisionId],
+      );
+      await writer.query(
+        `update markup_drafts set updated_at = now() where workflow_step_id = $1`,
+        [rows[0]?.workflow_step_id],
+      );
+      let answered = false;
+      const pending = decision('resident', s.id, { outcome: 'approved' }, shown).finally(() => {
+        answered = true;
+      });
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      expect(answered).toBe(false);
+      await writer.query('commit');
+      expect((await pending).statusCode).toBe(409);
+    } finally {
+      writer.release();
+    }
+    expect(await count('markup_layers', s.revisionId)).toBe(0);
+  });
+
   it('cannot be changed once sealed, by any role', async () => {
     const s = await submitted();
     await decide('checker', s.id, { outcome: 'approved' });
@@ -416,6 +488,78 @@ describe('markup of a review, in real sessions', () => {
       ],
     };
     expect((await save('checker', s.layers, drawn)).statusCode).toBe(422);
+  });
+
+  it('shows an earlier review step to a later reviewer as soon as its step opens', async () => {
+    const s = await submitted();
+    await decide('checker', s.id, { outcome: 'approved' });
+    await ok(save('resident', s.layers));
+    // Seal the consultant's step while the round goes on, as a chain with two more steps would.
+    const decider = await fixture.postgres.adminPool.connect();
+    try {
+      await decider.query('begin');
+      const { rows } = await decider.query<{ workflow_step_id: string }>(
+        `update submittal_review_steps set code_letter = 'A'
+          where submittal_revision_id = $1 and step_key = 'consultantReview'
+          returning workflow_step_id`,
+        [s.revisionId],
+      );
+      await decider.query(
+        `insert into markup_layers (id, tenant_id, project_id, submittal_revision_id,
+           workflow_step_id, author_org_id, author_user_id, attachment_id, canonical_sha256,
+           colour_token)
+         select id, tenant_id, project_id, submittal_revision_id, workflow_step_id, owner_org_id,
+           author_user_id, attachment_id, $2, 'markup-1'
+           from markup_drafts where workflow_step_id = $1`,
+        [rows[0]?.workflow_step_id, 'cd'.repeat(32)],
+      );
+      await decider.query('commit');
+    } finally {
+      decider.release();
+    }
+    const pmc = IDS.outsider;
+    const client = IDS.client;
+    for (const org of [pmc, client]) {
+      await run(
+        `insert into record_party_grant (tenant_id, project_id, record_type, record_id, org_id,
+           grant_role, granted_by_org_id)
+         values ($1, $2, 'submittal_revision', $3, $4, 'reviewer', $5)`,
+        [IDS.tenantA, IDS.projectA1, s.revisionId, org, IDS.contractor],
+      );
+    }
+    const open = (stepKey: string, stage: number, org: string) =>
+      run(
+        `insert into submittal_review_steps (tenant_id, project_id, submittal_revision_id,
+           workflow_step_id, step_key, stage_index, organisation_id)
+         values ($1, $2, $3, gen_random_uuid(), $4, $5, $6)`,
+        [IDS.tenantA, IDS.projectA1, s.revisionId, stepKey, stage, org],
+      );
+    const sees = (org: string) =>
+      fixture.asParty(org, async (tx) => {
+        const found = await tx.execute(
+          sql`select 1 from markup_layers where submittal_revision_id = ${s.revisionId}`,
+        );
+        return found.rows.length;
+      });
+
+    expect([await sees(pmc), await sees(client)]).toEqual([0, 0]);
+    await open('pmcReview', 2, pmc);
+    expect([await sees(pmc), await sees(client)]).toEqual([1, 0]);
+    await open('clientReview', 3, client);
+    expect([await sees(pmc), await sees(client)]).toEqual([1, 1]);
+    // The side that waits for the answer is still told nothing.
+    expect((await layersOf('engineer', s.layers)).data).toEqual([]);
+  });
+
+  it('refuses a mark on a page the file does not have', async () => {
+    const s = await submitted();
+    const beyond: MarkupDocument = {
+      schema: 1,
+      annotations: [{ page: 3, kind: 'cloud', geometry: { rect: [1, 1, 10, 10] } }],
+    };
+    expect((await save('checker', s.layers, beyond)).statusCode).toBe(422);
+    const anchored = { body: WORDS, lang: 'en', anchor: { fileId: s.fileId, page: 3, x: 1, y: 1 } };
+    expect((await comment('checker', s.comments, anchored)).statusCode).toBe(422);
   });
 
   it('cannot be drawn on a file of another submittal', async () => {

@@ -1,3 +1,5 @@
+import { PROBLEM_CODES } from '@pm/contracts';
+import { DomainError } from '../../../platform/errors/domain-error.js';
 import { SUBMITTAL_ERROR_REASONS, SubmittalError } from '../submittals/submittal.errors.js';
 
 export const notTheReviewer = () =>
@@ -25,4 +27,17 @@ export const actionWithApproval = () =>
   new SubmittalError(
     SUBMITTAL_ERROR_REASONS.stateInvalid,
     'A comment asks for an action, so this cannot be approved without comments. Choose another code, or change the comment.',
+  );
+
+export const draftsChanged = () =>
+  new DomainError(
+    PROBLEM_CODES.reviewDraftsChanged,
+    409,
+    'The marks or comments of your company are not the ones you were shown. Read them again.',
+  );
+
+export const beyondLastPage = (pageCount: number) =>
+  new SubmittalError(
+    SUBMITTAL_ERROR_REASONS.referenceInvalid,
+    `This file has ${String(pageCount)} pages: a mark cannot be placed beyond the last one.`,
   );

@@ -43,7 +43,12 @@ const logged: string[] = [];
 const log = (fields: unknown, message: string) => {
   logged.push(JSON.stringify({ fields, message }));
 };
-let compose: () => Promise<{ canonical: Uint8Array; hiddenLayers: number; omittedMarks: number }>;
+let compose: () => Promise<{
+  canonical: Uint8Array;
+  hiddenLayers: number;
+  omittedMarks: number;
+  pageCount: number;
+}>;
 let fixture: GrantsFixture;
 
 beforeAll(async () => {
@@ -66,7 +71,8 @@ const dependencies: CanonicalCopyDependencies = {
 
 /** A scanned upload of the contractor, its bytes stored, and its copy asked for. */
 async function requested(stored: Uint8Array = SOURCE) {
-  compose = () => Promise.resolve({ canonical: COPY, hiddenLayers: 2, omittedMarks: 0 });
+  compose = () =>
+    Promise.resolve({ canonical: COPY, hiddenLayers: 2, omittedMarks: 0, pageCount: 1 });
   const recordId = newId();
   const attachmentId = newId();
   await fixture.createNote(IDS.contractor, recordId);
@@ -233,7 +239,8 @@ describe('the canonical copy job', () => {
       status: 'queued',
       failureCode: 'INTERRUPTED',
     });
-    compose = () => Promise.resolve({ canonical: COPY, hiddenLayers: 0, omittedMarks: 0 });
+    compose = () =>
+      Promise.resolve({ canonical: COPY, hiddenLayers: 0, omittedMarks: 0, pageCount: 1 });
     expect(await deliver(job)).toBe('applied');
   });
 
@@ -352,7 +359,7 @@ describe('the canonical copy job', () => {
           await new Promise((resolve) => setTimeout(resolve, 1000));
         });
       });
-      return { canonical: COPY, hiddenLayers: 0, omittedMarks: 0 };
+      return { canonical: COPY, hiddenLayers: 0, omittedMarks: 0, pageCount: 1 };
     };
 
     await expect(deliver(job)).rejects.toThrow();
@@ -363,7 +370,8 @@ describe('the canonical copy job', () => {
 
   it('keeps the count of marks that the copy leaves out', async () => {
     const job = await requested();
-    compose = () => Promise.resolve({ canonical: COPY, hiddenLayers: 0, omittedMarks: 3 });
+    compose = () =>
+      Promise.resolve({ canonical: COPY, hiddenLayers: 0, omittedMarks: 3, pageCount: 1 });
 
     await deliver(job);
 

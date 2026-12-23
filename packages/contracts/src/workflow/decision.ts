@@ -58,6 +58,19 @@ export const workflowDecisionSchema = z.object({
 export type WorkflowDecision = z.infer<typeof workflowDecisionSchema>;
 
 /**
+ * The unfinished markup of the deciding company as its dialog showed it. A decision seals those
+ * drafts, so it is refused (409 `REVIEW_DRAFTS_CHANGED`) when they are no longer the same, and
+ * nobody's marks are sealed unseen. The values come from the markup read routes.
+ */
+export const reviewDraftsSchema = z.strictObject({
+  marks: z.int().min(0),
+  comments: z.int().min(0),
+  /** SHA-256 over the ids and versions of the drafts. */
+  digest: z.string().regex(/^[0-9a-f]{64}$/),
+});
+export type ReviewDrafts = z.infer<typeof reviewDraftsSchema>;
+
+/**
  * A decision on one step. Strict: a field the engine cannot store yet (`formData`) is refused,
  * never silently dropped.
  */
@@ -65,6 +78,7 @@ export const stepDecisionRequestSchema = z.strictObject({
   outcome: z.enum(WORKFLOW_DECISION_OUTCOMES),
   comment: decisionCommentSchema.optional(),
   signature: decisionSignatureSchema.optional(),
+  reviewDrafts: reviewDraftsSchema.optional(),
 });
 export type StepDecisionBody = z.infer<typeof stepDecisionRequestSchema>;
 
@@ -98,7 +112,7 @@ export const decideWorkflowStepRoute = {
     401: problemResponse('No authenticated caller.'),
     403: problemResponse('The caller may see the step but not decide it.'),
     404: problemResponse('No such step, or not one the caller may see.'),
-    409: problemResponse('The step changed, or the same key is in progress.'),
+    409: problemResponse('The step or the review drafts changed, or the same key is in progress.'),
     422: problemResponse('A rule refuses the decision, or the key was reused.'),
     428: problemResponse('If-Match is missing.'),
     503: problemResponse('The workflow engine is not fully connected on this installation.'),

@@ -1,8 +1,9 @@
 -- P-MARKUP (M02-3a): markup layers and review comments of a submittal revision
 -- (docs/design/markup-and-stamps.md). Drafts are PRV; a decision copies those of its step into the
 -- sealed tables, GRT children of the revision. Generated from markup.schema.ts, then the triggers.
--- Restore: in one transaction, before any row is sealed: drop the five tables, the trigger
--- `submittal_review_steps_opens_sealing`, the column `submittal_review_steps.sealed_at` and the functions
+-- Restore: in one transaction, before any row is sealed: drop the five tables, the triggers
+-- `submittal_review_steps_opens_sealing` and `grt_document_jobs_page_count`, the columns
+-- `submittal_review_steps.sealed_at` and `grt_document_jobs.page_count` and the functions
 -- below. After a row is sealed, restore the pre-migration backup, because it is part of a review.
 CREATE TABLE "markup_annotations" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
@@ -166,7 +167,14 @@ CREATE POLICY "sealed_released" ON "markup_annotations" AS RESTRICTIVE FOR SELEC
       where "submittal_review_steps"."tenant_id" = "markup_annotations"."tenant_id"
         and "submittal_review_steps"."workflow_step_id" = "markup_annotations"."workflow_step_id"
         and "submittal_review_steps"."step_key" not in ('contractorCheck')
-        and "submittal_revisions"."state" in ('approved', 'approved_with_comments', 'returned', 'rejected', 'withdrawn')
+        and case when "submittal_revisions"."state" in ('approved', 'approved_with_comments', 'returned', 'rejected', 'withdrawn') then true else exists (
+          select 1 from "submittal_review_steps" "later"
+          where "later"."tenant_id" = "submittal_review_steps"."tenant_id"
+            and "later"."submittal_revision_id" = "submittal_review_steps"."submittal_revision_id"
+            and "later"."organisation_id" = nullif(current_setting('app.party_org_id', true), '')::uuid
+            and "later"."step_key" not in ('contractorCheck')
+            and "later"."stage_index" > "submittal_review_steps"."stage_index"
+        ) end
     ) end);--> statement-breakpoint
 CREATE POLICY "sealed_own_org" ON "markup_annotations" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ("markup_annotations"."author_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "tenant_project_scope" ON "markup_drafts" AS PERMISSIVE FOR ALL TO "pm_app" USING ("markup_drafts"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "markup_drafts"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("markup_drafts"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "markup_drafts"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
@@ -205,7 +213,14 @@ CREATE POLICY "sealed_released" ON "markup_layers" AS RESTRICTIVE FOR SELECT TO 
       where "submittal_review_steps"."tenant_id" = "markup_layers"."tenant_id"
         and "submittal_review_steps"."workflow_step_id" = "markup_layers"."workflow_step_id"
         and "submittal_review_steps"."step_key" not in ('contractorCheck')
-        and "submittal_revisions"."state" in ('approved', 'approved_with_comments', 'returned', 'rejected', 'withdrawn')
+        and case when "submittal_revisions"."state" in ('approved', 'approved_with_comments', 'returned', 'rejected', 'withdrawn') then true else exists (
+          select 1 from "submittal_review_steps" "later"
+          where "later"."tenant_id" = "submittal_review_steps"."tenant_id"
+            and "later"."submittal_revision_id" = "submittal_review_steps"."submittal_revision_id"
+            and "later"."organisation_id" = nullif(current_setting('app.party_org_id', true), '')::uuid
+            and "later"."step_key" not in ('contractorCheck')
+            and "later"."stage_index" > "submittal_review_steps"."stage_index"
+        ) end
     ) end);--> statement-breakpoint
 CREATE POLICY "sealed_own_org" ON "markup_layers" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ("markup_layers"."author_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);--> statement-breakpoint
 CREATE POLICY "tenant_project_scope" ON "review_comment_drafts" AS PERMISSIVE FOR ALL TO "pm_app" USING ("review_comment_drafts"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "review_comment_drafts"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid) WITH CHECK ("review_comment_drafts"."tenant_id" = nullif(current_setting('app.tenant_id', true), '')::uuid and "review_comment_drafts"."project_id" = nullif(current_setting('app.project_id', true), '')::uuid);--> statement-breakpoint
@@ -244,7 +259,14 @@ CREATE POLICY "sealed_released" ON "review_comments" AS RESTRICTIVE FOR SELECT T
       where "submittal_review_steps"."tenant_id" = "review_comments"."tenant_id"
         and "submittal_review_steps"."workflow_step_id" = "review_comments"."workflow_step_id"
         and "submittal_review_steps"."step_key" not in ('contractorCheck')
-        and "submittal_revisions"."state" in ('approved', 'approved_with_comments', 'returned', 'rejected', 'withdrawn')
+        and case when "submittal_revisions"."state" in ('approved', 'approved_with_comments', 'returned', 'rejected', 'withdrawn') then true else exists (
+          select 1 from "submittal_review_steps" "later"
+          where "later"."tenant_id" = "submittal_review_steps"."tenant_id"
+            and "later"."submittal_revision_id" = "submittal_review_steps"."submittal_revision_id"
+            and "later"."organisation_id" = nullif(current_setting('app.party_org_id', true), '')::uuid
+            and "later"."step_key" not in ('contractorCheck')
+            and "later"."stage_index" > "submittal_review_steps"."stage_index"
+        ) end
     ) end);--> statement-breakpoint
 CREATE POLICY "sealed_own_org" ON "review_comments" AS RESTRICTIVE FOR INSERT TO "pm_app" WITH CHECK ("review_comments"."author_org_id" = nullif(current_setting('app.party_org_id', true), '')::uuid);
 --> statement-breakpoint
@@ -399,3 +421,19 @@ CREATE TRIGGER "markup_drafts_bump_row_version" BEFORE UPDATE ON "markup_drafts"
 --> statement-breakpoint
 CREATE TRIGGER "review_comment_drafts_bump_row_version" BEFORE UPDATE ON "review_comment_drafts"
 	FOR EACH ROW EXECUTE FUNCTION "bump_row_version"();
+--> statement-breakpoint
+-- The pages of a canonical copy, so that a mark beyond the last one is refused at save.
+ALTER TABLE "grt_document_jobs" ADD COLUMN "page_count" integer;--> statement-breakpoint
+ALTER TABLE "grt_document_jobs" ADD CONSTRAINT "grt_document_jobs_page_count_positive" CHECK ("page_count" > 0);--> statement-breakpoint
+CREATE FUNCTION "grt_document_job_keeps_its_page_count"() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+	IF OLD.result_sha256 IS NOT NULL AND NEW.page_count IS DISTINCT FROM OLD.page_count THEN
+		RAISE EXCEPTION 'grt_document_jobs: a job never changes its file or its result'
+			USING ERRCODE = 'DJ002';
+	END IF;
+	RETURN NEW;
+END;
+$$;--> statement-breakpoint
+CREATE TRIGGER "grt_document_jobs_page_count" BEFORE UPDATE ON "grt_document_jobs"
+	FOR EACH ROW EXECUTE FUNCTION "grt_document_job_keeps_its_page_count"();

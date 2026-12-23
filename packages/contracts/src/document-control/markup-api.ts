@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { reviewDraftsSchema } from '../workflow/decision.js';
 import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
 import { defineRoute } from '../route-contract.js';
 import { MARKUP_LIMITS, MARKUP_UNIT, markupDocumentSchema } from './markup.js';
@@ -62,6 +63,11 @@ export const markupLayersSchema = z.object({
    * `data` with `mine: true`.
    */
   myDraftLayerId: z.uuid().nullable(),
+  /**
+   * Every unfinished draft of the caller's company on the open step, over all files; a decision
+   * sends it back as `reviewDrafts`. Null for a caller who cannot write on an open step.
+   */
+  stepDrafts: reviewDraftsSchema.nullable(),
   data: z.array(markupLayerSchema),
 });
 export type MarkupLayersResponse = z.infer<typeof markupLayersSchema>;
@@ -118,6 +124,8 @@ export type ReviewComment = z.infer<typeof reviewCommentSchema>;
 export const reviewCommentsSchema = z.object({
   /** The caller may add a comment now, and change or delete the drafts that are `mine`. */
   editable: z.boolean(),
+  /** As in the layers response. */
+  stepDrafts: reviewDraftsSchema.nullable(),
   data: z.array(reviewCommentSchema),
 });
 export type ReviewCommentsResponse = z.infer<typeof reviewCommentsSchema>;

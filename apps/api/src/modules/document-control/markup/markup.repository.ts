@@ -36,6 +36,7 @@ export interface StoredLayer {
   readonly state: MarkupState;
   readonly stepId: string;
   readonly stepKey: string;
+  readonly stageIndex: number;
   readonly authorUserId: string;
   readonly organisationId: string;
   readonly organisationName: string;
@@ -50,6 +51,7 @@ export interface StoredComment {
   readonly state: MarkupState;
   readonly stepId: string;
   readonly stepKey: string;
+  readonly stageIndex: number;
   readonly authorUserId: string;
   readonly organisationId: string;
   readonly organisationName: string;
@@ -196,6 +198,7 @@ export class MarkupRepository {
       .select({
         layer: markupDrafts,
         stepKey: submittalReviewSteps.stepKey,
+        stageIndex: submittalReviewSteps.stageIndex,
         organisationName: organisations.legalNameEn,
       })
       .from(markupDrafts)
@@ -207,6 +210,7 @@ export class MarkupRepository {
       .select({
         layer: markupLayers,
         stepKey: submittalReviewSteps.stepKey,
+        stageIndex: submittalReviewSteps.stageIndex,
         organisationName: organisations.legalNameEn,
       })
       .from(markupLayers)
@@ -219,11 +223,12 @@ export class MarkupRepository {
       sealed.map(({ layer }) => layer.id),
     );
     return [
-      ...sealed.map(({ layer, stepKey, organisationName }) => ({
+      ...sealed.map(({ layer, stepKey, stageIndex, organisationName }) => ({
         layerId: layer.id,
         state: 'sealed' as const,
         stepId: layer.workflowStepId,
         stepKey,
+        stageIndex,
         authorUserId: layer.authorUserId,
         organisationId: layer.authorOrgId,
         organisationName,
@@ -232,11 +237,12 @@ export class MarkupRepository {
         savedAt: layer.sealedAt,
         document: { schema: 1 as const, annotations: annotations.get(layer.id) ?? [] },
       })),
-      ...drafts.map(({ layer, stepKey, organisationName }) => ({
+      ...drafts.map(({ layer, stepKey, stageIndex, organisationName }) => ({
         layerId: layer.id,
         state: 'draft' as const,
         stepId: layer.workflowStepId,
         stepKey,
+        stageIndex,
         authorUserId: layer.authorUserId,
         organisationId: layer.ownerOrgId,
         organisationName,
@@ -281,6 +287,7 @@ export class MarkupRepository {
       .select({
         comment: reviewCommentDrafts,
         stepKey: submittalReviewSteps.stepKey,
+        stageIndex: submittalReviewSteps.stageIndex,
         organisationName: organisations.legalNameEn,
       })
       .from(reviewCommentDrafts)
@@ -298,6 +305,7 @@ export class MarkupRepository {
             .select({
               comment: reviewComments,
               stepKey: submittalReviewSteps.stepKey,
+              stageIndex: submittalReviewSteps.stageIndex,
               organisationName: organisations.legalNameEn,
             })
             .from(reviewComments)
@@ -306,18 +314,20 @@ export class MarkupRepository {
             .where(eq(reviewComments.submittalRevisionId, revisionId))
         : [];
     return [
-      ...sealed.map(({ comment, stepKey, organisationName }) => ({
+      ...sealed.map(({ comment, stepKey, stageIndex, organisationName }) => ({
         ...commentFields(comment),
         state: 'sealed' as const,
         stepKey,
+        stageIndex,
         organisationId: comment.authorOrgId,
         organisationName,
         rowVersion: null,
       })),
-      ...drafts.map(({ comment, stepKey, organisationName }) => ({
+      ...drafts.map(({ comment, stepKey, stageIndex, organisationName }) => ({
         ...commentFields(comment),
         state: 'draft' as const,
         stepKey,
+        stageIndex,
         organisationId: comment.ownerOrgId,
         organisationName,
         rowVersion: comment.rowVersion,

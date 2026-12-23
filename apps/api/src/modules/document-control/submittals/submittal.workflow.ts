@@ -12,6 +12,7 @@ import type {
   ActorContext,
   AssigneeResolver,
   ClosedEvent,
+  DraftsSeenContext,
   RecordPolicyAttributes,
   RecordRef,
   ReturnedEvent,
@@ -47,7 +48,7 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
       SubmittalReviewRepository,
       'stepOpened' | 'stepDecided' | 'companyOfStep'
     >,
-    private readonly markup: Pick<MarkupSealing, 'seal'> = new MarkupSealing(),
+    private readonly markup: Pick<MarkupSealing, 'seal' | 'assertSeen'> = new MarkupSealing(),
   ) {}
 
   /** The first lock of every path: the submittal row. A company that cannot read it gets 404. */
@@ -152,6 +153,10 @@ export class SubmittalWorkflow implements WorkflowModulePort, AssigneeResolver {
     const { fact, decidedWith } = REVIEW_STEPS[key];
     const company = await this.reviews.companyOfStep(tx, context.instanceId, fact);
     throw noReviewer(company ?? 'The company of the next step', decidedWith);
+  }
+
+  assertDraftsSeen(tx: TenantTransaction, { stepId, seen }: DraftsSeenContext): Promise<void> {
+    return this.markup.assertSeen(tx, stepId, seen);
   }
 
   /**

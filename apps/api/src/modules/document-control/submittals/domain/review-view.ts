@@ -1,9 +1,8 @@
 /**
  * What each company sees of a review round, with no database. Who may read a submittal is row
  * security's question; this one is what that reader is told about each step (design 02 §3.3):
- * that it is open, with whom and since when, always; its outcome and comment only to the company
- * that decides it, until the round has ended. The contractor's internal check stays with the
- * contractor for good.
+ * that it is open, with whom and since when, always; its outcome and comment as `mayReadResult`
+ * says.
  */
 import {
   DEFAULT_SUBMITTAL_OUTCOME_CODES,
@@ -66,13 +65,32 @@ export const ENDED_STATES: ReadonlySet<SubmittalState> = new Set([
 export const isSubmittalOutcome = (value: string | null): value is SubmittalOutcome =>
   SUBMITTAL_OUTCOMES.some((outcome) => outcome === value);
 
+type PlacedStep = Pick<ReviewStepRecord, 'stepKey' | 'organisationId' | 'stageIndex'>;
+type RoundStep = PlacedStep & Pick<ReviewStepRecord, 'status'>;
+
+/**
+ * Who is told the outcome, the comment and the sealed markup of a step (RULINGS §26): its company;
+ * a later reviewer of the same round once its own step has opened; everybody else when the round
+ * has ended. The contractor's internal check is never told to anybody else.
+ */
 export function mayReadResult(
-  step: Pick<ReviewStepRecord, 'stepKey' | 'organisationId'>,
+  step: PlacedStep,
   orgId: string,
   state: SubmittalState,
+  round: readonly RoundStep[],
 ): boolean {
   if (step.organisationId === orgId) return true;
-  return ENDED_STATES.has(state) && !INTERNAL_STEP_KEYS.has(step.stepKey);
+  if (INTERNAL_STEP_KEYS.has(step.stepKey)) return false;
+  return (
+    ENDED_STATES.has(state) ||
+    round.some(
+      (own) =>
+        own.organisationId === orgId &&
+        !INTERNAL_STEP_KEYS.has(own.stepKey) &&
+        own.stageIndex > step.stageIndex &&
+        (own.status === 'open' || own.status === 'decided'),
+    )
+  );
 }
 
 function choicesOf(
@@ -106,7 +124,7 @@ export function reviewStepsFor(
   round: ReviewRound,
 ): (SubmittalReviewStep & { readonly comment: string | null })[] {
   return steps.map((step) => {
-    const readable = mayReadResult(step, viewer.orgId, round.state);
+    const readable = mayReadResult(step, viewer.orgId, round.state, steps);
     const outcome = readable && isSubmittalOutcome(step.outcome) ? step.outcome : null;
     return {
       stepId: step.stepId,

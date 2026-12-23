@@ -137,7 +137,7 @@ const quoted = (values: Iterable<string>): SQL =>
 /**
  * A sealed row is read by its author's company, and by the other holders of the revision once the
  * round has ended; never what an internal check wrote. The same rule as for a decision's result
- * (`mayReadResult`), here in the database so that no query can forget it. A company writes sealed
+ * (`mayReadResult`, which the service also applies), here in the database so that no query can forget it. A company writes sealed
  * rows only in its own name.
  */
 function sealedPolicies(
@@ -156,7 +156,14 @@ function sealedPolicies(
       where ${submittalReviewSteps.tenantId} = ${table.tenantId}
         and ${submittalReviewSteps.workflowStepId} = ${table.workflowStepId}
         and ${submittalReviewSteps.stepKey} not in (${quoted(INTERNAL_STEP_KEYS)})
-        and ${submittalRevisions.state} in (${quoted(ENDED_STATES)})
+        and case when ${submittalRevisions.state} in (${quoted(ENDED_STATES)}) then true else exists (
+          select 1 from "submittal_review_steps" "later"
+          where "later"."tenant_id" = ${submittalReviewSteps.tenantId}
+            and "later"."submittal_revision_id" = ${submittalReviewSteps.submittalRevisionId}
+            and "later"."organisation_id" = ${currentPartyOrgId}
+            and "later"."step_key" not in (${quoted(INTERNAL_STEP_KEYS)})
+            and "later"."stage_index" > ${submittalReviewSteps.stageIndex}
+        ) end
     ) end`;
   return [
     ...grtChildPolicies(
