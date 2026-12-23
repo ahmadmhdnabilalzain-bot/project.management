@@ -13,7 +13,7 @@ export type { ProjectMember } from './blocker.project-reads.js';
 export type NewBlocker = typeof blockers.$inferInsert;
 export type BlockerUpdateRow = typeof blockerUpdates.$inferSelect;
 
-/** The columns a life cycle step may write: the ones `pm_app` holds UPDATE on. */
+/** The columns a life cycle step or an edit may write: the ones `pm_app` holds UPDATE on. */
 export type BlockerChange = Partial<
   Pick<
     NewBlocker,
@@ -32,6 +32,14 @@ export type BlockerChange = Partial<
     | 'proxyOrgId'
     | 'causeClass'
     | 'causeAuthorityKind'
+    | 'titleEn'
+    | 'titleAr'
+    | 'description'
+    | 'lang'
+    | 'impactLevel'
+    | 'crewIdleCount'
+    | 'estimatedDelayDays'
+    | 'locationId'
   >
 > &
   Pick<NewBlocker, 'updatedBy' | 'updatedAt'>;

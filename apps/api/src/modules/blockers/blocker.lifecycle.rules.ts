@@ -1,4 +1,4 @@
-import { BLOCKER_STEPS, type BlockerStep } from '@pm/contracts';
+import { type BlockerAction, BLOCKER_STEPS, type BlockerStep } from '@pm/contracts';
 import type { Permission } from '@pm/policy';
 import type { Blocker, BlockerStatus, BlockerViewer } from './blocker.model.js';
 import { may, type Standing } from './blocker.visibility.js';
@@ -119,16 +119,40 @@ export function isTheirs(
   );
 }
 
-/** The steps a caller is offered, as `apply` would take them from this blocker. */
+/**
+ * Editing is the blocked side's (design section 4), with `blocker:edit`, and only until the holding
+ * company has acknowledged: what it accepted is not rewritten afterwards.
+ */
+export function mayEdit(
+  blocker: Blocker,
+  viewer: BlockerViewer,
+  standing: Standing,
+  locationPath: string | null,
+): boolean {
+  return (
+    standing.active &&
+    onSide(blocker, 'blocked', { orgId: viewer.principal.orgId, oversees: standing.oversees }) &&
+    may(viewer, 'blocker:edit', { locationPath, discipline: blocker.discipline })
+  );
+}
+
+export const stateAllowsEdit = (blocker: Blocker): boolean =>
+  blocker.status === 'open' && blocker.acknowledgedAt === null;
+
+/** What a caller is offered, as `apply` and the edit would take it from this blocker. */
 export const stepsFor = (
   blocker: Blocker,
   viewer: BlockerViewer,
   standing: Standing,
   locationPath: string | null,
-): BlockerStep[] =>
-  BLOCKER_STEPS.filter(
+): BlockerAction[] => [
+  ...BLOCKER_STEPS.filter(
     (step) => stateAllows(step, blocker) && isTheirs(step, blocker, viewer, standing, locationPath),
-  );
+  ),
+  ...(stateAllowsEdit(blocker) && mayEdit(blocker, viewer, standing, locationPath)
+    ? (['edit'] as const)
+    : []),
+];
 
 /** Whether the organisation is on the given side. A proxy acts for the party it stands in for. */
 export function onSide(

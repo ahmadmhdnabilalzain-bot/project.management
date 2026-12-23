@@ -15,6 +15,7 @@ import { AttachmentsModule } from '../attachments/attachments.module.js';
 import { blockerAttachments } from './blocker.attachments.js';
 import { BlockerCommands } from './blocker.commands.js';
 import { BlockerController } from './blocker.controller.js';
+import { BlockerEditing } from './blocker.editing.js';
 import { BlockerLifecycleService } from './blocker.lifecycle.service.js';
 import { BlockerReading } from './blocker.reading.js';
 import { BlockerRepository } from './blocker.repository.js';
@@ -90,6 +91,19 @@ import { Blockers, BlockerSources } from './blockers.port.js';
           clock: systemClock,
           logger,
         });
+      },
+    },
+    {
+      provide: BlockerEditing,
+      inject: [BlockerRepository, MoneyGuard, AuditWriter, PinoLogger],
+      useFactory: (
+        repository: BlockerRepository,
+        moneyGuard: MoneyGuard,
+        audit: AuditWriter,
+        logger: PinoLogger,
+      ): BlockerEditing => {
+        logger.setContext(BlockerEditing.name);
+        return new BlockerEditing({ repository, moneyGuard, audit, clock: systemClock, logger });
       },
     },
     {

@@ -127,7 +127,7 @@ describe('one blocker with its life', () => {
     const reader = await detailOf(id);
 
     expect(holder.actions).toEqual(['acknowledge', 'resolve', 'redate']);
-    expect(raiser.actions).toEqual(['escalate', 'cancel', 'reassign']);
+    expect(raiser.actions).toEqual(['escalate', 'cancel', 'reassign', 'edit']);
     expect(reader.actions).toEqual([]);
     // Every offered step is taken by the server: the list is the server's own rule.
     asRole(sub);
@@ -232,5 +232,110 @@ describe('files of a blocker', () => {
     expect(await access(main, id, limited)).toEqual({ add: false, view: false });
     // A blocker without a discipline concerns a discipline-limited role too.
     expect(await access(main, unplaced, trade)).toEqual({ add: true, view: true });
+  });
+});
+
+describe('editing an open blocker', () => {
+  const patch = (id: string, version: number, payload: object) =>
+    app.inject({
+      method: 'PATCH',
+      url: `${BASE}/blockers/${id}`,
+      headers: { 'if-match': `"${String(version)}"` },
+      payload,
+    });
+
+  it('changes the words, the impact and the place, and says so in the history', async () => {
+    const id = await raise();
+    asRole(main);
+
+    const edited = await patch(id, 1, {
+      titleAr: 'السقف غير جاهز',
+      impactLevel: 'stopped',
+      locationId: f.towerB,
+      crewIdleCount: 6,
+      estimatedDelayDays: 2.5,
+    });
+
+    expect(edited.statusCode).toBe(200);
+    expect(edited.headers.etag).toBe('"2"');
+    expect(await detailOf(id)).toMatchObject({
+      titleEn: 'Ceiling not ready',
+      titleAr: 'السقف غير جاهز',
+      impactLevel: 'stopped',
+      locationId: f.towerB,
+      crewIdleCount: 6,
+      estimatedDelayDays: 2.5,
+      neededBy: '2099-01-01',
+      rowVersion: 2,
+      history: [{ kind: 'raised' }, { kind: 'note', byOrgId: main.orgId }],
+    });
+  });
+
+  it('refuses a stale version, a price, no title and a closed blocker', async () => {
+    const id = await raise();
+    asRole(main);
+
+    const money = await patch(id, 1, { description: 'Costs AED 9,000 a day' });
+    const untitled = await patch(id, 1, { titleEn: null });
+    const placeless = await patch(id, 1, { locationId: null });
+    expect((await patch(id, 1, { impactLevel: 'low' })).statusCode).toBe(200);
+    const stale = await patch(id, 1, { impactLevel: 'high' });
+    expect((await step(id, 'cancel', 2, { reason: 'Raised twice' })).statusCode).toBe(200);
+    const closed = await patch(id, 3, { impactLevel: 'high' });
+
+    expect(money.json()).toMatchObject({ code: 'MONEY_IN_TEXT' });
+    expect(untitled.statusCode).toBe(400);
+    expect(placeless.statusCode).toBe(400);
+    expect(stale.json()).toMatchObject({ code: 'STALE_VERSION' });
+    expect(closed.json()).toMatchObject({ code: 'BLOCKER_NOT_OPEN' });
+  });
+
+  it('closes once the holding company has acknowledged', async () => {
+    const id = await raise();
+    asRole(sub);
+    expect((await step(id, 'acknowledge', 1)).statusCode).toBe(200);
+    asRole(main);
+
+    const late = await patch(id, 2, { description: 'Something else now' });
+
+    expect(late.statusCode).toBe(409);
+    expect((await detailOf(id)).actions).not.toContain('edit');
+  });
+
+  it('is not the holding side’s, nor a reader’s', async () => {
+    const id = await raise();
+
+    asRole(sub);
+    const holder = await patch(id, 1, { impactLevel: 'low' });
+    asRole(main, role('quantity_surveyor'));
+    const reader = await patch(id, 1, { impactLevel: 'low' });
+
+    expect(holder.statusCode).toBe(403);
+    expect(reader.statusCode).toBe(403);
+  });
+});
+
+describe('the place and trade filters', () => {
+  const listed = async (query: string): Promise<string[]> => {
+    asRole(main);
+    const response = await app.inject({
+      method: 'GET',
+      url: `${BASE}/blockers?limit=100&${query}`,
+    });
+    expect(response.statusCode).toBe(200);
+    return response.json<{ items: { id: string }[] }>().items.map((item) => item.id);
+  };
+
+  it('take a place with everything under it, and one trade', async () => {
+    const building = await createNode(f.db.locations, ctxA, PROJECT_A1, f.towerA, 'building', 'B1');
+    const inside = await raise({ locationId: building.id, discipline: 'MEP' });
+    const elsewhere = await raise({ locationId: f.towerB });
+
+    const tower = await listed(`locationId=${f.towerA}`);
+
+    expect(tower).toContain(inside);
+    expect(tower).not.toContain(elsewhere);
+    expect(await listed('discipline=MEP')).toEqual([inside]);
+    expect(await listed(`locationId=${randomUUID()}`)).toEqual([]);
   });
 });

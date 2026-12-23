@@ -1,6 +1,6 @@
-import { Body, Controller, Inject, Param, Query, Req, Res } from '@nestjs/common';
+import { Body, Controller, Headers, Inject, Param, Query, Req, Res } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { formatRowVersionEtag } from '../../platform/concurrency/index.js';
+import { formatRowVersionEtag, parseIfMatch } from '../../platform/concurrency/index.js';
 import {
   getRequestPrincipal,
   RequirePermission,
@@ -46,6 +46,9 @@ import {
   type BlockerDetail,
   type BlockerDirectory,
   getBlockerDirectoryRoute,
+  type EditBlockerRequest,
+  editBlockerRequestSchema,
+  editBlockerRoute,
 } from '@pm/contracts';
 import {
   type BlockerCommandRequest,
@@ -53,6 +56,7 @@ import {
   BlockerCommands,
   toResponse,
 } from './blocker.commands.js';
+import { BlockerEditing } from './blocker.editing.js';
 import { blockerForbidden } from './blocker.errors.js';
 import { BlockerReading } from './blocker.reading.js';
 import type { BlockerViewer, RaisedBlocker } from './blocker.model.js';
@@ -79,6 +83,7 @@ export class BlockerController {
     @Inject(BlockerCommands) private readonly commands: BlockerCommands,
     @Inject(CursorSigner) private readonly cursors: CursorSigner,
     @Inject(BlockerReading) private readonly reading: BlockerReading,
+    @Inject(BlockerEditing) private readonly editing: BlockerEditing,
   ) {}
 
   @Route(listBlockersRoute)
@@ -122,6 +127,24 @@ export class BlockerController {
     @Param('projectId', idPipe) projectId: string,
   ): Promise<BlockerDirectory> {
     return this.scoped(request, projectId, (tx, viewer) => this.reading.directory(tx, viewer));
+  }
+
+  @Route(editBlockerRoute)
+  @RequirePermission('blocker:edit', editResource)
+  async edit(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Param('projectId', idPipe) projectId: string,
+    @Param('blockerId', idPipe) blockerId: string,
+    @Headers('if-match') ifMatch: string | undefined,
+    @Body(new ZodValidationPipe(editBlockerRequestSchema)) body: EditBlockerRequest,
+  ): Promise<BlockerResponse> {
+    const version = parseIfMatch(ifMatch);
+    const blocker = await this.scoped(request, projectId, (tx, viewer) =>
+      this.editing.edit(tx, viewer, blockerId, version, body),
+    );
+    reply.header('etag', formatRowVersionEtag(blocker.rowVersion));
+    return toResponse(blocker);
   }
 
   @Route(raiseBlockerRoute)

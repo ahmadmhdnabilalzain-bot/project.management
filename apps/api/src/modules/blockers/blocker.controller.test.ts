@@ -6,6 +6,7 @@ import type { Database } from '../../platform/database/database.js';
 import { CursorSigner } from '../../platform/http/cursor/signed-cursor.js';
 import type { BlockerCommands } from './blocker.commands.js';
 import { BlockerController } from './blocker.controller.js';
+import type { BlockerEditing } from './blocker.editing.js';
 import type { BlockerReading } from './blocker.reading.js';
 import type { BlockerService } from './blocker.service.js';
 
@@ -21,6 +22,7 @@ describe('a cursor of the blocker list', () => {
     createStub<BlockerCommands>({}),
     new CursorSigner(randomBytes(32), { now: () => new Date() }),
     createStub<BlockerReading>({}),
+    createStub<BlockerEditing>({}),
   );
   const request = createStub<PrincipalRequest>({
     headers: {},

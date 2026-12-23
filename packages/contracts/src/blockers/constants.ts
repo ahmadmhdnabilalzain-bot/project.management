@@ -58,6 +58,10 @@ export const BLOCKER_STEPS = [
 ] as const;
 export type BlockerStep = (typeof BLOCKER_STEPS)[number];
 
+/** What a caller may be offered on a blocker: a life cycle step, or changing what it says. */
+export const BLOCKER_ACTIONS = [...BLOCKER_STEPS, 'edit'] as const;
+export type BlockerAction = (typeof BLOCKER_ACTIONS)[number];
+
 /**
  * The record types a blocker may point at, each with the table class of the subject (section 2.2b).
  * No contract-class (CON) type is ever listed (leader ruling R7). A GRT subject needs

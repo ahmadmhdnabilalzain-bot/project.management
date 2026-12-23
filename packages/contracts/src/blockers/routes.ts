@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
 import { defineRoute, LIST_CURSOR_MAX } from '../route-contract.js';
 import {
+  BLOCKER_ACTIONS,
   BLOCKER_CAUSE_CLASSES,
   BLOCKER_HISTORY_KINDS,
   BLOCKER_IMPACT_LEVELS,
@@ -9,7 +10,6 @@ import {
   BLOCKER_SOURCE_KINDS,
   BLOCKER_SOURCE_TYPES,
   BLOCKER_STATUSES,
-  BLOCKER_STEPS,
   type BlockerSourceType,
 } from './constants.js';
 
@@ -87,6 +87,25 @@ export const raiseBlockerRequestSchema = z
 export type RaiseBlockerRequest = z.infer<typeof raiseBlockerRequestSchema>;
 
 export const idParamSchema = z.uuid();
+
+/**
+ * Changes what an open blocker says. Only the fields sent change; `null` clears one. A title in
+ * one language and a place or activity must remain.
+ */
+export const editBlockerRequestSchema = z
+  .strictObject({
+    titleEn: title.nullable(),
+    titleAr: title.nullable(),
+    description: z.string().trim().min(1).max(MAX_DESCRIPTION).nullable(),
+    lang: z.enum(['en', 'ar']).nullable(),
+    impactLevel: z.enum(BLOCKER_IMPACT_LEVELS),
+    locationId: z.uuid().nullable(),
+    crewIdleCount: z.number().int().min(0).max(100_000).nullable(),
+    estimatedDelayDays: z.number().min(0).max(999.9).multipleOf(0.1).nullable(),
+  })
+  .partial()
+  .refine((patch) => Object.keys(patch).length > 0, 'at least one field is required');
+export type EditBlockerRequest = z.infer<typeof editBlockerRequestSchema>;
 
 const note = z.string().trim().min(1).max(MAX_DESCRIPTION);
 const noted = { note: note.optional(), lang: z.enum(['en', 'ar']).optional() };
@@ -183,8 +202,8 @@ export type BlockerHistoryEntry = z.infer<typeof blockerHistoryEntrySchema>;
 export const blockerDetailSchema = blockerSchema.extend({
   /** Oldest first. */
   history: z.array(blockerHistoryEntrySchema),
-  /** The steps this caller may take on the blocker as it now stands. The server decides again. */
-  actions: z.array(z.enum(BLOCKER_STEPS)),
+  /** What this caller may do on the blocker as it now stands. The server decides again. */
+  actions: z.array(z.enum(BLOCKER_ACTIONS)),
 });
 export type BlockerDetail = z.infer<typeof blockerDetailSchema>;
 
@@ -265,6 +284,21 @@ export const getBlockerRoute = defineRoute({
   summary: 'One blocker',
   tags: ['blockers'],
   responses: { 200: { description: 'The blocker.', schema: blockerDetailSchema }, ...common },
+});
+
+export const editBlockerRoute = defineRoute({
+  operationId: 'editBlocker',
+  method: 'patch',
+  path: '/v1/projects/{projectId}/blockers/{blockerId}',
+  summary: 'Change the words, the impact or the place of an open blocker',
+  tags: ['blockers'],
+  responses: {
+    200: { description: 'The blocker.', schema: blockerSchema },
+    409: problem('STALE_VERSION: If-Match is no longer current.'),
+    422: problem('BLOCKER_NOT_OPEN, MONEY_IN_TEXT, REFERENCE_INVALID or STAGE_GATE_CLOSED.'),
+    428: problem('PRECONDITION_REQUIRED: no If-Match header.'),
+    ...common,
+  },
 });
 
 export const getBlockerDirectoryRoute = defineRoute({
@@ -349,6 +383,7 @@ export const reassignBlockerRoute = stepRoute(
 export const BLOCKER_ROUTES = [
   listBlockersRoute,
   getBlockerRoute,
+  editBlockerRoute,
   getBlockerDirectoryRoute,
   raiseBlockerRoute,
   acknowledgeBlockerRoute,
