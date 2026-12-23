@@ -1,0 +1,351 @@
+import { z } from 'zod';
+import { moneyFreeText } from '../money-guard/zod.js';
+import { PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '../problem.js';
+import { defineRoute } from '../routes.js';
+import { WEATHER_EVENTS, WEATHER_LIMITS } from './limits.js';
+import {
+  DSR_SECTION_STATUSES,
+  DSR_SITE_STATUSES,
+  DSR_STATUSES,
+  DSR_WEATHER_BASES,
+  MAX_DSR_TEXT_LENGTH,
+} from './report-values.js';
+
+const words = moneyFreeText(z.string().trim().min(1).max(MAX_DSR_TEXT_LENGTH));
+const lang = z.enum(['en', 'ar']);
+const siteTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+const stamp = z.iso.datetime();
+const measure = ({ min, max }: { readonly min: number; readonly max: number }) =>
+  z.number().min(min).max(max).nullable();
+
+export const dsrWeatherSchema = z.object({
+  basis: z.enum(DSR_WEATHER_BASES),
+  minTempC: z.number().nullable(),
+  maxTempC: z.number().nullable(),
+  maxHumidityPct: z.number().nullable(),
+  maxWindKmh: z.number().nullable(),
+  rainMm: z.number().nullable(),
+  events: z.array(z.enum(WEATHER_EVENTS)),
+  observationCount: z.number().int(),
+  stationId: z.string().nullable(),
+  distanceToSiteM: z.number().int().nullable(),
+  overrideReason: z.string().nullable(),
+  capturedAt: stamp,
+});
+
+export const dsrWorkLineSchema = z.object({
+  id: z.uuid(),
+  clientId: z.uuid().nullable(),
+  wbsNodeId: z.uuid().nullable(),
+  workTypeText: z.string().nullable(),
+  locationId: z.uuid(),
+  description: z.string(),
+  lang,
+  quantityDone: z.number().nullable(),
+  uom: z.string().nullable(),
+  rowVersion: z.number().int(),
+});
+
+export const dsrEvidenceSchema = z.object({
+  id: z.uuid(),
+  attachmentId: z.uuid(),
+  workLineId: z.uuid().nullable(),
+  capturedAtDevice: stamp.nullable(),
+  /** Taken with no signal: the device's clock is all that says when. */
+  queuedOffline: z.boolean(),
+  createdAt: stamp,
+});
+
+export const dsrSectionSchema = z.object({
+  id: z.uuid(),
+  organisationId: z.uuid(),
+  isCompilerSection: z.boolean(),
+  status: z.enum(DSR_SECTION_STATUSES),
+  noActivity: z.boolean(),
+  summaryText: z.string().nullable(),
+  lang,
+  submittedAt: stamp.nullable(),
+  rowVersion: z.number().int(),
+  workLines: z.array(dsrWorkLineSchema),
+  evidence: z.array(dsrEvidenceSchema),
+});
+
+export const dsrSummarySchema = z.object({
+  id: z.uuid(),
+  ref: z.string(),
+  organisationId: z.uuid(),
+  reportDate: z.iso.date(),
+  locationId: z.uuid().nullable(),
+  status: z.enum(DSR_STATUSES),
+  siteStatus: z.enum(DSR_SITE_STATUSES).nullable(),
+  lateEntry: z.boolean(),
+  submissionNo: z.number().int(),
+  submittedAt: stamp.nullable(),
+  countersignedAt: stamp.nullable(),
+  rowVersion: z.number().int(),
+});
+
+export const dsrSchema = dsrSummarySchema.extend({
+  stopReason: z.string().nullable(),
+  workingHoursStart: siteTime.nullable(),
+  workingHoursEnd: siteTime.nullable(),
+  summaryText: z.string().nullable(),
+  lang,
+  lateReason: z.string().nullable(),
+  lockDueAt: stamp.nullable(),
+  lockedAt: stamp.nullable(),
+  lockedHash: z.string().nullable(),
+  weather: dsrWeatherSchema.nullable(),
+  sections: z.array(dsrSectionSchema),
+  /**
+   * People on site when the report was last sent, by company and trade, as the headcount is
+   * published: numbers only. A null company is "other employers", a null trade "other trades".
+   */
+  manpower: z.array(
+    z.object({
+      organisationId: z.uuid().nullable(),
+      tradeCode: z.string().nullable(),
+      headcount: z.number().int().positive(),
+    }),
+  ),
+});
+
+export const ensureDsrRequestSchema = z.strictObject({
+  locationId: z.uuid().nullish(),
+  /** Needed for a day older than the project's backfill window. */
+  lateReason: words.nullish(),
+});
+
+export const listDsrQuerySchema = z
+  .strictObject({ from: z.iso.date(), to: z.iso.date() })
+  .refine(({ from, to }) => from <= to && Date.parse(to) - Date.parse(from) <= 92 * 86_400_000, {
+    message: 'Ask for at most 93 days, from before to.',
+    path: ['to'],
+  });
+
+export const updateDsrRequestSchema = z
+  .strictObject({
+    siteStatus: z.enum(DSR_SITE_STATUSES).nullable(),
+    stopReason: words.nullable(),
+    workingHoursStart: siteTime.nullable(),
+    workingHoursEnd: siteTime.nullable(),
+    summaryText: words.nullable(),
+    lang,
+    lateReason: words,
+  })
+  .partial()
+  .refine((body) => Object.keys(body).length > 0, { message: 'Change at least one field.' });
+
+/** Typed weather for the report. Without a body the day's entry or the station's readings are used. */
+export const putDsrWeatherRequestSchema = z.strictObject({
+  typed: z
+    .strictObject({
+      minTempC: measure(WEATHER_LIMITS.temperatureC),
+      maxTempC: measure(WEATHER_LIMITS.temperatureC),
+      maxHumidityPct: measure(WEATHER_LIMITS.humidityPct),
+      maxWindKmh: measure(WEATHER_LIMITS.windSpeedKmh),
+      rainMm: measure(WEATHER_LIMITS.rainMm),
+      events: z.array(z.enum(WEATHER_EVENTS)).max(WEATHER_EVENTS.length),
+      reason: words,
+    })
+    .nullish(),
+});
+
+export const openDsrSectionRequestSchema = z.strictObject({ organisationId: z.uuid() });
+
+export const updateDsrSectionRequestSchema = z
+  .strictObject({ noActivity: z.boolean(), summaryText: words.nullable(), lang })
+  .partial()
+  .refine((body) => Object.keys(body).length > 0, { message: 'Change at least one field.' });
+
+const workLineFields = {
+  wbsNodeId: z.uuid().nullish(),
+  workTypeText: moneyFreeText(z.string().trim().min(1).max(200)).nullish(),
+  locationId: z.uuid(),
+  description: words,
+  lang: lang.default('en'),
+  quantityDone: z.number().min(0).max(99_999_999_999).nullish(),
+  uom: moneyFreeText(z.string().trim().min(1).max(20)).nullish(),
+};
+
+export const addDsrWorkLineRequestSchema = z.strictObject({
+  clientId: z.uuid().optional(),
+  ...workLineFields,
+});
+
+export const updateDsrWorkLineRequestSchema = z.strictObject(workLineFields);
+
+export const addDsrEvidenceRequestSchema = z.strictObject({
+  attachmentId: z.uuid(),
+  workLineId: z.uuid().nullish(),
+  capturedAtDevice: stamp.nullish(),
+  queuedOffline: z.boolean().default(false),
+});
+
+export type Dsr = z.infer<typeof dsrSchema>;
+export type DsrSummary = z.infer<typeof dsrSummarySchema>;
+export type DsrSection = z.infer<typeof dsrSectionSchema>;
+export type EnsureDsrRequest = z.infer<typeof ensureDsrRequestSchema>;
+export type ListDsrQuery = z.infer<typeof listDsrQuerySchema>;
+export type UpdateDsrRequest = z.infer<typeof updateDsrRequestSchema>;
+export type PutDsrWeatherRequest = z.infer<typeof putDsrWeatherRequestSchema>;
+export type OpenDsrSectionRequest = z.infer<typeof openDsrSectionRequestSchema>;
+export type UpdateDsrSectionRequest = z.infer<typeof updateDsrSectionRequestSchema>;
+export type AddDsrWorkLineRequest = z.infer<typeof addDsrWorkLineRequestSchema>;
+export type UpdateDsrWorkLineRequest = z.infer<typeof updateDsrWorkLineRequestSchema>;
+export type AddDsrEvidenceRequest = z.infer<typeof addDsrEvidenceRequestSchema>;
+
+const REPORTS = '/v1/projects/{projectId}/daily-reports';
+const SECTIONS = '/v1/projects/{projectId}/dsr-sections/{sectionId}';
+const report = (description: string) => ({ description, schema: dsrSchema });
+const problem = (description: string) => ({
+  description,
+  contentType: PROBLEM_CONTENT_TYPE,
+  schema: problemDetailsSchema,
+});
+const tags = ['site'];
+
+export const listDsrRoute = defineRoute({
+  operationId: 'listDailyReports',
+  method: 'get',
+  path: REPORTS,
+  summary: 'Daily site reports of a period, newest day first. Another company sees no draft',
+  tags,
+  responses: {
+    200: { description: 'The reports.', schema: z.object({ items: z.array(dsrSummarySchema) }) },
+  },
+});
+
+export const getDsrRoute = defineRoute({
+  operationId: 'getDailyReport',
+  method: 'get',
+  path: `${REPORTS}/{reportId}`,
+  summary: 'One daily report with its weather, sections, work and evidence',
+  tags,
+  responses: { 200: report('The report.'), 404: problem('No such report for this caller.') },
+});
+
+export const ensureDsrRoute = defineRoute({
+  operationId: 'ensureDailyReport',
+  method: 'put',
+  path: `${REPORTS}/by-key/{reportDate}`,
+  summary: "Open the caller's company's report of a day: made once, then returned",
+  tags,
+  responses: { 200: report('The report that was there.'), 201: report('The new report.') },
+});
+
+export const updateDsrRoute = defineRoute({
+  operationId: 'updateDailyReport',
+  method: 'patch',
+  path: `${REPORTS}/{reportId}`,
+  summary: 'Change the header of a report that is still open (If-Match)',
+  tags,
+  responses: { 200: report('The report.'), 404: problem('No such report for this caller.') },
+});
+
+export const putDsrWeatherRoute = defineRoute({
+  operationId: 'putDailyReportWeather',
+  method: 'put',
+  path: `${REPORTS}/{reportId}/weather`,
+  summary: "Record the report day's weather, typed or taken from the day's records",
+  tags,
+  responses: { 200: report('The report.'), 404: problem('No such report for this caller.') },
+});
+
+export const openDsrSectionRoute = defineRoute({
+  operationId: 'openDailyReportSection',
+  method: 'post',
+  path: `${REPORTS}/{reportId}/sections`,
+  summary: "Open a company's section on an open report; once per company",
+  tags,
+  responses: { 200: report('The section was there.'), 201: report('The section is open.') },
+});
+
+export const updateDsrSectionRoute = defineRoute({
+  operationId: 'updateDailyReportSection',
+  method: 'patch',
+  path: SECTIONS,
+  summary: "Change one's own open section (If-Match)",
+  tags,
+  responses: { 200: report('The report.'), 404: problem('No such report for this caller.') },
+});
+
+export const submitDsrSectionRoute = defineRoute({
+  operationId: 'submitDailyReportSection',
+  method: 'post',
+  path: `${SECTIONS}/submit`,
+  summary: "Hand one's own section to the compiling company (If-Match)",
+  tags,
+  responses: { 200: report('The report.'), 404: problem('No such report for this caller.') },
+});
+
+export const returnDsrSectionRoute = defineRoute({
+  operationId: 'returnDailyReportSection',
+  method: 'post',
+  path: `${SECTIONS}/return`,
+  summary: 'The compiling company sends a submitted section back (If-Match)',
+  tags,
+  responses: { 200: report('The report.'), 404: problem('No such report for this caller.') },
+});
+
+export const addDsrWorkLineRoute = defineRoute({
+  operationId: 'addDailyReportWorkLine',
+  method: 'post',
+  path: `${SECTIONS}/work-lines`,
+  summary: "Add a line of work to one's own open section; the same clientId adds it once",
+  tags,
+  responses: { 200: report('The line was there.'), 201: report('The line is added.') },
+});
+
+export const updateDsrWorkLineRoute = defineRoute({
+  operationId: 'updateDailyReportWorkLine',
+  method: 'put',
+  path: `${SECTIONS}/work-lines/{lineId}`,
+  summary: 'Rewrite a line of work (If-Match of the line)',
+  tags,
+  responses: { 200: report('The report.'), 404: problem('No such report for this caller.') },
+});
+
+export const removeDsrWorkLineRoute = defineRoute({
+  operationId: 'removeDailyReportWorkLine',
+  method: 'delete',
+  path: `${SECTIONS}/work-lines/{lineId}`,
+  summary: 'Remove a line from an open section (If-Match of the line)',
+  tags,
+  responses: { 200: report('The report.'), 404: problem('No such report for this caller.') },
+});
+
+export const addDsrEvidenceRoute = defineRoute({
+  operationId: 'addDailyReportEvidence',
+  method: 'post',
+  path: `${SECTIONS}/evidence`,
+  summary: 'Name an uploaded file of the section as evidence, with what it shows',
+  tags,
+  responses: { 200: report('It was there.'), 201: report('The evidence is recorded.') },
+});
+
+export const submitDsrRoute = defineRoute({
+  operationId: 'submitDailyReport',
+  method: 'post',
+  path: `${REPORTS}/{reportId}/submit`,
+  summary: "Send the report for the consultant's look (If-Match)",
+  tags,
+  responses: { 200: report('The report, sent.') },
+});
+
+export const DSR_ROUTES = [
+  listDsrRoute,
+  getDsrRoute,
+  ensureDsrRoute,
+  updateDsrRoute,
+  putDsrWeatherRoute,
+  openDsrSectionRoute,
+  updateDsrSectionRoute,
+  submitDsrSectionRoute,
+  returnDsrSectionRoute,
+  addDsrWorkLineRoute,
+  updateDsrWorkLineRoute,
+  removeDsrWorkLineRoute,
+  addDsrEvidenceRoute,
+  submitDsrRoute,
+] as const;

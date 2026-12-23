@@ -154,6 +154,8 @@ export const PRODUCT_MODULES = {
       'agenda_item',
       'site_project_settings',
       'site_weather_entry',
+      'daily_site_report',
+      'dsr_section',
     ],
   },
   signatures: core('Platform: approvals and stamps are sealed with it.', ['signature']),

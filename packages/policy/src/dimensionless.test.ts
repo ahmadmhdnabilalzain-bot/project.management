@@ -22,6 +22,7 @@ describe('the list of record types without dimensions', () => {
   it('holds exactly these, so that adding one is a reviewed change', () => {
     expect(Object.keys(TYPES_WITHOUT_DIMENSIONS).sort()).toEqual([
       'attendance_headcount',
+      'daily_site_report',
       'drawing_register',
       'form_template',
       'meeting',
@@ -35,6 +36,7 @@ describe('the list of record types without dimensions', () => {
 
   /** A write skips discipline and area only where a person types a fact about the whole site. */
   const WRITES: Partial<Record<string, readonly Permission[]>> = {
+    daily_site_report: ['dsr:create', 'dsr:edit', 'dsr:submit', 'dsr:review', 'dsr:approve'],
     meeting: ['meeting:create', 'meeting:edit'],
     weather_entry: ['dsr:edit'],
     site_settings: ['project:edit'],

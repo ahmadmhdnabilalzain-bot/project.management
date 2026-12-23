@@ -64,6 +64,20 @@ export const PROBLEM_CODES = {
   /** 422: the matrix names several companies equally; the raiser must choose. */
   blockerHolderAmbiguous: 'BLOCKER_HOLDER_AMBIGUOUS',
   blockerNotOpen: 'BLOCKER_NOT_OPEN',
+  /** 422: the daily report, or the section, is sent or locked and takes no change. */
+  dsrNotEditable: 'DSR_NOT_EDITABLE',
+  /** 422: the company already has a report for that day, above or below that place. */
+  dsrDuplicate: 'DSR_DUPLICATE',
+  /** 422: a day older than the backfill window needs the reason it is late. */
+  dsrLateReasonRequired: 'DSR_LATE_REASON_REQUIRED',
+  /** 422: nothing tells the weather of the report's day. */
+  dsrWeatherMissing: 'DSR_WEATHER_MISSING',
+  /** 422: the report does not say whether the site worked. */
+  dsrSiteStatusMissing: 'DSR_SITE_STATUS_MISSING',
+  /** 422: a section is still being written or was sent back. */
+  dsrSectionOpen: 'DSR_SECTION_OPEN',
+  /** 422: a section says neither what was done nor that nothing was. */
+  dsrSectionEmpty: 'DSR_SECTION_EMPTY',
   /** The new company already has an open blocker for the same source. */
   blockerSourceAlreadyAssigned: 'BLOCKER_SOURCE_ALREADY_ASSIGNED',
   /** 422: an active matrix row already covers this kind, scope and zone. */
