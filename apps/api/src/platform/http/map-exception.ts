@@ -99,6 +99,8 @@ const TITLES: Readonly<Record<DomainProblemCode, string>> = {
   [DOCUMENT_CONTROL_PROBLEM_CODES.submittalFilesNotReady]: 'Submittal Files Not Ready',
   [DOCUMENT_CONTROL_PROBLEM_CODES.revisionInReview]: 'Revision In Review',
   [DOCUMENT_CONTROL_PROBLEM_CODES.submittalNoReviewer]: 'No Reviewer Available',
+  [DOCUMENT_CONTROL_PROBLEM_CODES.submittalCopyNotReady]: 'File Still Being Prepared',
+  [DOCUMENT_CONTROL_PROBLEM_CODES.submittalCopyRefused]: 'File Cannot Be Reviewed',
   [PROBLEM_CODES.revisionFileNotReady]: 'Revision File Not Ready',
   [PROBLEM_CODES.canonicalCopyRestartLimit]: 'Canonical Copy Restart Limit',
   [PROBLEM_CODES.revisionStateInvalid]: 'Revision State Invalid',

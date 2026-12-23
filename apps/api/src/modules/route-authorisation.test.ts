@@ -302,10 +302,13 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   'SiteController.putEntry',
   // Submittals are submissions: from award, or from design with early works (tender design 2.2).
   'SubmittalController.create',
+  'SubmittalController.recall',
   'SubmittalController.removeFile',
   'SubmittalController.setFile',
+  'SubmittalController.startRevision',
   'SubmittalController.submit',
   'SubmittalController.update',
+  'SubmittalController.withdraw',
 ];
 
 describe('the stage gate over the routes', () => {

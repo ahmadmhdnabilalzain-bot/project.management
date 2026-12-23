@@ -10,11 +10,11 @@ reaches pages the cloud sessions cannot. Paste everything below the line.
 
 **Rule 1: you drive everything yourself (L-028).** Run the browser through your browser-automation tool and the terminal through `gh` and `git`, end to end. Never ask the owner to open a page, click, copy or paste. The only allowed owner touchpoint is a GitHub password or 2FA re-confirmation. If a page shows a CAPTCHA, a login wall or a UAE PASS prompt, skip that item and report it as blocked. Never hand it to the owner.
 
-You are a worker for the leading cloud session of the repository `ahmadmhdnabilalzain-bot/project.management`. Clone it or pull `main`, then read `CLAUDE.md` ("If you are a worker session"), `docs/ENGINEERING_STANDARDS.md` and the ledger entry L-055 at the end of `docs/LEDGER.md`. The repository is public: never commit secrets, tokens, credentials or personal data, including any email address.
+You are a worker for the leading cloud session of the repository `ahmadmhdnabilalzain-bot/project.management`. Clone it or pull `main`, then read `CLAUDE.md` ("If you are a worker session"), `docs/ENGINEERING_STANDARDS.md` and the entries L-055, L-059 and L-060 of `docs/LEDGER.md` (L-059 replaces the shared server of L-055). The repository is public: never commit secrets, tokens, credentials or personal data, including any email address.
 
-### Owner decisions that shape this research (L-055)
+### Owner decisions that shape this research (L-055, L-059, L-060)
 
-- **One shared production host.** Every client runs on one multi-tenant deployment in the UAE that we operate. A government client whose rules forbid a shared host gets a dedicated deployment at its cost. So the hosting checks pick that single host, and the government checks must say clearly whether a government entity may use a shared commercial SaaS host, or needs a dedicated or certified one, and which certification.
+- **Every client has its own installation (L-059, L-060).** Two clients never share a server, a database or file storage. We host it, or the client does. So the hosting checks compare UAE hosts for one small installation that is set up again for each client, with the price of one installation. The government checks must say clearly whether a government entity may run its own installation on a commercial cloud host in the UAE, or needs a certified or government host, and which certification.
 - **AI location does not matter to the owner.** The government checks must still say whether any rule stops a government entity's documents from reaching a model hosted outside the UAE.
 - **Attendance integrations come later, through the API of whatever system each site installs.** Research those APIs now so the later adapters are quick (Part B).
 - **Escrow, chat and subcontractor money.** These are settled. Escrow is out of scope. Nothing to research.
@@ -92,7 +92,7 @@ Also confirm, without changing anything, that the `main-protection` ruleset requ
 5. Open a **draft** PR filled in from `.github/pull_request_template.md`. In the description include:
    - counts of confirmed, changed, not found and blocked items;
    - the three most important `changed` findings;
-   - the shared-host and AI-location answer for government clients;
+   - the hosting and AI-location answer for government clients;
    - the attendance fit scores;
    - the deleted branches;
    - the CodeQL alerts dismissed;
