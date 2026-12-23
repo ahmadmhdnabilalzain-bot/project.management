@@ -378,6 +378,9 @@ projects:
             # jdbc:postgresql://<direct host>/keycloak?sslmode=require
             - key: KC_DB_URL
               sync: false
+            # The database's smallest compute allows 112 connections; the default pool is 100.
+            - key: KC_DB_POOL_MAX_SIZE
+              value: '20'
             - key: KC_DB_USERNAME
               value: keycloak
             - key: KC_DB_PASSWORD

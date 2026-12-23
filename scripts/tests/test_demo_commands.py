@@ -26,6 +26,8 @@ class Vendor(BaseHTTPRequestHandler):
     suspended: set[str] = set()
     calls: list[tuple[str, str, object]] = []
     parent_of_showing = "br-main"
+    neon_name = "pm-demo"
+    computes: dict[str, str] = {}
 
     def answer(self, body: object, status: int = 200) -> None:
         data = json.dumps(body).encode()
@@ -37,7 +39,17 @@ class Vendor(BaseHTTPRequestHandler):
     def do_GET(self) -> None:  # noqa: N802
         url = urlsplit(self.path)
         name = parse_qs(url.query).get("name", [""])[0]
-        if url.path == "/render/services":
+        ours = [f"srv-{n}" for n in demo.SERVICES], [f"red-{n}" for n in demo.KEY_VALUE]
+        if url.path == "/render/projects":
+            self.answer([{"project": {"id": "prj-1", "name": demo.RENDER_PROJECT}}])
+        elif url.path == "/render/environments":
+            self.answer([{"environment": {"id": "evm-1", "name": "demo", "serviceIds": ours[0],
+                                          "redisIds": ours[1]}}])  # fmt: skip
+        elif url.path == "/neon/projects/p1":
+            self.answer({"project": {"name": self.neon_name}})
+        elif url.path == "/neon/projects/p1/endpoints":
+            self.answer({"endpoints": [{"id": k, "current_state": v} for k, v in self.computes.items()]})
+        elif url.path == "/render/services":
             state = "suspended" if name in self.suspended else "not_suspended"
             self.answer([{"service": {"id": f"srv-{name}", "name": name, "suspended": state}}])
         elif url.path == "/render/key-value":
@@ -57,6 +69,8 @@ class Vendor(BaseHTTPRequestHandler):
         length = int(self.headers.get("Content-Length") or 0)
         body = json.loads(self.rfile.read(length)) if length else None
         self.calls.append(("POST", self.path, body))
+        if "/endpoints/" in self.path:
+            self.computes[self.path.split("/")[-2]] = "idle"
         self.answer({}, 202)
 
     def log_message(self, *args: object) -> None:
@@ -68,6 +82,8 @@ class DemoCommandTest(unittest.TestCase):
         Vendor.suspended = set()
         Vendor.calls = []
         Vendor.parent_of_showing = "br-main"
+        Vendor.neon_name = "pm-demo"
+        Vendor.computes = {"ep-main": "active", "ep-showing": "idle"}
         server = ThreadingHTTPServer(("127.0.0.1", 0), Vendor)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self.addCleanup(server.server_close)
@@ -97,12 +113,44 @@ class DemoCommandTest(unittest.TestCase):
     def posted(self) -> list[str]:
         return [path for _, path, _ in Vendor.calls]
 
-    def test_off_suspends_every_part_and_the_key_value_stores_last(self) -> None:
-        code, _ = self.run_command("off")
-        self.assertEqual(code, 0)
-        self.assertEqual(len(self.posted()), len(demo.SERVICES) + len(demo.KEY_VALUE))
+    def test_off_suspends_every_part_then_lets_the_databases_sleep(self) -> None:
+        code, output = self.run_command("off")
+        self.assertEqual(code, 0, output)
+        parts = len(demo.SERVICES) + len(demo.KEY_VALUE)
+        self.assertEqual(len(self.posted()), parts + 1)
         self.assertTrue(all(path.endswith("/suspend") for path in self.posted()))
-        self.assertIn("/key-value/", self.posted()[-1])
+        self.assertIn("/key-value/", self.posted()[parts - 1])
+        self.assertEqual(self.posted()[-1], "/neon/projects/p1/endpoints/ep-main/suspend")
+        self.assertIn("2 computes idle", output)
+
+    def test_a_service_outside_the_demo_project_is_never_touched(self) -> None:
+        with mock.patch.object(demo, "SERVICES", (*demo.SERVICES, "another-app")):
+            with mock.patch.object(Vendor, "do_GET", self.project_without_another_app()):
+                code, output = self.run_command("off")
+        self.assertEqual(code, 1)
+        self.assertIn("Nothing is touched outside it", output)
+        self.assertEqual(Vendor.calls, [])
+
+    def project_without_another_app(self):
+        answer_as_usual = Vendor.do_GET
+
+        def do_get(handler: Vendor) -> None:
+            if urlsplit(handler.path).path == "/render/environments":
+                environment = {"id": "evm-1", "name": "demo",
+                               "serviceIds": [f"srv-{n}" for n in demo.SERVICES if n != "another-app"],
+                               "redisIds": [f"red-{n}" for n in demo.KEY_VALUE]}  # fmt: skip
+                handler.answer([{"environment": environment}])
+            else:
+                answer_as_usual(handler)
+
+        return do_get
+
+    def test_another_neon_project_is_refused(self) -> None:
+        Vendor.neon_name = "somebody-elses-app"
+        code, output = self.run_command("reset")
+        self.assertEqual(code, 1)
+        self.assertIn("not touched", output)
+        self.assertEqual(Vendor.calls, [])
 
     def test_on_resumes_only_what_is_off_and_then_checks(self) -> None:
         Vendor.suspended = {"pm-demo-worker", "pm-demo-valkey"}

@@ -5,12 +5,15 @@
     python3 scripts/demo/demo.py on       # resume every part, then check
     python3 scripts/demo/demo.py check    # web, API, sign-in and file store answer
     python3 scripts/demo/demo.py reset    # the data of the prepared state again, between two showings
-    python3 scripts/demo/demo.py off      # suspend every part
+    python3 scripts/demo/demo.py off      # suspend every part and let both databases sleep
 
 Keys come from the environment, never from the command line (docs/deployment/demo-render-neon.md,
 "The day of the showing"): RENDER_API_KEY for status, on and off; NEON_API_KEY and
-NEON_PROJECT_ID for reset. DEMO_WEB_URL, DEMO_AUTH_URL and DEMO_FILES_URL replace the default
+NEON_PROJECT_ID for off and reset. DEMO_WEB_URL, DEMO_AUTH_URL and DEMO_FILES_URL replace the default
 addresses when Render gave a service another name.
+
+Other apps may live in the same accounts. Every command names the demo's own Render project and
+environment, and its Neon project, and refuses to touch anything outside them.
 
 Off stops the compute charges, not the disk of the file store, and possibly not the two key value
 stores (docs/deployment/demo-cost.md). Standard library only.
@@ -25,6 +28,11 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+
+# The only things these commands may touch.
+RENDER_PROJECT = "mubinflow-project-management"
+RENDER_ENVIRONMENT = "demo"
+NEON_PROJECT = "pm-demo"
 
 # In the order they are started: what others need comes first. Stopped in reverse, so the worker
 # goes before the database and queue it keeps busy.
@@ -50,6 +58,7 @@ CHECKS = (
 )  # fmt: skip
 CHECK_SECONDS = 600
 RESET_SECONDS = 300
+SLEEP_SECONDS = 180
 PAUSE_SECONDS = 5
 
 
@@ -86,6 +95,28 @@ class Render:
     def __init__(self) -> None:
         self.base = os.environ.get("RENDER_API_BASE", "https://api.render.com/v1")
         self.key = required("RENDER_API_KEY")
+        self.ours = self.members()
+
+    def members(self) -> set[str]:
+        """The ids of the services and key value stores in the demo's project and environment."""
+        query = urllib.parse.urlencode({"name": RENDER_PROJECT, "limit": 20})
+        projects = [
+            entry["project"]
+            for entry in request("GET", f"{self.base}/projects?{query}", self.key)
+            if entry["project"]["name"] == RENDER_PROJECT
+        ]
+        if len(projects) != 1:
+            raise DemoError(f"Expected one Render project called {RENDER_PROJECT}.")
+        query = urllib.parse.urlencode({"projectId": projects[0]["id"], "limit": 20})
+        environments = [
+            entry["environment"]
+            for entry in request("GET", f"{self.base}/environments?{query}", self.key)
+            if entry["environment"]["name"] == RENDER_ENVIRONMENT
+        ]
+        if len(environments) != 1:
+            raise DemoError(f"{RENDER_PROJECT} has no environment called {RENDER_ENVIRONMENT}.")
+        found = environments[0]
+        return set(found.get("serviceIds") or []) | set(found.get("redisIds") or [])
 
     def find(self, kind: str, name: str) -> dict:
         """The one service or key value instance of this name."""
@@ -94,10 +125,13 @@ class Render:
         found = [
             entry[field]
             for entry in request("GET", f"{self.base}/{path}?{query}", self.key)
-            if entry[field]["name"] == name
+            if entry[field]["name"] == name and entry[field]["id"] in self.ours
         ]
         if len(found) != 1:
-            raise DemoError(f"Expected one {path} entry called {name}, found {len(found)}.")
+            raise DemoError(
+                f"Expected one {path} entry called {name} in {RENDER_PROJECT}/{RENDER_ENVIRONMENT},"
+                f" found {len(found)}. Nothing is touched outside it."
+            )
         return found[0]
 
     def parts(self) -> list[tuple[str, str, bool]]:
@@ -135,7 +169,44 @@ def switch_off() -> None:
         if not suspended:
             render.act(path, "suspend")
             print(f"suspended {name}")
-    print("Off. The file store's disk is still billed (docs/deployment/demo-cost.md).")
+    print("Render is off. The file store's disk is still billed (docs/deployment/demo-cost.md).")
+    sleep_databases()
+
+
+class Neon:
+    """The demo's own Neon project: its name is checked before anything else is asked."""
+
+    def __init__(self) -> None:
+        self.key = required("NEON_API_KEY")
+        base = os.environ.get("NEON_API_BASE", "https://console.neon.tech/api/v2")
+        self.url = f"{base}/projects/{urllib.parse.quote(required('NEON_PROJECT_ID'), safe='')}"
+        name = request("GET", self.url, self.key)["project"]["name"]
+        if name != NEON_PROJECT:
+            raise DemoError(f"That Neon project is not {NEON_PROJECT}: not touched.")
+
+    def get(self, path: str):
+        return request("GET", self.url + path, self.key)
+
+    def post(self, path: str, body: dict | None = None):
+        return request("POST", self.url + path, self.key, body)
+
+
+def sleep_databases() -> None:
+    """Puts every compute of the demo's database project to sleep, and sees that it sleeps."""
+    neon = Neon()
+    for endpoint in neon.get("/endpoints")["endpoints"]:
+        if endpoint["current_state"] != "idle":
+            neon.post(f"/endpoints/{urllib.parse.quote(endpoint['id'], safe='')}/suspend")
+    deadline = time.monotonic() + SLEEP_SECONDS
+    while True:
+        endpoints = neon.get("/endpoints")["endpoints"]
+        awake = [e["id"] for e in endpoints if e["current_state"] != "idle"]
+        if not awake:
+            break
+        if time.monotonic() > deadline:
+            raise DemoError(f"Database computes still awake: {', '.join(awake)}. See the Neon console.")
+        time.sleep(PAUSE_SECONDS)
+    print(f"ok   the database sleeps ({len(endpoints)} computes idle)")
 
 
 def answers(url: str) -> bool:
@@ -159,10 +230,8 @@ def check() -> None:
 
 
 def reset() -> None:
-    base = os.environ.get("NEON_API_BASE", "https://console.neon.tech/api/v2")
-    key = required("NEON_API_KEY")
-    project = urllib.parse.quote(required("NEON_PROJECT_ID"), safe="")
-    listed = request("GET", f"{base}/projects/{project}/branches", key)["branches"]
+    neon = Neon()
+    listed = neon.get("/branches")["branches"]
     branches = {branch["name"]: branch for branch in listed}
     missing = [name for name in (SHOWING_BRANCH, PREPARED_BRANCH) if name not in branches]
     if missing:
@@ -171,11 +240,11 @@ def reset() -> None:
     # Only ever the showing branch, and only from the branch it was made from.
     if showing.get("parent_id") != branches[PREPARED_BRANCH]["id"]:
         raise DemoError(f"Branch {SHOWING_BRANCH} was not made from {PREPARED_BRANCH}: not touched.")
-    url = f"{base}/projects/{project}/branches/{showing['id']}"
-    request("POST", f"{url}/restore", key, {"source_branch_id": branches[PREPARED_BRANCH]["id"]})
+    path = f"/branches/{urllib.parse.quote(showing['id'], safe='')}"
+    neon.post(f"{path}/restore", {"source_branch_id": branches[PREPARED_BRANCH]["id"]})
     deadline = time.monotonic() + RESET_SECONDS
     while True:
-        branch = request("GET", url, key)["branch"]
+        branch = neon.get(path)["branch"]
         if branch.get("current_state") == "ready" and not branch.get("pending_state"):
             break
         if time.monotonic() > deadline:
