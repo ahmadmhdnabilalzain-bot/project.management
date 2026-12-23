@@ -78,7 +78,8 @@ class ReportingFrontend(Frontend):
 
     def skip_entity(self, entity, msg: str) -> None:
         # Switched off or frozen is how the draughter wants it.
-        if msg != "invisible":
+        # What is never drawn is counted once, from the file itself.
+        if msg != "invisible" and entity.dxftype() not in NOT_DRAWN:
             self.problems.add("not-drawn", entity.dxftype())
 
     def log_message(self, message: str) -> None:
@@ -131,15 +132,21 @@ def use_fonts(directory: Path) -> None:
     mark_text()
 
 
+def file_name(path: str) -> str:
+    """The last part of a path as the drawing holds it. A path from Windows uses backslashes, and
+    the folders before the name say things about the machine it was drawn on."""
+    return path.replace("\\", "/").rsplit("/", 1)[-1]
+
+
 def look_for_missing(doc, problems: Problems) -> None:
     for block in doc.blocks:
         record = block.block
         if record is not None and record.dxf.get("flags", 0) & (4 | 8):
-            problems.add("missing-reference", Path(record.dxf.get("xref_path", block.name)).name)
+            problems.add("missing-reference", file_name(record.dxf.get("xref_path", block.name)))
     for definition in doc.objects.query("IMAGEDEF"):
-        problems.add("missing-image", Path(definition.dxf.get("filename", "")).name)
+        problems.add("missing-image", file_name(definition.dxf.get("filename", "")))
     for definition in doc.objects.query("PDFDEFINITION DWFDEFINITION DGNDEFINITION"):
-        problems.add("missing-underlay", Path(definition.dxf.get("filename", "")).name)
+        problems.add("missing-underlay", file_name(definition.dxf.get("filename", "")))
     # Only the styles that some text is written in.
     used = {
         entity.dxf.get("style", "Standard").lower()
@@ -151,10 +158,10 @@ def look_for_missing(doc, problems: Problems) -> None:
             continue
         name = style.dxf.get("font", "")
         if name and not fonts.font_manager.has_font(name):
-            problems.add("replaced-font", Path(name).name)
+            problems.add("replaced-font", file_name(name))
         big = style.dxf.get("bigfont", "")
         if big:
-            problems.add("replaced-font", Path(big).name)
+            problems.add("replaced-font", file_name(big))
     for entity in doc.entitydb.values():
         kind = entity.dxftype()
         if kind in NOT_DRAWN:
