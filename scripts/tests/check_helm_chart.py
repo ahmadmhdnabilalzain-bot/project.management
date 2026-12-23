@@ -884,11 +884,20 @@ class Rendered(unittest.TestCase):
             if obj["kind"] not in ("Deployment", "Job"):
                 self.assertNotIn(migrator, yaml.safe_dump(obj))
 
-    def test_the_sweeper_holds_its_own_login_and_no_other_secret(self) -> None:
+    def test_the_sweeper_holds_its_own_login_and_the_list_and_delete_identity(
+        self,
+    ) -> None:
         (spec,) = [s for label, s in pod_specs(self.objs) if label.startswith("CronJob/")]
         (container,) = spec["containers"]
         secrets = [e["name"] for e in container["env"] if "valueFrom" in e]
-        self.assertEqual(secrets, ["ATTACHMENT_SWEEPER_DATABASE_URL"])
+        self.assertEqual(
+            secrets,
+            [
+                "ATTACHMENT_SWEEPER_DATABASE_URL",
+                "S3_ACCESS_KEY_ID",
+                "S3_SECRET_ACCESS_KEY",
+            ],
+        )
 
     def test_only_the_sweeper_cronjob_gets_the_sweeper_secret(self) -> None:
         sweeper = self.values["database"]["attachmentSweeper"]["secretRef"]["name"]

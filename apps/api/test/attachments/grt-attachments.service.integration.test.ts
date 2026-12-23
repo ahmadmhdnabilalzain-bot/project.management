@@ -62,7 +62,9 @@ beforeAll(async () => {
     recordType: SAMPLE_RECORD_TYPE,
     recordClass: 'GRT',
     get generalDownload() {
-      return servesItsOwnFiles ? ('refused' as const) : undefined;
+      // The property is optional and read each time, so absent is `undefined` here.
+      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- absent is `undefined`
+      return (servesItsOwnFiles ? 'refused' : undefined)!;
     },
     get canonicalCopy() {
       return wantsCopy;

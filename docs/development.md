@@ -655,7 +655,9 @@ exists.** `ATTACHMENT_SCANNER` selects what is bound:
 **Sweeper.** A presigned slot that is never confirmed leaves a `pending_upload` row and possibly an
 object. `pnpm --filter @pm/api sweep:attachments` (built: `node dist/modules/attachments/cli/sweep-attachments.js`)
 closes rows older than `ATTACHMENT_PENDING_MAX_AGE_SECONDS` (marks them `deleted`) and exits
-non-zero if any row failed. It never touches storage: the orphan sweep removes the objects. The Helm
+non-zero if any row or object failed. Unless `ATTACHMENT_ORPHAN_SWEEP` is `off` or no storage is set,
+it then removes the orphaned objects of shared records (dry-run by default; see
+`docs/runbooks/background-processes.md`). It refuses any other database login. The Helm
 chart runs it as a CronJob; the demo does not run it until the worker's scheduler does. It needs
 only its own login and connects as its own role, **`pm_attachment_sweeper`**
 (`ATTACHMENT_SWEEPER_DATABASE_URL`), never as the API: the role is not BYPASSRLS, reads pending

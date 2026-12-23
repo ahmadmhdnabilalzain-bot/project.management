@@ -197,10 +197,14 @@ spec:
         - port: {{ . }}
           protocol: TCP
         {{- end }}
-    # PostgreSQL, outside the cluster.
+    # PostgreSQL, outside the cluster, and the object store for the orphan sweep.
     - to:
         {{- include "pm.externalCidrs" . | nindent 8 }}
       ports:
         - port: {{ .Values.database.port }}
           protocol: TCP
+        {{- if ne .Values.worker.orphanSweep "off" }}
+        - port: {{ include "pm.storagePort" . }}
+          protocol: TCP
+        {{- end }}
 {{- end }}

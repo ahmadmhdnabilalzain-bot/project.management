@@ -123,6 +123,15 @@ A job missing from `jobs` in the `worker started` line has a `job not scheduled`
   own bucket, or set `off`.
 - Its storage identity (`infra/storage/sweep-policy.json`) may list and delete, never read or write.
 
+Files of shared records (keys with `protected-`) are invisible to the worker, which counts them as
+`kept`. The **attachment sweeper** (the CronJob) removes their orphans: a file under `t/` that no
+row names, or whose row is `infected`, once 24 hours old. The same setting, warnings and storage
+identity apply; give the CronJob the same `ATTACHMENT_ORPHAN_SWEEP`. Each run is one whole pass and
+logs `Orphaned objects of shared records swept` with the counts. It saves no place: a run stopped by
+`activeDeadlineSeconds` starts over, so raise the limit if that line stops appearing. The sweeper
+starts only with the `pm_attachment_sweeper` login and exits 1 with `PRIVILEGED_RUNTIME_ROLE`
+otherwise.
+
 ### The workflow timers
 
 The worker logs in a second time, as `pm_timer` (`WORKFLOW_TIMER_DATABASE_URL`; Helm:
