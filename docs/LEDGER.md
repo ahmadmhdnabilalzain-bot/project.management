@@ -864,3 +864,96 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
 - **Interpretation:** the eight files of L-071 go into this repository. This replaces the line of L-071 that kept them out. The rest of L-071 holds: good enough for testing, checked at the source before a client relies on it, and the letters are sent by nobody but the owner.
 - **Enforced in:** `docs/product/source/regulations/`.
 - **Status:** active
+
+### L-073 — 2026-12-23 — The owner's target is tomorrow
+
+- **Source:** chat, session `session_01MHFn2pmJyvNikjPxyrMQCK`, answer to the leader's estimate of 6 to 8 more weeks for Release 1
+- **Verbatim:** "6-8 weeks? my plan is tomorrow"
+- **Interpretation:** the owner wants something finished on 24 December 2026. The leader told the owner that all of Release 1 is not possible by then, and works towards the first demo story, complete and ready to go online. What the owner needs it for has been asked. Nothing that costs money starts without a clear yes (L-070), and no review or check is dropped for speed (L-012).
+- **Enforced in:** the order of work in `docs/HANDOVER.md`.
+- **Status:** active
+
+### L-074 — 2026-12-23 — A project on Render now, Supabase later
+
+- **Source:** chat, session `session_01MHFn2pmJyvNikjPxyrMQCK`
+- **Verbatim:**
+
+  > create one for supabase. free one. and on render a new project.
+  >
+  > leave supabase later. is render enough?
+
+- **Interpretation:** the second message replaces the Supabase part of the first. An empty project for this app exists on Render since 23 December and costs nothing. The demo is planned with Render first. Services that cost money still need a clear yes with the amount (L-070).
+- **Enforced in:** `docs/HANDOVER.md` (Active work).
+- **Status:** active
+
+### L-075 — 2026-12-23 — Tomorrow is a demo for a client
+
+- **Source:** chat, session `session_01MHFn2pmJyvNikjPxyrMQCK`, answer to the question what the target of L-073 is for
+- **Verbatim:** "just for the sake of me showing a demo for a client"
+- **Interpretation:** for 24 December the app is shown, not used: the first demo story with example data that looks like a real project, in English and Arabic. Only synthetic data. What cannot be clicked yet is not shown as if it could.
+- **Enforced in:** the order of work in `docs/HANDOVER.md`.
+- **Status:** active
+
+### L-076 — 2026-12-23 — The interface must look really professional
+
+- **Source:** chat, session `session_01MHFn2pmJyvNikjPxyrMQCK`, about the demo for a client
+- **Verbatim:** "visuals have to be really professional though. i dont want a cheap interface"
+- **Interpretation:** every screen the client sees on the demo is looked at by the leader in both languages, on a laptop and on a projector size, before it is shown. A screen that looks unfinished is improved or left out of the demo. Correct function is not enough.
+- **Enforced in:** the review of the demo screens, `docs/HANDOVER.md`.
+- **Status:** active
+
+### L-077 — 2026-12-23 — Drawings, CAD, printing and notes: no other tool needed
+
+- **Source:** chat, session `session_01MHFn2pmJyvNikjPxyrMQCK`, six messages in a row
+- **Verbatim:**
+
+  > autocad drawing need to be detailed. same as revit
+  >
+  > ability to covert cad to pdf also
+  >
+  > ability to connect to printer on site
+  >
+  > ability to make something on the drawing
+  >
+  > for submittals also. ability to make and add notes
+  >
+  > literally anything that the engineers would need should be done on the app. they should require any extra tools
+
+- **Interpretation:** read as "they should not require any extra tools", in line with L-014 and L-016. Drawings from AutoCAD and Revit are shown in full detail, and the example drawings look like real ones. A CAD file becomes a PDF inside the app. Drawings are printed from the app on the printer of the site. Engineers mark a drawing and add notes, in a submittal and on the drawing. A converter or licence that costs money is asked first, with the amount.
+- **Enforced in:** `docs/design/markup-and-stamps.md`, `docs/HANDOVER.md` (Active work).
+- **Status:** active
+
+### L-078 — 2026-12-23 — The assistant knows the regulations, and its hints are accurate
+
+- **Source:** chat, session `session_01MHFn2pmJyvNikjPxyrMQCK`
+- **Verbatim:**
+
+  > and the AI assistant should be linked and accessing the knowledge and regulations so that he can also give hints. and they have to be accurate 100%
+
+- **Interpretation:** the assistant and the review hints read the regulation reference (L-071, L-072) beside the records of the project. No AI model is right every time, so the rule is built around that: a statement about a regulation is shown only with the entry it comes from, checked by our code and not by the model; what is not in the reference is answered with "not in the reference"; an entry that nobody has confirmed at its source says so; and a limit is compared by our code, never by the model. A hint never blocks and never decides (L-057).
+- **Enforced in:** `docs/design/ai-review-hints.md`, `docs/design/project-assistant.md`, ADR-0008.
+- **Status:** active
+
+### L-079 — 2026-12-23 — The demo stays for more client meetings, on Render alone if that is enough
+
+- **Verbatim:** three messages while the leader asked for the budget of the online demo:
+
+  > so we need neon and supabase?
+  >
+  > why delete after showing? i might keep meeting clients
+  >
+  > if render alone is enough then better
+
+- **Interpretation:** the online demo is kept, paused between meetings and set back to its start for each client. One provider is preferred: the database goes to Render too, if its database lets us create the separate roles that keep the companies apart; only otherwise does it go to Neon. Supabase is not part of it. Not yet a yes to an amount.
+- **Enforced in:** `docs/deployment/demo-cost.md`, `docs/deployment/demo-render-neon.md`.
+- **Status:** active
+
+### L-080 — 2026-12-23 — The demo has no user names and passwords
+
+- **Verbatim:** right after "if render alone is enough then better":
+
+  > cause there wont be user name and passwords for demo
+
+- **Interpretation:** nobody types a user name or a password in the online demo. The person who shows it opens a link and chooses whom to be, for example the contractor or the consultant, and changes sides with a click (L-031, `docs/design/demo-persona-entry.md`).
+- **Enforced in:** `docs/design/demo-persona-entry.md`, `docs/deployment/demo-render-neon.md`.
+- **Status:** active

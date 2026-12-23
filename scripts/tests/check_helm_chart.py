@@ -558,19 +558,14 @@ class WorkerStorage(unittest.TestCase):
         # The worker's orphan sweep, and the sweeper's for the files of shared records.
         self.assertEqual(holders, [("CronJob", "sweeper"), ("Deployment", "worker")])
 
-    def test_off_gives_the_worker_no_storage_at_all(self) -> None:
-        env, documents = self.worker(
-            "--set", "worker.orphanSweep=off", "--set", "worker.documentJobs=false"
-        )
-        self.assertEqual([name for name in env if name.startswith("S3_")], [])
-        self.assertNotIn(443, self.egress_ports(documents))
-
-    def test_off_needs_no_third_identity(self) -> None:
-        unset = ("--set", "objectStorage.sweepCredentialsSecretRef.name=")
-        env, _ = self.worker("--set", "worker.orphanSweep=off", *unset)
-        self.assertEqual(env["ATTACHMENT_ORPHAN_SWEEP"]["value"], "off")
-        gone = ("--set", "objectStorage.sweepCredentialsSecretRef=null")
-        self.worker("--set", "worker.orphanSweep=off", *gone)
+    def test_off_keeps_the_identity_that_removes_infected_files(self) -> None:
+        env, documents = self.worker("--set", "worker.orphanSweep=off")
+        for name in ("S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"):
+            self.assertEqual(env[name]["valueFrom"]["secretKeyRef"]["name"], "pm-s3-sweep")
+        self.assertIn(443, self.egress_ports(documents))
+        unset = ["worker.orphanSweep=off", "objectStorage.sweepCredentialsSecretRef=null"]
+        args = [part for value in unset for part in ("--set", value)]
+        self.assertNotEqual(render(extra_args=args, check=False).returncode, 0)
 
     def test_an_unknown_mode_and_a_missing_identity_are_rejected(self) -> None:
         for override in (
@@ -580,6 +575,97 @@ class WorkerStorage(unittest.TestCase):
         ):
             with self.subTest(override):
                 self.assertNotEqual(render(extra_args=["--set", override], check=False).returncode, 0)
+
+
+class VirusScanner(unittest.TestCase):
+    """ClamAV as its own workload (L-064, RULINGS section 15)."""
+
+    def setUp(self) -> None:
+        self.objs = objects(render().stdout)
+
+    def named(self, kind: str, suffix: str) -> dict:
+        (found,) = [
+            o
+            for o in self.objs
+            if o["kind"] == kind and o["metadata"]["name"].endswith(suffix)
+        ]
+        return found
+
+    def test_without_network_policies_the_operator_has_to_say_so(self) -> None:
+        refused = render({"networkPolicy": {"enabled": False}}, check=False)
+        self.assertNotEqual(refused.returncode, 0)
+        self.assertIn("anyone in the cluster can reach clamd", refused.stderr)
+
+    def test_it_holds_no_login_and_no_secret(self) -> None:
+        spec = self.named("Deployment", "-virus-scanner")["spec"]["template"]["spec"]
+        for container in spec["containers"] + spec["initContainers"]:
+            self.assertNotIn("env", container)
+            self.assertNotIn("envFrom", container)
+        self.assertNotIn("secret", yaml.safe_dump(spec).lower())
+
+    def test_it_runs_the_pinned_official_image_with_a_hard_memory_limit(self) -> None:
+        spec = self.named("Deployment", "-virus-scanner")["spec"]["template"]["spec"]
+        clamd = spec["containers"][0]
+        for container in spec["containers"] + spec["initContainers"]:
+            self.assertRegex(container["image"], r"^clamav/clamav:1\.4\.\d+@sha256:[0-9a-f]{64}$")
+        self.assertEqual(clamd["resources"]["limits"]["memory"], "2560Mi")
+
+    def test_only_the_api_and_the_worker_reach_it(self) -> None:
+        policy = self.named("NetworkPolicy", "-virus-scanner")["spec"]
+        (rule,) = policy["ingress"]
+        self.assertEqual(
+            [p["podSelector"]["matchLabels"]["app.kubernetes.io/component"] for p in rule["from"]],
+            ["api", "worker"],
+        )
+        self.assertEqual([p["port"] for p in rule["ports"]], [3310])
+
+    def test_it_reaches_names_and_the_signature_source_only(self) -> None:
+        dns, source = self.named("NetworkPolicy", "-virus-scanner")["spec"]["egress"]
+        self.assertEqual({p["port"] for p in dns["ports"]}, {53, 5353})
+        self.assertEqual([p["port"] for p in source["ports"]], [443])
+        (peer,) = source["to"]
+        self.assertEqual(peer["ipBlock"]["cidr"], "0.0.0.0/0")
+        for private in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"):
+            self.assertIn(private, peer["ipBlock"]["except"])
+
+    def test_the_source_can_be_narrowed(self) -> None:
+        narrowed = objects(
+            render({"virusScanner": {"signatureSourceCidrs": ["203.0.113.0/24"]}}).stdout
+        )
+        (policy,) = [
+            o
+            for o in narrowed
+            if o["kind"] == "NetworkPolicy" and o["metadata"]["name"].endswith("-virus-scanner")
+        ]
+        self.assertEqual(
+            policy["spec"]["egress"][1]["to"], [{"ipBlock": {"cidr": "203.0.113.0/24"}}]
+        )
+
+    def test_the_api_and_the_worker_are_told_to_use_it(self) -> None:
+        service = self.named("Service", "-virus-scanner")["metadata"]["name"]
+        for suffix in ("-api", "-worker"):
+            container = self.named("Deployment", suffix)["spec"]["template"]["spec"]["containers"][0]
+            env = {e["name"]: e.get("value") for e in container["env"]}
+            self.assertEqual(env["ATTACHMENT_SCANNER"], "clamav", suffix)
+            self.assertEqual(env["CLAMAV_HOST"], service, suffix)
+
+    def test_its_limits_match_what_the_api_accepts(self) -> None:
+        conf = self.named("ConfigMap", "-virus-scanner")["data"]["clamd.conf"]
+        settings = dict(
+            line.split(None, 1) for line in conf.splitlines() if line and not line.startswith("#")
+        )
+        code = (REPO / "apps/api/src/config/scanner-config.ts").read_text(encoding="utf-8")
+        (limit,) = re.findall(r"CLAMAV_MAX_SCAN_BYTES = ([0-9_]+);", code)
+        for key in ("StreamMaxLength", "MaxFileSize", "MaxScanSize"):
+            self.assertEqual(int(settings[key].rstrip("M")) * 1024 * 1024, int(limit), key)
+        # Without these, what was not read is answered with OK.
+        for key in (
+            "AlertExceedsMax",
+            "AlertEncrypted",
+            "AlertEncryptedArchive",
+            "AlertEncryptedDoc",
+        ):
+            self.assertEqual(settings[key], "yes", key)
 
 
 class WorkerDocumentStorage(unittest.TestCase):
@@ -603,14 +689,6 @@ class WorkerDocumentStorage(unittest.TestCase):
             if d["kind"] in ("Deployment", "Job", "CronJob") and "pm-s3-documents" in str(d)
         ]
         self.assertEqual(len(holders), 1, holders)
-
-    def test_a_copy_without_document_control_needs_none(self) -> None:
-        env, _ = WorkerStorage.worker(
-            self,
-            "--set", "worker.documentJobs=false",
-            "--set", "objectStorage.documentCredentialsSecretRef=null",
-        )
-        self.assertEqual([name for name in env if name in self.KEYS], [])
 
     def test_a_missing_identity_is_rejected(self) -> None:
         for override in (
@@ -712,15 +790,20 @@ class AuditVerification(unittest.TestCase):
                 holds = "pm-s3-anchors" in yaml.safe_dump(spec)
                 self.assertEqual(holds, label.endswith("-worker"))
 
-    def test_the_bucket_alone_still_reaches_the_store(self) -> None:
-        env = WorkerTimers.worker_env(
-            self,
-            *self.ANCHORS,
-            "--set", "worker.orphanSweep=off",
-            "--set", "worker.documentJobs=false",
-        )
+    def test_the_anchors_do_not_depend_on_the_sweep(self) -> None:
+        env = WorkerTimers.worker_env(self, *self.ANCHORS, "--set", "worker.orphanSweep=off")
+        self.assertEqual([name for name in self.KEYS if name in env], list(self.KEYS))
+        self.assertEqual(env["AUDIT_ANCHOR_S3_BUCKET"]["value"], "pm-anchors")
         self.assertIn("S3_REGION", env)
-        self.assertNotIn("S3_BUCKET", env)
+        # The virus rescan needs the file bucket whatever the sweep does.
+        self.assertNotIn(env["S3_BUCKET"]["value"], ("", "pm-anchors"))
+
+    def test_the_file_bucket_cannot_hold_the_anchors(self) -> None:
+        files = WorkerTimers.worker_env(self)["S3_BUCKET"]["value"]
+        same = [*self.ANCHORS, "--set", f"objectStorage.auditAnchorBucket={files}"]
+        result = render(extra_args=same, check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("must not be the file bucket", result.stderr)
 
     def test_a_missing_login_or_identity_is_rejected(self) -> None:
         for override in (
@@ -864,7 +947,7 @@ class VerifiedTransport(unittest.TestCase):
     def opt_outs(self, overrides: dict | None) -> dict[str, set[str]]:
         found = {}
         for label, spec in pod_specs(objects(render(overrides).stdout)):
-            (suffix,) = [s for s in (*self.OPT_OUTS, "-web", "-key-guard") if label.endswith(s)]
+            (suffix,) = [s for s in (*self.OPT_OUTS, "-web", "-key-guard", "-virus-scanner") if label.endswith(s)]
             env = [e for c in spec["containers"] for e in c.get("env", [])]
             names = {e["name"] for e in env if e["name"].endswith("_ALLOW_PLAINTEXT")}
             self.assertTrue(
@@ -933,19 +1016,20 @@ class Rendered(unittest.TestCase):
             # api, web, relay and worker have a Deployment and a budget; only api and web
             # have a Service and an autoscaler.
             # The key guard has a Deployment only: one replica, and a gap harms nothing.
-            expected = {"Deployment": 5, "PodDisruptionBudget": 4}.get(kind, 2)
+            # The virus scanner has a Deployment and a Service.
+            expected = {"Deployment": 6, "PodDisruptionBudget": 4, "Service": 3}.get(kind, 2)
             self.assertEqual(len([k for k in kinds if k[0] == kind]), expected, kind)
         self.assertEqual(len([k for k in kinds if k[0] == "Job"]), 1)
         self.assertIn("Ingress", {k[0] for k in kinds})
         self.assertEqual(len([k for k in kinds if k[0] == "CronJob"]), 1)
-        # default deny, web, api, relay, worker, key guard, sweeper, and the republish,
-        # dead-letters and migration Jobs
-        self.assertEqual(len([k for k in kinds if k[0] == "NetworkPolicy"]), 10)
+        # default deny, web, api, relay, worker, key guard, virus scanner, sweeper, and the
+        # republish, dead-letters and migration Jobs
+        self.assertEqual(len([k for k in kinds if k[0] == "NetworkPolicy"]), 11)
 
     def test_restricted_v2_pod_specs(self) -> None:
         specs = pod_specs(self.objs)
-        # api, web, relay, worker, key guard, migration Job, attachment sweeper CronJob
-        self.assertEqual(len(specs), 7)
+        # api, web, relay, worker, key guard, virus scanner, migration Job, sweeper CronJob
+        self.assertEqual(len(specs), 8)
         for label, spec in specs:
             with self.subTest(workload=label):
                 pod_sc = spec.get("securityContext", {})
@@ -955,10 +1039,14 @@ class Rendered(unittest.TestCase):
                 )
                 # OpenShift assigns these from the namespace range; a fixed value is rejected
                 # by restricted-v2 (or pins a UID that may be outside the range).
+                # The one named exception (RULINGS section 15): the unmodified ClamAV image starts
+                # as root unless given its own user by number.
+                scanner = label == "Deployment/rel-pm-platform-virus-scanner"
+                fixed = ("runAsUser", "runAsGroup", "fsGroup")
+                if scanner:
+                    self.assertEqual([pod_sc.get(key) for key in fixed], [100, 101, 101])
                 for forbidden in (
-                    "runAsUser",
-                    "runAsGroup",
-                    "fsGroup",
+                    *(() if scanner else fixed),
                     "supplementalGroups",
                     "seLinuxOptions",
                 ):
@@ -973,6 +1061,12 @@ class Rendered(unittest.TestCase):
                 if label.endswith("-key-guard"):
                     allowed |= dict.fromkeys(GUARD_SECRETS, "secret")
                     allowed["backups"] = "persistentVolumeClaim"
+                if scanner:
+                    allowed |= {
+                        "config": "configMap",
+                        "signatures": "emptyDir",
+                        "updates-tmp": "emptyDir",
+                    }
                 for volume in spec.get("volumes", []):
                     self.assertEqual(
                         set(volume) - {"name"}, {allowed[volume["name"]]}, volume
@@ -995,6 +1089,11 @@ class Rendered(unittest.TestCase):
                     for mount in container.get("volumeMounts", []):
                         if mount["name"] == "backups":
                             self.assertEqual(mount["mountPath"], "/backups")
+                        elif scanner and mount["name"] == "config":
+                            self.assertEqual(mount["mountPath"], "/etc/clamav")
+                            self.assertIs(mount["readOnly"], True)
+                        elif scanner and mount["name"] == "signatures":
+                            self.assertIn(mount["mountPath"], ("/var/lib/clamav", "/signatures"))
                         elif mount["name"] in KEY_STORE_VOLUMES + GUARD_SECRETS:
                             self.assertIs(mount["readOnly"], True)
                         else:
@@ -1018,6 +1117,10 @@ class Rendered(unittest.TestCase):
                 continue
             component = obj["metadata"]["labels"]["app.kubernetes.io/component"]
             container = obj["spec"]["template"]["spec"]["containers"][0]
+            if component == "virus-scanner":  # Its own check: clamd answers PING, not HTTP.
+                for probe in ("startupProbe", "livenessProbe", "readinessProbe"):
+                    self.assertEqual(container[probe]["exec"]["command"], ["clamdcheck.sh"])
+                continue
             if component == "key-guard":  # No listener: its loop's heartbeat file.
                 for probe in ("livenessProbe", "readinessProbe"):
                     self.assertIn("heartbeat", container[probe]["exec"]["command"][2])
@@ -1447,7 +1550,10 @@ class NetworkEgress(unittest.TestCase):
 
     def test_disabled_network_policy_needs_no_cidrs(self) -> None:
         result = render(
-            {"networkPolicy": {"enabled": False, "egress": {"externalCidrs": []}}},
+            {
+                "networkPolicy": {"enabled": False, "egress": {"externalCidrs": []}},
+                "virusScanner": {"allowWithoutNetworkPolicy": True},
+            },
             check=False,
         )
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -1474,7 +1580,13 @@ class Kubeconform(unittest.TestCase):
         for label, overrides in (
             ("ingress", None),
             ("route", {"ingress": {"enabled": False}, "route": {"enabled": True}}),
-            ("no-networkpolicy", {"networkPolicy": {"enabled": False}}),
+            (
+                "no-networkpolicy",
+                {
+                    "networkPolicy": {"enabled": False},
+                    "virusScanner": {"allowWithoutNetworkPolicy": True},
+                },
+            ),
         ):
             with self.subTest(variant=label):
                 rendered = render(overrides).stdout
