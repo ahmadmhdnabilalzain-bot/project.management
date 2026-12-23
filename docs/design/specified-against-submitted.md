@@ -1,6 +1,6 @@
 # Specified against submitted, submittal dates, sends to a subcontractor and checked actions
 
-**Status:** draft, written by a worker session for the leader, 23 December 2026. It covers gaps U-101 to U-105 of `docs/product/gap-analysis-dubai-flow.md`. It is for the product, not only the demo.
+**Status:** accepted by the leader, 23 December 2026, with the decisions of section 10. It covers gaps U-101 to U-105 of `docs/product/gap-analysis-dubai-flow.md`. It is for the product, not only the demo.
 
 **Builds on, and does not redefine:** `02-document-control.md` (submittals, `spec_sections`, `baseline_sets`, transmittals, external links), ADR-0014 (engine), ADR-0015 (notifications), `03-meetings-and-daily-logs.md` (actions), `variations-and-deviations.md` (`DeviationRegister`), RULINGS §2 (table classes) and §14 (record-only subcontractors), and the package `@pm/spec-compare` (branch `claude/p4-showcase-systems`, read at `0b3e6ce7`, not on `main`).
 
@@ -76,7 +76,7 @@ It writes offer values with `source = 'suggested'`. An unconfirmed value is left
 
 ### 3.2 Review due (U-103)
 
-- Each open review step has `due_at` from the engine, computed from the project calendar. The default is 14 calendar days for materials and shop drawings and 7 for method statements and RAMS, a project setting, as `02` section 2.5.1 says. A due date on a non-working day moves to the next working day. This needs a calendar-day rule in the calendar service beside `addBusinessTime` (open question Q-1).
+- Each open review step has `due_at` from the engine, computed from the project calendar. The default is 14 calendar days for materials and shop drawings and 7 for method statements and RAMS, a project setting, as `02` section 2.5.1 says. They are calendar days, and a due date on a non-working day of the project's calendar moves to its next working day (decision D-3). This needs a calendar-day rule in the calendar service beside `addBusinessTime`.
 - Reminders 3 working days before and on the day; then an overdue mark and escalation to the consultant's lead, then to the client's representative, by E-02 `workflow.sla_breached`.
 - **Silence accepts nothing.** A submittal template has no deemed outcome. A fitness test fails if a submittal step carries one.
 - **Extension.** The consultant's lead may move a review due date later, with a reason. The first due date stays visible and both parties are notified. The engine needs one command for it, `redateStep` (engine request E-1): audit, `If-Match`, timers replaced.
@@ -123,20 +123,20 @@ The command `POST .../submittals/{submittalId}/revisions/{revisionNo}:send-to-su
 - In one transaction: a transmittal (`origin = from_list`, `kind = external`, `purpose = for_information`) with one item per file and its `file_sha256`, one recipient with the participant and the encrypted address, the audit entry and the outbox event. The transmittal number is in the subject.
 - A worker job sends through the `EmailTransport` of ADR-0015. It checks again, at send time, that the sender is active, that the contact is still confirmed and unchanged, and that each file has the recorded hash. Otherwise the delivery is `suppressed` and the sender is told.
 - Delivery states: `queued`, `accepted` (the mail server took it), `failed`, `suppressed`. The screen says "handed to the mail server", never "received".
-- A permanent refusal (`5yz`) marks the delivery `failed`, adds the address to `email_suppression` and raises a work item for the sender. Temporary refusals follow the retries of ADR-0015 D7. A bounce that arrives later needs a bounce mailbox, which this version does not have (Q-3). The sender may mark "did not arrive", and `Reply-To` is the sender's work address.
+- A permanent refusal (`5yz`) marks the delivery `failed`, adds the address to `email_suppression` and raises a work item for the sender. Temporary refusals follow the retries of ADR-0015 D7. A bounce that arrives later needs a bounce mailbox, which this version does not have; it comes with the production mail provider (decision D-7). The sender may mark "did not arrive", and `Reply-To` is the sender's work address.
 - A retry never sends twice: the delivery row is the idempotency key.
 
 ### 4.4 Print for the subcontractor
 
 One button makes one PDF through the renderer: a cover sheet (transmittal number, project, subcontractor, list of files), the review sheet, the stamped file and the comment list. It runs under the same rules as section 4.2, except size and contact, and writes a transmittal with the recipient marked "handed over on paper".
 
-### 4.5 Proposed amendment of ADR-0015
+### 4.5 Amendment of ADR-0015
 
-ADR-0015 D6 lets an email carry a type label, a reference, the project name, a due date, a status and a link. A send of documents breaks that on purpose, so it needs this text:
+ADR-0015 D6 lets an email carry a type label, a reference, the project name, a due date, a status and a link. A send of documents breaks that on purpose. The leader accepted this text (decision D-2); it is added to the ADR with slice SAS-6a:
 
 > **Amendment: a send of documents to a record-only subcontractor.** D6 binds every **notification** email and is unchanged. A **document send** is a different thing: an act of a named person who holds `submittal:send_subcontractor`, to one registered and confirmed contact of a record-only participant that the sender's organisation appointed. It may attach the review sheet, the stamped file and the submitted files of that subcontractor's own work, after the sealed answer. It never attaches a price-bearing file, an internal note or a file without a clean scan. Its body is a fixed template and one optional note. It carries no login token. It is recorded as a transmittal with the hash of every file, and it uses the `EmailTransport` of this ADR with its suppression list and rate limits (at most 60 sends an hour for each organisation). There is no other way to send a file by email, and no send without a person. The threat this adds, a document that leaves the system to a wrong or forwarded mailbox, is accepted by the owner's request and limited by the confirmed contact, the second person on a change, the transmittal record and the audit entry.
 
-The STRIDE line "No send API" of ADR-0015 changes to "No send API for notifications". The leader decides whether the amendment is accepted (Q-2).
+The STRIDE line "No send API" of ADR-0015 changes to "No send API for notifications". It changes with the same amendment.
 
 ## 5. Actions out of the weekly meeting (U-105)
 
@@ -153,7 +153,7 @@ Spec 03 section 5.3 and design 03 sections 2.8, 3.8 to 3.10 give: an action from
 | Flag when not done, while the assignee has not said "done" | `flagged` is derived: the latest check is `not_done` or `partly` and the action is not closed. The status machine does not change |
 | The check closes the loop | `done` on an action in `done` runs the existing verify decision; `not_done` on it runs the existing return. `done` on `open` or `in_progress` closes it with the note (new transition, by the checker). The `verify` step's assignees include the checker |
 | The named subcontractor | `on_behalf_of_participant_id` NULL: the action stays with the main contractor and names the subcontractor |
-| The check day before the minutes are issued | An action goes live when the minutes are issued, which can be after Tuesday. The chair gets "assign now" in the running meeting: an ad hoc action with `origin_meeting_id`; the minutes line then refers to it instead of making a second one. This relaxes the `CHECK` on origin columns (Q-4) |
+| The check day before the minutes are issued | An action may go live in the running meeting (decision D-4). The chair has "assign now": an ad hoc action with `origin_meeting_id`, which relaxes the `CHECK` on the origin columns. The minutes line then refers to it instead of making a second one, and issuing the minutes confirms it. When the issued minutes change its text, assignee, due date or check day, the action takes the change, an `action_updates` row records before and after, and the owner of the action is shown the difference and notified. A line removed from the minutes cancels the action with that reason, shown in the same way |
 | Seeing it | On `check_on` the checker has a work item (`site.action_check`). `GET P/meeting-actions` gains `checkDueBefore`, `flagged`, `checkerUserId`. One "Actions" page lists all series, with tabs: mine, to check, flagged |
 
 A flag notifies the assignee and the chair. The carried-forward agenda item shows the checks. The client sees a flag only for an action it can already see.
@@ -230,15 +230,16 @@ Suggested order: SAS-4a first (small, and the review dates of `02` are not set y
 
 Synthetic, on the demo tower: requirements for fire alarm and voice evacuation, chilled water pumps and porcelain floor tiles, with two or three invented makers each; one material submittal that complies, one with two deviating clauses returned with a resubmission date already passed, one with a maker proposed as equal; ten schedule rows, two late; one record-only subcontractor with a confirmed contact on an `example.test` address; three actions, one flagged. The demo profile never sends mail: a send is recorded and shown as "not sent in a demonstration".
 
-## 10. Questions for the leader
+## 10. Decisions of the leader, 23 December 2026
 
-| # | Question | Recommendation |
-| --- | --- | --- |
-| Q-1 | Review periods in calendar days (design 02) or working days (the engine's arithmetic)? | Calendar days, rolled to the next working day, per project setting: construction contracts usually count days. Not verified for a particular contract |
-| Q-2 | Accept the ADR-0015 amendment of section 4.5? | Yes. The owner asked for the attachment |
-| Q-3 | A bounce mailbox in this version? | No. Ship "handed to the mail server", add it with the production mail provider |
-| Q-4 | May an action go live in the meeting, before the minutes are issued? | Yes, as an ad hoc action that the minutes refer to |
-| Q-5 | Should the approval of an unlisted maker force a deviation (section 2.4, step 4)? | Yes: without it the owner is bypassed |
-| Q-6 | A second person for a new subcontractor address: acceptable for a small contractor? | Yes, with step-up. Without a second person, one wrong letter sends project files to a stranger |
+| # | Decision |
+| --- | --- |
+| D-1 | U-101 to U-106 join R1. U-106 is the record and the decision only |
+| D-2 | The amendment of ADR-0015 in section 4.5 is accepted |
+| D-3 | Review periods are calendar days, rolled to the next working day of the project's calendar |
+| D-4 | An action may go live in the running meeting. The minutes confirm it, and a change in them is shown to its owner |
+| D-5 | Approving a maker that is not listed raises a deviation |
+| D-6 | A new or changed subcontractor address needs a second person and step-up |
+| D-7 | No bounce mailbox now. It comes with the production mail provider |
 
-Engine request E-1: `redateStep` in ADR-0014. Catalogue request: the strings of section 6.1.
+Still to be requested of their owners: `redateStep` in ADR-0014 (engine request E-1) and the catalogue strings of section 6.1.
