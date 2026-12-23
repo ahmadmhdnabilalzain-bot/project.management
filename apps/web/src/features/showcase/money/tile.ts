@@ -11,7 +11,9 @@ export const tiles: readonly TileDef[] = [
         import('./access'),
         import('./data'),
       ]);
-      const open = claimViews(reader, await loadMoney(reader)).filter((claim) => claim.stage !== 'paid');
+      const open = claimViews(reader, await loadMoney(reader)).filter(
+        (claim) => claim.stage !== 'paid',
+      );
       const late = open.filter((claim) => claim.daysLate > 0);
       const at = (holder: string) => open.filter((claim) => claim.holder === holder).length;
       return {
