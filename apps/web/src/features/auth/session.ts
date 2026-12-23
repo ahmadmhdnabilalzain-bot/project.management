@@ -9,15 +9,18 @@ export type SignedInUser = Extract<SessionResponse, { authenticated: true }>['us
 
 export type SessionState =
   | { readonly signedIn: true; readonly user: SignedInUser }
-  /** `revoked` means someone ended this session on purpose: do not sign straight back in. */
-  | { readonly signedIn: false; readonly reason: 'anonymous' | 'revoked' };
+  /**
+   * `revoked`: someone ended this session on purpose. `ended`: it ran out while this page was
+   * using it. After either, the person signs in only when they ask to.
+   */
+  | { readonly signedIn: false; readonly reason: 'anonymous' | 'revoked' | 'ended' };
 
 const FRESH_FOR_MS = 60_000;
 
 /**
  * The one reaction to a `401` from any call: ask the server again who this is. The gate then
- * sends the person to sign in and back to the page they were on. The session call itself is left
- * out, because its `401` is already that answer.
+ * acts on the answer. The session call itself is left out, because its `401` is already that
+ * answer.
  */
 export function createSessionLossHandler(queryClient: QueryClient) {
   return (error: ApiError): void => {
@@ -33,6 +36,12 @@ function isSomeoneElse(before: SessionState | undefined, now: SessionState): boo
     before.user.identityId !== now.user.identityId ||
     before.user.organisationId !== now.user.organisationId
   );
+}
+
+/** No session, on a page that had one: the identity provider may still remember the person. */
+function noSession(before: SessionState | undefined): SessionState {
+  const hadOne = before?.signedIn === true || before?.reason === 'ended';
+  return { signedIn: false, reason: hadOne ? 'ended' : 'anonymous' };
 }
 
 /**
@@ -52,7 +61,7 @@ export function useSessionQuery() {
       try {
         const { data, status } = await client.call(sessionRoute, { signal });
         if (status !== 200 || !('authenticated' in data) || !data.authenticated) {
-          return { signedIn: false, reason: 'anonymous' };
+          return noSession(queryClient.getQueryData<SessionState>(sessionQueryKey));
         }
         const next: SessionState = { signedIn: true, user: data.user };
         // Before the new name is shown, so the old person's data is never shown under it.
@@ -62,8 +71,9 @@ export function useSessionQuery() {
         return next;
       } catch (error) {
         if (error instanceof ApiError && error.status === 401) {
-          const revoked = error.code === 'SESSION_REVOKED';
-          return { signedIn: false, reason: revoked ? 'revoked' : 'anonymous' };
+          return error.code === 'SESSION_REVOKED'
+            ? { signedIn: false, reason: 'revoked' }
+            : noSession(queryClient.getQueryData<SessionState>(sessionQueryKey));
         }
         throw error;
       }

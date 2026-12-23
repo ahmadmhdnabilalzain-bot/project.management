@@ -16,10 +16,14 @@ export function createQueryClient(config: QueryClientConfig = {}): QueryClient {
   return new QueryClient({
     ...config,
     defaultOptions: {
+      ...config.defaultOptions,
       queries: {
         retry: (failures, error) => failures < MAX_RETRIES && isTransient(error),
+        // A network that comes back is not the person: it would keep an unattended page signed
+        // in. Only what has nothing to show yet is asked again.
+        refetchOnReconnect: (query) => query.state.data === undefined,
+        ...config.defaultOptions?.queries,
       },
-      ...config.defaultOptions,
     },
   });
 }

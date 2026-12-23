@@ -81,11 +81,12 @@ export class SessionAccessService {
   async requireActive(
     sessionId: string | undefined,
     caller: CallerContext,
+    activity: { readonly isBackground?: boolean } = {},
   ): Promise<ActiveSession> {
     if (sessionId === undefined || sessionId === '') {
       throw new NotSignedInError();
     }
-    const resolved = await this.sessions.resolve(sessionId);
+    const resolved = await this.sessions.resolve(sessionId, activity);
     switch (resolved.kind) {
       case 'none':
         throw new NotSignedInError();
