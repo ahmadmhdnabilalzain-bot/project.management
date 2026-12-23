@@ -749,24 +749,8 @@ provisional_action_follow_up:
     due_plus: 4
     new_due_plus: null
     events:
-      - {
-          kind: 'said',
-          by: 'u-ibrahim',
-          base: 'm',
-          plus: 0,
-          note: null,
-          note_ar: null,
-          picture: null,
-        }
-      - {
-          kind: 'assigned',
-          by: 'u-faris',
-          base: 'm',
-          plus: 0,
-          note: null,
-          note_ar: null,
-          picture: null,
-        }
+      - {kind: 'said', by: 'u-ibrahim', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
   - id: 'afu-202'
     code: 'ACT-LH-202'
     meeting: 'mtg-014'
@@ -781,24 +765,8 @@ provisional_action_follow_up:
     due_plus: 0
     new_due_plus: null
     events:
-      - {
-          kind: 'said',
-          by: 'u-ibrahim',
-          base: 'm',
-          plus: 0,
-          note: null,
-          note_ar: null,
-          picture: null,
-        }
-      - {
-          kind: 'assigned',
-          by: 'u-faris',
-          base: 'm',
-          plus: 0,
-          note: null,
-          note_ar: null,
-          picture: null,
-        }
+      - {kind: 'said', by: 'u-ibrahim', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
   - id: 'afu-203'
     code: 'ACT-LH-203'
     meeting: 'mtg-012'
@@ -813,33 +781,9 @@ provisional_action_follow_up:
     due_plus: 5
     new_due_plus: null
     events:
-      - {
-          kind: 'said',
-          by: 'u-ibrahim',
-          base: 'm',
-          plus: 0,
-          note: null,
-          note_ar: null,
-          picture: null,
-        }
-      - {
-          kind: 'assigned',
-          by: 'u-faris',
-          base: 'm',
-          plus: 0,
-          note: null,
-          note_ar: null,
-          picture: null,
-        }
-      - {
-          kind: 'not_done',
-          by: 'u-ibrahim',
-          base: 'c',
-          plus: 0,
-          note: 'The survey of L5 and L6 is still missing.',
-          note_ar: 'مسح الطابقين 5 و6 لم يقدم بعد.',
-          picture: null,
-        }
+      - {kind: 'said', by: 'u-ibrahim', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'not_done', by: 'u-ibrahim', base: 'c', plus: 0, note: 'The survey of L5 and L6 is still missing.', note_ar: 'مسح الطابقين 5 و6 لم يقدم بعد.', picture: null}
   - id: 'afu-204'
     code: 'ACT-LH-204'
     meeting: 'mtg-013'
@@ -854,33 +798,9 @@ provisional_action_follow_up:
     due_plus: 5
     new_due_plus: null
     events:
-      - {
-          kind: 'said',
-          by: 'u-ibrahim',
-          base: 'm',
-          plus: 0,
-          note: null,
-          note_ar: null,
-          picture: null,
-        }
-      - {
-          kind: 'assigned',
-          by: 'u-faris',
-          base: 'm',
-          plus: 0,
-          note: null,
-          note_ar: null,
-          picture: null,
-        }
-      - {
-          kind: 'not_done',
-          by: 'u-ibrahim',
-          base: 'c',
-          plus: 0,
-          note: 'Only the first week of quantities was issued.',
-          note_ar: 'لم تصدر سوى كميات الأسبوع الأول.',
-          picture: null,
-        }
+      - {kind: 'said', by: 'u-ibrahim', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'not_done', by: 'u-ibrahim', base: 'c', plus: 0, note: 'Only the first week of quantities was issued.', note_ar: 'لم تصدر سوى كميات الأسبوع الأول.', picture: null}
   - id: 'afu-205'
     code: 'ACT-LH-205'
     meeting: 'mtg-013'
@@ -895,42 +815,10 @@ provisional_action_follow_up:
     due_plus: 5
     new_due_plus: null
     events:
-      - {
-          kind: 'said',
-          by: 'u-ibrahim',
-          base: 'm',
-          plus: 0,
-          note: null,
-          note_ar: null,
-          picture: null,
-        }
-      - {
-          kind: 'assigned',
-          by: 'u-faris',
-          base: 'm',
-          plus: 0,
-          note: null,
-          note_ar: null,
-          picture: null,
-        }
-      - {
-          kind: 'not_done',
-          by: 'u-ibrahim',
-          base: 'c',
-          plus: 0,
-          note: 'The lifting plan for the third delivery is not drawn yet.',
-          note_ar: 'خطة رفع الدفعة الثالثة لم ترسم بعد.',
-          picture: null,
-        }
-      - {
-          kind: 'flagged',
-          by: 'u-ibrahim',
-          base: 'c',
-          plus: 0,
-          note: 'The next facade delivery cannot be booked without the plan.',
-          note_ar: 'لا يمكن حجز توريد الواجهة التالي دون الخطة.',
-          picture: null,
-        }
+      - {kind: 'said', by: 'u-ibrahim', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'not_done', by: 'u-ibrahim', base: 'c', plus: 0, note: 'The lifting plan for the third delivery is not drawn yet.', note_ar: 'خطة رفع الدفعة الثالثة لم ترسم بعد.', picture: null}
+      - {kind: 'flagged', by: 'u-ibrahim', base: 'c', plus: 0, note: 'The next facade delivery cannot be booked without the plan.', note_ar: 'لا يمكن حجز توريد الواجهة التالي دون الخطة.', picture: null}
   - id: 'afu-206'
     code: 'ACT-LH-206'
     meeting: 'mtg-013'
@@ -945,42 +833,10 @@ provisional_action_follow_up:
     due_plus: 5
     new_due_plus: 14
     events:
-      - {
-          kind: 'said',
-          by: 'u-ibrahim',
-          base: 'm',
-          plus: 0,
-          note: null,
-          note_ar: null,
-          picture: null,
-        }
-      - {
-          kind: 'assigned',
-          by: 'u-faris',
-          base: 'm',
-          plus: 0,
-          note: null,
-          note_ar: null,
-          picture: null,
-        }
-      - {
-          kind: 'not_done',
-          by: 'u-ibrahim',
-          base: 'c',
-          plus: 0,
-          note: 'The access panels on L8 and L9 are not marked yet.',
-          note_ar: 'فتحات الوصول في الطابقين 8 و9 لم تحدد بعد.',
-          picture: null,
-        }
-      - {
-          kind: 'new_date',
-          by: 'u-ibrahim',
-          base: 'c',
-          plus: 0,
-          note: 'New date agreed: the drawing waits for the damper schedule.',
-          note_ar: 'اتفق على موعد جديد: الرسم بانتظار جدول الخوامد.',
-          picture: null,
-        }
+      - {kind: 'said', by: 'u-ibrahim', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'not_done', by: 'u-ibrahim', base: 'c', plus: 0, note: 'The access panels on L8 and L9 are not marked yet.', note_ar: 'فتحات الوصول في الطابقين 8 و9 لم تحدد بعد.', picture: null}
+      - {kind: 'new_date', by: 'u-ibrahim', base: 'c', plus: 0, note: 'New date agreed: the drawing waits for the damper schedule.', note_ar: 'اتفق على موعد جديد: الرسم بانتظار جدول الخوامد.', picture: null}
   - id: 'afu-207'
     code: 'ACT-LH-207'
     meeting: 'mtg-013'
@@ -995,33 +851,9 @@ provisional_action_follow_up:
     due_plus: 6
     new_due_plus: null
     events:
-      - {
-          kind: 'said',
-          by: 'u-ibrahim',
-          base: 'm',
-          plus: 0,
-          note: null,
-          note_ar: null,
-          picture: null,
-        }
-      - {
-          kind: 'assigned',
-          by: 'u-faris',
-          base: 'm',
-          plus: 0,
-          note: null,
-          note_ar: null,
-          picture: null,
-        }
-      - {
-          kind: 'done',
-          by: 'u-tomas',
-          base: 'c',
-          plus: -1,
-          note: 'Corridor cleared and the material moved to the ground floor store.',
-          note_ar: 'أخلي الممر ونقلت المواد إلى مخزن الطابق الأرضي.',
-          picture: 'site',
-        }
+      - {kind: 'said', by: 'u-ibrahim', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'done', by: 'u-tomas', base: 'c', plus: -1, note: 'Corridor cleared and the material moved to the ground floor store.', note_ar: 'أخلي الممر ونقلت المواد إلى مخزن الطابق الأرضي.', picture: 'site'}
   - id: 'afu-208'
     code: 'ACT-LH-208'
     meeting: 'mtg-012'
@@ -1037,69 +869,13 @@ provisional_action_follow_up:
     new_due_plus: 3
     featured: true
     events:
-      - {
-          kind: 'said',
-          by: 'u-ibrahim',
-          base: 'm',
-          plus: 0,
-          note: null,
-          note_ar: null,
-          picture: null,
-        }
-      - {
-          kind: 'assigned',
-          by: 'u-faris',
-          base: 'm',
-          plus: 0,
-          note: null,
-          note_ar: null,
-          picture: null,
-        }
-      - {
-          kind: 'not_done',
-          by: 'u-ibrahim',
-          base: 'c',
-          plus: 0,
-          note: 'Checked on the north face: two bays still have no tag.',
-          note_ar: 'فحصت الواجهة الشمالية: قسمان من السقالة بلا بطاقة.',
-          picture: null,
-        }
-      - {
-          kind: 'flagged',
-          by: 'u-ibrahim',
-          base: 'c',
-          plus: 0,
-          note: 'The two bays stay closed until they are tagged.',
-          note_ar: 'يبقى القسمان مغلقين حتى توضع البطاقات.',
-          picture: null,
-        }
-      - {
-          kind: 'new_date',
-          by: 'u-dina',
-          base: 'c',
-          plus: 1,
-          note: 'Reason: the scaffold inspector was not on site. The tags go up after his inspection.',
-          note_ar: 'السبب: لم يكن فاحص السقالات في الموقع. توضع البطاقات بعد فحصه.',
-          picture: null,
-        }
-      - {
-          kind: 'done',
-          by: 'u-dina',
-          base: 'c',
-          plus: 3,
-          note: 'Both bays inspected and tagged. Picture attached.',
-          note_ar: 'فحص القسمان ووضعت البطاقتان. الصورة مرفقة.',
-          picture: 'site',
-        }
-      - {
-          kind: 'accepted',
-          by: 'u-ibrahim',
-          base: 'c',
-          plus: 4,
-          note: 'Checked on the scaffold and accepted.',
-          note_ar: 'تم الفحص على السقالة والقبول.',
-          picture: null,
-        }
+      - {kind: 'said', by: 'u-ibrahim', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'not_done', by: 'u-ibrahim', base: 'c', plus: 0, note: 'Checked on the north face: two bays still have no tag.', note_ar: 'فحصت الواجهة الشمالية: قسمان من السقالة بلا بطاقة.', picture: null}
+      - {kind: 'flagged', by: 'u-ibrahim', base: 'c', plus: 0, note: 'The two bays stay closed until they are tagged.', note_ar: 'يبقى القسمان مغلقين حتى توضع البطاقات.', picture: null}
+      - {kind: 'new_date', by: 'u-dina', base: 'c', plus: 1, note: 'Reason: the scaffold inspector was not on site. The tags go up after his inspection.', note_ar: 'السبب: لم يكن فاحص السقالات في الموقع. توضع البطاقات بعد فحصه.', picture: null}
+      - {kind: 'done', by: 'u-dina', base: 'c', plus: 3, note: 'Both bays inspected and tagged. Picture attached.', note_ar: 'فحص القسمان ووضعت البطاقتان. الصورة مرفقة.', picture: 'site'}
+      - {kind: 'accepted', by: 'u-ibrahim', base: 'c', plus: 4, note: 'Checked on the scaffold and accepted.', note_ar: 'تم الفحص على السقالة والقبول.', picture: null}
   - id: 'afu-209'
     code: 'ACT-LH-209'
     meeting: 'mtg-014'
@@ -1114,24 +890,8 @@ provisional_action_follow_up:
     due_plus: 4
     new_due_plus: null
     events:
-      - {
-          kind: 'said',
-          by: 'u-faris',
-          base: 'm',
-          plus: 0,
-          note: null,
-          note_ar: null,
-          picture: null,
-        }
-      - {
-          kind: 'assigned',
-          by: 'u-faris',
-          base: 'm',
-          plus: 0,
-          note: null,
-          note_ar: null,
-          picture: null,
-        }
+      - {kind: 'said', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
   - id: 'afu-210'
     code: 'ACT-LH-210'
     meeting: 'mtg-014'
@@ -1146,24 +906,8 @@ provisional_action_follow_up:
     due_plus: 0
     new_due_plus: null
     events:
-      - {
-          kind: 'said',
-          by: 'u-faris',
-          base: 'm',
-          plus: 0,
-          note: null,
-          note_ar: null,
-          picture: null,
-        }
-      - {
-          kind: 'assigned',
-          by: 'u-faris',
-          base: 'm',
-          plus: 0,
-          note: null,
-          note_ar: null,
-          picture: null,
-        }
+      - {kind: 'said', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
   - id: 'afu-211'
     code: 'ACT-LH-211'
     meeting: 'mtg-012'
@@ -1179,69 +923,13 @@ provisional_action_follow_up:
     new_due_plus: 3
     featured: true
     events:
-      - {
-          kind: 'said',
-          by: 'u-faris',
-          base: 'm',
-          plus: 0,
-          note: null,
-          note_ar: null,
-          picture: null,
-        }
-      - {
-          kind: 'assigned',
-          by: 'u-faris',
-          base: 'm',
-          plus: 0,
-          note: null,
-          note_ar: null,
-          picture: null,
-        }
-      - {
-          kind: 'not_done',
-          by: 'u-nadia',
-          base: 'c',
-          plus: 0,
-          note: 'The camera heights are not confirmed yet.',
-          note_ar: 'ارتفاعات الكاميرات لم تؤكد بعد.',
-          picture: null,
-        }
-      - {
-          kind: 'flagged',
-          by: 'u-nadia',
-          base: 'c',
-          plus: 0,
-          note: 'The camera submittal cannot be closed without them.',
-          note_ar: 'لا يمكن إغلاق مستند الكاميرات دونها.',
-          picture: null,
-        }
-      - {
-          kind: 'new_date',
-          by: 'u-anouk',
-          base: 'c',
-          plus: 1,
-          note: 'Reason: the revision of the ceiling plan was still being drawn.',
-          note_ar: 'السبب: مراجعة مخطط السقف كانت قيد الرسم.',
-          picture: null,
-        }
-      - {
-          kind: 'done',
-          by: 'u-anouk',
-          base: 'c',
-          plus: 3,
-          note: 'Camera heights confirmed against the current ceiling level.',
-          note_ar: 'أكدت ارتفاعات الكاميرات على منسوب السقف الحالي.',
-          picture: null,
-        }
-      - {
-          kind: 'accepted',
-          by: 'u-nadia',
-          base: 'c',
-          plus: 4,
-          note: 'Accepted. The heights are on record.',
-          note_ar: 'مقبول. الارتفاعات مسجلة.',
-          picture: null,
-        }
+      - {kind: 'said', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'not_done', by: 'u-nadia', base: 'c', plus: 0, note: 'The camera heights are not confirmed yet.', note_ar: 'ارتفاعات الكاميرات لم تؤكد بعد.', picture: null}
+      - {kind: 'flagged', by: 'u-nadia', base: 'c', plus: 0, note: 'The camera submittal cannot be closed without them.', note_ar: 'لا يمكن إغلاق مستند الكاميرات دونها.', picture: null}
+      - {kind: 'new_date', by: 'u-anouk', base: 'c', plus: 1, note: 'Reason: the revision of the ceiling plan was still being drawn.', note_ar: 'السبب: مراجعة مخطط السقف كانت قيد الرسم.', picture: null}
+      - {kind: 'done', by: 'u-anouk', base: 'c', plus: 3, note: 'Camera heights confirmed against the current ceiling level.', note_ar: 'أكدت ارتفاعات الكاميرات على منسوب السقف الحالي.', picture: null}
+      - {kind: 'accepted', by: 'u-nadia', base: 'c', plus: 4, note: 'Accepted. The heights are on record.', note_ar: 'مقبول. الارتفاعات مسجلة.', picture: null}
   - id: 'afu-212'
     code: 'ACT-LH-212'
     meeting: 'mtg-013'
@@ -1256,33 +944,9 @@ provisional_action_follow_up:
     due_plus: 5
     new_due_plus: null
     events:
-      - {
-          kind: 'said',
-          by: 'u-faris',
-          base: 'm',
-          plus: 0,
-          note: null,
-          note_ar: null,
-          picture: null,
-        }
-      - {
-          kind: 'assigned',
-          by: 'u-faris',
-          base: 'm',
-          plus: 0,
-          note: null,
-          note_ar: null,
-          picture: null,
-        }
-      - {
-          kind: 'not_done',
-          by: 'u-nadia',
-          base: 'c',
-          plus: 0,
-          note: 'The inspection record holds the result but not yet the comments.',
-          note_ar: 'سجل الفحص يتضمن النتيجة دون الملاحظات بعد.',
-          picture: null,
-        }
+      - {kind: 'said', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'not_done', by: 'u-nadia', base: 'c', plus: 0, note: 'The inspection record holds the result but not yet the comments.', note_ar: 'سجل الفحص يتضمن النتيجة دون الملاحظات بعد.', picture: null}
   - id: 'afu-213'
     code: 'ACT-LH-213'
     meeting: 'mtg-013'
@@ -1297,42 +961,10 @@ provisional_action_follow_up:
     due_plus: 5
     new_due_plus: null
     events:
-      - {
-          kind: 'said',
-          by: 'u-faris',
-          base: 'm',
-          plus: 0,
-          note: null,
-          note_ar: null,
-          picture: null,
-        }
-      - {
-          kind: 'assigned',
-          by: 'u-faris',
-          base: 'm',
-          plus: 0,
-          note: null,
-          note_ar: null,
-          picture: null,
-        }
-      - {
-          kind: 'not_done',
-          by: 'u-nadia',
-          base: 'c',
-          plus: 0,
-          note: 'The programme is still with the planner of the lead consultant.',
-          note_ar: 'البرنامج ما زال لدى مخطط الاستشاري الرئيسي.',
-          picture: null,
-        }
-      - {
-          kind: 'flagged',
-          by: 'u-nadia',
-          base: 'c',
-          plus: 0,
-          note: 'The facade contractor cannot plan next month without the comments.',
-          note_ar: 'لا يستطيع مقاول الواجهة تخطيط الشهر القادم دون الملاحظات.',
-          picture: null,
-        }
+      - {kind: 'said', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'not_done', by: 'u-nadia', base: 'c', plus: 0, note: 'The programme is still with the planner of the lead consultant.', note_ar: 'البرنامج ما زال لدى مخطط الاستشاري الرئيسي.', picture: null}
+      - {kind: 'flagged', by: 'u-nadia', base: 'c', plus: 0, note: 'The facade contractor cannot plan next month without the comments.', note_ar: 'لا يستطيع مقاول الواجهة تخطيط الشهر القادم دون الملاحظات.', picture: null}
   - id: 'afu-214'
     code: 'ACT-LH-214'
     meeting: 'mtg-013'
@@ -1347,42 +979,10 @@ provisional_action_follow_up:
     due_plus: 5
     new_due_plus: 14
     events:
-      - {
-          kind: 'said',
-          by: 'u-faris',
-          base: 'm',
-          plus: 0,
-          note: null,
-          note_ar: null,
-          picture: null,
-        }
-      - {
-          kind: 'assigned',
-          by: 'u-faris',
-          base: 'm',
-          plus: 0,
-          note: null,
-          note_ar: null,
-          picture: null,
-        }
-      - {
-          kind: 'not_done',
-          by: 'u-nadia',
-          base: 'c',
-          plus: 0,
-          note: 'The sketch for the riser fire stopping is not issued.',
-          note_ar: 'رسم إيقاف الحريق في المناور لم يصدر.',
-          picture: null,
-        }
-      - {
-          kind: 'new_date',
-          by: 'u-nadia',
-          base: 'c',
-          plus: 0,
-          note: 'The sketch waits for the penetration sizes from the MEP contractor.',
-          note_ar: 'الرسم بانتظار مقاسات الفتحات من مقاول الأعمال الكهروميكانيكية.',
-          picture: null,
-        }
+      - {kind: 'said', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'not_done', by: 'u-nadia', base: 'c', plus: 0, note: 'The sketch for the riser fire stopping is not issued.', note_ar: 'رسم إيقاف الحريق في المناور لم يصدر.', picture: null}
+      - {kind: 'new_date', by: 'u-nadia', base: 'c', plus: 0, note: 'The sketch waits for the penetration sizes from the MEP contractor.', note_ar: 'الرسم بانتظار مقاسات الفتحات من مقاول الأعمال الكهروميكانيكية.', picture: null}
   - id: 'afu-215'
     code: 'ACT-LH-215'
     meeting: 'mtg-013'
@@ -1397,33 +997,9 @@ provisional_action_follow_up:
     due_plus: 6
     new_due_plus: null
     events:
-      - {
-          kind: 'said',
-          by: 'u-faris',
-          base: 'm',
-          plus: 0,
-          note: null,
-          note_ar: null,
-          picture: null,
-        }
-      - {
-          kind: 'assigned',
-          by: 'u-faris',
-          base: 'm',
-          plus: 0,
-          note: null,
-          note_ar: null,
-          picture: null,
-        }
-      - {
-          kind: 'done',
-          by: 'u-yusuf',
-          base: 'c',
-          plus: -1,
-          note: 'Revised ceiling plan issued to both contractors.',
-          note_ar: 'صدر مخطط السقف المعدل إلى المقاولين.',
-          picture: null,
-        }
+      - {kind: 'said', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'done', by: 'u-yusuf', base: 'c', plus: -1, note: 'Revised ceiling plan issued to both contractors.', note_ar: 'صدر مخطط السقف المعدل إلى المقاولين.', picture: null}
   - id: 'afu-216'
     code: 'ACT-LH-216'
     meeting: 'mtg-012'
@@ -1438,42 +1014,10 @@ provisional_action_follow_up:
     due_plus: 5
     new_due_plus: null
     events:
-      - {
-          kind: 'said',
-          by: 'u-faris',
-          base: 'm',
-          plus: 0,
-          note: null,
-          note_ar: null,
-          picture: null,
-        }
-      - {
-          kind: 'assigned',
-          by: 'u-faris',
-          base: 'm',
-          plus: 0,
-          note: null,
-          note_ar: null,
-          picture: null,
-        }
-      - {
-          kind: 'done',
-          by: 'u-ibrahim',
-          base: 'c',
-          plus: -1,
-          note: 'Walk completed and two observations raised with the contractor.',
-          note_ar: 'تمت الجولة وسجلت ملاحظتان للمقاول.',
-          picture: null,
-        }
-      - {
-          kind: 'accepted',
-          by: 'u-nadia',
-          base: 'c',
-          plus: 0,
-          note: 'The observations are on record.',
-          note_ar: 'الملاحظات مسجلة.',
-          picture: null,
-        }
+      - {kind: 'said', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'done', by: 'u-ibrahim', base: 'c', plus: -1, note: 'Walk completed and two observations raised with the contractor.', note_ar: 'تمت الجولة وسجلت ملاحظتان للمقاول.', picture: null}
+      - {kind: 'accepted', by: 'u-nadia', base: 'c', plus: 0, note: 'The observations are on record.', note_ar: 'الملاحظات مسجلة.', picture: null}
   - id: 'afu-217'
     code: 'ACT-LH-217'
     meeting: 'mtg-014'
@@ -1488,24 +1032,8 @@ provisional_action_follow_up:
     due_plus: 4
     new_due_plus: null
     events:
-      - {
-          kind: 'said',
-          by: 'u-ibrahim',
-          base: 'm',
-          plus: 0,
-          note: null,
-          note_ar: null,
-          picture: null,
-        }
-      - {
-          kind: 'assigned',
-          by: 'u-faris',
-          base: 'm',
-          plus: 0,
-          note: null,
-          note_ar: null,
-          picture: null,
-        }
+      - {kind: 'said', by: 'u-ibrahim', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
   - id: 'afu-218'
     code: 'ACT-LH-218'
     meeting: 'mtg-014'
@@ -1520,24 +1048,8 @@ provisional_action_follow_up:
     due_plus: 0
     new_due_plus: null
     events:
-      - {
-          kind: 'said',
-          by: 'u-ibrahim',
-          base: 'm',
-          plus: 0,
-          note: null,
-          note_ar: null,
-          picture: null,
-        }
-      - {
-          kind: 'assigned',
-          by: 'u-faris',
-          base: 'm',
-          plus: 0,
-          note: null,
-          note_ar: null,
-          picture: null,
-        }
+      - {kind: 'said', by: 'u-ibrahim', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
   - id: 'afu-219'
     code: 'ACT-LH-219'
     meeting: 'mtg-012'
@@ -1552,33 +1064,9 @@ provisional_action_follow_up:
     due_plus: 5
     new_due_plus: null
     events:
-      - {
-          kind: 'said',
-          by: 'u-ibrahim',
-          base: 'm',
-          plus: 0,
-          note: null,
-          note_ar: null,
-          picture: null,
-        }
-      - {
-          kind: 'assigned',
-          by: 'u-faris',
-          base: 'm',
-          plus: 0,
-          note: null,
-          note_ar: null,
-          picture: null,
-        }
-      - {
-          kind: 'not_done',
-          by: 'u-anouk',
-          base: 'c',
-          plus: 0,
-          note: 'No decision on the stone yet.',
-          note_ar: 'لا قرار بشأن الحجر بعد.',
-          picture: null,
-        }
+      - {kind: 'said', by: 'u-ibrahim', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'not_done', by: 'u-anouk', base: 'c', plus: 0, note: 'No decision on the stone yet.', note_ar: 'لا قرار بشأن الحجر بعد.', picture: null}
   - id: 'afu-220'
     code: 'ACT-LH-220'
     meeting: 'mtg-013'
@@ -1593,33 +1081,9 @@ provisional_action_follow_up:
     due_plus: 5
     new_due_plus: null
     events:
-      - {
-          kind: 'said',
-          by: 'u-ibrahim',
-          base: 'm',
-          plus: 0,
-          note: null,
-          note_ar: null,
-          picture: null,
-        }
-      - {
-          kind: 'assigned',
-          by: 'u-faris',
-          base: 'm',
-          plus: 0,
-          note: null,
-          note_ar: null,
-          picture: null,
-        }
-      - {
-          kind: 'not_done',
-          by: 'u-anouk',
-          base: 'c',
-          plus: 0,
-          note: 'The names of those attending are not confirmed yet.',
-          note_ar: 'أسماء الحاضرين لم تؤكد بعد.',
-          picture: null,
-        }
+      - {kind: 'said', by: 'u-ibrahim', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'not_done', by: 'u-anouk', base: 'c', plus: 0, note: 'The names of those attending are not confirmed yet.', note_ar: 'أسماء الحاضرين لم تؤكد بعد.', picture: null}
   - id: 'afu-221'
     code: 'ACT-LH-221'
     meeting: 'mtg-013'
@@ -1634,42 +1098,10 @@ provisional_action_follow_up:
     due_plus: 5
     new_due_plus: null
     events:
-      - {
-          kind: 'said',
-          by: 'u-ibrahim',
-          base: 'm',
-          plus: 0,
-          note: null,
-          note_ar: null,
-          picture: null,
-        }
-      - {
-          kind: 'assigned',
-          by: 'u-faris',
-          base: 'm',
-          plus: 0,
-          note: null,
-          note_ar: null,
-          picture: null,
-        }
-      - {
-          kind: 'not_done',
-          by: 'u-anouk',
-          base: 'c',
-          plus: 0,
-          note: 'The advance is still with the finance department.',
-          note_ar: 'الدفعة المقدمة ما زالت لدى الإدارة المالية.',
-          picture: null,
-        }
-      - {
-          kind: 'flagged',
-          by: 'u-anouk',
-          base: 'c',
-          plus: 0,
-          note: 'The supplier holds the long lead order until it is paid.',
-          note_ar: 'يعلق المورد طلب المواد طويلة التوريد حتى السداد.',
-          picture: null,
-        }
+      - {kind: 'said', by: 'u-ibrahim', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'not_done', by: 'u-anouk', base: 'c', plus: 0, note: 'The advance is still with the finance department.', note_ar: 'الدفعة المقدمة ما زالت لدى الإدارة المالية.', picture: null}
+      - {kind: 'flagged', by: 'u-anouk', base: 'c', plus: 0, note: 'The supplier holds the long lead order until it is paid.', note_ar: 'يعلق المورد طلب المواد طويلة التوريد حتى السداد.', picture: null}
   - id: 'afu-222'
     code: 'ACT-LH-222'
     meeting: 'mtg-013'
@@ -1684,42 +1116,10 @@ provisional_action_follow_up:
     due_plus: 5
     new_due_plus: 14
     events:
-      - {
-          kind: 'said',
-          by: 'u-ibrahim',
-          base: 'm',
-          plus: 0,
-          note: null,
-          note_ar: null,
-          picture: null,
-        }
-      - {
-          kind: 'assigned',
-          by: 'u-faris',
-          base: 'm',
-          plus: 0,
-          note: null,
-          note_ar: null,
-          picture: null,
-        }
-      - {
-          kind: 'not_done',
-          by: 'u-anouk',
-          base: 'c',
-          plus: 0,
-          note: 'Both canopy options are still under review.',
-          note_ar: 'خيارا المظلة ما زالا قيد المراجعة.',
-          picture: null,
-        }
-      - {
-          kind: 'new_date',
-          by: 'u-anouk',
-          base: 'c',
-          plus: 0,
-          note: 'The comment waits for the project director.',
-          note_ar: 'الرأي بانتظار مدير المشروع.',
-          picture: null,
-        }
+      - {kind: 'said', by: 'u-ibrahim', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'not_done', by: 'u-anouk', base: 'c', plus: 0, note: 'Both canopy options are still under review.', note_ar: 'خيارا المظلة ما زالا قيد المراجعة.', picture: null}
+      - {kind: 'new_date', by: 'u-anouk', base: 'c', plus: 0, note: 'The comment waits for the project director.', note_ar: 'الرأي بانتظار مدير المشروع.', picture: null}
   - id: 'afu-223'
     code: 'ACT-LH-223'
     meeting: 'mtg-013'
@@ -1734,33 +1134,9 @@ provisional_action_follow_up:
     due_plus: 6
     new_due_plus: null
     events:
-      - {
-          kind: 'said',
-          by: 'u-ibrahim',
-          base: 'm',
-          plus: 0,
-          note: null,
-          note_ar: null,
-          picture: null,
-        }
-      - {
-          kind: 'assigned',
-          by: 'u-faris',
-          base: 'm',
-          plus: 0,
-          note: null,
-          note_ar: null,
-          picture: null,
-        }
-      - {
-          kind: 'done',
-          by: 'u-nadia',
-          base: 'c',
-          plus: -1,
-          note: 'List of visitors sent to the site office.',
-          note_ar: 'أرسلت قائمة الزوار إلى مكتب الموقع.',
-          picture: null,
-        }
+      - {kind: 'said', by: 'u-ibrahim', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'done', by: 'u-nadia', base: 'c', plus: -1, note: 'List of visitors sent to the site office.', note_ar: 'أرسلت قائمة الزوار إلى مكتب الموقع.', picture: null}
   - id: 'afu-224'
     code: 'ACT-LH-224'
     meeting: 'mtg-012'
@@ -1775,42 +1151,10 @@ provisional_action_follow_up:
     due_plus: 5
     new_due_plus: null
     events:
-      - {
-          kind: 'said',
-          by: 'u-ibrahim',
-          base: 'm',
-          plus: 0,
-          note: null,
-          note_ar: null,
-          picture: null,
-        }
-      - {
-          kind: 'assigned',
-          by: 'u-faris',
-          base: 'm',
-          plus: 0,
-          note: null,
-          note_ar: null,
-          picture: null,
-        }
-      - {
-          kind: 'done',
-          by: 'u-sami',
-          base: 'c',
-          plus: -1,
-          note: 'Representative named for the weekly meeting.',
-          note_ar: 'تمت تسمية ممثل للاجتماع الأسبوعي.',
-          picture: null,
-        }
-      - {
-          kind: 'accepted',
-          by: 'u-anouk',
-          base: 'c',
-          plus: 0,
-          note: 'Noted in the next attendance list.',
-          note_ar: 'أدرج في قائمة الحضور التالية.',
-          picture: null,
-        }
+      - {kind: 'said', by: 'u-ibrahim', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'assigned', by: 'u-faris', base: 'm', plus: 0, note: null, note_ar: null, picture: null}
+      - {kind: 'done', by: 'u-sami', base: 'c', plus: -1, note: 'Representative named for the weekly meeting.', note_ar: 'تمت تسمية ممثل للاجتماع الأسبوعي.', picture: null}
+      - {kind: 'accepted', by: 'u-anouk', base: 'c', plus: 0, note: 'Noted in the next attendance list.', note_ar: 'أدرج في قائمة الحضور التالية.', picture: null}
 # What a main contractor sent by email to a subcontractor without an account: a record of the past. The contact
 # is for the sending company only.
 provisional_subcontractor_sends:

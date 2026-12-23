@@ -118,7 +118,7 @@ function Page({ recordId }: PageProps) {
             cell: (x) => <RecordLink to={`communication/transmittals/${x.id}`}>{x.ref}</RecordLink>,
             sortBy: (x) => x.ref,
           },
-          { key: 'docs', header: t('documents'), cell: (x) => itemName(x.items[0]?.record ?? '') },
+          { key: 'items', header: t('documents'), cell: (x) => itemName(x.items[0]?.record ?? '') },
           { key: 'from', header: t('from'), cell: (x) => company(x.from_company) },
           {
             key: 'to',
