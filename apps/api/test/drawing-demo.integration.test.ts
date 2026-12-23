@@ -163,6 +163,25 @@ describe('the demo drawings', () => {
     ]);
   });
 
+  it('are found by discipline whatever the case of the code', async () => {
+    const found = async (disciplineCodes: readonly string[]) => {
+      const page = await service.list(
+        {
+          tenantId: IDS.tenantA,
+          projectId: IDS.projectA1,
+          userId: IDS.user,
+          orgId: IDS.consultant,
+        },
+        { limit: 50, disciplineCodes },
+      );
+      return page.data.map((drawing) => drawing.disciplineCode);
+    };
+
+    expect(await found(['architecture', 'ar', 'arc', 'arch'])).toEqual(['ARC', 'ARC', 'ARC']);
+    expect(await found(['Mep'])).not.toEqual([]);
+    expect(await found(['ar'])).toEqual([]);
+  });
+
   it('put the shared sheets in front of the consultant', async () => {
     const page = await service.list(
       { tenantId: IDS.tenantA, projectId: IDS.projectA1, userId: IDS.user, orgId: IDS.consultant },
