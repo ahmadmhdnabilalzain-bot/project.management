@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { definition, serial, step } from './fixtures.js';
 import { fireTimer } from './tick.js';
 import type { StepDefinition } from './definition.js';
-import { T0, decide, makeDeps, start, stepOf } from './testing.js';
+import { T0, decide, everyDayCalendar, makeDeps, start, stepOf } from './testing.js';
 
 const DAY_MS = 86_400_000;
 
@@ -31,6 +31,17 @@ describe('timers are created from the step SLA', () => {
       ['escalation', 1, 12 * DAY_MS],
       ['escalation', 2, 14 * DAY_MS],
     ]);
+  });
+
+  it('moves a due date that is read as a day on to the end of a working day', async () => {
+    const sla = { due: { unit: 'calendar_days' as const, amount: 10 }, dueOnWorkingDay: true };
+    const chain = definition(serial(timed({ sla: { ...sla, reminders: [], escalation: [] } })));
+    const moved = new Date('2030-01-07T19:59:59Z');
+    const { state } = await start(chain, {
+      calendar: { ...everyDayCalendar, endOfWorkingDayFrom: () => moved },
+    });
+    expect(stepOf(state, 'review').dueAt).toEqual(moved);
+    expect(state.timers.map((t) => t.fireAt)).toEqual([moved]);
   });
 
   it('creates no timers for a step without an SLA', async () => {

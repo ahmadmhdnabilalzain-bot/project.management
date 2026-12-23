@@ -5,6 +5,9 @@ import {
   workflowClosedV1,
   workflowReturnedV1,
   workflowStepOpenedV1,
+  meetingChangedV1,
+  meetingSeriesEndedV1,
+  meetingSeriesInvitedV1,
 } from '@pm/contracts';
 import { describe, expect, it, vi } from 'vitest';
 import { switchesWithOff } from '../../../test/support/module-switches.js';
@@ -30,6 +33,9 @@ describe('registeredConsumers', () => {
       workflowClosedV1.type,
       blockerRaisedV1.type,
       blockerStatusChangedV1.type,
+      meetingSeriesInvitedV1.type,
+      meetingSeriesEndedV1.type,
+      meetingChangedV1.type,
     ]);
   });
 
@@ -57,6 +63,19 @@ describe('registeredConsumers', () => {
 
     expect(issuer()?.subscribes).toEqual([participantActivatedV1.type]);
     expect(issuer('quality', 'document-control')).toBeUndefined();
+  });
+
+  it('shares submittals with a company that joins, unless document control is off', () => {
+    const sharer = (...off: Parameters<typeof switchesWithOff>) =>
+      registeredConsumers(
+        logger,
+        switchesWithOff(...off),
+        deferredDatabase(),
+        deferredDocumentJobs(),
+      ).find(({ name }) => name === 'document-control.share-submittals-on-activation');
+
+    expect(sharer()?.subscribes).toEqual([participantActivatedV1.type]);
+    expect(sharer('quality', 'document-control')).toBeUndefined();
   });
 
   it('fits the smallest pool a deployment uses', () => {

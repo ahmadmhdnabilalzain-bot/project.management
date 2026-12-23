@@ -2,6 +2,25 @@ import type { ProductModuleId } from '@pm/contracts';
 import { createContext, useContext, type ReactNode } from 'react';
 import type { IconComponent } from '../components/ui';
 import type { ParseKeys } from 'i18next';
+import type { Language } from '../i18n/resources';
+
+/** A label an area carries itself, so its words stay out of the first download's locale files. */
+export type NavLabel = Readonly<Record<Language, string>>;
+
+/**
+ * A heading of the menu that opens and closes. An area declares it once
+ * (`const MONEY: NavGroup = { id: 'money', order: 200, label: { en: 'Money', ar: 'المالية' } };`)
+ * and gives it to each of its entries as `group`.
+ */
+export interface NavGroup {
+  /** Unique and stable: what was opened is remembered under it. */
+  readonly id: string;
+  /** Lower numbers come first. */
+  readonly order: number;
+  readonly label: NavLabel;
+  /** Shown before the heading. */
+  readonly icon?: IconComponent;
+}
 
 /**
  * One side-navigation entry. A feature module describes its own entry and never edits the
@@ -13,11 +32,8 @@ interface NavEntryBase {
   readonly id: string;
   /** The product module of the page: switched off, the entry is not shown. */
   readonly moduleId: ProductModuleId;
-  /**
-   * Key of the visible label in the `shell` namespace (add `nav.<id>` to the shell locale files).
-   * It must be in an eagerly loaded namespace: the navigation renders before any feature loads.
-   */
-  readonly labelKey: ParseKeys<'shell'>;
+  /** The group the entry stands in; without one it stands at the top of the menu. */
+  readonly group?: NavGroup;
   readonly icon: IconComponent;
   /** Where the entry links. A plain path: feature routes are registered from route entries, so the router has no static list of paths to type against. */
   readonly to: string;
@@ -27,6 +43,10 @@ interface NavEntryBase {
   readonly order: number;
   /** Match the route exactly for the current-page marker (needed for `/`). */
   readonly isExact?: boolean;
+  /** For an app entry: where it leads from inside a project, written with `$projectId`. */
+  readonly projectTo?: string;
+  /** The entry this one stands in for: that one is not shown beside it. */
+  readonly replaces?: string;
 }
 
 /**
@@ -38,12 +58,23 @@ interface NavEntryBase {
 export type NavEntry = NavEntryBase &
   (
     | {
+        /**
+         * Key of the visible label in the `shell` namespace (add `nav.<id>` to the shell locale
+         * files). It must be eagerly loaded: the menu renders before any feature loads.
+         */
+        readonly labelKey: ParseKeys<'shell'>;
+        readonly label?: never;
+      }
+    | { readonly label: NavLabel; readonly labelKey?: never }
+  ) &
+  (
+    | {
         readonly scope: 'app';
       }
     | {
         readonly scope: 'project';
-        /** One line saying what the section is for, shown on the project's front page. */
-        readonly descriptionKey: ParseKeys<'shell'>;
+        /** One line saying what the section is for. */
+        readonly descriptionKey?: ParseKeys<'shell'>;
       }
   );
 

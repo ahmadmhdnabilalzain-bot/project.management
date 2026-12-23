@@ -1,8 +1,10 @@
 import type { AuditWriter } from '../../../platform/audit/audit-writer.js';
+import { Outbox } from '../../../platform/events/outbox.js';
 import { RecordGrantService } from '../../../platform/grants/record-grant.service.js';
 import { ParticipationRepository } from '../../auth-session/index.js';
 import type { WorkflowRegistration } from '../../platform/workflow/workflow-registry.js';
 import { SubmittalReviewRepository } from './submittal-review.repository.js';
+import { SubmittalReviewSheets } from './submittal-review-sheet.js';
 import { SubmittalReviewersRepository } from './submittal-reviewers.repository.js';
 import { SUBMITTAL_RECORD_TYPE } from './submittal.schema.js';
 import { SubmittalWorkflow } from './submittal.workflow.js';
@@ -14,9 +16,11 @@ export function submittalRegistration(workflow: SubmittalWorkflow): WorkflowRegi
 
 /** The same record module without a Nest container, for the worker. */
 export function buildSubmittalWorkflow(audit: AuditWriter): SubmittalWorkflow {
+  const reviews = new SubmittalReviewRepository();
   return new SubmittalWorkflow(
     new RecordGrantService(audit),
     new SubmittalReviewersRepository(new ParticipationRepository()),
-    new SubmittalReviewRepository(),
+    reviews,
+    new SubmittalReviewSheets(new Outbox(), reviews),
   );
 }

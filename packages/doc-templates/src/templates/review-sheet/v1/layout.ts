@@ -2,6 +2,7 @@
 import type { RenderContext } from '../../../core/template.js';
 import type { PageLayout, RunningFooter } from '../../../core/types.js';
 import { REVIEW_SHEET_MESSAGES } from './messages.js';
+import { numberLines } from './styles.js';
 import type { ReviewSheetModel } from './schema.js';
 
 export const runningFooter = ({
@@ -13,7 +14,7 @@ export const runningFooter = ({
   digits,
   reference: [
     data.project.code,
-    data.submittal.number,
+    numberLines(data.submittal.number),
     `${REVIEW_SHEET_MESSAGES[locale].footerRevision} ${data.submittal.revision}`,
   ].join(' · '),
   pageLabel: REVIEW_SHEET_MESSAGES[locale].page,

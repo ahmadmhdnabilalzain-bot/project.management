@@ -18,6 +18,27 @@ register theirs in `modules/notification-sources.ts`.
 | `seat-reader.ts`                     | What a person may do on a project, for a `describe` port.                    |
 | `feed/notification-feed.ts`          | List, unread count, mark one and mark all as read.                           |
 
+The route contracts are in `packages/contracts/src/notifications/`, so that the web app
+(`apps/web/src/features/notifications/`) uses the same ones. The list takes `?language=en|ar` for
+the language the screen is in; without it the person's stored language is used. A `deepLink` must
+be the address of the web screen; the web shows no link for one it has no screen for.
+
+## My Work
+
+`my-work/` serves `GET /v1/me/work-items` and `/counts` (ADR-0015 D2) over the engine's work items,
+which the workflow module reads for it (`openWorkItems`). Work items are private to a project, so
+each of the person's projects is read in the scope of their seat there. An item is listed and
+counted only if the `describe` port of its record type shows the record to them now. The order is
+due date first, none last, then id, so overdue items lead and a page cannot move when one becomes
+overdue. A count looks at the first 100 items and stops at 99 (`capped`).
+
+Work that is no engine step comes through a `WorkSource` port (`ports.ts`), which the owning module
+supplies in `modules/notification-sources.ts`: a submittal sent back waits for those of the
+submitting company who may resubmit (`submittals/returned-work.ts`).
+
+Not built yet: acknowledge, delegation, "waiting on others", due dates of returned records, and the
+rebuild and drift job (slice 6).
+
 ## Rules a type must keep
 
 - Params are at most 1 KB, and each has a kind from a closed list (`domain/notification-params.ts`):

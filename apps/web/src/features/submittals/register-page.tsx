@@ -1,5 +1,6 @@
+import { SUBMITTAL_STATES } from '@pm/contracts';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, EmptyState, ErrorState, PageHeader, Skeleton } from '../../components/ui';
 import { useCan } from '../../shell/permissions';
@@ -11,9 +12,10 @@ import { DraftDialog } from './draft-dialog';
 import { SUBMITTAL_PERMISSIONS } from './permissions';
 import { RECORD_PATH, WaitingQueue } from './register-queue';
 import { RegisterTable } from './register-table';
+import { useNameList } from './submittal-text';
 import { readView, type RegisterView } from './register-view';
 import { useSubmittalRegister } from './submittal-queries';
-import { oldestFirst } from './timing';
+import { mostOverdueFirst, oldestFirst } from './timing';
 
 /** The submittal register. It opens on what waits for the caller's company. */
 export function RegisterPage() {
@@ -27,13 +29,29 @@ export function RegisterPage() {
   const [isCreating, setCreating] = useState(false);
   const register = useSubmittalRegister(user, projectId, view);
   const rows = register.data?.pages.flatMap((page) => page.data) ?? [];
-  const isQueue = view.view !== 'all';
-  // The server lists newest first, so the oldest wait is known only once every page is read.
+  const isQueue = view.view === undefined;
+  const isLate = view.view === 'late';
+  // The server lists newest first, so the oldest wait and the most overdue review are known only
+  // once every page is read.
   const { hasNextPage, isFetchingNextPage, fetchNextPage, isFetchNextPageError } = register;
-  const hasMoreToRead = isQueue && hasNextPage && !isFetchNextPageError;
+  const hasMoreToRead = (isQueue || isLate) && hasNextPage && !isFetchNextPageError;
   useEffect(() => {
     if (hasMoreToRead && !isFetchingNextPage) void fetchNextPage();
   }, [hasMoreToRead, isFetchingNextPage, fetchNextPage]);
+  // A company that only reads has nothing waiting for it, ever: on arrival it gets the whole
+  // register, not an empty queue (ledger L-083). The tab still opens the queue afterwards.
+  const arrived = useRef(false);
+  const isRead = register.isSuccess && !hasNextPage;
+  const opensOnAll =
+    view.view === undefined &&
+    view.q === undefined &&
+    rows.length === 0 &&
+    !can(SUBMITTAL_PERMISSIONS.create);
+  useEffect(() => {
+    if (arrived.current || !isRead) return;
+    arrived.current = true;
+    if (opensOnAll) void navigate({ to: '.', search: { view: 'all' }, replace: true });
+  }, [isRead, opensOnAll, navigate]);
   const now = new Date();
 
   const apply = (next: RegisterView) => {
@@ -42,6 +60,8 @@ export function RegisterPage() {
 
   const empty = view.q ? (
     <EmptyState headingLevel={2} title={t('register.noMatchTitle')} />
+  ) : view.view === 'late' ? (
+    <EmptyState headingLevel={2} title={t('submittals.review.noneLate')} />
   ) : view.view === 'all' ? (
     <EmptyState
       headingLevel={2}
@@ -91,6 +111,7 @@ export function RegisterPage() {
           }}
         />
       </div>
+      {!isQueue && view.state !== undefined && <StateFilter view={view} state={view.state} />}
       {register.error && (
         <ErrorState
           title={t('submittals.errorTitle')}
@@ -117,8 +138,8 @@ export function RegisterPage() {
       {!isQueue && (!register.error || rows.length > 0) && (
         <RegisterTable
           projectId={projectId}
-          rows={rows}
-          isLoading={register.isPending}
+          rows={isLate ? mostOverdueFirst(rows) : rows}
+          isLoading={register.isPending || (isLate && hasMoreToRead)}
           empty={empty}
           footer={
             rows.length > 0 && (
@@ -157,6 +178,29 @@ export function RegisterPage() {
   );
 }
 
+/** Says which states the list is narrowed to, and gives the way back to all of them. */
+function StateFilter({ view, state }: { readonly view: RegisterView; readonly state: string }) {
+  const { t } = useTranslation('document-control');
+  const list = useNameList();
+  const names = state.split(',').flatMap((one) => {
+    const known = SUBMITTAL_STATES.find((candidate) => candidate === one);
+    return known ? [t(`submittals.state.${known}`)] : [];
+  });
+  return (
+    <p className="mb-4 flex flex-wrap items-center gap-x-4 rounded-card border border-accent-line bg-accent-soft px-4">
+      <span>{t('submittals.onlyState', { states: list(names) })}</span>
+      <Link
+        to="."
+        search={{ view: 'all', ...(view.q === undefined ? {} : { q: view.q }) }}
+        replace
+        className="inline-flex min-h-11 items-center font-medium text-accent-text underline underline-offset-4"
+      >
+        {t('submittals.everyState')}
+      </Link>
+    </p>
+  );
+}
+
 /** Two views of one register, as links, so that each has an address. */
 function ViewTabs({ view }: { readonly view: RegisterView }) {
   const { t } = useTranslation('document-control');
@@ -176,8 +220,9 @@ function ViewTabs({ view }: { readonly view: RegisterView }) {
   const q = view.q === undefined ? {} : { q: view.q };
   return (
     <nav aria-label={t('submittals.views')} className="flex gap-1">
-      {tab(t('submittals.waiting'), q, view.view !== 'all')}
+      {tab(t('submittals.waiting'), q, view.view === undefined)}
       {tab(t('submittals.all'), { ...q, view: 'all' }, view.view === 'all')}
+      {tab(t('submittals.review.late'), { ...q, view: 'late' }, view.view === 'late')}
     </nav>
   );
 }

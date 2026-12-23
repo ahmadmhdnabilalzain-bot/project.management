@@ -19,7 +19,8 @@ export function scheduleTimers(
     return;
   }
   const opened = deps.now;
-  const due = deps.calendar.addBusinessTime(opened, sla.due);
+  const counted = deps.calendar.addBusinessTime(opened, sla.due);
+  const due = sla.dueOnWorkingDay === true ? deps.calendar.endOfWorkingDayFrom(counted) : counted;
   step.dueAt = due;
   const add = (kind: TimerState['kind'], level: number, fireAt: Date): void => {
     state.timers.push({

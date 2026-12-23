@@ -5,6 +5,7 @@ import {
   projectDetailSchema,
 } from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { AUTH_LIMITS } from '../src/modules/auth-session/services/rate-limiter.js';
 import {
   Browser,
   closeAuthApps,
@@ -481,14 +482,21 @@ describe('the three routes of the picker', () => {
   describe('within one minute', () => {
     holdClockDuringEachTest();
 
-    it.each(routes)('limit how often one client asks for %s', async (_label, ask) => {
+    const limits: Record<(typeof routes)[number][0], number> = {
+      'the project list': AUTH_LIMITS.projects.perClient,
+      'one project': AUTH_LIMITS.projects.perClient,
+      'the choice': AUTH_LIMITS.organisation.perClient,
+    };
+
+    it.each(routes)('limit how often one client asks for %s', async (label, ask) => {
       const browser = await signedIn(await people.seat(TOWER));
-      let status = 0;
-      for (let call = 0; call < 61 && status !== 429; call += 1) {
-        status = (await ask(browser)).statusCode;
+      const limit = limits[label];
+      const statuses: number[] = [];
+      for (let call = 0; call <= limit; call += 1) {
+        statuses.push((await ask(browser)).statusCode);
       }
 
-      expect(status).toBe(429);
+      expect(statuses.indexOf(429)).toBe(limit);
     });
   });
 

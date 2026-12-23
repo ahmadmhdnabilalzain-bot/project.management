@@ -35,6 +35,7 @@ interface Item {
   code: string;
   nameEn: string;
   nameAr: string | null;
+  parents: { code: string; nameEn: string; nameAr: string | null }[];
 }
 interface Page {
   data: Item[];
@@ -116,7 +117,9 @@ async function node(
 }
 
 let controller: SignedIn;
-let ids: Record<'root' | 'sibling' | 'structure' | 'slabs' | 'archived' | 'elsewhere', string>;
+type Seeded =
+  'root' | 'sibling' | 'structure' | 'slabs' | 'task' | 'level' | 'archived' | 'elsewhere';
+let ids: Record<Seeded, string>;
 
 beforeAll(async () => {
   fixture = await startMigratedPostgres();
@@ -156,15 +159,28 @@ beforeAll(async () => {
     parent: root,
     nameAr: 'الهيكل',
   });
+  const slabs = await node(PROJECT, author, {
+    code: 'L1',
+    path: '/TWR/ST/L1',
+    type: 'package',
+    parent: structure,
+  });
   ids = {
     root,
     sibling,
     structure,
-    slabs: await node(PROJECT, author, {
-      code: 'SL-1',
-      path: '/TWR/ST/SL-1',
+    slabs,
+    task: await node(PROJECT, author, {
+      code: 'PR-1',
+      path: '/TWR/ST/PR-1',
       type: 'activity',
       parent: structure,
+    }),
+    level: await node(PROJECT, author, {
+      code: 'L1',
+      path: '/TWR/ST-2/L1',
+      type: 'package',
+      parent: sibling,
     }),
     archived: await node(PROJECT, author, {
       code: 'OLD',
@@ -191,12 +207,21 @@ describe('the work packages a submittal may name', () => {
 
       const listed = await page(who);
 
+      const structure = { code: 'ST', nameEn: 'Name ST', nameAr: 'الهيكل' };
+      // The packages only: the root is the project itself and an activity is a step of a package.
       expect(listed.data).toEqual([
-        { id: ids.root, code: 'TWR', nameEn: 'Name TWR', nameAr: null },
-        { id: ids.structure, code: 'ST', nameEn: 'Name ST', nameAr: 'الهيكل' },
-        { id: ids.slabs, code: 'SL-1', nameEn: 'Name SL-1', nameAr: null },
+        { id: ids.structure, ...structure, parents: [] },
+        // Two packages with one code, told apart by what they are part of.
+        { id: ids.slabs, code: 'L1', nameEn: 'Name L1', nameAr: null, parents: [structure] },
         // A sibling whose code starts like `ST` does not come between it and its children.
-        { id: ids.sibling, code: 'ST-2', nameEn: 'Name ST-2', nameAr: null },
+        { id: ids.sibling, code: 'ST-2', nameEn: 'Name ST-2', nameAr: null, parents: [] },
+        {
+          id: ids.level,
+          code: 'L1',
+          nameEn: 'Name L1',
+          nameAr: null,
+          parents: [{ code: 'ST-2', nameEn: 'Name ST-2', nameAr: null }],
+        },
       ]);
       expect(listed.page).toEqual({ limit: 50, nextCursor: null });
       expect((await who.browser.request('GET', `${base}/progress/nodes`)).statusCode).not.toBe(200);
@@ -210,7 +235,7 @@ describe('the work packages a submittal may name', () => {
       const accepted = await createSubmittal(controller, id);
       expect(accepted.statusCode, accepted.body).toBe(201);
     }
-    for (const id of [ids.archived, ids.elsewhere]) {
+    for (const id of [ids.root, ids.task, ids.archived, ids.elsewhere]) {
       const refused = await createSubmittal(controller, id);
       expect(refused.statusCode, refused.body).toBe(422);
       expect(refused.json()).toMatchObject({ code: 'REFERENCE_INVALID' });
@@ -219,12 +244,15 @@ describe('the work packages a submittal may name', () => {
   });
 
   it.each([
-    ['st', ['ST', 'ST-2']],
-    ['sl-1', ['SL-1']],
-    ['name tw', ['TWR']],
+    ['st', ['ST', 'L1', 'ST-2', 'L1']],
+    ['st/l1', ['L1']],
+    ['st-2/', ['L1']],
+    ['name st-', ['ST-2']],
     ['الهيك', ['ST']],
+    // The project is part of every path, so its code finds nothing.
+    ['twr', []],
     ['%_', []],
-  ])('are found by code or name: %s', async (q, codes) => {
+  ])('are found by code, name or path: %s', async (q, codes) => {
     const listed = await page(controller, `?q=${encodeURIComponent(q)}`);
 
     expect(listed.data.map((item) => item.code)).toEqual(codes);
@@ -239,7 +267,7 @@ describe('the work packages a submittal may name', () => {
       seen.push(...next.data.map((item) => item.code));
       cursor = next.page.nextCursor;
     } while (cursor !== null);
-    expect(seen).toEqual(['TWR', 'ST', 'SL-1', 'ST-2']);
+    expect(seen).toEqual(['ST', 'L1', 'ST-2', 'L1']);
 
     const first = await controller.browser.request('GET', `${choices}?limit=1`);
     expect(first.headers.link).toContain('rel="next"');

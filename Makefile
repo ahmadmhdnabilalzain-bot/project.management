@@ -43,7 +43,7 @@ lint-md: ## Lint markdown with markdownlint-cli2
 
 governance: ## Run governance unit tests, the docs checker, the permission catalogue, traceability, Postgres pin, image pins, Render blueprint, demo seed, R1 coverage and migration draft checks
 	@python3 -c "import yaml, jsonschema" 2>/dev/null || { echo "ERROR: missing Python dev dependencies. Run: python3 -m pip install --require-hashes -r requirements-dev.txt" >&2; exit 1; }
-	python3 -m unittest discover -s scripts/tests -v
+	python3 scripts/run_script_tests.py
 	python3 scripts/check_governance.py
 	python3 scripts/check_permission_catalogue.py
 	python3 scripts/gen_permission_catalogue.py --check
@@ -77,6 +77,11 @@ secret-scan: ## Scan git history for secrets with gitleaks (skipped if not insta
 	else \
 		echo "SKIP gitleaks: not installed (need $(GITLEAKS_VERSION); https://github.com/gitleaks/gitleaks/releases)"; \
 	fi
+
+.PHONY: story
+
+story: ## Walk the first demo story against the real product (docs/runbooks/story-stack.md)
+	python3 scripts/story/run.py test
 
 .PHONY: docker-build-api docker-build-web
 
