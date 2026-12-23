@@ -271,10 +271,20 @@ export class AttendanceIngestService {
           new DeviceAuthenticationError('body'),
         );
       }
-      return {
-        kind: 'accepted',
-        ...(await this.batches.apply(tx, known, secret, request.route, parsed.body, receivedAt)),
-      };
+      const applied = await this.batches.apply(
+        tx,
+        known,
+        secret,
+        request.route,
+        parsed.body,
+        receivedAt,
+        (status) => this.stateRefusal(request.route, { ...known, status }),
+      );
+      if ('refusal' in applied) {
+        const { reason, error } = applied.refusal;
+        return await this.reject(tx, { ...known, status: applied.status }, reason, error);
+      }
+      return { kind: 'accepted', ...applied };
     } finally {
       secret.fill(0);
     }

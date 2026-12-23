@@ -62,6 +62,7 @@ import {
   ingestRoute,
   listDevicesRoute,
   quarantineIngestRoute,
+  resumeDeviceRoute,
   revokeDeviceRoute,
   suspendDeviceRoute,
 } from './modules/attendance-devices/attendance-device.contract.js';
@@ -200,6 +201,7 @@ export const API_ROUTES: readonly RouteContract[] = [
   getDeviceRoute,
   approveDeviceRoute,
   suspendDeviceRoute,
+  resumeDeviceRoute,
   revokeDeviceRoute,
   ingestRoute,
   quarantineIngestRoute,

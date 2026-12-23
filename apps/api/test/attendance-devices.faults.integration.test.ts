@@ -105,9 +105,9 @@ describe('a suspended device', () => {
   it('is not resumed by the person who suspended it', async () => {
     const gate = await suspended();
 
-    await expect(
-      registry().resume(APPROVER_CALLER, PROJECT_A1, gate.id, 3),
-    ).rejects.toMatchObject({ reason: 'SEPARATION_OF_DUTIES' });
+    await expect(registry().resume(APPROVER_CALLER, PROJECT_A1, gate.id, 3)).rejects.toMatchObject({
+      reason: 'SEPARATION_OF_DUTIES',
+    });
 
     expect((await viewOf(gate.id)).status).toBe('suspended');
   });
@@ -116,9 +116,9 @@ describe('a suspended device', () => {
     const gate = await suspended();
     await registry().revoke(APPROVER_CALLER, PROJECT_A1, gate.id, 3, 'faulty');
 
-    await expect(
-      registry().resume(ENROLLER_CALLER, PROJECT_A1, gate.id, 4),
-    ).rejects.toMatchObject({ reason: 'DEVICE_STATE_INVALID' });
+    await expect(registry().resume(ENROLLER_CALLER, PROJECT_A1, gate.id, 4)).rejects.toMatchObject({
+      reason: 'DEVICE_STATE_INVALID',
+    });
   });
 });
 

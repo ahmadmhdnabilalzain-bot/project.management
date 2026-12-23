@@ -89,6 +89,7 @@ export const GRANT_DEFINER_PRIVILEGES: Readonly<Record<string, readonly string[]
     'SELECT(verification_method)',
     'SELECT(skew_seconds)',
     'SELECT(skew_flagged)',
+    'SELECT(time_after_send)',
     'SELECT(quarantined)',
     'SELECT(list_state)',
     'SELECT(employer_inactive)',

@@ -22,6 +22,7 @@ import {
 } from './device-credential.js';
 import {
   assertCanApprove,
+  assertCanResume,
   assertCanRevoke,
   assertCanSuspend,
   enrolFingerprint,
@@ -45,7 +46,15 @@ export interface DevicePage {
 /** Revoking for these reasons also retires the device secret (the device is not in friendly hands). */
 const CREDENTIAL_RETIRING_REASONS: readonly DeviceReason[] = ['lost', 'stolen', 'compromised'];
 
-/** The device registry: enrolment, two-person activation, suspension and revocation. */
+interface TransitionStep {
+  readonly check: (device: AttendanceDevice) => void;
+  /** Another organisation's device may only be stopped while that employer is not active. */
+  readonly needsActiveEmployer?: boolean;
+  readonly changes: (now: Date) => DeviceChanges;
+  readonly afterUpdate?: ((tx: TenantTransaction, now: Date) => Promise<void>) | undefined;
+}
+
+/** The device registry: enrolment, two-person activation, suspension, resumption and revocation. */
 export class AttendanceDeviceService {
   constructor(
     private readonly database: Pick<Database, 'withScope'>,
@@ -161,6 +170,52 @@ export class AttendanceDeviceService {
       needsActiveEmployer: true,
       changes: (now) => ({ status: 'active', approvedBy: caller.userId, approvedAt: now }),
     });
+  }
+
+  /**
+   * Runs inside the caller's transaction, which the idempotency store opens with the acting
+   * organisation bound.
+   */
+  async resumeIn(
+    tx: TenantTransaction,
+    caller: DeviceCaller,
+    projectId: string,
+    deviceId: string,
+    ifMatch: number,
+  ): Promise<AttendanceDevice> {
+    return this.transitionIn(tx, caller, projectId, deviceId, ifMatch, 'device.resumed', {
+      check: (device) => {
+        assertCanResume(device, caller.userId);
+      },
+      needsActiveEmployer: true,
+      changes: () => ({
+        status: 'active',
+        suspendedBy: null,
+        suspendedAt: null,
+        suspendReason: null,
+      }),
+    });
+  }
+
+  async resume(
+    caller: DeviceCaller,
+    projectId: string,
+    deviceId: string,
+    ifMatch: number,
+  ): Promise<AttendanceDevice> {
+    const resumed = await this.database.withScope(
+      { tenantId: caller.tenantId, projectId, partyOrgId: caller.orgId },
+      (tx) => this.resumeIn(tx, caller, projectId, deviceId, ifMatch),
+    );
+    this.logChanged(projectId, 'device.resumed', resumed);
+    return resumed;
+  }
+
+  logChanged(projectId: string, action: string, device: AttendanceDevice): void {
+    this.logger.info(
+      { deviceId: device.id, projectId, action, status: device.status },
+      'Attendance device changed',
+    );
   }
 
   async suspend(
@@ -314,55 +369,50 @@ export class AttendanceDeviceService {
     deviceId: string,
     ifMatch: number,
     action: string,
-    step: {
-      readonly check: (device: AttendanceDevice) => void;
-      /** Another organisation's device may only be stopped while that employer is not active. */
-      readonly needsActiveEmployer?: boolean;
-      readonly changes: (now: Date) => DeviceChanges;
-      readonly afterUpdate?: ((tx: TenantTransaction, now: Date) => Promise<void>) | undefined;
-    },
+    step: TransitionStep,
   ): Promise<AttendanceDevice> {
     const updated = await this.database.withScope(
       { tenantId: caller.tenantId, projectId, partyOrgId: caller.orgId },
-      async (tx) => {
-        const device = await this.findDevice(tx, projectId, deviceId);
-        // Before state and version, so a hidden device reveals neither.
-        await this.assertMayChange(tx, caller, device);
-        step.check(device);
-        if (
-          step.needsActiveEmployer === true &&
-          device.ownerOrgId !== caller.orgId &&
-          !device.ownerActive
-        ) {
-          throw new AttendanceDeviceError(
-            DEVICE_ERROR_REASONS.stateInvalid,
-            "The device's employer is not active on this project: it can only be suspended or revoked.",
-          );
-        }
-        const now = this.clock.now();
-        const next = await this.repository.updateDevice(
-          tx,
-          deviceId,
-          ifMatch,
-          step.changes(now),
-          now,
-        );
-        if (next === null) {
-          throw new AttendanceDeviceError(
-            DEVICE_ERROR_REASONS.staleVersion,
-            'The device changed since you read it. Read it again and retry.',
-          );
-        }
-        await step.afterUpdate?.(tx, now);
-        await this.record(tx, caller, action, next);
-        return next;
-      },
+      (tx) => this.transitionIn(tx, caller, projectId, deviceId, ifMatch, action, step),
     );
-    this.logger.info(
-      { deviceId, projectId, action, status: updated.status },
-      'Attendance device changed',
-    );
+    this.logChanged(projectId, action, updated);
     return updated;
+  }
+
+  private async transitionIn(
+    tx: TenantTransaction,
+    caller: DeviceCaller,
+    projectId: string,
+    deviceId: string,
+    ifMatch: number,
+    action: string,
+    step: TransitionStep,
+  ): Promise<AttendanceDevice> {
+    const device = await this.findDevice(tx, projectId, deviceId);
+    // Before state and version, so a hidden device reveals neither.
+    await this.assertMayChange(tx, caller, device);
+    step.check(device);
+    if (
+      step.needsActiveEmployer === true &&
+      device.ownerOrgId !== caller.orgId &&
+      !device.ownerActive
+    ) {
+      throw new AttendanceDeviceError(
+        DEVICE_ERROR_REASONS.stateInvalid,
+        "The device's employer is not active on this project: it can only be suspended or revoked.",
+      );
+    }
+    const now = this.clock.now();
+    const next = await this.repository.updateDevice(tx, deviceId, ifMatch, step.changes(now), now);
+    if (next === null) {
+      throw new AttendanceDeviceError(
+        DEVICE_ERROR_REASONS.staleVersion,
+        'The device changed since you read it. Read it again and retry.',
+      );
+    }
+    await step.afterUpdate?.(tx, now);
+    await this.record(tx, caller, action, next);
+    return next;
   }
 
   private async createCredential(

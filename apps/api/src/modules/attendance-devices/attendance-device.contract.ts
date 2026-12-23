@@ -65,6 +65,8 @@ export const attendanceDeviceSchema = z.object({
   credentialClass: z.enum(CREDENTIAL_CLASSES),
   /** Highest device sequence number accepted so far. */
   lastSeq: z.number().int(),
+  /** Scans the platform refused (a reused number, an impossible time) and kept for this device. */
+  rejectedScans: z.number().int(),
   /** True only for demo devices a simulator drives. */
   isSimulated: z.boolean(),
   name: z.string(),
@@ -181,6 +183,22 @@ export const suspendDeviceRoute = transition(
   'suspend',
   'Suspend an active device',
 );
+export const resumeDeviceRoute = defineRoute({
+  operationId: 'resumeAttendanceDevice',
+  method: 'post',
+  path: `${BASE}/{deviceId}/resume`,
+  summary: 'Resume a suspended device (a user other than the one who suspended it)',
+  tags: ['attendance-devices'],
+  idempotency: 'required',
+  responses: {
+    200: { description: 'The device after the change.', schema: attendanceDeviceSchema },
+    403: problem('FORBIDDEN: the caller may see the device but not change it.'),
+    404: problem('The device does not exist or is hidden from the caller.'),
+    409: problem('STALE_VERSION: the If-Match rowVersion is no longer current.'),
+    422: problem('DEVICE_STATE_INVALID, SEGREGATION_OF_DUTIES (resumer is the suspender).'),
+    428: problem('PRECONDITION_REQUIRED: send If-Match.'),
+  },
+});
 export const revokeDeviceRoute = transition(
   'revokeAttendanceDevice',
   'revoke',

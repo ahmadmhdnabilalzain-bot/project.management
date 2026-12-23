@@ -97,7 +97,7 @@ describe('resuming a device in a signed-in session', () => {
     expect(first.json()).toMatchObject({ status: 'active', rowVersion: 4, rejectedScans: 0 });
     expect(again.statusCode, again.body).toBe(200);
     expect(again.json()).toEqual(first.json());
-    expect(again.headers['etag']).toBe('"4"');
+    expect(again.headers.etag).toBe('"4"');
   });
 
   it('refuses the person who suspended it', async () => {

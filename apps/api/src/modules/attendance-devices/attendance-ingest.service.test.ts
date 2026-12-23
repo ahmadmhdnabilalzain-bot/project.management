@@ -351,7 +351,9 @@ describe('no time-based rejection (clock skew is a flag, never an authentication
   });
 
   it('flags an event whose device clock is beyond the limit, keeping it and its own time', async () => {
-    const body = batch([event(1, { deviceTime: '2026-12-07T05:10:00Z' })]);
+    const body = batch([event(1, { deviceTime: '2026-12-07T05:10:00Z' })], {
+      sentAtDeviceTime: '2026-12-07T05:10:00Z',
+    });
 
     const response = await r.send(r.sign(body));
 
@@ -765,8 +767,9 @@ describe('hardening: a device clock can never fail the whole batch', () => {
 
     expect(response.results).toEqual([
       { deviceSeq: 1, status: 'accepted', flags: [] },
-      { deviceSeq: 2, status: 'accepted', flags: ['CLOCK_SKEW'] },
-      { deviceSeq: 3, status: 'accepted', flags: ['CLOCK_SKEW'] },
+      // Old, from a correct clock: not skew. Far after the send time: flagged.
+      { deviceSeq: 2, status: 'accepted', flags: [] },
+      { deviceSeq: 3, status: 'accepted', flags: ['TIME_AFTER_SEND'] },
       { deviceSeq: 4, status: 'rejected', code: 'DEVICE_TIME_UNREPRESENTABLE', flags: [] },
       { deviceSeq: 5, status: 'rejected', code: 'DEVICE_TIME_UNREPRESENTABLE', flags: [] },
       { deviceSeq: 6, status: 'rejected', code: 'DEVICE_TIME_UNREPRESENTABLE', flags: [] },

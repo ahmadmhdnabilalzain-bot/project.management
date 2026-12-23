@@ -838,7 +838,8 @@ describe('signed ingest against the real database', () => {
 
     expect(accepted.results).toEqual([
       { deviceSeq: 1, status: 'accepted', flags: [] },
-      { deviceSeq: 2, status: 'accepted', flags: ['CLOCK_SKEW'] },
+      // Six years old, from a correct clock: uploaded late, not skewed.
+      { deviceSeq: 2, status: 'accepted', flags: [] },
     ]);
     expect(second.results.map((r) => [r.deviceSeq, r.status])).toEqual([
       [2, 'duplicate'],
@@ -857,7 +858,7 @@ describe('signed ingest against the real database', () => {
        where i.device_id = $1 and i.device_seq = 2`,
       [device.id],
     );
-    expect(row.rows[0]?.skew_flagged).toBe(true);
+    expect(row.rows[0]?.skew_flagged).toBe(false);
     expect(row.rows[0]?.device_time.toISOString()).toBe('2020-01-01T00:00:00.000Z');
     expect(row.rows[0]?.last_seq).toBe('3');
     expect(row.rows[0]?.quarantined).toBe(false);

@@ -85,6 +85,14 @@ export type DeviceReason = (typeof DEVICE_REASONS)[number];
  */
 export const EARLIEST_ATTENDANCE_YEAR = 2000;
 
+/** Why the platform refused a scan and kept it beside the inbox. */
+export const REJECTED_SCAN_CODES = ['SEQUENCE_REUSED', 'DEVICE_TIME_UNREPRESENTABLE'] as const;
+export type RejectedScanCode = (typeof REJECTED_SCAN_CODES)[number];
+
+/** A device time as sent: the ingest schema's shape, whether or not the date exists. */
+export const DEVICE_TIME_AS_SENT_REGEX =
+  '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]{1,3})?Z$';
+
 export const ATTENDANCE_DIRECTIONS = ['in', 'out'] as const;
 export const LIST_STATES = ['fresh', 'stale'] as const;
 export const VERIFICATION_METHODS = ['device_verified', 'card', 'qr', 'manual'] as const;
@@ -343,6 +351,8 @@ export const attendanceIngest = pgTable(
     /** `device_time - received_at` in whole seconds. Kept as is: skew is flagged, never corrected. */
     skewSeconds: integer('skew_seconds').notNull(),
     skewFlagged: boolean('skew_flagged').notNull(),
+    /** The event is later than the time its batch was sent (ADR-0010 A4, `TIME_AFTER_SEND`). */
+    timeAfterSend: boolean('time_after_send').notNull().default(false),
     /** Sent through the quarantine route by a revoked device: stored, never trusted (design 06 section 3.3). */
     quarantined: boolean('quarantined').notNull().default(false),
     /** The device's employer had no active participation on the project: kept as evidence, flagged. */
@@ -393,6 +403,78 @@ export const attendanceIngest = pgTable(
       for: 'select',
       to: pmGrantDefiner,
       using: sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`,
+    }),
+  ],
+).enableRLS();
+
+/**
+ * Scans the platform refused: a reused sequence number with other content, or a device time that
+ * cannot be stored as written. Each is pay evidence, so one row per distinct payload is kept, up to
+ * a bound per device. Same class, grants and row security as the inbox: `pm_app` inserts and reads
+ * back the key and hash columns only.
+ */
+export const attendanceIngestRejected = pgTable(
+  'attendance_ingest_rejected',
+  {
+    tenantId: tenantIdColumn(),
+    projectId: uuid('project_id').notNull(),
+    deviceId: uuid('device_id').notNull(),
+    deviceSeq: bigint('device_seq', { mode: 'number' }).notNull(),
+    /** The keyed hash of the event as received, as in the inbox. */
+    payloadHash: bytea('payload_hash').notNull(),
+    rejectionCode: text('rejection_code').notNull(),
+    workerRef: text('worker_ref').notNull(),
+    /** Text, not a timestamp: the refused value may name a date that does not exist. */
+    deviceTimeAsSent: text('device_time_as_sent').notNull(),
+    direction: text('direction').notNull(),
+    receivedAt: timestamp('received_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({
+      name: 'attendance_ingest_rejected_pk',
+      columns: [table.tenantId, table.deviceId, table.deviceSeq, table.payloadHash],
+    }),
+    foreignKey({
+      name: 'attendance_ingest_rejected_device_fk',
+      columns: [table.tenantId, table.projectId, table.deviceId],
+      foreignColumns: [
+        attendanceDevices.tenantId,
+        attendanceDevices.projectId,
+        attendanceDevices.id,
+      ],
+    }).onDelete('restrict'),
+    index('attendance_ingest_rejected_project_received_idx').on(
+      table.tenantId,
+      table.projectId,
+      table.receivedAt,
+    ),
+    check(
+      'attendance_ingest_rejected_payload_hash_length',
+      sql`octet_length(${table.payloadHash}) = 32`,
+    ),
+    check('attendance_ingest_rejected_seq_positive', sql`${table.deviceSeq} >= 1`),
+    check(
+      'attendance_ingest_rejected_code_valid',
+      inList(table.rejectionCode, REJECTED_SCAN_CODES),
+    ),
+    check(
+      'attendance_ingest_rejected_worker_ref_valid',
+      sql`${table.workerRef} ~ ${sql.raw(`'${WORKER_REF_REGEX}'`)}`,
+    ),
+    check(
+      'attendance_ingest_rejected_device_time_valid',
+      sql`${table.deviceTimeAsSent} ~ ${sql.raw(`'${DEVICE_TIME_AS_SENT_REGEX}'`)}`,
+    ),
+    check(
+      'attendance_ingest_rejected_direction_valid',
+      inList(table.direction, ATTENDANCE_DIRECTIONS),
+    ),
+    pgPolicy('tenant_project_scope', {
+      as: 'permissive',
+      for: 'all',
+      to: pmApp,
+      using: sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`,
+      withCheck: sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`,
     }),
   ],
 ).enableRLS();

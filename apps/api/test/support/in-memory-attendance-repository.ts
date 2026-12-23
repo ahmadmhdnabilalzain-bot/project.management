@@ -9,6 +9,7 @@ import {
   type NewCredential,
   type NewDevice,
   type NewIngestEvent,
+  type NewRejectedScan,
 } from '../../src/modules/attendance-devices/attendance-device.repository.js';
 import type { DeviceStatus } from '../../src/platform/database/schema/index.js';
 import type { TenantTransaction } from '../../src/platform/database/tenant-transaction.js';
@@ -87,6 +88,7 @@ export class InMemoryAttendanceRepository extends AttendanceDeviceRepository {
       kind: input.kind,
       status: 'pending',
       ownerActive: true,
+      rejectedScans: 0,
       mode: input.mode,
       credentialClass: input.credentialClass,
       lastSeq: 0,
@@ -98,6 +100,7 @@ export class InMemoryAttendanceRepository extends AttendanceDeviceRepository {
       enrolledBy: input.enrolledBy,
       approvedBy: null,
       approvedAt: null,
+      suspendedBy: null,
       suspendedAt: null,
       suspendReason: null,
       revokedAt: null,
@@ -166,8 +169,11 @@ export class InMemoryAttendanceRepository extends AttendanceDeviceRepository {
       status: changes.status,
       approvedBy: changes.approvedBy ?? device.approvedBy,
       approvedAt: changes.approvedAt ?? device.approvedAt,
-      suspendedAt: changes.suspendedAt ?? device.suspendedAt,
-      suspendReason: changes.suspendReason ?? device.suspendReason,
+      // Null clears a suspension; only an absent change keeps the old value.
+      suspendedBy: changes.suspendedBy === undefined ? device.suspendedBy : changes.suspendedBy,
+      suspendedAt: changes.suspendedAt === undefined ? device.suspendedAt : changes.suspendedAt,
+      suspendReason:
+        changes.suspendReason === undefined ? device.suspendReason : changes.suspendReason,
       revokedAt: changes.revokedAt ?? device.revokedAt,
       revokeReason: changes.revokeReason ?? device.revokeReason,
       rowVersion: device.rowVersion + 1,
@@ -251,6 +257,22 @@ export class InMemoryAttendanceRepository extends AttendanceDeviceRepository {
 
   recordEvent(_tx: TenantTransaction, deviceId: string, deviceSeq: number): Promise<boolean> {
     this.recorded.push(`${deviceId}:${String(deviceSeq)}`);
+    return Promise.resolve(true);
+  }
+
+  readonly rejectedScans = new Map<string, NewRejectedScan>();
+
+  countRejected(_tx: TenantTransaction, deviceId: string): Promise<number> {
+    const kept = [...this.rejectedScans.values()].filter((scan) => scan.deviceId === deviceId);
+    return Promise.resolve(kept.length);
+  }
+
+  insertRejected(_tx: TenantTransaction, scan: NewRejectedScan): Promise<boolean> {
+    const key = `${scan.deviceId}:${String(scan.deviceSeq)}:${scan.payloadHash.toString('hex')}`;
+    if (this.rejectedScans.has(key)) {
+      return Promise.resolve(false);
+    }
+    this.rejectedScans.set(key, scan);
     return Promise.resolve(true);
   }
 

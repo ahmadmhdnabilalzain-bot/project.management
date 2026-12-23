@@ -38,6 +38,25 @@ export function assertCanApprove(device: DeviceLifecycleState, approverUserId: s
   }
 }
 
+/** The second half of the two-person rule: whoever stopped a device cannot start it again. */
+export function assertCanResume(
+  device: DeviceLifecycleState & { readonly suspendedBy: string | null },
+  userId: string,
+): void {
+  if (device.status !== 'suspended') {
+    throw new AttendanceDeviceError(
+      DEVICE_ERROR_REASONS.stateInvalid,
+      'Only a suspended device can be resumed.',
+    );
+  }
+  if (userId === device.suspendedBy) {
+    throw new AttendanceDeviceError(
+      DEVICE_ERROR_REASONS.separationOfDuties,
+      'The person who suspended a device cannot resume it.',
+    );
+  }
+}
+
 export function assertCanSuspend(device: DeviceLifecycleState): void {
   if (device.status !== 'active') {
     throw new AttendanceDeviceError(

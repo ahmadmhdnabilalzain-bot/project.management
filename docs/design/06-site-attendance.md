@@ -243,6 +243,9 @@ stateDiagram-v2
     [*] --> pending: create
     pending --> active: enrolled, then approved by a different user
     pending --> revoked: cancelled
+    active --> suspended: suspend
+    suspended --> active: resume, by another user
+    suspended --> revoked: revoke
     active --> revoked: revoke
     active --> lost: report lost
     lost --> revoked: confirm
@@ -278,7 +281,7 @@ stateDiagram-v2
 
 0. Takes `SELECT ... FOR UPDATE` on the device row **once per batch, before the event loop and not per event**, so two concurrent batches of one device apply in turn, and only then reads `last_seq`.
 1. Computes the batch skew (`sentAtDeviceTime - received_at`) and sets `clock_skew` if it exceeds `max_skew_seconds`. An event whose `deviceTime` is later than the batch's `sentAtDeviceTime` is flagged `TIME_AFTER_SEND`.
-2. Detects a gap or reuse of `device_seq` against `last_seq`. A gap stores the event flagged `SEQ_GAP`. A reuse of a sequence number with a **different payload hash** is handled **per event** inside a savepoint: that event gets the result `rejected` with the reason `SEQUENCE_REUSED`, its inbox row is marked `rejected`, and `attendance.event_rejected` is written in the same transaction as that inbox row, outside the savepoint that undid the event insert. The batch is not rolled back, and the response is `200` with one result per event. `SEQUENCE_REUSED` is a per-event reason and not an HTTP error. A failure of the whole body's schema after a valid signature is `400 VALIDATION_FAILED` (`docs/api/conventions.md` §6), with nothing stored.
+2. Detects a gap or reuse of `device_seq` against `last_seq`. A gap stores the event flagged `SEQ_GAP`. A reuse of a sequence number with a **different payload hash** is handled **per event**: that event gets the result `rejected` with the reason `SEQUENCE_REUSED`, the inbox row first stored under that number is unchanged, and `attendance_ingest.sequence_reused` is audited in the same transaction. The rejected scan is pay evidence, so it is kept in `attendance_ingest_rejected` (device, sequence, keyed payload hash, rejection code, worker reference, device time as sent, direction, received at), as is a scan refused for a time that cannot be stored (`DEVICE_TIME_UNREPRESENTABLE`). One row per distinct payload, so a retry adds nothing; at most 10000 rows per device, and the device view shows the count (`rejectedScans`). The table has the class (WSH), grants and row security of the inbox, and is append-only. The batch is not rolled back, and the response is `200` with one result per event. `SEQUENCE_REUSED` is a per-event reason and not an HTTP error. A failure of the whole body's schema after a valid signature is `400 VALIDATION_FAILED` (`docs/api/conventions.md` §6), with nothing stored.
 3. Resolves the worker from the handle or from `attendance_device_worker_map`, and the employer from the worker's active `project_person` row. An unresolved reference is unverified with `WORKER_UNMAPPED`. A resolved worker with no active deployment is unverified with `WORKER_NOT_DEPLOYED`.
 4. Derives `assurance` (A4).
 5. Sets `verification`: `unverified` with the first matching reason from `LIST_STALE` (the device reported a list older than `auth_list_max_age_minutes`, or an unknown age), `LATE_FROM_REVOKED_DEVICE`, `CLOCK_SKEW`, `TIME_AFTER_SEND`, `SEQ_GAP`, `VELOCITY_FLAG`, `EMPLOYER_INACTIVE` (the inbox row's `employer_inactive`: the device's employer had no active participation; the main contractor reviews it), or a pending co-sign. Otherwise `verified`. The skew, time and velocity flags never reject an event.
@@ -371,6 +374,7 @@ The ingest body is `{ batchId, sentAtDeviceTime, events: [NormalisedEvent...] }`
 | `PATCH /attendance/devices/{deviceId}` | `attendance_device:manage` | 200 (name, location only while `pending`) | `STALE_VERSION`, `DEVICE_STATE_INVALID` **(new)** |
 | `POST /attendance/devices/{deviceId}/enrolment-code` | `attendance_device:manage` | 200 with a fresh code | `DEVICE_STATE_INVALID` |
 | `POST /attendance/devices/{deviceId}/approve` | `attendance_device:approve` | 200 `active` | `FORBIDDEN` (enroller), `DEVICE_NOT_ENROLLED`, `DEVICE_STATE_INVALID` |
+| `POST /attendance/devices/{deviceId}/resume` (`suspended` to `active`; `If-Match` and `Idempotency-Key`; employer active; not by the person who suspended it) | `attendance_device:approve` | 200 | `DEVICE_STATE_INVALID`, `SEGREGATION_OF_DUTIES`, `STALE_VERSION` |
 | `POST /attendance/devices/{deviceId}/revoke`, `.../report-lost` | `attendance_device:manage` | 200 | `DEVICE_STATE_INVALID`, `STALE_VERSION` |
 | `GET`, `PUT /attendance/devices/{deviceId}/worker-map` | `attendance_device:view`, `attendance_device:manage` | 200 | `REFERENCE_INVALID`, `VALIDATION_FAILED` |
 | `GET`, `PUT /attendance/settings` | `attendance_device:view`, `attendance_device:manage` | 200 | `STALE_VERSION`, `VALIDATION_FAILED` (a threshold below 5) |

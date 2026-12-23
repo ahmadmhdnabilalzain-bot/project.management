@@ -12,14 +12,18 @@ import type {
   AttendanceDeviceRepository,
   AuthRecord,
   NewIngestEvent,
+  NewRejectedScan,
 } from './attendance-device.repository.js';
-import type { IngestAuditTrail } from './ingest-audit.js';
+import type { DeviceStatus } from '../../platform/database/schema/index.js';
+import type { IngestAuditTrail, RejectionReason } from './ingest-audit.js';
+import { MAX_REJECTED_SCANS_PER_DEVICE } from './ingest-limits.js';
 import { payloadHash } from './ingest-signature.js';
 import {
   type IngestBatch,
   type IngestEvent,
   type IngestResponse,
   type IngestResult,
+  type RejectionCode,
   assessSkew,
   ingestBatchSchema,
   parseDeviceTime,
@@ -38,7 +42,8 @@ interface RowContext {
   readonly deviceTime: Date;
   readonly receivedAt: Date;
   readonly skewSeconds: number;
-  readonly flagged: boolean;
+  readonly clockSkewed: boolean;
+  readonly timeAfterSend: boolean;
   readonly quarantined: boolean;
 }
 
@@ -63,9 +68,52 @@ function toRow(
     direction: event.direction,
     verificationMethod: event.verificationMethod,
     skewSeconds: context.skewSeconds,
-    skewFlagged: context.flagged,
+    skewFlagged: context.clockSkewed,
+    timeAfterSend: context.timeAfterSend,
     quarantined: context.quarantined,
     employerInactive: !record.ownerActive,
+  };
+}
+
+type Refusal = NonNullable<ReturnType<StateCheck>>;
+
+/** Why a device in this state may not post on this route, or null when it may. */
+export type StateCheck = (
+  status: DeviceStatus,
+) => { readonly reason: RejectionReason; readonly error: Error } | null;
+
+export type ApplyResult =
+  AppliedBatch | { readonly refusal: Refusal; readonly status: DeviceStatus };
+
+function flagsOf(clockSkewed: boolean, timeAfterSend: boolean): IngestResult['flags'] {
+  return [
+    ...(clockSkewed ? (['CLOCK_SKEW'] as const) : []),
+    ...(timeAfterSend ? (['TIME_AFTER_SEND'] as const) : []),
+  ];
+}
+
+function rejected(deviceSeq: number, code: RejectionCode): IngestResult {
+  return { deviceSeq, status: 'rejected', code, flags: [] };
+}
+
+function rejectedRow(
+  record: AuthRecord,
+  event: IngestEvent,
+  hash: Buffer,
+  code: RejectionCode,
+  receivedAt: Date,
+): NewRejectedScan {
+  return {
+    tenantId: record.tenantId,
+    projectId: record.projectId,
+    deviceId: record.deviceId,
+    deviceSeq: event.deviceSeq,
+    payloadHash: hash,
+    rejectionCode: code,
+    workerRef: event.workerRef,
+    deviceTimeAsSent: event.deviceTime,
+    direction: event.direction,
+    receivedAt,
   };
 }
 
@@ -83,10 +131,11 @@ export class IngestBatchApplier {
 
   /**
    * Applies a signature-valid batch. The device row is locked first, so batches of one device apply
-   * one after the other and `last_seq` is read and moved by one writer at a time. A batch is never
-   * refused for its age or its clock: a skewed event is stored and flagged. A reused sequence
-   * number with different content, or a device time that cannot be stored, is a per-event
-   * `rejected`; the rest of the batch applies.
+   * one after the other and `last_seq` is read and moved by one writer at a time. The state check
+   * is repeated on the locked row: a revoke or suspend that committed since the first read refuses
+   * the batch. A batch is never refused for its age or its clock: a skewed event is stored and
+   * flagged. A reused sequence number with different content, or a device time that cannot be
+   * stored, is a per-event `rejected`, kept apart from the inbox; the rest of the batch applies.
    */
   async apply(
     tx: TenantTransaction,
@@ -95,14 +144,21 @@ export class IngestBatchApplier {
     route: IngestRoute,
     body: unknown,
     receivedAt: Date,
-  ): Promise<AppliedBatch> {
+    stateCheck: StateCheck,
+  ): Promise<ApplyResult> {
     const batch = this.parseBatch(record.deviceId, body);
     const device = await this.repository.lockDeviceForApply(tx, record.deviceId);
     if (device === null) {
       throw new DeviceAuthenticationError('unknown_device');
     }
+    const refusal = stateCheck(device.status);
+    if (refusal !== null) {
+      return { refusal, status: device.status };
+    }
     const limit = this.config.skewLimitSeconds;
-    const batchSkew = assessSkew(new Date(batch.sentAtDeviceTime), receivedAt, limit);
+    const sentAt = new Date(batch.sentAtDeviceTime);
+    const clockSkewed = assessSkew(sentAt, receivedAt, limit).flagged;
+    const refused: NewRejectedScan[] = [];
     const results = new Map<number, IngestResult>();
     let highestSeq = device.lastSeq;
     let reused = 0;
@@ -124,35 +180,31 @@ export class IngestBatchApplier {
           event.deviceSeq,
           same
             ? { deviceSeq: event.deviceSeq, status: 'duplicate', flags: [] }
-            : {
-                deviceSeq: event.deviceSeq,
-                status: 'rejected',
-                code: 'SEQUENCE_REUSED',
-                flags: [],
-              },
+            : rejected(event.deviceSeq, 'SEQUENCE_REUSED'),
         );
+        if (!same) {
+          refused.push(rejectedRow(record, event, hash, 'SEQUENCE_REUSED', receivedAt));
+        }
         continue;
       }
       const deviceTime = parseDeviceTime(event.deviceTime);
       if (deviceTime === null) {
         refusedTimes.push(event.deviceSeq);
-        results.set(event.deviceSeq, {
-          deviceSeq: event.deviceSeq,
-          status: 'rejected',
-          code: 'DEVICE_TIME_UNREPRESENTABLE',
-          flags: [],
-        });
+        results.set(event.deviceSeq, rejected(event.deviceSeq, 'DEVICE_TIME_UNREPRESENTABLE'));
+        refused.push(rejectedRow(record, event, hash, 'DEVICE_TIME_UNREPRESENTABLE', receivedAt));
         continue;
       }
-      const skew = assessSkew(deviceTime, receivedAt, limit);
-      const flagged = skew.flagged || batchSkew.flagged;
+      // Kept as evidence only: a late upload from a correct clock is not skew (ADR-0010 A4).
+      const { skewSeconds } = assessSkew(deviceTime, receivedAt, limit);
+      const timeAfterSend = deviceTime.getTime() > sentAt.getTime();
       await this.repository.insertIngestEvent(
         tx,
         toRow(record, batch, event, hash, {
           deviceTime,
           receivedAt,
-          skewSeconds: skew.skewSeconds,
-          flagged,
+          skewSeconds,
+          clockSkewed,
+          timeAfterSend,
           quarantined: route === 'quarantine',
         }),
       );
@@ -163,9 +215,10 @@ export class IngestBatchApplier {
       results.set(event.deviceSeq, {
         deviceSeq: event.deviceSeq,
         status: 'accepted',
-        flags: flagged ? ['CLOCK_SKEW'] : [],
+        flags: flagsOf(clockSkewed, timeAfterSend),
       });
     }
+    await this.keepRejected(tx, record.deviceId, refused);
     if (highestSeq > device.lastSeq) {
       await this.repository.setLastSeq(tx, record.deviceId, highestSeq);
     }
@@ -181,7 +234,7 @@ export class IngestBatchApplier {
         events: batch.events.length,
         reused,
         withoutGrant,
-        // A swipe refused for its time leaves no row: this is the trace of it (see the runbook).
+        // A swipe refused for its time is not in the inbox: its number is missing there (runbook).
         refusedForTime: refusedTimes.length,
         firstRefusedSeq: refusedTimes[0],
         route,
@@ -195,6 +248,35 @@ export class IngestBatchApplier {
       },
       withoutGrant,
     };
+  }
+
+  /**
+   * A rejected scan is pay evidence: one row per distinct payload, up to a bound per device. The
+   * device row lock makes the count exact.
+   */
+  private async keepRejected(
+    tx: TenantTransaction,
+    deviceId: string,
+    scans: readonly NewRejectedScan[],
+  ): Promise<void> {
+    if (scans.length === 0) {
+      return;
+    }
+    let room = MAX_REJECTED_SCANS_PER_DEVICE - (await this.repository.countRejected(tx, deviceId));
+    let notKept = 0;
+    for (const scan of scans) {
+      if (room <= 0) {
+        notKept += 1;
+      } else if (await this.repository.insertRejected(tx, scan)) {
+        room -= 1;
+      }
+    }
+    if (notKept > 0) {
+      this.logger.warn(
+        { deviceId, notKept },
+        'rejected attendance scans not kept: the device is at its bound',
+      );
+    }
   }
 
   /** Signed but malformed (or carrying a field we never accept) is a 400 the device can fix. */
