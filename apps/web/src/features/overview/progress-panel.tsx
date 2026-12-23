@@ -132,7 +132,10 @@ export function ProgressPanel({
             >
               <th
                 scope="row"
-                className={cx('px-4 py-1 text-start md:px-5', row.id !== 'total' && 'font-normal')}
+                className={cx(
+                  'px-4 py-0.5 text-start md:px-5',
+                  row.id !== 'total' && 'font-normal',
+                )}
               >
                 <bdi>{row.name}</bdi>
               </th>
