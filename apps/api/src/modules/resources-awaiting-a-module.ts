@@ -68,7 +68,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   incident_action
   incident_cost
   insurance_policy
-  invitation
   ipc
   journal
   jv_venture
@@ -91,8 +90,6 @@ export const RESOURCES_AWAITING_A_MODULE: readonly string[] = `
   notification_pref
   operator_access
   org_chart
-  organisation
-  participant
   payment
   payroll
   pdc

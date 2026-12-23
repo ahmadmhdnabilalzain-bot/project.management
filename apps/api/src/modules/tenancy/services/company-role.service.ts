@@ -7,14 +7,7 @@ import { assertRowVersionMatches } from '../../../platform/concurrency/index.js'
 import { Database } from '../../../platform/database/database.js';
 import { RECORD_ONLY_TYPES } from '../../../platform/database/schema/tenancy-enums.js';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
-import { CursorSigner, type CursorList } from '../../../platform/http/cursor/signed-cursor.js';
-import { z } from 'zod';
-import type {
-  CompanyMember,
-  CompanyMemberList,
-  ListMembersQuery,
-  StaffRole,
-} from '../company-role.contract.js';
+import type { CompanyMember, StaffRole } from '../company-role.contract.js';
 import {
   ownRoleRefused,
   TENANCY_RULES,
@@ -30,12 +23,6 @@ export interface CompanyActor {
   readonly orgId: string;
 }
 
-const MEMBERS_CURSOR: CursorList<string> = {
-  name: 'company-members',
-  sort: 'membershipId',
-  position: z.uuid(),
-};
-
 /**
  * The members of a company and the staff roles its administrator gives them (RULINGS 29). The
  * policy guard has already decided that the caller administers this company.
@@ -46,28 +33,8 @@ export class CompanyRoleService {
     @Inject(Database) private readonly database: Database,
     @Inject(CompanyRoleRepository) private readonly repository: CompanyRoleRepository,
     @Inject(AuditWriter) private readonly audit: AuditWriter,
-    @Inject(CursorSigner) private readonly cursors: CursorSigner,
     @InjectPinoLogger(CompanyRoleService.name) private readonly logger: PinoLogger,
   ) {}
-
-  async list(actor: CompanyActor, query: ListMembersQuery): Promise<CompanyMemberList> {
-    const scope = { tenantId: actor.tenantId, filters: { organisationId: actor.orgId } };
-    const after =
-      query.cursor === undefined
-        ? undefined
-        : this.cursors.decode(MEMBERS_CURSOR, scope, query.cursor);
-    const members = await this.database.withTenant(actor.tenantId, async (tx) => {
-      const rows = await this.repository.list(tx, actor.orgId, { after, limit: query.limit + 1 });
-      return this.withRoles(tx, rows);
-    });
-    const data = members.slice(0, query.limit);
-    const last = data.at(-1);
-    const nextCursor =
-      members.length > query.limit && last !== undefined
-        ? this.cursors.encode(MEMBERS_CURSOR, scope, last.membershipId)
-        : null;
-    return { data, page: { limit: query.limit, nextCursor } };
-  }
 
   /** Runs in the caller's transaction: the idempotent store of the POST owns it. */
   async appointIn(

@@ -87,6 +87,44 @@ of its own, or for a trade under other names, so the shipped rows were left out.
 | 1 | refused, nothing changed: `NO_INSTALLATION`, `NO_HOST_COMPANY` or `MANY_TENANTS` |
 | 2 | bad flags, bad configuration, or a failure: fix what the log names, and run again |
 
+## A project, its companies and their people
+
+The host's administrator does this in the product, in this order:
+
+1. **Project.** Create it. The host company takes part in it from the start.
+2. **Company.** Put each other company on record. A company that is on record only (a
+   subcontractor) has no login and no seats.
+3. **Appointment.** Appoint the company to the project.
+4. **Invitation.** Invite the company's administrator, and pass on the link.
+5. **Activation.** Activate the appointment once the administrator has signed in. A company whose
+   administrator had already signed in is active at once.
+
+The list of a project's companies shows what each `invited` appointment waits for: `acceptance`
+(the administrator has not signed in) or `activation` (step 5 is due).
+
+A guest company's roles count only while it is appointed to a project. An administrator who signs in
+before that is told "Your company is not appointed to a project", and nothing of the company opens
+until the appointment is made.
+
+### Who seats whom
+
+| Person | Invited by | Seated and given roles by |
+| --- | --- | --- |
+| Of the host company | the host's administrator | the host's administrator |
+| Administrator of another company | the host's administrator | the host's administrator |
+| Anybody else of another company | that company's administrator | that company's administrator |
+
+Nobody gives or takes their own role. The one exception: while the host has only one administrator
+who has signed in, that person may seat themselves, and end that seat. The audit entry says so.
+
+The host's administrator may take anybody off a project; that company's administrators are told.
+A company's own administrator takes its people off too, but not while a person is the only one who
+can act on an open review step: have the step reassigned first. Removing a member from a company
+ends their seats and staff roles there, with the same rule.
+
+Then add the project's work packages and locations:
+[structure import](project-structure-import.md).
+
 ## A mistyped company or person name
 
 Before anybody has signed in, run the first command again with the right names and

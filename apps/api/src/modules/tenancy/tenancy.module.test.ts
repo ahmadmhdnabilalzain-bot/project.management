@@ -2,6 +2,7 @@ import { Global, Module } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { LoggerModule } from 'nestjs-pino';
 import { describe, expect, it } from 'vitest';
+import { type AppConfig, APP_CONFIG } from '../../config/index.js';
 import { createStub } from '../../../test/support/create-stub.js';
 import { AuditWriter } from '../../platform/audit/audit-writer.js';
 import { PersonDataKeys } from '../../platform/crypto/person-data-keys.js';
@@ -23,8 +24,9 @@ import { TenancyModule } from './tenancy.module.js';
     { provide: PersonDataKeys, useValue: createStub<PersonDataKeys>({}) },
     { provide: AuditWriter, useValue: createStub<AuditWriter>({}) },
     { provide: CursorSigner, useValue: createStub<CursorSigner>({}) },
+    { provide: APP_CONFIG, useValue: createStub<AppConfig>({}) },
   ],
-  exports: [Database, ProjectStages, PersonDataKeys, AuditWriter, CursorSigner],
+  exports: [Database, ProjectStages, PersonDataKeys, AuditWriter, CursorSigner, APP_CONFIG],
 })
 class FakeDatabaseModule {}
 

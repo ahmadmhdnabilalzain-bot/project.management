@@ -21,7 +21,8 @@
     "documentControl": "المخططات",
     "quality": "الجودة",
     "open": "القائمة",
-    "submittals": "التقديمات"
+    "submittals": "التقديمات",
+    "setUp": "الإعداد"
   },
   "projects": {
     "none": "لم يتم اختيار مشروع",

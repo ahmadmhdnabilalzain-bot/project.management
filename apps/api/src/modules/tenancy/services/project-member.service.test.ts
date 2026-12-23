@@ -219,6 +219,7 @@ describe('ProjectMemberService.assignRole', () => {
       {
         findMemberById: () => Promise.resolve(projectMemberFixture()),
         findLocationPaths: () => Promise.resolve(new Map(Object.entries(paths))),
+        isHostCompany: () => Promise.resolve(false),
         insertRole,
       },
       { findByIdForShare: activeParticipant },
@@ -282,6 +283,32 @@ describe('ProjectMemberService.assignRole', () => {
     expect(insertRole).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['a role that does not exist', 'site_wizard', 'UNKNOWN_ROLE'],
+    ['a company role', 'tenant_admin', 'COMPANY_ROLE'],
+    ['a role of another class of party', 'developer_representative', 'PARTY_TYPE_NOT_ALLOWED'],
+  ])('refuses %s', async (_what, roleKey, rule) => {
+    const insertRole = vi.fn();
+
+    await expect(
+      seated(insertRole).assignRole(context, { ...role, roleKey }),
+    ).rejects.toMatchObject({ rule });
+    expect(insertRole).not.toHaveBeenCalled();
+  });
+
+  it('refuses a role given to oneself (threat T-03)', async () => {
+    const insertRole = vi.fn();
+    const { userId } = projectMemberFixture();
+
+    await expect(
+      seated(insertRole).assignRole(
+        { ...context, actorUserId: userId },
+        { ...role, abacConditions: everywhere },
+      ),
+    ).rejects.toMatchObject({ rule: 'OWN_ROLE', status: 403 });
+    expect(insertRole).not.toHaveBeenCalled();
+  });
+
   it('rejects a malformed role key', async () => {
     const service = setup({});
 
@@ -334,6 +361,7 @@ describe('ProjectMemberService.assignRole', () => {
     const service = setup(
       {
         findLocationPaths: () => Promise.resolve(new Map()),
+        isHostCompany: () => Promise.resolve(false),
         findMemberById: () => Promise.resolve(projectMemberFixture()),
         insertRole: () =>
           Promise.reject(uniqueViolation('project_member_roles_member_role_unique')),
@@ -354,6 +382,7 @@ describe('ProjectMemberService.assignRole', () => {
     const service = setup(
       {
         findLocationPaths: () => Promise.resolve(new Map()),
+        isHostCompany: () => Promise.resolve(false),
         findMemberById: () => Promise.resolve(projectMemberFixture()),
         insertRole: () => Promise.reject(foreignKeyViolation('project_member_roles_member_fk')),
       },

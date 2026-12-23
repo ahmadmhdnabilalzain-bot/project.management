@@ -85,9 +85,16 @@ const WITH_SCOPE_CALLERS = [
   'modules/document-control/register/drawing.service.ts',
   // Invitations: the organisation an invitation is for (checked to be a login organisation of the
   // tenant) or, when one is accepted, the one stored on the live invitation. It reaches that
-  // organisation's person data key. No route gives the first value yet: the one that does must
-  // authorise it.
+  // organisation's person data key. The company routes give the first value: the company named in
+  // the path, which the policy guard lets only that company's administrator or the host's reach.
   'modules/tenancy/services/user.service.ts',
+  // The structure import, an operator's command: the tenant of the installation and the project
+  // named by its code on the command line, no party binding. Nothing from a request.
+  'installation-setup/structure/import-structure.ts',
+  // Removing a member of a company: for each live seat of that person, the tenant and project of
+  // the seat and the company named in the path, which the policy guard lets only that company's
+  // administrator or the host's reach. Reads open work items only.
+  'modules/tenancy/services/open-review-steps.ts',
   // One person's feed: binds the principal's organisation and own user key (see below).
   'modules/platform/notifications/feed/notification-feed.ts',
   // My Work: the scope the seat factory built for the principal, one project at a time.
@@ -102,6 +109,9 @@ const WITH_SCOPE_CALLERS = [
   // Progress: tenant and project of the route, no party binding (its tables are project scoped).
   // Reads the caller's participation and the leaf's attributes for the route guard, which has
   // therefore checked that the organisation takes part before the read service runs.
+  // Location names: tenant and project of the route, after the route's permission or, at set-up,
+  // the check that the caller's company sees the project. No party, so nothing owned is read.
+  'modules/project-structure/location-list.ts',
   'modules/progress/progress-read.service.ts',
   'modules/progress/progress.scope-loader.ts',
   // Site: tenant and project of the route. Weather and manual entries add the acting organisation
@@ -229,6 +239,8 @@ const PARTY_BINDING_FILES = [
   'modules/roster/roster.service.ts',
   // Invitations: see the reason in the list of scoped transactions above.
   'modules/tenancy/services/user.service.ts',
+  // Removing a member: see the reason in the list of scoped transactions above.
+  'modules/tenancy/services/open-review-steps.ts',
   // The drawing resolvers bind the principal's organisation to read the drawing they decide on.
   'modules/document-control/register/drawing.resource.ts',
   // The demo drawings: the holder of each sheet, derived from the participant rows.

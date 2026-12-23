@@ -21,6 +21,11 @@ export const TENANCY_RULES = {
   companyRole: 'COMPANY_ROLE',
   ownRole: 'OWN_ROLE',
   recordsToHandOver: 'RECORDS_TO_HAND_OVER',
+  lastAdministrator: 'LAST_ADMINISTRATOR',
+  unknownRole: 'UNKNOWN_ROLE',
+  notAccepted: 'NOT_ACCEPTED',
+  openStepHeldAlone: 'OPEN_STEP_HELD_ALONE',
+  projectCodeTaken: 'PROJECT_CODE_TAKEN',
 } as const;
 export type TenancyRule = (typeof TENANCY_RULES)[keyof typeof TENANCY_RULES];
 
@@ -32,6 +37,21 @@ const HTTP_UNPROCESSABLE = 422;
 /** Problem code and HTTP status per rule. State clashes are 409; input that cannot apply is 422. */
 const RULE_PROBLEMS = {
   [TENANCY_RULES.staleVersion]: { code: PROBLEM_CODES.staleVersion, status: HTTP_CONFLICT },
+  [TENANCY_RULES.openStepHeldAlone]: {
+    code: PROBLEM_CODES.openStepHeldAlone,
+    status: HTTP_CONFLICT,
+  },
+  [TENANCY_RULES.lastAdministrator]: {
+    code: PROBLEM_CODES.lastAdministrator,
+    status: HTTP_CONFLICT,
+  },
+  [TENANCY_RULES.unknownRole]: {
+    code: PROBLEM_CODES.validationFailed,
+    status: HTTP_UNPROCESSABLE,
+  },
+  [TENANCY_RULES.ownRole]: { code: PROBLEM_CODES.ownRole, status: HTTP_FORBIDDEN },
+  [TENANCY_RULES.projectCodeTaken]: { code: PROBLEM_CODES.projectCodeTaken, status: HTTP_CONFLICT },
+  [TENANCY_RULES.notAccepted]: { code: PROBLEM_CODES.notAccepted, status: HTTP_CONFLICT },
   [TENANCY_RULES.duplicate]: { code: PROBLEM_CODES.conflict, status: HTTP_CONFLICT },
   [TENANCY_RULES.illegalTransition]: { code: PROBLEM_CODES.conflict, status: HTTP_CONFLICT },
   [TENANCY_RULES.participantNotActive]: { code: PROBLEM_CODES.conflict, status: HTTP_CONFLICT },
@@ -60,7 +80,6 @@ const RULE_PROBLEMS = {
     code: PROBLEM_CODES.validationFailed,
     status: HTTP_UNPROCESSABLE,
   },
-  [TENANCY_RULES.ownRole]: { code: PROBLEM_CODES.forbidden, status: HTTP_FORBIDDEN },
   [TENANCY_RULES.roleConditionsIncomplete]: {
     code: PROBLEM_CODES.validationFailed,
     status: HTTP_UNPROCESSABLE,

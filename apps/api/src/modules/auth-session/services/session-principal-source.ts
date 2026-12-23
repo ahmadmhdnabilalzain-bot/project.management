@@ -224,6 +224,11 @@ export class SessionPrincipalSource implements PrincipalSource {
     if (grant === null) {
       throw notFound();
     }
+    if (grant.awaitingAppointment === true) {
+      throw forbidden(
+        "Your company is not appointed to a project. The host's administrator appoints it; then your company roles count.",
+      );
+    }
     request.principal = {
       ...own,
       orgId,

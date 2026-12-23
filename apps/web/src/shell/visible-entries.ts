@@ -1,4 +1,5 @@
 import { useShowcaseEntries } from 'virtual:showcase';
+import { useCompanyCan } from './company-permissions';
 import { useIsModuleEnabled } from './module-switches';
 import { useNavRegistry, type NavEntry } from './nav-registry';
 import { useCan, useConfirmedProjectId } from './permissions';
@@ -18,6 +19,7 @@ export interface VisibleEntry {
 export function useVisibleEntries(): readonly VisibleEntry[] {
   const registry = useNavRegistry();
   const can = useCan();
+  const inCompany = useCompanyCan();
   const isEnabled = useIsModuleEnabled();
   const projectId = useProjectId();
   // Home follows only a project the server has confirmed: a lost address must lead away from it.
@@ -28,6 +30,7 @@ export function useVisibleEntries(): readonly VisibleEntry[] {
     .sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
     .filter((entry) => isEnabled(entry.moduleId))
     .filter((entry) => entry.requiredPermission === undefined || can(entry.requiredPermission))
+    .filter((entry) => entry.companyPermission === undefined || inCompany(entry.companyPermission))
     .flatMap((entry): VisibleEntry[] => {
       const inProject = projectId !== undefined && projectId !== '';
       const linked = (to: string, id: string) => [

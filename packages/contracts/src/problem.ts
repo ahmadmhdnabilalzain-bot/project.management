@@ -45,6 +45,20 @@ export const PROBLEM_CODES = {
    * record-only) has no users, so nobody can be seated for it and no record can be shared with it.
    */
   recordOnlyParticipant: 'RECORD_ONLY_PARTICIPANT',
+  /** 409: the last administrator of a company who can sign in stays. */
+  lastAdministrator: 'LAST_ADMINISTRATOR',
+  /** 409: the person alone can act on an open review step. */
+  openStepHeldAlone: 'OPEN_STEP_HELD_ALONE',
+  /** 403: nobody gives or takes their own role. */
+  ownRole: 'OWN_ROLE',
+  /** 409: the company's administrator has not signed in yet. */
+  notAccepted: 'NOT_ACCEPTED',
+  /** 403: a company that has an administrator invites and corrects its own (RULINGS 32). */
+  companyDecidesItself: 'COMPANY_DECIDES_ITSELF',
+  /** 403: a person with seats on projects keeps their address until the seats are ended. */
+  seatsHeld: 'SEATS_HELD',
+  /** 409: another project of the installation has this code. */
+  projectCodeTaken: 'PROJECT_CODE_TAKEN',
   /** A company cannot leave a project while it alone is responsible for some of its records. */
   recordsToHandOver: 'RECORDS_TO_HAND_OVER',
   /** 422: the outcome may not be recorded without a comment that says why. */

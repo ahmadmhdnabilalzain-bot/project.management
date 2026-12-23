@@ -1,0 +1,86 @@
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import { testUser } from '../../test/fake-api';
+import {
+  fakeSetup,
+  GUEST_ID,
+  HOST_ADMINISTRATOR,
+  participation,
+  PROJECT_RECORD,
+} from '../../test/fake-setup';
+import { seriousViolations } from '../../test/axe';
+import { renderApp } from '../../test/render-app';
+
+const open = (path: string, server = fakeSetup(), user = HOST_ADMINISTRATOR) =>
+  renderApp({ path, user, apiClient: server.client });
+const projectPage = `/set-up/projects/${PROJECT_RECORD.id}`;
+
+describe('projects', () => {
+  it('creates one, with a code in capitals', async () => {
+    const server = fakeSetup();
+    await open('/set-up/projects', server);
+    expect(await screen.findByRole('link', { name: 'Creek Tower' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Create a project' }));
+    const dialog = screen.getByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText(/Project name/), 'Marina');
+    await userEvent.type(within(dialog).getByLabelText(/Project code/), 'x');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(server.sent('createProject')).toEqual([]);
+
+    await userEvent.type(within(dialog).getByLabelText(/Project code/), '1');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+    expect(server.sent('createProject')).toMatchObject([
+      { body: { name: 'Marina', code: 'X1', hostPartyType: 'developer' } },
+    ]);
+  });
+
+  it('appoints a company as what it is', async () => {
+    const server = fakeSetup();
+    await open(projectPage, server);
+    await userEvent.click(await screen.findByRole('button', { name: 'Appoint a company' }));
+    const dialog = screen.getByRole('dialog');
+    await userEvent.selectOptions(within(dialog).getByLabelText(/^Company/), GUEST_ID);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+    expect(server.sent('appointCompany')).toMatchObject([
+      {
+        params: { projectId: PROJECT_RECORD.id },
+        body: { organisationId: GUEST_ID, partyType: 'main_contractor' },
+      },
+    ]);
+  });
+
+  it('activates a company only when it is ready', async () => {
+    const server = fakeSetup({
+      participations: [
+        participation(),
+        participation({
+          participantId: '0190c7a1-0000-7000-8000-0000000000e3',
+          organisationName: 'Delta Works',
+          waitingFor: 'acceptance',
+        }),
+      ],
+    });
+    await open(projectPage, server);
+    expect(await screen.findByText('Waiting for their administrator to sign in')).toBeVisible();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Activate' }));
+
+    expect(server.sent('activateParticipant')).toMatchObject([
+      { params: { participantId: participation().participantId } },
+    ]);
+  });
+
+  it('offers a company administrator nothing to change', async () => {
+    await open(
+      projectPage,
+      fakeSetup({ participations: [participation()] }),
+      testUser({ companyPermissions: ['organisation:view', 'participant:view'] }),
+    );
+    expect(await screen.findByText('Gulf Build', { selector: 'bdi' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Appoint|Activate/ })).not.toBeInTheDocument();
+    expect(await seriousViolations()).toEqual([]);
+  });
+});
