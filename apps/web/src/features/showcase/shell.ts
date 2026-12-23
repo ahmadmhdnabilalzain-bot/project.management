@@ -17,3 +17,6 @@ export const showcaseRouteEntries: ShowcaseShell['showcaseRouteEntries'] = [
 export const useShowcaseEntries: ShowcaseShell['useShowcaseEntries'] = useEntries;
 
 export const ShowcaseSubmittalPanel: ShowcaseShell['ShowcaseSubmittalPanel'] = LazySubmittalPanel;
+
+export const loadShowcaseTiles: ShowcaseShell['loadShowcaseTiles'] = async (...reader) =>
+  (await import('./tiles')).loadTiles(...reader);
