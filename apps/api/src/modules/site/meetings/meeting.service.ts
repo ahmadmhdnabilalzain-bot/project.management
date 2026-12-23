@@ -215,18 +215,19 @@ export class MeetingService {
     return this.database.withScope(scope, (tx) => this.recordAttendance(tx, command, input));
   }
 
-  /** Only the chair organisation, while it may write. */
+  /** Only the chair organisation, while it may write. Returns the meeting as it was read. */
   async assertMayChange(
     tx: TenantTransaction,
     { orgId }: Principal,
     projectId: string,
     meetingId: string,
-  ): Promise<void> {
+  ): Promise<MeetingRow> {
     await assertProject(this.settings, tx, projectId);
     await assertMayWrite(tx, projectId, orgId);
     const seen = await this.meetings.meeting(tx, projectId, meetingId);
     if (seen === undefined) throw new ProjectNotFoundError();
     if (seen.ownerOrgId !== orgId) throw new NotChairError();
+    return seen;
   }
 
   /**
@@ -239,8 +240,10 @@ export class MeetingService {
     apply: (tx: TenantTransaction, meeting: MeetingRow) => Promise<Outcome>,
   ): Promise<MeetingDetail> {
     const { userId } = principal;
-    await this.assertMayChange(tx, principal, projectId, meetingId);
+    const seen = await this.assertMayChange(tx, principal, projectId, meetingId);
     // Locked only now: a row lock is an update to the database, which hides others' rows.
+    // The series first, then the meeting, as ending a series does: neither waits on the other.
+    await this.meetings.series(tx, seen.seriesId, { lock: true });
     const meeting = await this.meetings.meeting(tx, projectId, meetingId, { lock: true });
     if (meeting === undefined) throw new ProjectNotFoundError();
     if (!(from as readonly string[]).includes(meeting.status)) {

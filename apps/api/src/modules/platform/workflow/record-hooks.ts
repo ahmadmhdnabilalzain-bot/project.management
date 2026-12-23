@@ -1,4 +1,5 @@
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import { DomainError } from '../../../platform/errors/domain-error.js';
 import { WorkflowUsageError } from './domain/errors.js';
 import { worstOutcome } from './domain/rules.js';
 import { type HookSite, WORKFLOW_HOOK_FAILED, WorkflowHookError } from './hook-error.js';
@@ -29,6 +30,7 @@ export interface RecordHooksInput {
 }
 
 export interface HookLogger {
+  info(fields: Record<string, unknown>, message: string): void;
   error(fields: Record<string, unknown>, message: string): void;
 }
 
@@ -72,7 +74,10 @@ export async function runRecordHooks(
   await runStepHooks(tx, input, STARTING);
 }
 
-/** Runs one hook. A throw is logged once, with identifiers only, and rolls the transition back. */
+/**
+ * Runs one hook. A throw is logged once, with identifiers only, and rolls the transition back. A
+ * module's refusal of the request is expected, so it is information; anything else is our fault.
+ */
 async function guarded(
   { transition: { state }, logger }: RecordHooksInput,
   hook: string,
@@ -91,15 +96,17 @@ async function guarded(
     };
     // Names and codes only: the message of a module's error may hold data.
     const failure = error instanceof Error ? (error as Error & { code?: unknown }) : null;
-    logger.error(
-      {
-        code: WORKFLOW_HOOK_FAILED,
-        ...site,
-        causeName: failure?.name,
-        causeCode: failure?.code,
-      },
-      'A record hook failed',
-    );
+    const fields = {
+      code: WORKFLOW_HOOK_FAILED,
+      ...site,
+      causeName: failure?.name,
+      causeCode: failure?.code,
+    };
+    if (error instanceof DomainError && error.status < 500) {
+      logger.info(fields, 'A record hook refused');
+    } else {
+      logger.error(fields, 'A record hook failed');
+    }
     throw new WorkflowHookError(site, error);
   }
 }

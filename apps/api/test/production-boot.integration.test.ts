@@ -59,6 +59,9 @@ const productionEnvironment = (): Record<string, string> => {
     TELEMETRY_MODE: 'off',
     LOG_LEVEL: 'silent',
     DATABASE_URL: database.toString(),
+    // The containers speak no TLS, which this profile takes only when told to.
+    DATABASE_ALLOW_PLAINTEXT: 'true',
+    SESSION_VALKEY_ALLOW_PLAINTEXT: 'true',
     S3_REGION: 'auto',
     S3_BUCKET: 'pm-files',
     S3_ACCESS_KEY_ID: 'test-key-id',
@@ -88,6 +91,18 @@ describe('booting in the production profile', () => {
     const boot = createApp(loadConfig(environment)).then((app) => app.init());
 
     await expect(boot).rejects.toMatchObject({ reason: 'KEY_STORE_DENIED' });
+  });
+
+  it('does not start on servers without TLS unless each is opted out', () => {
+    const environment = {
+      ...productionEnvironment(),
+      DATABASE_ALLOW_PLAINTEXT: '',
+      SESSION_VALKEY_ALLOW_PLAINTEXT: '',
+    };
+
+    expect(() => loadConfig(environment)).toThrow(
+      /DATABASE_URL: must use verified TLS[\s\S]*SESSION_VALKEY_URL: must use verified TLS/,
+    );
   });
 
   it('starts, and is ready only while the key store answers', async () => {

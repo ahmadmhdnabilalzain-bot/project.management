@@ -805,3 +805,28 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
   - The repository is public for now (L-008). Personal data, account and billing matters, and anything about work outside this project stay out of both.
 - **Enforced in:** `CLAUDE.md` (rule 6); `docs/HANDOVER.md`; `docs/CHAT_HISTORY.md`.
 - **Status:** active
+
+### L-068 — 2026-12-23 — Audit the whole repository again, apply the fixes, and continue the interrupted work
+
+- **Source:** chat, session `session_01MHFn2pmJyvNikjPxyrMQCK`
+- **Verbatim:** (one sentence about the owner's account is left out, as L-067 says)
+
+  > Audit the repo fully line by line then check if there are any fundamental issues in the code or bugs, check what is needed as an upgrade and what fixes are required, then start applying them.
+  >
+  > make sure you continue the existing work from handover. Use as many sub sessions as possible.
+
+- **Interpretation:**
+  - The leader audits every file of `main`, looks for fundamental faults, bugs and useful upgrades, and has the fixes made without a further go-ahead (L-005, L-007).
+  - The interrupted work of the handover goes on at the same time, the first demo story first.
+  - The number of workers goes to the cap of 20 (L-029).
+  - Findings that are not fixed yet stay out of this public repository (L-008), as in L-058. The owner gets them in chat.
+- **Enforced in:** `docs/HANDOVER.md` (Active work).
+- **Status:** active
+
+### L-069 — 2026-12-23 — The handover every 30 minutes, again
+
+- **Source:** chat, session `session_01MHFn2pmJyvNikjPxyrMQCK`
+- **Verbatim:** "Update repo handover every 30 minutes"
+- **Interpretation:** confirms L-067. The leader keeps the handover and the chat history up to date every 30 minutes while it works. A second scheduled reminder now runs half an hour after the first, because one reminder can run only once an hour.
+- **Enforced in:** `docs/HANDOVER.md` (Active work).
+- **Status:** active

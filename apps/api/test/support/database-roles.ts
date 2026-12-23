@@ -16,6 +16,7 @@ export const NO_LOGIN_ROLES = [
   'pm_grant_definer',
   'pm_identity',
   'pm_installation_definer',
+  'pm_provisioning_definer',
   'pm_notification_definer',
   'pm_contract_definer',
   'pm_roster_definer',

@@ -1,7 +1,12 @@
 import type { Database } from '../../platform/database/database.js';
-import type { AttendanceEvent, ListEventsQuery } from './attendance-event.contract.js';
-import { decodeEventCursor, encodeEventCursor } from './attendance-event.cursor.js';
-import { type EventRow, listEventRows } from './attendance-event.repository.js';
+import type { CursorSigner } from '../../platform/http/cursor/signed-cursor.js';
+import type {
+  AttendanceEvent,
+  ListEventsQuery,
+  ReviewQueueQuery,
+} from './attendance-event.contract.js';
+import { EVENT_CURSOR, QUEUE_CURSOR } from './attendance-event.cursor.js';
+import { type EventRow, listEventRows, waitingEntryRows } from './attendance-event.repository.js';
 
 export interface EventReader {
   readonly tenantId: string;
@@ -13,9 +18,13 @@ export interface EventPage {
   readonly nextCursor: string | null;
 }
 
-function toEvent(row: EventRow): AttendanceEvent {
+type Signer = Pick<CursorSigner, 'encode' | 'decode'>;
+
+export function toEvent(row: EventRow): AttendanceEvent {
+  const verification = row.verification as AttendanceEvent['verification'];
   return {
     id: row.id,
+    source: row.deviceId === null ? 'hand' : 'device',
     deviceId: row.deviceId,
     workerReference: row.workerRef,
     person:
@@ -27,22 +36,56 @@ function toEvent(row: EventRow): AttendanceEvent {
     verificationMethod: row.verificationMethod as AttendanceEvent['verificationMethod'],
     deviceTime: row.deviceTime.toISOString(),
     receivedAt: row.receivedAt.toISOString(),
-    verification: row.verification as AttendanceEvent['verification'],
+    verification,
     unverifiedReason: row.unverifiedReason as AttendanceEvent['unverifiedReason'],
+    entryReason: row.entryReason as AttendanceEvent['entryReason'],
+    correctsEventId: row.correctsEventId,
+    decision:
+      row.decision === null || row.decidedAt === null
+        ? null
+        : {
+            decision: row.decision as 'confirmed' | 'rejected',
+            reason: row.refusalReason as NonNullable<AttendanceEvent['decision']>['reason'],
+            decidedAt: row.decidedAt.toISOString(),
+          },
+    effectiveState:
+      row.decision === 'confirmed'
+        ? 'verified'
+        : row.decision === 'rejected'
+          ? 'rejected'
+          : verification,
+  };
+}
+
+/** `rows` holds one row more than the page when another page exists. */
+function pageOf(
+  rows: EventRow[],
+  limit: number,
+  cursorAfter: (last: EventRow) => string,
+): EventPage {
+  const shown = rows.slice(0, limit);
+  const last = shown.at(-1);
+  return {
+    items: shown.map(toEvent),
+    nextCursor: rows.length > limit && last !== undefined ? cursorAfter(last) : null,
   };
 }
 
 /** One page of the events of the reader's own organisation on a project. */
 export async function listAttendanceEvents(
   database: Pick<Database, 'withScope'>,
+  cursors: Signer,
   reader: EventReader,
   projectId: string,
   { cursor, limit, day }: ListEventsQuery,
 ): Promise<EventPage> {
-  const after = cursor === undefined ? undefined : decodeEventCursor(cursor);
+  const scope = {
+    tenantId: reader.tenantId,
+    filters: { projectId, orgId: reader.orgId, day },
+  };
+  const after = cursor === undefined ? undefined : cursors.decode(EVENT_CURSOR, scope, cursor).id;
   const rows = await database.withScope(
     { tenantId: reader.tenantId, projectId, partyOrgId: reader.orgId },
-    // One extra row tells whether another page exists.
     (tx) =>
       listEventRows(tx, projectId, {
         tenantId: reader.tenantId,
@@ -52,10 +95,31 @@ export async function listAttendanceEvents(
         ...(after === undefined ? {} : { after }),
       }),
   );
-  const shown = rows.slice(0, limit);
-  const last = shown.at(-1);
-  return {
-    items: shown.map(toEvent),
-    nextCursor: rows.length > limit && last !== undefined ? encodeEventCursor(last.id) : null,
-  };
+  return pageOf(rows, limit, (last) => cursors.encode(EVENT_CURSOR, scope, { id: last.id }));
+}
+
+/** One page of the reader's hand entries that wait for a decision, oldest first. */
+export async function listWaitingEntries(
+  database: Pick<Database, 'withScope'>,
+  cursors: Signer,
+  reader: EventReader,
+  projectId: string,
+  { cursor, limit }: ReviewQueueQuery,
+): Promise<EventPage> {
+  const scope = { tenantId: reader.tenantId, filters: { projectId, orgId: reader.orgId } };
+  const after = cursor === undefined ? undefined : cursors.decode(QUEUE_CURSOR, scope, cursor);
+  const rows = await database.withScope(
+    { tenantId: reader.tenantId, projectId, partyOrgId: reader.orgId },
+    (tx) =>
+      waitingEntryRows(tx, projectId, reader.orgId, {
+        limit: limit + 1,
+        ...(after === undefined ? {} : { after }),
+      }),
+  );
+  return pageOf(rows, limit, (last) =>
+    cursors.encode(QUEUE_CURSOR, scope, {
+      receivedAt: last.receivedAt.toISOString(),
+      id: last.id,
+    }),
+  );
 }
