@@ -89,15 +89,21 @@ function CompanyRequired() {
   );
 }
 
-function SendToSignIn({ reason }: { readonly reason: 'anonymous' | 'revoked' }) {
+function SendToSignIn({
+  reason,
+}: {
+  readonly reason: Extract<SessionState, { signedIn: false }>['reason'];
+}) {
   const { apiBasePath, assign, storage } = useAuthPlatform();
   const location = useRouterState({ select: (state) => state.location.href });
   // Decided once per visit, so a re-render cannot turn the first redirect into a "loop".
   const [isLooping] = useState(() => wasJustSentToSignIn(storage, Date.now()));
-  const target =
-    reason === 'revoked'
-      ? '/signed-out?reason=revoked'
-      : loginUrl(apiBasePath, sanitizeReturnTo(location));
+  const returnTo = sanitizeReturnTo(location);
+  const target = {
+    anonymous: loginUrl(apiBasePath, returnTo),
+    revoked: '/signed-out?reason=revoked',
+    ended: `/signed-out?reason=expired&return_to=${encodeURIComponent(returnTo)}`,
+  }[reason];
 
   useEffect(() => {
     if (reason === 'anonymous') {

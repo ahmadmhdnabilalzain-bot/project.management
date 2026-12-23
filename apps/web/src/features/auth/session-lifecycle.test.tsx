@@ -1,4 +1,5 @@
 import { QUALITY_PERMISSIONS } from '@pm/contracts';
+import { onlineManager } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -94,6 +95,17 @@ describe('another person or company behind the same tab', () => {
     await waitFor(() => {
       expect(asked()).toBeGreaterThan(before);
     });
+  });
+
+  it('asks nothing again by itself when the network comes back', async () => {
+    const { api } = await openProject();
+    const before = api.call.mock.calls.length;
+
+    onlineManager.setOnline(false);
+    onlineManager.setOnline(true);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(api.call.mock.calls).toHaveLength(before);
   });
 
   it('names the company of the project, not the chosen one', async () => {

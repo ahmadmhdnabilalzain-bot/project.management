@@ -1,7 +1,9 @@
 import { getDrawingRevisionFileRoute, getDrawingRoute } from '@pm/contracts';
+import { onlineManager } from '@tanstack/react-query';
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ApiError } from '../../api/errors';
 import { refusal, TEST_PROJECT } from '../../test/fake-api';
 import {
   detail,
@@ -133,6 +135,46 @@ describe('an open sheet', () => {
     await act(() => vi.advanceTimersByTimeAsync(DETAIL_REFRESH_MS));
 
     expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
+  });
+
+  it('asks_in_the_background_when_the_network_comes_back', async () => {
+    const app = await open();
+    await ready();
+    const before = app.call.mock.calls.length;
+
+    act(() => {
+      onlineManager.setOnline(false);
+      onlineManager.setOnline(true);
+    });
+    await waitFor(() => {
+      expect(app.call.mock.calls.length).toBeGreaterThan(before);
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    const after = app.call.mock.calls.slice(before);
+    expect(after.map(([route, options]) => [route.operationId, options?.isBackground])).toEqual([
+      [getDrawingRoute.operationId, true],
+    ]);
+  });
+
+  it('never_signs_in_by_itself_after_the_timed_question_finds_the_session_gone', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const app = await open();
+    await ready();
+    app.server.failure = refusal(401, 'NOT_SIGNED_IN', getDrawingRoute.operationId);
+    app.api.state.user = null;
+
+    await act(() => vi.advanceTimersByTimeAsync(DETAIL_REFRESH_MS));
+    act(() => {
+      app.onUnauthorized(app.server.failure as ApiError);
+    });
+
+    await waitFor(() => {
+      expect(app.assign).toHaveBeenCalledWith(
+        `/signed-out?reason=expired&return_to=${encodeURIComponent(base)}`,
+      );
+    });
+    expect(app.assign).toHaveBeenCalledTimes(1);
   });
 
   it('leaves_the_browser_its_own_zoom_and_tab_keys', async () => {

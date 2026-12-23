@@ -10,6 +10,7 @@ import {
 import {
   focusManager,
   noop,
+  onlineManager,
   useInfiniteQuery,
   useMutation,
   useQuery,
@@ -118,8 +119,12 @@ export function useDrawing(scope: ProjectScope, projectId: string, drawingId: st
     const timer = setInterval(() => {
       askAgain();
     }, DETAIL_REFRESH_MS);
+    const unsubscribe = onlineManager.subscribe((isOnline) => {
+      if (isOnline) askAgain();
+    });
     return () => {
       clearInterval(timer);
+      unsubscribe();
     };
   }, [isWatched, drawingId]);
   return { ...query, data: unlessRefused(query.data, query.error) };
