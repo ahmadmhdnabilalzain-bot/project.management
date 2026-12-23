@@ -95,11 +95,17 @@ function permitsAgainstAuthority(): string[] {
   const permits = z
     .object({ permits: z.array(z.object({ id: text, number: text, expiry_day: day })) })
     .parse(money).permits;
+  // The register numbers its entries in order, so the title is checked with the number.
+  const titles: Readonly<Record<string, string>> = {
+    'prm-001': 'Building permit with demarcation certificate',
+    'prm-002': 'Utility building NOC (electricity and water)',
+  };
   return permits
-    .filter((permit) => permit.number.startsWith('999-'))
+    .filter((permit) => permit.id in titles)
     .flatMap((permit) => {
       const entry = authority.find((row) => row.reference === permit.number);
-      if (!entry) return [`permits: ${permit.number} is not in the authority register`];
+      if (entry?.title !== titles[permit.id])
+        return [`permits: ${permit.number} is not that permit in the authority register`];
       return entry.valid_until_day !== null && entry.valid_until_day !== permit.expiry_day
         ? [`permits: ${permit.number} expires on two different days`]
         : [];

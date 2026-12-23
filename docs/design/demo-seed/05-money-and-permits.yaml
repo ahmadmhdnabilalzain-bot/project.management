@@ -163,7 +163,7 @@ permits:
   - id: 'prm-001'
     authority_company: 'auth-building-control'
     kind: 'building_permit'
-    number: '999-PRM-0020'
+    number: '999-PRM-0019'
     title: 'Building permit'
     status: 'approved'
     expiry_day: 300
@@ -171,7 +171,7 @@ permits:
   - id: 'prm-002'
     authority_company: 'auth-power-water'
     kind: 'noc'
-    number: '999-DES-0007'
+    number: '999-DES-0008'
     title: 'Utility connection NOC'
     status: 'approved'
     expiry_day: 200
