@@ -132,3 +132,10 @@ both numbers, and the sheet then needs a submittal that names it. Code B opens t
 and `submittal-demo.integration.test.ts` compares the two. Left out until their features exist:
 the method statement, the incomplete return, the developer's approval and the acknowledgement of
 code B. Every record is a first revision and was sent when the seed ran.
+
+## Changing the default review chain
+
+`DEFAULT_SUBMITTAL_CHAIN` carries a `revision`. A tenant gets a changed chain at its next submit
+only when the revision is higher than the one it holds, so that a rolled-back release cannot put an
+older chain back. Raise it with every change and add the hash to `domain/review-chain.test.ts`, which
+fails until you do. A chain the tenant published itself is never replaced.
