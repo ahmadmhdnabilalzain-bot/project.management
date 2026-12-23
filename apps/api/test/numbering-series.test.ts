@@ -48,20 +48,25 @@ describe('record series', () => {
     expect(unsuppliedTokens(series, parsed.ok ? parsed.parts : [])).toEqual(['ZONE', 'LEVEL']);
   });
 
-  it.each(['BLK', 'CTR'])('refuses another series a pattern that prints %s numbers', async (other) => {
-    const nothingStored = {
-      selectDistinctOn: () => ({ from: () => ({ where: () => ({ orderBy: async () => [] }) }) }),
-    } as unknown as Parameters<typeof assertNoCollision>[0];
+  it.each(['BLK', 'CTR'])(
+    'refuses another series a pattern that prints %s numbers',
+    async (other) => {
+      const nothingStored = {
+        selectDistinctOn: () => ({
+          from: () => ({ where: () => ({ orderBy: () => Promise.resolve([]) }) }),
+        }),
+      } as unknown as Parameters<typeof assertNoCollision>[0];
 
-    await expect(
-      assertNoCollision(nothingStored, {
-        projectId: 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1',
-        projectCode: 'AZR',
-        series: 'WIR',
-        parts: partsOf(`${other}-{PROJ}-{SEQ:4}`),
-      }),
-    ).rejects.toThrow(`series ${other}`);
-  });
+      await expect(
+        assertNoCollision(nothingStored, {
+          projectId: 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1',
+          projectCode: 'AZR',
+          series: 'WIR',
+          parts: partsOf(`${other}-{PROJ}-{SEQ:4}`),
+        }),
+      ).rejects.toThrow(`series ${other}`);
+    },
+  );
 
   it.each([
     [
