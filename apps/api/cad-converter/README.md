@@ -19,7 +19,7 @@ Libraries: `ezdxf` (MIT), Matplotlib (PSF), `uharfbuzz` (Apache-2.0). Fonts: tho
 python3 -m venv .venv && .venv/bin/pip install --require-hashes -r requirements.txt
 .venv/bin/python convert_dxf.py in.dxf out.pdf report.json ../../../packages/doc-templates/fonts
 .venv/bin/python -m unittest discover -s tests
-PM_CAD_PYTHON=$PWD/.venv/bin/python pnpm --filter @pm/api exec vitest run dxf-converter
+pnpm --filter @pm/api exec vitest run dxf-converter  # uses .venv, or PM_CAD_PYTHON
 ```
 
 ## What it does not do

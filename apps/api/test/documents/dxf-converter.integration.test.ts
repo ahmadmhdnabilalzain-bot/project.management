@@ -1,5 +1,6 @@
-/** DXF to PDF with the real program. `PM_CAD_PYTHON` has `cad-converter/requirements.txt`. */
+/** DXF to PDF with the real program, in the virtual environment its README sets up. */
 import { execFile } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,8 +12,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDxfConverter } from '../../src/platform/documents/cad/dxf-converter.js';
 
 const run = promisify(execFile);
-const python = process.env['PM_CAD_PYTHON'] ?? '';
 const program = fileURLToPath(new URL('../../cad-converter/', import.meta.url));
+const python = process.env['PM_CAD_PYTHON'] ?? join(program, '.venv/bin/python');
 const fontDirectory = fileURLToPath(FONT_DIRECTORY);
 let folder: string;
 
@@ -23,8 +24,8 @@ const drawing = async (kind: 'full' | 'plain' | 'empty') => {
 };
 
 beforeAll(async () => {
-  if (python === '') {
-    throw new Error('Set PM_CAD_PYTHON; see apps/api/cad-converter/README.md.');
+  if (!existsSync(python)) {
+    throw new Error('The converter is not installed; see apps/api/cad-converter/README.md.');
   }
   folder = await mkdtemp(join(tmpdir(), 'pm-cad-test-'));
 });

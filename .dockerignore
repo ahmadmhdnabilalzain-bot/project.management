@@ -17,6 +17,8 @@
 **/coverage
 **/.turbo
 **/.cache
+**/.venv
+**/__pycache__
 **/*.tsbuildinfo
 apps/web/test-results
 apps/web/playwright-report
