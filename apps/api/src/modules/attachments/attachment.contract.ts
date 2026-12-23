@@ -1,5 +1,6 @@
 import {
   defineRoute,
+  LIST_CURSOR_MAX,
   moneyFreeText,
   PROBLEM_CONTENT_TYPE,
   problemDetailsSchema,
@@ -41,7 +42,7 @@ export const listAttachmentsQuerySchema = z.strictObject({
   recordType: z.string().regex(RECORD_TYPE_PATTERN),
   recordId: z.uuid(),
   limit: z.coerce.number().int().min(1).max(MAX_PAGE).default(DEFAULT_PAGE),
-  cursor: z.string().max(200).optional(),
+  cursor: z.string().max(LIST_CURSOR_MAX).optional(),
 });
 export type ListAttachmentsQuery = z.infer<typeof listAttachmentsQuerySchema>;
 export const projectIdParamSchema = z.uuid();

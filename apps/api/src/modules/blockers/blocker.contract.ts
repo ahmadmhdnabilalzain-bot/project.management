@@ -7,6 +7,7 @@ import {
   BLOCKER_STATUSES,
   type BlockerSourceType,
   defineRoute,
+  LIST_CURSOR_MAX,
   PROBLEM_CONTENT_TYPE,
   problemDetailsSchema,
 } from '@pm/contracts';
@@ -104,7 +105,7 @@ export type StepRequest = z.infer<typeof stepRequestSchema>;
 
 export const listBlockersQuerySchema = z.strictObject({
   limit: z.coerce.number().int().min(1).max(MAX_LIST_LIMIT).default(DEFAULT_LIST_LIMIT),
-  cursor: z.string().min(1).max(200).optional(),
+  cursor: z.string().min(1).max(LIST_CURSOR_MAX).optional(),
   role: z.enum(['blocked', 'blocking', 'all']).optional(),
   status: z.enum(BLOCKER_STATUSES).optional(),
   blockingOrgId: z.uuid().optional(),

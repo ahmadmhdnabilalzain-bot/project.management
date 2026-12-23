@@ -93,6 +93,8 @@ The cursor is **opaque to clients and signed by the server**:
 
 - **Content.** `base64url(JSON)` of: format version `v`, the sort specification, the last row's sort-key values and `id`, a hash of the active filters, the tenant id, an expiry, and a key id. A server-side HMAC-SHA-256 over that payload follows it.
 - **Why signed.** A client cannot forge a position, change the sort or filters mid-traversal, or feed type-confused values into the keyset comparison. It also binds the cursor to the tenant and to the filter set, so a cursor from one list is refused on another.
+- **Instants in full.** A sort key that is a timestamp travels with the database's microseconds (`InstantPosition` in `platform/http/cursor`). A JavaScript `Date` keeps milliseconds only, so a cursor made from one skips every remaining row of the last row's millisecond.
+- **Length.** A cursor is some 400 characters, so a list's query schema accepts `LIST_CURSOR_MAX` (`@pm/contracts`), never a tighter figure of its own.
 - **Not encrypted.** It carries only values of the row the caller already received. For that reason a **sort or filter key may never be a field the caller's clearance masks** (spec 01 R-4): a masked field cannot be a sort key, because the order itself would leak it.
 - **Expiry.** 24 hours (product default (configurable)). An expired, tampered or foreign cursor is `400 VALIDATION_FAILED` with the field error `path: "cursor"`, code `CURSOR_INVALID`. The client restarts from the first page.
 - **Keys.** The signing key comes from the validated configuration module and is rotated with a key id; the previous key is accepted until the longest cursor lifetime has passed.

@@ -9,7 +9,8 @@ import {
   Req,
   Res,
 } from '@nestjs/common';
-import { decodeInstantCursor, encodeInstantCursor } from '../../platform/http/instant-cursor.js';
+import { instantList, listScope } from '../../platform/http/cursor/instant-position.js';
+import { CursorSigner } from '../../platform/http/cursor/signed-cursor.js';
 import { PROBLEM_CODES } from '@pm/contracts';
 import type { ResourceContext } from '@pm/policy';
 import { RequirePermission } from '../../platform/authz/require-permission.decorator.js';
@@ -58,6 +59,7 @@ import { AttachmentService } from './attachment.service.js';
 
 const idPipe = new ZodValidationPipe(attachmentIdParamSchema);
 const projectPipe = new ZodValidationPipe(projectIdParamSchema);
+const CURSOR = instantList('attachments', 'createdAt desc,id asc');
 
 /**
  * The attributes of "a record of the caller's own": the project from the path and the caller's
@@ -121,6 +123,7 @@ export class AttachmentController {
   constructor(
     @Inject(AttachmentService) private readonly service: AttachmentService,
     @Inject(IdempotencyService) private readonly idempotency: IdempotencyService,
+    @Inject(CursorSigner) private readonly cursors: CursorSigner,
   ) {}
 
   @Route(createAttachmentRoute)
@@ -181,14 +184,19 @@ export class AttachmentController {
     @Query(new ZodValidationPipe(listAttachmentsQuerySchema)) query: ListAttachmentsQuery,
   ): Promise<AttachmentListResponse> {
     const { recordType, recordId, limit, cursor } = query;
+    const caller = toCaller(request, projectId);
+    const scope = listScope(caller.tenantId, { projectId, recordType, recordId });
     const page = await this.service.listForRecord(
-      toCaller(request, projectId),
+      caller,
       { recordType, recordId },
-      { limit, after: cursor === undefined ? undefined : decodeInstantCursor(cursor) },
+      {
+        limit,
+        after: cursor === undefined ? undefined : this.cursors.decode(CURSOR, scope, cursor),
+      },
     );
     return {
       items: page.items.map(toAttachmentResponse),
-      nextCursor: page.next === null ? null : encodeInstantCursor(page.next),
+      nextCursor: page.next === null ? null : this.cursors.encode(CURSOR, scope, page.next),
     };
   }
 

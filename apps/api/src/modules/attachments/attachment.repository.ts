@@ -1,7 +1,20 @@
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, desc, eq, gt, inArray, isNull, lt, lte, notInArray, or, sql } from 'drizzle-orm';
-import type { InstantPosition } from '../../platform/http/instant-cursor.js';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  getTableColumns,
+  gt,
+  inArray,
+  isNull,
+  lte,
+  notInArray,
+  or,
+  sql,
+} from 'drizzle-orm';
+import { exactInstant, type InstantPosition } from '../../platform/http/cursor/instant-position.js';
 import { Database } from '../../platform/database/database.js';
 import { attachments, grtAttachments, tenants } from '../../platform/database/schema/index.js';
 import type { AttachmentRecord } from './attachment.model.js';
@@ -23,6 +36,8 @@ export interface AttachmentScope {
 
 /** A check that runs in the writing transaction, before the write. */
 export type Admission = (tx: TenantTransaction) => Promise<void>;
+
+export type ListedAttachment = AttachmentRecord & { readonly cursorAt: string };
 
 export interface RecordPage {
   readonly limit: number;
@@ -92,7 +107,7 @@ export abstract class AttachmentRepository {
     address: RowAddress,
     record: { readonly recordType: string; readonly recordId: string },
     page: RecordPage,
-  ): Promise<AttachmentRecord[]>;
+  ): Promise<ListedAttachment[]>;
   /** `undefined` when the id does not exist in this tenant and project (row-level security hides the rest). */
   abstract findById(scope: AttachmentScope, id: string): Promise<AttachmentRecord | undefined>;
   /** The row of this tenant and project that names the key, for the orphan sweep. */
@@ -172,11 +187,11 @@ export class DrizzleAttachmentRepository extends AttachmentRepository {
     address: RowAddress,
     { recordType, recordId }: { readonly recordType: string; readonly recordId: string },
     { limit, after }: RecordPage,
-  ): Promise<AttachmentRecord[]> {
+  ): Promise<ListedAttachment[]> {
     const files = tableOf(address);
     const rows = await this.database.withScope(scopeOfRow(address), (tx) =>
       tx
-        .select()
+        .select({ ...getTableColumns(files), cursorAt: exactInstant(files.createdAt) })
         .from(files)
         .where(
           and(
@@ -188,8 +203,8 @@ export class DrizzleAttachmentRepository extends AttachmentRepository {
             after === undefined
               ? undefined
               : or(
-                  lt(files.createdAt, after.at),
-                  and(eq(files.createdAt, after.at), gt(files.id, after.id)),
+                  sql`${files.createdAt} < ${after.at}::timestamptz`,
+                  and(sql`${files.createdAt} = ${after.at}::timestamptz`, gt(files.id, after.id)),
                 ),
           ),
         )

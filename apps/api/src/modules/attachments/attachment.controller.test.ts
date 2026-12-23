@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TAKES_A_COPY_KEY } from '../../platform/authz/require-permission.decorator.js';
+import type { CursorSigner } from '../../platform/http/cursor/signed-cursor.js';
 import { AttachmentController } from './attachment.controller.js';
 import type { AttachmentService } from './attachment.service.js';
 import type { IdempotencyService, IdempotentRequest } from '../../platform/idempotency/index.js';
@@ -31,7 +32,11 @@ describe('AttachmentController idempotency', () => {
         return Promise.resolve({ replayed: false, response: { status: 201, headers: {} } });
       },
     } as unknown as IdempotencyService;
-    const controller = new AttachmentController({} as unknown as AttachmentService, idempotency);
+    const controller = new AttachmentController(
+      {} as unknown as AttachmentService,
+      idempotency,
+      {} as CursorSigner,
+    );
     const principal = principalFor('site_engineer', {
       tenantId: TENANT,
       projectId: PROJECT,

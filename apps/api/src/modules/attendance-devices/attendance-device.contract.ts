@@ -1,4 +1,9 @@
-import { defineRoute, PROBLEM_CONTENT_TYPE, problemDetailsSchema } from '@pm/contracts';
+import {
+  defineRoute,
+  LIST_CURSOR_MAX,
+  PROBLEM_CONTENT_TYPE,
+  problemDetailsSchema,
+} from '@pm/contracts';
 import { z } from 'zod';
 import {
   CREDENTIAL_CLASSES,
@@ -50,7 +55,7 @@ export const projectIdParamSchema = z.uuid();
 
 export const listDevicesQuerySchema = z.strictObject({
   limit: z.coerce.number().int().min(1).max(MAX_LIST_LIMIT).default(DEFAULT_LIST_LIMIT),
-  cursor: z.string().min(1).max(200).optional(),
+  cursor: z.string().min(1).max(LIST_CURSOR_MAX).optional(),
   status: z.enum(DEVICE_STATUSES).optional(),
 });
 export type ListDevicesQuery = z.infer<typeof listDevicesQuerySchema>;

@@ -26,7 +26,7 @@ import {
 import type { AttachmentCaller, AttachmentRecord, RecordReference } from './attachment.model.js';
 import { AttachmentAccessPolicy, AttachmentRuntime } from './attachment.ports.js';
 import { type Admission, AttachmentRepository, type RecordPage } from './attachment.repository.js';
-import type { InstantPosition } from '../../platform/http/instant-cursor.js';
+import type { InstantPosition } from '../../platform/http/cursor/instant-position.js';
 import { assertOwnKey, pendingKeyFor } from './attachment.storage.js';
 import { UploadCompletion } from './attachment.upload-completion.js';
 import { callStorage } from './storage-call.js';
@@ -221,12 +221,12 @@ export class AttachmentService {
       record,
       page,
     );
-    const items = rows.slice(0, page.limit);
-    const last = items.at(-1);
+    const items = rows.slice(0, page.limit).map(({ cursorAt: _, ...file }) => file);
+    const last = rows[items.length - 1];
     return {
       items,
       next:
-        rows.length > page.limit && last !== undefined ? { at: last.createdAt, id: last.id } : null,
+        rows.length > page.limit && last !== undefined ? { at: last.cursorAt, id: last.id } : null,
     };
   }
 
