@@ -750,3 +750,15 @@ half an hour after the first.
 - The marks on submittals and the readers of submittals passed their reviews and are in the bundle. The scan of the images found a fault published today in the sign-in image; it is repaired and the image was started and scanned here.
 - An interrupted walk: the worker on the host was looking at an old version for twenty minutes; it now joins the newest one first.
 - Still open at the owner: does a client that owns its contractor see the contractor's money (L-091)?
+
+**14:45 to 15:00** (the leader)
+
+- The first walk over every link of the demo found that nearly all links into the drawings and submittals led to an empty list (127 of 133). Three causes, repaired; the walk is repeated on the newest version.
+- The checks of the bundle failed twice: a test that looked for a page title too early, and the walk of the story, which opened My Work at its old address. Both were faults of the tests. The log of the second one showed a real one: a person who clicks quickly reached the limit of 60 project reads a minute. It is 180 now.
+- Owner, 14:59: "yea when client own the contractor we will program that specially for that client" (L-092). Nothing is built for it in the master.
+- To ask the owner after the showing: about 20 real AutoCAD drawings, to try the free converter on. They never go into the repository.
+- Owner, about 15:01: "so have you made a list of gaps from those competitors?" Leader: not as a list until then, only a summary in the chat. It is written now: `docs/product/competitor-gaps.md`, 20 gaps with a decision on each. New finds: writing the programme in the app, measuring on drawings (both needed for L-091), patterns in daily reports, reading bills.
+- Owner, 15:05: "any sub session waiting on you?" Leader: yes, seven had finished and waited for a decision or the next task; all were answered at 15:08.
+- Owner, 15:20: "any sub session waiting on you?" Leader: four were, three had just finished and one had a question; all answered at 15:22. Decided from L-083: the client and the main consultants read every request for information and its answer, without drafts and amounts. Told the owner: the rehearsal from an empty system and the story by card passed on a head just before the last one; the demo is still meant to be online before midnight.
+- Leader, 15:41: #467 is on main. Two faults found on the real server and told to the owner: the quality area missing from the hosted menu, and two due dates on one submittal. Plan told: freeze at about 20:00 UAE, the full check until about 21:15, then online.
+- Owner, 15:41: "any sub session waiting on you?" Leader: four were idle (three finished, one with two questions) and two running ones had questions; all six got their answer or next task at 15:42.

@@ -1,7 +1,7 @@
 import { Register, ShowcaseHeader } from '../ui';
 import { CATEGORIES, MATERIAL_STATUSES } from './model';
 import { MaterialName, MaterialPill, SubmittalLink } from './parts';
-import { visibleMaterials } from './rules';
+import { mayOpenSubmittal, visibleMaterials } from './rules';
 import { useMaterials } from './use-materials';
 
 export function RegisterPage() {
@@ -81,7 +81,12 @@ export function RegisterPage() {
           {
             key: 'submittal',
             header: t('field.submittal'),
-            cell: (m) => (m.record ? <SubmittalLink record={m.record} /> : '–'),
+            cell: (m) =>
+              m.record ? (
+                <SubmittalLink record={m.record} isOpen={mayOpenSubmittal(m, m.record, viewer)} />
+              ) : (
+                '–'
+              ),
             sortBy: (m) => m.record?.number ?? '',
           },
           {

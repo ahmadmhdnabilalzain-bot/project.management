@@ -11,8 +11,8 @@
     "trade": "Trade",
     "floor": "Floor",
     "critical": "Critical path only",
-    "today": "Today",
-    "goToday": "Show today",
+    "today": "Progress at {{date}}",
+    "goToday": "Show the progress date",
     "wbs": "WBS",
     "activity": "Activity",
     "float": "Float",
@@ -79,7 +79,7 @@
     "title": "Progress",
     "description": "Planned, actual and forecast progress, weighted from the activities of the programme.",
     "curve": "Progress curve",
-    "caption": "Actual progress is {{actual}} against {{planned}} planned today. The dotted line runs to the forecast finish on {{date}}.",
+    "caption": "Actual progress is {{actual}} against {{planned}} planned at {{asOf}}. The dotted line runs to the forecast finish on {{date}}.",
     "planned": "Planned",
     "actual": "Actual",
     "forecast": "Forecast",
@@ -114,7 +114,8 @@
     "open": "Open",
     "overdue": "Overdue",
     "lateActivities": "Activities behind their baseline on the critical path",
-    "notDue": "Not due yet"
+    "notDue": "Not due yet",
+    "today": "Today"
   },
   "reports": {
     "title": "Daily site reports",
@@ -322,7 +323,7 @@
     "and": ", "
   },
   "building": {
-    "title": "The building today",
+    "title": "The building at {{date}}",
     "help": "Each floor is coloured by the furthest stage that is at least half done there, from the programme. Choose a floor to see its work.",
     "floors": "Floors",
     "legend": "Legend",

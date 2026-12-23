@@ -5,7 +5,7 @@ import { withNamespace } from '../../../i18n/lazy-namespace';
 import { useFormatters } from '../../../i18n/use-formatters';
 import { useLanguage } from '../../../i18n/use-language';
 import type { PageProps } from '../define-area';
-import { asDate, dayFrom, uaeToday } from '../seed';
+import { DATA_DATE, asDate, dayFrom, uaeToday } from '../seed';
 import { useSiteData } from './data';
 import type {} from './locale-types';
 import ar from './locales/ar.json';
@@ -36,7 +36,10 @@ export function useSite() {
       today,
       dayDate,
       isoDay: (day: number) => dayFrom(today, day),
+      isoPlanDay: (day: number) => dayFrom(DATA_DATE, day),
       date: (day: number) => format.date(dayDate(day)),
+      /** A day of the programme or the contract, whose date is fixed. */
+      planDate: (day: number) => format.date(asDate(dayFrom(DATA_DATE, day))),
       /** A percentage of 100. */
       percent: (value: number, digits = 1) =>
         format.number(value / 100, { style: 'percent', maximumFractionDigits: digits }),

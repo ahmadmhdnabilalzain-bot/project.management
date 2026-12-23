@@ -823,6 +823,23 @@ These were sent in worker messages before the L-056 handover. They are recorded 
 - The host's administrator seats the host's own people and the administrators of the other companies. Every other person is seated by the administrator of their own company, within the roles its class may hold, so that the client cannot place someone in the contractor's money roles (L-062). The host may always take a seat away; that company's administrators are told.
 - Nobody gives or takes their own role. One exception: the host's administrator may seat themselves while they are its only active administrator, and the audit entry says so.
 - The rule "give only what you hold" does not bind these two administrators within the limits above.
+- Once a guest company has an administrator who has signed in, only administrators of that company invite or name further ones. The host does so only while there is none, or through the command that replaces a lost administrator, which tells the others.
+- An invitation is renewed or sent to a new address by the company it belongs to. That company is told of every renewal.
+- A money role is given by another administrator of the person's own company, never by the host for a guest company and never to oneself.
+- Taking a single role away runs the same check of open steps as ending a seat.
+
+### Who reads the records of a project
+
+- Every record that one company sends to another on a project (submittals, requests for information, and what follows) is read by the client side and the main consultants through `copy` grants (L-083). They read no draft, no private note and no amount that L-062, L-086 or L-090 hides, and they never write.
+- The dates of a contract in the example data are fixed. What stands around "today" moves with the day the demo is opened.
+
+### Site blockers and pins, decided on 23 December
+
+- The words, the impact and the days of a blocker can be edited until the first acknowledgement, and never after it, also when a reassignment has cleared it. The database holds the rule.
+- The directory of a register names only the companies the reader's own company may name, and those on records it sees. Record-only and removed companies beyond that are not listed.
+- A file on a blocker shows the company and the date. A closed or cancelled blocker takes no new file.
+- A pin on a drawing is moved only by the company that placed it, and stands only on a published revision.
+- A role that can see any amount counts as a money role (§32, "Who sets up a project"), the project manager included.
 
 ### Removal of a company from a project
 

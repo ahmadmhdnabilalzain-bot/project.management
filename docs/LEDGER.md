@@ -1092,3 +1092,17 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
   - Whether a client that owns its contractor sees the contractor's money is a business question, asked on 23 December. Until it is answered L-055 and L-062 hold for every client.
 - **Enforced in:** `docs/product/VISION.md`; `docs/product/modules/07-finance-and-tax.md` §2; in progress: a design for companies of one group.
 - **Status:** active
+
+### L-092 — 2026-12-23 — A client that owns its contractor gets that part programmed for it
+
+- **Source:** chat, session `session_01MHFn2pmJyvNikjPxyrMQCK`. The answer to the question left open in L-091: does a client that owns its main contractor see the contractor's money?
+- **Verbatim:**
+
+  > yea when client own the contractor we will program that specially for that client
+
+- **Interpretation:**
+  - The product stays as L-055, L-062 and L-086 say for every client: the contractor's money is hidden from the client side.
+  - A client that owns its contractor gets this in its own copy (L-060), agreed with that client when it buys. Nothing is built for it now, and the master gets no such switch.
+  - Whoever builds it then keeps two things: named people see both sides, not everybody at the client, and one person never both submits and approves the same record. The consultant sees nothing more than before.
+- **Enforced in:** `docs/design/RULINGS.md` §13 (client copies); `docs/HANDOVER.md`. The design for companies of one group that L-091 names is not needed until such a client signs.
+- **Status:** active

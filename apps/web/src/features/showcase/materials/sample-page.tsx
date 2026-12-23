@@ -3,7 +3,7 @@ import { type Fact, Facts, LinkedRecords, ShowcaseHeader, StatusPill } from '../
 import { DeliveryRegister } from './deliveries-page';
 import type { Material } from './model';
 import { MaterialPill, Picture, SubmittalLink } from './parts';
-import { seesRecordsOf } from './rules';
+import { mayOpenSubmittal, seesRecordsOf } from './rules';
 import type { Records } from './use-materials';
 
 function Section({ title, children }: { readonly title: string; readonly children: ReactNode }) {
@@ -44,7 +44,11 @@ export function SamplePage({
       label: t('field.submittal'),
       value: record ? (
         <>
-          <SubmittalLink record={record} /> · {t('field.round', { round: record.revision })}
+          <SubmittalLink
+            record={record}
+            isOpen={viewer !== undefined && mayOpenSubmittal(material, record, viewer)}
+          />{' '}
+          · {t('field.round', { round: record.revision })}
         </>
       ) : (
         t('status.to_be_submitted')
@@ -135,7 +139,7 @@ export function SamplePage({
             {material.certificates.map((certificate) => (
               <li key={certificate.number} className="flex flex-wrap items-center gap-3">
                 <span className="font-medium">
-                  <bdi>{certificate.title}</bdi>
+                  <bdi>{pick(certificate.title, certificate.title_ar)}</bdi>
                 </span>
                 <bdi>{certificate.number}</bdi>
                 <bdi dir="ltr" className="text-text-muted">

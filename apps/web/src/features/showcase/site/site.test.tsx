@@ -92,6 +92,21 @@ describe('the site area', () => {
     ).toBeVisible();
   });
 
+  it('wraps_the_work_lines_of_a_daily_report_inside_the_sheet', async () => {
+    await open('reports/dsr-028');
+    const work = screen.getByRole('columnheader', { name: 'Activity' }).closest('table');
+    if (!work) throw new Error('no table of the work done');
+    const links = within(work).getAllByRole('link');
+    for (const link of links) expect(link).not.toHaveClass('whitespace-nowrap');
+    // The words under a material's picture are the same work lines.
+    const captions = screen.getAllByRole('img').flatMap((img) => {
+      const next = img.nextElementSibling;
+      return next?.tagName === 'P' ? [next] : [];
+    });
+    expect(captions.length).toBeGreaterThan(0);
+    for (const caption of captions) expect(caption).not.toHaveClass('truncate');
+  });
+
   it.each(PAGES)('opens_%s_in_arabic', async (path) => {
     await open(path, 'ar');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/[؀-ۿ]/);
