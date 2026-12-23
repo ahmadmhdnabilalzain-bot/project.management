@@ -258,6 +258,13 @@ export const DEFINER_REGISTRY: readonly DefinerEntry[] = [
       'ADR-0005 Amendment 4: the deferred trigger that refuses a contract without an employer and a contractor, whatever the writer may see.',
   },
   {
+    signature: 'public.roster_attended_headcount(date)',
+    owner: 'pm_roster_definer',
+    callers: ['pm_app', 'pm_migrator'],
+    reason:
+      "Design 03 and RULINGS section 14: the same pooled counts as roster_deployed_headcount, for one day, over the people the transaction project's attendance events put on site; company ids, trade codes and numbers only.",
+  },
+  {
     signature: 'public.roster_deployed_headcount()',
     owner: 'pm_roster_definer',
     // pm_migrator is a member of the owner, so that later migrations can change the function.

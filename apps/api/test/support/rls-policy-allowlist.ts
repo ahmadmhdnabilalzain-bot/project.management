@@ -324,6 +324,12 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     reason:
       'ADR-0014 D4: the same tick read as on workflow_timer (pending and due rows only, no write), for this record class.',
   },
+  'public.daily_site_reports.dsr_due_for_lock': {
+    roles: ['pm_timer'],
+    command: 'SELECT',
+    reason:
+      'Design 03 section 3.2.2, same tick read as the workflow timers: sent reports whose lock time has passed, six id and time columns, no write. The lock itself runs as pm_app.',
+  },
   'public.workflow_timer_attempt.timer_own_scope': {
     roles: ['pm_app'],
     command: 'ALL',
@@ -401,6 +407,18 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     command: 'SELECT',
     reason:
       'RULINGS §3: the NOLOGIN owner of roster_deployed_headcount reads the assignments of the transaction project across holders. It cannot connect, holds SELECT on eight columns and returns counts only. Mutation-tested in roster-headcount.integration.test.ts.',
+  },
+  'public.attendance_event.roster_definer_read': {
+    roles: ['pm_roster_definer'],
+    command: 'SELECT',
+    reason:
+      "RULINGS section 3: the NOLOGIN owner of roster_attended_headcount reads which workers the transaction project's events put on site. Seven columns, none of them a name; it returns counts only. Tested in daily-report-manpower.integration.test.ts.",
+  },
+  'public.attendance_event_decision.roster_definer_read': {
+    roles: ['pm_roster_definer'],
+    command: 'SELECT',
+    reason:
+      'RULINGS section 3: the same function counts a typed entry only once it is confirmed. Four columns. Tested in daily-report-manpower.integration.test.ts.',
   },
   'public.worker.roster_definer_read': {
     roles: ['pm_roster_definer'],

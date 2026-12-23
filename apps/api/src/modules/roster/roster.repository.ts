@@ -27,7 +27,7 @@ export type AssignmentChanges = {
 };
 
 export interface HeadcountRow {
-  readonly rowKind: 'trade' | 'others' | 'incomplete';
+  readonly rowKind: 'trade' | 'others' | 'incomplete' | 'none';
   readonly organisationId: string | null;
   readonly tradeCode: string | null;
   readonly deployed: number;
@@ -47,6 +47,17 @@ export class RosterRepository {
       )
       .orderBy(asc(trades.code))
       .limit(limit);
+  }
+
+  /** The same counts for one day, over those its attendance events put on site. */
+  async readHeadcountOn(tx: TenantTransaction, day: string): Promise<HeadcountRow[]> {
+    const counts = await tx.execute<Record<keyof HeadcountRow, unknown>>(
+      sql`select row_kind as "rowKind", organisation_id as "organisationId",
+                 trade_code as "tradeCode", deployed
+          from roster_attended_headcount(${day}::date)
+          order by organisation_id, trade_code nulls last`,
+    );
+    return counts.rows as unknown as HeadcountRow[];
   }
 
   /** Counts only, across holders, under the small-count rule: the database function applies it. */

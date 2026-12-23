@@ -17,6 +17,12 @@ const MAY_DECLARE: Readonly<Record<string, string>> = {
     'a form template is a company library document: it belongs to no trade and no area',
   'modules/platform/responsibility/responsibility.resource.ts':
     'The matrix covers every trade and area of the project.',
+  'modules/site/reports/report.access.ts':
+    'A daily report of the whole site covers every trade and area; one of a place names it.',
+  'modules/site/reports/report.attachments.ts':
+    'Files of a section of a whole-site report: the report they belong to names no area.',
+  'modules/site/reports/report.workflow.ts':
+    'The same report, as the approval engine judges a decision on it.',
   'modules/site/site.resource.ts':
     'site settings and weather, read or typed, belong to the whole project',
   'modules/tendering/tendering.access.ts':

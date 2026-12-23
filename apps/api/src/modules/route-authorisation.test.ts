@@ -304,6 +304,20 @@ const STAGE_GATED_ROUTES: readonly string[] = [
   // Progress is a site record: from construction, or from early works.
   'ProgressController.record',
   'ProgressController.verify',
+  // The daily report is a site record, as blockers are. `putWeather` writes the report's own
+  // weather, so it is gated with the report.
+  'ReportController.addEvidence',
+  'ReportController.addLine',
+  'ReportController.ensure',
+  'ReportController.openSection',
+  'ReportController.putWeather',
+  'ReportController.removeLine',
+  'ReportController.returnSection',
+  'ReportController.submit',
+  'ReportController.submitSection',
+  'ReportController.update',
+  'ReportController.updateLine',
+  'ReportController.updateSection',
   // Its permission (`dsr:edit`) is gated, but it writes typed weather only, which the gate exempts
   // by record type. `site-weather-entries.integration.test.ts` writes at `appointment`.
   'SiteController.putEntry',

@@ -1,0 +1,437 @@
+import { and, asc, desc, eq, gte, isNull, lte, or, sql, type SQL } from 'drizzle-orm';
+import {
+  dailySiteReports,
+  dsrEvidence,
+  dsrManpowerLines,
+  dsrSections,
+  dsrWeatherSummaries,
+  dsrWorkLines,
+  locationNodes,
+  participants,
+  projects,
+  wbsNodes,
+} from '../../../platform/database/schema/index.js';
+import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
+import { ProjectReadOnlyError } from '../site.errors.js';
+
+export type ReportRow = typeof dailySiteReports.$inferSelect;
+export type SectionRow = typeof dsrSections.$inferSelect;
+export type WorkLineRow = typeof dsrWorkLines.$inferSelect;
+export type EvidenceRow = typeof dsrEvidence.$inferSelect;
+export type WeatherSummaryRow = typeof dsrWeatherSummaries.$inferSelect;
+export type ManpowerRow = typeof dsrManpowerLines.$inferSelect;
+export type NewWeatherSummary = Omit<typeof dsrWeatherSummaries.$inferInsert, 'id' | 'capturedAt'>;
+
+export interface ListedReport {
+  readonly report: ReportRow;
+  readonly locationPath: string | null;
+  /** The reading company writes a section of it. */
+  readonly ownSection: boolean;
+}
+
+export interface ReportFamily extends ListedReport {
+  readonly weather: WeatherSummaryRow | null;
+  readonly sections: readonly SectionRow[];
+  readonly workLines: readonly WorkLineRow[];
+  readonly evidence: readonly EvidenceRow[];
+  readonly manpower: readonly ManpowerRow[];
+}
+
+/**
+ * What one company may read of the report family (design 03 section 2.2): every sent report, and a
+ * draft only when it compiles it or has a section on it (nobody else reads a draft). Every read
+ * takes it, so none can be written without it.
+ */
+export interface ReportVisibility {
+  readonly orgId: string;
+}
+
+const visibleTo = ({ orgId }: ReportVisibility): SQL | undefined =>
+  or(
+    sql`${dailySiteReports.submissionNo} > 0`,
+    eq(dailySiteReports.ownerOrgId, orgId),
+    sql`exists (select 1 from dsr_sections s where s.report_id = daily_site_reports.id and s.owner_org_id = ${orgId})`,
+  );
+
+const withPath = (orgId: string) => ({
+  report: dailySiteReports,
+  locationPath: locationNodes.path,
+  ownSection: sql<boolean>`exists (select 1 from dsr_sections s where s.report_id = daily_site_reports.id and s.owner_org_id = ${orgId})`,
+});
+
+/** The only code that reads the daily report tables. Every method runs inside `withScope`. */
+export class ReportRepository {
+  async list(
+    tx: TenantTransaction,
+    projectId: string,
+    visibility: ReportVisibility,
+    { from, to }: { readonly from: string; readonly to: string },
+    limit: number,
+  ): Promise<readonly ListedReport[]> {
+    return tx
+      .select(withPath(visibility.orgId))
+      .from(dailySiteReports)
+      .leftJoin(locationNodes, eq(locationNodes.id, dailySiteReports.locationId))
+      .where(
+        and(
+          eq(dailySiteReports.projectId, projectId),
+          gte(dailySiteReports.reportDate, from),
+          lte(dailySiteReports.reportDate, to),
+          visibleTo(visibility),
+        ),
+      )
+      .orderBy(desc(dailySiteReports.reportDate), asc(dailySiteReports.ref))
+      .limit(limit);
+  }
+
+  /** `lock` takes the report's row first: every write to the family goes in that order. */
+  async find(
+    tx: TenantTransaction,
+    projectId: string,
+    visibility: ReportVisibility,
+    reportId: string,
+    { lock = false } = {},
+  ): Promise<ListedReport | undefined> {
+    if (lock) {
+      await tx.execute(sql`select 1 from daily_site_reports where id = ${reportId} for update`);
+    }
+    const [row] = await tx
+      .select(withPath(visibility.orgId))
+      .from(dailySiteReports)
+      .leftJoin(locationNodes, eq(locationNodes.id, dailySiteReports.locationId))
+      .where(
+        and(
+          eq(dailySiteReports.projectId, projectId),
+          eq(dailySiteReports.id, reportId),
+          visibleTo(visibility),
+        ),
+      );
+    return row;
+  }
+
+  async reportIdOfSection(tx: TenantTransaction, sectionId: string): Promise<string | undefined> {
+    const [row] = await tx
+      .select({ reportId: dsrSections.reportId })
+      .from(dsrSections)
+      .where(eq(dsrSections.id, sectionId));
+    return row?.reportId;
+  }
+
+  /** The seat the company acts through; it was already found to take part. */
+  async participantId(tx: TenantTransaction, projectId: string, orgId: string): Promise<string> {
+    const [row] = await tx
+      .select({ id: participants.id })
+      .from(participants)
+      .where(
+        and(
+          eq(participants.projectId, projectId),
+          eq(participants.organisationId, orgId),
+          eq(participants.status, 'active'),
+          eq(participants.accessMode, 'user'),
+          isNull(participants.deletedAt),
+        ),
+      )
+      .orderBy(participants.createdAt, participants.id)
+      .limit(1);
+    // Suspended: it reads only.
+    if (row === undefined) throw new ProjectReadOnlyError();
+    return row.id;
+  }
+
+  async tradeCodes(tx: TenantTransaction): Promise<ReadonlySet<string>> {
+    // The roster owns the table; its codes are the tenant's list of trades.
+    const result = await tx.execute<{ code: string }>(
+      sql`select code from trade where status = 'active'`,
+    );
+    return new Set(result.rows.map((row) => row.code));
+  }
+
+  async sectionOwner(tx: TenantTransaction, sectionId: string): Promise<string | undefined> {
+    const [row] = await tx
+      .select({ ownerOrgId: dsrSections.ownerOrgId })
+      .from(dsrSections)
+      .where(eq(dsrSections.id, sectionId));
+    return row?.ownerOrgId;
+  }
+
+  async family(tx: TenantTransaction, found: ListedReport): Promise<ReportFamily> {
+    const { id, submissionNo } = found.report;
+    const [weather] = await tx
+      .select()
+      .from(dsrWeatherSummaries)
+      .where(eq(dsrWeatherSummaries.reportId, id));
+    const sections = await tx
+      .select()
+      .from(dsrSections)
+      .where(eq(dsrSections.reportId, id))
+      .orderBy(desc(dsrSections.isCompilerSection), asc(dsrSections.ownerOrgId));
+    const ofReport = sql`in (select id from dsr_sections where report_id = ${id})`;
+    const workLines = await tx
+      .select()
+      .from(dsrWorkLines)
+      .where(and(sql`${dsrWorkLines.sectionId} ${ofReport}`, isNull(dsrWorkLines.deletedAt)))
+      .orderBy(asc(dsrWorkLines.createdAt), asc(dsrWorkLines.id));
+    const evidence = await tx
+      .select()
+      .from(dsrEvidence)
+      .where(sql`${dsrEvidence.sectionId} ${ofReport}`)
+      .orderBy(asc(dsrEvidence.createdAt), asc(dsrEvidence.id));
+    const manpower = await tx
+      .select()
+      .from(dsrManpowerLines)
+      .where(
+        and(eq(dsrManpowerLines.reportId, id), eq(dsrManpowerLines.submissionNo, submissionNo)),
+      )
+      .orderBy(asc(dsrManpowerLines.organisationId), asc(dsrManpowerLines.tradeCode));
+    return { ...found, weather: weather ?? null, sections, workLines, evidence, manpower };
+  }
+
+  /** Serialises the reports one company opens for one day, so none covers another's place. */
+  async lockDay(
+    tx: TenantTransaction,
+    projectId: string,
+    organisationId: string,
+    date: string,
+  ): Promise<void> {
+    const key = `daily-report:${projectId}:${organisationId}:${date}`;
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`);
+  }
+
+  /** The company's reports of a day, with their places: all its own, so no visibility applies. */
+  async ofCompanyDay(
+    tx: TenantTransaction,
+    projectId: string,
+    organisationId: string,
+    date: string,
+  ): Promise<readonly ListedReport[]> {
+    return tx
+      .select(withPath(organisationId))
+      .from(dailySiteReports)
+      .leftJoin(locationNodes, eq(locationNodes.id, dailySiteReports.locationId))
+      .where(
+        and(
+          eq(dailySiteReports.projectId, projectId),
+          eq(dailySiteReports.ownerOrgId, organisationId),
+          eq(dailySiteReports.reportDate, date),
+        ),
+      );
+  }
+
+  async projectCode(tx: TenantTransaction, projectId: string): Promise<string | undefined> {
+    const [row] = await tx
+      .select({ code: projects.code })
+      .from(projects)
+      .where(eq(projects.id, projectId));
+    return row?.code ?? undefined;
+  }
+
+  /** A live place of the project. */
+  async location(
+    tx: TenantTransaction,
+    projectId: string,
+    locationId: string,
+  ): Promise<{ readonly path: string; readonly code: string } | undefined> {
+    const [row] = await tx
+      .select({ path: locationNodes.path, code: locationNodes.code })
+      .from(locationNodes)
+      .where(
+        and(
+          eq(locationNodes.projectId, projectId),
+          eq(locationNodes.id, locationId),
+          isNull(locationNodes.deletedAt),
+        ),
+      );
+    return row;
+  }
+
+  async isActivity(tx: TenantTransaction, projectId: string, nodeId: string): Promise<boolean> {
+    const rows = await tx
+      .select({ id: wbsNodes.id })
+      .from(wbsNodes)
+      .where(
+        and(
+          eq(wbsNodes.projectId, projectId),
+          eq(wbsNodes.id, nodeId),
+          eq(wbsNodes.nodeType, 'activity'),
+          isNull(wbsNodes.deletedAt),
+        ),
+      );
+    return rows.length > 0;
+  }
+
+  async insertReport(
+    tx: TenantTransaction,
+    values: typeof dailySiteReports.$inferInsert,
+  ): Promise<ReportRow> {
+    const [row] = await tx.insert(dailySiteReports).values(values).returning();
+    if (row === undefined) throw new Error('The report was not stored.');
+    return row;
+  }
+
+  async updateReport(
+    tx: TenantTransaction,
+    reportId: string,
+    values: Partial<typeof dailySiteReports.$inferInsert>,
+  ): Promise<ReportRow> {
+    const [row] = await tx
+      .update(dailySiteReports)
+      .set({ ...values, updatedAt: sql`now()` })
+      .where(eq(dailySiteReports.id, reportId))
+      .returning();
+    if (row === undefined) throw new Error('The report update changed no row.');
+    return row;
+  }
+
+  /** `false`: the company had its section already. */
+  async insertSection(
+    tx: TenantTransaction,
+    values: typeof dsrSections.$inferInsert,
+  ): Promise<boolean> {
+    const rows = await tx
+      .insert(dsrSections)
+      .values(values)
+      .onConflictDoNothing({
+        target: [dsrSections.tenantId, dsrSections.reportId, dsrSections.ownerOrgId],
+      })
+      .returning({ id: dsrSections.id });
+    return rows.length > 0;
+  }
+
+  async updateSection(
+    tx: TenantTransaction,
+    sectionId: string,
+    values: Partial<typeof dsrSections.$inferInsert>,
+  ): Promise<void> {
+    const rows = await tx
+      .update(dsrSections)
+      .set({ ...values, updatedAt: sql`now()` })
+      .where(eq(dsrSections.id, sectionId))
+      .returning({ id: dsrSections.id });
+    if (rows.length !== 1) throw new Error('The section update changed no row.');
+  }
+
+  async insertWorkLine(
+    tx: TenantTransaction,
+    values: typeof dsrWorkLines.$inferInsert,
+  ): Promise<void> {
+    await tx.insert(dsrWorkLines).values(values);
+  }
+
+  async workLineByClientId(
+    tx: TenantTransaction,
+    sectionId: string,
+    clientId: string,
+  ): Promise<WorkLineRow | undefined> {
+    const [row] = await tx
+      .select()
+      .from(dsrWorkLines)
+      .where(and(eq(dsrWorkLines.sectionId, sectionId), eq(dsrWorkLines.clientId, clientId)));
+    return row;
+  }
+
+  async updateWorkLine(
+    tx: TenantTransaction,
+    lineId: string,
+    values: Partial<typeof dsrWorkLines.$inferInsert>,
+  ): Promise<void> {
+    await tx
+      .update(dsrWorkLines)
+      .set({ ...values, updatedAt: sql`now()` })
+      .where(eq(dsrWorkLines.id, lineId));
+  }
+
+  /** `false`: the file was named already. */
+  async insertEvidence(
+    tx: TenantTransaction,
+    values: typeof dsrEvidence.$inferInsert,
+  ): Promise<boolean> {
+    const rows = await tx
+      .insert(dsrEvidence)
+      .values(values)
+      .onConflictDoNothing()
+      .returning({ id: dsrEvidence.id });
+    return rows.length > 0;
+  }
+
+  /** The newest reading of the day wins whole: a measure it lacks is emptied, never kept. */
+  async putWeather(tx: TenantTransaction, values: NewWeatherSummary): Promise<void> {
+    // pm_app may rewrite what was measured, never which report it belongs to.
+    const { tenantId: _tenant, projectId: _project, reportId: _report, ...measured } = values;
+    const unmeasured = {
+      minTempC: null,
+      maxTempC: null,
+      maxHumidityPct: null,
+      maxWindKmh: null,
+      rainMm: null,
+      observationCount: 0,
+      stationId: null,
+      distanceToSiteM: null,
+      overrideReason: null,
+    };
+    await tx
+      .insert(dsrWeatherSummaries)
+      .values(values)
+      .onConflictDoUpdate({
+        target: [dsrWeatherSummaries.tenantId, dsrWeatherSummaries.reportId],
+        set: { ...unmeasured, ...measured, capturedAt: sql`now()` },
+      });
+  }
+
+  async insertManpower(
+    tx: TenantTransaction,
+    values: (typeof dsrManpowerLines.$inferInsert)[],
+  ): Promise<void> {
+    if (values.length > 0) await tx.insert(dsrManpowerLines).values(values);
+  }
+
+  /** The station's readings of one site day, within the project's distance, summed up. */
+  async readingsOfDay(
+    tx: TenantTransaction,
+    projectId: string,
+    date: string,
+    maxDistanceM: number,
+  ): Promise<DayReadings | undefined> {
+    const result = await tx.execute<Record<keyof DayReadings, unknown>>(sql`
+      select min(temperature_c) as "minTempC", max(temperature_c) as "maxTempC",
+             max(humidity_pct) as "maxHumidityPct", max(wind_speed_kmh) as "maxWindKmh",
+             sum(rain_mm) as "rainMm", count(*)::int as "observationCount",
+             min(station_id) as "stationId", min(distance_to_site_m) as "distanceToSiteM",
+             (select coalesce(array_agg(distinct e), '{}') from weather_observations x,
+                     unnest(x.events) e
+               where x.project_id = ${projectId} and x.distance_to_site_m <= ${maxDistanceM}
+                 and (x.observed_at at time zone x.time_zone)::date = ${date}::date) as "events"
+        from weather_observations w
+       where w.project_id = ${projectId} and w.distance_to_site_m <= ${maxDistanceM}
+         and (w.observed_at at time zone w.time_zone)::date = ${date}::date
+         and not exists (select 1 from weather_observations later
+              where later.project_id = w.project_id and later.source = w.source
+                and later.station_id = w.station_id and later.observed_at = w.observed_at
+                and later.revision > w.revision)`);
+    const row = result.rows[0];
+    if (row === undefined || Number(row.observationCount) === 0) return undefined;
+    const number = (value: unknown) => (value === null ? null : Number(value));
+    return {
+      minTempC: number(row.minTempC),
+      maxTempC: number(row.maxTempC),
+      maxHumidityPct: number(row.maxHumidityPct),
+      maxWindKmh: number(row.maxWindKmh),
+      rainMm: number(row.rainMm),
+      observationCount: Number(row.observationCount),
+      stationId: String(row.stationId),
+      distanceToSiteM: Number(row.distanceToSiteM),
+      events: row.events as string[],
+    };
+  }
+}
+
+export interface DayReadings {
+  readonly minTempC: number | null;
+  readonly maxTempC: number | null;
+  readonly maxHumidityPct: number | null;
+  readonly maxWindKmh: number | null;
+  readonly rainMm: number | null;
+  readonly observationCount: number;
+  readonly stationId: string;
+  readonly distanceToSiteM: number;
+  readonly events: string[];
+}

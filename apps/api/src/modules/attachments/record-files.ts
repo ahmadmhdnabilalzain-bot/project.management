@@ -1,5 +1,5 @@
 import { and, desc, eq } from 'drizzle-orm';
-import { grtAttachments } from '../../platform/database/schema/index.js';
+import { attachments, grtAttachments } from '../../platform/database/schema/index.js';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { AttachmentStatus } from './attachment-status.js';
 
@@ -42,4 +42,17 @@ export async function findRecordFiles(
       ),
     )
     .orderBy(desc(grtAttachments.createdAt), desc(grtAttachments.id));
+}
+
+/** Who added each file of a shared (`WSH`) record, for a module that names the company. */
+export async function findSharedRecordUploaders(
+  tx: TenantTransaction,
+  recordType: string,
+  recordId: string,
+): Promise<{ readonly id: string; readonly uploadedBy: string }[]> {
+  return tx
+    .select({ id: attachments.id, uploadedBy: attachments.uploadedBy })
+    .from(attachments)
+    .where(and(eq(attachments.recordType, recordType), eq(attachments.recordId, recordId)))
+    .orderBy(attachments.createdAt, attachments.id);
 }

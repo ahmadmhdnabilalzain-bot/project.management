@@ -1,4 +1,5 @@
 import type { Database } from '../../platform/database/database.js';
+import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import { type HeadcountRow, RosterRepository } from './roster.repository.js';
 
 /** The published counts of one day. No field can hold a person. */
@@ -12,6 +13,25 @@ export interface DeployedHeadcount {
   readonly others: { deployed: number } | null;
   readonly total: { deployed: number };
   readonly incomplete: boolean;
+}
+
+/**
+ * The published counts of one past or present day: who the day's gate events put on site, of the
+ * roster as it stood then, pooled as today's are. `attended: false`: nobody was recorded.
+ */
+export async function readAttendedHeadcount(
+  tx: TenantTransaction,
+  day: string,
+): Promise<DeployedHeadcount & { readonly attended: boolean }> {
+  const rows = await new RosterRepository().readHeadcountOn(tx, day);
+  const attended = !rows.some((row) => row.rowKind === 'none');
+  return {
+    ...toHeadcount(
+      day,
+      rows.filter((row) => row.rowKind !== 'none'),
+    ),
+    attended,
+  };
 }
 
 /**

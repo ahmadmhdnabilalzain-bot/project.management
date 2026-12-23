@@ -34,6 +34,8 @@ import {
 } from './vocabulary.js';
 
 const pmGrantDefiner = pgRole('pm_grant_definer').existing();
+/** Owner of the published headcounts: it reads who was there to count them, and returns counts. */
+const pmRosterDefiner = pgRole('pm_roster_definer').existing();
 
 /**
  * One arrival or departure. A device's is made from one inbox row by
@@ -151,6 +153,11 @@ export const attendanceEvents = pgTable(
       to: pmGrantDefiner,
       withCheck: sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`,
     }),
+    pgPolicy('roster_definer_read', {
+      for: 'select',
+      to: pmRosterDefiner,
+      using: sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`,
+    }),
   ],
 ).enableRLS();
 
@@ -190,5 +197,10 @@ export const attendanceEventDecisions = pgTable(
       sql`(${table.decision} = 'rejected') = (${table.refusalReason} is not null)`,
     ),
     ...grtChildPolicies({ ...table, parentId: table.eventId }, 'attendance_event'),
+    pgPolicy('roster_definer_read', {
+      for: 'select',
+      to: pmRosterDefiner,
+      using: sql`${table.tenantId} = ${currentTenantId} and ${table.projectId} = ${currentProjectId}`,
+    }),
   ],
 ).enableRLS();

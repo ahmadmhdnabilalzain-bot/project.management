@@ -1,0 +1,477 @@
+import { type SQL, sql } from 'drizzle-orm';
+import {
+  type AnyPgColumn,
+  boolean,
+  check,
+  date,
+  foreignKey,
+  index,
+  integer,
+  jsonb,
+  numeric,
+  pgPolicy,
+  pgTable,
+  text,
+  time,
+  timestamp,
+  unique,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import {
+  DSR_MANPOWER_SOURCES,
+  DSR_SECTION_STATUSES,
+  DSR_SITE_STATUSES,
+  DSR_STATUSES,
+  DSR_WEATHER_BASES,
+  MAX_DSR_TEXT_LENGTH,
+  WEATHER_EVENTS,
+} from '@pm/contracts';
+import { actorForeignKeys } from './actor-keys.js';
+import { actorColumns, inList, tenantIdColumn } from './common.js';
+import { currentPartyOrgId, currentProjectId } from './current-scope.js';
+import { currentTenantId } from './current-tenant.js';
+import { organisations } from './organisations.js';
+import { locationNodes, wbsNodes } from './project-structure.js';
+import { projects } from './projects.js';
+
+const WHOLE_SITE = `'00000000-0000-0000-0000-000000000000'::uuid`;
+
+const tenantProjectScope = (tenantId: unknown, projectId: unknown) => {
+  const scoped = sql`${tenantId} = ${currentTenantId} and ${projectId} = ${currentProjectId}`;
+  return pgPolicy('tenant_project_scope', {
+    for: 'all',
+    to: 'pm_app',
+    using: scoped,
+    withCheck: scoped,
+  });
+};
+
+/** The bound organisation takes part in the bound project, with a login, in one of these states. */
+const boundPartyIs = (statuses: string) =>
+  sql`exists (select 1 from participants p where p.tenant_id = ${currentTenantId} and p.project_id = ${currentProjectId} and p.organisation_id = ${currentPartyOrgId} and p.status in (${sql.raw(statuses)}) and p.access_mode = 'user' and p.deleted_at is null)`;
+
+const textWithin = (column: AnyPgColumn): SQL =>
+  sql`${column} is null or (length(${column}) between 1 and ${sql.raw(String(MAX_DSR_TEXT_LENGTH))} and ${column} ~ '[^[:space:]]')`;
+
+const stamps = () => ({
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  rowVersion: integer('row_version').notNull().default(1),
+  ...actorColumns(),
+});
+
+/**
+ * The daily site report of one reporting organisation for one site day and place (design 03
+ * section 2.4). The family is `WSH`: who reads which part, and that nobody else reads a draft, is
+ * the visibility the API puts on every query (section 2.2). The database holds who writes what and
+ * that a locked report never changes (triggers of migration `M06-6a`).
+ */
+export const dailySiteReports = pgTable(
+  'daily_site_reports',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: tenantIdColumn(),
+    projectId: uuid('project_id').notNull(),
+    ownerOrgId: uuid('owner_org_id').notNull(),
+    reportDate: date('report_date').notNull(),
+    /** A level plot, zone or building; null is the whole site. */
+    locationId: uuid('location_id'),
+    locationKey: uuid('location_key')
+      .notNull()
+      .generatedAlwaysAs(sql.raw(`coalesce(location_id, ${WHOLE_SITE})`)),
+    ref: text('ref').notNull(),
+    status: text('status').notNull().default('draft'),
+    siteStatus: text('site_status'),
+    stopReason: text('stop_reason'),
+    workingHoursStart: time('working_hours_start'),
+    workingHoursEnd: time('working_hours_end'),
+    summaryText: text('summary_text'),
+    lang: text('lang').notNull().default('en'),
+    weatherBasis: text('weather_basis'),
+    lateEntry: boolean('late_entry').notNull().default(false),
+    lateReason: text('late_reason'),
+    submissionNo: integer('submission_no').notNull().default(0),
+    submittedAt: timestamp('submitted_at', { withTimezone: true }),
+    submittedBy: uuid('submitted_by'),
+    lockDueAt: timestamp('lock_due_at', { withTimezone: true }),
+    countersignedAt: timestamp('countersigned_at', { withTimezone: true }),
+    lockedAt: timestamp('locked_at', { withTimezone: true }),
+    lockedHash: text('locked_hash'),
+    workflowInstanceId: uuid('workflow_instance_id'),
+    /** One number per trade, typed for a day the gate recorded nobody. */
+    typedManpower: jsonb('typed_manpower')
+      .$type<{ tradeCode: string; headcount: number }[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    /** Where the manpower of the last sending came from, and when it was taken. */
+    manpowerSource: text('manpower_source'),
+    manpowerCountedAt: timestamp('manpower_counted_at', { withTimezone: true }),
+    /** The gate saw people whom the small-count rule leaves out of the published lines. */
+    manpowerIncomplete: boolean('manpower_incomplete').notNull().default(false),
+    ...stamps(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'daily_site_reports_project_fk',
+      columns: [table.tenantId, table.projectId],
+      foreignColumns: [projects.tenantId, projects.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'daily_site_reports_owner_fk',
+      columns: [table.tenantId, table.ownerOrgId],
+      foreignColumns: [organisations.tenantId, organisations.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'daily_site_reports_location_fk',
+      columns: [table.tenantId, table.projectId, table.locationId],
+      foreignColumns: [locationNodes.tenantId, locationNodes.projectId, locationNodes.id],
+    }).onDelete('restrict'),
+    ...actorForeignKeys(table, 'daily_site_reports'),
+    unique('daily_site_reports_scope_uq').on(table.tenantId, table.projectId, table.id),
+    unique('daily_site_reports_day_uq').on(
+      table.tenantId,
+      table.projectId,
+      table.reportDate,
+      table.ownerOrgId,
+      table.locationKey,
+    ),
+    index('daily_site_reports_lock_idx')
+      .on(table.lockDueAt, table.id)
+      .where(sql`${table.status} in ('submitted', 'countersigned')`),
+    check('daily_site_reports_status_valid', inList(table.status, DSR_STATUSES)),
+    check(
+      'daily_site_reports_site_status_valid',
+      sql`${table.siteStatus} is null or ${inList(table.siteStatus, DSR_SITE_STATUSES)}`,
+    ),
+    check(
+      'daily_site_reports_stop_reason',
+      sql`${table.siteStatus} is null or ${table.siteStatus} = 'working' or ${table.stopReason} is not null`,
+    ),
+    check('daily_site_reports_stop_reason_text', textWithin(table.stopReason)),
+    check('daily_site_reports_summary_text', textWithin(table.summaryText)),
+    check('daily_site_reports_late_text', textWithin(table.lateReason)),
+    check(
+      'daily_site_reports_late',
+      sql`not ${table.lateEntry} or ${table.lateReason} is not null`,
+    ),
+    check('daily_site_reports_lang_valid', sql`${table.lang} in ('en', 'ar')`),
+    check(
+      'daily_site_reports_basis_valid',
+      sql`${table.weatherBasis} is null or ${inList(table.weatherBasis, DSR_WEATHER_BASES)}`,
+    ),
+    check(
+      'daily_site_reports_sent_has_weather',
+      sql`${table.status} in ('draft', 'returned') or (${table.weatherBasis} is not null and ${table.siteStatus} is not null)`,
+    ),
+    check(
+      'daily_site_reports_sent',
+      sql`(${table.submissionNo} = 0) = (${table.status} = 'draft') and (${table.submissionNo} = 0) = (${table.submittedAt} is null)`,
+    ),
+    check(
+      'daily_site_reports_locked',
+      sql`(${table.status} = 'locked') = (${table.lockedAt} is not null) and (${table.lockedAt} is null) = (${table.lockedHash} is null)`,
+    ),
+    check(
+      'daily_site_reports_manpower_source',
+      sql`${table.manpowerSource} is null or ${inList(table.manpowerSource, DSR_MANPOWER_SOURCES)}`,
+    ),
+    check(
+      'daily_site_reports_manpower_counted',
+      sql`(${table.manpowerSource} is null) = (${table.manpowerCountedAt} is null)`,
+    ),
+    check('daily_site_reports_hash_format', sql`${table.lockedHash} ~ '^[0-9a-f]{64}$'`),
+    tenantProjectScope(table.tenantId, table.projectId),
+    // The worker's lock job lists what is due, and reads nothing else with this login.
+    pgPolicy('dsr_due_for_lock', {
+      for: 'select',
+      to: 'pm_timer',
+      using: sql`${table.status} in ('submitted', 'countersigned') and ${table.lockDueAt} <= now()`,
+    }),
+    pgPolicy('daily_site_reports_writer_insert', {
+      as: 'restrictive',
+      for: 'insert',
+      to: 'pm_app',
+      withCheck: sql`${table.ownerOrgId} = ${currentPartyOrgId} and ${boundPartyIs(`'active'`)}`,
+    }),
+    // Who else may update, and which columns, is the trigger `daily_site_reports_guard`.
+    pgPolicy('daily_site_reports_writer_update', {
+      as: 'restrictive',
+      for: 'update',
+      to: 'pm_app',
+      using: boundPartyIs(`'active', 'suspended'`),
+      withCheck: boundPartyIs(`'active', 'suspended'`),
+    }),
+  ],
+).enableRLS();
+
+/**
+ * One section per reporting organisation. The compiler's is made with the report, and the compiler
+ * opens one for another company. Who writes which is the trigger `dsr_sections_guard`.
+ */
+export const dsrSections = pgTable(
+  'dsr_sections',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: tenantIdColumn(),
+    projectId: uuid('project_id').notNull(),
+    reportId: uuid('report_id').notNull(),
+    ownerOrgId: uuid('owner_org_id').notNull(),
+    isCompilerSection: boolean('is_compiler_section').notNull().default(false),
+    status: text('status').notNull().default('draft'),
+    noActivity: boolean('no_activity').notNull().default(false),
+    summaryText: text('summary_text'),
+    lang: text('lang').notNull().default('en'),
+    submittedAt: timestamp('submitted_at', { withTimezone: true }),
+    submittedBy: uuid('submitted_by'),
+    ...stamps(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'dsr_sections_report_fk',
+      columns: [table.tenantId, table.projectId, table.reportId],
+      foreignColumns: [dailySiteReports.tenantId, dailySiteReports.projectId, dailySiteReports.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'dsr_sections_owner_fk',
+      columns: [table.tenantId, table.ownerOrgId],
+      foreignColumns: [organisations.tenantId, organisations.id],
+    }).onDelete('restrict'),
+    ...actorForeignKeys(table, 'dsr_sections'),
+    unique('dsr_sections_company_uq').on(table.tenantId, table.reportId, table.ownerOrgId),
+    unique('dsr_sections_line_key_uq').on(
+      table.tenantId,
+      table.projectId,
+      table.id,
+      table.ownerOrgId,
+    ),
+    uniqueIndex('dsr_sections_compiler_uq')
+      .on(table.tenantId, table.reportId)
+      .where(sql`${table.isCompilerSection}`),
+    check('dsr_sections_status_valid', inList(table.status, DSR_SECTION_STATUSES)),
+    check('dsr_sections_summary_text', textWithin(table.summaryText)),
+    check('dsr_sections_lang_valid', sql`${table.lang} in ('en', 'ar')`),
+    tenantProjectScope(table.tenantId, table.projectId),
+    pgPolicy('dsr_sections_writer_insert', {
+      as: 'restrictive',
+      for: 'insert',
+      to: 'pm_app',
+      withCheck: boundPartyIs(`'active'`),
+    }),
+    pgPolicy('dsr_sections_writer_update', {
+      as: 'restrictive',
+      for: 'update',
+      to: 'pm_app',
+      using: boundPartyIs(`'active'`),
+    }),
+  ],
+).enableRLS();
+
+/** What was done: a location and an activity or a kind of work. Removed lines stay, marked. */
+export const dsrWorkLines = pgTable(
+  'dsr_work_lines',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: tenantIdColumn(),
+    projectId: uuid('project_id').notNull(),
+    sectionId: uuid('section_id').notNull(),
+    ownerOrgId: uuid('owner_org_id').notNull(),
+    /** The offline replay id: the same one twice in a section is the same line. */
+    clientId: uuid('client_id'),
+    wbsNodeId: uuid('wbs_node_id'),
+    workTypeText: text('work_type_text'),
+    locationId: uuid('location_id').notNull(),
+    description: text('description').notNull(),
+    lang: text('lang').notNull().default('en'),
+    quantityDone: numeric('quantity_done', { precision: 14, scale: 3, mode: 'number' }),
+    uom: text('uom'),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+    ...stamps(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'dsr_work_lines_section_fk',
+      columns: [table.tenantId, table.projectId, table.sectionId, table.ownerOrgId],
+      foreignColumns: [
+        dsrSections.tenantId,
+        dsrSections.projectId,
+        dsrSections.id,
+        dsrSections.ownerOrgId,
+      ],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'dsr_work_lines_location_fk',
+      columns: [table.tenantId, table.projectId, table.locationId],
+      foreignColumns: [locationNodes.tenantId, locationNodes.projectId, locationNodes.id],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'dsr_work_lines_activity_fk',
+      columns: [table.tenantId, table.projectId, table.wbsNodeId],
+      foreignColumns: [wbsNodes.tenantId, wbsNodes.projectId, wbsNodes.id],
+    }).onDelete('restrict'),
+    ...actorForeignKeys(table, 'dsr_work_lines'),
+    uniqueIndex('dsr_work_lines_client_uq')
+      .on(table.tenantId, table.sectionId, table.clientId)
+      .where(sql`${table.clientId} is not null`),
+    index('dsr_work_lines_section_idx').on(table.tenantId, table.sectionId, table.id),
+    check(
+      'dsr_work_lines_names_the_work',
+      sql`${table.wbsNodeId} is not null or ${table.workTypeText} is not null`,
+    ),
+    check('dsr_work_lines_work_type_text', textWithin(table.workTypeText)),
+    check('dsr_work_lines_description_text', textWithin(table.description)),
+    check('dsr_work_lines_lang_valid', sql`${table.lang} in ('en', 'ar')`),
+    check(
+      'dsr_work_lines_quantity',
+      sql`(${table.quantityDone} is null) = (${table.uom} is null) and coalesce(${table.quantityDone} >= 0, true) and coalesce(length(${table.uom}) between 1 and 20, true)`,
+    ),
+    tenantProjectScope(table.tenantId, table.projectId),
+    pgPolicy('dsr_work_lines_own_insert', {
+      as: 'restrictive',
+      for: 'insert',
+      to: 'pm_app',
+      withCheck: sql`${table.ownerOrgId} = ${currentPartyOrgId} and ${boundPartyIs(`'active'`)}`,
+    }),
+    pgPolicy('dsr_work_lines_own_update', {
+      as: 'restrictive',
+      for: 'update',
+      to: 'pm_app',
+      using: sql`${table.ownerOrgId} = ${currentPartyOrgId} and ${boundPartyIs(`'active'`)}`,
+    }),
+  ],
+).enableRLS();
+
+/** The weather of the report's day, one per report: a station's readings or what was typed. */
+export const dsrWeatherSummaries = pgTable(
+  'dsr_weather_summaries',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: tenantIdColumn(),
+    projectId: uuid('project_id').notNull(),
+    reportId: uuid('report_id').notNull(),
+    basis: text('basis').notNull(),
+    minTempC: numeric('min_temp_c', { precision: 4, scale: 1, mode: 'number' }),
+    maxTempC: numeric('max_temp_c', { precision: 4, scale: 1, mode: 'number' }),
+    maxHumidityPct: numeric('max_humidity_pct', { precision: 4, scale: 1, mode: 'number' }),
+    maxWindKmh: numeric('max_wind_kmh', { precision: 5, scale: 1, mode: 'number' }),
+    rainMm: numeric('rain_mm', { precision: 6, scale: 1, mode: 'number' }),
+    events: text('events')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    observationCount: integer('observation_count').notNull().default(0),
+    stationId: text('station_id'),
+    distanceToSiteM: integer('distance_to_site_m'),
+    overrideReason: text('override_reason'),
+    enteredBy: uuid('entered_by'),
+    capturedAt: timestamp('captured_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'dsr_weather_summaries_report_fk',
+      columns: [table.tenantId, table.projectId, table.reportId],
+      foreignColumns: [dailySiteReports.tenantId, dailySiteReports.projectId, dailySiteReports.id],
+    }).onDelete('restrict'),
+    unique('dsr_weather_summaries_report_uq').on(table.tenantId, table.reportId),
+    check('dsr_weather_summaries_basis_valid', inList(table.basis, DSR_WEATHER_BASES)),
+    check(
+      'dsr_weather_summaries_manual_reason',
+      sql`${table.basis} <> 'manual' or ${table.overrideReason} is not null`,
+    ),
+    check('dsr_weather_summaries_reason_text', textWithin(table.overrideReason)),
+    check(
+      'dsr_weather_summaries_events_valid',
+      sql`${table.events} <@ ARRAY[${sql.raw(WEATHER_EVENTS.map((event) => `'${event}'`).join(', '))}]::text[]`,
+    ),
+    tenantProjectScope(table.tenantId, table.projectId),
+    pgPolicy('dsr_weather_summaries_compiler_insert', {
+      as: 'restrictive',
+      for: 'insert',
+      to: 'pm_app',
+      withCheck: boundPartyIs(`'active'`),
+    }),
+    pgPolicy('dsr_weather_summaries_compiler_update', {
+      as: 'restrictive',
+      for: 'update',
+      to: 'pm_app',
+      using: boundPartyIs(`'active'`),
+    }),
+  ],
+).enableRLS();
+
+/**
+ * People on site by company and trade as the headcount port published them when the report was
+ * sent: numbers only. A null company is the port's "other employers", a null trade "other trades".
+ * Each sending writes its own set; earlier ones stay.
+ */
+export const dsrManpowerLines = pgTable(
+  'dsr_manpower_lines',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: tenantIdColumn(),
+    projectId: uuid('project_id').notNull(),
+    reportId: uuid('report_id').notNull(),
+    submissionNo: integer('submission_no').notNull(),
+    organisationId: uuid('organisation_id'),
+    tradeCode: text('trade_code'),
+    headcount: integer('headcount').notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'dsr_manpower_lines_report_fk',
+      columns: [table.tenantId, table.projectId, table.reportId],
+      foreignColumns: [dailySiteReports.tenantId, dailySiteReports.projectId, dailySiteReports.id],
+    }).onDelete('restrict'),
+    index('dsr_manpower_lines_report_idx').on(table.tenantId, table.reportId, table.submissionNo),
+    check('dsr_manpower_lines_headcount', sql`${table.headcount} between 1 and 100000`),
+    tenantProjectScope(table.tenantId, table.projectId),
+    pgPolicy('dsr_manpower_lines_compiler_insert', {
+      as: 'restrictive',
+      for: 'insert',
+      to: 'pm_app',
+      withCheck: boundPartyIs(`'active'`),
+    }),
+  ],
+).enableRLS();
+
+/**
+ * A file that is evidence of the day: an attachment of a section, with the line it shows and when
+ * the device says it was taken. The server's own time and hash are on the attachment.
+ */
+export const dsrEvidence = pgTable(
+  'dsr_evidence',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tenantId: tenantIdColumn(),
+    projectId: uuid('project_id').notNull(),
+    sectionId: uuid('section_id').notNull(),
+    ownerOrgId: uuid('owner_org_id').notNull(),
+    attachmentId: uuid('attachment_id').notNull(),
+    workLineId: uuid('work_line_id'),
+    capturedAtDevice: timestamp('captured_at_device', { withTimezone: true }),
+    queuedOffline: boolean('queued_offline').notNull().default(false),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    createdBy: uuid('created_by'),
+  },
+  (table) => [
+    foreignKey({
+      name: 'dsr_evidence_section_fk',
+      columns: [table.tenantId, table.projectId, table.sectionId, table.ownerOrgId],
+      foreignColumns: [
+        dsrSections.tenantId,
+        dsrSections.projectId,
+        dsrSections.id,
+        dsrSections.ownerOrgId,
+      ],
+    }).onDelete('restrict'),
+    unique('dsr_evidence_attachment_uq').on(table.tenantId, table.attachmentId),
+    index('dsr_evidence_section_idx').on(table.tenantId, table.sectionId),
+    tenantProjectScope(table.tenantId, table.projectId),
+    pgPolicy('dsr_evidence_own_insert', {
+      as: 'restrictive',
+      for: 'insert',
+      to: 'pm_app',
+      withCheck: sql`${table.ownerOrgId} = ${currentPartyOrgId} and ${boundPartyIs(`'active'`)}`,
+    }),
+  ],
+).enableRLS();
