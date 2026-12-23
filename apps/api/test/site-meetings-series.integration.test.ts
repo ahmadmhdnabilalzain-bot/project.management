@@ -161,6 +161,16 @@ describe('ending a series', () => {
     );
   });
 
+  it('cancels_a_meeting_whose_agenda_is_already_with_the_invited', async () => {
+    let meeting = await createSeries('AGI');
+    meeting = await run(meeting, 'agenda-items', { titleEn: 'Safety' });
+    meeting = await run(meeting, 'issue-agenda');
+    const response = await end(meeting);
+    expect(response.statusCode, response.body).toBe(200);
+    expect(meetingSeriesSchema.parse(response.json()).cancelledMeetingIds).toEqual([meeting.id]);
+    expect((await meetingsOf(meeting.seriesId)).map((m) => m.status)).toEqual(['cancelled']);
+  });
+
   it('lets_a_meeting_in_progress_close_and_makes_no_next_one', async () => {
     let meeting = await createSeries('INP');
     meeting = await run(meeting, 'agenda-items', { titleEn: 'Safety' });
