@@ -145,11 +145,7 @@ export function DataTable<Row>({
                 {columns.map((column, index) => (
                   <td
                     key={column.key}
-                    className={cx(
-                      'px-3 py-2.5',
-                      alignClass(column),
-                      stickyClass(index, 'bg-canvas'),
-                    )}
+                    className={cx('px-3 py-3', alignClass(column), stickyClass(index, 'bg-canvas'))}
                   >
                     {column.cell(row)}
                   </td>

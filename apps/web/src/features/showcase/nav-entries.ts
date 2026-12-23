@@ -14,7 +14,7 @@ export function navEntriesFor(partyType: string, areas: readonly Area[] = AREAS)
     pagesFor(area, party).map((page, index): NavEntry => ({
       id: `showcase.${area.id}.${page.slug}`,
       moduleId: area.moduleId,
-      group: { id: `showcase.${area.id}`, order: area.order, label: area.title },
+      group: { id: `showcase.${area.id}`, order: area.order, label: area.title, icon: area.icon },
       label: page.title,
       icon: page.icon ? MENU_ICONS[page.icon] : area.icon,
       scope: 'project',

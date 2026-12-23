@@ -115,17 +115,15 @@ function Submittal({
           { label: t('submittals.title'), to: REGISTER_PATH.replace('$projectId', projectId) },
           { label: submittal.ref ?? t('submittals.noRef') },
         ]}
-        subtitle={
-          // Its own box, or the header's column stretches the badge across the page.
-          <div>
-            <SubmittalStateBadge state={submittal.state} outcomeCode={submittal.outcomeCode} />
-          </div>
-        }
+        mark={<SubmittalStateBadge state={submittal.state} outcomeCode={submittal.outcomeCode} />}
         actions={<SubmittalActions projectId={projectId} submittal={submittal} />}
       />
-      <div className="flex flex-col gap-4">
+      {/* Whose turn and how far, on one line where there is room: the drawing starts high. */}
+      <div className="flex flex-col gap-3 xl:flex-row xl:items-stretch">
         <TurnLine submittal={submittal} />
-        <StepStrip steps={steps} />
+        <div className="min-w-0 flex-1">
+          <StepStrip steps={steps} />
+        </div>
       </div>
       {/* The document beside what is said and decided about it; on a narrow screen, above it. */}
       <div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_21rem]">

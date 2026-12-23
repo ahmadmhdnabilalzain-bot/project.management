@@ -162,19 +162,19 @@
   content: '';
   position: absolute;
   z-index: -1;
-  inset-inline: -2rem;
-  inset-block-start: -3rem;
-  height: 34rem;
+  inset: 0;
   pointer-events: none;
   background: linear-gradient(
     166deg,
-    transparent 8%,
-    var(--daylight) 26%,
-    var(--daylight) 40%,
-    transparent 50%,
-    var(--daylight) 60%,
-    transparent 82%
+    transparent 12%,
+    var(--daylight) 30%,
+    var(--daylight) 46%,
+    transparent 56%,
+    var(--daylight) 68%,
+    transparent 86%
   );
+  /* Gone before it reaches any side of its box: a shaft of light has no edge. */
+  mask: radial-gradient(closest-side, var(--color-ink) 30%, transparent);
 }
 
 /* A frame of metal: the edge of a glass pane and of a print. */

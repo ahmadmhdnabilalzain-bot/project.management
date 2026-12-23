@@ -162,9 +162,9 @@ describe('tokens.css: the system', () => {
       ),
     );
     expect(off).toEqual([]);
-    expect(THEMES.map((theme) => contrast(of(theme, 'text'), of(theme, 'now-soft')) >= 4.5)).toEqual(
-      [true, true],
-    );
+    expect(
+      THEMES.map((theme) => contrast(of(theme, 'text'), of(theme, 'now-soft')) >= 4.5),
+    ).toEqual([true, true]);
   });
 
   it('ink on the yellow reads', () => {

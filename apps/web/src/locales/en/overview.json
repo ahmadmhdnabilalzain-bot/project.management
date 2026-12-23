@@ -81,5 +81,14 @@
   },
   "returnedTitle": "Came back to you",
   "daysLeft_one": "{{count}} day left",
-  "daysLeft_other": "{{count}} days left"
+  "daysLeft_other": "{{count}} days left",
+  "hero": {
+    "where": "Where the project is",
+    "see": "See what waits",
+    "waits_one": "{{count}} submittal waits for you",
+    "waits_other": "{{count}} submittals wait for you",
+    "returned_one": "{{count}} submittal came back to you",
+    "returned_other": "{{count}} submittals came back to you",
+    "none": "Nothing waits for you"
+  }
 }

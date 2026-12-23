@@ -1,4 +1,5 @@
 import type { ProjectDetail } from '@pm/contracts';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ErrorState, Skeleton } from '../../components/ui';
 import { ApiError } from '../../api/errors';
@@ -9,15 +10,17 @@ import { useSignedInUser } from '../auth/session-context';
 import { SUBMITTAL_PERMISSIONS } from '../submittals/permissions';
 import { DRAWINGS_PATH, DrawingsPanel } from './drawings-panel';
 import { Figures, type Figure } from './figures';
+import { Hero, HeroWaits } from './hero';
 import {
   useCompletionDate,
+  useProjectStage,
   useLatestDrawings,
   useProgressOverview,
   useWholeRegister,
 } from './overview-queries';
 import { hasProgress, ProgressPanel, usePercent } from './progress-panel';
 import { sideOf } from './side';
-import { chosenTiles, useShowcaseFigures } from './tiles';
+import { chosenTiles, EXHIBITS, useShowcaseFigures } from './tiles';
 import {
   REGISTER_PATH,
   RETURNED,
@@ -50,7 +53,14 @@ const isHidden = (error: unknown) =>
  * The front page of a project, from what the API already answers this person. A part they may not
  * see is not asked for; a figure that is not known in full is left out, never shown as zero.
  */
-export function ProjectOverview({ project }: { readonly project: ProjectDetail }) {
+export function ProjectOverview({
+  project,
+  intro,
+}: {
+  readonly project: ProjectDetail;
+  /** The greeting and the name of the project, which stand before the page has its figures. */
+  readonly intro: ReactNode;
+}) {
   const { t } = useTranslation(['overview', 'document-control']);
   const format = useFormatters();
   const percent = usePercent();
@@ -74,11 +84,8 @@ export function ProjectOverview({ project }: { readonly project: ProjectDetail }
   const drawings = useLatestDrawings(user, projectId, seesDrawings);
   const progress = useProgressOverview(user, projectId, seesProgress);
   const side = sideOf(project.partyType);
-  const completion = useCompletionDate(
-    user,
-    projectId,
-    side === 'developer' && can('contract:view'),
-  );
+  const completion = useCompletionDate(user, projectId, can('contract:view'));
+  const stage = useProjectStage(user, projectId, can('project_stage:view'));
 
   const now = new Date();
   const mine = timed(waiting.data?.rows ?? [], now, user.organisationId);
@@ -107,7 +114,6 @@ export function ProjectOverview({ project }: { readonly project: ProjectDetail }
       value: format.number(mine.length),
       note: mineLate > 0 ? t('figure.lateAmong', { count: mineLate }) : t('figure.noneLate'),
       isAlert: mineLate > 0,
-      isPrimary: side !== 'contractor' || back.length === 0,
       to: { path: link(REGISTER_PATH) },
     });
   }
@@ -139,7 +145,6 @@ export function ProjectOverview({ project }: { readonly project: ProjectDetail }
       label: t('figure.returned'),
       value: format.number(back.length),
       note: t('figure.returnedNote'),
-      isPrimary: true,
       to: { anchor: PARTS.returned },
     });
   }
@@ -154,7 +159,7 @@ export function ProjectOverview({ project }: { readonly project: ProjectDetail }
     });
   }
   figures.push(...showcase);
-  if (completion.data && showsProgress) {
+  if (side === 'developer' && completion.data && showsProgress) {
     const left = Math.round((Date.parse(completion.data) - Date.parse(today(now))) / DAY_MS);
     const { certifiedBp = null, plannedBp = null } = progress.data ?? {};
     const behind = certifiedBp === null || plannedBp === null ? null : plannedBp - certifiedBp;
@@ -258,8 +263,18 @@ export function ProjectOverview({ project }: { readonly project: ProjectDetail }
   ].filter(Boolean);
 
   return (
-    <div className="flex flex-col gap-3">
-      <Figures label={t('figures')} figures={tiles} />
+    <div className="flex flex-col gap-8">
+      <Hero intro={intro} stage={stage.data}>
+        {(back.length > 0 || waiting.data) && (
+          <HeroWaits
+            count={back.length > 0 ? back.length : mine.length}
+            isReturned={back.length > 0}
+            late={mineLate}
+            to={link(REGISTER_PATH)}
+          />
+        )}
+      </Hero>
+      <Figures label={t('figures')} figures={tiles} exhibits={EXHIBITS[side]} />
       {failed.map((query) => (
         <ErrorState
           key={query.errorUpdatedAt}
@@ -275,7 +290,7 @@ export function ProjectOverview({ project }: { readonly project: ProjectDetail }
         </div>
       )}
       {(main.length > 0 || aside.length > 0) && (
-        <div className="grid gap-3 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <div className="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           {main.length > 0 && <div className={COLUMN}>{main}</div>}
           {aside.length > 0 && <div className={COLUMN}>{aside}</div>}
         </div>

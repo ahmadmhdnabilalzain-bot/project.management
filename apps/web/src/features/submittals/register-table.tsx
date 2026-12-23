@@ -43,7 +43,7 @@ export function RegisterTable({ projectId, rows, isLoading, empty, footer }: Res
     const wait = waitingOf(row, now);
     return (
       wait && (
-        <span className="block text-sm whitespace-nowrap text-text-muted">
+        <span className="text-sm whitespace-nowrap text-text-muted max-md:block">
           {t('submittals.since', { date: format.date(new Date(wait.since)) })}
         </span>
       )
@@ -109,10 +109,10 @@ export function RegisterTable({ projectId, rows, isLoading, empty, footer }: Res
       key: 'heldBy',
       header: t('submittals.column.heldBy'),
       cell: (row) => (
-        <>
+        <span className="inline-flex items-baseline gap-x-2 whitespace-nowrap">
           <bdi>{heldBy(row)}</bdi>
           {since(row)}
-        </>
+        </span>
       ),
     },
     { key: 'due', header: t('submittals.column.due'), cell: due },
