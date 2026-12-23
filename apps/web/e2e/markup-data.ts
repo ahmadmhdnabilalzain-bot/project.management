@@ -39,6 +39,8 @@ export interface MarkupServer {
   failComments: boolean;
   /** Counts the changes a colleague makes, which change the digest of the drafts. */
   colleagueChanges: number;
+  /** The idempotency key of every new comment sent. */
+  readonly commentKeys: string[];
   /** Every decision sent. */
   readonly decisions: StepDecisionBody[];
 }
@@ -76,6 +78,7 @@ export async function serveMarkup(
     commentDelayMs: 0,
     failComments: false,
     colleagueChanges: 0,
+    commentKeys: [],
     decisions: [],
     ...initial,
   };
@@ -189,6 +192,7 @@ export async function serveMarkup(
       }
       if (pathname.endsWith('/comments')) {
         if (method === 'POST') {
+          server.commentKeys.push(request.headers()['idempotency-key'] ?? '');
           await new Promise((done) => setTimeout(done, server.commentDelayMs));
           if (server.failComments) return fail(500);
           const body = createReviewCommentRequestSchema.parse(request.postDataJSON());

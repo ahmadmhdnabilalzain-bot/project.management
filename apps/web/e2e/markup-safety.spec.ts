@@ -1,7 +1,7 @@
 import type { MarkupAnnotation } from '@pm/contracts';
 import { expect, test, type Page } from '@playwright/test';
 import { pickTool, serveMarkup } from './markup-data';
-import { turnedSheet } from './sheet-fixtures';
+import { longSheet, turnedSheet } from './sheet-fixtures';
 
 // Nothing a person drew or typed may vanish quietly, or go out under another person.
 
@@ -208,4 +208,112 @@ test('a decision sends what was shown, and shows it again when a colleague chang
   expect(first?.reviewDrafts).toMatchObject({ marks: 1, comments: 1 });
   expect(second?.reviewDrafts).toMatchObject({ marks: 2, comments: 1 });
   expect(second?.comment).toBe('See the marks');
+});
+
+const pageLeft = (page: Page) => {
+  page.on('dialog', (dialog) => void dialog.accept());
+  return page.reload();
+};
+
+test('a note typed and not placed survives a reload, and sign-out asks', async ({ page }) => {
+  await serveMarkup(page, sheet);
+  await ready(page);
+  await pickTool(page, 'Text');
+  await press(page, 0.2, 0.2, [0.4, 0.3]);
+  await form(page).getByRole('textbox').fill('Check the invert level');
+  const asked: string[] = [];
+  page.on('dialog', (dialog) => asked.push(dialog.type()));
+  await pageLeft(page);
+  await ready(page);
+  await expect(form(page).getByRole('textbox')).toHaveValue('Check the invert level');
+  expect(asked).toEqual(['beforeunload']);
+  await signOut(page);
+  await expect.poll(() => asked).toEqual(['beforeunload', 'confirm']);
+});
+
+test('the tool keys and undo work on an Arabic keyboard', async ({ page }) => {
+  const server = await serveMarkup(page, sheet);
+  await ready(page);
+  await surface(page).dispatchEvent('keydown', { key: 'ق', code: 'KeyR', bubbles: true });
+  await press(page, 0.1, 0.1, [0.3, 0.3]);
+  await expect
+    .poll(() => server.draft?.annotations.map((mark) => mark.kind))
+    .toEqual(['rectangle']);
+  const undo = { key: 'ئ', code: 'KeyZ', ctrlKey: true, bubbles: true };
+  await surface(page).dispatchEvent('keydown', undo);
+  await expect.poll(() => server.draft?.annotations).toEqual([]);
+});
+
+test('a conflict keeps both versions, and asks before it deletes', async ({ page }) => {
+  const server = await serveMarkup(page, sheet);
+  await ready(page);
+  // Somebody of the same company saves two marks in the meantime.
+  server.draft = { schema: 1, annotations: [box(1), box(2)] };
+  server.version = 1;
+  await pickTool(page, 'Rectangle');
+  await press(page, 0.4, 0.4, [0.6, 0.6]);
+  await expect(saveState(page)).toHaveAttribute('data-state', 'conflict');
+  const asked: string[] = [];
+  page.once('dialog', (dialog) => {
+    asked.push(dialog.message());
+    void dialog.dismiss();
+  });
+  await page.getByRole('button', { name: 'Keep only this screen' }).click();
+  await expect.poll(() => asked).toEqual([expect.stringContaining('deletes 2 marks')]);
+  expect(server.saves).toEqual([]);
+  await page.getByRole('button', { name: 'Keep both' }).click();
+  await expect(saveState(page)).toHaveAttribute('data-state', 'saved');
+  expect(server.draft.annotations).toHaveLength(3);
+});
+
+test('marks of a step taken away stay readable until they are discarded', async ({ page }) => {
+  const server = await serveMarkup(page, sheet, { initial: { failWith: 503 } });
+  await ready(page);
+  await pickTool(page, 'Rectangle');
+  await press(page, 0.1, 0.1, [0.3, 0.3]);
+  await expect(saveState(page)).toHaveAttribute('data-state', 'offline');
+  server.isDecided = true;
+  await pageLeft(page);
+  await expect(saveState(page)).toHaveAttribute('data-state', 'closed', { timeout: 20_000 });
+  await expect(page.getByRole('button', { name: 'Copy as text' })).toBeVisible();
+  await page.getByRole('button', { name: 'Discard' }).click();
+  await expect(page.getByRole('button', { name: 'Discard' })).toHaveCount(0);
+  expect(await unsentKeys(page)).toEqual([]);
+});
+
+test('a restored comment on another sheet is announced, and is not sent unseen', async ({
+  page,
+}) => {
+  const server = await serveMarkup(page, longSheet());
+  await ready(page);
+  await page.getByRole('button', { name: 'Next page' }).click();
+  await ready(page);
+  await pickTool(page, 'Comment');
+  await press(page, 0.3, 0.3);
+  await form(page).getByRole('textbox').fill('On the second sheet');
+  await pageLeft(page);
+  await ready(page);
+  const waiting = page.getByRole('group', { name: 'Not sent yet' });
+  await expect(waiting).toContainText('A comment on sheet 2 is not sent.');
+  // A press on this sheet leads to it, and sends nothing.
+  await pickTool(page, 'Comment');
+  await press(page, 0.6, 0.6);
+  await expect(form(page).getByRole('textbox')).toHaveValue('On the second sheet');
+  await expect(waiting).toHaveCount(0);
+  expect(server.commentKeys).toEqual([]);
+});
+
+test('saving a comment again after leaving makes no second one', async ({ page }) => {
+  const server = await serveMarkup(page, sheet, { initial: { commentDelayMs: 4_000 } });
+  await ready(page);
+  await pickTool(page, 'Comment');
+  await press(page, 0.3, 0.3);
+  await form(page).getByRole('textbox').fill('Once only');
+  await form(page).getByRole('button', { name: 'Add comment' }).click();
+  await expect.poll(() => server.commentKeys.length).toBe(1);
+  await pageLeft(page);
+  await ready(page);
+  await form(page).getByRole('button', { name: 'Add comment' }).click();
+  await expect.poll(() => server.commentKeys.length).toBe(2);
+  expect(server.commentKeys[1]).toBe(server.commentKeys[0]);
 });

@@ -218,7 +218,7 @@ test('a lost session and a conflict keep the marks on the screen', async ({ page
   await expect(saveState(page)).toHaveAttribute('data-state', 'conflict');
   await expect(surface(page).locator('[data-layer="mine"] rect')).toHaveCount(1);
   server.failWith = undefined;
-  await page.getByRole('button', { name: 'Keep what is on this screen' }).click();
+  await page.getByRole('button', { name: 'Keep both' }).click();
   await saved(server, page, 1);
 
   server.failWith = 503;

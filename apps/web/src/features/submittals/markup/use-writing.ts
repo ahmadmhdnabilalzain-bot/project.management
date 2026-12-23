@@ -60,13 +60,14 @@ export function useWriting({ owner, storeOf, commands, reveal }: Typed) {
   useEffect(() => {
     if (!isAtRisk) return;
     const warn = (event: Event) => {
-      event.preventDefault();
+      // Signing out takes the kept words away first: the person has already answered.
+      if (window.sessionStorage.getItem(noteKey) !== null) event.preventDefault();
     };
     window.addEventListener('beforeunload', warn);
     return () => {
       window.removeEventListener('beforeunload', warn);
     };
-  }, [isAtRisk]);
+  }, [isAtRisk, noteKey]);
 
   // How many forms show the note: none when its file or page is not on the screen.
   const [shown, setShown] = useState(0);
