@@ -18,7 +18,14 @@ import { type Parties, partiesOf } from './blocker.parties.js';
 import { type Holder, holderOf } from './blocker.routing.js';
 import type { ResponsibilityResolver } from '../platform/responsibility/responsibility.port.js';
 import type { BlockerFilter, BlockerRepository, SourceKey } from './blocker.repository.js';
-import { causeOf, dubaiDate, insertGuarded, newRow, raiseFingerprint } from './blocker.rules.js';
+import {
+  causeOf,
+  dubaiDate,
+  insertGuarded,
+  newRow,
+  raiseFingerprint,
+  sourceLock,
+} from './blocker.rules.js';
 import { may, mayAnywhere, type Standing } from './blocker.visibility.js';
 import { emitRaised } from './blocker.events.js';
 import { Blockers, type BlockerSources } from './blockers.port.js';
@@ -228,7 +235,7 @@ export class BlockerService extends Blockers {
       ...(input.blockingOrgId === undefined ? {} : { blockingOrgId: input.blockingOrgId }),
     };
     const { repository } = this.deps;
-    await repository.lock(tx, `blocker.source:${viewer.projectId}:${Object.values(key).join(':')}`);
+    await repository.lock(tx, sourceLock(viewer.projectId, key));
     // Read after the lock: the raise this one waited for may be the first at its location.
     const visibility = await this.access.visibilityFor(tx, viewer, standing);
     const found = await repository.findOpenBySource(tx, viewer.projectId, visibility, key);

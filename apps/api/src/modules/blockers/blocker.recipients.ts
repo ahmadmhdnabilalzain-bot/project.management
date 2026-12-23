@@ -1,53 +1,119 @@
-import { blockerRaisedV1 } from '@pm/contracts';
+import { blockerRaisedV1, blockerStatusChangedV1 } from '@pm/contracts';
+import type { Permission } from '@pm/policy';
 import type { TenantTransaction } from '../../platform/database/tenant-transaction.js';
 import type { ConsumedEvent } from '../../platform/events/consumers/handler.js';
 import type { EventLogger } from '../../platform/events/observability/ports.js';
+import type { Blocker, BlockerStatus } from './blocker.model.js';
 import { BlockerRepository } from './blocker.repository.js';
 import { seatReader } from './blocker.seats.js';
 import { may } from './blocker.visibility.js';
 
+/** The people of which companies, and what their role must hold to be told. */
+interface Audience {
+  readonly organisationIds: readonly string[];
+  readonly permission: Permission;
+}
+
+interface Delivery {
+  readonly tx: TenantTransaction;
+  readonly event: ConsumedEvent;
+}
+
+type Told = readonly { userId: string; organisationId: string }[];
+
+const repository = new BlockerRepository();
+
 /**
- * Who a raised blocker waits for: the people of the blocking organisation whose role may clear it,
- * at its place and in its discipline, and never the person who raised it. A record-only party has
- * no people, so the organisation that acts for it is told. A delivery that arrives after the
- * blocker left `open` tells nobody. Runs in the delivery's transaction, bound to the event's
- * project.
+ * The seated people of the audience whose own role holds its permission at the blocker's place and
+ * discipline, never `actorId`. Runs in the delivery's transaction, bound to the event's project.
  */
-export function blockingPeople(logger: Pick<EventLogger, 'warn'>) {
-  const repository = new BlockerRepository();
+function peopleOf(logger: Pick<EventLogger, 'warn'>) {
   const seatOf = seatReader(logger);
 
-  return async ({
-    tx,
-    event,
-  }: {
-    readonly tx: TenantTransaction;
-    readonly event: ConsumedEvent;
-  }): Promise<readonly { userId: string; organisationId: string }[]> => {
-    const raised = blockerRaisedV1.payload.parse(event.payload);
-    const { tenantId, projectId } = event.envelope;
-    if (projectId === null) throw new Error('A blocker event names no project.');
-    const organisationId = raised.proxy_org_id ?? raised.blocking_org_id;
-    const blocker = await repository.findStored(tx, projectId, raised.blocker_id);
-    if (blocker.status !== 'open') return [];
-    const raiser = await repository.raisedBy(tx, projectId, blocker.id);
+  return async (
+    { tx, event }: Delivery,
+    blocker: Blocker,
+    { organisationIds, permission }: Audience,
+    actorId: string | null,
+  ): Promise<Told> => {
+    const { tenantId } = event.envelope;
+    const { projectId } = blocker;
     const locationPath =
       blocker.locationId === null
         ? null
         : await repository.placePath(tx, projectId, blocker.locationId);
     const told: { userId: string; organisationId: string }[] = [];
     // In turn: the delivery holds one connection.
-    for (const userId of await repository.seatedUsers(tx, projectId, organisationId)) {
-      if (userId === raiser) continue;
-      const seat = await seatOf(tx, { tenantId, userId, projectId });
-      // A suspended company is refused `blocker:edit` below, by the policy.
-      if (seat === null) continue;
-      if (seat.principal.orgId !== organisationId) continue;
-      const viewer = { principal: seat.principal, projectId };
-      if (may(viewer, 'blocker:edit', { locationPath, discipline: blocker.discipline })) {
-        told.push({ userId, organisationId });
+    for (const organisationId of new Set(organisationIds)) {
+      for (const userId of await repository.seatedUsers(tx, projectId, organisationId)) {
+        if (userId === actorId) continue;
+        const seat = await seatOf(tx, { tenantId, userId, projectId });
+        // A suspended company is refused by the policy.
+        if (seat?.principal.orgId !== organisationId) continue;
+        const viewer = { principal: seat.principal, projectId };
+        if (may(viewer, permission, { locationPath, discipline: blocker.discipline })) {
+          told.push({ userId, organisationId });
+        }
       }
     }
     return told;
+  };
+}
+
+async function blockerOf({ tx, event }: Delivery, blockerId: string): Promise<Blocker> {
+  const { projectId } = event.envelope;
+  if (projectId === null) throw new Error('A blocker event names no project.');
+  return repository.findStored(tx, projectId, blockerId);
+}
+
+/** A record-only party has no people, so the organisation that acts for it is told. */
+const blockingAudience = (blocker: Blocker): Audience => ({
+  organisationIds: [blocker.proxyOrgId ?? blocker.blockingOrgId],
+  permission: 'blocker:edit',
+});
+
+/**
+ * Who a raised blocker waits for: the people of the blocking side who may clear it, and never the
+ * person who raised it. A delivery that arrives after the blocker left `open` tells nobody.
+ */
+export function blockingPeople(logger: Pick<EventLogger, 'warn'>) {
+  const told = peopleOf(logger);
+
+  return async (delivery: Delivery): Promise<Told> => {
+    const raised = blockerRaisedV1.payload.parse(delivery.event.payload);
+    const blocker = await blockerOf(delivery, raised.blocker_id);
+    // A blocker handed on since is told to its new holder by the reassignment.
+    if (blocker.status !== 'open' || blocker.blockingOrgId !== raised.blocking_org_id) return [];
+    const raiser = await repository.raisedBy(delivery.tx, blocker.projectId, blocker.id);
+    return told(delivery, blocker, blockingAudience(blocker), raiser);
+  };
+}
+
+export interface ChangeAudience {
+  readonly change: 'redated' | 'cancelled' | 'reassigned';
+  readonly side: 'blocking' | 'blocked';
+}
+
+/**
+ * Who hears of a change: the blocking side as it is now, or the blocked company and the raiser.
+ * Never the person who made it, and nobody once the blocker has moved past what the event says.
+ */
+export function changePeople(logger: Pick<EventLogger, 'warn'>, { change, side }: ChangeAudience) {
+  const told = peopleOf(logger);
+  const status: BlockerStatus = change === 'cancelled' ? 'cancelled' : 'open';
+
+  return async (delivery: Delivery): Promise<Told> => {
+    const payload = blockerStatusChangedV1.payload.parse(delivery.event.payload);
+    if (payload.change !== change) return [];
+    const blocker = await blockerOf(delivery, payload.blocker_id);
+    if (blocker.status !== status || blocker.blockingOrgId !== payload.blocking_org_id) return [];
+    const audience: Audience =
+      side === 'blocking'
+        ? blockingAudience(blocker)
+        : {
+            organisationIds: [blocker.blockedOrgId, blocker.ownerOrgId],
+            permission: 'blocker:close',
+          };
+    return told(delivery, blocker, audience, delivery.event.envelope.actor.id);
   };
 }

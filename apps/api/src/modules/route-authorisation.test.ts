@@ -281,9 +281,12 @@ describe('route authorisation', () => {
 const STAGE_GATED_ROUTES: readonly string[] = [
   // Blockers are site records: raising one and every step of its life cycle.
   'BlockerController.acknowledge',
+  'BlockerController.cancel',
   'BlockerController.confirm',
   'BlockerController.escalate',
   'BlockerController.raise',
+  'BlockerController.reassign',
+  'BlockerController.redate',
   'BlockerController.reopen',
   'BlockerController.resolve',
   // Drawings are design work: registering and every move, from the design stage.

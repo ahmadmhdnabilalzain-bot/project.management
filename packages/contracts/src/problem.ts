@@ -63,6 +63,9 @@ export const PROBLEM_CODES = {
   blockerHolderUnresolved: 'BLOCKER_HOLDER_UNRESOLVED',
   /** 422: the matrix names several companies equally; the raiser must choose. */
   blockerHolderAmbiguous: 'BLOCKER_HOLDER_AMBIGUOUS',
+  blockerNotOpen: 'BLOCKER_NOT_OPEN',
+  /** The new company already has an open blocker for the same source. */
+  blockerSourceAlreadyAssigned: 'BLOCKER_SOURCE_ALREADY_ASSIGNED',
   /** 422: an active matrix row already covers this kind, scope and zone. */
   responsibilityScopeTaken: 'RESPONSIBILITY_SCOPE_TAKEN',
   /** 422: a retired matrix row cannot be changed or retired again. */

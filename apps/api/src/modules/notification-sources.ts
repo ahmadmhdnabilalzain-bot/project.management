@@ -7,7 +7,10 @@ import type { ConsumerDefinition } from '../platform/events/consumers/define-con
 import type { EventLogger } from '../platform/events/observability/ports.js';
 import { MODULE_SWITCHES } from '../platform/modules/module-switches.token.js';
 import { describeBlockers } from './blockers/blocker.describe.js';
-import { blockerRaisedNotification } from './blockers/blocker.notifications.js';
+import {
+  blockerChangeNotifications,
+  blockerRaisedNotification,
+} from './blockers/blocker.notifications.js';
 import { createNotificationTypeRegistry } from './platform/notifications/domain/notification-type.js';
 import { createRecordDescribers } from './platform/notifications/domain/record-describers.js';
 import { notificationPlanner } from './platform/notifications/planner/notification-planner.js';
@@ -32,6 +35,7 @@ export function notificationSources(
     types: createNotificationTypeRegistry([
       workflowStepAssigned,
       blockerRaisedNotification(logger),
+      ...blockerChangeNotifications(logger),
     ]),
     describers: createRecordDescribers(
       ['blocker'],

@@ -1,5 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { blockerRaisedNotification } from '../src/modules/blockers/blocker.notifications.js';
+import {
+  blockerChangeNotifications,
+  blockerRaisedNotification,
+} from '../src/modules/blockers/blocker.notifications.js';
 import { describeBlockers } from '../src/modules/blockers/blocker.describe.js';
 import { createNotificationTypeRegistry } from '../src/modules/platform/notifications/domain/notification-type.js';
 import { notificationPlanner } from '../src/modules/platform/notifications/planner/notification-planner.js';
@@ -40,7 +43,7 @@ async function raise(blocking: Company): Promise<string> {
   return blockerId;
 }
 
-/** Delivers the event the raise wrote, as the worker would. */
+/** Delivers the last event of the blocker, as the worker would. */
 async function deliver(blockerId: string): Promise<void> {
   const keys = new InMemoryEventKeys();
   keys.rotateTo('k1');
@@ -50,14 +53,17 @@ async function deliver(blockerId: string): Promise<void> {
     payload: Record<string, unknown>;
   }>(
     `select id, event_type, payload from outbox_event
-     where aggregate_id = $1 and event_type = 'blocker.raised.v1'`,
+     where aggregate_id = $1 order by aggregate_version desc limit 1`,
     [blockerId],
   );
   const event = rows[0];
   if (event === undefined) throw new Error('no event');
   const logger = recordingLogger();
   const consumer = notificationPlanner({
-    types: createNotificationTypeRegistry([blockerRaisedNotification(logger)]),
+    types: createNotificationTypeRegistry([
+      blockerRaisedNotification(logger),
+      ...blockerChangeNotifications(logger),
+    ]),
     describers: createRecordDescribers(
       ['blocker'],
       [['blocker', describeBlockers(f.db.database, logger)]],
@@ -152,6 +158,72 @@ describe('who hears of a raised blocker', () => {
     await deliver(blockerId);
 
     expect(await told(blockerId)).toEqual([]);
+  });
+});
+
+const heard = async (blockerId: string, typeKey: string) =>
+  (
+    await f.db.postgres.adminPool.query<{ recipient_user_id: string }>(
+      'select recipient_user_id from notification where record_id = $1 and type_key = $2',
+      [blockerId, typeKey],
+    )
+  ).rows.map((row) => row.recipient_user_id);
+
+describe('who hears of a changed blocker', () => {
+  it('tells the blocked side of a new date and a hand-over, and the new holder', async () => {
+    const [first, second, stopped] = [
+      await f.company('enabling_contractor'),
+      await f.company('enabling_contractor'),
+      await f.company('enabling_contractor'),
+    ];
+    const [was, now, waiting] = [
+      await person(first, 'project_manager'),
+      await person(second, 'project_manager'),
+      await person(stopped, 'project_manager'),
+    ];
+    const { blockerId } = await f.as(stopped, (tx, viewer) =>
+      f.service.raise(tx, viewer, f.raiseInput(stopped, first)),
+    );
+
+    await f.as(first, (tx, viewer) =>
+      f.lifecycle.apply(tx, viewer, 'redate', {
+        blockerId,
+        expectedRowVersion: 1,
+        expectedClearDate: '2027-01-05',
+      }),
+    );
+    await deliver(blockerId);
+    expect(await heard(blockerId, 'platform.blocker_redated')).toEqual([waiting]);
+
+    await f.as(main, (tx, viewer) =>
+      f.lifecycle.apply(tx, viewer, 'reassign', {
+        blockerId,
+        expectedRowVersion: 2,
+        blockingOrgId: second.orgId,
+        reason: 'Theirs',
+      }),
+    );
+    await deliver(blockerId);
+    expect(await heard(blockerId, 'platform.blocker_assigned')).toEqual([now]);
+    expect(await heard(blockerId, 'platform.blocker_reassigned')).toEqual([waiting]);
+    expect(await told(blockerId)).not.toContain(was);
+  });
+
+  it('tells the blocking company of a withdrawal', async () => {
+    const blocking = await f.company('enabling_contractor');
+    const lead = await person(blocking, 'project_manager');
+    const blockerId = await raise(blocking);
+
+    await f.as(main, (tx, viewer) =>
+      f.lifecycle.apply(tx, viewer, 'cancel', {
+        blockerId,
+        expectedRowVersion: 1,
+        reason: 'Error',
+      }),
+    );
+    await deliver(blockerId);
+
+    expect(await heard(blockerId, 'platform.blocker_cancelled')).toEqual([lead]);
   });
 });
 

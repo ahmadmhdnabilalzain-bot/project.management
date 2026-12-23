@@ -78,6 +78,9 @@ import {
   confirmBlockerRoute,
   reopenBlockerRoute,
   escalateBlockerRoute,
+  redateBlockerRoute,
+  cancelBlockerRoute,
+  reassignBlockerRoute,
 } from './modules/blockers/blocker.contract.js';
 import {
   createDefinitionRoute,
@@ -239,6 +242,9 @@ export const API_ROUTES: readonly RouteContract[] = [
   confirmBlockerRoute,
   reopenBlockerRoute,
   escalateBlockerRoute,
+  redateBlockerRoute,
+  cancelBlockerRoute,
+  reassignBlockerRoute,
   listNotificationsRoute,
   unreadCountRoute,
   markReadRoute,
