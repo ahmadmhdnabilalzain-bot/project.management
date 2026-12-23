@@ -97,7 +97,7 @@ describe('the web build', () => {
   });
 
   it('is the product when the folder is empty', () => {
-    expect(plain.text).toContain('<title>MubinFlow - Project Management</title>');
+    expect(plain.text).toContain('<title>MubinFlow - Projects</title>');
     expect(plain.text).toContain('/brand/mubinflow-wordmark-ink.svg');
     expect(plain.files.filter((file) => file.startsWith('brand/client/'))).toEqual([]);
     expect(plain.text).not.toContain('Example Sites');
