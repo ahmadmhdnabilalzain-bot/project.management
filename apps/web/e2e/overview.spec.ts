@@ -132,7 +132,14 @@ async function serve(page: Page, language: 'en' | 'ar') {
   await page.clock.setFixedTime('2026-12-23T06:00:00.000Z');
   await fakeServer(page, {
     signedIn: true,
-    permissions: ['submittal:view', 'submittal:create', 'drawing:view', 'progress:view'],
+    permissions: [
+      'submittal:view',
+      'submittal:create',
+      'drawing:view',
+      'progress:view',
+      'project_stage:view',
+      'contract:view',
+    ],
     displayName: 'Mariam Haddad',
   });
   const base = `/api/v1/projects/${PROJECT.projectId}`;
@@ -152,6 +159,31 @@ async function serve(page: Page, language: 'en' | 'ar') {
   await page.route(
     (url) => url.pathname === `${base}/drawings`,
     (route) => route.fulfill({ json: { data: ROWS, page: { limit: 200, nextCursor: null } } }),
+  );
+  await page.route(
+    (url) => url.pathname === `${base}/stage`,
+    (route) =>
+      route.fulfill({
+        json: {
+          stage: 'construction',
+          earlyWorks: false,
+          mayOpen: false,
+          mayMarkEarlyWorks: false,
+        },
+      }),
+  );
+  await page.route(
+    (url) => url.pathname === `${base}/contract-dates`,
+    (route) =>
+      route.fulfill({
+        json: {
+          contractId: '0190c7a1-0000-7000-8000-00000000e001',
+          lastSeq: 1,
+          initialCompletionDate: '2028-06-30',
+          currentCompletionDate: '2028-06-30',
+          adjustments: [],
+        },
+      }),
   );
   await page.route(
     (url) => url.pathname === `${base}/progress/overview`,
@@ -183,7 +215,7 @@ for (const language of ['en', 'ar'] as const) {
             'dir',
             language === 'ar' ? 'rtl' : 'ltr',
           );
-          await expect(page.locator('main svg text').first()).toBeVisible();
+          await expect(page.locator('main table tbody tr').first()).toBeVisible();
           expect(await seriousViolations(page)).toEqual([]);
           const overflow = await page.evaluate(
             () => document.documentElement.scrollWidth - window.innerWidth,

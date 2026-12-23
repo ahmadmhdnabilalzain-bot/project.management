@@ -95,7 +95,7 @@ export function SheetToolbar(props: SheetToolbarProps) {
             <Button
               variant="ghost"
               size="sm"
-              className="border-x-divider whitespace-nowrap"
+              className="rounded-none border-x-divider whitespace-nowrap"
               onClick={onFit}
             >
               {t('viewer.fit')}

@@ -28,7 +28,7 @@ export function Panel({
         className,
       )}
     >
-      <div className="flex min-h-13 flex-wrap items-center justify-between gap-x-3 border-b border-divider px-4 md:px-5">
+      <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-3 border-b border-divider px-4 md:px-5">
         <Heading level={2} id={headingId} className="text-lg">
           {title}
         </Heading>

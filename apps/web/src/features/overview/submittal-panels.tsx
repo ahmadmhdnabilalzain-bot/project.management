@@ -71,10 +71,7 @@ export function SubmittalRows({
           {items.slice(0, SHOWN).map(({ row, wait }) => (
             <li
               key={row.id}
-              className={cx(
-                'flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-s-4 border-divider px-3 py-2.5 last:border-b-0 md:px-4',
-                wait.lateDays > 0 ? 'border-s-critical' : 'border-s-transparent',
-              )}
+              className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-divider px-4 py-2 last:border-b-0 md:px-5"
             >
               <div className="min-w-0 flex-1 basis-56">
                 <Link
@@ -117,18 +114,21 @@ export function SubmittalRows({
   );
 }
 
-const BAR: Record<SubmittalState, string> = {
+const FILL: Record<SubmittalState, string> = {
   draft: 'bg-grey-300',
-  submitted: 'bg-info',
+  submitted: 'bg-info-line',
   in_review: 'bg-info',
   returned: 'bg-attention',
   rejected: 'bg-critical',
   approved: 'bg-positive',
-  approved_with_comments: 'bg-positive',
-  withdrawn: 'bg-grey-300',
+  approved_with_comments: 'bg-positive-line',
+  withdrawn: 'bg-grey-500',
 };
 
-/** How many stand in each state, each a way into the register. States with none are left out. */
+/**
+ * How many stand in each state: one bar of the whole, and its legend with the counts, each a way
+ * into the register. States with none are left out.
+ */
 export function StatesPanel({
   projectId,
   rows,
@@ -143,31 +143,34 @@ export function StatesPanel({
     count: rows.filter((row) => row.state === state).length,
   })).filter(({ count }) => count > 0);
   if (counts.length === 0) return null;
-  const most = Math.max(...counts.map(({ count }) => count));
   return (
     <Panel
       title={t('statesTitle')}
       aside={<span className="text-sm text-text-muted">{t('total', { count: rows.length })}</span>}
     >
-      <ul className="py-1">
+      <div aria-hidden="true" className="flex gap-0.5 px-4 pt-4 pb-2 md:px-5">
+        {counts.map(({ state, count }) => (
+          <span
+            key={state}
+            className={cx('h-3 min-w-1 basis-0 first:rounded-s-sm last:rounded-e-sm', FILL[state])}
+            style={{ flexGrow: count }}
+          />
+        ))}
+      </div>
+      <ul className="pb-1">
         {counts.map(({ state, count }) => (
           <li key={state}>
             <Link
               to={REGISTER_PATH}
               params={{ projectId }}
               search={{ view: 'all', state }}
-              className="grid min-h-11 grid-cols-[minmax(0,1fr)_2rem] items-center gap-x-3 px-4 py-1.5 transition-colors duration-(--dur-fast) hover:bg-surface-2 md:px-5"
+              className="flex min-h-11 items-center gap-3 px-4 transition-colors duration-(--dur-fast) hover:bg-surface-2 md:min-h-9 md:px-5"
             >
-              <span className="text-sm">{t(`document-control:submittals.state.${state}`)}</span>
-              <span className="row-span-2 text-end font-medium tabular-nums">
-                {format.number(count)}
+              <span aria-hidden="true" className={cx('size-3 rounded-sm', FILL[state])} />
+              <span className="min-w-0 flex-1 text-sm">
+                {t(`document-control:submittals.state.${state}`)}
               </span>
-              <span aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-surface-2">
-                <span
-                  className={cx('block h-full rounded-full', BAR[state])}
-                  style={{ inlineSize: `${String((count / most) * 100)}%` }}
-                />
-              </span>
+              <span className="font-medium tabular-nums">{format.number(count)}</span>
             </Link>
           </li>
         ))}

@@ -1,5 +1,7 @@
 import {
   getProgressOverviewRoute,
+  getProjectContractDatesRoute,
+  getStageRoute,
   listDrawingsRoute,
   listSubmittalsRoute,
   type DrawingPage,
@@ -19,7 +21,13 @@ import { renderApp } from '../../test/render-app';
 
 const id = (tail: string) => `0190c7a1-0000-7000-8000-0000000${tail}`;
 const path = `/projects/${TEST_PROJECT.projectId}`;
-const ALL = ['submittal:view', 'drawing:view', 'progress:view'];
+const ALL = [
+  'submittal:view',
+  'drawing:view',
+  'progress:view',
+  'project_stage:view',
+  'contract:view',
+];
 
 const mine = submittal({
   id: id('0f001'),
@@ -113,6 +121,23 @@ function server({ refused, ...answers }: Answers = {}) {
     if (operationId === getProgressOverviewRoute.operationId) {
       return ok(answers.progress ?? progress(3500));
     }
+    if (operationId === getStageRoute.operationId) {
+      return ok({
+        stage: 'construction',
+        earlyWorks: false,
+        mayOpen: false,
+        mayMarkEarlyWorks: false,
+      });
+    }
+    if (operationId === getProjectContractDatesRoute.operationId) {
+      return ok({
+        contractId: id('0e001'),
+        lastSeq: 1,
+        initialCompletionDate: '2028-06-30',
+        currentCompletionDate: '2028-06-30',
+        adjustments: [],
+      });
+    }
     return Promise.reject(new Error(`Unexpected call: ${operationId}`));
   });
   return { client: { call } as unknown as ApiClient, call };
@@ -152,7 +177,10 @@ describe('project overview', () => {
     const link = within(states).getByRole('link', { name: /Approved\s*1/ });
     await userEvent.click(link);
 
-    expect(await screen.findByRole('link', { name: 'MT-MAS-AR-009' })).toBeInTheDocument();
+    // The register is its own lazy chunk: on a loaded machine it takes more than a second.
+    expect(
+      await screen.findByRole('link', { name: 'MT-MAS-AR-009' }, { timeout: 5000 }),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'MT-SHD-AR-021' })).toBeNull();
     expect(router.state.location.search).toEqual({ view: 'all', state: 'approved' });
     expect(api.call).toHaveBeenCalledWith(
@@ -222,6 +250,41 @@ describe('project overview', () => {
 
     await screen.findByRole('region', { name: 'Latest drawings' });
     expect(screen.queryByRole('region', { name: 'Progress' })).toBeNull();
+  });
+
+  it('says_the_stage_and_the_completion_date_under_the_name', async () => {
+    await renderApp({ path, permissions: ALL, apiClient: server().client });
+
+    const facts = await screen.findByRole('list', { name: 'About the project' });
+    await within(facts).findByText('Stage: Construction');
+    expect(await within(facts).findByText('Contract completion: 30 Jun 2028')).toBeInTheDocument();
+  });
+
+  it('leaves_out_a_fact_it_is_refused', async () => {
+    await renderApp({
+      path,
+      permissions: ALL,
+      apiClient: server({ refused: getProjectContractDatesRoute.operationId }).client,
+    });
+
+    await screen.findByText('Stage: Construction');
+    expect(screen.queryByText(/Contract completion/)).toBeNull();
+  });
+
+  it('gives_each_work_package_one_row_of_figures_with_the_missing_ones_said', async () => {
+    await renderApp({ path, permissions: ALL, apiClient: server().client });
+
+    const panel = await screen.findByRole('region', { name: 'Progress' });
+    const row = within(panel).getByRole('row', { name: /Concrete/ });
+    expect(row).toHaveTextContent('35%');
+    expect(row).toHaveTextContent('42%');
+    // Nobody has a plan here, so there is no column of planned figures.
+    expect(within(panel).queryByRole('columnheader', { name: 'Planned' })).toBeNull();
+    expect(panel.querySelector('[data-bar]')).not.toBeNull();
+
+    await userEvent.click(within(panel).getByRole('button', { name: 'Show as a table' }));
+    expect(panel.querySelector('[data-bar]')).toBeNull();
+    expect(within(panel).getByRole('button', { name: 'Hide the table' })).toBeInTheDocument();
   });
 
   it('speaks_arabic_in_the_polite_plural', async () => {

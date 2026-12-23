@@ -13,6 +13,8 @@ import { useLatestDrawings, useProgressOverview, useWholeRegister } from './over
 import { hasProgress, ProgressPanel, usePercent } from './progress-panel';
 import { REGISTER_PATH, StatesPanel, SubmittalRows, timed } from './submittal-panels';
 
+/** The last panel of a column takes what is left, so both columns end on one line. */
+const COLUMN = 'flex min-w-0 flex-col gap-4 *:last:grow';
 const IN_REVIEW = 'submitted,in_review';
 const PARTS = {
   waiting: 'overview-waiting',
@@ -71,6 +73,7 @@ export function ProjectOverview({ project }: { readonly project: ProjectDetail }
       value: format.number(mine.length),
       note: mineLate > 0 ? t('figure.lateAmong', { count: mineLate }) : t('figure.noneLate'),
       isAlert: mineLate > 0,
+      isPrimary: true,
       to: { path: link(REGISTER_PATH) },
     });
   }
@@ -189,9 +192,9 @@ export function ProjectOverview({ project }: { readonly project: ProjectDetail }
         </div>
       )}
       {(main.length > 0 || side.length > 0) && (
-        <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-          {main.length > 0 && <div className="flex min-w-0 flex-col gap-4">{main}</div>}
-          {side.length > 0 && <div className="flex min-w-0 flex-col gap-4">{side}</div>}
+        <div className="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+          {main.length > 0 && <div className={COLUMN}>{main}</div>}
+          {side.length > 0 && <div className={COLUMN}>{side}</div>}
         </div>
       )}
     </div>

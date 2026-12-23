@@ -40,10 +40,23 @@
   "chart": {
     "showTable": "Show as a table",
     "hideTable": "Hide the table",
-    "legend": "Legend",
     "package": "Work package",
     "noValue": "No figure"
   },
   "loading": "Loading the project figures",
-  "errorTitle": "A part of this page could not be loaded"
+  "errorTitle": "A part of this page could not be loaded",
+  "wholeProject": "Whole project",
+  "facts": {
+    "label": "About the project",
+    "stage": "Stage: {{stage}}",
+    "completion": "Contract completion: {{date}}"
+  },
+  "stage": {
+    "appointment": "Appointment",
+    "design": "Design",
+    "tender": "Tender",
+    "award": "Award",
+    "construction": "Construction",
+    "handover": "Handover"
+  }
 }

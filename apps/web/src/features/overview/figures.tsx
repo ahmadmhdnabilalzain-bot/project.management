@@ -9,16 +9,19 @@ export interface Figure {
   readonly value: string;
   readonly note?: string;
   readonly isAlert?: boolean;
+  /** The one figure the person acts on: it is given more room. */
+  readonly isPrimary?: boolean;
   /** Where its list is: an address, or a part of this page. */
   readonly to: { readonly path: string; readonly search?: object } | { readonly anchor: string };
 }
 
 function Tile({ figure, children }: { readonly figure: Figure; readonly children: ReactNode }) {
   const className = cx(
-    'flex h-full min-h-28 flex-col rounded-card border px-4 py-3 shadow-elev-1 transition-colors duration-(--dur-fast) ease-out md:px-5 md:py-4',
-    'border-card-line bg-surface hover:border-border',
-    // Only the figure and its edge turn: a row of red cards reads as a broken system.
-    figure.isAlert && 'border-s-4 border-s-critical',
+    'flex h-full min-h-24 flex-col rounded-card border px-4 py-3 shadow-elev-1 transition-colors duration-(--dur-fast) ease-out md:px-5 md:py-3',
+    // What the person has to act on stands apart, in the tone of "your turn".
+    figure.isPrimary
+      ? 'border-accent-line bg-accent-soft hover:border-accent'
+      : 'border-card-line bg-surface hover:border-border',
   );
   const { to } = figure;
   if ('anchor' in to) {
@@ -55,23 +58,31 @@ export function Figures({
 }) {
   if (figures.length === 0) return null;
   return (
-    <ul
-      aria-label={label}
-      className="grid grid-cols-2 gap-3 md:grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] md:gap-4"
-    >
+    <ul aria-label={label} className="flex flex-wrap gap-3 md:gap-4">
       {figures.map((figure) => (
-        <li key={figure.id}>
+        <li
+          key={figure.id}
+          className={cx(
+            'min-w-0',
+            figure.isPrimary ? 'grow-[2] basis-full lg:basis-64' : 'grow basis-36',
+          )}
+        >
           <Tile figure={figure}>
-            <span className="text-sm text-text-muted">{figure.label}</span>
+            <span
+              className={figure.isPrimary ? 'font-medium text-text' : 'text-sm text-text-muted'}
+            >
+              {figure.label}
+            </span>
             <span
               className={cx(
-                'mt-1 text-2xl font-medium tabular-nums md:text-[2rem] md:leading-10',
+                'mt-1 font-medium tabular-nums',
+                figure.isPrimary ? 'text-[2.75rem] leading-12' : 'text-2xl',
                 figure.isAlert ? 'text-critical' : 'text-ink',
               )}
             >
               {figure.value}
             </span>
-            {figure.note && <span className="mt-auto text-sm text-text-muted">{figure.note}</span>}
+            {figure.note && <span className="text-sm text-text-muted">{figure.note}</span>}
           </Tile>
         </li>
       ))}

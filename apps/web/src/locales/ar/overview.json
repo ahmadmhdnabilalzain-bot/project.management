@@ -64,10 +64,23 @@
   "chart": {
     "showTable": "عرض كجدول",
     "hideTable": "إخفاء الجدول",
-    "legend": "مفتاح الرسم",
     "package": "حزمة الأعمال",
     "noValue": "لا يوجد رقم"
   },
   "loading": "جارٍ تحميل أرقام المشروع",
-  "errorTitle": "تعذّر تحميل جزء من هذه الصفحة"
+  "errorTitle": "تعذّر تحميل جزء من هذه الصفحة",
+  "wholeProject": "المشروع كله",
+  "facts": {
+    "label": "عن المشروع",
+    "stage": "المرحلة: {{stage}}",
+    "completion": "الإنجاز حسب العقد: {{date}}"
+  },
+  "stage": {
+    "appointment": "التعيين",
+    "design": "التصميم",
+    "tender": "المناقصة",
+    "award": "الترسية",
+    "construction": "التنفيذ",
+    "handover": "التسليم"
+  }
 }

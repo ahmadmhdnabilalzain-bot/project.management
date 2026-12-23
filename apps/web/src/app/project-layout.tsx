@@ -1,9 +1,9 @@
 import { partyTypeSchema } from '@pm/contracts';
-import { Link, Outlet } from '@tanstack/react-router';
-import { lazy, Suspense, useId } from 'react';
+import { Outlet } from '@tanstack/react-router';
+import { lazy, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../api/errors';
-import { ChevronIcon, ErrorState, Heading, Skeleton } from '../components/ui';
+import { ErrorState, Skeleton } from '../components/ui';
 import { useSignedInUser } from '../features/auth/session-context';
 import { NotFoundPage } from '../routes/not-found-page';
 import { useDocumentTitle } from '../shell/use-document-title';
@@ -14,6 +14,9 @@ import { RoutePending } from './route-pending';
 // The figures of the project travel apart from the frame: they are the heavier half of the page.
 const ProjectOverview = lazy(async () => ({
   default: (await import('../features/overview/overview.lazy')).Overview,
+}));
+const ProjectFacts = lazy(async () => ({
+  default: (await import('../features/overview/overview.lazy')).Facts,
 }));
 
 /** Every page of a project is shown only once the server has said the person has a seat on it. */
@@ -47,8 +50,8 @@ export function ProjectLayout() {
 }
 
 /**
- * The front page of a project: what it is, who the caller is on it, and the sections they can
- * open. Only what the server says; nothing is counted or estimated here.
+ * The front page of a project: what it is, who the caller is on it, and what is going on. Only
+ * what the server says.
  */
 export function ProjectHomePage() {
   const { t } = useTranslation('shell');
@@ -75,9 +78,14 @@ export function ProjectHomePage() {
   return (
     <>
       <header className="mb-5 flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
-        <h1 className="text-2xl">
-          <bdi>{project.name}</bdi>
-        </h1>
+        <div>
+          <h1 className="text-2xl">
+            <bdi>{project.name}</bdi>
+          </h1>
+          <Suspense fallback={<div className="min-h-6" />}>
+            <ProjectFacts project={project} />
+          </Suspense>
+        </div>
         <dl className="flex flex-wrap gap-x-8 gap-y-2">
           {seat.map(({ label, value }) => (
             <div key={label}>
@@ -89,50 +97,17 @@ export function ProjectHomePage() {
           ))}
         </dl>
       </header>
-      <div className="flex flex-col gap-6">
-        <Suspense fallback={<Skeleton />}>
-          <ProjectOverview project={project} />
-        </Suspense>
-        <ProjectSections />
-      </div>
+      <NoSection />
+      <Suspense fallback={<Skeleton />}>
+        <ProjectOverview project={project} />
+      </Suspense>
     </>
   );
 }
 
-/** The same entries as the menu: one registry, one permission check. */
-function ProjectSections() {
+/** The menu lists the sections; the page only speaks up when there is none to list. */
+function NoSection() {
   const { t } = useTranslation('shell');
-  const sections = useVisibleEntries().flatMap(({ entry, to }) =>
-    entry.scope === 'project' ? [{ entry, to }] : [],
-  );
-  const headingId = useId();
-
-  return (
-    <section aria-labelledby={headingId}>
-      <Heading level={2} id={headingId} className="mb-2 text-sm text-text-muted">
-        {t('project.sections')}
-      </Heading>
-      {sections.length === 0 ? (
-        <p className="text-text-muted">{t('project.noSections')}</p>
-      ) : (
-        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {sections.map(({ entry, to }) => (
-            <li key={entry.id}>
-              <Link
-                to={to}
-                className="flex h-full min-h-14 items-center gap-3 rounded-card border border-card-line bg-surface px-4 py-2 transition-colors duration-(--dur-fast) ease-out hover:border-border hover:bg-surface-2"
-              >
-                <entry.icon className="size-5 shrink-0 text-text-muted" />
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="text-sm font-medium">{t(entry.labelKey)}</span>
-                  <span className="text-xs text-text-muted">{t(entry.descriptionKey)}</span>
-                </span>
-                <ChevronIcon className="size-5 shrink-0 text-text-muted rtl:-scale-x-100" />
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
+  const isEmpty = !useVisibleEntries().some(({ entry }) => entry.scope === 'project');
+  return isEmpty ? <p className="mb-4 text-text-muted">{t('project.noSections')}</p> : null;
 }
