@@ -82,8 +82,11 @@ export interface Markup {
   readonly isUnsaved: boolean;
   /** What a decision recorded now would seal, as the server counts it. */
   readonly stepDrafts: ReviewDrafts | undefined;
-  /** Sends what is unsent and reads again what a decision takes with it. */
-  readonly prepare: () => Promise<void>;
+  /**
+   * Sends what is unsent and reads again what a decision takes with it. False when something is
+   * still only here, and a decision must wait.
+   */
+  readonly prepare: () => Promise<boolean>;
   readonly isPreparing: boolean;
   readonly flush: () => Promise<void>;
 }
@@ -243,6 +246,7 @@ export function MarkupProvider(props: ProviderProps) {
       try {
         await flush();
         await comments.refetch();
+        return !present.some((store) => store.isDirty()) && writing === undefined;
       } finally {
         setPreparing(false);
       }

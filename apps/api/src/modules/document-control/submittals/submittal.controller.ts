@@ -5,6 +5,7 @@ import {
   type CreateSubmittalRequest,
   getSubmittalRevisionRoute,
   getSubmittalRoute,
+  listSubmittalSignaturesRoute,
   listSubmittalsQuerySchema,
   listSubmittalsRoute,
   type ListSubmittalsQuery,
@@ -18,6 +19,7 @@ import {
   type SetSubmittalFileRequest,
   type SubmittalDetail,
   type SubmittalListResponse,
+  type SubmittalSignatureList,
   type SubmittalRevisionDetail,
   updateSubmittalRequestSchema,
   updateSubmittalRoute,
@@ -47,6 +49,7 @@ import {
 } from './submittal.commands.js';
 import { SubmittalFileService } from './submittal-file.service.js';
 import { SubmittalDraftService } from './submittal-draft.service.js';
+import { SubmittalSignatureService } from './submittal-signature.service.js';
 import { toRevisionDetail, toSubmittalDetail, toSubmittalResponse } from './submittal.mapper.js';
 import type { SubmittalCaller } from './submittal.model.js';
 import { submittalRouteResource } from './submittal.resource.js';
@@ -107,6 +110,7 @@ export class SubmittalController {
     @Inject(SubmittalCommands) private readonly commands: SubmittalCommands,
     @Inject(SubmittalFileService) private readonly files: SubmittalFileService,
     @Inject(CursorSigner) private readonly cursors: CursorSigner,
+    @Inject(SubmittalSignatureService) private readonly signatures: SubmittalSignatureService,
   ) {}
 
   @Route(createSubmittalRoute)
@@ -163,6 +167,17 @@ export class SubmittalController {
     const submittal = await this.drafts.get(caller, projectId, access, submittalId);
     reply.header('etag', formatRowVersionEtag(submittal.rowVersion));
     return toSubmittalDetail(submittal, { caller, access });
+  }
+
+  @Route(listSubmittalSignaturesRoute)
+  @RequirePermission('submittal:view', submittalRouteResource('submittal:view'))
+  async listSignatures(
+    @Req() request: FastifyRequest,
+    @Param('projectId', projectPipe) projectId: string,
+    @Param('submittalId', submittalPipe) submittalId: string,
+  ): Promise<SubmittalSignatureList> {
+    const { caller, access } = contextOf(request, projectId);
+    return { data: await this.signatures.list(caller, projectId, access, submittalId) };
   }
 
   @Route(getSubmittalRevisionRoute)

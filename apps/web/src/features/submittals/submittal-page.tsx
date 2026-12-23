@@ -17,6 +17,7 @@ import { FilesCard } from './files-card';
 import { ReviewNotes } from './markup/notes';
 import { MarkupProvider } from './markup/provider';
 import { reviewStrip } from './review-steps';
+import { SignatureCard } from './signing/signature-card';
 import { StepStrip } from './step-strip';
 import { SubmittalActions } from './submittal-actions';
 import { useSubmittal, useWatchCopies } from './submittal-queries';
@@ -134,10 +135,11 @@ function Submittal({
         {/* Pinned with the drawing and scrolled by itself: the decision is first, and stays. */}
         <div className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-10 lg:-m-1 lg:max-h-[calc(100dvh-3.5rem)] lg:overflow-y-auto lg:p-1">
           <div id="decision-area" className="contents">
-            <DecisionArea projectId={projectId} steps={submittal.reviewSteps} />
+            <DecisionArea projectId={projectId} submittal={submittal} />
           </div>
           <ReviewNotes />
           <DecisionComments steps={submittal.reviewSteps} />
+          <SignatureCard projectId={projectId} submittal={submittal} />
           <FilesCard
             key={submittal.revisionId}
             projectId={projectId}

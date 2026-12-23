@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useApiClient } from '../../api/api-client-context';
 import { forgetUnsent, sendUnsent } from '../../api/unsent-work';
 import { describeError, logger } from '../../observability/logger';
+import { removeAllDrafts } from '../submittals/signing/draft-storage';
 import { useAuthPlatform } from './platform';
 
 /**
@@ -12,7 +13,7 @@ import { useAuthPlatform } from './platform';
  */
 export function useSignOut() {
   const client = useApiClient();
-  const { assign } = useAuthPlatform();
+  const { assign, storage } = useAuthPlatform();
   const { t } = useTranslation('auth');
   const mutation = useMutation({
     networkMode: 'always',
@@ -24,6 +25,8 @@ export function useSignOut() {
     onSuccess: (data) => {
       if (!data) return;
       forgetUnsent();
+      // What was typed and not sent leaves with the person.
+      removeAllDrafts(storage);
       const failed = 'idpLogout' in data && data.idpLogout === 'failed';
       assign(failed ? '/signed-out?idp=failed' : '/signed-out');
     },

@@ -6,7 +6,7 @@
 import { randomUUID } from 'node:crypto';
 import type { SubmittalDetail } from '@pm/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { DEFAULT_SUBMITTAL_CHAIN } from '../../src/modules/document-control/submittals/domain/review-chain.js';
+import { SUBMITTAL_CHAIN_WITHOUT_SIGNATURE } from '../../src/modules/document-control/submittals/domain/review-chain.js';
 import { TemplateRepository } from '../../src/modules/platform/workflow/index.js';
 import { IDS, startGrantsFixture, type GrantsFixture } from '../grants/grants-fixture.js';
 import {
@@ -97,8 +97,10 @@ beforeAll(async () => {
     new TemplateRepository().publish(tx, {
       tenantId: IDS.tenantA,
       templateKey: '02.submittal_review',
-      definition: DEFAULT_SUBMITTAL_CHAIN,
-      publishedBy: null,
+      // The tenant's own chain without a signature: signing has its own story
+      // (`signature-decision-session`).
+      definition: SUBMITTAL_CHAIN_WITHOUT_SIGNATURE,
+      publishedBy: randomUUID(),
     }),
   );
   await run(

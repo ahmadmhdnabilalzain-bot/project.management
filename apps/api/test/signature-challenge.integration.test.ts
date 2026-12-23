@@ -3,6 +3,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { SignableRecord } from '../src/modules/signatures/ports.js';
 import { ChallengeService } from '../src/modules/signatures/services/challenge.service.js';
 import { SignableRecords } from '../src/modules/signatures/services/signable-records.js';
+import { PROBLEM_CODES } from '@pm/contracts';
+import { DomainError } from '../src/platform/errors/domain-error.js';
 import { AuditWriter } from '../src/platform/audit/audit-writer.js';
 import { createCapturingLogger } from './support/capturing-logger.js';
 import {
@@ -138,6 +140,12 @@ describe('asking for a signature challenge', () => {
     ['a record the company does not see', {}, { recordId: randomUUID() }, 'REFERENCE_INVALID'],
     ['a record of another project', { projectId: IDS.projectA2 }, {}, 'REFERENCE_INVALID'],
     ['an old version', {}, { expectedVersion: 3 }, 'STALE_VERSION'],
+    [
+      'a record whose files are still being prepared',
+      { intents: [], unready: new DomainError(PROBLEM_CODES.validationFailed, 422, 'Not yet.') },
+      {},
+      'VALIDATION_FAILED',
+    ],
     ['an act the record does not accept', {}, { intentCode: 'certify' }, 'REFERENCE_INVALID'],
     ['a record seen in part', { fullyVisible: false }, {}, 'SIGNATURE_SUBJECT_NOT_VISIBLE'],
   ])('refuses %s', async (_name, record, request, code) => {
