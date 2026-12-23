@@ -239,7 +239,11 @@ def passwords_set() -> bool:
 
 
 def data_program(*arguments: str) -> None:
-    if subprocess.run([sys.executable, str(DATA_PROGRAM), *arguments], check=False).returncode:
+    # The hosted demo's address, not the data program's own default of a laptop.
+    _, variable, default, _ = CHECKS[0]
+    environment = {variable: default, **os.environ}
+    command = [sys.executable, str(DATA_PROGRAM), *arguments]
+    if subprocess.run(command, env=environment, check=False).returncode:
         raise DemoError("The data program failed: its message is above.")
 
 
