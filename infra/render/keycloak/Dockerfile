@@ -18,24 +18,32 @@ ENV KC_DB=postgres \
 RUN /opt/keycloak/bin/kc.sh build
 
 # Red Hat publishes fixes for packages before Keycloak rebuilds its image. The Keycloak image has
-# no package manager, so this stage upgrades the package in a copy of its file system. The stage
-# is never taken from the build cache (scripts/ci/docker-bake.hcl). `rpm -q` prints the version
-# to the build log. Remove the stage when the base image carries sqlite-libs 3.34.1-13.el9_9 or
-# newer (CVE-2026-154739, CVE-2026-154740).
+# no package manager, so this stage upgrades the named packages in a copy of its file system and
+# collects the files they own. The stage is never taken from the build cache
+# (scripts/ci/docker-bake.hcl). `rpm -q` prints the versions to the build log. Remove the stage
+# when the base image carries nss 3.124.0-8.el9_8 and nspr 4.39.0-8.el9_8 or newer
+# (CVE-2026-149235).
 FROM registry.access.redhat.com/ubi9/ubi:9.9@sha256:a4b526ded4838f37fb5a3dc14ff242e61444b765ca261caf7ce8a40061f476d5 AS os-fixes
 COPY --from=builder / /rootfs/
-# Only one library is copied below, so the build stops if the upgrade touches any other package:
-# the copied package database would then name versions that the image does not have.
-RUN others() { rpm --root=/rootfs -qa | grep -vE '^(sqlite-libs|gpg-pubkey)-' | sort; } \
+ENV FIXED_PACKAGES="nspr nss nss-softokn nss-softokn-freebl nss-sysinit nss-util"
+# Only the files of these packages are copied below, so the build stops if the upgrade touches any
+# other package: the copied package database would then name versions that the image does not have.
+RUN others() { rpm --root=/rootfs -qa | grep -vE "^($(echo "$FIXED_PACKAGES" | tr ' ' '|'))-[0-9]|^gpg-pubkey-" | sort; } \
     && before="$(others)" && test -n "$before" \
-    && dnf --installroot=/rootfs --releasever=9 --setopt=install_weak_deps=False --nodocs -y upgrade sqlite-libs \
-    && rpm --root=/rootfs -q sqlite-libs \
+    && dnf --installroot=/rootfs --releasever=9 --setopt=install_weak_deps=False --nodocs -y upgrade $FIXED_PACKAGES \
+    && rpm --root=/rootfs -q $FIXED_PACKAGES \
     && { test "$before" = "$(others)" || { echo "the upgrade changed other packages too"; exit 1; }; }
+# The package database goes with the files, so that the image scan sees the installed versions.
+# A path the image never had (documentation) is passed over; a missing library stops the build.
+RUN mkdir /fixed && cd /rootfs \
+    && rpm --root=/rootfs -ql $FIXED_PACKAGES | sort -u | while read -r path; do \
+         if [ -L ".$path" ] || [ -f ".$path" ]; then cp -a --parents ".$path" /fixed/ || exit 1; fi; \
+       done \
+    && cp -a --parents ./var/lib/rpm /fixed/ \
+    && test -f /fixed/usr/lib64/libnss3.so && test -f /fixed/usr/lib64/libnspr4.so
 
 FROM quay.io/keycloak/keycloak:26.8.4@sha256:2fb894a2f22d48cecaf538fa7c552e6cbd8958dbd4f39f5c2718fbdf37778b17 AS runtime
-COPY --from=os-fixes /rootfs/usr/lib64/libsqlite3.so.0.8.6 /usr/lib64/
-# The package database goes with the files, so that the image scan sees the installed version.
-COPY --from=os-fixes /rootfs/var/lib/rpm/ /var/lib/rpm/
+COPY --from=os-fixes /fixed/ /
 COPY --from=builder /opt/keycloak/ /opt/keycloak/
 
 # The sign-in pages in the look of the app; the realm names the theme.

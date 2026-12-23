@@ -1,5 +1,5 @@
 import type { ResourceContext } from '@pm/policy';
-import type { WorkflowRecordClass, ReviewDrafts } from '@pm/contracts';
+import type { WorkflowRecordClass, ReviewDrafts, WorkflowDecisionOutcome } from '@pm/contracts';
 import type { TenantTransaction } from '../../../platform/database/tenant-transaction.js';
 import type {
   AssigneeContext,
@@ -58,7 +58,13 @@ export interface GroupProgress {
  * among `step.candidates`.
  */
 export type HookCause =
-  | { readonly kind: 'person'; readonly userId: string; readonly organisationId: string }
+  | {
+      readonly kind: 'person';
+      readonly userId: string;
+      readonly organisationId: string;
+      /** The date the decision names for sending the record again, if it names one. */
+      readonly resubmissionDueOn?: string | undefined;
+    }
   | { readonly kind: 'system'; readonly scopedOrganisationId: string };
 
 /**
@@ -91,6 +97,14 @@ export interface DraftsSeenContext {
 }
 
 /** A cycle ended in a return: the record waits for its author. */
+export interface DecisionTerms {
+  readonly instanceId: string;
+  readonly cycle: number;
+  readonly stepKey: string;
+  readonly outcome: WorkflowDecisionOutcome;
+  readonly resubmissionDueOn: string | undefined;
+}
+
 export interface ReturnedEvent {
   readonly record: RecordRef;
   readonly instanceId: string;
@@ -155,6 +169,19 @@ export interface WorkflowModulePort {
   /** Nobody may take the step, so it did not open and no grant exists for it. */
   onUnassignable?(tx: TenantTransaction, context: StepHookContext): Promise<void>;
   onReturned?(tx: TenantTransaction, event: ReturnedEvent): Promise<void>;
+  /**
+   * What a person's decision fixes on the record besides its outcome, in the decision's
+   * transaction and after it. A module without it takes no date with a decision.
+   */
+  recordTerms?(tx: TenantTransaction, terms: DecisionTerms): Promise<void>;
+  /**
+   * The date a decision that names none fixes, asked once before it is made: the hooks and
+   * `recordTerms` are then told the same one.
+   */
+  proposeResubmissionDate?(
+    tx: TenantTransaction,
+    decision: { readonly stepKey: string; readonly outcome: string },
+  ): Promise<string | undefined>;
   /**
    * Runs in the SAME transaction when the instance closes, so the record's own status and the
    * workflow close together or not at all. A throw rolls back the whole decision.

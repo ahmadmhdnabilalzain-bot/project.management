@@ -1011,3 +1011,84 @@ sequential IDs, non-decreasing dates). It is followed by bullets `Source`,
   - Each of the two sees only what the rules allow (L-055, L-061, L-062), so their own pages must be full without the contractor's internal data.
 - **Enforced in:** in progress: rule 11 of the showcase brief and `claude/p4-demo-entry`.
 - **Status:** active
+
+### L-085 — 2026-12-23 — The look of the app follows option B, "Daylight Gallery", worked out for the PC
+
+- **Source:** chat, session `session_01MHFn2pmJyvNikjPxyrMQCK`, with a design page of three directions for the phone (A "Orbit Glass", B "Daylight Gallery", C "The Machined Line").
+- **Verbatim:** "can the app have such visuals (option B)"
+- **Verbatim:** "i know its mobile view here only but you can have an idea about the direction and other stuff. and accordingly edit them to suit PC view"
+- **Interpretation:**
+  - Option B replaces the green theme of 21 December: ink on daylight, one yellow that means "now" or "waits for you", very large words and figures, metal-edged glass for the one thing that matters on a page, pictures hung like prints, hairlines in place of boxes. Dark and light are equals.
+  - It is worked out for a PC first. Registers and forms keep the look in a compact form, without glass and without movement, because an engineer works in them all day.
+  - Red, green and blue stay for statuses (rejected, approved, information), always with a word: an approval code must never depend on the brand colour.
+  - Latin text becomes Inter, which is free for commercial use. Alexandria stays the Arabic typeface (L-063): the design page shows another one, and the owner had chosen Alexandria over it.
+- **Enforced in:** in progress: `claude/p4-daylight`, `docs/design/brand-and-theme.md`.
+- **Status:** active
+
+### L-086 — 2026-12-23 — The client sees the price of a variation
+
+- **Source:** chat, session `session_01MHFn2pmJyvNikjPxyrMQCK`, the owner's answer to the leader's report that the developer will see the price of a variation it has to approve on its own contract, and that consultants see only that there is a price.
+- **Verbatim:** "yea for variation the client will see."
+- **Interpretation:**
+  - The client sees the price of a variation on a contract to which it is a party. This answers the question that L-062 left open.
+  - Consultants see that a variation has a price, not the amount.
+  - Unchanged: amounts of payment claims stay with the contractor that raised them (L-062), and nobody on the client's or consultant's side sees subcontractor money, prices of subcontract variations included (L-055).
+- **Enforced in:** `docs/design/RULINGS.md` §14; the money pages of the demo (#428); the variations module M13.
+- **Status:** active
+
+### L-087 — 2026-12-23 — No worker may stand still
+
+- **Source:** chat, session `session_01MHFn2pmJyvNikjPxyrMQCK`, while the parts of the demo were being built.
+- **Verbatim:** "make sure no sub session is stalling"
+- **Interpretation:** L-004 holds without exception. The leader checks what a worker really does (its log, its pushes, its changed files), not only its status, gives a finished worker its next task at once, and keeps an alarm that reports a branch without a commit for 35 minutes.
+- **Enforced in:** `docs/AGENT_PLAYBOOK.md`; the check of the leader every 5 minutes.
+- **Status:** active
+
+### L-088 — 2026-12-23 — The new look is approved
+
+- **Source:** chat, session `session_01MHFn2pmJyvNikjPxyrMQCK`, the owner's answer to the second set of pictures: the home of the developer and of the consultant, Arabic, and a drawing under review.
+- **Verbatim:** "yea much better"
+- **Interpretation:** The look of L-085 as worked out for the PC is the direction for the whole app. It is carried across every area without asking again.
+- **Enforced in:** `docs/design/daylight-gallery.md`; `claude/p4-daylight`.
+- **Status:** active
+
+### L-089 — 2026-12-23 — The trial on Render may start, once everything runs
+
+- **Source:** chat, session `session_01MHFn2pmJyvNikjPxyrMQCK`, the answer to "May I start the trial run on Render this evening?".
+- **Verbatim:**
+
+  > dont worry about my timing of meeting.
+  > you do a trial whenever you want
+  >
+  > just make sure its ready for the trial. so make sure things are running 100% prior trial cause it will be a direct deployment
+
+- **Interpretation:**
+  - The leader may deploy the demo to Render without asking again, inside the 50 USD a month of L-081.
+  - Condition: before the deployment the joined version runs completely on our own machines: the rehearsal of the set-up, the story from sending to the stamped answer, and every area for the developer, the consultant and the contractor. The first deployment is the real one, not an experiment.
+  - The time of the meeting on 24 December is not asked again. The demo is planned to be ready before the morning.
+- **Enforced in:** the gate in `docs/HANDOVER.md`, row #454; `docs/deployment/demo-render-neon.md`.
+- **Status:** active
+
+### L-090 — 2026-12-23 — The cost forecast and the prices of variations are the developer's alone
+
+- **Source:** a worker session, `session_01MHFn2qNgUf643k1c9FGPfc`, 14:08 UTC. The owner chose one of two answers to "May the client's cost consultant see the variation prices and cost forecast?"
+- **Verbatim:** "Keep it developer only"
+- **Interpretation:** The client's own cost consultant sees neither the price of a variation nor the forecast of the final cost. L-086 stands: the client sees the price on its own contracts, consultants only that there is one.
+- **Enforced in:** #466; `docs/design/RULINGS.md` §14; the variations module M13.
+- **Status:** active
+
+### L-091 — 2026-12-23 — No other tool for any party, and some clients own their main contractor
+
+- **Source:** chat, session `session_01MHFn2pmJyvNikjPxyrMQCK`. The owner's answer to a comparison with CMiC, Odoo, Zoho FSM and Fieldwire, in which the leader had advised to connect to the client's accounting software instead of building accounting.
+- **Verbatim:**
+
+  > the client or consultant or contractor shouldnt require any tool apart from our app. its true we sell to clients or consultants. but some clients actually own the main contractor and its a sub company for them
+
+- **Interpretation:**
+  - L-016 holds for every party, not only for the site. The advice to leave accounting to other software is withdrawn: company accounting (general ledger, payables, receivables, bank, statements) is part of the product. It answers the open decision of release 4 in `docs/product/modules/07-finance-and-tax.md`.
+  - Connections to other systems stay, for clients who want to keep what they have. They are never a condition for using the product.
+  - What the law puts elsewhere stays there: filing with the tax authority, the accredited provider of electronic invoices, the banks, the portals of the authorities. The product prepares and follows these steps.
+  - The buyer is still a developer or a consultant (L-084). A developer may own the main contractor, so the contractor's side has to be as complete as the others: labour, payroll, purchasing, plant, cost.
+  - Whether a client that owns its contractor sees the contractor's money is a business question, asked on 23 December. Until it is answered L-055 and L-062 hold for every client.
+- **Enforced in:** `docs/product/VISION.md`; `docs/product/modules/07-finance-and-tax.md` §2; in progress: a design for companies of one group.
+- **Status:** active

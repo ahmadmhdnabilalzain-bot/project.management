@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { calendarDate, line, token } from '../../../core/fields.js';
+import { signedDecision } from '../../../core/signed.js';
 import { wholePng } from '../../../core/png.js';
 import { REVIEW_CODES } from '../../../core/review-codes.js';
 
@@ -18,6 +19,8 @@ export const reviewStampSchema = z.strictObject({
   reviewedOn: calendarDate,
   /** Time of day in the Emirates, `HH:MM`. */
   reviewedAt: z.iso.time({ precision: -1 }),
+  /** The date a returned submittal has to come again; printed only with a code that returns. */
+  resubmitBy: calendarDate.optional(),
   // A number pattern of a project can give 160 characters.
   reference: token(160),
   revision: token(12),
@@ -31,6 +34,8 @@ export const reviewStampSchema = z.strictObject({
     z.strictObject({ complete: z.literal(true) }),
     z.strictObject({ complete: z.literal(false), awaiting: line(160) }),
   ]),
+  /** Present only when the decision was signed: the stamp then says who signed, and when. */
+  signature: signedDecision.optional(),
   /** The reviewing company's seal (M03-5a). Without one the stamp draws the words alone. */
   seal: wholePng.optional(),
 });

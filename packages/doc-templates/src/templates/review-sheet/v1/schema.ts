@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { calendarDate, line, paragraph, token } from '../../../core/fields.js';
 import { wholePng } from '../../../core/png.js';
+import { signedDecision } from '../../../core/signed.js';
 import { projectReviewCodes, REVIEW_CODES } from '../../../core/review-codes.js';
 
 export const SUBMITTAL_KINDS = [
@@ -61,6 +62,11 @@ export const reviewSheetSchema = z
       reviewerName: line(120),
       reviewerPosition: line(120),
       reviewedOn: calendarDate,
+      /** The days the reviewer's turn began and was due, where the record holds them. */
+      receivedOn: calendarDate.optional(),
+      dueOn: calendarDate.optional(),
+      /** The date a returned submittal has to come again. */
+      resubmitBy: calendarDate.optional(),
       /** Contracts that ask for a clean copy after a "with comments" code (module 02 §5.3). */
       resubmitForRecord: z.boolean().default(false),
       /**
@@ -73,6 +79,8 @@ export const reviewSheetSchema = z
       ]),
     }),
     comments: z.array(comment).max(MAX_COMMENTS),
+    /** Present only when the decision was signed; the signature place then records it. */
+    signature: signedDecision.optional(),
     /** The reviewing organisation's review stamp: its name in the document's language. */
     stamp: z.strictObject({ name: line(160), image: wholePng.optional() }),
     reviewCodes: projectReviewCodes.optional(),

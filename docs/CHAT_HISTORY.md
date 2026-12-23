@@ -692,3 +692,61 @@ half an hour after the first.
 - `docs/design/site-web.md` §4, `docs/design/people-web.md` §5 and the review sheet.
 - The messages in `apps/web/src/locales/ar/`: sign-in, waiting times with their plurals, "Confirm
   it's you", errors, document control, contracts, submittals, forms, files and signatures.
+
+**12:07 to 12:15** (the look of the app)
+
+- The owner sent a design page with three directions for a phone and asked: "can the app have such visuals (option B)". Then: "i know its mobile view here only but you can have an idea about the direction and other stuff. and accordingly edit them to suit PC view" (L-085).
+- Said to the owner: yes, for the whole app, worked out for the PC. Large words and figures, one yellow that means now or waits for you, a ring with the four stages. Registers stay compact. Red, green and blue stay for statuses. Alexandria stays for Arabic. First pictures about 17:30 UAE time, and the present look stays ready as the way back.
+- Said to the owner: the comparison for 32 systems is built; the money pages had mistakes a commercial manager would see, and they are being corrected.
+- Decided by the leader and told to the owner: the developer sees the price of a variation it has to approve on its own contract; consultants see only that there is one.
+- The owner answered on variations: "yea for variation the client will see." (L-086). The rule and the scope text are changed.
+
+**12:28 to 12:31** (the workers, and the first pictures)
+
+- The owner said: "make sure no sub session is stalling" (L-087).
+- Said to the owner: 19 workers are on a job, checked by their logs and files. Three sessions were finished and got new work. An alarm reports a branch that is quiet for 35 minutes.
+- Said to the owner: in the real product a developer's list of submittals was empty; it is being changed, because the client must have the full picture.
+- The owner got five pictures of the new look, with the faults the leader had already sent back: the light with a hard edge, figures out of line, red for plain counts, a menu without icons. New ones were promised for about 17:15 UAE time.
+- Open questions to the owner: is this the direction, and what would they change; at what time is the meeting tomorrow.
+
+**12:31 to 12:47** (joining the parts)
+
+- Said to the owner: the consultant's answer page has joined and is being checked; the online demo is built and in review before anything is created, because it uses the owner's account and money; the electrical and mechanical drawings are being redrawn after an engineer found mistakes.
+- Promised, UAE time: new pictures about 17:15; safety, site, workers and meetings between 17:30 and 17:50; the set-up of the online demo and the presenter script about 18:00; money and tender about 18:30.
+- Both questions of 12:31 are open.
+
+**12:47 to 13:07** (the look, the online demo, the deadlines)
+
+- Merged: #453, the consultant's answer on the page of a submittal.
+- The owner got the second set of pictures, with the demo tower and a real drawing, and said: "yea much better" (L-088). The look goes across the whole app.
+- Found in the review of the online demo: it cannot touch other services of the owner, but it had no automatic switch-off, although the owner had been told so. The leader schedules the switch-off; a set-up that stopped halfway can be switched off too after the fix. The price is about 4.20 USD a day switched on.
+- Open: at what time is the meeting tomorrow.
+
+**13:07 to 13:16** (how far the app is from the bar)
+
+- Owner: "how far still till the app is at the bar i set". Answer: the demo tonight; the real product roughly a quarter built (about 40 of 180 planned pieces by a rough count), two to three weeks of non-stop building as an estimate, then a trial on a real project; do not promise the client a start before the end of January. In the demo only drawings, submittals, reviews and My Work are the real system, the other areas are pages with example data.
+- Seven areas are joined and the link check passes for the developer, the consultant and the contractor. Still open at the owner: the time of the meeting.
+
+**13:16 to 13:38** (the leader walks the demo)
+
+- Merged: #460, the dates of a review and of a resubmission.
+- The first demo story now passes on a real server from the sign-in to the stamped answer, with nothing skipped (#397). Promised word on this: goes to the owner with this update.
+- The leader looked at 45 pages in the new look, and an independent tester walked all of them for three parties. The pages look like a real product; the data contradicted itself in places (marble delivered before the client approved it, two numbers for the authority requirements). Given out for correction.
+- New for the showing: a drawn tower that shows floor by floor what stands today, and answers to "will the date hold" and "what will it cost in the end".
+- Asked: whether a first technical run on Render may start before everything is complete, about 4.20 USD a day. Until a yes, nothing that costs money is made. Still open: the time of the meeting.
+- Owner, at 13:41: "dont worry about my timing of meeting. you do a trial whenever you want", and "just make sure its ready for the trial. so make sure things are running 100% prior trial cause it will be a direct deployment" (L-089). Both open questions are answered. The deployment waits for the gate in the handover, row #454.
+
+**13:40 to 14:00, the owner and the leader** (answers on how far the app is)
+
+- Owner: "so in total 40 of the 180 features are built only?" Leader: about 40 of 179 planned pieces by a rough count, but these are building blocks. Working for real: sign-in, drawings, submittals, signed and stamped review, deadlines, My Work, notifications. System built, real screens to come: meetings, contracts, blockers, progress, attendance, workers, staff documents, weather, stages, form templates. Example pages for now: quality, safety, permits, materials, tender, claims, variations, decisions, handover, chat. Estimate given: two to three weeks of building, then a trial on a real project.
+- Owner: "any sub session stalling or waiting on you?" Leader: two had just finished and got new work; nobody waits.
+- Owner: "what are the easy stuff to add from those 179". Leader: first what is written and waits for a review or a merge (staff and company documents, contracts, meetings, planned progress, set-up of companies and projects, printing and DXF to PDF); then RFIs, blocker screens, site settings and weather screens, the organisation chart, the status of payment claims, the consultant's comments before a resubmission. About 20 pieces. **Promise:** these come right after the showing, before the hard ones. A review and the RFIs started at once.
+- Owner, 14:08, in the session of the worker on the answers: the client's cost consultant does not see the prices of variations or the cost forecast, "Keep it developer only" (L-090).
+- Owner, about 14:25: four links (CMiC, Odoo, Zoho FSM, Fieldwire), "do these guys offer something we dont?" Leader, from their public pages: yes: an offline phone app, a 3D model viewer, tasks pinned on drawings, readers that list the submittals of a specification and take drawing numbers from the title block, full accounting. Advice: pins, the phone app and both readers come earlier, right after the showing; accounting by connection only.
+- Owner, about 14:33: nobody should need another tool, and some clients own the main contractor (L-091). The advice on accounting is withdrawn. Asked: does a client that owns its contractor see the contractor's money?
+
+**14:15 to 14:45** (the leader, beside the answers above)
+
+- The marks on submittals and the readers of submittals passed their reviews and are in the bundle. The scan of the images found a fault published today in the sign-in image; it is repaired and the image was started and scanned here.
+- An interrupted walk: the worker on the host was looking at an old version for twenty minutes; it now joins the newest one first.
+- Still open at the owner: does a client that owns its contractor see the contractor's money (L-091)?

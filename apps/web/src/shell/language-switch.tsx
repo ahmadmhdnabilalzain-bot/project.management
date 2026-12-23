@@ -8,16 +8,27 @@ export function LanguageSwitch() {
   const target: Language = current === 'en' ? 'ar' : 'en';
   const targetName = t('language.targetName');
 
+  // Both languages as words; the one in use is underlined, the other one is the button.
   return (
-    <button
-      type="button"
-      className="min-h-11 rounded-control border border-border bg-surface px-3 py-1.5 text-sm font-medium text-text transition-colors duration-(--dur-fast) ease-out hover:border-text hover:bg-surface-2 md:min-h-9"
-      lang={target}
-      dir={directionOf(target)}
-      aria-label={t('language.switchTo', { language: targetName })}
-      onClick={() => void i18n.changeLanguage(target)}
-    >
-      {targetName}
-    </button>
+    <span className="inline-flex items-center gap-1 text-sm">
+      <span
+        aria-hidden="true"
+        lang={current}
+        dir={directionOf(current)}
+        className="border-b border-ink px-1 py-1 text-ink max-md:hidden"
+      >
+        {t('language.name')}
+      </span>
+      <button
+        type="button"
+        className="min-h-11 min-w-11 rounded-control px-2 text-text-faint transition-colors duration-(--dur-fast) hover:text-ink md:min-h-9"
+        lang={target}
+        dir={directionOf(target)}
+        aria-label={t('language.switchTo', { language: targetName })}
+        onClick={() => void i18n.changeLanguage(target)}
+      >
+        {targetName}
+      </button>
+    </span>
   );
 }

@@ -28,6 +28,7 @@ export {
   ChevronIcon,
   ClipboardCheckIcon,
   CloseIcon,
+  ExpandIcon,
   HomeIcon,
   InboxIcon,
   MinusIcon,
@@ -47,6 +48,7 @@ export { Skeleton } from './skeleton';
 export { TextArea, type TextAreaProps } from './text-area';
 export { TextField, type TextFieldProps } from './text-field';
 export { useDismissible, type Dismissible } from './use-dismissible';
+export { useFocusAfterMore } from './use-focus-after-more';
 export { Lockup, Wordmark } from './wordmark';
 export { PHONE_QUERY, useMediaQuery } from './use-media-query';
 export { Toolbar, type ToolbarProps } from './toolbar';

@@ -18,19 +18,26 @@ afterAll(async () => {
 });
 
 describe('the review stamp at its longest', () => {
-  it.each([
-    { locale: 'en', word: 'ENGINEERING CONSULTANCY', width: 595, height: 842 },
-    { locale: 'en', word: 'Engineering Consultancy', width: 2384, height: 1684 },
-    { locale: 'ar', word: 'الاستشارات الهندسية', width: 595, height: 842 },
-  ] as const)(
-    'loses no text ($locale, $word, $width wide)',
-    async ({ locale, word, width, height }) => {
+  it.each(
+    [
+      { locale: 'en' as const, word: 'ENGINEERING CONSULTANCY', width: 595, height: 842 },
+      { locale: 'en' as const, word: 'Engineering Consultancy', width: 2384, height: 1684 },
+      { locale: 'ar' as const, word: 'الاستشارات الهندسية', width: 595, height: 842 },
+    ].flatMap((sheet) => [
+      { ...sheet, outcome: 'approved_with_comments' as const },
+      // A return prints the date to send it again, a line more.
+      { ...sheet, outcome: 'revise_and_resubmit' as const },
+    ]),
+  )(
+    'loses no text ($locale, $word, $width wide, $outcome)',
+    async ({ locale, word, width, height, outcome }) => {
       const bundle = reviewStampV1.compose({
         locale,
         theme: { organisation: 'Host' },
         data: {
           page: { widthPt: width, heightPt: height },
-          outcome: 'approved_with_comments',
+          outcome,
+          resubmitBy: '2026-09-30',
           organisation: long(word, 160),
           reviewerName: long(word, 120),
           reviewerPosition: long(word, 120),
@@ -39,6 +46,13 @@ describe('the review stamp at its longest', () => {
           reference: 'W'.repeat(160),
           revision: 'WWWWWWWWWWWW',
           sourceSha256: 'f'.repeat(64),
+          signature: {
+            signerName: long(word, 120),
+            signerPosition: long(word, 120),
+            signedOn: '2026-09-30',
+            signedAt: '23:59',
+            reference: 'ffffffffffff',
+          },
           chain: { complete: false, awaiting: long(word, 160) },
         },
       });

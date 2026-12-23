@@ -122,7 +122,105 @@
     "partialRetry": "Part of this file is not shown, because something the viewer needs did not load. This is about the whole file, not only this page.",
     "tryAgain": "Try again",
     "more": "More",
-    "pageShort": "{{page}} / {{pages}}"
+    "pageShort": "{{page}} / {{pages}}",
+    "expand": "Fill the window",
+    "shrink": "Leave full window"
+  },
+  "markup": {
+    "title": "Marks and comments",
+    "tools": "Drawing tools",
+    "tool": {
+      "pan": "Move the sheet",
+      "select": "Select",
+      "pen": "Pen",
+      "highlight": "Highlighter",
+      "rectangle": "Rectangle",
+      "cloud": "Revision cloud",
+      "arrow": "Arrow",
+      "text": "Text",
+      "comment": "Comment"
+    },
+    "undo": "Undo",
+    "redo": "Redo",
+    "delete": "Delete the selected mark",
+    "deleteNamed": "Delete {{name}}, {{where}}",
+    "yourColour": "Your company’s colour",
+    "loadFailed": "The marks on this file could not be loaded.",
+    "commentsFailed": "The comments could not be loaded.",
+    "preparing": "This file cannot be marked up yet: its copy for review is still being made.",
+    "empty": "Choose a tool above the sheet to mark it, or add a comment at a place on it.",
+    "comments": "Comments",
+    "marks": "Marks",
+    "mine": "Your marks",
+    "marksOf": "Marks: {{name}}",
+    "notSent": "not sent yet",
+    "markCount_one": "{{count}} mark",
+    "markCount_other": "{{count}} marks",
+    "commentCount_one": "{{count}} comment",
+    "commentCount_other": "{{count}} comments",
+    "place": "page {{page}}, {{place}}",
+    "places": {
+      "topLeft": "top left",
+      "top": "top",
+      "topRight": "top right",
+      "left": "left",
+      "centre": "centre",
+      "right": "right",
+      "bottomLeft": "bottom left",
+      "bottom": "bottom",
+      "bottomRight": "bottom right"
+    },
+    "show": "Show",
+    "showNamed": "Show comment {{number}} on the sheet",
+    "editNamed": "Edit comment {{number}}",
+    "deleteComment": "Delete comment {{number}}",
+    "writing": {
+      "text": "Note on the sheet",
+      "comment": "Comment on this place",
+      "edit": "Edit the comment",
+      "cancel": "Cancel",
+      "place": "Place note",
+      "saveComment": "Add comment"
+    },
+    "save": {
+      "saved": "Saved",
+      "unsaved": "Not saved yet",
+      "saving": "Saving…",
+      "offline": "No connection. Kept on this screen; trying again.",
+      "signedOut": "Your session ended. Your marks are kept in this tab and saved after you sign in.",
+      "conflict": "These marks were also changed elsewhere.",
+      "refused": "Not saved.",
+      "closed": "This step is no longer yours. These marks were not sent."
+    },
+    "keepMine": "Keep only this screen",
+    "takeTheirs": "Use the other version",
+    "saveNow": "Try now",
+    "goingOut": {
+      "with": "Sent with this decision: {{what}}.",
+      "and": " and ",
+      "unsaved": "Your marks or a comment are not saved yet. Finish them before recording.",
+      "checking": "Checking what goes with this decision."
+    },
+    "toDecision": "Go to your decision",
+    "full": "This file holds as many marks as it can. Delete some to draw more.",
+    "moreTools": "More drawing tools",
+    "deleteLayer": "Delete the marks of {{name}}",
+    "confirmDeleteLayer": "Delete these marks? A colleague of your company drew them.",
+    "keepBoth": "Keep both",
+    "copy": "Copy as text",
+    "copied": "Copied",
+    "discard": "Discard",
+    "confirmDiscard": "Discard the marks that were not sent?",
+    "tooMuchForBoth": "Both versions together are more than one file can hold. Choose one of them.",
+    "confirmKeepMine_one": "This deletes {{count}} mark of the other version. Continue?",
+    "confirmKeepMine_other": "This deletes {{count}} marks of the other version. Continue?",
+    "waiting": {
+      "title": "Not sent yet",
+      "comment": "A comment on sheet {{page}} is not sent.",
+      "text": "A note on sheet {{page}} is not placed.",
+      "goTo": "Go to it",
+      "where": "Go to it or discard it in the list of marks."
+    }
   },
   "steps": {
     "label": "Review steps",
@@ -212,7 +310,12 @@
       "closed": "This step is no longer open for your decision. Look at the review above. What you wrote is kept here to copy.",
       "discard": "Discard my text",
       "yours": "What you wrote",
-      "recorded": "Decision recorded: {{decision}}"
+      "recorded": "Decision recorded: {{decision}}",
+      "chooseFirst": "Choose a code above first.",
+      "sendAgainBy": "Send again by",
+      "sendAgainTooSoon": "Choose a date after today.",
+      "sendAgainTooFar": "Choose a date within 180 days.",
+      "sendAgainDayOff": "That is a day off. The next working day is {{date}}."
     },
     "outcome": {
       "approved": "Approved",
@@ -341,6 +444,47 @@
     "overtaken": "The record has changed since you opened this. Close it and look at the record again.",
     "unconfirmed": "We could not confirm it",
     "unconfirmedBody": "The answer did not reach us, so it may or may not have been done. Check the record before you try again.",
+    "answer": {
+      "label": "Answer to revision {{number}}",
+      "moreOpen": "Another approval is still open.",
+      "show": "Show in the viewer",
+      "asSent": "As sent",
+      "preparing": "Being prepared",
+      "preparingBody": "The stamped file and the review sheet appear here by themselves, usually within a minute.",
+      "late": "This is taking longer than usual. The decision is recorded. You can ask for the documents again.",
+      "checkNow": "Check now",
+      "failed": "A document could not be made",
+      "failedBody": "The decision stands. Ask for it again; if it fails again, tell your system administrator.",
+      "saveFailed": "The file could not be saved. Try again.",
+      "ofRevision": "{{name}}, revision {{number}}",
+      "document": {
+        "stampedDrawing": "Stamped drawing",
+        "stampedDocument": "Stamped document",
+        "sheet": "Review sheet"
+      },
+      "open": {
+        "stampedDrawing": "Open stamped drawing",
+        "stampedDocument": "Open stamped document",
+        "sheet": "Open review sheet"
+      },
+      "save": {
+        "stampedDrawing": "Save stamped drawing",
+        "stampedDocument": "Save stamped document",
+        "sheet": "Save review sheet"
+      },
+      "askAgain": "Ask again",
+      "askedNothing": "Nothing needed asking again. The page is up to date.",
+      "askTooOften": "This was asked for too often. Tell your system administrator.",
+      "askGone": "This document is no longer available to you.",
+      "askFailed": "It could not be asked for. Try again.",
+      "earlier": {
+        "preparing": "Revision {{number}}: a document is being prepared.",
+        "failed": "Revision {{number}}: a document could not be made."
+      },
+      "withMarks": "With the marks of the review",
+      "notInFile": "Not in the stamped file: {{what}}.",
+      "seeMarks": "See them on the sheet"
+    },
     "onlyState": "Showing only: {{states}}",
     "everyState": "Show every state",
     "submitWaits": {
@@ -396,6 +540,25 @@
         "revoked": "Withdrawn"
       },
       "checkedAgainst": "Checked against the platform’s records."
+    },
+    "review": {
+      "late": "Late",
+      "ownCheck": "With the contractor for its own check",
+      "noneLate": "No review is late",
+      "dueOn": "Review due {{date}}",
+      "today": "Due today",
+      "left_one": "{{count}} day left",
+      "left_other": "{{count}} days left",
+      "sendAgainBy": "Send again by {{date}}"
+    },
+    "dates": {
+      "title": "Dates",
+      "sent": "Submitted",
+      "reviewDue": "Review due",
+      "answered": "Answered",
+      "sendAgain": "Send again by",
+      "after_one": "after {{count}} day",
+      "after_other": "after {{count}} days"
     }
   }
 }

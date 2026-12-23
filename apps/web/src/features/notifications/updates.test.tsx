@@ -40,7 +40,10 @@ const blockerUpdate = () =>
 
 describe('the bell', () => {
   it('says_how_many_updates_are_unread', async () => {
-    await renderApp({ updates: fakeUpdates([testUpdate(3), testUpdate(2), testUpdate(1)]) });
+    await renderApp({
+      path: '/my-work',
+      updates: fakeUpdates([testUpdate(3), testUpdate(2), testUpdate(1)]),
+    });
 
     await waitFor(() => {
       expect(bell()).toHaveAccessibleName('Updates, 3 unread');
@@ -50,6 +53,7 @@ describe('the bell', () => {
 
   it('shows_no_number_when_nothing_is_unread', async () => {
     const app = await renderApp({
+      path: '/my-work',
       updates: fakeUpdates([testUpdate(1, { readAt: '2026-12-22T08:30:00.000Z' })]),
     });
 
@@ -63,7 +67,7 @@ describe('the bell', () => {
   it('shows_a_capped_count_as_99_plus', async () => {
     const updates = fakeUpdates();
     updates.count = { count: 99, capped: true };
-    await renderApp({ updates });
+    await renderApp({ path: '/my-work', updates });
 
     await waitFor(() => {
       expect(bell()).toHaveTextContent('99+');
@@ -72,7 +76,7 @@ describe('the bell', () => {
   });
 
   it('asks_for_the_count_without_keeping_the_session_alive', async () => {
-    const app = await renderApp({ updates: fakeUpdates([testUpdate(1)]) });
+    const app = await renderApp({ path: '/my-work', updates: fakeUpdates([testUpdate(1)]) });
 
     await waitFor(() => {
       expect(callsTo(app, unreadCountRoute)).not.toHaveLength(0);
@@ -82,7 +86,7 @@ describe('the bell', () => {
 
   it('announces_a_new_update_politely_and_leaves_the_focus_where_it_is', async () => {
     const updates = fakeUpdates([testUpdate(1)]);
-    const app = await renderApp({ updates });
+    const app = await renderApp({ path: '/my-work', updates });
     const link = await within(await list()).findByRole('link');
     link.focus();
     await waitFor(() => {
@@ -111,13 +115,13 @@ describe('the bell', () => {
     await waitFor(() => {
       expect(heading).toHaveFocus();
     });
-    expect(app.router.state.location.pathname).toBe('/');
+    expect(app.router.state.location.pathname).toBe('/my-work');
   });
 });
 
 describe('the updates of My Work', () => {
   it('names_each_record_and_links_to_the_screen_that_opens_it', async () => {
-    await renderApp({ updates: fakeUpdates([testUpdate(2)]) });
+    await renderApp({ path: '/my-work', updates: fakeUpdates([testUpdate(2)]) });
 
     const row = await firstRow();
     const link = within(row).getByRole('link', { name: 'A step is waiting for you' });
@@ -135,7 +139,7 @@ describe('the updates of My Work', () => {
   });
 
   it('says_what_a_record_without_a_screen_is_and_offers_no_dead_link', async () => {
-    await renderApp({ updates: fakeUpdates([blockerUpdate()]) });
+    await renderApp({ path: '/my-work', updates: fakeUpdates([blockerUpdate()]) });
 
     const row = await firstRow();
     expect(within(row).queryByRole('link')).not.toBeInTheDocument();
@@ -146,6 +150,7 @@ describe('the updates of My Work', () => {
 
   it('shows_when_where_why_and_by_when_if_the_record_says', async () => {
     await renderApp({
+      path: '/my-work',
       updates: fakeUpdates([
         testUpdate(1, {
           record: {
@@ -168,7 +173,7 @@ describe('the updates of My Work', () => {
   it('marks_an_update_read_when_its_record_is_opened', async () => {
     const user = userEvent.setup();
     const update = testUpdate(1);
-    const app = await renderApp({ updates: fakeUpdates([update]) });
+    const app = await renderApp({ path: '/my-work', updates: fakeUpdates([update]) });
 
     await user.click(within(await list()).getByRole('link'));
 
@@ -184,7 +189,7 @@ describe('the updates of My Work', () => {
 
   it('marks_one_update_read_on_request_and_keeps_the_focus_on_its_row', async () => {
     const user = userEvent.setup();
-    await renderApp({ updates: fakeUpdates([blockerUpdate()]) });
+    await renderApp({ path: '/my-work', updates: fakeUpdates([blockerUpdate()]) });
 
     const row = await firstRow();
     await user.click(within(row).getByRole('button', { name: 'Mark as read' }));
@@ -198,7 +203,10 @@ describe('the updates of My Work', () => {
 
   it('marks_all_shown_as_read_for_the_company_on_screen', async () => {
     const user = userEvent.setup();
-    const app = await renderApp({ updates: fakeUpdates([testUpdate(7), testUpdate(4)]) });
+    const app = await renderApp({
+      path: '/my-work',
+      updates: fakeUpdates([testUpdate(7), testUpdate(4)]),
+    });
     await list();
 
     await user.click(await screen.findByRole('button', { name: 'Mark all as read' }));
@@ -222,7 +230,7 @@ describe('the updates of My Work', () => {
       'CONFLICT',
       markAllReadRoute.operationId,
     );
-    await renderApp({ updates });
+    await renderApp({ path: '/my-work', updates });
     await list();
 
     await user.click(await screen.findByRole('button', { name: 'Mark all as read' }));
@@ -236,7 +244,7 @@ describe('the updates of My Work', () => {
     const user = userEvent.setup();
     const updates = fakeUpdates([testUpdate(3), testUpdate(2), testUpdate(1)]);
     updates.pageSize = 2;
-    await renderApp({ updates });
+    await renderApp({ path: '/my-work', updates });
     expect(await rows()).toHaveLength(2);
 
     await user.click(screen.getByRole('button', { name: 'Show older updates' }));
@@ -247,18 +255,35 @@ describe('the updates of My Work', () => {
     expect(screen.queryByRole('button', { name: 'Show older updates' })).not.toBeInTheDocument();
   });
 
+  it('keeps_the_focus_when_there_is_nothing_older', async () => {
+    const user = userEvent.setup();
+    const updates = fakeUpdates([testUpdate(3), testUpdate(2), testUpdate(1)]);
+    updates.pageSize = 2;
+    await renderApp({ path: '/my-work', updates });
+    await rows();
+
+    await user.click(screen.getByRole('button', { name: 'Show older updates' }));
+
+    await waitFor(async () => {
+      expect(await rows()).toHaveLength(3);
+    });
+    const [, , third] = await rows();
+    if (third === undefined) throw new Error('No third row.');
+    expect(within(third).getByRole('link')).toHaveFocus();
+  });
+
   it('reads_on_past_a_page_whose_records_are_all_hidden', async () => {
     const updates = fakeUpdates([testUpdate(1)]);
     updates.pageSize = 2;
     updates.hiddenFirst = 4;
-    await renderApp({ updates });
+    await renderApp({ path: '/my-work', updates });
 
     expect(await rows()).toHaveLength(1);
     expect(screen.queryByRole('heading', { name: 'No updates yet' })).not.toBeInTheDocument();
   });
 
   it('says_that_there_are_no_updates', async () => {
-    await renderApp({ updates: fakeUpdates([]) });
+    await renderApp({ path: '/my-work', updates: fakeUpdates([]) });
 
     expect(await screen.findByRole('heading', { name: 'No updates yet' })).toBeInTheDocument();
   });
@@ -266,7 +291,7 @@ describe('the updates of My Work', () => {
   it('shows_that_it_is_loading', async () => {
     const updates = fakeUpdates([]);
     updates.isListSilent = true;
-    await renderApp({ updates });
+    await renderApp({ path: '/my-work', updates });
 
     expect(await screen.findByText('Loading updates…')).toHaveAttribute('role', 'status');
   });
@@ -279,7 +304,7 @@ describe('the updates of My Work', () => {
       'INTERNAL_ERROR',
       listNotificationsRoute.operationId,
     );
-    await renderApp({ updates });
+    await renderApp({ path: '/my-work', updates });
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('The updates could not be loaded');
 
@@ -294,7 +319,7 @@ describe('the updates of My Work', () => {
     for (const route of [listNotificationsRoute, unreadCountRoute]) {
       updates.failures[route.operationId] = refusal(403, 'FORBIDDEN', route.operationId);
     }
-    await renderApp({ updates });
+    await renderApp({ path: '/my-work', updates });
 
     expect(
       await screen.findByRole('heading', { name: 'You cannot see updates' }),
@@ -305,6 +330,7 @@ describe('the updates of My Work', () => {
 
   it('reads_in_arabic_with_the_arabic_plural_and_asks_the_server_in_arabic', async () => {
     const app = await renderApp({
+      path: '/my-work',
       language: 'ar',
       updates: fakeUpdates([testUpdate(3), testUpdate(2), testUpdate(1)]),
     });
@@ -320,7 +346,7 @@ describe('the updates of My Work', () => {
   });
 
   it('has_no_serious_accessibility_violation', async () => {
-    await renderApp({ updates: fakeUpdates([testUpdate(2), blockerUpdate()]) });
+    await renderApp({ path: '/my-work', updates: fakeUpdates([testUpdate(2), blockerUpdate()]) });
     await rows();
 
     expect(await seriousViolations()).toEqual([]);
