@@ -157,6 +157,24 @@ class RenderUpTest(unittest.TestCase):
             with contextlib.redirect_stdout(io.StringIO()):
                 Fake().run(start="storage")
 
+    def test_only_deploys_the_named_parts_and_touches_nothing_else(self) -> None:
+        fake = Fake()
+        self.run_up(fake)
+        self.state.unlink()
+        fake.asked = []
+        with contextlib.redirect_stdout(io.StringIO()):
+            fake.only(["pm-demo-keycloak", "pm-demo-web"])
+        changing = [(method, path) for method, path, _ in fake.asked if method != "GET"]
+        self.assertEqual(changing, [("POST", "services/<pm-demo-keycloak>/deploys"),
+                                    ("POST", "services/<pm-demo-web>/deploys")])  # fmt: skip
+        self.assertFalse(self.state.exists())
+
+    def test_only_refuses_a_part_that_is_unknown_or_missing(self) -> None:
+        for name, reason in (("pm-demo-nothing", "Not a part"), ("pm-demo-web", "not there")):
+            with self.subTest(name=name), contextlib.redirect_stdout(io.StringIO()):
+                with self.assertRaisesRegex(demo.DemoError, reason):
+                    Fake().only([name])
+
     def test_from_takes_a_known_step_only(self) -> None:
         for argv in (["--yes", "--from"], ["--yes", "--from", "nowhere"], ["--plan", "--from", "api"]):
             with self.subTest(argv=argv), contextlib.redirect_stderr(io.StringIO()):

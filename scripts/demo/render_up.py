@@ -4,6 +4,7 @@
     python3 scripts/demo/render_up.py --plan   # print every request, without values; call nothing
     python3 scripts/demo/render_up.py --yes    # create what is missing, then deploy in order
     python3 scripts/demo/render_up.py --rebuild-data   # new product data for a later release
+    python3 scripts/demo/render_up.py --only pm-demo-keycloak,pm-demo-web   # these parts, newest commit
     python3 scripts/demo/render_up.py --yes --from storage   # go on where a run stopped
 
 It makes the database, the services and their variables, runs the database work as one-off jobs
@@ -53,6 +54,13 @@ DEPLOY_SECONDS = 1800
 # A part that Render calls live may still answer 502 at its public address for a while.
 ANSWER_SECONDS = 600
 ANSWERS_IN_A_ROW = 3
+# Where a part is seen to answer after `--only`: the public part, and the path asked there.
+PUBLIC_PATHS = {
+    "pm-demo-web": ("pm-demo-web", "/healthz"),
+    "pm-demo-auth": ("pm-demo-auth", "/healthz"),
+    "pm-demo-keycloak": ("pm-demo-auth", "/realms/pm-demo/.well-known/openid-configuration"),
+    "pm-demo-files": ("pm-demo-files", "/minio/health/live"),
+}
 # The steps of a run, in order, for `--from`.
 STEPS = ("stores", "database", "api", "seed", "signin", "storage", "apps")
 # The logins of infra/neon/01-app-roles.sql and 02-keycloak-role.sql, by their variable.
@@ -549,6 +557,27 @@ class Up:
 
         self.finished(urls["pm-demo-web"])
 
+    def only(self, names: list[str]) -> None:
+        """Deploys these parts at the newest commit of the branch: no job, no variable, no
+        password, and nothing else is touched."""
+        unknown = [name for name in names if name not in self.declared]
+        if unknown:
+            raise demo.DemoError(f"Not a part of the demo: {', '.join(unknown)}.")
+        services = {}
+        for name in names:
+            found = self.existing("services", name)
+            if found is None:
+                raise demo.DemoError(f"{name} is not there: run without --only.")
+            services[name] = found
+        for name in names:
+            self.deploy(services, name)
+            if name in PUBLIC_PATHS:
+                part, path = PUBLIC_PATHS[name]
+                found = services.get(part) or self.existing("services", part)
+                url = found["serviceDetails"]["url"].rstrip("/") + path
+                self.wait_until_answering(name, url)
+        print(f"deployed {', '.join(names)}")
+
     def finished(self, web: str) -> None:
         print(f"\nThe demo is up: {web}")
         print(f"Passwords and the key of the private link are in {demo.state_file()}.")
@@ -686,6 +715,14 @@ def plan(branch: str, rebuild: bool) -> None:
 def main(argv: list[str]) -> int:
     wanted_words = {"--plan", "--yes", "--rebuild-data"}
     argv, start = list(argv), STEPS[0]
+    only: list[str] = []
+    if "--only" in argv:
+        at = argv.index("--only")
+        only = [n for n in (argv[at + 1] if at + 1 < len(argv) else "").split(",") if n]
+        del argv[at : at + 2]
+        if argv or not only:
+            print("--only takes part names, comma-separated, and nothing else.", file=sys.stderr)
+            return 2
     if "--from" in argv:
         at = argv.index("--from")
         start = argv[at + 1] if at + 1 < len(argv) else ""
@@ -701,7 +738,12 @@ def main(argv: list[str]) -> int:
     rebuild = "--rebuild-data" in argv
     run = None
     try:
-        if "--plan" in argv:
+        if only:
+            os.environ.setdefault("RENDER_API_KEY", "not-used")
+            with demo.locked():
+                run = Up(branch)
+                run.only(only)
+        elif "--plan" in argv:
             print(price_list(blueprint()))
             plan(branch, rebuild)
         elif "--yes" not in argv:
