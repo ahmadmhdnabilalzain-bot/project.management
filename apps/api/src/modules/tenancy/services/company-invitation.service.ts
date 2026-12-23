@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import {
   companyAdministratorInvitedV1,
+  companyInvitationRenewedV1,
   isRecordOnlyOrganisation,
   PROBLEM_CODES,
 } from '@pm/contracts';
@@ -18,6 +19,7 @@ import type { InvitationList, InviteMember, ListQuery } from '../company.contrac
 import { TENANCY_RULES, TenancyNotFoundError, TenancyRuleError } from '../domain/tenancy.errors.js';
 import {
   CompanyPeopleRepository,
+  type CompanyRow,
   type OpenInvitationRecord,
 } from '../repositories/company-people.repository.js';
 import { OrganisationRepository } from '../repositories/organisation.repository.js';
@@ -84,8 +86,8 @@ export class CompanyInvitationService {
     companyId: string,
     { displayName, email, companyRole }: InviteMember,
   ): Promise<Issued> {
-    await this.requireSignInCompany(tx, companyId);
-    this.requireMayInvite(actor, companyId, companyRole);
+    const invitedInto = await this.requireSignInCompany(tx, companyId);
+    await this.requireMayInvite(tx, actor, invitedInto, companyRole);
     await this.requireUnderInvitationLimit(tx, actor);
     const context = { tenantId: actor.tenantId, actorUserId: actor.userId };
     const user = await this.users.insertUser(tx, actor.tenantId, {
@@ -120,7 +122,9 @@ export class CompanyInvitationService {
         recordId: membership.id,
         after: { userId: user.id, organisationId: companyId, role: companyRole },
       });
-      await this.tellAdministrators(tx, actor, companyId, user.id);
+      if (actor.isHostAdmin) {
+        await this.tellAdministrators(tx, companyAdministratorInvitedV1, actor, companyId, user.id);
+      }
     }
     return this.issued(actor, companyId, membership.id, invitation);
   }
@@ -129,49 +133,59 @@ export class CompanyInvitationService {
   private async requireMayRenew(
     tx: TenantTransaction,
     actor: PeopleActor,
-    companyId: string,
+    organisation: CompanyRow,
     open: OpenInvitationRecord,
     address: string,
   ): Promise<void> {
+    const companyId = organisation.id;
     const roles = await this.people.roles(tx, open.membershipId);
-    const redirectsASeat =
-      (await this.people.seatsOf(tx, open.userId, companyId)).length > 0 &&
-      !(await this.invitations.isInvitedAddress(tx, open.invitationId, open.userId, address));
+    const moves = !(await this.invitations.isInvitedAddress(
+      tx,
+      open.invitationId,
+      open.userId,
+      address,
+    ));
+    const holdsSeats = (await this.people.seatsOf(tx, open.userId, companyId)).length > 0;
+    const administrators = await this.people.administratorsOf(tx, companyId);
     if (actor.isHostAdmin) {
-      if (companyId === actor.orgId || roles.includes('organisation_admin') || redirectsASeat) {
-        return;
+      if (companyId === actor.orgId) return;
+      if (!roles.includes('organisation_admin')) {
+        throw refused("A company's administrator invites its other people.");
       }
-      throw refused("A company's administrator invites its other people.");
+      // A company that can speak for itself, or a person already on a project, is its own affair.
+      if (moves && (holdsSeats || administrators.length > 0)) {
+        throw refused("The company's own administrator corrects the address.");
+      }
+      return;
     }
-    if (roles.length > 0) {
-      throw refused("Only the host's administrator renews the invitation of an administrator.");
+    const mayRenewAdministrator =
+      !organisation.tenantOwned &&
+      administrators.includes(actor.userId) &&
+      roles.every((role) => role === 'organisation_admin');
+    if (roles.length > 0 && !mayRenewAdministrator) {
+      throw refused("Only an administrator of this company renews this person's invitation.");
     }
     if (await this.people.isMemberElsewhere(tx, open.userId, companyId)) {
       throw refused('This person belongs to another company too.');
     }
-    if (redirectsASeat) {
-      throw refused(
-        "This person already holds seats on projects. Only the host's administrator changes their address.",
-      );
+    if (moves && holdsSeats) {
+      throw refused('This person holds seats on projects. End the seats first, then renew.');
     }
   }
 
-  /**
-   * The host's administrator decides who may sign in, and may not do it unseen: the company's
-   * other administrators are told in the app.
-   */
+  /** Nobody who decides who may sign in does it unseen: the other administrators are told. */
   private async tellAdministrators(
     tx: TenantTransaction,
+    event: typeof companyAdministratorInvitedV1 | typeof companyInvitationRenewedV1,
     actor: PeopleActor,
     companyId: string,
     invitedUserId: string,
   ): Promise<void> {
-    if (!actor.isHostAdmin) return;
     const others = (await this.people.administratorsOf(tx, companyId)).filter(
       (userId) => userId !== actor.userId && userId !== invitedUserId,
     );
     if (others.length === 0) return;
-    await this.outbox.emit(tx, companyAdministratorInvitedV1, {
+    await this.outbox.emit(tx, event, {
       aggregateId: randomUUID(),
       aggregateVersion: 1,
       actor: { type: 'user', id: actor.userId },
@@ -187,9 +201,9 @@ export class CompanyInvitationService {
     invitationId: string,
     email: string,
   ): Promise<Issued> {
-    await this.requireSignInCompany(tx, companyId);
+    const organisation = await this.requireSignInCompany(tx, companyId);
     const open = await this.openInvitation(tx, companyId, invitationId);
-    await this.requireMayRenew(tx, actor, companyId, open, email);
+    await this.requireMayRenew(tx, actor, organisation, open, email);
     await this.requireUnderInvitationLimit(tx, actor);
     const invitation = await this.invitations.inviteIn(
       tx,
@@ -197,10 +211,7 @@ export class CompanyInvitationService {
       open.userId,
       { organisationId: companyId, address: email },
     );
-    const roles = await this.people.roles(tx, open.membershipId);
-    if (roles.includes('organisation_admin')) {
-      await this.tellAdministrators(tx, actor, companyId, open.userId);
-    }
+    await this.tellAdministrators(tx, companyInvitationRenewedV1, actor, companyId, open.userId);
     return this.issued(actor, companyId, open.membershipId, invitation);
   }
 
@@ -273,16 +284,27 @@ export class CompanyInvitationService {
     });
   }
 
-  private requireMayInvite(
+  /**
+   * A company's administrators are made by the host only until one of them can sign in; from
+   * then on by the company itself. Everybody else is invited by their own company.
+   */
+  private async requireMayInvite(
+    tx: TenantTransaction,
     actor: PeopleActor,
-    companyId: string,
+    { id: companyId, tenantOwned }: CompanyRow,
     companyRole: InviteMember['companyRole'],
-  ): void {
-    if (companyRole !== undefined && !actor.isHostAdmin) {
-      throw refused("Only the host's administrator makes a company's administrator.");
-    }
-    if (companyId !== actor.orgId && companyRole === undefined) {
+  ): Promise<void> {
+    if (companyRole === undefined) {
+      if (companyId === actor.orgId) return;
       throw refused("You invite another company's administrator; they invite their own people.");
+    }
+    const administrators = await this.people.administratorsOf(tx, companyId);
+    if (actor.isHostAdmin) {
+      if (companyId === actor.orgId || administrators.length === 0) return;
+      throw refused("This company's own administrators invite further ones.");
+    }
+    if (tenantOwned || companyId !== actor.orgId || !administrators.includes(actor.userId)) {
+      throw refused("Only the host's administrator makes a company's first administrator.");
     }
   }
 
@@ -299,7 +321,10 @@ export class CompanyInvitationService {
     }
   }
 
-  private async requireSignInCompany(tx: TenantTransaction, companyId: string): Promise<void> {
+  private async requireSignInCompany(
+    tx: TenantTransaction,
+    companyId: string,
+  ): Promise<CompanyRow> {
     const organisation = await this.organisations.findByIdLocked(tx, companyId, 'share');
     if (organisation === undefined) throw new TenancyNotFoundError('Company');
     if (isRecordOnlyOrganisation(organisation.partyTypes)) {
@@ -308,6 +333,8 @@ export class CompanyInvitationService {
         'This company is on record only and has no login.',
       );
     }
+    // The row with the operator's mark, which tells the host company from the others.
+    return requireCompany(this.people, tx, companyId);
   }
 
   private async openInvitation(

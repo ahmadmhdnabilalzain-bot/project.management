@@ -6,6 +6,7 @@ import { notificationPlanner } from '../src/modules/platform/notifications/plann
 import { UserService } from '../src/modules/tenancy/services/user.service.js';
 import {
   companyAdministratorInvitedNotification,
+  companyInvitationRenewedNotification,
   describeCompanies,
 } from '../src/modules/tenancy/tenancy.notifications.js';
 import { AuditWriter } from '../src/platform/audit/audit-writer.js';
@@ -298,14 +299,14 @@ describe('inviting', () => {
     expect(response.statusCode).toBe(403);
   });
 
-  it("refuses a company's administrator who would make another administrator", async () => {
-    const response = await post(
-      guest,
-      `/${guest.person.organisationId}/invitations`,
-      invitee({ companyRole: 'organisation_admin' }),
-    );
+  it("lets a company's administrator name a further administrator of their own company", async () => {
+    const admin = await guestCompany();
 
-    expect(response.statusCode).toBe(403);
+    const issued = await invite(admin, admin.person.organisationId, {
+      companyRole: 'organisation_admin',
+    });
+
+    expect(issued.link).toBeDefined();
   });
 
   it.each(['tenant_admin', 'read_only_auditor'])('offers no invitation as %s', async (role) => {
@@ -391,18 +392,46 @@ describe('open invitations', () => {
     });
   });
 
-  it("do not let a company's administrator redirect an administrator's invitation", async () => {
-    const issued = await invite(host, other.person.organisationId, {
-      companyRole: 'organisation_admin',
+  it("let a company's administrator correct the address of a pending administrator", async () => {
+    const admin = await guestCompany();
+    const companyId = admin.person.organisationId;
+    const issued = await invite(admin, companyId, { companyRole: 'organisation_admin' });
+
+    const response = await post(admin, `/${companyId}/invitations/${issued.invitationId}/renewal`, {
+      email: 'elsewhere@example.test',
     });
 
-    const response = await post(
-      other,
-      `/${other.person.organisationId}/invitations/${issued.invitationId}/renewal`,
-      { email: 'elsewhere@example.test' },
+    expect(response.statusCode, response.body).toBe(201);
+  });
+
+  it('leave a company that has a signed-in administrator to name its own', async () => {
+    const admin = await guestCompany();
+    const companyId = admin.person.organisationId;
+
+    const asHost = await post(
+      host,
+      `/${companyId}/invitations`,
+      invitee({ companyRole: 'organisation_admin' }),
+    );
+    const asCompany = await invite(admin, companyId, { companyRole: 'organisation_admin' });
+    const redirected = await post(
+      host,
+      `/${companyId}/invitations/${asCompany.invitationId}/renewal`,
+      { email: 'taken-over@example.test' },
     );
 
-    expect(response.statusCode).toBe(403);
+    expect([asHost.statusCode, redirected.statusCode]).toEqual([403, 403]);
+  });
+
+  it('let the host correct the address while the company has no administrator yet', async () => {
+    const companyId = await newCompany();
+    const issued = await invite(host, companyId, { companyRole: 'organisation_admin' });
+
+    const response = await post(host, `/${companyId}/invitations/${issued.invitationId}/renewal`, {
+      email: 'right@example.test',
+    });
+
+    expect(response.statusCode, response.body).toBe(201);
   });
 
   it('of another company answer 404', async () => {
@@ -452,6 +481,38 @@ describe('removing a member', () => {
 
   const membershipOf = async (userId: string) =>
     String((await rows('select id from memberships where user_id = $1', [userId]))[0]?.['id']);
+
+  it("takes its turn behind another change to the company's people", async () => {
+    const admin = await guestCompany();
+    const companyId = admin.person.organisationId;
+    const issued = await invite(admin, companyId);
+    const holder = await fixture.adminPool.connect();
+    try {
+      await holder.query('begin');
+      await holder.query('select pg_advisory_xact_lock(hashtextextended($1, 0))', [
+        `pm.company.members:${companyId}`,
+      ]);
+      let answered = false;
+      const removal = remove(admin, `/${companyId}/members/${issued.membershipId}`).then(
+        (response) => {
+          answered = true;
+          return response;
+        },
+      );
+
+      await vi.waitFor(async () => {
+        const waiting = await rows(
+          `select 1 from pg_locks where locktype = 'advisory' and not granted`,
+        );
+        expect(answered || waiting.length > 0).toBe(true);
+      });
+      expect(answered).toBe(false);
+      await holder.query('commit');
+      expect((await removal).statusCode).toBe(200);
+    } finally {
+      holder.release();
+    }
+  });
 
   it('refuses to remove yourself', async () => {
     const response = await remove(
@@ -513,8 +574,8 @@ async function guestCompany(): Promise<{ person: Person; browser: Browser }> {
 }
 
 /** A second person of the company who has signed in. */
-async function joined(admin: { person: Person; browser: Browser }) {
-  const body = invitee();
+async function joined(admin: { person: Person; browser: Browser }, fields: object = {}) {
+  const body = invitee(fields);
   const issued = await invite(admin, admin.person.organisationId, body);
   const { browser } = await accept(issued, body.email);
   const [row] = await rows('select user_id from memberships where id = $1', [issued.membershipId]);
@@ -675,22 +736,25 @@ describe('who decides the address of a pending person', () => {
       email: 'moved@example.test',
     });
 
-    expect([moved.statusCode, same.statusCode, byHost.statusCode]).toEqual([403, 201, 201]);
+    expect([moved.statusCode, same.statusCode, byHost.statusCode]).toEqual([403, 201, 403]);
   });
 });
 
 /** Delivers the company's notice the way the worker does: the real planner, on the signed event. */
-async function deliver(organisationId: string): Promise<void> {
+async function deliver(
+  organisationId: string,
+  notice = companyAdministratorInvitedNotification,
+): Promise<void> {
   const [event] = await rows(
     `select id, aggregate_id, payload, actor_id from outbox_event
-      where event_type = 'company.administrator_invited.v1' and payload->>'organisation_id' = $1`,
-    [organisationId],
+      where event_type = $2 and payload->>'organisation_id' = $1`,
+    [organisationId, notice.eventName],
   );
   const keys = new InMemoryEventKeys();
   keys.rotateTo('k1');
   const logger = recordingLogger();
   const consumer = notificationPlanner({
-    types: createNotificationTypeRegistry([companyAdministratorInvitedNotification]),
+    types: createNotificationTypeRegistry([notice]),
     describers: createRecordDescribers(
       ['organisation'],
       [['organisation', describeCompanies(database)]],
@@ -701,7 +765,7 @@ async function deliver(organisationId: string): Promise<void> {
   });
   const envelope = await signedEnvelopeFor(consumer.name, keys, {
     eventId: String(event?.['id']),
-    eventType: 'company.administrator_invited.v1',
+    eventType: notice.eventName,
     tenantId: TENANT,
     aggregateType: 'company_invitation',
     aggregateId: String(event?.['aggregate_id']),
@@ -723,15 +787,18 @@ describe("the host's administrator is not unseen", () => {
       [organisationId],
     );
 
-  it("tells a company's other administrators of a new one, and only them", async () => {
+  it("tells a company's other administrators of a renewed invitation, and only them", async () => {
     const admin = await guestCompany();
     const companyId = admin.person.organisationId;
     const body = invitee({ companyRole: 'organisation_admin' });
 
-    const issued = (await post(host, `/${companyId}/invitations`, body)).json<Issued>();
+    const issued = await invite(admin, companyId, body);
+    const byHost = await post(host, `/${companyId}/invitations/${issued.invitationId}/renewal`, {
+      email: body.email,
+    });
 
-    expect(await told(companyId)).toHaveLength(1);
-    await deliver(companyId);
+    expect(byHost.statusCode, byHost.body).toBe(201);
+    await deliver(companyId, companyInvitationRenewedNotification);
 
     const notified = await rows(
       `select recipient_user_id, project_id from notification where record_id = $1`,
@@ -741,17 +808,42 @@ describe("the host's administrator is not unseen", () => {
     const feed = await admin.browser.request('GET', '/api/v1/me/notifications');
     expect(feed.statusCode, feed.body).toBe(200);
     // This person reads Arabic.
-    expect(feed.body).toContain(companyAdministratorInvitedNotification.messages.ar.title);
+    expect(feed.body).toContain(companyInvitationRenewedNotification.messages.ar.title);
     // Nobody who does not administer the company is shown it.
     const shown = await describeCompanies(database)(
       { tenantId: TENANT, userId: guest.person.userId, organisationId: companyId, locale: 'en' },
       [{ type: 'organisation', id: companyId }],
     );
     expect(shown.size).toBe(0);
-    // The audit trail names the appointment by itself.
-    expect(endingsOf(issued.membershipId)).toEqual([
-      expect.objectContaining({ action: 'company_role.appointed' }),
-    ]);
+  });
+
+  it('tells a colleague of a renewal an administrator of the company asked for', async () => {
+    const admin = await guestCompany();
+    const companyId = admin.person.organisationId;
+    const colleague = await joined(admin, { companyRole: 'organisation_admin' });
+    const body = invitee();
+    const issued = await invite(admin, companyId, body);
+
+    await post(admin, `/${companyId}/invitations/${issued.invitationId}/renewal`, {
+      email: body.email,
+    });
+    await deliver(companyId, companyInvitationRenewedNotification);
+
+    expect(
+      await rows(`select recipient_user_id from notification where record_id = $1`, [companyId]),
+    ).toEqual([{ recipient_user_id: colleague.userId }]);
+  });
+
+  it("tells the host company's other administrator of a further one", async () => {
+    const colleague = await joined(host, { companyRole: 'organisation_admin' });
+    const companyId = host.person.organisationId;
+    const before = (await told(companyId)).length;
+
+    await invite(host, companyId, { companyRole: 'organisation_admin' });
+
+    const events = await told(companyId);
+    expect(events).toHaveLength(before + 1);
+    expect(colleague.userId).not.toBe(host.person.userId);
   });
 
   it('says nothing about the first administrator of a company', async () => {

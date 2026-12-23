@@ -2,6 +2,7 @@ import {
   blockerRaisedV1,
   blockerStatusChangedV1,
   companyAdministratorInvitedV1,
+  companyInvitationRenewedV1,
   participantActivatedV1,
   workflowClosedV1,
   workflowReturnedV1,
@@ -38,6 +39,7 @@ describe('registeredConsumers', () => {
       meetingSeriesEndedV1.type,
       meetingChangedV1.type,
       companyAdministratorInvitedV1.type,
+      companyInvitationRenewedV1.type,
     ]);
   });
 

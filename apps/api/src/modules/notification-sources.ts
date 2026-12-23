@@ -13,6 +13,7 @@ import {
 } from './blockers/blocker.notifications.js';
 import {
   companyAdministratorInvitedNotification,
+  companyInvitationRenewedNotification,
   describeCompanies,
 } from './tenancy/tenancy.notifications.js';
 import { returnedSubmittals } from './document-control/submittals/returned-work.js';
@@ -59,6 +60,7 @@ export function notificationSources(
       ...blockerChangeNotifications(logger),
       ...meetingNotifications(database, logger),
       companyAdministratorInvitedNotification,
+      companyInvitationRenewedNotification,
     ]),
     describers: createRecordDescribers(
       [...new Set(['blocker', 'meeting', 'meeting_series', 'organisation', ...onEngine])],
