@@ -16,17 +16,17 @@ import {
 const templates = new TemplateRepository();
 
 /**
- * The version of the product default this tenant has to publish: the first one, or a newer one when
- * the latest version the product published is no longer what the code says. A chain the tenant
- * published itself has its publisher's id, and is left alone.
+ * Whether this tenant has to be given the product default: it has no chain, or the latest one the
+ * product published has a lower revision than the code's. Never a higher or an equal one, so that a
+ * release that is rolled back cannot put an older chain back. A chain the tenant published itself
+ * has its publisher's id, and is left alone.
  */
 async function isDue(tx: TenantTransaction): Promise<boolean> {
   try {
     const latest = await templates.load(tx, SUBMITTAL_TEMPLATE_KEY);
     return (
       latest.publishedBy === null &&
-      definitionHash(latest.definition) !==
-        definitionHash(validateDefinition(DEFAULT_SUBMITTAL_CHAIN, {}))
+      (latest.definition.revision ?? 0) < DEFAULT_SUBMITTAL_CHAIN.revision
     );
   } catch (error) {
     if (error instanceof WorkflowRuleError && error.rule === WORKFLOW_RULES.notFound) return true;

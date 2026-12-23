@@ -42,6 +42,8 @@ export const isReviewStepKey = (key: string): key is ReviewStepKey =>
 export const INTERNAL_STEP_KEYS: ReadonlySet<string> = new Set(['contractorCheck']);
 
 export const DEFAULT_SUBMITTAL_CHAIN = {
+  // Raise it with every change below, or no tenant that holds the chain gets the change.
+  revision: 2,
   stages: [
     {
       step: {

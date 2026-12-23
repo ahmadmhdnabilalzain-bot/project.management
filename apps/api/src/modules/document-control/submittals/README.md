@@ -127,3 +127,10 @@ the method statement, the incomplete return, the developer's approval and the ac
 code B. Every record is a first revision and was sent when the seed ran. The answered reviews are
 decided under a chain that asks no signature, published by the person seeding, so that none is ever
 made up; the product's chain is published again before the open ones are sent.
+
+## Changing the default review chain
+
+`DEFAULT_SUBMITTAL_CHAIN` carries a `revision`. A tenant gets a changed chain at its next submit
+only when the revision is higher than the one it holds, so that a rolled-back release cannot put an
+older chain back. Raise it with every change and add the hash to `domain/review-chain.test.ts`, which
+fails until you do. A chain the tenant published itself is never replaced.
