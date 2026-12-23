@@ -755,3 +755,16 @@ These were sent in worker messages before the L-056 handover. They are recorded 
 
 - The worker holds the `pm_timer` login for the timers job alone. The login reads the IDs and times of due timers and writes nothing.
 - After a restore the timers stay off until the lost range is reconciled. No deemed decision fires for a time before the restore.
+
+## 30. Rulings from the sixteenth review round
+
+### Attendance events
+
+- An event with no holder and no acting company is stored without any grant, because attendance is evidence for pay. It is counted in the log and in `pm.attendance.events.ungranted`. No company reads it, and it blocks no removal. The database refuses a later grant on it.
+- This is the only table whose rows may lack an originator. Another exception needs a review and an entry in `ORIGINATOR_EXCEPTIONS`.
+- A long list of shared records starts from the caller's own grants, never from the records of the project. Its time must not tell how many rows are hidden.
+- A company that alone is responsible for records is suspended, not removed, until the hand-over of records exists.
+
+### Timers
+
+- A timer that needs a switched-off module steps back 15 minutes, without counting a try. It is neither given up nor in the way of others.
