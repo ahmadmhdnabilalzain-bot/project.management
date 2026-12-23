@@ -37,7 +37,7 @@ const RECORD_TEXT_PT = 84;
 /** What a seal takes from the column of the reviewer. */
 const SEAL_PT = 46;
 /** Rows of the codes, each with its box. */
-const CODES_PT = 4 * 15;
+const CODES_PT = 3 * 15 + 44;
 /** The head band and the space inside the borders. */
 const PADDING_PT = 32;
 
@@ -120,7 +120,10 @@ border:${pt(0.6)} solid #8b959f;font-weight:700;font-size:${pt(8)}}
 .label{font-size:${pt(7.5)};min-width:0}
 .chosen{color:${ink}}
 .chosen .letter{background:${ink};border-color:${ink};color:#fff}
-.chosen .label{font-weight:700;font-size:${pt(9.5)}}
+.chosen .label{font-weight:700;font-size:${pt(11.5)};line-height:1.2}
+.chosen .letter{width:${pt(22)};height:${pt(22)};line-height:${pt(22)};font-size:${pt(15)};
+margin-inline-start:${pt(-5)}}
+.code.chosen{padding:${pt(2)} 0}
 .by,.about{border-inline-start:${pt(0.5)} solid ${ink};padding-inline-start:${pt(8)}}
 .by{width:${pt(by)};flex:none;box-sizing:border-box;display:flex;flex-direction:column;
 justify-content:center;gap:${pt(4)}}

@@ -56,7 +56,7 @@ h2{font-size:7.5pt;font-weight:700;color:var(--muted);text-transform:uppercase;m
 .verdict .condition{margin-block-start:1mm;font-weight:700}
 .verdict .again{display:inline-block;margin-block-start:2mm;border:1.2pt solid var(--stamp);border-radius:1.5mm;padding:1mm 3mm;color:var(--stamp);font-weight:700;font-size:10.5pt}
 .verdict .again strong{font-size:12.5pt}
-.verdict dl{display:grid;grid-template-columns:fit-content(32mm) minmax(0,1fr);column-gap:3mm;margin-block-start:2.5mm}
+.verdict dl{display:grid;grid-template-columns:fit-content(40mm) minmax(0,1fr);column-gap:3mm;margin-block-start:2.5mm}
 .verdict dt{color:var(--muted)}
 .seal{text-align:center;color:var(--stamp);min-width:0}
 .seal img{display:block;max-width:38mm;max-height:32mm;margin:0 auto}

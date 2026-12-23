@@ -28,5 +28,5 @@ others of a signed one.
 | --- | --- |
 | English | `review-stamp-en.png` |
 | Arabic | `review-stamp-ar.png` |
-| A code B answer: the stamped sheet and the review sheet | `review-answer-approved.png` |
-| A returned answer (code C): the stamped sheet and the review sheet | `review-answer-returned.png` |
+| Approved (code A): the stamped sheet and the review sheet, English and Arabic | `review-answer-approved.png`, `review-answer-approved-ar.png` |
+| Returned (code C): the same, with the date to send it again | `review-answer-returned.png`, `review-answer-returned-ar.png` |
