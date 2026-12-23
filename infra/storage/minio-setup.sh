@@ -1,5 +1,5 @@
 #!/bin/bash
-# Local development only: makes the buckets, the application identities with the same policy
+# Local development and the hosted demo (scripts/demo/storage-setup.sh): makes the buckets, the application identities with the same policy
 # documents deployments use, and the lifecycle rule. Safe to run again. Run by `make dev-up`.
 set -euo pipefail
 
@@ -7,7 +7,7 @@ set -euo pipefail
 : "${SWEEP_KEY:?}" "${SWEEP_SECRET:?}" "${DOCUMENT_KEY:?}" "${DOCUMENT_SECRET:?}"
 : "${ANCHOR_BUCKET:?}" "${ANCHOR_KEY:?}" "${ANCHOR_SECRET:?}"
 
-mc alias set dev http://minio:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" >/dev/null
+mc alias set dev "${MINIO_URL:-http://minio:9000}" "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" >/dev/null
 mc mb --ignore-existing "dev/$BUCKET"
 # Object lock can only be switched on when a bucket is made.
 mc mb --ignore-existing --with-lock "dev/$ANCHOR_BUCKET"

@@ -74,6 +74,37 @@ describe('render instance configuration', () => {
     expect(Number(environment['CHROMIUM_MAX_QUEUE_SIZE'])).toBe(DEFAULT_RENDER_LIMITS.queued);
   });
 
+  // The demo host runs the image as published, so its flags are written out in the blueprint.
+  it('gives_the_demo_host_the_same_image_and_flags', async () => {
+    const path = fileURLToPath(new URL('../../../render.yaml', import.meta.url));
+    interface Service {
+      name: string;
+      image?: { url: string };
+      envVars: { key: string; value?: string; generateValue?: boolean }[];
+    }
+    const blueprint = parse(await readFile(path, 'utf8')) as {
+      projects: { environments: { services: Service[] }[] }[];
+    };
+    const demo = blueprint.projects
+      .flatMap((project) => project.environments.flatMap((environment) => environment.services))
+      .find((service) => service.name === 'pm-demo-renderer');
+    const { image, environment } = await readRendererService();
+    // The login is the host's own: a name, and a password it generates.
+    const { GOTENBERG_API_BASIC_AUTH_USERNAME, GOTENBERG_API_BASIC_AUTH_PASSWORD, ...flags } =
+      environment;
+    expect(GOTENBERG_API_BASIC_AUTH_USERNAME).toBeDefined();
+    expect(GOTENBERG_API_BASIC_AUTH_PASSWORD).toBeDefined();
+    expect(demo?.image?.url).toBe(image);
+    expect(
+      Object.fromEntries(
+        (demo?.envVars ?? [])
+          .filter(({ key }) => !key.startsWith('GOTENBERG_API_BASIC_AUTH_'))
+          .map(({ key, value }) => [key, value]),
+      ),
+      // HOME is the image's own user's here; compose sets it because it runs any user.
+    ).toEqual(Object.fromEntries(Object.entries(flags).filter(([key]) => key !== 'HOME')));
+  });
+
   it('is_the_service_the_dev_stack_runs', async () => {
     const path = fileURLToPath(
       new URL('../../../infra/docker/docker-compose.yml', import.meta.url),

@@ -35,9 +35,19 @@ SUSPICIOUS_VALUE = re.compile(r"(://[^\s/:@]+:[^\s/@]+@|AKIA[0-9A-Z]{16}|-----BE
 # are not a credential: these exact keys carry public identifiers, not secrets.
 # (Every entry is a reviewed exception.)
 ALLOWED_LITERAL_KEYS: frozenset = frozenset(
-    # The name of a key provider, not a key.
-    {"CRYPTO_KEY_PROVIDER"}
+    # The name of a key provider, the id of a key pair and a variable that says how file
+    # addresses are written: none of them is a key.
+    {"CRYPTO_KEY_PROVIDER", "EVENTS_SIGNING_KEY_ID"}
 )
+
+
+def all_services(blueprint: dict) -> list:
+    """Every service, wherever it is declared: at the top, or in a project's environment."""
+    services = list(blueprint.get("services", []))
+    for project in blueprint.get("projects", []):
+        for environment in project.get("environments", []):
+            services += environment.get("services", [])
+    return services
 
 
 def validate(blueprint: dict, schema: dict) -> list:
@@ -51,7 +61,7 @@ def validate(blueprint: dict, schema: dict) -> list:
         location = "/".join(str(part) for part in error.absolute_path) or "(root)"
         problems.append(f"schema: {location}: {error.message}")
 
-    services = list(blueprint.get("services", []))
+    services = all_services(blueprint)
     names = {item["name"]: item["type"] for item in services if "name" in item}
     if len(names) != len(services):
         problems.append("duplicate service names")
@@ -106,7 +116,7 @@ def main(argv: list) -> int:
         for problem in problems:
             print(f"  {problem}")
         return 1
-    services = blueprint.get("services", [])
+    services = all_services(blueprint)
     print(
         f"OK: {blueprint_path} is valid "
         f"({len(services)} resources: {', '.join(sorted(s['name'] for s in services))})"
