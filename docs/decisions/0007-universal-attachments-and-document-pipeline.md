@@ -100,7 +100,7 @@ This supersedes in part the upload-key rule of Amendment 1, decision 5 (`tenant/
 
 What Amendment 1 decided stands. This is what is not built yet.
 
-- **Encryption with the tenant's data key (decision 1):** not built, and no slice is planned for it yet. Until then, encryption at rest is the operator's job at the storage provider.
+- **Encryption with the tenant's data key (decision 1):** not built. P-INSTALL decides it: each client has its own installation, so the storage provider's encryption may be enough. Until then, encryption at rest is the operator's job at the storage provider.
 - **Locked copies (decision 3):** not built, so published and signed documents are ordinary objects. Built with the publishing slice.
 - **Audit-chain anchors (decision 3):** not built. Built with the scheduled verification of the audit chain.
 - **The check at start (decision 6):** not built, so production starts on a bucket with no object lock. Built with P-INSTALL.
