@@ -89,6 +89,8 @@ spec:
             {{- if eq $component "relay" }}
             - name: EVENTS_RELAY_HEALTH_PORT
               value: {{ $cfg.healthPort | quote }}
+            - name: EVENTS_OUTBOX_RETENTION_DAYS
+              value: {{ $cfg.outboxRetentionDays | quote }}
             - name: EVENTS_RELAY_DATABASE_URL
               valueFrom:
                 secretKeyRef:

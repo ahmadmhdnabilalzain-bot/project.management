@@ -123,6 +123,7 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["replicaCount", "healthPort", "poolMax", "resources"],
+        "outboxRetentionDays": { "type": "integer", "minimum": 3, "maximum": 90 },
       "properties": {
         "replicaCount": { "type": "integer", "minimum": 1 },
         "healthPort": { "$ref": "#/$defs/port" },

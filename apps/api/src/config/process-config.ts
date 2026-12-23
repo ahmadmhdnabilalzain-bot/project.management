@@ -89,6 +89,8 @@ const relayShape = {
   EVENTS_RELAY_MAX_CLAIMS: integerVariable(2, 100).default(10),
   EVENTS_RELAY_MAX_REFUNDED_FAILURES: integerVariable(1, 1_000).default(20),
   EVENTS_QUEUE_WAITING_LIMIT: integerVariable(100, 1_000_000).default(5_000),
+  /** How long a published event stays in the outbox. The database refuses less than 3 days. */
+  EVENTS_OUTBOX_RETENTION_DAYS: integerVariable(3, 90).default(14),
 };
 
 /** `keyId:base64,keyId:base64`. The issue never echoes an entry. */
@@ -231,6 +233,7 @@ export interface ProcessConfig extends InstallationIdentity {
 export interface RelayConfig extends ProcessConfig {
   readonly serviceName: 'relay';
   readonly signing: { readonly keyId: string; readonly privateKey: string };
+  readonly outboxRetentionDays: number;
   readonly relay: {
     readonly batchSize: number;
     readonly leaseSeconds: number;
@@ -309,6 +312,7 @@ export function loadRelayConfig(environment: Environment): RelayConfig {
     ...toProcess(environment, env, env.EVENTS_RELAY_DATABASE_URL, env.EVENTS_RELAY_HEALTH_PORT),
     serviceName: 'relay',
     signing: { keyId: env.EVENTS_SIGNING_KEY_ID, privateKey: env.EVENTS_SIGNING_PRIVATE_KEY },
+    outboxRetentionDays: env.EVENTS_OUTBOX_RETENTION_DAYS,
     relay: {
       batchSize: env.EVENTS_RELAY_BATCH_SIZE,
       leaseSeconds: env.EVENTS_RELAY_LEASE_SECONDS,

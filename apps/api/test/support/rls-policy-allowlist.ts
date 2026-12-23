@@ -52,7 +52,25 @@ export const RLS_POLICY_ALLOWLIST: RlsPolicyAllowlist = {
     roles: ['pm_relay'],
     command: 'SELECT',
     reason:
-      'ADR-0013 D2: the relay role pm_relay reads every tenant outbox row to publish it; it holds no privilege on any other table.',
+      'ADR-0013 D2: the relay role pm_relay reads every tenant outbox row to publish it; its only other table is inbox_event, for retention.',
+  },
+  'public.outbox_event.relay_purge': {
+    roles: ['pm_relay'],
+    command: 'DELETE',
+    reason:
+      'ADR-0013 D1 and D7: retention. The relay deletes rows of every tenant published more than 3 days ago, never an unpublished one.',
+  },
+  'public.inbox_event.relay_retention_select': {
+    roles: ['pm_relay'],
+    command: 'SELECT',
+    reason:
+      'ADR-0013 D4 and D7: retention. The relay sees only rows processed more than 35 days ago, in every tenant; a DELETE needs the SELECT.',
+  },
+  'public.inbox_event.relay_retention_delete': {
+    roles: ['pm_relay'],
+    command: 'DELETE',
+    reason:
+      'ADR-0013 D4 and D7: retention. The relay deletes only rows processed more than 35 days ago.',
   },
   'public.attachments.sweeper_select': {
     roles: ['pm_attachment_sweeper'],

@@ -326,6 +326,8 @@ relay:
   healthPort: 3011
   # -- Connections in its database pool.
   poolMax: 5
+  # -- Days a published event stays in the outbox before the hourly purge (3 to 90).
+  outboxRetentionDays: 14
   resources:
     requests:
       cpu: 100m
