@@ -76,7 +76,7 @@ The steps are: A appointment, B design, C authority design approvals, D specific
 | F | Who is the contractor's project team, and are they acceptable? | Staff documents; no approval of key staff | Missing (U-108) |
 | F | Which subcontractors and suppliers does the contractor propose, and may I approve them? | Record-only participants; no approval record (F-1) | Missing (U-106) |
 | F | What will be submitted to me, when, and how long do I have? | No planned register | Missing (U-102) |
-| G | Which submittals wait for me and which are overdue? | Workflow steps with due dates, My Work | Built (steps and timers); queue screen being built |
+| G | Which submittals wait for me and which are overdue? | Workflow steps and timers; no review due date is set on a submittal yet (handover) | Partly (U-103) |
 | G | What did the specification require for this system, and does this submission meet it? | `DC` baseline links develop or supersede a clause; no requirement data or comparison | Missing (U-101) |
 | G | Has this comment been answered in the next revision? | Review actions and gate (U-46) | Designed |
 | G | When must the contractor send the corrected revision? | No date can be set | Missing (U-103) |
