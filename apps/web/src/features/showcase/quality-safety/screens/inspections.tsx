@@ -60,7 +60,7 @@ export function InspectionsScreen({ kind, recordId }: PageProps & { readonly kin
               value:
                 record.scheduled_day === null
                   ? word('inspection.notBooked')
-                  : date(record.scheduled_day),
+                  : `${date(record.scheduled_day)} · ${record.booked_time ?? ''}`,
             },
             ...(record.work_package
               ? [
@@ -158,7 +158,7 @@ export function InspectionsScreen({ kind, recordId }: PageProps & { readonly kin
               : [
                   {
                     id: 'slot',
-                    when: date(record.scheduled_day),
+                    when: `${date(record.scheduled_day)} · ${record.booked_time ?? ''}`,
                     title: word(isDone ? 'inspection.history.done' : 'inspection.history.booked'),
                     note: names.person(record.inspector),
                   },

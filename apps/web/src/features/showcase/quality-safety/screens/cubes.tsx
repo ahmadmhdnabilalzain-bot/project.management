@@ -168,6 +168,7 @@ export function CubesScreen({ recordId }: PageProps) {
   return (
     <div className="flex flex-col gap-5">
       <ShowcaseHeader title={pageTitle} description={word('cubes.description')} />
+      <p className="max-w-prose">{word('cubes.acceptance')}</p>
       <div className="grid gap-5 xl:grid-cols-2">
         {grades.map((grade) => (
           <GradeChart

@@ -25,6 +25,8 @@ export interface InspectionDetail {
   readonly company: string;
   readonly work_package: string | null;
   readonly requested_day: number;
+  /** The hour of the slot; `null` while none is booked. */
+  readonly booked_time: string | null;
   readonly floor: string;
   readonly zone: string;
   readonly zone_ar: string;
@@ -188,6 +190,7 @@ export interface Permit {
   readonly zone_ar: string;
   readonly company: string;
   readonly requested_by: string;
+  /** The office that issued it, never a person who asked: `contractor_safety_officer`. */
   readonly issued_by: string | null;
   readonly status: PermitStatus;
   readonly start_day: number;

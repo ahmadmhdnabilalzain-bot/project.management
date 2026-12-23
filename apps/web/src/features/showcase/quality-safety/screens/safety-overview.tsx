@@ -1,8 +1,9 @@
 import { Card } from '../../../../components/ui/card';
 import { Figures, RecordLink, ShowcaseHeader } from '../../ui';
 import { useNames, useSafety } from '../data';
-import { daysWithoutLostTime, permitsToday } from '../model';
-import { Pill, Section, useWords } from '../shared';
+import { daysWithoutLostTime, inSeason, permitClock, permitsToday } from '../model';
+import { Pill, Section, useSiteMinute, useWords } from '../shared';
+import { uaeToday } from '../../seed';
 import { TodayPermits } from './permits';
 
 export function SafetyOverviewScreen() {
@@ -11,9 +12,19 @@ export function SafetyOverviewScreen() {
   const { records, permits, observations, incidents, toolbox_talks: talks } = useSafety();
   const { word, text, date, number } = words;
   const today = permitsToday(permits);
+  const minute = useSiteMinute();
+  // Only a permit whose hours are running now counts as in force.
+  const running = today.filter((each) => permitClock(each, minute).state === 'running');
   const openObservations = observations.filter((each) => each.status !== 'closed');
   const week = talks.filter((each) => each.day > -7 && each.day <= 0);
   const { midday } = records;
+  const dayName = (monthDay: string) =>
+    new Intl.DateTimeFormat(words.format.locale, {
+      day: 'numeric',
+      month: 'long',
+      timeZone: 'UTC',
+    }).format(new Date(`2000-${monthDay}T00:00:00Z`));
+  const isSeason = inSeason(uaeToday(), midday.window_start, midday.window_end);
 
   return (
     <div className="flex flex-col gap-5">
@@ -27,7 +38,7 @@ export function SafetyOverviewScreen() {
           },
           {
             label: word('safety.permitsToday'),
-            value: number(today.filter((each) => each.status === 'active').length),
+            value: number(running.filter((each) => each.status === 'active').length),
             unit: word('safety.suspendedNote', {
               number: number(today.filter((each) => each.status === 'suspended').length),
             }),
@@ -55,16 +66,17 @@ export function SafetyOverviewScreen() {
             {word('safety.middayRule', {
               from: midday.ban_start,
               to: midday.ban_end,
-              start: midday.window_start,
-              end: midday.window_end,
+              start: dayName(midday.window_start),
+              end: dayName(midday.window_end),
             })}
           </p>
+          {!isSeason && <p>{word('safety.middayOff', { start: dayName(midday.window_start) })}</p>}
           <p>
             {word('safety.middayLast', {
               days: number(midday.days_checked),
               alerts: number(midday.alerts),
-              exemptions: number(midday.exemptions),
-            })}
+            })}{' '}
+            {word('safety.middayExemptions', { count: midday.exemptions })}
           </p>
           <p className="text-sm text-text-muted">
             {word('safety.middayExemption', { reason: text(midday, 'exemption_reason') })}

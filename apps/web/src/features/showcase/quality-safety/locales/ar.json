@@ -144,7 +144,8 @@
     "pours": "المكعبات حسب الصبة",
     "required": "المطلوب",
     "series28": "متوسط 28 يوما",
-    "cube": "المكعب"
+    "cube": "المكعب",
+    "acceptance": "تقبل الصبة عندما يبلغ كل مكعب بعمر 28 يوما المقاومة المطلوبة، وأي مكعب دونها يفتح تقرير عدم مطابقة يبت فيه الاستشاري الإنشائي بعد العينات اللبية أو الفحوص غير المتلفة."
   },
   "snags": {
     "title": "ملاحظات التسليم",
@@ -178,18 +179,23 @@
     "talksNote": "{{number}} اجتماعا",
     "today": "تصاريح اليوم",
     "midday": "حظر العمل وقت الظهيرة صيفا",
-    "middayRule": "لا عمل تحت أشعة الشمس من {{from}} إلى {{to}}، من {{start}} إلى {{end}}.",
-    "middayLast": "الموسم الماضي: فحص {{days}} يوما، {{alerts}} تنبيهات، {{exemptions}} استثناء.",
+    "middayRule": "يحظر العمل تحت الشمس من {{from}} إلى {{to}}، من {{start}} إلى {{end}}.",
+    "middayLast": "الموسم الماضي: فحص {{days}} يوما، {{alerts}} تنبيهات.",
     "middayExemption": "الاستثناء: {{reason}}",
-    "recentIncidents": "الحوادث والحوادث الوشيكة"
+    "recentIncidents": "الحوادث والحوادث الوشيكة",
+    "middayOff": "خارج الموسم حاليا، ويسري من جديد اعتبارا من {{start}}.",
+    "middayExemptions_zero": "بلا استثناءات.",
+    "middayExemptions_one": "استثناء واحد.",
+    "middayExemptions_two": "استثناءان.",
+    "middayExemptions_few": "{{count}} استثناءات.",
+    "middayExemptions_many": "{{count}} استثناء.",
+    "middayExemptions_other": "{{count}} استثناء."
   },
   "permit": {
     "title": "تصاريح العمل",
     "today": "السارية أو المطلوبة اليوم",
     "all": "كل التصاريح",
     "left": "متبقي {{hours}} س {{minutes}} د",
-    "startsIn": "يبدأ بعد {{hours}} س {{minutes}} د",
-    "ended": "انتهت الصلاحية، بانتظار الإغلاق",
     "stopped": "العمل متوقف",
     "notIssued": "لم يصدر بعد",
     "hazards": "المخاطر",
@@ -209,7 +215,10 @@
     "hours_two": "ساعتان",
     "hours_few": "{{count}} ساعات",
     "hours_many": "{{count}} ساعة",
-    "hours_other": "{{count}} ساعة"
+    "hours_other": "{{count}} ساعة",
+    "endedAt": "انتهى {{time}}",
+    "from": "من {{time}}",
+    "safetyOfficer": "مسؤول السلامة لدى {{company}}"
   },
   "talk": {
     "title": "اجتماعات السلامة اليومية"

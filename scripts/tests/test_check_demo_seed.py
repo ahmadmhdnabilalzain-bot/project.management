@@ -2183,6 +2183,12 @@ class QualityRegisterTests(unittest.TestCase):
     def test_a_low_cube_names_an_ncr(self) -> None:
         self.expect(lambda d: next(p for p in self.register(d)["pours"] if p["ncr"]).update(ncr=None))
 
+    def test_no_pour_of_the_frame_lies_after_topping_out(self) -> None:
+        self.expect(lambda d: next(p for p in self.register(d)["pours"] if p["element"] == "L10 slab").update(cast_day=-30))
+
+    def test_a_booked_slot_has_its_hour(self) -> None:
+        self.expect(lambda d: next(w for w in self.register(d)["inspections"] if w["status"] == "scheduled").update(booked_time=None))
+
     def test_a_snag_pin_lies_in_its_room(self) -> None:
         self.expect(lambda d: self.register(d)["snags"][0].update(x=0, y=0))
 
@@ -2200,6 +2206,12 @@ class SafetyTests(unittest.TestCase):
 
     def test_a_requested_permit_has_no_issuer(self) -> None:
         self.expect(lambda d: self.permit(d, "requested").update(issued_by="u-salma"))
+
+    def test_only_the_contractors_safety_officer_issues(self) -> None:
+        self.expect(lambda d: self.permit(d, "active").update(issued_by="u-salma"))
+
+    def test_the_talks_of_a_day_stay_within_the_people_on_site(self) -> None:
+        self.expect(lambda d: d["provisional_safety"]["toolbox_talks"][0].update(attendees=60))
 
     def test_a_refusal_gives_its_reason(self) -> None:
         self.expect(lambda d: self.permit(d, "rejected").update(note=None))
